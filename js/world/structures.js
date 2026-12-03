@@ -112,7 +112,8 @@ const LAYOUTS = {
     for (let lx = 1; lx <= 4; lx++) f.push([lx, 1, d - 3, B.PLANKS]);
     f.push([1, 1, d - 2, B.KITCHEN], [4, 1, d - 2, B.BARREL], [4, 2, d - 2, B.BARREL]);
     m.l.work = [3, 1, d - 2]; m.l.customer = [3, 1, d - 4];
-    const px = w - 6;
+    // the rooms' partition must stay clear of the door column, or a narrow inn (E-Rantel caps them at 11) walls its own doorway shut
+    const px = Math.max(w - 6, Math.floor(w / 2) + 1);
     for (let lz = 0; lz < d; lz++) for (let ly = 1; ly <= 3; ly++) f.push([px, ly, lz, B.PLANKS]);
     m.l.rooms = [];
     for (let rz = 1; rz + 2 <= d - 2; rz += 4) {
@@ -182,7 +183,8 @@ const LAYOUTS = {
   },
   den(w, d, f, m) {
     LAYOUTS.home(w, d, f, m);
-    f.push([w - 2, 1, d - 3, B.CRATE], [w - 2, 2, d - 3, B.CRATE], [w - 3, 1, 1, B.BARREL]);
+    // the crates go by the table, not on the spot where the second sleeper stands to climb into bed
+    f.push([w - 2, 1, 3, B.CRATE], [w - 2, 2, 3, B.CRATE], [w - 3, 1, 1, B.BARREL]);
     m.l.work = [Math.floor(w / 2), 1, d - 3];
   },
   empty(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, Math.floor(d / 2)]); },
@@ -502,7 +504,12 @@ function carnePlan(out) {
     { id: 'carne_h7', at: [490, 424], w: 7, d: 6 }, { id: 'carne_store', at: [455, 405], w: 7, d: 7, kind: 'shop' },
     { id: 'carne_barn', at: [430, 462], w: 9, d: 7, kind: 'warehouse' },
   ];
-  for (const h of houses) out.addBuilding([placed({ ...h, cx: h.at[0], cz: h.at[1], tx: c.x, tz: c.z, y: base, style: 'village', place: 'carne', kind: h.kind || 'home', burnFlag: h.burn ? 'carne.raided' : null, rebuildFlag: 'carne.rebuilt' })]);
+  const built = houses.map((h) => placed({ ...h, cx: h.at[0], cz: h.at[1], tx: c.x, tz: c.z, y: base, style: 'village', place: 'carne', kind: h.kind || 'home', burnFlag: h.burn ? 'carne.raided' : null, rebuildFlag: 'carne.rebuilt' }));
+  for (const b of built) out.addBuilding([b]);
+  // where the palisade meets a house it stops at the walls (the house becomes part of the wall line), and it never
+  // stands across a doorway: the ring runs through Emmot's house and the store's front otherwise
+  const inHouse = (x, z) => built.some(({ meta: m }) => x >= m.bbox[0] + 1 && x <= m.bbox[3] - 1 && z >= m.bbox[2] + 1 && z <= m.bbox[5] - 1);
+  const byDoor = (x, z) => built.some(({ meta: m }) => Math.abs(x - m.door.x) <= 1 && Math.abs(z - m.door.z) <= 1);
   // Well, fields, palisade (grows as the village fortifies), goblin tents.
   out.push({
     id: 'carne_grounds', bbox: [c.x - 70, base - 2, c.z - 50, c.x + 70, base + 8, c.z + 70],
@@ -539,6 +546,7 @@ function carnePlan(out) {
           if (Math.abs(x - c.x) <= 2 && z > c.z) return; // south gate (road)
           if (Math.abs(x - c.x) <= 2 && z < c.z) return; // north gate (forest)
           if (z > c.z + 25 && x > c.x - 4 && x < c.x + 30) return; // road to E-Rantel
+          if (inHouse(x, z) || byDoor(x, z)) return;
           for (let y = base + 1; y <= base + 4; y++) p.set(x, y, z, B.LOG);
           if ((x + z) % 2 === 0) p.set(x, base + 5, z, B.LOG);
         });
@@ -787,7 +795,9 @@ function minePlan(out) {
 
 function cryptPlan(out) {
   const c = PLACES.crypt, base = c.base;
-  out.addBuilding([building({ id: 'crypt_chapel', x: c.x - 4, z: c.z - 5, y: base, w: 9, d: 11, rot: 0, style: 'ruin', kind: 'empty', place: 'crypt' })]);
+  const chapel = building({ id: 'crypt_chapel', x: c.x - 4, z: c.z - 5, y: base, w: 9, d: 11, rot: 0, style: 'ruin', kind: 'empty', place: 'crypt' });
+  chapel.meta.spots = [{ x: c.x - 3, y: base + 1, z: c.z - 1 }]; // the middle of the nave is the stairwell
+  out.addBuilding([chapel]);
   const fy = base - 9;
   out.push({
     id: 'crypt_under', bbox: [c.x - 16, fy - 2, c.z - 30, c.x + 16, base + 2, c.z + 6],

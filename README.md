@@ -295,6 +295,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   one. If the storage is full, the older autosaves give way before a save you asked for fails.
 - **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
   in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
+- **Walkability is tested.** A headless test floods every village, town, camp, lair and dungeon with the player's
+  own moves (step up one block, fall any height, swim up) and runs the flood backwards: it fails on any spot you
+  can get into but not out of, and on any door, bed, seat, counter or chest nobody can reach. It runs on the world
+  as it starts and again with the story flags that rebuild it (Carne's palisade, burned Hollin, the Katze camp, a
+  guild undercroft under each house it can be dug beneath). It found, and these are now fixed: both of E-Rantel's
+  inns had their own doorway walled shut by the guest-room partition, the palisade ran through Emmot's house and
+  across the store's front, a den bed was blocked by crates, and the old mine's stair stopped three blocks short.
 
 **Careers**
 - **Noble path:** be knighted for valour or buy a title (Knight → Baron → Viscount → Count), receive fiefs, set taxes

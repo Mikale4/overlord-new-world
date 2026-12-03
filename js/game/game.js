@@ -38,6 +38,14 @@ const CHEST_LOOT = {
 const SETTINGS_KEY = 'overlord_nw_settings';
 export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, invertY: false, sens: 1 };
 
+// Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  json(k) { try { return JSON.parse(store.get(k) || 'null'); } catch { return null; } },
+  set(k, v) { localStorage.setItem(k, v); },
+  del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } },
+};
+
 const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [262, 214, 50], katze: [790, 878, 50], cemetery: [660, 680, 40] };
 const STARTER = {
   fighter: { main: 'longsword_crude', body: 'leather_armor', off: 'wooden_shield' },
@@ -53,7 +61,7 @@ const STARTER = {
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
-    this.settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')) };
+    this.settings = { ...DEFAULT_SETTINGS, ...(store.json(SETTINGS_KEY) || {}) };
     this.r = new Renderer(canvas, this.settings);
     this.input = new Input(canvas);
     this.mode = 'title';
@@ -70,7 +78,7 @@ export class Game {
     this.notices = [];
   }
   setUI(ui) { this.ui = ui; }
-  saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
+  saveSettings() { try { store.set(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { this.ui?.toast('Settings apply now but cannot be stored in this browser.'); } this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
 
   // ------------------------------------------------------------------ lifecycle
   start() {
@@ -193,30 +201,28 @@ export class Game {
     if (!this.S || this.mode === 'battle') return false;
     try {
       const data = this.serialize();
-      localStorage.setItem(SAVE_PREFIX + slot, data);
-      localStorage.setItem(SAVE_PREFIX + slot + '_meta', JSON.stringify({ name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName() }));
+      store.set(SAVE_PREFIX + slot, data);
+      store.set(SAVE_PREFIX + slot + '_meta', JSON.stringify({ name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName() }));
       return true;
     } catch (e) { console.error(e); this.ui?.toast('Save failed: ' + e.message); return false; }
   }
   static listSaves() {
     const out = [];
     for (const slot of ['auto', '1', '2', '3']) {
-      const m = localStorage.getItem(SAVE_PREFIX + slot + '_meta');
-      out.push({ slot, meta: m ? JSON.parse(m) : null });
+      out.push({ slot, meta: store.json(SAVE_PREFIX + slot + '_meta') });
     }
     return out;
   }
   load(slot) {
-    const raw = localStorage.getItem(SAVE_PREFIX + slot);
-    if (!raw) return false;
-    const S = JSON.parse(raw);
+    const S = store.json(SAVE_PREFIX + slot);
+    if (!S) { this.ui?.toast('That save could not be read.'); return false; }
     S.settings = this.settings;
     this.S = S;
     this.enterWorld(null);
     this.ui.toast('Loaded.');
     return true;
   }
-  deleteSave(slot) { localStorage.removeItem(SAVE_PREFIX + slot); localStorage.removeItem(SAVE_PREFIX + slot + '_meta'); }
+  deleteSave(slot) { store.del(SAVE_PREFIX + slot); store.del(SAVE_PREFIX + slot + '_meta'); }
 
   // ------------------------------------------------------------------ player model
   refreshPlayerModel() {

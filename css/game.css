@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0b0a0e; --panel: rgba(18, 15, 20, 0.92); --panel2: rgba(34, 28, 34, 0.95); --line: #4a3d2c; --gold: #d8b46a; --gold2: #f0d898;
   --text: #ece4d4; --muted: #a49a88; --red: #d0503a; --green: #7ac070; --blue: #5aa0e0; --hp: #c0392b; --mp: #3a74d0; --sp: #c8a030;
   --font: 'Georgia', 'Times New Roman', serif; --ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

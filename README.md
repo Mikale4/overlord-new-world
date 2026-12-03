@@ -17,7 +17,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000/overlord/
 ```
 
-Any static server works. Saves live in the browser's `localStorage` (3 manual slots plus an autosave).
+Any static server works. Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves).
 
 Tests (Node 20+): `cd overlord && node --test tests/*.test.mjs`
 
@@ -155,6 +155,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   sheet (before → after), including the item it replaces, a shield a two-handed weapon puts away, and passives it
   switches on or off. Tapping a worn item shows the same window with Take off. A test fails if an item ever gets a
   stat these windows don't show. Potions, flasks and scrolls list what they do, how much, and where they can be used.
+  Every item has a description (what it is, and for gear, what its kind and metal are like), and the window
+  works out from the game's own tables where it comes from and what it is for: which monsters drop it, what it is
+  made from and at which station and skill, what it goes into, and for a tome, what its spell does. Shop lists show
+  the description for goods that have no stats.
   The battle preview gives each target's expected flask damage.
 - Holy Water burns only undead and demons (×1.6 damage). Living enemies in the splash take nothing, and the party AI
   won't throw it at them.
@@ -283,7 +287,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   shared pack: potions when hurt, mana and stamina when dry, antidotes, thrown flasks into crowds, scrolls, and
   smoke when a fight is lost. Area spells avoid allies. In 80 simulated fights against foes three levels up, auto
   parties won all 80 and lost one member in total.
-- Save, load and autosave (at the start, once per in-game day, and when the tab is hidden or closed).
+- Save, load and autosave. The game autosaves every three real minutes of play, right before and right after
+  every battle, when you arrive somewhere, after you sleep, when you enter or leave a foreign city, and when the tab
+  is hidden or closed (a small "Autosaved" fades in at the bottom). It keeps three autosaves: the latest, and two
+  earlier ones at least five minutes apart, so a fight you can't win or a corner you can't get out of never leaves
+  you only a save from inside it. When you die you can load the latest (from just before the fight) or an earlier
+  one. If the storage is full, the older autosaves give way before a save you asked for fails.
+- **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
+  in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
 
 **Careers**
 - **Noble path:** be knighted for valour or buy a title (Knight → Baron → Viscount → Count), receive fiefs, set taxes
@@ -352,6 +363,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   you in Arwintar, the knights arrest you, and the cells are in their barracks. Companions told to wait stay in the
   city until you come back. Walk out of the West Gate to take the road home; your house and everything you changed
   in either place are as you left them.
+- **The Royal Capital, Re-Estize, is a city you walk too**, on its own map. The post coach sets you down on the
+  East Road outside the East Gate, where two towers fly the King's red banners. Inside the old walls: the Central
+  Plaza with its roofed well and six striped stalls, the Merchant District along the East Road, the Noble Quarter's
+  mansions and walled gardens to the north-east, the Old Town's crooked lanes, the Temple of the Four in the west,
+  the mud lanes, sheds and warehouses of the south, and in the north-west Ro-Lente Castle: a moat, a bridge with a
+  portcullis, a curtain wall with twelve towers, Valencia Palace and the keep. About 190 people live there:
+  soldiers of the Royal Army on eight posts in two shifts (the Royal Guard in plate either side of the castle
+  bridge), stall-keepers, the smith, the Magic Guild's clerk and the apothecary on the East Road, two priests,
+  the Royal Chamberlain, the coachmaster, the Eight Fingers' fence and his ruffians in the Warehouse District,
+  beggars, two sellswords for hire at the Rock Dragon's Tail, noble families with their servants, and households
+  of craftsmen, clerks and warehouse hands. Each keeper sells their own goods and buys only what they deal in. The
+  priests heal your whole party for an offering (not if your deeds are dark enough), the Chamberlain arranges your
+  hearing at court, the fence sells what the law forbids, and the coachmaster books the journey home.
+  On day 58 the timeline's demon riot burns a block of the Merchant District to the shells. The families who lived
+  there shelter in the temple until day 110, when the street is rebuilt. You see both, the map shows the burned
+  houses, and it happens whether you are in the city or not.
 
 **Guild base**
 - Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
@@ -410,9 +437,11 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Most caravans still travel off-screen.** You can ride along only on the roads between E-Rantel, the
   waystation, Carne and Hollin; wagons to the Empire, the Holy Kingdom, the other off-map regions and the Green
   Claw lizardmen go alone, and the road there is a roll of the dice, not a journey.
-- **Only Arwintar is walkable.** The Royal Capital, the Holy City, the Council State and the dwarven tunnels are
-  still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. In Arwintar
-  the palace stays shut behind its barred gate, and there is no audience with the Emperor.
+- **Only Arwintar and the Royal Capital are walkable.** The Holy City, the Council State and the dwarven tunnels
+  are still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. The
+  palaces stay shut: in Arwintar behind its barred gate, in Re-Estize behind the castle's portcullis. There is no
+  audience with the Emperor or the King, and the court is a hearing you buy, not a room you walk into. During the
+  capital's riot the fire is there but the demons are not; you will not meet Jaldabaoth in the streets.
 - **Wars stay squad-sized.** Army service gives you battles of a handful of units each; the war itself is still
   resolved by the simulation and the timeline.
 - **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
@@ -430,7 +459,8 @@ These are honestly missing or only partial. None of them has a button pretending
 index.html, css/game.css
 js/main.js               entry point
 js/world/                terrain generation, structures, chunked voxel storage, meshing, small-voxel props,
-                         the city of Arwintar (arwintar.js)
+                         the city of Arwintar (arwintar.js), the Royal Capital (reestize.js), the walkable-city
+                         registry (cities.js)
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
                          people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
                          blocky models and how everyone moves and holds things (models.js), effects
@@ -441,7 +471,7 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
-                         nations/markets/factions/rumours/teams, quests, the people of Arwintar (cityfolk.js),
+                         nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          how fast someone notices you (senses.js)
 js/data/                 races, classes, abilities, items, monsters, blocks
 js/ui/                   all menus and screens

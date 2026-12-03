@@ -96,3 +96,17 @@ test('an item beside the one worn in its slot: which stats are better and which 
   // the same item is the same in every stat
   assert.ok(CH.compareItems(ITEMS.dagger_iron, ITEMS.dagger_iron).every((x) => x.cmp === 0));
 });
+
+// Every item says what it is: a description of its own, not just numbers. Gear of a kind and a metal gets both
+// halves; a tome is a spellbook; every recipe and loot table names items that exist.
+test('every item has a description, and every recipe and drop names a real item', async () => {
+  const { RECIPES } = await import('../js/data/items.js');
+  const { MONSTERS } = await import('../js/data/monsters.js');
+  const missing = Object.values(ITEMS).filter((it) => !it.desc || it.desc.length < 12).map((it) => it.id);
+  assert.deepEqual(missing, [], 'items without a description');
+  assert.match(ITEMS.chainmail_mithril.desc, /hauberk/); assert.match(ITEMS.chainmail_mithril.desc, /Mithril/); assert.match(ITEMS.chainmail_mithril.desc, /one class lighter/);
+  assert.match(ITEMS.longsword_crude.desc, /Crude work/);
+  assert.match(ITEMS.tome_fly.desc, /spellbook/i);
+  for (const r of RECIPES) { assert.ok(ITEMS[r.out], r.id); for (const k of Object.keys(r.in)) assert.ok(ITEMS[k], `${r.id}: ${k}`); }
+  for (const [id, m] of Object.entries(MONSTERS)) for (const [k] of m.loot || []) assert.ok(ITEMS[k], `${id} drops ${k}`);
+});

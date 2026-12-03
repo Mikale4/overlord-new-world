@@ -18,8 +18,9 @@ export const CITY_TITLES = {
 const KNIGHT_LOOK = { armor: 'plate', armorCol: 0xb89a4a, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x2a2f6a };
 const GUARD_LOOK = { armor: 'chain', armorCol: 0x6a6f80, helm: 'helm', weapon: 'spear', metal: 'steel', cape: 0x2a2f6a };
 
-// Build Arwintar's people from its plan. Deterministic.
+// Build a city's people from its plan. Deterministic.
 export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
+  if (region === 'capital') return buildCapitalRoster(plan, seed);
   const rng = new RNG(seed ^ hashStr(region));
   const B = plan.buildings, M = plan.meta;
   const npcs = {};
@@ -109,4 +110,119 @@ export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
 function houseFor(B, i) {
   const ids = Object.keys(B).filter((k) => k.startsWith('arw_house'));
   return ids.length ? ids[i % ids.length] : null;
+}
+
+// ------------------------------------------------------------------------------------------ Re-Estize
+// The people of the royal capital (world/reestize.js): soldiers of the Royal Army at the gate, the plaza and the
+// castle bridge, the Chamberlain who takes petitions for the court, the keepers of the inn, the stalls and the
+// shops on the East Road, the priests of the Four, the coachmaster, the Eight Fingers' fence and his ruffians in
+// the Warehouse District, beggars, sellswords for hire, and the families of every house, from the Noble
+// Quarter's mansions to the sheds of the south. Kept in the save with `place: 'capital'` and `city: 'capital'`.
+const CAP_M = ['Ansel', 'Bastian', 'Cedric', 'Dorian', 'Edwin', 'Florent', 'Gaspard', 'Hugo', 'Ivo', 'Jasper', 'Lucan', 'Marius', 'Nils', 'Oswin', 'Percival', 'Quentin', 'Roland', 'Silas', 'Tristan', 'Ulric', 'Victor', 'Willem', 'Bertram', 'Godric'];
+const CAP_F = ['Adela', 'Beatrix', 'Celine', 'Delphine', 'Elise', 'Fleur', 'Giselle', 'Helene', 'Isolde', 'Juliette', 'Lisette', 'Margot', 'Nadine', 'Odile', 'Rosalie', 'Sophie', 'Valerie', 'Yvette', 'Agnes', 'Mathilde'];
+const CAP_FAM = ['Ashworth', 'Belmont', 'Corbin', 'Delacour', 'Everard', 'Fairbanks', 'Grantham', 'Hollis', 'Ingram', 'Langley', 'Marlowe', 'Northcott', 'Pemberton', 'Rowe', 'Sterling', 'Thorne', 'Whitlock', 'Arden', 'Bramwell', 'Calloway', 'Dunmore'];
+export const CAP_TITLES = {
+  soldier: 'Royal Soldier', royal: 'Royal Guard', chamberlain: 'Royal Chamberlain', priest: 'Priest of the Four', acolyte: 'Acolyte of the Four', magic: 'Magic Guild Clerk',
+  coach: 'Coachmaster', fence: 'Fence', ruffian: 'Eight Fingers Ruffian', noble: 'Noble', lady: 'Noblewoman', servant: 'Servant', citizen: 'Citizen', craftsman: 'Craftsman', dockhand: 'Warehouse Hand',
+};
+const SOLDIER_LOOK = { armor: 'chain', armorCol: 0x7a7a80, helm: 'helm', weapon: 'spear', metal: 'iron', cape: 0xa32b2b };
+const ROYAL_LOOK = { armor: 'plate', armorCol: 0xd0d0d8, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0xa32b2b };
+const RUFFIAN_LOOK = { armor: 'leather', helm: 'hood', armorCol: 0x2a2a2a };
+
+function buildCapitalRoster(plan, seed) {
+  const region = 'capital', rng = new RNG(seed ^ hashStr(region));
+  const B = plan.buildings, M = plan.meta;
+  const npcs = {};
+  const name = (sex, fam = rng.pick(CAP_FAM)) => `${rng.pick(sex === 'f' ? CAP_F : CAP_M)} ${fam}`;
+  const add = (n) => {
+    const info = ROLE_INFO[n.role] || ROLE_INFO.villager;
+    const r = new RNG(hashStr(n.id));
+    const lvl = n.lvl || r.int(info.lvl[0], info.lvl[1]);
+    npcs[n.id] = {
+      race: 'human', alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: Math.round(20 + lvl * lvl * 8 * r.float(0.5, 1.5)),
+      karma: n.role === 'thug' ? -200 : 50, title: info.title, sched: info.sched, traits: [], place: region, city: region, ...n, lvl, look: { seed: n.id, ...(n.look || {}) },
+    };
+  };
+  const sexOf = (p = 0.5) => (rng.chance(p) ? 'f' : 'm');
+  const homes = Object.keys(B).filter((k) => B[k].kind === 'home' && /^cap_(house|manor)_/.test(k));
+  const homeFor = (i) => (homes.length ? homes[i % homes.length] : null);
+
+  // The Rock Dragon's Tail, on the plaza
+  if (B.cap_inn) {
+    add({ id: 'cap_innkeeper', name: name('m'), sex: 'm', role: 'innkeeper', home: 'cap_inn', bed: 0, work: 'cap_inn:work', look: { shirt: 0xd8ccb0, apron: true, beard: true }, lvl: 5,
+      bio: 'Keeps the Rock Dragon\'s Tail on the Central Plaza. He knows which nobles drink where, and says nothing about any of them.' });
+    add({ id: 'cap_server', name: name('f'), sex: 'f', role: 'barmaid', home: 'cap_inn', bed: 0, work: 'cap_inn:customer', look: { shirt: 0x7a2a2a, hairStyle: 1 } });
+    // sellswords between contracts, for hire
+    [['fighter', 5, 45, { main: 'longsword_steel', body: 'chainmail_steel' }, 'chain'], ['ranger', 5, 40, { main: 'shortbow', body: 'leather_armor' }, 'leather']].forEach(([cls, lvl, wage, equip, armor], i) => {
+      const sex = i ? 'f' : 'm';
+      add({ id: `cap_sellsword_${i}`, name: name(sex), sex, role: 'mercenary', home: 'cap_inn', work: 'cap_inn:spot', look: { armor }, lvl: lvl + 1,
+        recruit: { cls, lvl, aff: -100, wage, equip }, bio: 'A sellsword between contracts, drinking at the Rock Dragon\'s Tail until somebody pays for a sword.' });
+    });
+  }
+  // the plaza stalls: what they sell is the city market (rpg/travel.js CITY_SHOPS.capital.market)
+  const wares = ['wine from the south', 'salt and spices', 'cloth and silk', 'cloaks and hoods', 'wine and salt', 'cloth from the weavers\' lane'];
+  (M.market?.stalls || []).forEach((s, i) => {
+    const sex = sexOf();
+    add({ id: `cap_stall_${i}`, name: name(sex), sex, role: 'merchant', stall: i, venue: 'market', home: null, look: { apron: i % 2 === 1, shirt: [0x7a3a2a, 0x3a4a6a, 0x5a6a3a, 0x6a3a5a, 0x8a6a3a, 0x3a5a5a][i % 6] },
+      bio: `Sells ${wares[i % wares.length]} from a stall on the Central Plaza.` });
+  });
+  // the shops on the East Road
+  if (B.cap_smith) add({ id: 'cap_smith', name: name('m'), sex: 'm', role: 'smith', home: 'cap_smith', bed: 0, work: 'cap_smith:work', venue: 'smith', look: { apron: true, beard: true, bulky: true }, lvl: 7,
+    bio: 'Forges for the Royal Army when it pays, which is seldom, and for anyone else who does.' });
+  if (B.cap_magic) add({ id: 'cap_magister', name: name('f'), sex: 'f', role: 'mage', title: CAP_TITLES.magic, home: 'cap_magic', bed: 0, work: 'cap_magic:work', venue: 'books', look: { armor: 'robe', armorCol: 0x3a2a5a, hair: 0x6a6a6a }, lvl: 11,
+    bio: 'Keeps the Magic Guild\'s shop in the capital: spellbooks, scrolls and histories, sold and bought.' });
+  if (B.cap_apothecary) add({ id: 'cap_apothecary', name: name('m'), sex: 'm', role: 'apothecary', home: 'cap_apothecary', bed: 0, work: 'cap_apothecary:work', venue: 'apothecary', look: { shirt: 0x3a5a3a, apron: true }, lvl: 8,
+    bio: 'Brews potions and antidotes, and buys herbs from anyone who brings them up from the country.' });
+  // the Temple of the Four
+  if (B.cap_temple) {
+    add({ id: 'cap_priest', name: name('m'), sex: 'm', role: 'priest', title: CAP_TITLES.priest, home: 'cap_temple', bed: 0, work: 'cap_temple:work', venue: 'chapel', look: { armor: 'robe', armorCol: 0xe0d8c0 }, lvl: 14,
+      bio: 'A priest of the Four Great Gods. The temple heals those who ask, for an offering; the offering is not optional.' });
+    add({ id: 'cap_acolyte', name: name('f'), sex: 'f', role: 'priest', title: CAP_TITLES.acolyte, home: 'cap_temple', bed: 0, work: 'cap_temple:customer', look: { armor: 'robe', armorCol: 0xc8c0a8 }, lvl: 5 });
+  }
+  // the court: petitions go through the Chamberlain, at the foot of the castle bridge by day
+  if (M.castleGate) add({ id: 'cap_chamberlain', name: name('m', 'Ravencourt'), sex: 'm', role: 'clerk', title: CAP_TITLES.chamberlain, sched: 'official', home: homes.find((h) => h.startsWith('cap_manor')) || homeFor(0), bed: 0, workAt: M.castleGate, venue: 'court',
+    look: { shirt: 0x5a1a2a, cape: 0x2a1a1a, beard: true }, lvl: 9, bio: 'Royal Chamberlain. Every petition to the court passes through his hands, and some of the gifts that come with them stay there.' });
+  // the coach station outside the East Gate
+  if (M.coach) add({ id: 'cap_coachmaster', name: name('m'), sex: 'm', role: 'clerk', title: CAP_TITLES.coach, sched: 'official', home: 'cap_coach', workAt: M.coach.work, venue: 'home',
+    look: { shirt: 0x4a3a2a, hat: true }, lvl: 3, bio: 'Runs the Kingdom post coaches along the East Road to E-Rantel and back.' });
+  // the Royal Army on its posts: the gate, the plaza, the castle bridge (the Royal Guard), the south, the East Road
+  (M.posts || []).forEach((_, i) => {
+    const royal = i === 4 || i === 5, sex = rng.chance(0.12) ? 'f' : 'm';
+    add({ id: `cap_soldier_${i}`, name: name(sex), sex, role: 'guard', title: royal ? CAP_TITLES.royal : CAP_TITLES.soldier, home: 'cap_barracks', bed: i % Math.max(1, B.cap_barracks?.beds.length || 1),
+      post: i, shift: i % 2, look: royal ? ROYAL_LOOK : SOLDIER_LOOK, lvl: royal ? 12 + (i % 2) : 6 + (i % 3) });
+  });
+  // the Eight Fingers, in the Warehouse District
+  if (B.cap_den) {
+    add({ id: 'cap_fence', name: name('m'), sex: 'm', role: 'thug', title: CAP_TITLES.fence, home: 'cap_den', bed: 0, work: 'cap_den:work', venue: 'blackmarket', look: { ...RUFFIAN_LOOK, helm: null, shirt: 0x3a1a3a, beard: true }, lvl: 10,
+      bio: 'Keeps the back room of a brothel in the Warehouse District. What he sells, the law forbids; who he works for, nobody says aloud.' });
+    for (let i = 0; i < 3; i++) add({ id: `cap_ruffian_${i}`, name: name('m'), sex: 'm', role: 'thug', title: CAP_TITLES.ruffian, home: 'cap_den', bed: i % 2, look: RUFFIAN_LOOK, lvl: 5 + i });
+  }
+  for (let i = 0; i < 3; i++) { const sex = sexOf(0.4); add({ id: `cap_beggar_${i}`, name: rng.pick(sex === 'f' ? CAP_F : CAP_M), sex, role: 'beggar', home: null, look: { shirt: 0x5a5040, armorCol: 0x4a4030 } }); }
+  // the houses: noble families with a servant in the mansions, households everywhere else
+  for (const id of homes) {
+    const b = B[id], fam = rng.pick(CAP_FAM), beds = Math.max(1, b.beds.filter((x) => x.bed).length), zone = b.zone;
+    if (id.startsWith('cap_manor')) {
+      add({ id: `${id}_0`, name: name('m', fam), sex: 'm', role: 'villager', title: CAP_TITLES.noble, sched: 'official', home: id, bed: 0, look: { shirt: 0x2a3a6a, cape: 0x5a1a2a }, lvl: 3 });
+      add({ id: `${id}_1`, name: name('f', fam), sex: 'f', role: 'villager', title: CAP_TITLES.lady, home: id, bed: 0, look: { shirt: 0x6a2a4a } });
+      add({ id: `${id}_2`, name: name(sexOf()), sex: sexOf(), role: 'laborer', title: CAP_TITLES.servant, sched: 'villager', home: id, bed: Math.min(1, b.beds.length - 1), look: { apron: true } });
+      continue;
+    }
+    const n = Math.min(3, beds + (rng.chance(0.35) ? 1 : 0));
+    for (let i = 0; i < n; i++) {
+      const sex = i === 0 ? 'm' : i === 1 ? 'f' : sexOf();
+      const child = i >= 2;
+      const role = child ? 'child' : zone === 'south' ? (rng.chance(0.06) ? 'beggar' : rng.pick(['laborer', 'laborer', 'villager'])) : zone === 'merchant' ? rng.pick(['merchant', 'villager', 'clerk', 'laborer']) : rng.pick(['laborer', 'villager', 'villager', 'clerk', 'merchant']);
+      const r = { id: `${id}_${i}`, name: name(sex, fam), sex, role, home: id, bed: Math.min(i, b.beds.length - 1), look: child ? { scale: 0.68 } : {} };
+      if (role === 'clerk') { // clerks of the crown at the castle bridge, of the guilds on the plaza
+        const at = rng.chance(0.5) && M.castleGate ? M.castleGate : M.capital?.center;
+        r.title = at === M.castleGate ? 'Royal Clerk' : 'Guild Clerk'; r.sched = 'official';
+        if (at) r.workAt = { x: at.x + rng.int(-3, 3), y: null, z: at.z + rng.int(-3, 3), loose: true };
+      }
+      if (role === 'merchant') { r.title = CAP_TITLES.craftsman; r.sched = 'villager'; }
+      if (role === 'laborer' && zone === 'south') r.title = CAP_TITLES.dockhand;
+      if (role === 'beggar') r.home = null;
+      add(r);
+    }
+  }
+  return npcs;
 }

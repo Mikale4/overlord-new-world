@@ -77,7 +77,10 @@ export class CityGenerator {
   // the coach road leaves by the west; nobody walks the last stretch of map to its very edge (game.js clamps to margin)
   get margin() { return 8; }
   exitAt(x, z) { return x < 14 && Math.abs(z - CZ) < 7; }
+  get exitLabel() { return 'Travel: the road back to the Kingdom'; }
   heightAt(x, z) { return cityHeight(x, z); }
+  mapImage() { return cityMapImage(this.plan); }
+  flagged() { return []; }
 
   generate(cx, cz) {
     const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS);
@@ -531,6 +534,7 @@ export function arwintarPlan() {
     center: { x: CX, y: BASE + 1, z: CZ + 12 },
     arrival: { x: 24, y: BASE + 1, z: CZ + 1 }, arrivalYaw: Math.PI / 2,
     jail: { x: bar.door.x, y: BASE + 1, z: bar.door.z + 2 },
+    exitNote: 'The coach road home leaves by the West Gate.',
     landmarks: [
       { id: 'plaza', name: 'the Central Plaza and the market', short: 'Central Plaza', x: CX, z: CZ },
       { id: 'palace', name: 'the Imperial Palace', short: 'Imperial Palace', x: CX, z: PALACE.z1 },

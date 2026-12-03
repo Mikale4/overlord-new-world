@@ -82,7 +82,7 @@ test('the venues: each sells its own goods and buys only what it deals in', () =
   assert.equal(TR.citySellPrice('arwintar', 'longsword_steel', 'academy'), 0, 'but not swords');
   assert.ok(TR.citySellPrice('arwintar', 'longsword_steel', 'armoury') > 0, 'the Armoury does');
   assert.ok(TR.citySellPrice('arwintar', 'wolf_pelt', 'market') > 0, 'the plaza market takes anything');
-  assert.ok(TR.CITY_MAPS.arwintar && !TR.CITY_MAPS.capital, 'only Arwintar is walkable so far');
+  assert.ok(TR.CITY_MAPS.arwintar && TR.CITY_MAPS.capital && Object.keys(TR.CITY_MAPS).length === 2, 'Arwintar and the Royal Capital are walkable; elsewhere is still told in text');
 });
 
 test('the map picture covers the city', () => {

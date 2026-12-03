@@ -712,16 +712,24 @@ function dig(out, o) {
   out.push({
     id, bbox: [Math.min(rx0, ex - 2) - 1, floor - 2, Math.min(rz0, ez, tunnelEnd) - 2, Math.max(rx1, ex + 2) + 1, ey + 6, Math.max(rz1, ez, tunnelEnd) + 2],
     paint(p, flags) {
-      for (const [sz, sy] of steps) {
-        p.box(ex - 1, sy, sz, ex + 1, sy + 3, sz, 0);
-        p.box(ex - 1, sy - 1, sz, ex + 1, sy - 1, sz, B.COBBLE);
-        p.set(ex - 2, sy + 3, sz, B.PLANKS); p.set(ex + 2, sy + 3, sz, B.PLANKS);
-      }
       for (const r of rooms) {
         const [x0, z0, x1, z1, hh = 4] = r;
         p.box(x0, floor, z0, x1, floor + hh - 1, z1, 0);
         p.box(x0, floor - 1, z0, x1, floor - 1, z1, o.floorBlock || B.COBBLE);
         if (lantern && x1 - x0 >= 2) { p.set(x0 + 1, floor + hh - 1, z0 + 1, B.LANTERN); if (x1 - x0 > 6 || z1 - z0 > 6) p.set(x1 - 1, floor + hh - 1, z1 - 1, B.LANTERN); }
+      }
+      // from the foot of the stair, a passage on to the nearest room it points at (a shallow stair can stop short)
+      const ahead = rooms.filter((r) => r[0] <= ex && ex <= r[2]).map((r) => (dirz < 0 ? r[3] : r[1])).filter((e) => (e - tunnelEnd) * dirz >= 0);
+      if (ahead.length) {
+        const to = dirz < 0 ? Math.max(...ahead) : Math.min(...ahead);
+        p.box(ex - 1, floor, Math.min(tunnelEnd, to), ex + 1, floor + 3, Math.max(tunnelEnd, to), 0);
+        p.box(ex - 1, floor - 1, Math.min(tunnelEnd, to), ex + 1, floor - 1, Math.max(tunnelEnd, to), o.floorBlock || B.COBBLE);
+      }
+      // the stair after the rooms, so a room that reaches the foot of the stair can't carve away its last step
+      for (const [sz, sy] of steps) {
+        p.box(ex - 1, sy, sz, ex + 1, sy + 3, sz, 0);
+        p.box(ex - 1, sy - 1, sz, ex + 1, sy - 1, sz, B.COBBLE);
+        p.set(ex - 2, sy + 3, sz, B.PLANKS); p.set(ex + 2, sy + 3, sz, B.PLANKS);
       }
       if (deco) deco(p, floor, flags);
     },
@@ -784,9 +792,10 @@ function cryptPlan(out) {
   out.push({
     id: 'crypt_under', bbox: [c.x - 16, fy - 2, c.z - 30, c.x + 16, base + 2, c.z + 6],
     paint(p) {
-      for (let i = 0; i < 9; i++) { p.box(c.x - 1, base - i, c.z + 2 - i, c.x + 1, base + 3 - i, c.z + 2 - i, 0); p.box(c.x - 1, base - i - 1, c.z + 2 - i, c.x + 1, base - i - 1, c.z + 2 - i, B.STONEBRICK); }
       const rooms = [[c.x - 1, c.z - 16, c.x + 1, c.z - 6], [c.x - 10, c.z - 14, c.x - 3, c.z - 8], [c.x + 3, c.z - 14, c.x + 10, c.z - 8], [c.x - 2, c.z - 15, c.x - 2, c.z - 11], [c.x + 2, c.z - 13, c.x + 2, c.z - 11], [c.x - 6, c.z - 28, c.x + 6, c.z - 17]];
       for (const [x0, z0, x1, z1] of rooms) { p.box(x0, fy, z0, x1, fy + 3, z1, 0); p.box(x0, fy - 1, z0, x1, fy - 1, z1, B.STONEBRICK); }
+      // the stair down from the chapel, after the rooms: carved first, the hall used to swallow its bottom step
+      for (let i = 0; i < 9; i++) { p.box(c.x - 1, base - i, c.z + 2 - i, c.x + 1, base + 3 - i, c.z + 2 - i, 0); p.box(c.x - 1, base - i - 1, c.z + 2 - i, c.x + 1, base - i - 1, c.z + 2 - i, B.STONEBRICK); }
       for (let x = c.x - 9; x <= c.x - 4; x += 2) { p.set(x, fy, c.z - 13, B.TOMBSTONE); p.set(x, fy, c.z - 9, B.BONE); }
       for (let x = c.x + 4; x <= c.x + 9; x += 2) { p.set(x, fy, c.z - 13, B.TOMBSTONE); p.set(x, fy, c.z - 9, B.TOMBSTONE); }
       p.box(c.x - 1, fy, c.z - 26, c.x + 1, fy, c.z - 24, B.DARKSTONE);

@@ -138,8 +138,8 @@ export function rumoursAt(dest, now, rng) {
   return out;
 }
 
-// Foreign cities you can walk round (world/arwintar.js). The others are still a city screen.
-export const CITY_MAPS = { arwintar: true };
+// Foreign cities you can walk round (world/cities.js). The others are still a city screen.
+export const CITY_MAPS = { arwintar: true, capital: true };
 // In a city you walk, the market is split between the people who keep it: each venue sells its own goods and
 // buys only what it deals in (buys: null takes anything, at the city's prices).
 export const CITY_SHOPS = {
@@ -148,7 +148,16 @@ export const CITY_SHOPS = {
     academy: { name: 'The Imperial Magic Academy', sells: ['tome_fireball', 'tome_haste', 'tome_lightning', 'tome_fly', 'scroll_fireball', 'mana_potion'], buys: ['magic', 'potion'] },
     armoury: { name: 'The Imperial Armoury', sells: ['longsword_steel', 'chainmail_steel', 'longsword_mithril', 'chainshirt_mithril', 'steel_ingot'], buys: ['weapon', 'armor', 'ore'] },
   },
+  capital: {
+    market: { name: 'The plaza market', sells: ['wine', 'salt', 'cloth', 'fine_silk', 'spices', 'cloak'], buys: null },
+    smith: { name: 'The smith on the East Road', sells: ['longsword_steel', 'shortsword_steel', 'spear_steel', 'mace_steel', 'chainmail_steel'], buys: ['weapon', 'armor', 'ore'] },
+    books: { name: 'The Magic Guild', sells: ['book_history', 'book_gods', 'tome_charm_person', 'tome_magic_shield', 'tome_sleep', 'scroll_magic_arrow', 'scroll_healing'], buys: ['magic'] },
+    apothecary: { name: 'The apothecary on the East Road', sells: ['potion_minor', 'potion_healing', 'antidote', 'mana_potion'], buys: ['potion', 'herb'] },
+  },
 };
+// The Temple of the Four in the capital heals for an offering, each traveller in the party; it turns away those
+// whose deeds it has heard of.
+export const TEMPLE_HEAL = { capital: { each: 40, minKarma: -100 } };
 // Market abroad: the city's own goods are cheap; what it wants sells high.
 export function cityStock(dest, shop = null) {
   const R = REGIONS[dest], C = CITIES[dest], V = shop && CITY_SHOPS[dest]?.[shop];

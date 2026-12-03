@@ -203,6 +203,11 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .idiff { grid-template-columns: 1fr; }
 .istats > div, .idiff > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .istats > div.wide { grid-column: 1 / -1; }
+.idesc { margin: 4px 0 8px; font-style: italic; line-height: 1.45; color: var(--text, #e8dfcc); }
+.isrc { margin: 6px 0 8px; font-size: 13.5px; border-top: 1px solid rgba(255,255,255,0.08); }
+.isrc > div { display: grid; grid-template-columns: 108px 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.isrc span { color: var(--muted); }
+.isrc b { font-weight: 500; }
 .istats span, .idiff span { color: var(--muted); }
 .istats b, .idiff b { font-weight: 600; text-align: right; }
 .idiff i { font-style: normal; }
@@ -564,3 +569,8 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
   .btn.mini { min-height: 32px; padding: 4px 10px; font-size: 12px; }
   input[type="checkbox"], input[type="radio"], label.chk input { width: 20px; height: 20px; flex: none; }
 }
+
+/* autosave mark: a quiet word in the corner that fades */
+.autosave-mark { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px 12px; border-radius: 12px; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); background: rgba(20, 16, 14, 0.55); pointer-events: none; opacity: 0; z-index: 40; }
+.autosave-mark.on { animation: autosave-fade 2.2s ease forwards; }
+@keyframes autosave-fade { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }

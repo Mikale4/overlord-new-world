@@ -16,7 +16,7 @@ import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 
-const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30 };
+const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
   er_forsale_a: { name: 'Two-storey townhouse, west E-Rantel', price: 6000, place: 'erantel' },
   er_forsale_b: { name: 'Small house, outer ward of E-Rantel', price: 3200, place: 'erantel' },
@@ -158,8 +158,9 @@ function npcMenu(g, n, ent, calmed) {
   // Trade: in a foreign city you walk, each keeper's goods are their venue's (rpg/travel.js CITY_SHOPS)
   if (n.city && n.venue && VENUE_LABEL[n.venue]) {
     const open = n.venue !== 'market' || (hourOf(S.t) >= 7 && hourOf(S.t) <= 18.5);
-    if (attitude(n) === 'hateful') opts.push({ label: `${VENUE_LABEL[n.venue]} (they refuse to deal with you)`, off: true, fn: () => null });
-    else opts.push({ label: VENUE_LABEL[n.venue], off: !open, fn: () => { g.ui.openAbroad(n.venue, n); return null; } });
+    const label = n.venue === 'home' ? `I need passage back to ${n.city === 'capital' ? 'E-Rantel' : 'the Kingdom'}.` : VENUE_LABEL[n.venue];
+    if (attitude(n) === 'hateful') opts.push({ label: `${label} (they refuse to deal with you)`, off: true, fn: () => null });
+    else opts.push({ label, off: !open, fn: () => { g.ui.openAbroad(n.venue, n); return null; } });
   }
   const shopId = n.city ? null : n.shop || (n.role === 'merchant' ? (n.stallShop || 'food') : null);
   if (shopId && SOC.SHOPS[shopId]) {
@@ -215,7 +216,11 @@ function npcMenu(g, n, ent, calmed) {
 }
 
 // ------------------------------------------------------------------ the people of a foreign city (sim/cityfolk.js)
-const VENUE_LABEL = { market: 'Trade', academy: 'Browse the Academy\'s books and scrolls', armoury: 'Trade (the Imperial Armoury)', arena: 'About the arena…', home: 'I need passage back to the Kingdom.' };
+const VENUE_LABEL = {
+  market: 'Trade', academy: 'Browse the Academy\'s books and scrolls', armoury: 'Trade (the Imperial Armoury)', arena: 'About the arena…', home: 'I need passage home.',
+  smith: 'Trade (weapons and armour)', books: 'Browse the Magic Guild\'s books and scrolls', apothecary: 'Trade (potions and herbs)', chapel: 'Ask the priests for healing',
+  court: 'I would like a hearing at court.', blackmarket: 'I hear you sell what the law forbids.',
+};
 function cityGreeting(n, tod) {
   const id = n.id.replace(/_\d+$/, '');
   const lines = {
@@ -230,8 +235,28 @@ function cityGreeting(n, tod) {
     arw_coachmaster: '"The Kingdom coach leaves when it is full, or when you pay for the empty seats."',
     arw_worker: '"A worker, yes. No guild, no rules, no questions asked. You have a job?"',
     arw_crowd: '"Did you see the last bout? Blood on the sand from one end to the other."',
+    cap_soldier: n.title === 'Royal Guard' ? `"${tod}. The castle is closed to those without business there. State yours to the Chamberlain."` : `"${tod}. Keep out of trouble, and out of the warehouse district after dark."`,
+    cap_innkeeper: '"The Rock Dragon\'s Tail. Clean rooms, honest ale, and I don\'t ask who you work for."',
+    cap_server: '"Ale or wine? The wine\'s from the south and costs twice what it\'s worth. Everything here does."',
+    cap_sellsword: '"Between contracts. The nobles hire swords and then forget to pay them. You pay up front?"',
+    cap_stall: '"Best prices on the plaza, before the tax-farmers take their cut. Look all you like."',
+    cap_smith: '"Kingdom steel. The army orders and doesn\'t pay, so I sell to whoever does."',
+    cap_magister: '"The Magic Guild sells to anyone with coin. Most of the capital still thinks a spellbook is a curiosity."',
+    cap_apothecary: '"Potions, antidotes, mana draughts. And yes, I buy herbs, if they\'re fresh."',
+    cap_priest: '"The Four watch over all of us. The temple heals any who ask, for an offering to keep the lamps lit."',
+    cap_acolyte: '"Peace of the Four on you. Are you hurt? The Father will see you."',
+    cap_chamberlain: '"The King hears petitions when he is able. A gift for the court eases the waiting, I find."',
+    cap_coachmaster: '"The post coach to E-Rantel, by the East Road. Most of a week, if the roads are kind. They seldom are."',
+    cap_fence: '"You\'re lost, friend. Unless you\'re not. Which is it?"',
+    cap_ruffian: '"Move along. This street belongs to someone, and it isn\'t you."',
+    cap_beggar: '"A copper for an old soldier? I bled at Katze, every year they sent us."',
   };
   if (lines[id]) return lines[id];
+  if (n.city === 'capital') {
+    if (n.role === 'child') return '"Are you an adventurer? Have you killed a dragon? My father says adventurers are no better than thieves."';
+    if (n.title === 'Noble' || n.title === 'Noblewoman') return `"${tod}." They look at your boots before your face. "You are not of the court, I think."`;
+    return `"${tod}. Up from the country? Mind your purse; this city takes what it can."`;
+  }
   if (n.role === 'child') return '"Are you from the Kingdom? Is it true your king has no proper army?"';
   return `"${tod}. You are not from Arwintar, are you? It shows."`;
 }
@@ -240,9 +265,10 @@ function cityNews(g, n, ent) {
   const said = TR.rumoursAt(n.city, S.t, () => rng.float(0, 1));
   const t = said.length ? said[0] : 'Nothing worth repeating.';
   if (said.length) g.journal(`Heard in ${g.placeLabel(n.city)} from ${n.name}: ${t}`);
-  return { who: n.name, text: `"${t}"\n\nNews from the Kingdom comes late here, with the coaches.`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+  const tail = n.city === 'capital' ? 'In the capital, news of the borderlands comes with the post coach from E-Rantel, a week late.' : 'News from the Kingdom comes late here, with the coaches.';
+  return { who: n.name, text: `"${t}"\n\n${tail}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
 }
-// The way to the city's landmarks from where you stand (meta.<city>.landmarks in world/arwintar.js).
+// The way to the city's landmarks from where you stand (meta.<city>.landmarks in world/arwintar.js, world/reestize.js).
 function directions(g, n, ent) {
   const L = g.world.plan.meta[n.city]?.landmarks || [];
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };

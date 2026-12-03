@@ -37,7 +37,7 @@ import * as GB from '../rpg/guildbase.js';
 import * as OWN from '../rpg/owned.js';
 import { BASE_HOUSES, buildPlan } from '../world/structures.js';
 import { REGIONS } from '../data/regions.js';
-import { CityGenerator, districtAt } from '../world/arwintar.js';
+import { cityGenerator } from '../world/cities.js';
 import { buildCityRoster } from '../sim/cityfolk.js';
 import * as TH from '../rpg/threat.js';
 
@@ -61,6 +61,8 @@ const store = {
   set(k, v) { localStorage.setItem(k, v); },
   del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } },
 };
+
+const AUTOSAVE_EVERY = 3 * 60000, AUTOSAVE_KEEP = 5 * 60000; // real milliseconds
 
 const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [262, 214, 50], katze: [790, 878, 50], cemetery: [660, 680, 40] };
 
@@ -208,7 +210,7 @@ export class Game {
     Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDate(S.t)}, ${fmtClock(S.t)}`);
-    this.save('auto');
+    this.autosave('start', true);
   }
   enterWorld(at) {
     const S = this.S;
@@ -240,18 +242,43 @@ export class Game {
     else { S.pos = here; S.edits = this.world.serializeEdits(); }
     return JSON.stringify(S);
   }
-  save(slot = 'auto') {
+  save(slot = 'auto', quiet = false) {
     if (!this.S || this.mode === 'battle') return false;
     try {
       const data = this.serialize();
-      store.set(SAVE_PREFIX + slot, data);
+      try { store.set(SAVE_PREFIX + slot, data); } catch (e) {
+        // storage full: the older autosaves give way before a save you asked for fails
+        for (const k of ['auto3', 'auto2']) { if (k === slot) continue; store.del(SAVE_PREFIX + k); store.del(SAVE_PREFIX + k + '_meta'); }
+        store.set(SAVE_PREFIX + slot, data);
+      }
       store.set(SAVE_PREFIX + slot + '_meta', JSON.stringify({ name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName() }));
       return true;
-    } catch (e) { console.error(e); this.ui?.toast('Save failed: ' + e.message); return false; }
+    } catch (e) { console.error(e); if (!quiet || !this.saveWarned) { this.saveWarned = true; this.ui?.toast('Save failed: ' + e.message); } return false; }
+  }
+  // Autosave: three rolling slots. 'auto' is always the newest; when it is more than five real minutes old it is
+  // kept as 'auto2' (and that one as 'auto3') before being written over, so a bad moment (a fight you can't win, a
+  // hole you can't climb out of) never costs you the only way back. Called every few real minutes of play, before
+  // and after every battle, on arriving somewhere, after sleeping, and when the tab is hidden or closed.
+  autosave(why = 'timer', force = false) {
+    if (!this.S || this.S.dead || this.loading || ['battle', 'dead', 'scene', 'title'].includes(this.mode) || this.scenes?.active) return false;
+    const now = Date.now();
+    if (!force && now - (this.lastAutosave || 0) < 45000) return false;
+    const meta = store.json(SAVE_PREFIX + 'auto_meta');
+    if (meta?.real && now - meta.real > AUTOSAVE_KEEP) {
+      try {
+        for (const [from, to] of [['auto2', 'auto3'], ['auto', 'auto2']]) {
+          const d = store.get(SAVE_PREFIX + from), m = store.get(SAVE_PREFIX + from + '_meta');
+          if (d && m) { store.set(SAVE_PREFIX + to, d); store.set(SAVE_PREFIX + to + '_meta', m); }
+        }
+      } catch { store.del(SAVE_PREFIX + 'auto3'); store.del(SAVE_PREFIX + 'auto3_meta'); } // full: keep fewer
+    }
+    const ok = this.save('auto', true);
+    if (ok) { this.lastAutosave = now; this.lastAutosaveWhy = why; this.ui?.autosaved?.(); }
+    return ok;
   }
   static listSaves() {
     const out = [];
-    for (const slot of ['auto', '1', '2', '3']) {
+    for (const slot of ['auto', 'auto2', 'auto3', '1', '2', '3']) {
       out.push({ slot, meta: store.json(SAVE_PREFIX + slot + '_meta') });
     }
     return out;
@@ -269,8 +296,12 @@ export class Game {
     for (const [id, n] of Object.entries(fresh)) if (n.canon && !S.npcs[id]) S.npcs[id] = n;
     if (S.flags['nazarick.audience'] != null && !S.naz) NZ.scheduleSummons(S, S.t, 1); // granted before the Tomb could summon anyone
     this.S = S;
-    if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
-    else this.enterWorld(null);
+    this.loading = true; // loading an older save doesn't write over the newest autosave
+    try {
+      if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
+      else this.enterWorld(null);
+    } finally { this.loading = false; }
+    this.lastAutosave = Date.now();
     this.ui.toast('Loaded.');
     if (S.abroad && !this.city) this.ui.openAbroad();
     return true;
@@ -539,12 +570,14 @@ export class Game {
       const c = S.companions[id];
       if (c && c.karma > 150 && S.player.karma < -300) { this.journal(`${c.name} refuses to travel with someone like you any longer, and leaves.`); this.dismiss(id, true); }
     }
-    if (day % 1 === 0) this.save('auto');
+    this.autosave('day');
   }
 
   // ------------------------------------------------------------------ periodic checks (every real second)
   periodic() {
     const S = this.S, pos = this.player.body.pos;
+    if (Date.now() - (this.lastAutosave || 0) > AUTOSAVE_EVERY) this.autosave('timer');
+    this.markSafe();
     if (this.city) return this.cityPeriodic();
     this.syncOwned();
     const rn = regionName(pos.x, pos.z);
@@ -553,6 +586,7 @@ export class Game {
       this.ui.region(rn);
       const pid = Object.keys(PLACES).find((k) => PLACES[k].name === rn || PLACES[k].trueName === rn);
       if (pid && !S.discovered[pid]) { S.discovered[pid] = S.t; this.journal(`Discovered: ${rn}.`); }
+      if (pid) this.autosave('arrive');
       if (pid) (S.visited ||= {})[pid] ||= S.t; // somewhere you have stood yourself: Teleportation can bring you back
     }
     // Nazarick's guardians notice intruders
@@ -568,11 +602,31 @@ export class Game {
     // stray monsters inside towns don't exist; fine.
     if (S.player.hp <= 0) S.player.hp = 1;
   }
+  // The last open ground you stood on (sky overhead, not in water), kept in the save: "Stuck? Climb out" in the
+  // System menu brings you back to it if you ever end up somewhere you can't walk out of.
+  markSafe() {
+    const b = this.player.body, p = b.pos;
+    if (!b.onGround || b.inWater || this.aboard || this.mode !== 'explore') return;
+    const x = Math.floor(p.x), y = Math.floor(p.y + 0.01), z = Math.floor(p.z);
+    if (this.world.surfaceY(x, z) !== y) return;
+    this.S.safe = { x, y, z, where: this.city ? this.city.region : 'world' };
+  }
+  climbOut() {
+    const S = this.S, where = this.city ? this.city.region : 'world', sf = S.safe?.where === where ? S.safe : null;
+    let at = sf;
+    if (!at) { // nowhere recorded: the city's gate, or the nearest place in the borderlands
+      if (this.city) at = this.world.plan.meta[this.city.region].arrival;
+      else { const p = this.player.body.pos, k = Object.keys(PLACES).sort((a, b) => Math.hypot(PLACES[a].x - p.x, PLACES[a].z - p.z) - Math.hypot(PLACES[b].x - p.x, PLACES[b].z - p.z))[0]; at = { x: PLACES[k].x, z: PLACES[k].z, y: null }; }
+    }
+    this.advanceTime(3600);
+    this.placePlayer({ x: at.x, y: at.y ?? this.world.surfaceY(at.x, at.z), z: at.z });
+    this.journal('You found your way back out, an hour later and covered in dust.');
+  }
   // In a foreign city you walk: the district banner, the law and its witnesses; nothing of the borderlands
   // (their places, war camps, the Tomb's watchers) reaches this far.
   cityPeriodic() {
     const S = this.S, pos = this.player.body.pos;
-    const rn = districtAt(pos.x, pos.z);
+    const rn = this.city.gen.regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
     this.exposureCheck();
     this.guardCheck();
@@ -583,7 +637,7 @@ export class Game {
     const s = settlementAt(x, z, 4);
     return s || null;
   }
-  placeName() { const p = this.player.body.pos; return this.city ? districtAt(p.x, p.z) : regionName(p.x, p.z); }
+  placeName() { const p = this.player.body.pos; return this.city ? this.city.gen.regionName(p.x, p.z) : regionName(p.x, p.z); }
   // A place's name for the player, at home or abroad.
   placeLabel(place) { return PLACES[place]?.name || REGIONS[place]?.name || place; }
   // Which faction a place's law answers to (a foreign city: its nation).
@@ -659,7 +713,9 @@ export class Game {
     const S = this.S;
     if (S.flags[k] === v) return;
     S.flags[k] = v;
-    if (this.city) return; // the borderlands are built afresh, flags and all, when you come back (enterWorld)
+    // the borderlands are built afresh, flags and all, when you come back (enterWorld); in a city, only what it
+    // paints from this flag (the capital's burned houses) is repainted
+    if (this.city) { for (const id of this.city.gen.flagged(k)) this.world.regenerateStructure(id); this.cityShelter(); return; }
     // your shops and the rooms under your guild house repaint on their own (world/structures.js ownedPlan)
     if (k.startsWith('shop.')) { this.world?.regenerateStructure('shop_' + k.slice(5)); return; }
     if (k.startsWith('guild.')) { for (const id of BASE_HOUSES) this.world?.regenerateStructure('under_' + id); return; }
@@ -867,6 +923,7 @@ export class Game {
   }
   startBattle(o) {
     const S = this.S;
+    this.autosave('battle', true); // a fight you lose sends you back to just before it, not to your last save
     if (this.aboard) this.aboard.alight(); // nobody fights from the bench
     const pos = this.player.body.pos;
     const { sun } = this.battleCtx();
@@ -994,6 +1051,7 @@ export class Game {
     // the HUD (and on touch screens the Menu/Use/Jump buttons) was hidden for the battle: bring it back,
     // unless the battle killed you or its ending started another fight
     if (this.mode !== 'dead' && this.mode !== 'battle') this.ui.showHUD();
+    if (battle.state !== 'defeat') setTimeout(() => this.autosave('after battle', true), 0); // once the battle has let go of the map
   }
   monsterXP(u) { const m = MONSTERS[u.mid]; const tough = ((m.hp || 1) + (m.atk || 1) + (m.def || 1) + (m.mag || 0) * 0.5) / 3; return Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * tough); }
   uniqueKilled(mid) {
@@ -1084,7 +1142,7 @@ export class Game {
       return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
     }
     // where the roads leave the map (in a foreign city: the road home)
-    if (this.city) { if (this.city.gen.exitAt(pos.x, pos.z)) return { label: 'Travel: the road back to the Kingdom', travelHome: true }; }
+    if (this.city) { if (this.city.gen.exitAt(pos.x, pos.z)) return { label: this.city.gen.exitLabel, travelHome: true }; }
     else { const edge = TR.edgeAt(PLACES, pos.x, pos.z); if (edge) return { label: `Travel: ${PLACES[edge].name}`, travel: edge }; }
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
@@ -1334,6 +1392,7 @@ export class Game {
       }
     }
     this.entities.syncT = 0;
+    if (!interrupted) this.autosave('rest', true);
     return !interrupted;
   }
 
@@ -1550,18 +1609,19 @@ export class Game {
     this.mode = 'abroad';
     this.ui.openAbroad();
   }
-  // Walk a foreign city (world/arwintar.js): its own map, edits and people. S.pos and S.edits keep where you left
+  // Walk a foreign city (world/cities.js): its own map, edits and people. S.pos and S.edits keep where you left
   // the borderlands; `at` is where you stood in the city when you saved (S.abroad.pos), else its gate.
   enterCity(region, at = null) {
     const S = this.S;
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
-    this.world = new World(S.flags, new CityGenerator(S.flags));
+    this.world = new World(S.flags, cityGenerator(region, S.flags));
     this.city = { region, gen: this.world.gen };
     this.world.loadEdits(S.cityEdits?.[region]);
     this.intKey = null;
     this.r.clearChunks();
     for (const [id, n] of Object.entries(buildCityRoster(this.world.plan, region))) if (!S.npcs[id]) S.npcs[id] = n;
+    this.cityShelter();
     const M = this.world.plan.meta[region], p = this.player.body.pos;
     if (at) { p.x = at.x; p.y = at.y; p.z = at.z; this.player.yaw = at.yaw || 0; }
     else { p.x = M.arrival.x + 0.5; p.y = M.arrival.y; p.z = M.arrival.z + 0.5; this.player.yaw = M.arrivalYaw; this.camera.yaw = M.arrivalYaw - Math.PI; }
@@ -1574,12 +1634,23 @@ export class Game {
     this.r.updateChunks(this.world, p.x, p.z, 400);
     this.ui.close?.(true);
     this.ui.showHUD();
+    this.autosave('city', true);
+  }
+  // Families burned out of their houses by the capital's fire shelter in the Temple of the Four until the
+  // street is rebuilt (sim/npcs.js resolveAnchor reads n.shelter for their bed and home).
+  cityShelter() {
+    const S = this.S, gen = this.city?.gen;
+    if (!gen) return;
+    const burned = new Set(gen.flagged('capital.fire')), out = S.flags['capital.fire'] && !S.flags['capital.rebuilt'], to = this.world.plan.buildings.cap_temple ? 'cap_temple' : null;
+    if (!burned.size) return;
+    for (const n of Object.values(S.npcs)) if (n.city === this.city.region && burned.has(n.home)) { if (out && to) n.shelter = to; else delete n.shelter; }
   }
   leaveCity() {
     const S = this.S;
     if (!this.city) return;
     (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits();
     this.enterWorld(null);
+    this.autosave('left city', true);
   }
   // Put the player down at a point (and the party round them), as after being carried somewhere.
   placePlayer(at, yaw) {

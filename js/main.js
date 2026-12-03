@@ -17,5 +17,5 @@ try {
 }
 document.getElementById('boot')?.remove();
 // Save when the tab is hidden or closed so progress isn't lost on phones.
-window.addEventListener('visibilitychange', () => { if (document.hidden && game?.S && game.mode !== 'battle' && game.mode !== 'dead') game.save('auto'); });
-window.addEventListener('pagehide', () => { if (game?.S && game.mode !== 'battle' && game.mode !== 'dead') game.save('auto'); });
+window.addEventListener('visibilitychange', () => { if (document.hidden && game?.S) game.autosave('hidden', true); });
+window.addEventListener('pagehide', () => { if (game?.S) game.autosave('closed', true); });

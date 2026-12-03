@@ -78,7 +78,7 @@ for (const [k, a] of Object.entries(BODY)) {
     const M = MATERIALS[m];
     const id = a.noMetal ? k : `${k}_${m}`;
     add(id, {
-      name: a.noMetal ? a.name : `${M.name} ${a.name}`, type: 'armor', slot: 'body', def: Math.round(a.def * M.mult), wc: M.lighter ? WC_DOWN[a.wc] : a.wc,
+      name: a.noMetal ? a.name : `${M.name} ${a.name}`, type: 'armor', slot: 'body', mat: m, def: Math.round(a.def * M.mult), wc: M.lighter ? WC_DOWN[a.wc] : a.wc,
       mp: a.mp || 0, matk: a.matk || 0, heal: a.heal || 0, eva: a.eva || 0, value: Math.round(a.price * M.price), weight: a.wc === 'heavy' ? 8 : a.wc === 'medium' ? 5 : 2,
       lvl: Math.max(a.lvl || 1, M.lvl), vis: { armor: a.vis, armorCol: m === 'mithril' ? 0xb8d8e8 : m === 'adamantite' ? 0x3a4458 : m === 'orichalcum' ? 0xc8a060 : m === 'steel' ? 0xc8ccd4 : undefined },
       rarity: m === 'adamantite' || m === 'orichalcum' ? 'rare' : m === 'mithril' ? 'fine' : 'common',
@@ -172,6 +172,130 @@ add('sealed_order', { name: 'Letter Sealed in Black Wax', type: 'quest', value: 
 add('sealed_report', { name: 'Sealed Report on the Tomb', type: 'quest', value: 0, weight: 0, desc: 'Everything the resistance knows about the white tomb in the grassland, sealed with the sun of the Six Great Gods.' });
 add('package', { name: 'Wrapped Package', type: 'quest', value: 0, weight: 1 });
 add('horn_goblin', { name: 'Horn of the Goblin General', type: 'quest', value: 5000, weight: 0, rarity: 'rare', desc: 'A YGGDRASIL horn that calls a troop of goblins. Ainz gave two to a village girl.' });
+
+// ------------------------------------------------------------------------------------------ descriptions
+// What each thing is, in a line or two. The numbers are on the item's stat grid (rpg/character.js itemStats);
+// where it comes from and what it makes are worked out from the loot tables and recipes (ui/ui.js itemSources).
+const KIND_TEXT = {
+  dagger: 'A short stabbing blade. Quick in the hand and easy to hide, it finds the gaps in armour more often than anything else.',
+  shortsword: 'A short, light blade for a thrust or a quick cut. A nimble fighter wields it with finesse, from Dexterity.',
+  longsword: 'A straight double-edged sword. The weapon of knights, and of most adventurers who can afford one.',
+  greatsword: 'A two-handed blade nearly as long as a man is tall. Slow to bring round, but one blow can end a fight.',
+  handaxe: 'A woodsman\'s axe balanced for fighting. Cheap, sturdy, and found in every village.',
+  battleaxe: 'A heavy bearded axe for one hand. It bites deep through mail.',
+  greataxe: 'A two-handed axe with a broad crescent head. Clumsy, brutal, and very hard to stop.',
+  mace: 'A flanged metal head on a short haft. It crushes through armour where a blade would turn, and priests favour it.',
+  club: 'A length of seasoned hardwood. Anyone can swing one.',
+  spear: 'A long ash shaft with a leaf-shaped head. It reaches over a friend\'s shoulder to the enemy behind.',
+  halberd: 'An axe blade, a spike and a hook on a long pole. The weapon of city guards and pikemen, it reaches past the front rank.',
+  shortbow: 'A small hunting bow of yew. It shoots across a field, but is useless against an enemy standing at your side.',
+  longbow: 'A tall war bow that takes a strong arm to draw. It shoots further than any other, but not point-blank.',
+  staff: 'A plain walking staff shod at both ends. Magic casters carry one to steady their spells.',
+  wand: 'A short rod of carved wood that spits a bolt of raw magic at a distance.',
+  wraps: 'Cloth strips bound round the knuckles. A monk fights bare-handed; these add a little to each blow.',
+  knuckles: 'Metal knuckles for a monk\'s fists. They add to bare-handed damage, which grows with monk training.',
+};
+const MAT_TEXT = {
+  crude: 'Crude work: soft, badly tempered iron from a goblin\'s forge or a village smith in a hurry.',
+  iron: 'Plain iron, what most soldiers and copper-plate adventurers carry.',
+  steel: 'Good steel, harder and keener than iron. Silver-plate adventurers save for it.',
+  mithril: 'Mithril: a silvery metal, lighter than steel and far stronger. The Guild\'s mithril plate is named for it.',
+  orichalcum: 'Orichalcum: a rare golden metal that only master smiths can work. Few outside the highest-ranked teams ever hold any.',
+  adamantite: 'Adamantite: the hardest metal known in this world. Its name is the highest rank the Adventurers\' Guild gives.',
+};
+const BODY_TEXT = {
+  clothes: 'A wool shirt, breeches and a jerkin. They keep the weather off and do nothing else.',
+  robe: 'A simple robe for an apprentice of magic, stitched with a few focusing sigils.',
+  magerobe: 'A robe woven with mana-conducting thread. Arcane casters wear it for the extra mana and spell power.',
+  vestments: 'A priest\'s robes of office, blessed in a temple. They strengthen healing prayers.',
+  gi: 'A monk\'s loose training clothes. The body moves freely in them, so dodging comes easier.',
+  leather_armor: 'Boiled leather over chest and shoulders. Light, quiet, and enough to turn a glancing blow.',
+  studded_armor: 'Leather armour riveted with metal studs. A little heavier, a lot tougher.',
+  hide_armor: 'Thick furred hides stitched by hunters. Rough, warm, and good against teeth and claws.',
+  chainshirt: 'A short shirt of riveted rings worn under a tunic. It stops cuts without weighing you down much.',
+  chainmail: 'A hauberk of rings to the knee, with a coif for the head. Proper soldier\'s armour.',
+  banded: 'Overlapping metal bands riveted to leather. Heavy, noisy, and hard to get through.',
+  fullplate: 'A complete harness of fitted plates from foot to throat. The best protection a warrior can wear, if they can carry it.',
+};
+const DESC = {
+  staff_oak: 'A staff cut from a living oak and dried for a year. It focuses a caster\'s magic better than a plain staff.',
+  staff_magus: 'A magus\'s staff capped with a mana-stone. It adds to its wielder\'s mana and spell power.',
+  staff_deathcult: 'The staff of a high priest of Zurrernorn, the death cult that plotted under E-Rantel\'s cemetery. Black wood, cold to the touch, thick with negative energy.',
+  holy_mace: 'A mace blessed at the altar of the Four. It strikes with holy force and strengthens its bearer\'s healing.',
+  stiletto_clem: 'A slim orichalcum stiletto from Clementine\'s collection. Made for finding the heart between the ribs.',
+  wooden_shield: 'A round shield of planks bound in rawhide. Cheap; it will split, but not today.',
+  iron_shield: 'An iron-faced heater shield over a wooden core. A soldier\'s shield.',
+  mithril_shield: 'A mithril shield, as light as wood and harder than steel.',
+  tower_shield: 'A shield as tall as its bearer: a wall to hide behind. It is heavy, and you dodge badly behind it.',
+  leather_cap: 'A padded leather cap. Better than nothing.',
+  iron_helm: 'An open-faced iron helm with a nasal guard.',
+  wizard_hat: 'A wide-brimmed hat of the kind travelling magic casters wear. Something in the stitching holds a little extra mana.',
+  leather_gloves: 'Supple leather gloves for the road and for work.',
+  gauntlets: 'Articulated plate gauntlets: heavy armour for the hands.',
+  boots: 'Stout leather boots, resoled more than once.',
+  iron_boots: 'Boots with iron plates over the shins and toes.',
+  cloak: 'A heavy wool cloak with a hood. Keeps off the rain and the cold on the road.',
+  cloak_shadow: 'A cloak of grey cloth that seems to blur at the edges. Its wearer is harder to hit.',
+  ring_protection: 'A silver ring with a faint warding enchantment, against blows and spells alike.',
+  amulet_health: 'A red stone set in bronze. It strengthens the wearer\'s body and vitality.',
+  ring_mana: 'A ring with a blue stone that holds a reserve of mana.',
+  ring_might: 'A heavy iron ring enchanted to lend its wearer strength.',
+  charm_luck: 'A four-leafed clover pressed in a brass locket. Superstition, mostly; but blows do seem to land true a little more often.',
+  holy_symbol: 'The sign of the gods in silver on a chain. It focuses a priest\'s prayers.',
+  potion_healing: 'A healing potion brewed from Enfine herbs and forest mushrooms by a skilled alchemist. Blue, like every potion made in this world.',
+  potion_greater: 'A strong blue potion that only master alchemists can brew. Very expensive.',
+  mana_potion: 'Enfine herbs and ectoplasm, brewed to a pale violet. It restores a magic caster\'s mana.',
+  stamina_draught: 'A bitter draught that brings back a fighter\'s wind.',
+  antidote: 'An extract of mushroom and Enfine herb. It cures poison and stops bleeding.',
+  alchemist_fire: 'A clay flask of sticky liquid that bursts into flame when it breaks. Thrown, it burns everyone in a small area and can set them alight.',
+  bread: 'A round loaf from a village oven.',
+  rations: 'Hard bread, dried meat and cheese wrapped for the road. A journey on foot beyond the map eats them by the day.',
+  roast_meat: 'Meat roasted over a fire. Filling, and it puts some strength back in your legs.',
+  herb_stew: 'A stew of meat, mushroom and Enfine herb. It restores health and a little mana.',
+  ale: 'A mug of village ale.',
+  scroll_magic_arrow: 'A scroll with the first-tier spell Magic Arrow written in it. Read it aloud in battle to cast the spell once; the scroll is used up.',
+  scroll_fireball: 'A scroll with the third-tier spell Fireball written in it. Read it aloud in battle to cast the spell once; the scroll is used up.',
+  scroll_healing: 'A scroll with the first-tier prayer Light Healing written in it. Read it aloud to cast it once; the scroll is used up.',
+  scroll_summon_angel: 'A scroll with the third-tier spell Summon Angel written in it. Read it aloud in battle to call an angel to fight beside you.',
+  book_history: 'A worn history of the Re-Estize Kingdom, from its founding to the quarrels of its nobles. Read it.',
+  book_gods: 'A primer on the Six Great Gods, as the Slane Theocracy teaches them. Read it.',
+  wood: 'Split logs. Chop them from trees outside towns with a woodcutter\'s axe; builders always need them.',
+  stone: 'Rough-cut building stone, quarried by labourers.',
+  iron_ore: 'Rust-red rock threaded with iron. Mine it from ore veins with a pickaxe; a forge smelts two into an ingot.',
+  iron_ingot: 'A bar of smelted iron, ready for the anvil.',
+  steel_ingot: 'Iron worked twice through the forge into steel.',
+  mithril_ore: 'Rock with silvery threads of mithril through it, found deep underground and in the old mine. Mine it with a pickaxe.',
+  mithril_ingot: 'A bar of pure mithril. Few smiths in the Kingdom can work it.',
+  leather: 'Tanned hide, made at the anvil from wolf pelts or boar hides. Used for grips, straps and armour.',
+  wolf_pelt: 'A grey wolf\'s pelt. Tan it into leather, or sell it to a furrier.',
+  boar_hide: 'The bristly hide of a wild boar. It tans into good leather.',
+  cloth: 'Woven wool cloth, sold by the bolt.',
+  mushroom: 'An edible forest mushroom, picked where it grows. Cooks use it, and alchemists put it in potions and antidotes.',
+  wheat: 'A sheaf of wheat. Three make two loaves at a kitchen. Taking it from someone\'s field is theft.',
+  raw_meat: 'Fresh meat from a beast. Roast it over a campfire before you eat it.',
+  bone: 'Bones from the dead, or the restless dead. Worth almost nothing.',
+  bone_dust: 'Bone ground fine by necromantic magic, left in the remains of skeletons. Alchemists use it in holy and unholy water.',
+  ogre_tusk: 'A yellowed tusk from an ogre\'s jaw: proof of the kill, and carvers buy them.',
+  troll_hide: 'Grey-green troll hide that keeps trying to knit itself whole even after it is cut away. Scroll-makers value it.',
+  ectoplasm: 'The cold, faintly glowing residue a wraith or a soul eater leaves when it is destroyed. Alchemists need it for mana potions and unholy water.',
+  lich_dust: 'What is left of an elder lich when its body is destroyed: grey dust that still hums with negative energy. Magic guilds pay well for it.',
+  dirt: 'A clod of earth. Worthless.',
+  sand: 'A handful of sand. Worthless.',
+  gemstone: 'A cut gemstone. Gems hold enchantments well; creating golems and binding spirits both call for them.',
+  silk: 'Fine, strong thread from the webs of giant marsh spiders. The lizardmen of Green Claw gather it and trade it cheaply.',
+  letter_carne: 'A letter sealed for delivery. It is not yours to open.',
+  package: 'A parcel wrapped in oilcloth and twine, to be delivered. What is inside is the sender\'s business.',
+};
+for (const it of Object.values(ITEMS)) {
+  if (it.desc) continue;
+  if (DESC[it.id]) it.desc = DESC[it.id];
+  else if (it.teaches) it.desc = 'A spellbook. Study it to learn the spell written in it, if your magic can reach its tier.';
+  else if (it.type === 'weapon' && KIND_TEXT[it.kind]) it.desc = KIND_TEXT[it.kind] + (it.weapon?.noMetal ? '' : ' ' + MAT_TEXT[it.mat]);
+  else if (it.type === 'armor') {
+    const k = Object.keys(BODY_TEXT).find((b) => it.id === b || it.id.startsWith(b + '_'));
+    if (k) it.desc = BODY_TEXT[k] + (BODY[k].noMetal ? '' : ' ' + MAT_TEXT[it.mat] + (MATERIALS[it.mat].lighter ? ' Light enough to wear as one class lighter armour.' : ''));
+  }
+}
 
 export const RARITY_COLOR = { common: '#d8d0c0', fine: '#6ab0ff', rare: '#d08aff', legend: '#ffb040', divine: '#ff5050' };
 

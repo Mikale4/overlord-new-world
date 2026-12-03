@@ -16,7 +16,6 @@ import * as Q from '../sim/quests.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
 import { upcoming } from '../sim/director.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
-import { cityMapImage } from '../world/arwintar.js';
 import { fmtDate, fmtClock, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
 import { startingKit, RACE_KITS } from '../data/kits.js';
@@ -424,13 +423,13 @@ export class UI {
   showDeath(by) {
     this.close(true);
     this.hideHUD();
-    const auto = Game.listSaves().find((s) => s.slot === 'auto' && s.meta);
+    const autos = Game.listSaves().filter((s) => s.slot.startsWith('auto') && s.meta);
     const sc = el('div', 'screen death');
     sc.innerHTML = `<div class="title-box"><h1>You died</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)}.</p><p class="muted">The New World does not care that you were special somewhere else.</p>
-      <div class="col tmenu">${auto ? `<button class="btn big" data-a="load">Load autosave <small>Day ${auto.meta.day}, ${esc(auto.meta.time)}</small></button>` : ''}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
+      <div class="col tmenu">${autos.map((a, i) => `<button class="btn ${i ? '' : 'big'}" data-a="load" data-slot="${a.slot}">${i ? 'An earlier autosave' : 'Load the latest autosave'} <small>${esc(this.saveWhen(a.meta))}</small></button>`).join('')}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
     this.setScreen(sc);
     this.bind(sc, '[data-a]', (d) => {
-      if (d.a === 'load') { this.setScreen(null); this.g.load('auto'); }
+      if (d.a === 'load') { this.setScreen(null); this.g.load(d.slot); }
       if (d.a === 'saves') this.openSaves('load', true);
       if (d.a === 'title') { this.setScreen(null); this.g.toTitle(); }
     });
@@ -439,9 +438,11 @@ export class UI {
   // ------------------------------------------------------------------ saves & settings
   openSaves(mode, fromTitle, back) {
     const saves = Game.listSaves();
-    const m = this.open('small', `<h2>${mode === 'save' ? 'Save game' : 'Load game'}</h2><div class="col">${saves.filter((s) => mode === 'load' || s.slot !== 'auto').map((s) => `
-      <div class="saverow"><div><b>${s.slot === 'auto' ? 'Autosave' : 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}` : 'Empty'}</small></div>
-      <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta && s.slot !== 'auto' ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
+    const AUTO = { auto: 'Autosave (latest)', auto2: 'Autosave (earlier)', auto3: 'Autosave (earliest)' };
+    const m = this.open('small', `<h2>${mode === 'save' ? 'Save game' : 'Load game'}</h2><div class="col">${saves.filter((s) => (mode === 'load' ? !AUTO[s.slot] || s.slot === 'auto' || s.meta : !AUTO[s.slot])).map((s) => `
+      <div class="saverow"><div><b>${AUTO[s.slot] || 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}${AUTO[s.slot] && s.meta.real ? ` · ${esc(this.ago(s.meta.real))}` : ''}` : 'Empty'}</small></div>
+      <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta && !AUTO[s.slot] ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
+      ${mode === 'load' ? '<p class="muted">The game autosaves every few minutes, before and after every battle, when you arrive somewhere and after you sleep. The two earlier autosaves are kept at least five minutes apart.</p>' : ''}
       <div class="row"><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
     this.bind(m, '[data-save]', (d) => { if (this.g.save(d.save)) { this.toast('Saved.'); this.openSaves('save', fromTitle, back); } });
     this.bind(m, '[data-load]', (d) => { this.close(true); this.setScreen(null); this.g.load(d.load); });
@@ -718,12 +719,26 @@ export class UI {
     body.appendChild(list);
     this.bind(list, '[data-item]', (d) => this.itemDetail(d.item, c));
   }
-  // One line for shop lists: every stat the item has (CH.itemStats), then what using it does.
+  // One line for shop lists: every stat the item has (CH.itemStats), then what using it does; for goods with no
+  // stats (materials, books, trade goods), what they are.
   itemDesc(it) {
     const p = CH.itemStats(it).map((r) => `${r.label} ${r.value}`);
     const t = this.teachesText(it);
     if (t) p.push(t);
-    return p.join(' · ');
+    return p.length ? p.join(' · ') : it.desc || '';
+  }
+  // Where an item comes from and what it goes into, read off the recipes and the monsters' loot tables, and what a
+  // tome's spell does.
+  itemSources(it) {
+    const id = it.id, out = [], nm = (x) => ITEMS[x]?.name || x;
+    const STN = { forge: 'a forge', anvil: 'an anvil', alchemy: 'an alchemy table', kitchen: 'a kitchen', campfire: 'a campfire' };
+    if (it.teaches) { const A = ABILITIES[it.teaches]; if (A) out.push(['Teaches', `${A.name}. ${A.desc || ''}`]); }
+    for (const r of RECIPES.filter((x) => x.out === id)) out.push(['Made', `at ${STN[r.station] || r.station} from ${Object.entries(r.in).map(([k, n]) => `${n} ${nm(k)}`).join(' and ')}${r.n > 1 ? ` (makes ${r.n})` : ''} · ${CH.SKILLS[r.skill]} ${r.lvl}`]);
+    const into = [...new Set(RECIPES.filter((x) => x.in[id]).map((x) => nm(x.out)))];
+    if (into.length) out.push(['Used to make', into.join(', ')]);
+    const by = [...new Set(Object.values(MONSTERS).filter((m) => m.loot?.some((l) => l[0] === id)).map((m) => m.name))];
+    if (by.length) out.push(['Dropped by', by.slice(0, 6).join(', ') + (by.length > 6 ? ` and ${by.length - 6} more` : '')]);
+    return out;
   }
   teachesText(it) { return it.teaches ? `Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})` : ''; }
   // The item's full stats as a grid.
@@ -763,9 +778,11 @@ export class UI {
       if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
-    const other = eq ? '' : this.teachesText(it); // the stats are already in the grid above
+    const src = this.itemSources(it);
     const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
-      ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}${other ? `<p>${esc(other)}</p>` : ''}${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
+      ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
+      ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}
+      ${src.length ? `<div class="isrc">${src.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       ${it.wc === 'cloth' ? '<p class="muted">Cloth does not count as armour for Unarmoured Discipline.</p>' : ''}
       ${it.weapon ? `<p class="muted">These are the weapon's own numbers; they add to ${esc(c.name)}'s attributes and training. What ${esc(c.name)} would actually have is below.</p>` : ''}
       ${prob ? `<p class="warn">${esc(prob)}</p>` : ''}${warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
@@ -893,11 +910,12 @@ export class UI {
     const ctx = cv.getContext('2d');
     ctx.scale(res / 512, res / 512);
     const u = 512 / cw;
-    if (this.cityImgFor !== region) {
+    const key = region + ':' + JSON.stringify(g.city.gen.flagged('capital.fire').length ? [g.S.flags['capital.fire'], g.S.flags['capital.rebuilt']] : []);
+    if (this.cityImgFor !== key) { // repainted when the city changes (the capital's fire)
       const c = document.createElement('canvas'); c.width = c.height = N;
       const c2 = c.getContext('2d'), img = c2.createImageData(N, N);
-      img.data.set(cityMapImage(plan)); c2.putImageData(img, 0, 0);
-      this.cityImg = c; this.cityImgFor = region;
+      img.data.set(g.city.gen.mapImage()); c2.putImageData(img, 0, 0);
+      this.cityImg = c; this.cityImgFor = key;
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cityImg, 0, 0, 512, 512);
@@ -917,7 +935,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    body.appendChild(el('p', 'muted', `${esc(REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^Arwintar: /, ''))}. Anyone in the street will tell you the way. The coach road home leaves by the West Gate.`));
+    body.appendChild(el('p', 'muted', `${esc(REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^[^:]+: /, ''))}. Anyone in the street will tell you the way. ${esc(M.exitNote || '')}`));
   }
   buildMap() {
     const N = 256, cv = document.createElement('canvas');
@@ -1253,14 +1271,27 @@ export class UI {
       <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load">Load game</button>
       <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>
       <button class="btn danger" data-a="title">Save and quit to title</button></div>
+      <p class="muted">${g.lastAutosave ? `Last autosave ${esc(this.ago(g.lastAutosave))}.` : 'Not autosaved yet this session.'}</p>
+      <h3>Stuck?</h3><p class="muted">If you ever end up somewhere you can't walk out of, this takes you back to the last open ground you stood on. It costs an hour.</p>
+      <div class="col narrow"><button class="btn" data-a="stuck" ${g.mode === 'explore' || g.mode === 'menu' ? '' : 'disabled'}>Climb out</button></div>
       <h3>Statistics</h3><p>Days in the New World: ${dayOf(S.t) + 1} · Battles ${S.stats.battles} (won ${S.stats.won}, fled ${S.stats.fled}) · Kills ${S.stats.kills} · Quests ${S.stats.quests} · Crimes ${S.stats.crimes}</p>`;
     this.bind(body, '[data-a]', (d) => {
       if (d.a === 'save') this.openSaves('save', false, true);
       if (d.a === 'load') this.openSaves('load', false, true);
       if (d.a === 'settings') this.openSettings(true);
       if (d.a === 'help') this.openHelp(true);
-      if (d.a === 'title') { g.save('auto'); this.close(true); g.toTitle(); }
+      if (d.a === 'title') { g.autosave('quit', true); this.close(true); g.toTitle(); }
+      if (d.a === 'stuck') { this.close(true); g.mode = 'explore'; g.climbOut(); this.toast('Back on open ground.'); }
     });
+  }
+  // "2 minutes ago", for autosaves
+  ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} minute${m === 1 ? '' : 's'} ago` : m < 1440 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` : `${Math.round(m / 1440)} day${Math.round(m / 1440) === 1 ? '' : 's'} ago`; }
+  saveWhen(meta) { return `Day ${meta.day}, ${meta.time}${meta.place ? ', ' + meta.place : ''}${meta.real ? ' · ' + this.ago(meta.real) : ''}`; }
+  // A small mark in the corner when the game autosaves.
+  autosaved() {
+    let m = document.getElementById('autosave-mark');
+    if (!m) { m = el('div', 'autosave-mark'); m.id = 'autosave-mark'; m.textContent = 'Autosaved'; document.body.appendChild(m); }
+    m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
   }
 
   // ------------------------------------------------------------------ board, shop, chest, craft, rest
@@ -1317,7 +1348,7 @@ export class UI {
     if (!walk) g.mode = 'abroad';
     else if (g.mode === 'explore') g.mode = 'dialogue';
     const tab = walk ? venue : this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
-    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: 'Royal court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury' };
+    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: 'Royal court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: 'The Temple of the Four' };
     const tabs = ['market', 'inn', 'news', ...C.special, 'home'];
     const deliveries = S.quests.filter((q) => q.state === 'active' && q.kind === 'abroad' && q.target.region === A.region && CH.invCount(S.inv, q.target.item) > 0);
     const shop = walk && TR.CITY_SHOPS[A.region]?.[tab] ? tab : null, V = shop && TR.CITY_SHOPS[A.region][shop];
@@ -1333,9 +1364,13 @@ export class UI {
     } else if (tab === 'news') {
       const r = new RNG(dayOf(S.t) * 17 + A.region.length * 101);
       body = `${TR.rumoursAt(A.region, S.t, () => r.float(0, 1)).map((t) => `<p class="pre">“${esc(t)}”</p>`).join('')}<p class="muted">News from home arrives late here. What you hear changes as the months go by.</p>`;
+    } else if (tab === 'chapel') {
+      const T = TR.TEMPLE_HEAL[A.region], p = T.each * (1 + S.party.length), ok = S.player.karma >= T.minKarma;
+      const hurt = g.partyChars().filter((c) => { const d = CH.derived(c); return c.hp < d.maxHp || c.mp < d.maxMp || c.injured; }).length;
+      body = `<p>The Temple of the Four Great Gods: Fire, Water, Wind and Earth. Its priests heal anyone who brings the offering, ${fmtCoins(T.each)} for each of you.</p>${ok ? '' : '<p class="warn">The priest has heard what you have done. The Four do not bless you.</p>'}<p class="muted">${hurt ? `${hurt} of your party ${hurt === 1 ? 'is' : 'are'} hurt or spent.` : 'Nobody in your party is hurt.'}</p><div class="row"><button class="btn primary" data-heal ${!ok || S.coin < p ? 'disabled' : ''}>Healing for everyone (${fmtCoins(p)})</button></div>`;
     } else if (tab === 'court') {
       const pr = TR.courtCheck(S);
-      body = `<p>The royal palace of Ro-Lente. Nobles of the royal faction and the Noble faction circle each other in its halls; the right gifts in the right hands buy you a hearing, and the Crown's goodwill.</p>${pr.length ? `<ul class="reqs">${pr.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn primary" data-court ${pr.length ? 'disabled' : ''}>Attend court (300c in gifts)</button></div>`;
+      body = `<p>${walk ? 'The Chamberlain keeps the list of petitioners for the palace at Ro-Lente. ' : ''}The royal palace of Ro-Lente. Nobles of the royal faction and the Noble faction circle each other in its halls; the right gifts in the right hands buy you a hearing, and the Crown's goodwill.</p>${pr.length ? `<ul class="reqs">${pr.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn primary" data-court ${pr.length ? 'disabled' : ''}>Attend court (300c in gifts)</button></div>`;
     } else if (tab === 'blackmarket') {
       body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>`;
     } else if (tab === 'arena') {
@@ -1353,7 +1388,8 @@ export class UI {
       body = `<p>The Council State's envoys ask every traveller from the Kingdom the same questions: about a white tomb, about a masked magic caster, about undead that do not rot.</p>${S.flags['argland.told'] ? '<p class="muted">You have told them what you know.</p>' : knows ? `<div class="row"><button class="btn primary" data-council>Tell them what you know (600c)</button></div>${NZ.friendly(S) ? '<p class="warn">You deal with the Tomb. It will learn of this.</p>' : ''}` : '<p class="muted">You know nothing they want.</p>'}`;
     } else if (tab === 'home') {
       const back = TR.edgeOf(A.region);
-      body = `<p>You have been in ${esc(R.name)} since ${fmtDate(A.since)}. The way home is by the ${esc(PLACES[back].name)}.${walk ? ' Companions you told to wait here stay in the city.' : ''}</p><div class="board">${Object.entries(TR.MODES).map(([k, M]) => {
+      const way = walk ? g.world.plan.meta[A.region]?.exitNote : `The way home is by the ${PLACES[back].name}.`;
+      body = `<p>You have been in ${esc(R.name)} since ${fmtDate(A.since)}. ${esc(way || '')}${walk ? ' Companions you told to wait here stay in the city.' : ''}</p><div class="board">${Object.entries(TR.MODES).map(([k, M]) => {
         const days = Math.max(1, Math.round(R.days * M.speed)), fare = M.fare * days * (1 + S.party.length), off = (k === 'coach' && A.region === 'dwarves') || fare > S.coin;
         return `<div class="qcard"><b>${esc(M.name)}</b><small>${days} days · ${fare ? fmtCoins(fare) : `${days * (1 + S.party.length)} rations`} · ambush risk ${Math.round(R.danger * M.risk * 100)}%</small><p>${esc(M.desc)}</p><button class="btn primary" data-home="${k}" ${off ? 'disabled' : ''}>Set out for home</button></div>`;
       }).join('')}</div>`;
@@ -1361,7 +1397,7 @@ export class UI {
     const money = `<p>Your money: <b>${fmtCoins(S.coin)}</b>${N.stance === 'enemy' && N.heat ? ` · the Tomb's attention cools faster here (${Math.round(N.heat)})` : ''}</p>`;
     const hand = deliveries.map((q) => `<div class="pcard"><b>${esc(q.title)}</b><p>${esc(q.desc)}</p><button class="btn primary" data-deliver="${q.id}">Hand over the report</button></div>`).join('');
     const m = walk
-      ? this.open('wide venue', `<h2>${icon('castle')} ${esc(names[tab])} <small>${npc ? esc(npc.name) + ' · ' : ''}${esc(R.name)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>${money}${hand}
+      ? this.open('wide venue', `<h2>${icon('castle')} ${esc(V?.name || names[tab])} <small>${npc ? esc(npc.name) + ' · ' : ''}${esc(R.name)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>${money}${hand}
         <div class="abroad-body">${body}</div><div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } })
       : this.open('wide abroad', `<h2>${icon('castle')} ${esc(R.name)} <small>${esc(R.full)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>
       <p class="muted">${esc(R.desc)}</p>${money}${hand}
@@ -1370,7 +1406,7 @@ export class UI {
       <div class="row"><button class="btn" data-save>Save game</button></div>`);
     const re = () => this.openAbroad(venue, npc);
     this.bind(m, '[data-abt]', (d) => { this.abTab = d.abt; re(); });
-    this.bind(m, '[data-save]', () => { this.toast(g.save('auto') ? 'Saved (autosave slot).' : 'Could not save.'); });
+    this.bind(m, '[data-save]', () => { this.toast(g.autosave('abroad', true) ? 'Saved (autosave slot).' : 'Could not save.'); });
     this.bind(m, '[data-buy]', (d) => { const x = TR.cityStock(A.region, shop).find((y) => y.id === d.buy); if (x && S.coin >= x.price) { S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); } re(); });
     this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell, shop); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
     this.bind(m, '[data-bm]', (d) => { const p = Math.round(ITEMS[d.bm].value * 1.4); if (S.coin >= p) { S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.sfx('coin'); } re(); });
@@ -1381,6 +1417,7 @@ export class UI {
       this.toast(`You wake at ${fmtClock(S.t)}, ${fmtDate(S.t)}, rested.`); re();
     });
     this.bind(m, '[data-court]', () => { if (TR.courtCheck(S).length) return; S.coin -= 300; A.court = true; g.factionRep('crown', 6); g.journal('You attended the royal court in Re-Estize and placed gifts where they would do the most good.', true); re(); });
+    this.bind(m, '[data-heal]', () => { const T = TR.TEMPLE_HEAL[A.region], p = T.each * (1 + S.party.length); if (S.coin < p || S.player.karma < T.minKarma) return; S.coin -= p; for (const c of g.partyChars()) { CH.restore(c); c.injured = 0; } g.sfx('levelup'); this.toast('The priests of the Four heal every wound.'); re(); });
     this.bind(m, '[data-bless]', () => { const p = 50 * (1 + S.party.length); if (S.coin < p) return; S.coin -= p; for (const c of g.partyChars()) { CH.restore(c); c.injured = 0; } g.factionRep('theocracy', 1); g.sfx('levelup'); this.toast('The priests heal every wound.'); re(); });
     this.bind(m, '[data-council]', () => { S.flags['argland.told'] = S.t; S.coin += 600; g.factionRep('argland', 10); if (NZ.friendly(S)) { const N2 = NZ.naz(S); N2.favor = Math.max(0, N2.favor - 30); g.factionRep('nazarick', -15); g.journal('You sold the Council State what you know about the Tomb. Somewhere, someone made a note of it.', true); } else g.journal('You told the Council State\'s envoys what you know about the white tomb. They paid well, and asked you to keep your eyes open.', true); re(); });
     this.bind(m, '[data-deliver]', (d) => { const q = S.quests.find((x) => x.id === d.deliver); if (q) { CH.invRemove(S.inv, q.target.item, 1); g.completeQuest(q); } re(); });

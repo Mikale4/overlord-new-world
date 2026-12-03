@@ -327,6 +327,8 @@ export function resolveAnchor(plan, n, anchor, day = 0) {
     const b = B[r.pick(ids)];
     return b.spots.length ? r.pick(b.spots) : b.inside;
   };
+  // burned out of their house (the capital's fire), they sleep and keep what they saved where they shelter
+  if (n.shelter && B[n.shelter] && (anchor === 'bed' || anchor === 'home')) { const s = B[n.shelter]; return s.spots.length ? s.spots[r.int(0, s.spots.length - 1)] : s.inside; }
   switch (anchor) {
     case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);
@@ -344,7 +346,7 @@ export function resolveAnchor(plan, n, anchor, day = 0) {
     case 'labor': { const ids = Object.keys(B).filter((k) => B[k].kind === 'warehouse' && B[k].place === n.place); return ids.length ? (B[r.pick(ids)].work || B[r.pick(ids)].inside) : jit(placeCenter()); }
     case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: p.y ?? null, z: p.z + r.int(-2, 2), loose: true }; }
     case 'seat': { const seats = plan.meta.arena?.seats; return seats?.length ? seats[(n.seat || 0) % seats.length] : jit(placeCenter()); }
-    case 'alley': return { x: 832 + r.int(-4, 4), y: null, z: 745 + r.int(-3, 3), loose: true };
+    case 'alley': { const a = plan.meta.alleys; if (a?.length) return jit(r.pick(a), 2); return { x: 832 + r.int(-4, 4), y: null, z: 745 + r.int(-3, 3), loose: true }; } // a city's back lanes, or E-Rantel's
     case 'hut': { const h = plan.meta.greenclaw?.huts?.[(n.hut || 0) % (plan.meta.greenclaw?.huts?.length || 1)]; return h || jit(placeCenter()); }
     case 'shore': return jit(plan.meta.greenclaw?.shore || placeCenter(), 4);
     default: return jit(placeCenter());

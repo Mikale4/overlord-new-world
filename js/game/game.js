@@ -26,6 +26,15 @@ import { Scenes } from './scenes.js';
 import { buildDialogue } from './dialogue.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
+const CHEST_LOOT = {
+  home: { pool: ['bread', 'ale', 'clothes', 'cloth', 'potion_minor', 'antidote', 'rations'], n: [0, 2], coin: [0, 30] },
+  wild: { pool: ['iron_ore', 'potion_minor', 'gemstone', 'scroll_magic_arrow', 'rations'], n: [1, 3], coin: [10, 120] },
+  goblin_cache: { pool: ['goblin_ear', 'potion_minor', 'iron_ore', 'rations', 'wolf_pelt', 'gemstone'], n: [2, 4], coin: [40, 160] },
+  bandit_cache: { pool: ['potion_healing', 'rations', 'ale', 'dagger_steel', 'leather_armor', 'gemstone', 'smoke_pellet'], n: [3, 5], coin: [200, 600] },
+  brain_chest: { always: ['katana_brain'], pool: ['potion_healing', 'gemstone', 'potion_greater'], n: [1, 3], coin: [800, 2000] },
+  mine_cache: { always: ['pickaxe'], pool: ['iron_ore', 'mithril_ore', 'lantern', 'potion_minor', 'iron_ingot'], n: [3, 6], coin: [30, 150] },
+  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear'], n: [3, 6], coin: [1500, 4000] },
+};
 const SETTINGS_KEY = 'overlord_nw_settings';
 export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, invertY: false, sens: 1 };
 
@@ -231,7 +240,7 @@ export class Game {
     // Movement
     let wish = { x: 0, z: 0 };
     const ax = free ? inp.axis() : { x: 0, y: 0, mag: 0 };
-    const running = !(inp.keys.has('Shift')) !== !!this.walkToggle ? true : false;
+    const running = !inp.keys.has('Shift'); // hold Shift to walk
     if (ax.mag > 0.05) {
       const yaw = this.camera.yaw;
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -680,7 +689,7 @@ export class Game {
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
       const x = Math.floor(pos.x + fx * d), z = Math.floor(pos.z + fz * d);
-      for (const y of [Math.floor(pos.y), Math.floor(pos.y) + 1]) {
+      for (const y of [Math.floor(pos.y), Math.floor(pos.y) + 1, Math.floor(pos.y) - 1]) {
         const b = this.world.getBlock(x, y, z);
         if (b === B.HERB || b === B.MUSHROOM || b === B.WHEAT) return { label: `Gather ${BLOCKS[b].name}`, gather: { x, y, z, b } };
       }
@@ -780,10 +789,13 @@ export class Game {
     if (!S.chests[key]) {
       // fill with a little loot once
       const rng = new RNG(blk.x * 31 + blk.z * 17 + blk.y);
-      const pool = info.loot || (bid ? ['bread', 'ale', 'clothes', 'cloth', 'potion_minor', 'antidote', 'candle'] : ['iron_ore', 'potion_minor', 'gemstone', 'scroll_magic_arrow']);
+      const L = CHEST_LOOT[info.loot] || (bid ? CHEST_LOOT.home : CHEST_LOOT.wild);
       const items = [];
-      if (!mine) for (let i = 0; i < rng.int(0, 3); i++) { const id = rng.pick(pool); if (ITEMS[id]) items.push({ id, n: 1 }); }
-      S.chests[key] = { items, coin: mine ? 0 : rng.int(0, bid ? 30 : 120) };
+      if (!mine) {
+        for (const id of L.always || []) if (ITEMS[id]) items.push({ id, n: 1 });
+        for (let i = 0; i < rng.int(L.n[0], L.n[1]); i++) { const id = rng.pick(L.pool); if (ITEMS[id]) { const ex = items.find((x) => x.id === id && ITEMS[id].stack); if (ex) ex.n++; else items.push({ id, n: 1 }); } }
+      }
+      S.chests[key] = { items, coin: mine ? 0 : rng.int(L.coin[0], L.coin[1]) };
     }
     const owner = mine ? null : this.chestOwner(bid);
     this.ui.openChest(S.chests[key], { owned: !!owner, owner, bid, mine });

@@ -210,7 +210,14 @@ export class Battle {
     return out;
   }
 
-  emit(e) { this.events.push(e); if (e.text) this.log.push(e.text); }
+  // Every event carries what everyone's vitals and statuses were at that moment, so the battle view can show the
+  // bars changing as each hit lands rather than as soon as the rules have worked the whole action out.
+  emit(e) { e.snap = this.snap(); this.events.push(e); if (e.text) this.log.push(e.text); }
+  snap() {
+    const o = {};
+    for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, alive: u.alive, statuses: u.statuses.map((s) => ({ id: s.id, turns: s.turns })) };
+    return o;
+  }
   has(u, id) { return u.statuses.some((s) => s.id === id); }
   stat(u, id) { return u.statuses.find((s) => s.id === id); }
   unstat(u, id) { u.statuses = u.statuses.filter((s) => s.id !== id); }

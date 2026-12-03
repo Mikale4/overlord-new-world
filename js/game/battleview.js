@@ -63,7 +63,7 @@ export class BattleView {
 
   start(battle, opts = {}) {
     this.b = battle; this.opts = opts;
-    this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null;
+    this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null; this.disp = null; this.dispSig = null; this.playing = 0;
     this.clock = 0; this.waits = []; this.tweens = []; this.freezeT = 0; this.slowT = 0; this.slowK = 1; this.shakeA = 0; this.punch = 0;
     this.lunged = []; this.actCtx = null; this.shot = null;
     this.vfx = new VFX(this.r.scene);
@@ -548,10 +548,20 @@ export class BattleView {
   }
 
   // ------------------------------------------------------------------ choreography
+  // What a unit looks like on screen: while events are being played (or wait to be), the state as of the last
+  // event shown, not the rules' final numbers, so bars and statuses change when the hit lands, not before.
+  sv(u) { return ((this.playing > 0 || this.b?.events.length) && this.disp?.[u.uid]) || u; }
   async play(events) {
+    this.playing = (this.playing || 0) + 1;
+    try { await this.playEvents(events); } finally { this.playing--; }
+    if (this.b && !this.playing) this.disp = this.b.snap(); // caught up: shown = actual
+    if (this.b) this.renderUI();
+  }
+  async playEvents(events) {
     for (let i = 0; i < events.length; i++) {
       if (!this.b) return;
       const e = events[i];
+      if (e.snap) { const was = this.dispSig; this.disp = e.snap; this.dispSig = this.sigOf(e.snap); if (was !== this.dispSig) this.renderUI(); }
       if (e.text) this.log(esc(e.text), e);
       const m = e.uid && this.models.get(e.uid);
       const u = e.uid && this.unit(e.uid);
@@ -583,8 +593,8 @@ export class BattleView {
       }
     }
     await this.settle();
-    if (this.b) this.renderUI();
   }
+  sigOf(snap) { return Object.entries(snap).map(([k, v]) => `${k}:${Math.round(v.hp)},${Math.round(v.mp || 0)},${Math.round(v.sp || 0)},${v.fury | 0},${v.combo?.n || 0},${v.alive ? 1 : 0},${v.statuses.map((x) => x.id + x.turns).join('.')}`).join('|'); }
   // attackers that lunged in step back to their cell
   async settle() {
     if (!this.lunged.length) { this.actCtx = null; return; }
@@ -925,10 +935,11 @@ export class BattleView {
       const u = this.unit(uid);
       if (!u) continue;
       const ud = m.userData;
-      const disabled = u.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
+      const sv = this.sv(u), has = (id) => sv.statuses.some((x) => x.id === id); // what has been shown so far
+      const disabled = sv.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
       if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);
       m.rotation.y = angLerp(m.rotation.y, ud.yawT ?? m.rotation.y, 1 - Math.exp(-bdt * 14));
-      const state = ud.dead ? 'dead' : ud.anim || (u.statuses.some((s) => s.id === 'sleep') ? 'sleep' : disabled ? 'hit' : 'ready');
+      const state = ud.dead ? 'dead' : ud.anim || (has('sleep') ? 'sleep' : disabled ? 'hit' : 'ready');
       animate(m, bdt, state);
       // eyes on the nearest foe
       if (!ud.dead && ud.rig?.head && state === 'ready' && !ud.act) {
@@ -945,13 +956,13 @@ export class BattleView {
         if (k <= 0) ud.nudge = null;
       }
       // looks for hidden and frozen
-      const hidden = u.alive && this.b.has(u, 'hidden');
+      const hidden = sv.alive && has('hidden');
       if (ud.mat && hidden !== !!ud.hiddenVis) { ud.hiddenVis = hidden; ud.mat.transparent = hidden; ud.mat.opacity = hidden ? 0.35 : 1; ud.mat.needsUpdate = true; }
-      const frozen = u.alive && this.b.has(u, 'frozen');
+      const frozen = sv.alive && has('frozen');
       if (ud.mat && frozen !== !!ud.frozenVis) { ud.frozenVis = frozen; setGlow(m, frozen ? 0.12 : 0, frozen ? 0.3 : 0, frozen ? 0.5 : 0); }
       if (u.alive && bdt > 0) {
-        if (this.b.has(u, 'burn') && Math.random() < bdt * 14) this.vfx.p({ x: m.position.x + rnd(-0.25, 0.25), y: m.position.y + rnd(0.3, 1.4), z: m.position.z + rnd(-0.25, 0.25), vy: 1.5, g: -0.5, life: 0.5, size: 0.08, size1: 0.01, col: 0xff8a2a });
-        if (this.b.has(u, 'wet') && Math.random() < bdt * 3) this.vfx.p({ x: m.position.x + rnd(-0.2, 0.2), y: m.position.y + rnd(0.6, 1.5), z: m.position.z + rnd(-0.2, 0.2), g: 7, life: 0.5, size: 0.04, col: 0x6aa8e8, glow: false, floor: m.position.y });
+        if (has('burn') && Math.random() < bdt * 14) this.vfx.p({ x: m.position.x + rnd(-0.25, 0.25), y: m.position.y + rnd(0.3, 1.4), z: m.position.z + rnd(-0.25, 0.25), vy: 1.5, g: -0.5, life: 0.5, size: 0.08, size1: 0.01, col: 0xff8a2a });
+        if (has('wet') && Math.random() < bdt * 3) this.vfx.p({ x: m.position.x + rnd(-0.2, 0.2), y: m.position.y + rnd(0.6, 1.5), z: m.position.z + rnd(-0.2, 0.2), g: 7, life: 0.5, size: 0.04, col: 0x6aa8e8, glow: false, floor: m.position.y });
       }
       // ring under the unit, notch to the front
       const ring = ud.ring;
@@ -969,14 +980,14 @@ export class BattleView {
       v.copy(m.position); v.y += (ud.height || 1.8) + 0.35;
       v.project(cam);
       const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      lab.style.display = on && u.alive ? 'block' : 'none';
+      lab.style.display = on && sv.alive ? 'block' : 'none';
       lab.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
-      const hpw = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`;
+      const hpw = `${Math.max(0, (sv.hp / sv.maxHp) * 100)}%`;
       if (lab._hp !== hpw) { lab._hp = hpw; lab.querySelector('i').style.width = hpw; lab.querySelector('b').style.width = hpw; }
-      const sig = u.statuses.map((s) => s.id).join(',') + '|' + (u.fury | 0) + '|' + (u.combo?.n || 0);
+      const sig = sv.statuses.map((s) => s.id).join(',') + '|' + (sv.fury | 0) + '|' + (sv.combo?.n || 0);
       if (lab._sig !== sig) {
         lab._sig = sig;
-        lab.querySelector('.ust').innerHTML = u.statuses.filter((s) => STATUS_ICON[s.id]).slice(0, 5).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}</span>`).join('');
+        lab.querySelector('.ust').innerHTML = sv.statuses.filter((s) => STATUS_ICON[s.id]).slice(0, 5).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}</span>`).join('');
       }
       lab.classList.toggle('cur', this.cur === u);
     }
@@ -1008,19 +1019,19 @@ export class BattleView {
     const b = this.b;
     if (!b) return;
     const u = this.cur;
-    const order = b.preview(10).map((x) => `<div class="tchip ${x.side}${x === u ? ' now' : ''}${x.boss ? ' boss' : ''}" title="${esc(x.name)}">${icon(unitIcon(x))}<span>${esc(x.name)}</span><i style="width:${Math.max(0, x.hp / x.maxHp * 100)}%"></i></div>`).join('');
-    const show = u && u.alive ? u : null;
+    const order = b.preview(10).map((x) => `<div class="tchip ${x.side}${x === u ? ' now' : ''}${x.boss ? ' boss' : ''}" title="${esc(x.name)}">${icon(unitIcon(x))}<span>${esc(x.name)}</span><i style="width:${Math.max(0, this.sv(x).hp / this.sv(x).maxHp * 100)}%"></i></div>`).join('');
+    const show = u && this.sv(u).alive ? u : null, sh = show && this.sv(show);
     let card = '';
     if (show) {
       const role = show.kind === 'char' ? classLine(show) : TRAITS[show.style]?.name || '';
       const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
       const pas = (show.passives || []).filter((id) => ABILITIES[id]).map((id) => `<span class="trait pas" data-info="${id}" title="${esc(ABILITIES[id].desc)}">${esc(ABILITIES[id].name)}</span>`).join('');
-      const sts = show.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
+      const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
       card = `<div class="bt-card ${show.side}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
-        ${bar('hp', show.hp, show.maxHp, 'HP')}${show.maxMp ? bar('mp', show.mp, show.maxMp, 'MP') : ''}${bar('sp', show.sp, show.maxSp, 'SP')}
-        ${show.traits?.has('fury') ? bar('fury', Math.round(show.fury || 0), 100, `Fury +${Math.round((show.fury || 0) * 0.4)}%`) : ''}
-        ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(show.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+        ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}
+        ${show.traits?.has('fury') ? bar('fury', Math.round(sh.fury || 0), 100, `Fury +${Math.round((sh.fury || 0) * 0.4)}%`) : ''}
+        ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(sh.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}
         ${sts ? `<div class="sts">${sts}</div>` : ''}${traits || pas ? `<div class="traits">${pas}${traits}</div>` : ''}</div>`;
     }
     let actions = '';

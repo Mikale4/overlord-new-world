@@ -402,6 +402,15 @@ function weaponGrid(type, metal) {
     }
     case 'club': for (let z = -4; z <= 22; z++) { const rr = 0.8 + Math.max(0, z) * 0.09; g.disc(0, 0, 0, 0, 0, 0); for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) if (x * x + y * y <= rr * rr + 0.3) g.set(x, y, z, H(x, y, z) < 0.15 ? WOOD_D : WOOD); } for (const [x, y, z] of [[2, 1, 14], [-2, 0, 18], [0, 2, 20]]) g.set(x, y, z, md); break;
     case 'spear': g.box(0, 0, -26, 0, 0, 44, (x, y, z) => (z % 23 === 0 ? WOOD_D : WOOD_L)); wrap(-3, 3); { const BL = [1, 2, 2, 2, 2, 1, 1, 1, 0, 0]; for (let k = 0; k < BL.length; k++) for (let y = -BL[k]; y <= BL[k]; y++) g.set(0, y, 45 + k, y === 0 ? m : ml); g.box(-1, -1, 43, 1, 1, 44, md); } break;
+    case 'halberd': {
+      // a pole-axe: the ash shaft along +z, an axe blade on one side near the top, a hook behind it, a spike on top
+      g.box(0, 0, -26, 0, 0, 40, (x, y, z) => (z % 23 === 0 ? WOOD_D : WOOD_L)); wrap(-3, 3);
+      g.box(-1, -1, 37, 1, 1, 41, md);
+      for (let z = 33; z <= 44; z++) { const w = z < 36 ? 3 + (z - 33) : z > 42 ? 6 - (z - 42) * 2 : 6; for (let y = 1; y <= w; y++) g.set(0, -y, z, y >= w - 1 ? ml : y === 1 ? md : m); }
+      for (let k = 0; k < 4; k++) g.set(0, 1 + k, 38 + (k >> 1), md);
+      for (let z = 42; z <= 52; z++) { const w = z > 49 ? 0 : 1; for (let y = -w; y <= w; y++) g.set(0, y, z, y === 0 ? m : ml); }
+      break;
+    }
     case 'staff': {
       // upright in the fist: the shaft along y, a head at the top
       const gold = metal === 'gold';
@@ -430,6 +439,15 @@ function weaponGrid(type, metal) {
     case 'bow': for (let y = -22; y <= 22; y++) { const z = Math.round(Math.pow(Math.abs(y) / 22, 2) * -5) + 3; g.set(0, y, z, Math.abs(y) < 3 ? grip : WOOD); if (Math.abs(y) > 18) g.set(0, y, z - 1, WOOD_D); } g.box(0, -21, -2, 0, 21, -2, 0xe8e0c8); break;
     default: break;
   }
+  return g;
+}
+// Knuckle-dusters: a metal ring round the fingers where the fist strikes (the fist's end, -y from the grip),
+// its bar standing out across the front.
+function knuckleGrid(metal) {
+  const g = new VX.Grid(); g.jit = 0.03;
+  const [md, m, ml] = METAL[metal] || METAL.iron;
+  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if (Math.abs(x) === 2 || Math.abs(z) === 2) g.set(x, -3, z, Math.abs(z) === 2 && z > 0 ? ml : md);
+  for (let x = -2; x <= 2; x++) g.set(x, -4, 2, x & 1 ? ml : m);
   return g;
 }
 function shieldGrid(kind, col) {
@@ -506,7 +524,8 @@ export function buildFolk(sp, R) {
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
-  return { data, weapon, shield, scale: D.scale, twin: sp.weapon === 'twin', bow: sp.weapon === 'bow' };
+  const knuckles = sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
+  return { data, weapon, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin', bow: sp.weapon === 'bow' };
 }
 
 // Groups nested like a model's parts, each joint at its pivot, from meshed parts (data: { parts, order, pivots }).
@@ -549,6 +568,7 @@ export function rigFolk(built, mat) {
     if (built.twin) handL.add(meshOf(built.weapon, mat));
   }
   if (built.shield) handL.add(meshOf(built.shield, mat));
+  if (built.knuckles) { handR.add(meshOf(built.knuckles, mat)); handL.add(meshOf(built.knuckles, mat)); }
   return { root, frames, joints, handR, handL };
 }
 

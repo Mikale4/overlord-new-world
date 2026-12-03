@@ -25,7 +25,7 @@ export const WEAPONS = {
   mace: { name: 'Mace', vis: 'mace', dmg: [4, 8], range: 1, cls: 'simple', dtype: 'blunt', price: 70, weight: 3 },
   club: { name: 'Club', vis: 'club', dmg: [3, 6], range: 1, cls: 'simple', dtype: 'blunt', price: 8, weight: 3, noMetal: true },
   spear: { name: 'Spear', vis: 'spear', dmg: [4, 9], range: 2, cls: 'simple', dtype: 'pierce', two: true, price: 50, weight: 4 },
-  halberd: { name: 'Halberd', vis: 'spear', dmg: [7, 13], range: 2, cls: 'martial', dtype: 'slash', two: true, acc: -4, price: 200, weight: 6 },
+  halberd: { name: 'Halberd', vis: 'halberd', dmg: [7, 13], range: 2, cls: 'martial', dtype: 'slash', two: true, acc: -4, price: 200, weight: 6 },
   shortbow: { name: 'Short Bow', vis: 'bow', dmg: [3, 7], range: 6, minRange: 2, cls: 'simple', dtype: 'pierce', two: true, ranged: true, price: 60, weight: 2, noMetal: true },
   longbow: { name: 'Longbow', vis: 'bow', dmg: [5, 10], range: 8, minRange: 2, cls: 'martial', dtype: 'pierce', two: true, ranged: true, price: 150, weight: 3 },
   staff: { name: 'Staff', vis: 'staff', dmg: [2, 5], range: 1, cls: 'simple', dtype: 'blunt', two: true, matk: 2, price: 30, weight: 3, noMetal: true },

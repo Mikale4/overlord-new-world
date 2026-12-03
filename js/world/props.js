@@ -1,0 +1,497 @@
+// Small-voxel props: furniture and clutter drawn inside their 1 m block at 1/16 m voxels, so a barrel has staves
+// and hoops, a bookshelf holds books, a bed has a pillow and a blanket, a lantern has a cage and a flame. Each prop
+// is meshed once per shape (face-culled, corner ambient occlusion, flat faces of one colour merged into rectangles)
+// and the chunk mesher copies those faces into the chunk with the cell's light, so props are lit like the world
+// round them, darken indoors and at night, and glow where they burn. Many shapes depend on the neighbours: a prop
+// turns its back to the wall, a chair faces its table, a bed joins head to foot, fences and tables join up, a
+// lantern hangs from a ceiling, stands on a floor or juts from a wall. No three.js here (the mesher runs in Node).
+import { B } from '../data/blocks.js';
+
+const N = 16, GLOW = 0x1000000;
+const glow = (c) => (c & 0xffffff) | GLOW;
+const h3 = (x, y, z, s = 0) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+const rgb = (r, g, b) => { const f = (v) => Math.max(0, Math.min(255, Math.round(v))); return (f(r) << 16) | (f(g) << 8) | f(b); };
+const shade = (c, k) => { const [r, g, b] = ch(c); return rgb(r * k, g * k, b * k); };
+
+// ------------------------------------------------------------------------------------------ a tiny voxel grid
+class G {
+  constructor() { this.m = new Map(); }
+  static k(x, y, z) { return (x + 8) * 4096 + (y + 8) * 64 + (z + 8); }
+  set(x, y, z, c) { x = Math.round(x); y = Math.round(y); z = Math.round(z); if (x < 0 || y < 0 || z < 0 || x >= N || y >= N || z >= N) return this; if (c == null || c < 0) this.m.delete(G.k(x, y, z)); else this.m.set(G.k(x, y, z), c); return this; }
+  get(x, y, z) { const v = this.m.get(G.k(x, y, z)); return v === undefined ? -1 : v; }
+  has(x, y, z) { return this.m.has(G.k(x, y, z)); }
+  box(x0, y0, z0, x1, y1, z1, c) { for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) this.set(x, y, z, typeof c === 'function' ? c(x, y, z) : c); return this; }
+  ell(cx, cy, cz, rx, ry, rz, c) {
+    for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z++) {
+      if (((x - cx) / (rx + 0.5)) ** 2 + ((y - cy) / (ry + 0.5)) ** 2 + ((z - cz) / (rz + 0.5)) ** 2 <= 1) this.set(x, y, z, typeof c === 'function' ? c(x, y, z) : c);
+    }
+    return this;
+  }
+  disc(cx, cz, r, y0, y1, c) { for (let y = y0; y <= y1; y++) for (let x = Math.floor(cx - r - 1); x <= Math.ceil(cx + r + 1); x++) for (let z = Math.floor(cz - r - 1); z <= Math.ceil(cz + r + 1); z++) if ((x - cx) ** 2 + (z - cz) ** 2 <= (r + 0.3) ** 2) this.set(x, y, z, typeof c === 'function' ? c(x, y, z) : c); return this; }
+  line(x0, y0, z0, x1, y1, z1, c, r = 0) {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)) * 2));
+    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t; if (r) this.ell(x, y, z, r, r, r, c); else this.set(x, y, z, typeof c === 'function' ? c(Math.round(x), Math.round(y), Math.round(z)) : c); }
+    return this;
+  }
+  each(fn) { for (const [k, v] of this.m) fn(Math.floor(k / 4096) - 8, (Math.floor(k / 64) % 64) - 8, (k % 64) - 8, v); }
+  // turned about the vertical axis so the model's front (+z) faces direction r: 0 +z, 1 +x, 2 -z, 3 -x
+  turned(r) {
+    if (!r) return this;
+    const o = new G();
+    this.each((x, y, z, v) => { const [a, b] = r === 1 ? [z, N - 1 - x] : r === 2 ? [N - 1 - x, N - 1 - z] : [N - 1 - z, x]; o.m.set(G.k(a, y, b), v); });
+    return o;
+  }
+}
+
+// ------------------------------------------------------------------------------------------ palette
+const WOOD = 0x8f6a43, WOOD_D = 0x6a4b2e, WOOD_L = 0xab8456, DARKWOOD = 0x4e3a28, DARKWOOD_L = 0x664c34, PINE = 0xa88456, PINE_D = 0x86683f;
+const IRON = 0x4c4c54, IRON_L = 0x74747e, IRON_D = 0x2e2e34, GOLD = 0xd4a82a, GOLD_D = 0x9c7a1c;
+const STONE = 0x85858a, STONE_D = 0x66666c, STONE_L = 0xa2a2a8, MOSS = 0x5d7a3e, MARBLE = 0xd6d2cc, MARBLE_D = 0xb6b2ac;
+const LINEN = 0xe2dccc, LINEN_D = 0xc4bca8, RED = 0xa8302e, RED_D = 0x84221f, PAPER = 0xe8dcc0, PAPER_D = 0xc8b898, INK = 0x3a3028;
+const BONE = 0xddd6c3, BONE_D = 0xb2aa94, SOCKET = 0x2a2420, LEAF = 0x4f7e34, LEAF_D = 0x39602a, LEAF_L = 0x6e9e42, BERRY = 0xb02a3a;
+const BARK = 0x5a4029, BARK_D = 0x45301e, RING = 0xb08a5a, RING_D = 0x8e6a42, BURLAP = 0xb8a070, BURLAP_D = 0x9a845a, CLAY = 0xb0603a, CLAY_D = 0x8a4628, CLAY_L = 0xc8784c;
+const FLAME = 0xffc060, FLAME_HOT = 0xfff0b0, EMBER = 0xff5a1a, PANE = 0xffd27a, SOIL = 0x6b5236, CORK = 0x9a7448, CORK_D = 0x80603a;
+const BOOKS = [0x8a2a2a, 0x2a4a7a, 0x3a6a3a, 0x6a4a2a, 0x7a2a5a, 0x9a7a2a, 0x2a2a2a, 0x5a3a6a];
+
+// ------------------------------------------------------------------------------------------ the models
+// ctx: { v: variant 0..2, mask: neighbours of the same kind (1 +x, 2 -x, 4 +z, 8 -z), role, mount, below, above }
+
+function barrel(g, { v }) {
+  const st = v === 1 ? DARKWOOD_L : WOOD, sd = v === 1 ? DARKWOOD : WOOD_D;
+  for (let y = 0; y <= 14; y++) {
+    // the bulge in three steps (so the staves run straight between the hoops and merge into long faces)
+    const r = y <= 2 || y >= 12 ? 6.1 : y <= 4 || y >= 10 ? 6.8 : 7.3, hoop = y === 1 || y === 2 || y === 12 || y === 13;
+    for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
+      const d = Math.hypot(x - 7.5, z - 7.5); if (d > r) continue;
+      const rim = d > r - 1.3;
+      if (y === 14 && !rim) continue; // the lid sits a voxel down inside the staves
+      if (!rim) { g.set(x, y, z, y === 13 ? (x % 4 === 0 ? sd : st) : sd); continue; }
+      const sector = Math.floor(((Math.atan2(z - 7.5, x - 7.5) + Math.PI) / (Math.PI * 2)) * 14);
+      g.set(x, y, z, hoop ? (y === 2 || y === 13 ? IRON_L : IRON) : sector % 2 ? st : sd);
+    }
+  }
+  g.set(7, 7, 15, IRON_D); g.set(8, 7, 15, IRON_D); // the bung
+}
+
+function crate(g, { v }) {
+  const w = v === 1 ? WOOD : PINE, wd = v === 1 ? WOOD_D : PINE_D, fr = v === 1 ? DARKWOOD : WOOD_D;
+  g.box(1, 1, 1, 14, 14, 14, (x, y, z) => (y % 4 === 0 || (y === 14 && x % 4 === 0) ? wd : w));
+  // the frame along every edge, standing proud of the boards
+  const e = (a) => a <= 1 || a >= 14;
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) for (let z = 0; z < N; z++) {
+    const n = (e(x) ? 1 : 0) + (e(y) ? 1 : 0) + (e(z) ? 1 : 0);
+    if (n >= 2 && (x === 0 || x === 15 || y === 0 || y === 15 || z === 0 || z === 15)) g.set(x, y, z, fr);
+  }
+  // a diagonal brace across each side, let into the boards
+  for (let i = 2; i <= 13; i++) { g.set(i, i, 1, fr); g.set(i, i, 14, fr); g.set(1, i, 15 - i, fr); g.set(14, i, 15 - i, fr); }
+  g.set(2, 2, 1, IRON); g.set(13, 13, 1, IRON); g.set(2, 2, 14, IRON); g.set(13, 13, 14, IRON);
+}
+
+function chest(g) {
+  g.box(1, 0, 3, 14, 8, 13, (x, y) => (y === 0 ? WOOD_D : y % 3 === 0 ? WOOD_D : WOOD));
+  for (let z = 3; z <= 13; z++) { const top = z === 3 || z === 13 ? 10 : z === 4 || z === 12 ? 11 : 12; g.box(1, 9, z, 14, top, z, (x, y) => (y === top ? WOOD_L : WOOD)); }
+  // iron bands round body and lid, corner brackets, a gold lock
+  for (const bx of [3, 12]) for (let y = 0; y <= 12; y++) for (let z = 2; z <= 14; z++) { const s = g.get(bx, y, z); if (s >= 0 && (!g.has(bx, y, z + 1) || !g.has(bx, y, z - 1) || !g.has(bx, y + 1, z))) g.set(bx, y, z, IRON); }
+  for (const [x, z] of [[1, 13], [14, 13], [1, 3], [14, 3]]) g.box(x, 0, z, x, 2, z, IRON_D);
+  g.box(7, 6, 14, 8, 9, 14, GOLD); g.set(7, 7, 14, IRON_D); g.set(8, 7, 14, GOLD_D);
+}
+
+function bed(g, { role }) {
+  const frame = DARKWOOD, frameL = DARKWOOD_L, blanket = RED, blanketD = RED_D;
+  if (role !== 'foot') {
+    // the head end: a headboard with posts, a pillow, the blanket turned down
+    g.box(0, 0, 0, 1, 13, 1, frameL); g.box(14, 0, 0, 15, 13, 1, frameL); g.box(2, 4, 0, 13, 12, 1, (x, y) => (y === 12 || y === 4 ? frameL : x % 3 === 0 ? shade(frame, 0.85) : frame));
+    g.box(0, 0, 14, 1, 3, 15, frame); g.box(14, 0, 14, 15, 3, 15, frame);
+    g.box(1, 3, 2, 14, 4, 15, frame);
+    g.box(1, 5, 2, 14, 6, 15, LINEN_D);
+    g.box(3, 7, 2, 12, 9, 5, (x, y) => (y === 9 ? LINEN : x === 3 || x === 12 ? LINEN_D : LINEN));
+    g.box(1, 7, 8, 14, 7, 15, blanket); g.box(1, 7, 6, 14, 7, 7, LINEN); // the sheet folded over the blanket
+    for (let z = 8; z <= 15; z++) { g.set(0, 6, z, blanketD); g.set(15, 6, z, blanketD); g.set(0, 5, z, blanketD); g.set(15, 5, z, blanketD); }
+    if (role === 'single') { g.box(0, 0, 14, 15, 9, 15, frame); g.box(1, 7, 8, 14, 7, 13, blanket); }
+  } else {
+    // the foot end: the blanket over the feet, a footboard
+    g.box(0, 0, 0, 1, 3, 1, frame); g.box(14, 0, 0, 15, 3, 1, frame);
+    g.box(1, 3, 0, 14, 4, 13, frame);
+    g.box(1, 5, 0, 14, 6, 13, LINEN_D);
+    g.box(1, 7, 0, 14, 8, 12, (x, y, z) => (y === 8 && (z + x) % 5 === 0 ? blanketD : blanket));
+    for (let z = 0; z <= 12; z++) for (let y = 4; y <= 6; y++) { g.set(0, y, z, blanketD); g.set(15, y, z, blanketD); }
+    g.box(0, 0, 14, 15, 9, 15, (x, y) => (x <= 1 || x >= 14 || y === 9 ? frameL : frame));
+  }
+}
+
+function bookshelf(g, { v, above }) {
+  const fr = DARKWOOD, frL = DARKWOOD_L;
+  g.box(0, 0, 0, 1, 15, 15, fr); g.box(14, 0, 0, 15, 15, 15, fr); g.box(2, 0, 0, 13, 15, 1, shade(fr, 0.8));
+  g.box(2, 0, 2, 13, 1, 15, frL); g.box(2, 7, 2, 13, 8, 15, frL);
+  if (!above) g.box(0, 14, 0, 15, 15, 15, frL);
+  for (const [y0, h] of [[2, 4], [9, 4]]) {
+    let x = 2;
+    while (x <= 13) {
+      const r = h3(x, y0, v, 5), wdt = r < 0.7 ? 1 : 2, hgt = h - (r < 0.3 ? 1 : 0) + (r > 0.85 ? 0 : 0);
+      if (r > 0.92) { x += 1; continue; } // a gap
+      const col = BOOKS[Math.floor(h3(x, y0, v, 9) * BOOKS.length)], dep = 9 + Math.floor(h3(x, y0, v, 4) * 3);
+      for (let i = 0; i < wdt && x + i <= 13; i++) g.box(x + i, y0, 3, x + i, y0 + hgt - 1, 2 + dep, (xx, yy) => (yy === y0 + hgt - 2 && i === 0 ? GOLD_D : col));
+      x += wdt;
+    }
+  }
+}
+
+function lantern(g, { mount }) {
+  // a caged lantern: dark iron frame, warm panes, a flame inside; on the floor, hanging on a chain, or on a bracket
+  const cx = 7.5, cz = mount === 'wall' ? 9.5 : 7.5, y0 = mount === 'hang' ? 4 : mount === 'wall' ? 3 : 0;
+  const zc = Math.round(cz - 0.5);
+  g.box(6, y0, zc - 1, 9, y0, zc + 2, IRON_D);
+  for (const [x, z] of [[6, zc - 1], [9, zc - 1], [6, zc + 2], [9, zc + 2]]) g.box(x, y0 + 1, z, x, y0 + 6, z, IRON);
+  g.box(7, y0 + 1, zc - 1, 8, y0 + 6, zc - 1, glow(PANE)); g.box(7, y0 + 1, zc + 2, 8, y0 + 6, zc + 2, glow(PANE));
+  g.box(6, y0 + 1, zc, 6, y0 + 6, zc + 1, glow(PANE)); g.box(9, y0 + 1, zc, 9, y0 + 6, zc + 1, glow(PANE));
+  g.box(7, y0 + 2, zc, 8, y0 + 4, zc + 1, glow(FLAME_HOT));
+  g.box(6, y0 + 7, zc - 1, 9, y0 + 7, zc + 2, IRON_D); g.box(7, y0 + 8, zc, 8, y0 + 8, zc + 1, IRON);
+  g.set(7, y0 + 9, zc, IRON_L); g.set(8, y0 + 9, zc + 1, IRON_L);
+  if (mount === 'hang') for (let y = y0 + 10; y < N; y++) g.set(y % 2 ? 7 : 8, y, zc + (y % 2), IRON_D);
+  if (mount === 'wall') { g.box(7, 13, 0, 8, 13, zc + 1, IRON_D); g.box(7, 12, 0, 8, 14, 1, IRON); for (let y = 10; y <= 12; y++) g.set(7, y, zc, IRON_D); }
+  void cx;
+}
+
+function anvil(g) {
+  // a squat block of oak under a horned iron anvil
+  g.box(4, 0, 4, 11, 5, 11, (x, y, z) => (y === 5 ? RING : (x + z) % 3 === 0 ? BARK_D : BARK));
+  g.box(6, 6, 6, 9, 8, 9, IRON_D);
+  g.box(3, 9, 5, 12, 11, 10, (x, y) => (y === 11 ? IRON_L : IRON));
+  g.box(1, 10, 6, 2, 11, 9, IRON); g.box(0, 11, 7, 0, 11, 8, IRON);
+  for (let i = 0; i < 3; i++) g.box(13 + i, 10 + (i > 1 ? 1 : 0), 6 + i, 13 + i, 11, 9 - i, i === 2 ? IRON_L : IRON);
+  g.set(10, 12, 7, IRON_D); g.set(11, 12, 7, IRON_D); // a pair of tongs left on it
+}
+
+function campfire(g, { v }) {
+  for (let a = 0; a < 10; a++) {
+    const t = (a / 10) * Math.PI * 2, x = 7.5 + Math.cos(t) * 5.6, z = 7.5 + Math.sin(t) * 5.6;
+    g.ell(x, 0.5, z, 1, 0.8, 1, (xx, yy, zz) => (h3(xx, yy, zz, a) < 0.3 ? STONE_D : yy > 0 ? STONE_L : STONE));
+  }
+  for (let k = 0; k < 4; k++) { const t = (k / 4) * Math.PI * 2 + 0.4 + v, x = 7.5 + Math.cos(t) * 4.8, z = 7.5 + Math.sin(t) * 4.8; g.line(x, 1, z, 7.5 + Math.cos(t) * 1.2, 5, 7.5 + Math.sin(t) * 1.2, (xx, yy) => (yy <= 1 ? RING : BARK), 0.6); }
+  g.ell(7.5, 1, 7.5, 2.2, 0.6, 2.2, glow(EMBER));
+  for (let y = 2; y <= 9; y++) { const r = Math.max(0, 2.6 - (y - 2) * 0.36); for (let x = 5; x <= 10; x++) for (let z = 5; z <= 10; z++) { const d = Math.hypot(x - 7.5, z - 7.5); if (d < r && h3(x, y, z, 3) < 0.8 - y * 0.05) g.set(x, y, z, glow(d < r - 1 ? FLAME_HOT : y > 6 ? EMBER : FLAME)); } }
+}
+
+function alchemy(g) {
+  g.box(0, 8, 1, 15, 9, 14, (x, y) => (y === 9 ? (x % 5 === 0 ? WOOD_D : WOOD_L) : WOOD));
+  for (const [x, z] of [[1, 2], [13, 2], [1, 12], [13, 12]]) g.box(x, 0, z, x + 1, 7, z + 1, WOOD_D);
+  g.box(1, 2, 2, 14, 2, 13, WOOD_D);
+  g.ell(4, 2 + 2.5, 7, 1.6, 1.6, 1.6, CLAY); g.ell(10, 4.4, 8, 1.4, 1.8, 1.4, CLAY_D); // jars on the shelf below
+  // a round flask of green, a tall vial of blue, a mortar, an open book
+  g.ell(3.5, 12, 4.5, 1.6, 1.6, 1.6, glow(0x5ae07a)); g.box(3, 14, 4, 4, 15, 5, 0xc8e0e0);
+  g.box(8, 10, 3, 8, 14, 3, glow(0x5a8aff)); g.set(8, 15, 3, 0xc8e0e0);
+  g.disc(11.5, 5.5, 1.6, 10, 11, STONE); g.box(11, 12, 5, 11, 13, 5, WOOD_L);
+  g.box(5, 10, 9, 12, 10, 13, (x) => (x === 8 || x === 9 ? PAPER_D : PAPER)); for (let x = 5; x <= 12; x++) if (x !== 8 && x !== 9 && x % 2) g.set(x, 10, 11, INK);
+}
+
+function board(g, { above, below }) {
+  // a notice board on the wall, pinned with papers
+  g.box(1, 0, 0, 14, 15, 1, (x, y) => (h3(x, y, 1, 2) < 0.2 ? CORK_D : CORK));
+  g.box(0, 0, 0, 0, 15, 2, DARKWOOD); g.box(15, 0, 0, 15, 15, 2, DARKWOOD);
+  if (!above) g.box(0, 14, 0, 15, 15, 2, DARKWOOD_L);
+  if (!below) g.box(0, 0, 0, 15, 1, 2, DARKWOOD_L);
+  const papers = [[2, 4, 6, 10], [8, 3, 12, 8], [9, 10, 13, 13], [3, 11, 6, 13]];
+  for (const [x0, y0, x1, y1] of papers) {
+    g.box(x0, y0, 2, x1, y1, 2, (x, y) => ((y - y0) % 2 === 1 && x > x0 && x < x1 && y < y1 ? INK : PAPER));
+    g.set(Math.round((x0 + x1) / 2), y1, 3, RED);
+  }
+}
+
+function altar(g) {
+  g.box(1, 0, 3, 14, 9, 12, (x, y) => (y === 0 || y === 9 ? MARBLE_D : x === 1 || x === 14 ? MARBLE_D : MARBLE));
+  g.box(0, 10, 2, 15, 11, 13, (x, y) => (y === 11 ? MARBLE : MARBLE_D));
+  g.box(5, 5, 13, 10, 11, 14, (x, y) => (x === 5 || x === 10 || y === 5 ? GOLD : RED)); g.box(5, 11, 2, 10, 11, 13, RED);
+  for (const x of [2, 13]) { g.box(x, 12, 7, x, 14, 7, LINEN); g.set(x, 15, 7, glow(FLAME_HOT)); }
+  g.box(7, 12, 7, 8, 12, 8, GOLD); g.box(7, 13, 7, 8, 13, 8, GOLD_D); g.box(6, 14, 7, 9, 14, 8, GOLD);
+}
+
+function sign(g) {
+  g.box(7, 0, 7, 8, 13, 8, WOOD_D);
+  g.box(1, 8, 6, 14, 14, 6, (x, y) => (y === 8 || y === 14 || x === 1 || x === 14 ? WOOD_D : WOOD_L));
+  g.box(1, 8, 9, 14, 14, 9, (x, y) => (y === 8 || y === 14 || x === 1 || x === 14 ? WOOD_D : WOOD_L));
+  g.box(1, 8, 7, 14, 14, 8, WOOD);
+  for (const z of [6, 9]) for (let x = 3; x <= 12; x++) { if (x % 3 !== 2) g.set(x, 12, z, INK); if (x % 4 !== 1 && x < 11) g.set(x, 10, z, INK); }
+}
+
+function tombstone(g, { v, above, below }) {
+  if (below) { // the top of a tall stone: a pointed cap
+    g.box(4, 0, 5, 11, 3, 10, STONE); g.box(5, 4, 6, 10, 6, 9, STONE); g.box(6, 7, 7, 9, 9, 8, STONE_L); g.box(7, 10, 7, 8, 11, 8, STONE_L); return;
+  }
+  if (above) { g.box(4, 0, 5, 11, 15, 10, (x, y, z) => (h3(x, y, z, 1) < 0.1 ? MOSS : z === 10 && y > 3 && y < 13 && x > 5 && x < 10 && (y % 3 === 0) ? STONE_D : STONE)); return; }
+  g.box(2, 0, 9, 13, 1, 15, (x, y, z) => (h3(x, y, z, 4) < 0.15 ? MOSS : SOIL)); // the grave mound
+  if (v === 1) {
+    // a stone cross
+    g.box(6, 0, 6, 9, 14, 8, (x, y, z) => (h3(x, y, z, 2) < 0.12 ? MOSS : STONE));
+    g.box(2, 9, 6, 13, 11, 8, (x, y, z) => (h3(x, y, z, 3) < 0.12 ? MOSS : STONE_L));
+  } else {
+    // a headstone, rounded at the top, carved
+    for (let x = 3; x <= 12; x++) { const top = 13 - Math.round(((x - 7.5) / 4.5) ** 2 * 3); g.box(x, 0, 6, x, top, 8, (xx, y, z) => (h3(xx, y, z, 1) < 0.1 ? MOSS : y === top ? STONE_L : STONE)); }
+    for (let x = 5; x <= 10; x++) { if (x % 2) g.set(x, 9, 9, STONE_D); g.set(x, 7, 9, STONE_D); }
+    g.box(7, 10, 9, 8, 11, 9, STONE_D);
+  }
+}
+
+function bones(g, { v }) {
+  const bone = (x0, z0, x1, z1, y = 0) => { g.line(x0, y, z0, x1, y, z1, BONE); g.ell(x0, y, z0, 0.6, 0.4, 0.6, BONE_D); g.ell(x1, y, z1, 0.6, 0.4, 0.6, BONE_D); };
+  bone(2, 3, 11, 6); bone(4, 12, 12, 9); bone(9 - v, 2, 13, 13, 1);
+  for (let k = 0; k < 4; k++) { const z = 6 + k * 2; g.line(3, 0, z, 6, 1, z, BONE); g.line(6, 1, z, 9, 0, z + 1, BONE_D); }
+  // a skull
+  const sx = v === 2 ? 11 : 4, sz = v === 1 ? 11 : 9;
+  g.ell(sx, 2, sz, 2.2, 2, 2.4, BONE);
+  g.set(sx - 1, 2, sz + 2, SOCKET); g.set(sx + 1, 2, sz + 2, SOCKET); g.set(sx, 1, sz + 3, BONE_D); g.box(sx - 1, 0, sz + 2, sx + 1, 0, sz + 2, BONE_D);
+}
+
+function table(g, { mask, v }) {
+  const E = mask & 1, W = mask & 2, S = mask & 4, Nn = mask & 8;
+  g.box(0, 13, 0, 15, 14, 15, (x, y, z) => (y === 14 ? (x % 4 === 0 ? WOOD : WOOD_L) : WOOD));
+  // an apron under the top where the table ends, legs at its outer corners
+  if (!W) g.box(1, 11, 1, 1, 12, 14, WOOD_D); if (!E) g.box(14, 11, 1, 14, 12, 14, WOOD_D);
+  if (!Nn) g.box(1, 11, 1, 14, 12, 1, WOOD_D); if (!S) g.box(1, 11, 14, 14, 12, 14, WOOD_D);
+  for (const [lx, lz, a, b] of [[1, 1, W, Nn], [13, 1, E, Nn], [1, 13, W, S], [13, 13, E, S]]) if (!a && !b) g.box(lx, 0, lz, lx + 1, 12, lz + 1, WOOD_D);
+  if (v === 1) { g.disc(5, 6, 2.2, 15, 15, LINEN); g.box(4, 15, 5, 6, 15, 7, 0xc08a4a); g.box(10, 15, 9, 11, 15, 10, IRON); g.disc(10.5, 9.5, 1.2, 15, 15, IRON); }
+  if (v === 2) { g.set(11, 15, 4, glow(FLAME_HOT)); g.box(4, 15, 9, 8, 15, 12, (x) => (x === 6 ? PAPER_D : PAPER)); } // a candle and an open book
+}
+
+function chair(g) {
+  g.box(3, 6, 3, 12, 7, 12, (x, y) => (y === 7 ? WOOD_L : WOOD));
+  for (const [x, z] of [[3, 3], [11, 3], [3, 11], [11, 11]]) g.box(x, 0, z, x + 1, 5, z + 1, WOOD_D);
+  g.box(3, 8, 3, 4, 15, 4, WOOD_D); g.box(11, 8, 3, 12, 15, 4, WOOD_D);
+  for (const y of [10, 13]) g.box(5, y, 3, 10, y + 1, 3, WOOD);
+  g.box(3, 2, 4, 3, 2, 11, WOOD_D); g.box(12, 2, 4, 12, 2, 11, WOOD_D);
+}
+
+function bench(g, { mask }) {
+  const alongX = (mask & 3) || !(mask & 12);
+  const lo = alongX ? (mask & 2) : (mask & 8), hi = alongX ? (mask & 1) : (mask & 4);
+  const put = (a0, y0, b0, a1, y1, b1, c) => (alongX ? g.box(a0, y0, b0, a1, y1, b1, c) : g.box(b0, y0, a0, b1, y1, a1, c));
+  put(0, 6, 4, 15, 7, 11, (x, y) => (y === 7 ? DARKWOOD_L : DARKWOOD));
+  if (!lo) put(1, 0, 5, 2, 5, 10, DARKWOOD); if (!hi) put(13, 0, 5, 14, 5, 10, DARKWOOD);
+  put(0, 3, 7, 15, 3, 8, DARKWOOD);
+  if (!lo && !hi) put(7, 0, 5, 8, 5, 10, DARKWOOD);
+}
+
+function fence(g, { mask }) {
+  g.box(6, 0, 6, 9, 14, 9, (x, y, z) => ((x + z) % 3 === 0 ? WOOD_D : WOOD)); g.box(6, 15, 6, 9, 15, 9, WOOD_L);
+  for (const y of [4, 10]) {
+    if (mask & 1) g.box(10, y, 7, 15, y + 1, 8, WOOD); if (mask & 2) g.box(0, y, 7, 5, y + 1, 8, WOOD);
+    if (mask & 4) g.box(7, y, 10, 8, y + 1, 15, WOOD); if (mask & 8) g.box(7, y, 0, 8, y + 1, 5, WOOD);
+  }
+}
+
+function rocks(g, { v }) {
+  const stones = [[[6, 6, 4.2, 2.6], [11.5, 11, 2.2, 1.6], [3, 12, 1.6, 1.1]], [[8, 8, 5.2, 3.6], [2.5, 3, 1.5, 1]], [[5, 10, 3, 2], [10.5, 5, 3.2, 2.2], [12, 12, 1.4, 1]]][v];
+  for (const [x, z, r, h] of stones) g.ell(x, 0, z, r, h, r * 0.85, (xx, yy, zz) => (yy >= h - 0.5 && h3(xx, yy, zz, 7) < 0.5 ? MOSS : h3(xx, yy, zz, 8) < 0.25 ? STONE_D : yy > h * 0.5 ? STONE_L : STONE));
+}
+
+function stump(g, { v }) {
+  g.disc(7.5, 7.5, 4.6, 0, 5, (x, y, z) => (y === 5 ? (Math.round(Math.hypot(x - 7.5, z - 7.5)) % 2 ? RING : RING_D) : (Math.round(Math.atan2(z - 7.5, x - 7.5) * 4) % 2 ? BARK : BARK_D)));
+  g.disc(7.5, 7.5, 3.6, 5, 5, (x, y, z) => (Math.round(Math.hypot(x - 7.5, z - 7.5)) % 2 ? RING : RING_D));
+  for (let k = 0; k < 4; k++) { const t = (k / 4) * Math.PI * 2 + 0.5 + v; g.line(7.5 + Math.cos(t) * 3.6, 1.5, 7.5 + Math.sin(t) * 3.6, 7.5 + Math.cos(t) * 7.2, 0, 7.5 + Math.sin(t) * 7.2, BARK, 0.7); }
+  if (v === 1) { g.box(10, 2, 3, 11, 2, 4, 0xc04a2a); g.set(10, 3, 3, 0xe8d8c0); } // a shelf fungus
+  if (v === 2) { g.line(7, 6, 7, 12, 10, 9, WOOD_D); g.box(11, 9, 8, 13, 11, 9, IRON_L); } // an axe left in it
+}
+
+function bush(g, { v }) {
+  const blobs = [[[7.5, 4.5, 7.5, 5.5, 4.5, 5.5]], [[5.5, 4, 6.5, 4.5, 4, 4.5], [10.5, 3.5, 9.5, 4, 3.5, 4]], [[7.5, 3.5, 7.5, 5.5, 3.5, 5.5], [8.5, 7.5, 7, 3, 2, 3]]][v];
+  // leaves in clumps of 2 x 2 x 2 (so faces of one shade merge), darker underneath, a few light tips on top
+  for (const [x, y, z, rx, ry, rz] of blobs) g.ell(x, y, z, rx, ry, rz, (xx, yy, zz) => { const r = h3(xx >> 1, yy >> 1, zz >> 1, 11); return yy < y - ry * 0.3 ? LEAF_D : r < 0.25 ? LEAF_D : yy > y + ry * 0.4 && r > 0.8 ? LEAF_L : LEAF; });
+  g.box(7, 0, 7, 8, 2, 8, BARK);
+  if (v === 1) for (let k = 0; k < 9; k++) { const x = Math.round(3 + h3(k, 1, 2) * 10), y = Math.round(3 + h3(k, 2, 3) * 5), z = Math.round(3 + h3(k, 3, 4) * 10); if (g.has(x, y, z)) g.set(x, y, z, BERRY); }
+}
+
+function sacks(g, { v }) {
+  const bag = (x, z, r, h, c) => {
+    g.ell(x, h * 0.45, z, r, h * 0.5, r * 0.9, (xx, yy, zz) => (h3(xx, yy, zz, 6) < 0.15 ? shade(c, 0.88) : c));
+    g.box(Math.round(x) - 1, Math.round(h), Math.round(z) - 1, Math.round(x), Math.round(h) + 1, Math.round(z), shade(c, 0.85));
+    g.set(Math.round(x), Math.round(h * 0.82), Math.round(z), 0x6a5030);
+  };
+  bag(5, 5.5, 3.6, 9, BURLAP); bag(10.5, 9.5, 3.4, 8, BURLAP_D);
+  if (v !== 1) bag(5, 11.5, 2.8, 6, BURLAP);
+  if (v === 2) for (let k = 0; k < 6; k++) g.set(11 + (k % 3), 0, 3 + Math.floor(k / 3), 0xd8c070); // spilt grain
+}
+
+function pots(g, { v }) {
+  const pot = (x, z, r, h, c, lid) => {
+    for (let y = 0; y <= h; y++) { const t = y / h, rr = r * (0.7 + 0.5 * Math.sin(t * Math.PI * 0.9 + 0.2)); g.disc(x, z, y === h ? r * 0.55 : rr, y, y, (xx, yy, zz) => (y === Math.round(h * 0.55) || y === Math.round(h * 0.6) ? CLAY_D : yy === h ? CLAY_L : c)); }
+    g.disc(x, z, r * 0.6, h + 1, h + 1, lid ? CLAY_D : CLAY_L);
+    if (!lid) g.disc(x, z, r * 0.35, h + 1, h + 1, -1);
+  };
+  pot(5, 6, 3.4, 8, CLAY, v === 1); pot(11, 10, 2.6, 6, CLAY_L, false);
+  if (v !== 2) pot(11, 4, 2, 4, CLAY_D, true);
+}
+
+function rack(g) {
+  g.box(1, 0, 3, 2, 14, 4, DARKWOOD); g.box(13, 0, 3, 14, 14, 4, DARKWOOD);
+  g.box(1, 12, 3, 14, 13, 4, DARKWOOD_L); g.box(1, 2, 3, 14, 3, 4, DARKWOOD_L); g.box(1, 1, 5, 14, 1, 9, DARKWOOD);
+  // a spear, a sword, an axe resting in it
+  g.box(4, 1, 6, 4, 15, 6, WOOD_D); g.box(4, 14, 5, 4, 15, 7, IRON_L);
+  g.box(8, 2, 6, 8, 3, 6, WOOD_D); g.box(7, 4, 6, 9, 4, 6, IRON); g.box(8, 5, 6, 8, 13, 6, IRON_L);
+  g.box(11, 1, 6, 11, 12, 6, WOOD); g.box(11, 10, 7, 11, 13, 8, IRON_L); g.box(11, 11, 9, 11, 12, 9, IRON);
+}
+
+// id → model, and how its shape depends on its neighbours (face: turn its front to the open side; conn: join
+// up with its own kind; bed / lantern / chair / stack: special rules), and how many variants it has
+const DEFS = {};
+const def = (key, fn, o = {}) => { if (B[key] != null) DEFS[B[key]] = { fn, ...o }; };
+def('BARREL', barrel, { vars: 2, shadow: 1 });
+def('CRATE', crate, { vars: 2, shadow: 1 });
+def('CHEST', chest, { face: true, shadow: 1 });
+def('BED', bed, { bed: true, shadow: 1 });
+def('BOOKSHELF', bookshelf, { face: true, vars: 3, stack: true, shadow: 1 });
+def('LANTERN', lantern, { lantern: true });
+def('ANVIL', anvil, { face: true, shadow: 1 });
+def('CAMPFIRE', campfire, { vars: 2 });
+def('ALCHEMY', alchemy, { face: true, shadow: 1 });
+def('BOARD', board, { face: true, stack: true });
+def('ALTAR', altar, { face: true, shadow: 1 });
+def('SIGN', sign, { vars: 1, spin: true });
+def('TOMBSTONE', tombstone, { face: true, vars: 2, stack: true });
+def('BONE', bones, { vars: 3, spin: true });
+def('TABLE', table, { conn: true, vars: 3, shadow: 1 });
+def('CHAIR', chair, { chair: true });
+def('BENCH', bench, { conn: true });
+def('FENCE', fence, { conn: true, connOpaque: true });
+def('ROCKS', rocks, { vars: 3, spin: true });
+def('STUMP', stump, { vars: 3, spin: true });
+def('BUSH', bush, { vars: 3, spin: true, tint: true });
+def('SACKS', sacks, { vars: 3, spin: true });
+def('POTS', pots, { vars: 3, spin: true });
+def('RACK', rack, { face: true, shadow: 1 });
+
+export const PROP = new Uint8Array(256), PROP_SHADOW = new Uint8Array(256), PROP_TINT = new Uint8Array(256);
+for (const id in DEFS) { PROP[id] = 1; PROP_SHADOW[id] = DEFS[id].shadow ? 1 : 0; PROP_TINT[id] = DEFS[id].tint ? 1 : 0; }
+
+// ------------------------------------------------------------------------------------------ choosing the shape
+const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // r: the way the front faces (+z, +x, -z, -x)
+// at(dx, dy, dz) → the block id next door. Returns the cache key and the build context.
+export function propShape(id, at, hash, opaque) {
+  const D = DEFS[id];
+  const ctx = { v: D.vars ? Math.floor(hash * 997) % D.vars : 0, mask: 0, r: 0 };
+  if (D.spin) ctx.r = Math.floor(hash * 4) % 4;
+  if (D.stack) { ctx.above = at(0, 1, 0) === id ? 1 : 0; ctx.below = at(0, -1, 0) === id ? 1 : 0; }
+  if (D.conn) {
+    const join = (b) => b === id || (D.connOpaque && opaque(b));
+    ctx.mask = (join(at(1, 0, 0)) ? 1 : 0) | (join(at(-1, 0, 0)) ? 2 : 0) | (join(at(0, 0, 1)) ? 4 : 0) | (join(at(0, 0, -1)) ? 8 : 0);
+  }
+  if (D.face || D.chair) {
+    // the front toward the open side, the back to a wall; a chair faces a table
+    let best = 0, score = -9;
+    for (let r = 0; r < 4; r++) {
+      const [dx, dz] = DIRS[r], fr = at(dx, 0, dz), bk = at(-dx, 0, -dz);
+      const s = (opaque(fr) ? -4 : 1) + (opaque(bk) ? 2 : 0) + (D.chair && fr === B.TABLE ? 6 : 0) - r * 0.01;
+      if (s > score) { score = s; best = r; }
+    }
+    ctx.r = best;
+  }
+  if (D.lantern) {
+    // standing on something, hanging from a ceiling, on a bracket from a wall, or (with nothing near) from a rafter
+    const up = opaque(at(0, 1, 0)), dn = opaque(at(0, -1, 0)) || PROP[at(0, -1, 0)];
+    ctx.mount = dn ? 'stand' : 'hang';
+    if (!dn && !up) for (let r = 0; r < 4; r++) { const [dx, dz] = DIRS[r]; if (opaque(at(-dx, 0, -dz))) { ctx.mount = 'wall'; ctx.r = r; break; } }
+  }
+  if (D.bed) {
+    // a bed is two blocks: the half with a wall past its end (or else the one nearer the origin) is the head
+    let p = -1;
+    for (let r = 0; r < 4; r++) { const [dx, dz] = DIRS[r]; if (at(dx, 0, dz) === id) { p = r; break; } }
+    if (p < 0) { ctx.role = 'single'; let r0 = 0; for (let r = 0; r < 4; r++) { const [dx, dz] = DIRS[r]; if (!opaque(at(dx, 0, dz)) && opaque(at(-dx, 0, -dz))) { r0 = r; break; } } ctx.r = r0; }
+    else {
+      const [dx, dz] = DIRS[p];
+      const wallMine = opaque(at(-dx, 0, -dz)), wallTheirs = opaque(at(2 * dx, 0, 2 * dz));
+      const head = wallMine !== wallTheirs ? wallMine : dx + dz > 0;
+      ctx.role = head ? 'head' : 'foot';
+      ctx.r = head ? p : (p + 2) % 4;
+    }
+  }
+  const key = id + ':' + ctx.v + ':' + ctx.mask + ':' + ctx.r + ':' + (ctx.role || '') + ':' + (ctx.mount || '') + ':' + (ctx.above || 0) + (ctx.below || 0);
+  return { key, ctx };
+}
+
+// ------------------------------------------------------------------------------------------ meshing a prop
+const FACES = [
+  { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+  { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+  { n: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0] },
+  { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+  { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0] },
+];
+const CORN = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const AO = [0.5, 0.68, 0.84, 1];
+const SHADE = [0.8, 0.8, 1, 0.62, 0.88, 0.88];
+const axis = (v) => (v[0] ? 0 : v[1] ? 1 : 2);
+
+// → { q: Float32Array of quads: per vertex x y z (block units), r g b (0..255, shaded), glow; f: face index per quad; edge: plane at the block's side }
+function meshGrid(g) {
+  const out = [], faces = [], edges = [];
+  for (let f = 0; f < 6; f++) {
+    const F = FACES[f], na = axis(F.n), ua = axis(F.u), va = axis(F.v), pos = F.n[na] > 0;
+    for (let s = 0; s < N; s++) {
+      // the faces in this slice: colour, and whether all four corners are fully lit (only those merge)
+      const cell = new Array(N * N).fill(null);
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const p = [0, 0, 0]; p[na] = s; p[ua] = i; p[va] = j;
+        const c = g.get(p[0], p[1], p[2]); if (c < 0) continue;
+        const q = [p[0] + F.n[0], p[1] + F.n[1], p[2] + F.n[2]];
+        if (g.has(q[0], q[1], q[2])) continue;
+        const ao = [];
+        for (let k = 0; k < 4; k++) {
+          const [cu, cv] = CORN[k], su = cu ? 1 : -1, sv = cv ? 1 : -1;
+          const a = [q[0] + F.u[0] * su, q[1] + F.u[1] * su, q[2] + F.u[2] * su], b = [q[0] + F.v[0] * sv, q[1] + F.v[1] * sv, q[2] + F.v[2] * sv];
+          const s1 = g.has(...a) ? 1 : 0, s2 = g.has(...b) ? 1 : 0, s3 = g.has(a[0] + F.v[0] * sv, a[1] + F.v[1] * sv, a[2] + F.v[2] * sv) ? 1 : 0;
+          ao.push(c & GLOW ? 3 : s1 && s2 ? 0 : 3 - (s1 + s2 + s3));
+        }
+        cell[i * N + j] = { c, ao, flat: ao[0] === 3 && ao[1] === 3 && ao[2] === 3 && ao[3] === 3, k: c + ':' + ao.join('') };
+      }
+      // merge: flat faces of one colour into rectangles; shaded faces into strips along the way their shading
+      // doesn't change (corners 0,1 lie along u, 0,3 along v), so the merged quad shades exactly as the voxels did
+      const same = (o, e) => o && o.k === e.k;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const e = cell[i * N + j]; if (!e) continue;
+        let wu = 1, wv = 1;
+        const alongU = e.flat || (e.ao[0] === e.ao[1] && e.ao[3] === e.ao[2]), alongV = e.flat || (e.ao[0] === e.ao[3] && e.ao[1] === e.ao[2]);
+        if (alongU) while (i + wu < N && same(cell[(i + wu) * N + j], e)) wu++;
+        if (alongV && (e.flat || wu === 1)) {
+          let ok = true;
+          while (ok && j + wv < N) { for (let k = 0; k < wu; k++) { if (!same(cell[(i + k) * N + j + wv], e)) { ok = false; break; } } if (ok) wv++; }
+        }
+        for (let a = 0; a < wu; a++) for (let b = 0; b < wv; b++) cell[(i + a) * N + j + b] = null;
+        const base = [0, 0, 0]; base[na] = s + (pos ? 1 : 0); base[ua] = i; base[va] = j;
+        const lit = e.c & GLOW, [r, gg, bb] = ch(e.c);
+        for (let k = 0; k < 4; k++) {
+          const [cu, cv] = CORN[k], a = lit ? 1 : AO[e.ao[k]] * SHADE[f];
+          const x = base[0] + F.u[0] * cu * wu + F.v[0] * cv * wv, y = base[1] + F.u[1] * cu * wu + F.v[1] * cv * wv, z = base[2] + F.u[2] * cu * wu + F.v[2] * cv * wv;
+          out.push(x / N, y / N, z / N, r * a, gg * a, bb * a, lit ? 1 : 0);
+        }
+        faces.push(f); edges.push(base[na] === 0 || base[na] === N ? 1 : 0);
+        // flip the diagonal where the occlusion runs the other way (as the world mesher does)
+        out.push(e.ao[0] + e.ao[2] < e.ao[1] + e.ao[3] ? 1 : 0);
+      }
+    }
+  }
+  return { q: new Float32Array(out), f: new Uint8Array(faces), edge: new Uint8Array(edges) };
+}
+
+// The far version: each 4 x 4 x 4 cell of the model becomes one block of its commonest colour (kept if a fifth
+// full, and burning if a few of its voxels burn), so a prop keeps its shape and glow at a fraction of the faces.
+function coarse(g) {
+  const o = new G(), cells = new Map();
+  g.each((x, y, z, v) => { const k = (x >> 2) * 16 + (y >> 2) * 4 + (z >> 2); let c = cells.get(k); if (!c) cells.set(k, (c = { n: 0, glow: 0, col: new Map() })); c.n++; if (v & GLOW) c.glow++; c.col.set(v, (c.col.get(v) || 0) + 1); });
+  for (const [k, c] of cells) {
+    if (c.n < 13 && c.glow < 4) continue;
+    let best = 0, bn = -1; for (const [v, n] of c.col) if ((c.glow >= 4 ? v & GLOW : 1) && n > bn) { bn = n; best = v; }
+    const cx = (k >> 4) * 4, cy = ((k >> 2) & 3) * 4, cz = (k & 3) * 4;
+    o.box(cx, cy, cz, cx + 3, cy + 3, cz + 3, best);
+  }
+  return o;
+}
+const CACHE = new Map();
+export function propMesh(id, key, ctx, lod = false) {
+  const ck = lod ? key + ':far' : key;
+  let m = CACHE.get(ck);
+  if (!m) { const g = new G(); DEFS[id].fn(g, ctx); const t = ctx.r ? g.turned(ctx.r) : g; m = meshGrid(lod ? coarse(t) : t); CACHE.set(ck, m); }
+  return m;
+}
+export const PROP_FACES = FACES;
+// how many prop shapes have been meshed (for tests)
+export const propCacheSize = () => CACHE.size;

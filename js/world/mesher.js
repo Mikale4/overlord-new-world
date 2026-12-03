@@ -4,6 +4,7 @@ import { BLOCKS, B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { hash3 } from '../core/math.js';
 import { isCross } from './gen.js';
+import { PROP, PROP_SHADOW, PROP_TINT, PROP_FACES, propShape, propMesh } from './props.js';
 
 const { CS, H } = WORLD;
 const M = 7; // light margin
@@ -105,7 +106,9 @@ function floodFill(L, qlen, decay) {
   }
 }
 
-export function meshChunk(world, cx, cz) {
+// opts.far: props drawn in their coarse far version (chunks out past the near ring, or with detail turned off)
+export function meshChunk(world, cx, cz, opts = {}) {
+  const far = !!opts.far;
   const x0 = cx * CS - M, z0 = cz * CS - M;
   // 1. copy the padded region
   for (let gz = -1; gz <= 1; gz++) for (let gx = -1; gx <= 1; gx++) {
@@ -158,8 +161,9 @@ export function meshChunk(world, cx, cz) {
     const wx = wx0 + lx, wz = wz0 + lz;
     curPat = PATS[b];
     let tr = 1, tg = 1, tb = 1;
-    if (TINTED.has(b)) { const t = TINT[biome[lz * CS + lx]] || TINT[0]; tr = t[0]; tg = t[1]; tb = t[2]; }
+    if (TINTED.has(b) || PROP_TINT[b]) { const t = TINT[biome[lz * CS + lx]] || TINT[0]; tr = t[0]; tg = t[1]; tb = t[2]; }
     const vr = 1 + (hash3(wx, y, wz, 11) - 0.5) * 2 * C.var;
+    if (PROP[b]) { prop(opaque, b, i, rx, y, rz, lx, lz, hash3(wx, y, wz, 5), vr * tr, vr * tg, vr * tb, far); continue; }
     if (CROSS[b]) {
       const s = sky[i] * 17, l = bl[i] * 17;
       const c = C.side;
@@ -204,19 +208,21 @@ export function meshChunk(world, cx, cz) {
       for (let k = 0; k < 4; k++) {
         const [cu, cv] = CORN[k];
         const su = cu ? 1 : -1, sv = cv ? 1 : -1;
-        let s1 = 0, s2 = 0, s3 = 0, ls = 0, lb = 0, cnt = 0;
+        let s1 = 0, s2 = 0, s3 = 0, a1 = 0, a2 = 0, a3 = 0, ls = 0, lb = 0, cnt = 0;
         if (fi >= 0) {
           const i1 = ridx(nx + ux * su, ny + uy * su, nz + uz * su);
           const i2 = ridx(nx + vx * sv, ny + vy * sv, nz + vz * sv);
           const i3 = ridx(nx + ux * su + vx * sv, ny + uy * su + vy * sv, nz + uz * su + vz * sv);
           const ok = (j) => j >= 0 && j < blk.length;
           s1 = ok(i1) && OPAQUE[blk[i1]] ? 1 : 0; s2 = ok(i2) && OPAQUE[blk[i2]] ? 1 : 0; s3 = ok(i3) && OPAQUE[blk[i3]] ? 1 : 0;
+          // bulky props (barrels, beds, shelves) shade the floor and walls round them, though light passes them
+          a1 = s1 || (ok(i1) && PROP_SHADOW[blk[i1]]) ? 1 : 0; a2 = s2 || (ok(i2) && PROP_SHADOW[blk[i2]]) ? 1 : 0; a3 = s3 || (ok(i3) && PROP_SHADOW[blk[i3]]) ? 1 : 0;
           ls = sky[fi]; lb = bl[fi]; cnt = 1;
           if (!s1 && ok(i1)) { ls += sky[i1]; lb += bl[i1]; cnt++; }
           if (!s2 && ok(i2)) { ls += sky[i2]; lb += bl[i2]; cnt++; }
           if (!s3 && !(s1 && s2) && ok(i3)) { ls += sky[i3]; lb += bl[i3]; cnt++; }
         } else { ls = 15; cnt = 1; }
-        const ao = liquid ? 3 : s1 && s2 ? 0 : 3 - (s1 + s2 + s3);
+        const ao = liquid ? 3 : a1 && a2 ? 0 : 3 - (a1 + a2 + a3);
         aos.push(ao);
         const a = AO[ao] * shade;
         let r = cr * a, g = cg * a, bb2 = cb * a;
@@ -229,4 +235,25 @@ export function meshChunk(world, cx, cz) {
     }
   }
   return { opaque: opaque.out(), trans: trans.out(), cross: cross.out() };
+}
+
+// A prop's small-voxel faces, copied into the chunk at its cell: lit by the cell's sky light (or the open air above
+// it) and block light, burning parts at full block light, faces against a solid neighbour left out.
+function prop(buf, b, i, rx, y, rz, lx, lz, hash, kr, kg, kb, far) {
+  const at = (dx, dy, dz) => { const yy = y + dy; return yy < 0 ? B.STONE : yy >= H ? 0 : blk[ridx(rx + dx, yy, rz + dz)]; };
+  const { key, ctx } = propShape(b, at, hash, (id) => OPAQUE[id] === 1);
+  const pm = propMesh(b, key, ctx, far), q = pm.q;
+  const sk = Math.round(Math.max(sky[i], y + 1 < H ? sky[i + RX * RZ] : 15) * 17), bk = bl[i] * 17;
+  curPat = 0; curTop = 0;
+  for (let k = 0, o = 0; k < pm.f.length; k++, o += 29) {
+    const F = PROP_FACES[pm.f[k]];
+    if (pm.edge[k] && OPAQUE[at(F.n[0], F.n[1], F.n[2])]) continue;
+    const v0 = buf.n;
+    for (let c = 0; c < 4; c++) {
+      const p = o + c * 7, lit = q[p + 6];
+      buf.vert(lx + q[p], y + q[p + 1], lz + q[p + 2], F.n[0], F.n[1], F.n[2], q[p + 3] * (lit ? 1 : kr), q[p + 4] * (lit ? 1 : kg), q[p + 5] * (lit ? 1 : kb), sk, lit ? 255 : bk);
+    }
+    if (q[o + 28]) buf.idx.push(v0 + 1, v0 + 2, v0 + 3, v0 + 1, v0 + 3, v0);
+    else buf.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
+  }
 }

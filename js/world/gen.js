@@ -73,12 +73,15 @@ export class Generator {
       if (h >= SEA && h + 1 < H && !settlementAt(x, z, 2) && road.d > road.w + 1) {
         const r = hash2(x, z, 77);
         let plant = 0;
+        // (and now and then a small-voxel prop: a bush, a stump, a few rocks; bones and stones on the Katze Plains)
         if (top === B.GRASS) {
-          if (bi === BIOME.FOREST) plant = r < 0.1 ? B.TALLGRASS : r < 0.112 ? B.MUSHROOM : r < 0.118 ? B.FLOWER_RED : r < (x < 470 ? 0.1235 : 0.1205) ? B.HERB : 0;
-          else if (bi === BIOME.PLAINS || bi === BIOME.HILLS) plant = r < 0.14 ? B.TALLGRASS : r < 0.16 ? B.FLOWER_YELLOW : r < 0.172 ? B.FLOWER_RED : 0;
-          else if (bi === BIOME.MARSH) plant = r < 0.16 ? B.REEDS : r < 0.24 ? B.TALLGRASS : 0;
+          if (bi === BIOME.FOREST) plant = r < 0.1 ? B.TALLGRASS : r < 0.112 ? B.MUSHROOM : r < 0.118 ? B.FLOWER_RED : r < (x < 470 ? 0.1235 : 0.1205) ? B.HERB : r > 0.997 ? B.BUSH : r > 0.9955 ? B.ROCKS : r > 0.9945 ? B.STUMP : 0;
+          else if (bi === BIOME.PLAINS || bi === BIOME.HILLS) plant = r < 0.14 ? B.TALLGRASS : r < 0.16 ? B.FLOWER_YELLOW : r < 0.172 ? B.FLOWER_RED : r > 0.9985 ? B.BUSH : r > (bi === BIOME.HILLS ? 0.995 : 0.9975) ? B.ROCKS : 0;
+          else if (bi === BIOME.MARSH) plant = r < 0.16 ? B.REEDS : r < 0.24 ? B.TALLGRASS : r > 0.997 ? B.STUMP : 0;
         } else if (top === B.MUD && r < 0.3) plant = B.REEDS;
         else if (top === B.ASH && r < 0.006) plant = B.BONE;
+        else if (top === B.ASH && r > 0.995) plant = B.ROCKS;
+        else if (top === B.STONE && (bi === BIOME.MOUNTAIN || bi === BIOME.HILLS) && r > 0.993) plant = B.ROCKS;
         if (plant) data[idx(lx, h + 1, lz)] = plant;
       }
     }

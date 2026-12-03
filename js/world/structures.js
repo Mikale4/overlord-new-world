@@ -2,7 +2,7 @@
 // that writes blocks into one chunk through a clipping Painter, so chunks can be generated lazily and
 // regenerated when a world flag changes (a village burns, a wall is raised, banners change).
 import { B } from '../data/blocks.js';
-import { WORLD, PLACES, heightAt } from './geo.js';
+import { WORLD, PLACES, heightAt, roadInfo } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 
 const CS = WORLD.CS, H = WORLD.H;
@@ -67,8 +67,9 @@ const LAYOUTS = {
     f.push([1, 1, d - 2, B.BED], [2, 1, d - 2, B.BED]);
     m.l.beds.push({ bed: [1, 1, d - 2], stand: [1, 1, d - 3] });
     if (w >= 8) { f.push([w - 2, 1, d - 2, B.BED], [w - 3, 1, d - 2, B.BED]); m.l.beds.push({ bed: [w - 2, 1, d - 2], stand: [w - 2, 1, d - 3] }); }
-    f.push([w - 2, 1, 1, B.PLANKS]);
+    f.push([w - 2, 1, 1, B.TABLE], [w - 2, 1, 2, B.CHAIR]);
     f.push([1, 1, 1, B.CHEST]); m.l.chests.push([1, 1, 1]);
+    if (d >= 7) f.push([1, 1, 2, B.POTS]);
     if (d >= 8) f.push([w - 2, 1, Math.floor(d / 2), B.KITCHEN]);
     f.push([Math.floor(w / 2), 3, Math.floor(d / 2), B.LANTERN]);
     m.l.spots.push([Math.floor(w / 2), 1, Math.floor(d / 2) - 1]);
@@ -81,12 +82,13 @@ const LAYOUTS = {
     f.push([w - 3, 1, d - 2, B.CRATE], [w - 3, 2, d - 2, B.BARREL]);
     f.push([1, 1, 1, B.BARREL], [w - 2, 1, 1, B.CRATE], [w - 2, 2, 1, B.CRATE]);
     f.push([1, 1, d - 4, B.CHEST]); m.l.chests.push([1, 1, d - 4]);
+    f.push([w - 2, 1, 2, B.SACKS]);
     f.push([dx, 3, Math.floor(d / 2), B.LANTERN]);
     m.l.work = [dx, 1, d - 2]; m.l.customer = [dx, 1, d - 4];
   },
   smithy(w, d, f, m) {
     f.push([1, 1, d - 2, B.FORGE], [1, 2, d - 2, B.COBBLE], [3, 1, d - 3, B.ANVIL]);
-    f.push([w - 2, 1, d - 2, B.BARREL], [w - 2, 1, d - 3, B.CRATE], [w - 2, 1, 1, B.CHEST]);
+    f.push([w - 2, 1, d - 2, B.BARREL], [w - 2, 1, d - 3, B.CRATE], [w - 2, 1, 1, B.CHEST], [1, 1, 1, B.RACK]);
     m.l.chests.push([w - 2, 1, 1]);
     m.l.work = [3, 1, d - 2]; m.l.customer = [3, 1, d - 5];
     m.l.beds.push({ bed: null, stand: [3, 1, d - 2] });
@@ -118,7 +120,7 @@ const LAYOUTS = {
       f.push([w - 3, 3, rz + 1, B.LANTERN]);
       m.l.rooms.push({ bed: [w - 2, 1, rz], stand: [w - 3, 1, rz + 1], chest: [px + 1, 1, rz] });
     }
-    for (const [tx, tz] of [[2, 3], [2, 6], [px - 2, 3], [px - 2, 6]]) if (tz < d - 4 && tx > 1) { f.push([tx, 1, tz, B.PLANKS]); m.l.spots.push([tx + 1, 1, tz]); m.l.spots.push([tx - 1, 1, tz]); }
+    for (const [tx, tz] of [[2, 3], [2, 6], [px - 2, 3], [px - 2, 6]]) if (tz < d - 4 && tx > 1) { f.push([tx, 1, tz, B.TABLE], [tx, 1, tz - 1, B.CHAIR], [tx, 1, tz + 1, B.CHAIR]); m.l.spots.push([tx + 1, 1, tz]); m.l.spots.push([tx - 1, 1, tz]); }
     f.push([Math.floor(px / 2), 3, 2, B.LANTERN], [Math.floor(px / 2), 3, d - 5, B.LANTERN]);
     m.l.beds.push({ bed: null, stand: [2, 1, d - 2] });
   },
@@ -127,7 +129,8 @@ const LAYOUTS = {
     for (let lx = 2; lx <= w - 3; lx++) if (lx !== w - 3) f.push([lx, 1, d - 3, B.PLANKS]);
     f.push([1, 2, 3, B.BOARD], [1, 2, 4, B.BOARD], [1, 3, 3, B.BOARD], [1, 3, 4, B.BOARD]);
     m.l.board = [1, 2, 3]; m.l.boardStand = [2, 1, 3];
-    for (const [tx, tz] of [[w - 4, 3], [w - 4, 5]]) { f.push([tx, 1, tz, B.PLANKS]); m.l.spots.push([tx - 1, 1, tz]); m.l.spots.push([tx + 1, 1, tz]); }
+    for (const [tx, tz] of [[w - 4, 3], [w - 4, 5]]) { f.push([tx, 1, tz, B.TABLE], [tx, 1, tz - 1, B.CHAIR], [tx, 1, tz + 1, B.CHAIR]); m.l.spots.push([tx - 1, 1, tz]); m.l.spots.push([tx + 1, 1, tz]); }
+    f.push([w - 2, 1, 1, B.RACK]);
     f.push([dx, 3, 3, B.LANTERN], [dx, 3, d - 4, B.LANTERN], [1, 1, d - 2, B.BOOKSHELF], [1, 2, d - 2, B.BOOKSHELF], [w - 2, 1, d - 2, B.CHEST]);
     m.l.chests.push([w - 2, 1, d - 2]);
     m.l.work = [dx, 1, d - 2]; m.l.customer = [dx, 1, d - 4]; m.l.master = [w - 3, 1, d - 2];
@@ -137,7 +140,7 @@ const LAYOUTS = {
     const dx = Math.floor(w / 2);
     f.push([dx, 1, d - 2, B.ALTAR], [dx, 3, d - 2, B.CRYSTAL]);
     for (let lz = 1; lz < d - 1; lz++) f.push([dx, 0, lz, B.CARPET]);
-    for (let lz = 3; lz < d - 4; lz += 2) for (let lx = 1; lx < w - 1; lx++) if (Math.abs(lx - dx) > 1) f.push([lx, 1, lz, B.DARK_PLANKS]);
+    for (let lz = 3; lz < d - 4; lz += 2) for (let lx = 1; lx < w - 1; lx++) if (Math.abs(lx - dx) > 1) f.push([lx, 1, lz, B.BENCH]);
     f.push([1, 3, d - 3, B.LANTERN], [w - 2, 3, d - 3, B.LANTERN], [dx, 4, 3, B.LANTERN]);
     m.l.work = [dx, 1, d - 3]; m.l.customer = [dx, 1, d - 5];
     m.l.stations = [[dx, 1, d - 2, 'altar']];
@@ -147,7 +150,7 @@ const LAYOUTS = {
   hall(w, d, f, m) {
     const dx = Math.floor(w / 2);
     for (let lz = 1; lz < d - 1; lz++) f.push([dx, 0, lz, B.CARPET], [dx - 1, 0, lz, B.CARPET]);
-    for (let lx = dx - 3; lx <= dx + 2; lx++) f.push([lx, 1, d - 4, B.DARK_PLANKS]);
+    for (let lx = dx - 3; lx <= dx + 2; lx++) f.push([lx, 1, d - 4, B.TABLE]);
     f.push([1, 2, d - 2, B.BANNER_KING], [1, 3, d - 2, B.BANNER_KING], [w - 2, 2, d - 2, B.BANNER_KING], [w - 2, 3, d - 2, B.BANNER_KING]);
     f.push([dx, 4, 3, B.LANTERN], [dx, 4, d - 3, B.LANTERN], [2, 1, 1, B.BOOKSHELF], [2, 2, 1, B.BOOKSHELF], [w - 3, 1, 1, B.CHEST]);
     m.l.chests.push([w - 3, 1, 1]);
@@ -160,11 +163,16 @@ const LAYOUTS = {
       f.push([1, 1, lz, B.BED], [2, 1, lz, B.BED]); m.l.beds.push({ bed: [1, 1, lz], stand: [3, 1, lz] });
       if (w > 7) { f.push([w - 2, 1, lz, B.BED], [w - 3, 1, lz, B.BED]); m.l.beds.push({ bed: [w - 2, 1, lz], stand: [w - 4, 1, lz] }); }
     }
-    f.push([Math.floor(w / 2), 3, Math.floor(d / 2), B.LANTERN]);
+    f.push([Math.floor(w / 2), 3, Math.floor(d / 2), B.LANTERN], [Math.floor(w / 2), 1, d - 2, B.RACK]);
     m.l.spots.push([Math.floor(w / 2), 1, 2]);
   },
   warehouse(w, d, f, m) {
-    for (let lx = 1; lx < w - 1; lx += 2) for (let lz = 2; lz < d - 1; lz += 3) { f.push([lx, 1, lz, B.CRATE]); if (hash2(lx, lz, 7) > 0.5) f.push([lx, 2, lz, B.BARREL]); }
+    for (let lx = 1; lx < w - 1; lx += 2) for (let lz = 2; lz < d - 1; lz += 3) {
+      const r = hash2(lx, lz, 9);
+      if (r < 0.2) { f.push([lx, 1, lz, B.SACKS]); continue; }
+      if (r < 0.32) { f.push([lx, 1, lz, B.POTS]); continue; }
+      f.push([lx, 1, lz, B.CRATE]); if (hash2(lx, lz, 7) > 0.5) f.push([lx, 2, lz, B.BARREL]);
+    }
     f.push([Math.floor(w / 2), 3, 1, B.LANTERN]);
     m.l.spots.push([Math.floor(w / 2), 1, 1]);
     m.l.work = [Math.floor(w / 2), 1, 1];
@@ -388,6 +396,7 @@ function erantelPlan(out) {
         for (const [dx, dz] of [[-2, -1], [2, -1], [-2, 1], [2, 1]]) for (let y = base + 1; y <= base + 3; y++) p.set(s.x + dx, y, s.z + dz, B.LOG);
         p.box(s.x - 2, base + 4, s.z - 1, s.x + 2, base + 4, s.z + 1, (s.x + s.z) % 2 ? B.CLOTH_GREEN : B.WOOL_RED);
         p.box(s.x - 1, base + 1, s.z, s.x + 1, base + 1, s.z, B.CRATE);
+        p.set(s.x, base + 1, s.z, (s.x + s.z) % 3 ? B.SACKS : B.POTS);
         p.set(s.x + 1, base + 2, s.z, B.BARREL);
       }
       p.box(mk.x - 1, base + 1, mk.z - 1, mk.x + 1, base + 1, mk.z + 1, B.STONEBRICK);
@@ -495,11 +504,23 @@ function carnePlan(out) {
       for (const [dx, dz] of [[-1, -1], [1, 1]]) for (let y = base + 2; y <= base + 3; y++) p.set(c.x + dx, y, c.z + dz, B.LOG);
       p.box(c.x - 1, base + 4, c.z - 1, c.x + 1, base + 4, c.z + 1, B.HAY);
       // fields south and east
-      const fields = [[440, 478, 500, 500], [508, 425, 528, 470]];
+      const fields = [[440, 478, 500, 500, 'n'], [508, 425, 528, 470, 'w']];
       for (const [x0, z0, x1, z1] of fields) p.cols(x0, z0, x1, z1, (x, z) => {
         if ((x - x0) % 5 === 2) { p.set(x, base, z, B.WATER); p.set(x, base + 1, z, 0); }
         else { p.set(x, base, z, B.FARMLAND); p.set(x, base + 1, z, B.WHEAT); }
       });
+      // a rail fence round each field, a gate toward the village, left open where the road crosses
+      for (const [x0, z0, x1, z1, gate] of fields) p.cols(x0 - 1, z0 - 1, x1 + 1, z1 + 1, (x, z) => {
+        if (x !== x0 - 1 && x !== x1 + 1 && z !== z0 - 1 && z !== z1 + 1) return;
+        const mx = (x0 + x1) >> 1, mz = (z0 + z1) >> 1;
+        if (gate === 'n' && z === z0 - 1 && Math.abs(x - mx) <= 2) return;
+        if (gate === 'w' && x === x0 - 1 && Math.abs(z - mz) <= 2) return;
+        const rd = roadInfo(x, z); if (rd.d < rd.w + 1.5) return;
+        if (Math.abs(heightAt(x, z) - base) > 1.5) return;
+        p.set(x, base + 1, z, B.FENCE);
+      });
+      p.box(c.x + 3, base + 1, c.z - 1, c.x + 3, base + 1, c.z + 1, B.BENCH);
+      p.set(c.x - 3, base + 1, c.z - 3, B.SACKS);
       const prog = flags['carne.palisade'] || 0;
       if (prog > 0) {
         p.cols(c.x - 40, c.z - 40, c.x + 40, c.z + 40, (x, z) => {

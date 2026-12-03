@@ -389,15 +389,18 @@ export class Renderer {
       if (cx < 0 || cz < 0 || cx >= WORLD.X / WORLD.CS || cz >= WORLD.Z / WORLD.CS) continue;
       if (dx * dx + dz * dz > (R + 0.5) * (R + 0.5)) continue;
       const k = cx + cz * 64;
-      const has = this.chunkMeshes.has(k);
-      if (!has || world.dirty.has(k)) need.push({ cx, cz, k, d: dx * dx + dz * dz - (has ? 0 : 1000) });
+      const g = this.chunkMeshes.get(k), has = !!g;
+      // props in full detail in the 3 x 3 chunks round the player (32 m at least), coarse further out or with detail off
+      const far = this.settings.detailed === false || dx * dx + dz * dz > 2;
+      if (!has || world.dirty.has(k)) need.push({ cx, cz, k, far, d: dx * dx + dz * dz - (has ? 0 : 1000) });
+      else if (g.userData.far !== far) need.push({ cx, cz, k, far, d: dx * dx + dz * dz + 400 });
     }
     need.sort((a, b) => a.d - b.d);
     const t0 = performance.now();
     let built = 0;
     for (const n of need) {
       if (built > 0 && performance.now() - t0 > budgetMs) break;
-      this.buildChunk(world, n.cx, n.cz);
+      this.buildChunk(world, n.cx, n.cz, n.far);
       world.dirty.delete(n.k);
       built++;
     }
@@ -407,11 +410,12 @@ export class Renderer {
     }
     return need.length - built;
   }
-  buildChunk(world, cx, cz) {
+  buildChunk(world, cx, cz, far = false) {
     const k = cx + cz * 64;
     const old = this.chunkMeshes.get(k);
-    const m = meshChunk(world, cx, cz);
+    const m = meshChunk(world, cx, cz, { far });
     const g = new THREE.Group();
+    g.userData.far = far;
     g.position.set(cx * WORLD.CS, 0, cz * WORLD.CS);
     for (const [part, mat] of [['opaque', this.matOpaque], ['trans', this.matTrans], ['cross', this.matCross]]) {
       const d = m[part];

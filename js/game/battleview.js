@@ -26,7 +26,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 const SPEEDS = [1, 1.5, 2, 3];
 // events that start something new, so an area blow's side-by-side reactions stop before them
-const VOLLEY_END = new Set(['act', 'move', 'teleport', 'summon', 'end']);
+const VOLLEY_END = new Set(['act', 'move', 'teleport', 'summon', 'arrive', 'end']);
 // how far into each melee swing (0..1 of the animation) the weapon meets the target
 const SWING_HIT = { attack: 0.55, slash: 0.55, thrust: 0.5, smash: 0.58, punch: 0.25 };
 
@@ -626,6 +626,7 @@ export class BattleView {
       case 'death': await this.onDeath(e, m, u); break;
       case 'vanish': case 'flee': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
       case 'summon': await this.settle(); await this.onSummon(e); break;
+      case 'arrive': await this.settle(); await this.onArrive(e); break;
       case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
       case 'react': await this.onReact(e, m); break;
@@ -893,6 +894,23 @@ export class BattleView {
     this.vfx.summon(mm.position, e.unit.tags?.includes('undead') ? 0x9a4aff : e.unit.tags?.includes('beast') ? 0x8ad050 : 0xfff0a0);
     mm.scale.setScalar(0.01);
     await this.tween(0.35, (k) => mm.scale.setScalar(Math.max(0.01, k)));
+  }
+  // Someone who heard the fight runs in from the edge of the field, from the way they came.
+  async onArrive(e) {
+    const mm = this.addModel(e.unit), to = mm.position.clone();
+    const dx = e.from.x - e.unit.x, dz = e.from.z - e.unit.z, d = Math.hypot(dx, dz) || 1;
+    const from = to.clone().add(new THREE.Vector3(dx / d * 3.5, 0, dz / d * 3.5));
+    mm.userData.yawT = Math.atan2(-dx, -dz); mm.rotation.y = mm.userData.yawT;
+    mm.position.copy(from);
+    this.sfx('alert', {}, mm);
+    this.callout(mm, 'Joins the fight', 'gold');
+    this.camCenter = to.clone();
+    mm.userData.anim = 'run';
+    await this.tween(0.6, (k) => { mm.position.lerpVectors(from, to, k); if (Math.random() < 0.2) this.vfx.dust(mm.position.clone().setY(to.y + 0.05), 1, { speed: 0.6 }); });
+    mm.position.copy(to);
+    mm.userData.anim = null;
+    mm.userData.yawT = Math.atan2(e.unit.fx, e.unit.fz);
+    await this.wait(0.15);
   }
   async onReact(e, m) {
     if (e.react === 'steam' && m) { this.sfx('steam', {}, m); this.vfx.steam(this.chest(m)); this.callout(m, 'Steam', 'muted'); }

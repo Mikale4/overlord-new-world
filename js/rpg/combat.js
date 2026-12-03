@@ -18,6 +18,14 @@ const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
 const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt']);
 
 export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
+// "2 Grey Wolves, an Ogre and a Troll": units (or anything with a name) counted by name, in the order first seen.
+const plural = (n) => (/man$/.test(n) ? n.slice(0, -3) + 'men' : /[^aeiou]y$/.test(n) ? n.slice(0, -1) + 'ies' : /f$/.test(n) ? n.slice(0, -1) + 'ves' : /(s|x|ch|sh)$/.test(n) ? n + 'es' : /quagoa$/i.test(n) ? n : n + 's');
+export function countNames(list) {
+  const m = new Map();
+  for (const x of list) { const n = typeof x === 'string' ? x : x.name; m.set(n, (m.get(n) || 0) + 1); }
+  const parts = [...m].map(([n, k]) => (k > 1 ? `${k} ${plural(n)}` : `${/^[AEIOU]/.test(n) ? 'an' : 'a'} ${n}`));
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '';
+}
 
 // ---------------------------------------------------------------------------------------------
 // Units
@@ -103,7 +111,13 @@ export class Battle {
     this.place(o.placement);
     this.cur = null;
     this.surprise = o.surprise || null; // the side that caught the other unaware: it takes the first turns
+    // Others who heard the fight and are on their way (game.js: whoHears). Each is a unit with .at, the tick of
+    // the charge clock when it reaches the edge of the field, and .hint, the cell (often off the grid) it comes
+    // from. They are not on the field, and cannot be hit or caught off guard, until they arrive.
+    this.clock = 0;
+    this.coming = (o.coming || []).slice().sort((a, b) => a.at - b.at);
     this.opening();
+    if (this.coming.length) this.emit({ type: 'text', text: `The noise carries. More are on their way: ${countNames(this.coming)}.` });
   }
   // Effects of the starting positions: rain and water soak, ambushers begin hidden, and a side that struck
   // before the other knew it was there gets a full round before anyone on the other side moves. Those it caught
@@ -200,9 +214,35 @@ export class Battle {
         if (this.skipTurn) { this.skipTurn = false; this.endTurn(u, true); continue; }
         return u;
       }
+      this.clock++;
+      if (this.coming.length && this.coming[0].at <= this.clock) this.arrive();
       for (const u of this.alive()) u.ct += this.speedOf(u);
     }
     return null;
+  }
+  // Those on their way step onto the field at the free cell nearest where they come from, and wait for their
+  // first turn like everyone else (they arrive with an empty charge, having run). If the field is cleared before
+  // they get there they arrive at once: they were coming anyway. With no room left, they hang back.
+  arrive(all = false) {
+    const g = this.grid;
+    while (this.coming.length && (all || this.coming[0].at <= this.clock)) {
+      const u = this.coming.shift();
+      const h = u.hint || { x: g.w / 2, z: g.h };
+      let best = null, bd = 1e9;
+      for (let z = 0; z < g.h; z++) for (let x = 0; x < g.w; x++) {
+        if (!this.free(x, z) || (g.water[this.idx(x, z)] && !u.flying)) continue;
+        const d = Math.hypot(x - h.x, z - h.z);
+        if (d < bd) { bd = d; best = [x, z]; }
+      }
+      if (!best) continue;
+      u.x = best[0]; u.z = best[1]; u.ct = 0;
+      const t = this.foesOf(u).sort((a, b) => cheb(u.x, u.z, a.x, a.z) - cheb(u.x, u.z, b.x, b.z))[0];
+      if (t) { u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); if (!u.fx && !u.fz) u.fz = 1; }
+      this.add(u);
+      if ((this.rain || g.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
+      const verb = u.tags?.includes('undead') ? 'lurches out of the dark, drawn by the living' : u.tags?.includes('beast') ? 'comes bounding in to the sound of the fight' : 'comes running to join the fight';
+      this.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} ${verb}!` });
+    }
   }
   preview(n = 8) {
     const sim = this.alive().map((u) => ({ u, ct: u.ct }));
@@ -1165,6 +1205,7 @@ export class Battle {
     if (this.state !== 'active') return;
     const foes = this.alive('enemy');
     const friends = this.units.filter((u) => u.alive && u.side === 'ally' && !u.summoner);
+    if (!foes.length && this.coming.length) { this.arrive(true); if (this.alive('enemy').length) return; }
     if (!foes.length) { this.state = 'victory'; this.emit({ type: 'end', text: 'Victory!' }); }
     else if (!friends.length) { this.state = 'defeat'; this.emit({ type: 'end', text: 'Your party has fallen.' }); }
   }

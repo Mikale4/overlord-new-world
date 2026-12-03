@@ -262,7 +262,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   under half way), they're caught unaware: your whole side acts before any of them, and each of them is **off
   guard** until their own first turn. Blows against someone off guard land like sneak attacks: harder to dodge,
   +25% damage, more criticals, and a thief's sneak damage. The danger rating counts this. Guards already looking
-  at you are never off guard. A group you just fled can't be restarted by bumping
+  at you are never off guard.
+- **Fights are heard.** Other monster groups within earshot of a fight (18 paces from you in the open, 9 with a
+  wall or hill in the way) react to it:
+  - Kin come to it: wolves to wolves and dire wolves, goblins to goblins and the ogres that run with them,
+    bandits to bandits and mercenaries, any undead to any undead. A group already inside the battle field fights
+    from the start. One further off arrives at the edge of the field nearest where it was, after as many turns
+    as it takes to run there at its own pace. The log warns you who is coming. Clearing the field before they
+    arrive doesn't end the fight: they come anyway.
+  - Everyone else keeps clear: they run from the noise and wander back home later.
+  - Groups with a boss hold their ground and do neither.
+
+  The danger rating on the Attack prompt counts who would join, and when, and the line under it names them. A group you just fled can't be restarted by bumping
   into it for 3 seconds, and it is never caught unaware.
 - **Auto-battle and the enemies think the same way.** Each option (move, act, target) is valued in hit points:
   expected damage using the real attack rules, kills, statuses priced by what they stop the target doing, heals by

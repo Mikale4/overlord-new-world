@@ -19,6 +19,19 @@ export const GUARD_RANGE = 14;
 
 const NPC_RADIUS = 70, NPC_DROP = 90, PACK_DROP = 120;
 
+// A fight is loud. Other groups that hear one (out to EARSHOT paces from you in the open, half that with a wall
+// or a hill in the way) come to it if they are kin of those you fight, and keep clear of it if not. Kin: the
+// same family below (ogres run with goblins, mercenaries with bandits); any undead come to any undead, drawn
+// to the living; beasts only to their own kind. Bosses hold their ground.
+export const EARSHOT = 18;
+const FAMILY = {
+  wolf: 'wolves', dire_wolf: 'wolves', goblin: 'goblins', goblin_archer: 'goblins', goblin_shaman: 'goblins', hobgoblin: 'goblins', ogre: 'goblins',
+  quagoa: 'quagoa', quagoa_lord: 'quagoa', bandit: 'bandits', bandit_archer: 'bandits', mercenary: 'bandits', merc_captain: 'bandits', brain: 'bandits',
+  knight_disguised: 'theocracy', scripture: 'theocracy', nigun: 'theocracy', cultist: 'cult', khajit: 'cult', clementine: 'cult', shadow_demon: 'demons', horror: 'demons',
+};
+export const familyOf = (mid) => (MONSTERS[mid]?.tags.includes('undead') ? 'undead' : FAMILY[mid] || mid);
+export const kin = (a, b) => { const fa = new Set(a.map(([m]) => familyOf(m))); return b.some(([m]) => fa.has(familyOf(m))); };
+
 export function lookForChar(c) {
   const it = (s) => ITEMS[c.equip[s]];
   const w = it('main'), body = it('body'), head = it('head'), off = it('off');
@@ -382,6 +395,39 @@ export class Entities {
     }
   }
   dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
+  // Who hears a fight with this group, if it started where you stand now: join (kin, nearest first, with how
+  // far each is) and flee (everyone else in earshot who isn't already coming for you). A group with a boss in
+  // it does neither.
+  whoHears(pack) {
+    const P = this.g.player.body.pos, join = [], flee = [];
+    for (const q of this.packs) {
+      if (q === pack || !q.ents.length) continue;
+      const qp = q.ents[0].body.pos, d = Math.hypot(qp.x - P.x, qp.z - P.z);
+      if (d > EARSHOT || Math.abs(qp.y - P.y) > 8) continue;
+      if (d > EARSHOT / 2 && !this.clearSight(qp, P)) continue; // muffled
+      if (q.members.some(([m]) => MONSTERS[m].tags.includes('boss'))) continue;
+      if (q.hostile !== false && kin(pack.members, q.members)) join.push({ pack: q, d });
+      else if (q.state !== 'chase') flee.push(q);
+    }
+    join.sort((a, b) => a.d - b.d);
+    return { join, flee };
+  }
+  // A group keeping clear of a fight runs from the spot for t seconds, then goes home. It does not notice you
+  // until it has settled.
+  scare(pack, from, t = 8) { pack.state = 'flee'; pack.fleeFrom = { x: from.x, z: from.z }; pack.fleeT = t; pack.cool = Math.max(pack.cool, t + 4); pack.notice = 0; }
+  // How far it got while the fight went on (the world stands still during a battle): up to m paces further off,
+  // onto open ground.
+  fleeAhead(pack, m = 12) {
+    const w = this.g.world;
+    for (const e of pack.ents) {
+      const p = e.body.pos, fx = p.x - pack.fleeFrom.x, fz = p.z - pack.fleeFrom.z, fl = Math.hypot(fx, fz) || 1;
+      for (let k = m; k >= 2; k -= 2) {
+        const x = p.x + fx / fl * k, z = p.z + fz / fl * k, y = this.groundY(Math.floor(x), Math.floor(z), p.y);
+        if (y == null || Math.abs(y - p.y) > 6 || w.isWater(Math.floor(x), y - 1, Math.floor(z))) continue;
+        p.x = x; p.z = z; p.y = y; e.yaw = Math.atan2(fx, fz); break;
+      }
+    }
+  }
 
   // A group that has not noticed you and has not just fought you: walking into it, or choosing Attack, is a surprise.
   // One that has half-noticed you and turned to look is not caught unaware.
@@ -501,6 +547,7 @@ export class Entities {
       if (pack.notice >= 1) { pack.state = 'chase'; pack.notice = 0; pack.spotted = performance.now(); this.g.sfx?.('alert'); }
     }
     if (pack.state === 'chase' && (d > aggro * 2.2 || pack.cool > 0)) pack.state = 'return';
+    if (pack.state === 'flee' && (pack.fleeT -= dt) <= 0) pack.state = 'return';
     // Walking into them starts the fight too. If they had not noticed you, you caught them unaware and your side
     // moves first. (Not in the first 3 seconds after you fled them, or fleeing could never work.)
     if (hostile && pack.cool <= 9 && pack.state !== 'chase' && this.g.mode === 'explore' &&
@@ -512,6 +559,7 @@ export class Entities {
       const p = e.body.pos;
       let tx, tz, sp;
       if (pack.state === 'chase') { tx = P.x + (i ? Math.sin(i * 2.1) * 1.2 : 0); tz = P.z + (i ? Math.cos(i * 2.1) * 1.2 : 0); sp = e.speed; }
+      else if (pack.state === 'flee') { const fx = p.x - pack.fleeFrom.x, fz = p.z - pack.fleeFrom.z, fl = Math.hypot(fx, fz) || 1; tx = p.x + fx / fl * 4; tz = p.z + fz / fl * 4; sp = e.speed; }
       else if (pack.state === 'return') {
         tx = pack.home.x + 0.5 + (i % 2) * 1.5; tz = pack.home.z + 0.5 + Math.floor(i / 2) * 1.5; sp = e.speed * 0.7;
         if (Math.hypot(tx - p.x, tz - p.z) < 1) pack.state = 'wander';

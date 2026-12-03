@@ -9,7 +9,7 @@ import { moveBody } from './physics.js';
 import { Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
-import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare } from '../rpg/combat.js';
+import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES } from '../data/items.js';
 import { RACES, ORIGINS } from '../data/races.js';
@@ -751,7 +751,8 @@ export class Game {
   threat(enemies, extraAllies = [], o = {}) {
     if (!enemies?.length) return null;
     const r = TH.assess([...this.battleAllies(), ...extraAllies], enemies, this.S.inv, o);
-    return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, why: r.why, lvl: TH.groupLevelText(enemies), long: enemies.length === 1 ? TH.levelText(enemies[0], true) : null, n: enemies.length };
+    const own = enemies.filter((u) => !u.joins); // the level shown is of those you face, not who would join them
+    return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, why: r.why, lvl: TH.groupLevelText(own.length ? own : enemies), long: own.length === 1 ? TH.levelText(own[0], true) : null, n: own.length, joiners: enemies.length - own.length };
   }
   // The same, as words: "Lv 9 · Deadly", following the setting for what attack prompts show.
   threatText(th) {
@@ -764,34 +765,75 @@ export class Game {
   packThreat(pack) {
     const now = performance.now(), surprise = this.entities.unaware(pack);
     if (!pack.threat || now - pack.threatAt > 1000 || pack.threatSurprise !== surprise) {
-      pack.threat = this.threat(pack.members.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl })), [], { surprise });
+      pack.threat = this.threat([...this.packUnits(pack), ...this.joinersFor(pack)], [], { surprise });
       pack.threatAt = now; pack.threatSurprise = surprise;
     }
     return pack.threat;
   }
+  // Battle units for a group's members, each tied to its model in the world (a group shows at most four; the
+  // rest stand with the leader).
+  packUnits(pack, o = {}) {
+    return pack.members.map(([mid, lvl], i) => {
+      const u = unitFromMonster(mid, 'enemy', { lvl }), e = pack.ents[i];
+      if (e) u.ent = e;
+      u.wp = (e || pack.ents[0])?.body.pos; Object.assign(u, o);
+      return u;
+    });
+  }
+  // When someone who heard the fight reaches the field, in ticks of the battle's charge clock: the cells
+  // between where they stand and the field's edge at their pace, plus half a turn to react; 0 if they are on
+  // the field already (behind a wall that cuts them off counts as 4 cells out). grid: the battle's, or for
+  // the danger rating, before there is one, the 13 by 11 field a fight here would have.
+  arrivalTick(u, hx, hz, grid) {
+    let out;
+    if (hx >= 0 && hz >= 0 && hx < grid.w && hz < grid.h) { if (!grid.blocked?.[hz * grid.w + hx]) return 0; out = 4; }
+    else out = Math.max(-hx, hx - grid.w + 1, -hz, hz - grid.h + 1);
+    return Math.round((Math.ceil(out / Math.max(2, u.s.move || 4)) + 0.5) * 100 / Math.max(3, u.s.speed || 10));
+  }
+  // Those who would hear a fight with this group and come to it (entities.whoHears), as units with .at.
+  joinersFor(pack) {
+    const P = this.player.body.pos, cx = Math.floor(P.x), cz = Math.floor(P.z);
+    const grid = { w: 13, h: 11, ox: Math.round(cx - 6.5), oz: Math.round(cz - 5.5) };
+    const out = [];
+    for (const { pack: q } of this.entities.whoHears(pack).join) for (const u of this.packUnits(q, { joins: true, joinPack: q })) {
+      u.at = this.arrivalTick(u, Math.floor(u.wp.x) - grid.ox, Math.floor(u.wp.z) - grid.oz, grid);
+      out.push(u);
+    }
+    return out;
+  }
   partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter((c) => c && !c.waitAt && !c.caravan)]; }
   // surprise: the player reached them before they noticed (walked into them, or chose Attack, while they wandered)
+  // The fight is heard: kin nearby come to it (on the field already, or arriving at its edge some turns in) and
+  // everyone else in earshot keeps clear of it (entities.whoHears).
   engagePack(pack, { surprise = false } = {}) {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
     const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
+    const heard = this.entities.whoHears(pack), packs = [pack, ...heard.join.map((j) => j.pack)];
     const boss = pack.members.some(([m]) => MONSTERS[m].tags.includes('boss'));
     const lead = pack.ents[0]?.body.pos;
-    const enemies = pack.members.map(([mid, lvl], i) => { const u = unitFromMonster(mid, 'enemy', { lvl }); if (pack.ents[i]) u.ent = pack.ents[i]; return u; });
+    const enemies = this.packUnits(pack);
+    const coming = heard.join.flatMap((j) => this.packUnits(j.pack, { joins: true }));
+    const P = this.player.body.pos;
+    for (const q of heard.flee) this.entities.scare(q, P);
     this.startBattle({
-      enemies, from: lead ? { x: lead.x, z: lead.z } : null,
+      enemies, coming, from: lead ? { x: lead.x, z: lead.z } : null,
       title: (L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke'),
       onEnd: (res) => {
-        if (res.state === 'victory') {
-          this.entities.removePack(pack);
-          if (pack.loc) {
-            const S = this.S;
-            (S.locKilled[pack.loc] ||= []).push(pack.gi);
-            const total = Q.LOCATIONS[pack.loc].groups.length;
-            if (S.locKilled[pack.loc].length >= total) this.locationCleared(pack.loc);
-          }
-        } else if (res.state === 'fled') { pack.cool = 12; pack.state = 'return'; }
+        for (const q of heard.flee) if (this.entities.packs.includes(q)) this.entities.fleeAhead(q);
+        for (const p of packs) {
+          if (!this.entities.packs.includes(p)) continue;
+          if (res.state === 'victory') {
+            this.entities.removePack(p);
+            if (p.loc) {
+              const S = this.S;
+              (S.locKilled[p.loc] ||= []).push(p.gi);
+              const total = Q.LOCATIONS[p.loc].groups.length;
+              if (S.locKilled[p.loc].length >= total) this.locationCleared(p.loc);
+            }
+          } else if (res.state === 'fled') { p.cool = 12; p.state = 'return'; }
+        }
       },
     });
   }
@@ -825,11 +867,21 @@ export class Game {
       const e = u.npcId ? this.entities.npc.get(u.npcId) : u.ent;
       if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z);
     }
+    // those coming to the noise: on the field already, they fight from the start; otherwise they arrive at its
+    // edge when the charge clock reaches .at (combat.js: arrive)
+    const coming = [];
+    for (const u of o.coming || []) {
+      const p = u.wp || u.ent?.body.pos;
+      if (!p) continue;
+      u.hint = hintAt(p.x, p.z);
+      u.at = this.arrivalTick(u, u.hint.x, u.hint.z, grid);
+      (u.at ? coming : o.enemies).push(u);
+    }
     let dir = { x: Math.sin(this.player.yaw), z: Math.cos(this.player.yaw) };
     if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null });
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming });
     this.battleCut = indoors;
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
     if (CR.withYou(S, 'familiar')) {
@@ -851,6 +903,8 @@ export class Game {
       if (u.npcId) { const e = this.entities.npc.get(u.npcId); if (e) inFight.add(e); }
     }
     for (const e of this.entities.list) if (e.kind === 'comp' && battle.units.some((u) => u.uid === e.compId)) inFight.add(e);
+    for (const u of coming) if (u.ent) inFight.add(u.ent);
+    for (const q of this.entities.packs) if (q.state === 'flee') for (const e of q.ents) inFight.add(e);
     this.hidden = [];
     for (const e of this.entities.list) {
       const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
@@ -1430,8 +1484,7 @@ export class Game {
     const foes = () => A.members.map(([m, l]) => unitFromMonster(m, 'enemy', { lvl: l }));
     const fight = (caught) => this.startBattle({ enemies: foes(), title: A.title + (caught ? ' (they caught you)' : ''), surprise: caught ? 'enemy' : null, onEnd: (res) => { if (res.state !== 'defeat') setTimeout(finish, 0); } });
     const p = this.slipChance(mode), th = this.threat(foes()), caught = this.threat(foes(), [], { caught: true });
-    const who = A.members.reduce((m, [id]) => { const n = MONSTERS[id].name; m.set(n, (m.get(n) || 0) + 1); return m; }, new Map());
-    const list = [...who].map(([n, k]) => (k > 1 ? `${k} ${n.endsWith('f') ? n.slice(0, -1) + 'ves' : n + 's'}` : `a ${n}`)).join(', ');
+    const list = countNames(A.members.map(([id]) => MONSTERS[id].name));
     this.ui.choice(`${A.title}! Up ahead: ${list}.\n\nIf you try to slip away and they spot you, they strike first. Danger then: ${caught.danger.name}. ${caught.why}`, [
       { label: 'Stand and fight', threat: th, fn: () => fight(false) },
       { label: `Try to slip away (${Math.round(p * 100)}%)`, fn: () => {

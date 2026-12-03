@@ -7,7 +7,7 @@
 // drunk, until one side is down. How much of your side is left standing (or of theirs) is the edge, and the
 // edge is turned into a rating by bands measured against 600 real battles fought on auto by the
 // combat engine (tests/threat.test.mjs checks the bands still hold).
-import { Battle } from './combat.js';
+import { Battle, countNames } from './combat.js';
 import { ABILITIES } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { racialLevel, jobLevel } from './character.js';
@@ -106,7 +106,9 @@ const spd = (u) => Math.max(3, u.s.speed || 10) / 100; // turns per round of the
 
 // The paper fight. allies, enemies: battle units (combat.js); inv: the potions your side can drink.
 // o.surprise: you caught them unaware, so your side opens with a free round against foes off guard;
-// o.caught: they caught you, the other way round.
+// o.caught: they caught you, the other way round. An enemy with .at > 0 is on its way (combat.js: coming) and
+// joins when the charge clock reaches it: until then it neither strikes nor can be struck, and if the rest
+// fall first, the fight goes on against it.
 export function paperFight(allies, enemies, inv = [], o = {}) {
   const b = B();
   allies = allies.filter((u) => u.alive !== false && u.hp > 0); enemies = enemies.filter((u) => u.alive !== false && u.hp > 0);
@@ -126,7 +128,7 @@ function offGuard(b, u, foes, L) {
 }
 function fight(b, A, E, inv, L, o = {}) {
   const mk = (us, foes, many) => us.map((u) => ({
-    u, hp: u.hp, max: u.maxHp, sp: spd(u), melee: !u.s.ranged, heal: healing(b, u, L), dealt: 0,
+    u, hp: u.hp, max: u.maxHp, sp: spd(u), melee: !u.s.ranged, heal: healing(b, u, L), dealt: 0, at: u.at || 0,
     dpt: foes.map((t) => sustained(b, u, t, foes.length, L)),
     // what each foe's counter-attacks cost this unit when it strikes them in melee
     ctr: foes.map((t) => (!u.s.ranged && !t.s.ranged && t.s.counter ? t.s.counter * evOf(b, t, u, 'attack') : 0)),
@@ -143,11 +145,12 @@ function fight(b, A, E, inv, L, o = {}) {
   const a0 = start(a), e0 = start(e);
   const dt = 0.2;
   let t = 0, busyA = 0, busyE = 0, used = 0; // used: health drunk from potions
-  const pick = (foes, side) => { // the foe this side can bring down soonest
+  let nextAt = e.filter((x) => x.at > 0).reduce((m, x) => Math.min(m, x.at), Infinity); // the next to arrive
+  const pick = (foes, side) => { // the foe on the field this side can bring down soonest
     let best = null, bt = Infinity;
     for (let j = 0; j < foes.length; j++) {
       const f = foes[j];
-      if (f.hp <= 0) continue;
+      if (f.hp <= 0 || f.at > t) continue;
       const r = side.reduce((s, x) => s + (x.hp > 0 ? x.dpt[j] * x.sp : 0), 0);
       const tt = r > 0 ? f.hp / r : 1e9 + f.hp;
       if (tt < bt) { bt = tt; best = j; }
@@ -164,16 +167,22 @@ function fight(b, A, E, inv, L, o = {}) {
     if (ta != null && e[ta].hp <= 0) ta = pick(e, a);
   } else if (o.caught) {
     const off = E.map((u) => offGuard(b, u, A, L));
-    for (let i = 0; i < e.length && te != null; i++) { const h = off[i][te]; a[te].hp -= h; e[i].dealt += h; if (a[te].hp <= 0) te = pick(a, e); }
+    for (let i = 0; i < e.length && te != null; i++) { if (e[i].at > 0) continue; const h = off[i][te]; a[te].hp -= h; e[i].dealt += h; if (a[te].hp <= 0) te = pick(a, e); }
   }
   for (; t < 60; t += dt) {
+    if (ta == null) { // nobody left on the field: the fight goes on if more are coming
+      const nx = e.filter((x) => x.hp > 0 && x.at > t).reduce((m, x) => Math.min(m, x.at), Infinity);
+      if (nx === Infinity || nx >= 60) break;
+      t = nx; ta = pick(e, a); te = pick(a, e);
+    }
     if (ta == null || te == null) break;
+    if (t >= nextAt) { nextAt = e.filter((x) => x.at > t).reduce((m, x) => Math.min(m, x.at), Infinity); te = pick(a, e); }
     const hitA = a.reduce((s, x) => s + (x.hp > 0 && (!x.melee || t >= 0.6) ? x.dpt[ta] * x.sp * (1 - (x.heal > 0 ? busyA : 0)) : 0), 0) * dt;
     let hitE = 0;
-    for (const x of e) if (x.hp > 0 && (!x.melee || t >= 0.6)) { const h = x.dpt[te] * x.sp * (1 - (x.heal > 0 ? busyE : 0)) * dt; hitE += h; x.dealt += h; }
+    for (const x of e) if (x.hp > 0 && x.at <= t && (!x.melee || t >= x.at + 0.6)) { const h = x.dpt[te] * x.sp * (1 - (x.heal > 0 ? busyE : 0)) * dt; hitE += h; x.dealt += h; }
     e[ta].hp -= hitA; a[te].hp -= hitE;
     for (const [side, j] of [[a, ta], [e, te]]) for (const x of side) {
-      if (x.hp <= 0 || (x.melee && t < 0.6)) continue;
+      if (x.hp <= 0 || x.at > t || (x.melee && t < x.at + 0.6)) continue;
       if (x.ctr[j]) x.hp -= x.ctr[j] * x.sp * dt;
       if (x.u.s.drain && x.melee) x.hp = Math.min(x.max, x.hp + x.dpt[j] * x.sp * dt * x.u.s.drain);
     }
@@ -226,6 +235,8 @@ export function explain(r, d, cantHurt, enemies, o = {}) {
   else s = r.win ? `Even a win would leave you with almost nothing.` : `They would likely beat you within about ${rounds}${r.foeLeft < 0.85 ? `, with about ${100 - pct(r.foeLeft)}% of their strength spent` : ''}.`;
   const names = new Set(enemies.map((u) => u.name));
   if (names.size > 1 && r.mainName) s += ` The biggest threat is ${r.mainName}.`;
+  const late = enemies.filter((u) => u.at > 0);
+  if (late.length) { const c = countNames(late); s += ` ${c[0].toUpperCase() + c.slice(1)} nearby would hear the fight and join in; that is counted.`; }
   if (o.surprise) s += ' Catching them unaware is counted.';
   if (o.caught) s += ' This is if they catch you unawares.';
   return s;

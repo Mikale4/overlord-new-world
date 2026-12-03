@@ -24,7 +24,7 @@ export const CLASSES = {
   mage: { name: 'Arcane Magic Caster', tier: 'base', max: 15, hp: 4, mp: 5, sp: 0, bab: 0.25, growth: { int: 0.65, wis: 0.2 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     grants: { 1: ['magic_arrow', 'light', 'arcane_well'], 2: ['frost_ray', 'magic_shield'], 3: ['sleep'], 5: ['acid_arrow'], 8: ['fireball'], 10: ['lightning'], 12: ['haste'] },
     desc: 'Tiered arcane magic. Most casters in the New World never pass the 3rd tier. More spells can be learned from tomes.' },
-  monk: { name: 'Monk', tier: 'base', max: 15, hp: 8, mp: 0, sp: 3, bab: 0.55, growth: { dex: 0.4, wis: 0.35, str: 0.2 }, armor: 'cloth', weapons: 'monk',
+  monk: { name: 'Monk', tier: 'base', max: 15, hp: 8, mp: 0, sp: 3, bab: 0.55, growth: { dex: 0.4, con: 0.35, str: 0.2 }, armor: 'cloth', weapons: 'monk',
     grants: { 1: ['ki_strike', 'unarmored'], 3: ['flurry'], 5: ['iron_body'], 8: ['evasion'], 11: ['flow_accel'] },
     desc: 'Body and spirit as weapons. Fights unarmoured and unarmed (or with a staff).' },
   druid: { name: 'Druid', tier: 'base', max: 15, hp: 6, mp: 4, sp: 1, bab: 0.35, growth: { wis: 0.55, con: 0.25 }, armor: 'light', weapons: 'simple', caster: 'nature',

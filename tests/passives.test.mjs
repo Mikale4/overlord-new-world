@@ -27,7 +27,7 @@ test('Unarmoured Discipline: on in cloth, off in armour (and says why), and the 
   const on = CH.passiveBreakdown(c).find((x) => x.id === 'unarmored');
   assert.ok(on.active);
   const def = on.diffs.find((d) => d.k === 'def').v, mv = on.diffs.find((d) => d.k === 'move').v;
-  assert.equal(def, CH.mod(CH.effAttrs(c).wis) + Math.floor(CH.totalLevel(c) / 3));
+  assert.equal(def, Math.max(0, CH.mod(CH.effAttrs(c).con)) + Math.floor(CH.totalLevel(c) / 3), 'Constitution, not Wisdom');
   assert.equal(mv, 1);
   assert.equal(Math.round(CH.derived(c).def) - Math.round(CH.derived(c, { without: 'unarmored' }).def), def);
   const light = Object.keys(ITEMS).find((k) => ITEMS[k].type === 'armor' && ITEMS[k].wc === 'light');

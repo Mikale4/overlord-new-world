@@ -136,7 +136,7 @@ export function passiveStates(c, k, without) {
     const ab = ABILITIES[id], m = ab.mods || {};
     const why = m.when && PASSIVE_WHEN[m.when] ? PASSIVE_WHEN[m.when].test(k) : null;
     const mods = { ...m };
-    if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.wis)) + Math.floor(L / 3);
+    if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.con)) + Math.floor(L / 3); // a hardened body, not magic
     return { id, name: ab.name, active: !why, why, when: m.when ? PASSIVE_WHEN[m.when]?.text : null, mods };
   });
 }

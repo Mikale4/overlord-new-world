@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { buildBeast, BEASTS } from '../js/render/beasts.js';
 import { buildFolk, rigFolk } from '../js/render/folk.js';
+import { buildHorror } from '../js/render/horror.js';
 
 const tris = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh && m.geometry.index) n += m.geometry.index.count / 3; }); return n; };
 
@@ -60,4 +61,23 @@ test('Ainz builds in his regalia, masked and unmasked, with a cloak and the guil
     assert.ok(vc(b.weapon) > vc(plain.weapon) * 3, 'the staff of Ainz Ooal Gown is detailed');
     assert.ok(tris(rig.root) > 15000, helm + ': detail ' + tris(rig.root));
   }
+});
+
+test('the Dark Young builds with goat legs, a jaw, and jointed tentacles that can writhe', () => {
+  const B = buildHorror({}, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const R = B.rig;
+  assert.equal(R.kind, 'horror');
+  assert.equal(R.legs.length, 4); assert.equal(R.shins.length, 4);
+  assert.ok(R.crown.length >= 6 && R.crown.every((c) => c.length >= 4 && c.every((j) => j && j.isObject3D)), 'a crown of jointed tentacles');
+  assert.ok(R.arms.length >= 2 && R.arms.every((c) => c.every((j) => j && j.isObject3D)), 'arms to lash with');
+  assert.ok(R.jaw?.isObject3D && R.head?.isObject3D);
+  // each segment hangs off the one before it, so the motion travels down the tentacle
+  for (const c of R.crown) for (let k = 1; k < c.length; k++) { let p = c[k].parent, ok = false; while (p) { if (p === c[k - 1]) { ok = true; break; } p = p.parent; } assert.ok(ok, 'chained'); }
+  assert.ok(B.height > 5 && B.height < 9, 'height ' + B.height);
+  const n = tris(B.body);
+  assert.ok(n > 30000 && n < 150000, 'triangles ' + n);
+  // it stands on its hooves: nothing below the ground
+  B.body.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(B.body);
+  assert.ok(box.min.y > -0.05 && box.min.y < 0.1, 'feet on the ground ' + box.min.y);
 });

@@ -3,6 +3,7 @@ import * as THREE from '../../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, FOLK_S } from './folk.js';
 import { buildBeast } from './beasts.js';
+import { buildHorror } from './horror.js';
 
 const S = 0.0625; // voxel size in metres
 const geoCache = new Map();
@@ -418,8 +419,18 @@ export function quadruped(type, o = {}) {
   return root;
 }
 
-// A towering horror for the Katze Plains event (Dark Young). Purely visual.
+// A towering horror for the Katze Plains event (Dark Young): the detailed one (horror.js), or a blocky stand-in.
 export function horror(scale = 6) {
+  if (DETAILED) {
+    try {
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const B = buildHorror({ scale: scale / 6 }, mat);
+      const root = new THREE.Group(); root.add(B.body);
+      root.userData.rig = B.rig; root.userData.mat = mat; root.userData.height = B.height;
+      addShadow(root, B.shadow);
+      return root;
+    } catch (e) { console.warn('detailed horror failed, using the blocky one', e); }
+  }
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const root = new THREE.Group();
   const g = new Grid();
@@ -457,6 +468,7 @@ export function animate(model, dt, state, speed = 1) {
   const act = u.act;
   if (u.flash > 0) { u.flash -= dt; u.mat.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) u.mat.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); }
   if (R.kind === 'static') { R.body.rotation.y = Math.sin(t * 0.3) * 0.2; return; }
+  if (R.kind === 'horror') { animateHorror(R, t, dt, state, act); return; }
   const lying = state === 'dead' || state === 'sleep';
   const tgtRot = lying && R.kind !== 'quad' ? -Math.PI / 2 : 0;
   R.body.rotation.x += (tgtRot - R.body.rotation.x) * Math.min(1, dt * (state === 'dead' ? 6 : 3));
@@ -625,6 +637,43 @@ export function animate(model, dt, state, speed = 1) {
   if (u.tail) u.tail.rotation.y = Math.sin(t * 2.5) * 0.25;
   if (u.wings) u.wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (-0.5 + Math.sin(t * 2) * 0.12); });
 }
+// The Dark Young: a slow lumbering gait on its goat legs, the trunk swaying, every tentacle writhing on its own
+// rhythm (each joint further out swings wider, so the motion travels down it), the arms and the front of the
+// crown lashing forward to strike, the great mouth gaping. Dead, it topples onto its side.
+function animateHorror(R, t, dt, state, act) {
+  const lying = state === 'dead' || state === 'sleep', moving = state === 'walk' || state === 'run';
+  const ap = act ? act.t / act.dur : 0, strike = act && act.type !== 'stagger' && act.type !== 'dodge' ? Math.sin(ap * Math.PI) : 0;
+  const ph = t * (state === 'run' ? 5 : 3.2), amp = moving ? 0.32 : 0;
+  R.legs.forEach((l, i) => {
+    const sg = i === 0 || i === 3 ? 1 : -1;
+    l.rotation.x = lying ? (i < 2 ? -0.4 : 0.4) : sg * Math.sin(ph) * amp;
+    R.shins[i].rotation.x = lying ? 0.3 : moving ? Math.max(0, -sg * Math.cos(ph)) * 0.6 : 0;
+  });
+  const wild = state === 'ready' || state === 'hit' ? 1.5 : 1;
+  R.crown.forEach((c, i) => c.forEach((j, k) => {
+    const a = (0.1 + k * 0.05) * wild, w = 1.1 + (i % 3) * 0.25;
+    j.rotation.x = Math.sin(t * w + i * 1.7 + k * 0.9) * a + (i < 3 || i > 7 ? -strike * 0.35 : 0);
+    j.rotation.z = Math.cos(t * w * 0.9 + i * 2.3 + k * 0.7) * a;
+  }));
+  R.arms.forEach((c, i) => c.forEach((j, k) => {
+    const a = (0.08 + k * 0.05) * wild, front = i < 2;
+    // a lash: drawn back, then whipped forward joint by joint
+    const lash = front && act ? Math.sin(Math.min(1, Math.max(0, ap * 1.4 - k * 0.08)) * Math.PI) : 0;
+    j.rotation.x = Math.sin(t * 1.4 + i * 2 + k * 0.8) * a - lash * (k === 0 ? 0.9 : 0.35);
+    j.rotation.z = Math.cos(t * 1.2 + i * 1.3 + k) * a;
+  }));
+  R.jaw.rotation.x = strike ? strike * 0.42 : state === 'ready' ? 0.16 + Math.sin(t * 2) * 0.05 : 0.04 + Math.max(0, Math.sin(t * 0.8)) * 0.1;
+  R.head.rotation.x = 0;
+  R.torso.rotation.z = Math.sin(t * 0.7) * 0.035 + (moving ? Math.sin(ph) * 0.03 : 0);
+  R.torso.rotation.x = act?.type === 'stagger' ? Math.sin(ap * Math.PI) * 0.12 : -strike * 0.1 + (moving ? 0.04 : 0);
+  // dead (or, implausibly, asleep): toppled onto its side
+  const tz = lying ? Math.PI / 2 : 0;
+  R.fall = (R.fall || 0) + (tz - (R.fall || 0)) * Math.min(1, dt * (state === 'dead' ? 2.2 : 3));
+  const f = R.fall / (Math.PI / 2);
+  R.body.rotation.set(0, 0, R.fall + (state === 'hit' && !lying ? Math.sin(t * 30) * 0.01 : 0));
+  R.body.position.y = (R.lieY || 0) * f + (moving && !lying ? Math.abs(Math.sin(ph)) * 0.05 : 0);
+}
+
 export function playAction(model, type, dur = 0.5, o = {}) { model.userData.act = { type, t: 0, dur, ...o }; }
 // The attack animation that suits what the model is holding.
 export function attackAnim(model) {

@@ -43,6 +43,14 @@ export class BattleView {
   wpos(x, z) { const G = this.b.grid; return new THREE.Vector3(G.ox + x + 0.5, G.height[z * G.w + x], G.oz + z + 0.5); }
   unit(uid) { return this.b.units.find((v) => v.uid === uid); }
   chest(m) { return m.position.clone().setY(m.position.y + (m.userData.height || 1.8) * 0.58); }
+  // play a sound, panned to where the model or point is on screen
+  sfx(name, o = {}, at) {
+    const s = this.g.sound;
+    if (!s?.ctx) return;
+    const p = at?.isVector3 ? at : at?.position;
+    if (p) { const v = p.clone().project(this.r.camera); o.pan = Math.max(-0.8, Math.min(0.8, v.x * 0.7)); }
+    s.play(name, o);
+  }
 
   // ------------------------------------------------------------------ battle clock
   // Battle time runs at the chosen speed, stops during impact freezes and crawls in slow motion; every
@@ -108,6 +116,7 @@ export class BattleView {
     this.renderUI();
     this.log(`<b>${esc(battle.title)}</b>`);
     this.banner(battle.title, 'Battle', 'title');
+    this.sfx('start');
     this.busy = true;
     // opening effects (ambushers vanish, rain soaks) play first
     this.wait(0.5).then(async () => { await this.play(battle.events.splice(0)); this.busy = false; this.advance(); });
@@ -176,6 +185,7 @@ export class BattleView {
     this.fc.classList.add('hidden');
     const st = this.b.state;
     this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', '', st);
+    this.sfx(st === 'victory' ? 'victory' : st === 'defeat' ? 'defeat' : 'fled');
     if (st === 'victory') for (const u of this.b.units) if (u.alive && u.side === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
     const b = this.b;
@@ -186,6 +196,7 @@ export class BattleView {
   beginPlayerTurn(u) {
     this.cur = u; this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
     this.banner(u.name, 'Your move', 'turn');
+    this.sfx('turn');
     this.showIdle();
     this.renderUI();
   }
@@ -551,21 +562,21 @@ export class BattleView {
         case 'act': await this.settle(); await this.playAct(e, events, i); break;
         case 'damage': await this.onDamage(e, m, u); break;
         case 'miss': await this.onMiss(e, m); break;
-        case 'block': if (m) { await this.followUp(e); playAction(m, 'block', 0.45); this.vfx.hit(this.chest(m), 'blunt', { blocked: true }); this.callout(m, 'Block', 'react'); this.hitstop(0.05); this.shake(0.1); } break;
-        case 'deflect': if (m) { await this.followUp(e); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(0.12); break;
-        case 'absorb': if (m) { this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
-        case 'ward': if (m) { this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
-        case 'heal': if (m) { this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
+        case 'block': if (m) { await this.followUp(e); this.sfx('block', {}, m); playAction(m, 'block', 0.45); this.vfx.hit(this.chest(m), 'blunt', { blocked: true }); this.callout(m, 'Block', 'react'); this.hitstop(0.05); this.shake(0.1); } break;
+        case 'deflect': if (m) { await this.followUp(e); this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(0.12); break;
+        case 'absorb': if (m) { this.sfx('shield', {}, m); this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
+        case 'ward': if (m) { this.sfx('shield', {}, m); this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
+        case 'heal': if (m) { this.sfx('heal', {}, m); this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
         case 'immune': if (m) this.float(m, 'No effect', 'miss'); await this.wait(0.14); break;
         case 'resist': if (m) this.float(m, 'Resisted', 'miss'); await this.wait(0.08); break;
         case 'status': if (m) this.onStatus(e, m); await this.wait(0.06); break;
         case 'death': await this.onDeath(e, m, u); break;
-        case 'vanish': case 'flee': if (m) { this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
+        case 'vanish': case 'flee': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
         case 'summon': await this.settle(); await this.onSummon(e); break;
         case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
         case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
         case 'react': await this.onReact(e, m); break;
-        case 'arc': { const from = this.models.get(e.from); if (m && from) { this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
+        case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
         case 'ground': this.syncGround(); break;
         case 'end': await this.settle(); break;
         default: break;
@@ -658,6 +669,7 @@ export class BattleView {
     const reach = Math.max(0, Math.min(e.charge ? 0.75 : 0.5, dist - 0.62));
     playAction(m, anim, dur);
     await this.tween(dur * windup, (k) => m.position.copy(home).addScaledVector(dir, -0.09 * Math.sin(k * Math.PI / 2)));
+    this.sfx('swing', { heavy: anim === 'smash' || e.ability === 'whirlwind' }, m);
     await this.tween(0.07, (k) => m.position.copy(home).addScaledVector(dir, -0.09 + (reach + 0.09) * k));
     this.strikeFx(m, dir, anim, this.trailCol(u, ab), reach, e.ability === 'whirlwind' || ab.aoe);
     m.userData.home = home; this.lunged.push(m);
@@ -682,6 +694,7 @@ export class BattleView {
     const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
     if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
     Object.assign(this.actCtx, { kind: 'shot', from, to: tm ? this.chest(tm) : to });
+    this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m);
     await this.vfx.arrow(from, to);
   }
   castAnim(ab) {
@@ -697,7 +710,9 @@ export class BattleView {
     const hand = this.chest(m).addScaledVector(fwd, 0.4);
     if (ab.school === 'divine') hand.y += 0.6;
     this.vfx.charge(hand, col, 280);
+    this.sfx('cast', { dtype: ab.kind === 'heal' ? 'heal' : ab.dtype }, m);
     await this.wait(0.3);
+    if (ab.power && ab.kind !== 'heal' && ab.kind !== 'summon') this.sfx('release', { dtype: ab.dtype }, m);
     const area = ab.aoe || ab.line;
     const c = this.wpos(e.tx, e.tz);
     if (ab.kind === 'summon') { this.vfx.summon(c, col); await this.wait(0.3); return; }
@@ -718,7 +733,7 @@ export class BattleView {
       else if (ab.target === 'self' || (e.tx === u.x && e.tz === u.z)) this.vfx.ring(m.position, 0.3, (ab.aoe || 1) + 0.9, col, 0.4);
       else if (ab.line) { const end = this.wpos(e.tx, e.tz).sub(m.position).setY(0).normalize().multiplyScalar(ab.line).add(m.position); end.y = hand.y; this.vfx.beam(hand, end, col, 0.25, 0.4); }
       else await this.vfx.orb(hand, center.clone().setY(center.y + 0.6), col, { size: 0.95 });
-      if (!ab.line && ab.target !== 'self') { this.vfx.explode(center, ab.aoe || 1, ab.dtype); this.shake(0.32); this.hitstop(0.05); }
+      if (!ab.line && ab.target !== 'self') { this.sfx('explode', { dtype: ab.dtype, size: ab.aoe || 1 }, center); this.vfx.explode(center, ab.aoe || 1, ab.dtype); this.shake(0.32); this.hitstop(0.05); }
       return;
     }
     const to = tm ? this.chest(tm) : c.clone().setY(c.y + 1);
@@ -733,11 +748,12 @@ export class BattleView {
   async itemAct(e, m, tm, tp) {
     if (e.dtype) {
       playAction(m, 'shoot', 0.5);
+      this.sfx('swing', {}, m);
       await this.wait(0.25);
       const from = this.chest(m), to = tp.clone().setY(tp.y + 0.4);
       await this.vfx.orb(from, to, ELEM[e.dtype] || 0xffffff, { size: 0.35, arc: 1.2 });
-      this.vfx.explode(to, e.aoe || 0.6, e.dtype); this.shake(0.2);
-    } else { playAction(m, 'channel', 0.45); await this.wait(0.2); }
+      this.sfx('explode', { dtype: e.dtype, size: e.aoe || 0.6 }, to); this.vfx.explode(to, e.aoe || 0.6, e.dtype); this.shake(0.2);
+    } else { playAction(m, 'channel', 0.45); this.sfx('drink', {}, m); await this.wait(0.2); }
   }
   // a second, third... blow of the same action
   async followUp(e) {
@@ -745,8 +761,8 @@ export class BattleView {
     if (!c || e.src !== c.uid) return;
     c.n++;
     if (c.n < 2) return;
-    if (c.kind === 'melee') { playAction(c.m, c.anim, 0.3); await this.wait(0.12); this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach); }
-    else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); await this.vfx.arrow(c.from, c.to); }
+    if (c.kind === 'melee') { playAction(c.m, c.anim, 0.3); this.sfx('swing', {}, c.m); await this.wait(0.12); this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach); }
+    else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); this.sfx('bow', {}, c.m); await this.vfx.arrow(c.from, c.to); }
   }
   async onDamage(e, m, u) {
     if (!m) return;
@@ -754,6 +770,7 @@ export class BattleView {
     const src = e.src && this.models.get(e.src);
     const dir = src && src !== m ? m.position.clone().sub(src.position).setY(0).normalize() : null;
     this.vfx.hit(this.chest(m), e.dtype, { crit: e.crit, dir });
+    this.sfx('hit', { dtype: e.dtype, crit: e.crit, kill: e.kill }, m);
     flash(m);
     if (!e.kill) playAction(m, 'stagger', 0.38);
     if (dir && !e.env) this.nudge(m, dir, e.crit ? 0.34 : 0.18);
@@ -773,6 +790,7 @@ export class BattleView {
     await this.followUp(e);
     const s = Math.random() < 0.5 ? -1 : 1;
     playAction(m, 'dodge', 0.4, { dir: s });
+    this.sfx('miss', {}, m);
     const yaw = m.rotation.y;
     this.nudge(m, new THREE.Vector3(Math.cos(yaw) * s, 0, -Math.sin(yaw) * s), 0.3);
     this.float(m, 'Miss', 'miss');
@@ -781,6 +799,7 @@ export class BattleView {
   onStatus(e, m) {
     const id = e.status;
     this.float(m, STATUS_NAMES[id] || id, GOOD.has(id) ? 'buff' : 'status');
+    this.sfx(id === 'frozen' ? 'freeze' : id === 'hidden' ? 'vanish' : GOOD.has(id) ? 'buff' : 'debuff', {}, m);
     const p = this.chest(m);
     if (id === 'frozen') this.vfx.freeze(p);
     else if (id === 'burn') this.vfx.hit(p, 'fire', {});
@@ -798,6 +817,7 @@ export class BattleView {
     if (!m) return;
     m.userData.dead = true;
     m.userData.label?.classList.add('dead');
+    this.sfx('death', { undead: u?.tags?.includes('undead') }, m);
     const p = this.chest(m);
     if (u?.tags?.includes('undead')) this.vfx.burst(p, 26, { col: [0x6a3a9a, 0x2a1a3a, 0x9a7ab0], speed: 1.5, up: 1, g: -0.4, drag: 1.5, life: 1, size: 0.16, size1: 0.3 });
     else this.vfx.dust(m.position.clone().setY(m.position.y + 0.1), 14, { speed: 2 });
@@ -807,14 +827,15 @@ export class BattleView {
   }
   async onSummon(e) {
     const mm = this.addModel(e.unit);
+    this.sfx('summon', {}, mm);
     this.vfx.summon(mm.position, e.unit.tags?.includes('undead') ? 0x9a4aff : e.unit.tags?.includes('beast') ? 0x8ad050 : 0xfff0a0);
     mm.scale.setScalar(0.01);
     await this.tween(0.35, (k) => mm.scale.setScalar(Math.max(0.01, k)));
   }
   async onReact(e, m) {
-    if (e.react === 'steam' && m) { this.vfx.steam(this.chest(m)); this.callout(m, 'Steam', 'muted'); }
-    else if (e.react === 'ignite') { const c = this.wpos(e.x, e.z); this.vfx.explode(c, 1, 'fire'); this.shake(0.2); }
-    else if (e.react === 'slam' && m) { this.vfx.dust(m.position.clone().setY(m.position.y + 0.2), 20, { speed: 3 }); this.callout(m, 'Slam', 'crit'); this.hitstop(0.1); this.shake(0.38); }
+    if (e.react === 'steam' && m) { this.sfx('steam', {}, m); this.vfx.steam(this.chest(m)); this.callout(m, 'Steam', 'muted'); }
+    else if (e.react === 'ignite') { const c = this.wpos(e.x, e.z); this.sfx('explode', { dtype: 'fire' }, c); this.vfx.explode(c, 1, 'fire'); this.shake(0.2); }
+    else if (e.react === 'slam' && m) { this.sfx('slam', {}, m); this.vfx.dust(m.position.clone().setY(m.position.y + 0.2), 20, { speed: 3 }); this.callout(m, 'Slam', 'crit'); this.hitstop(0.1); this.shake(0.38); }
     await this.wait(0.1);
   }
   nudge(m, dir, d) { m.userData.nudge = { x: dir.x * d, z: dir.z * d, t: 0 }; }

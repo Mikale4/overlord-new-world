@@ -503,7 +503,7 @@ function romanceOpts(g, n, ent, where) {
       n.flirted = day;
       CH.raiseSkill(pc(g), 'persuasion', 1);
       if (!roll(p)) { remember(n, day, 'Turned down your advances', { aff: -2 }); return { who: n.name, text: `${n.name} smiles, but shakes their head. "I like you. Just... not like that. Not yet, anyway."`, opts: [back] }; }
-      n.romance = 1;
+      n.romance = 1; g.sfx?.('heart');
       if (rival) { remember(rival, day, `Heard you were courting ${n.name}`, { aff: -15, trust: -25 }); g.journal(`${rival.name} will hear that you are courting ${n.name}. They will not be pleased.`); }
       remember(n, day, 'We started courting', { aff: 5 });
       g.journal(`You are courting ${n.name}.`, true);
@@ -532,7 +532,7 @@ function romanceOpts(g, n, ent, where) {
     const p = heartChance(g, n, 0.55);
     out.push({ label: ready ? `Tell ${n.name} how you feel (${Math.round(p * 100)}%)` : `Tell ${n.name} how you feel (not yet: needs affection 75 and trust 60 — now ${n.aff}/${n.trust})`, off: !ready, fn: () => {
       if (!roll(p)) { remember(n, day, 'You confessed; I was not ready', { trust: -4 }); return { who: n.name, text: `"I... need more time." ${n.name} squeezes your hand anyway.`, opts: [back] }; }
-      n.romance = 2;
+      n.romance = 2; g.sfx?.('heart');
       if (rival) { rival.romance = 0; remember(rival, day, `Left me for ${n.name}`, { aff: -40, trust: -40 }); g.journal(`You have left ${rival.name}.`); }
       remember(n, day, 'Told each other how we feel', { aff: 6, trust: 6 });
       g.journal(`You and ${n.name} are together now.`, true);
@@ -545,7 +545,7 @@ function romanceOpts(g, n, ent, where) {
     out.push({ label: ready ? `Ask ${n.name} to marry you (a ring: ${fmtCoins(200)}) (${Math.round(p * 100)}%)` : `Ask ${n.name} to marry you (not yet: needs affection 90 and trust 80 — now ${n.aff}/${n.trust})`, off: !ready || S.coin < 200, fn: () => {
       S.coin -= 200;
       if (!roll(p)) { remember(n, day, 'Asked me to marry; I said not yet', { trust: -3 }); return { who: n.name, text: `"Ask me again. Someday. Not now." They press the ring back into your palm. (You keep the ring's price — you can sell it back for nothing, so it is gone.)`, opts: [back] }; }
-      n.romance = 3;
+      n.romance = 3; g.sfx?.('heart');
       g.journal(`${n.name} said yes. Hold the wedding at any temple altar.`, true);
       remember(n, day, 'We are engaged', { aff: 8, trust: 8 });
       return { who: n.name, text: `"Yes. Yes, of course." Find a temple altar and a priest to wed you.`, opts: [back] };
@@ -563,7 +563,7 @@ function wedding(g, n) {
   if (S.coin < 500) return { who: 'Priest', text: '"A wedding is not free, I am afraid."', opts: [bye('Leave')] };
   S.coin -= 500;
   g.advanceTime(3 * HOUR);
-  n.romance = 4; S.spouse = n.id;
+  n.romance = 4; S.spouse = n.id; g.sfx?.('heart');
   remember(n, dayOf(S.t), 'We were married', { aff: 10, trust: 10 });
   g.journal(`You married ${n.name} before the altar of the Four. Friends and strangers drank to you both.`, true);
   g.rumor('wedding_' + n.id, `${pc(g).name} married ${n.name}.`, n.place);

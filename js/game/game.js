@@ -27,6 +27,7 @@ import { Scenes } from './scenes.js';
 import { buildDialogue } from './dialogue.js';
 import * as CR from '../rpg/creation.js';
 import { upcoming } from '../sim/director.js';
+import { Sound } from '../audio/sound.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -39,7 +40,7 @@ const CHEST_LOOT = {
   crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear'], n: [3, 6], coin: [1500, 4000] },
 };
 const SETTINGS_KEY = 'overlord_nw_settings';
-export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, invertY: false, sens: 1 };
+export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45 };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
 const store = {
@@ -69,7 +70,10 @@ export class Game {
     this.last = performance.now();
     this.titleT = 0;
     this.notices = [];
+    this.sound = new Sound(this.settings);
+    if (typeof window !== 'undefined') this.sound.attach(window);
   }
+  sfx(name, o) { this.sound?.play(name, o); }
   setUI(ui) { this.ui = ui; }
   saveSettings() { try { store.set(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { this.ui?.toast('Settings apply now but cannot be stored in this browser.'); } this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
 
@@ -92,6 +96,22 @@ export class Game {
     this.r.update(dt, performance.now() / 1000, this.r.camera.position);
     this.r.render();
     this.ui?.frame?.(dt);
+    this.sndAcc = (this.sndAcc || 0) + dt;
+    if (this.sound?.ctx && this.sndAcc >= 0.25) { this.sound.update(this.sndAcc, this.soundCtx()); this.sndAcc = 0; }
+  }
+  // what the ambience and music should follow
+  soundCtx() {
+    const S = this.S;
+    if (!S || this.mode === 'title' || this.mode === 'create') return { scene: 'title', hour: 12, rain: 0 };
+    const pos = this.player.body.pos, w = this.weather || {};
+    const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
+    const ins = this.interior();
+    // a natural ceiling of earth or stone (not leaves or a roof) means a cave or crypt
+    let under = false;
+    if (!ins) for (let dy = 2; dy < 14 && !under; dy++) { const b = this.world.getBlock(x, y + dy, z); if (b === B.STONE || b === B.DIRT || b === B.GRASS || b === B.DARKSTONE || b === B.MARBLE || b === B.COBBLE) under = true; }
+    const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
+    const battle = this.mode === 'battle';
+    return { scene: 'world', outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!settlementAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
   }
   updateTitle(dt) {
     if (this.mode === 'create' && this.preview) {
@@ -124,7 +144,7 @@ export class Game {
     this.r.scene.add(this.preview);
   }
   clearPreview() { if (this.preview) { this.r.scene.remove(this.preview); disposeModel(this.preview); this.preview = null; } }
-  applySettings() { this.r.settings = this.settings; this.r.setPixelRatio(this.settings.pixelRatio); }
+  applySettings() { this.r.settings = this.settings; this.r.setPixelRatio(this.settings.pixelRatio); this.sound?.set(this.settings); }
   toTitle() {
     this.entities.clear();
     this.scenes.clearActors(); this.scenes.active = null;
@@ -254,9 +274,11 @@ export class Game {
     const jump = free && (inp.was(' ') || this.ui.consumeJump?.());
     const fly = this.flyTime > 0;
     if (fly) this.flyTime -= dt;
+    const wasGround = P.body.onGround;
     moveBody(this.world, P.body, wish, dt, { jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
     const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
     P.state = P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
+    if (this.sound?.ctx) this.footsteps(dt, spd, jump && wasGround && !fly, wasGround, P.body.fallSpeed || 0);
     if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
     P.body.fallSpeed = 0;
     if (pos.y < 2) { pos.y = this.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)); }
@@ -280,6 +302,22 @@ export class Game {
     this.checkT = (this.checkT || 0) - dt;
     if (this.checkT <= 0 && this.mode === 'explore') { this.checkT = 1; this.periodic(); }
     this.ui.updatePrompt?.(this.mode === 'explore' ? this.promptText() : null);
+  }
+  footsteps(dt, spd, jumped, wasGround, fall) {
+    const b = this.player.body, pos = b.pos;
+    if (jumped) this.sfx('jump');
+    if (!wasGround && b.onGround && fall > 6) this.sfx('land', { speed: fall });
+    if (b.inWater && !this.wasWater && fall > 2) this.sfx('splash');
+    this.wasWater = b.inWater;
+    const stride = spd > 4 ? 2.1 : 1.25;
+    if ((b.onGround || b.inWater) && spd > 0.5) {
+      this.stepAcc = (this.stepAcc || 0) + spd * dt;
+      if (this.stepAcc >= stride) {
+        this.stepAcc = 0;
+        const blk = this.world.getBlock(Math.floor(pos.x), Math.floor(pos.y - 0.2), Math.floor(pos.z));
+        this.sound.step(blk, { water: b.inWater, run: spd > 4 });
+      }
+    } else this.stepAcc = stride * 0.8; // the first step after stopping comes quickly
   }
   moveMul() {
     let m = 1;
@@ -838,6 +876,7 @@ export class Game {
     CH.addDeed(S.player, isOre ? 'ore' : 'herbs', n);
     this.world.setBlock(g.x, g.y, g.z, isOre ? B.STONE : 0);
     if (isWood) { for (let dy = 1; dy < 6; dy++) { const bb = this.world.getBlock(g.x, g.y + dy, g.z); if (bb === b) this.world.setBlock(g.x, g.y + dy, g.z, 0); else break; } }
+    this.sfx(isOre ? 'mine' : isWood ? 'chop' : 'gather');
     this.ui.toast(`+${n} ${ITEMS[drop]?.name}`);
   }
   useBlock(blk) {
@@ -889,6 +928,7 @@ export class Game {
       S.chests[key] = { items, coin: mine ? 0 : rng.int(L.coin[0], L.coin[1]) };
     }
     const owner = mine ? null : this.chestOwner(bid);
+    this.sfx('chest');
     this.ui.openChest(S.chests[key], { owned: !!owner, owner, bid, mine });
   }
   chestOwner(bid) {
@@ -949,6 +989,7 @@ export class Game {
     SOC.tradeImpact(S, npc?.place || 'erantel', ITEMS[id], n, false);
     if (npc) npc.gold = (npc.gold || 0) + price;
     void shopId;
+    this.sfx('coin');
     return null;
   }
   sell(id, n, npc, shop) {
@@ -958,6 +999,7 @@ export class Game {
     if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.';
     S.coin += price;
     SOC.tradeImpact(S, npc?.place || 'erantel', ITEMS[id], n, true);
+    this.sfx('coin');
     return null;
   }
 
@@ -966,6 +1008,7 @@ export class Game {
     const S = this.S;
     let interrupted = false;
     const outdoors = where === 'outdoors';
+    if (sleeping) this.sfx('rest');
     this.resting = true;
     const steps = Math.ceil(hours * 6);
     for (let i = 0; i < steps; i++) {
@@ -1134,6 +1177,7 @@ export class Game {
   }
   completeQuest(q) {
     const S = this.S;
+    this.sfx('quest');
     const R = q.reward || {};
     if (q.kind === 'bring') CH.invRemove(S.inv, q.target.item, q.target.n);
     if (q.kind === 'deliver') CH.invRemove(S.inv, q.target.item, q.target.n || 1);
@@ -1223,6 +1267,7 @@ export class Game {
     if (u.sp) who.sp = Math.min(d.maxSp, who.sp + u.sp);
     if (u.cast === 'light_healing') who.hp = Math.min(d.maxHp, who.hp + 30);
     if (u.food) this.advanceTime(5 * 60);
+    this.sfx(/potion|elixir|ale|wine|water|mead|tea|milk/.test(id) ? 'drink' : u.food ? 'eat' : 'pickup');
     return null;
   }
   readBook(id, who = this.S.player) {

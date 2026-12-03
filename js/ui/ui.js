@@ -39,6 +39,11 @@ export class UI {
     this.sel = 'player';
     this.hudT = 0;
     this.buildTouch();
+    // a soft click for anything pressed in the interface
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest?.('button, .btn, .chip, .tab, .opt, select, label.chk, [data-opt], [data-sel]');
+      if (t && !t.matches('[data-close], [disabled]')) game.sfx('click');
+    }, true);
   }
 
   // ------------------------------------------------------------------ generic
@@ -47,10 +52,12 @@ export class UI {
     const t = el('div', 'toast', esc(text));
     this.toasts.appendChild(t);
     while (this.toasts.children.length > 4) this.toasts.firstChild.remove();
+    this.g.sfx('toast');
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
   }
-  error(e) { if (!this.lastErr || performance.now() - this.lastErr > 4000) { this.lastErr = performance.now(); this.toast('Error: ' + (e?.message || e), 6000); } }
+  error(e) { if (!this.lastErr || performance.now() - this.lastErr > 4000) { this.lastErr = performance.now(); this.g.sfx('error'); this.toast('Error: ' + (e?.message || e), 6000); } }
   open(cls, html, o = {}) {
+    this.g.sfx(this.modal ? 'page' : 'open');
     this.close(true);
     const m = el('div', 'modal ' + cls);
     m.innerHTML = html;
@@ -64,6 +71,7 @@ export class UI {
     if (!this.modal) return;
     this.modal.remove(); this.modal = null;
     const f = this.onClose; this.onClose = null;
+    if (!silent) this.g.sfx('close');
     if (f && !silent) f();
     if (!silent) this.syncMode();
   }
@@ -377,12 +385,16 @@ export class UI {
       <label>Time flow <select id="ts">${[10, 20, 30].map((v) => `<option ${s.timeScale === v ? 'selected' : ''} value="${v}">${v}× (a day lasts ${Math.round(1440 / v)} real minutes)</option>`).join('')}</select></label>
       <label>Camera sensitivity <input id="sens" type="range" min="0.4" max="2" step="0.1" value="${s.sens}"></label>
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
+      <h3>Sound</h3>
+      ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
       <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the Chronicle (spoilers)</label>
-      <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
+      <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: () => { this.g.sound?.set(this.g.settings); if (back) this.backToMenu(); } });
+    m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
     m.querySelector('[data-apply]').onclick = () => {
       s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
       s.invertY = $('#inv', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked;
+      m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');
       this.close();
@@ -456,7 +468,7 @@ export class UI {
       body.appendChild(lv);
       this.bind(lv, '[data-lvl]', (dd) => {
         const r = CH.addClassLevel(c, dd.lvl);
-        if (r) { this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}`, 5000); g.refreshPlayerModel(); }
+        if (r) { g.sfx('levelup'); this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}`, 5000); g.refreshPlayerModel(); }
         this.renderTab();
       });
     }

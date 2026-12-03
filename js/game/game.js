@@ -32,6 +32,8 @@ import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
+import * as OWN from '../rpg/owned.js';
+import { BASE_HOUSES } from '../world/structures.js';
 import { REGIONS } from '../data/regions.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -201,6 +203,7 @@ export class Game {
   enterWorld(at) {
     const S = this.S;
     this.entities.clear();
+    Object.assign(S.flags, OWN.ownedFlags(S));
     this.world = new World(S.flags);
     this.intKey = null;
     if (S.edits) this.world.loadEdits(S.edits);
@@ -362,6 +365,13 @@ export class Game {
     this.intKey = key;
     let roof = false;
     for (let dy = 2; dy <= 8 && !roof; dy++) if (this.world.isSolid(x, y + dy, z)) roof = true;
+    // down in your guild's undercroft (world/structures.js): its vault cuts away like a room's ceiling (it is a
+    // block higher than a house's rooms, so the cut is too)
+    const base = this.S.flags['guild.base'], uc = roof && base && this.world.plan.buildings[base]?.undercroft;
+    if (uc && y < uc.floorY && x >= uc.box[0] && x <= uc.box[2] && z >= uc.box[1] && z <= uc.box[3]) {
+      this.intCache = { bid: base, box: { x0: uc.box[0], z0: uc.box[1], x1: uc.box[2] + 1, z1: uc.box[3] + 1 }, y: y + 3.9 };
+      return this.intCache;
+    }
     const bid = roof ? this.buildingAt(x, z) : null;
     const bb = bid && this.world.plan.buildings[bid].bbox;
     this.intCache = bb ? { bid, box: { x0: bb[0], z0: bb[2], x1: bb[3] + 1, z1: bb[5] + 1 }, y: y + 2.9 } : null;
@@ -411,7 +421,9 @@ export class Game {
     const h = hourOf(S.t);
     const race = RACES[S.player.race];
     const under = this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) > pos.y + 3;
-    this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0 });
+    // indoors or underground the rain falls outside, not round you
+    const shelter = !!this.interior() || pos.y + 2 < heightAt(pos.x, pos.z);
+    this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0, shelter });
     const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : (S.lightUntil || 0) > S.t ? 11 : 0;
     this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
   }
@@ -514,6 +526,7 @@ export class Game {
   // ------------------------------------------------------------------ periodic checks (every real second)
   periodic() {
     const S = this.S, pos = this.player.body.pos;
+    this.syncOwned();
     const rn = regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) {
       this.lastRegion = rn;
@@ -599,9 +612,18 @@ export class Game {
     const S = this.S;
     if (S.flags[k] === v) return;
     S.flags[k] = v;
+    // your shops and the rooms under your guild house repaint on their own (world/structures.js ownedPlan)
+    if (k.startsWith('shop.')) { this.world?.regenerateStructure('shop_' + k.slice(5)); return; }
+    if (k.startsWith('guild.')) { for (const id of BASE_HOUSES) this.world?.regenerateStructure('under_' + id); return; }
     const area = FLAG_AREAS[k.split('.')[0]];
     if (area) this.regenArea(area[0], area[1], area[2]);
     if (k === 'erantel.sorcerer') this.regenArea(745, 700, 140);
+  }
+  // Keep what the world shows of your shops and guild rooms in step with the save (rpg/owned.js).
+  syncOwned() {
+    const S = this.S;
+    for (const [k, v] of Object.entries(OWN.ownedFlags(S))) if ((S.flags[k] ?? 0) !== v) this.setFlag(k, v);
+    OWN.assignRooms(S);
   }
   regenArea(x, z, r) {
     const W = this.world;
@@ -880,8 +902,9 @@ export class Game {
       const def = BLOCKS[b];
       if (!def?.interact) continue;
       const info = plan.interact.get(`${x},${y},${z}`) || {};
-      const labels = { bed: 'Sleep', chest: 'Open chest', board: 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar' };
-      return { label: info.label ? `${labels[def.interact] || 'Use'}: ${info.label}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
+      const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild ? 'Read' : 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
+      const what = def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
+      return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
     }
     // where the roads leave the map
     const edge = TR.edgeAt(PLACES, pos.x, pos.z);
@@ -955,12 +978,33 @@ export class Game {
   useBlock(blk) {
     const S = this.S;
     const t = blk.type, info = blk.info || {};
+    if (t === 'board' && info.guild) { this.ui.openMenu('guild', 'rooms'); return; }
     if (t === 'board') { this.ui.openBoard(); return; }
+    if (t === 'sign' && info.premises) { this.ui.message(CAR.biz(S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises].buy ? 'For sale' : 'To let', this.premisesSign(info.premises)); return; }
+    if (t === 'sign' && info.room) { this.ui.message(GB.UPGRADES[info.room].name, this.roomSign(info.room)); return; }
     if (t === 'sign') { this.ui.message(info.label || 'Signpost', info.text || 'The writing has worn away.'); return; }
+    if (t === 'counter') {
+      if (CAR.biz(S).shops[info.shop]) this.ui.openMenu('career', 'shop:' + info.shop);
+      else this.ui.toast('This is not yours.');
+      return;
+    }
+    if (t === 'treasury' || t === 'ledger') { this.ui.openMenu('guild', t === 'treasury' ? 'treasury' : 'rooms'); return; }
     if (t === 'bed') return this.useBed(blk, info);
     if (t === 'chest') return this.openChest(blk, info);
     if (t === 'altar') { this.ui.openDialogue(this.dialogueFor('altar', {})); return; }
     if (['forge', 'anvil', 'alchemy', 'kitchen', 'campfire'].includes(t)) { this.ui.openCraft(t); return; }
+  }
+  // The sign on premises you could rent or buy (world/structures.js ownedPlan), and on the guild's unbuilt rooms.
+  premisesSign(pid) {
+    const P = CAR.PREMISES[pid], B = CAR.biz(this.S);
+    if (B.shops[pid]) return `${P.name}. Yours.`;
+    const who = { erantel: 'the mayor at the city hall', carne: 'the village chief', waystation: 'the keeper of the waystation' }[P.place];
+    return `${P.buy ? `For sale: ${P.name.toLowerCase()}, ${fmtCoins(P.buy)}` : `To let: ${P.name.toLowerCase()}, ${fmtCoins(P.rent)} a day`}, room for ${P.slots} kinds of goods. Ask ${who}.${B.licence ? '' : ' You will need a trading licence from the city hall first.'}`;
+  }
+  roomSign(id) {
+    const U = GB.UPGRADES[id], S = this.S;
+    if (S.guild?.rooms?.[id] && S.guild.unpaid) return `The ${U.name.toLowerCase()} stand${id === 'workshop' ? '' : 's'} dark and empty: the guild could not pay the upkeep. Pay it and the people come back.`;
+    return `Bricked up. ${U.desc} Build it from the Guild menu: ${fmtCoins(U.cost)}, then ${U.upkeep}c a day (character level ${U.lvl}).`;
   }
   buildingAt(x, z) {
     for (const [id, b] of Object.entries(this.world.plan.buildings)) { const bb = b.bbox; if (x >= bb[0] && x <= bb[3] && z >= bb[2] && z <= bb[5]) return id; }

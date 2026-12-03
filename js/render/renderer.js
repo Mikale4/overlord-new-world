@@ -328,7 +328,7 @@ export class Renderer {
     this.cloudMat.color.copy(new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.55, 0.57, 0.6), cloud)).multiplyScalar(0.25 + 0.75 * day + dusk * 0.2);
     this.clouds.visible = cloud > 0.05 || true;
     this.cloudMat.opacity = 0.45 + cloud * 0.5;
-    this.rain.visible = rain > 0.05;
+    this.rain.visible = rain > 0.05 && !opts.shelter;
     this.rainAmount = rain;
     this.dayFactor = day;
     this.storm = !!weather.storm;

@@ -183,6 +183,7 @@ const LAYOUTS = {
     m.l.work = [Math.floor(w / 2), 1, d - 3];
   },
   empty(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, Math.floor(d / 2)]); },
+  shopfront(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, 1]); m.l.customer = [Math.floor(w / 2), 1, 2]; m.l.work = [Math.floor(w / 2) - 1, 1, d - 3]; },
 };
 
 // A building: walls, floors, windows, door, gable roof and an interior layout.
@@ -197,7 +198,7 @@ export function building(o) {
   (LAYOUTS[kind] || LAYOUTS.home)(w, d, furn, m);
   const P = (a) => (a ? F.pt(a[0], a[1], a[2]) : null);
   const meta = {
-    id, kind, place, style, rot, w, d, floors, zone: o.zone,
+    id, kind, place, style, rot, w, d, floors, zone: o.zone, ox: x, oy: y, oz: z,
     door: F.pt(doorX, 1, -1), inside: F.pt(doorX, 1, 1),
     center: F.pt(doorX, 1, Math.floor(d / 2)),
     beds: m.l.beds.map((b) => ({ bed: P(b.bed), stand: P(b.stand) })),
@@ -403,6 +404,8 @@ function erantelPlan(out) {
       p.set(mk.x, base + 1, mk.z, B.WATER); p.set(mk.x, base + 2, mk.z, B.LANTERN);
     },
   });
+  // The shopfront you can buy (rpg/careers.js er_shop) stands on the strip of street east of the square, facing it.
+  out.addBuilding([building({ id: 'er_shopfront', kind: 'shopfront', place: 'erantel', zone: 1, style: 'townslate', x: mk.x + 15, z: mk.z - 7, y: base, w: 9, d: 7, rot: 3 })]);
   out.meta.market = { stalls: stalls.map((s) => ({ work: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? -1 : 1) }, customer: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? 2 : -2) } })), center: { x: mk.x, y: base + 1, z: mk.z + 3 } };
 
   // Lots.
@@ -903,6 +906,7 @@ export function buildPlan() {
   greenClawPlan(out);
   signsPlan(out);
   katzeCampPlan(out);
+  ownedPlan(out); // last, so it paints over what stands there
   return out;
 }
 // The notice board spans two cells along the wall; compute the offset of the second one.
@@ -911,4 +915,185 @@ function frameOffset(m, dz) {
   const r = m.rot;
   // local +lz maps to: rot0 +z, rot1 -x, rot2 -z, rot3 +x
   return r === 0 ? { x: 0, z: 1 } : r === 1 ? { x: -1, z: 0 } : r === 2 ? { x: 0, z: -1 } : { x: 1, z: 0 };
+}
+
+// --- What you own ---------------------------------------------------------------------------------
+// The premises you trade from (rpg/careers.js PREMISES) and the rooms under your guild house (rpg/guildbase.js),
+// painted last over whatever stands there and only while a world flag says so. game.js keeps the flags in step
+// with the save: 'shop.<premises>' is 0 while the place is not yours, else what is on show (the letters of the
+// kinds of goods, most stocked first, then how many display places they fill); 'guild.base' names the house
+// that is the guild's base, and 'guild.room.<id>' is 2 for a built room, 1 for one standing unstaffed.
+export const BASE_HOUSES = ['er_forsale_a', 'er_forsale_b', 'carne_h7'];
+export const ROOM_ORDER = ['barracks', 'infirmary', 'workshop', 'yard', 'office', 'vault'];
+// goods by kind (the letters of rpg/owned.js WARE_LETTER), each as a prop, two high where it stacks
+const WARE = { w: [B.RACK], a: [B.ARMORSTAND, B.ARMORSTAND], p: [B.SHELF, B.SHELF], f: [B.BARREL], h: [B.SACKS], o: [B.CRATE, B.CRATE], d: [B.CRATE], m: [B.BOOKSHELF, B.BOOKSHELF], x: [B.SHELF, B.SHELF] };
+export function displayOf(v) {
+  if (!v) return null;
+  const s = String(v);
+  return { cats: s.replace(/[^a-z]/g, '').split('').filter((c) => WARE[c]), n: +(s.match(/\d+/)?.[0] || 0) };
+}
+// Fill display cells [lx, lz] (most prominent first) with the goods on show, cycling through the kinds;
+// the cells left over get `bare` (an empty shelf) or nothing.
+function showWares(F, p, cells, v, bare) {
+  const D = displayOf(v);
+  cells.forEach(([lx, lz], i) => {
+    const k = D && D.cats.length && i < D.n ? D.cats[i % D.cats.length] : null;
+    for (let ly = 1; ly <= 2; ly++) F.set(p, lx, ly, lz, 0);
+    (k ? WARE[k] : bare || []).forEach((b, dy) => F.set(p, lx, 1 + dy, lz, b));
+  });
+}
+const pkey = (q) => `${q.x},${q.y},${q.z}`;
+
+function ownedPlan(out) {
+  const mk = ER.market, erBase = PLACES.erantel.base, way = PLACES.waystation;
+  // a market stall on E-Rantel's square, between the rows and facing the fountain (the inner wall cuts across the
+  // square's west end); another in the waystation yard
+  stallPlan(out, 'er_stall', mk.x - 9, mk.z - 2, 1, erBase);
+  stallPlan(out, 'way_stall', way.x + 3, way.z + 8, 0, way.base);
+  // a corner of the Carne store, by the door: a counter where the sacks stood, a column of your goods
+  {
+    const st = out.buildings.carne_store, F = frame(st.ox, st.oy, st.oz, st.w, st.d, st.rot);
+    out.interact.set(pkey(F.pt(st.w - 2, 1, 2)), { type: 'counter', shop: 'carne_corner', label: 'your corner of the store' });
+    out.push({
+      id: 'shop_carne_corner', bbox: st.bbox,
+      paint(p, flags) {
+        const v = flags['shop.carne_corner'];
+        if (!v) return;
+        F.set(p, st.w - 2, 1, 2, B.COUNTER);
+        showWares(F, p, [[st.w - 2, 1]], v, null);
+      },
+    });
+  }
+  // the shopfront on the square: bare and for sale, or a counter across the room and shelves of your goods
+  {
+    const m = out.buildings.er_shopfront, F = frame(m.ox, m.oy, m.oz, m.w, m.d, m.rot);
+    const sign = F.pt(Math.floor(m.w / 2) + 2, 1, -1);
+    out.interact.set(pkey(sign), { type: 'sign', premises: 'er_shop', label: 'For sale' });
+    for (let lx = 1; lx <= m.w - 4; lx++) out.interact.set(pkey(F.pt(lx, 1, 3)), { type: 'counter', shop: 'er_shop', label: 'your shop' });
+    out.push({
+      id: 'shop_er_shop', bbox: m.bbox,
+      paint(p, flags) {
+        const v = flags['shop.er_shop'];
+        if (!v) { F.set(p, Math.floor(m.w / 2) + 2, 1, -1, B.SIGN); return; }
+        for (let lx = 1; lx <= m.w - 4; lx++) F.set(p, lx, 1, 3, B.COUNTER);
+        const back = []; for (let lx = 1; lx <= m.w - 2; lx++) back.push([lx, m.d - 2]);
+        const D = displayOf(v);
+        showWares(F, p, back, D && D.n ? v : null, [B.SHELF_BARE, B.SHELF_BARE]);
+        if (D && D.n > back.length) showWares(F, p, [[1, 1], [m.w - 2, 1]], D.cats.join('') + (D.n - back.length), null);
+        F.set(p, Math.floor(m.w / 2), 3, 2, B.LANTERN); F.set(p, Math.floor(m.w / 2), 3, m.d - 3, B.LANTERN);
+      },
+    });
+  }
+  for (const id of BASE_HOUSES) if (out.buildings[id]) undercroftPlan(out, out.buildings[id]);
+}
+
+// A stall five wide and four deep: a counter along the front (lz 0), the stallholder's row, your goods in a row
+// with one more at the side, and a cloth wall at the back between the corner posts, under a striped awning; to
+// let, it is the bare posts and a sign where the counter would be.
+function stallPlan(out, pid, ox, oz, rot, base) {
+  const F = frame(ox, base, oz, 5, 4, rot);
+  for (const lx of [1, 2, 3]) out.interact.set(pkey(F.pt(lx, 1, 0)), { type: 'counter', shop: pid, label: 'your stall' });
+  out.interact.set(pkey(F.pt(2, 1, 0)), { type: 'counter', shop: pid, premises: pid, label: 'your stall' });
+  out.push({
+    id: 'shop_' + pid, bbox: F.bbox(2, 6),
+    paint(p, flags) {
+      const v = flags['shop.' + pid];
+      for (const [lx, lz] of [[0, 0], [4, 0], [0, 3], [4, 3]]) for (let ly = 1; ly <= 3; ly++) F.set(p, lx, ly, lz, B.LOG);
+      if (!v) { F.set(p, 2, 1, 0, B.SIGN); return; }
+      for (let lx = 0; lx <= 4; lx++) for (let lz = -1; lz <= 3; lz++) F.set(p, lx, 4, lz, lx % 2 ? B.WOOL_WHITE : B.WOOL_BLUE);
+      for (let lx = 1; lx <= 3; lx++) for (let ly = 1; ly <= 3; ly++) F.set(p, lx, ly, 3, ly === 3 ? B.WOOL_BLUE : B.CLOTH_GREEN);
+      for (const lx of [1, 2, 3]) F.set(p, lx, 1, 0, B.COUNTER);
+      showWares(F, p, [[2, 2], [1, 2], [3, 2], [0, 1]], v, null);
+      F.set(p, 2, 3, 1, B.LANTERN);
+    },
+  });
+}
+
+// The guild's undercroft: from the floor of the house a stair (two wide, at the door's column) runs down under
+// the back wall to a vaulted corridor; off it, three chambers a side, one for each room of the base. A room you
+// have not built is a bricked-up arch with a sign; a built one is furnished, and lit while its upkeep is paid.
+const ROOM_NAME = { barracks: 'Barracks', infirmary: 'Infirmary', workshop: 'Workshops', yard: 'Training hall', office: 'Contract office', vault: 'Vault' };
+function undercroftPlan(out, m) {
+  const F = frame(m.ox, m.oy, m.oz, m.w, m.d, m.rot);
+  const sx = Math.floor(m.w / 2), s0 = m.d - 5, z0 = s0 + 8, c0 = sx - 1, c1 = sx + 2;
+  const FL = -8, feet = FL + 1; // the floor block; rooms are air from -7 to -4, the vault overhead at -3
+  const sides = [{ dir: -1, wall: c0 - 1, u0: c0 - 2 }, { dir: 1, wall: c1 + 1, u0: c1 + 2 }];
+  const rooms = ROOM_ORDER.map((id, i) => ({ id, s: sides[i % 2], k: Math.floor(i / 2) }));
+  const at = (r, u, v) => [r.s.u0 + r.s.dir * u, z0 + 1 + 7 * r.k + v]; // u: 0 by the corridor .. 5 at the far wall
+  const pt = (r, u, v, dy = 0) => { const [lx, lz] = at(r, u, v); return F.pt(lx, feet + dy, lz); };
+  // furniture: [u, v, dy, block, interact?]
+  const FURN = {
+    barracks: [[5, 0, 0, B.BED], [4, 0, 0, B.BED], [5, 2, 0, B.BED], [4, 2, 0, B.BED], [5, 4, 0, B.BED], [4, 4, 0, B.BED], [3, 0, 0, B.CHEST, 'locker'], [3, 4, 0, B.CHEST, 'locker'],
+      [1, 5, 0, B.TABLE], [2, 5, 0, B.TABLE], [1, 4, 0, B.BENCH], [2, 4, 0, B.BENCH], [0, 0, 0, B.RACK], [2, 2, 3, B.LANTERN]],
+    infirmary: [[5, 0, 0, B.BED], [5, 2, 0, B.BED], [5, 4, 0, B.BED], [5, 1, 0, B.POTS], [5, 3, 0, B.POTS], [0, 5, 0, B.SHELF], [0, 5, 1, B.SHELF], [1, 5, 0, B.SHELF], [1, 5, 1, B.SHELF],
+      [1, 0, 0, B.TABLE], [2, 0, 0, B.TABLE], [1, 1, 0, B.CHAIR], [3, 2, 3, B.LANTERN]],
+    workshop: [[5, 0, 0, B.FORGE, 'forge'], [5, 0, 1, B.COBBLE], [5, 0, 2, B.COBBLE], [5, 0, 3, B.COBBLE], [5, 1, 0, B.BARREL], [3, 0, 0, B.ANVIL, 'anvil'], [5, 4, 0, B.ALCHEMY, 'alchemy'], [5, 5, 0, B.SHELF], [5, 5, 1, B.SHELF],
+      [0, 5, 0, B.KITCHEN, 'kitchen'], [1, 5, 0, B.SACKS], [0, 0, 0, B.CRATE], [0, 0, 1, B.CRATE], [2, 3, 3, B.LANTERN]],
+    yard: [[2, 1, 0, B.DUMMY], [2, 1, 1, B.DUMMY], [2, 4, 0, B.DUMMY], [2, 4, 1, B.DUMMY], [5, 2, 0, B.TARGET], [5, 3, 0, B.TARGET], [0, 0, 0, B.RACK], [0, 5, 0, B.ARMORSTAND], [0, 5, 1, B.ARMORSTAND],
+      [4, 0, 0, B.BARREL], [3, 3, 3, B.LANTERN]],
+    office: [[5, 2, 0, B.DESK, 'ledger'], [4, 3, 0, B.CHAIR], [1, 0, 0, B.BOOKSHELF], [1, 0, 1, B.BOOKSHELF], [2, 0, 0, B.BOOKSHELF], [2, 0, 1, B.BOOKSHELF], [3, 0, 0, B.BOOKSHELF], [3, 0, 1, B.BOOKSHELF],
+      [2, 5, 1, B.BOARD, 'cboard'], [3, 5, 1, B.BOARD, 'cboard'], [2, 5, 2, B.BOARD, 'cboard'], [3, 5, 2, B.BOARD, 'cboard'], [5, 5, 0, B.CHEST, 'files'], [2, 2, 3, B.LANTERN]],
+    vault: [[5, 2, 0, B.STRONGBOX, 'treasury'], [5, 3, 0, B.STRONGBOX, 'treasury'], [5, 0, 0, B.CRATE], [4, 0, 0, B.CRATE], [5, 0, 1, B.CRATE], [5, 5, 0, B.BARREL], [4, 5, 0, B.POTS], [2, 2, 3, B.LANTERN]],
+  };
+  const LABEL = { locker: 'Footlocker', forge: 'Forge', anvil: 'Anvil', alchemy: 'Alchemy', kitchen: 'Kitchen', ledger: 'Guild ledger', cboard: 'Contract board', files: 'Contract files', treasury: 'Guild treasury' };
+  // interactions are fixed; the blocks that answer them are only there while the room is
+  for (const r of rooms) for (const [u, v, dy, b, what] of FURN[r.id]) {
+    const q = pt(r, u, v, dy), key = pkey(q);
+    if (b === B.BED) out.interact.set(key, { type: 'bed', building: m.id, label: r.id === 'infirmary' ? 'Cot' : 'Bunk' });
+    else if (b === B.CHEST) out.interact.set(key, { type: 'chest', building: m.id, label: LABEL[what] });
+    else if (what === 'cboard') out.interact.set(key, { type: 'board', building: m.id, guild: true, label: LABEL[what] });
+    else if (what) out.interact.set(key, { type: what, building: m.id, label: LABEL[what] });
+  }
+  for (const r of rooms) {
+    const [lx, lz] = [r.s.wall - r.s.dir, z0 + 1 + 7 * r.k + 2];
+    out.interact.set(pkey(F.pt(lx, feet, lz)), { type: 'sign', room: r.id, label: ROOM_NAME[r.id] });
+  }
+  // where guild members stand at work in each room, and where they sleep once there are bunks
+  const STAND = { barracks: [2, 2], infirmary: [3, 2], workshop: [3, 1], yard: [3, 2], office: [4, 2], vault: [3, 2] };
+  for (const r of rooms) m['gr_' + r.id] = pt(r, ...STAND[r.id]);
+  m.gr_bunk_0 = pt(rooms[0], 3, 1); m.gr_bunk_1 = pt(rooms[0], 3, 2); m.gr_bunk_2 = pt(rooms[0], 3, 5);
+  m.gr_hall = F.pt(sx, feet, z0 + 4);
+  // bounding box over the stair and the whole vault, in world space
+  const cs = [F.pt(c0 - 8, -10, s0), F.pt(c1 + 8, -10, s0), F.pt(c0 - 8, -10, z0 + 22), F.pt(c1 + 8, -10, z0 + 22)];
+  const bbox = [Math.min(...cs.map((q) => q.x)), m.oy - 10, Math.min(...cs.map((q) => q.z)), Math.max(...cs.map((q) => q.x)), m.oy + 2, Math.max(...cs.map((q) => q.z))];
+  // floorY: the house floor; below it, inside box [x0, z0, x1, z1], you are in the undercroft (game.js interior)
+  m.undercroft = { stairTop: F.pt(sx, 1, s0), landing: F.pt(sx, feet, z0 + 1), floorY: m.oy, box: [bbox[0], bbox[2], bbox[3], bbox[5]] };
+  const box = (x0, y0, z0_, x1, y1, z1, b) => { for (let lx = Math.min(x0, x1); lx <= Math.max(x0, x1); lx++) for (let ly = Math.min(y0, y1); ly <= Math.max(y0, y1); ly++) for (let lz = Math.min(z0_, z1); lz <= Math.max(z0_, z1); lz++) b(lx, ly, lz); };
+  out.push({
+    id: 'under_' + m.id, bbox,
+    paint(p, flags) {
+      if (flags['guild.base'] !== m.id) return;
+      const set = (b) => (lx, ly, lz) => F.set(p, lx, ly, lz, b);
+      // solid rock and masonry round everything first, then cut the spaces out of it
+      box(sx - 1, -9, s0 + 1, sx + 2, -1, z0 - 1, set(B.STONEBRICK));
+      box(c0 - 8, -9, z0 - 1, c1 + 8, -3, z0 + 22, set(B.STONEBRICK));
+      box(c0, -7, z0, c1, -4, z0 + 21, set(0)); // the corridor
+      for (let lz = z0; lz <= z0 + 21; lz++) for (let lx = sx; lx <= sx + 1; lx++) F.set(p, lx, FL, lz, B.CARPET);
+      for (const lz of [z0 + 3, z0 + 10, z0 + 17]) F.set(p, sx, -4, lz, B.LANTERN);
+      // the end of the corridor: the guild's colours on the wall, a bench under them
+      box(sx, -6, z0 + 22, sx + 1, -5, z0 + 22, set(B.WOOL_BLUE)); F.set(p, sx, -4, z0 + 22, B.GOLD); F.set(p, sx + 1, -4, z0 + 22, B.GOLD);
+      box(c0, -7, z0 + 21, c1, -7, z0 + 21, set(B.BENCH));
+      // the stair: step i's tread is at -i, with three cells of headroom over it (cutting the floor above steps 1-3)
+      for (let i = 1; i <= 8; i++) for (let lx = sx; lx <= sx + 1; lx++) {
+        const lz = s0 + i;
+        F.set(p, lx, -i, lz, B.STONEBRICK);
+        for (let ly = -i + 1; ly <= Math.min(-i + 3, 0); ly++) F.set(p, lx, ly, lz, 0);
+        if (-i + 4 <= -1) F.set(p, lx, -i + 4, lz, B.STONEBRICK);
+      }
+      for (const i of [4, 7]) F.set(p, sx - 1, -i + 2, s0 + i, B.LANTERN); // lamps in niches down the stair
+      for (const r of rooms) {
+        const st = flags['guild.room.' + r.id] || 0;
+        const [dl, dz] = [r.s.wall, z0 + 1 + 7 * r.k + 2];
+        if (!st) { F.set(p, dl - r.s.dir, feet, dz, B.SIGN); continue; } // bricked up, with a sign
+        for (let u = 0; u <= 5; u++) for (let v = 0; v <= 5; v++) {
+          const [lx, lz] = at(r, u, v);
+          for (let ly = -7; ly <= -4; ly++) F.set(p, lx, ly, lz, 0);
+          F.set(p, lx, FL, lz, r.id === 'yard' ? B.SAND : r.id === 'vault' ? B.STONEBRICK : B.PLANKS);
+        }
+        for (let ly = -7; ly <= -5; ly++) for (const dv of [0, 1]) F.set(p, dl, ly, dz + dv, 0); // the arch
+        for (const [u, v, dy, b] of FURN[r.id]) if (b !== B.LANTERN || st === 2) { const [lx, lz] = at(r, u, v); F.set(p, lx, feet + dy, lz, b); }
+        if (st === 1) F.set(p, dl - r.s.dir, feet, dz, B.SIGN); // unstaffed: a sign says why it is dark
+      }
+    },
+  });
 }

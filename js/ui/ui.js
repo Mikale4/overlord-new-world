@@ -452,9 +452,11 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ menu
-  openMenu(tab) {
+  // focus: the part of the tab to scroll to and flash (data-focus), e.g. a shop's card from its counter
+  openMenu(tab, focus) {
     if (this.g.mode !== 'explore') return;
     if (tab) this.menuTab = tab;
+    this.menuFocus = focus || null;
     this.g.mode = 'menu';
     const m = this.open('menu', `<div class="tabs">${TABS.map(([id, n]) => `<button class="tab ${this.menuTab === id ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('')}<button class="tab x" data-close>✕</button></div><div class="tabbody"></div>`, { onClose: () => { if (this.g.mode === 'menu') this.g.mode = 'explore'; } });
     this.bind(m, '[data-tab]', (d) => { this.menuTab = d.tab; m.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === d.tab)); this.renderTab(); });
@@ -468,6 +470,9 @@ export class UI {
     body.innerHTML = '';
     try { fn.call(this, body); } catch (e) { console.error(e); body.innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
     body.scrollTop = 0;
+    const f = this.menuFocus && body.querySelector(`[data-focus="${this.menuFocus}"]`);
+    this.menuFocus = null;
+    if (f) { body.scrollTop = f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.classList.add('focus'); }
   }
   charSel() { return this.sel === 'player' ? this.g.S.player : this.g.S.companions[this.sel] || this.g.S.player; }
   selector(body) {
@@ -918,7 +923,7 @@ export class UI {
       if (!shops.length) h += '<p class="muted">No shop yet. Rent or buy premises from the mayor of E-Rantel, the chief of Carne or the keeper of the waystation.</p>';
       for (const [pid, sh] of shops) {
         const P = CAR.PREMISES[pid], present = here === P.place;
-        h += `<div class="pcard"><b>${esc(P.name)}</b> <small>till ${fmtCoins(Math.round(sh.till))} · standing ${Math.round(sh.rep)}/100 · ${sh.sold} sold so far${sh.debt ? ` · <span class="warn">rent owed ${fmtCoins(sh.debt)}</span>` : ''}</small>
+        h += `<div class="pcard" data-focus="shop:${pid}"><b>${esc(P.name)}</b> <small>till ${fmtCoins(Math.round(sh.till))} · standing ${Math.round(sh.rep)}/100 · ${sh.sold} sold so far${sh.debt ? ` · <span class="warn">rent owed ${fmtCoins(sh.debt)}</span>` : ''}</small>
           ${sh.lastDay ? `<p class="muted">Yesterday: ${esc(sh.lastDay)}</p>` : ''}
           <div class="row"><label class="inline">Prices ${sel(`data-markup="${pid}"`, sh.markup, [[0, 'At market'], [0.1, '+10%'], [0.15, '+15%'], [0.25, '+25%'], [0.4, '+40%'], [0.6, '+60%']])}</label>
           <label class="inline">Behind the counter ${sel(`data-clerk="${pid}"`, sh.clerk || '', clerks)}</label></div>
@@ -1130,10 +1135,11 @@ export class UI {
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
     body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
       <p>Base: ${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
-      <h4>Rooms of the base</h4>
+      <h4 data-focus="rooms">Rooms of the base</h4>
+      ${S.house === S.guild.base ? '<p class="muted">The rooms are dug out under the house: a stair goes down from its floor. Your people work in the rooms for their jobs.</p>' : ''}
       <p class="muted">Upkeep ${fmtCoins(GB.upkeep(S))} a day${S.guild.unpaid ? ' · <span class="warn">unpaid: the rooms stand empty</span>' : ''}. Members at the base without a job: ${GB.idleAtBase(S).map((c) => esc(c.name)).join(', ') || 'none'}.</p>
       <div class="board">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<div class="qcard"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · then ${U.upkeep}c a day · level ${U.lvl}`}</small><p>${esc(U.desc)}</p>${has ? '' : `<button class="btn mini" data-room="${id}" ${pr.length ? `disabled title="${esc(pr.join(' '))}"` : ''}>Build</button>`}</div>`; }).join('')}</div>
-      ${GB.built(S, 'vault') || S.guild.treasury ? `<p>Treasury: <b>${fmtCoins(S.guild.treasury || 0)}</b> <button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></p>` : ''}
+      ${GB.built(S, 'vault') || S.guild.treasury ? `<p data-focus="treasury">Treasury: <b>${fmtCoins(S.guild.treasury || 0)}</b> <button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></p>` : ''}
       <h4>Members</h4>${S.guild.members.map((id) => { const c = S.companions[id]; return c ? `<p>${esc(c.name)} — ${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}, karma ${c.karma}${S.party.includes(id) ? ' (with you)' : ''}${S.npcs[id]?.alive === false ? ' (dead)' : ''}</p>` : ''; }).join('') || '<p class="muted">No guild NPCs yet.</p>'}
       <div class="row"><button class="btn primary" data-gofollow>${icon('people')} Commission a member (any race, class and job)</button></div>
       <h4>Quick commission</h4>

@@ -100,6 +100,15 @@ def(77, 'BUSH', 'Bush', '#4f7e34', { opaque: false, solid: false, tool: 'axe', v
 def(78, 'SACKS', 'Grain sacks', '#b8a070', { opaque: false, solid: false, var: 0.05 });
 def(79, 'POTS', 'Clay pots', '#b0603a', { opaque: false, solid: false, var: 0.06 });
 def(80, 'RACK', 'Weapon rack', '#4e3a28', { opaque: false, hard: 0, var: 0.03 });
+// furniture for the shops you run and the rooms under your guild house
+def(81, 'DUMMY', 'Training dummy', '#c8a850', { opaque: false, hard: 0, var: 0.04 });
+def(82, 'TARGET', 'Archery butt', '#c8a850', { opaque: false, hard: 0, var: 0.04 });
+def(83, 'SHELF', 'Stocked shelf', '#6a4b2e', { opaque: false, hard: 0, var: 0.03 });
+def(84, 'SHELF_BARE', 'Empty shelf', '#6a4b2e', { opaque: false, hard: 0, var: 0.03 });
+def(85, 'COUNTER', 'Shop counter', '#6a4b2e', { opaque: false, hard: 0, interact: 'counter', var: 0.03 });
+def(86, 'STRONGBOX', 'Strongbox', '#2e2e34', { opaque: false, hard: 0, interact: 'treasury', var: 0.03 });
+def(87, 'DESK', 'Writing desk', '#4e3a28', { opaque: false, hard: 0, interact: 'ledger', var: 0.03 });
+def(88, 'ARMORSTAND', 'Armour stand', '#74747e', { opaque: false, hard: 0, var: 0.03 });
 
 export const isSolid = (id) => BLOCKS[id] ? BLOCKS[id].solid : false;
 export const isOpaque = (id) => BLOCKS[id] ? BLOCKS[id].opaque : false;

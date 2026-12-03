@@ -283,8 +283,9 @@ export function scheduleFor(n, hour, day, story = {}) {
       return h >= 22 || h < 6 ? { act: 'patrol', anchor: 'center' } : { act: 'work', anchor: 'field' };
     case 'special':
       return { act: 'wander', anchor: 'center' };
-    case 'guild':
+    case 'guild': // with a room for their job under the base (rpg/owned.js), members work there by day
       if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
+      if (n.work && h >= 8 && h < 18) return { act: 'work', anchor: 'work' };
       return { act: 'home', anchor: 'home' };
     default:
       return { act: 'wander', anchor: 'center' };
@@ -320,7 +321,7 @@ export function resolveAnchor(plan, n, anchor, day = 0) {
     return b.spots.length ? r.pick(b.spots) : b.inside;
   };
   switch (anchor) {
-    case 'bed': if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
+    case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);
     case 'work': {
       if (n.work) { const [bid, key] = n.work.split(':'); const b = B[bid]; if (b) { if (key === 'spot') return b.spots.length ? r.pick(b.spots) : b.inside; return b[key] || b.work || b.inside; } }

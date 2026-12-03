@@ -45,7 +45,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   lizardmen villages, the Katze Plains edge, the hills where the Great Tomb of Nazarick appeared, and dungeons
   (Old Iron Mine and Sunken Crypt underground; goblin camp, hillside bandit cave, Wise King's Hollow).
 - Day/night cycle with a sky and sun/moon lighting, weather that changes over the day (clear, cloud, rain, heavy rain,
-  morning mist; the Katze Plains are always fogbound), lanterns in town and your own lantern at night.
+  morning mist; the Katze Plains are always fogbound; rain does not fall indoors or underground), lanterns in town
+  and your own lantern at night. Stairs are walked down as smoothly as up.
 - Places change on the map when the story changes them (Carne burned then palisaded, E-Rantel under the Sorcerer
   King's banners, and so on).
 
@@ -223,6 +224,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   E-Rantel is ceded to the Sorcerer King.
 - **Trade:** a merchant licence, shops you own and stock (they sell while you are away, and you empty the till),
   wagons and hired guards for caravans between towns, with prices that move with supply, demand and the war.
+- **Your shops stand in the world.** The stall on E-Rantel's market square, the shopfront east of it, the corner of
+  the Carne store and the stall in the waystation yard each have a sign while they are to let or for sale (read it to
+  learn who to ask). Once they are yours they are fitted out: counters, a striped awning on the stalls, and the
+  goods you stock on show by kind (weapons on racks, armour on stands, potions on shelves, food in barrels, herbs in
+  sacks, ore in crates, books in a bookcase), more of them the more you stock, and bare shelves when you sell out.
+  Use the counter to open that shop's card in the Career menu.
 - **War service:** enlist with the Royal Army, or sign a mercenary contract with the Empire before the Katze Plains
   war; report for duty, take orders and fight the battles you are sent to. Rank and pay grow with merit; stop
   reporting for two weeks and you are a deserter.
@@ -253,6 +260,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   at the base), infirmary, training yard (idle members gain experience), contract office (idle members earn coin and
   guild reputation) and vault (your chest cannot be robbed; the treasury earns interest). Rooms cost upkeep every day
   and stand empty if you cannot pay.
+- **The rooms are dug out under the house.** A stair goes down from the floor of your guild's house to a carpeted
+  hall with six arches; each room you build is opened up and furnished (bunks and lockers, cots and remedies, a forge
+  and alchemy bench, a sanded yard with dummies and butts, a desk and contract board, strongboxes), and a room you
+  cannot pay for goes dark. Arches still bricked up carry a sign with the cost. Members work in the room for their
+  job by day and sleep in the barracks bunks; the strongbox opens the treasury and the desk the guild's ledger.
 
 **Sound and look**
 - People are built the way Trap Trick's are (its townsfolk builder, `js/render/people.js` and `vox.js`, ported from
@@ -295,8 +307,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Shops and guild rooms are not physical buildings.** You run your shops from the Career menu and build guild rooms
-  from the Guild menu; nothing new appears in the voxel world when you do.
 - **Caravans travel off-screen.** You load wagons and hire guards, but you cannot ride along with your own caravan.
 - **Foreign cities are menu screens**, not explorable maps. Ambushes on the way are fought at the edge of the map
   where the road leaves it, and arena bouts are fought there too.

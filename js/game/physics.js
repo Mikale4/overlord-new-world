@@ -43,6 +43,11 @@ export function moveBody(world, body, wish, dt, o = {}) {
     else { nz = p.z; v.z = 0; }
   }
   p.z = nz;
+  // walking down a one-block step: keep your feet on the ground instead of dropping off it, so stairs go down
+  // as easily as they go up
+  if (body.onGround && v.y <= 0 && !o.fly && !water && !boxHits(world, p.x, p.y - 0.5, p.z, 0.5) && boxHits(world, p.x, p.y - 1.5, p.z, 0.5) && !boxHits(world, p.x, Math.floor(p.y) - 1, p.z)) {
+    p.y = Math.floor(p.y) - 1; v.y = 0; body.stepped = 0.12;
+  }
   // Y
   const ny = p.y + v.y * dt;
   if (boxHits(world, p.x, ny, p.z)) {

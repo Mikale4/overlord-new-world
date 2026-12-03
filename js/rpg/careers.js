@@ -155,7 +155,7 @@ export const LICENCE_FEE = 500;
 export const CLERK_WAGE = 15;
 export const PREMISES = {
   er_stall: { name: 'Market stall on E-Rantel\'s central square', place: 'erantel', buy: 0, rent: 40, slots: 10, traffic: 1.0 },
-  er_shop: { name: 'Shopfront on E-Rantel\'s merchant street', place: 'erantel', buy: 9000, rent: 0, slots: 24, traffic: 1.45 },
+  er_shop: { name: 'Shopfront on E-Rantel\'s market square', place: 'erantel', buy: 9000, rent: 0, slots: 24, traffic: 1.45 },
   carne_corner: { name: 'A corner of the Carne village store', place: 'carne', buy: 0, rent: 6, slots: 6, traffic: 0.35 },
   way_stall: { name: 'Stall in the waystation yard', place: 'waystation', buy: 0, rent: 15, slots: 8, traffic: 0.6 },
 };

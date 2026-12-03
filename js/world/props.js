@@ -330,6 +330,140 @@ function rack(g) {
   g.box(11, 1, 6, 11, 12, 6, WOOD); g.box(11, 10, 7, 11, 13, 8, IRON_L); g.box(11, 11, 9, 11, 12, 9, IRON);
 }
 
+// --- furniture for the shops you run and the rooms under your guild house
+const STRAW = 0xc8a850, STRAW_D = 0xa88a3a, STRAW_L = 0xdcc070, BRASS = 0xc89a3a, BRASS_D = 0x9a7428;
+const GLASSES = [0x3a8a5a, 0x8a2a3a, 0x2a5a9a, 0x9a7a2a, 0x6a3a8a, 0x3a9a9a];
+
+function dummy(g, { above, below }) {
+  // a straw-stuffed sparring dummy on a post: two blocks tall when stacked, a short one alone
+  const torso = (y0, y1) => g.ell(7.5, (y0 + y1) / 2, 7.5, 3.6, (y1 - y0) / 2, 2.8, (x, y, z) => (y % 4 === 0 ? BURLAP_D : h3(x, y, z, 3) < 0.25 ? STRAW_D : STRAW));
+  if (above) {
+    g.box(2, 0, 6, 13, 1, 9, DARKWOOD); g.box(6, 0, 2, 9, 1, 13, DARKWOOD); // the cross-foot
+    g.box(7, 2, 7, 8, 15, 8, WOOD_D);
+    torso(9, 18);
+    g.box(5, 9, 5, 10, 9, 10, BURLAP_D); // the rope cinch at the waist
+  } else if (below) {
+    torso(-3, 7);
+    g.box(1, 4, 7, 14, 5, 8, WOOD_D); // the cross-bar arms, wrapped at the ends
+    g.box(0, 3, 6, 1, 6, 9, STRAW_D); g.box(14, 3, 6, 15, 6, 9, STRAW_D);
+    g.ell(7.5, 11, 7.5, 2.6, 2.6, 2.6, (x, y, z) => (h3(x, y, z, 5) < 0.2 ? BURLAP_D : BURLAP));
+    g.box(7, 8, 7, 8, 9, 8, BURLAP_D);
+    g.box(6, 11, 10, 6, 12, 10, INK); g.box(9, 11, 10, 9, 12, 10, INK); // a face daubed on the sack
+    g.box(4, 2, 10, 5, 3, 10, RED); g.box(10, 0, 10, 11, 1, 10, RED); // and old hits in red paint
+  } else {
+    g.box(4, 0, 6, 11, 1, 9, DARKWOOD); g.box(7, 2, 7, 8, 6, 8, WOOD_D);
+    torso(5, 12);
+    g.box(2, 10, 7, 13, 10, 8, WOOD_D);
+    g.ell(7.5, 14, 7.5, 1.6, 1.6, 1.6, BURLAP);
+  }
+}
+
+function target(g) {
+  // an archery butt: a coil of straw on an A-frame, painted in rings, an arrow in the gold
+  for (const x of [3, 12]) for (let y = 0; y <= 14; y++) g.set(x + Math.round((y - 7) * (x < 8 ? 0.12 : -0.12)), y, 5, DARKWOOD);
+  g.box(3, 0, 11, 3, 2, 11, DARKWOOD); g.box(12, 0, 11, 12, 2, 11, DARKWOOD);
+  g.line(3, 2, 10, 4, 8, 6, DARKWOOD); g.line(12, 2, 10, 11, 8, 6, DARKWOOD);
+  const cx = 7.5, cy = 8;
+  for (let x = 0; x < N; x++) for (let y = 1; y < N; y++) {
+    const d = Math.hypot(x - cx, y - cy); if (d > 6.9) continue;
+    for (let z = 6; z <= 9; z++) g.set(x, y, z, z === 9 ? (d < 1.6 ? GOLD : d < 3 ? RED : d < 4.4 ? 0x2a5a9a : d < 5.6 ? INK : LINEN) : (x + y + z) % 3 ? STRAW : STRAW_D);
+  }
+  g.line(9, 9, 10, 11.5, 11, 15, WOOD_L); g.set(12, 11, 15, LINEN); g.set(11, 12, 15, LINEN); // fletching
+}
+
+function shelfFrame(g, above, below) {
+  const fr = WOOD_D, frL = WOOD;
+  g.box(0, 0, 0, 1, 15, 15, fr); g.box(14, 0, 0, 15, 15, 15, fr); g.box(2, 0, 0, 13, 15, 1, shade(WOOD_D, 0.8));
+  if (!below) g.box(2, 0, 2, 13, 1, 15, frL);
+  g.box(2, 7, 2, 13, 7, 15, frL);
+  if (!above) g.box(0, 14, 0, 15, 15, 15, frL);
+}
+function shelf(g, { v, above, below }) {
+  // a shop shelf stocked with wares: bottles and jars, bolts of cloth and boxes, or a mix
+  shelfFrame(g, above, below);
+  for (const y0 of [below ? 0 : 2, 8]) {
+    let x = 2;
+    while (x <= 12) {
+      const r = h3(x, y0, v, 11), kind = v === 0 ? (r < 0.7 ? 0 : 2) : v === 1 ? (r < 0.5 ? 1 : 3) : Math.floor(r * 4);
+      if (kind === 0) { // a stoppered bottle
+        const c = GLASSES[Math.floor(h3(x, y0, v, 2) * GLASSES.length)], h = 3 + Math.floor(r * 3);
+        g.box(x, y0, 9, x + 1, y0 + h - 2, 10, c); g.set(x, y0 + h - 1, 9, shade(c, 1.2)); g.set(x, y0 + h, 9, CORK); x += 3;
+      } else if (kind === 1) { // a folded bolt of cloth
+        const c = [RED, 0x2a5a9a, LINEN, 0x3a6a3a][Math.floor(h3(x, y0, v, 4) * 4)];
+        g.box(x, y0, 4, x + 3, y0 + 2, 12, (xx, yy) => (yy % 2 ? shade(c, 0.85) : c)); x += 5;
+      } else if (kind === 2) { // a clay jar with a lid
+        g.box(x, y0, 6, x + 2, y0 + 3, 8, CLAY); g.box(x, y0 + 4, 6, x + 2, y0 + 4, 8, CLAY_D); x += 4;
+      } else { // a small iron-cornered box
+        g.box(x, y0, 5, x + 2, y0 + 2, 9, PINE); g.set(x, y0 + 2, 9, IRON); g.set(x + 2, y0 + 2, 9, IRON); x += 4;
+      }
+    }
+  }
+}
+function shelfBare(g, { above, below }) {
+  // the same shelf with nothing on it but dust and a forgotten jar
+  shelfFrame(g, above, below);
+  g.box(3, 8, 10, 4, 10, 11, CLAY_D);
+}
+
+function counter(g, { mask, v }) {
+  // a shop counter: a panelled front, a worn top that runs on into the next counter, a few things on it
+  const E = mask & 1, W = mask & 2;
+  g.box(0, 0, 2, 15, 12, 13, (x, y, z) => (y === 0 ? DARKWOOD : (z === 2 || z === 13) && (x % 5 === 0 || y === 6) ? DARKWOOD_L : WOOD_D));
+  g.box(0, 13, 0, 15, 14, 15, (x, y) => (y === 14 ? (x % 5 === 0 ? WOOD : WOOD_L) : WOOD));
+  if (!W) g.box(0, 0, 2, 0, 12, 13, DARKWOOD_L); if (!E) g.box(15, 0, 2, 15, 12, 13, DARKWOOD_L);
+  if (v === 0) { // brass scales
+    g.box(5, 15, 7, 10, 15, 8, BRASS_D); g.box(2, 15, 6, 4, 15, 9, BRASS); g.box(11, 15, 6, 13, 15, 9, BRASS);
+  } else if (v === 1) { // a ledger and an inkpot with a quill
+    g.box(3, 15, 4, 9, 15, 10, (x) => (x === 6 ? PAPER_D : PAPER)); g.box(11, 15, 5, 12, 15, 6, INK); g.set(12, 15, 7, LINEN);
+  } else { // a coin tray
+    g.box(4, 15, 5, 11, 15, 10, DARKWOOD); for (const [x, z] of [[5, 6], [7, 7], [9, 6], [6, 9], [10, 9]]) g.set(x, 15, z, GOLD);
+  }
+}
+
+function strongbox(g) {
+  // an iron-bound strongbox with a heavy hasp, a stack of coin and a purse beside it
+  g.box(1, 0, 4, 12, 8, 13, (x, y, z) => (y === 0 || y === 8 ? IRON_D : x % 4 === 1 || z === 4 && y % 3 === 0 ? IRON : DARKWOOD));
+  for (const x of [1, 12]) for (const z of [4, 13]) g.box(x, 0, z, x, 8, z, IRON_L);
+  for (const [x, y] of [[3, 2], [3, 6], [10, 2], [10, 6]]) g.set(x, y, 14, IRON_L); // rivets
+  g.box(5, 4, 14, 8, 7, 14, IRON_D); g.box(6, 5, 15, 7, 6, 15, GOLD_D); // the hasp and its lock
+  g.box(1, 9, 4, 12, 9, 13, IRON); g.box(2, 10, 5, 11, 10, 12, DARKWOOD_L);
+  for (let i = 0; i < 4; i++) g.box(13, i, 3, 14, i, 4, i % 2 ? GOLD_D : GOLD); // a stack of coin
+  g.ell(13.5, 1.5, 11, 1.6, 1.6, 1.6, RED_D); g.set(13, 3, 11, GOLD);
+}
+
+function desk(g) {
+  // a clerk's writing desk: drawers on one side, the ledger open, an inkpot and quill, a candle
+  g.box(0, 11, 1, 15, 12, 14, (x, y) => (y === 12 ? (x % 4 === 0 ? DARKWOOD : DARKWOOD_L) : DARKWOOD));
+  g.box(0, 0, 1, 4, 10, 13, (x, y) => (y % 4 === 3 ? DARKWOOD_L : DARKWOOD)); // the drawer stack
+  for (const y of [2, 6, 9]) g.set(2, y, 14, BRASS);
+  g.box(14, 0, 1, 14, 10, 2, DARKWOOD); g.box(14, 0, 12, 14, 10, 13, DARKWOOD);
+  g.box(5, 10, 1, 15, 10, 1, DARKWOOD); // a modesty panel at the back
+  g.box(5, 13, 6, 11, 13, 11, (x) => (x === 8 ? PAPER_D : PAPER)); for (let z = 7; z <= 10; z += 2) { g.box(5, 13, z, 7, 13, z, INK); g.box(9, 13, z, 11, 13, z, INK); }
+  g.box(12, 13, 3, 13, 14, 4, INK); g.line(13, 15, 4, 11, 13, 2, LINEN);
+  g.box(2, 13, 3, 3, 15, 4, LINEN); g.set(2, 15, 3, glow(FLAME_HOT)); // a stub of candle
+  g.box(1, 13, 9, 3, 14, 12, (x, y) => (y === 14 ? PAPER : 0x7a5a30)); // a closed book
+}
+
+function armorstand(g, { above, below }) {
+  // a wooden stand wearing a mail shirt and breastplate, a helm on top: two blocks tall when stacked
+  const plate = (x, y, z) => (y % 3 === 0 ? IRON : (x + y) % 2 ? IRON_L : 0x8a8a94);
+  if (above) {
+    g.box(3, 0, 4, 12, 1, 11, DARKWOOD); g.box(7, 2, 7, 8, 15, 8, WOOD_D);
+    g.box(4, 11, 5, 11, 15, 10, (x, y) => ((x + y) % 2 ? IRON : IRON_D)); // the mail skirt
+    g.box(5, 7, 7, 6, 10, 8, IRON_D); g.box(9, 7, 7, 10, 10, 8, IRON_D); // greaves hung on pegs
+  } else if (below) {
+    g.box(4, 0, 5, 11, 8, 10, plate); g.box(5, 1, 10, 10, 7, 11, (x, y) => (y === 4 ? IRON_D : IRON_L)); // breastplate
+    g.box(1, 6, 5, 3, 9, 10, IRON); g.box(12, 6, 5, 14, 9, 10, IRON); // pauldrons
+    g.box(7, 9, 7, 8, 9, 8, WOOD_D);
+    g.box(5, 10, 5, 10, 14, 10, (x, y, z) => (y === 12 && z === 10 && x > 5 && x < 10 ? IRON_D : plate(x, y, z))); // the helm, a slit for the eyes
+    g.box(7, 15, 7, 8, 15, 8, RED); // a plume stub
+  } else {
+    g.box(4, 0, 5, 11, 1, 10, DARKWOOD); g.box(7, 2, 7, 8, 4, 8, WOOD_D);
+    g.box(4, 5, 5, 11, 11, 10, plate); g.box(2, 9, 5, 3, 11, 10, IRON); g.box(12, 9, 5, 13, 11, 10, IRON);
+    g.box(6, 12, 6, 9, 15, 9, plate);
+  }
+}
+
 // id → model, and how its shape depends on its neighbours (face: turn its front to the open side; conn: join
 // up with its own kind; bed / lantern / chair / stack: special rules), and how many variants it has
 const DEFS = {};
@@ -358,6 +492,14 @@ def('BUSH', bush, { vars: 3, spin: true, tint: true });
 def('SACKS', sacks, { vars: 3, spin: true });
 def('POTS', pots, { vars: 3, spin: true });
 def('RACK', rack, { face: true, shadow: 1 });
+def('DUMMY', dummy, { face: true, stack: true, shadow: 1 });
+def('TARGET', target, { face: true, shadow: 1 });
+def('SHELF', shelf, { face: true, vars: 3, stack: true, shadow: 1 });
+def('SHELF_BARE', shelfBare, { face: true, stack: true, shadow: 1 });
+def('COUNTER', counter, { conn: true, vars: 3, shadow: 1 });
+def('STRONGBOX', strongbox, { face: true, shadow: 1 });
+def('DESK', desk, { face: true, shadow: 1 });
+def('ARMORSTAND', armorstand, { face: true, stack: true, shadow: 1 });
 
 export const PROP = new Uint8Array(256), PROP_SHADOW = new Uint8Array(256), PROP_TINT = new Uint8Array(256);
 for (const id in DEFS) { PROP[id] = 1; PROP_SHADOW[id] = DEFS[id].shadow ? 1 : 0; PROP_TINT[id] = DEFS[id].tint ? 1 : 0; }

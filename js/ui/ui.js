@@ -414,7 +414,7 @@ export class UI {
       <label>Camera sensitivity <input id="sens" type="range" min="0.4" max="2" step="0.1" value="${s.sens}"></label>
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
       <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>
-      <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed people (fine 2.4 cm voxels; off is faster on slow phones)</label>
+      <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>

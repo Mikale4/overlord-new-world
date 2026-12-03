@@ -464,12 +464,9 @@ export function buildFolk(sp, R) {
     if (sp.helm === 'mask') mask(M, r);
     if (R.halo) halo(M, r);
     if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
-    // meshes per part, in each part's own frame (re-based on its pivot)
-    const parts = {};
-    for (const name of M.order) { const P = M.parts[name]; if (P.grid.size) parts[name] = VX.meshGrid(P.grid, S, { offset: P.pivot, yaw: P.yaw, ...meshOpts() }); }
     let lowY = 99; M.parts.fArmL.grid.each((x, y, z) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; });
     let topY = 0; for (const n of ['head', 'hat']) if (M.parts[n]) M.parts[n].grid.each((x, y) => { if (y > topY) topY = y; });
-    return { parts, order: M.order.slice(), pivots: Object.fromEntries(M.order.map((n) => [n, [M.parts[n].pivot, M.parts[n].parent, M.parts[n].yaw]])), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
+    return { ...meshModel(M), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
   });
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
@@ -477,10 +474,9 @@ export function buildFolk(sp, R) {
   return { data, weapon, shield, scale: D.scale, twin: sp.weapon === 'twin', bow: sp.weapon === 'bow' };
 }
 
-// The rig, from cached geometry: groups nested like the parts, each joint at its pivot.
-export function rigFolk(built, mat) {
-  const { data } = built, frames = {}, joints = {};
-  const root = new THREE.Group();
+// Groups nested like a model's parts, each joint at its pivot, from meshed parts (data: { parts, order, pivots }).
+export function assemble(data, mat) {
+  const frames = {}, joints = {}, root = new THREE.Group();
   for (const name of data.order) {
     const frame = new THREE.Group(), joint = new THREE.Group();
     frame.add(joint);
@@ -495,6 +491,21 @@ export function rigFolk(built, mat) {
     frames[name].rotation.y = yaw - py;
     (parent ? joints[parent] : root).add(frames[name]);
   }
+  return { root, frames, joints };
+}
+// Mesh every part of a VX.Model (in its own frame, re-based on its pivot).
+export function meshModel(M) {
+  const parts = {};
+  for (const name of M.order) { const P = M.parts[name]; if (P.grid.size) parts[name] = VX.meshGrid(P.grid, S, { offset: P.pivot, yaw: P.yaw, ...meshOpts() }); }
+  return { parts, order: M.order.slice(), pivots: Object.fromEntries(M.order.map((n) => [n, [M.parts[n].pivot, M.parts[n].parent, M.parts[n].yaw]])) };
+}
+// beasts.js shares the cache and the merge setting
+export { cachedGeo, FOLK_OPTS as BEAST_OPTS };
+
+// The rig, from cached geometry: groups nested like the parts, each joint at its pivot.
+export function rigFolk(built, mat) {
+  const { data } = built;
+  const { root, frames, joints } = assemble(data, mat);
   // the hands: where the fist closes, at the bottom of each forearm
   const hand = (n) => { const g = new THREE.Group(); g.position.set(0, (data.hand - data.r.E) * S, 0.4 * S); joints['fArm' + n].add(g); return g; };
   const handR = hand('R'), handL = hand('L');

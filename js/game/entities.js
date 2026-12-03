@@ -67,7 +67,7 @@ export class Entities {
     if (e.npcId) this.npc.delete(e.npcId);
     if (e.compId) this.comp.delete(e.compId);
   }
-  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; }
+  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; }
 
   // ------------------------------------------------------------------ NPCs
   npcTarget(n, hour, day) {
@@ -105,11 +105,18 @@ export class Entities {
         }
       }
     }
-    // the nearest first, a few at a time: a detailed person takes some milliseconds to build, so a city fills in
-    // over a second or two instead of stalling one frame
+    // the nearest first, a few a frame (spawnQueued): a detailed person takes some milliseconds to build, so a city
+    // fills in over a second or two instead of stalling one frame
     want.sort((a, b) => a[0] - b[0]);
-    const budget = this.spawnAll ? want.length : 4;
-    for (const [, n, tg] of want.slice(0, budget)) {
+    this.spawnQ = want;
+  }
+  spawnQueued() {
+    const Q = this.spawnQ;
+    if (!Q || !Q.length) return;
+    let budget = Q[0][0] < 16 ? 3 : 1;
+    while (budget > 0 && Q.length) {
+      const [, n, tg] = Q.shift();
+      if (this.npc.has(n.id) || !n.alive || n.away || n.inParty || n.hiddenFromWorld) continue;
       const y = tg.y != null && !tg.loose ? tg.y : this.groundY(tg.x, tg.z, tg.y ?? heightAt(tg.x, tg.z) + 1);
       if (y == null) continue;
       const model = modelForNPC(n);
@@ -117,9 +124,8 @@ export class Entities {
       ent.tgt = tg; ent.arrived = true;
       this.npc.set(n.id, ent);
       this.settle(ent, tg);
+      budget--;
     }
-    this.spawnAll = false;
-    if (want.length > budget) this.syncT = Math.min(this.syncT, 0.1);
   }
   // Swap every model for a freshly built one (after the "detailed people" setting changes).
   rebuildModels() {
@@ -417,6 +423,7 @@ export class Entities {
       this.spawnT -= 0.6;
       if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }
     }
+    this.spawnQueued();
     for (const e of this.list) {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
       if (e.kind === 'npc') { if (dist < 64 || !e.arrived) this.updateNPC(e, dt, P); if (!e.lying && e.arrived && !e.path && !e.talking && dist < 40) moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); }

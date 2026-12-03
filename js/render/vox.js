@@ -105,6 +105,8 @@ import * as THREE from '../../../vendor/three/three.module.min.js';
   ];
   const AO = [0.55, 0.72, 0.87, 1.0];
   const NAX = FACES.map(F => F.d.findIndex(v => v !== 0)), AXES = FACES.map(F => [0, 1, 2].filter(k => F.d[k] === 0));
+  // (for each face and corner, the two edge neighbours its occlusion looks at, worked out once)
+  const AOFF = FACES.map((F, fi) => F.c.map(cr => { const a = AXES[fi], e1 = [0, 0, 0], e2 = [0, 0, 0]; e1[a[0]] = cr[a[0]] ? 1 : -1; e2[a[1]] = cr[a[1]] ? 1 : -1; return [e1, e2]; }));
 
   /* opts: { jitter, ao, offset:[x,y,z] (subtracted), yaw (the part frame's yaw: positions are turned by -yaw), solid(x,y,z) }
      FINE DETAIL: a grid may carry `tex = { test(x,y,z,v) -> n, color(px,py,pz,v) -> colour|-1 }`. A voxel that tests n > 1
@@ -153,15 +155,13 @@ import * as THREE from '../../../vendor/three/three.module.min.js';
         const nx = dx * cy + dz * sy, nz = -dx * sy + dz * cy;
         const fine = grid.tex && !g ? grid.tex.test(x, y, z, v) : 0, flat = grid.flat && grid.flat.has(v);      // (flat: colours that take no occlusion, as window panes, so they merge)
         const corners = [];
-        for (const cr of F.c) {
+        for (let ci = 0; ci < 4; ci++) {
+          const cr = F.c[ci];
           corners.push([x - 0.5 + cr[0], y - 0.5 + cr[1], z - 0.5 + cr[2]]);
           let a = 3;
           if (!g && !flat && opts.ao !== false) {
             const ox = x + dx, oy = y + dy, oz = z + dz;
-            const u = [], axes = [0, 1, 2].filter(k => F.d[k] === 0);
-            for (const k of axes) u.push(cr[k] ? 1 : -1);
-            const e = (k, sg) => { const o = [0, 0, 0]; o[axes[k]] = sg; return o; };
-            const e1 = e(0, u[0]), e2 = e(1, u[1]);
+            const [e1, e2] = AOFF[fi][ci];
             const s1 = solid(ox + e1[0], oy + e1[1], oz + e1[2]) ? 1 : 0;
             const s2 = solid(ox + e2[0], oy + e2[1], oz + e2[2]) ? 1 : 0;
             const sc = solid(ox + e1[0] + e2[0], oy + e1[1] + e2[1], oz + e1[2] + e2[2]) ? 1 : 0;
@@ -180,10 +180,10 @@ import * as THREE from '../../../vendor/three/three.module.min.js';
             if (cu[a] === cu[b] && cw[a] !== cw[b] && aos[a] !== aos[b]) canW = false;
           }
           if (canU || canW) {
-            const vv = [x, y, z], key = fi + '|' + vv[NAX[fi]] + '|' + v + '|' + j.toFixed(4) + '|' + aos.join('');
+            const vv = [x, y, z], key = fi + '|' + vv[NAX[fi]] + '|' + v + '|' + (jit ? Math.round(j * 1e4) : 1) + '|' + (aos[0] | aos[1] << 2 | aos[2] << 4 | aos[3] << 6);
             let L = pend.get(key);
             if (!L) pend.set(key, L = { fi, plane: vv[NAX[fi]], g, j, rgb, aos: aos.slice(), canU, canW, cells: new Map() });
-            L.cells.set(vv[ax[0]] + ',' + vv[ax[1]], [vv[ax[0]], vv[ax[1]]]);
+            L.cells.set((vv[ax[0]] + 1024) * 4096 + vv[ax[1]] + 1024, [vv[ax[0]], vv[ax[1]]]);
             continue;
           }
         }
@@ -203,13 +203,13 @@ import * as THREE from '../../../vendor/three/three.module.min.js';
       col.setHex(L.rgb);
       const cols = L.aos.map(a => { const k = (L.g ? 1 : F.s * AO[a]) * L.j; return [Math.min(1, col.r * k), Math.min(1, col.g * k), Math.min(1, col.b * k)]; });
       const cells = [...L.cells.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]), done = new Set();
-      const has = (u, w) => L.cells.has(u + ',' + w) && !done.has(u + ',' + w);
+      const ck = (u, w) => (u + 1024) * 4096 + w + 1024, has = (u, w) => L.cells.has(ck(u, w)) && !done.has(ck(u, w));
       for (const [u0, w0] of cells) {
-        if (done.has(u0 + ',' + w0)) continue;
+        if (done.has(ck(u0, w0))) continue;
         let u1 = u0; if (L.canU) while (has(u1 + 1, w0)) u1++;
         let w1 = w0;
         if (L.canW) for (;;) { let ok = true; for (let u = u0; u <= u1 && ok; u++) if (!has(u, w1 + 1)) ok = false; if (!ok) break; w1++; }
-        for (let w = w0; w <= w1; w++) for (let u = u0; u <= u1; u++) done.add(u + ',' + w);
+        for (let w = w0; w <= w1; w++) for (let u = u0; u <= u1; u++) done.add(ck(u, w));
         const base = B.p.length / 3;
         F.c.forEach((cr, ci) => {
           const q = [0, 0, 0];

@@ -160,7 +160,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   pointed ears, tusks, lizard snouts and tails, horns, feathered wings and halos, skeletons, insect and construct heads;
   mail, plate (pauldrons, couters, greaves, tassets), leather, furs, robes and a maid's uniform; closed helms, hoods,
   cowls, masks and crowns; capes; and weapons and shields at the same scale. They walk with knees and elbows, and
-  carry their weapons lowered until a fight. "Detailed people" in Settings switches back to the old blocky models.
+  carry their weapons lowered until a fight.
+- Animals are built at the same scale (`js/render/beasts.js`): grey, brown and dark wolves with pale bellies and
+  amber eyes; shaggy dire wolves with raised hackles; bristle-backed boars with tusks; bay, chestnut, dapple-grey and
+  black horses with blazes, socks, bridles and saddles; the soul eater's bones, tattered hide and caged soul; and the
+  Wise King of the Forest, silver-white with a serpent's scaled tail. They trot with knees and hocks that fold, open
+  their jaws to bite, and fall onto their side when they die. "Detailed models" in Settings switches people and
+  animals back to the old blocky models.
 - The world's blocks are still 1 m, but each face is painted at 1/16 m: bricks, dressed stone, cobbles, boards with
   joints and nails, roof tiles, thatch, bark and growth rings, leaves, book spines, barrel staves, window frames,
   lantern frames, furrows. Grass, reeds, flowers and wheat are cut into blades, stems and ears. The paint fades out
@@ -183,8 +189,8 @@ These are honestly missing or only partial. None of them has a button pretending
   resolved by the simulation and the timeline.
 - **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
   audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
-- **Animals and big monsters keep the old blocky models.** Wolves, boars, horses, the giant hamster, soul eaters
-  and the Katze horror were not rebuilt with the detailed builder; every humanoid was.
+- **The Katze Plains horror keeps its old blocky model.** It is the only creature not rebuilt with the detailed
+  builders; every humanoid and every animal was.
 - **The world's detail is paint, not shape.** Blocks are still 1 m cubes with fine patterns on their faces; there
   are no small props built from small voxels the way Trap Trick's garden has them.
 - **No rival guilds**, and no children after marriage.
@@ -199,7 +205,7 @@ index.html, css/game.css
 js/main.js               entry point
 js/world/                terrain generation, structures, chunked voxel storage, meshing
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
-                         people.js, folk.js), monster models, effects
+                         people.js, folk.js), animals (beasts.js), the old blocky models, effects
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view

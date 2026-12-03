@@ -2,6 +2,7 @@
 import * as THREE from '../../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, FOLK_S } from './folk.js';
+import { buildBeast } from './beasts.js';
 
 const S = 0.0625; // voxel size in metres
 const geoCache = new Map();
@@ -346,6 +347,18 @@ export function humanoid(sp) {
 
 // Four-legged creatures. type: wolf | boar | hamster | soul_eater | horse
 export function quadruped(type, o = {}) {
+  if (DETAILED && !o.color) {
+    try {
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const B = buildBeast(type, o, mat);
+      if (B) {
+        const root = new THREE.Group(); root.add(B.body);
+        root.userData.rig = B.rig; root.userData.mat = mat; root.userData.height = B.height;
+        addShadow(root, B.shadow);
+        return root;
+      }
+    } catch (e) { console.warn('detailed beast failed, using the blocky one', e); }
+  }
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
@@ -395,9 +408,10 @@ export function quadruped(type, o = {}) {
     torso.add(tail);
   }
   body.scale.setScalar((def.scale || 1) * (o.scale || 1));
-  root.userData.rig = { body, torso, head, legs, tail, kind: 'quad' };
+  const k = (def.scale || 1) * (o.scale || 1);
+  root.userData.rig = { body, torso, head, legs, tail, kind: 'quad', lieY: (def.hamster ? 11 : def.bw / 2) * S * k, lieX: (def.hamster ? 9 : def.leg + def.bh / 2) * S * k };
   root.userData.mat = mat;
-  root.userData.height = (def.leg + def.bh + 4) * S * (def.scale || 1) * (o.scale || 1);
+  root.userData.height = (def.leg + def.bh + 4) * S * k;
   addShadow(root, (def.hamster ? 1.6 : 0.6) * (def.scale || 1));
   return root;
 }
@@ -442,20 +456,36 @@ export function animate(model, dt, state, speed = 1) {
   if (u.flash > 0) { u.flash -= dt; u.mat.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) u.mat.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); }
   if (R.kind === 'static') { R.body.rotation.y = Math.sin(t * 0.3) * 0.2; return; }
   const lying = state === 'dead' || state === 'sleep';
-  const tgtRot = lying ? -Math.PI / 2 : 0;
+  const tgtRot = lying && R.kind !== 'quad' ? -Math.PI / 2 : 0;
   R.body.rotation.x += (tgtRot - R.body.rotation.x) * Math.min(1, dt * (state === 'dead' ? 6 : 3));
   R.body.position.y = lying ? (R.lieY ?? 0.15) : 0;
   if (R.kind === 'quad') {
-    const sw = state === 'walk' || state === 'run' ? Math.sin(t * (state === 'run' ? 14 : 8)) * (state === 'run' ? 0.7 : 0.45) : 0;
-    R.legs.forEach((l, i) => { l.rotation.x = (i === 0 || i === 3 ? sw : -sw); });
-    if (R.tail) R.tail.rotation.y = Math.sin(t * 3) * 0.3;
+    // trot: diagonal pairs swing together; a leg coming forward folds at the knee (or hock) to clear the ground
+    const run = state === 'run', moving = state === 'walk' || run, ph = t * (run ? 14 : 8), amp = moving ? (run ? 0.7 : 0.45) : 0;
+    const sw = Math.sin(ph) * amp, vel = Math.cos(ph);
+    R.legs.forEach((l, i) => {
+      const sg = i === 0 || i === 3 ? 1 : -1;
+      l.rotation.x = lying ? (i < 2 ? -0.5 : 0.45) : sg * sw;
+      if (R.shins?.[i]) R.shins[i].rotation.x = lying ? 0.35 : moving ? Math.max(0, -sg * vel) * (run ? 1.1 : 0.75) : 0;
+    });
     const ap = act ? act.t / act.dur : 0;
-    R.head.rotation.x = act ? -Math.sin(ap * Math.PI) * 0.6 : Math.sin(t * (state === 'ready' ? 3 : 1.5)) * 0.05;
+    if (R.tail) { R.tail.rotation.y = Math.sin(t * (state === 'ready' ? 5 : 3)) * 0.3; R.tail.rotation.x = run ? 0.3 : lying ? -0.2 : 0; }
+    R.head.rotation.x = lying ? 0.3 : act ? -Math.sin(ap * Math.PI) * 0.6 : state === 'ready' ? 0.12 + Math.sin(t * 3) * 0.05 : Math.sin(t * 1.5) * 0.05;
+    // the jaw opens to bite, and bares a little in a fight
+    if (R.jaw) R.jaw.rotation.x = act && act.type !== 'stagger' && act.type !== 'dodge' ? Math.sin(Math.min(1, ap * 1.6) * Math.PI) * 0.55 : state === 'ready' ? 0.08 : run ? 0.12 : 0;
     // pounce: rear up then drive forward; stagger: rock back
     if (act && !lying) R.body.rotation.x = act.type === 'stagger' ? Math.sin(ap * Math.PI) * 0.25 : act.type === 'dodge' ? 0 : -Math.sin(ap * Math.PI) * 0.3 + (ap < 0.3 ? Math.sin(ap / 0.3 * Math.PI) * 0.25 : 0);
+    // lying down (asleep or dead): rolled onto its side
+    if (lying) {
+      R.body.rotation.z += (Math.PI / 2 - R.body.rotation.z) * Math.min(1, dt * (state === 'dead' ? 6 : 3));
+      const f = R.body.rotation.z / (Math.PI / 2);
+      R.body.position.set((R.lieX || 0) * f, (R.lieY ?? 0.15) * f, 0);
+      return;
+    }
+    R.body.position.x = 0;
     if (act?.type === 'dodge') R.body.rotation.z = Math.sin(ap * Math.PI) * 0.35 * (act.dir || 1);
     else if (state === 'hit') R.body.rotation.z = Math.sin(t * 30) * 0.05; else R.body.rotation.z = 0;
-    if (state === 'ready' && !act) R.body.position.y = Math.sin(t * 2.6) * 0.012;
+    R.body.position.y = moving ? Math.abs(Math.sin(ph)) * (run ? 0.03 : 0.012) : state === 'ready' && !act ? Math.sin(t * 2.6) * 0.012 : 0;
     return;
   }
   const moving = state === 'walk' || state === 'run';

@@ -180,6 +180,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
+- **Witnesses have to see it.** Bystanders use the same senses as monsters and guards (below): out to 11 paces for
+  quiet crimes (theft, pickpocketing, trespass), each one rolls whether they saw it, from where they face, the
+  walls between you, the light, your stealth and whether you were running. A crime in front of someone is nearly
+  always seen; one behind their back often isn't. A fight or a killing is loud: everyone within 20 paces knows.
+  Killing someone in their sleep is quiet.
+- **Sneaking up on people.** Walk (don't run) up behind someone awake who hasn't noticed you and the prompt reads
+  "Sneak up on … (unseen)". From there you can pick their pocket with a better chance (+25%), attack from behind
+  (the fight opens as an ambush, below), speak to them, or leave them be. A failed pick makes them spin round.
 - **Guards have to notice you.** While you are wanted somewhere (a bounty there, or a monster seen in town), each
   guard notices you the way a monster group does (below), out to 14 paces, with the same meter over their head;
   when one has, they and the guards near them confront you. A guard who sees the crime, or catches your hand in
@@ -215,14 +223,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   hide theirs, "Lv ??") and a danger rating from Trivial to Hopeless. The confirmation also names any guards who
   would join in. The rating comes from fighting the battle out on paper with the real combat rules, for you and
   your companions as you are now: hit chances, damage and criticals, blocks and deflects, statuses, healing,
-  potions, mana and stamina, and when monsters flee. The bands were measured against 600 real battles fought on
-  auto-battle:
+  potions, mana and stamina, and when monsters flee. The bands were measured against about 1,000 real battles
+  fought on auto-battle, some of them ambushes:
   - Trivial: you win every time.
   - Easy: about 19 times in 20.
-  - Fair: about 4 times in 5.
-  - Hard: a little under half the time.
-  - Deadly: about 1 time in 5.
-  - Hopeless: you almost always lose.
+  - Fair: about 9 times in 10.
+  - Hard: a little over half the time.
+  - Deadly: about 1 time in 3.
+  - Hopeless: about 1 time in 10.
+
+  Under the rating, a line says why: how many rounds the fight should last, how much of your health it should
+  cost (potions drunk count as health spent), or how soon they would beat you; which of them is the biggest
+  threat; and whether catching them unaware, or being caught, is counted. Hovering the chip gives the odds. Set
+  "Before a fight, show…" to level only to hide both.
 
   Foes nothing of yours can hurt are Hopeless, and the text says so. It is an estimate of auto-battle: playing
   well yourself can beat it. "Before a fight, show…" in Settings picks level, danger or both.
@@ -245,8 +258,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   their senses. Walking up from behind, you can get within two or three paces before they turn. Hold Shift or
   press Z (the footprints button on touch) to walk. Stealth (thieves, assassins, ninjas, goblins and other sneaky
   races) shortens how far they sense and slows them further. Groups wander and stop for a few seconds between
-  walks. Walking into a group or pressing Attack (✋ / E) also starts the fight. If they hadn't noticed you, they're
-  caught unaware and your whole side acts before any of them. A group you just fled can't be restarted by bumping
+  walks. Walking into a group or pressing Attack (✋ / E) also starts the fight. If they hadn't noticed you (bar
+  under half way), they're caught unaware: your whole side acts before any of them, and each of them is **off
+  guard** until their own first turn. Blows against someone off guard land like sneak attacks: harder to dodge,
+  +25% damage, more criticals, and a thief's sneak damage. The danger rating counts this. Guards already looking
+  at you are never off guard. A group you just fled can't be restarted by bumping
   into it for 3 seconds, and it is never caught unaware.
 - **Auto-battle and the enemies think the same way.** Each option (move, act, target) is valued in hit points:
   expected damage using the real attack rules, kills, statuses priced by what they stop the target doing, heals by
@@ -290,6 +306,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Walk to where a road leaves the map (west to the Royal Capital, east to Arwintar and the Council State, south to
   the Holy City of the Theocracy) or into the mountain tunnels to the dwarves, and travel on. Choose coach or foot,
   pay fares and rations, risk an ambush on the way; the journey takes real in-game days.
+- **Road ambushes** stop you with a choice: who is waiting up ahead, the danger of standing to fight, and the
+  danger if you try to slip away and they spot you. Slipping away rolls on your Dexterity, stealth, how many
+  are with you and whether you ride a coach (5% to 90%, shown on the button). It costs six hours and trains
+  stealth; if they spot you, they strike first and your side starts off guard.
 - Each city has its own market (cheap local goods, high prices for what it lacks), an inn, rumours that follow the
   timeline, and a speciality: the Imperial Arena's five-bout ladder, the Royal Capital's court and black market, the
   Holy City's temple, the Council State's council, the quagoa in the dwarven tunnels. Some lands close their borders

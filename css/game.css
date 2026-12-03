@@ -494,6 +494,9 @@ body.film::after { content: ''; position: fixed; inset: 0; pointer-events: none;
 
 /* Before a fight: their level and the danger to your side (rpg/threat.js) */
 .threat { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: 1px; flex: none; align-items: center; }
+/* under an attack prompt: how the fight would likely go */
+.prompt .why { display: block; white-space: normal; max-width: 340px; margin: 4px auto 0; font-family: var(--ui); font-size: 11.5px; line-height: 1.35; color: var(--muted); text-align: center; }
+@media (max-width: 600px) { .prompt .why { max-width: 74vw; font-size: 11px; } }
 .opt .threat { margin-left: auto; padding-left: 6px; }
 .threat span, .opt .threat span { font-family: var(--ui); font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 4px; min-width: 0; letter-spacing: 0.02em; white-space: nowrap; }
 .tlv, .opt .threat .tlv { background: rgba(255,255,255,0.08); color: #ddd5c4; border: 1px solid rgba(255,255,255,0.16); }

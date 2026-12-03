@@ -29,3 +29,28 @@ test('without surprise the fast wolves get in before the slow cleric', () => {
   const o = order(setup(null), 4);
   assert.ok(o.indexOf('Grey Wolf') < o.indexOf('Pal'), o.join(', '));
 });
+
+test('those caught unaware are off guard until their own first turn: every blow lands like a sneak attack', () => {
+  const b = setup('ally');
+  const [me] = b.units, wolf = b.units.find((u) => u.side === 'enemy');
+  assert.ok(b.has(wolf, 'offguard'), 'the wolves are off guard');
+  assert.ok(!b.has(me, 'offguard'), 'your side is not');
+  b.unstat(me, 'hidden'); // a goblin thief starts hidden anyway: compare a blow struck face to face
+  wolf.x = 5; wolf.z = 5; wolf.fx = 0; wolf.fz = -1;
+  const off = b.forecast(me, wolf, 'attack', 5, 4);
+  b.unstat(wolf, 'offguard');
+  const on = b.forecast(me, wolf, 'attack', 5, 4);
+  assert.ok(off.chance > on.chance && off.max > on.max && off.crit > on.crit, `off guard ${JSON.stringify(off)} vs on guard ${JSON.stringify(on)}`);
+  assert.ok(off.notes.some((n) => /Off guard/.test(n)));
+  // after their own turn starts they have their wits about them
+  const b2 = setup('ally');
+  for (let i = 0; i < 6; i++) { const u = b2.next(); if (u.side === 'enemy') { assert.ok(!b2.has(u, 'offguard'), 'gone when their turn comes'); break; } u.moved = u.acted = true; b2.endTurn(u, true); }
+  // one who was already alert is not caught
+  const foes = [unitFromMonster('wolf', 'enemy', { lvl: 3 }), unitFromMonster('wolf', 'enemy', { lvl: 3 })];
+  foes[1].alert = true;
+  const b3 = new Battle({ grid: grid(), seed: 3, allies: [unitFromChar(CH.newCharacter({ name: 'Mihe', race: 'goblin', cls: 'thief' }), 'ally')], enemies: foes, inv: [], surprise: 'ally' });
+  assert.ok(b3.has(foes[0], 'offguard') && !b3.has(foes[1], 'offguard'));
+  // and caught yourself, it is your side that is off guard
+  const b4 = setup('enemy');
+  assert.ok(b4.units.filter((u) => u.side === 'ally').every((u) => b4.has(u, 'offguard')));
+});

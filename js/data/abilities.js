@@ -215,7 +215,7 @@ export const STATUS_NAMES = {
   bleed: 'Bleeding', regen: 'Regenerating', blind: 'Blinded', atk_up: 'Attack up', atk_down: 'Attack down', def_up: 'Defence up', def_down: 'Defence down',
   mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
   guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness',
-  wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered',
+  wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered', offguard: 'Off guard',
 };
 export const STATUS_HELP = {
   stun: 'loses their next turn', sleep: 'skips turns until damaged', charm: 'loses their turns until damaged', frozen: 'loses a turn', fear: 'runs away and deals 20% less damage',
@@ -224,6 +224,7 @@ export const STATUS_HELP = {
   hidden: 'cannot be targeted from range; next attack is a sneak attack', guarded: 'attacks on them hit the guardian', fortress: 'takes half damage', bless: '+10 accuracy, +10% damage',
   rage: '+50% damage, −25% defence, fearless', flameblade: 'weapon hits add fire damage', shield: 'a barrier absorbs damage', wet: 'lightning hurts more, frost freezes, fire is dulled',
   empower: 'Spell, Nature and Healing power raised',
+  offguard: 'caught unaware until their first turn: hits on them count as sneak attacks (+15 accuracy, +25% damage, +20% critical chance), and they dodge less',
 };
 
 export function abilityName(id) { return ABILITIES[id]?.name || id; }

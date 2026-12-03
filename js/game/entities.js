@@ -11,7 +11,9 @@ import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
 import { isOpaque } from '../data/blocks.js';
-import { senseRate } from '../sim/senses.js';
+import { senseRate, RUN } from '../sim/senses.js';
+// how long a quiet crime (lifting a purse, opening someone's chest) leaves you in view, in seconds
+const CRIME_SECONDS = 8;
 export const GUARD_ROLES = new Set(['guard', 'captain', 'undead_guard']);
 export const GUARD_RANGE = 14;
 
@@ -382,7 +384,29 @@ export class Entities {
   dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
 
   // A group that has not noticed you and has not just fought you: walking into it, or choosing Attack, is a surprise.
-  unaware(pack) { return pack.state === 'wander' && pack.cool <= 0; }
+  // One that has half-noticed you and turned to look is not caught unaware.
+  unaware(pack) { return pack.state === 'wander' && pack.cool <= 0 && (pack.notice || 0) < 0.5; }
+  // Whether someone who is not looking for you has not seen you either: you are behind them (more than a quarter
+  // turn from where they face), not running, and they are not a guard who has half-noticed you. Coming up on
+  // someone like this (game.interact) lets you pick their pocket or strike before they know you are there.
+  unseenBy(e, P) {
+    if (!e || e.kind !== 'npc' || e.state === 'sleep' || e.talking || e.flee || (e.notice || 0) >= 0.5) return false;
+    if ((this.pSpeed || 0) > RUN) return false;
+    const p = e.body.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
+    return d > 0.05 && (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / d < -0.2;
+  }
+  // Whether e sees a crime you commit at P. Quiet crimes (theft, trespass, a killing in someone's sleep) take a
+  // few seconds, and are noticed the way you are (sim/senses.js): someone facing you close by almost surely sees,
+  // someone with their back to you, or in the dark, or watching a stealthy thief, may well not. Violence is loud:
+  // anyone who could see it does.
+  seesCrime(e, P, range, loud) { return Math.random() < this.crimeSeenChance(e, P, range, loud); }
+  crimeSeenChance(e, P, range, loud) {
+    if (loud) return 1;
+    const p = e.body.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
+    const fwd = d > 0.01 ? (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / d : 1;
+    const rate = senseRate({ d, range, fwd, sees: true, ...this.senseCtx(), move: 1 }) * (this.g.stealthMul?.() || 1);
+    return 1 - Math.exp(-rate * CRIME_SECONDS);
+  }
   // How far a group's senses reach: shorter at night, and shorter still for a stealthy character.
   aggroOf(pack) { return (pack.aggro || (isNight(hourOf(this.g.S.t)) ? 10 : 13)) * (this.g.stealthMul?.() || 1); }
   // What you are like to notice right now: how fast you move, the dark, your light, the rain (sim/senses.js).

@@ -106,11 +106,17 @@ export class Battle {
     this.opening();
   }
   // Effects of the starting positions: rain and water soak, ambushers begin hidden, and a side that struck
-  // before the other knew it was there gets a full round before anyone on the other side moves.
+  // before the other knew it was there gets a full round before anyone on the other side moves. Those it caught
+  // are off guard until their own first turn: every blow against them lands like a sneak attack, and they can
+  // barely dodge (u.alert: one who had already half-noticed you is not caught).
   opening() {
     if (this.surprise) {
       for (const u of this.units) u.ct = u.side === this.surprise ? 100 + this.speedOf(u) / 100 : 0; // one free round, fastest first
       for (const u of this.units) if (u.side === this.surprise) this.emit({ type: 'callout', uid: u.uid, label: 'Surprise!' });
+      for (const u of this.units) if (u.side !== this.surprise && u.side !== 'neutral' && !u.alert) {
+        u.statuses.push({ id: 'offguard', turns: 99 });
+        this.emit({ type: 'status', uid: u.uid, status: 'offguard', text: `${u.name} is caught off guard.` });
+      }
     }
     for (const u of this.units) {
       if ((this.rain || this.grid.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
@@ -291,6 +297,7 @@ export class Battle {
 
   startTurn(u) {
     u.reacted = false; u.extraMove = 0;
+    u.statuses = u.statuses.filter((s) => s.id !== 'offguard'); // they have their wits about them now
     if (u.fury) u.fury = Math.max(0, u.fury - 12);
     this.tickGround();
     if (this.rain && !u.flying) this.soak(u, true);
@@ -769,13 +776,14 @@ export class Battle {
   attackCalc(u, t, ab, sneak) {
     const physical = ab.kind === 'melee' || ab.kind === 'ranged';
     let acc = u.s.acc + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0);
-    const eva = t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0);
+    const offguard = this.has(t, 'offguard');
+    const eva = t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0);
     // flanking
     const fromX = Math.sign(u.x - t.x), fromZ = Math.sign(u.z - t.z);
     const dot = fromX * t.fx + fromZ * t.fz;
     let flank = 0;
     if (physical && cheb(u.x, u.z, t.x, t.z) <= 1) flank = dot > 0 ? 0 : dot === 0 ? 1 : 2;
-    if (sneak) flank = 2;
+    if (sneak || offguard) flank = 2;
     if (flank === 2) acc += 15;
     const dh = this.h(u.x, u.z) - this.h(t.x, t.z);
     if (dh >= 2) acc += 5;
@@ -820,7 +828,7 @@ export class Battle {
     if (focus) mult += 0.2;
     if (this.has(t, 'frozen') && dtype === 'blunt') mult += 0.3;
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
-    const critChance = physical || ab.critBonus ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) : 0;
+    const critChance = physical || ab.critBonus ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) : 0;
     return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus };
   }
   attackRoll(u, t, ab, sneak) {
@@ -858,6 +866,7 @@ export class Battle {
       if (this.has(t, 'wet') && c.dtype === 'cold') notes.push('Soaked: will freeze');
       if (this.has(t, 'fortress')) k *= 0.5;
       if (sneak) notes.push('Sneak attack');
+      else if (this.has(t, 'offguard')) notes.push('Off guard: like a sneak attack');
       else if (c.flank === 2) notes.push('From behind +25%');
       else if (c.flank === 1) notes.push('Flank +10%');
       if (c.highground) notes.push('High ground +15%');

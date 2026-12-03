@@ -7,6 +7,7 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 
 const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
+const { Entities } = await import('../js/game/entities.js');
 const CH = await import('../js/rpg/character.js');
 const { DAY, HOUR } = await import('../js/sim/time.js');
 const { PERSONAL } = await import('../js/sim/quests.js');
@@ -109,12 +110,30 @@ test('crime: witnessed theft creates a bounty and memories', () => {
   const g = makeGame();
   const victim = g.S.npcs.smith_er;
   g.entities.witnesses = () => [{ npcId: 'general_er' }];
+  g.entities.seesCrime = () => true;
   assert.equal(g.crime('theft', 'erantel', victim, 'stole a sword', 40), true);
   assert.equal(g.S.bounty.erantel, 40);
   assert.ok(g.S.npcs.general_er.mem.length > 0);
   assert.ok(g.S.player.karma < 0);
   g.jail(1, 'erantel');
   assert.equal(g.S.bounty.erantel, 0);
+});
+
+test('crime: who sees a quiet crime depends on where they look, how near, the dark and your stealth', () => {
+  const g = makeGame();
+  const P = { x: 0, y: 30, z: 0 };
+  const at = (x, z, yaw) => ({ body: { pos: { x, y: 30, z } }, yaw });
+  const E = new Entities(g);
+  const front = E.crimeSeenChance(at(0, 2, Math.PI), P, 11, false); // two paces off, facing you
+  const back = E.crimeSeenChance(at(0, 6, 0), P, 11, false); // six paces off, back to you
+  assert.ok(front > 0.98, 'someone close and facing you sees it: ' + front.toFixed(3));
+  assert.ok(back < 0.4, 'someone further off with their back turned may well not: ' + back.toFixed(3));
+  assert.equal(E.crimeSeenChance(at(0, 6, 0), P, 20, true), 1, 'violence is seen by anyone who could see it');
+  const side = (night) => { g.S.t = Math.floor(g.S.t / 86400) * 86400 + (night ? 23 : 12) * 3600; return E.crimeSeenChance(at(5, 0, 0), P, 11, false); };
+  assert.ok(side(true) < side(false), 'the dark hides you');
+  const plain = E.crimeSeenChance(at(5, 0, 0), P, 11, false);
+  g.S.player.classes.thief = 1;
+  assert.ok(E.crimeSeenChance(at(5, 0, 0), P, 11, false) < plain, 'a thief is harder to catch');
 });
 
 test('property, guild founding and a custom guild NPC', () => {

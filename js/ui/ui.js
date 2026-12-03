@@ -293,8 +293,10 @@ export class UI {
   updatePrompt(t) {
     const text = typeof t === 'string' ? t : t?.label;
     if (text && !this.modalOpen()) {
-      const th = t?.threat, key = `${text}|${th ? th.lvl + th.danger.id : ''}|${this.g.settings.threatInfo}`;
-      if (key !== this.promptKey) { this.promptKey = key; this.promptEl.innerHTML = `${this.g.input.touch ? '' : '<kbd>E</kbd> '}${esc(text)}${th ? this.threatChip(th) : ''}`; }
+      const th = t?.threat, key = `${text}|${th ? th.lvl + th.danger.id + th.why : ''}|${this.g.settings.threatInfo}`;
+      // and under it, how the fight would likely go (rpg/threat.js explain)
+      const why = th?.why && (this.g.settings.threatInfo || 'both') !== 'level' ? `<span class="why">${esc(th.why)}</span>` : '';
+      if (key !== this.promptKey) { this.promptKey = key; this.promptEl.innerHTML = `${this.g.input.touch ? '' : '<kbd>E</kbd> '}${esc(text)}${th ? this.threatChip(th) : ''}${why}`; }
       this.promptEl.classList.remove('hidden');
     } else { this.promptEl.classList.add('hidden'); this.promptKey = null; }
     if (this.useBtn) this.useBtn.classList.toggle('lit', !!text);
@@ -303,7 +305,7 @@ export class UI {
   threatChip(th) {
     if (!th) return '';
     const m = this.g.settings.threatInfo || 'both';
-    return `<span class="threat">${m !== 'danger' ? `<span class="tlv">${esc(th.lvl)}</span>` : ''}${m !== 'level' ? `<span class="tdg dg-${th.danger.id}" title="${esc(th.danger.odds)}">${th.danger.name}</span>` : ''}</span>`;
+    return `<span class="threat">${m !== 'danger' ? `<span class="tlv">${esc(th.lvl)}</span>` : ''}${m !== 'level' ? `<span class="tdg dg-${th.danger.id}" title="${esc(`In fights like this, ${th.danger.odds}.${th.why ? ' ' + th.why : ''}`)}">${th.danger.name}</span>` : ''}</span>`;
   }
   renderHUD() {
     const g = this.g, S = g.S;

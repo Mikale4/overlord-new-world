@@ -26,6 +26,7 @@ export const PROPERTIES = {
 export function buildDialogue(g, kind, ctx) {
   if (kind === 'npc') return npcRoot(g, ctx.npc, ctx.ent);
   if (kind === 'sleeping') return sleeping(g, ctx.npc, ctx.ent);
+  if (kind === 'unseen') return unseen(g, ctx.npc, ctx.ent);
   if (kind === 'companion') return companion(g, ctx.id);
   if (kind === 'altar') return altar(g);
   if (kind === 'guard_confront') return guardConfront(g, ctx);
@@ -518,24 +519,26 @@ function collectDebt(g, n, ent, q) {
   };
 }
 
-function pickChance(g, n, asleep) {
+// unseen: you came up behind them and they don't know you are there (entities.unseenBy)
+function pickChance(g, n, asleep, unseen = false) {
   const c = pc(g), A = CH.effAttrs(c);
   let p = 0.25 + (A.dex - 10) * 0.04 + (c.skills.stealth || 0) / 200 + ((c.classes.thief || 0) + (c.classes.assassin || 0) + (c.classes.ninja || 0)) * 0.04;
   if (asleep) p += 0.3;
+  else if (unseen) p += 0.25;
   if (['guard', 'captain', 'adventurer'].includes(n.role)) p -= 0.15;
   return clamp(p, 0.05, 0.95);
 }
-function pickpocket(g, n, ent, asleep) {
+function pickpocket(g, n, ent, asleep, unseen = false) {
   const S = g.S;
   CH.raiseSkill(pc(g), 'stealth', 2);
-  if (roll(pickChance(g, n, asleep))) {
+  if (roll(pickChance(g, n, asleep, unseen))) {
     const take = Math.max(1, Math.floor((n.gold || 20) * (0.2 + Math.random() * 0.3)));
     n.gold = Math.max(0, (n.gold || 20) - take);
     S.coin += take;
     CH.addKarma(pc(g), -4); CH.addDeed(pc(g), 'thefts', 1);
     return { who: n.name, text: `You lift ${fmtCoins(take)} without them noticing.`, opts: [bye('Walk away casually')] };
   }
-  if (ent) ent.talking = false;
+  if (ent) { ent.talking = false; if (unseen) ent.yaw = Math.atan2(g.player.body.pos.x - ent.body.pos.x, g.player.body.pos.z - ent.body.pos.z); } // they spin round
   const woke = !asleep || roll(0.5); // they felt your hand: now they know your face
   g.crime('theft', n.place, n, 'tried to pick their pocket', 40, { victimSaw: woke });
   return { who: n.name, text: !asleep ? '"Hey! Thief! THIEF!"' : woke ? `${n.name} wakes and grabs at your wrist. "Thief! THIEF!"` : `${n.name} stirs and mutters in their sleep. You freeze, then back away with nothing.`, opts: [bye(woke ? 'Run' : 'Leave')] };
@@ -561,6 +564,23 @@ export function npcEnemy(n) {
   if (!['ainz', 'shalltear', 'gazef', 'death_knight', 'guard', 'mercenary'].includes(mid)) { u.s.dmg = [1 + lvl, 3 + lvl * 1.5]; }
   return u;
 }
+// Coming up behind someone who hasn't seen you: lift their purse with a better chance, or strike first while they
+// are off guard (an ambush: combat.js), or speak and let them turn round.
+function unseen(g, n, ent) {
+  const foes = npcFightEnemies(g, [n]), th = g.threat(foes, [], { surprise: true });
+  return {
+    who: n.name, sub: 'Has not seen you', text: `${n.name} has their back to you and hasn't noticed you.`,
+    opts: [
+      { label: `Pick their pocket (${Math.round(pickChance(g, n, false, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, false, true) },
+      { label: 'Attack from behind', threat: th, fn: () => ({
+        who: n.name, text: `Strike ${n.name} before they know you are there? This is a crime, and people will remember it.\n\n${sizeUp(g, foes, th)}`,
+        opts: [{ label: 'Yes, strike', threat: th, fn: () => { startNPCFight(g, [n], n.place, 'attacked', { surprise: true }); return null; } }, { label: 'No', fn: () => unseen(g, n, ent) }],
+      }) },
+      { label: 'Speak to them', fn: () => { g.talkTo(n, ent); return null; } },
+      bye('Leave them be'),
+    ],
+  };
+}
 function attackOpt(g, n, ent) {
   const foes = npcFightEnemies(g, [n]), th = g.threat(foes);
   return { label: 'Attack', threat: th, fn: () => ({
@@ -568,12 +588,13 @@ function attackOpt(g, n, ent) {
     opts: [{ label: 'Yes, attack', threat: th, fn: () => { startNPCFight(g, [n], n.place, 'attacked'); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
   }) };
 }
-// Who would fight you if you started on these people: them, and up to three guards awake within 22 paces.
+// Who would fight you if you started on these people: them, and up to three guards awake within 22 paces. A guard
+// who had already half-noticed you is alert: an ambush does not catch them off guard.
 export function npcFightEnemies(g, targets) {
   const S = g.S, pos = g.player.body.pos;
   const enemies = targets.map(npcEnemy);
   const extra = g.entities.list.filter((e) => e.kind === 'npc' && e.state !== 'sleep' && ['guard', 'captain', 'undead_guard'].includes(S.npcs[e.npcId]?.role) && !targets.some((t) => t.id === e.npcId) && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < 22).slice(0, 3);
-  for (const e of extra) enemies.push(npcEnemy(S.npcs[e.npcId]));
+  for (const e of extra) { const u = npcEnemy(S.npcs[e.npcId]); if ((e.notice || 0) >= 0.5) u.alert = true; enemies.push(u); }
   return enemies;
 }
 // What you can tell before you start: their levels, who else would join in, and the danger to your side.
@@ -584,10 +605,12 @@ function sizeUp(g, foes, th, lead = 1) {
     const more = foes.slice(lead);
     if (more.length) out.push(`${more.length === 1 ? `${more[0].name} is` : `${more.length} more guards are`} near enough to join in (${TH.groupLevelText(more)}).`);
   }
-  if (m !== 'level' && th) out.push(`Danger to you${g.S.party.length ? ' and your companions' : ''}: ${th.danger.name}. In fights like this, ${th.danger.odds}.${th.cantHurt ? ' Nothing your side has can hurt them.' : ''}`);
+  if (m !== 'level' && th) out.push(`Danger to you${g.S.party.length ? ' and your companions' : ''}: ${th.danger.name}. In fights like this, ${th.danger.odds}. ${th.why}`);
   return out.join(' ');
 }
-export function startNPCFight(g, targets, place, verb) {
+// o.surprise: you struck before they knew you were there (an ambush: your side gets a free round, and they are
+// off guard until their first turn)
+export function startNPCFight(g, targets, place, verb, o = {}) {
   const S = g.S;
   g.endTalk();
   const enemies = npcFightEnemies(g, targets);
@@ -595,7 +618,8 @@ export function startNPCFight(g, targets, place, verb) {
   if (verb) for (const t of victims) g.crime('assault', place, t, `${verb} ${t.name}`, 60);
   const heroes = enemies.some((u) => ['ainz', 'shalltear', 'gazef', 'death_knight'].includes(u.mid));
   g.startBattle({
-    enemies, title: enemies.length > 1 ? `${enemies[0].name} and others` : enemies[0].name, canFlee: !heroes,
+    enemies, title: (enemies.length > 1 ? `${enemies[0].name} and others` : enemies[0].name) + (o.surprise ? ' (caught unaware)' : ''), canFlee: !heroes,
+    surprise: o.surprise ? 'ally' : null,
     meta: { lethal: heroes, npcFight: true },
     onEnd: (res, battle) => {
       for (const u of battle.units) {
@@ -632,7 +656,7 @@ function sleeping(g, n, ent) {
         opts: [{ label: 'Do it', fn: () => {
           g.npcDie(n.id, `Murdered in their sleep by ${g.S.player.name}`);
           CH.addKarma(pc(g), -80); CH.addDeed(pc(g), 'murders', 1);
-          const seen = g.crime('murder', n.place, null, `murdered ${n.name} in their sleep`, 500);
+          const seen = g.crime('murder', n.place, null, `murdered ${n.name} in their sleep`, 500, { quiet: true });
           g.chronicle(`${n.name} was found murdered in bed${seen ? `; witnesses name ${g.S.player.name}` : '. No one saw the killer'}.`, n.place, { seen: true });
           if (!n.city) g.rumor('murder_' + n.id, `${n.name} was murdered in bed${seen ? ` by a stranger called ${g.S.player.name}` : ''}.`, n.place in g.S.markets ? n.place : 'erantel');
           return null;

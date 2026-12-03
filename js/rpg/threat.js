@@ -11,17 +11,19 @@ import { Battle } from './combat.js';
 import { ABILITIES } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { racialLevel, jobLevel } from './character.js';
+import { MONSTERS } from '../data/monsters.js';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // The ratings, from the edge of the paper fight. odds: how often your side won fights in that band when they
-// were fought out by the combat engine on auto (600 random fights: parties of 1 to 4, levels 1 to 20, hurt
+// were fought out by the combat engine on auto (about 1,000 random fights, some of them ambushes: parties of 1 to 4, levels 1 to 20, hurt
 // and unhurt, against every kind of monster). You may do better playing your side yourself.
 export const DANGER = [
   { id: 'trivial', name: 'Trivial', min: 0.8, odds: 'you win every time' },
   { id: 'easy', name: 'Easy', min: 0.6, odds: 'you win about 19 times in 20' },
-  { id: 'fair', name: 'Fair', min: 0.1, odds: 'you win about 4 times in 5' },
-  { id: 'hard', name: 'Hard', min: -0.25, odds: 'you win a little under half the time' },
-  { id: 'deadly', name: 'Deadly', min: -0.6, odds: 'you win about 1 time in 5' },
-  { id: 'hopeless', name: 'Hopeless', min: -Infinity, odds: 'you almost always lose' },
+  { id: 'fair', name: 'Fair', min: 0.1, odds: 'you win about 9 times in 10' },
+  { id: 'hard', name: 'Hard', min: -0.25, odds: 'you win a little over half the time' },
+  { id: 'deadly', name: 'Deadly', min: -0.6, odds: 'you win about 1 time in 3' },
+  { id: 'hopeless', name: 'Hopeless', min: -Infinity, odds: 'you win about 1 time in 10' },
 ];
 export const dangerOf = (edge) => DANGER.find((d) => edge >= d.min);
 
@@ -103,21 +105,28 @@ function healing(b, u, L) {
 const spd = (u) => Math.max(3, u.s.speed || 10) / 100; // turns per round of the charge clock
 
 // The paper fight. allies, enemies: battle units (combat.js); inv: the potions your side can drink.
-export function paperFight(allies, enemies, inv = []) {
+// o.surprise: you caught them unaware, so your side opens with a free round against foes off guard;
+// o.caught: they caught you, the other way round.
+export function paperFight(allies, enemies, inv = [], o = {}) {
   const b = B();
   allies = allies.filter((u) => u.alive !== false && u.hp > 0); enemies = enemies.filter((u) => u.alive !== false && u.hp > 0);
-  if (!enemies.length) return { edge: 1, win: true, rounds: 0 };
-  if (!allies.length) return { edge: -1, win: false, rounds: 0 };
+  if (!enemies.length) return { edge: 1, win: true, rounds: 0, turns: 0, hpLeft: 1, foeLeft: 0, main: -1 };
+  if (!allies.length) return { edge: -1, win: false, rounds: 0, turns: 0, hpLeft: 0, foeLeft: 1, main: -1 };
   let L = 5, res = null;
   for (let pass = 0; pass < 2; pass++) {
-    res = fight(b, allies, enemies, inv, L);
+    res = fight(b, allies, enemies, inv, L, o);
     L = Math.max(2, Math.min(12, Math.round(res.rounds * 1.0)));
   }
   return res;
 }
-function fight(b, A, E, inv, L) {
+// u's damage per turn against each foe while they are off guard (combat.js: as if every blow were a sneak attack)
+function offGuard(b, u, foes, L) {
+  for (const t of foes) t.statuses = [...(t.statuses || []), { id: 'offguard', turns: 99 }];
+  try { return foes.map((t) => sustained(b, u, t, foes.length, L)); } finally { for (const t of foes) t.statuses = t.statuses.filter((s) => s.id !== 'offguard'); }
+}
+function fight(b, A, E, inv, L, o = {}) {
   const mk = (us, foes, many) => us.map((u) => ({
-    u, hp: u.hp, max: u.maxHp, sp: spd(u), melee: !u.s.ranged, heal: healing(b, u, L),
+    u, hp: u.hp, max: u.maxHp, sp: spd(u), melee: !u.s.ranged, heal: healing(b, u, L), dealt: 0,
     dpt: foes.map((t) => sustained(b, u, t, foes.length, L)),
     // what each foe's counter-attacks cost this unit when it strikes them in melee
     ctr: foes.map((t) => (!u.s.ranged && !t.s.ranged && t.s.counter ? t.s.counter * evOf(b, t, u, 'attack') : 0)),
@@ -133,7 +142,7 @@ function fight(b, A, E, inv, L) {
   const start = (s) => s.reduce((t, x) => t + x.hp, 0);
   const a0 = start(a), e0 = start(e);
   const dt = 0.2;
-  let t = 0, busyA = 0, busyE = 0;
+  let t = 0, busyA = 0, busyE = 0, used = 0; // used: health drunk from potions
   const pick = (foes, side) => { // the foe this side can bring down soonest
     let best = null, bt = Infinity;
     for (let j = 0; j < foes.length; j++) {
@@ -146,10 +155,22 @@ function fight(b, A, E, inv, L) {
     return best;
   };
   let ta = pick(e, a), te = pick(a, e);
+  // an ambush: each on the side that struck first gets one turn before any of the other side moves, with every
+  // blow landing like a sneak attack
+  if (o.surprise) {
+    const off = A.map((u) => offGuard(b, u, E, L));
+    for (let i = 0; i < a.length && ta != null; i++) { e[ta].hp -= off[i][ta]; if (e[ta].hp <= 0) ta = pick(e, a); }
+    for (const x of e) if (x.out && x.hp > 0 && x.hp < x.out) x.hp = 0;
+    if (ta != null && e[ta].hp <= 0) ta = pick(e, a);
+  } else if (o.caught) {
+    const off = E.map((u) => offGuard(b, u, A, L));
+    for (let i = 0; i < e.length && te != null; i++) { const h = off[i][te]; a[te].hp -= h; e[i].dealt += h; if (a[te].hp <= 0) te = pick(a, e); }
+  }
   for (; t < 60; t += dt) {
     if (ta == null || te == null) break;
     const hitA = a.reduce((s, x) => s + (x.hp > 0 && (!x.melee || t >= 0.6) ? x.dpt[ta] * x.sp * (1 - (x.heal > 0 ? busyA : 0)) : 0), 0) * dt;
-    const hitE = e.reduce((s, x) => s + (x.hp > 0 && (!x.melee || t >= 0.6) ? x.dpt[te] * x.sp * (1 - (x.heal > 0 ? busyE : 0)) : 0), 0) * dt;
+    let hitE = 0;
+    for (const x of e) if (x.hp > 0 && (!x.melee || t >= 0.6)) { const h = x.dpt[te] * x.sp * (1 - (x.heal > 0 ? busyE : 0)) * dt; hitE += h; x.dealt += h; }
     e[ta].hp -= hitA; a[te].hp -= hitE;
     for (const [side, j] of [[a, ta], [e, te]]) for (const x of side) {
       if (x.hp <= 0 || (x.melee && t < 0.6)) continue;
@@ -164,25 +185,50 @@ function fight(b, A, E, inv, L) {
       for (const x of side) if (x.hp > 0 && x.u.s.regen) x.hp = Math.min(x.max, x.hp + x.max * x.u.s.regen * x.sp * dt);
     }
     const low = a[te];
-    if (pool.length && low.hp > 0 && low.hp < low.max * 0.35 && low.healable) low.hp = Math.min(low.max, low.hp + pool.shift());
+    if (pool.length && low.hp > 0 && low.hp < low.max * 0.35 && low.healable) { const h = Math.min(low.max - low.hp, pool.shift()); low.hp += h; used += h; }
     if (e[ta].hp <= 0) ta = pick(e, a);
     if (a[te].hp <= 0) te = pick(a, e);
   }
   const left = (s) => s.reduce((t2, x) => t2 + Math.max(0, x.hp), 0);
-  const aL = left(a), eL = left(e);
+  // the potions drunk were health the fight cost you too: count it against what is left, so a fight that goes
+  // worse (and makes you drink) never reads better than one that does not
+  const aL = left(a), eL = left(e), aN = aL - used;
   const rounds = t;
-  if (eL <= 0 && aL > 0) return { edge: Math.min(1, aL / a0), win: true, rounds };
-  if (aL <= 0) return { edge: -eL / e0, win: false, rounds };
+  // what you can be told about it: about how many turns each would get, how much of each side is left, and which
+  // of them would do your side the most harm
+  const all = [...a, ...e], turns = t * all.reduce((s, x) => s + x.sp, 0) / all.length;
+  let main = 0;
+  for (let j = 1; j < e.length; j++) if (e[j].dealt > e[main].dealt || (e[main].dealt === 0 && Math.max(...e[j].dpt) > Math.max(...e[main].dpt))) main = j;
+  const m = E[main], named = m && (m.npcRec || m.kind === 'char' || MONSTERS[m.mid]?.unique);
+  const more = { turns, hpLeft: clamp(aN / a0, 0, 1), foeLeft: eL / e0, main, mainName: m ? (named ? m.name : 'the ' + m.name) : null, potions: used };
+  if (eL <= 0 && aL > 0) return { edge: clamp(aN / a0, -1, 1), win: true, rounds, ...more };
+  if (aL <= 0) return { edge: -eL / e0, win: false, rounds, ...more };
   // neither side could finish the other (or both fell at once): the one that lost less is ahead
-  return { edge: (aL / a0 - eL / e0) / 2, win: aL / a0 >= eL / e0, rounds, stalemate: true };
+  return { edge: (aN / a0 - eL / e0) / 2, win: aN / a0 >= eL / e0, rounds, stalemate: true, ...more };
 }
 
-// The whole reading: the edge, the rating, and whether your side can hurt them at all.
-export function assess(allies, enemies, inv = []) {
-  const r = paperFight(allies, enemies, inv);
+// The whole reading: the edge, the rating, whether your side can hurt them at all, and why (o.surprise: you
+// would catch them unaware).
+export function assess(allies, enemies, inv = [], o = {}) {
+  const r = paperFight(allies, enemies, inv, o);
   const cantHurt = enemies.length && allies.every((u) => enemies.every((t) => sustained(B(), u, t, enemies.length, 4) <= 0));
   const d = cantHurt ? DANGER[DANGER.length - 1] : dangerOf(r.edge);
-  return { ...r, danger: d, cantHurt };
+  return { ...r, danger: d, cantHurt, why: explain(r, d, cantHurt, enemies, o) };
+}
+// One or two sentences on how the fight would likely go, from the paper fight, in the words of its rating.
+export function explain(r, d, cantHurt, enemies, o = {}) {
+  if (cantHurt) return 'Nothing your side has can hurt them.';
+  const n = Math.max(1, Math.round(r.turns || 1)), rounds = `${n} round${n === 1 ? '' : 's'}`, pct = (v) => Math.round(v * 100);
+  let s;
+  if (d.id === 'trivial' || d.id === 'easy') s = r.hpLeft >= 0.97 ? `Likely over in about ${rounds}, without a scratch.` : `Likely over in about ${rounds}, with about ${pct(r.hpLeft)}% of your health left.`;
+  else if (d.id === 'fair') s = `Likely a win in about ${rounds}, at the cost of about ${100 - pct(r.hpLeft)}% of your health.`;
+  else if (d.id === 'hard') s = r.stalemate ? 'A long, close fight.' : `Close: about ${rounds}, and either side could fall.`;
+  else s = r.win ? `Even a win would leave you with almost nothing.` : `They would likely beat you within about ${rounds}${r.foeLeft < 0.85 ? `, with about ${100 - pct(r.foeLeft)}% of their strength spent` : ''}.`;
+  const names = new Set(enemies.map((u) => u.name));
+  if (names.size > 1 && r.mainName) s += ` The biggest threat is ${r.mainName}.`;
+  if (o.surprise) s += ' Catching them unaware is counted.';
+  if (o.caught) s += ' This is if they catch you unawares.';
+  return s;
 }
 
 // ------------------------------------------------------------------ levels

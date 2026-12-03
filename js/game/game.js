@@ -747,10 +747,11 @@ export class Game {
     return this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx, uid: c.isPlayer ? 'player' : c.id })));
   }
   // Sizing up a fight before you pick it (rpg/threat.js): their level, and the danger to you and your companions.
-  threat(enemies, extraAllies = []) {
+  // o.surprise: you would catch them unaware (an ambush)
+  threat(enemies, extraAllies = [], o = {}) {
     if (!enemies?.length) return null;
-    const r = TH.assess([...this.battleAllies(), ...extraAllies], enemies, this.S.inv);
-    return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, lvl: TH.groupLevelText(enemies), long: enemies.length === 1 ? TH.levelText(enemies[0], true) : null, n: enemies.length };
+    const r = TH.assess([...this.battleAllies(), ...extraAllies], enemies, this.S.inv, o);
+    return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, why: r.why, lvl: TH.groupLevelText(enemies), long: enemies.length === 1 ? TH.levelText(enemies[0], true) : null, n: enemies.length };
   }
   // The same, as words: "Lv 9 · Deadly", following the setting for what attack prompts show.
   threatText(th) {
@@ -758,12 +759,13 @@ export class Game {
     const m = this.settings.threatInfo || 'both';
     return [m !== 'danger' && th.lvl, m !== 'level' && th.danger.name].filter(Boolean).join(' · ');
   }
-  // A monster group's reading, kept for a second (the prompt asks every frame).
+  // A monster group's reading, kept for a second (the prompt asks every frame), counting the ambush if they
+  // have not noticed you.
   packThreat(pack) {
-    const now = performance.now();
-    if (!pack.threat || now - pack.threatAt > 1000) {
-      pack.threat = this.threat(pack.members.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl })));
-      pack.threatAt = now;
+    const now = performance.now(), surprise = this.entities.unaware(pack);
+    if (!pack.threat || now - pack.threatAt > 1000 || pack.threatSurprise !== surprise) {
+      pack.threat = this.threat(pack.members.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl })), [], { surprise });
+      pack.threatAt = now; pack.threatSurprise = surprise;
     }
     return pack.threat;
   }
@@ -979,7 +981,10 @@ export class Game {
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       const n = this.S.npcs[e.npcId];
       if (!n) return null;
-      return { label: e.state === 'sleep' ? `${n.name} (asleep)` : `Talk to ${n.name}`, ent: e };
+      if (e.state === 'sleep') return { label: `${n.name} (asleep)`, ent: e };
+      // behind them, quietly: they don't know you are there
+      if (this.entities.unseenBy(e, pos)) return { label: `Sneak up on ${n.name} (unseen)`, ent: e, unseen: true };
+      return { label: `Talk to ${n.name}`, ent: e };
     }
     // blocks in front of the player
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
@@ -1021,6 +1026,7 @@ export class Game {
       const n = this.S.npcs[t.ent.npcId];
       if (t.ent.state === 'sleep') { this.ui.openDialogue(this.dialogueFor('sleeping', { npc: n, ent: t.ent })); return; }
       if (t.ent.flee) { this.ui.toast(`${n.name} backs away from you in terror.`); return; }
+      if (t.unseen) { this.talkingEnt = null; this.ui.openDialogue(this.dialogueFor('unseen', { npc: n, ent: t.ent })); return; }
       this.talkTo(n, t.ent);
       return;
     }
@@ -1145,10 +1151,13 @@ export class Game {
   // ------------------------------------------------------------------ crime & law
   // Returns true if witnessed.
   // o.victimSaw: the victim caught you in the act and raised the cry, so it counts as witnessed even with nobody else about.
+  // o.quiet: a killing nobody could hear (in someone's sleep). Quiet crimes are seen only by those who notice
+  // them happen (entities.seesCrime: who faces you, how near, the dark, your stealth); violence by anyone in sight.
   crime(kind, place, victim, desc, bountyAmt, o = {}) {
     const S = this.S;
     const pos = this.player.body.pos;
-    const w = this.entities.witnesses(pos.x, pos.y, pos.z, kind === 'murder' || kind === 'assault' ? 20 : 11, victim?.id).filter((e) => !S.npcs[e.npcId]?.inParty);
+    const loud = (kind === 'murder' || kind === 'assault') && !o.quiet, r = loud ? 20 : 11;
+    const w = this.entities.witnesses(pos.x, pos.y, pos.z, r, victim?.id).filter((e) => !S.npcs[e.npcId]?.inParty && this.entities.seesCrime(e, pos, r, loud));
     CH.addKarma(S.player, kind === 'murder' ? -60 : kind === 'assault' ? -15 : -5);
     S.stats.crimes++;
     const caught = !!(o.victimSaw && victim?.alive);
@@ -1416,8 +1425,31 @@ export class Game {
     const A = TR.ambushParty(region, lvl, () => r.float(0, 1));
     this.mode = 'explore';
     this.journal(`On the road ${home ? 'home' : 'to ' + REGIONS[region].name}: ${A.title}!`, true);
-    this.startBattle({ enemies: A.members.map(([m, l]) => unitFromMonster(m, 'enemy', { lvl: l })), title: A.title, onEnd: (res) => { if (res.state !== 'defeat') setTimeout(finish, 0); } });
+    // You see them before they close in: stand and fight, or try to get away unseen. If they spot you trying,
+    // they fall on you first (an ambush the other way: your side starts off guard).
+    const foes = () => A.members.map(([m, l]) => unitFromMonster(m, 'enemy', { lvl: l }));
+    const fight = (caught) => this.startBattle({ enemies: foes(), title: A.title + (caught ? ' (they caught you)' : ''), surprise: caught ? 'enemy' : null, onEnd: (res) => { if (res.state !== 'defeat') setTimeout(finish, 0); } });
+    const p = this.slipChance(mode), th = this.threat(foes()), caught = this.threat(foes(), [], { caught: true });
+    const who = A.members.reduce((m, [id]) => { const n = MONSTERS[id].name; m.set(n, (m.get(n) || 0) + 1); return m; }, new Map());
+    const list = [...who].map(([n, k]) => (k > 1 ? `${k} ${n.endsWith('f') ? n.slice(0, -1) + 'ves' : n + 's'}` : `a ${n}`)).join(', ');
+    this.ui.choice(`${A.title}! Up ahead: ${list}.\n\nIf you try to slip away and they spot you, they strike first. Danger then: ${caught.danger.name}. ${caught.why}`, [
+      { label: 'Stand and fight', threat: th, fn: () => fight(false) },
+      { label: `Try to slip away (${Math.round(p * 100)}%)`, fn: () => {
+        CH.raiseSkill(S.player, 'stealth', 3);
+        if (r.float(0, 1) < p) { this.journal('You leave the road and slip past them unseen. It costs you a few hours.', true); this.advanceTime(6 * HOUR); finish(); return; }
+        this.journal('They spot you, and fall on you before you are ready!', true);
+        fight(true);
+      } },
+    ]);
     return null;
+  }
+  // Getting off the road unseen when an ambush waits ahead: quick hands and feet, practice, a stealthy calling or
+  // race, and fewer people to hide; a convoy's wagons can't leave the road at all easily.
+  slipChance(mode) {
+    const c = this.S.player, A = CH.effAttrs(c);
+    let p = 0.3 + (A.dex - 10) * 0.03 + (c.skills.stealth || 0) / 200 + (1 - this.stealthMul()) * 0.8 - this.S.party.length * 0.05;
+    if (mode === 'coach') p -= 0.2;
+    return clamp(p, 0.05, 0.9);
   }
   arriveAbroad(region, mode) {
     const S = this.S, R = REGIONS[region];

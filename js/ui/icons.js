@@ -64,6 +64,7 @@ export const ICON_NAMES = Object.keys(P);
 // Icon for an ability by what it does.
 export function abilityIcon(ab) {
   if (!ab) return 'star';
+  if (ab.kind === 'passive') return 'guard';
   const d = ab.dtype;
   if (ab.kind === 'heal') return 'heart';
   if (ab.kind === 'summon') return ab.school === 'nature' ? 'paw' : 'spark';

@@ -106,21 +106,44 @@ function allowedWeapons(c) {
   if (Object.keys(c.classes).some((k) => CLASSES[k]?.racial && !CLASSES[k]?.caster)) s.add('martial');
   return s;
 }
+// Bare-fist damage grows with monk (and ninja) training.
+export function fistDamage(c) {
+  const lv = (c.classes.monk || 0) + (c.classes.ninja || 0);
+  return [1 + Math.floor(lv * 0.5), 3 + lv];
+}
 export function weaponOf(c) {
   const it = ITEMS[c.equip.main];
-  if (it?.type === 'weapon') return it;
-  const monk = (c.classes.monk || 0) + (c.classes.ninja || 0);
-  const lv = monk;
-  return { id: null, name: 'Unarmed', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: [1 + Math.floor(lv * 0.5), 3 + lv], dtype: 'blunt', matk: 0 };
+  if (it?.type === 'weapon') {
+    // hand wraps and knuckles add to the fist rather than replace it, so they never fall behind a monk's own training
+    if (it.weapon?.unarmed) { const f = fistDamage(c); return { ...it, dmg: [f[0] + it.dmg[0], f[1] + it.dmg[1]], fist: f, bonus: it.dmg }; }
+    return it;
+  }
+  return { id: null, name: 'Unarmed', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: fistDamage(c), dtype: 'blunt', matk: 0, fist: fistDamage(c) };
 }
 
-// Full derived stats. ctx: {sun: bool (outdoors in daylight), statusMods}
+// Conditions a passive can need (ABILITIES[id].mods.when). Each returns null when met, or why it is not.
+export const PASSIVE_WHEN = {
+  unarmoured: { text: 'nothing heavier than cloth in the body slot', test: (k) => (k.unarmored ? null : `you are wearing ${k.body?.name || 'body armour'} (${k.body?.wc || 'armour'})`) },
+  light: { text: 'light armour or none', test: (k) => (k.worn <= ARMOR_RANK.light ? null : `${k.heaviest?.name || 'your armour'} is heavier than light armour`) },
+  ranged: { text: 'a ranged weapon in hand', test: (k) => (k.ranged ? null : 'you are not holding a bow or other ranged weapon') },
+};
+// What each passive is doing right now. derived() applies exactly these mods, so the sheet can never disagree with battle.
+export function passiveStates(c, k, without) {
+  const A = k.A, L = k.L;
+  return passives(c).filter((id) => id !== without).map((id) => {
+    const ab = ABILITIES[id], m = ab.mods || {};
+    const why = m.when && PASSIVE_WHEN[m.when] ? PASSIVE_WHEN[m.when].test(k) : null;
+    const mods = { ...m };
+    if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.wis)) + Math.floor(L / 3);
+    return { id, name: ab.name, active: !why, why, when: m.when ? PASSIVE_WHEN[m.when]?.text : null, mods };
+  });
+}
+
+// Full derived stats. ctx: {sun: bool (outdoors in daylight), without: a passive id to leave out (for the sheet's breakdown)}
 export function derived(c, ctx = {}) {
   const race = RACES[c.race] || RACES.human;
   const A = effAttrs(c);
   const L = Math.max(1, totalLevel(c));
-  const pas = passives(c).map((id) => ABILITIES[id].mods || {});
-  const P = (k) => pas.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
   let bab = 0, hpCls = 0, mpCls = 0, spCls = 0;
   for (const [k, l] of Object.entries(c.classes)) {
     const cl = CLASSES[k]; if (!cl) continue;
@@ -138,35 +161,41 @@ export function derived(c, ctx = {}) {
 
   // Armour proficiency
   const allowed = allowedArmor(c);
-  let worn = ARMOR_RANK.cloth;
-  for (const it of items) if (it.wc) worn = Math.max(worn, ARMOR_RANK[it.wc]);
+  let worn = ARMOR_RANK.cloth, heaviest = null;
+  for (const it of items) if (it.wc && ARMOR_RANK[it.wc] >= worn) { worn = ARMOR_RANK[it.wc]; heaviest = it; }
   const over = Math.max(0, worn - allowed);
-  const trained = P('armorPenalty') < 0 ? 0.5 : 1;
-  const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
   const prof = allowedWeapons(c).has(W.cls) || W.unarmed;
   const bodyItem = ITEMS[c.equip.body];
   const unarmored = !bodyItem || bodyItem.wc === 'cloth';
 
+  // Passives (some only work under a condition: see PASSIVE_WHEN)
+  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged }, ctx.without);
+  const on = pstate.filter((p) => p.active).map((p) => p.mods);
+  const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
+  const trained = P('armorPenalty') < 0 ? 0.5 : 1;
+  const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
+
   let maxHp = Math.round(((12 + A.con) + hpCls + mod(A.con) * L) * (1 + sum('hpPct') + P('hpPct')));
-  const maxMp = Math.max(0, Math.round(mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp')) - (c.mpReserve || 0)); // mana bound into lasting summons
+  const maxMp = Math.max(0, Math.round((mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp')) * (1 + P('mpPct'))) - (c.mpReserve || 0)); // mana bound into lasting summons
   const maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
-  let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25 + (unarmored && P('unarmoredDef') ? Math.max(0, mod(A.wis)) + L * 0.3 : 0);
+  let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
-  let acc = 75 + mod(A.dex) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
+  let acc = 75 + mod(A.dex) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
   const eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
-  const atkFlat = statMod + bab * 0.5;
+  const atkFlat = statMod + bab * 0.5 + P('atkFlat');
   let atkPct = P('atkPct');
-  const matk = 2 + Math.max(mod(A.int), mod(A.wis) * 0.8) * 1.5 + (cast.arcane + cast.nature) * 0.8 + sum('matk');
-  const heal = 2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal');
+  const matk = (2 + Math.max(mod(A.int), mod(A.wis) * 0.8) * 1.5 + (cast.arcane + cast.nature) * 0.8 + sum('matk')) * (1 + P('matkPct'));
+  const heal = (2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal')) * (1 + P('healPct'));
   const crit = 5 + (W.crit || 0) + Math.max(0, mod(A.dex)) * 0.5 + sum('crit') + P('crit');
   const critMult = (W.critMult || 1.5) + (race.critDmg || 0);
-  const move = 4 + (race.move || 0) + (unarmored ? P('move') : 0) - (over >= 2 ? 1 : 0);
+  const move = 4 + (race.move || 0) + P('move') - (over >= 2 ? 1 : 0);
   const speed = 10 + mod(A.dex) * 1.5 + L * 0.3;
+  const range = (W.range || 1) + (W.ranged ? P('range') : 0);
   const resist = { ...(race.resist || {}) };
-  for (const m of pas) if (m.resist) for (const [k, v] of Object.entries(m.resist)) resist[k] = (resist[k] ?? 1) * v;
+  for (const m of on) if (m.resist) for (const [k, v] of Object.entries(m.resist)) resist[k] = (resist[k] ?? 1) * v;
   for (const it of items) if (it.resist) for (const [k, v] of Object.entries(it.resist)) resist[k] = v;
   const immune = new Set(race.immune || []);
-  for (const m of pas) if (m.immune) m.immune.forEach((x) => immune.add(x));
+  for (const m of on) if (m.immune) m.immune.forEach((x) => immune.add(x));
   if (resist.mental === 0) { immune.add('charm'); immune.add('fear'); immune.add('sleep'); }
   // Vampires are weakened in sunlight unless hooded.
   let sunWeak = false;
@@ -177,12 +206,51 @@ export function derived(c, ctx = {}) {
   if (c.injured > 0) { maxHp = Math.round(maxHp * 0.8); acc -= 5; }
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
-    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range: W.range || 1, minRange: W.minRange || 0, ranged: !!W.ranged,
+    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged,
     atkFlat, atkPct, matk, heal, resist, immune: [...immune], prof, armorOver: over, spellFail: over * 0.15, worn, allowed,
     regen: (race.regen || 0) + P('regen'), drain: race.drain || 0, counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
-    castFail: over * 0.15, cast,
+    castFail: over * 0.15, cast, passives: pstate,
   };
+}
+
+// Damage per hit as the sheet shows it: weapon dice plus flat bonuses, times % bonuses.
+export function hitDamage(d) {
+  const k = 1 + (d.atkPct || 0);
+  return [Math.max(1, Math.round((d.dmg[0] + d.atkFlat) * k)), Math.max(1, Math.round((d.dmg[1] + d.atkFlat) * k))];
+}
+// The stats the character sheet lists, with how to show a change in each.
+export const SHEET_STATS = [
+  ['maxHp', 'Max HP'], ['maxMp', 'Max MP'], ['maxSp', 'Max SP'], ['def', 'Defence'], ['mdef', 'Magic defence'], ['acc', 'Accuracy'], ['eva', 'Evasion'],
+  ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['heal', 'Healing power'],
+  ['regen', 'Regeneration', '% HP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
+];
+const sheetVal = (d, k) => (k === 'hit' ? hitDamage(d)[1] : Math.round((d[k] || 0) * 100) / 100);
+// For each passive: whether it is on, why not, and exactly how much it changes each stat right now
+// (worked out by recomputing the character without it, so conditional and scaling passives are exact).
+export function passiveBreakdown(c, ctx = {}) {
+  const d = derived(c, ctx);
+  return d.passives.map((p) => {
+    const out = { ...p, diffs: [], resist: [], immune: [] };
+    if (!p.active) return out;
+    const w = derived(c, { ...ctx, without: p.id });
+    for (const [k, label, unit, scale] of SHEET_STATS) {
+      const a = sheetVal(d, k), b = sheetVal(w, k);
+      const v = Math.round((a - b) * (scale || 1) * 10) / 10;
+      const shown = scale ? v : Math.round(a) - Math.round(b);
+      if (Math.abs(shown) >= 0.1) out.diffs.push({ k, label, v: shown, unit: unit || '' });
+    }
+    for (const [k, v] of Object.entries(p.mods.resist || {})) out.resist.push(`${k} damage −${Math.round((1 - v) * 100)}%`);
+    out.immune = p.mods.immune || [];
+    return out;
+  });
+}
+// "Defence +3, Move +1" for a passive's current effect.
+export function passiveEffectText(b) {
+  const parts = b.diffs.map((x) => `${x.label} ${x.v > 0 ? '+' : ''}${x.v}${x.unit}`);
+  parts.push(...b.resist, ...b.immune.map((x) => `immune to ${x}`));
+  for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) if (b.mods[a]) parts.push(`${ATTR_NAMES[a]} ${b.mods[a] > 0 ? '+' : ''}${b.mods[a]}`);
+  return parts.join(', ');
 }
 
 export function restore(c) { const d = derived(c); c.hp = d.maxHp; c.mp = d.maxMp; c.sp = d.maxSp; }

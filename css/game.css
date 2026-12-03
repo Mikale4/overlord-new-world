@@ -171,7 +171,32 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .ccard .btn { margin-top: 4px; }
 .ablist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 5px; }
 .abcard { background: rgba(0,0,0,0.3); border-radius: 6px; padding: 5px 8px; font-size: 13px; }
-.abcard b, .abcard small, .abcard em { display: block; } .abcard em { font-size: 12px; color: #c8bea8; }
+.abcard b, .abcard small, .abcard em { display: block; } .abcard em { font-size: 12px; color: #c8bea8; font-style: normal; line-height: 1.35; margin-top: 2px; }
+.abcard b .ic { width: 14px; height: 14px; vertical-align: -2px; color: var(--gold); }
+.abcard.off { opacity: 0.75; }
+.abcard .btn.mini { margin-top: 5px; }
+.facts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.facts span { font-size: 10.5px; color: #d8ccb0; background: rgba(216,180,106,0.1); border: 1px solid rgba(216,180,106,0.18); border-radius: 4px; padding: 0 5px; line-height: 1.6; }
+.pnow { font-size: 12px; color: var(--green); margin-top: 4px; }
+.poff { font-size: 12px; color: #ff9a7a; margin-top: 4px; }
+.pbonus { color: var(--green); font-size: 0.86em; font-weight: 600; }
+.pbox { margin: 8px 0; padding: 6px 8px; border: 1px solid rgba(122,192,112,0.3); border-radius: 6px; background: rgba(122,192,112,0.06); font-size: 12.5px; }
+.pbox > div { margin-top: 3px; color: #d8e8d0; } .pbox > div.off { color: var(--muted); }
+.pbox .pn { color: var(--gold2); cursor: pointer; text-decoration: underline dotted; margin-right: 4px; }
+button.skillchip { font: inherit; font-size: 12px; color: var(--text); cursor: pointer; pointer-events: auto; align-items: center; }
+button.skillchip .ic { width: 13px; height: 13px; color: var(--gold); }
+button.skillchip.pas { border-color: rgba(122,192,112,0.45); }
+button.skillchip:hover { border-color: var(--gold); }
+.skillpop { position: fixed; inset: 0; z-index: 40; pointer-events: auto; display: grid; place-items: center; background: rgba(0,0,0,0.45); padding: 16px; }
+.sp-card { position: relative; width: min(440px, 100%); max-height: 86vh; overflow-y: auto; background: var(--panel2); border: 1px solid var(--gold); border-radius: 10px; padding: 12px 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.7); }
+.sp-card h3 { margin: 0 28px 2px 0; display: flex; align-items: center; gap: 6px; } .sp-card h3 .ic { color: var(--gold); }
+.sp-card p { line-height: 1.45; margin: 8px 0; }
+.sp-kind { font-size: 12px; color: var(--muted); }
+.sp-when { color: #f0dca8; font-size: 13px; }
+.sp-card .facts span { font-size: 12px; }
+.sp-card .col { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sp-x { position: absolute; top: 8px; right: 8px; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 6px; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; }
+.sp-x .ic { width: 14px; height: 14px; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
 .slot { font: inherit; text-align: left; background: rgba(0,0,0,0.3); color: var(--text); border: 1px solid #3a3028; border-radius: 6px; padding: 6px 8px; cursor: pointer; }
 .slot small, .slot b { display: block; } .slot.empty b { color: #6a6258; }
@@ -240,6 +265,9 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
   background: linear-gradient(180deg, rgba(24,19,28,0.92), rgba(12,10,14,0.92)); border: 1px solid rgba(216,180,106,0.3); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.55); }
 .bt-hint { font-size: 11.5px; color: var(--muted); margin: 0 2px 6px; display: flex; gap: 6px; align-items: center; }
 .bt-hint b { color: var(--gold2); font-weight: normal; }
+.bt-skillinfo { font-size: 12px; color: #d8ccb0; margin: 0 2px 8px; max-width: 640px; }
+.bt-skillinfo p { margin: 0 0 4px; line-height: 1.35; }
+.trait.pas { background: rgba(122,192,112,0.12); border-color: rgba(122,192,112,0.4); color: #cfe8c4; cursor: pointer; pointer-events: auto; }
 .bt-acting { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); padding: 6px 14px; border-radius: 20px; font-size: 12px; color: #e8dcc0; background: rgba(12,10,14,0.75); border: 1px solid rgba(216,180,106,0.25); }
 .bt-skills, .bt-tray { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .bt-tray { flex-wrap: wrap; max-height: 34vh; overflow-y: auto; }

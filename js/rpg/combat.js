@@ -1,6 +1,6 @@
 // Turn-based tactical squad combat on a height-mapped grid cut from the voxel world.
 // Pure logic: produces event lists that the battle view animates.
-import { ABILITIES } from '../data/abilities.js';
+import { ABILITIES, STATUS_NAMES } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { derived, actives, passives, totalLevel } from './character.js';
@@ -9,13 +9,7 @@ import { charTraits, monsterTraits, charAI } from './traits.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-export const STATUS_NAMES = {
-  stun: 'Stunned', sleep: 'Asleep', charm: 'Charmed', fear: 'Afraid', root: 'Rooted', slow: 'Slowed', haste: 'Hasted', poison: 'Poisoned', burn: 'Burning',
-  bleed: 'Bleeding', regen: 'Regenerating', blind: 'Blinded', atk_up: 'Attack up', atk_down: 'Attack down', def_up: 'Defence up', def_down: 'Defence down',
-  mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
-  guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness',
-  wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch',
-};
+export { STATUS_NAMES };
 const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
 const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt']);
@@ -307,7 +301,8 @@ export class Battle {
       u.statuses.push({ id: 'guard', turns: 1 });
       this.emit({ type: 'status', uid: u.uid, status: 'guard', text: `${u.name} raises their guard.` });
     }
-    for (const s of u.statuses) if (!STANCES.has(s.id)) s.turns--;
+    // a status put on a unit during its own turn starts counting from its next turn, so "3 turns" means three turns of benefit
+    for (const s of u.statuses) if (!STANCES.has(s.id)) { if (s.fresh) s.fresh = false; else s.turns--; }
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
     u.ct += (u.moved ? 0 : 20) + (u.acted ? 0 : 20); // waiting brings your next turn sooner
     this.cur = null;
@@ -953,8 +948,9 @@ export class Battle {
     }
     if ((id === 'poison' || id === 'burn' || id === 'bleed') && value) value = Math.round(value + src.lvl * 0.4);
     const ex = this.stat(t, id);
-    if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; }
-    else t.statuses.push({ id, turns, value, src: src.uid });
+    const fresh = t === this.cur;
+    if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; if (fresh) ex.fresh = true; }
+    else t.statuses.push({ id, turns, value, src: src.uid, fresh });
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });
     return true;
   }

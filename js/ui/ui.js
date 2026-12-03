@@ -4,7 +4,7 @@ import { Game } from '../game/game.js';
 import * as CH from '../rpg/character.js';
 import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
-import { ABILITIES } from '../data/abilities.js';
+import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
 import { ITEMS, RECIPES, RARITY_COLOR, isEquip } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RACE_LOOK } from '../render/models.js';
@@ -19,7 +19,7 @@ import { fmtCoins, clamp, RNG } from '../core/math.js';
 import { startingKit, RACE_KITS } from '../data/kits.js';
 import { lookForChar } from '../game/entities.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
-import { icon } from './icons.js';
+import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
@@ -215,7 +215,7 @@ export class UI {
       <p><b>Armour:</b> ${cls.armor} · <b>Weapons:</b> ${cls.weapons}${cls.caster ? ` · <b>Magic:</b> ${cls.caster}` : ''} · <b>HP/level:</b> ${cls.hp}</p>
       ${CLASS_STYLE[st.cls] ? `<div class="style-box"><div class="role">${icon('target')} ${esc(CLASS_STYLE[st.cls].role)}</div><p>${esc(CLASS_STYLE[st.cls].style)}</p>
         <div class="traitlist">${(CLASS_TRAITS[st.cls] || []).map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div></div>` : ''}
-      <p><b>Starting skills:</b> ${(cls.grants?.[1] || []).map((a) => `<span class="chip" title="${esc(ABILITIES[a]?.desc || '')}">${esc(ABILITIES[a]?.name || a)}</span>`).join(' ') || '—'}</p>
+      <p><b>Starting skills</b> <small>(tap one to see what it does)</small><br>${(cls.grants?.[1] || []).filter((a) => ABILITIES[a]).map((a) => `<button class="chip skillchip ${ABILITIES[a].kind === 'passive' ? 'pas' : ''}" data-skill="${a}">${icon(abilityIcon(ABILITIES[a]))}${esc(ABILITIES[a].name)}${ABILITIES[a].kind === 'passive' ? ' <small>passive</small>' : ''}</button>`).join(' ') || '—'}</p>
       ${this.kitHTML(st.race, st.cls)}
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
     if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
@@ -241,6 +241,7 @@ export class UI {
     this.bind(sc, '[data-sex]', (d) => { st.sex = d.sex; if (d.sex === 'f') st.look.beard = undefined; re(); });
     this.bind(sc, '[data-race]', (d) => { st.race = d.race; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
     this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
+    this.bind(sc, '[data-skill]', (d) => this.skillPop(d.skill));
     this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
     this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > 8) { st.attrs[d.dec]--; re(); } });
     this.bind(sc, '[data-skin]', (d) => { st.look.skin = +d.skin; re(); });
@@ -464,6 +465,10 @@ export class UI {
     const g = this.g, c = this.charSel(), d = CH.derived(c), A = CH.effAttrs(c), L = CH.totalLevel(c);
     const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0 };
     const nextXP = CH.xpToNext(L + c.pendingLevels);
+    const pb = CH.passiveBreakdown(c), hit = CH.hitDamage(d);
+    const bon = {};
+    for (const x of pb) for (const f of x.diffs) (bon[f.k] ||= []).push({ ...f, name: x.name });
+    const B = (k) => (bon[k] ? ` <span class="pbonus" title="${esc(bon[k].map((f) => `${f.name}: ${f.v > 0 ? '+' : ''}${f.v}${f.unit}`).join(', '))}">(${bon[k].map((f) => `${f.v > 0 ? '+' : ''}${f.v}${f.unit === '%' ? '%' : ''}`).join(' ')})</span>` : '');
     const resist = Object.entries(d.resist || {}).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ${v < 0 ? 'absorbs' : v === 0 ? 'immune' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% weak`}`);
     const box = el('div', 'charsheet');
     box.innerHTML = `
@@ -475,20 +480,24 @@ export class UI {
         ${c.attrPoints ? `<p class="hl">${c.attrPoints} attribute point(s) to spend.</p>` : ''}
       </div><div>
         <table class="stats">
-          <tr><td>HP</td><td>${Math.round(c.hp)}/${d.maxHp}</td><td>MP</td><td>${Math.round(c.mp)}/${d.maxMp}</td></tr>
-          <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}</td><td>Damage</td><td>${Math.round(d.dmg[0])}–${Math.round(d.dmg[1])} ${d.dtype}</td></tr>
-          <tr><td>Defence</td><td>${Math.round(d.def)}</td><td>Magic def.</td><td>${Math.round(d.mdef)}</td></tr>
-          <tr><td>Accuracy</td><td>${Math.round(d.acc)}</td><td>Evasion</td><td>${Math.round(d.eva)}</td></tr>
-          <tr><td>Critical</td><td>${Math.round(d.crit)}%</td><td>Move / Speed</td><td>${d.move} / ${Math.round(d.speed)}</td></tr>
-          <tr><td>Weapon</td><td colspan="3">${esc(d.weapon.name)}${d.ranged ? ` (range ${d.range})` : ''}</td></tr>
+          <tr><td>HP</td><td>${Math.round(c.hp)}/${d.maxHp}${B('maxHp')}</td><td>MP</td><td>${Math.round(c.mp)}/${d.maxMp}${B('maxMp')}</td></tr>
+          <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}${B('maxSp')}</td><td>Damage</td><td>${hit[0]}–${hit[1]} ${d.dtype}${B('hit')}</td></tr>
+          <tr><td>Defence</td><td>${Math.round(d.def)}${B('def')}</td><td>Magic def.</td><td>${Math.round(d.mdef)}${B('mdef')}</td></tr>
+          <tr><td>Accuracy</td><td>${Math.round(d.acc)}${B('acc')}</td><td>Evasion</td><td>${Math.round(d.eva)}${B('eva')}</td></tr>
+          <tr><td>Critical</td><td>${Math.round(d.crit)}%${B('crit')}</td><td>Move / Speed</td><td>${d.move}${B('move')} / ${Math.round(d.speed)}</td></tr>
+          ${d.maxMp ? `<tr><td>Spell power</td><td>${Math.round(d.matk)}${B('matk')}</td><td>Healing power</td><td>${Math.round(d.heal)}${B('heal')}</td></tr>` : ''}
+          ${d.regen || d.counter || d.killHeal ? `<tr><td colspan="4">${[d.regen ? `Regenerates ${Math.round(d.regen * 100)}% HP a turn${B('regen')}` : '', d.counter ? `Counter ${Math.round(d.counter * 100)}%${B('counter')}` : '', d.killHeal ? `Heals ${Math.round(d.killHeal * 100)}% HP on a kill${B('killHeal')}` : ''].filter(Boolean).join(' · ')}</td></tr>` : ''}
+          <tr><td>Weapon</td><td colspan="3">${esc(d.weapon.name)}${d.ranged ? ` (range ${d.range}${B('range')})` : ''}${d.weapon.fist ? ` <small>fists ${d.weapon.fist[0]}–${d.weapon.fist[1]}${d.weapon.bonus ? ` + ${esc(d.weapon.name)} ${d.weapon.bonus[0]}–${d.weapon.bonus[1]}` : ''}</small>` : ''}</td></tr>
           ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<tr><td>Caster lv</td><td colspan="3">${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} ${d.cast[k]} (tier ${CH.maxTier(c, k)})`).join(', ')}</td></tr>` : ''}
         </table>
+        ${pb.length ? `<div class="pbox"><b>Passives at work</b> <small>(already included in the stats above, shown in green)</small>${pb.map((x) => `<div class="${x.active ? '' : 'off'}"><span class="pn" data-skill="${x.id}">${esc(x.name)}</span> ${x.active ? esc(CH.passiveEffectText(x) || 'active') : `<span class="poff">off — ${esc(x.why)}</span>`}</div>`).join('')}</div>` : ''}
         ${resist.length ? `<p><b>Resistances:</b> ${esc(resist.join(', '))}</p>` : ''}
         ${(d.immune || []).length ? `<p><b>Immune:</b> ${esc(d.immune.join(', '))}</p>` : ''}
         ${d.sunWeak ? '<p class="warn">Weakened in sunlight.</p>' : ''}${d.armorOver ? '<p class="warn">Wearing armour beyond your training.</p>' : ''}
       </div></div>`;
     body.appendChild(box);
     this.bind(box, '[data-attr]', (dd) => { CH.spendAttr(c, dd.attr); this.renderTab(); });
+    this.bind(box, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
     // Level up
     if (c.pendingLevels > 0) {
       const lv = el('div', 'levelup');
@@ -505,8 +514,8 @@ export class UI {
     // Abilities
     const ab = el('div');
     const act = CH.actives(c).filter((id) => id !== 'attack'), pas = CH.passives(c);
-    ab.innerHTML = `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id)).join('') || '<p class="muted">None yet.</p>'}</div>
-      <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id)).join('') || '<p class="muted">None.</p>'}</div>
+    ab.innerHTML = `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">None yet.</p>'}</div>
+      <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
       <h3>Classes</h3><div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
       ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
       <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>
@@ -514,10 +523,63 @@ export class UI {
       <h3>Crafts &amp; skills</h3><p>${Object.entries(CH.SKILLS).map(([k, n]) => `${n} ${Math.floor(c.skills[k] || 0)}`).join(' · ')}</p>
       ${c.bio ? `<p class="muted">${esc(c.bio)}</p>` : ''}`;
     body.appendChild(ab);
+    this.bind(ab, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
   }
-  abCard(id) {
+  // What sort of skill this is, in words.
+  abilityKind(A) {
+    if (A.kind === 'passive') return A.mods?.when ? 'Passive — works by itself while its condition holds' : 'Passive — always working, nothing to press';
+    const t = A.tier ? `Tier ${A.tier} ${A.school === 'necro' ? 'necromancy' : A.school} spell` : '';
+    const k = { melee: 'Melee skill', ranged: 'Ranged skill', spell: 'Attack spell', heal: 'Healing', buff: 'Support', debuff: 'Hex', summon: 'Summoning', utility: 'Utility' }[A.kind] || 'Skill';
+    return [t, t && A.kind === 'spell' ? '' : k].filter(Boolean).join(' · ');
+  }
+  // A skill's full explanation in a small window over whatever is open (creation, the sheet, battle).
+  skillPop(id, c) {
     const A = ABILITIES[id];
-    return `<div class="abcard"><b>${esc(A.name)}</b><small>${A.tier ? `Tier ${A.tier} ${A.school || ''} · ` : ''}${A.mp ? A.mp + ' MP ' : ''}${A.sp ? A.sp + ' SP ' : ''}${A.kind === 'passive' ? 'passive' : ''}</small><em>${esc(A.desc || '')}</em></div>`;
+    if (!A) return;
+    this.popEl?.remove();
+    const b = c && A.kind === 'passive' ? CH.passiveBreakdown(c).find((x) => x.id === id) : null;
+    const when = A.mods?.when ? CH.PASSIVE_WHEN[A.mods.when]?.text : null;
+    const p = el('div', 'skillpop');
+    p.innerHTML = `<div class="sp-card"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
+      <h3>${icon(abilityIcon(A))} ${esc(A.name)}</h3><div class="sp-kind">${esc(this.abilityKind(A))}</div>
+      <p>${esc(A.desc || '')}</p>
+      ${when ? `<p class="sp-when">Works only with ${esc(when)}.</p>` : ''}
+      <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+      ${b ? (b.active ? `<p class="pnow">For ${esc(c.name)} right now: ${esc(CH.passiveEffectText(b) || 'active')}</p>` : `<p class="poff">Off for ${esc(c.name)} right now: ${esc(b.why)}.</p>`) : ''}
+      ${A.unfinished ? '<p class="warn">Not usable yet.</p>' : ''}</div>`;
+    p.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; } });
+    this.root.appendChild(p);
+    this.popEl = p;
+  }
+  abCard(id, c, b) {
+    const A = ABILITIES[id];
+    const cost = [A.mp ? A.mp + ' MP' : '', A.sp ? A.sp + ' SP' : ''].filter(Boolean).join(' · ');
+    const state = b ? (b.active ? `<div class="pnow">Now: ${esc(CH.passiveEffectText(b) || 'active')}</div>` : `<div class="poff">Off — ${esc(b.why)}</div>`) : '';
+    const cast = c && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} Cast${cost ? ` (${cost})` : ''}</button>` : '';
+    return `<div class="abcard ${b && !b.active ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small><em>${esc(A.desc || '')}</em>
+      <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>${state}${cast}</div>`;
+  }
+  // Out-of-battle casting: pick who receives it when it targets one ally.
+  castFromSheet(c, id) {
+    const A = ABILITIES[id], g = this.g;
+    const done = (msg) => { if (msg) this.toast(msg, 4500); this.renderTab(); };
+    if (A.target === 'ally' && !A.allies) {
+      const who = g.fieldTargets();
+      if (who.length === 1) { done(g.castField(c, id, who[0])); return; }
+      this.popEl?.remove();
+      const p = el('div', 'skillpop');
+      p.innerHTML = `<div class="sp-card"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button><h3>${icon(abilityIcon(A))} ${esc(A.name)} — on whom?</h3>
+        <div class="col">${who.map((t, i) => { const d = CH.derived(t); return `<button class="btn" data-t="${i}">${esc(t.name)} <small>HP ${Math.round(t.hp)}/${d.maxHp}${t.injured ? ' · injured' : ''}</small></button>`; }).join('')}</div></div>`;
+      p.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const bt = e.target.closest('[data-t]');
+        if (bt) { p.remove(); this.popEl = null; done(g.castField(c, id, who[+bt.dataset.t])); return; }
+        if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; }
+      });
+      this.root.appendChild(p); this.popEl = p;
+      return;
+    }
+    done(g.castField(c, id, c));
   }
   classCard(c, s, view) {
     const cl = CLASSES[s.id];
@@ -548,7 +610,9 @@ export class UI {
   }
   itemDesc(it) {
     const p = [];
-    if (it.weapon) p.push(`${it.weapon.cls} ${it.weapon.two ? 'two-handed ' : ''}weapon · ${it.dmg ? `${it.dmg[0]}–${it.dmg[1]}` : ''} ${it.dtype || ''}${it.weapon.range > 1 ? ` · range ${it.weapon.range}` : ''}`);
+    if (it.weapon?.unarmed) p.push(`monk weapon · adds ${it.dmg[0]}–${it.dmg[1]} to your bare-fist damage (fists grow stronger with monk levels)`);
+    else if (it.weapon) p.push(`${it.weapon.cls} ${it.weapon.two ? 'two-handed ' : ''}weapon · ${it.dmg ? `${it.dmg[0]}–${it.dmg[1]}` : ''} ${it.dtype || ''}${it.weapon.range > 1 ? ` · range ${it.weapon.range}` : ''}`);
+    if (it.wc === 'cloth') p.push('cloth: does not switch off Unarmoured Discipline');
     if (it.def) p.push(`Defence ${it.def}`);
     if (it.mdef) p.push(`Magic defence ${it.mdef}`);
     if (it.wc) p.push(`${it.wc} armour`);

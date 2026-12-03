@@ -404,7 +404,7 @@ export class Game {
     const race = RACES[S.player.race];
     const under = this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) > pos.y + 3;
     this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0 });
-    const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : this.lightSpell > S.t ? 11 : 0;
+    const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : (S.lightUntil || 0) > S.t ? 11 : 0;
     this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
   }
   toggleLantern() {
@@ -1453,6 +1453,54 @@ export class Game {
     const at = place === 'erantel' && b ? b.door : { x: P.x, z: P.z + 3 };
     p.x = at.x + 0.5; p.z = at.z + 2.5; p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
     this.player.body.vel = { x: 0, y: 0, z: 0 };
+  }
+
+  // ------------------------------------------------------------------ spells and skills outside battle
+  // Which of a character's abilities can be used from the character sheet right now.
+  fieldCastable(c, id) {
+    const A = ABILITIES[id];
+    if (!A || !A.field || A.unfinished || this.mode === 'battle') return false;
+    if (A.flySpell && c !== this.S.player) return false;
+    return CH.knownAbilities(c).includes(id);
+  }
+  fieldTargets() { return this.partyChars(); }
+  // Cast a field ability. Returns a message for the player (what happened, or why it could not).
+  castField(c, id, t = c) {
+    const S = this.S, A = ABILITIES[id];
+    if (!this.fieldCastable(c, id)) return `${A?.name || id} cannot be used here.`;
+    if ((A.mp || 0) > c.mp) return `${c.name} needs ${A.mp} MP for ${A.name} (has ${Math.floor(c.mp)}).`;
+    if ((A.sp || 0) > c.sp) return `${c.name} needs ${A.sp} SP for ${A.name}.`;
+    const d = CH.derived(c);
+    let msg = '';
+    if (A.lightSpell) {
+      S.lightUntil = S.t + 6 * HOUR;
+      msg = `${c.name} conjures a floating light. It will last about six hours.`;
+    } else if (A.flySpell) {
+      this.flyTime = 25;
+      msg = 'You rise into the air. Hold jump to climb, C to sink. The spell fades in about 25 seconds.';
+    } else if (A.revive) {
+      if (!(t.injured > 0)) return `${t.name} carries no wound from a fall in battle; Raise Dead would do nothing.`;
+      t.injured = 0;
+      t.hp = Math.max(t.hp, Math.round(CH.derived(t).maxHp * 0.3));
+      msg = `${c.name} calls ${t.name} back from the brink. Their battle wounds are gone.`;
+    } else if (A.kind === 'heal') {
+      const amt = Math.round((A.base || 0) + (A.power || 0) * d.heal);
+      const who = A.allies ? this.partyChars() : [t];
+      const parts = [];
+      for (const x of who) {
+        if (RACES[x.race]?.undead) { parts.push(`${x.name} is undead and would be burned`); continue; }
+        const max = CH.derived(x).maxHp, before = x.hp;
+        x.hp = Math.min(max, x.hp + amt);
+        const got = Math.round(x.hp - before);
+        if (got > 0) { parts.push(`${x.name} +${got} HP`); CH.addDeed(c, 'healed', got); }
+      }
+      if (!parts.some((p) => p.includes('+'))) return parts.length ? parts.join('; ') + '.' : `Nobody needs healing.`;
+      msg = `${A.name}: ${parts.join(', ')}.`;
+    } else return `${A.name} has no use outside battle.`;
+    c.mp -= A.mp || 0; c.sp -= A.sp || 0;
+    if (A.tier) CH.addDeed(c, 'spells');
+    this.sfx(A.kind === 'heal' ? 'heal' : 'cast');
+    return msg;
   }
 
   // ------------------------------------------------------------------ items outside battle

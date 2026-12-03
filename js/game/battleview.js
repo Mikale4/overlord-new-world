@@ -5,7 +5,7 @@
 import { THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, attackAnim, flash, setGlow, disposeModel, presetModel } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
-import { ABILITIES } from '../data/abilities.js';
+import { ABILITIES, abilityFacts } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { STATUS_NAMES, cheb } from '../rpg/combat.js';
@@ -1014,13 +1014,14 @@ export class BattleView {
     if (show) {
       const role = show.kind === 'char' ? classLine(show) : TRAITS[show.style]?.name || '';
       const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
+      const pas = (show.passives || []).filter((id) => ABILITIES[id]).map((id) => `<span class="trait pas" data-info="${id}" title="${esc(ABILITIES[id].desc)}">${esc(ABILITIES[id].name)}</span>`).join('');
       const sts = show.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
       card = `<div class="bt-card ${show.side}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', show.hp, show.maxHp, 'HP')}${show.maxMp ? bar('mp', show.mp, show.maxMp, 'MP') : ''}${bar('sp', show.sp, show.maxSp, 'SP')}
         ${show.traits?.has('fury') ? bar('fury', Math.round(show.fury || 0), 100, `Fury +${Math.round((show.fury || 0) * 0.4)}%`) : ''}
         ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(show.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}
-        ${sts ? `<div class="sts">${sts}</div>` : ''}${traits ? `<div class="traits">${traits}</div>` : ''}</div>`;
+        ${sts ? `<div class="sts">${sts}</div>` : ''}${traits || pas ? `<div class="traits">${pas}${traits}</div>` : ''}</div>`;
     }
     let actions = '';
     if (u && u.controlled && !this.auto && !this.over && b.state === 'active' && !this.busy) {
@@ -1032,6 +1033,7 @@ export class BattleView {
         const A = this.sel.item ? null : ABILITIES[this.sel.ab];
         const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
         actions = `<div class="bt-hint">${icon(this.sel.item ? 'flask' : abilityIcon(A))} <b>${esc(name)}</b> — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
+          ${A ? `<div class="bt-skillinfo"><p>${esc(A.desc || '')}</p><div class="facts">${abilityFacts(this.sel.ab).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}
           <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('x')}<span>Cancel</span><kbd>Esc</kbd></button></div>`;
       } else {
         const list = this.skillList(u);
@@ -1059,6 +1061,7 @@ export class BattleView {
     this.logEl.classList.toggle('hidden', !this.showLog);
     this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
     this.main.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
+    this.main.querySelectorAll('[data-info]').forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); this.g.ui.skillPop(bt.dataset.info, this.cur?.ref); });
     this.main.querySelectorAll('[data-item]').forEach((bt) => bt.onclick = () => this.choose(null, bt.dataset.item));
   }
   cmd(c) {

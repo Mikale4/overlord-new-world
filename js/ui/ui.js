@@ -5,6 +5,7 @@ import * as CH from '../rpg/character.js';
 import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
+import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { ITEMS, RECIPES, RARITY_COLOR, isEquip } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RACE_LOOK } from '../render/models.js';
@@ -190,6 +191,17 @@ export class UI {
       ${k.items.map(([id, n]) => `<span class="chip">${esc(ITEMS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}<span class="chip coin">${fmtCoins(k.coin)}</span></div>
       <p class="muted">${k.notes.map(esc).join(' ')}</p></div>`;
   }
+  // What a class becomes for a race: the racial feature, and for priests and druids of the dead or the pit,
+  // which of the class's spells turn into what.
+  raceClassHTML(race, cls) {
+    const f = CH.raceFeatureFor(race, cls), en = CH.energyOf(race);
+    const all = Object.values(CLASSES[cls].grants || {}).flat();
+    const swaps = en ? all.filter((a) => en.swap[a]).map((a) => `${ABILITIES[a].name} → <span class="pn" data-skill="${en.swap[a]}">${esc(ABILITIES[en.swap[a]].name)}</span>`) : [];
+    if (!f && !swaps.length) return '';
+    return `<div class="style-box"><div class="role">${icon('star')} As a ${esc(RACES[race].name)} ${esc(CLASSES[cls].name)}</div>
+      ${f ? `<p><b>${esc(ABILITIES[f].name)}.</b> ${esc(ABILITIES[f].desc)}</p>` : ''}
+      ${swaps.length ? `<p><b>${esc(en.name)}.</b> ${esc(en.text)}<br>${swaps.join(' · ')}</p>` : ''}</div>`;
+  }
   attrPool() { const r = RACES[this.cs.race]; return CH.ATTR_POINTS + (r.freePoints || 0); }
   attrSpent() { return CH.ATTRS.reduce((s, a) => s + (this.cs.attrs[a] - CH.ATTR_BASE), 0); }
   renderCreate() {
@@ -209,13 +221,16 @@ export class UI {
       ${Object.keys(race.resist || {}).length ? `<p><b>Resistances:</b> ${Object.entries(race.resist).map(([k, v]) => `${k} ${v < 0 ? 'heals' : v === 0 ? 'immune' : v < 1 ? 'resist' : 'weak'}`).join(', ')}</p>` : ''}
       ${(race.immune || []).length ? `<p><b>Immune:</b> ${race.immune.join(', ')}</p>` : ''}
       <p class="warn">${esc(acc)}</p>
+      ${CH.energyOf(st.race) ? `<p><b>${esc(CH.energyOf(st.race).name)}:</b> ${esc(CH.energyOf(st.race).text)}</p>` : ''}
+      <p><b>Your race in each class</b> <small>(tap one)</small><br>${Object.keys(FAMILY_NAME).map((f) => { const id = rcId(st.race, f); return ABILITIES[id] ? `<button class="chip skillchip pas" data-skill="${id}">${esc(FAMILY_NAME[f])}: ${esc(ABILITIES[id].name)}</button>` : ''; }).join(' ')}</p>
       <p><b>Racial gear:</b> ${esc(RACE_KITS[st.race]?.note || '')} <span class="muted">Starting purse: ${fmtCoins(startingKit(st.race, st.cls).coin)}.</span></p></div>`;
     if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
       <div class="info"><h3>${esc(cls.name)}</h3><p>${esc(cls.desc || '')}</p>
       <p><b>Armour:</b> ${cls.armor} · <b>Weapons:</b> ${cls.weapons}${cls.caster ? ` · <b>Magic:</b> ${cls.caster}` : ''} · <b>HP/level:</b> ${cls.hp}</p>
       ${CLASS_STYLE[st.cls] ? `<div class="style-box"><div class="role">${icon('target')} ${esc(CLASS_STYLE[st.cls].role)}</div><p>${esc(CLASS_STYLE[st.cls].style)}</p>
         <div class="traitlist">${(CLASS_TRAITS[st.cls] || []).map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div></div>` : ''}
-      <p><b>Starting skills</b> <small>(tap one to see what it does)</small><br>${(cls.grants?.[1] || []).filter((a) => ABILITIES[a]).map((a) => `<button class="chip skillchip ${ABILITIES[a].kind === 'passive' ? 'pas' : ''}" data-skill="${a}">${icon(abilityIcon(ABILITIES[a]))}${esc(ABILITIES[a].name)}${ABILITIES[a].kind === 'passive' ? ' <small>passive</small>' : ''}</button>`).join(' ') || '—'}</p>
+      ${this.raceClassHTML(st.race, st.cls)}
+      <p><b>Starting skills</b> <small>(tap one to see what it does)</small><br>${[...(cls.grants?.[1] || []).map((a) => CH.raceSwap({ race: st.race }, a)), CH.raceFeatureFor(st.race, st.cls)].filter((a) => a && ABILITIES[a]).map((a) => `<button class="chip skillchip ${ABILITIES[a].kind === 'passive' ? 'pas' : ''}" data-skill="${a}">${icon(abilityIcon(ABILITIES[a]))}${esc(ABILITIES[a].name)}${ABILITIES[a].kind === 'passive' ? ' <small>passive</small>' : ''}</button>`).join(' ') || '—'}</p>
       ${this.kitHTML(st.race, st.cls)}
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
     if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
@@ -507,6 +522,7 @@ export class UI {
       lv.innerHTML = `<h3>Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small></h3>
         <div class="classlist">${ch.map((s) => this.classCard(c, s)).join('')}</div>`;
       body.appendChild(lv);
+      this.bind(lv, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
       this.bind(lv, '[data-lvl]', (dd) => {
         const r = CH.addClassLevel(c, dd.lvl);
         if (r) {
@@ -574,7 +590,7 @@ export class UI {
     const A = ABILITIES[id], g = this.g;
     const done = (msg) => { if (msg) this.toast(msg, 4500); this.renderTab(); };
     if (A.teleport) return this.teleportPicker(c, id);
-    if (A.target === 'ally' && !A.allies) {
+    if ((A.target === 'ally' || A.target === 'any') && !A.allies) {
       const who = g.fieldTargets();
       if (who.length === 1) { done(g.castField(c, id, who[0])); return; }
       this.popEl?.remove();
@@ -623,7 +639,8 @@ export class UI {
     const can = s.ok && !s.maxed && !view;
     return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
       <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
-      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => ABILITIES[a]?.name).filter(Boolean).join(', ')}</small>` : ''}
+      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => ABILITIES[CH.raceSwap(c, a)]?.name).filter(Boolean).join(', ')}</small>` : ''}
+      ${(() => { const f = CH.raceFeatureFor(c.race, s.id); return f && !CH.knownAbilities(c).includes(f) ? `<small>As a ${esc(RACES[c.race].name)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span></small>` : ''; })()}
       ${can ? `<button class="btn primary" data-lvl="${s.id}">Take ${esc(cl.name)} ${s.cur + 1}</button>` : s.maxed ? '<small>Maxed</small>' : ''}</div>`;
   }
 

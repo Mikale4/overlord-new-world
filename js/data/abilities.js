@@ -5,6 +5,9 @@
 // hits; status [[id, chance, turns, value]]; selfStatus; lifesteal; vs {tag: mult}; summon {id, n, turns}; field (usable outside battle);
 // push (knock the target back n cells); charge (run in a straight line, then strike); ground [type, turns] (fire|brambles|smoke|holy left on the cells).
 
+import { RACE_CLASS, rcId, modsText } from './raceclass.js';
+import { TRAITS } from '../rpg/traits.js';
+
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
 export const ABILITIES = {
@@ -150,7 +153,31 @@ export const ABILITIES = {
   nullify: { name: 'Upper Tier Physical Nullification', kind: 'passive', school: 'monster', mods: { nullify: 60 }, desc: 'Attacks from beings below level 60 cannot harm this creature.' },
   regen_troll: { name: 'Troll Regeneration', kind: 'passive', school: 'monster', mods: { regen: 0.06 }, desc: 'Regenerates 6% HP each turn unless burned.' },
   magic_immunity: { name: 'Magic Immunity (6th Tier)', kind: 'passive', school: 'monster', mods: { spellImmune: 6 }, desc: 'Spells of 6th tier and below have no effect.' },
+
+  // --- Divine and nature magic in undead hands: negative energy (data/raceclass.js swaps these in) ---
+  // energy 'negative': the undead are healed, the living hurt (harmLiving) or left alone; target 'any' = any creature in range
+  dark_mending: { name: 'Dark Mending', kind: 'heal', school: 'divine', tier: 1, mp: 5, range: 5, power: 0.8, base: 10, stat: 'heal', target: 'any', energy: 'negative', harmLiving: true, field: true, desc: '1st tier. Negative energy: heal an undead ally or yourself (within 5 cells) for 10 + 80% of your Healing power, or turn it on a living creature as negative damage. Works outside battle too, on the undead.' },
+  dark_cure: { name: 'Dark Cure Wounds', kind: 'heal', school: 'divine', tier: 2, mp: 9, range: 5, power: 1.3, base: 22, stat: 'heal', target: 'any', energy: 'negative', harmLiving: true, field: true, desc: '2nd tier. Negative energy: heal an undead ally or yourself (within 5 cells) for 22 + 130% of your Healing power, or turn it on a living creature as negative damage. Works outside battle too, on the undead.' },
+  mass_dark_cure: { name: 'Mass Dark Cure', kind: 'heal', school: 'divine', tier: 4, mp: 20, cd: 3, target: 'self', aoe: 3, allies: true, power: 1.0, base: 20, stat: 'heal', energy: 'negative', harmLiving: true, field: true, desc: '4th tier. A wave of negative energy: you and every undead ally within 3 cells heal 20 + 100% of your Healing power, and every living enemy within 3 cells takes as much negative damage. You hold it back from living allies. Works outside battle too, on the undead.' },
+  dark_heal: { name: 'Dark Heal', kind: 'heal', school: 'divine', tier: 6, mp: 45, cd: 2, range: 5, power: 3, base: 120, stat: 'heal', target: 'any', energy: 'negative', harmLiving: true, field: true, desc: '6th tier. Negative energy: heal an undead creature within 5 cells for 120 + 300% of your Healing power, or turn it on a living one as negative damage.' },
+  purge: { name: 'Purge', kind: 'heal', school: 'divine', tier: 2, mp: 5, range: 5, power: 0.2, base: 4, stat: 'heal', target: 'ally', energy: 'negative', cleanse: ['poison', 'burn', 'bleed', 'blind'], field: true, desc: '2nd tier. Strip poison, burning, bleeding and blindness from an ally within 5 cells. An undead ally is also mended a little (4 + 20% of your Healing power); a living one is cleansed but not healed.' },
+  rot_mend: { name: 'Rot and Renewal', kind: 'heal', school: 'nature', tier: 2, mp: 8, range: 5, target: 'any', power: 0.5, base: 8, stat: 'heal', energy: 'negative', harmLiving: true, status: [['regen', 1, 3, 0.06]], harmStatus: [['poison', 0.6, 2]], field: true, desc: '2nd tier. Rot that mends the dead: an undead creature within 5 cells heals 8 + 50% of your Healing power now, then 6% of their max HP at the start of each of their next 3 turns. A living one takes it as negative damage instead, with a 60% chance to be Poisoned for 2 turns.' },
+  unholy_smite: { name: 'Unholy Smite', kind: 'spell', school: 'divine', tier: 1, mp: 5, range: 6, power: 0.6, base: 7, stat: 'heal', dtype: 'negative', target: 'enemy', vs: { angel: 1.5 }, desc: '1st tier. Negative energy strikes one enemy within 6 cells for 7 + 60% of your Healing power, ×1.5 against angels. It mends undead enemies instead of hurting them.' },
+  desecrate: { name: 'Desecrate', kind: 'buff', school: 'divine', tier: 2, mp: 7, cd: 4, range: 5, target: 'cell', aoe: 1, ground: ['unholy', 3], desc: '2nd tier. Defile a 3×3 patch of ground within 5 cells for 3 turns. Undead and demons on your side who start a turn on it recover 3 + 6% of their max HP; living enemies who start a turn on it take negative damage (5, +0.7 per level of yours). Living allies feel only a chill.' },
+  rebuke_life: { name: 'Rebuke Life', kind: 'spell', school: 'divine', tier: 3, mp: 14, cd: 3, target: 'self', aoe: 3, power: 1.0, base: 18, stat: 'heal', dtype: 'negative', skipTags: ['undead', 'construct'], status: [['fear', 0.6, 2]], desc: '3rd tier. Negative energy bursts from you: every living enemy within 3 cells takes 18 + 100% of your Healing power as negative damage, with a 60% chance to be Frightened for 2 turns. The undead and constructs are untouched.' },
+  summon_wraith: { name: 'Summon Undead Spirit (3rd Tier)', kind: 'summon', school: 'divine', tier: 3, mp: 18, cd: 5, target: 'cell', range: 3, summon: { id: 'wraith', n: 1, turns: 5 }, desc: '3rd tier. Call a wraith onto a free cell within 3 cells. It fights for you for 5 turns.' },
+  grave_smite: { name: 'Grave Smite', kind: 'melee', school: 'divine', sp: 6, mp: 4, cd: 2, range: 1, power: 1.4, dtype: 'negative', target: 'enemy', vs: { angel: 1.6 }, requires: { melee: true }, desc: 'Needs a melee weapon. A blow full of negative energy at an adjacent enemy: 140% weapon damage as negative damage, ×1.6 against angels. It mends undead enemies instead of hurting them.' },
+  // --- Divine magic in demon hands: the pit answers ---
+  hellfire_smite: { name: 'Hellfire Smite', kind: 'spell', school: 'divine', tier: 1, mp: 5, range: 6, power: 0.6, base: 7, stat: 'heal', dtype: 'fire', target: 'enemy', vs: { angel: 1.5 }, desc: '1st tier. Hellfire strikes one enemy within 6 cells for 7 + 60% of your Healing power as fire damage, ×1.5 against angels.' },
+  hellfire_burst: { name: 'Hellfire Burst', kind: 'spell', school: 'divine', tier: 3, mp: 14, cd: 3, target: 'self', aoe: 3, power: 0.7, base: 12, stat: 'heal', dtype: 'fire', status: [['burn', 0.3, 2]], desc: '3rd tier. Hellfire bursts from you: every enemy within 3 cells takes 12 + 70% of your Healing power as fire damage, with a 30% chance to be set Burning for 2 turns.' },
+  summon_hellfire: { name: 'Summon Hellfire Spirits (3rd Tier)', kind: 'summon', school: 'divine', tier: 3, mp: 18, cd: 5, target: 'cell', range: 3, summon: { id: 'fire_spirit', n: 2, turns: 5 }, desc: '3rd tier. Two spirits of hellfire rise on free cells within 3 cells and fight for you for 5 turns.' },
+  infernal_smite: { name: 'Infernal Smite', kind: 'melee', school: 'divine', sp: 6, mp: 4, cd: 2, range: 1, power: 1.4, dtype: 'fire', target: 'enemy', vs: { angel: 1.6 }, requires: { melee: true }, desc: 'Needs a melee weapon. A blow wreathed in hellfire at an adjacent enemy: 140% weapon damage as fire damage, ×1.6 against angels.' },
 };
+
+// Racial class features (data/raceclass.js): one passive per race and class family.
+for (const [race, fams] of Object.entries(RACE_CLASS)) for (const [fam, f] of Object.entries(fams)) {
+  ABILITIES[rcId(race, fam)] = { name: f.name, kind: 'passive', school: 'racial', race, family: fam, mods: f.mods, desc: `${f.flavour} ${modsText(f.mods, TRAITS)}` };
+}
 
 // Battle statuses (combat.js applies them; the names and help text live here so the UI and skill text agree).
 export const STATUS_NAMES = {
@@ -171,7 +198,7 @@ export const STATUS_HELP = {
 export function abilityName(id) { return ABILITIES[id]?.name || id; }
 
 const DTYPE_NAME = { fire: 'Fire', cold: 'Cold', lightning: 'Lightning', acid: 'Acid', holy: 'Holy', negative: 'Negative', arcane: 'Arcane', poison: 'Poison', pierce: 'Piercing', blunt: 'Blunt', slash: 'Slashing' };
-const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smoke', holy: 'Holy ground' };
+const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smoke', holy: 'Holy ground', unholy: 'Defiled ground' };
 const pct = (v) => Math.round(v * 100) + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;
 function statusTxt(sid, val) {

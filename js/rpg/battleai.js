@@ -214,7 +214,7 @@ export const BattleAI = {
     }
     // badly hurt units without a way to heal drift toward whoever can heal them
     if (C.hpF < 0.35) {
-      const medic = C.friends.find((f) => f !== u && f.abilities.some((id) => ABILITIES[id]?.kind === 'heal'));
+      const medic = C.friends.find((f) => f !== u && f.abilities.some((id) => ABILITIES[id]?.kind === 'heal' && !ABILITIES[id].revive && this.healEffect(ABILITIES[id], u) === 'heal'));
       if (medic) p -= Math.max(0, cheb(n.x, n.z, medic.x, medic.z) - 3) * 0.8;
     }
     return p;
@@ -237,14 +237,21 @@ export const BattleAI = {
       if (ab.kind === 'heal') {
         if (ab.revive) return 0;
         const amt = (ab.base || 0) + (ab.power || 0) * u.s.heal;
-        const area = ab.allies ? C.friends.filter((f) => cheb(f.x, f.z, u.x, u.z) <= (ab.aoe || 0)) : [this.unitAt(tx, tz)].filter(Boolean);
+        const area = ab.allies ? this.healArea(u, ab) : [this.unitAt(tx, tz)].filter(Boolean);
         let s = 0;
         for (const f of area) {
-          if (this.hostile(u, f)) continue;
-          if (f.tags.includes('undead')) { s -= 12; continue; }
-          s += this.healValue(u, f, amt, C);
+          const fx = this.healEffect(ab, f), foe = this.hostile(u, f);
+          if (fx === 'harm') { // positive energy on the undead, or negative energy on the living
+            if (!foe) { s -= 12 + amt; continue; }
+            const dmg = amt * Math.max(0, f.resist?.[ab.energy === 'negative' ? 'negative' : 'holy'] ?? 1);
+            s += Math.min(dmg, f.hp) + (dmg >= f.hp ? 12 + this.dps(f) * 2 : 0);
+            for (const [sid, ch, turns, val] of ab.harmStatus || []) s += this.statusValue(u, f, sid, ch, turns, val, C, ab);
+            continue;
+          }
+          if (foe) continue;
+          if (fx === 'heal') s += this.healValue(u, f, amt, C);
           if (ab.cleanse) for (const st of f.statuses) if (ab.cleanse.includes(st.id)) s += (st.value || 4) * st.turns + (st.id === 'blind' ? this.dps(f) * 0.3 : 0);
-          for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, f, sid, ch, turns, val, C, ab);
+          if (fx === 'heal') for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, f, sid, ch, turns, val, C, ab);
         }
         return s - this.resourceCost(u, ab);
       }
@@ -253,8 +260,12 @@ export const BattleAI = {
         for (const [x, z] of this.area(u, id, tx, tz)) {
           const t = this.unitAt(x, z);
           if (!t) continue;
-          if (t.tags.includes('undead') || t.tags.includes('demon')) s += this.hostile(u, t) ? 6 + u.lvl * 0.7 : -10;
-          else if (!this.hostile(u, t)) s += Math.min(t.maxHp - t.hp, 3 + t.maxHp * 0.06) * 1.6;
+          const dark = t.tags.includes('undead') || t.tags.includes('demon'), mend = Math.min(t.maxHp - t.hp, 3 + t.maxHp * 0.06) * 1.6;
+          if (ab.ground[0] === 'unholy') { // defiled ground: mends the dark on your side, withers living foes
+            if (dark && !this.hostile(u, t)) s += mend;
+            else if (!dark && this.hostile(u, t) && !t.tags.includes('construct')) s += 6 + u.lvl * 0.7;
+          } else if (dark) s += this.hostile(u, t) ? 6 + u.lvl * 0.7 : -10;
+          else if (!this.hostile(u, t)) s += mend;
         }
         return s - this.resourceCost(u, ab);
       }
@@ -280,6 +291,7 @@ export const BattleAI = {
         const t = this.unitAt(x, z);
         if (!t || (t === u && !(ab.target === 'cell' && ab.power))) continue;
         if (ab.onlyTag && !t.tags.includes(ab.onlyTag)) continue;
+        if (ab.skipTags && ab.skipTags.some((g) => t.tags.includes(g))) continue;
         const foe = this.hostile(u, t);
         if (!foe && !(ab.target === 'cell' && ab.power && (ab.aoe || ab.line))) continue;
         let exp = 0;

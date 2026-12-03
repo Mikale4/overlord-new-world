@@ -120,6 +120,9 @@ export function startingKit(raceId, clsId) {
   const k = { equip: { ...base.equip }, items: base.items.map((x) => [...x]) };
   const R = RACE_KITS[raceId] || RACE_KITS.human;
   R.apply?.(k, clsId);
+  // the undead and demons pray to darker powers: a death's-head fetish instead of a holy symbol
+  const dark = (R.undead || raceId === 'demon') && Object.values(k.equip).includes('holy_symbol');
+  if (dark) { swap(k, 'holy_symbol', 'dark_symbol'); for (const it of k.items) if (it[0] === 'holy_water') it[0] = 'unholy_water'; }
   // everyone gets something to heal with and something to eat, suited to what they are
   if (R.undead) add(k, 'dark_salve', 2);
   else add(k, 'potion_minor', 1);
@@ -128,7 +131,7 @@ export function startingKit(raceId, clsId) {
   for (const s of Object.keys(k.equip)) if (!k.equip[s] || !ITEMS[k.equip[s]]) delete k.equip[s];
   k.items = k.items.filter(([id, n]) => ITEMS[id] && n > 0);
   k.coin = R.coin ?? 120;
-  k.notes = [base.note, R.note].filter(Boolean);
+  k.notes = [base.note, R.note, dark && 'A death\'s-head fetish in place of the holy symbol and unholy water in place of holy: your prayers go to darker powers.'].filter(Boolean);
   k.cls = CLASSES[clsId]?.name;
   return k;
 }

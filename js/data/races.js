@@ -12,7 +12,7 @@ export const RACES = {
   elf: {
     name: 'Elf', cat: 'Humanoid', acceptance: 'accepted',
     desc: 'Graceful forest folk. Rare in the Kingdom; in the Slane Theocracy many are enslaved, so some elves meet humans warily.',
-    attr: { dex: 2, int: 1, con: -1 }, traits: ['Keen senses: +8 accuracy', 'Forest-born: +10 evasion in forests'], resist: { mental: 0.75 }, immune: [], acc: 8,
+    attr: { dex: 2, int: 1, con: -1 }, traits: ['Keen senses: +8 accuracy', 'Forest-born: +10 evasion in battles fought in the forest'], resist: { mental: 0.75 }, immune: [], acc: 8, forestEva: 10,
   },
   dark_elf: {
     name: 'Dark Elf', cat: 'Humanoid', acceptance: 'accepted',
@@ -27,7 +27,7 @@ export const RACES = {
   goblin: {
     name: 'Goblin', cat: 'Demi-human', acceptance: 'shunned',
     desc: 'Small, quick and underestimated. Human towns distrust goblins: guards watch you and merchants charge more.',
-    attr: { dex: 2, str: -1, cha: -1 }, traits: ['Small: +6 evasion', 'Sneaky: stealth and backstab +15%', 'Darkvision'], resist: {}, immune: [], darkvision: true, eva: 6,
+    attr: { dex: 2, str: -1, cha: -1 }, traits: ['Small: +6 evasion', 'Sneaky: 15% harder to notice, and +15% damage when striking from behind or from hiding', 'Darkvision'], resist: {}, immune: [], darkvision: true, eva: 6, sneakDmg: 0.15, stealth: 0.85,
     racial: ['goblin_kin', 'hobgoblin'],
   },
   orc: {
@@ -39,7 +39,7 @@ export const RACES = {
   lizardman: {
     name: 'Lizardman', cat: 'Demi-human', acceptance: 'shunned',
     desc: 'Scaled warriors of the great lake. Strong swimmers with natural armour; the cold slows them.',
-    attr: { con: 2, str: 1, int: -1, cha: -1 }, traits: ['Scales: +2 defence', 'Swimmer: fast in water, +1 move on wet ground', 'Cold-blooded: weak to cold'], resist: { cold: 1.25, poison: 0.8 }, immune: [], def: 2, swim: true,
+    attr: { con: 2, str: 1, int: -1, cha: -1 }, traits: ['Scales: +2 defence', 'Swimmer: swims 60% faster, and water costs no extra movement in battle', 'Cold-blooded: weak to cold'], resist: { cold: 1.25, poison: 0.8 }, immune: [], def: 2, swim: true,
     racial: ['lizard_warrior', 'lizard_elder'],
   },
   vampire: {

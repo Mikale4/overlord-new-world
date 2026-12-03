@@ -107,6 +107,7 @@ add('ring_mana', { name: 'Ring of Mana', type: 'acc', slot: 'acc', mp: 12, value
 add('ring_might', { name: 'Ring of Might', type: 'acc', slot: 'acc', attr: { str: 2 }, value: 1400, weight: 0, rarity: 'fine' });
 add('charm_luck', { name: 'Lucky Charm', type: 'acc', slot: 'acc', crit: 3, value: 300, weight: 0 });
 add('holy_symbol', { name: 'Holy Symbol', type: 'acc', slot: 'acc', heal: 3, mdef: 1, value: 120, weight: 0 });
+add('dark_symbol', { name: 'Death\'s-Head Fetish', type: 'acc', slot: 'acc', heal: 3, mdef: 1, value: 120, weight: 0, desc: 'A bone charm of the dark powers. Focuses negative or infernal prayer as a holy symbol focuses holy prayer.' });
 add('nazarick_ring', { name: 'Ring of the Sorcerer King\'s Favour', type: 'acc', slot: 'acc', def: 3, mdef: 3, hpPct: 0.1, mp: 10, value: 8000, weight: 0, rarity: 'rare', desc: 'A plain ring of black metal, given by the Sorcerer King\'s own hand. Those of Nazarick who see it treat you differently.' });
 add('ring_mental', { name: 'Ring of Clear Mind', type: 'acc', slot: 'acc', resist: { mental: 0 }, value: 2500, weight: 0, rarity: 'rare', desc: 'Grants immunity to mind-affecting magic.' });
 
@@ -120,6 +121,7 @@ add('dark_salve', { name: 'Grave Salve', type: 'consumable', stack: true, value:
 add('stamina_draught', { name: 'Stamina Draught', type: 'consumable', stack: true, value: 60, weight: 0, use: { sp: 25, battle: true, field: true } });
 add('antidote', { name: 'Antidote', type: 'consumable', stack: true, value: 40, weight: 0, use: { cure: ['poison', 'bleed'], heal: 5, battle: true, field: true } });
 add('holy_water', { name: 'Holy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'holy', aoe: 1, range: 4, battle: true }, desc: 'Thrown: burns undead and demons in a small area.' });
+add('unholy_water', { name: 'Unholy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'negative', aoe: 1, range: 4, battle: true }, desc: 'Thrown: negative energy withers the living in a small area, and sears angels worst. The undead are untouched.' });
 add('alchemist_fire', { name: 'Alchemist\'s Fire', type: 'consumable', stack: true, value: 90, weight: 0, use: { dmg: 20, dtype: 'fire', aoe: 1, range: 4, battle: true, status: ['burn', 0.6, 2, 4] } });
 add('smoke_pellet', { name: 'Smoke Pellet', type: 'consumable', stack: true, value: 60, weight: 0, use: { flee: true, battle: true }, desc: 'Guarantees escape from an ordinary battle.' });
 add('bread', { name: 'Bread', type: 'consumable', stack: true, value: 2, weight: 0, use: { heal: 6, field: true, food: true } });
@@ -196,6 +198,7 @@ export const RECIPES = [
   { id: 'potion_healing', out: 'potion_healing', n: 1, in: { enfine_herb: 4, mushroom: 1 }, station: 'alchemy', skill: 'alchemy', lvl: 15, mins: 120 },
   { id: 'antidote', out: 'antidote', n: 2, in: { mushroom: 2, enfine_herb: 1 }, station: 'alchemy', skill: 'alchemy', lvl: 5, mins: 60 },
   { id: 'holy_water', out: 'holy_water', n: 2, in: { bone_dust: 1, enfine_herb: 1 }, station: 'alchemy', skill: 'alchemy', lvl: 10, mins: 60 },
+  { id: 'unholy_water', out: 'unholy_water', n: 2, in: { bone_dust: 1, ectoplasm: 1 }, station: 'alchemy', skill: 'alchemy', lvl: 10, mins: 60 },
   { id: 'alchemist_fire', out: 'alchemist_fire', n: 1, in: { mushroom: 2, bone_dust: 1 }, station: 'alchemy', skill: 'alchemy', lvl: 12, mins: 60 },
   { id: 'mana_potion', out: 'mana_potion', n: 1, in: { enfine_herb: 3, ectoplasm: 1 }, station: 'alchemy', skill: 'alchemy', lvl: 20, mins: 90 },
   { id: 'roast_meat', out: 'roast_meat', n: 1, in: { raw_meat: 1 }, station: 'campfire', skill: 'cooking', lvl: 0, mins: 20 },

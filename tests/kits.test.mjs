@@ -19,7 +19,8 @@ test('every race and class gets a valid kit it can use', () => {
       assert.deepEqual(equipWarnings(c, id), [], `${race} ${cls} is trained for ${id}`);
     }
     for (const [id, n] of k.items) assert.ok(ITEMS[id] && n > 0, `${race} ${cls}: ${id}`);
-    assert.ok(k.coin > 0 && k.notes.length === 2);
+    // a class note and a race note, plus one more when the holy symbol was swapped for a dark one
+    assert.ok(k.coin > 0 && k.notes.length === (Object.values(k.equip).includes('dark_symbol') ? 3 : 2));
     const undead = RACES[race].undead;
     const heals = k.items.map(([id]) => id);
     if (undead) { assert.ok(heals.includes('dark_salve'), `${race} carries grave salve`); assert.ok(!heals.includes('potion_minor'), `${race} has no potion that would burn it`); }

@@ -20,7 +20,7 @@ import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { runDirector, resolveEvent } from '../sim/director.js';
 import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock } from '../sim/time.js';
-import { PLACES, regionName, settlementAt, katzeMask, WORLD, heightAt } from '../world/geo.js';
+import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt } from '../world/geo.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { RNG, clamp, fmtCoins, uid } from '../core/math.js';
 import { Scenes } from './scenes.js';
@@ -344,9 +344,11 @@ export class Game {
     if (w > 60) m *= 0.7;
     if (this.S.player.injured) m *= 0.9;
     if (CR.withYou(this.S, 'mount') && !this.interior()) { const p = this.player.body.pos; if (!settlementAt(p.x, p.z)) m *= 1.4; }
+    if (this.player?.body.inWater && RACES[this.S.player.race]?.swim) m *= 1.6; // lizardmen are built for the lake
     return m;
   }
-  stealthMul() { return this.S.player.classes.thief || this.S.player.classes.assassin || this.S.player.classes.ninja ? 0.7 : 1; }
+  // how close monsters notice you from: rogues and small sneaky races get closer
+  stealthMul() { const c = this.S.player; return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1); }
   // Inside a roofed building: returns the cutaway box and height, cached per block the player stands in.
   interior() {
     const pos = this.player.body.pos;
@@ -689,7 +691,8 @@ export class Game {
     const S = this.S;
     const pos = this.player.body.pos;
     const sun = isDaylight(hourOf(S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const allies = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun }, uid: c.isPlayer ? 'player' : c.id })));
+    const forest = !this.interior() && forestMask(pos.x, pos.z) > 0.55; // an elf fights at home among the trees
+    const allies = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun, forest }, uid: c.isPlayer ? 'player' : c.id })));
     for (const a of o.allies || []) allies.push(a);
     // an agent of Nazarick is never quite alone
     const guard = !o.meta?.nazarick && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
@@ -1509,7 +1512,8 @@ export class Game {
       const who = A.allies ? this.partyChars() : [t];
       const parts = [];
       for (const x of who) {
-        if (RACES[x.race]?.undead) { parts.push(`${x.name} is undead and would be burned`); continue; }
+        const undead = !!RACES[x.race]?.undead;
+        if (A.energy === 'negative' ? !undead : undead) { parts.push(A.energy === 'negative' ? `${x.name} is alive and ${A.harmLiving ? 'would be withered' : 'cannot be mended by it'}` : `${x.name} is undead and would be burned`); continue; }
         const max = CH.derived(x).maxHp, before = x.hp;
         x.hp = Math.min(max, x.hp + amt);
         const got = Math.round(x.hp - before);
@@ -1541,7 +1545,7 @@ export class Game {
     if (u.healPct) who.hp = clamp(who.hp + d.maxHp * u.healPct * (undead ? -0.5 : 1), 1, d.maxHp);
     if (u.mp) who.mp = Math.min(d.maxMp, who.mp + u.mp);
     if (u.sp) who.sp = Math.min(d.maxSp, who.sp + u.sp);
-    if (u.cast === 'light_healing') who.hp = Math.min(d.maxHp, who.hp + 30);
+    if (u.cast === 'light_healing') who.hp = clamp(who.hp + (undead ? -15 : 30), 1, d.maxHp); // the scroll's light burns the undead, as in battle
     if (u.food) this.advanceTime(5 * 60);
     this.sfx(/potion|elixir|ale|wine|water|mead|tea|milk/.test(id) ? 'drink' : u.food ? 'eat' : 'pickup');
     return null;

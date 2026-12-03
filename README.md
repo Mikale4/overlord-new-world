@@ -67,13 +67,37 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Creation in six steps: identity, race, class, point-buy attributes, appearance, origin.
 - 15 races (Human, Elf, Dark Elf, Dwarf, Goblin, Orc, Lizardman, Vampire, Skeleton, Zombie, Demon, Angel, Insectoid,
   Doppelganger, Automaton) with their own stats, resistances, immunities, weaknesses (e.g. undead and sunlight,
-  holy damage, poison immunity) and how society treats them.
+  holy damage, poison immunity) and how society treats them. Race traits are all real rules: elves get +10 evasion
+  in battles fought in the forest, goblins are harder to notice and hit 15% harder from behind or from hiding, and
+  lizardmen swim 60% faster.
+- **The same class plays differently for every race.** Classes fall into seven families (warriors, rangers, rogues,
+  priests, arcane casters, druids, monks), and each of the 15 races has its own feature for each family: 105 racial
+  class features, all different within a family. You pick one up with your first level in that family. They are real
+  numbers and battle traits on the character sheet, for example:
+  - a Dwarf warrior holds the line (Guard Stance), but a Dwarf mage's armour spoils fewer spells;
+  - an Orc mage builds Fury like a berserker, and a Goblin archer starts every fight hidden;
+  - a Skeleton warrior blocks with a shield, and a Demon mage's fire burns 15% hotter;
+  - an Angel soldier hits the undead and demons 15% harder.
+  Creation shows your race's feature for every family, and the class step and class cards say what yours will be.
+- **Undead and demons pray to other powers.** A Human Cleric heals with life. A Zombie, Skeleton or Vampire Cleric (or
+  Druid) channels negative energy instead:
+  - Dark Mending, Dark Cure Wounds and Mass Dark Cure mend the undead, the caster included, and wither the living;
+    the battle preview warns before you aim one at a living friend.
+  - Unholy Smite replaces Holy Smite, and Desecrate (defiled ground that heals your undead and withers living foes)
+    replaces Consecrate.
+  - Rebuke Life (living enemies only) replaces Turn Undead, and the summon calls a wraith instead of an angel.
+  - Undead and demon clerics start with a Death's-Head Fetish and Unholy Water in place of the holy symbol and holy
+    water. Both are sold at the fence and the black market.
+  A Demon priest calls hellfire instead: Hellfire Smite, Hellfire Burst and fire spirits. Life magic still mends a
+  living demon. Player demons, angels and automatons count as demons, angels and constructs, so holy ground,
+  smites and negative energy treat them as they treat monsters of that kind. The battle AI knows which side of the
+  grave each of its allies is on.
 - Overlord-style levels: a total level split between **racial** classes (28, e.g. Skeleton → Skeleton Mage → Elder Lich
   → Overlord) and **job** classes (23: 8 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
   normal: every level up you choose which class gets the level.
-- 121 abilities: active skills, passives, and spells of tiers 1–7 and 10, gated by caster level. Every base class
-  starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond, Unarmoured
+- 241 abilities (136 skills, passives and spells, plus the 105 racial class features). Spells of tiers 1–7 and 10
+  are gated by caster level. Every base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond, Unarmoured
   Discipline). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
@@ -102,7 +126,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   it. The one exception is the Priest's Raise Dead (5th tier, divine caster level 20). The sheet lists such spells
   as waiting, with the caster level they need, and a level-up names every spell it makes castable.
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
-  without penalty (others are allowed but cost accuracy, evasion and spellcasting). 208 items, materials from iron to
+  without penalty (others are allowed but cost accuracy, evasion and spellcasting). 210 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
 
 **Living world**

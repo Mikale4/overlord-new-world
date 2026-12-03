@@ -160,7 +160,7 @@ export const SHOPS = {
   food: { name: 'Food Stall', buys: ['food', 'herb'], items: ['bread', 'rations', 'roast_meat', 'ale', 'herb_stew'] },
   herbs: { name: 'Herb Stall', buys: ['herb'], items: ['enfine_herb', 'mushroom', 'antidote', 'potion_minor'] },
   cloth: { name: 'Clothier', buys: ['hide'], items: ['clothes', 'robe', 'cloak', 'hood_mask', 'boots', 'leather_gloves', 'gi', 'wizard_hat'] },
-  fence: { name: 'The Den', buys: ['weapon', 'armor', 'magic', 'misc', 'potion', 'ore', 'hide'], fence: true, items: ['lockpick', 'smoke_pellet', 'dagger_steel', 'cloak_shadow', 'dark_salve', 'hood_mask', 'tome_negative_energy'] },
+  fence: { name: 'The Den', buys: ['weapon', 'armor', 'magic', 'misc', 'potion', 'ore', 'hide'], fence: true, items: ['lockpick', 'smoke_pellet', 'dagger_steel', 'cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'hood_mask', 'tome_negative_energy'] },
 };
 for (const s of Object.values(SHOPS)) s.items = s.items.filter((i) => ITEMS[i]);
 

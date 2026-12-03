@@ -3,6 +3,8 @@
 import { CLASSES, ARMOR_RANK } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
+import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId } from '../data/raceclass.js';
+import { TRAITS } from './traits.js';
 import { ITEMS, WEAPONS } from '../data/items.js';
 import { clamp, uid } from '../core/math.js';
 
@@ -80,14 +82,26 @@ export function tierOk(c, id) {
   return maxTier(c, a.school) >= a.tier;
 }
 
+// The form a spell takes in this character's hands: an undead cleric's Light Healing is Dark Mending,
+// a demon's Holy Smite is Hellfire Smite (data/raceclass.js).
+export function raceSwap(c, id) { return ENERGY[RACE_ENERGY[c.race]]?.swap[id] || id; }
+// The racial class features this character has: one per class family they have a level in.
+export function raceFeatures(c) {
+  const fams = new Set(Object.keys(c.classes || {}).map((k) => FAMILY[k]).filter(Boolean));
+  return [...fams].filter((f) => RACE_CLASS[c.race]?.[f]).map((f) => rcId(c.race, f));
+}
+// The feature a race gets from a class (its family's), and the race's kind of divine energy.
+export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f && RACE_CLASS[race]?.[f] ? rcId(race, f) : null; }
+export function energyOf(race) { return ENERGY[RACE_ENERGY[race]] || null; }
 // Every ability the character can use (active and passive).
 export function knownAbilities(c) {
   const set = new Set(['attack']);
   for (const [k, l] of Object.entries(c.classes)) {
     const g = CLASSES[k]?.grants || {};
-    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => set.add(i));
+    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => set.add(raceSwap(c, i)));
   }
-  for (const id of c.learned || []) set.add(id);
+  for (const id of c.learned || []) set.add(raceSwap(c, id));
+  for (const id of raceFeatures(c)) set.add(id);
   return [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
 }
 // Spells your classes have taught that are beyond the tier your caster level reaches: what each waits for.
@@ -95,8 +109,8 @@ export function pendingSpells(c) {
   const out = [];
   for (const [k, l] of Object.entries(c.classes)) for (const [lv, ids] of Object.entries(CLASSES[k]?.grants || {})) {
     if (l < +lv) continue;
-    for (const id of ids) {
-      const a = ABILITIES[id];
+    for (const id0 of ids) {
+      const id = raceSwap(c, id0), a = ABILITIES[id];
       if (!a || tierOk(c, id) || out.some((p) => p.id === id)) continue;
       const type = SCHOOL_CASTER[a.school] || a.school;
       out.push({ id, cls: k, tier: a.tier, type, need: SPELL_TIER_CASTER_LEVEL[a.tier], have: casterLevels(c)[type] || 0 });
@@ -144,6 +158,8 @@ export const PASSIVE_WHEN = {
   ranged: { text: 'a ranged weapon in hand', test: (k) => (k.ranged ? null : 'you are not holding a bow or other ranged weapon') },
   armoured: { text: 'medium or heavy armour', test: (k) => (k.worn >= ARMOR_RANK.medium ? null : `${k.heaviest?.name || 'what you wear'} is lighter than medium armour`) },
   sword: { text: 'a sword in hand', test: (k) => (k.sword ? null : 'you are not holding a sword') },
+  shield: { text: 'a shield', test: (k) => (k.shield ? null : 'you are not carrying a shield') },
+  unarmed: { text: 'bare fists (wraps and knuckles count)', test: (k) => (k.unarmed ? null : `you are holding ${k.weaponName || 'a weapon'}`) },
 };
 // What each passive is doing right now. derived() applies exactly these mods, so the sheet can never disagree with battle.
 export function passiveStates(c, k, without) {
@@ -192,7 +208,8 @@ export function derived(c, ctx = {}) {
   const unarmored = !bodyItem || bodyItem.wc === 'cloth';
 
   // Passives (some only work under a condition: see PASSIVE_WHEN)
-  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword }, ctx.without);
+  const offIt = ITEMS[c.equip.off];
+  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, weaponName: w.name }, ctx.without);
   const on = pstate.filter((p) => p.active).map((p) => p.mods);
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
   const trained = P('armorPenalty') < 0 ? 0.5 : 1;
@@ -204,13 +221,13 @@ export function derived(c, ctx = {}) {
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
   let acc = 75 + (W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
-  const eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
+  const eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
   const atkFlat = statMod + bab * 0.5 + P('atkFlat');
   let atkPct = P('atkPct');
   // Spell power (arcane and necromantic spells): Intelligence. Nature power (druid spells): Wisdom.
   // Healing power (heals and divine spells): Wisdom. Item spell power (staffs, wands) adds to both kinds of spell.
   const matk = (2 + mod(A.int) * 1.5 + cast.arcane * 0.8 + sum('matk')) * (1 + P('matkPct'));
-  const natk = 2 + mod(A.wis) * 1.5 + cast.nature * 0.8 + sum('matk');
+  const natk = (2 + mod(A.wis) * 1.5 + cast.nature * 0.8 + sum('matk')) * (1 + P('natkPct'));
   const heal = (2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal')) * (1 + P('healPct'));
   // What weapon and body techniques put statuses on a foe with (stuns, roots, poisons): the attribute of the
   // weapon in hand. Presence (Charisma) drives taunts, terror and charm. Fortitude (Constitution) resists the
@@ -236,13 +253,21 @@ export function derived(c, ctx = {}) {
     if (!(head && (head.disguise || 0) > 0)) { sunWeak = true; def *= 0.85; } // and 15% less damage (the battle's Sunlight status; hitDamage for the sheet)
   }
   if (c.injured > 0) { maxHp = Math.round(maxHp * 0.8); acc -= 5; }
+  // racial class features: extra damage of one kind, extra against some foes, battle traits
+  const dmgTypePct = {}, bane = {}, traits = [];
+  for (const m of on) {
+    for (const [k, v] of Object.entries(m.dmgType || {})) dmgTypePct[k] = (dmgTypePct[k] || 0) + v;
+    for (const [k, v] of Object.entries(m.bane || {})) bane[k] = (bane[k] || 0) + v;
+    for (const t of m.traits || []) traits.push(t);
+  }
+  const castFail = over * 0.15 * Math.max(0, 1 + P('castFailPct'));
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged,
-    atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: over * 0.15, worn, allowed,
-    regen: (race.regen || 0) + P('regen'), drain: race.drain || 0, counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'),
+    atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
+    dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
-    castFail: over * 0.15, cast, passives: pstate,
+    castFail, cast, passives: pstate,
   };
 }
 
@@ -254,9 +279,11 @@ export function hitDamage(d) {
 // The stats the character sheet lists, with how to show a change in each.
 export const SHEET_STATS = [
   ['maxHp', 'Max HP'], ['maxMp', 'Max MP'], ['maxSp', 'Max SP'], ['def', 'Defence'], ['mdef', 'Magic defence'], ['acc', 'Accuracy'], ['eva', 'Evasion'],
-  ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['heal', 'Healing power'],
-  ['regen', 'Regeneration', '% HP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
+  ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'],
+  ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
+  ['drain', 'Life drain', '%', 100], ['castFail', 'Spell failure in armour', '%', 100],
 ];
+const PCT_SHOWN = { matkPct: ['matk', 'Spell power'], natkPct: ['natk', 'Nature power'], healPct: ['heal', 'Healing power'], mpPct: ['maxMp', 'Max MP'], hpPct: ['maxHp', 'Max HP'], atkPct: ['hit', 'Damage per hit'] };
 const sheetVal = (d, k) => (k === 'hit' ? hitDamage(d)[1] : Math.round((d[k] || 0) * 100) / 100);
 // For each passive: whether it is on, why not, and exactly how much it changes each stat right now
 // (worked out by recomputing the character without it, so conditional and scaling passives are exact).
@@ -272,7 +299,12 @@ export function passiveBreakdown(c, ctx = {}) {
       const shown = scale ? v : Math.round(a) - Math.round(b);
       if (Math.abs(shown) >= 0.1) out.diffs.push({ k, label, v: shown, unit: unit || '' });
     }
+    // a percentage too small to move the rounded number yet (early levels) is still shown as what it is
+    for (const [mk, [k, label]] of Object.entries(PCT_SHOWN)) if (p.mods[mk] && !out.diffs.some((x) => x.k === k)) out.resist.push(`${label} ${p.mods[mk] > 0 ? '+' : ''}${Math.round(p.mods[mk] * 100)}%`);
     for (const [k, v] of Object.entries(p.mods.resist || {})) out.resist.push(`${k} damage −${Math.round((1 - v) * 100)}%`);
+    for (const [k, v] of Object.entries(p.mods.dmgType || {})) out.resist.push(`${k} damage dealt +${Math.round(v * 100)}%`);
+    for (const [k, v] of Object.entries(p.mods.bane || {})) out.resist.push(`+${Math.round(v * 100)}% weapon damage vs ${k}`);
+    for (const t of p.mods.traits || []) out.resist.push(`battle trait: ${TRAITS[t]?.name || t}`);
     out.immune = p.mods.immune || [];
     return out;
   });
@@ -367,7 +399,7 @@ export function addClassLevel(c, id, initial = false) {
   // everything this level made usable: the class's own grants, and spells from any class whose tier the new
   // caster level has just reached; plus what the class taught that is still beyond your tier
   const newAbilities = knownAbilities(c).filter((x) => !knew.has(x));
-  const waiting = (cl.grants?.[c.classes[id]] || []).filter((x) => !tierOk(c, x));
+  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => raceSwap(c, x)).filter((x) => !tierOk(c, x));
   return { newAbilities, waiting, level: c.classes[id] };
 }
 

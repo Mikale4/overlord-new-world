@@ -179,7 +179,7 @@ export function courtCheck(S) {
   if (S.abroad?.court) problems.push('You have already been to court on this visit.');
   return problems;
 }
-export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
+export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
 
 // ---------------------------------------------------------------- Teleportation (5th tier)
 // The spell takes the caster and everyone following them to a place the player has stood in themselves,

@@ -21,17 +21,19 @@ export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az 
 
 // ---------------------------------------------------------------------------------------------
 // Units
+// Player races that count as monster kinds for holy ground, smites and negative energy.
+const RACE_TAG = { demon: 'demon', angel: 'angel', automaton: 'construct' };
 export function unitFromChar(c, side, o = {}) {
   const d = derived(c, o.ctx || {});
   return {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, regen: d.regen, drain: d.drain, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
-    abilities: actives(c), passives: passives(c), tags: d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman'],
+    abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
     controlled: o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
-    traits: charTraits(c.classes), style: charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
+    traits: new Set([...charTraits(c.classes), ...d.traits]), style: charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
 }
 
@@ -265,6 +267,10 @@ export class Battle {
     } else if (g.type === 'holy' && !entering) {
       if (u.tags.includes('undead') || u.tags.includes('demon')) this.damage(u, Math.round(5 + g.lvl * 0.7), 'holy', src, { env: true, text: `The sanctified ground burns ${u.name}.` });
       else if (u.side === g.side) this.heal(u, Math.round(3 + u.maxHp * 0.06), null);
+    } else if (g.type === 'unholy' && !entering) {
+      const dark = u.tags.includes('undead') || u.tags.includes('demon');
+      if (dark && u.side === g.side) this.heal(u, Math.round(3 + u.maxHp * 0.06), null);
+      else if (!dark && u.side !== g.side && !u.tags.includes('construct')) this.damage(u, Math.round(5 + g.lvl * 0.7), 'negative', src, { env: true, text: `The defiled ground withers ${u.name}.` });
     }
   }
 
@@ -477,6 +483,20 @@ export class Battle {
     if (ab.kind === 'summon' && this.units.filter((v) => v.alive && v.summoner === u.uid).length >= 3) return 'Too many summons';
     return null;
   }
+  // What a healing spell does to a creature. Life energy (the usual kind) heals the living and burns the undead;
+  // negative energy (an undead caster's) mends the undead and withers the living, or leaves them be.
+  healEffect(ab, t) {
+    const undead = t.tags.includes('undead');
+    if (ab.energy === 'negative') return undead ? 'heal' : ab.harmLiving && !t.tags.includes('construct') ? 'harm' : 'none';
+    return undead ? 'harm' : 'heal';
+  }
+  // Who an area heal around the caster touches: allies it can heal (a life-energy wave skips nobody friendly;
+  // a negative wave mends the undead among them) and, for negative energy, the living enemies it withers.
+  healArea(u, ab) {
+    const near = this.units.filter((v) => v.alive && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0));
+    if (ab.energy !== 'negative') return near.filter((v) => !this.hostile(u, v));
+    return near.filter((v) => (this.hostile(u, v) ? this.healEffect(ab, v) === 'harm' : this.healEffect(ab, v) === 'heal'));
+  }
   // A status strength given as 'matk1' / 'heal1' scales with the caster's Spell or Healing power.
   statusAmount(src, value) {
     if (typeof value !== 'string') return value;
@@ -511,6 +531,7 @@ export class Battle {
       if (ab.target === 'enemy' && d > 1 && this.groundAt(x, z)?.type === 'smoke') continue;
       if (ab.target === 'enemy' && !(t && t !== u && this.hostile(u, t))) continue;
       if (ab.target === 'ally' && !(t && !this.hostile(u, t))) continue;
+      if (ab.target === 'any' && !t) continue;
       if (ab.target === 'corpse' && !this.corpses.some((c) => c.x === x && c.z === z && !this.unitAt(x, z))) continue;
       if (ab.kind === 'summon' && ab.target === 'cell' && !this.free(x, z)) continue;
       if (ab.target === 'enemy' && t && this.has(t, 'hidden') && d > 1) continue;
@@ -617,11 +638,12 @@ export class Battle {
     }
     const cells = ab.target === 'self' && !ab.aoe ? [] : (ab.aoe || ab.line ? this.area(u, id, tx, tz) : [[tx, tz]]);
     let targets = cells.map(([x, z]) => this.unitAt(x, z)).filter(Boolean);
-    if (ab.kind === 'heal' || ab.kind === 'buff') targets = targets.filter((t) => !this.hostile(u, t));
+    if ((ab.kind === 'heal' && ab.target !== 'any') || ab.kind === 'buff') targets = targets.filter((t) => !this.hostile(u, t));
     else if (ab.target === 'cell' && ab.power && (ab.aoe || ab.line)) targets = targets.filter((t) => t !== u); // area spells hit everyone caught in them
-    else if (ab.target !== 'ally') targets = targets.filter((t) => this.hostile(u, t));
+    else if (ab.target !== 'ally' && ab.target !== 'any') targets = targets.filter((t) => this.hostile(u, t));
     if (ab.onlyTag) targets = targets.filter((t) => t.tags.includes(ab.onlyTag));
-    if (ab.allies && ab.kind === 'heal') targets = this.units.filter((v) => v.alive && !this.hostile(u, v) && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0));
+    if (ab.skipTags) targets = targets.filter((t) => !ab.skipTags.some((g) => t.tags.includes(g)));
+    if (ab.allies && ab.kind === 'heal') targets = this.healArea(u, ab);
     // Taunt: a taunted unit must attack its taunter if possible
     for (const t of targets) this.resolveOn(u, t, ab, id, wasHidden);
     if (ab.steal) this.steal(u, targets[0]);
@@ -645,10 +667,15 @@ export class Battle {
     if (ab.kind === 'heal') {
       if (ab.revive) return;
       const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (u.s.heal || 0)) * this.rng.range(0.9, 1.1));
-      if (t.tags.includes('undead')) { this.damage(t, amt, 'holy', u, { spell: true }); }
-      else { const got = this.heal(t, amt, u); if (u.kind === 'char') u.deeds.healed = (u.deeds.healed || 0) + got; }
-      if (ab.cleanse) t.statuses = t.statuses.filter((s) => !ab.cleanse.includes(s.id));
-      for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
+      const fx = this.healEffect(ab, t);
+      if (fx === 'harm') {
+        this.damage(t, amt, ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
+        if (t.alive) for (const [sid, ch, turns, val] of ab.harmStatus || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
+      } else if (fx === 'heal') {
+        const got = this.heal(t, amt, u); if (u.kind === 'char') u.deeds.healed = (u.deeds.healed || 0) + got;
+        for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
+      } else this.emit({ type: 'text', text: `Negative energy cannot mend ${t.name}.` });
+      if (ab.cleanse && !this.hostile(u, t)) t.statuses = t.statuses.filter((s) => !ab.cleanse.includes(s.id));
       return;
     }
     if (ab.kind === 'buff' || (ab.kind === 'debuff' && !this.hostile(u, t))) {
@@ -758,6 +785,9 @@ export class Battle {
     if (this.has(u, 'fear')) mult -= 0.2;
     if (this.has(t, 'mark')) mult += 0.2;
     if (this.has(u, 'sunweak')) mult -= 0.15;
+    mult += u.s.dtypePct?.[dtype] || 0;
+    if (physical) for (const [tag, v] of Object.entries(u.s.bane || {})) if (t.tags.includes(tag)) mult += v;
+    if (flank === 2 && u.s.sneakDmg) mult += u.s.sneakDmg;
     if (flank === 1) mult += 0.1;
     if (flank === 2) mult += 0.25 + (ab.backBonus || 0) * 0.5;
     if (dh >= 2 && physical) mult += 0.1;
@@ -791,7 +821,10 @@ export class Battle {
     try {
       if (ab.kind === 'heal') {
         const amt = Math.round((ab.base || 0) + (ab.power || 0) * (u.s.heal || 0));
-        return t.tags.includes('undead') ? { heal: 0, harm: amt, notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [] };
+        const fx = this.healEffect(ab, t);
+        if (fx === 'none') return { heal: 0, notes: ['Negative energy cannot mend the living'] };
+        if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
+        return fx === 'harm' ? { heal: 0, harm: amt, notes: ['Positive energy burns the undead'] } : { heal: Math.min(amt, t.maxHp - t.hp), over: Math.max(0, amt - (t.maxHp - t.hp)), notes: u.traits.has('overheal') && amt > t.maxHp - t.hp ? ['Excess becomes a ward'] : [] };
       }
       if (!ab.power) return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: [] };
       const sneak = this.has(u, 'hidden');
@@ -1062,7 +1095,7 @@ export class Battle {
       for (let z = tz - (U.aoe || 0); z <= tz + (U.aoe || 0); z++) for (let x = tx - (U.aoe || 0); x <= tx + (U.aoe || 0); x++) {
         const v = this.unitAt(x, z);
         if (v && this.hostile(u, v)) {
-          this.damage(v, Math.round(U.dmg * this.rng.range(0.9, 1.1) * (U.dtype === 'holy' && (v.tags.includes('undead') || v.tags.includes('demon')) ? 1.6 : 1)), U.dtype, u, {});
+          this.damage(v, Math.round(U.dmg * this.rng.range(0.9, 1.1) * ((U.dtype === 'holy' && (v.tags.includes('undead') || v.tags.includes('demon'))) || (U.dtype === 'negative' && v.tags.includes('angel')) ? 1.6 : 1)), U.dtype, u, {});
           if (U.status && v.alive) this.applyStatus(u, v, ...U.status);
         }
       }

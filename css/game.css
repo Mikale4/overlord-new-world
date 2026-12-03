@@ -139,6 +139,10 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .touch { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 58px 58px; gap: 10px; }
 .touch button { width: 58px; height: 58px; border-radius: 50%; font-size: 22px; background: rgba(20,16,12,0.6); color: var(--gold2); border: 1px solid rgba(216,180,106,0.5); touch-action: none; }
 .touch .use.lit { background: rgba(120,90,30,0.85); box-shadow: 0 0 12px rgba(240,200,100,0.6); }
+.touch { position: fixed; }
+.touch .walk { position: absolute; left: -54px; bottom: 4px; width: 46px; height: 46px; padding: 10px; display: grid; place-items: center; opacity: 0.85; }
+.touch .walk svg { width: 100%; height: 100%; display: block; }
+.touch .walk.on { background: rgba(60,90,60,0.85); color: #d8f0c0; border-color: rgba(150,210,140,0.8); box-shadow: 0 0 10px rgba(140,210,130,0.5); opacity: 1; }
 #joystick { position: fixed; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.2); display: none; z-index: 9; pointer-events: none; }
 #joyknob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(216,180,106,0.45); }
 
@@ -465,6 +469,39 @@ body.film::after { content: ''; position: fixed; inset: 0; pointer-events: none;
 .modal > .mtoasts.top { position: sticky; top: -14px; z-index: 3; margin: -14px -16px 8px; background: rgba(14,11,16,0.94); border-bottom: 1px solid rgba(216,180,106,0.2); }
 
 /* Phones */
+/* The notice meter over a monster group you are near (game/noticeview.js) */
+.noticebox { position: absolute; inset: 0; }
+.notice { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 6px 5px; border-radius: 9px; background: rgba(12,9,14,0.62); border: 1px solid rgba(255,255,255,0.13); box-shadow: 0 2px 6px rgba(0,0,0,0.45); transform-origin: 50% 100%; color: #ece4d4; transition: opacity .25s, color .25s, border-color .25s; will-change: transform; }
+.notice .eye { display: block; width: 28px; height: 16px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8)); }
+.notice .eye svg { display: block; width: 100%; height: 100%; }
+.notice .mk { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font: 800 17px/1 var(--display); color: inherit; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.notice .bar { width: 34px; height: 5px; border-radius: 3px; background: rgba(8,6,10,0.75); border: 1px solid rgba(0,0,0,0.85); overflow: hidden; }
+.notice .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f2e4a4, #f0a838); transition: width .12s linear; }
+.notice.far { opacity: 0.55; color: #b8b0a2; }
+.notice.far .bar { visibility: hidden; }
+.notice.calm { color: #ece4d4; }
+.notice.sus { color: #f2c860; }
+.notice.sus.look { color: #f5973a; }
+.notice.sus.look .eye { animation: noticeLook 0.9s ease-in-out infinite; }
+.notice.seen { color: #ff5a3c; border-color: rgba(255,90,60,0.6); }
+.notice.sus.look { border-color: rgba(245,151,58,0.5); }
+.notice.seen .bar i { background: linear-gradient(90deg, #ff8a5a, #e0301c); }
+.notice.seen .mk { animation: noticePop .35s ease-out; }
+.notice.lost { color: #a8a6a0; opacity: 0.8; }
+.notice.lost .bar { visibility: hidden; }
+@keyframes noticeLook { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-2px); } 70% { transform: translateX(2px); } }
+@keyframes noticePop { from { transform: translateX(-50%) scale(1.9); opacity: 0.3; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+/* Before a fight: their level and the danger to your side (rpg/threat.js) */
+.threat { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: 1px; flex: none; align-items: center; }
+.opt .threat { margin-left: auto; padding-left: 6px; }
+.threat span, .opt .threat span { font-family: var(--ui); font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 4px; min-width: 0; letter-spacing: 0.02em; white-space: nowrap; }
+.tlv, .opt .threat .tlv { background: rgba(255,255,255,0.08); color: #ddd5c4; border: 1px solid rgba(255,255,255,0.16); }
+.tdg, .opt .threat .tdg { color: #15110c; font-weight: 700; border: 1px solid rgba(0,0,0,0.3); }
+.threat span.tdg.dg-trivial { background: #8d8a82; } .threat span.tdg.dg-easy { background: #74b45e; } .threat span.tdg.dg-fair { background: #d0bb56; }
+.threat span.tdg.dg-hard { background: #df8a3c; } .threat span.tdg.dg-deadly { background: #cf4430; color: #fff3ee; }
+.threat span.tdg.dg-hopeless { background: #4a0f22; color: #f6d4de; border-color: #b0385a; box-shadow: 0 0 6px rgba(176,56,90,0.6); }
+.btn .threat { margin-left: 6px; }
 @media (max-width: 700px) {
   .screen.create { align-items: flex-end; padding: 8px; }
   .create-panel { max-height: 60vh; width: 100%; }

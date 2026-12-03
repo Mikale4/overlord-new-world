@@ -25,7 +25,7 @@ Tests (Node 20+): `cd overlord && node --test tests/*.test.mjs`
 
 | Action | Keyboard / mouse | Touch |
 | --- | --- | --- |
-| Move | WASD / arrows (hold Shift to walk) | left-side joystick |
+| Move | WASD / arrows (hold Shift, or press Z, to walk quietly) | left-side joystick (footprints button to walk quietly) |
 | Camera | drag with the mouse, wheel to zoom | drag on the right side |
 | Jump | Space | ⤒ |
 | Talk / use / gather | E or Enter | ✋ |
@@ -180,6 +180,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
+- **Guards have to notice you.** While you are wanted somewhere (a bounty there, or a monster seen in town), each
+  guard notices you the way a monster group does (below), out to 14 paces, with the same meter over their head;
+  when one has, they and the guards near them confront you. A guard who sees the crime, or catches your hand in
+  their own pocket, knows you at once. Any other guard who hears the cry turns to look and is already half way to
+  noticing you. If you run or talk your way out, they leave you alone for a while.
 - Hire mercenaries for a daily wage, befriend NPCs into companions (they can leave if your karma offends them).
 - Heteromorphic races are feared or attacked in human towns until you hide your face — or until E-Rantel becomes
   the Sorcerer Kingdom, after which they are tolerated.
@@ -203,12 +208,46 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   number, bar change, block or miss appears. A six-cut art shows six swings, each with its own number. Each missile
   of Magic Arrow shows its number when it hits. A blocked blow is one swing, not two. Everyone caught in a fireball,
   whirlwind or thrown flask reacts together as the blast hits.
+- **Sizing up a fight.** Anything that starts a fight shows who you would be fighting and how dangerous they are
+  for you. This covers the Attack prompt over a monster group, Attack in a conversation and its confirmation, the
+  guards' "Resist arrest", story choices that start a fight, and the arena and tunnel bouts. It shows their level
+  (racial and job levels for people and monsters that have them; a human's levels are all job levels; a few beings
+  hide theirs, "Lv ??") and a danger rating from Trivial to Hopeless. The confirmation also names any guards who
+  would join in. The rating comes from fighting the battle out on paper with the real combat rules, for you and
+  your companions as you are now: hit chances, damage and criticals, blocks and deflects, statuses, healing,
+  potions, mana and stamina, and when monsters flee. The bands were measured against 600 real battles fought on
+  auto-battle:
+  - Trivial: you win every time.
+  - Easy: about 19 times in 20.
+  - Fair: about 4 times in 5.
+  - Hard: a little under half the time.
+  - Deadly: about 1 time in 5.
+  - Hopeless: you almost always lose.
+
+  Foes nothing of yours can hurt are Hopeless, and the text says so. It is an estimate of auto-battle: playing
+  well yourself can beat it. "Before a fight, show…" in Settings picks level, danger or both.
 - **Starting a fight.** Monster groups chase you once they notice you, and a fight starts when they reach you.
-  Noticing takes a moment: about 2.5 seconds at the edge of their senses, under half a second up close, and half as
-  fast while you walk. Stealth (thieves, assassins, ninjas, goblins and other sneaky races) shortens how far they
-  sense and slows them further. Walking into a group or pressing Attack (✋ / E) also starts the fight. If they hadn't
-  noticed you, they're caught unaware and your whole side acts before any of them. A group you just fled can't be
-  restarted by bumping into it for 3 seconds, and it is never caught unaware.
+  Noticing takes a moment, and a **notice meter** over the group shows it:
+  - a closed eye: you are near, but outside their senses;
+  - an open eye with an empty bar: they could notice you here, and haven't yet;
+  - a filling bar: they are noticing you. Past half way they stop and turn to look ("?").
+  - a full bar and "!": they have seen you and come for you;
+  - a grey "?": they lost you and are going back.
+
+  How fast it fills depends on what they can see and hear of you:
+  - Sight: full in front of them, about half to the side, very little behind. Only with nothing solid between
+    you. Running catches the eye more than walking, and walking more than standing still. In the dark you are
+    harder to see, unless you carry a light, or they are undead, demons or beasts.
+  - Hearing: running is heard whichever way they face, walking barely, standing still not at all. Rain covers
+    your footsteps, and beasts hear better.
+
+  Running at a group that faces you, they see you in about half a second up close and 2.5 seconds at the edge of
+  their senses. Walking up from behind, you can get within two or three paces before they turn. Hold Shift or
+  press Z (the footprints button on touch) to walk. Stealth (thieves, assassins, ninjas, goblins and other sneaky
+  races) shortens how far they sense and slows them further. Groups wander and stop for a few seconds between
+  walks. Walking into a group or pressing Attack (✋ / E) also starts the fight. If they hadn't noticed you, they're
+  caught unaware and your whole side acts before any of them. A group you just fled can't be restarted by bumping
+  into it for 3 seconds, and it is never caught unaware.
 - **Auto-battle and the enemies think the same way.** Each option (move, act, target) is valued in hit points:
   expected damage using the real attack rules, kills, statuses priced by what they stop the target doing, heals by
   how urgent they are, minus resource cost and the danger of the cell it ends on. Units also play their class.
@@ -311,7 +350,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Furniture and clutter are real shapes built from 1/16 m voxels, meshed into the world: barrels, crates, chests,
   beds, bookshelves, tables, chairs, benches, lanterns, anvils, campfires, the alchemy table, notice boards, altars,
   signposts, tombstones, fences, weapon racks, sacks, pots, rocks, stumps and bushes. They fit their neighbours: a
-  shelf turns its back to the wall, a chair faces its table, fences join up. Far from the player they are drawn
+  shelf turns its back to the wall, a chair faces its table, fences join up. A lantern stands on what is under it,
+  hangs from a ceiling, or juts from a wall on a bracket. With none of these next to it, it hangs on a chain from
+  the beam or roof further up, or stands on an iron post. No lantern floats. Far from the player props are drawn
   coarser.
 - All sound is synthesised in the browser (no audio files): interface and combat effects, footsteps, ambience that
   follows weather, place and time of day, and generative music whose mood follows what you are doing.
@@ -349,11 +390,13 @@ js/render/               three.js renderer (sky, light, weather, tone mapping, b
                          blocky models and how everyone moves and holds things (models.js), effects
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
-                         dialogue, story scenes, battle view
+                         dialogue, story scenes, battle view, the notice meter (noticeview.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
-                         careers, NPC creation, Nazarick relations, travel abroad, the guild base
+                         careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
+                         a fight (threat.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
-                         nations/markets/factions/rumours/teams, quests, the people of Arwintar (cityfolk.js)
+                         nations/markets/factions/rumours/teams, quests, the people of Arwintar (cityfolk.js),
+                         how fast someone notices you (senses.js)
 js/data/                 races, classes, abilities, items, monsters, blocks
 js/ui/                   all menus and screens
 tests/                   headless tests (node --test)

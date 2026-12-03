@@ -10,6 +10,10 @@ import { LOCATIONS } from '../sim/quests.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
+import { isOpaque } from '../data/blocks.js';
+import { senseRate } from '../sim/senses.js';
+export const GUARD_ROLES = new Set(['guard', 'captain', 'undead_guard']);
+export const GUARD_RANGE = 14;
 
 const NPC_RADIUS = 70, NPC_DROP = 90, PACK_DROP = 120;
 
@@ -379,25 +383,98 @@ export class Entities {
 
   // A group that has not noticed you and has not just fought you: walking into it, or choosing Attack, is a surprise.
   unaware(pack) { return pack.state === 'wander' && pack.cool <= 0; }
+  // How far a group's senses reach: shorter at night, and shorter still for a stealthy character.
+  aggroOf(pack) { return (pack.aggro || (isNight(hourOf(this.g.S.t)) ? 10 : 13)) * (this.g.stealthMul?.() || 1); }
+  // What you are like to notice right now: how fast you move, the dark, your light, the rain (sim/senses.js).
+  senseCtx() {
+    const g = this.g, S = g.S;
+    return {
+      move: this.pSpeed || 0, night: isNight(hourOf(S.t)), rain: (g.weather?.rain || 0) > 0.15 && !g.interior?.(),
+      lit: (S.lantern && S.inv.some((x) => x.id === 'lantern')) || (S.lightUntil || 0) > S.t, // a light gives you away in the dark
+    };
+  }
+  // How one creature or person e is noticing you, per second (sim/senses.js), with its sight line rechecked
+  // four times a second.
+  senseOf(e, P, range, dt, ctx, kind = {}) {
+    const p = e.body.pos, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz);
+    if (d > range || Math.abs(P.y - p.y) > 6) return 0;
+    e.sightT = (e.sightT || 0) - dt;
+    if (e.sightT <= 0) { e.sightT = 0.25; e.sees = d < 2 || this.clearSight(p, P); }
+    const fwd = d > 0.01 ? (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / d : 1;
+    return senseRate({ d, range, fwd, sees: e.sees, ...ctx, ...kind });
+  }
+  // How fast a group is noticing you: the best of its members'. The undead, demons and beasts see in the dark;
+  // beasts hear and smell better.
+  noticeRate(pack, P, aggro, dt) {
+    const ctx = this.senseCtx();
+    let best = 0;
+    for (const e of pack.ents) {
+      const tags = MONSTERS[e.mid]?.tags || [];
+      best = Math.max(best, this.senseOf(e, P, aggro, dt, ctx, { darkSight: tags.includes('undead') || tags.includes('demon') || tags.includes('beast'), keenEars: tags.includes('beast') }));
+    }
+    return best;
+  }
+  // Guards looking for you while you are wanted where you are (a bounty, or a monster seen in town): each one
+  // notices you the way a monster group does, out to 14 paces, and game.guardCheck sends them for you once one
+  // has. Asleep, busy talking, or for a while after you got away from them, they are not looking.
+  watchGuards(dt, P) {
+    const g = this.g, S = g.S;
+    if (g.mode === 'dialogue' || g.ui.modalOpen?.()) return; // time stands still while you talk
+    const w = g.mode === 'explore' ? g.wantedHere?.() : null;
+    const off = !w || (g.guardCool && S.t < g.guardCool);
+    const ctx = off ? null : this.senseCtx();
+    for (const e of this.list) {
+      if (e.kind !== 'npc' || !GUARD_ROLES.has(S.npcs[e.npcId]?.role)) continue;
+      const rate = off || e.state === 'sleep' || e.talking ? 0 : this.senseOf(e, P, GUARD_RANGE, dt, ctx) * (g.stealthMul?.() || 1);
+      const was = e.notice || 0;
+      e.notice = rate > 0 ? Math.min(1, was + dt * rate) : Math.max(0, was - dt * 0.3);
+      e.noticeRate = rate;
+      if (was < 1 && e.notice >= 1) { g.sfx?.('alert'); g.guardCheck?.(); }
+    }
+  }
+  // A crime seen, and the cry raised ("Thief!", "Murder!"): guards who saw it (or were the victim) know you at
+  // once; any other guard within earshot turns to look and is half way to noticing you. game.crime calls it.
+  raiseCry(P, saw) {
+    const S = this.g.S;
+    for (const e of this.list) {
+      if (e.kind !== 'npc' || !GUARD_ROLES.has(S.npcs[e.npcId]?.role) || e.state === 'sleep') continue;
+      const p = e.body.pos, d = Math.hypot(p.x - P.x, p.z - P.z);
+      if (saw.has(e)) e.notice = 1;
+      else if (d < 24 && Math.abs(p.y - P.y) < 8) { e.notice = Math.max(e.notice || 0, 0.6); e.yaw = Math.atan2(P.x - p.x, P.z - p.z); e.sightT = 0; }
+    }
+  }
+  // Nothing solid between a monster's eyes and you.
+  clearSight(a, P) {
+    const w = this.g.world, ax = a.x, ay = a.y + 1.5, az = a.z, bx = P.x, by = P.y + 1.3, bz = P.z;
+    const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.ceil(d / 0.4);
+    for (let i = 1; i < n; i++) {
+      const t = i / n, b = w.getBlock(Math.floor(ax + (bx - ax) * t), Math.floor(ay + (by - ay) * t), Math.floor(az + (bz - az) * t));
+      if (b && isOpaque(b)) return false;
+    }
+    return true;
+  }
   updatePack(pack, dt, P) {
     const lead = pack.ents[0];
     if (!lead) return;
     const lp = lead.body.pos;
     const d = Math.hypot(lp.x - P.x, lp.z - P.z);
     pack.cool = Math.max(0, pack.cool - dt);
-    const night = isNight(hourOf(this.g.S.t));
     const hostile = pack.hostile !== false;
-    const aggro = (pack.aggro || (night ? 10 : 13)) * (this.g.stealthMul?.() || 1);
+    const aggro = this.aggroOf(pack);
     if (!pack.loc && d > PACK_DROP) { this.removePack(pack); return; }
-    // Noticing you takes a moment: about two and a half seconds at the edge of their senses, under half a second
-    // up close, and half as fast while you walk rather than run. Stealth (thieves, goblins...) shrinks how far
-    // those senses reach and slows them too, so a quiet character can reach a group before it reacts; most
-    // others are seen coming.
-    const sm = (this.g.stealthMul?.() || 1) * (this.pSpeed < 3.5 ? 0.5 : 1);
-    const near = hostile && pack.cool <= 0 && d < aggro && Math.abs(lp.y - P.y) < 6 && this.g.mode === 'explore' && !this.g.safeTime;
+    // Noticing you takes a moment (the notice meter over them shows it: game/noticeview.js). How fast depends on
+    // what they can see and hear of you (noticeRate): up close, in front of them and running, about half a
+    // second; at the edge of their senses, a few seconds; walking up behind them, or keeping a wall between you,
+    // far longer. Stealth (thieves, goblins...) shrinks how far their senses reach and slows them too. Once
+    // they half-notice you they stop and turn to look, and then they see you much sooner.
+    const near = hostile && pack.cool <= 0 && d < aggro + 3 && Math.abs(lp.y - P.y) < 6 && this.g.mode === 'explore' && !this.g.safeTime;
     if (pack.state !== 'chase') {
-      pack.notice = near ? (pack.notice || 0) + dt * sm / (0.4 + 2.2 * d / aggro) : Math.max(0, (pack.notice || 0) - dt * 0.5);
-      if (pack.notice >= 1) { pack.state = 'chase'; pack.notice = 0; }
+      const rate = near ? this.noticeRate(pack, P, aggro, dt) * (this.g.stealthMul?.() || 1) : 0;
+      const was = pack.notice || 0;
+      pack.notice = rate > 0 ? was + dt * rate : Math.max(0, was - dt * 0.3);
+      pack.noticeRate = rate;
+      if (was < 0.5 && pack.notice >= 0.5 && pack.state === 'wander') this.g.sfx?.('suspect');
+      if (pack.notice >= 1) { pack.state = 'chase'; pack.notice = 0; pack.spotted = performance.now(); this.g.sfx?.('alert'); }
     }
     if (pack.state === 'chase' && (d > aggro * 2.2 || pack.cool > 0)) pack.state = 'return';
     // Walking into them starts the fight too. If they had not noticed you, you caught them unaware and your side
@@ -414,13 +491,18 @@ export class Entities {
       else if (pack.state === 'return') {
         tx = pack.home.x + 0.5 + (i % 2) * 1.5; tz = pack.home.z + 0.5 + Math.floor(i / 2) * 1.5; sp = e.speed * 0.7;
         if (Math.hypot(tx - p.x, tz - p.z) < 1) pack.state = 'wander';
+      } else if (pack.notice >= 0.5) { // something is out there: stop and look toward it
+        moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});
+        e.yaw = this.lerpYaw(e.yaw, Math.atan2(P.x - p.x, P.z - p.z), dt * 3);
+        e.state = 'idle'; e.wtgt = null;
+        return;
       } else {
+        // amble to a spot near home, then stand there a few seconds looking the way it walked
         e.wt = (e.wt || 0) - dt;
-        if (e.wt <= 0 || !e.wtgt) {
+        if (e.wt <= 0) {
           e.wt = 3 + Math.random() * 6;
           const r = pack.wander ? pack.r : 2;
-          e.wtgt = { x: pack.home.x + (Math.random() * 2 - 1) * r, z: pack.home.z + (Math.random() * 2 - 1) * r };
-          if (Math.random() < 0.4) e.wtgt = null;
+          e.wtgt = Math.random() < 0.4 ? null : { x: pack.home.x + (Math.random() * 2 - 1) * r, z: pack.home.z + (Math.random() * 2 - 1) * r };
         }
         if (!e.wtgt) { moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); e.state = 'idle'; return; }
         tx = e.wtgt.x; tz = e.wtgt.z; sp = e.speed * 0.35;
@@ -456,11 +538,14 @@ export class Entities {
       else if (e.kind === 'comp') this.updateCompanion(e, dt, P);
       else if (e.kind === 'scene' && e.update) e.update(e, dt);
     }
-    // how fast the player is really moving (walking is quieter than running), smoothed over a few frames
-    const ps = this.prevP ? Math.hypot(P.x - this.prevP.x, P.z - this.prevP.z) / Math.max(dt, 1e-3) : 0;
+    // how fast the player is really moving (walking is quieter than running), smoothed over a few frames; a jump
+    // of more than 2 paces in one frame is a teleport or a journey, not footsteps
+    const step = this.prevP ? Math.hypot(P.x - this.prevP.x, P.z - this.prevP.z) : 0;
+    const ps = step > 2 ? 0 : step / Math.max(dt, 1e-3);
     this.prevP = { x: P.x, z: P.z };
     this.pSpeed = (this.pSpeed || 0) * 0.8 + Math.min(ps, 20) * 0.2;
     for (const pack of [...this.packs]) this.updatePack(pack, dt, P);
+    this.watchGuards(dt, P);
     if (this.g.mode === 'battle') return; // a pack caught the player just now: startBattle has hidden who fights
     for (const e of this.list) {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);

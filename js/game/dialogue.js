@@ -14,6 +14,7 @@ import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
+import * as TH from '../rpg/threat.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30 };
 export const PROPERTIES = {
@@ -561,18 +562,35 @@ export function npcEnemy(n) {
   return u;
 }
 function attackOpt(g, n, ent) {
-  return { label: 'Attack', fn: () => ({
-    who: n.name, text: n.role === 'hero' ? `You are about to attack ${n.name}. This is almost certainly suicide.` : `Attack ${n.name}? This is a crime, and people will remember it.`,
-    opts: [{ label: 'Yes, attack', fn: () => { startNPCFight(g, [n], n.place, 'attacked'); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
+  const foes = npcFightEnemies(g, [n]), th = g.threat(foes);
+  return { label: 'Attack', threat: th, fn: () => ({
+    who: n.name, text: `${n.role === 'hero' ? `You are about to attack ${n.name}. This is almost certainly suicide.` : `Attack ${n.name}? This is a crime, and people will remember it.`}\n\n${sizeUp(g, foes, th)}`,
+    opts: [{ label: 'Yes, attack', threat: th, fn: () => { startNPCFight(g, [n], n.place, 'attacked'); return null; } }, { label: 'No', fn: () => npcMenu(g, n, ent) }],
   }) };
 }
-export function startNPCFight(g, targets, place, verb) {
+// Who would fight you if you started on these people: them, and up to three guards awake within 22 paces.
+export function npcFightEnemies(g, targets) {
   const S = g.S, pos = g.player.body.pos;
-  g.endTalk();
   const enemies = targets.map(npcEnemy);
-  // guards nearby join in
   const extra = g.entities.list.filter((e) => e.kind === 'npc' && e.state !== 'sleep' && ['guard', 'captain', 'undead_guard'].includes(S.npcs[e.npcId]?.role) && !targets.some((t) => t.id === e.npcId) && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < 22).slice(0, 3);
   for (const e of extra) enemies.push(npcEnemy(S.npcs[e.npcId]));
+  return enemies;
+}
+// What you can tell before you start: their levels, who else would join in, and the danger to your side.
+function sizeUp(g, foes, th, lead = 1) {
+  const m = g.settings.threatInfo || 'both', out = [];
+  if (m !== 'danger') {
+    out.push(foes.slice(0, lead).map((u) => `${u.name}: ${TH.levelText(u, true)}.`).join(' '));
+    const more = foes.slice(lead);
+    if (more.length) out.push(`${more.length === 1 ? `${more[0].name} is` : `${more.length} more guards are`} near enough to join in (${TH.groupLevelText(more)}).`);
+  }
+  if (m !== 'level' && th) out.push(`Danger to you${g.S.party.length ? ' and your companions' : ''}: ${th.danger.name}. In fights like this, ${th.danger.odds}.${th.cantHurt ? ' Nothing your side has can hurt them.' : ''}`);
+  return out.join(' ');
+}
+export function startNPCFight(g, targets, place, verb) {
+  const S = g.S;
+  g.endTalk();
+  const enemies = npcFightEnemies(g, targets);
   const victims = targets.filter((t) => !['guard', 'captain', 'undead_guard', 'hero'].includes(t.role));
   if (verb) for (const t of victims) g.crime('assault', place, t, `${verb} ${t.name}`, 60);
   const heroes = enemies.some((u) => ['ainz', 'shalltear', 'gazef', 'death_knight'].includes(u.mid));
@@ -765,13 +783,14 @@ function guardConfront(g, ctx) {
   g.talkingEnts = ctx.guards;
   const release = () => { ctx.guards.forEach((e) => { e.talking = false; }); };
   const fight = () => { release(); startNPCFight(g, ctx.guards.map((e) => S.npcs[e.npcId]).filter(Boolean), place, null); return null; };
+  const foes = npcFightEnemies(g, ctx.guards.map((e) => S.npcs[e.npcId]).filter(Boolean)), th = g.threat(foes);
   if (ctx.monster) {
     const p = chance(g, 0.05, 'cha', 'persuasion', leader);
     return {
       who: leader.name, sub: leader.city ? titleOf(leader) : 'City Guard', text: `"A ${RACES[S.player.race].name.toLowerCase()} inside the walls! Surround it!" ${leader.city ? 'Imperial steel comes out all round you.' : 'Spears come down to point at you.'}`,
       opts: [
         { label: `"I'm no threat. I'll leave peacefully." (${Math.round(p * 100)}%)`, fn: () => { release(); if (roll(p)) { g.guardCool = S.t + 3 * HOUR; return { who: leader.name, text: '"...Out. Through the nearest gate, right now. If we see you again, we won\'t talk."', opts: [bye('Leave')] }; } return fight(); } },
-        { label: 'Fight', fn: fight },
+        { label: 'Fight', threat: th, fn: fight },
         { label: 'Run', fn: () => { release(); g.guardCool = S.t + HOUR; return null; } },
       ],
     };
@@ -782,9 +801,9 @@ function guardConfront(g, ctx) {
     who: leader.name, sub: leader.city ? titleOf(leader) : 'City Guard', text: `"Halt! You're wanted in ${g.placeLabel(place)} for your crimes. Pay a fine of ${fmtCoins(b)} or come with us."`,
     opts: [
       { label: `Pay the fine (${fmtCoins(b)})`, off: S.coin < b, fn: () => { release(); if (S.coin < b) return null; S.coin -= b; S.bounty[place] = 0; g.journal(`Paid a fine of ${fmtCoins(b)} in ${g.placeLabel(place)}.`); return { who: leader.name, text: '"Right. Keep your nose clean."', opts: [bye()] }; } },
-      { label: `Talk your way out (${Math.round(p * 100)}%)`, fn: () => { release(); CH.raiseSkill(pc(g), 'persuasion', 2); if (roll(p)) { S.bounty[place] = Math.floor(b / 2); return { who: leader.name, text: '"...A misunderstanding, is it? Fine. Half the fine, and I never saw you." (Bounty halved.)', opts: [bye()] }; } return { who: leader.name, text: '"Nice try."', opts: [{ label: 'Go quietly to the cells', fn: () => { g.jail(Math.max(1, Math.ceil(b / 150)), place); return null; } }, { label: 'Fight', fn: fight }] }; } },
+      { label: `Talk your way out (${Math.round(p * 100)}%)`, fn: () => { release(); CH.raiseSkill(pc(g), 'persuasion', 2); if (roll(p)) { S.bounty[place] = Math.floor(b / 2); return { who: leader.name, text: '"...A misunderstanding, is it? Fine. Half the fine, and I never saw you." (Bounty halved.)', opts: [bye()] }; } return { who: leader.name, text: '"Nice try."', opts: [{ label: 'Go quietly to the cells', fn: () => { g.jail(Math.max(1, Math.ceil(b / 150)), place); return null; } }, { label: 'Fight', threat: th, fn: fight }] }; } },
       { label: `Go quietly (${Math.max(1, Math.ceil(b / 150))} day(s) in the cells)`, fn: () => { release(); g.jail(Math.max(1, Math.ceil(b / 150)), place); return null; } },
-      { label: 'Resist arrest', fn: fight },
+      { label: 'Resist arrest', threat: th, fn: fight },
     ],
   };
 }

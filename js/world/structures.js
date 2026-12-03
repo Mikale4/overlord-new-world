@@ -403,8 +403,10 @@ function erantelPlan(out) {
         p.set(s.x, base + 1, s.z, (s.x + s.z) % 3 ? B.SACKS : B.POTS);
         p.set(s.x + 1, base + 2, s.z, B.BARREL);
       }
-      p.box(mk.x - 1, base + 1, mk.z - 1, mk.x + 1, base + 1, mk.z + 1, B.STONEBRICK);
-      p.set(mk.x, base + 1, mk.z, B.WATER); p.set(mk.x, base + 2, mk.z, B.LANTERN);
+      // the fountain: a stone basin of water round a pillar with a lantern on top
+      p.box(mk.x - 2, base + 1, mk.z - 2, mk.x + 2, base + 1, mk.z + 2, B.STONEBRICK);
+      p.box(mk.x - 1, base + 1, mk.z - 1, mk.x + 1, base + 1, mk.z + 1, B.WATER);
+      p.set(mk.x, base + 1, mk.z, B.STONEBRICK); p.set(mk.x, base + 2, mk.z, B.STONEBRICK); p.set(mk.x, base + 3, mk.z, B.LANTERN);
     },
   });
   // The shopfront you can buy (rpg/careers.js er_shop) stands on the strip of street east of the square, facing it.

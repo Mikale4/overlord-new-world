@@ -138,9 +138,11 @@ function bookshelf(g, { v, above }) {
 }
 
 function lantern(g, { mount }) {
-  // a caged lantern: dark iron frame, warm panes, a flame inside; on the floor, hanging on a chain, or on a bracket
-  const cx = 7.5, cz = mount === 'wall' ? 9.5 : 7.5, y0 = mount === 'hang' ? 4 : mount === 'wall' ? 3 : 0;
+  // a caged lantern: dark iron frame, warm panes, a flame inside; on the floor, hanging on a chain, on a bracket,
+  // or on top of an iron post
+  const cx = 7.5, cz = mount === 'wall' ? 9.5 : 7.5, y0 = mount === 'hang' ? 4 : mount === 'wall' ? 3 : mount === 'post' ? 4 : 0;
   const zc = Math.round(cz - 0.5);
+  if (mount === 'post') { g.box(7, 0, 7, 8, 2, 8, IRON_D); g.box(6, 3, 6, 9, 3, 9, IRON); }
   g.box(6, y0, zc - 1, 9, y0, zc + 2, IRON_D);
   for (const [x, z] of [[6, zc - 1], [9, zc - 1], [6, zc + 2], [9, zc + 2]]) g.box(x, y0 + 1, z, x, y0 + 6, z, IRON);
   g.box(7, y0 + 1, zc - 1, 8, y0 + 6, zc - 1, glow(PANE)); g.box(7, y0 + 1, zc + 2, 8, y0 + 6, zc + 2, glow(PANE));
@@ -558,10 +560,16 @@ export function propShape(id, at, hash, opaque) {
     ctx.r = best;
   }
   if (D.lantern) {
-    // standing on something, hanging from a ceiling, on a bracket from a wall, or (with nothing near) from a rafter
+    // standing on something, hanging from a ceiling, or on a bracket from a wall; with nothing next to it, on a
+    // chain from a ceiling further up (a tall room, a hall), or else on an iron post from the ground (the mesher
+    // draws the chain or post through the empty blocks between: chainSeg, postSeg)
     const up = opaque(at(0, 1, 0)), dn = opaque(at(0, -1, 0)) || PROP[at(0, -1, 0)];
     ctx.mount = dn ? 'stand' : 'hang';
     if (!dn && !up) for (let r = 0; r < 4; r++) { const [dx, dz] = DIRS[r]; if (opaque(at(-dx, 0, -dz))) { ctx.mount = 'wall'; ctx.r = r; break; } }
+    if (ctx.mount === 'hang' && !up) {
+      for (let k = 1; k <= 12; k++) { const b = at(0, k, 0); if (opaque(b)) { ctx.chain = k - 1; break; } if (b) break; }
+      if (!ctx.chain) for (let k = 1; k <= 8; k++) { const b = at(0, -k, 0); if (opaque(b) || PROP[b]) { ctx.mount = 'post'; ctx.post = k - 1; break; } if (b && b !== B.WATER) break; }
+    }
   }
   if (D.bed) {
     // a bed is two blocks: the half with a wall past its end (or else the one nearer the origin) is the head
@@ -663,6 +671,20 @@ export function propMesh(id, key, ctx, lod = false) {
   const ck = lod ? key + ':far' : key;
   let m = CACHE.get(ck);
   if (!m) { const g = new G(); DEFS[id].fn(g, ctx); const t = ctx.r ? g.turned(ctx.r) : g; m = meshGrid(lod ? coarse(t) : t); CACHE.set(ck, m); }
+  return m;
+}
+// A block's length of a hanging lantern's chain, or of a lamp post (its foot where it meets the ground): drawn by
+// the mesher in the empty blocks between a lantern and the ceiling it hangs from, or the ground it stands on.
+function chainSeg(g) { for (let y = 0; y < N; y++) g.set(y % 2 ? 7 : 8, y, 7 + (y % 2), IRON_D); }
+function postSeg(g, foot) {
+  g.box(7, 0, 7, 8, N - 1, 8, (x, y, z) => (x === 8 && z === 7 ? IRON : IRON_D));
+  g.box(6, 11, 6, 9, 11, 9, IRON); // a collar
+  if (foot) { g.box(5, 0, 5, 10, 0, 10, IRON_D); g.box(6, 1, 6, 9, 2, 9, IRON); }
+}
+export function propSegMesh(kind, lod = false) {
+  const ck = 'seg:' + kind + (lod ? ':far' : '');
+  let m = CACHE.get(ck);
+  if (!m) { const g = new G(); if (kind === 'chain') chainSeg(g); else postSeg(g, kind === 'foot'); m = meshGrid(lod ? coarse(g) : g); CACHE.set(ck, m); }
   return m;
 }
 export const PROP_FACES = FACES;

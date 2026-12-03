@@ -40,7 +40,19 @@ export class Scenes {
     return e;
   }
   clearActors() { for (const e of this.actors) this.g.entities.remove(e); this.actors = []; }
-  say(title, text, opts) { this.g.ui.openScene({ title, text, opts: opts || [{ label: 'Continue', fn: () => this.finish() }] }); }
+  say(title, text, opts) {
+    opts = opts || [{ label: 'Continue', fn: () => this.finish() }];
+    for (const o of opts) if (o.fight && !o.threat) o.threat = this.sizeUp(o);
+    this.g.ui.openScene({ title, text, opts });
+  }
+  // What a choice to fight would put you up against (their level and the danger to your side), found by running
+  // the choice dry: fight() only notes the battle it was given while sizing up.
+  sizeUp(o) {
+    this.dry = true; this.dryBattle = null;
+    try { o.fn(); } catch (e) { console.warn(e); } finally { this.dry = false; }
+    const b = this.dryBattle; this.dryBattle = null;
+    return b?.enemies?.length ? this.g.threat(b.enemies, b.allies || []) : null;
+  }
   finish(present = true) {
     const a = this.active;
     this.clearActors();
@@ -51,6 +63,7 @@ export class Scenes {
   }
   // Fight inside a scene. then(res) continues the scene.
   fight(o, then) {
+    if (this.dry) { this.dryBattle = o; return; }
     const g = this.g;
     g.ui.closeScene();
     g.mode = 'explore';
@@ -69,7 +82,7 @@ export class Scenes {
     this.say('Smoke over Hollin',
       'Black smoke rises from the thatched roofs of Hollin. Riders in the armour of the Baharuth Empire are cutting down villagers as they run. Screams carry across the fields.\n\nThree of the knights are dragging a family out of a burning house in front of you.',
       [
-        { label: 'Charge the knights', fn: () => this.fight({
+        { label: 'Charge the knights', fight: true, fn: () => this.fight({
           enemies: [0, 1, 2].map(() => unitFromMonster('knight_disguised', 'enemy', { lvl: 5 })),
           neutrals: [makeNeutral('Villager', { hp: 16 }), makeNeutral('Villager', { hp: 12 })],
           title: 'The burning of Hollin', canFlee: true, meta: { lethal: false },
@@ -108,7 +121,7 @@ export class Scenes {
     this.say('Knights in Carne',
       'Horns and screams. Knights in Imperial armour are riding through Carne Village, cutting down anyone in reach. A girl is running for the forest with her little sister, a knight on their heels.',
       [
-        { label: 'Fight the knights', fn: () => this.fight({
+        { label: 'Fight the knights', fight: true, fn: () => this.fight({
           enemies: [0, 1].map(() => unitFromMonster('knight_disguised', 'enemy', { lvl: 5 })),
           neutrals: [makeNeutral('Enri Emmot', { hp: 20, npcId: 'enri' }), makeNeutral('Nemu Emmot', { hp: 10, npcId: 'nemu' })],
           title: 'The raid on Carne', meta: { lethal: false },
@@ -151,7 +164,7 @@ export class Scenes {
     this.say('Angels at dusk',
       'Warrior-Captain Gazef Stronoff and his men ride out of Carne to meet a ring of figures in white robes. Above them hang winged knights of light, summoned angels with flaming swords.\n\nGazef charges into them. He is the strongest warrior in the Kingdom, and it is not enough.',
       [
-        { label: 'Ride out with Gazef\'s men', fn: () => this.fight({
+        { label: 'Ride out with Gazef\'s men', fight: true, fn: () => this.fight({
           enemies: [unitFromMonster('archangel_flame', 'enemy', { lvl: 10 })], allies: [unitFromMonster('soldier', 'ally', { lvl: 6, name: 'Royal Soldier' })],
           title: 'The Sunlight Scripture', meta: { lethal: false },
         }, (res) => {
@@ -201,7 +214,7 @@ export class Scenes {
     this.say('Something wrong at the apothecary',
       'The door of the Bareare apothecary stands ajar. Inside, someone is laughing: a light, delighted laugh. A blonde woman in a cloak strung with adventurer plates steps into the street, stiletto in hand. She looks at you and smiles.\n\n"Oh? Did you want to play too?"',
       [
-        { label: 'Fight her', fn: () => this.fight({
+        { label: 'Fight her', fight: true, fn: () => this.fight({
           enemies: [unitFromMonster('clementine', 'enemy')],
           allies: ['peter', 'lukrut'].filter((id) => g.npc(id)?.alive).map((id) => { const u = unitFromMonster('soldier', 'ally', { lvl: 9, name: g.npc(id).name }); u.npcRec = g.npc(id); return u; }),
           title: 'Clementine', canFlee: true, meta: { lethal: true },
@@ -223,7 +236,7 @@ export class Scenes {
     this.say('The dead rise',
       `Bells ring all over the city. ${near ? 'From the cemetery gates' : 'From the west, where the cemetery lies'}, a tide of the dead is pouring out: skeletons, zombies, things worse. Guards run past you shouting for the gates to be barred.`,
       [
-        { label: 'Hold the line with the guards', fn: () => this.fight({
+        { label: 'Hold the line with the guards', fight: true, fn: () => this.fight({
           enemies: [unitFromMonster('skeleton', 'enemy'), unitFromMonster('zombie', 'enemy'), unitFromMonster('skeleton', 'enemy'), unitFromMonster('zombie', 'enemy')],
           allies: [unitFromMonster('guard', 'ally', { lvl: 6, name: 'City Guard' })],
           title: 'The Dance of Death', meta: { lethal: true },
@@ -243,7 +256,7 @@ export class Scenes {
       'Screams echo out of the cave in the hillside: men begging, then silence. A girl in a ball gown, silver hair, a parasol, walks out of the cave mouth, humming. Her mouth and dress are wet with blood.\n\nShe has not noticed you. Yet.',
       [
         { label: 'Stay absolutely still', fn: () => this.say('Shalltear', 'She tilts her head, sniffs the air, then wanders back inside. You do not breathe until you are a mile away.') },
-        { label: 'Attack her', fn: () => this.fight({ enemies: [unitFromMonster('shalltear', 'enemy')], title: 'Shalltear Bloodfallen', canFlee: false, meta: { lethal: true } }, () => this.finish(true)) },
+        { label: 'Attack her', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('shalltear', 'enemy')], title: 'Shalltear Bloodfallen', canFlee: false, meta: { lethal: true } }, () => this.finish(true)) },
       ]);
   }
 
@@ -254,7 +267,7 @@ export class Scenes {
     const g = this.g;
     this.actor('skeleton', PLACES.greenclaw, 0, { dist: 12 }); this.actor('zombie', PLACES.greenclaw, 1, { dist: 12 });
     this.say('The dead march on the marsh', 'An army of undead wades through the marsh towards the lizardman villages. The lizardmen of the Green Claw tribe form ranks with spears and drums.', [
-      { label: 'Fight beside the lizardmen', fn: () => this.fight({
+      { label: 'Fight beside the lizardmen', fight: true, fn: () => this.fight({
         enemies: [unitFromMonster('skeleton', 'enemy', { lvl: 4 }), unitFromMonster('skeleton', 'enemy', { lvl: 4 }), unitFromMonster('zombie', 'enemy', { lvl: 4 })],
         allies: [unitFromMonster('lizardman', 'ally', { lvl: 8, name: 'Green Claw Warrior' })], title: 'Defence of the marsh', meta: { lethal: true },
       }, (res) => { if (res.state === 'victory') g.factionRep('lizardmen', 20); this.say('The dead march on the marsh', 'The first wave breaks against the lizardmen. Everyone knows it was only a test.', [{ label: 'Continue', fn: () => this.finish(true) }]); }) },
@@ -287,7 +300,7 @@ export class Scenes {
           this.say('Out of the slaughter', 'Nobody listens. The crowd carries you along, tramples you, and you wake hours later under a dead horse, far from anywhere. You are alive. That is all.', done);
         }
       } },
-      { label: 'Charge the black monsters (certain death)', fn: () => this.fight({ enemies: [unitFromMonster('horror', 'enemy', {})], title: 'A Dark Young', meta: { lethal: true } }, () => this.say('Impossible', 'The monster falls. Nobody who saw it will ever believe it.', done)) },
+      { label: 'Charge the black monsters (certain death)', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('horror', 'enemy', {})], title: 'A Dark Young', meta: { lethal: true } }, () => this.say('Impossible', 'The monster falls. Nobody who saw it will ever believe it.', done)) },
     ]);
   }
 
@@ -319,7 +332,7 @@ export class Scenes {
           if (hetero || S.flags['ainz.curious']) { S.flags['nazarick.audience'] = S.t; NZ.scheduleSummons(S, S.t, 1.5); g.factionRep('nazarick', 4); this.say('Lupusregina', '"Hmm. You\'re not the usual sort of insect." She tilts her head as if listening to someone far away. "The master says: not today. Go about your business. You\'ll be found when you\'re wanted."', [{ label: 'Leave', fn: () => this.endNazarick() }]); }
           else this.say('Lupusregina', '"Ahaha! No." Her smile does not change at all. "Leave."', [{ label: 'Leave', fn: () => this.endNazarick() }]);
         } },
-        { label: 'Attack her', fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); g.startBattle({ enemies: [unitFromMonster('shalltear', 'enemy', { name: 'Lupusregina Beta', lvl: 59 })], title: 'Lupusregina Beta', canFlee: false, meta: { lethal: true } }); } },
+        { label: 'Attack her', threat: g.threat([unitFromMonster('shalltear', 'enemy', { name: 'Lupusregina Beta', lvl: 59 })]), fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); g.startBattle({ enemies: [unitFromMonster('shalltear', 'enemy', { name: 'Lupusregina Beta', lvl: 59 })], title: 'Lupusregina Beta', canFlee: false, meta: { lethal: true } }); } },
       ]);
   }
   endNazarick() { this.clearActors(); this.active = null; this.g.mode = 'explore'; this.g.ui.closeScene(); this.g.journal('You were warned away from the Great Tomb of Nazarick.'); }
@@ -364,7 +377,7 @@ export class Scenes {
     const foes = NZ.hunters(S, CH.totalLevel(S.player));
     this.say('Your shadow moves',
       `${N.stance === 'enemy' ? 'You have been careless, or the Tomb has been patient.' : 'Something saw you watching the tomb.'} Your shadow stretches the wrong way across the ground, and stands up.\n\n${foes.length > 1 ? `${foes.length} shapes of living darkness` : 'A shape of living darkness'} with long white claws ${foes.length > 1 ? 'step' : 'steps'} out of the shadows around you. There is nowhere to run to.`,
-      [{ label: 'Fight for your life', fn: () => this.fight({ enemies: foes.map((f) => unitFromMonster(f.mid, 'enemy', { lvl: f.lvl })), title: 'Shadow Demons of Nazarick', canFlee: false, meta: { lethal: true, nazarick: true } }, () => {
+      [{ label: 'Fight for your life', fight: true, fn: () => this.fight({ enemies: foes.map((f) => unitFromMonster(f.mid, 'enemy', { lvl: f.lvl })), title: 'Shadow Demons of Nazarick', canFlee: false, meta: { lethal: true, nazarick: true } }, () => {
         NZ.huntSurvived(S);
         g.rumor('shadow_' + S.t, `someone in the ${g.placeName()} fought off monsters made of shadow. Nobody else saw them.`, 'erantel');
         this.say('Still alive', 'The last of them comes apart like smoke. The Tomb will know what happened here. It will think about it.', [{ label: 'Continue', fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);

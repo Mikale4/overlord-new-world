@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { B, BLOCKS } from '../js/data/blocks.js';
 import { PROP, propShape, propMesh } from '../js/world/props.js';
 import { World } from '../js/world/world.js';
+import { CityGenerator } from '../js/world/arwintar.js';
 import { meshChunk } from '../js/world/mesher.js';
 
 const opaque = (id) => !!BLOCKS[id]?.opaque;
@@ -36,6 +37,11 @@ test('props suit their neighbours: beds join head to foot, chairs face tables, l
   assert.equal(propShape(B.LANTERN, around({ '0,-1,0': B.PLANKS }), 0.1, opaque).ctx.mount, 'stand');
   const wall = propShape(B.LANTERN, around({ '0,-1,0': 0, '-1,0,0': B.PLASTER }), 0.1, opaque).ctx;
   assert.equal(wall.mount, 'wall'); assert.equal(wall.r, 1, 'out from the wall (+x)');
+  // with nothing next to it, a lantern hangs on a chain from a ceiling further up, or else stands on a post
+  const chained = propShape(B.LANTERN, around({ '0,-1,0': 0, '0,-2,0': 0, '0,-3,0': 0, '0,4,0': B.PLANKS }), 0.1, opaque).ctx;
+  assert.equal(chained.mount, 'hang'); assert.equal(chained.chain, 3, 'three blocks of chain up to the beam');
+  const post = propShape(B.LANTERN, around({ '0,-1,0': 0, '0,-2,0': 0 }), 0.1, opaque).ctx;
+  assert.equal(post.mount, 'post'); assert.equal(post.post, 2, 'two blocks of post down to the ground');
   // fences and tables join their own kind
   assert.equal(propShape(B.FENCE, around({ '1,0,0': B.FENCE, '0,0,-1': B.FENCE }), 0.1, opaque).ctx.mask, 1 | 8);
   // a bookshelf turns its back to the wall
@@ -50,4 +56,27 @@ test('a chunk with furniture meshes its props, and the far version is lighter', 
   assert.ok(n > 10, 'props in the inn chunk: ' + n);
   const near = meshChunk(w, cx, cz), far = meshChunk(w, cx, cz, { far: true });
   assert.ok(near.opaque.idx.length > far.opaque.idx.length, 'far is lighter');
+});
+
+test('no lantern anywhere floats: each stands, hangs, juts from a wall, or has a chain or a post', () => {
+  for (const w of [new World({}), new World({}, new CityGenerator({}))]) {
+    let n = 0;
+    const floating = [];
+    for (let cx = 0; cx < w.X / 32; cx++) for (let cz = 0; cz < w.Z / 32; cz++) {
+      const c = w.getChunk(cx, cz);
+      for (let i = 0; i < c.data.length; i++) {
+        if (c.data[i] !== B.LANTERN) continue;
+        n++;
+        const x = cx * 32 + (i & 31), z = cz * 32 + ((i >> 5) & 31), y = i >> 10;
+        const at = (dx, dy, dz) => w.getBlock(x + dx, y + dy, z + dz);
+        const { ctx } = propShape(B.LANTERN, at, 0.5, opaque);
+        if (ctx.mount === 'hang' && !opaque(at(0, 1, 0)) && !ctx.chain) floating.push([x, y, z].join(','));
+      }
+    }
+    assert.ok(n > 100, 'lanterns: ' + n);
+    assert.deepEqual(floating, [], 'floating lanterns');
+  }
+  // and a chunk with a lantern on a long chain meshes
+  const w = new World({});
+  assert.ok(meshChunk(w, 692 >> 5, 675 >> 5).opaque.idx.length > 0);
 });

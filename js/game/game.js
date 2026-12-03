@@ -6,8 +6,9 @@ import { Renderer, THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, disposeModel, setDetailedPeople, detailedPeople } from '../render/models.js';
 import { Input } from './input.js';
 import { moveBody } from './physics.js';
-import { Entities, lookForChar } from './entities.js';
+import { Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { BattleView } from './battleview.js';
+import { NoticeView } from './noticeview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES } from '../data/items.js';
@@ -37,6 +38,7 @@ import { BASE_HOUSES, buildPlan } from '../world/structures.js';
 import { REGIONS } from '../data/regions.js';
 import { CityGenerator, districtAt } from '../world/arwintar.js';
 import { buildCityRoster } from '../sim/cityfolk.js';
+import * as TH from '../rpg/threat.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -75,6 +77,7 @@ export class Game {
     this.city = null; // {region, gen} while you walk a foreign city (enterCity)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
+    this.noticeView = new NoticeView(this);
     this.scenes = new Scenes(this);
     this.S = null;
     this.simAcc = 0;
@@ -106,6 +109,7 @@ export class Game {
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') this.updateExplore(dt);
     this.r.update(dt, performance.now() / 1000, this.r.camera.position);
     this.r.render();
+    this.noticeView.update();
     this.ui?.frame?.(dt);
     this.sndAcc = (this.sndAcc || 0) + dt;
     if (this.sound?.ctx && this.sndAcc >= 0.25) { this.sound.update(this.sndAcc, this.soundCtx()); this.sndAcc = 0; }
@@ -292,7 +296,7 @@ export class Game {
     // Movement
     let wish = { x: 0, z: 0 };
     const ax = free ? inp.axis() : { x: 0, y: 0, mag: 0 };
-    const running = !inp.keys.has('Shift'); // hold Shift to walk
+    const running = !inp.keys.has('Shift') && !this.walkMode; // hold Shift, or toggle walking (Z, or the footprints button)
     if (ax.mag > 0.05) {
       const yaw = this.camera.yaw;
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -330,6 +334,7 @@ export class Game {
     if (this.mode === 'explore' && free) {
       if (inp.was('e') || inp.was('Enter') || this.ui.consumeInteract?.()) this.interact();
       if (inp.was('l')) this.toggleLantern();
+      if (inp.was('z')) this.toggleWalk();
       for (const c of inp.clicks) if (!inp.touch) { /* clicks on world are used for camera only */ void c; }
     }
     // Periodic checks
@@ -618,18 +623,27 @@ export class Game {
       this.ui.toast('People stop and stare at your wings. Some make the sign of the gods; others look afraid.');
     }
   }
-  guardCheck() {
+  // Whether the guards here are after you: a bounty in this place, or a monster (you, undisguised) seen in town.
+  wantedHere() {
     const S = this.S;
     const place = this.placeAt();
-    if (!place) return;
-    const hostileMonster = this.alarm && this.alarm.place === place && S.t - this.alarm.t < 6 * HOUR && this.exposed() > 0.3;
-    if (!(S.bounty[place] > 0) && !hostileMonster) return;
-    const pos = this.player.body.pos;
-    const guards = this.entities.list.filter((e) => e.kind === 'npc' && ['guard', 'captain', 'undead_guard'].includes(S.npcs[e.npcId]?.role) && e.state !== 'sleep' && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < 14);
-    if (!guards.length) return;
+    if (!place) return null;
+    const monster = !!(this.alarm && this.alarm.place === place && S.t - this.alarm.t < 6 * HOUR && this.exposed() > 0.3);
+    return S.bounty[place] > 0 || monster ? { place, monster } : null;
+  }
+  // Once a guard has noticed you (game/entities.js watchGuards; the meter over their heads shows it), they and
+  // the guards near them come for you.
+  guardCheck() {
+    const S = this.S, w = this.wantedHere();
+    if (!w) return;
     if (this.guardCool && S.t < this.guardCool) return;
+    const pos = this.player.body.pos;
+    const guards = this.entities.list.filter((e) => e.kind === 'npc' && GUARD_ROLES.has(S.npcs[e.npcId]?.role) && e.state !== 'sleep' && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < GUARD_RANGE);
+    if (!guards.some((e) => (e.notice || 0) >= 1)) return;
+    guards.sort((a, b) => (b.notice || 0) - (a.notice || 0)); // the one who saw you does the talking
+    for (const e of guards) e.notice = 0;
     this.guardCool = S.t + 2 * HOUR;
-    this.ui.openDialogue(this.dialogueFor('guard_confront', { guards, monster: hostileMonster, place }));
+    this.ui.openDialogue(this.dialogueFor('guard_confront', { guards, monster: w.monster, place: w.place }));
   }
 
   // ------------------------------------------------------------------ facade used by the director
@@ -714,7 +728,45 @@ export class Game {
     if (this.player.model) this.player.model.visible = false;
     for (const e of this.hidden || []) if (e.model) e.model.visible = false;
   }
+  // Walking is slower and quieter than running: monster groups take longer to notice you (game/entities.js).
+  toggleWalk() {
+    this.walkMode = !this.walkMode;
+    this.ui.walkBtn?.classList.toggle('on', this.walkMode);
+    this.ui.toast(this.walkMode ? 'Walking quietly: monsters take longer to notice you.' : 'Running.', 1800);
+  }
   levelOf(c) { return c ? CH.totalLevel(c) : 0; }
+  // Sunlight on you (vampires burn) and forest round you (elves fight at home among the trees).
+  battleCtx() {
+    const pos = this.player.body.pos;
+    const sun = isDaylight(hourOf(this.S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
+    const forest = !this.city && !this.interior() && forestMask(pos.x, pos.z) > 0.55;
+    return { sun, forest };
+  }
+  // Your side of a fight: you and the companions with you, as you are now.
+  battleAllies(ctx = this.battleCtx()) {
+    return this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx, uid: c.isPlayer ? 'player' : c.id })));
+  }
+  // Sizing up a fight before you pick it (rpg/threat.js): their level, and the danger to you and your companions.
+  threat(enemies, extraAllies = []) {
+    if (!enemies?.length) return null;
+    const r = TH.assess([...this.battleAllies(), ...extraAllies], enemies, this.S.inv);
+    return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, lvl: TH.groupLevelText(enemies), long: enemies.length === 1 ? TH.levelText(enemies[0], true) : null, n: enemies.length };
+  }
+  // The same, as words: "Lv 9 · Deadly", following the setting for what attack prompts show.
+  threatText(th) {
+    if (!th) return '';
+    const m = this.settings.threatInfo || 'both';
+    return [m !== 'danger' && th.lvl, m !== 'level' && th.danger.name].filter(Boolean).join(' · ');
+  }
+  // A monster group's reading, kept for a second (the prompt asks every frame).
+  packThreat(pack) {
+    const now = performance.now();
+    if (!pack.threat || now - pack.threatAt > 1000) {
+      pack.threat = this.threat(pack.members.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl })));
+      pack.threatAt = now;
+    }
+    return pack.threat;
+  }
   partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter((c) => c && !c.waitAt && !c.caravan)]; }
   // surprise: the player reached them before they noticed (walked into them, or chose Attack, while they wandered)
   engagePack(pack, { surprise = false } = {}) {
@@ -752,9 +804,8 @@ export class Game {
   startBattle(o) {
     const S = this.S;
     const pos = this.player.body.pos;
-    const sun = isDaylight(hourOf(S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const forest = !this.city && !this.interior() && forestMask(pos.x, pos.z) > 0.55; // an elf fights at home among the trees
-    const allies = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun, forest }, uid: c.isPlayer ? 'player' : c.id })));
+    const { sun } = this.battleCtx();
+    const allies = this.battleAllies();
     for (const a of o.allies || []) allies.push(a);
     // an agent of Nazarick is never quite alone
     const guard = !o.meta?.nazarick && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
@@ -913,7 +964,7 @@ export class Game {
   promptText() {
     const t = this.lookTarget();
     if (!t) return null;
-    return t.label;
+    return t.threat ? { label: t.label, threat: t.threat } : t.label;
   }
   lookTarget() {
     const P = this.player, pos = P.body.pos;
@@ -921,7 +972,9 @@ export class Game {
     if (e) {
       if (e.kind === 'monster') { // a monster group in reach: you can start the fight (by surprise, if they have not seen you)
         const pack = this.entities.packs.find((p) => p.id === e.packId);
-        return pack ? { label: `Attack ${e.name}${pack.members.length > 1 ? ' and others' : ''}${this.entities.unaware(pack) ? ' (unaware)' : ''}`, ent: e, pack } : null;
+        if (!pack) return null;
+        const more = pack.members.length - 1;
+        return { label: `Attack ${e.name}${more ? ` and ${more} other${more > 1 ? 's' : ''}` : ''}${this.entities.unaware(pack) ? ' (unaware)' : ''}`, ent: e, pack, threat: this.packThreat(pack) };
       }
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       const n = this.S.npcs[e.npcId];
@@ -1106,6 +1159,9 @@ export class Game {
     for (const e of w) { const n = S.npcs[e.npcId]; if (n) remember(n, dayOf(S.t), `Saw you: ${desc}`, { aff: -20, trust: -25 }); }
     if (victim && victim.alive) remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -50, fear: 15 });
     this.addBounty(place || this.placeAt() || 'erantel', bountyAmt, desc);
+    const saw = new Set(w);
+    if (caught) { const ve = this.entities.npc.get(victim.id); if (ve) saw.add(ve); }
+    this.entities.raiseCry?.(pos, saw);
     S.crimes.push({ t: S.t, kind, place, desc, witnesses: w.length + (caught ? 1 : 0) });
     this.ui.toast(`Witnessed! Bounty in ${this.placeLabel(place)}: ${fmtCoins(S.bounty[place])}`, 4000);
     this.factionRep(this.factionOf(place), -Math.ceil(bountyAmt / 20));

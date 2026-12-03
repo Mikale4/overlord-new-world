@@ -4,7 +4,7 @@ import { BLOCKS, B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { hash3 } from '../core/math.js';
 import { isCross } from './gen.js';
-import { PROP, PROP_SHADOW, PROP_TINT, PROP_FACES, propShape, propMesh } from './props.js';
+import { PROP, PROP_SHADOW, PROP_TINT, PROP_FACES, propShape, propMesh, propSegMesh } from './props.js';
 
 const { CS, H } = WORLD;
 const M = 7; // light margin
@@ -242,16 +242,22 @@ export function meshChunk(world, cx, cz, opts = {}) {
 function prop(buf, b, i, rx, y, rz, lx, lz, hash, kr, kg, kb, far) {
   const at = (dx, dy, dz) => { const yy = y + dy; return yy < 0 ? B.STONE : yy >= H ? 0 : blk[ridx(rx + dx, yy, rz + dz)]; };
   const { key, ctx } = propShape(b, at, hash, (id) => OPAQUE[id] === 1);
-  const pm = propMesh(b, key, ctx, far), q = pm.q;
   const sk = Math.round(Math.max(sky[i], y + 1 < H ? sky[i + RX * RZ] : 15) * 17), bk = bl[i] * 17;
   curPat = 0; curTop = 0;
+  propFaces(buf, propMesh(b, key, ctx, far), at, lx, y, lz, 0, kr, kg, kb, sk, bk);
+  // a lantern's chain up through the empty blocks to its ceiling, or its post down to the ground (world/props.js)
+  for (let j = 1; j <= (ctx.chain || 0); j++) propFaces(buf, propSegMesh('chain', far), at, lx, y, lz, j, kr, kg, kb, sk, bk);
+  for (let j = 1; j <= (ctx.post || 0); j++) propFaces(buf, propSegMesh(j === ctx.post ? 'foot' : 'post', far), at, lx, y, lz, -j, kr, kg, kb, sk, bk);
+}
+function propFaces(buf, pm, at, lx, y, lz, dy, kr, kg, kb, sk, bk) {
+  const q = pm.q;
   for (let k = 0, o = 0; k < pm.f.length; k++, o += 29) {
     const F = PROP_FACES[pm.f[k]];
-    if (pm.edge[k] && OPAQUE[at(F.n[0], F.n[1], F.n[2])]) continue;
+    if (pm.edge[k] && OPAQUE[at(F.n[0], F.n[1] + dy, F.n[2])]) continue;
     const v0 = buf.n;
     for (let c = 0; c < 4; c++) {
       const p = o + c * 7, lit = q[p + 6];
-      buf.vert(lx + q[p], y + q[p + 1], lz + q[p + 2], F.n[0], F.n[1], F.n[2], q[p + 3] * (lit ? 1 : kr), q[p + 4] * (lit ? 1 : kg), q[p + 5] * (lit ? 1 : kb), sk, lit ? 255 : bk);
+      buf.vert(lx + q[p], y + dy + q[p + 1], lz + q[p + 2], F.n[0], F.n[1], F.n[2], q[p + 3] * (lit ? 1 : kr), q[p + 4] * (lit ? 1 : kg), q[p + 5] * (lit ? 1 : kb), sk, lit ? 255 : bk);
     }
     if (q[o + 28]) buf.idx.push(v0 + 1, v0 + 2, v0 + 3, v0 + 1, v0 + 3, v0);
     else buf.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);

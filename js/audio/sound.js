@@ -296,6 +296,9 @@ const SFX = {
   open() { if (!this.gate('open', 0.1)) return; this.noise({ filter: 'bandpass', f: 600, f2: 2200, q: 1.2, a: 0.04, d: 0.12, g: 0.06 }); this.tone({ f: 660, type: 'sine', at: 0.03, d: 0.18, g: 0.04 }); this.tone({ f: 990, type: 'sine', at: 0.07, d: 0.22, g: 0.035 }); },
   close() { if (!this.gate('close', 0.1)) return; this.noise({ filter: 'bandpass', f: 1800, f2: 500, q: 1.2, a: 0.02, d: 0.12, g: 0.05 }); this.tone({ f: 740, f2: 520, type: 'sine', d: 0.14, g: 0.03 }); },
   toast() { if (!this.gate('toast', 0.5)) return; this.tone({ f: 1320, type: 'sine', d: 0.35, g: 0.03, verb: 0.3 }); this.tone({ f: 1980, type: 'sine', at: 0.05, d: 0.3, g: 0.015 }); },
+  // a monster group grows suspicious (it stops and turns your way), and when it spots you
+  suspect() { if (!this.gate('suspect', 1.5)) return; this.tone({ f: 520, f2: 700, type: 'sine', d: 0.22, g: 0.03, verb: 0.3 }); },
+  alert() { if (!this.gate('alert', 1)) return; this.tone({ f: 330, f2: 660, type: 'sawtooth', d: 0.16, g: 0.04, filter: 'lowpass', ff: 2200 }); this.tone({ f: 880, type: 'triangle', at: 0.12, d: 0.28, g: 0.05, verb: 0.3 }); },
   confirm() { this.tone({ f: 784, type: 'triangle', d: 0.12, g: 0.06 }); this.tone({ f: 1175, type: 'triangle', at: 0.08, d: 0.22, g: 0.06, verb: 0.2 }); },
   error() { if (!this.gate('error', 0.2)) return; this.tone({ f: 220, type: 'square', d: 0.1, g: 0.035, filter: 'lowpass', ff: 900 }); this.tone({ f: 165, type: 'square', at: 0.09, d: 0.16, g: 0.035, filter: 'lowpass', ff: 900 }); },
   coin() { if (!this.gate('coin', 0.06)) return; for (const [at, f] of [[0, 2637], [0.07, 3520]]) { this.tone({ at, f, type: 'sine', d: 0.35, g: 0.06, verb: 0.2 }); this.tone({ at, f: f * 1.5, type: 'sine', d: 0.12, g: 0.02 }); } },

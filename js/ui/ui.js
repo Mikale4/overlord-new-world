@@ -121,7 +121,7 @@ export class UI {
     m.querySelector('[data-ok]').onclick = () => { this.close(); after?.(); };
   }
   choice(text, opts) {
-    const m = this.open('small', `<p class="pre">${esc(text)}</p><div class="col">${opts.map((o, i) => `<button class="btn" data-i="${i}">${esc(o.label)}</button>`).join('')}</div>`);
+    const m = this.open('small', `<p class="pre">${esc(text)}</p><div class="col">${opts.map((o, i) => `<button class="btn" data-i="${i}">${esc(o.label)}${this.threatChip(o.threat)}</button>`).join('')}</div>`);
     this.bind(m, '[data-i]', (d) => { this.close(true); opts[+d.i].fn(); });
   }
 
@@ -164,11 +164,11 @@ export class UI {
     this.open('wide', `<h2>How to play</h2>
       <div class="cols2"><div>
       <h3>Keyboard &amp; mouse</h3>
-      <p><b>WASD / arrows</b> move · <b>Shift</b> walk · <b>Space</b> jump/swim up · <b>drag mouse</b> turn camera · <b>wheel</b> zoom<br>
+      <p><b>WASD / arrows</b> move · <b>Shift</b> (hold) or <b>Z</b> (toggle) walk quietly · <b>Space</b> jump/swim up · <b>drag mouse</b> turn camera · <b>wheel</b> zoom<br>
       <b>E</b> talk / use / gather · <b>Tab</b> or <b>Esc</b> menu · <b>C</b> character · <b>I</b> inventory · <b>J</b> quests · <b>M</b> map · <b>T</b> wait/rest · <b>L</b> lantern<br>
       <b>1–9</b> pick a dialogue option.</p>
       <h3>Touch</h3>
-      <p>Left side of the screen: move stick. Right side: drag to turn, pinch to zoom. Buttons on the right: use, jump, wait, menu.</p>
+      <p>Left side of the screen: move stick. Right side: drag to turn, pinch to zoom. Buttons on the right: use, jump, wait, menu, and the footprints to walk quietly (tap again to run).</p>
       </div><div>
       <h3>Living in the New World</h3>
       <p>Time passes at 20× real time: an in-game day lasts 72 real minutes. The world's history moves forward on its own calendar whether you watch or not. Rumours reach each town days after events happen.</p>
@@ -290,10 +290,20 @@ export class UI {
   showHUD() { this.hud.classList.remove('hidden'); this.touchEl.classList.toggle('hidden', !this.g.input.touch); this.renderHUD(); }
   hideHUD() { this.hud.classList.add('hidden'); this.touchEl.classList.add('hidden'); this.promptEl.classList.add('hidden'); }
   region(name) { this.regionName = name; const r = el('div', 'regionbanner', esc(name)); this.root.appendChild(r); setTimeout(() => r.remove(), 3200); }
-  updatePrompt(text) {
-    if (text && !this.modalOpen()) { this.promptEl.innerHTML = `${this.g.input.touch ? '' : '<kbd>E</kbd> '}${esc(text)}`; this.promptEl.classList.remove('hidden'); }
-    else this.promptEl.classList.add('hidden');
+  updatePrompt(t) {
+    const text = typeof t === 'string' ? t : t?.label;
+    if (text && !this.modalOpen()) {
+      const th = t?.threat, key = `${text}|${th ? th.lvl + th.danger.id : ''}|${this.g.settings.threatInfo}`;
+      if (key !== this.promptKey) { this.promptKey = key; this.promptEl.innerHTML = `${this.g.input.touch ? '' : '<kbd>E</kbd> '}${esc(text)}${th ? this.threatChip(th) : ''}`; }
+      this.promptEl.classList.remove('hidden');
+    } else { this.promptEl.classList.add('hidden'); this.promptKey = null; }
     if (this.useBtn) this.useBtn.classList.toggle('lit', !!text);
+  }
+  // Their level and the danger to your side (rpg/threat.js), as small chips after a prompt or a choice to fight.
+  threatChip(th) {
+    if (!th) return '';
+    const m = this.g.settings.threatInfo || 'both';
+    return `<span class="threat">${m !== 'danger' ? `<span class="tlv">${esc(th.lvl)}</span>` : ''}${m !== 'level' ? `<span class="tdg dg-${th.danger.id}" title="${esc(th.danger.odds)}">${th.danger.name}</span>` : ''}</span>`;
   }
   renderHUD() {
     const g = this.g, S = g.S;
@@ -331,10 +341,11 @@ export class UI {
   }
   buildTouch() {
     const t = el('div', 'touch hidden');
-    t.innerHTML = `<button data-t="menu">☰</button><button data-t="wait">◷</button><button data-t="jump">⤒</button><button data-t="use" class="use">✋</button>`;
+    t.innerHTML = `<button data-t="menu">☰</button><button data-t="wait">◷</button><button data-t="jump">⤒</button><button data-t="use" class="use">✋</button><button data-t="walk" class="walk" aria-label="Walk (quieter)"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="8" cy="8" rx="3" ry="4.6" fill="currentColor"/><ellipse cx="7.4" cy="15.4" rx="2.2" ry="1.7" fill="currentColor"/><ellipse cx="16" cy="11" rx="3" ry="4.6" fill="currentColor"/><ellipse cx="16.6" cy="18.4" rx="2.2" ry="1.7" fill="currentColor"/></svg></button>`;
     this.root.appendChild(t);
     this.touchEl = t;
     this.useBtn = t.querySelector('.use');
+    this.walkBtn = t.querySelector('.walk');
     t.querySelectorAll('button').forEach((b) => {
       const k = b.dataset.t;
       b.addEventListener('touchstart', (e) => {
@@ -343,6 +354,7 @@ export class UI {
         if (k === 'use') this.interactQueued = true;
         if (k === 'menu') this.openMenu();
         if (k === 'wait') this.openRest(false);
+        if (k === 'walk') this.g.toggleWalk();
       }, { passive: false });
       b.addEventListener('touchend', (e) => { e.preventDefault(); if (k === 'jump') this.jumpHeld = false; }, { passive: false });
       b.addEventListener('click', () => { if (k === 'menu') this.openMenu(); if (k === 'wait') this.openRest(false); if (k === 'use') this.interactQueued = true; if (k === 'jump') this.jumpQueued = true; });
@@ -388,7 +400,7 @@ export class UI {
     if (this.g.mode === 'explore') this.g.mode = 'dialogue';
     const m = this.open('dlg', `<div class="who">${esc(node.who)}${node.sub ? `<small>${esc(node.sub)}</small>` : ''}</div>
       <div class="say pre">${esc(node.text)}</div>
-      <div class="opts">${node.opts.map((o, i) => `<button class="opt ${o.off ? 'off' : ''}" data-o="${i}" ${o.off ? 'disabled' : ''}><span>${i + 1}</span>${esc(o.label)}</button>`).join('')}</div>`, {
+      <div class="opts">${node.opts.map((o, i) => `<button class="opt ${o.off ? 'off' : ''}" data-o="${i}" ${o.off ? 'disabled' : ''}><span>${i + 1}</span>${esc(o.label)}${this.threatChip(o.threat)}</button>`).join('')}</div>`, {
       onClose: () => { this.g.endTalk(); if (this.g.mode === 'dialogue') this.g.mode = 'explore'; },
     });
     this.bind(m, '[data-o]', (d) => {
@@ -402,7 +414,7 @@ export class UI {
   }
   openScene(s) {
     const m = this.open('dlg scene', `<div class="who">${esc(s.title)}</div><div class="say pre">${esc(s.text)}</div>
-      <div class="opts">${s.opts.map((o, i) => `<button class="opt" data-o="${i}"><span>${i + 1}</span>${esc(o.label)}</button>`).join('')}</div>`);
+      <div class="opts">${s.opts.map((o, i) => `<button class="opt" data-o="${i}"><span>${i + 1}</span>${esc(o.label)}${this.threatChip(o.threat)}</button>`).join('')}</div>`);
     this.bind(m, '[data-o]', (d) => { try { s.opts[+d.o].fn(); } catch (e) { console.error(e); this.error(e); this.g.scenes.finish(); } });
   }
   closeScene() { if (this.modal?.classList.contains('scene')) this.close(true); }
@@ -446,12 +458,13 @@ export class UI {
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
+      <label>Before a fight, show <select id="thr">${[['both', 'their level and the danger to you'], ['level', 'their level only'], ['danger', 'the danger to you only']].map(([v, n]) => `<option ${(s.threatInfo || 'both') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the Chronicle (spoilers)</label>
       <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: () => { this.g.sound?.set(this.g.settings); if (back) this.backToMenu(); } });
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
     m.querySelector('[data-apply]').onclick = () => {
       s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
-      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked;
+      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');
@@ -1308,13 +1321,13 @@ export class UI {
     } else if (tab === 'arena') {
       const b = TR.arenaBout(S, CH.totalLevel(S.player));
       body = `<p>The Imperial Arena seats thousands. Bouts are fought to submission; the arena's priests keep the losers alive, mostly.</p><p>Your record: ${S.arena?.wins || 0} win${(S.arena?.wins || 0) === 1 ? '' : 's'}.${(S.arena?.wins || 0) >= TR.ARENA.length ? ' <b>You beat the Martial King.</b>' : ''}</p>
-        <div class="qcard"><b>Next bout: ${esc(b.name)}</b><small>Prize ${fmtCoins(b.prize)} · ${b.members.map(([m, l, nm]) => `${esc(nm || MONSTERS[m].name)} (lv ${l})`).join(', ')}</small><p>${b.champion ? 'The champion. Win, and Arwintar will know your name.' : 'Your whole party fights.'}</p><button class="btn primary" data-arena ${b.done ? 'disabled' : ''}>${b.done ? 'One bout a day' : 'Enter the arena'}</button></div>`;
+        <div class="qcard"><b>Next bout: ${esc(b.name)}</b><small>Prize ${fmtCoins(b.prize)} · ${b.members.map(([m, l, nm]) => `${esc(nm || MONSTERS[m].name)} (lv ${l})`).join(', ')}</small><p>${b.champion ? 'The champion. Win, and Arwintar will know your name.' : 'Your whole party fights.'}</p><button class="btn primary" data-arena ${b.done ? 'disabled' : ''}>${b.done ? 'One bout a day' : 'Enter the arena'}${b.done ? '' : this.threatChip(g.threat(b.members.map(([mid, l, name]) => unitFromMonster(mid, 'enemy', { lvl: l, name }))))}</button></div>`;
     } else if (tab === 'temple') {
       const p = 50 * (1 + S.party.length), ok = S.player.karma >= -50;
       body = `<p>The great cathedral of the Six. Its priests heal anyone of faith who can pay the offering.</p>${ok ? '' : '<p class="warn">The priests look at you and see what you have done. They will not bless you.</p>'}<div class="row"><button class="btn primary" data-bless ${!ok || S.coin < p ? 'disabled' : ''}>Healing and blessing (${fmtCoins(p)})</button></div>`;
     } else if (tab === 'tunnels') {
       const t = TR.tunnelFight(CH.totalLevel(S.player)), done = A.tunnelDay === dayOf(S.t);
-      body = `<p>The dwarves' outer tunnels are under attack by the quagoa every night. Their council pays a bounty of ${fmtCoins(t.bounty)} for every band driven out.</p><p class="warn">This is no arena: the quagoa kill.</p><div class="row"><button class="btn primary" data-tunnel ${done ? 'disabled' : ''}>${done ? 'You fought today' : 'Go down into the tunnels'}</button></div>`;
+      body = `<p>The dwarves' outer tunnels are under attack by the quagoa every night. Their council pays a bounty of ${fmtCoins(t.bounty)} for every band driven out.</p><p class="warn">This is no arena: the quagoa kill.</p><div class="row"><button class="btn primary" data-tunnel ${done ? 'disabled' : ''}>${done ? 'You fought today' : 'Go down into the tunnels'}${done ? '' : this.threatChip(g.threat(t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l }))))}</button></div>`;
     } else if (tab === 'council') {
       const knows = S.flags['nazarick.seen'] || S.flags['ainz.met'];
       body = `<p>The Council State's envoys ask every traveller from the Kingdom the same questions: about a white tomb, about a masked magic caster, about undead that do not rot.</p>${S.flags['argland.told'] ? '<p class="muted">You have told them what you know.</p>' : knows ? `<div class="row"><button class="btn primary" data-council>Tell them what you know (600c)</button></div>${NZ.friendly(S) ? '<p class="warn">You deal with the Tomb. It will learn of this.</p>' : ''}` : '<p class="muted">You know nothing they want.</p>'}`;

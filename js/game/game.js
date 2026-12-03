@@ -308,7 +308,11 @@ export class Game {
 
     // Time flows while exploring
     if (this.mode === 'explore' && !this.ui.modalOpen()) this.advanceTime(dt * this.settings.timeScale, { realtime: true });
+    // an event or a pack that caught you can start a battle partway through this frame: the battle owns the
+    // camera and the models from then on, so the rest of the explore frame must not run
+    if (this.mode === 'battle') return;
     this.entities.update(dt);
+    if (this.mode === 'battle') return;
     this.updateCamera(dt);
     this.envUpdate(dt);
     this.r.updateChunks(this.world, pos.x, pos.z, 5);
@@ -395,7 +399,7 @@ export class Game {
     this.camSmooth = this.camSmooth == null ? d : this.camSmooth + (d - this.camSmooth) * Math.min(1, dt * (d < this.camSmooth ? 20 : 4));
     cam.position.copy(target).addScaledVector(dir, this.camSmooth);
     cam.lookAt(target);
-    this.player.model.visible = this.camSmooth > 0.9;
+    this.player.model.visible = this.camSmooth > 0.9 && this.mode !== 'battle'; // in battle the battle model is you
   }
   envUpdate() {
     const S = this.S;
@@ -727,11 +731,19 @@ export class Game {
     this.battle = battle;
     this.mode = 'battle';
     this.input.clearMove();
-    // hide world entities inside the battle area
+    // Hide the world's models of everyone in the fight (their battle models stand in for them) and anything else
+    // inside the battle area. battleHidden keeps them hidden even if the frame that started the battle (a pack
+    // that caught you, an ambush) goes on to refresh entity visibility.
+    const inFight = new Set();
+    for (const u of battle.units) {
+      if (u.ent) inFight.add(u.ent);
+      if (u.npcId) { const e = this.entities.npc.get(u.npcId); if (e) inFight.add(e); }
+    }
+    for (const e of this.entities.list) if (e.kind === 'comp' && battle.units.some((u) => u.uid === e.compId)) inFight.add(e);
     this.hidden = [];
     for (const e of this.entities.list) {
       const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
-      if (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3) { e.model.visible = false; this.hidden.push(e); }
+      if (inFight.has(e) || (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3)) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
     }
     this.player.model.visible = false;
     this.ui.hideHUD();
@@ -743,7 +755,8 @@ export class Game {
     this.battleView.end();
     this.battleCut = null;
     this.mode = 'explore';
-    for (const e of this.hidden || []) e.model.visible = true;
+    for (const e of this.hidden || []) { e.battleHidden = false; e.model.visible = true; }
+    this.hidden = [];
     this.player.model.visible = true;
     const res = battle.results();
     // copy vitals and deeds back to characters

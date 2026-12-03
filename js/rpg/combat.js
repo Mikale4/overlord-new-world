@@ -1,7 +1,7 @@
 // Turn-based tactical squad combat on a height-mapped grid cut from the voxel world.
 // Pure logic: produces event lists that the battle view animates.
 import { ABILITIES, STATUS_NAMES } from '../data/abilities.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { derived, actives, passives, totalLevel } from './character.js';
 import { RNG, clamp } from '../core/math.js';
@@ -1116,7 +1116,8 @@ export class Battle {
       for (let z = tz - (U.aoe || 0); z <= tz + (U.aoe || 0); z++) for (let x = tx - (U.aoe || 0); x <= tx + (U.aoe || 0); x++) {
         const v = this.unitAt(x, z);
         if (v && this.hostile(u, v)) {
-          this.damage(v, Math.round(U.dmg * this.rng.range(0.9, 1.1) * ((U.dtype === 'holy' && (v.tags.includes('undead') || v.tags.includes('demon'))) || (U.dtype === 'negative' && v.tags.includes('angel')) ? 1.6 : 1)), U.dtype, u, {});
+          if (!flaskHurts(U, v)) { this.emit({ type: 'immune', uid: v.uid, text: `The ${it.name.toLowerCase()} splashes harmlessly over ${v.name}.` }); continue; }
+          this.damage(v, Math.round(flaskDamage(U, v) * this.rng.range(0.9, 1.1)), U.dtype, u, {});
           if (U.status && v.alive) this.applyStatus(u, v, ...U.status);
         }
       }

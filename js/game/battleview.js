@@ -6,7 +6,7 @@ import { THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, attackAnim, flash, setGlow, disposeModel, presetModel } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { ABILITIES, abilityFacts } from '../data/abilities.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { STATUS_NAMES, cheb } from '../rpg/combat.js';
 import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
@@ -371,7 +371,7 @@ export class BattleView {
     for (const [x, z] of area) {
       const t = b.unitAt(x, z);
       if (!t || (t === u && !(A?.kind === 'heal' || A?.kind === 'buff'))) continue;
-      if (item) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b></div>`); continue; }
+      if (item) { rows.push(this.flaskRow(t, ITEMS[item].use)); continue; }
       const f = b.forecast(u, t, id, ap ? ap.n.x : u.x, ap ? ap.n.z : u.z);
       if (!f) continue;
       const friend = !b.hostile(u, t);
@@ -385,6 +385,18 @@ export class BattleView {
     const warn = ap ? b.pathThreats(u, ap.path).map((th) => `<div class="fc-warn">${icon('skull')} ${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}</div>`).join('') : '';
     const t0 = b.unitAt(cell[0], cell[1]);
     this.showFc(`<div class="fc-head">${icon(item ? 'flask' : abilityIcon(A))} ${esc(name)}${ap ? ' <small>move in and strike</small>' : ''}</div>${rows.join('') || '<div class="fc-row"><small>No one in the area.</small></div>'}${warn}`, t0 ? this.models.get(t0.uid)?.position : this.wpos(cell[0], cell[1]));
+  }
+  // what a thrown flask will do to one unit in its area (allies are never hit; holy water ignores the living)
+  flaskRow(t, U) {
+    const head = (extra = '', cls = '') => `<div class="fc-row${cls}"><b>${esc(t.name)}</b>${extra}</div>`;
+    if (!U.dmg) return head();
+    if (!this.b.hostile(this.cur, t)) return head('<small>unharmed</small>', ' friend');
+    if (!flaskHurts(U, t)) return head('<small>no effect</small>');
+    const r = t.resist?.[U.dtype] ?? 1;
+    if (r < 0) return head('<small>heals it</small>');
+    const d = flaskDamage(U, t) * r * (this.b.has(t, 'fortress') ? 0.5 : 1), lo = Math.round(d * 0.9), hi = Math.round(d * 1.1);
+    if (hi <= 0) return head('<small>no effect</small>');
+    return head(`<small>${t.hp}/${t.maxHp}</small>`) + `<div class="fc-main"><span class="fc-dmg">${lo === hi ? lo : lo + '–' + hi}</span>${lo >= t.hp ? '<span class="fc-kill">Lethal</span>' : hi >= t.hp ? '<span class="fc-kill maybe">May kill</span>' : ''}</div>`;
   }
   showFc(html, anchor) {
     this.fc.innerHTML = html;

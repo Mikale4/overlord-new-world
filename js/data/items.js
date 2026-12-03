@@ -120,7 +120,7 @@ add('mana_potion', { name: 'Mana Potion', type: 'consumable', stack: true, value
 add('dark_salve', { name: 'Grave Salve', type: 'consumable', stack: true, value: 150, weight: 0, use: { heal: 45, negative: true, battle: true, field: true }, desc: 'A black paste of grave-dust and negative energy. Heals the undead; sickens the living.' });
 add('stamina_draught', { name: 'Stamina Draught', type: 'consumable', stack: true, value: 60, weight: 0, use: { sp: 25, battle: true, field: true } });
 add('antidote', { name: 'Antidote', type: 'consumable', stack: true, value: 40, weight: 0, use: { cure: ['poison', 'bleed'], heal: 5, battle: true, field: true } });
-add('holy_water', { name: 'Holy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'holy', aoe: 1, range: 4, battle: true }, desc: 'Thrown: burns undead and demons in a small area.' });
+add('holy_water', { name: 'Holy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'holy', aoe: 1, range: 4, battle: true, only: ['undead', 'demon'], mult: 1.6 }, desc: 'Thrown: burns undead and demons in a small area. The living are only splashed.' });
 add('unholy_water', { name: 'Unholy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'negative', aoe: 1, range: 4, battle: true }, desc: 'Thrown: negative energy withers the living in a small area, and sears angels worst. The undead are untouched.' });
 add('alchemist_fire', { name: 'Alchemist\'s Fire', type: 'consumable', stack: true, value: 90, weight: 0, use: { dmg: 20, dtype: 'fire', aoe: 1, range: 4, battle: true, status: ['burn', 0.6, 2, 4] } });
 add('smoke_pellet', { name: 'Smoke Pellet', type: 'consumable', stack: true, value: 60, weight: 0, use: { flee: true, battle: true }, desc: 'Guarantees escape from an ordinary battle.' });
@@ -205,3 +205,7 @@ export const RECIPES = [
   { id: 'bread', out: 'bread', n: 2, in: { wheat: 3 }, station: 'kitchen', skill: 'cooking', lvl: 0, mins: 40 },
   { id: 'herb_stew', out: 'herb_stew', n: 1, in: { raw_meat: 1, mushroom: 1, enfine_herb: 1 }, station: 'kitchen', skill: 'cooking', lvl: 8, mins: 40 },
 ];
+
+// Thrown flasks: some only harm certain kinds (holy water burns undead and demons, nothing else).
+export const flaskHurts = (U, v) => !U.only || U.only.some((t) => v.tags.includes(t));
+export const flaskDamage = (U, v) => U.dmg * ((U.only && U.mult) || (U.dtype === 'negative' && v.tags.includes('angel') ? 1.6 : 1));

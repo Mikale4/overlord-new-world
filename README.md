@@ -153,7 +153,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   item is better and ▼ where it is worse. They also show what equipping it would change on the character's
   sheet (before → after), including the item it replaces, a shield a two-handed weapon puts away, and passives it
   switches on or off. Tapping a worn item shows the same window with Take off. A test fails if an item ever gets a
-  stat these windows don't show.
+  stat these windows don't show. Potions, flasks and scrolls list what they do, how much, and where they can be used.
+  The battle preview gives each target's expected flask damage.
+- Holy Water burns only undead and demons (×1.6 damage). Living enemies in the splash take nothing, and the party AI
+  won't throw it at them.
 
 **Living world**
 - About 150 NPCs (27 of them canon characters) with daily routines (work, meals, inn, temple, patrols, sleep in their own beds), memory of what you

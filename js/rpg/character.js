@@ -545,6 +545,24 @@ export function itemStats(it) {
   for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);
   for (const [k, v] of Object.entries(it.resist || {})) row(k === 'mental' ? 'Mind magic' : `${k[0].toUpperCase() + k.slice(1)} damage`, k === 'mental' && v === 0 ? 'immune (charm, fear, sleep)' : resistText(v), 1 - v, true);
   if (it.disguise) row('Disguise', `${Math.round(it.disguise * 100)}%`, it.disguise);
+  const U = it.use;
+  if (U) { // consumables: what using one actually does
+    if (U.dmg) {
+      row('Thrown damage', `${Math.round(U.dmg * (U.only && U.mult ? U.mult : 1))} ${U.dtype} (±10%)`, U.dmg);
+      row('Harms', U.only ? `only ${U.only.map((t) => ({ undead: 'the undead', demon: 'demons', angel: 'angels' })[t] || t + 's').join(' and ')}` : U.dtype === 'negative' ? 'enemies (heals undead, ×1.6 to angels)' : 'enemies only', undefined, true);
+      row('Area', U.aoe ? `${U.aoe * 2 + 1}×${U.aoe * 2 + 1} cells` : 'one cell');
+      row('Throw range', `${U.range || 4} cells`);
+      if (U.status) row('Inflicts', `${U.status[0]} (${Math.round(U.status[1] * 100)}%, ${U.status[2]} turns)`);
+    }
+    if (U.heal) row(U.negative ? 'Restores (undead)' : 'Restores HP', `${U.heal}${U.negative ? ' (burns the living for 60%)' : ' (burns undead for 60%)'}`, U.heal, true);
+    if (U.healPct) row('Restores HP', `${Math.round(U.healPct * 100)}% of max`, U.healPct);
+    if (U.mp) row('Restores MP', U.mp, U.mp);
+    if (U.sp) row('Restores SP', U.sp, U.sp);
+    if (U.cure) row('Cures', U.cure.join(', '));
+    if (U.cast) row('Casts', `${ABILITIES[U.cast]?.name || U.cast} (at tier strength or better)`, undefined, true);
+    if (U.flee) row('Effect', 'your whole party escapes the battle', undefined, true);
+    row('Usable', [U.battle && 'in battle', U.field && 'outside battle'].filter(Boolean).join(' and ') || '—');
+  }
   if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);
   return out;
 }

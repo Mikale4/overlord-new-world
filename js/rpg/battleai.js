@@ -15,7 +15,7 @@
 // stamina when dry, antidotes on poison, thrown flasks on crowds, scrolls, and a smoke pellet when the
 // fight is lost.
 import { ABILITIES } from '../data/abilities.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -376,8 +376,8 @@ export const BattleAI = {
           for (const f of C.foes) {
             if (cheb(n.x, n.z, f.x, f.z) > (U.range || 4)) continue;
             let v = 0, hit = 0, kills = 0;
-            for (const g of C.foes) if (cheb(g.x, g.z, f.x, f.z) <= (U.aoe || 0)) {
-              let d = U.dmg * (U.dtype === 'holy' && (g.tags.includes('undead') || g.tags.includes('demon')) ? 1.6 : 1);
+            for (const g of C.foes) if (cheb(g.x, g.z, f.x, f.z) <= (U.aoe || 0) && flaskHurts(U, g)) {
+              let d = flaskDamage(U, g);
               const r = g.resist?.[U.dtype]; if (r != null) d *= Math.max(0, r);
               if (d <= 0) continue;
               hit++; if (d >= g.hp) kills++;

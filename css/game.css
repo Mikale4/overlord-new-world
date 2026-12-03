@@ -187,6 +187,19 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .sp-forms { font-size: 13px; line-height: 1.7; }
 .sp-forms .pn.on { font-weight: 700; text-decoration: underline; }
 .calling { margin: 4px 0 10px; line-height: 1.5; }
+/* item window: the item's full stats, then what equipping it changes */
+.istats, .idiff { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; margin: 8px 0; font-size: 14px; }
+.idiff { grid-template-columns: 1fr; }
+.istats > div, .idiff > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.istats > div.wide { grid-column: 1 / -1; }
+.istats span, .idiff span { color: var(--muted); }
+.istats b, .idiff b { font-weight: 600; text-align: right; }
+.idiff i { font-style: normal; }
+.idiff .up, .modal p.up { color: var(--green); }
+.idiff .down, .modal p.down { color: #ff9a7a; }
+.modal p.up, .modal p.down { margin: 3px 0; font-size: 13px; }
+.ipv-h { margin-top: 12px; }
+.ipv-h small { font-family: var(--ui); font-size: 12px; color: var(--muted); }
 button.skillchip { font: inherit; font-size: 12px; color: var(--text); cursor: pointer; pointer-events: auto; align-items: center; }
 button.skillchip .ic { width: 13px; height: 13px; color: var(--gold); }
 button.skillchip.pas { border-color: rgba(122,192,112,0.45); }

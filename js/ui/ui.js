@@ -503,7 +503,7 @@ export class UI {
           <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}${B('maxSp')}</td><td>Damage</td><td>${hit[0]}–${hit[1]} ${d.dtype}${B('hit')}</td></tr>
           <tr><td>Defence</td><td>${Math.round(d.def)}${B('def')}</td><td>Magic def.</td><td>${Math.round(d.mdef)}${B('mdef')}</td></tr>
           <tr><td>Accuracy</td><td>${Math.round(d.acc)}${B('acc')}</td><td>Evasion</td><td>${Math.round(d.eva)}${B('eva')}</td></tr>
-          <tr><td>Critical</td><td>${Math.round(d.crit)}%${B('crit')}</td><td>Move / Speed</td><td>${d.move}${B('move')} / ${Math.round(d.speed)}</td></tr>
+          <tr><td>Critical</td><td>${Math.round(d.crit)}%${B('crit')}, ×${d.critMult} dmg</td><td>Move / Speed</td><td>${d.move}${B('move')} / ${Math.round(d.speed)}</td></tr>
           ${d.maxMp ? `<tr><td>Spell power</td><td>${Math.round(d.matk)}${B('matk')}</td><td>Healing power</td><td>${Math.round(d.heal)}${B('heal')}</td></tr>` : ''}
           ${d.cast.nature ? `<tr><td>Nature power</td><td>${Math.round(d.natk)}</td><td colspan="2"></td></tr>` : ''}
           <tr><td title="How well your weapon techniques stun, bleed, knock down and the like: your weapon's attribute and your battle training">Technique</td><td>${Math.round(d.patk)}</td><td title="Resistance to being stunned, poisoned, knocked down or bled: Constitution and level">Fortitude</td><td>${Math.round(d.fort)}</td></tr>
@@ -680,7 +680,8 @@ export class UI {
     eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>
       <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / 60 (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>`;
     body.appendChild(eq);
-    this.bind(eq, '[data-slot]', (d) => { if (c.equip[d.slot]) { CH.unequip(c, S.inv, d.slot); g.refreshPlayerModel(); this.renderTab(); } });
+    // tapping something worn shows its stats first (with Take off), rather than pulling it off at once
+    this.bind(eq, '[data-slot]', (d) => { if (c.equip[d.slot]) this.itemDetail(c.equip[d.slot], c, d.slot); });
     const list = el('div', 'invlist');
     const groups = {};
     for (const s of S.inv) { const it = ITEMS[s.id]; if (!it) continue; (groups[it.type] ||= []).push(s); }
@@ -689,17 +690,9 @@ export class UI {
     body.appendChild(list);
     this.bind(list, '[data-item]', (d) => this.itemDetail(d.item, c));
   }
+  // One line for shop lists: every stat the item has (CH.itemStats), then what using it does.
   itemDesc(it) {
-    const p = [];
-    if (it.weapon?.unarmed) p.push(`monk weapon · adds ${it.dmg[0]}–${it.dmg[1]} to your bare-fist damage (fists grow stronger with monk levels)`);
-    else if (it.weapon) p.push(`${it.weapon.cls} ${it.weapon.two ? 'two-handed ' : ''}weapon · ${it.dmg ? `${it.dmg[0]}–${it.dmg[1]}` : ''} ${it.dtype || ''}${it.weapon.range > 1 ? ` · range ${it.weapon.range}` : ''}`);
-    if (it.wc === 'cloth') p.push('cloth: does not switch off Unarmoured Discipline');
-    if (it.def) p.push(`Defence ${it.def}`);
-    if (it.mdef) p.push(`Magic defence ${it.mdef}`);
-    if (it.wc) p.push(`${it.wc} armour`);
-    if (it.lvl > 1) p.push(`Requires level ${it.lvl}`);
-    if (it.attr) p.push(Object.entries(it.attr).map(([a, v]) => `${CH.ATTR_NAMES[a]} ${v > 0 ? '+' : ''}${v}`).join(', '));
-    if (it.disguise) p.push(`Disguise ${Math.round(it.disguise * 100)}%`);
+    const p = CH.itemStats(it).map((r) => `${r.label} ${r.value}`);
     if (it.use) {
       const u = it.use, q = [];
       if (u.heal) q.push(`${u.food ? 'Food: ' : ''}heals ${u.heal} HP${u.negative ? ' (undead only)' : ''}`);
@@ -717,23 +710,47 @@ export class UI {
     if (it.teaches) p.push(`Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})`);
     return p.join(' · ');
   }
-  itemDetail(id, c) {
-    const g = this.g, S = g.S, it = ITEMS[id];
-    const prob = isEquip(it) ? CH.equipProblem(c, id) : null;
-    const warn = isEquip(it) ? CH.equipWarnings(c, id) : [];
+  // The item's full stats as a grid.
+  itemStatsHTML(it) {
+    const rows = CH.itemStats(it);
+    return rows.length ? `<div class="istats">${rows.map((r) => `<div class="${r.wide ? 'wide' : ''}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join('')}</div>` : '';
+  }
+  // What equipping it (or, when worn, taking it off) does to the character's sheet, before → after.
+  equipPreviewHTML(c, id, slot) {
+    const pv = CH.equipPreview(c, slot ? null : id, slot);
+    const rep = pv.replaced.map((x) => ITEMS[x]?.name).filter(Boolean);
+    const head = slot ? `If ${esc(c.name)} takes it off` : `If ${esc(c.name)} equips it${rep.length ? ` <small>(instead of ${esc(rep.join(' and '))})</small>` : ''}`;
+    const rows = pv.diffs.map((x) => `<div><span>${esc(x.label)}</span><b>${esc(x.from)} → <i class="${x.better > 0 ? 'up' : x.better < 0 ? 'down' : ''}">${esc(x.to)}</i></b></div>`).join('');
+    const pas = [...pv.passivesOn.map((n) => `<p class="up">Switches on: ${esc(n)}</p>`), ...pv.passivesOff.map((n) => `<p class="down">Switches off: ${esc(n)}</p>`)].join('');
+    return `<h4 class="ipv-h">${head}</h4>${rows ? `<div class="idiff">${rows}</div>` : '<p class="muted">No change to the character sheet.</p>'}${pas}`;
+  }
+  // slot: the item is worn there (tapped in the equipment slots), so the window offers to take it off.
+  itemDetail(id, c, slot) {
+    const g = this.g, S = g.S, it = ITEMS[id], eq = isEquip(it);
+    const prob = eq && !slot ? CH.equipProblem(c, id) : null;
+    const warn = eq && !slot ? CH.equipWarnings(c, id) : [];
     const acts = [];
-    if (isEquip(it)) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
-    if (it.use?.field) acts.push(`<button class="btn" data-act="use">Use on ${esc(c.name)}</button>`);
-    if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : 'Read'}</button>`);
-    if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
-    const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}</h2><p>${esc(this.itemDesc(it))}</p>${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
+    if (slot) acts.push(`<button class="btn" data-act="unequip">Take off</button>`);
+    else {
+      if (eq) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
+      if (it.use?.field) acts.push(`<button class="btn" data-act="use">Use on ${esc(c.name)}</button>`);
+      if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : 'Read'}</button>`);
+      if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
+    }
+    const other = eq ? '' : this.itemDesc(it);
+    const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
+      ${this.itemStatsHTML(it)}${other ? `<p>${esc(other)}</p>` : ''}${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
+      ${it.wc === 'cloth' ? '<p class="muted">Cloth does not count as armour for Unarmoured Discipline.</p>' : ''}
+      ${it.weapon ? '<p class="muted">A weapon\'s critical chance and accuracy add to the wielder\'s own. The totals are below.</p>' : ''}
       ${prob ? `<p class="warn">${esc(prob)}</p>` : ''}${warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+      ${eq ? this.equipPreviewHTML(c, id, slot) : ''}
       <p class="muted">Value ${fmtCoins(it.value)} · Weight ${it.weight || 0}</p>
       <div class="row">${acts.join('')}<button class="btn" data-back>Back</button></div>`, { onClose: () => this.backToMenu() });
     const back = () => { this.close(true); this.menuTab = 'inv'; this.backToMenu(); };
     this.bind(m, '[data-back]', back);
     this.bind(m, '[data-act]', (d) => {
       let err = null;
+      if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }
       if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id); g.refreshPlayerModel(); }
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);

@@ -507,6 +507,87 @@ export function unequip(c, inv, slot) {
   clampVitals(c);
 }
 
+// Everything the rules read off a piece of equipment, one row per stat, so no item window hides a number
+// (two daggers can differ in critical chance; a greatsword trades accuracy for damage). derived() is the
+// reader: a field that is not listed here does nothing.
+const WC_TEXT = { cloth: 'Cloth', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
+const TRAINING = { simple: 'Simple', martial: 'Martial', monk: 'Monk' };
+const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0');
+export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v === 1 ? 'normal' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% (weak)`);
+export function itemStats(it) {
+  const out = [], row = (label, value, wide) => out.push({ label, value: String(value), wide: !!wide });
+  if (!it) return out;
+  const W = it.weapon;
+  if (W) {
+    if (W.unarmed) row('Damage', `+${it.dmg[0]}–${it.dmg[1]} to bare fists`, true);
+    else row('Damage', `${it.dmg[0]}–${it.dmg[1]} ${W.dtype}`);
+    row('Critical chance', `+${W.crit || 0}%`);
+    row('Critical damage', `×${W.critMult || 1.5}`);
+    row('Accuracy', signed(W.acc || 0));
+    row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
+    row('Hands', W.two ? 'Two' : 'One');
+    row('Training', TRAINING[W.cls] || W.cls);
+    if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
+    row('Damage uses', W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', true);
+  }
+  if (it.def) row('Defence', signed(it.def));
+  if (it.mdef) row('Magic defence', signed(it.mdef));
+  if (it.eva) row('Evasion', signed(it.eva));
+  if (it.acc) row('Accuracy', signed(it.acc));
+  if (it.crit) row('Critical chance', `+${it.crit}%`);
+  if (it.wc) row('Armour', WC_TEXT[it.wc] || it.wc);
+  if (it.matk) row('Spell power', signed(it.matk));
+  if (it.heal) row('Healing power', signed(it.heal));
+  if (it.mp) row('Max MP', signed(it.mp));
+  if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`);
+  for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v));
+  for (const [k, v] of Object.entries(it.resist || {})) row(k === 'mental' ? 'Mind magic' : `${k[0].toUpperCase() + k.slice(1)} damage`, k === 'mental' && v === 0 ? 'immune (charm, fear, sleep)' : resistText(v), true);
+  if (it.disguise) row('Disguise', `${Math.round(it.disguise * 100)}%`);
+  if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);
+  return out;
+}
+
+// The difference between two derived() results, in the sheet's own rounding: what changes, from what to what,
+// and whether that is better. Lower is better only for spell failure and damage taken.
+export function sheetDiffs(a, b) {
+  const out = [], push = (k, label, from, to, better) => out.push({ k, label, from, to, better });
+  const ha = hitDamage(a), hb = hitDamage(b);
+  if (ha[0] !== hb[0] || ha[1] !== hb[1] || a.dtype !== b.dtype) push('hit', 'Damage per hit', `${ha[0]}–${ha[1]} ${a.dtype}`, `${hb[0]}–${hb[1]} ${b.dtype}`, hb[0] + hb[1] - ha[0] - ha[1]);
+  for (const [k, label, unit, scale] of SHEET_STATS) {
+    if (k === 'hit') continue;
+    const r = (d) => (scale ? Math.round((d[k] || 0) * scale * 10) / 10 : Math.round(d[k] || 0));
+    const x = r(a), y = r(b);
+    if (x !== y) push(k, label, `${x}${unit || ''}`, `${y}${unit || ''}`, k === 'castFail' ? x - y : y - x);
+  }
+  if (a.critMult !== b.critMult) push('critMult', 'Critical damage', `×${a.critMult}`, `×${b.critMult}`, b.critMult - a.critMult);
+  if (a.minRange !== b.minRange) push('minRange', 'Closest target', a.minRange ? `${a.minRange} away` : 'adjacent', b.minRange ? `${b.minRange} away` : 'adjacent', a.minRange - b.minRange);
+  for (const k of new Set([...Object.keys(a.resist), ...Object.keys(b.resist)])) {
+    const x = a.resist[k] ?? 1, y = b.resist[k] ?? 1;
+    if (x !== y) push('resist', k === 'mental' ? 'Mind-affecting magic' : `${k[0].toUpperCase() + k.slice(1)} damage taken`, resistText(x), resistText(y), x - y);
+  }
+  return out;
+}
+// What equipping item id would change on c's sheet (id null: taking off what is in slot). Worked out by
+// recomputing the character, so weapon training, armour training, a two-handed weapon putting the shield
+// away and passives that need a sword, a bow, a shield or no armour are all counted.
+export function equipPreview(c, id, slot) {
+  const it = ITEMS[id];
+  slot = slot || slotFor(it, c);
+  const after = { ...c, equip: { ...c.equip } }, replaced = [];
+  if (id) {
+    if (c.equip[slot]) replaced.push(c.equip[slot]);
+    after.equip[slot] = id;
+    if (it.weapon?.two && after.equip.off) { replaced.push(after.equip.off); after.equip.off = null; }
+  } else after.equip[slot] = null;
+  const a = derived(c), b = derived(after);
+  const was = new Set(a.passives.filter((p) => p.active).map((p) => p.id)), now = new Set(b.passives.filter((p) => p.active).map((p) => p.id));
+  return {
+    slot, replaced, diffs: sheetDiffs(a, b),
+    passivesOn: b.passives.filter((p) => now.has(p.id) && !was.has(p.id)).map((p) => p.name),
+    passivesOff: a.passives.filter((p) => was.has(p.id) && !now.has(p.id)).map((p) => p.name),
+  };
+}
+
 // How well a character hides what they are. 0 = obvious, 1 = perfect.
 export function disguiseLevel(c) {
   const race = RACES[c.race];

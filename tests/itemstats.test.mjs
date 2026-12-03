@@ -1,0 +1,77 @@
+// Item windows show every stat an item has, and what equipping it would change on the character sheet.
+// (Two daggers can differ in critical chance; a window that only showed damage hid that.)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ITEMS, isEquip } from '../js/data/items.js';
+import * as CH from '../js/rpg/character.js';
+
+const equipment = Object.values(ITEMS).filter(isEquip);
+const rows = (id) => Object.fromEntries(CH.itemStats(ITEMS[id]).map((r) => [r.label, r.value]));
+
+test('every field on a piece of equipment is either shown or not a stat', () => {
+  // what is not a stat: bookkeeping, looks, price, and the weapon template's own copies of the item's numbers
+  const NOT_STATS = new Set(['id', 'stack', 'weight', 'value', 'name', 'type', 'slot', 'kind', 'weapon', 'mat', 'vis', 'rarity', 'desc']);
+  const SHOWN = new Set(['dmg', 'lvl', 'matk', 'mp', 'heal', 'def', 'wc', 'eva', 'disguise', 'mdef', 'hpPct', 'attr', 'crit', 'resist', 'acc']);
+  const W_NOT = new Set(['name', 'vis', 'dmg', 'price', 'weight', 'noMetal', 'matk']);
+  const W_SHOWN = new Set(['range', 'cls', 'dtype', 'crit', 'critMult', 'finesse', 'sword', 'two', 'acc', 'minRange', 'ranged', 'magic', 'unarmed']);
+  for (const it of equipment) {
+    for (const k of Object.keys(it)) assert.ok(NOT_STATS.has(k) || SHOWN.has(k), `${it.id}.${k} is neither shown nor known to be cosmetic`);
+    for (const k of Object.keys(it.weapon || {})) assert.ok(W_NOT.has(k) || W_SHOWN.has(k), `${it.id}.weapon.${k} is neither shown nor known to be cosmetic`);
+  }
+});
+
+test('weapons show critical chance, critical damage, accuracy, range, hands and training', () => {
+  for (const it of equipment.filter((x) => x.weapon)) {
+    const r = rows(it.id);
+    for (const k of ['Damage', 'Critical chance', 'Critical damage', 'Accuracy', 'Range', 'Hands', 'Training', 'Damage uses']) assert.ok(r[k], `${it.id} shows ${k}`);
+    assert.equal(r['Critical chance'], `+${it.weapon.crit || 0}%`, it.id);
+  }
+  assert.equal(rows('dagger_crude')['Critical chance'], '+10%');
+  assert.equal(rows('dagger_crude')['Critical damage'], '×2');
+  assert.equal(rows('club')['Critical chance'], '+0%');
+  assert.equal(rows('stiletto_clem')['Critical chance'], '+20%');
+  assert.equal(rows('greatsword_iron').Accuracy, '−5');
+  assert.equal(rows('longbow_iron').Range, '2–8');
+  assert.equal(rows('spear_iron').Range, '2 (reach)');
+  assert.equal(rows('dagger_iron')['Damage uses'], 'Str or Dex, the better');
+  // armour and trinkets show what they carry
+  assert.equal(rows('tower_shield').Evasion, '−3');
+  assert.equal(rows('charm_luck')['Critical chance'], '+3%');
+  assert.match(rows('ring_mental')['Mind magic'], /immune/);
+  assert.equal(rows('amulet_health')['Max HP'], '+12%');
+});
+
+test('the equip preview matches the sheet after really equipping', () => {
+  const make = () => CH.newCharacter({ name: 'Mihe', race: 'goblin', cls: 'thief', attrs: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 8 } });
+  for (const id of ['club', 'dagger_crude', 'stiletto_clem', 'greatsword_iron', 'longbow_iron', 'chainmail_iron', 'tower_shield', 'ring_mental', 'charm_luck']) {
+    const c = make(); c.classes.thief = 20; // high enough for every item's level
+    const inv = []; CH.invAdd(inv, 'club'); CH.equipItem(c, inv, 'club');
+    const before = CH.derived(c), pv = CH.equipPreview(c, id);
+    CH.invAdd(inv, id); assert.equal(CH.equipItem(c, inv, id), null, id);
+    const after = CH.derived(c);
+    assert.deepEqual(pv.diffs, CH.sheetDiffs(before, after), `${id}: preview = what equipping does`);
+  }
+  // a dagger in place of a club: the critical chance it adds is in the preview, as an improvement
+  const c = make(), inv = []; CH.invAdd(inv, 'club'); CH.equipItem(c, inv, 'club');
+  const pv = CH.equipPreview(c, 'dagger_crude');
+  assert.deepEqual(pv.replaced, ['club']);
+  const crit = pv.diffs.find((x) => x.k === 'crit'), mult = pv.diffs.find((x) => x.k === 'critMult');
+  assert.ok(crit && crit.better > 0 && parseFloat(crit.to) - parseFloat(crit.from) === 10, JSON.stringify(crit));
+  assert.deepEqual([mult.from, mult.to], ['×1.5', '×2']);
+  // a two-handed weapon puts the shield away, and the preview says so
+  const s = make(); s.classes.fighter = 3; CH.invAdd(inv, 'wooden_shield'); CH.equipItem(s, inv, 'wooden_shield');
+  assert.ok(CH.equipPreview(s, 'greatsword_iron').replaced.includes('wooden_shield'));
+  // heavy armour switches off a passive that needs light armour, and the preview names it
+  const a = CH.equipPreview(make(), 'chainmail_iron');
+  assert.ok(a.passivesOff.length > 0 && a.diffs.some((x) => x.k === 'castFail' && x.better < 0));
+  // taking something off is previewed too
+  const off = CH.equipPreview(c, null, 'main');
+  assert.ok(off.diffs.some((x) => x.k === 'hit'));
+});
+
+test('the sheet diff reads a resistance as a change, not a weakness', () => {
+  const pv = CH.equipPreview(CH.newCharacter({ name: 'h', race: 'human', cls: 'fighter' }), 'ring_mental');
+  const r = pv.diffs.find((x) => x.k === 'resist');
+  assert.deepEqual([r.label, r.from, r.to], ['Mind-affecting magic', 'normal', 'immune']);
+  assert.ok(r.better > 0);
+});

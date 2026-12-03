@@ -9,6 +9,7 @@ import * as CH from '../rpg/character.js';
 import { remember } from '../sim/npcs.js';
 import { dayOf, HOUR } from '../sim/time.js';
 import * as CAR from '../rpg/careers.js';
+import * as NZ from '../rpg/nazarick.js';
 
 export class Scenes {
   constructor(g) { this.g = g; this.active = null; this.actors = []; }
@@ -296,7 +297,13 @@ export class Scenes {
     if (this.active || g.mode !== 'explore') return;
     if (d < 48 && !S.flags['nazarick.seen']) { S.flags['nazarick.seen'] = S.t; g.journal('A walled tomb of white stone stands on the grassland where no ruins should be. You feel watched.', true); return; }
     if (d > 32) return;
-    if (S.flags['nazarick.warned'] && S.t - S.flags['nazarick.warned'] > HOUR && !S.flags['nazarick.audience']) return this.nazarickDeath();
+    const N = NZ.naz(S);
+    if (NZ.friendly(S)) { // the Tomb's own people are watched, not killed
+      if (N.greeted !== dayOf(S.t)) { N.greeted = dayOf(S.t); g.ui.toast(N.stance === 'servant' ? 'Something in the grass bows to you as you pass. You do not see what.' : 'You feel eyes on you, but nothing comes. The Tomb knows its suppliers.', 5000); }
+      return;
+    }
+    if (N.stance === 'enemy') return this.nazarickDeath('The Tomb does not warn its enemies twice.');
+    if (S.flags['nazarick.warned'] && S.t - S.flags['nazarick.warned'] > HOUR && S.flags['nazarick.audience'] == null) return this.nazarickDeath();
     if (S.flags['nazarick.warned']) return;
     this.active = { id: 'nazarick' };
     g.mode = 'scene';
@@ -309,17 +316,66 @@ export class Scenes {
         { label: '"I\'m leaving."', fn: () => { S.flags['nazarick.warned'] = S.t; g.factionRep('nazarick', 1); this.say('Lupusregina', '"Good choice! Don\'t come back, okay? Next time it won\'t be me."', [{ label: 'Leave', fn: () => this.endNazarick() }]); } },
         { label: '"I want to meet your master."', fn: () => {
           S.flags['nazarick.warned'] = S.t;
-          if (hetero || S.flags['ainz.curious']) { S.flags['nazarick.audience'] = 0; g.factionRep('nazarick', 4); this.say('Lupusregina', '"Hmm. You\'re not the usual sort of insect." She tilts her head as if listening to someone far away. "The master says: not today. Go about your business. You\'ll be found when you\'re wanted."', [{ label: 'Leave', fn: () => this.endNazarick() }]); }
+          if (hetero || S.flags['ainz.curious']) { S.flags['nazarick.audience'] = S.t; NZ.scheduleSummons(S, S.t, 1.5); g.factionRep('nazarick', 4); this.say('Lupusregina', '"Hmm. You\'re not the usual sort of insect." She tilts her head as if listening to someone far away. "The master says: not today. Go about your business. You\'ll be found when you\'re wanted."', [{ label: 'Leave', fn: () => this.endNazarick() }]); }
           else this.say('Lupusregina', '"Ahaha! No." Her smile does not change at all. "Leave."', [{ label: 'Leave', fn: () => this.endNazarick() }]);
         } },
         { label: 'Attack her', fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); g.startBattle({ enemies: [unitFromMonster('shalltear', 'enemy', { name: 'Lupusregina Beta', lvl: 59 })], title: 'Lupusregina Beta', canFlee: false, meta: { lethal: true } }); } },
       ]);
   }
   endNazarick() { this.clearActors(); this.active = null; this.g.mode = 'explore'; this.g.ui.closeScene(); this.g.journal('You were warned away from the Great Tomb of Nazarick.'); }
-  nazarickDeath() {
+  nazarickDeath(text) {
     const g = this.g;
     this.active = { id: 'nazarick' };
     g.mode = 'scene';
-    this.say('You were warned', 'The air goes cold. Something is standing behind you. You never see what it is.', [{ label: '...', fn: () => { this.clearActors(); this.active = null; g.ui.closeScene(); g.S.dead = true; g.mode = 'dead'; g.ui.showDeath('the Great Tomb of Nazarick'); } }]);
+    this.say('You were warned', `${text ? text + ' ' : ''}The air goes cold. Something is standing behind you. You never see what it is.`, [{ label: '...', fn: () => { this.clearActors(); this.active = null; g.ui.closeScene(); g.S.dead = true; g.mode = 'dead'; g.ui.showDeath('the Great Tomb of Nazarick'); } }]);
+  }
+
+  // ------------------------------------------------------------------ the summons: an audience in the throne room
+  nazarickSummons() {
+    const g = this.g, S = g.S;
+    this.active = { id: 'naz_summons' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    this.actor('lupusregina', { x: g.player.body.pos.x + Math.sin(g.player.yaw) * 5, z: g.player.body.pos.z + Math.cos(g.player.yaw) * 5 }, 0, { dist: 3 });
+    const hetero = RACES[S.player.race].cat.startsWith('Heteromorph');
+    const done = (choice, text) => {
+      NZ.answerAudience(S, choice);
+      g.journal({ serve: 'You knelt before the Sorcerer King and swore to serve the Great Tomb of Nazarick. Lupusregina in Carne Village will bring you its orders.', trade: 'The Great Tomb of Nazarick will buy the goods of this world from you. Lupusregina in Carne Village is its buyer.', decline: 'You told the master of the Tomb you wanted nothing from him. He let you go.', defy: 'You defied the master of the Great Tomb of Nazarick to his face. He let you walk out. That was not mercy.' }[choice], true);
+      g.sfx(choice === 'defy' ? 'error' : 'levelup');
+      this.say('The Great Tomb of Nazarick', text, [{ label: 'Step back through the Gate', fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
+    };
+    this.say('A Gate opens',
+      `The air in front of you folds into an oval of perfect darkness. A tall maid with red braids steps out of it, smiling.\n\n"There you are! You're wanted. Don't keep him waiting — come along!"\n\nShe takes your arm, and you step through.`,
+      [{ label: 'Go with her', fn: () => this.say('The Throne Room',
+        `A hall of white marble, so high its ceiling is lost in shadow. Forty-one banners hang along the walls. Beings line the red carpet: an insect warrior of pale blue ice, a girl in a crimson ball gown, two dark-elf children, a man in a yellow suit with a tail like a steel whip. None of them is human. All of them are looking at you.\n\nOn the throne sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.\n\n"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
+        [
+          { label: '"I want to serve you."', fn: () => done('serve', '"Good." A long pause, as if he is thinking of something else entirely. "Albedo."\n\nThe woman in white smiles without warmth. "You will receive orders through Lupusregina, in Carne Village. Carry them out. Do not fail more than you must. Do not ever lie to us."') },
+          { label: '"I want to trade. You need things from this world."', fn: () => done('trade', '"Hm." The skeleton taps one finger on the arm of the throne. "Nazarick does have an interest in the goods and knowledge of this world. Very well. Lupusregina will buy from you in Carne Village. Do not cheat us."\n\nAlbedo\'s smile says that she would very much like you to try.') },
+          { label: '"Nothing. I only wanted to see who you were."', fn: () => done('decline', '"Then you have seen." The red lights dim slightly. "Curiosity is forgiven. Once. Do not come to the Tomb uninvited again."') },
+          { label: '"I came to see what kind of monster rules this place."', fn: () => done('defy', 'The woman in white has moved. You did not see it: her black axe is at your throat. The guardians have not even turned their heads.\n\n"Albedo. Let it go." She steps back instantly.\n\n"Interesting," says Ainz Ooal Gown. "Go. I want to see what you do."') },
+        ]) }]);
+  }
+  // The Tomb sends something after its enemies.
+  nazarickHunt() {
+    const g = this.g, S = g.S, N = NZ.naz(S);
+    this.active = { id: 'naz_hunt' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const foes = NZ.hunters(S, CH.totalLevel(S.player));
+    this.say('Your shadow moves',
+      `${N.stance === 'enemy' ? 'You have been careless, or the Tomb has been patient.' : 'Something saw you watching the tomb.'} Your shadow stretches the wrong way across the ground, and stands up.\n\n${foes.length > 1 ? `${foes.length} shapes of living darkness` : 'A shape of living darkness'} with long white claws ${foes.length > 1 ? 'step' : 'steps'} out of the shadows around you. There is nowhere to run to.`,
+      [{ label: 'Fight for your life', fn: () => this.fight({ enemies: foes.map((f) => unitFromMonster(f.mid, 'enemy', { lvl: f.lvl })), title: 'Shadow Demons of Nazarick', canFlee: false, meta: { lethal: true, nazarick: true } }, () => {
+        NZ.huntSurvived(S);
+        g.rumor('shadow_' + S.t, `someone in the ${g.placeName()} fought off monsters made of shadow. Nobody else saw them.`, 'erantel');
+        this.say('Still alive', 'The last of them comes apart like smoke. The Tomb will know what happened here. It will think about it.', [{ label: 'Continue', fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
+      }) }]);
+  }
+  // Three failed orders: the Tomb has no further use for you.
+  nazarickDismissed() {
+    const g = this.g;
+    if (this.active || g.mode !== 'explore') { g.journal('Lupusregina\'s voice in your ear, cheerful as ever: "The master says you\'re not needed any more! I asked if I could keep you, and he said no. Bye-bye!"', true); return; }
+    this.active = { id: 'naz_dismissed' };
+    g.mode = 'scene';
+    this.say('No longer needed', 'Lupusregina is sitting on a fence post you passed a moment ago. "The master says you\'re not needed any more!" She beams. "I asked if I could keep you, and he said no. So you get to live. Bye-bye!"\n\nShe is gone.', [{ label: 'Continue', fn: () => { this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
   }
 }

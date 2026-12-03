@@ -29,6 +29,10 @@ import * as CR from '../rpg/creation.js';
 import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
+import * as NZ from '../rpg/nazarick.js';
+import * as TR from '../rpg/travel.js';
+import * as GB from '../rpg/guildbase.js';
+import { REGIONS } from '../data/regions.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -235,9 +239,14 @@ export class Game {
     S.settings = this.settings;
     S.made ||= {};
     for (const id of S.guild?.members || []) if (S.companions[id] && !S.made[id]) S.made[id] = { method: 'guild', job: S.party.includes(id) ? 'fighter' : null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), upkeep: 0 };
+    // characters added to the world after this save was made
+    const fresh = buildRoster(this.world.plan);
+    for (const [id, n] of Object.entries(fresh)) if (n.canon && !S.npcs[id]) S.npcs[id] = n;
+    if (S.flags['nazarick.audience'] != null && !S.naz) NZ.scheduleSummons(S, S.t, 1); // granted before the Tomb could summon anyone
     this.S = S;
     this.enterWorld(null);
     this.ui.toast('Loaded.');
+    if (S.abroad) this.ui.openAbroad();
     return true;
   }
   deleteSave(slot) { store.del(SAVE_PREFIX + slot); store.del(SAVE_PREFIX + slot + '_meta'); }
@@ -439,6 +448,7 @@ export class Game {
     for (const tm of Object.values(S.teams)) if (tm.status === 'quest' && tm.until && S.t >= tm.until) { tm.status = 'town'; tm.until = 0; }
     if (hour === 6) Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
     this.careersHourly();
+    this.nazarickHourly();
     // room rental expiry
     if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
     // creations that take days finish
@@ -461,11 +471,14 @@ export class Game {
     }
     // healing of injuries over days (twice as fast with a healer at home)
     const healer = S.house && Object.entries(S.made || {}).some(([id, m]) => m.job === 'healer' && !m.gone && !m.pending && S.companions[id]);
-    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1));
+    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1) - GB.healBonus(S));
     // the people you made work, earn and cost upkeep
     this.creationsDaily(day, healer);
     // lands, shops and soldiering
     this.careersDaily(day);
+    // the guild's rooms, and the Tomb
+    for (const l of GB.guildDaily(S, day)) this.journal(l);
+    this.nazarickDaily(day);
     // a spouse at home keeps the hearth: a meal in the chest and company
     const sp = S.spouse && S.npcs[S.spouse];
     if (sp && sp.alive && S.house && sp.home === S.house && !S.party.includes(sp.id)) {
@@ -499,6 +512,7 @@ export class Game {
     // heteromorph exposure in settlements
     this.exposureCheck();
     this.careersPeriodic();
+    this.nazarickPeriodic();
     // guards confront wanted players
     this.guardCheck();
     // stray monsters inside towns don't exist; fine.
@@ -667,6 +681,9 @@ export class Game {
     const sun = isDaylight(hourOf(S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
     const allies = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun }, uid: c.isPlayer ? 'player' : c.id })));
     for (const a of o.allies || []) allies.push(a);
+    // an agent of Nazarick is never quite alone
+    const guard = !o.meta?.nazarick && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
+    if (guard) { const u = unitFromMonster(guard.mid, 'ally', { lvl: guard.lvl, name: 'Shadow Demon', uid: 'shadow_guard' }); allies.push(u); this.journal('A shadow demon peels itself out of your shadow to fight beside you.'); }
     const grid = gridFromWorld(this.world, Math.floor(pos.x), Math.floor(pos.z), Math.floor(pos.y), o.w || 13, o.h || 11);
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
     const anchor = { x: Math.floor(pos.x) - grid.ox, z: Math.floor(pos.z) - grid.oz };
@@ -774,6 +791,11 @@ export class Game {
   }
   defeat(battle) {
     const S = this.S;
+    if (battle.meta.arena) { // bouts are fought to submission
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+      this.journal('You are carried out of the arena on a stretcher, to jeers. You will live.', true);
+      return;
+    }
     const humans = battle.units.filter((u) => u.side === 'enemy' && u.tags?.includes('human') && u.alive);
     if (battle.meta.lethal === false || (humans.length && !battle.meta.lethal)) {
       const lost = Math.floor(S.coin * 0.5);
@@ -820,6 +842,9 @@ export class Game {
       const labels = { bed: 'Sleep', chest: 'Open chest', board: 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar' };
       return { label: info.label ? `${labels[def.interact] || 'Use'}: ${info.label}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
     }
+    // where the roads leave the map
+    const edge = TR.edgeAt(PLACES, pos.x, pos.z);
+    if (edge) return { label: `Travel: ${PLACES[edge].name}`, travel: edge };
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
       const x = Math.floor(pos.x + fx * d), z = Math.floor(pos.z + fz * d);
@@ -848,6 +873,7 @@ export class Game {
     }
     if (t.gather) return this.gather(t.gather);
     if (t.block) return this.useBlock(t.block);
+    if (t.travel) return this.ui.openTravel(t.travel);
   }
   talkTo(n, ent) {
     if (ent) ent.talking = true;
@@ -1066,7 +1092,7 @@ export class Game {
     if (n) { n.inParty = false; }
     if (!quiet) this.journal(`${S.companions[id]?.name || id} leaves your party.`);
   }
-  maxParty() { return this.S.guild ? 4 : 3; }
+  maxParty() { return (this.S.guild ? 4 : 3) + GB.partyBonus(this.S); }
   // ------------------------------------------------------------------ careers: titles, trade and service
   careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t }; }
   careersHourly() {
@@ -1136,6 +1162,98 @@ export class Game {
     }
     for (const l of log) this.journal(l, true);
   }
+  // ------------------------------------------------------------------ the Great Tomb of Nazarick (rpg/nazarick.js)
+  nazarickHourly() {
+    const S = this.S, N = NZ.naz(S);
+    // Lupusregina keeps an eye on Carne Village for the Tomb's servants and suppliers
+    const lup = S.npcs.lupusregina;
+    if (lup && lup.alive && lup.away === NZ.friendly(S)) this.npcSet('lupusregina', { away: !NZ.friendly(S), place: 'carne' });
+    if (S.abroad || !this.player) return;
+    const pos = this.player.body.pos;
+    // orders to watch a place: an hour counts if you spent it there
+    for (const q of S.quests) if (q.state === 'active' && q.kind === 'watch' && q.progress < q.target.n) {
+      const A = FLAG_AREAS[q.target.place], P = PLACES[q.target.place];
+      const here = A ? Math.hypot(pos.x - A[0], pos.z - A[1]) < A[2] : P && Math.hypot(pos.x - P.x, pos.z - P.z) < 60;
+      if (here && ++q.progress >= q.target.n) this.journal(`You have watched ${q.title.replace(/^Watch /, '')} long enough. Report to Lupusregina in Carne Village.`, true);
+    }
+    // the resistance's scouting: night hours near (not too near) the Tomb
+    const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
+    const r = NZ.scoutHour(S, dn, isNight(hourOf(S.t)), Math.random);
+    if (r) {
+      const q = NZ.activeOrder(S, 'enemy');
+      if (q && q.progress >= q.target.n) this.journal('You have seen enough of the tomb: its walls, its lights, the things that fly over it at night. Take it back to Father Anselm.', true);
+      if (r === 'seen') N.huntDue = true;
+    }
+    void N;
+  }
+  nazarickDaily(day) {
+    const S = this.S, r = new RNG(day * 331 + 9);
+    if (NZ.heatDaily(S, () => r.float(0, 1), !!S.abroad) === 'hunt') this.journal('For a day now you have had the feeling of being watched, even indoors.');
+  }
+  nazarickPeriodic() {
+    const S = this.S, N = NZ.naz(S);
+    if (this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || S.abroad) return;
+    if (NZ.summonsDue(S, S.t)) return this.scenes.nazarickSummons();
+    if (N.huntDue && N.stance === 'enemy' || N.huntDue && NZ.activeOrder(S, 'enemy')?.kind === 'scout') return this.scenes.nazarickHunt();
+  }
+  nazarickRank(r) {
+    const S = this.S, R = NZ.RANKS[r];
+    this.journal(`Nazarick now counts you as: ${R.name}. ${R.perk}`, true);
+    this.sfx('levelup');
+    const gift = NZ.rankGift(S, r);
+    if (gift) { for (const [id, n] of gift.items) CH.invAdd(S.inv, id, n); this.journal(gift.text, true); }
+  }
+
+  // ------------------------------------------------------------------ journeys beyond the map (rpg/travel.js)
+  travelCtx() { const S = this.S; return { party: S.party.length, race: S.player.race, warDanger: 0 }; }
+  // Leave by an edge road. Time passes on the road; there may be a fight on the way.
+  journey(dest, mode, home) {
+    const S = this.S;
+    const q = home ? { days: Math.max(1, Math.round(REGIONS[S.abroad.region].days * TR.MODES[mode].speed)), fare: TR.MODES[mode].fare * Math.max(1, Math.round(REGIONS[S.abroad.region].days * TR.MODES[mode].speed)) * (1 + S.party.length), rations: 0, risk: REGIONS[S.abroad.region].danger * TR.MODES[mode].risk, problems: [] } : TR.journeyQuote(S, dest, mode, this.travelCtx());
+    if (home && mode === 'walk') { const need = q.days * (1 + S.party.length), have = CH.invCount(S.inv, 'rations'); q.rations = Math.min(need, have); if (have < need) q.days += Math.ceil((need - have) / (1 + S.party.length) / 2); }
+    if (home && q.fare > S.coin) q.problems.push('You cannot pay the fare home.');
+    if (q.problems.length) return q.problems[0];
+    TR.payJourney(S, q);
+    const region = home ? S.abroad.region : dest, from = home ? S.abroad : null;
+    if (home) S.abroad = null;
+    this.ui.close?.(true);
+    const lvl = this.partyChars().reduce((a, c) => a + CH.totalLevel(c), 0) / this.partyChars().length;
+    const r = new RNG((S.t | 0) ^ 0x7a11), at = r.float(0.25, 0.8);
+    const finish = () => {
+      this.advanceTime(q.days * DAY * (ambush ? 1 - at : 1));
+      if (q.short) for (const c of this.partyChars()) c.hp = Math.max(1, Math.round(c.hp * 0.7));
+      if (home) {
+        const E = TR.edgeOf(region), P = PLACES[E];
+        this.journal(`After ${q.days} days on the road you are back at the ${P.name.replace(/ \(.*\)/, '')}.`, true);
+        void from;
+        this.mode = 'explore';
+      } else this.arriveAbroad(region, mode);
+    };
+    const ambush = r.float(0, 1) < q.risk;
+    if (!ambush) return finish(), null;
+    this.advanceTime(q.days * DAY * at);
+    const A = TR.ambushParty(region, lvl, () => r.float(0, 1));
+    this.mode = 'explore';
+    this.journal(`On the road ${home ? 'home' : 'to ' + REGIONS[region].name}: ${A.title}!`, true);
+    this.startBattle({ enemies: A.members.map(([m, l]) => unitFromMonster(m, 'enemy', { lvl: l })), title: A.title, onEnd: (res) => { if (res.state !== 'defeat') setTimeout(finish, 0); } });
+    return null;
+  }
+  arriveAbroad(region, mode) {
+    const S = this.S, R = REGIONS[region];
+    S.abroad = { region, since: S.t, mode, court: false };
+    S.discovered['abroad_' + region] = S.discovered['abroad_' + region] || S.t;
+    this.journal(`You arrive in ${R.full}.`, true);
+    // a report carried for the resistance is handed over in person
+    this.mode = 'abroad';
+    this.ui.openAbroad();
+  }
+  // A fight in a foreign city (the arena, the tunnels): fought, then back to the city.
+  abroadBattle(o, after) {
+    this.ui.close?.(true);
+    this.mode = 'explore';
+    this.startBattle({ ...o, onEnd: (res, b) => { if (after) after(res, b); setTimeout(() => { if (this.S.abroad && !this.S.dead) { this.mode = 'abroad'; this.ui.openAbroad(); } }, 0); } });
+  }
+
   // Companion orders: wait somewhere (out of battles and travel) or follow again.
   companionWait(id, where) {
     const S = this.S, c = S.companions[id];
@@ -1170,7 +1288,7 @@ export class Game {
     u.ref = c; u.madeRef = true;
     return u;
   }
-  creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!settlementAt(p.x, p.z), night: isNight(this.S.t) }; }
+  creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!settlementAt(p.x, p.z), night: isNight(hourOf(this.S.t)) }; }
   createNPC(method, o) {
     const S = this.S;
     S.made ||= {};
@@ -1232,7 +1350,7 @@ export class Game {
     if (!S.made || !Object.keys(S.made).length) return;
     const undisc = Object.keys(PLACES).filter((k) => !S.discovered[k] && PLACES[k].kind !== 'edge');
     const warn = () => { const e = upcoming(S.t, 3).find((x) => x.t - S.t < 12 * DAY && SCOUT_WARN[x.id]); return e ? SCOUT_WARN[e.id] : null; };
-    const log = CR.dailyWork(S, { rng: Math.random, day, undiscovered: undisc, warn, sell: (id) => Math.round((ITEMS[id]?.value || 1) * (S.markets?.erantel?.mult || 1)) });
+    const log = CR.dailyWork(S, { rng: Math.random, day, undiscovered: undisc, warn, workMul: GB.workMul(S), vault: GB.chestSafe(S), sell: (id) => Math.round((ITEMS[id]?.value || 1) * (S.markets?.erantel?.mult || 1)) });
     if (healer) for (const [id, m] of Object.entries(S.made)) if (!m.gone && !S.party.includes(id) && S.companions[id]) CH.restore(S.companions[id]);
     for (const [id, m] of Object.entries(S.made)) if (m.gone === 'caught' && !m.noted) { m.noted = true; S.party = S.party.filter((x) => x !== id); if (m.mpReserve) S.player.mpReserve = Math.max(0, (S.player.mpReserve || 0) - m.mpReserve); }
     for (const l of log) this.journal(l);
@@ -1264,6 +1382,11 @@ export class Game {
     if (R.aff && q.giver !== 'guild' && S.npcs[q.giver]) remember(S.npcs[q.giver], dayOf(S.t), `You completed "${q.title}" for them`, { aff: R.aff, trust: 15 });
     if (R.discount && S.npcs[q.giver]) S.npcs[q.giver].discount = R.discount;
     if (R.promote) this.promote(true);
+    if (R.favor) { const up = NZ.addFavor(S, R.favor); this.journal(`The Tomb is pleased with you (+${R.favor} favour).`); for (const r of up) this.nazarickRank(r); }
+    if (R.heat) NZ.addHeat(S, R.heat);
+    if (R.karma) CH.addKarma(S.player, R.karma);
+    if (q.naz === 'enemy') NZ.naz(S).jobs++;
+    if (q.naz === 'servant') NZ.naz(S).orders++;
     if (R.merit) { CAR.addMerit(S, R.merit); this.journal(`+${R.merit} merit with ${CAR.ARMIES[q.military]?.name || 'the army'}.`); }
     q.state = 'done';
     S.quests = S.quests.filter((x) => x !== q);
@@ -1275,7 +1398,7 @@ export class Game {
     CH.addKarma(S.player, 3);
     this.journal(`Quest complete: ${q.title}. Reward: ${fmtCoins(R.coin || 0)}${R.pts ? `, ${R.pts} guild points` : ''}.`, true);
   }
-  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
+  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
   checkDeadlines() { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active') this.failQuest(q, 'The deadline passed.'); }
   promote(force) {
     const S = this.S;

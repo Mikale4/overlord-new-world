@@ -1,0 +1,182 @@
+// Journeys beyond the edges of the map, and what you can do in the cities there.
+// Pure rules on the save state S; the game layer passes time, runs road battles and shows the city screen.
+import { REGIONS } from '../data/regions.js';
+import { ITEMS } from '../data/items.js';
+import { categoryOf } from '../sim/society.js';
+import { regionClosed } from './careers.js';
+
+const DAY = 86400;
+const day = (t) => Math.floor(t / DAY);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// Where the roads leave the map, and which lands they lead to.
+export const EDGES = {
+  edge_w: { dests: ['capital'], r: 22 },
+  edge_e: { dests: ['arwintar', 'argland'], r: 22 },
+  edge_s: { dests: ['theocracy'], r: 22 },
+  mountains: { dests: ['dwarves'], r: 45 },
+};
+export function edgeAt(places, x, z) {
+  for (const [id, E] of Object.entries(EDGES)) { const P = places[id]; if (P && Math.hypot(P.x - x, P.z - z) < E.r) return id; }
+  return null;
+}
+export const edgeOf = (dest) => Object.keys(EDGES).find((e) => EDGES[e].dests.includes(dest));
+
+export const MODES = {
+  coach: { name: 'Coach and escort', speed: 0.8, risk: 0.45, fare: 7, desc: 'Paid passage with a merchant convoy: faster, and its guards make an ambush less likely.' },
+  walk: { name: 'On foot', speed: 1, risk: 1, fare: 0, desc: 'Free, but slow, and you eat your own rations: one a day for each traveller.' },
+};
+const NO_COACH = { dwarves: 'No coach goes up the mountain trails.' };
+
+// What a journey costs and what stands in the way.
+export function journeyQuote(S, dest, mode, ctx = {}) {
+  const R = REGIONS[dest], M = MODES[mode], problems = [], warnings = [];
+  const people = 1 + (ctx.party || 0);
+  if (!R || !M) return { problems: ['Unknown destination.'], warnings };
+  const why = regionClosed(S, dest, S.t);
+  if (why) problems.push(why);
+  if (R.humansOnly && ctx.race && ctx.race !== 'human') problems.push('The Theocracy turns back every non-human at its border posts, disguised or not.');
+  if (mode === 'coach' && NO_COACH[dest]) problems.push(NO_COACH[dest]);
+  if (S.abroad && S.abroad.region !== dest) problems.push('You are abroad already.');
+  const days = Math.max(1, Math.round(R.days * M.speed));
+  const fare = M.fare * days * people;
+  const rations = mode === 'walk' ? days * people : 0;
+  const have = (S.inv.find((x) => x.id === 'rations')?.n || 0);
+  if (fare > S.coin) problems.push(`The fare is ${fare}c for ${people} ${people > 1 ? 'travellers' : 'traveller'}.`);
+  if (rations && have < rations) warnings.push(`You have ${have} of the ${rations} rations you need. You will forage and arrive late, hungry and weak.`);
+  const risk = clamp(R.danger * M.risk + (ctx.warDanger || 0), 0.02, 0.9);
+  return { dest, mode, days: days + (rations && have < rations ? Math.ceil((rations - have) / people / 2) : 0), fare, rations: Math.min(rations, have), short: Math.max(0, rations - have), risk, people, problems, warnings };
+}
+export function payJourney(S, q) {
+  S.coin -= q.fare;
+  if (q.rations) { const e = S.inv.find((x) => x.id === 'rations'); e.n -= q.rations; if (e.n <= 0) S.inv.splice(S.inv.indexOf(e), 1); }
+}
+
+// Who waits on the road.
+const AMBUSH = {
+  capital: [['bandit', 0], ['bandit', 0], ['bandit_archer', 0], ['mercenary', 1]],
+  arwintar: [['skeleton_warrior', 0], ['skeleton', -1], ['skeleton_archer', 0], ['wraith', 2]],
+  argland: [['troll', 2], ['ogre', 0], ['dire_wolf', -1]],
+  theocracy: [['bandit', 0], ['dire_wolf', 0], ['dire_wolf', 0], ['bandit_archer', 0]],
+  dwarves: [['quagoa', 0], ['quagoa', 0], ['quagoa', 1], ['quagoa_lord', 3]],
+};
+const AMBUSH_TEXT = {
+  capital: 'Robbers on the West Road',
+  arwintar: 'The dead of the Katze Plains',
+  argland: 'Monsters in the eastern hills',
+  theocracy: 'Ambush on the South Road',
+  dwarves: 'Quagoa on the mountain trail',
+};
+export function ambushParty(dest, lvl, rng) {
+  const list = AMBUSH[dest] || AMBUSH.capital, n = clamp(2 + Math.floor(rng() * 3), 2, list.length);
+  return { title: AMBUSH_TEXT[dest] || 'Ambush on the road', members: list.slice(0, n).map(([m, d]) => [m, clamp(Math.round(lvl + d), 2, 40)]) };
+}
+
+// ------------------------------------------------------------------ the cities
+export const CITIES = {
+  capital: {
+    inn: 25, innName: 'The Rock Dragon\'s Tail', shop: ['wine', 'salt', 'cloth', 'fine_silk', 'book_history', 'tome_charm_person', 'tome_magic_shield', 'potion_healing', 'cloak', 'longsword_steel', 'chainmail_steel'],
+    special: ['court', 'blackmarket'],
+    rumours: [
+      [0, 'The King is old and ill, and his two sons are already fighting over the throne.'],
+      [0, 'The Eight Fingers own half the nobility. Drugs, slaves, gambling: they run it all from the shadows.'],
+      [0, 'Princess Renner is called the Golden Princess. They say she is kind to commoners and far too clever for her own good.'],
+      [0, 'The Blue Roses, an adamantite team, take on the jobs the nobles do not want spoken of.'],
+      [60, 'Demons attacked the capital! A demon emperor called Jaldabaoth raised a wall of fire through the merchant district before Momon of E-Rantel drove him off.'],
+      [165, 'Every family in the capital has lost someone at the Katze Plains. Nobody speaks the Sorcerer King\'s name aloud.'],
+    ],
+  },
+  arwintar: {
+    inn: 30, innName: 'The Singing Apple Pavilion', shop: ['fine_silk', 'glassware', 'steel_ingot', 'wine', 'tome_fireball', 'tome_haste', 'tome_lightning', 'tome_fly', 'scroll_fireball', 'mana_potion', 'potion_healing', 'longsword_mithril', 'chainshirt_mithril'],
+    special: ['arena'],
+    rumours: [
+      [0, 'Emperor Jircniv Rune Farlord El Nix purged the old nobility and gave their lands to people who are actually competent. They call him the Bloody Emperor.'],
+      [0, 'Fluder Paradyne, the Empire\'s court wizard, has lived for over two hundred years. He can cast sixth-tier magic. Nobody else alive can.'],
+      [0, 'The arena pays well. Its champion is a troll they call the Martial King. Workers fight there between jobs.'],
+      [0, 'Workers are adventurers without a guild: they take the jobs the guild will not, for anyone who pays.'],
+      [110, 'A team of workers was hired by a noble to explore a strange new tomb in the Kingdom. None of them came back.'],
+      [140, 'The Emperor has allied with a magic caster king called Ainz Ooal Gown. People say the Emperor has not slept well since.'],
+    ],
+  },
+  theocracy: {
+    inn: 20, innName: 'The Pilgrim\'s Rest', shop: ['spices', 'wine', 'holy_water', 'holy_symbol', 'vestments', 'holy_mace', 'scroll_healing', 'scroll_summon_angel', 'potion_healing', 'antidote', 'book_gods'],
+    special: ['temple'],
+    rumours: [
+      [0, 'The Theocracy holds back the tide of demi-human nations to the south and east. Humanity survives because the Theocracy fights.'],
+      [0, 'The six Scriptures are the Theocracy\'s hidden blades. The Black Scripture is said to have heroes stronger than Gazef Stronoff.'],
+      [0, 'Every six hundred years, the gods send someone. Or something.'],
+      [20, 'The Sunlight Scripture went to the Kingdom to kill Gazef Stronoff. It never came back. Nobody here will say what happened.'],
+      [90, 'Priests whisper about a vampire of terrible power in the Kingdom. A Scripture member was badly wounded fighting it.'],
+    ],
+  },
+  dwarves: {
+    inn: 15, innName: 'The Hammer and Keg', shop: ['iron_ingot', 'steel_ingot', 'mithril_ingot', 'dwarf_ale', 'mithril_ore', 'battleaxe_mithril', 'greataxe_mithril', 'mace_mithril', 'chainmail_mithril', 'banded_mithril', 'mithril_shield', 'pickaxe'],
+    special: ['tunnels'],
+    rumours: [
+      [0, 'The old royal capital, Feoh Raizer, was lost two hundred years ago. A frost dragon nests in the palace now.'],
+      [0, 'The quagoa grow bolder every year. They have taken two of our outer cities.'],
+      [0, 'There are no new runesmiths. The old ones die, and the craft dies with them.'],
+      [0, 'Food is short. Anyone who brings wheat and meat up the mountain can name their price.'],
+    ],
+  },
+  argland: {
+    inn: 30, innName: 'The Council Inn', shop: ['fine_silk', 'spices', 'gemstone', 'potion_greater', 'mana_potion', 'ring_mana', 'amulet_health', 'tome_fear', 'tome_invisibility'],
+    special: ['council'],
+    rumours: [
+      [0, 'The Council State is ruled by a council of many races. Five dragon lords sit on it. The Platinum Dragon Lord is the strongest of them.'],
+      [0, 'Every hundred years, beings from beyond this world appear. Some save it. Some nearly destroy it. The dragons watch for them.'],
+      [0, 'Long ago, the Eight Greed Kings killed nearly every dragon lord. Their floating city still hangs in the southern desert.'],
+      [120, 'A suit of white armour walks the roads, asking travellers about a white tomb in the Kingdom\'s grasslands.'],
+    ],
+  },
+};
+export function rumoursAt(dest, now, rng) {
+  const C = CITIES[dest], d = day(now);
+  const ok = (C?.rumours || []).filter(([from]) => d >= from).map(([, t]) => t);
+  const out = [];
+  while (out.length < Math.min(3, ok.length)) { const t = ok[Math.floor(rng() * ok.length)]; if (!out.includes(t)) out.push(t); }
+  return out;
+}
+
+// Market abroad: the city's own goods are cheap; what it wants sells high.
+export function cityStock(dest) {
+  const R = REGIONS[dest], C = CITIES[dest];
+  return (C?.shop || []).filter((id) => ITEMS[id]).map((id) => ({ id, price: Math.max(1, Math.round(ITEMS[id].value * (R.sells[id] || 1.05))) }));
+}
+export function citySellPrice(dest, id) {
+  const R = REGIONS[dest], it = ITEMS[id];
+  if (!R || !it || it.type === 'quest') return 0;
+  const w = R.wants[categoryOf(it)] || 1, cheap = R.sells[id] ? 0.6 : 1;
+  return Math.max(0, Math.round(it.value * (it.type === 'material' ? 0.8 : 0.4) * w * cheap));
+}
+
+// The Imperial Arena: a ladder of five bouts. Fights are to submission, not death.
+export const ARENA = [
+  { name: 'Two hungry workers', members: (L) => [['mercenary', L - 1], ['bandit', L]], prize: 150 },
+  { name: 'An ogre from the Azerlisia', members: (L) => [['ogre', L + 1]], prize: 350 },
+  { name: 'A team of workers', members: (L) => [['mercenary', L], ['bandit_archer', L], ['merc_captain', L + 1]], prize: 700 },
+  { name: 'Imperial Knights in exhibition', members: (L) => [['imperial', L + 1], ['imperial', L + 1]], prize: 1200 },
+  { name: 'The Martial King', members: (L) => [['troll', Math.max(L + 4, 20)]], prize: 3000, champion: true },
+];
+export function arenaBout(S, lvl) {
+  const a = (S.arena ||= { wins: 0, lastDay: -1 });
+  const B = ARENA[Math.min(a.wins, ARENA.length - 1)];
+  return { tier: Math.min(a.wins, ARENA.length - 1), name: B.name, prize: B.prize, champion: !!B.champion, members: B.members(clamp(Math.round(lvl), 3, 35)), done: a.lastDay === day(S.t) };
+}
+export function arenaWin(S) { const a = (S.arena ||= { wins: 0, lastDay: -1 }); a.lastDay = day(S.t); a.wins = Math.min(a.wins + 1, ARENA.length); }
+export function arenaLoss(S) { const a = (S.arena ||= { wins: 0, lastDay: -1 }); a.lastDay = day(S.t); }
+
+// The dwarves pay a bounty for every quagoa band driven out of the tunnels.
+export function tunnelFight(lvl) {
+  const L = clamp(Math.round(lvl), 4, 30);
+  return { members: [['quagoa', L], ['quagoa', L], ['quagoa', L + 1], ['quagoa_lord', L + 3]], bounty: 120 + 20 * L };
+}
+// The royal court: a titled noble can buy influence. Commoners are not let in.
+export function courtCheck(S) {
+  const problems = [];
+  if (!S.title) problems.push('Only nobles are admitted to court.');
+  if (S.coin < 300) problems.push('Gifts for the right people cost 300c.');
+  if (S.abroad?.court) problems.push('You have already been to court on this visit.');
+  return problems;
+}
+export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');

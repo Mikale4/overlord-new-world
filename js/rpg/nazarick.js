@@ -1,0 +1,233 @@
+// The Great Tomb of Nazarick as a power the player can deal with: serve it, trade with it, or work
+// against it. Pure rules on the save state S; the game layer runs the scenes, battles and dialogue.
+import { ITEMS } from '../data/items.js';
+import { categoryOf } from '../sim/society.js';
+
+const DAY = 86400, HOUR = 3600;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const day = (t) => Math.floor(t / DAY);
+
+export const RANKS = [
+  { name: 'Curiosity', favor: 0, perk: 'The Tomb tolerates you. Lupusregina in Carne Village gives you orders.' },
+  { name: 'Informant', favor: 30, perk: 'Lupusregina will also trade with you.' },
+  { name: 'Agent', favor: 90, perk: 'A shadow demon follows you unseen and joins one battle a day.' },
+  { name: 'Trusted Agent', favor: 200, perk: 'Better prices from Nazarick, and a gift of red potions.' },
+  { name: 'Honoured Servant', favor: 400, perk: 'An audience with the Sorcerer King, and a ring of his favour.' },
+];
+export const STANCES = { servant: 'Servant of Nazarick', trader: 'Supplier to Nazarick', enemy: 'Enemy of Nazarick', neutral: 'Noticed by Nazarick', dismissed: 'Discarded by Nazarick' };
+
+export function naz(S) {
+  return (S.naz ||= { stance: null, favor: 0, rank: 0, failed: 0, heat: 0, summonAt: 0, traded: 0, hunts: 0, huntDue: false, guardDay: -1, orders: 0, jobs: 0, greeted: -1 });
+}
+export const stanceName = (S) => STANCES[naz(S).stance] || 'Unknown to Nazarick';
+export const rankName = (S) => RANKS[naz(S).rank].name;
+export const friendly = (S) => ['servant', 'trader'].includes(naz(S).stance);
+
+// ------------------------------------------------------------------ getting noticed
+// The summons comes some time after the Tomb decides you are worth a look.
+export function scheduleSummons(S, now, days) {
+  const N = naz(S);
+  if (N.stance || N.summonAt) return false;
+  N.summonAt = now + days * DAY;
+  return true;
+}
+export const summonsDue = (S, now) => { const N = naz(S); return !N.stance && N.summonAt > 0 && now >= N.summonAt; };
+
+export const AUDIENCE = {
+  serve: { stance: 'servant', rep: 10, favor: 10 },
+  trade: { stance: 'trader', rep: 5 },
+  decline: { stance: 'neutral', rep: -2 },
+  defy: { stance: 'enemy', rep: -40, heat: 30 },
+};
+export function answerAudience(S, choice) {
+  const A = AUDIENCE[choice], N = naz(S);
+  if (!A) return false;
+  N.stance = A.stance; N.summonAt = 0;
+  N.favor += A.favor || 0; N.heat += A.heat || 0;
+  S.factions.nazarick = clamp((S.factions.nazarick || 0) + A.rep, -100, 100);
+  rankUp(S);
+  return true;
+}
+
+// ------------------------------------------------------------------ favour and rank
+export function rankUp(S) {
+  const N = naz(S), out = [];
+  while (N.rank < RANKS.length - 1 && N.favor >= RANKS[N.rank + 1].favor) { N.rank++; out.push(N.rank); }
+  return out;
+}
+export function addFavor(S, n) {
+  const N = naz(S);
+  N.favor = Math.max(0, N.favor + n);
+  S.factions.nazarick = clamp((S.factions.nazarick || 0) + n / 6, -100, 100);
+  return rankUp(S);
+}
+// Gifts for reaching a rank (once each).
+export function rankGift(S, rank) {
+  if (rank === 3) return { items: [['potion_red', 3]], text: 'Lupusregina hands you three blood-red potions. "From the master. Don\'t drink them all at once!"' };
+  if (rank === 4) return { items: [['nazarick_ring', 1]], text: 'In the throne room, the Sorcerer King himself sets a ring in your palm. "You have been useful. Continue to be."' };
+  return null;
+}
+
+// ------------------------------------------------------------------ orders from the Tomb (servants)
+const WATCH = ['erantel', 'waystation', 'hollin', 'greenclaw', 'katze'];
+const WATCH_NAME = { erantel: 'E-Rantel', waystation: 'the Roadside Waystation', hollin: 'Hollin Hamlet', greenclaw: 'Green Claw Village', katze: 'the Katze Plains' };
+const BRING = [
+  [['wolf_pelt', 4], ['boar_hide', 4], ['enfine_herb', 6], ['book_history', 1], ['book_gods', 1]],
+  [['troll_hide', 1], ['mithril_ore', 2], ['gemstone', 2], ['lich_dust', 1], ['ectoplasm', 4]],
+];
+const BRING_WHY = { wolf_pelt: 'The Tomb is testing which beast hides take a scroll enchantment.', boar_hide: 'The Tomb is testing which beast hides take a scroll enchantment.', troll_hide: 'Troll hide might hold a third-tier scroll. The master wants to know.', enfine_herb: 'Someone in the Tomb is studying how this world brews its potions.', book_history: 'The master reads everything about this world he can find.', book_gods: 'The master wants to know what this world\'s people pray to.', mithril_ore: 'The Tomb\'s smiths want to see what this world calls mithril.', gemstone: 'Gems hold enchantments. The Tomb is testing local stones.', lich_dust: 'The master is curious about this world\'s undead.', ectoplasm: 'The master is curious about this world\'s undead.' };
+const KILLS = [
+  { key: 'scouts', title: 'Eyes on the grassland', desc: 'Casters from the Slane Theocracy have been watching the grassland around the Tomb. Find them and make sure they never report.', at: { x: 330, z: 520 }, members: (L) => [['scripture', L], ['scripture', L], ['soldier', Math.max(3, L - 2)]], karma: 0 },
+  { key: 'witnesses', title: 'Bandits who saw too much', desc: 'A gang of bandits stumbled on the Tomb\'s walls and got away. They are camped west of E-Rantel, telling the story to anyone who will buy them a drink. Silence them.', at: { x: 420, z: 700 }, members: (L) => [['bandit', L], ['bandit', L], ['bandit_archer', L], ['bandit', L]], karma: -4 },
+  { key: 'workers', title: 'Workers in the ruins', desc: 'A team of workers was hired to explore "the new ruins in the grassland". The master does not want guests. They are camped south of the Tomb. None of them goes home.', at: { x: 260, z: 700 }, members: (L) => [['mercenary', L], ['mercenary', L], ['merc_captain', L + 2]], karma: -12 },
+];
+const LETTERS = [
+  { npc: 'lizzie', text: 'Carry a sealed letter to Lizzie Bareare in E-Rantel. The Tomb is interested in her family\'s potion-making.' },
+  { npc: 'den_boss', text: 'Carry a sealed letter to Kaspar the Knife at the den in E-Rantel. The Tomb has uses for people who know the underworld.' },
+  { npc: 'panasolei', text: 'Carry a sealed letter to Mayor Panasolei. What is in it is not your concern.' },
+];
+// The next order Lupusregina offers (deterministic per day so asking twice gives the same order).
+export function orderFor(S, now, lvl) {
+  const N = naz(S), d = day(now), L = clamp(Math.round(lvl + 1), 3, 30);
+  const kinds = ['watch', 'bring', 'deliver', 'kill'];
+  const kind = kinds[(N.orders + d) % (N.rank >= 1 ? 4 : 3)];
+  const base = { naz: 'servant', giver: 'lupusregina', place: 'carne', state: 'active', posted: now, deadline: now + 7 * DAY, progress: 0, tpl: 'naz_' + kind };
+  if (kind === 'watch') {
+    const p = WATCH[(d + N.orders) % WATCH.length];
+    return { ...base, id: `naz_watch_${d}`, kind: 'watch', title: `Watch ${WATCH_NAME[p]}`, desc: `Spend three hours in ${WATCH_NAME[p]} and remember everything: who is armed, who is afraid, who is in charge. Then report to Lupusregina.`, target: { place: p, n: 3 }, reward: { coin: 60 + 10 * N.rank, favor: 10 } };
+  }
+  if (kind === 'bring') {
+    const pool = BRING[N.rank >= 2 ? 1 : 0], [item, n] = pool[(d + N.orders) % pool.length];
+    return { ...base, id: `naz_bring_${d}`, kind: 'bring', title: `Bring ${n > 1 ? n + ' × ' : ''}${ITEMS[item].name}`, desc: `${BRING_WHY[item] || 'The Tomb wants this.'} Bring Lupusregina ${n > 1 ? n + ' of them' : 'one'}.`, target: { item, n }, reward: { coin: Math.round(ITEMS[item].value * n * 1.3), favor: 12 } };
+  }
+  if (kind === 'deliver') {
+    const Lt = LETTERS[(d + N.orders) % LETTERS.length];
+    return { ...base, id: `naz_letter_${d}`, kind: 'deliver', title: 'A sealed letter', desc: Lt.text, target: { npc: Lt.npc, item: 'sealed_order', n: 1 }, give: [['sealed_order', 1]], reward: { coin: 40, favor: 8 } };
+  }
+  const K = KILLS[(d + N.orders) % KILLS.length], members = K.members(L);
+  return { ...base, id: `naz_kill_${K.key}_${d}`, kind: 'kill', title: K.title, desc: K.desc, target: { monster: [...new Set(members.map(([m]) => m))], n: members.length }, spawn: { x: K.at.x, z: K.at.z, members }, reward: { coin: 120 + 15 * L, favor: 18, karma: K.karma } };
+}
+export const activeOrder = (S, side) => S.quests.find((q) => q.naz === side && q.state === 'active');
+// Three failed orders and the Tomb has no further use for you.
+export function orderFailed(S) {
+  const N = naz(S);
+  N.failed++;
+  N.favor = Math.max(0, N.favor - 12);
+  if (N.failed >= 3 && N.stance === 'servant') { N.stance = 'dismissed'; S.factions.nazarick = clamp((S.factions.nazarick || 0) - 20, -100, 100); return 'dismissed'; }
+  return 'failed';
+}
+// Leaving is possible while you know little. Later, it is betrayal.
+export function leaveService(S) {
+  const N = naz(S);
+  if (N.rank <= 1) { N.stance = 'neutral'; S.factions.nazarick = clamp((S.factions.nazarick || 0) - 10, -100, 100); return 'left'; }
+  N.stance = 'enemy'; N.heat = Math.max(N.heat, 50); S.factions.nazarick = -60;
+  return 'betrayed';
+}
+// The shadow demon that guards an agent: one battle a day.
+export function shadowGuard(S, now, lvl) {
+  const N = naz(S);
+  if (N.stance !== 'servant' || N.rank < 2 || N.guardDay === day(now)) return null;
+  N.guardDay = day(now);
+  return { mid: 'shadow_demon', lvl: clamp(Math.round(lvl + 2), 10, 30) };
+}
+
+// ------------------------------------------------------------------ trade (suppliers, and servants from Informant up)
+export const canTrade = (S) => { const N = naz(S); return N.stance === 'trader' || (N.stance === 'servant' && N.rank >= 1); };
+const WANT_POOL = ['troll_hide', 'wolf_pelt', 'boar_hide', 'ogre_tusk', 'enfine_herb', 'mithril_ore', 'mithril_ingot', 'gemstone', 'book_history', 'book_gods', 'lich_dust', 'ectoplasm', 'fine_silk', 'spices', 'dwarf_ale', 'potion_healing', 'glassware', 'steel_ingot'];
+const WANT_CATS = ['hide', 'herb', 'magic', 'ore', 'potion'];
+// This week's requisitions: three things the Tomb pays well over the odds for.
+export function requisitions(now) {
+  const w = Math.floor(day(now) / 7), out = [];
+  for (let i = 0; out.length < 3 && i < 40; i++) { const id = WANT_POOL[(w * 7 + i * 5 + (w % 3)) % WANT_POOL.length]; if (ITEMS[id] && !out.includes(id)) out.push(id); }
+  return out;
+}
+const trustMul = (S) => 1 + Math.min(0.15, naz(S).traded / 40000) + (naz(S).rank >= 3 ? 0.05 : 0);
+export function nazSellPrice(S, id, now) {
+  const it = ITEMS[id];
+  if (!it || it.type === 'quest') return 0;
+  if (requisitions(now).includes(id)) return Math.round(it.value * 1.0 * trustMul(S));
+  if (WANT_CATS.includes(categoryOf(it)) && it.type !== 'weapon' && it.type !== 'armor') return Math.round(it.value * 0.5 * trustMul(S));
+  return 0;
+}
+export const STOCK = [
+  { id: 'potion_red', mul: 1.3, trade: 0 },
+  { id: 'mana_potion', mul: 1.1, trade: 0 },
+  { id: 'scroll_fireball', mul: 1.2, trade: 1500 },
+  { id: 'ring_mental', mul: 1.25, trade: 3000 },
+  { id: 'potion_greater', mul: 1.1, trade: 3000 },
+];
+export function nazStock(S) {
+  const N = naz(S);
+  return STOCK.filter((s) => ITEMS[s.id] && (N.traded >= s.trade || N.rank >= 3)).map((s) => ({ id: s.id, price: Math.round(ITEMS[s.id].value * s.mul / trustMul(S)) }));
+}
+export function nazSell(S, id, now) {
+  const p = nazSellPrice(S, id, now);
+  const e = S.inv.find((x) => x.id === id);
+  if (!p || !e) return 0;
+  if (--e.n <= 0) S.inv.splice(S.inv.indexOf(e), 1);
+  S.coin += p; naz(S).traded += p;
+  return p;
+}
+export function nazBuy(S, id) {
+  const s = nazStock(S).find((x) => x.id === id);
+  if (!s || S.coin < s.price) return 0;
+  S.coin -= s.price;
+  const e = S.inv.find((x) => x.id === id && ITEMS[id].stack);
+  if (e) e.n++; else S.inv.push({ id, n: 1 });
+  naz(S).traded += Math.round(s.price / 2);
+  return s.price;
+}
+
+// ------------------------------------------------------------------ the resistance (enemies of the Tomb)
+// Father Anselm passes on work from people in the Holy City who want to know what the Tomb is.
+export function canResist(S) {
+  const N = naz(S);
+  if (N.stance === 'enemy') return true;
+  return !!(S.flags['nazarick.seen'] || S.flags['ainz.met'] || S.flags['erantel.sorcerer']);
+}
+export function joinResistance(S) {
+  const N = naz(S), was = N.stance;
+  N.stance = 'enemy';
+  if (was === 'servant') { N.heat = Math.max(N.heat, 40 + 10 * N.rank); S.factions.nazarick = -60; return 'betrayed'; }
+  if (was === 'trader') { N.heat = Math.max(N.heat, 15); S.factions.nazarick = clamp((S.factions.nazarick || 0) - 30, -100, 100); return 'turned'; }
+  S.factions.nazarick = clamp((S.factions.nazarick || 0) - 15, -100, 100);
+  return 'joined';
+}
+export function jobFor(S, now, lvl, humanAccepted) {
+  const N = naz(S), d = day(now), L = clamp(Math.round(lvl), 3, 30);
+  const base = { naz: 'enemy', giver: 'priest_er', place: 'erantel', state: 'active', posted: now, progress: 0 };
+  if (N.jobs === 0) return { ...base, id: `res_scout_${d}`, kind: 'scout', tpl: 'res_scout', title: 'Eyes on the tomb', deadline: now + 10 * DAY, desc: 'Watch the white tomb in the grassland west of Carne from a distance, at night, for two hours. Do not go close: those who go close do not come back. Then come back to Father Anselm.', target: { n: 2 }, reward: { coin: 250, rep: { theocracy: 5 }, heat: 10 } };
+  if (N.jobs === 1) {
+    const where = humanAccepted ? 'theocracy' : 'argland';
+    return { ...base, id: `res_word_${d}`, kind: 'abroad', tpl: 'res_word', title: humanAccepted ? 'Carry word to the Holy City' : 'Carry word to the Council State', deadline: now + 40 * DAY, desc: humanAccepted ? 'Take the sealed report south, by the South Road, to the Holy City of the Slane Theocracy, and hand it to the temple there.' : 'The Theocracy will not let your kind through its gates. Take the sealed report east to the Argland Council State instead: its council fears the Tomb as much as the priests do.', target: { region: where, item: 'sealed_report' }, give: [['sealed_report', 1]], reward: { coin: 900, rep: { [where]: 10 }, heat: 5 } };
+  }
+  const sk = !!S.flags['erantel.sorcerer'];
+  const members = [['skeleton_warrior', L], ['skeleton_warrior', L], ['skeleton_archer', L], ['wraith', L + 2]];
+  return { ...base, id: `res_patrol_${d}`, kind: 'kill', tpl: 'res_patrol', title: 'Break an undead patrol', deadline: now + 7 * DAY, desc: sk ? 'The Sorcerer King\'s undead patrol the road west of E-Rantel. Destroy one patrol. People need to see that they can be beaten.' : 'Undead have been seen moving between the tomb and the forest at night. Destroy the patrol before it reaches Carne.', target: { monster: [...new Set(members.map(([m]) => m))], n: members.length }, spawn: { x: sk ? 640 : 330, z: sk ? 690 : 560, members }, reward: { coin: 200 + 12 * L, rep: { theocracy: 3 }, heat: 12 } };
+}
+// A night spent watching the Tomb: are you in the right place, and were you seen?
+export function scoutHour(S, dist, night, rng) {
+  const q = activeOrder(S, 'enemy');
+  if (!q || q.kind !== 'scout' || !night || dist < 32 || dist > 64) return null;
+  q.progress++;
+  if (rng() < 0.15) return 'seen';
+  return 'ok';
+}
+
+// ------------------------------------------------------------------ heat and the hunters
+// Heat cools by itself (faster when you are far away). Enough of it and the Tomb sends something after you.
+export function heatDaily(S, rng, abroad) {
+  const N = naz(S);
+  if (N.stance !== 'enemy') { N.heat = Math.max(0, N.heat - 5); return null; }
+  N.heat = Math.max(0, N.heat - (abroad ? 5 : 2));
+  if (N.heat >= 35 && !N.huntDue && !abroad && rng() < (N.heat - 25) / 100) { N.huntDue = true; return 'hunt'; }
+  return null;
+}
+export function hunters(S, lvl) {
+  const N = naz(S), L = clamp(Math.round(lvl + 3), 14, 40);
+  const n = 1 + (N.heat >= 60 ? 1 : 0) + (N.heat >= 85 ? 1 : 0);
+  return Array.from({ length: n }, () => ({ mid: 'shadow_demon', lvl: L }));
+}
+export function huntSurvived(S) { const N = naz(S); N.huntDue = false; N.hunts++; N.heat = Math.max(0, N.heat - 25); }
+export function addHeat(S, n) { naz(S).heat = clamp(naz(S).heat + n, 0, 100); }
+export { HOUR };

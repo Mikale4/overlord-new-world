@@ -107,6 +107,8 @@ const NAMED = [
     bio: 'A warrior in jet-black full plate who carries two greatswords as if they were sticks. Polite, reserved, and impossibly strong.' },
   { id: 'nabe', name: 'Nabe', sex: 'f', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', preset: 'nabe', away: true, canon: true, lvl: 60, plate: 'copper', unique: true,
     bio: 'Momon\'s companion: a strikingly beautiful magic caster with black hair who treats almost everyone with open contempt.' },
+  { id: 'lupusregina', name: 'Lupusregina Beta', sex: 'f', race: 'human', role: 'hero', place: 'carne', preset: 'lupusregina', away: true, canon: true, lvl: 59, unique: true,
+    bio: 'A cheerful maid with red braids who visits Carne Village to "keep an eye on things". Her smile never quite reaches her eyes. She is one of the Pleiades of the Great Tomb of Nazarick.' },
   { id: 'carne_goblin_0', name: 'Jugem', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'hobgoblin', away: true, canon: true, lvl: 10, bio: 'Leader of the goblin troop that serves Enri Emmot.' },
   { id: 'carne_goblin_1', name: 'Kaijali', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_shaman', away: true, canon: true, lvl: 8, bio: 'The goblin troop\'s cleric.' },
   { id: 'carne_goblin_2', name: 'Goblin Archer', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_archer', away: true, lvl: 8 },

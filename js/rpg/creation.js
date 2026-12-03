@@ -334,7 +334,7 @@ export function dailyWork(S, ctx) {
   const put = (id, n) => { const k = chestAdd(S, id, n); if (k) got[id] = (got[id] || 0) + k; };
   for (const w of workers) {
     const lv = CH.totalLevel(w.c), job = w.m.job;
-    const out = (n) => Math.max(1, Math.round(n * (1 + lv * 0.08) * (cook && job !== 'cook' && NPC_TYPES[job].where === 'base' ? 1.2 : 1)));
+    const out = (n) => Math.max(1, Math.round(n * (1 + lv * 0.08) * (cook && job !== 'cook' && NPC_TYPES[job].where === 'base' ? 1.2 : 1) * (NPC_TYPES[job].where === 'base' ? ctx.workMul || 1 : 1)));
     if (NPC_TYPES[job]?.where === 'base' && !S.house) continue; // homeless workers do nothing
     if (job === 'merchant' && w.m.shop) continue; // minding one of your shops instead (see careers.js)
     switch (job) {
@@ -407,6 +407,7 @@ export function dailyWork(S, ctx) {
     const def = guards.reduce((s, w) => s + 4 + CH.totalLevel(w.c) * 2, 0);
     const threat = 3 + Math.floor(rng() * 6) + Math.floor(day / 30);
     if (def >= threat && guards.length) { const b = 20 + threat * 5; S.coin += b; log.push(`A thief broke into your home in the night. ${guards[0].c.name} caught them; the watch paid a ${b} copper bounty.`); }
+    else if (ctx.vault) log.push('Thieves tried to break into the guild\'s vault in the night, and gave up.');
     else {
       const stack = S.houseChest[Math.floor(rng() * S.houseChest.length)];
       const n = Math.max(1, Math.ceil(stack.n / 2));

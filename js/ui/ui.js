@@ -20,8 +20,13 @@ import { lookForChar } from '../game/entities.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon } from './icons.js';
 import * as CR from '../rpg/creation.js';
-import { ROMANCE_STAGE } from '../game/dialogue.js';
+import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
+import * as NZ from '../rpg/nazarick.js';
+import * as TR from '../rpg/travel.js';
+import * as GB from '../rpg/guildbase.js';
+import { unitFromMonster } from '../rpg/combat.js';
+import { REGIONS } from '../data/regions.js';
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
@@ -305,6 +310,7 @@ export class UI {
     if (g.mode === 'create') this.previewDrag(inp);
     if (!g.S || g.mode === 'title' || g.mode === 'create') return;
     this.syncMode();
+    if (g.mode === 'abroad' && !this.modal && !this.screen && g.S.abroad) this.openAbroad();
     this.hudT -= dt;
     if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }
     // keys
@@ -312,7 +318,7 @@ export class UI {
       for (let i = 1; i <= 9; i++) if (inp.was(String(i))) { const b = this.modal.querySelectorAll('[data-o]')[i - 1]; if (b && !b.disabled) b.click(); }
     }
     if (inp.was('Escape')) {
-      if (this.modal && !this.modal.classList.contains('scene') && !this.modal.classList.contains('dlg')) this.close();
+      if (this.modal && !this.modal.classList.contains('scene') && !this.modal.classList.contains('dlg') && !this.modal.classList.contains('abroad')) this.close();
       else if (!this.modal && g.mode === 'explore') this.openMenu();
       return;
     }
@@ -526,7 +532,20 @@ export class UI {
     if (it.lvl > 1) p.push(`Requires level ${it.lvl}`);
     if (it.attr) p.push(Object.entries(it.attr).map(([a, v]) => `${CH.ATTR_NAMES[a]} ${v > 0 ? '+' : ''}${v}`).join(', '));
     if (it.disguise) p.push(`Disguise ${Math.round(it.disguise * 100)}%`);
-    if (it.use) p.push(Object.entries(it.use).filter(([k]) => !['battle', 'field'].includes(k)).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('/') : v}`).join(', '));
+    if (it.use) {
+      const u = it.use, q = [];
+      if (u.heal) q.push(`${u.food ? 'Food: ' : ''}heals ${u.heal} HP${u.negative ? ' (undead only)' : ''}`);
+      if (u.healPct) q.push(`heals ${Math.round(u.healPct * 100)}% of HP`);
+      if (u.mp) q.push(`restores ${u.mp} MP`);
+      if (u.sp) q.push(`restores ${u.sp} SP`);
+      if (u.cure) q.push(`cures ${u.cure.join(' and ')}`);
+      if (u.dmg) q.push(`thrown: ${u.dmg} ${u.dtype || ''} damage${u.aoe ? ' in an area' : ''}${u.range ? `, range ${u.range}` : ''}`);
+      if (u.status) q.push(`may inflict ${u.status[0]}`);
+      if (u.flee) q.push('lets you escape a battle');
+      if (u.cast) q.push(`casts ${ABILITIES[u.cast]?.name || u.cast}`);
+      if (!u.battle && u.field) q.push('outside battle only'); else if (u.battle && !u.field) q.push('in battle only');
+      if (q.length) p.push(q.join(', '));
+    }
     if (it.teaches) p.push(`Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})`);
     return p.join(' · ');
   }
@@ -746,6 +765,19 @@ export class UI {
         <p class="muted">Report in at least once a week (${s.army === 'kingdom' ? 'Captain Vogt, at the barracks in E-Rantel' : 'the Imperial officer at the waystation'}) or you will be listed as a deserter. Orders and promotions come from the same officer.</p>
         ${pq.next ? `<details><summary>Next rank: ${esc(pq.next.name)}</summary>${reqs(pq)}</details>` : ''}`;
     } else h += `<p class="muted">You serve no army. ${S.flags['erantel.sorcerer'] ? 'The Royal Army has left E-Rantel.' : 'The Royal Army recruits at the barracks in E-Rantel (Captain Vogt).'}${S.arcsDone?.ultimatum && dayOf(S.t) <= 163 ? ' An Imperial officer is hiring mercenaries at the waystation.' : ''}${s?.veteran ? ' You are a veteran of the Katze Plains.' : ''}</p>`;
+    // ---- the Tomb
+    const N = NZ.naz(S);
+    if (N.stance || N.summonAt || S.flags['nazarick.seen']) {
+      h += `<h3>${icon('skull')} The Great Tomb of Nazarick</h3>`;
+      if (!N.stance) h += `<p class="muted">${N.summonAt ? 'You have asked to be seen. The Tomb will come to you when it wishes.' : 'You have seen the white tomb in the grassland. It has not decided what you are yet.'}</p>`;
+      else {
+        h += `<p><b>${esc(NZ.stanceName(S))}</b>${N.stance === 'servant' ? ` · rank <b>${esc(NZ.rankName(S))}</b> · favour ${Math.round(N.favor)}${N.rank < NZ.RANKS.length - 1 ? `/${NZ.RANKS[N.rank + 1].favor}` : ''} · failed orders ${N.failed}/3` : ''}${N.stance === 'trader' || NZ.canTrade(S) ? ` · traded ${fmtCoins(Math.round(N.traded))}` : ''}</p>`;
+        if (N.stance === 'servant') h += `<p class="muted">${esc(NZ.RANKS[N.rank].perk)} Orders come from Lupusregina in Carne Village.</p>`;
+        if (N.stance === 'trader') h += `<p class="muted">Lupusregina in Carne Village buys hides, herbs, ore, books and magic goods. This week the Tomb pays double for: ${NZ.requisitions(S.t).map((id) => esc(ITEMS[id].name)).join(', ')}.</p>`;
+        if (N.stance === 'enemy' || N.heat > 0) h += `<p class="${N.heat >= 35 ? 'warn' : 'muted'}">The Tomb's attention: ${N.heat >= 60 ? 'it is hunting you' : N.heat >= 35 ? 'it is watching you' : N.heat > 10 ? 'it has noticed you' : 'none that you can feel'} (${Math.round(N.heat)}/100). It cools with time, faster abroad.${N.hunts ? ` You have survived ${N.hunts} of its hunters.` : ''}</p>`;
+        if (N.stance === 'enemy') h += '<p class="muted">Father Anselm at the temple in E-Rantel passes on work for the Holy City.</p>';
+      }
+    }
     body.innerHTML = `<div class="career">${h}</div>`;
 
     // ---- wiring
@@ -897,7 +929,11 @@ export class UI {
     const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '' };
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
     body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
-      <p>Base: ${esc(this.g.world.plan.buildings[S.guild.base] ? (S.guild.base) : '?')} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
+      <p>Base: ${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
+      <h4>Rooms of the base</h4>
+      <p class="muted">Upkeep ${fmtCoins(GB.upkeep(S))} a day${S.guild.unpaid ? ' · <span class="warn">unpaid: the rooms stand empty</span>' : ''}. Members at the base without a job: ${GB.idleAtBase(S).map((c) => esc(c.name)).join(', ') || 'none'}.</p>
+      <div class="board">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<div class="qcard"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · then ${U.upkeep}c a day · level ${U.lvl}`}</small><p>${esc(U.desc)}</p>${has ? '' : `<button class="btn mini" data-room="${id}" ${pr.length ? `disabled title="${esc(pr.join(' '))}"` : ''}>Build</button>`}</div>`; }).join('')}</div>
+      ${GB.built(S, 'vault') || S.guild.treasury ? `<p>Treasury: <b>${fmtCoins(S.guild.treasury || 0)}</b> <button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></p>` : ''}
       <h4>Members</h4>${S.guild.members.map((id) => { const c = S.companions[id]; return c ? `<p>${esc(c.name)} — ${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}, karma ${c.karma}${S.party.includes(id) ? ' (with you)' : ''}${S.npcs[id]?.alive === false ? ' (dead)' : ''}</p>` : ''; }).join('') || '<p class="muted">No guild NPCs yet.</p>'}
       <div class="row"><button class="btn primary" data-gofollow>${icon('people')} Commission a member (any race, class and job)</button></div>
       <h4>Quick commission</h4>
@@ -921,6 +957,9 @@ export class UI {
       const res = g.createNPC('guild', { ...st, type: 'fighter', look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
       if (res.err) this.toast(res.err); else { const c = S.companions[res.id]; if (c) { c.karma = st.karma; c.personality = st.personality; c.bio = st.bio; } this.gn = null; this.renderTab(); }
     });
+    this.bind(body, '[data-room]', (d) => { if (GB.build(S, d.room, S.t)) { g.sfx('levelup'); g.journal(`The guild's ${GB.UPGRADES[d.room].name.toLowerCase()} ${d.room === 'workshop' ? 'are' : 'is'} built.`, true); } else this.toast(GB.buildCheck(S, d.room)[0] || 'Cannot build that.'); this.renderTab(); });
+    this.bind(body, '[data-dep]', (d) => { const n = GB.deposit(S, +d.dep); if (n) g.sfx('coin'); else this.toast('The vault is not built or staffed.'); this.renderTab(); });
+    this.bind(body, '[data-wd]', (d) => { if (GB.withdraw(S, +d.wd)) g.sfx('coin'); this.renderTab(); });
     this.bind(body, '[data-gofollow]', () => { this.menuTab = 'followers'; this.mk = 'guild'; this.mkst = null; this.renderTab(); this.markTab(); });
   }
   tab_system(body) {
@@ -960,6 +999,120 @@ export class UI {
       <div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
     this.bind(m, '[data-buy]', (d) => { const err = g.buy(d.buy, 1, npc, shopId); if (err) this.toast(err); else { this.toast(`Bought ${ITEMS[d.buy].name}.`); this.openShop(npc, shopId); } });
     this.bind(m, '[data-sell]', (d) => { const err = g.sell(d.sell, 1, npc, shop); if (err) this.toast(err); else this.openShop(npc, shopId); });
+  }
+  // ------------------------------------------------------------------ journeys beyond the map
+  openTravel(edge) {
+    const g = this.g, S = g.S, E = TR.EDGES[edge];
+    if (!E || (g.mode !== 'explore' && g.mode !== 'menu')) return;
+    g.mode = 'menu';
+    const st = this.tv ||= { mode: 'coach' };
+    const cards = E.dests.map((id) => {
+      const R = REGIONS[id], q = TR.journeyQuote(S, id, st.mode, g.travelCtx());
+      const cost = q.fare ? `${fmtCoins(q.fare)} fare` : q.rations || q.short ? `${q.rations + q.short} rations` : 'free';
+      return `<div class="qcard"><b>${esc(R.full)}</b><small>${q.days ? `${q.days} days` : ''}${q.risk != null ? ` · ambush risk ${Math.round(q.risk * 100)}%` : ''}${q.fare != null ? ` · ${cost}` : ''}</small><p>${esc(R.desc)}</p>
+        ${q.problems.length ? `<ul class="reqs">${q.problems.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}${q.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+        <button class="btn primary" data-go="${id}" ${q.problems.length ? 'disabled' : ''}>Set out</button></div>`;
+    });
+    const m = this.open('wide', `<h2>${icon('map')} ${esc(PLACES[edge].name)}</h2>
+      <p>The road leaves the lands you know here. ${S.party.length ? 'Your party travels with you.' : 'You travel alone.'} Companions told to wait stay where they are. The days pass on the road: your lands, shops, wagons and orders at home go on without you.</p>
+      <div class="row">${Object.entries(TR.MODES).map(([k, M]) => `<button class="btn ${st.mode === k ? 'primary' : ''}" data-mode="${k}">${esc(M.name)}</button>`).join('')}</div><p class="muted">${esc(TR.MODES[st.mode].desc)}</p>
+      <div class="board">${cards.join('')}</div><div class="row"><button class="btn" data-close>Stay</button></div>`);
+    this.bind(m, '[data-mode]', (d) => { st.mode = d.mode; this.openTravel(edge); });
+    this.bind(m, '[data-go]', (d) => { const err = g.journey(d.go, st.mode, false); if (err) this.toast(err); });
+  }
+  // The city screen while you are abroad. The world map waits at the edge road until you come back.
+  openAbroad() {
+    const g = this.g, S = g.S, A = S.abroad;
+    if (!A) return;
+    const R = REGIONS[A.region], C = TR.CITIES[A.region], N = NZ.naz(S);
+    g.mode = 'abroad';
+    const tab = this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
+    const names = { market: 'Market', inn: 'Inn', news: 'Rumours', court: 'Royal court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home' };
+    const tabs = ['market', 'inn', 'news', ...C.special, 'home'];
+    const deliveries = S.quests.filter((q) => q.state === 'active' && q.kind === 'abroad' && q.target.region === A.region && CH.invCount(S.inv, q.target.item) > 0);
+    let body = '';
+    if (tab === 'market') {
+      const stock = TR.cityStock(A.region), sell = S.inv.filter((x) => TR.citySellPrice(A.region, x.id) > 0);
+      body = `<p class="muted">Cheap here: ${Object.keys(R.sells).filter((id) => ITEMS[id]).map((id) => esc(ITEMS[id].name)).join(', ')}. Sells high here: ${Object.entries(R.wants).map(([c, v]) => `${esc(SOC.CATEGORIES[c])} (×${v})`).join(', ')}.</p>
+        <div class="cols2"><div><h3>Buy</h3>${stock.map((x) => `<button class="item" data-buy="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em></button>`).join('')}</div>
+        <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-sell="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}</b><small>${fmtCoins(TR.citySellPrice(A.region, x.id))}</small></button>`).join('') || '<p class="muted">Nothing to sell.</p>'}</div></div>`;
+    } else if (tab === 'inn') {
+      body = `<p>${esc(C.innName)}. A room for the night costs ${fmtCoins(C.inn * (1 + S.party.length))} for your party. A good night's sleep restores everyone and helps injuries heal.</p><div class="row"><button class="btn primary" data-inn ${S.coin < C.inn * (1 + S.party.length) ? 'disabled' : ''}>Take rooms until morning</button></div>`;
+    } else if (tab === 'news') {
+      const r = new RNG(dayOf(S.t) * 17 + A.region.length * 101);
+      body = `${TR.rumoursAt(A.region, S.t, () => r.float(0, 1)).map((t) => `<p class="pre">“${esc(t)}”</p>`).join('')}<p class="muted">News from home arrives late here. What you hear changes as the months go by.</p>`;
+    } else if (tab === 'court') {
+      const pr = TR.courtCheck(S);
+      body = `<p>The royal palace of Ro-Lente. Nobles of the royal faction and the Noble faction circle each other in its halls; the right gifts in the right hands buy you a hearing, and the Crown's goodwill.</p>${pr.length ? `<ul class="reqs">${pr.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn primary" data-court ${pr.length ? 'disabled' : ''}>Attend court (300c in gifts)</button></div>`;
+    } else if (tab === 'blackmarket') {
+      body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>`;
+    } else if (tab === 'arena') {
+      const b = TR.arenaBout(S, CH.totalLevel(S.player));
+      body = `<p>The Imperial Arena seats thousands. Bouts are fought to submission; the arena's priests keep the losers alive, mostly.</p><p>Your record: ${S.arena?.wins || 0} win${(S.arena?.wins || 0) === 1 ? '' : 's'}.${(S.arena?.wins || 0) >= TR.ARENA.length ? ' <b>You beat the Martial King.</b>' : ''}</p>
+        <div class="qcard"><b>Next bout: ${esc(b.name)}</b><small>Prize ${fmtCoins(b.prize)} · ${b.members.map(([m, l]) => `${esc(MONSTERS[m].name)} (lv ${l})`).join(', ')}</small><p>${b.champion ? 'The champion. Win, and Arwintar will know your name.' : 'Your whole party fights.'}</p><button class="btn primary" data-arena ${b.done ? 'disabled' : ''}>${b.done ? 'One bout a day' : 'Enter the arena'}</button></div>`;
+    } else if (tab === 'temple') {
+      const p = 50 * (1 + S.party.length), ok = S.player.karma >= -50;
+      body = `<p>The great cathedral of the Six. Its priests heal anyone of faith who can pay the offering.</p>${ok ? '' : '<p class="warn">The priests look at you and see what you have done. They will not bless you.</p>'}<div class="row"><button class="btn primary" data-bless ${!ok || S.coin < p ? 'disabled' : ''}>Healing and blessing (${fmtCoins(p)})</button></div>`;
+    } else if (tab === 'tunnels') {
+      const t = TR.tunnelFight(CH.totalLevel(S.player)), done = A.tunnelDay === dayOf(S.t);
+      body = `<p>The dwarves' outer tunnels are under attack by the quagoa every night. Their council pays a bounty of ${fmtCoins(t.bounty)} for every band driven out.</p><p class="warn">This is no arena: the quagoa kill.</p><div class="row"><button class="btn primary" data-tunnel ${done ? 'disabled' : ''}>${done ? 'You fought today' : 'Go down into the tunnels'}</button></div>`;
+    } else if (tab === 'council') {
+      const knows = S.flags['nazarick.seen'] || S.flags['ainz.met'];
+      body = `<p>The Council State's envoys ask every traveller from the Kingdom the same questions: about a white tomb, about a masked magic caster, about undead that do not rot.</p>${S.flags['argland.told'] ? '<p class="muted">You have told them what you know.</p>' : knows ? `<div class="row"><button class="btn primary" data-council>Tell them what you know (600c)</button></div>${NZ.friendly(S) ? '<p class="warn">You deal with the Tomb. It will learn of this.</p>' : ''}` : '<p class="muted">You know nothing they want.</p>'}`;
+    } else if (tab === 'home') {
+      const back = TR.edgeOf(A.region);
+      body = `<p>You have been in ${esc(R.name)} since ${fmtDate(A.since)}. The way home is by the ${esc(PLACES[back].name)}.</p><div class="board">${Object.entries(TR.MODES).map(([k, M]) => {
+        const days = Math.max(1, Math.round(R.days * M.speed)), fare = M.fare * days * (1 + S.party.length), off = (k === 'coach' && A.region === 'dwarves') || fare > S.coin;
+        return `<div class="qcard"><b>${esc(M.name)}</b><small>${days} days · ${fare ? fmtCoins(fare) : `${days * (1 + S.party.length)} rations`} · ambush risk ${Math.round(R.danger * M.risk * 100)}%</small><p>${esc(M.desc)}</p><button class="btn primary" data-home="${k}" ${off ? 'disabled' : ''}>Set out for home</button></div>`;
+      }).join('')}</div>`;
+    }
+    const m = this.open('wide abroad', `<h2>${icon('castle')} ${esc(R.name)} <small>${esc(R.full)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>
+      <p class="muted">${esc(R.desc)}</p><p>Your money: <b>${fmtCoins(S.coin)}</b>${N.stance === 'enemy' && N.heat ? ` · the Tomb's attention cools faster here (${Math.round(N.heat)})` : ''}</p>
+      ${deliveries.map((q) => `<div class="pcard"><b>${esc(q.title)}</b><p>${esc(q.desc)}</p><button class="btn primary" data-deliver="${q.id}">Hand over the report</button></div>`).join('')}
+      <div class="tabs">${tabs.map((t) => `<button class="tab ${t === tab ? 'on' : ''}" data-abt="${t}">${esc(names[t])}</button>`).join('')}</div>
+      <div class="abroad-body">${body}</div>
+      <div class="row"><button class="btn" data-save>Save game</button></div>`);
+    const re = () => this.openAbroad();
+    this.bind(m, '[data-abt]', (d) => { this.abTab = d.abt; re(); });
+    this.bind(m, '[data-save]', () => { this.toast(g.save('auto') ? 'Saved (autosave slot).' : 'Could not save.'); });
+    this.bind(m, '[data-buy]', (d) => { const x = TR.cityStock(A.region).find((y) => y.id === d.buy); if (x && S.coin >= x.price) { S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); } re(); });
+    this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
+    this.bind(m, '[data-bm]', (d) => { const p = Math.round(ITEMS[d.bm].value * 1.4); if (S.coin >= p) { S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.sfx('coin'); } re(); });
+    this.bind(m, '[data-inn]', () => {
+      const p = C.inn * (1 + S.party.length); if (S.coin < p) return;
+      S.coin -= p; const h = hourOf(S.t), hrs = h < 6 ? 6 - h : 30 - h;
+      g.rest(Math.max(6, hrs), true, 'bed'); g.mode = 'abroad';
+      this.toast(`You wake at ${fmtClock(S.t)}, ${fmtDate(S.t)}, rested.`); re();
+    });
+    this.bind(m, '[data-court]', () => { if (TR.courtCheck(S).length) return; S.coin -= 300; A.court = true; g.factionRep('crown', 6); g.journal('You attended the royal court in Re-Estize and placed gifts where they would do the most good.', true); re(); });
+    this.bind(m, '[data-bless]', () => { const p = 50 * (1 + S.party.length); if (S.coin < p) return; S.coin -= p; for (const c of g.partyChars()) { CH.restore(c); c.injured = 0; } g.factionRep('theocracy', 1); g.sfx('levelup'); this.toast('The priests heal every wound.'); re(); });
+    this.bind(m, '[data-council]', () => { S.flags['argland.told'] = S.t; S.coin += 600; g.factionRep('argland', 10); if (NZ.friendly(S)) { const N2 = NZ.naz(S); N2.favor = Math.max(0, N2.favor - 30); g.factionRep('nazarick', -15); g.journal('You sold the Council State what you know about the Tomb. Somewhere, someone made a note of it.', true); } else g.journal('You told the Council State\'s envoys what you know about the white tomb. They paid well, and asked you to keep your eyes open.', true); re(); });
+    this.bind(m, '[data-deliver]', (d) => { const q = S.quests.find((x) => x.id === d.deliver); if (q) { CH.invRemove(S.inv, q.target.item, 1); g.completeQuest(q); } re(); });
+    this.bind(m, '[data-arena]', () => {
+      const b = TR.arenaBout(S, CH.totalLevel(S.player)); if (b.done) return;
+      g.abroadBattle({ enemies: b.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: `Imperial Arena: ${b.name}`, canFlee: false, meta: { arena: true, lethal: false } }, (res) => {
+        if (res.state === 'victory') { S.coin += b.prize; TR.arenaWin(S); g.journal(`You won your bout in the Imperial Arena: ${b.name}. Prize: ${fmtCoins(b.prize)}.`, true); if (b.champion) { g.factionRep('empire', 10); g.rumor('martial_king', `${S.player.name} beat the Martial King in the Imperial Arena at Arwintar.`, 'waystation', { offmap: true }); } }
+        else TR.arenaLoss(S);
+      });
+    });
+    this.bind(m, '[data-tunnel]', () => {
+      const t = TR.tunnelFight(CH.totalLevel(S.player)); A.tunnelDay = dayOf(S.t);
+      g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: 'The quagoa tunnels', canFlee: true, meta: { lethal: true } }, (res) => { if (res.state === 'victory') { S.coin += t.bounty; g.factionRep('dwarves', 4); g.journal(`You drove a quagoa band out of the dwarves' tunnels. Bounty: ${fmtCoins(t.bounty)}.`, true); } });
+    });
+    this.bind(m, '[data-home]', (d) => { const err = g.journey(null, d.home, true); if (err) this.toast(err); });
+  }
+  // Trading with the Great Tomb of Nazarick, through Lupusregina.
+  openNazTrade(npc) {
+    const g = this.g, S = g.S;
+    if (g.mode === 'explore') g.mode = 'dialogue';
+    const req = NZ.requisitions(S.t), stock = NZ.nazStock(S);
+    const sell = S.inv.filter((x) => NZ.nazSellPrice(S, x.id, S.t) > 0);
+    const m = this.open('wide shop', `<h2>The Tomb's buyer <small>${esc(npc.name)}</small></h2><p>Your money: <b>${fmtCoins(S.coin)}</b> · traded so far ${fmtCoins(Math.round(NZ.naz(S).traded))}. This week the Tomb pays full value for: <b>${req.map((id) => esc(ITEMS[id].name)).join(', ')}</b>. Other hides, herbs, ore, books and magic goods: half value.</p>
+      <div class="cols2"><div><h3>Buy (from YGGDRASIL)</h3>${stock.map((x) => `<button class="item" data-nb="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em></button>`).join('')}<p class="muted">More stock is offered as you trade more.</p></div>
+      <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-ns="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}${req.includes(x.id) ? ' ★' : ''}</b><small>${fmtCoins(NZ.nazSellPrice(S, x.id, S.t))}</small></button>`).join('') || '<p class="muted">Nothing the Tomb wants.</p>'}</div></div>
+      <div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
+    this.bind(m, '[data-nb]', (d) => { if (NZ.nazBuy(S, d.nb)) g.sfx('coin'); this.openNazTrade(npc); });
+    this.bind(m, '[data-ns]', (d) => { if (NZ.nazSell(S, d.ns, S.t)) g.sfx('coin'); this.openNazTrade(npc); });
   }
   openChest(chest, o) {
     const g = this.g, S = g.S;

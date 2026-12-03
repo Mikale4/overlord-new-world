@@ -106,6 +106,7 @@ add('ring_mana', { name: 'Ring of Mana', type: 'acc', slot: 'acc', mp: 12, value
 add('ring_might', { name: 'Ring of Might', type: 'acc', slot: 'acc', attr: { str: 2 }, value: 1400, weight: 0, rarity: 'fine' });
 add('charm_luck', { name: 'Lucky Charm', type: 'acc', slot: 'acc', crit: 3, value: 300, weight: 0 });
 add('holy_symbol', { name: 'Holy Symbol', type: 'acc', slot: 'acc', heal: 3, mdef: 1, value: 120, weight: 0 });
+add('nazarick_ring', { name: 'Ring of the Sorcerer King\'s Favour', type: 'acc', slot: 'acc', def: 3, mdef: 3, hpPct: 0.1, mp: 10, value: 8000, weight: 0, rarity: 'rare', desc: 'A plain ring of black metal, given by the Sorcerer King\'s own hand. Those of Nazarick who see it treat you differently.' });
 add('ring_mental', { name: 'Ring of Clear Mind', type: 'acc', slot: 'acc', resist: { mental: 0 }, value: 2500, weight: 0, rarity: 'rare', desc: 'Grants immunity to mind-affecting magic.' });
 
 // Consumables. use: {heal, healPct, mp, sp, cure:[], dmg, dtype, aoe, flee, buff, field, battle}
@@ -164,6 +165,8 @@ ITEMS.enfine_herb.desc = 'A pale blue-green herb from the Great Forest of Tob. E
 
 // Quest items
 add('letter_carne', { name: 'Sealed Letter', type: 'quest', value: 0, weight: 0 });
+add('sealed_order', { name: 'Letter Sealed in Black Wax', type: 'quest', value: 0, weight: 0, desc: 'The seal shows a sigil you have only seen on banners in the Tomb. You do not open it.' });
+add('sealed_report', { name: 'Sealed Report on the Tomb', type: 'quest', value: 0, weight: 0, desc: 'Everything the resistance knows about the white tomb in the grassland, sealed with the sun of the Six Great Gods.' });
 add('package', { name: 'Wrapped Package', type: 'quest', value: 0, weight: 1 });
 add('horn_goblin', { name: 'Horn of the Goblin General', type: 'quest', value: 5000, weight: 0, rarity: 'rare', desc: 'A YGGDRASIL horn that calls a troop of goblins. Ainz gave two to a village girl.' });
 

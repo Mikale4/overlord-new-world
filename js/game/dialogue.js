@@ -12,6 +12,7 @@ import { dayOf, hourOf, HOUR, DAY, fmtDate } from '../sim/time.js';
 import { PLACES } from '../world/geo.js';
 import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
 import * as CAR from '../rpg/careers.js';
+import * as NZ from '../rpg/nazarick.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25 };
 export const PROPERTIES = {
@@ -79,6 +80,7 @@ const CANON = {
   brita: (g) => g.S.flags['brita.redpotion'] ? '"See this?" She holds up a potion as red as blood. "No alchemist in town has seen anything like it."' : '"What are you staring at? Buy your own drink."',
   lizzie: () => '"Buying or selling? I don\'t have all day."',
   ainzach: (g) => g.S.flags['erantel.sorcerer'] ? '"The Sorcerer King wants explorers, not exterminators. Times are changing."' : '"The guild needs capable people. Prove yourself on the board."',
+  lupusregina: (g) => { const N = NZ.naz(g.S); return N.stance === 'servant' ? `"Ah, our ${NZ.rankName(g.S).toLowerCase()}!" Lupusregina waves as if you were old friends. "Here for orders? Or just to see my pretty face?"` : '"My favourite supplier! What have you brought me?" Her smile is very wide.'; },
   panasolei: () => '"Pheh... a visitor. Make it brief, I\'ve the whole city\'s accounts to look at."',
   igvarge: () => '"Mithril plate. Look at it closely. You\'ll never wear one."',
   zaryusu: (g) => g.S.flags['lizardmen.subjugated'] ? '"We live under the Great Cocytus now. It is... not what I feared."' : '"A warm-blood, this far into the marsh? Speak carefully."',
@@ -179,6 +181,7 @@ function npcMenu(g, n, ent, calmed) {
   if (n.id === 'panasolei' || (n.role === 'clerk' && n.place === 'erantel') || n.id === 'carne_chief') propertyOptions(g, n, ent, opts);
   // Titles, trade licences, shop premises, the army
   careerOptions(g, n, ent, opts);
+  nazOptions(g, n, ent, opts);
   // Recruitment
   if ((n.recruit || n.guildNPC) && !n.inParty) opts.push(recruitOpt(g, n, ent));
   // Gift
@@ -296,6 +299,50 @@ function careerOptions(g, n, ent, opts) {
     if (S.arcsDone?.ultimatum && dayOf(S.t) <= 163) opts.push({ label: S.service?.army === 'empire' ? 'I need to speak to the Imperial officer.' : 'I hear there is an Imperial officer upstairs, hiring.', fn: () => armyMenu(g, n, ent, 'empire') });
   }
   if (n.id === 'guard_captain' && (!S.flags['erantel.sorcerer'] || S.service?.army === 'kingdom')) opts.push({ label: S.service?.army === 'kingdom' ? 'Reporting for duty, Captain.' : 'I want to join the Royal Army.', fn: () => armyMenu(g, n, ent, 'kingdom') });
+}
+// ------------------------------------------------------------------ Nazarick: its servants, its suppliers and its enemies
+function nazOptions(g, n, ent, opts) {
+  const S = g.S, N = NZ.naz(S);
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (n.id === 'lupusregina') {
+    if (N.stance === 'servant') {
+      const q = NZ.activeOrder(S, 'servant');
+      if (!q) opts.push({ label: 'Do you have orders for me?', fn: () => nazOrderMenu(g, n, ent) });
+      else opts.push({ label: `About my orders: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}.${q.kind === 'watch' ? ` Hours watched: ${q.progress}/${q.target.n}.` : q.kind === 'kill' ? ` Done: ${q.progress}/${q.target.n}.` : ''}`, opts: [back] }) });
+      opts.push({ label: 'How does the Tomb see me?', fn: () => ({ who: n.name, text: `"You're a ${NZ.rankName(S)}." She counts on her fingers. "Favour ${Math.round(N.favor)}${N.rank < NZ.RANKS.length - 1 ? `; ${NZ.RANKS[N.rank + 1].favor} to be ${NZ.RANKS[N.rank + 1].name}` : ''}. Failed orders: ${N.failed} of the three you're allowed."\n\n${NZ.RANKS.map((R, i) => `${i <= N.rank ? '✓' : '·'} ${R.name}: ${R.perk}`).join('\n')}`, opts: [back] }) });
+      opts.push({ label: 'I want to leave the Tomb\'s service.', fn: () => ({ who: n.name, text: N.rank <= 1 ? '"Leave? Sure, you don\'t know anything that matters." She shrugs. "Go on, then."' : '"Leave?" Her smile does not move at all. "You know where the Tomb is. You know my face. You know what we want in E-Rantel. Nobody who knows that much just leaves."', opts: [
+        { label: N.rank <= 1 ? 'Leave the Tomb\'s service' : 'Leave anyway (you will be hunted)', fn: () => { const r = NZ.leaveService(S); g.journal(r === 'left' ? 'You are no longer a servant of the Great Tomb of Nazarick.' : 'You walked away from the Great Tomb of Nazarick. It will not let that go.', true); return null; } },
+        back] }) });
+    }
+    if (NZ.canTrade(S)) opts.push({ label: 'Let\'s trade.', fn: () => { g.ui.openNazTrade(n); return null; } });
+    if (N.stance === 'trader') opts.push({ label: 'I want to serve the Tomb, not just sell to it.', fn: () => { N.stance = 'servant'; N.favor += 5; NZ.rankUp(S); g.journal('You offered your service to the Great Tomb of Nazarick, and Lupusregina accepted it on its behalf.', true); return { who: n.name, text: '"Ooh, ambitious! I\'ll tell the master." She leans close. "Don\'t disappoint him. I\'d hate to have to visit you."', opts: [back] }; } });
+  }
+  if (n.id === 'priest_er' && NZ.canResist(S) && N.stance !== 'dismissed') {
+    if (N.stance !== 'enemy') opts.push({ label: 'Have you heard of the white tomb in the grassland?', fn: () => ({ who: n.name, text: `Father Anselm looks at you for a long moment, then draws you aside.\n\n"There are people in the Holy City who want to know what that place is. What lives in it. They pay for anything true, and they protect those who help them, as far as anyone can." He lowers his voice. "But understand: whatever is in that tomb is not of this world. If it notices you working against it, I cannot save you."${N.stance === 'servant' ? '\n\n(You serve the Tomb. Turning on it now is betrayal, and it will hunt you.)' : N.stance === 'trader' ? '\n\n(You trade with the Tomb. It will notice you stop.)' : ''}`, opts: [
+      { label: 'I\'ll help.', fn: () => { const r = NZ.joinResistance(S); g.factionRep('theocracy', 5); g.factionRep('temple', 3); g.journal(r === 'betrayed' ? 'You turned on the Great Tomb of Nazarick and joined those who work against it. It will come for you.' : 'You agreed to work against the Great Tomb of Nazarick for Father Anselm and the Holy City.', true); return nazJobMenu(g, n, ent); } },
+      { label: 'Forget I asked.', fn: () => npcMenu(g, n, ent) }] }) });
+    else if (!NZ.activeOrder(S, 'enemy')) opts.push({ label: 'Is there work against the tomb?', fn: () => nazJobMenu(g, n, ent) });
+    else { const q = NZ.activeOrder(S, 'enemy'); opts.push({ label: `About the work: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}.${q.kind === 'scout' ? ` Night hours watched: ${q.progress}/${q.target.n}.` : ''}\n\n"The tomb is ${N.heat >= 60 ? 'hunting you. Leave the region for a while; go abroad if you can.' : N.heat >= 35 ? 'watching you. Be careful.' : 'not looking your way, as far as we can tell.'}"`, opts: [back] }) }); }
+  }
+  if (n.id === 'panasolei' && S.flags['erantel.sorcerer'] && !N.stance && !N.summonAt) opts.push({ label: 'I want to offer my services to the Sorcerer King himself.', fn: () => { NZ.scheduleSummons(S, S.t, 1); return { who: n.name, text: '"Pheh... do you." He writes something down without looking at you. "I will pass it on. If His Majesty is interested, you will not need to go looking for him. Believe me."', opts: [back] }; } });
+}
+function nazOrderMenu(g, n, ent) {
+  const S = g.S, q = NZ.orderFor(S, S.t, CH.totalLevel(S.player));
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const R = q.reward;
+  return { who: n.name, text: `"Let's see..." She pulls a folded paper from nowhere.\n\n${q.title}\n"${q.desc}"\n\nReward: ${fmtCoins(R.coin || 0)}, +${R.favor} favour.${R.karma < 0 ? ' (Not a kind deed.)' : ''} Due in 7 days.`, opts: [
+    { label: 'Consider it done.', fn: () => { g.acceptQuest(q); return { who: n.name, text: '"Yay! Don\'t mess it up!"', opts: [back] }; } },
+    { label: 'Not this one.', fn: () => { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 3); NZ.naz(S).orders++; return { who: n.name, text: '"Hmm. I\'ll remember that." She smiles. You wish she wouldn\'t.', opts: [back] }; } },
+  ] };
+}
+function nazJobMenu(g, n, ent) {
+  const S = g.S, human = RACES[S.player.race].acceptance === 'accepted' && S.player.race === 'human';
+  const q = NZ.jobFor(S, S.t, CH.totalLevel(S.player), human);
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  return { who: n.name, text: `${q.title}\n"${q.desc}"\n\nPayment: ${fmtCoins(q.reward.coin)}. Due by ${fmtDate(q.deadline)}.`, opts: [
+    { label: 'I\'ll do it.', fn: () => { g.acceptQuest(q); return { who: n.name, text: '"The Six watch over you. Someone should."', opts: [back] }; } },
+    back,
+  ] };
 }
 function titleMenu(g, n, ent) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };

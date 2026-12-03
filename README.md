@@ -72,8 +72,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   → Overlord) and **job** classes (23: 8 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
   normal: every level up you choose which class gets the level.
-- 109 abilities: active skills, passives, and spells of tiers 1–7 and 10, gated by caster level.
-- Equipment slots with level/attribute requirements and armour ranks; 199 items, materials from iron to adamantite.
+- 120 abilities: active skills, passives, and spells of tiers 1–7 and 10, gated by caster level. Every base class
+  starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond, Unarmoured
+  Discipline). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
+  area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
+- The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
+  now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;
+  cloth such as a monk's gi does not count as armour).
+- Spells that work outside battle (heals, Continual Light, Fly, Raise Dead) can be cast from the character sheet.
+- Equipment slots with level/attribute requirements and armour ranks; 208 items, materials from iron to adamantite.
+  Hand wraps and knuckles add to bare-fist damage.
 
 **Living world**
 - About 150 NPCs (27 of them canon characters) with daily routines (work, meals, inn, temple, patrols, sleep in their own beds), memory of what you
@@ -114,6 +122,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   becomes a protective ward…),
   shown in character creation, on the sheet and in battle. Enemies use the same rules. Losing to monsters kills you
   (load a save); losing to people usually means being robbed and left alive.
+- **Auto-battle and the enemies think the same way.** Each option (move, act, target) is valued in hit points:
+  expected damage using the real attack rules, kills, statuses priced by what they stop the target doing, heals by
+  how urgent they are, minus resource cost and the danger of the cell it ends on. Units also play their class.
+  Rangers and casters shoot and then step back out of reach, and healers stay near whoever will need them.
+  Defenders stand between the foe and the back line, and flankers slip away after striking. The party uses the
+  shared pack: potions when hurt, mana and stamina when dry, antidotes, thrown flasks into crowds, scrolls, and
+  smoke when a fight is lost. Area spells avoid allies. In 80 simulated fights against foes three levels up, auto
+  parties won all 80 and lost one member in total.
 - Save, load and autosave (at the start, once per in-game day, and when the tab is hidden or closed).
 
 **Careers**
@@ -159,8 +175,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   clothes with seams, folds, trims, belts and pouches. `js/render/folk.js` extends it to every race and class here:
   pointed ears, tusks, lizard snouts and tails, horns, feathered wings and halos, skeletons, insect and construct heads;
   mail, plate (pauldrons, couters, greaves, tassets), leather, furs, robes and a maid's uniform; closed helms, hoods,
-  cowls, masks and crowns; capes; and weapons and shields at the same scale. They walk with knees and elbows, and
-  carry their weapons lowered until a fight.
+  cowls, masks and crowns; capes; and weapons and shields at the same scale. They walk with knees and elbows. Weapons
+  are held the way they are used: staffs and bows stay upright in the fist, spears and halberds stand upright at rest
+  and are levelled at the foe in a fight, and greatswords and greataxes ride on the shoulder when walking. In a fight
+  both hands go on a two-hander's grip or a pole's shaft, and a shield hand stays on its shield. Monks' fist weapons
+  show as knuckle wraps.
+- Ainz is drawn from his official design: black hood with a gold rim, cracked skull with red pin-point eyes, gold
+  gorget, robe open over his ribs and the red orb, violet stoles, white shoulder armour with horns, bell sleeves,
+  ringed bone fingers and the Staff of Ainz Ooal Gown. Masked, he wears the Mask of Envy and gauntlets.
+- The Dark Young on the Katze Plains is a detailed model (`js/render/horror.js`), about 6.7 m tall. It has a trunk of
+  twisted tentacles, goat legs with cloven hooves, toothed mouths and a writhing crown. Its arms lash, its mouth
+  gapes, its legs stamp and it topples when it dies.
 - Animals are built at the same scale (`js/render/beasts.js`): grey, brown and dark wolves with pale bellies and
   amber eyes; shaggy dire wolves with raised hackles; bristle-backed boars with tusks; bay, chestnut, dapple-grey and
   black horses with blazes, socks, bridles and saddles; the soul eater's bones, tattered hide and caged soul; and the
@@ -171,6 +196,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   joints and nails, roof tiles, thatch, bark and growth rings, leaves, book spines, barrel staves, window frames,
   lantern frames, furrows. Grass, reeds, flowers and wheat are cut into blades, stems and ears. The paint fades out
   in the distance, where it would only shimmer.
+- Furniture and clutter are real shapes built from 1/16 m voxels, meshed into the world: barrels, crates, chests,
+  beds, bookshelves, tables, chairs, benches, lanterns, anvils, campfires, the alchemy table, notice boards, altars,
+  signposts, tombstones, fences, weapon racks, sacks, pots, rocks, stumps and bushes. They fit their neighbours: a
+  shelf turns its back to the wall, a chair faces its table, fences join up. Far from the player they are drawn
+  coarser.
 - All sound is synthesised in the browser (no audio files): interface and combat effects, footsteps, ambience that
   follows weather, place and time of day, and generative music whose mood follows what you are doing.
 - Filmic tone mapping, sun-tinted haze, water with reflections and sun glints, and a soft vignette ("Film look" in
@@ -189,10 +219,10 @@ These are honestly missing or only partial. None of them has a button pretending
   resolved by the simulation and the timeline.
 - **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
   audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
-- **The Katze Plains horror keeps its old blocky model.** It is the only creature not rebuilt with the detailed
-  builders; every humanoid and every animal was.
-- **The world's detail is paint, not shape.** Blocks are still 1 m cubes with fine patterns on their faces; there
-  are no small props built from small voxels the way Trap Trick's garden has them.
+- **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
+  props, plants, people and creatures are built from small voxels.
+- **Teleportation (5th tier) cannot be cast yet.** The spell is listed and says so in its description; fast travel
+  between known places is not built.
 - **No rival guilds**, and no children after marriage.
 - Content depth: dialogue is mostly built from systems (roles, memory, news, quests) rather than hand-written lines
   for every NPC; only the canon characters have their own greetings.
@@ -203,9 +233,10 @@ These are honestly missing or only partial. None of them has a button pretending
 ```
 index.html, css/game.css
 js/main.js               entry point
-js/world/                terrain generation, structures, chunked voxel storage, meshing
+js/world/                terrain generation, structures, chunked voxel storage, meshing, small-voxel props
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
-                         people.js, folk.js), animals (beasts.js), the old blocky models, effects
+                         people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
+                         blocky models and how everyone moves and holds things (models.js), effects
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view

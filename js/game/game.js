@@ -789,7 +789,10 @@ export class Game {
     if (battle.onEnd) battle.onEnd(res, battle);
     if (battle.state === 'defeat') this.defeat(battle);
     this.refreshPlayerModel();
-    this.battle = null;
+    if (this.battle === battle) this.battle = null;
+    // the HUD (and on touch screens the Menu/Use/Jump buttons) was hidden for the battle: bring it back,
+    // unless the battle killed you or its ending started another fight
+    if (this.mode !== 'dead' && this.mode !== 'battle') this.ui.showHUD();
   }
   monsterXP(u) { const m = MONSTERS[u.mid]; const tough = ((m.hp || 1) + (m.atk || 1) + (m.def || 1) + (m.mag || 0) * 0.5) / 3; return Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * tough); }
   uniqueKilled(mid) {

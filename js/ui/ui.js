@@ -6,6 +6,7 @@ import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
 import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
+import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, isEquip } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RACE_LOOK } from '../render/models.js';
@@ -528,7 +529,8 @@ export class UI {
         if (r) {
           g.sfx('levelup');
           const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
-          this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}`, 5000);
+          const cal = r.calling ? ` Your calling is now ${CALLING_NAME[r.calling.to]} (was ${CALLING_NAME[r.calling.from]}): your racial abilities change form.` : '';
+          this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}${cal}`, cal ? 7000 : 5000);
           g.refreshPlayerModel();
         }
         this.renderTab();
@@ -541,7 +543,7 @@ export class UI {
     ab.innerHTML = `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">None yet.</p>'}</div>
       ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
       <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
-      <h3>Classes</h3><div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
+      <h3>Classes</h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
       ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
       <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>
       <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
@@ -550,6 +552,24 @@ export class UI {
     body.appendChild(ab);
     this.bind(ab, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
     this.bind(ab, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
+  }
+  // Your calling: which kind of job your racial abilities follow, and what it is made of.
+  callingHTML(c) {
+    const hasRacial = Object.entries(CLASSES).some(([k, cl]) => cl.racial && (c.classes[k] || cl.req?.some((r) => r.race?.includes(c.race))));
+    const cal = CH.callingOf(c);
+    if (!hasRacial || !cal) return '';
+    const lv = CH.callingLevels(c);
+    const mine = Object.keys(c.classes).filter((k) => CLASSES[k].racial).flatMap((k) => Object.entries(CLASSES[k].grants || {}).filter(([l]) => c.classes[k] >= +l).flatMap(([, ids]) => ids)).filter((id) => FORM_OF[id]);
+    return `<p class="calling"><b>Calling: ${esc(CALLING_NAME[cal])}</b> <small>(${esc(CALLING_WHO[cal])}: ${lv[cal].map(([k, l]) => `${esc(CLASSES[k].name)} ${l}`).join(', ')})</small><br>
+      <small>The kind of job you have the most levels in. Your racial classes' abilities take its form${mine.length ? `: ${[...new Set(mine)].map((id) => `<span class="pn" data-skill="${CH.callingSwap(c, id)}">${esc(ABILITIES[CH.callingSwap(c, id)].name)}</span>`).join(', ')}` : ''}. Put more levels into another kind of job and they change shape.</small></p>`;
+  }
+  // The forms a racial ability takes, one per calling, for the skill window.
+  formsHTML(id, c) {
+    const base = ABILITIES[id]?.formOf || (FORM_OF[id] ? id : null);
+    if (!base) return '';
+    const mine = c ? CH.callingOf(c) : null;
+    const row = CALLING_ORDER.map((k) => { const f = FORM_OF[base][k] || base; return `<span class="pn ${k === mine ? 'on' : ''}" data-skill="${f}">${esc(CALLING_NAME[k])}: ${esc(ABILITIES[f].name)}</span>`; });
+    return `<p class="sp-forms"><small>A racial ability that takes the shape of your calling (the kind of job you have the most levels in)${mine ? `; yours is ${esc(CALLING_NAME[mine])}` : ''}:</small><br>${row.join(' · ')}</p>`;
   }
   // What sort of skill this is, in words.
   abilityKind(A) {
@@ -572,8 +592,14 @@ export class UI {
       ${when ? `<p class="sp-when">Works only with ${esc(when)}.</p>` : ''}
       <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
       ${b ? (b.active ? `<p class="pnow">For ${esc(c.name)} right now: ${esc(CH.passiveEffectText(b) || 'active')}</p>` : `<p class="poff">Off for ${esc(c.name)} right now: ${esc(b.why)}.</p>`) : ''}
+      ${this.formsHTML(id, c)}
       ${A.unfinished ? '<p class="warn">Not usable yet.</p>' : ''}</div>`;
-    p.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; } });
+    p.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const sk = e.target.closest('.sp-forms [data-skill]');
+      if (sk && sk.dataset.skill !== id) { this.skillPop(sk.dataset.skill, c); return; }
+      if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; }
+    });
     this.root.appendChild(p);
     this.popEl = p;
   }
@@ -639,7 +665,7 @@ export class UI {
     const can = s.ok && !s.maxed && !view;
     return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
       <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
-      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => ABILITIES[CH.raceSwap(c, a)]?.name).filter(Boolean).join(', ')}</small>` : ''}
+      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => { const f = CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a); return ABILITIES[f] ? `<span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : ''; }).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
       ${(() => { const f = CH.raceFeatureFor(c.race, s.id); return f && !CH.knownAbilities(c).includes(f) ? `<small>As a ${esc(RACES[c.race].name)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span></small>` : ''; })()}
       ${can ? `<button class="btn primary" data-lvl="${s.id}">Take ${esc(cl.name)} ${s.cur + 1}</button>` : s.maxed ? '<small>Maxed</small>' : ''}</div>`;
   }

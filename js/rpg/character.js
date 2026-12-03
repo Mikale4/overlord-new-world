@@ -5,6 +5,7 @@ import { RACES } from '../data/races.js';
 import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId } from '../data/raceclass.js';
 import { TRAITS } from './traits.js';
+import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS } from '../data/items.js';
 import { clamp, uid } from '../core/math.js';
 
@@ -82,6 +83,21 @@ export function tierOk(c, id) {
   return maxTier(c, a.school) >= a.tier;
 }
 
+// Your calling: the kind of job (callings.js) you have the most levels in. Ties go to the one you took first.
+export function callingOf(c) {
+  let best = null, top = 0;
+  for (const [cal, list] of Object.entries(callingLevels(c))) { const n = list.reduce((s, [, l]) => s + l, 0); if (n > top) { best = cal; top = n; } }
+  return best;
+}
+// The levels behind each calling, for the sheet: { steel: [['fighter', 3]], ... }
+export function callingLevels(c) {
+  const out = {};
+  for (const [k, l] of Object.entries(c.classes || {})) { const cal = CALLING_OF_FAMILY[FAMILY[k]]; if (cal && !CLASSES[k]?.racial) (out[cal] ||= []).push([k, l]); }
+  return out;
+}
+// The form a racial class's ability takes for your calling (Blood Drain → Blood Bolt for a vampire mage).
+export function callingSwap(c, id, calling = callingOf(c)) { return FORM_OF[id]?.[calling] || id; }
+
 // The form a spell takes in this character's hands: an undead cleric's Light Healing is Dark Mending,
 // a demon's Holy Smite is Hellfire Smite (data/raceclass.js).
 export function raceSwap(c, id) { return ENERGY[RACE_ENERGY[c.race]]?.swap[id] || id; }
@@ -95,13 +111,14 @@ export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f 
 export function energyOf(race) { return ENERGY[RACE_ENERGY[race]] || null; }
 // Every ability the character can use (active and passive).
 export function knownAbilities(c) {
-  const set = new Set(['attack']);
+  const set = new Set(['attack']), formed = new Set();
   for (const [k, l] of Object.entries(c.classes)) {
     const g = CLASSES[k]?.grants || {};
-    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => set.add(raceSwap(c, i)));
+    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { const f = CLASSES[k].racial ? callingSwap(c, i) : i; if (f !== i) formed.add(i); set.add(raceSwap(c, f)); });
   }
   for (const id of c.learned || []) set.add(raceSwap(c, id));
   for (const id of raceFeatures(c)) set.add(id);
+  for (const id of formed) set.delete(id); // a racial ability in your calling's form replaces the plain one
   return [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
 }
 // Spells your classes have taught that are beyond the tier your caster level reaches: what each waits for.
@@ -334,9 +351,16 @@ export function gainXP(c, n) {
   return { xp: n, levels: gained };
 }
 
+const FAMILY_JOB = { martial: 'warrior', hunter: 'ranger', shadow: 'rogue', divine: 'priest', arcane: 'arcane', nature: 'druid', monk: 'monk' };
 // Requirement checks. ctx: {flags: {}, hasItem(id)}
 export function checkReq(c, r, ctx = {}) {
   if (r.cls) return { ok: (c.classes[r.cls] || 0) >= r.lvl, text: `${CLASSES[r.cls]?.name || r.cls} level ${r.lvl}`, have: c.classes[r.cls] || 0 };
+  // levels in any job of these kinds, in any mix (a racial branch: Blood Knight needs 3 levels of warrior jobs)
+  if (r.family) {
+    const fams = [].concat(r.family), jobs = Object.keys(FAMILY).filter((k) => fams.includes(FAMILY[k]) && CLASSES[k] && !CLASSES[k].racial);
+    const have = jobs.reduce((s, k) => s + (c.classes[k] || 0), 0);
+    return { ok: have >= r.lvl, text: `${r.lvl} levels in ${fams.map((f) => FAMILY_JOB[f]).join(' or ')} jobs (${jobs.filter((k) => CLASSES[k].tier !== 'world').map((k) => CLASSES[k].name).join(', ')})`, have, need: r.lvl };
+  }
   if (r.level) return { ok: totalLevel(c) >= r.level, text: `Character level ${r.level}`, have: totalLevel(c) };
   if (r.attr) return { ok: effAttrs(c)[r.attr] >= r.n, text: `${ATTR_NAMES[r.attr]} ${r.n}`, have: effAttrs(c)[r.attr] };
   if (r.karmaMin != null) return { ok: c.karma >= r.karmaMin, text: `Karma ${r.karmaMin} or higher (${karmaLabel(r.karmaMin)})`, have: c.karma };
@@ -388,7 +412,7 @@ export function addClassLevel(c, id, initial = false) {
   const cl = CLASSES[id];
   if (!cl) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; c.pendingLevels--; }
-  const before = derived(c), knew = new Set(knownAbilities(c));
+  const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   c.classes[id] = (c.classes[id] || 0) + 1;
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
   const L = totalLevel(c);
@@ -399,8 +423,9 @@ export function addClassLevel(c, id, initial = false) {
   // everything this level made usable: the class's own grants, and spells from any class whose tier the new
   // caster level has just reached; plus what the class taught that is still beyond your tier
   const newAbilities = knownAbilities(c).filter((x) => !knew.has(x));
-  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => raceSwap(c, x)).filter((x) => !tierOk(c, x));
-  return { newAbilities, waiting, level: c.classes[id] };
+  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => raceSwap(c, cl.racial ? callingSwap(c, x) : x)).filter((x) => !tierOk(c, x));
+  const now = callingOf(c);
+  return { newAbilities, waiting, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
 }
 
 export function spendAttr(c, a) {

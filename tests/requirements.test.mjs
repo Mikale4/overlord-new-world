@@ -8,6 +8,7 @@ import { ABILITIES } from '../js/data/abilities.js';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { METHODS } from '../js/rpg/creation.js';
+import { FAMILY } from '../js/data/raceclass.js';
 
 const make = (cls, attrs = {}, o = {}) => CH.newCharacter({ name: cls, cls, race: 'human', attrs: { str: 12, dex: 12, con: 12, int: 12, wis: 12, cha: 12, ...attrs }, ...o });
 const grid = (w = 9, h = 7) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
@@ -19,7 +20,11 @@ function battle(c, equip = {}) {
 }
 // the smallest set of class levels that lets you take class k
 function minimal(k, out = {}) {
-  for (const r of CLASSES[k].req || []) if (r.cls) { out[r.cls] = Math.max(out[r.cls] || 0, r.lvl); minimal(r.cls, out); }
+  for (const r of CLASSES[k].req || []) {
+    if (r.cls) { out[r.cls] = Math.max(out[r.cls] || 0, r.lvl); minimal(r.cls, out); }
+    // levels in a kind of job: the base job of that kind (a Blood Magus's 3 arcane levels are Mage 3)
+    if (r.family) { const j = Object.keys(FAMILY).find((x) => FAMILY[x] === [].concat(r.family)[0] && CLASSES[x]?.tier === 'base'); out[j] = Math.max(out[j] || 0, r.lvl); }
+  }
   return out;
 }
 
@@ -27,7 +32,8 @@ test('a class teaches each spell at a level where its own prerequisites let you 
   const beyond = [];
   for (const [k, C] of Object.entries(CLASSES)) for (const [lv, ids] of Object.entries(C.grants || {})) for (const id of ids) {
     const c = { classes: { ...minimal(k), [k]: +lv }, learned: [] };
-    if (!CH.knownAbilities(c).includes(id)) beyond.push(`${k} ${lv}: ${id}`);
+    const want = C.racial ? CH.callingSwap(c, id) : id; // a racial class's ability comes in the form of your calling
+    if (!CH.knownAbilities(c).includes(want)) beyond.push(`${k} ${lv}: ${id}`);
   }
   // Raise Dead is 5th tier (divine caster level 20): a priest needs cleric levels beyond the minimum for it,
   // and the class says so

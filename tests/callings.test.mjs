@@ -1,0 +1,131 @@
+// Racial classes by job: a racial class's abilities take the form of your calling, the kind of job you have the
+// most levels in. A Vampire Fighter, a Vampire Mage and a Vampire Cleric get different things from the same
+// Vampire levels, and the form follows the build as it changes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CLASSES } from '../js/data/classes.js';
+import { ABILITIES } from '../js/data/abilities.js';
+import { FORMS, FORM_OF, CALLING_ORDER } from '../js/data/callings.js';
+import * as CH from '../js/rpg/character.js';
+import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
+
+const make = (race, cls, attrs = {}) => CH.newCharacter({ name: `${race} ${cls}`, race, cls, attrs: { str: 14, dex: 14, con: 12, int: 14, wis: 14, cha: 12, ...attrs } });
+const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
+const CLS = { steel: 'fighter', shadow: 'thief', arcane: 'mage', divine: 'cleric', nature: 'druid' };
+const racialGrants = () => new Set(Object.values(CLASSES).filter((c) => c.racial).flatMap((c) => Object.values(c.grants || {}).flat()));
+
+test('every racial ability with forms has one per calling or keeps its own shape, all described', () => {
+  const granted = racialGrants();
+  for (const [base, forms] of Object.entries(FORM_OF)) {
+    assert.ok(ABILITIES[base] && granted.has(base), `${base} is a racial class ability`);
+    const names = new Set([ABILITIES[base].name]);
+    for (const [cal, id] of Object.entries(forms)) {
+      const A = ABILITIES[id];
+      assert.ok(CALLING_ORDER.includes(cal) && A && A.formOf === base && A.calling === cal, id);
+      assert.ok(A.desc.length > 60, `${id} is described`);
+      names.add(A.name);
+    }
+    assert.equal(names.size, Object.keys(forms).length + 1, `${base}: every form has its own name`);
+    assert.ok(Object.keys(forms).length >= 2, `${base} changes for at least two callings`);
+  }
+  // every racial-school ability a racial class grants has forms
+  for (const id of granted) if (ABILITIES[id]?.school === 'racial') assert.ok(FORM_OF[id], `${id} has calling forms`);
+});
+
+test('the same Vampire levels give five different vampires', () => {
+  const sets = CALLING_ORDER.map((cal) => {
+    const c = make('vampire', CLS[cal]);
+    c.classes.vampire = 5;
+    assert.equal(CH.callingOf(c), cal);
+    return CH.knownAbilities(c).filter((id) => ABILITIES[id].formOf || FORM_OF[id]).sort().join(',');
+  });
+  assert.equal(new Set(sets).size, 5, sets.join(' | '));
+  const f = make('vampire', 'fighter'), m = make('vampire', 'mage'), cl = make('vampire', 'cleric');
+  for (const c of [f, m, cl]) c.classes.vampire = 1;
+  assert.ok(CH.knownAbilities(f).includes('rend_and_drink') && !CH.knownAbilities(f).includes('blood_drain'));
+  assert.ok(CH.knownAbilities(m).includes('blood_bolt'));
+  assert.ok(CH.knownAbilities(cl).includes('blood_rite'));
+});
+
+test('your calling is the kind of job you have most levels in; racial levels do not count; ties go to the first', () => {
+  const c = make('vampire', 'fighter');
+  CH.addClassLevel(c, 'vampire', true); CH.addClassLevel(c, 'vampire', true); CH.addClassLevel(c, 'vampire', true);
+  assert.equal(CH.callingOf(c), 'steel', 'three Vampire levels do not outweigh one Fighter level');
+  CH.addClassLevel(c, 'mage', true);
+  assert.equal(CH.callingOf(c), 'steel', 'a tie stays with the job you took first');
+  c.pendingLevels = 1;
+  const r = CH.addClassLevel(c, 'mage');
+  assert.deepEqual(r.calling, { from: 'steel', to: 'arcane' }, 'the level-up says the calling changed');
+  assert.ok(r.newAbilities.includes('blood_bolt'), 'and the new form counts as learned');
+  assert.ok(!CH.knownAbilities(c).includes('rend_and_drink'), 'the old form is gone');
+  // job families group into callings: rogues and rangers together
+  const t = make('goblin', 'thief'); t.classes.ranger = 2; t.classes.fighter = 2; t.classes.goblin_kin = 1;
+  assert.equal(CH.callingOf(t), 'shadow');
+  assert.ok(CH.knownAbilities(t).includes('cheap_shot'));
+});
+
+test('job abilities a racial class grants keep their shape', () => {
+  const c = make('skeleton', 'mage');
+  c.classes = { mage: 2, skeleton: 3, skeleton_mage: 3 };
+  const k = CH.knownAbilities(c);
+  assert.ok(k.includes('touch_of_undeath') && k.includes('fear'), 'Skeleton Mage spells are the same for everyone');
+  assert.ok(k.includes('rune_bones') && k.includes('deathless_mind'), 'but the skeleton\'s own abilities follow the calling');
+});
+
+test('every active form works in battle for a character of its calling', () => {
+  const bad = [];
+  for (const [, calling, id, a] of FORMS) {
+    if (a.kind === 'passive') continue;
+    const c = make('human', CLS[calling]);
+    c.equip.main = calling === 'shadow' ? 'dagger_iron' : calling === 'steel' ? 'longsword_iron' : 'staff';
+    const u = unitFromChar(c, 'ally'), f = unitFromChar(make('human', 'fighter'), 'ally'), g = unitFromMonster('ogre', 'enemy', { lvl: 6 });
+    u.abilities.push(id); u.mp = u.sp = 99;
+    const b = new Battle({ grid: grid(), seed: 5, allies: [u, f], enemies: [g], inv: [] });
+    u.x = 4; u.z = 4; u.fx = 1; u.fz = 0; f.x = 4; f.z = 5; g.x = a.charge ? 7 : 5; g.z = 4; g.fx = -1; g.fz = 0;
+    f.hp = Math.round(f.maxHp / 2); u.hp = Math.round(u.maxHp / 2);
+    const tgt = a.target === 'self' ? u : a.target === 'ally' ? (a.range > 1 ? f : u) : g;
+    b.cur = u;
+    const why = b.canUse(u, id);
+    const snap = () => JSON.stringify([u.hp, f.hp, g.hp, u.statuses.map((s) => s.id), f.statuses.map((s) => s.id), g.statuses.map((s) => s.id), u.x, u.z]);
+    const s0 = snap();
+    let ok = false;
+    for (let i = 0; i < 6 && !ok; i++) { b.cur = u; u.acted = false; u.moved = false; u.cds = {}; b.act(u, id, tgt.x, tgt.z); ok = snap() !== s0; }
+    if (why || !ok) bad.push(`${id}: ${why || 'did nothing'}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('every passive form changes the character sheet', () => {
+  for (const [, calling, id, a] of FORMS) {
+    if (a.kind !== 'passive') continue;
+    const c = make('human', CLS[calling]);
+    c.learned.push(id);
+    const b = CH.passiveBreakdown(c).find((x) => x.id === id);
+    assert.ok(b && b.active && (b.diffs.length + b.resist.length > 0 || CH.passiveEffectText(b)), `${id} shows an effect`);
+  }
+  const plain = make('human', 'fighter'), spurs = make('human', 'fighter');
+  spurs.learned.push('bone_spurs');
+  assert.equal(CH.derived(spurs).counter - CH.derived(plain).counter, 0.1);
+});
+
+test('Empowered raises spell damage and healing', () => {
+  const c = make('vampire', 'cleric'); c.classes.vampire = 1;
+  const u = unitFromChar(c, 'ally'), g = unitFromMonster('ogre', 'enemy', { lvl: 6 });
+  const b = new Battle({ grid: grid(), seed: 5, allies: [u], enemies: [g], inv: [] });
+  const p0 = b.spellPower(u, ABILITIES.dark_mending);
+  b.applyStatus(u, u, 'empower', 1, 2, 0.25);
+  assert.ok(Math.abs(b.spellPower(u, ABILITIES.dark_mending) - p0 * 1.25) < 1e-9);
+  // a Blood Rite bite empowers the cleric
+  u.x = 4; u.z = 4; g.x = 5; g.z = 4; u.statuses = []; u.sp = u.mp = 99; b.cur = u;
+  b.act(u, 'blood_rite', g.x, g.z);
+  assert.ok(u.statuses.some((s) => s.id === 'empower'));
+});
+
+test('the AI values what an attack does for you', () => {
+  const c = make('vampire', 'cleric'); c.classes.vampire = 1;
+  const u = unitFromChar(c, 'ally', { controlled: false }), g = unitFromMonster('goblin', 'enemy', { lvl: 3 });
+  const b = new Battle({ grid: grid(), seed: 5, allies: [u], enemies: [g], inv: [] });
+  u.x = 4; u.z = 4; g.x = 5; g.z = 4; u.mp = u.sp = 99; b.cur = u; u.moved = false; u.acted = false;
+  b.runAI(u);
+  assert.ok(u.acted, 'the vampire cleric acts');
+});

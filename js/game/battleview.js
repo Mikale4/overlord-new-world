@@ -19,8 +19,8 @@ const COL = {
   base: null, move: C(0.22, 0.52, 1.0), path: C(1, 0.86, 0.4), dest: C(1, 0.95, 0.6), target: C(0.95, 0.25, 0.18),
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch']);
-const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle' };
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower']);
+const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle', empower: 'star' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };

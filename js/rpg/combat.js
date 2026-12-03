@@ -666,7 +666,7 @@ export class Battle {
     }
     if (ab.kind === 'heal') {
       if (ab.revive) return;
-      const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (u.s.heal || 0)) * this.rng.range(0.9, 1.1));
+      const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * this.rng.range(0.9, 1.1));
       const fx = this.healEffect(ab, t);
       if (fx === 'harm') {
         this.damage(t, amt, ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
@@ -820,7 +820,7 @@ export class Battle {
     u.x = fx; u.z = fz;
     try {
       if (ab.kind === 'heal') {
-        const amt = Math.round((ab.base || 0) + (ab.power || 0) * (u.s.heal || 0));
+        const amt = Math.round((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0));
         const fx = this.healEffect(ab, t);
         if (fx === 'none') return { heal: 0, notes: ['Negative energy cannot mend the living'] };
         if (fx === 'harm' && ab.energy === 'negative') return { heal: 0, harm: Math.round(amt * Math.max(0, t.resist?.negative ?? 1)), notes: ['Negative energy withers the living'] };
@@ -988,9 +988,10 @@ export class Battle {
   // The power a spell works with: healing power for heals and divine spells, nature power (Wisdom) for nature
   // spells, spell power (Intelligence) for arcane and necromantic ones and for monsters' magic.
   spellPower(u, ab) {
-    if (ab?.stat === 'heal' || ab?.school === 'divine') return u.s.heal;
-    if (ab?.school === 'nature') return u.s.natk ?? u.s.matk;
-    return u.s.matk;
+    const emp = 1 + (this.stat(u, 'empower')?.value || 0); // Empowered: blood offered up, a mana core overdriven
+    if (ab?.stat === 'heal' || ab?.school === 'divine') return u.s.heal * emp;
+    if (ab?.school === 'nature') return (u.s.natk ?? u.s.matk) * emp;
+    return u.s.matk * emp;
   }
   // What a status put on a foe is driven by, and what resists it: [power, resistance].
   // Spells: the caster's power in that tradition against magic defence. Weapon and body techniques: bodily

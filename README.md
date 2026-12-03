@@ -92,13 +92,33 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   living demon. Player demons, angels and automatons count as demons, angels and constructs, so holy ground,
   smites and negative energy treat them as they treat monsters of that kind. The battle AI knows which side of the
   grave each of its allies is on.
-- Overlord-style levels: a total level split between **racial** classes (28, e.g. Skeleton → Skeleton Mage → Elder Lich
+- Overlord-style levels: a total level split between **racial** classes (51, e.g. Skeleton → Skeleton Mage → Elder Lich
   → Overlord) and **job** classes (23: 8 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
   normal: every level up you choose which class gets the level.
-- 241 abilities (136 skills, passives and spells, plus the 105 racial class features). Spells of tiers 1–7 and 10
-  are gated by caster level. Every base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond, Unarmoured
-  Discipline). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
+- **Racial classes change with your jobs**, in two ways:
+  - *Your calling.* Your calling is the kind of job you have the most levels in. Racial levels don't count, and ties
+    go to the job you took first. The callings are Steel (warriors and monks), Shadow (rogues and rangers), Arcane,
+    Faith (priests) and Wild (druids). Each of the 20 abilities racial classes teach for themselves (Blood Drain,
+    Bone Carapace, Hellflame, Radiance, Overclock and the rest) has its own form for two to five callings, 81 forms
+    in all. A calling without a form keeps the original. A Vampire's Blood
+    Drain is Rend and Drink for a fighter, Jugular Bite for a thief, Blood Bolt for a mage, Blood Rite for a cleric
+    (the blood Empowers your prayers) and Bat Swarm for a druid. The form follows your build: put more levels into
+    another kind of job and your racial abilities change shape, and the level-up message says so. The character
+    sheet shows your calling and what it is made of, and every racial skill's window lists all five forms.
+  - *Branches.* Every racial line splits by job, the way Skeleton Warrior and Skeleton Mage always did. There are 23
+    new branch classes, each needing levels in a kind of job (any mix counts), for example:
+    - Vampire → Blood Knight (3 warrior-job levels), Blood Magus or Night Stalker;
+    - Goblin → Goblin Cutthroat or Goblin Hexer;
+    - Zombie → Grave Brute or Plague Priest;
+    - Angel → Dominion or Virtue;
+    - Automaton → Gunner Frame or Spellforge Frame.
+    Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
+    screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
+    teaches Brimstone Rain.
+- 346 abilities: 136 skills, passives and spells; 105 racial class features; 81 calling forms of racial abilities;
+  and 24 racial branch skills. Spells of tiers 1–7 and 10 are gated by caster level. Every base class starts with a
+  passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond, Unarmoured Discipline). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
   now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;

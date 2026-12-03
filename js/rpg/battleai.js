@@ -153,6 +153,7 @@ export const BattleAI = {
     if (sid === 'hidden') return d * 0.35 + inc * 0.4;
     if (sid === 'rage') return d * 0.5 * turns * busy - inc * 0.25 * turns;
     if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + src.lvl * 0.6) * turns * 0.8 * busy;
+    if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? d * (val || 0.2) * Math.min(turns, 3) * busy : 0;
     if (sid === 'guarded') return t !== src && t.hp < src.hp ? this.threatTo(t) * 0.6 : 0;
     return 2;
   },
@@ -310,6 +311,8 @@ export const BattleAI = {
         v *= clamp(1 + this.threat(u, t, ox, oz) / 80, 0.5, 2);
         s += v;
       }
+      // what an attack also does for you or your friends (an offered-up bite, a sermon that rallies)
+      if (s > 0 && ab.selfStatus) for (const t of ab.allies ? C.friends.filter((f) => cheb(f.x, f.z, u.x, u.z) <= (ab.aoe || 0)) : [u]) for (const [sid, ch, turns, val] of ab.selfStatus) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
       return s - this.resourceCost(u, ab);
     } finally { u.x = ox; u.z = oz; u.moved = om; }
   },

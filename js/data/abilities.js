@@ -7,6 +7,7 @@
 
 import { RACE_CLASS, rcId, modsText } from './raceclass.js';
 import { TRAITS } from '../rpg/traits.js';
+import { FORMS } from './callings.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -172,6 +173,31 @@ export const ABILITIES = {
   hellfire_burst: { name: 'Hellfire Burst', kind: 'spell', school: 'divine', tier: 3, mp: 14, cd: 3, target: 'self', aoe: 3, power: 0.7, base: 12, stat: 'heal', dtype: 'fire', status: [['burn', 0.3, 2]], desc: '3rd tier. Hellfire bursts from you: every enemy within 3 cells takes 12 + 70% of your Healing power as fire damage, with a 30% chance to be set Burning for 2 turns.' },
   summon_hellfire: { name: 'Summon Hellfire Spirits (3rd Tier)', kind: 'summon', school: 'divine', tier: 3, mp: 18, cd: 5, target: 'cell', range: 3, summon: { id: 'fire_spirit', n: 2, turns: 5 }, desc: '3rd tier. Two spirits of hellfire rise on free cells within 3 cells and fight for you for 5 turns.' },
   infernal_smite: { name: 'Infernal Smite', kind: 'melee', school: 'divine', sp: 6, mp: 4, cd: 2, range: 1, power: 1.4, dtype: 'fire', target: 'enemy', vs: { angel: 1.6 }, requires: { melee: true }, desc: 'Needs a melee weapon. A blow wreathed in hellfire at an adjacent enemy: 140% weapon damage as fire damage, ×1.6 against angels.' },
+  // --- Racial branches (classes.js): the signature skill of each job-gated racial class ---
+  knife_in_the_dark: { name: 'Knife in the Dark', kind: 'melee', school: 'martial', sp: 5, cd: 3, range: 1, power: 1.2, dtype: 'weapon', target: 'enemy', critBonus: 20, backBonus: 2, requires: { melee: true, edged: true }, desc: 'Goblin Cutthroat. Needs a blade or point. Strike an enemy who did not see you coming: 120% weapon damage with +20% critical chance, and from behind or from hiding an extra 100%.' },
+  hex_of_misfortune: { name: 'Hex of Misfortune', kind: 'debuff', school: 'divine', mp: 5, cd: 3, range: 5, target: 'cell', aoe: 1, status: [['blind', 0.5, 2], ['atk_down', 0.5, 2, 0.2]], desc: 'Goblin Hexer. Call the goblin gods\' bad luck down on a 3×3 area within 5 cells: each enemy there has a 50% chance to be Blinded and a 50% chance to deal 20% less damage, both for 2 turns.' },
+  blood_totem: { name: 'Blood Totem', kind: 'buff', school: 'nature', mp: 8, cd: 4, target: 'self', aoe: 2, allies: true, selfStatus: [['atk_up', 1, 3, 0.15], ['regen', 1, 3, 0.04]], desc: 'Orc Blood Shaman. Plant a totem painted in your own blood: you and every ally within 2 cells deal 15% more damage and regain 4% of max HP each turn, for 3 turns.' },
+  hamstring: { name: 'Hamstring', kind: 'melee', school: 'martial', sp: 5, cd: 2, range: 1, power: 0.9, dtype: 'weapon', target: 'enemy', status: [['slow', 0.75, 2], ['bleed', 0.5, 2, 3]], requires: { melee: true, edged: true }, desc: 'Orc Raider. Needs a blade or point. Cut the back of an adjacent enemy\'s legs: 90% weapon damage, a 75% chance to Slow them for 2 turns and a 50% chance they Bleed for 2 turns.' },
+  sink_beneath: { name: 'Sink Beneath', kind: 'buff', school: 'martial', sp: 5, cd: 4, target: 'self', selfStatus: [['hidden', 1, 2], ['regen', 1, 2, 0.04]], desc: 'Lizardman Marsh Stalker. Slip under the mud and wait: Hidden for 2 turns (your next attack is a sneak attack) while you regain 4% of max HP each turn.' },
+  champions_challenge: { name: "Champion's Challenge", kind: 'debuff', school: 'martial', sp: 5, cd: 3, range: 3, target: 'enemy', status: [['taunt', 0.85, 2]], selfStatus: [['def_up', 1, 2, 0.25]], desc: 'Lizardman Champion. Call out an enemy within 3 cells to single combat: an 85% chance they must attack you for 2 turns, and you gain +25% defence for 2 turns.' },
+  crimson_cleave: { name: 'Crimson Cleave', kind: 'melee', school: 'martial', sp: 7, cd: 2, range: 1, aoe: 1, power: 1.0, dtype: 'weapon', target: 'enemy', lifesteal: 0.3, requires: { melee: true }, desc: 'Blood Knight. Needs a melee weapon. A wide swing at an adjacent enemy that also hits every other enemy next to them: 100% weapon damage to each, and 30% of the damage dealt heals you.' },
+  blood_lance: { name: 'Blood Lance', kind: 'spell', school: 'arcane', mp: 8, cd: 2, range: 4, line: 4, power: 0.8, base: 10, stat: 'matk', dtype: 'pierce', target: 'cell', lifesteal: 0.2, desc: 'Blood Magus. A spear of hardened blood from you along a straight line 4 cells long: 10 + 80% of your Spell power as piercing damage to everyone on the line, allies included, and 20% of the damage dealt heals you.' },
+  nightfall: { name: 'Nightfall', kind: 'debuff', school: 'martial', mp: 6, cd: 4, target: 'self', aoe: 2, status: [['blind', 0.55, 2]], selfStatus: [['hidden', 1, 1]], desc: 'Night Stalker. Pull the dark in around you: each enemy within 2 cells has a 55% chance to be Blinded for 2 turns, and you are Hidden for 1 turn.' },
+  splintering_shot: { name: 'Splintering Shot', kind: 'ranged', school: 'martial', sp: 6, cd: 2, range: 'weapon', power: 1.1, dtype: 'pierce', target: 'enemy', status: [['bleed', 0.7, 3, 4]], requires: { weapon: ['bow'] }, desc: 'Skeleton Archer. Needs a bow. An arrow tipped with a sliver of your own bone that breaks apart in the wound: 110% weapon damage as piercing damage and a 70% chance they Bleed for 3 turns.' },
+  bone_ward: { name: 'Bone Ward', kind: 'buff', school: 'divine', mp: 6, cd: 3, range: 4, target: 'ally', status: [['shield', 1, 2, 'heal1'], ['def_up', 1, 2, 0.2]], desc: 'Skeleton Priest. Raise a cage of ribs around an ally within 4 cells, or yourself: a barrier that soaks up 10 + 150% of your Healing power in damage, and +20% defence, for 2 turns.' },
+  corpse_slam: { name: 'Corpse Slam', kind: 'melee', school: 'martial', sp: 7, cd: 3, range: 1, power: 1.5, dtype: 'blunt', target: 'enemy', push: 2, status: [['stun', 0.3, 1]], desc: 'Grave Brute. Throw your whole dead weight into an adjacent enemy: 150% damage (blunt), knocking them back 2 cells, with a 30% chance to Stun them for 1 turn.' },
+  plague_sermon: { name: 'Plague Sermon', kind: 'debuff', school: 'divine', mp: 8, cd: 3, target: 'self', aoe: 2, status: [['poison', 0.7, 3, 4], ['atk_down', 0.4, 2, 0.15]], desc: 'Plague Priest. Preach sickness: each enemy within 2 cells has a 70% chance to be Poisoned for 3 turns and a 40% chance to deal 15% less damage for 2 turns.' },
+  hellfire_cleave: { name: 'Hellfire Cleave', kind: 'melee', school: 'martial', sp: 7, cd: 2, range: 1, aoe: 1, power: 1.0, dtype: 'fire', target: 'enemy', status: [['burn', 0.4, 2, 4]], requires: { melee: true }, desc: 'Hellknight. Needs a melee weapon. A burning sweep at an adjacent enemy that also hits every other enemy next to them: 100% weapon damage as fire damage to each, with a 40% chance to set them Burning for 2 turns.' },
+  pact_of_ash: { name: 'Pact of Ash', kind: 'debuff', school: 'divine', mp: 6, cd: 3, range: 5, target: 'enemy', status: [['def_down', 0.7, 3, 0.25], ['mark', 0.5, 2]], desc: 'Profaner. Sign an enemy within 5 cells over to the pit: a 70% chance to lower their defence by 25% for 3 turns and a 50% chance to Mark them (they take 20% more damage) for 2 turns.' },
+  judgement_blade: { name: 'Blade of Judgement', kind: 'melee', school: 'divine', sp: 4, mp: 3, cd: 2, range: 1, power: 1.3, dtype: 'holy', target: 'enemy', vs: { undead: 1.4, demon: 1.4 }, status: [['stun', 0.3, 1]], requires: { melee: true }, desc: 'Dominion. Needs a melee weapon. Heaven\'s sentence on an adjacent enemy: 130% weapon damage as holy damage, ×1.4 against undead and demons, with a 30% chance to Stun them for 1 turn.' },
+  virtue_light: { name: 'Light of Virtue', kind: 'heal', school: 'divine', mp: 9, cd: 3, target: 'self', aoe: 2, allies: true, power: 0.6, base: 10, stat: 'heal', desc: 'Virtue. Shine on your friends: you and every ally within 2 cells regain 10 + 60% of your Healing power. It is positive energy, so it burns undead friends instead.' },
+  mantis_strike: { name: 'Mantis Strike', kind: 'melee', school: 'martial', sp: 6, cd: 2, range: 1, power: 0.7, hits: 2, dtype: 'slash', target: 'enemy', critBonus: 10, desc: 'Mantis Stalker. Two scything blows at an adjacent enemy: 70% damage (slashing) each, with +10% critical chance.' },
+  call_the_swarm: { name: 'Call the Swarm', kind: 'spell', school: 'nature', mp: 8, cd: 3, range: 5, target: 'cell', aoe: 1, power: 0.45, base: 7, stat: 'matk', dtype: 'pierce', status: [['blind', 0.4, 1], ['slow', 0.4, 2]], desc: 'Swarm Speaker. Call a cloud of biting insects down on a 3×3 area within 5 cells: everyone caught takes 7 + 45% of your Nature power as piercing damage, with a 40% chance to be Blinded for 1 turn and a 40% chance to be Slowed for 2 turns.' },
+  stolen_identity: { name: 'Stolen Identity', kind: 'buff', school: 'martial', sp: 6, cd: 5, target: 'self', selfStatus: [['hidden', 1, 2], ['acc_up', 1, 2, 15]], desc: 'Face Thief. Become someone they trust: Hidden for 2 turns (your next attack is a sneak attack), with +15 accuracy.' },
+  mirror_image: { name: 'Mirror Image', kind: 'buff', school: 'arcane', mp: 7, cd: 4, target: 'self', selfStatus: [['eva_up', 1, 3, 35], ['mdef_up', 1, 3, 0.2]], desc: 'Mirror Magus. Copies of yourself flicker all around you: +35 evasion and +20% magic defence for 3 turns.' },
+  deadeye_protocol: { name: 'Deadeye Protocol', kind: 'buff', school: 'martial', sp: 6, cd: 4, target: 'self', selfStatus: [['acc_up', 1, 2, 30], ['atk_up', 1, 2, 0.15]], desc: 'Gunner Frame. Lock every lens on the target: +30 accuracy and +15% damage for 2 turns.' },
+  arc_discharge: { name: 'Arc Discharge', kind: 'spell', school: 'arcane', mp: 7, cd: 2, target: 'self', aoe: 1, power: 0.8, base: 10, stat: 'matk', dtype: 'lightning', status: [['stun', 0.25, 1]], desc: 'Spellforge Frame. Dump your stored charge into everything next to you: every adjacent enemy takes 10 + 80% of your Spell power as lightning damage, with a 25% chance to be Stunned for 1 turn.' },
+  brimstone_rain: { name: 'Brimstone Rain', kind: 'spell', school: 'arcane', mp: 14, cd: 3, range: 6, target: 'cell', aoe: 1, power: 0.9, base: 16, stat: 'matk', dtype: 'fire', status: [['burn', 0.5, 2, 5]], desc: 'Arch Devil. Burning stone falls on a 3×3 area within 6 cells: everyone caught takes 16 + 90% of your Spell power as fire damage, with a 50% chance to be Burning for 2 turns.' },
 };
 
 // Racial class features (data/raceclass.js): one passive per race and class family.
@@ -179,13 +205,17 @@ for (const [race, fams] of Object.entries(RACE_CLASS)) for (const [fam, f] of Ob
   ABILITIES[rcId(race, fam)] = { name: f.name, kind: 'passive', school: 'racial', race, family: fam, mods: f.mods, desc: `${f.flavour} ${modsText(f.mods, TRAITS)}` };
 }
 
+// Racial abilities in the shape of your calling (data/callings.js): the form a racial class's ability takes
+// when most of your job levels are in one kind of job.
+for (const [base, calling, id, a] of FORMS) ABILITIES[id] = { ...a, formOf: base, calling };
+
 // Battle statuses (combat.js applies them; the names and help text live here so the UI and skill text agree).
 export const STATUS_NAMES = {
   stun: 'Stunned', sleep: 'Asleep', charm: 'Charmed', fear: 'Afraid', root: 'Rooted', slow: 'Slowed', haste: 'Hasted', poison: 'Poisoned', burn: 'Burning',
   bleed: 'Bleeding', regen: 'Regenerating', blind: 'Blinded', atk_up: 'Attack up', atk_down: 'Attack down', def_up: 'Defence up', def_down: 'Defence down',
   mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
   guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness',
-  wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch',
+  wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered',
 };
 export const STATUS_HELP = {
   stun: 'loses their next turn', sleep: 'skips turns until damaged', charm: 'loses their turns until damaged', frozen: 'loses a turn', fear: 'runs away and deals 20% less damage',
@@ -193,6 +223,7 @@ export const STATUS_HELP = {
   bleed: 'takes damage each turn', regen: 'recovers HP each turn', blind: '−30 accuracy', mark: 'takes 20% more damage', taunt: 'must attack whoever taunted them',
   hidden: 'cannot be targeted from range; next attack is a sneak attack', guarded: 'attacks on them hit the guardian', fortress: 'takes half damage', bless: '+10 accuracy, +10% damage',
   rage: '+50% damage, −25% defence, fearless', flameblade: 'weapon hits add fire damage', shield: 'a barrier absorbs damage', wet: 'lightning hurts more, frost freezes, fire is dulled',
+  empower: 'Spell, Nature and Healing power raised',
 };
 
 export function abilityName(id) { return ABILITIES[id]?.name || id; }
@@ -210,6 +241,7 @@ function statusTxt(sid, val) {
   if (sid === 'eva_up') return `+${val} evasion`;
   if (sid === 'acc_up') return `+${val} accuracy`;
   if (sid === 'regen') return `regain ${pct(val || 0.05)} HP per turn`;
+  if (sid === 'empower') return `+${pct(val || 0.2)} Spell, Nature and Healing power`;
   if (sid === 'shield') return 'barrier';
   return STATUS_NAMES[sid] || sid;
 }

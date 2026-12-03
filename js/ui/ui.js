@@ -715,11 +715,21 @@ export class UI {
     const rows = CH.itemStats(it);
     return rows.length ? `<div class="istats">${rows.map((r) => `<div class="${r.wide ? 'wide' : ''}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join('')}</div>` : '';
   }
+  // The item beside the one worn in the slot it would go to: each stat with ▲ (this one is better) or ▼ (worse).
+  itemCompareHTML(c, it) {
+    const slot = CH.slotFor(it, c), worn = ITEMS[c.equip[slot]];
+    if (!worn) return `${this.itemStatsHTML(it)}<p class="muted">${esc(c.name)} has nothing in the ${esc((CH.SLOT_NAMES[slot] || slot).toLowerCase())} slot now.</p>`;
+    const rows = CH.compareItems(it, worn);
+    const mark = (x) => (x === 1 ? ' ▲' : x === -1 ? ' ▼' : '');
+    const cls = (x) => (x === 1 ? 'up' : x === -1 ? 'down' : '');
+    return `<p class="cmp-cap">Compared with <b style="color:${RARITY_COLOR[worn.rarity || 'common']}">${esc(worn.name)}</b>, which ${esc(c.name)} has on now. <span class="up">▲ better</span> · <span class="down">▼ worse</span></p>
+      <table class="icmp"><tr><th></th><th>This</th><th>Worn</th></tr>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="${cls(r.cmp)}">${esc(r.value)}${mark(r.cmp)}</td><td>${esc(r.was)}</td></tr>`).join('')}</table>`;
+  }
   // What equipping it (or, when worn, taking it off) does to the character's sheet, before → after.
   equipPreviewHTML(c, id, slot) {
     const pv = CH.equipPreview(c, slot ? null : id, slot);
     const rep = pv.replaced.map((x) => ITEMS[x]?.name).filter(Boolean);
-    const head = slot ? `If ${esc(c.name)} takes it off` : `If ${esc(c.name)} equips it${rep.length ? ` <small>(instead of ${esc(rep.join(' and '))})</small>` : ''}`;
+    const head = slot ? `${esc(c.name)}'s stats if taken off` : `${esc(c.name)}'s stats if equipped${rep.length ? ` <small>(in place of ${esc(rep.join(' and '))})</small>` : ''}`;
     const rows = pv.diffs.map((x) => `<div><span>${esc(x.label)}</span><b>${esc(x.from)} → <i class="${x.better > 0 ? 'up' : x.better < 0 ? 'down' : ''}">${esc(x.to)}</i></b></div>`).join('');
     const pas = [...pv.passivesOn.map((n) => `<p class="up">Switches on: ${esc(n)}</p>`), ...pv.passivesOff.map((n) => `<p class="down">Switches off: ${esc(n)}</p>`)].join('');
     return `<h4 class="ipv-h">${head}</h4>${rows ? `<div class="idiff">${rows}</div>` : '<p class="muted">No change to the character sheet.</p>'}${pas}`;
@@ -739,9 +749,9 @@ export class UI {
     }
     const other = eq ? '' : this.itemDesc(it);
     const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
-      ${this.itemStatsHTML(it)}${other ? `<p>${esc(other)}</p>` : ''}${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
+      ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}${other ? `<p>${esc(other)}</p>` : ''}${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
       ${it.wc === 'cloth' ? '<p class="muted">Cloth does not count as armour for Unarmoured Discipline.</p>' : ''}
-      ${it.weapon ? '<p class="muted">A weapon\'s critical chance and accuracy add to the wielder\'s own. The totals are below.</p>' : ''}
+      ${it.weapon ? `<p class="muted">These are the weapon's own numbers; they add to ${esc(c.name)}'s attributes and training. What ${esc(c.name)} would actually have is below.</p>` : ''}
       ${prob ? `<p class="warn">${esc(prob)}</p>` : ''}${warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${eq ? this.equipPreviewHTML(c, id, slot) : ''}
       <p class="muted">Value ${fmtCoins(it.value)} · Weight ${it.weight || 0}</p>

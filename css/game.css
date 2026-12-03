@@ -199,6 +199,16 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .idiff .down, .modal p.down { color: #ff9a7a; }
 .modal p.up, .modal p.down { margin: 3px 0; font-size: 13px; }
 .ipv-h { margin-top: 12px; }
+/* this item beside the one worn in its slot */
+.cmp-cap { font-size: 13px; color: var(--muted); margin: 6px 0 4px; }
+.cmp-cap .up, .icmp .up { color: var(--green); }
+.cmp-cap .down, .icmp .down { color: #ff9a7a; }
+.icmp { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 6px; }
+.icmp th { font: 600 11px var(--ui); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; text-align: right; padding: 2px 4px; }
+.icmp td { padding: 4px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: right; vertical-align: top; }
+.icmp td:first-child { text-align: left; color: var(--muted); }
+.icmp td:nth-child(2) { font-weight: 600; }
+.icmp td:nth-child(3) { color: #c8bfae; }
 .ipv-h small { font-family: var(--ui); font-size: 12px; color: var(--muted); }
 button.skillchip { font: inherit; font-size: 12px; color: var(--text); cursor: pointer; pointer-events: auto; align-items: center; }
 button.skillchip .ic { width: 13px; height: 13px; color: var(--gold); }

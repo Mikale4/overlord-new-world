@@ -75,3 +75,24 @@ test('the sheet diff reads a resistance as a change, not a weakness', () => {
   assert.deepEqual([r.label, r.from, r.to], ['Mind-affecting magic', 'normal', 'immune']);
   assert.ok(r.better > 0);
 });
+
+test('an item beside the one worn in its slot: which stats are better and which worse', () => {
+  const by = (a, b) => Object.fromEntries(CH.compareItems(ITEMS[a], ITEMS[b]).map((r) => [r.label, r]));
+  const d = by('dagger_crude', 'club');
+  assert.deepEqual([d['Critical chance'].value, d['Critical chance'].was, d['Critical chance'].cmp], ['+10%', '+0%', 1]);
+  assert.equal(d['Critical damage'].cmp, 1);
+  assert.equal(d.Damage.cmp, -1, 'a crude dagger hits softer than a club');
+  assert.equal(d.Hands.cmp, 0);
+  assert.equal(d.Type.cmp, null, 'a different weapon type is a trade-off, not better or worse');
+  assert.equal(by('chainmail_iron', 'leather_armor').Defence.cmp, 1);
+  assert.equal(by('chainmail_iron', 'leather_armor').Armour.cmp, null, 'heavier armour is judged by the character preview');
+  // a penalty counts against: the tower shield's evasion is worse than the wooden shield's bonus
+  assert.equal(by('tower_shield', 'wooden_shield').Evasion.cmp, -1);
+  // a stat only the worn item has is listed, and losing it is worse (or better, for a penalty)
+  const r = by('ring_mental', 'charm_luck');
+  assert.equal(r['Mind magic'].cmp, 1);
+  assert.deepEqual([r['Critical chance'].value, r['Critical chance'].was, r['Critical chance'].cmp], ['—', '+3%', -1]);
+  assert.equal(by('wooden_shield', 'tower_shield').Evasion.cmp, 1, 'and the other way round');
+  // the same item is the same in every stat
+  assert.ok(CH.compareItems(ITEMS.dagger_iron, ITEMS.dagger_iron).every((x) => x.cmp === 0));
+});

@@ -514,36 +514,51 @@ const WC_TEXT = { cloth: 'Cloth', light: 'Light', medium: 'Medium', heavy: 'Heav
 const TRAINING = { simple: 'Simple', martial: 'Martial', monk: 'Monk' };
 const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0');
 export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v === 1 ? 'normal' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% (weak)`);
+// Each row: label, value as shown, and n, a number where more is better (none for a trade-off such as range,
+// hands or armour weight, which the before -> after preview judges for the actual character).
 export function itemStats(it) {
-  const out = [], row = (label, value, wide) => out.push({ label, value: String(value), wide: !!wide });
+  const out = [], row = (label, value, n, wide) => out.push({ label, value: String(value), n, wide: !!wide });
   if (!it) return out;
   const W = it.weapon;
   if (W) {
-    if (W.unarmed) row('Damage', `+${it.dmg[0]}–${it.dmg[1]} to bare fists`, true);
-    else row('Damage', `${it.dmg[0]}–${it.dmg[1]} ${W.dtype}`);
-    row('Critical chance', `+${W.crit || 0}%`);
-    row('Critical damage', `×${W.critMult || 1.5}`);
-    row('Accuracy', signed(W.acc || 0));
+    if (W.unarmed) row('Damage', `+${it.dmg[0]}–${it.dmg[1]} to bare fists`, undefined, true); // added to fists: not comparable with a blade's
+    else row('Damage', `${it.dmg[0]}–${it.dmg[1]} ${W.dtype}`, (it.dmg[0] + it.dmg[1]) / 2);
+    row('Critical chance', `+${W.crit || 0}%`, W.crit || 0);
+    row('Critical damage', `×${W.critMult || 1.5}`, W.critMult || 1.5);
+    row('Accuracy', signed(W.acc || 0), W.acc || 0);
     row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
     row('Hands', W.two ? 'Two' : 'One');
     row('Training', TRAINING[W.cls] || W.cls);
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
-    row('Damage uses', W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', true);
+    row('Damage uses', W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);
   }
-  if (it.def) row('Defence', signed(it.def));
-  if (it.mdef) row('Magic defence', signed(it.mdef));
-  if (it.eva) row('Evasion', signed(it.eva));
-  if (it.acc) row('Accuracy', signed(it.acc));
-  if (it.crit) row('Critical chance', `+${it.crit}%`);
+  if (it.def) row('Defence', signed(it.def), it.def);
+  if (it.mdef) row('Magic defence', signed(it.mdef), it.mdef);
+  if (it.eva) row('Evasion', signed(it.eva), it.eva);
+  if (it.acc) row('Accuracy', signed(it.acc), it.acc);
+  if (it.crit) row('Critical chance', `+${it.crit}%`, it.crit);
   if (it.wc) row('Armour', WC_TEXT[it.wc] || it.wc);
-  if (it.matk) row('Spell power', signed(it.matk));
-  if (it.heal) row('Healing power', signed(it.heal));
-  if (it.mp) row('Max MP', signed(it.mp));
-  if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`);
-  for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v));
-  for (const [k, v] of Object.entries(it.resist || {})) row(k === 'mental' ? 'Mind magic' : `${k[0].toUpperCase() + k.slice(1)} damage`, k === 'mental' && v === 0 ? 'immune (charm, fear, sleep)' : resistText(v), true);
-  if (it.disguise) row('Disguise', `${Math.round(it.disguise * 100)}%`);
+  if (it.matk) row('Spell power', signed(it.matk), it.matk);
+  if (it.heal) row('Healing power', signed(it.heal), it.heal);
+  if (it.mp) row('Max MP', signed(it.mp), it.mp);
+  if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`, it.hpPct);
+  for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);
+  for (const [k, v] of Object.entries(it.resist || {})) row(k === 'mental' ? 'Mind magic' : `${k[0].toUpperCase() + k.slice(1)} damage`, k === 'mental' && v === 0 ? 'immune (charm, fear, sleep)' : resistText(v), 1 - v, true);
+  if (it.disguise) row('Disguise', `${Math.round(it.disguise * 100)}%`, it.disguise);
   if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);
+  return out;
+}
+// An item's stats against the one worn in the slot it would go to, row by row: cmp 1 if this item is better
+// in that stat, -1 if worse, 0 if the same, null if it is a trade-off. Stats only the worn item has come last
+// (losing a bonus is worse; losing a penalty, like a tower shield's evasion, is better).
+export function compareItems(it, worn) {
+  const a = itemStats(it), b = itemStats(worn), bm = new Map(b.map((r) => [r.label, r]));
+  const cmp = (x, y) => (x === undefined || y === undefined ? null : Math.sign(Math.round((x - y) * 1000)));
+  const out = a.map((r) => {
+    const o = bm.get(r.label);
+    return { ...r, was: o ? o.value : '—', cmp: o ? (r.n === undefined && o.n === undefined ? (r.value === o.value ? 0 : null) : cmp(r.n, o.n)) : cmp(r.n, 0) };
+  });
+  for (const o of b) if (!a.some((r) => r.label === o.label)) out.push({ label: o.label, value: '—', n: undefined, was: o.value, wide: o.wide, cmp: o.n === undefined ? null : cmp(0, o.n) });
   return out;
 }
 

@@ -149,7 +149,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 210 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
 - Item windows list every stat an item has: for weapons that includes critical chance and damage, accuracy, range,
-  hands, training and which attribute drives damage. They also show what equipping it would change on the character's
+  hands, training and which attribute drives damage. Beside each stat is the item worn in that slot, with ▲ where the new
+  item is better and ▼ where it is worse. They also show what equipping it would change on the character's
   sheet (before → after), including the item it replaces, a shield a two-handed weapon puts away, and passives it
   switches on or off. Tapping a worn item shows the same window with Take off. A test fails if an item ever gets a
   stat these windows don't show.

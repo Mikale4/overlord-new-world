@@ -249,7 +249,8 @@ export function quote(S, id, o, w) {
   const M = METHODS[id];
   const st = status(S, id, w);
   const q = { coin: 0, items: [], mp: 0, hpPct: 0, xp: 0, karma: 0, hours: 0, days: 0, upkeep: 0, notes: [], problems: [], ...M.quote(S, o) };
-  q.problems = [...st.why, ...(q.problems || [])];
+  const own = q.problems || [];
+  q.problems = [...st.why];
   const opts = st.opts;
   if (!o.lvl || o.lvl < 1 || o.lvl > opts.maxLevel) q.problems.push(`Level must be 1–${opts.maxLevel}`);
   if (!opts.types.includes(o.type)) q.problems.push(`This method cannot make a ${NPC_TYPES[o.type]?.name || o.type}`);
@@ -265,6 +266,7 @@ export function quote(S, id, o, w) {
   const cap = capacity(S);
   if (id !== 'guild' && cap.used >= cap.max) q.problems.push(`You can keep only ${cap.max} creation${cap.max === 1 ? '' : 's'} at your level and holdings (more with levels, a home and a guild)`);
   if (!o.name || !o.name.trim()) q.problems.push('Give them a name');
+  q.problems.push(...own);
   return q;
 }
 

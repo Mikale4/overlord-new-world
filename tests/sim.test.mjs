@@ -126,13 +126,15 @@ test('property, guild founding and a custom guild NPC', () => {
   g.S.rank = 'iron';
   assert.equal(g.foundGuild('Lanterns of Tob'), null);
   assert.equal(g.S.guild.name, 'Lanterns of Tob');
-  assert.equal(g.createGuildNPC({ name: 'Sable', race: 'dark_elf', sex: 'f', cls: 'ranger', lvl: 5, karma: 200, personality: 'quiet', bio: 'Made by you.' }), null);
+  assert.equal(g.createNPC('guild', { name: 'Sable', race: 'dark_elf', sex: 'f', cls: 'ranger', lvl: 5, type: 'guard', personality: 'quiet', bio: 'Made by you.' }).err, null);
   const id = g.S.guild.members[0];
   assert.equal(CH.totalLevel(g.S.companions[id]), 5);
   assert.equal(g.S.npcs[id].home, 'er_forsale_b');
-  assert.equal(g.recruit(g.S.npcs[id], 0), null);
-  assert.ok(g.S.party.includes(id));
-  assert.match(g.createGuildNPC({ name: 'Too Big', race: 'human', cls: 'fighter', lvl: 40 }), /Level must be/);
+  assert.equal(g.S.made[id].job, 'guard', 'guards the guild base');
+  assert.ok(!g.S.party.includes(id));
+  assert.equal(g.setJob(id, 'fighter'), null);
+  assert.ok(g.S.party.includes(id), 'and joins the party when told to fight');
+  assert.match(g.createNPC('guild', { name: 'Too Big', race: 'human', cls: 'fighter', type: 'fighter', lvl: 40 }).err, /Level must be/);
 });
 
 test('save and load round-trip', () => {

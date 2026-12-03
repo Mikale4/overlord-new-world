@@ -964,8 +964,12 @@ export class BattleView {
       if (this.fcAnchor && W > 720) {
         v.copy(this.fcAnchor); v.y += 1.2; v.project(cam);
         const x = Math.min(W - 250, Math.max(10, (v.x * 0.5 + 0.5) * W + 30)), y = Math.min(H - 220, Math.max(60, (-v.y * 0.5 + 0.5) * H - 40));
-        this.fc.style.transform = `translate(${x}px, ${y}px)`; this.fc.classList.remove('docked');
-      } else { this.fc.style.transform = ''; this.fc.classList.add('docked'); }
+        this.fc.style.transform = `translate(${x}px, ${y}px)`; this.fc.classList.remove('docked'); this.fc.style.bottom = '';
+      } else {
+        this.fc.style.transform = ''; this.fc.classList.add('docked');
+        const bar = this.main.querySelector('.bt-bar');
+        this.fc.style.bottom = bar ? Math.round(H - bar.getBoundingClientRect().top + 8) + 'px' : '';
+      }
     }
     for (const f of [...this.floaters]) {
       f.t += dt;

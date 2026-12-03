@@ -15,6 +15,10 @@ import { upcoming } from '../sim/director.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
 import { fmtDate, fmtClock, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
+import { startingKit, RACE_KITS } from '../data/kits.js';
+import { lookForChar } from '../game/entities.js';
+import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
+import { icon } from './icons.js';
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
@@ -145,6 +149,15 @@ export class UI {
     const st = this.cs, L = RACE_LOOK[st.race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
     st.look = { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), pants: r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), beard: st.sex === 'm' && st.race === 'dwarf' ? true : undefined };
   }
+  // The equipment a race + class combination starts with, for the creation screens.
+  kitHTML(race, cls) {
+    const k = startingKit(race, cls);
+    const SL = { main: 'Weapon', off: 'Off-hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Trinket', acc2: 'Trinket' };
+    return `<div class="kit"><b>Starting kit</b> <span class="muted">(${esc(RACES[race].name)} ${esc(CLASSES[cls].name)})</span>
+      <div class="kitgrid">${Object.entries(k.equip).map(([s, id]) => `<span class="chip eq"><small>${SL[s] || s}</small> ${esc(ITEMS[id].name)}</span>`).join('')}
+      ${k.items.map(([id, n]) => `<span class="chip">${esc(ITEMS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}<span class="chip coin">${fmtCoins(k.coin)}</span></div>
+      <p class="muted">${k.notes.map(esc).join(' ')}</p></div>`;
+  }
   attrPool() { const r = RACES[this.cs.race]; return CH.ATTR_POINTS + (r.freePoints || 0); }
   attrSpent() { return CH.ATTRS.reduce((s, a) => s + (this.cs.attrs[a] - CH.ATTR_BASE), 0); }
   renderCreate() {
@@ -163,11 +176,15 @@ export class UI {
       <p><b>Attributes:</b> ${Object.entries(race.attr).map(([a, v]) => `${CH.ATTR_NAMES[a]} ${v > 0 ? '+' : ''}${v}`).join(', ') || 'none'}</p>
       ${Object.keys(race.resist || {}).length ? `<p><b>Resistances:</b> ${Object.entries(race.resist).map(([k, v]) => `${k} ${v < 0 ? 'heals' : v === 0 ? 'immune' : v < 1 ? 'resist' : 'weak'}`).join(', ')}</p>` : ''}
       ${(race.immune || []).length ? `<p><b>Immune:</b> ${race.immune.join(', ')}</p>` : ''}
-      <p class="warn">${esc(acc)}</p></div>`;
+      <p class="warn">${esc(acc)}</p>
+      <p><b>Racial gear:</b> ${esc(RACE_KITS[st.race]?.note || '')} <span class="muted">Starting purse: ${fmtCoins(startingKit(st.race, st.cls).coin)}.</span></p></div>`;
     if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
       <div class="info"><h3>${esc(cls.name)}</h3><p>${esc(cls.desc || '')}</p>
       <p><b>Armour:</b> ${cls.armor} · <b>Weapons:</b> ${cls.weapons}${cls.caster ? ` · <b>Magic:</b> ${cls.caster}` : ''} · <b>HP/level:</b> ${cls.hp}</p>
-      <p><b>Starts with:</b> ${(cls.grants?.[1] || []).map((a) => ABILITIES[a]?.name).filter(Boolean).join(', ') || '—'}</p>
+      ${CLASS_STYLE[st.cls] ? `<div class="style-box"><div class="role">${icon('target')} ${esc(CLASS_STYLE[st.cls].role)}</div><p>${esc(CLASS_STYLE[st.cls].style)}</p>
+        <div class="traitlist">${(CLASS_TRAITS[st.cls] || []).map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div></div>` : ''}
+      <p><b>Starting skills:</b> ${(cls.grants?.[1] || []).map((a) => `<span class="chip" title="${esc(ABILITIES[a]?.desc || '')}">${esc(ABILITIES[a]?.name || a)}</span>`).join(' ') || '—'}</p>
+      ${this.kitHTML(st.race, st.cls)}
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
     if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
       <table class="attrs">${CH.ATTRS.map((a) => { const m = race.attr[a] || 0; const v = st.attrs[a] + m; return `<tr><td>${CH.ATTR_NAMES[a]}</td><td><button class="sbtn" data-dec="${a}">−</button></td><td class="num">${st.attrs[a]}${m ? `<small>${m > 0 ? '+' : ''}${m}</small>` : ''} = <b>${v}</b></td><td><button class="sbtn" data-inc="${a}">+</button></td><td class="muted">mod ${CH.mod(v) >= 0 ? '+' : ''}${CH.mod(v)}</td></tr>`; }).join('')}</table>
@@ -179,7 +196,7 @@ export class UI {
       <div class="lookrow"><span>Clothes</span>${SHIRTS.map((c) => `<button class="sw ${st.look.shirt === c ? 'on' : ''}" style="background:${hex(c)}" data-shirt="${c}"></button>`).join('')}</div>
       ${st.sex === 'm' && !L.noHair ? `<div class="lookrow"><span>Beard</span><button class="sbtn ${st.look.beard ? 'on' : ''}" data-beard="1">${st.look.beard ? 'Yes' : 'No'}</button></div>` : ''}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
-    if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>`;
+    if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
     sc.innerHTML = `<div class="create-panel">
       <div class="steps">${steps.map((s, i) => `<button class="step ${i === st.step ? 'on' : ''}" data-step="${i}">${i + 1}. ${s}</button>`).join('')}</div>
       <div class="create-body">${body}</div>
@@ -209,7 +226,7 @@ export class UI {
       this.setScreen(null);
       this.g.newGame({ name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin });
     });
-    this.g.setPreview({ ...st.look, race: st.race, sex: st.sex, armor: 'cloth' });
+    this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
   }
 
   // ------------------------------------------------------------------ HUD
@@ -447,6 +464,7 @@ export class UI {
     ab.innerHTML = `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id)).join('') || '<p class="muted">None yet.</p>'}</div>
       <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id)).join('') || '<p class="muted">None.</p>'}</div>
       <h3>Classes</h3><div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
+      ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
       <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>
       <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
       <h3>Crafts &amp; skills</h3><p>${Object.entries(CH.SKILLS).map(([k, n]) => `${n} ${Math.floor(c.skills[k] || 0)}`).join(' · ')}</p>

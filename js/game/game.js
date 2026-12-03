@@ -1,5 +1,6 @@
 // The game: owns the state, the world, the clock and the simulation, and connects them to the
 // renderer, entities, battles and UI.
+import { startingKit } from '../data/kits.js';
 import { World } from '../world/world.js';
 import { Renderer, THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, disposeModel } from '../render/models.js';
@@ -47,16 +48,6 @@ const store = {
 };
 
 const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [262, 214, 50], katze: [790, 878, 50], cemetery: [660, 680, 40] };
-const STARTER = {
-  fighter: { main: 'longsword_crude', body: 'leather_armor', off: 'wooden_shield' },
-  warrior: { main: 'battleaxe_crude', body: 'hide_armor' },
-  ranger: { main: 'shortbow', body: 'leather_armor' },
-  thief: { main: 'dagger_iron', body: 'leather_armor' },
-  cleric: { main: 'mace_crude', body: 'vestments' },
-  mage: { main: 'staff_oak', body: 'robe' },
-  monk: { main: null, body: 'gi' },
-  druid: { main: 'staff', body: 'hide_armor' },
-};
 
 export class Game {
   constructor(canvas) {
@@ -92,6 +83,7 @@ export class Game {
     requestAnimationFrame(loop);
   }
   update(dt) {
+    this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
     else if (this.mode === 'battle') { this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') this.updateExplore(dt);
@@ -147,16 +139,15 @@ export class Game {
     const race = RACES[cfg.race];
     const player = CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '' });
     const inv = [];
-    const st = STARTER[cfg.cls] || {};
-    for (const [slot, id] of Object.entries(st)) if (id && ITEMS[id]) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
-    CH.invAdd(inv, 'bread', 3); CH.invAdd(inv, 'potion_minor', 1);
-    if (cfg.cls === 'thief') CH.invAdd(inv, 'lockpick', 3);
+    const kit = startingKit(cfg.race, cfg.cls);
+    for (const [slot, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
+    for (const [id, n] of kit.items) CH.invAdd(inv, id, n);
     if (race.acceptance === 'hostile' || race.acceptance === 'shunned') CH.invAdd(inv, 'hood_mask', 1);
     CH.restore(player);
     const plan = this.world.plan;
     const S = {
       v: 1, created: Date.now(), seed: 4127, t: START_TIME, settings: this.settings,
-      player, companions: {}, party: [], hires: {}, inv, coin: 120 + (cfg.race === 'human' ? 30 : 0),
+      player, companions: {}, party: [], hires: {}, inv, coin: kit.coin,
       pos: null, origin: cfg.origin, flags: {}, npcs: buildRoster(plan), factions: SOC.initFactions(), bounty: {},
       nations: SOC.initNations(), relations: SOC.initRelations(), markets: SOC.initMarkets(), teams: SOC.initTeams(),
       board: [], quests: [], questsDone: [], takenLog: [], rank: 'none', rankPts: 0, rumors: [], heard: {}, chronicle: [], journal: [],

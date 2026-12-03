@@ -201,8 +201,9 @@ export class Entities {
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
         const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;
-        const x = P.x + Math.sin(a) * 2, z = P.z + Math.cos(a) * 2;
-        const y = this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y;
+        const W = c.waitAt;
+        const x = W ? W.x : P.x + Math.sin(a) * 2, z = W ? W.z : P.z + Math.cos(a) * 2;
+        const y = W ? W.y : this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y;
         e = this.makeEnt('comp', modelForChar(c), x, y, z, { compId: id, speed: 4.4, talkable: !c.beast && !c.form, name: c.name, slot: i });
         e.lookKey = look;
         this.comp.set(id, e);
@@ -212,6 +213,14 @@ export class Entities {
   }
   updateCompanion(e, dt, P) {
     const pl = this.g.player;
+    const wc = this.g.S.companions[e.compId];
+    if (wc?.waitAt) { // told to wait: stays put, idle, until you come back for them
+      const w = wc.waitAt, p = e.body.pos;
+      if (Math.hypot(w.x - p.x, w.z - p.z) > 1.5) { p.x = w.x; p.y = w.y; p.z = w.z; e.body.vel.x = e.body.vel.z = e.body.vel.y = 0; }
+      if (Math.hypot(P.x - p.x, P.z - p.z) < 60) moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});
+      e.state = 'idle';
+      return;
+    }
     const a = pl.yaw + Math.PI + (e.slot - (this.g.S.party.length - 1) / 2) * 0.7;
     const tx = P.x + Math.sin(a) * (1.8 + e.slot * 0.3), tz = P.z + Math.cos(a) * (1.8 + e.slot * 0.3);
     const p = e.body.pos;

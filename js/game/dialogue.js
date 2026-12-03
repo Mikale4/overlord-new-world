@@ -180,6 +180,8 @@ function npcMenu(g, n, ent, calmed) {
   if ((n.recruit || n.guildNPC) && !n.inParty) opts.push(recruitOpt(g, n, ent));
   // Gift
   if (S.inv.some((s) => ['food', 'consumable', 'material'].includes(ITEMS[s.id]?.type) || ITEMS[s.id]?.use?.food)) opts.push({ label: 'Offer a gift', fn: () => giftMenu(g, n, ent) });
+  // Courtship, love and marriage
+  opts.push(...romanceOpts(g, n, ent, 'npc'));
   // Persuade / intimidate for a discount on future trades
   if (shopId && !n.discount) opts.push({ label: `Haggle for a better price (Persuade ${Math.round(chance(g, 0.2, 'cha', 'persuasion', n) * 100)}%)`, fn: () => {
     CH.raiseSkill(pc(g), 'persuasion', 1.5);
@@ -443,9 +445,13 @@ function companion(g, id) {
   const n = S.npcs[id];
   return {
     who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`,
-    text: `HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 ? `\n\n${c.name} has been looking at you differently lately.` : ''}`,
+    text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 ? `\n\n${c.name} has been looking at you differently lately.` : ''}`,
     opts: [
+      ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
+        : [{ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `"I'll be right here." ${c.name} will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } },
+          ...(S.house ? [{ label: 'Go home and wait for me there.', fn: () => { g.companionWait(id, 'home'); return { who: c.name, text: '"See you at home."', opts: [bye('Go')] }; } }] : [])]),
       { label: `In battle: ${c.tactic === 'manual' ? 'I give the orders' : 'act on your own'} (switch)`, fn: () => { c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; return companion(g, id); } },
+      ...(n && n.romance ? romanceOpts(g, n, null, 'companion') : []),
       { label: 'Part ways here', fn: () => { g.dismiss(id); if (n) n.aff = Math.max(n.aff, 10); return null; } },
       bye('Let\'s keep moving'),
     ],
@@ -454,12 +460,115 @@ function companion(g, id) {
 
 function altar(g) {
   const S = g.S;
+  const fiance = Object.values(S.npcs).find((n) => n.romance === 3 && n.alive);
   const opts = [
+    ...(fiance ? [{ label: `Hold your wedding with ${fiance.name} (${fmtCoins(500)}: the priest, the feast, the rings)`, off: S.coin < 500, fn: () => wedding(g, fiance) }] : []),
     { label: 'Pray for a while (30 min)', fn: () => { g.advanceTime(1800); const c = pc(g); if (RACES[c.race].undead) return { who: 'Altar of the Four', text: 'The holy symbols seem to press against your skin like a hand pushing you away. Nothing answers you.', opts: [bye('Leave')] }; c.mp = Math.min(CH.derived(c).maxMp, c.mp + 5); CH.addKarma(c, 1); return { who: 'Altar of the Four', text: 'You kneel. For a while, the noise of the world falls away.', opts: [bye('Rise')] }; } },
   ];
   for (const amt of [50, 500]) opts.push({ label: `Donate ${fmtCoins(amt)} to the temple`, off: S.coin < amt, fn: () => { if (S.coin < amt) return null; S.coin -= amt; CH.addKarma(pc(g), amt / 25); g.factionRep('temple', amt / 50); return { who: 'Altar of the Four', text: 'A priest nods his thanks as the coins drop into the offering box.', opts: [bye('Leave')] }; } });
   opts.push(bye('Leave'));
   return { who: 'Altar of the Four Great Gods', text: 'Candles burn before the symbols of the Four: Fire, Water, Wind and Earth.', opts };
+}
+
+// ------------------------------------------------------------------ romance
+// Stages: 1 courting, 2 lovers, 3 engaged, 4 married. Each step needs affection and trust,
+// time spent together, and a heart that is willing (karma and what you are both matter).
+export const ROMANCE_STAGE = { 1: 'Courting', 2: 'Lovers', 3: 'Engaged to be married', 4: 'Married' };
+const NO_ROMANCE = new Set(['child', 'undead_guard', 'hero']);
+export function canRomance(g, n) {
+  return n && n.alive && !NO_ROMANCE.has(n.role) && !n.guildNPC && n.id !== 'player';
+}
+function partnerOf(g, except) { return Object.values(g.S.npcs).find((x) => x.romance >= 2 && x.alive && x.id !== except); }
+function heartChance(g, n, base) {
+  const S = g.S;
+  let p = base + CH.mod(CH.effAttrs(pc(g)).cha) * 0.06 + (n.aff - 50) * 0.008 + (n.trust - 40) * 0.005;
+  const gap = Math.abs((pc(g).karma || 0) - (n.karma || 0));
+  if (gap > 300) p -= 0.2; // a saint and a monster rarely fall in love
+  if (g.acceptance() === 'hostile' && g.exposed() > 0.3 && n.race !== pc(g).race) p -= 0.25;
+  if (g.acceptance() === 'shunned' && g.exposed() > 0.3 && (n.race || 'human') === 'human') p -= 0.1;
+  return clamp(p, 0.03, 0.95);
+}
+function romanceOpts(g, n, ent, where) {
+  const S = g.S;
+  if (!canRomance(g, n)) return [];
+  const day = dayOf(S.t);
+  const back = { label: 'Back', fn: () => (where === 'companion' ? companion(g, n.id) : npcMenu(g, n, ent)) };
+  const out = [];
+  const st = n.romance || 0;
+  const rival = partnerOf(g, n.id);
+  if (!st) {
+    if (n.aff < 45 || n.trust < 30) return [];
+    const p = heartChance(g, n, 0.35);
+    out.push({ label: `Ask ${n.name} to spend some time with you (${Math.round(p * 100)}%)`, off: n.flirted === day, fn: () => {
+      n.flirted = day;
+      CH.raiseSkill(pc(g), 'persuasion', 1);
+      if (!roll(p)) { remember(n, day, 'Turned down your advances', { aff: -2 }); return { who: n.name, text: `${n.name} smiles, but shakes their head. "I like you. Just... not like that. Not yet, anyway."`, opts: [back] }; }
+      n.romance = 1;
+      if (rival) { remember(rival, day, `Heard you were courting ${n.name}`, { aff: -15, trust: -25 }); g.journal(`${rival.name} will hear that you are courting ${n.name}. They will not be pleased.`); }
+      remember(n, day, 'We started courting', { aff: 5 });
+      g.journal(`You are courting ${n.name}.`, true);
+      return { who: n.name, text: `${n.name} looks surprised, then pleased. "...I'd like that."`, opts: [back] };
+    } });
+    return out;
+  }
+  // spend time together: once a day
+  const outings = [
+    ['Take a walk together', 0, 1.5], ['Share a meal and a drink (15 copper)', 15, 2], ['Spend the evening together (40 copper)', 40, 4],
+  ];
+  for (const [label, cost, hours] of outings) {
+    if (cost === 40 && hourOf(S.t) < 17) continue;
+    out.push({ label, off: n.dated === day || S.coin < cost, fn: () => {
+      if (n.dated === day) return { who: n.name, text: '"We already saw each other today. Tomorrow?"', opts: [back] };
+      S.coin -= cost; n.dated = day;
+      g.advanceTime(hours * HOUR);
+      const gain = Math.round(2 + hours * 1.5);
+      remember(n, day, 'We spent time together', { aff: gain, trust: gain - 1 });
+      const lines = ['You talk about nothing in particular, and the time goes quickly.', 'They tell you about their family, and listen to you about yours — or what you are willing to say of it.', 'You laugh more than you have in a long while.', 'For a few hours, the New World feels like home.'];
+      return { who: n.name, text: lines[(day + hours) % lines.length] + ` (affection +${gain}, trust +${gain - 1})`, opts: [back] };
+    } });
+  }
+  if (st === 1) {
+    const ready = n.aff >= 75 && n.trust >= 60;
+    const p = heartChance(g, n, 0.55);
+    out.push({ label: ready ? `Tell ${n.name} how you feel (${Math.round(p * 100)}%)` : `Tell ${n.name} how you feel (not yet: needs affection 75 and trust 60 — now ${n.aff}/${n.trust})`, off: !ready, fn: () => {
+      if (!roll(p)) { remember(n, day, 'You confessed; I was not ready', { trust: -4 }); return { who: n.name, text: `"I... need more time." ${n.name} squeezes your hand anyway.`, opts: [back] }; }
+      n.romance = 2;
+      if (rival) { rival.romance = 0; remember(rival, day, `Left me for ${n.name}`, { aff: -40, trust: -40 }); g.journal(`You have left ${rival.name}.`); }
+      remember(n, day, 'Told each other how we feel', { aff: 6, trust: 6 });
+      g.journal(`You and ${n.name} are together now.`, true);
+      return { who: n.name, text: `"Me too. For a while now." ${n.name} laughs, a little embarrassed.`, opts: [back] };
+    } });
+  }
+  if (st === 2) {
+    const ready = n.aff >= 90 && n.trust >= 80;
+    const p = heartChance(g, n, 0.6);
+    out.push({ label: ready ? `Ask ${n.name} to marry you (a ring: ${fmtCoins(200)}) (${Math.round(p * 100)}%)` : `Ask ${n.name} to marry you (not yet: needs affection 90 and trust 80 — now ${n.aff}/${n.trust})`, off: !ready || S.coin < 200, fn: () => {
+      S.coin -= 200;
+      if (!roll(p)) { remember(n, day, 'Asked me to marry; I said not yet', { trust: -3 }); return { who: n.name, text: `"Ask me again. Someday. Not now." They press the ring back into your palm. (You keep the ring's price — you can sell it back for nothing, so it is gone.)`, opts: [back] }; }
+      n.romance = 3;
+      g.journal(`${n.name} said yes. Hold the wedding at any temple altar.`, true);
+      remember(n, day, 'We are engaged', { aff: 8, trust: 8 });
+      return { who: n.name, text: `"Yes. Yes, of course." Find a temple altar and a priest to wed you.`, opts: [back] };
+    } });
+  }
+  if (st === 4 && S.house && n.home !== S.house) out.push({ label: 'Come live with me in our home.', fn: () => { g.spouseMoveIn(n); return { who: n.name, text: '"I\'ll pack tonight."', opts: [back] }; } });
+  if (st >= 4 && !n.inParty) out.push({ label: 'Come with me on the road.', fn: () => { const err = g.recruit(n, 0); return { who: n.name, text: err || '"Try and stop me."', opts: [back] }; } });
+  out.push({ label: st >= 4 ? 'We should separate.' : 'End things between us', fn: () => ({ who: n.name, text: `Are you sure? ${n.name} will not forget it.`, opts: [
+    { label: 'Yes, end it', fn: () => { n.romance = 0; remember(n, day, 'You ended our relationship', { aff: -35, trust: -30 }); if (S.spouse === n.id) S.spouse = null; g.journal(`You and ${n.name} are no longer together.`); return { who: n.name, text: '"...I see."', opts: [bye('Leave')] }; } },
+    back] }) });
+  return out;
+}
+function wedding(g, n) {
+  const S = g.S;
+  if (S.coin < 500) return { who: 'Priest', text: '"A wedding is not free, I am afraid."', opts: [bye('Leave')] };
+  S.coin -= 500;
+  g.advanceTime(3 * HOUR);
+  n.romance = 4; S.spouse = n.id;
+  remember(n, dayOf(S.t), 'We were married', { aff: 10, trust: 10 });
+  g.journal(`You married ${n.name} before the altar of the Four. Friends and strangers drank to you both.`, true);
+  g.rumor('wedding_' + n.id, `${pc(g).name} married ${n.name}.`, n.place);
+  if (S.house) g.spouseMoveIn(n);
+  return { who: 'Priest', text: `The priest binds your hands with a ribbon and speaks the old words for Fire, Water, Wind and Earth. ${n.name} is your spouse.${S.house ? ' They will move into your home.' : ' When you have a home, they can move in.'}`, opts: [bye('Leave together')] };
 }
 
 function guardConfront(g, ctx) {

@@ -170,3 +170,44 @@ test('resting restores, and time advances honestly', () => {
   assert.equal(Math.round((g.S.t - t) / HOUR), 8);
   assert.equal(g.S.player.hp, CH.derived(g.S.player).maxHp);
 });
+
+test('companions wait where told and leave battles until called back', () => {
+  const g = makeGame();
+  const n = Object.values(g.S.npcs).find((x) => x.recruit && !x.recruit.wage) || Object.values(g.S.npcs).find((x) => x.role === 'adventurer');
+  n.recruit ||= { cls: 'fighter', lvl: 1, aff: -100 };
+  assert.equal(g.recruit(n, 0), null);
+  assert.equal(g.partyChars().length, 2);
+  g.companionWait(n.id, 'here');
+  assert.ok(g.S.companions[n.id].waitAt, 'waiting');
+  assert.equal(g.partyChars().length, 1, 'a waiting companion does not fight or share experience');
+  assert.ok(g.S.party.includes(n.id), 'but is still in your party');
+  g.companionFollow(n.id);
+  assert.equal(g.partyChars().length, 2);
+});
+
+test('romance: courting, confessing, engagement and a wedding', () => {
+  const g = makeGame({ attrs: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 18 } });
+  const n = Object.values(g.S.npcs).find((x) => x.role === 'barmaid' || x.role === 'shopkeeper');
+  const pick = (node, re) => { const o = node.opts.find((x) => re.test(x.label)); assert.ok(o, `option ${re} in ${node.opts.map((x) => x.label).join(' | ')}`); return o.fn(); };
+  n.aff = 20; n.trust = 20;
+  let node = buildDialogue(g, 'npc', { npc: n });
+  assert.ok(!node.opts.some((o) => /spend some time/.test(o.label)), 'strangers cannot be courted');
+  n.aff = 70; n.trust = 50;
+  const R = Math.random; Math.random = () => 0.01; // every roll succeeds
+  try {
+    node = pick(buildDialogue(g, 'npc', { npc: n }), /spend some time/);
+    assert.equal(n.romance, 1);
+    node = pick(buildDialogue(g, 'npc', { npc: n }), /Take a walk/);
+    assert.ok(n.dated !== undefined, "the outing happened");
+    assert.ok(buildDialogue(g, 'npc', { npc: n }).opts.find((o) => /Take a walk/.test(o.label)).off, 'one outing a day');
+    n.aff = 80; n.trust = 65;
+    pick(buildDialogue(g, 'npc', { npc: n }), /how you feel/);
+    assert.equal(n.romance, 2);
+    n.aff = 95; n.trust = 85; g.S.coin = 2000;
+    pick(buildDialogue(g, 'npc', { npc: n }), /marry you/);
+    assert.equal(n.romance, 3);
+    pick(buildDialogue(g, 'altar', {}), /wedding/);
+    assert.equal(n.romance, 4);
+    assert.equal(g.S.spouse, n.id);
+  } finally { Math.random = R; }
+});

@@ -424,6 +424,15 @@ export class Game {
     for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1));
     // the people you made work, earn and cost upkeep
     this.creationsDaily(day, healer);
+    // a spouse at home keeps the hearth: a meal in the chest and company
+    const sp = S.spouse && S.npcs[S.spouse];
+    if (sp && sp.alive && S.house && sp.home === S.house && !S.party.includes(sp.id)) {
+      S.houseChest ||= [];
+      const meal = day % 2 ? 'herb_stew' : 'roast_meat', e = S.houseChest.find((x) => x.id === meal);
+      if (!e || e.n < 10) { if (e) e.n++; else S.houseChest.push({ id: meal, n: 1 }); }
+      sp.aff = Math.min(100, sp.aff + (S.lastHomeDay >= day - 3 ? 1 : -2));
+      if (sp.aff < 40 && !sp.warned) { sp.warned = true; this.journal(`${sp.name} misses you. Come home more often.`); }
+    }
     // companions react to your karma
     for (const id of [...S.party]) {
       const c = S.companions[id];
@@ -577,7 +586,7 @@ export class Game {
 
   // ------------------------------------------------------------------ battles
   levelOf(c) { return c ? CH.totalLevel(c) : 0; }
-  partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter(Boolean)]; }
+  partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter((c) => c && !c.waitAt)]; }
   engagePack(pack) {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
     const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
@@ -967,6 +976,12 @@ export class Game {
     this.resting = false;
     if (sleeping && !interrupted && hours >= 6) {
       for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
+      const p = this.player.body.pos;
+      if (S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house) {
+        S.lastHomeDay = dayOf(S.t);
+        const sp = S.spouse && S.npcs[S.spouse];
+        if (sp && sp.alive && sp.home === S.house) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); }
+      }
     }
     this.entities.syncT = 0;
     return !interrupted;
@@ -976,7 +991,7 @@ export class Game {
   recruit(n, wage = 0) {
     const S = this.S;
     if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
-    const R = n.recruit;
+    const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'druid', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
     let c = S.companions[n.id];
     if (!c) {
       c = CH.newCharacter({ id: n.id, name: n.name, race: n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, cls: R.cls, karma: n.karma || 0 });
@@ -1002,6 +1017,31 @@ export class Game {
     if (!quiet) this.journal(`${S.companions[id]?.name || id} leaves your party.`);
   }
   maxParty() { return this.S.guild ? 4 : 3; }
+  // Companion orders: wait somewhere (out of battles and travel) or follow again.
+  companionWait(id, where) {
+    const S = this.S, c = S.companions[id];
+    if (!c) return;
+    let x, y, z, place;
+    if (where === 'home' && S.house && this.world.plan.buildings[S.house]) {
+      const b = this.world.plan.buildings[S.house];
+      x = b.door.x + 0.5; z = b.door.z + 0.5; y = this.world.surfaceY(Math.floor(x), Math.floor(z)); place = 'your home';
+    } else {
+      const e = this.entities.comp?.get(id), p = e ? e.body.pos : this.player.body.pos;
+      x = p.x; y = p.y; z = p.z; place = this.placeName();
+    }
+    c.waitAt = { x, y, z, place };
+    this.journal(`${c.name} is waiting for you at ${place}.`);
+  }
+  companionFollow(id) {
+    const c = this.S.companions[id];
+    if (c) { c.waitAt = null; this.journal(`${c.name} follows you again.`); }
+  }
+  spouseMoveIn(n) {
+    const S = this.S;
+    if (!S.house) return;
+    n.home = S.house; n.place = PROPERTIES_PLACE[S.house] || n.place; n.sched = n.sched === 'guild' ? 'guild' : 'home';
+    this.journal(`${n.name} has moved into your home.`, true);
+  }
 
   // ------------------------------------------------------------------ NPCs you create (rpg/creation.js)
   monsterAlly(c) {

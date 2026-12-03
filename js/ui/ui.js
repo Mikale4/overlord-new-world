@@ -20,6 +20,7 @@ import { lookForChar } from '../game/entities.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon } from './icons.js';
 import * as CR from '../rpg/creation.js';
+import { ROMANCE_STAGE } from '../game/dialogue.js';
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
@@ -552,18 +553,24 @@ export class UI {
       return `<div class="pcard"><b>${esc(c.name)}</b> <small>${esc(RACES[c.race].name)} · ${esc(CH.buildLabel(c))} · Lv ${CH.totalLevel(c)}${c.pendingLevels ? ' · ★ level up' : ''}</small>
         <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
         ${id === 'player' ? '' : `<div class="row"><button class="btn" data-view="${id}">Character</button><button class="btn" data-eq="${id}">Equipment</button>
-        <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}<button class="btn danger" data-dis="${id}">Dismiss</button></div>`}</div>`;
+        <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>
+        ${c.waitAt ? `<span class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</span>${this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : ''}` : `<button class="btn" data-wait="${id}">Wait here</button>${S.house ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
+        ${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}${S.npcs[id]?.romance ? `<small class="hl">${esc(ROMANCE_STAGE[S.npcs[id].romance])}</small>` : ''}<button class="btn danger" data-dis="${id}">Dismiss</button></div>`}</div>`;
     }).join('');
     body.appendChild(list);
     this.bind(list, '[data-view]', (d) => { this.sel = d.view; this.menuTab = 'char'; this.renderTab(); this.markTab(); });
     this.bind(list, '[data-eq]', (d) => { this.sel = d.eq; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bind(list, '[data-tac]', (d) => { const c = S.companions[d.tac]; c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; this.renderTab(); });
     this.bind(list, '[data-dis]', (d) => { g.dismiss(d.dis); this.sel = 'player'; this.renderTab(); });
+    this.bind(list, '[data-wait]', (d) => { g.companionWait(d.wait, 'here'); this.renderTab(); });
+    this.bind(list, '[data-home]', (d) => { g.companionWait(d.home, 'home'); this.renderTab(); });
+    this.bind(list, '[data-follow]', (d) => { g.companionFollow(d.follow); this.renderTab(); });
     const guildNPCs = (S.guild?.members || []).filter((id) => !S.party.includes(id) && S.npcs[id]?.alive);
     if (guildNPCs.length) body.appendChild(el('p', 'muted', `Guild members waiting at your base: ${guildNPCs.map((id) => esc(S.companions[id].name)).join(', ')}. Talk to them there to bring them along.`));
     body.appendChild(el('p', 'muted', 'Hire sellswords at the inns of E-Rantel, or earn the friendship of adventurers. Companions share experience and fight under your command in battle.'));
   }
 
+  nearComp(id) { const c = this.g.S.companions[id], p = this.g.player.body.pos; return c?.waitAt && Math.hypot(c.waitAt.x - p.x, c.waitAt.z - p.z) < 14; }
   tab_quests(body) {
     const g = this.g, S = g.S, ctx = g.questCtx();
     body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
@@ -650,7 +657,7 @@ export class UI {
     const S = this.g.S;
     const met = Object.values(S.npcs).filter((n) => n.met).sort((a, b) => (b.aff - a.aff));
     body.innerHTML = `<h3>People you have met (${met.length})</h3>${met.map((n) => `<div class="pcard"><b>${esc(n.name)}</b> <small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(PLACES[n.place]?.name || n.place)}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</small>
-      <p>Attitude: <b>${attitude(n)}</b> (affection ${n.aff}, trust ${n.trust}${n.fear ? `, fear ${n.fear}` : ''})</p>
+      <p>Attitude: <b>${attitude(n)}</b> (affection ${n.aff}, trust ${n.trust}${n.fear ? `, fear ${n.fear}` : ''})${n.romance ? ` · <span class="hl">${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</p>
       ${n.mem.length ? `<p class="muted">${n.mem.slice(-4).map((m) => esc(m.text)).join(' · ')}</p>` : ''}</div>`).join('') || '<p class="muted">You have not spoken to anyone yet.</p>'}`;
   }
   // Your own people: everything you have made, their jobs, and the ways you can make more.

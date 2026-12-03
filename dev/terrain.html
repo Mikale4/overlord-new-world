@@ -1,0 +1,15 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script type="module">
+import { World } from '../js/world/world.js';
+import { Renderer, THREE } from '../js/render/renderer.js';
+const q = new URLSearchParams(location.search);
+const world = new World({ 'nazarick.hill': +(q.get('hill')||0) });
+const r = new Renderer(document.getElementById('c'), { viewDistance: +(q.get('vd')||4) });
+const x=+q.get('x')||745, z=+q.get('z')||700, h=+(q.get('h')||40), tx=+(q.get('tx')||x+30), tz=+(q.get('tz')||z), th=+(q.get('th')||30);
+r.camera.position.set(x, h, z); r.camera.lookAt(tx, th, tz);
+r.updateEnv(+(q.get('t')||10), { rain: +(q.get('rain')||0), cloud: 0.2 }, { mist: +(q.get('mist')||0) });
+let left = 999; const t0 = performance.now();
+while (left > 0) left = r.updateChunks(world, x, z, 1e9);
+r.update(0.016, 0, r.camera.position); r.render();
+document.title = 'done ' + (performance.now()-t0).toFixed(0);
+</script></body></html>

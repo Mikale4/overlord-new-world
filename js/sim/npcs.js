@@ -1,0 +1,359 @@
+// The people of the region: canon characters and ordinary residents, each with a home, a job,
+// a daily routine, a faction, and a memory of how the player has treated them.
+import { RNG, hashStr, clamp } from '../core/math.js';
+import { PLACES } from '../world/geo.js';
+
+const FIRST_M = ['Hans', 'Otto', 'Jorg', 'Bruno', 'Konrad', 'Ernst', 'Gustav', 'Erich', 'Dietrich', 'Tomas', 'Lukas', 'Matthias', 'Rolf', 'Karl', 'Willem', 'Anton', 'Berthold', 'Falk', 'Gerd', 'Heinz', 'Ivo', 'Jost', 'Kaspar', 'Lorenz', 'Moritz', 'Nils', 'Oskar', 'Pieter', 'Ruprecht', 'Sepp', 'Ulf', 'Veit', 'Walther', 'Aldo', 'Brann', 'Cedric', 'Dorn', 'Egon'];
+const FIRST_F = ['Greta', 'Mila', 'Klara', 'Anna', 'Lena', 'Ilse', 'Marta', 'Hilde', 'Rosa', 'Sofie', 'Agnes', 'Berta', 'Frieda', 'Elsa', 'Ida', 'Johanna', 'Liesel', 'Margit', 'Nora', 'Odile', 'Paula', 'Resi', 'Selma', 'Thea', 'Ursel', 'Vera', 'Wilma', 'Adela', 'Britt', 'Cilla', 'Dora', 'Edda', 'Fenna'];
+const FAMILY = ['Baum', 'Feld', 'Stein', 'Holz', 'Brunn', 'Weber', 'Kessler', 'Mahler', 'Rudel', 'Vogt', 'Hagen', 'Lind', 'Moor', 'Rast', 'Talmann', 'Wend', 'Asch', 'Brenner', 'Dahl', 'Eck', 'Furt', 'Graf', 'Heck', 'Kranz', 'Lohr', 'Rieder', 'Sattler', 'Unger', 'Zell'];
+
+export const ROLE_INFO = {
+  farmer: { title: 'Farmer', sched: 'farmer', lvl: [1, 2] },
+  villager: { title: 'Villager', sched: 'villager', lvl: [1, 2] },
+  child: { title: 'Child', sched: 'child', lvl: [1, 1] },
+  chief: { title: 'Village Chief', sched: 'villager', lvl: [2, 3] },
+  shopkeeper: { title: 'Shopkeeper', sched: 'shop', lvl: [1, 3] },
+  innkeeper: { title: 'Innkeeper', sched: 'inn', lvl: [3, 8] },
+  barmaid: { title: 'Server', sched: 'inn', lvl: [1, 2] },
+  smith: { title: 'Blacksmith', sched: 'shop', lvl: [3, 6] },
+  apothecary: { title: 'Apothecary', sched: 'shop', lvl: [4, 10] },
+  guildmaster: { title: 'Guildmaster', sched: 'official', lvl: [20, 28] },
+  receptionist: { title: 'Guild Receptionist', sched: 'shop', lvl: [2, 4] },
+  guard: { title: 'Guard', sched: 'guard', lvl: [6, 10] },
+  captain: { title: 'Guard Captain', sched: 'guard', lvl: [12, 16] },
+  priest: { title: 'Priest', sched: 'temple', lvl: [5, 10] },
+  mage: { title: 'Magic Caster', sched: 'shop', lvl: [8, 14] },
+  mayor: { title: 'Mayor', sched: 'official', lvl: [3, 5] },
+  clerk: { title: 'Clerk', sched: 'official', lvl: [1, 3] },
+  merchant: { title: 'Merchant', sched: 'stall', lvl: [1, 4] },
+  laborer: { title: 'Labourer', sched: 'laborer', lvl: [1, 3] },
+  thug: { title: 'Ruffian', sched: 'thug', lvl: [3, 6] },
+  beggar: { title: 'Beggar', sched: 'beggar', lvl: [1, 1] },
+  adventurer: { title: 'Adventurer', sched: 'adventurer', lvl: [2, 10] },
+  mercenary: { title: 'Sellsword', sched: 'tavern', lvl: [2, 7] },
+  traveler: { title: 'Traveller', sched: 'tavern', lvl: [1, 4] },
+  lizardman: { title: 'Lizardman', sched: 'lizard', lvl: [4, 9] },
+  goblin_ally: { title: 'Goblin of Carne', sched: 'carne_goblin', lvl: [6, 10] },
+  undead_guard: { title: 'Death Knight', sched: 'guard', lvl: [35, 35] },
+  hero: { title: '', sched: 'special', lvl: [1, 1] },
+};
+
+// Canon characters and named regulars. place/home/role/look/extras. `appears`/`leaves` reference story flags.
+const NAMED = [
+  // Carne Village
+  { id: 'enri', name: 'Enri Emmot', sex: 'f', role: 'farmer', place: 'carne', home: 'carne_emmot', bed: 0, look: { hair: 0x8a5a2a, hairStyle: 2, shirt: 0x8a6a4a }, canon: true, lvl: 2,
+    bio: 'A hardworking farm girl who looks after her little sister.', traits: ['brave', 'kind'] },
+  { id: 'nemu', name: 'Nemu Emmot', sex: 'f', role: 'child', place: 'carne', home: 'carne_emmot', bed: 0, look: { hair: 0x8a5a2a, hairStyle: 1, scale: 0.65 }, canon: true },
+  { id: 'emmot_father', name: 'Tomas Emmot', sex: 'm', role: 'farmer', place: 'carne', home: 'carne_h7', bed: 0, canon: true, diesIn: 'carne_raid', bio: 'Enri\'s father.' },
+  { id: 'emmot_mother', name: 'Margit Emmot', sex: 'f', role: 'farmer', place: 'carne', home: 'carne_h7', bed: 0, canon: true, diesIn: 'carne_raid', bio: 'Enri\'s mother.' },
+  { id: 'carne_chief', name: 'Village Chief', sex: 'm', role: 'chief', place: 'carne', home: 'carne_chief', bed: 0, look: { hair: 0x9a9a9a, beard: true }, canon: true },
+  { id: 'carne_chief_wife', name: 'Chief\'s Wife', sex: 'f', role: 'villager', place: 'carne', home: 'carne_chief', bed: 1, look: { hair: 0x8a8a8a }, canon: true },
+  { id: 'carne_store', name: 'Moritz Holz', sex: 'm', role: 'shopkeeper', place: 'carne', home: 'carne_store', shop: 'village', lvl: 2 },
+  // E-Rantel officials and guilds
+  { id: 'ainzach', name: 'Pluton Ainzach', sex: 'm', role: 'guildmaster', place: 'erantel', home: 'er_guild', work: 'er_guild:master', look: { hair: 0x5a4a3a, beard: true, armor: 'cloth', shirt: 0x3a3a5a }, canon: true, lvl: 25,
+    bio: 'Guildmaster of the E-Rantel Adventurers\' Guild. A former orichalcum-ranked adventurer.' },
+  { id: 'guild_clerk', name: 'Guild Receptionist', sex: 'f', role: 'receptionist', place: 'erantel', home: 'er_house_14', work: 'er_guild:work', look: { hair: 0xc8a050, hairStyle: 2, shirt: 0x3a4a6a } },
+  { id: 'panasolei', name: 'Panasolei Gruze Day Lettenmaier', sex: 'm', role: 'mayor', place: 'erantel', home: 'er_hall', work: 'er_hall:work', look: { shirt: 0x7a2a3a, scale: 1.05, bulky: true }, canon: true, lvl: 4,
+    bio: 'Mayor of E-Rantel. Snorts like a pig and is far sharper than he lets on.' },
+  { id: 'theo', name: 'Theo Rakheshir', sex: 'm', role: 'mage', place: 'erantel', home: 'er_magicguild', work: 'er_magicguild:work', shop: 'magic', look: { armor: 'robe', armorCol: 0x3a2a5a, hair: 0xb0b0b0, beard: true }, canon: true, lvl: 14,
+    bio: 'Guildmaster of the E-Rantel Magician Guild. A third-tier caster.' },
+  { id: 'lizzie', name: 'Lizzie Bareare', sex: 'f', role: 'apothecary', place: 'erantel', home: 'er_bareare', bed: 0, work: 'er_bareare:work', shop: 'alchemy', look: { hair: 0xd8d8d8, hairStyle: 0, armor: 'robe', armorCol: 0x4a5a4a }, canon: true, lvl: 14,
+    bio: 'The finest apothecary in E-Rantel, and a capable magic caster. Fiercely protective of her grandson.' },
+  { id: 'nfirea', name: 'Nfirea Bareare', sex: 'm', role: 'apothecary', place: 'erantel', home: 'er_bareare', bed: 0, work: 'er_bareare:work', look: { hair: 0xc8a050, hairStyle: 3, armor: 'robe', armorCol: 0x5a6a5a }, canon: true, lvl: 6,
+    bio: 'A gifted young pharmacist whose talent lets him use any magic item. He visits Carne Village for herbs and, it is said, for Enri.' },
+  { id: 'brita', name: 'Brita', sex: 'f', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', look: { hair: 0xb83a1a, hairStyle: 1, armor: 'chain' }, canon: true, lvl: 6, plate: 'iron',
+    recruit: { cls: 'fighter', lvl: 4, aff: 25, wage: 0, equip: { main: 'longsword_iron', body: 'chainshirt_iron' } }, bio: 'An iron-plate adventurer with red hair and a temper.' },
+  { id: 'innkeeper_copper', name: 'The Innkeeper', sex: 'm', role: 'innkeeper', place: 'erantel', home: 'er_inn_copper', bed: 0, work: 'er_inn_copper:work', shop: 'inn_cheap', look: { hair: 0x000000, noHair: true, shirt: 0x6a5a48, apron: true, bulky: true }, lvl: 14,
+    bio: 'A scarred former adventurer who runs the cheapest inn in town. He has no patience for fools.' },
+  { id: 'innkeeper_gold', name: 'Sebastian Rieder', sex: 'm', role: 'innkeeper', place: 'erantel', home: 'er_inn_silver', bed: 0, work: 'er_inn_silver:work', shop: 'inn_fine', look: { hair: 0x3a2a1a, shirt: 0xe0dcd0 }, lvl: 3,
+    bio: 'Proprietor of the Shining Golden Pavilion, the finest inn in E-Rantel.' },
+  { id: 'smith_er', name: 'Gerd Brenner', sex: 'm', role: 'smith', place: 'erantel', home: 'er_smithy', bed: 0, work: 'er_smithy:work', shop: 'smith', look: { apron: true, beard: true, bulky: true }, lvl: 6 },
+  { id: 'general_er', name: 'Odile Kranz', sex: 'f', role: 'shopkeeper', place: 'erantel', home: 'er_general', bed: 0, work: 'er_general:work', shop: 'general' },
+  { id: 'armory_er', name: 'Falk Sattler', sex: 'm', role: 'shopkeeper', place: 'erantel', home: 'er_armory', bed: 0, work: 'er_armory:work', shop: 'armor', lvl: 5 },
+  { id: 'priest_er', name: 'Father Anselm', sex: 'm', role: 'priest', place: 'erantel', home: 'er_temple', bed: 0, work: 'er_temple:work', shop: 'temple', look: { armor: 'priest' }, lvl: 9 },
+  { id: 'guard_captain', name: 'Captain Ruprecht Vogt', sex: 'm', role: 'captain', place: 'erantel', home: 'er_barracks_n', bed: 0, look: { armor: 'plate', helm: 'none', cape: 0x8a2a2a }, lvl: 14 },
+  { id: 'den_boss', name: 'Kaspar the Knife', sex: 'm', role: 'thug', place: 'erantel', home: 'er_den', bed: 0, work: 'er_den:work', shop: 'fence', look: { armor: 'leather', helm: 'hood', armorCol: 0x2a2a2a }, lvl: 9,
+    bio: 'Runs the den near the east wall. Buys what others won\'t ask about.' },
+  // The Swords of Darkness (silver plate)
+  { id: 'peter', name: 'Peter Mork', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', team: 'swords', look: { armor: 'chain', hair: 0x5a3a1a, shield: true }, canon: true, lvl: 9, plate: 'silver', bio: 'Leader of the Swords of Darkness, a silver-plate team.' },
+  { id: 'lukrut', name: 'Lukrut Volve', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', team: 'swords', look: { armor: 'leather', hair: 0xc8a050 }, canon: true, lvl: 8, plate: 'silver', bio: 'Ranger of the Swords of Darkness. Flirts with anyone.' },
+  { id: 'ninya', name: 'Ninya', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', team: 'swords', look: { armor: 'robe', armorCol: 0x3a4a3a, hair: 0x3a2a1a }, canon: true, lvl: 8, plate: 'silver', bio: 'The team\'s arcane caster, called "The Spellcaster". A talented youth with a hidden past.' },
+  { id: 'dyne', name: 'Dyne Woodwonder', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', team: 'swords', look: { armor: 'hide', beard: true, bulky: true }, canon: true, lvl: 8, plate: 'silver', bio: 'The team\'s druid. Speaks formally and loves nature.' },
+  // E-Rantel's mithril teams
+  { id: 'igvarge', name: 'Igvarge', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_silver', work: 'er_inn_silver:spot', team: 'kralgra', look: { armor: 'plate', hair: 0x2a2a2a }, canon: true, lvl: 22, plate: 'mithril', bio: 'Leader of the mithril team Kralgra. Proud, and contemptuous of upstarts.' },
+  { id: 'moknach', name: 'Moknach', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_silver', work: 'er_inn_silver:spot', team: 'rainbow', look: { armor: 'chain', hair: 0x8a6a3a }, canon: true, lvl: 21, plate: 'mithril', bio: 'Leader of the mithril team Rainbow.' },
+  { id: 'belliba', name: 'Belliba', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_silver', work: 'er_inn_silver:spot', team: 'heavenwolf', look: { armor: 'leather', hair: 0x4a3a2a }, canon: true, lvl: 21, plate: 'mithril', bio: 'Leader of the mithril team Heavenly Wolf.' },
+  // Hirelings
+  { id: 'merc_jost', name: 'Jost Unger', sex: 'm', role: 'mercenary', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', look: { armor: 'leather' }, lvl: 3, recruit: { cls: 'warrior', lvl: 3, aff: -100, wage: 40, equip: { main: 'battleaxe_iron', body: 'hide_armor' } } },
+  { id: 'merc_selma', name: 'Selma Asch', sex: 'f', role: 'mercenary', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', look: { armor: 'leather', hairStyle: 1 }, lvl: 3, recruit: { cls: 'ranger', lvl: 3, aff: -100, wage: 45, equip: { main: 'shortbow', body: 'leather_armor' } } },
+  { id: 'merc_ivo', name: 'Brother Ivo', sex: 'm', role: 'mercenary', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', look: { armor: 'priest' }, lvl: 3, recruit: { cls: 'cleric', lvl: 3, aff: -100, wage: 60, equip: { main: 'mace_iron', body: 'vestments' } } },
+  { id: 'merc_cilla', name: 'Cilla Furt', sex: 'f', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', look: { armor: 'robe', armorCol: 0x5a2a5a }, lvl: 2, plate: 'copper', recruit: { cls: 'mage', lvl: 2, aff: 10, wage: 0, equip: { main: 'staff_oak', body: 'robe' } } },
+  { id: 'merc_dorn', name: 'Dorn', sex: 'm', race: 'dwarf', role: 'mercenary', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', look: { armor: 'chain' }, lvl: 5, recruit: { cls: 'fighter', lvl: 5, aff: -100, wage: 90, equip: { main: 'mace_steel', body: 'chainshirt_iron', off: 'iron_shield' } } },
+  // Waystation
+  { id: 'way_keeper', name: 'Hilde Rast', sex: 'f', role: 'innkeeper', place: 'waystation', home: 'way_inn', bed: 0, work: 'way_inn:work', shop: 'inn_road', lvl: 3 },
+  // Hollin
+  { id: 'hollin_elder', name: 'Old Wend', sex: 'm', role: 'chief', place: 'hollin', home: 'hollin_h1', bed: 0, look: { beard: true, hair: 0xb0b0b0 }, diesIn: 'hollin_raid' },
+  { id: 'hollin_trader', name: 'Paula Lind', sex: 'f', role: 'shopkeeper', place: 'hollin', home: 'hollin_h0', bed: 0, work: 'hollin_h0:work', shop: 'village', diesIn: 'hollin_raid' },
+  // Story characters who appear and leave as the timeline unfolds (all start away).
+  { id: 'ainz', name: 'Ainz Ooal Gown', sex: 'm', race: 'skeleton', role: 'hero', place: 'carne', preset: 'ainz', away: true, canon: true, lvl: 100, unique: true, fearAura: true,
+    bio: 'A masked magic caster in a dark robe who saved Carne Village. He says he is a traveller. His gauntleted hands never come out of their sleeves.' },
+  { id: 'gazef', name: 'Gazef Stronoff', sex: 'm', role: 'hero', place: 'carne', preset: 'gazef', away: true, canon: true, lvl: 32,
+    bio: 'Warrior-Captain of the Re-Estize Kingdom, the strongest warrior in the surrounding nations. A commoner by birth, loyal to the King.' },
+  { id: 'gazef_soldier_0', name: 'Royal Soldier', sex: 'm', role: 'hero', place: 'carne', preset: 'soldier', away: true, lvl: 8 },
+  { id: 'gazef_soldier_1', name: 'Royal Soldier', sex: 'm', role: 'hero', place: 'carne', preset: 'soldier', away: true, lvl: 8 },
+  { id: 'gazef_soldier_2', name: 'Royal Soldier', sex: 'm', role: 'hero', place: 'carne', preset: 'soldier', away: true, lvl: 8 },
+  { id: 'gazef_soldier_3', name: 'Royal Soldier', sex: 'm', role: 'hero', place: 'carne', preset: 'soldier', away: true, lvl: 8 },
+  { id: 'momon', name: 'Momon', sex: 'm', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', preset: 'momon', away: true, canon: true, lvl: 100, plate: 'copper', unique: true,
+    bio: 'A warrior in jet-black full plate who carries two greatswords as if they were sticks. Polite, reserved, and impossibly strong.' },
+  { id: 'nabe', name: 'Nabe', sex: 'f', role: 'adventurer', place: 'erantel', home: 'er_inn_copper', work: 'er_inn_copper:spot', preset: 'nabe', away: true, canon: true, lvl: 60, plate: 'copper', unique: true,
+    bio: 'Momon\'s companion: a strikingly beautiful magic caster with black hair who treats almost everyone with open contempt.' },
+  { id: 'carne_goblin_0', name: 'Jugem', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'hobgoblin', away: true, canon: true, lvl: 10, bio: 'Leader of the goblin troop that serves Enri Emmot.' },
+  { id: 'carne_goblin_1', name: 'Kaijali', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_shaman', away: true, canon: true, lvl: 8, bio: 'The goblin troop\'s cleric.' },
+  { id: 'carne_goblin_2', name: 'Goblin Archer', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'goblin_archer', away: true, lvl: 8 },
+  { id: 'carne_goblin_3', name: 'Goblin Warrior', sex: 'm', race: 'goblin', role: 'goblin_ally', place: 'carne', home: 'carne_barn', preset: 'hobgoblin', away: true, lvl: 8 },
+  { id: 'dk_patrol_0', name: 'Death Knight', role: 'undead_guard', place: 'erantel', home: 'er_barracks_e', preset: 'death_knight', away: true, lvl: 35, post: 0, shift: 0, sched: 'guard', silent: true },
+  { id: 'dk_patrol_1', name: 'Death Knight', role: 'undead_guard', place: 'erantel', home: 'er_barracks_e', preset: 'death_knight', away: true, lvl: 35, post: 3, shift: 1, silent: true },
+  { id: 'dk_patrol_2', name: 'Death Knight', role: 'undead_guard', place: 'erantel', home: 'er_barracks_e', preset: 'death_knight', away: true, lvl: 35, post: 4, shift: 0, silent: true },
+  { id: 'dk_patrol_3', name: 'Death Knight', role: 'undead_guard', place: 'erantel', home: 'er_barracks_e', preset: 'death_knight', away: true, lvl: 35, post: 6, shift: 1, silent: true },
+  // Lizardmen of Green Claw
+  { id: 'zaryusu', name: 'Zaryusu Shasha', sex: 'm', race: 'lizardman', role: 'lizardman', place: 'greenclaw', look: { armor: 'hide', weapon: 'sword', metal: 'cold' }, canon: true, lvl: 14, bio: 'A travelling lizardman warrior who carries the frost-blade Frost Pain. He founded fish farming among his people.' },
+  { id: 'shasryu', name: 'Shasryu Shasha', sex: 'm', race: 'lizardman', role: 'lizardman', place: 'greenclaw', look: { armor: 'hide', weapon: 'greatsword', scale: 1.15 }, canon: true, lvl: 16, bio: 'Chieftain of the Green Claw tribe, Zaryusu\'s elder brother.' },
+];
+
+const SHOP_ROLES = { inn: 'innkeeper', shop: 'shopkeeper', smithy: 'smith', apothecary: 'apothecary', magic: 'mage', temple: 'priest', guild: 'receptionist', hall: 'clerk' };
+
+function nameFor(rng, sex) {
+  return `${rng.pick(sex === 'f' ? FIRST_F : FIRST_M)} ${rng.pick(FAMILY)}`;
+}
+
+// Build the full roster from the structure plan. Deterministic for a seed.
+export function buildRoster(plan, seed = 4127) {
+  const rng = new RNG(seed ^ 0x5eed);
+  const npcs = {};
+  const usedHome = {};
+  const add = (n) => {
+    const info = ROLE_INFO[n.role] || ROLE_INFO.villager;
+    const r = new RNG(hashStr(n.id));
+    const lvl = n.lvl || r.int(info.lvl[0], info.lvl[1]);
+    npcs[n.id] = {
+      race: 'human', alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: Math.round(20 + lvl * lvl * 6 * r.float(0.5, 1.5)),
+      karma: n.role === 'thug' ? -200 : 50, title: info.title, sched: info.sched, traits: [], ...n, lvl, look: { seed: n.id, ...(n.look || {}) },
+    };
+    if (n.home) usedHome[n.home] = (usedHome[n.home] || 0) + 1;
+  };
+  for (const n of NAMED) add(n);
+
+  // Fill houses with ordinary residents.
+  for (const [id, b] of Object.entries(plan.buildings)) {
+    if (!b.place || b.place === 'crypt') continue;
+    const already = usedHome[id] || 0;
+    if (b.kind === 'home' && !id.startsWith('er_forsale')) {
+      const beds = Math.max(1, b.beds.filter((x) => x.bed).length);
+      const fam = rng.pick(FAMILY);
+      const n = Math.max(0, Math.min(beds + (b.place === 'erantel' ? 0 : 1), 3) - already);
+      for (let i = 0; i < n; i++) {
+        const sex = i === 0 ? 'm' : i === 1 ? 'f' : rng.chance(0.5) ? 'm' : 'f';
+        const child = i >= 2;
+        const role = child ? 'child' : b.place === 'erantel' ? rng.pick(['laborer', 'laborer', 'merchant', 'villager', 'clerk']) : 'farmer';
+        add({ id: `${id}_${i}`, name: `${rng.pick(sex === 'f' ? FIRST_F : FIRST_M)} ${fam}`, sex, role, place: b.place, home: id, bed: Math.min(i, b.beds.length - 1), look: child ? { scale: 0.68 } : {},
+          diesIn: b.place === 'carne' && rng.chance(0.3) ? 'carne_raid' : b.place === 'hollin' ? 'hollin_raid' : undefined });
+      }
+    } else if (SHOP_ROLES[b.kind] && !already && b.work) {
+      const role = SHOP_ROLES[b.kind];
+      const sex = rng.chance(0.5) ? 'm' : 'f';
+      add({ id: `${id}_keeper`, name: nameFor(rng, sex), sex, role, place: b.place, home: id, bed: 0, work: `${id}:work`, shop: b.kind === 'inn' ? 'inn_cheap' : b.kind === 'shop' ? 'general' : null });
+    }
+    if (b.kind === 'inn' && b.place === 'erantel') {
+      add({ id: `${id}_server`, name: nameFor(rng, 'f'), sex: 'f', role: 'barmaid', place: b.place, home: id, bed: 0, work: `${id}:customer` });
+    }
+    if (b.kind === 'barracks') {
+      for (let i = 0; i < 6; i++) {
+        const sex = rng.chance(0.2) ? 'f' : 'm';
+        add({ id: `${id}_g${i}`, name: nameFor(rng, sex), sex, role: 'guard', place: b.place, home: id, bed: i % b.beds.length, shift: i % 2, post: i, look: { armor: 'chain', helm: 'helm', weapon: 'spear', cape: 0x8a2a2a } });
+      }
+    }
+    if (b.kind === 'den') {
+      for (let i = 0; i < 3; i++) add({ id: `${id}_t${i}`, name: nameFor(rng, 'm'), sex: 'm', role: 'thug', place: b.place, home: id, bed: i % 2, look: { armor: 'leather', armorCol: 0x2a2a2a } });
+    }
+  }
+  // Market stall merchants
+  (plan.meta.market?.stalls || []).forEach((s, i) => {
+    const sex = rng.chance(0.5) ? 'm' : 'f';
+    add({ id: `stall_${i}`, name: nameFor(rng, sex), sex, role: 'merchant', place: 'erantel', home: null, stall: i, shop: ['food', 'general', 'food', 'herbs', 'cloth', 'food'][i % 6] });
+  });
+  // A few beggars and generic adventurers
+  for (let i = 0; i < 2; i++) add({ id: `beggar_${i}`, name: nameFor(rng, 'm'), sex: 'm', role: 'beggar', place: 'erantel', home: null, look: { shirt: 0x5a5040, pants: 0x3a3428 } });
+  for (let i = 0; i < 5; i++) {
+    const sex = rng.chance(0.4) ? 'f' : 'm';
+    add({ id: `adv_${i}`, name: nameFor(rng, sex), sex, role: 'adventurer', place: 'erantel', home: i < 3 ? 'er_inn_copper' : 'er_inn_silver', work: i < 3 ? 'er_inn_copper:spot' : 'er_inn_silver:spot', plate: i < 3 ? 'copper' : 'iron',
+      look: { armor: rng.pick(['leather', 'chain', 'robe', 'hide']), weapon: rng.pick(['sword', 'axe', 'spear', 'bow', 'staff']) } });
+  }
+  // Travellers at the waystation and lizardmen
+  for (let i = 0; i < 2; i++) add({ id: `way_trav_${i}`, name: nameFor(rng, i ? 'f' : 'm'), sex: i ? 'f' : 'm', role: 'traveler', place: 'waystation', home: 'way_inn', work: 'way_inn:spot' });
+  for (let i = 0; i < 8; i++) add({ id: `lizard_${i}`, name: ['Kesh', 'Ruuss', 'Thalla', 'Zek', 'Ossa', 'Grith', 'Ylsa', 'Morr'][i], sex: i % 3 ? 'm' : 'f', race: 'lizardman', role: 'lizardman', place: 'greenclaw', hut: i, look: { armor: 'hide', weapon: rng.pick(['spear', 'club']) } });
+  return npcs;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Daily routines. Returns {act, anchor} where anchor is resolved to world coordinates by resolveAnchor.
+// act: sleep | home | work | field | social | tavern | patrol | guard | pray | wander | play | away
+export function scheduleFor(n, hour, day, story = {}) {
+  const h = hour;
+  if (n.away) return { act: 'away', anchor: null };
+  switch (n.sched) {
+    case 'farmer':
+      if (h < 5.5 || h >= 21.5) return { act: 'sleep', anchor: 'bed' };
+      if (h < 6.5) return { act: 'home', anchor: 'home' };
+      if (h < 12) return { act: 'work', anchor: 'field' };
+      if (h < 13) return { act: 'home', anchor: 'home' };
+      if (h < 18) return { act: 'work', anchor: 'field' };
+      if (h < 20.5) return { act: 'social', anchor: 'center' };
+      return { act: 'home', anchor: 'home' };
+    case 'villager':
+      if (h < 6 || h >= 22) return { act: 'sleep', anchor: 'bed' };
+      if (h < 9) return { act: 'home', anchor: 'home' };
+      if (h < 12) return { act: 'wander', anchor: 'center' };
+      if (h < 14) return { act: 'home', anchor: 'home' };
+      if (h < 19) return { act: 'work', anchor: n.place === 'erantel' ? 'market' : 'field' };
+      return { act: 'social', anchor: n.place === 'erantel' ? 'tavern' : 'center' };
+    case 'child':
+      if (h < 7 || h >= 20) return { act: 'sleep', anchor: 'bed' };
+      if (h < 8) return { act: 'home', anchor: 'home' };
+      if (h < 18) return { act: 'play', anchor: 'center' };
+      return { act: 'home', anchor: 'home' };
+    case 'shop':
+      if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
+      if (h < 7.5) return { act: 'home', anchor: 'home' };
+      if (h < 19) return { act: 'work', anchor: 'work' };
+      if (h < 21) return { act: 'tavern', anchor: 'tavern' };
+      return { act: 'home', anchor: 'home' };
+    case 'inn':
+      if (h >= 1.5 && h < 7) return { act: 'sleep', anchor: 'bed' };
+      return { act: 'work', anchor: 'work' };
+    case 'official':
+      if (h < 6.5 || h >= 22) return { act: 'sleep', anchor: 'bed' };
+      if (h < 8) return { act: 'home', anchor: 'home' };
+      if (h < 18) return { act: 'work', anchor: 'work' };
+      return { act: 'home', anchor: 'home' };
+    case 'temple':
+      if (h < 5 || h >= 21.5) return { act: 'sleep', anchor: 'bed' };
+      return { act: 'pray', anchor: 'work' };
+    case 'stall':
+      if (h < 6 || h >= 22) return { act: 'away', anchor: null };
+      if (h < 7 || h >= 18.5) return { act: 'tavern', anchor: 'tavern' };
+      return { act: 'work', anchor: 'stall' };
+    case 'laborer':
+      if (h < 5.5 || h >= 22) return { act: 'sleep', anchor: 'bed' };
+      if (h < 6.5) return { act: 'home', anchor: 'home' };
+      if (h < 17.5) return { act: 'work', anchor: 'labor' };
+      if (h < 21) return { act: 'tavern', anchor: 'tavern' };
+      return { act: 'home', anchor: 'home' };
+    case 'guard': {
+      if (n.role === 'undead_guard') return { act: 'patrol', anchor: 'post' };
+      const nightShift = n.shift === 1;
+      const onDuty = nightShift ? (h >= 18 || h < 6) : (h >= 6 && h < 18);
+      if (onDuty) return { act: 'patrol', anchor: 'post' };
+      if (nightShift ? (h >= 8 && h < 16) : (h >= 21 || h < 5)) return { act: 'sleep', anchor: 'bed' };
+      return { act: 'home', anchor: 'home' };
+    }
+    case 'thug':
+      if (h >= 4 && h < 12) return { act: 'sleep', anchor: 'bed' };
+      if (h < 4 || h >= 22) return { act: 'wander', anchor: 'alley' };
+      return { act: 'work', anchor: 'home' };
+    case 'beggar':
+      if (h < 6 || h >= 21) return { act: 'sleep', anchor: 'alley' };
+      return { act: 'wander', anchor: 'market' };
+    case 'adventurer':
+      if (h < 6.5 || h >= 23.5) return { act: 'sleep', anchor: 'bed' };
+      if (h < 9) return { act: 'work', anchor: 'guild' };
+      if (h < 17) return { act: 'wander', anchor: day % 3 === 0 ? 'market' : 'guild' };
+      return { act: 'tavern', anchor: 'work' };
+    case 'tavern':
+      if (h < 6 || h >= 23.5) return { act: 'sleep', anchor: 'bed' };
+      if (h < 10) return { act: 'home', anchor: 'work' };
+      if (h < 16) return { act: 'wander', anchor: 'market' };
+      return { act: 'tavern', anchor: 'work' };
+    case 'lizard':
+      if (h < 5 || h >= 21) return { act: 'sleep', anchor: 'hut' };
+      if (h < 12) return { act: 'work', anchor: 'shore' };
+      return { act: 'social', anchor: 'center' };
+    case 'carne_goblin':
+      return h >= 22 || h < 6 ? { act: 'patrol', anchor: 'center' } : { act: 'work', anchor: 'field' };
+    case 'special':
+      return { act: 'wander', anchor: 'center' };
+    case 'guild':
+      if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
+      return { act: 'home', anchor: 'home' };
+    default:
+      return { act: 'wander', anchor: 'center' };
+  }
+}
+
+// Guard posts around E-Rantel (gates and the market).
+export function guardPosts(plan) {
+  const P = PLACES.erantel;
+  return [
+    { x: P.x, z: P.z + P.rz - 4 }, { x: P.x, z: P.z - P.rz + 4 }, { x: P.x - P.rx + 4, z: P.z }, { x: P.x + P.rx - 4, z: P.z },
+    plan.meta.market ? { x: plan.meta.market.center.x, z: plan.meta.market.center.z } : { x: P.x, z: P.z },
+    { x: P.x - 30, z: P.z - 20 }, { x: P.x + 25, z: P.z + 30 }, { x: P.x + 40, z: P.z - 40 },
+  ];
+}
+
+// Resolve an anchor name to a point. Uses jitter derived from the NPC id so crowds spread out.
+export function resolveAnchor(plan, n, anchor, day = 0) {
+  const r = new RNG(hashStr(n.id + ':' + anchor + ':' + (anchor === 'field' || anchor === 'center' || anchor === 'market' ? day : 0)));
+  const B = plan.buildings;
+  const home = n.home && B[n.home];
+  const jit = (p, d = 3) => p && { x: p.x + r.int(-d, d), y: p.y, z: p.z + r.int(-d, d), loose: true };
+  const placeCenter = () => {
+    const m = plan.meta[n.place];
+    if (m?.center) return m.center;
+    const P = PLACES[n.place];
+    return P ? { x: P.x, y: null, z: P.z } : null;
+  };
+  const inn = () => {
+    const ids = Object.keys(B).filter((k) => B[k].kind === 'inn' && B[k].place === n.place);
+    if (!ids.length) return null;
+    const b = B[r.pick(ids)];
+    return b.spots.length ? r.pick(b.spots) : b.inside;
+  };
+  switch (anchor) {
+    case 'bed': if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
+    case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);
+    case 'work': {
+      if (n.work) { const [bid, key] = n.work.split(':'); const b = B[bid]; if (b) { if (key === 'spot') return b.spots.length ? r.pick(b.spots) : b.inside; return b[key] || b.work || b.inside; } }
+      return home?.work || home?.inside || jit(placeCenter());
+    }
+    case 'field': { const f = plan.meta[n.place]?.fields; return f ? jit(r.pick(f), 6) : jit(placeCenter(), 8); }
+    case 'center': return jit(placeCenter(), n.place === 'erantel' ? 8 : 5);
+    case 'market': return plan.meta.market ? jit(plan.meta.market.center, 7) : jit(placeCenter(), 6);
+    case 'stall': { const s = plan.meta.market?.stalls?.[n.stall]; return s ? s.work : jit(placeCenter()); }
+    case 'tavern': return inn() || jit(placeCenter());
+    case 'guild': { const g = B.er_guild; return g ? (g.spots.length ? r.pick(g.spots) : g.inside) : jit(placeCenter()); }
+    case 'labor': { const ids = Object.keys(B).filter((k) => B[k].kind === 'warehouse' && B[k].place === n.place); return ids.length ? (B[r.pick(ids)].work || B[r.pick(ids)].inside) : jit(placeCenter()); }
+    case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: null, z: p.z + r.int(-2, 2), loose: true }; }
+    case 'alley': return { x: 832 + r.int(-4, 4), y: null, z: 745 + r.int(-3, 3), loose: true };
+    case 'hut': { const h = plan.meta.greenclaw?.huts?.[(n.hut || 0) % (plan.meta.greenclaw?.huts?.length || 1)]; return h || jit(placeCenter()); }
+    case 'shore': return jit(plan.meta.greenclaw?.shore || placeCenter(), 4);
+    default: return jit(placeCenter());
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Relationships and memory
+export function remember(n, day, text, delta = {}) {
+  n.mem.push({ day, text });
+  if (n.mem.length > 12) n.mem.shift();
+  if (delta.aff) n.aff = clamp(n.aff + delta.aff, -100, 100);
+  if (delta.trust) n.trust = clamp(n.trust + delta.trust, -100, 100);
+  if (delta.fear) n.fear = clamp(n.fear + delta.fear, 0, 100);
+}
+export function attitude(n) {
+  if (n.fear > 60) return 'terrified';
+  if (n.aff <= -60) return 'hateful';
+  if (n.aff <= -20) return 'hostile';
+  if (n.aff < 15) return 'neutral';
+  if (n.aff < 45) return 'friendly';
+  if (n.aff < 75) return 'warm';
+  return 'devoted';
+}

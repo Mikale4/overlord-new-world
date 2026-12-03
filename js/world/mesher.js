@@ -1,0 +1,215 @@
+// Chunk mesher: face culling, per-vertex ambient occlusion, flood-filled sky light and block light.
+// Produces plain typed arrays (no three.js) so it can be tested in Node or moved to a worker.
+import { BLOCKS, B } from '../data/blocks.js';
+import { WORLD, BIOME } from './geo.js';
+import { hash3 } from '../core/math.js';
+import { isCross } from './gen.js';
+
+const { CS, H } = WORLD;
+const M = 7; // light margin
+const RX = CS + 2 * M, RZ = CS + 2 * M;
+const ridx = (x, y, z) => (y * RZ + z) * RX + x;
+
+const OPAQUE = new Uint8Array(256), SOLIDISH = new Uint8Array(256), EMIT = new Uint8Array(256), CROSS = new Uint8Array(256);
+for (const b of BLOCKS) if (b) { OPAQUE[b.id] = b.opaque ? 1 : 0; SOLIDISH[b.id] = b.solid && !b.liquid ? 1 : 0; EMIT[b.id] = b.light; CROSS[b.id] = isCross(b.id) ? 1 : 0; }
+OPAQUE[0] = 0;
+
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+const COL = BLOCKS.map((b) => b && { top: hexRGB(b.top), side: hexRGB(b.side), bottom: hexRGB(b.bottom), spots: b.spots ? hexRGB(b.spots) : null, var: b.var });
+
+// Grass and foliage tint per biome (multipliers).
+const TINT = [];
+TINT[BIOME.PLAINS] = [1.0, 1.0, 0.95];
+TINT[BIOME.FOREST] = [0.72, 0.86, 0.78];
+TINT[BIOME.MOUNTAIN] = [0.85, 0.9, 0.9];
+TINT[BIOME.KATZE] = [0.85, 0.8, 0.7];
+TINT[BIOME.MARSH] = [0.86, 0.9, 0.7];
+TINT[BIOME.HILLS] = [1.05, 0.98, 0.85];
+TINT[BIOME.SNOW] = [0.85, 0.95, 0.95];
+TINT[BIOME.TOWN] = [0.95, 1.0, 0.9];
+const TINTED = new Set([B.GRASS, B.TALLGRASS, B.LEAVES, B.PINE_LEAVES, B.BIRCH_LEAVES, B.REEDS]);
+
+const FACES = [
+  { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+  { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+  { n: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0] },
+  { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+  { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0] },
+];
+const CORN = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const AO = [0.5, 0.68, 0.84, 1];
+
+class Buf {
+  constructor(n = 4096) { this.pos = new Float32Array(n * 3); this.nrm = new Int8Array(n * 3); this.col = new Uint8Array(n * 3); this.lit = new Uint8Array(n * 2); this.idx = []; this.n = 0; }
+  grow() {
+    const c = this.pos.length / 3 * 2;
+    const p = new Float32Array(c * 3); p.set(this.pos); this.pos = p;
+    const n = new Int8Array(c * 3); n.set(this.nrm); this.nrm = n;
+    const k = new Uint8Array(c * 3); k.set(this.col); this.col = k;
+    const l = new Uint8Array(c * 2); l.set(this.lit); this.lit = l;
+  }
+  vert(x, y, z, nx, ny, nz, r, g, b, sky, blk) {
+    if (this.n * 3 + 3 > this.pos.length) this.grow();
+    const i = this.n * 3;
+    this.pos[i] = x; this.pos[i + 1] = y; this.pos[i + 2] = z;
+    this.nrm[i] = nx * 127; this.nrm[i + 1] = ny * 127; this.nrm[i + 2] = nz * 127;
+    this.col[i] = r > 255 ? 255 : r; this.col[i + 1] = g > 255 ? 255 : g; this.col[i + 2] = b > 255 ? 255 : b;
+    this.lit[this.n * 2] = sky; this.lit[this.n * 2 + 1] = blk;
+    return this.n++;
+  }
+  out() {
+    if (!this.n) return null;
+    const nv = this.n;
+    const idx = nv > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx);
+    return { pos: this.pos.slice(0, nv * 3), nrm: this.nrm.slice(0, nv * 3), col: this.col.slice(0, nv * 3), lit: this.lit.slice(0, nv * 2), idx };
+  }
+}
+
+const blk = new Uint8Array(RX * RZ * H);
+const sky = new Uint8Array(RX * RZ * H);
+const bl = new Uint8Array(RX * RZ * H);
+const topR = new Int16Array(RX * RZ);
+const queue = new Int32Array(RX * RZ * H);
+
+function floodFill(L, qlen, decay) {
+  let head = 0;
+  while (head < qlen) {
+    const i = queue[head++];
+    const v = L[i] - decay;
+    if (v <= 0) continue;
+    const x = i % RX, z = Math.floor(i / RX) % RZ, y = Math.floor(i / (RX * RZ));
+    if (x > 0) { const j = i - 1; if (L[j] < v && !OPAQUE[blk[j]]) { L[j] = v; queue[qlen++] = j; } }
+    if (x < RX - 1) { const j = i + 1; if (L[j] < v && !OPAQUE[blk[j]]) { L[j] = v; queue[qlen++] = j; } }
+    if (z > 0) { const j = i - RX; if (L[j] < v && !OPAQUE[blk[j]]) { L[j] = v; queue[qlen++] = j; } }
+    if (z < RZ - 1) { const j = i + RX; if (L[j] < v && !OPAQUE[blk[j]]) { L[j] = v; queue[qlen++] = j; } }
+    if (y > 0) { const j = i - RX * RZ; if (L[j] < v && !OPAQUE[blk[j]]) { L[j] = v; queue[qlen++] = j; } }
+    if (y < H - 1) { const j = i + RX * RZ; if (L[j] < v && !OPAQUE[blk[j]]) { L[j] = v; queue[qlen++] = j; } }
+  }
+}
+
+export function meshChunk(world, cx, cz) {
+  const x0 = cx * CS - M, z0 = cz * CS - M;
+  // 1. copy the padded region
+  for (let gz = -1; gz <= 1; gz++) for (let gx = -1; gx <= 1; gx++) {
+    const ncx = cx + gx, ncz = cz + gz;
+    const inWorld = ncx >= 0 && ncz >= 0 && ncx < WORLD.X / CS && ncz < WORLD.Z / CS;
+    const ch = inWorld ? world.getChunk(ncx, ncz) : null;
+    const ax = gx < 0 ? CS - M : 0, bx = gx > 0 ? M : CS; // local x range in neighbour
+    const az = gz < 0 ? CS - M : 0, bz = gz > 0 ? M : CS;
+    for (let lz = az; lz < bz; lz++) for (let lx = ax; lx < bx; lx++) {
+      const rxx = gx < 0 ? lx - (CS - M) : gx === 0 ? lx + M : lx + M + CS;
+      const rzz = gz < 0 ? lz - (CS - M) : gz === 0 ? lz + M : lz + M + CS;
+      topR[rzz * RX + rxx] = ch ? ch.top[lz * CS + lx] : 0;
+      for (let y = 0; y < H; y++) blk[ridx(rxx, y, rzz)] = ch ? ch.data[(y * CS + lz) * CS + lx] : 0;
+    }
+  }
+  // 2. sky light: open sky = 15, flood under overhangs
+  sky.fill(0); bl.fill(0);
+  let q = 0;
+  for (let z = 0; z < RZ; z++) for (let x = 0; x < RX; x++) {
+    const t = topR[z * RX + x];
+    for (let y = t + 1; y < H; y++) sky[ridx(x, y, z)] = 15;
+  }
+  for (let z = 0; z < RZ; z++) for (let x = 0; x < RX; x++) {
+    const t = topR[z * RX + x];
+    const nb = [x > 0 ? topR[z * RX + x - 1] : t, x < RX - 1 ? topR[z * RX + x + 1] : t, z > 0 ? topR[(z - 1) * RX + x] : t, z < RZ - 1 ? topR[(z + 1) * RX + x] : t];
+    let mn = t;
+    for (const v of nb) if (v < mn) mn = v;
+    for (let y = mn + 1; y <= t; y++) {
+      const i = ridx(x, y, z);
+      if (!OPAQUE[blk[i]] && sky[i] < 13) { sky[i] = 13; queue[q++] = i; }
+    }
+  }
+  floodFill(sky, q, 2);
+  // 3. block light from emitters
+  q = 0;
+  for (let i = 0; i < blk.length; i++) { const e = EMIT[blk[i]]; if (e) { bl[i] = e; queue[q++] = i; } }
+  if (q) floodFill(bl, q, 2);
+
+  // 4. faces
+  const opaque = new Buf(8192), trans = new Buf(1024), cross = new Buf(1024);
+  const chunk = world.getChunk(cx, cz);
+  const biome = chunk.biome;
+  const wx0 = cx * CS, wz0 = cz * CS;
+  for (let y = 0; y < H; y++) for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+    const rx = lx + M, rz = lz + M;
+    const i = ridx(rx, y, rz);
+    const b = blk[i];
+    if (!b) continue;
+    const C = COL[b];
+    const wx = wx0 + lx, wz = wz0 + lz;
+    let tr = 1, tg = 1, tb = 1;
+    if (TINTED.has(b)) { const t = TINT[biome[lz * CS + lx]] || TINT[0]; tr = t[0]; tg = t[1]; tb = t[2]; }
+    const vr = 1 + (hash3(wx, y, wz, 11) - 0.5) * 2 * C.var;
+    if (CROSS[b]) {
+      const s = sky[i] * 17, l = bl[i] * 17;
+      const c = C.side;
+      const r = c[0] * tr * vr, g = c[1] * tg * vr, bb = c[2] * tb * vr;
+      const hgt = b === B.WHEAT ? 0.9 : b === B.REEDS ? 1.4 : b === B.MUSHROOM ? 0.45 : b === B.HERB ? 0.55 : 0.8;
+      const o = (hash3(wx, y, wz, 3) - 0.5) * 0.3;
+      for (const [ax, az, bx, bz] of [[0.15, 0.15, 0.85, 0.85], [0.85, 0.15, 0.15, 0.85]]) {
+        const v0 = cross.vert(lx + ax + o, y, lz + az, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
+        cross.vert(lx + bx + o, y, lz + bz, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
+        cross.vert(lx + bx + o, y + hgt, lz + bz, 0, 1, 0, r, g, bb, s, l);
+        cross.vert(lx + ax + o, y + hgt, lz + az, 0, 1, 0, r, g, bb, s, l);
+        cross.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
+      }
+      continue;
+    }
+    const liquid = b === B.WATER;
+    const glassy = !OPAQUE[b] && !liquid; // glass, lantern, crystal
+    const buf = liquid || b === B.GLASS ? trans : opaque;
+    const waterTop = liquid && blk[i + RX * RZ] !== B.WATER;
+    for (let f = 0; f < 6; f++) {
+      const F = FACES[f];
+      const nx = rx + F.n[0], ny = y + F.n[1], nz = rz + F.n[2];
+      if (ny < 0) continue;
+      const nb = ny >= H ? 0 : blk[ridx(nx, ny, nz)];
+      if (liquid) { if (nb === B.WATER || OPAQUE[nb]) continue; if (f !== 2 && nb !== 0 && !CROSS[nb]) continue; }
+      else if (OPAQUE[nb] || (glassy && nb === b)) continue;
+      if (!liquid && b === B.GLASS && nb === B.WATER) continue;
+      const base = f === 2 ? C.top : f === 3 ? C.bottom : C.side;
+      let cr = base[0] * vr, cg = base[1] * vr, cb = base[2] * vr;
+      if (C.spots) { const s = hash3(wx, y, wz, 40 + f) < 0.5 ? 0.45 : 0.2; cr += (C.spots[0] - cr) * s; cg += (C.spots[1] - cg) * s; cb += (C.spots[2] - cb) * s; }
+      if (f === 2 || b !== B.GRASS) { cr *= tr; cg *= tg; cb *= tb; }
+      const shade = f === 2 ? 1 : f === 3 ? 0.62 : f < 2 ? 0.8 : 0.88;
+      const ux = F.u[0], uy = F.u[1], uz = F.u[2], vx = F.v[0], vy = F.v[1], vz = F.v[2];
+      const pos = F.n[0] + F.n[1] + F.n[2] > 0;
+      const bxp = lx + (pos ? F.n[0] : 0), byp = y + (pos ? F.n[1] : 0), bzp = lz + (pos ? F.n[2] : 0);
+      const fi = ny >= H ? -1 : ridx(nx, ny, nz);
+      const vi = [];
+      const aos = [];
+      for (let k = 0; k < 4; k++) {
+        const [cu, cv] = CORN[k];
+        const su = cu ? 1 : -1, sv = cv ? 1 : -1;
+        let s1 = 0, s2 = 0, s3 = 0, ls = 0, lb = 0, cnt = 0;
+        if (fi >= 0) {
+          const i1 = ridx(nx + ux * su, ny + uy * su, nz + uz * su);
+          const i2 = ridx(nx + vx * sv, ny + vy * sv, nz + vz * sv);
+          const i3 = ridx(nx + ux * su + vx * sv, ny + uy * su + vy * sv, nz + uz * su + vz * sv);
+          const ok = (j) => j >= 0 && j < blk.length;
+          s1 = ok(i1) && OPAQUE[blk[i1]] ? 1 : 0; s2 = ok(i2) && OPAQUE[blk[i2]] ? 1 : 0; s3 = ok(i3) && OPAQUE[blk[i3]] ? 1 : 0;
+          ls = sky[fi]; lb = bl[fi]; cnt = 1;
+          if (!s1 && ok(i1)) { ls += sky[i1]; lb += bl[i1]; cnt++; }
+          if (!s2 && ok(i2)) { ls += sky[i2]; lb += bl[i2]; cnt++; }
+          if (!s3 && !(s1 && s2) && ok(i3)) { ls += sky[i3]; lb += bl[i3]; cnt++; }
+        } else { ls = 15; cnt = 1; }
+        const ao = liquid ? 3 : s1 && s2 ? 0 : 3 - (s1 + s2 + s3);
+        aos.push(ao);
+        const a = AO[ao] * shade;
+        let r = cr * a, g = cg * a, bb2 = cb * a;
+        if (b === B.GRASS && f !== 2 && f !== 3) {
+          const topEdge = (uy * cu + vy * cv) > 0;
+          if (topEdge) { const t = C.top; r = t[0] * tr * a * 0.9; g = t[1] * tg * a * 0.9; bb2 = t[2] * tb * a * 0.9; }
+        }
+        let py = byp + uy * cu + vy * cv;
+        if (waterTop && py > y + 0.5) py = y + 0.88;
+        vi.push(buf.vert(bxp + ux * cu + vx * cv, py, bzp + uz * cu + vz * cv, F.n[0], F.n[1], F.n[2], r, g, bb2, Math.round((ls / cnt) * 17), Math.round((lb / cnt) * 17)));
+      }
+      if (aos[0] + aos[2] < aos[1] + aos[3]) buf.idx.push(vi[1], vi[2], vi[3], vi[1], vi[3], vi[0]);
+      else buf.idx.push(vi[0], vi[1], vi[2], vi[0], vi[2], vi[3]);
+    }
+  }
+  return { opaque: opaque.out(), trans: trans.out(), cross: cross.out() };
+}

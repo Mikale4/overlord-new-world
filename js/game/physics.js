@@ -1,0 +1,104 @@
+// Voxel movement for the player and walking entities, plus A* pathfinding over standable cells.
+import { BLOCKS, B } from '../data/blocks.js';
+
+const R = 0.3, HEIGHT = 1.75;
+
+function solidAt(world, x, y, z) {
+  const b = world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z));
+  return BLOCKS[b].solid;
+}
+function boxHits(world, x, y, z, h = HEIGHT) {
+  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
+  const y0 = Math.floor(y), y1 = Math.floor(y + h - 0.01);
+  for (let yy = y0; yy <= y1; yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) if (BLOCKS[world.getBlock(xx, yy, zz)].solid) return true;
+  return false;
+}
+export function inWater(world, p) {
+  return world.getBlock(Math.floor(p.x), Math.floor(p.y + 0.6), Math.floor(p.z)) === B.WATER;
+}
+
+// body: {pos:{x,y,z}, vel:{x,y,z}, onGround}. wish: desired horizontal velocity {x,z}. Returns body.
+export function moveBody(world, body, wish, dt, o = {}) {
+  const p = body.pos, v = body.vel;
+  const water = inWater(world, p);
+  body.inWater = water;
+  const accel = body.onGround ? 14 : water ? 5 : 3;
+  v.x += (wish.x - v.x) * Math.min(1, accel * dt);
+  v.z += (wish.z - v.z) * Math.min(1, accel * dt);
+  if (o.fly) { v.y += ((o.flyUp || 0) * 5 - v.y) * Math.min(1, 4 * dt); }
+  else if (water) { v.y += (o.swimUp ? 4 : -1.5) * dt; v.y *= Math.pow(0.15, dt); }
+  else v.y -= 24 * dt;
+  if (o.jump && (body.onGround || (water && !o.fly))) { v.y = water ? 4.2 : 7.6; body.onGround = false; }
+  v.y = Math.max(v.y, -40);
+  // X
+  let nx = p.x + v.x * dt;
+  if (boxHits(world, nx, p.y, p.z)) {
+    if (body.onGround && !boxHits(world, nx, p.y + 1.05, p.z) && !boxHits(world, p.x, p.y + 1.05, p.z)) { p.y += 1.05; body.stepped = 0.12; }
+    else { nx = p.x; v.x = 0; }
+  }
+  p.x = nx;
+  let nz = p.z + v.z * dt;
+  if (boxHits(world, p.x, p.y, nz)) {
+    if (body.onGround && !boxHits(world, p.x, p.y + 1.05, nz) && !boxHits(world, p.x, p.y + 1.05, p.z)) { p.y += 1.05; body.stepped = 0.12; }
+    else { nz = p.z; v.z = 0; }
+  }
+  p.z = nz;
+  // Y
+  const ny = p.y + v.y * dt;
+  if (boxHits(world, p.x, ny, p.z)) {
+    if (v.y < 0) { p.y = Math.floor(ny) + 1; body.onGround = true; }
+    else p.y = Math.min(p.y, Math.floor(ny + HEIGHT) - HEIGHT - 0.001);
+    body.fallSpeed = -v.y;
+    v.y = 0;
+  } else { p.y = ny; body.onGround = false; }
+  if (p.y < 1) p.y = 1;
+  return body;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A* over the voxel surface. Nodes are standable cells (x, y, z). Steps: 4 directions, up 1, down up to 3.
+export function findPath(world, sx, sy, sz, tx, ty, tz, maxIter = 3000) {
+  sx = Math.floor(sx); sz = Math.floor(sz); tx = Math.floor(tx); tz = Math.floor(tz);
+  sy = Math.round(sy); ty = Math.round(ty);
+  const fix = (x, y, z) => { if (world.standable(x, y, z)) return y; return world.surfaceY(x, z, y, 2, 3); };
+  sy = fix(sx, sy, sz); ty = fix(tx, ty, tz);
+  if (sy == null || ty == null) return null;
+  const key = (x, y, z) => (x * 1024 + z) * 128 + y;
+  const open = [{ x: sx, y: sy, z: sz, g: 0, f: 0, k: key(sx, sy, sz), p: null }];
+  const best = new Map([[open[0].k, 0]]);
+  const closed = new Set();
+  let it = 0, near = open[0], nearD = 1e9;
+  while (open.length && it++ < maxIter) {
+    // pop lowest f (binary-ish: linear scan acceptable for small searches)
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
+    const c = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+    if (closed.has(c.k)) continue;
+    closed.add(c.k);
+    const h = Math.abs(c.x - tx) + Math.abs(c.z - tz) + Math.abs(c.y - ty);
+    if (h < nearD) { nearD = h; near = c; }
+    if (c.x === tx && c.z === tz && Math.abs(c.y - ty) <= 1) { near = c; nearD = 0; break; }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = c.x + dx, z = c.z + dz;
+      for (const dy of [0, 1, -1, -2, -3]) {
+        const y = c.y + dy;
+        if (!world.standable(x, y, z)) continue;
+        if (dy > 0 && world.isSolid(c.x, c.y + 2, c.z)) continue; // head room to step up
+        if (dy < 0 && world.isSolid(x, c.y + 1, z)) continue;
+        const k = key(x, y, z);
+        if (closed.has(k)) break;
+        const water = world.isWater(x, y, z) ? 3 : 0;
+        const g = c.g + 1 + (dy > 0 ? 0.5 : 0) + water;
+        if ((best.get(k) ?? 1e9) <= g) break;
+        best.set(k, g);
+        open.push({ x, y, z, g, f: g + (Math.abs(x - tx) + Math.abs(z - tz) + Math.abs(y - ty)) * 1.2, k, p: c });
+        break;
+      }
+    }
+  }
+  const out = [];
+  for (let n = near; n; n = n.p) out.push({ x: n.x + 0.5, y: n.y, z: n.z + 0.5 });
+  out.reverse();
+  out.complete = nearD === 0;
+  return out;
+}

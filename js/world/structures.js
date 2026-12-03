@@ -1,0 +1,893 @@
+// Hand-designed and procedural structures. Each structure has a bounding box and a paint(p, flags) function
+// that writes blocks into one chunk through a clipping Painter, so chunks can be generated lazily and
+// regenerated when a world flag changes (a village burns, a wall is raised, banners change).
+import { B } from '../data/blocks.js';
+import { WORLD, PLACES, heightAt } from './geo.js';
+import { hash2, hash3 } from '../core/math.js';
+
+const CS = WORLD.CS, H = WORLD.H;
+
+export class Painter {
+  constructor(chunk) {
+    this.d = chunk.data; this.x0 = chunk.cx * CS; this.z0 = chunk.cz * CS;
+    this.x1 = this.x0 + CS - 1; this.z1 = this.z0 + CS - 1;
+  }
+  set(x, y, z, b) {
+    if (x < this.x0 || x > this.x1 || z < this.z0 || z > this.z1 || y < 0 || y >= H) return;
+    this.d[(y * CS + (z - this.z0)) * CS + (x - this.x0)] = b;
+  }
+  get(x, y, z) {
+    if (x < this.x0 || x > this.x1 || z < this.z0 || z > this.z1) return -1;
+    if (y < 0) return B.STONE;
+    if (y >= H) return 0;
+    return this.d[(y * CS + (z - this.z0)) * CS + (x - this.x0)];
+  }
+  box(x0, y0, z0, x1, y1, z1, b) {
+    const ax = Math.max(Math.min(x0, x1), this.x0), bx = Math.min(Math.max(x0, x1), this.x1);
+    const az = Math.max(Math.min(z0, z1), this.z0), bz = Math.min(Math.max(z0, z1), this.z1);
+    const ay = Math.max(Math.min(y0, y1), 0), by = Math.min(Math.max(y0, y1), H - 1);
+    for (let y = ay; y <= by; y++) for (let z = az; z <= bz; z++) for (let x = ax; x <= bx; x++) this.d[(y * CS + (z - this.z0)) * CS + (x - this.x0)] = b;
+  }
+  // Iterate the columns of this chunk that fall inside a world-space rectangle.
+  cols(x0, z0, x1, z1, fn) {
+    const ax = Math.max(x0, this.x0), bx = Math.min(x1, this.x1), az = Math.max(z0, this.z0), bz = Math.min(z1, this.z1);
+    for (let z = az; z <= bz; z++) for (let x = ax; x <= bx; x++) fn(x, z);
+  }
+}
+
+// Local building frame: lx along the front, lz from the front (0) to the back (d-1), ly up from the floor.
+// rot 0 faces north (-z), 1 east, 2 south, 3 west.
+export function frame(ox, oy, oz, w, d, rot) {
+  const tx = (lx, lz) => (rot === 0 ? ox + lx : rot === 1 ? ox + (d - 1 - lz) : rot === 2 ? ox + (w - 1 - lx) : ox + lz);
+  const tz = (lx, lz) => (rot === 0 ? oz + lz : rot === 1 ? oz + lx : rot === 2 ? oz + (d - 1 - lz) : oz + (w - 1 - lx));
+  const sx = rot % 2 === 0 ? w : d, sz = rot % 2 === 0 ? d : w;
+  return {
+    sx, sz,
+    set(p, lx, ly, lz, b) { p.set(tx(lx, lz), oy + ly, tz(lx, lz), b); },
+    get(p, lx, ly, lz) { return p.get(tx(lx, lz), oy + ly, tz(lx, lz)); },
+    pt(lx, ly, lz) { return { x: tx(lx, lz), y: oy + ly, z: tz(lx, lz) }; },
+    bbox(m = 2, up = 24) { return [ox - m, oy - 6, oz - m, ox + sx - 1 + m, oy + up, oz + sz - 1 + m]; },
+  };
+}
+
+const STYLES = {
+  village: { found: B.COBBLE, floor: B.PLANKS, wall: B.PLANKS, corner: B.LOG, beam: B.DARK_PLANKS, base: B.LOG, roof: B.HAY, gable: B.PLANKS },
+  town: { found: B.COBBLE, floor: B.PLANKS, wall: B.PLASTER, corner: B.DARK_PLANKS, beam: B.DARK_PLANKS, base: B.COBBLE, roof: B.ROOF_RED, gable: B.PLASTER, posts: true },
+  townslate: { found: B.COBBLE, floor: B.PLANKS, wall: B.PLASTER, corner: B.DARK_PLANKS, beam: B.DARK_PLANKS, base: B.COBBLE, roof: B.ROOF_SLATE, gable: B.PLASTER, posts: true },
+  stone: { found: B.COBBLE, floor: B.STONEBRICK, wall: B.STONEBRICK, corner: B.COBBLE, beam: B.STONEBRICK, base: B.COBBLE, roof: B.ROOF_SLATE, gable: B.STONEBRICK },
+  noble: { found: B.STONEBRICK, floor: B.PLANKS, wall: B.PLASTER, corner: B.STONEBRICK, beam: B.STONEBRICK, base: B.STONEBRICK, roof: B.ROOF_SLATE, gable: B.PLASTER },
+  slum: { found: B.COBBLE, floor: B.PLANKS, wall: B.DARK_PLANKS, corner: B.LOG, beam: B.LOG, base: B.COBBLE, roof: B.HAY, gable: B.DARK_PLANKS },
+  ruin: { found: B.MOSS, floor: B.STONEBRICK, wall: B.MOSS, corner: B.STONEBRICK, beam: B.STONEBRICK, base: B.STONEBRICK, roof: 0, gable: B.MOSS },
+};
+
+// Interior layouts. Each pushes furniture [lx, ly, lz, block] and records anchors in meta (in local space,
+// converted by the caller). Anchors are standing cells: the entity's feet occupy that cell.
+const LAYOUTS = {
+  home(w, d, f, m) {
+    f.push([1, 1, d - 2, B.BED], [2, 1, d - 2, B.BED]);
+    m.l.beds.push({ bed: [1, 1, d - 2], stand: [1, 1, d - 3] });
+    if (w >= 8) { f.push([w - 2, 1, d - 2, B.BED], [w - 3, 1, d - 2, B.BED]); m.l.beds.push({ bed: [w - 2, 1, d - 2], stand: [w - 2, 1, d - 3] }); }
+    f.push([w - 2, 1, 1, B.PLANKS]);
+    f.push([1, 1, 1, B.CHEST]); m.l.chests.push([1, 1, 1]);
+    if (d >= 8) f.push([w - 2, 1, Math.floor(d / 2), B.KITCHEN]);
+    f.push([Math.floor(w / 2), 3, Math.floor(d / 2), B.LANTERN]);
+    m.l.spots.push([Math.floor(w / 2), 1, Math.floor(d / 2) - 1]);
+  },
+  shop(w, d, f, m) {
+    const dx = Math.floor(w / 2);
+    for (let lx = 1; lx <= w - 3; lx++) f.push([lx, 1, d - 3, B.PLANKS]);
+    f.push([1, 1, d - 2, B.BED], [2, 1, d - 2, B.BED]);
+    m.l.beds.push({ bed: [1, 1, d - 2], stand: [dx, 1, d - 2] });
+    f.push([w - 3, 1, d - 2, B.CRATE], [w - 3, 2, d - 2, B.BARREL]);
+    f.push([1, 1, 1, B.BARREL], [w - 2, 1, 1, B.CRATE], [w - 2, 2, 1, B.CRATE]);
+    f.push([1, 1, d - 4, B.CHEST]); m.l.chests.push([1, 1, d - 4]);
+    f.push([dx, 3, Math.floor(d / 2), B.LANTERN]);
+    m.l.work = [dx, 1, d - 2]; m.l.customer = [dx, 1, d - 4];
+  },
+  smithy(w, d, f, m) {
+    f.push([1, 1, d - 2, B.FORGE], [1, 2, d - 2, B.COBBLE], [3, 1, d - 3, B.ANVIL]);
+    f.push([w - 2, 1, d - 2, B.BARREL], [w - 2, 1, d - 3, B.CRATE], [w - 2, 1, 1, B.CHEST]);
+    m.l.chests.push([w - 2, 1, 1]);
+    m.l.work = [3, 1, d - 2]; m.l.customer = [3, 1, d - 5];
+    m.l.beds.push({ bed: null, stand: [3, 1, d - 2] });
+    m.l.stations = [[1, 1, d - 2, 'forge'], [3, 1, d - 3, 'anvil']];
+  },
+  apothecary(w, d, f, m) {
+    LAYOUTS.shop(w, d, f, m);
+    f.push([w - 2, 1, Math.floor(d / 2), B.ALCHEMY], [1, 1, Math.floor(d / 2), B.BOOKSHELF], [1, 2, Math.floor(d / 2), B.BOOKSHELF]);
+    m.l.stations = [[w - 2, 1, Math.floor(d / 2), 'alchemy']];
+  },
+  magic(w, d, f, m) {
+    LAYOUTS.shop(w, d, f, m);
+    for (let lz = 2; lz < d - 4; lz++) { f.push([1, 1, lz, B.BOOKSHELF], [1, 2, lz, B.BOOKSHELF], [w - 2, 1, lz, B.BOOKSHELF], [w - 2, 2, lz, B.BOOKSHELF]); }
+    f.push([Math.floor(w / 2) - 2, 3, 2, B.CRYSTAL], [Math.floor(w / 2) + 2, 3, 2, B.CRYSTAL]);
+  },
+  inn(w, d, f, m) {
+    // Bar along the back-left, tables in the hall, rooms along the right wall.
+    for (let lx = 1; lx <= 4; lx++) f.push([lx, 1, d - 3, B.PLANKS]);
+    f.push([1, 1, d - 2, B.KITCHEN], [4, 1, d - 2, B.BARREL], [4, 2, d - 2, B.BARREL]);
+    m.l.work = [3, 1, d - 2]; m.l.customer = [3, 1, d - 4];
+    const px = w - 6;
+    for (let lz = 0; lz < d; lz++) for (let ly = 1; ly <= 3; ly++) f.push([px, ly, lz, B.PLANKS]);
+    m.l.rooms = [];
+    for (let rz = 1; rz + 2 <= d - 2; rz += 4) {
+      for (let ly = 1; ly <= 3; ly++) { f.push([px, ly, rz + 1, 0]); if (rz + 3 < d - 1) for (let lx = px + 1; lx < w - 1; lx++) f.push([lx, ly, rz + 3, B.PLANKS]); }
+      f.push([px, 3, rz + 1, B.PLANKS]);
+      f.push([w - 2, 1, rz, B.BED], [w - 2, 1, rz + 1, B.BED]);
+      f.push([px + 1, 1, rz, B.CHEST]);
+      f.push([w - 3, 3, rz + 1, B.LANTERN]);
+      m.l.rooms.push({ bed: [w - 2, 1, rz], stand: [w - 3, 1, rz + 1], chest: [px + 1, 1, rz] });
+    }
+    for (const [tx, tz] of [[2, 3], [2, 6], [px - 2, 3], [px - 2, 6]]) if (tz < d - 4 && tx > 1) { f.push([tx, 1, tz, B.PLANKS]); m.l.spots.push([tx + 1, 1, tz]); m.l.spots.push([tx - 1, 1, tz]); }
+    f.push([Math.floor(px / 2), 3, 2, B.LANTERN], [Math.floor(px / 2), 3, d - 5, B.LANTERN]);
+    m.l.beds.push({ bed: null, stand: [2, 1, d - 2] });
+  },
+  guild(w, d, f, m) {
+    const dx = Math.floor(w / 2);
+    for (let lx = 2; lx <= w - 3; lx++) if (lx !== w - 3) f.push([lx, 1, d - 3, B.PLANKS]);
+    f.push([1, 2, 3, B.BOARD], [1, 2, 4, B.BOARD], [1, 3, 3, B.BOARD], [1, 3, 4, B.BOARD]);
+    m.l.board = [1, 2, 3]; m.l.boardStand = [2, 1, 3];
+    for (const [tx, tz] of [[w - 4, 3], [w - 4, 5]]) { f.push([tx, 1, tz, B.PLANKS]); m.l.spots.push([tx - 1, 1, tz]); m.l.spots.push([tx + 1, 1, tz]); }
+    f.push([dx, 3, 3, B.LANTERN], [dx, 3, d - 4, B.LANTERN], [1, 1, d - 2, B.BOOKSHELF], [1, 2, d - 2, B.BOOKSHELF], [w - 2, 1, d - 2, B.CHEST]);
+    m.l.chests.push([w - 2, 1, d - 2]);
+    m.l.work = [dx, 1, d - 2]; m.l.customer = [dx, 1, d - 4]; m.l.master = [w - 3, 1, d - 2];
+    m.l.beds.push({ bed: null, stand: [dx, 1, d - 2] });
+  },
+  temple(w, d, f, m) {
+    const dx = Math.floor(w / 2);
+    f.push([dx, 1, d - 2, B.ALTAR], [dx, 3, d - 2, B.CRYSTAL]);
+    for (let lz = 1; lz < d - 1; lz++) f.push([dx, 0, lz, B.CARPET]);
+    for (let lz = 3; lz < d - 4; lz += 2) for (let lx = 1; lx < w - 1; lx++) if (Math.abs(lx - dx) > 1) f.push([lx, 1, lz, B.DARK_PLANKS]);
+    f.push([1, 3, d - 3, B.LANTERN], [w - 2, 3, d - 3, B.LANTERN], [dx, 4, 3, B.LANTERN]);
+    m.l.work = [dx, 1, d - 3]; m.l.customer = [dx, 1, d - 5];
+    m.l.stations = [[dx, 1, d - 2, 'altar']];
+    m.l.beds.push({ bed: null, stand: [dx, 1, d - 3] });
+    for (let lz = 4; lz < d - 4; lz += 2) m.l.spots.push([dx + 2, 1, lz]);
+  },
+  hall(w, d, f, m) {
+    const dx = Math.floor(w / 2);
+    for (let lz = 1; lz < d - 1; lz++) f.push([dx, 0, lz, B.CARPET], [dx - 1, 0, lz, B.CARPET]);
+    for (let lx = dx - 3; lx <= dx + 2; lx++) f.push([lx, 1, d - 4, B.DARK_PLANKS]);
+    f.push([1, 2, d - 2, B.BANNER_KING], [1, 3, d - 2, B.BANNER_KING], [w - 2, 2, d - 2, B.BANNER_KING], [w - 2, 3, d - 2, B.BANNER_KING]);
+    f.push([dx, 4, 3, B.LANTERN], [dx, 4, d - 3, B.LANTERN], [2, 1, 1, B.BOOKSHELF], [2, 2, 1, B.BOOKSHELF], [w - 3, 1, 1, B.CHEST]);
+    m.l.chests.push([w - 3, 1, 1]);
+    m.l.work = [dx, 1, d - 3]; m.l.customer = [dx, 1, d - 6];
+    m.l.beds.push({ bed: null, stand: [dx, 1, d - 3] });
+    m.l.spots.push([2, 1, d - 3], [w - 3, 1, d - 3]);
+  },
+  barracks(w, d, f, m) {
+    for (let lz = 1; lz < d - 1; lz += 2) {
+      f.push([1, 1, lz, B.BED], [2, 1, lz, B.BED]); m.l.beds.push({ bed: [1, 1, lz], stand: [3, 1, lz] });
+      if (w > 7) { f.push([w - 2, 1, lz, B.BED], [w - 3, 1, lz, B.BED]); m.l.beds.push({ bed: [w - 2, 1, lz], stand: [w - 4, 1, lz] }); }
+    }
+    f.push([Math.floor(w / 2), 3, Math.floor(d / 2), B.LANTERN]);
+    m.l.spots.push([Math.floor(w / 2), 1, 2]);
+  },
+  warehouse(w, d, f, m) {
+    for (let lx = 1; lx < w - 1; lx += 2) for (let lz = 2; lz < d - 1; lz += 3) { f.push([lx, 1, lz, B.CRATE]); if (hash2(lx, lz, 7) > 0.5) f.push([lx, 2, lz, B.BARREL]); }
+    f.push([Math.floor(w / 2), 3, 1, B.LANTERN]);
+    m.l.spots.push([Math.floor(w / 2), 1, 1]);
+    m.l.work = [Math.floor(w / 2), 1, 1];
+  },
+  den(w, d, f, m) {
+    LAYOUTS.home(w, d, f, m);
+    f.push([w - 2, 1, d - 3, B.CRATE], [w - 2, 2, d - 3, B.CRATE], [w - 3, 1, 1, B.BARREL]);
+    m.l.work = [Math.floor(w / 2), 1, d - 3];
+  },
+  empty(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, Math.floor(d / 2)]); },
+};
+
+// A building: walls, floors, windows, door, gable roof and an interior layout.
+export function building(o) {
+  const { x, z, y, w, d, rot = 0, floors = 1, style = 'village', kind = 'home', id, place } = o;
+  const F = frame(x, y, z, w, d, rot);
+  const mat = STYLES[style];
+  const Hh = floors * 4;
+  const doorX = Math.floor(w / 2);
+  const furn = [];
+  const m = { l: { beds: [], chests: [], spots: [] } };
+  (LAYOUTS[kind] || LAYOUTS.home)(w, d, furn, m);
+  const P = (a) => (a ? F.pt(a[0], a[1], a[2]) : null);
+  const meta = {
+    id, kind, place, style, rot, w, d, floors, zone: o.zone,
+    door: F.pt(doorX, 1, -1), inside: F.pt(doorX, 1, 1),
+    center: F.pt(doorX, 1, Math.floor(d / 2)),
+    beds: m.l.beds.map((b) => ({ bed: P(b.bed), stand: P(b.stand) })),
+    chests: m.l.chests.map(P), spots: m.l.spots.map(P),
+    work: P(m.l.work), customer: P(m.l.customer), master: P(m.l.master),
+    board: P(m.l.board), boardStand: P(m.l.boardStand),
+    rooms: (m.l.rooms || []).map((r) => ({ bed: P(r.bed), stand: P(r.stand), chest: P(r.chest) })),
+    stations: (m.l.stations || []).map((s) => ({ ...P(s), type: s[3] })),
+    bbox: F.bbox(1, Hh + Math.ceil(d / 2) + 3),
+    burnFlag: o.burnFlag, rebuildFlag: o.rebuildFlag,
+  };
+  const paint = (p, flags) => {
+    const burned = o.burnFlag && flags[o.burnFlag] && !(o.rebuildFlag && flags[o.rebuildFlag]);
+    const hole = (lx, ly, lz) => burned && hash3(F.pt(lx, ly, lz).x, ly, F.pt(lx, ly, lz).z, 99) < 0.35 + ly * 0.08;
+    for (let lx = 0; lx < w; lx++) for (let lz = 0; lz < d; lz++) {
+      for (let ly = -4; ly < 0; ly++) { const b = F.get(p, lx, ly, lz); if (b === 0 || b === B.WATER || ly === -1) F.set(p, lx, ly, lz, mat.found); }
+      F.set(p, lx, 0, lz, burned && (lx + lz) % 3 === 0 ? B.CHARRED : mat.floor);
+      const edge = lx === 0 || lz === 0 || lx === w - 1 || lz === d - 1;
+      const corner = (lx === 0 || lx === w - 1) && (lz === 0 || lz === d - 1);
+      for (let ly = 1; ly <= Hh + 1; ly++) {
+        let b = 0;
+        if (ly <= Hh && edge) {
+          if (corner) b = mat.corner;
+          else if (ly % 4 === 0) b = mat.beam;
+          else if (ly === 1 && style !== 'village') b = mat.base;
+          else if (mat.posts && ((lz === 0 || lz === d - 1) ? lx % 4 === 0 : lz % 4 === 0)) b = mat.corner;
+          else b = mat.wall;
+          const along = lz === 0 || lz === d - 1 ? lx : lz;
+          if (ly % 4 === 2 && !corner && along % 3 === 1 && !(lz === 0 && Math.abs(lx - doorX) <= 1)) b = burned ? 0 : B.GLASS;
+          if (burned && b) b = hole(lx, ly, lz) ? 0 : B.CHARRED;
+        } else if (ly < Hh && ly % 4 === 0) b = burned ? 0 : mat.floor;
+        F.set(p, lx, ly, lz, b);
+      }
+    }
+    F.set(p, doorX, 1, 0, 0); F.set(p, doorX, 2, 0, 0);
+    if (style !== 'village' && style !== 'slum' && !burned) F.set(p, doorX, 3, -1, B.LANTERN);
+    // Gable roof running along lx.
+    if (mat.roof) {
+      for (let i = 0; ; i++) {
+        const fz = -1 + i, bz = d - i;
+        if (fz > bz) break;
+        const ry = Hh + 1 + i;
+        for (let lx = -1; lx <= w; lx++) {
+          for (const rz of fz === bz ? [fz] : [fz, bz]) {
+            if (burned && hash2(F.pt(lx, ry, rz).x, F.pt(lx, ry, rz).z, 5) < 0.7) continue;
+            F.set(p, lx, ry, rz, mat.roof);
+          }
+        }
+        for (let rz = fz + 1; rz <= bz - 1; rz++) for (const gx of [0, w - 1]) if (!burned || !hole(gx, ry, rz)) F.set(p, gx, ry, rz, burned ? B.CHARRED : mat.gable);
+        for (let lx = 1; lx < w - 1; lx++) for (let rz = fz + 1; rz <= bz - 1; rz++) F.set(p, lx, ry, rz, 0);
+      }
+    }
+    if (!burned) for (const [lx, ly, lz, b] of furn) F.set(p, lx, ly, lz, b);
+  };
+  return { id, bbox: meta.bbox, paint, meta };
+}
+
+function rotToward(x, z, tx, tz) {
+  const dx = tx - x, dz = tz - z;
+  if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 1 : 3;
+  return dz > 0 ? 2 : 0;
+}
+// Place a w x d building centred on (cx, cz) facing the point (tx, tz).
+function placed(o) {
+  const rot = o.rot ?? rotToward(o.cx, o.cz, o.tx, o.tz);
+  const sx = rot % 2 === 0 ? o.w : o.d, sz = rot % 2 === 0 ? o.d : o.w;
+  return building({ ...o, rot, x: Math.round(o.cx - sx / 2), z: Math.round(o.cz - sz / 2) });
+}
+
+// --- E-Rantel -------------------------------------------------------------------------------------
+export const ER = {
+  cx: PLACES.erantel.x, cz: PLACES.erantel.z,
+  walls: [{ rx: 118, rz: 94, h: 12 }, { rx: 80, rz: 64, h: 10 }, { rx: 42, rz: 34, h: 8 }],
+  cemetery: { x0: 644, z0: 660, x1: 676, z1: 692 },
+  market: { x: 795, z: 688 },
+};
+export function ellSD(x, z, rx, rz, cx = ER.cx, cz = ER.cz) {
+  const dx = x - cx, dz = z - cz;
+  const e = Math.sqrt((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz));
+  if (e < 1e-6) return -Math.min(rx, rz);
+  const gx = dx / (rx * rx) / e, gz = dz / (rz * rz) / e;
+  return (e - 1) / Math.hypot(gx, gz);
+}
+export function erZone(x, z) {
+  const [o, m, i] = ER.walls;
+  if (ellSD(x, z, o.rx, o.rz) > 0) return -1;
+  if (ellSD(x, z, i.rx, i.rz) < 0) return 0;
+  if (ellSD(x, z, m.rx, m.rz) < 0) return 1;
+  return 2;
+}
+
+function erantelPlan(out) {
+  const base = PLACES.erantel.base;
+  const { cx, cz } = ER;
+  const towers = [];
+  ER.walls.forEach((wl, wi) => {
+    const n = wi === 0 ? 16 : wi === 1 ? 12 : 8;
+    for (let k = 0; k < n; k++) {
+      const a = ((k + 0.5) / n) * Math.PI * 2;
+      towers.push({ x: Math.round(cx + Math.cos(a) * (wl.rx - 1.5)), z: Math.round(cz + Math.sin(a) * (wl.rz - 1.5)), h: wl.h + 4, r: 3 });
+    }
+    for (const [gx, gz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const tx = cx + gx * (wl.rx - 1.5), tz = cz + gz * (wl.rz - 1.5);
+      for (const s of [-1, 1]) towers.push({ x: Math.round(tx + (gz ? s * 6 : 0)), z: Math.round(tz + (gx ? s * 6 : 0)), h: wl.h + 6, r: 2, gate: wi });
+    }
+  });
+  ER.towers = towers;
+  const [ow] = ER.walls;
+  // Ground, avenues, walls, towers, gates and banners, painted column by column.
+  out.push({
+    id: 'erantel_base', bbox: [cx - ow.rx - 2, 0, cz - ow.rz - 2, cx + ow.rx + 2, H - 1, cz + ow.rz + 2],
+    paint(p, flags) {
+      const sorc = !!flags['erantel.sorcerer'];
+      p.cols(cx - ow.rx - 2, cz - ow.rz - 2, cx + ow.rx + 2, cz + ow.rz + 2, (x, z) => {
+        const sdO = ellSD(x, z, ow.rx, ow.rz);
+        if (sdO > 0.5) return;
+        const avenue = Math.abs(x - cx) <= 3 || Math.abs(z - cz) <= 3;
+        const zone = erZone(x, z);
+        let ground = zone === 2 ? B.PATH : B.COBBLE;
+        if (avenue) ground = B.COBBLE;
+        p.set(x, base, z, ground);
+        for (let y = base + 1; y < base + 30; y++) p.set(x, y, z, 0);
+        // walls
+        ER.walls.forEach((wl, wi) => {
+          const sd = ellSD(x, z, wl.rx, wl.rz);
+          if (sd > -3 && sd <= 0.5) {
+            const gate = avenue;
+            for (let y = base + 1; y <= base + wl.h; y++) {
+              if (gate && y <= base + 6) continue;
+              p.set(x, y, z, sd > -1 && y > base + wl.h - 2 ? B.STONEBRICK : y === base + 1 ? B.COBBLE : B.STONEBRICK);
+            }
+            if (sd > -1.2 && (x + z) % 2 === 0) p.set(x, base + wl.h + 1, z, B.STONEBRICK);
+            if (gate) p.set(x, base, z, B.COBBLE);
+          }
+        });
+        for (const t of towers) {
+          if (Math.abs(x - t.x) <= t.r && Math.abs(z - t.z) <= t.r) {
+            const edge = Math.abs(x - t.x) === t.r || Math.abs(z - t.z) === t.r;
+            for (let y = base + 1; y <= base + t.h; y++) p.set(x, y, z, edge || y === base + t.h ? B.STONEBRICK : 0);
+            if (edge && (x + z) % 2 === 0) p.set(x, base + t.h + 1, z, B.STONEBRICK);
+            if (t.gate !== undefined && edge && (Math.abs(x - cx) <= 3 || Math.abs(z - cz) <= 3) === false) {
+              const outward = ellSD(x, z, ER.walls[t.gate].rx, ER.walls[t.gate].rz) > -0.5;
+              if (outward) for (let y = base + t.h - 5; y <= base + t.h - 2; y++) p.set(x, y, z, sorc ? B.BANNER_AINZ : B.BANNER_KING);
+            }
+          }
+        }
+        // lamp posts along the avenues
+        const onX = Math.abs(x - cx) === 5 && (z - cz) % 12 === 6, onZ = Math.abs(z - cz) === 5 && (x - cx) % 12 === 6;
+        if ((onX || onZ) && sdO < -4 && zone >= 0) {
+          let clear = true;
+          ER.walls.forEach((wl) => { if (Math.abs(ellSD(x, z, wl.rx, wl.rz) + 1.5) < 3) clear = false; });
+          if (clear) { for (let y = base + 1; y <= base + 3; y++) p.set(x, y, z, B.DARK_PLANKS); p.set(x, base + 4, z, B.LANTERN); }
+        }
+      });
+    },
+  });
+
+  // Cemetery with a mausoleum hiding a crypt (used by the Zurrernorn plot).
+  const cm = ER.cemetery;
+  const mx = Math.round((cm.x0 + cm.x1) / 2), mz = Math.round((cm.z0 + cm.z1) / 2) - 4;
+  const cryptY = base - 7;
+  out.push({
+    id: 'erantel_cemetery', bbox: [cm.x0, cryptY - 2, cm.z0, cm.x1, base + 12, cm.z1],
+    paint(p) {
+      p.cols(cm.x0, cm.z0, cm.x1, cm.z1, (x, z) => {
+        const edge = x === cm.x0 || x === cm.x1 || z === cm.z0 || z === cm.z1;
+        p.set(x, base, z, B.GRASS);
+        if (edge && !(z === cm.z1 && Math.abs(x - mx) <= 1)) { p.set(x, base + 1, z, B.COBBLE); p.set(x, base + 2, z, (x + z) % 2 ? B.COBBLE : 0); }
+        else if (!edge && (x - cm.x0) % 3 === 1 && (z - cm.z0) % 4 === 2 && Math.abs(x - mx) > 5) p.set(x, base + 1, z, B.TOMBSTONE);
+      });
+      // mausoleum 7x7
+      p.box(mx - 3, base + 1, mz - 3, mx + 3, base + 6, mz + 3, B.STONEBRICK);
+      p.box(mx - 2, base + 1, mz - 2, mx + 2, base + 5, mz + 2, 0);
+      p.box(mx - 4, base + 7, mz - 4, mx + 4, base + 7, mz + 4, B.ROOF_SLATE);
+      p.box(mx - 1, base + 1, mz + 3, mx + 1, base + 3, mz + 3, 0);
+      // stairs down to the crypt, then the crypt chamber
+      for (let i = 0; i <= 6; i++) p.box(mx - 1, base - i, mz + 1 - i, mx + 1, base + 3 - i, mz + 1 - i, 0);
+      p.box(mx - 1, cryptY - 1, mz - 6, mx + 1, cryptY - 1, mz + 1, B.STONEBRICK);
+      p.box(mx - 5, cryptY, mz - 14, mx + 5, cryptY + 4, mz - 6, 0);
+      p.box(mx - 5, cryptY - 1, mz - 14, mx + 5, cryptY - 1, mz - 6, B.BLOODSTONE);
+      p.set(mx, cryptY, mz - 13, B.ALTAR); p.set(mx - 4, cryptY + 3, mz - 10, B.LANTERN); p.set(mx + 4, cryptY + 3, mz - 10, B.LANTERN);
+      p.set(mx - 3, cryptY, mz - 13, B.BONE); p.set(mx + 3, cryptY, mz - 12, B.BONE);
+    },
+  });
+  out.meta.cemetery = { gate: { x: mx, y: base + 1, z: cm.z1 + 1 }, mausoleum: { x: mx, y: base + 1, z: mz + 4 }, crypt: { x: mx, y: cryptY, z: mz - 10 }, center: { x: mx, y: base + 1, z: mz + 8 } };
+
+  // Market square stalls.
+  const mk = ER.market;
+  const stalls = [];
+  for (const [ox, oz] of [[-8, -6], [0, -6], [8, -6], [-8, 6], [0, 6], [8, 6]]) stalls.push({ x: mk.x + ox, z: mk.z + oz });
+  out.push({
+    id: 'erantel_market', bbox: [mk.x - 14, base, mk.z - 12, mk.x + 14, base + 6, mk.z + 12],
+    paint(p) {
+      p.cols(mk.x - 13, mk.z - 11, mk.x + 13, mk.z + 11, (x, z) => p.set(x, base, z, (x + z) % 5 === 0 ? B.STONEBRICK : B.COBBLE));
+      for (const s of stalls) {
+        for (const [dx, dz] of [[-2, -1], [2, -1], [-2, 1], [2, 1]]) for (let y = base + 1; y <= base + 3; y++) p.set(s.x + dx, y, s.z + dz, B.LOG);
+        p.box(s.x - 2, base + 4, s.z - 1, s.x + 2, base + 4, s.z + 1, (s.x + s.z) % 2 ? B.CLOTH_GREEN : B.WOOL_RED);
+        p.box(s.x - 1, base + 1, s.z, s.x + 1, base + 1, s.z, B.CRATE);
+        p.set(s.x + 1, base + 2, s.z, B.BARREL);
+      }
+      p.box(mk.x - 1, base + 1, mk.z - 1, mk.x + 1, base + 1, mk.z + 1, B.STONEBRICK);
+      p.set(mk.x, base + 1, mk.z, B.WATER); p.set(mk.x, base + 2, mk.z, B.LANTERN);
+    },
+  });
+  out.meta.market = { stalls: stalls.map((s) => ({ work: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? -1 : 1) }, customer: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? 2 : -2) } })), center: { x: mk.x, y: base + 1, z: mk.z + 3 } };
+
+  // Lots.
+  const lots = [];
+  const cmb = ER.cemetery;
+  for (let ix = -9; ix <= 8; ix++) for (let iz = -7; iz <= 6; iz++) {
+    const x0 = ix >= 0 ? cx + 5 + ix * 14 : cx - 16 + (ix + 1) * 14;
+    const z0 = iz >= 0 ? cz + 5 + iz * 14 : cz - 16 + (iz + 1) * 14;
+    const cs = [[x0 - 1, z0 - 1], [x0 + 11, z0 - 1], [x0 - 1, z0 + 11], [x0 + 11, z0 + 11]];
+    const sd = (wl) => cs.map(([x, z]) => ellSD(x, z, wl.rx, wl.rz));
+    const so = sd(ER.walls[0]), sm = sd(ER.walls[1]), si = sd(ER.walls[2]);
+    if (so.some((v) => v > -5)) continue;
+    let zone = -1;
+    if (si.every((v) => v < -3)) zone = 0;
+    else if (si.every((v) => v > 2) && sm.every((v) => v < -3)) zone = 1;
+    else if (sm.every((v) => v > 2)) zone = 2;
+    if (zone < 0) continue;
+    if (x0 + 12 > cmb.x0 - 2 && x0 - 2 < cmb.x1 + 2 && z0 + 12 > cmb.z0 - 2 && z0 - 2 < cmb.z1 + 2) continue;
+    if (Math.abs(x0 + 5 - mk.x) < 20 && Math.abs(z0 + 5 - mk.z) < 18) continue;
+    let towerHit = false;
+    for (const t of towers) if (t.x + t.r + 1 >= x0 - 1 && t.x - t.r - 1 <= x0 + 11 && t.z + t.r + 1 >= z0 - 1 && t.z - t.r - 1 <= z0 + 11) towerHit = true;
+    if (towerHit) continue;
+    lots.push({ x0, z0, cx: x0 + 5, cz: z0 + 5, zone, used: false });
+  }
+  const specials = [
+    { kind: 'guild', id: 'er_guild', zone: 1, at: [760, 668], w: 11, d: 11, style: 'stone' },
+    { kind: 'inn', id: 'er_inn_copper', zone: 1, at: [722, 668], w: 13, d: 11, style: 'town' },
+    { kind: 'inn', id: 'er_inn_silver', zone: 1, at: [772, 730], w: 13, d: 11, style: 'noble', floors: 2 },
+    { kind: 'temple', id: 'er_temple', zone: 1, at: [716, 730], w: 9, d: 11, style: 'stone' },
+    { kind: 'apothecary', id: 'er_bareare', zone: 1, at: [702, 712], w: 9, d: 9, style: 'town' },
+    { kind: 'smithy', id: 'er_smithy', zone: 1, at: [800, 662], w: 9, d: 9, style: 'stone' },
+    { kind: 'shop', id: 'er_general', zone: 1, at: [716, 684], w: 9, d: 9, style: 'town' },
+    { kind: 'magic', id: 'er_magicguild', zone: 1, at: [790, 738], w: 11, d: 11, style: 'stone', floors: 2 },
+    { kind: 'shop', id: 'er_armory', zone: 1, at: [810, 690], w: 9, d: 9, style: 'townslate' },
+    { kind: 'home', id: 'er_forsale_a', zone: 1, at: [700, 740], w: 9, d: 9, style: 'town', floors: 2 },
+    { kind: 'home', id: 'er_forsale_b', zone: 2, at: [700, 790], w: 9, d: 9, style: 'town' },
+    { kind: 'hall', id: 'er_hall', zone: 0, at: [758, 690], w: 11, d: 11, style: 'noble', floors: 2 },
+    { kind: 'warehouse', id: 'er_granary', zone: 0, at: [730, 712], w: 11, d: 9, style: 'stone' },
+    { kind: 'barracks', id: 'er_barracks_n', zone: 2, at: [722, 622], w: 11, d: 9, style: 'stone' },
+    { kind: 'barracks', id: 'er_barracks_e', zone: 2, at: [838, 676], w: 11, d: 9, style: 'stone' },
+    { kind: 'den', id: 'er_den', zone: 2, at: [830, 752], w: 8, d: 8, style: 'slum' },
+    { kind: 'warehouse', id: 'er_warehouse', zone: 2, at: [850, 712], w: 11, d: 9, style: 'townslate' },
+    { kind: 'shop', id: 'er_tailor', zone: 1, at: [775, 662], w: 8, d: 8, style: 'town' },
+  ];
+  for (const s of specials) {
+    let best = null, bd = 1e9;
+    for (const l of lots) if (!l.used && l.zone === s.zone) { const dd = Math.hypot(l.cx - s.at[0], l.cz - s.at[1]); if (dd < bd) { bd = dd; best = l; } }
+    if (!best) continue;
+    best.used = true;
+    out.addBuilding(lotBuilding(best, s, base));
+  }
+  let n = 0;
+  for (const l of lots) {
+    if (l.used) continue;
+    l.used = true;
+    const hsh = hash2(l.x0, l.z0, 17);
+    if (l.zone === 2 && hsh < 0.12) { // training yard / garden
+      out.push({ id: 'er_yard_' + n++, bbox: [l.x0, base, l.z0, l.x0 + 10, base + 3, l.z0 + 10], paint(p) { p.cols(l.x0, l.z0, l.x0 + 10, l.z0 + 10, (x, z) => { p.set(x, base, z, B.GRASS); if ((x - l.x0) % 4 === 1 && (z - l.z0) % 4 === 1) { p.set(x, base + 1, z, B.LOG); p.set(x, base + 2, z, B.HAY); } }); } });
+      continue;
+    }
+    const w = 7 + Math.floor(hash2(l.x0, l.z0, 3) * 4), d = 7 + Math.floor(hash2(l.x0, l.z0, 4) * 4);
+    const style = l.zone === 0 ? 'noble' : l.zone === 1 ? (hsh < 0.5 ? 'town' : 'townslate') : (hsh < 0.4 ? 'slum' : 'town');
+    const floors = l.zone < 2 && hash2(l.x0, l.z0, 9) < 0.55 ? 2 : 1;
+    const kind = l.zone === 2 && hash2(l.x0, l.z0, 11) < 0.15 ? 'warehouse' : 'home';
+    out.addBuilding(lotBuilding(l, { kind, id: 'er_house_' + n++, zone: l.zone, w, d, style, floors }, base));
+  }
+}
+function lotBuilding(l, s, base) {
+  const { cx, cz } = ER;
+  const dxA = Math.abs(l.cx - cx), dzA = Math.abs(l.cz - cz);
+  let rot;
+  if (dxA < dzA) rot = l.cx > cx ? 3 : 1; else rot = l.cz > cz ? 0 : 2;
+  const w = Math.min(s.w, 11), d = Math.min(s.d, 11);
+  const sx = rot % 2 === 0 ? w : d, sz = rot % 2 === 0 ? d : w;
+  const b = building({ ...s, place: 'erantel', zone: l.zone, rot, w, d, y: base, x: l.x0 + Math.floor((11 - sx) / 2), z: l.z0 + Math.floor((11 - sz) / 2) });
+  const yard = { id: s.id + '_yard', bbox: [l.x0, base, l.z0, l.x0 + 10, base, l.z0 + 10], paint(p) { p.cols(l.x0, l.z0, l.x0 + 10, l.z0 + 10, (x, z) => p.set(x, base, z, l.zone === 2 ? B.GRASS : B.PATH)); } };
+  return [yard, b];
+}
+
+// --- Villages ------------------------------------------------------------------------------------
+function carnePlan(out) {
+  const c = PLACES.carne, base = c.base;
+  const houses = [
+    { id: 'carne_chief', at: [470, 418], w: 9, d: 8, kind: 'home' },
+    { id: 'carne_emmot', at: [497, 412], w: 7, d: 7, kind: 'home' },
+    { id: 'carne_h1', at: [448, 424], w: 7, d: 7 }, { id: 'carne_h2', at: [442, 442], w: 7, d: 6, burn: true },
+    { id: 'carne_h3', at: [450, 461], w: 8, d: 7 }, { id: 'carne_h4', at: [470, 466], w: 7, d: 7, burn: true },
+    { id: 'carne_h5', at: [490, 462], w: 7, d: 7 }, { id: 'carne_h6', at: [499, 443], w: 8, d: 7, burn: true },
+    { id: 'carne_h7', at: [490, 424], w: 7, d: 6 }, { id: 'carne_store', at: [455, 405], w: 7, d: 7, kind: 'shop' },
+    { id: 'carne_barn', at: [430, 462], w: 9, d: 7, kind: 'warehouse' },
+  ];
+  for (const h of houses) out.addBuilding([placed({ ...h, cx: h.at[0], cz: h.at[1], tx: c.x, tz: c.z, y: base, style: 'village', place: 'carne', kind: h.kind || 'home', burnFlag: h.burn ? 'carne.raided' : null, rebuildFlag: 'carne.rebuilt' })]);
+  // Well, fields, palisade (grows as the village fortifies), goblin tents.
+  out.push({
+    id: 'carne_grounds', bbox: [c.x - 70, base - 2, c.z - 50, c.x + 70, base + 8, c.z + 70],
+    paint(p, flags) {
+      p.box(c.x - 1, base, c.z - 1, c.x + 1, base + 1, c.z + 1, B.COBBLE);
+      p.set(c.x, base, c.z, B.WATER); p.set(c.x, base + 1, c.z, B.WATER);
+      for (const [dx, dz] of [[-1, -1], [1, 1]]) for (let y = base + 2; y <= base + 3; y++) p.set(c.x + dx, y, c.z + dz, B.LOG);
+      p.box(c.x - 1, base + 4, c.z - 1, c.x + 1, base + 4, c.z + 1, B.HAY);
+      // fields south and east
+      const fields = [[440, 478, 500, 500], [508, 425, 528, 470]];
+      for (const [x0, z0, x1, z1] of fields) p.cols(x0, z0, x1, z1, (x, z) => {
+        if ((x - x0) % 5 === 2) { p.set(x, base, z, B.WATER); p.set(x, base + 1, z, 0); }
+        else { p.set(x, base, z, B.FARMLAND); p.set(x, base + 1, z, B.WHEAT); }
+      });
+      const prog = flags['carne.palisade'] || 0;
+      if (prog > 0) {
+        p.cols(c.x - 40, c.z - 40, c.x + 40, c.z + 40, (x, z) => {
+          const d = Math.hypot(x - c.x, z - c.z);
+          if (d < 36.5 || d > 37.6) return;
+          let a = Math.atan2(z - c.z, x - c.x) / (Math.PI * 2); if (a < 0) a += 1;
+          if (a > prog) return;
+          if (Math.abs(x - c.x) <= 2 && z > c.z) return; // south gate (road)
+          if (Math.abs(x - c.x) <= 2 && z < c.z) return; // north gate (forest)
+          if (z > c.z + 25 && x > c.x - 4 && x < c.x + 30) return; // road to E-Rantel
+          for (let y = base + 1; y <= base + 4; y++) p.set(x, y, z, B.LOG);
+          if ((x + z) % 2 === 0) p.set(x, base + 5, z, B.LOG);
+        });
+        if (prog >= 1) { // watchtower at the south gate
+          const tx = c.x + 5, tz = c.z + 36;
+          for (const [dx, dz] of [[0, 0], [2, 0], [0, 2], [2, 2]]) for (let y = base + 1; y <= base + 7; y++) p.set(tx + dx, y, tz + dz, B.LOG);
+          p.box(tx, base + 7, tz, tx + 2, base + 7, tz + 2, B.PLANKS);
+          p.box(tx, base + 9, tz, tx + 2, base + 9, tz + 2, B.HAY);
+          p.set(tx + 1, base + 8, tz + 1, B.LANTERN);
+        }
+      }
+      if (flags['carne.goblins']) {
+        for (const [gx, gz] of [[515, 410], [522, 418], [512, 400]]) {
+          for (let i = 0; i < 3; i++) for (let dz = -2; dz <= 2; dz++) { p.set(gx - 2 + i, base + 1 + i, gz + dz, B.CLOTH_GREEN); p.set(gx + 2 - i, base + 1 + i, gz + dz, B.CLOTH_GREEN); }
+        }
+        p.set(518, base + 1, 408, B.CAMPFIRE);
+      }
+    },
+  });
+  out.meta.carne = { center: { x: c.x, y: base + 1, z: c.z + 3 }, fields: [{ x: 470, y: base + 1, z: 488 }, { x: 515, y: base + 1, z: 448 }, { x: 452, y: base + 1, z: 490 }], goblins: { x: 518, y: base + 1, z: 412 }, gateS: { x: c.x, y: base + 1, z: c.z + 40 }, gateN: { x: c.x, y: base + 1, z: c.z - 40 } };
+}
+
+function hollinPlan(out) {
+  const c = PLACES.hollin, base = c.base;
+  const hs = [[318, 422], [342, 420], [312, 440], [348, 442], [330, 452], [324, 412]];
+  hs.forEach((h, i) => out.addBuilding([placed({ id: 'hollin_h' + i, cx: h[0], cz: h[1], tx: c.x, tz: c.z, w: 7, d: 6, y: base, style: 'village', place: 'hollin', kind: i === 0 ? 'shop' : 'home', burnFlag: 'hollin.burned' })]));
+  out.push({
+    id: 'hollin_grounds', bbox: [c.x - 40, base - 1, c.z - 30, c.x + 10, base + 4, c.z + 30],
+    paint(p, flags) {
+      p.cols(296, 425, 306, 450, (x, z) => { p.set(x, base, z, (x % 4 === 0) ? B.WATER : B.FARMLAND); p.set(x, base + 1, z, x % 4 === 0 || flags['hollin.burned'] ? 0 : B.WHEAT); });
+      p.box(c.x, base, c.z, c.x, base + 1, c.z, B.COBBLE);
+    },
+  });
+  out.meta.hollin = { center: { x: c.x, y: base + 1, z: c.z + 2 }, fields: [{ x: 301, y: base + 1, z: 437 }] };
+}
+
+function waystationPlan(out) {
+  const c = PLACES.waystation, base = c.base;
+  out.addBuilding([placed({ id: 'way_inn', cx: c.x, cz: c.z - 2, rot: 2, w: 13, d: 11, y: base, style: 'village', place: 'waystation', kind: 'inn' })]);
+  out.push({ id: 'way_well', bbox: [c.x - 12, base, c.z + 4, c.x + 12, base + 4, c.z + 12], paint(p) { for (let y = base + 1; y <= base + 2; y++) for (const dx of [-9, -5]) p.set(c.x + dx, y, c.z + 8, B.LOG); p.box(c.x - 9, base + 3, c.z + 8, c.x - 5, base + 3, c.z + 8, B.LOG); p.box(c.x - 8, base + 1, c.z + 7, c.x - 6, base + 1, c.z + 9, B.HAY); } });
+}
+
+// --- Nazarick (surface) ---------------------------------------------------------------------------
+function nazarickPlan(out) {
+  const c = PLACES.nazarick, base = c.base;
+  const R = 30;
+  out.push({
+    id: 'nazarick', bbox: [c.x - 62, base - 2, c.z - 62, c.x + 62, base + 22, c.z + 62],
+    paint(p, flags) {
+      const hill = flags['nazarick.hill'] || 0;
+      p.cols(c.x - 62, c.z - 62, c.x + 62, c.z + 62, (x, z) => {
+        const dx = x - c.x, dz = z - c.z;
+        const ax = Math.abs(dx), az = Math.abs(dz);
+        if (ax <= R && az <= R) {
+          const edge = ax === R || az === R;
+          const gate = (ax <= 1 && az === R) || (az <= 1 && ax === R);
+          p.set(x, base, z, (ax <= 2 || az <= 2) ? B.STONEBRICK : B.GRASS);
+          if (edge && !gate) { for (let y = base + 1; y <= base + 3; y++) p.set(x, y, z, B.DARKSTONE); if ((x + z) % 2 === 0) p.set(x, base + 4, z, B.DARKSTONE); }
+          else if (!edge && ax > 12 && az > 12 && dx % 3 === 0 && dz % 4 === 0) { p.set(x, base + 1, z, B.TOMBSTONE); if (hash2(x, z, 1) < 0.3) p.set(x, base + 2, z, B.TOMBSTONE); }
+          else if (!edge && hash2(x, z, 2) < 0.012) { for (let y = base + 1; y <= base + 4; y++) p.set(x, y, z, B.DEAD_WOOD); }
+        }
+        // corner crypts
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          const kx = c.x + sx * 22, kz = c.z + sz * 22;
+          if (Math.abs(x - kx) <= 3 && Math.abs(z - kz) <= 3) {
+            const e = Math.abs(x - kx) === 3 || Math.abs(z - kz) === 3;
+            for (let y = base + 1; y <= base + 6; y++) p.set(x, y, z, e ? (y === base + 6 ? B.MARBLE : B.DARKSTONE) : (y === base + 6 ? B.DARKSTONE : 0));
+            if (Math.abs(x - kx) <= 4 && Math.abs(z - kz) <= 4) p.set(x, base + 7, z, B.MARBLE);
+          }
+        }
+        // central mausoleum: stepped marble base, dark walls, marble pillars
+        if (ax <= 12 && az <= 12) {
+          const step = Math.max(0, Math.min(3, 12 - Math.max(ax, az)));
+          for (let y = base + 1; y <= base + step; y++) p.set(x, y, z, B.MARBLE);
+          if (ax <= 8 && az <= 8) {
+            const wall = ax === 8 || az === 8;
+            const pillar = wall && ((ax === 8 && dz % 3 === 0) || (az === 8 && dx % 3 === 0));
+            for (let y = base + 4; y <= base + 14; y++) p.set(x, y, z, wall ? (pillar ? B.MARBLE : B.DARKSTONE) : (y === base + 14 ? B.DARKSTONE : 0));
+            p.set(x, base + 15, z, ax === 8 || az === 8 ? B.GOLD : B.MARBLE);
+            if (ax <= 4 && az <= 4) p.set(x, base + 16, z, ax === 4 || az === 4 ? B.MARBLE : B.DARKSTONE);
+            if (dz === 8 && ax <= 2) for (let y = base + 4; y <= base + 8; y++) p.set(x, y, z, B.OBSIDIAN);
+          }
+          if (dz >= 9 && ax <= 3) for (let y = base + 1; y <= base + 3; y++) p.set(x, y, z, y <= base + Math.max(0, 12 - dz) ? B.MARBLE : 0);
+          if (dz === 9 && ax === 3) { p.set(x, base + 4, z, B.MARBLE); p.set(x, base + 5, z, B.MARBLE); p.set(x, base + 6, z, B.CRYSTAL); }
+        }
+        // Aura and Mare's earthen embankment, raised over several days
+        if (hill > 0) {
+          const d = Math.hypot(dx, dz);
+          if (d > 40 && d < 60) {
+            const t = 1 - Math.abs(d - 50) / 10;
+            const hh = Math.round(hill * 9 * Math.sin(t * Math.PI / 2) + (hash2(x, z, 8) - 0.5) * hill);
+            for (let y = base + 1; y <= base + hh; y++) p.set(x, y, z, y === base + hh ? B.GRASS : B.DIRT);
+          }
+        }
+      });
+    },
+  });
+  out.interact.set(`${c.x},${base + 4},${c.z + 8}`, { type: 'sealed', label: 'Sealed gate' });
+  for (let dx = -2; dx <= 2; dx++) for (let y = base + 4; y <= base + 8; y++) out.interact.set(`${c.x + dx},${y},${c.z + 8}`, { type: 'sealed', label: 'Sealed gate' });
+  out.meta.nazarick = { gate: { x: c.x, y: base + 4, z: c.z + 10 }, center: { x: c.x, y: base + 1, z: c.z + 16 }, outside: { x: c.x, y: base + 1, z: c.z + 34 } };
+}
+
+// --- Wilderness sites -----------------------------------------------------------------------------
+function surf(x, z) { return Math.floor(heightAt(x, z)); }
+function minSurf(x0, z0, x1, z1) {
+  let m = 1e9;
+  for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) m = Math.min(m, surf(x, z));
+  return m;
+}
+
+function wiseKingPlan(out) {
+  const c = PLACES.wiseking;
+  const by = surf(c.x, c.z);
+  out.push({
+    id: 'wiseking', bbox: [c.x - 14, by - 3, c.z - 14, c.x + 14, by + 36, c.z + 14],
+    paint(p) {
+      for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+        if (Math.abs(dx) === 3 && Math.abs(dz) === 3) continue;
+        for (let y = by - 2; y <= by + 24; y++) p.set(c.x + dx, y, c.z + dz, B.LOG);
+      }
+      p.box(c.x - 2, by + 1, c.z - 2, c.x + 2, by + 4, c.z + 2, 0);
+      p.box(c.x - 1, by + 1, c.z + 3, c.x + 1, by + 3, c.z + 3, 0);
+      p.box(c.x - 2, by, c.z - 2, c.x + 2, by, c.z + 2, B.DIRT);
+      p.set(c.x - 1, by + 1, c.z - 2, B.BONE); p.set(c.x + 2, by + 1, c.z - 1, B.HAY); p.set(c.x + 2, by + 1, c.z, B.HAY);
+      for (const [rx, rz] of [[-5, 0], [5, 1], [0, -5], [1, 5], [-4, -4], [4, 4]]) for (let y = by - 1; y <= by + 1; y++) p.set(c.x + rx, y, c.z + rz, B.LOG);
+      for (let dx = -12; dx <= 12; dx++) for (let dz = -12; dz <= 12; dz++) for (let dy = -5; dy <= 6; dy++) {
+        const d = Math.hypot(dx, dz * 1.0, dy * 1.6);
+        if (d < 11.5 - hash3(dx, dy, dz, 4) * 2.5) p.set(c.x + dx, by + 26 + dy, c.z + dz, B.LEAVES);
+      }
+      for (let y = by + 22; y <= by + 28; y++) for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) p.set(c.x + dx, y, c.z + dz, B.LOG);
+    },
+  });
+  out.meta.wiseking = { den: { x: c.x, y: by + 1, z: c.z }, front: { x: c.x, y: by + 1, z: c.z + 7 } };
+}
+
+function goblinCampPlan(out) {
+  const c = PLACES.goblincamp, base = c.base;
+  out.push({
+    id: 'goblincamp', bbox: [c.x - 14, base - 1, c.z - 14, c.x + 14, base + 6, c.z + 14],
+    paint(p) {
+      const tents = [[-6, -5], [5, -6], [-7, 5], [6, 4], [0, 8]];
+      for (const [tx, tz] of tents) for (let i = 0; i < 3; i++) for (let dz = -1; dz <= 1; dz++) {
+        p.set(c.x + tx - 2 + i, base + 1 + i, c.z + tz + dz, i === 2 ? B.HAY : B.CLOTH_GREEN);
+        p.set(c.x + tx + 2 - i, base + 1 + i, c.z + tz + dz, i === 2 ? B.HAY : B.CLOTH_GREEN);
+      }
+      p.set(c.x, base + 1, c.z, B.CAMPFIRE);
+      p.set(c.x + 2, base + 1, c.z - 2, B.CHEST);
+      p.set(c.x - 3, base + 1, c.z + 1, B.BONE);
+      for (let a = 0; a < 40; a++) {
+        const ang = (a / 40) * Math.PI * 2; if (Math.abs(Math.sin(ang)) > 0.9 && Math.cos(ang) < 0) continue;
+        const x = Math.round(c.x + Math.cos(ang) * 12), z = Math.round(c.z + Math.sin(ang) * 12);
+        if (hash2(x, z, 3) < 0.7) for (let y = base + 1; y <= base + 2 + (a % 2); y++) p.set(x, y, z, B.LOG);
+      }
+    },
+  });
+  out.interact.set(`${c.x + 2},${base + 1},${c.z - 2}`, { type: 'chest', owner: 'goblins', loot: 'goblin_cache', label: 'Goblin stash' });
+  out.meta.goblincamp = { center: { x: c.x, y: base + 1, z: c.z + 3 } };
+}
+
+// A buried complex: a stair tunnel from the surface down to rooms carved at a safe depth.
+function dig(out, o) {
+  const { id, ex, ez, dirz = -1, rooms, depth = 7, lantern = true, deco } = o;
+  let rx0 = 1e9, rz0 = 1e9, rx1 = -1e9, rz1 = -1e9;
+  for (const r of rooms) { rx0 = Math.min(rx0, r[0]); rz0 = Math.min(rz0, r[1]); rx1 = Math.max(rx1, r[2]); rz1 = Math.max(rz1, r[3]); }
+  const floor = Math.min(minSurf(rx0, rz0, rx1, rz1), surf(ex, ez)) - depth;
+  const ey = surf(ex, ez) + 1;
+  const steps = [];
+  let y = ey, z = ez;
+  while (y > floor) { steps.push([z, y]); y--; z += dirz; }
+  const tunnelEnd = z;
+  out.push({
+    id, bbox: [Math.min(rx0, ex - 2) - 1, floor - 2, Math.min(rz0, ez, tunnelEnd) - 2, Math.max(rx1, ex + 2) + 1, ey + 6, Math.max(rz1, ez, tunnelEnd) + 2],
+    paint(p, flags) {
+      for (const [sz, sy] of steps) {
+        p.box(ex - 1, sy, sz, ex + 1, sy + 3, sz, 0);
+        p.box(ex - 1, sy - 1, sz, ex + 1, sy - 1, sz, B.COBBLE);
+        p.set(ex - 2, sy + 3, sz, B.PLANKS); p.set(ex + 2, sy + 3, sz, B.PLANKS);
+      }
+      for (const r of rooms) {
+        const [x0, z0, x1, z1, hh = 4] = r;
+        p.box(x0, floor, z0, x1, floor + hh - 1, z1, 0);
+        p.box(x0, floor - 1, z0, x1, floor - 1, z1, o.floorBlock || B.COBBLE);
+        if (lantern && x1 - x0 >= 2) { p.set(x0 + 1, floor + hh - 1, z0 + 1, B.LANTERN); if (x1 - x0 > 6 || z1 - z0 > 6) p.set(x1 - 1, floor + hh - 1, z1 - 1, B.LANTERN); }
+      }
+      if (deco) deco(p, floor, flags);
+    },
+  });
+  return { floor, entrance: { x: ex, y: ey, z: ez + (dirz > 0 ? -1 : 1) }, bottom: { x: ex, y: floor, z: tunnelEnd } };
+}
+
+function hideoutPlan(out) {
+  const ex = 872, ez = 342;
+  const info = dig(out, {
+    id: 'hideout', ex, ez, depth: 8, rooms: [
+      [870, 310, 874, 342 - 6, 4], // corridor (overlaps the stair end)
+      [862, 298, 882, 310, 5], // main hall
+      [884, 300, 891, 307, 4], [883, 303, 884, 304, 3], // Brain's room + passage
+      [853, 300, 860, 307, 4], [860, 303, 862, 304, 3], // storage
+      [870, 288, 874, 298, 4], // back passage
+    ],
+    deco(p, f, flags) {
+      const gone = flags['hideout.massacre'];
+      for (let x = 863; x <= 881; x += 3) { p.set(x, f, 299, B.BED); p.set(x, f, 300, B.BED); }
+      for (const [tx, tz] of [[868, 305], [876, 305]]) { p.set(tx, f, tz, B.PLANKS); p.set(tx + 1, f, tz, B.PLANKS); }
+      p.set(889, f, 302, B.BED); p.set(889, f, 303, B.BED); p.set(886, f, 306, B.CHEST);
+      p.set(854, f, 301, B.CHEST); p.set(855, f, 301, B.CRATE); p.set(854, f, 306, B.BARREL); p.set(858, f, 306, B.CRATE); p.set(858, f + 1, 306, B.CRATE);
+      if (gone) for (let i = 0; i < 14; i++) p.set(863 + ((i * 7) % 19), f, 302 + ((i * 5) % 8), B.BONE);
+    },
+  });
+  out.interact.set(`886,${info.floor},306`, { type: 'chest', owner: 'brain', loot: 'brain_chest', label: 'Iron-bound chest' });
+  out.interact.set(`854,${info.floor},301`, { type: 'chest', owner: 'mercs', loot: 'bandit_cache', label: 'Mercenary stores' });
+  out.meta.hideout = { ...info, hall: { x: 872, y: info.floor, z: 304 }, brain: { x: 887, y: info.floor, z: 304 }, storage: { x: 857, y: info.floor, z: 304 } };
+}
+
+function minePlan(out) {
+  const ex = 540, ez = 114;
+  const info = dig(out, {
+    id: 'mine', ex, ez, depth: 6, rooms: [
+      [538, 80, 542, 104, 4], [522, 90, 538, 92, 3], [542, 82, 558, 84, 3], [518, 86, 523, 94, 4], [557, 78, 563, 86, 4],
+    ],
+    deco(p, f) {
+      for (let z = 82; z <= 104; z += 5) { for (let y = f; y <= f + 2; y++) { p.set(537, y, z, B.LOG); p.set(543, y, z, B.LOG); } p.box(537, f + 3, z, 543, f + 3, z, B.PLANKS); }
+      for (let x = 516; x <= 565; x++) for (let z = 76; z <= 106; z++) for (let y = f - 1; y <= f + 4; y++) {
+        const b = p.get(x, y, z);
+        if (b !== B.STONE && b !== B.DIRT) continue;
+        let air = false;
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) if (p.get(x + dx, y + dy, z + dz) === 0) air = true;
+        if (!air) continue;
+        const r = hash3(x, y, z, 77);
+        if (r < 0.16) p.set(x, y, z, B.IRON_ORE); else if (r < 0.175 && (x < 524 || x > 556)) p.set(x, y, z, B.MITHRIL_ORE);
+      }
+      p.set(560, f, 80, B.CHEST);
+    },
+  });
+  out.interact.set(`560,${info.floor},80`, { type: 'chest', owner: 'none', loot: 'mine_cache', label: 'Abandoned miner\'s chest' });
+  out.meta.mine = { ...info, deep: { x: 560, y: info.floor, z: 82 } };
+}
+
+function cryptPlan(out) {
+  const c = PLACES.crypt, base = c.base;
+  out.addBuilding([building({ id: 'crypt_chapel', x: c.x - 4, z: c.z - 5, y: base, w: 9, d: 11, rot: 0, style: 'ruin', kind: 'empty', place: 'crypt' })]);
+  const fy = base - 9;
+  out.push({
+    id: 'crypt_under', bbox: [c.x - 16, fy - 2, c.z - 30, c.x + 16, base + 2, c.z + 6],
+    paint(p) {
+      for (let i = 0; i < 9; i++) { p.box(c.x - 1, base - i, c.z + 2 - i, c.x + 1, base + 3 - i, c.z + 2 - i, 0); p.box(c.x - 1, base - i - 1, c.z + 2 - i, c.x + 1, base - i - 1, c.z + 2 - i, B.STONEBRICK); }
+      const rooms = [[c.x - 1, c.z - 16, c.x + 1, c.z - 6], [c.x - 10, c.z - 14, c.x - 3, c.z - 8], [c.x + 3, c.z - 14, c.x + 10, c.z - 8], [c.x - 2, c.z - 15, c.x - 2, c.z - 11], [c.x + 2, c.z - 13, c.x + 2, c.z - 11], [c.x - 6, c.z - 28, c.x + 6, c.z - 17]];
+      for (const [x0, z0, x1, z1] of rooms) { p.box(x0, fy, z0, x1, fy + 3, z1, 0); p.box(x0, fy - 1, z0, x1, fy - 1, z1, B.STONEBRICK); }
+      for (let x = c.x - 9; x <= c.x - 4; x += 2) { p.set(x, fy, c.z - 13, B.TOMBSTONE); p.set(x, fy, c.z - 9, B.BONE); }
+      for (let x = c.x + 4; x <= c.x + 9; x += 2) { p.set(x, fy, c.z - 13, B.TOMBSTONE); p.set(x, fy, c.z - 9, B.TOMBSTONE); }
+      p.box(c.x - 1, fy, c.z - 26, c.x + 1, fy, c.z - 24, B.DARKSTONE);
+      p.set(c.x, fy + 1, c.z - 25, B.CHEST);
+      for (const [x, z] of [[c.x - 5, c.z - 18], [c.x + 5, c.z - 18], [c.x - 5, c.z - 27], [c.x + 5, c.z - 27], [c.x, c.z - 7]]) p.set(x, fy + 3, z, B.CRYSTAL);
+    },
+  });
+  out.interact.set(`${c.x},${fy + 1},${c.z - 25}`, { type: 'chest', owner: 'none', loot: 'crypt_hoard', label: 'Sarcophagus hoard' });
+  out.meta.crypt = { top: { x: c.x, y: base + 1, z: c.z + 3 }, hall: { x: c.x, y: fy, z: c.z - 10 }, boss: { x: c.x, y: fy, z: c.z - 21 }, sideL: { x: c.x - 7, y: fy, z: c.z - 11 }, sideR: { x: c.x + 7, y: fy, z: c.z - 11 } };
+}
+
+function greenClawPlan(out) {
+  const c = PLACES.greenclaw, fy = WORLD.SEA + 2;
+  const huts = [[-9, -6], [-2, -10], [6, -8], [-10, 4], [-3, 9], [7, 7]];
+  let ex = c.x, steps = 0;
+  while (heightAt(ex, c.z) < fy - 0.5 && steps < 80) { ex++; steps++; }
+  out.push({
+    id: 'greenclaw', bbox: [c.x - 16, 8, c.z - 16, ex + 2, fy + 8, c.z + 16],
+    paint(p, flags) {
+      const nazBanner = flags['lizardmen.subjugated'];
+      const platform = (x0, z0, x1, z1) => {
+        p.box(x0, fy, z0, x1, fy, z1, B.PLANKS);
+        for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) for (let y = fy - 1; y >= 8; y--) { const b = p.get(x, y, z); if (b > 0 && b !== B.WATER) break; p.set(x, y, z, B.LOG); }
+      };
+      platform(c.x - 3, c.z - 3, c.x + 3, c.z + 3);
+      p.set(c.x, fy + 1, c.z, B.CAMPFIRE);
+      if (nazBanner) for (let y = fy + 1; y <= fy + 5; y++) p.set(c.x + 3, y, c.z - 3, y > fy + 2 ? B.BANNER_AINZ : B.LOG);
+      for (const [hx, hz] of huts) {
+        const x = c.x + hx, z = c.z + hz;
+        platform(x - 2, z - 2, x + 2, z + 2);
+        for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+          const e = Math.abs(dx) === 2 || Math.abs(dz) === 2;
+          for (let y = fy + 1; y <= fy + 3; y++) p.set(x + dx, y, z + dz, e ? B.HAY : 0);
+        }
+        const ddx = Math.sign(-hx) || 1, ddz = Math.sign(-hz) || 1;
+        if (Math.abs(hx) > Math.abs(hz)) { p.set(x + 2 * ddx, fy + 1, z, 0); p.set(x + 2 * ddx, fy + 2, z, 0); }
+        else { p.set(x, fy + 1, z + 2 * ddz, 0); p.set(x, fy + 2, z + 2 * ddz, 0); }
+        for (let i = 0; i < 3; i++) p.box(x - 2 + i, fy + 4 + i, z - 2 + i, x + 2 - i, fy + 4 + i, z + 2 - i, B.HAY);
+        // walkway to the centre
+        const n = Math.max(Math.abs(hx), Math.abs(hz));
+        for (let t = 0; t <= n; t++) { const wx = Math.round(c.x + (hx * t) / n), wz = Math.round(c.z + (hz * t) / n); if (p.get(wx, fy + 1, wz) <= 0 || p.get(wx, fy + 1, wz) === B.WATER) p.set(wx, fy, wz, B.PLANKS); }
+      }
+      for (let x = c.x + 3; x <= ex + 1; x++) { p.set(x, fy, c.z, B.PLANKS); p.set(x, fy, c.z + 1, B.PLANKS); if (x % 4 === 0) for (let y = fy - 1; y >= 8; y--) { const b = p.get(x, y, c.z); if (b > 0 && b !== B.WATER) break; p.set(x, y, c.z, B.LOG); } }
+    },
+  });
+  out.meta.greenclaw = { center: { x: c.x + 1, y: fy + 1, z: c.z + 1 }, shore: { x: ex + 2, y: Math.floor(heightAt(ex + 2, c.z)) + 1, z: c.z }, huts: huts.map(([hx, hz]) => ({ x: c.x + hx, y: fy + 1, z: c.z + hz })) };
+}
+
+function signsPlan(out) {
+  const signs = [
+    { x: 476, z: 478, text: 'Carne Village. E-Rantel lies along the road to the south-east.' },
+    { x: 751, z: 592, text: 'E-Rantel, fortress city of the Re-Estize Kingdom. North Gate.' },
+    { x: 603, z: 585, text: 'Roadside Waystation. North-west: Carne Village. South-east: E-Rantel.' },
+    { x: 516, z: 528, text: 'North: the old mine trail, through the Great Forest of Tob. Travellers beware.' },
+    { x: 727, z: 875, text: 'East: the crypt trail into the Katze Plains. The mist hides the dead.' },
+    { x: 798, z: 604, text: 'North-east: hill trail. Mercenaries have been seen in the eastern hills.' },
+    { x: 10, z: 716, text: 'The road west continues for days toward the Royal Capital of Re-Estize. (Travel beyond this region is not part of this build yet.)' },
+    { x: 1013, z: 694, text: 'The road east leads to Arwintar, capital of the Baharuth Empire. (Travel beyond this region is not part of this build yet.)' },
+    { x: 617, z: 1013, text: 'The road south leads to the Slane Theocracy. (Travel beyond this region is not part of this build yet.)' },
+    { x: 336, z: 446, text: 'Hollin Hamlet.' },
+  ];
+  out.push({
+    id: 'signs', bbox: [0, 0, 0, WORLD.X - 1, H - 1, WORLD.Z - 1], small: signs,
+    paint(p) {
+      for (const s of signs) {
+        if (s.x < p.x0 || s.x > p.x1 || s.z < p.z0 || s.z > p.z1) continue;
+        const y = Math.floor(heightAt(s.x, s.z)) + 1;
+        p.set(s.x, y, s.z, B.LOG); p.set(s.x, y + 1, s.z, B.SIGN);
+      }
+    },
+  });
+  for (const s of signs) out.interact.set(`${s.x},${Math.floor(heightAt(s.x, s.z)) + 2},${s.z}`, { type: 'sign', text: s.text, label: 'Signpost' });
+}
+
+// Katze war camp appears when the Kingdom musters its army in autumn.
+function katzeCampPlan(out) {
+  const cx = 790, cz = 878;
+  out.push({
+    id: 'katze_camp', bbox: [cx - 40, 10, cz - 24, cx + 40, 50, cz + 24],
+    paint(p, flags) {
+      if (!flags['katze.camp']) return;
+      for (let i = -4; i <= 4; i++) for (let j = -2; j <= 2; j++) {
+        const tx = cx + i * 8, tz = cz + j * 9;
+        const by = Math.floor(heightAt(tx, tz));
+        for (let k = 0; k < 3; k++) for (let dz = -1; dz <= 1; dz++) { p.set(tx - 2 + k, by + 1 + k, tz + dz, k === 2 ? B.WOOL_WHITE : B.WOOL_RED); p.set(tx + 2 - k, by + 1 + k, tz + dz, k === 2 ? B.WOOL_WHITE : B.WOOL_RED); }
+        if ((i + j) % 3 === 0) p.set(tx, by + 1, tz + 4, B.CAMPFIRE);
+      }
+    },
+  });
+  out.meta.katzeCamp = { center: { x: cx, z: cz } };
+}
+
+// --- Plan ---------------------------------------------------------------------------------------
+export function buildPlan() {
+  const out = [];
+  out.meta = {};
+  out.buildings = {};
+  out.interact = new Map();
+  out.addBuilding = (parts) => {
+    for (const s of parts) {
+      out.push(s);
+      if (!s.meta) continue;
+      out.buildings[s.id] = s.meta;
+      const m = s.meta;
+      m.beds.forEach((b) => { if (b.bed) out.interact.set(`${b.bed.x},${b.bed.y},${b.bed.z}`, { type: 'bed', building: m.id, label: 'Bed' }); });
+      m.rooms.forEach((r, i) => { out.interact.set(`${r.bed.x},${r.bed.y},${r.bed.z}`, { type: 'bed', building: m.id, room: i, label: 'Inn bed (room ' + (i + 1) + ')' }); if (r.chest) out.interact.set(`${r.chest.x},${r.chest.y},${r.chest.z}`, { type: 'chest', building: m.id, room: i, owner: 'inn', label: 'Room chest' }); });
+      m.chests.forEach((c) => out.interact.set(`${c.x},${c.y},${c.z}`, { type: 'chest', building: m.id, label: 'Chest' }));
+      if (m.board) for (const [dx, dy] of [[0, 0], [0, 1]]) for (const dz of [0, 1]) { const q = { x: m.board.x, y: m.board.y + dy, z: m.board.z }; const alt = frameOffset(m, dz); out.interact.set(`${q.x + alt.x},${q.y},${q.z + alt.z}`, { type: 'board', building: m.id, place: m.place, label: 'Quest board' }); }
+      m.stations.forEach((st) => out.interact.set(`${st.x},${st.y},${st.z}`, { type: st.type, building: m.id, label: st.type[0].toUpperCase() + st.type.slice(1) }));
+    }
+  };
+  erantelPlan(out);
+  carnePlan(out);
+  hollinPlan(out);
+  waystationPlan(out);
+  nazarickPlan(out);
+  wiseKingPlan(out);
+  goblinCampPlan(out);
+  hideoutPlan(out);
+  minePlan(out);
+  cryptPlan(out);
+  greenClawPlan(out);
+  signsPlan(out);
+  katzeCampPlan(out);
+  return out;
+}
+// The notice board spans two cells along the wall; compute the offset of the second one.
+function frameOffset(m, dz) {
+  if (!dz) return { x: 0, z: 0 };
+  const r = m.rot;
+  // local +lz maps to: rot0 +z, rot1 -x, rot2 -z, rot3 +x
+  return r === 0 ? { x: 0, z: 1 } : r === 1 ? { x: -1, z: 0 } : r === 2 ? { x: 0, z: -1 } : { x: 1, z: 0 };
+}

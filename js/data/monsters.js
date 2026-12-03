@@ -1,0 +1,116 @@
+// Creatures and enemy archetypes. Stats derive from level; mult scales them for elites and bosses.
+// tags: beast | humanoid | human | demihuman | undead | demon | angel | construct | boss | summon
+// model: a preset name from render/models.js. loot: [[itemId, chance, min, max]]. coin: [min,max] copper.
+
+export const MONSTERS = {
+  // --- Beasts ---
+  wolf: { name: 'Grey Wolf', lvl: 2, model: 'wolf', tags: ['beast'], hp: 0.8, atk: 0.85, def: 0.6, eva: 8, move: 6, abilities: ['bite', 'howl'], loot: [['wolf_pelt', 0.8, 1, 1], ['raw_meat', 0.7, 1, 2]], coin: [0, 0], dtype: 'pierce' },
+  dire_wolf: { name: 'Dire Wolf', lvl: 7, model: 'dire_wolf', tags: ['beast'], hp: 1.1, atk: 1.05, def: 0.8, eva: 6, move: 6, abilities: ['bite', 'howl'], loot: [['wolf_pelt', 1, 1, 2], ['raw_meat', 0.8, 1, 3]], coin: [0, 0], dtype: 'pierce' },
+  boar: { name: 'Wild Boar', lvl: 3, model: 'boar', tags: ['beast'], hp: 1.1, atk: 0.9, def: 1, move: 5, abilities: ['bite'], loot: [['boar_hide', 0.85, 1, 1], ['raw_meat', 0.9, 1, 3]], coin: [0, 0], dtype: 'pierce' },
+  hamsuke: { name: 'Wise King of the Forest', lvl: 30, model: 'hamster', tags: ['beast', 'boss'], hp: 3.2, atk: 1.4, def: 1.2, eva: 10, move: 5, abilities: ['bite', 'tail_lash', 'fear_aura'], loot: [], coin: [0, 0], dtype: 'slash', unique: true,
+    desc: 'A giant silver-furred beast that has ruled the southern Great Forest for two centuries. Its tail is like a steel whip.' },
+  soul_eater: { name: 'Soul Eater', lvl: 34, model: 'soul_eater', tags: ['undead', 'beast', 'boss'], hp: 2.6, atk: 1.4, def: 1.1, move: 6, abilities: ['bite', 'fear_aura', 'drain_strike'], loot: [['ectoplasm', 1, 2, 4], ['bone_dust', 1, 2, 5]], coin: [0, 0], resist: { negative: -1, holy: 1.5, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm'] },
+
+  // --- Goblins and their kin ---
+  goblin: { name: 'Goblin', lvl: 1, model: 'goblin', tags: ['humanoid', 'demihuman'], hp: 0.75, atk: 0.75, def: 0.6, eva: 8, move: 4, abilities: ['attack', 'dirty_trick'], loot: [['goblin_ear', 1, 1, 1], ['rations', 0.15, 1, 1]], coin: [2, 12], dtype: 'blunt', flee: 0.3 },
+  goblin_archer: { name: 'Goblin Archer', lvl: 2, model: 'goblin_archer', tags: ['humanoid', 'demihuman'], hp: 0.7, atk: 0.8, def: 0.5, eva: 8, move: 4, ranged: 5, abilities: ['attack'], loot: [['goblin_ear', 1, 1, 1]], coin: [2, 14], dtype: 'pierce', flee: 0.3 },
+  goblin_shaman: { name: 'Goblin Shaman', lvl: 4, model: 'goblin_shaman', tags: ['humanoid', 'demihuman'], hp: 0.7, atk: 0.6, def: 0.5, mag: 1.0, move: 4, abilities: ['thorn_lash', 'light_healing', 'attack'], loot: [['goblin_ear', 1, 1, 1], ['mushroom', 0.6, 1, 3], ['enfine_herb', 0.4, 1, 2]], coin: [5, 30], dtype: 'blunt' },
+  hobgoblin: { name: 'Hobgoblin', lvl: 5, model: 'hobgoblin', tags: ['humanoid', 'demihuman'], hp: 1.1, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'power_strike', 'war_shout'], loot: [['goblin_ear', 1, 1, 1], ['handaxe_iron', 0.15, 1, 1]], coin: [10, 50], dtype: 'slash' },
+  ogre: { name: 'Ogre', lvl: 9, model: 'ogre', tags: ['humanoid', 'demihuman'], hp: 1.7, atk: 1.25, def: 0.8, eva: -5, move: 4, abilities: ['attack', 'brutal_swing'], loot: [['ogre_tusk', 0.9, 1, 2]], coin: [15, 90], dtype: 'blunt' },
+  troll: { name: 'Troll', lvl: 18, model: 'troll', tags: ['humanoid', 'demihuman'], hp: 2.0, atk: 1.25, def: 0.9, eva: -5, move: 4, abilities: ['attack', 'brutal_swing', 'regen_troll'], loot: [['troll_hide', 0.9, 1, 1]], coin: [40, 200], dtype: 'blunt', resist: { fire: 1.5, acid: 1.5 } },
+
+  // --- Humans: bandits, mercenaries, soldiers ---
+  bandit: { name: 'Bandit', lvl: 3, model: 'bandit', tags: ['humanoid', 'human'], hp: 0.9, atk: 0.9, def: 0.9, move: 4, abilities: ['attack', 'power_strike'], loot: [['shortsword_iron', 0.12, 1, 1], ['leather', 0.2, 1, 1], ['potion_minor', 0.1, 1, 1], ['bread', 0.3, 1, 2]], coin: [10, 60], dtype: 'slash', flee: 0.25, gear: { main: 'shortsword_iron', body: 'leather_armor' } },
+  bandit_archer: { name: 'Bandit Archer', lvl: 3, model: 'bandit', look: { weapon: 'bow', metal: 'wood' }, tags: ['humanoid', 'human'], hp: 0.8, atk: 0.9, def: 0.7, move: 4, ranged: 6, abilities: ['attack', 'aimed_shot'], loot: [['shortbow', 0.15, 1, 1]], coin: [10, 50], dtype: 'pierce', flee: 0.25 },
+  mercenary: { name: 'Death Contract Mercenary', lvl: 8, model: 'mercenary', tags: ['humanoid', 'human'], hp: 1.0, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'power_strike', 'fortress'], loot: [['chainshirt_iron', 0.08, 1, 1], ['potion_minor', 0.25, 1, 1], ['longsword_iron', 0.1, 1, 1]], coin: [40, 160], dtype: 'slash' },
+  merc_captain: { name: 'Death Contract Lieutenant', lvl: 14, model: 'merc_captain', tags: ['humanoid', 'human'], hp: 1.4, atk: 1.15, def: 1.1, move: 4, abilities: ['attack', 'power_strike', 'ability_boost', 'war_cry'], loot: [['longsword_steel', 0.3, 1, 1], ['potion_healing', 0.6, 1, 2]], coin: [200, 600], dtype: 'slash' },
+  brain: { name: 'Brain Unglaus', lvl: 30, model: 'brain', tags: ['humanoid', 'human', 'boss'], hp: 2.2, atk: 1.35, def: 1.0, eva: 25, move: 5, abilities: ['attack', 'instant_slash', 'domain', 'evasion', 'ability_boost'], loot: [['katana_brain', 1, 1, 1]], coin: [500, 1500], dtype: 'slash', unique: true,
+    desc: 'Once Gazef Stronoff\'s rival. Now the Death Contract\'s champion: a swordsman of terrifying speed.' },
+  knight_disguised: { name: 'Knight in Imperial Armour', lvl: 7, model: 'knight_disguised', tags: ['humanoid', 'human'], hp: 1.1, atk: 1.0, def: 1.3, move: 4, abilities: ['attack', 'power_strike', 'shield_bash'], loot: [['longsword_iron', 0.2, 1, 1], ['iron_shield', 0.15, 1, 1], ['banded_iron', 0.05, 1, 1]], coin: [20, 90], dtype: 'slash',
+    desc: 'Wears the Baharuth Empire\'s armour. Something about their prayers sounds like the Theocracy.' },
+  scripture: { name: 'Sunlight Scripture Caster', lvl: 14, model: 'scripture', tags: ['humanoid', 'human'], hp: 1.0, atk: 0.7, def: 0.9, mag: 1.15, move: 4, ranged: 5, abilities: ['holy_smite', 'summon_angel', 'protection', 'light_healing'], loot: [['holy_water', 0.6, 1, 2], ['potion_healing', 0.3, 1, 1]], coin: [50, 200], dtype: 'holy' },
+  nigun: { name: 'Nigun Grid Luin', lvl: 26, model: 'nigun', tags: ['humanoid', 'human', 'boss'], hp: 2.0, atk: 0.9, def: 1.0, mag: 1.4, move: 4, ranged: 6, abilities: ['holy_smite', 'summon_angel', 'protection', 'middle_cure', 'turn_undead'], loot: [['potion_greater', 1, 1, 1]], coin: [300, 900], dtype: 'holy', unique: true,
+    desc: 'Leader of the Theocracy\'s Sunlight Scripture. Commands summoned angels.' },
+  soldier: { name: 'Kingdom Soldier', lvl: 5, model: 'soldier', tags: ['humanoid', 'human'], hp: 1.0, atk: 0.95, def: 1.0, move: 4, abilities: ['attack', 'shield_bash'], loot: [['spear_iron', 0.15, 1, 1]], coin: [5, 40], dtype: 'pierce' },
+  guard: { name: 'City Guard', lvl: 9, model: 'guard', tags: ['humanoid', 'human'], hp: 1.15, atk: 1.0, def: 1.15, move: 4, abilities: ['attack', 'shield_bash', 'fortress', 'taunt'], loot: [['spear_iron', 0.2, 1, 1], ['potion_minor', 0.3, 1, 1]], coin: [10, 60], dtype: 'pierce' },
+  imperial: { name: 'Imperial Knight', lvl: 14, model: 'imperial', tags: ['humanoid', 'human'], hp: 1.3, atk: 1.1, def: 1.35, move: 4, abilities: ['attack', 'power_strike', 'fortress', 'shield_bash'], loot: [['longsword_steel', 0.15, 1, 1]], coin: [40, 180], dtype: 'slash' },
+  cultist: { name: 'Zurrernorn Cultist', lvl: 6, model: 'cultist', tags: ['humanoid', 'human'], hp: 0.9, atk: 0.8, def: 0.8, mag: 1.0, move: 4, abilities: ['touch_of_undeath', 'fear', 'attack'], loot: [['bone_dust', 0.6, 1, 2], ['tome_negative_energy', 0.04, 1, 1], ['dark_salve', 0.25, 1, 1]], coin: [10, 80], dtype: 'negative' },
+  khajit: { name: 'Khajit Dale Badantel', lvl: 22, model: 'khajit', tags: ['humanoid', 'human', 'boss'], hp: 1.9, atk: 0.8, def: 0.9, mag: 1.35, move: 4, ranged: 6, abilities: ['touch_of_undeath', 'fear', 'summon_bones', 'negative_burst', 'summon_dragon'], loot: [['staff_deathcult', 1, 1, 1], ['tome_negative_energy', 0.5, 1, 1]], coin: [400, 1200], dtype: 'negative', unique: true,
+    desc: 'A high disciple of Zurrernorn who has spent years preparing a Dance of Death. He carries the Orb of Death.' },
+  clementine: { name: 'Clementine', lvl: 30, model: 'clementine', tags: ['humanoid', 'human', 'boss'], hp: 2.0, atk: 1.4, def: 1.0, eva: 25, move: 6, abilities: ['stinger', 'evasion', 'flow_accel', 'ability_boost'], loot: [['stiletto_clem', 1, 1, 1], ['potion_greater', 0.8, 1, 1]], coin: [300, 900], dtype: 'pierce', unique: true,
+    desc: 'A former member of the Theocracy\'s Black Scripture. Her armour is covered in adventurer plates she has collected.' },
+  gazef: { name: 'Gazef Stronoff', lvl: 32, model: 'gazef', tags: ['humanoid', 'human', 'boss'], hp: 2.4, atk: 1.4, def: 1.2, eva: 15, move: 5, abilities: ['attack', 'sixfold_slash', 'instant_slash', 'ability_boost', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', unique: true,
+    desc: 'Warrior-Captain of the Re-Estize Kingdom. The strongest human warrior in the surrounding nations.' },
+
+  // --- Undead ---
+  skeleton: { name: 'Skeleton', lvl: 3, model: 'skeleton', tags: ['undead'], hp: 0.85, atk: 0.85, def: 0.8, move: 4, abilities: ['attack'], loot: [['bone', 0.8, 1, 3], ['bone_dust', 0.3, 1, 1]], coin: [0, 6], dtype: 'slash', resist: { pierce: 0.5, blunt: 1.5, holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
+  skeleton_archer: { name: 'Skeleton Archer', lvl: 4, model: 'skeleton_archer', tags: ['undead'], hp: 0.75, atk: 0.9, def: 0.6, move: 4, ranged: 6, abilities: ['attack'], loot: [['bone', 0.8, 1, 2]], coin: [0, 6], dtype: 'pierce', resist: { pierce: 0.5, blunt: 1.5, holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
+  skeleton_warrior: { name: 'Skeleton Warrior', lvl: 8, model: 'skeleton', tags: ['undead'], hp: 1.1, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'power_strike'], loot: [['bone', 1, 1, 3], ['bone_dust', 0.5, 1, 2]], coin: [0, 20], dtype: 'slash', resist: { pierce: 0.5, blunt: 1.5, holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
+  zombie: { name: 'Zombie', lvl: 3, model: 'zombie', tags: ['undead'], hp: 1.25, atk: 0.85, def: 0.5, eva: -10, move: 3, abilities: ['attack', 'infectious_bite'], loot: [['bone', 0.4, 1, 1]], coin: [0, 4], dtype: 'blunt', resist: { fire: 1.5, holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm'] },
+  ghoul: { name: 'Ghoul', lvl: 6, model: 'ghoul', tags: ['undead'], hp: 1.0, atk: 1.0, def: 0.7, move: 5, abilities: ['attack', 'poison_blade'], loot: [['bone_dust', 0.6, 1, 2]], coin: [0, 10], dtype: 'slash', resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm'] },
+  wraith: { name: 'Wraith', lvl: 12, model: 'elder_lich', look: { armorCol: 0x5a6a7a }, tags: ['undead'], hp: 0.9, atk: 1.0, def: 0.6, eva: 20, mag: 1.0, move: 5, abilities: ['touch_of_undeath', 'drain_strike', 'fear'], loot: [['ectoplasm', 0.9, 1, 2]], coin: [0, 30], dtype: 'negative', resist: { holy: 1.5, negative: -1, poison: 0, slash: 0.5, pierce: 0.5, blunt: 0.5 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed', 'root'], flying: true },
+  elder_lich: { name: 'Elder Lich', lvl: 22, model: 'elder_lich', tags: ['undead', 'boss'], hp: 1.7, atk: 0.8, def: 0.9, mag: 1.35, move: 4, ranged: 7, abilities: ['fireball', 'magic_arrow', 'fear', 'summon_bones', 'touch_of_undeath'], loot: [['lich_dust', 1, 1, 2], ['scroll_fireball', 0.5, 1, 1], ['gemstone', 0.6, 1, 2]], coin: [200, 900], dtype: 'arcane', resist: { holy: 1.5, negative: -1, poison: 0, cold: 0.5 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
+  death_knight: { name: 'Death Knight', lvl: 35, model: 'death_knight', tags: ['undead', 'boss'], hp: 2.6, atk: 1.3, def: 1.6, eva: -5, move: 4, abilities: ['attack', 'power_strike', 'taunt', 'undying', 'dread'], loot: [], coin: [0, 0], dtype: 'slash', resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'],
+    desc: 'A towering undead knight with a flamberge and tower shield. Anyone it kills rises as a squire zombie. A legend of destruction in the New World.' },
+  skeletal_dragon: { name: 'Skeletal Dragon', lvl: 38, model: 'death_knight', look: { scale: 2.4, armor: 'cloth', helm: 'horned', weapon: 'none', shield: false, cape: null }, tags: ['undead', 'boss'], hp: 2.6, atk: 1.3, def: 1.3, move: 5, abilities: ['bite', 'tail_lash', 'magic_immunity'], loot: [['bone', 1, 5, 10], ['gemstone', 1, 1, 3]], coin: [0, 0], dtype: 'blunt', resist: { holy: 1.5, negative: -1, poison: 0, blunt: 1.25 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'], flying: true,
+    desc: 'A dragon of bone, immune to spells of the 6th tier and below. Magic casters despair of it.' },
+  squire_zombie: { name: 'Squire Zombie', lvl: 8, model: 'zombie', look: { armor: 'chain' }, tags: ['undead', 'summon'], hp: 1.0, atk: 0.9, def: 0.9, move: 3, abilities: ['attack'], loot: [], coin: [0, 0], dtype: 'slash', resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm'] },
+
+  // --- Summons ---
+  archangel_flame: { name: 'Archangel Flame', lvl: 12, model: 'angel', tags: ['angel', 'summon'], hp: 0.8, atk: 1.0, def: 0.9, move: 5, abilities: ['attack', 'holy_light'], loot: [], coin: [0, 0], dtype: 'fire', resist: { holy: 0.5, fire: 0.5, negative: 1.5 }, immune: ['fear', 'sleep', 'charm'], flying: true },
+  fire_spirit: { name: 'Fire Spirit', lvl: 8, model: 'angel', look: { race: 'demon', armor: 'cloth', shirt: 0xff7a2a, pants: 0xc04010, weapon: 'none', helm: 'none' }, tags: ['summon'], hp: 0.7, atk: 0.9, def: 0.6, move: 5, abilities: ['attack', 'hellflame'], loot: [], coin: [0, 0], dtype: 'fire', resist: { fire: 0, cold: 1.5 }, immune: ['poison', 'bleed'] },
+
+  // --- Lizardmen and beyond ---
+  lizardman: { name: 'Lizardman Warrior', lvl: 8, model: 'lizardman', tags: ['humanoid', 'demihuman'], hp: 1.1, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'tail_sweep', 'regenerate'], loot: [['raw_meat', 0.4, 1, 2]], coin: [5, 30], dtype: 'pierce', resist: { cold: 1.25 } },
+  horror: { name: 'Dark Young', lvl: 90, model: 'horror', tags: ['demon', 'boss'], hp: 5, atk: 3, def: 3, move: 5, abilities: ['tail_lash', 'fear_aura'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true },
+
+  // --- Nazarick (not meant to be beaten) ---
+  shalltear: { name: 'Shalltear Bloodfallen', lvl: 100, model: 'shalltear', tags: ['undead', 'boss'], hp: 6, atk: 4, def: 3, eva: 40, move: 7, abilities: ['attack', 'blood_drain', 'fear_aura', 'nullify'], loot: [], coin: [0, 0], dtype: 'pierce', unique: true, resist: { negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
+  cocytus: { name: 'Cocytus', lvl: 100, model: 'cocytus', tags: ['boss'], hp: 7, atk: 4, def: 3.5, move: 5, abilities: ['attack', 'cleave', 'sixfold_slash', 'nullify'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { cold: 0 } },
+  ainz: { name: 'Ainz Ooal Gown', lvl: 100, model: 'ainz', tags: ['undead', 'boss'], hp: 6, atk: 2, def: 3, mag: 5, move: 5, abilities: ['reality_slash', 'negative_burst', 'create_death_knight', 'nullify', 'magic_immunity'], loot: [], coin: [0, 0], dtype: 'arcane', unique: true, resist: { negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
+};
+
+// Stat block for a monster at a given level (defaults to its base level).
+export function monsterStats(id, lvl) {
+  const m = MONSTERS[id];
+  const L = lvl || m.lvl;
+  const hp = Math.round((10 + 6.5 * L) * (m.hp || 1));
+  const atk = (2.5 + 1.9 * L) * (m.atk || 1);
+  const matk = (3 + 1.7 * L) * (m.mag || 0.6);
+  const def = (1 + 1.05 * L) * (m.def || 1);
+  const mdef = (1 + 0.8 * L) * (m.mdef || m.def || 1);
+  return {
+    lvl: L, hp, mp: Math.round(10 + L * 4 * (m.mag || 0.5)), sp: Math.round(10 + L * 2.5), atk, matk, heal: matk, def, mdef,
+    acc: 74 + L * 1.4, eva: 4 + L * 0.45 + (m.eva || 0), crit: 5, move: m.move || 4, speed: 8 + L * 0.35 + (m.eva || 0) * 0.1,
+  };
+}
+
+// XP for defeating a monster at level L, scaled by its toughness.
+export function monsterXP(id, lvl) {
+  const m = MONSTERS[id];
+  const L = lvl || m.lvl;
+  const tough = ((m.hp || 1) + (m.atk || 1) + (m.def || 1) + (m.mag || 0) * 0.5) / 3;
+  return Math.round((8 + 6 * Math.pow(L, 1.3)) * tough);
+}
+
+// Encounter groups by region and time. Each entry: [weight, [[id, min, max], ...], minLevel, maxLevel]
+export const ENCOUNTERS = {
+  plains_day: [[5, [['wolf', 2, 3]]], [3, [['boar', 1, 2]]], [3, [['bandit', 2, 3], ['bandit_archer', 0, 1]]], [1, [['goblin', 2, 4]]]],
+  plains_night: [[4, [['wolf', 2, 4]]], [3, [['bandit', 2, 4], ['bandit_archer', 1, 1]]], [2, [['zombie', 2, 3], ['skeleton', 0, 2]]]],
+  forest_edge: [[5, [['goblin', 2, 4], ['goblin_archer', 0, 1]]], [4, [['wolf', 2, 3]]], [2, [['boar', 1, 2]]], [1, [['goblin', 2, 3], ['goblin_shaman', 1, 1]]]],
+  forest_deep: [[4, [['goblin', 2, 4], ['goblin_archer', 1, 2], ['goblin_shaman', 0, 1], ['hobgoblin', 0, 1]]], [3, [['dire_wolf', 1, 2], ['wolf', 1, 2]]], [3, [['ogre', 1, 1], ['goblin', 2, 3]]], [1, [['ogre', 2, 2]]]],
+  forest_night: [[3, [['dire_wolf', 1, 3]]], [3, [['goblin', 3, 5], ['goblin_shaman', 1, 1], ['hobgoblin', 0, 1]]], [2, [['ogre', 1, 2]]]],
+  hills: [[4, [['bandit', 2, 4], ['bandit_archer', 1, 1]]], [3, [['wolf', 3, 4]]], [2, [['ogre', 1, 2]]], [1, [['mercenary', 2, 3]]]],
+  mountains: [[4, [['ogre', 1, 2]]], [3, [['troll', 1, 1]]], [3, [['dire_wolf', 2, 3]]]],
+  katze: [[5, [['skeleton', 2, 4], ['skeleton_archer', 0, 2]]], [4, [['zombie', 2, 3], ['ghoul', 1, 2]]], [3, [['skeleton_warrior', 1, 2], ['skeleton', 2, 3]]], [2, [['wraith', 1, 2], ['ghoul', 1, 2]]], [1, [['elder_lich', 1, 1], ['skeleton_warrior', 2, 2]]], [0.25, [['soul_eater', 1, 1]]]],
+  marsh: [[4, [['wolf', 2, 3]]], [3, [['zombie', 2, 3]]], [2, [['boar', 1, 2]]]],
+};
+
+// Loot rolled after a battle.
+export function rollLoot(rng, id) {
+  const m = MONSTERS[id];
+  const out = [];
+  for (const [item, ch, a, b] of m.loot || []) if (rng.chance(ch)) out.push([item, rng.int(a, b)]);
+  const coin = m.coin ? rng.int(m.coin[0], m.coin[1]) : 0;
+  return { items: out, coin };
+}

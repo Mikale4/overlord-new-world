@@ -1,0 +1,422 @@
+// Things that move in the world: embodied NPCs following their routines, monster packs, companions.
+import { THREE } from '../render/renderer.js';
+import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
+import { moveBody, findPath } from './physics.js';
+import { scheduleFor, resolveAnchor } from '../sim/npcs.js';
+import { ITEMS } from '../data/items.js';
+import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
+import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
+import { LOCATIONS } from '../sim/quests.js';
+import { RNG, hashStr, clamp } from '../core/math.js';
+import { hourOf, dayOf, isNight } from '../sim/time.js';
+
+const NPC_RADIUS = 70, NPC_DROP = 90, PACK_DROP = 120;
+
+export function lookForChar(c) {
+  const it = (s) => ITEMS[c.equip[s]];
+  const w = it('main'), body = it('body'), head = it('head'), off = it('off');
+  return {
+    ...randomLook(c.id, c.race, {}), ...c.look, race: c.race, sex: c.sex,
+    weapon: w?.vis?.weapon || 'none', metal: w?.vis?.metal || 'iron',
+    armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armorCol ?? c.look.armorCol,
+    helm: head?.vis?.helm || 'none', shield: off ? (off.vis?.shield || true) : false,
+    cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
+  };
+}
+export function modelForNPC(n) {
+  if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
+  const L = n.look || {};
+  return humanoid(randomLook(n.id, n.race || 'human', { sex: n.sex, ...L }));
+}
+export function modelForMonster(mid) {
+  const m = MONSTERS[mid];
+  return presetModel(m.model, { seed: mid + Math.random(), look: m.look });
+}
+
+export class Entities {
+  constructor(game) {
+    this.g = game;
+    this.list = [];
+    this.npc = new Map();
+    this.packs = [];
+    this.comp = new Map();
+    this.syncT = 0; this.spawnT = 2;
+    this.pathBudget = 0;
+    this.packSeq = 1;
+    this.tmpV = new THREE.Vector3();
+  }
+  get scene() { return this.g.r.scene; }
+
+  makeEnt(kind, model, x, y, z, o = {}) {
+    const e = { kind, model, body: { pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, onGround: false }, yaw: o.yaw || 0, state: 'idle', speed: o.speed || 2.2, path: null, pi: 0, ...o };
+    model.position.set(x, y, z);
+    this.scene.add(model);
+    this.list.push(e);
+    return e;
+  }
+  remove(e) {
+    this.scene.remove(e.model);
+    disposeModel(e.model);
+    const i = this.list.indexOf(e);
+    if (i >= 0) this.list.splice(i, 1);
+    if (e.npcId) this.npc.delete(e.npcId);
+    if (e.compId) this.comp.delete(e.compId);
+  }
+  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; }
+
+  // ------------------------------------------------------------------ NPCs
+  npcTarget(n, hour, day) {
+    const sc = scheduleFor(n, hour, day, this.g.S.flags);
+    if (!sc.anchor) return null;
+    const p = resolveAnchor(this.g.world.plan, n, sc.anchor, day);
+    if (!p) return null;
+    return { ...sc, x: p.x, y: p.y, z: p.z, loose: p.loose };
+  }
+  groundY(x, z, near) {
+    const w = this.g.world;
+    const y = near != null ? w.surfaceY(x, z, near, 3, 6) : null;
+    return y ?? w.surfaceY(x, z);
+  }
+  syncNPCs() {
+    const S = this.g.S, P = this.g.player.body.pos;
+    const hour = hourOf(S.t), day = dayOf(S.t);
+    for (const n of Object.values(S.npcs)) {
+      if (n.inParty) continue;
+      const e = this.npc.get(n.id);
+      if (!n.alive || n.away || n.hiddenFromWorld) { if (e) this.remove(e); continue; }
+      const tg = this.npcTarget(n, hour, day);
+      if (!tg) { if (e) this.remove(e); continue; }
+      const d = Math.hypot(tg.x - P.x, tg.z - P.z);
+      if (!e) {
+        if (d > NPC_RADIUS) continue;
+        if (!this.g.world.hasChunk(tg.x >> 5, tg.z >> 5)) continue;
+        const y = tg.y != null && !tg.loose ? tg.y : this.groundY(tg.x, tg.z, tg.y ?? heightAt(tg.x, tg.z) + 1);
+        if (y == null) continue;
+        const model = modelForNPC(n);
+        const ent = this.makeEnt('npc', model, tg.x + 0.5, y, tg.z + 0.5, { npcId: n.id, speed: n.role === 'child' ? 2.6 : 1.9 + (hashStr(n.id) % 5) * 0.1, talkable: !n.silent, name: n.name });
+        ent.tgt = tg; ent.arrived = true;
+        this.npc.set(n.id, ent);
+        this.settle(ent, tg);
+      } else {
+        const ed = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
+        if (ed > NPC_DROP && d > NPC_DROP) { this.remove(e); continue; }
+        if (!e.tgt || e.tgt.x !== tg.x || e.tgt.z !== tg.z || e.tgt.act !== tg.act) {
+          e.tgt = tg; e.arrived = false; e.path = null; e.lying = false;
+          e.needPath = true;
+        }
+      }
+    }
+  }
+  // Snap into the pose for an activity at its destination.
+  settle(e, tg) {
+    e.arrived = true; e.lying = false; e.state = 'idle';
+    if (tg.act === 'sleep') {
+      const n = this.g.S.npcs[e.npcId];
+      const home = n?.home && this.g.world.plan.buildings[n.home];
+      const bed = home?.beds?.[Math.min(n.bed || 0, home.beds.length - 1)]?.bed;
+      if (bed) { e.body.pos.x = bed.x + 0.5; e.body.pos.z = bed.z + 0.5; e.body.pos.y = bed.y + 0.6; e.lying = true; }
+      e.state = 'sleep';
+    } else if (tg.act === 'tavern' || tg.act === 'social') e.state = Math.random() < 0.5 ? 'sit' : 'idle';
+    else if (tg.act === 'pray') e.state = 'idle';
+  }
+  updateNPC(e, dt, P) {
+    const tg = e.tgt;
+    if (!tg) return;
+    if (e.talking) { e.state = 'idle'; this.face(e, P.x, P.z, dt); return; }
+    if (e.flee) { this.fleeFrom(e, dt, P); return; }
+    if (!e.arrived) {
+      if (e.needPath && this.pathBudget > 0) {
+        this.pathBudget--;
+        e.needPath = false;
+        const d = Math.hypot(tg.x + 0.5 - e.body.pos.x, tg.z + 0.5 - e.body.pos.z);
+        if (d > 60) { e.body.pos.x = tg.x + 0.5; e.body.pos.z = tg.z + 0.5; e.body.pos.y = this.groundY(tg.x, tg.z, tg.y ?? e.body.pos.y) ?? e.body.pos.y; this.settle(e, tg); return; }
+        const ty = tg.y ?? this.groundY(tg.x, tg.z, e.body.pos.y) ?? e.body.pos.y;
+        e.path = findPath(this.g.world, e.body.pos.x, e.body.pos.y, e.body.pos.z, tg.x, ty, tg.z, 2500);
+        e.pi = 1;
+        if (!e.path || e.path.length < 2) { e.path = null; this.settle(e, tg); }
+      }
+      if (e.path) {
+        if (this.followPath(e, dt)) { e.path = null; this.settle(e, tg); }
+      }
+      return;
+    }
+    // At destination: idle behaviours
+    e.idleT = (e.idleT || 0) - dt;
+    if (tg.act === 'work' && e.idleT <= 0) { playAction(e.model, 'work', 1.6); e.idleT = 3 + Math.random() * 4; }
+    if ((tg.act === 'wander' || tg.act === 'play' || tg.act === 'patrol') && e.idleT <= 0 && !e.path) {
+      const r = tg.act === 'patrol' ? 7 : 5;
+      const x = Math.floor(tg.x + (Math.random() * 2 - 1) * r), z = Math.floor(tg.z + (Math.random() * 2 - 1) * r);
+      const y = this.g.world.surfaceY(x, z, e.body.pos.y, 2, 3);
+      if (y != null && this.pathBudget > 0) {
+        this.pathBudget--;
+        e.path = findPath(this.g.world, e.body.pos.x, e.body.pos.y, e.body.pos.z, x, y, z, 600); e.pi = 1;
+        if (e.path && e.path.length < 2) e.path = null;
+      }
+      e.idleT = 4 + Math.random() * 8;
+    }
+    if (e.path && this.followPath(e, dt, tg.act === 'play' ? 1.4 : 0.8)) e.path = null;
+  }
+  followPath(e, dt, speedMul = 1) {
+    const pt = e.path[e.pi];
+    if (!pt) return true;
+    const p = e.body.pos;
+    const dx = pt.x - p.x, dz = pt.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.25) { e.pi++; if (e.pi >= e.path.length) return true; return false; }
+    const sp = e.speed * speedMul;
+    const wish = { x: (dx / d) * sp, z: (dz / d) * sp };
+    const jump = pt.y > p.y + 0.5 && e.body.onGround && Math.abs(e.body.vel.x) + Math.abs(e.body.vel.z) < 0.4;
+    moveBody(this.g.world, e.body, wish, dt, { jump });
+    e.stuck = (e.stuck || 0) + (Math.hypot(e.body.vel.x, e.body.vel.z) < 0.15 ? dt : -e.stuck);
+    if (e.stuck > 2.5) { p.x = pt.x; p.z = pt.z; p.y = pt.y; e.stuck = 0; }
+    e.yaw = this.lerpYaw(e.yaw, Math.atan2(dx, dz), dt * 8);
+    e.state = sp > 3.5 ? 'run' : 'walk';
+    return false;
+  }
+  fleeFrom(e, dt, P) {
+    const dx = e.body.pos.x - P.x, dz = e.body.pos.z - P.z, d = Math.hypot(dx, dz) || 1;
+    moveBody(this.g.world, e.body, { x: (dx / d) * 4.2, z: (dz / d) * 4.2 }, dt, { jump: e.body.onGround && Math.random() < dt * 2 });
+    e.yaw = Math.atan2(dx, dz); e.state = 'run';
+    e.flee -= dt; if (e.flee <= 0) { e.flee = 0; e.arrived = false; e.needPath = true; }
+  }
+  face(e, x, z, dt) { e.yaw = this.lerpYaw(e.yaw, Math.atan2(x - e.body.pos.x, z - e.body.pos.z), dt * 6); }
+  lerpYaw(a, b, t) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, t); }
+
+  // ------------------------------------------------------------------ Companions
+  syncCompanions() {
+    const S = this.g.S, P = this.g.player.body.pos;
+    const want = new Set(S.party);
+    for (const [id, e] of this.comp) if (!want.has(id)) this.remove(e);
+    S.party.forEach((id, i) => {
+      const c = S.companions[id];
+      if (!c) return;
+      let e = this.comp.get(id);
+      const look = JSON.stringify(lookForChar(c));
+      if (e && e.lookKey !== look) { this.remove(e); e = null; }
+      if (!e) {
+        const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;
+        const x = P.x + Math.sin(a) * 2, z = P.z + Math.cos(a) * 2;
+        const y = this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y;
+        e = this.makeEnt('comp', humanoid(lookForChar(c)), x, y, z, { compId: id, speed: 4.4, talkable: true, name: c.name, slot: i });
+        e.lookKey = look;
+        this.comp.set(id, e);
+      }
+      e.slot = i;
+    });
+  }
+  updateCompanion(e, dt, P) {
+    const pl = this.g.player;
+    const a = pl.yaw + Math.PI + (e.slot - (this.g.S.party.length - 1) / 2) * 0.7;
+    const tx = P.x + Math.sin(a) * (1.8 + e.slot * 0.3), tz = P.z + Math.cos(a) * (1.8 + e.slot * 0.3);
+    const p = e.body.pos;
+    const d = Math.hypot(tx - p.x, tz - p.z);
+    if (d > 22 || Math.abs(p.y - P.y) > 8) { p.x = tx; p.z = tz; p.y = this.groundY(Math.floor(tx), Math.floor(tz), P.y) ?? P.y; e.body.vel.y = 0; return; }
+    if (d > 0.7) {
+      const sp = Math.min(6.2, d * 1.6 + 0.5);
+      const wish = { x: ((tx - p.x) / d) * sp, z: ((tz - p.z) / d) * sp };
+      const blocked = Math.hypot(e.body.vel.x, e.body.vel.z) < 0.3 && d > 2;
+      moveBody(this.g.world, e.body, wish, dt, { jump: blocked && e.body.onGround, swimUp: e.body.inWater });
+      e.yaw = this.lerpYaw(e.yaw, Math.atan2(wish.x, wish.z), dt * 8);
+      e.state = sp > 3.5 ? 'run' : 'walk';
+    } else {
+      moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});
+      e.state = 'idle';
+      this.face(e, P.x + Math.sin(pl.yaw) * 5, P.z + Math.cos(pl.yaw) * 5, dt * 0.5);
+    }
+  }
+
+  // ------------------------------------------------------------------ Monster packs
+  regionKey(x, z) {
+    const h = hourOf(this.g.S.t);
+    const night = isNight(h);
+    if (katzeMask(x, z) > 0.45) return 'katze';
+    const b = biomeAt(x, z, heightAt(x, z));
+    if (b === BIOME.MOUNTAIN || b === BIOME.SNOW) return 'mountains';
+    if (b === BIOME.MARSH) return 'marsh';
+    if (forestMask(x, z) > 0.55) return night ? 'forest_night' : z < 330 ? 'forest_deep' : 'forest_edge';
+    if (b === BIOME.HILLS) return 'hills';
+    return night ? 'plains_night' : 'plains_day';
+  }
+  partyPower() {
+    const S = this.g.S;
+    let p = this.g.levelOf(S.player);
+    for (const id of S.party) p += this.g.levelOf(S.companions[id]) * 0.8;
+    return p;
+  }
+  // Pick a group from an encounter table, trimmed to what the party can survive.
+  rollGroup(key, rng) {
+    const table = ENCOUNTERS[key] || ENCOUNTERS.plains_day;
+    const pick = rng.weighted(table, (e) => e[0]);
+    const power = this.partyPower();
+    const budget = power * 2.0 + 2.5;
+    const members = [];
+    for (const [mid, a, b] of pick[1]) { const n = rng.int(a, b); for (let i = 0; i < n; i++) members.push([mid, MONSTERS[mid].lvl]); }
+    // trim weakest-first while over budget, keep at least one
+    members.sort((x, y) => y[1] - x[1]);
+    let sum = members.reduce((s, m) => s + m[1], 0);
+    while (members.length > 1 && sum > budget) { sum -= members.pop()[1]; }
+    return members;
+  }
+  spawnWild() {
+    const S = this.g.S, P = this.g.player.body.pos;
+    if (settlementAt(P.x, P.z, 30)) return;
+    const near = this.packs.filter((p) => !p.loc && Math.hypot(p.home.x - P.x, p.home.z - P.z) < 100).length;
+    const key0 = this.regionKey(P.x, P.z);
+    const max = key0 === 'katze' ? 4 : key0.startsWith('forest') ? 3 : 2;
+    if (near >= max) return;
+    const rng = new RNG((Math.random() * 1e9) | 0);
+    for (let tries = 0; tries < 6; tries++) {
+      const a = rng.float(0, Math.PI * 2), d = rng.float(42, 68);
+      const x = Math.floor(P.x + Math.sin(a) * d), z = Math.floor(P.z + Math.cos(a) * d);
+      if (x < 4 || z < 4 || x > 1019 || z > 1019) continue;
+      if (settlementAt(x, z, 40)) continue;
+      if (Math.hypot(x - PLACES.nazarick.x, z - PLACES.nazarick.z) < 80) continue;
+      if (!this.g.world.hasChunk(x >> 5, z >> 5)) continue;
+      const y = this.g.world.surfaceY(x, z);
+      if (y == null || this.g.world.isWater(x, y - 1, z) || y > 70) continue;
+      const key = this.regionKey(x, z);
+      const members = this.rollGroup(key, rng);
+      this.addPack({ members, home: { x, y, z }, r: 14, wander: true, region: key });
+      return;
+    }
+  }
+  addPack(o) {
+    const pack = { id: 'p' + this.packSeq++, ents: [], state: 'wander', cool: 0, ...o };
+    const shown = pack.members.slice(0, 4);
+    shown.forEach(([mid], i) => {
+      const x = pack.home.x + (i % 2) * 1.5 - 0.5, z = pack.home.z + Math.floor(i / 2) * 1.5 - 0.5;
+      const y = this.groundY(Math.floor(x), Math.floor(z), pack.home.y) ?? pack.home.y;
+      const m = MONSTERS[mid];
+      const ent = this.makeEnt('monster', modelForMonster(mid), x + 0.5, y, z + 0.5, { packId: pack.id, mid, speed: (m.move || 4) * 0.75 + (m.tags.includes('beast') ? 1.2 : 0), name: m.name, leader: i === 0, idx: i });
+      pack.ents.push(ent);
+    });
+    this.packs.push(pack);
+    return pack;
+  }
+  removePack(pack) { for (const e of pack.ents) this.remove(e); this.packs.splice(this.packs.indexOf(pack), 1); }
+  // Persistent location guards (dungeons, lairs)
+  syncLocations() {
+    const S = this.g.S, P = this.g.player.body.pos, plan = this.g.world.plan;
+    for (const [lid, L] of Object.entries(LOCATIONS)) {
+      if (L.flagGone && S.flags[L.flagGone]) { this.dropLoc(lid); continue; }
+      if (lid === 'wiseking' && (S.flags['hamsuke.gone'] || S.flags['hamsuke.dead'] || S.flags['hamsuke.player'])) { this.dropLoc(lid); continue; }
+      const cl = S.cleared[lid];
+      if (cl && (!L.respawn || S.t < cl + L.respawn * 86400)) { this.dropLoc(lid); continue; }
+      const [mk, ak] = L.anchor.split('.');
+      const a = plan.meta[mk]?.[ak];
+      if (!a) continue;
+      const d = Math.hypot(a.x - P.x, a.z - P.z);
+      const have = this.packs.filter((p) => p.loc === lid);
+      if (d > 110) { for (const p of have) this.removePack(p); continue; }
+      if (have.length) continue;
+      const killed = S.locKilled[lid] || [];
+      L.groups.forEach((g, gi) => {
+        if (killed.includes(gi)) return;
+        const members = [];
+        for (const [mid, n] of g) for (let i = 0; i < n; i++) members.push([mid, MONSTERS[mid].lvl]);
+        // spread groups between entry and anchor
+        const t = L.groups.length > 1 ? gi / (L.groups.length - 1) : 1;
+        const [ek, ekk] = (L.entry || L.anchor).split('.');
+        const en = plan.meta[ek]?.[ekk] || a;
+        const hx = Math.round(en.x + (a.x - en.x) * (0.35 + 0.65 * t)), hz = Math.round(en.z + (a.z - en.z) * (0.35 + 0.65 * t));
+        const hy = a.y ?? this.g.world.surfaceY(hx, hz);
+        const yy = this.g.world.surfaceY(hx, hz, hy, 4, 8) ?? hy;
+        this.addPack({ members, home: { x: hx, y: yy, z: hz }, r: 4, wander: false, loc: lid, gi, aggro: mk === 'wiseking' ? 14 : 9 });
+      });
+    }
+  }
+  dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
+
+  updatePack(pack, dt, P) {
+    const lead = pack.ents[0];
+    if (!lead) return;
+    const lp = lead.body.pos;
+    const d = Math.hypot(lp.x - P.x, lp.z - P.z);
+    pack.cool = Math.max(0, pack.cool - dt);
+    const night = isNight(hourOf(this.g.S.t));
+    const hostile = pack.hostile !== false;
+    const aggro = (pack.aggro || (night ? 10 : 13)) * (this.g.stealthMul?.() || 1);
+    if (!pack.loc && d > PACK_DROP) { this.removePack(pack); return; }
+    if (hostile && pack.cool <= 0 && d < aggro && Math.abs(lp.y - P.y) < 6 && this.g.mode === 'explore' && !this.g.safeTime) pack.state = 'chase';
+    if (pack.state === 'chase' && (d > aggro * 2.2 || pack.cool > 0)) pack.state = 'return';
+    pack.ents.forEach((e, i) => {
+      const p = e.body.pos;
+      let tx, tz, sp;
+      if (pack.state === 'chase') { tx = P.x + (i ? Math.sin(i * 2.1) * 1.2 : 0); tz = P.z + (i ? Math.cos(i * 2.1) * 1.2 : 0); sp = e.speed; }
+      else if (pack.state === 'return') {
+        tx = pack.home.x + 0.5 + (i % 2) * 1.5; tz = pack.home.z + 0.5 + Math.floor(i / 2) * 1.5; sp = e.speed * 0.7;
+        if (Math.hypot(tx - p.x, tz - p.z) < 1) pack.state = 'wander';
+      } else {
+        e.wt = (e.wt || 0) - dt;
+        if (e.wt <= 0 || !e.wtgt) {
+          e.wt = 3 + Math.random() * 6;
+          const r = pack.wander ? pack.r : 2;
+          e.wtgt = { x: pack.home.x + (Math.random() * 2 - 1) * r, z: pack.home.z + (Math.random() * 2 - 1) * r };
+          if (Math.random() < 0.4) e.wtgt = null;
+        }
+        if (!e.wtgt) { moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); e.state = 'idle'; return; }
+        tx = e.wtgt.x; tz = e.wtgt.z; sp = e.speed * 0.35;
+      }
+      const dx = tx - p.x, dz = tz - p.z, dd = Math.hypot(dx, dz);
+      if (dd < 0.5) { moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); e.state = 'idle'; if (pack.state === 'wander') e.wtgt = null; return; }
+      const blocked = Math.hypot(e.body.vel.x, e.body.vel.z) < 0.2 && e.body.onGround;
+      moveBody(this.g.world, e.body, { x: (dx / dd) * sp, z: (dz / dd) * sp }, dt, { jump: blocked && Math.random() < dt * 6, swimUp: e.body.inWater });
+      e.yaw = this.lerpYaw(e.yaw, Math.atan2(dx, dz), dt * 8);
+      e.state = sp > 3 ? 'run' : 'walk';
+      if (pack.state === 'chase' && Math.hypot(P.x - p.x, P.z - p.z) < 1.5 && Math.abs(P.y - p.y) < 2.5) this.g.engagePack(pack);
+    });
+  }
+
+  // ------------------------------------------------------------------ frame update
+  update(dt) {
+    const P = this.g.player.body.pos;
+    this.syncT -= dt;
+    this.pathBudget = 2;
+    if (this.syncT <= 0) {
+      this.syncT = 0.6;
+      this.syncNPCs(); this.syncCompanions(); this.syncLocations();
+      this.spawnT -= 0.6;
+      if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }
+    }
+    for (const e of this.list) {
+      const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
+      if (e.kind === 'npc') { if (dist < 64 || !e.arrived) this.updateNPC(e, dt, P); if (!e.lying && e.arrived && !e.path && !e.talking && dist < 40) moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); }
+      else if (e.kind === 'comp') this.updateCompanion(e, dt, P);
+      else if (e.kind === 'scene' && e.update) e.update(e, dt);
+    }
+    for (const pack of [...this.packs]) this.updatePack(pack, dt, P);
+    for (const e of this.list) {
+      const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
+      e.model.visible = dist < 110;
+      if (!e.model.visible) continue;
+      e.model.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
+      e.model.rotation.y = e.yaw;
+      if (dist < 50) animate(e.model, dt, e.state);
+    }
+  }
+
+  // Closest thing to interact with.
+  nearestTalkable(P, yaw) {
+    let best = null, bs = 1e9;
+    for (const e of this.list) {
+      if (!e.talkable && e.kind !== 'monster') continue;
+      const dx = e.body.pos.x - P.x, dz = e.body.pos.z - P.z, d = Math.hypot(dx, dz);
+      if (d > 3 || Math.abs(e.body.pos.y - P.y) > 2.2) continue;
+      const facing = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / (d || 1);
+      const s = d - facing * 1.2;
+      if ((facing > 0.2 || d < 1.6) && s < bs) { bs = s; best = e; }
+    }
+    return best;
+  }
+  witnesses(x, y, z, r = 12, exclude) {
+    const out = [];
+    for (const e of this.list) {
+      if (e.kind !== 'npc' || e.state === 'sleep' || e.npcId === exclude) continue;
+      const d = Math.hypot(e.body.pos.x - x, e.body.pos.z - z);
+      if (d > r || Math.abs(e.body.pos.y - y) > 4) continue;
+      const hit = this.g.world.raycast(e.body.pos.x, e.body.pos.y + 1.5, e.body.pos.z, (x - e.body.pos.x) / d, (y + 1 - e.body.pos.y - 1.5) / d, (z - e.body.pos.z) / d, d - 0.5);
+      if (!hit) out.push(e);
+    }
+    return out;
+  }
+}
+void clamp;

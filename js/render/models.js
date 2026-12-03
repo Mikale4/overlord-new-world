@@ -1,0 +1,495 @@
+// Voxel character and monster models built from small voxel grids, with simple procedural animation.
+import * as THREE from '../../../vendor/three/three.module.min.js';
+import { RNG, hashStr } from '../core/math.js';
+
+const S = 0.0625; // voxel size in metres
+const geoCache = new Map();
+const colCache = new Map();
+function lin(hex) {
+  let c = colCache.get(hex);
+  if (!c) { const t = new THREE.Color(hex); c = [t.r, t.g, t.b]; colCache.set(hex, c); }
+  return c;
+}
+
+class Grid {
+  constructor() { this.m = new Map(); }
+  k(x, y, z) { return ((x + 128) << 16) | ((y + 128) << 8) | (z + 128); }
+  set(x, y, z, c) { if (c == null) this.m.delete(this.k(x, y, z)); else this.m.set(this.k(x, y, z), c); return this; }
+  get(x, y, z) { return this.m.get(this.k(x, y, z)); }
+  box(x0, y0, z0, x1, y1, z1, c) {
+    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) this.set(x, y, z, typeof c === 'function' ? c(x, y, z) : c);
+    return this;
+  }
+  paint(x0, y0, z0, x1, y1, z1, c) {
+    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) if (this.m.has(this.k(x, y, z))) this.set(x, y, z, c);
+    return this;
+  }
+  geometry(ox = 0, oy = 0, oz = 0, s = S) {
+    const pos = [], nrm = [], col = [], idx = [];
+    const F = [[1, 0, 0, [0, 1, 0], [0, 0, 1]], [-1, 0, 0, [0, 0, 1], [0, 1, 0]], [0, 1, 0, [0, 0, 1], [1, 0, 0]], [0, -1, 0, [1, 0, 0], [0, 0, 1]], [0, 0, 1, [1, 0, 0], [0, 1, 0]], [0, 0, -1, [0, 1, 0], [1, 0, 0]]];
+    for (const [key, c] of this.m) {
+      const x = ((key >> 16) & 255) - 128, y = ((key >> 8) & 255) - 128, z = (key & 255) - 128;
+      const rgb = lin(c);
+      for (const [nx, ny, nz, u, v] of F) {
+        if (this.m.has(this.k(x + nx, y + ny, z + nz))) continue;
+        const bx = x + (nx > 0 ? 1 : 0), by = y + (ny > 0 ? 1 : 0), bz = z + (nz > 0 ? 1 : 0);
+        const n0 = pos.length / 3;
+        for (const [cu, cv] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+          pos.push((bx + u[0] * cu + v[0] * cv + ox) * s, (by + u[1] * cu + v[1] * cv + oy) * s, (bz + u[2] * cu + v[2] * cv + oz) * s);
+          nrm.push(nx, ny, nz);
+          const sh = ny > 0 ? 1.0 : ny < 0 ? 0.7 : 0.9;
+          col.push(rgb[0] * sh, rgb[1] * sh, rgb[2] * sh);
+        }
+        idx.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+function cached(key, fn) {
+  let g = geoCache.get(key);
+  if (!g) { g = fn(); geoCache.set(key, g); }
+  return g;
+}
+const shade = (hex, f) => { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); };
+
+// ---------------------------------------------------------------------------------------------
+// Race looks. Humanoid parts are parameterised by these.
+export const RACE_LOOK = {
+  human: { skins: [0xe8b894, 0xd29a70, 0xa8714a, 0xf0c8a8, 0x8a5a3a], hairs: [0x2a1a10, 0x5a3a1a, 0x8a6a3a, 0xc8a050, 0x1a1a1a, 0x9a3a1a] },
+  elf: { skins: [0xf2d6ba, 0xe8c8a8], hairs: [0xe8d8a0, 0xc0a060, 0x6a4a2a], ears: 'elf', slim: true },
+  dark_elf: { skins: [0x8a5a3a, 0x6e4430, 0x5a3624], hairs: [0xe8e8f0, 0xb0b0c0], ears: 'elf', slim: true },
+  dwarf: { skins: [0xd8a07a, 0xc08868], hairs: [0x8a3a1a, 0x5a3a1a, 0x2a1a10, 0xa0a0a0], beard: true, short: true },
+  goblin: { skins: [0x6a8a3a, 0x7a9a4a, 0x5a7a30], hairs: [0x1a1a10], ears: 'goblin', scale: 0.7 },
+  orc: { skins: [0x6f8250, 0x7a8a5a, 0x5e7046], hairs: [0x1a1a10, 0x2a2a1a], tusks: true, bulky: true, scale: 1.1 },
+  lizardman: { skins: [0x4a7a4a, 0x3a6a5a, 0x5a7a3a], hairs: [0x2a4a2a], snout: true, tail: true, scale: 1.06, noHair: true },
+  vampire: { skins: [0xece4e0], hairs: [0xe8d8b0, 0x1a1a1a, 0x8a1a2a], eyes: 0xd0102a },
+  skeleton: { skins: [0xdcd4c0], bones: true, noHair: true, eyes: 0xff4030 },
+  zombie: { skins: [0x7a8a6a, 0x8a8a70], hairs: [0x3a3020], zombie: true, eyes: 0xc8c860 },
+  demon: { skins: [0xa83a3a, 0x7a2a4a, 0x4a2a5a], hairs: [0x1a1010], horns: true, tail: true, eyes: 0xffd040 },
+  angel: { skins: [0xf6e6d6], hairs: [0xf0e0a0, 0xffffff], wings: 0xf4f4ff, halo: true, eyes: 0x60a0ff },
+  insectoid: { skins: [0x3a5a7a, 0x5a6a3a, 0x7a3a3a], noHair: true, insect: true, eyes: 0x30ff90 },
+  doppelganger: { skins: [0xc8c0b8], noHair: true, blank: true, eyes: 0x101010 },
+  automaton: { skins: [0x9aa0a8, 0xb89a6a], noHair: true, construct: true, eyes: 0x40e0ff },
+};
+
+// Clothing and armour palettes by armour kind.
+const ARMOR = {
+  cloth: { body: 0x6a5a48, trim: 0x4a3a28 }, robe: { body: 0x3a3a6a, trim: 0xc0a040 }, leather: { body: 0x6a4428, trim: 0x3a2818 },
+  hide: { body: 0x7a6040, trim: 0x4a3a20 }, chain: { body: 0x8a8e94, trim: 0x5a5e64 }, plate: { body: 0xb8bcc4, trim: 0x6a6e78 },
+  darkplate: { body: 0x24222a, trim: 0x8a1a1a }, gi: { body: 0xd8d0c0, trim: 0x2a2a2a }, priest: { body: 0xe0dcd0, trim: 0xc0a040 },
+};
+const WEAPON_COL = { iron: 0x9aa0a8, steel: 0xc0c6cc, mithril: 0xa8e0f0, orichalcum: 0xe0b070, adamantite: 0x50607a, wood: 0x7a5530, dark: 0x2a2030, gold: 0xd4a82a, bone: 0xddd6c3, flame: 0xff8a2a };
+
+export function randomLook(seed, race = 'human', o = {}) {
+  const r = new RNG(typeof seed === 'string' ? hashStr(seed) : seed);
+  const L = RACE_LOOK[race] || RACE_LOOK.human;
+  return {
+    race, sex: o.sex || (r.chance(0.5) ? 'f' : 'm'),
+    skin: o.skin ?? r.pick(L.skins), hair: o.hair ?? (L.hairs ? r.pick(L.hairs) : 0x222222),
+    hairStyle: o.hairStyle ?? r.int(0, 3), shirt: o.shirt ?? r.pick([0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a]),
+    pants: o.pants ?? r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), armor: o.armor || 'cloth', armorCol: o.armorCol, helm: o.helm || 'none',
+    weapon: o.weapon || 'none', metal: o.metal || 'iron', shield: !!o.shield, cape: o.cape ?? null, beard: o.beard,
+    scale: o.scale, apron: o.apron,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+function legGrid(sp, L, len) {
+  const g = new Grid();
+  const ar = ARMOR[sp.armor] || ARMOR.cloth;
+  const bone = L.bones;
+  const pant = sp.armor === 'plate' || sp.armor === 'darkplate' || sp.armor === 'chain' ? (sp.armorCol || ar.body) : sp.pants;
+  if (bone) { g.box(1, 0, 1, 1, len - 1, 1, sp.skin); g.box(0, 0, 0, 2, 1, 2, sp.skin); return g; }
+  g.box(0, 0, 0, 2, len - 1, 2, pant);
+  g.box(0, 0, 0, 2, 2, 2, sp.armor === 'plate' || sp.armor === 'darkplate' ? shade(pant, 0.7) : 0x3a2818);
+  g.box(0, 0, 3, 2, 0, 3, sp.armor === 'plate' || sp.armor === 'darkplate' ? shade(pant, 0.7) : 0x3a2818);
+  if (L.zombie) g.set(0, 5, 2, sp.skin).set(2, 7, 0, sp.skin);
+  if (L.insect || L.construct) g.paint(0, 0, 0, 2, len - 1, 2, L.construct ? 0x8a9098 : shade(sp.skin, 0.8));
+  return g;
+}
+function torsoGrid(sp, L, h, w) {
+  const g = new Grid();
+  const ar = ARMOR[sp.armor] || ARMOR.cloth;
+  const body = sp.armor === 'cloth' ? sp.shirt : (sp.armorCol || ar.body);
+  const hw = w / 2;
+  if (L.bones) {
+    g.box(-1, 0, 1, 0, h - 1, 1, sp.skin);
+    for (let y = 3; y < h - 1; y += 2) g.box(-hw + 1, y, 0, hw - 2, y, 2, sp.skin);
+    g.box(-hw, h - 2, 0, hw - 1, h - 1, 2, sp.skin);
+    if (sp.armor !== 'cloth') g.box(-hw, h - 3, 0, hw - 1, h - 1, 3, sp.armorCol || ar.body);
+    if (sp.armor === 'robe' || sp.armor === 'darkplate') g.box(-hw, 0, 0, hw - 1, h - 1, 3, sp.armorCol || ar.body).box(-hw, 0, 0, hw - 1, 0, 3, ar.trim);
+    return g;
+  }
+  g.box(-hw, 0, 0, hw - 1, h - 1, 3, body);
+  g.box(-hw, 0, 0, hw - 1, 0, 3, ar.trim); // belt
+  if (sp.armor === 'plate' || sp.armor === 'darkplate') { g.box(-hw, h - 2, -0, hw - 1, h - 1, 3, shade(body, 0.85)); g.box(-1, 2, 4, 0, h - 3, 4, shade(body, 1.1)); }
+  if (sp.armor === 'darkplate') { for (let x = -hw; x < hw; x += 2) g.set(x, h, 1, ar.trim); g.box(-hw - 1, h - 2, 0, -hw - 1, h, 3, body).box(hw, h - 2, 0, hw, h, 3, body); }
+  if (sp.armor === 'robe' || sp.armor === 'priest') { g.box(-1, 1, 4, 0, h - 1, 4, ar.trim); }
+  if (sp.armor === 'chain') for (let y = 1; y < h; y += 2) for (let x = -hw; x < hw; x += 2) g.set(x, y, 3, shade(body, 0.8));
+  if (sp.armor === 'leather' || sp.armor === 'hide') g.box(-hw, h - 3, 3, -hw + 1, h - 1, 3, ar.trim).box(hw - 2, h - 3, 3, hw - 1, h - 1, 3, ar.trim);
+  if (sp.armor === 'cloth') g.box(-1, h - 3, 3, 0, h - 1, 3, shade(body, 0.8));
+  if (sp.apron) g.box(-hw + 1, 0, 4, hw - 2, h - 3, 4, sp.apron);
+  if (L.zombie) { g.set(-hw, 4, 3, sp.skin).set(hw - 1, 6, 3, sp.skin).set(1, 2, 3, sp.skin); }
+  if (L.insect) g.paint(-hw, 0, 0, hw - 1, h - 1, 3, shade(sp.skin, 1.0)).box(-hw + 1, 2, 4, hw - 2, h - 2, 4, shade(sp.skin, 1.2));
+  if (L.construct && sp.armor === 'cloth') g.paint(-hw, 0, 0, hw - 1, h - 1, 3, sp.skin).box(-1, h - 4, 4, 0, h - 3, 4, 0x40e0ff);
+  return g;
+}
+function armGrid(sp, L, len, w = 3) {
+  const g = new Grid();
+  const ar = ARMOR[sp.armor] || ARMOR.cloth;
+  const sleeve = sp.armor === 'cloth' ? sp.shirt : (sp.armorCol || ar.body);
+  if (L.bones) { g.box(1, 0, 1, 1, len - 1, 1, sp.skin); g.box(0, 0, 0, 2, 1, 2, sp.skin); if (sp.armor !== 'cloth') g.box(0, len - 3, 0, 2, len - 1, 2, sleeve); return g; }
+  g.box(0, 0, 0, w - 1, len - 1, 2, sleeve);
+  g.box(0, 0, 0, w - 1, 2, 2, sp.armor === 'plate' || sp.armor === 'darkplate' || sp.armor === 'chain' ? shade(sleeve, 0.75) : sp.skin);
+  if (sp.armor === 'plate' || sp.armor === 'darkplate') g.box(-1, len - 3, -1, w, len - 1, 3, shade(sleeve, 0.9));
+  if (L.insect) g.paint(0, 0, 0, w - 1, len - 1, 2, shade(sp.skin, 0.9));
+  if (L.construct) g.paint(0, 0, 0, w - 1, 2, 2, 0x8a9098);
+  return g;
+}
+function headGrid(sp, L) {
+  const g = new Grid();
+  const skin = sp.skin, hair = sp.hair, eye = L.eyes || 0x1a1a2a;
+  g.box(0, 0, 0, 5, 5, 5, skin);
+  if (L.bones) {
+    g.box(1, 0, 5, 4, 0, 5, skin).set(0, 0, 5, null).set(5, 0, 5, null);
+    g.set(1, 3, 5, 0x101010).set(4, 3, 5, 0x101010).set(1, 2, 5, 0x101010).set(4, 2, 5, 0x101010);
+    g.set(1, 2, 5, eye);
+    g.set(4, 2, 5, eye);
+    g.set(2, 1, 5, 0x302820).set(3, 1, 5, 0x302820);
+  } else if (L.blank) {
+    g.set(1, 3, 5, 0x101010).set(4, 3, 5, 0x101010).set(2, 1, 5, 0x101010).set(3, 1, 5, 0x101010);
+  } else if (L.insect) {
+    g.box(0, 2, 5, 5, 4, 5, shade(skin, 1.15)).set(0, 3, 5, eye).set(1, 3, 5, eye).set(4, 3, 5, eye).set(5, 3, 5, eye);
+    g.box(1, 6, 2, 1, 8, 2, skin).box(4, 6, 2, 4, 8, 2, skin).set(0, 9, 2, skin).set(5, 9, 2, skin);
+    g.box(1, 0, 6, 1, 1, 6, shade(skin, 0.7)).box(4, 0, 6, 4, 1, 6, shade(skin, 0.7));
+  } else if (L.construct) {
+    g.box(1, 2, 5, 4, 3, 5, 0x202428).set(1, 3, 5, eye).set(4, 3, 5, eye).box(0, 0, 0, 5, 0, 5, 0x8a9098);
+  } else {
+    g.set(1, 3, 5, eye).set(4, 3, 5, eye);
+    g.set(1, 4, 5, shade(skin, 0.85)).set(4, 4, 5, shade(skin, 0.85));
+    if (!L.snout) g.set(2, 1, 5, shade(skin, 0.75)).set(3, 1, 5, shade(skin, 0.75));
+    g.set(2, 2, 6, skin).set(3, 2, 6, skin);
+  }
+  if (L.snout) { g.box(1, 0, 6, 4, 2, 8, skin); g.set(1, 1, 8, 0x1a1a1a).set(4, 1, 8, 0x1a1a1a); g.box(2, 6, 1, 3, 6, 4, shade(skin, 0.7)); }
+  if (L.tusks) { g.set(1, 0, 6, 0xf0e8d0).set(4, 0, 6, 0xf0e8d0).set(1, 1, 6, 0xf0e8d0).set(4, 1, 6, 0xf0e8d0); }
+  if (L.ears === 'elf') { g.box(-1, 3, 2, -1, 4, 3, skin).set(-2, 5, 2, skin); g.box(6, 3, 2, 6, 4, 3, skin).set(7, 5, 2, skin); }
+  if (L.ears === 'goblin') { g.box(-2, 2, 2, -1, 4, 3, skin).set(-3, 4, 2, skin); g.box(6, 2, 2, 7, 4, 3, skin).set(8, 4, 2, skin); }
+  if (L.horns) { g.box(0, 6, 2, 0, 7, 2, 0x2a2020).set(-1, 8, 2, 0x2a2020).set(-1, 9, 3, 0x2a2020); g.box(5, 6, 2, 5, 7, 2, 0x2a2020).set(6, 8, 2, 0x2a2020).set(6, 9, 3, 0x2a2020); }
+  const noHair = L.noHair || sp.helm === 'helm' || sp.helm === 'greathelm';
+  if (!noHair && !L.bones) {
+    g.box(0, 5, 0, 5, 6, 5, hair).box(0, 2, 0, 5, 5, 0, hair).box(0, 3, 0, 0, 5, 3, hair).box(5, 3, 0, 5, 5, 3, hair);
+    if (sp.hairStyle === 1 || (sp.sex === 'f' && sp.hairStyle !== 3)) g.box(0, -2, -1, 5, 5, -1, hair).box(-1, 0, 0, -1, 5, 2, hair).box(6, 0, 0, 6, 5, 2, hair);
+    if (sp.hairStyle === 2) g.box(2, 7, 1, 3, 7, 4, hair);
+    if (sp.hairStyle === 3 && sp.sex === 'f') g.box(2, -3, -2, 3, 4, -2, hair);
+  }
+  if (sp.beard || L.beard) g.box(0, -2, 5, 5, 1, 6, hair).set(2, 1, 6, shade(skin, 0.75)).set(3, 1, 6, shade(skin, 0.75)).box(1, -4, 5, 4, -3, 6, hair);
+  const H = sp.helm;
+  if (H === 'hood' || H === 'cowl') { const c = sp.armorCol || 0x3a3428; g.box(-1, 2, -1, 6, 6, 4, c).box(-1, 7, 0, 6, 7, 3, c).box(-1, -1, -1, 6, 1, 1, c); g.box(0, 0, 5, 5, 0, 5, H === 'cowl' ? c : skin); if (H === 'cowl') g.box(0, 0, 5, 5, 2, 5, 0x0a0a0a).set(1, 3, 5, eye).set(4, 3, 5, eye); }
+  if (H === 'helm') { const c = 0x9aa0a8; g.box(-1, 4, -1, 6, 6, 6, c).box(-1, 1, -1, -1, 4, 4, c).box(6, 1, -1, 6, 4, 4, c).box(2, 1, 6, 3, 4, 6, c); }
+  if (H === 'greathelm' || H === 'horned' || H === 'momon') {
+    const c = H === 'horned' ? 0x1e1c24 : H === 'momon' ? 0x1a1820 : 0xa8aeb6;
+    g.box(-1, -1, -1, 6, 6, 6, c).box(0, 3, 6, 5, 3, 6, 0x0a0a0a);
+    if (H === 'momon') { g.box(2, 7, 1, 3, 9, 4, 0x8a1a1a).box(-1, 1, 6, 6, 1, 6, 0xc0a040); }
+    if (H === 'horned') { for (const sx of [-2, 7]) g.box(sx, 6, 2, sx, 8, 2, 0x2a2228).set(sx + (sx < 0 ? -1 : 1), 9, 1, 0x2a2228).set(sx + (sx < 0 ? -1 : 1), 10, 0, 0x2a2228); }
+  }
+  if (H === 'mask') { g.box(0, 0, 6, 5, 5, 6, 0xe8dcc8).set(1, 3, 6, 0x2a0a0a).set(4, 3, 6, 0x2a0a0a).set(1, 2, 6, 0xa02020).set(4, 2, 6, 0xa02020).set(1, 1, 6, 0xa02020).box(2, 1, 6, 3, 1, 6, 0x6a2a2a); }
+  if (H === 'crown') g.box(0, 6, 0, 5, 6, 5, 0xd4a82a).set(0, 7, 0, 0xd4a82a).set(5, 7, 0, 0xd4a82a).set(0, 7, 5, 0xd4a82a).set(5, 7, 5, 0xd4a82a);
+  if (H === 'maid') g.box(0, 6, 1, 5, 6, 3, 0xffffff).set(0, 7, 2, 0xffffff).set(5, 7, 2, 0xffffff);
+  return g;
+}
+function weaponGrid(type, metal) {
+  const g = new Grid();
+  const m = WEAPON_COL[metal] || WEAPON_COL.iron;
+  const wood = 0x5a3a20, grip = 0x3a2a1a;
+  switch (type) {
+    case 'sword': g.box(0, 0, -2, 0, 0, 1, grip).box(-2, 0, 2, 2, 0, 2, 0x6a6a6a).box(0, 0, 3, 0, 0, 13, m).box(0, 1, 3, 0, 1, 12, shade(m, 0.85)); break;
+    case 'greatsword': g.box(0, 0, -4, 0, 0, 1, grip).box(-3, 0, 2, 3, 0, 2, 0x5a5a5a).box(-1, 0, 3, 1, 0, 19, m).set(0, 0, 20, m); break;
+    case 'flamberge': g.box(0, 0, -4, 0, 0, 1, grip).box(-3, 0, 2, 3, 0, 2, 0x3a1a1a); for (let z = 3; z < 22; z++) g.box(-1 + ((z >> 1) % 2), 0, z, 1 + ((z >> 1) % 2) - 1, 0, z, z % 3 ? m : 0x8a1a1a); break;
+    case 'axe': g.box(0, 0, -2, 0, 0, 11, wood).box(0, -1, 8, 0, 3, 11, m).box(0, -2, 9, 0, -2, 10, m); break;
+    case 'greataxe': g.box(0, 0, -4, 0, 0, 14, wood).box(0, -3, 10, 0, 4, 14, m); break;
+    case 'mace': g.box(0, 0, -2, 0, 0, 8, wood).box(-1, -1, 9, 1, 1, 11, m); break;
+    case 'club': g.box(0, 0, -2, 0, 0, 6, wood).box(-1, -1, 7, 1, 1, 13, shade(wood, 1.2)); break;
+    case 'dagger': g.box(0, 0, -1, 0, 0, 1, grip).box(-1, 0, 2, 1, 0, 2, 0x5a5a5a).box(0, 0, 3, 0, 0, 7, m); break;
+    case 'spear': g.box(0, 0, -8, 0, 0, 16, wood).box(0, -1, 17, 0, 1, 18, m).set(0, 0, 19, m).set(0, 0, 20, m); break;
+    case 'staff': g.box(0, -6, 0, 0, 18, 0, wood).box(-1, 19, -1, 1, 21, 1, metal === 'dark' ? 0x7a3aaa : 0x5ab0e0); break;
+    case 'wand': g.box(0, 0, -1, 0, 0, 7, 0x2a2a2a).set(0, 0, 8, 0xd0b040); break;
+    case 'bow': for (let y = -9; y <= 9; y++) g.set(0, y, Math.round(Math.abs(y) * Math.abs(y) / 30) - 2, wood); g.box(0, -8, 1, 0, 8, 1, 0xd8d0c0); break;
+    case 'holy': g.box(0, 0, -2, 0, 0, 8, 0xc0a040).box(-1, -1, 9, 1, 1, 11, 0xe8e0c0); break;
+    case 'fist': g.box(-1, -1, 0, 1, 1, 1, 0xd8d0c0); break;
+    default: break;
+  }
+  return g;
+}
+
+// Build a humanoid. Returns a Group with userData.rig for animation.
+export function humanoid(sp) {
+  const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
+  const scale = (sp.scale || L.scale || 1) * (L.short ? 0.78 : 1);
+  const legLen = L.short ? 9 : 12, torsoH = 11, torsoW = L.bulky || L.short ? 10 : L.slim ? 7 : 8;
+  const armLen = L.short ? 10 : 11, armW = L.bulky ? 4 : 3;
+  const key = JSON.stringify(sp);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  body.scale.setScalar(scale);
+  const hips = new THREE.Group(); hips.position.y = legLen * S; body.add(hips);
+  const mesh = (part, fn, ox, oy, oz) => new THREE.Mesh(cached(key + part, () => fn().geometry(ox, oy, oz)), mat);
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.position.set(-2 * S, 0, 0); legR.position.set(2 * S, 0, 0);
+  legL.add(mesh('leg', () => legGrid(sp, L, legLen), -1.5, -legLen, -1.5));
+  legR.add(mesh('leg', () => legGrid(sp, L, legLen), -1.5, -legLen, -1.5));
+  hips.add(legL, legR);
+  const torso = new THREE.Group(); hips.add(torso);
+  torso.add(mesh('torso', () => torsoGrid(sp, L, torsoH, torsoW), 0, 0, -2));
+  const head = new THREE.Group(); head.position.y = torsoH * S; torso.add(head);
+  head.add(mesh('head', () => headGrid(sp, L), -3, 0, -3));
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  const sx = (torsoW / 2 + armW / 2) * S;
+  armL.position.set(-sx, (torsoH - 0.5) * S, 0); armR.position.set(sx, (torsoH - 0.5) * S, 0);
+  armL.add(mesh('arm', () => armGrid(sp, L, armLen, armW), -armW / 2, -armLen, -1.5));
+  armR.add(mesh('arm', () => armGrid(sp, L, armLen, armW), -armW / 2, -armLen, -1.5));
+  torso.add(armL, armR);
+  // robe skirt
+  if (sp.armor === 'robe' || sp.armor === 'priest' || (L.bones && sp.armor === 'darkplate')) {
+    const ar = ARMOR[sp.armor] || ARMOR.robe;
+    const skirt = mesh('skirt', () => new Grid().box(-torsoW / 2, -legLen + 2, 0, torsoW / 2 - 1, -1, 3, sp.armorCol || ar.body).box(-torsoW / 2, -legLen + 2, 0, torsoW / 2 - 1, -legLen + 2, 3, ar.trim), 0, 0, -2);
+    hips.add(skirt);
+  }
+  if (sp.cape) {
+    const cape = new THREE.Group(); cape.position.set(0, (torsoH - 1) * S, -2 * S);
+    cape.add(mesh('cape', () => new Grid().box(-torsoW / 2, -torsoH - legLen + 4, 0, torsoW / 2 - 1, 0, 0, sp.cape).box(-torsoW / 2 - 1, -1, 0, torsoW / 2, 0, 1, shade(sp.cape, 0.7)), 0, 0, -1));
+    torso.add(cape); root.userData.cape = cape;
+  }
+  if (L.tail) {
+    const tail = new THREE.Group(); tail.position.set(0, 1 * S, -2 * S);
+    tail.add(mesh('tail', () => { const g = new Grid(); for (let i = 0; i < 9; i++) g.box(-1 + (i > 5 ? 1 : 0), -i, -i, (i > 5 ? 0 : 0), -i + 1, -i, sp.skin); if (sp.race === 'demon') g.box(-1, -10, -10, 1, -9, -9, 0x2a2020); return g; }, 0, 0, 0));
+    hips.add(tail); root.userData.tail = tail;
+  }
+  if (L.wings) {
+    for (const s of [-1, 1]) {
+      const wgrp = new THREE.Group(); wgrp.position.set(s * 2 * S, (torsoH - 2) * S, -2 * S);
+      wgrp.add(mesh('wing' + s, () => { const g = new Grid(); for (let i = 0; i < 12; i++) g.box(s * i, -Math.floor(i * 0.9) - 6 + Math.floor(i / 3), -1 - Math.floor(i / 4), s * i, 2 - Math.floor(i / 4), -1 - Math.floor(i / 4), i % 3 === 0 ? shade(L.wings, 0.88) : L.wings); return g; }, 0, 0, 0));
+      wgrp.rotation.y = s * -0.5;
+      torso.add(wgrp);
+      (root.userData.wings ||= []).push(wgrp);
+    }
+  }
+  if (L.halo) {
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(3.2 * S, 0.5 * S, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffe890 }));
+    halo.rotation.x = Math.PI / 2; halo.position.y = 9 * S; head.add(halo);
+  }
+  const rHand = new THREE.Group(); rHand.position.set(0, -armLen * S + S, 0.5 * S); armR.add(rHand);
+  const lHand = new THREE.Group(); lHand.position.set(0, -armLen * S + S, 0.5 * S); armL.add(lHand);
+  const wkey = sp.weapon + sp.metal;
+  if (sp.weapon === 'twin') {
+    rHand.add(new THREE.Mesh(cached('w:greatsword' + sp.metal, () => weaponGrid('greatsword', sp.metal).geometry()), mat));
+    lHand.add(new THREE.Mesh(cached('w:greatsword' + sp.metal, () => weaponGrid('greatsword', sp.metal).geometry()), mat));
+  } else if (sp.weapon === 'bow') {
+    lHand.add(new THREE.Mesh(cached('w:' + wkey, () => weaponGrid('bow', sp.metal).geometry()), mat));
+  } else if (sp.weapon && sp.weapon !== 'none') {
+    rHand.add(new THREE.Mesh(cached('w:' + wkey, () => weaponGrid(sp.weapon, sp.metal).geometry()), mat));
+  }
+  if (sp.shield) {
+    const big = sp.shield === 'tower';
+    lHand.add(new THREE.Mesh(cached('shield' + sp.shield + sp.metal, () => { const g = new Grid(); const c = big ? 0x2a2630 : 0x6a4a2a; g.box(-2, big ? -10 : -4, -4, -2, big ? 12 : 4, big ? 5 : 3, c).box(-2, big ? -10 : -4, -4, -2, big ? -10 : -4, big ? 5 : 3, 0x8a8a8a); if (big) g.box(-3, 2, -1, -3, 6, 2, 0x8a1a1a); else g.box(-3, -1, -1, -3, 1, 1, 0xa0a0a0); return g.geometry(); }), mat));
+  }
+  root.userData.rig = { body, hips, torso, head, armL, armR, legL, legR, lHand, rHand, legLen, scale, kind: 'humanoid' };
+  root.userData.mat = mat;
+  root.userData.height = (legLen + torsoH + 7) * S * scale;
+  addShadow(root, 0.42 * scale);
+  return root;
+}
+
+// Four-legged creatures. type: wolf | boar | hamster | soul_eater | horse
+export function quadruped(type, o = {}) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const def = {
+    wolf: { c: 0x6a6a70, c2: 0x8a8a90, bw: 6, bh: 6, bl: 14, leg: 7, head: [6, 5, 7], scale: 1, tail: 0x5a5a60 },
+    dire_wolf: { c: 0x3a3a40, c2: 0x5a5a60, bw: 8, bh: 8, bl: 18, leg: 9, head: [7, 6, 8], scale: 1.1, tail: 0x2a2a30 },
+    boar: { c: 0x5a3a28, c2: 0x7a5a40, bw: 9, bh: 9, bl: 15, leg: 5, head: [7, 7, 7], scale: 1, tusk: true },
+    hamster: { c: 0xd8c8b0, c2: 0x9a7a58, bw: 22, bh: 18, bl: 26, leg: 4, head: [16, 13, 12], scale: 1.4, hamster: true },
+    soul_eater: { c: 0x2a2a30, c2: 0xddd6c3, bw: 8, bh: 9, bl: 20, leg: 14, head: [5, 7, 9], scale: 1.3, bony: true },
+    horse: { c: 0x6a4a30, c2: 0x3a2a1a, bw: 8, bh: 9, bl: 20, leg: 13, head: [5, 7, 9], scale: 1.25, tail: 0x2a1a10 },
+  }[type] || {};
+  const c = o.color || def.c;
+  const g = (part, fn, ox, oy, oz) => new THREE.Mesh(cached('q' + type + part + c, () => fn().geometry(ox, oy, oz)), mat);
+  const torso = new THREE.Group(); torso.position.y = def.leg * S; body.add(torso);
+  torso.add(g('body', () => {
+    const q = new Grid();
+    if (def.hamster) { for (let x = -11; x <= 11; x++) for (let y = 0; y <= 18; y++) for (let z = -13; z <= 13; z++) { const d = (x * x) / 121 + ((y - 9) * (y - 9)) / 81 + (z * z) / 169; if (d < 1) q.set(x, y, z, y > 11 || Math.abs(x) > 6 ? c : def.c2); } return q; }
+    q.box(-def.bw / 2, 0, -def.bl / 2, def.bw / 2 - 1, def.bh - 1, def.bl / 2 - 1, c);
+    q.box(-def.bw / 2 + 1, 0, -def.bl / 2 + 1, def.bw / 2 - 2, 0, def.bl / 2 - 2, def.c2);
+    if (def.bony) for (let z = -def.bl / 2 + 1; z < def.bl / 2 - 1; z += 2) q.box(-def.bw / 2, 2, z, def.bw / 2 - 1, def.bh - 1, z, def.c2);
+    return q;
+  }, 0, 0, 0));
+  const head = new THREE.Group();
+  const [hw, hh, hl] = def.head;
+  head.position.set(0, def.hamster ? 10 * S : (def.bh - 2) * S, (def.hamster ? 10 : def.bl / 2) * S);
+  head.add(g('head', () => {
+    const q = new Grid();
+    q.box(-hw / 2, 0, 0, hw / 2 - 1, hh - 1, hl - 1, c);
+    q.set(-hw / 2 + 1, hh - 2, hl - 1, def.bony ? 0xff3020 : 0x101010).set(hw / 2 - 2, hh - 2, hl - 1, def.bony ? 0xff3020 : 0x101010);
+    if (def.hamster) { q.box(-hw / 2 + 2, hh - 6, hl, -hw / 2 + 4, hh - 4, hl, 0x101010).box(hw / 2 - 5, hh - 6, hl, hw / 2 - 3, hh - 4, hl, 0x101010).box(-1, 1, hl, 0, 3, hl + 1, 0xf0d0c0).box(-hw / 2, hh, 4, -hw / 2 + 2, hh + 2, 6, c).box(hw / 2 - 3, hh, 4, hw / 2 - 1, hh + 2, 6, c); }
+    else { q.box(-1, 0, hl, 0, 2, hl + 2, c).set(-1, 1, hl + 2, 0x101010); q.box(-hw / 2, hh, 1, -hw / 2, hh + 1, 2, c).box(hw / 2 - 1, hh, 1, hw / 2 - 1, hh + 1, 2, c); }
+    if (def.tusk) q.set(-2, 0, hl + 1, 0xf0e8d0).set(1, 0, hl + 1, 0xf0e8d0).set(-2, 1, hl + 1, 0xf0e8d0).set(1, 1, hl + 1, 0xf0e8d0);
+    return q;
+  }, 0, 0, 0));
+  torso.add(head);
+  const legs = [];
+  const lx = def.hamster ? 7 : def.bw / 2 - 1.5, lz = def.hamster ? 8 : def.bl / 2 - 2;
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const leg = new THREE.Group(); leg.position.set(sx * lx * S, def.leg * S + (def.hamster ? 2 * S : 0), sz * lz * S);
+    leg.add(g('leg', () => new Grid().box(0, 0, 0, 1, def.leg - 1, 1, def.bony ? def.c2 : shade(c, 0.85)).box(0, 0, 0, 1, 0, 2, def.bony ? def.c2 : 0x2a2420), -1, -def.leg, -1));
+    body.add(leg); legs.push(leg);
+  }
+  let tail = null;
+  if (def.tail || def.hamster) {
+    tail = new THREE.Group(); tail.position.set(0, (def.hamster ? 6 : def.bh - 1) * S, -(def.hamster ? 13 : def.bl / 2) * S);
+    tail.add(g('tail', () => { const q = new Grid(); const n = def.hamster ? 30 : 8; for (let i = 0; i < n; i++) q.box(0, -Math.floor(i / 3) + (def.hamster ? Math.round(Math.sin(i / 3) * 2) : 0), -i, 1, -Math.floor(i / 3) + 1, -i, def.hamster ? 0x9a8a70 : def.tail); if (def.hamster) q.box(-1, -10, -30, 2, -8, -28, 0x7a6a50); return q; }, 0, 0, 0));
+    torso.add(tail);
+  }
+  body.scale.setScalar((def.scale || 1) * (o.scale || 1));
+  root.userData.rig = { body, torso, head, legs, tail, kind: 'quad' };
+  root.userData.mat = mat;
+  root.userData.height = (def.leg + def.bh + 4) * S * (def.scale || 1) * (o.scale || 1);
+  addShadow(root, (def.hamster ? 1.6 : 0.6) * (def.scale || 1));
+  return root;
+}
+
+// A towering horror for the Katze Plains event (Dark Young). Purely visual.
+export function horror(scale = 6) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const root = new THREE.Group();
+  const g = new Grid();
+  for (let y = 0; y < 26; y++) for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) {
+    const r = 6 - Math.abs(y - 14) * 0.35;
+    if (x * x + z * z < r * r && y > 8) g.set(x, y, z, (x + y + z) % 5 ? 0x141018 : 0x2a1a2a);
+  }
+  for (const [sx, sz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) g.box(sx, 0, sz, sx + 1, 9, sz + 1, 0x1a141c);
+  for (let t = 0; t < 8; t++) { const a = (t / 8) * Math.PI * 2; for (let i = 0; i < 10; i++) g.set(Math.round(Math.cos(a) * (6 + i * 0.6)), 22 + Math.round(Math.sin(i * 0.8) * 2) - (i >> 2), Math.round(Math.sin(a) * (6 + i * 0.6)), 0x1a1020); }
+  for (let i = 0; i < 12; i++) g.set(Math.round(Math.cos(i) * 5), 16 + (i % 6), Math.round(Math.sin(i) * 5), 0xff3020);
+  root.add(new THREE.Mesh(g.geometry(), mat));
+  root.scale.setScalar(scale);
+  root.userData.rig = { kind: 'static', body: root.children[0] };
+  root.userData.mat = mat;
+  root.userData.height = 26 * S * scale;
+  return root;
+}
+
+let shadowGeo = null, shadowMat = null;
+function addShadow(root, r) {
+  if (!shadowGeo) { shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2); shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }); }
+  const s = new THREE.Mesh(shadowGeo, shadowMat);
+  s.scale.setScalar(r); s.position.y = 0.03; s.renderOrder = 1;
+  root.add(s);
+  root.userData.shadow = s;
+}
+
+// Procedural animation. state: idle | walk | run | attack | cast | hit | dead | sleep | sit | swim
+export function animate(model, dt, state, speed = 1) {
+  const u = model.userData, R = u.rig;
+  if (!R) return;
+  u.t = (u.t || 0) + dt * speed;
+  const t = u.t;
+  if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
+  const act = u.act;
+  if (u.flash > 0) { u.flash -= dt; u.mat.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) u.mat.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); }
+  if (R.kind === 'static') { R.body.rotation.y = Math.sin(t * 0.3) * 0.2; return; }
+  const lying = state === 'dead' || state === 'sleep';
+  const tgtRot = lying ? -Math.PI / 2 : 0;
+  R.body.rotation.x += (tgtRot - R.body.rotation.x) * Math.min(1, dt * (state === 'dead' ? 6 : 3));
+  R.body.position.y = lying ? 0.15 : 0;
+  if (R.kind === 'quad') {
+    const sw = state === 'walk' || state === 'run' ? Math.sin(t * (state === 'run' ? 14 : 8)) * (state === 'run' ? 0.7 : 0.45) : 0;
+    R.legs.forEach((l, i) => { l.rotation.x = (i === 0 || i === 3 ? sw : -sw); });
+    if (R.tail) R.tail.rotation.y = Math.sin(t * 3) * 0.3;
+    R.head.rotation.x = act ? -Math.sin((act.t / act.dur) * Math.PI) * 0.6 : Math.sin(t * 1.5) * 0.05;
+    R.torso.position.y = R.torso.position.y; // fixed
+    if (state === 'hit') R.body.rotation.z = Math.sin(t * 30) * 0.05; else R.body.rotation.z = 0;
+    return;
+  }
+  const moving = state === 'walk' || state === 'run';
+  const f = state === 'run' ? 12 : 7.5;
+  const amp = moving ? (state === 'run' ? 0.85 : 0.55) : 0;
+  const sw = Math.sin(t * f) * amp;
+  R.legL.rotation.x = state === 'sit' ? -1.4 : sw;
+  R.legR.rotation.x = state === 'sit' ? -1.4 : -sw;
+  R.hips.position.y = R.legLen * S * (state === 'sit' ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
+  let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06;
+  if (state === 'swim') { al = -2.6 + Math.sin(t * 4) * 0.5; ar = -2.6 - Math.sin(t * 4) * 0.5; }
+  if (act) {
+    const p = act.t / act.dur;
+    if (act.type === 'attack') ar = p < 0.35 ? -2.6 * (p / 0.35) : -2.6 + (p - 0.35) / 0.65 * 3.0;
+    else if (act.type === 'cast') { al = ar = -1.5 - Math.sin(p * Math.PI) * 0.7; alz = 0.3; arz = -0.3; }
+    else if (act.type === 'shoot') { al = -1.55; ar = -1.4 + Math.sin(p * Math.PI) * 0.3; }
+    else if (act.type === 'wave') { ar = -2.8; arz = -0.4 + Math.sin(p * Math.PI * 6) * 0.4; }
+    else if (act.type === 'work') { ar = -1.2 + Math.abs(Math.sin(p * Math.PI * 4)) * -1.2; }
+    else if (act.type === 'bow') { R.torso.rotation.x = Math.sin(p * Math.PI) * 0.5; }
+  } else if (state === 'idle') { al = Math.sin(t * 1.3) * 0.03; ar = -al; }
+  R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz; R.armR.rotation.z = arz;
+  if (!act || act.type !== 'bow') R.torso.rotation.x = state === 'hit' ? -0.25 : moving ? 0.06 : 0;
+  R.head.rotation.y = state === 'idle' ? Math.sin(t * 0.4) * 0.25 : 0;
+  if (u.cape) u.cape.rotation.x = 0.1 + (moving ? 0.25 + Math.sin(t * f) * 0.05 : Math.sin(t * 1.5) * 0.03);
+  if (u.tail) u.tail.rotation.y = Math.sin(t * 2.5) * 0.25;
+  if (u.wings) u.wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (-0.5 + Math.sin(t * 2) * 0.12); });
+}
+export function playAction(model, type, dur = 0.5) { model.userData.act = { type, t: 0, dur }; }
+export function flash(model) { model.userData.flash = 0.25; }
+export function setGlow(model, r, g, b) { model.userData.glow = [r, g, b]; model.userData.mat.emissive.setRGB(r, g, b); }
+export function disposeModel(model) { model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); if (model.userData.mat) model.userData.mat.dispose(); }
+
+// Presets for named and generic characters. Returns a model.
+export const PRESETS = {
+  ainz: { race: 'skeleton', armor: 'robe', armorCol: 0x1a1428, helm: 'mask', weapon: 'staff', metal: 'gold', cape: 0x2a1a40, skin: 0xdcd4c0 },
+  ainz_unmasked: { race: 'skeleton', armor: 'robe', armorCol: 0x1a1428, weapon: 'staff', metal: 'gold', cape: 0x2a1a40, skin: 0xdcd4c0, helm: 'crown' },
+  momon: { race: 'human', armor: 'darkplate', armorCol: 0x1a1820, helm: 'momon', weapon: 'twin', metal: 'dark', cape: 0x8a1a1a, scale: 1.08 },
+  nabe: { race: 'human', sex: 'f', armor: 'cloth', shirt: 0x5a3a2a, pants: 0x2a2a2a, hair: 0x101010, hairStyle: 3, cape: 0x6a4a2a, skin: 0xf0d0b8 },
+  albedo: { race: 'demon', sex: 'f', armor: 'darkplate', armorCol: 0x16141c, helm: 'horned', weapon: 'greataxe', metal: 'dark', skin: 0xf0e0d8 },
+  death_knight: { race: 'skeleton', armor: 'darkplate', armorCol: 0x1e1c24, helm: 'horned', weapon: 'flamberge', metal: 'dark', shield: 'tower', scale: 1.55, cape: 0x3a0a0a },
+  elder_lich: { race: 'skeleton', armor: 'robe', armorCol: 0x3a2a4a, helm: 'cowl', weapon: 'staff', metal: 'dark' },
+  skeleton: { race: 'skeleton', armor: 'cloth', weapon: 'sword', metal: 'iron', shield: true },
+  skeleton_archer: { race: 'skeleton', armor: 'cloth', weapon: 'bow', metal: 'wood' },
+  zombie: { race: 'zombie', armor: 'cloth', shirt: 0x5a5040, pants: 0x3a3428 },
+  ghoul: { race: 'zombie', armor: 'cloth', shirt: 0x3a3428, pants: 0x2a2620, skin: 0x8a9a7a },
+  goblin: { race: 'goblin', armor: 'hide', weapon: 'club', metal: 'wood' },
+  goblin_archer: { race: 'goblin', armor: 'hide', weapon: 'bow', metal: 'wood' },
+  goblin_shaman: { race: 'goblin', armor: 'robe', armorCol: 0x5a4a2a, weapon: 'staff', metal: 'wood' },
+  hobgoblin: { race: 'goblin', armor: 'leather', weapon: 'axe', scale: 1.0, shield: true },
+  ogre: { race: 'orc', armor: 'hide', weapon: 'club', scale: 1.7, skin: 0xa08a60 },
+  troll: { race: 'orc', armor: 'hide', weapon: 'club', scale: 1.9, skin: 0x5a6a5a },
+  bandit: { race: 'human', armor: 'leather', helm: 'hood', armorCol: 0x3a3428, weapon: 'sword' },
+  mercenary: { race: 'human', armor: 'chain', weapon: 'sword', shield: true },
+  merc_captain: { race: 'human', armor: 'leather', weapon: 'sword', metal: 'steel', hair: 0x5a4a3a },
+  knight_disguised: { race: 'human', armor: 'plate', helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x8a2a2a },
+  soldier: { race: 'human', armor: 'chain', helm: 'helm', weapon: 'spear', shield: true },
+  guard: { race: 'human', armor: 'chain', helm: 'helm', weapon: 'spear', cape: 0x8a2a2a },
+  gazef: { race: 'human', armor: 'plate', armorCol: 0x9aa0a8, weapon: 'sword', metal: 'steel', hair: 0x1a1a1a, beard: true, cape: 0x8a2a2a, skin: 0xc89878 },
+  scripture: { race: 'human', armor: 'robe', armorCol: 0xd8d4c8, helm: 'hood', weapon: 'wand', metal: 'gold' },
+  nigun: { race: 'human', armor: 'priest', armorCol: 0xe0dcd0, weapon: 'wand', metal: 'gold', hair: 0x2a2a2a },
+  angel: { race: 'angel', armor: 'plate', armorCol: 0xe8e4d8, helm: 'greathelm', weapon: 'sword', metal: 'flame' },
+  clementine: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x2a2a30, weapon: 'dagger', metal: 'steel', hair: 0xd8c070, cape: 0x1a1a1a },
+  khajit: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, weapon: 'staff', metal: 'dark', hairStyle: 0, hair: 0xd0c8b0 },
+  brain: { race: 'human', armor: 'cloth', shirt: 0x4a4a5a, weapon: 'sword', metal: 'steel', hair: 0x4a3a2a },
+  shalltear: { race: 'vampire', sex: 'f', armor: 'darkplate', armorCol: 0x8a1020, helm: 'none', weapon: 'spear', metal: 'flame', hair: 0xe8e0d0, hairStyle: 1, scale: 0.85 },
+  cocytus: { race: 'insectoid', armor: 'plate', armorCol: 0x9ad0e8, weapon: 'greatsword', metal: 'mithril', scale: 1.7, skin: 0x7ab8d8 },
+  lizardman: { race: 'lizardman', armor: 'hide', weapon: 'spear', metal: 'iron' },
+  lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
+  cultist: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, helm: 'cowl', weapon: 'dagger' },
+  imperial: { race: 'human', armor: 'plate', armorCol: 0xc0a040, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x2a2a6a },
+};
+export function presetModel(name, o = {}) {
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse') return quadruped(name, o);
+  if (name === 'horror') return horror(o.scale || 6);
+  const p = PRESETS[name] || PRESETS.bandit;
+  return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));
+}

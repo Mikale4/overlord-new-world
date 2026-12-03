@@ -1,0 +1,1088 @@
+// The game: owns the state, the world, the clock and the simulation, and connects them to the
+// renderer, entities, battles and UI.
+import { World } from '../world/world.js';
+import { Renderer, THREE } from '../render/renderer.js';
+import { humanoid, animate, playAction, disposeModel } from '../render/models.js';
+import { Input } from './input.js';
+import { moveBody } from './physics.js';
+import { Entities, lookForChar } from './entities.js';
+import { BattleView } from './battleview.js';
+import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, xpShare } from '../rpg/combat.js';
+import * as CH from '../rpg/character.js';
+import { ITEMS, RECIPES } from '../data/items.js';
+import { RACES, ORIGINS } from '../data/races.js';
+import { CLASSES } from '../data/classes.js';
+import { ABILITIES } from '../data/abilities.js';
+import { MONSTERS } from '../data/monsters.js';
+import { buildRoster, remember } from '../sim/npcs.js';
+import * as SOC from '../sim/society.js';
+import * as Q from '../sim/quests.js';
+import { runDirector, resolveEvent } from '../sim/director.js';
+import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock } from '../sim/time.js';
+import { PLACES, regionName, settlementAt, katzeMask, WORLD } from '../world/geo.js';
+import { BLOCKS, B } from '../data/blocks.js';
+import { RNG, clamp, fmtCoins, uid } from '../core/math.js';
+import { Scenes } from './scenes.js';
+import { buildDialogue } from './dialogue.js';
+
+const SAVE_PREFIX = 'overlord_nw_save_';
+const SETTINGS_KEY = 'overlord_nw_settings';
+export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, invertY: false, sens: 1 };
+
+const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [262, 214, 50], katze: [790, 878, 50], cemetery: [660, 680, 40] };
+const STARTER = {
+  fighter: { main: 'longsword_crude', body: 'leather_armor', off: 'wooden_shield' },
+  warrior: { main: 'battleaxe_crude', body: 'hide_armor' },
+  ranger: { main: 'shortbow', body: 'leather_armor' },
+  thief: { main: 'dagger_iron', body: 'leather_armor' },
+  cleric: { main: 'mace_crude', body: 'vestments' },
+  mage: { main: 'staff_oak', body: 'robe' },
+  monk: { main: null, body: 'gi' },
+  druid: { main: 'staff', body: 'hide_armor' },
+};
+
+export class Game {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')) };
+    this.r = new Renderer(canvas, this.settings);
+    this.input = new Input(canvas);
+    this.mode = 'title';
+    this.camera = { yaw: Math.PI, pitch: 0.35, dist: 5.5 };
+    this.player = { body: { pos: { x: 470, y: 30, z: 470 }, vel: { x: 0, y: 0, z: 0 }, onGround: false }, yaw: 0, model: null, state: 'idle' };
+    this.world = new World({});
+    this.entities = new Entities(this);
+    this.battleView = new BattleView(this);
+    this.scenes = new Scenes(this);
+    this.S = null;
+    this.simAcc = 0;
+    this.last = performance.now();
+    this.titleT = 0;
+    this.notices = [];
+  }
+  setUI(ui) { this.ui = ui; }
+  saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
+
+  // ------------------------------------------------------------------ lifecycle
+  start() {
+    const loop = (ts) => {
+      const dt = Math.min(0.05, (ts - this.last) / 1000);
+      this.last = ts;
+      try { this.update(dt); } catch (e) { console.error(e); this.ui?.error?.(e); }
+      this.input.endFrame();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+  update(dt) {
+    if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
+    else if (this.mode === 'battle') { this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
+    else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') this.updateExplore(dt);
+    this.r.update(dt, performance.now() / 1000, this.r.camera.position);
+    this.r.render();
+    this.ui?.frame?.(dt);
+  }
+  updateTitle(dt) {
+    if (this.mode === 'create' && this.preview) {
+      const cam = this.r.camera, at = this.preview.position;
+      this.preview.rotation.y = this.previewYaw || 0;
+      animate(this.preview, dt, 'idle');
+      if (window.innerWidth > 700) { cam.position.set(at.x - 1.1, at.y + 1.45, at.z + 4.2); cam.lookAt(at.x - 1.1, at.y + 0.95, at.z); }
+      else { cam.position.set(at.x, at.y + 1.3, at.z + 5.4); cam.lookAt(at.x, at.y - 0.9, at.z); }
+      this.r.updateEnv(10.5, { rain: 0, cloud: 0.2, fog: 0 }, {});
+      this.r.updateChunks(this.world, at.x, at.z, 6);
+      return;
+    }
+    this.titleT += dt * 0.04;
+    const c = { x: 745, z: 700 };
+    const a = this.titleT;
+    const cam = this.r.camera;
+    cam.position.set(c.x + Math.sin(a) * 150, 62, c.z + Math.cos(a) * 150);
+    cam.lookAt(c.x, 30, c.z);
+    this.r.updateEnv(18.6, { rain: 0, cloud: 0.3, fog: 0.1 }, {});
+    this.r.updateChunks(this.world, c.x + Math.sin(a) * 60, c.z + Math.cos(a) * 60, 5);
+    this.r.setPlayerLight(cam.position, 0);
+  }
+
+  setPreview(look) {
+    if (this.preview) { this.r.scene.remove(this.preview); disposeModel(this.preview); }
+    if (!this.previewAt) { const x = 468, z = 446; this.world.getChunk(x >> 5, z >> 5); this.previewAt = { x: x + 0.5, y: this.world.surfaceY(x, z), z: z + 0.5 }; }
+    this.preview = humanoid(look);
+    this.preview.position.set(this.previewAt.x, this.previewAt.y, this.previewAt.z);
+    this.r.scene.add(this.preview);
+  }
+  clearPreview() { if (this.preview) { this.r.scene.remove(this.preview); disposeModel(this.preview); this.preview = null; } }
+  applySettings() { this.r.settings = this.settings; this.r.setPixelRatio(this.settings.pixelRatio); }
+  toTitle() {
+    this.entities.clear();
+    this.scenes.clearActors(); this.scenes.active = null;
+    if (this.player.model) { this.r.scene.remove(this.player.model); disposeModel(this.player.model); this.player.model = null; }
+    this.S = null;
+    this.mode = 'title';
+    this.world = new World({});
+    this.r.clearChunks();
+    this.ui.showTitle();
+  }
+
+  // ------------------------------------------------------------------ new game / save / load
+  newGame(cfg) {
+    const race = RACES[cfg.race];
+    const player = CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '' });
+    const inv = [];
+    const st = STARTER[cfg.cls] || {};
+    for (const [slot, id] of Object.entries(st)) if (id && ITEMS[id]) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
+    CH.invAdd(inv, 'bread', 3); CH.invAdd(inv, 'potion_minor', 1);
+    if (cfg.cls === 'thief') CH.invAdd(inv, 'lockpick', 3);
+    if (race.acceptance === 'hostile' || race.acceptance === 'shunned') CH.invAdd(inv, 'hood_mask', 1);
+    CH.restore(player);
+    const plan = this.world.plan;
+    const S = {
+      v: 1, created: Date.now(), seed: 4127, t: START_TIME, settings: this.settings,
+      player, companions: {}, party: [], hires: {}, inv, coin: 120 + (cfg.race === 'human' ? 30 : 0),
+      pos: null, origin: cfg.origin, flags: {}, npcs: buildRoster(plan), factions: SOC.initFactions(), bounty: {},
+      nations: SOC.initNations(), relations: SOC.initRelations(), markets: SOC.initMarkets(), teams: SOC.initTeams(),
+      board: [], quests: [], questsDone: [], takenLog: [], rank: 'none', rankPts: 0, rumors: [], heard: {}, chronicle: [], journal: [],
+      arcsDone: {}, cleared: {}, locKilled: {}, room: null, house: null, houseChest: [], guild: null, discovered: {}, lantern: false,
+      stats: { battles: 0, won: 0, kills: 0, fled: 0, crimes: 0, quests: 0 }, lastDay: 0, lastHour: 7, crimes: [], learnedRecipes: [],
+      shopStock: {}, gave: {}, scenesSeen: {}, dead: false,
+    };
+    this.S = S;
+    const o = ORIGINS[cfg.origin] || ORIGINS.carne;
+    this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
+    this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
+    Q.refreshBoard(S, S.t, 77);
+    this.enterWorld({ x: o.x, z: o.z });
+    this.ui.toast(`${fmtDate(S.t)}, ${fmtClock(S.t)}`);
+    this.save('auto');
+  }
+  enterWorld(at) {
+    const S = this.S;
+    this.entities.clear();
+    this.world = new World(S.flags);
+    if (S.edits) this.world.loadEdits(S.edits);
+    this.r.clearChunks();
+    const p = this.player.body.pos;
+    if (at) { p.x = at.x + 0.5; p.z = at.z + 0.5; p.y = this.world.surfaceY(at.x, at.z); }
+    else { p.x = S.pos.x; p.y = S.pos.y; p.z = S.pos.z; this.player.yaw = S.pos.yaw || 0; }
+    this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
+    if (!this.world.standable(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), p.y, 6, 12) ?? this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.refreshPlayerModel();
+    this.mode = 'explore';
+    this.lastRegion = null;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.ui.showHUD();
+  }
+  serialize() {
+    const S = this.S;
+    const p = this.player.body.pos;
+    S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
+    S.edits = this.world.serializeEdits();
+    return JSON.stringify(S);
+  }
+  save(slot = 'auto') {
+    if (!this.S || this.mode === 'battle') return false;
+    try {
+      const data = this.serialize();
+      localStorage.setItem(SAVE_PREFIX + slot, data);
+      localStorage.setItem(SAVE_PREFIX + slot + '_meta', JSON.stringify({ name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName() }));
+      return true;
+    } catch (e) { console.error(e); this.ui?.toast('Save failed: ' + e.message); return false; }
+  }
+  static listSaves() {
+    const out = [];
+    for (const slot of ['auto', '1', '2', '3']) {
+      const m = localStorage.getItem(SAVE_PREFIX + slot + '_meta');
+      out.push({ slot, meta: m ? JSON.parse(m) : null });
+    }
+    return out;
+  }
+  load(slot) {
+    const raw = localStorage.getItem(SAVE_PREFIX + slot);
+    if (!raw) return false;
+    const S = JSON.parse(raw);
+    S.settings = this.settings;
+    this.S = S;
+    this.enterWorld(null);
+    this.ui.toast('Loaded.');
+    return true;
+  }
+  deleteSave(slot) { localStorage.removeItem(SAVE_PREFIX + slot); localStorage.removeItem(SAVE_PREFIX + slot + '_meta'); }
+
+  // ------------------------------------------------------------------ player model
+  refreshPlayerModel() {
+    const P = this.player;
+    if (P.model) { this.r.scene.remove(P.model); disposeModel(P.model); }
+    P.model = humanoid(lookForChar(this.S.player));
+    this.r.scene.add(P.model);
+    this.entities.syncCompanions?.();
+  }
+
+  // ------------------------------------------------------------------ explore loop
+  updateExplore(dt) {
+    const S = this.S, P = this.player, inp = this.input, pos = P.body.pos;
+    const free = this.mode === 'explore' && !this.ui.modalOpen();
+    // Camera control
+    if (free || this.mode === 'explore') {
+      this.camera.yaw -= inp.look.dx * 0.005 * this.settings.sens;
+      this.camera.pitch = clamp(this.camera.pitch + inp.look.dy * 0.004 * this.settings.sens * (this.settings.invertY ? -1 : 1), -0.6, 1.35);
+      this.camera.dist = clamp(this.camera.dist + inp.zoom * 0.6, 1.5, 14);
+    }
+    // Movement
+    let wish = { x: 0, z: 0 };
+    const ax = free ? inp.axis() : { x: 0, y: 0, mag: 0 };
+    const running = !(inp.keys.has('Shift')) !== !!this.walkToggle ? true : false;
+    if (ax.mag > 0.05) {
+      const yaw = this.camera.yaw;
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const sp = (running ? 6.2 : 2.6) * (ax.mag > 0.9 || !inp.touch ? 1 : 0.5 + ax.mag * 0.5) * this.moveMul();
+      wish = { x: (fx * ax.y + rx * ax.x) * sp, z: (fz * ax.y + rz * ax.x) * sp };
+      P.yaw = Math.atan2(wish.x, wish.z);
+    }
+    const jump = free && (inp.was(' ') || this.ui.consumeJump?.());
+    const fly = this.flyTime > 0;
+    if (fly) this.flyTime -= dt;
+    moveBody(this.world, P.body, wish, dt, { jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
+    const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
+    P.state = P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
+    if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
+    P.body.fallSpeed = 0;
+    if (pos.y < 2) { pos.y = this.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)); }
+    pos.x = clamp(pos.x, 1, WORLD.X - 2); pos.z = clamp(pos.z, 1, WORLD.Z - 2);
+    P.model.position.set(pos.x, pos.y, pos.z);
+    P.model.rotation.y = P.yaw;
+    animate(P.model, dt, P.state);
+
+    // Time flows while exploring
+    if (this.mode === 'explore' && !this.ui.modalOpen()) this.advanceTime(dt * this.settings.timeScale, { realtime: true });
+    this.entities.update(dt);
+    this.updateCamera(dt);
+    this.envUpdate(dt);
+    this.r.updateChunks(this.world, pos.x, pos.z, 5);
+    if (this.mode === 'explore' && free) {
+      if (inp.was('e') || inp.was('Enter') || this.ui.consumeInteract?.()) this.interact();
+      if (inp.was('l')) this.toggleLantern();
+      for (const c of inp.clicks) if (!inp.touch) { /* clicks on world are used for camera only */ void c; }
+    }
+    // Periodic checks
+    this.checkT = (this.checkT || 0) - dt;
+    if (this.checkT <= 0 && this.mode === 'explore') { this.checkT = 1; this.periodic(); }
+    this.ui.updatePrompt?.(this.mode === 'explore' ? this.promptText() : null);
+  }
+  moveMul() {
+    let m = 1;
+    const w = CH.invWeight(this.S.inv);
+    if (w > 60) m *= 0.7;
+    if (this.S.player.injured) m *= 0.9;
+    return m;
+  }
+  stealthMul() { return this.S.player.classes.thief || this.S.player.classes.assassin || this.S.player.classes.ninja ? 0.7 : 1; }
+  updateCamera(dt) {
+    const cam = this.r.camera, pos = this.player.body.pos, C = this.camera;
+    const target = new THREE.Vector3(pos.x, pos.y + 1.55, pos.z);
+    const dir = new THREE.Vector3(Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), Math.cos(C.yaw) * Math.cos(C.pitch));
+    let d = C.dist;
+    const hit = this.world.raycast(target.x, target.y, target.z, dir.x, dir.y, dir.z, d + 0.3);
+    if (hit) d = Math.max(0.6, hit.dist - 0.3);
+    this.camSmooth = this.camSmooth == null ? d : this.camSmooth + (d - this.camSmooth) * Math.min(1, dt * (d < this.camSmooth ? 20 : 4));
+    cam.position.copy(target).addScaledVector(dir, this.camSmooth);
+    cam.lookAt(target);
+    this.player.model.visible = this.camSmooth > 0.9;
+  }
+  envUpdate() {
+    const S = this.S;
+    if (!S) return;
+    const pos = this.player.body.pos;
+    const region = katzeMask(pos.x, pos.z) > 0.45 ? 'katze' : '';
+    const w = weatherAt(S.t, region);
+    this.weather = w;
+    const h = hourOf(S.t);
+    const race = RACES[S.player.race];
+    const under = this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) > pos.y + 3;
+    this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0 });
+    const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : this.lightSpell > S.t ? 11 : 0;
+    this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
+  }
+  toggleLantern() {
+    if (!CH.invCount(this.S.inv, 'lantern')) { this.ui.toast('You have no lantern.'); return; }
+    this.S.lantern = !this.S.lantern;
+    this.ui.toast(this.S.lantern ? 'Lantern lit.' : 'Lantern shuttered.');
+  }
+
+  // ------------------------------------------------------------------ clock & simulation
+  advanceTime(sec, o = {}) {
+    const S = this.S;
+    let left = sec;
+    while (left > 0) {
+      const step = Math.min(left, 60);
+      S.t += step; left -= step;
+      this.simAcc += step;
+      this.regen(step, o.sleeping);
+      if (this.simAcc >= 60) {
+        this.simAcc = 0;
+        this.simTick();
+        if (o.interruptible && this.interrupt) { this.interrupt = false; return false; }
+      }
+    }
+    return true;
+  }
+  regen(sec, sleeping) {
+    const c = this.S.player;
+    const all = [c, ...this.S.party.map((id) => this.S.companions[id])];
+    for (const ch of all) {
+      if (!ch) continue;
+      const d = CH.derived(ch);
+      const f = sec / HOUR;
+      ch.hp = Math.min(d.maxHp, ch.hp + d.maxHp * f * (sleeping ? 0.14 : 0.03));
+      ch.mp = Math.min(d.maxMp, ch.mp + d.maxMp * f * (sleeping ? 0.16 : 0.05));
+      ch.sp = Math.min(d.maxSp, ch.sp + d.maxSp * f * 0.6);
+    }
+  }
+  simTick() {
+    const S = this.S;
+    runDirector(this, S.t);
+    const day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
+    if (hour !== S.lastHour) { S.lastHour = hour; this.hourly(hour); }
+    if (day !== S.lastDay) { S.lastDay = day; this.daily(day); }
+  }
+  hourly(hour) {
+    const S = this.S;
+    // teams come back from quests
+    for (const tm of Object.values(S.teams)) if (tm.status === 'quest' && tm.until && S.t >= tm.until) { tm.status = 'town'; tm.until = 0; }
+    if (hour === 6) Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
+    // room rental expiry
+    if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
+  }
+  daily(day) {
+    const S = this.S;
+    SOC.tickMarkets(S);
+    if (day % 3 === 0) SOC.tickNations(S, new RNG(day * 13 + 5));
+    // wages
+    for (const [id, h] of Object.entries(S.hires)) {
+      if (!S.party.includes(id)) continue;
+      if (S.coin >= h.wage) { S.coin -= h.wage; }
+      else { this.journal(`${S.companions[id]?.name} leaves your service: you could not pay their wage.`); this.dismiss(id, true); }
+    }
+    // healing of injuries over days
+    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - 1);
+    // companions react to your karma
+    for (const id of [...S.party]) {
+      const c = S.companions[id];
+      if (c && c.karma > 150 && S.player.karma < -300) { this.journal(`${c.name} refuses to travel with someone like you any longer, and leaves.`); this.dismiss(id, true); }
+    }
+    if (day % 1 === 0) this.save('auto');
+  }
+
+  // ------------------------------------------------------------------ periodic checks (every real second)
+  periodic() {
+    const S = this.S, pos = this.player.body.pos;
+    const rn = regionName(pos.x, pos.z);
+    if (rn !== this.lastRegion) {
+      this.lastRegion = rn;
+      this.ui.region(rn);
+      const pid = Object.keys(PLACES).find((k) => PLACES[k].name === rn || PLACES[k].trueName === rn);
+      if (pid && !S.discovered[pid]) { S.discovered[pid] = S.t; this.journal(`Discovered: ${rn}.`); }
+    }
+    // Nazarick's guardians notice intruders
+    const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
+    if (dn < 48 && !this.scenes.active) this.scenes.nazarickApproach(dn);
+    // heteromorph exposure in settlements
+    this.exposureCheck();
+    // guards confront wanted players
+    this.guardCheck();
+    // stray monsters inside towns don't exist; fine.
+    if (S.player.hp <= 0) S.player.hp = 1;
+  }
+  placeAt(x = this.player.body.pos.x, z = this.player.body.pos.z) {
+    const s = settlementAt(x, z, 4);
+    return s || null;
+  }
+  placeName() { const p = this.player.body.pos; return regionName(p.x, p.z); }
+  acceptance() {
+    const race = RACES[this.S.player.race];
+    let a = race.acceptance;
+    if (this.S.flags['erantel.sorcerer'] && this.placeAt() === 'erantel' && a === 'hostile') a = 'shunned';
+    return a;
+  }
+  exposed() {
+    const a = this.acceptance();
+    if (a === 'accepted') return 0;
+    const d = CH.disguiseLevel(this.S.player);
+    return 1 - d;
+  }
+  exposureCheck() {
+    const S = this.S;
+    const place = this.placeAt();
+    if (!place || place === 'greenclaw') { this.exposeT = 0; return; }
+    const a = this.acceptance();
+    if (a === 'accepted') return;
+    const ex = this.exposed();
+    if (ex <= 0.05) return;
+    const pos = this.player.body.pos;
+    const w = this.entities.witnesses(pos.x, pos.y, pos.z, 9).filter((e) => !S.npcs[e.npcId]?.inParty);
+    if (!w.length) return;
+    this.exposeT = (this.exposeT || 0) + ex * (isNight(hourOf(S.t)) ? 0.4 : 1) * Math.min(3, w.length);
+    if (this.exposeT < 2.5) return;
+    this.exposeT = 0;
+    if (a === 'hostile') {
+      for (const e of w) { e.flee = 6; const n = S.npcs[e.npcId]; if (n) remember(n, dayOf(S.t), 'Saw a monster walking in town', { fear: 30, aff: -15 }); }
+      S.flags['exposed.' + place] = S.t;
+      this.ui.toast(`"A ${RACES[S.player.race].name.toLowerCase()}! Monster! Guards!"`);
+      this.addBounty(place, 0, 'Monster sighting');
+      this.alarm = { place, t: S.t };
+    } else if (a === 'shunned' && !S.flags['shunned.warned.' + place]) {
+      S.flags['shunned.warned.' + place] = 1;
+      this.ui.toast('People stare at you and pull their children away. Merchants will charge you more here.');
+    } else if (a === 'awe' && !S.flags['awe.' + place]) {
+      S.flags['awe.' + place] = 1;
+      this.ui.toast('People stop and stare at your wings. Some make the sign of the gods; others look afraid.');
+    }
+  }
+  guardCheck() {
+    const S = this.S;
+    const place = this.placeAt();
+    if (!place) return;
+    const hostileMonster = this.alarm && this.alarm.place === place && S.t - this.alarm.t < 6 * HOUR && this.exposed() > 0.3;
+    if (!(S.bounty[place] > 0) && !hostileMonster) return;
+    const pos = this.player.body.pos;
+    const guards = this.entities.list.filter((e) => e.kind === 'npc' && ['guard', 'captain', 'undead_guard'].includes(S.npcs[e.npcId]?.role) && e.state !== 'sleep' && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < 14);
+    if (!guards.length) return;
+    if (this.guardCool && S.t < this.guardCool) return;
+    this.guardCool = S.t + 2 * HOUR;
+    this.ui.openDialogue(this.dialogueFor('guard_confront', { guards, monster: hostileMonster, place }));
+  }
+
+  // ------------------------------------------------------------------ facade used by the director
+  flag(k) { return this.S.flags[k]; }
+  setFlag(k, v) {
+    const S = this.S;
+    if (S.flags[k] === v) return;
+    S.flags[k] = v;
+    const area = FLAG_AREAS[k.split('.')[0]];
+    if (area) this.regenArea(area[0], area[1], area[2]);
+    if (k === 'erantel.sorcerer') this.regenArea(745, 700, 140);
+  }
+  regenArea(x, z, r) {
+    const W = this.world;
+    for (const [key, c] of [...W.chunks]) {
+      const cx = c.cx * 32 + 16, cz = c.cz * 32 + 16;
+      if (Math.abs(cx - x) > r + 24 || Math.abs(cz - z) > r + 24) continue;
+      W.chunks.delete(key);
+      W.getChunk(c.cx, c.cz);
+      W.dirty.add(key);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) W.dirty.add(key + dx + dz * 64);
+    }
+  }
+  chronicle(text, place, o = {}) {
+    SOC.addChronicle(this.S, { id: o.id, t: this.S.t, text, place, seen: !!o.seen, spoiler: !!o.spoiler });
+    if (o.seen) this.journal(text, true);
+  }
+  rumor(id, text, origin, o = {}) {
+    SOC.addRumor(this.S, { id, text, origin, t: this.S.t + (o.delay || 0) * DAY, offmap: !!o.offmap, slow: o.slow || 1 });
+  }
+  npc(id) { return this.S.npcs[id]; }
+  npcDie(id, cause) {
+    const n = this.S.npcs[id];
+    if (!n || !n.alive) return;
+    if (n.inParty) return; // companions travelling with you are not where the event happens
+    n.alive = false; n.deathCause = cause; n.deathT = this.S.t;
+    const e = this.entities.npc.get(id);
+    if (e) this.entities.remove(e);
+  }
+  npcSet(id, props) {
+    const n = this.S.npcs[id];
+    if (!n || n.inParty) return;
+    Object.assign(n, props);
+    if (props.home || props.place) { const e = this.entities.npc.get(id); if (e) this.entities.remove(e); }
+  }
+  killPlaceNPCs(place, tag, frac, cause) {
+    let n = 0;
+    const rng = new RNG(this.S.t | 0);
+    for (const npc of Object.values(this.S.npcs)) {
+      if (npc.place !== place || !npc.alive || npc.inParty) continue;
+      if (npc.diesIn === tag && rng.chance(frac)) { this.npcDie(npc.id, cause); n++; }
+      else if (tag === 'hollin_raid' && !npc.diesIn && rng.chance(0.4)) { npc.away = true; npc.refugee = true; }
+    }
+    return n;
+  }
+  playerNear(x, z, r) { const p = this.player.body.pos; return Math.hypot(p.x - x, p.z - z) < r; }
+  canWitness() { return this.mode === 'explore' || this.mode === 'menu' || this.mode === 'dialogue'; }
+  playerInErantel() { return this.placeAt() === 'erantel'; }
+  scene(id, ev) { return this.scenes.start(id, ev); }
+  team(id, props) { const t = this.S.teams[id]; if (t) Object.assign(t, props); }
+  nation(id, d) { const n = this.S.nations[id]; for (const k in d) n[k] = clamp((n[k] || 0) + d[k], 0, 100); }
+  nationSet(id, props) { Object.assign(this.S.nations[id], props); }
+  relation(k, d) { this.S.relations[k] = clamp((this.S.relations[k] || 0) + d, -100, 100); }
+  factionRep(f, d) { this.S.factions[f] = clamp((this.S.factions[f] || 0) + d, -100, 100); }
+  journal(text, important = false) { this.S.journal.push({ t: this.S.t, text, important }); if (this.S.journal.length > 300) this.S.journal.shift(); if (important) this.ui?.toast(text.length > 120 ? text.slice(0, 117) + '…' : text, 6000); }
+
+  // ------------------------------------------------------------------ battles
+  levelOf(c) { return c ? CH.totalLevel(c) : 0; }
+  partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter(Boolean)]; }
+  engagePack(pack) {
+    if (this.mode !== 'explore' || this.ui.modalOpen()) return;
+    const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
+    const boss = pack.members.some(([m]) => MONSTERS[m].tags.includes('boss'));
+    this.startBattle({
+      enemies: pack.members.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl })),
+      title: L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`,
+      canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke'),
+      onEnd: (res) => {
+        if (res.state === 'victory') {
+          this.entities.removePack(pack);
+          if (pack.loc) {
+            const S = this.S;
+            (S.locKilled[pack.loc] ||= []).push(pack.gi);
+            const total = Q.LOCATIONS[pack.loc].groups.length;
+            if (S.locKilled[pack.loc].length >= total) this.locationCleared(pack.loc);
+          }
+        } else if (res.state === 'fled') { pack.cool = 12; pack.state = 'return'; }
+      },
+    });
+  }
+  locationCleared(lid) {
+    const S = this.S;
+    S.cleared[lid] = S.t; S.locKilled[lid] = [];
+    for (const q of S.quests) if (q.state === 'active' && q.kind === 'clear' && q.target.loc === lid) q.progress = 1;
+    this.journal(`${Q.LOCATIONS[lid].name} has been cleared.`, true);
+    if (lid === 'hideout') { this.setFlag('hideout.cleared', 1); this.rumor('hideout_cleared', 'the mercenary company Death Contract was broken by an adventurer, and Brain Unglaus with it.', 'erantel'); this.factionRep('erantel', 6); }
+    if (lid === 'goblincamp') this.factionRep('carne', 5);
+  }
+  startBattle(o) {
+    const S = this.S;
+    const pos = this.player.body.pos;
+    const sun = isDaylight(hourOf(S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
+    const allies = this.partyChars().map((c, i) => unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun }, uid: c.isPlayer ? 'player' : c.id }));
+    for (const a of o.allies || []) allies.push(a);
+    const grid = gridFromWorld(this.world, Math.floor(pos.x), Math.floor(pos.z), Math.floor(pos.y), o.w || 13, o.h || 11);
+    // orient: allies at the side facing the player's back
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun } });
+    battle.onEnd = o.onEnd;
+    battle.meta = o.meta || {};
+    this.battle = battle;
+    this.mode = 'battle';
+    this.input.clearMove();
+    // hide world entities inside the battle area
+    this.hidden = [];
+    for (const e of this.entities.list) {
+      const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
+      if (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3) { e.model.visible = false; this.hidden.push(e); }
+    }
+    this.player.model.visible = false;
+    this.ui.hideHUD();
+    S.stats.battles++;
+    this.battleView.start(battle);
+  }
+  endBattle(battle) {
+    const S = this.S;
+    this.battleView.end();
+    this.mode = 'explore';
+    for (const e of this.hidden || []) e.model.visible = true;
+    this.player.model.visible = true;
+    const res = battle.results();
+    // copy vitals and deeds back to characters
+    const chars = this.partyChars();
+    for (const u of battle.units) {
+      if (u.kind !== 'char') continue;
+      const c = u.ref;
+      c.hp = u.alive ? Math.max(1, u.hp) : 1; c.mp = Math.max(0, u.mp); c.sp = Math.max(0, u.sp);
+      if (!u.alive) c.injured = Math.max(c.injured, 2);
+      for (const [k, v] of Object.entries(u.deeds)) if (k !== 'murders') CH.addDeed(c, k, v);
+      if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
+    }
+    let summary = [];
+    if (battle.state === 'victory') {
+      S.stats.won++;
+      const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
+      let xp = 0;
+      for (const u of battle.units) if (u.side === 'enemy' && !u.alive && u.mid && !u.summoner) {
+        const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5);
+        xp += (MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f) : 0);
+        Q.onKillForQuests(S, u.mid);
+        S.stats.kills++;
+        if (MONSTERS[u.mid]?.unique) this.uniqueKilled(u.mid);
+      }
+      const share = xpShare(xp, chars.length);
+      for (const c of chars) { const g = CH.gainXP(c, share); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000); }
+      S.coin += res.coin;
+      for (const [id, n] of res.items) CH.invAdd(S.inv, id, n);
+      summary.push(`+${share} XP each`);
+      if (res.coin) summary.push(fmtCoins(res.coin));
+      if (res.items.length) summary.push(res.items.map(([id, n]) => `${ITEMS[id]?.name}${n > 1 ? ' ×' + n : ''}`).join(', '));
+      const neutralsAlive = battle.units.filter((u) => u.side === 'neutral' && u.alive).length;
+      if (battle.units.some((u) => u.side === 'neutral') && neutralsAlive) for (const c of chars) CH.addDeed(c, 'protected', 1);
+      this.ui.toast('Victory! ' + summary.join(' · '), 5000);
+    } else if (battle.state === 'fled') { S.stats.fled++; this.ui.toast('You got away.'); }
+    if (battle.onEnd) battle.onEnd(res, battle);
+    if (battle.state === 'defeat') this.defeat(battle);
+    this.refreshPlayerModel();
+    this.battle = null;
+  }
+  monsterXP(u) { const m = MONSTERS[u.mid]; const tough = ((m.hp || 1) + (m.atk || 1) + (m.def || 1) + (m.mag || 0) * 0.5) / 3; return Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * tough); }
+  uniqueKilled(mid) {
+    const S = this.S;
+    const map = { hamsuke: 'hamsuke.dead', brain: 'brain.dead', clementine: 'clementine.dead', khajit: 'khajit.dead', nigun: 'nigun.dead' };
+    if (map[mid]) this.setFlag(map[mid], 1);
+    if (mid === 'hamsuke') { this.chronicle('The Wise King of the Forest is slain by an unknown adventurer. Its territory in the southern Great Forest is left without a master.', 'wiseking', { seen: true }); this.rumor('hamsuke_slain', 'someone killed the Wise King of the Forest. Without it, the monsters of the forest edge grow bold.', 'carne'); }
+    if (mid === 'brain') this.chronicle('Brain Unglaus falls to the player\'s blade in the Death Contract\'s cave.', 'hideout', { seen: true });
+    if (mid === 'clementine') this.chronicle('Clementine is killed before the Dance of Death can begin.', 'erantel', { seen: true });
+    if (mid === 'khajit') this.chronicle('Khajit Dale Badantel is destroyed and the Orb of Death falls silent.', 'erantel', { seen: true });
+    void S;
+  }
+  defeat(battle) {
+    const S = this.S;
+    const humans = battle.units.filter((u) => u.side === 'enemy' && u.tags?.includes('human') && u.alive);
+    if (battle.meta.lethal === false || (humans.length && !battle.meta.lethal)) {
+      const lost = Math.floor(S.coin * 0.5);
+      S.coin -= lost;
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = 3; }
+      const place = ['erantel', 'carne', 'waystation'].reduce((a, b) => (this.distTo(b) < this.distTo(a) ? b : a));
+      this.advanceTime(6 * HOUR);
+      const P = PLACES[place];
+      const p = this.player.body.pos; p.x = P.x + 0.5; p.z = P.z + 4.5; p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+      this.journal(`You were beaten and left for dead. ${lost ? `They took ${fmtCoins(lost)}. ` : ''}Hours later you come to near ${P.name}, badly hurt.`, true);
+      return;
+    }
+    S.dead = true;
+    this.mode = 'dead';
+    this.ui.showDeath(battle.units.filter((u) => u.side === 'enemy').map((u) => u.name)[0] || 'your enemies');
+  }
+  distTo(place) { const P = PLACES[place], p = this.player.body.pos; return Math.hypot(P.x - p.x, P.z - p.z); }
+
+  // ------------------------------------------------------------------ interaction
+  promptText() {
+    const t = this.lookTarget();
+    if (!t) return null;
+    return t.label;
+  }
+  lookTarget() {
+    const P = this.player, pos = P.body.pos;
+    const e = this.entities.nearestTalkable(pos, P.yaw);
+    if (e) {
+      if (e.kind === 'monster') return null;
+      if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
+      const n = this.S.npcs[e.npcId];
+      if (!n) return null;
+      return { label: e.state === 'sleep' ? `${n.name} (asleep)` : `Talk to ${n.name}`, ent: e };
+    }
+    // blocks in front of the player
+    const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    const plan = this.world.plan;
+    for (const h of [1.2, 0.4, 1.8]) for (const d of [1, 1.6, 2.2]) {
+      const x = Math.floor(pos.x + fx * d), y = Math.floor(pos.y + h), z = Math.floor(pos.z + fz * d);
+      const b = this.world.getBlock(x, y, z);
+      const def = BLOCKS[b];
+      if (!def?.interact) continue;
+      const info = plan.interact.get(`${x},${y},${z}`) || {};
+      const labels = { bed: 'Sleep', chest: 'Open chest', board: 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar' };
+      return { label: info.label ? `${labels[def.interact] || 'Use'}: ${info.label}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
+    }
+    // gatherable plants underfoot / ahead
+    for (const d of [0.8, 1.5]) {
+      const x = Math.floor(pos.x + fx * d), z = Math.floor(pos.z + fz * d);
+      for (const y of [Math.floor(pos.y), Math.floor(pos.y) + 1]) {
+        const b = this.world.getBlock(x, y, z);
+        if (b === B.HERB || b === B.MUSHROOM || b === B.WHEAT) return { label: `Gather ${BLOCKS[b].name}`, gather: { x, y, z, b } };
+      }
+      for (const y of [Math.floor(pos.y), Math.floor(pos.y) + 1]) {
+        const b = this.world.getBlock(x, y, z);
+        if ((b === B.IRON_ORE || b === B.MITHRIL_ORE) && CH.invCount(this.S.inv, 'pickaxe')) return { label: `Mine ${BLOCKS[b].name}`, gather: { x, y, z, b } };
+        if ((b === B.LOG || b === B.BIRCH_LOG || b === B.DEAD_WOOD) && CH.invCount(this.S.inv, 'woodaxe') && !this.placeAt(x, z)) return { label: 'Chop wood', gather: { x, y, z, b } };
+      }
+    }
+    return null;
+  }
+  interact() {
+    const t = this.lookTarget();
+    if (!t) return;
+    if (t.ent) {
+      if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
+      const n = this.S.npcs[t.ent.npcId];
+      if (t.ent.state === 'sleep') { this.ui.openDialogue(this.dialogueFor('sleeping', { npc: n, ent: t.ent })); return; }
+      if (t.ent.flee) { this.ui.toast(`${n.name} backs away from you in terror.`); return; }
+      this.talkTo(n, t.ent);
+      return;
+    }
+    if (t.gather) return this.gather(t.gather);
+    if (t.block) return this.useBlock(t.block);
+  }
+  talkTo(n, ent) {
+    if (ent) ent.talking = true;
+    this.talkingEnt = ent;
+    if (!n.met) { n.met = true; }
+    this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
+  }
+  endTalk() { if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
+  gather(g) {
+    const S = this.S;
+    const b = g.b;
+    const isOre = b === B.IRON_ORE || b === B.MITHRIL_ORE;
+    const isWood = b === B.LOG || b === B.BIRCH_LOG || b === B.DEAD_WOOD;
+    const place = this.placeAt(g.x, g.z);
+    if (b === B.WHEAT && place) {
+      // stealing crops
+      if (!this.crime('theft', place, null, 'took crops from a field', 5)) { /* not seen */ }
+    }
+    const mins = isOre ? 20 : isWood ? 10 : 2;
+    this.advanceTime(mins * 60);
+    playAction(this.player.model, 'work', 0.8);
+    const drop = BLOCKS[b].drop;
+    let n = 1;
+    const skill = isOre ? 'mining' : isWood ? 'woodcutting' : 'herbalism';
+    const race = RACES[S.player.race];
+    const lvl = (S.player.skills[skill] || 0) * (race.craft?.[skill] || 1);
+    if (Math.random() < lvl / 120) n++;
+    if (b === B.HERB && (S.player.classes.ranger || S.player.classes.druid)) n++;
+    CH.invAdd(S.inv, drop, n);
+    CH.raiseSkill(S.player, skill, isOre ? 2 : 1);
+    CH.addDeed(S.player, isOre ? 'ore' : 'herbs', n);
+    this.world.setBlock(g.x, g.y, g.z, isOre ? B.STONE : 0);
+    if (isWood) { for (let dy = 1; dy < 6; dy++) { const bb = this.world.getBlock(g.x, g.y + dy, g.z); if (bb === b) this.world.setBlock(g.x, g.y + dy, g.z, 0); else break; } }
+    this.ui.toast(`+${n} ${ITEMS[drop]?.name}`);
+  }
+  useBlock(blk) {
+    const S = this.S;
+    const t = blk.type, info = blk.info || {};
+    if (t === 'board') { this.ui.openBoard(); return; }
+    if (t === 'sign') { this.ui.message(info.label || 'Signpost', info.text || 'The writing has worn away.'); return; }
+    if (t === 'bed') return this.useBed(blk, info);
+    if (t === 'chest') return this.openChest(blk, info);
+    if (t === 'altar') { this.ui.openDialogue(this.dialogueFor('altar', {})); return; }
+    if (['forge', 'anvil', 'alchemy', 'kitchen', 'campfire'].includes(t)) { this.ui.openCraft(t); return; }
+  }
+  buildingAt(x, z) {
+    for (const [id, b] of Object.entries(this.world.plan.buildings)) { const bb = b.bbox; if (x >= bb[0] && x <= bb[3] && z >= bb[2] && z <= bb[5]) return id; }
+    return null;
+  }
+  useBed(blk, info) {
+    const S = this.S;
+    const bid = info.building || this.buildingAt(blk.x, blk.z);
+    const b = bid && this.world.plan.buildings[bid];
+    let allowed = false, why = '';
+    if (!bid) allowed = true;
+    else if (S.house === bid || (S.guild && S.guild.base === bid)) allowed = true;
+    else if (b.kind === 'inn') {
+      if (S.room && S.room.building === bid && (info.room == null || S.room.room === info.room || S.room.room == null)) allowed = true;
+      else why = 'This bed belongs to the inn. Rent a room from the innkeeper first.';
+    } else why = 'This is someone else\'s bed.';
+    if (!allowed) {
+      this.ui.choice(why, [{ label: 'Sleep anyway (trespassing)', fn: () => { this.crime('trespass', this.placeAt() || 'erantel', null, 'slept in someone\'s bed', 10); this.ui.openRest(true); } }, { label: 'Leave it', fn: () => {} }]);
+      return;
+    }
+    this.ui.openRest(true);
+  }
+  openChest(blk, info) {
+    const S = this.S;
+    const key = `${blk.x},${blk.y},${blk.z}`;
+    const bid = info.building || this.buildingAt(blk.x, blk.z);
+    const mine = bid && (S.house === bid || S.guild?.base === bid || (S.room && S.room.building === bid && info.room === S.room.room));
+    S.chests ||= {};
+    if (!S.chests[key]) {
+      // fill with a little loot once
+      const rng = new RNG(blk.x * 31 + blk.z * 17 + blk.y);
+      const pool = info.loot || (bid ? ['bread', 'ale', 'clothes', 'cloth', 'potion_minor', 'antidote', 'candle'] : ['iron_ore', 'potion_minor', 'gemstone', 'scroll_magic_arrow']);
+      const items = [];
+      if (!mine) for (let i = 0; i < rng.int(0, 3); i++) { const id = rng.pick(pool); if (ITEMS[id]) items.push({ id, n: 1 }); }
+      S.chests[key] = { items, coin: mine ? 0 : rng.int(0, bid ? 30 : 120) };
+    }
+    const owner = mine ? null : this.chestOwner(bid);
+    this.ui.openChest(S.chests[key], { owned: !!owner, owner, bid, mine });
+  }
+  chestOwner(bid) {
+    if (!bid) return null;
+    return Object.values(this.S.npcs).find((n) => n.home === bid && n.alive) || null;
+  }
+
+  // ------------------------------------------------------------------ crime & law
+  // Returns true if witnessed.
+  crime(kind, place, victim, desc, bountyAmt) {
+    const S = this.S;
+    const pos = this.player.body.pos;
+    const w = this.entities.witnesses(pos.x, pos.y, pos.z, kind === 'murder' || kind === 'assault' ? 20 : 11, victim?.id).filter((e) => !S.npcs[e.npcId]?.inParty);
+    CH.addKarma(S.player, kind === 'murder' ? -60 : kind === 'assault' ? -15 : -5);
+    S.stats.crimes++;
+    if (!w.length && !victim) return false;
+    if (!w.length && victim && victim.alive) { remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -40, fear: 20 }); }
+    if (!w.length) return false;
+    CH.addDeed(S.player, 'crimes', 1);
+    for (const e of w) { const n = S.npcs[e.npcId]; if (n) remember(n, dayOf(S.t), `Saw you: ${desc}`, { aff: -20, trust: -25 }); }
+    if (victim && victim.alive) remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -50, fear: 15 });
+    this.addBounty(place || this.placeAt() || 'erantel', bountyAmt, desc);
+    S.crimes.push({ t: S.t, kind, place, desc, witnesses: w.length });
+    this.ui.toast(`Witnessed! Bounty in ${PLACES[place]?.name || place}: ${fmtCoins(S.bounty[place])}`, 4000);
+    this.factionRep(place in SOC.FACTIONS ? place : 'erantel', -Math.ceil(bountyAmt / 20));
+    return true;
+  }
+  addBounty(place, amt, why) { const S = this.S; S.bounty[place] = (S.bounty[place] || 0) + amt; if (why) this.journal(`Crime: ${why} (${PLACES[place]?.name || place}).`); }
+
+  // ------------------------------------------------------------------ economy
+  priceMods(npc) {
+    const S = this.S;
+    let m = 1;
+    const cha = CH.effAttrs(S.player).cha;
+    m -= (cha - 10) * 0.015;
+    if (npc) m -= (npc.aff || 0) * 0.002;
+    if (this.acceptance() === 'shunned' && this.exposed() > 0.3) m += 0.5;
+    if (npc?.discount) m -= npc.discount;
+    return clamp(m, 0.6, 2);
+  }
+  buyPrice(id, npc, place) {
+    const it = ITEMS[id];
+    const f = SOC.priceFactor(this.S, place || npc?.place || 'erantel', SOC.categoryOf(it));
+    return Math.max(1, Math.round(it.value * f * this.priceMods(npc)));
+  }
+  sellPrice(id, npc, place, shop) {
+    const it = ITEMS[id];
+    const f = SOC.priceFactor(this.S, place || npc?.place || 'erantel', SOC.categoryOf(it));
+    const fence = shop?.fence ? 0.5 : 1;
+    return Math.max(0, Math.floor(it.value * 0.4 * f * fence / this.priceMods(npc)));
+  }
+  buy(id, n, npc, shopId) {
+    const S = this.S;
+    const price = this.buyPrice(id, npc) * n;
+    if (S.coin < price) return 'Not enough money.';
+    S.coin -= price;
+    CH.invAdd(S.inv, id, n);
+    SOC.tradeImpact(S, npc?.place || 'erantel', ITEMS[id], n, false);
+    if (npc) npc.gold = (npc.gold || 0) + price;
+    void shopId;
+    return null;
+  }
+  sell(id, n, npc, shop) {
+    const S = this.S;
+    if (ITEMS[id]?.type === 'quest') return 'You cannot sell that.';
+    const price = this.sellPrice(id, npc, null, shop) * n;
+    if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.';
+    S.coin += price;
+    SOC.tradeImpact(S, npc?.place || 'erantel', ITEMS[id], n, true);
+    return null;
+  }
+
+  // ------------------------------------------------------------------ resting
+  rest(hours, sleeping, where = 'bed') {
+    const S = this.S;
+    let interrupted = false;
+    const outdoors = where === 'outdoors';
+    this.resting = true;
+    const steps = Math.ceil(hours * 6);
+    for (let i = 0; i < steps; i++) {
+      if (!this.advanceTime(600, { sleeping, interruptible: true })) { interrupted = true; break; }
+      if (this.mode === 'scene') { interrupted = true; break; }
+      if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
+    }
+    this.resting = false;
+    if (sleeping && !interrupted && hours >= 6) {
+      for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
+    }
+    this.entities.syncT = 0;
+    return !interrupted;
+  }
+
+  // ------------------------------------------------------------------ party
+  recruit(n, wage = 0) {
+    const S = this.S;
+    if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
+    const R = n.recruit;
+    let c = S.companions[n.id];
+    if (!c) {
+      c = CH.newCharacter({ id: n.id, name: n.name, race: n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, cls: R.cls, karma: n.karma || 0 });
+      for (let i = 1; i < (R.lvl || 1); i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, R.cls); }
+      for (const [slot, id] of Object.entries(R.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
+      c.tactic = 'manual';
+      CH.restore(c);
+      S.companions[n.id] = c;
+    }
+    S.party.push(n.id);
+    n.inParty = true;
+    if (wage) S.hires[n.id] = { wage, since: S.t };
+    const e = this.entities.npc.get(n.id); if (e) this.entities.remove(e);
+    this.journal(`${n.name} joins your party.`);
+    return null;
+  }
+  dismiss(id, quiet) {
+    const S = this.S;
+    S.party = S.party.filter((x) => x !== id);
+    delete S.hires[id];
+    const n = S.npcs[id];
+    if (n) { n.inParty = false; }
+    if (!quiet) this.journal(`${S.companions[id]?.name || id} leaves your party.`);
+  }
+  maxParty() { return this.S.guild ? 4 : 3; }
+
+  // ------------------------------------------------------------------ quests
+  questCtx() {
+    const S = this.S;
+    return { count: (id) => CH.invCount(S.inv, id), npcName: (id) => S.npcs[id]?.name || id };
+  }
+  acceptQuest(q) {
+    const S = this.S;
+    q.state = 'active'; q.accepted = S.t;
+    S.board = S.board.filter((x) => x !== q);
+    if (!S.quests.includes(q)) S.quests.push(q);
+    for (const [id, n] of q.give || []) CH.invAdd(S.inv, id, n);
+    this.journal(`Quest accepted: ${q.title}.`);
+  }
+  completeQuest(q) {
+    const S = this.S;
+    const R = q.reward || {};
+    if (q.kind === 'bring') CH.invRemove(S.inv, q.target.item, q.target.n);
+    if (q.kind === 'deliver') CH.invRemove(S.inv, q.target.item, q.target.n || 1);
+    S.coin += R.coin || 0;
+    if (R.pts) S.rankPts += R.pts;
+    for (const [f, v] of Object.entries(R.rep || {})) this.factionRep(f, v);
+    for (const [id, n] of R.items || []) CH.invAdd(S.inv, id, n);
+    if (R.aff && q.giver !== 'guild' && S.npcs[q.giver]) remember(S.npcs[q.giver], dayOf(S.t), `You completed "${q.title}" for them`, { aff: R.aff, trust: 15 });
+    if (R.discount && S.npcs[q.giver]) S.npcs[q.giver].discount = R.discount;
+    if (R.promote) this.promote(true);
+    q.state = 'done';
+    S.quests = S.quests.filter((x) => x !== q);
+    S.questsDone.push(q.tpl || q.pid || q.id);
+    S.stats.quests++;
+    CH.addDeed(S.player, 'quests', 1);
+    for (const c of this.partyChars()) CH.gainXP(c, Math.round((R.coin || 50) * 0.25 + (R.pts || 0) * 6));
+    if (q.giver === 'guild') this.factionRep('guild', 2);
+    CH.addKarma(S.player, 3);
+    this.journal(`Quest complete: ${q.title}. Reward: ${fmtCoins(R.coin || 0)}${R.pts ? `, ${R.pts} guild points` : ''}.`, true);
+  }
+  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); this.factionRep('guild', -2); }
+  checkDeadlines() { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active') this.failQuest(q, 'The deadline passed.'); }
+  promote(force) {
+    const S = this.S;
+    const i = SOC.rankIndex(S.rank);
+    const next = SOC.RANKS[i + 1];
+    if (!next) return false;
+    if (!force && (S.rankPts < next.pts || CH.totalLevel(S.player) < next.lvl)) return false;
+    S.rank = next.id;
+    this.journal(`You have been promoted to ${next.name} rank. The guild gives you a new ${next.name.toLowerCase()} plate.`, true);
+    this.rumor('rank_' + next.id, `a new ${next.name.toLowerCase()}-plate adventurer called ${S.player.name} is making a name in E-Rantel.`, 'erantel');
+    return true;
+  }
+
+  // ------------------------------------------------------------------ crafting
+  craft(rid, station) {
+    const S = this.S;
+    const r = RECIPES.find((x) => x.id === rid);
+    if (!r || r.station !== station) return 'Wrong station.';
+    if ((S.player.skills[r.skill] || 0) < r.lvl) return `Requires ${r.skill} ${r.lvl}.`;
+    for (const [id, n] of Object.entries(r.in)) if (CH.invCount(S.inv, id) < n) return `Missing ${ITEMS[id].name}.`;
+    for (const [id, n] of Object.entries(r.in)) CH.invRemove(S.inv, id, n);
+    this.advanceTime(r.mins * 60);
+    CH.invAdd(S.inv, r.out, r.n);
+    const race = RACES[S.player.race];
+    CH.raiseSkill(S.player, r.skill, 2 * (race.craft?.[r.skill] || 1));
+    CH.addDeed(S.player, 'crafted', 1);
+    return null;
+  }
+
+  // ------------------------------------------------------------------ dialogue
+  dialogueFor(kind, ctx) { return buildDialogue(this, kind, ctx); }
+
+  // ------------------------------------------------------------------ law: the cells
+  jail(days, place) {
+    const S = this.S;
+    this.mode = 'explore';
+    this.journal(`You spend ${days} day(s) in the cells of ${PLACES[place]?.name || place}. Your bounty there is cleared.`, true);
+    this.advanceTime(days * DAY);
+    S.bounty[place] = 0;
+    this.alarm = null;
+    for (const c of this.partyChars()) { c.hp = Math.max(c.hp, Math.round(CH.derived(c).maxHp * 0.5)); }
+    const P = PLACES[place] || PLACES.erantel;
+    const b = this.world.plan.buildings.er_barracks_n;
+    const p = this.player.body.pos;
+    const at = place === 'erantel' && b ? b.door : { x: P.x, z: P.z + 3 };
+    p.x = at.x + 0.5; p.z = at.z + 2.5; p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+  }
+
+  // ------------------------------------------------------------------ items outside battle
+  useItem(id, who = this.S.player) {
+    const S = this.S, it = ITEMS[id];
+    if (!it) return 'Unknown item.';
+    if (it.type === 'book') return this.readBook(id, who);
+    const u = it.use;
+    if (!u || !u.field) return 'You can only use that in battle.';
+    if (!CH.invRemove(S.inv, id, 1)) return 'You have none.';
+    const d = CH.derived(who);
+    const undead = RACES[who.race].undead;
+    if (u.heal) {
+      const amt = u.negative ? (undead ? u.heal : -Math.round(u.heal / 2)) : (undead && !u.food ? -Math.round(u.heal / 2) : u.heal);
+      who.hp = clamp(who.hp + amt, 1, d.maxHp);
+    }
+    if (u.healPct) who.hp = clamp(who.hp + d.maxHp * u.healPct * (undead ? -0.5 : 1), 1, d.maxHp);
+    if (u.mp) who.mp = Math.min(d.maxMp, who.mp + u.mp);
+    if (u.sp) who.sp = Math.min(d.maxSp, who.sp + u.sp);
+    if (u.cast === 'light_healing') who.hp = Math.min(d.maxHp, who.hp + 30);
+    if (u.food) this.advanceTime(5 * 60);
+    return null;
+  }
+  readBook(id, who = this.S.player) {
+    const it = ITEMS[id];
+    if (it.lore) { this.ui.message(it.name, it.lore); return null; }
+    if (!it.teaches) return 'Nothing to learn.';
+    const ab = ABILITIES[it.teaches];
+    if ((who.learned || []).includes(it.teaches)) return `${who.name} already knows ${ab.name}.`;
+    const school = ab.school || 'arcane';
+    const casterType = school === 'necro' ? 'arcane' : school;
+    if (!CH.casterLevels(who)[casterType]) return `${who.name} has no ${casterType} caster levels and can make nothing of it.`;
+    if (!CH.tierOk(who, it.teaches)) return `${ab.name} is a tier ${ab.tier} spell. ${who.name} cannot cast that tier yet.`;
+    CH.invRemove(this.S.inv, id, 1);
+    (who.learned ||= []).push(it.teaches);
+    this.advanceTime(2 * HOUR);
+    this.journal(`${who.name} studied ${it.name} and learned ${ab.name}.`, true);
+    return null;
+  }
+
+  // ------------------------------------------------------------------ the player's own guild
+  guildRequirements() {
+    const S = this.S;
+    return [
+      { text: 'Character level 10', ok: CH.totalLevel(S.player) >= 10 },
+      { text: 'Own property to serve as a base', ok: !!S.house },
+      { text: 'Iron rank or higher with the Adventurers\' Guild, or 5 deeds of renown (quests)', ok: SOC.rankIndex(S.rank) >= 2 || (S.player.deeds.quests || 0) >= 5 },
+      { text: 'Registration fee: 2 gold (200 copper)', ok: S.coin >= 200 },
+    ];
+  }
+  foundGuild(name) {
+    const S = this.S;
+    if (S.guild) return 'You already lead a guild.';
+    if (!this.guildRequirements().every((r) => r.ok)) return 'Requirements not met.';
+    name = (name || '').trim().slice(0, 40);
+    if (!name) return 'Your guild needs a name.';
+    S.coin -= 200;
+    S.guild = { name, base: S.house, founded: S.t, members: [], npcBudgetUsed: 0 };
+    this.journal(`You founded the guild "${name}". Its base is your property.`, true);
+    this.rumor('guild_' + name, `a new guild called "${name}" has been founded by ${S.player.name}.`, 'erantel');
+    return null;
+  }
+  guildBudget() { const L = CH.totalLevel(this.S.player); return { total: L * 2, used: this.S.guild?.npcBudgetUsed || 0, maxLevel: L }; }
+  guildNPCCost(lvl) { return 100 * lvl * lvl; }
+  createGuildNPC(o) {
+    const S = this.S;
+    if (!S.guild) return 'Found a guild first.';
+    const B = this.guildBudget();
+    const lvl = Math.round(o.lvl || 1);
+    if (lvl < 1 || lvl > B.maxLevel) return `Level must be between 1 and ${B.maxLevel}.`;
+    if (B.used + lvl > B.total) return `Not enough NPC level budget (${B.total - B.used} left).`;
+    const cost = this.guildNPCCost(lvl);
+    if (S.coin < cost) return `Creating this NPC costs ${fmtCoins(cost)}.`;
+    if (!o.name?.trim()) return 'Give them a name.';
+    if (!CLASSES[o.cls] || CLASSES[o.cls].tier !== 'base') return 'Choose a base class.';
+    S.coin -= cost;
+    const id = 'gnpc_' + Math.random().toString(36).slice(2, 8);
+    const c = CH.newCharacter({ id, name: o.name.trim().slice(0, 30), race: o.race, sex: o.sex, look: o.look || {}, cls: o.cls, karma: o.karma || 0, bio: o.bio || '', personality: o.personality || '' });
+    for (let i = 1; i < lvl; i++) { c.pendingLevels++; CH.addClassLevel(c, o.cls); }
+    c.tactic = 'manual';
+    CH.restore(c);
+    S.companions[id] = c;
+    S.guild.npcBudgetUsed += lvl;
+    S.guild.members.push(id);
+    const bb = this.world.plan.buildings[S.guild.base];
+    S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'guild_npc', title: `${S.guild.name}`, sched: 'guild', place: PROPERTIES_PLACE[S.guild.base] || 'erantel', home: S.guild.base, bed: 0, alive: true, aff: 80, trust: 80, fear: 0, met: true, mem: [{ day: dayOf(S.t), text: 'Was created by you' }], gold: 0, karma: c.karma, lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, bio: o.bio || '', personality: o.personality || '' };
+    void bb;
+    this.journal(`${c.name} (${RACES[c.race].name} ${CLASSES[o.cls].name} ${lvl}) has been created for your guild. They wait at your base.`, true);
+    return null;
+  }
+}
+const PROPERTIES_PLACE = { er_forsale_a: 'erantel', er_forsale_b: 'erantel', carne_h7: 'carne' };
+export { SAVE_PREFIX };
+void uid; void ABILITIES; void CLASSES; void resolveEvent; void makeNeutral;

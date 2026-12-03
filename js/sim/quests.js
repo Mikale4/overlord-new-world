@@ -1,0 +1,109 @@
+// Quests: the Adventurers' Guild board (regenerated daily, contested by other teams) and personal requests.
+import { RNG } from '../core/math.js';
+import { RANKS, rankIndex } from './society.js';
+import { ITEMS } from '../data/items.js';
+import { MONSTERS } from '../data/monsters.js';
+
+export const DAY = 86400;
+
+// Fixed locations that hold enemies. groups are spawned as wandering packs that guard the place.
+export const LOCATIONS = {
+  goblincamp: { name: 'Goblin Camp', anchor: 'goblincamp.center', groups: [[['goblin', 3], ['goblin_archer', 1]], [['goblin', 2], ['goblin_shaman', 1]], [['hobgoblin', 1], ['goblin', 3]]], respawn: 12 },
+  mine: { name: 'Old Iron Mine', anchor: 'mine.deep', entry: 'mine.entrance', groups: [[['ogre', 1], ['goblin', 2]], [['ogre', 2]], [['troll', 1]]], boss: 'troll', respawn: 20 },
+  crypt: { name: 'Sunken Crypt', anchor: 'crypt.boss', entry: 'crypt.top', groups: [[['skeleton', 3], ['skeleton_archer', 1]], [['zombie', 2], ['ghoul', 2]], [['elder_lich', 1], ['skeleton_warrior', 2]]], boss: 'elder_lich', respawn: 30 },
+  hideout: { name: 'Hillside Cave', anchor: 'hideout.hall', entry: 'hideout.entrance', groups: [[['mercenary', 2], ['bandit', 2]], [['mercenary', 3]], [['merc_captain', 1], ['mercenary', 2]], [['brain', 1]]], boss: 'brain', respawn: 0, flagGone: 'hideout.massacre' },
+  wiseking: { name: 'Wise King\'s Hollow', anchor: 'wiseking.den', groups: [[['hamsuke', 1]]], boss: 'hamsuke', respawn: 0, flagGone: 'hamsuke.gone' },
+};
+
+const BOARD_TEMPLATES = [
+  { k: 'goblin_bounty', rank: 'copper', w: 4, make: (r) => { const n = r.int(4, 9); return { kind: 'bring', title: `Goblin bounty (${n} ears)`, desc: `Goblins have been raiding the edge of the Great Forest. The guild pays a bounty for each goblin ear brought in.`, target: { item: 'goblin_ear', n }, reward: { coin: 20 * n + 40, pts: 4 + Math.floor(n / 2) } }; } },
+  { k: 'wolf_cull', rank: 'copper', w: 3, make: (r) => { const n = r.int(3, 6); return { kind: 'kill', title: `Cull the wolves (${n})`, desc: `Wolves are taking livestock along the Carne road. Kill ${n} of them.`, target: { monster: ['wolf', 'dire_wolf'], n }, reward: { coin: 35 * n, pts: 3 + n } }; } },
+  { k: 'herbs', rank: 'copper', w: 3, make: (r) => { const n = r.int(5, 10); return { kind: 'bring', title: `Gather Enfine herbs (${n})`, desc: `The apothecaries need Enfine herbs from the edge of the Great Forest of Tob.`, target: { item: 'enfine_herb', n }, reward: { coin: 28 * n, pts: 3 + Math.floor(n / 3) } }; } },
+  { k: 'boar_meat', rank: 'copper', w: 2, make: (r) => { const n = r.int(3, 5); return { kind: 'bring', title: `Boar hides (${n})`, desc: `A tanner on the east side wants boar hides.`, target: { item: 'boar_hide', n }, reward: { coin: 30 * n + 20, pts: 3 } }; } },
+  { k: 'deliver_carne', rank: 'copper', w: 2, make: () => ({ kind: 'deliver', title: 'Deliver supplies to Carne', desc: 'Carry a package of tools and salt to the chief of Carne Village.', target: { npc: 'carne_chief', item: 'package' }, give: [['package', 1]], reward: { coin: 90, pts: 4, rep: { carne: 3 } }, days: 4 }) },
+  { k: 'deliver_way', rank: 'copper', w: 1, make: () => ({ kind: 'deliver', title: 'Letter to the waystation', desc: 'Deliver a sealed letter to the keeper of the roadside waystation inn.', target: { npc: 'way_keeper', item: 'letter_carne' }, give: [['letter_carne', 1]], reward: { coin: 50, pts: 2 }, days: 3 }) },
+  { k: 'bandits', rank: 'iron', w: 3, make: (r) => { const n = r.int(4, 7); return { kind: 'kill', title: `Road bandits (${n})`, desc: `Bandits prey on travellers on the roads around E-Rantel. Bring them to justice.`, target: { monster: ['bandit', 'bandit_archer'], n }, reward: { coin: 80 * n, pts: 6 + n, rep: { erantel: 4 } } }; } },
+  { k: 'goblin_camp', rank: 'iron', w: 2, make: () => ({ kind: 'clear', title: 'Destroy the goblin camp', desc: 'A goblin warband has made camp in the northern forest. Scatter it.', target: { loc: 'goblincamp' }, reward: { coin: 650, pts: 14, rep: { carne: 6 } }, days: 8 }) },
+  { k: 'hideout', rank: 'iron', w: 2, once: true, make: () => ({ kind: 'clear', title: 'Investigate the hillside cave', desc: 'Merchants report armed men near a cave in the eastern hills. Find out who they are. (Danger: possibly a mercenary company.)', target: { loc: 'hideout' }, reward: { coin: 1600, pts: 30, rep: { erantel: 8 } }, days: 10 }) },
+  { k: 'ogres', rank: 'silver', w: 2, make: (r) => { const n = r.int(1, 3); return { kind: 'kill', title: `Ogre hunt (${n})`, desc: `Ogres have been seen in the deep Great Forest. Kill ${n}.`, target: { monster: ['ogre'], n }, reward: { coin: 420 * n, pts: 12 * n } }; } },
+  { k: 'katze_patrol', rank: 'silver', w: 2, make: (r) => { const n = r.int(8, 14); return { kind: 'kill', title: `Katze Plains patrol (${n} undead)`, desc: `The undead of the Katze Plains grow restless. Thin their numbers.`, target: { monster: ['skeleton', 'skeleton_archer', 'zombie', 'ghoul', 'skeleton_warrior', 'wraith'], n }, reward: { coin: 60 * n, pts: n * 2, rep: { temple: 4 } } }; } },
+  { k: 'mine', rank: 'gold', w: 1, make: () => ({ kind: 'clear', title: 'Reclaim the Old Iron Mine', desc: 'The northern iron mine was abandoned when something moved into its deep tunnels. Clear it so the miners can return.', target: { loc: 'mine' }, reward: { coin: 3200, pts: 45, rep: { erantel: 10 } }, days: 12 }) },
+  { k: 'crypt', rank: 'platinum', w: 1, make: () => ({ kind: 'clear', title: 'The Sunken Crypt', desc: 'An old crypt at the edge of the Katze Plains spews undead. Something intelligent commands them. Destroy it.', target: { loc: 'crypt' }, reward: { coin: 9000, pts: 90, rep: { temple: 15, erantel: 10 } }, days: 15 }) },
+];
+
+export const EXAMS = {
+  exam_silver: { kind: 'bring', title: 'Promotion exam: Silver', desc: 'Show the guild you can handle real danger: slay an ogre in the Great Forest and bring back its tusk.', target: { item: 'ogre_tusk', n: 1 }, reward: { coin: 200, pts: 0, promote: true }, giver: 'guild' },
+  exam_platinum: { kind: 'kill', title: 'Promotion exam: Platinum', desc: 'Slay the troll that lairs in the Old Iron Mine.', target: { monster: ['troll'], n: 1 }, reward: { coin: 1000, pts: 0, promote: true }, giver: 'guild' },
+  exam_orichalcum: { kind: 'kill', title: 'Promotion exam: Orichalcum', desc: 'Destroy the Elder Lich of the Sunken Crypt.', target: { monster: ['elder_lich'], n: 1 }, reward: { coin: 3000, pts: 0, promote: true }, giver: 'guild' },
+};
+
+// Personal requests from NPCs, offered in dialogue.
+export const PERSONAL = {
+  carne_wolves: { giver: 'carne_chief', kind: 'kill', title: 'Wolves at the pastures', desc: 'Wolves have been taking our sheep. Please, kill four of them.', target: { monster: ['wolf', 'dire_wolf'], n: 4 }, reward: { coin: 100, rep: { carne: 10 }, aff: 15 }, when: (S) => !S.flags['carne.raided'] || S.flags['carne.rebuilt'] },
+  carne_rebuild: { giver: 'carne_chief', kind: 'bring', title: 'Timber for Carne', desc: 'After the attack we must rebuild. Bring us 12 wood.', target: { item: 'wood', n: 12 }, reward: { coin: 120, rep: { carne: 14 }, aff: 20 }, when: (S) => S.flags['carne.raided'] && !S.flags['carne.rebuilt'] },
+  enri_herbs: { giver: 'enri', kind: 'bring', title: 'Herbs for Enri', desc: 'Could you bring me five Enfine herbs from the forest edge? The good patches are near the Wise King\'s territory, so I don\'t dare go myself.', target: { item: 'enfine_herb', n: 5 }, reward: { coin: 60, rep: { carne: 5 }, aff: 18, items: [['bread', 3]] } },
+  lizzie_herbs: { giver: 'lizzie', kind: 'bring', title: 'Bulk Enfine order', desc: 'Bring me twelve fresh Enfine herbs and I\'ll pay better than the market.', target: { item: 'enfine_herb', n: 12 }, reward: { coin: 420, aff: 10, items: [['potion_minor', 2]] } },
+  smith_ore: { giver: 'smith_er', kind: 'bring', title: 'Iron for the forge', desc: 'The mine\'s closed and my ore\'s running low. Bring me eight iron ore.', target: { item: 'iron_ore', n: 8 }, reward: { coin: 200, aff: 15, discount: 0.1 } },
+  hollin_letter: { giver: 'hollin_elder', kind: 'deliver', title: 'A letter to Carne', desc: 'Take this letter to the chief of Carne Village. We hear rumours of soldiers burning villages in the east.', target: { npc: 'carne_chief', item: 'letter_carne' }, give: [['letter_carne', 1]], reward: { coin: 40, rep: { hollin: 8, carne: 3 }, aff: 10 }, when: (S) => !S.flags['hollin.burned'] },
+  temple_water: { giver: 'priest_er', kind: 'deliver', title: 'Holy water for Carne', desc: 'Carry these vials of holy water to the chief of Carne Village. The dead are restless this year.', target: { npc: 'carne_chief', item: 'holy_water', n: 4 }, give: [['holy_water', 4]], reward: { coin: 80, rep: { temple: 10, carne: 4 }, aff: 12 } },
+  inn_debt: { giver: 'innkeeper_copper', kind: 'collect', title: 'Collect a debt', desc: 'A labourer called Ernst Graf owes me 300 copper. He drinks in town every evening. Get my money. How you get it is your business.', target: { npc: 'er_house_9_0', coin: 300 }, reward: { coin: 120, aff: 12, rep: { underworld: 2 } } },
+};
+
+let qid = 1;
+export function makeQuestFromTemplate(tpl, r, t, extra = {}) {
+  const q = tpl.make(r);
+  return { id: `q${Date.now() % 100000}_${qid++}`, tpl: tpl.k, rank: tpl.rank, giver: 'guild', place: 'erantel', state: 'board', posted: t, deadline: t + (q.days || 6) * DAY, progress: 0, ...q, ...extra };
+}
+
+// Regenerate the E-Rantel board each morning: remove expired and NPC-taken quests, add new ones.
+export function refreshBoard(S, t, rngSeed) {
+  const r = new RNG(rngSeed);
+  const day = Math.floor(t / DAY);
+  S.board = S.board.filter((q) => q.state === 'board' && q.deadline > t + DAY);
+  // other teams take quests
+  for (const q of [...S.board]) {
+    if (r.chance(0.22)) {
+      const teams = Object.entries(S.teams).filter(([, tm]) => tm.alive && tm.status === 'town' && rankIndex(tm.rank) >= rankIndex(q.rank));
+      if (teams.length) {
+        const [tid, tm] = r.pick(teams);
+        S.board.splice(S.board.indexOf(q), 1);
+        S.takenLog.push({ t, team: tm.name, title: q.title });
+        if (S.takenLog.length > 12) S.takenLog.shift();
+        tm.status = 'quest'; tm.until = t + r.int(1, 3) * DAY; tm.fame += 5;
+        void tid;
+      }
+    }
+  }
+  const want = 7;
+  let guard = 0;
+  while (S.board.length < want && guard++ < 40) {
+    const tpl = r.weighted(BOARD_TEMPLATES, (x) => x.w);
+    if (tpl.once && (S.questsDone.includes(tpl.k) || S.board.some((q) => q.tpl === tpl.k) || S.quests.some((q) => q.tpl === tpl.k))) continue;
+    if (tpl.k === 'hideout' && S.flags['hideout.massacre']) continue;
+    if (tpl.k === 'goblin_camp' && S.cleared.goblincamp && S.cleared.goblincamp > t - 10 * DAY) continue;
+    S.board.push(makeQuestFromTemplate(tpl, r, t));
+  }
+  void day;
+}
+
+export function questProgressText(q, ctx) {
+  const T = q.target;
+  if (q.kind === 'bring') return `${Math.min(ctx.count(T.item), T.n)}/${T.n} ${ITEMS[T.item]?.name}`;
+  if (q.kind === 'kill') return `${q.progress}/${T.n} slain (${T.monster.map((m) => MONSTERS[m]?.name).join(', ')})`;
+  if (q.kind === 'deliver') return `Deliver to ${ctx.npcName(T.npc)}`;
+  if (q.kind === 'clear') return q.progress ? 'Cleared — report to the guild' : `Clear the ${LOCATIONS[T.loc]?.name}`;
+  if (q.kind === 'collect') return q.progress ? 'Collected — return to the innkeeper' : `Collect ${T.coin}c from ${ctx.npcName(T.npc)}`;
+  return '';
+}
+export function questReady(q, ctx) {
+  const T = q.target;
+  if (q.kind === 'bring') return ctx.count(T.item) >= T.n;
+  if (q.kind === 'kill') return q.progress >= T.n;
+  if (q.kind === 'clear') return q.progress > 0;
+  if (q.kind === 'collect') return q.progress > 0;
+  return false;
+}
+export function onKillForQuests(S, mid) {
+  for (const q of S.quests) if (q.state === 'active' && q.kind === 'kill' && q.target.monster.includes(mid)) q.progress++;
+}
+export function rankName(id) { return RANKS.find((r) => r.id === id)?.name || id; }

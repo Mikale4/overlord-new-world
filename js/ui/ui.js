@@ -1,0 +1,748 @@
+// All screens: title, character creation, HUD, menus, dialogue, shops, crafting, chests, rest, death.
+import { el, esc, $ } from './dom.js';
+import { Game } from '../game/game.js';
+import * as CH from '../rpg/character.js';
+import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
+import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
+import { ABILITIES } from '../data/abilities.js';
+import { ITEMS, RECIPES, RARITY_COLOR, isEquip } from '../data/items.js';
+import { MONSTERS } from '../data/monsters.js';
+import { RACE_LOOK } from '../render/models.js';
+import * as SOC from '../sim/society.js';
+import * as Q from '../sim/quests.js';
+import { ROLE_INFO, attitude } from '../sim/npcs.js';
+import { upcoming } from '../sim/director.js';
+import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
+import { fmtDate, fmtClock, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
+import { fmtCoins, clamp, RNG } from '../core/math.js';
+
+const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
+const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
+const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
+const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
+
+export class UI {
+  constructor(game) {
+    this.g = game;
+    this.root = document.getElementById('ui');
+    this.hud = el('div', 'hud hidden'); this.root.appendChild(this.hud);
+    this.toasts = el('div', 'toasts'); this.root.appendChild(this.toasts);
+    this.promptEl = el('div', 'prompt hidden'); this.root.appendChild(this.promptEl);
+    this.modal = null;
+    this.menuTab = 'char';
+    this.sel = 'player';
+    this.hudT = 0;
+    this.buildTouch();
+  }
+
+  // ------------------------------------------------------------------ generic
+  modalOpen() { return !!this.modal || !!this.screen; }
+  toast(text, ms = 3200) {
+    const t = el('div', 'toast', esc(text));
+    this.toasts.appendChild(t);
+    while (this.toasts.children.length > 4) this.toasts.firstChild.remove();
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
+  }
+  error(e) { if (!this.lastErr || performance.now() - this.lastErr > 4000) { this.lastErr = performance.now(); this.toast('Error: ' + (e?.message || e), 6000); } }
+  open(cls, html, o = {}) {
+    this.close(true);
+    const m = el('div', 'modal ' + cls);
+    m.innerHTML = html;
+    this.root.appendChild(m);
+    this.modal = m; this.onClose = o.onClose;
+    this.g.input.clearMove();
+    m.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => this.close());
+    return m;
+  }
+  close(silent) {
+    if (!this.modal) return;
+    this.modal.remove(); this.modal = null;
+    const f = this.onClose; this.onClose = null;
+    if (f && !silent) f();
+  }
+  bind(root, sel, fn) { root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b.dataset, b); })); }
+  message(title, text, after) {
+    const m = this.open('small', `<h2>${esc(title)}</h2><p class="pre">${esc(text)}</p><div class="row"><button class="btn" data-ok>OK</button></div>`);
+    m.querySelector('[data-ok]').onclick = () => { this.close(); after?.(); };
+  }
+  choice(text, opts) {
+    const m = this.open('small', `<p class="pre">${esc(text)}</p><div class="col">${opts.map((o, i) => `<button class="btn" data-i="${i}">${esc(o.label)}</button>`).join('')}</div>`);
+    this.bind(m, '[data-i]', (d) => { this.close(true); opts[+d.i].fn(); });
+  }
+
+  // ------------------------------------------------------------------ title
+  showTitle() {
+    this.hideHUD();
+    this.g.mode = 'title';
+    const saves = Game.listSaves();
+    const any = saves.some((s) => s.meta);
+    const auto = saves.find((s) => s.slot === 'auto' && s.meta);
+    const sc = el('div', 'screen title');
+    sc.innerHTML = `
+      <div class="title-box">
+        <div class="logo"><span>OVERLORD</span><small>THE NEW WORLD</small></div>
+        <p class="tag">You are not Ainz Ooal Gown. You are someone else who woke up in this world.</p>
+        <div class="col tmenu">
+          ${auto ? `<button class="btn big" data-a="continue">Continue <small>${esc(auto.meta.name)} · Lv ${auto.meta.lvl} · Day ${auto.meta.day}</small></button>` : ''}
+          <button class="btn big" data-a="new">New Game</button>
+          <button class="btn" data-a="load" ${any ? '' : 'disabled'}>Load Game</button>
+          <button class="btn" data-a="settings">Settings</button>
+          <button class="btn" data-a="help">How to Play</button>
+        </div>
+        <p class="fine">An unofficial, noncommercial fan prototype inspired by the light novel series <i>Overlord</i> by Kugane Maruyama. Not affiliated with or endorsed by the rights holders.</p>
+      </div>`;
+    this.setScreen(sc);
+    this.bind(sc, '[data-a]', (d) => {
+      if (d.a === 'continue') { this.setScreen(null); this.g.load('auto'); }
+      if (d.a === 'new') this.showCreate();
+      if (d.a === 'load') this.openSaves('load', true);
+      if (d.a === 'settings') this.openSettings();
+      if (d.a === 'help') this.openHelp();
+    });
+  }
+  setScreen(sc) {
+    if (this.screen) this.screen.remove();
+    this.screen = sc;
+    if (sc) this.root.appendChild(sc);
+  }
+  openHelp() {
+    this.open('wide', `<h2>How to play</h2>
+      <div class="cols2"><div>
+      <h3>Keyboard &amp; mouse</h3>
+      <p><b>WASD / arrows</b> move · <b>Shift</b> walk · <b>Space</b> jump/swim up · <b>drag mouse</b> turn camera · <b>wheel</b> zoom<br>
+      <b>E</b> talk / use / gather · <b>Tab</b> or <b>Esc</b> menu · <b>C</b> character · <b>I</b> inventory · <b>J</b> quests · <b>M</b> map · <b>T</b> wait/rest · <b>L</b> lantern<br>
+      <b>1–9</b> pick a dialogue option.</p>
+      <h3>Touch</h3>
+      <p>Left side of the screen: move stick. Right side: drag to turn, pinch to zoom. Buttons on the right: use, jump, wait, menu.</p>
+      </div><div>
+      <h3>Living in the New World</h3>
+      <p>Time passes at 20× real time: an in-game day lasts 72 real minutes. The world's history moves forward on its own calendar whether you watch or not. Rumours reach each town days after events happen.</p>
+      <p>People keep routines, remember how you treat them, and react to what you are. Heteromorphs are attacked on sight in human towns unless disguised.</p>
+      <p>Combat is turn-based on a grid cut from the terrain around you. Every level you choose a class; advanced classes unlock by meeting their prerequisites, including deeds.</p>
+      </div></div>
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+  }
+
+  // ------------------------------------------------------------------ character creation
+  showCreate() {
+    this.g.mode = 'create';
+    const st = this.cs = { name: '', sex: 'm', race: 'human', cls: 'fighter', origin: 'carne', attrs: Object.fromEntries(CH.ATTRS.map((a) => [a, CH.ATTR_BASE])), look: {}, step: 0 };
+    this.randomLook();
+    const sc = el('div', 'screen create');
+    this.setScreen(sc);
+    this.renderCreate();
+  }
+  randomLook() {
+    const st = this.cs, L = RACE_LOOK[st.race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
+    st.look = { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), pants: r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), beard: st.sex === 'm' && st.race === 'dwarf' ? true : undefined };
+  }
+  attrPool() { const r = RACES[this.cs.race]; return CH.ATTR_POINTS + (r.freePoints || 0); }
+  attrSpent() { return CH.ATTRS.reduce((s, a) => s + (this.cs.attrs[a] - CH.ATTR_BASE), 0); }
+  renderCreate() {
+    const st = this.cs, sc = this.screen, race = RACES[st.race], cls = CLASSES[st.cls];
+    const left = this.attrPool() - this.attrSpent();
+    const L = RACE_LOOK[st.race] || RACE_LOOK.human;
+    const acc = { accepted: 'Accepted in human lands', shunned: 'Distrusted in human lands: higher prices, wary guards', hostile: 'Attacked on sight in human lands unless disguised', awe: 'Stared at with awe and fear' }[race.acceptance];
+    const steps = ['Identity', 'Race', 'Class', 'Attributes', 'Appearance', 'Origin'];
+    let body = '';
+    if (st.step === 0) body = `<label>Name<input id="cname" maxlength="24" value="${esc(st.name)}" placeholder="Your name"></label>
+      <div class="row">${['m', 'f'].map((s) => `<button class="btn ${st.sex === s ? 'on' : ''}" data-sex="${s}">${s === 'm' ? 'Male' : 'Female'}</button>`).join('')}</div>
+      <p class="muted">You arrive in the New World at about the same time as the Great Tomb of Nazarick. You start at level 1, with almost nothing, and nobody knows who you are.</p>`;
+    if (st.step === 1) body = `<div class="grid3">${RACE_ORDER.map((id) => `<button class="pick ${st.race === id ? 'on' : ''}" data-race="${id}"><b>${esc(RACES[id].name)}</b><small>${esc(RACES[id].cat)}</small></button>`).join('')}</div>
+      <div class="info"><h3>${esc(race.name)} <small>${esc(race.cat)}</small></h3><p>${esc(race.desc)}</p>
+      <ul>${(race.traits || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p><b>Attributes:</b> ${Object.entries(race.attr).map(([a, v]) => `${CH.ATTR_NAMES[a]} ${v > 0 ? '+' : ''}${v}`).join(', ') || 'none'}</p>
+      ${Object.keys(race.resist || {}).length ? `<p><b>Resistances:</b> ${Object.entries(race.resist).map(([k, v]) => `${k} ${v < 0 ? 'heals' : v === 0 ? 'immune' : v < 1 ? 'resist' : 'weak'}`).join(', ')}</p>` : ''}
+      ${(race.immune || []).length ? `<p><b>Immune:</b> ${race.immune.join(', ')}</p>` : ''}
+      <p class="warn">${esc(acc)}</p></div>`;
+    if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
+      <div class="info"><h3>${esc(cls.name)}</h3><p>${esc(cls.desc || '')}</p>
+      <p><b>Armour:</b> ${cls.armor} · <b>Weapons:</b> ${cls.weapons}${cls.caster ? ` · <b>Magic:</b> ${cls.caster}` : ''} · <b>HP/level:</b> ${cls.hp}</p>
+      <p><b>Starts with:</b> ${(cls.grants?.[1] || []).map((a) => ABILITIES[a]?.name).filter(Boolean).join(', ') || '—'}</p>
+      <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
+    if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
+      <table class="attrs">${CH.ATTRS.map((a) => { const m = race.attr[a] || 0; const v = st.attrs[a] + m; return `<tr><td>${CH.ATTR_NAMES[a]}</td><td><button class="sbtn" data-dec="${a}">−</button></td><td class="num">${st.attrs[a]}${m ? `<small>${m > 0 ? '+' : ''}${m}</small>` : ''} = <b>${v}</b></td><td><button class="sbtn" data-inc="${a}">+</button></td><td class="muted">mod ${CH.mod(v) >= 0 ? '+' : ''}${CH.mod(v)}</td></tr>`; }).join('')}</table>
+      <p class="muted">Strength: melee damage. Dexterity: accuracy, evasion, speed. Constitution: HP. Intelligence: arcane magic. Wisdom: divine and nature magic, MP. Charisma: prices, persuasion.</p>`;
+    if (st.step === 4) body = `
+      <div class="lookrow"><span>Skin</span>${L.skins.map((c) => `<button class="sw ${st.look.skin === c ? 'on' : ''}" style="background:${hex(c)}" data-skin="${c}"></button>`).join('')}</div>
+      ${L.noHair ? '' : `<div class="lookrow"><span>Hair</span>${[...new Set([...(L.hairs || []), 0x1a1a1a, 0x8a6a3a, 0xe8d8a0, 0x9a3a1a])].map((c) => `<button class="sw ${st.look.hair === c ? 'on' : ''}" style="background:${hex(c)}" data-hair="${c}"></button>`).join('')}</div>
+      <div class="lookrow"><span>Style</span>${[0, 1, 2, 3].map((s) => `<button class="sbtn ${st.look.hairStyle === s ? 'on' : ''}" data-hs="${s}">${s + 1}</button>`).join('')}</div>`}
+      <div class="lookrow"><span>Clothes</span>${SHIRTS.map((c) => `<button class="sw ${st.look.shirt === c ? 'on' : ''}" style="background:${hex(c)}" data-shirt="${c}"></button>`).join('')}</div>
+      ${st.sex === 'm' && !L.noHair ? `<div class="lookrow"><span>Beard</span><button class="sbtn ${st.look.beard ? 'on' : ''}" data-beard="1">${st.look.beard ? 'Yes' : 'No'}</button></div>` : ''}
+      <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
+    if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>`;
+    sc.innerHTML = `<div class="create-panel">
+      <div class="steps">${steps.map((s, i) => `<button class="step ${i === st.step ? 'on' : ''}" data-step="${i}">${i + 1}. ${s}</button>`).join('')}</div>
+      <div class="create-body">${body}</div>
+      <div class="row nav"><button class="btn" data-back>${st.step ? 'Back' : 'Title'}</button>
+      <span class="summary">${esc(st.name || 'Unnamed')} · ${esc(race.name)} ${esc(cls.name)}</span>
+      ${st.step < 5 ? '<button class="btn primary" data-next>Next</button>' : '<button class="btn primary" data-start>Begin</button>'}</div></div>`;
+    const name = $('#cname', sc); if (name) name.oninput = () => { st.name = name.value; };
+    const re = () => { this.renderCreate(); };
+    this.bind(sc, '[data-step]', (d) => { st.step = +d.step; re(); });
+    this.bind(sc, '[data-sex]', (d) => { st.sex = d.sex; if (d.sex === 'f') st.look.beard = undefined; re(); });
+    this.bind(sc, '[data-race]', (d) => { st.race = d.race; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
+    this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
+    this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
+    this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > 8) { st.attrs[d.dec]--; re(); } });
+    this.bind(sc, '[data-skin]', (d) => { st.look.skin = +d.skin; re(); });
+    this.bind(sc, '[data-hair]', (d) => { st.look.hair = +d.hair; re(); });
+    this.bind(sc, '[data-hs]', (d) => { st.look.hairStyle = +d.hs; re(); });
+    this.bind(sc, '[data-shirt]', (d) => { st.look.shirt = +d.shirt; re(); });
+    this.bind(sc, '[data-beard]', () => { st.look.beard = !st.look.beard || undefined; re(); });
+    this.bind(sc, '[data-rand]', () => { this.randomLook(); re(); });
+    this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
+    this.bind(sc, '[data-back]', () => { if (st.step) { st.step--; re(); } else { this.g.clearPreview(); this.showTitle(); } });
+    this.bind(sc, '[data-next]', () => { st.step++; re(); });
+    this.bind(sc, '[data-start]', () => {
+      if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
+      this.g.clearPreview();
+      this.setScreen(null);
+      this.g.newGame({ name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin });
+    });
+    this.g.setPreview({ ...st.look, race: st.race, sex: st.sex, armor: 'cloth' });
+  }
+
+  // ------------------------------------------------------------------ HUD
+  showHUD() { this.hud.classList.remove('hidden'); this.touchEl.classList.toggle('hidden', !this.g.input.touch); this.renderHUD(); }
+  hideHUD() { this.hud.classList.add('hidden'); this.touchEl.classList.add('hidden'); this.promptEl.classList.add('hidden'); }
+  region(name) { this.regionName = name; const r = el('div', 'regionbanner', esc(name)); this.root.appendChild(r); setTimeout(() => r.remove(), 3200); }
+  updatePrompt(text) {
+    if (text && !this.modalOpen()) { this.promptEl.innerHTML = `${this.g.input.touch ? '' : '<kbd>E</kbd> '}${esc(text)}`; this.promptEl.classList.remove('hidden'); }
+    else this.promptEl.classList.add('hidden');
+    if (this.useBtn) this.useBtn.classList.toggle('lit', !!text);
+  }
+  renderHUD() {
+    const g = this.g, S = g.S;
+    if (!S) return;
+    const c = S.player, d = CH.derived(c);
+    const w = g.weather || { label: '' };
+    const h = hourOf(S.t);
+    const party = S.party.map((id) => S.companions[id]).filter(Boolean);
+    const bounty = Object.entries(S.bounty).filter(([, v]) => v > 0);
+    this.hud.innerHTML = `
+      <div class="hud-l">
+        <div class="pname">${esc(c.name)} <small>Lv ${CH.totalLevel(c)} ${esc(RACES[c.race].name)}</small></div>
+        <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
+        ${d.maxMp ? `<div class="bar mp"><i style="width:${pct(c.mp, d.maxMp)}"></i><span>${Math.round(c.mp)}/${d.maxMp}</span></div>` : ''}
+        <div class="bar sp"><i style="width:${pct(c.sp, d.maxSp)}"></i><span>${Math.round(c.sp)}/${d.maxSp}</span></div>
+        ${party.map((p) => { const pd = CH.derived(p); return `<div class="mini"><span>${esc(p.name.split(' ')[0])}</span><div class="bar hp thin"><i style="width:${pct(p.hp, pd.maxHp)}"></i></div></div>`; }).join('')}
+        <div class="coin">${fmtCoins(S.coin)}</div>
+        ${party.concat([c]).some((p) => p.pendingLevels) ? '<div class="lvlup">Level up available — open Character (C)</div>' : ''}
+        ${bounty.length ? `<div class="wanted">Wanted: ${bounty.map(([p, v]) => `${esc(PLACES[p]?.name || p)} ${fmtCoins(v)}`).join(', ')}</div>` : ''}
+        ${c.injured ? '<div class="wanted">Injured</div>' : ''}
+      </div>
+      <div class="hud-r">
+        <div class="clock">${fmtClock(S.t)} <small>${partOfDay(h)}</small></div>
+        <div class="date">${fmtDate(S.t)}</div>
+        <div class="wx">${esc(w.label)}${S.lantern ? ' · Lantern' : ''}</div>
+        <div class="reg">${esc(this.regionName || '')}</div>
+      </div>
+      ${g.input.touch ? '' : '<button class="hudbtn" data-menu>Menu (Tab)</button>'}`;
+    const mb = this.hud.querySelector('[data-menu]'); if (mb) mb.onclick = () => this.openMenu();
+  }
+  buildTouch() {
+    const t = el('div', 'touch hidden');
+    t.innerHTML = `<button data-t="menu">☰</button><button data-t="wait">◷</button><button data-t="jump">⤒</button><button data-t="use" class="use">✋</button>`;
+    this.root.appendChild(t);
+    this.touchEl = t;
+    this.useBtn = t.querySelector('.use');
+    t.querySelectorAll('button').forEach((b) => {
+      const k = b.dataset.t;
+      b.addEventListener('touchstart', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (k === 'jump') { this.jumpQueued = true; this.jumpHeld = true; }
+        if (k === 'use') this.interactQueued = true;
+        if (k === 'menu') this.openMenu();
+        if (k === 'wait') this.openRest(false);
+      }, { passive: false });
+      b.addEventListener('touchend', (e) => { e.preventDefault(); if (k === 'jump') this.jumpHeld = false; }, { passive: false });
+      b.addEventListener('click', () => { if (k === 'menu') this.openMenu(); if (k === 'wait') this.openRest(false); if (k === 'use') this.interactQueued = true; if (k === 'jump') this.jumpQueued = true; });
+    });
+  }
+  consumeJump() { const j = this.jumpQueued; this.jumpQueued = false; return j; }
+  consumeInteract() { const j = this.interactQueued; this.interactQueued = false; return j; }
+
+  frame(dt) {
+    const g = this.g, inp = g.input;
+    if (g.mode === 'create') this.previewDrag(inp);
+    if (!g.S || g.mode === 'title' || g.mode === 'create') return;
+    this.hudT -= dt;
+    if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }
+    // keys
+    if (this.modal && this.modal.classList.contains('dlg')) {
+      for (let i = 1; i <= 9; i++) if (inp.was(String(i))) { const b = this.modal.querySelectorAll('[data-o]')[i - 1]; if (b && !b.disabled) b.click(); }
+    }
+    if (inp.was('Escape')) {
+      if (this.modal && !this.modal.classList.contains('scene') && !this.modal.classList.contains('dlg')) this.close();
+      else if (!this.modal && g.mode === 'explore') this.openMenu();
+      return;
+    }
+    if (g.mode === 'explore' && !this.modal) {
+      if (inp.was('Tab')) this.openMenu();
+      else if (inp.was('c')) this.openMenu('char');
+      else if (inp.was('i')) this.openMenu('inv');
+      else if (inp.was('j')) this.openMenu('quests');
+      else if (inp.was('m')) this.openMenu('map');
+      else if (inp.was('t')) this.openRest(false);
+    } else if (this.modal?.classList.contains('menu') && inp.was('Tab')) this.close();
+  }
+  previewDrag(inp) { if (inp.look.dx) this.g.previewYaw = (this.g.previewYaw || 0) + inp.look.dx * 0.01; }
+
+  // ------------------------------------------------------------------ dialogue & scenes
+  openDialogue(node) {
+    if (!node) { this.close(true); this.g.endTalk(); if (this.g.mode === 'dialogue') this.g.mode = 'explore'; return; }
+    if (this.g.mode === 'explore') this.g.mode = 'dialogue';
+    const m = this.open('dlg', `<div class="who">${esc(node.who)}${node.sub ? `<small>${esc(node.sub)}</small>` : ''}</div>
+      <div class="say pre">${esc(node.text)}</div>
+      <div class="opts">${node.opts.map((o, i) => `<button class="opt ${o.off ? 'off' : ''}" data-o="${i}" ${o.off ? 'disabled' : ''}><span>${i + 1}</span>${esc(o.label)}</button>`).join('')}</div>`, {
+      onClose: () => { this.g.endTalk(); if (this.g.mode === 'dialogue') this.g.mode = 'explore'; },
+    });
+    this.bind(m, '[data-o]', (d) => {
+      const o = node.opts[+d.o];
+      let next;
+      try { next = o.fn(); } catch (e) { console.error(e); this.error(e); next = null; }
+      if (next) this.openDialogue(next);
+      else if (this.modal === m) { this.close(true); this.g.endTalk(); if (this.g.mode === 'dialogue') this.g.mode = 'explore'; }
+      else if (this.g.mode === 'dialogue') this.g.mode = 'explore';
+    });
+  }
+  openScene(s) {
+    const m = this.open('dlg scene', `<div class="who">${esc(s.title)}</div><div class="say pre">${esc(s.text)}</div>
+      <div class="opts">${s.opts.map((o, i) => `<button class="opt" data-o="${i}"><span>${i + 1}</span>${esc(o.label)}</button>`).join('')}</div>`);
+    this.bind(m, '[data-o]', (d) => { try { s.opts[+d.o].fn(); } catch (e) { console.error(e); this.error(e); this.g.scenes.finish(); } });
+  }
+  closeScene() { if (this.modal?.classList.contains('scene')) this.close(true); }
+
+  showDeath(by) {
+    this.close(true);
+    this.hideHUD();
+    const auto = Game.listSaves().find((s) => s.slot === 'auto' && s.meta);
+    const sc = el('div', 'screen death');
+    sc.innerHTML = `<div class="title-box"><h1>You died</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)}.</p><p class="muted">The New World does not care that you were special somewhere else.</p>
+      <div class="col tmenu">${auto ? `<button class="btn big" data-a="load">Load autosave <small>Day ${auto.meta.day}, ${esc(auto.meta.time)}</small></button>` : ''}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
+    this.setScreen(sc);
+    this.bind(sc, '[data-a]', (d) => {
+      if (d.a === 'load') { this.setScreen(null); this.g.load('auto'); }
+      if (d.a === 'saves') this.openSaves('load', true);
+      if (d.a === 'title') { this.setScreen(null); this.g.toTitle(); }
+    });
+  }
+
+  // ------------------------------------------------------------------ saves & settings
+  openSaves(mode, fromTitle) {
+    const saves = Game.listSaves();
+    const m = this.open('small', `<h2>${mode === 'save' ? 'Save game' : 'Load game'}</h2><div class="col">${saves.filter((s) => mode === 'load' || s.slot !== 'auto').map((s) => `
+      <div class="saverow"><div><b>${s.slot === 'auto' ? 'Autosave' : 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}` : 'Empty'}</small></div>
+      <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta && s.slot !== 'auto' ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+    this.bind(m, '[data-save]', (d) => { if (this.g.save(d.save)) { this.toast('Saved.'); this.openSaves('save'); } });
+    this.bind(m, '[data-load]', (d) => { this.close(true); this.setScreen(null); this.g.load(d.load); });
+    this.bind(m, '[data-del]', (d) => { this.g.deleteSave(d.del); this.openSaves(mode, fromTitle); });
+  }
+  openSettings() {
+    const s = this.g.settings;
+    const m = this.open('small', `<h2>Settings</h2>
+      <label>View distance <select id="vd">${[3, 4, 5, 6, 7].map((v) => `<option ${s.viewDistance === v ? 'selected' : ''} value="${v}">${v} chunks (${v * 32} blocks)</option>`).join('')}</select></label>
+      <label>Render scale <select id="pr">${[0.75, 1, 1.25, 1.5, 2].map((v) => `<option ${s.pixelRatio === v ? 'selected' : ''} value="${v}">${v}×</option>`).join('')}</select></label>
+      <label>Time flow <select id="ts">${[10, 20, 30].map((v) => `<option ${s.timeScale === v ? 'selected' : ''} value="${v}">${v}× (a day lasts ${Math.round(1440 / v)} real minutes)</option>`).join('')}</select></label>
+      <label>Camera sensitivity <input id="sens" type="range" min="0.4" max="2" step="0.1" value="${s.sens}"></label>
+      <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
+      <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
+      <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the Chronicle (spoilers)</label>
+      <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>Close</button></div>`);
+    m.querySelector('[data-apply]').onclick = () => {
+      s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
+      s.invertY = $('#inv', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked;
+      this.g.saveSettings(); this.g.applySettings();
+      this.toast('Settings applied.');
+      this.close();
+    };
+  }
+
+  // ------------------------------------------------------------------ menu
+  openMenu(tab) {
+    if (this.g.mode !== 'explore') return;
+    if (tab) this.menuTab = tab;
+    this.g.mode = 'menu';
+    const m = this.open('menu', `<div class="tabs">${TABS.map(([id, n]) => `<button class="tab ${this.menuTab === id ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('')}<button class="tab x" data-close>✕</button></div><div class="tabbody"></div>`, { onClose: () => { if (this.g.mode === 'menu') this.g.mode = 'explore'; } });
+    this.bind(m, '[data-tab]', (d) => { this.menuTab = d.tab; m.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === d.tab)); this.renderTab(); });
+    this.renderTab();
+  }
+  renderTab() {
+    const body = this.modal?.querySelector('.tabbody');
+    if (!body) return;
+    const fn = this['tab_' + this.menuTab];
+    body.innerHTML = '';
+    try { fn.call(this, body); } catch (e) { console.error(e); body.innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
+    body.scrollTop = 0;
+  }
+  charSel() { return this.sel === 'player' ? this.g.S.player : this.g.S.companions[this.sel] || this.g.S.player; }
+  selector(body) {
+    const S = this.g.S;
+    const ids = ['player', ...S.party];
+    if (ids.length < 2) { this.sel = 'player'; return; }
+    const r = el('div', 'row selrow', ids.map((id) => { const c = id === 'player' ? S.player : S.companions[id]; return `<button class="btn ${this.sel === id ? 'on' : ''}" data-sel="${id}">${esc(c.name)}${c.pendingLevels ? ' ★' : ''}</button>`; }).join(''));
+    body.appendChild(r);
+    this.bind(r, '[data-sel]', (d) => { this.sel = d.sel; this.renderTab(); });
+  }
+
+  tab_char(body) {
+    this.selector(body);
+    const g = this.g, c = this.charSel(), d = CH.derived(c), A = CH.effAttrs(c), L = CH.totalLevel(c);
+    const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0 };
+    const nextXP = CH.xpToNext(L + c.pendingLevels);
+    const resist = Object.entries(d.resist || {}).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ${v < 0 ? 'absorbs' : v === 0 ? 'immune' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% weak`}`);
+    const box = el('div', 'charsheet');
+    box.innerHTML = `
+      <div class="cols2"><div>
+        <h2>${esc(c.name)} <small>${esc(RACES[c.race].name)} · Level ${L}</small></h2>
+        <p>${esc(CH.buildLabel(c))}<br><span class="muted">Racial levels ${CH.racialLevel(c)} · Job levels ${CH.jobLevel(c)} · Karma ${c.karma} (${CH.karmaLabel(c.karma)})</span></p>
+        <div class="bar xp"><i style="width:${pct(c.xp, nextXP)}"></i><span>XP ${c.xp}/${nextXP}</span></div>
+        <table class="stats">${CH.ATTRS.map((a) => `<tr><td>${CH.ATTR_NAMES[a]}</td><td class="num">${A[a]}</td><td class="muted">${CH.mod(A[a]) >= 0 ? '+' : ''}${CH.mod(A[a])}</td><td>${c.attrPoints ? `<button class="sbtn" data-attr="${a}">+</button>` : ''}</td></tr>`).join('')}</table>
+        ${c.attrPoints ? `<p class="hl">${c.attrPoints} attribute point(s) to spend.</p>` : ''}
+      </div><div>
+        <table class="stats">
+          <tr><td>HP</td><td>${Math.round(c.hp)}/${d.maxHp}</td><td>MP</td><td>${Math.round(c.mp)}/${d.maxMp}</td></tr>
+          <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}</td><td>Damage</td><td>${Math.round(d.dmg[0])}–${Math.round(d.dmg[1])} ${d.dtype}</td></tr>
+          <tr><td>Defence</td><td>${Math.round(d.def)}</td><td>Magic def.</td><td>${Math.round(d.mdef)}</td></tr>
+          <tr><td>Accuracy</td><td>${Math.round(d.acc)}</td><td>Evasion</td><td>${Math.round(d.eva)}</td></tr>
+          <tr><td>Critical</td><td>${Math.round(d.crit)}%</td><td>Move / Speed</td><td>${d.move} / ${Math.round(d.speed)}</td></tr>
+          <tr><td>Weapon</td><td colspan="3">${esc(d.weapon.name)}${d.ranged ? ` (range ${d.range})` : ''}</td></tr>
+          ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<tr><td>Caster lv</td><td colspan="3">${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} ${d.cast[k]} (tier ${CH.maxTier(c, k)})`).join(', ')}</td></tr>` : ''}
+        </table>
+        ${resist.length ? `<p><b>Resistances:</b> ${esc(resist.join(', '))}</p>` : ''}
+        ${(d.immune || []).length ? `<p><b>Immune:</b> ${esc(d.immune.join(', '))}</p>` : ''}
+        ${d.sunWeak ? '<p class="warn">Weakened in sunlight.</p>' : ''}${d.armorOver ? '<p class="warn">Wearing armour beyond your training.</p>' : ''}
+      </div></div>`;
+    body.appendChild(box);
+    this.bind(box, '[data-attr]', (dd) => { CH.spendAttr(c, dd.attr); this.renderTab(); });
+    // Level up
+    if (c.pendingLevels > 0) {
+      const lv = el('div', 'levelup');
+      const ch = CH.levelChoices(c, ctx);
+      lv.innerHTML = `<h3>Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small></h3>
+        <div class="classlist">${ch.map((s) => this.classCard(c, s)).join('')}</div>`;
+      body.appendChild(lv);
+      this.bind(lv, '[data-lvl]', (dd) => {
+        const r = CH.addClassLevel(c, dd.lvl);
+        if (r) { this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}`, 5000); g.refreshPlayerModel(); }
+        this.renderTab();
+      });
+    }
+    // Abilities
+    const ab = el('div');
+    const act = CH.actives(c).filter((id) => id !== 'attack'), pas = CH.passives(c);
+    ab.innerHTML = `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id)).join('') || '<p class="muted">None yet.</p>'}</div>
+      <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id)).join('') || '<p class="muted">None.</p>'}</div>
+      <h3>Classes</h3><div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
+      <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>
+      <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
+      <h3>Crafts &amp; skills</h3><p>${Object.entries(CH.SKILLS).map(([k, n]) => `${n} ${Math.floor(c.skills[k] || 0)}`).join(' · ')}</p>
+      ${c.bio ? `<p class="muted">${esc(c.bio)}</p>` : ''}`;
+    body.appendChild(ab);
+  }
+  abCard(id) {
+    const A = ABILITIES[id];
+    return `<div class="abcard"><b>${esc(A.name)}</b><small>${A.tier ? `Tier ${A.tier} ${A.school || ''} · ` : ''}${A.mp ? A.mp + ' MP ' : ''}${A.sp ? A.sp + ' SP ' : ''}${A.kind === 'passive' ? 'passive' : ''}</small><em>${esc(A.desc || '')}</em></div>`;
+  }
+  classCard(c, s, view) {
+    const cl = CLASSES[s.id];
+    if (s.hidden) return `<div class="ccard locked"><b>??? <small>${cl.tier}</small></b><small>A ${cl.tier} class whose path you have not begun.</small></div>`;
+    const reqs = (s.reqs || []).map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}${r.need ? ` (${r.have}/${r.need})` : ''}</li>`).join('');
+    const can = s.ok && !s.maxed && !view;
+    return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
+      <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
+      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => ABILITIES[a]?.name).filter(Boolean).join(', ')}</small>` : ''}
+      ${can ? `<button class="btn primary" data-lvl="${s.id}">Take ${esc(cl.name)} ${s.cur + 1}</button>` : s.maxed ? '<small>Maxed</small>' : ''}</div>`;
+  }
+
+  tab_inv(body) {
+    this.selector(body);
+    const g = this.g, S = g.S, c = this.charSel();
+    const eq = el('div', 'equip');
+    eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>
+      <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / 60 (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>`;
+    body.appendChild(eq);
+    this.bind(eq, '[data-slot]', (d) => { if (c.equip[d.slot]) { CH.unequip(c, S.inv, d.slot); g.refreshPlayerModel(); this.renderTab(); } });
+    const list = el('div', 'invlist');
+    const groups = {};
+    for (const s of S.inv) { const it = ITEMS[s.id]; if (!it) continue; (groups[it.type] ||= []).push(s); }
+    const order = ['weapon', 'armor', 'shield', 'head', 'hands', 'feet', 'cloak', 'acc', 'consumable', 'scroll', 'book', 'tool', 'material', 'quest'];
+    list.innerHTML = order.filter((t) => groups[t]).map((t) => `<h4>${t}</h4>${groups[t].map((s) => { const it = ITEMS[s.id]; return `<button class="item" data-item="${s.id}"><b style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(it.value)}</small></button>`; }).join('')}`).join('') || '<p class="muted">Your pack is empty.</p>';
+    body.appendChild(list);
+    this.bind(list, '[data-item]', (d) => this.itemDetail(d.item, c));
+  }
+  itemDesc(it) {
+    const p = [];
+    if (it.weapon) p.push(`${it.weapon.cls} ${it.weapon.two ? 'two-handed ' : ''}weapon · ${it.dmg ? `${it.dmg[0]}–${it.dmg[1]}` : ''} ${it.dtype || ''}${it.weapon.range > 1 ? ` · range ${it.weapon.range}` : ''}`);
+    if (it.def) p.push(`Defence ${it.def}`);
+    if (it.mdef) p.push(`Magic defence ${it.mdef}`);
+    if (it.wc) p.push(`${it.wc} armour`);
+    if (it.lvl > 1) p.push(`Requires level ${it.lvl}`);
+    if (it.attr) p.push(Object.entries(it.attr).map(([a, v]) => `${CH.ATTR_NAMES[a]} ${v > 0 ? '+' : ''}${v}`).join(', '));
+    if (it.disguise) p.push(`Disguise ${Math.round(it.disguise * 100)}%`);
+    if (it.use) p.push(Object.entries(it.use).filter(([k]) => !['battle', 'field'].includes(k)).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('/') : v}`).join(', '));
+    if (it.teaches) p.push(`Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})`);
+    return p.join(' · ');
+  }
+  itemDetail(id, c) {
+    const g = this.g, S = g.S, it = ITEMS[id];
+    const prob = isEquip(it) ? CH.equipProblem(c, id) : null;
+    const warn = isEquip(it) ? CH.equipWarnings(c, id) : [];
+    const acts = [];
+    if (isEquip(it)) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
+    if (it.use?.field) acts.push(`<button class="btn" data-act="use">Use on ${esc(c.name)}</button>`);
+    if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : 'Read'}</button>`);
+    if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
+    const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}</h2><p>${esc(this.itemDesc(it))}</p>${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
+      ${prob ? `<p class="warn">${esc(prob)}</p>` : ''}${warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
+      <p class="muted">Value ${fmtCoins(it.value)} · Weight ${it.weight || 0}</p>
+      <div class="row">${acts.join('')}<button class="btn" data-back>Back</button></div>`);
+    const back = () => { this.close(true); this.g.mode = 'explore'; this.openMenu('inv'); };
+    this.bind(m, '[data-back]', back);
+    this.bind(m, '[data-act]', (d) => {
+      let err = null;
+      if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id); g.refreshPlayerModel(); }
+      if (d.act === 'use') err = g.useItem(id, c);
+      if (d.act === 'read') err = g.readBook(id, c);
+      if (d.act === 'drop') CH.invRemove(S.inv, id, 1);
+      if (err) this.toast(err); else if (d.act !== 'read' || ITEMS[id].teaches) back();
+    });
+  }
+
+  tab_party(body) {
+    const g = this.g, S = g.S;
+    const ids = ['player', ...S.party];
+    body.innerHTML = `<h3>Party (${ids.length}/${g.maxParty() + 1})</h3>`;
+    const list = el('div', 'partylist');
+    list.innerHTML = ids.map((id) => {
+      const c = id === 'player' ? S.player : S.companions[id];
+      const d = CH.derived(c);
+      return `<div class="pcard"><b>${esc(c.name)}</b> <small>${esc(RACES[c.race].name)} · ${esc(CH.buildLabel(c))} · Lv ${CH.totalLevel(c)}${c.pendingLevels ? ' · ★ level up' : ''}</small>
+        <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
+        ${id === 'player' ? '' : `<div class="row"><button class="btn" data-view="${id}">Character</button><button class="btn" data-eq="${id}">Equipment</button>
+        <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}<button class="btn danger" data-dis="${id}">Dismiss</button></div>`}</div>`;
+    }).join('');
+    body.appendChild(list);
+    this.bind(list, '[data-view]', (d) => { this.sel = d.view; this.menuTab = 'char'; this.close(true); g.mode = 'explore'; this.openMenu('char'); });
+    this.bind(list, '[data-eq]', (d) => { this.sel = d.eq; this.close(true); g.mode = 'explore'; this.openMenu('inv'); });
+    this.bind(list, '[data-tac]', (d) => { const c = S.companions[d.tac]; c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; this.renderTab(); });
+    this.bind(list, '[data-dis]', (d) => { g.dismiss(d.dis); this.sel = 'player'; this.renderTab(); });
+    const guildNPCs = (S.guild?.members || []).filter((id) => !S.party.includes(id) && S.npcs[id]?.alive);
+    if (guildNPCs.length) body.appendChild(el('p', 'muted', `Guild members waiting at your base: ${guildNPCs.map((id) => esc(S.companions[id].name)).join(', ')}. Talk to them there to bring them along.`));
+    body.appendChild(el('p', 'muted', 'Hire sellswords at the inns of E-Rantel, or earn the friendship of adventurers. Companions share experience and fight under your command in battle.'));
+  }
+
+  tab_quests(body) {
+    const g = this.g, S = g.S, ctx = g.questCtx();
+    body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
+      ${S.quests.length ? S.quests.map((q) => `<div class="qcard ${Q.questReady(q, ctx) ? 'ready' : ''}"><b>${esc(q.title)}</b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
+        <p>${esc(q.desc)}</p><p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>
+        <button class="btn danger" data-ab="${q.id}">Abandon</button></div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
+      <p class="muted">Completed: ${S.questsDone.length}</p>`;
+    this.bind(body, '[data-ab]', (d) => { const q = S.quests.find((x) => x.id === d.ab); if (q) g.failQuest(q, 'Abandoned.'); this.renderTab(); });
+  }
+  tab_journal(body) {
+    const S = this.g.S;
+    body.innerHTML = `<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDate(j.t)} ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
+  }
+
+  tab_map(body) {
+    const g = this.g, S = g.S;
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512; cv.className = 'mapcv';
+    body.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    if (!this.mapImg) this.mapImg = this.buildMap();
+    ctx.drawImage(this.mapImg, 0, 0, 512, 512);
+    const sc = 512 / WORLD.X;
+    ctx.strokeStyle = '#b89a62'; ctx.lineWidth = 1.5;
+    for (const r of ROADS) { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(x * sc, z * sc) : ctx.moveTo(x * sc, z * sc))); ctx.stroke(); }
+    ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+    const known = new Set(['erantel', 'carne', 'hollin', 'waystation', 'tob', 'katze', 'lake', 'edge_w', 'edge_e', 'edge_s', 'mountains']);
+    for (const [id, P] of Object.entries(PLACES)) {
+      if (!known.has(id) && !S.discovered[id]) continue;
+      if (P.kind === 'edge') continue;
+      const x = P.x * sc, y = P.z * sc;
+      ctx.fillStyle = '#1a140c'; ctx.fillRect(x - 3, y - 3, 6, 6);
+      ctx.fillStyle = '#f0e6cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      const name = S.discovered[id] && P.trueName && S.flags['ainz.met'] && id !== 'nazarick' ? P.trueName : P.name;
+      ctx.strokeText(name, x, y - 6); ctx.fillText(name, x, y - 6);
+    }
+    // quest markers
+    ctx.fillStyle = '#ffd24a';
+    for (const q of S.quests) {
+      let p = null;
+      if (q.kind === 'clear') p = PLACES[q.target.loc] || null;
+      if (q.kind === 'deliver' || q.kind === 'collect') { const n = S.npcs[q.target.npc]; p = n && PLACES[n.place]; }
+      if (p) { ctx.beginPath(); ctx.arc(p.x * sc, p.z * sc, 5, 0, 7); ctx.fill(); }
+    }
+    if (S.house) { const b = g.world.plan.buildings[S.house]; if (b) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(b.door.x * sc - 3, b.door.z * sc - 3, 6, 6); } }
+    const p = g.player.body.pos;
+    ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
+    ctx.fillStyle = '#ff4040'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(-5, 5); ctx.fill(); ctx.restore();
+    body.appendChild(el('p', 'muted', `You are at ${Math.round(p.x)}, ${Math.round(p.z)} — ${esc(g.placeName())}. Yellow: quest targets. Blue: your property. Unvisited places are not marked.`));
+  }
+  buildMap() {
+    const N = 256, cv = document.createElement('canvas');
+    cv.width = N; cv.height = N;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(N, N);
+    const col = { [BIOME.PLAINS]: [112, 150, 70], [BIOME.FOREST]: [52, 92, 44], [BIOME.MOUNTAIN]: [128, 124, 118], [BIOME.KATZE]: [110, 100, 112], [BIOME.MARSH]: [72, 112, 96], [BIOME.HILLS]: [130, 140, 80], [BIOME.SNOW]: [230, 232, 236], [BIOME.TOWN]: [150, 120, 90] };
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const wx = x * 4 + 2, wz = z * 4 + 2;
+      const h = heightAt(wx, wz);
+      let c = h <= WORLD.SEA ? [52, 90, 150] : col[biomeAt(wx, wz, h)] || [100, 140, 70];
+      const shade = h <= WORLD.SEA ? 1 : 0.8 + Math.min(0.4, (h - WORLD.SEA) / 90);
+      const i = (z * N + x) * 4;
+      img.data[i] = c[0] * shade; img.data[i + 1] = c[1] * shade; img.data[i + 2] = c[2] * shade; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  tab_world(body) {
+    const g = this.g, S = g.S;
+    const N = S.nations;
+    const chron = S.chronicle.filter((c) => c.seen || c.heard || (g.settings.spoilers && !c.spoiler) || (g.settings.spoilers && c.spoiler && S.t > c.t));
+    body.innerHTML = `
+      <h3>Nations</h3><div class="nations">${Object.entries(N).filter(([, n]) => n.exists).map(([, n]) => `<div class="ncard"><b>${esc(n.name)}</b><small>${esc(n.ruler)}</small>
+        <div class="minibars"><span>Military</span><div class="bar thin"><i style="width:${n.military}%"></i></div><span>Economy</span><div class="bar thin"><i style="width:${n.economy}%"></i></div><span>Stability</span><div class="bar thin"><i style="width:${n.stability}%"></i></div></div><p class="muted">${esc(n.desc)}</p></div>`).join('')}</div>
+      <h3>Relations</h3><p>${SOC.RELATION_PAIRS.filter(([a, b]) => N[a]?.exists && N[b]?.exists).map(([a, b]) => `${esc(N[a].name)} — ${esc(N[b].name)}: <b>${SOC.relLabel(S.relations[a + '|' + b] || 0)}</b>`).join('<br>')}</p>
+      <h3>Your standing</h3><p>${Object.entries(SOC.FACTIONS).map(([k, f]) => `${esc(f.name)}: <b>${Math.round(S.factions[k] || 0)}</b>`).join(' · ')}</p>
+      <h3>Adventurer teams of E-Rantel</h3><p>${Object.values(S.teams).filter((t) => !t.hidden).map((t) => `${esc(t.name)} (${t.rank}) — ${t.alive ? (t.status === 'quest' ? 'out on a job' : t.status === 'absent' ? 'away' : 'in town') : 'disbanded'}`).join('<br>')}</p>
+      <h3>Chronicle <small>${g.settings.spoilers ? '(including events you have not heard of)' : '(what you have seen or heard)'}</small></h3>
+      <div class="journal">${chron.slice().reverse().map((c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`).join('') || '<p class="muted">Nothing yet. Talk to people to hear the news.</p>'}</div>
+      <h3>Rumours heard</h3><div class="journal">${S.rumors.filter((r) => S.heard[r.id]).reverse().map((r) => `<p><small>${fmtDate(S.heard[r.id])}</small> ${esc(r.text)}</p>`).join('') || '<p class="muted">None yet.</p>'}</div>
+      ${g.settings.spoilers ? `<h3>Coming events (spoilers)</h3><p class="muted">${upcoming(S.t, 3).map((e) => `${esc(e.id)} — ${fmtDate(e.t)}`).join('<br>')}</p>` : ''}`;
+  }
+  tab_people(body) {
+    const S = this.g.S;
+    const met = Object.values(S.npcs).filter((n) => n.met).sort((a, b) => (b.aff - a.aff));
+    body.innerHTML = `<h3>People you have met (${met.length})</h3>${met.map((n) => `<div class="pcard"><b>${esc(n.name)}</b> <small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(PLACES[n.place]?.name || n.place)}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</small>
+      <p>Attitude: <b>${attitude(n)}</b> (affection ${n.aff}, trust ${n.trust}${n.fear ? `, fear ${n.fear}` : ''})</p>
+      ${n.mem.length ? `<p class="muted">${n.mem.slice(-4).map((m) => esc(m.text)).join(' · ')}</p>` : ''}</div>`).join('') || '<p class="muted">You have not spoken to anyone yet.</p>'}`;
+  }
+  tab_guild(body) {
+    const g = this.g, S = g.S;
+    if (!S.guild) {
+      const req = g.guildRequirements();
+      body.innerHTML = `<h3>Found a guild</h3><p>A guild is a home and a banner. With one, you can create your own guild NPCs — loyal companions designed by you — and lead a larger party.</p>
+        <ul class="reqs">${req.map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}</li>`).join('')}</ul>
+        <label>Guild name <input id="gname" maxlength="40" placeholder="Name your guild"></label>
+        <div class="row"><button class="btn primary" data-found ${req.every((r) => r.ok) ? '' : 'disabled'}>Found guild</button></div>`;
+      this.bind(body, '[data-found]', () => { const err = g.foundGuild($('#gname', body).value); if (err) this.toast(err); this.renderTab(); });
+      return;
+    }
+    const B = g.guildBudget();
+    const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '' };
+    st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
+    body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
+      <p>Base: ${esc(this.g.world.plan.buildings[S.guild.base] ? (S.guild.base) : '?')} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
+      <h4>Members</h4>${S.guild.members.map((id) => { const c = S.companions[id]; return c ? `<p>${esc(c.name)} — ${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}, karma ${c.karma}${S.party.includes(id) ? ' (with you)' : ''}${S.npcs[id]?.alive === false ? ' (dead)' : ''}</p>` : ''; }).join('') || '<p class="muted">No guild NPCs yet.</p>'}
+      <h4>Create a guild NPC</h4>
+      <div class="formgrid">
+        <label>Name <input id="gnn" maxlength="30" value="${esc(st.name)}"></label>
+        <label>Race <select id="gnr">${RACE_ORDER.map((r) => `<option value="${r}" ${st.race === r ? 'selected' : ''}>${RACES[r].name}</option>`).join('')}</select></label>
+        <label>Sex <select id="gns"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
+        <label>Class <select id="gnc">${BASE_CLASSES.map((c) => `<option value="${c}" ${st.cls === c ? 'selected' : ''}>${CLASSES[c].name}</option>`).join('')}</select></label>
+        <label>Level <input id="gnl" type="number" min="1" max="${B.maxLevel}" value="${st.lvl}"></label>
+        <label>Karma <select id="gnk">${[[-500, 'Extremely evil'], [-200, 'Evil'], [0, 'Neutral'], [200, 'Good'], [500, 'Extremely good']].map(([v, n]) => `<option value="${v}" ${st.karma === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="full">Personality <input id="gnp" maxlength="80" value="${esc(st.personality)}" placeholder="e.g. proud, loyal to a fault, hates humans"></label>
+        <label class="full">Backstory <textarea id="gnb" maxlength="300">${esc(st.bio)}</textarea></label>
+      </div>
+      <p>Cost: <b id="gcost">${fmtCoins(g.guildNPCCost(st.lvl))}</b> · You have ${fmtCoins(S.coin)}</p>
+      <div class="row"><button class="btn primary" data-mk>Create NPC</button></div>`;
+    const read = () => { st.name = $('#gnn', body).value; st.race = $('#gnr', body).value; st.sex = $('#gns', body).value; st.cls = $('#gnc', body).value; st.lvl = +$('#gnl', body).value || 1; st.karma = +$('#gnk', body).value; st.personality = $('#gnp', body).value; st.bio = $('#gnb', body).value; $('#gcost', body).textContent = fmtCoins(g.guildNPCCost(st.lvl)); };
+    body.querySelectorAll('input,select,textarea').forEach((i) => i.addEventListener('change', read));
+    this.bind(body, '[data-mk]', () => {
+      read();
+      const L = RACE_LOOK[st.race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
+      const err = g.createGuildNPC({ ...st, look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
+      if (err) this.toast(err); else { this.gn = null; this.renderTab(); }
+    });
+  }
+  tab_system(body) {
+    const g = this.g, S = g.S;
+    body.innerHTML = `<h3>Game</h3><div class="col narrow">
+      <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load">Load game</button>
+      <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>
+      <button class="btn danger" data-a="title">Save and quit to title</button></div>
+      <h3>Statistics</h3><p>Days in the New World: ${dayOf(S.t) + 1} · Battles ${S.stats.battles} (won ${S.stats.won}, fled ${S.stats.fled}) · Kills ${S.stats.kills} · Quests ${S.stats.quests} · Crimes ${S.stats.crimes}</p>`;
+    this.bind(body, '[data-a]', (d) => {
+      if (d.a === 'save') this.openSaves('save');
+      if (d.a === 'load') this.openSaves('load');
+      if (d.a === 'settings') this.openSettings();
+      if (d.a === 'help') this.openHelp();
+      if (d.a === 'title') { g.save('auto'); this.close(true); g.toTitle(); }
+    });
+  }
+
+  // ------------------------------------------------------------------ board, shop, chest, craft, rest
+  openBoard() {
+    const g = this.g, S = g.S;
+    const ri = SOC.rankIndex(S.rank);
+    const m = this.open('wide', `<h2>Request board <small>Adventurers' Guild, E-Rantel</small></h2>
+      ${S.rank === 'none' ? '<p class="warn">You must register with the guild (speak to the receptionist) before taking requests.</p>' : `<p>Your rank: <b>${esc(Q.rankName(S.rank))}</b>. You may take requests up to one rank above yours, at your own risk.</p>`}
+      <div class="board">${S.board.map((q, i) => { const qi = SOC.rankIndex(q.rank); const ok = S.rank !== 'none' && qi <= ri + 1; return `<div class="qcard"><b>${esc(q.title)}</b><small>${esc(Q.rankName(q.rank))} rank · ${fmtCoins(q.reward.coin || 0)} · ${q.reward.pts || 0} pts · until ${fmtDate(q.deadline)}</small><p>${esc(q.desc)}</p><button class="btn" data-take="${i}" ${ok ? '' : 'disabled'}>Take request</button></div>`; }).join('') || '<p class="muted">The board is bare. New requests are posted each morning.</p>'}</div>
+      ${S.takenLog.length ? `<p class="muted">Recently taken by other teams: ${S.takenLog.slice(-4).map((t) => `${esc(t.team)} — ${esc(t.title)}`).join('; ')}</p>` : ''}
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+    this.bind(m, '[data-take]', (d) => { const q = S.board[+d.take]; if (q) { g.acceptQuest(q); this.toast('Accepted: ' + q.title); this.openBoard(); } });
+  }
+  openShop(npc, shopId) {
+    const g = this.g, S = g.S, shop = SOC.SHOPS[shopId];
+    if (g.mode === 'explore') g.mode = 'dialogue';
+    const sellable = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && (shop.buys.includes(SOC.categoryOf(it)) || shop.fence); });
+    const m = this.open('wide shop', `<h2>${esc(shop.name)} <small>${esc(npc.name)}</small></h2><p>Your money: <b>${fmtCoins(S.coin)}</b>${npc.discount ? ' · discount active' : ''}${g.acceptance() === 'shunned' && g.exposed() > 0.3 ? ' · <span class="warn">they charge your kind more</span>' : ''}</p>
+      <div class="cols2"><div><h3>Buy</h3>${shop.items.map((id) => { const p = g.buyPrice(id, npc); return `<button class="item" data-buy="${id}" ${S.coin < p ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[id].rarity || 'common']}">${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>
+      <div><h3>Sell</h3>${sellable.map((s) => `<button class="item" data-sell="${s.id}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(g.sellPrice(s.id, npc, null, shop))}</small></button>`).join('') || `<p class="muted">Nothing they want. They buy: ${shop.buys.map((c) => SOC.CATEGORIES[c]).join(', ') || 'nothing'}.</p>`}</div></div>
+      <div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
+    this.bind(m, '[data-buy]', (d) => { const err = g.buy(d.buy, 1, npc, shopId); if (err) this.toast(err); else { this.toast(`Bought ${ITEMS[d.buy].name}.`); this.openShop(npc, shopId); } });
+    this.bind(m, '[data-sell]', (d) => { const err = g.sell(d.sell, 1, npc, shop); if (err) this.toast(err); else this.openShop(npc, shopId); });
+  }
+  openChest(chest, o) {
+    const g = this.g, S = g.S;
+    const m = this.open('small', `<h2>Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}</h2>
+      ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
+      <div class="col">${chest.coin ? `<button class="item" data-coin><b>${fmtCoins(chest.coin)}</b><small>take</small></button>` : ''}${chest.items.map((s, i) => `<button class="item" data-take="${i}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>take</small></button>`).join('') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
+      ${o.mine ? `<h3>Store from your pack</h3><div class="col">${S.inv.filter((s) => ITEMS[s.id]?.type !== 'quest').map((s) => `<button class="item" data-put="${s.id}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>store</small></button>`).join('')}</div>` : ''}
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+    const steal = (val) => { if (o.owned) { CH.addKarma(S.player, -3); CH.addDeed(S.player, 'thefts', 1); g.crime('theft', g.placeAt() || o.owner.place, o.owner, 'stole from their chest', Math.max(20, Math.round(val))); } };
+    this.bind(m, '[data-coin]', () => { S.coin += chest.coin; steal(chest.coin); chest.coin = 0; this.openChest(chest, o); });
+    this.bind(m, '[data-take]', (d) => { const s = chest.items.splice(+d.take, 1)[0]; if (s) { CH.invAdd(S.inv, s.id, s.n); steal(ITEMS[s.id].value * s.n); } this.openChest(chest, o); });
+    this.bind(m, '[data-put]', (d) => { if (CH.invRemove(S.inv, d.put, 1)) { const ex = chest.items.find((x) => x.id === d.put && ITEMS[d.put].stack); if (ex) ex.n++; else chest.items.push({ id: d.put, n: 1 }); } this.openChest(chest, o); });
+  }
+  openCraft(station) {
+    const g = this.g, S = g.S, c = S.player;
+    const list = RECIPES.filter((r) => r.station === station || (station === 'campfire' && r.station === 'kitchen' && r.skill === 'cooking' && r.lvl <= 10));
+    const names = { forge: 'Forge', anvil: 'Anvil', alchemy: 'Alchemy table', kitchen: 'Kitchen', campfire: 'Campfire' };
+    const m = this.open('wide', `<h2>${names[station]}</h2><div class="board">${list.map((r) => {
+      const have = Object.entries(r.in).map(([id, n]) => `<span class="${CH.invCount(S.inv, id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${CH.invCount(S.inv, id)}/${n}</span>`).join(', ');
+      const can = Object.entries(r.in).every(([id, n]) => CH.invCount(S.inv, id) >= n) && (c.skills[r.skill] || 0) >= r.lvl;
+      return `<div class="qcard"><b>${esc(ITEMS[r.out].name)}${r.n > 1 ? ' ×' + r.n : ''}</b><small>${esc(CH.SKILLS[r.skill])} ${r.lvl} (you: ${Math.floor(c.skills[r.skill] || 0)}) · ${r.mins} min</small><p>${have}</p><button class="btn" data-r="${r.id}" ${can ? '' : 'disabled'}>Make</button></div>`;
+    }).join('') || '<p class="muted">Nothing can be made here.</p>'}</div><div class="row"><button class="btn" data-close>Close</button></div>`);
+    this.bind(m, '[data-r]', (d) => { const err = g.craft(d.r, station === 'campfire' ? 'kitchen' : station); if (err) this.toast(err); else this.toast('Made ' + ITEMS[RECIPES.find((x) => x.id === d.r).out].name + '.'); this.openCraft(station); });
+  }
+  openRest(bed) {
+    const g = this.g, S = g.S;
+    if (g.mode !== 'explore') return;
+    const h = hourOf(S.t);
+    const untilMorning = ((h < 6 ? 6 - h : 30 - h));
+    const roll = CH.invCount(S.inv, 'bedroll') > 0;
+    const place = g.placeAt();
+    const canSleep = bed || roll;
+    const m = this.open('small', `<h2>${bed ? 'Bed' : 'Rest'}</h2><p>${fmtDate(S.t)}, ${fmtClock(S.t)}. ${bed ? 'A proper bed: full recovery after 6+ hours of sleep.' : roll ? 'You can sleep in your bedroll. Monsters may find you outside settlements.' : 'Without a bed or bedroll you can only wait and doze; recovery is slow.'}</p>
+      <div class="col">
+        <button class="btn" data-w="1">Wait 1 hour</button><button class="btn" data-w="3">Wait 3 hours</button>
+        ${canSleep ? `<button class="btn primary" data-s="${untilMorning.toFixed(2)}">Sleep until morning (${Math.round(untilMorning)} h)</button><button class="btn" data-s="8">Sleep 8 hours</button>` : ''}
+      </div><div class="row"><button class="btn" data-close>Cancel</button></div>`);
+    const go = (hrs, sleep) => {
+      this.close(true);
+      const ok = g.rest(hrs, sleep, bed ? 'bed' : place ? 'town' : 'outdoors');
+      this.toast(`${ok ? '' : 'Interrupted! '}It is now ${fmtClock(S.t)}, ${fmtDate(S.t)}.`, 4000);
+    };
+    this.bind(m, '[data-w]', (d) => go(+d.w, false));
+    this.bind(m, '[data-s]', (d) => go(+d.s, true));
+  }
+}
+void MONSTERS; void fmtDuration; void isNight; void HOUR; void DAY;

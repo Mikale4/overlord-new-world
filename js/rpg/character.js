@@ -1,0 +1,365 @@
+// Characters: the player, companions, custom guild NPCs. Pure functions over plain objects so the
+// state serialises directly into save files.
+import { CLASSES, ARMOR_RANK } from '../data/classes.js';
+import { RACES } from '../data/races.js';
+import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
+import { ITEMS, WEAPONS } from '../data/items.js';
+import { clamp, uid } from '../core/math.js';
+
+export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+export const SLOTS = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];
+export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
+export const SKILLS = { smithing: 'Smithing', alchemy: 'Alchemy', cooking: 'Cooking', mining: 'Mining', herbalism: 'Herbalism', woodcutting: 'Woodcutting', persuasion: 'Persuasion', stealth: 'Stealth', lockpicking: 'Lockpicking' };
+export const MAX_LEVEL = 100;
+export const ATTR_BASE = 10, ATTR_POINTS = 6, ATTR_MAX_CREATION = 16;
+
+export const mod = (v) => Math.floor((v - 10) / 2);
+export const xpToNext = (L) => Math.round(60 + 40 * Math.pow(L, 1.5));
+
+export function karmaLabel(k) {
+  if (k >= 500) return 'Extremely Good';
+  if (k >= 150) return 'Good';
+  if (k > -150) return 'Neutral';
+  if (k > -500) return 'Evil';
+  return 'Extremely Evil';
+}
+
+export function newCharacter(o) {
+  const race = RACES[o.race] || RACES.human;
+  const attrs = {};
+  for (const a of ATTRS) attrs[a] = (o.attrs?.[a] ?? ATTR_BASE) + (race.attr[a] || 0);
+  const c = {
+    id: o.id || uid('c'), name: o.name || 'Traveller', race: o.race || 'human', sex: o.sex || 'm', look: o.look || {},
+    attrs, grow: Object.fromEntries(ATTRS.map((a) => [a, 0])), classes: {}, xp: 0, pendingLevels: 0, attrPoints: 0,
+    learned: [], deeds: {}, karma: o.karma || 0, equip: Object.fromEntries(SLOTS.map((s) => [s, null])),
+    skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])), hp: 1, mp: 0, sp: 0, isPlayer: !!o.isPlayer,
+    bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
+  };
+  if (race.craft) for (const [k, v] of Object.entries(race.craft)) c.skills[k] = Math.round((v - 1) * 40);
+  if (o.cls) addClassLevel(c, o.cls, true);
+  for (const [s, id] of Object.entries(o.equip || {})) if (id) c.equip[s] = id;
+  restore(c);
+  return c;
+}
+
+export function totalLevel(c) { let n = 0; for (const k in c.classes) n += c.classes[k]; return n; }
+export function jobLevel(c) { let n = 0; for (const k in c.classes) if (!CLASSES[k]?.racial) n += c.classes[k]; return n; }
+export function racialLevel(c) { return totalLevel(c) - jobLevel(c); }
+
+export function effAttrs(c, extra) {
+  const out = {};
+  for (const a of ATTRS) out[a] = c.attrs[a] + Math.floor(c.grow[a] || 0);
+  for (const s of SLOTS) { const it = ITEMS[c.equip[s]]; if (it?.attr) for (const [a, v] of Object.entries(it.attr)) out[a] += v; }
+  for (const id of passives(c)) { const m = ABILITIES[id].mods; if (m) for (const a of ATTRS) if (m[a]) out[a] += m[a]; }
+  if (extra) for (const a of ATTRS) if (extra[a]) out[a] += extra[a];
+  return out;
+}
+
+export function casterLevels(c) {
+  const out = { arcane: 0, divine: 0, nature: 0 };
+  for (const [k, l] of Object.entries(c.classes)) {
+    const cl = CLASSES[k];
+    if (cl?.caster) out[cl.caster] += l * (cl.casterMult || 1);
+  }
+  for (const k in out) out[k] = Math.floor(out[k]);
+  return out;
+}
+const SCHOOL_CASTER = { arcane: 'arcane', necro: 'arcane', divine: 'divine', nature: 'nature' };
+export function maxTier(c, school) {
+  const cl = casterLevels(c)[SCHOOL_CASTER[school] || school] || 0;
+  let t = 0;
+  for (let i = 1; i < SPELL_TIER_CASTER_LEVEL.length; i++) if (cl >= SPELL_TIER_CASTER_LEVEL[i]) t = i;
+  return t;
+}
+export function tierOk(c, id) {
+  const a = ABILITIES[id];
+  if (!a || !a.tier) return true;
+  return maxTier(c, a.school) >= a.tier;
+}
+
+// Every ability the character can use (active and passive).
+export function knownAbilities(c) {
+  const set = new Set(['attack']);
+  for (const [k, l] of Object.entries(c.classes)) {
+    const g = CLASSES[k]?.grants || {};
+    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => set.add(i));
+  }
+  for (const id of c.learned || []) set.add(id);
+  return [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
+}
+export function passives(c) { return knownAbilities(c).filter((id) => ABILITIES[id].kind === 'passive'); }
+export function actives(c) { return knownAbilities(c).filter((id) => ABILITIES[id].kind !== 'passive'); }
+
+function allowedArmor(c) {
+  let r = ARMOR_RANK.cloth;
+  for (const k of Object.keys(c.classes)) { const cl = CLASSES[k]; if (cl?.armor) r = Math.max(r, ARMOR_RANK[cl.armor]); }
+  return r;
+}
+function allowedWeapons(c) {
+  const s = new Set(['simple']);
+  for (const k of Object.keys(c.classes)) {
+    const w = CLASSES[k]?.weapons;
+    if (w === 'martial') { s.add('martial'); }
+    if (w === 'monk') s.add('monk');
+  }
+  if (Object.keys(c.classes).some((k) => CLASSES[k]?.racial && !CLASSES[k]?.caster)) s.add('martial');
+  return s;
+}
+export function weaponOf(c) {
+  const it = ITEMS[c.equip.main];
+  if (it?.type === 'weapon') return it;
+  const monk = (c.classes.monk || 0) + (c.classes.ninja || 0);
+  const lv = monk;
+  return { id: null, name: 'Unarmed', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: [1 + Math.floor(lv * 0.5), 3 + lv], dtype: 'blunt', matk: 0 };
+}
+
+// Full derived stats. ctx: {sun: bool (outdoors in daylight), statusMods}
+export function derived(c, ctx = {}) {
+  const race = RACES[c.race] || RACES.human;
+  const A = effAttrs(c);
+  const L = Math.max(1, totalLevel(c));
+  const pas = passives(c).map((id) => ABILITIES[id].mods || {});
+  const P = (k) => pas.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
+  let bab = 0, hpCls = 0, mpCls = 0, spCls = 0;
+  for (const [k, l] of Object.entries(c.classes)) {
+    const cl = CLASSES[k]; if (!cl) continue;
+    bab += (cl.bab ?? 0.4) * l; hpCls += (cl.hp || 6) * l; mpCls += (cl.mp || 0) * l; spCls += (cl.sp ?? 1) * l;
+  }
+  const items = SLOTS.map((s) => ITEMS[c.equip[s]]).filter(Boolean);
+  const sum = (k) => items.reduce((s, it) => s + (typeof it[k] === 'number' ? it[k] : 0), 0);
+  const cast = casterLevels(c);
+  const anyCaster = cast.arcane + cast.divine + cast.nature > 0 || mpCls > 0;
+  const castMod = Math.max(mod(A.int), mod(A.wis));
+  const w = weaponOf(c);
+  const W = w.weapon;
+  const finesse = W.finesse || W.unarmed;
+  const statMod = W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+
+  // Armour proficiency
+  const allowed = allowedArmor(c);
+  let worn = ARMOR_RANK.cloth;
+  for (const it of items) if (it.wc) worn = Math.max(worn, ARMOR_RANK[it.wc]);
+  const over = Math.max(0, worn - allowed);
+  const trained = P('armorPenalty') < 0 ? 0.5 : 1;
+  const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
+  const prof = allowedWeapons(c).has(W.cls) || W.unarmed;
+  const bodyItem = ITEMS[c.equip.body];
+  const unarmored = !bodyItem || bodyItem.wc === 'cloth';
+
+  let maxHp = Math.round(((12 + A.con) + hpCls + mod(A.con) * L) * (1 + sum('hpPct') + P('hpPct')));
+  const maxMp = Math.round(mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp'));
+  const maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
+  let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25 + (unarmored && P('unarmoredDef') ? Math.max(0, mod(A.wis)) + L * 0.3 : 0);
+  const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
+  let acc = 75 + mod(A.dex) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
+  const eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
+  const atkFlat = statMod + bab * 0.5;
+  let atkPct = P('atkPct');
+  const matk = 2 + Math.max(mod(A.int), mod(A.wis) * 0.8) * 1.5 + (cast.arcane + cast.nature) * 0.8 + sum('matk');
+  const heal = 2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal');
+  const crit = 5 + (W.crit || 0) + Math.max(0, mod(A.dex)) * 0.5 + sum('crit') + P('crit');
+  const critMult = (W.critMult || 1.5) + (race.critDmg || 0);
+  const move = 4 + (race.move || 0) + (unarmored ? P('move') : 0) - (over >= 2 ? 1 : 0);
+  const speed = 10 + mod(A.dex) * 1.5 + L * 0.3;
+  const resist = { ...(race.resist || {}) };
+  for (const m of pas) if (m.resist) for (const [k, v] of Object.entries(m.resist)) resist[k] = (resist[k] ?? 1) * v;
+  for (const it of items) if (it.resist) for (const [k, v] of Object.entries(it.resist)) resist[k] = v;
+  const immune = new Set(race.immune || []);
+  for (const m of pas) if (m.immune) m.immune.forEach((x) => immune.add(x));
+  if (resist.mental === 0) { immune.add('charm'); immune.add('fear'); immune.add('sleep'); }
+  // Vampires are weakened in sunlight unless hooded.
+  let sunWeak = false;
+  if (race.sunWeak && ctx.sun) {
+    const head = ITEMS[c.equip.head];
+    if (!(head && (head.disguise || 0) > 0)) { sunWeak = true; atkPct -= 0.15; def *= 0.85; }
+  }
+  if (c.injured > 0) { maxHp = Math.round(maxHp * 0.8); acc -= 5; }
+  return {
+    L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
+    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range: W.range || 1, minRange: W.minRange || 0, ranged: !!W.ranged,
+    atkFlat, atkPct, matk, heal, resist, immune: [...immune], prof, armorOver: over, spellFail: over * 0.15, worn, allowed,
+    regen: (race.regen || 0) + P('regen'), drain: race.drain || 0, counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'),
+    nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
+    castFail: over * 0.15, cast,
+  };
+}
+
+export function restore(c) { const d = derived(c); c.hp = d.maxHp; c.mp = d.maxMp; c.sp = d.maxSp; }
+export function clampVitals(c) { const d = derived(c); c.hp = Math.min(c.hp, d.maxHp); c.mp = Math.min(c.mp, d.maxMp); c.sp = Math.min(c.sp, d.maxSp); }
+
+// ---------------------------------------------------------------------------------------------
+// Experience and levels
+export function gainXP(c, n) {
+  const race = RACES[c.race];
+  n = Math.round(n * (race?.xpMult || 1));
+  c.xp += n;
+  let gained = 0;
+  while (totalLevel(c) + c.pendingLevels < MAX_LEVEL && c.xp >= xpToNext(totalLevel(c) + c.pendingLevels)) {
+    c.xp -= xpToNext(totalLevel(c) + c.pendingLevels);
+    c.pendingLevels++; gained++;
+  }
+  return { xp: n, levels: gained };
+}
+
+// Requirement checks. ctx: {flags: {}, hasItem(id)}
+export function checkReq(c, r, ctx = {}) {
+  if (r.cls) return { ok: (c.classes[r.cls] || 0) >= r.lvl, text: `${CLASSES[r.cls]?.name || r.cls} level ${r.lvl}`, have: c.classes[r.cls] || 0 };
+  if (r.level) return { ok: totalLevel(c) >= r.level, text: `Character level ${r.level}`, have: totalLevel(c) };
+  if (r.attr) return { ok: effAttrs(c)[r.attr] >= r.n, text: `${ATTR_NAMES[r.attr]} ${r.n}`, have: effAttrs(c)[r.attr] };
+  if (r.karmaMin != null) return { ok: c.karma >= r.karmaMin, text: `Karma ${r.karmaMin} or higher (${karmaLabel(r.karmaMin)})`, have: c.karma };
+  if (r.karmaMax != null) return { ok: c.karma <= r.karmaMax, text: `Karma ${r.karmaMax} or lower`, have: c.karma };
+  if (r.deed) return { ok: (c.deeds[r.deed] || 0) >= r.n, text: r.text, have: c.deeds[r.deed] || 0, need: r.n };
+  if (r.race) return { ok: r.race.includes(c.race), text: `Race: ${r.race.map((x) => RACES[x]?.name).join(' or ')}` };
+  if (r.flag) return { ok: !!ctx.flags?.[r.flag], text: r.text };
+  if (r.item) return { ok: !!ctx.hasItem?.(r.item), text: r.text || `Possess ${ITEMS[r.item]?.name}` };
+  if (r.equipTag) {
+    const body = ITEMS[c.equip.body];
+    return { ok: !!body && body.wc === r.equipTag, text: r.text };
+  }
+  if (r.anyOf) { const ok = r.anyOf.some((x) => checkReq(c, x, ctx).ok); return { ok, text: r.text }; }
+  return { ok: true, text: '?' };
+}
+
+export function classStatus(c, id, ctx = {}) {
+  const cl = CLASSES[id];
+  const cur = c.classes[id] || 0;
+  if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
+  if (cur > 0) return { id, ok: true, reqs: [], cur };
+  if (cl.tier === 'base') return { id, ok: true, reqs: [], cur };
+  const reqs = (cl.req || []).map((r) => checkReq(c, r, ctx));
+  return { id, ok: reqs.every((r) => r.ok), reqs, cur };
+}
+
+// Classes worth showing on the level-up screen: available ones plus locked ones whose path has begun.
+export function levelChoices(c, ctx = {}) {
+  const out = [];
+  for (const id of Object.keys(CLASSES)) {
+    const cl = CLASSES[id];
+    const st = classStatus(c, id, ctx);
+    if (cl.racial) {
+      const raceReq = (cl.req || []).find((r) => r.race);
+      const chain = (cl.req || []).find((r) => r.cls);
+      const relevant = raceReq ? raceReq.race.includes(c.race) : chain && (c.classes[chain.cls] || 0) > 0;
+      if (!relevant && !st.cur) continue;
+    } else if (cl.tier === 'world' && !st.ok) continue;
+    else if (cl.tier !== 'base' && !st.ok && !st.cur) {
+      const partly = st.reqs.some((r) => r.ok && (r.text || '').match(/level/i));
+      if (!partly && !(cl.req || []).some((r) => r.cls && c.classes[r.cls])) { out.push({ ...st, hidden: true }); continue; }
+    }
+    out.push(st);
+  }
+  return out;
+}
+
+export function addClassLevel(c, id, initial = false) {
+  const cl = CLASSES[id];
+  if (!cl) return false;
+  if (!initial) { if (c.pendingLevels <= 0) return false; c.pendingLevels--; }
+  const before = derived(c);
+  c.classes[id] = (c.classes[id] || 0) + 1;
+  for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
+  const L = totalLevel(c);
+  if (!initial && L % 4 === 0) c.attrPoints++;
+  const after = derived(c);
+  c.hp += after.maxHp - before.maxHp; c.mp += after.maxMp - before.maxMp; c.sp += after.maxSp - before.maxSp;
+  clampVitals(c);
+  const newAbilities = (cl.grants?.[c.classes[id]] || []).filter((x) => tierOk(c, x));
+  return { newAbilities, level: c.classes[id] };
+}
+
+export function spendAttr(c, a) {
+  if (c.attrPoints <= 0 || !ATTRS.includes(a)) return false;
+  c.attrPoints--; c.attrs[a]++;
+  return true;
+}
+
+export function addDeed(c, k, n = 1) { c.deeds[k] = (c.deeds[k] || 0) + n; }
+export function addKarma(c, n) { c.karma = clamp(c.karma + n, -1000, 1000); }
+export function raiseSkill(c, k, amt = 1) {
+  const cur = c.skills[k] || 0;
+  const gain = amt * Math.max(0.15, 1 - cur / 110);
+  c.skills[k] = Math.min(100, cur + gain);
+  return Math.floor(c.skills[k]) > Math.floor(cur);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Inventory: [{id, n}]
+export function invCount(inv, id) { let n = 0; for (const s of inv) if (s.id === id) n += s.n; return n; }
+export function invAdd(inv, id, n = 1) {
+  const it = ITEMS[id];
+  if (!it || n <= 0) return;
+  if (it.stack) { const s = inv.find((x) => x.id === id); if (s) { s.n += n; return; } inv.push({ id, n }); return; }
+  for (let i = 0; i < n; i++) inv.push({ id, n: 1 });
+}
+export function invRemove(inv, id, n = 1) {
+  for (let i = inv.length - 1; i >= 0 && n > 0; i--) {
+    if (inv[i].id !== id) continue;
+    const take = Math.min(n, inv[i].n);
+    inv[i].n -= take; n -= take;
+    if (inv[i].n <= 0) inv.splice(i, 1);
+  }
+  return n === 0;
+}
+export function invWeight(inv) { return inv.reduce((s, x) => s + (ITEMS[x.id]?.weight || 0) * x.n, 0); }
+
+export function slotFor(it, c) {
+  if (!it) return null;
+  if (it.type === 'weapon') return 'main';
+  if (it.type === 'shield') return 'off';
+  if (it.type === 'armor') return 'body';
+  if (it.type === 'acc') return c && c.equip.acc1 && !c.equip.acc2 ? 'acc2' : 'acc1';
+  return it.slot || null;
+}
+// Why an item can't be equipped (or null).
+export function equipProblem(c, id) {
+  const it = ITEMS[id];
+  if (!it) return 'Unknown item';
+  if (!slotFor(it, c)) return 'Not equipment';
+  if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
+  if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
+  return null;
+}
+// Soft problems: equipping is allowed but penalised.
+export function equipWarnings(c, id) {
+  const it = ITEMS[id];
+  const out = [];
+  if (it?.type === 'weapon' && !allowedWeapons(c).has(it.weapon.cls)) out.push('Not proficient: -15 accuracy');
+  if (it?.wc && ARMOR_RANK[it.wc] > allowedArmor(c)) out.push(`Untrained in ${it.wc} armour: accuracy, evasion and spellcasting suffer`);
+  return out;
+}
+export function equipItem(c, inv, id, slot) {
+  const it = ITEMS[id];
+  const prob = equipProblem(c, id);
+  if (prob) return prob;
+  slot = slot || slotFor(it, c);
+  if (!invRemove(inv, id, 1)) return 'Not in inventory';
+  if (c.equip[slot]) invAdd(inv, c.equip[slot], 1);
+  c.equip[slot] = id;
+  if (it.weapon?.two && c.equip.off) { invAdd(inv, c.equip.off, 1); c.equip.off = null; }
+  clampVitals(c);
+  return null;
+}
+export function unequip(c, inv, slot) {
+  if (!c.equip[slot]) return;
+  invAdd(inv, c.equip[slot], 1);
+  c.equip[slot] = null;
+  clampVitals(c);
+}
+
+// How well a character hides what they are. 0 = obvious, 1 = perfect.
+export function disguiseLevel(c) {
+  const race = RACES[c.race];
+  if (race.acceptance === 'accepted') return 1;
+  let d = 0;
+  for (const s of ['head', 'body', 'cloak']) d = Math.max(d, ITEMS[c.equip[s]]?.disguise || 0);
+  if (c.equip.cloak && d > 0) d = Math.min(0.95, d + 0.1);
+  if (ITEMS[c.equip.body]?.wc === 'heavy' && ITEMS[c.equip.head]?.disguise) d = Math.min(0.95, d + 0.15);
+  if (['lizardman', 'orc'].includes(c.race)) d *= 0.7; // body shape gives you away
+  return d;
+}
+
+// Short build summary like "Fighter 3 / Mage 2".
+export function buildLabel(c) {
+  return Object.entries(c.classes).sort((a, b) => b[1] - a[1]).map(([k, l]) => `${CLASSES[k]?.name || k} ${l}`).join(' / ') || 'No class';
+}

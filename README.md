@@ -100,33 +100,79 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the Sorcerer Kingdom, after which they are tolerated.
 - Found your own guild (needs level 10, a property, Iron rank or 5 quest deeds, 200c), then create custom guild NPCs
   Nazarick-style from a level budget that grows with your level: race, class, level, karma, personality, backstory.
-  They live at your base and can join your party.
+- **Making NPCs of your own:** every race and class has its own costly way to make followers (necromancers raise the
+  dead, vampires make thralls, dwarves and automatons build golems, mages grow homunculi, rangers and druids tame
+  beasts, summoners bind demons, clerics bind angels, insectoids lay broods, veterans train apprentices…). Followers
+  are not only fighters: guards, labourers, farmers, hunters, smiths, alchemists, cooks, healers, researchers,
+  merchants, couriers, scouts, spies, mounts and familiars each do a real job that shows up in your stores, coin or news.
+- **Companions** follow, wait where you leave them or go home on your order; romance (courting, lovers, engagement,
+  marriage) with NPCs and companions who like you enough.
 - **Tactical combat:** turn-based squad battles on a grid cut from the real terrain under you (height, water, line of
   sight), with initiative, movement, attacks of all your classes' skills and spells, statuses, resistances, flanking,
-  fleeing, and an auto-battle option. Enemies use the same rules. Losing to monsters kills you (load a save); losing to
-  people usually means being robbed and left alive.
+  fleeing, and an auto-battle option. Each class and monster family has its own battle traits (a fighter holds the
+  line and punishes anyone who walks past, a thief starts hidden and strikes from behind, a cleric's overhealing
+  becomes a protective ward…),
+  shown in character creation, on the sheet and in battle. Enemies use the same rules. Losing to monsters kills you
+  (load a save); losing to people usually means being robbed and left alive.
 - Save, load and autosave (at the start, once per in-game day, and when the tab is hidden or closed).
+
+**Careers**
+- **Noble path:** be knighted for valour or buy a title (Knight → Baron → Viscount → Count), receive fiefs, set taxes
+  and watch your people's mood, answer the war levy (send men, pay scutage or go in person), and choose a side when
+  E-Rantel is ceded to the Sorcerer King.
+- **Trade:** a merchant licence, shops you own and stock (they sell while you are away, and you empty the till),
+  wagons and hired guards for caravans between towns, with prices that move with supply, demand and the war.
+- **War service:** enlist with the Royal Army, or sign a mercenary contract with the Empire before the Katze Plains
+  war; report for duty, take orders and fight the battles you are sent to. Rank and pay grow with merit; stop
+  reporting for two weeks and you are a deserter.
+
+**The Great Tomb of Nazarick**
+- Ask the maid who warns you off for an audience instead of dying; a few days later you are summoned to the throne
+  room and choose: serve the Tomb, trade with it, refuse, or defy it.
+- **Serving:** Lupusregina in Carne gives orders (watch a town, bring goods, deliver sealed letters, and later remove
+  people who saw too much). Favour raises your rank from Curiosity to Honoured Servant, each with a perk (a shadow
+  demon that guards you in battle, the Tomb's stock, a ring from the Sorcerer King). Three failed orders and you are
+  discarded; trying to leave once you know too much is betrayal.
+- **Trading:** sell what this week's requisitions ask for at a premium; the Tomb's stock opens up as trust grows.
+- **Opposing:** Father Anselm in E-Rantel connects you with those who work against the Tomb (scouting it at night,
+  carrying word abroad, breaking undead patrols). The Tomb's attention builds as "heat" and it sends shadow demons
+  to hunt you; going abroad lets it cool.
+
+**Beyond the map**
+- Walk to where a road leaves the map (west to the Royal Capital, east to Arwintar and the Council State, south to
+  the Holy City of the Theocracy) or into the mountain tunnels to the dwarves, and travel on. Choose coach or foot,
+  pay fares and rations, risk an ambush on the way; the journey takes real in-game days.
+- Each city has its own market (cheap local goods, high prices for what it lacks), an inn, rumours that follow the
+  timeline, and a speciality: the Imperial Arena's five-bout ladder, the Royal Capital's court and black market, the
+  Holy City's temple, the Council State's council, the quagoa in the dwarven tunnels. Some lands close their borders
+  or refuse non-humans.
+
+**Guild base**
+- Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
+  at the base), infirmary, training yard (idle members gain experience), contract office (idle members earn coin and
+  guild reputation) and vault (your chest cannot be robbed; the treasury earns interest). Rooms cost upkeep every day
+  and stand empty if you cannot pay.
+
+**Sound and look**
+- All sound is synthesised in the browser (no audio files): interface and combat effects, footsteps, ambience that
+  follows weather, place and time of day, and generative music whose mood follows what you are doing.
+- Filmic tone mapping, sun-tinted haze, water with reflections and sun glints, and a soft vignette ("Film look" in
+  Settings turns these off). Notices dock inside open windows; the HUD shows your title, and the quest due soonest.
 
 ## Not finished yet
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Noble path:** no titles, land grants or court politics for the player.
-- **Merchant path:** buying and selling with moving prices works; caravans, merchant licences, owning a shop and
-  trade contracts do not exist.
-- **Mercenary work for the player:** you can hire mercenaries but cannot sign on with an army; the wars resolve
-  through the simulation and scenes, not as battles you enlist in.
-- **Nazarick as ally, employer or trade partner:** Nazarick acts independently and remembers you (reputation, the Carne
-  meeting, the Nazarick warning), but there is no path yet to serve, trade with or openly fight Nazarick beyond those
-  scenes.
-- **Off-map nations** (Empire, Theocracy, Argland, Draconic Kingdom) are simulated abstractly — they affect news, prices
-  and the timeline but you cannot travel there; the map is the E-Rantel frontier.
-- **Guild base:** guild NPCs stay at your house; no base building, NPC jobs (guards, shopkeepers) or rivalry with
-  other guilds.
-- **Companions:** no "wait here" command; only a tactics toggle and dismiss.
-- **Romance, marriage and children:** not implemented.
-- **Audio:** none.
-- **Camera indoors** is cramped in small rooms (it pulls in close and can look grey against walls).
+- **Shops and guild rooms are not physical buildings.** You run your shops from the Career menu and build guild rooms
+  from the Guild menu; nothing new appears in the voxel world when you do.
+- **Caravans travel off-screen.** You load wagons and hire guards, but you cannot ride along with your own caravan.
+- **Foreign cities are menu screens**, not explorable maps. Ambushes on the way are fought at the edge of the map
+  where the road leaves it, and arena bouts are fought there too.
+- **Wars stay squad-sized.** Army service gives you battles of a handful of units each; the war itself is still
+  resolved by the simulation and the timeline.
+- **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
+  audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
+- **No rival guilds**, and no children after marriage.
 - Content depth: dialogue is mostly built from systems (roles, memory, news, quests) rather than hand-written lines
   for every NPC; only the canon characters have their own greetings.
 - Balance is rough. A level 1 character should not expect to beat the knights raiding the villages.
@@ -137,10 +183,12 @@ These are honestly missing or only partial. None of them has a button pretending
 index.html, css/game.css
 js/main.js               entry point
 js/world/                terrain generation, structures, chunked voxel storage, meshing
-js/render/               three.js renderer (sky, light, weather), voxel character models
+js/render/               three.js renderer (sky, light, weather, tone mapping), voxel character models, effects
+js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view
-js/rpg/                  characters, levelling and prerequisites, the combat engine
+js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
+                         careers, NPC creation, Nazarick relations, travel abroad, the guild base
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
                          nations/markets/factions/rumours/teams, quests
 js/data/                 races, classes, abilities, items, monsters, blocks

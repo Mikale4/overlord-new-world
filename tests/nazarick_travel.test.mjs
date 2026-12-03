@@ -10,6 +10,7 @@ import { REGIONS } from '../js/data/regions.js';
 import { PLACES } from '../js/world/geo.js';
 import { newCharacter, addClassLevel, gainXP, invAdd, invCount, totalLevel } from '../js/rpg/character.js';
 import { initFactions, initMarkets } from '../js/sim/society.js';
+import * as Q from '../js/sim/quests.js';
 
 const DAY = 86400;
 function state(lvl = 1, o = {}) {
@@ -52,6 +53,12 @@ test('nazarick: orders, favour, ranks, gifts, failure and leaving', () => {
     if (q.kind === 'watch') assert.ok(PLACES[q.target.place] || q.target.place === 'katze');
   }
   assert.deepEqual([...kinds].sort(), ['bring', 'deliver', 'watch'], 'a Curiosity is not yet sent to kill');
+  // a watch order is ready to report once the hours are done, and says so
+  const ctx = { count: () => 0, npcName: (id) => id };
+  let w; for (let d = 0; !w; d++) { const q = NZ.orderFor(S, S.t + d * DAY, 8); if (q.kind === 'watch') w = q; }
+  assert.ok(!Q.questReady(w, ctx) && /0\/3 hours/.test(Q.questProgressText(w, ctx)));
+  w.progress = w.target.n;
+  assert.ok(Q.questReady(w, ctx) && /report to lupusregina/.test(Q.questProgressText(w, ctx)));
   const up = NZ.addFavor(S, 100);
   assert.deepEqual(up, [1, 2]);
   assert.equal(NZ.rankName(S), 'Agent');

@@ -16,7 +16,7 @@ void main(){
 const TERRAIN_FS = `
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform vec3 uTorch; uniform vec3 uFogCol;
 uniform float uFogNear; uniform float uFogFar; uniform float uOpacity; uniform vec4 uPlayer; uniform vec3 uPlayerCol; uniform float uTime;
-uniform vec4 uCutBox; uniform float uCutY;
+uniform vec4 uCutBox; uniform float uCutY; uniform vec3 uHaze; uniform float uGrade;
 varying vec3 vCol; varying vec2 vLit; varying vec3 vN; varying float vDepth; varying vec3 vW;
 void main(){
   // Dollhouse cutaway: inside a building, everything of it above head height is not drawn.
@@ -29,11 +29,28 @@ void main(){
   float pd = distance(vW, uPlayer.xyz);
   if (uPlayer.w > 0.0) light += uPlayerCol * pow(max(0.0, 1.0 - pd / uPlayer.w), 1.5);
   vec3 c = vCol * light;
+  vec3 vd = normalize(vW - cameraPosition);
+  float alpha = uOpacity;
   #ifdef WATER
   c += vec3(0.02, 0.04, 0.06) * (0.5 + 0.5 * sin(vW.x * 0.7 + uTime * 1.3) * sin(vW.z * 0.6 + uTime));
+  if (n.y > 0.5) { // the surface: sky reflected at grazing angles, and the sun glinting on small waves
+    vec3 wn = normalize(vec3(sin(vW.x * 1.3 + uTime * 1.1) * 0.05 + sin(vW.z * 0.8 - uTime * 0.7) * 0.04, 1.0, cos(vW.z * 1.2 + uTime * 0.9) * 0.05 + cos(vW.x * 0.6 + uTime * 0.6) * 0.03));
+    float fres = pow(1.0 - max(dot(-vd, wn), 0.0), 4.0);
+    c = mix(c, uFogCol * 0.95, fres * 0.6 * s);
+    float spec = pow(max(dot(reflect(vd, wn), uSunDir), 0.0), 90.0) * s2;
+    c += uSunCol * spec * 2.2;
+    alpha = min(1.0, uOpacity + fres * 0.2 + spec * 0.5);
+  }
   #endif
+  // gentle grade: a touch more contrast and saturation in the mid-tones
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(lum), c, 1.0 - 0.06 * uGrade);
+  // aerial perspective: distance haze takes on the sun's colour when you look toward it
+  float sunward = pow(max(dot(vd, uSunDir), 0.0), 5.0);
+  vec3 fogc = mix(uFogCol, uHaze, sunward * 0.55 * uGrade);
   float f = smoothstep(uFogNear, uFogFar, vDepth);
-  gl_FragColor = vec4(mix(c, uFogCol, f), uOpacity);
+  gl_FragColor = vec4(mix(c, fogc, f), alpha);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`;
@@ -53,6 +70,7 @@ void main(){
   if (d.y < 0.0) c = mix(c, uHor * 0.6, clamp(-d.y * 4.0, 0.0, 1.0));
   c = mix(c, uFogCol, uMist);
   gl_FragColor = vec4(c, 1.0);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
@@ -71,6 +89,7 @@ export class Renderer {
       uTorch: { value: new THREE.Color(1, 0.7, 0.4) }, uFogCol: { value: new THREE.Color(0.6, 0.7, 0.8) }, uFogNear: { value: 50 }, uFogFar: { value: 160 },
       uPlayer: { value: new THREE.Vector4(0, 0, 0, 0) }, uPlayerCol: { value: new THREE.Color(0.9, 0.65, 0.35) }, uTime: { value: 0 },
       uCutBox: { value: new THREE.Vector4(0, 0, 0, 0) }, uCutY: { value: 9999 },
+      uHaze: { value: new THREE.Color(1, 0.8, 0.6) }, uGrade: { value: 1 },
     };
     const mk = (opacity, extra = {}) => new THREE.ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...this.U, uOpacity: { value: opacity } }, ...extra });
     this.matOpaque = mk(1);
@@ -89,6 +108,7 @@ export class Renderer {
     this.buildClouds();
     this.buildRain();
     this.flash = 0;
+    this.applyLook();
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -97,6 +117,15 @@ export class Renderer {
     this.gl.setSize(w, h, false);
     this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px';
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+  // The film look: filmic tone mapping and a light grade (Settings can turn it off).
+  applyLook() {
+    const on = this.settings.filmLook !== false;
+    this.gl.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    this.gl.toneMappingExposure = on ? 1.12 : 1;
+    if (this.U) this.U.uGrade.value = on ? 1 : 0;
+    for (const m of [this.matOpaque, this.matTrans, this.matCross, this.sky?.material]) if (m) m.needsUpdate = true;
+    document.body.classList.toggle('film', on);
   }
   setPixelRatio(r) { this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, r)); this.resize(); }
 
@@ -165,6 +194,7 @@ export class Renderer {
     const fogCol = hor.clone().lerp(mistCol, mist);
     if (this.flash > 0) { top.lerp(new THREE.Color(0.9, 0.9, 1), this.flash * 0.6); }
     this.U.uFogCol.value.copy(fogCol);
+    this.U.uHaze.value.copy(fogCol).lerp(new THREE.Color(1.0, 0.78, 0.5), clamp(day * (1 - cloud) * 0.5 + dusk * 0.8, 0, 1)).lerp(mistCol, mist * 0.6);
     this.skyU.uTop.value.copy(top); this.skyU.uHor.value.copy(hor);
     this.skyU.uSunCol.value.setRGB(1, 0.85, 0.6).multiplyScalar(day * (1 - cloud * 0.8) + dusk * 0.5);
     this.skyU.uNight.value = (1 - day) * (1 - cloud);
@@ -174,8 +204,9 @@ export class Renderer {
     this.U.uFogFar.value = far; this.U.uFogNear.value = far * (mist > 0.3 ? 0.05 : 0.45);
     this.scene.fog.color.copy(fogCol); this.scene.fog.near = this.U.uFogNear.value; this.scene.fog.far = far;
     this.sun.position.copy(lightDir).multiplyScalar(60);
-    this.sun.color.copy(sunCol); this.sun.intensity = 1.5;
-    this.hemi.color.copy(amb).multiplyScalar(1.4); this.hemi.groundColor.copy(amb).multiplyScalar(0.55); this.hemi.intensity = 1.2;
+    const gain = this.settings.filmLook !== false ? 1.3 : 1; // tone mapping darkens the lit models; give them back their light
+    this.sun.color.copy(sunCol); this.sun.intensity = 1.5 * gain;
+    this.hemi.color.copy(amb).multiplyScalar(1.4); this.hemi.groundColor.copy(amb).multiplyScalar(0.55); this.hemi.intensity = 1.2 * gain;
     this.cloudMat.color.copy(new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.55, 0.57, 0.6), cloud)).multiplyScalar(0.25 + 0.75 * day + dusk * 0.2);
     this.clouds.visible = cloud > 0.05 || true;
     this.cloudMat.opacity = 0.45 + cloud * 0.5;

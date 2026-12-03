@@ -56,25 +56,40 @@ export class UI {
   modalOpen() { return !!this.modal || !!this.screen; }
   toast(text, ms = 3200) {
     const t = el('div', 'toast', esc(text));
-    this.toasts.appendChild(t);
-    while (this.toasts.children.length > 4) this.toasts.firstChild.remove();
+    const host = this.toastHost();
+    host.appendChild(t);
+    while (host.children.length > 4) host.firstChild.remove();
     this.g.sfx('toast');
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
   }
+  // Notices sit inside an open window (under its tabs) instead of on top of it, and clear the battle's turn bar.
+  toastHost() {
+    const m = this.modal;
+    this.toasts.classList.toggle('inbattle', this.g.mode === 'battle');
+    if (!m || m.classList.contains('dlg')) return this.toasts;
+    let h = m.querySelector(':scope > .mtoasts');
+    if (!h) { const tabs = m.querySelector(':scope > .tabs'); h = el('div', tabs ? 'mtoasts' : 'mtoasts top'); if (tabs) tabs.after(h); else m.prepend(h); }
+    return h;
+  }
+  liveToasts() { return this.modal ? [...this.modal.querySelectorAll(':scope > .mtoasts > .toast:not(.out)')] : []; }
   error(e) { if (!this.lastErr || performance.now() - this.lastErr > 4000) { this.lastErr = performance.now(); this.g.sfx('error'); this.toast('Error: ' + (e?.message || e), 6000); } }
   open(cls, html, o = {}) {
     this.g.sfx(this.modal ? 'page' : 'open');
+    const fresh = !this.modal, live = fresh ? [...this.toasts.querySelectorAll(':scope > .toast:not(.out)')] : this.liveToasts();
     this.close(true);
-    const m = el('div', 'modal ' + cls);
+    const m = el('div', 'modal ' + cls + (fresh ? ' fresh' : ''));
     m.innerHTML = html;
     this.root.appendChild(m);
     this.modal = m; this.onClose = o.onClose;
+    this.promptEl.classList.add('hidden');
+    if (live.length) { const h = this.toastHost(); for (const t of live) h.appendChild(t); }
     this.g.input.clearMove();
     m.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => this.close());
     return m;
   }
   close(silent) {
     if (!this.modal) return;
+    for (const t of this.liveToasts()) this.toasts.appendChild(t);
     this.modal.remove(); this.modal = null;
     const f = this.onClose; this.onClose = null;
     if (!silent) this.g.sfx('close');
@@ -262,9 +277,13 @@ export class UI {
     const h = hourOf(S.t);
     const party = S.party.map((id) => S.companions[id]).filter(Boolean);
     const bounty = Object.entries(S.bounty).filter(([, v]) => v > 0);
+    const qctx = g.questCtx();
+    const topClass = Object.entries(c.classes).filter(([k]) => !CLASSES[k]?.racial).sort((a, b) => b[1] - a[1])[0]?.[0];
+    // the quest due soonest is the one shown under the clock
+    const quest = S.quests.filter((q) => q.state === 'active').sort((a, b) => (a.deadline || 1e15) - (b.deadline || 1e15))[0];
     this.hud.innerHTML = `
       <div class="hud-l">
-        <div class="pname">${esc(c.name)} <small>Lv ${CH.totalLevel(c)} ${esc(RACES[c.race].name)}</small></div>
+        <div class="pname">${esc(CAR.styledName(S))}<small>Level ${CH.totalLevel(c)} ${esc(RACES[c.race].name)} ${esc(CLASSES[topClass]?.name || '')}</small></div>
         <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
         ${d.maxMp ? `<div class="bar mp"><i style="width:${pct(c.mp, d.maxMp)}"></i><span>${Math.round(c.mp)}/${d.maxMp}</span></div>` : ''}
         <div class="bar sp"><i style="width:${pct(c.sp, d.maxSp)}"></i><span>${Math.round(c.sp)}/${d.maxSp}</span></div>
@@ -279,6 +298,7 @@ export class UI {
         <div class="date">${fmtDate(S.t)}</div>
         <div class="wx">${esc(w.label)}${S.lantern ? ' · Lantern' : ''}</div>
         <div class="reg">${esc(this.regionName || '')}</div>
+        ${quest ? `<div class="hquest"><b>${esc(quest.title)}</b><span>${esc(Q.questProgressText(quest, qctx))}${Q.questReady(quest, qctx) ? ' — ready' : ''}</span></div>` : ''}
       </div>
       ${g.input.touch ? '' : '<button class="hudbtn" data-menu>Menu (Tab)</button>'}`;
     const mb = this.hud.querySelector('[data-menu]'); if (mb) mb.onclick = () => this.openMenu();
@@ -392,6 +412,7 @@ export class UI {
       <label>Time flow <select id="ts">${[10, 20, 30].map((v) => `<option ${s.timeScale === v ? 'selected' : ''} value="${v}">${v}× (a day lasts ${Math.round(1440 / v)} real minutes)</option>`).join('')}</select></label>
       <label>Camera sensitivity <input id="sens" type="range" min="0.4" max="2" step="0.1" value="${s.sens}"></label>
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
+      <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
@@ -400,7 +421,7 @@ export class UI {
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
     m.querySelector('[data-apply]').onclick = () => {
       s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
-      s.invertY = $('#inv', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked;
+      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');

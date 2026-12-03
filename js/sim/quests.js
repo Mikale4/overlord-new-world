@@ -93,6 +93,9 @@ export function questProgressText(q, ctx) {
   if (q.kind === 'deliver') return `Deliver to ${ctx.npcName(T.npc)}`;
   if (q.kind === 'clear') return q.progress ? 'Cleared — report to the guild' : `Clear the ${LOCATIONS[T.loc]?.name}`;
   if (q.kind === 'collect') return q.progress ? 'Collected — return to the innkeeper' : `Collect ${T.coin}c from ${ctx.npcName(T.npc)}`;
+  if (q.kind === 'watch') return q.progress >= T.n ? `Watched — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} hours watched`;
+  if (q.kind === 'scout') return q.progress >= T.n ? `Seen enough — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} night hours watching the tomb`;
+  if (q.kind === 'abroad') return `Carry ${ITEMS[T.item]?.name || 'it'} abroad`;
   return '';
 }
 export function questReady(q, ctx) {
@@ -101,6 +104,7 @@ export function questReady(q, ctx) {
   if (q.kind === 'kill') return q.progress >= T.n;
   if (q.kind === 'clear') return q.progress > 0;
   if (q.kind === 'collect') return q.progress > 0;
+  if (q.kind === 'watch' || q.kind === 'scout') return q.progress >= T.n;
   return false;
 }
 export function onKillForQuests(S, mid) {

@@ -13,8 +13,9 @@ import { PLACES } from '../world/geo.js';
 import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
+import * as TR from '../rpg/travel.js';
 
-const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25 };
+const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30 };
 export const PROPERTIES = {
   er_forsale_a: { name: 'Two-storey townhouse, west E-Rantel', price: 6000, place: 'erantel' },
   er_forsale_b: { name: 'Small house, outer ward of E-Rantel', price: 3200, place: 'erantel' },
@@ -53,6 +54,7 @@ function greeting(g, n) {
   if (att === 'warm' || att === 'devoted') return `"${name}! Good to see you."`;
   if (att === 'friendly') return `"Ah, ${n.met ? name : 'hello there'}. What can I do for you?"`;
   const tod = h < 11 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening';
+  if (n.city) return cityGreeting(n, tod);
   const lines = {
     guard: `"${tod}. Keep out of trouble."`, captain: '"Make it quick. I\'ve a city to keep."', innkeeper: '"Room, drink, or trouble? I only sell the first two."',
     shopkeeper: '"Welcome! Have a look around."', smith: '"Mind the forge. What\'re you after?"', farmer: `"${tod}. Not from around here, are you?"`,
@@ -90,7 +92,7 @@ function about(g, n) {
   const ri = ROLE_INFO[n.role];
   const parts = [];
   if (n.bio) parts.push(n.bio);
-  else parts.push(`${n.name}, ${(titleOf(n) || ri?.title || 'resident').toLowerCase()} of ${PLACES[n.place]?.name || n.place}.`);
+  else parts.push(`${n.name}, ${(titleOf(n) || ri?.title || 'resident').toLowerCase()} of ${g.placeLabel(n.place)}.`);
   if (n.plate) parts.push(`Wears a ${n.plate} adventurer's plate.`);
   const att = attitude(n);
   parts.push(`They seem ${att} towards you.`);
@@ -127,7 +129,8 @@ function npcMenu(g, n, ent, calmed) {
   const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : greeting(g, n), opts };
   n.met = true;
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
-  opts.push({ label: 'Heard any news?', fn: () => news(g, n, ent) });
+  opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
+  if (n.city) opts.push({ label: 'Where can I find…?', fn: () => directions(g, n, ent) });
   // Quests: turn-ins first
   for (const q of S.quests) {
     if (q.state !== 'active') continue;
@@ -150,8 +153,13 @@ function npcMenu(g, n, ent, calmed) {
     ] }) });
     break;
   }
-  // Trade
-  const shopId = n.shop || (n.role === 'merchant' ? (n.stallShop || 'food') : null);
+  // Trade: in a foreign city you walk, each keeper's goods are their venue's (rpg/travel.js CITY_SHOPS)
+  if (n.city && n.venue && VENUE_LABEL[n.venue]) {
+    const open = n.venue !== 'market' || (hourOf(S.t) >= 7 && hourOf(S.t) <= 18.5);
+    if (attitude(n) === 'hateful') opts.push({ label: `${VENUE_LABEL[n.venue]} (they refuse to deal with you)`, off: true, fn: () => null });
+    else opts.push({ label: VENUE_LABEL[n.venue], off: !open, fn: () => { g.ui.openAbroad(n.venue, n); return null; } });
+  }
+  const shopId = n.city ? null : n.shop || (n.role === 'merchant' ? (n.stallShop || 'food') : null);
   if (shopId && SOC.SHOPS[shopId]) {
     const open = !(n.role === 'merchant' && (hourOf(S.t) < 7 || hourOf(S.t) > 18.5));
     if (attitude(n) === 'hateful') opts.push({ label: 'Trade (they refuse to deal with you)', off: true, fn: () => null });
@@ -202,6 +210,49 @@ function npcMenu(g, n, ent, calmed) {
   opts.push(attackOpt(g, n, ent));
   opts.push(bye());
   return node;
+}
+
+// ------------------------------------------------------------------ the people of a foreign city (sim/cityfolk.js)
+const VENUE_LABEL = { market: 'Trade', academy: 'Browse the Academy\'s books and scrolls', armoury: 'Trade (the Imperial Armoury)', arena: 'About the arena…', home: 'I need passage back to the Kingdom.' };
+function cityGreeting(n, tod) {
+  const id = n.id.replace(/_\d+$/, '');
+  const lines = {
+    arw_knight: n.title === 'Imperial Knight' ? `"${tod}. Keep the Emperor's peace, traveller, and we will get along."` : `"${tod}. Move along, please."`,
+    arw_innkeeper: '"Welcome to the Singing Apple Pavilion. Rooms upstairs, wine from the Emperor\'s own vineyards, and no brawling."',
+    arw_server: '"Wine? The Pavilion\'s apple brandy is famous, you know. Or so we tell the foreigners."',
+    arw_stall: '"Imperial weights, fair prices. Have a look, take your time."',
+    arw_registrar: '"The Academy sells to buyers, not to browsers. Which are you?"',
+    arw_student: '"Are you here for the entrance examinations? No? Lucky you."',
+    arw_armourer: '"Imperial steel. Half the Knights in this city wear my work."',
+    arw_arenamaster: '"Here to fight, or to watch? Either way, it costs someone."',
+    arw_coachmaster: '"The Kingdom coach leaves when it is full, or when you pay for the empty seats."',
+    arw_worker: '"A worker, yes. No guild, no rules, no questions asked. You have a job?"',
+    arw_crowd: '"Did you see the last bout? Blood on the sand from one end to the other."',
+  };
+  if (lines[id]) return lines[id];
+  if (n.role === 'child') return '"Are you from the Kingdom? Is it true your king has no proper army?"';
+  return `"${tod}. You are not from Arwintar, are you? It shows."`;
+}
+function cityNews(g, n, ent) {
+  const S = g.S, rng = new RNG(hashStr(n.id) + dayOf(S.t) * 7);
+  const said = TR.rumoursAt(n.city, S.t, () => rng.float(0, 1));
+  const t = said.length ? said[0] : 'Nothing worth repeating.';
+  if (said.length) g.journal(`Heard in ${g.placeLabel(n.city)} from ${n.name}: ${t}`);
+  return { who: n.name, text: `"${t}"\n\nNews from the Kingdom comes late here, with the coaches.`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+}
+// The way to the city's landmarks from where you stand (meta.<city>.landmarks in world/arwintar.js).
+function directions(g, n, ent) {
+  const L = g.world.plan.meta[n.city]?.landmarks || [];
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const cap = (t) => t[0].toUpperCase() + t.slice(1);
+  return { who: n.name, text: '"Where are you trying to get to?"', opts: [...L.map((l) => ({ label: cap(l.name), fn: () => ({ who: n.name, text: `"${cap(l.name)}? ${wayTo(g, l)}"`, opts: [{ label: 'And somewhere else?', fn: () => directions(g, n, ent) }, back] }) })), back] };
+}
+function wayTo(g, l) {
+  const p = g.player.body.pos, dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz);
+  if (d < 14) return 'You are standing in front of it.';
+  const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  const k = Math.round((((Math.atan2(dx, -dz) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4))) % 8; // north is -z
+  return `About ${Math.max(20, Math.round(d / 10) * 10)} paces ${dirs[k]} of here.`;
 }
 
 function news(g, n, ent) {
@@ -484,8 +535,9 @@ function pickpocket(g, n, ent, asleep) {
     return { who: n.name, text: `You lift ${fmtCoins(take)} without them noticing.`, opts: [bye('Walk away casually')] };
   }
   if (ent) ent.talking = false;
-  g.crime('theft', n.place, n, 'tried to pick their pocket', 40);
-  return { who: n.name, text: `"Hey! Thief! THIEF!"`, opts: [bye('Run')] };
+  const woke = !asleep || roll(0.5); // they felt your hand: now they know your face
+  g.crime('theft', n.place, n, 'tried to pick their pocket', 40, { victimSaw: woke });
+  return { who: n.name, text: !asleep ? '"Hey! Thief! THIEF!"' : woke ? `${n.name} wakes and grabs at your wrist. "Thief! THIEF!"` : `${n.name} stirs and mutters in their sleep. You freeze, then back away with nothing.`, opts: [bye(woke ? 'Run' : 'Leave')] };
 }
 
 // ------------------------------------------------------------------ violence
@@ -538,7 +590,7 @@ export function startNPCFight(g, targets, place, verb) {
           if (!['guard', 'captain', 'undead_guard'].includes(n.role) || verb) g.crime('murder', n.place, null, `killed ${n.name}`, ['guard', 'captain'].includes(n.role) ? 400 : 250);
           else g.crime('murder', n.place, null, `killed ${n.name}`, 400);
           for (const o of Object.values(S.npcs)) if (o.place === n.place && o.alive && o.home === n.home && o.id !== n.id) remember(o, dayOf(S.t), `You killed ${n.name}`, { aff: -80, fear: 40 });
-          g.chronicle(`${n.name} of ${PLACES[n.place]?.name || n.place} was killed by ${S.player.name}.`, n.place, { seen: true });
+          g.chronicle(`${n.name} of ${g.placeLabel(n.place)} was killed by ${S.player.name}.`, n.place, { seen: true });
           if (n.unique || n.canon) g.setFlag('dead.' + n.id, 1);
         } else remember(n, dayOf(S.t), 'You attacked me', { aff: -50, trust: -50, fear: 25 });
       }
@@ -564,7 +616,7 @@ function sleeping(g, n, ent) {
           CH.addKarma(pc(g), -80); CH.addDeed(pc(g), 'murders', 1);
           const seen = g.crime('murder', n.place, null, `murdered ${n.name} in their sleep`, 500);
           g.chronicle(`${n.name} was found murdered in bed${seen ? `; witnesses name ${g.S.player.name}` : '. No one saw the killer'}.`, n.place, { seen: true });
-          g.rumor('murder_' + n.id, `${n.name} was murdered in bed${seen ? ` by a stranger called ${g.S.player.name}` : ''}.`, n.place in g.S.markets ? n.place : 'erantel');
+          if (!n.city) g.rumor('murder_' + n.id, `${n.name} was murdered in bed${seen ? ` by a stranger called ${g.S.player.name}` : ''}.`, n.place in g.S.markets ? n.place : 'erantel');
           return null;
         } }, { label: 'No', fn: () => null }],
       }) },
@@ -716,7 +768,7 @@ function guardConfront(g, ctx) {
   if (ctx.monster) {
     const p = chance(g, 0.05, 'cha', 'persuasion', leader);
     return {
-      who: leader.name, sub: 'City Guard', text: `"A ${RACES[S.player.race].name.toLowerCase()} inside the walls! Surround it!" Spears come down to point at you.`,
+      who: leader.name, sub: leader.city ? titleOf(leader) : 'City Guard', text: `"A ${RACES[S.player.race].name.toLowerCase()} inside the walls! Surround it!" ${leader.city ? 'Imperial steel comes out all round you.' : 'Spears come down to point at you.'}`,
       opts: [
         { label: `"I'm no threat. I'll leave peacefully." (${Math.round(p * 100)}%)`, fn: () => { release(); if (roll(p)) { g.guardCool = S.t + 3 * HOUR; return { who: leader.name, text: '"...Out. Through the nearest gate, right now. If we see you again, we won\'t talk."', opts: [bye('Leave')] }; } return fight(); } },
         { label: 'Fight', fn: fight },
@@ -727,9 +779,9 @@ function guardConfront(g, ctx) {
   const b = S.bounty[place] || 0;
   const p = chance(g, b < 80 ? 0.2 : 0.02, 'cha', 'persuasion', leader);
   return {
-    who: leader.name, sub: 'City Guard', text: `"Halt! You're wanted in ${PLACES[place]?.name || place} for your crimes. Pay a fine of ${fmtCoins(b)} or come with us."`,
+    who: leader.name, sub: leader.city ? titleOf(leader) : 'City Guard', text: `"Halt! You're wanted in ${g.placeLabel(place)} for your crimes. Pay a fine of ${fmtCoins(b)} or come with us."`,
     opts: [
-      { label: `Pay the fine (${fmtCoins(b)})`, off: S.coin < b, fn: () => { release(); if (S.coin < b) return null; S.coin -= b; S.bounty[place] = 0; g.journal(`Paid a fine of ${fmtCoins(b)} in ${PLACES[place]?.name}.`); return { who: leader.name, text: '"Right. Keep your nose clean."', opts: [bye()] }; } },
+      { label: `Pay the fine (${fmtCoins(b)})`, off: S.coin < b, fn: () => { release(); if (S.coin < b) return null; S.coin -= b; S.bounty[place] = 0; g.journal(`Paid a fine of ${fmtCoins(b)} in ${g.placeLabel(place)}.`); return { who: leader.name, text: '"Right. Keep your nose clean."', opts: [bye()] }; } },
       { label: `Talk your way out (${Math.round(p * 100)}%)`, fn: () => { release(); CH.raiseSkill(pc(g), 'persuasion', 2); if (roll(p)) { S.bounty[place] = Math.floor(b / 2); return { who: leader.name, text: '"...A misunderstanding, is it? Fine. Half the fine, and I never saw you." (Bounty halved.)', opts: [bye()] }; } return { who: leader.name, text: '"Nice try."', opts: [{ label: 'Go quietly to the cells', fn: () => { g.jail(Math.max(1, Math.ceil(b / 150)), place); return null; } }, { label: 'Fight', fn: fight }] }; } },
       { label: `Go quietly (${Math.max(1, Math.ceil(b / 150))} day(s) in the cells)`, fn: () => { release(); g.jail(Math.max(1, Math.ceil(b / 150)), place); return null; } },
       { label: 'Resist arrest', fn: fight },

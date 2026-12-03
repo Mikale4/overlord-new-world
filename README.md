@@ -178,7 +178,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Gather herbs, mushrooms and wheat; mine ore with a pickaxe; chop wood with an axe; cook, brew, smith and craft
   (23 recipes at stations that exist in the world). Open chests (looting someone else's is theft).
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
-  per region, guards confront you; pay, talk, go to jail (time passes) or resist.
+  per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
+  catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
 - Hire mercenaries for a daily wage, befriend NPCs into companions (they can leave if your karma offends them).
 - Heteromorphic races are feared or attacked in human towns until you hide your face — or until E-Rantel becomes
   the Sorcerer Kingdom, after which they are tolerated.
@@ -254,6 +255,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   timeline, and a speciality: the Imperial Arena's five-bout ladder, the Royal Capital's court and black market, the
   Holy City's temple, the Council State's council, the quagoa in the dwarven tunnels. Some lands close their borders
   or refuse non-humans.
+- **Arwintar is a city you walk.** Take the east road to the Empire and the coach sets you down in the yard outside
+  the West Gate of a walled capital on its own map: avenues to a central plaza and its market stalls, the Imperial
+  Palace behind its railings and barred gate, the Imperial Magic Academy with a tower you can climb, the Imperial Arena with seats
+  and a sand floor, the Imperial Armoury, the Singing Apple Pavilion, the knights' barracks and their cells, and
+  streets of houses. About a hundred people live there on their own routines: Imperial Knights hold eight posts in
+  two shifts, merchants keep the stalls by day, the arena crowd fills the stands, families go home at night. Talk
+  to them for local news and for directions (compass bearing and distance) to any landmark. You buy and sell where
+  the goods are: the plaza market, the Academy's spellbooks and scrolls (it buys only magic goods and potions),
+  the Armoury's steel and mithril (it buys only arms, armour and ore). The arena master matches you for bouts you
+  then fight on the arena sand, against named workers. Rent a room at the Pavilion and sleep in its bed, hire one of
+  the workers drinking there, open the map for a picture of the city with you on it. Crimes here put a bounty on
+  you in Arwintar, the knights arrest you, and the cells are in their barracks. Companions told to wait stay in the
+  city until you come back. Walk out of the West Gate to take the road home; your house and everything you changed
+  in either place are as you left them.
 
 **Guild base**
 - Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
@@ -308,8 +323,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
 - **Caravans travel off-screen.** You load wagons and hire guards, but you cannot ride along with your own caravan.
-- **Foreign cities are menu screens**, not explorable maps. Ambushes on the way are fought at the edge of the map
-  where the road leaves it, and arena bouts are fought there too.
+- **Only Arwintar is walkable.** The Royal Capital, the Holy City, the Council State and the dwarven tunnels are
+  still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. In Arwintar
+  the palace stays shut behind its barred gate, and there is no audience with the Emperor.
 - **Wars stay squad-sized.** Army service gives you battles of a handful of units each; the war itself is still
   resolved by the simulation and the timeline.
 - **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
@@ -326,7 +342,8 @@ These are honestly missing or only partial. None of them has a button pretending
 ```
 index.html, css/game.css
 js/main.js               entry point
-js/world/                terrain generation, structures, chunked voxel storage, meshing, small-voxel props
+js/world/                terrain generation, structures, chunked voxel storage, meshing, small-voxel props,
+                         the city of Arwintar (arwintar.js)
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
                          people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
                          blocky models and how everyone moves and holds things (models.js), effects
@@ -336,7 +353,7 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
-                         nations/markets/factions/rumours/teams, quests
+                         nations/markets/factions/rumours/teams, quests, the people of Arwintar (cityfolk.js)
 js/data/                 races, classes, abilities, items, monsters, blocks
 js/ui/                   all menus and screens
 tests/                   headless tests (node --test)

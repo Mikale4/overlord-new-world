@@ -386,7 +386,7 @@ export class Renderer {
     const need = [];
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
       const cx = pcx + dx, cz = pcz + dz;
-      if (cx < 0 || cz < 0 || cx >= WORLD.X / WORLD.CS || cz >= WORLD.Z / WORLD.CS) continue;
+      if (cx < 0 || cz < 0 || cx >= (world.X || WORLD.X) / WORLD.CS || cz >= (world.Z || WORLD.Z) / WORLD.CS) continue;
       if (dx * dx + dz * dz > (R + 0.5) * (R + 0.5)) continue;
       const k = cx + cz * 64;
       const g = this.chunkMeshes.get(k), has = !!g;

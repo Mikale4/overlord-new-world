@@ -33,8 +33,10 @@ import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
 import * as OWN from '../rpg/owned.js';
-import { BASE_HOUSES } from '../world/structures.js';
+import { BASE_HOUSES, buildPlan } from '../world/structures.js';
 import { REGIONS } from '../data/regions.js';
+import { CityGenerator, districtAt } from '../world/arwintar.js';
+import { buildCityRoster } from '../sim/cityfolk.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -70,6 +72,7 @@ export class Game {
     this.camera = { yaw: Math.PI, pitch: 0.35, dist: 5.5 };
     this.player = { body: { pos: { x: 470, y: 30, z: 470 }, vel: { x: 0, y: 0, z: 0 }, onGround: false }, yaw: 0, model: null, state: 'idle' };
     this.world = new World({});
+    this.city = null; // {region, gen} while you walk a foreign city (enterCity)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
     this.scenes = new Scenes(this);
@@ -117,9 +120,9 @@ export class Game {
     // a natural ceiling of earth or stone (not leaves or a roof) means a cave or crypt
     let under = false;
     if (!ins) for (let dy = 2; dy < 14 && !under; dy++) { const b = this.world.getBlock(x, y + dy, z); if (b === B.STONE || b === B.DIRT || b === B.GRASS || b === B.DARKSTONE || b === B.MARBLE || b === B.COBBLE) under = true; }
-    const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
+    const dn = this.city ? 1e9 : Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
     const battle = this.mode === 'battle';
-    return { scene: 'world', outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!settlementAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
+    return { scene: 'world', outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!this.placeAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
   }
   updateTitle(dt) {
     if (this.mode === 'create' && this.preview) {
@@ -165,6 +168,7 @@ export class Game {
     if (this.player.model) { this.r.scene.remove(this.player.model); disposeModel(this.player.model); this.player.model = null; }
     this.S = null;
     this.mode = 'title';
+    this.city = null;
     this.world = new World({});
     this.r.clearChunks();
     this.ui.showTitle();
@@ -202,6 +206,7 @@ export class Game {
   }
   enterWorld(at) {
     const S = this.S;
+    this.city = null;
     this.entities.clear();
     Object.assign(S.flags, OWN.ownedFlags(S));
     this.world = new World(S.flags);
@@ -222,9 +227,10 @@ export class Game {
   }
   serialize() {
     const S = this.S;
-    const p = this.player.body.pos;
-    S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
-    S.edits = this.world.serializeEdits();
+    const p = this.player.body.pos, here = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
+    // in a foreign city, where you stand there is kept apart from where you left the borderlands
+    if (this.city && S.abroad) { S.abroad.pos = here; (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); }
+    else { S.pos = here; S.edits = this.world.serializeEdits(); }
     return JSON.stringify(S);
   }
   save(slot = 'auto') {
@@ -252,13 +258,14 @@ export class Game {
     S.visited ||= Object.fromEntries(Object.keys(S.discovered || {}).filter((k) => PLACES[k]).map((k) => [k, S.discovered[k]]));
     for (const id of S.guild?.members || []) if (S.companions[id] && !S.made[id]) S.made[id] = { method: 'guild', job: S.party.includes(id) ? 'fighter' : null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), upkeep: 0 };
     // characters added to the world after this save was made
-    const fresh = buildRoster(this.world.plan);
+    const fresh = buildRoster(this.city ? buildPlan() : this.world.plan);
     for (const [id, n] of Object.entries(fresh)) if (n.canon && !S.npcs[id]) S.npcs[id] = n;
     if (S.flags['nazarick.audience'] != null && !S.naz) NZ.scheduleSummons(S, S.t, 1); // granted before the Tomb could summon anyone
     this.S = S;
-    this.enterWorld(null);
+    if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
+    else this.enterWorld(null);
     this.ui.toast('Loaded.');
-    if (S.abroad) this.ui.openAbroad();
+    if (S.abroad && !this.city) this.ui.openAbroad();
     return true;
   }
   deleteSave(slot) { store.del(SAVE_PREFIX + slot); store.del(SAVE_PREFIX + slot + '_meta'); }
@@ -304,7 +311,8 @@ export class Game {
     if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
     P.body.fallSpeed = 0;
     if (pos.y < 2) { pos.y = this.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)); }
-    pos.x = clamp(pos.x, 1, WORLD.X - 2); pos.z = clamp(pos.z, 1, WORLD.Z - 2);
+    const edge = this.world.gen.margin || 1; // a foreign city's map stops short of its own edge
+    pos.x = clamp(pos.x, edge, this.world.X - 1 - edge); pos.z = clamp(pos.z, edge, this.world.Z - 1 - edge);
     P.model.position.set(pos.x, pos.y, pos.z);
     P.model.rotation.y = P.yaw;
     animate(P.model, dt, P.state);
@@ -350,7 +358,7 @@ export class Game {
     const w = CH.invWeight(this.S.inv);
     if (w > 60) m *= 0.7;
     if (this.S.player.injured) m *= 0.9;
-    if (CR.withYou(this.S, 'mount') && !this.interior()) { const p = this.player.body.pos; if (!settlementAt(p.x, p.z)) m *= 1.4; }
+    if (CR.withYou(this.S, 'mount') && !this.interior()) { const p = this.player.body.pos; if (!this.placeAt(p.x, p.z)) m *= 1.4; }
     if (this.player?.body.inWater && RACES[this.S.player.race]?.swim) m *= 1.6; // lizardmen are built for the lake
     return m;
   }
@@ -415,14 +423,14 @@ export class Game {
     const S = this.S;
     if (!S) return;
     const pos = this.player.body.pos;
-    const region = katzeMask(pos.x, pos.z) > 0.45 ? 'katze' : '';
+    const region = !this.city && katzeMask(pos.x, pos.z) > 0.45 ? 'katze' : '';
     const w = weatherAt(S.t, region);
     this.weather = w;
     const h = hourOf(S.t);
     const race = RACES[S.player.race];
     const under = this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) > pos.y + 3;
     // indoors or underground the rain falls outside, not round you
-    const shelter = !!this.interior() || pos.y + 2 < heightAt(pos.x, pos.z);
+    const shelter = !!this.interior() || pos.y + 2 < this.groundHeight(pos.x, pos.z);
     this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0, shelter });
     const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : (S.lightUntil || 0) > S.t ? 11 : 0;
     this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
@@ -526,6 +534,7 @@ export class Game {
   // ------------------------------------------------------------------ periodic checks (every real second)
   periodic() {
     const S = this.S, pos = this.player.body.pos;
+    if (this.city) return this.cityPeriodic();
     this.syncOwned();
     const rn = regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) {
@@ -547,11 +556,28 @@ export class Game {
     // stray monsters inside towns don't exist; fine.
     if (S.player.hp <= 0) S.player.hp = 1;
   }
+  // In a foreign city you walk: the district banner, the law and its witnesses; nothing of the borderlands
+  // (their places, war camps, the Tomb's watchers) reaches this far.
+  cityPeriodic() {
+    const S = this.S, pos = this.player.body.pos;
+    const rn = districtAt(pos.x, pos.z);
+    if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
+    this.exposureCheck();
+    this.guardCheck();
+    if (S.player.hp <= 0) S.player.hp = 1;
+  }
   placeAt(x = this.player.body.pos.x, z = this.player.body.pos.z) {
+    if (this.city) return this.city.gen.placeAt(x, z);
     const s = settlementAt(x, z, 4);
     return s || null;
   }
-  placeName() { const p = this.player.body.pos; return regionName(p.x, p.z); }
+  placeName() { const p = this.player.body.pos; return this.city ? districtAt(p.x, p.z) : regionName(p.x, p.z); }
+  // A place's name for the player, at home or abroad.
+  placeLabel(place) { return PLACES[place]?.name || REGIONS[place]?.name || place; }
+  // Which faction a place's law answers to (a foreign city: its nation).
+  factionOf(place) { if (place in SOC.FACTIONS) return place; const n = REGIONS[place]?.nation; return n && n in SOC.FACTIONS ? n : 'erantel'; }
+  // The lie of the land where nothing has been built or dug: the borderlands' terrain, or a city's.
+  groundHeight(x, z) { return this.city ? this.city.gen.heightAt(x, z) : heightAt(x, z); }
   acceptance() {
     const race = RACES[this.S.player.race];
     let a = race.acceptance;
@@ -612,6 +638,7 @@ export class Game {
     const S = this.S;
     if (S.flags[k] === v) return;
     S.flags[k] = v;
+    if (this.city) return; // the borderlands are built afresh, flags and all, when you come back (enterWorld)
     // your shops and the rooms under your guild house repaint on their own (world/structures.js ownedPlan)
     if (k.startsWith('shop.')) { this.world?.regenerateStructure('shop_' + k.slice(5)); return; }
     if (k.startsWith('guild.')) { for (const id of BASE_HOUSES) this.world?.regenerateStructure('under_' + id); return; }
@@ -668,7 +695,7 @@ export class Game {
     }
     return n;
   }
-  playerNear(x, z, r) { const p = this.player.body.pos; return Math.hypot(p.x - x, p.z - z) < r; }
+  playerNear(x, z, r) { if (this.city) return false; const p = this.player.body.pos; return Math.hypot(p.x - x, p.z - z) < r; }
   canWitness() { return this.mode === 'explore' || this.mode === 'menu' || this.mode === 'dialogue'; }
   playerInErantel() { return this.placeAt() === 'erantel'; }
   scene(id, ev) { return this.scenes.start(id, ev); }
@@ -726,7 +753,7 @@ export class Game {
     const S = this.S;
     const pos = this.player.body.pos;
     const sun = isDaylight(hourOf(S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const forest = !this.interior() && forestMask(pos.x, pos.z) > 0.55; // an elf fights at home among the trees
+    const forest = !this.city && !this.interior() && forestMask(pos.x, pos.z) > 0.55; // an elf fights at home among the trees
     const allies = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun, forest }, uid: c.isPlayer ? 'player' : c.id })));
     for (const a of o.allies || []) allies.push(a);
     // an agent of Nazarick is never quite alone
@@ -854,6 +881,8 @@ export class Game {
     if (battle.meta.arena) { // bouts are fought to submission
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
       this.journal('You are carried out of the arena on a stretcher, to jeers. You will live.', true);
+      const out = this.city && this.world.plan.meta.arena?.out;
+      if (out) this.placePlayer(out);
       return;
     }
     const humans = battle.units.filter((u) => u.side === 'enemy' && u.tags?.includes('human') && u.alive);
@@ -861,6 +890,12 @@ export class Game {
       const lost = Math.floor(S.coin * 0.5);
       S.coin -= lost;
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = 3; }
+      if (this.city) { // the watch finds you in the street and drags you to the gate
+        this.advanceTime(6 * HOUR);
+        this.placePlayer(this.world.plan.meta[this.city.region].arrival);
+        this.journal(`You were beaten and left in the gutter. ${lost ? `They took ${fmtCoins(lost)}. ` : ''}Hours later the watch carries you out to the West Gate, badly hurt.`, true);
+        return;
+      }
       const place = ['erantel', 'carne', 'waystation'].reduce((a, b) => (this.distTo(b) < this.distTo(a) ? b : a));
       this.advanceTime(6 * HOUR);
       const P = PLACES[place];
@@ -872,7 +907,7 @@ export class Game {
     this.mode = 'dead';
     this.ui.showDeath(battle.units.filter((u) => u.side === 'enemy').map((u) => u.name)[0] || 'your enemies');
   }
-  distTo(place) { const P = PLACES[place], p = this.player.body.pos; return Math.hypot(P.x - p.x, P.z - p.z); }
+  distTo(place) { if (this.city) return 1e9; const P = PLACES[place], p = this.player.body.pos; return Math.hypot(P.x - p.x, P.z - p.z); }
 
   // ------------------------------------------------------------------ interaction
   promptText() {
@@ -906,9 +941,9 @@ export class Game {
       const what = def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
       return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
     }
-    // where the roads leave the map
-    const edge = TR.edgeAt(PLACES, pos.x, pos.z);
-    if (edge) return { label: `Travel: ${PLACES[edge].name}`, travel: edge };
+    // where the roads leave the map (in a foreign city: the road home)
+    if (this.city) { if (this.city.gen.exitAt(pos.x, pos.z)) return { label: 'Travel: the road back to the Kingdom', travelHome: true }; }
+    else { const edge = TR.edgeAt(PLACES, pos.x, pos.z); if (edge) return { label: `Travel: ${PLACES[edge].name}`, travel: edge }; }
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
       const x = Math.floor(pos.x + fx * d), z = Math.floor(pos.z + fz * d);
@@ -939,6 +974,7 @@ export class Game {
     if (t.gather) return this.gather(t.gather);
     if (t.block) return this.useBlock(t.block);
     if (t.travel) return this.ui.openTravel(t.travel);
+    if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
     if (ent) ent.talking = true;
@@ -1029,7 +1065,7 @@ export class Game {
   }
   openChest(blk, info) {
     const S = this.S;
-    const key = `${blk.x},${blk.y},${blk.z}`;
+    const key = `${this.city ? this.city.region + ':' : ''}${blk.x},${blk.y},${blk.z}`;
     const bid = info.building || this.buildingAt(blk.x, blk.z);
     const mine = bid && (S.house === bid || S.guild?.base === bid || (S.room && S.room.building === bid && info.room === S.room.room));
     S.chests ||= {};
@@ -1055,25 +1091,27 @@ export class Game {
 
   // ------------------------------------------------------------------ crime & law
   // Returns true if witnessed.
-  crime(kind, place, victim, desc, bountyAmt) {
+  // o.victimSaw: the victim caught you in the act and raised the cry, so it counts as witnessed even with nobody else about.
+  crime(kind, place, victim, desc, bountyAmt, o = {}) {
     const S = this.S;
     const pos = this.player.body.pos;
     const w = this.entities.witnesses(pos.x, pos.y, pos.z, kind === 'murder' || kind === 'assault' ? 20 : 11, victim?.id).filter((e) => !S.npcs[e.npcId]?.inParty);
     CH.addKarma(S.player, kind === 'murder' ? -60 : kind === 'assault' ? -15 : -5);
     S.stats.crimes++;
+    const caught = !!(o.victimSaw && victim?.alive);
     if (!w.length && !victim) return false;
-    if (!w.length && victim && victim.alive) { remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -40, fear: 20 }); }
-    if (!w.length) return false;
+    if (!w.length && !caught && victim && victim.alive) { remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -40, fear: 20 }); }
+    if (!w.length && !caught) return false;
     CH.addDeed(S.player, 'crimes', 1);
     for (const e of w) { const n = S.npcs[e.npcId]; if (n) remember(n, dayOf(S.t), `Saw you: ${desc}`, { aff: -20, trust: -25 }); }
     if (victim && victim.alive) remember(victim, dayOf(S.t), `You ${desc}`, { aff: -40, trust: -50, fear: 15 });
     this.addBounty(place || this.placeAt() || 'erantel', bountyAmt, desc);
-    S.crimes.push({ t: S.t, kind, place, desc, witnesses: w.length });
-    this.ui.toast(`Witnessed! Bounty in ${PLACES[place]?.name || place}: ${fmtCoins(S.bounty[place])}`, 4000);
-    this.factionRep(place in SOC.FACTIONS ? place : 'erantel', -Math.ceil(bountyAmt / 20));
+    S.crimes.push({ t: S.t, kind, place, desc, witnesses: w.length + (caught ? 1 : 0) });
+    this.ui.toast(`Witnessed! Bounty in ${this.placeLabel(place)}: ${fmtCoins(S.bounty[place])}`, 4000);
+    this.factionRep(this.factionOf(place), -Math.ceil(bountyAmt / 20));
     return true;
   }
-  addBounty(place, amt, why) { const S = this.S; S.bounty[place] = (S.bounty[place] || 0) + amt; if (why) this.journal(`Crime: ${why} (${PLACES[place]?.name || place}).`); }
+  addBounty(place, amt, why) { const S = this.S; S.bounty[place] = (S.bounty[place] || 0) + amt; if (why) this.journal(`Crime: ${why} (${this.placeLabel(place)}).`); }
 
   // ------------------------------------------------------------------ economy
   priceMods(npc) {
@@ -1187,7 +1225,7 @@ export class Game {
     if (pet) { this.journal(pet, true); this.sfx(S.title && !S.petition ? 'levelup' : 'error'); }
     for (const l of CAR.caravanTick(S, S.t, rf)) this.journal(l, true);
     // escorts back from a caravan wait at the town where the wagon stopped
-    for (const c of Object.values(S.companions)) if (c.waitAt && c.waitAt.x == null && c.waitAt.town) {
+    if (!this.city) for (const c of Object.values(S.companions)) if (c.waitAt && c.waitAt.x == null && c.waitAt.town) {
       const P = PLACES[c.waitAt.town] || PLACES.erantel, x = P.x + 2.5, z = P.z + 2.5;
       this.world.getChunk?.(x >> 5, z >> 5);
       c.waitAt = { x, y: this.world.surfaceY(Math.floor(x), Math.floor(z)), z, place: c.waitAt.place };
@@ -1303,6 +1341,7 @@ export class Game {
     const region = home ? S.abroad.region : dest, from = home ? S.abroad : null;
     if (home) S.abroad = null;
     this.ui.close?.(true);
+    if (home && this.city) this.leaveCity(); // back to the borderlands, at the edge road where you set out
     const lvl = this.partyChars().reduce((a, c) => a + CH.totalLevel(c), 0) / this.partyChars().length;
     const r = new RNG((S.t | 0) ^ 0x7a11), at = r.float(0.25, 0.8);
     const finish = () => {
@@ -1329,15 +1368,68 @@ export class Game {
     S.abroad = { region, since: S.t, mode, court: false };
     S.discovered['abroad_' + region] = S.discovered['abroad_' + region] || S.t;
     this.journal(`You arrive in ${R.full}.`, true);
+    if (TR.CITY_MAPS[region]) { // a city you can walk: the coach sets you down outside its gate
+      const p = this.player.body.pos;
+      if (!this.city) { S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
+      this.enterCity(region, null);
+      return;
+    }
     // a report carried for the resistance is handed over in person
     this.mode = 'abroad';
     this.ui.openAbroad();
   }
+  // Walk a foreign city (world/arwintar.js): its own map, edits and people. S.pos and S.edits keep where you left
+  // the borderlands; `at` is where you stood in the city when you saved (S.abroad.pos), else its gate.
+  enterCity(region, at = null) {
+    const S = this.S;
+    this.entities.clear();
+    this.world = new World(S.flags, new CityGenerator(S.flags));
+    this.city = { region, gen: this.world.gen };
+    this.world.loadEdits(S.cityEdits?.[region]);
+    this.intKey = null;
+    this.r.clearChunks();
+    for (const [id, n] of Object.entries(buildCityRoster(this.world.plan, region))) if (!S.npcs[id]) S.npcs[id] = n;
+    const M = this.world.plan.meta[region], p = this.player.body.pos;
+    if (at) { p.x = at.x; p.y = at.y; p.z = at.z; this.player.yaw = at.yaw || 0; }
+    else { p.x = M.arrival.x + 0.5; p.y = M.arrival.y; p.z = M.arrival.z + 0.5; this.player.yaw = M.arrivalYaw; this.camera.yaw = M.arrivalYaw - Math.PI; }
+    this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
+    if (!this.world.standable(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), p.y, 6, 12) ?? this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.refreshPlayerModel();
+    this.mode = 'explore';
+    this.lastRegion = null;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.ui.close?.(true);
+    this.ui.showHUD();
+  }
+  leaveCity() {
+    const S = this.S;
+    if (!this.city) return;
+    (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits();
+    this.enterWorld(null);
+  }
+  // Put the player down at a point (and the party round them), as after being carried somewhere.
+  placePlayer(at, yaw) {
+    const p = this.player.body.pos;
+    p.x = at.x + 0.5; p.z = at.z + 0.5;
+    p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), at.y ?? p.y, 4, 8) ?? this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+    if (yaw != null) this.player.yaw = yaw;
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    for (const [i, e] of [...this.entities.comp.values()].entries()) {
+      if (this.S.companions[e.compId]?.waitAt) continue;
+      const a = i * 1.3 + 2, x = p.x + Math.sin(a) * 1.6, z = p.z + Math.cos(a) * 1.6;
+      e.body.pos.x = x; e.body.pos.z = z; e.body.pos.y = this.world.surfaceY(Math.floor(x), Math.floor(z), p.y, 3, 6) ?? p.y; e.body.vel = { x: 0, y: 0, z: 0 };
+    }
+  }
   // A fight in a foreign city (the arena, the tunnels): fought, then back to the city.
   abroadBattle(o, after) {
     this.ui.close?.(true);
+    this.endTalk();
     this.mode = 'explore';
-    this.startBattle({ ...o, onEnd: (res, b) => { if (after) after(res, b); setTimeout(() => { if (this.S.abroad && !this.S.dead) { this.mode = 'abroad'; this.ui.openAbroad(); } }, 0); } });
+    // in a city you walk, an arena bout is fought on the arena's sand, in front of whoever is in the stands
+    const arena = this.city && o.meta?.arena && this.world.plan.meta.arena;
+    if (arena) this.placePlayer(arena.fight, Math.PI / 2);
+    this.startBattle({ ...o, from: arena ? { x: arena.fight.x + 6, z: arena.fight.z } : o.from, onEnd: (res, b) => { if (after) after(res, b); setTimeout(() => { if (this.S.abroad && !this.S.dead && !this.city) { this.mode = 'abroad'; this.ui.openAbroad(); } }, 0); } });
   }
 
   // Companion orders: wait somewhere (out of battles and travel) or follow again.
@@ -1345,14 +1437,14 @@ export class Game {
     const S = this.S, c = S.companions[id];
     if (!c) return;
     let x, y, z, place;
-    if (where === 'home' && S.house && this.world.plan.buildings[S.house]) {
+    if (where === 'home' && S.house && !this.city && this.world.plan.buildings[S.house]) {
       const b = this.world.plan.buildings[S.house];
       x = b.door.x + 0.5; z = b.door.z + 0.5; y = this.world.surfaceY(Math.floor(x), Math.floor(z)); place = 'your home';
     } else {
       const e = this.entities.comp?.get(id), p = e ? e.body.pos : this.player.body.pos;
       x = p.x; y = p.y; z = p.z; place = this.placeName();
     }
-    c.waitAt = { x, y, z, place };
+    c.waitAt = { x, y, z, place, city: this.city?.region };
     this.journal(`${c.name} is waiting for you at ${place}.`);
   }
   companionFollow(id) {
@@ -1374,7 +1466,7 @@ export class Game {
     u.ref = c; u.madeRef = true;
     return u;
   }
-  creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!settlementAt(p.x, p.z), night: isNight(hourOf(this.S.t)) }; }
+  creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!this.placeAt(p.x, p.z), night: isNight(hourOf(this.S.t)), abroad: !!this.city }; }
   createNPC(method, o) {
     const S = this.S;
     S.made ||= {};
@@ -1521,11 +1613,12 @@ export class Game {
   jail(days, place) {
     const S = this.S;
     this.mode = 'explore';
-    this.journal(`You spend ${days} day(s) in the cells of ${PLACES[place]?.name || place}. Your bounty there is cleared.`, true);
+    this.journal(`You spend ${days} day(s) in the cells of ${this.placeLabel(place)}. Your bounty there is cleared.`, true);
     this.advanceTime(days * DAY);
     S.bounty[place] = 0;
     this.alarm = null;
     for (const c of this.partyChars()) { c.hp = Math.max(c.hp, Math.round(CH.derived(c).maxHp * 0.5)); }
+    if (this.city && place === this.city.region) { this.placePlayer(this.world.plan.meta[place].jail); return; }
     const P = PLACES[place] || PLACES.erantel;
     const b = this.world.plan.buildings.er_barracks_n;
     const p = this.player.body.pos;

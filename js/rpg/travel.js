@@ -138,23 +138,36 @@ export function rumoursAt(dest, now, rng) {
   return out;
 }
 
+// Foreign cities you can walk round (world/arwintar.js). The others are still a city screen.
+export const CITY_MAPS = { arwintar: true };
+// In a city you walk, the market is split between the people who keep it: each venue sells its own goods and
+// buys only what it deals in (buys: null takes anything, at the city's prices).
+export const CITY_SHOPS = {
+  arwintar: {
+    market: { name: 'The plaza market', sells: ['fine_silk', 'glassware', 'wine', 'steel_ingot', 'potion_healing'], buys: null },
+    academy: { name: 'The Imperial Magic Academy', sells: ['tome_fireball', 'tome_haste', 'tome_lightning', 'tome_fly', 'scroll_fireball', 'mana_potion'], buys: ['magic', 'potion'] },
+    armoury: { name: 'The Imperial Armoury', sells: ['longsword_steel', 'chainmail_steel', 'longsword_mithril', 'chainshirt_mithril', 'steel_ingot'], buys: ['weapon', 'armor', 'ore'] },
+  },
+};
 // Market abroad: the city's own goods are cheap; what it wants sells high.
-export function cityStock(dest) {
-  const R = REGIONS[dest], C = CITIES[dest];
-  return (C?.shop || []).filter((id) => ITEMS[id]).map((id) => ({ id, price: Math.max(1, Math.round(ITEMS[id].value * (R.sells[id] || 1.05))) }));
+export function cityStock(dest, shop = null) {
+  const R = REGIONS[dest], C = CITIES[dest], V = shop && CITY_SHOPS[dest]?.[shop];
+  return ((V ? V.sells : C?.shop) || []).filter((id) => ITEMS[id]).map((id) => ({ id, price: Math.max(1, Math.round(ITEMS[id].value * (R.sells[id] || 1.05))) }));
 }
-export function citySellPrice(dest, id) {
-  const R = REGIONS[dest], it = ITEMS[id];
+export function citySellPrice(dest, id, shop = null) {
+  const R = REGIONS[dest], it = ITEMS[id], V = shop && CITY_SHOPS[dest]?.[shop];
   if (!R || !it || it.type === 'quest') return 0;
+  if (V && V.buys && !V.buys.includes(categoryOf(it))) return 0;
   const w = R.wants[categoryOf(it)] || 1, cheap = R.sells[id] ? 0.6 : 1;
   return Math.max(0, Math.round(it.value * (it.type === 'material' ? 0.8 : 0.4) * w * cheap));
 }
 
 // The Imperial Arena: a ladder of five bouts. Fights are to submission, not death.
+// A third entry names the fighter in the bout (workers fight under their own names, not as anyone's company).
 export const ARENA = [
-  { name: 'Two hungry workers', members: (L) => [['mercenary', L - 1], ['bandit', L]], prize: 150 },
+  { name: 'Two hungry workers', members: (L) => [['mercenary', L - 1, 'Worker'], ['bandit', L, 'Worker']], prize: 150 },
   { name: 'An ogre from the Azerlisia', members: (L) => [['ogre', L + 1]], prize: 350 },
-  { name: 'A team of workers', members: (L) => [['mercenary', L], ['bandit_archer', L], ['merc_captain', L + 1]], prize: 700 },
+  { name: 'A team of workers', members: (L) => [['mercenary', L, 'Worker'], ['bandit_archer', L, 'Worker archer'], ['merc_captain', L + 1, 'Worker team leader']], prize: 700 },
   { name: 'Imperial Knights in exhibition', members: (L) => [['imperial', L + 1], ['imperial', L + 1]], prize: 1200 },
   { name: 'The Martial King', members: (L) => [['troll', Math.max(L + 4, 20)]], prize: 3000, champion: true },
 ];

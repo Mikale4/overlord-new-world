@@ -16,6 +16,7 @@ import * as Q from '../sim/quests.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
 import { upcoming } from '../sim/director.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
+import { cityMapImage } from '../world/arwintar.js';
 import { fmtDate, fmtClock, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
 import { startingKit, RACE_KITS } from '../data/kits.js';
@@ -69,6 +70,13 @@ export class UI {
   toastHost() {
     const m = this.modal;
     this.toasts.classList.toggle('inbattle', this.g.mode === 'battle');
+    // on a narrow screen the toasts go under the HUD panels, which grow as lines are added (a bounty, a quest, companions)
+    let top = '';
+    if (this.g.mode !== 'battle' && innerWidth <= 700) {
+      const hb = [...this.root.querySelectorAll('.hud-l, .hud-r')].map((e) => e.getBoundingClientRect().bottom).filter((b) => b > 0);
+      if (hb.length) top = `${Math.round(Math.max(...hb) + 6)}px`;
+    }
+    this.toasts.style.top = top;
     if (!m || m.classList.contains('dlg')) return this.toasts;
     let h = m.querySelector(':scope > .mtoasts');
     if (!h) { const tabs = m.querySelector(':scope > .tabs'); h = el('div', tabs ? 'mtoasts' : 'mtoasts top'); if (tabs) tabs.after(h); else m.prepend(h); }
@@ -308,7 +316,7 @@ export class UI {
         ${party.map((p) => { const pd = CH.derived(p); return `<div class="mini"><span>${esc(p.name.split(' ')[0])}</span><div class="bar hp thin"><i style="width:${pct(p.hp, pd.maxHp)}"></i></div></div>`; }).join('')}
         <div class="coin">${fmtCoins(S.coin)}</div>
         ${party.concat([c]).some((p) => p.pendingLevels) ? '<div class="lvlup">Level up available — open Character (C)</div>' : ''}
-        ${bounty.length ? `<div class="wanted">Wanted: ${bounty.map(([p, v]) => `${esc(PLACES[p]?.name || p)} ${fmtCoins(v)}`).join(', ')}</div>` : ''}
+        ${bounty.length ? `<div class="wanted">Wanted: ${bounty.map(([p, v]) => `${esc(PLACES[p]?.name || REGIONS[p]?.name || p)} ${fmtCoins(v)}`).join(', ')}</div>` : ''}
         ${c.injured ? '<div class="wanted">Injured</div>' : ''}
       </div>
       <div class="hud-r">
@@ -807,6 +815,7 @@ export class UI {
 
   tab_map(body) {
     const g = this.g, S = g.S;
+    if (g.city) return this.cityMap(body);
     const cv = document.createElement('canvas');
     cv.width = 512; cv.height = 512; cv.className = 'mapcv';
     body.appendChild(cv);
@@ -857,6 +866,43 @@ export class UI {
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
     body.appendChild(el('p', 'muted', `You are at ${Math.round(p.x)}, ${Math.round(p.z)} — ${esc(g.placeName())}. Yellow: quest targets. Blue: your property. Unvisited places are not marked.`));
+  }
+  // The map of a foreign city you walk (world/arwintar.js): its roofs and streets, its landmarks, and you.
+  cityMap(body) {
+    const g = this.g, plan = g.world.plan, region = g.city.region, M = plan.meta[region], N = g.world.X;
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512; cv.className = 'mapcv';
+    body.appendChild(cv);
+    const cw = cv.clientWidth || 512, res = Math.min(1536, Math.max(512, Math.round(cw * (window.devicePixelRatio || 1))));
+    cv.width = cv.height = res;
+    const ctx = cv.getContext('2d');
+    ctx.scale(res / 512, res / 512);
+    const u = 512 / cw;
+    if (this.cityImgFor !== region) {
+      const c = document.createElement('canvas'); c.width = c.height = N;
+      const c2 = c.getContext('2d'), img = c2.createImageData(N, N);
+      img.data.set(cityMapImage(plan)); c2.putImageData(img, 0, 0);
+      this.cityImg = c; this.cityImgFor = region;
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.cityImg, 0, 0, 512, 512);
+    const sc = 512 / N, placed = [];
+    ctx.font = `600 ${Math.round(11 * u)}px sans-serif`; ctx.textAlign = 'center';
+    for (const l of M.landmarks || []) {
+      const x = l.x * sc, y = l.z * sc, name = l.short || l.name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
+      const w = ctx.measureText(name).width, h = 12 * u, d = 4 * u;
+      const spots = [[x, y - d], [x, y + d + h], [x + w / 2 + d * 1.5, y + h / 2], [x - w / 2 - d * 1.5, y + h / 2]];
+      const box = ([cx, by]) => [cx - w / 2, by - h, cx + w / 2, by];
+      const at = spots.find((s) => { const b = box(s); return !placed.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]) && b[0] >= 0 && b[2] <= 512 && b[1] >= 0 && b[3] <= 512; }) || spots[0];
+      placed.push(box(at));
+      ctx.fillStyle = '#1a140c'; ctx.fillRect(x - 2.5 * u, y - 2.5 * u, 5 * u, 5 * u);
+      ctx.fillStyle = '#f0e6cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; ctx.lineJoin = 'round';
+      ctx.strokeText(name, at[0], at[1]); ctx.fillText(name, at[0], at[1]);
+    }
+    const p = g.player.body.pos;
+    ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
+    ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    body.appendChild(el('p', 'muted', `${esc(REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^Arwintar: /, ''))}. Anyone in the street will tell you the way. The coach road home leaves by the West Gate.`));
   }
   buildMap() {
     const N = 256, cv = document.createElement('canvas');
@@ -1022,7 +1068,7 @@ export class UI {
   tab_people(body) {
     const S = this.g.S;
     const met = Object.values(S.npcs).filter((n) => n.met).sort((a, b) => (b.aff - a.aff));
-    body.innerHTML = `<h3>People you have met (${met.length})</h3>${met.map((n) => `<div class="pcard"><b>${esc(n.name)}</b> <small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(PLACES[n.place]?.name || n.place)}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</small>
+    body.innerHTML = `<h3>People you have met (${met.length})</h3>${met.map((n) => `<div class="pcard"><b>${esc(n.name)}</b> <small>${esc(n.title || ROLE_INFO[n.role]?.title || '')} · ${esc(PLACES[n.place]?.name || REGIONS[n.place]?.name || n.place)}${n.alive ? '' : ' · <span class="warn">dead</span>'}${n.inParty ? ' · in your party' : ''}</small>
       <p>Attitude: <b>${attitude(n)}</b> (affection ${n.aff}, trust ${n.trust}${n.fear ? `, fear ${n.fear}` : ''})${n.romance ? ` · <span class="hl">${icon('heart')} ${esc(ROMANCE_STAGE[n.romance])}</span>` : ''}</p>
       ${n.mem.length ? `<p class="muted">${n.mem.slice(-4).map((m) => esc(m.text)).join(' · ')}</p>` : ''}</div>`).join('') || '<p class="muted">You have not spoken to anyone yet.</p>'}`;
   }
@@ -1227,21 +1273,28 @@ export class UI {
     this.bind(m, '[data-go]', (d) => { const err = g.journey(d.go, st.mode, false); if (err) this.toast(err); });
   }
   // The city screen while you are abroad. The world map waits at the edge road until you come back.
-  openAbroad() {
+  // In a city you walk round (rpg/travel.js CITY_MAPS) there is no city screen: each venue opens on its own, from
+  // the person who keeps it (game/dialogue.js) or the road out of the gate.
+  openAbroad(venue = null, npc = null) {
     const g = this.g, S = g.S, A = S.abroad;
     if (!A) return;
+    const walk = !!g.city;
+    if (walk && !venue) return;
     const R = REGIONS[A.region], C = TR.CITIES[A.region], N = NZ.naz(S);
-    g.mode = 'abroad';
-    const tab = this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
-    const names = { market: 'Market', inn: 'Inn', news: 'Rumours', court: 'Royal court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home' };
+    if (!walk) g.mode = 'abroad';
+    else if (g.mode === 'explore') g.mode = 'dialogue';
+    const tab = walk ? venue : this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
+    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: 'Royal court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury' };
     const tabs = ['market', 'inn', 'news', ...C.special, 'home'];
     const deliveries = S.quests.filter((q) => q.state === 'active' && q.kind === 'abroad' && q.target.region === A.region && CH.invCount(S.inv, q.target.item) > 0);
+    const shop = walk && TR.CITY_SHOPS[A.region]?.[tab] ? tab : null, V = shop && TR.CITY_SHOPS[A.region][shop];
     let body = '';
-    if (tab === 'market') {
-      const stock = TR.cityStock(A.region), sell = S.inv.filter((x) => TR.citySellPrice(A.region, x.id) > 0);
-      body = `<p class="muted">Cheap here: ${Object.keys(R.sells).filter((id) => ITEMS[id]).map((id) => esc(ITEMS[id].name)).join(', ')}. Sells high here: ${Object.entries(R.wants).map(([c, v]) => `${esc(SOC.CATEGORIES[c])} (×${v})`).join(', ')}.</p>
+    if (tab === 'market' || shop) {
+      const stock = TR.cityStock(A.region, shop), sell = S.inv.filter((x) => TR.citySellPrice(A.region, x.id, shop) > 0);
+      const note = V?.buys ? `They buy only ${V.buys.map((c) => esc(SOC.CATEGORIES[c])).join(' and ').toLowerCase()}, at the city's prices.` : `Cheap here: ${Object.keys(R.sells).filter((id) => ITEMS[id]).map((id) => esc(ITEMS[id].name)).join(', ')}. Sells high here: ${Object.entries(R.wants).map(([c, v]) => `${esc(SOC.CATEGORIES[c])} (×${v})`).join(', ')}.`;
+      body = `<p class="muted">${note}</p>
         <div class="cols2"><div><h3>Buy</h3>${stock.map((x) => `<button class="item" data-buy="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em></button>`).join('')}</div>
-        <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-sell="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}</b><small>${fmtCoins(TR.citySellPrice(A.region, x.id))}</small></button>`).join('') || '<p class="muted">Nothing to sell.</p>'}</div></div>`;
+        <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-sell="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}</b><small>${fmtCoins(TR.citySellPrice(A.region, x.id, shop))}</small></button>`).join('') || '<p class="muted">Nothing they want.</p>'}</div></div>`;
     } else if (tab === 'inn') {
       body = `<p>${esc(C.innName)}. A room for the night costs ${fmtCoins(C.inn * (1 + S.party.length))} for your party. A good night's sleep restores everyone and helps injuries heal.</p><div class="row"><button class="btn primary" data-inn ${S.coin < C.inn * (1 + S.party.length) ? 'disabled' : ''}>Take rooms until morning</button></div>`;
     } else if (tab === 'news') {
@@ -1255,7 +1308,7 @@ export class UI {
     } else if (tab === 'arena') {
       const b = TR.arenaBout(S, CH.totalLevel(S.player));
       body = `<p>The Imperial Arena seats thousands. Bouts are fought to submission; the arena's priests keep the losers alive, mostly.</p><p>Your record: ${S.arena?.wins || 0} win${(S.arena?.wins || 0) === 1 ? '' : 's'}.${(S.arena?.wins || 0) >= TR.ARENA.length ? ' <b>You beat the Martial King.</b>' : ''}</p>
-        <div class="qcard"><b>Next bout: ${esc(b.name)}</b><small>Prize ${fmtCoins(b.prize)} · ${b.members.map(([m, l]) => `${esc(MONSTERS[m].name)} (lv ${l})`).join(', ')}</small><p>${b.champion ? 'The champion. Win, and Arwintar will know your name.' : 'Your whole party fights.'}</p><button class="btn primary" data-arena ${b.done ? 'disabled' : ''}>${b.done ? 'One bout a day' : 'Enter the arena'}</button></div>`;
+        <div class="qcard"><b>Next bout: ${esc(b.name)}</b><small>Prize ${fmtCoins(b.prize)} · ${b.members.map(([m, l, nm]) => `${esc(nm || MONSTERS[m].name)} (lv ${l})`).join(', ')}</small><p>${b.champion ? 'The champion. Win, and Arwintar will know your name.' : 'Your whole party fights.'}</p><button class="btn primary" data-arena ${b.done ? 'disabled' : ''}>${b.done ? 'One bout a day' : 'Enter the arena'}</button></div>`;
     } else if (tab === 'temple') {
       const p = 50 * (1 + S.party.length), ok = S.player.karma >= -50;
       body = `<p>The great cathedral of the Six. Its priests heal anyone of faith who can pay the offering.</p>${ok ? '' : '<p class="warn">The priests look at you and see what you have done. They will not bless you.</p>'}<div class="row"><button class="btn primary" data-bless ${!ok || S.coin < p ? 'disabled' : ''}>Healing and blessing (${fmtCoins(p)})</button></div>`;
@@ -1267,22 +1320,26 @@ export class UI {
       body = `<p>The Council State's envoys ask every traveller from the Kingdom the same questions: about a white tomb, about a masked magic caster, about undead that do not rot.</p>${S.flags['argland.told'] ? '<p class="muted">You have told them what you know.</p>' : knows ? `<div class="row"><button class="btn primary" data-council>Tell them what you know (600c)</button></div>${NZ.friendly(S) ? '<p class="warn">You deal with the Tomb. It will learn of this.</p>' : ''}` : '<p class="muted">You know nothing they want.</p>'}`;
     } else if (tab === 'home') {
       const back = TR.edgeOf(A.region);
-      body = `<p>You have been in ${esc(R.name)} since ${fmtDate(A.since)}. The way home is by the ${esc(PLACES[back].name)}.</p><div class="board">${Object.entries(TR.MODES).map(([k, M]) => {
+      body = `<p>You have been in ${esc(R.name)} since ${fmtDate(A.since)}. The way home is by the ${esc(PLACES[back].name)}.${walk ? ' Companions you told to wait here stay in the city.' : ''}</p><div class="board">${Object.entries(TR.MODES).map(([k, M]) => {
         const days = Math.max(1, Math.round(R.days * M.speed)), fare = M.fare * days * (1 + S.party.length), off = (k === 'coach' && A.region === 'dwarves') || fare > S.coin;
         return `<div class="qcard"><b>${esc(M.name)}</b><small>${days} days · ${fare ? fmtCoins(fare) : `${days * (1 + S.party.length)} rations`} · ambush risk ${Math.round(R.danger * M.risk * 100)}%</small><p>${esc(M.desc)}</p><button class="btn primary" data-home="${k}" ${off ? 'disabled' : ''}>Set out for home</button></div>`;
       }).join('')}</div>`;
     }
-    const m = this.open('wide abroad', `<h2>${icon('castle')} ${esc(R.name)} <small>${esc(R.full)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>
-      <p class="muted">${esc(R.desc)}</p><p>Your money: <b>${fmtCoins(S.coin)}</b>${N.stance === 'enemy' && N.heat ? ` · the Tomb's attention cools faster here (${Math.round(N.heat)})` : ''}</p>
-      ${deliveries.map((q) => `<div class="pcard"><b>${esc(q.title)}</b><p>${esc(q.desc)}</p><button class="btn primary" data-deliver="${q.id}">Hand over the report</button></div>`).join('')}
+    const money = `<p>Your money: <b>${fmtCoins(S.coin)}</b>${N.stance === 'enemy' && N.heat ? ` · the Tomb's attention cools faster here (${Math.round(N.heat)})` : ''}</p>`;
+    const hand = deliveries.map((q) => `<div class="pcard"><b>${esc(q.title)}</b><p>${esc(q.desc)}</p><button class="btn primary" data-deliver="${q.id}">Hand over the report</button></div>`).join('');
+    const m = walk
+      ? this.open('wide venue', `<h2>${icon('castle')} ${esc(names[tab])} <small>${npc ? esc(npc.name) + ' · ' : ''}${esc(R.name)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>${money}${hand}
+        <div class="abroad-body">${body}</div><div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } })
+      : this.open('wide abroad', `<h2>${icon('castle')} ${esc(R.name)} <small>${esc(R.full)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>
+      <p class="muted">${esc(R.desc)}</p>${money}${hand}
       <div class="tabs">${tabs.map((t) => `<button class="tab ${t === tab ? 'on' : ''}" data-abt="${t}">${esc(names[t])}</button>`).join('')}</div>
       <div class="abroad-body">${body}</div>
       <div class="row"><button class="btn" data-save>Save game</button></div>`);
-    const re = () => this.openAbroad();
+    const re = () => this.openAbroad(venue, npc);
     this.bind(m, '[data-abt]', (d) => { this.abTab = d.abt; re(); });
     this.bind(m, '[data-save]', () => { this.toast(g.save('auto') ? 'Saved (autosave slot).' : 'Could not save.'); });
-    this.bind(m, '[data-buy]', (d) => { const x = TR.cityStock(A.region).find((y) => y.id === d.buy); if (x && S.coin >= x.price) { S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); } re(); });
-    this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
+    this.bind(m, '[data-buy]', (d) => { const x = TR.cityStock(A.region, shop).find((y) => y.id === d.buy); if (x && S.coin >= x.price) { S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); } re(); });
+    this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell, shop); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
     this.bind(m, '[data-bm]', (d) => { const p = Math.round(ITEMS[d.bm].value * 1.4); if (S.coin >= p) { S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.sfx('coin'); } re(); });
     this.bind(m, '[data-inn]', () => {
       const p = C.inn * (1 + S.party.length); if (S.coin < p) return;
@@ -1296,7 +1353,7 @@ export class UI {
     this.bind(m, '[data-deliver]', (d) => { const q = S.quests.find((x) => x.id === d.deliver); if (q) { CH.invRemove(S.inv, q.target.item, 1); g.completeQuest(q); } re(); });
     this.bind(m, '[data-arena]', () => {
       const b = TR.arenaBout(S, CH.totalLevel(S.player)); if (b.done) return;
-      g.abroadBattle({ enemies: b.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: `Imperial Arena: ${b.name}`, canFlee: false, meta: { arena: true, lethal: false } }, (res) => {
+      g.abroadBattle({ enemies: b.members.map(([mid, l, name]) => unitFromMonster(mid, 'enemy', { lvl: l, name })), title: `Imperial Arena: ${b.name}`, canFlee: false, meta: { arena: true, lethal: false } }, (res) => {
         if (res.state === 'victory') { S.coin += b.prize; TR.arenaWin(S); g.journal(`You won your bout in the Imperial Arena: ${b.name}. Prize: ${fmtCoins(b.prize)}.`, true); if (b.champion) { g.factionRep('empire', 10); g.rumor('martial_king', `${S.player.name} beat the Martial King in the Imperial Arena at Arwintar.`, 'waystation', { offmap: true }); } }
         else TR.arenaLoss(S);
       });

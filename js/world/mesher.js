@@ -37,8 +37,8 @@ const PATS = new Uint8Array(256);
 for (const [k, v] of Object.entries({
   GRASS: 'GRASS', DIRT: 'SOIL', MUD: 'SOIL', ASH: 'SOIL', STONE: 'STONE', DARKSTONE: 'STONE', IRON_ORE: 'STONE', MITHRIL_ORE: 'STONE', TOMBSTONE: 'STONE', OBSIDIAN: 'STONE',
   COBBLE: 'COBBLE', GRAVEL: 'PEBBLE', PATH: 'PEBBLE', BRICK: 'BRICK', PLANKS: 'PLANK', CHEST: 'PLANK', BOARD: 'PLANK', ALCHEMY: 'PLANK', LOG: 'LOG', DEAD_WOOD: 'LOG', CHARRED: 'LOG',
-  LEAVES: 'LEAF', PINE_LEAVES: 'LEAF', BIRCH_LEAVES: 'LEAF', ROOF_RED: 'TILE', ROOF_SLATE: 'TILE', PLASTER: 'PLASTER', HAY: 'THATCH',
-  WOOL_RED: 'CLOTH', WOOL_BLUE: 'CLOTH', CLOTH_GREEN: 'CLOTH', CARPET: 'CLOTH', BANNER_KING: 'CLOTH', BANNER_AINZ: 'CLOTH', BED: 'CLOTH',
+  LEAVES: 'LEAF', PINE_LEAVES: 'LEAF', BIRCH_LEAVES: 'LEAF', ROOF_RED: 'TILE', ROOF_SLATE: 'TILE', ROOF_COPPER: 'TILE', PLASTER: 'PLASTER', HAY: 'THATCH',
+  WOOL_RED: 'CLOTH', WOOL_BLUE: 'CLOTH', CLOTH_GREEN: 'CLOTH', CARPET: 'CLOTH', BANNER_KING: 'CLOTH', BANNER_AINZ: 'CLOTH', BANNER_EMPIRE: 'CLOTH', BED: 'CLOTH',
   MARBLE: 'MARBLE', BARREL: 'BARREL', BOOKSHELF: 'BOOKS', FARMLAND: 'FURROW', SAND: 'GRAIN', SNOW: 'GRAIN', GLASS: 'GLASS',
   ANVIL: 'METAL', GOLD: 'METAL', FORGE: 'STONE', CRATE: 'CRATE', SANDSTONE: 'STRATA', IRON_BARS: 'BARS', BONE: 'PEBBLE',
   STONEBRICK: 'ASHLAR', BLOODSTONE: 'ASHLAR', DARK_PLANKS: 'PLANK', SIGN: 'PLANK', WOOL_WHITE: 'CLOTH', KITCHEN: 'BRICK', BIRCH_LOG: 'LOG', MOSS: 'COBBLE', ICE: 'GRAIN', ALTAR: 'MARBLE', LANTERN: 'LANTERN',
@@ -113,7 +113,7 @@ export function meshChunk(world, cx, cz, opts = {}) {
   // 1. copy the padded region
   for (let gz = -1; gz <= 1; gz++) for (let gx = -1; gx <= 1; gx++) {
     const ncx = cx + gx, ncz = cz + gz;
-    const inWorld = ncx >= 0 && ncz >= 0 && ncx < WORLD.X / CS && ncz < WORLD.Z / CS;
+    const inWorld = ncx >= 0 && ncz >= 0 && ncx < (world.X || WORLD.X) / CS && ncz < (world.Z || WORLD.Z) / CS;
     const ch = inWorld ? world.getChunk(ncx, ncz) : null;
     const ax = gx < 0 ? CS - M : 0, bx = gx > 0 ? M : CS; // local x range in neighbour
     const az = gz < 0 ? CS - M : 0, bz = gz > 0 ? M : CS;

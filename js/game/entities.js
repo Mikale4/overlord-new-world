@@ -9,6 +9,7 @@ import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES }
 import { LOCATIONS } from '../sim/quests.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
+import { REGIONS } from '../data/regions.js';
 
 const NPC_RADIUS = 70, NPC_DROP = 90, PACK_DROP = 120;
 
@@ -84,11 +85,13 @@ export class Entities {
   }
   syncNPCs() {
     const S = this.g.S, P = this.g.player.body.pos;
-    const hour = hourOf(S.t), day = dayOf(S.t), want = [];
+    const hour = hourOf(S.t), day = dayOf(S.t), want = [], city = this.g.city?.region || null;
     for (const n of Object.values(S.npcs)) {
       if (n.inParty) continue;
       const e = this.npc.get(n.id);
-      if (!n.alive || n.away || n.hiddenFromWorld) { if (e) this.remove(e); continue; }
+      // the people of a foreign city (sim/cityfolk.js) live only on its map, and the borderlands' only on theirs
+      const away = (REGIONS[n.place] ? n.place : null) !== city;
+      if (!n.alive || n.away || n.hiddenFromWorld || away) { if (e) this.remove(e); continue; }
       const tg = this.npcTarget(n, hour, day);
       if (!tg) { if (e) this.remove(e); continue; }
       const d = Math.hypot(tg.x - P.x, tg.z - P.z);
@@ -117,7 +120,7 @@ export class Entities {
     while (budget > 0 && Q.length) {
       const [, n, tg] = Q.shift();
       if (this.npc.has(n.id) || !n.alive || n.away || n.inParty || n.hiddenFromWorld) continue;
-      const y = tg.y != null && !tg.loose ? tg.y : this.groundY(tg.x, tg.z, tg.y ?? heightAt(tg.x, tg.z) + 1);
+      const y = tg.y != null && !tg.loose ? tg.y : this.groundY(tg.x, tg.z, tg.y ?? this.g.groundHeight(tg.x, tg.z) + 1);
       if (y == null) continue;
       const model = modelForNPC(n);
       const ent = this.makeEnt('npc', model, tg.x + 0.5, y, tg.z + 0.5, { npcId: n.id, speed: n.role === 'child' ? 2.6 : 1.9 + (hashStr(n.id) % 5) * 0.1, talkable: !n.silent, name: n.name });
@@ -222,11 +225,13 @@ export class Entities {
     const ids = [...S.party, ...along];
     const want = new Set(ids);
     for (const [id, e] of this.comp) if (!want.has(id)) this.remove(e);
+    const city = this.g.city?.region || null;
     ids.forEach((id, i) => {
       const c = S.companions[id];
       if (!c) return;
       let e = this.comp.get(id);
       if (c.caravan) { if (e) this.remove(e); return; } // away with one of your wagons
+      if (c.waitAt && (c.waitAt.city || null) !== city) { if (e) this.remove(e); return; } // waiting on another map
       const look = JSON.stringify(lookForChar(c)) + (c.form || c.monster || '');
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
@@ -437,9 +442,12 @@ export class Entities {
     this.pathBudget = 2;
     if (this.syncT <= 0) {
       this.syncT = 0.6;
-      this.syncNPCs(); this.syncCompanions(); this.syncLocations();
-      this.spawnT -= 0.6;
-      if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }
+      this.syncNPCs(); this.syncCompanions();
+      if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
+        this.syncLocations();
+        this.spawnT -= 0.6;
+        if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }
+      }
     }
     this.spawnQueued();
     for (const e of this.list) {

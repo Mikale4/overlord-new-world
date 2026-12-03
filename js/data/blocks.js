@@ -109,6 +109,10 @@ def(85, 'COUNTER', 'Shop counter', '#6a4b2e', { opaque: false, hard: 0, interact
 def(86, 'STRONGBOX', 'Strongbox', '#2e2e34', { opaque: false, hard: 0, interact: 'treasury', var: 0.03 });
 def(87, 'DESK', 'Writing desk', '#4e3a28', { opaque: false, hard: 0, interact: 'ledger', var: 0.03 });
 def(88, 'ARMORSTAND', 'Armour stand', '#74747e', { opaque: false, hard: 0, var: 0.03 });
+// Arwintar (world/arwintar.js): the Empire's blue banners, the copper roofs gone green, a marble statue
+def(89, 'BANNER_EMPIRE', 'Imperial banner', '#26306e', { hard: 0, var: 0.04 });
+def(90, 'ROOF_COPPER', 'Copper roof', '#4f8a78', { hard: 2, var: 0.09 });
+def(91, 'STATUE', 'Marble statue', '#d6d2cc', { opaque: false, hard: 0, var: 0.02 });
 
 export const isSolid = (id) => BLOCKS[id] ? BLOCKS[id].solid : false;
 export const isOpaque = (id) => BLOCKS[id] ? BLOCKS[id].opaque : false;

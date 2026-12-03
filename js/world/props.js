@@ -464,6 +464,36 @@ function armorstand(g, { above, below }) {
   }
 }
 
+function statue(g, { above, below }) {
+  // a marble emperor of old on a plinth, three blocks tall when stacked: a laurel in gilt, a sword held high
+  const robe = (x, y, z) => ((x + (y >> 2)) % 3 === 0 ? MARBLE_D : MARBLE); // the folds run down the robe
+  if (above && !below) { // the plinth, and the hem of the robe on it
+    g.box(0, 0, 0, 15, 2, 15, MARBLE_D); g.box(1, 3, 1, 14, 4, 14, MARBLE); g.box(1, 5, 1, 14, 5, 14, MARBLE_D);
+    g.box(5, 1, 15, 10, 2, 15, GOLD_D); // the inscription plate
+    g.ell(7.5, 13, 7.5, 4.6, 7.5, 3.8, robe);
+    g.box(5, 6, 10, 6, 7, 12, MARBLE_D); g.box(9, 6, 10, 10, 7, 12, MARBLE_D); // sandalled feet under the hem
+  } else if (above && below) { // the body: robe, belt, cloak, the left hand on a shield
+    g.ell(7.5, 2, 7.5, 4.2, 6, 3.6, robe);
+    g.box(3, 5, 5, 12, 13, 10, robe);
+    g.box(3, 7, 5, 12, 7, 10, GOLD); // the belt
+    g.box(2, 4, 4, 13, 14, 4, MARBLE_D); // the cloak down the back
+    g.box(2, 12, 5, 13, 15, 10, MARBLE); g.box(1, 13, 6, 2, 15, 9, MARBLE_D); g.box(13, 13, 6, 14, 15, 9, MARBLE_D); // shoulders
+    g.box(1, 6, 6, 2, 12, 9, MARBLE); g.ell(1.5, 6, 9.5, 1.6, 3.6, 2.8, MARBLE_D); // the left arm, a shield at the side
+    g.box(13, 11, 6, 14, 15, 8, MARBLE); // the right arm, raised
+  } else if (below) { // head, laurel, the arm and the sword in the air
+    g.box(6, 0, 6, 9, 1, 9, MARBLE);
+    g.ell(7.5, 4.5, 7.5, 2.8, 3.2, 2.8, MARBLE);
+    g.box(6, 4, 10, 6, 4, 10, MARBLE_D); g.box(9, 4, 10, 9, 4, 10, MARBLE_D); // the eyes carved
+    for (let a = 0; a < 16; a++) { const t = (a / 16) * Math.PI * 2; g.set(Math.round(7.5 + Math.cos(t) * 3), 6, Math.round(7.5 + Math.sin(t) * 3), a % 2 ? GOLD : GOLD_D); }
+    g.box(13, 0, 6, 14, 5, 8, MARBLE); g.box(12, 5, 6, 15, 7, 8, MARBLE_D); // forearm and fist
+    g.box(11, 8, 7, 15, 8, 7, GOLD); g.box(13, 9, 7, 13, 15, 7, STONE_L); g.box(13, 6, 7, 13, 7, 7, GOLD_D); // hilt and blade
+  } else { // alone: a bust on a pedestal
+    g.box(3, 0, 3, 12, 1, 12, MARBLE_D); g.box(5, 2, 5, 10, 6, 10, MARBLE);
+    g.ell(7.5, 9, 7.5, 3.6, 2.2, 2.4, MARBLE_D); g.ell(7.5, 12.5, 7.5, 2.4, 2.8, 2.4, MARBLE);
+    for (let a = 0; a < 12; a++) { const t = (a / 12) * Math.PI * 2; g.set(Math.round(7.5 + Math.cos(t) * 2.5), 14, Math.round(7.5 + Math.sin(t) * 2.5), GOLD); }
+  }
+}
+
 // id → model, and how its shape depends on its neighbours (face: turn its front to the open side; conn: join
 // up with its own kind; bed / lantern / chair / stack: special rules), and how many variants it has
 const DEFS = {};
@@ -500,6 +530,7 @@ def('COUNTER', counter, { conn: true, vars: 3, shadow: 1 });
 def('STRONGBOX', strongbox, { face: true, shadow: 1 });
 def('DESK', desk, { face: true, shadow: 1 });
 def('ARMORSTAND', armorstand, { face: true, stack: true, shadow: 1 });
+def('STATUE', statue, { face: true, stack: true, shadow: 1 });
 
 export const PROP = new Uint8Array(256), PROP_SHADOW = new Uint8Array(256), PROP_TINT = new Uint8Array(256);
 for (const id in DEFS) { PROP[id] = 1; PROP_SHADOW[id] = DEFS[id].shadow ? 1 : 0; PROP_TINT[id] = DEFS[id].tint ? 1 : 0; }

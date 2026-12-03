@@ -1,4 +1,5 @@
-// Chunked voxel store with lazy generation, player edits and spatial queries.
+// Chunked voxel store with lazy generation, player edits and spatial queries. The borderlands use the default
+// generator (gen.js); a foreign city you can walk (world/arwintar.js) passes its own, with its own size.
 import { B, BLOCKS } from '../data/blocks.js';
 import { WORLD } from './geo.js';
 import { Generator, idx, computeTop } from './gen.js';
@@ -6,8 +7,9 @@ import { Generator, idx, computeTop } from './gen.js';
 const { CS, H, X, Z } = WORLD;
 
 export class World {
-  constructor(flags) {
-    this.gen = new Generator(flags);
+  constructor(flags, gen = null) {
+    this.gen = gen || new Generator(flags);
+    this.X = this.gen.X || X; this.Z = this.gen.Z || Z;
     this.plan = this.gen.plan;
     this.chunks = new Map();
     this.edits = new Map(); // global index -> block
@@ -32,30 +34,30 @@ export class World {
     const x0 = c.cx * CS, z0 = c.cz * CS;
     let any = false;
     for (const [gi, b] of this.edits) {
-      const x = gi % X, z = Math.floor(gi / X) % Z, y = Math.floor(gi / (X * Z));
+      const x = gi % this.X, z = Math.floor(gi / this.X) % this.Z, y = Math.floor(gi / (this.X * this.Z));
       if (x >= x0 && x < x0 + CS && z >= z0 && z < z0 + CS) { c.data[idx(x - x0, y, z - z0)] = b; any = true; }
     }
     if (any) computeTop(c);
   }
   getBlock(x, y, z) {
     if (y < 0) return B.STONE;
-    if (y >= H || x < 0 || z < 0 || x >= X || z >= Z) return 0;
+    if (y >= H || x < 0 || z < 0 || x >= this.X || z >= this.Z) return 0;
     const c = this.getChunk(x >> 5, z >> 5);
     return c.data[idx(x & 31, y, z & 31)];
   }
   // Fast read that never generates: returns -1 when the chunk is absent.
   peek(x, y, z) {
     if (y < 0) return B.STONE;
-    if (y >= H || x < 0 || z < 0 || x >= X || z >= Z) return 0;
+    if (y >= H || x < 0 || z < 0 || x >= this.X || z >= this.Z) return 0;
     const c = this.chunks.get((x >> 5) + (z >> 5) * 64);
     return c ? c.data[idx(x & 31, y, z & 31)] : -1;
   }
   setBlock(x, y, z, b, record = true) {
-    if (y < 0 || y >= H || x < 0 || z < 0 || x >= X || z >= Z) return;
+    if (y < 0 || y >= H || x < 0 || z < 0 || x >= this.X || z >= this.Z) return;
     const c = this.getChunk(x >> 5, z >> 5);
     c.data[idx(x & 31, y, z & 31)] = b;
     c.version++;
-    if (record) this.edits.set(x + z * X + y * X * Z, b);
+    if (record) this.edits.set(x + z * this.X + y * this.X * this.Z, b);
     computeTop(c);
     this.markDirty(x, z);
   }

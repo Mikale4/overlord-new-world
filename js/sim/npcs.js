@@ -283,6 +283,12 @@ export function scheduleFor(n, hour, day, story = {}) {
       return h >= 22 || h < 6 ? { act: 'patrol', anchor: 'center' } : { act: 'work', anchor: 'field' };
     case 'special':
       return { act: 'wander', anchor: 'center' };
+    case 'arena': // Arwintar's arena-goers (sim/cityfolk.js): in the stands by day, at the inn after
+      if (h < 6.5 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
+      if (h < 9.5) return { act: 'home', anchor: 'home' };
+      if (h < 17.5) return { act: 'social', anchor: 'seat' };
+      if (h < 21.5) return { act: 'tavern', anchor: 'tavern' };
+      return { act: 'home', anchor: 'home' };
     case 'guild': // with a room for their job under the base (rpg/owned.js), members work there by day
       if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
       if (n.work && h >= 8 && h < 18) return { act: 'work', anchor: 'work' };
@@ -292,8 +298,9 @@ export function scheduleFor(n, hour, day, story = {}) {
   }
 }
 
-// Guard posts around E-Rantel (gates and the market).
+// Guard posts around E-Rantel (gates and the market). A city with its own plan (world/arwintar.js) lists its own.
 export function guardPosts(plan) {
+  if (plan.meta.posts) return plan.meta.posts;
   const P = PLACES.erantel;
   return [
     { x: P.x, z: P.z + P.rz - 4 }, { x: P.x, z: P.z - P.rz + 4 }, { x: P.x - P.rx + 4, z: P.z }, { x: P.x + P.rx - 4, z: P.z },
@@ -324,17 +331,19 @@ export function resolveAnchor(plan, n, anchor, day = 0) {
     case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);
     case 'work': {
+      if (n.workAt) return n.workAt;
       if (n.work) { const [bid, key] = n.work.split(':'); const b = B[bid]; if (b) { if (key === 'spot') return b.spots.length ? r.pick(b.spots) : b.inside; return b[key] || b.work || b.inside; } }
       return home?.work || home?.inside || jit(placeCenter());
     }
-    case 'field': { const f = plan.meta[n.place]?.fields; return f ? jit(r.pick(f), 6) : jit(placeCenter(), 8); }
-    case 'center': return jit(placeCenter(), n.place === 'erantel' ? 8 : 5);
+    case 'field': { const m = plan.meta[n.place]; if (m?.streets) return jit(r.pick(m.streets), 2); const f = m?.fields; return f ? jit(r.pick(f), 6) : jit(placeCenter(), 8); }
+    case 'center': { const st = plan.meta[n.place]?.streets; if (st) return jit(r.pick(st), 2); return jit(placeCenter(), n.place === 'erantel' ? 8 : 5); } // a city's people spread along its streets
     case 'market': return plan.meta.market ? jit(plan.meta.market.center, 7) : jit(placeCenter(), 6);
     case 'stall': { const s = plan.meta.market?.stalls?.[n.stall]; return s ? s.work : jit(placeCenter()); }
     case 'tavern': return inn() || jit(placeCenter());
     case 'guild': { const g = B.er_guild; return g ? (g.spots.length ? r.pick(g.spots) : g.inside) : jit(placeCenter()); }
     case 'labor': { const ids = Object.keys(B).filter((k) => B[k].kind === 'warehouse' && B[k].place === n.place); return ids.length ? (B[r.pick(ids)].work || B[r.pick(ids)].inside) : jit(placeCenter()); }
-    case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: null, z: p.z + r.int(-2, 2), loose: true }; }
+    case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: p.y ?? null, z: p.z + r.int(-2, 2), loose: true }; }
+    case 'seat': { const seats = plan.meta.arena?.seats; return seats?.length ? seats[(n.seat || 0) % seats.length] : jit(placeCenter()); }
     case 'alley': return { x: 832 + r.int(-4, 4), y: null, z: 745 + r.int(-3, 3), loose: true };
     case 'hut': { const h = plan.meta.greenclaw?.huts?.[(n.hut || 0) % (plan.meta.greenclaw?.huts?.length || 1)]; return h || jit(placeCenter()); }
     case 'shore': return jit(plan.meta.greenclaw?.shore || placeCenter(), 4);

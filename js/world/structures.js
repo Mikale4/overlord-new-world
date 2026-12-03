@@ -58,6 +58,9 @@ const STYLES = {
   noble: { found: B.STONEBRICK, floor: B.PLANKS, wall: B.PLASTER, corner: B.STONEBRICK, beam: B.STONEBRICK, base: B.STONEBRICK, roof: B.ROOF_SLATE, gable: B.PLASTER },
   slum: { found: B.COBBLE, floor: B.PLANKS, wall: B.DARK_PLANKS, corner: B.LOG, beam: B.LOG, base: B.COBBLE, roof: B.HAY, gable: B.DARK_PLANKS },
   ruin: { found: B.MOSS, floor: B.STONEBRICK, wall: B.MOSS, corner: B.STONEBRICK, beam: B.STONEBRICK, base: B.STONEBRICK, roof: 0, gable: B.MOSS },
+  // Arwintar (world/arwintar.js): white plaster on marble, copper roofs gone green, or the older red tile
+  imperial: { found: B.MARBLE, floor: B.PLANKS, wall: B.PLASTER, corner: B.MARBLE, beam: B.STONEBRICK, base: B.MARBLE, roof: B.ROOF_COPPER, gable: B.PLASTER },
+  imperialred: { found: B.MARBLE, floor: B.PLANKS, wall: B.PLASTER, corner: B.STONEBRICK, beam: B.DARK_PLANKS, base: B.STONEBRICK, roof: B.ROOF_RED, gable: B.PLASTER, posts: true },
 };
 
 // Interior layouts. Each pushes furniture [lx, ly, lz, block] and records anchors in meta (in local space,
@@ -838,9 +841,9 @@ function signsPlan(out) {
     { x: 516, z: 528, text: 'North: the old mine trail, through the Great Forest of Tob. Travellers beware.' },
     { x: 727, z: 875, text: 'East: the crypt trail into the Katze Plains. The mist hides the dead.' },
     { x: 798, z: 604, text: 'North-east: hill trail. Mercenaries have been seen in the eastern hills.' },
-    { x: 10, z: 716, text: 'The road west continues for days toward the Royal Capital of Re-Estize. (Travel beyond this region is not part of this build yet.)' },
-    { x: 1013, z: 694, text: 'The road east leads to Arwintar, capital of the Baharuth Empire. (Travel beyond this region is not part of this build yet.)' },
-    { x: 617, z: 1013, text: 'The road south leads to the Slane Theocracy. (Travel beyond this region is not part of this build yet.)' },
+    { x: 10, z: 716, text: 'The road west continues for days toward the Royal Capital of Re-Estize. Walk on to the end of the road to set out.' },
+    { x: 1013, z: 694, text: 'The road east leads to Arwintar, capital of the Baharuth Empire, and on to the Argland Council State. Walk on to the end of the road to set out.' },
+    { x: 617, z: 1013, text: 'The road south leads to the Holy City of the Slane Theocracy. Walk on to the end of the road to set out.' },
     { x: 336, z: 446, text: 'Hollin Hamlet.' },
   ];
   out.push({
@@ -875,7 +878,8 @@ function katzeCampPlan(out) {
 }
 
 // --- Plan ---------------------------------------------------------------------------------------
-export function buildPlan() {
+// An empty plan: the structures, the anchors people use (meta), the buildings by id and what can be used in them.
+export function newPlan() {
   const out = [];
   out.meta = {};
   out.buildings = {};
@@ -893,6 +897,10 @@ export function buildPlan() {
       m.stations.forEach((st) => out.interact.set(`${st.x},${st.y},${st.z}`, { type: st.type, building: m.id, label: st.type[0].toUpperCase() + st.type.slice(1) }));
     }
   };
+  return out;
+}
+export function buildPlan() {
+  const out = newPlan();
   erantelPlan(out);
   carnePlan(out);
   hollinPlan(out);

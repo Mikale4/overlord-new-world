@@ -1,0 +1,99 @@
+// Battle traits: the mechanics that make each class and monster family fight in its own way.
+// The combat engine reads these; the UI shows the same text in character creation, on the
+// character sheet and in battle.
+
+export const TRAITS = {
+  zoc: { name: 'Zone of Control', desc: 'Enemies that walk away from you get a free strike in the back (one per round).' },
+  guardstance: { name: 'Guard Stance', desc: 'Ending your turn without acting raises your guard: +50% counter-attack chance and full-strength strikes against anyone slipping past.' },
+  block: { name: 'Shield Block', desc: 'With a shield, 25% chance (40% while guarding) to block a frontal blow, taking only a third of it.' },
+  fury: { name: 'Fury', desc: 'Every blow you give or take builds Fury (+0.4% damage per point, up to +40%). It cools each turn, so keep fighting.' },
+  overwatch: { name: 'Overwatch', desc: 'End your turn with Overwatch to shoot the first enemy that moves into range.' },
+  highground: { name: 'High Ground', desc: 'Shooting downhill adds 1 range per 2 blocks of height and 15% damage.' },
+  ambush: { name: 'Ambush', desc: 'You begin every battle hidden unless an enemy starts right next to you. Your first strike is a sneak attack.' },
+  slippery: { name: 'Slippery', desc: 'You never provoke free strikes when moving away from enemies.' },
+  opportunist: { name: 'Opportunist', desc: 'Killing a foe on your turn lets you move again.' },
+  overheal: { name: 'Divine Ward', desc: 'Healing beyond full health becomes a protective ward (half the excess, up to 30% of max HP).' },
+  focus: { name: 'Spell Focus', desc: 'Casting without moving first adds 20% spell damage and makes your spells harder to resist.' },
+  combo: { name: 'Combo Chain', desc: 'Each consecutive hit on the same foe adds 12% damage (up to 4 stacks). Switching targets resets the chain.' },
+  flow: { name: 'Flowing Step', desc: 'After a melee hit you can always take 2 more steps, even if you already moved.' },
+  deflect: { name: 'Deflect Missiles', desc: '30% chance to knock arrows and thrown weapons aside.' },
+  wild: { name: 'Wild Bond', desc: 'Your summoned beasts stay 2 turns longer and the brambles you grow last longer.' },
+  pack: { name: 'Pack Hunter', desc: 'Circles to strike from the side and behind, and gangs up on one target.' },
+  skirmish: { name: 'Skirmisher', desc: 'Shoots and then falls back to keep its distance.' },
+  brute: { name: 'Brute', desc: 'Charges the nearest foe and smashes them aside.' },
+  coward: { name: 'Cowardly', desc: 'Picks on the weakest and runs when hurt.' },
+  relentless: { name: 'Relentless', desc: 'Mindless: never afraid, never careful.' },
+};
+
+export const CLASS_TRAITS = {
+  fighter: ['zoc', 'guardstance', 'block'],
+  warrior: ['zoc', 'fury'],
+  ranger: ['overwatch', 'highground'],
+  thief: ['ambush', 'slippery', 'opportunist'],
+  cleric: ['overheal'],
+  mage: ['focus'],
+  monk: ['combo', 'flow', 'deflect', 'slippery'],
+  druid: ['wild'],
+  knight: ['zoc', 'guardstance', 'block'],
+  paladin: ['zoc', 'block', 'overheal'],
+  dark_knight: ['zoc', 'fury'],
+  berserker: ['zoc', 'fury'],
+  swordmaster: ['zoc', 'guardstance'],
+  assassin: ['ambush', 'slippery', 'opportunist'],
+  ninja: ['ambush', 'slippery', 'opportunist', 'flow'],
+  priest: ['overheal'],
+  necromancer: ['focus'],
+  summoner: ['focus', 'wild'],
+  spellblade: ['zoc', 'focus'],
+  beast_tamer: ['wild', 'highground'],
+  sword_saint: ['zoc', 'guardstance'],
+  archmage: ['focus'],
+  eclipse: ['focus'],
+};
+
+// How each base class plays, shown in character creation.
+export const CLASS_STYLE = {
+  fighter: { role: 'Front line · defender', style: 'Holds the line. Enemies who try to walk past you get struck; guard instead of attacking to counter everything that comes at you. Shove foes into walls and each other.' },
+  warrior: { role: 'Front line · aggressor', style: 'Charges across the field to slam into the enemy and knock them back. Fury builds with every blow given or taken, so the longer the fight, the harder you hit.' },
+  ranger: { role: 'Ranged · marksman', style: 'Fights from range and height. Climb for extra range and damage, mark targets for the party, and set Overwatch to shoot whatever moves.' },
+  thief: { role: 'Skirmisher · striker', style: 'Starts every fight hidden. Strike from behind for huge damage, slip away without provoking free strikes, and move again after every kill.' },
+  cleric: { role: 'Support · healer', style: 'Keeps the party standing. Overhealing turns into protective wards, holy fire burns the undead, and blessings strengthen everyone nearby.' },
+  mage: { role: 'Ranged · spellcaster', style: 'Fragile but devastating. Stand still to focus your spells for extra power, and combine elements: lightning arcs through water and rain, fire ignites brambles, frost freezes the wet.' },
+  monk: { role: 'Skirmisher · duelist', style: 'Chains hit after hit on one foe for rising damage, then flows two steps away. Deflects arrows and never provokes free strikes.' },
+  druid: { role: 'Control · summoner', style: 'Shapes the battlefield: brambles that tangle and cut, beasts that fight beside you, storms from a clear sky. Set brambles alight with fire for a burning trap.' },
+};
+
+const ZOC_MONSTERS = new Set(['soldier', 'guard', 'imperial', 'mercenary', 'merc_captain', 'knight_disguised', 'hobgoblin', 'ogre', 'troll', 'skeleton_warrior', 'death_knight', 'lizardman', 'gazef', 'brain', 'cocytus', 'shalltear']);
+export function monsterTraits(id, m) {
+  const t = new Set();
+  const tags = m.tags || [];
+  if (tags.includes('beast')) { t.add('pack'); t.add('zoc'); }
+  if (!m.ranged && (ZOC_MONSTERS.has(id) || tags.includes('boss'))) t.add('zoc');
+  if (['soldier', 'guard', 'imperial', 'knight_disguised', 'mercenary', 'skeleton'].includes(id)) t.add('block');
+  if (m.ranged) t.add('skirmish');
+  if (['ogre', 'troll', 'hobgoblin', 'boar', 'death_knight'].includes(id)) t.add('brute');
+  if (['goblin', 'goblin_archer', 'goblin_shaman', 'bandit', 'bandit_archer', 'cultist'].includes(id)) t.add('coward');
+  if (tags.includes('undead') && !tags.includes('boss')) t.add('relentless');
+  if (id === 'clementine') { t.add('slippery'); t.add('opportunist'); t.add('ambush'); }
+  if (id === 'brain' || id === 'gazef') t.add('guardstance');
+  if (['scripture', 'nigun', 'khajit', 'elder_lich', 'goblin_shaman', 'cultist'].includes(id)) t.add('focus');
+  return t;
+}
+
+export function charTraits(classes) {
+  const t = new Set();
+  for (const k of Object.keys(classes || {})) for (const tr of CLASS_TRAITS[k] || []) t.add(tr);
+  return t;
+}
+
+// Default battle behaviour for a character driven by the AI (companions on 'acts alone').
+export function charAI(classes, ranged) {
+  const lv = (k) => classes?.[k] || 0;
+  const best = Object.entries(classes || {}).filter(([k]) => CLASS_TRAITS[k]).sort((a, b) => b[1] - a[1])[0]?.[0] || 'fighter';
+  if (ranged) return 'skirmish';
+  if (['cleric', 'priest'].includes(best) || lv('cleric') + lv('priest') > 3) return 'support';
+  if (['mage', 'necromancer', 'summoner', 'archmage', 'eclipse', 'druid'].includes(best)) return 'caster';
+  if (['thief', 'assassin', 'ninja', 'monk'].includes(best)) return 'flanker';
+  if (['fighter', 'knight', 'paladin'].includes(best)) return 'defender';
+  return 'brute';
+}

@@ -7,7 +7,7 @@ import { Input } from './input.js';
 import { moveBody } from './physics.js';
 import { Entities, lookForChar } from './entities.js';
 import { BattleView } from './battleview.js';
-import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, xpShare } from '../rpg/combat.js';
+import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES } from '../data/items.js';
 import { RACES, ORIGINS } from '../data/races.js';
@@ -117,6 +117,7 @@ export class Game {
     cam.position.set(c.x + Math.sin(a) * 150, 62, c.z + Math.cos(a) * 150);
     cam.lookAt(c.x, 30, c.z);
     this.r.updateEnv(18.6, { rain: 0, cloud: 0.3, fog: 0.1 }, {});
+    this.r.setCutaway(null);
     this.r.updateChunks(this.world, c.x + Math.sin(a) * 60, c.z + Math.cos(a) * 60, 5);
     this.r.setPlayerLight(cam.position, 0);
   }
@@ -176,6 +177,7 @@ export class Game {
     const S = this.S;
     this.entities.clear();
     this.world = new World(S.flags);
+    this.intKey = null;
     if (S.edits) this.world.loadEdits(S.edits);
     this.r.clearChunks();
     const p = this.player.body.pos;
@@ -292,13 +294,49 @@ export class Game {
     return m;
   }
   stealthMul() { return this.S.player.classes.thief || this.S.player.classes.assassin || this.S.player.classes.ninja ? 0.7 : 1; }
+  // Inside a roofed building: returns the cutaway box and height, cached per block the player stands in.
+  interior() {
+    const pos = this.player.body.pos;
+    const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
+    const key = x + ',' + y + ',' + z;
+    if (this.intKey === key) return this.intCache;
+    this.intKey = key;
+    let roof = false;
+    for (let dy = 2; dy <= 8 && !roof; dy++) if (this.world.isSolid(x, y + dy, z)) roof = true;
+    const bid = roof ? this.buildingAt(x, z) : null;
+    const bb = bid && this.world.plan.buildings[bid].bbox;
+    this.intCache = bb ? { bid, box: { x0: bb[0], z0: bb[2], x1: bb[3] + 1, z1: bb[5] + 1 }, y: y + 2.9 } : null;
+    return this.intCache;
+  }
+  camTest(ins) {
+    if (!ins) return undefined;
+    const B0 = ins.box;
+    return (b, x, y, z) => BLOCKS[b].solid && !(y + 0.5 > ins.y && x >= B0.x0 && x < B0.x1 && z >= B0.z0 && z < B0.z1);
+  }
   updateCamera(dt) {
     const cam = this.r.camera, pos = this.player.body.pos, C = this.camera;
+    const ins = this.interior();
+    this.r.setCutaway(ins?.box || null, ins?.y);
+    // Indoors the camera rises over the cut-away walls and looks down into the room.
+    const wantPitch = ins ? Math.max(C.pitch, 0.82) : C.pitch;
+    const wantDist = ins ? clamp(C.dist, 4.5, 8) : C.dist;
+    this.camPitchEff = this.camPitchEff == null ? wantPitch : this.camPitchEff + (wantPitch - this.camPitchEff) * Math.min(1, dt * 5);
+    const pitch = this.camPitchEff;
     const target = new THREE.Vector3(pos.x, pos.y + 1.55, pos.z);
-    const dir = new THREE.Vector3(Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), Math.cos(C.yaw) * Math.cos(C.pitch));
-    let d = C.dist;
-    const hit = this.world.raycast(target.x, target.y, target.z, dir.x, dir.y, dir.z, d + 0.3);
-    if (hit) d = Math.max(0.6, hit.dist - 0.3);
+    const test = this.camTest(ins);
+    const dirFor = (p) => new THREE.Vector3(Math.sin(C.yaw) * Math.cos(p), Math.sin(p), Math.cos(C.yaw) * Math.cos(p));
+    let dir = dirFor(pitch);
+    let d = wantDist;
+    let hit = this.world.raycast(target.x, target.y, target.z, dir.x, dir.y, dir.z, d + 0.3, test);
+    if (hit && ins) {
+      // against a wall indoors: look down more steeply rather than pressing the camera into the wall
+      for (const p of [1.05, 1.25, 1.42]) {
+        if (p <= pitch) continue;
+        const d2 = dirFor(p), h2 = this.world.raycast(target.x, target.y, target.z, d2.x, d2.y, d2.z, d + 0.3, test);
+        if (!h2) { dir = d2; hit = null; this.camPitchEff = p; break; }
+      }
+    }
+    if (hit) d = Math.max(0.3, hit.dist - 0.25);
     this.camSmooth = this.camSmooth == null ? d : this.camSmooth + (d - this.camSmooth) * Math.min(1, dt * (d < this.camSmooth ? 20 : 4));
     cam.position.copy(target).addScaledVector(dir, this.camSmooth);
     cam.lookAt(target);
@@ -538,8 +576,10 @@ export class Game {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
     const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
     const boss = pack.members.some(([m]) => MONSTERS[m].tags.includes('boss'));
+    const lead = pack.ents[0]?.body.pos;
+    const enemies = pack.members.map(([mid, lvl], i) => { const u = unitFromMonster(mid, 'enemy', { lvl }); if (pack.ents[i]) u.ent = pack.ents[i]; return u; });
     this.startBattle({
-      enemies: pack.members.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl })),
+      enemies, from: lead ? { x: lead.x, z: lead.z } : null,
       title: L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke'),
       onEnd: (res) => {
@@ -570,8 +610,24 @@ export class Game {
     const allies = this.partyChars().map((c, i) => unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun }, uid: c.isPlayer ? 'player' : c.id }));
     for (const a of o.allies || []) allies.push(a);
     const grid = gridFromWorld(this.world, Math.floor(pos.x), Math.floor(pos.z), Math.floor(pos.y), o.w || 13, o.h || 11);
-    // orient: allies at the side facing the player's back
-    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun } });
+    // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
+    const anchor = { x: Math.floor(pos.x) - grid.ox, z: Math.floor(pos.z) - grid.oz };
+    connectGrid(grid, anchor.x, anchor.z);
+    // Everyone starts where they actually are: NPCs, companions and monsters near their world positions.
+    const hintAt = (wx, wz) => ({ x: Math.floor(wx) - grid.ox, z: Math.floor(wz) - grid.oz });
+    allies[0].hint = anchor;
+    for (const u of allies.slice(1)) { const e = this.entities.list.find((x) => x.kind === 'comp' && x.compId === u.uid); if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z); }
+    for (const u of [...o.enemies, ...(o.neutrals || [])]) {
+      if (u.hint) continue;
+      const e = u.npcId ? this.entities.npc.get(u.npcId) : u.ent;
+      if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z);
+    }
+    let dir = { x: Math.sin(this.player.yaw), z: Math.cos(this.player.yaw) };
+    if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
+    const indoors = this.interior();
+    const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir } });
+    this.battleCut = indoors;
     battle.onEnd = o.onEnd;
     battle.meta = o.meta || {};
     this.battle = battle;
@@ -591,6 +647,7 @@ export class Game {
   endBattle(battle) {
     const S = this.S;
     this.battleView.end();
+    this.battleCut = null;
     this.mode = 'explore';
     for (const e of this.hidden || []) e.model.visible = true;
     this.player.model.visible = true;

@@ -120,7 +120,7 @@ export class World {
     let nx = 0, ny = 0, nz = 0, t = 0;
     while (t <= maxDist) {
       const b = this.getBlock(x, y, z);
-      if (b && test(b)) return { x, y, z, nx, ny, nz, b, dist: t };
+      if (b && test(b, x, y, z)) return { x, y, z, nx, ny, nz, b, dist: t };
       if (tx < ty && tx < tz) { x += sx; t = tx; tx += tdx; nx = -sx; ny = 0; nz = 0; }
       else if (ty < tz) { y += sy; t = ty; ty += tdy; nx = 0; ny = -sy; nz = 0; }
       else { z += sz; t = tz; tz += tdz; nx = 0; ny = 0; nz = -sz; }

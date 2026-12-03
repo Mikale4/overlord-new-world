@@ -302,6 +302,8 @@ export function humanoid(sp) {
     lHand.add(new THREE.Mesh(cached('shield' + sp.shield + sp.metal, () => { const g = new Grid(); const c = big ? 0x2a2630 : 0x6a4a2a; g.box(-2, big ? -10 : -4, -4, -2, big ? 12 : 4, big ? 5 : 3, c).box(-2, big ? -10 : -4, -4, -2, big ? -10 : -4, big ? 5 : 3, 0x8a8a8a); if (big) g.box(-3, 2, -1, -3, 6, 2, 0x8a1a1a); else g.box(-3, -1, -1, -3, 1, 1, 0xa0a0a0); return g.geometry(); }), mat));
   }
   root.userData.rig = { body, hips, torso, head, armL, armR, legL, legR, lHand, rHand, legLen, scale, kind: 'humanoid' };
+  root.userData.weapon = sp.weapon || 'none';
+  root.userData.shield = !!sp.shield;
   root.userData.mat = mat;
   root.userData.height = (legLen + torsoH + 7) * S * scale;
   addShadow(root, 0.42 * scale);
@@ -413,9 +415,13 @@ export function animate(model, dt, state, speed = 1) {
     const sw = state === 'walk' || state === 'run' ? Math.sin(t * (state === 'run' ? 14 : 8)) * (state === 'run' ? 0.7 : 0.45) : 0;
     R.legs.forEach((l, i) => { l.rotation.x = (i === 0 || i === 3 ? sw : -sw); });
     if (R.tail) R.tail.rotation.y = Math.sin(t * 3) * 0.3;
-    R.head.rotation.x = act ? -Math.sin((act.t / act.dur) * Math.PI) * 0.6 : Math.sin(t * 1.5) * 0.05;
-    R.torso.position.y = R.torso.position.y; // fixed
-    if (state === 'hit') R.body.rotation.z = Math.sin(t * 30) * 0.05; else R.body.rotation.z = 0;
+    const ap = act ? act.t / act.dur : 0;
+    R.head.rotation.x = act ? -Math.sin(ap * Math.PI) * 0.6 : Math.sin(t * (state === 'ready' ? 3 : 1.5)) * 0.05;
+    // pounce: rear up then drive forward; stagger: rock back
+    if (act && !lying) R.body.rotation.x = act.type === 'stagger' ? Math.sin(ap * Math.PI) * 0.25 : act.type === 'dodge' ? 0 : -Math.sin(ap * Math.PI) * 0.3 + (ap < 0.3 ? Math.sin(ap / 0.3 * Math.PI) * 0.25 : 0);
+    if (act?.type === 'dodge') R.body.rotation.z = Math.sin(ap * Math.PI) * 0.35 * (act.dir || 1);
+    else if (state === 'hit') R.body.rotation.z = Math.sin(t * 30) * 0.05; else R.body.rotation.z = 0;
+    if (state === 'ready' && !act) R.body.position.y = Math.sin(t * 2.6) * 0.012;
     return;
   }
   const moving = state === 'walk' || state === 'run';
@@ -425,25 +431,105 @@ export function animate(model, dt, state, speed = 1) {
   R.legL.rotation.x = state === 'sit' ? -1.4 : sw;
   R.legR.rotation.x = state === 'sit' ? -1.4 : -sw;
   R.hips.position.y = R.legLen * S * (state === 'sit' ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
-  let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06;
+  let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
+  const wpn = u.weapon || 'none';
+  const fists = wpn === 'none' || wpn === 'fist';
   if (state === 'swim') { al = -2.6 + Math.sin(t * 4) * 0.5; ar = -2.6 - Math.sin(t * 4) * 0.5; }
+  if (state === 'ready' && !moving) {
+    // combat stance: weight low, weapon up, breathing
+    const br = Math.sin(t * 2.4);
+    dip = 0.035 + br * 0.008; tx = 0.1; ty = Math.sin(t * 0.9) * 0.06;
+    if (wpn === 'bow') { al = -0.35; ar = -0.25; }
+    else if (wpn === 'staff' || wpn === 'wand') { ar = -0.75 + br * 0.03; al = -0.3; arz = -0.15; }
+    else if (fists) { al = -1.2 + br * 0.04; ar = -1.35 - br * 0.04; alz = -0.35; arz = 0.35; }
+    else { ar = -0.6 + br * 0.03; al = u.shield ? -1.0 : -0.35; alz = u.shield ? -0.25 : 0.1; }
+    if (wpn === 'twin') { al = ar; alz = -arz; }
+    R.legL.rotation.x = -0.2; R.legR.rotation.x = 0.24;
+  } else if (state === 'idle') { al = Math.sin(t * 1.3) * 0.03; ar = -al; }
   if (act) {
     const p = act.t / act.dur;
-    if (act.type === 'attack') ar = p < 0.35 ? -2.6 * (p / 0.35) : -2.6 + (p - 0.35) / 0.65 * 3.0;
-    else if (act.type === 'cast') { al = ar = -1.5 - Math.sin(p * Math.PI) * 0.7; alz = 0.3; arz = -0.3; }
-    else if (act.type === 'shoot') { al = -1.55; ar = -1.4 + Math.sin(p * Math.PI) * 0.3; }
-    else if (act.type === 'wave') { ar = -2.8; arz = -0.4 + Math.sin(p * Math.PI * 6) * 0.4; }
-    else if (act.type === 'work') { ar = -1.2 + Math.abs(Math.sin(p * Math.PI * 4)) * -1.2; }
-    else if (act.type === 'bow') { R.torso.rotation.x = Math.sin(p * Math.PI) * 0.5; }
-  } else if (state === 'idle') { al = Math.sin(t * 1.3) * 0.03; ar = -al; }
+    // keyframes [[p, v], ...] eased between
+    const kf = (keys) => {
+      if (p <= keys[0][0]) return keys[0][1];
+      for (let k = 1; k < keys.length; k++) if (p <= keys[k][0]) { const [p0, v0] = keys[k - 1], [p1, v1] = keys[k]; const f = (p - p0) / (p1 - p0 || 1); return v0 + (v1 - v0) * f * f * (3 - 2 * f); }
+      return keys[keys.length - 1][1];
+    };
+    const two = wpn === 'twin' || wpn === 'greataxe' || wpn === 'greatsword' || wpn === 'flamberge';
+    switch (act.type) {
+      case 'attack': case 'slash':
+        ar = kf([[0, -0.55], [0.38, -2.6], [0.55, -0.35], [1, -0.55]]); arz = kf([[0, -0.06], [0.38, -0.85], [0.55, 0.6], [1, -0.06]]);
+        ty = kf([[0, 0], [0.38, 0.55], [0.55, -0.55], [1, 0]]); tx = kf([[0, 0.1], [0.38, -0.05], [0.55, 0.32], [1, 0.1]]); dip = kf([[0, 0.03], [0.55, 0.09], [1, 0.03]]);
+        if (two) { al = ar; alz = -arz; }
+        break;
+      case 'thrust':
+        ar = kf([[0, -0.55], [0.35, -0.9], [0.5, -1.62], [0.7, -1.5], [1, -0.55]]); arz = kf([[0, -0.06], [0.35, -0.3], [0.5, 0.05], [1, -0.06]]);
+        ty = kf([[0, 0], [0.35, 0.45], [0.5, -0.35], [1, 0]]); tx = kf([[0, 0.1], [0.35, 0], [0.5, 0.38], [1, 0.1]]); dip = kf([[0, 0.03], [0.5, 0.11], [1, 0.03]]);
+        if (wpn === 'spear') { al = kf([[0, -0.6], [0.35, -0.8], [0.5, -1.4], [1, -0.6]]); alz = -0.3; }
+        break;
+      case 'smash':
+        ar = al = kf([[0, -0.55], [0.42, -3.0], [0.58, -0.3], [1, -0.55]]); arz = kf([[0, -0.06], [0.42, 0.18], [1, -0.06]]); alz = -arz;
+        tx = kf([[0, 0.1], [0.42, -0.32], [0.58, 0.52], [1, 0.1]]); dip = kf([[0, 0.03], [0.58, 0.17], [1, 0.03]]);
+        break;
+      case 'punch':
+        ar = kf([[0, -1.35], [0.12, -1.0], [0.25, -1.7], [0.4, -1.35], [1, -1.35]]); al = kf([[0, -1.2], [0.45, -1.2], [0.55, -0.9], [0.68, -1.7], [0.82, -1.2], [1, -1.2]]);
+        alz = -0.3; arz = 0.3; ty = kf([[0, 0], [0.25, -0.5], [0.45, 0], [0.68, 0.5], [1, 0]]); tx = kf([[0, 0.1], [0.25, 0.28], [0.68, 0.28], [1, 0.1]]); dip = 0.06;
+        break;
+      case 'draw':
+        al = kf([[0, -0.35], [0.2, -1.55], [0.85, -1.55], [1, -0.35]]); alz = kf([[0, 0.06], [0.2, -0.1], [1, 0.06]]);
+        ar = kf([[0, -0.25], [0.2, -1.55], [0.7, -1.45], [0.76, -1.2], [1, -0.25]]); arz = kf([[0, -0.06], [0.2, 0.3], [0.7, -0.3], [0.76, -0.7], [1, -0.06]]);
+        ty = kf([[0, 0], [0.2, 0.5], [0.8, 0.5], [1, 0]]);
+        break;
+      case 'shoot': al = -1.55; ar = -1.4 + Math.sin(p * Math.PI) * 0.3; break;
+      case 'cast': case 'channel':
+        al = ar = kf([[0, -0.6], [0.3, -1.45], [0.7, -1.5], [1, -0.6]]); alz = kf([[0, 0.06], [0.3, -0.32], [1, 0.06]]); arz = -alz;
+        tx = kf([[0, 0.1], [0.3, 0.18], [1, 0.1]]);
+        break;
+      case 'raise':
+        al = ar = kf([[0, -0.4], [0.35, -2.8], [0.75, -2.8], [1, -0.4]]); alz = kf([[0, 0.06], [0.35, 0.5], [1, 0.06]]); arz = -alz;
+        tx = kf([[0, 0.1], [0.35, -0.2], [1, 0.1]]); headX = kf([[0, 0], [0.35, -0.35], [1, 0]]);
+        break;
+      case 'sweep':
+        al = ar = kf([[0, -0.4], [0.3, -0.9], [0.6, -1.5], [1, -0.4]]); alz = kf([[0, 0.06], [0.3, 1.3], [0.6, -0.15], [1, 0.06]]); arz = -alz;
+        ty = kf([[0, 0], [0.3, 0.3], [0.6, -0.2], [1, 0]]); tx = kf([[0, 0.1], [0.6, 0.25], [1, 0.1]]);
+        break;
+      case 'block':
+        al = kf([[0, -0.4], [0.2, -1.5], [0.8, -1.5], [1, -0.4]]); alz = -0.35; ar = kf([[0, -0.5], [0.2, -0.3], [1, -0.5]]);
+        tx = kf([[0, 0.1], [0.2, -0.18], [1, 0.1]]); dip = kf([[0, 0.03], [0.2, 0.12], [1, 0.03]]);
+        break;
+      case 'dodge': lean = kf([[0, 0], [0.3, 0.45], [0.7, 0.45], [1, 0]]) * (act.dir || 1); dip = kf([[0, 0.03], [0.3, 0.12], [1, 0.03]]); break;
+      case 'stagger':
+        tx = kf([[0, 0.05], [0.2, -0.42], [1, 0.05]]); headX = kf([[0, 0], [0.2, -0.45], [1, 0]]);
+        ar = kf([[0, -0.5], [0.2, -1.0], [1, -0.5]]); arz = kf([[0, -0.06], [0.2, -0.7], [1, -0.06]]); alz = kf([[0, 0.06], [0.2, 0.7], [1, 0.06]]);
+        break;
+      case 'cheer': ar = al = -2.9; arz = -0.3 + Math.sin(p * Math.PI * 6) * 0.3; alz = -arz; dip = Math.abs(Math.sin(p * Math.PI * 3)) * 0.06; break;
+      case 'wave': ar = -2.8; arz = -0.4 + Math.sin(p * Math.PI * 6) * 0.4; break;
+      case 'work': ar = -1.2 + Math.abs(Math.sin(p * Math.PI * 4)) * -1.2; break;
+      case 'bow': tx = Math.sin(p * Math.PI) * 0.5; break;
+      default: break;
+    }
+  }
   R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz; R.armR.rotation.z = arz;
-  if (!act || act.type !== 'bow') R.torso.rotation.x = state === 'hit' ? -0.25 : moving ? 0.06 : 0;
+  R.torso.rotation.x = state === 'hit' && !act ? -0.25 : tx;
+  R.torso.rotation.y = ty;
+  R.hips.position.y -= dip;
+  R.body.rotation.z = lean;
+  R.head.rotation.x = headX;
   R.head.rotation.y = state === 'idle' ? Math.sin(t * 0.4) * 0.25 : 0;
   if (u.cape) u.cape.rotation.x = 0.1 + (moving ? 0.25 + Math.sin(t * f) * 0.05 : Math.sin(t * 1.5) * 0.03);
   if (u.tail) u.tail.rotation.y = Math.sin(t * 2.5) * 0.25;
   if (u.wings) u.wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (-0.5 + Math.sin(t * 2) * 0.12); });
 }
-export function playAction(model, type, dur = 0.5) { model.userData.act = { type, t: 0, dur }; }
+export function playAction(model, type, dur = 0.5, o = {}) { model.userData.act = { type, t: 0, dur, ...o }; }
+// The attack animation that suits what the model is holding.
+export function attackAnim(model) {
+  const w = model.userData.weapon;
+  if (model.userData.rig?.kind !== 'humanoid') return 'attack';
+  if (!w || w === 'none' || w === 'fist') return 'punch';
+  if (w === 'spear' || w === 'dagger' || w === 'rapier') return 'thrust';
+  if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe') return 'smash';
+  if (w === 'bow') return 'draw';
+  return 'slash';
+}
 export function flash(model) { model.userData.flash = 0.25; }
 export function setGlow(model, r, g, b) { model.userData.glow = [r, g, b]; model.userData.mat.emissive.setRGB(r, g, b); }
 export function disposeModel(model) { model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); if (model.userData.mat) model.userData.mat.dispose(); }

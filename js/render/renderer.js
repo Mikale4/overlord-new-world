@@ -16,8 +16,11 @@ void main(){
 const TERRAIN_FS = `
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform vec3 uTorch; uniform vec3 uFogCol;
 uniform float uFogNear; uniform float uFogFar; uniform float uOpacity; uniform vec4 uPlayer; uniform vec3 uPlayerCol; uniform float uTime;
+uniform vec4 uCutBox; uniform float uCutY;
 varying vec3 vCol; varying vec2 vLit; varying vec3 vN; varying float vDepth; varying vec3 vW;
 void main(){
+  // Dollhouse cutaway: inside a building, everything of it above head height is not drawn.
+  if (vW.y > uCutY && vW.x > uCutBox.x && vW.x < uCutBox.z && vW.z > uCutBox.y && vW.z < uCutBox.w) discard;
   float s = vLit.x, b = vLit.y;
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
@@ -67,6 +70,7 @@ export class Renderer {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.5, 0.5, 0.5) },
       uTorch: { value: new THREE.Color(1, 0.7, 0.4) }, uFogCol: { value: new THREE.Color(0.6, 0.7, 0.8) }, uFogNear: { value: 50 }, uFogFar: { value: 160 },
       uPlayer: { value: new THREE.Vector4(0, 0, 0, 0) }, uPlayerCol: { value: new THREE.Color(0.9, 0.65, 0.35) }, uTime: { value: 0 },
+      uCutBox: { value: new THREE.Vector4(0, 0, 0, 0) }, uCutY: { value: 9999 },
     };
     const mk = (opacity, extra = {}) => new THREE.ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...this.U, uOpacity: { value: opacity } }, ...extra });
     this.matOpaque = mk(1);
@@ -214,6 +218,12 @@ export class Renderer {
     }
   }
 
+  // box = {x0, z0, x1, z1} in world units, or null to draw everything.
+  setCutaway(box, y) {
+    if (!box) { this.U.uCutY.value = 9999; this.cut = null; return; }
+    this.U.uCutBox.value.set(box.x0, box.z0, box.x1, box.z1); this.U.uCutY.value = y;
+    this.cut = { ...box, y };
+  }
   setPlayerLight(pos, radius) {
     this.U.uPlayer.value.set(pos.x, pos.y + 1, pos.z, radius);
     this.playerLamp.position.set(pos.x, pos.y + 1.6, pos.z);

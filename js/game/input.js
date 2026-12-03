@@ -31,6 +31,7 @@ export class Input {
       this.mouseDown = false;
     });
     window.addEventListener('mousemove', (e) => {
+      this.hx = e.clientX; this.hy = e.clientY; this.hoverCanvas = e.target === canvas;
       if (!this.mouseDown) return;
       this.look.dx += e.clientX - this.mx; this.look.dy += e.clientY - this.my;
       this.mx = e.clientX; this.my = e.clientY;

@@ -59,7 +59,16 @@ export class UI {
     this.modal.remove(); this.modal = null;
     const f = this.onClose; this.onClose = null;
     if (f && !silent) f();
+    if (!silent) this.syncMode();
   }
+  // The game's mode must never claim a window is open when none is (that froze the player after saving).
+  syncMode() {
+    const g = this.g;
+    if (this.modal || this.screen) return;
+    if (g.mode === 'menu' || g.mode === 'dialogue') { g.endTalk?.(); g.mode = 'explore'; }
+  }
+  // Sub-windows opened from the menu go back to it when closed.
+  backToMenu() { const g = this.g; if (this.modal || !g.S) return; if (g.mode === 'menu') g.mode = 'explore'; this.openMenu(this.menuTab); }
   bind(root, sel, fn) { root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b.dataset, b); })); }
   message(title, text, after) {
     const m = this.open('small', `<h2>${esc(title)}</h2><p class="pre">${esc(text)}</p><div class="row"><button class="btn" data-ok>OK</button></div>`);
@@ -105,7 +114,7 @@ export class UI {
     this.screen = sc;
     if (sc) this.root.appendChild(sc);
   }
-  openHelp() {
+  openHelp(back) {
     this.open('wide', `<h2>How to play</h2>
       <div class="cols2"><div>
       <h3>Keyboard &amp; mouse</h3>
@@ -120,7 +129,7 @@ export class UI {
       <p>People keep routines, remember how you treat them, and react to what you are. Heteromorphs are attacked on sight in human towns unless disguised.</p>
       <p>Combat is turn-based on a grid cut from the terrain around you. Every level you choose a class; advanced classes unlock by meeting their prerequisites, including deeds.</p>
       </div></div>
-      <div class="row"><button class="btn" data-close>Close</button></div>`);
+      <div class="row"><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
   }
 
   // ------------------------------------------------------------------ character creation
@@ -267,6 +276,7 @@ export class UI {
     const g = this.g, inp = g.input;
     if (g.mode === 'create') this.previewDrag(inp);
     if (!g.S || g.mode === 'title' || g.mode === 'create') return;
+    this.syncMode();
     this.hudT -= dt;
     if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }
     // keys
@@ -330,17 +340,17 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ saves & settings
-  openSaves(mode, fromTitle) {
+  openSaves(mode, fromTitle, back) {
     const saves = Game.listSaves();
     const m = this.open('small', `<h2>${mode === 'save' ? 'Save game' : 'Load game'}</h2><div class="col">${saves.filter((s) => mode === 'load' || s.slot !== 'auto').map((s) => `
       <div class="saverow"><div><b>${s.slot === 'auto' ? 'Autosave' : 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}` : 'Empty'}</small></div>
       <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta && s.slot !== 'auto' ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
-      <div class="row"><button class="btn" data-close>Close</button></div>`);
-    this.bind(m, '[data-save]', (d) => { if (this.g.save(d.save)) { this.toast('Saved.'); this.openSaves('save'); } });
+      <div class="row"><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
+    this.bind(m, '[data-save]', (d) => { if (this.g.save(d.save)) { this.toast('Saved.'); this.openSaves('save', fromTitle, back); } });
     this.bind(m, '[data-load]', (d) => { this.close(true); this.setScreen(null); this.g.load(d.load); });
-    this.bind(m, '[data-del]', (d) => { this.g.deleteSave(d.del); this.openSaves(mode, fromTitle); });
+    this.bind(m, '[data-del]', (d) => { this.g.deleteSave(d.del); this.openSaves(mode, fromTitle, back); });
   }
-  openSettings() {
+  openSettings(back) {
     const s = this.g.settings;
     const m = this.open('small', `<h2>Settings</h2>
       <label>View distance <select id="vd">${[3, 4, 5, 6, 7].map((v) => `<option ${s.viewDistance === v ? 'selected' : ''} value="${v}">${v} chunks (${v * 32} blocks)</option>`).join('')}</select></label>
@@ -350,7 +360,7 @@ export class UI {
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
       <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the Chronicle (spoilers)</label>
-      <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>Close</button></div>`);
+      <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
     m.querySelector('[data-apply]').onclick = () => {
       s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
       s.invertY = $('#inv', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked;
@@ -369,6 +379,7 @@ export class UI {
     this.bind(m, '[data-tab]', (d) => { this.menuTab = d.tab; m.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === d.tab)); this.renderTab(); });
     this.renderTab();
   }
+  markTab() { this.modal?.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.menuTab)); }
   renderTab() {
     const body = this.modal?.querySelector('.tabbody');
     if (!body) return;
@@ -498,8 +509,8 @@ export class UI {
     const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}</h2><p>${esc(this.itemDesc(it))}</p>${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
       ${prob ? `<p class="warn">${esc(prob)}</p>` : ''}${warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       <p class="muted">Value ${fmtCoins(it.value)} · Weight ${it.weight || 0}</p>
-      <div class="row">${acts.join('')}<button class="btn" data-back>Back</button></div>`);
-    const back = () => { this.close(true); this.g.mode = 'explore'; this.openMenu('inv'); };
+      <div class="row">${acts.join('')}<button class="btn" data-back>Back</button></div>`, { onClose: () => this.backToMenu() });
+    const back = () => { this.close(true); this.menuTab = 'inv'; this.backToMenu(); };
     this.bind(m, '[data-back]', back);
     this.bind(m, '[data-act]', (d) => {
       let err = null;
@@ -525,8 +536,8 @@ export class UI {
         <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}<button class="btn danger" data-dis="${id}">Dismiss</button></div>`}</div>`;
     }).join('');
     body.appendChild(list);
-    this.bind(list, '[data-view]', (d) => { this.sel = d.view; this.menuTab = 'char'; this.close(true); g.mode = 'explore'; this.openMenu('char'); });
-    this.bind(list, '[data-eq]', (d) => { this.sel = d.eq; this.close(true); g.mode = 'explore'; this.openMenu('inv'); });
+    this.bind(list, '[data-view]', (d) => { this.sel = d.view; this.menuTab = 'char'; this.renderTab(); this.markTab(); });
+    this.bind(list, '[data-eq]', (d) => { this.sel = d.eq; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bind(list, '[data-tac]', (d) => { const c = S.companions[d.tac]; c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; this.renderTab(); });
     this.bind(list, '[data-dis]', (d) => { g.dismiss(d.dis); this.sel = 'player'; this.renderTab(); });
     const guildNPCs = (S.guild?.members || []).filter((id) => !S.party.includes(id) && S.npcs[id]?.alive);
@@ -670,10 +681,10 @@ export class UI {
       <button class="btn danger" data-a="title">Save and quit to title</button></div>
       <h3>Statistics</h3><p>Days in the New World: ${dayOf(S.t) + 1} · Battles ${S.stats.battles} (won ${S.stats.won}, fled ${S.stats.fled}) · Kills ${S.stats.kills} · Quests ${S.stats.quests} · Crimes ${S.stats.crimes}</p>`;
     this.bind(body, '[data-a]', (d) => {
-      if (d.a === 'save') this.openSaves('save');
-      if (d.a === 'load') this.openSaves('load');
-      if (d.a === 'settings') this.openSettings();
-      if (d.a === 'help') this.openHelp();
+      if (d.a === 'save') this.openSaves('save', false, true);
+      if (d.a === 'load') this.openSaves('load', false, true);
+      if (d.a === 'settings') this.openSettings(true);
+      if (d.a === 'help') this.openHelp(true);
       if (d.a === 'title') { g.save('auto'); this.close(true); g.toTitle(); }
     });
   }

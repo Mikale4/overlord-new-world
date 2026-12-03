@@ -1,15 +1,30 @@
-// Presents a Battle in the voxel world: tile overlay, unit models, animated events, and the
-// player's command interface (touch and mouse).
+// Presents a Battle in the voxel world. The rules are turn-based; the presentation never stands still:
+// units hold a breathing combat stance and keep their eyes on the enemy, moves are one smooth run, blows
+// lunge in and land with an impact freeze, sparks and camera shake, spells gather and fly, the camera
+// frames whoever is acting, and the controls answer immediately (hover previews, click-to-engage, hotkeys).
 import { THREE } from '../render/renderer.js';
-import { humanoid, animate, playAction, flash, disposeModel, presetModel } from '../render/models.js';
+import { humanoid, animate, playAction, attackAnim, flash, setGlow, disposeModel, presetModel } from '../render/models.js';
+import { VFX, ELEM } from '../render/vfx.js';
 import { ABILITIES } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
+import { CLASSES } from '../data/classes.js';
 import { STATUS_NAMES, cheb } from '../rpg/combat.js';
+import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
 import { lookForChar, modelForNPC, modelForMonster } from './entities.js';
 import { el, esc } from '../ui/dom.js';
+import { icon, abilityIcon } from '../ui/icons.js';
 
-const COL = { base: new THREE.Color(0.1, 0.12, 0.16), move: new THREE.Color(0.2, 0.5, 1.0), target: new THREE.Color(1.0, 0.3, 0.25), area: new THREE.Color(1.0, 0.8, 0.2), cur: new THREE.Color(0.3, 1.0, 0.5), ally: new THREE.Color(0.4, 1.0, 0.6), heal: new THREE.Color(0.3, 1, 0.5) };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const C = (r, g, b) => new THREE.Color(r, g, b);
+const COL = {
+  base: null, move: C(0.22, 0.52, 1.0), path: C(1, 0.86, 0.4), dest: C(1, 0.95, 0.6), target: C(0.95, 0.25, 0.18),
+  hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
+};
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch']);
+const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle' };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
+const SPEEDS = [1, 1.5, 2, 3];
 
 export class BattleView {
   constructor(game) {
@@ -21,137 +36,238 @@ export class BattleView {
     this.mode = null;
     this.speed = 1;
     this.auto = false;
+    this.showLog = window.innerWidth > 900;
   }
   get r() { return this.g.r; }
+  get touch() { return this.g.input.touch; }
   wpos(x, z) { const G = this.b.grid; return new THREE.Vector3(G.ox + x + 0.5, G.height[z * G.w + x], G.oz + z + 0.5); }
+  unit(uid) { return this.b.units.find((v) => v.uid === uid); }
+  chest(m) { return m.position.clone().setY(m.position.y + (m.userData.height || 1.8) * 0.58); }
+
+  // ------------------------------------------------------------------ battle clock
+  // Battle time runs at the chosen speed, stops during impact freezes and crawls in slow motion; every
+  // animation, effect and pause below is measured in it.
+  wait(s) { return new Promise((res) => this.waits.push({ at: this.clock + s, res })); }
+  tween(dur, fn) { return new Promise((res) => { if (dur <= 0) { fn(1); res(); return; } fn(0); this.tweens.push({ t: 0, dur, fn, res }); }); }
+  hitstop(s) { this.freezeT = Math.max(this.freezeT, s); }
+  slowmo(k, s) { this.slowK = k; this.slowT = Math.max(this.slowT, s); }
+  shake(a) { this.shakeA = Math.max(this.shakeA, a); }
 
   start(battle, opts = {}) {
     this.b = battle; this.opts = opts;
-    this.busy = false; this.sel = null; this.pending = null; this.over = false;
+    this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null;
+    this.clock = 0; this.waits = []; this.tweens = []; this.freezeT = 0; this.slowT = 0; this.slowK = 1; this.shakeA = 0; this.punch = 0;
+    this.lunged = []; this.actCtx = null; this.shot = null;
+    this.vfx = new VFX(this.r.scene);
     const G = battle.grid;
-    // tiles
-    const geo = new THREE.BoxGeometry(0.94, 0.06, 0.94);
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false });
+    // the tactical grid: additive tiles, nearly invisible until something lights them
+    const geo = new THREE.BoxGeometry(0.9, 0.04, 0.9);
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
     this.tiles = new THREE.InstancedMesh(geo, mat, G.w * G.h);
     this.tiles.renderOrder = 5;
-    const m = new THREE.Matrix4();
+    this.tiles.frustumCulled = false; // instances start hidden, so the bounding sphere would be empty
+    this.tileM = [];
+    const m4 = new THREE.Matrix4();
     for (let z = 0; z < G.h; z++) for (let x = 0; x < G.w; x++) {
       const i = z * G.w + x;
-      m.makeTranslation(G.ox + x + 0.5, G.height[i] + 0.04, G.oz + z + 0.5);
-      if (G.blocked[i]) m.scale(new THREE.Vector3(0.001, 0.001, 0.001));
-      this.tiles.setMatrixAt(i, m);
-      this.tiles.setColorAt(i, COL.base);
+      m4.makeTranslation(G.ox + x + 0.5, G.height[i] + 0.035, G.oz + z + 0.5);
+      this.tileM.push(m4.clone());
+      this.tiles.setMatrixAt(i, ZERO);
+      this.tiles.setColorAt(i, COL.move);
     }
     this.tiles.instanceMatrix.needsUpdate = true;
     this.r.scene.add(this.tiles);
+    // a faint grid over the ground you can fight on
+    const lp = [];
+    for (let z = 0; z < G.h; z++) for (let x = 0; x < G.w; x++) {
+      const i = z * G.w + x;
+      if (G.blocked[i]) continue;
+      const y = G.height[i] + 0.03, x0 = G.ox + x + 0.04, x1 = G.ox + x + 0.96, z0 = G.oz + z + 0.04, z1 = G.oz + z + 0.96;
+      lp.push(x0, y, z0, x1, y, z0, x1, y, z0, x1, y, z1, x1, y, z1, x0, y, z1, x0, y, z1, x0, y, z0);
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+    this.grid = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false }));
+    this.grid.renderOrder = 4;
+    this.r.scene.add(this.grid);
+    // unit rings with a notch showing which way each unit faces (flanks matter)
+    this.ringGeo = new THREE.RingGeometry(0.36, 0.46, 32);
+    const tri = new THREE.Shape(); tri.moveTo(-0.13, 0); tri.lineTo(0.13, 0); tri.lineTo(0, 0.17); tri.lineTo(-0.13, 0);
+    this.notchGeo = new THREE.ShapeGeometry(tri);
+    const rm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    this.ringMat = { ally: rm(0x2a7aff), enemy: rm(0xe0281a), neutral: rm(0xe8c040), cur: rm(0xffd040) };
     for (const u of battle.units) this.addModel(u);
-    this.camYaw = this.g.camera.yaw; this.camPitch = 0.95; this.camDist = Math.max(11, G.w * 0.95);
+    this.camYaw = this.g.camera.yaw; this.camYawT = this.camYaw; this.camPitch = 0.92; this.camDist = Math.max(11, G.w * 0.9);
+    this.cut = this.g.battleCut;
+    if (this.cut) { this.camPitch = 1.1; this.camDist = 10; }
     this.center = this.wpos(Math.floor(G.w / 2), Math.floor(G.h / 2));
-    this.camCenter = this.center.clone();
+    this.camCenter = this.center.clone(); this.pan = new THREE.Vector3();
+    this.root.innerHTML = '<div class="bt-main"></div><div class="bt-fc hidden"></div><div class="bt-banner"></div><div class="bt-log"></div>';
+    this.main = this.root.querySelector('.bt-main'); this.fc = this.root.querySelector('.bt-fc'); this.bannerEl = this.root.querySelector('.bt-banner'); this.logEl = this.root.querySelector('.bt-log');
     this.root.style.display = 'block';
+    this.syncGround();
     this.renderUI();
     this.log(`<b>${esc(battle.title)}</b>`);
-    setTimeout(() => this.advance(), 400);
+    this.banner(battle.title, 'Battle', 'title');
+    this.busy = true;
+    // opening effects (ambushers vanish, rain soaks) play first
+    this.wait(0.5).then(async () => { await this.play(battle.events.splice(0)); this.busy = false; this.advance(); });
   }
   addModel(u) {
     let model;
     if (u.kind === 'char') model = humanoid(lookForChar(u.ref));
     else if (u.kind === 'npc') model = u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
     else model = u.npcRec ? modelForNPC(u.npcRec) : modelForMonster(u.mid);
-    const p = this.wpos(u.x, u.z);
-    model.position.copy(p);
+    model.position.copy(this.wpos(u.x, u.z));
     model.rotation.y = Math.atan2(u.fx, u.fz);
+    model.userData.yawT = model.rotation.y;
+    model.userData.t = Math.random() * 10;
     this.r.scene.add(model);
     this.models.set(u.uid, model);
-    const lab = el('div', 'ulabel ' + u.side);
-    lab.innerHTML = `<div class="un">${esc(u.name)}</div><div class="uhp"><i></i></div>`;
+    const lab = el('div', 'ulabel ' + u.side + (u.boss ? ' boss' : ''));
+    lab.innerHTML = `<div class="un">${esc(u.name)}</div><div class="uhp"><b></b><i></i></div><div class="ust"></div>`;
     this.labels.appendChild(lab);
     model.userData.label = lab;
+    const ring = new THREE.Group();
+    const rmesh = new THREE.Mesh(this.ringGeo, this.ringMat[u.side]); rmesh.rotation.x = -Math.PI / 2;
+    const notch = new THREE.Mesh(this.notchGeo, this.ringMat[u.side]); notch.rotation.x = -Math.PI / 2; notch.position.z = 0.47;
+    ring.add(rmesh, notch);
+    const sc = Math.min(2.2, Math.max(1, (model.userData.height || 1.8) / 1.9));
+    ring.scale.setScalar(sc);
+    ring.userData = { rmesh, notch, sc };
+    this.r.scene.add(ring);
+    model.userData.ring = ring;
     return model;
   }
   end() {
-    for (const [, m] of this.models) { this.r.scene.remove(m); m.userData.label?.remove(); disposeModel(m); }
+    for (const [, m] of this.models) { this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); disposeModel(m); }
     this.models.clear();
     this.r.scene.remove(this.tiles); this.tiles.geometry.dispose(); this.tiles.material.dispose();
+    this.r.scene.remove(this.grid); this.grid.geometry.dispose(); this.grid.material.dispose();
+    this.ringGeo?.dispose(); this.notchGeo?.dispose(); for (const k in this.ringMat || {}) this.ringMat[k].dispose();
+    this.vfx?.dispose(); this.vfx = null;
     for (const f of this.floaters) f.el.remove();
-    this.floaters = [];
+    this.floaters = []; this.waits = []; this.tweens = [];
     this.root.style.display = 'none';
     this.root.innerHTML = '';
+    this.b = null;
   }
 
   // ------------------------------------------------------------------ flow
   async advance() {
     const b = this.b;
-    while (b.state === 'active') {
+    while (b && b.state === 'active' && this.b === b) {
       const u = b.next();
       if (b.events.length) await this.play(b.events.splice(0));
-      if (!u) break;
+      if (!u || this.b !== b) break;
+      if (!u.alive || b.cur !== u) continue;
       this.focus(u);
       if (u.controlled && !this.auto) { this.beginPlayerTurn(u); return; }
-      await sleep(260 / this.speed);
+      this.renderUI();
+      await this.wait(0.2);
       b.runAI(u);
       await this.play(b.events.splice(0));
     }
     this.finish();
   }
   finish() {
-    if (this.over) return;
+    if (this.over || !this.b) return;
     this.over = true;
     this.clearTiles();
+    this.fc.classList.add('hidden');
+    const st = this.b.state;
+    this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', '', st);
+    if (st === 'victory') for (const u of this.b.units) if (u.alive && u.side === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
-    setTimeout(() => this.g.endBattle(this.b), 900);
+    const b = this.b;
+    setTimeout(() => { if (this.b === b) this.g.endBattle(b); }, 1700);
   }
-  focus(u) { this.cur = u; this.camCenter = this.wpos(u.x, u.z); this.renderUI(); }
+  focus(u) { this.cur = u; this.camCenter = this.wpos(u.x, u.z); this.pan.set(0, 0, 0); this.shot = null; }
 
   beginPlayerTurn(u) {
-    this.cur = u; this.mode = 'move'; this.pending = null;
-    this.showMove();
+    this.cur = u; this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
+    this.banner(u.name, 'Your move', 'turn');
+    this.showIdle();
     this.renderUI();
   }
   async afterAction() {
     const b = this.b, u = this.cur;
     this.busy = true;
+    this.fc.classList.add('hidden');
+    this.clearTiles();
     await this.play(b.events.splice(0));
     this.busy = false;
+    if (!this.b || this.b !== b) return;
     if (b.state !== 'active') { this.finish(); return; }
-    if (!u.alive) { this.advance(); return; }
-    if (u.moved && u.acted) { b.endTurn(u); await this.play(b.events.splice(0)); this.advance(); return; }
-    this.mode = u.moved ? 'act' : 'move';
-    this.pending = null;
-    if (this.mode === 'move') this.showMove(); else this.clearTiles(true);
+    if (!u.alive || b.cur !== u) { this.advance(); return; }
+    if (u.acted && !b.canMove(u)) { b.endTurn(u); await this.play(b.events.splice(0)); this.advance(); return; }
+    this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
+    this.showIdle();
     this.renderUI();
   }
 
-  // ------------------------------------------------------------------ tiles
+  // ------------------------------------------------------------------ tiles and previews
   clearTiles(keepCur) {
     const G = this.b.grid;
-    for (let i = 0; i < G.w * G.h; i++) this.tiles.setColorAt(i, COL.base);
-    if (keepCur && this.cur) this.tiles.setColorAt(this.cur.z * G.w + this.cur.x, COL.cur);
-    this.tiles.instanceColor.needsUpdate = true;
+    for (let i = 0; i < G.w * G.h; i++) this.tiles.setMatrixAt(i, ZERO);
+    this.tiles.instanceMatrix.needsUpdate = true;
+    this.tiles.boundingSphere = null; this.tiles.boundingBox = null; // picking tests these, so they must follow the lit tiles
     this.hl = new Map();
+    if (keepCur && this.cur) this.paint([[this.cur.x, this.cur.z]], COL.cur);
   }
   paint(cells, col, kind) {
     const G = this.b.grid;
-    for (const [x, z] of cells) { const i = z * G.w + x; this.tiles.setColorAt(i, col); this.hl.set(x + ',' + z, kind); }
+    for (const [x, z] of cells) {
+      if (!this.b.inside(x, z) || G.blocked[z * G.w + x]) continue;
+      const i = z * G.w + x;
+      this.tiles.setMatrixAt(i, this.tileM[i]);
+      this.tiles.setColorAt(i, col);
+      if (kind) this.hl.set(x + ',' + z, kind);
+    }
+    this.tiles.instanceMatrix.needsUpdate = true;
     this.tiles.instanceColor.needsUpdate = true;
+    this.tiles.boundingSphere = null; this.tiles.boundingBox = null;
   }
-  showMove() {
+  showIdle() {
     this.clearTiles(true);
-    const u = this.cur;
-    if (!u.moved) this.paint([...this.b.reachable(u).values()].filter((n) => n.x !== u.x || n.z !== u.z).map((n) => [n.x, n.z]), COL.move, 'move');
-    // also show what can be attacked from here
-    if (!u.acted) this.paint(this.b.targetCells(u, 'attack'), COL.target, 'attack');
+    const u = this.cur, b = this.b;
+    this.reach = b.reachable(u);
+    if (b.canMove(u)) this.paint([...this.reach.values()].filter((n) => n.x !== u.x || n.z !== u.z).map((n) => [n.x, n.z]), COL.move, 'move');
+    if (!u.acted) {
+      this.paint(b.targetCells(u, 'attack'), COL.target, 'attack');
+      // enemies you could reach and strike this turn are marked too
+      if (b.canMove(u)) for (const t of b.foesOf(u)) if (!this.hl.has(t.x + ',' + t.z) && this.approach(u, t)) this.paint([[t.x, t.z]], COL.target, 'engage');
+    }
   }
-  showTargets(abId, itemId) {
-    this.clearTiles(true);
-    const u = this.cur;
-    let cells;
-    if (itemId) cells = this.itemCells(u, itemId);
-    else cells = this.b.targetCells(u, abId);
-    const ab = ABILITIES[abId];
-    const friendly = itemId ? !(ITEMS[itemId].use.dmg) : ab && (ab.kind === 'heal' || ab.kind === 'buff');
-    this.paint(cells, friendly ? COL.heal : COL.target, 'target');
-    return cells;
+  pathTo(n) { const p = []; for (let c = n; c; c = c.prev) p.unshift([c.x, c.z]); return p; }
+  // Best cell to strike t from this turn: behind or beside it, safe from free strikes, out of the fire.
+  approach(u, t, id = 'attack') {
+    const b = this.b;
+    if (!b.canMove(u)) return null;
+    let best = null, bs = -1e9;
+    for (const n of (this.reach || b.reachable(u)).values()) {
+      if ((n.x === u.x && n.z === u.z) || b.unitAt(n.x, n.z)) continue;
+      if (!b.targetCells(u, id, n.x, n.z).some(([x, z]) => x === t.x && z === t.z)) continue;
+      const dot = Math.sign(n.x - t.x) * t.fx + Math.sign(n.z - t.z) * t.fz;
+      const path = this.pathTo(n);
+      let s = (dot < 0 ? 3 : dot === 0 ? 1.5 : 0) - n.cost * 0.3 - b.pathThreats(u, path).length * 4;
+      const g = b.groundAt(n.x, n.z); if (g?.type === 'fire') s -= 8; if (g?.type === 'brambles') s -= 2;
+      if (s > bs) { bs = s; best = { n, path }; }
+    }
+    return best;
+  }
+  // Out of reach: the reachable cell closest to t, avoiding free strikes and fire where possible.
+  closeIn(u, t) {
+    const b = this.b;
+    if (!b.canMove(u)) return null;
+    let best = null, bs = 1e9;
+    for (const n of (this.reach || b.reachable(u)).values()) {
+      if ((n.x === u.x && n.z === u.z) || b.unitAt(n.x, n.z)) continue;
+      const path = this.pathTo(n);
+      const g = b.groundAt(n.x, n.z);
+      const s = Math.max(Math.abs(n.x - t.x), Math.abs(n.z - t.z)) + n.cost * 0.05 + b.pathThreats(u, path).length * 3 + (g?.type === 'fire' ? 6 : 0);
+      if (s < bs) { bs = s; best = { n, path, dist: Math.max(Math.abs(n.x - t.x), Math.abs(n.z - t.z)) }; }
+    }
+    return best && best.dist < Math.max(Math.abs(u.x - t.x), Math.abs(u.z - t.z)) ? best : null;
   }
   itemCells(u, id) {
     const U = ITEMS[id].use;
@@ -167,57 +283,177 @@ export class BattleView {
     }
     return out;
   }
+  showTargets() {
+    this.clearTiles(true);
+    const u = this.cur, { ab, item } = this.sel;
+    const cells = item ? this.itemCells(u, item) : this.b.targetCells(u, ab);
+    const A = ABILITIES[ab];
+    const friendly = item ? !ITEMS[item].use.dmg : A && (A.kind === 'heal' || A.kind === 'buff');
+    this.paint(cells, friendly ? COL.heal : COL.target, 'target');
+    return cells;
+  }
+  areaOf(x, z) {
+    const { ab, item } = this.sel;
+    if (item) { const r = ITEMS[item].use.aoe || 0; const out = []; for (let zz = z - r; zz <= z + r; zz++) for (let xx = x - r; xx <= x + r; xx++) if (this.b.inside(xx, zz)) out.push([xx, zz]); return out; }
+    const A = ABILITIES[ab];
+    return A.aoe || A.line ? this.b.area(this.cur, ab, x, z) : [[x, z]];
+  }
 
-  // ------------------------------------------------------------------ input
-  onClick(cx, cy) {
-    if (!this.b || this.busy || this.over || !this.cur?.controlled || this.auto) return;
-    const ray = new THREE.Raycaster();
-    const ndc = new THREE.Vector2((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
-    ray.setFromCamera(ndc, this.r.camera);
-    const hit = ray.intersectObject(this.tiles)[0];
-    let cell = null;
-    if (hit && hit.instanceId != null) cell = [hit.instanceId % this.b.grid.w, Math.floor(hit.instanceId / this.b.grid.w)];
-    else {
-      // click on a unit model
-      for (const [uid, m] of this.models) {
-        if (ray.intersectObject(m, true).length) { const u = this.b.units.find((v) => v.uid === uid && v.alive); if (u) { cell = [u.x, u.z]; break; } }
+  // Hover: path, area and forecast before you commit.
+  onHover(cell) {
+    const u = this.cur, b = this.b;
+    if (!u || this.busy || this.over || !u.controlled || this.auto) return;
+    const key = cell ? cell[0] + ',' + cell[1] : null;
+    if (key === this.hoverKey) return;
+    this.hoverKey = key;
+    if (this.mode === 'target') { this.showTargets(); if (cell && this.hl.get(key) === 'target') { this.paint(this.areaOf(cell[0], cell[1]), COL.area); this.forecastFor(cell, this.sel.ab, this.sel.item); } else this.fc.classList.add('hidden'); return; }
+    if (this.mode !== 'idle') return;
+    this.showIdle();
+    if (!cell) { this.fc.classList.add('hidden'); return; }
+    const [x, z] = cell;
+    const t = b.unitAt(x, z);
+    const kind = this.hl.get(key);
+    if (t && b.hostile(u, t) && kind === 'attack') { this.paint([[x, z]], COL.hot); this.forecastFor(cell, 'attack'); return; }
+    if (t && b.hostile(u, t) && kind === 'engage') {
+      const ap = this.approach(u, t);
+      if (ap) { this.paintPath(ap.path); this.paint([[x, z]], COL.hot); this.forecastFor(cell, 'attack', null, ap); }
+      return;
+    }
+    if (kind === 'move') {
+      const n = this.reach.get(key);
+      const path = this.pathTo(n);
+      this.paintPath(path);
+      const threats = b.pathThreats(u, path);
+      const g = b.groundAt(x, z);
+      const warn = threats.map((th) => `${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}`);
+      if (g?.type === 'fire') warn.push('Burning ground');
+      if (g?.type === 'brambles') warn.push('Thorns: slow and cutting');
+      for (const th of threats) { const v = this.unit(th.uid); if (v) this.paint([[v.x, v.z]], COL.danger); }
+      if (warn.length) this.showFc(`<div class="fc-head">${icon('boot')} Move</div>${warn.map((w) => `<div class="fc-warn">${icon('skull')} ${w}</div>`).join('')}`, this.wpos(x, z));
+      else this.fc.classList.add('hidden');
+      return;
+    }
+    if (t && b.hostile(u, t) && !u.acted) {
+      const c = this.closeIn(u, t);
+      if (c) {
+        this.paintPath(c.path); this.paint([[x, z]], COL.danger);
+        this.inspectUnit(t, `${icon('boot')} Out of reach this turn — click to close in (${c.dist} cell${c.dist === 1 ? '' : 's'} away after moving).`);
+        return;
       }
     }
-    if (!cell) return;
-    this.onCell(cell[0], cell[1]);
+    if (t) this.inspectUnit(t); else this.fc.classList.add('hidden');
   }
-  onCell(x, z) {
+  paintPath(path) {
+    this.paint(path.slice(1, -1), COL.path);
+    this.paint([path[path.length - 1]], COL.dest);
+  }
+  forecastFor(cell, id, item, ap) {
     const u = this.cur, b = this.b;
-    const kind = this.hl?.get(x + ',' + z);
+    const area = this.sel ? this.areaOf(cell[0], cell[1]) : [cell];
+    const A = item ? null : ABILITIES[id];
+    const name = item ? ITEMS[item].name : A.name;
+    const rows = [];
+    for (const [x, z] of area) {
+      const t = b.unitAt(x, z);
+      if (!t || (t === u && !(A?.kind === 'heal' || A?.kind === 'buff'))) continue;
+      if (item) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b></div>`); continue; }
+      const f = b.forecast(u, t, id, ap ? ap.n.x : u.x, ap ? ap.n.z : u.z);
+      if (!f) continue;
+      const friend = !b.hostile(u, t);
+      if (f.heal != null) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b><span class="fc-heal">+${f.heal}</span>${f.over ? `<small>+${f.over} over</small>` : ''}</div>${f.notes.map((n) => `<em>${esc(n)}</em>`).join('')}`); continue; }
+      if (f.harm != null) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b><span class="fc-dmg">${f.harm}</span></div>`); continue; }
+      if (f.status) { rows.push(`<div class="fc-row"><b>${esc(t.name)}</b></div><div class="fc-tags">${f.status.map((s) => `<em>${esc(s)}</em>`).join('')}</div>`); continue; }
+      rows.push(`<div class="fc-row${friend ? ' friend' : ''}"><b>${esc(t.name)}</b><small>${t.hp}/${t.maxHp}</small></div>
+        <div class="fc-main"><span class="fc-hit">${f.chance}<small>%</small></span><span class="fc-dmg">${f.min === f.max ? f.min : f.min + '–' + f.max}</span>${f.crit ? `<span class="fc-crit">crit ${f.crit}%</span>` : ''}${f.lethal ? '<span class="fc-kill">Lethal</span>' : f.maybe ? '<span class="fc-kill maybe">May kill</span>' : ''}</div>
+        ${f.notes.length ? `<div class="fc-tags">${f.notes.map((n) => `<em class="${/block|deflect|counter|Immune|Resist|dulled|weak to pierce/i.test(n) ? 'bad' : ''}">${esc(n)}</em>`).join('')}</div>` : ''}${friend ? '<div class="fc-warn">Friendly fire</div>' : ''}`);
+    }
+    const warn = ap ? b.pathThreats(u, ap.path).map((th) => `<div class="fc-warn">${icon('skull')} ${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}</div>`).join('') : '';
+    const t0 = b.unitAt(cell[0], cell[1]);
+    this.showFc(`<div class="fc-head">${icon(item ? 'flask' : abilityIcon(A))} ${esc(name)}${ap ? ' <small>move in and strike</small>' : ''}</div>${rows.join('') || '<div class="fc-row"><small>No one in the area.</small></div>'}${warn}`, t0 ? this.models.get(t0.uid)?.position : this.wpos(cell[0], cell[1]));
+  }
+  showFc(html, anchor) {
+    this.fc.innerHTML = html;
+    this.fc.classList.remove('hidden');
+    this.fcAnchor = anchor ? anchor.clone() : null;
+  }
+  inspectUnit(t, extra) {
+    this.inspect = t;
+    const traits = [...(t.traits || [])].map((k) => TRAITS[k]).filter(Boolean);
+    this.showFc(`<div class="fc-head">${icon(unitIcon(t))} ${esc(t.name)} <small>Lv ${t.lvl}</small></div>
+      <div class="fc-row"><small>HP ${t.hp}/${t.maxHp}${t.maxMp ? ` · MP ${t.mp}/${t.maxMp}` : ''}${t.tags?.includes('undead') ? ' · undead' : ''}</small></div>
+      ${t.statuses.length ? `<div class="fc-tags">${t.statuses.map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}</em>`).join('')}</div>` : ''}
+      ${traits.length ? `<div class="fc-traits">${traits.map((tr) => `<div><b>${esc(tr.name)}</b> ${esc(tr.desc)}</div>`).join('')}</div>` : ''}${extra ? `<div class="fc-hint">${extra}</div>` : ''}`, this.models.get(t.uid)?.position);
+  }
+
+  // ------------------------------------------------------------------ input
+  pickCell(cx, cy) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1), this.r.camera);
+    for (const [uid, m] of this.models) {
+      if (m.userData.dead) continue;
+      if (ray.intersectObject(m, true).length) { const u = this.b.units.find((v) => v.uid === uid && v.alive); if (u) return [u.x, u.z]; }
+    }
+    const hit = ray.intersectObject(this.tiles)[0];
+    if (hit && hit.instanceId != null) return [hit.instanceId % this.b.grid.w, Math.floor(hit.instanceId / this.b.grid.w)];
+    return null;
+  }
+  onClick(cx, cy, touch, button) {
+    if (!this.b || this.over) return;
+    if (button === 2) { this.cancel(); return; }
+    const cell = this.pickCell(cx, cy);
+    if (!cell) return;
+    if (this.busy || !this.cur?.controlled || this.auto) { const t = this.b.unitAt(cell[0], cell[1]); if (t) this.inspectUnit(t); return; }
+    this.onCell(cell[0], cell[1], touch);
+  }
+  // On touch screens the first tap previews and the second commits; with a mouse, hovering previews.
+  confirmTap(x, z, touch) {
+    if (!touch) return true;
+    const k = x + ',' + z;
+    if (this.pending === k) return true;
+    this.pending = k;
+    this.hoverKey = null;
+    this.onHover([x, z]);
+    return false;
+  }
+  onCell(x, z, touch) {
+    const u = this.cur, b = this.b;
+    const key = x + ',' + z;
     const t = b.unitAt(x, z);
-    this.inspect = t || null;
-    if (this.mode === 'move' || this.mode === 'act') {
-      if (kind === 'move') { b.move(u, x, z); this.afterAction(); return; }
-      if (kind === 'attack') { if (b.act(u, 'attack', x, z)) this.afterAction(); return; }
-      this.renderUI();
+    if (this.mode === 'idle') {
+      this.hoverKey = null; this.onHover([x, z]);
+      const kind = this.hl.get(key);
+      if (kind === 'attack') { if (!this.confirmTap(x, z, touch)) return; if (b.act(u, 'attack', x, z)) this.afterAction(); return; }
+      if (kind === 'engage') {
+        if (!this.confirmTap(x, z, touch)) return;
+        const ap = this.approach(u, t);
+        if (!ap) return;
+        b.move(u, ap.n.x, ap.n.z);
+        if (u.alive && b.state === 'active' && b.targetCells(u, 'attack').some(([tx, tz]) => tx === x && tz === z)) b.act(u, 'attack', x, z);
+        this.afterAction();
+        return;
+      }
+      if (kind === 'move') { if (!this.confirmTap(x, z, touch)) return; b.move(u, x, z); this.afterAction(); return; }
+      if (t && b.hostile(u, t) && !u.acted) {
+        const c = this.closeIn(u, t);
+        if (c) { if (!this.confirmTap(x, z, touch)) return; b.move(u, c.n.x, c.n.z); this.afterAction(); return; }
+      }
+      if (t) this.inspectUnit(t);
       return;
     }
     if (this.mode === 'target') {
-      if (kind !== 'target') { this.renderUI(); return; }
+      if (this.hl.get(key) !== 'target') { this.cancel(); return; }
       const { ab, item } = this.sel;
       const A = ABILITIES[ab];
-      const needsConfirm = (A && (A.aoe || A.line) && A.target !== 'self') || (item && ITEMS[item].use.aoe);
-      if (needsConfirm && (!this.pending || this.pending[0] !== x || this.pending[1] !== z)) {
-        this.pending = [x, z];
-        this.showTargets(ab, item);
-        const area = item ? this.areaCells(x, z, ITEMS[item].use.aoe || 0) : b.area(u, ab, x, z);
-        this.paint(area, COL.area, 'target');
-        this.toast('Tap again to confirm');
-        return;
-      }
+      const big = (A && (A.aoe || A.line) && A.target !== 'self') || (item && ITEMS[item].use.aoe);
+      if (big || touch) { if (!this.confirmTap(x, z, touch)) return; }
       const ok = item ? b.useItem(u, item, x, z) : b.act(u, ab, x, z);
       this.sel = null;
-      if (ok) this.afterAction(); else { this.toast('Cannot do that.'); this.mode = u.moved ? 'act' : 'move'; this.showMove(); this.renderUI(); }
+      if (ok) this.afterAction(); else { this.toast('Cannot do that.'); this.cancel(); }
     }
   }
-  areaCells(x, z, r) { const out = []; for (let zz = z - r; zz <= z + r; zz++) for (let xx = x - r; xx <= x + r; xx++) if (this.b.inside(xx, zz)) out.push([xx, zz]); return out; }
   choose(ab, item) {
     const u = this.cur;
+    if (!u || this.busy) return;
     if (item) {
       const U = ITEMS[item].use;
       if (U.flee) { this.b.useItem(u, item, u.x, u.z); this.afterAction(); return; }
@@ -229,112 +465,391 @@ export class BattleView {
     }
     this.sel = { ab, item };
     this.mode = 'target';
-    this.pending = null;
-    const cells = this.showTargets(ab, item);
-    if (!cells.length) { this.toast('No valid targets in range. Move closer first.'); this.mode = u.moved ? 'act' : 'move'; this.showMove(); }
+    this.pending = null; this.hoverKey = null;
+    const cells = this.showTargets();
+    if (!cells.length) { this.toast('No valid targets in range. Move closer first.'); this.cancel(); return; }
+    if (cells.length === 1 && !this.touch) { this.hoverKey = null; this.onHover(cells[0]); }
     this.renderUI();
   }
-  cancel() { if (!this.cur) return; this.sel = null; this.pending = null; this.mode = this.cur.moved ? 'act' : 'move'; this.showMove(); this.renderUI(); }
-  async waitTurn() {
+  cancel() {
+    if (!this.cur || this.busy || this.over) return;
+    this.sel = null; this.pending = null; this.hoverKey = null; this.mode = 'idle';
+    this.fc.classList.add('hidden');
+    this.showIdle(); this.renderUI();
+  }
+  async endTurnCmd() {
     const u = this.cur;
-    this.clearTiles();
+    if (!u || this.busy) return;
+    this.clearTiles(); this.fc.classList.add('hidden');
     this.b.endTurn(u);
-    this.cur = null;
+    this.cur = null; this.busy = true;
     this.renderUI();
     await this.play(this.b.events.splice(0));
+    this.busy = false;
     this.advance();
+  }
+  async overwatch() {
+    const u = this.cur;
+    if (!u || this.busy || !this.b.canOverwatch(u)) return;
+    this.b.setOverwatch(u);
+    await this.afterAction();
   }
   async autoTurn() {
     const u = this.cur;
-    this.clearTiles();
-    this.cur = null;
-    this.busy = true;
-    if (u.moved || u.acted) { this.b.endTurn(u); } else this.b.runAI(u);
+    if (!u || this.busy) return;
+    this.clearTiles(); this.fc.classList.add('hidden');
+    this.cur = null; this.busy = true;
+    if (u.acted && !this.b.canMove(u)) this.b.endTurn(u); else this.b.runAI(u);
     await this.play(this.b.events.splice(0));
     this.busy = false;
     this.advance();
   }
   async flee() {
     const u = this.cur;
+    if (!u || this.busy) return;
     if (!this.b.canFlee) { this.toast('You cannot flee from this battle!'); return; }
     this.b.tryFlee(u);
     await this.afterAction();
   }
+  skillList(u) { return u.abilities.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].fieldOnly && ABILITIES[id].kind !== 'passive'); }
+  keys() {
+    const inp = this.g.input, u = this.cur;
+    if (inp.was('q')) this.camYawT += Math.PI / 4;
+    if (inp.was('e')) this.camYawT -= Math.PI / 4;
+    if (!u || !u.controlled || this.auto || this.busy || this.over) return;
+    if (inp.was('Escape')) { this.cancel(); return; }
+    const list = this.skillList(u);
+    for (let i = 0; i < 9; i++) if (inp.was(String(i + 1)) && list[i]) { this.choose(list[i]); return; }
+    if (inp.was(' ')) { if (this.mode === 'target') this.cancel(); else this.endTurnCmd(); return; }
+    if (inp.was('o')) { this.overwatch(); return; }
+    if (inp.was('i')) { this.mode = this.mode === 'items' ? 'idle' : 'items'; this.renderUI(); return; }
+    if (inp.was('Tab')) {
+      // cycle through targets you can hit right now
+      const cells = this.mode === 'target' ? [...this.hl.entries()].filter(([, k]) => k === 'target').map(([k]) => k.split(',').map(Number)) : this.b.targetCells(u, 'attack');
+      if (!cells.length) return;
+      this.tabI = ((this.tabI ?? -1) + 1) % cells.length;
+      const c = cells[this.tabI];
+      this.hoverKey = null; this.onHover(c); this.tabCell = c;
+      this.camCenter = this.wpos(c[0], c[1]); this.pan.set(0, 0, 0);
+      return;
+    }
+    if (inp.was('Enter') && this.tabCell) { this.onCell(this.tabCell[0], this.tabCell[1], false); this.tabCell = null; }
+  }
 
-  // ------------------------------------------------------------------ animation of events
+  // ------------------------------------------------------------------ choreography
   async play(events) {
-    for (const e of events) {
-      if (e.text) this.log(esc(e.text));
+    for (let i = 0; i < events.length; i++) {
+      if (!this.b) return;
+      const e = events[i];
+      if (e.text) this.log(esc(e.text), e);
       const m = e.uid && this.models.get(e.uid);
-      const u = e.uid && this.b.units.find((v) => v.uid === e.uid);
+      const u = e.uid && this.unit(e.uid);
       switch (e.type) {
-        case 'move': {
-          for (let i = 1; i < e.path.length; i++) {
-            const [x, z] = e.path[i], [px, pz] = e.path[i - 1];
-            const a = this.wpos(px, pz), b2 = this.wpos(x, z);
-            m.rotation.y = Math.atan2(x - px, z - pz);
-            await this.tween(160 / this.speed, (t) => { m.position.lerpVectors(a, b2, t); m.position.y += Math.sin(t * Math.PI) * (Math.abs(b2.y - a.y) > 0.5 ? 0.6 : 0.12); animate(m, 0.016, 'walk'); });
-          }
-          if (u) this.camCenter = this.wpos(u.x, u.z);
-          break;
-        }
-        case 'teleport': m.position.copy(this.wpos(e.x, e.z)); await sleep(150 / this.speed); break;
-        case 'act': {
-          if (!m) break;
-          const tp = this.wpos(e.tx, e.tz);
-          if (e.tx !== u.x || e.tz !== u.z) m.rotation.y = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
-          playAction(m, e.anim === 'shoot' ? 'shoot' : e.anim === 'cast' ? 'cast' : 'attack', 0.45 / this.speed);
-          const ab = ABILITIES[e.ability];
-          const ranged = e.anim === 'shoot' || (e.anim === 'cast' && (e.tx !== u.x || e.tz !== u.z) && ab?.kind !== 'heal' && ab?.kind !== 'buff');
-          await sleep(180 / this.speed);
-          if (ranged) await this.projectile(m.position, tp, ab?.dtype || 'weapon');
-          else await sleep(120 / this.speed);
-          break;
-        }
-        case 'damage': if (m) { flash(m); this.float(m, `-${e.amount}${e.crit ? '!' : ''}`, e.crit ? 'crit' : 'dmg'); } await sleep(170 / this.speed); break;
-        case 'absorb': if (m) this.float(m, `(${e.amount})`, 'absorb'); break;
-        case 'heal': if (m) this.float(m, `+${e.amount}`, 'heal'); await sleep(120 / this.speed); break;
-        case 'miss': if (m) this.float(m, 'Miss', 'miss'); await sleep(140 / this.speed); break;
-        case 'immune': if (m) this.float(m, 'No effect', 'miss'); await sleep(160 / this.speed); break;
-        case 'resist': if (m) this.float(m, 'Resist', 'miss'); break;
-        case 'status': if (m) this.float(m, STATUS_NAMES[e.status] || e.status, 'status'); await sleep(90 / this.speed); break;
-        case 'death': if (m) { m.userData.dead = true; m.userData.label?.classList.add('dead'); } await sleep(300 / this.speed); break;
-        case 'vanish': case 'flee': if (m) { this.r.scene.remove(m); m.userData.label?.remove(); this.models.delete(e.uid); } await sleep(150 / this.speed); break;
-        case 'summon': { const mm = this.addModel(e.unit); mm.scale.setScalar(0.01); await this.tween(300 / this.speed, (t) => mm.scale.setScalar(Math.max(0.01, t))); break; }
-        case 'skip': await sleep(250 / this.speed); break;
+        case 'move': await this.settle(); if (m) await this.runPath(m, e.path); break;
+        case 'push': if (m) await this.pushAnim(m, e.path); break;
+        case 'teleport': await this.settle(); if (m) await this.blink(m, e.x, e.z); break;
+        case 'act': await this.settle(); await this.playAct(e, events, i); break;
+        case 'damage': await this.onDamage(e, m, u); break;
+        case 'miss': await this.onMiss(e, m); break;
+        case 'block': if (m) { await this.followUp(e); playAction(m, 'block', 0.45); this.vfx.hit(this.chest(m), 'blunt', { blocked: true }); this.callout(m, 'Block', 'react'); this.hitstop(0.05); this.shake(0.1); } break;
+        case 'deflect': if (m) { await this.followUp(e); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(0.12); break;
+        case 'absorb': if (m) { this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
+        case 'ward': if (m) { this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
+        case 'heal': if (m) { this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
+        case 'immune': if (m) this.float(m, 'No effect', 'miss'); await this.wait(0.14); break;
+        case 'resist': if (m) this.float(m, 'Resisted', 'miss'); await this.wait(0.08); break;
+        case 'status': if (m) this.onStatus(e, m); await this.wait(0.06); break;
+        case 'death': await this.onDeath(e, m, u); break;
+        case 'vanish': case 'flee': if (m) { this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
+        case 'summon': await this.settle(); await this.onSummon(e); break;
+        case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
+        case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
+        case 'react': await this.onReact(e, m); break;
+        case 'arc': { const from = this.models.get(e.from); if (m && from) { this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
+        case 'ground': this.syncGround(); break;
+        case 'end': await this.settle(); break;
         default: break;
       }
     }
-    this.renderUI();
+    await this.settle();
+    if (this.b) this.renderUI();
   }
-  tween(ms, fn) {
-    return new Promise((res) => {
-      const t0 = performance.now();
-      const step = () => { const t = Math.min(1, (performance.now() - t0) / ms); fn(t); if (t < 1) requestAnimationFrame(step); else res(); };
-      step();
+  // attackers that lunged in step back to their cell
+  async settle() {
+    if (!this.lunged.length) { this.actCtx = null; return; }
+    const ms = this.lunged.splice(0);
+    this.actCtx = null;
+    await Promise.all(ms.map((m) => { const from = m.position.clone(), home = m.userData.home; if (!home) return null; return this.tween(0.16, (k) => m.position.lerpVectors(from, home, k * k * (3 - 2 * k))); }));
+  }
+  async runPath(m, path) {
+    if (path.length < 2) return;
+    const pts = path.map(([x, z]) => this.wpos(x, z));
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(0)), false, 'centripetal', 0.5);
+    const n = path.length - 1;
+    const u = this.unit([...this.models].find(([, v]) => v === m)?.[0]);
+    if (u && u === this.cur) this.camCenter = pts[pts.length - 1].clone();
+    m.userData.anim = 'run';
+    const last = m.position.clone();
+    await this.tween(n / 5.6 + 0.04, (k) => {
+      const p = curve.getPointAt(Math.min(1, k));
+      const fi = k * n, i = Math.min(n - 1, Math.floor(fi)), f = fi - i;
+      const ya = pts[i].y, yb = pts[i + 1].y, step = Math.abs(yb - ya) > 0.5;
+      p.y = ya + (yb - ya) * (step ? f * f * (3 - 2 * f) : f) + (step ? Math.sin(f * Math.PI) * 0.55 : Math.abs(Math.sin(f * Math.PI)) * 0.04);
+      const dx = p.x - last.x, dz = p.z - last.z;
+      if (dx * dx + dz * dz > 1e-5) m.userData.yawT = Math.atan2(dx, dz);
+      m.position.copy(p); last.copy(p);
+      if (Math.random() < 0.12) this.vfx.dust(p.clone().setY(p.y + 0.05), 1, { speed: 0.6 });
     });
+    m.position.copy(pts[pts.length - 1]);
+    m.userData.anim = null;
   }
-  projectile(from, to, dtype) {
-    const colors = { fire: 0xff7a2a, holy: 0xfff0a0, negative: 0x8a3aff, arcane: 0x7ab0ff, lightning: 0xd0e8ff, acid: 0x9aff3a, cold: 0xa0e8ff, pierce: 0xd8d0c0, weapon: 0xd8d0c0 };
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(dtype === 'pierce' || dtype === 'weapon' ? 0.06 : 0.16, 8, 6), new THREE.MeshBasicMaterial({ color: colors[dtype] || 0xffffff }));
-    this.r.scene.add(mesh);
-    const a = from.clone().add(new THREE.Vector3(0, 1.2, 0)), b = to.clone().add(new THREE.Vector3(0, 1.0, 0));
-    const ms = Math.min(420, 90 + a.distanceTo(b) * 35) / this.speed;
-    return this.tween(ms, (t) => { mesh.position.lerpVectors(a, b, t); mesh.position.y += Math.sin(t * Math.PI) * 0.6; }).then(() => { this.r.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); });
+  async pushAnim(m, path) {
+    const pts = path.map(([x, z]) => this.wpos(x, z));
+    this.callout(m, 'Knockback', 'react');
+    playAction(m, 'stagger', 0.5);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b2 = pts[i];
+      await this.tween(0.1, (k) => { m.position.lerpVectors(a, b2, k); if (b2.y < a.y) m.position.y = a.y + (b2.y - a.y) * k * k; this.vfx.dust(m.position.clone().setY(m.position.y + 0.05), 1, { speed: 1 }); });
+    }
+    m.position.copy(pts[pts.length - 1]);
   }
-  float(model, text, cls) {
-    const f = el('div', 'floater ' + cls);
+  async blink(m, x, z) {
+    this.vfx.burst(this.chest(m), 16, { col: [0x4a3a5a, 0x2a2030], glow: false, speed: 1.4, up: 0.6, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 });
+    await this.wait(0.12);
+    m.position.copy(this.wpos(x, z));
+    this.vfx.burst(this.chest(m), 16, { col: [0x4a3a5a, 0x2a2030], glow: false, speed: 1.4, up: 0.6, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 });
+    await this.wait(0.1);
+  }
+  frameShot(a, b, hold = 1.4) {
+    const c = a.clone().add(b).multiplyScalar(0.5);
+    this.shot = { center: c, dist: Math.max(6.5, Math.min(this.camDist, a.distanceTo(b) * 1.3 + 5.5)), until: this.clock + hold };
+  }
+  async playAct(e, events, i) {
+    const u = this.unit(e.uid), m = this.models.get(e.uid);
+    if (!m || !u) return;
+    const ab = ABILITIES[e.ability] || {};
+    const tm = e.tuid ? this.models.get(e.tuid) : null;
+    const tp = tm ? tm.position.clone() : this.wpos(e.tx, e.tz);
+    const out = [];
+    for (let j = i + 1; j < events.length && events[j].type !== 'act'; j++) out.push(events[j]);
+    const first = out.find((x) => ['damage', 'miss', 'block', 'deflect', 'immune'].includes(x.type) && x.uid !== e.uid);
+    const missed = first && (first.type === 'miss' || first.type === 'deflect');
+    this.frameShot(m.position, tp);
+    if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : 'Overwatch', 'react');
+    if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
+    this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m };
+    if (e.ability === 'item') return this.itemAct(e, m, tm, tp);
+    if (e.anim === 'attack') return this.meleeAct(e, u, m, tp, ab);
+    if (e.anim === 'shoot') return this.shotAct(e, u, m, tm, tp, missed);
+    return this.spellAct(e, u, m, tm, tp, ab, out);
+  }
+  trailCol(u, ab) {
+    if (ab.dtype && ab.dtype !== 'weapon' && ELEM[ab.dtype]) return ELEM[ab.dtype];
+    if (this.b.has(u, 'flameblade')) return ELEM.fire;
+    return u.kind === 'monster' && u.tags.includes('undead') ? 0xb0a0ff : 0xf4f4ff;
+  }
+  async meleeAct(e, u, m, tp, ab) {
+    const anim = e.ability === 'shove' || e.ability === 'shield_bash' ? 'thrust' : attackAnim(m);
+    const dur = anim === 'smash' ? 0.52 : anim === 'punch' ? 0.5 : 0.42;
+    const windup = anim === 'smash' ? 0.42 : anim === 'punch' ? 0.2 : 0.36;
+    const home = m.position.clone();
+    const dir = tp.clone().sub(home).setY(0);
+    const dist = dir.length() || 1; dir.divideScalar(dist);
+    const reach = Math.max(0, Math.min(e.charge ? 0.75 : 0.5, dist - 0.62));
+    playAction(m, anim, dur);
+    await this.tween(dur * windup, (k) => m.position.copy(home).addScaledVector(dir, -0.09 * Math.sin(k * Math.PI / 2)));
+    await this.tween(0.07, (k) => m.position.copy(home).addScaledVector(dir, -0.09 + (reach + 0.09) * k));
+    this.strikeFx(m, dir, anim, this.trailCol(u, ab), reach, e.ability === 'whirlwind' || ab.aoe);
+    m.userData.home = home; this.lunged.push(m);
+    Object.assign(this.actCtx, { kind: 'melee', anim, dur, dir, col: this.trailCol(u, ab), reach });
+  }
+  strikeFx(m, dir, anim, col, reach, spin) {
+    const yaw = Math.atan2(dir.x, dir.z);
+    const cp = m.position.clone().addScaledVector(dir, 0.35); cp.y += (m.userData.height || 1.8) * 0.55;
+    if (spin) { this.vfx.slash(cp, yaw, col, { arc: 6.2, r: 1.3, life: 0.3, sweep: 1.5 }); return; }
+    if (m.userData.rig?.kind === 'quad') { this.vfx.slash(cp.addScaledVector(dir, 0.2), yaw, 0xffffff, { arc: 1.2, r: 0.5, tilt: Math.PI / 2, life: 0.15 }); return; }
+    if (anim === 'slash') this.vfx.slash(cp, yaw, col, { tilt: rnd(-0.6, 0.6), r: 0.95 });
+    else if (anim === 'smash') this.vfx.slash(cp, yaw, col, { tilt: Math.PI / 2, arc: 1.7, r: 1.0, sweep: -1 });
+    else if (anim === 'thrust') this.vfx.beam(cp.clone().addScaledVector(dir, -0.3), cp.clone().addScaledVector(dir, 0.75), col, 0.06, 0.12);
+    else if (anim === 'punch') this.vfx.glow(cp.clone().addScaledVector(dir, 0.35), 0.5, 0xffe8c0, 0.12);
+  }
+  async shotAct(e, u, m, tm, tp, missed) {
+    const bow = m.userData.weapon === 'bow';
+    playAction(m, bow ? 'draw' : 'shoot', 0.55);
+    await this.wait(0.36);
+    const dir = tp.clone().sub(m.position).setY(0).normalize();
+    const from = m.position.clone().addScaledVector(dir, 0.3); from.y += (m.userData.height || 1.8) * 0.68;
+    const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
+    if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
+    Object.assign(this.actCtx, { kind: 'shot', from, to: tm ? this.chest(tm) : to });
+    await this.vfx.arrow(from, to);
+  }
+  castAnim(ab) {
+    if (ab.school === 'martial') return 'cheer';
+    if (ab.school === 'divine') return 'raise';
+    if (ab.school === 'nature' || ab.dtype === 'negative') return 'sweep';
+    return 'channel';
+  }
+  async spellAct(e, u, m, tm, tp, ab, out) {
+    const col = ab.kind === 'heal' ? 0x9affb0 : ELEM[ab.dtype] || (ab.school === 'divine' ? ELEM.holy : ab.school === 'nature' ? ELEM.nature : ELEM.arcane);
+    playAction(m, this.castAnim(ab), 0.7);
+    const fwd = new THREE.Vector3(Math.sin(m.userData.yawT ?? m.rotation.y), 0, Math.cos(m.userData.yawT ?? m.rotation.y));
+    const hand = this.chest(m).addScaledVector(fwd, 0.4);
+    if (ab.school === 'divine') hand.y += 0.6;
+    this.vfx.charge(hand, col, 280);
+    await this.wait(0.3);
+    const area = ab.aoe || ab.line;
+    const c = this.wpos(e.tx, e.tz);
+    if (ab.kind === 'summon') { this.vfx.summon(c, col); await this.wait(0.3); return; }
+    if (ab.kind === 'heal' || ab.kind === 'buff' || ((ab.kind === 'debuff' || !ab.power) && !ab.power)) {
+      if (ab.target === 'self' && !ab.aoe) this.vfx.buff(m.position, col);
+      else if (area) { this.vfx.ring(ab.target === 'self' ? m.position : c, 0.3, (ab.aoe || 1) + 0.9, col, 0.5); this.vfx.disc(ab.target === 'self' ? m.position : c, (ab.aoe || 1) + 0.6, col, 0.6, { a: 0.25, fadeIn: true }); }
+      else if (tm && tm !== m && ab.kind !== 'heal') await this.vfx.orb(hand, this.chest(tm), col, { size: 0.55 });
+      else if (tm && ab.kind === 'buff') this.vfx.buff(tm.position, col);
+      if (ab.ground?.[0] === 'smoke') this.vfx.burst(m.position.clone().setY(m.position.y + 0.4), 30, { col: [0x9a9aa0, 0x7a7a80], glow: false, speed: 2, up: 1, g: -0.3, drag: 2, life: 1.2, size: 0.25, size1: 0.5 });
+      await this.wait(0.15);
+      return;
+    }
+    if (area) {
+      const center = ab.target === 'self' ? m.position.clone() : c;
+      this.vfx.disc(center, (ab.aoe || 0.5) + 0.6, col, 0.5, { a: 0.3, fadeIn: true });
+      if (ab.dtype === 'lightning') { await this.wait(0.12); this.vfx.bolt(center.clone().setY(center.y + 10), center.clone().setY(center.y + 0.2), col, 0.4, { width: 0.14, jag: 1.6 }); this.vfx.glow(center.clone().setY(center.y + 1), 4, col, 0.25); }
+      else if (ab.dtype === 'holy') { this.vfx.pillar(center, (ab.aoe || 0) + 0.7, 7, col, 0.6, { drop: true }); await this.wait(0.15); }
+      else if (ab.target === 'self' || (e.tx === u.x && e.tz === u.z)) this.vfx.ring(m.position, 0.3, (ab.aoe || 1) + 0.9, col, 0.4);
+      else if (ab.line) { const end = this.wpos(e.tx, e.tz).sub(m.position).setY(0).normalize().multiplyScalar(ab.line).add(m.position); end.y = hand.y; this.vfx.beam(hand, end, col, 0.25, 0.4); }
+      else await this.vfx.orb(hand, center.clone().setY(center.y + 0.6), col, { size: 0.95 });
+      if (!ab.line && ab.target !== 'self') { this.vfx.explode(center, ab.aoe || 1, ab.dtype); this.shake(0.32); this.hitstop(0.05); }
+      return;
+    }
+    const to = tm ? this.chest(tm) : c.clone().setY(c.y + 1);
+    if (ab.dtype === 'lightning') { this.vfx.bolt(hand, to, col, 0.3); this.vfx.glow(to, 1.6, col, 0.2); this.shake(0.12); }
+    else if (ab.dtype === 'holy') { this.vfx.pillar(tm ? tm.position : c, 0.55, 5, col, 0.5, { drop: true }); await this.wait(0.12); }
+    else if (ab.dtype === 'cold') { this.vfx.beam(hand, to, col, 0.12, 0.35); for (let k = 0; k < 6; k++) this.vfx.p({ ...hand.clone().lerp(to, k / 6), vy: 0.5, life: 0.5, size: 0.1, col: 0xd8f8ff }); }
+    else if (ab.hits === 'missiles') {
+      const n = Math.max(1, out.filter((x) => (x.type === 'damage' || x.type === 'miss') && x.src === u.uid).length);
+      await Promise.all(Array.from({ length: n }, (_, k) => this.wait(k * 0.08).then(() => this.vfx.orb(hand, to, col, { size: 0.45, arc: rnd(0.3, 1.3) }))));
+    } else await this.vfx.orb(hand, to, col, { size: 0.7 });
+  }
+  async itemAct(e, m, tm, tp) {
+    if (e.dtype) {
+      playAction(m, 'shoot', 0.5);
+      await this.wait(0.25);
+      const from = this.chest(m), to = tp.clone().setY(tp.y + 0.4);
+      await this.vfx.orb(from, to, ELEM[e.dtype] || 0xffffff, { size: 0.35, arc: 1.2 });
+      this.vfx.explode(to, e.aoe || 0.6, e.dtype); this.shake(0.2);
+    } else { playAction(m, 'channel', 0.45); await this.wait(0.2); }
+  }
+  // a second, third... blow of the same action
+  async followUp(e) {
+    const c = this.actCtx;
+    if (!c || e.src !== c.uid) return;
+    c.n++;
+    if (c.n < 2) return;
+    if (c.kind === 'melee') { playAction(c.m, c.anim, 0.3); await this.wait(0.12); this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach); }
+    else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); await this.vfx.arrow(c.from, c.to); }
+  }
+  async onDamage(e, m, u) {
+    if (!m) return;
+    await this.followUp(e);
+    const src = e.src && this.models.get(e.src);
+    const dir = src && src !== m ? m.position.clone().sub(src.position).setY(0).normalize() : null;
+    this.vfx.hit(this.chest(m), e.dtype, { crit: e.crit, dir });
+    flash(m);
+    if (!e.kill) playAction(m, 'stagger', 0.38);
+    if (dir && !e.env) this.nudge(m, dir, e.crit ? 0.34 : 0.18);
+    const heavy = u ? e.amount / Math.max(1, u.maxHp) : 0.1;
+    if (!e.env) this.hitstop(e.kill ? 0.16 : e.crit ? 0.12 : 0.055);
+    this.shake(e.crit || e.kill ? 0.3 : Math.min(0.22, 0.06 + heavy * 0.5));
+    if (e.crit) this.punch = 0.12;
+    this.float(m, String(e.amount), e.crit ? 'crit' : 'dmg', e.dtype);
+    if (e.sneak) this.callout(m, 'Sneak attack', 'gold');
+    else if (e.flank === 2) this.callout(m, 'From behind', 'gold');
+    else if (e.flank === 1) this.callout(m, 'Flank', 'muted');
+    if (e.crit) this.callout(m, 'Critical', 'crit');
+    await this.wait(e.crit || e.kill ? 0.2 : 0.1);
+  }
+  async onMiss(e, m) {
+    if (!m) return;
+    await this.followUp(e);
+    const s = Math.random() < 0.5 ? -1 : 1;
+    playAction(m, 'dodge', 0.4, { dir: s });
+    const yaw = m.rotation.y;
+    this.nudge(m, new THREE.Vector3(Math.cos(yaw) * s, 0, -Math.sin(yaw) * s), 0.3);
+    this.float(m, 'Miss', 'miss');
+    await this.wait(0.1);
+  }
+  onStatus(e, m) {
+    const id = e.status;
+    this.float(m, STATUS_NAMES[id] || id, GOOD.has(id) ? 'buff' : 'status');
+    const p = this.chest(m);
+    if (id === 'frozen') this.vfx.freeze(p);
+    else if (id === 'burn') this.vfx.hit(p, 'fire', {});
+    else if (id === 'poison') this.vfx.burst(p, 10, { col: [0x7ae05a, 0x4aa03a], speed: 1.2, g: -0.5, life: 0.7, size: 0.08 });
+    else if (id === 'stun') this.vfx.ring(p.clone().setY(p.y + (m.userData.height || 1.8) * 0.5), 0.1, 0.5, 0xffe060, 0.6, { a: 1 });
+    else if (id === 'hidden') this.vfx.burst(p, 14, { col: [0x6a6a70, 0x4a4a50], glow: false, speed: 1, up: 0.5, g: -0.3, life: 0.8, size: 0.18, size1: 0.35 });
+    else if (id === 'guard' || id === 'defend') this.vfx.ring(m.position, 0.5, 0.9, 0x6ab0ff, 0.5);
+    else if (id === 'overwatch') this.vfx.glow(p.clone().setY(p.y + 0.6), 0.7, 0xffd060, 0.6);
+    else if (id === 'wet') this.vfx.burst(p, 10, { col: [0x5aa0e0, 0x8ac8ff], glow: false, speed: 0.8, g: 6, life: 0.5, size: 0.06, floor: m.position.y });
+    else if (id === 'root') this.vfx.burst(m.position.clone().setY(m.position.y + 0.1), 12, { col: [0x4a7a2a, 0x6a5a2a], glow: false, speed: 1.2, up: 2, g: 6, life: 0.5, size: 0.08, floor: m.position.y });
+    else if (GOOD.has(id)) this.vfx.buff(m.position, 0x9ad0ff);
+    else this.vfx.burst(p, 8, { col: 0xb080ff, speed: 1, g: -0.5, life: 0.6, size: 0.07 });
+  }
+  async onDeath(e, m, u) {
+    if (!m) return;
+    m.userData.dead = true;
+    m.userData.label?.classList.add('dead');
+    const p = this.chest(m);
+    if (u?.tags?.includes('undead')) this.vfx.burst(p, 26, { col: [0x6a3a9a, 0x2a1a3a, 0x9a7ab0], speed: 1.5, up: 1, g: -0.4, drag: 1.5, life: 1, size: 0.16, size1: 0.3 });
+    else this.vfx.dust(m.position.clone().setY(m.position.y + 0.1), 14, { speed: 2 });
+    const lastFoe = u && u.side === 'enemy' && !this.b.units.some((v) => v.alive && v.side === 'enemy');
+    if (lastFoe || u?.boss) { this.slowmo(0.25, 0.9); this.frameShot(m.position, m.position, 1.4); this.shot.dist = 6.5; }
+    await this.wait(lastFoe ? 0.5 : 0.25);
+  }
+  async onSummon(e) {
+    const mm = this.addModel(e.unit);
+    this.vfx.summon(mm.position, e.unit.tags?.includes('undead') ? 0x9a4aff : e.unit.tags?.includes('beast') ? 0x8ad050 : 0xfff0a0);
+    mm.scale.setScalar(0.01);
+    await this.tween(0.35, (k) => mm.scale.setScalar(Math.max(0.01, k)));
+  }
+  async onReact(e, m) {
+    if (e.react === 'steam' && m) { this.vfx.steam(this.chest(m)); this.callout(m, 'Steam', 'muted'); }
+    else if (e.react === 'ignite') { const c = this.wpos(e.x, e.z); this.vfx.explode(c, 1, 'fire'); this.shake(0.2); }
+    else if (e.react === 'slam' && m) { this.vfx.dust(m.position.clone().setY(m.position.y + 0.2), 20, { speed: 3 }); this.callout(m, 'Slam', 'crit'); this.hitstop(0.1); this.shake(0.38); }
+    await this.wait(0.1);
+  }
+  nudge(m, dir, d) { m.userData.nudge = { x: dir.x * d, z: dir.z * d, t: 0 }; }
+  removeModel(uid) { const m = this.models.get(uid); if (!m) return; this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); this.models.delete(uid); }
+  syncGround() {
+    if (!this.b || !this.vfx) return;
+    this.vfx.setGround([...this.b.ground.values()].map((g) => { const p = this.wpos(g.x, g.z); return { x: p.x, y: p.y, z: p.z, type: g.type }; }));
+  }
+  float(model, text, cls, dtype) {
+    const f = el('div', 'floater ' + cls + (dtype && dtype !== 'weapon' ? ' el-' + dtype : ''));
     f.textContent = text;
     this.labels.appendChild(f);
-    this.floaters.push({ el: f, model, t: 0 });
+    this.floaters.push({ el: f, model, t: 0, dx: rnd(-14, 14), life: cls === 'crit' ? 1.5 : 1.2 });
+  }
+  callout(model, text, cls = '') {
+    const f = el('div', 'callout ' + cls);
+    f.textContent = text;
+    this.labels.appendChild(f);
+    const n = this.floaters.filter((x) => x.model === model && x.callout && x.t < 0.4).length;
+    this.floaters.push({ el: f, model, t: 0, callout: true, life: 1.1, oy: 0.55 + n * 0.32 });
+  }
+  banner(title, sub, cls = '') {
+    if (!this.bannerEl) return;
+    this.bannerEl.className = 'bt-banner show ' + cls;
+    this.bannerEl.innerHTML = `${sub ? `<small>${esc(sub)}</small>` : ''}<b>${esc(title)}</b>`;
+    clearTimeout(this.bannerT);
+    this.bannerT = setTimeout(() => this.bannerEl?.classList.remove('show'), cls === 'turn' ? 900 : 1500);
   }
   toast(t) { this.g.ui.toast(t); }
-  log(html) {
-    const L = this.root.querySelector('.blog');
-    if (!L) { this.pendingLog = (this.pendingLog || []).concat(html); return; }
-    const d = el('div'); d.innerHTML = html; L.appendChild(d);
-    while (L.children.length > 40) L.firstChild.remove();
-    L.scrollTop = L.scrollHeight;
+  log(html, e) {
+    const d = el('div', e?.type === 'damage' && e.crit ? 'crit' : e?.type === 'death' ? 'death' : '');
+    d.innerHTML = html;
+    this.logEl.appendChild(d);
+    while (this.logEl.children.length > 60) this.logEl.firstChild.remove();
+    this.logEl.scrollTop = this.logEl.scrollHeight;
   }
 
   // ------------------------------------------------------------------ per-frame
@@ -342,99 +857,217 @@ export class BattleView {
     if (!this.b) return;
     const cam = this.r.camera;
     const inp = this.g.input;
-    if (!this.g.ui.modalOpen()) {
-      this.camYaw -= inp.look.dx * 0.006;
-      this.camPitch = Math.min(1.35, Math.max(0.45, this.camPitch + inp.look.dy * 0.004));
-      this.camDist = Math.min(26, Math.max(6, this.camDist + inp.zoom * 1.2));
-      for (const c of inp.clicks) this.onClick(c.x, c.y);
-      if (inp.was('Escape')) this.cancel();
+    // battle clock
+    let bdt = Math.min(dt, 0.05) * this.speed;
+    if (this.freezeT > 0) { this.freezeT -= dt; bdt = 0; } else if (this.slowT > 0) { this.slowT -= dt; bdt *= this.slowK; }
+    this.clock += bdt;
+    for (let i = this.tweens.length - 1; i >= 0; i--) {
+      const tw = this.tweens[i];
+      tw.t += bdt;
+      const k = Math.min(1, tw.t / tw.dur);
+      tw.fn(k);
+      if (k >= 1) { this.tweens.splice(i, 1); tw.res(); }
     }
-    this.center.lerp(this.camCenter, Math.min(1, dt * 3));
+    for (let i = this.waits.length - 1; i >= 0; i--) if (this.clock >= this.waits[i].at) { const w = this.waits[i]; this.waits.splice(i, 1); w.res(); }
+    if (!this.b) return;
+    if (!this.g.ui.modalOpen()) {
+      this.camYawT -= inp.look.dx * 0.006;
+      this.camPitch = Math.min(1.35, Math.max(this.cut ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));
+      this.camDist = Math.min(26, Math.max(6, this.camDist + inp.zoom * 1.2));
+      for (const c of inp.clicks) this.onClick(c.x, c.y, !!c.touch, c.button);
+      // pan with WASD / arrows
+      const px = (inp.keys.has('d') || inp.keys.has('ArrowRight') ? 1 : 0) - (inp.keys.has('a') || inp.keys.has('ArrowLeft') ? 1 : 0);
+      const pz = (inp.keys.has('s') || inp.keys.has('ArrowDown') ? 1 : 0) - (inp.keys.has('w') || inp.keys.has('ArrowUp') ? 1 : 0);
+      if (px || pz) { const cy = Math.cos(this.camYaw), sy = Math.sin(this.camYaw); this.pan.x += (px * cy + pz * sy) * dt * 8; this.pan.z += (-px * sy + pz * cy) * dt * 8; this.shot = null; }
+      this.keys();
+      if (inp.hoverCanvas && (inp.hx !== this.lastHx || inp.hy !== this.lastHy)) { this.lastHx = inp.hx; this.lastHy = inp.hy; if (!this.touch || !inp.touchActive) this.onHover(this.pickCell(inp.hx, inp.hy)); }
+    }
+    this.vfx.update(bdt, this.clock);
+    this.r.setCutaway(this.cut?.box || null, this.cut?.y);
+    // camera: follow the action, shake on impact
+    if (this.shot && this.clock > this.shot.until) this.shot = null;
+    const want = (this.shot ? this.shot.center : this.camCenter).clone().add(this.pan);
+    this.center.lerp(want, 1 - Math.exp(-dt * (this.shot ? 5 : 3.5)));
+    this.camYaw = angLerp(this.camYaw, this.camYawT, 1 - Math.exp(-dt * 10));
+    this.distS = this.distS ?? this.camDist;
+    this.distS += ((this.shot ? Math.min(this.camDist, this.shot.dist) : this.camDist) - this.distS) * (1 - Math.exp(-dt * 3));
+    this.punch = Math.max(0, this.punch - dt * 0.5);
+    const dist = this.distS * (1 - this.punch);
     const c = this.center;
-    cam.position.set(c.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist, c.y + 1 + Math.sin(this.camPitch) * this.camDist, c.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist);
+    cam.position.set(c.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * dist, c.y + 1 + Math.sin(this.camPitch) * dist, c.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * dist);
+    if (this.shakeA > 0) { const s = this.shakeA * 0.35; cam.position.x += rnd(-s, s); cam.position.y += rnd(-s, s); cam.position.z += rnd(-s, s); this.shakeA = Math.max(0, this.shakeA - dt * 1.8); }
     cam.lookAt(c.x, c.y + 0.8, c.z);
+    // units
     const W = window.innerWidth, H = window.innerHeight, v = new THREE.Vector3();
+    const pulse = 1 + Math.sin(this.clock * 6) * 0.06;
     for (const [uid, m] of this.models) {
-      const u = this.b.units.find((x) => x.uid === uid);
-      if (!m.userData.moving) animate(m, dt, m.userData.dead ? 'dead' : u && this.cur === u ? 'idle' : u && u.statuses.some((s) => s.id === 'sleep' || s.id === 'stun') ? 'hit' : 'idle');
-      const lab = m.userData.label;
-      if (!lab || !u) continue;
-      v.copy(m.position); v.y += (m.userData.height || 1.8) + 0.35;
+      const u = this.unit(uid);
+      if (!u) continue;
+      const ud = m.userData;
+      const disabled = u.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
+      if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);
+      m.rotation.y = angLerp(m.rotation.y, ud.yawT ?? m.rotation.y, 1 - Math.exp(-bdt * 14));
+      const state = ud.dead ? 'dead' : ud.anim || (u.statuses.some((s) => s.id === 'sleep') ? 'sleep' : disabled ? 'hit' : 'ready');
+      animate(m, bdt, state);
+      // eyes on the nearest foe
+      if (!ud.dead && ud.rig?.head && state === 'ready' && !ud.act) {
+        let best = null, bd = 1e9;
+        for (const f of this.b.units) if (f.alive && this.b.hostile(u, f)) { const d = cheb(u.x, u.z, f.x, f.z); if (d < bd) { bd = d; best = f; } }
+        if (best) { const fm = this.models.get(best.uid); if (fm) { const a = Math.atan2(fm.position.x - m.position.x, fm.position.z - m.position.z); let d = angLerp(0, a - m.rotation.y, 1); ud.rig.head.rotation.y = Math.max(-0.7, Math.min(0.7, d)); } }
+      }
+      if (ud.nudge && ud.rig?.body) {
+        ud.nudge.t += bdt;
+        const k = Math.max(0, 1 - ud.nudge.t / 0.3), f = k * k;
+        const cy = Math.cos(-m.rotation.y), sy = Math.sin(-m.rotation.y);
+        ud.rig.body.position.x = (ud.nudge.x * cy + ud.nudge.z * sy) * f;
+        ud.rig.body.position.z = (-ud.nudge.x * sy + ud.nudge.z * cy) * f;
+        if (k <= 0) ud.nudge = null;
+      }
+      // looks for hidden and frozen
+      const hidden = u.alive && this.b.has(u, 'hidden');
+      if (ud.mat && hidden !== !!ud.hiddenVis) { ud.hiddenVis = hidden; ud.mat.transparent = hidden; ud.mat.opacity = hidden ? 0.35 : 1; ud.mat.needsUpdate = true; }
+      const frozen = u.alive && this.b.has(u, 'frozen');
+      if (ud.mat && frozen !== !!ud.frozenVis) { ud.frozenVis = frozen; setGlow(m, frozen ? 0.12 : 0, frozen ? 0.3 : 0, frozen ? 0.5 : 0); }
+      if (u.alive && bdt > 0) {
+        if (this.b.has(u, 'burn') && Math.random() < bdt * 14) this.vfx.p({ x: m.position.x + rnd(-0.25, 0.25), y: m.position.y + rnd(0.3, 1.4), z: m.position.z + rnd(-0.25, 0.25), vy: 1.5, g: -0.5, life: 0.5, size: 0.08, size1: 0.01, col: 0xff8a2a });
+        if (this.b.has(u, 'wet') && Math.random() < bdt * 3) this.vfx.p({ x: m.position.x + rnd(-0.2, 0.2), y: m.position.y + rnd(0.6, 1.5), z: m.position.z + rnd(-0.2, 0.2), g: 7, life: 0.5, size: 0.04, col: 0x6aa8e8, glow: false, floor: m.position.y });
+      }
+      // ring under the unit, notch to the front
+      const ring = ud.ring;
+      if (ring) {
+        ring.visible = u.alive && !ud.dead;
+        ring.position.set(m.position.x, m.position.y + 0.06, m.position.z);
+        ring.rotation.y = Math.atan2(u.fx || 0, u.fz || 1);
+        const isCur = this.cur === u;
+        const mat = isCur ? this.ringMat.cur : this.ringMat[u.side];
+        if (ring.userData.rmesh.material !== mat) { ring.userData.rmesh.material = mat; ring.userData.notch.material = mat; }
+        ring.scale.setScalar(ring.userData.sc * (isCur ? pulse * 1.15 : 1));
+      }
+      const lab = ud.label;
+      if (!lab) continue;
+      v.copy(m.position); v.y += (ud.height || 1.8) + 0.35;
       v.project(cam);
       const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      lab.style.display = on && (u.alive || m.userData.dead) ? 'block' : 'none';
+      lab.style.display = on && u.alive ? 'block' : 'none';
       lab.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
-      lab.querySelector('i').style.width = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`;
+      const hpw = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`;
+      if (lab._hp !== hpw) { lab._hp = hpw; lab.querySelector('i').style.width = hpw; lab.querySelector('b').style.width = hpw; }
+      const sig = u.statuses.map((s) => s.id).join(',') + '|' + (u.fury | 0) + '|' + (u.combo?.n || 0);
+      if (lab._sig !== sig) {
+        lab._sig = sig;
+        lab.querySelector('.ust').innerHTML = u.statuses.filter((s) => STATUS_ICON[s.id]).slice(0, 5).map((s) => `<span class="${GOOD.has(s.id) ? 'g' : 'b'}" title="${esc(STATUS_NAMES[s.id] || s.id)}">${icon(STATUS_ICON[s.id])}</span>`).join('');
+      }
       lab.classList.toggle('cur', this.cur === u);
+    }
+    // forecast panel follows its unit (desktop); docked on phones
+    if (!this.fc.classList.contains('hidden')) {
+      if (this.fcAnchor && W > 720) {
+        v.copy(this.fcAnchor); v.y += 1.2; v.project(cam);
+        const x = Math.min(W - 250, Math.max(10, (v.x * 0.5 + 0.5) * W + 30)), y = Math.min(H - 220, Math.max(60, (-v.y * 0.5 + 0.5) * H - 40));
+        this.fc.style.transform = `translate(${x}px, ${y}px)`; this.fc.classList.remove('docked');
+      } else { this.fc.style.transform = ''; this.fc.classList.add('docked'); }
     }
     for (const f of [...this.floaters]) {
       f.t += dt;
-      v.copy(f.model.position); v.y += (f.model.userData.height || 1.8) + 0.4 + f.t * 0.8;
+      v.copy(f.model.position); v.y += (f.model.userData.height || 1.8) + (f.callout ? f.oy : 0.25 + f.t * 0.9);
       v.project(cam);
-      f.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
-      f.el.style.opacity = String(Math.max(0, 1 - f.t / 1.3));
-      if (f.t > 1.3) { f.el.remove(); this.floaters.splice(this.floaters.indexOf(f), 1); }
+      const sc = f.callout ? (f.t < 0.12 ? 0.6 + f.t / 0.12 * 0.6 : 1.2 - Math.min(0.2, (f.t - 0.12) * 0.8)) : f.t < 0.1 ? 0.6 + f.t * 6 : 1.2 - Math.min(0.2, f.t * 0.4);
+      f.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * W + (f.dx || 0)}px, ${(-v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%) scale(${sc})`;
+      f.el.style.opacity = String(Math.max(0, 1 - Math.max(0, f.t - f.life * 0.6) / (f.life * 0.4)));
+      if (f.t > f.life) { f.el.remove(); this.floaters.splice(this.floaters.indexOf(f), 1); }
     }
   }
 
   // ------------------------------------------------------------------ DOM
   renderUI() {
-    const b = this.b, u = this.cur;
-    const logHTML = this.root.querySelector('.blog')?.innerHTML || (this.pendingLog || []).map((h) => `<div>${h}</div>`).join('');
-    this.pendingLog = null;
-    const order = b.preview(9).map((x) => `<span class="tu ${x.side}${x === u ? ' now' : ''}">${esc(x.name.split(' ')[0])}</span>`).join('');
-    let panel = '';
-    if (u && u.alive) {
-      const sts = u.statuses.map((s) => `<span class="st">${STATUS_NAMES[s.id] || s.id}${s.turns < 50 ? ' ' + s.turns : ''}</span>`).join('');
-      panel = `<div class="bunit"><b>${esc(u.name)}</b> <small>Lv ${u.lvl}</small>
-        <div class="bar hp"><i style="width:${(u.hp / u.maxHp) * 100}%"></i><span>HP ${u.hp}/${u.maxHp}</span></div>
-        ${u.maxMp ? `<div class="bar mp"><i style="width:${(u.mp / u.maxMp) * 100}%"></i><span>MP ${u.mp}/${u.maxMp}</span></div>` : ''}
-        <div class="bar sp"><i style="width:${(u.sp / u.maxSp) * 100}%"></i><span>SP ${u.sp}/${u.maxSp}</span></div><div class="sts">${sts}</div></div>`;
+    const b = this.b;
+    if (!b) return;
+    const u = this.cur;
+    const order = b.preview(10).map((x) => `<div class="tchip ${x.side}${x === u ? ' now' : ''}${x.boss ? ' boss' : ''}" title="${esc(x.name)}">${icon(unitIcon(x))}<span>${esc(x.name)}</span><i style="width:${Math.max(0, x.hp / x.maxHp * 100)}%"></i></div>`).join('');
+    const show = u && u.alive ? u : null;
+    let card = '';
+    if (show) {
+      const role = show.kind === 'char' ? classLine(show) : TRAITS[show.style]?.name || '';
+      const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
+      const sts = show.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
+      card = `<div class="bt-card ${show.side}">
+        <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
+        ${bar('hp', show.hp, show.maxHp, 'HP')}${show.maxMp ? bar('mp', show.mp, show.maxMp, 'MP') : ''}${bar('sp', show.sp, show.maxSp, 'SP')}
+        ${show.traits?.has('fury') ? bar('fury', Math.round(show.fury || 0), 100, `Fury +${Math.round((show.fury || 0) * 0.4)}%`) : ''}
+        ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(show.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+        ${sts ? `<div class="sts">${sts}</div>` : ''}${traits ? `<div class="traits">${traits}</div>` : ''}</div>`;
     }
     let actions = '';
-    if (u && u.controlled && !this.auto && !this.over && b.state === 'active') {
-      if (this.mode === 'skills') {
-        actions = `<div class="blist">${u.abilities.filter((id) => id !== 'attack' && !ABILITIES[id].fieldOnly).map((id) => {
+    if (u && u.controlled && !this.auto && !this.over && b.state === 'active' && !this.busy) {
+      if (this.mode === 'items') {
+        const items = this.g.S.inv.filter((s) => ITEMS[s.id]?.use?.battle);
+        actions = `<div class="bt-tray">${items.map((s) => `<button class="skill" data-item="${s.id}">${icon('flask')}<b>${esc(ITEMS[s.id].name)} ×${s.n}</b><em>${esc(ITEMS[s.id].desc || '')}</em></button>`).join('') || '<p class="muted">No usable items.</p>'}</div>
+          <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('back')}<span>Back</span><kbd>Esc</kbd></button></div>`;
+      } else if (this.mode === 'target') {
+        const A = this.sel.item ? null : ABILITIES[this.sel.ab];
+        const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
+        actions = `<div class="bt-hint">${icon(this.sel.item ? 'flask' : abilityIcon(A))} <b>${esc(name)}</b> — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
+          <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('x')}<span>Cancel</span><kbd>Esc</kbd></button></div>`;
+      } else {
+        const list = this.skillList(u);
+        const skills = list.map((id, i) => {
           const A = ABILITIES[id], why = b.canUse(u, id);
           const cost = [A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.tier ? `T${A.tier}` : ''].filter(Boolean).join(' · ');
-          return `<button class="bskill" data-ab="${id}" ${why ? 'disabled' : ''} title="${esc(A.desc || '')}"><b>${esc(A.name)}</b><small>${cost}${why ? ' — ' + esc(why) : ''}</small><em>${esc(A.desc || '')}</em></button>`;
-        }).join('') || '<p>No skills yet.</p>'}</div><button class="bbtn" data-cmd="back">Back</button>`;
-      } else if (this.mode === 'items') {
-        const items = this.g.S.inv.filter((s) => ITEMS[s.id]?.use?.battle);
-        actions = `<div class="blist">${items.map((s) => `<button class="bskill" data-item="${s.id}"><b>${esc(ITEMS[s.id].name)} ×${s.n}</b><em>${esc(ITEMS[s.id].desc || '')}</em></button>`).join('') || '<p>No usable items.</p>'}</div><button class="bbtn" data-cmd="back">Back</button>`;
-      } else if (this.mode === 'target') {
-        const name = this.sel.item ? ITEMS[this.sel.item].name : ABILITIES[this.sel.ab].name;
-        actions = `<div class="bhint">${esc(name)}: choose a target on the highlighted tiles.</div><button class="bbtn" data-cmd="back">Cancel</button>`;
-      } else {
-        actions = `<div class="bhint">${u.moved ? '' : 'Blue: move. '}${u.acted ? '' : 'Red: attack.'} Tap a tile.</div>
-          <button class="bbtn" data-cmd="skills" ${u.acted ? 'disabled' : ''}>Skills</button>
-          <button class="bbtn" data-cmd="items" ${u.acted ? 'disabled' : ''}>Items</button>
-          <button class="bbtn" data-cmd="wait">${u.moved || u.acted ? 'End turn' : 'Defend'}</button>
-          <button class="bbtn" data-cmd="auto">Auto</button>
-          ${b.canFlee ? `<button class="bbtn" data-cmd="flee" ${u.acted ? 'disabled' : ''}>Flee</button>` : ''}`;
+          return `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}" data-ab="${id}" ${why ? 'disabled' : ''} title="${esc((A.desc || '') + (why ? ' — ' + why : ''))}">${icon(abilityIcon(A))}<b>${esc(A.name)}</b><small>${esc(why || cost || 'free')}</small>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
+        }).join('');
+        const guardLabel = !u.acted && u.traits.has('guardstance') ? 'Guard' : !u.acted && !u.moved ? 'Defend' : 'End turn';
+        const hint = [b.canMove(u) ? 'blue: move' : '', !u.acted ? 'red: attack (enemies you can reach are lit too — click to move in and strike)' : ''].filter(Boolean).join(' · ');
+        actions = `<div class="bt-hint">${hint || 'Turn done.'}</div>
+          ${skills ? `<div class="bt-skills">${skills}</div>` : ''}
+          <div class="bt-cmds">
+            <button class="cmd" data-cmd="items" ${u.acted ? 'disabled' : ''}>${icon('flask')}<span>Items</span><kbd>I</kbd></button>
+            ${b.canOverwatch(u) ? `<button class="cmd" data-cmd="overwatch">${icon('eye')}<span>Overwatch</span><kbd>O</kbd></button>` : ''}
+            <button class="cmd main" data-cmd="wait">${icon(guardLabel === 'End turn' ? 'hourglass' : 'guard')}<span>${guardLabel}</span><kbd>Space</kbd></button>
+            <button class="cmd" data-cmd="auto">${icon('auto')}<span>Auto</span></button>
+            ${b.canFlee ? `<button class="cmd" data-cmd="flee" ${u.acted ? 'disabled' : ''}>${icon('run')}<span>Flee</span></button>` : ''}
+          </div>`;
       }
-    } else if (this.over || b.state !== 'active') actions = `<div class="bhint big">${b.state === 'victory' ? 'Victory!' : b.state === 'fled' ? 'You escaped.' : b.state === 'defeat' ? 'Defeat...' : ''}</div>`;
-    else actions = `<div class="bhint">${u ? esc(u.name) + ' is acting…' : ''}</div>`;
-    const ins = this.inspect && this.inspect.alive ? `<div class="binspect"><b>${esc(this.inspect.name)}</b> Lv ${this.inspect.lvl} — HP ${this.inspect.hp}/${this.inspect.maxHp}${this.inspect.statuses.length ? ' — ' + this.inspect.statuses.map((s) => STATUS_NAMES[s.id] || s.id).join(', ') : ''}${this.inspect.tags?.includes('undead') ? ' — undead' : ''}</div>` : '';
-    this.root.innerHTML = `<div class="border">${order}</div>${ins}<div class="bpanel">${panel}<div class="bactions">${actions}</div></div>
-      <div class="bside"><button class="bbtn small" data-cmd="speed">Speed ×${this.speed}</button><button class="bbtn small ${this.auto ? 'on' : ''}" data-cmd="autoall">Auto-battle ${this.auto ? 'ON' : 'off'}</button></div>
-      <div class="blog">${logHTML}</div>`;
-    const L = this.root.querySelector('.blog'); L.scrollTop = L.scrollHeight;
-    this.root.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
-    this.root.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
-    this.root.querySelectorAll('[data-item]').forEach((bt) => bt.onclick = () => this.choose(null, bt.dataset.item));
+    }
+    const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${esc(u.name)} is acting…</div>` : '';
+    this.main.innerHTML = `<div class="bt-order">${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
+      <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button><button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button><button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
+    this.logEl.classList.toggle('hidden', !this.showLog);
+    this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
+    this.main.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
+    this.main.querySelectorAll('[data-item]').forEach((bt) => bt.onclick = () => this.choose(null, bt.dataset.item));
   }
   cmd(c) {
-    if (this.busy) return;
-    if (c === 'speed') { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; this.renderUI(); return; }
+    if (c === 'speed') { this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length]; this.renderUI(); return; }
     if (c === 'autoall') { this.auto = !this.auto; this.renderUI(); if (this.auto && this.cur?.controlled && !this.busy) this.autoTurn(); return; }
-    if (!this.cur) return;
-    if (c === 'skills') { this.mode = 'skills'; this.renderUI(); }
-    else if (c === 'items') { this.mode = 'items'; this.renderUI(); }
+    if (c === 'log') { this.showLog = !this.showLog; this.renderUI(); this.logEl.scrollTop = this.logEl.scrollHeight; return; }
+    if (this.busy || !this.cur) return;
+    if (c === 'items') { this.mode = 'items'; this.renderUI(); }
     else if (c === 'back') this.cancel();
-    else if (c === 'wait') this.waitTurn();
+    else if (c === 'wait') this.endTurnCmd();
+    else if (c === 'overwatch') this.overwatch();
     else if (c === 'auto') this.autoTurn();
     else if (c === 'flee') this.flee();
   }
 }
-void cheb;
+
+function bar(cls, v, max, label) {
+  return `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / Math.max(1, max) * 100))}%"></i><span>${label} ${cls === 'fury' ? '' : `${v}/${max}`}</span></div>`;
+}
+function classLine(u) {
+  const cl = Object.entries(u.ref?.classes || {}).filter(([k]) => CLASSES[k]).sort((a, b) => b[1] - a[1]);
+  const top = cl[0]?.[0];
+  return [cl.slice(0, 3).map(([k, n]) => `${CLASSES[k].name} ${n}`).join(' · '), CLASS_STYLE[top]?.role].filter(Boolean).join(' — ');
+}
+export function unitIcon(u) {
+  if (u.boss) return 'crown';
+  if (u.kind === 'npc') return 'user';
+  if (u.kind === 'monster') return u.tags?.includes('undead') ? 'skull' : u.tags?.includes('beast') ? 'paw' : u.s?.ranged ? 'bow' : 'sword';
+  const w = u.weaponKind;
+  if (u.s?.ranged || w === 'bow') return 'bow';
+  if (w === 'staff' || w === 'wand') return 'staff';
+  if (!w || w === 'fist') return 'fist';
+  if (w === 'dagger') return 'dagger';
+  if (w === 'spear') return 'spear';
+  if (w === 'axe' || w === 'greataxe') return 'axe';
+  return 'sword';
+}

@@ -2,7 +2,8 @@
 // kind melee|ranged|spell|heal|buff|debuff|summon|passive|utility; school; tier (spell tier); mp/sp cost; cd turns;
 // range (cells, 'weapon' = weapon reach); minRange; aoe (radius) or line; target enemy|ally|self|cell|any;
 // power x stat (atk|matk|heal) + base; dtype (weapon|fire|cold|lightning|acid|holy|negative|arcane|poison|pierce|blunt|slash);
-// hits; status [[id, chance, turns, value]]; selfStatus; lifesteal; vs {tag: mult}; summon {id, n, turns}; field (usable outside battle).
+// hits; status [[id, chance, turns, value]]; selfStatus; lifesteal; vs {tag: mult}; summon {id, n, turns}; field (usable outside battle);
+// push (knock the target back n cells); charge (run in a straight line, then strike); ground [type, turns] (fire|brambles|smoke|holy left on the cells).
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -11,7 +12,9 @@ export const ABILITIES = {
 
   // --- Martial (fighters, warriors, knights) ---
   power_strike: { name: 'Power Strike', kind: 'melee', school: 'martial', sp: 5, cd: 1, range: 'weapon', power: 1.6, dtype: 'weapon', target: 'enemy', acc: -5, desc: 'A heavy committed blow: 160% damage.' },
-  shield_bash: { name: 'Shield Bash', kind: 'melee', school: 'martial', sp: 6, cd: 2, range: 1, power: 0.7, dtype: 'blunt', target: 'enemy', status: [['stun', 0.45, 1]], requires: { shield: true }, desc: 'Strike with your shield; 45% chance to stun.' },
+  shield_bash: { name: 'Shield Bash', kind: 'melee', school: 'martial', sp: 6, cd: 2, range: 1, power: 0.7, dtype: 'blunt', target: 'enemy', push: 1, status: [['stun', 0.45, 1]], requires: { shield: true }, desc: 'Strike with your shield and knock the foe back; 45% chance to stun.' },
+  shove: { name: 'Shove', kind: 'melee', school: 'martial', sp: 4, cd: 2, range: 1, power: 0.6, dtype: 'blunt', target: 'enemy', push: 2, desc: 'Drive a foe back two cells. Into a wall or another body, they take extra damage and may be stunned; off a ledge, they fall.' },
+  charge: { name: 'Charge', kind: 'melee', school: 'martial', sp: 6, cd: 2, range: 5, charge: true, power: 1.3, dtype: 'weapon', target: 'enemy', push: 1, desc: 'Run straight at a foe 2–5 cells away and slam into them: 130% damage and knockback. Uses your move.' },
   fortress: { name: 'Martial Art: Fortress', kind: 'buff', school: 'martial', sp: 6, cd: 3, target: 'self', selfStatus: [['fortress', 1, 1]], desc: 'A New World martial art. Halve all damage taken until your next turn.' },
   ability_boost: { name: 'Martial Art: Ability Boost', kind: 'buff', school: 'martial', sp: 8, cd: 4, target: 'self', selfStatus: [['atk_up', 1, 3, 0.25], ['acc_up', 1, 3, 10]], desc: 'Raise attack 25% and accuracy for 3 turns.' },
   cleave: { name: 'Cleave', kind: 'melee', school: 'martial', sp: 7, cd: 2, range: 1, aoe: 1, power: 1.0, dtype: 'weapon', target: 'enemy', desc: 'A wide swing that hits the target and every enemy next to it.' },
@@ -41,7 +44,7 @@ export const ABILITIES = {
   pinning_shot: { name: 'Pinning Shot', kind: 'ranged', school: 'martial', sp: 6, cd: 2, range: 'weapon', power: 0.9, dtype: 'weapon', target: 'enemy', status: [['root', 0.7, 2]], desc: 'Pin the target to the ground (root).', requires: { weapon: ['bow'] } },
   backstab: { name: 'Backstab', kind: 'melee', school: 'martial', sp: 5, cd: 1, range: 1, power: 1.4, dtype: 'weapon', target: 'enemy', backBonus: 1.0, desc: 'Strike from behind for double the bonus (from the side or rear).' },
   poison_blade: { name: 'Poisoned Blade', kind: 'melee', school: 'martial', sp: 5, cd: 2, range: 1, power: 0.9, dtype: 'weapon', target: 'enemy', status: [['poison', 0.85, 3, 4]], desc: 'Coat your blade: strong poison over 3 turns.' },
-  smoke_bomb: { name: 'Smoke Bomb', kind: 'buff', school: 'martial', sp: 6, cd: 4, target: 'self', selfStatus: [['hidden', 1, 2]], desc: 'Vanish into smoke. Enemies cannot target you from range; your next attack is a sneak attack.' },
+  smoke_bomb: { name: 'Smoke Bomb', kind: 'buff', school: 'martial', sp: 6, cd: 4, target: 'self', aoe: 1, ground: ['smoke', 2], selfStatus: [['hidden', 1, 2]], desc: 'Fill the cells around you with smoke for 2 turns. Nobody inside can be targeted from range; you vanish and your next attack is a sneak attack.' },
   steal: { name: 'Pickpocket', kind: 'melee', school: 'martial', sp: 4, cd: 3, range: 1, power: 0, target: 'enemy', steal: true, desc: 'Lift coin or an item from an enemy.' },
   assassinate: { name: 'Assassinate', kind: 'melee', school: 'martial', sp: 14, cd: 4, range: 1, power: 2.2, dtype: 'weapon', target: 'enemy', execute: 0.3, desc: '220% damage; instantly kills a non-boss below 30% HP.' },
   shadow_step: { name: 'Shadow Step', kind: 'utility', school: 'martial', sp: 8, cd: 3, range: 6, target: 'enemy', teleportBehind: true, selfStatus: [['hidden', 1, 1]], desc: 'Step through shadow to the cell behind an enemy.' },
@@ -52,13 +55,14 @@ export const ABILITIES = {
 
   // --- Arcane spells (tiered) ---
   magic_arrow: { name: 'Magic Arrow', kind: 'spell', school: 'arcane', tier: 1, mp: 4, range: 7, power: 0.35, base: 4, stat: 'matk', dtype: 'arcane', target: 'enemy', hits: 'missiles', sure: true, desc: '1st tier. Homing bolts that never miss; one more bolt for every 4 caster levels (max 5).' },
+  frost_ray: { name: 'Frost Ray', kind: 'spell', school: 'arcane', tier: 2, mp: 7, range: 6, power: 0.6, base: 7, stat: 'matk', dtype: 'cold', target: 'enemy', status: [['slow', 0.7, 2]], desc: '2nd tier. A beam of killing cold that slows. Freezes anyone soaked by water or rain solid.' },
   sleep: { name: 'Sleep', kind: 'spell', school: 'arcane', tier: 1, mp: 5, cd: 2, range: 6, target: 'enemy', aoe: 1, status: [['sleep', 0.6, 2]], desc: '1st tier. Put creatures in an area to sleep; damage wakes them.' },
   magic_shield: { name: 'Lesser Magic Shield', kind: 'buff', school: 'arcane', tier: 1, mp: 5, cd: 2, range: 5, target: 'ally', status: [['shield', 1, 3, 'matk1']], field: false, desc: '1st tier. A barrier that absorbs damage.' },
   light: { name: 'Continual Light', kind: 'utility', school: 'arcane', tier: 1, mp: 2, target: 'self', field: true, fieldOnly: true, lightSpell: true, desc: '1st tier. Conjure light around you for several hours.' },
   charm_person: { name: 'Charm Person', kind: 'spell', school: 'arcane', tier: 1, mp: 6, cd: 3, range: 4, target: 'enemy', status: [['charm', 0.45, 2]], vsTag: ['human', 'demihuman'], desc: '1st tier. A humanoid may be charmed and lose its turns.' },
   acid_arrow: { name: 'Acid Arrow', kind: 'spell', school: 'arcane', tier: 2, mp: 8, range: 7, power: 0.7, base: 8, stat: 'matk', dtype: 'acid', target: 'enemy', status: [['def_down', 0.7, 3, 0.3]], desc: '2nd tier. Acid that eats armour.' },
   invisibility: { name: 'Invisibility', kind: 'buff', school: 'arcane', tier: 2, mp: 8, cd: 4, range: 4, target: 'ally', status: [['hidden', 1, 3]], desc: '2nd tier. An ally becomes unseen until they act.' },
-  fireball: { name: 'Fireball', kind: 'spell', school: 'arcane', tier: 3, mp: 14, cd: 1, range: 7, aoe: 1, power: 0.9, base: 14, stat: 'matk', dtype: 'fire', target: 'cell', status: [['burn', 0.4, 2, 4]], desc: '3rd tier. An exploding ball of flame. The peak of most human casters.' },
+  fireball: { name: 'Fireball', kind: 'spell', school: 'arcane', tier: 3, mp: 14, cd: 1, range: 7, aoe: 1, power: 0.9, base: 14, stat: 'matk', dtype: 'fire', target: 'cell', ground: ['fire', 2], status: [['burn', 0.4, 2, 4]], desc: '3rd tier. An exploding ball of flame that leaves the ground burning for 2 turns. The peak of most human casters.' },
   lightning: { name: 'Lightning', kind: 'spell', school: 'arcane', tier: 3, mp: 13, cd: 1, range: 8, line: 8, power: 0.95, base: 14, stat: 'matk', dtype: 'lightning', target: 'cell', desc: '3rd tier. A bolt that pierces every creature in a line.' },
   haste: { name: 'Haste', kind: 'buff', school: 'arcane', tier: 3, mp: 12, cd: 3, range: 5, target: 'ally', status: [['haste', 1, 3]], desc: '3rd tier. An ally moves and acts faster.' },
   fly: { name: 'Fly', kind: 'utility', school: 'arcane', tier: 3, mp: 10, target: 'self', field: true, fieldOnly: true, flySpell: true, desc: '3rd tier. Rise and glide for a short while (out of battle).' },
@@ -69,6 +73,7 @@ export const ABILITIES = {
 
   // --- Divine ---
   light_healing: { name: 'Light Healing', kind: 'heal', school: 'divine', tier: 1, mp: 5, range: 5, power: 0.8, base: 10, stat: 'heal', target: 'ally', field: true, desc: '1st tier. Close a wound.' },
+  consecrate: { name: 'Consecrate', kind: 'buff', school: 'divine', tier: 2, mp: 7, cd: 4, range: 5, target: 'cell', aoe: 1, ground: ['holy', 3], desc: '2nd tier. Sanctify the ground for 3 turns: allies standing on it heal each turn, undead on it burn.' },
   bless: { name: 'Bless', kind: 'buff', school: 'divine', tier: 1, mp: 5, cd: 3, target: 'self', aoe: 3, allies: true, selfStatus: [['bless', 1, 3]], desc: '1st tier. Allies within 3 cells gain accuracy and attack.' },
   holy_smite: { name: 'Holy Smite', kind: 'spell', school: 'divine', tier: 1, mp: 5, range: 6, power: 0.6, base: 7, stat: 'heal', dtype: 'holy', target: 'enemy', vs: { undead: 1.5, demon: 1.5 }, desc: '1st tier. Holy light burns the wicked; strong against undead.' },
   middle_cure: { name: 'Middle Cure Wounds', kind: 'heal', school: 'divine', tier: 2, mp: 9, range: 5, power: 1.3, base: 22, stat: 'heal', target: 'ally', field: true, desc: '2nd tier. A stronger heal.' },
@@ -81,7 +86,7 @@ export const ABILITIES = {
   heal: { name: 'Heal', kind: 'heal', school: 'divine', tier: 6, mp: 45, cd: 2, range: 5, power: 3, base: 120, stat: 'heal', target: 'ally', field: true, desc: '6th tier. Near-total restoration.' },
 
   // --- Nature ---
-  entangle: { name: 'Entangle', kind: 'spell', school: 'nature', tier: 1, mp: 5, cd: 2, range: 6, aoe: 1, target: 'cell', status: [['root', 0.65, 2]], desc: '1st tier. Roots seize everything in an area.' },
+  entangle: { name: 'Entangle', kind: 'spell', school: 'nature', tier: 1, mp: 5, cd: 2, range: 6, aoe: 1, target: 'cell', ground: ['brambles', 3], status: [['root', 0.65, 2]], desc: '1st tier. Roots seize everything in an area, and thorny brambles stay for 3 turns: slow to cross, cutting, and they burn if fire touches them.' },
   thorn_lash: { name: 'Thorn Lash', kind: 'spell', school: 'nature', tier: 1, mp: 3, range: 4, power: 0.45, base: 5, stat: 'matk', dtype: 'pierce', target: 'enemy', status: [['bleed', 0.4, 2, 3]], desc: '1st tier. A whip of thorns.' },
   barkskin: { name: 'Barkskin', kind: 'buff', school: 'nature', tier: 2, mp: 7, cd: 3, range: 4, target: 'ally', status: [['def_up', 1, 4, 0.4]], desc: '2nd tier. Skin hard as bark.' },
   summon_wolf: { name: 'Summon Beast: Wolf', kind: 'summon', school: 'nature', tier: 2, mp: 10, cd: 5, target: 'cell', range: 3, summon: { id: 'wolf', n: 1, turns: 5 }, desc: '2nd tier. A wolf answers your call for 5 turns.' },
@@ -119,7 +124,7 @@ export const ABILITIES = {
   overclock: { name: 'Overclock', kind: 'buff', school: 'racial', sp: 6, cd: 4, target: 'self', selfStatus: [['haste', 1, 2], ['atk_up', 1, 2, 0.2]], desc: 'Automaton. Run your gears past safe limits.' },
   dirty_trick: { name: 'Dirty Trick', kind: 'melee', school: 'racial', sp: 3, cd: 2, range: 1, power: 0.5, dtype: 'weapon', target: 'enemy', status: [['blind', 0.7, 2]], desc: 'Goblin. Sand in the eyes.' },
   war_shout: { name: 'Goblin War Shout', kind: 'buff', school: 'racial', sp: 6, cd: 4, target: 'self', aoe: 3, allies: true, selfStatus: [['atk_up', 1, 3, 0.2]], desc: 'Hobgoblin. Rally your allies.' },
-  brutal_swing: { name: 'Brutal Swing', kind: 'melee', school: 'racial', sp: 6, cd: 2, range: 1, power: 1.7, dtype: 'weapon', target: 'enemy', acc: -10, desc: 'Orc. A crushing overhead blow.' },
+  brutal_swing: { name: 'Brutal Swing', kind: 'melee', school: 'racial', sp: 6, cd: 2, range: 1, power: 1.7, dtype: 'weapon', target: 'enemy', acc: -10, push: 1, desc: 'Orc. A crushing overhead blow that sends the foe flying.' },
   tail_sweep: { name: 'Tail Sweep', kind: 'melee', school: 'racial', sp: 5, cd: 2, target: 'self', aoe: 1, power: 0.8, dtype: 'blunt', status: [['slow', 0.5, 1]], desc: 'Lizardman. Sweep everything around you.' },
   regenerate: { name: 'Regenerate', kind: 'buff', school: 'racial', sp: 6, cd: 4, target: 'self', selfStatus: [['regen', 1, 3, 0.08]], desc: 'Lizardman. Close wounds over 3 turns.' },
 

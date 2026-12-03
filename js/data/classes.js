@@ -72,8 +72,8 @@ export const CLASSES = {
   // ---------------- Rare jobs ----------------
   sword_saint: { name: 'Sword Saint', tier: 'rare', max: 5, hp: 12, sp: 5, bab: 0.8, growth: { dex: 0.5, str: 0.5 }, armor: 'medium', weapons: 'martial',
     req: [{ cls: 'swordmaster', lvl: 8 }, { level: 35 }, { deed: 'boss_kills', n: 5, text: 'Defeat 5 powerful foes (bosses)' }], grants: { 1: ['sixfold_slash'], 3: ['flow_accel'] }, desc: 'A sword beyond human limits.' },
-  archmage: { name: 'Archmage', tier: 'rare', max: 5, hp: 5, mp: 8, bab: 0.25, growth: { int: 0.8 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
-    req: [{ cls: 'mage', lvl: 15 }, { level: 30 }, { attr: 'int', n: 24 }], grants: { 1: ['dragon_lightning'], 4: ['teleportation'] }, desc: 'Fluder Paradyne, the Empire\'s Triple Caster, stands here. Fifth tier and beyond.' },
+  archmage: { name: 'Archmage', tier: 'rare', max: 5, hp: 5, mp: 8, bab: 0.25, growth: { int: 0.8 }, armor: 'cloth', weapons: 'simple', caster: 'arcane', minTier: 5,
+    req: [{ cls: 'mage', lvl: 15 }, { level: 30 }, { attr: 'int', n: 24 }], grants: { 1: ['dragon_lightning'], 4: ['teleportation'] }, desc: 'Fluder Paradyne, the Empire\'s Triple Caster, stands here. Fifth tier and beyond: an Archmage casts 5th-tier arcane spells whatever their caster level.' },
   eclipse: { name: 'Eclipse', tier: 'world', max: 5, hp: 10, mp: 10, bab: 0.3, growth: { int: 1 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     req: [{ cls: 'overlord', lvl: 5 }, { cls: 'necromancer', lvl: 15 }, { level: 95 }], grants: {}, desc: 'The class of Ainz Ooal Gown. No one else in the New World is known to hold it.' },
 

@@ -20,7 +20,7 @@ import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { runDirector, resolveEvent } from '../sim/director.js';
 import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock } from '../sim/time.js';
-import { PLACES, regionName, settlementAt, katzeMask, WORLD } from '../world/geo.js';
+import { PLACES, regionName, settlementAt, katzeMask, WORLD, heightAt } from '../world/geo.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { RNG, clamp, fmtCoins, uid } from '../core/math.js';
 import { Scenes } from './scenes.js';
@@ -185,7 +185,7 @@ export class Game {
       pos: null, origin: cfg.origin, flags: {}, npcs: buildRoster(plan), factions: SOC.initFactions(), bounty: {},
       nations: SOC.initNations(), relations: SOC.initRelations(), markets: SOC.initMarkets(), teams: SOC.initTeams(),
       board: [], quests: [], questsDone: [], takenLog: [], rank: 'none', rankPts: 0, rumors: [], heard: {}, chronicle: [], journal: [],
-      arcsDone: {}, cleared: {}, locKilled: {}, room: null, house: null, houseChest: [], guild: null, discovered: {}, lantern: false,
+      arcsDone: {}, cleared: {}, locKilled: {}, room: null, house: null, houseChest: [], guild: null, discovered: {}, visited: {}, lantern: false,
       stats: { battles: 0, won: 0, kills: 0, fled: 0, crimes: 0, quests: 0 }, lastDay: 0, lastHour: 7, crimes: [], learnedRecipes: [],
       shopStock: {}, gave: {}, scenesSeen: {}, dead: false, made: {},
     };
@@ -245,6 +245,8 @@ export class Game {
     if (!S) { this.ui?.toast('That save could not be read.'); return false; }
     S.settings = this.settings;
     S.made ||= {};
+    // saves from before places you stood in were recorded: count the places marked on your map
+    S.visited ||= Object.fromEntries(Object.keys(S.discovered || {}).filter((k) => PLACES[k]).map((k) => [k, S.discovered[k]]));
     for (const id of S.guild?.members || []) if (S.companions[id] && !S.made[id]) S.made[id] = { method: 'guild', job: S.party.includes(id) ? 'fighter' : null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), upkeep: 0 };
     // characters added to the world after this save was made
     const fresh = buildRoster(this.world.plan);
@@ -512,6 +514,7 @@ export class Game {
       this.ui.region(rn);
       const pid = Object.keys(PLACES).find((k) => PLACES[k].name === rn || PLACES[k].trueName === rn);
       if (pid && !S.discovered[pid]) { S.discovered[pid] = S.t; this.journal(`Discovered: ${rn}.`); }
+      if (pid) (S.visited ||= {})[pid] ||= S.t; // somewhere you have stood yourself: Teleportation can bring you back
     }
     // Nazarick's guardians notice intruders
     const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
@@ -1464,8 +1467,10 @@ export class Game {
     return CH.knownAbilities(c).includes(id);
   }
   fieldTargets() { return this.partyChars(); }
+  // Where Teleportation can take the party from here (rpg/travel.js decides which places count).
+  teleportDestinations() { return TR.teleportPlaces(this.S, PLACES, this.player.body.pos, this.world.plan.buildings); }
   // Cast a field ability. Returns a message for the player (what happened, or why it could not).
-  castField(c, id, t = c) {
+  castField(c, id, t = c, opt = {}) {
     const S = this.S, A = ABILITIES[id];
     if (!this.fieldCastable(c, id)) return `${A?.name || id} cannot be used here.`;
     if ((A.mp || 0) > c.mp) return `${c.name} needs ${A.mp} MP for ${A.name} (has ${Math.floor(c.mp)}).`;
@@ -1478,6 +1483,22 @@ export class Game {
     } else if (A.flySpell) {
       this.flyTime = 25;
       msg = 'You rise into the air. Hold jump to climb, C to sink. The spell fades in about 25 seconds.';
+    } else if (A.teleport) {
+      if (S.abroad) return 'Teleportation reaches only within the borderlands; every place you know is too far from here.';
+      if (this.scenes.active || (this.mode !== 'explore' && this.mode !== 'menu')) return 'Not now.';
+      const D = this.teleportDestinations().find((d) => d.id === opt.dest);
+      if (!D) return opt.dest ? 'You are already there.' : 'Choose a place you have been to.';
+      const at = TR.landingSpot(this.world, D.x, D.z, heightAt, D.near ?? null);
+      if (!at) return `There is no open ground at ${D.name} to arrive on.`;
+      const p = this.player.body.pos;
+      p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
+      this.player.body.vel = { x: 0, y: 0, z: 0 };
+      this.intKey = null; this.lastRegion = null; this.flyTime = 0;
+      this.r.updateChunks(this.world, p.x, p.z, 400);
+      this.advanceTime(TR.TELEPORT.minutes * 60);
+      const left = S.party.filter((pid) => S.companions[pid]?.waitAt).map((pid) => S.companions[pid].name);
+      msg = `${c === S.player ? 'You speak' : c.name + ' speaks'} the words of Teleportation; the world folds, and the party stands at ${D.name}.${left.length ? ` ${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still waiting where you left them.` : ''}`;
+      this.journal(`Teleported to ${D.name}.`);
     } else if (A.revive) {
       if (!(t.injured > 0)) return `${t.name} carries no wound from a fall in battle; Raise Dead would do nothing.`;
       t.injured = 0;

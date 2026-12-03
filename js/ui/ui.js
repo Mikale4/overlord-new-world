@@ -563,6 +563,7 @@ export class UI {
   castFromSheet(c, id) {
     const A = ABILITIES[id], g = this.g;
     const done = (msg) => { if (msg) this.toast(msg, 4500); this.renderTab(); };
+    if (A.teleport) return this.teleportPicker(c, id);
     if (A.target === 'ally' && !A.allies) {
       const who = g.fieldTargets();
       if (who.length === 1) { done(g.castField(c, id, who[0])); return; }
@@ -580,6 +581,30 @@ export class UI {
       return;
     }
     done(g.castField(c, id, c));
+  }
+  // Teleportation: choose where to go among the places you have stood in (and your own house).
+  teleportPicker(c, id) {
+    const A = ABILITIES[id], g = this.g, dests = g.teleportDestinations();
+    const km = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m');
+    this.popEl?.remove();
+    const p = el('div', 'skillpop');
+    p.innerHTML = `<div class="sp-card"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button><h3>${icon(abilityIcon(A))} ${esc(A.name)} — where to?</h3>
+      <p class="muted">${esc(c.name)} has ${Math.floor(c.mp)} MP; the spell costs ${A.mp} and 5 minutes. Everyone following you comes along; anyone you told to wait stays where they are.</p>
+      ${dests.length ? `<div class="col">${dests.map((d, i) => `<button class="btn" data-d="${i}">${esc(d.name)} <small>${km(d.dist)} away</small></button>`).join('')}</div>`
+        : '<p>You have not stood anywhere Teleportation can take you yet. A place counts once you have been there yourself; your own house always does.</p>'}</div>`;
+    p.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const bt = e.target.closest('[data-d]');
+      if (bt) {
+        p.remove(); this.popEl = null;
+        const pos = g.player.body.pos, x0 = pos.x, z0 = pos.z;
+        const msg = g.castField(c, id, c, { dest: dests[+bt.dataset.d].id });
+        if (pos.x !== x0 || pos.z !== z0) { this.close(); this.toast(msg, 6000); } else { this.toast(msg, 4500); this.renderTab(); }
+        return;
+      }
+      if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; }
+    });
+    this.root.appendChild(p); this.popEl = p;
   }
   classCard(c, s, view) {
     const cl = CLASSES[s.id];

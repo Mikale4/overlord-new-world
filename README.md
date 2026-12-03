@@ -79,7 +79,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
   now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;
   cloth such as a monk's gi does not count as armour).
-- Spells that work outside battle (heals, Continual Light, Fly, Raise Dead) can be cast from the character sheet.
+- Spells that work outside battle (heals, Continual Light, Fly, Raise Dead, Teleportation) can be cast from the
+  character sheet. Teleportation (Archmage) takes you and everyone following you to any named place you have stood in
+  yourself, or to your own house or guild base, for 30 MP and 5 minutes; it does not work abroad, and the Great Tomb's
+  wards turn it aside. An Archmage casts 5th-tier arcane spells whatever their caster level.
 - Equipment slots with level/attribute requirements and armour ranks; 208 items, materials from iron to adamantite.
   Hand wraps and knuckles add to bare-fist damage.
 
@@ -221,8 +224,6 @@ These are honestly missing or only partial. None of them has a button pretending
   audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
-- **Teleportation (5th tier) cannot be cast yet.** The spell is listed and says so in its description; fast travel
-  between known places is not built.
 - **No rival guilds**, and no children after marriage.
 - Content depth: dialogue is mostly built from systems (roles, memory, news, quests) rather than hand-written lines
   for every NPC; only the canon characters have their own greetings.

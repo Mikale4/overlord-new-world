@@ -180,3 +180,47 @@ export function courtCheck(S) {
   return problems;
 }
 export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
+
+// ---------------------------------------------------------------- Teleportation (5th tier)
+// The spell takes the caster and everyone following them to a place the player has stood in themselves,
+// or to their own house or guild base. It does not reach beyond the borderlands, and some places refuse it.
+export const TELEPORT = {
+  mp: 30, minutes: 5,
+  barred: { tomb: 'The Tomb\'s wards turn the spell aside.', edge: 'A road out of the land, not a place.', lake: 'Open water: nowhere to stand.' },
+};
+// Named places the party can teleport to now: [{ id, name, x, z, near? }], nearest first; places closer
+// than `minDist` (where you already are) are left out.
+export function teleportPlaces(S, places, pos, buildings = {}, minDist = 24) {
+  const out = [];
+  for (const [id, P] of Object.entries(places)) {
+    if (!S.visited?.[id] || TELEPORT.barred[P.kind]) continue;
+    out.push({ id, name: P.trueName && S.flags?.['ainz.met'] ? P.trueName : P.name, x: P.x, z: P.z });
+  }
+  const own = [[S.house, 'Your house']];
+  if (S.guild?.base && S.guild.base !== S.house) own.push([S.guild.base, `${S.guild.name || 'Your guild'}'s base`]);
+  else if (S.guild?.base) own[0][1] = 'Your house (guild base)';
+  for (const [bid, name] of own) {
+    const b = bid && buildings[bid];
+    if (b?.door) out.push({ id: 'b:' + bid, name, x: b.door.x, z: b.door.z, near: b.door.y });
+  }
+  for (const d of out) d.dist = Math.round(Math.hypot(d.x - pos.x, d.z - pos.z));
+  return out.filter((d) => d.dist >= minDist).sort((a, b) => a.dist - b.dist);
+}
+// Open ground to arrive on near (cx, cz): standable, dry, and with open sky above (not inside a building
+// or under a roof). With `near` (a door's height) the cell nearest that height is taken, roof or not, as a
+// doorstep is outside already. Searches outward in rings; null when there is nowhere to stand.
+export function landingSpot(world, cx, cz, ground, near = null, R = 24) {
+  cx = Math.floor(cx); cz = Math.floor(cz);
+  const ok = (x, z) => {
+    const y = world.surfaceY(x, z, near ?? Math.round(ground(x, z)) + 1, 3, 4);
+    if (y == null || world.isWater(x, y, z) || world.isWater(x, y - 1, z)) return null;
+    if (near == null) for (let k = 2; k < 14; k++) if (world.isSolid(x, y + k, z)) return null;
+    return y;
+  };
+  for (let r = 0; r <= R; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    const y = ok(cx + dx, cz + dz);
+    if (y != null) return { x: cx + dx, y, z: cz + dz };
+  }
+  return null;
+}

@@ -70,6 +70,8 @@ export function maxTier(c, school) {
   const cl = casterLevels(c)[SCHOOL_CASTER[school] || school] || 0;
   let t = 0;
   for (let i = 1; i < SPELL_TIER_CASTER_LEVEL.length; i++) if (cl >= SPELL_TIER_CASTER_LEVEL[i]) t = i;
+  // a class that is itself a tier (the Archmage is "fifth tier and beyond") lifts its school to at least that
+  for (const k in c.classes) { const C = CLASSES[k]; if (C?.minTier && C.caster === (SCHOOL_CASTER[school] || school)) t = Math.max(t, C.minTier); }
   return t;
 }
 export function tierOk(c, id) {

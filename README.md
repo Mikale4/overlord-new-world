@@ -154,6 +154,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   and stand empty if you cannot pay.
 
 **Sound and look**
+- People are built the way Trap Trick's are (its townsfolk builder, `js/render/people.js` and `vox.js`, ported from
+  Mikale4/trap-trick): 2.4 cm voxels with ambient occlusion, painted eyes with lashes and catch-lights, sculpted hair,
+  clothes with seams, folds, trims, belts and pouches. `js/render/folk.js` extends it to every race and class here:
+  pointed ears, tusks, lizard snouts and tails, horns, feathered wings and halos, skeletons, insect and construct heads;
+  mail, plate (pauldrons, couters, greaves, tassets), leather, furs, robes and a maid's uniform; closed helms, hoods,
+  cowls, masks and crowns; capes; and weapons and shields at the same scale. They walk with knees and elbows, and
+  carry their weapons lowered until a fight. "Detailed people" in Settings switches back to the old blocky models.
+- The world's blocks are still 1 m, but each face is painted at 1/16 m: bricks, dressed stone, cobbles, boards with
+  joints and nails, roof tiles, thatch, bark and growth rings, leaves, book spines, barrel staves, window frames,
+  lantern frames, furrows. Grass, reeds, flowers and wheat are cut into blades, stems and ears. The paint fades out
+  in the distance, where it would only shimmer.
 - All sound is synthesised in the browser (no audio files): interface and combat effects, footsteps, ambience that
   follows weather, place and time of day, and generative music whose mood follows what you are doing.
 - Filmic tone mapping, sun-tinted haze, water with reflections and sun glints, and a soft vignette ("Film look" in
@@ -172,6 +183,10 @@ These are honestly missing or only partial. None of them has a button pretending
   resolved by the simulation and the timeline.
 - **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
   audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
+- **Animals and big monsters keep the old blocky models.** Wolves, boars, horses, the giant hamster, soul eaters
+  and the Katze horror were not rebuilt with the detailed builder; every humanoid was.
+- **The world's detail is paint, not shape.** Blocks are still 1 m cubes with fine patterns on their faces; there
+  are no small props built from small voxels the way Trap Trick's garden has them.
 - **No rival guilds**, and no children after marriage.
 - Content depth: dialogue is mostly built from systems (roles, memory, news, quests) rather than hand-written lines
   for every NPC; only the canon characters have their own greetings.
@@ -183,7 +198,8 @@ These are honestly missing or only partial. None of them has a button pretending
 index.html, css/game.css
 js/main.js               entry point
 js/world/                terrain generation, structures, chunked voxel storage, meshing
-js/render/               three.js renderer (sky, light, weather, tone mapping), voxel character models, effects
+js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
+                         people.js, folk.js), monster models, effects
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view

@@ -29,6 +29,22 @@ TINT[BIOME.SNOW] = [0.85, 0.95, 0.95];
 TINT[BIOME.TOWN] = [0.95, 1.0, 0.9];
 const TINTED = new Set([B.GRASS, B.TALLGRASS, B.LEAVES, B.PINE_LEAVES, B.BIRCH_LEAVES, B.REEDS]);
 
+// Surface patterns: the terrain shader paints each face finely (1/16 m texels) by its block's pattern, so the
+// world's 1 m blocks read as built of bricks, boards, tiles, thatch and stones. Ids match TERRAIN_FS.
+export const PAT = { NONE: 0, GRASS: 1, SOIL: 2, STONE: 3, COBBLE: 4, PEBBLE: 5, BRICK: 6, PLANK: 7, LOG: 8, LEAF: 9, TILE: 10, PLASTER: 11, THATCH: 12, CLOTH: 13, MARBLE: 14, BARREL: 15, BOOKS: 16, FURROW: 17, GRAIN: 18, GLASS: 19, METAL: 20, CRATE: 21, STRATA: 22, BLADES: 23, FLOWER: 24, WHEAT: 25, BARS: 26, ASHLAR: 27, LANTERN: 28 };
+const PATS = new Uint8Array(256);
+for (const [k, v] of Object.entries({
+  GRASS: 'GRASS', DIRT: 'SOIL', MUD: 'SOIL', ASH: 'SOIL', STONE: 'STONE', DARKSTONE: 'STONE', IRON_ORE: 'STONE', MITHRIL_ORE: 'STONE', TOMBSTONE: 'STONE', OBSIDIAN: 'STONE',
+  COBBLE: 'COBBLE', GRAVEL: 'PEBBLE', PATH: 'PEBBLE', BRICK: 'BRICK', PLANKS: 'PLANK', CHEST: 'PLANK', BOARD: 'PLANK', ALCHEMY: 'PLANK', LOG: 'LOG', DEAD_WOOD: 'LOG', CHARRED: 'LOG',
+  LEAVES: 'LEAF', PINE_LEAVES: 'LEAF', BIRCH_LEAVES: 'LEAF', ROOF_RED: 'TILE', ROOF_SLATE: 'TILE', PLASTER: 'PLASTER', HAY: 'THATCH',
+  WOOL_RED: 'CLOTH', WOOL_BLUE: 'CLOTH', CLOTH_GREEN: 'CLOTH', CARPET: 'CLOTH', BANNER_KING: 'CLOTH', BANNER_AINZ: 'CLOTH', BED: 'CLOTH',
+  MARBLE: 'MARBLE', BARREL: 'BARREL', BOOKSHELF: 'BOOKS', FARMLAND: 'FURROW', SAND: 'GRAIN', SNOW: 'GRAIN', GLASS: 'GLASS',
+  ANVIL: 'METAL', GOLD: 'METAL', FORGE: 'STONE', CRATE: 'CRATE', SANDSTONE: 'STRATA', IRON_BARS: 'BARS', BONE: 'PEBBLE',
+  STONEBRICK: 'ASHLAR', BLOODSTONE: 'ASHLAR', DARK_PLANKS: 'PLANK', SIGN: 'PLANK', WOOL_WHITE: 'CLOTH', KITCHEN: 'BRICK', BIRCH_LOG: 'LOG', MOSS: 'COBBLE', ICE: 'GRAIN', ALTAR: 'MARBLE', LANTERN: 'LANTERN',
+  TALLGRASS: 'BLADES', REEDS: 'BLADES', FLOWER_RED: 'FLOWER', FLOWER_YELLOW: 'FLOWER', HERB: 'FLOWER', MUSHROOM: 'FLOWER', WHEAT: 'WHEAT',
+})) if (B[k] != null) PATS[B[k]] = PAT[v];
+let curPat = 0, curTop = 0; // (crossed plants also mark their top corners, so the shader knows how high up a blade it is)
+
 const FACES = [
   { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
   { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
@@ -41,13 +57,14 @@ const CORN = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const AO = [0.5, 0.68, 0.84, 1];
 
 class Buf {
-  constructor(n = 4096) { this.pos = new Float32Array(n * 3); this.nrm = new Int8Array(n * 3); this.col = new Uint8Array(n * 3); this.lit = new Uint8Array(n * 2); this.idx = []; this.n = 0; }
+  constructor(n = 4096) { this.pos = new Float32Array(n * 3); this.nrm = new Int8Array(n * 3); this.col = new Uint8Array(n * 3); this.lit = new Uint8Array(n * 2); this.pat = new Uint8Array(n); this.idx = []; this.n = 0; }
   grow() {
     const c = this.pos.length / 3 * 2;
     const p = new Float32Array(c * 3); p.set(this.pos); this.pos = p;
     const n = new Int8Array(c * 3); n.set(this.nrm); this.nrm = n;
     const k = new Uint8Array(c * 3); k.set(this.col); this.col = k;
     const l = new Uint8Array(c * 2); l.set(this.lit); this.lit = l;
+    const t = new Uint8Array(c); t.set(this.pat); this.pat = t;
   }
   vert(x, y, z, nx, ny, nz, r, g, b, sky, blk) {
     if (this.n * 3 + 3 > this.pos.length) this.grow();
@@ -55,14 +72,14 @@ class Buf {
     this.pos[i] = x; this.pos[i + 1] = y; this.pos[i + 2] = z;
     this.nrm[i] = nx * 127; this.nrm[i + 1] = ny * 127; this.nrm[i + 2] = nz * 127;
     this.col[i] = r > 255 ? 255 : r; this.col[i + 1] = g > 255 ? 255 : g; this.col[i + 2] = b > 255 ? 255 : b;
-    this.lit[this.n * 2] = sky; this.lit[this.n * 2 + 1] = blk;
+    this.lit[this.n * 2] = sky; this.lit[this.n * 2 + 1] = blk; this.pat[this.n] = curPat * 2 + curTop;
     return this.n++;
   }
   out() {
     if (!this.n) return null;
     const nv = this.n;
     const idx = nv > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx);
-    return { pos: this.pos.slice(0, nv * 3), nrm: this.nrm.slice(0, nv * 3), col: this.col.slice(0, nv * 3), lit: this.lit.slice(0, nv * 2), idx };
+    return { pos: this.pos.slice(0, nv * 3), nrm: this.nrm.slice(0, nv * 3), col: this.col.slice(0, nv * 3), lit: this.lit.slice(0, nv * 2), pat: this.pat.slice(0, nv), idx };
   }
 }
 
@@ -139,6 +156,7 @@ export function meshChunk(world, cx, cz) {
     if (!b) continue;
     const C = COL[b];
     const wx = wx0 + lx, wz = wz0 + lz;
+    curPat = PATS[b];
     let tr = 1, tg = 1, tb = 1;
     if (TINTED.has(b)) { const t = TINT[biome[lz * CS + lx]] || TINT[0]; tr = t[0]; tg = t[1]; tb = t[2]; }
     const vr = 1 + (hash3(wx, y, wz, 11) - 0.5) * 2 * C.var;
@@ -149,10 +167,13 @@ export function meshChunk(world, cx, cz) {
       const hgt = b === B.WHEAT ? 0.9 : b === B.REEDS ? 1.4 : b === B.MUSHROOM ? 0.45 : b === B.HERB ? 0.55 : 0.8;
       const o = (hash3(wx, y, wz, 3) - 0.5) * 0.3;
       for (const [ax, az, bx, bz] of [[0.15, 0.15, 0.85, 0.85], [0.85, 0.15, 0.15, 0.85]]) {
+        curTop = 0;
         const v0 = cross.vert(lx + ax + o, y, lz + az, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
         cross.vert(lx + bx + o, y, lz + bz, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
+        curTop = 1;
         cross.vert(lx + bx + o, y + hgt, lz + bz, 0, 1, 0, r, g, bb, s, l);
         cross.vert(lx + ax + o, y + hgt, lz + az, 0, 1, 0, r, g, bb, s, l);
+        curTop = 0;
         cross.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
       }
       continue;
@@ -199,10 +220,6 @@ export function meshChunk(world, cx, cz) {
         aos.push(ao);
         const a = AO[ao] * shade;
         let r = cr * a, g = cg * a, bb2 = cb * a;
-        if (b === B.GRASS && f !== 2 && f !== 3) {
-          const topEdge = (uy * cu + vy * cv) > 0;
-          if (topEdge) { const t = C.top; r = t[0] * tr * a * 0.9; g = t[1] * tg * a * 0.9; bb2 = t[2] * tb * a * 0.9; }
-        }
         let py = byp + uy * cu + vy * cv;
         if (waterTop && py > y + 0.5) py = y + 0.88;
         vi.push(buf.vert(bxp + ux * cu + vx * cv, py, bzp + uz * cu + vz * cv, F.n[0], F.n[1], F.n[2], r, g, bb2, Math.round((ls / cnt) * 17), Math.round((lb / cnt) * 17)));

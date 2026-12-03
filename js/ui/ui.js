@@ -8,6 +8,7 @@ import { ABILITIES } from '../data/abilities.js';
 import { ITEMS, RECIPES, RARITY_COLOR, isEquip } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RACE_LOOK } from '../render/models.js';
+import { HAIR_STYLES } from '../render/folk.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
@@ -223,7 +224,7 @@ export class UI {
     if (st.step === 4) body = `
       <div class="lookrow"><span>Skin</span>${L.skins.map((c) => `<button class="sw ${st.look.skin === c ? 'on' : ''}" style="background:${hex(c)}" data-skin="${c}"></button>`).join('')}</div>
       ${L.noHair ? '' : `<div class="lookrow"><span>Hair</span>${[...new Set([...(L.hairs || []), 0x1a1a1a, 0x8a6a3a, 0xe8d8a0, 0x9a3a1a])].map((c) => `<button class="sw ${st.look.hair === c ? 'on' : ''}" style="background:${hex(c)}" data-hair="${c}"></button>`).join('')}</div>
-      <div class="lookrow"><span>Style</span>${[0, 1, 2, 3].map((s) => `<button class="sbtn ${st.look.hairStyle === s ? 'on' : ''}" data-hs="${s}">${s + 1}</button>`).join('')}</div>`}
+      <div class="lookrow"><span>Style</span>${[0, 1, 2, 3].map((s) => `<button class="sbtn ${st.look.hairStyle === s ? 'on' : ''}" data-hs="${s}">${HAIR_STYLES[st.sex === 'f' ? 'f' : 'm'][s].replace(/^./, (c) => c.toUpperCase())}</button>`).join('')}</div>`}
       <div class="lookrow"><span>Clothes</span>${SHIRTS.map((c) => `<button class="sw ${st.look.shirt === c ? 'on' : ''}" style="background:${hex(c)}" data-shirt="${c}"></button>`).join('')}</div>
       ${st.sex === 'm' && !L.noHair ? `<div class="lookrow"><span>Beard</span><button class="sbtn ${st.look.beard ? 'on' : ''}" data-beard="1">${st.look.beard ? 'Yes' : 'No'}</button></div>` : ''}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;

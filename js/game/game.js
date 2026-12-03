@@ -124,8 +124,10 @@ export class Game {
       const cam = this.r.camera, at = this.preview.position;
       this.preview.rotation.y = this.previewYaw || 0;
       animate(this.preview, dt, 'idle');
-      if (window.innerWidth > 700) { cam.position.set(at.x - 1.1, at.y + 1.45, at.z + 4.2); cam.lookAt(at.x - 1.1, at.y + 0.95, at.z); }
-      else { cam.position.set(at.x, at.y + 1.3, at.z + 5.4); cam.lookAt(at.x, at.y - 0.9, at.z); }
+      // close enough to see faces and gear (the detailed people are worth looking at)
+      const h = this.preview.userData.height || 1.8, k = Math.max(1, h / 1.8);
+      if (window.innerWidth > 700) { cam.position.set(at.x - 0.8 * k, at.y + h * 0.78, at.z + 2.7 * k); cam.lookAt(at.x - 0.8 * k, at.y + h * 0.55, at.z); }
+      else { cam.position.set(at.x, at.y + h * 0.75, at.z + 4.8 * k); cam.lookAt(at.x, at.y - 0.72 * k, at.z); }
       this.r.updateEnv(10.5, { rain: 0, cloud: 0.2, fog: 0 }, {});
       this.r.updateChunks(this.world, at.x, at.z, 6);
       return;

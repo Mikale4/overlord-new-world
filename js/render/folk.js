@@ -32,6 +32,9 @@ const ARMOR = {
   darkplate: { body: 0x24222a, trim: 0x8a1a1a }, gi: { body: 0xe4dccc, trim: 0x2a2a2a }, priest: { body: 0xe0dcd0, trim: 0xc0a040 },
 };
 
+// the four hair styles offered at character creation (by sex)
+export const HAIR_STYLES = { f: ['long', 'bob', 'bun', 'braid'], m: ['short', 'messy', 'long', 'curls'] };
+
 // ------------------------------------------------------------------------------------------ the description
 // Overlord's look (sp) and race look (R) become a people.js description (L), and notes for the extras.
 function describe(sp, R) {
@@ -49,7 +52,7 @@ function describe(sp, R) {
   if (L.kid) delete L.fem, (L.dress = undefined);
   // hair
   const hs = sp.hairStyle ?? 0;
-  L.style = fem ? ['long', 'bob', 'bun', 'braid'][hs % 4] : ['short', 'messy', 'short', 'curls'][hs % 4];
+  L.style = (fem ? HAIR_STYLES.f : HAIR_STYLES.m)[hs % 4];
   if (R.noHair || race === 'skeleton') L.bald = true;
   if (sp.beard || R.beard) L.beard = race === 'dwarf' ? 'long' : true;
   if (fem && !L.kid) { L.lips = H(hs, 3, 7) < 0.6; L.blush = true; }

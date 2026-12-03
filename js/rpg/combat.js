@@ -212,7 +212,9 @@ export class Battle {
 
   // Every event carries what everyone's vitals and statuses were at that moment, so the battle view can show the
   // bars changing as each hit lands rather than as soon as the rules have worked the whole action out.
-  emit(e) { e.snap = this.snap(); this.events.push(e); if (e.text) this.log.push(e.text); }
+  // Events caused by one attack roll (its miss, block, absorb, damage, death...) also carry that blow's number and
+  // whose blow it was, so the view plays one swing, shot or missile per blow and shows its results as it lands.
+  emit(e) { if (this.blow && e.blow == null) { e.blow = this.blow.id; e.bsrc = this.blow.src; } e.snap = this.snap(); this.events.push(e); if (e.text) this.log.push(e.text); }
   snap() {
     const o = {};
     for (const u of this.units) o[u.uid] = { hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, sp: u.sp, maxSp: u.maxSp, fury: u.fury, combo: u.combo ? { n: u.combo.n } : null, alive: u.alive, statuses: u.statuses.map((s) => ({ id: s.id, turns: s.turns })) };
@@ -727,6 +729,11 @@ export class Battle {
   }
   // One attack roll and its consequences (deflect, block, combo, fury). Returns damage dealt or null on a miss.
   strike(u, t, ab, id, o = {}) {
+    const outer = this.blow;
+    this.blow = { id: (this.blowSeq = (this.blowSeq || 0) + 1), src: u.uid };
+    try { return this.strikeRoll(u, t, ab, id, o); } finally { this.blow = outer; }
+  }
+  strikeRoll(u, t, ab, id, o) {
     const physical = o.physical ?? (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat));
     const r = this.attackRoll(u, t, ab, !!o.sneak);
     if (!r.hit) {

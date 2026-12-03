@@ -194,6 +194,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   becomes a protective ward…),
   shown in character creation, on the sheet and in battle. Enemies use the same rules. Losing to monsters kills you
   (load a save); losing to people usually means being robbed and left alive.
+- **Hits show when they land.** Each attack roll is one blow. Its swing, arrow or missile plays first, then its
+  number, bar change, block or miss appears. A six-cut art shows six swings, each with its own number. Each missile
+  of Magic Arrow shows its number when it hits. A blocked blow is one swing, not two. Everyone caught in a fireball,
+  whirlwind or thrown flask reacts together as the blast hits.
 - **Starting a fight.** Monster groups chase you once they notice you, and a fight starts when they reach you.
   Noticing takes a moment: about 2.5 seconds at the edge of their senses, under half a second up close, and half as
   fast while you walk. Stealth (thieves, assassins, ninjas, goblins and other sneaky races) shortens how far they

@@ -34,3 +34,50 @@ test('a death shows the unit alive until the death event', () => {
   assert.ok(b.events.slice(0, i).filter((e) => e.type !== 'damage').every((e) => e.snap[g.uid].alive), 'alive on screen until it falls');
   assert.equal(b.events[i].snap[g.uid].alive, false);
 });
+
+// Each attack roll is one blow: the view plays one swing, shot or missile per blow and shows that blow's results
+// (block, damage, death...) as it lands, so the rules tag every event a roll causes with the roll's number.
+test('a multi-hit art tags each cut as its own blow, and a block shares its blow with the damage that gets through', () => {
+  const u = unitFromChar(CH.newCharacter({ name: 'F', race: 'human', cls: 'fighter', attrs: { str: 18 } }), 'ally'), g = unitFromMonster('ogre', 'enemy', { lvl: 6 });
+  const b = new Battle({ grid: grid(), seed: 5, allies: [u], enemies: [g], inv: [] });
+  u.x = 4; u.z = 4; g.x = 5; g.z = 4; g.fx = -1; g.fz = 0; g.hp = g.maxHp = 5000; u.sp = 200;
+  b.attackCalc = ((f) => (...a) => ({ ...f(...a), chance: 100 }))(b.attackCalc.bind(b));
+  b.cur = u; u.acted = u.moved = false; b.events.length = 0;
+  assert.ok(b.act(u, 'sixfold_slash', g.x, g.z, { free: true }));
+  const dm = b.events.filter((e) => e.type === 'damage' && e.uid === g.uid);
+  assert.equal(dm.length, 6);
+  assert.equal(new Set(dm.map((e) => e.blow)).size, 6, 'six cuts, six blows');
+  assert.ok(dm.every((e) => e.bsrc === u.uid), 'each blow is the fighter\'s');
+  assert.equal(b.events.find((e) => e.type === 'act').blow, undefined, 'the action itself belongs to no blow');
+  // a shield block: the block and the reduced damage are one blow
+  g.shield = true; g.traits.add('block'); b.blocks = () => true;
+  b.cur = u; u.acted = u.moved = false; u.cds = {}; b.events.length = 0;
+  assert.ok(b.act(u, 'attack', g.x, g.z));
+  const blk = b.events.find((e) => e.type === 'block'), d = b.events.find((e) => e.type === 'damage');
+  assert.ok(blk && d && blk.blow === d.blow, 'blocked damage rides on the block\'s blow');
+});
+
+test('damage that rides on a blow (flame blade) adds no blow, and an area spell gives each target its own', () => {
+  const u = unitFromChar(CH.newCharacter({ name: 'F', race: 'human', cls: 'fighter', attrs: { str: 18 } }), 'ally'), g = unitFromMonster('ogre', 'enemy', { lvl: 6 });
+  const b = new Battle({ grid: grid(), seed: 6, allies: [u], enemies: [g], inv: [] });
+  u.x = 4; u.z = 4; g.x = 5; g.z = 4; g.hp = g.maxHp = 5000;
+  b.attackCalc = ((f) => (...a) => ({ ...f(...a), chance: 100 }))(b.attackCalc.bind(b));
+  u.statuses.push({ id: 'flameblade', turns: 3 });
+  b.cur = u; u.acted = u.moved = false; b.events.length = 0;
+  assert.ok(b.act(u, 'attack', g.x, g.z));
+  const dm = b.events.filter((e) => e.type === 'damage');
+  assert.equal(dm.length, 2, 'the cut and the flames');
+  assert.ok(dm[0].blow != null && dm[1].blow == null, 'the flames add no swing of their own');
+  // fireball on three goblins: three blows from one cast
+  const m = unitFromChar(CH.newCharacter({ name: 'M', race: 'human', cls: 'mage', attrs: { int: 18 } }), 'ally');
+  const gs = [0, 1, 2].map(() => unitFromMonster('goblin', 'enemy', { lvl: 1 }));
+  const b2 = new Battle({ grid: grid(), seed: 7, allies: [m], enemies: gs, inv: [] });
+  m.x = 1; m.z = 4; gs.forEach((v, k) => { v.x = 6; v.z = 3 + k; v.hp = v.maxHp = 999; });
+  b2.attackCalc = ((f) => (...a) => ({ ...f(...a), chance: 100 }))(b2.attackCalc.bind(b2));
+  m.mp = 200; b2.cur = m; m.acted = m.moved = false; b2.events.length = 0;
+  assert.ok(b2.act(m, 'fireball', 6, 4, { free: true }));
+  const fd = b2.events.filter((e) => e.type === 'damage');
+  assert.equal(fd.length, 3);
+  assert.equal(new Set(fd.map((e) => e.blow)).size, 3);
+  assert.deepEqual(new Set(fd.map((e) => e.uid)), new Set(gs.map((v) => v.uid)));
+});

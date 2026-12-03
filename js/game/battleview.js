@@ -25,6 +25,10 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 const SPEEDS = [1, 1.5, 2, 3];
+// events that start something new, so an area blow's side-by-side reactions stop before them
+const VOLLEY_END = new Set(['act', 'move', 'teleport', 'summon', 'end']);
+// how far into each melee swing (0..1 of the animation) the weapon meets the target
+const SWING_HIT = { attack: 0.55, slash: 0.55, thrust: 0.5, smash: 0.58, punch: 0.25 };
 
 export class BattleView {
   constructor(game) {
@@ -561,38 +565,63 @@ export class BattleView {
     for (let i = 0; i < events.length; i++) {
       if (!this.b) return;
       const e = events[i];
-      if (e.snap) { const was = this.dispSig; this.disp = e.snap; this.dispSig = this.sigOf(e.snap); if (was !== this.dispSig) this.renderUI(); }
-      if (e.text) this.log(esc(e.text), e);
-      const m = e.uid && this.models.get(e.uid);
-      const u = e.uid && this.unit(e.uid);
-      switch (e.type) {
-        case 'move': await this.settle(); if (m) await this.runPath(m, e.path); break;
-        case 'push': if (m) await this.pushAnim(m, e.path); break;
-        case 'teleport': await this.settle(); if (m) await this.blink(m, e.x, e.z); break;
-        case 'act': await this.settle(); await this.playAct(e, events, i); break;
-        case 'damage': await this.onDamage(e, m, u); break;
-        case 'miss': await this.onMiss(e, m); break;
-        case 'block': if (m) { await this.followUp(e); this.sfx('block', {}, m); playAction(m, 'block', 0.45); this.vfx.hit(this.chest(m), 'blunt', { blocked: true }); this.callout(m, 'Block', 'react'); this.hitstop(0.05); this.shake(0.1); } break;
-        case 'deflect': if (m) { await this.followUp(e); this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(0.12); break;
-        case 'absorb': if (m) { this.sfx('shield', {}, m); this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
-        case 'ward': if (m) { this.sfx('shield', {}, m); this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
-        case 'heal': if (m) { this.sfx('heal', {}, m); this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
-        case 'immune': if (m) this.float(m, 'No effect', 'miss'); await this.wait(0.14); break;
-        case 'resist': if (m) this.float(m, 'Resisted', 'miss'); await this.wait(0.08); break;
-        case 'status': if (m) this.onStatus(e, m); await this.wait(0.06); break;
-        case 'death': await this.onDeath(e, m, u); break;
-        case 'vanish': case 'flee': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
-        case 'summon': await this.settle(); await this.onSummon(e); break;
-        case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
-        case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
-        case 'react': await this.onReact(e, m); break;
-        case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
-        case 'ground': this.syncGround(); break;
-        case 'end': await this.settle(); break;
-        default: break;
+      // An area blow (a fireball, a whirlwind, a mass heal) lands on everyone in it at once: each target's own
+      // events play in order, all targets together, so every number pops as the blast hits.
+      if (this.actCtx?.area && !VOLLEY_END.has(e.type)) {
+        let j = i;
+        while (j < events.length && !VOLLEY_END.has(events[j].type)) j++;
+        const chains = new Map();
+        for (let k = i; k < j; k++) { const key = events[k].uid || '-'; if (!chains.has(key)) chains.set(key, []); chains.get(key).push(events[k]); }
+        await Promise.all([...chains.values()].map(async (list) => { for (const x of list) { if (!this.b) return; await this.playOne(x, events, -1, true); } }));
+        if (this.b && events[j - 1].snap) this.showSnap(events[j - 1].snap);
+        i = j - 1;
+        continue;
       }
+      await this.playOne(e, events, i);
     }
     await this.settle();
+  }
+  // Show a snapshot of everyone (in order), or only one unit's part of it (when targets react side by side).
+  showSnap(snap, uid) {
+    const d = uid ? (snap[uid] ? { ...(this.disp || snap), [uid]: snap[uid] } : null) : snap;
+    if (!d) return;
+    const was = this.dispSig; this.disp = d; this.dispSig = this.sigOf(d);
+    if (was !== this.dispSig) this.renderUI();
+  }
+  async playOne(e, events, i, side = false) {
+    // a blow's swing, shot or missile comes first; its bar change and number come when it lands
+    if (e.blow != null) await this.followUp(e);
+    if (!this.b) return;
+    if (e.snap) this.showSnap(e.snap, side ? e.uid || '-' : null);
+    if (e.text) this.log(esc(e.text), e);
+    const m = e.uid && this.models.get(e.uid);
+    const u = e.uid && this.unit(e.uid);
+    switch (e.type) {
+      case 'move': await this.settle(); if (m) await this.runPath(m, e.path); break;
+      case 'push': if (m) await this.pushAnim(m, e.path); break;
+      case 'teleport': await this.settle(); if (m) await this.blink(m, e.x, e.z); break;
+      case 'act': { const prev = e.react === 'counter' ? this.actCtx : null; await this.settle(); await this.playAct(e, events, i, prev); break; }
+      case 'damage': await this.onDamage(e, m, u); break;
+      case 'miss': await this.onMiss(e, m); break;
+      case 'block': if (m) { this.sfx('block', {}, m); playAction(m, 'block', 0.45); this.vfx.hit(this.chest(m), 'blunt', { blocked: true }); this.callout(m, 'Block', 'react'); this.hitstop(0.05); this.shake(0.1); } break;
+      case 'deflect': if (m) { this.sfx('deflect', {}, m); playAction(m, 'block', 0.35); this.vfx.hit(this.chest(m), 'pierce', { blocked: true }); this.callout(m, 'Deflect', 'react'); } await this.wait(this.missileGap() ?? 0.12); break;
+      case 'absorb': if (m) { this.sfx('shield', {}, m); this.vfx.glow(this.chest(m), 1.6, 0x7ab0ff, 0.35); this.float(m, `(${e.amount})`, 'absorb'); } break;
+      case 'ward': if (m) { this.sfx('shield', {}, m); this.vfx.buff(m.position, 0xfff0a0); this.float(m, `+${e.amount} ward`, 'absorb'); } await this.wait(0.1); break;
+      case 'heal': if (m) { this.sfx('heal', {}, m); this.vfx.heal(m.position); this.float(m, `+${e.amount}`, 'heal'); } await this.wait(0.08); break;
+      case 'immune': if (m) this.float(m, 'No effect', 'miss'); await this.wait(0.14); break;
+      case 'resist': if (m) this.float(m, 'Resisted', 'miss'); await this.wait(0.08); break;
+      case 'status': if (m) this.onStatus(e, m); await this.wait(0.06); break;
+      case 'death': await this.onDeath(e, m, u); break;
+      case 'vanish': case 'flee': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
+      case 'summon': await this.settle(); await this.onSummon(e); break;
+      case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
+      case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
+      case 'react': await this.onReact(e, m); break;
+      case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
+      case 'ground': this.syncGround(); break;
+      case 'end': await this.settle(); break;
+      default: break;
+    }
   }
   sigOf(snap) { return Object.entries(snap).map(([k, v]) => `${k}:${Math.round(v.hp)},${Math.round(v.mp || 0)},${Math.round(v.sp || 0)},${v.fury | 0},${v.combo?.n || 0},${v.alive ? 1 : 0},${v.statuses.map((x) => x.id + x.turns).join('.')}`).join('|'); }
   // attackers that lunged in step back to their cell
@@ -645,7 +674,7 @@ export class BattleView {
     const c = a.clone().add(b).multiplyScalar(0.5);
     this.shot = { center: c, dist: Math.max(6.5, Math.min(this.camDist, a.distanceTo(b) * 1.3 + 5.5)), until: this.clock + hold };
   }
-  async playAct(e, events, i) {
+  async playAct(e, events, i, prev = null) {
     const u = this.unit(e.uid), m = this.models.get(e.uid);
     if (!m || !u) return;
     const ab = ABILITIES[e.ability] || {};
@@ -658,7 +687,7 @@ export class BattleView {
     this.frameShot(m.position, tp);
     if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : 'Overwatch', 'react');
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
-    this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m };
+    this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m, prev, area: !!(ab.aoe || ab.line || (e.ability === 'item' && e.aoe)) };
     if (e.ability === 'item') return this.itemAct(e, m, tm, tp);
     if (e.anim === 'attack') return this.meleeAct(e, u, m, tp, ab);
     if (e.anim === 'shoot') return this.shotAct(e, u, m, tm, tp, missed);
@@ -751,8 +780,11 @@ export class BattleView {
     else if (ab.dtype === 'holy') { this.vfx.pillar(tm ? tm.position : c, 0.55, 5, col, 0.5, { drop: true }); await this.wait(0.12); }
     else if (ab.dtype === 'cold') { this.vfx.beam(hand, to, col, 0.12, 0.35); for (let k = 0; k < 6; k++) this.vfx.p({ ...hand.clone().lerp(to, k / 6), vy: 0.5, life: 0.5, size: 0.1, col: 0xd8f8ff }); }
     else if (ab.hits === 'missiles') {
-      const n = Math.max(1, out.filter((x) => (x.type === 'damage' || x.type === 'miss') && x.src === u.uid).length);
-      await Promise.all(Array.from({ length: n }, (_, k) => this.wait(k * 0.08).then(() => this.vfx.orb(hand, to, col, { size: 0.45, arc: rnd(0.3, 1.3) }))));
+      // one missile per blow; each blow's number waits for its own missile
+      const n = Math.max(1, new Set(out.filter((x) => x.blow != null && x.bsrc === u.uid).map((x) => x.blow)).size);
+      const lands = Array.from({ length: n }, (_, k) => this.wait(k * 0.08).then(() => this.vfx.orb(hand, to, col, { size: 0.45, arc: rnd(0.3, 1.3) })));
+      Object.assign(this.actCtx, { kind: 'missiles', lands });
+      await lands[0];
     } else await this.vfx.orb(hand, to, col, { size: 0.7 });
   }
   async itemAct(e, m, tm, tp) {
@@ -765,18 +797,27 @@ export class BattleView {
       this.sfx('explode', { dtype: e.dtype, size: e.aoe || 0.6 }, to); this.vfx.explode(to, e.aoe || 0.6, e.dtype); this.shake(0.2);
     } else { playAction(m, 'channel', 0.45); this.sfx('drink', {}, m); await this.wait(0.2); }
   }
-  // a second, third... blow of the same action
+  // The swing, shot or missile of a second, third... blow of the same action. Called once per blow, before any of
+  // that blow's events show (a block and the damage that gets through it are one blow; flame-blade, execute and
+  // lightning-arc damage ride on a blow and add no swing of their own). An area blow is one swing for everyone.
   async followUp(e) {
-    const c = this.actCtx;
-    if (!c || e.src !== c.uid) return;
-    c.n++;
-    if (c.n < 2) return;
-    if (c.kind === 'melee') { playAction(c.m, c.anim, 0.3); this.sfx('swing', {}, c.m); await this.wait(0.12); this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach); }
-    else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); this.sfx('bow', {}, c.m); await this.vfx.arrow(c.from, c.to); }
+    let c = this.actCtx;
+    if (c && e.bsrc !== c.uid && c.prev?.uid === e.bsrc) c = this.actCtx = c.prev; // a counter came between two blows
+    if (!c || e.bsrc !== c.uid || e.blow === c.blow) return;
+    c.blow = e.blow;
+    if (++c.n < 2 || c.area) return;
+    if (c.kind === 'melee') {
+      playAction(c.m, c.anim, 0.3); this.sfx('swing', {}, c.m);
+      if (!this.lunged.includes(c.m)) { const home = c.m.position.clone(); c.m.userData.home = home; this.lunged.push(c.m); this.tween(0.07, (k) => c.m.position.copy(home).addScaledVector(c.dir, c.reach * k)); }
+      await this.wait(0.3 * (SWING_HIT[c.anim] ?? 0.5));
+      this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach);
+    } else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); this.sfx('bow', {}, c.m); await this.vfx.arrow(c.from, c.to); }
+    else if (c.kind === 'missiles') await c.lands[c.n - 1];
   }
+  // between the missiles of one cast there is no extra pause: the next missile's landing sets the pace
+  missileGap() { const c = this.actCtx; return c?.kind === 'missiles' && c.n < c.lands.length ? 0 : null; }
   async onDamage(e, m, u) {
     if (!m) return;
-    await this.followUp(e);
     const src = e.src && this.models.get(e.src);
     const dir = src && src !== m ? m.position.clone().sub(src.position).setY(0).normalize() : null;
     this.vfx.hit(this.chest(m), e.dtype, { crit: e.crit, dir });
@@ -793,18 +834,17 @@ export class BattleView {
     else if (e.flank === 2) this.callout(m, 'From behind', 'gold');
     else if (e.flank === 1) this.callout(m, 'Flank', 'muted');
     if (e.crit) this.callout(m, 'Critical', 'crit');
-    await this.wait(e.crit || e.kill ? 0.2 : 0.1);
+    await this.wait(this.missileGap() ?? (e.crit || e.kill ? 0.2 : 0.1));
   }
   async onMiss(e, m) {
     if (!m) return;
-    await this.followUp(e);
     const s = Math.random() < 0.5 ? -1 : 1;
     playAction(m, 'dodge', 0.4, { dir: s });
     this.sfx('miss', {}, m);
     const yaw = m.rotation.y;
     this.nudge(m, new THREE.Vector3(Math.cos(yaw) * s, 0, -Math.sin(yaw) * s), 0.3);
     this.float(m, 'Miss', 'miss');
-    await this.wait(0.1);
+    await this.wait(this.missileGap() ?? 0.1);
   }
   onStatus(e, m) {
     const id = e.status;

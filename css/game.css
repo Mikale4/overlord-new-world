@@ -94,6 +94,13 @@ label.chk input { width: auto; }
 .kit p { margin: 4px 0 0; font-size: 12px; }
 table.attrs, table.stats { border-collapse: collapse; width: 100%; }
 table.attrs td, table.stats td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+/* phones: the sheet's two stat pairs per row become one pair per row, so labels and values don't wrap */
+@media (max-width: 480px) {
+  table.stats.pairs, table.stats.pairs tbody { display: block; }
+  table.stats.pairs tr { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); }
+  table.stats.pairs td[colspan="4"] { grid-column: 1 / -1; }
+  table.stats.pairs td[colspan="2"]:empty { display: none; }
+}
 td.num { font-variant-numeric: tabular-nums; }
 td.num small { margin-left: 3px; }
 .lookrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
@@ -354,7 +361,12 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
   .skill { width: 96px; min-height: 58px; }
   .cmd { padding: 7px 26px 7px 9px; min-height: 38px; }
   .cmd span { font-size: 12px; } .cmd kbd, .skill kbd { display: none; }
-  .bt-log { top: auto; bottom: 200px; max-height: 18vh; }
+  .bt-log { top: auto; bottom: 200px; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto; max-height: 16vh; }
+  /* the turn order starts at the left edge and scrolls sideways, clear of the speed and auto buttons */
+  .bt-order { left: max(8px, env(safe-area-inset-left)); transform: none; max-width: calc(100vw - 86px); overflow-x: auto; scrollbar-width: none; }
+  .bt-order::-webkit-scrollbar { display: none; }
+  .tchip span { max-width: 52px; }
+  .tchip.now span { max-width: 96px; }
 }
 .ulabel { position: absolute; left: 0; top: 0; font-size: 11px; text-align: center; pointer-events: none; white-space: nowrap; }
 .ulabel .un { text-shadow: 0 1px 2px #000, 0 0 3px #000; font-weight: 600; letter-spacing: .02em; }
@@ -500,3 +512,12 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .btn.mini { padding: 1px 6px; font-size: 11px; min-height: 0; }
 .career .row select { width: auto; max-width: 100%; flex: 0 1 auto; }
 .career .row label.inline select { min-width: 120px; }
+
+/* Touch screens: every control at least ~32 px tall so a thumb can hit it */
+@media (pointer: coarse) {
+  .step { padding: 8px 10px; min-height: 34px; }
+  button.skillchip { min-height: 32px; }
+  .tab.x { min-width: 42px; }
+  .btn.mini { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  input[type="checkbox"], input[type="radio"], label.chk input { width: 20px; height: 20px; flex: none; }
+}

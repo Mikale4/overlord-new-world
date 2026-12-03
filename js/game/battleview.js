@@ -352,7 +352,7 @@ export class BattleView {
       const c = this.closeIn(u, t);
       if (c) {
         this.paintPath(c.path); this.paint([[x, z]], COL.danger);
-        this.inspectUnit(t, `${icon('boot')} Out of reach this turn — click to close in (${c.dist} cell${c.dist === 1 ? '' : 's'} away after moving).`);
+        this.inspectUnit(t, `${icon('boot')} Out of reach this turn — ${this.touch ? 'tap' : 'click'} to close in (${c.dist} cell${c.dist === 1 ? '' : 's'} away after moving).`);
         return;
       }
     }
@@ -1051,10 +1051,11 @@ export class BattleView {
         this.fc.style.transform = `translate(${x}px, ${y}px)`; this.fc.classList.remove('docked'); this.fc.style.bottom = '';
       } else {
         this.fc.style.transform = ''; this.fc.classList.add('docked');
-        const bar = this.main.querySelector('.bt-bar');
-        this.fc.style.bottom = bar ? Math.round(H - bar.getBoundingClientRect().top + 8) + 'px' : '';
+        this.fc.style.bottom = Math.round(H - this.dockTop(W, H) + 8) + 'px';
       }
     }
+    // phones: the log sits just above the command bar instead of over it
+    if (this.showLog) this.logEl.style.bottom = W <= 720 ? Math.round(H - (this.main.querySelector('.bt-bar')?.getBoundingClientRect().top ?? H - 200) + 8) + 'px' : '';
     for (const f of [...this.floaters]) {
       f.t += dt;
       v.copy(f.model.position); v.y += (f.model.userData.height || 1.8) + (f.callout ? f.oy : 0.25 + f.t * 0.9);
@@ -1064,6 +1065,12 @@ export class BattleView {
       f.el.style.opacity = String(Math.max(0, 1 - Math.max(0, f.t - f.life * 0.6) / (f.life * 0.4)));
       if (f.t > f.life) { f.el.remove(); this.floaters.splice(this.floaters.indexOf(f), 1); }
     }
+  }
+
+  // the top of what is docked at the bottom of a phone screen: the command bar, or the log above it when open
+  dockTop(W, H) {
+    const bar = this.main.querySelector('.bt-bar'), top = bar ? bar.getBoundingClientRect().top : H - 200;
+    return this.showLog && W <= 720 && !this.logEl.classList.contains('hidden') ? Math.min(top, this.logEl.getBoundingClientRect().top) : top;
   }
 
   // ------------------------------------------------------------------ DOM
@@ -1106,7 +1113,7 @@ export class BattleView {
           return `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}" data-ab="${id}" ${why ? 'disabled' : ''} title="${esc((A.desc || '') + (why ? ' — ' + why : ''))}">${icon(abilityIcon(A))}<b>${esc(A.name)}</b><small>${esc(why || cost || 'free')}</small>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
         }).join('');
         const guardLabel = !u.acted && u.traits.has('guardstance') ? 'Guard' : !u.acted && !u.moved ? 'Defend' : 'End turn';
-        const hint = [b.canMove(u) ? 'blue: move' : '', !u.acted ? 'red: attack (enemies you can reach are lit too — click to move in and strike)' : ''].filter(Boolean).join(' · ');
+        const hint = [b.canMove(u) ? 'blue: move' : '', !u.acted ? `red: attack (enemies you can reach are lit too — ${this.touch ? 'tap' : 'click'} one to move in and strike)` : ''].filter(Boolean).join(' · ');
         actions = `<div class="bt-hint">${hint || 'Turn done.'}</div>
           ${skills ? `<div class="bt-skills">${skills}</div>` : ''}
           <div class="bt-cmds">

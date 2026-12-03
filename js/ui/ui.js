@@ -498,7 +498,7 @@ export class UI {
         <table class="stats">${CH.ATTRS.map((a) => `<tr><td>${CH.ATTR_NAMES[a]}</td><td class="num">${A[a]}</td><td class="muted">${CH.mod(A[a]) >= 0 ? '+' : ''}${CH.mod(A[a])}</td><td>${c.attrPoints ? `<button class="sbtn" data-attr="${a}">+</button>` : ''}</td></tr>`).join('')}</table>
         ${c.attrPoints ? `<p class="hl">${c.attrPoints} attribute point(s) to spend.</p>` : ''}
       </div><div>
-        <table class="stats">
+        <table class="stats pairs">
           <tr><td>HP</td><td>${Math.round(c.hp)}/${d.maxHp}${B('maxHp')}</td><td>MP</td><td>${Math.round(c.mp)}/${d.maxMp}${B('maxMp')}</td></tr>
           <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}${B('maxSp')}</td><td>Damage</td><td>${hit[0]}–${hit[1]} ${d.dtype}${B('hit')}</td></tr>
           <tr><td>Defence</td><td>${Math.round(d.def)}${B('def')}</td><td>Magic def.</td><td>${Math.round(d.mdef)}${B('mdef')}</td></tr>
@@ -693,23 +693,11 @@ export class UI {
   // One line for shop lists: every stat the item has (CH.itemStats), then what using it does.
   itemDesc(it) {
     const p = CH.itemStats(it).map((r) => `${r.label} ${r.value}`);
-    if (it.use) {
-      const u = it.use, q = [];
-      if (u.heal) q.push(`${u.food ? 'Food: ' : ''}heals ${u.heal} HP${u.negative ? ' (undead only)' : ''}`);
-      if (u.healPct) q.push(`heals ${Math.round(u.healPct * 100)}% of HP`);
-      if (u.mp) q.push(`restores ${u.mp} MP`);
-      if (u.sp) q.push(`restores ${u.sp} SP`);
-      if (u.cure) q.push(`cures ${u.cure.join(' and ')}`);
-      if (u.dmg) q.push(`thrown: ${u.dmg} ${u.dtype || ''} damage${u.aoe ? ' in an area' : ''}${u.range ? `, range ${u.range}` : ''}`);
-      if (u.status) q.push(`may inflict ${u.status[0]}`);
-      if (u.flee) q.push('lets you escape a battle');
-      if (u.cast) q.push(`casts ${ABILITIES[u.cast]?.name || u.cast}`);
-      if (!u.battle && u.field) q.push('outside battle only'); else if (u.battle && !u.field) q.push('in battle only');
-      if (q.length) p.push(q.join(', '));
-    }
-    if (it.teaches) p.push(`Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})`);
+    const t = this.teachesText(it);
+    if (t) p.push(t);
     return p.join(' · ');
   }
+  teachesText(it) { return it.teaches ? `Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})` : ''; }
   // The item's full stats as a grid.
   itemStatsHTML(it) {
     const rows = CH.itemStats(it);
@@ -747,7 +735,7 @@ export class UI {
       if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
-    const other = eq ? '' : this.itemDesc(it);
+    const other = eq ? '' : this.teachesText(it); // the stats are already in the grid above
     const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
       ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}${other ? `<p>${esc(other)}</p>` : ''}${it.desc ? `<p class="muted">${esc(it.desc)}</p>` : ''}
       ${it.wc === 'cloth' ? '<p class="muted">Cloth does not count as armour for Unarmoured Discipline.</p>' : ''}
@@ -817,22 +805,39 @@ export class UI {
     const cv = document.createElement('canvas');
     cv.width = 512; cv.height = 512; cv.className = 'mapcv';
     body.appendChild(cv);
+    // drawn in a 512-unit space, at the screen's real pixel size so it stays sharp, with labels a readable size
+    // however small the map is shown (a phone shows it about 340 px wide)
+    const cw = cv.clientWidth || 512, res = Math.min(1536, Math.max(512, Math.round(cw * (window.devicePixelRatio || 1))));
+    cv.width = cv.height = res;
     const ctx = cv.getContext('2d');
+    ctx.scale(res / 512, res / 512);
+    const u = 512 / cw; // one CSS pixel in map units
     if (!this.mapImg) this.mapImg = this.buildMap();
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.mapImg, 0, 0, 512, 512);
     const sc = 512 / WORLD.X;
     ctx.strokeStyle = '#b89a62'; ctx.lineWidth = 1.5;
     for (const r of ROADS) { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(x * sc, z * sc) : ctx.moveTo(x * sc, z * sc))); ctx.stroke(); }
-    ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+    ctx.font = `600 ${Math.round(11.5 * u)}px sans-serif`; ctx.textAlign = 'center';
+    const placed = []; // label boxes already drawn: a label that would cover one tries below, then left or right
+    const label = (name, x, y) => {
+      const w = ctx.measureText(name).width, h = 12 * u, d = 4 * u;
+      const spots = [[x, y - d], [x, y + d + h], [x + w / 2 + d * 1.5, y + h / 2], [x - w / 2 - d * 1.5, y + h / 2]];
+      const box = ([cx, by]) => [cx - w / 2, by - h, cx + w / 2, by];
+      const hit = (a) => placed.some((b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+      const at = spots.find((s) => { const bx = box(s); return !hit(bx) && bx[0] >= 0 && bx[2] <= 512 && bx[1] >= 0 && bx[3] <= 512; }) || spots[0];
+      placed.push(box(at));
+      ctx.strokeText(name, at[0], at[1]); ctx.fillText(name, at[0], at[1]);
+    };
     const known = new Set(['erantel', 'carne', 'hollin', 'waystation', 'tob', 'katze', 'lake', 'edge_w', 'edge_e', 'edge_s', 'mountains']);
     for (const [id, P] of Object.entries(PLACES)) {
       if (!known.has(id) && !S.discovered[id]) continue;
       if (P.kind === 'edge') continue;
       const x = P.x * sc, y = P.z * sc;
-      ctx.fillStyle = '#1a140c'; ctx.fillRect(x - 3, y - 3, 6, 6);
-      ctx.fillStyle = '#f0e6cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      ctx.fillStyle = '#1a140c'; ctx.fillRect(x - 2.5 * u, y - 2.5 * u, 5 * u, 5 * u);
+      ctx.fillStyle = '#f0e6cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; ctx.lineJoin = 'round';
       const name = S.discovered[id] && P.trueName && S.flags['ainz.met'] && id !== 'nazarick' ? P.trueName : P.name;
-      ctx.strokeText(name, x, y - 6); ctx.fillText(name, x, y - 6);
+      label(name, x, y);
     }
     // quest markers
     ctx.fillStyle = '#ffd24a';
@@ -840,12 +845,12 @@ export class UI {
       let p = null;
       if (q.kind === 'clear') p = PLACES[q.target.loc] || null;
       if (q.kind === 'deliver' || q.kind === 'collect') { const n = S.npcs[q.target.npc]; p = n && PLACES[n.place]; }
-      if (p) { ctx.beginPath(); ctx.arc(p.x * sc, p.z * sc, 5, 0, 7); ctx.fill(); }
+      if (p) { ctx.beginPath(); ctx.arc(p.x * sc, p.z * sc, 5 * u, 0, 7); ctx.fill(); }
     }
-    if (S.house) { const b = g.world.plan.buildings[S.house]; if (b) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(b.door.x * sc - 3, b.door.z * sc - 3, 6, 6); } }
+    if (S.house) { const b = g.world.plan.buildings[S.house]; if (b) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(b.door.x * sc - 3 * u, b.door.z * sc - 3 * u, 6 * u, 6 * u); } }
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
-    ctx.fillStyle = '#ff4040'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(-5, 5); ctx.fill(); ctx.restore();
+    ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
     body.appendChild(el('p', 'muted', `You are at ${Math.round(p.x)}, ${Math.round(p.z)} — ${esc(g.placeName())}. Yellow: quest targets. Blue: your property. Unvisited places are not marked.`));
   }
   buildMap() {

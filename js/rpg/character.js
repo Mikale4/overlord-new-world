@@ -554,8 +554,10 @@ export function itemStats(it) {
       row('Throw range', `${U.range || 4} cells`);
       if (U.status) row('Inflicts', `${U.status[0]} (${Math.round(U.status[1] * 100)}%, ${U.status[2]} turns)`);
     }
-    if (U.heal) row(U.negative ? 'Restores (undead)' : 'Restores HP', `${U.heal}${U.negative ? ' (burns the living for 60%)' : ' (burns undead for 60%)'}`, U.heal, true);
-    if (U.healPct) row('Restores HP', `${Math.round(U.healPct * 100)}% of max`, U.healPct);
+    // potions carry positive energy (negative for the dark salve): the wrong kind of creature is hurt instead; food just feeds
+    const wrong = U.food ? '' : U.negative ? ' (hurts the living instead)' : ' (hurts undead instead)';
+    if (U.heal) row(U.negative ? 'Restores HP (undead)' : 'Restores HP', `${U.heal}${wrong}`, U.heal, !!wrong);
+    if (U.healPct) row('Restores HP', `${Math.round(U.healPct * 100)}% of max${wrong}`, U.healPct, true);
     if (U.mp) row('Restores MP', U.mp, U.mp);
     if (U.sp) row('Restores SP', U.sp, U.sp);
     if (U.cure) row('Cures', U.cure.join(', '));

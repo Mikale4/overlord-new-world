@@ -64,9 +64,10 @@ export const RACE_KITS = {
     },
   },
   lizardman: {
-    coin: 50, note: 'Lake-tribe weapons: spears for fighters, warriors and druids, smoked meat, and hides instead of leather.',
+    coin: 50, note: 'Lake-tribe weapons: a hand axe and shield for fighters, spears for warriors and druids, smoked meat, and hides instead of leather.',
     apply(k, cls) {
-      if (['fighter', 'warrior', 'druid'].includes(cls)) { k.equip.main = 'spear_crude'; delete k.equip.off; }
+      if (cls === 'fighter') { k.equip.main = 'handaxe_crude'; k.equip.off = 'wooden_shield'; }
+      if (['warrior', 'druid'].includes(cls)) { k.equip.main = 'spear_crude'; delete k.equip.off; }
       if (k.equip.body === 'leather_armor') k.equip.body = 'hide_armor';
       drop(k, 'rations'); add(k, 'roast_meat', 3);
     },
@@ -95,9 +96,11 @@ export const RACE_KITS = {
     apply(k) { if (k.equip.acc1 === 'holy_symbol') add(k, 'holy_water', 1); else k.equip.acc1 = 'holy_symbol'; add(k, 'holy_water', 2); },
   },
   insectoid: {
-    coin: 40, note: 'Chitin is your armour: fighters and warriors take up spears instead of shields and mail; extra antidote.',
+    coin: 40, note: 'Chitin is your armour: fighters keep sword and shield but wear no mail, warriors take up spears; extra antidote.',
     apply(k, cls) {
-      if (cls === 'fighter' || cls === 'warrior') { k.equip.main = 'spear_crude'; delete k.equip.off; k.equip.body = 'clothes'; delete k.equip.head; }
+      if (cls === 'fighter' || cls === 'warrior') { k.equip.body = 'clothes'; delete k.equip.head; }
+      if (cls === 'fighter') k.equip.off = 'wooden_shield';
+      if (cls === 'warrior') { k.equip.main = 'spear_crude'; delete k.equip.off; }
       add(k, 'antidote', 1); add(k, 'raw_meat', 2);
     },
   },

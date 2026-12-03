@@ -38,3 +38,18 @@ test('kits differ by class and by race', () => {
   const sigs = new Set(RACE_ORDER.map((r) => JSON.stringify(startingKit(r, 'fighter'))));
   assert.equal(sigs.size, RACE_ORDER.length, 'every race changes the fighter kit somehow');
 });
+
+test('every starting kit can use the skills its class teaches in the first five levels', async () => {
+  const { ABILITIES } = await import('../js/data/abilities.js');
+  const CH = await import('../js/rpg/character.js');
+  const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
+  const grid = (w = 9, h = 7) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
+  for (const race of RACE_ORDER) for (const cls of BASE_CLASSES) {
+    const k = startingKit(race, cls), c = newCharacter({ name: 'x', race, cls, isPlayer: true });
+    Object.assign(c.equip, k.equip);
+    for (let i = 1; i < 5; i++) { c.pendingLevels = 1; CH.addClassLevel(c, cls); }
+    const u = unitFromChar(c, 'ally'), b = new Battle({ grid: grid(), seed: 1, allies: [u], enemies: [unitFromMonster('goblin', 'enemy', { lvl: 3 })], inv: [] });
+    u.sp = u.mp = 999;
+    for (const id of CH.actives(c)) assert.doesNotMatch(String(b.canUse(u, id)), /Needs/, `${race} ${cls} with ${k.equip.main}: ${ABILITIES[id].name}`);
+  }
+});

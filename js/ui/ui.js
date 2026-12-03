@@ -29,6 +29,7 @@ import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
 import { unitFromMonster } from '../rpg/combat.js';
+import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
@@ -441,12 +442,79 @@ export class UI {
     const AUTO = { auto: 'Autosave (latest)', auto2: 'Autosave (earlier)', auto3: 'Autosave (earliest)' };
     const m = this.open('small', `<h2>${mode === 'save' ? 'Save game' : 'Load game'}</h2><div class="col">${saves.filter((s) => (mode === 'load' ? !AUTO[s.slot] || s.slot === 'auto' || s.meta : !AUTO[s.slot])).map((s) => `
       <div class="saverow"><div><b>${AUTO[s.slot] || 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}${AUTO[s.slot] && s.meta.real ? ` · ${esc(this.ago(s.meta.real))}` : ''}` : 'Empty'}</small></div>
-      <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta && !AUTO[s.slot] ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
+      <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta ? `<button class="btn" data-exp="${s.slot}" title="Export to a file">⤓</button>` : ''}${s.meta && !AUTO[s.slot] ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
       ${mode === 'load' ? '<p class="muted">The game autosaves every few minutes, before and after every battle, when you arrive somewhere and after you sleep. The two earlier autosaves are kept at least five minutes apart.</p>' : ''}
-      <div class="row"><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
+      <p class="muted">⤓ exports a save to a file you can keep or take to another device; Import brings one back.</p>
+      <div class="row"><button class="btn" data-import>Import a save…</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
+    const again = () => this.openSaves(mode, fromTitle, back);
+    this.bind(m, '[data-exp]', (d) => this.openExport(d.exp, again));
+    this.bind(m, '[data-import]', () => this.openImport(again));
     this.bind(m, '[data-save]', (d) => { if (this.g.save(d.save)) { this.toast('Saved.'); this.openSaves('save', fromTitle, back); } });
     this.bind(m, '[data-load]', (d) => { this.close(true); this.setScreen(null); this.g.load(d.load); });
     this.bind(m, '[data-del]', (d) => { this.g.deleteSave(d.del); this.openSaves(mode, fromTitle, back); });
+  }
+  // Export a save (a slot, or with slot null the game you are playing) as a file, by sharing, or as text.
+  openExport(slot, after) {
+    const x = this.g.exportSave(slot);
+    if (!x) { this.toast(slot == null ? 'You cannot export in the middle of a battle.' : 'That slot is empty.'); return; }
+    const name = SIO.saveFileName(x.meta), kb = Math.ceil(x.text.length / 1024);
+    const file = typeof File === 'function' ? new File([x.text], name, { type: 'application/json' }) : null;
+    const canShare = !!(file && navigator.canShare?.({ files: [file] }));
+    const m = this.open('small', `<h2>Export save</h2>
+      <p><b>${esc(x.meta.name)}</b> · Lv ${x.meta.lvl} ${esc(x.meta.race)}<br><small>${esc(this.saveWhen({ ...x.meta, real: null }))}</small></p>
+      <div class="col narrow"><button class="btn primary" data-x="file">Download as a file</button>${canShare ? '<button class="btn" data-x="share">Share or save to Files…</button>' : ''}<button class="btn" data-x="copy">Copy as text</button></div>
+      <p class="muted"><small>${esc(name)} · ${kb} KB</small></p>
+      <textarea class="savecode" readonly hidden rows="5"></textarea>
+      <p class="muted">Keep it anywhere: a folder, a cloud drive, a message to yourself. To play it on another device (phone or PC), open Load game there and choose Import a save.</p>
+      <div class="row"><button class="btn" data-close>Back</button></div>`, { onClose: after || null });
+    const ta = m.querySelector('.savecode');
+    this.bind(m, '[data-x]', async (d) => {
+      try {
+        if (d.x === 'file') {
+          const url = URL.createObjectURL(new Blob([x.text], { type: 'application/json' }));
+          const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          this.toast('Downloading ' + name);
+        }
+        if (d.x === 'share') await navigator.share({ files: [file], title: name });
+        if (d.x === 'copy') {
+          const code = await SIO.encodeCode(x.text);
+          ta.hidden = false; ta.value = code; ta.focus(); ta.select();
+          let ok = false;
+          try { await navigator.clipboard.writeText(code); ok = true; } catch { /* the page may not be allowed the clipboard: the text is shown to copy by hand */ }
+          this.toast(ok ? `Copied the save as text (${Math.ceil(code.length / 1024)} KB).` : 'Select all of the text below and copy it.');
+        }
+      } catch (e) { if (e?.name !== 'AbortError') this.toast('Could not export: ' + (e?.message || e)); }
+    });
+  }
+  // Import a save from a file or pasted text into one of the three slots, then load it if you like.
+  openImport(after) {
+    const m = this.open('small', `<h2>Import a save</h2>
+      <p>From a save you exported, on this device or another.</p>
+      <div class="col narrow"><label class="btn primary filebtn">Choose a save file…<input type="file" accept=".json,application/json,text/plain,.txt" hidden></label></div>
+      <p class="muted">Or paste the save text (it starts with ${SIO.CODE_PREFIX}):</p>
+      <textarea class="savecode" rows="4" placeholder="${SIO.CODE_PREFIX}…"></textarea>
+      <div class="row"><button class="btn" data-x="paste">Read the text</button></div>
+      <div class="impres"></div>
+      <div class="row"><button class="btn" data-close>Back</button></div>`, { onClose: after || null });
+    const res = m.querySelector('.impres');
+    const show = (r) => {
+      const slots = Game.listSaves().filter((s) => !s.slot.startsWith('auto'));
+      res.innerHTML = `<div class="saverow"><div><b>${esc(r.meta.name)}</b> · Lv ${r.meta.lvl} ${esc(r.meta.race)}<br><small>${esc(this.saveWhen({ ...r.meta, real: null }))}</small></div></div>
+        <p>Put it in:</p><div class="col">${slots.map((s) => `<button class="btn" data-into="${s.slot}">Slot ${s.slot} <small>${s.meta ? `replaces ${esc(s.meta.name)}, Lv ${s.meta.lvl}, day ${s.meta.day}` : 'empty'}</small></button>`).join('')}</div>`;
+      this.bind(res, '[data-into]', (d) => {
+        try { this.g.importSave(d.into, r.S, r.meta); } catch (e) { this.toast(e.message); return; }
+        this.g.sfx('coin');
+        res.innerHTML = `<p>Imported into Slot ${d.into}.</p><div class="row"><button class="btn primary" data-loadnow>Load it now</button></div>`;
+        this.bind(res, '[data-loadnow]', () => { this.close(true); this.setScreen(null); this.g.load(d.into); });
+      });
+    };
+    const read = async (text) => {
+      res.innerHTML = '<p class="muted">Reading…</p>';
+      try { show(await SIO.readSave(text)); } catch (e) { res.innerHTML = `<p class="bad">${esc(e.message)}</p>`; }
+    };
+    m.querySelector('input[type=file]').addEventListener('change', async (e) => { const f = e.target.files?.[0]; if (f) read(await f.text()); e.target.value = ''; });
+    this.bind(m, '[data-x]', () => read(m.querySelector('.savecode').value));
   }
   openSettings(back) {
     const s = this.g.settings;
@@ -1269,6 +1337,7 @@ export class UI {
     const g = this.g, S = g.S;
     body.innerHTML = `<h3>Game</h3><div class="col narrow">
       <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load">Load game</button>
+      <button class="btn" data-a="export">Export this game to a file</button>
       <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>
       <button class="btn danger" data-a="title">Save and quit to title</button></div>
       <p class="muted">${g.lastAutosave ? `Last autosave ${esc(this.ago(g.lastAutosave))}.` : 'Not autosaved yet this session.'}</p>
@@ -1278,6 +1347,7 @@ export class UI {
     this.bind(body, '[data-a]', (d) => {
       if (d.a === 'save') this.openSaves('save', false, true);
       if (d.a === 'load') this.openSaves('load', false, true);
+      if (d.a === 'export') this.openExport(null, () => this.backToMenu());
       if (d.a === 'settings') this.openSettings(true);
       if (d.a === 'help') this.openHelp(true);
       if (d.a === 'title') { g.autosave('quit', true); this.close(true); g.toTitle(); }

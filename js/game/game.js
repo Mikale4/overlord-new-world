@@ -40,6 +40,7 @@ import { REGIONS } from '../data/regions.js';
 import { cityGenerator } from '../world/cities.js';
 import { buildCityRoster } from '../sim/cityfolk.js';
 import * as TH from '../rpg/threat.js';
+import { packSave, metaFor } from './saveio.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -307,6 +308,27 @@ export class Game {
     return true;
   }
   deleteSave(slot) { store.del(SAVE_PREFIX + slot); store.del(SAVE_PREFIX + slot + '_meta'); }
+  // A save as a file (game/saveio.js): a slot's save, or (slot null) the game you are playing right now.
+  exportSave(slot = null) {
+    if (slot == null) {
+      if (!this.S || this.mode === 'battle') return null;
+      const meta = metaFor(this.S, this.placeName());
+      return { text: packSave(this.serialize(), meta), meta };
+    }
+    const data = store.get(SAVE_PREFIX + slot), meta = store.json(SAVE_PREFIX + slot + '_meta');
+    if (!data || !meta) return null;
+    return { text: packSave(data, meta), meta };
+  }
+  // A save read from a file goes into a slot; it is loaded from there like any other.
+  importSave(slot, S, meta) {
+    const data = JSON.stringify(S);
+    try { store.set(SAVE_PREFIX + slot, data); } catch {
+      for (const k of ['auto3', 'auto2']) { store.del(SAVE_PREFIX + k); store.del(SAVE_PREFIX + k + '_meta'); }
+      try { store.set(SAVE_PREFIX + slot, data); } catch { throw new Error('There is no room left in this browser\'s storage. Delete a save first.'); }
+    }
+    store.set(SAVE_PREFIX + slot + '_meta', JSON.stringify({ ...meta, real: Date.now(), imported: true }));
+    return true;
+  }
 
   // ------------------------------------------------------------------ player model
   refreshPlayerModel() {

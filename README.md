@@ -17,7 +17,8 @@ python3 -m http.server 8000
 # then open http://localhost:8000/overlord/
 ```
 
-Any static server works. Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves).
+Any static server works. Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves), and
+any of them can be exported to a file and imported on another browser or device.
 
 Tests (Node 20+): `cd overlord && node --test tests/*.test.mjs`
 
@@ -293,6 +294,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   earlier ones at least five minutes apart, so a fight you can't win or a corner you can't get out of never leaves
   you only a save from inside it. When you die you can load the latest (from just before the fight) or an earlier
   one. If the storage is full, the older autosaves give way before a save you asked for fails.
+- **Save files.** Any save (a slot, an autosave, or the game you are playing, from the System menu) can be exported:
+  downloaded as a .json file, shared to Files or a cloud drive where the phone offers it, or copied as a block of
+  text (the same save gzipped, about 14 KB, for pasting into a note or a message where downloads are blocked).
+  Import a save on the Load screen, including from the title screen of a fresh browser: choose the file or paste
+  the text, see whose save it is (name, level, race, day, place), pick the slot it goes into, and load it. A file
+  that is not a save from this game, a damaged or cut-short one, or one from a newer version is refused with the
+  reason, and nothing is overwritten.
 - **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
   in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
 - **Walkability is tested.** A headless test floods every village, town, camp, lair and dungeon with the player's
@@ -473,7 +481,8 @@ js/render/               three.js renderer (sky, light, weather, tone mapping, b
                          blocky models and how everyone moves and holds things (models.js), effects
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
-                         dialogue, story scenes, battle view, the notice meter (noticeview.js)
+                         dialogue, story scenes, battle view, the notice meter (noticeview.js), save files
+                         (saveio.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js)

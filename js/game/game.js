@@ -25,6 +25,8 @@ import { BLOCKS, B } from '../data/blocks.js';
 import { RNG, clamp, fmtCoins, uid } from '../core/math.js';
 import { Scenes } from './scenes.js';
 import { buildDialogue } from './dialogue.js';
+import * as CR from '../rpg/creation.js';
+import { upcoming } from '../sim/director.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -153,7 +155,7 @@ export class Game {
       board: [], quests: [], questsDone: [], takenLog: [], rank: 'none', rankPts: 0, rumors: [], heard: {}, chronicle: [], journal: [],
       arcsDone: {}, cleared: {}, locKilled: {}, room: null, house: null, houseChest: [], guild: null, discovered: {}, lantern: false,
       stats: { battles: 0, won: 0, kills: 0, fled: 0, crimes: 0, quests: 0 }, lastDay: 0, lastHour: 7, crimes: [], learnedRecipes: [],
-      shopStock: {}, gave: {}, scenesSeen: {}, dead: false,
+      shopStock: {}, gave: {}, scenesSeen: {}, dead: false, made: {},
     };
     this.S = S;
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
@@ -210,6 +212,8 @@ export class Game {
     const S = store.json(SAVE_PREFIX + slot);
     if (!S) { this.ui?.toast('That save could not be read.'); return false; }
     S.settings = this.settings;
+    S.made ||= {};
+    for (const id of S.guild?.members || []) if (S.companions[id] && !S.made[id]) S.made[id] = { method: 'guild', job: S.party.includes(id) ? 'fighter' : null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), upkeep: 0 };
     this.S = S;
     this.enterWorld(null);
     this.ui.toast('Loaded.');
@@ -282,6 +286,7 @@ export class Game {
     const w = CH.invWeight(this.S.inv);
     if (w > 60) m *= 0.7;
     if (this.S.player.injured) m *= 0.9;
+    if (CR.withYou(this.S, 'mount') && !this.interior()) { const p = this.player.body.pos; if (!settlementAt(p.x, p.z)) m *= 1.4; }
     return m;
   }
   stealthMul() { return this.S.player.classes.thief || this.S.player.classes.assassin || this.S.player.classes.ninja ? 0.7 : 1; }
@@ -396,6 +401,13 @@ export class Game {
     if (hour === 6) Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
     // room rental expiry
     if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
+    // creations that take days finish
+    for (const [id, m] of Object.entries(S.made || {})) if (m.pending && S.t >= m.pending) {
+      m.pending = 0;
+      const c = S.companions[id];
+      this.journal(`${c.name} is ready: your ${CR.NPC_TYPES[m.job]?.name.toLowerCase() || 'creation'} awaits your orders${CR.NPC_TYPES[m.job]?.where === 'base' ? ' at home' : ''}.`, true);
+      if (m.job === 'fighter') { if (S.party.length < this.maxParty()) { S.party.push(id); this.entities.syncCompanions?.(); } else m.job = null; }
+    }
   }
   daily(day) {
     const S = this.S;
@@ -407,8 +419,11 @@ export class Game {
       if (S.coin >= h.wage) { S.coin -= h.wage; }
       else { this.journal(`${S.companions[id]?.name} leaves your service: you could not pay their wage.`); this.dismiss(id, true); }
     }
-    // healing of injuries over days
-    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - 1);
+    // healing of injuries over days (twice as fast with a healer at home)
+    const healer = S.house && Object.entries(S.made || {}).some(([id, m]) => m.job === 'healer' && !m.gone && !m.pending && S.companions[id]);
+    for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1));
+    // the people you made work, earn and cost upkeep
+    this.creationsDaily(day, healer);
     // companions react to your karma
     for (const id of [...S.party]) {
       const c = S.companions[id];
@@ -598,7 +613,7 @@ export class Game {
     const S = this.S;
     const pos = this.player.body.pos;
     const sun = isDaylight(hourOf(S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const allies = this.partyChars().map((c, i) => unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun }, uid: c.isPlayer ? 'player' : c.id }));
+    const allies = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx: { sun }, uid: c.isPlayer ? 'player' : c.id })));
     for (const a of o.allies || []) allies.push(a);
     const grid = gridFromWorld(this.world, Math.floor(pos.x), Math.floor(pos.z), Math.floor(pos.y), o.w || 13, o.h || 11);
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
@@ -619,6 +634,12 @@ export class Game {
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
     const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir } });
     this.battleCut = indoors;
+    // a familiar shares its senses: sharper aim, and nothing gets the drop on you
+    if (CR.withYou(S, 'familiar')) {
+      const pu = battle.units.find((u) => u.uid === 'player');
+      if (pu) pu.s.acc += 10;
+      for (const u of battle.units) if (u.side === 'enemy') u.statuses = u.statuses.filter((x) => x.id !== 'hidden');
+    }
     battle.onEnd = o.onEnd;
     battle.meta = o.meta || {};
     this.battle = battle;
@@ -646,6 +667,13 @@ export class Game {
     // copy vitals and deeds back to characters
     const chars = this.partyChars();
     for (const u of battle.units) {
+      if (u.madeRef) { // a beast or undead you made, fighting in its own body
+        const c = u.ref, d = CH.derived(c);
+        c.hp = u.alive ? Math.max(1, Math.round(d.maxHp * u.hp / u.maxHp)) : 1;
+        if (!u.alive) c.injured = Math.max(c.injured || 0, 2);
+        if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
+        continue;
+      }
       if (u.kind !== 'char') continue;
       const c = u.ref;
       c.hp = u.alive ? Math.max(1, u.hp) : 1; c.mp = Math.max(0, u.mp); c.sp = Math.max(0, u.sp);
@@ -975,6 +1003,82 @@ export class Game {
   }
   maxParty() { return this.S.guild ? 4 : 3; }
 
+  // ------------------------------------------------------------------ NPCs you create (rpg/creation.js)
+  monsterAlly(c) {
+    const u = unitFromMonster(c.monster, 'ally', { lvl: CH.totalLevel(c), name: c.name, uid: c.id, controlled: c.tactic !== 'auto' });
+    const d = CH.derived(c);
+    u.hp = Math.max(1, Math.round(u.maxHp * Math.min(1, c.hp / d.maxHp)));
+    u.ref = c; u.madeRef = true;
+    return u;
+  }
+  creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!settlementAt(p.x, p.z), night: isNight(this.S.t) }; }
+  createNPC(method, o) {
+    const S = this.S;
+    S.made ||= {};
+    const q = CR.quote(S, method, o, this.creationWhere());
+    if (q.problems.length) return { err: q.problems[0] };
+    const ok = CR.pay(S, q);
+    if (q.hours) this.advanceTime(q.hours * HOUR);
+    const M = CR.METHODS[method];
+    if (!ok) {
+      this.journal(`You spent ${q.hours} hours trying to tame a ${o.body.replace('_', ' ')}. It took the food and ran.`);
+      return { err: null, failed: true, msg: 'It took the food and fled into the wild. Try again.' };
+    }
+    const id = 'made_' + Math.random().toString(36).slice(2, 8);
+    const c = CR.makeChar(S, method, o, q, id);
+    S.companions[id] = c;
+    S.made[id] = { method, job: o.type, types: CR.status(S, method, this.creationWhere()).opts.types, pending: q.days ? S.t + q.days * DAY : 0, upkeep: q.upkeep || 0, mpReserve: q.mpReserve || 0, made: S.t };
+    if (method === 'guild') {
+      S.guild.members.push(id);
+      S.made[id].types = Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar');
+      S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', place: PROPERTIES_PLACE[S.guild.base] || 'erantel', home: S.guild.base, bed: 0, alive: true, aff: 80, trust: 80, fear: 0, met: true, mem: [{ day: dayOf(S.t), text: 'Was created by you' }], gold: 0, karma: c.karma, lvl: o.lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, bio: o.bio || '', personality: o.personality || '' };
+    }
+    const T = CR.NPC_TYPES[o.type];
+    this.journal(`${M.name}: ${c.name} (${CR.NPC_TYPES[o.type].name}, level ${o.lvl})${q.days ? ` will be ready in ${q.days} days` : ' is ready'}.`, true);
+    if (!q.days && o.type === 'fighter') { if (S.party.length < this.maxParty()) S.party.push(id); else S.made[id].job = null; }
+    if (!q.days && T.where === 'with') S.made[id].withYou = true;
+    this.entities.syncCompanions?.();
+    this.ui.updateHUD?.();
+    return { err: null, id };
+  }
+  // Give a made NPC a job (or none: it waits at home). 'fighter' puts it in your party.
+  setJob(id, job) {
+    const S = this.S, m = S.made[id];
+    if (!m || m.gone) return 'Gone.';
+    if (m.pending) return 'Not ready yet.';
+    if (job && !(m.types || []).includes(job)) return 'They cannot do that work.';
+    if (job && CR.NPC_TYPES[job].where === 'base' && !S.house) return 'You need a home for them to work at.';
+    if (job === 'fighter' && !S.party.includes(id)) {
+      if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
+      S.party.push(id);
+    }
+    if (job !== 'fighter' && S.party.includes(id)) S.party = S.party.filter((x) => x !== id);
+    m.job = job || null;
+    if (job && CR.NPC_TYPES[job].where === 'with') m.withYou = true;
+    this.entities.syncCompanions?.();
+    return null;
+  }
+  releaseMade(id) {
+    const S = this.S, m = S.made[id], c = S.companions[id];
+    if (!m) return;
+    S.party = S.party.filter((x) => x !== id);
+    if (m.mpReserve) S.player.mpReserve = Math.max(0, (S.player.mpReserve || 0) - m.mpReserve);
+    m.gone = 'released';
+    if (S.npcs[id]) S.npcs[id].alive = false;
+    this.journal(`You released ${c?.name || 'your creation'} from your service.`);
+    this.entities.syncCompanions?.();
+  }
+  creationsDaily(day, healer) {
+    const S = this.S;
+    if (!S.made || !Object.keys(S.made).length) return;
+    const undisc = Object.keys(PLACES).filter((k) => !S.discovered[k] && PLACES[k].kind !== 'edge');
+    const warn = () => { const e = upcoming(S.t, 3).find((x) => x.t - S.t < 12 * DAY && SCOUT_WARN[x.id]); return e ? SCOUT_WARN[e.id] : null; };
+    const log = CR.dailyWork(S, { rng: Math.random, day, undiscovered: undisc, warn, sell: (id) => Math.round((ITEMS[id]?.value || 1) * (S.markets?.erantel?.mult || 1)) });
+    if (healer) for (const [id, m] of Object.entries(S.made)) if (!m.gone && !S.party.includes(id) && S.companions[id]) CH.restore(S.companions[id]);
+    for (const [id, m] of Object.entries(S.made)) if (m.gone === 'caught' && !m.noted) { m.noted = true; S.party = S.party.filter((x) => x !== id); if (m.mpReserve) S.player.mpReserve = Math.max(0, (S.player.mpReserve || 0) - m.mpReserve); }
+    for (const l of log) this.journal(l);
+  }
+
   // ------------------------------------------------------------------ quests
   questCtx() {
     const S = this.S;
@@ -1122,33 +1226,25 @@ export class Game {
   }
   guildBudget() { const L = CH.totalLevel(this.S.player); return { total: L * 2, used: this.S.guild?.npcBudgetUsed || 0, maxLevel: L }; }
   guildNPCCost(lvl) { return 100 * lvl * lvl; }
-  createGuildNPC(o) {
-    const S = this.S;
-    if (!S.guild) return 'Found a guild first.';
-    const B = this.guildBudget();
-    const lvl = Math.round(o.lvl || 1);
-    if (lvl < 1 || lvl > B.maxLevel) return `Level must be between 1 and ${B.maxLevel}.`;
-    if (B.used + lvl > B.total) return `Not enough NPC level budget (${B.total - B.used} left).`;
-    const cost = this.guildNPCCost(lvl);
-    if (S.coin < cost) return `Creating this NPC costs ${fmtCoins(cost)}.`;
-    if (!o.name?.trim()) return 'Give them a name.';
-    if (!CLASSES[o.cls] || CLASSES[o.cls].tier !== 'base') return 'Choose a base class.';
-    S.coin -= cost;
-    const id = 'gnpc_' + Math.random().toString(36).slice(2, 8);
-    const c = CH.newCharacter({ id, name: o.name.trim().slice(0, 30), race: o.race, sex: o.sex, look: o.look || {}, cls: o.cls, karma: o.karma || 0, bio: o.bio || '', personality: o.personality || '' });
-    for (let i = 1; i < lvl; i++) { c.pendingLevels++; CH.addClassLevel(c, o.cls); }
-    c.tactic = 'manual';
-    CH.restore(c);
-    S.companions[id] = c;
-    S.guild.npcBudgetUsed += lvl;
-    S.guild.members.push(id);
-    const bb = this.world.plan.buildings[S.guild.base];
-    S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'guild_npc', title: `${S.guild.name}`, sched: 'guild', place: PROPERTIES_PLACE[S.guild.base] || 'erantel', home: S.guild.base, bed: 0, alive: true, aff: 80, trust: 80, fear: 0, met: true, mem: [{ day: dayOf(S.t), text: 'Was created by you' }], gold: 0, karma: c.karma, lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, bio: o.bio || '', personality: o.personality || '' };
-    void bb;
-    this.journal(`${c.name} (${RACES[c.race].name} ${CLASSES[o.cls].name} ${lvl}) has been created for your guild. They wait at your base.`, true);
-    return null;
-  }
+
 }
+// What a scout or spy picks up shortly before a timeline event (vague, never the outcome).
+const SCOUT_WARN = {
+  hollin_raid: 'armoured riders are gathering near the border villages to the south-west.',
+  carne_raid: 'knights in Imperial colours are riding toward Carne Village.',
+  sunlight: 'robed casters with summoned angels are moving through the grassland near Carne.',
+  clementine: 'cloaked cultists are gathering in E-Rantel\'s cemetery at night.',
+  dance_of_death: 'the dead are stirring under E-Rantel\'s cemetery.',
+  goblins: 'goblin tribes are on the move at the forest\'s edge near Carne.',
+  hideout_massacre: 'mercenaries are holed up in a hillside cave in the east, and something hunts near there.',
+  vampire_hunt: 'adventurers whisper of a silver-haired girl seen near the eastern caves.',
+  lizard_first: 'an army of undead is gathering by the Great Lake.',
+  lizard_second: 'the undead by the Great Lake are massing again, with something huge among them.',
+  capital_riot: 'there is unrest brewing in the Royal Capital.',
+  ultimatum: 'the Empire is sending envoys and soldiers west; war is coming.',
+  muster: 'the Kingdom is mustering its levies toward the Katze Plains.',
+  massacre: 'both armies are marching on the Katze Plains.',
+};
 const PROPERTIES_PLACE = { er_forsale_a: 'erantel', er_forsale_b: 'erantel', carne_h7: 'carne' };
 export { SAVE_PREFIX };
 void uid; void ABILITIES; void CLASSES; void resolveEvent; void makeNeutral;

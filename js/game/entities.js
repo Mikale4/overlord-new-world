@@ -23,6 +23,11 @@ export function lookForChar(c) {
     cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
   };
 }
+// Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
+export function modelForChar(c) {
+  if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
+  return humanoid(lookForChar(c));
+}
 export function modelForNPC(n) {
   if (n.preset) return presetModel(n.preset, { seed: n.id, look: n.look });
   const L = n.look || {};
@@ -184,19 +189,21 @@ export class Entities {
   // ------------------------------------------------------------------ Companions
   syncCompanions() {
     const S = this.g.S, P = this.g.player.body.pos;
-    const want = new Set(S.party);
+    const along = Object.entries(S.made || {}).filter(([id, m]) => !m.gone && !m.pending && m.withYou !== false && (m.job === 'mount' || m.job === 'familiar') && S.companions[id]).map(([id]) => id);
+    const ids = [...S.party, ...along];
+    const want = new Set(ids);
     for (const [id, e] of this.comp) if (!want.has(id)) this.remove(e);
-    S.party.forEach((id, i) => {
+    ids.forEach((id, i) => {
       const c = S.companions[id];
       if (!c) return;
       let e = this.comp.get(id);
-      const look = JSON.stringify(lookForChar(c));
+      const look = JSON.stringify(lookForChar(c)) + (c.form || c.monster || '');
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
         const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;
         const x = P.x + Math.sin(a) * 2, z = P.z + Math.cos(a) * 2;
         const y = this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y;
-        e = this.makeEnt('comp', humanoid(lookForChar(c)), x, y, z, { compId: id, speed: 4.4, talkable: true, name: c.name, slot: i });
+        e = this.makeEnt('comp', modelForChar(c), x, y, z, { compId: id, speed: 4.4, talkable: !c.beast && !c.form, name: c.name, slot: i });
         e.lookKey = look;
         this.comp.set(id, e);
       }

@@ -10,7 +10,7 @@ import { ITEMS } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { STATUS_NAMES, cheb } from '../rpg/combat.js';
 import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
-import { lookForChar, modelForNPC, modelForMonster } from './entities.js';
+import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
 import { el, esc } from '../ui/dom.js';
 import { icon, abilityIcon } from '../ui/icons.js';
 
@@ -114,7 +114,7 @@ export class BattleView {
   }
   addModel(u) {
     let model;
-    if (u.kind === 'char') model = humanoid(lookForChar(u.ref));
+    if (u.kind === 'char') model = modelForChar(u.ref);
     else if (u.kind === 'npc') model = u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
     else model = u.npcRec ? modelForNPC(u.npcRec) : modelForMonster(u.mid);
     model.position.copy(this.wpos(u.x, u.z));

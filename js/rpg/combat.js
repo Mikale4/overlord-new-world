@@ -28,7 +28,7 @@ export function unitFromChar(c, side, o = {}) {
   const d = derived(c, o.ctx || {});
   return {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
-    hp: Math.max(1, Math.min(c.hp, d.maxHp)), maxHp: d.maxHp, mp: Math.min(c.mp, d.maxMp), maxMp: d.maxMp, sp: Math.min(c.sp, d.maxSp), maxSp: d.maxSp,
+    hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
     s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, heal: d.heal, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, regen: d.regen, drain: d.drain, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
     weaponKind: d.weapon.weapon?.vis, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman'],

@@ -572,6 +572,11 @@ export const PRESETS = {
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
   cultist: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, helm: 'cowl', weapon: 'dagger' },
   imperial: { race: 'human', armor: 'plate', armorCol: 0xc0a040, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x2a2a6a },
+  // bodies for NPCs the player creates
+  golem: { race: 'automaton', armor: 'plate', armorCol: 0x7a7468, skin: 0x8a8478, helm: 'greathelm', weapon: 'club', metal: 'iron', scale: 1.35 },
+  homunculus: { race: 'human', armor: 'robe', armorCol: 0x4a3a5a, skin: 0xc8d8b8, hair: 0x2a3a2a, scale: 0.62 },
+  imp: { race: 'demon', armor: 'cloth', shirt: 0x3a1a1a, pants: 0x2a1010, skin: 0xa83a2a, scale: 0.55 },
+  wisp: { race: 'angel', armor: 'robe', armorCol: 0xf0ecd8, skin: 0xf8f0d8, hair: 0xf0e0a0, scale: 0.55 },
 };
 export function presetModel(name, o = {}) {
   if (name === 'wolf' || name === 'dire_wolf' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse') return quadruped(name, o);

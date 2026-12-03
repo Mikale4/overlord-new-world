@@ -19,8 +19,9 @@ import { startingKit, RACE_KITS } from '../data/kits.js';
 import { lookForChar } from '../game/entities.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon } from './icons.js';
+import * as CR from '../rpg/creation.js';
 
-const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
+const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
@@ -652,6 +653,99 @@ export class UI {
       <p>Attitude: <b>${attitude(n)}</b> (affection ${n.aff}, trust ${n.trust}${n.fear ? `, fear ${n.fear}` : ''})</p>
       ${n.mem.length ? `<p class="muted">${n.mem.slice(-4).map((m) => esc(m.text)).join(' · ')}</p>` : ''}</div>`).join('') || '<p class="muted">You have not spoken to anyone yet.</p>'}`;
   }
+  // Your own people: everything you have made, their jobs, and the ways you can make more.
+  tab_followers(body) {
+    const g = this.g, S = g.S;
+    S.made ||= {};
+    if (this.mk) { this.makeForm(body); return; }
+    const cap = CR.capacity(S), w = g.creationWhere();
+    const mine = Object.entries(S.made).filter(([id, m]) => !m.gone && S.companions[id]);
+    const jobName = (j) => (j ? CR.NPC_TYPES[j].name : 'Waiting at home');
+    const cards = mine.map(([id, m]) => {
+      const c = S.companions[id], T = m.job && CR.NPC_TYPES[m.job];
+      const body = c.monster || c.form ? (c.form || c.monster).replace('_', ' ') : `${RACES[c.race].name} ${CH.buildLabel(c)}`;
+      const state = m.pending ? `<span class="warn">Ready ${fmtDate(m.pending)} ${fmtClock(m.pending)}</span>` : T ? `${esc(T.name)}${S.party.includes(id) ? ' · in your party' : T.where === 'with' ? (m.withYou !== false ? ' · with you' : ' · at home') : T.where === 'away' ? ' · out working' : ' · at home'}` : 'Waiting at home';
+      return `<div class="pcard mk"><div class="mk-ic">${icon(T?.icon || 'home')}</div><div class="mk-main"><b>${esc(c.name)}</b> <small>${esc(body)} · Lv ${CH.totalLevel(c)} · ${esc(CR.METHODS[m.method]?.name || '')}${m.upkeep ? ` · upkeep ${m.upkeep}c/day` : ''}${m.mpReserve ? ` · binds ${m.mpReserve} MP` : ''}</small>
+        <div class="muted">${state}</div>
+        ${m.pending ? '' : `<div class="row"><label class="inline">Job <select data-job="${id}"><option value="">Wait at home</option>${(m.types || []).map((t) => `<option value="${t}" ${m.job === t ? 'selected' : ''}>${esc(CR.NPC_TYPES[t].name)}</option>`).join('')}</select></label>
+        ${T?.where === 'with' ? `<button class="btn" data-along="${id}">${m.withYou !== false ? 'Leave at home' : 'Bring along'}</button>` : ''}
+        ${!c.beast && !c.form && !c.monster ? `<button class="btn" data-eqm="${id}">Equipment</button>` : ''}
+        <button class="btn danger" data-rel="${id}">Release</button></div>`}</div></div>`;
+    }).join('');
+    const methods = Object.entries(CR.METHODS).map(([id, M]) => {
+      const st = CR.status(S, id, w);
+      return `<div class="mcard ${st.ok ? 'open' : 'locked'}"><div class="mk-ic">${icon(M.icon)}</div><div class="mk-main"><b>${esc(M.name)}</b><small>${esc(M.by)}</small><p>${esc(M.desc)}</p>
+        <p class="muted">Makes: ${st.opts.types.map((t) => esc(CR.NPC_TYPES[t].name)).join(', ')}</p>
+        ${st.ok ? `<button class="btn primary" data-mk="${id}">${icon('spark')} Create…</button>` : `<ul class="reqs">${st.why.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>`}</div></div>`;
+    }).join('');
+    body.innerHTML = `<h3>Your people <small>${cap.used}/${cap.max} creations</small></h3>
+      <p class="muted">You can keep 1 creation, +1 per 5 levels, +2 with a home of your own and +3 as a guild leader. Guild members do not count. Workers live at your home and fill its storage chest each morning; merchants, couriers, scouts and spies work out in the world; mounts and familiars travel with you.</p>
+      ${cards || '<p class="muted">No one yet.</p>'}
+      <h3>Ways to create</h3><p class="muted">Each race and class has its own way, with its own price. Requirements you do not meet are listed.</p>
+      <div class="mgrid">${methods}</div>
+      <details class="types"><summary>What each kind of NPC does</summary>${Object.values(CR.NPC_TYPES).map((T) => `<p>${icon(T.icon)} <b>${esc(T.name)}</b> — ${esc(T.desc)}</p>`).join('')}</details>`;
+    body.querySelectorAll('[data-job]').forEach((sel) => sel.addEventListener('change', () => { const err = g.setJob(sel.dataset.job, sel.value || null); if (err) this.toast(err); this.renderTab(); }));
+    this.bind(body, '[data-along]', (d) => { const m = S.made[d.along]; m.withYou = m.withYou === false; g.entities.syncCompanions?.(); this.renderTab(); });
+    this.bind(body, '[data-eqm]', (d) => { this.sel = d.eqm; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
+    this.bind(body, '[data-rel]', (d) => { if (confirm(`Release ${S.companions[d.rel].name} for good?`)) { g.releaseMade(d.rel); this.renderTab(); } });
+    this.bind(body, '[data-mk]', (d) => { this.mk = d.mk; this.mkst = null; this.renderTab(); });
+  }
+  makeForm(body) {
+    const g = this.g, S = g.S, id = this.mk, M = CR.METHODS[id];
+    const w = g.creationWhere();
+    const opts = CR.status(S, id, w).opts;
+    const st = this.mkst ||= { name: '', sex: 'f', lvl: 1, type: opts.types[0], race: opts.races?.[0], body: opts.bodies?.[0], cls: 'fighter', personality: '', bio: '' };
+    if (!opts.types.includes(st.type)) st.type = opts.types[0];
+    st.lvl = Math.max(1, Math.min(st.lvl, opts.maxLevel));
+    const q = CR.quote(S, id, st, w);
+    const have = (it) => S.inv.find((x) => x.id === it)?.n || 0;
+    const price = [
+      q.coin ? `<li class="${S.coin >= q.coin ? 'ok' : 'no'}">${fmtCoins(q.coin)} <small>(you have ${fmtCoins(S.coin)})</small></li>` : '',
+      ...q.items.map(([it, n]) => `<li class="${have(it) >= n ? 'ok' : 'no'}">${n} × ${esc(ITEMS[it]?.name || it)} <small>(you have ${have(it)})</small></li>`),
+      q.mp ? `<li class="${S.player.mp >= q.mp ? 'ok' : 'no'}">${q.mp} MP</li>` : '',
+      q.mpReserve ? `<li>${q.mpReserve} of your maximum MP stays bound while it serves</li>` : '',
+      q.hpPct ? `<li>${Math.round(q.hpPct * 100)}% of your HP${q.injured ? `, wounded for ${q.injured} days` : ''}</li>` : '',
+      q.xp ? `<li class="${S.player.xp >= q.xp ? 'ok' : 'no'}">${q.xp} experience <small>(you have ${Math.floor(S.player.xp)} saved)</small></li>` : '',
+      q.karma ? `<li>Karma ${q.karma > 0 ? '+' : ''}${q.karma}</li>` : '',
+      q.budget ? `<li>${q.budget} guild level budget</li>` : '',
+      q.hours ? `<li>${q.hours} hours of work, now</li>` : '',
+      q.days ? `<li>Ready in ${q.days} days</li>` : '',
+      q.upkeep ? `<li>Upkeep ${q.upkeep} copper a day</li>` : '<li>No upkeep</li>',
+      q.chance != null ? `<li>Chance of success ${Math.round(q.chance * 100)}% (the price is paid either way)</li>` : '',
+    ].filter(Boolean).join('');
+    const chips = (name, list, label, cur) => `<div class="lookrow"><span>${label}</span>${list.map((v) => `<button class="sbtn ${cur === v ? 'on' : ''}" data-${name}="${v}">${esc(label === 'Race' ? RACES[v].name : label === 'Class' ? CLASSES[v].name : label === 'Body' ? v.replace('_', ' ') : CR.NPC_TYPES[v].name)}</button>`).join('')}</div>`;
+    body.innerHTML = `<div class="row"><button class="btn" data-backmk>${icon('back')} Back</button><h3 style="margin:0">${icon(M.icon)} ${esc(M.name)}</h3></div>
+      <p class="muted">${esc(M.desc)}</p>
+      ${chips('type', opts.types, 'Kind', st.type)}
+      <p class="muted">${esc(CR.NPC_TYPES[st.type].desc)}</p>
+      ${opts.bodies ? chips('body', opts.bodies, 'Body', st.body) : ''}
+      ${opts.races ? chips('race', opts.races, 'Race', st.race) : ''}
+      ${opts.classes ? chips('cls', opts.classes, 'Class', st.cls) : ''}
+      <div class="formgrid">
+        <label>Name <input id="mkn" maxlength="30" value="${esc(st.name)}" placeholder="Name them"></label>
+        <label>Sex <select id="mks"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
+        <label>Level (1–${opts.maxLevel}) <input id="mkl" type="number" min="1" max="${opts.maxLevel}" value="${st.lvl}"></label>
+        ${id === 'guild' || id === 'apprentice' ? `<label class="full">Personality <input id="mkp" maxlength="80" value="${esc(st.personality)}"></label>` : ''}
+      </div>
+      <div class="price"><h4>Price</h4><ul class="reqs">${price}</ul>${q.notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('')}
+      ${q.problems.length ? `<ul class="reqs">${q.problems.map((p) => `<li class="no">${esc(p)}</li>`).join('')}</ul>` : ''}</div>
+      <div class="row"><button class="btn primary" data-domk ${q.problems.length ? 'disabled' : ''}>${icon('check')} Create</button></div>`;
+    const read = () => { st.name = $('#mkn', body).value; st.sex = $('#mks', body).value; st.lvl = Math.round(+$('#mkl', body).value || 1); const p = $('#mkp', body); if (p) st.personality = p.value; };
+    $('#mkn', body).addEventListener('input', () => { st.name = $('#mkn', body).value; });
+    for (const sel of ['#mks', '#mkl', '#mkp']) $(sel, body)?.addEventListener('change', () => { read(); this.renderTab(); });
+    $('#mkn', body).addEventListener('change', () => { read(); this.renderTab(); });
+    for (const k of ['type', 'body', 'race', 'cls']) this.bind(body, `[data-${k}]`, (d) => { read(); st[k] = d[k]; this.renderTab(); });
+    this.bind(body, '[data-backmk]', () => { this.mk = null; this.renderTab(); });
+    this.bind(body, '[data-domk]', () => {
+      read();
+      const race = st.race || 'human', L = RACE_LOOK[race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
+      const res = g.createNPC(id, { ...st, look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
+      if (res.err) { this.toast(res.err); this.renderTab(); return; }
+      if (res.failed) { this.toast(res.msg, 5000); this.renderTab(); return; }
+      this.toast(`${st.name} has joined you.`);
+      this.mk = null; this.mkst = null; this.renderTab();
+    });
+  }
   tab_guild(body) {
     const g = this.g, S = g.S;
     if (!S.guild) {
@@ -669,7 +763,8 @@ export class UI {
     body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
       <p>Base: ${esc(this.g.world.plan.buildings[S.guild.base] ? (S.guild.base) : '?')} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
       <h4>Members</h4>${S.guild.members.map((id) => { const c = S.companions[id]; return c ? `<p>${esc(c.name)} — ${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}, karma ${c.karma}${S.party.includes(id) ? ' (with you)' : ''}${S.npcs[id]?.alive === false ? ' (dead)' : ''}</p>` : ''; }).join('') || '<p class="muted">No guild NPCs yet.</p>'}
-      <h4>Create a guild NPC</h4>
+      <div class="row"><button class="btn primary" data-gofollow>${icon('people')} Commission a member (any race, class and job)</button></div>
+      <h4>Quick commission</h4>
       <div class="formgrid">
         <label>Name <input id="gnn" maxlength="30" value="${esc(st.name)}"></label>
         <label>Race <select id="gnr">${RACE_ORDER.map((r) => `<option value="${r}" ${st.race === r ? 'selected' : ''}>${RACES[r].name}</option>`).join('')}</select></label>
@@ -687,9 +782,10 @@ export class UI {
     this.bind(body, '[data-mk]', () => {
       read();
       const L = RACE_LOOK[st.race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
-      const err = g.createGuildNPC({ ...st, look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
-      if (err) this.toast(err); else { this.gn = null; this.renderTab(); }
+      const res = g.createNPC('guild', { ...st, type: 'fighter', look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
+      if (res.err) this.toast(res.err); else { const c = S.companions[res.id]; if (c) { c.karma = st.karma; c.personality = st.personality; c.bio = st.bio; } this.gn = null; this.renderTab(); }
     });
+    this.bind(body, '[data-gofollow]', () => { this.menuTab = 'followers'; this.mk = 'guild'; this.mkst = null; this.renderTab(); this.markTab(); });
   }
   tab_system(body) {
     const g = this.g, S = g.S;

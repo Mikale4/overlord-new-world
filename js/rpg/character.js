@@ -148,7 +148,7 @@ export function derived(c, ctx = {}) {
   const unarmored = !bodyItem || bodyItem.wc === 'cloth';
 
   let maxHp = Math.round(((12 + A.con) + hpCls + mod(A.con) * L) * (1 + sum('hpPct') + P('hpPct')));
-  const maxMp = Math.round(mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp'));
+  const maxMp = Math.max(0, Math.round(mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp')) - (c.mpReserve || 0)); // mana bound into lasting summons
   const maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25 + (unarmored && P('unarmoredDef') ? Math.max(0, mod(A.wis)) + L * 0.3 : 0);
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');

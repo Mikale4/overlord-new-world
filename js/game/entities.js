@@ -84,7 +84,7 @@ export class Entities {
   }
   syncNPCs() {
     const S = this.g.S, P = this.g.player.body.pos;
-    const hour = hourOf(S.t), day = dayOf(S.t);
+    const hour = hourOf(S.t), day = dayOf(S.t), want = [];
     for (const n of Object.values(S.npcs)) {
       if (n.inParty) continue;
       const e = this.npc.get(n.id);
@@ -95,13 +95,7 @@ export class Entities {
       if (!e) {
         if (d > NPC_RADIUS) continue;
         if (!this.g.world.hasChunk(tg.x >> 5, tg.z >> 5)) continue;
-        const y = tg.y != null && !tg.loose ? tg.y : this.groundY(tg.x, tg.z, tg.y ?? heightAt(tg.x, tg.z) + 1);
-        if (y == null) continue;
-        const model = modelForNPC(n);
-        const ent = this.makeEnt('npc', model, tg.x + 0.5, y, tg.z + 0.5, { npcId: n.id, speed: n.role === 'child' ? 2.6 : 1.9 + (hashStr(n.id) % 5) * 0.1, talkable: !n.silent, name: n.name });
-        ent.tgt = tg; ent.arrived = true;
-        this.npc.set(n.id, ent);
-        this.settle(ent, tg);
+        want.push([d, n, tg]);
       } else {
         const ed = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
         if (ed > NPC_DROP && d > NPC_DROP) { this.remove(e); continue; }
@@ -110,6 +104,35 @@ export class Entities {
           e.needPath = true;
         }
       }
+    }
+    // the nearest first, a few at a time: a detailed person takes some milliseconds to build, so a city fills in
+    // over a second or two instead of stalling one frame
+    want.sort((a, b) => a[0] - b[0]);
+    const budget = this.spawnAll ? want.length : 4;
+    for (const [, n, tg] of want.slice(0, budget)) {
+      const y = tg.y != null && !tg.loose ? tg.y : this.groundY(tg.x, tg.z, tg.y ?? heightAt(tg.x, tg.z) + 1);
+      if (y == null) continue;
+      const model = modelForNPC(n);
+      const ent = this.makeEnt('npc', model, tg.x + 0.5, y, tg.z + 0.5, { npcId: n.id, speed: n.role === 'child' ? 2.6 : 1.9 + (hashStr(n.id) % 5) * 0.1, talkable: !n.silent, name: n.name });
+      ent.tgt = tg; ent.arrived = true;
+      this.npc.set(n.id, ent);
+      this.settle(ent, tg);
+    }
+    this.spawnAll = false;
+    if (want.length > budget) this.syncT = Math.min(this.syncT, 0.1);
+  }
+  // Swap every model for a freshly built one (after the "detailed people" setting changes).
+  rebuildModels() {
+    const S = this.g.S;
+    for (const e of this.list) {
+      let m = null;
+      if (e.kind === 'npc' && S?.npcs[e.npcId]) m = modelForNPC(S.npcs[e.npcId]);
+      else if (e.kind === 'comp' && S?.companions[e.compId]) m = modelForChar(S.companions[e.compId]);
+      else if (e.kind === 'monster' && e.mid) m = modelForMonster(e.mid);
+      if (!m) continue;
+      m.position.copy(e.model.position); m.rotation.copy(e.model.rotation);
+      this.scene.remove(e.model); disposeModel(e.model);
+      e.model = m; this.scene.add(m);
     }
   }
   // Snap into the pose for an activity at its destination.

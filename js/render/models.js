@@ -1,6 +1,7 @@
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import * as THREE from '../../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
+import { buildFolk, rigFolk, FOLK_S } from './folk.js';
 
 const S = 0.0625; // voxel size in metres
 const geoCache = new Map();
@@ -228,8 +229,41 @@ function weaponGrid(type, metal) {
   return g;
 }
 
+// Detailed people (folk.js, Trap Trick's 2.4 cm builder) or the classic blocky ones; a setting chooses.
+let DETAILED = true, folkFailed = false;
+export function setDetailedPeople(on) { DETAILED = on !== false; }
+export function detailedPeople() { return DETAILED; }
+// how a weapon is carried when not fighting (a turn of the fist about x): blades lowered, a spear upright
+const REST_TILT = { sword: 1.0, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45 };
+function folkHumanoid(sp) {
+  const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
+  const built = buildFolk(sp, L), d = built.data, sc = built.scale;
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const F = rigFolk(built, mat), J = F.joints;
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body); body.add(F.root); body.scale.setScalar(sc);
+  root.userData.rig = {
+    body, hips: F.frames.hips, torso: J.torso, head: J.head, armL: J.uArmL, armR: J.uArmR, legL: J.thighL, legR: J.thighR,
+    shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR,
+    legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
+    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin',
+  };
+  root.userData.weapon = sp.weapon || 'none';
+  root.userData.shield = !!sp.shield;
+  root.userData.mat = mat;
+  root.userData.height = d.r.top * sc;
+  if (J.cape) root.userData.cape = J.cape;
+  if (J.tail) root.userData.tail = J.tail;
+  if (J.wingL) root.userData.wings = [J.wingL, J.wingR];
+  addShadow(root, 0.4 * sc * (d.r.big ? 1.15 : 1));
+  return root;
+}
+
 // Build a humanoid. Returns a Group with userData.rig for animation.
 export function humanoid(sp) {
+  if (DETAILED) {
+    try { return folkHumanoid(sp); } catch (e) { if (!folkFailed) console.warn('A detailed model failed; that one is drawn the classic way.', sp, e); folkFailed = true; }
+  }
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
   const scale = (sp.scale || L.scale || 1) * (L.short ? 0.78 : 1);
   const legLen = L.short ? 9 : 12, torsoH = 11, torsoW = L.bulky || L.short ? 10 : L.slim ? 7 : 8;
@@ -410,7 +444,7 @@ export function animate(model, dt, state, speed = 1) {
   const lying = state === 'dead' || state === 'sleep';
   const tgtRot = lying ? -Math.PI / 2 : 0;
   R.body.rotation.x += (tgtRot - R.body.rotation.x) * Math.min(1, dt * (state === 'dead' ? 6 : 3));
-  R.body.position.y = lying ? 0.15 : 0;
+  R.body.position.y = lying ? (R.lieY ?? 0.15) : 0;
   if (R.kind === 'quad') {
     const sw = state === 'walk' || state === 'run' ? Math.sin(t * (state === 'run' ? 14 : 8)) * (state === 'run' ? 0.7 : 0.45) : 0;
     R.legs.forEach((l, i) => { l.rotation.x = (i === 0 || i === 3 ? sw : -sw); });
@@ -508,9 +542,49 @@ export function animate(model, dt, state, speed = 1) {
       default: break;
     }
   }
-  R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz; R.armR.rotation.z = arz;
+  // (detailed people are built facing the other way round in x: their weapon arm is at -x, so sideways turns flip)
+  const mx = R.mirror ? -1 : 1;
+  R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz * mx; R.armR.rotation.z = arz * mx;
   R.torso.rotation.x = state === 'hit' && !act ? -0.25 : tx;
-  R.torso.rotation.y = ty;
+  R.torso.rotation.y = ty * mx;
+  if (R.shinL) {
+    // knees and elbows: a knee folds as its leg swings through, elbows bend with the pace and the stance
+    let kl = 0.04, kr = 0.04, el = -0.12, er = -0.12;
+    if (state === 'sit') { kl = kr = 1.4; el = er = -0.5; }
+    else if (state === 'swim') { kl = 0.4 + Math.sin(t * 4) * 0.3; kr = 0.4 - Math.sin(t * 4) * 0.3; el = er = -0.3; }
+    else if (moving) {
+      const c = Math.cos(t * f), k = amp * (state === 'run' ? 1.6 : 1.15);
+      kl = 0.05 + Math.max(0, -c) * k; kr = 0.05 + Math.max(0, c) * k;
+      el = er = state === 'run' ? -1.1 : -0.3;
+    } else if (state === 'ready') {
+      kl = 0.32; kr = 0.4;
+      if (fists) { el = -1.2; er = -1.3; } else if (wpn === 'bow') { el = -0.1; er = -0.6; } else if (wpn === 'staff' || wpn === 'wand') { el = -0.6; er = -0.35; } else { el = u.shield ? -1.0 : -0.6; er = -0.45; }
+    } else if (state === 'idle') { el = er = -0.12 - Math.sin(t * 1.3) * 0.03; }
+    if (act) {
+      const p = act.t / act.dur, bend = (keys) => { for (let k = 1; k < keys.length; k++) if (p <= keys[k][0]) { const [p0, v0] = keys[k - 1], [p1, v1] = keys[k], q = (p - p0) / (p1 - p0 || 1); return v0 + (v1 - v0) * q * q * (3 - 2 * q); } return keys[keys.length - 1][1]; };
+      switch (act.type) {
+        case 'attack': case 'slash': er = bend([[0, -0.45], [0.38, -1.2], [0.55, -0.1], [1, -0.45]]); if (wpn === 'twin' || wpn === 'greatsword' || wpn === 'flamberge' || wpn === 'greataxe') el = er; kl = 0.3; kr = bend([[0, 0.4], [0.55, 0.7], [1, 0.4]]); break;
+        case 'thrust': er = bend([[0, -0.5], [0.35, -1.4], [0.5, -0.05], [0.7, -0.1], [1, -0.5]]); kl = bend([[0, 0.3], [0.5, 0.65], [1, 0.3]]); break;
+        case 'smash': el = er = bend([[0, -0.5], [0.42, -1.3], [0.58, -0.1], [1, -0.5]]); kl = kr = bend([[0, 0.3], [0.58, 0.8], [1, 0.3]]); break;
+        case 'punch': er = bend([[0, -1.3], [0.12, -1.6], [0.25, -0.05], [0.4, -1.3], [1, -1.3]]); el = bend([[0, -1.2], [0.55, -1.5], [0.68, -0.05], [0.82, -1.2], [1, -1.2]]); break;
+        case 'draw': el = -0.05; er = bend([[0, -0.4], [0.2, -0.8], [0.7, -2.0], [0.76, -0.8], [1, -0.4]]); break;
+        case 'shoot': el = -0.05; er = -0.5; break;
+        case 'cast': case 'channel': el = er = bend([[0, -0.4], [0.3, -0.15], [1, -0.4]]); break;
+        case 'raise': case 'cheer': case 'wave': el = er = -0.2; break;
+        case 'sweep': el = er = -0.25; break;
+        case 'block': el = bend([[0, -0.6], [0.2, -1.5], [0.8, -1.5], [1, -0.6]]); kl = kr = 0.5; break;
+        case 'dodge': kl = kr = bend([[0, 0.3], [0.3, 0.8], [1, 0.3]]); break;
+        case 'work': er = -0.6 - Math.abs(Math.sin(p * Math.PI * 4)) * 0.6; break;
+        default: break;
+      }
+    }
+    R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
+    if (R.rest) {
+      const calm = !act && state !== 'ready' && state !== 'hit', want = calm ? R.rest : 0, k = Math.min(1, dt * 8);
+      R.rHand.rotation.x += (want - R.rHand.rotation.x) * k;
+      if (R.twin) R.lHand.rotation.x = R.rHand.rotation.x;
+    }
+  }
   R.hips.position.y -= dip;
   R.body.rotation.z = lean;
   R.head.rotation.x = headX;

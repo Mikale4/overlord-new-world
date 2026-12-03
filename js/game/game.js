@@ -3,7 +3,7 @@
 import { startingKit } from '../data/kits.js';
 import { World } from '../world/world.js';
 import { Renderer, THREE } from '../render/renderer.js';
-import { humanoid, animate, playAction, disposeModel } from '../render/models.js';
+import { humanoid, animate, playAction, disposeModel, setDetailedPeople, detailedPeople } from '../render/models.js';
 import { Input } from './input.js';
 import { moveBody } from './physics.js';
 import { Entities, lookForChar } from './entities.js';
@@ -45,7 +45,7 @@ const CHEST_LOOT = {
   crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear'], n: [3, 6], coin: [1500, 4000] },
 };
 const SETTINGS_KEY = 'overlord_nw_settings';
-export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45 };
+export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45 };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
 const store = {
@@ -61,6 +61,7 @@ export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.settings = { ...DEFAULT_SETTINGS, ...(store.json(SETTINGS_KEY) || {}) };
+    setDetailedPeople(this.settings.detailed !== false);
     this.r = new Renderer(canvas, this.settings);
     this.input = new Input(canvas);
     this.mode = 'title';
@@ -149,7 +150,11 @@ export class Game {
     this.r.scene.add(this.preview);
   }
   clearPreview() { if (this.preview) { this.r.scene.remove(this.preview); disposeModel(this.preview); this.preview = null; } }
-  applySettings() { this.r.settings = this.settings; this.r.setPixelRatio(this.settings.pixelRatio); this.r.applyLook(); this.sound?.set(this.settings); }
+  applySettings() {
+    this.r.settings = this.settings; this.r.setPixelRatio(this.settings.pixelRatio); this.r.applyLook(); this.sound?.set(this.settings);
+    const det = this.settings.detailed !== false;
+    if (det !== detailedPeople()) { setDetailedPeople(det); if (this.S && this.player.model) { this.entities.rebuildModels(); this.refreshPlayerModel(); } }
+  }
   toTitle() {
     this.entities.clear();
     this.scenes.clearActors(); this.scenes.active = null;

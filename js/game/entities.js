@@ -11,6 +11,7 @@ import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
 import { isOpaque } from '../data/blocks.js';
+import { bedLie } from '../world/props.js';
 import { senseRate, RUN } from '../sim/senses.js';
 // how long a quiet crime (lifting a purse, opening someone's chest) leaves you in view, in seconds
 const CRIME_SECONDS = 8;
@@ -165,12 +166,31 @@ export class Entities {
   }
   // Snap into the pose for an activity at its destination.
   settle(e, tg) {
-    e.arrived = true; e.lying = false; e.state = 'idle';
+    e.arrived = true; e.lying = false; e.state = 'idle'; e.bedKey = null;
     if (tg.act === 'sleep') {
       const n = this.g.S.npcs[e.npcId];
       const home = n?.home && this.g.world.plan.buildings[n.home];
       const bed = home?.beds?.[Math.min(n.bed || 0, home.beds.length - 1)]?.bed;
-      if (bed) { e.body.pos.x = bed.x + 0.5; e.body.pos.z = bed.z + 0.5; e.body.pos.y = bed.y + 0.6; e.lying = true; }
+      if (bed) {
+        // along the bed, head on the pillow: a sleeper lies on their back, feet at the model's origin and head
+        // toward its -z (render/models.js), so the feet go just inside the foot end and the yaw points the head
+        // at the headboard
+        const w = this.g.world, lie = bedLie(bed.x, bed.y, bed.z, (x, y, z) => w.getBlock(x, y, z), isOpaque);
+        e.body.pos.x = bed.x + 0.5; e.body.pos.z = bed.z + 0.5; e.body.pos.y = bed.y + 0.6; e.lying = true;
+        if (lie) {
+          const hx = lie.head[0] - lie.foot[0], hz = lie.head[1] - lie.foot[1];
+          e.body.pos.x = lie.foot[0] + 0.5 - hx * 0.38; e.body.pos.z = lie.foot[1] + 0.5 - hz * 0.38;
+          e.yaw = Math.atan2(-hx, -hz);
+          // two to a bed (a couple with one bed): side by side, not one inside the other
+          e.bedKey = bed.x + ',' + bed.y + ',' + bed.z;
+          const other = this.list.find((o) => o !== e && o.lying && o.bedKey === e.bedKey);
+          if (other) {
+            const sx = hz * 0.22, sz = -hx * 0.22;
+            e.body.pos.x += sx; e.body.pos.z += sz;
+            other.body.pos.x = e.body.pos.x - 2 * sx; other.body.pos.z = e.body.pos.z - 2 * sz;
+          }
+        }
+      }
       e.state = 'sleep';
     } else if (tg.act === 'tavern' || tg.act === 'social') e.state = Math.random() < 0.5 ? 'sit' : 'idle';
     else if (tg.act === 'pray') e.state = 'idle';
@@ -178,7 +198,7 @@ export class Entities {
   updateNPC(e, dt, P) {
     const tg = e.tgt;
     if (!tg) return;
-    if (e.talking) { e.state = 'idle'; this.face(e, P.x, P.z, dt); return; }
+    if (e.talking) { if (!e.lying) { e.state = 'idle'; this.face(e, P.x, P.z, dt); } return; } // a sleeper stays lying in bed
     if (e.flee) { this.fleeFrom(e, dt, P); return; }
     if (!e.arrived) {
       if (e.needPath && this.pathBudget > 0) {

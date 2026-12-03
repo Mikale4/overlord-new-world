@@ -539,6 +539,19 @@ for (const id in DEFS) { PROP[id] = 1; PROP_SHADOW[id] = DEFS[id].shadow ? 1 : 0
 
 // ------------------------------------------------------------------------------------------ choosing the shape
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // r: the way the front faces (+z, +x, -z, -x)
+// Which way a two-block bed lies, by the same rule propShape draws it with: the half with a wall past its end
+// (or else the one nearer the origin) is the head. at(x, y, z) reads world blocks. Returns the head and foot
+// blocks [x, z], or null for a bed of one block.
+export function bedLie(x, y, z, at, opaque) {
+  const id = at(x, y, z);
+  for (const [dx, dz] of DIRS) {
+    if (at(x + dx, y, z + dz) !== id) continue;
+    const wallMine = opaque(at(x - dx, y, z - dz)), wallTheirs = opaque(at(x + 2 * dx, y, z + 2 * dz));
+    const head = wallMine !== wallTheirs ? wallMine : dx + dz > 0;
+    return head ? { head: [x, z], foot: [x + dx, z + dz] } : { head: [x + dx, z + dz], foot: [x, z] };
+  }
+  return null;
+}
 // at(dx, dy, dz) → the block id next door. Returns the cache key and the build context.
 export function propShape(id, at, hash, opaque) {
   const D = DEFS[id];

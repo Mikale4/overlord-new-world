@@ -194,6 +194,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   becomes a protective ward…),
   shown in character creation, on the sheet and in battle. Enemies use the same rules. Losing to monsters kills you
   (load a save); losing to people usually means being robbed and left alive.
+- **Starting a fight.** Monster groups chase you once they notice you, and a fight starts when they reach you.
+  Noticing takes a moment: about 2.5 seconds at the edge of their senses, under half a second up close, and half as
+  fast while you walk. Stealth (thieves, assassins, ninjas, goblins and other sneaky races) shortens how far they
+  sense and slows them further. Walking into a group or pressing Attack (✋ / E) also starts the fight. If they hadn't
+  noticed you, they're caught unaware and your whole side acts before any of them. A group you just fled can't be
+  restarted by bumping into it for 3 seconds, and it is never caught unaware.
 - **Auto-battle and the enemies think the same way.** Each option (move, act, target) is valued in hit points:
   expected damage using the real attack rules, kills, statuses priced by what they stop the target doing, heals by
   how urgent they are, minus resource cost and the danger of the cell it ends on. Units also play their class.

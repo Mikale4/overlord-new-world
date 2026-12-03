@@ -372,6 +372,8 @@ export class Entities {
   }
   dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
 
+  // A group that has not noticed you and has not just fought you: walking into it, or choosing Attack, is a surprise.
+  unaware(pack) { return pack.state === 'wander' && pack.cool <= 0; }
   updatePack(pack, dt, P) {
     const lead = pack.ents[0];
     if (!lead) return;
@@ -382,8 +384,24 @@ export class Entities {
     const hostile = pack.hostile !== false;
     const aggro = (pack.aggro || (night ? 10 : 13)) * (this.g.stealthMul?.() || 1);
     if (!pack.loc && d > PACK_DROP) { this.removePack(pack); return; }
-    if (hostile && pack.cool <= 0 && d < aggro && Math.abs(lp.y - P.y) < 6 && this.g.mode === 'explore' && !this.g.safeTime) pack.state = 'chase';
+    // Noticing you takes a moment: about two and a half seconds at the edge of their senses, under half a second
+    // up close, and half as fast while you walk rather than run. Stealth (thieves, goblins...) shrinks how far
+    // those senses reach and slows them too, so a quiet character can reach a group before it reacts; most
+    // others are seen coming.
+    const sm = (this.g.stealthMul?.() || 1) * (this.pSpeed < 3.5 ? 0.5 : 1);
+    const near = hostile && pack.cool <= 0 && d < aggro && Math.abs(lp.y - P.y) < 6 && this.g.mode === 'explore' && !this.g.safeTime;
+    if (pack.state !== 'chase') {
+      pack.notice = near ? (pack.notice || 0) + dt * sm / (0.4 + 2.2 * d / aggro) : Math.max(0, (pack.notice || 0) - dt * 0.5);
+      if (pack.notice >= 1) { pack.state = 'chase'; pack.notice = 0; }
+    }
     if (pack.state === 'chase' && (d > aggro * 2.2 || pack.cool > 0)) pack.state = 'return';
+    // Walking into them starts the fight too. If they had not noticed you, you caught them unaware and your side
+    // moves first. (Not in the first 3 seconds after you fled them, or fleeing could never work.)
+    if (hostile && pack.cool <= 9 && pack.state !== 'chase' && this.g.mode === 'explore' &&
+      pack.ents.some((e) => Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z) < 1.2 && Math.abs(P.y - e.body.pos.y) < 2.5)) {
+      this.g.engagePack(pack, { surprise: this.unaware(pack) });
+      return;
+    }
     pack.ents.forEach((e, i) => {
       const p = e.body.pos;
       let tx, tz, sp;
@@ -430,6 +448,10 @@ export class Entities {
       else if (e.kind === 'comp') this.updateCompanion(e, dt, P);
       else if (e.kind === 'scene' && e.update) e.update(e, dt);
     }
+    // how fast the player is really moving (walking is quieter than running), smoothed over a few frames
+    const ps = this.prevP ? Math.hypot(P.x - this.prevP.x, P.z - this.prevP.z) / Math.max(dt, 1e-3) : 0;
+    this.prevP = { x: P.x, z: P.z };
+    this.pSpeed = (this.pSpeed || 0) * 0.8 + Math.min(ps, 20) * 0.2;
     for (const pack of [...this.packs]) this.updatePack(pack, dt, P);
     if (this.g.mode === 'battle') return; // a pack caught the player just now: startBattle has hidden who fights
     for (const e of this.list) {

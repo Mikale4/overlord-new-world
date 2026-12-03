@@ -97,7 +97,7 @@ export class Game {
   update(dt) {
     this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
-    else if (this.mode === 'battle') { this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
+    else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') this.updateExplore(dt);
     this.r.update(dt, performance.now() / 1000, this.r.camera.position);
     this.r.render();
@@ -658,9 +658,17 @@ export class Game {
   journal(text, important = false) { this.S.journal.push({ t: this.S.t, text, important }); if (this.S.journal.length > 300) this.S.journal.shift(); if (important) this.ui?.toast(text.length > 120 ? text.slice(0, 117) + '…' : text, 6000); }
 
   // ------------------------------------------------------------------ battles
+  // While a battle runs, the battle's models are the only ones of the people in it. Re-hidden every frame, so
+  // nothing that rebuilds or re-shows a world model (a setting, a model swap, a battle started mid-frame) can
+  // put a second copy of anyone on the field.
+  keepWorldHidden() {
+    if (this.player.model) this.player.model.visible = false;
+    for (const e of this.hidden || []) if (e.model) e.model.visible = false;
+  }
   levelOf(c) { return c ? CH.totalLevel(c) : 0; }
   partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter((c) => c && !c.waitAt && !c.caravan)]; }
-  engagePack(pack) {
+  // surprise: the player reached them before they noticed (walked into them, or chose Attack, while they wandered)
+  engagePack(pack, { surprise = false } = {}) {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
     const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
     const boss = pack.members.some(([m]) => MONSTERS[m].tags.includes('boss'));
@@ -668,7 +676,8 @@ export class Game {
     const enemies = pack.members.map(([mid, lvl], i) => { const u = unitFromMonster(mid, 'enemy', { lvl }); if (pack.ents[i]) u.ent = pack.ents[i]; return u; });
     this.startBattle({
       enemies, from: lead ? { x: lead.x, z: lead.z } : null,
-      title: L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`,
+      title: (L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
+      surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke'),
       onEnd: (res) => {
         if (res.state === 'victory') {
@@ -718,7 +727,7 @@ export class Game {
     if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir } });
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null });
     this.battleCut = indoors;
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
     if (CR.withYou(S, 'familiar')) {
@@ -853,7 +862,10 @@ export class Game {
     const P = this.player, pos = P.body.pos;
     const e = this.entities.nearestTalkable(pos, P.yaw);
     if (e) {
-      if (e.kind === 'monster') return null;
+      if (e.kind === 'monster') { // a monster group in reach: you can start the fight (by surprise, if they have not seen you)
+        const pack = this.entities.packs.find((p) => p.id === e.packId);
+        return pack ? { label: `Attack ${e.name}${pack.members.length > 1 ? ' and others' : ''}${this.entities.unaware(pack) ? ' (unaware)' : ''}`, ent: e, pack } : null;
+      }
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       const n = this.S.npcs[e.npcId];
       if (!n) return null;
@@ -892,6 +904,7 @@ export class Game {
   interact() {
     const t = this.lookTarget();
     if (!t) return;
+    if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
       const n = this.S.npcs[t.ent.npcId];

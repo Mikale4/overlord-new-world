@@ -102,10 +102,16 @@ export class Battle {
     for (const u of o.neutrals || []) this.add(u);
     this.place(o.placement);
     this.cur = null;
+    this.surprise = o.surprise || null; // the side that caught the other unaware: it takes the first turns
     this.opening();
   }
-  // Effects of the starting positions: rain and water soak, ambushers begin hidden.
+  // Effects of the starting positions: rain and water soak, ambushers begin hidden, and a side that struck
+  // before the other knew it was there gets a full round before anyone on the other side moves.
   opening() {
+    if (this.surprise) {
+      for (const u of this.units) u.ct = u.side === this.surprise ? 100 + this.speedOf(u) / 100 : 0; // one free round, fastest first
+      for (const u of this.units) if (u.side === this.surprise) this.emit({ type: 'callout', uid: u.uid, label: 'Surprise!' });
+    }
     for (const u of this.units) {
       if ((this.rain || this.grid.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
       if (u.traits.has('ambush') && !this.units.some((v) => v.alive && this.hostile(u, v) && cheb(u.x, u.z, v.x, v.z) <= 2)) {

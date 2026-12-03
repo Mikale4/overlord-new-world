@@ -178,3 +178,61 @@ test('soldiering: enlist, pay, missions, promotion and desertion', () => {
   K.flags['erantel.sorcerer'] = 1;
   assert.ok(CAR.enlistCheck(K, 'kingdom', {}).problems.some((p) => /Sorcerer King/.test(p)));
 });
+
+test('riding with a wagon: road routes, robbers placed on the way, selling in person, and the ways home', () => {
+  // roads join E-Rantel, the waystation, Carne and Hollin; Carne's two roads meet across the village
+  const r = CAR.roadRoute('erantel', 'hollin');
+  assert.deepEqual(r[0], CAR.STOPS.erantel); assert.deepEqual(r[r.length - 1], CAR.STOPS.hollin);
+  assert.ok(Math.abs(CAR.routeLength(r) - 480) < 5, CAR.routeLength(r));
+  assert.equal(CAR.roadRoute('erantel', 'greenclaw'), null, 'no road to Green Claw');
+  assert.ok(!CAR.canRide('erantel', 'arwintar'));
+  const S = state(5);
+  CAR.buyLicence(S, CAR.licenceCheck(S, {}), S.t); CAR.buyWagon(S, 'erantel', S.t);
+  const w = CAR.biz(S).wagons[0];
+  invAdd(S.inv, 'wolf_pelt', 40); CAR.loadWagon(S, w, 'wolf_pelt', 40);
+  assert.ok(CAR.caravanPlan(S, w, 'arwintar', { guards: 2, ride: true }, S.t).problems.some((p) => /no road there to ride/.test(p)));
+  const alone = CAR.caravanPlan(S, w, 'carne', { guards: 0 }, S.t), plan = CAR.caravanPlan(S, w, 'carne', { guards: 0, ride: true }, S.t);
+  assert.ok(plan.risk < alone.risk, 'you are counted among its defenders');
+  assert.deepEqual(plan.problems, []);
+  assert.equal(CAR.sendCaravan(S, w, plan, S.t, seq(0.0, 0.5)), null);
+  const L = w.trip.ride;
+  assert.ok(L.dir === 'out' && L.s === 0 && Math.abs(L.len - 309) < 3);
+  assert.ok(L.ambushAt > L.len * 0.3 && L.ambushAt < L.len * 0.75, 'robbers wait a third to three quarters of the way');
+  // the wagon you ride with is not moved by the daily tick
+  assert.equal(CAR.caravanTick(S, S.t + 30 * DAY, seq(0.0)).length, 0);
+  assert.ok(w.trip.ride);
+  // robbed on the way: a share of the goods
+  const log = [];
+  CAR.robWagon(S, w, 0.35, log);
+  assert.equal(w.cargo[0].n, 26); assert.ok(L.robbed && /looted/.test(log[0]));
+  // pulls in: sold in person, a tenth over what the wagon gets alone, paid at once
+  const c0 = S.coin, each = CAR.sellAt(S, 'carne', 'wolf_pelt', true);
+  assert.ok(each > CAR.sellAt(S, 'carne', 'wolf_pelt', false));
+  const res = CAR.rideArrive(S, w, []);
+  assert.ok(res.got > 0 && S.coin === c0 + res.got && w.cargo.every((c) => c.id !== 'wolf_pelt'));
+  // ride back, then home
+  CAR.rideBack(S, w, seq(0.99));
+  assert.ok(w.trip.stage === 'back' && w.trip.ride.dir === 'back' && w.trip.ride.ambushAt == null);
+  assert.ok(CAR.rideArrive(S, w, []).home && w.at === 'erantel' && !w.trip);
+  // or leave it halfway: it goes on alone, due in proportion to the road left
+  CAR.loadWagon(S, w, 'wolf_pelt', 0);
+  const p2 = CAR.caravanPlan(S, w, 'hollin', { guards: 1, ride: true }, S.t);
+  CAR.sendCaravan(S, w, p2, S.t, seq(0.99));
+  w.trip.ride.s = w.trip.ride.len / 2;
+  CAR.sendOn(S, w, S.t);
+  assert.ok(!w.trip.ride && Math.abs(w.trip.arrive - (S.t + p2.days * 0.5 * DAY)) < 1 && w.trip.back > w.trip.arrive);
+  CAR.caravanTick(S, w.trip.back + 1, seq(0.99));
+  assert.ok(!w.trip && w.at === 'erantel', 'and comes home on its own');
+  // sold at the far end but left waiting there: sending it off brings it home, without trading a second time
+  CAR.loadWagon(S, w, 'wolf_pelt', 0);
+  invAdd(S.inv, 'wolf_pelt', 10); CAR.loadWagon(S, w, 'wolf_pelt', 10);
+  CAR.sendCaravan(S, w, CAR.caravanPlan(S, w, 'carne', { guards: 0, ride: true, budget: 0 }, S.t), S.t, seq(0.99));
+  w.trip.ride.s = w.trip.ride.len;
+  const c1 = S.coin, sale = CAR.rideArrive(S, w, []);
+  assert.ok(w.trip.ride.sold && sale.sale > 0 && sale.left === 0 && S.coin === c1 + sale.sale);
+  CAR.sendOn(S, w, S.t);
+  assert.ok(!w.trip.ride && w.trip.stage === 'back' && !w.trip.purse);
+  const c2 = S.coin;
+  CAR.caravanTick(S, w.trip.back + 1, seq(0.99));
+  assert.ok(!w.trip && w.at === 'erantel' && S.coin === c2, 'home, and not paid twice');
+});

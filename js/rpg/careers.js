@@ -4,10 +4,12 @@ import { ITEMS } from '../data/items.js';
 import { REGIONS, LOCAL_GOODS, TOWN_NAMES } from '../data/regions.js';
 import { categoryOf, priceFactor, travelDays, tradeImpact } from '../sim/society.js';
 import * as CH from './character.js';
+import { ROADS } from '../world/geo.js';
+import { fmtCoins } from '../core/math.js';
 
 export const DAY = 86400;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const fmt = (c) => `${Math.round(c)}c`;
+const fmt = (c) => fmtCoins(Math.round(c));
 const day = (t) => Math.floor(t / DAY);
 
 // The cession of E-Rantel (a timeline event) changes who grants titles and who hires soldiers here.
@@ -326,21 +328,25 @@ export function caravanPlan(S, w, dest, o = {}, now = S.t) {
   if (!r) return { problems: ['There is no road there from here.'] };
   if (!r.open) problems.push(r.why);
   if (w.trip) problems.push('That wagon is already on the road.');
-  const guards = o.guards || 0, escorts = (o.escorts || []).filter((id) => S.companions[id]);
+  const guards = o.guards || 0, escorts = o.ride ? [] : (o.escorts || []).filter((id) => S.companions[id]);
   const wages = Math.round(guards * GUARD_WAGE * r.days * 2);
   const budget = Math.max(0, Math.round(o.budget || 0));
   if (S.coin < wages + budget) problems.push(`You need ${fmt(wages + budget)} (guards' wages${budget ? ' and the buying money' : ''}).`);
   if (REGIONS[dest]?.humansOnly && escorts.some((id) => S.companions[id].race !== 'human')) problems.push('The Theocracy turns back anyone who is not human.');
   const value = w.cargo.reduce((a, c) => a + sellAt(S, dest, c.id) * c.n, 0);
-  const strength = guards * 8 + escorts.reduce((a, id) => a + CH.totalLevel(S.companions[id]) * 2, 0);
+  // riding along, you and the companions with you are its escorts
+  const riders = o.ride ? [S.player, ...S.party.map((id) => S.companions[id]).filter((c) => c && !c.waitAt && !c.caravan)] : escorts.map((id) => S.companions[id]);
+  const strength = guards * 8 + riders.reduce((a, c) => a + CH.totalLevel(c) * 2, 0);
   const threat = 12 + r.danger * 60 + value / 400;
   const risk = clamp(r.danger * (1.4 - Math.min(1.2, strength / threat)), 0.01, 0.9);
-  return { dest, name: r.name, days: r.days, danger: r.danger, wages, budget, guards, escorts, value, risk, problems, off: r.off };
+  if (o.ride && !canRide(w.at, dest)) problems.push('There is no road there to ride along: only E-Rantel, the waystation, Carne and Hollin are joined by roads.');
+  return { dest, name: r.name, days: r.days, danger: r.danger, wages, budget, guards, escorts, value, risk, problems, off: r.off, ride: !!o.ride };
 }
-export function sendCaravan(S, w, plan, now) {
+export function sendCaravan(S, w, plan, now, rng = Math.random) {
   if (plan.problems.length) return plan.problems[0];
   S.coin -= plan.wages + plan.budget;
-  w.trip = { from: w.at, to: plan.dest, depart: now, arrive: now + plan.days * DAY, back: now + plan.days * 2 * DAY, guards: plan.guards, escorts: plan.escorts, budget: plan.budget, risk: plan.risk, stage: 'out' };
+  w.trip = { from: w.at, to: plan.dest, depart: now, arrive: now + plan.days * DAY, back: now + plan.days * 2 * DAY, days: plan.days, guards: plan.guards, escorts: plan.escorts, budget: plan.budget, risk: plan.risk, stage: 'out' };
+  if (plan.ride) w.trip.ride = rideLeg('out', w.at, plan.dest, plan.risk, rng);
   for (const id of plan.escorts) { const c = S.companions[id]; if (c) { c.caravan = w.id; c.waitAt = null; } }
   return null;
 }
@@ -381,14 +387,14 @@ export function tradeAtDest(S, w, dest, inPerson, log) {
   }
   if (w.trip) w.trip.budget = 0;
   if (sold) log.push(`${w.name} sold ${sold} goods at ${placeName(dest)} for ${fmt(got)} after ${REGIONS[dest] ? 'tolls' : 'guild tax'} (${fmt(tax)}).${bought ? ` Bought ${bought} goods to bring back.` : ''}`);
-  return { got: got + budget, bought };
+  return { got: got + budget, sale: got, left: budget, bought };
 }
 // Wagons on the road arrive, trade and come home. Money is paid to you when the wagon returns.
 export function caravanTick(S, now, rng) {
   const log = [];
   for (const w of biz(S).wagons) {
     const T = w.trip;
-    if (!T) continue;
+    if (!T || T.ride) continue; // a wagon you ride with moves on the map (game/convoy.js)
     if (T.stage === 'out' && now >= T.arrive) {
       if (rng() < T.risk) ambush(S, w, rng, log);
       const r = tradeAtDest(S, w, T.to, false, log);
@@ -405,6 +411,75 @@ export function caravanTick(S, now, rng) {
     }
   }
   return log;
+}
+
+// ---------------------------------------------------------------------------- riding with a wagon
+// A wagon sent to another town on this map can take you along (game/convoy.js moves it): it keeps to the roads,
+// robbers may wait on the way with the same odds as for a wagon alone (you and your companions counted among its
+// defenders), and at the far end you sell in person and are paid at once.
+// Where each town's road begins: the towns on this map a road joins.
+export const STOPS = { erantel: [745, 600], waystation: [602, 572], carne: [470, 476], hollin: [330, 444] };
+const LINKS = [[[470, 450], [470, 476]]]; // Carne's two roads meet across the village
+export const canRide = (a, b) => a !== b && !!STOPS[a] && !!STOPS[b];
+// The shortest way between two towns along the roads, as points [x, z].
+export function roadRoute(from, to) {
+  if (!canRide(from, to)) return null;
+  const k = (p) => p[0] + ',' + p[1], adj = new Map(), pt = new Map();
+  const edge = (a, b) => { for (const [p, q] of [[a, b], [b, a]]) { pt.set(k(p), p); if (!adj.has(k(p))) adj.set(k(p), []); adj.get(k(p)).push([k(q), Math.hypot(q[0] - p[0], q[1] - p[1])]); } };
+  for (const r of ROADS) for (let i = 0; i + 1 < r.pts.length; i++) edge(r.pts[i], r.pts[i + 1]);
+  for (const [a, b] of LINKS) edge(a, b);
+  const src = k(STOPS[from]), dst = k(STOPS[to]), dist = new Map([[src, 0]]), prev = new Map(), open = new Set([src]);
+  while (open.size) {
+    let u = null; for (const n of open) if (u == null || dist.get(n) < dist.get(u)) u = n;
+    open.delete(u);
+    if (u === dst) break;
+    for (const [v, w] of adj.get(u) || []) { const d = dist.get(u) + w; if (d < (dist.get(v) ?? Infinity)) { dist.set(v, d); prev.set(v, u); open.add(v); } }
+  }
+  if (!dist.has(dst)) return null;
+  const out = []; for (let n = dst; n; n = prev.get(n)) out.unshift(pt.get(n));
+  return out;
+}
+export const routeLength = (pts) => pts.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+// One leg of a ride: how far along the road (s, in paces) and where robbers wait, if they do (a third to four
+// fifths of the way). The way back is a little safer, as for a wagon alone.
+export function rideLeg(dir, from, to, risk, rng = Math.random) {
+  const len = routeLength(roadRoute(from, to));
+  return { dir, s: 0, len, ambushAt: rng() < (dir === 'back' ? risk * 0.7 : risk) ? len * (0.3 + rng() * 0.45) : null, robbed: false };
+}
+// The robbers got at the wagon (you fled, or fell): they take frac of the goods, and of the buying money if it
+// has not been spent yet.
+export function robWagon(S, w, frac, log) {
+  const T = w.trip;
+  for (const c of w.cargo) c.n = Math.floor(c.n * (1 - frac));
+  w.cargo = w.cargo.filter((c) => c.n > 0);
+  if (T && T.ride?.dir === 'out') T.budget = Math.floor(T.budget * (1 - frac));
+  if (T?.ride) T.ride.robbed = true;
+  log.push(`The robbers looted ${w.name}: about ${Math.round(frac * 100)}% of the goods are gone.`);
+}
+// The wagon you rode with pulls in. Out: you sell the cargo yourself (a tenth more than it gets alone), spend the
+// buying money, and are paid at once; then rideBack, sendHome or keepAt. Back home: it is unloaded where it stands.
+export function rideArrive(S, w, log) {
+  const T = w.trip;
+  if (T.ride.dir === 'out') {
+    const r = tradeAtDest(S, w, T.to, true, log);
+    S.coin += r.got;
+    T.purse = 0; T.ride.sold = true; // it waits there for your word (game/convoy.js decide)
+    return { got: r.got, sale: r.sale, left: r.left };
+  }
+  log.push(`${w.name} is back at ${placeName(T.from)}${w.cargo.length ? ` with ${cargoCount(w)} goods aboard` : ''}.`);
+  w.at = T.from; w.trip = null;
+  return { home: true };
+}
+export function rideBack(S, w, rng = Math.random) { const T = w.trip; T.stage = 'back'; T.ride = rideLeg('back', T.to, T.from, T.risk, rng); }
+export function sendHome(S, w, now) { const T = w.trip; T.ride = null; T.stage = 'back'; T.purse = 0; T.back = now + (T.days || 1) * DAY; }
+export function keepAt(S, w) { w.at = w.trip.to; w.trip = null; }
+// You leave a wagon you were riding with to go on alone, from wherever it stands on the road.
+export function sendOn(S, w, now) {
+  const T = w.trip, R = T.ride, left = Math.max(0.1, 1 - R.s / Math.max(1, R.len)), days = T.days || 1;
+  if (R.sold) { sendHome(S, w, now); return; } // already traded at the far end: it only has to come home
+  T.ride = null;
+  if (R.dir === 'out') { T.arrive = now + days * left * DAY; T.back = T.arrive + days * DAY; }
+  else { T.stage = 'back'; T.purse = 0; T.back = now + days * left * DAY; }
 }
 
 // ============================================================================ military service

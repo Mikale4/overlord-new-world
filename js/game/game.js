@@ -30,6 +30,7 @@ import * as CR from '../rpg/creation.js';
 import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
+import { Convoy } from './convoy.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
@@ -168,6 +169,7 @@ export class Game {
   }
   toTitle() {
     this.entities.clear();
+    this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     this.scenes.clearActors(); this.scenes.active = null;
     if (this.player.model) { this.r.scene.remove(this.player.model); disposeModel(this.player.model); this.player.model = null; }
     this.S = null;
@@ -212,6 +214,7 @@ export class Game {
     const S = this.S;
     this.city = null;
     this.entities.clear();
+    this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     Object.assign(S.flags, OWN.ownedFlags(S));
     this.world = new World(S.flags);
     this.intKey = null;
@@ -293,9 +296,10 @@ export class Game {
       this.camera.pitch = clamp(this.camera.pitch + inp.look.dy * 0.004 * this.settings.sens * (this.settings.invertY ? -1 : 1), -0.6, 1.35);
       this.camera.dist = clamp(this.camera.dist + inp.zoom * 0.6, 1.5, 14);
     }
-    // Movement
+    // Movement (none while you ride on your wagon: jump to climb down)
     let wish = { x: 0, z: 0 };
-    const ax = free ? inp.axis() : { x: 0, y: 0, mag: 0 };
+    const aboard = this.aboard;
+    const ax = free && !aboard ? inp.axis() : { x: 0, y: 0, mag: 0 };
     const running = !inp.keys.has('Shift') && !this.walkMode; // hold Shift, or toggle walking (Z, or the footprints button)
     if (ax.mag > 0.05) {
       const yaw = this.camera.yaw;
@@ -308,15 +312,17 @@ export class Game {
     const fly = this.flyTime > 0;
     if (fly) this.flyTime -= dt;
     const wasGround = P.body.onGround;
-    moveBody(this.world, P.body, wish, dt, { jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
+    if (aboard && jump) aboard.alight();
+    if (!aboard) moveBody(this.world, P.body, wish, dt, { jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
     const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
-    P.state = P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
+    P.state = aboard ? 'sit' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
     if (this.sound?.ctx) this.footsteps(dt, spd, jump && wasGround && !fly, wasGround, P.body.fallSpeed || 0);
     if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
     P.body.fallSpeed = 0;
     if (pos.y < 2) { pos.y = this.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)); }
     const edge = this.world.gen.margin || 1; // a foreign city's map stops short of its own edge
     pos.x = clamp(pos.x, edge, this.world.X - 1 - edge); pos.z = clamp(pos.z, edge, this.world.Z - 1 - edge);
+    if (this.convoy && !this.city) this.convoy.update(dt); // your wagon on the road (game/convoy.js)
     P.model.position.set(pos.x, pos.y, pos.z);
     P.model.rotation.y = P.yaw;
     animate(P.model, dt, P.state);
@@ -555,6 +561,7 @@ export class Game {
     // heteromorph exposure in settlements
     this.exposureCheck();
     this.careersPeriodic();
+    this.convoyCheck();
     this.nazarickPeriodic();
     // guards confront wanted players
     this.guardCheck();
@@ -765,7 +772,7 @@ export class Game {
   packThreat(pack) {
     const now = performance.now(), surprise = this.entities.unaware(pack);
     if (!pack.threat || now - pack.threatAt > 1000 || pack.threatSurprise !== surprise) {
-      pack.threat = this.threat([...this.packUnits(pack), ...this.joinersFor(pack)], [], { surprise });
+      pack.threat = this.threat([...this.packUnits(pack), ...this.joinersFor(pack)], this.convoy?.guardUnits() || [], { surprise });
       pack.threatAt = now; pack.threatSurprise = surprise;
     }
     return pack.threat;
@@ -801,6 +808,17 @@ export class Game {
     }
     return out;
   }
+  // A wagon you ride with is on the map whenever you are (not abroad); one that is no longer riding is not.
+  convoyCheck() {
+    const S = this.S, w = CAR.biz(S).wagons.find((x) => x.trip?.ride);
+    if (this.convoy && (this.convoy.w !== w || this.city || S.abroad)) this.convoy.end();
+    if (!this.convoy && w && !this.city && !S.abroad) this.convoy = new Convoy(this, w);
+  }
+  startConvoy(w) {
+    this.convoyCheck();
+    const n = w.trip.guards || 0;
+    this.journal(`${w.name} waits for you on the road out of ${CAR.placeName(w.at)}${n ? `, with ${n} hired guard${n === 1 ? '' : 's'}` : ''}. It sets off when you come near.`, true);
+  }
   partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter((c) => c && !c.waitAt && !c.caravan)]; }
   // surprise: the player reached them before they noticed (walked into them, or chose Attack, while they wandered)
   // The fight is heard: kin nearby come to it (on the field already, or arriving at its edge some turns in) and
@@ -815,12 +833,14 @@ export class Game {
     const coming = heard.join.flatMap((j) => this.packUnits(j.pack, { joins: true }));
     const P = this.player.body.pos;
     for (const q of heard.flee) this.entities.scare(q, P);
+    const cv = this.convoy;
     this.startBattle({
-      enemies, coming, from: lead ? { x: lead.x, z: lead.z } : null,
+      enemies, coming, allies: cv?.guardUnits() || [], from: lead ? { x: lead.x, z: lead.z } : null,
       title: (L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke'),
-      onEnd: (res) => {
+      onEnd: (res, b) => {
+        if (cv && b) cv.afterFight(packs, res, b);
         for (const q of heard.flee) if (this.entities.packs.includes(q)) this.entities.fleeAhead(q);
         for (const p of packs) {
           if (!this.entities.packs.includes(p)) continue;
@@ -847,6 +867,7 @@ export class Game {
   }
   startBattle(o) {
     const S = this.S;
+    if (this.aboard) this.aboard.alight(); // nobody fights from the bench
     const pos = this.player.body.pos;
     const { sun } = this.battleCtx();
     const allies = this.battleAllies();
@@ -857,11 +878,12 @@ export class Game {
     const grid = gridFromWorld(this.world, Math.floor(pos.x), Math.floor(pos.z), Math.floor(pos.y), o.w || 13, o.h || 11);
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
     const anchor = { x: Math.floor(pos.x) - grid.ox, z: Math.floor(pos.z) - grid.oz };
+    if (this.convoy) { this.convoy.blockGrid(grid); grid.blocked[anchor.z * grid.w + anchor.x] = 0; } // your wagon stands on the field as cover
     connectGrid(grid, anchor.x, anchor.z);
     // Everyone starts where they actually are: NPCs, companions and monsters near their world positions.
     const hintAt = (wx, wz) => ({ x: Math.floor(wx) - grid.ox, z: Math.floor(wz) - grid.oz });
     allies[0].hint = anchor;
-    for (const u of allies.slice(1)) { const e = this.entities.list.find((x) => x.kind === 'comp' && x.compId === u.uid); if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z); }
+    for (const u of allies.slice(1)) { const e = u.ent || this.entities.list.find((x) => x.kind === 'comp' && x.compId === u.uid); if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z); }
     for (const u of [...o.enemies, ...(o.neutrals || [])]) {
       if (u.hint) continue;
       const e = u.npcId ? this.entities.npc.get(u.npcId) : u.ent;
@@ -908,6 +930,7 @@ export class Game {
     this.hidden = [];
     for (const e of this.entities.list) {
       const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
+      if (e.scenery && !inFight.has(e)) continue; // a wagon is part of the field, not a fighter
       if (inFight.has(e) || (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3)) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
     }
     this.player.model.visible = false;
@@ -1024,7 +1047,14 @@ export class Game {
   }
   lookTarget() {
     const P = this.player, pos = P.body.pos;
+    // your wagon: climb aboard, climb down, or (pulled in at the far end) decide what it does next
+    const cv = this.convoy?.spawned() ? this.convoy : null;
+    if (cv && this.aboard === cv) return { label: `Climb down from ${cv.w.name}`, wagon: 'down' };
+    const dW = cv ? Math.hypot(pos.x - cv.ent.body.pos.x, pos.z - cv.ent.body.pos.z) : 1e9;
+    const wagonT = cv && dW < 3.4 ? (cv.halt?.arrived ? { label: `Decide what to do with ${cv.w.name}`, wagon: 'decide' } : cv.halt?.pack ? null : { label: `Climb aboard ${cv.w.name}`, wagon: 'up' }) : null;
+    if (wagonT && dW < 2.2) return wagonT;
     const e = this.entities.nearestTalkable(pos, P.yaw);
+    if (!e && wagonT) return wagonT;
     if (e) {
       if (e.kind === 'monster') { // a monster group in reach: you can start the fight (by surprise, if they have not seen you)
         const pack = this.entities.packs.find((p) => p.id === e.packId);
@@ -1074,6 +1104,7 @@ export class Game {
   interact() {
     const t = this.lookTarget();
     if (!t) return;
+    if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
@@ -1524,6 +1555,7 @@ export class Game {
   enterCity(region, at = null) {
     const S = this.S;
     this.entities.clear();
+    this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     this.world = new World(S.flags, new CityGenerator(S.flags));
     this.city = { region, gen: this.world.gen };
     this.world.loadEdits(S.cityEdits?.[region]);

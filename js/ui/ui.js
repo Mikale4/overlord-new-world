@@ -999,7 +999,8 @@ export class UI {
       for (const w of B.wagons) {
         const Tr = w.trip, present = !Tr && here === w.at;
         const cargo = w.cargo.map((c) => `${esc(ITEMS[c.id].name)} ×${c.n}${present ? ` <button class="btn mini" data-unload="${w.id}|${c.id}">Unload</button>` : ''}`).join(', ') || 'empty';
-        h += `<div class="pcard"><b>${esc(w.name)}</b> <small>${Tr ? (Tr.stage === 'out' ? `on the road to ${esc(CAR.placeName(Tr.to))}, arriving ${fmtDate(Tr.arrive)}` : `coming back from ${esc(CAR.placeName(Tr.to))}, due ${fmtDate(Tr.back)}`) : `at ${esc(CAR.placeName(w.at))}`} · ${CAR.cargoCount(w)}/${CAR.WAGON_CAP} goods</small><p>Cargo: ${cargo}</p>`;
+        const ridePct = Tr?.ride ? Math.round(100 * Tr.ride.s / Math.max(1, Tr.ride.len || 1)) : 0;
+        h += `<div class="pcard"><b>${esc(w.name)}</b> <small>${Tr?.ride?.sold ? `pulled in at ${esc(CAR.placeName(Tr.to))}, waiting for your word` : Tr?.ride ? `with you on the road ${Tr.ride.dir === 'out' ? 'to ' + esc(CAR.placeName(Tr.to)) : 'home to ' + esc(CAR.placeName(Tr.from))}, ${ridePct}% of the way` : Tr ? (Tr.stage === 'out' ? `on the road to ${esc(CAR.placeName(Tr.to))}, arriving ${fmtDate(Tr.arrive)}` : `coming back from ${esc(CAR.placeName(Tr.to))}, due ${fmtDate(Tr.back)}`) : `at ${esc(CAR.placeName(w.at))}`} · ${CAR.cargoCount(w)}/${CAR.WAGON_CAP} goods</small><p>Cargo: ${cargo}</p>`;
         if (present) {
           const pl = (this.cplan[w.id] ||= { dest: '', guards: 2, escorts: [], budget: 0 });
           const rs = CAR.routes(S, w.at, S.t);
@@ -1013,8 +1014,9 @@ export class UI {
             ${party.length ? `<div class="row">Escorts: ${party.map((id) => `<label class="chk"><input type="checkbox" data-cesc="${w.id}|${id}" ${pl.escorts.includes(id) ? 'checked' : ''}> ${esc(S.companions[id].name)}</label>`).join('')}</div>` : ''}
             <p class="muted">${plan.problems?.length && !plan.days ? '' : `${plan.days} day${plan.days === 1 ? '' : 's'} each way · guards' wages ${fmtCoins(plan.wages || 0)} · the cargo should fetch about ${fmtCoins(plan.value || 0)} there · risk of robbery about ${Math.round((plan.risk || 0) * 100)}% each way`}</p>
             ${plan.problems?.length ? reqs(plan) : ''}
-            <div class="row"><button class="btn primary" data-send="${w.id}" ${plan.problems?.length ? 'disabled' : ''}>Send the wagon</button></div>`;
-        } else if (!Tr) h += `<p class="muted">Go to ${esc(CAR.placeName(w.at))} to load it or send it out.</p>`;
+            <div class="row"><button class="btn primary" data-send="${w.id}" ${plan.problems?.length ? 'disabled' : ''}>Send the wagon</button>${CAR.canRide(w.at, pl.dest) ? (() => { const rp = CAR.caravanPlan(S, w, pl.dest, { ...pl, ride: true }, S.t); return `<button class="btn" data-ride="${w.id}" ${rp.problems?.length ? 'disabled' : ''} title="Walk or ride beside it on the road; sell in person at the far end">Ride with it (robbery risk about ${Math.round((rp.risk || 0) * 100)}%)</button>`; })() : ''}</div>`;
+        } else if (Tr?.ride) h += `<div class="row"><button class="btn" data-sendon="${w.id}">${Tr.ride.sold ? 'Send it home on its own' : 'Send it on without you'}</button></div>`;
+        else if (!Tr) h += `<p class="muted">Go to ${esc(CAR.placeName(w.at))} to load it or send it out.</p>`;
         h += '</div>';
       }
       if (yard && B.wagons.length < 4) h += `<div class="row"><button class="btn" data-wagon ${S.coin < CAR.WAGON_PRICE ? 'disabled' : ''}>Buy a wagon and team here (${fmtCoins(CAR.WAGON_PRICE)})</button></div>`;
@@ -1077,6 +1079,22 @@ export class UI {
       g.entities.syncCompanions?.();
       g.journal(`${w.name} left for ${plan.name} with ${plan.guards} hired guard${plan.guards === 1 ? '' : 's'}${plan.escorts.length ? ` and ${plan.escorts.map((id) => S.companions[id].name).join(', ')}` : ''}.`, true);
       delete this.cplan[w.id];
+      re();
+    });
+    // ride along: the wagon becomes a cart on the road (game/convoy.js); your party is its escort
+    this.bind(body, '[data-ride]', (d) => {
+      const w = B.wagons.find((x) => x.id === d.ride), pl = this.cplan[w.id];
+      if (B.wagons.some((x) => x.trip?.ride)) { this.toast('You can only ride with one wagon at a time.'); return; }
+      const plan = CAR.caravanPlan(S, w, pl.dest, { ...pl, ride: true }, S.t);
+      const err = CAR.sendCaravan(S, w, plan, S.t);
+      if (err) { this.toast(err); return; }
+      delete this.cplan[w.id];
+      g.startConvoy(w);
+      re();
+    });
+    this.bind(body, '[data-sendon]', (d) => {
+      const w = B.wagons.find((x) => x.id === d.sendon);
+      if (g.convoy?.w === w) g.convoy.sendOn(); else { const home = w.trip?.ride?.sold; CAR.sendOn(S, w, S.t); g.journal(`${w.name} ${home ? 'sets off home' : 'goes on'} without you.`, true); }
       re();
     });
   }

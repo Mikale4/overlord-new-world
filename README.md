@@ -291,6 +291,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   E-Rantel is ceded to the Sorcerer King.
 - **Trade:** a merchant licence, shops you own and stock (they sell while you are away, and you empty the till),
   wagons and hired guards for caravans between towns, with prices that move with supply, demand and the war.
+- **Ride with your caravan.** Between E-Rantel, the waystation, Carne and Hollin (the towns joined by roads), the
+  trade screen offers "Ride with it" beside "Send the wagon", with its robbery risk (lower, since you and your
+  companions count among its defenders). The wagon is then a real cart on the road: a covered wagon with spoked
+  wheels that turn as it rolls, cargo you can see through the back, a driver and two horses, and your hired guards
+  walking beside it. It keeps to the road at a horse's walking pace and stops to wait whenever you are more than 30
+  paces off. Walk beside it, or press E to climb up and sit by the driver (jump or E to climb down). If robbers were
+  rolled for the trip they step out onto the road ahead and the driver reins in; your guards fight beside you, the
+  wagon stands on the battle field as cover, and the danger rating counts them. Win and it rolls on. Flee and they
+  loot about a third of the goods (more if no guard is left standing); lose and they take three quarters; walk
+  off and leave it with them and they take half. A guard killed is gone for the rest of the trip. At the far end
+  you sell in person, for a tenth more than a wagon gets alone, and are paid on the spot; then ride back with it,
+  send it home on its own, or keep it there. "Send it on without you" on the trade screen lets it go on alone from
+  wherever it stands. One wagon at a time can be ridden with, and it is still there after a save.
 - **Your shops stand in the world.** The stall on E-Rantel's market square, the shopfront east of it, the corner of
   the Carne store and the stall in the waystation yard each have a sign while they are to let or for sale (read it to
   learn who to ask). Once they are yours they are fitted out: counters, a striped awning on the stalls, and the
@@ -394,7 +407,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Caravans travel off-screen.** You load wagons and hire guards, but you cannot ride along with your own caravan.
+- **Most caravans still travel off-screen.** You can ride along only on the roads between E-Rantel, the
+  waystation, Carne and Hollin; wagons to the Empire, the Holy Kingdom, the other off-map regions and the Green
+  Claw lizardmen go alone, and the road there is a roll of the dice, not a journey.
 - **Only Arwintar is walkable.** The Royal Capital, the Holy City, the Council State and the dwarven tunnels are
   still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. In Arwintar
   the palace stays shut behind its barred gate, and there is no audience with the Emperor.

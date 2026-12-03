@@ -8,6 +8,7 @@ import { RACES } from '../data/races.js';
 import * as CH from '../rpg/character.js';
 import { remember } from '../sim/npcs.js';
 import { dayOf, HOUR } from '../sim/time.js';
+import * as CAR from '../rpg/careers.js';
 
 export class Scenes {
   constructor(g) { this.g = g; this.active = null; this.actors = []; }
@@ -264,7 +265,29 @@ export class Scenes {
     this.say('Cocytus', 'A towering insectoid warrior of ice-blue chitin leads the second assault in person. The lizardmen\'s greatest warriors challenge him one by one. He honours each of them with death.', [{ label: 'Continue', fn: () => this.finish(true) }]);
   }
   s_katze_spectacle() {
-    this.say('The Katze Plains', 'A single spell from the Sorcerer King kills a hundred and eighty thousand soldiers of the Kingdom. From where they fell, enormous black shapes rise, things of mouths and hooves and tentacles, and begin to trample what is left of the army.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+    const g = this.g, S = g.S, s = S.service;
+    const intro = 'A single spell from the Sorcerer King kills a hundred and eighty thousand soldiers of the Kingdom. From where they fell, enormous black shapes rise, things of mouths and hooves and tentacles, and begin to trample what is left of the army.';
+    const done = [{ label: 'Continue', fn: () => this.finish(true) }];
+    if (s?.army === 'empire' && s.orders?.reported) return this.say('The Katze Plains', `${intro}\n\nFrom the Imperial lines you watch it happen. The knights around you are silent. Somebody is praying. Nobody on your side has to lift a sword.`, done);
+    if (s?.army !== 'kingdom' || !s.orders?.reported) return this.say('The Katze Plains', intro, done);
+    // a soldier of the Royal Army, in the middle of it
+    const P = S.player, rank = s.rank;
+    const p = Math.min(0.85, 0.2 + CH.totalLevel(P) * 0.02 + CH.mod(CH.effAttrs(P).cha) * 0.05 + rank * 0.08);
+    this.say('The Katze Plains', `${intro}\n\nYou were ${rank >= 3 ? 'in the centre, near the Warrior-Captain\'s banner' : 'with the reserve at the rear'} when the world went silent. ${rank >= 3 ? 'You see Gazef Stronoff ride out alone to meet the Sorcerer King.' : ''} The men around you drop their spears and run.`, [
+      { label: 'Run for your life', fn: () => { g.journal('You ran from the Katze Plains with tens of thousands of others. Nobody will blame you.'); this.finish(true); } },
+      { label: `Rally the men around you and lead them out (${Math.round(p * 100)}%)`, fn: () => {
+        if (Math.random() < p) {
+          CAR.addMerit(S, 40); g.factionRep('crown', 15); CH.addKarma(P, 25);
+          let extra = '';
+          if (!S.title && rank >= 2) { CAR.grantTitle(S, 'knight', 'kingdom', { valour: true, now: S.t }); extra = `\n\nWeeks later a royal messenger finds you. The Crown, desperate for heroes, knights you for what you did. You are now ${CAR.styledName(S)}.`; }
+          this.say('Out of the slaughter', `You shout until your voice breaks. Some of them listen. You lead a few hundred men away from the black shapes, through the fog, and most of them live.${extra}`, done);
+        } else {
+          P.hp = 1; P.injured = Math.max(P.injured || 0, 5);
+          this.say('Out of the slaughter', 'Nobody listens. The crowd carries you along, tramples you, and you wake hours later under a dead horse, far from anywhere. You are alive. That is all.', done);
+        }
+      } },
+      { label: 'Charge the black monsters (certain death)', fn: () => this.fight({ enemies: [unitFromMonster('horror', 'enemy', {})], title: 'A Dark Young', meta: { lethal: true } }, () => this.say('Impossible', 'The monster falls. Nobody who saw it will ever believe it.', done)) },
+    ]);
   }
 
   // ------------------------------------------------------------------ Not a timeline event: the Tomb notices intruders

@@ -21,8 +21,9 @@ import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import { ROMANCE_STAGE } from '../game/dialogue.js';
+import * as CAR from '../rpg/careers.js';
 
-const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
+const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
@@ -664,6 +665,122 @@ export class UI {
       <div class="journal">${chron.slice().reverse().map((c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`).join('') || '<p class="muted">Nothing yet. Talk to people to hear the news.</p>'}</div>
       <h3>Rumours heard</h3><div class="journal">${S.rumors.filter((r) => S.heard[r.id]).reverse().map((r) => `<p><small>${fmtDate(S.heard[r.id])}</small> ${esc(r.text)}</p>`).join('') || '<p class="muted">None yet.</p>'}</div>
       ${g.settings.spoilers ? `<h3>Coming events (spoilers)</h3><p class="muted">${upcoming(S.t, 3).map((e) => `${esc(e.id)} — ${fmtDate(e.t)}`).join('<br>')}</p>` : ''}`;
+  }
+  // ------------------------------------------------------------------ career: titles and lands, trade, service
+  tab_career(body) {
+    const g = this.g, S = g.S, B = CAR.biz(S), here = g.placeAt();
+    const reqs = (q) => (q.problems.length ? `<ul class="reqs">${q.problems.map((p) => `<li class="no">${esc(p)}</li>`).join('')}</ul>` : '<ul class="reqs"><li class="ok">You meet every requirement.</li></ul>');
+    const sel = (attr, val, opts) => `<select ${attr}>${opts.map(([v, n]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    let h = `<h3>${icon('crown')} Rank and lands</h3>`;
+    const T = S.title;
+    if (T) {
+      h += `<p><b>${esc(CAR.styledName(S))}</b>, ${esc(CAR.titleName(S))} of ${esc(CAR.REALM_NAME[T.realm])}${T.bought ? ' <span class="muted">(bought patent)</span>' : ''}${T.forValour ? ' <span class="muted">(for valour at Katze)</span>' : ''}</p>`;
+      if (T.fiefs.length) {
+        const mood = T.mood > 70 ? 'content' : T.mood > 45 ? 'grumbling' : T.mood > 20 ? 'angry' : 'on the edge of revolt';
+        const est = T.fiefs.reduce((a, f) => a + CAR.FIEFS[f].base, 0) * CAR.TAXES[T.tax].mul * (0.55 + T.mood / 220);
+        h += `<p>Your lands: ${T.fiefs.map((f) => esc(CAR.FIEFS[f].name)).join(', ')}. Your people are <b>${mood}</b> (${Math.round(T.mood)}/100).</p>
+          <div class="row"><label class="inline">Taxes ${sel('data-tax', T.tax, Object.entries(CAR.TAXES).map(([k, x]) => [k, x.name]))}</label><span class="muted">about ${fmtCoins(Math.round(est))} a day. Heavier taxes pay more and anger your people; light taxes win them over.</span></div>`;
+      }
+      if (T.levy && !T.levy.choice) h += `<div class="pcard"><b>The levy for the war</b><p>The Crown demands your contribution to the war by ${fmtDate(T.levy.by)}.</p><div class="row">${CAR.levyOptions(S).map((o) => `<button class="btn" data-levy="${o.id}" title="${esc(o.note)}" ${o.cost && S.coin < o.cost ? 'disabled' : ''}>${esc(o.label)}</button>`).join('')}</div><p class="muted">${CAR.levyOptions(S).map((o) => `${esc(o.label)}: ${esc(o.note)}`).join('<br>')}</p></div>`;
+      else if (T.levy?.choice) h += `<p class="muted">The levy: you chose to ${{ men: 'send men from your lands', scutage: 'pay scutage', serve: 'serve in person', refuse: 'refuse' }[T.levy.choice]}.${T.levy.choice === 'serve' && !T.levy.reported ? ` Report at the war camp on the Katze Plains by ${fmtDate(T.levy.by)}.` : ''}</p>`;
+      if (T.cede && !T.cede.choice) h += `<div class="pcard"><b>A new king</b><p>E-Rantel and the lands around it now belong to the Sorcerer King. Decide by ${fmtDate(T.cede.by)}.</p><div class="row"><button class="btn" data-cede="swear">Swear fealty to the Sorcerer King (keep your lands)</button><button class="btn" data-cede="loyal">Stay loyal to the Crown (lose your lands)</button></div></div>`;
+    } else h += '<p class="muted">You are a commoner. The mayor of E-Rantel forwards petitions for titles to the Crown, and knows which lords sell patents.</p>';
+    if (S.petition) h += `<p>Your petition to be made ${esc(CAR.titleName(S, S.petition.id))} will be answered by ${fmtDate(S.petition.due)}.</p>`;
+    const nt = CAR.nextTitle(S);
+    if (nt && !S.petition) h += `<details><summary>Next: ${esc(CAR.titleName(S, nt))} (petition, ${fmtCoins(CAR.TITLES[nt].fee)})</summary>${reqs(CAR.titleCheck(S, nt, 'merit', g.careerCtx()))}</details>`;
+
+    // ---- trade
+    h += `<h3>${icon('coin')} Trade</h3>`;
+    if (!B.licence) h += '<p class="muted">You need a trading licence from the city hall in E-Rantel to keep a shop or run wagons.</p>';
+    else {
+      const invOpts = S.inv.filter((x) => ITEMS[x.id] && ITEMS[x.id].type !== 'quest').map((x) => [x.id, `${ITEMS[x.id].name} ×${x.n}`]);
+      const clerks = [['', 'Nobody (closed while you are away)'], ['hired', `A hired clerk (${CAR.CLERK_WAGE}c a day)`], ...Object.entries(S.made || {}).filter(([id, m]) => m.job === 'merchant' && !m.gone && S.companions[id]).map(([id]) => [id, `${S.companions[id].name} (your merchant)`])];
+      const shops = Object.entries(B.shops);
+      if (!shops.length) h += '<p class="muted">No shop yet. Rent or buy premises from the mayor of E-Rantel, the chief of Carne or the keeper of the waystation.</p>';
+      for (const [pid, sh] of shops) {
+        const P = CAR.PREMISES[pid], present = here === P.place;
+        h += `<div class="pcard"><b>${esc(P.name)}</b> <small>till ${fmtCoins(Math.round(sh.till))} · standing ${Math.round(sh.rep)}/100 · ${sh.sold} sold so far${sh.debt ? ` · <span class="warn">rent owed ${fmtCoins(sh.debt)}</span>` : ''}</small>
+          ${sh.lastDay ? `<p class="muted">Yesterday: ${esc(sh.lastDay)}</p>` : ''}
+          <div class="row"><label class="inline">Prices ${sel(`data-markup="${pid}"`, sh.markup, [[0, 'At market'], [0.1, '+10%'], [0.15, '+15%'], [0.25, '+25%'], [0.4, '+40%'], [0.6, '+60%']])}</label>
+          <label class="inline">Behind the counter ${sel(`data-clerk="${pid}"`, sh.clerk || '', clerks)}</label></div>
+          <table class="tbl"><tr><th>Goods</th><th>In stock</th><th>Price</th><th></th></tr>${sh.stock.map((st) => `<tr><td>${esc(ITEMS[st.id].name)}</td><td>${st.n}</td><td>${fmtCoins(CAR.shopPrice(S, pid, st.id))}</td><td>${present ? `<button class="btn" data-unstock="${pid}|${st.id}">Take back</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Empty shelves.</td></tr>'}</table>
+          ${present ? `<div class="row">${invOpts.length ? `${sel(`data-stockid="${pid}"`, '', invOpts)}<input type="number" min="1" value="1" data-stockn="${pid}" style="width:64px"><button class="btn" data-stock="${pid}">Put on the shelves</button>` : '<span class="muted">Nothing in your pack to sell.</span>'}${sh.till >= 1 ? `<button class="btn primary" data-till="${pid}">Empty the till (${fmtCoins(Math.round(sh.till))})</button>` : ''}</div>` : `<p class="muted">Go to ${esc(CAR.placeName(P.place))} to restock it or empty the till.</p>`}</div>`;
+      }
+      // wagons
+      h += `<h4>${icon('wagon')} Wagons</h4>`;
+      const yard = ['erantel', 'carne', 'waystation'].includes(here);
+      if (!B.wagons.length) h += '<p class="muted">No wagons. Buy a wagon and team at the carters\' yard in E-Rantel, Carne or the waystation.</p>';
+      this.cplan ||= {};
+      for (const w of B.wagons) {
+        const Tr = w.trip, present = !Tr && here === w.at;
+        const cargo = w.cargo.map((c) => `${esc(ITEMS[c.id].name)} ×${c.n}${present ? ` <button class="btn mini" data-unload="${w.id}|${c.id}">Unload</button>` : ''}`).join(', ') || 'empty';
+        h += `<div class="pcard"><b>${esc(w.name)}</b> <small>${Tr ? (Tr.stage === 'out' ? `on the road to ${esc(CAR.placeName(Tr.to))}, arriving ${fmtDate(Tr.arrive)}` : `coming back from ${esc(CAR.placeName(Tr.to))}, due ${fmtDate(Tr.back)}`) : `at ${esc(CAR.placeName(w.at))}`} · ${CAR.cargoCount(w)}/${CAR.WAGON_CAP} goods</small><p>Cargo: ${cargo}</p>`;
+        if (present) {
+          const pl = (this.cplan[w.id] ||= { dest: '', guards: 2, escorts: [], budget: 0 });
+          const rs = CAR.routes(S, w.at, S.t);
+          if (!pl.dest || !rs.some((r) => r.id === pl.dest)) pl.dest = rs.find((r) => r.open)?.id || '';
+          const plan = CAR.caravanPlan(S, w, pl.dest, pl, S.t);
+          const party = S.party.filter((id) => S.companions[id] && !S.companions[id].waitAt && !S.companions[id].caravan);
+          h += `${invOpts.length ? `<div class="row">${sel(`data-loadid="${w.id}"`, '', invOpts)}<input type="number" min="1" value="1" data-loadn="${w.id}" style="width:64px"><button class="btn" data-load="${w.id}">Load</button></div>` : ''}
+            <div class="row"><label class="inline">To ${sel(`data-cdest="${w.id}"`, pl.dest, rs.map((r) => [r.id, `${r.name} (${r.days} day${r.days === 1 ? '' : 's'}${r.off ? ', beyond the map' : ''})${r.open ? '' : ' — closed'}`]))}</label>
+            <label class="inline">Hired guards <input type="number" min="0" max="8" value="${pl.guards}" data-cguards="${w.id}" style="width:52px"></label>
+            <label class="inline">Money to buy goods there <input type="number" min="0" step="50" value="${pl.budget}" data-cbudget="${w.id}" style="width:84px"></label></div>
+            ${party.length ? `<div class="row">Escorts: ${party.map((id) => `<label class="chk"><input type="checkbox" data-cesc="${w.id}|${id}" ${pl.escorts.includes(id) ? 'checked' : ''}> ${esc(S.companions[id].name)}</label>`).join('')}</div>` : ''}
+            <p class="muted">${plan.problems?.length && !plan.days ? '' : `${plan.days} day${plan.days === 1 ? '' : 's'} each way · guards' wages ${fmtCoins(plan.wages || 0)} · the cargo should fetch about ${fmtCoins(plan.value || 0)} there · risk of robbery about ${Math.round((plan.risk || 0) * 100)}% each way`}</p>
+            ${plan.problems?.length ? reqs(plan) : ''}
+            <div class="row"><button class="btn primary" data-send="${w.id}" ${plan.problems?.length ? 'disabled' : ''}>Send the wagon</button></div>`;
+        } else if (!Tr) h += `<p class="muted">Go to ${esc(CAR.placeName(w.at))} to load it or send it out.</p>`;
+        h += '</div>';
+      }
+      if (yard && B.wagons.length < 4) h += `<div class="row"><button class="btn" data-wagon ${S.coin < CAR.WAGON_PRICE ? 'disabled' : ''}>Buy a wagon and team here (${fmtCoins(CAR.WAGON_PRICE)})</button></div>`;
+      h += '<p class="muted">A wagon sells its cargo where it arrives (imported goods fetch more on this side of the border), spends your buying money on what is cheap there, and comes back. Robbers are the risk: hired guards and your own escorts lower it.</p>';
+    }
+
+    // ---- service
+    h += `<h3>${icon('banner')} Service</h3>`;
+    const s = S.service;
+    if (s?.army) {
+      const A = CAR.ARMIES[s.army], pq = CAR.promotionCheck(S);
+      h += `<p><b>${esc(CAR.rankName(S))}</b> in ${esc(A.name)} · ${s.merit} merit · pay owed ${fmtCoins(Math.round(s.owed))} · last reported ${fmtDate(s.lastReport)}</p>
+        ${s.orders?.camp ? `<p class="warn">Orders: report to the war camp on the Katze Plains by ${fmtDate(s.orders.by)}.${s.orders.reported ? ' You have reported.' : ''}</p>` : ''}
+        <p class="muted">Report in at least once a week (${s.army === 'kingdom' ? 'Captain Vogt, at the barracks in E-Rantel' : 'the Imperial officer at the waystation'}) or you will be listed as a deserter. Orders and promotions come from the same officer.</p>
+        ${pq.next ? `<details><summary>Next rank: ${esc(pq.next.name)}</summary>${reqs(pq)}</details>` : ''}`;
+    } else h += `<p class="muted">You serve no army. ${S.flags['erantel.sorcerer'] ? 'The Royal Army has left E-Rantel.' : 'The Royal Army recruits at the barracks in E-Rantel (Captain Vogt).'}${S.arcsDone?.ultimatum && dayOf(S.t) <= 163 ? ' An Imperial officer is hiring mercenaries at the waystation.' : ''}${s?.veteran ? ' You are a veteran of the Katze Plains.' : ''}</p>`;
+    body.innerHTML = `<div class="career">${h}</div>`;
+
+    // ---- wiring
+    const re = () => this.renderTab();
+    body.querySelector('[data-tax]')?.addEventListener('change', (e) => { S.title.tax = e.target.value; re(); });
+    this.bind(body, '[data-levy]', (d) => { const err = CAR.answerLevy(S, d.levy, S.t); if (err) this.toast(err); else g.journal('You answered the levy for the war.'); re(); });
+    this.bind(body, '[data-cede]', (d) => { const err = CAR.answerCession(S, d.cede); if (err) this.toast(err); else g.journal(d.cede === 'swear' ? 'You swore fealty to the Sorcerer King.' : 'You stayed loyal to the Crown and gave up your lands.', true); re(); });
+    body.querySelectorAll('[data-markup]').forEach((x) => x.addEventListener('change', () => { B.shops[x.dataset.markup].markup = +x.value; re(); }));
+    body.querySelectorAll('[data-clerk]').forEach((x) => x.addEventListener('change', () => {
+      const sh = B.shops[x.dataset.clerk], v = x.value || null;
+      for (const o of Object.values(B.shops)) if (o !== sh && v && v !== 'hired' && o.clerk === v) o.clerk = null;
+      for (const [id, m] of Object.entries(S.made || {})) if (m.shop === x.dataset.clerk) delete m.shop;
+      sh.clerk = v; if (v && v !== 'hired' && S.made[v]) S.made[v].shop = x.dataset.clerk;
+      re();
+    }));
+    this.bind(body, '[data-stock]', (d) => { const pid = d.stock, id = $(`[data-stockid="${pid}"]`, body).value, n = Math.max(1, +$(`[data-stockn="${pid}"]`, body).value || 1); const err = CAR.stockShop(S, pid, id, n); if (err) this.toast(err); re(); });
+    this.bind(body, '[data-unstock]', (d) => { const [pid, id] = d.unstock.split('|'); const st = B.shops[pid].stock.find((x) => x.id === id); CAR.unstockShop(S, pid, id, st?.n || 0); re(); });
+    this.bind(body, '[data-till]', (d) => { const sh = B.shops[d.till], c = Math.floor(sh.till); S.coin += c; sh.till -= c; g.sfx('coin'); this.toast(`+${fmtCoins(c)}`); re(); });
+    this.bind(body, '[data-wagon]', () => { const err = CAR.buyWagon(S, here, S.t); if (err) this.toast(err); else { g.sfx('coin'); g.journal(`You bought a wagon and a team of horses at ${CAR.placeName(here)}.`); } re(); });
+    this.bind(body, '[data-load]', (d) => { const w = B.wagons.find((x) => x.id === d.load), id = $(`[data-loadid="${w.id}"]`, body).value, n = Math.max(1, +$(`[data-loadn="${w.id}"]`, body).value || 1); const err = CAR.loadWagon(S, w, id, n); if (err) this.toast(err); re(); });
+    this.bind(body, '[data-unload]', (d) => { const [wid, id] = d.unload.split('|'); const w = B.wagons.find((x) => x.id === wid), c = w.cargo.find((x) => x.id === id); CAR.unloadWagon(S, w, id, c?.n || 0); re(); });
+    body.querySelectorAll('[data-cdest]').forEach((x) => x.addEventListener('change', () => { this.cplan[x.dataset.cdest].dest = x.value; re(); }));
+    body.querySelectorAll('[data-cguards]').forEach((x) => x.addEventListener('change', () => { this.cplan[x.dataset.cguards].guards = clamp(+x.value || 0, 0, 8); re(); }));
+    body.querySelectorAll('[data-cbudget]').forEach((x) => x.addEventListener('change', () => { this.cplan[x.dataset.cbudget].budget = Math.max(0, +x.value || 0); re(); }));
+    body.querySelectorAll('[data-cesc]').forEach((x) => x.addEventListener('change', () => { const [wid, id] = x.dataset.cesc.split('|'), pl = this.cplan[wid]; pl.escorts = x.checked ? [...new Set([...pl.escorts, id])] : pl.escorts.filter((e) => e !== id); re(); }));
+    this.bind(body, '[data-send]', (d) => {
+      const w = B.wagons.find((x) => x.id === d.send), pl = this.cplan[w.id];
+      const plan = CAR.caravanPlan(S, w, pl.dest, pl, S.t);
+      const err = CAR.sendCaravan(S, w, plan, S.t);
+      if (err) { this.toast(err); return; }
+      g.entities.syncCompanions?.();
+      g.journal(`${w.name} left for ${plan.name} with ${plan.guards} hired guard${plan.guards === 1 ? '' : 's'}${plan.escorts.length ? ` and ${plan.escorts.map((id) => S.companions[id].name).join(', ')}` : ''}.`, true);
+      delete this.cplan[w.id];
+      re();
+    });
   }
   tab_people(body) {
     const S = this.g.S;

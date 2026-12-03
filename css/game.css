@@ -356,3 +356,14 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; }
 .price { background: rgba(0,0,0,0.25); border-radius: 8px; padding: 6px 12px; margin: 8px 0; }
 .price h4 { margin: 4px 0; }
 details.types { margin-top: 12px; } details.types p { margin: 4px 0; font-size: 13px; } details.types .ic { width: 15px; height: 15px; vertical-align: -3px; color: var(--gold2); }
+
+/* career tab */
+.career h4 { margin: 14px 0 4px; font-size: 14px; color: var(--gold, #d8b24a); }
+.career .pcard { padding: 10px 12px; }
+.career details summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
+table.tbl { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+table.tbl th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 3px 6px; }
+table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.btn.mini { padding: 1px 6px; font-size: 11px; min-height: 0; }
+.career .row select { width: auto; max-width: 100%; flex: 0 1 auto; }
+.career .row label.inline select { min-width: 120px; }

@@ -1,0 +1,530 @@
+// Careers: the noble path, trade (a licence, shops and caravans) and service in the wars.
+// Pure rules on the save state S. The game layer calls these, shows the results and runs the battles.
+import { ITEMS } from '../data/items.js';
+import { REGIONS, LOCAL_GOODS, TOWN_NAMES } from '../data/regions.js';
+import { categoryOf, priceFactor, travelDays, tradeImpact } from '../sim/society.js';
+import * as CH from './character.js';
+
+export const DAY = 86400;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = (c) => `${Math.round(c)}c`;
+const day = (t) => Math.floor(t / DAY);
+
+// The cession of E-Rantel (a timeline event) changes who grants titles and who hires soldiers here.
+export const realmNow = (S) => (S.flags['erantel.sorcerer'] ? 'sorcerer' : 'kingdom');
+export const REALM_NAME = { kingdom: 'the Re-Estize Kingdom', sorcerer: 'the Sorcerer Kingdom' };
+const REALM_REP = { kingdom: 'crown', sorcerer: 'nazarick' };
+
+// ============================================================================ titles
+export const TITLES = {
+  knight: { rank: 1, name: ['Knight', 'Knight'], style: ['Sir', 'Dame'], fee: 2500, bribe: 18000, rep: 25, repBought: 0, lvl: 5, fief: null, scutage: 800 },
+  baron: { rank: 2, name: ['Baron', 'Baroness'], fee: 30000, bribe: 90000, rep: 45, repBought: 15, lvl: 10, fief: 'hollin', scutage: 3000 },
+  viscount: { rank: 3, name: ['Viscount', 'Viscountess'], fee: 80000, bribe: 220000, rep: 65, repBought: 35, lvl: 16, fief: 'eastroad', scutage: 8000 },
+  count: { rank: 4, name: ['Count', 'Countess'], fee: 200000, bribe: null, rep: 80, lvl: 24, fief: 'tobvillages', scutage: 20000 },
+};
+export const TITLE_ORDER = ['knight', 'baron', 'viscount', 'count'];
+export const FIEFS = {
+  hollin: { name: 'Hollin Hamlet', base: 60, faction: 'hollin' },
+  eastroad: { name: 'the east road tolls and the waystation', base: 110, faction: 'erantel' },
+  tobvillages: { name: 'three hamlets on the edge of the Great Forest of Tob', base: 180, faction: 'carne' },
+};
+export const TAXES = {
+  low: { name: 'Light', mul: 0.6, mood: 0.7 },
+  normal: { name: 'Fair', mul: 1, mood: 0.1 },
+  high: { name: 'Heavy', mul: 1.5, mood: -0.9 },
+  crushing: { name: 'Crushing', mul: 2.1, mood: -2.2 },
+};
+const sexI = (S) => (S.player.sex === 'f' ? 1 : 0);
+export function titleName(S, id = S.title?.id) { const T = TITLES[id]; return T ? T.name[sexI(S)] : 'Commoner'; }
+export function styledName(S) {
+  if (!S.title) return S.player.name;
+  if (S.title.id === 'knight') return `${TITLES.knight.style[sexI(S)]} ${S.player.name}`;
+  return `${titleName(S)} ${S.player.name}`;
+}
+export function nextTitle(S) { return TITLE_ORDER[S.title ? TITLE_ORDER.indexOf(S.title.id) + 1 : 0] || null; }
+
+// What a petition for the next title needs. route: 'merit' (earned) or 'buy' (a patent bought from the Noble faction).
+// ctx: { acceptance, exposed, rank (adventurer rank index), now }
+export function titleCheck(S, id, route, ctx = {}) {
+  const T = TITLES[id], realm = realmNow(S), rk = REALM_REP[realm];
+  const L = CH.totalLevel(S.player), rep = S.factions[rk] || 0;
+  const problems = [], notes = [];
+  if (!T) return { problems: ['No such title.'] };
+  const want = nextTitle(S);
+  if (want !== id) problems.push(S.title && TITLES[S.title.id].rank >= T.rank ? 'You already hold this rank or higher.' : `You must first be made ${titleName(S, want)}.`);
+  if (S.petition) problems.push('A petition of yours is already on its way.');
+  if (realm === 'sorcerer' && route === 'buy') problems.push('The Sorcerer King\'s titles are not for sale.');
+  if (route === 'buy' && T.bribe == null) problems.push(`No noble will sell a ${T.name[0].toLowerCase()}'s patent. It must be earned.`);
+  const cost = route === 'buy' ? T.bribe : T.fee;
+  if (realm === 'kingdom' && ctx.exposed > 0.3 && (ctx.acceptance === 'hostile' || ctx.acceptance === 'shunned')) problems.push('The Crown will not ennoble what you are.');
+  if (L < T.lvl) problems.push(`Level ${T.lvl} needed (you are ${L}).`);
+  const needRep = route === 'buy' ? T.repBought : T.rep;
+  if (rep < needRep) problems.push(`Standing with ${realm === 'kingdom' ? 'the Crown' : 'the Great Tomb of Nazarick'} of ${needRep} needed (yours: ${Math.round(rep)}).`);
+  if (route === 'merit' && id === 'knight' && realm === 'kingdom') {
+    const merit = Math.max(S.service?.merit || 0, S.service?.past?.kingdom || 0);
+    if (!((ctx.rank ?? 0) >= 4 || merit >= 40 || rep >= 50)) problems.push('A deed worth a knighthood: gold-plate adventurer rank, 40 merit in the Royal Army, or Crown standing of 50.');
+  }
+  if (S.title && ctx.now != null && ctx.now - S.title.since < 15 * DAY) problems.push('It is too soon after your last title; wait until 15 days have passed.');
+  if ((S.coin || 0) < cost) problems.push(`${fmt(cost)} needed for the ${route === 'buy' ? 'bribes and the patent' : 'patent fee'}.`);
+  if (route === 'buy') notes.push('The old nobility will know you bought it (Crown standing -5).');
+  if (T.fief) notes.push(`Comes with a fief: ${FIEFS[T.fief].name}.`);
+  return { id, route, realm, cost, problems, notes, days: route === 'buy' ? 3 : 6 };
+}
+export function petition(S, q, now) {
+  if (q.problems.length) return false;
+  S.coin -= q.cost;
+  S.petition = { id: q.id, route: q.route, realm: q.realm, due: now + q.days * DAY };
+  return true;
+}
+// The patent arrives (or is refused if you fell out of favour meanwhile; half the fee is returned).
+export function resolvePetition(S, now, ctx = {}) {
+  const P = S.petition;
+  if (!P || now < P.due) return null;
+  S.petition = null;
+  const T = TITLES[P.id], rk = REALM_REP[P.realm];
+  if ((S.factions[rk] || 0) < (P.route === 'buy' ? T.repBought : T.rep) || realmNow(S) !== P.realm) {
+    const back = Math.round((P.route === 'buy' ? T.bribe : T.fee) / 2);
+    S.coin += back;
+    return `Your petition to be made ${T.name[sexI(S)]} was refused. Half the fee (${fmt(back)}) is returned.`;
+  }
+  grantTitle(S, P.id, P.realm, { bought: P.route === 'buy', now });
+  return `By letters patent you are made ${titleName(S)}${T.fief ? `, with ${FIEFS[T.fief].name} as your fief` : ''}. You are now ${styledName(S)}.`;
+}
+export function grantTitle(S, id, realm, o = {}) {
+  const T = TITLES[id];
+  const fiefs = S.title?.fiefs ? [...S.title.fiefs] : [];
+  if (T.fief && !fiefs.includes(T.fief)) fiefs.push(T.fief);
+  S.title = { id, realm, bought: !!(o.bought || S.title?.bought), since: o.now ?? S.t, fiefs, tax: S.title?.tax || 'normal', mood: S.title?.mood ?? 60, levy: S.title?.levy || null, cede: null, forValour: !!o.valour };
+  S.factions[REALM_REP[realm]] = clamp((S.factions[REALM_REP[realm]] || 0) + (o.bought ? -5 : 5), -100, 100);
+  return S.title;
+}
+// Daily income from your lands, and how your people feel about the taxes.
+export function fiefDaily(S, rng) {
+  const T = S.title;
+  if (!T?.fiefs.length) return { coin: 0, log: [] };
+  const tax = TAXES[T.tax] || TAXES.normal;
+  const log = [];
+  T.mood = clamp(T.mood + tax.mood + (rng() - 0.5) * 0.8, 0, 100);
+  let coin = 0;
+  const levyCut = T.levyMen && S.t < T.levyMen ? 0.7 : 1;
+  for (const f of T.fiefs) coin += FIEFS[f].base * tax.mul * (0.55 + T.mood / 220) * levyCut;
+  if (T.mood < 20 && rng() < 0.35) { log.push(`Your people refuse to pay. No taxes came in today from ${T.fiefs.map((f) => FIEFS[f].name).join(' and ')}.`); coin = 0; T.mood = clamp(T.mood + 4, 0, 100); }
+  else if (rng() < 0.03) { const lost = Math.round(coin * 0.8); log.push(`Bandits robbed the tax collector on the road (${fmt(lost)} lost).`); coin -= lost; }
+  if (T.mood <= 2) {
+    T.lowDays = (T.lowDays || 0) + 1;
+    if (T.lowDays >= 6) { const f = T.fiefs.pop(); T.lowDays = 0; T.mood = 40; log.push(`Your peasants rose up and drove out your bailiff. You have lost ${FIEFS[f].name}.`); }
+  } else T.lowDays = 0;
+  coin = Math.round(coin);
+  S.coin += coin;
+  return { coin, log };
+}
+// The muster for the war: a noble must send men, pay scutage or go in person.
+export function levyOptions(S) {
+  const T = TITLES[S.title.id];
+  return [
+    ...(S.title.fiefs.length ? [{ id: 'men', label: 'Send levies from your lands', note: 'Income -30% for 40 days; your people will resent it.' }] : []),
+    { id: 'scutage', label: `Pay scutage (${fmt(T.scutage)})`, note: 'Money instead of men.', cost: T.scutage },
+    { id: 'serve', label: 'Answer the call in person', note: 'Report to the army camp on the Katze Plains before the deadline.' },
+    { id: 'refuse', label: 'Refuse', note: 'The Crown will not forget (Crown standing -30).' },
+  ];
+}
+export function answerLevy(S, choice, now) {
+  const L = S.title?.levy;
+  if (!L || L.choice) return 'There is nothing to answer.';
+  const opt = levyOptions(S).find((o) => o.id === choice);
+  if (!opt) return 'Not possible.';
+  if (opt.cost && S.coin < opt.cost) return `You need ${fmt(opt.cost)}.`;
+  if (opt.cost) S.coin -= opt.cost;
+  L.choice = choice;
+  if (choice === 'men') { S.title.levyMen = now + 40 * DAY; S.title.mood = clamp(S.title.mood - 15, 0, 100); }
+  if (choice === 'refuse') S.factions.crown = clamp((S.factions.crown || 0) - 30, -100, 100);
+  return null;
+}
+// E-Rantel is ceded: lords of the land around it must choose a king.
+export function answerCession(S, choice) {
+  const T = S.title;
+  if (!T?.cede || T.cede.choice) return 'There is nothing to answer.';
+  T.cede.choice = choice;
+  if (choice === 'swear') { T.realm = 'sorcerer'; S.factions.crown = clamp((S.factions.crown || 0) - 40, -100, 100); S.factions.nazarick = clamp((S.factions.nazarick || 0) + 15, -100, 100); }
+  else { T.fiefs = []; S.factions.crown = clamp((S.factions.crown || 0) + 10, -100, 100); }
+  return null;
+}
+
+// ============================================================================ trade
+export const LICENCE_FEE = 500;
+export const CLERK_WAGE = 15;
+export const PREMISES = {
+  er_stall: { name: 'Market stall on E-Rantel\'s central square', place: 'erantel', buy: 0, rent: 40, slots: 10, traffic: 1.0 },
+  er_shop: { name: 'Shopfront on E-Rantel\'s merchant street', place: 'erantel', buy: 9000, rent: 0, slots: 24, traffic: 1.45 },
+  carne_corner: { name: 'A corner of the Carne village store', place: 'carne', buy: 0, rent: 6, slots: 6, traffic: 0.35 },
+  way_stall: { name: 'Stall in the waystation yard', place: 'waystation', buy: 0, rent: 15, slots: 8, traffic: 0.6 },
+};
+export function biz(S) { return (S.biz ||= { licence: null, shops: {}, wagons: [], log: [] }); }
+export function licenceCheck(S, ctx = {}) {
+  const problems = [];
+  if (biz(S).licence) problems.push('You already hold a trading licence.');
+  if (ctx.exposed > 0.3 && ctx.acceptance === 'hostile') problems.push('No guild will register what you are.');
+  const fee = Math.round(LICENCE_FEE * (ctx.exposed > 0.3 && ctx.acceptance === 'shunned' ? 2 : 1));
+  if (S.coin < fee) problems.push(`The fee is ${fmt(fee)}.`);
+  if ((S.factions.erantel || 0) < -20) problems.push('The city council will not register someone with your reputation in E-Rantel.');
+  return { fee, problems };
+}
+export function buyLicence(S, q, now) { if (q.problems.length) return false; S.coin -= q.fee; biz(S).licence = { since: now, realm: realmNow(S) }; return true; }
+export function premisesCheck(S, pid) {
+  const P = PREMISES[pid], B = biz(S), problems = [];
+  if (!B.licence) problems.push('You need a trading licence first.');
+  if (B.shops[pid]) problems.push('That is already yours.');
+  if (P.buy && S.coin < P.buy) problems.push(`It costs ${fmt(P.buy)}.`);
+  if (!P.buy && S.coin < P.rent * 7) problems.push(`The first week's rent (${fmt(P.rent * 7)}) is paid up front.`);
+  return { problems, cost: P.buy || P.rent * 7 };
+}
+export function takePremises(S, pid, now) {
+  const q = premisesCheck(S, pid);
+  if (q.problems.length) return q.problems[0];
+  S.coin -= q.cost;
+  biz(S).shops[pid] = { stock: [], markup: 0.15, till: 0, clerk: null, rep: 20, since: now, paidUntil: PREMISES[pid].buy ? Infinity : now + 7 * DAY, sold: 0, earned: 0 };
+  return null;
+}
+// What one customer pays for one unit in your shop.
+export function shopPrice(S, pid, id) {
+  const P = PREMISES[pid], it = ITEMS[id], sh = biz(S).shops[pid];
+  const imp = it.import ? 1.3 : 1;
+  return Math.max(1, Math.round(it.value * priceFactor(S, P.place, categoryOf(it)) * imp * (1 + (sh?.markup ?? 0.15))));
+}
+export function stockShop(S, pid, id, n) {
+  const sh = biz(S).shops[pid];
+  if (!sh) return 'Not your shop.';
+  if (ITEMS[id]?.type === 'quest') return 'You cannot sell that.';
+  const have = CH.invCount(S.inv, id);
+  n = Math.min(n, have);
+  if (n <= 0) return 'You have none.';
+  const st = sh.stock.find((x) => x.id === id);
+  if (!st && sh.stock.length >= PREMISES[pid].slots) return `No room: this place holds ${PREMISES[pid].slots} kinds of goods.`;
+  CH.invRemove(S.inv, id, n);
+  if (st) st.n += n; else sh.stock.push({ id, n });
+  return null;
+}
+export function unstockShop(S, pid, id, n) {
+  const sh = biz(S).shops[pid], st = sh?.stock.find((x) => x.id === id);
+  if (!st) return 'Not in stock.';
+  n = Math.min(n, st.n);
+  st.n -= n; CH.invAdd(S.inv, id, n);
+  if (!st.n) sh.stock.splice(sh.stock.indexOf(st), 1);
+  return null;
+}
+// ctx: { chaOf(compId) -> attribute modifier }
+function clerkMul(S, sh, ctx) {
+  if (!sh.clerk) return 0;
+  if (sh.clerk === 'hired') return 1;
+  return 1 + (ctx.chaOf?.(sh.clerk) || 0) * 0.12;
+}
+// A day of business in every shop you own: customers buy, rent falls due.
+export function shopDaily(S, rng, now, ctx = {}) {
+  const B = biz(S), log = [];
+  for (const [pid, sh] of Object.entries(B.shops)) {
+    const P = PREMISES[pid];
+    if (sh.clerk === 'hired') { sh.till -= CLERK_WAGE; }
+    if (sh.clerk && sh.clerk !== 'hired' && (!S.companions[sh.clerk] || S.made?.[sh.clerk]?.job !== 'merchant')) { if (S.made?.[sh.clerk]) delete S.made[sh.clerk].shop; sh.clerk = null; }
+    // rent comes out of the till, then your purse; three weeks unpaid and the landlord takes the place back
+    if (P.rent) {
+      if (sh.till >= P.rent) sh.till -= P.rent; else if (S.coin >= P.rent) S.coin -= P.rent; else sh.debt = (sh.debt || 0) + P.rent;
+      if ((sh.debt || 0) > P.rent * 21) { log.push(`The landlord took back your ${P.name.toLowerCase()} for unpaid rent; your stock was sold to cover it.`); delete B.shops[pid]; continue; }
+    }
+    const cm = clerkMul(S, sh, ctx);
+    if (!cm || !sh.stock.length) continue;
+    let earned = 0, sold = 0;
+    const pull = P.traffic * cm * (0.55 + sh.rep / 110) * Math.exp(-2.4 * sh.markup);
+    for (const st of [...sh.stock]) {
+      const it = ITEMS[st.id], cat = categoryOf(it);
+      const want = pull * priceFactor(S, P.place, cat) * 2.6 / (1 + it.value / 300) * (0.5 + rng());
+      const n = Math.min(st.n, Math.floor(want) + (rng() < want % 1 ? 1 : 0));
+      if (n <= 0) continue;
+      const price = shopPrice(S, pid, st.id);
+      earned += price * n; sold += n; st.n -= n;
+      tradeImpact(S, P.place, it, n, true);
+      if (!st.n) sh.stock.splice(sh.stock.indexOf(st), 1);
+    }
+    const tax = Math.round(earned * 0.05);
+    sh.till += earned - tax; sh.sold += sold; sh.earned += earned - tax;
+    sh.rep = clamp(sh.rep + (sold ? 0.6 : -0.2) - Math.max(0, sh.markup - 0.4) * 2, 0, 100);
+    if (sh.debt && sh.till > 0) { const pay = Math.min(sh.debt, sh.till); sh.debt -= pay; sh.till -= pay; }
+    if (sold) sh.lastDay = `Sold ${sold} item${sold > 1 ? 's' : ''} for ${fmt(earned)} (guild tax ${fmt(tax)}).`;
+  }
+  return log;
+}
+
+// ---------------------------------------------------------------------------- caravans
+export const WAGON_PRICE = 1800, WAGON_CAP = 200, GUARD_WAGE = 12;
+export const PLACE_IDS = ['erantel', 'carne', 'hollin', 'waystation', 'greenclaw'];
+export const placeName = (id) => TOWN_NAMES[id] || REGIONS[id]?.name || id;
+export function buyWagon(S, at, now) {
+  const B = biz(S);
+  if (!B.licence) return 'You need a trading licence first.';
+  if (S.coin < WAGON_PRICE) return `A wagon and team cost ${fmt(WAGON_PRICE)}.`;
+  if (B.wagons.length >= 4) return 'Four wagons is as many as you can manage.';
+  S.coin -= WAGON_PRICE;
+  B.wagons.push({ id: 'w' + (B.wagons.length + 1) + '_' + (now % 1000 | 0), name: `Wagon ${B.wagons.length + 1}`, at, cargo: [], trip: null });
+  return null;
+}
+export const cargoCount = (w) => w.cargo.reduce((a, x) => a + x.n, 0);
+export function loadWagon(S, w, id, n) {
+  if (w.trip) return 'That wagon is on the road.';
+  if (ITEMS[id]?.type === 'quest') return 'You cannot sell that.';
+  n = Math.min(n, CH.invCount(S.inv, id), WAGON_CAP - cargoCount(w));
+  if (n <= 0) return cargoCount(w) >= WAGON_CAP ? 'The wagon is full.' : 'You have none.';
+  CH.invRemove(S.inv, id, n);
+  const c = w.cargo.find((x) => x.id === id); if (c) c.n += n; else w.cargo.push({ id, n });
+  return null;
+}
+export function unloadWagon(S, w, id, n) {
+  if (w.trip) return 'That wagon is on the road.';
+  const c = w.cargo.find((x) => x.id === id);
+  if (!c) return 'Not on the wagon.';
+  n = Math.min(n, c.n); c.n -= n; CH.invAdd(S.inv, id, n);
+  if (!c.n) w.cargo.splice(w.cargo.indexOf(c), 1);
+  return null;
+}
+// Where a wagon can go from where it stands, how long it takes and how dangerous the road is.
+export function routes(S, from, now) {
+  const out = [];
+  for (const p of PLACES_OPEN(S)) if (p !== from) out.push({ id: p, name: placeName(p), days: Math.max(0.5, travelDays(from, p)), danger: routeDanger(S, from, p, now), off: false, open: true });
+  for (const [id, R] of Object.entries(REGIONS)) {
+    const why = regionClosed(S, id, now);
+    out.push({ id, name: R.name, days: R.days + (from === 'erantel' ? 0 : 1), danger: R.danger + warDanger(S, now) * (R.nation === 'empire' ? 1 : 0.3), off: true, open: !why, why });
+  }
+  return out;
+}
+function PLACES_OPEN(S) { return PLACE_IDS.filter((p) => p !== 'greenclaw' || (S.factions.lizardmen || 0) >= 10); }
+function warDanger(S, now) { const d = day(now); return d >= 145 && d <= 165 ? 0.2 : 0; }
+export function regionClosed(S, id, now) {
+  const R = REGIONS[id], d = day(now);
+  if (R.nation === 'empire' && d >= 150 && d <= 163 && realmNow(S) === 'kingdom') return 'The border is closed: the Empire\'s army is on the march.';
+  if (R.nation === 'kingdom' && S.flags['kingdom.fallen']) return 'The Kingdom has fallen.';
+  return null;
+}
+function routeDanger(S, a, b, now) {
+  let d = 0.08;
+  if (a === 'greenclaw' || b === 'greenclaw') d = 0.22;
+  if ((a === 'carne' || b === 'carne') && !S.flags['carne.raided'] && day(now) < 2) d = 0.2;
+  return d + warDanger(S, now) * 0.4;
+}
+// Unit price paid at a destination for your goods (a caravan sells in bulk, a little under market).
+export function sellAt(S, dest, id, inPerson = false) {
+  const it = ITEMS[id], cat = categoryOf(it), R = REGIONS[dest];
+  const base = R ? (R.wants[cat] || 1) * (R.sells[id] ? 0.6 : 1) : priceFactor(S, dest, cat) * (it.import ? 1.3 : 1) * (LOCAL_GOODS[dest]?.[id] ? 0.7 : 1);
+  return Math.max(0, Math.round(it.value * 0.8 * base * (inPerson ? 1.1 : 1)));
+}
+// What you can buy cheaply at a destination to bring back.
+export function goodsAt(dest) {
+  const list = REGIONS[dest]?.sells || LOCAL_GOODS[dest] || {};
+  return Object.entries(list).filter(([id]) => ITEMS[id]).map(([id, m]) => ({ id, price: Math.max(1, Math.round(ITEMS[id].value * m)) }));
+}
+// Plan a trip: guards are hired mercenaries paid for the whole round trip; escorts are your own followers.
+export function caravanPlan(S, w, dest, o = {}, now = S.t) {
+  const r = routes(S, w.at, now).find((x) => x.id === dest);
+  const problems = [];
+  if (!r) return { problems: ['There is no road there from here.'] };
+  if (!r.open) problems.push(r.why);
+  if (w.trip) problems.push('That wagon is already on the road.');
+  const guards = o.guards || 0, escorts = (o.escorts || []).filter((id) => S.companions[id]);
+  const wages = Math.round(guards * GUARD_WAGE * r.days * 2);
+  const budget = Math.max(0, Math.round(o.budget || 0));
+  if (S.coin < wages + budget) problems.push(`You need ${fmt(wages + budget)} (guards' wages${budget ? ' and the buying money' : ''}).`);
+  if (REGIONS[dest]?.humansOnly && escorts.some((id) => S.companions[id].race !== 'human')) problems.push('The Theocracy turns back anyone who is not human.');
+  const value = w.cargo.reduce((a, c) => a + sellAt(S, dest, c.id) * c.n, 0);
+  const strength = guards * 8 + escorts.reduce((a, id) => a + CH.totalLevel(S.companions[id]) * 2, 0);
+  const threat = 12 + r.danger * 60 + value / 400;
+  const risk = clamp(r.danger * (1.4 - Math.min(1.2, strength / threat)), 0.01, 0.9);
+  return { dest, name: r.name, days: r.days, danger: r.danger, wages, budget, guards, escorts, value, risk, problems, off: r.off };
+}
+export function sendCaravan(S, w, plan, now) {
+  if (plan.problems.length) return plan.problems[0];
+  S.coin -= plan.wages + plan.budget;
+  w.trip = { from: w.at, to: plan.dest, depart: now, arrive: now + plan.days * DAY, back: now + plan.days * 2 * DAY, guards: plan.guards, escorts: plan.escorts, budget: plan.budget, risk: plan.risk, stage: 'out' };
+  for (const id of plan.escorts) { const c = S.companions[id]; if (c) { c.caravan = w.id; c.waitAt = null; } }
+  return null;
+}
+// An ambush on the road: guards and escorts against the robbers. Returns what was lost.
+function ambush(S, w, rng, log) {
+  const T = w.trip;
+  const strength = T.guards * 8 + T.escorts.reduce((a, id) => a + (S.companions[id] ? CH.totalLevel(S.companions[id]) * 2 : 0), 0);
+  const roll = rng() * 40 + 10;
+  if (strength >= roll) {
+    if (T.guards && rng() < 0.35) { T.guards--; log.push(`${w.name} was ambushed on the road to ${placeName(T.to)}. The robbers were beaten off, but one guard died.`); }
+    else log.push(`${w.name} was ambushed on the road to ${placeName(T.to)}, and the attackers were driven off.`);
+    for (const id of T.escorts) { const c = S.companions[id]; if (c) c.hp = Math.max(1, Math.round(c.hp * 0.7)); }
+    return;
+  }
+  const frac = strength > roll * 0.5 ? 0.35 : 0.75;
+  for (const c of w.cargo) c.n = Math.floor(c.n * (1 - frac));
+  w.cargo = w.cargo.filter((c) => c.n > 0);
+  T.budget = Math.floor(T.budget * (1 - frac));
+  for (const id of T.escorts) { const c = S.companions[id]; if (c) { c.hp = 1; c.injured = true; } }
+  log.push(`${w.name} was robbed on the road to ${placeName(T.to)}: about ${Math.round(frac * 100)}% of the goods were taken.`);
+}
+// Sell the cargo where the wagon stands and spend the budget on return goods.
+export function tradeAtDest(S, w, dest, inPerson, log) {
+  let got = 0;
+  for (const c of w.cargo) { got += sellAt(S, dest, c.id, inPerson) * c.n; if (!REGIONS[dest]) tradeImpact(S, dest, ITEMS[c.id], c.n, true); }
+  const sold = w.cargo.reduce((a, c) => a + c.n, 0);
+  w.cargo = [];
+  const tax = Math.round(got * (REGIONS[dest] ? 0.08 : 0.05));
+  got -= tax;
+  let budget = w.trip?.budget || 0;
+  const goods = goodsAt(dest).sort((a, b) => (ITEMS[b.id].value / b.price) - (ITEMS[a.id].value / a.price));
+  let bought = 0;
+  for (const g of goods) {
+    const n = Math.min(Math.floor(budget / goods.length / g.price) || Math.floor(budget / g.price), WAGON_CAP - cargoCount(w));
+    if (n <= 0) continue;
+    budget -= n * g.price; bought += n;
+    const c = w.cargo.find((x) => x.id === g.id); if (c) c.n += n; else w.cargo.push({ id: g.id, n });
+  }
+  if (w.trip) w.trip.budget = 0;
+  if (sold) log.push(`${w.name} sold ${sold} goods at ${placeName(dest)} for ${fmt(got)} after ${REGIONS[dest] ? 'tolls' : 'guild tax'} (${fmt(tax)}).${bought ? ` Bought ${bought} goods to bring back.` : ''}`);
+  return { got: got + budget, bought };
+}
+// Wagons on the road arrive, trade and come home. Money is paid to you when the wagon returns.
+export function caravanTick(S, now, rng) {
+  const log = [];
+  for (const w of biz(S).wagons) {
+    const T = w.trip;
+    if (!T) continue;
+    if (T.stage === 'out' && now >= T.arrive) {
+      if (rng() < T.risk) ambush(S, w, rng, log);
+      const r = tradeAtDest(S, w, T.to, false, log);
+      T.purse = r.got;
+      T.stage = 'back';
+    }
+    if (T.stage === 'back' && now >= T.back) {
+      if (rng() < T.risk * 0.7) ambush(S, w, rng, log);
+      S.coin += T.purse || 0;
+      log.push(`${w.name} is back at ${placeName(T.from)}${T.purse ? ` and pays over ${fmt(T.purse)}` : ''}${w.cargo.length ? `, with ${cargoCount(w)} goods aboard` : ''}.`);
+      // escorts wait for you where the wagon stops
+      for (const id of T.escorts) { const c = S.companions[id]; if (c) { delete c.caravan; c.waitAt = { town: T.from, place: placeName(T.from) }; } }
+      w.at = T.from; w.trip = null;
+    }
+  }
+  return log;
+}
+
+// ============================================================================ military service
+export const ARMIES = {
+  kingdom: {
+    name: 'the Royal Army of Re-Estize', officer: 'guard_captain', faction: 'crown',
+    ranks: [{ name: 'Levy', pay: 5, merit: 0, lvl: 1 }, { name: 'Soldier', pay: 11, merit: 15, lvl: 3 }, { name: 'Sergeant', pay: 24, merit: 45, lvl: 6 }, { name: 'Lieutenant', pay: 48, merit: 100, lvl: 10 }, { name: 'Captain', pay: 95, merit: 200, lvl: 15 }],
+    missions: ['road_patrol', 'katze_watch', 'border_skirmish'],
+  },
+  empire: {
+    name: 'the Imperial army (mercenary contract)', officer: 'way_keeper', faction: 'empire',
+    ranks: [{ name: 'Hired Blade', pay: 15, merit: 0, lvl: 4 }, { name: 'Veteran', pay: 32, merit: 30, lvl: 8 }, { name: 'Mercenary Captain', pay: 75, merit: 90, lvl: 13 }],
+    missions: ['kingdom_patrol', 'katze_watch'],
+  },
+};
+// Can the player sign up with this army now? ctx: { acceptance, exposed, now }
+export function enlistCheck(S, army, ctx = {}) {
+  const A = ARMIES[army], problems = [], d = day(ctx.now ?? S.t);
+  if (S.service?.army) problems.push(`You already serve ${ARMIES[S.service.army].name}.`);
+  if (S.flags[army + '.deserter']) problems.push('Deserters are hanged, not hired.');
+  if (army === 'kingdom') {
+    if (S.flags['erantel.sorcerer']) problems.push('The Royal Army has left E-Rantel. It belongs to the Sorcerer King now.');
+    if (S.flags['kingdom.army.broken']) problems.push('The Royal Army was destroyed at Katze. There is nothing left to join.');
+    if (ctx.exposed > 0.3 && ctx.acceptance !== 'accepted') problems.push('The Royal Army only takes humans.');
+  }
+  if (army === 'empire') {
+    if (!S.arcsDone?.ultimatum) problems.push('The Empire is not hiring here yet.');
+    if (d > 163) problems.push('The war is over. The Imperial officer has gone home.');
+    if (ctx.exposed > 0.3 && ctx.acceptance === 'hostile') problems.push('"We hire swords, not monsters."');
+  }
+  if (CH.totalLevel(S.player) < A.ranks[0].lvl) problems.push(`Level ${A.ranks[0].lvl} needed.`);
+  return { problems };
+}
+export function enlist(S, army, now) {
+  const past = S.service?.past || {};
+  S.service = { army, rank: 0, merit: 0, since: now, lastReport: now, owed: 0, orders: null, past };
+  S.factions[ARMIES[army].faction] = clamp((S.factions[ARMIES[army].faction] || 0) + 3, -100, 100);
+}
+export function rankName(S) { const s = S.service; return s?.army ? ARMIES[s.army].ranks[s.rank].name : null; }
+export function promotionCheck(S) {
+  const s = S.service, A = ARMIES[s?.army];
+  if (!A) return { problems: ['You are not enlisted.'] };
+  const next = A.ranks[s.rank + 1];
+  if (!next) return { problems: ['There is no higher rank for you here.'] };
+  const problems = [];
+  if (s.merit < next.merit) problems.push(`${next.merit} merit needed (you have ${s.merit}).`);
+  if (CH.totalLevel(S.player) < next.lvl) problems.push(`Level ${next.lvl} needed.`);
+  return { next, problems };
+}
+export function promote(S) { const q = promotionCheck(S); if (q.problems.length) return q.problems[0]; S.service.rank++; return null; }
+export function addMerit(S, n) { if (S.service?.army) S.service.merit += n; }
+// Reporting in: collect your pay, and the officer knows you have not run off.
+export function reportIn(S, now) {
+  const s = S.service;
+  if (!s?.army) return 0;
+  const pay = Math.round(s.owed);
+  S.coin += pay; s.owed = 0; s.lastReport = now;
+  return pay;
+}
+export function discharge(S, now, how = 'honour') {
+  const s = S.service;
+  if (!s?.army) return;
+  const army = s.army;
+  s.past = { ...(s.past || {}), [army]: Math.max(s.merit, s.past?.[army] || 0) };
+  if (how === 'desert') { S.flags[army + '.deserter'] = now; S.factions[ARMIES[army].faction] = clamp((S.factions[ARMIES[army].faction] || 0) - 25, -100, 100); }
+  else if (how === 'honour') S.coin += Math.round(s.owed);
+  S.service = { army: null, past: s.past, veteran: s.veteran };
+}
+// One day of service: pay accrues; a soldier who stops reporting for two weeks has deserted.
+export function serviceDaily(S, now) {
+  const s = S.service, log = [];
+  if (!s?.army) return log;
+  s.owed += ARMIES[s.army].ranks[s.rank].pay;
+  const silent = now - s.lastReport;
+  if (silent > 14 * DAY && !s.orders?.camp) { log.push(`You have not reported to your officer for two weeks. ${ARMIES[s.army].name[0].toUpperCase() + ARMIES[s.army].name.slice(1)} now lists you as a deserter.`); discharge(S, now, 'desert'); return log; }
+  if (silent > 9 * DAY && silent <= 10 * DAY) log.push('Your officer expects you to report in soon, or you will be listed as a deserter.');
+  if (s.orders?.camp && !s.orders.reported && now > s.orders.by) { log.push('You did not report to the army camp at Katze in time. You are listed as a deserter.'); discharge(S, now, 'desert'); }
+  return log;
+}
+// Missions an officer hands out; each becomes a quest to kill a force that appears at the given place.
+export const MISSIONS = {
+  road_patrol: { title: 'Road patrol', desc: 'Bandits are robbing carts on the road between E-Rantel and the waystation. Find them and put an end to it.', at: { x: 660, z: 586 }, members: [['bandit', 3], ['bandit', 3], ['bandit_archer', 3], ['bandit', 4]], merit: 6, coin: 60 },
+  katze_watch: { title: 'Watch on the Katze Plains', desc: 'The undead of the Katze Plains are stirring. Thin them out before the army marches through.', at: { x: 860, z: 880 }, members: [['skeleton', 4], ['skeleton', 4], ['skeleton_archer', 4], ['zombie', 5], ['ghoul', 5]], merit: 10, coin: 90 },
+  border_skirmish: { title: 'Border skirmish', desc: 'An Imperial scouting party has crossed onto the eastern edge of the Katze Plains. Drive them back.', at: { x: 960, z: 820 }, members: [['imperial', 10], ['imperial', 10], ['soldier', 6]], merit: 18, coin: 200, until: 160 },
+  kingdom_patrol: { title: 'Kingdom patrol', desc: 'A Kingdom patrol is scouting the eastern Katze Plains for the Royal Army. The Empire wants it gone.', at: { x: 940, z: 840 }, members: [['soldier', 6], ['soldier', 6], ['soldier', 6], ['guard', 9]], merit: 14, coin: 240, until: 160 },
+};
+export function missionFor(S, key, now) {
+  const M = MISSIONS[key], A = ARMIES[S.service?.army];
+  if (!M || !A?.missions.includes(key)) return null;
+  if (M.until && day(now) >= M.until) return null;
+  const mids = [...new Set(M.members.map(([m]) => m))];
+  return {
+    id: `mil_${key}_${day(now)}`, kind: 'kill', tpl: 'mil_' + key, title: M.title, desc: M.desc, giver: A.officer, place: 'erantel', state: 'active', posted: now, deadline: now + 6 * DAY, progress: 0,
+    target: { monster: mids, n: M.members.length }, reward: { coin: M.coin, merit: M.merit, rep: { [A.faction]: 2 } }, spawn: { x: M.at.x, z: M.at.z, members: M.members }, military: S.service.army,
+  };
+}
+// The muster for the war (a timeline event) puts the army and the nobility on notice.
+export function onMuster(S, now) {
+  const log = [];
+  const by = (day(now) + 8) * DAY + 18 * 3600;
+  if (S.service?.army === 'kingdom') { S.service.orders = { camp: 'katze', by, reported: false }; log.push('Orders: every soldier of the Royal Army is to report to the war camp on the Katze Plains within eight days.'); }
+  if (S.service?.army === 'empire') { S.service.orders = { camp: 'katze', by, reported: false }; log.push('Your Imperial officer passes the word: join the Imperial lines on the east of the Katze Plains within eight days.'); }
+  if (S.title && S.title.realm === 'kingdom') { S.title.levy = { by, choice: null }; log.push(`As ${styledName(S)}, you owe the Crown men for the war. Answer the levy in your Career menu within eight days.`); }
+  return log;
+}
+// Deadlines on the levy: silence counts as refusal.
+export function levyDaily(S, now) {
+  const L = S.title?.levy, log = [];
+  if (L && !L.choice && now > L.by) { answerLevy(S, 'refuse', now); log.push('You did not answer the levy. The Crown counts it as a refusal.'); }
+  if (L?.choice === 'serve' && !L.done && now > L.by && !S.service?.orders?.reported && !L.reported) { L.done = true; S.factions.crown = clamp((S.factions.crown || 0) - 20, -100, 100); log.push('You promised to come to Katze in person and did not. The Crown remembers.'); }
+  return log;
+}
+export function onCession(S, now) {
+  const log = [];
+  if (S.service?.army === 'kingdom') { discharge(S, now, 'honour'); log.push('With E-Rantel ceded, the Royal Army\'s garrison marches west. Your service ends.'); }
+  if (S.title?.realm === 'kingdom' && S.title.fiefs.length) { S.title.cede = { by: now + 10 * DAY, choice: null }; log.push('Your lands now lie in the Sorcerer Kingdom. Swear fealty to the Sorcerer King and keep them, or stay loyal to the Crown and lose them (Career menu, within ten days).'); }
+  return log;
+}
+export function cessionDaily(S, now) {
+  const C = S.title?.cede;
+  if (C && !C.choice && now > C.by) { answerCession(S, 'loyal'); return ['You made no choice. Your lands pass to the Sorcerer King\'s administration; you keep only your title.']; }
+  return [];
+}

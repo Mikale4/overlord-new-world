@@ -11,6 +11,7 @@ import { unitFromMonster } from '../rpg/combat.js';
 import { dayOf, hourOf, HOUR, DAY, fmtDate } from '../sim/time.js';
 import { PLACES } from '../world/geo.js';
 import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
+import * as CAR from '../rpg/careers.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25 };
 export const PROPERTIES = {
@@ -176,6 +177,8 @@ function npcMenu(g, n, ent, calmed) {
   if (n.role === 'receptionist' || n.id === 'ainzach') guildOptions(g, n, ent, opts);
   // City hall: property
   if (n.id === 'panasolei' || (n.role === 'clerk' && n.place === 'erantel') || n.id === 'carne_chief') propertyOptions(g, n, ent, opts);
+  // Titles, trade licences, shop premises, the army
+  careerOptions(g, n, ent, opts);
   // Recruitment
   if ((n.recruit || n.guildNPC) && !n.inParty) opts.push(recruitOpt(g, n, ent));
   // Gift
@@ -275,6 +278,91 @@ function propertyOptions(g, n, ent, opts) {
       { label: 'Back', fn: () => npcMenu(g, n, ent) },
     ],
   }) });
+}
+
+// ------------------------------------------------------------------ careers: titles, trade, soldiering
+const probs = (q) => (q.problems?.length ? '\n\n' + q.problems.map((p) => '✕ ' + p).join('\n') : '');
+function careerOptions(g, n, ent, opts) {
+  const S = g.S, B = CAR.biz(S);
+  if (n.id === 'panasolei') {
+    const realm = CAR.realmNow(S);
+    if (CAR.nextTitle(S) || S.petition) opts.push({ label: realm === 'kingdom' ? 'I wish to petition the Crown for a title.' : 'I wish to serve the Sorcerer King as one of his nobles.', fn: () => titleMenu(g, n, ent) });
+    if (!B.licence) opts.push({ label: 'I want a licence to trade.', fn: () => licenceMenu(g, n, ent) });
+    else opts.push({ label: 'Where in the city could I open a shop?', fn: () => premisesMenu(g, n, ent, ['er_stall', 'er_shop']) });
+  }
+  if (n.id === 'carne_chief' && B.licence) opts.push({ label: 'Could I sell goods from a corner of your store?', fn: () => premisesMenu(g, n, ent, ['carne_corner']) });
+  if (n.id === 'way_keeper') {
+    if (B.licence) opts.push({ label: 'Could I keep a stall in your yard?', fn: () => premisesMenu(g, n, ent, ['way_stall']) });
+    if (S.arcsDone?.ultimatum && dayOf(S.t) <= 163) opts.push({ label: S.service?.army === 'empire' ? 'I need to speak to the Imperial officer.' : 'I hear there is an Imperial officer upstairs, hiring.', fn: () => armyMenu(g, n, ent, 'empire') });
+  }
+  if (n.id === 'guard_captain' && (!S.flags['erantel.sorcerer'] || S.service?.army === 'kingdom')) opts.push({ label: S.service?.army === 'kingdom' ? 'Reporting for duty, Captain.' : 'I want to join the Royal Army.', fn: () => armyMenu(g, n, ent, 'kingdom') });
+}
+function titleMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (S.petition) return { who: n.name, text: `"Your petition to be made ${CAR.titleName(S, S.petition.id)} is on its way. The answer should come by ${fmtDate(S.petition.due)}."`, opts: [back] };
+  const id = CAR.nextTitle(S), T = CAR.TITLES[id], ctx = g.careerCtx(), realm = CAR.realmNow(S);
+  const qm = CAR.titleCheck(S, id, 'merit', ctx), qb = CAR.titleCheck(S, id, 'buy', ctx);
+  const name = CAR.titleName(S, id);
+  const text = realm === 'kingdom'
+    ? `"The Crown grants titles to those who have served it well. I can forward a petition to the royal capital: a ${name.toLowerCase()}'s patent costs ${fmtCoins(T.fee)} in fees."${qm.notes.length ? '\n\n' + qm.notes.join(' ') : ''}${probs(qm)}${T.bribe ? `\n\nHe lowers his voice. "There are... lords of the Noble faction who sell patents to the right people. ${fmtCoins(T.bribe)}, I am told, and they ask fewer questions."${probs(qb)}` : ''}`
+    : `"His Majesty the Sorcerer King rewards those who serve him. A ${name.toLowerCase()}'s patent costs ${fmtCoins(T.fee)}, and he will know whether you have earned it."${probs(qm)}`;
+  const go = (q) => () => { if (!CAR.petition(S, q, S.t)) return { who: n.name, text: q.problems[0], opts: [back] }; g.journal(`You petitioned to be made ${name}. An answer will come in ${q.days} days.`); return { who: n.name, text: '"It will be sent today. Patience."', opts: [back] }; };
+  return { who: n.name, sub: 'Mayor of E-Rantel', text, opts: [
+    { label: `Petition (${fmtCoins(T.fee)})`, off: qm.problems.length > 0, fn: go(qm) },
+    ...(realm === 'kingdom' && T.bribe ? [{ label: `Buy a patent (${fmtCoins(T.bribe)})`, off: qb.problems.length > 0, fn: go(qb) }] : []),
+    back,
+  ] };
+}
+function licenceMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const q = CAR.licenceCheck(S, g.careerCtx());
+  return { who: n.name, text: `"A licence lets you keep a shop, sell in bulk and send wagons on the roads under the protection of the law. The fee is ${fmtCoins(q.fee)}. Merchants pay a twentieth of their sales to the guild."${probs(q)}`, opts: [
+    { label: `Pay ${fmtCoins(q.fee)}`, off: q.problems.length > 0, fn: () => { if (!CAR.buyLicence(S, q, S.t)) return { who: n.name, text: q.problems[0], opts: [back] }; g.sfx('coin'); g.journal('You are now a licensed merchant. Shops, wagons and caravans are managed from the Career menu.', true); return { who: n.name, text: '"Here is your seal. Don\'t make me regret it."', opts: [back] }; } },
+    back,
+  ] };
+}
+function premisesMenu(g, n, ent, ids) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  return { who: n.name, text: ids.map((id) => { const P = CAR.PREMISES[id]; return `${P.name}: ${P.buy ? `${fmtCoins(P.buy)} to buy` : `${fmtCoins(P.rent)} a day`}, room for ${P.slots} kinds of goods.`; }).join('\n') + '\n\nYou need someone behind the counter while you are away: hire a clerk or put one of your own merchants there (Career menu).', opts: [
+    ...ids.map((id) => { const P = CAR.PREMISES[id], q = CAR.premisesCheck(S, id); return { label: `${CAR.biz(S).shops[id] ? 'Already yours: ' : P.buy ? 'Buy: ' : 'Rent: '}${P.name}`, off: q.problems.length > 0, fn: () => { const err = CAR.takePremises(S, id, S.t); if (err) return { who: n.name, text: err, opts: [back] }; g.sfx('coin'); g.journal(`${P.name} is now yours. Stock it from the Career menu while you are there.`, true); return { who: n.name, text: '"It\'s yours. Good trading."', opts: [back] }; } }; }),
+    back,
+  ] };
+}
+function armyMenu(g, n, ent, army) {
+  const S = g.S, A = CAR.ARMIES[army], s = S.service, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const who = army === 'empire' ? 'An Imperial officer' : n.name;
+  const again = () => armyMenu(g, n, ent, army);
+  if (s?.army !== army) {
+    const q = CAR.enlistCheck(S, army, g.careerCtx());
+    const ranks = A.ranks.map((r) => `${r.name} (${fmtCoins(r.pay)}/day)`).join(' → ');
+    const pitch = army === 'kingdom'
+      ? '"The Crown needs every able body. You\'ll be paid each day you serve; report to me at least once a week or you\'ll be counted a deserter. When the call comes to march, you march."'
+      : 'A knight in black-lacquered plate looks you over. "The Empire pays well for capable blades. You\'ll take our orders until the campaign is over. Desert, and we will find you."';
+    return { who, text: `${pitch}\n\nRanks: ${ranks}.${probs(q)}`, opts: [
+      { label: army === 'kingdom' ? 'Enlist' : 'Sign the contract', off: q.problems.length > 0, fn: () => { CAR.enlist(S, army, S.t); g.journal(`You joined ${A.name} as a ${A.ranks[0].name}.`, true); g.sfx('confirm'); return again(); } },
+      back,
+    ] };
+  }
+  const rank = A.ranks[s.rank], pq = CAR.promotionCheck(S);
+  const opts = [];
+  opts.push({ label: `Report in${s.owed >= 1 ? ` and draw your pay (${fmtCoins(Math.round(s.owed))})` : ''}`, fn: () => { const p = CAR.reportIn(S, S.t); if (p) g.sfx('coin'); return { who, text: p ? `"${fmtCoins(p)}. Sign here."` : '"Noted."', opts: [{ label: 'Back', fn: again }] }; } });
+  for (const key of A.missions) {
+    const M = CAR.MISSIONS[key];
+    if (S.quests.some((x) => x.tpl === 'mil_' + key)) continue;
+    const q = CAR.missionFor(S, key, S.t);
+    if (q) opts.push({ label: `Orders: ${M.title} (+${M.merit} merit, ${fmtCoins(M.coin)})`, fn: () => { g.acceptQuest(q); return { who, text: `"${M.desc} Report back to me when it's done."`, opts: [{ label: 'Back', fn: again }] }; } });
+  }
+  if (army === 'kingdom' && s.dutyDay !== dayOf(S.t)) opts.push({ label: 'Stand a watch on the walls (8 hours)', fn: () => { s.dutyDay = dayOf(S.t); g.advanceTime(8 * HOUR); CAR.addMerit(S, 2); s.owed += rank.pay * 0.5; s.lastReport = S.t; return { who, text: 'Eight cold, quiet hours on the walls. (+2 merit, extra pay)', opts: [{ label: 'Back', fn: again }] }; } });
+  if (pq.next) opts.push({ label: `Ask for promotion to ${pq.next.name}`, off: pq.problems.length > 0, fn: () => { const err = CAR.promote(S); if (err) return { who, text: err, opts: [{ label: 'Back', fn: again }] }; g.sfx('levelup'); g.journal(`Promoted to ${CAR.rankName(S)} in ${A.name}.`, true); return { who, text: `"You've earned it. ${CAR.rankName(S)}."`, opts: [{ label: 'Back', fn: again }] }; } });
+  const canLeave = !s.orders?.camp && S.t - s.since >= 10 * DAY;
+  opts.push({ label: canLeave ? 'I want to leave the service.' : 'Buy yourself out of the service (300c)', off: !canLeave && S.coin < 300, fn: () => {
+    if (s.orders?.camp) return { who, text: '"Leave? Now? With the army marching? Only deserters leave now."', opts: [{ label: 'Desert anyway', fn: () => { CAR.discharge(S, S.t, 'desert'); g.journal(`You deserted ${A.name}.`, true); return null; } }, { label: 'Back', fn: again }] };
+    if (!canLeave) S.coin -= 300;
+    CAR.discharge(S, S.t, 'honour'); g.journal(`You left ${A.name} with an honourable discharge.`, true);
+    return { who, text: '"Very well. Your papers."', opts: [back] };
+  } });
+  opts.push(back);
+  return { who, sub: `${rank.name} · ${s.merit} merit`, text: `${s.orders?.camp ? `Orders: report to the war camp on the Katze Plains by ${fmtDate(s.orders.by)}.${s.orders.reported ? ' (You have reported.)' : ''}\n\n` : ''}Pay owed: ${fmtCoins(Math.round(s.owed))}. Last report: ${fmtDate(s.lastReport)}.${pq.next ? `\nNext rank: ${pq.next.name}.${probs(pq)}` : ''}`, opts };
 }
 
 function recruitOpt(g, n, ent) {

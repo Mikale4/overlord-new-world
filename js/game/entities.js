@@ -197,6 +197,7 @@ export class Entities {
       const c = S.companions[id];
       if (!c) return;
       let e = this.comp.get(id);
+      if (c.caravan) { if (e) this.remove(e); return; } // away with one of your wagons
       const look = JSON.stringify(lookForChar(c)) + (c.form || c.monster || '');
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {

@@ -1,0 +1,180 @@
+// Careers: titles and lands, shops and caravans, service in the armies.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as CAR from '../js/rpg/careers.js';
+import { newCharacter, addClassLevel, gainXP, invAdd, invCount } from '../js/rpg/character.js';
+import { initFactions, initMarkets } from '../js/sim/society.js';
+
+const DAY = 86400;
+function state(lvl = 1, o = {}) {
+  const p = newCharacter({ id: 'player', name: 'Ilse', sex: 'f', race: o.race || 'human', cls: 'fighter', isPlayer: true });
+  for (let i = 1; i < lvl; i++) { gainXP(p, 1e6); addClassLevel(p, 'fighter'); }
+  p.pendingLevels = 0;
+  return { player: p, inv: [], coin: o.coin ?? 500000, factions: initFactions(), flags: {}, markets: initMarkets(), companions: {}, party: [], made: {}, t: o.t ?? 20 * DAY, arcsDone: {}, quests: [] };
+}
+const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
+
+test('titles: requirements, petitions, bought patents and promotions in order', () => {
+  const S = state(4);
+  let q = CAR.titleCheck(S, 'knight', 'merit', { now: S.t });
+  assert.ok(q.problems.some((p) => /Level 5/.test(p)) && q.problems.some((p) => /Crown/.test(p)) && q.problems.some((p) => /deed/.test(p)));
+  assert.ok(CAR.titleCheck(S, 'baron', 'merit', { now: S.t }).problems.some((p) => /first be made Knight/.test(p)), 'titles come in order');
+  const R = state(6); R.factions.crown = 55;
+  q = CAR.titleCheck(R, 'knight', 'merit', { now: R.t });
+  assert.deepEqual(q.problems, []);
+  const coin = R.coin;
+  assert.ok(CAR.petition(R, q, R.t));
+  assert.equal(R.coin, coin - CAR.TITLES.knight.fee);
+  assert.equal(CAR.resolvePetition(R, R.t + DAY), null, 'the patent takes days');
+  assert.match(CAR.resolvePetition(R, R.t + 7 * DAY), /Dame Ilse/);
+  assert.equal(R.title.id, 'knight');
+  // a bought patent needs no deed or standing, costs far more and the old nobility sneers
+  const B = state(6);
+  const qb = CAR.titleCheck(B, 'knight', 'buy', { now: B.t });
+  assert.deepEqual(qb.problems, []);
+  CAR.petition(B, qb, B.t); CAR.resolvePetition(B, B.t + 4 * DAY);
+  assert.ok(B.title.bought && B.factions.crown < 0);
+  assert.ok(CAR.titleCheck(B, 'count', 'buy', { now: B.t }).problems.length, 'a count\'s patent cannot be bought');
+  // not for heteromorphs in the Kingdom, unless disguised
+  assert.ok(CAR.titleCheck(state(6, { race: 'skeleton' }), 'knight', 'buy', { acceptance: 'hostile', exposed: 1 }).problems.some((p) => /Crown will not/.test(p)));
+  // under the Sorcerer King, standing with Nazarick counts and nothing is for sale
+  const Z = state(6); Z.flags['erantel.sorcerer'] = 1; Z.factions.nazarick = 30;
+  assert.ok(CAR.titleCheck(Z, 'knight', 'buy', {}).problems.some((p) => /not for sale/.test(p)));
+  assert.deepEqual(CAR.titleCheck(Z, 'knight', 'merit', {}).problems, []);
+});
+
+test('fiefs pay taxes; heavy taxes anger people until they revolt', () => {
+  const S = state(12); S.factions.crown = 60;
+  CAR.grantTitle(S, 'knight', 'kingdom', { now: 0 });
+  CAR.grantTitle(S, 'baron', 'kingdom', { now: 0 });
+  assert.deepEqual(S.title.fiefs, ['hollin']);
+  const c0 = S.coin;
+  const r = CAR.fiefDaily(S, seq(0.5));
+  assert.ok(r.coin > 0 && S.coin === c0 + r.coin);
+  S.title.tax = 'crushing';
+  let fair = 0, crush = 0;
+  { const T = state(12); CAR.grantTitle(T, 'baron', 'kingdom', { now: 0 }); fair = CAR.fiefDaily(T, seq(0.5)).coin; }
+  crush = CAR.fiefDaily(S, seq(0.5)).coin;
+  assert.ok(crush > fair, 'heavier taxes pay more at first');
+  let lost = false;
+  for (let i = 0; i < 80 && !lost; i++) { const x = CAR.fiefDaily(S, seq(0.9)); lost = x.log.some((l) => /lost Hollin/.test(l)); }
+  assert.ok(lost && !S.title.fiefs.length, 'the peasants rise up');
+});
+
+test('the muster and the cession make nobles and soldiers choose', () => {
+  const S = state(12);
+  CAR.grantTitle(S, 'baron', 'kingdom', { now: 0 });
+  const log = CAR.onMuster(S, 150 * DAY);
+  assert.ok(log.length && S.title.levy && !S.title.levy.choice);
+  assert.match(CAR.answerLevy(S, 'scutage', 150 * DAY) ?? 'ok', /ok/);
+  assert.equal(S.title.levy.choice, 'scutage');
+  const N = state(12); CAR.grantTitle(N, 'baron', 'kingdom', { now: 0 }); CAR.onMuster(N, 150 * DAY);
+  const crown = N.factions.crown;
+  CAR.levyDaily(N, 160 * DAY);
+  assert.ok(N.factions.crown < crown, 'silence is refusal');
+  CAR.onCession(N, 170 * DAY);
+  assert.ok(N.title.cede);
+  CAR.answerCession(N, 'swear');
+  assert.equal(N.title.realm, 'sorcerer');
+  assert.deepEqual(N.title.fiefs, ['hollin']);
+});
+
+test('a shop sells only with someone behind the counter, and rent must be paid', () => {
+  const S = state(5);
+  assert.ok(CAR.premisesCheck(S, 'er_stall').problems.some((p) => /licence/.test(p)));
+  const lq = CAR.licenceCheck(S, {});
+  assert.ok(CAR.buyLicence(S, lq, S.t));
+  assert.equal(CAR.takePremises(S, 'er_stall', S.t), null);
+  invAdd(S.inv, 'potion_minor', 20); invAdd(S.inv, 'wolf_pelt', 30);
+  assert.equal(CAR.stockShop(S, 'er_stall', 'potion_minor', 20), null);
+  assert.equal(CAR.stockShop(S, 'er_stall', 'wolf_pelt', 30), null);
+  assert.equal(invCount(S.inv, 'wolf_pelt'), 0);
+  const sh = CAR.biz(S).shops.er_stall;
+  CAR.shopDaily(S, seq(0.7), S.t);
+  assert.equal(sh.sold, 0, 'nobody minding the shop');
+  sh.clerk = 'hired';
+  for (let i = 0; i < 5; i++) CAR.shopDaily(S, seq(0.7, 0.3), S.t + i * DAY);
+  assert.ok(sh.sold > 0 && sh.till > 0, 'customers buy');
+  // high prices scare customers away
+  const H = state(5); CAR.buyLicence(H, CAR.licenceCheck(H, {}), H.t); CAR.takePremises(H, 'er_stall', H.t); invAdd(H.inv, 'wolf_pelt', 30); CAR.stockShop(H, 'er_stall', 'wolf_pelt', 30);
+  const hs = CAR.biz(H).shops.er_stall; hs.clerk = 'hired'; hs.markup = 0.6;
+  const L = state(5); CAR.buyLicence(L, CAR.licenceCheck(L, {}), L.t); CAR.takePremises(L, 'er_stall', L.t); invAdd(L.inv, 'wolf_pelt', 30); CAR.stockShop(L, 'er_stall', 'wolf_pelt', 30);
+  const ls = CAR.biz(L).shops.er_stall; ls.clerk = 'hired'; ls.markup = 0;
+  for (let i = 0; i < 4; i++) { CAR.shopDaily(H, seq(0.7, 0.3), H.t); CAR.shopDaily(L, seq(0.7, 0.3), L.t); }
+  assert.ok(ls.sold > hs.sold);
+  // unpaid rent: the landlord takes the stall back
+  const P = state(5, { coin: 600 }); CAR.buyLicence(P, CAR.licenceCheck(P, {}), P.t); CAR.takePremises(P, 'er_stall', P.t);
+  P.coin = 0;
+  for (let i = 0; i < 25; i++) CAR.shopDaily(P, seq(0.5), P.t);
+  assert.equal(CAR.biz(P).shops.er_stall, undefined);
+});
+
+test('caravans sell where they arrive, bring goods back, and can be robbed', () => {
+  const S = state(5);
+  CAR.buyLicence(S, CAR.licenceCheck(S, {}), S.t);
+  assert.equal(CAR.buyWagon(S, 'erantel', S.t), null);
+  const w = CAR.biz(S).wagons[0];
+  invAdd(S.inv, 'enfine_herb', 60);
+  assert.equal(CAR.loadWagon(S, w, 'enfine_herb', 60), null);
+  const plan = CAR.caravanPlan(S, w, 'arwintar', { guards: 4, budget: 1000 }, S.t);
+  assert.deepEqual(plan.problems, []);
+  assert.ok(plan.days >= 7 && plan.wages > 0 && plan.value > 60 * 14 * 0.8);
+  const c0 = S.coin;
+  assert.equal(CAR.sendCaravan(S, w, plan, S.t), null);
+  assert.equal(S.coin, c0 - plan.wages - 1000);
+  let log = CAR.caravanTick(S, S.t + 3 * DAY, seq(0.99));
+  assert.equal(log.length, 0, 'still on the road');
+  log = CAR.caravanTick(S, w.trip.arrive + 1, seq(0.99));
+  assert.ok(log.some((l) => /sold 60 goods/.test(l)) && w.cargo.length > 0, 'sold the herbs and bought return goods');
+  assert.ok(w.cargo.some((c) => ['fine_silk', 'glassware', 'steel_ingot', 'wine'].includes(c.id)));
+  log = CAR.caravanTick(S, w.trip.back + 1, seq(0.99));
+  assert.ok(!w.trip && w.at === 'erantel' && S.coin > c0 - plan.wages - 1000, 'back home with the money');
+  // the Imperial border is closed during the war
+  assert.ok(CAR.routes(S, 'erantel', 155 * DAY).find((r) => r.id === 'arwintar').why);
+  // no guards on a dangerous road: robbed
+  const R = state(5); CAR.buyLicence(R, CAR.licenceCheck(R, {}), R.t); CAR.buyWagon(R, 'erantel', R.t);
+  const rw = CAR.biz(R).wagons[0]; invAdd(R.inv, 'wolf_pelt', 50); CAR.loadWagon(R, rw, 'wolf_pelt', 50);
+  const rp = CAR.caravanPlan(R, rw, 'dwarves', { guards: 0 }, R.t);
+  assert.ok(rp.risk > CAR.caravanPlan(S, rw, 'dwarves', { guards: 6 }, R.t).risk, 'guards lower the risk');
+  CAR.sendCaravan(R, rw, rp, R.t);
+  log = CAR.caravanTick(R, rw.trip.arrive + 1, seq(0.0, 0.0, 0.99));
+  assert.ok(log.some((l) => /robbed/.test(l)));
+});
+
+test('soldiering: enlist, pay, missions, promotion and desertion', () => {
+  const S = state(4);
+  assert.deepEqual(CAR.enlistCheck(S, 'kingdom', { acceptance: 'accepted', exposed: 0 }).problems, []);
+  assert.ok(CAR.enlistCheck(S, 'empire', {}).problems.length, 'the Empire is not hiring before the ultimatum');
+  assert.ok(CAR.enlistCheck(state(4, { race: 'goblin' }), 'kingdom', { acceptance: 'shunned', exposed: 1 }).problems.some((p) => /only takes humans/.test(p)));
+  CAR.enlist(S, 'kingdom', S.t);
+  assert.equal(CAR.rankName(S), 'Levy');
+  CAR.serviceDaily(S, S.t + DAY);
+  assert.ok(S.service.owed > 0);
+  const c0 = S.coin; assert.ok(CAR.reportIn(S, S.t + DAY) > 0 && S.coin > c0);
+  const q = CAR.missionFor(S, 'road_patrol', S.t);
+  assert.equal(q.giver, 'guard_captain');
+  assert.ok(q.spawn && q.target.n === q.spawn.members.length && q.reward.merit > 0);
+  assert.ok(CAR.promotionCheck(S).problems.some((p) => /merit/.test(p)));
+  CAR.addMerit(S, 20);
+  assert.equal(CAR.promote(S), null);
+  assert.equal(CAR.rankName(S), 'Soldier');
+  // two weeks without reporting: deserter
+  const log = [];
+  for (let d = 2; d < 17; d++) log.push(...CAR.serviceDaily(S, S.t + d * DAY));
+  assert.ok(log.some((l) => /deserter/.test(l)) && !S.service.army && S.flags['kingdom.deserter']);
+  assert.ok(CAR.enlistCheck(S, 'kingdom', {}).problems.some((p) => /Deserters/.test(p)));
+  // the muster: report to the camp in time or be a deserter
+  const M = state(6); CAR.enlist(M, 'kingdom', 140 * DAY);
+  CAR.onMuster(M, 150 * DAY);
+  assert.ok(M.service.orders.camp);
+  CAR.serviceDaily(M, 159 * DAY);
+  assert.ok(M.flags['kingdom.deserter']);
+  const K = state(6); CAR.enlist(K, 'kingdom', 140 * DAY); CAR.onMuster(K, 150 * DAY); K.service.orders.reported = 152 * DAY;
+  CAR.serviceDaily(K, 159 * DAY);
+  assert.equal(K.service.army, 'kingdom');
+  // after the cession the Royal Army is gone from E-Rantel
+  CAR.onCession(K, 170 * DAY);
+  assert.ok(!K.service.army);
+  K.flags['erantel.sorcerer'] = 1;
+  assert.ok(CAR.enlistCheck(K, 'kingdom', {}).problems.some((p) => /Sorcerer King/.test(p)));
+});

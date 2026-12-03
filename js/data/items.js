@@ -152,6 +152,13 @@ const MATS = {
   ectoplasm: ['Ectoplasm', 30], lich_dust: ['Lich Dust', 300], dirt: ['Dirt', 0], sand: ['Sand', 0], gemstone: ['Gemstone', 250], silk: ['Spider Silk', 25],
 };
 for (const [id, [name, v]] of Object.entries(MATS)) add(id, { name, type: 'material', stack: true, value: v, weight: 0 });
+// Trade goods: carried by caravans. Imported goods fetch more in the towns of this map than where they are made.
+const TRADE = {
+  salt: ['Salt', 10, 'Coarse grey salt from the coast, in a sealed crock.'], wine: ['Cask of Wine', 40, 'A small cask of red wine from the south.'],
+  fine_silk: ['Bolt of Silk', 120, 'Imperial silk, dyed deep blue. Nobles pay well for it.'], spices: ['Spices', 70, 'Pepper and cinnamon in waxed paper packets.'],
+  glassware: ['Glassware', 55, 'Clear Imperial glass, packed in straw.'], dwarf_ale: ['Dwarven Stout', 18, 'A heavy brown keg-ale from the mountains.'],
+};
+for (const [id, [name, v, desc]] of Object.entries(TRADE)) add(id, { name, type: 'material', stack: true, value: v, weight: 0, trade: true, import: true, desc });
 ITEMS.goblin_ear.desc = 'Proof of a goblin slain. The Adventurers\' Guild pays a bounty per ear.';
 ITEMS.enfine_herb.desc = 'A pale blue-green herb from the Great Forest of Tob. Essential for healing potions.';
 

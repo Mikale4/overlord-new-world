@@ -336,6 +336,7 @@ export function dailyWork(S, ctx) {
     const lv = CH.totalLevel(w.c), job = w.m.job;
     const out = (n) => Math.max(1, Math.round(n * (1 + lv * 0.08) * (cook && job !== 'cook' && NPC_TYPES[job].where === 'base' ? 1.2 : 1)));
     if (NPC_TYPES[job]?.where === 'base' && !S.house) continue; // homeless workers do nothing
+    if (job === 'merchant' && w.m.shop) continue; // minding one of your shops instead (see careers.js)
     switch (job) {
       case 'laborer': put('wood', out(2)); put('stone', out(2)); if (rng() < 0.5) put('iron_ore', out(1)); break;
       case 'farmer': put('wheat', out(3)); put('enfine_herb', out(1)); if (rng() < 0.5) put('mushroom', 1); break;

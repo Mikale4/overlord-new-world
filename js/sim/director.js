@@ -175,6 +175,7 @@ export const TIMELINE = [
     G.setFlag('katze.camp', 1);
     G.chronicle('The Kingdom musters some 240,000 conscripts at the Katze Plains.', 'katze');
     G.rumor('muster', 'every village had to send men to the Katze Plains. Two hundred thousand of them, or more.', 'erantel');
+    G.careerEvent?.('muster');
   } },
   { id: 'massacre', t: at(160, 12), where: { x: 790, z: 878, r: 200 }, scene: 'katze_spectacle', run(G, present) {
     G.chronicle('At the Katze Plains, Ainz Ooal Gown casts the super-tier spell Iä Shub-Niggurath. Some 70,000 soldiers die instantly; five Dark Youngs trample the rest. Gazef Stronoff dies in a duel with the Sorcerer King.', 'katze', { seen: present });
@@ -183,6 +184,7 @@ export const TIMELINE = [
     G.nation('kingdom', { military: -45, stability: -20, economy: -10 });
     G.nationSet('sorcerer', { exists: true, military: 100, economy: 30, stability: 60, desc: 'A kingdom ruled by the undead Sorcerer King Ainz Ooal Gown from E-Rantel. Its undead labourers and Death Knight patrols are feared, but its laws are applied with strange fairness.' });
     G.rumor('massacre', 'the Kingdom\'s army was annihilated at Katze. Black monsters the size of towers... my cousin was there. He won\'t talk any more.', 'erantel', { delay: 0.5 });
+    G.careerEvent?.('massacre', present);
   } },
   { id: 'sorcerer_kingdom', t: at(170, 8), run(G) {
     G.setFlag('erantel.sorcerer', 1);
@@ -190,6 +192,7 @@ export const TIMELINE = [
     G.relation('kingdom|sorcerer', -60); G.relation('empire|sorcerer', 40);
     G.chronicle('E-Rantel is ceded to the Sorcerer King. Death Knights patrol the streets; the hero Momon stays "to protect the citizens". The Sorcerer Kingdom is born.', 'erantel', { seen: G.playerInErantel() });
     G.rumor('sorcerer', 'E-Rantel belongs to the Sorcerer King now. Undead walk the streets, but nobody has been hurt who kept the law.', 'erantel');
+    G.careerEvent?.('cession');
   } },
   { id: 'guild_reform', t: at(180, 8), run(G) {
     G.rumor('guild_reform', 'the Sorcerer King wants adventurers to be true explorers, not monster exterminators. The guild is changing.', 'erantel');

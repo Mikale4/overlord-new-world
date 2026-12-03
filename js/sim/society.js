@@ -45,7 +45,7 @@ export function tickNations(S, rng) {
 export const FACTIONS = {
   erantel: { name: 'Citizens of E-Rantel' }, carne: { name: 'Carne Village' }, hollin: { name: 'Hollin Hamlet' }, guild: { name: 'Adventurers\' Guild' },
   crown: { name: 'Re-Estize Crown' }, temple: { name: 'Temples of the Four Gods' }, underworld: { name: 'E-Rantel Underworld' }, lizardmen: { name: 'Green Claw Tribe' },
-  nazarick: { name: 'Great Tomb of Nazarick' }, theocracy: { name: 'Slane Theocracy' }, deathcontract: { name: 'Death Contract' },
+  nazarick: { name: 'Great Tomb of Nazarick' }, theocracy: { name: 'Slane Theocracy' }, empire: { name: 'Baharuth Empire' }, deathcontract: { name: 'Death Contract' },
 };
 export function initFactions() { const f = {}; for (const k in FACTIONS) f[k] = 0; f.deathcontract = -30; return f; }
 

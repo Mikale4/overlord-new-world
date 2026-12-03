@@ -28,6 +28,7 @@ import { buildDialogue } from './dialogue.js';
 import * as CR from '../rpg/creation.js';
 import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
+import * as CAR from '../rpg/careers.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -437,6 +438,7 @@ export class Game {
     // teams come back from quests
     for (const tm of Object.values(S.teams)) if (tm.status === 'quest' && tm.until && S.t >= tm.until) { tm.status = 'town'; tm.until = 0; }
     if (hour === 6) Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
+    this.careersHourly();
     // room rental expiry
     if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
     // creations that take days finish
@@ -462,6 +464,8 @@ export class Game {
     for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1));
     // the people you made work, earn and cost upkeep
     this.creationsDaily(day, healer);
+    // lands, shops and soldiering
+    this.careersDaily(day);
     // a spouse at home keeps the hearth: a meal in the chest and company
     const sp = S.spouse && S.npcs[S.spouse];
     if (sp && sp.alive && S.house && sp.home === S.house && !S.party.includes(sp.id)) {
@@ -494,6 +498,7 @@ export class Game {
     if (dn < 48 && !this.scenes.active) this.scenes.nazarickApproach(dn);
     // heteromorph exposure in settlements
     this.exposureCheck();
+    this.careersPeriodic();
     // guards confront wanted players
     this.guardCheck();
     // stray monsters inside towns don't exist; fine.
@@ -624,7 +629,7 @@ export class Game {
 
   // ------------------------------------------------------------------ battles
   levelOf(c) { return c ? CH.totalLevel(c) : 0; }
-  partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter((c) => c && !c.waitAt)]; }
+  partyChars() { return [this.S.player, ...this.S.party.map((id) => this.S.companions[id]).filter((c) => c && !c.waitAt && !c.caravan)]; }
   engagePack(pack) {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
     const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
@@ -967,6 +972,8 @@ export class Game {
     if (npc) m -= (npc.aff || 0) * 0.002;
     if (this.acceptance() === 'shunned' && this.exposed() > 0.3) m += 0.5;
     if (npc?.discount) m -= npc.discount;
+    // a title earns respect (and better prices) in its own realm
+    if (S.title && npc && ['erantel', 'carne', 'hollin', 'waystation'].includes(npc.place) && S.title.realm === CAR.realmNow(S)) m -= 0.03 * CAR.TITLES[S.title.id].rank;
     return clamp(m, 0.6, 2);
   }
   buyPrice(id, npc, place) {
@@ -1060,6 +1067,75 @@ export class Game {
     if (!quiet) this.journal(`${S.companions[id]?.name || id} leaves your party.`);
   }
   maxParty() { return this.S.guild ? 4 : 3; }
+  // ------------------------------------------------------------------ careers: titles, trade and service
+  careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t }; }
+  careersHourly() {
+    const S = this.S, r = new RNG((S.t / 3600 | 0) * 7 + 11), rf = () => r.float(0, 1);
+    const pet = CAR.resolvePetition(S, S.t, this.careerCtx());
+    if (pet) { this.journal(pet, true); this.sfx(S.title && !S.petition ? 'levelup' : 'error'); }
+    for (const l of CAR.caravanTick(S, S.t, rf)) this.journal(l, true);
+    // escorts back from a caravan wait at the town where the wagon stopped
+    for (const c of Object.values(S.companions)) if (c.waitAt && c.waitAt.x == null && c.waitAt.town) {
+      const P = PLACES[c.waitAt.town] || PLACES.erantel, x = P.x + 2.5, z = P.z + 2.5;
+      this.world.getChunk?.(x >> 5, z >> 5);
+      c.waitAt = { x, y: this.world.surfaceY(Math.floor(x), Math.floor(z)), z, place: c.waitAt.place };
+      this.entities.syncCompanions?.();
+    }
+  }
+  careersDaily(day) {
+    const S = this.S, r = new RNG(day * 977 + 3), rf = () => r.float(0, 1);
+    const f = CAR.fiefDaily(S, rf);
+    for (const l of f.log) this.journal(l, true);
+    if (S.title?.fiefs.length) for (const fid of S.title.fiefs) { const fac = CAR.FIEFS[fid].faction; if (S.title.mood > 70) this.factionRep(fac, 0.3); else if (S.title.mood < 25) this.factionRep(fac, -0.5); }
+    const chaOf = (id) => (S.companions[id] ? CH.mod(CH.effAttrs(S.companions[id]).cha) : 0);
+    for (const l of CAR.shopDaily(S, rf, S.t, { chaOf })) this.journal(l, true);
+    for (const l of [...CAR.serviceDaily(S, S.t), ...CAR.levyDaily(S, S.t), ...CAR.cessionDaily(S, S.t)]) this.journal(l, true);
+    for (const army of ['kingdom', 'empire']) if (S.flags[army + '.deserter'] && !S.flags[army + '.deserter.known']) {
+      S.flags[army + '.deserter.known'] = 1;
+      if (army === 'kingdom') this.addBounty('erantel', 300, 'Deserted the Royal Army');
+    }
+  }
+  careersPeriodic() {
+    const S = this.S, pos = this.player.body.pos;
+    // reporting at the war camp on the Katze Plains
+    const atCamp = this.playerNear(800, 870, 120);
+    if (atCamp && S.service?.orders?.camp && !S.service.orders.reported) { S.service.orders.reported = S.t; S.service.lastReport = S.t; this.journal(`You report at the war camp on the Katze Plains. ${S.service.army === 'empire' ? 'The Imperial lines are drawn up in perfect order.' : 'Peasant levies sit around cookfires, most of them holding a spear for the first time.'}`, true); }
+    if (atCamp && S.title?.levy?.choice === 'serve' && !S.title.levy.reported) { S.title.levy.reported = S.t; this.journal('You present yourself at the war camp with your retinue, as you promised the Crown.', true); }
+    // military missions: the enemy force shows up when you come close to where it was reported
+    for (const q of S.quests) {
+      if (!q.spawn || q.state !== 'active' || q.progress >= q.target.n) continue;
+      if (Math.hypot(pos.x - q.spawn.x, pos.z - q.spawn.z) > 70) continue;
+      if (this.entities.packs.some((p) => p.questId === q.id)) continue;
+      const x = q.spawn.x | 0, z = q.spawn.z | 0;
+      this.world.getChunk?.(x >> 5, z >> 5);
+      const members = q.spawn.members.slice(0, q.target.n - q.progress);
+      this.entities.addPack({ members, home: { x, y: this.world.surfaceY(x, z), z }, r: 4, wander: false, questId: q.id });
+      this.journal(`You find them: ${q.title.toLowerCase()}.`);
+    }
+  }
+  // Timeline events that touch the player's career.
+  careerEvent(id, present) {
+    const S = this.S;
+    if (!S) return;
+    let log = [];
+    if (id === 'muster') log = CAR.onMuster(S, S.t);
+    if (id === 'cession') log = CAR.onCession(S, S.t);
+    if (id === 'massacre') {
+      S.flags['kingdom.army.broken'] = 1;
+      const s = S.service, at = s?.orders?.reported;
+      if (s?.army === 'kingdom') {
+        if (at && present && !S.flags['katze.player.died']) { s.veteran = 'katze'; CAR.addMerit(S, 30); log.push('You survived the Katze Plains. The Royal Army no longer exists; what is left of it is sent home. Your service ends with honour.'); }
+        else log.push('The Royal Army was annihilated at the Katze Plains. Your service ends.');
+        CAR.discharge(S, S.t, 'honour');
+      }
+      if (s?.army === 'empire') {
+        if (at) { S.coin += 500; CAR.addMerit(S, 20); this.factionRep('empire', 10); s.veteran = 'katze'; log.push('Your contract with the Empire ends after the battle at Katze, with a bonus of 500c. You never had to draw your sword.'); }
+        CAR.discharge(S, S.t, 'honour');
+      }
+      if (S.title?.levy?.choice === 'serve' && S.title.levy.reported) { this.factionRep('crown', 10); log.push('The Crown remembers that you came to Katze in person.'); }
+    }
+    for (const l of log) this.journal(l, true);
+  }
   // Companion orders: wait somewhere (out of battles and travel) or follow again.
   companionWait(id, where) {
     const S = this.S, c = S.companions[id];
@@ -1188,6 +1264,7 @@ export class Game {
     if (R.aff && q.giver !== 'guild' && S.npcs[q.giver]) remember(S.npcs[q.giver], dayOf(S.t), `You completed "${q.title}" for them`, { aff: R.aff, trust: 15 });
     if (R.discount && S.npcs[q.giver]) S.npcs[q.giver].discount = R.discount;
     if (R.promote) this.promote(true);
+    if (R.merit) { CAR.addMerit(S, R.merit); this.journal(`+${R.merit} merit with ${CAR.ARMIES[q.military]?.name || 'the army'}.`); }
     q.state = 'done';
     S.quests = S.quests.filter((x) => x !== q);
     S.questsDone.push(q.tpl || q.pid || q.id);
@@ -1198,7 +1275,7 @@ export class Game {
     CH.addKarma(S.player, 3);
     this.journal(`Quest complete: ${q.title}. Reward: ${fmtCoins(R.coin || 0)}${R.pts ? `, ${R.pts} guild points` : ''}.`, true);
   }
-  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); this.factionRep('guild', -2); }
+  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
   checkDeadlines() { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active') this.failQuest(q, 'The deadline passed.'); }
   promote(force) {
     const S = this.S;

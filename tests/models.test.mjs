@@ -44,3 +44,20 @@ test('people of several races, armours and weapons rig with hands and a weapon',
     assert.ok(tris(rig.root) > 3000, sp.race + ' detail');
   }
 });
+
+test('Ainz builds in his regalia, masked and unmasked, with a cloak and the guild staff', () => {
+  const bones = { bones: true, noHair: true, eyes: 0xff4030 };
+  for (const helm of ['mask', 'none']) {
+    const sp = { race: 'skeleton', sex: 'm', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm, weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true };
+    const b = buildFolk(sp, bones);
+    assert.ok(b.data.parts.cape, helm + ': a cloak part');
+    const rig = rigFolk(b, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    assert.ok(rig.joints.cape, helm + ': the cloak is jointed so it can sway');
+    assert.equal(rig.handR.children.length, 1, helm + ': holds the staff');
+    // the staff is far bigger than a plain one: the serpent basket and gems
+    const plain = buildFolk({ ...sp, regalia: false, metal: 'iron' }, bones);
+    const vc = (w) => [w.lit, w.glow].reduce((n, g) => n + (g?.index ? g.index.count : 0), 0); // meshGrid gives a lit and a glowing geometry
+    assert.ok(vc(b.weapon) > vc(plain.weapon) * 3, 'the staff of Ainz Ooal Gown is detailed');
+    assert.ok(tris(rig.root) > 15000, helm + ': detail ' + tris(rig.root));
+  }
+});

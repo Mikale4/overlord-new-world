@@ -99,6 +99,8 @@ export function randomLook(seed, race = 'human', o = {}) {
     pants: o.pants ?? r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), armor: o.armor || 'cloth', armorCol: o.armorCol, helm: o.helm || 'none',
     weapon: o.weapon || 'none', metal: o.metal || 'iron', shield: !!o.shield, cape: o.cape ?? null, beard: o.beard,
     scale: o.scale, apron: o.apron,
+    // a few canon characters carry gear of their own
+    ...(o.regalia ? { regalia: o.regalia } : {}), ...(o.trim != null ? { trim: o.trim } : {}), ...(o.gloves != null ? { gloves: o.gloves } : {}),
   };
 }
 
@@ -640,8 +642,8 @@ export function disposeModel(model) { model.traverse((o) => { if (o.material && 
 
 // Presets for named and generic characters. Returns a model.
 export const PRESETS = {
-  ainz: { race: 'skeleton', armor: 'robe', armorCol: 0x1a1428, helm: 'mask', weapon: 'staff', metal: 'gold', cape: 0x2a1a40, skin: 0xdcd4c0 },
-  ainz_unmasked: { race: 'skeleton', armor: 'robe', armorCol: 0x1a1428, weapon: 'staff', metal: 'gold', cape: 0x2a1a40, skin: 0xdcd4c0, helm: 'crown' },
+  ainz: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'mask', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, gloves: 0x4a4652, scale: 1.08 },
+  ainz_unmasked: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'none', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, scale: 1.08 },
   momon: { race: 'human', armor: 'darkplate', armorCol: 0x1a1820, helm: 'momon', weapon: 'twin', metal: 'dark', cape: 0x8a1a1a, scale: 1.08 },
   nabe: { race: 'human', sex: 'f', armor: 'cloth', shirt: 0x5a3a2a, pants: 0x2a2a2a, hair: 0x101010, hairStyle: 3, cape: 0x6a4a2a, skin: 0xf0d0b8 },
   albedo: { race: 'demon', sex: 'f', armor: 'darkplate', armorCol: 0x16141c, helm: 'horned', weapon: 'greataxe', metal: 'dark', skin: 0xf0e0d8 },

@@ -6,6 +6,7 @@
 import * as THREE from '../../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
+import { ainzRegalia, guildStaff } from './ainz.js';
 
 const S = 0.024, OLD = 0.0625, TAU = Math.PI * 2;
 const H = VX.hash3, glow = VX.glow;
@@ -65,7 +66,8 @@ function describe(sp, R) {
   const armed = sp.weapon && sp.weapon !== 'none';
   if (armor === 'cloth' && fem && !armed && !monstrous && !L.kid) { L.dress = shirt; L.shirt = 0xf1ece2; L.legs = 0xe8dcc8; }
   if (armor === 'cloth' && L.kid && fem) { L.dress = shirt; L.shirt = 0xf1ece2; }
-  if (armor === 'robe' || armor === 'priest') { L.dress = col; L.long = true; L.sleeve = col; L.shirt = col; L.band = armor === 'priest' ? BRASS : (sp.armorCol != null ? tint(col, 0.45) : ar.trim); L.fem = fem; }
+  if (armor === 'robe' || armor === 'priest') { L.dress = col; L.long = true; L.sleeve = col; L.shirt = col; L.band = sp.trim ?? (armor === 'priest' ? BRASS : (sp.armorCol != null ? tint(col, 0.45) : ar.trim)); L.fem = fem; }
+  if (sp.gloves) L.gloves = sp.gloves;
   if (armor === 'leather') { L.vest = col; L.shirt = sp.shirt ?? 0xc8b898; L.sleeve = shade(L.shirt, 0.95); L.legs = sp.pants ?? 0x3a3028; L.boots = LEATHER_D; }
   if (armor === 'hide') { L.shirt = col; L.rolled = true; L.legs = shade(col, 0.75); L.boots = LEATHER_D; }
   if (armor === 'chain') { L.mail = true; L.shirt = col; L.legs = sp.pants ?? 0x4a4a52; L.boots = LEATHER_D; if (sp.cape) L.tabard = sp.cape; }
@@ -154,22 +156,33 @@ function hideArmour(M, r, base) {
 // the head above the neck, cleared (a skull, a snout or a helm takes its place)
 const clearHead = (M, r) => carve(M.parts.head.grid, (x, y) => y >= r.B);
 function skull(M, r, bone, eye) {
-  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, dk = 0x1a1410, bd = shade(bone, 0.8);
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, dk = 0x140e0c, bd = shade(bone, 0.82), bl = tint(bone, 0.12), tooth = 0xf6f2e6;
   clearHead(M, r);
-  const cy = B + 7.5;
-  hd.ell(0, cy, (Z0 + FZ) / 2 - 0.5, W - 0.2, 5.6, (FZ - Z0) / 2 + 0.6, (x, y, z) => (z < 0 && H(x, y, z) < 0.2 ? bd : bone));
-  hd.box(-(W - 1), B + 2, 1, W - 1, B + 5, FZ, (x, y, z) => (z < FZ - 1 ? bone : bone)); // cheekbones and the upper jaw
-  for (let x = -(W - 2); x <= W - 2; x++) { hd.set(x, B + 3, FZ, (x & 1) ? 0xf4f0e4 : dk); hd.set(x, B + 2, FZ, (x & 1) ? dk : 0xf0ece0); }
-  hd.box(-(W - 2), B, -1, W - 2, B + 1, FZ - 1, bd); // the jaw
+  // the cranium, lit from above: paler on the crown, a little shadow toward the jaw
+  const cz = (Z0 + FZ) / 2 - 0.5;
+  hd.ell(0, B + 8.2, cz, W - 0.3, 5.4, (FZ - Z0) / 2 + 0.6, (x, y) => (y > B + 11 ? bl : y < B + 6 ? bd : bone));
+  // hollow temples behind the brow
+  for (const s of [1, -1]) for (let y = B + 5; y <= B + 8; y++) for (let z = -1; z <= 2; z++) { const x = sideOf(hd, s, y, z); if (x != null && Math.abs(x) >= W - 1) hd.set(x, y, z, bd); }
+  // cheekbones that flare, the upper jaw narrowing to the teeth
+  for (const s of [1, -1]) hd.ell(s * (W - 1.2), B + 5.2, FZ - 2.2, 1.4, 1.1, 2, bone);
+  hd.box(-(W - 2), B + 3, 0, W - 2, B + 4, FZ - 1, bone);
+  // the brow ridge over the sockets
+  for (let x = -(W - 1); x <= W - 1; x++) hd.set(x, B + 10, FZ, Math.abs(x) <= 1 ? bone : bl);
   for (const s of [1, -1]) {
-    // deep eye sockets, a glint far inside
-    hd.box(s * 2, B + 7, FZ - 2, s * 4, B + 9, FZ + 1, -1);
+    // deep sockets: a dark hollow, and far inside a point of light
+    hd.cut(s * 2, B + 7, FZ - 2, s * 4, B + 9, FZ + 1);
     for (let x = 2; x <= 4; x++) for (let y = B + 7; y <= B + 9; y++) hd.set(s * x, y, FZ - 3, dk);
-    hd.set(s * 3, B + 8, FZ - 2, glow(eye));
-    hd.set(s * 5, B + 6, FZ, bd);
+    hd.set(s * 3, B + 8, FZ - 2, glow(eye)); hd.set(s * 3, B + 8, FZ - 3, glow(shade(eye, 0.55)));
   }
-  hd.set(0, B + 5, FZ, dk); hd.set(0, B + 6, FZ, dk); hd.set(-1, B + 5, FZ, dk); hd.set(1, B + 5, FZ, dk); // the nose
+  // the nose: an inverted heart cut deep
+  for (const [x, y] of [[0, B + 6], [-1, B + 5], [1, B + 5], [0, B + 5]]) { hd.del(x, y, FZ); hd.set(x, y, FZ - 1, dk); }
+  // teeth: the upper row in the jaw, the lower in the mandible
+  for (let x = -(W - 2); x <= W - 2; x++) { hd.set(x, B + 3, FZ, (x & 1) ? 0x8a847a : tooth); hd.set(x, B + 2, FZ - 1, (x & 1) ? tooth : 0x6a645c); }
+  // the mandible: a chin and rami rising to the hinge
+  hd.box(-(W - 2), B, -1, W - 2, B + 1, FZ - 1, bd);
+  for (const s of [1, -1]) hd.box(s * (W - 2), B, -2, s * (W - 2), B + 4, 0, bd);
 }
+const sideOf = (g, s, y, z) => { for (let x = 30 * s; x * s >= 0; x -= s) if (g.has(x, y, z)) return x; return null; };
 function bones(M, r, bone) {
   // the limbs whittled to bone, a rib cage, a spine and a pelvis
   const P = M.parts, bd = shade(bone, 0.78), knob = tint(bone, 0.1);
@@ -258,11 +271,19 @@ function maidCap(M, r) {
   for (let x = -W; x <= W; x += 2) hd.set(x, y0 + 3, Math.round(hcz + 2), 0xfbfaf6);
 }
 function mask(M, r) {
-  // a pale mask with a dark crying face over the skull
-  const hd = M.parts.head.grid, { B, W, FZ, HR } = r, m = 0xe8dcc8, d = 0x2a0a0a, red = 0xa02020;
-  for (let x = -(W - 1); x <= W - 1; x++) for (let y = B + 1; y <= B + HR - 3; y++) hd.set(x, y, FZ + 1, Math.abs(x) === W - 1 && (y === B + 1 || y === B + HR - 3) ? -1 : m);
-  for (const s of [1, -1]) { hd.box(s * 2, B + 7, FZ + 1, s * 3, B + 8, FZ + 1, d); hd.box(s * 2, B + 3, FZ + 1, s * 2, B + 6, FZ + 1, red); hd.set(s * 3, B + 8, FZ + 1, glow(0xff4030)); }
-  hd.box(-1, B + 2, FZ + 1, 1, B + 2, FZ + 1, d); hd.set(-2, B + 3, FZ + 1, d); hd.set(2, B + 3, FZ + 1, d);
+  // the Mask of Envy: a pale oval with a scowling, crying face over the skull
+  const hd = M.parts.head.grid, { B, W, FZ, HR } = r, m = 0xe8dcc8, mD = 0xd2c4ae, d = 0x2a0a0a, red = 0xa02020;
+  const cy = B + 1 + (HR - 4) / 2, ry = (HR - 4) / 2 + 0.6, rx = W - 0.4;
+  for (let x = -(W - 1); x <= W - 1; x++) for (let y = B + 1; y <= B + HR - 3; y++) {
+    if ((x / rx) ** 2 + ((y - cy) / ry) ** 2 > 1) continue;
+    hd.set(x, y, FZ + 1, (x / rx) ** 2 + ((y - cy) / ry) ** 2 > 0.7 ? mD : m);
+  }
+  for (const s of [1, -1]) {
+    hd.box(s * 2, B + 7, FZ + 1, s * 3, B + 7, FZ + 1, d); hd.set(s * 3, B + 8, FZ + 1, glow(0xff4030)); hd.set(s * 2, B + 8, FZ + 1, d);
+    hd.set(s * 1, B + 9, FZ + 2, d); hd.set(s * 2, B + 9, FZ + 2, d); hd.set(s * 3, B + 10, FZ + 2, d); hd.set(s * 4, B + 10, FZ + 2, d); // brows knitted down to the middle
+    hd.box(s * 2, B + 3, FZ + 1, s * 2, B + 6, FZ + 1, red); hd.set(s * 3, B + 4, FZ + 1, red); // the tear tracks
+  }
+  hd.box(-1, B + 3, FZ + 1, 1, B + 3, FZ + 1, d); hd.set(-2, B + 2, FZ + 1, d); hd.set(2, B + 2, FZ + 1, d); // a frown
 }
 function reptileHead(M, r, skin) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, sk2 = shade(skin, 0.78), belly = tint(skin, 0.35), eye = 0xe8c020;
@@ -354,6 +375,7 @@ function longCape(M, r, col, collar) {
 // ------------------------------------------------------------------------------------------ what they hold
 // Drawn in the hand's own frame: the grip at the origin, the blade along +z, its edges up and down (y).
 function weaponGrid(type, metal) {
+  if (metal === 'guild') return guildStaff();
   const g = new VX.Grid(); g.jit = 0.03;
   const [md, m, ml] = METAL[metal] || METAL.iron, grip = LEATHER_D, gripL = 0x6a4a2e;
   const wrap = (z0, z1) => { for (let z = z0; z <= z1; z++) for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(x, y, z, (z & 1) ? grip : gripL); };
@@ -385,7 +407,19 @@ function weaponGrid(type, metal) {
       const gold = metal === 'gold';
       g.box(0, -30, 0, 0, 42, 0, (x, y) => (gold ? (y % 9 === 0 ? 0xf8e070 : 0xd4a82a) : y % 13 === 0 ? WOOD_D : WOOD));
       if (gold) {
-        for (let a = 0; a < 7; a++) { const t = a / 7 * TAU, x = Math.round(Math.sin(t) * 4), z = Math.round(Math.cos(t) * 4); g.line(0, 40, 0, x, 47, z, 0xd4a82a); g.ell(x, 48, z, 1, 1, 1, glow([0xff4040, 0x40a0ff, 0x40ff80, 0xffe040, 0xc060ff, 0xffffff, 0xff8a20][a])); }
+        // seven golden serpents twist up out of the head, each holding a gem in its jaws
+        g.ell(0, 37, 0, 1.4, 2, 1.4, 0xb88a1c); g.ell(0, 40, 0, 1.8, 1.2, 1.8, 0xf2d060);
+        const gems = [0xff3a3a, 0x3a8aff, 0x40ff80, 0xffe040, 0xc060ff, 0xf4f4ff, 0xff8a20];
+        for (let a = 0; a < 7; a++) {
+          const t0 = (a / 7) * TAU; let prev = [0, 40, 0];
+          for (let i = 1; i <= 14; i++) {
+            const k = i / 14, th = t0 + Math.sin(k * Math.PI * 1.5) * 0.9, rr = 0.8 + Math.sin(k * Math.PI * 0.62) * 5.2, p = [Math.sin(th) * rr, 40 + k * 13, Math.cos(th) * rr];
+            g.line(...prev, ...p, (i + a) & 1 ? 0xd4a82a : 0xb08418); prev = p;
+          }
+          const hx = Math.sin(t0 + Math.sin(Math.PI * 1.5) * 0.9) * 4.3, hz = Math.cos(t0 + Math.sin(Math.PI * 1.5) * 0.9) * 4.3;
+          g.ell(hx, 53.5, hz, 0.9, 0.7, 0.9, 0xf2d060);
+          g.ell(hx * 0.82, 55, hz * 0.82, 0.8, 0.8, 0.8, glow(gems[a]));
+        }
       } else {
         g.line(0, 42, 0, 2, 46, 0, metal === 'dark' ? 0x2a1a30 : WOOD_D); g.line(0, 42, 0, -2, 46, 0, metal === 'dark' ? 0x2a1a30 : WOOD_D);
         g.ell(0, 46, 0, 1.6, 1.6, 1.6, glow(metal === 'dark' ? 0x9a4ae0 : 0x5ab0e0));
@@ -463,7 +497,8 @@ export function buildFolk(sp, R) {
     if (sp.helm === 'maid') maidCap(M, r);
     if (sp.helm === 'mask') mask(M, r);
     if (R.halo) halo(M, r);
-    if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
+    if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
+    else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
     let lowY = 99; M.parts.fArmL.grid.each((x, y, z) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; });
     let topY = 0; for (const n of ['head', 'hat']) if (M.parts[n]) M.parts[n].grid.each((x, y) => { if (y > topY) topY = y; });
     return { ...meshModel(M), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };

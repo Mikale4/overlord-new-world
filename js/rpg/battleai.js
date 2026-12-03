@@ -108,20 +108,21 @@ export const BattleAI = {
     return map;
   },
   // Chance a status lands, as applyStatus works it out.
-  landChance(src, t, ch) {
-    let c = ch * clamp(1 - (t.s.mdef - src.s.matk * 0.5) / 60, 0.35, 1.1);
+  landChance(src, t, ch, sid, ab) {
+    const [pw, rs] = this.statusOdds(src, t, sid, ab);
+    let c = ch * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
     if (t.boss) c *= 0.4;
     if (t.lvl > src.lvl + 10) c *= 0.5;
     return clamp(c, 0, 1);
   },
   // What putting status sid on t is worth, in HP.
-  statusValue(src, t, sid, ch, turns, val, C) {
+  statusValue(src, t, sid, ch, turns, val, C, ab) {
     if (t.immune?.includes(sid) || (sid === 'fear' && (t.traits.has('relentless') || this.has(t, 'rage')))) return 0;
     const had = this.stat(t, sid);
     if (had && had.turns >= turns) return 0;
     turns = Math.min(turns, 3);
     if (this.hostile(src, t)) {
-      const p = this.landChance(src, t, ch), d = this.dps(t);
+      const p = this.landChance(src, t, ch, sid, ab), d = this.dps(t);
       let v = 0;
       if (sid === 'stun' || sid === 'frozen') v = d * 1.2;
       else if (sid === 'sleep' || sid === 'charm') v = d * Math.min(turns, 2) * 0.7;
@@ -147,7 +148,7 @@ export const BattleAI = {
     if (sid === 'mdef_up') return inc * 0.15 * turns;
     if (sid === 'eva_up') return inc * Math.min(0.6, (val || 20) / 100) * turns;
     if (sid === 'fortress') return inc * 0.5;
-    if (sid === 'shield') return Math.min(typeof val === 'number' ? val : 10 + src.s.matk * 1.5, inc * turns) * 0.9 + (t.hp / t.maxHp < 0.5 ? 4 : 0);
+    if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 + (t.hp / t.maxHp < 0.5 ? 4 : 0);
     if (sid === 'regen') return Math.min(t.maxHp - t.hp + inc * 0.5, t.maxHp * (val || 0.05) * turns) * 0.8;
     if (sid === 'hidden') return d * 0.35 + inc * 0.4;
     if (sid === 'rage') return d * 0.5 * turns * busy - inc * 0.25 * turns;
@@ -243,7 +244,7 @@ export const BattleAI = {
           if (f.tags.includes('undead')) { s -= 12; continue; }
           s += this.healValue(u, f, amt, C);
           if (ab.cleanse) for (const st of f.statuses) if (ab.cleanse.includes(st.id)) s += (st.value || 4) * st.turns + (st.id === 'blind' ? this.dps(f) * 0.3 : 0);
-          for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, f, sid, ch, turns, val, C);
+          for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, f, sid, ch, turns, val, C, ab);
         }
         return s - this.resourceCost(u, ab);
       }
@@ -264,9 +265,9 @@ export const BattleAI = {
         let s = 0;
         for (const t of tgts) {
           if (this.hostile(u, t) || (ab.onlyTag && !t.tags.includes(ab.onlyTag))) continue;
-          for (const [sid, ch, turns, val] of sts) s += this.statusValue(u, t, sid, ch, turns, val, C);
+          for (const [sid, ch, turns, val] of sts) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
         }
-        if (ab.status && ab.selfStatus) { const t = this.unitAt(tx, tz); if (t && !this.hostile(u, t)) for (const [sid, ch, turns, val] of ab.status) s += this.statusValue(u, t, sid, ch, turns, val, C); }
+        if (ab.status && ab.selfStatus) { const t = this.unitAt(tx, tz); if (t && !this.hostile(u, t)) for (const [sid, ch, turns, val] of ab.status) s += this.statusValue(u, t, sid, ch, turns, val, C, ab); }
         if (ab.ground?.[0] === 'smoke') s += C.danger[this.idx(u.x, u.z)] * 0.5;
         if (ab.teleportBehind) s += 2;
         return s - this.resourceCost(u, ab);
@@ -287,7 +288,7 @@ export const BattleAI = {
         let v = Math.min(exp, t.hp);
         if (ab.execute && !t.boss && t.hp - exp < t.maxHp * ab.execute) v = t.hp;
         if (exp >= t.hp * 0.95 || v >= t.hp) v += 12 + this.dps(t) * 2 + (t.boss ? 30 : 0) + (u.traits.has('opportunist') ? 6 : 0);
-        for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, t, sid, ch, turns, val, C) * (exp >= t.hp ? 0 : 1);
+        for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, t, sid, ch, turns, val, C, ab) * (exp >= t.hp ? 0 : 1);
         if (ab.lifesteal && exp > 0 && !t.tags.includes('undead')) v += Math.min(u.maxHp - u.hp, exp * ab.lifesteal) * 0.8;
         if (ab.push) v += 3 * ab.push * (u.style === 'brute' || u.style === 'defender' ? 1.5 : 1);
         if (ab.steal) v += t.kind === 'monster' ? 5 : 0;
@@ -378,8 +379,8 @@ export const BattleAI = {
       if (U.cast) {
         const ab = ABILITIES[U.cast];
         if (!ab) continue;
-        const free = { ...ab, mp: 0, sp: 0 }, sm = u.s.matk, sh = u.s.heal;
-        u.s.matk = Math.max(sm, 4 + ab.tier * 6); u.s.heal = Math.max(sh, 4 + ab.tier * 6);
+        const free = { ...ab, mp: 0, sp: 0 }, save = { matk: u.s.matk, natk: u.s.natk, heal: u.s.heal };
+        for (const k in save) u.s[k] = Math.max(u.s[k] ?? 0, 4 + ab.tier * 6);
         try {
           for (const n of ab.kind === 'summon' ? [reach[0]] : reach) {
             for (const [tx, tz] of this.targetCells(u, U.cast, n.x, n.z)) {
@@ -387,7 +388,7 @@ export const BattleAI = {
               if (v > 0) out.push({ x: n.x, z: n.z, item: stack.id, tx, tz, v, cost: n.cost });
             }
           }
-        } finally { u.s.matk = sm; u.s.heal = sh; }
+        } finally { Object.assign(u.s, save); }
         continue;
       }
       // drinks and salves: on yourself or an ally next to you

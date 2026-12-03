@@ -72,7 +72,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   → Overlord) and **job** classes (23: 8 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
   normal: every level up you choose which class gets the level.
-- 120 abilities: active skills, passives, and spells of tiers 1–7 and 10, gated by caster level. Every base class
+- 121 abilities: active skills, passives, and spells of tiers 1–7 and 10, gated by caster level. Every base class
   starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond, Unarmoured
   Discipline). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
@@ -83,8 +83,27 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   character sheet. Teleportation (Archmage) takes you and everyone following you to any named place you have stood in
   yourself, or to your own house or guild base, for 30 MP and 5 minutes; it does not work abroad, and the Great Tomb's
   wards turn it aside. An Archmage casts 5th-tier arcane spells whatever their caster level.
-- Equipment slots with level/attribute requirements and armour ranks; 208 items, materials from iron to adamantite.
-  Hand wraps and knuckles add to bare-fist damage.
+- Every effect leans on the stat it should:
+  - **Spells.** Arcane and necromantic spells (Spell power), plus an arcane caster's MP, come from Intelligence.
+    Nature spells (Nature power), divine magic (Healing power), and a druid's or cleric's MP come from Wisdom.
+    A wand is aimed with your casting stat, not Dexterity.
+  - **Status effects.** A weapon technique's stun, bleed or knock-down is rolled with your weapon's attribute and
+    training ("Technique"), against the target's Fortitude (Constitution and level). Taunts and other threats use
+    Charisma against the will (magic defence). Spells use the power of their own school against magic defence.
+  - **Monks.** Unarmoured Discipline adds Dexterity to defence.
+  - **Passives.** Weapon Mastery boosts weapon attacks and techniques, not spells. Heavy Armour Training only works in
+    medium or heavy armour, and Domain only with a sword in hand.
+- Weapon techniques need the right thing in hand, and the battle menu says what is missing:
+  - Ki Strike needs bare fists (wraps and knuckles count). Flurry needs fists or a staff.
+  - Cleave, Charge and the other strikes need a melee weapon.
+  - Backstab and Poison Blade need a blade or point.
+  - Shield Bash needs a shield, and bow skills need a bow.
+- A class teaches each spell at the level where a character who has just met that class's prerequisites can cast
+  it. The one exception is the Priest's Raise Dead (5th tier, divine caster level 20). The sheet lists such spells
+  as waiting, with the caster level they need, and a level-up names every spell it makes castable.
+- Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
+  without penalty (others are allowed but cost accuracy, evasion and spellcasting). 208 items, materials from iron to
+  adamantite. Hand wraps and knuckles add to bare-fist damage.
 
 **Living world**
 - About 150 NPCs (27 of them canon characters) with daily routines (work, meals, inn, temple, patrols, sleep in their own beds), memory of what you

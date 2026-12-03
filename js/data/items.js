@@ -29,7 +29,7 @@ export const WEAPONS = {
   shortbow: { name: 'Short Bow', vis: 'bow', dmg: [3, 7], range: 6, minRange: 2, cls: 'simple', dtype: 'pierce', two: true, ranged: true, price: 60, weight: 2, noMetal: true },
   longbow: { name: 'Longbow', vis: 'bow', dmg: [5, 10], range: 8, minRange: 2, cls: 'martial', dtype: 'pierce', two: true, ranged: true, price: 150, weight: 3 },
   staff: { name: 'Staff', vis: 'staff', dmg: [2, 5], range: 1, cls: 'simple', dtype: 'blunt', two: true, matk: 2, price: 30, weight: 3, noMetal: true },
-  wand: { name: 'Wand', vis: 'wand', dmg: [2, 4], range: 4, cls: 'simple', dtype: 'arcane', ranged: true, matk: 1, price: 90, weight: 1, noMetal: true },
+  wand: { name: 'Wand', vis: 'wand', dmg: [2, 4], range: 4, cls: 'simple', dtype: 'arcane', ranged: true, magic: true, matk: 1, price: 90, weight: 1, noMetal: true },
   // unarmed: true — wraps and knuckles ADD their dmg to the wearer's bare-fist damage (which grows with monk levels)
   wraps: { name: 'Hand Wraps', vis: 'none', dmg: [1, 2], range: 1, cls: 'monk', dtype: 'blunt', price: 10, weight: 0, noMetal: true, unarmed: true },
   knuckles: { name: 'Knuckles', vis: 'fist', dmg: [2, 3], range: 1, cls: 'monk', dtype: 'blunt', price: 60, weight: 1, unarmed: true },

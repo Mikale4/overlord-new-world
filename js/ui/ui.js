@@ -220,7 +220,7 @@ export class UI {
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
     if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
       <table class="attrs">${CH.ATTRS.map((a) => { const m = race.attr[a] || 0; const v = st.attrs[a] + m; return `<tr><td>${CH.ATTR_NAMES[a]}</td><td><button class="sbtn" data-dec="${a}">−</button></td><td class="num">${st.attrs[a]}${m ? `<small>${m > 0 ? '+' : ''}${m}</small>` : ''} = <b>${v}</b></td><td><button class="sbtn" data-inc="${a}">+</button></td><td class="muted">mod ${CH.mod(v) >= 0 ? '+' : ''}${CH.mod(v)}</td></tr>`; }).join('')}</table>
-      <p class="muted">Strength: melee damage. Dexterity: accuracy, evasion, speed. Constitution: HP, stamina, some defence (and a monk's Unarmoured Discipline). Intelligence: arcane magic. Wisdom: divine and nature magic, MP. Charisma: prices, persuasion.</p>`;
+      <p class="muted">Strength: melee damage. Dexterity: accuracy, evasion, speed (and a monk's Unarmoured Discipline). Constitution: HP, stamina, some defence. Intelligence: arcane magic. Wisdom: divine and nature magic, MP. Charisma: prices, persuasion.</p>`;
     if (st.step === 4) body = `
       <div class="lookrow"><span>Skin</span>${L.skins.map((c) => `<button class="sw ${st.look.skin === c ? 'on' : ''}" style="background:${hex(c)}" data-skin="${c}"></button>`).join('')}</div>
       ${L.noHair ? '' : `<div class="lookrow"><span>Hair</span>${[...new Set([...(L.hairs || []), 0x1a1a1a, 0x8a6a3a, 0xe8d8a0, 0x9a3a1a])].map((c) => `<button class="sw ${st.look.hair === c ? 'on' : ''}" style="background:${hex(c)}" data-hair="${c}"></button>`).join('')}</div>
@@ -486,6 +486,8 @@ export class UI {
           <tr><td>Accuracy</td><td>${Math.round(d.acc)}${B('acc')}</td><td>Evasion</td><td>${Math.round(d.eva)}${B('eva')}</td></tr>
           <tr><td>Critical</td><td>${Math.round(d.crit)}%${B('crit')}</td><td>Move / Speed</td><td>${d.move}${B('move')} / ${Math.round(d.speed)}</td></tr>
           ${d.maxMp ? `<tr><td>Spell power</td><td>${Math.round(d.matk)}${B('matk')}</td><td>Healing power</td><td>${Math.round(d.heal)}${B('heal')}</td></tr>` : ''}
+          ${d.cast.nature ? `<tr><td>Nature power</td><td>${Math.round(d.natk)}</td><td colspan="2"></td></tr>` : ''}
+          <tr><td title="How well your weapon techniques stun, bleed, knock down and the like: your weapon's attribute and your battle training">Technique</td><td>${Math.round(d.patk)}</td><td title="Resistance to being stunned, poisoned, knocked down or bled: Constitution and level">Fortitude</td><td>${Math.round(d.fort)}</td></tr>
           ${d.regen || d.counter || d.killHeal ? `<tr><td colspan="4">${[d.regen ? `Regenerates ${Math.round(d.regen * 100)}% HP a turn${B('regen')}` : '', d.counter ? `Counter ${Math.round(d.counter * 100)}%${B('counter')}` : '', d.killHeal ? `Heals ${Math.round(d.killHeal * 100)}% HP on a kill${B('killHeal')}` : ''].filter(Boolean).join(' · ')}</td></tr>` : ''}
           <tr><td>Weapon</td><td colspan="3">${esc(d.weapon.name)}${d.ranged ? ` (range ${d.range}${B('range')})` : ''}${d.weapon.fist ? ` <small>fists ${d.weapon.fist[0]}–${d.weapon.fist[1]}${d.weapon.bonus ? ` + ${esc(d.weapon.name)} ${d.weapon.bonus[0]}–${d.weapon.bonus[1]}` : ''}</small>` : ''}</td></tr>
           ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<tr><td>Caster lv</td><td colspan="3">${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} ${d.cast[k]} (tier ${CH.maxTier(c, k)})`).join(', ')}</td></tr>` : ''}
@@ -507,14 +509,21 @@ export class UI {
       body.appendChild(lv);
       this.bind(lv, '[data-lvl]', (dd) => {
         const r = CH.addClassLevel(c, dd.lvl);
-        if (r) { g.sfx('levelup'); this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}`, 5000); g.refreshPlayerModel(); }
+        if (r) {
+          g.sfx('levelup');
+          const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
+          this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}`, 5000);
+          g.refreshPlayerModel();
+        }
         this.renderTab();
       });
     }
     // Abilities
     const ab = el('div');
     const act = CH.actives(c).filter((id) => id !== 'attack'), pas = CH.passives(c);
+    const waits = CH.pendingSpells(c);
     ab.innerHTML = `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">None yet.</p>'}</div>
+      ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
       <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
       <h3>Classes</h3><div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
       ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
@@ -524,6 +533,7 @@ export class UI {
       ${c.bio ? `<p class="muted">${esc(c.bio)}</p>` : ''}`;
     body.appendChild(ab);
     this.bind(ab, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
+    this.bind(ab, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
   }
   // What sort of skill this is, in words.
   abilityKind(A) {

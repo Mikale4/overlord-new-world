@@ -22,12 +22,12 @@ test('every base class starts with a passive that visibly changes a stat', () =>
 });
 
 test('Unarmoured Discipline: on in cloth, off in armour (and says why), and the sheet matches the stats', () => {
-  const c = make('monk');
+  const c = make('monk', { attrs: { str: 12, dex: 16, con: 14, int: 12, wis: 8, cha: 10 } }); // DEX, CON and WIS all differ
   c.equip.body = 'gi';
   const on = CH.passiveBreakdown(c).find((x) => x.id === 'unarmored');
   assert.ok(on.active);
   const def = on.diffs.find((d) => d.k === 'def').v, mv = on.diffs.find((d) => d.k === 'move').v;
-  assert.equal(def, Math.max(0, CH.mod(CH.effAttrs(c).con)) + Math.floor(CH.totalLevel(c) / 3), 'Constitution, not Wisdom');
+  assert.equal(def, Math.max(0, CH.mod(CH.effAttrs(c).dex)) + Math.floor(CH.totalLevel(c) / 3), 'Dexterity, not Wisdom');
   assert.equal(mv, 1);
   assert.equal(Math.round(CH.derived(c).def) - Math.round(CH.derived(c, { without: 'unarmored' }).def), def);
   const light = Object.keys(ITEMS).find((k) => ITEMS[k].type === 'armor' && ITEMS[k].wc === 'light');

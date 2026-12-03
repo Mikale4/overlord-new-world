@@ -90,6 +90,20 @@ export function knownAbilities(c) {
   for (const id of c.learned || []) set.add(id);
   return [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
 }
+// Spells your classes have taught that are beyond the tier your caster level reaches: what each waits for.
+export function pendingSpells(c) {
+  const out = [];
+  for (const [k, l] of Object.entries(c.classes)) for (const [lv, ids] of Object.entries(CLASSES[k]?.grants || {})) {
+    if (l < +lv) continue;
+    for (const id of ids) {
+      const a = ABILITIES[id];
+      if (!a || tierOk(c, id) || out.some((p) => p.id === id)) continue;
+      const type = SCHOOL_CASTER[a.school] || a.school;
+      out.push({ id, cls: k, tier: a.tier, type, need: SPELL_TIER_CASTER_LEVEL[a.tier], have: casterLevels(c)[type] || 0 });
+    }
+  }
+  return out;
+}
 export function passives(c) { return knownAbilities(c).filter((id) => ABILITIES[id].kind === 'passive'); }
 export function actives(c) { return knownAbilities(c).filter((id) => ABILITIES[id].kind !== 'passive'); }
 
@@ -128,6 +142,8 @@ export const PASSIVE_WHEN = {
   unarmoured: { text: 'nothing heavier than cloth in the body slot', test: (k) => (k.unarmored ? null : `you are wearing ${k.body?.name || 'body armour'} (${k.body?.wc || 'armour'})`) },
   light: { text: 'light armour or none', test: (k) => (k.worn <= ARMOR_RANK.light ? null : `${k.heaviest?.name || 'your armour'} is heavier than light armour`) },
   ranged: { text: 'a ranged weapon in hand', test: (k) => (k.ranged ? null : 'you are not holding a bow or other ranged weapon') },
+  armoured: { text: 'medium or heavy armour', test: (k) => (k.worn >= ARMOR_RANK.medium ? null : `${k.heaviest?.name || 'what you wear'} is lighter than medium armour`) },
+  sword: { text: 'a sword in hand', test: (k) => (k.sword ? null : 'you are not holding a sword') },
 };
 // What each passive is doing right now. derived() applies exactly these mods, so the sheet can never disagree with battle.
 export function passiveStates(c, k, without) {
@@ -136,7 +152,7 @@ export function passiveStates(c, k, without) {
     const ab = ABILITIES[id], m = ab.mods || {};
     const why = m.when && PASSIVE_WHEN[m.when] ? PASSIVE_WHEN[m.when].test(k) : null;
     const mods = { ...m };
-    if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.con)) + Math.floor(L / 3); // a hardened body, not magic
+    if (m.unarmoredDef) mods.def = (mods.def || 0) + Math.max(0, mod(A.dex)) + Math.floor(L / 3); // trained footwork and timing, not magic
     return { id, name: ab.name, active: !why, why, when: m.when ? PASSIVE_WHEN[m.when]?.text : null, mods };
   });
 }
@@ -155,11 +171,16 @@ export function derived(c, ctx = {}) {
   const sum = (k) => items.reduce((s, it) => s + (typeof it[k] === 'number' ? it[k] : 0), 0);
   const cast = casterLevels(c);
   const anyCaster = cast.arcane + cast.divine + cast.nature > 0 || mpCls > 0;
-  const castMod = Math.max(mod(A.int), mod(A.wis));
+  // Each tradition draws on its own attribute: arcane magic on Intelligence, divine and nature magic on Wisdom.
+  // MP comes from the attribute of the magic you actually cast (the better one if you cast both); a class with
+  // MP but no casting of its own (a vampire's gaze, a ninja's tricks) uses the better of the two.
+  const castMods = [cast.arcane > 0 && mod(A.int), cast.divine + cast.nature > 0 && mod(A.wis)].filter((x) => x !== false);
+  const castMod = castMods.length ? Math.max(...castMods) : Math.max(mod(A.int), mod(A.wis));
   const w = weaponOf(c);
   const W = w.weapon;
   const finesse = W.finesse || W.unarmed;
-  const statMod = W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+  // a wand's bolt is magic: it aims and wounds with the caster's attribute, not a steady hand
+  const statMod = W.magic ? castMod : W.ranged ? mod(A.dex) : finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
 
   // Armour proficiency
   const allowed = allowedArmor(c);
@@ -171,7 +192,7 @@ export function derived(c, ctx = {}) {
   const unarmored = !bodyItem || bodyItem.wc === 'cloth';
 
   // Passives (some only work under a condition: see PASSIVE_WHEN)
-  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged }, ctx.without);
+  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword }, ctx.without);
   const on = pstate.filter((p) => p.active).map((p) => p.mods);
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
   const trained = P('armorPenalty') < 0 ? 0.5 : 1;
@@ -182,12 +203,21 @@ export function derived(c, ctx = {}) {
   const maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
-  let acc = 75 + mod(A.dex) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
+  let acc = 75 + (W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
   const eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
   const atkFlat = statMod + bab * 0.5 + P('atkFlat');
   let atkPct = P('atkPct');
-  const matk = (2 + Math.max(mod(A.int), mod(A.wis) * 0.8) * 1.5 + (cast.arcane + cast.nature) * 0.8 + sum('matk')) * (1 + P('matkPct'));
+  // Spell power (arcane and necromantic spells): Intelligence. Nature power (druid spells): Wisdom.
+  // Healing power (heals and divine spells): Wisdom. Item spell power (staffs, wands) adds to both kinds of spell.
+  const matk = (2 + mod(A.int) * 1.5 + cast.arcane * 0.8 + sum('matk')) * (1 + P('matkPct'));
+  const natk = 2 + mod(A.wis) * 1.5 + cast.nature * 0.8 + sum('matk');
   const heal = (2 + Math.max(0, mod(A.wis)) * 1.5 + cast.divine * 0.8 + cast.nature * 0.5 + sum('heal')) * (1 + P('healPct'));
+  // What weapon and body techniques put statuses on a foe with (stuns, roots, poisons): the attribute of the
+  // weapon in hand. Presence (Charisma) drives taunts, terror and charm. Fortitude (Constitution) resists the
+  // bodily ones, as magic defence (Wisdom) resists spells and the mind-affecting ones.
+  const patk = 2 + statMod * 1.5 + bab * 0.8;
+  const pres = 2 + mod(A.cha) * 1.5 + L * 0.4;
+  const fort = 1 + Math.max(0, mod(A.con)) + L * 0.5 + P('fort');
   const crit = 5 + (W.crit || 0) + Math.max(0, mod(A.dex)) * 0.5 + sum('crit') + P('crit');
   const critMult = (W.critMult || 1.5) + (race.critDmg || 0);
   const move = 4 + (race.move || 0) + P('move') - (over >= 2 ? 1 : 0);
@@ -203,13 +233,13 @@ export function derived(c, ctx = {}) {
   let sunWeak = false;
   if (race.sunWeak && ctx.sun) {
     const head = ITEMS[c.equip.head];
-    if (!(head && (head.disguise || 0) > 0)) { sunWeak = true; atkPct -= 0.15; def *= 0.85; }
+    if (!(head && (head.disguise || 0) > 0)) { sunWeak = true; def *= 0.85; } // and 15% less damage (the battle's Sunlight status; hitDamage for the sheet)
   }
   if (c.injured > 0) { maxHp = Math.round(maxHp * 0.8); acc -= 5; }
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged,
-    atkFlat, atkPct, matk, heal, resist, immune: [...immune], prof, armorOver: over, spellFail: over * 0.15, worn, allowed,
+    atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: over * 0.15, worn, allowed,
     regen: (race.regen || 0) + P('regen'), drain: race.drain || 0, counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
     castFail: over * 0.15, cast, passives: pstate,
@@ -218,7 +248,7 @@ export function derived(c, ctx = {}) {
 
 // Damage per hit as the sheet shows it: weapon dice plus flat bonuses, times % bonuses.
 export function hitDamage(d) {
-  const k = 1 + (d.atkPct || 0);
+  const k = 1 + (d.atkPct || 0) - (d.sunWeak ? 0.15 : 0);
   return [Math.max(1, Math.round((d.dmg[0] + d.atkFlat) * k)), Math.max(1, Math.round((d.dmg[1] + d.atkFlat) * k))];
 }
 // The stats the character sheet lists, with how to show a change in each.
@@ -326,7 +356,7 @@ export function addClassLevel(c, id, initial = false) {
   const cl = CLASSES[id];
   if (!cl) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; c.pendingLevels--; }
-  const before = derived(c);
+  const before = derived(c), knew = new Set(knownAbilities(c));
   c.classes[id] = (c.classes[id] || 0) + 1;
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
   const L = totalLevel(c);
@@ -334,8 +364,11 @@ export function addClassLevel(c, id, initial = false) {
   const after = derived(c);
   c.hp += after.maxHp - before.maxHp; c.mp += after.maxMp - before.maxMp; c.sp += after.maxSp - before.maxSp;
   clampVitals(c);
-  const newAbilities = (cl.grants?.[c.classes[id]] || []).filter((x) => tierOk(c, x));
-  return { newAbilities, level: c.classes[id] };
+  // everything this level made usable: the class's own grants, and spells from any class whose tier the new
+  // caster level has just reached; plus what the class taught that is still beyond your tier
+  const newAbilities = knownAbilities(c).filter((x) => !knew.has(x));
+  const waiting = (cl.grants?.[c.classes[id]] || []).filter((x) => !tierOk(c, x));
+  return { newAbilities, waiting, level: c.classes[id] };
 }
 
 export function spendAttr(c, a) {

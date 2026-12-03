@@ -13,6 +13,8 @@ const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 export { STATUS_NAMES };
 const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
+const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1 };
+const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
 const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt']);
 
 export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -24,8 +26,8 @@ export function unitFromChar(c, side, o = {}) {
   return {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, heal: d.heal, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, regen: d.regen, drain: d.drain, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
-    weaponKind: d.weapon.weapon?.vis, shield: d.shield, sword: !!d.weapon.weapon?.sword,
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, regen: d.regen, drain: d.drain, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
+    weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman'],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
     controlled: o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
@@ -46,7 +48,7 @@ export function unitFromMonster(id, side, o = {}) {
   return {
     uid: o.uid || `${id}_${Math.random().toString(36).slice(2, 7)}`, side, name: o.name || m.name, kind: 'monster', mid: id, lvl: st.lvl, boss,
     hp: st.hp, maxHp: st.hp, mp: st.mp, maxMp: st.mp, sp: st.sp, maxSp: st.sp,
-    s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, heal: st.heal, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: 0, counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
+    s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: 0, counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
     abilities: acts, passives: pas, traits: tr, style: monsterStyle(tr), shield: tr.has('block'), fury: 0, combo: null, extraMove: 0, tags: m.tags, resist: m.resist || {}, immune: m.immune || [],
     flying: !!m.flying, undying: P('undying') ? 1 : 0, statuses: [], controlled: o.controlled ?? false, ai: o.ai || (ranged ? 'ranged' : 'balanced'),
     model: m.model, look: m.look, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: side === 'enemy' ? -1 : 1, flee: m.flee || 0, summonTurns: o.summonTurns || 0, summoner: o.summoner || null,
@@ -57,7 +59,7 @@ export function makeNeutral(name, o = {}) {
   return {
     uid: o.uid || 'n_' + Math.random().toString(36).slice(2, 7), side: 'neutral', name, kind: 'npc', npcId: o.npcId, lvl: o.lvl || 1,
     hp: o.hp || 18, maxHp: o.hp || 18, mp: 0, maxMp: 0, sp: 0, maxSp: 0,
-    s: { atkFlat: 0, atkPct: 0, dmg: [1, 3], matk: 1, heal: 1, def: 1, mdef: 1, acc: 60, eva: 5, crit: 0, critMult: 1.5, move: 4, speed: 9, range: 1, minRange: 0, ranged: false, dtype: 'blunt', castFail: 0, regen: 0, drain: 0, counter: 0, killHeal: 0, nullify: 0, spellImmune: 0 },
+    s: { atkFlat: 0, atkPct: 0, dmg: [1, 3], matk: 1, natk: 1, heal: 1, patk: 1, pres: 1, fort: 1, def: 1, mdef: 1, acc: 60, eva: 5, crit: 0, critMult: 1.5, move: 4, speed: 9, range: 1, minRange: 0, ranged: false, dtype: 'blunt', castFail: 0, regen: 0, drain: 0, counter: 0, killHeal: 0, nullify: 0, spellImmune: 0 },
     abilities: [], passives: [], tags: ['humanoid', 'human'], resist: {}, immune: [], flying: false, undying: 0, statuses: [], controlled: false, ai: 'civilian',
     look: o.look, model: o.model, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
     traits: new Set(), style: 'civilian', fury: 0, combo: null, extraMove: 0,
@@ -469,9 +471,26 @@ export class Battle {
     if (ab.requires?.shield && !u.shield) return 'Needs a shield';
     if (ab.charge && u.moved) return 'Already moved';
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
-    if (ab.requires?.weapon && u.kind === 'char' && !ab.requires.weapon.includes(u.weaponKind)) return `Needs: ${ab.requires.weapon.join('/')}`;
+    const need = u.kind === 'char' && this.gearNeeds(u, ab.requires);
+    if (need) return need;
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
     if (ab.kind === 'summon' && this.units.filter((v) => v.alive && v.summoner === u.uid).length >= 3) return 'Too many summons';
+    return null;
+  }
+  // A status strength given as 'matk1' / 'heal1' scales with the caster's Spell or Healing power.
+  statusAmount(src, value) {
+    if (typeof value !== 'string') return value;
+    const m = value.match(/^(matk|heal)(\d+)/);
+    return m ? Math.round(10 + (src.s[m[1]] || 0) * +m[2] * 1.5) : 0;
+  }
+  // What a technique needs in hand (people only: a monster's claws and jaws are always to hand).
+  gearNeeds(u, R) {
+    if (!R) return null;
+    if (R.unarmed && u.unarmed) return null; // bare fists, wraps or knuckles
+    if (R.weapon && R.weapon.includes(u.weaponKind)) return null;
+    if (R.unarmed || R.weapon) return `Needs: ${[R.unarmed && 'bare fists', ...(R.weapon || [])].filter(Boolean).join('/')}`;
+    if (R.melee && u.s.ranged) return 'Needs a melee weapon';
+    if (R.edged && !(u.s.dtype === 'slash' || u.s.dtype === 'pierce')) return 'Needs a blade or point';
     return null;
   }
   // Cells the ability can be aimed at from (fx,fz).
@@ -629,11 +648,11 @@ export class Battle {
       if (t.tags.includes('undead')) { this.damage(t, amt, 'holy', u, { spell: true }); }
       else { const got = this.heal(t, amt, u); if (u.kind === 'char') u.deeds.healed = (u.deeds.healed || 0) + got; }
       if (ab.cleanse) t.statuses = t.statuses.filter((s) => !ab.cleanse.includes(s.id));
-      for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val);
+      for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
       return;
     }
     if (ab.kind === 'buff' || (ab.kind === 'debuff' && !this.hostile(u, t))) {
-      for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val);
+      for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
       return;
     }
     // Offensive
@@ -659,7 +678,7 @@ export class Battle {
       }
     }
     if (!u.alive) return;
-    if ((anyHit || ab.power == null || ab.power === 0) && t.alive) for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val);
+    if ((anyHit || ab.power == null || ab.power === 0) && t.alive) for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
     // knockback: abilities that shove, and brutes' plain blows
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
     if (anyHit && push && t.alive && cheb(u.x, u.z, t.x, t.z) <= 1) this.push(u, t, push);
@@ -713,10 +732,10 @@ export class Battle {
     if (flank === 2) acc += 15;
     const dh = this.h(u.x, u.z) - this.h(t.x, t.z);
     if (dh >= 2) acc += 5;
-    const chance = physical ? clamp(acc - eva, 5, 98) : ab.sure ? 100 : clamp(92 - eva * 0.25 + (u.s.matk - t.s.mdef) * 0.3, 55, 99);
+    const chance = physical ? clamp(acc - eva, 5, 98) : ab.sure ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
     if (ab.stat === 'matk' || ab.stat === 'heal') {
-      lo = hi = ((ab.base || 0) + (ab.power || 0) * u.s[ab.stat]) * 22 / (22 + t.s.mdef * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1));
+      lo = hi = ((ab.base || 0) + (ab.power || 0) * this.spellPower(u, ab)) * 22 / (22 + t.s.mdef * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1));
       dtype = ab.dtype;
     } else {
       const [a, b] = u.s.dmg;
@@ -731,7 +750,7 @@ export class Battle {
       hi = ((b + u.s.atkFlat) * (ab.power ?? 1) + add) * f;
       dtype = ab.dtype === 'weapon' || !ab.dtype ? u.s.dtype : ab.dtype;
     }
-    let mult = 1 + (u.s.atkPct || 0);
+    let mult = 1 + (ab.stat === 'matk' || ab.stat === 'heal' ? 0 : u.s.atkPct || 0); // weapon training does not sharpen spells
     const au = this.stat(u, 'atk_up'), ad = this.stat(u, 'atk_down');
     if (au) mult += au.value || 0.2; if (ad) mult -= ad.value || 0.2;
     if (this.has(u, 'rage')) mult += 0.5;
@@ -933,20 +952,37 @@ export class Battle {
     for (const v of this.units) if (v.alive && v.summoner === t.uid && v.summonTurns < 90) { v.alive = false; this.emit({ type: 'vanish', uid: v.uid, text: `${v.name} vanishes.` }); }
   }
 
-  applyStatus(src, t, id, chance, turns, value) {
+  // The power a spell works with: healing power for heals and divine spells, nature power (Wisdom) for nature
+  // spells, spell power (Intelligence) for arcane and necromantic ones and for monsters' magic.
+  spellPower(u, ab) {
+    if (ab?.stat === 'heal' || ab?.school === 'divine') return u.s.heal;
+    if (ab?.school === 'nature') return u.s.natk ?? u.s.matk;
+    return u.s.matk;
+  }
+  // What a status put on a foe is driven by, and what resists it: [power, resistance].
+  // Spells: the caster's power in that tradition against magic defence. Weapon and body techniques: bodily
+  // effects (stun, root, poison, bleed, blind, slow...) use the power of the weapon in hand against fortitude;
+  // mind effects (fear, charm, sleep, taunts, demoralising) use presence against magic defence.
+  statusOdds(src, t, id, ab) {
+    if (!ab) return [src.s.matk, t.s.mdef]; // bombs, burning ground, collisions
+    const spell = ab.kind === 'spell' || ab.stat || (MAGIC_SCHOOL[ab.school] && (ab.mp || 0) > 0 && !ab.sp);
+    if (spell && MAGIC_SCHOOL[ab.school]) return [this.spellPower(src, ab), t.s.mdef];
+    if (MENTAL.has(id)) return [src.s.pres ?? src.s.matk, t.s.mdef];
+    if (spell) return [Math.max(src.s.matk, src.s.natk ?? 0, src.s.heal ?? 0), t.s.mdef]; // racial and monster magic
+    return [src.s.patk ?? src.s.matk, t.s.fort ?? t.s.mdef];
+  }
+  applyStatus(src, t, id, chance, turns, value, ab) {
     if (!t.alive) return false;
     if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || t.traits.has('relentless')))) { if (BAD.has(id)) this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
     if (BAD.has(id) && this.hostile(src, t)) {
-      let c = chance * clamp(1 - (t.s.mdef - src.s.matk * 0.5) / 60, 0.35, 1.1);
+      const [pw, rs] = this.statusOdds(src, t, id, ab);
+      let c = chance * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
       if (t.boss) c *= 0.4;
       if (t.lvl > src.lvl + 10) c *= 0.5;
       if (src.traits?.has('focus') && src === this.cur && !src.moved) c *= 1.25;
       if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     }
-    if (typeof value === 'string') {
-      const m = value.match(/^(matk|heal)(\d+)/);
-      value = m ? Math.round(10 + src.s[m[1]] * +m[2] * 1.5) : 0;
-    }
+    value = this.statusAmount(src, value);
     if ((id === 'poison' || id === 'burn' || id === 'bleed') && value) value = Math.round(value + src.lvl * 0.4);
     const ex = this.stat(t, id);
     const fresh = t === this.cur;
@@ -1003,11 +1039,11 @@ export class Battle {
       if (!cells.some(([x, z]) => x === tx && z === tz)) return false;
       stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
       u.acted = true;
-      const saveMatk = u.s.matk, saveHeal = u.s.heal;
-      u.s.matk = Math.max(u.s.matk, 4 + ab.tier * 6); u.s.heal = Math.max(u.s.heal, 4 + ab.tier * 6);
+      // a scroll carries its own power: anyone reading it casts at least as well as its tier
+      const save = { matk: u.s.matk, natk: u.s.natk, heal: u.s.heal }, floor = 4 + ab.tier * 6;
+      for (const k in save) u.s[k] = Math.max(u.s[k] ?? 0, floor);
       u.acted = false;
-      this.act(u, abId, tx, tz, { free: true });
-      u.s.matk = saveMatk; u.s.heal = saveHeal;
+      try { this.act(u, abId, tx, tz, { free: true }); } finally { Object.assign(u.s, save); }
       return true;
     }
     if (U.flee) {

@@ -37,8 +37,8 @@ const cls = (S, k) => S.player.classes?.[k] || 0;
 const L = (S) => CH.totalLevel(S.player);
 const has = (S, id, n = 1) => (S.inv.find((x) => x.id === id)?.n || 0) >= n;
 const race = (S) => S.player.race;
-const arcane = (S) => cls(S, 'mage') + cls(S, 'necromancer') + cls(S, 'summoner') + cls(S, 'archmage') + cls(S, 'spellblade');
-const divine = (S) => cls(S, 'cleric') + cls(S, 'priest') + cls(S, 'paladin');
+// caster levels from every class that casts, racial ones too (a Skeleton Mage or Elder Lich is an arcane caster)
+const arcane = (S) => CH.casterLevels(S.player).arcane;
 const attr = (S, a) => CH.effAttrs(S.player)[a];
 const near = (pos, ids, r) => pos && ids.some((id) => PLACES[id] && Math.hypot(pos.x - PLACES[id].x, pos.z - PLACES[id].z) < r);
 const scale = (n, f) => Math.max(1, Math.round(n * f));

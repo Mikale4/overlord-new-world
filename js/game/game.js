@@ -1273,7 +1273,7 @@ export class Game {
     if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
     this.battleCut = indoors;
     this.horseInFight = !!(S.horse && !S.horse.wait && !this.city); // it stands by: robbers can take it, a fight can hurt it
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
@@ -1408,6 +1408,7 @@ export class Game {
       if (out) this.placePlayer(out);
       return;
     }
+    if (battle.meta.tomb != null && !battle.meta.lethal) return; // the Tomb's watch took you alive (scenes.js watchTaken); its enemies it kills
     if (battle.meta.war) { // the company carries you off the field: the surgeons' tent, not a grave (warDone moved you)
       if (battle.meta.war === 'escape') return; // the rout at Katze: scenes.js tells what happened to you
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 3); }

@@ -11,6 +11,7 @@ import { dayOf, HOUR } from '../sim/time.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as WAR from '../rpg/war.js';
+import { MONSTERS } from '../data/monsters.js';
 
 export class Scenes {
   constructor(g) { this.g = g; this.active = null; this.actors = []; }
@@ -333,9 +334,9 @@ export class Scenes {
       if (N.greeted !== dayOf(S.t)) { N.greeted = dayOf(S.t); g.ui.toast(N.stance === 'servant' ? 'Something in the grass bows to you as you pass. You do not see what.' : 'You feel eyes on you, but nothing comes. The Tomb knows its suppliers.', 5000); }
       return;
     }
-    if (N.stance === 'enemy') return this.nazarickDeath('The Tomb does not warn its enemies twice.');
-    if (S.flags['nazarick.warned'] && S.t - S.flags['nazarick.warned'] > HOUR && S.flags['nazarick.audience'] == null) return this.nazarickDeath();
-    if (S.flags['nazarick.warned']) return;
+    // warned off and back again, told in the throne room not to come uninvited, or the Tomb's enemy: its watch
+    if (NZ.watchComes(S, S.t, d, S.flags['nazarick.warned'], S.flags['nazarick.audience'])) return this.nazarickWatch();
+    if (S.flags['nazarick.warned'] || N.stance) return;
     this.active = { id: 'nazarick' };
     g.mode = 'scene';
     g.input.clearMove();
@@ -350,7 +351,7 @@ export class Scenes {
           if (hetero || S.flags['ainz.curious']) { S.flags['nazarick.audience'] = S.t; NZ.scheduleSummons(S, S.t, 1.5); g.factionRep('nazarick', 4); this.say('Lupusregina', '"Hmm. You\'re not the usual sort of insect." She tilts her head as if listening to someone far away. "The master says: not today. Go about your business. You\'ll be found when you\'re wanted."', [{ label: 'Leave', fn: () => this.endNazarick() }]); }
           else this.say('Lupusregina', '"Ahaha! No." Her smile does not change at all. "Leave."', [{ label: 'Leave', fn: () => this.endNazarick() }]);
         } },
-        { label: 'Attack her', threat: g.threat([unitFromMonster('shalltear', 'enemy', { name: 'Lupusregina Beta', lvl: 59 })]), fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); g.startBattle({ enemies: [unitFromMonster('shalltear', 'enemy', { name: 'Lupusregina Beta', lvl: 59 })], title: 'Lupusregina Beta', canFlee: false, meta: { lethal: true } }); } },
+        { label: 'Attack her', threat: g.threat([unitFromMonster('lupusregina', 'enemy')]), fight: true, fn: () => { S.flags['nazarick.warned'] = S.t; this.watchFight([unitFromMonster('lupusregina', 'enemy')], 'Lupusregina Beta', 'lupus'); } },
       ]);
   }
   endNazarick() { this.clearActors(); this.active = null; this.g.mode = 'explore'; this.g.ui.closeScene(); this.g.journal('You were warned away from the Great Tomb of Nazarick.'); }
@@ -360,31 +361,119 @@ export class Scenes {
     g.mode = 'scene';
     this.say('You were warned', `${text ? text + ' ' : ''}The air goes cold. Something is standing behind you. You never see what it is.`, [{ label: '...', fn: () => { this.clearActors(); this.active = null; g.ui.closeScene(); g.S.dead = true; g.mode = 'dead'; g.ui.showDeath('the Great Tomb of Nazarick'); } }]);
   }
+  // ------------------------------------------------------------------ the watch on the Tomb (rpg/nazarick.js WATCH)
+  // It comes up out of the grass: shadow demons and an Eight Edge Assassin; after you have beaten that, Narberal
+  // Gamma leads it; after that, Shalltear Bloodfallen comes herself.
+  nazarickWatch() {
+    const g = this.g, S = g.S, N = NZ.naz(S), tier = NZ.watchTier(S), W = NZ.WATCH[tier], enemy = N.stance === 'enemy';
+    this.active = { id: 'naz_watch' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const T = PLACES.nazarick, shade = { look: MONSTERS.shadow_demon.look, dist: 3 };
+    if (tier === 0) { this.actor('eight_edge', T, 0, { dist: 4 }); this.actor('imp', T, 1, shade); this.actor('imp', T, 2, shade); }
+    if (tier === 1) { this.actor('narberal', T, 0, { dist: 5 }); this.actor('eight_edge', T, 1, { dist: 4 }); this.actor('imp', T, 2, shade); }
+    if (tier === 2) { this.actor('shalltear', T, 0, { dist: 4 }); this.actor('vampire_bride', T, 1, { dist: 4 }); this.actor('vampire_bride', T, 2, { dist: 4 }); }
+    const why = enemy ? 'The Tomb does not warn its enemies twice. ' : N.stance ? 'You were told not to come to the Tomb uninvited. ' : 'You were warned. ';
+    const text = [
+      `${why}The grass is empty, and then it is not. Your shadow stretches the wrong way across the ground and stands up, and two more stand up with it: demons of living darkness with long white claws. Behind them something unfolds out of the dark, all legs and blades, eight of them, and their edges catch the light.\n\nNothing speaks. They have been told what to do with you.`,
+      `${why}A maid in black and white is standing on the tomb's wall with her arms folded, black hair tied back, looking down at you the way you would look at a beetle on a dinner plate.\n\n"This lower lifeform again," says Narberal Gamma of the Pleiades. "The master was too kind to you." Lightning crawls over her fingers. Around you, the shadows stand up.`,
+      `${why}The air turns cold and smells of blood. A girl in a crimson ball gown walks out of nothing, a lance as tall as a man resting on her shoulder and two pale women in white at her heels.\n\n"So you are the one who keeps knocking on our door, de arinsu," says Shalltear Bloodfallen, Guardian of the First, Second and Third Floors. She smiles, and her teeth are not human teeth. "Ainz-sama said I may play with you a little."`,
+    ][tier];
+    const units = () => W.units.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl }));
+    this.say(W.title, `${text}${enemy ? '' : '\n\n(They would rather see you go than chase you: fleeing the fight is easier than usual.)'}`, [
+      { label: 'Fight', threat: g.threat(units()), fight: true, fn: () => this.watchFight(units(), W.title, tier) },
+      { label: enemy ? 'Lay down your weapons (they kill the Tomb\'s enemies)' : 'Give yourself up', fn: () => this.watchTaken(false) },
+    ]);
+  }
+  // who: the watch's tier (0–2), or 'lupus' when you went for Lupusregina when she warned you off
+  watchFight(enemies, title, who) {
+    const S = this.g.S, enemy = NZ.naz(S).stance === 'enemy';
+    this.clearActors();
+    this.fight({ enemies, title, canFlee: true, fleeBonus: enemy ? 0 : 0.35, meta: { tomb: who, lethal: enemy, nazarick: true } }, (res) => {
+      if (res.state === 'victory') return this.watchWon(who);
+      if (res.state === 'fled') return this.watchFled();
+      return this.watchTaken(true);
+    });
+  }
+  // Out of the Tomb's reach: dist blocks from it, the way you came.
+  pushOut(dist = 46) {
+    const g = this.g, T = PLACES.nazarick, P = g.player.body.pos;
+    let dx = P.x - T.x, dz = P.z - T.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+    g.placePlayer({ x: Math.floor(T.x + dx * dist), z: Math.floor(T.z + dz * dist) }, Math.atan2(dx, dz));
+  }
+  watchEnd() { this.clearActors(); this.active = null; this.g.mode = 'explore'; this.g.ui.closeScene(); }
+  watchWon(who) {
+    const g = this.g, S = g.S, r = NZ.watchBeaten(S, S.t);
+    if (r.summoned) S.flags['nazarick.audience'] = S.t;
+    const text = {
+      lupus: '"Ow! Ow, ow, ow." Lupusregina is on her back in the grass, laughing so hard she can barely breathe. "You actually hit me! Oh, the master is going to love this." She is on her feet, and then she is simply gone.',
+      0: 'The last of the shadows comes apart like smoke, and the thing with eight blades folds itself back into the dark it came out of, hurt. Nothing else moves on the grass.',
+      1: 'Narberal Gamma looks at the blood on her sleeve as if she cannot understand what it is. "Impossible. A lower lifeform..." She says one word, [Greater Teleportation], and she is gone. The shadows go with her.',
+      2: 'Shalltear Bloodfallen laughs, high and delighted, with your blood on her teeth. "How fun, de arinsu! But Ainz-sama said only to look at you, so..." A Gate opens behind her, and she steps back through it, still laughing.',
+    }[who];
+    const after = r.summoned ? '\n\nThen a voice speaks inside your head, deep and calm, as if from very far below: "Interesting. Come no closer today. You will be sent for."'
+      : `\n\nThe Tomb will remember this.${who === 2 ? '' : ' Next time it will send something worse.'}`;
+    g.journal(`You beat the watch on the Great Tomb of Nazarick${who === 'lupus' ? ' (Lupusregina Beta)' : who ? ` (${NZ.WATCH[who].title})` : ''}. ${r.summoned ? 'Its master has sent word that you will be sent for.' : 'It will send something worse next time.'}`, true);
+    g.rumor('tomb_watch_' + S.t, 'somebody fought something out on the grassland west of Carne, at the white tomb. Lights, and screaming that was not human.', 'carne');
+    this.say('Still standing', text + after, [{ label: 'Continue', fn: () => this.watchEnd() }]);
+  }
+  watchFled() {
+    const g = this.g, S = g.S, enemy = NZ.naz(S).stance === 'enemy';
+    NZ.watchEscaped(S, S.t);
+    this.pushOut();
+    g.journal('You ran from the watch on the Great Tomb of Nazarick, and got away.', true);
+    this.say('Away', enemy ? 'You run, and somehow you get clear. Nothing comes after you. The Tomb lets you go, this time.' : 'You run. Nothing follows you past the edge of the grass: the Tomb does not chase what is leaving.', [{ label: 'Continue', fn: () => this.watchEnd() }]);
+  }
+  // Taken alive (fought: beaten in the fight; otherwise you gave yourself up)
+  watchTaken(fought) {
+    const g = this.g, S = g.S, out = NZ.caught(S, S.t);
+    this.clearActors();
+    this.active = { id: 'naz_taken' };
+    g.mode = 'scene';
+    const first = fought ? 'The last thing you see is the grass coming up to meet you.' : 'You drop your weapons. Something cold closes around your wrists, and the world goes dark.';
+    if (out === 'death') return this.nazarickDeath(`${fought ? '' : first} The Tomb does not take its enemies alive.`);
+    for (const c of g.partyChars()) c.hp = Math.max(c.hp, Math.round(CH.derived(c).maxHp * 0.4));
+    if (out === 'audience') {
+      S.flags['nazarick.audience'] = S.t; S.flags['nazarick.warned'] ||= S.t;
+      g.journal('The watch on the Great Tomb of Nazarick took you alive, and brought you inside.', true);
+      return this.say('Taken', `${first}\n\nYou wake on cold stone, somewhere very deep. Frost on the walls. Somewhere a long way off, someone is screaming, and someone else is humming a tune.\n\nA maid with red braids is crouching outside the bars, chin in her hands. "Awake? Good! You're wanted upstairs. Lucky you. People who come down here don't usually go back up."`,
+        [{ label: 'Get up', fn: () => this.nazarickSummons({ captive: true }) }]);
+    }
+    // amnesia: he has seen you once, and you refused him
+    g.advanceTime(3 * 24 * HOUR);
+    const C = PLACES.carne;
+    g.placePlayer({ x: C.x + 3, z: C.z + 26 }, Math.PI);
+    g.journal('You woke in the grass outside Carne Village. Three days are gone, and you do not remember them.', true);
+    this.say('Three days gone', `${first}\n\nYou wake in the grass outside Carne Village with the sun in your eyes. Your things are where they should be. Your head aches.\n\nYou remember walking west across the grassland toward a white tomb. After that, nothing at all. Three days are gone, and you cannot find a single moment of them.\n\n(Somebody in the Tomb took them out of your head. [Control Amnesia] costs its caster a great deal of mana: you were not worth killing, and not worth keeping.)`,
+      [{ label: 'Continue', fn: () => this.watchEnd() }]);
+  }
 
   // ------------------------------------------------------------------ the summons: an audience in the throne room
-  nazarickSummons() {
+  nazarickSummons(o = {}) {
     const g = this.g, S = g.S;
     this.active = { id: 'naz_summons' };
     g.mode = 'scene';
     g.input.clearMove();
-    this.actor('lupusregina', { x: g.player.body.pos.x + Math.sin(g.player.yaw) * 5, z: g.player.body.pos.z + Math.cos(g.player.yaw) * 5 }, 0, { dist: 3 });
+    if (!o.captive) this.actor('lupusregina', { x: g.player.body.pos.x + Math.sin(g.player.yaw) * 5, z: g.player.body.pos.z + Math.cos(g.player.yaw) * 5 }, 0, { dist: 3 });
     const hetero = RACES[S.player.race].cat.startsWith('Heteromorph');
     const done = (choice, text) => {
       NZ.answerAudience(S, choice);
       g.journal({ serve: 'You knelt before the Sorcerer King and swore to serve the Great Tomb of Nazarick. Lupusregina in Carne Village will bring you its orders.', trade: 'The Great Tomb of Nazarick will buy the goods of this world from you. Lupusregina in Carne Village is its buyer.', decline: 'You told the master of the Tomb you wanted nothing from him. He let you go.', defy: 'You defied the master of the Great Tomb of Nazarick to his face. He let you walk out. That was not mercy.' }[choice], true);
       g.sfx(choice === 'defy' ? 'error' : 'levelup');
-      this.say('The Great Tomb of Nazarick', text, [{ label: 'Step back through the Gate', fn: () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
+      this.say('The Great Tomb of Nazarick', text, [{ label: 'Step back through the Gate', fn: () => { if (o.captive) this.pushOut(); this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
     };
-    this.say('A Gate opens',
-      `The air in front of you folds into an oval of perfect darkness. A tall maid with red braids steps out of it, smiling.\n\n"There you are! You're wanted. Don't keep him waiting — come along!"\n\nShe takes your arm, and you step through.`,
-      [{ label: 'Go with her', fn: () => this.say('The Throne Room',
+    const throne = () => this.say('The Throne Room',
         `A hall of white marble, so high its ceiling is lost in shadow. Forty-one banners hang along the walls. Beings line the red carpet: an insect warrior of pale blue ice, a girl in a crimson ball gown, two dark-elf children, a man in a yellow suit with a tail like a steel whip. None of them is human. All of them are looking at you.\n\nOn the throne sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.\n\n"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
         [
           { label: '"I want to serve you."', fn: () => done('serve', '"Good." A long pause, as if he is thinking of something else entirely. "Albedo."\n\nThe woman in white smiles without warmth. "You will receive orders through Lupusregina, in Carne Village. Carry them out. Do not fail more than you must. Do not ever lie to us."') },
           { label: '"I want to trade. You need things from this world."', fn: () => done('trade', '"Hm." The skeleton taps one finger on the arm of the throne. "Nazarick does have an interest in the goods and knowledge of this world. Very well. Lupusregina will buy from you in Carne Village. Do not cheat us."\n\nAlbedo\'s smile says that she would very much like you to try.') },
           { label: '"Nothing. I only wanted to see who you were."', fn: () => done('decline', '"Then you have seen." The red lights dim slightly. "Curiosity is forgiven. Once. Do not come to the Tomb uninvited again."') },
           { label: '"I came to see what kind of monster rules this place."', fn: () => done('defy', 'The woman in white has moved. You did not see it: her black axe is at your throat. The guardians have not even turned their heads.\n\n"Albedo. Let it go." She steps back instantly.\n\n"Interesting," says Ainz Ooal Gown. "Go. I want to see what you do."') },
-        ]) }]);
+        ]);
+    if (o.captive) return this.say('Up out of the dark', 'She walks you up stairs that do not end, through halls of white stone and gold that no tomb should have, past things standing perfectly still in the alcoves that turn their heads to watch you go by. At a pair of doors taller than a house she straightens your collar and pushes you through.', [{ label: 'Go in', fn: throne }]);
+    this.say('A Gate opens',
+      `The air in front of you folds into an oval of perfect darkness. A tall maid with red braids steps out of it, smiling.\n\n"There you are! You're wanted. Don't keep him waiting — come along!"\n\nShe takes your arm, and you step through.`,
+      [{ label: 'Go with her', fn: throne }]);
   }
   // The Tomb sends something after its enemies.
   nazarickHunt() {

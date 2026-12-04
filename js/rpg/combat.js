@@ -94,6 +94,7 @@ export class Battle {
     this.state = 'active';
     this.turn = 0;
     this.canFlee = o.canFlee !== false;
+    this.fleeBonus = o.fleeBonus || 0; // foes who would rather see you go than chase you (the watch on the Tomb)
     this.title = o.title || 'Battle';
     this.corpses = [];
     this.coinLoot = 0;
@@ -1283,7 +1284,7 @@ export class Battle {
     u.acted = true;
     const mine = this.alive('ally'), theirs = this.alive('enemy');
     const avg = (a) => a.reduce((s, v) => s + this.speedOf(v), 0) / Math.max(1, a.length);
-    const ch = clamp(0.45 + (avg(mine) - avg(theirs)) * 0.05, 0.1, 0.9);
+    const ch = clamp(0.45 + (avg(mine) - avg(theirs)) * 0.05 + this.fleeBonus, 0.1, 0.9);
     if (this.rng.chance(ch)) { this.state = 'fled'; this.emit({ type: 'text', text: 'You break away and flee!' }); return true; }
     this.emit({ type: 'text', text: 'You try to flee, but the enemy cuts you off!' });
     return true;

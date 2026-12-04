@@ -69,7 +69,7 @@ export function rankGift(S, rank) {
 }
 
 // ------------------------------------------------------------------ orders from the Tomb (servants)
-const WATCH = ['erantel', 'waystation', 'hollin', 'greenclaw', 'katze'];
+const WATCH_AT = ['erantel', 'waystation', 'hollin', 'greenclaw', 'katze'];
 const WATCH_NAME = { erantel: 'E-Rantel', waystation: 'the Roadside Waystation', hollin: 'Hollin Hamlet', greenclaw: 'Green Claw Village', katze: 'the Katze Plains' };
 const BRING = [
   [['wolf_pelt', 4], ['boar_hide', 4], ['enfine_herb', 6], ['book_history', 1], ['book_gods', 1]],
@@ -93,7 +93,7 @@ export function orderFor(S, now, lvl) {
   const kind = kinds[(N.orders + d) % (N.rank >= 1 ? 4 : 3)];
   const base = { naz: 'servant', giver: 'lupusregina', place: 'carne', state: 'active', posted: now, deadline: now + 7 * DAY, progress: 0, tpl: 'naz_' + kind };
   if (kind === 'watch') {
-    const p = WATCH[(d + N.orders) % WATCH.length];
+    const p = WATCH_AT[(d + N.orders) % WATCH_AT.length];
     return { ...base, id: `naz_watch_${d}`, kind: 'watch', title: `Watch ${WATCH_NAME[p]}`, desc: `Spend three hours in ${WATCH_NAME[p]} and remember everything: who is armed, who is afraid, who is in charge. Then report to Lupusregina.`, target: { place: p, n: 3 }, reward: { coin: 60 + 10 * N.rank, favor: 10 } };
   }
   if (kind === 'bring') {
@@ -230,4 +230,44 @@ export function hunters(S, lvl) {
 }
 export function huntSurvived(S) { const N = naz(S); N.huntDue = false; N.hunts++; N.heat = Math.max(0, N.heat - 25); }
 export function addHeat(S, n) { naz(S).heat = clamp(naz(S).heat + n, 0, 100); }
+
+// ------------------------------------------------------------------ the watch on the Tomb
+// Whoever comes close again after being warned off (or after being told, in the throne room, not to come uninvited),
+// and every enemy of the Tomb who comes close at all, is met by its watch. Each time you beat it, the next watch is
+// worse: first the shadow demons and an Eight Edge Assassin; then one of the Pleiades leading them; then a Floor
+// Guardian with her brides.
+export const WATCH = [
+  { title: 'The watch on the Tomb', units: [['eight_edge', 48], ['shadow_demon', 30], ['shadow_demon', 30]] },
+  { title: 'Narberal Gamma', units: [['narberal', 63], ['eight_edge', 48], ['shadow_demon', 32], ['shadow_demon', 32]] },
+  { title: 'Shalltear Bloodfallen', units: [['shalltear', 100], ['vampire_bride', 40], ['vampire_bride', 40]] },
+];
+export const watchTier = (S) => Math.min(WATCH.length - 1, naz(S).watchBeaten || 0);
+// Is the watch coming for you here, now? (dist: blocks from the Tomb; warned: when Lupusregina warned you off)
+export function watchComes(S, now, dist, warned, audience) {
+  const N = naz(S);
+  if (dist > 32 || friendly(S)) return false;
+  if (N.watchAt && now - N.watchAt < 2 * HOUR) return false; // it has just dealt with you
+  if (N.stance === 'enemy' || N.stance === 'neutral' || N.stance === 'dismissed') return true;
+  return !!warned && now - warned > HOUR && audience == null; // warned off, came back, and nobody sent for you
+}
+// You beat the watch: the Tomb notices. Its standing with you falls and its attention rises, and (once, unless you
+// are its enemy) its master wants to see who did it.
+export function watchBeaten(S, now) {
+  const N = naz(S);
+  N.watchBeaten = (N.watchBeaten || 0) + 1; N.watchAt = now;
+  addHeat(S, 20);
+  S.factions.nazarick = clamp((S.factions.nazarick || 0) - 10, -100, 100);
+  return { summoned: N.stance !== 'enemy' && scheduleSummons(S, now, 2) };
+}
+// You got away from it.
+export function watchEscaped(S, now) { naz(S).watchAt = now; }
+// It took you. Its enemies it kills. Anyone else is brought before the master: the first time for an audience; after
+// that, having seen him once and refused him, they wake up somewhere far away with the visit gone from their memory.
+export function caught(S, now) {
+  const N = naz(S);
+  N.caught = (N.caught || 0) + 1; N.watchAt = now;
+  if (N.stance === 'enemy') return 'death';
+  if (!N.stance) { N.summonAt = 0; return 'audience'; }
+  return 'amnesia';
+}
 export { HOUR };

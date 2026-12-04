@@ -63,7 +63,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Sunlight Scripture, Momon at the inn, Hamsuke, the ambush of the Swords of Darkness, the cemetery outbreak,
   the bandit hideout, the god battle, the lizardmen defence, Cocytus, the Katze spectacle — some with battles you can win
   or lose. Outcomes change canon: e.g. save the Swords of Darkness or Enri's parents and they stay alive afterwards.
-- Approaching Nazarick is not free: a maid warns you off, and ignoring the warning is fatal.
+- Approaching Nazarick is not free: a maid warns you off, and coming back brings out the Tomb's watch (see below).
 
 **Character**
 - Creation in six steps: identity, race, class, point-buy attributes, appearance, origin.
@@ -486,8 +486,30 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   are a Sergeant or better, hold no title yet and bring out six or more, the Crown, desperate for heroes, knights you.
 
 **The Great Tomb of Nazarick**
-- Ask the maid who warns you off for an audience instead of dying; a few days later you are summoned to the throne
-  room and choose: serve the Tomb, trade with it, refuse, or defy it.
+- Ask the maid who warns you off (Lupusregina) for an audience; a few days later you are summoned to the throne room
+  and choose: serve the Tomb, trade with it, refuse, or defy it. You can also attack her: a real fight against her,
+  level 59.
+- **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
+  - after being warned off and coming back an hour or more later, unless you have been sent for;
+  - after refusing Ainz in the throne room, or being dropped from his service;
+  - every time, if you are the Tomb's enemy.
+
+  You fight it or give yourself up, and it shows its danger rating like any other fight. It gets worse each time
+  you beat it:
+  1. Two Shadow Demons and an Eight Edge Assassin (level 48).
+  2. Narberal Gamma of the Pleiades (level 63) leading Shadow Demons and an assassin.
+  3. Shalltear Bloodfallen (level 100) with two of her Vampire Brides.
+
+  What happens next:
+  - **Beat it,** and the Tomb's standing with you falls and its attention rises. The first time (unless you are its
+    enemy) a voice in your head says you will be sent for, and the audience follows two days later.
+  - **Flee the fight,** and it is easier than usual, because they would rather see you go than chase you. You end
+    up outside its reach, and it leaves you alone for two hours.
+  - **Lose or give yourself up,** and you are not killed. You wake in a cell deep in the Tomb, and Lupusregina takes
+    you up to the throne room for the audience. If you have already had your audience and refused him, he has
+    the visit taken out of your head instead: you wake outside Carne Village three days later, remembering nothing.
+  - **The Tomb's enemies** get no audience and no easy escape: losing to the watch, or laying down your weapons, is
+    death.
 - **Serving:** Lupusregina in Carne gives orders (watch a town, bring goods, deliver sealed letters, and later remove
   people who saw too much). Favour raises your rank from Curiosity to Honoured Servant, each with a perk (a shadow
   demon that guards you in battle, the Tomb's stock, a ring from the Sorcerer King). Three failed orders and you are

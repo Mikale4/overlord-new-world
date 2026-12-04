@@ -805,7 +805,9 @@ export const PRESETS = {
   ainz_unmasked: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'none', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, scale: 1.08 },
   momon: { race: 'human', armor: 'darkplate', armorCol: 0x1a1820, helm: 'momon', weapon: 'twin', metal: 'dark', cape: 0x8a1a1a, scale: 1.08 },
   nabe: { race: 'human', sex: 'f', armor: 'cloth', shirt: 0x5a3a2a, pants: 0x2a2a2a, hair: 0x101010, hairStyle: 3, cape: 0x6a4a2a, skin: 0xf0d0b8 },
-  albedo: { race: 'demon', sex: 'f', armor: 'darkplate', armorCol: 0x16141c, helm: 'horned', weapon: 'greataxe', metal: 'dark', skin: 0xf0e0d8 },
+  // Albedo in her white gown, and in Hermes Trismegistus; both carry the bardiche 3F
+  albedo: { race: 'demon', sex: 'f', canon: 'albedo', weapon: 'halberd', metal: 'bardiche' },
+  albedo_armor: { race: 'demon', sex: 'f', canon: 'albedo_armor', weapon: 'halberd', metal: 'bardiche', scale: 1.04 },
   death_knight: { race: 'skeleton', armor: 'darkplate', armorCol: 0x1e1c24, helm: 'horned', weapon: 'flamberge', metal: 'dark', shield: 'tower', scale: 1.55, cape: 0x3a0a0a },
   elder_lich: { race: 'skeleton', armor: 'robe', armorCol: 0x3a2a4a, helm: 'cowl', weapon: 'staff', metal: 'dark' },
   skeleton: { race: 'skeleton', armor: 'cloth', weapon: 'sword', metal: 'iron', shield: true },
@@ -841,8 +843,12 @@ export const PRESETS = {
   narberal: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'wand', metal: 'mithril', hair: 0x0c0c0e, hairStyle: 3, skin: 0xf0d8c4 },
   vampire_bride: { race: 'vampire', sex: 'f', armor: 'robe', armorCol: 0xe8e4dc, helm: 'none', weapon: 'none', hair: 0x2a1a1a, hairStyle: 1, skin: 0xe8e0e0 },
   // the Floor Guardians and the Fifth Floor's torturer, met inside the Tomb (world/tomb.js)
-  aura: { race: 'dark_elf', sex: 'f', armor: 'leather', armorCol: 0x9a2a2a, shirt: 0xeee8dc, pants: 0xeee8dc, weapon: 'bow', metal: 'wood', hair: 0xe8c860, hairStyle: 1, skin: 0x8a5a3a, scale: 0.7 },
-  mare: { race: 'dark_elf', sex: 'f', armor: 'robe', armorCol: 0x3a6a46, trim: 0xeee8dc, weapon: 'staff', metal: 'wood', hair: 0xe8c860, hairStyle: 1, skin: 0x8a5a3a, scale: 0.7 },
+  aura: { race: 'dark_elf', sex: 'f', canon: 'aura', weapon: 'bow', metal: 'wood' },
+  mare: { race: 'dark_elf', sex: 'm', canon: 'mare', weapon: 'staff', metal: 'yggdrasil' },
+  // the Guardians of the Eighth Floor, the Treasury and the Fourth Floor
+  victim: { race: 'angel', canon: 'victim', weapon: 'none' },
+  pandora: { race: 'doppelganger', sex: 'm', canon: 'pandora', weapon: 'none' },
+  gargantua: { race: 'golem', canon: 'gargantua', weapon: 'none', scale: 18 },
   // Demiurge in his suit; and in his demon's form, the frog's head and the wings
   demiurge: { race: 'demon', sex: 'm', canon: 'demiurge', weapon: 'none', scale: 1.02 },
   demiurge_demon: { race: 'demon', sex: 'm', canon: 'demiurge_demon', weapon: 'none', scale: 1.02 },

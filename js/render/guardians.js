@@ -26,6 +26,25 @@
 //   - the True Vampire, as Blood Frenzy takes her: hunched and gaunt, the dress in rags, a lamprey's round mouth
 //     ringed with teeth and a long red tongue hanging from it, eyes of red light, long lavender hair hanging in
 //     strings and floating out, long claws on her hands and feet, red flames of blood turning about her.
+// Albedo has two forms:
+//   - her dress: a white off-shoulder gown to the floor, long white opera gloves, a gold spider-web necklace over
+//     the collarbones, long straight black hair to the hips with locks either side of the face, slit gold eyes,
+//     curled ivory goat's horns at the temples, and black feathered wings folded at her hips. Her weapon is the
+//     black bardiche Ginnungagap, its crescent blade edged in violet.
+//   - Hermes Trismegistus: black full plate, layered, a line of violet light down the breastplate, a closed helm
+//     with an eye slit and her horns curling over it, tiers of tassets for a skirt, and her wings.
+// Aura Bella Fiora and Mare Bello Fiore: dark-elf twins, gold hair (hers short, his a bob), long ears, odd eyes
+//   (hers right green, left blue; his the other way about). Both wear a white vest trimmed in gold over sleeves of
+//   dragon scale, red for her, blue for him. She wears white trousers, brown boots and a coiled whip, and carries a
+//   bow; he wears a short white pleated skirt, scaled blue stockings and a cloak of green leaves, an acorn on a chain,
+//   and carries the black twisted staff Shadow of Yggdrasil with a green bud at its head.
+// Victim: a pink, unborn-looking angel, curled up with its arms and legs folded, a big head with dark eyes, a cord
+//   trailing below, a ring of light over it and two bare branches for wings. It floats.
+// Pandora's Actor: a doppelganger whose face is a smooth pink egg with three black holes; a khaki-yellow officer's
+//   uniform with a high collar, silver buttons, a black belt and cross strap, breeches and tall black boots, and a
+//   peaked cap with the guild's sign on it.
+// Gargantua: a castle golem of grey stone thirty metres tall, a small head sunk between boulder shoulders, red eyes,
+//   and a red heart of light in its chest with red lines running out over the stone.
 import { VX } from './vox.js';
 
 const H = VX.hash3, glow = VX.glow, TAU = Math.PI * 2;
@@ -730,6 +749,441 @@ function shalltearTrue(M, r) {
   return ['flames'];
 }
 
+// ================================================================================================ helpers for the rest
+// one eye, laid out as people.js lays it (s: 1 the left eye, -1 the right): the iris dark at the top and light at
+// the bottom, two catch-lights; slit: a black upright pupil down the middle (Albedo's)
+function paintEye(hd, r, s, col, slit) {
+  const { B, FZ } = r, X = (i) => s * (2 + i), d = shade(col, 0.55), l = tint(col, 0.35), PU = 0x120a0c;
+  const put = (x, y, c) => hd.set(x, B + y, FZ, c);
+  put(X(0), 7, d); put(X(1), 7, slit ? PU : d); put(X(2), 7, d);
+  put(X(0), 6, col); put(X(1), 6, slit ? PU : d); put(X(2), 6, col);
+  put(X(0), 5, l); put(X(1), 5, slit ? PU : l); put(X(2), 5, col);
+  put(s > 0 ? X(0) : X(2), 7, 0xffffff); put(s > 0 ? X(2) : X(0), 5, 0xffffff);
+}
+// a thin chain round the front of the chest from the sides of the neck, and what hangs on it
+function chain(tor, r, col, depth, pend) {
+  const top = r.topRow;
+  for (let x = -4; x <= 4; x++) {
+    const y = Math.round(top - 0.5 - depth * (1 - (x / 4.5) ** 2)), z = frontZ(tor, x, y);
+    if (z != null) tor.set(x, y, z + 1, col);
+  }
+  const py = Math.round(top - 0.5 - depth), z = frontZ(tor, 0, py - 1);
+  if (z != null && pend) pend(z + 1, py);
+}
+// the sign of Ainz Ooal Gown, small, in gold on purple (on a vest, a cap): a ring with a stem and two arms
+function guildSign(g, x0, y0, z, gold, purple) {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) g.set(x0 + dx, y0 + dy, z, purple);
+  for (const [dx, dy] of [[0, 1], [0, 0], [0, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]) g.set(x0 + dx, y0 + dy, z, gold);
+}
+// a wing of feathers hung from a leading edge (ctrl: its points, [x, y] outward from the root), the feathers longest
+// at the tip; root: where it joins the body (part, y, z behind)
+function wingSheet(M, parent, y0, zb, ctrl, lenOf, cols) {
+  const [col, colD, colS] = cols, out = [];
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', w = M.part('wing' + n, parent, [s * 2, y0, zb]);
+    for (const p of path(ctrl.map(([x, y]) => [x, y0 + y, 0]))) {
+      const k = p.k, fi = Math.floor(p.s / 2), len = lenOf(k) - (fi & 1 ? 1.4 : 0), lean = k > 0.55 ? (k - 0.55) * 0.6 : -0.1, zz = zb - 1 - k * 3;
+      for (let j = 0; j <= len; j++) {
+        const c = j > len - 2 ? colS : p.s % 2 < 0.5 && j > len * 0.3 ? colD : H(fi, j, 5) < 0.1 ? colS : col;
+        w.set(s * (p.x + lean * j), p.y - j, Math.round(zz - (j > len * 0.5 ? 1 : 0)), c);
+      }
+      w.ell(s * p.x, p.y, zz, 0.9, 0.9, 0.9, col);
+    }
+    out.push('wing' + n);
+  }
+  return out;
+}
+
+// ================================================================================================ Albedo
+const AL = {
+  skin: 0xf8ece6, hair: 0x15121c, hairS: 0x302c44, white: 0xfaf8f6, whiteD: 0xe0dce4, whiteS: 0xc6c0cc, gold: 0xe0b842, goldD: 0xa88426,
+  horn: 0xf2ead8, hornD: 0xcabfa6, eye: 0xf0b018, wing: 0x1c1a24, wingD: 0x0e0c14, wingS: 0x3c3852,
+  plate: 0x1e1c24, plateL: 0x44404e, plateD: 0x0c0b10, vio: 0x9a4ad8,
+};
+const albedoLook = () => ({ fem: true, h: 2, skin: AL.skin, hair: AL.hair, style: 'long', eye: AL.eye, dress: AL.white, long: true, shirt: AL.white, legs: AL.white, gloves: AL.white, shoes: AL.white, boots: AL.white, trim: AL.white });
+const albedoArmourLook = () => ({ fem: true, h: 2, skin: AL.skin, hair: AL.hair, style: 'long', eye: AL.eye, dress: AL.plate, long: true, shirt: AL.plate, legs: AL.plate, gloves: AL.plate, shoes: AL.plateD, boots: AL.plateD, trim: AL.plate });
+// her horns: from the temples up and back, round and down, the points turned forward beside her face (o: pushed
+// out from the head, as over a helm)
+function albedoHorns(hd, r, col, colD, o = 0, tip) {
+  const { B, W, HR } = r;
+  for (const s of [1, -1]) for (const p of path([[s * (W - 1.5 + o), B + HR - 3.5 + o * 0.5, 1.5], [s * (W + 0.5 + o), B + HR + 0.5 + o, -0.5], [s * (W + 2.2 + o), B + HR + 1 + o, -3.5 - o * 0.5], [s * (W + 3.2 + o), B + HR - 2.5 + o * 0.5, -3.8 - o * 0.5], [s * (W + 3 + o), B + HR - 5.5, -0.8], [s * (W + 2.2 + o), B + HR - 5, 2.6 + o]])) {
+    const rr = 1.45 - p.k * 1.0;
+    hd.ell(p.x, p.y, p.z, rr, rr, rr, tip && p.k > 0.88 ? tip : Math.floor(p.s * 1.2) % 3 === 0 ? colD : col);
+  }
+}
+// her black wings, from the small of her back, folded down round her hips nearly to the floor
+const albedoWings = (M, r) => wingSheet(M, 'hips', r.Wt - 1, (backZ(M.parts.hips.grid, 0, r.Wt - 1) ?? -3) - 0.5,
+  [[2, 0], [7, 6], [13, 8], [19, 2]], (k) => 8 + 20 * Math.pow(k, 1.1), [AL.wing, AL.wingD, AL.wingS]);
+
+function albedo(M, r) {
+  const P = M.parts, tor = P.torso.grid, hd = P.head.grid, sk = P.skirt?.grid, { B, W, Z0, Wt, E } = r, top = r.topRow;
+  // ---------------------------------------------------------------- the white gown: bare shoulders, long gloves
+  const edge = (x) => top - 6 - (Math.abs(x) <= 1 ? 1 : 0) + Math.min(2, Math.abs(x) * 0.25);
+  repaint(tor, (x, y, z) => (y > edge(x) ? AL.skin : y === Math.floor(edge(x)) ? AL.whiteD : H(x, y, z) < 0.08 ? AL.whiteD : AL.white));
+  for (const n of ['L', 'R']) repaint(P['uArm' + n].grid, (x, y) => (y > E + 3 ? AL.skin : y > E + 2 ? AL.whiteD : null));
+  if (sk) repaint(sk, (x, y, z) => { const f = Math.cos(Math.atan2(x, z) * 9 + y * 0.05); return y <= 1 ? AL.whiteS : f < -0.55 ? AL.whiteD : AL.white; });
+  // the necklace of gold over her collarbones, made like a spider's web; a gold band round her throat
+  const cy = top + 1, spokes = [0.5, 0.36, 0.64, 0.22, 0.78, 0.08, 0.92].map((k) => k * Math.PI);
+  for (let y = top - 7; y <= top + 1; y++) for (let x = -7; x <= 7; x++) {
+    const z = frontZ(tor, x, y); if (z == null || z < 0) continue;
+    const dy = (cy - y) * 1.25, rr = Math.hypot(x, dy), a = Math.atan2(dy, x);
+    if (rr < 1.2 || rr > 7.8) continue;
+    const spoke = spokes.some((s) => Math.abs(a - s) * rr < 0.55), ring = [2.8, 5.2, 7.4].some((R) => Math.abs(rr - R * (1 - 0.06 * Math.cos(a * 7))) < 0.5);
+    if (spoke || ring) tor.set(x, y, z, ring && rr > 7 ? AL.goldD : AL.gold);
+  }
+  const pz = frontZ(tor, 0, top - 8); if (pz != null) { tor.set(0, top - 8, pz + 1, AL.gold); tor.set(0, top - 9, pz + 1, AL.goldD); }
+  repaint(hd, (x, y) => (Math.round(y) === B - 2 ? AL.gold : null));
+  // ---------------------------------------------------------------- the face: golden eyes, slit like a cat's
+  for (const s of [1, -1]) paintEye(hd, r, s, AL.eye, true);
+  // ---------------------------------------------------------------- the hair: black, straight, down to her hips
+  const hc = (x, y, z) => ((x + 40) % 3 === 0 ? AL.hairS : H(x, y, z) < 0.15 ? shade(AL.hair, 0.8) : AL.hair);
+  for (let y = Wt - 6; y <= B + 2; y++) {
+    const k = (B + 2 - y) / (B + 8 - Wt), hw = W - 0.5 + k * 1.6;
+    for (let x = -Math.floor(hw); x <= Math.floor(hw); x++) {
+      if (y < Wt - 6 + 3 * H(x, 3, 7)) continue;                                       // the ends, uneven
+      const zb = y >= B - 1 ? Z0 : backZ(y >= Wt ? tor : P.hips.grid, x, y) ?? -3;
+      tor.set(x, y, Math.min(zb - 1, Z0 + 0.5), hc(x, y, 1));
+    }
+  }
+  for (const s of [1, -1]) for (const p of path([[s * (W - 0.5), B + 6, 2.5], [s * (W + 0.6), B + 1, 3], [s * (W - 0.2), B - 5, 3.6], [s * (W - 1.6), top - 9, 4.4]])) hd.ell(p.x, p.y, p.z, 0.9, 0.9, 0.8, AL.hair);
+  albedoHorns(hd, r, AL.horn, AL.hornD);
+  return albedoWings(M, r);
+}
+
+// ------------------------------------------------------------------------------------ Hermes Trismegistus
+// jet-black plate in three layers from crown to heel, sealed: not even her face shows. The helm wears her horns.
+function albedoArmour(M, r) {
+  const P = M.parts, tor = P.torso.grid, hd = P.head.grid, sk = P.skirt?.grid, b = r.b, { B, W, FZ, Z0, HR, Wt, Hp, K, Sh, E, Wr } = r, top = r.topRow;
+  const pl = (x, y, z) => (H(x, y, z) < 0.05 ? AL.plateL : AL.plate);
+  // ---------------------------------------------------------------- the cuirass: three layers down the front
+  repaint(tor, (x, y, z) => {
+    const ax = Math.abs(x), front = z >= 1 && z === frontZ(tor, x, y), band = (y - Wt) % 5;
+    if (front && ax === 0) return y > Wt + 2 ? glow(AL.vio) : AL.plateD;
+    if (band === 0) return AL.plateD;
+    if (front && band === 1) return AL.plateL;
+    return pl(x, y, z);
+  });
+  for (let y = Wt + 6; y <= top - 2; y++) for (let x = -b.wC + 1; x <= b.wC - 1; x++) { const z = frontZ(tor, x, y); if (z != null && x !== 0) tor.set(x, y, z + 1, (y - Wt) % 5 === 1 ? AL.plateL : pl(x, y, z + 1)); }
+  // the gorget, up round her neck to the jaw
+  for (let y = B - 2; y <= B + 1; y++) for (let a = 0; a < 40; a++) {
+    const th = (a / 40) * TAU, x = Math.sin(th) * 4.6, z = Math.cos(th) * 3.8 + 0.5;
+    if (hd.get(x, y, z) < 0) hd.set(x, y, z, y === B + 1 ? AL.plateL : a % 5 === 0 ? AL.plateD : AL.plate);
+  }
+  // ---------------------------------------------------------------- the helm, closed, a slit for the eyes; her horns
+  carve(hd, (x, y) => y >= B + 1);
+  const ex = W + 1.6, ey = HR * 0.5 + 1.6, ez = (FZ - Z0) / 2 + 1.8, cy = B + HR * 0.52, cz = r.hcz + 0.4;
+  for (let x = -W - 3; x <= W + 3; x++) for (let y = B + 1; y <= B + HR + 4; y++) for (let z = Z0 - 4; z <= FZ + 4; z++) {
+    const q = (x / ex) ** 2 + ((y - cy) / ey) ** 2 + ((z - cz) / ez) ** 2;
+    if (q > 1) continue;
+    const slit = Math.abs(x) >= 1 && Math.abs(x) <= 4 && (y === B + 6 || y === B + 7) && z > FZ - 2;
+    hd.set(x, y, z, slit ? (y === B + 6 && Math.abs(x) === 3 ? glow(0x6a2aa8) : 0x060508) : x === 0 && (z > 1 || y > cy) ? AL.plateL : y <= B + 2 ? AL.plateD : pl(x, y, z));
+  }
+  for (let y = B + 1; y <= B + 5; y++) { const z = frontZ(hd, 0, y); if (z != null) hd.set(0, y, z + 1, AL.plateL); }       // a ridge down the faceplate
+  albedoHorns(hd, r, AL.plate, AL.plateD, 1.6, AL.plateL);
+  // ---------------------------------------------------------------- the arms: three plates at the shoulder, gauntlets
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', ua = P['uArm' + n].grid, fa = P['fArm' + n].grid, ax = s * r.armX;
+    repaint(ua, (x, y) => (Math.round(y) % 3 === 0 ? AL.plateD : AL.plate));
+    repaint(fa, (x, y, z) => (Math.round(y) % 3 === 0 ? AL.plateD : pl(x, y, z)));
+    for (let y = Math.round(Wr + 1); y <= E - 1; y++) fa.disc(ax, 0, b.foR + 0.6 + (y <= Wr + 2 ? 0.4 : 0), y, y, y % 3 === 0 ? AL.plateD : AL.plate);
+    for (let i = 0; i < 3; i++) for (let a = 0; a < 44; a++) {
+      const th = (a / 44) * TAU, rr = 3.4 - i * 0.2, y = Sh + 1.6 - i * 2.2;
+      if (Math.sin(th) * s < -0.4) continue;
+      const x = ax + s * 0.4 + Math.sin(th) * rr, z = Math.cos(th) * (rr + 0.4);
+      ua.set(x, y, z, i === 0 ? AL.plateL : AL.plate); ua.set(x, y - 1, z, AL.plateD);
+    }
+    ua.ell(ax + s * 0.5, Sh + 1.2, 0, 3, 2, 3.4, AL.plate);
+  }
+  // ---------------------------------------------------------------- three layers of tassets to the knee
+  if (sk) {
+    carve(sk, () => true);
+    for (let i = 0; i < 3; i++) {
+      const y1 = Wt - 1 - i * 5, y0 = y1 - 7, R0 = b.hipW + 1.2 + i * 0.9;
+      for (let y = y0; y <= y1; y++) {
+        const rr = R0 + (y1 - y) * 0.22;
+        for (let a = 0; a < 80; a++) {
+          const th = (a / 80) * TAU, panel = Math.floor(((th + 0.2) / TAU) * 8);
+          if (Math.abs(Math.sin(th * 4 + 0.8)) < 0.08) continue;                        // the gaps between panels
+          sk.set(Math.sin(th) * rr, y, Math.cos(th) * rr * 0.9, y === y0 ? AL.plateL : (panel & 1) && y === y1 ? AL.plateD : AL.plate);
+        }
+      }
+    }
+  }
+  // ---------------------------------------------------------------- greaves, knee cops
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', cx = s * b.legX, sh = P['shin' + n].grid;
+    repaint(P['thigh' + n].grid, (x, y, z) => (Math.round(y) % 3 === 0 ? AL.plateD : AL.plate));
+    repaint(sh, (x, y, z) => (z >= 2 && Math.abs(x - cx) <= 0.5 ? AL.plateL : Math.round(y) % 4 === 0 ? AL.plateD : AL.plate));
+    sh.ell(cx, K, 2, 2, 2.2, 1.6, AL.plate); sh.set(cx, K + 1, 3.6, AL.plateL);
+  }
+  return albedoWings(M, r);
+}
+
+// ================================================================================================ Aura and Mare
+// dark-elf twins of the Sixth Floor: brown skin, gold hair, long ears, one green eye and one blue; the same white
+// and gold vest with the guild's sign. Aura: short hair, red-black dragon-scale under it, white trousers, a whip
+// coiled at her hip, a bow. Mare: a bob, deep blue dragon-scale, a short white skirt, a cloak of green leaves, an
+// acorn on a chain, and the staff Shadow of Yggdrasil.
+const EL = { skin: 0x9a6846, hair: 0xf2cc58, hairD: 0xc89e34, green: 0x2fb04a, blue: 0x2f6ae0, white: 0xf6f2ea, whiteD: 0xdcd4c8, gold: 0xdcb446, goldD: 0xa88426, purple: 0x5a2a8a };
+const AU = { scale: 0x6a1a26, scaleD: 0x3e0e16, glove: 0x3a1a1c, boot: 0x7a4426, whip: 0x4a2c1c, whipD: 0x2e1a10, gem: 0xd0303a };
+const MA = { suit: 0x22306e, suitD: 0x141d48, cloak: 0x2f6a34, cloakD: 0x1f4a24, cloakL: 0x56943e, acorn: 0x9a6a2a, cap: 0x5a3a1a };
+const auraLook = () => ({ kid: true, h: 2, skin: EL.skin, hair: EL.hair, style: 'short', ears: 'long', eye: EL.blue, shirt: AU.scale, legs: EL.white, gloves: AU.glove, boots: AU.boot, shoes: AU.boot });
+const mareLook = () => ({ kid: true, h: 2, skin: EL.skin, hair: EL.hair, style: 'bob', ears: 'long', eye: EL.blue, dress: EL.white, shirt: MA.suit, legs: MA.suit, boots: AU.boot, shoes: AU.boot });
+// the vest: white, edged in gold, closed down the front, the guild's sign on the left breast
+function elfVest(M, r) {
+  const tor = M.parts.torso.grid, { Wt } = r, top = r.topRow;
+  repaint(tor, (x, y, z) => {
+    const ax = Math.abs(x), front = z >= 1 && z === frontZ(tor, x, y);
+    if (front && ax === 0) return EL.gold;
+    if (y <= Wt + 1 || y >= top) return y <= Wt ? EL.goldD : EL.gold;
+    if (front && ax === 1 && (y - Wt) % 3 === 0) return EL.goldD;
+    return H(x, y, z) < 0.07 ? EL.whiteD : EL.white;
+  });
+  const y = top - 4, z = frontZ(tor, 2, y);
+  if (z != null) guildSign(tor, 2, y, z + 1, EL.gold, EL.purple);
+}
+// the undersuit of dragon scale, wherever its colour shows (people.js shades it a little here and there)
+const near = (v, c) => { const [r1, g1, b1] = ch(v), [r2, g2, b2] = ch(c); return Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2) < 40; };
+function scales(g, a, b) { repaint(g, (x, y, z, v) => (near(v, a) ? (((Math.round(y) * 2 + Math.round(x + z)) & 3) === 0 ? b : a) : null)); }
+function twinFace(M, r, right, left) {
+  const hd = M.parts.head.grid;
+  paintEye(hd, r, -1, right); paintEye(hd, r, 1, left);
+}
+function aura(M, r) {
+  const P = M.parts, hips = P.hips.grid, hd = P.head.grid, b = r.b, { B, Wt, Hp } = r;
+  elfVest(M, r);
+  for (const n of ['uArmL', 'uArmR', 'fArmL', 'fArmR']) scales(P[n].grid, AU.scale, AU.scaleD);
+  repaint(hd, (x, y) => (y < B - 1 ? AU.scale : null));
+  twinFace(M, r, EL.green, EL.blue);
+  // white trousers, a gold stripe down the outside of each leg; a belt
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', cx = s * b.legX;
+    for (const part of ['thigh' + n, 'shin' + n]) repaint(P[part].grid, (x, y, z, v) => (v === AU.boot || v === shade(AU.boot, 0.85) ? null : Math.abs(z) <= 0.5 && (x - cx) * s >= 1.4 ? EL.gold : null));
+  }
+  repaint(hips, (x, y, z) => (y >= Wt - 2 ? (z >= 1 && Math.abs(x) <= 1 && z === frontZ(hips, x, y) ? EL.gold : AU.whipD) : null));
+  // the whip, coiled at her right hip
+  const wx = -(b.hipW + 1), wy = Hp + 2;
+  for (const [dz, rr] of [[0, 2.2], [0.6, 1.7]]) for (let a = 0; a < 30; a++) { const t = (a / 30) * TAU; hips.set(wx - dz * 0.5, wy + Math.sin(t) * rr, Math.cos(t) * rr + dz, a & 1 ? AU.whip : AU.whipD); }
+  hips.line(wx, wy + 2, 0, wx + 1, Wt - 1, 0.5, AU.whipD, 0.5);
+  // a chain round her neck, a red stone on it
+  chain(P.torso.grid, r, EL.gold, 3, (z, py) => { P.torso.grid.set(0, py - 1, z, AU.gem); P.torso.grid.set(0, py - 2, z, shade(AU.gem, 0.7)); });
+  return [];
+}
+function mare(M, r) {
+  const P = M.parts, tor = P.torso.grid, hd = P.head.grid, sk = P.skirt?.grid, b = r.b, { B, Wt, Hp } = r, top = r.topRow;
+  elfVest(M, r);
+  for (const n of ['uArmL', 'uArmR', 'fArmL', 'fArmR', 'thighL', 'thighR', 'shinL', 'shinR']) scales(P[n].grid, MA.suit, MA.suitD);
+  repaint(hd, (x, y) => (y < B - 1 ? MA.suit : null));
+  twinFace(M, r, EL.blue, EL.green);
+  // the short white skirt, pleated, a gold hem
+  if (sk) {
+    carve(sk, (x, y) => y < Hp - 5);
+    repaint(sk, (x, y, z) => (y <= Hp - 5 ? EL.gold : Math.floor(((Math.atan2(x, z) + Math.PI) / TAU) * 16) & 1 ? EL.white : EL.whiteD));
+  }
+  // the cloak of green leaves, over the shoulders and down the back to the hips, open in front, its hem in points
+  for (let y = Wt - 4; y <= top + 1; y++) {
+    const d = top + 1 - y, rx = 5.6 + d * 0.2, rzF = 3.2 + d * 0.08, rzB = 3.6 + d * 0.16;
+    for (let a = 0; a < 110; a++) {
+      const th = (a / 110) * TAU, c = Math.cos(th);
+      if (c > 0.35 + Math.max(0, y - top + 3) * 0.25) continue;
+      if (y < Wt - 4 + 3.5 * Math.abs(Math.sin(th * 7))) continue;
+      const x = Math.sin(th) * rx, z = c * (c > 0 ? rzF : rzB), row = Math.floor((y + Math.round(th * 7 / Math.PI) * 2) / 2);
+      tor.set(x, y, z, (row % 3) === 0 ? MA.cloakD : (row % 3) === 1 ? MA.cloak : H(Math.round(x), y, Math.round(z)) < 0.4 ? MA.cloakL : MA.cloak);
+    }
+  }
+  // the acorn on its chain, glowing faintly
+  chain(tor, r, EL.gold, 3.5, (z, py) => { tor.set(0, py - 1, z, MA.cap); tor.set(0, py - 2, z, glow(0xc8e070)); tor.set(0, py - 3, z, glow(0x9ac040)); });
+  return [];
+}
+
+// ================================================================================================ Victim
+// The Guardian of the Eighth Floor: an embryo about a metre long, bright pink, floating curled up in the air; great
+// dark eyes under the skin of its head, an angel's ring of light over it, and wings of bare dry sticks, featherless.
+// It speaks a language of its own. Its worth is in its death, which binds everything round it.
+const VI = { skin: 0xf4a8b6, skinD: 0xd88496, skinL: 0xfcd0d8, vein: 0xc8607c, eye: 0x4a2440, eyeL: 0x7a4a68, cord: 0xd87088, cordD: 0xb05068, halo: 0xffe890, stick: 0x7a6a5a, stickD: 0x4e4236 };
+const victimLook = () => ({ kid: true, bald: true, skin: VI.skin, hair: VI.skin, eye: VI.eye, shirt: VI.skin, legs: VI.skin, gloves: VI.skin, boots: VI.skin, shoes: VI.skin });
+function victim(M, r) {
+  const P = M.parts;
+  for (const n of Object.keys(P)) carve(P[n].grid, () => true);
+  const tor = P.torso.grid, hd = P.head.grid;
+  const sk = (x, y, z) => { const h = H(x, y, z); return h < 0.04 ? VI.vein : h < 0.2 ? VI.skinD : h > 0.92 ? VI.skinL : VI.skin; };
+  // the body, curled: the back bowed, the rump tucked under, the knees drawn up to the belly
+  for (const p of path([[0, 32, -0.5], [0, 26, -2.5], [0, 20, -2], [0, 15.5, 1], [0, 15, 4.5]])) { const rr = 5.6 - p.k * 1.6; tor.ell(p.x, p.y, p.z, rr * 0.95, rr, rr, sk); }
+  for (const s of [1, -1]) {
+    tor.line(s * 3, 18, 2, s * 3.6, 21, 7.5, sk, 1.7); tor.line(s * 3.6, 21, 7.5, s * 2.4, 15.5, 7, sk, 1.4);               // a leg folded up
+    tor.ell(s * 2.2, 15, 7.4, 1.4, 1.1, 1.6, VI.skinD);
+    tor.line(s * 4.6, 30, 1.5, s * 3.6, 26, 5.5, sk, 1.2); tor.line(s * 3.6, 26, 5.5, s * 1.8, 30, 7, sk, 1); tor.ell(s * 1.6, 30.5, 7.3, 1, 1, 1, VI.skinL);   // an arm, the hand by the chin
+  }
+  // the cord, hanging loose from the belly
+  for (const p of path([[0, 21, 5], [1.5, 16, 9], [0, 10, 8.5], [-1.2, 5, 5.5], [1, 1.5, 3]])) tor.ell(p.x, p.y, p.z, 0.8, 0.8, 0.8, Math.floor(p.s * 1.5) & 1 ? VI.cord : VI.cordD);
+  // the head: as big as the body, bowed forward, the eyes great dark shapes under the skin
+  const hy = 38;
+  hd.ell(0, hy, 2.5, 7.2, 7, 7.2, sk);
+  hd.ell(0, hy - 3.5, 5, 4.5, 3.5, 4.2, sk);
+  for (const s of [1, -1]) {
+    const ez = frontZ(hd, s * 3.4, hy) ?? 8;
+    hd.ell(s * 3.4, hy, ez - 0.4, 2, 2.3, 1, (x, y) => (y > hy + 1 ? VI.eyeL : VI.eye));
+  }
+  const mz = frontZ(hd, 0, hy - 4); if (mz != null) for (const x of [-1, 0, 1]) hd.set(x, hy - 4, mz, VI.vein);
+  // the ring of light over it
+  const ring = M.part('halo', 'head', [0, hy + 11, 2]);
+  for (let a = 0; a < 64; a++) for (const rr of [4.4, 5]) { const t = (a / 64) * TAU; ring.set(Math.cos(t) * rr, hy + 11, 2 + Math.sin(t) * rr, glow(rr > 4.6 ? VI.halo : 0xfff6c8)); }
+  // the wings: dry sticks, forked like dead branches
+  const zb = -6.5, out = ['halo'];
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', w = M.part('wing' + n, 'torso', [s * 2, 29, zb]);
+    const br = (a, c, rad) => w.line(s * a[0], a[1], a[2], s * c[0], c[1], c[2], (x, y, z) => (H(x, y, z) < 0.3 ? VI.stickD : VI.stick), rad);
+    br([2, 29, zb], [8, 36, zb - 3], 0.8); br([8, 36, zb - 3], [15, 40, zb - 4], 0.6); br([15, 40, zb - 4], [20, 38, zb - 4.5], 0.45);
+    br([8, 36, zb - 3], [10, 44, zb - 3.5], 0.5); br([10, 44, zb - 3.5], [9, 48, zb - 3], 0.4);
+    br([12, 38.5, zb - 3.6], [16, 33, zb - 4], 0.45); br([16, 33, zb - 4], [19, 30, zb - 4.2], 0.35);
+    br([15, 40, zb - 4], [17, 46, zb - 4.5], 0.4); br([5, 33, zb - 2], [6, 27, zb - 2.6], 0.4);
+    out.push('wing' + n);
+  }
+  return out;
+}
+
+// ================================================================================================ Pandora's Actor
+// The Guardian of the Treasury, a doppelganger made by Ainz Ooal Gown himself: tall and slender, his own face an egg,
+// smooth and pink, with three round black holes in it for eyes and a mouth. He wears a uniform of yellow-brown like
+// an old soldier's dress uniform, the tunic belted, a strap across the chest, breeches and tall black boots, and a
+// peaked cap with the guild's sign on it. He talks like an actor on a stage, and salutes, and speaks German.
+const PA = { skin: 0xf2c6b6, skinD: 0xdcaa9a, hole: 0x0c0608, uni: 0xc9a030, uniD: 0x96741a, uniL: 0xe2bc4c, black: 0x161418, blackL: 0x46424e, silver: 0xd4d8e0, gold: 0xe6bc40, purple: 0x5a2a8a };
+const pandoraLook = () => ({ fem: false, h: 4, skin: PA.skin, hair: PA.skin, bald: true, eye: PA.hole, shirt: PA.uni, legs: PA.uni, belt: PA.black, gloves: PA.skin, boots: PA.black, shoes: PA.black });
+function pandora(M, r) {
+  const P = M.parts, tor = P.torso.grid, hips = P.hips.grid, hd = P.head.grid, b = r.b, { B, W, FZ, Z0, HR, Wt, Hp, K, Sh } = r, top = r.topRow;
+  const u = (x, y, z) => (H(x, y, z) < 0.08 ? PA.uniD : PA.uni);
+  // ---------------------------------------------------------------- the egg, and its three holes
+  carve(hd, (x, y) => y >= B - 1);
+  const ey = B + 6.2, ery = HR * 0.6, erz = (FZ - Z0) / 2 + 0.3, ecz = r.hcz + 0.3;
+  hd.ell(0, ey, ecz, W - 0.3, ery, erz, (x, y, z) => (y < B + 2 && H(x, y, z) < 0.3 ? PA.skinD : PA.skin));
+  for (const [cx, cy, rx, ry] of [[-2.6, B + 7.5, 1.2, 1.3], [2.6, B + 7.5, 1.2, 1.3], [0, B + 2.8, 1.1, 1.6]]) {
+    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      if (((x - cx) / (rx + 0.3)) ** 2 + ((y - cy) / (ry + 0.3)) ** 2 > 1) continue;
+      const z = frontZ(hd, x, y); if (z == null) continue;
+      hd.del(x, y, z); hd.set(x, y, z - 1, PA.hole);
+    }
+  }
+  // the high collar, black tabs at the throat
+  repaint(hd, (x, y, z) => (y < B - 1 ? (z > 1 && Math.abs(x) >= 1 && Math.abs(x) <= 2 && y >= B - 3 ? PA.black : u(x, y, z)) : null));
+  // ---------------------------------------------------------------- the peaked cap
+  const capY = ey + ery - 3.2, crz = erz + 0.9;
+  for (let y = Math.floor(capY); y <= capY + 4; y++) {
+    const band = y < capY + 1.6, up = y - capY, rx = band ? W + 0.6 : W + 0.6 + up * 0.35, rz = band ? crz : crz + up * 0.45;
+    for (let a = 0; a < 90; a++) {
+      const th = (a / 90) * TAU, front = Math.cos(th) > 0.3;
+      if (!band && up > 2.5 && !front && Math.cos(th) < -0.2 && up > 3.2) continue;                     // the crown rises at the front
+      hd.set(Math.sin(th) * rx, y, ecz + Math.cos(th) * rz + (front && !band ? up * 0.3 : 0), band ? PA.black : u(a, y, 1));
+    }
+    const top2 = !band && y >= capY + 3;
+    if (top2 || y === Math.floor(capY + 4)) for (let x = -Math.ceil(rx); x <= Math.ceil(rx); x++) for (let z = -Math.ceil(rz); z <= Math.ceil(rz); z++) if ((x / rx) ** 2 + (z / rz) ** 2 <= 1) hd.set(x, y, ecz + z, u(x, y, z));
+  }
+  for (let x = -4; x <= 4; x++) for (let z = 0; z <= 3; z++) if (Math.abs(x) <= 4 - z * 0.6) hd.set(x, Math.floor(capY), ecz + crz + z, z === 3 ? PA.blackL : PA.black);   // the visor
+  for (let x = -4; x <= 4; x++) hd.set(x, Math.floor(capY) + 1, ecz + crz + 0.6, PA.silver);                                                       // the cord over it
+  const sy = Math.floor(capY) + 3, sz = frontZ(hd, 0, sy);
+  if (sz != null) guildSign(hd, 0, sy, sz + 1, PA.gold, PA.purple);
+  // ---------------------------------------------------------------- the tunic: buttons, pockets, belt, cross-strap
+  repaint(tor, (x, y, z) => {
+    const ax = Math.abs(x), front = z >= 1 && z === frontZ(tor, x, y), back = z <= -1 && z === backZ(tor, x, y);
+    if (y <= Wt + 1) return y === Wt + 1 && front && ax <= 1 ? PA.silver : PA.black;
+    if ((front || back) && Math.abs(x - (-4 + ((top - y) / (top - Wt - 1)) * 8)) < 0.8) return PA.black;              // the strap, right shoulder to left hip
+    if (front && ax === 0 && (y - Wt) % 3 === 1) return PA.silver;
+    if (front && ax >= 3 && ax <= 5 && (y === top - 4 || y === top - 9)) return PA.uniD;
+    if (front && (ax === 3 || ax === 5) && y < top - 4 && y > top - 9) return PA.uniD;
+    return u(x, y, z);
+  });
+  // the tunic's skirts over the hips, pockets, and riding breeches below
+  repaint(hips, (x, y, z) => { const ax = Math.abs(x), front = z >= 1 && z === frontZ(hips, x, y); if (front && ax >= 2 && ax <= 4 && y === Wt - 4) return PA.uniD; if (front && ax === 0 && y > Hp - 1) return PA.silver; return u(x, y, z); });
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', cx = s * b.legX, th = P['thigh' + n].grid, sh = P['shin' + n].grid;
+    th.ell(cx + s * 1.1, Hp - 7, 0, 2.6, 4.2, 2.6, u);
+    repaint(sh, (x, y, z) => (y <= K + 1.5 ? (z >= 2 && Math.abs(x - cx) <= 0.5 ? PA.blackL : PA.black) : null));
+    sh.disc(cx, 0, b.knR + 0.5, K + 1, K + 2, PA.black);
+    // the shoulder boards
+    P['uArm' + n].grid.box(s * r.armX - 1, Sh, -1, s * r.armX + 1, Sh, 1, PA.silver);
+  }
+  return [];
+}
+
+// ================================================================================================ Gargantua
+// The Guardian of the Fourth Floor: no one's creation, a gift to the guild, the "Strategic Siege Golem". Stone,
+// thirty metres high, a body like a keep: shoulders like boulders, a small head set low between them with two eyes
+// of red light, arms that hang to its knees, legs like towers; a red light in its chest like a heart, and red lines
+// running out from it through the stone. It rests at the bottom of the lake on the Fourth Floor.
+const GA = { stone: 0x8e8c84, stoneD: 0x6a6860, stoneL: 0xb2b0a6, crack: 0x3c3a36, moss: 0x5c6c3c, red: 0xff3a22, redD: 0xc01c10 };
+const gargantuaLook = () => ({ big: true, bald: true, skin: GA.stone, hair: GA.stone, eye: GA.red, shirt: GA.stone, legs: GA.stone, gloves: GA.stone, boots: GA.stone, shoes: GA.stone });
+function gargantua(M, r) {
+  const P = M.parts, b = r.b, { Wt, Hp, K, Sh, E, Wr } = r, top = r.topRow;
+  const st = (x, y, z) => { const h = H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)), f = H(x, y, z); return f < 0.03 ? GA.crack : h < 0.18 ? GA.stoneD : h > 0.9 ? GA.stoneL : y < K && f > 0.9 ? GA.moss : GA.stone; };
+  for (const n of Object.keys(P)) carve(P[n].grid, () => true);
+  const tor = P.torso.grid, hips = P.hips.grid, hd = P.head.grid;
+  // the chest, a block broader at the shoulders; boulders on them
+  for (let y = Wt - 2; y <= top + 3; y++) { const t = (y - Wt + 2) / (top + 5 - Wt), hw = Math.round(7 + t * 6), d = Math.round(5 + t * 1.5); tor.box(-hw, y, -d, hw, y, d, st); }
+  for (const s of [1, -1]) tor.ell(s * 12, top + 1.5, 0, 5, 4.5, 5.6, st);
+  // the heart, and the red lines running out from it
+  const hy = top - 7, hz = (frontZ(tor, 0, hy) ?? 6) + 1;
+  tor.ell(0, hy, hz - 1, 2.2, 2.2, 1.4, (x, y) => (Math.hypot(x, y - hy) < 1.2 ? glow(0xff9070) : glow(GA.red)));
+  for (let k = 0; k < 9; k++) {
+    let x = 0, y = hy, a = (k / 9) * TAU + H(k, 1, 3) * 0.5;
+    for (let i = 0; i < 14; i++) {
+      a += (H(k, i, 7) - 0.5) * 0.9; x += Math.cos(a); y += Math.sin(a) * 0.9;
+      const X = Math.round(x), Y = Math.round(y), z = frontZ(tor, X, Y);
+      if (z == null || Y < Wt - 1) break;
+      tor.set(X, Y, z, glow(i < 6 ? GA.red : GA.redD));
+    }
+  }
+  // the head, low between the shoulders: a heavy brow, two eyes of red light
+  hd.box(-4, top + 1, -3, 4, top + 9, 5, st);
+  hd.box(-5, top + 7, 2, 5, top + 9, 6, st);
+  for (const s of [1, -1]) for (const x of [2, 3]) { hd.set(s * x, top + 5, 6, glow(GA.red)); hd.set(s * x, top + 6, 6, glow(0xff8060)); hd.del(s * x, top + 5, 5); }
+  // the hips; the legs, set wide, like towers; great flat feet
+  hips.box(-9, Hp - 2, -5, 9, Wt - 2, 5, st);
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', cx = s * 5.5;
+    P['thigh' + n].grid.box(cx - 4, K, -4, cx + 4, Hp, 4, st);
+    const sh = P['shin' + n].grid;
+    sh.box(cx - 4.5, 3, -4.5, cx + 4.5, K, 4.5, st);
+    sh.box(cx - 5, 0, -5, cx + 5, 3, 7, st);
+    // the arms, hanging to the knee, fists like boulders
+    shiftPart(P['uArm' + n], s * 5, 0, 0); shiftPart(P['fArm' + n], s * 5, 0, 0);
+    const ax = s * (r.armX + 5);
+    P['uArm' + n].grid.box(ax - 4, E, -4, ax + 4, Sh + 2, 4, st);
+    const fa = P['fArm' + n].grid;
+    fa.box(ax - 4.5, Wr - 6, -4.5, ax + 4.5, E, 4.5, st);
+    fa.box(ax - 5.5, Wr - 15, -5.5, ax + 5.5, Wr - 6, 5.5, st);
+    for (const dz of [-2.5, 0, 2.5]) fa.box(ax - 5.5, Wr - 15, dz, ax + 5.5, Wr - 15, dz, GA.crack);                 // the fingers, folded
+  }
+  return [];
+}
+
+// ================================================================================================ their weapons
+// Albedo's bardiche, "3F": a long black shaft; a great crescent blade of black steel fixed along it at two collars
+// and running on past its end to a point, its edge violet; a spike at the foot
+function bardicheGrid() {
+  const g = new VX.Grid(); g.jit = 0.02;
+  const SH = 0x1a1820, SH2 = 0x2c2834, BL = 0x24222c, BLL = 0x3e3a4a, EDGE = 0xa878e8, GOLD = 0xb8922a;
+  g.box(0, 0, -30, 0, 0, 46, (x, y, z) => (z % 10 === 0 ? SH2 : SH));
+  for (let z = -4; z <= 4; z++) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(x, y, z, SH2);
+  for (let z = -35; z <= -31; z++) g.set(0, 0, z, z === -35 ? EDGE : BLL);
+  for (const z of [30, 44]) g.box(-1, -1, z, 1, 1, z + 1, GOLD);
+  for (let z = 28; z <= 68; z++) {
+    const w = Math.round(2 + 8 * Math.sin((Math.PI * (z - 28)) / 40));
+    for (let y = 1; y <= w; y++) g.set(0, -y, z, y >= w - 1 ? EDGE : y <= 2 ? BLL : BL);
+    if (z > 46 && w > 1) g.set(0, 0, z, BLL);
+  }
+  for (let y = 1; y <= 3; y++) g.set(0, y, 33, BL);
+  g.set(0, 4, 34, EDGE);
+  return g;
+}
+// Shadow of Yggdrasil: Mare's staff, black wood twisted round itself, taller than he is, curling over at the top
+function yggdrasilGrid() {
+  const g = new VX.Grid(); g.jit = 0.03;
+  const W1 = 0x1c1a20, W2 = 0x34303c, WL = 0x524a5c;
+  for (let y = -24; y <= 34; y += 0.5) for (let k = 0; k < 2; k++) { const a = y * 0.3 + k * Math.PI; g.ell(Math.cos(a) * 0.8, y, Math.sin(a) * 0.8, 0.7, 0.7, 0.7, k ? W1 : (Math.round(y) % 6 === 0 ? WL : W2)); }
+  for (const p of path([[0, 34, 0], [1.8, 39, 0], [0.5, 43, 0.5], [-2.4, 41.5, 0.5], [-2, 37.5, 0], [-0.4, 38.5, 0]])) { const rr = 1.1 - p.k * 0.5; g.ell(p.x, p.y, p.z, rr, rr, rr, p.k > 0.9 ? WL : W1); }
+  g.ell(-0.3, 40.5, 0.3, 0.9, 0.9, 0.9, glow(0x9ad060));
+  return g;
+}
+
 // ================================================================================================ the table
 // look(sp) gives the people.js description; dress(M, r, sp) builds the rest and names the extra parts.
 export const CANON = {
@@ -739,12 +1193,21 @@ export const CANON = {
   shalltear: { look: shalltearLook, dress: shalltearGown },
   shalltear_armor: { look: armourLook, dress: shalltearArmour },
   shalltear_true: { look: trueLook, dress: shalltearTrue },
+  albedo: { look: albedoLook, dress: albedo },
+  albedo_armor: { look: albedoArmourLook, dress: albedoArmour },
+  aura: { look: auraLook, dress: aura },
+  mare: { look: mareLook, dress: mare },
+  victim: { look: victimLook, dress: victim },
+  pandora: { look: pandoraLook, dress: pandora },
+  gargantua: { look: gargantuaLook, dress: gargantua },
 };
-// their weapons (named by "metal"): the parasol, Decapitation Fang, the Spuit Lance
-export const CANON_METALS = new Set(['parasol', 'fang', 'spuit']);
+// their weapons (named by "metal"): the parasol, Decapitation Fang, the Spuit Lance, Albedo's bardiche, Mare's staff
+export const CANON_METALS = new Set(['parasol', 'fang', 'spuit', 'bardiche', 'yggdrasil']);
 export function canonWeapon(metal) {
   if (metal === 'parasol') return parasolGrid();
   if (metal === 'spuit') return spuitGrid();
+  if (metal === 'bardiche') return bardicheGrid();
+  if (metal === 'yggdrasil') return yggdrasilGrid();
   return fangGrid();
 }
 // Decapitation Fang: a silver halberd: a long steel shaft banded in blue, a crescent axe, a hook behind, a long spike

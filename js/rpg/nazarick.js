@@ -175,6 +175,11 @@ export const STOCK = [
   { id: 'scroll_fireball', mul: 1.2, trade: 1500 },
   { id: 'ring_mental', mul: 1.25, trade: 3000 },
   { id: 'potion_greater', mul: 1.1, trade: 3000 },
+  // the story's YGGDRASIL tools (data/canon_items.js), for those the Tomb has come to trust
+  { id: 'horn_goblin', mul: 1.2, trade: 2000 },
+  { id: 'infinite_backpack', mul: 1.3, trade: 6000 },
+  { id: 'exchange_box', mul: 1.3, trade: 10000 },
+  { id: 'hourglass_cash', mul: 1.5, trade: 20000 },
 ];
 export function nazStock(S) {
   const N = naz(S);

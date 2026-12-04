@@ -8,6 +8,7 @@ import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, isEquip, canTemper } from '../data/items.js';
+import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
@@ -78,6 +79,8 @@ export function gearSources(id) {
   for (const [k, tiers] of Object.entries(TRE.SPELL_STOCK)) for (const [rk, ids] of tiers) if (ids.includes(id)) shops.push(`${SOC.SHOPS[k]?.name || k} (from ${Q.rankName(rk)} rank, some weeks)`);
   const nb = TRE.NAZ_BOOKS.find(([r]) => TRE.nazBookList(r).includes(id) && !TRE.nazBookList(r - 1).includes(id));
   if (nb) shops.push(`the Tomb's buyer, for those Nazarick ranks ${NZ.RANKS[nb[0]].name} or higher (some weeks)`);
+  const nz = NZ.STOCK.find((s) => s.id === id);
+  if (nz) shops.push(nz.trade ? `the Tomb's buyer, once you have traded ${fmtCoins(nz.trade)} with Nazarick or it ranks you ${NZ.RANKS[3].name}` : 'the Tomb\'s buyer');
   if (shops.length) out.push(['Sold at', [...new Set(shops)].join(', ')]);
   const chests = TRE.WORLD_CHESTS.filter((c) => c.always.includes(id)).map((c) => `${c.label}, out in the wild near ${nearestPlace(c.x, c.z)}${c.lock ? ' (locked)' : ''}${c.seal ? ' (sealed)' : ''}`);
   if (chests.length) out.push(['Found in', chests.join('; ')]);
@@ -960,6 +963,32 @@ export class UI {
     const pas = [...pv.passivesOn.map((n) => `<p class="up">Switches on: ${esc(n)}</p>`), ...pv.passivesOff.map((n) => `<p class="down">Switches off: ${esc(n)}</p>`)].join('');
     return `<h4 class="ipv-h">${head}</h4>${rows ? `<div class="idiff">${rows}</div>` : '<p class="muted">No change to the character sheet.</p>'}${pas}`;
   }
+  // The story's items with a choice in them (data/canon_items.js, game.js specialUse).
+  specialItem(id, c) {
+    const g = this.g, S = g.S, it = ITEMS[id], kind = it.use.special;
+    const done = (err) => {
+      if (err) { this.toast(err); this.itemDetail(id, c); return; }
+      if (g.lastUseMsg) this.message(it.name, g.lastUseMsg, () => { this.menuTab = 'inv'; this.backToMenu(); });
+      else { this.menuTab = 'inv'; this.backToMenu(); }
+    };
+    const notNow = { label: 'Not now', fn: () => this.itemDetail(id, c) };
+    if (kind === 'seeds') {
+      const races = RACE_ORDER.filter((r) => RACES[r] && r !== c.race);
+      return this.choice(`Plant the Seeds of the World Tree in ${c.name}? Choose the race ${c.name} will become. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again. The seeds are used up.`,
+        [...races.map((r) => ({ label: RACES[r].name, fn: () => done(g.specialUse(id, c, r)) })), notNow]);
+    }
+    if (kind === 'caloric') {
+      return this.choice('What will you ask the Caloric Stone for? It is used up either way.',
+        [...CALORIC_ASKS.map((a, i) => ({ label: `${a.label}: ${a.give.map(([m, n]) => `${n} ${ITEMS[m].name}`).join(', ')}`, fn: () => done(g.specialUse(id, c, i)) })), notNow]);
+    }
+    if (kind === 'exchange') {
+      const list = S.inv.filter((s) => exchangeable(ITEMS[s.id], s.id)).sort((a, b) => ITEMS[b.id].value - ITEMS[a.id].value).slice(0, 16);
+      if (!list.length) { this.toast('Nothing you carry will go in: only things that were never alive.'); this.itemDetail(id, c); return; }
+      return this.choice(`Which item goes into the box? It comes out as ${Math.round(EXCHANGE_RATE * 100)}% of its value in gold, wherever you are.`,
+        [...list.map((s) => ({ label: `${ITEMS[s.id].name}${s.n > 1 ? ` (×${s.n})` : ''}: ${fmtCoins(Math.max(1, Math.floor(ITEMS[s.id].value * EXCHANGE_RATE)))}`, fn: () => done(g.specialUse(id, c, s.id)) })), notNow]);
+    }
+    return done(g.specialUse(id, c));
+  }
   // slot: the item is worn there (tapped in the equipment slots), so the window offers to take it off.
   itemDetail(id, c, slot) {
     const g = this.g, S = g.S, it = ITEMS[id], eq = isEquip(it);
@@ -974,7 +1003,7 @@ export class UI {
     }
     else {
       if (eq) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
-      if (it.use?.field) acts.push(`<button class="btn" data-act="use">Use on ${esc(c.name)}</button>`);
+      if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
       if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
@@ -1000,6 +1029,7 @@ export class UI {
       if (d.act === 'ringgo') { err = g.guildRingTeleport(c); if (!err) { this.close(true); return; } }
       if (d.act === 'pour') { this.choice('Pour the stored experience into whom?', [...g.partyChars().map((p) => ({ label: p.name, fn: () => { const e = g.pourAvarice(c, p); if (e) this.toast(e); back(); } })), { label: 'Nobody yet', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id); g.refreshPlayerModel(); }
+      if (d.act === 'use' && it.use?.special) { this.close(true); this.specialItem(id, c); return; }
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);
       if (d.act === 'drop') CH.invRemove(S.inv, id, 1);

@@ -12,7 +12,7 @@ test('every field on a piece of equipment is either shown or not a stat', () => 
   // what is not a stat: bookkeeping, looks, price (silk: what a tailor charges to dye it), and the weapon template's
   // own copies of the item's numbers
   const NOT_STATS = new Set(['id', 'stack', 'weight', 'value', 'name', 'type', 'slot', 'kind', 'weapon', 'mat', 'vis', 'rarity', 'desc', 'silk', 'canon', 'base', 'grade', 'holder']);
-  const SHOWN = new Set(['dmg', 'lvl', 'matk', 'mp', 'heal', 'def', 'wc', 'eva', 'disguise', 'mdef', 'hpPct', 'attr', 'crit', 'resist', 'acc', 'pres', 'extra', 'onHit', 'mods', 'tier', 'temper', 'grants', 'charges', 'worldItem', 'boneArmour', 'avarice', 'cursed']);
+  const SHOWN = new Set(['savior', 'dmg', 'lvl', 'matk', 'mp', 'heal', 'def', 'wc', 'eva', 'disguise', 'mdef', 'hpPct', 'attr', 'crit', 'resist', 'acc', 'pres', 'extra', 'onHit', 'mods', 'tier', 'temper', 'grants', 'charges', 'worldItem', 'boneArmour', 'avarice', 'cursed']);
   const W_NOT = new Set(['name', 'vis', 'dmg', 'price', 'weight', 'noMetal', 'matk']);
   const W_SHOWN = new Set(['range', 'cls', 'dtype', 'crit', 'critMult', 'finesse', 'sword', 'two', 'acc', 'minRange', 'ranged', 'magic', 'unarmed', 'pierce', 'gun']);
   for (const it of equipment) {

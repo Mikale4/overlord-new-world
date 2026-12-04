@@ -508,6 +508,45 @@ export function unmakeLevels(c) {
   return n;
 }
 
+// The race a racial class belongs to: its own race requirement, or that of the class it grows from.
+export function racialRoot(id, seen = new Set()) {
+  const cl = CLASSES[id];
+  if (!cl || seen.has(id)) return null;
+  seen.add(id);
+  for (const r of cl.req || []) if (r.race) return r.race;
+  for (const r of cl.req || []) if (r.cls) { const x = racialRoot(r.cls, seen); if (x) return x; }
+  return null;
+}
+// Become another race (the Seeds of the World Tree, data/canon_items.js). Attributes move by the difference between
+// the two races' own bonuses; job levels stay, and the race features of your jobs follow the new race by themselves
+// (data/raceclass.js). Racial class levels the new race cannot hold are unmade, with the growth they gave, and wait
+// to be chosen again, as the Codex of Unmaking does. Returns the levels unmade.
+export function changeRace(c, race) {
+  const from = RACES[c.race], to = RACES[race];
+  if (!to || race === c.race) return 0;
+  const b = derived(c);
+  const part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
+  const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
+  for (const a of ATTRS) c.attrs[a] = Math.max(1, c.attrs[a] + (to.attr?.[a] || 0) - (from?.attr?.[a] || 0));
+  let n = 0;
+  for (const [id, lv] of Object.entries(c.classes)) {
+    const cl = CLASSES[id];
+    if (!cl?.racial) continue;
+    const root = racialRoot(id);
+    if (!root || root.includes(race)) continue;
+    for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) - g * lv;
+    delete c.classes[id];
+    n += lv;
+  }
+  c.peak = Math.max(c.peak || 0, totalLevel(c) + n);
+  c.pendingLevels += n;
+  c.race = race;
+  const a = derived(c);
+  c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);
+  clampVitals(c);
+  return n;
+}
+
 export function spendAttr(c, a) {
   if (c.attrPoints <= 0 || !ATTRS.includes(a)) return false;
   c.attrPoints--; c.attrs[a]++;
@@ -653,6 +692,7 @@ export function itemStats(it) {
   for (const id of it.grants || []) row('Grants', `${ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, undefined, true);
   if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
   if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);
+  if (it.savior) row('Grows', '+4% damage for good with every blow it lands (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)
   if (it.boneArmour) row('Feeds on the mind', `each battle won in it: −1 Intelligence for good, +${BONE.perWin} Defence (up to +${BONE.max})`, undefined, true);
   if (it.avarice) row('Avarice and Generosity', 'stores the XP you earn; pour it into anyone (Use)', undefined, true);
   if (it.cursed) row('Cursed', 'taking it off destroys it', -1, true);

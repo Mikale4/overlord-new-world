@@ -295,7 +295,8 @@ export class BattleView {
   itemCells(u, id) {
     const U = ITEMS[id].use;
     if (U.cast) return this.b.targetCells(u, U.cast);
-    if (U.flee) return [[u.x, u.z]];
+    if (U.flee || U.hourglass) return [[u.x, u.z]];
+    if (U.summon) return this.b.summonCells(u);
     const r = U.dmg ? U.range || 4 : 1;
     const out = [];
     for (let z = u.z - r; z <= u.z + r; z++) for (let x = u.x - r; x <= u.x + r; x++) {

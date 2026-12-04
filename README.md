@@ -795,6 +795,60 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Boosted Magic and Delay Magic: there was not enough in the sources to go on.
   - Undeath Army still comes only with the Crown of Wisdom.
 
+**The story's other items** (`js/data/canon_items.js`)
+- **World Items.** With the four already in the game (Ginnungagap, Avarice and Generosity, Downfall of Castle and
+  Country, Longinus), there are now:
+  - **World Savior** (one of the Twenty), a feeble club:
+    - every blow it lands, in any battle, makes it 4% stronger for good, up to 250 blows;
+    - once ever, its Last Blow hits for 20% more per blow it has landed, and then the club is gone.
+  - **Ouroboros** (one of the Twenty), a ring. In the story its user could ask for changes to the game itself, and
+    it can copy another World Item's power. Here it does the copying:
+    - once ever, it copies Downfall, Ginnungagap's rift or Longinus;
+    - only while someone on your side wears that World Item, or it is in your pack;
+    - the copy comes with the original's cost: copy Longinus and you fall too.
+  - **Seeds of the World Tree:** become any race you like.
+    - Job levels stay.
+    - Racial levels the new race cannot hold are unmade and wait to be chosen again.
+    - Attributes move by the difference between the two races.
+  - **Two-Worlds Mandala:** the story only says it protects against other World Items, so that is all it does.
+  - **Caloric Stone:** used up to call rare materials. You choose:
+    - adamantite, orichalcum and mithril ingots;
+    - gems and dragon scales;
+    - the stuff of magic.
+  - **The Throne of Kings:** the crystal throne already in the Throne Room. It shuts the Tomb off from divination,
+    so Locate Object, the scrying spells and the Mirror find nothing inside Nazarick.
+- **YGGDRASIL tools Ainz carries:**
+  - **Infinite Backpack:** carry 80 more. Only one counts.
+  - **Exchange Box:** turns metal, stone, gems and glass into coin at 60% of their value, anywhere. Nothing that
+    was ever alive, and no World Item.
+  - **Mirror of Remote Viewing:** shows every monster band within 300 paces of you in the wild.
+  - **Cash-shop Hourglass:** in battle, without using your turn, lets a super-tier spell you have already cast
+    be cast again.
+  - **Horn of the Goblin General:** it was an item that did nothing before. Now, blown in battle, six goblins fight
+    for you to the end. The auto battle blows it only in a long, hard fight, and leaves the Hourglass to you.
+- **Potions:**
+  - The red potion's card now says what the Slane Theocracy calls it: the Blood of God.
+  - **Purple Healing Potion:** the Bareares' halfway step toward the red potion. It heals 40%.
+- **Where they come from.** The story does not say where most of these are kept, so every placement here is
+  invented:
+  - **Sealed chests in the wild:**
+    - Seeds of the World Tree: the Great Forest, opens for an adamantite plate;
+    - World Savior: the Katze Plains, after a Soul Eater is beaten;
+    - Ouroboros: the north, after Shalltear is beaten;
+    - Two-Worlds Mandala: the east, opens for an orichalcum plate.
+  - **The Treasury of Nazarick:** the Mirror and the Caloric Stone, as the last two gifts.
+  - **The Tomb's buyer:** the Horn, the Backpack, the Exchange Box and the Hourglass, once you have traded enough.
+  - **The Bareare Apothecary:** the purple potion from gold rank. The red potion at adamantite rank, by when
+    Nfirea has managed to brew it.
+  - Holders the story does not name are shown as "unknown" on the item card.
+- **Left out:**
+  - Atlas and Graeae: the story gives their names and nothing else.
+  - A Dove Brings an Olive Branch: it is only in the web novel.
+  - The unnamed devil-summoning World Item, and the red orb in Ainz's ribs: one has no name, and the other is
+    part of Ainz.
+  - The Ring of Sustenance: nobody in this game needs food or sleep, so it would do nothing.
+  - World Savior and Ouroboros are named in the story, but most of what they do here is this game's own reading.
+
 **Arenas**
 - **Three arenas, in the three great cities**, each a real place you walk into, with stands, a crowd in them by day
   and someone who keeps the card (bouts from eight in the morning to six at night):

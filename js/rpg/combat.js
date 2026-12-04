@@ -7,6 +7,7 @@ import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToN
 import { RNG, clamp } from '../core/math.js';
 import { charTraits, monsterTraits, charAI } from './traits.js';
 import { BattleAI } from './battleai.js';
+import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -644,6 +645,7 @@ export class Battle {
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} turns`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
+    if (ab.copies && !this.sideHolds(u, ab.copies)) return `Your side holds no ${ITEMS[ab.copies]?.name || ab.copies}`;
     if (this.has(u, 'silence') && isSpellAb(ab)) return 'Silenced';
     if (ab.superTier && u.kind === 'char' && totalLevel(u.ref) < 70) return 'Needs level 70';
     if (ab.xpCost && u.kind === 'char' && (u.ref.xp || 0) < xpCostOf(u.ref, ab)) return 'Not enough experience';
@@ -688,6 +690,17 @@ export class Battle {
     return null;
   }
   // Cells the ability can be aimed at from (fx,fz).
+  // free cells within 3 where a horn's troop can appear (data/canon_items.js)
+  summonCells(u) {
+    const out = [];
+    for (let z = u.z - 3; z <= u.z + 3; z++) for (let x = u.x - 3; x <= u.x + 3; x++) if (this.inside(x, z) && this.free(x, z)) out.push([x, z]);
+    return out;
+  }
+  // Does u's side hold this item: worn by someone on it, or in the party's pack (Ouroboros copies a World Item's power)?
+  sideHolds(u, id) {
+    if (this.inv?.some((s) => s.id === id && s.n > 0) && u.side === 'ally') return true;
+    return this.units.some((v) => v.alive && v.side === u.side && v.ref?.equip && Object.values(v.ref.equip).includes(id));
+  }
   targetCells(u, id, fx = u.x, fz = u.z) {
     const ab = ABILITIES[id];
     const [mn, mx] = this.abilityRange(u, ab);
@@ -813,7 +826,7 @@ export class Battle {
       this.unstat(v, 'hidden'); this.emit({ type: 'text', text: `${u.name} hears ${v.name}: no longer hidden.` });
     }
     if (ab.wish) { this.wish(u); return true; }
-    if (ab.erase) return this.erase(u, this.unitAt(tx, tz)), true;
+    if (ab.erase) return this.erase(u, this.unitAt(tx, tz), ab.item), true;
     if (ab.teleportBehind) {
       const t = this.unitAt(tx, tz);
       if (t) {
@@ -947,6 +960,10 @@ export class Battle {
       return null;
     }
     let dmg = r.dmg * (o.scale || 1);
+    // World Savior (data/canon_items.js): stronger for every blow it has ever landed; its Last Blow spends all of it
+    // (by then the charge is spent and the club gone from the hand, so the Last Blow is known by the ability)
+    const savior = physical && u.kind === 'char' && (ab.saviorLast || ITEMS[u.ref?.equip?.main]?.savior);
+    if (savior) dmg *= ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
     if (physical && this.blocks(u, t)) {
       dmg /= 3;
       this.emit({ type: 'block', uid: t.uid, src: u.uid, text: `${t.name} takes the blow on a shield. (Block)` });
@@ -954,6 +971,8 @@ export class Battle {
     const dealt = this.damage(t, Math.max(1, Math.round(dmg)), r.dtype, u, { crit: r.crit, spell: !physical, tier: ab.tier, ab: id, flank: r.flank, sneak: o.sneak });
     if (r.crit && u.kind === 'char') { u.deeds.crits = (u.deeds.crits || 0) + 1; if (u.sword) u.deeds.crits_sword = (u.deeds.crits_sword || 0) + 1; }
     if (dealt > 0) this.addFury(u, 8);
+    if (savior && !ab.saviorLast && dealt > 0) u.ref.saviorBlows = Math.min(SAVIOR.cap, (u.ref.saviorBlows || 0) + 1);
+    if (savior && ab.saviorLast) this.emit({ type: 'text', text: `Everything World Savior has become goes into one blow, and the club is gone.` });
     if (physical && u.traits.has('combo') && cheb(u.x, u.z, t.x, t.z) <= 1) {
       if (u.combo?.uid === t.uid) u.combo.n = Math.min(4, u.combo.n + 1); else u.combo = { uid: t.uid, n: 1 };
       if (u.combo.n >= 2) this.emit({ type: 'callout', uid: u.uid, label: `Combo ×${u.combo.n}` });
@@ -1368,10 +1387,10 @@ export class Battle {
     }
   }
   // Longinus: the target is erased, however strong, unless it bears a World Item; the one who used it falls too.
-  erase(u, t) {
+  erase(u, t, by) {
     if (!t || !t.alive || !this.hostile(u, t)) return;
     if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears holds against Longinus. The spear is spent for nothing.` }); return; }
-    this.emit({ type: 'text', text: `Longinus pierces ${t.name}, and ${t.name} is erased from the world.` });
+    this.emit({ type: 'text', text: `${by === 'ouroboros' ? 'Longinus\'s power, copied by Ouroboros,' : 'Longinus'} pierces ${t.name}, and ${t.name} is erased from the world.` });
     t.undying = 0; t.undyingUsed = true;
     this.kill(t, u);
     this.emit({ type: 'text', text: `The spear takes ${u.name} with it.` });
@@ -1420,6 +1439,24 @@ export class Battle {
       for (const k in save) u.s[k] = Math.max(u.s[k] ?? 0, floor);
       u.acted = false;
       try { this.act(u, abId, tx, tz, { free: true }); } finally { Object.assign(u.s, save); }
+      return true;
+    }
+    // the Goblin General's Horn (data/canon_items.js): a troop answers and fights for the rest of the battle
+    if (U.summon) {
+      if (!this.summonCells(u).some(([x, z]) => x === tx && z === tz)) return false;
+      stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+      u.acted = true;
+      this.emit({ type: 'act', uid: u.uid, ability: 'item', item: itemId, tx, tz, anim: 'cast', text: `${u.name} blows the ${it.name}.` });
+      this.doSummon(u, { summon: U.summon }, tx, tz);
+      return true;
+    }
+    // the cash-shop Hourglass: super-tier magic already cast this battle can be cast again; it costs no turn
+    if (U.hourglass) {
+      const spent = Object.keys(u.uses).filter((id) => ABILITIES[id]?.superTier && u.uses[id] > 0);
+      if (!spent.length) return false;
+      stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+      for (const id of spent) u.uses[id] = 0;
+      this.emit({ type: 'text', text: `${u.name} turns the ${it.name}. The time a super-tier spell needs runs out in a moment.` });
       return true;
     }
     if (U.flee) {

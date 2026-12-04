@@ -334,7 +334,7 @@ function chestTake(S, id, n) {
   return true;
 }
 const chestN = (S, id) => homeChest(S).find((x) => x.id === id)?.n || 0;
-const JUNK = ['goblin_ear', 'ogre_tusk', 'troll_hide', 'bone', 'horn_goblin', 'wolf_pelt', 'boar_hide', 'lich_dust', 'ectoplasm'];
+const JUNK = ['goblin_ear', 'ogre_tusk', 'troll_hide', 'bone', 'wolf_pelt', 'boar_hide', 'lich_dust', 'ectoplasm'];
 
 // Every made NPC (and guild member) with a job works once a day. Returns lines for the journal.
 // ctx: { rng, day, undiscovered: [placeId], warn: () => text|null, sell: (itemId) => copper }

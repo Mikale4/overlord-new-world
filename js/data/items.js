@@ -3,6 +3,7 @@
 
 import { defineGear, GEAR_MATS } from './gear.js';
 import { defineCanonGear } from './canon_gear.js';
+import { defineCanonItems } from './canon_items.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 
 // Tempered gear (rpg/smithing.js temperPlan) has its own id, the plain id with '+1' to '+3' on the end. Those are
@@ -157,12 +158,13 @@ add('ring_mental', { name: 'Ring of Clear Mind', type: 'acc', slot: 'acc', resis
 // Named gear for every stage of the game, beginner to end (data/gear.js); where to find it is in data/treasure.js.
 defineGear(add, WEAPONS);
 defineCanonGear(add, WEAPONS); // the story's own equipment
+defineCanonItems(add, WEAPONS); // and its other items: World Items, YGGDRASIL tools, the New World's potions
 
 // Consumables. use: {heal, healPct, mp, sp, cure:[], dmg, dtype, aoe, flee, buff, field, battle}
 add('potion_minor', { name: 'Minor Healing Potion', type: 'consumable', stack: true, value: 110, weight: 0, use: { heal: 40, battle: true, field: true }, desc: 'A blue potion brewed in the New World by herbal alchemy.' });
 add('potion_healing', { name: 'Healing Potion', type: 'consumable', stack: true, value: 320, weight: 0, use: { heal: 100, battle: true, field: true } });
 add('potion_greater', { name: 'Greater Healing Potion', type: 'consumable', stack: true, value: 1400, weight: 0, use: { heal: 260, battle: true, field: true }, rarity: 'fine' });
-add('potion_red', { name: 'Red Healing Potion', type: 'consumable', stack: true, value: 3000, weight: 0, use: { healPct: 0.6, battle: true, field: true }, rarity: 'rare', desc: 'A blood-red potion from YGGDRASIL. It does not spoil. New World alchemists have never managed to brew one.' });
+add('potion_red', { name: 'Red Healing Potion', type: 'consumable', stack: true, value: 3000, weight: 0, use: { healPct: 0.6, battle: true, field: true }, rarity: 'rare', canon: true, grade: 'YGGDRASIL', holder: 'Ainz Ooal Gown', desc: 'A blood-red potion from YGGDRASIL that never spoils. Ainz gave one to a hurt adventurer, and the Bareares spent years trying to brew it; the Slane Theocracy calls such potions the Blood of God. Heals 60% of max HP.' });
 add('mana_potion', { name: 'Mana Potion', type: 'consumable', stack: true, value: 220, weight: 0, use: { mp: 30, battle: true, field: true } });
 add('dark_salve', { name: 'Grave Salve', type: 'consumable', stack: true, value: 150, weight: 0, use: { heal: 45, negative: true, battle: true, field: true }, desc: 'A black paste of grave-dust and negative energy. Heals the undead; sickens the living.' });
 add('stamina_draught', { name: 'Stamina Draught', type: 'consumable', stack: true, value: 60, weight: 0, use: { sp: 25, battle: true, field: true } });
@@ -170,6 +172,10 @@ add('antidote', { name: 'Antidote', type: 'consumable', stack: true, value: 40, 
 add('holy_water', { name: 'Holy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'holy', aoe: 1, range: 4, battle: true, only: ['undead', 'demon'], mult: 1.6 }, desc: 'Thrown: burns undead and demons in a small area. The living are only splashed.' });
 add('unholy_water', { name: 'Unholy Water', type: 'consumable', stack: true, value: 80, weight: 0, use: { dmg: 26, dtype: 'negative', aoe: 1, range: 4, battle: true }, desc: 'Thrown: negative energy withers the living in a small area, and sears angels worst. The undead are untouched.' });
 add('alchemist_fire', { name: 'Alchemist\'s Fire', type: 'consumable', stack: true, value: 90, weight: 0, use: { dmg: 20, dtype: 'fire', aoe: 1, range: 4, battle: true, status: ['burn', 0.6, 2, 4] } });
+// the story's (data/canon_items.js has the rest): Ainz gave two of these horns to Enri Emmot of Carne Village
+add('horn_goblin', { name: 'Horn of the Goblin General', type: 'consumable', stack: true, value: 5000, weight: 0, rarity: 'rare', canon: true, grade: 'YGGDRASIL', holder: 'Ainz Ooal Gown, who gave two to Enri Emmot',
+  use: { summon: { id: 'goblin', n: 6, turns: 99, lvl: 10, name: 'Goblin of the Troop' }, battle: true },
+  desc: 'A YGGDRASIL horn that calls a troop of goblins who serve whoever blew it. Ainz gave two to Enri Emmot of Carne Village, and the first brought her nineteen. In battle: blow it toward a free cell within 3 and six goblins answer and fight for you until the battle ends. One use.' });
 add('smoke_pellet', { name: 'Smoke Pellet', type: 'consumable', stack: true, value: 60, weight: 0, use: { flee: true, battle: true }, desc: 'Guarantees escape from an ordinary battle.' });
 add('bread', { name: 'Bread', type: 'consumable', stack: true, value: 2, weight: 0, use: { heal: 6, field: true, food: true } });
 add('rations', { name: 'Travel Rations', type: 'consumable', stack: true, value: 5, weight: 0, use: { heal: 12, field: true, food: true } });
@@ -237,7 +243,7 @@ add('letter_carne', { name: 'Sealed Letter', type: 'quest', value: 0, weight: 0 
 add('sealed_order', { name: 'Letter Sealed in Black Wax', type: 'quest', value: 0, weight: 0, desc: 'The seal shows a sigil you have only seen on banners in the Tomb. You do not open it.' });
 add('sealed_report', { name: 'Sealed Report on the Tomb', type: 'quest', value: 0, weight: 0, desc: 'Everything the resistance knows about the white tomb in the grassland, sealed with the sun of the Six Great Gods.' });
 add('package', { name: 'Wrapped Package', type: 'quest', value: 0, weight: 1 });
-add('horn_goblin', { name: 'Horn of the Goblin General', type: 'quest', value: 5000, weight: 0, rarity: 'rare', desc: 'A YGGDRASIL horn that calls a troop of goblins. Ainz gave two to a village girl.' });
+
 
 // ------------------------------------------------------------------------------------------ descriptions
 // What each thing is, in a line or two. The numbers are on the item's stat grid (rpg/character.js itemStats);

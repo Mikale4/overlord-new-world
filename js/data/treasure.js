@@ -46,6 +46,11 @@ export const WORLD_CHESTS = [
   { id: 'black_reliquary', x: 925, z: 915, label: 'Black reliquary', always: ['sword_darkness', 'hyumilis', 'dragonheart_ring'], coin: [8000, 15000], lock: 3, seal: { slain: 'soul_eater', hint: 'Chains of bone bind it. A Soul Eater, the three-headed bone beast that hunts the Katze Plains, holds the other end.' } },
   // the World Item that took Shalltear's mind (data/canon_gear.js). That the Black Scripture lost it here, and the seal, are invented
   { id: 'scripture_casket', x: 470, z: 985, label: 'Theocracy reliquary casket', always: ['downfall_castle'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'Silver chains and the Six Gods\' seals. The casket was made to carry a power that bound a vampire; it opens only for someone who has beaten that vampire.' } },
+  // the World Items in data/canon_items.js. The story does not say where any of these are: the places and seals are invented
+  { id: 'tob_heartwood', x: 560, z: 180, label: 'Root-bound chest', always: ['seeds_world_tree'], coin: [0, 0], lock: 3, seal: { rank: 'adamantite', hint: 'The roots of an old tree have grown round it and will not let go. They part, the woodsmen say, only for an adamantite plate.' } },
+  { id: 'katze_coffer', x: 860, z: 960, label: 'Iron-bound coffer', always: ['world_savior'], coin: [0, 0], lock: 3, seal: { slain: 'soul_eater', hint: 'Bone chains bind it, and the bones are still warm. A Soul Eater of the Katze Plains is bound to the other end.' } },
+  { id: 'serpent_cairn', x: 300, z: 80, label: 'Serpent-carved casket', always: ['ouroboros'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'A carved serpent eats its own tail around the lid. It opens for no one who has not faced a guardian of the Tomb in the grassland and won.' } },
+  { id: 'mandala_shrine', x: 930, z: 520, label: 'Two-faced shrine chest', always: ['two_worlds_mandala'], coin: [0, 0], lock: 3, seal: { rank: 'orichalcum', hint: 'Two painted circles, one inside the other, cover the lid. A note in a priest\'s hand says it opens for an orichalcum plate or better.' } },
 ];
 
 // Extra things in the dungeon and camp hoards (game.js CHEST_LOOT): always, and added to the random pool.
@@ -109,7 +114,9 @@ export const CANON_POCKETS = {
 // game, and Takemikazuchi MK 8 did lie in the Treasury until Ainz took it out.
 export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn', 'silver_acorn', 'necroplasmic_mantle', 'nemean_lion', 'black_widow_clothes',
   'christmas_costume', 'beach_swimsuit', 'cz_scarf', 'jarngreipr', 'haste_boots', 'black_belt', 'crown_mental_barriers', 'earth_recover', 'susanoo', 'shadow_yggdrasil',
-  'takemikazuchi_mk8', 'god_slaying_blade', 'mask_envy'];
+  'takemikazuchi_mk8', 'god_slaying_blade', 'mask_envy',
+  // data/canon_items.js
+  'mirror_remote_viewing', 'caloric_stone'];
 // For sale behind the brothel in the capital (rpg/travel.js BLACKMARKET), one of each: Blue Rose's gear, and a
 // Theocracy sealing crystal like the one Nigun broke at Carne. Lakyus and Gagaran are not in this game, nor is a
 // fight with Nigun; how the Eight Fingers came by any of it is invented.
@@ -125,6 +132,8 @@ export const SHOP_RANKS = {
   temple: [['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
   cloth: [['iron', ['wolfskin_cloak', 'ranger_cloak']], ['gold', ['feather_cloak']]],
   fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']]],
+  // the Bareares' purple potion once you are known (data/canon_items.js); the red one when Nfirea has finally made it
+  alchemy: [['gold', ['potion_purple']], ['adamantite', ['potion_red']]],
 };
 
 // The story's spellbooks, scrolls and martial-arts manuals (data/canon_magic.js, items.js). Too many to lay out at

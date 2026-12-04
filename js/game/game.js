@@ -12,6 +12,7 @@ import { NoticeView } from './noticeview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES, isEquip } from '../data/items.js';
+import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
 import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -490,7 +491,12 @@ export class Game {
     return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding ? HR.NOTICED : 1) * ((S.odorlessUntil || 0) > S.t ? 0.5 : 1);
   }
   // How much you carry before it slows you: 60, and 40 more while a Floating Board follows you.
-  weightLimit() { return 60 + ((this.S?.boardUntil || 0) > (this.S?.t || 0) ? 40 : 0); }
+  // what you can carry: 60, more under Floating Board, and more with an Infinite Backpack (data/canon_items.js; one
+  // bag counts, however many you have)
+  weightLimit() {
+    const bag = Math.max(0, ...(this.S?.inv || []).map((s) => ITEMS[s.id]?.carryWeight || 0));
+    return 60 + ((this.S?.boardUntil || 0) > (this.S?.t || 0) ? 40 : 0) + bag;
+  }
   // Inside a roofed building: returns the cutaway box and height, cached per block the player stands in.
   interior() {
     const pos = this.player.body.pos;
@@ -2997,6 +3003,9 @@ export class Game {
     const way = (x, z) => { const d = Math.hypot(x - P.x, z - P.z); return d < 8 ? 'right here' : `about ${Math.max(10, Math.round(d / 10) * 10)} paces ${H.bearing(P.x, P.z, x, z)}`; };
     const sp = (n) => { for (const x of party) x.sp = Math.min(CH.derived(x).maxSp, x.sp + n); };
     const wild = !this.city && !this.tomb;
+    // the crystal throne in the Throne Room is a World Item, the Throne of Kings, and it shuts the whole Tomb off from
+    // divination: nothing that finds or watches works inside (data/canon_items.js; the README says so)
+    if (this.tomb && ['locate', 'scry', 'scry_near', 'scry_far'].includes(A.fieldFx)) return no('Nothing shows. The Throne of Kings, the World Item that is the Tomb\'s crystal throne, shuts all of Nazarick off from divination.');
     switch (A.fieldFx) {
       case 'warm': sp(10); return ok(`${c.name} warms the party's food through. Everyone eats hot (+10 SP each).`);
       case 'water': sp(6); return ok(`Clean water fills every cup and flask (+6 SP each).`);
@@ -3035,9 +3044,9 @@ export class Game {
         const n = left.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
         return ok(`The spell tugs at you: a ${n.label.toLowerCase()} lies ${way(n.x, n.z)}.`);
       }
-      case 'scry': case 'scry_near': {
+      case 'scry': case 'scry_near': case 'scry_far': {
         if (!wild) return no('There is nothing out here to watch.');
-        const R = A.fieldFx === 'scry' ? 200 : 100;
+        const R = A.fieldFx === 'scry_far' ? 300 : A.fieldFx === 'scry' ? 200 : 100;
         const packs = this.entities.packs.filter((pk) => pk.ents.length && Math.hypot(pk.home.x - P.x, pk.home.z - P.z) < R);
         if (!packs.length) return ok(`${A.name}: no monsters within ${R} paces.`);
         return ok(`${A.name}:\n` + packs.map((pk) => { const e = pk.ents[0].body.pos; return `${countNames(pk.members.map(([mid]) => MONSTERS[mid]?.name || mid))}, ${way(e.x, e.z)}`; }).join('\n'));
@@ -3064,6 +3073,7 @@ export class Game {
     if (it.type === 'book') return this.readBook(id, who);
     const u = it.use;
     if (!u || !u.field) return 'You can only use that in battle.';
+    if (u.special) return 'Choose what to do with it first.'; // specialUse, through the item window
     if (u.keep ? !S.inv.some((x) => x.id === id) : !CH.invRemove(S.inv, id, 1)) return 'You have none.'; // the Great Wine Pot never empties
     const d = CH.derived(who);
     const undead = RACES[who.race].undead;
@@ -3078,6 +3088,53 @@ export class Game {
     if (u.food) this.advanceTime(5 * 60);
     this.sfx(/potion|elixir|ale|wine|water|mead|tea|milk/.test(id) ? 'drink' : u.food ? 'eat' : 'pickup');
     return null;
+  }
+  // The story's items with a choice in them (data/canon_items.js). pick: the race (Seeds of the World Tree), the
+  // CALORIC_ASKS index (Caloric Stone) or the item to turn into coin (Exchange Box); the Mirror needs none.
+  // Returns an error, or null; a message to show is left in this.lastUseMsg.
+  specialUse(id, who = this.S.player, pick) {
+    const S = this.S, it = ITEMS[id], kind = it?.use?.special;
+    this.lastUseMsg = null;
+    if (!kind) return 'Nothing to do with it.';
+    if (!CH.invCount(S.inv, id)) return 'You have none.';
+    if (kind === 'seeds') {
+      if (!RACES[pick]) return 'Choose a race.';
+      if (pick === who.race) return `${who.name} is already ${RACES[pick].name.toLowerCase()}.`;
+      if (!this.canReachFollower(who)) return `${who.name} is not with you.`;
+      const was = RACES[who.race].name;
+      CH.invRemove(S.inv, id, 1);
+      const n = CH.changeRace(who, pick);
+      if (who === S.player) this.refreshPlayerModel();
+      this.journal(`${who.name} took the Seeds of the World Tree: once ${was.toLowerCase()}, now ${RACES[pick].name.toLowerCase()}.${n ? ` ${n} racial level${n > 1 ? 's' : ''} the new body cannot hold wait to be chosen again.` : ''}`, true);
+      return null;
+    }
+    if (kind === 'caloric') {
+      const ask = CALORIC_ASKS[pick];
+      if (!ask) return 'Choose what to ask for.';
+      CH.invRemove(S.inv, id, 1);
+      for (const [mid, n] of ask.give) CH.invAdd(S.inv, mid, n);
+      this.lastUseMsg = `The Caloric Stone burns away, and in its place: ${ask.give.map(([mid, n]) => `${n} × ${ITEMS[mid].name}`).join(', ')}.`;
+      this.journal(this.lastUseMsg, true);
+      return null;
+    }
+    if (kind === 'exchange') {
+      const x = ITEMS[pick];
+      if (!x || !CH.invCount(S.inv, pick)) return 'Choose something you carry.';
+      if (!exchangeable(x, pick)) return `The box will not take the ${x.name}: only things that were never alive.`;
+      const coin = Math.max(1, Math.floor(x.value * EXCHANGE_RATE));
+      CH.invRemove(S.inv, pick, 1);
+      S.coin += coin;
+      this.sfx('coin');
+      this.lastUseMsg = `The ${x.name} goes into the box and comes out as ${coin} copper's worth of gold.`;
+      return null;
+    }
+    if (kind === 'mirror') {
+      const r = this.fieldEffect(who, { fieldFx: 'scry_far', name: it.name });
+      if (!r.ok) return r.msg;
+      this.lastUseMsg = r.msg;
+      return null;
+    }
+    return 'Nothing to do with it.';
   }
   readBook(id, who = this.S.player) {
     const it = ITEMS[id];

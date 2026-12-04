@@ -388,6 +388,14 @@ export const BattleAI = {
         if (avg < 0.25 && foeHp > ourDps * 4 && party.reduce((s, f) => s + this.threatTo(f), 0) > party.reduce((s, f) => s + f.hp, 0) * 0.6) out.push({ x: u.x, z: u.z, item: stack.id, tx: u.x, tz: u.z, v: 500 });
         continue;
       }
+      if (U.hourglass) continue; // the cash-shop Hourglass is yours to spend, not the auto battle's
+      if (U.summon) { // the Goblin General's Horn: blown only when the fight is long and hard
+        const party = C.friends.filter((f) => f.kind === 'char');
+        const foeHp = C.foes.reduce((s, f) => s + f.hp, 0), ourDps = party.reduce((s, f) => s + this.dps(f), 0);
+        const cells = this.summonCells(u);
+        if (cells.length && foeHp > ourDps * 5) out.push({ x: u.x, z: u.z, item: stack.id, tx: cells[0][0], tz: cells[0][1], v: 40 + Math.min(60, foeHp / Math.max(1, ourDps)) });
+        continue;
+      }
       if (U.dmg) { // thrown flasks
         for (const n of reach) {
           for (const f of C.foes) {

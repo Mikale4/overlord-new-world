@@ -449,8 +449,10 @@ export class Game {
     const key = x + ',' + y + ',' + z;
     if (this.intKey === key) return this.intCache;
     this.intKey = key;
+    // a roof anywhere overhead, up to a hall's high-pitched ridge (the guild's is ten blocks over its floor): a
+    // shorter look counted the middle of a tall hall as outdoors, and the camera flipped in and out as you crossed it
     let roof = false;
-    for (let dy = 2; dy <= 8 && !roof; dy++) if (this.world.isSolid(x, y + dy, z)) roof = true;
+    for (let dy = 2; dy <= 16 && !roof; dy++) if (this.world.isSolid(x, y + dy, z)) roof = true;
     // down in your guild's undercroft (world/structures.js): its vault cuts away like a room's ceiling (it is a
     // block higher than a house's rooms, so the cut is too)
     const base = this.S.flags['guild.base'], uc = roof && base && this.world.plan.buildings[base]?.undercroft;
@@ -460,7 +462,11 @@ export class Game {
     }
     const bid = roof ? this.buildingAt(x, z) : null;
     const bb = bid && this.world.plan.buildings[bid].bbox;
-    this.intCache = bb ? { bid, box: { x0: bb[0], z0: bb[2], x1: bb[3] + 1, z1: bb[5] + 1 }, y: y + 2.9 } : null;
+    // A building's box is its walls and one block more all round, for the eaves (buildingAt finds the building whose
+    // walls you are inside first). Out in the street under the eaves you are not indoors: only past the wall line
+    // (on the threshold of a doorway is still outside).
+    const within = bb && x > bb[0] && x < bb[3] && z > bb[2] && z < bb[5];
+    this.intCache = within ? { bid, box: { x0: bb[0], z0: bb[2], x1: bb[3] + 1, z1: bb[5] + 1 }, y: y + 2.9 } : null;
     return this.intCache;
   }
   camTest(ins) {
@@ -473,24 +479,34 @@ export class Game {
     const ins = this.interior();
     this.r.setCutaway(ins?.box || null, ins?.y);
     // Indoors the camera rises over the cut-away walls and looks down into the room.
-    const wantPitch = ins ? Math.max(C.pitch, 0.82) : C.pitch;
+    const basePitch = ins ? Math.max(C.pitch, 0.82) : C.pitch;
     const wantDist = ins ? clamp(C.dist, 4.5, 8) : C.dist;
-    this.camPitchEff = this.camPitchEff == null ? wantPitch : this.camPitchEff + (wantPitch - this.camPitchEff) * Math.min(1, dt * 5);
-    const pitch = this.camPitchEff;
     const target = new THREE.Vector3(pos.x, pos.y + (this.riding ? 1.55 + HR.SEAT : 1.55), pos.z);
     const test = this.camTest(ins);
     const dirFor = (p) => new THREE.Vector3(Math.sin(C.yaw) * Math.cos(p), Math.sin(p), Math.cos(C.yaw) * Math.cos(p));
-    let dir = dirFor(pitch);
-    let d = wantDist;
-    let hit = this.world.raycast(target.x, target.y, target.z, dir.x, dir.y, dir.z, d + 0.3, test);
-    if (hit && ins) {
-      // against a wall indoors: look down more steeply rather than pressing the camera into the wall
-      for (const p of [1.05, 1.25, 1.42]) {
-        if (p <= pitch) continue;
-        const d2 = dirFor(p), h2 = this.world.raycast(target.x, target.y, target.z, d2.x, d2.y, d2.z, d + 0.3, test);
-        if (!h2) { dir = d2; hit = null; this.camPitchEff = p; break; }
+    const clear = (p, len) => { const v = dirFor(p); return !this.world.raycast(target.x, target.y, target.z, v.x, v.y, v.z, len, test); };
+    // Against a wall indoors the camera looks down more steeply rather than pressing into the wall. How steep is
+    // worked out from where you stand and which way the camera faces, never from where the camera is now, and it
+    // rises at once but only settles lower once the lower view has stayed clear (with room to spare) for a moment:
+    // otherwise it would see the wall, rise, find the way clear, sink back into the wall, and bob up and down.
+    if (!ins || ins.bid !== this.camRoom) { this.camRoom = ins?.bid || null; this.camLift = basePitch; this.camLiftT = 0; }
+    if (ins) {
+      const steps = [basePitch, 1.05, 1.25, 1.42].filter((p) => p >= basePitch);
+      const need = (len) => steps.find((p) => clear(p, len)) ?? steps[steps.length - 1];
+      const up = need(wantDist + 0.3);
+      if (up >= this.camLift) { this.camLift = up; this.camLiftT = 0; }
+      else {
+        const down = need(wantDist + 1.2);
+        if (down < this.camLift && (this.camLiftT += dt) > 0.5) { this.camLift = down; this.camLiftT = 0; }
+        else if (down >= this.camLift) this.camLiftT = 0;
       }
     }
+    const wantPitch = ins ? Math.max(basePitch, this.camLift) : basePitch;
+    this.camPitchEff = this.camPitchEff == null ? wantPitch : this.camPitchEff + (wantPitch - this.camPitchEff) * Math.min(1, dt * (wantPitch > this.camPitchEff ? 8 : 3));
+    const pitch = this.camPitchEff;
+    const dir = dirFor(pitch);
+    let d = wantDist;
+    const hit = this.world.raycast(target.x, target.y, target.z, dir.x, dir.y, dir.z, d + 0.3, test);
     if (hit) d = Math.max(0.3, hit.dist - 0.25);
     this.camSmooth = this.camSmooth == null ? d : this.camSmooth + (d - this.camSmooth) * Math.min(1, dt * (d < this.camSmooth ? 20 : 4));
     cam.position.copy(target).addScaledVector(dir, this.camSmooth);
@@ -1564,9 +1580,18 @@ export class Game {
     if (S.guild?.rooms?.[id] && S.guild.unpaid) return `The ${U.name.toLowerCase()} stand${id === 'workshop' ? '' : 's'} dark and empty: the guild could not pay the upkeep. Pay it and the people come back.`;
     return `Bricked up. ${U.desc} Build it from the Guild menu: ${fmtCoins(U.cost)}, then ${U.upkeep}c a day (character level ${U.lvl}).`;
   }
+  // The building at a spot. Close-packed houses' boxes overlap by their eaves, so the one whose walls you are
+  // inside comes first (a bed by your wall is yours, not the neighbour's whose eaves hang over it); then the
+  // eaves and walls themselves.
   buildingAt(x, z) {
-    for (const [id, b] of Object.entries(this.world.plan.buildings)) { const bb = b.bbox; if (x >= bb[0] && x <= bb[3] && z >= bb[2] && z <= bb[5]) return id; }
-    return null;
+    let edge = null;
+    for (const [id, b] of Object.entries(this.world.plan.buildings)) {
+      const bb = b.bbox;
+      if (x < bb[0] || x > bb[3] || z < bb[2] || z > bb[5]) continue;
+      if (x > bb[0] && x < bb[3] && z > bb[2] && z < bb[5]) return id;
+      edge ||= id;
+    }
+    return edge;
   }
   useBed(blk, info) {
     const S = this.S;

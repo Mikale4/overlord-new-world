@@ -107,6 +107,7 @@ function describe(sp, R) {
   // facial hair: a style by name, true for a short beard; dwarf men wear a long one unless they choose otherwise
   const bd = sp.beard === 'none' || sp.beard === false ? null : sp.beard ?? (R.beard && !fem ? 'long' : null);
   if (bd && !R.noHair) L.beard = bd === true ? (race === 'dwarf' ? 'long' : true) : bd === 'short' ? true : bd;
+  if (sp.headShape) { L.bald = true; delete L.beard; } // a head of its own (a dog's, a mushroom's): no hair or beard of a person's
   if (fem && !L.kid) { L.lips = H(hs, 3, 7) < 0.6; L.blush = true; }
   if (sp.eyes != null || R.eyes) L.eye = sp.eyes ?? R.eyes;
   if (sp.eye2 != null) L.eye2 = sp.eye2;
@@ -138,7 +139,8 @@ function describe(sp, R) {
     else { L.vest = col; L.shirt = 0xf4efe2; L.sleeve = col; L.legs = sp.pants ?? 0x2a2a2e; L.boots = LEATHER_D; }
     L.band = BRASS;
   }
-  if (sp.apron) { L.apron = sp.bulky || armor === 'cloth' && !fem ? LEATHER : 0xf0ece2; L.rolled = true; }
+  // an apron of a given colour, or leather or linen by trade; gloved hands keep their sleeves down
+  if (sp.apron) { L.apron = typeof sp.apron === 'number' ? sp.apron : sp.bulky || armor === 'cloth' && !fem ? LEATHER : 0xf0ece2; L.rolled = !sp.gloves; }
   // the maid's uniform: a black dress, a white apron and a headdress
   if (sp.helm === 'maid') { L.dress = sp.armorCol ?? 0x1a1a22; L.shirt = 0xf4f2ee; L.apron = 0xf4f2ee; L.fem = true; L.long = false; L.sleeve = undefined; L.band = undefined; L.trim = 0xf4f2ee; }
   if (sp.helm === 'helm') L.hat = 'helmet';
@@ -305,7 +307,7 @@ function closedHelm(M, r, kind, col, plume, eye) {
     for (let k = 0; k < 7; k++) hd.set(0, B + HR + 3 - k, Z0 - 2 - (k > 2 ? 1 : 0), shade(pc, 0.85));
   }
 }
-function hood(M, r, col, cowl, eye) {
+function hood(M, r, col, cowl, eye, lights = true) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ, HR, hcz } = r, lo = shade(col, 0.78);
   // hair under a hood stays hidden
   carve(hd, (x, y, z) => y >= B && !r.inSkull(x, y, z));
@@ -318,9 +320,9 @@ function hood(M, r, col, cowl, eye) {
   }
   for (let k = 0; k < 5; k++) hd.set(0, B + HR + 2 - k, Math.round(cz - rz - 0.5 - k * 0.5), col); // the point behind
   if (cowl) {
-    // the face lost in shadow, two lights where the eyes are
+    // the face lost in shadow, and (unless the look says the face is simply not seen) two lights where the eyes are
     for (let x = -(W - 1); x <= W - 1; x++) for (let y = B; y <= B + HR - 2; y++) if (r.inSkull(x, y, FZ)) { hd.set(x, y, FZ, 0x0a0808); hd.del(x, y, FZ + 1); }
-    for (const s of [1, -1]) hd.set(s * 3, B + 6, FZ, glow(eye || 0xff5a3a));
+    if (lights) for (const s of [1, -1]) hd.set(s * 3, B + 6, FZ, glow(eye || 0xff5a3a));
   }
   // the hood's cowl lies on the shoulders
   const tor = M.parts.torso.grid;
@@ -570,6 +572,43 @@ function bullHead(M, r, skin, eye, horn, ring) {
   hd.ell(0, B + 14, 1, 2.6, 1.6, 1.8, (x, y, z) => noise(lock, x, y, z, 0.3));
   // a ring through the nose
   if (ring) for (let a = 0; a < 20; a++) { const t = a / 20 * TAU, y = B + 0.4 + Math.cos(t) * 1.8, x = Math.sin(t) * 1.8; if (y < B + 1.5) hd.set(Math.round(x), Math.round(y), FZ + 8, a & 1 ? ring : shade(ring, 0.8)); }
+}
+// A dog's head on a person's body (Pestonya, the Tomb's head maid: the story gives her a dog's head; how it looks
+// here is this game's own drawing): a rounded skull, a muzzle paler at the end with a black nose, ears that hang
+// down at the sides, dark eyes with a glint.
+function dogHead(M, r, fur, eye) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(fur, 0.78), muz = mix(fur, 0xf4ece0, 0.55), cz = (Z0 + FZ) / 2 - 0.5;
+  clearHead(M, r);
+  hd.ell(0, B, cz, W - 1.6, 2.6, W - 2, (x, y, z) => noise(fur, x, y, z, 0.2));                                          // the neck
+  hd.ell(0, B + 7.4, cz, W + 0.2, 5.6, (FZ - Z0) / 2 + 0.4, (x, y, z) => noise(y > B + 10 ? tint(fur, 0.06) : fur, x, y, z, 0.18));
+  for (let z = FZ - 2; z <= FZ + 5; z++) {                                                                                 // the muzzle
+    const t = (z - FZ + 2) / 7, hw = 3.2 - t * 1.1, top = B + 6.2 - t * 1.4;
+    for (let x = -Math.ceil(hw); x <= Math.ceil(hw); x++) for (let y = B + 1; y <= top; y++) if (Math.abs(x) <= hw) hd.set(x, y, z, z >= FZ + 1 ? muz : fur);
+  }
+  hd.box(-1, B + 4, FZ + 5, 1, B + 5, FZ + 6, 0x141012); hd.set(0, B + 5, FZ + 6, 0x3a3236);                                 // the nose
+  hd.box(-2, B + 1, FZ + 3, 2, B + 1, FZ + 4, shade(muz, 0.7));                                                            // the line of the mouth
+  for (const s of [1, -1]) {
+    hd.box(s * 2, B + 8, FZ, s * 3, B + 9, FZ, eye); hd.set(s * 2, B + 9, FZ + 1, 0xf4f0e8);                               // eyes, with a glint
+    hd.box(s * 2, B + 10, FZ, s * 4, B + 10, FZ, lo);                                                                      // brows
+    for (let i = 0; i <= 8; i++) hd.ell(s * (W + 0.6 + i * 0.12), B + 11 - i, cz - 0.5 + i * 0.1, 1.5, 1, 2.2, lo);      // ears, hanging
+  }
+}
+// A myconid's head (the Sous Chef: the story makes him a myconid; this is this game's own drawing): a pale stalk of a
+// face with small dark eyes, under a broad cap with pale flecks and a darker ring of gills beneath.
+function mushroomHead(M, r, cap, stalk, eye) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, cz = (Z0 + FZ) / 2, gill = shade(cap, 0.62), fleck = 0xf2ead8;
+  clearHead(M, r);
+  hd.ell(0, B + 4.5, cz, W - 0.8, 5.2, (FZ - Z0) / 2 - 0.4, (x, y, z) => noise(stalk, x, y, z, 0.22));
+  for (const s of [1, -1]) { hd.box(s * 2, B + 6, FZ - 1, s * 2, B + 7, FZ - 1, eye); hd.set(s * 2, B + 7, FZ, 0x4a4038); }
+  hd.box(-1, B + 3, FZ - 1, 1, B + 3, FZ - 1, shade(stalk, 0.7));
+  for (let y = 0; y <= 7; y++) {                                                                                           // the cap
+    const rr = (W + 5.5) * Math.sqrt(Math.max(0, 1 - (y / 7.6) ** 2));
+    for (let x = -Math.ceil(rr); x <= Math.ceil(rr); x++) for (let z = Math.floor(cz - rr); z <= Math.ceil(cz + rr); z++) {
+      const d = Math.hypot(x, z - cz);
+      if (d > rr) continue;
+      hd.set(x, B + 10 + y, z, y === 0 ? (d > rr - 1.2 ? cap : gill) : H(x * 3, y, z * 3) < 0.09 ? fleck : (x + y + z) % 5 === 0 ? shade(cap, 0.9) : cap);
+    }
+  }
 }
 function furCoat(M, r, skin) { const lo = shade(skin, 0.86); for (const n in M.parts) if (n !== 'head') { const g = M.parts[n].grid; g.each((x, y, z, v) => { if ((v === r.skin || v === r.skin2) && H(x, y * 2, z) < 0.3) g.set(x, y, z, lo); }); } }
 
@@ -861,7 +900,9 @@ export function buildFolk(sp, R) {
     if (R.tentacles) tentacleHead(M, r, skin, eyes || 0xf4f0e8, sp.feelers);
     if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn, sp.ring); furCoat(M, r, skin); }
     if (R.slime) { slimeGel(M, r, skin); if (sp.core) slimeCore(M, r, sp.core); }
-    if (plainFace(race, R)) faceMarks(M, r, sp);
+    if (sp.headShape === 'dog') dogHead(M, r, skin, eyes || 0x2a1a12);
+    if (sp.headShape === 'mushroom') mushroomHead(M, r, sp.feature ?? 0x8a3a2c, skin, eyes || 0x1a1410);
+    if (plainFace(race, R) && !sp.headShape) faceMarks(M, r, sp);
     if (sp.glasses) spectacles(M, r, sp.glasses);
     if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff); seams(M, r, sp.joints ?? shade(skin, 0.7)); }
     if (race === 'goblin') goblinEars(M, r, skin, sp.ears);
@@ -879,7 +920,7 @@ export function buildFolk(sp, R) {
     if (sp.back === 'lute') { backLute(M, r); extras.push('lute'); }
     // headgear
     if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);
-    if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes);
+    if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes, !sp.shadowFace);
     if (sp.helm === 'crown') crown(M, r);
     if (sp.helm === 'maid') maidCap(M, r);
     if (sp.helm === 'mask') mask(M, r);

@@ -100,6 +100,19 @@ export function favourReady(S, id, now) {
   return null;
 }
 export function spendFavour(S, id, now) { (naz(S).favoursUsed ||= {})[id] = day(now); }
+// Being let into the Tomb as its guest (game/tomb.js 'guest', the Ninth Floor): for an Agent or higher who serves it,
+// or anyone wearing the Ring of Ainz Ooal Gown; by day, once a day, and not for a week after pushing past to the
+// master's door (game/ninth.js). Returns why not, or null.
+export const GUEST_RANK = 2;
+export function guestWhy(S, now) {
+  const N = naz(S), d = day(now), h = (now % DAY) / HOUR;
+  if (!ringBearer(S) && (N.stance !== 'servant' || N.rank < GUEST_RANK)) return `The Tomb lets in only those who serve it as ${RANKS[GUEST_RANK].name} or higher.`;
+  if ((N.visitBan ?? -1) >= d) return 'Not this week, after what you did at the master\'s door.';
+  if ((N.visited ?? -1) >= d) return 'You have been in once today already.';
+  if (h < 8 || h >= 20) return 'The Tomb receives guests by day, between eight in the morning and eight at night.';
+  return null;
+}
+export function guestVisit(S, now) { naz(S).visited = day(now); }
 
 // The Treasury of Nazarick (data/treasure.js TREASURY_GIFTS): past Honoured Servant, every 100 favour more earns one
 // of its YGGDRASIL pieces, in order. Returns the next gift due now, and counts it given; null when none is due.

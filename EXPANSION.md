@@ -8,8 +8,14 @@ what has not been started. Nothing is listed as done if it only exists as placeh
 
 - **No official character designs.** The game does not reproduce the official artwork or designs of the 41 Supreme
   Beings, Nazarick's people or any other character from the story, including in voxel form. Figures already in the
-  game stay as they are and will not be pushed closer to the official artwork. New characters are met through
-  places, props, dialogue and events, not through recreated likenesses.
+  game stay as they are and will not be pushed closer to the official artwork.
+- **New figures are this game's own, and each is distinct.**
+  - Each is built from what the story establishes about the person: race, sex, features, role, and what they
+    carry.
+  - Nazarick's household wears a livery made up for this game: plum, gold, ivory and ink.
+  - Where the story does not establish someone's look, the figure does not guess at it. It is drawn so that the
+    gap shows (the Head Chef is hooded), and the README says so.
+  - No one is left out because their look is unknown, and no figure stands in for anyone else.
 - **Facts only from the story, and only where established.** Names, races, levels, roles and who made whom follow
   the story where a source confirms them. Anything the sources do not establish is marked unknown and left unknown.
 - **My own words.** Every description, line of dialogue and scene is written for this game. Nothing is quoted from
@@ -26,28 +32,60 @@ Done:
 - The records are shown in the game: each person's page through Lupusregina lists their record, with
   "not established" where the story does not say.
 - The seventh Pleiades is now spelled Aureole Omega.
+- The Sous Chef's race (a myconid) is now confirmed. Pestonya's dog's head is confirmed, but her race is not named,
+  so it stays unknown.
+- The Ninth Floor's people have fuller records in `js/data/ninth_folk.js`: rank in the household, their day, what
+  is unknown, and how this game draws them.
 
 Not done:
 - Job and racial class builds, attributes, HP and MP, resistances and immunities. Almost none of this is revealed
   in what I could check, so most of it will stay unknown rather than be made up.
-- More of the Tomb's people beyond these 34 (for example individually named General Maids and minor Area
-  Guardians). Each needs a confirmed source first.
+- More of the Tomb's people beyond these 34. Four General Maids are now in by name (Cixous, Foire, Increa and
+  Lumière); the other named maids and the minor Area Guardians each need a confirmed source first.
 
 ## Stage 2: the ten floors (partial)
 
-Built and walkable (`js/world/tomb.js`), entered only when the Tomb brings you in:
-- Fourth Floor: the underground lake, with Gargantua.
-- Fifth Floor: the Glacier and the Ice Prison, with Cocytus and Neuronist.
-- Tenth Floor: the hall before the Throne Room, and the Throne Room.
+Built and walkable (`js/world/tomb.js`):
+- **Fourth Floor:** the underground lake, with Gargantua.
+- **Fifth Floor:** the Glacier and the Ice Prison, with Cocytus and Neuronist.
+- **Ninth Floor**, which a guest can visit (Agent or higher, or the ring):
+  - the Pleiades' station;
+  - the gallery of the members' rooms, with 24 of the 41 doors, lit as members come home;
+  - Ainz's door;
+  - the dining hall, the kitchen, the bar, the spa, and the maids' hall with its beds.
+- **Tenth Floor:** the hall before the Throne Room, and the Throne Room.
 
-Not built: the First to Third Floors, the Sixth to Ninth Floors, the Treasury, the Great Library and the rest. They
+Except for the Ninth Floor, these are entered only when the Tomb brings you in.
+
+Not built: the First to Third Floors, the Sixth to Eighth Floors, the Treasury, the Great Library and the rest. They
 will be built from the story's descriptions of each place, in this game's own architecture.
 
-## Stage 3: routines and duties (not started)
+## Stage 3: routines and duties (partial: the Ninth Floor)
 
-The Tomb's people do not yet move about or keep routines. The only ones placed in the world are those in the built
-floors above, plus Lupusregina in Carne Village and Narberal and Momon in E-Rantel, who keep routines like any
-townsperson.
+Done, for the Ninth Floor (`js/data/ninth_folk.js`, `js/game/ninth.js`):
+- **Fourteen people, each with their own day.** Their schedules, hour by hour, say where they are and what they
+  are doing. They walk between places, around the furniture.
+- **Duties:**
+  - a Pleiad on watch at the station from 8 to 8;
+  - the maid of the day keeping Ainz's door, in turn;
+  - cooking, keeping the bar, cleaning, inspecting, and sleeping in their beds at night.
+- **Meetings:** the briefing, the maids' rota, lunch, supper, the menu, and Tuare's lessons from day 59.
+- **They react to each other:** the lower in rank bows to the higher in passing, and Eclair finds fault with the
+  maids at work.
+- **Away on story business,** by this game's timeline:
+  - Sebas and Solution in the Royal Capital, days 10 to 58;
+  - Entoma there on day 58;
+  - Tuare arrives on day 59.
+- **Levels of detail:**
+  - full walking within 48 blocks of you;
+  - arriving at once further off;
+  - worked out from the schedule while you are elsewhere. Their pages through Lupusregina say where each is now.
+
+Not done:
+- **Routines on the other built floors.** Cocytus, Neuronist, Gargantua and the Throne Room's people still stand
+  in place.
+- **The Tomb's people outside the Ninth Floor.** They have no routines yet. Lupusregina in Carne Village, and
+  Narberal and Momon in E-Rantel, keep routines like any townsperson.
 
 ## Stage 4: the timeline (partial)
 

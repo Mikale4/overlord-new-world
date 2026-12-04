@@ -36,7 +36,7 @@ export const CANON_DB = {
   aurora: R(null, null, null, 'Pleiades, the seventh, kept apart from the other six', null),
   pestonya: R(null, null, 'Ninth Floor', 'Head maid', null),
   head_chef: R(null, null, 'Ninth Floor, the kitchens', 'Cooks for the Tomb', null),
-  sous_chef: R(null, null, 'Ninth Floor, the bar', 'Keeps the bar', null),
+  sous_chef: R('Myconid', null, 'Ninth Floor, the bar', 'Keeps the bar; helps the Head Chef', null, { checked: ['race'] }),
   maids: R('Homunculus', 1, 'Ninth Floor', 'Keep the Tomb, one of them attending the master each day', null),
   tuare: R('Human', null, 'Ninth Floor', 'Maid, taken in by Sebas', null),
   nigredo: R(null, null, 'Fifth Floor, the Frozen Prison', 'Area Guardian; finds things and people by magic', 'tabula'),

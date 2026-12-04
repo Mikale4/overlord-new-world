@@ -2585,7 +2585,7 @@ export class Game {
     return null;
   }
   // ------------------------------------------------------------------ inside the Great Tomb of Nazarick
-  // Brought into the Tomb (world/tomb.js, game/tomb.js): why is 'prison', 'captive' or 'summons'; first is what you
+  // Brought into the Tomb (world/tomb.js, game/tomb.js): why is 'prison', 'captive', 'summons' or 'guest'; first is what you
   // last saw outside. S.pos and S.edits keep where you were in the borderlands, to come back to; nothing inside is
   // ever saved, and while you are there nothing else can start a scene (scenes.active).
   enterTomb(why, first = '') {
@@ -2603,7 +2603,7 @@ export class Game {
     this.scenes.active = { id: 'tomb' };
     const v = this.tomb = new TombVisit(this, why);
     v.firstWords = first;
-    const at = why === 'summons' ? TOMB_SPOTS.summoned : TOMB_SPOTS.cell;
+    const at = why === 'summons' ? TOMB_SPOTS.summoned : why === 'guest' ? TOMB_SPOTS.ninthIn : TOMB_SPOTS.cell;
     p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5; this.player.yaw = at.yaw;
     if (this.camera) this.camera.yaw = at.yaw - Math.PI;
     this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);

@@ -17,6 +17,7 @@ import { NAZ_FOLK, FOLK_GROUPS, FAVOURS } from '../data/nazarick_folk.js';
 import { MEMBER } from '../data/guild_members.js';
 import * as SUP from '../rpg/supreme.js';
 import { recordLines } from '../data/canon_db.js';
+import { NINTH_FOLK, whereNow } from '../data/ninth_folk.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
@@ -441,6 +442,7 @@ function nazOptions(g, n, ent, opts) {
     if (NZ.folkKnown(S).length) opts.push({ label: 'Tell me about the Tomb\'s people.', fn: () => folkMenu(g, n, ent) });
     if (N.stance === 'servant') opts.push({ label: 'Could the Tomb do me a favour?', fn: () => favourMenu(g, n, ent) });
     if (NZ.friendly(S)) opts.push({ label: 'Have any of the Supreme Beings come home?', fn: () => supremeNews(g, n, ent) });
+    if (N.stance === 'servant' || NZ.ringBearer(S)) opts.push({ label: 'Could I see inside the Tomb?', fn: () => guestAsk(g, n, ent) });
     if (NZ.canTrade(S)) opts.push({ label: 'Let\'s trade.', fn: () => { g.ui.openNazTrade(n); return null; } });
     if (N.stance === 'trader') opts.push({ label: 'I want to serve the Tomb, not just sell to it.', fn: () => { N.stance = 'servant'; N.favor += 5; NZ.rankUp(S); g.journal('You offered your service to the Great Tomb of Nazarick, and Lupusregina accepted it on its behalf.', true); return { who: n.name, text: '"Ooh, ambitious! I\'ll tell the master." She leans close. "Don\'t disappoint him. I\'d hate to have to visit you."', opts: [back] }; } });
   }
@@ -453,6 +455,18 @@ function nazOptions(g, n, ent, opts) {
     else { const q = NZ.activeOrder(S, 'enemy'); opts.push({ label: `About the work: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}.${q.kind === 'scout' ? ` Night hours watched: ${q.progress}/${q.target.n}.` : ''}\n\n"The tomb is ${N.heat >= 60 ? 'hunting you. Leave the region for a while; go abroad if you can.' : N.heat >= 35 ? 'watching you. Be careful.' : 'not looking your way, as far as we can tell.'}"`, opts: [back] }) }); }
   }
   if (n.id === 'panasolei' && S.flags['erantel.sorcerer'] && NZ.audienceOwed(S) && !N.summonAt) opts.push({ label: 'I want to offer my services to the Sorcerer King himself.', fn: () => { NZ.scheduleSummons(S, S.t, 1); return { who: n.name, text: '"Pheh... do you." He writes something down without looking at you. "I will pass it on. If His Majesty is interested, you will not need to go looking for him. Believe me."', opts: [back] }; } });
+}
+// Asking to be let into the Tomb as a guest (rpg/nazarick.js guestWhy): a Gate to the Ninth Floor (game/ninth.js).
+function guestAsk(g, n, ent) {
+  const S = g.S, why = NZ.guestWhy(S, S.t), back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (why) return { who: n.name, text: `"Inside? You?" She laughs. "Not today." She counts it off on her fingers.\n\n(${why})`, opts: [back] };
+  const ring = NZ.ringBearer(S);
+  return { who: n.name, text: ring
+    ? 'She sees the ring on your hand, and for once she does not smile. She curtseys, properly. "Of course. Right away." The air beside her folds into a perfect black oval.'
+    : '"Well, look at you, all grown up and trusted." She grins. "The Ninth Floor, then. That\'s where the household lives. Be polite, don\'t touch the doors, and don\'t go up. Lord Sebas will know if you do. He always knows." The air beside her folds into a perfect black oval.',
+  opts: [
+    { label: 'Step through the Gate', fn: () => { NZ.guestVisit(S, S.t); g.enterTomb('guest'); return null; } },
+    back] };
 }
 // The guild's members on their way home (rpg/supreme.js): who has come back to the Tomb so far.
 function supremeNews(g, n, ent) {
@@ -490,6 +504,8 @@ function guildCampMenu(g, m, text) {
   ];
   return { who: m.name, sub: m.title, text, opts };
 }
+// Where one of the Ninth Floor's household is at this moment (data/ninth_folk.js), for their page; null for others.
+const ninthNow = (folkId, t) => { const p = NINTH_FOLK.find((x) => x.folk === folkId && !x.maid); return p ? whereNow(p.id, t) : null; };
 // The Tomb's people (data/nazarick_folk.js): who Lupusregina will tell you about, by group, then each one.
 function folkMenu(g, n, ent) {
   const S = g.S, known = NZ.folkKnown(S), back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
@@ -502,7 +518,7 @@ function folkGroup(g, n, ent, group) {
   const S = g.S, back = { label: 'Back', fn: () => folkMenu(g, n, ent) };
   const list = NZ.folkKnown(S).filter((f) => f.group === group);
   return { who: n.name, text: FOLK_GROUPS.find(([k]) => k === group)[1] + '.', opts: [
-    ...list.map((f) => ({ label: `${f.name}, ${f.title}`, fn: () => ({ who: f.name, sub: f.title, text: `${f.desc}\n\n${f.line}\n\n${recordLines(f.id).join('\n')}${f.favour ? `\n\nFavour (for a ${NZ.RANKS[f.favourRank].name} or higher who serves the Tomb, once a day): ${FAVOURS[f.favour]}` : ''}`, opts: [{ label: 'Back', fn: () => folkGroup(g, n, ent, group) }] }) })), back] };
+    ...list.map((f) => ({ label: `${f.name}, ${f.title}`, fn: () => ({ who: f.name, sub: f.title, text: `${f.desc}\n\n${f.line}\n\n${recordLines(f.id).join('\n')}${ninthNow(f.id, S.t) ? `\n${ninthNow(f.id, S.t)}` : ''}${f.favour ? `\n\nFavour (for a ${NZ.RANKS[f.favourRank].name} or higher who serves the Tomb, once a day): ${FAVOURS[f.favour]}` : ''}`, opts: [{ label: 'Back', fn: () => folkGroup(g, n, ent, group) }] }) })), back] };
 }
 function favourMenu(g, n, ent) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };

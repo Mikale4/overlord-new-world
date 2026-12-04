@@ -22,7 +22,7 @@ import { idx, computeTop } from './gen.js';
 import { fbm, hash2, smoothstep, clamp } from '../core/math.js';
 
 const { CS, H } = WORLD;
-export const TOMB = { X: 128, Z: 128, base: 24 };
+export const TOMB = { X: 192, Z: 192, base: 24 };
 const N = TOMB.X, BASE = TOMB.base;
 
 // ------------------------------------------------------------------------------------------ the Fifth Floor
@@ -80,6 +80,70 @@ for (const [side, x] of [[0, THRONE.x0], [1, THRONE.x1]]) for (let k = 0; k < 20
 }
 export const BANNER_COUNT = BANNERS.length + 1;
 
+// ------------------------------------------------------------------------------------------ the Ninth Floor
+// The Royal Suite, where the guild lived (this game's own architecture, from what the story says is there): a
+// long gallery running south from the Pleiades' station at the foot of the way up to the Tenth Floor, the guild
+// members' doors down its west side, and off its east side the dining hall and its kitchen, the bar, the great bath,
+// and the maids' hall.
+export const NINTH = { x0: 134, x1: 189, z0: 4, z1: 123 };
+const GALLERY = { x0: 155, x1: 161, z0: 13, z1: 120, top: BASE + 7 };
+const STATION = { x0: 147, x1: 169, z0: 5, z1: 14, top: BASE + 7 };
+const ROOMS = {
+  dining: { x0: 164, x1: 176, z0: 18, z1: 38, top: BASE + 6, door: 28 },
+  kitchen: { x0: 178, x1: 187, z0: 18, z1: 38, top: BASE + 5 },
+  bar: { x0: 164, x1: 177, z0: 44, z1: 58, top: BASE + 5, door: 51 },
+  spa: { x0: 164, x1: 187, z0: 64, z1: 96, top: BASE + 8, door: 80 },
+  maids: { x0: 164, x1: 187, z0: 102, z1: 120, top: BASE + 5, door: 111 },
+};
+const POOL = { x0: 168, x1: 183, z0: 70, z1: 90 };
+const MEMBER_DOORS = []; // the guild members' rooms, down the gallery's west wall (the master's is the first, wider)
+for (let z = 24; z <= 116; z += 4) MEMBER_DOORS.push(z);
+const MASTER_DOOR = 18;
+// Where the Ninth Floor's people go (game/ninth.js): each place, and the way to it from the gallery (via: points
+// from the gallery's middle line into the place). Everyone walks the gallery between them.
+//
+// spots: where in the place each person stands, sits or sleeps, in order (data/ninth_folk.js hands them out). A spot
+// has its own via from the place's point when the straight way is blocked (a table, the bath), a yaw to face, and an
+// act: 'sit' (a chair: people sit in it), 'sleep' (the stand beside a bed: they lie down on it), 'work'; no act: they stand.
+const GX = 158;
+const FE = Math.PI / 2, FW = -Math.PI / 2, FN = Math.PI, FS = 0; // facing east (+x), west, north (-z), south (+z)
+const sp = (x, z, yaw, act, via) => ({ x, z, ...(yaw != null ? { yaw } : {}), ...(act ? { act } : {}), ...(via ? { via: via.map(([a, b]) => ({ x: a, z: b })) } : {}) });
+const chairsW = (x, zs) => zs.map((z) => sp(x, z, FE, 'sit', [[165, 28], [165, z]])); // the dining hall's west chairs, from its west aisle
+export const NINTH_PLACES = {
+  station: { name: 'the Pleiades\' station', at: { x: 158, z: 9 }, via: [],
+    spots: [sp(158, 10, FS, 'watch'), sp(155, 9, FS, 'watch'), sp(161, 9, FS, 'watch'), sp(153, 12, 0.6, 'watch'), sp(163, 12, -0.6, 'watch'), sp(158, 7, FS), sp(150, 13, FS), sp(166, 13, FS)] },
+  master: { name: 'the master\'s door', at: { x: 157, z: MASTER_DOOR }, via: [],
+    spots: [sp(156, MASTER_DOOR + 2, FE, 'watch'), sp(156, MASTER_DOOR - 2, FE, 'watch'), sp(157, MASTER_DOOR, FW)] },
+  gallery_n: { name: 'the gallery', at: { x: GX, z: 30 }, via: [], spots: [sp(158, 30), sp(157, 40), sp(159, 24), sp(157, 34)] },
+  gallery_s: { name: 'the gallery', at: { x: GX, z: 100 }, via: [], spots: [sp(158, 100), sp(157, 90), sp(159, 110), sp(159, 84)] },
+  dining: { name: 'the dining hall', at: { x: 170, z: 28 }, via: [{ x: GX, z: 28 }, { x: 165, z: 28 }],
+    spots: [sp(170, 28), sp(169, 24), sp(170, 33), sp(175, 24, null, null, [[174, 28]]), sp(175, 33, null, null, [[174, 28]]), sp(176, 28),
+      ...chairsW(166, [24, 25, 31, 32]), sp(168, 24, FW, 'sit', [[169, 24]]), sp(168, 25, FW, 'sit', [[169, 25]]), sp(171, 24, FE, 'sit', [[170, 24]]), sp(171, 25, FE, 'sit', [[170, 25]]),
+      sp(168, 31, FW, 'sit', [[169, 31]]), sp(168, 32, FW, 'sit', [[169, 32]]), sp(171, 31, FE, 'sit', [[170, 31]]), sp(173, 24, FW, 'sit', [[174, 28], [174, 24]])] },
+  kitchen: { name: 'the kitchen', at: { x: 183, z: 28 }, via: [{ x: GX, z: 28 }, { x: 165, z: 28 }, { x: 177, z: 28 }],
+    spots: [sp(185, 24, FE, 'work'), sp(185, 32, FE, 'work'), sp(183, 28), sp(182, 22, FW, 'work'), sp(182, 34, FW, 'work')] },
+  bar: { name: 'the bar', at: { x: 175, z: 51 }, via: [{ x: GX, z: 51 }, { x: 165, z: 51 }, { x: 170, z: 57 }, { x: 175, z: 57 }],
+    spots: [sp(175, 51, FW), sp(175, 47, FW), sp(176, 54, FE, 'work')] },
+  bar_seat: { name: 'the bar', at: { x: 170, z: 50 }, via: [{ x: GX, z: 51 }, { x: 165, z: 51 }],
+    spots: [sp(169, 51), sp(168, 48), sp(171, 48, FE, 'sit'), sp(171, 50, FE, 'sit'), sp(171, 52, FE, 'sit'), sp(171, 54, FE, 'sit'), sp(167, 46, FW, 'sit'), sp(167, 56, FW, 'sit')] },
+  spa: { name: 'the great bath', at: { x: 166, z: 80 }, via: [{ x: GX, z: 80 }, { x: 165, z: 80 }],
+    spots: [sp(166, 80, FE), sp(166, 67, FE), sp(166, 93, FE), sp(176, 93, FN, null, [[166, 93]]), sp(185, 67, FW, null, [[166, 67]])] },
+  maids: { name: 'the maids\' hall', at: { x: 175, z: 111 }, via: [{ x: GX, z: 111 }, { x: 165, z: 111 }],
+    spots: [sp(175, 111), sp(167, 111), sp(182, 111), sp(175, 113), sp(170, 113), sp(172, 113), sp(178, 113), sp(180, 111), sp(170, 111),
+      ...[169, 171, 173, 175, 177, 179].map((x) => sp(x, 109, FN, 'sit')),
+      ...[168, 171, 174, 177, 180, 183].map((x) => ({ ...sp(x, 118, FN, 'sleep'), bed: { x, z: 119 } }))] },
+  maids_desk: { name: 'the maids\' hall', at: { x: 184, z: 105 }, via: [{ x: GX, z: 111 }, { x: 165, z: 111 }, { x: 184, z: 111 }],
+    spots: [sp(185, 105, FN, 'sit'), sp(183, 106)] },
+};
+// the doors down the gallery's west wall, as the floor's people and its guests meet them: each member's, then the master's
+export const NINTH_DOORS = [...MEMBER_DOORS.map((z) => ({ x: GALLERY.x0, z, kind: 'member' })), { x: GALLERY.x0, z: MASTER_DOOR, kind: 'master' }];
+// the benches at the station, where a guest may sit and let an hour go by
+export const NINTH_BENCH = { x: STATION.x0 + 2, z: STATION.z0 + 5 };
+// the arch of black stone at the station's north wall: the way up to the Tenth Floor (only by the Tomb's leave),
+// and the ring of gold in the station's floor where a Gate opens to take a guest back out
+const ARCH9 = { x: 158, z: STATION.z0 };
+const RING9 = { x: 151, z: 10 };
+
 // ------------------------------------------------------------------------------------------ where things are
 export const SPOTS = {
   cell: { x: 23, y: BASE + 1, z: 61, yaw: 0 }, // where you wake, facing the bars
@@ -113,6 +177,8 @@ export const SPOTS = {
     { who: 'pandora', x: 99, y: BASE + 1, z: 40, yaw: -Math.PI / 2 },
   ],
   leaveGate: { x: 96, y: BASE + 1, z: 33 }, // where the Gate out opens after the audience (on the carpet, below the steps)
+  ninthIn: { x: 151, y: BASE + 1, z: 12, yaw: 0 }, // a guest comes out of the Gate here, facing the gallery
+  ninthRing: { x: RING9.x, y: BASE + 1, z: RING9.z }, // and leaves by a Gate opened over the ring
 };
 
 // ------------------------------------------------------------------------------------------ the land
@@ -124,6 +190,11 @@ function cliff(x, z) {
 const inBox = (b, x, z, m = 0) => x >= b.x0 - m && x <= b.x1 + m && z >= b.z0 - m && z <= b.z1 + m;
 const fifth = (x) => x < 70;
 export function tombRegion(x, z) {
+  if (x >= NINTH.x0 - 2) {
+    for (const [k, r] of Object.entries(ROOMS)) if (inBox(r, x, z)) return `Nazarick: the ${{ dining: 'Dining Hall', kitchen: 'Kitchen', bar: 'Bar', spa: 'Great Bath', maids: 'Maids\' Hall' }[k]} (Ninth Floor)`;
+    if (inBox(STATION, x, z)) return 'Nazarick: the Pleiades\' Station (Ninth Floor)';
+    return 'Nazarick: the Royal Suite (Ninth Floor)';
+  }
   if (fifth(x)) return inBox({ x0: PRISON.x0, z0: PRISON.z0, x1: YARD.x1, z1: YARD.z1 }, x, z, 3) ? 'Nazarick: the Ice Prison (Fifth Floor)' : 'Nazarick: the Glacier (Fifth Floor)';
   if (inBox(LAKE, x, z, 1)) return 'Nazarick: the Underground Lake (Fourth Floor)';
   if (z <= THRONE.z1 + 1) return 'Nazarick: the Throne Room (Tenth Floor)';
@@ -173,6 +244,7 @@ export class TombGenerator {
     paintHall(p);
     paintThrone(p);
     paintLake(p);
+    paintNinth(p);
     computeTop(chunk);
     return chunk;
   }
@@ -253,6 +325,81 @@ function paintLake(p) {
   for (const [x, z] of [[108, 76], [120, 80], [110, 120], [121, 114], [106, 98]]) p.set(x, L.top - 2, z, B.CRYSTAL);
   for (const dx of [-2, 2]) p.set(A.x + dx, BASE + 1, A.z + 2, B.LANTERN);
 }
+
+// The Ninth Floor: marble and dark wood, carpets, gold, lights in the ceiling; every room furnished for its use.
+function room(p, r, wall = B.MARBLE, floor = B.MARBLE) {
+  p.box(r.x0 - 1, BASE, r.z0 - 1, r.x1 + 1, r.top + 1, r.z1 + 1, wall);
+  p.box(r.x0, BASE + 1, r.z0, r.x1, r.top, r.z1, 0);
+  p.box(r.x0, BASE, r.z0, r.x1, BASE, r.z1, floor);
+}
+function paintNinth(p) {
+  const G = GALLERY, T = STATION;
+  room(p, G); room(p, T); // the station after the gallery, so the gallery's end wall does not cut it off
+  p.box(G.x0, BASE + 1, T.z1, G.x1, G.top, T.z1 + 1, 0); // the station opens onto the gallery
+  // the gallery: a carpet down its middle, gold along the walls at shoulder height, lights overhead
+  p.box(G.x0 + 2, BASE, G.z0, G.x1 - 2, BASE, G.z1, B.CARPET);
+  for (let z = T.z1 + 2; z <= G.z1; z++) { p.set(G.x0 - 1, BASE + 5, z, B.GOLD); p.set(G.x1 + 1, BASE + 5, z, B.GOLD); }
+  for (let z = G.z0 + 2; z <= G.z1; z += 6) p.set(GX, G.top, z, B.LANTERN);
+  // the members' doors: dark wood framed in gold, a banner over each; the master's wider, at the north end
+  for (const z of MEMBER_DOORS) {
+    p.box(G.x0 - 1, BASE + 1, z, G.x0 - 1, BASE + 3, z, B.DARK_PLANKS);
+    p.set(G.x0 - 1, BASE + 4, z, B.GOLD);
+    p.set(G.x0 - 1, BASE + 6, z, (z / 4) % 2 ? B.BANNER_AINZ : B.WOOL_RED);
+  }
+  p.box(G.x0 - 1, BASE + 1, MASTER_DOOR - 1, G.x0 - 1, BASE + 4, MASTER_DOOR + 1, B.DARK_PLANKS);
+  p.box(G.x0 - 1, BASE + 5, MASTER_DOOR - 1, G.x0 - 1, BASE + 5, MASTER_DOOR + 1, B.GOLD);
+  p.set(G.x0 - 1, BASE + 6, MASTER_DOOR, B.BANNER_AINZ);
+  // the station: the way up in its north wall, the ring for Gates in its floor, benches for the maids on watch
+  const A = ARCH9;
+  for (const dx of [-3, 3]) { p.box(A.x + dx, BASE + 1, A.z, A.x + dx, BASE + 5, A.z, B.DARKSTONE); p.set(A.x + dx, BASE + 6, A.z, B.GOLD); }
+  p.box(A.x - 2, BASE + 6, A.z, A.x + 2, BASE + 6, A.z, B.OBSIDIAN);
+  p.box(A.x - 2, BASE + 1, A.z - 1, A.x + 2, BASE + 5, A.z - 1, B.OBSIDIAN);
+  p.box(A.x - 2, BASE + 1, A.z, A.x + 2, BASE + 5, A.z, 0);
+  const R = RING9;
+  for (const [dx, dz] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) p.set(R.x + dx, BASE, R.z + dz, B.GOLD);
+  p.set(R.x, BASE, R.z, B.OBSIDIAN);
+  for (const x of [T.x0 + 1, T.x1 - 1]) for (const z of [T.z0 + 2, T.z0 + 5]) p.set(x, BASE + 1, z, B.BENCH);
+  for (const x of [T.x0 + 4, T.x1 - 4]) p.set(x, T.top, 9, B.LANTERN);
+  // the rooms off the east side, each with a doorway three blocks wide from the gallery
+  for (const r of Object.values(ROOMS)) room(p, r, B.MARBLE, r === ROOMS.bar ? B.DARK_PLANKS : B.MARBLE);
+  for (const r of Object.values(ROOMS)) if (r.door) p.box(G.x1 + 1, BASE + 1, r.door - 1, r.x0 - 1, BASE + 4, r.door + 1, 0);
+  for (const r of Object.values(ROOMS)) if (r.door) p.box(G.x1 + 1, BASE, r.door - 1, r.x0 - 1, BASE, r.door + 1, B.CARPET);
+  // the dining hall: long tables with chairs down both sides, lights; through to the kitchen at its far end
+  const D = ROOMS.dining, K = ROOMS.kitchen;
+  for (const x of [167, 172]) for (let z = D.z0 + 3; z <= D.z1 - 3; z++) {
+    if (z === D.door) continue;
+    p.set(x, BASE + 1, z, B.TABLE); p.set(x - 1, BASE + 1, z, B.CHAIR); p.set(x + 1, BASE + 1, z, B.CHAIR);
+  }
+  for (let z = D.z0 + 2; z <= D.z1; z += 5) for (const x of [167, 172]) p.set(x, D.top, z, B.LANTERN);
+  p.box(D.x1 + 1, BASE + 1, D.door - 1, K.x0 - 1, BASE + 3, D.door + 1, 0);
+  // the kitchen: ovens and stoves down the east wall, a long counter, shelves of pots and stores
+  for (let z = K.z0; z <= K.z1; z++) p.set(K.x1, BASE + 1, z, z % 3 ? B.KITCHEN : B.SHELF);
+  for (let z = K.z0 + 3; z <= K.z1 - 3; z++) if (Math.abs(z - D.door) > 1) p.set(181, BASE + 1, z, B.COUNTER);
+  for (const z of [K.z0, K.z1]) for (let x = K.x0 + 1; x <= K.x1 - 1; x += 2) p.set(x, BASE + 1, z, x % 4 ? B.BARREL : B.POTS);
+  for (let z = K.z0 + 2; z <= K.z1; z += 6) p.set(183, K.top, z, B.LANTERN);
+  // the bar: a counter, stools before it, bottles on the shelves behind, a few tables, low warm lights
+  const Br = ROOMS.bar;
+  for (let z = Br.z0 + 2; z <= Br.z1 - 3; z++) { p.set(173, BASE + 1, z, B.COUNTER); p.set(171, BASE + 1, z, B.CHAIR); }
+  for (let z = Br.z0; z <= Br.z1; z++) p.set(Br.x1, BASE + 1, z, z % 2 ? B.SHELF : B.BARREL);
+  for (const [x, z] of [[166, 46], [166, 56]]) { p.set(x, BASE + 1, z, B.TABLE); p.set(x + 1, BASE + 1, z, B.CHAIR); p.set(x, BASE + 1, z + 1, B.CHAIR); }
+  for (let z = Br.z0 + 2; z <= Br.z1; z += 4) p.set(172, Br.top, z, B.LANTERN);
+  // the great bath: a pool sunk in the marble floor, benches round it, gold at its rim, high lights
+  for (let z = POOL.z0; z <= POOL.z1; z++) for (let x = POOL.x0; x <= POOL.x1; x++) {
+    const rim = x === POOL.x0 || x === POOL.x1 || z === POOL.z0 || z === POOL.z1;
+    if (rim) { p.set(x, BASE, z, B.GOLD); continue; }
+    p.set(x, BASE - 2, z, B.MARBLE); p.set(x, BASE - 1, z, B.WATER); p.set(x, BASE, z, B.WATER);
+  }
+  for (let z = POOL.z0; z <= POOL.z1; z += 4) for (const x of [ROOMS.spa.x0 + 1, ROOMS.spa.x1 - 1]) p.set(x, BASE + 1, z, B.BENCH);
+  for (let z = ROOMS.spa.z0 + 3; z <= ROOMS.spa.z1; z += 8) for (const x of [170, 181]) p.set(x, ROOMS.spa.top, z, B.LANTERN);
+  // the maids' hall: rows of beds, a long bench and table, and the head maid's desk in the corner
+  const M = ROOMS.maids;
+  for (const z of [M.z0 + 1, M.z1 - 1]) for (let x = M.x0 + 4; x <= M.x1 - 2; x += 3) p.set(x, BASE + 1, z, B.BED);
+  for (let x = 168; x <= 180; x++) { p.set(x, BASE + 1, 108, B.TABLE); if (x % 2) { p.set(x, BASE + 1, 107, B.CHAIR); p.set(x, BASE + 1, 109, B.CHAIR); } }
+  p.set(185, BASE + 1, 104, B.DESK); p.set(185, BASE + 1, 105, B.CHAIR); p.set(187, BASE + 1, 104, B.SHELF);
+  for (let z = M.z0 + 3; z <= M.z1; z += 6) for (const x of [170, 181]) p.set(x, M.top, z, B.LANTERN);
+}
+// one of the doors to the guild members' rooms, or the master's, at this block? (game/tomb.js: they stay shut)
+export const memberDoorAt = (x, z) => x === GALLERY.x0 - 1 && (MEMBER_DOORS.includes(z) ? 'member' : Math.abs(z - MASTER_DOOR) <= 1 ? 'master' : null);
 
 function paintHall(p) {
   const { x0, z0, x1, z1, top } = HALL;
@@ -383,6 +530,9 @@ export function tombMapImage() {
       if (PILLARS.some((q) => q.x === x && q.z === z)) c = [212, 168, 42];
       if (BANNERS.some((b) => b.x === x && b.z === z)) c = [120, 60, 150];
       if (Math.abs(x - 96) <= 1 && z === 13) c = [154, 106, 216];
+      if (inBox(GALLERY, x, z) || inBox(STATION, x, z)) c = x >= GALLERY.x0 + 2 && x <= GALLERY.x1 - 2 && z >= GALLERY.z0 ? [140, 34, 44] : [214, 210, 204];
+      for (const r of Object.values(ROOMS)) if (inBox(r, x, z)) c = r === ROOMS.bar ? [110, 80, 56] : [204, 200, 194];
+      if (inBox(POOL, x, z)) c = [70, 150, 190];
     }
     const i = (z * N + x) * 4;
     img[i] = c[0]; img[i + 1] = c[1]; img[i + 2] = c[2]; img[i + 3] = 255;

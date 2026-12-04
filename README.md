@@ -877,8 +877,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - race, level, where they are, their duty, who made them, and what they carry;
   - anything the sources I could check do not establish says "not established" rather than a guess. That
     includes every job and racial class build.
-- **No official designs.** The game does not recreate the official character designs. The plan for the rest of
-  Nazarick and the timeline, and what is done so far, is in `EXPANSION.md`.
+- **No official designs.** The game does not recreate the official character designs. New figures are this game's
+  own, built from what the story establishes about each person, and none is a stand-in for another. The plan for
+  the rest of Nazarick and the timeline, and what is done so far, is in `EXPANSION.md`.
 - **Everyone in Nazarick the story names is in the game**, 34 entries in all:
   - **the Floor Guardians and the Overseer:** Albedo, Shalltear, Gargantua, Cocytus, Aura, Mare, Demiurge, Victim,
     Sebas and Pandora's Actor;
@@ -888,7 +889,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Area Guardians and others:** Nigredo, Rubedo, Neuronist, Kyouhukou, Eclair, Pulcinella and Gashokukochuuou;
   - **beasts and servants:** Fenrir, Quadracile, the Evil Lords, Hanzo and the Eight Edge Assassins, and the
     Vampire Brides.
-- **How you meet them.** There are no new figures for them; you meet them in what they say and do.
+- **How you meet them.** The Ninth Floor's people are there in person, at their duties (see *The Ninth Floor, as a
+  guest*). Those on floors not yet built have no figures yet; you meet them in what they say and do.
   - Lupusregina in Carne Village tells you about them once you serve or supply the Tomb. She tells you about
     more of them as the Tomb ranks you higher; Rubedo and Aureole Omega only once you are an Honoured Servant.
   - Anyone you speak to inside the Tomb, and every Guardian at the audience, counts as met, whatever your stance.
@@ -1122,6 +1124,77 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     as before.
   - You cannot save inside the Tomb (the last save is from before you went in), your companions do not come in
     with you, and the only field magic that works is light.
+- **The Ninth Floor, as a guest.** Ask Lupusregina in Carne Village "Could I see inside the Tomb?" and she opens a
+  Gate for you, if all of these hold:
+  - you serve the Tomb as an Agent or higher, or wear a Ring of Ainz Ooal Gown;
+  - it is between 8 in the morning and 8 at night;
+  - you have not been in already today, and are not barred (below).
+
+  You come out at the Pleiades' station at the north end of the floor. Walk back into the Gate to leave, and you
+  come out where you stood.
+  - **What is built:**
+    - the Pleiades' station;
+    - the long gallery of the guild members' rooms, with 24 of the 41 doors. A door is lit once its member has
+      come home to the Tomb (see *The guild's members on the road*);
+    - the door to Ainz's own room at the gallery's end;
+    - the dining hall, the kitchen, the bar, the spa, and the maids' hall with its beds and Pestonya's desk.
+  - **Who lives there:** 14 people, each a figure of their own:
+    - Sebas Tian;
+    - four of the Pleiades: Yuri Alpha, CZ2128 Delta, Solution Epsilon and Entoma Vasilissa Zeta;
+    - Pestonya, the Head Chef and the Sous Chef;
+    - four General Maids by name: Cixous, Foire, Increa and Lumière;
+    - Tuare;
+    - Eclair, carried in the arms of a manservant.
+  - **Each keeps a day of their own**, hour by hour, and walks from one duty to the next:
+    - the Pleiades take turns on watch at the station from 8 to 8;
+    - Pestonya keeps her desk and walks the floor;
+    - the Head Chef cooks;
+    - the Sous Chef helps in the kitchen in the morning and keeps the bar later in the day;
+    - the maids clean the gallery and the spa, set the dining hall, and sleep in their beds in the maids' hall;
+    - Eclair goes about inspecting.
+  - **They meet**, and each walks there from wherever they were:
+    - the morning briefing at the station (6 to 7);
+    - the maids' rota with Pestonya and Sebas (7 to 8);
+    - Sebas going over the meals with the Head Chef (12 to 13);
+    - lunch and supper together in the dining hall (12 to 13 and 19 to 20);
+    - from day 59, Tuare's lessons with Yuri (14 to 15).
+  - **They notice each other.** When two pass in the halls, the lower in rank bows to the higher. Eclair tells
+    maids at work that they missed a spot.
+  - **The maid of the day.** Each day one of the four named maids keeps Ainz's door from 8 to 8, in turn, and
+    she will not let you in.
+    - Wearing the ring, you get a polite refusal instead.
+    - Push past her, and you are thrown out of the Tomb, lose 15 favour, and are barred for a week.
+  - **Speak to anyone.** Each has their own lines: the first time, after that, if you wear the ring, and for some,
+    if you are human.
+    - They tell you what they are doing and what the rest of their day holds.
+    - They give their record: what the story establishes about them, and what it does not.
+    - A servant of the Tomb gains 2 favour the first time they speak to each of them.
+    - Pestonya, the Head Chef and the Sous Chef grant their favours in person (see *The Tomb's people*).
+    - The Sous Chef sells a drink at the bar for 20 copper, which fills your party's SP.
+    - Sebas shows you round six places on the floor when he is free.
+    - Tuare tells you how she came here.
+  - **A bench** at the station lets you wait an hour at a time and watch the floor change.
+  - **At 10 at night** the floor closes to guests and you are shown out.
+  - **How closely they are run:**
+    - within 48 blocks of you, people walk every step, around the furniture;
+    - further away they arrive at once;
+    - while you are not on the floor, where each one is comes from their schedule. Lupusregina's page on each of
+      them says where they are right now.
+  - **Away by this game's timeline:** Sebas and Solution are in the Royal Capital from day 10 to day 58, Entoma is
+    there on day 58, the night of the riot, and Tuare is on the floor from day 59.
+  - **What is this game's own:**
+    - **The figures.** They are not the official artwork. Each is built from what the story establishes about the
+      person (race, sex, features, role, what they carry). Their clothes are in a household livery made up for this
+      game: plum, gold, ivory and ink.
+    - **What the story does not establish, and the figure does not guess:**
+      - Pestonya's race (her dog's head is from the story);
+      - the Head Chef's race, sex and look, so the Head Chef is drawn in a white hood that hides the face;
+      - the Sous Chef's sex (the Sous Chef being a myconid is from the story);
+      - Eclair's race (that he is a penguin is from the story).
+    - **The floor's life:** the rooms' layout, the schedules, the meetings, the bows, the bench, the closing hour,
+      the guest visits, the drink, the tour and every line.
+    - **The maid of the day:** the story has 41 General Maids, but only these four take the door here, in turn.
+    - **The away dates** follow this game's timeline, not exact dates from the story.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
   - after being warned off and coming back an hour or more later, unless you have been sent for;
   - after refusing Ainz in the throne room, or being dropped from his service;
@@ -1341,11 +1414,16 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.
-- **Nazarick:** only four parts of the Tomb are built: the Ice Prison and the Glacier on the Fifth Floor, the
-  Underground Lake on the Fourth, and the Hall of Statues and the Throne Room on the Tenth. You only go in when it
-  brings you (summoned, or taken by its watch), and only along the way it takes you (the lake is the one side trip,
-  while you are being led across the Glacier); you cannot walk in by its front door, explore the other floors or
-  fight inside. The Guardians stand in place and have a few lines each, not conversations. Victim's death, which
+- **Nazarick:** only five parts of the Tomb are built:
+  - the Ninth Floor, which you can visit as a guest;
+  - the Ice Prison and the Glacier on the Fifth Floor;
+  - the Underground Lake on the Fourth;
+  - the Hall of Statues and the Throne Room on the Tenth.
+
+  Otherwise you only go in when it brings you (summoned, or taken by its watch), and only along the way it takes
+  you (the lake is the one side trip, while you are being led across the Glacier). You cannot walk in by its front
+  door, explore the other floors or fight inside.
+  - On the Ninth Floor only 4 of the 41 General Maids are there, and only 24 of the 41 doors are built. The Guardians stand in place and have a few lines each, not conversations. Victim's death, which
   binds everything round it, is not in the game; nor can you walk into the Treasury that Pandora's Actor keeps (its
   pieces come to you as gifts, see *The story's equipment*). The canon timeline
   (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
@@ -1390,14 +1468,15 @@ index.html, css/game.css
 js/main.js               entry point
 js/world/                terrain generation, structures, chunked voxel storage, meshing, small-voxel props,
                          the city of Arwintar (arwintar.js), the Royal Capital (reestize.js), the walkable-city
-                         registry (cities.js), the map of your land (estate.js)
+                         registry (cities.js), the map of your land (estate.js), the Tomb's floors (tomb.js)
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
                          people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
-                         blocky models and how everyone moves and holds things (models.js), effects
+                         blocky models and how everyone moves and holds things (models.js), Eclair (penguin.js),
+                         effects
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view, the notice meter (noticeview.js), save files
-                         (saveio.js)
+                         (saveio.js), inside the Tomb (tomb.js), the Ninth Floor's life (ninth.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
@@ -1409,7 +1488,9 @@ js/sim/                  time and weather, the canon timeline director, NPC sche
                          how fast someone notices you (senses.js), what people say to you (talk.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
                          the appearance designer's options (looks.js), named gear (gear.js), where gear is found
-                         (treasure.js), personality traits (personality.js)
+                         (treasure.js), personality traits (personality.js), the Tomb's people
+                         (nazarick_folk.js, their records in canon_db.js), the Ninth Floor's people and days
+                         (ninth_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
 tests/                   headless tests (node --test)
 ```

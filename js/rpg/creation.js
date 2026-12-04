@@ -10,6 +10,7 @@ import { RACES } from '../data/races.js';
 import { CLASSES, BASE_CLASSES } from '../data/classes.js';
 import * as CH from './character.js';
 import { PLACES } from '../world/geo.js';
+import * as PER from '../data/personality.js';
 
 // ------------------------------------------------------------------ what made NPCs can do
 // party: travels and fights with you. base: lives and works at your property. away: works out in the world.
@@ -296,6 +297,9 @@ export function makeChar(S, id, o, q, uid) {
   if (m.monster) c.monster = m.monster;
   if (m.beast) c.beast = true;
   c.made = { method: id, type: o.type, upkeep: q.upkeep || 0, mpReserve: q.mpReserve || 0 };
+  c.traits = PER.cleanTraits(o.traits);
+  c.personality = (o.personality || '').slice(0, 300);
+  if (o.bio) c.bio = o.bio.slice(0, 300);
   return c;
 }
 
@@ -334,7 +338,7 @@ export function dailyWork(S, ctx) {
   const put = (id, n) => { const k = chestAdd(S, id, n); if (k) got[id] = (got[id] || 0) + k; };
   for (const w of workers) {
     const lv = CH.totalLevel(w.c), job = w.m.job;
-    const out = (n) => Math.max(1, Math.round(n * (1 + lv * 0.08) * (cook && job !== 'cook' && NPC_TYPES[job].where === 'base' ? 1.2 : 1) * (NPC_TYPES[job].where === 'base' ? ctx.workMul || 1 : 1)));
+    const out = (n) => Math.max(1, Math.round(n * (1 + lv * 0.08) * (cook && job !== 'cook' && NPC_TYPES[job].where === 'base' ? 1.2 : 1) * (NPC_TYPES[job].where === 'base' ? ctx.workMul || 1 : 1) * PER.workMul(w.c)));
     if (NPC_TYPES[job]?.where === 'base' && !S.house) continue; // homeless workers do nothing
     if (job === 'merchant' && w.m.shop) continue; // minding one of your shops instead (see careers.js)
     switch (job) {

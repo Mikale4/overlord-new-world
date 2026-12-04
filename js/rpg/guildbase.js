@@ -1,6 +1,7 @@
 // Building up your guild's base: rooms you pay to build and pay to keep running.
 // Pure rules on the save state S. The upgrades feed into the jobs your people already do (rpg/creation.js).
 import * as CH from './character.js';
+import * as PER from '../data/personality.js';
 
 export const UPGRADES = {
   barracks: { name: 'Barracks', cost: 1500, upkeep: 5, lvl: 10, desc: 'Bunks and a mess for the guild: one more companion can travel with you.' },
@@ -55,9 +56,9 @@ export function guildDaily(S, day) {
   if (g.unpaid) log.push('The guild\'s rooms are staffed again.');
   g.unpaid = false;
   const idle = idleAtBase(S);
-  if (built(S, 'yard')) for (const c of idle) { const r = CH.gainXP(c, 15 + 6 * CH.totalLevel(c)); if (r.levels) log.push(`${c.name} has trained hard enough to reach a new level.`); }
+  if (built(S, 'yard')) for (const c of idle) { const r = CH.gainXP(c, (15 + 6 * CH.totalLevel(c)) * PER.workMul(c)); if (r.levels) log.push(`${c.name} has trained hard enough to reach a new level.`); }
   if (built(S, 'office') && idle.length) {
-    const earned = idle.reduce((a, c) => a + 3 * CH.totalLevel(c), 0);
+    const earned = idle.reduce((a, c) => a + Math.round(3 * CH.totalLevel(c) * PER.workMul(c)), 0);
     S.coin += earned; g.contracts = (g.contracts || 0) + earned;
     S.factions.guild = Math.min(100, (S.factions.guild || 0) + 0.1 * idle.length);
     if (day % 7 === 0) log.push(`The guild's contracts brought in ${g.contracts}c this week.`), (g.contracts = 0);

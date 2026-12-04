@@ -8,6 +8,7 @@ import { TRAITS } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS } from '../data/items.js';
 import { clamp, uid } from '../core/math.js';
+import * as PER from '../data/personality.js';
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -118,6 +119,7 @@ export function knownAbilities(c) {
   }
   for (const id of c.learned || []) set.add(raceSwap(c, id));
   for (const id of raceFeatures(c)) set.add(id);
+  for (const t of c.traits || []) if (ABILITIES['pt_' + t]) set.add('pt_' + t); // personality (data/personality.js)
   for (const id of formed) set.delete(id); // a racial ability in your calling's form replaces the plain one
   return [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
 }
@@ -341,7 +343,7 @@ export function clampVitals(c) { const d = derived(c); c.hp = Math.min(c.hp, d.m
 // Experience and levels
 export function gainXP(c, n) {
   const race = RACES[c.race];
-  n = Math.round(n * (race?.xpMult || 1));
+  n = Math.round(n * (race?.xpMult || 1) * PER.xpMul(c));
   c.xp += n;
   let gained = 0;
   while (totalLevel(c) + c.pendingLevels < MAX_LEVEL && c.xp >= xpToNext(totalLevel(c) + c.pendingLevels)) {

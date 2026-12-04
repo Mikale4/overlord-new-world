@@ -295,16 +295,31 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   when one has, they and the guards near them confront you. A guard who sees the crime, or catches your hand in
   their own pocket, knows you at once. Any other guard who hears the cry turns to look and is already half way to
   noticing you. If you run or talk your way out, they leave you alone for a while.
-- Hire mercenaries for a daily wage, befriend NPCs into companions (they can leave if your karma offends them).
+- Hire mercenaries for a daily wage, befriend NPCs into companions (a good-hearted one leaves if your karma falls
+  below −300).
 - Heteromorphic races are feared or attacked in human towns until you hide your face — or until E-Rantel becomes
   the Sorcerer Kingdom, after which they are tolerated.
 - Found your own guild (needs level 10, a property, Iron rank or 5 quest deeds, 200c), then create custom guild NPCs
-  Nazarick-style from a level budget that grows with your level: race, class, level, karma, personality, backstory.
+  Nazarick-style from a level budget that grows with your level: race, class, level, karma, looks, personality,
+  setting, backstory.
 - **Making NPCs of your own:** every race and class has its own costly way to make followers (necromancers raise the
   dead, vampires make thralls, dwarves and automatons build golems, mages grow homunculi, rangers and druids tame
   beasts, summoners bind demons, clerics bind angels, insectoids lay broods, veterans train apprentices…). Followers
   are not only fighters: guards, labourers, farmers, hunters, smiths, alchemists, cooks, healers, researchers,
   merchants, couriers, scouts, spies, mounts and familiars each do a real job that shows up in your stores, coin or news.
+- **Designing them:** when you commission someone (Followers → Commission…), you choose their looks the way you chose
+  your own at the start (skin, hair colour, hair style, clothes, beard) on a live 3D figure you can turn. Golems, beasts,
+  the risen dead and the like keep their kind's own body. You also give them up to two **personality** traits, and a
+  *setting* in your own words (shown on their sheet and when you talk to them; it changes nothing by itself). Each trait
+  does something: *In love with you* (never leaves; a guild member's affection and trust stay at 90 and 80 or more,
+  and they can be courted and married, nearly always willingly; +5% HP), *Loyal to a fault* (never leaves over your
+  deeds; +2 Defence), *Righteous* (leaves your party if your karma falls below −100; +15% weapon damage against undead
+  and demons), *Cruel* (leaves if your karma rises above 300; heals 8% with each kill, +1 damage), *Fearless* (cannot
+  be frightened; +5% damage), *Cautious* (+3 Defence, +4 Evasion, −5% damage), *Diligent* (25% more from their job,
+  the training yard and guild contracts) and *Studious* (20% more experience). The battle ones show among their
+  passives. Later, **Looks & personality** on their Followers card rewrites any of it, name included, as Ainz rewrote
+  Albedo's settings, as long as they are with you or you are at the home they live in; their figure in the world
+  changes with them.
 - **Companions** follow, wait where you leave them or go home on your order; romance (courting, lovers, engagement,
   marriage) with NPCs and companions who like you enough.
 - **Tactical combat:** turn-based squad battles on a grid cut from the real terrain under you (height, water, line of

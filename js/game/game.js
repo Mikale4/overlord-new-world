@@ -49,6 +49,7 @@ import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
 import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
+import * as PER from '../data/personality.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -655,11 +656,13 @@ export class Game {
       sp.aff = Math.min(100, sp.aff + (S.lastHomeDay >= day - 3 ? 1 : -2));
       if (sp.aff < 40 && !sp.warned) { sp.warned = true; this.journal(`${sp.name} misses you. Come home more often.`); }
     }
-    // companions react to your karma
+    // companions react to your karma, each by their own lights (data/personality.js)
     for (const id of [...S.party]) {
-      const c = S.companions[id];
-      if (c && c.karma > 150 && S.player.karma < -300) { this.journal(`${c.name} refuses to travel with someone like you any longer, and leaves.`); this.dismiss(id, true); }
+      const c = S.companions[id], why = c && PER.leavesOver(c, S.player.karma);
+      if (why) { this.journal(why); this.dismiss(id, true); if (S.made?.[id]?.job === 'fighter') S.made[id].job = null; }
     }
+    // a guild member in love with you stays that way
+    for (const id of Object.keys(S.companions)) this.personaFloor(id);
     this.autosave('day');
   }
 
@@ -2318,6 +2321,7 @@ export class Game {
       S.made[id].types = Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar');
       S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', place: PROPERTIES_PLACE[S.guild.base] || 'erantel', home: S.guild.base, bed: 0, alive: true, aff: 80, trust: 80, fear: 0, met: true, mem: [{ day: dayOf(S.t), text: 'Was created by you' }], gold: 0, karma: c.karma, lvl: o.lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, bio: o.bio || '', personality: o.personality || '' };
     }
+    this.personaFloor(id);
     const T = CR.NPC_TYPES[o.type];
     this.journal(`${M.name}: ${c.name} (${CR.NPC_TYPES[o.type].name}, level ${o.lvl})${q.days ? ` will be ready in ${q.days} days` : ' is ready'}.`, true);
     if (!q.days && o.type === 'fighter') { if (S.party.length < this.maxParty()) S.party.push(id); else S.made[id].job = null; }
@@ -2674,6 +2678,32 @@ export class Game {
     this.sfx('cast');
     this.journal(`${who === S.player ? 'You' : who.name} read the Codex of Unmaking: ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again.`, true);
     if (who === S.player) this.refreshPlayerModel();
+    return null;
+  }
+  // A guild member written to love you: affection and trust held at 90 and 80 or more (data/personality.js).
+  personaFloor(id) {
+    const S = this.S, c = S.companions[id], n = S.npcs[id];
+    if (n && PER.hasTrait(c, 'devoted')) { n.aff = Math.max(n.aff, 90); n.trust = Math.max(n.trust, 80); }
+  }
+  // Rewrite someone you made: name, looks (people only), personality traits, setting and backstory. They must be
+  // here (canReachFollower). Their figure in the world changes with them.
+  rewriteMade(id, o) {
+    const S = this.S, c = S.companions[id];
+    if (!c || !(S.made?.[id] || S.guild?.members?.includes(id))) return 'You did not make them.';
+    if (!this.canReachFollower(c)) return `${c.name} is not with you.`;
+    const name = (o.name || '').trim().slice(0, 30);
+    if (!name) return 'They need a name.';
+    const was = c.name;
+    c.name = name;
+    if (!c.form && !c.monster) { c.sex = o.sex === 'm' ? 'm' : 'f'; c.look = { ...c.look, ...(o.look || {}), sex: c.sex }; if (c.sex === 'f') delete c.look.beard; }
+    c.traits = PER.cleanTraits(o.traits);
+    c.personality = (o.personality || '').slice(0, 300);
+    c.bio = (o.bio || '').slice(0, 300);
+    const n = S.npcs[id];
+    if (n) { n.name = c.name; n.sex = c.sex; n.look = { ...c.look, seed: id }; n.personality = c.personality; n.bio = c.bio; }
+    this.personaFloor(id);
+    this.entities.rebuildModels?.();
+    this.journal(`You rewrote ${was}${was !== c.name ? `, now ${c.name}` : ''}: ${(c.traits.map((t) => PER.PERSONA[t].name).join(' and ') || 'no particular nature').toLowerCase()}.`);
     return null;
   }
   // Is this follower here to be spoken to? You, your party, or someone who lives where you are standing.

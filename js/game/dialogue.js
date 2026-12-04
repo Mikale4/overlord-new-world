@@ -18,6 +18,7 @@ import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
 import * as RV from '../rpg/rivals.js';
 import { hoursAt } from '../ui/minimap.js';
+import * as PER from '../data/personality.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -696,7 +697,7 @@ function companion(g, id) {
   const n = S.npcs[id];
   return {
     who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`,
-    text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 ? `\n\n${c.name} has been looking at you differently lately.` : ''}`,
+    text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
     opts: [
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
         : [{ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `"I'll be right here." ${c.name} will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } },
@@ -755,7 +756,7 @@ function darkAltar(g) {
 export const ROMANCE_STAGE = { 1: 'Courting', 2: 'Lovers', 3: 'Engaged to be married', 4: 'Married' };
 const NO_ROMANCE = new Set(['child', 'undead_guard', 'hero']);
 export function canRomance(g, n) {
-  return n && n.alive && !NO_ROMANCE.has(n.role) && !n.guildNPC && n.id !== 'player';
+  return n && n.alive && !NO_ROMANCE.has(n.role) && (!n.guildNPC || PER.hasTrait(g.S.companions[n.id], 'devoted')) && n.id !== 'player';
 }
 function partnerOf(g, except) { return Object.values(g.S.npcs).find((x) => x.romance >= 2 && x.alive && x.id !== except); }
 function heartChance(g, n, base) {
@@ -765,6 +766,7 @@ function heartChance(g, n, base) {
   if (gap > 300) p -= 0.2; // a saint and a monster rarely fall in love
   if (g.acceptance() === 'hostile' && g.exposed() > 0.3 && n.race !== pc(g).race) p -= 0.25;
   if (g.acceptance() === 'shunned' && g.exposed() > 0.3 && (n.race || 'human') === 'human') p -= 0.1;
+  if (PER.hasTrait(S.companions[n.id], 'devoted')) p = 0.95; // written to love you
   return clamp(p, 0.03, 0.95);
 }
 function romanceOpts(g, n, ent, where) {

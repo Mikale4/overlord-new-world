@@ -19,7 +19,9 @@ import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js'
 import { fmtDate, fmtClock, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
 import { startingKit, RACE_KITS } from '../data/kits.js';
-import { lookForChar } from '../game/entities.js';
+import { lookForChar, modelForChar } from '../game/entities.js';
+import { Portrait } from '../render/portrait.js';
+import * as PER from '../data/personality.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
@@ -201,9 +203,49 @@ export class UI {
     this.setScreen(sc);
     this.renderCreate();
   }
-  randomLook() {
-    const st = this.cs, L = RACE_LOOK[st.race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
-    st.look = { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), pants: r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), beard: st.sex === 'm' && st.race === 'dwarf' ? true : undefined };
+  randomLook() { const st = this.cs; st.look = this.lookFor(st.race, st.sex); }
+  // A random look for a race (skin and hair from the race's own range), for you or anyone you make.
+  lookFor(race, sex) {
+    const L = RACE_LOOK[race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
+    return { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), pants: r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), beard: sex === 'm' && race === 'dwarf' ? true : undefined };
+  }
+  // The appearance rows of character creation (skin, hair, hair style, clothes, beard), for any look; bindLook wires them.
+  lookRows(race, sex, look) {
+    const L = RACE_LOOK[race] || RACE_LOOK.human;
+    return `<div class="lookrow"><span>Skin</span>${L.skins.map((c) => `<button class="sw ${look.skin === c ? 'on' : ''}" style="background:${hex(c)}" data-skin="${c}"></button>`).join('')}</div>
+      ${L.noHair ? '' : `<div class="lookrow"><span>Hair</span>${[...new Set([...(L.hairs || []), 0x1a1a1a, 0x8a6a3a, 0xe8d8a0, 0x9a3a1a])].map((c) => `<button class="sw ${look.hair === c ? 'on' : ''}" style="background:${hex(c)}" data-hair="${c}"></button>`).join('')}</div>
+      <div class="lookrow"><span>Style</span>${[0, 1, 2, 3].map((s) => `<button class="sbtn ${look.hairStyle === s ? 'on' : ''}" data-hs="${s}">${HAIR_STYLES[sex === 'f' ? 'f' : 'm'][s].replace(/^./, (c) => c.toUpperCase())}</button>`).join('')}</div>`}
+      <div class="lookrow"><span>Clothes</span>${SHIRTS.map((c) => `<button class="sw ${look.shirt === c ? 'on' : ''}" style="background:${hex(c)}" data-shirt="${c}"></button>`).join('')}</div>
+      ${sex === 'm' && !L.noHair ? `<div class="lookrow"><span>Beard</span><button class="sbtn ${look.beard ? 'on' : ''}" data-beard="1">${look.beard ? 'Yes' : 'No'}</button></div>` : ''}`;
+  }
+  bindLook(root, look, re, rand) {
+    this.bind(root, '[data-skin]', (d) => { look.skin = +d.skin; re(); });
+    this.bind(root, '[data-hair]', (d) => { look.hair = +d.hair; re(); });
+    this.bind(root, '[data-hs]', (d) => { look.hairStyle = +d.hs; re(); });
+    this.bind(root, '[data-shirt]', (d) => { look.shirt = +d.shirt; re(); });
+    this.bind(root, '[data-beard]', () => { look.beard = !look.beard || undefined; re(); });
+    if (rand) this.bind(root, '[data-rand]', () => { rand(); re(); });
+  }
+  // A live, turnable 3D figure of a character (render/portrait.js), kept between redraws of the same screen.
+  mountPortrait(host, ch) {
+    if (!host) return;
+    if (!this.pv?.alive) {
+      const cv = document.createElement('canvas'); cv.className = 'portrait';
+      try { this.pv = new Portrait(cv); } catch { this.pv = null; host.innerHTML = '<p class="muted">(No 3D view on this device.)</p>'; return; }
+    }
+    host.appendChild(this.pv.canvas);
+    try { this.pv.show(modelForChar(ch)); } catch (e) { console.warn('portrait', e); }
+  }
+  // The personality of someone you make (data/personality.js): up to two traits, each with real effects, and their
+  // setting in your own words. bindPersona wires it.
+  personaHTML(st) {
+    return `<h4>Personality <small>choose up to ${PER.MAX_TRAITS}</small></h4>
+      <div class="ptraits">${PER.PERSONA_ORDER.map((t) => `<button class="ptrait ${st.traits.includes(t) ? 'on' : ''}" data-pt="${t}"><b>${esc(PER.PERSONA[t].name)}</b><small>${esc(PER.PERSONA[t].desc)}</small></button>`).join('')}</div>
+      <label class="full pset">Setting <small>their nature in your words, shown on their sheet and when you talk to them</small><textarea id="pset" maxlength="300" placeholder="e.g. Proud and cold to strangers. Would burn a city down for you.">${esc(st.personality || '')}</textarea></label>`;
+  }
+  bindPersona(root, st, re) {
+    this.bind(root, '[data-pt]', (d) => { const i = st.traits.indexOf(d.pt); if (i >= 0) st.traits.splice(i, 1); else { if (st.traits.length >= PER.MAX_TRAITS) st.traits.shift(); st.traits.push(d.pt); } re(); });
+    const t = $('#pset', root); if (t) t.addEventListener('input', () => { st.personality = t.value; });
   }
   // The equipment a race + class combination starts with, for the creation screens.
   kitHTML(race, cls) {
@@ -260,11 +302,7 @@ export class UI {
       <table class="attrs">${CH.ATTRS.map((a) => { const m = race.attr[a] || 0; const v = st.attrs[a] + m; return `<tr><td>${CH.ATTR_NAMES[a]}</td><td><button class="sbtn" data-dec="${a}">−</button></td><td class="num">${st.attrs[a]}${m ? `<small>${m > 0 ? '+' : ''}${m}</small>` : ''} = <b>${v}</b></td><td><button class="sbtn" data-inc="${a}">+</button></td><td class="muted">mod ${CH.mod(v) >= 0 ? '+' : ''}${CH.mod(v)}</td></tr>`; }).join('')}</table>
       <p class="muted">Strength: melee damage. Dexterity: accuracy, evasion, speed (and a monk's Unarmoured Discipline). Constitution: HP, stamina, some defence. Intelligence: arcane magic. Wisdom: divine and nature magic, MP. Charisma: prices, persuasion.</p>`;
     if (st.step === 4) body = `
-      <div class="lookrow"><span>Skin</span>${L.skins.map((c) => `<button class="sw ${st.look.skin === c ? 'on' : ''}" style="background:${hex(c)}" data-skin="${c}"></button>`).join('')}</div>
-      ${L.noHair ? '' : `<div class="lookrow"><span>Hair</span>${[...new Set([...(L.hairs || []), 0x1a1a1a, 0x8a6a3a, 0xe8d8a0, 0x9a3a1a])].map((c) => `<button class="sw ${st.look.hair === c ? 'on' : ''}" style="background:${hex(c)}" data-hair="${c}"></button>`).join('')}</div>
-      <div class="lookrow"><span>Style</span>${[0, 1, 2, 3].map((s) => `<button class="sbtn ${st.look.hairStyle === s ? 'on' : ''}" data-hs="${s}">${HAIR_STYLES[st.sex === 'f' ? 'f' : 'm'][s].replace(/^./, (c) => c.toUpperCase())}</button>`).join('')}</div>`}
-      <div class="lookrow"><span>Clothes</span>${SHIRTS.map((c) => `<button class="sw ${st.look.shirt === c ? 'on' : ''}" style="background:${hex(c)}" data-shirt="${c}"></button>`).join('')}</div>
-      ${st.sex === 'm' && !L.noHair ? `<div class="lookrow"><span>Beard</span><button class="sbtn ${st.look.beard ? 'on' : ''}" data-beard="1">${st.look.beard ? 'Yes' : 'No'}</button></div>` : ''}
+      ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
     if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
     sc.innerHTML = `<div class="create-panel">
@@ -282,12 +320,7 @@ export class UI {
     this.bind(sc, '[data-skill]', (d) => this.skillPop(d.skill));
     this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
     this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > 8) { st.attrs[d.dec]--; re(); } });
-    this.bind(sc, '[data-skin]', (d) => { st.look.skin = +d.skin; re(); });
-    this.bind(sc, '[data-hair]', (d) => { st.look.hair = +d.hair; re(); });
-    this.bind(sc, '[data-hs]', (d) => { st.look.hairStyle = +d.hs; re(); });
-    this.bind(sc, '[data-shirt]', (d) => { st.look.shirt = +d.shirt; re(); });
-    this.bind(sc, '[data-beard]', () => { st.look.beard = !st.look.beard || undefined; re(); });
-    this.bind(sc, '[data-rand]', () => { this.randomLook(); re(); });
+    this.bindLook(sc, st.look, re, () => this.randomLook());
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
     this.bind(sc, '[data-back]', () => { if (st.step) { st.step--; re(); } else { this.g.clearPreview(); this.showTitle(); } });
     this.bind(sc, '[data-next]', () => { st.step++; re(); });
@@ -590,7 +623,8 @@ export class UI {
   selector(body, all = false) {
     const S = this.g.S;
     const ids = ['player', ...S.party];
-    if (all) for (const id of Object.keys(S.companions)) if (!ids.includes(id) && (S.made?.[id] || S.guild?.members?.includes(id)) && S.npcs[id]?.alive !== false) ids.push(id);
+    const follower = (id) => !ids.includes(id) && S.companions[id] && (S.made?.[id] || S.guild?.members?.includes(id)) && S.npcs[id]?.alive !== false;
+    if (all) { for (const id of Object.keys(S.companions)) if (follower(id)) ids.push(id); } else if (follower(this.sel)) ids.push(this.sel); // (a follower's Equipment button)
     if (!ids.includes(this.sel)) this.sel = 'player';
     if (ids.length < 2) { this.sel = 'player'; return; }
     const r = el('div', 'row selrow', ids.map((id) => { const c = id === 'player' ? S.player : S.companions[id]; return `<button class="btn ${this.sel === id ? 'on' : ''} ${id === 'player' || S.party.includes(id) ? '' : 'away'}" data-sel="${id}">${esc(c.name)}${c.pendingLevels ? ' ★' : ''}</button>`; }).join(''));
@@ -676,6 +710,7 @@ export class UI {
       <h3>Classes</h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
       ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
       <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>
+      ${c.traits?.length || c.personality ? `<h3>Personality</h3>${(c.traits || []).map((t) => `<p><b>${esc(PER.PERSONA[t]?.name || t)}.</b> ${esc(PER.PERSONA[t]?.desc || '')}</p>`).join('')}${c.personality ? `<p class="muted">${esc(c.personality)}</p>` : ''}` : ''}
       <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
       <h3>Crafts &amp; skills</h3><p>${Object.entries(CH.SKILLS).map(([k, n]) => `${n} ${Math.floor(c.skills[k] || 0)}`).join(' · ')}</p>
       ${c.bio ? `<p class="muted">${esc(c.bio)}</p>` : ''}`;
@@ -1339,6 +1374,7 @@ export class UI {
     const g = this.g, S = g.S;
     S.made ||= {};
     if (this.mk) { this.makeForm(body); return; }
+    if (this.editMade) { this.editForm(body); return; }
     const cap = CR.capacity(S), w = g.creationWhere();
     const mine = Object.entries(S.made).filter(([id, m]) => !m.gone && S.companions[id]);
     const jobName = (j) => (j ? CR.NPC_TYPES[j].name : 'Waiting at home');
@@ -1351,7 +1387,9 @@ export class UI {
         ${m.pending ? '' : `<div class="row"><label class="inline">Job <select data-job="${id}"><option value="">Wait at home</option>${(m.types || []).map((t) => `<option value="${t}" ${m.job === t ? 'selected' : ''}>${esc(CR.NPC_TYPES[t].name)}</option>`).join('')}</select></label>
         ${T?.where === 'with' ? `<button class="btn" data-along="${id}">${m.withYou !== false ? 'Leave at home' : 'Bring along'}</button>` : ''}
         ${!c.beast && !c.form && !c.monster ? `<button class="btn" data-eqm="${id}">Equipment</button>` : ''}
-        <button class="btn danger" data-rel="${id}">Release</button></div>`}</div></div>`;
+        <button class="btn" data-edm="${id}">${c.form || c.monster ? 'Personality' : 'Looks & personality'}</button>
+        <button class="btn danger" data-rel="${id}">Release</button></div>`}
+        ${c.traits?.length || c.personality ? `<div class="muted">${(c.traits || []).map((t) => `<b>${esc(PER.PERSONA[t]?.name || t)}</b>`).join(' · ')}${c.personality ? `${c.traits?.length ? ' — ' : ''}${esc(c.personality)}` : ''}</div>` : ''}</div></div>`;
     }).join('');
     const methods = Object.entries(CR.METHODS).map(([id, M]) => {
       const st = CR.status(S, id, w);
@@ -1369,15 +1407,51 @@ export class UI {
     this.bind(body, '[data-along]', (d) => { const m = S.made[d.along]; m.withYou = m.withYou === false; g.entities.syncCompanions?.(); this.renderTab(); });
     this.bind(body, '[data-eqm]', (d) => { this.sel = d.eqm; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bind(body, '[data-rel]', (d) => { if (confirm(`Release ${S.companions[d.rel].name} for good?`)) { g.releaseMade(d.rel); this.renderTab(); } });
+    this.bind(body, '[data-edm]', (d) => { this.editMade = d.edm; this.ed = null; this.renderTab(); });
     this.bind(body, '[data-mk]', (d) => { this.mk = d.mk; this.mkst = null; this.renderTab(); });
+  }
+  // Rewrite someone you made, as Ainz rewrote Albedo's settings: name, looks, personality and setting.
+  // They must be with you, or at home where you are (Game.rewriteMade).
+  editForm(body) {
+    const g = this.g, S = g.S, id = this.editMade, c = S.companions[id];
+    if (!c) { this.editMade = null; return this.renderTab(); }
+    const st = this.ed ||= { name: c.name, sex: c.sex, look: { ...c.look }, traits: [...(c.traits || [])], personality: c.personality || '', bio: c.bio || '' };
+    const human = !c.form && !c.monster, near = g.canReachFollower(c);
+    body.innerHTML = `<div class="row"><button class="btn" data-backed>${icon('back')} Back</button><h3 style="margin:0">${esc(c.name)} <small>${esc(RACES[c.race]?.name || '')} ${esc(CH.buildLabel(c))}</small></h3></div>
+      ${near ? '' : `<p class="warn">${esc(c.name)} is not with you. Take them into your party, or go home to them, to change them.</p>`}
+      <div class="formgrid"><label>Name <input id="edn" maxlength="30" value="${esc(st.name)}"></label>
+        ${human ? `<label>Sex <select id="eds"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>` : ''}</div>
+      <h4>Appearance</h4>
+      <div class="designer"><div class="pv-wrap" data-pv></div><div class="design-rows">${human ? `${this.lookRows(c.race, st.sex, st.look)}<p class="muted">Drag the figure to turn it.</p>` : '<p class="muted">Its body is its own kind\'s.</p>'}</div></div>
+      ${this.personaHTML(st)}
+      <label class="full">Backstory <textarea id="edb" maxlength="300">${esc(st.bio)}</textarea></label>
+      <div class="row"><button class="btn primary" data-saveed ${near ? '' : 'disabled'}>${icon('check')} Rewrite them</button><button class="btn" data-backed>Cancel</button></div>`;
+    const read = () => { st.name = $('#edn', body).value; const sx = $('#eds', body)?.value; if (sx && sx !== st.sex) { st.sex = sx; if (sx === 'f') st.look.beard = undefined; } st.bio = $('#edb', body).value; };
+    const re = () => { read(); this.renderTab(); };
+    $('#eds', body)?.addEventListener('change', re);
+    this.bindLook(body, st.look, re);
+    this.bindPersona(body, st, re);
+    this.mountPortrait($('[data-pv]', body), { ...c, sex: st.sex, look: { ...st.look, sex: st.sex } });
+    this.bind(body, '[data-backed]', () => { this.editMade = null; this.ed = null; this.renderTab(); });
+    this.bind(body, '[data-saveed]', () => {
+      read();
+      const err = g.rewriteMade(id, st);
+      if (err) { this.toast(err); return; }
+      this.toast(`${st.name.trim()} is as you have written them.`);
+      this.editMade = null; this.ed = null; this.renderTab();
+    });
   }
   makeForm(body) {
     const g = this.g, S = g.S, id = this.mk, M = CR.METHODS[id];
     const w = g.creationWhere();
     const opts = CR.status(S, id, w).opts;
-    const st = this.mkst ||= { name: '', sex: 'f', lvl: 1, type: opts.types[0], race: opts.races?.[0], body: opts.bodies?.[0], cls: 'fighter', personality: '', bio: '' };
+    const st = this.mkst ||= { name: '', sex: 'f', lvl: 1, type: opts.types[0], race: opts.races?.[0], body: opts.bodies?.[0], cls: 'fighter', personality: '', bio: '', traits: [] };
     if (!opts.types.includes(st.type)) st.type = opts.types[0];
     st.lvl = Math.max(1, Math.min(st.lvl, opts.maxLevel));
+    // what it will be (race, body), and its looks: chosen as you chose your own, on a figure you can turn
+    const made = (() => { try { return M.make(S, st) || {}; } catch { return {}; } })();
+    const race = made.race || st.race || 'human', human = !made.form && !made.monster;
+    if (!st.look || st.lookRace !== race) { st.look = this.lookFor(race, st.sex); st.lookRace = race; }
     const q = CR.quote(S, id, st, w);
     const have = (it) => S.inv.find((x) => x.id === it)?.n || 0;
     const price = [
@@ -1406,21 +1480,26 @@ export class UI {
         <label>Name <input id="mkn" maxlength="30" value="${esc(st.name)}" placeholder="Name them"></label>
         <label>Sex <select id="mks"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
         <label>Level (1–${opts.maxLevel}) <input id="mkl" type="number" min="1" max="${opts.maxLevel}" value="${st.lvl}"></label>
-        ${id === 'guild' || id === 'apprentice' ? `<label class="full">Personality <input id="mkp" maxlength="80" value="${esc(st.personality)}"></label>` : ''}
       </div>
+      <h4>Appearance</h4>
+      <div class="designer"><div class="pv-wrap" data-pv></div><div class="design-rows">${human ? `${this.lookRows(race, st.sex, st.look)}<div class="row"><button class="btn mini" data-rand>Randomise</button></div><p class="muted">Drag the figure to turn it.</p>` : `<p class="muted">A ${esc((made.form || made.monster || '').replace('_', ' '))} has its own kind's body. You choose what it is like inside.</p>`}</div></div>
+      ${this.personaHTML(st)}
       <div class="price"><h4>Price</h4><ul class="reqs">${price}</ul>${q.notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('')}
       ${q.problems.length ? `<ul class="reqs">${q.problems.map((p) => `<li class="no">${esc(p)}</li>`).join('')}</ul>` : ''}</div>
       <div class="row"><button class="btn primary" data-domk ${q.problems.length ? 'disabled' : ''}>${icon('check')} Create</button></div>`;
-    const read = () => { st.name = $('#mkn', body).value; st.sex = $('#mks', body).value; st.lvl = Math.round(+$('#mkl', body).value || 1); const p = $('#mkp', body); if (p) st.personality = p.value; };
+    const read = () => { st.name = $('#mkn', body).value; const sx = $('#mks', body).value; if (sx !== st.sex) { st.sex = sx; if (sx === 'f') st.look.beard = undefined; } st.lvl = Math.round(+$('#mkl', body).value || 1); };
     $('#mkn', body).addEventListener('input', () => { st.name = $('#mkn', body).value; });
-    for (const sel of ['#mks', '#mkl', '#mkp']) $(sel, body)?.addEventListener('change', () => { read(); this.renderTab(); });
+    for (const sel of ['#mks', '#mkl']) $(sel, body)?.addEventListener('change', () => { read(); this.renderTab(); });
+    const re = () => { read(); this.renderTab(); };
+    this.bindLook(body, st.look, re, () => { st.look = this.lookFor(race, st.sex); });
+    this.bindPersona(body, st, re);
+    this.mountPortrait($('[data-pv]', body), { id: 'pv_made', race, sex: st.sex, look: { ...st.look, ...(made.look || {}), sex: st.sex }, equip: {}, form: made.form || null, monster: made.monster || null });
     $('#mkn', body).addEventListener('change', () => { read(); this.renderTab(); });
     for (const k of ['type', 'body', 'race', 'cls']) this.bind(body, `[data-${k}]`, (d) => { read(); st[k] = d[k]; this.renderTab(); });
     this.bind(body, '[data-backmk]', () => { this.mk = null; this.renderTab(); });
     this.bind(body, '[data-domk]', () => {
       read();
-      const race = st.race || 'human', L = RACE_LOOK[race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
-      const res = g.createNPC(id, { ...st, look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
+      const res = g.createNPC(id, { ...st, look: { ...st.look, sex: st.sex } });
       if (res.err) { this.toast(res.err); this.renderTab(); return; }
       if (res.failed) { this.toast(res.msg, 5000); this.renderTab(); return; }
       this.toast(`${st.name} has joined you.`);
@@ -1439,7 +1518,7 @@ export class UI {
       return;
     }
     const B = g.guildBudget();
-    const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '' };
+    const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '', traits: [] };
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
     body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
       <p>Base: ${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
@@ -1458,18 +1537,20 @@ export class UI {
         <label>Class <select id="gnc">${BASE_CLASSES.map((c) => `<option value="${c}" ${st.cls === c ? 'selected' : ''}>${CLASSES[c].name}</option>`).join('')}</select></label>
         <label>Level <input id="gnl" type="number" min="1" max="${B.maxLevel}" value="${st.lvl}"></label>
         <label>Karma <select id="gnk">${[[-500, 'Extremely evil'], [-200, 'Evil'], [0, 'Neutral'], [200, 'Good'], [500, 'Extremely good']].map(([v, n]) => `<option value="${v}" ${st.karma === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label class="full">Personality <input id="gnp" maxlength="80" value="${esc(st.personality)}" placeholder="e.g. proud, loyal to a fault, hates humans"></label>
         <label class="full">Backstory <textarea id="gnb" maxlength="300">${esc(st.bio)}</textarea></label>
       </div>
+      ${this.personaHTML(st)}
+      <p class="muted">A quick commission gets a random face. To design their looks, use Commission a member above, or change them later from Followers.</p>
       <p>Cost: <b id="gcost">${fmtCoins(g.guildNPCCost(st.lvl))}</b> · You have ${fmtCoins(S.coin)}</p>
       <div class="row"><button class="btn primary" data-mk>Create NPC</button></div>`;
-    const read = () => { st.name = $('#gnn', body).value; st.race = $('#gnr', body).value; st.sex = $('#gns', body).value; st.cls = $('#gnc', body).value; st.lvl = +$('#gnl', body).value || 1; st.karma = +$('#gnk', body).value; st.personality = $('#gnp', body).value; st.bio = $('#gnb', body).value; $('#gcost', body).textContent = fmtCoins(g.guildNPCCost(st.lvl)); };
+    const read = () => { st.name = $('#gnn', body).value; st.race = $('#gnr', body).value; st.sex = $('#gns', body).value; st.cls = $('#gnc', body).value; st.lvl = +$('#gnl', body).value || 1; st.karma = +$('#gnk', body).value; st.personality = $('#pset', body).value; st.bio = $('#gnb', body).value; $('#gcost', body).textContent = fmtCoins(g.guildNPCCost(st.lvl)); };
     body.querySelectorAll('input,select,textarea').forEach((i) => i.addEventListener('change', read));
+    this.bindPersona(body, st, () => { read(); this.renderTab(); });
     this.bind(body, '[data-mk]', () => {
       read();
       const L = RACE_LOOK[st.race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
       const res = g.createNPC('guild', { ...st, type: 'fighter', look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
-      if (res.err) this.toast(res.err); else { const c = S.companions[res.id]; if (c) { c.karma = st.karma; c.personality = st.personality; c.bio = st.bio; } this.gn = null; this.renderTab(); }
+      if (res.err) this.toast(res.err); else { const c = S.companions[res.id]; if (c) { c.karma = st.karma; c.personality = st.personality; c.bio = st.bio; c.traits = PER.cleanTraits(st.traits); } this.gn = null; this.renderTab(); }
     });
     this.bind(body, '[data-room]', (d) => { if (GB.build(S, d.room, S.t)) { g.sfx('levelup'); g.journal(`The guild's ${GB.UPGRADES[d.room].name.toLowerCase()} ${d.room === 'workshop' ? 'are' : 'is'} built.`, true); } else this.toast(GB.buildCheck(S, d.room)[0] || 'Cannot build that.'); this.renderTab(); });
     this.bind(body, '[data-dep]', (d) => { const n = GB.deposit(S, +d.dep); if (n) g.sfx('coin'); else this.toast('The vault is not built or staffed.'); this.renderTab(); });

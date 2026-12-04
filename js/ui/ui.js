@@ -336,7 +336,7 @@ export class UI {
     const quest = S.quests.filter((q) => q.state === 'active').sort((a, b) => due(a) - due(b))[0];
     this.hud.innerHTML = `
       <div class="hud-l">
-        <div class="pname">${esc(CAR.styledName(S))}<small>Level ${CH.totalLevel(c)} ${esc(RACES[c.race].name)} ${esc(CLASSES[topClass]?.name || '')}</small></div>
+        <div class="pname">${esc(CAR.styledName(S))}<small>Level ${CH.totalLevel(c)}${(c.peak || 0) > CH.totalLevel(c) ? ` of ${CH.totalLevel(c) + c.pendingLevels} (choose again)` : ''} ${esc(RACES[c.race].name)} ${esc(CLASSES[topClass]?.name || '')}</small></div>
         <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
         ${d.maxMp ? `<div class="bar mp"><i style="width:${pct(c.mp, d.maxMp)}"></i><span>${Math.round(c.mp)}/${d.maxMp}</span></div>` : ''}
         <div class="bar sp"><i style="width:${pct(c.sp, d.maxSp)}"></i><span>${Math.round(c.sp)}/${d.maxSp}</span></div>
@@ -586,17 +586,20 @@ export class UI {
     if (f) { body.scrollTop = f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.classList.add('focus'); }
   }
   charSel() { return this.sel === 'player' ? this.g.S.player : this.g.S.companions[this.sel] || this.g.S.player; }
-  selector(body) {
+  // all: the character sheet also lists your followers and guild members who are not with you (to level them up).
+  selector(body, all = false) {
     const S = this.g.S;
     const ids = ['player', ...S.party];
+    if (all) for (const id of Object.keys(S.companions)) if (!ids.includes(id) && (S.made?.[id] || S.guild?.members?.includes(id)) && S.npcs[id]?.alive !== false) ids.push(id);
+    if (!ids.includes(this.sel)) this.sel = 'player';
     if (ids.length < 2) { this.sel = 'player'; return; }
-    const r = el('div', 'row selrow', ids.map((id) => { const c = id === 'player' ? S.player : S.companions[id]; return `<button class="btn ${this.sel === id ? 'on' : ''}" data-sel="${id}">${esc(c.name)}${c.pendingLevels ? ' ★' : ''}</button>`; }).join(''));
+    const r = el('div', 'row selrow', ids.map((id) => { const c = id === 'player' ? S.player : S.companions[id]; return `<button class="btn ${this.sel === id ? 'on' : ''} ${id === 'player' || S.party.includes(id) ? '' : 'away'}" data-sel="${id}">${esc(c.name)}${c.pendingLevels ? ' ★' : ''}</button>`; }).join(''));
     body.appendChild(r);
     this.bind(r, '[data-sel]', (d) => { this.sel = d.sel; this.renderTab(); });
   }
 
   tab_char(body) {
-    this.selector(body);
+    this.selector(body, true);
     const g = this.g, c = this.charSel(), d = CH.derived(c), A = CH.effAttrs(c), L = CH.totalLevel(c);
     const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0 };
     const nextXP = CH.xpToNext(L + c.pendingLevels);
@@ -608,7 +611,7 @@ export class UI {
     const box = el('div', 'charsheet');
     box.innerHTML = `
       <div class="cols2"><div>
-        <h2>${esc(c.name)} <small>${esc(RACES[c.race].name)} · Level ${L}</small></h2>
+        <h2>${esc(c.name)} <small>${esc(RACES[c.race].name)} · Level ${L}${(c.peak || 0) > L ? ` of ${L + c.pendingLevels}: ${c.pendingLevels} to choose` : ''}</small></h2>
         <p>${esc(CH.buildLabel(c))}<br><span class="muted">Racial levels ${CH.racialLevel(c)} · Job levels ${CH.jobLevel(c)} · Karma ${c.karma} (${CH.karmaLabel(c.karma)})</span></p>
         <div class="bar xp"><i style="width:${pct(c.xp, nextXP)}"></i><span>XP ${c.xp}/${nextXP}</span></div>
         <table class="stats">${CH.ATTRS.map((a) => `<tr><td>${CH.ATTR_NAMES[a]}</td><td class="num">${A[a]}</td><td class="muted">${CH.mod(A[a]) >= 0 ? '+' : ''}${CH.mod(A[a])}</td><td>${c.attrPoints ? `<button class="sbtn" data-attr="${a}">+</button>` : ''}</td></tr>`).join('')}</table>
@@ -639,7 +642,7 @@ export class UI {
     if (c.pendingLevels > 0) {
       const lv = el('div', 'levelup');
       const ch = CH.levelChoices(c, ctx);
-      lv.innerHTML = `<h3>Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small></h3>
+      lv.innerHTML = `<h3>${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose: the Codex of Unmaking unwrote them) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
         <div class="classlist">${ch.map((s) => this.classCard(c, s)).join('')}</div>`;
       body.appendChild(lv);
       this.bind(lv, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
@@ -654,6 +657,14 @@ export class UI {
         }
         this.renderTab();
       });
+    }
+    // The Codex of Unmaking, read to whoever this is
+    if (L && CH.invCount(g.S.inv, 'codex_unmaking')) {
+      const cx = el('div', 'row');
+      const near = g.canReachFollower(c);
+      cx.innerHTML = `<button class="btn" data-unmake ${near ? '' : 'disabled'}>Read the Codex of Unmaking ${c === g.S.player ? 'yourself' : 'to ' + esc(c.name)}</button>${near ? '' : `<small class="muted">${esc(c.name)} is not with you.</small>`}`;
+      body.appendChild(cx);
+      this.bind(cx, '[data-unmake]', () => this.confirmUnmake(c));
     }
     // Abilities
     const ab = el('div');
@@ -671,6 +682,16 @@ export class UI {
     body.appendChild(ab);
     this.bind(ab, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
     this.bind(ab, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
+  }
+  // Ask before the Codex of Unmaking is read to someone, then show their sheet to choose the levels again.
+  confirmUnmake(c) {
+    const g = this.g, L = CH.totalLevel(c), you = c === g.S.player;
+    const back = () => { this.menuTab = 'char'; this.backToMenu(); };
+    if (!L) { this.toast(`${c.name} has no levels to unmake.`); return back(); }
+    this.choice(`Unmake all ${L} of ${you ? 'your' : c.name + "'s"} class levels (${CH.buildLabel(c)})? ${you ? 'You keep' : 'They keep'} the character level and choose every level again, racial and job alike. Attributes and attribute points, crafts and spells studied from tomes stay. The Codex crumbles.`, [
+      { label: 'Read it', fn: () => { const err = g.unmake(c); if (err) this.toast(err, 4000); else this.sel = you ? 'player' : Object.keys(g.S.companions).find((id) => g.S.companions[id] === c) || 'player'; back(); } },
+      { label: 'Not now', fn: back },
+    ]);
   }
   // Your calling: which kind of job your racial abilities follow, and what it is made of.
   callingHTML(c) {
@@ -862,7 +883,7 @@ export class UI {
     else {
       if (eq) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">Use on ${esc(c.name)}</button>`);
-      if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : 'Read'}</button>`);
+      if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
     const src = this.itemSources(it);
@@ -880,6 +901,7 @@ export class UI {
     this.bind(m, '[data-back]', back);
     this.bind(m, '[data-act]', (d) => {
       let err = null;
+      if (d.act === 'read' && it.respec) { this.close(true); this.confirmUnmake(c); return; }
       if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }
       if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id); g.refreshPlayerModel(); }
       if (d.act === 'use') err = g.useItem(id, c);

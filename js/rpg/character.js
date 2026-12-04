@@ -413,10 +413,13 @@ export function addClassLevel(c, id, initial = false) {
   if (!cl) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; c.pendingLevels--; }
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
+  const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);
   c.classes[id] = (c.classes[id] || 0) + 1;
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
-  const L = totalLevel(c);
-  if (!initial && L % 4 === 0) c.attrPoints++;
+  const L = prev + 1;
+  // an attribute point every fourth level, once: levels chosen again after unmakeLevels do not pay twice
+  if (!initial && L % 4 === 0 && L > peak) c.attrPoints++;
+  c.peak = Math.max(peak, L);
   const after = derived(c);
   c.hp += after.maxHp - before.maxHp; c.mp += after.maxMp - before.maxMp; c.sp += after.maxSp - before.maxSp;
   clampVitals(c);
@@ -426,6 +429,26 @@ export function addClassLevel(c, id, initial = false) {
   const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => raceSwap(c, cl.racial ? callingSwap(c, x) : x)).filter((x) => !tierOk(c, x));
   const now = callingOf(c);
   return { newAbilities, waiting, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
+}
+
+// Unmake every class level, racial and job alike, and hand them all back to be chosen again (the Codex of
+// Unmaking). The character keeps its level (the levels wait as pending), its experience, its attributes and the
+// points it has spent or saved, its crafts and skills, and the spells it studied from tomes. The growth its classes
+// gave its attributes goes with them, and comes back with whatever it chooses now. Returns the levels unmade.
+export function unmakeLevels(c) {
+  const n = totalLevel(c);
+  if (!n) return 0;
+  c.peak = Math.max(c.peak || 0, n);
+  const b = derived(c);
+  const part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
+  const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
+  c.classes = {};
+  c.grow = Object.fromEntries(ATTRS.map((a) => [a, 0]));
+  c.pendingLevels += n;
+  const a = derived(c);
+  c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);
+  clampVitals(c);
+  return n;
 }
 
 export function spendAttr(c, a) {

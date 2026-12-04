@@ -641,3 +641,4 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .csec-h .btn.mini { margin-left: auto; }
 .csec .item { cursor: default; }
 .csec .item .row { gap: 4px; margin: 0; }
+.selrow .btn.away { opacity: 0.75; border-style: dashed; }

@@ -128,6 +128,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   → Overlord) and **job** classes (23: 8 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
   normal: every level up you choose which class gets the level.
+- **The Codex of Unmaking** (200 gold at the Magicians' Guild; sometimes in a crypt hoard) unwrites every racial and
+  job level of whoever it is read to: you, anyone in your party, or a follower or guild member where they live (your
+  home or guild base). They keep their character level: every level waits to be chosen again, one at a time, on the
+  character sheet (which lists your followers and guild members as well as your party). Attributes, attribute points,
+  experience, crafts and spells studied from tomes stay; the attribute growth the old classes gave goes, and the new
+  ones give their own. Levels chosen again do not pay attribute points twice. The book crumbles once read, and it
+  asks first.
 - **Racial classes change with your jobs**, in two ways:
   - *Your calling.* Your calling is the kind of job you have the most levels in. Racial levels don't count, and ties
     go to the job you took first. The callings are Steel (warriors and monks), Shadow (rogues and rangers), Arcane,

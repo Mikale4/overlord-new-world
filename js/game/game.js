@@ -58,7 +58,7 @@ const CHEST_LOOT = {
   bandit_cache: { pool: ['potion_healing', 'rations', 'ale', 'dagger_steel', 'leather_armor', 'gemstone', 'smoke_pellet'], n: [3, 5], coin: [200, 600] },
   brain_chest: { always: ['katana_brain'], pool: ['potion_healing', 'gemstone', 'potion_greater'], n: [1, 3], coin: [800, 2000] },
   mine_cache: { always: ['pickaxe'], pool: ['iron_ore', 'mithril_ore', 'lantern', 'potion_minor', 'iron_ingot'], n: [3, 6], coin: [30, 150] },
-  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear'], n: [3, 6], coin: [1500, 4000] },
+  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking'], n: [3, 6], coin: [1500, 4000] },
 };
 // Which chests are locked, and how well (1 simple, 2 fair, 3 good). kind: the building's kind, null for your own or
 // one in the wild; loot: a cache's loot table; owned: someone lives there.
@@ -2644,6 +2644,7 @@ export class Game {
   readBook(id, who = this.S.player) {
     const it = ITEMS[id];
     if (it.lore) { this.ui.message(it.name, it.lore); return null; }
+    if (it.respec) return this.unmake(who, id);
     if (!it.teaches) return 'Nothing to learn.';
     const ab = ABILITIES[it.teaches];
     if ((who.learned || []).includes(it.teaches)) return `${who.name} already knows ${ab.name}.`;
@@ -2656,6 +2657,32 @@ export class Game {
     this.advanceTime(2 * HOUR);
     this.journal(`${who.name} studied ${it.name} and learned ${ab.name}.`, true);
     return null;
+  }
+
+  // The Codex of Unmaking read to someone: every class level they have goes back to be chosen again (CH.unmakeLevels).
+  // Your party anywhere; your other followers and guild members only where they are (at your home or guild base).
+  unmake(who, id = 'codex_unmaking') {
+    const S = this.S;
+    if (!CH.invCount(S.inv, id)) return 'You have no Codex of Unmaking.';
+    const L = CH.totalLevel(who);
+    if (!L) return `${who.name} has no levels to unmake.`;
+    if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
+    CH.invRemove(S.inv, id, 1);
+    const was = CH.buildLabel(who);
+    CH.unmakeLevels(who);
+    this.advanceTime(HOUR);
+    this.sfx('cast');
+    this.journal(`${who === S.player ? 'You' : who.name} read the Codex of Unmaking: ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again.`, true);
+    if (who === S.player) this.refreshPlayerModel();
+    return null;
+  }
+  // Is this follower here to be spoken to? You, your party, or someone who lives where you are standing.
+  canReachFollower(who) {
+    const S = this.S;
+    if (who === S.player || S.party.some((id) => S.companions[id] === who)) return true;
+    if (this.city) return false;
+    const here = this.buildingAt(this.player.body.pos.x, this.player.body.pos.z);
+    return !!here && (here === S.house || here === S.guild?.base);
   }
 
   // ------------------------------------------------------------------ the player's own guild

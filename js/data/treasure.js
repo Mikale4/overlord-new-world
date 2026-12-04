@@ -13,6 +13,7 @@
 // All of it, and where it lies, is this game's own invention.
 
 import { dayOf } from '../sim/time.js';
+import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 
 // Each chest: where it stands (x, z on the borderlands map), what it always holds, coin, the lock (0 none, 1
 // simple, 2 fair, 3 good), and an optional seal: { slain: monster id } | { rank: guild rank id } | { day: story day }
@@ -125,6 +126,33 @@ export const SHOP_RANKS = {
   cloth: [['iron', ['wolfskin_cloak', 'ranger_cloak']], ['gold', ['feather_cloak']]],
   fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']]],
 };
+
+// The story's spellbooks, scrolls and martial-arts manuals (data/canon_magic.js, items.js). Too many to lay out at
+// once, so a shop shows a dozen of what your guild rank opens to you, a different dozen each week; everything comes
+// round in time. The Magician Guild has the 0th to 5th tiers (beyond that, the story says, is the stuff of legend
+// among humans); the Armoury has the martial arts; the Tomb's buyer has the great magic (rpg/nazarick.js).
+const tomesOf = (lo, hi) => Object.entries(CANON_SPELLS).filter(([, a]) => a.tier >= lo && a.tier <= hi).map(([id]) => 'tome_' + id);
+const scrollsOf = (lo, hi) => Object.entries(CANON_SPELLS).filter(([, a]) => a.tier >= lo && a.tier <= hi && scrollable(a)).map(([id]) => 'scroll_' + id);
+const manuals = (...ids) => ids.filter((id) => CANON_MARTIAL[id]).map((id) => 'manual_' + id);
+export const SPELL_STOCK = {
+  magic: [['copper', [...tomesOf(0, 1), ...scrollsOf(1, 1)]], ['iron', [...tomesOf(2, 2), ...scrollsOf(2, 2)]], ['silver', [...tomesOf(3, 3), ...scrollsOf(3, 3)]], ['gold', tomesOf(4, 4)], ['platinum', tomesOf(5, 5)]],
+  armor: [['copper', manuals('slash', 'possibility_sense')], ['iron', manuals('reinforce_hide', 'iron_skin', 'greater_evasion')], ['silver', manuals('heavy_fortress', 'mental_enhancement', 'instant_counter')], ['gold', manuals('greater_ability_boost', 'divine_skill_single_flash')]],
+};
+// The Tomb's library: [Nazarick rank needed, lowest tier, highest tier] (rank 4 opens the 10th tier and super-tier).
+export const NAZ_BOOKS = [[1, 4, 5], [2, 6, 7], [3, 8, 9], [4, 10, 11]];
+export const nazBookList = (rank) => NAZ_BOOKS.filter(([r]) => rank >= r).flatMap(([, lo, hi]) => [...tomesOf(lo, hi), ...scrollsOf(lo, hi)]);
+// n of the list, the same all week and different the next (a shuffle seeded by the week).
+export function weekly(list, n, day, salt = 0) {
+  if (list.length <= n) return list;
+  const wk = Math.floor(day / 7) + salt * 101;
+  const keyed = list.map((id, i) => [((i + 1) * 2654435761 ^ (wk + 1) * 40503) >>> 0, id]);
+  keyed.sort((a, b) => (a[0] % 9973) - (b[0] % 9973) || a[0] - b[0]);
+  return keyed.slice(0, n).map(([, id]) => id);
+}
+export function spellStock(shopId, rankIdx, rankIndex, day) {
+  const open = (SPELL_STOCK[shopId] || []).filter(([rk]) => rankIdx >= rankIndex(rk)).flatMap(([, ids]) => ids);
+  return weekly(open, 12, day, shopId.length);
+}
 
 // Locked chests in these kinds of building hold some of the trade's gear: what a burglar finds.
 export const BUILDING_LOOT = {

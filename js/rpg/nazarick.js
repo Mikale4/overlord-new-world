@@ -1,7 +1,7 @@
 // The Great Tomb of Nazarick as a power the player can deal with: serve it, trade with it, or work
 // against it. Pure rules on the save state S; the game layer runs the scenes, battles and dialogue.
 import { ITEMS } from '../data/items.js';
-import { TREASURY_GIFTS } from '../data/treasure.js';
+import { TREASURY_GIFTS, weekly, nazBookList } from '../data/treasure.js';
 import { categoryOf } from '../sim/society.js';
 
 const DAY = 86400, HOUR = 3600;
@@ -178,7 +178,10 @@ export const STOCK = [
 ];
 export function nazStock(S) {
   const N = naz(S);
-  return STOCK.filter((s) => ITEMS[s.id] && (N.traded >= s.trade || N.rank >= 3)).map((s) => ({ id: s.id, price: Math.round(ITEMS[s.id].value * s.mul / trustMul(S)) }));
+  const base = STOCK.filter((s) => ITEMS[s.id] && (N.traded >= s.trade || N.rank >= 3)).map((s) => ({ id: s.id, price: Math.round(ITEMS[s.id].value * s.mul / trustMul(S)) }));
+  // the Tomb's library (data/treasure.js NAZ_BOOKS): eight of the great spellbooks and scrolls a week, by your rank
+  const books = weekly(nazBookList(N.rank), 8, day(S.t || 0), 7).filter((id) => ITEMS[id]).map((id) => ({ id, price: Math.round(ITEMS[id].value * 1.25 / trustMul(S)), book: true }));
+  return [...base, ...books];
 }
 export function nazSell(S, id, now) {
   const p = nazSellPrice(S, id, now);

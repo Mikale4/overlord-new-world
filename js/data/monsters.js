@@ -1,4 +1,5 @@
 import { BOSS_GEAR, CANON_HOLDERS } from './treasure.js';
+import { CANON_SUMMONS } from './canon_magic.js';
 // Creatures and enemy archetypes. Stats derive from level; mult scales them for elites and bosses.
 // tags: beast | humanoid | human | demihuman | undead | demon | angel | construct | boss | summon
 // model: a preset name from render/models.js. loot: [[itemId, chance, min, max]]. coin: [min,max] copper.
@@ -31,7 +32,7 @@ export const MONSTERS = {
   bandit_archer: { name: 'Bandit Archer', lvl: 3, model: 'bandit', look: { weapon: 'bow', metal: 'wood' }, tags: ['humanoid', 'human'], hp: 0.8, atk: 0.9, def: 0.7, move: 4, ranged: 6, abilities: ['attack', 'aimed_shot'], loot: [['shortbow', 0.15, 1, 1]], coin: [10, 50], dtype: 'pierce', flee: 0.25 },
   mercenary: { name: 'Death Contract Mercenary', lvl: 8, model: 'mercenary', tags: ['humanoid', 'human'], hp: 1.0, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'power_strike', 'fortress'], loot: [['chainshirt_iron', 0.08, 1, 1], ['potion_minor', 0.25, 1, 1], ['longsword_iron', 0.1, 1, 1]], coin: [40, 160], dtype: 'slash' },
   merc_captain: { name: 'Death Contract Lieutenant', lvl: 14, model: 'merc_captain', tags: ['humanoid', 'human'], hp: 1.4, atk: 1.15, def: 1.1, move: 4, abilities: ['attack', 'power_strike', 'ability_boost', 'war_cry'], loot: [['longsword_steel', 0.3, 1, 1], ['potion_healing', 0.6, 1, 2]], coin: [200, 600], dtype: 'slash' },
-  brain: { name: 'Brain Unglaus', lvl: 30, model: 'brain', tags: ['humanoid', 'human', 'boss'], hp: 2.2, atk: 1.35, def: 1.0, eva: 25, move: 5, abilities: ['attack', 'instant_slash', 'domain', 'evasion', 'ability_boost'], loot: [['katana_brain', 1, 1, 1]], coin: [500, 1500], dtype: 'slash', unique: true,
+  brain: { name: 'Brain Unglaus', lvl: 30, model: 'brain', tags: ['humanoid', 'human', 'boss'], hp: 2.2, atk: 1.35, def: 1.0, eva: 25, move: 5, abilities: ['attack', 'instant_slash', 'domain', 'evasion', 'ability_boost'], loot: [['katana_brain', 1, 1, 1], ['manual_instantaneous_flash', 1, 1, 1]], coin: [500, 1500], dtype: 'slash', unique: true,
     desc: 'Once Gazef Stronoff\'s rival. Now the Death Contract\'s champion: a swordsman of terrifying speed.' },
   knight_disguised: { name: 'Knight in Imperial Armour', lvl: 7, model: 'knight_disguised', tags: ['humanoid', 'human'], hp: 1.1, atk: 1.0, def: 1.3, move: 4, abilities: ['attack', 'power_strike', 'shield_bash'], loot: [['longsword_iron', 0.2, 1, 1], ['iron_shield', 0.15, 1, 1], ['banded_iron', 0.05, 1, 1]], coin: [20, 90], dtype: 'slash',
     desc: 'Wears the Baharuth Empire\'s armour. Something about their prayers sounds like the Theocracy.' },
@@ -105,6 +106,9 @@ export const MONSTERS = {
 };
 
 // Stat block for a monster at a given level (defaults to its base level).
+// The creatures the story's summoning spells call that the bestiary above does not have (data/canon_magic.js).
+for (const [id, m] of Object.entries(CANON_SUMMONS)) if (!MONSTERS[id]) MONSTERS[id] = m;
+
 export function monsterStats(id, lvl) {
   const m = MONSTERS[id];
   const L = lvl || m.lvl;

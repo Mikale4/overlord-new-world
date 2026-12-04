@@ -214,13 +214,15 @@ export class VFX {
       if (this.groundFx.has(k)) continue;
       const pos = new THREE.Vector3(c.x, c.y, c.z);
       const g = { type: c.type, pos, acc: Math.random() };
-      if (c.type === 'brambles') {
+      if (c.type === 'brambles' || c.type === 'bones') {
+        // brambles: low thorny scrub; bones (Wall of Skeleton): a tall heap of grey-white bones nobody can cross
+        const bones = c.type === 'bones';
         const grp = new THREE.Group();
-        const mats = [new THREE.MeshLambertMaterial({ color: 0x3a5a22 }), new THREE.MeshLambertMaterial({ color: 0x4a3a22 }), new THREE.MeshLambertMaterial({ color: 0x8a2020 })];
+        const mats = (bones ? [0xe8e0c8, 0xb8b09a, 0x6a6458] : [0x3a5a22, 0x4a3a22, 0x8a2020]).map((color) => new THREE.MeshLambertMaterial({ color }));
         const geo = new THREE.BoxGeometry(1, 1, 1);
         for (let i = 0; i < 11; i++) {
           const m = new THREE.Mesh(geo, mats[i < 7 ? 0 : i < 10 ? 1 : 2]);
-          const h = i < 10 ? rnd(0.1, 0.5) : 0.06;
+          const h = i < 10 ? rnd(0.1, 0.5) * (bones ? 2.6 : 1) : 0.06;
           m.scale.set(i < 10 ? rnd(0.1, 0.22) : 0.06, h, i < 10 ? rnd(0.1, 0.22) : 0.06);
           m.position.set(rnd(-0.38, 0.38), h / 2 + (i === 10 ? 0.35 : 0), rnd(-0.38, 0.38));
           m.rotation.y = rnd(0, 3); m.rotation.z = rnd(-0.4, 0.4);
@@ -264,7 +266,7 @@ export class VFX {
         g.mat.opacity = 0.32 + Math.sin(time * 3 + P.x) * 0.08;
         const mote = g.type === 'holy' ? 0xfff0b0 : g.type === 'unholy' ? 0xa86aff : 0xb0fff0;
         while (g.acc > 0.16) { g.acc -= 0.16; this.p({ x: P.x + rnd(-0.4, 0.4), y: P.y + 0.1, z: P.z + rnd(-0.4, 0.4), vy: rnd(0.4, 0.9) * (g.type === 'unholy' ? 0.5 : 1), g: 0, drag: 0.2, life: rnd(0.9, 1.5), size: 0.06, size1: 0.01, col: mote }); }
-      } else if (g.type === 'brambles') {
+      } else if (g.type === 'brambles' || g.type === 'bones') {
         if (g.grow < 1) { g.grow = Math.min(1, g.grow + dt * 4); g.obj.scale.setScalar(easeOut(g.grow)); }
       } else if (g.type === 'smoke') {
         for (const s of g.obj.children) { s.position.y = 0.6 + Math.sin(time * 0.8 + s.userData.ph) * 0.3; s.material.opacity = 0.45 + Math.sin(time * 1.1 + s.userData.ph) * 0.1; }

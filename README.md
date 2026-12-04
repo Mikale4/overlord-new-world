@@ -715,6 +715,86 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Ainz's own World Item: its name could not be confirmed.
   - The Throne of Kings and the Caloric Stone: not equipment.
 
+**The story's magic**
+- **121 spells the story names, from the 0th tier to super-tier, plus 6 kinds of metamagic and 11 martial arts**
+  (`js/data/canon_magic.js`). This is on top of the spells the game already had (Magic Arrow, Fireball,
+  Teleportation, Reality Slash and the rest).
+  - The names are the story's. The story usually names a spell and shows it once, so the numbers, areas, durations
+    and most of the effects are this game's own reading of the name.
+  - Every one does something real. Their cards show the exact numbers, worked out from the same data the battle
+    uses.
+- **In battle:**
+  - Damage and status spells of every tier.
+  - Instant death: Death, True Death and Grasp Heart. A living foe that survives the blow may die anyway. Bosses,
+    the undead and constructs are spared.
+  - Wards against one kind of harm (Flame Resistance, Anti-Evil Protection, Temperature Change and others) halve
+    that kind of damage.
+  - Silence stops spells and reading scrolls. Lesser Mind Protection stops charm, fear and sleep.
+  - Dimensional Move teleports you on the field.
+  - Wall of Skeleton raises bones nobody can walk across.
+  - Time Stop takes every foe's next turn.
+  - Perfect Warrior makes you a warrior for the rest of the battle, but you cannot cast.
+  - Summon Monster, Summon Undead and Summon Angel exist for every tier, each calling something stronger.
+- **Out of battle** (from the Party screen):
+  - Lifestyle Magic and Create Water restore stamina.
+  - Compass points to the nearest settlement; Mass Compass points to everything your quests ask for.
+  - Floating Board lets you carry 40 more before you slow down.
+  - Odorless and Perfect Unknowable make you harder or impossible to notice.
+  - Quick March makes you faster for an hour.
+  - Message gives a report on every companion, wherever they are.
+  - Hot Spring heals the party.
+  - Control Weather clears the sky for six hours.
+  - Locate Object points to the nearest unopened chest in the wild.
+  - Clairvoyance and Crystal Monitor show every band of monsters near you.
+  - Create Fortress gives you a safe night's rest anywhere in the wild.
+  - Resurrection brings a fallen companion back whole.
+  - Greater Teleportation takes no time.
+  - Gate also brings through companions you left waiting.
+- **New rules:**
+  - **Super-tier magic** needs total level 70 (any classes), costs no MP, works once a battle and goes through
+    magic immunity. The story's long casting times and daily limits are not modelled.
+  - **Wish Upon a Star** costs experience, as in the story. The amount here (half of what your next level needs)
+    is this game's.
+  - **Metamagic** (Maximize, Widen, Penetrate, Silent, Twin, Triplet Maximize) is part of the casting: it has its
+    own MP cost and cooldown, and you still cast your spell in the same turn. In the story it raises the spell's
+    own cost instead.
+  - The battle AI uses all of this, metamagic included.
+- **Where the books come from.** Every spell has a tome, every martial art has a manual, and every battle spell
+  from the 1st to the 5th tier has a scroll anyone can read in battle.
+  - **E-Rantel's Magician Guild:** the 0th to 5th tiers, opening up as your guild rank rises.
+  - **The Armoury:** the martial-arts manuals.
+  - **The Tomb's buyer:** the 4th to 10th tiers and super-tier, by your rank with Nazarick.
+  - These three shops show a different selection each week (a dozen, or eight at the Tomb), so everything comes
+    round in time.
+  - **Abroad:** the Imperial Magic Academy sells some 3rd- and 4th-tier tomes, and the Theocracy's temple sells
+    angel and holy-light magic.
+  - **Brain Unglaus** drops the manual for his own art, Instantaneous Flash.
+  - Who can read what:
+    - a tome needs magic of the right school that reaches its tier;
+    - a super-tier tome needs total level 70;
+    - a manual needs a job that teaches martial arts.
+  - Which shop sells what is this game's invention.
+- **Differences from the story, and invented placements:**
+  - Holy Smite stays a 1st-tier spell, as it was before this update. The story makes it 7th.
+  - Some spells have no tier in the story, so this game gives them one by their power:
+    - Wall of Skeleton and Clairvoyance: 4th;
+    - Explode Mine: 6th;
+    - Greater Hardening and Freedom: 8th;
+    - Greater Full Potential and Perfect Unknowable: 9th;
+    - Perfect Warrior: 10th.
+  - Gate's tier is not confirmed in the sources; it is 9th here.
+  - "Holy Light" and "Hellflame" were already the names of an angel's and a demon's racial attacks, so the
+    spells sit beside them.
+  - What each tier of Summon Monster, Undead and Angel calls is mostly invented. The story names some of the
+    creatures: Archangel Flame, Principality Observation, Dominion Authority, Cherubim Gate Keeper, Death Knight,
+    the Dark Young.
+  - Every summoned creature uses a figure already in the game (angels, the undead, the Dark Young).
+- **Left out:**
+  - Repair: nothing in the game wears out.
+  - The 0th-tier spell that makes coarse paper: the story never names it.
+  - Boosted Magic and Delay Magic: there was not enough in the sources to go on.
+  - Undeath Army still comes only with the Crown of Wisdom.
+
 **Arenas**
 - **Three arenas, in the three great cities**, each a real place you walk into, with stands, a crowd in them by day
   and someone who keeps the card (bouts from eight in the morning to six at night):

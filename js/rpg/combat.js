@@ -1,9 +1,9 @@
 // Turn-based tactical squad combat on a height-mapped grid cut from the voxel world.
 // Pure logic: produces event lists that the battle view animates.
-import { ABILITIES, STATUS_NAMES } from '../data/abilities.js';
+import { ABILITIES, STATUS_NAMES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
-import { derived, actives, passives, totalLevel, chargesLeft, spendCharge } from './character.js';
+import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext } from './character.js';
 import { RNG, clamp } from '../core/math.js';
 import { charTraits, monsterTraits, charAI } from './traits.js';
 import { BattleAI } from './battleai.js';
@@ -15,7 +15,10 @@ const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
 const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1 };
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence']);
+// What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
+export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
+const MIND = new Set(['charm', 'fear', 'sleep']);
 
 export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 // "2 Grey Wolves, an Ogre and a Troll": units (or anything with a name) counted by name, in the order first seen.
@@ -518,6 +521,7 @@ export class Battle {
         if (!this.inside(nx, nz) || this.grid.blocked[this.idx(nx, nz)]) continue;
         const occ = this.unitAt(nx, nz);
         if (occ && this.hostile(u, occ)) continue;
+        if (!u.flying && this.groundAt(nx, nz)?.type === 'bones') continue; // Wall of Skeleton
         const dh = this.h(nx, nz) - this.h(c.x, c.z);
         if (!u.flying && (dh > 2 || dh < -4)) continue;
         let cost = c.cost + 1 + (!u.flying && dh === 2 ? 1 : 0) + (!u.flying && this.grid.water[this.idx(nx, nz)] && u.race !== 'lizardman' ? 1 : 0)
@@ -640,6 +644,9 @@ export class Battle {
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} turns`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
     if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
+    if (this.has(u, 'silence') && isSpellAb(ab)) return 'Silenced';
+    if (ab.superTier && u.kind === 'char' && totalLevel(u.ref) < 70) return 'Needs level 70';
+    if (ab.xpCost && u.kind === 'char' && (u.ref.xp || 0) < xpCostOf(u.ref, ab)) return 'Not enough experience';
     if (ab.requires?.shield && !u.shield) return 'Needs a shield';
     if ((ab.charge || ab.still) && u.moved) return 'Already moved';
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
@@ -700,7 +707,7 @@ export class Battle {
       if (ab.target === 'ally' && !(t && !this.hostile(u, t))) continue;
       if (ab.target === 'any' && !t) continue;
       if (ab.target === 'corpse' && !this.corpses.some((c) => c.x === x && c.z === z && !this.unitAt(x, z))) continue;
-      if (ab.kind === 'summon' && ab.target === 'cell' && !this.free(x, z)) continue;
+      if ((ab.kind === 'summon' || ab.blink) && ab.target === 'cell' && !this.free(x, z)) continue;
       if (ab.target === 'enemy' && t && this.has(t, 'hidden') && d > 1) continue;
       if (d > 1 && (ab.kind === 'ranged' || ab.kind === 'spell' || u.s.ranged) && !this.los(fx, fz, x, z)) continue;
       if (d === 1 && ab.kind === 'melee' && Math.abs(this.h(x, z) - this.h(fx, fz)) > 2 && !u.flying) continue;
@@ -749,12 +756,16 @@ export class Battle {
       for (let i = 1; i <= ab.line; i++) { const x = u.x + dx * i, z = u.z + dz * i; if (!this.inside(x, z)) break; cells.push([x, z]); }
       return cells;
     }
-    const r = ab.aoe || 0;
+    const r = (ab.aoe || 0) + (this.widened(u, ab) ? 1 : 0);
     const cx = ab.target === 'self' ? u.x : tx, cz = ab.target === 'self' ? u.z : tz;
     for (let z = cz - r; z <= cz + r; z++) for (let x = cx - r; x <= cx + r; x++) if (this.inside(x, z)) cells.push([x, z]);
     return cells;
   }
 
+  // Widen Magic (metamagic) on u: its next spell that has a place to spread from covers 1 more cell all round.
+  widened(u, ab) {
+    return this.has(u, 'widen') && isSpellAb(ab) && !ab.meta && !ab.line && ab.kind !== 'summon' && ab.kind !== 'utility' && !(ab.target === 'self' && !ab.aoe);
+  }
   // Use an ability. Returns false if invalid.
   act(u, id, tx, tz, opts = {}) {
     const ab = ABILITIES[id];
@@ -767,7 +778,7 @@ export class Battle {
       if (ab.cd) u.cds[id] = ab.cd + 1;
       if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
     }
-    u.acted = true;
+    if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell
     const wasHidden = this.has(u, 'hidden');
     if (ab.charge) {
       const sx = Math.sign(tx - u.x), sz = Math.sign(tz - u.z);
@@ -780,8 +791,12 @@ export class Battle {
       if (!u.alive || this.state !== 'active') return true;
     }
     if (tx !== u.x || tz !== u.z) { u.fx = Math.sign(tx - u.x); u.fz = Math.sign(tz - u.z); }
-    if (ab.kind !== 'buff' || ab.target !== 'self') u.statuses = u.statuses.filter((s) => s.id !== 'hidden');
-    const isSpell = !!ab.tier || ab.kind === 'spell' || (ab.mp && !ab.sp && ab.school !== 'martial');
+    const isSpell = isSpellAb(ab);
+    // Silent Magic: the spell is cast without a sound or a gesture, and a hidden caster stays hidden
+    const silent = isSpell && !ab.meta && this.has(u, 'silentcast');
+    if (silent) this.unstat(u, 'silentcast');
+    else if (ab.kind !== 'buff' || ab.target !== 'self') u.statuses = u.statuses.filter((s) => s.id !== 'hidden');
+    if (ab.xpCost && u.kind === 'char') { const cost = xpCostOf(u.ref, ab); u.ref.xp = Math.max(0, (u.ref.xp || 0) - cost); this.emit({ type: 'text', text: `${u.name} pays ${cost} experience for the spell.` }); }
     this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? 'shoot' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
     if (u.kind === 'char' && isSpell && ab.tier) u.deeds.spells = (u.deeds.spells || 0) + 1;
     // spell failure from untrained armour
@@ -790,7 +805,14 @@ export class Battle {
     // the story's equipment (data/canon_gear.js): a charge of a worn item spent (a wish)
     if (ab.itemCharges && u.ref) this.spendItemCharge(u, ab.itemCharges);
     if (ab.kind === 'summon') return this.doSummon(u, ab, tx, tz), true;
-    if (ab.wish) return this.wish(u), true;
+    if (ab.blink) { // Dimensional Move: step through space to a free cell
+      if (this.free(tx, tz)) { u.x = tx; u.z = tz; this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, text: `${u.name} steps through space.` }); }
+      return true;
+    }
+    if (ab.reveal) for (const v of this.units) if (v.alive && this.hostile(u, v) && this.has(v, 'hidden') && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0)) {
+      this.unstat(v, 'hidden'); this.emit({ type: 'text', text: `${u.name} hears ${v.name}: no longer hidden.` });
+    }
+    if (ab.wish) { this.wish(u); return true; }
     if (ab.erase) return this.erase(u, this.unitAt(tx, tz)), true;
     if (ab.teleportBehind) {
       const t = this.unitAt(tx, tz);
@@ -807,7 +829,9 @@ export class Battle {
       const targets = ab.allies ? this.units.filter((v) => v.alive && !this.hostile(u, v) && v.side === u.side && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0)) : [u];
       for (const t of targets) for (const [sid, ch, turns, val] of ab.selfStatus) this.applyStatus(u, t, sid, ch, turns, val, ab);
     }
-    const cells = ab.target === 'self' && !ab.aoe ? [] : (ab.aoe || ab.line ? this.area(u, id, tx, tz) : [[tx, tz]]);
+    const wide = this.widened(u, ab);
+    const cells = ab.target === 'self' && !ab.aoe ? [] : (ab.aoe || ab.line || wide ? this.area(u, id, tx, tz) : [[tx, tz]]);
+    if (wide) this.unstat(u, 'widen');
     let targets = cells.map(([x, z]) => this.unitAt(x, z)).filter(Boolean);
     if ((ab.kind === 'heal' && ab.target !== 'any') || ab.kind === 'buff') targets = targets.filter((t) => !this.hostile(u, t));
     else if (ab.target === 'cell' && ab.power && (ab.aoe || ab.line)) targets = targets.filter((t) => t !== u); // area spells hit everyone caught in them
@@ -815,8 +839,19 @@ export class Battle {
     if (ab.onlyTag) targets = targets.filter((t) => t.tags.includes(ab.onlyTag));
     if (ab.skipTags) targets = targets.filter((t) => !ab.skipTags.some((g) => t.tags.includes(g)));
     if (ab.allies && ab.kind === 'heal') targets = this.healArea(u, ab);
-    // Taunt: a taunted unit must attack its taunter if possible
-    for (const t of targets) this.resolveOn(u, t, ab, id, wasHidden);
+    // Twin and Triplet Magic: an attack spell cast two or three times at once. Penetrate Magic (and any super-tier
+    // spell) goes through magic immunity, and what it inflicts is harder to resist.
+    let casts = 1;
+    if (isSpell && ab.power && ab.kind === 'spell') {
+      if (this.has(u, 'triplet')) { casts = 3; this.unstat(u, 'triplet'); } else if (this.has(u, 'twin')) { casts = 2; this.unstat(u, 'twin'); }
+      if (casts > 1) this.emit({ type: 'callout', uid: u.uid, label: casts === 3 ? 'Triplet Magic' : 'Twin Magic', text: `${u.name} casts it ${casts === 3 ? 'three times' : 'twice'} at once!` });
+    }
+    this.pen = !!ab.superTier || (isSpell && !ab.meta && this.has(u, 'penetrate'));
+    if (this.pen && !ab.superTier) this.unstat(u, 'penetrate');
+    try {
+      for (let k = 0; k < casts && u.alive; k++) for (const t of targets) this.resolveOn(u, t, ab, id, wasHidden && k === 0);
+    } finally { this.pen = false; }
+    if (ab.summonAfter && u.alive) this.doSummon(u, { summon: ab.summonAfter }, u.x, u.z);
     if (ab.steal) this.steal(u, targets[0]);
     if (ab.ground) {
       const gc = ab.target === 'self' ? this.area(u, id, u.x, u.z) : cells;
@@ -854,6 +889,11 @@ export class Battle {
       return;
     }
     // Offensive
+    if (ab.dispel && this.hostile(u, t)) { // Control Amnesia, Ultimate Disturb: spells and blessings torn away
+      const n = t.statuses.length;
+      t.statuses = t.statuses.filter((st) => BAD.has(st.id));
+      if (t.statuses.length < n) this.emit({ type: 'text', text: `${t.name}'s spells and blessings are torn away.` });
+    }
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
     let anyHit = false;
@@ -879,6 +919,8 @@ export class Battle {
       }
     }
     if (!u.alive) return;
+    // Death, True Death, Grasp Heart: a living foe that lives through the blow may die all the same
+    if (ab.slay && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab);
     if ((anyHit || ab.power == null || ab.power === 0) && t.alive) for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
     // knockback: abilities that shove, and brutes' plain blows
     const push = ab.push || (id === 'attack' && u.kind === 'monster' && u.traits.has('brute') && !u.s.ranged ? 1 : 0);
@@ -1077,7 +1119,7 @@ export class Battle {
     }
     if (dtype !== 'true' && dtype !== 'poison' && dtype !== 'bleed') {
       if (t.s.nullify && src && src.lvl < t.s.nullify && !o.dot && !o.spell && !o.env) { this.emit({ type: 'immune', uid: t.uid, text: `${src.name}'s attack has no effect on ${t.name}. (Its power is too low to pierce ${t.name}'s defences.)` }); return 0; }
-      if (o.spell && o.tier && t.s.spellImmune >= o.tier) { this.emit({ type: 'immune', uid: t.uid, text: `The spell dissolves against ${t.name}'s magic immunity.` }); return 0; }
+      if (o.spell && o.tier && t.s.spellImmune >= o.tier && !this.pen) { this.emit({ type: 'immune', uid: t.uid, text: `The spell dissolves against ${t.name}'s magic immunity.` }); return 0; }
     }
     let r = t.resist?.[dtype];
     if (dtype === 'poison' && t.immune.includes('poison')) r = 0;
@@ -1087,6 +1129,7 @@ export class Battle {
       amount *= r;
     }
     if (this.has(t, 'fortress')) amount *= 0.5;
+    if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
     amount = Math.round(amount);
     if (amount <= 0) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is unaffected.` }); return 0; }
     const sh = this.stat(t, 'shield');
@@ -1220,6 +1263,10 @@ export class Battle {
   // mind effects (fear, charm, sleep, taunts, demoralising) use presence against magic defence.
   statusOdds(src, t, id, ab) {
     if (!ab) return [src.s.matk, t.s.mdef]; // bombs, burning ground, collisions
+    if (this.pen) { const [p, r] = this.statusOddsRaw(src, t, id, ab); return [p, r * 0.5]; } // Penetrate Magic
+    return this.statusOddsRaw(src, t, id, ab);
+  }
+  statusOddsRaw(src, t, id, ab) {
     const spell = ab.kind === 'spell' || ab.stat || (MAGIC_SCHOOL[ab.school] && (ab.mp || 0) > 0 && !ab.sp);
     if (spell && MAGIC_SCHOOL[ab.school]) return [this.spellPower(src, ab), t.s.mdef];
     if (MENTAL.has(id)) return [src.s.pres ?? src.s.matk, t.s.mdef];
@@ -1239,7 +1286,10 @@ export class Battle {
       return true;
     }
     if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || t.traits.has('relentless')))) { if (BAD.has(id)) this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
-    if (BAD.has(id) && this.hostile(src, t)) {
+    if (MIND.has(id) && this.has(t, 'mindward') && this.hostile(src, t)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name}'s mind is guarded.` }); return false; }
+    if (BAD.has(id) && this.hostile(src, t) && (ab?.superTier || ab?.irresistible)) { // the world itself bends: only the mightiest stand
+      if (!this.rng.chance(chance * (t.boss ? 0.5 : 1))) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
+    } else if (BAD.has(id) && this.hostile(src, t)) {
       const [pw, rs] = this.statusOdds(src, t, id, ab);
       let c = chance * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
       if (t.boss) c *= 0.4;
@@ -1260,6 +1310,18 @@ export class Battle {
     return true;
   }
 
+  // An instant death (Death, True Death, Grasp Heart, Iä Shub-Niggurath): only the living, never a boss, and a foe
+  // with a strong will or many more levels than the caster is likelier to shrug it off.
+  trySlay(u, t, ab) {
+    if (t.boss || t.tags.includes('undead') || t.tags.includes('construct') || t.immune.includes('death') || this.bearsWorldItem(t)) return false;
+    const [pw, rs] = this.statusOdds(u, t, 'slay', ab);
+    let c = ab.slay[0] * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
+    if (t.lvl > u.lvl + 10) c *= 0.5;
+    if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} clings to life.` }); return false; }
+    this.emit({ type: 'text', text: `${t.name}'s life is simply ended.` });
+    this.damage(t, t.hp + 999, 'true', u, { execute: true });
+    return true;
+  }
   doSummon(u, ab, tx, tz) {
     const sm = ab.summon;
     if (sm.fromCorpse) {
@@ -1273,8 +1335,8 @@ export class Battle {
     }
     const spots = [[tx, tz], ...DIRS8.map(([dx, dz]) => [tx + dx, tz + dz])].filter(([x, z]) => this.free(x, z));
     for (let i = 0; i < sm.n && i < spots.length; i++) {
-      const lvl = MONSTERS[sm.id].lvl + (u.kind === 'char' ? Math.floor(u.lvl * 0.25) : 0);
-      const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + (u.traits.has('wild') ? 2 : 0), controlled: u.controlled });
+      const lvl = (sm.lvl ?? MONSTERS[sm.id].lvl) + (u.kind === 'char' ? Math.floor(u.lvl * 0.25) : 0);
+      const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + (u.traits.has('wild') ? 2 : 0), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
       if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
       z.x = spots[i][0]; z.z = spots[i][1]; z.ct = 40;
       z.fx = u.fx; z.fz = u.fz;
@@ -1348,6 +1410,7 @@ export class Battle {
     if (U.cast) {
       const abId = U.cast;
       const ab = ABILITIES[abId];
+      if (this.has(u, 'silence')) return false; // a scroll is read aloud
       const cells = this.targetCells(u, abId);
       if (!cells.some(([x, z]) => x === tx && z === tz)) return false;
       stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);

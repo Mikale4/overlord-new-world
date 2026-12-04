@@ -14,7 +14,7 @@
 // Party members (side 'ally', characters) also use the party's items: potions when hurt, mana and
 // stamina when dry, antidotes on poison, thrown flasks on crowds, scrolls, and a smoke pellet when the
 // fight is lost.
-import { ABILITIES } from '../data/abilities.js';
+import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -136,6 +136,7 @@ export const BattleAI = {
       else if (sid === 'mark') v = C.partyDps * 0.2 * Math.min(turns, 2) * 0.8;
       else if (sid === 'def_down') v = C.partyDps * (val || 0.3) * 0.5 * Math.min(turns, 2);
       else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns;
+      else if (sid === 'silence') v = t.abilities.some((id) => isSpellAb(ABILITIES[id])) ? d * 0.6 * Math.min(turns, 2) : 0;
       else if (sid === 'taunt') v = src.style === 'defender' || src.hp / src.maxHp > 0.6 ? d * 0.6 * (C.friends.some((f) => f !== src && cheb(f.x, f.z, t.x, t.z) <= 2 && (f.s.ranged || f.maxHp < src.maxHp)) ? 1.5 : 0.5) : 0;
       return v * p;
     }
@@ -157,6 +158,14 @@ export const BattleAI = {
     if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + src.lvl * 0.6) * turns * 0.8 * busy;
     if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? d * (val || 0.2) * Math.min(turns, 3) * busy : 0;
     if (sid === 'guarded') return t !== src && t.hp < src.hp ? this.threatTo(t) * 0.6 : 0;
+    // the story's magic (data/canon_magic.js): wards, a guarded mind, metamagic, and the silence a Perfect Warrior keeps
+    if (sid.startsWith('ward_')) return inc * 0.2 * turns;
+    if (sid === 'mindward') return C.foes.some((f) => f.abilities.some((id) => (ABILITIES[id]?.status || []).some(([x]) => x === 'charm' || x === 'fear' || x === 'sleep'))) ? 3 + d * 0.3 : 0.5;
+    const nuke = t.abilities?.some((id) => ABILITIES[id]?.kind === 'spell' && ABILITIES[id].power && !this.canUse(t, id));
+    if (sid === 'twin' || sid === 'triplet' || sid === 'widen') return nuke ? d * (sid === 'triplet' ? 1.6 : sid === 'twin' ? 0.8 : 0.35) : 0;
+    if (sid === 'penetrate') return nuke && C.foes.some((f) => f.s.spellImmune) ? d * 0.6 : 0;
+    if (sid === 'silentcast') return this.has(t, 'hidden') && nuke ? d * 0.3 : 0;
+    if (sid === 'silence') return t.abilities?.some((id) => isSpellAb(ABILITIES[id]) && ABILITIES[id].power) ? -d * 0.8 * turns : 0;
     return 2;
   },
   // What healing amt on t is worth.
@@ -306,6 +315,7 @@ export const BattleAI = {
         if (!foe) { s -= exp * (t === u ? 2 : 1.6) + 6; continue; } // friendly fire
         let v = Math.min(exp, t.hp);
         if (ab.execute && !t.boss && t.hp - exp < t.maxHp * ab.execute) v = t.hp;
+        if (ab.slay && !t.boss && !t.tags.includes('undead') && !t.tags.includes('construct') && exp < t.hp) v += (t.hp - exp) * ab.slay[0] * 0.6;
         if (exp >= t.hp * 0.95 || v >= t.hp) v += 12 + this.dps(t) * 2 + (t.boss ? 30 : 0) + (u.traits.has('opportunist') ? 6 : 0);
         for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, t, sid, ch, turns, val, C, ab) * (exp >= t.hp ? 0 : 1);
         if (ab.lifesteal && exp > 0 && !t.tags.includes('undead')) v += Math.min(u.maxHp - u.hp, exp * ab.lifesteal) * 0.8;
@@ -499,6 +509,11 @@ export const BattleAI = {
       if (this.state === 'active' && u.alive && this.cur === u) {
         if (plan.item) this.useItem(u, plan.item, plan.tx, plan.tz);
         else this.act(u, plan.id, plan.tx, plan.tz);
+        // metamagic leaves the action free: now the spell it shapes
+        if (ABILITIES[plan.id]?.quick && !u.acted && this.state === 'active' && u.alive && this.cur === u) {
+          const next = this.bestPlan(u, this.aiContext(u, taunter));
+          if (next && !next.item && !ABILITIES[next.id]?.quick) { if (next.x !== u.x || next.z !== u.z) this.move(u, next.x, next.z); if (this.state === 'active' && u.alive && this.cur === u) this.act(u, next.id, next.tx, next.tz); }
+        }
       }
       if (this.state === 'active' && u.alive && this.cur === u) this.aiReposition(u, taunter);
     } else this.aiIdle(u, C);

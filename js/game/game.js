@@ -52,6 +52,8 @@ import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
+import * as H from '../sim/hunting.js';
+import { questTargets } from '../ui/minimap.js';
 import * as ARN from '../rpg/arena.js';
 import * as EST from '../rpg/estate.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
@@ -472,8 +474,9 @@ export class Game {
   moveMul() {
     let m = 1;
     const w = CH.invWeight(this.S.inv);
-    if (w > 60) m *= 0.7;
+    if (w > this.weightLimit()) m *= 0.7;
     if (this.S.player.injured) m *= 0.9;
+    if ((this.S.marchUntil || 0) > this.S.t) m *= 1.25; // Quick March
     const p = this.player?.body.pos;
     if (this.riding && p) m *= HR.rideSpeed(this.S.horse, !!this.placeAt(p.x, p.z), this.S.t); // your horse (rpg/horses.js)
     else if (CR.withYou(this.S, 'mount') && !this.interior() && p) { if (!this.placeAt(p.x, p.z)) m *= 1.4; }
@@ -481,7 +484,13 @@ export class Game {
     return m;
   }
   // how close monsters notice you from: rogues and small sneaky races get closer
-  stealthMul() { const c = this.S.player; return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding ? HR.NOTICED : 1); }
+  stealthMul() {
+    const c = this.S.player, S = this.S;
+    if ((S.unknowableUntil || 0) > S.t) return 0.05; // Perfect Unknowable: nothing perceives you
+    return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding ? HR.NOTICED : 1) * ((S.odorlessUntil || 0) > S.t ? 0.5 : 1);
+  }
+  // How much you carry before it slows you: 60, and 40 more while a Floating Board follows you.
+  weightLimit() { return 60 + ((this.S?.boardUntil || 0) > (this.S?.t || 0) ? 40 : 0); }
   // Inside a roofed building: returns the cutaway box and height, cached per block the player stands in.
   interior() {
     const pos = this.player.body.pos;
@@ -559,7 +568,8 @@ export class Game {
     const pos = this.player.body.pos;
     const region = !this.city && katzeMask(pos.x, pos.z) > 0.45 ? 'katze' : '';
     // the Tomb has its own skies: the Fifth Floor's is white and still, and the Tenth Floor has none
-    const w = this.tomb ? { rain: 0, cloud: 0.5, fog: 0, label: this.city.gen.regionName(pos.x, pos.z).includes('Fifth') ? 'The Glacier\'s white sky' : 'Deep underground' } : weatherAt(S.t, region);
+    let w = this.tomb ? { rain: 0, cloud: 0.5, fog: 0, label: this.city.gen.regionName(pos.x, pos.z).includes('Fifth') ? 'The Glacier\'s white sky' : 'Deep underground' } : weatherAt(S.t, region);
+    if (!this.tomb && (S.clearSkyUntil || 0) > S.t) w = { ...w, rain: 0, fog: 0, cloud: Math.min(w.cloud || 0, 0.15), label: 'Clear (Control Weather)' };
     this.weather = w;
     const h = hourOf(S.t);
     const race = RACES[S.player.race];
@@ -1931,7 +1941,8 @@ export class Game {
   shopItems(shopId) {
     const base = SOC.SHOPS[shopId]?.items || [], r = SOC.rankIndex(this.S.rank);
     const more = (TRE.SHOP_RANKS[shopId] || []).filter(([rk]) => r >= SOC.rankIndex(rk)).flatMap(([, ids]) => ids);
-    return [...new Set([...base, ...more])].filter((id) => ITEMS[id]);
+    const books = TRE.spellStock(shopId, r, SOC.rankIndex, dayOf(this.S.t)); // this week's spellbooks, scrolls, manuals
+    return [...new Set([...base, ...more, ...books])].filter((id) => ITEMS[id]);
   }
   buy(id, n, npc, shopId) {
     const S = this.S;
@@ -2940,15 +2951,19 @@ export class Game {
       this.player.body.vel = { x: 0, y: 0, z: 0 };
       this.intKey = null; this.lastRegion = null; this.flyTime = 0;
       this.r.updateChunks(this.world, p.x, p.z, 400);
-      this.advanceTime(TR.TELEPORT.minutes * 60);
+      if (!A.instant) this.advanceTime(TR.TELEPORT.minutes * 60); // Greater Teleportation and Gate take no time to cast
+      // Gate: the portal reaches the companions you left waiting in the borderlands too, and they step through
+      const pulled = A.gate ? S.party.filter((pid) => { const x = S.companions[pid]; if (!x?.waitAt || x.waitAt.city || x.caravan) return false; x.waitAt = null; return true; }).map((pid) => S.companions[pid].name) : [];
       const left = S.party.filter((pid) => S.companions[pid]?.waitAt).map((pid) => S.companions[pid].name);
-      msg = `${c === S.player ? 'You speak' : c.name + ' speaks'} the words of Teleportation; the world folds, and the party stands at ${D.name}.${left.length ? ` ${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still waiting where you left them.` : ''}`;
+      msg = A.gate ? `${c === S.player ? 'You open' : c.name + ' opens'} a Gate: a disc of darkness, and the party walks out of it at ${D.name}.${pulled.length ? ` ${pulled.join(' and ')} step${pulled.length > 1 ? '' : 's'} through from where you left them.` : ''}`
+        : `${c === S.player ? 'You speak' : c.name + ' speaks'} the words of ${A.name}; the world folds, and the party stands at ${D.name}.`;
+      if (left.length) msg += ` ${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still waiting where you left them.`;
       this.journal(`Teleported to ${D.name}.`);
     } else if (A.revive) {
-      if (!(t.injured > 0)) return `${t.name} carries no wound from a fall in battle; Raise Dead would do nothing.`;
+      if (!(t.injured > 0)) return `${t.name} carries no wound from a fall in battle; ${A.name} would do nothing.`;
       t.injured = 0;
-      t.hp = Math.max(t.hp, Math.round(CH.derived(t).maxHp * 0.3));
-      msg = `${c.name} calls ${t.name} back from the brink. Their battle wounds are gone.`;
+      t.hp = Math.max(t.hp, Math.round(CH.derived(t).maxHp * (A.revive >= 1 ? 1 : 0.3)));
+      msg = `${c.name} calls ${t.name} back from the brink. Their battle wounds are gone${A.revive >= 1 ? ', and they stand whole' : ''}.`;
     } else if (A.kind === 'heal') {
       const amt = Math.round((A.base || 0) + (A.power || 0) * d.heal);
       const who = A.allies ? this.partyChars() : [t];
@@ -2963,11 +2978,83 @@ export class Game {
       }
       if (!parts.some((p) => p.includes('+'))) return parts.length ? parts.join('; ') + '.' : `Nobody needs healing.`;
       msg = `${A.name}: ${parts.join(', ')}.`;
+    } else if (A.fieldFx) {
+      const r = this.fieldEffect(c, A);
+      if (!r.ok) return r.msg;
+      msg = r.msg;
+      if (r.paid) { if (A.tier) CH.addDeed(c, 'spells'); this.sfx('cast'); return msg; }
     } else return `${A.name} has no use outside battle.`;
     c.mp -= A.mp || 0; c.sp -= A.sp || 0;
     if (A.tier) CH.addDeed(c, 'spells');
     this.sfx(A.kind === 'heal' ? 'heal' : 'cast');
     return msg;
+  }
+
+  // What the story's everyday and great magic does outside battle (data/canon_magic.js fieldFx). Returns {ok, msg}.
+  fieldEffect(c, A) {
+    const S = this.S, P = this.player.body.pos, party = this.partyChars();
+    const no = (msg) => ({ ok: false, msg }), ok = (msg) => ({ ok: true, msg });
+    const way = (x, z) => { const d = Math.hypot(x - P.x, z - P.z); return d < 8 ? 'right here' : `about ${Math.max(10, Math.round(d / 10) * 10)} paces ${H.bearing(P.x, P.z, x, z)}`; };
+    const sp = (n) => { for (const x of party) x.sp = Math.min(CH.derived(x).maxSp, x.sp + n); };
+    const wild = !this.city && !this.tomb;
+    switch (A.fieldFx) {
+      case 'warm': sp(10); return ok(`${c.name} warms the party's food through. Everyone eats hot (+10 SP each).`);
+      case 'water': sp(6); return ok(`Clean water fills every cup and flask (+6 SP each).`);
+      case 'compass': {
+        if (!wild) return no('The needle spins: you are already in a settlement.');
+        const towns = Object.values(PLACES).filter((q) => q.kind === 'village' || q.kind === 'city' || q.kind === 'town');
+        const near = towns.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
+        return ok(`A small needle of light points the way: ${near.name}, ${way(near.x, near.z)}.`);
+      }
+      case 'compass_all': {
+        const qt = questTargets(this).filter((t) => t.x != null);
+        if (!qt.length) return no('Nothing you are after has a place the needles can find.');
+        return ok(qt.map((t) => `${t.title}: ${t.what}, ${way(t.x, t.z)}`).join('\n'));
+      }
+      case 'board': S.boardUntil = S.t + 2 * HOUR; return ok('A floating board of force falls in behind you. For two hours you can carry 40 more before you are slowed.');
+      case 'odorless': S.odorlessUntil = S.t + 2 * HOUR; return ok('Your scent is gone. For two hours, anything hunting you notices you half as fast.');
+      case 'march': S.marchUntil = S.t + HOUR; return ok('Your stride lengthens. For an hour you move a quarter faster.');
+      case 'unknowable': S.unknowableUntil = S.t + 10 * 60; return ok('You vanish from every sense. For ten minutes nothing notices you.');
+      case 'message': {
+        const lines = Object.entries(S.companions).filter(([, x]) => x?.classes).map(([id, x]) => {
+          const d = CH.derived(x), where = x.caravan ? 'on the road with a caravan' : x.waitAt ? `waiting at ${x.waitAt.place}` : S.party.includes(id) ? 'with you' : 'away';
+          return `${x.name} (${where}): HP ${Math.round(x.hp)}/${d.maxHp}${x.injured ? ', wounded' : ''}${x.pendingLevels ? ', ready to advance' : ''}.`;
+        });
+        return lines.length ? ok(`${c.name} reaches out mind to mind.\n${lines.join('\n')}`) : no('There is nobody of yours to send a Message to.');
+      }
+      case 'spring': {
+        if (this.tomb) return no('The Tomb\'s floors will not open for a spring.');
+        for (const x of party) { const d = CH.derived(x); x.hp = Math.min(d.maxHp, x.hp + d.maxHp * 0.4); x.sp = d.maxSp; }
+        this.advanceTime(HOUR);
+        return ok('Steaming water wells up out of the ground. The party soaks for an hour: 40% of everyone\'s HP comes back, and all their SP.');
+      }
+      case 'locate': {
+        if (!wild) return no('Locate Object finds nothing from here: you are not in the borderlands.');
+        const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[`${ch.x},${Math.floor(heightAt(ch.x, ch.z)) + 1},${ch.z}`]);
+        if (!left.length) return no('Every chest left in the wild has been opened.');
+        const n = left.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
+        return ok(`The spell tugs at you: a ${n.label.toLowerCase()} lies ${way(n.x, n.z)}.`);
+      }
+      case 'scry': case 'scry_near': {
+        if (!wild) return no('There is nothing out here to watch.');
+        const R = A.fieldFx === 'scry' ? 200 : 100;
+        const packs = this.entities.packs.filter((pk) => pk.ents.length && Math.hypot(pk.home.x - P.x, pk.home.z - P.z) < R);
+        if (!packs.length) return ok(`${A.name}: no monsters within ${R} paces.`);
+        return ok(`${A.name}:\n` + packs.map((pk) => { const e = pk.ents[0].body.pos; return `${countNames(pk.members.map(([mid]) => MONSTERS[mid]?.name || mid))}, ${way(e.x, e.z)}`; }).join('\n'));
+      }
+      case 'weather': {
+        if (this.tomb || this.city) return no('There is no sky here to command.');
+        S.clearSkyUntil = S.t + 6 * HOUR;
+        return ok('The clouds tear apart at your word. No rain, storm or fog for the next six hours.');
+      }
+      case 'fortress': {
+        if (!wild) return no('There is no room for a tower here.');
+        c.mp -= A.mp || 0; // paid now: the night that follows is the spell
+        this.rest(8, true, 'fortress');
+        return { ok: true, msg: 'A tower of black stone rises around the party. You sleep behind its walls and wake restored.', paid: true };
+      }
+    }
+    return no(`${A.name} has no use outside battle.`);
   }
 
   // ------------------------------------------------------------------ items outside battle
@@ -3001,8 +3088,14 @@ export class Game {
     if ((who.learned || []).includes(it.teaches)) return `${who.name} already knows ${ab.name}.`;
     const school = ab.school || 'arcane';
     const casterType = school === 'necro' ? 'arcane' : school;
-    if (!CH.casterLevels(who)[casterType]) return `${who.name} has no ${casterType} caster levels and can make nothing of it.`;
-    if (!CH.tierOk(who, it.teaches)) return `${ab.name} is a tier ${ab.tier} spell. ${who.name} cannot cast that tier yet.`;
+    if (school === 'martial') { // a martial-arts manual: for those who fight with a weapon or fists by trade
+      if (!CH.fightsByTrade(who)) return `${who.name} has no warrior's training to make anything of it.`;
+    } else if (ab.superTier) {
+      if (!CH.tierOk(who, it.teaches)) return `${ab.name} is super-tier magic. Only someone of total level ${CH.SUPER_TIER_LEVEL} or more can use it.`;
+    } else {
+      if (!CH.casterLevels(who)[casterType]) return `${who.name} has no ${casterType} caster levels and can make nothing of it.`;
+      if (!CH.tierOk(who, it.teaches)) return `${ab.name} is a tier ${ab.tier} spell. ${who.name} cannot cast that tier yet.`;
+    }
     CH.invRemove(this.S.inv, id, 1);
     (who.learned ||= []).push(it.teaches);
     this.advanceTime(2 * HOUR);

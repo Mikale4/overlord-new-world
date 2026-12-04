@@ -99,7 +99,7 @@ export const CITIES = {
     ],
   },
   theocracy: {
-    inn: 20, innName: 'The Pilgrim\'s Rest', shop: ['spices', 'wine', 'holy_water', 'holy_symbol', 'vestments', 'holy_mace', 'scroll_healing', 'scroll_summon_angel', 'potion_healing', 'antidote', 'book_gods'],
+    inn: 20, innName: 'The Pilgrim\'s Rest', shop: ['spices', 'wine', 'holy_water', 'holy_symbol', 'vestments', 'holy_mace', 'scroll_healing', 'scroll_summon_angel', 'potion_healing', 'antidote', 'book_gods', 'tome_summon_angel_2', 'tome_holy_light_spell', 'tome_holy_ray', 'tome_anti_evil_protection', 'scroll_summon_angel_2', 'scroll_holy_light_spell', 'scroll_holy_ray'],
     special: ['temple'],
     rumours: [
       [0, 'The Theocracy holds back the tide of demi-human nations to the south and east. Humanity survives because the Theocracy fights.'],
@@ -145,7 +145,7 @@ export const CITY_MAPS = { arwintar: true, capital: true };
 export const CITY_SHOPS = {
   arwintar: {
     market: { name: 'The plaza market', sells: ['fine_silk', 'glassware', 'wine', 'steel_ingot', 'potion_healing'], buys: null },
-    academy: { name: 'The Imperial Magic Academy', sells: ['tome_fireball', 'tome_haste', 'tome_lightning', 'tome_fly', 'scroll_fireball', 'mana_potion'], buys: ['magic', 'potion'] },
+    academy: { name: 'The Imperial Magic Academy', sells: ['tome_fireball', 'tome_haste', 'tome_lightning', 'tome_fly', 'scroll_fireball', 'mana_potion', 'tome_thunderball', 'tome_iceball', 'tome_electrosphere', 'tome_dimensional_move', 'tome_silence', 'tome_message', 'tome_charm_species', 'tome_summon_undead_4', 'scroll_thunderball', 'scroll_iceball'], buys: ['magic', 'potion'] },
     armoury: { name: 'The Imperial Armoury', sells: ['longsword_steel', 'chainmail_steel', 'longsword_mithril', 'chainshirt_mithril', 'steel_ingot'], buys: ['weapon', 'armor', 'ore'] },
   },
   capital: {

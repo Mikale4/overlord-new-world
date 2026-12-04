@@ -75,6 +75,9 @@ export function gearSources(id) {
   if (n) { out.push(['Made', `by tempering a ${ITEMS[base]?.name} ${n} time${n > 1 ? 's' : ''} at a smith or your own anvil`]); return out; }
   const shops = Object.entries(SOC.SHOPS).filter(([, sh]) => sh.items.includes(id)).map(([, sh]) => sh.name);
   for (const [k, tiers] of Object.entries(TRE.SHOP_RANKS)) for (const [rk, ids] of tiers) if (ids.includes(id)) shops.push(`${SOC.SHOPS[k]?.name || k} (from ${Q.rankName(rk)} rank)`);
+  for (const [k, tiers] of Object.entries(TRE.SPELL_STOCK)) for (const [rk, ids] of tiers) if (ids.includes(id)) shops.push(`${SOC.SHOPS[k]?.name || k} (from ${Q.rankName(rk)} rank, some weeks)`);
+  const nb = TRE.NAZ_BOOKS.find(([r]) => TRE.nazBookList(r).includes(id) && !TRE.nazBookList(r - 1).includes(id));
+  if (nb) shops.push(`the Tomb's buyer, for those Nazarick ranks ${NZ.RANKS[nb[0]].name} or higher (some weeks)`);
   if (shops.length) out.push(['Sold at', [...new Set(shops)].join(', ')]);
   const chests = TRE.WORLD_CHESTS.filter((c) => c.always.includes(id)).map((c) => `${c.label}, out in the wild near ${nearestPlace(c.x, c.z)}${c.lock ? ' (locked)' : ''}${c.seal ? ' (sealed)' : ''}`);
   if (chests.length) out.push(['Found in', chests.join('; ')]);
@@ -898,7 +901,7 @@ export class UI {
     const g = this.g, S = g.S, c = this.charSel();
     const eq = el('div', 'equip');
     eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>
-      <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / 60 (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>`;
+      <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / ${g.weightLimit()} (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>`;
     body.appendChild(eq);
     // tapping something worn shows its stats first (with Take off), rather than pulling it off at once
     this.bind(eq, '[data-slot]', (d) => { if (c.equip[d.slot]) this.itemDetail(c.equip[d.slot], c, d.slot); });

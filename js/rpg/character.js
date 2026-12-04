@@ -70,6 +70,7 @@ export function casterLevels(c) {
   return out;
 }
 const SCHOOL_CASTER = { arcane: 'arcane', necro: 'arcane', divine: 'divine', nature: 'nature' };
+export const SUPER_TIER_LEVEL = 70;
 export function maxTier(c, school) {
   const cl = casterLevels(c)[SCHOOL_CASTER[school] || school] || 0;
   let t = 0;
@@ -81,6 +82,7 @@ export function maxTier(c, school) {
 export function tierOk(c, id) {
   const a = ABILITIES[id];
   if (!a || !a.tier) return true;
+  if (a.superTier) return totalLevel(c) >= SUPER_TIER_LEVEL; // super-tier magic: anyone of total level 70 and above
   return maxTier(c, a.school) >= a.tier;
 }
 
@@ -174,6 +176,10 @@ export function pendingSpells(c) {
     }
   }
   return out;
+}
+// Someone who fights by trade: a level in any job that teaches martial arts (what a martial-arts manual needs).
+export function fightsByTrade(c) {
+  return Object.entries(c.classes || {}).some(([k, l]) => l > 0 && Object.values(CLASSES[k]?.grants || {}).flat().some((id) => ABILITIES[id]?.school === 'martial'));
 }
 export function passives(c) { return knownAbilities(c).filter((id) => ABILITIES[id].kind === 'passive'); }
 export function actives(c) { return knownAbilities(c).filter((id) => ABILITIES[id].kind !== 'passive'); }

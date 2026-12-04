@@ -3,6 +3,7 @@
 
 import { defineGear, GEAR_MATS } from './gear.js';
 import { defineCanonGear } from './canon_gear.js';
+import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 
 // Tempered gear (rpg/smithing.js temperPlan) has its own id, the plain id with '+1' to '+3' on the end. Those are
 // made the first time anything asks for one, so a save that holds a 'longsword_steel+2' finds it waiting.
@@ -190,6 +191,23 @@ add('lockpick', { name: 'Lockpick', type: 'tool', stack: true, value: 15, weight
 // Tomes teach a spell to a caster who can reach its tier.
 const TOMES = { charm_person: 400, sleep: 300, invisibility: 900, fly: 2500, fireball: 3500, lightning: 3200, haste: 2800, magic_shield: 350, acid_arrow: 900, fear: 900, touch_of_undeath: 500 };
 for (const [sp, v] of Object.entries(TOMES)) add('tome_' + sp, { name: 'Tome: ' + sp.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), type: 'book', value: v, weight: 1, teaches: sp });
+// The story's spells, metamagic and martial arts (data/canon_magic.js): a tome for every spell, a manual for every
+// martial art, and a scroll for each battle spell up to the 5th tier (data/treasure.js says where each is sold).
+const TOME_VALUE = [80, 300, 800, 2500, 5000, 9000, 16000, 28000, 45000, 70000, 110000, 200000];
+const ORDW = ['0th', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+for (const [id, a] of Object.entries(CANON_SPELLS)) {
+  const what = a.superTier ? `the super-tier spell ${a.name}` : `the ${ORDW[a.tier]}-tier spell ${a.name}`;
+  const rarity = a.superTier ? 'legend' : a.tier >= 8 ? 'rare' : a.tier >= 5 ? 'fine' : 'common';
+  add('tome_' + id, { name: 'Tome: ' + a.name, type: 'book', value: TOME_VALUE[a.tier], weight: 1, teaches: id, canon: true, rarity,
+    desc: `A spellbook of ${what}. Study it (two hours) to learn it for good, ${a.superTier ? 'if your total level is 70 or more' : 'if your magic reaches its tier'}.` });
+  if (scrollable(a)) add('scroll_' + id, { name: 'Scroll: ' + a.name, type: 'scroll', stack: true, value: Math.round(TOME_VALUE[a.tier] * 0.35), weight: 0, use: { cast: id, battle: true }, canon: true, rarity: a.tier >= 4 ? 'fine' : 'common',
+    desc: `A scroll with ${what} written in it. Read it aloud in battle to cast the spell once, at least as strongly as its tier, whoever you are; the scroll is used up.` });
+}
+for (const [id, a] of Object.entries(CANON_MARTIAL)) {
+  const name = a.name.replace('Martial Art: ', '');
+  add('manual_' + id, { name: 'Manual: ' + name, type: 'book', value: 400 + (a.sp || 6) * 120, weight: 1, teaches: id, canon: true, rarity: (a.sp || 0) >= 12 ? 'fine' : 'common',
+    desc: `The martial art ${name}, written down by someone who had mastered it, drills and all. Two hours of practice teach it to anyone who fights by trade.` });
+}
 add('tome_negative_energy', { name: 'Tome of Negative Energy', type: 'book', value: 2400, weight: 1, desc: 'Forbidden study of death magic. A requirement for the Necromancer class.', rarity: 'fine' });
 add('codex_unmaking', { name: 'Codex of Unmaking', type: 'book', value: 20000, weight: 1, respec: true, rarity: 'rare', desc: 'Read aloud to someone, it unwrites every racial and job level they have taken, but not the experience behind them. They keep their character level and choose their classes again, one level at a time. Attributes, attribute points, crafts and spells learned from tomes stay. The book crumbles once read.' });
 add('book_history', { name: 'History of the Kingdom', type: 'book', value: 60, weight: 1, lore: 'The Re-Estize Kingdom was founded some two hundred years ago. Its nobles now fight the royal faction more than they fight its enemies, and every autumn the Baharuth Empire marches on the Katze Plains to bleed it further.' });

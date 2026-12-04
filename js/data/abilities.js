@@ -8,6 +8,7 @@
 import { RACE_CLASS, rcId, modsText } from './raceclass.js';
 import { TRAITS } from '../rpg/traits.js';
 import { FORMS } from './callings.js';
+import { CANON_SPELLS, CANON_MARTIAL } from './canon_magic.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -302,6 +303,12 @@ export const ABILITIES = {
   brimstone_rain: { name: 'Brimstone Rain', kind: 'spell', school: 'arcane', mp: 14, cd: 3, range: 6, target: 'cell', aoe: 1, power: 0.9, base: 16, stat: 'matk', dtype: 'fire', status: [['burn', 0.5, 2, 5]], desc: 'Arch Devil. Burning stone falls on a 3×3 area within 6 cells: everyone caught takes 16 + 90% of your Spell power as fire damage, with a 50% chance to be Burning for 2 turns.' },
 };
 
+// The story's spells of every tier, its metamagic and its warriors' martial arts (data/canon_magic.js).
+for (const [id, a] of Object.entries({ ...CANON_SPELLS, ...CANON_MARTIAL })) if (!ABILITIES[id]) ABILITIES[id] = a;
+
+// A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.
+export const isSpellAb = (ab) => !!ab && (!!ab.tier || ab.kind === 'spell' || (!!ab.mp && !ab.sp && ab.school !== 'martial'));
+
 // Racial class features (data/raceclass.js): one passive per race and class family.
 for (const [race, fams] of Object.entries(RACE_CLASS)) for (const [fam, f] of Object.entries(fams)) {
   ABILITIES[rcId(race, fam)] = { name: f.name, kind: 'passive', school: 'racial', race, family: fam, mods: f.mods, desc: `${f.flavour} ${modsText(f.mods, TRAITS)}` };
@@ -318,6 +325,9 @@ export const STATUS_NAMES = {
   mdef_up: 'Magic defence up', eva_up: 'Evasion up', acc_up: 'Accuracy up', shield: 'Shielded', hidden: 'Hidden', mark: 'Marked', taunt: 'Taunted',
   guarded: 'Guarded', fortress: 'Fortress', rage: 'Rage', bless: 'Blessed', flameblade: 'Flame blade', defend: 'Defending', sunweak: 'Sunlight weakness',
   wet: 'Soaked', frozen: 'Frozen', guard: 'On guard', overwatch: 'Overwatch', empower: 'Empowered', offguard: 'Off guard', rout: 'Routing', sheathed: 'Blade sheathed',
+  silence: 'Silenced', mindward: 'Mind guarded', widen: 'Widen Magic', twin: 'Twin Magic', triplet: 'Triplet Magic', penetrate: 'Penetrate Magic', silentcast: 'Silent Magic',
+  ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
+  ward_acid: 'Warded: acid', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',
 };
 export const STATUS_HELP = {
   sheathed: 'their next melee blow comes from the sheath: +25% damage, +20% critical chance',
@@ -327,6 +337,10 @@ export const STATUS_HELP = {
   hidden: 'cannot be targeted from range; next attack is a sneak attack', guarded: 'attacks on them hit the guardian', fortress: 'takes half damage', bless: '+10 accuracy, +10% damage',
   rage: '+50% damage, −25% defence, fearless', flameblade: 'weapon hits add fire damage', shield: 'a barrier absorbs damage', wet: 'lightning hurts more, frost freezes, fire is dulled',
   empower: 'Spell, Nature and Healing power raised',
+  silence: 'cannot cast spells', mindward: 'cannot be charmed, frightened or put to sleep by an enemy',
+  widen: 'their next spell covers 1 more cell all round', twin: 'their next attack spell is cast twice', triplet: 'their next attack spell is cast three times',
+  penetrate: 'their next spell goes through magic immunity and is harder to resist', silentcast: 'their next spell does not give them away',
+  ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt'].map((d) => ['ward_' + d, `takes half ${d === 'negative' ? 'negative-energy' : d === 'slash' ? 'slashing' : d === 'pierce' ? 'piercing' : d} damage`])),
   rout: 'their line has broken: they run for the edge of the field and leave it, and fight no more',
   offguard: 'caught unaware until their first turn: hits on them count as sneak attacks (+15 accuracy, +25% damage, +20% critical chance), and they dodge less',
 };
@@ -334,7 +348,7 @@ export const STATUS_HELP = {
 export function abilityName(id) { return ABILITIES[id]?.name || id; }
 
 const DTYPE_NAME = { sonic: 'Sonic', fire: 'Fire', cold: 'Cold', lightning: 'Lightning', acid: 'Acid', holy: 'Holy', negative: 'Negative', arcane: 'Arcane', poison: 'Poison', pierce: 'Piercing', blunt: 'Blunt', slash: 'Slashing' };
-const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smoke', holy: 'Holy ground', unholy: 'Defiled ground', spirit: 'Spirit circle' };
+const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smoke', holy: 'Holy ground', unholy: 'Defiled ground', spirit: 'Spirit circle', bones: 'Wall of bones (impassable)' };
 // Which power a spell works with, as the skill window names it.
 const powerName = (A) => (A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
 const powerLabel = (A) => (powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
@@ -360,7 +374,9 @@ export function abilityFacts(id) {
   if (!A) return [];
   if (A.kind === 'passive') return [A.mods?.when ? 'Passive · only while its condition holds' : 'Passive · always on'];
   const f = [];
-  f.push([A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : ''].filter(Boolean).join(' + ') || 'No cost');
+  f.push([A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.xpCost ? `${pct(A.xpCost)} of a level's experience` : ''].filter(Boolean).join(' + ') || 'No cost');
+  if (A.superTier) f.push('Super-tier: total level 70 · pierces magic immunity');
+  if (A.quick) f.push('Free: you still act this turn');
   if (A.cd && A.cd < 90) f.push(`Cooldown ${turnsTxt(A.cd)}`);
   if (A.uses) f.push(`Once per battle`);
   if (A.still) f.push('Only before you move');
@@ -383,6 +399,11 @@ export function abilityFacts(id) {
   if (A.ignoreDef) f.push(`Ignores ${pct(A.ignoreDef)} of defence`);
   if (A.lifesteal) f.push(`Heals you ${pct(A.lifesteal)} of damage`);
   if (A.execute) f.push(`Kills non-bosses below ${pct(A.execute)} HP`);
+  if (A.slay) f.push(`${pct(A.slay[0])} chance: instant death (living, not bosses)`);
+  if (A.dispel) f.push('Strips spells and blessings');
+  if (A.reveal) f.push('Finds hidden enemies');
+  if (A.blink) f.push('Teleports you');
+  if (A.summonAfter) f.push(`Then summons ${A.summonAfter.n}, ${turnsTxt(A.summonAfter.turns)}`);
   for (const [sid, ch, turns, val] of A.status || []) f.push(`${ch < 1 ? pct(ch) + ' chance: ' : ''}${statusTxt(sid, val)}, ${turnsTxt(turns)}`);
   for (const [sid, , turns, val] of A.selfStatus || []) f.push(`${A.allies ? 'You and allies' : 'You'}: ${statusTxt(sid, val)}, ${turnsTxt(turns)}`);
   if (A.cleanse) f.push(`Cures ${A.cleanse.join(', ')}`);

@@ -167,6 +167,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 **Living world**
 - About 150 NPCs (27 of them canon characters) with daily routines (work, meals, inn, temple, patrols, sleep in their own beds), memory of what you
   did to or for them, and affection.
+- **Ordinary people talk like people** (`js/data/lines.js`, about 500 hand-written lines, chosen by `js/sim/talk.js`).
+  What someone says depends on who they are (farmer, guard, the silver inn's keeper, an Imperial Knight), where,
+  the hour, the weather, the season, how they feel about you, and the story: Carne's farmers talk about the knights
+  the week after the raid, the wall while it goes up, the harvest come autumn; E-Rantel's guards about the
+  cemetery the night the dead rose, the army after the Katze Plains, and the Death Knights once the city is ceded.
+  They notice you too: your plate, your title (a knight is "Sir" or "Dame", a baron "my lord"), your fief, a bounty
+  on you here, your wounds, a full or empty purse, a thief's walk, and your race when it shows (an angel is knelt
+  to; an orc may be told to keep its distance; a fellow lizardman is asked which tribe). "How are things?" gets up to
+  three things a day on their mind, then they have work to get back to; the first chat of the day warms them a
+  little, never past friendly. People who fear or hate you only say what that sounds like, and will not chat.
+  Arwintar and the royal capital have their own lines; the borderlands' gossip stays in the borderlands. A
+  greeting holds for four hours, so reopening a conversation does not reroll it.
 - A temple altar is only as good as who is there. You can pray at it or leave an offering at any hour, but a
   wedding needs a priest of that temple standing near, awake; the altar says who is tending the candles, or that
   nobody is. The cemetery crypt's altar is no temple's: nothing answers a prayer there, unless you are undead.
@@ -489,8 +501,10 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
 - **No rival guilds**, and no children after marriage.
-- Content depth: dialogue is mostly built from systems (roles, memory, news, quests) rather than hand-written lines
-  for every NPC; only the canon characters have their own greetings.
+- **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
+  follow the story and you, but you cannot argue, ask follow-up questions or change their minds by talking; the
+  canon characters have one story-aware greeting each, and their own scenes. Ordinary people have no names of
+  their own in what they say about each other (no gossip about a neighbour by name).
 - Balance is rough. A level 1 character should not expect to beat the knights raiding the villages.
 
 ## Code layout
@@ -513,8 +527,8 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
                          a fight (threat.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
-                         how fast someone notices you (senses.js)
-js/data/                 races, classes, abilities, items, monsters, blocks
+                         how fast someone notices you (senses.js), what people say to you (talk.js)
+js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js)
 js/ui/                   all menus and screens
 tests/                   headless tests (node --test)
 ```

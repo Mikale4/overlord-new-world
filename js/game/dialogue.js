@@ -15,6 +15,7 @@ import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
+import * as TALK from '../sim/talk.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -45,26 +46,20 @@ function nameOf(n) { return n.name; }
 function titleOf(n) { return n.title || ROLE_INFO[n.role]?.title || ''; }
 function bye(label = 'Goodbye') { return { label, fn: () => null }; }
 
+// The canon characters' own lines first; everyone else's come from data/lines.js (sim/talk.js picks one).
 function greeting(g, n) {
-  const S = g.S, att = attitude(n), name = pc(g).name;
-  const h = hourOf(S.t);
   const special = CANON[n.id]?.(g, n);
   if (special) return special;
-  if (n.mem.length && att === 'hateful') return `"You. I remember what you did." ${n.name} glares at you.`;
-  if (att === 'terrified') return `${n.name} flinches away from you. "W-what do you want?"`;
-  if (att === 'hostile') return `"What do you want?" ${n.name} doesn't bother to hide their dislike.`;
-  if (att === 'warm' || att === 'devoted') return `"${name}! Good to see you."`;
-  if (att === 'friendly') return `"Ah, ${n.met ? name : 'hello there'}. What can I do for you?"`;
-  const tod = h < 11 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening';
-  if (n.city) return cityGreeting(n, tod);
-  const lines = {
-    guard: `"${tod}. Keep out of trouble."`, captain: '"Make it quick. I\'ve a city to keep."', innkeeper: '"Room, drink, or trouble? I only sell the first two."',
-    shopkeeper: '"Welcome! Have a look around."', smith: '"Mind the forge. What\'re you after?"', farmer: `"${tod}. Not from around here, are you?"`,
-    child: '"Are you an adventurer? Do you have a sword?"', beggar: '"Spare a copper, friend?"', thug: '"You lost?"', adventurer: '"Another new face. Looking for work?"',
-    mercenary: '"Need a blade? I don\'t come cheap, but I come sober."', priest: '"May the Four watch over you."', receptionist: '"Welcome to the Adventurers\' Guild of E-Rantel."',
-    lizardman: '"A warm-blood. Speak, traveller."', goblin_ally: '"Oi. Friend of the village? Then you\'re all right."',
-  };
-  return lines[n.role] || `"${tod}."`;
+  return TALK.greetLine(g.S, n, talkEnv(g));
+}
+function talkEnv(g) {
+  return { weather: g.weather, acceptance: g.acceptance(), exposed: g.exposed(), placeLabel: (p) => g.placeLabel(p) };
+}
+function smallTalk(g, n, ent) {
+  const r = TALK.smallTalk(g.S, n, talkEnv(g));
+  // a few words with someone, once a day, warms them a little; it never makes a friend on its own
+  if (r.first && (n.aff || 0) < 40) n.aff = Math.min(40, (n.aff || 0) + 1);
+  return { who: n.name, sub: titleOf(n), text: r.text, opts: [...(r.done ? [] : [{ label: 'And?', fn: () => smallTalk(g, n, ent) }]), { label: 'Back', fn: () => npcMenu(g, n, ent) }] };
 }
 
 // Story-aware lines for canon characters. Returning null falls back to the generic greeting.
@@ -131,6 +126,7 @@ function npcMenu(g, n, ent, calmed) {
   const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : greeting(g, n), opts };
   n.met = true;
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
+  if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
   if (n.city) opts.push({ label: 'Where can I find…?', fn: () => directions(g, n, ent) });
   // Quests: turn-ins first
@@ -221,45 +217,6 @@ const VENUE_LABEL = {
   smith: 'Trade (weapons and armour)', books: 'Browse the Magic Guild\'s books and scrolls', apothecary: 'Trade (potions and herbs)', chapel: 'Ask the priests for healing',
   court: 'I would like a hearing at court.', blackmarket: 'I hear you sell what the law forbids.',
 };
-function cityGreeting(n, tod) {
-  const id = n.id.replace(/_\d+$/, '');
-  const lines = {
-    arw_knight: n.title === 'Imperial Knight' ? `"${tod}. Keep the Emperor's peace, traveller, and we will get along."` : `"${tod}. Move along, please."`,
-    arw_innkeeper: '"Welcome to the Singing Apple Pavilion. Rooms upstairs, wine from the Emperor\'s own vineyards, and no brawling."',
-    arw_server: '"Wine? The Pavilion\'s apple brandy is famous, you know. Or so we tell the foreigners."',
-    arw_stall: '"Imperial weights, fair prices. Have a look, take your time."',
-    arw_registrar: '"The Academy sells to buyers, not to browsers. Which are you?"',
-    arw_student: '"Are you here for the entrance examinations? No? Lucky you."',
-    arw_armourer: '"Imperial steel. Half the Knights in this city wear my work."',
-    arw_arenamaster: '"Here to fight, or to watch? Either way, it costs someone."',
-    arw_coachmaster: '"The Kingdom coach leaves when it is full, or when you pay for the empty seats."',
-    arw_worker: '"A worker, yes. No guild, no rules, no questions asked. You have a job?"',
-    arw_crowd: '"Did you see the last bout? Blood on the sand from one end to the other."',
-    cap_soldier: n.title === 'Royal Guard' ? `"${tod}. The castle is closed to those without business there. State yours to the Chamberlain."` : `"${tod}. Keep out of trouble, and out of the warehouse district after dark."`,
-    cap_innkeeper: '"The Rock Dragon\'s Tail. Clean rooms, honest ale, and I don\'t ask who you work for."',
-    cap_server: '"Ale or wine? The wine\'s from the south and costs twice what it\'s worth. Everything here does."',
-    cap_sellsword: '"Between contracts. The nobles hire swords and then forget to pay them. You pay up front?"',
-    cap_stall: '"Best prices on the plaza, before the tax-farmers take their cut. Look all you like."',
-    cap_smith: '"Kingdom steel. The army orders and doesn\'t pay, so I sell to whoever does."',
-    cap_magister: '"The Magic Guild sells to anyone with coin. Most of the capital still thinks a spellbook is a curiosity."',
-    cap_apothecary: '"Potions, antidotes, mana draughts. And yes, I buy herbs, if they\'re fresh."',
-    cap_priest: '"The Four watch over all of us. The temple heals any who ask, for an offering to keep the lamps lit."',
-    cap_acolyte: '"Peace of the Four on you. Are you hurt? The Father will see you."',
-    cap_chamberlain: '"The King hears petitions when he is able. A gift for the court eases the waiting, I find."',
-    cap_coachmaster: '"The post coach to E-Rantel, by the East Road. Most of a week, if the roads are kind. They seldom are."',
-    cap_fence: '"You\'re lost, friend. Unless you\'re not. Which is it?"',
-    cap_ruffian: '"Move along. This street belongs to someone, and it isn\'t you."',
-    cap_beggar: '"A copper for an old soldier? I bled at Katze, every year they sent us."',
-  };
-  if (lines[id]) return lines[id];
-  if (n.city === 'capital') {
-    if (n.role === 'child') return '"Are you an adventurer? Have you killed a dragon? My father says adventurers are no better than thieves."';
-    if (n.title === 'Noble' || n.title === 'Noblewoman') return `"${tod}." They look at your boots before your face. "You are not of the court, I think."`;
-    return `"${tod}. Up from the country? Mind your purse; this city takes what it can."`;
-  }
-  if (n.role === 'child') return '"Are you from the Kingdom? Is it true your king has no proper army?"';
-  return `"${tod}. You are not from Arwintar, are you? It shows."`;
-}
 function cityNews(g, n, ent) {
   const S = g.S, rng = new RNG(hashStr(n.id) + dayOf(S.t) * 7);
   const said = TR.rumoursAt(n.city, S.t, () => rng.float(0, 1));

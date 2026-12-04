@@ -131,7 +131,7 @@ function leaf(p, x, y, z, b) {
   const cur = p.get(x, y, z);
   if (cur === 0 || cur === B.TALLGRASS || cur === B.FLOWER_RED || cur === B.FLOWER_YELLOW) p.set(x, y, z, b);
 }
-function blob(p, cx, cy, cz, rx, ry, rz, b, seed) {
+export function blob(p, cx, cy, cz, rx, ry, rz, b, seed) {
   for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++)
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
       for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {

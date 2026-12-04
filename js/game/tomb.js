@@ -13,7 +13,8 @@
 //    of Statues near the Throne Room's doors.
 //  - 'guest': let in by day as the Tomb's guest (asked of Lupusregina by an Agent or higher, or by one who wears the
 //    Ring of Ainz Ooal Gown: rpg/nazarick.js guestWhy). A Gate brings you out on the Ninth Floor, where the household
-//    keeps its day around you (game/ninth.js), and the Gate over the gold ring takes you back.
+//    keeps its day around you (game/ninth.js), and the Gate over the gold ring takes you back. A guest the Tomb trusts
+//    can be taken down from there to the Sixth Floor (game/sixth.js), and come back up the same way.
 //
 // While Lupusregina leads you across the Glacier, a second arch at its north end is open too: step into it and you
 // come out on the Fourth Floor, by the Underground Lake, where Gargantua stands in the water. The arch behind you
@@ -34,6 +35,7 @@ import * as NZ from '../rpg/nazarick.js';
 import * as CH from '../rpg/character.js';
 import { moveBody } from './physics.js';
 import { NinthFloor } from './ninth.js';
+import { SixthFloor } from './sixth.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const BASE = TOMB.base;
@@ -162,6 +164,30 @@ export class TombVisit {
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
     return this.say('The Ninth Floor', this.ninth.welcome());
   }
+  // Down to the Sixth Floor, and back up: the people of the floor you leave go back to their days (nobody is simulated
+  // there while you are away), and the floor you come to fills with whoever its day puts there.
+  toSixth() {
+    const g = this.g, I = SPOTS.sixthIn;
+    this.ninth?.despawn();
+    this.clear();
+    this.stage = 'sixth';
+    this.sixth ||= new SixthFloor(this);
+    g.placePlayer({ x: I.x, y: I.y, z: I.z }, I.yaw);
+    g.camera.yaw = -I.yaw;
+    this.sixth.spawn();
+    this.openGate(SPOTS.sixthGate, 'Step into the Gate', Math.PI / 2);
+    return this.say('The Sixth Floor', this.sixth.welcome());
+  }
+  toNinth() {
+    const g = this.g, I = SPOTS.ninthIn;
+    this.sixth?.despawn();
+    this.clear();
+    this.stage = 'ninth';
+    g.placePlayer({ x: I.x, y: I.y, z: I.z }, I.yaw);
+    this.ninth.spawn();
+    this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
+    g.ui.toast('The Gate lets you out on the Ninth Floor again, among the gold and the marble.', 4000);
+  }
 
   // ------------------------------------------------------------------ a frame
   tick(e, dt) {
@@ -196,6 +222,7 @@ export class TombVisit {
     const g = this.g, P = g.player.body.pos;
     if (g.mode !== 'explore') return;
     if (this.stage === 'ninth') return this.ninth.check();
+    if (this.stage === 'sixth') return this.sixth.check();
     // the arch on the Fifth Floor: walking into its gate takes you up
     if (this.stage === 'escort' && Math.hypot(P.x - C(SPOTS.gateUp.x), P.z - C(SPOTS.gateUp.z)) < 1.1) return this.up();
     // the arch at the north end of the Glacier: down to the Fourth Floor; and the one there that brings you back
@@ -214,6 +241,7 @@ export class TombVisit {
   use(e) {
     const id = e.tid, S = this.S;
     if (this.ninth && (e.ninth || e.door9 || e.bench9)) return this.ninth.use(e);
+    if (this.sixth && (e.sixth || e.bench6)) return this.sixth.use(e);
     // whoever you speak to here, you know of now (data/nazarick_folk.js, asked about through Lupusregina later)
     const folk = { lupus: 'lupusregina', cocytus5: 'cocytus', gargantua: 'gargantua' }[id] || id;
     NZ.meetFolk(S, [folk]);
@@ -332,6 +360,11 @@ export class TombVisit {
     const g = this.g;
     if (this.stage === 'escort') return this.up();
     if (this.stage === 'ninth') return g.leaveTomb('back');
+    if (this.stage === 'sixth') return this.say('The Gate', 'The Gate stands on the sand, waiting. Where to?', [
+      { label: 'Back up to the Ninth Floor', fn: () => this.toNinth() },
+      { label: 'Out of the Tomb', fn: () => g.leaveTomb('back') },
+      { label: 'Stay a while', fn: () => null },
+    ]);
     if (this.stage === 'after') return g.leaveTomb(this.why === 'captive' ? 'push' : 'back');
   }
 
@@ -390,7 +423,7 @@ export class TombVisit {
   // after the Tomb has let you go: where you wake, what you remember
   afterword() {
     const g = this.g, o = this.out;
-    if (this.why === 'guest') return this.ninth.afterword();
+    if (this.why === 'guest') return (this.stage === 'sixth' ? this.sixth : this.ninth).afterword();
     if (this.why === 'prison' && o) {
       const gone = o.lost.length ? ` The ${o.lost.join(' and the ')} you were carrying ${o.lost.length > 1 ? 'are' : 'is'} gone.` : '';
       g.journal(o.talked ? `You woke in the grass outside Carne Village, ${o.days} days later, remembering nothing after the tomb. In its prison you gave up Father Anselm and his friends in the Holy City. The Tomb counts you its enemy no longer.${gone}`

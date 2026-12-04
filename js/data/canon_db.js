@@ -46,6 +46,7 @@ export const CANON_DB = {
   eclair: R(null, null, 'Ninth Floor', 'Head of the Tomb\'s cleaning', null),
   pulcinella: R(null, null, 'Outside the Tomb, at Demiurge\'s farms', 'Demiurge\'s assistant', null, { checked: ['where', 'duty'] }),
   gashokukochuuou: R(null, null, null, 'Area Guardian', null),
+  pinison: R('Dryad', null, 'Sixth Floor, its apple orchard', 'Raises an orchard of apple trees for the Tomb', null, { checked: ['race', 'where', 'duty'] }),
   fenrir: R(null, null, 'Sixth Floor', 'Aura\'s wolf and mount', null),
   quadracile: R(null, null, 'Sixth Floor', 'One of Aura\'s beasts', null),
   evil_lords: R(null, null, 'Seventh Floor', 'Demiurge\'s servants', null),

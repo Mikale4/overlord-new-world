@@ -25,7 +25,7 @@ what has not been started. Nothing is listed as done if it only exists as placeh
 ## Stage 1: the Tomb's people, as data (partial)
 
 Done:
-- `js/data/canon_db.js`: a record for each of the 34 entries in `js/data/nazarick_folk.js`, covering race, level,
+- `js/data/canon_db.js`: a record for each of the 35 entries in `js/data/nazarick_folk.js`, covering race, level,
   where they are, their duty, who made them, and what they carry.
   - Every field is either filled or listed as unknown.
   - Fields confirmed against a source during this work are marked as checked.
@@ -35,12 +35,16 @@ Done:
 - The Sous Chef's race (a myconid) is now confirmed. Pestonya's dog's head is confirmed, but her race is not named,
   so it stays unknown.
 - The Ninth Floor's people have fuller records in `js/data/ninth_folk.js`: rank in the household, their day, what
-  is unknown, and how this game draws them.
+  is unknown, and how this game draws them. The Sixth Floor's have the same in `js/data/sixth_folk.js`.
+- Pinison Pol Perlia, the dryad of the Sixth Floor's orchard, is added (race, where she is and her work checked
+  against fan sources).
+- Quadracile's description no longer claims a look and a kind of creature: neither could be confirmed, so both
+  are left unknown.
 
 Not done:
 - Job and racial class builds, attributes, HP and MP, resistances and immunities. Almost none of this is revealed
   in what I could check, so most of it will stay unknown rather than be made up.
-- More of the Tomb's people beyond these 34. Four General Maids are now in by name (Cixous, Foire, Increa and
+- More of the Tomb's people beyond these 35. Four General Maids are now in by name (Cixous, Foire, Increa and
   Lumière); the other named maids and the minor Area Guardians each need a confirmed source first.
 
 ## Stage 2: the ten floors (partial)
@@ -48,6 +52,9 @@ Not done:
 Built and walkable (`js/world/tomb.js`):
 - **Fourth Floor:** the underground lake, with Gargantua.
 - **Fifth Floor:** the Glacier and the Ice Prison, with Cocytus and Neuronist.
+- **Sixth Floor**, which a trusted guest can be taken down to from the Ninth (Trusted Agent or higher, or the
+  ring): the Amphitheatre with golems in its seats, a jungle under an open sky that keeps the hours, the Giant Tree
+  with the twins' room in it, a pool, and Pinison's orchard. All of it is much smaller than the story's.
 - **Ninth Floor**, which a guest can visit (Agent or higher, or the ring):
   - the Pleiades' station;
   - the gallery of the members' rooms, with 24 of the 41 doors, lit as members come home;
@@ -55,12 +62,12 @@ Built and walkable (`js/world/tomb.js`):
   - the dining hall, the kitchen, the bar, the spa, and the maids' hall with its beds.
 - **Tenth Floor:** the hall before the Throne Room, and the Throne Room.
 
-Except for the Ninth Floor, these are entered only when the Tomb brings you in.
+Except for the Ninth and Sixth Floors, these are entered only when the Tomb brings you in.
 
-Not built: the First to Third Floors, the Sixth to Eighth Floors, the Treasury, the Great Library and the rest. They
+Not built: the First to Third Floors, the Seventh and Eighth Floors, the Treasury, the Great Library and the rest. They
 will be built from the story's descriptions of each place, in this game's own architecture.
 
-## Stage 3: routines and duties (partial: the Ninth Floor)
+## Stage 3: routines and duties (partial: the Ninth and Sixth Floors)
 
 Done, for the Ninth Floor (`js/data/ninth_folk.js`, `js/game/ninth.js`):
 - **Fourteen people, each with their own day.** Their schedules, hour by hour, say where they are and what they
@@ -81,10 +88,22 @@ Done, for the Ninth Floor (`js/data/ninth_folk.js`, `js/game/ninth.js`):
   - arriving at once further off;
   - worked out from the schedule while you are elsewhere. Their pages through Lupusregina say where each is now.
 
+Done, for the Sixth Floor (`js/data/sixth_folk.js`, `js/game/sixth.js`), on the same engine
+(`js/data/household.js`, `js/game/household.js`):
+- **Four people, each with their own day:** Aura trains the beasts and walks the floor; Mare tends the forest, the
+  pool and the orchard; Fenrir keeps at Aura's heels and waits for her outside at meals; Pinison keeps her orchard
+  from day 75 (this game's date).
+- **Meetings:** lunch and supper in the Giant Tree, the evening show on the arena sand, and Mare and Pinison in
+  the orchard.
+- **They react to each other:** the twins pass words on the path, Fenrir sniffs at Pinison, and Pinison bows to
+  the twins.
+- **Away on story business:** Mare is outside raising the hill over the Tomb's walls until day 7.
+- **Levels of detail:** as on the Ninth Floor.
+
 Not done:
 - **Routines on the other built floors.** Cocytus, Neuronist, Gargantua and the Throne Room's people still stand
   in place.
-- **The Tomb's people outside the Ninth Floor.** They have no routines yet. Lupusregina in Carne Village, and
+- **The Tomb's people outside the Ninth and Sixth Floors.** They have no routines yet. Lupusregina in Carne Village, and
   Narberal and Momon in E-Rantel, keep routines like any townsperson.
 
 ## Stage 4: the timeline (partial)

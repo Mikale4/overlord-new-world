@@ -577,8 +577,9 @@ export class Game {
     if (!S) return;
     const pos = this.player.body.pos;
     const region = !this.city && katzeMask(pos.x, pos.z) > 0.45 ? 'katze' : '';
-    // the Tomb has its own skies: the Fifth Floor's is white and still, and the Tenth Floor has none
-    let w = this.tomb ? { rain: 0, cloud: 0.5, fog: 0, label: this.city.gen.regionName(pos.x, pos.z).includes('Fifth') ? 'The Glacier\'s white sky' : 'Deep underground' } : weatherAt(S.t, region);
+    // the Tomb has its own skies: the Fifth Floor's is white and still, the Sixth Floor's a made sky that keeps the
+    // hours (the sun and the stars still go over it), and the Tenth Floor has none
+    let w = this.tomb ? { rain: 0, cloud: 0.5, fog: 0, label: this.city.gen.regionName(pos.x, pos.z).includes('Fifth') ? 'The Glacier\'s white sky' : this.city.gen.regionName(pos.x, pos.z).includes('Sixth') ? 'The Sixth Floor\'s made sky' : 'Deep underground' } : weatherAt(S.t, region);
     if (!this.tomb && (S.clearSkyUntil || 0) > S.t) w = { ...w, rain: 0, fog: 0, cloud: Math.min(w.cloud || 0, 0.15), label: 'Clear (Control Weather)' };
     this.weather = w;
     const h = hourOf(S.t);

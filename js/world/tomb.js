@@ -18,7 +18,7 @@
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { newPlan, Painter } from './structures.js';
-import { idx, computeTop } from './gen.js';
+import { idx, computeTop, tree, blob } from './gen.js';
 import { fbm, hash2, smoothstep, clamp } from '../core/math.js';
 
 const { CS, H } = WORLD;
@@ -144,6 +144,65 @@ export const NINTH_BENCH = { x: STATION.x0 + 2, z: STATION.z0 + 5 };
 const ARCH9 = { x: 158, z: STATION.z0 };
 const RING9 = { x: 151, z: 10 };
 
+// ------------------------------------------------------------------------------------------ the Sixth Floor
+// The Jungle (this game's own layout, from what the story says is there): an open floor under the sky Blue Planet
+// made for it, whose sun and stars keep the hours of the world outside; a jungle closed in by walls of rock hung
+// with green; the Amphitheatre, built like the Colosseum, with golems in its stands for an audience; the Giant Tree,
+// where Aura and Mare live; a pool; and Pinison's apple orchard. One path runs east from the Amphitheatre's gate past
+// them all, and the floor's people walk it from place to place.
+export const SIXTH = { x0: 6, x1: 186, z0: 130, z1: 188 };
+export const sixthZ = (z) => z >= SIXTH.z0 - 6; // the Sixth Floor's columns (and the rock between it and the floors north of it)
+const edge6 = (x, z) => Math.min(x - SIXTH.x0, SIXTH.x1 - x, z - SIXTH.z0, SIXTH.z1 - z); // < 0: rock; < 3: the walls
+const AMPH = { x: 46, z: 159, rx: 26, rz: 21, qf: 0.56, qp: 0.62, qs: 0.92, top: BASE + 16 };
+const amphQ = (x, z) => Math.hypot((x - AMPH.x) / AMPH.rx, (z - AMPH.z) / AMPH.rz);
+function amphTop(q) { // the top solid block of the Amphitheatre at this distance out (null: the sand, or outside)
+  if (q < AMPH.qf || q >= 1) return null;
+  if (q < AMPH.qp) return BASE + 3; // the wall round the sand
+  if (q < AMPH.qs) return BASE + 4 + Math.min(7, Math.floor((q - AMPH.qp) / ((AMPH.qs - AMPH.qp) / 8))); // eight tiers
+  return AMPH.top; // the outer wall
+}
+const PATH6 = { z: 159, x0: AMPH.x + AMPH.rx, x1: 178 }; // the path east from the gate (z 158..160)
+export const TREE6 = { x: 124, z: 146, r: 6, ri: 4, top: BASE + 30 }; // the Giant Tree: its trunk, and the room in it
+export const SIXTH_BENCH = { x: 57, z: 156 }; // a bench on the arena sand, by the east gate
+const POND = { cx: 98, cz: 175, rx: 8, rz: 5 };
+const pondD = (x, z) => Math.hypot((x - POND.cx) / POND.rx, (z - POND.cz) / POND.rz);
+const ORCHARD = { x0: 148, x1: 176, z0: 166, z1: 183 };
+const APPLES = [];
+for (let x = 150; x <= 174; x += 4) for (let z = 168; z <= 180; z += 4) APPLES.push({ x, z });
+// the little paths off the main one: to the Giant Tree's door, down to the pool, into the orchard
+const SIDE6 = [{ x: TREE6.x, z0: TREE6.z + TREE6.r, z1: PATH6.z }, { x: POND.cx, z0: PATH6.z, z1: POND.cz - POND.rz - 1 }, { x: 160, z0: PATH6.z, z1: ORCHARD.z0 }];
+const onPath6 = (x, z) => (x >= PATH6.x0 && x <= PATH6.x1 && Math.abs(z - PATH6.z) <= 1) || SIDE6.some((s) => Math.abs(x - s.x) <= 1 && z >= s.z0 && z <= s.z1);
+const JUNGLE = [];
+for (let i = 0; i < 2400 && JUNGLE.length < 380; i++) {
+  const x = Math.floor(SIXTH.x0 + 4 + hash2(i, 1, 6061) * (SIXTH.x1 - SIXTH.x0 - 8)), z = Math.floor(SIXTH.z0 + 4 + hash2(i, 2, 6061) * (SIXTH.z1 - SIXTH.z0 - 8));
+  if (amphQ(x, z) < 1.22 || Math.hypot(x - TREE6.x, z - TREE6.z) < TREE6.r + 10 || (x >= ORCHARD.x0 - 4 && x <= ORCHARD.x1 + 4 && z >= ORCHARD.z0 - 4 && z <= ORCHARD.z1 + 4) || pondD(x, z) < 1.7) continue;
+  if (x >= PATH6.x0 - 5 && Math.abs(z - PATH6.z) <= 5) continue;
+  if (SIDE6.some((s) => Math.abs(x - s.x) <= 5 && z >= s.z0 - 2 && z <= s.z1 + 2)) continue;
+  if (JUNGLE.some((t) => Math.abs(t.x - x) < 4 && Math.abs(t.z - z) < 4)) continue;
+  const r = hash2(i, 3, 6061);
+  JUNGLE.push({ x, z, kind: r < 0.25 ? 'bigoak' : r < 0.62 ? 'swamp' : 'oak', r: hash2(i, 4, 6061) });
+}
+// Where the Sixth Floor's people go (game/sixth.js), as on the Ninth Floor (above): the main way is the path, z 159.
+export const SIXTH_PLACES = {
+  arena: { name: 'the Amphitheatre', at: { x: 50, z: PATH6.z }, via: [],
+    spots: [sp(42, 159, FW, 'work'), sp(37, 159, FE, 'work'), sp(46, 154, FS), sp(46, 164, FN), sp(52, 155, FW), sp(40, 154, FE, 'work'), sp(40, 164, FE, 'work'), sp(34, 156, FE)] },
+  tree: { name: 'the Giant Tree', at: { x: TREE6.x, z: TREE6.z + 4 }, via: [{ x: TREE6.x, z: PATH6.z }, { x: TREE6.x, z: TREE6.z + 8 }],
+    spots: [sp(121, 147, FS, 'sleep', [[124, 147]]), sp(127, 147, FS, 'sleep', [[124, 147]]), sp(123, 144, FE, 'sit', [[124, 147], [123, 146]]), sp(125, 144, FW, 'sit', [[124, 147], [125, 146]]),
+      sp(124, 147, FN), sp(122, 146, FE, null, [[124, 147]]), sp(126, 146, FW, null, [[124, 147]])] },
+  tree_out: { name: 'the foot of the Giant Tree', at: { x: TREE6.x, z: 156 }, via: [{ x: TREE6.x, z: PATH6.z }],
+    spots: [sp(121, 156, FN), sp(127, 156, FN), sp(124, 157, FN), sp(119, 155, FE, 'sleep'), sp(129, 155, FW, 'sleep')] },
+  pond: { name: 'the pool', at: { x: POND.cx, z: 168 }, via: [{ x: POND.cx, z: PATH6.z }],
+    spots: [sp(96, 168, FS, 'work'), sp(100, 168, FS, 'work'), sp(98, 167, FS), sp(93, 168, FS), sp(103, 168, FS)] },
+  orchard: { name: 'the orchard', at: { x: 160, z: 167 }, via: [{ x: 160, z: PATH6.z }],
+    spots: [sp(156, 170, FW, 'work', [[160, 170]]), sp(164, 170, FE, 'work', [[160, 170]]), sp(156, 174, FW, 'work', [[160, 174]]), sp(164, 174, FE, 'work', [[160, 174]]),
+      sp(160, 178, FS, 'work'), sp(160, 169, FS), sp(168, 178, FE, 'work', [[160, 178]])] },
+  jungle_w: { name: 'the jungle, west of the Giant Tree', at: { x: 86, z: PATH6.z }, via: [],
+    spots: [sp(86, 157, FS, 'work'), sp(86, 161, FN, 'work'), sp(89, 157, FS), sp(83, 161, FN)] },
+  jungle_e: { name: 'the jungle, east of the Giant Tree', at: { x: 146, z: PATH6.z }, via: [],
+    spots: [sp(146, 157, FS, 'work'), sp(146, 161, FN, 'work'), sp(143, 161, FN), sp(149, 157, FS)] },
+};
+for (const s of SIXTH_PLACES.tree.spots) if (s.act === 'sleep') s.bed = { x: s.x, z: s.z + 1 }; // the beds against the trunk's south wall
+
 // ------------------------------------------------------------------------------------------ where things are
 export const SPOTS = {
   cell: { x: 23, y: BASE + 1, z: 61, yaw: 0 }, // where you wake, facing the bars
@@ -179,6 +238,8 @@ export const SPOTS = {
   leaveGate: { x: 96, y: BASE + 1, z: 33 }, // where the Gate out opens after the audience (on the carpet, below the steps)
   ninthIn: { x: 151, y: BASE + 1, z: 12, yaw: 0 }, // a guest comes out of the Gate here, facing the gallery
   ninthRing: { x: RING9.x, y: BASE + 1, z: RING9.z }, // and leaves by a Gate opened over the ring
+  sixthIn: { x: 55, y: BASE + 1, z: 163, yaw: -Math.PI / 2 }, // on the Amphitheatre's sand, by its east gate, facing in
+  sixthGate: { x: 57, y: BASE + 1, z: 165 }, // and the Gate out, behind you
 };
 
 // ------------------------------------------------------------------------------------------ the land
@@ -190,6 +251,12 @@ function cliff(x, z) {
 const inBox = (b, x, z, m = 0) => x >= b.x0 - m && x <= b.x1 + m && z >= b.z0 - m && z <= b.z1 + m;
 const fifth = (x) => x < 70;
 export function tombRegion(x, z) {
+  if (sixthZ(z)) {
+    if (amphQ(x, z) < 1.02) return 'Nazarick: the Amphitheatre (Sixth Floor)';
+    if (Math.hypot(x - TREE6.x, z - TREE6.z) <= TREE6.r + 1.5) return 'Nazarick: the Giant Tree (Sixth Floor)';
+    if (inBox(ORCHARD, x, z)) return 'Nazarick: the Orchard (Sixth Floor)';
+    return 'Nazarick: the Jungle (Sixth Floor)';
+  }
   if (x >= NINTH.x0 - 2) {
     for (const [k, r] of Object.entries(ROOMS)) if (inBox(r, x, z)) return `Nazarick: the ${{ dining: 'Dining Hall', kitchen: 'Kitchen', bar: 'Bar', spa: 'Great Bath', maids: 'Maids\' Hall' }[k]} (Ninth Floor)`;
     if (inBox(STATION, x, z)) return 'Nazarick: the Pleiades\' Station (Ninth Floor)';
@@ -216,7 +283,7 @@ export class TombGenerator {
   get margin() { return 4; }
   exitAt() { return false; } // there is no way out but the one the Tomb gives you
   get exitLabel() { return ''; }
-  heightAt(x, z) { return fifth(x) ? (fieldD(x, z) < 1 ? BASE : cliff(x, z)) : BASE; }
+  heightAt(x, z) { return sixthZ(z) ? (edge6(x, z) < 0 ? BASE + 20 : wall6(x, z)) : fifth(x) ? (fieldD(x, z) < 1 ? BASE : cliff(x, z)) : BASE; }
   mapImage() { return tombMapImage(); }
 
   generate(cx, cz) {
@@ -225,8 +292,18 @@ export class TombGenerator {
     const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const x = x0 + lx, z = z0 + lz;
-      biome[lz * CS + lx] = fifth(x) ? BIOME.SNOW : BIOME.PLAINS;
-      if (fifth(x)) {
+      biome[lz * CS + lx] = sixthZ(z) ? BIOME.FOREST : fifth(x) ? BIOME.SNOW : BIOME.PLAINS;
+      if (sixthZ(z)) {
+        // the Sixth Floor: earth and grass open to its sky, undergrowth under the trees, walls of rock round it all
+        const e = edge6(x, z), h = e < 0 ? BASE + 20 : wall6(x, z);
+        heights[lz * CS + lx] = h;
+        for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = e < 0 ? (y > h - 2 ? B.DARKSTONE : B.STONE) : y < BASE - 3 ? B.STONE : y < h ? (h > BASE ? B.STONE : B.DIRT) : h > BASE ? B.MOSS : B.GRASS;
+        if (e >= 0 && h > BASE && hash2(x, z, 6075) < 0.55) data[idx(lx, h + 1, lz)] = B.LEAVES; // green hanging over the top of the walls
+        if (e >= 3 && !onPath6(x, z) && amphQ(x, z) >= 1.02 && !inBox(ORCHARD, x, z)) {
+          const r = hash2(x, z, 6077);
+          if (r < 0.16) data[idx(lx, BASE + 1, lz)] = r < 0.012 ? B.FLOWER_RED : r < 0.022 ? B.FLOWER_YELLOW : r < 0.03 ? B.MUSHROOM : B.TALLGRASS;
+        }
+      } else if (fifth(x)) {
         // the Glacier: snow over ice over rock, cliffs of ice round it; a frozen pool or two in the snow
         const d = fieldD(x, z), h = d < 1 ? BASE : cliff(x, z);
         heights[lz * CS + lx] = h;
@@ -245,6 +322,7 @@ export class TombGenerator {
     paintThrone(p);
     paintLake(p);
     paintNinth(p);
+    if (sixthZ(z0 + CS)) paintSixth(p, x0, z0);
     computeTop(chunk);
     return chunk;
   }
@@ -293,6 +371,129 @@ function paintFifth(p) {
   p.set(L.x, BASE + 7, L.z, B.GOLD);
   p.box(L.x - 3, BASE + 1, L.z - 2, L.x + 3, BASE + 7, L.z - 1, B.DARKSTONE);
   for (const dx of [-2, 2]) p.set(L.x + dx, BASE + 1, L.z + 1, B.LANTERN);
+}
+
+// The Sixth Floor's walls: rock rising out of the jungle at the floor's edges, a little ragged along the top.
+function wall6(x, z) {
+  const e = edge6(x, z);
+  return e >= 3 ? BASE : Math.round(BASE + (3 - e) * 5 + fbm(x / 6, z / 6, 6071, 2) * 4);
+}
+// The Sixth Floor: the jungle's trees, the paths, the Amphitheatre, the Giant Tree and the room in it, the pool and
+// the orchard. Only what reaches into this chunk (x0, z0) is painted.
+function paintSixth(p, x0, z0) {
+  const near = (x, z, m) => x >= x0 - m && x < x0 + CS + m && z >= z0 - m && z < z0 + CS + m;
+  for (const t of JUNGLE) if (near(t.x, t.z, 10)) tree(p, t.x, BASE + 1, t.z, t.kind, t.r);
+  // the paths: trodden earth, kept clear
+  for (let z = SIXTH.z0; z <= SIXTH.z1; z++) for (let x = SIXTH.x0; x <= SIXTH.x1; x++) if (near(x, z, 0) && onPath6(x, z)) { p.set(x, BASE, z, B.PATH); p.set(x, BASE + 1, z, 0); }
+  for (let x = PATH6.x0 + 6; x <= PATH6.x1; x += 12) for (const dz of [-2, 2]) if (near(x, PATH6.z + dz, 0)) { p.set(x, BASE + 1, PATH6.z + dz, B.FENCE); p.set(x, BASE + 2, PATH6.z + dz, B.LANTERN); }
+  if (near(AMPH.x, AMPH.z, AMPH.rx + 2)) paintAmph(p);
+  if (near(TREE6.x, TREE6.z, 18)) paintTree6(p);
+  // the pool: clear water over sand, reeds at its edge
+  if (near(POND.cx, POND.cz, POND.rx + 2)) for (let z = POND.cz - POND.rz - 2; z <= POND.cz + POND.rz + 2; z++) for (let x = POND.cx - POND.rx - 2; x <= POND.cx + POND.rx + 2; x++) {
+    const d = pondD(x, z);
+    if (d < 1) { p.set(x, BASE - 2, z, B.SAND); p.set(x, BASE - 1, z, B.WATER); p.set(x, BASE, z, B.WATER); p.set(x, BASE + 1, z, 0); }
+    else if (d < 1.2 && !onPath6(x, z) && hash2(x, z, 6079) < 0.5) p.set(x, BASE + 1, z, B.REEDS);
+  }
+  // the orchard: rows of apple trees inside a fence, a gap in it where the path comes in
+  if (near(ORCHARD.x0 + 14, ORCHARD.z0 + 8, 24)) {
+    const O = ORCHARD;
+    for (let z = O.z0; z <= O.z1; z++) for (let x = O.x0; x <= O.x1; x++) {
+      const rim = x === O.x0 || x === O.x1 || z === O.z0 || z === O.z1;
+      p.set(x, BASE + 1, z, rim && !(z === O.z0 && Math.abs(x - 160) <= 1) ? B.FENCE : 0);
+      if (!rim) p.set(x, BASE, z, hash2(x, z, 6081) < 0.2 ? B.DIRT : B.GRASS);
+    }
+    for (const [i, a] of APPLES.entries()) appleTree(p, a.x, a.z, i);
+  }
+}
+// An apple tree of Pinison's orchard: a short trunk, a round crown, and red apples wherever the crown shows.
+function appleTree(p, x, z, i) {
+  for (let y = BASE + 1; y <= BASE + 3; y++) p.set(x, y, z, B.LOG);
+  const cy = BASE + 5;
+  blob(p, x + 0.5, cy, z + 0.5, 2.1, 1.7, 2.1, B.LEAVES, 6090 + i);
+  for (let y = cy - 2; y <= cy + 2; y++) for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    const X = x + dx, Z = z + dz;
+    if (p.get(X, y, Z) !== B.LEAVES || hash2(X * 7 + y, Z, 6091) > 0.2) continue;
+    if ([[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]].some(([a, b, c]) => p.get(X + a, y + b, Z + c) === 0)) p.set(X, y, Z, B.APPLES);
+  }
+}
+// The Amphitheatre: a great oval of white stone like the Colosseum, sand on its floor, a wall round the sand, eight
+// tiers of seats with golems sitting in them for an audience, the guild's box over the north stands under a gold
+// canopy, the guild's banners on the outer wall, and one gate, to the east, where the path begins.
+function paintAmph(p) {
+  const A = AMPH, x0 = A.x - A.rx - 1, x1 = A.x + A.rx + 1, z0 = A.z - A.rz - 1, z1 = A.z + A.rz + 1;
+  const boxQ = A.qp + 5 * (A.qs - A.qp) / 8;
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const dx = x - A.x, dz = z - A.z, q = amphQ(x, z);
+    if (q >= 1) continue;
+    for (let y = BASE + 1; y <= A.top + 2; y++) p.set(x, y, z, 0);
+    const T = amphTop(q);
+    if (T == null) { p.set(x, BASE, z, hash2(x, z, 6083) < 0.05 ? B.GRAVEL : B.SAND); continue; }
+    p.set(x, BASE, z, B.STONEBRICK);
+    const seat = q >= A.qp && q < A.qs, facade = q >= A.qs;
+    for (let y = BASE + 1; y <= T; y++) {
+      let b = B.MARBLE;
+      if (y === T && seat) b = (T - BASE) % 2 ? B.MARBLE : B.STONEBRICK;
+      if (facade) {
+        const ang = Math.atan2(dz / A.rz, dx / A.rx), cell = ((ang + Math.PI) / (Math.PI * 2)) * 48, frac = cell - Math.floor(cell);
+        const arch = q > 0.965 && frac > 0.22 && frac < 0.78;
+        if (arch && ((y >= BASE + 1 && y <= BASE + 4) || (y >= BASE + 7 && y <= BASE + 9))) b = 0;
+        if (q > 0.965 && frac < 0.08 && Math.floor(cell) % 4 === 0 && y >= BASE + 11 && y <= BASE + 13) b = B.BANNER_AINZ;
+        if (y === T) b = B.GOLD;
+      }
+      p.set(x, y, z, b);
+    }
+    // the guild's box over the north stands, under a canopy of gold
+    if (seat && dz < 0 && Math.abs(dx) <= 7 && q >= boxQ) {
+      p.set(x, T, z, B.CARPET);
+      p.set(x, A.top - 1, z, B.GOLD);
+      if (Math.abs(dx) === 7) for (let y = T + 1; y <= A.top - 2; y++) p.set(x, y, z, B.MARBLE);
+    }
+    // the east gate onto the sand
+    if (dx > 0 && Math.abs(dz) <= 2) {
+      p.set(x, BASE, z, B.STONEBRICK);
+      for (let y = BASE + 1; y <= BASE + 4; y++) p.set(x, y, z, 0);
+      if (T > BASE + 4) p.set(x, BASE + 5, z, B.MARBLE);
+      if (Math.abs(dz) === 2 && seat && dx % 4 === 0) p.set(x, BASE + 3, z, B.LANTERN);
+    }
+  }
+  // the audience: golems in the stands, row upon row, clear of the gate and the guild's box
+  for (let k = 1; k <= 7; k++) for (let a = 0; a < 360; a += 5) {
+    const q = A.qp + (k + 0.5) * (A.qs - A.qp) / 8, t = (a * Math.PI) / 180;
+    const x = Math.round(A.x + Math.cos(t) * q * A.rx), z = Math.round(A.z + Math.sin(t) * q * A.rz), dx = x - A.x, dz = z - A.z;
+    if ((dx > 0 && Math.abs(dz) <= 3) || (dz < 0 && Math.abs(dx) <= 8) || hash2(x, z, 6085) < 0.25) continue;
+    const T = amphTop(amphQ(x, z));
+    if (T == null || T < BASE + 4 || T > BASE + 11) continue;
+    p.set(x, T + 1, z, B.STATUE);
+  }
+  // a rack of training gear, and posts for tethering the beasts, by the wall
+  for (const s of [-6, 6]) p.set(A.x - 12, BASE + 1, A.z + s, B.RACK);
+  for (const s of [-9, 9]) { p.set(A.x + s, BASE + 1, A.z - 10, B.FENCE); p.set(A.x + s, BASE + 1, A.z + 10, B.FENCE); }
+  p.set(SIXTH_BENCH.x, BASE + 1, SIXTH_BENCH.z, B.BENCH);
+}
+// The Giant Tree: a trunk wider than a house, its roots spread at its foot, its crown far overhead; a door in its
+// south side, and inside it the twins' room: two beds, a table and two chairs, a shelf of books, a lantern.
+function paintTree6(p) {
+  const T = TREE6;
+  for (let z = T.z - T.r - 3; z <= T.z + T.r + 3; z++) for (let x = T.x - T.r - 3; x <= T.x + T.r + 3; x++) {
+    const d = Math.hypot(x - T.x, z - T.z);
+    for (let y = BASE + 1; y <= T.top; y++) {
+      const rr = T.r - (y - BASE) * 0.04 + Math.max(0, 1.8 - (y - BASE - 1) * 0.7);
+      if (d <= rr) p.set(x, y, z, B.LOG);
+    }
+    if (d <= T.ri) { p.set(x, BASE, z, B.PLANKS); for (let y = BASE + 1; y <= BASE + 5; y++) p.set(x, y, z, 0); }
+  }
+  for (let z = T.z + T.ri; z <= T.z + T.r + 3; z++) for (let dx = -1; dx <= 1; dx++) { for (let y = BASE + 1; y <= BASE + 3; y++) p.set(T.x + dx, y, z, 0); p.set(T.x + dx, BASE, z, B.PLANKS); }
+  for (const dx of [-2, 2]) p.set(T.x + dx, BASE + 2, T.z + T.r + 2, B.LANTERN);
+  for (const s of SIXTH_PLACES.tree.spots) if (s.bed) p.set(s.bed.x, BASE + 1, s.bed.z, B.BED);
+  p.set(T.x, BASE + 1, T.z - 2, B.TABLE); p.set(T.x - 1, BASE + 1, T.z - 2, B.CHAIR); p.set(T.x + 1, BASE + 1, T.z - 2, B.CHAIR);
+  p.set(T.x - 3, BASE + 1, T.z - 2, B.BOOKSHELF); p.set(T.x - 3, BASE + 2, T.z - 2, B.BOOKSHELF); p.set(T.x, BASE + 1, T.z - 4, B.SHELF);
+  p.set(T.x, BASE + 5, T.z, B.LANTERN);
+  // boughs, and the crown
+  for (let k = 0; k < 7; k++) {
+    const a = k * 0.9 + 0.3, L = 9 + (k % 3) * 2;
+    for (let i = 0; i <= L; i++) p.set(Math.round(T.x + Math.cos(a) * (T.r - 1 + i)), T.top - 5 + Math.floor(i / 3), Math.round(T.z + Math.sin(a) * (T.r - 1 + i)), B.LOG);
+  }
+  blob(p, T.x + 0.5, T.top + 3, T.z + 0.5, 17, 6, 17, B.LEAVES, 6087);
 }
 
 // The Fourth Floor: the cavern, the lake, the arch, and lights along the shore.
@@ -499,6 +700,10 @@ export function tombPlan() {
       { id: 'throne', name: 'the Throne Room', short: 'Throne Room', x: 96, z: 36 },
       { id: 'gate_lake', name: 'the arch to the Fourth Floor', short: 'Way to the lake', x: GATE_LAKE.x, z: GATE_LAKE.z },
       { id: 'lake', name: 'the Underground Lake', short: 'Underground Lake', x: LAKE.cx, z: LAKE.cz },
+      { id: 'amph', name: 'the Amphitheatre', short: 'Amphitheatre', x: AMPH.x, z: AMPH.z },
+      { id: 'tree6', name: 'the Giant Tree', short: 'Giant Tree', x: TREE6.x, z: TREE6.z },
+      { id: 'pool6', name: 'the pool', short: 'Pool', x: POND.cx, z: POND.cz },
+      { id: 'orchard', name: 'the orchard', short: 'Orchard', x: 162, z: 175 },
     ],
   };
   PLAN = out;
@@ -510,7 +715,18 @@ export function tombMapImage() {
   const img = new Uint8ClampedArray(N * N * 4);
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     let c;
-    if (fifth(x)) {
+    if (sixthZ(z)) {
+      const e = edge6(x, z);
+      c = e < 0 ? [34, 32, 40] : e < 3 ? [92, 96, 80] : [64, 112, 52];
+      if (e >= 3 && JUNGLE.some((t) => Math.abs(t.x - x) <= 2 && Math.abs(t.z - z) <= 2)) c = [38, 82, 40];
+      if (e >= 3 && onPath6(x, z)) c = [166, 140, 96];
+      const q = amphQ(x, z);
+      if (q < 1) c = q < AMPH.qf ? [222, 204, 160] : [204, 200, 194];
+      if (q < 1 && q >= AMPH.qf && x > AMPH.x && Math.abs(z - AMPH.z) <= 2) c = [166, 140, 96];
+      if (Math.hypot(x - TREE6.x, z - TREE6.z) <= TREE6.r) c = [104, 72, 44];
+      if (pondD(x, z) < 1) c = [70, 140, 180];
+      if (inBox(ORCHARD, x, z)) c = APPLES.some((a) => Math.abs(a.x - x) <= 1 && Math.abs(a.z - z) <= 1) ? [70, 120, 50] : [96, 140, 70];
+    } else if (fifth(x)) {
       const d = fieldD(x, z);
       if (d >= 1) { const h = cliff(x, z) - BASE; c = [150 - h * 3, 178 - h * 2, 200 - h]; }
       else c = [232, 238, 244];

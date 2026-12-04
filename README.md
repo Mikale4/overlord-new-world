@@ -880,17 +880,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **No official designs.** The game does not recreate the official character designs. New figures are this game's
   own, built from what the story establishes about each person, and none is a stand-in for another. The plan for
   the rest of Nazarick and the timeline, and what is done so far, is in `EXPANSION.md`.
-- **Everyone in Nazarick the story names is in the game**, 34 entries in all:
+- **Everyone in Nazarick the story names is in the game**, 35 entries in all:
   - **the Floor Guardians and the Overseer:** Albedo, Shalltear, Gargantua, Cocytus, Aura, Mare, Demiurge, Victim,
     Sebas and Pandora's Actor;
   - **all seven Pleiades:** Yuri, Lupusregina, Narberal, CZ, Solution, Entoma and Aureole Omega;
   - **the Ninth Floor:** Pestonya the head maid, the Head Chef, the Sous Chef at the bar, the Forty-One General
     Maids and Tuare;
-  - **Area Guardians and others:** Nigredo, Rubedo, Neuronist, Kyouhukou, Eclair, Pulcinella and Gashokukochuuou;
+  - **Area Guardians and others:** Nigredo, Rubedo, Neuronist, Kyouhukou, Eclair, Pulcinella, Pinison and
+    Gashokukochuuou;
   - **beasts and servants:** Fenrir, Quadracile, the Evil Lords, Hanzo and the Eight Edge Assassins, and the
     Vampire Brides.
-- **How you meet them.** The Ninth Floor's people are there in person, at their duties (see *The Ninth Floor, as a
-  guest*). Those on floors not yet built have no figures yet; you meet them in what they say and do.
+- **How you meet them.** The Ninth and Sixth Floors' people are there in person, at their duties (see *The Ninth
+  Floor, as a guest* and *The Sixth Floor, as a guest*). Those on floors not yet built have no figures yet; you meet
+  them in what they say and do.
   - Lupusregina in Carne Village tells you about them once you serve or supply the Tomb. She tells you about
     more of them as the Tomb ranks you higher; Rubedo and Aureole Omega only once you are an Honoured Servant.
   - Anyone you speak to inside the Tomb, and every Guardian at the audience, counts as met, whatever your stance.
@@ -1195,6 +1197,55 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       the guest visits, the drink, the tour and every line.
     - **The maid of the day:** the story has 41 General Maids, but only these four take the door here, in turn.
     - **The away dates** follow this game's timeline, not exact dates from the story.
+- **The Sixth Floor, as a guest.** On the Ninth Floor, ask whichever of the Pleiades has the watch at the station
+  "Could I see the Sixth Floor?". She opens a Gate down for a Trusted Agent or higher, or for one who wears the Ring
+  of Ainz Ooal Gown; anyone else is told the rank they need. You come out on the Amphitheatre's sand. The Gate there
+  takes you back up to the Ninth Floor (whose people are back at their days when you return) or out of the Tomb.
+  - **What is built:**
+    - the Amphitheatre: an oval of white stone with sand on its floor, eight tiers of seats filled with golems for
+      an audience, a box for the guild under a gold canopy, the guild's banners, and one gate, to the east;
+    - a jungle under an open sky, with a lantern-lit path running east from the Amphitheatre's gate;
+    - the Giant Tree, with the twins' room inside its trunk (two beds, a table and two chairs, books, a lantern);
+    - a pool with reeds round it;
+    - a fenced orchard of apple trees, with apples in their crowns.
+  - **The sky** keeps the hours: day, dusk and stars, as outside.
+  - **Who lives there:** 4, each a figure of their own:
+    - Aura Bella Fiora and Mare Bello Fiore, drawn with the figures this game built for the Throne Room;
+    - Fenrir, Aura's great black wolf;
+    - Pinison Pol Perlia, the dryad who keeps the orchard, from day 75.
+  - **Each keeps a day of their own:**
+    - Aura feeds Fenrir, trains the beasts on the arena sand, walks the floor in the afternoon looking in on them,
+      and puts them away for the night;
+    - Mare reads in the tree, tends the forest, the pool and the orchard, and watches his sister train;
+    - Fenrir goes wherever Aura goes, a step behind; he waits at the foot of the tree while the twins eat and
+      sleeps there at night;
+    - Pinison tends her trees, draws water at the pool and picks the day's apples;
+    - the twins sleep in their beds in the tree.
+  - **They meet:** lunch and supper in the tree (11 to 12 and 19 to 20), the evening show on the arena sand with
+    Mare watching (17 to 18), and, once Pinison has come, Mare and Pinison working the orchard (14 to 16).
+  - **They notice each other.** Aura and Mare say something to each other when they pass on the path; Fenrir
+    sniffs at Pinison, who keeps very still. Pinison bows to the twins in passing.
+  - **Speak to anyone,** as on the Ninth Floor: their lines, their day, their record, and:
+    - Aura shows you round five places on the floor when she is free, and tells you about her beasts;
+    - Mare tells you how he hid the Tomb's walls;
+    - Pinison gives you one apple a day (heals 30 HP and restores 15 SP);
+    - Fenrir can be looked at, not spoken to.
+  - **A bench** on the arena sand lets you wait an hour at a time.
+  - **At 10 at night** the floor closes to guests.
+  - **Run** the same way as the Ninth Floor (within 48 blocks every step, further off at once, off the floor from
+    their schedules, and Lupusregina's pages say where they are now).
+  - **Away by this game's timeline:** Mare is outside the Tomb raising the hill over its walls until day 7.
+  - **What is this game's own:**
+    - **Fenrir and Pinison's figures.** Fenrir is a great black wolf, as the story makes him, drawn with this game's
+      dire-wolf body. Pinison is drawn from how fan sources describe her (wood-grained skin, hair of leaves); her
+      race, sex and work in the orchard are checked against them, and her look is this game's.
+    - **The floor:** its layout, much smaller than the story's (the Amphitheatre especially), the golems as still
+      blocks in the seats, the pool, the orchard's place, the schedules, the meetings, the bench, the closing hour,
+      the round, the apples' effect and every line.
+    - **Pinison's arrival on day 75** is this game's date.
+    - **Not on the floor:** Quadracile, whom the story names among Aura's beasts. What kind of creature it is and
+      how it looks are not something this game could confirm, so it is not drawn; Aura mentions it when you ask
+      about her beasts. Her other beasts are not drawn either, for the same reason.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
   - after being warned off and coming back an hour or more later, unless you have been sent for;
   - after refusing Ainz in the throne room, or being dropped from his service;
@@ -1414,8 +1465,10 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.
-- **Nazarick:** only five parts of the Tomb are built:
+- **Nazarick:** only six parts of the Tomb are built:
   - the Ninth Floor, which you can visit as a guest;
+  - the Sixth Floor (the Amphitheatre, the jungle, the Giant Tree, the pool and the orchard), which a trusted
+    guest can be taken down to from the Ninth;
   - the Ice Prison and the Glacier on the Fifth Floor;
   - the Underground Lake on the Fourth;
   - the Hall of Statues and the Throne Room on the Tenth.
@@ -1423,7 +1476,9 @@ These are honestly missing or only partial. None of them has a button pretending
   Otherwise you only go in when it brings you (summoned, or taken by its watch), and only along the way it takes
   you (the lake is the one side trip, while you are being led across the Glacier). You cannot walk in by its front
   door, explore the other floors or fight inside.
-  - On the Ninth Floor only 4 of the 41 General Maids are there, and only 24 of the 41 doors are built. The Guardians stand in place and have a few lines each, not conversations. Victim's death, which
+  - On the Ninth Floor only 4 of the 41 General Maids are there, and only 24 of the 41 doors are built. On the
+    Sixth, only Fenrir of Aura's beasts is there. The Guardians in the Throne Room stand in place and have a few
+    lines each, not conversations. Victim's death, which
   binds everything round it, is not in the game; nor can you walk into the Treasury that Pandora's Actor keeps (its
   pieces come to you as gifts, see *The story's equipment*). The canon timeline
   (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
@@ -1476,7 +1531,8 @@ js/render/               three.js renderer (sky, light, weather, tone mapping, b
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view, the notice meter (noticeview.js), save files
-                         (saveio.js), inside the Tomb (tomb.js), the Ninth Floor's life (ninth.js)
+                         (saveio.js), inside the Tomb (tomb.js), a floor's people at their days
+                         (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
@@ -1489,8 +1545,9 @@ js/sim/                  time and weather, the canon timeline director, NPC sche
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
                          the appearance designer's options (looks.js), named gear (gear.js), where gear is found
                          (treasure.js), personality traits (personality.js), the Tomb's people
-                         (nazarick_folk.js, their records in canon_db.js), the Ninth Floor's people and days
-                         (ninth_folk.js)
+                         (nazarick_folk.js, their records in canon_db.js), how a floor's days are kept
+                         (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
+                         sixth_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
 tests/                   headless tests (node --test)
 ```

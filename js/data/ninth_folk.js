@@ -12,7 +12,7 @@
 //    follow this game's timeline (sim/director.js), not dates the story gives.
 //  - Every line is written for this game.
 import { NINTH_PLACES } from '../world/tomb.js';
-import { dayOf, hourOf } from '../sim/time.js';
+import { household } from './household.js';
 
 export const LIVERY = { plum: 0x3e2440, gold: 0xc9a227, ivory: 0xeee6d6, ink: 0x1c1a22 };
 const L = LIVERY;
@@ -184,63 +184,17 @@ export const MEETINGS = [
 ];
 
 // ------------------------------------------------------------------ where they are
-export function present(p, day) {
-  if (p.from != null && day < p.from) return false;
-  return !(p.away || []).some(([a, b]) => day >= a && day <= b);
-}
-export const awayWhere = (p, day) => (p.from != null && day < p.from ? 'not yet in the Tomb' : (p.away || []).find(([a, b]) => day >= a && day <= b)?.[2] || null);
+export { present, awayWhere } from './household.js';
 // The General Maid whose day it is to attend the master (the story's maids take turns; here the four this game names do).
 export function maidOfDay(day) { return MAIDS[((day % MAIDS.length) + MAIDS.length) % MAIDS.length]; }
-const meetingFor = (id, day, h) => MEETINGS.find((m) => m.who.includes(id) && h >= m.from && h < m.to && (m.fromDay == null || day >= m.fromDay));
-// What someone is doing at an hour of a day: { place, doing, act, meeting } (or null: not on the floor).
-export function planOf(p, day, h) {
-  if (!present(p, day)) return null;
-  const m = meetingFor(p.id, day, h);
-  if (m && !(p.maid && maidOfDay(day) === p.id && h >= 8)) return { place: m.place, doing: m.doing, act: m.stand?.includes(p.id) ? null : m.act || null, meeting: m.id };
-  if (p.maid && maidOfDay(day) === p.id && h >= 8 && h < 20) return { place: 'master', doing: 'at the master\'s door: today is her day to attend him', act: 'watch' };
-  const s = p.day.find(([a, b]) => h >= a && h < b);
-  if (!s) return { place: p.home, doing: 'about the floor', act: null };
-  const place = Array.isArray(s[2]) ? s[2][Math.floor(h * 3) % s[2].length] : s[2];
-  return { place, doing: s[3], act: s[4] || null };
-}
-// Everyone on the floor at a moment, each given a spot in their place: { [id]: { place, spot (index into the place's
-// spots), kind, doing, act, meeting } }. Sitters get chairs and sleepers beds; each person has a spot of their own
-// in every place (by their order in NINTH_FOLK), and only moves along when it is already taken, so people do not
-// shuffle about whenever somebody else walks in.
-const KIND = (act) => (act === 'sit' || act === 'sleep' ? act : 'stand');
-export const spotsOf = (place, kind) => NINTH_PLACES[place].spots.map((s, i) => [s, i]).filter(([s]) => KIND(s.act) === kind);
-export function layout(t) {
-  const day = dayOf(t), h = hourOf(t), out = {}, taken = new Set();
-  for (const [i, p] of NINTH_FOLK.entries()) {
-    const pl = planOf(p, day, h);
-    if (!pl) continue;
-    let kind = KIND(pl.act), list = spotsOf(pl.place, kind);
-    if (!list.length) { kind = 'stand'; list = spotsOf(pl.place, 'stand'); }
-    let k = i % list.length;
-    for (let n = 0; n < list.length && taken.has(pl.place + ':' + list[k][1]); n++) k = (k + 1) % list.length;
-    taken.add(pl.place + ':' + list[k][1]);
-    out[p.id] = { ...pl, spot: list[k][1], kind };
-  }
-  return out;
-}
-export const placeName = (id) => NINTH_PLACES[id]?.name || 'the floor';
-// For someone off the floor (and the folk pages): where they are now, in words.
-export function whereNow(id, t) {
-  const p = NF[id];
-  if (!p) return null;
-  const day = dayOf(t), pl = planOf(p, day, hourOf(t));
-  if (!pl) return `Away: ${awayWhere(p, day)}.`;
-  return `Now: on the Ninth Floor, in ${placeName(pl.place)}, ${pl.doing}.`;
-}
-// The day as a list, for asking someone about their work: "06:00 to 07:00: at the morning briefing, at the station".
-export function dayPlan(p, day) {
-  const out = [];
-  let cur = null;
-  for (let q = 0; q < 24 * 4; q++) {
-    const h = q / 4, pl = planOf(p, day, h + 0.01);
-    const key = pl ? `${pl.doing}|${Array.isArray(p.day.find(([a, b]) => h >= a && h < b)?.[2]) ? 'round' : pl.place}` : 'away';
-    if (!cur || cur.key !== key) { cur = { key, from: h, to: h + 0.25, pl }; out.push(cur); } else cur.to = h + 0.25;
-  }
-  const hh = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-  return out.map((c) => `${hh(c.from)} to ${hh(c.to % 24)}: ${!c.pl ? 'away' : c.key.endsWith('|round') ? `${c.pl.doing}, going from room to room` : c.pl.doing.includes(placeName(c.pl.place)) ? c.pl.doing : `${c.pl.doing}, ${placeName(c.pl.place)}`}`);
-}
+// The maid of the day keeps the master's door from eight to eight; from eight she misses the household's gatherings.
+const H = household({
+  folk: NINTH_FOLK, places: NINTH_PLACES, meetings: MEETINGS, floor: 'Ninth Floor', rounds: 'going from room to room',
+  override(p, day, h) {
+    if (!p.maid || maidOfDay(day) !== p.id || h < 8) return null;
+    if (h < 20) return { place: 'master', doing: 'at the master\'s door: today is her day to attend him', act: 'watch' };
+    return null;
+  },
+});
+export const { planOf, spotsOf, layout, placeName, whereNow, dayPlan } = H;
+export const NINTH = H;

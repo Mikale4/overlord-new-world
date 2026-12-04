@@ -605,3 +605,9 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 @media (max-width: 700px) {
   #ui.has-mm > .toasts:not(.inbattle) { left: 8px; transform: none; width: calc(100vw - 132px); align-items: flex-start; }
 }
+/* active quests on the maps and in the quest log: a numbered chip in the quest's colour */
+.qn { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 50%; color: #000; font: 700 11px/1 sans-serif; margin-right: 6px; border: 1px solid #000; flex: none; }
+.qlegend { list-style: none; padding: 0; margin: 8px 0; }
+.qn { vertical-align: -3px; }
+.qlegend li { margin: 5px 0; line-height: 1.45; }
+.qwhere { color: #e8dcc0; }

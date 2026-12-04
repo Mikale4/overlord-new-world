@@ -334,14 +334,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   parties won all 80 and lost one member in total.
 - **Mini-map**, under the clock. It is drawn from the blocks around you, so streets, roofs, walls, water and fields
   show as they are. It marks you, your companions, people (rival adventurers in red), monsters (ringed in gold
-  when a quest wants them dead), your wagon and your house. Quest targets are dots, or an arrow at the rim when
-  further off. Every place that trades or serves has a lettered box: S smithy, A armoury, $ general goods,
+  when a quest wants them dead), your wagon and your house. Each active quest is a numbered dot in its own colour,
+  or an arrow at the rim when further off. Every place that trades or serves has a lettered box: S smithy, A armoury, $ general goods,
   P apothecary, M magic shop, D the fence, I inn, G guild, T temple, H city hall, B barracks. Your coordinates are
   under it, with zoom buttons; at the closest zoom the places are named. Tap it for the full map. In Settings it
   can turn with the camera (the default), keep north up, or be hidden.
 - **Town maps.** In a town, the Map tab shows the town itself, drawn from its blocks, with every shop, inn, temple
   and hall named. Under it, each place has its door's coordinates, its keeper, the hours they are there, and what
   they buy. A button switches to the borderlands map. Where you stand is shown above either map.
+- **Active quests on the map.** Every active quest has a number and a colour on the borderlands map, the
+  mini-map, the town map and the quest log, pointing where to go next. That is the person to deliver to (where
+  they are now), the place to clear or watch, or whoever to report to once the job is done. A hunting or
+  gathering job points at the nearest ground where its quarry is really found. Ground is worked out from the
+  same rules that spawn monsters: which encounter table a spot uses by day and by night, and the 40-pace ring
+  round every settlement where nothing spawns. Ground where a monster turns up in fewer than one pack in seven is
+  left off, which is why goblins point to the forest edge and not the plains. Herbs point to the forest. Where
+  the ground is limited (the forest, the deep woods, the hills), the map shades all of it. Under the map, each
+  quest says what to do and how far and in which direction it is, for example "Grey Wolves roam open country,
+  about 30 paces west". Names that don't fit on a small screen are left to that list.
 - Save, load and autosave. The game autosaves every three real minutes of play, right before and right after
   every battle, when you arrive somewhere, after you sleep, when you enter or leave a foreign city, and when the tab
   is hidden or closed (a small "Autosaved" fades in at the bottom). It keeps three autosaves: the latest, and two
@@ -565,7 +575,8 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js),
                          melting and reworking gear (smithing.js)
-js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
+js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
+                         monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js)

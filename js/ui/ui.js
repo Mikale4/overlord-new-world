@@ -25,7 +25,8 @@ import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
-import { MiniMap, services, questTargets, townImage, townAt, CAT_COLOR } from './minimap.js';
+import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR } from './minimap.js';
+import * as H from '../sim/hunting.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
@@ -39,6 +40,11 @@ const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], [
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
+// The list under the borderlands map: each active quest's number and colour, what to do next, and how far.
+function questLegend(qt) {
+  if (!qt.length) return el('p', 'muted', 'No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning.');
+  return el('ol', 'qlegend', qt.map((t) => `<li><span class="qn" style="background:${t.col}">${t.n}</span><b>${esc(t.title)}</b>${t.what ? ` — ${esc(t.what)}` : ''}${t.x != null ? `, ${esc(howFar(t))}` : t.what ? '' : ' — not on this map'}.</li>`).join(''));
+}
 
 export class UI {
   constructor(game) {
@@ -908,9 +914,10 @@ export class UI {
   nearComp(id) { const c = this.g.S.companions[id], p = this.g.player.body.pos; return c?.waitAt && Math.hypot(c.waitAt.x - p.x, c.waitAt.z - p.z) < 14; }
   tab_quests(body) {
     const g = this.g, S = g.S, ctx = g.questCtx();
+    const where = new Map(questTargets(g).map((t) => [t.q, t]));
     body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
       ${S.quests.length ? S.quests.map((q) => `<div class="qcard ${Q.questReady(q, ctx) ? 'ready' : ''}"><b>${esc(q.title)}</b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
-        <p>${esc(q.desc)}</p><p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>
+        <p>${esc(q.desc)}</p><p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
         ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
         <button class="btn danger" data-ab="${q.id}">Abandon</button></div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
       <p class="muted">Completed: ${S.questsDone.length}</p>`;
@@ -948,12 +955,13 @@ export class UI {
     for (const r of ROADS) { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(x * sc, z * sc) : ctx.moveTo(x * sc, z * sc))); ctx.stroke(); }
     ctx.font = `600 ${Math.round(11.5 * u)}px sans-serif`; ctx.textAlign = 'center';
     const placed = []; // label boxes already drawn: a label that would cover one tries below, then left or right
-    const label = (name, x, y) => {
+    const label = (name, x, y, optional) => { // optional: left off when there is no free room (the list below names it)
       const w = ctx.measureText(name).width, h = 12 * u, d = 4 * u;
       const spots = [[x, y - d], [x, y + d + h], [x + w / 2 + d * 1.5, y + h / 2], [x - w / 2 - d * 1.5, y + h / 2]];
       const box = ([cx, by]) => [cx - w / 2, by - h, cx + w / 2, by];
       const hit = (a) => placed.some((b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
-      const at = spots.find((s) => { const bx = box(s); return !hit(bx) && bx[0] >= 0 && bx[2] <= 512 && bx[1] >= 0 && bx[3] <= 512; }) || spots[0];
+      const at = spots.find((s) => { const bx = box(s); return !hit(bx) && bx[0] >= 0 && bx[2] <= 512 && bx[1] >= 0 && bx[3] <= 512; }) || (optional ? null : spots[0]);
+      if (!at) return;
       placed.push(box(at));
       ctx.strokeText(name, at[0], at[1]); ctx.fillText(name, at[0], at[1]);
     };
@@ -967,19 +975,37 @@ export class UI {
       const name = S.discovered[id] && P.trueName && S.flags['ainz.met'] && id !== 'nazarick' ? P.trueName : P.name;
       label(name, x, y);
     }
-    // quest markers
-    ctx.fillStyle = '#ffd24a';
-    for (const q of S.quests) {
-      let p = null;
-      if (q.kind === 'clear') p = PLACES[q.target.loc] || null;
-      if (q.kind === 'deliver' || q.kind === 'collect') { const n = S.npcs[q.target.npc]; p = n && PLACES[n.place]; }
-      if (p) { ctx.beginPath(); ctx.arc(p.x * sc, p.z * sc, 5 * u, 0, 7); ctx.fill(); }
+    // active quests: where a hunting or gathering job's quarry is found, shaded in the quest's colour (unless it is
+    // found nearly everywhere, like wolves), and a numbered marker on where to go next, with the quest's name
+    const qt = questTargets(g);
+    for (const t of qt) {
+      if (!t.quarry || t.x == null) continue;
+      const cells = H.groundsFor(t.quarry);
+      if (cells.length > 1400) continue;
+      ctx.fillStyle = t.col; ctx.globalAlpha = 0.2;
+      for (const c of cells) ctx.fillRect((c.x - H.CELL / 2) * sc, (c.z - H.CELL / 2) * sc, H.CELL * sc, H.CELL * sc);
+      ctx.globalAlpha = 1;
+    }
+    const dots = []; // two quests pointing at the same spot (goblins and herbs both at the forest edge) sit side by side
+    for (const t of qt) {
+      if (t.x == null) continue;
+      let x = t.x * sc;
+      const y = t.z * sc;
+      while (dots.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < 13 * u)) x += 15 * u;
+      dots.push([x, y]);
+      ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5 * u;
+      ctx.beginPath(); ctx.arc(x, y, 7 * u, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(String(t.n), x, y + 0.5 * u);
+      ctx.textBaseline = 'alphabetic'; ctx.font = `600 ${Math.round(11 * u)}px sans-serif`; ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u;
+      placed.push([x - 7 * u, y - 7 * u, x + 7 * u, y + 7 * u]); // the circle itself
+      label(t.title.length > 26 ? t.title.slice(0, 25) + '…' : t.title, x, y - 6 * u, true);
     }
     if (S.house) { const b = g.world.plan.buildings[S.house]; if (b) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(b.door.x * sc - 3 * u, b.door.z * sc - 3 * u, 6 * u, 6 * u); } }
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    body.appendChild(el('p', 'muted', 'Yellow: quest targets. Blue: your property. Unvisited places are not marked. In a town, the button above shows the town itself.'));
+    body.appendChild(questLegend(qt));
+    body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue square: your property. Unvisited places are not marked. In a town, the button above shows the town itself.'));
   }
   // The town you are in, from its own blocks, with every place that trades or serves named on it, and under the
   // map what each one buys, who keeps it and when they are there.
@@ -1021,7 +1047,12 @@ export class UI {
       placed.push(box(at));
       ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; ctx.strokeText(s.name, at[0], at[1]); ctx.fillStyle = '#f0e6cc'; ctx.fillText(s.name, at[0], at[1]);
     }
-    for (const q of questTargets(g)) { if (q.x < T.x0 || q.x > T.x1 || q.z < T.z0 || q.z > T.z1) continue; ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#000'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc(X(q.x), Z(q.z), 5 * u, 0, 7); ctx.fill(); ctx.stroke(); }
+    const qt = questTargets(g);
+    for (const q of qt) {
+      if (q.x == null || q.quarry || q.x < T.x0 || q.x > T.x1 || q.z < T.z0 || q.z > T.z1) continue;
+      ctx.fillStyle = q.col; ctx.strokeStyle = '#000'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc(X(q.x), Z(q.z), 7 * u, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(String(q.n), X(q.x), Z(q.z) + 0.5 * u); ctx.textBaseline = 'alphabetic';
+    }
     if (S.house) { const b = g.world.plan.buildings[S.house]; if (b?.door && b.door.x >= T.x0 && b.door.x <= T.x1) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(X(b.door.x) - 4 * u, Z(b.door.z) - 4 * u, 8 * u, 8 * u); } }
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(X(p.x - 0.5), Z(p.z - 0.5)); ctx.rotate(-g.player.yaw + Math.PI);

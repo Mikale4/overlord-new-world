@@ -11,6 +11,9 @@ import { SHOPS, CATEGORIES } from '../sim/society.js';
 import { scheduleFor } from '../sim/npcs.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as Q from '../sim/quests.js';
+import * as H from '../sim/hunting.js';
+import { ITEMS } from '../data/items.js';
+import { plural } from '../rpg/combat.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -93,19 +96,47 @@ export function services(g) {
 }
 // Where your quests point: who to deliver to or collect from, the place to clear, the guild when a board job is
 // ready to report, the person who asked when theirs is. Monsters you are hunting are marked where they stand.
+// Where each active quest sends you, numbered as the map numbers them: [{ q, n, col, x, z, title, what, quarry,
+// night, d, dir }]. Hunting and gathering jobs point at the nearest ground where the quarry is really found
+// (sim/hunting.js, from the spawn rules), and carry the quarry so the map can shade all of its ground. A quest with
+// nowhere on this map to point (a journey abroad, or while you walk a foreign city) has x = null.
+export const QUEST_COLS = ['#ffd24a', '#ff9a4a', '#b8f070', '#f08ad8', '#8ae0e8'];
 export function questTargets(g) {
-  const S = g.S, out = [], ctx = g.questCtx();
-  const at = (npc) => { const e = g.entities.npc.get(npc?.id); return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc?.place] || null; };
+  const S = g.S, out = [], ctx = g.questCtx(), P = g.player.body.pos;
+  const at = (npc) => { if (!npc) return null; const e = g.entities.npc.get(npc.id); return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc.place] || null; };
+  const nm = (id) => S.npcs[id]?.name || 'them';
+  const who = (q) => (q.giver === 'guild' ? 'the Adventurers\' Guild' : nm(q.giver));
+  let n = 0;
   for (const q of S.quests) {
     if (q.state !== 'active') continue;
-    let p = null;
-    const ready = Q.questReady(q, ctx);
-    if (q.kind === 'clear' && !q.progress) p = PLACES[q.target.loc] || null;
-    else if ((q.kind === 'deliver' || q.kind === 'collect') && !q.progress) p = at(S.npcs[q.target.npc]);
-    else if (ready) p = q.giver === 'guild' ? g.world.plan.buildings.er_guild?.door : at(S.npcs[q.giver]);
-    if (p && !g.city) out.push({ x: p.x, z: p.z, title: q.title });
+    const T = q.target || {}, ready = Q.questReady(q, ctx);
+    let p = null, what = '', quarry = null, night = false;
+    if (ready) { p = q.giver === 'guild' ? g.world.plan.buildings.er_guild?.door : at(S.npcs[q.giver]); what = `Report to ${who(q)}`; }
+    else if (q.kind === 'clear') { p = PLACES[T.loc] || null; what = `Clear ${PLACES[T.loc]?.name || 'the place'}`; }
+    else if (q.kind === 'deliver') { p = at(S.npcs[T.npc]); what = `Deliver to ${nm(T.npc)}`; }
+    else if (q.kind === 'collect') { p = at(S.npcs[T.npc]); what = `Collect from ${nm(T.npc)}`; }
+    else if (q.kind === 'watch') { p = PLACES[T.place] || null; what = `Spend ${T.n} hours in ${PLACES[T.place]?.name || 'the place'}`; }
+    else if (q.kind === 'scout') { p = PLACES.nazarick; what = 'Watch the tomb at night, from a distance'; }
+    else if ((quarry = H.questQuarry(q))) {
+      const ng = H.nearestGround(quarry, P.x, P.z);
+      if (ng) {
+        p = ng; night = ng.night;
+        const names = quarry.forage ? ITEMS[quarry.item]?.name : [...new Set(quarry.mons.map((m) => plural(MONSTERS[m]?.name.replace(/ (Archer|Shaman|Warrior)$/, '') || '')))].slice(0, 3).join(', ');
+        what = quarry.forage ? `${names} grows in ${ng.area}` : `${names} roam ${ng.area}${night ? ' by night' : ''}`;
+      }
+    }
+    if (p && g.city) p = null;
+    const col = QUEST_COLS[n % QUEST_COLS.length];
+    const d = p ? Math.hypot(p.x - P.x, p.z - P.z) : null;
+    out.push({ q, n: ++n, col, x: p ? p.x : null, z: p ? p.z : null, title: q.title, what, quarry, night, d, dir: p ? H.bearing(P.x, P.z, p.x, p.z) : null });
   }
   return out;
+}
+// "about 140 paces south" (or "here").
+export function howFar(t) {
+  if (t.d == null) return '';
+  if (t.d < (t.quarry ? H.CELL : 6)) return t.quarry ? 'you are in it' : 'here';
+  return `about ${Math.max(10, Math.round(t.d / 10) * 10)} paces ${t.dir}`;
 }
 
 export class MiniMap {
@@ -203,9 +234,10 @@ export class MiniMap {
     if (g.convoy?.ent) { const [sx, sz] = scr(g.convoy.ent.body.pos.x, g.convoy.ent.body.pos.z); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#a07040'; ctx.fillRect(sx - 4, sz - 3, 8, 6); } }
     // quest targets: on the map if near, an arrow at the rim if not
     for (const t of questTargets(g)) {
+      if (t.x == null || (t.quarry && t.d < H.CELL)) continue; // nowhere here, or you are on the hunting ground
       const [sx, sz] = scr(t.x + 0.5, t.z + 0.5), d = Math.hypot(sx - r, sz - r);
-      ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-      if (d < r - 8) { ctx.beginPath(); ctx.arc(sx, sz, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); continue; }
+      ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+      if (d < r - 8) { ctx.beginPath(); ctx.arc(sx, sz, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.font = '700 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(String(t.n), sx, sz + 0.5); continue; }
       const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 8), ez = r + Math.sin(a) * (r - 8);
       ctx.save(); ctx.translate(ex, ez); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }

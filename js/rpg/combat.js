@@ -19,7 +19,7 @@ const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow',
 
 export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 // "2 Grey Wolves, an Ogre and a Troll": units (or anything with a name) counted by name, in the order first seen.
-const plural = (n) => (/man$/.test(n) ? n.slice(0, -3) + 'men' : /[^aeiou]y$/.test(n) ? n.slice(0, -1) + 'ies' : /f$/.test(n) ? n.slice(0, -1) + 'ves' : /(s|x|ch|sh)$/.test(n) ? n + 'es' : /quagoa$/i.test(n) ? n : n + 's');
+export const plural = (n) => (/man$/.test(n) ? n.slice(0, -3) + 'men' : /[^aeiou]y$/.test(n) ? n.slice(0, -1) + 'ies' : /f$/.test(n) ? n.slice(0, -1) + 'ves' : /(s|x|ch|sh)$/.test(n) ? n + 'es' : /quagoa$/i.test(n) ? n : n + 's');
 export function countNames(list) {
   const m = new Map();
   for (const x of list) { const n = typeof x === 'string' ? x : x.name; m.set(n, (m.get(n) || 0) + 1); }

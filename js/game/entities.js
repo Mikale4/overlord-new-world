@@ -5,6 +5,7 @@ import { moveBody, findPath } from './physics.js';
 import { scheduleFor, resolveAnchor } from '../sim/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
+import { regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
 import { LOCATIONS } from '../sim/quests.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
@@ -315,17 +316,7 @@ export class Entities {
   }
 
   // ------------------------------------------------------------------ Monster packs
-  regionKey(x, z) {
-    const h = hourOf(this.g.S.t);
-    const night = isNight(h);
-    if (katzeMask(x, z) > 0.45) return 'katze';
-    const b = biomeAt(x, z, heightAt(x, z));
-    if (b === BIOME.MOUNTAIN || b === BIOME.SNOW) return 'mountains';
-    if (b === BIOME.MARSH) return 'marsh';
-    if (forestMask(x, z) > 0.55) return night ? 'forest_night' : z < 330 ? 'forest_deep' : 'forest_edge';
-    if (b === BIOME.HILLS) return 'hills';
-    return night ? 'plains_night' : 'plains_day';
-  }
+  regionKey(x, z) { return regionKeyAt(x, z, isNight(hourOf(this.g.S.t))); } // sim/hunting.js: the map reads the same rule
   partyPower() {
     const S = this.g.S;
     let p = this.g.levelOf(S.player);
@@ -358,8 +349,8 @@ export class Entities {
       const a = rng.float(0, Math.PI * 2), d = rng.float(42, 68);
       const x = Math.floor(P.x + Math.sin(a) * d), z = Math.floor(P.z + Math.cos(a) * d);
       if (x < 4 || z < 4 || x > 1019 || z > 1019) continue;
-      if (settlementAt(x, z, 40)) continue;
-      if (Math.hypot(x - PLACES.nazarick.x, z - PLACES.nazarick.z) < 80) continue;
+      if (settlementAt(x, z, SPAWN_CLEAR)) continue;
+      if (Math.hypot(x - PLACES.nazarick.x, z - PLACES.nazarick.z) < 80) continue; // sim/hunting.js skips the same ground
       if (!this.g.world.hasChunk(x >> 5, z >> 5)) continue;
       const y = this.g.world.surfaceY(x, z);
       if (y == null || this.g.world.isWater(x, y - 1, z) || y > 70) continue;

@@ -25,7 +25,7 @@ test('danger ratings match how real fights go', () => {
   const r = new RNG(9001);
   const POOL = Object.entries(MONSTERS).filter(([, m]) => !m.unique && !m.tags.includes('boss') && m.lvl <= 40).map(([id]) => id);
   const groups = { high: [], mid: [], low: [] };
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 52; k++) {
     const L = r.pick([1, 2, 3, 4, 6, 8, 11, 15]);
     const chars = Array.from({ length: r.int(1, 4) }, () => hero(r.pick(Object.keys(KEY)), L));
     const ml = Math.max(1, Math.round(L * r.float(0.6, 1.8))), mid = r.pick(POOL);

@@ -452,6 +452,7 @@ export const BattleAI = {
   },
   runAI(u) {
     if (u.ai === 'civilian') return this.aiCivilian(u);
+    if (this.war && this.has(u, 'rout')) return this.aiRout(u);
     // fleeing monsters
     if (u.side === 'enemy' && u.flee && u.hp / u.maxHp < 0.3 && this.alive('enemy').length <= this.alive('ally').length && this.rng.chance(u.flee)) {
       u.alive = false; this.fled.push(u);
@@ -567,6 +568,29 @@ export const BattleAI = {
     this.aiMoveTo(u, cell);
     // nothing to hit: rangers watch the approaches; guards simply hold (ending the turn raises their guard)
     if (this.state === 'active' && u.alive && this.canOverwatch(u)) this.setOverwatch(u);
+  },
+  // A soldier whose line has broken runs for the edge of the field their side came from, keeping clear of the
+  // enemy where it can, and leaves the field from it. In the rout at Katze (war.escape) a panicking soldier only
+  // stumbles half as far, unless one of the party is within 2 cells to lead them out.
+  aiRout(u) {
+    const reach = this.reachable(u), foes = this.foesOf(u);
+    let lim = Infinity;
+    if (this.war.escape && u.side === 'ally') {
+      const led = this.units.some((v) => v.alive && v.side === 'ally' && v.controlled && cheb(v.x, v.z, u.x, u.z) <= 2);
+      if (!led) lim = Math.max(1, Math.floor(this.moveRange(u) / 2));
+      else if (!u.ledSaid) { u.ledSaid = true; this.emit({ type: 'callout', uid: u.uid, label: 'Follows you', text: `${u.name} sees you and follows.` }); }
+    }
+    let best = null, bs = Infinity;
+    for (const n of reach.values()) {
+      if (n.cost > lim) continue;
+      const near = foes.length ? Math.min(...foes.map((f) => cheb(n.x, n.z, f.x, f.z))) : 9;
+      const s = this.edgeDist(u.side, n.x, n.z) * 2 - Math.min(near, 4) * 0.7 + n.cost * 0.05;
+      if (s < bs) { bs = s; best = n; }
+    }
+    if (best && (best.x !== u.x || best.z !== u.z)) this.move(u, best.x, best.z);
+    if (!u.alive || this.state !== 'active') return;
+    if (!this.edgeDist(u.side, u.x, u.z)) { this.leave(u); return; }
+    if (this.cur === u) this.endTurn(u);
   },
   aiCivilian(u) {
     const foes = this.foesOf(u);

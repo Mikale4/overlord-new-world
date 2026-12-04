@@ -116,6 +116,8 @@ export class Battle {
     // from. They are not on the field, and cannot be hit or caught off guard, until they arrive.
     this.clock = 0;
     this.coming = (o.coming || []).slice().sort((a, b) => a.at - b.at);
+    // A field battle of the war (rpg/war.js): see warSetup.
+    this.war = o.war ? this.warSetup(o.war) : null;
     this.opening();
     if (this.coming.length) this.emit({ type: 'text', text: `The noise carries. More are on their way: ${countNames(this.coming)}.` });
   }
@@ -140,6 +142,73 @@ export class Battle {
       }
     }
   }
+  // ---------------------------------------------------------------- the war: lines, morale, routs
+  // A battle of the war is fought between two lines of soldiers (u.line) under their banners (u.standard), with
+  // the party in among them. w.dir points from your side of the field toward theirs (grid cells): each side came
+  // from its own edge and runs back to it. Every soldier lost shakes the rest; a banner falling shakes them badly.
+  // When a side's morale is gone its line breaks: every soldier of it still standing routs, running for its own
+  // edge and leaving the field, and the enemy's reinforcements on their way turn back. w.hold: the party only has
+  // to hold out that long (charge clock ticks; one turn of an ordinary soldier is about 10). w.escape: there is no
+  // fight to win (the rout at Katze): your side's soldiers start routing, and get off the field by your own edge,
+  // as fast as they can only if one of the party is beside them to lead them; the party leaves the same way.
+  warSetup(w) {
+    const W = { ...w, morale: { ally: 100, enemy: 100 }, line0: { ally: 0, enemy: 0 }, broken: { ally: false, enemy: false }, wavered: {}, saved: 0, lost: 0, killed: 0 };
+    for (const u of [...this.units, ...this.coming]) if (u.line && W.line0[u.side] != null) W.line0[u.side]++;
+    const d = W.dir || { x: 1, z: 0 };
+    W.axis = Math.abs(d.x) >= Math.abs(d.z) ? 'x' : 'z';
+    W.sign = Math.sign(W.axis === 'x' ? d.x : d.z) || 1;
+    if (W.escape) for (const u of this.units) if (u.side === 'ally' && u.line) u.statuses.push({ id: 'rout', turns: 999 });
+    return W;
+  }
+  // How many cells (x,z) is from the edge side's soldiers came from (0: on it).
+  edgeDist(side, x, z) {
+    const W = this.war, max = (W.axis === 'x' ? this.grid.w : this.grid.h) - 1, v = W.axis === 'x' ? x : z;
+    const allyEdge = W.sign > 0 ? 0 : max, edge = side === 'ally' ? allyEdge : max - allyEdge;
+    return Math.abs(v - edge);
+  }
+  // the cells of your own edge (where the party leaves the field in an escape)
+  exitCells() {
+    if (!this.war) return [];
+    const out = [];
+    for (let z = 0; z < this.grid.h; z++) for (let x = 0; x < this.grid.w; x++) if (!this.edgeDist('ally', x, z) && !this.grid.blocked[this.idx(x, z)]) out.push([x, z]);
+    return out;
+  }
+  // rounds left to hold, counted in an ordinary soldier's turns
+  holdLeft() { return this.war?.hold ? Math.max(0, Math.ceil((this.war.hold - this.clock) / 10)) : 0; }
+  warLoss(t) {
+    const W = this.war;
+    if (t.side === 'enemy') W.killed++;
+    if (t.side === 'ally' && t.line) W.lost++;
+    if (t.standard) this.emit({ type: 'callout', uid: t.uid, label: 'Banner down!', text: `${t.side === 'enemy' ? 'The enemy\'s' : 'Your side\'s'} banner falls!` });
+    if (t.line || t.standard) this.moraleHit(t.side, (t.standard ? 40 : 0) + (t.line ? 100 / Math.max(2, W.line0[t.side] * 0.65) : 0));
+  }
+  moraleHit(side, amount) {
+    const W = this.war;
+    if (!W || W.escape || W.broken[side] || W.morale[side] == null) return;
+    W.morale[side] = Math.max(0, W.morale[side] - amount);
+    if (W.morale[side] <= 0) { this.rout(side); return; }
+    if (W.morale[side] < 40 && !W.wavered[side]) {
+      W.wavered[side] = true;
+      this.emit({ type: 'text', text: side === 'enemy' ? 'The enemy line wavers.' : 'Your line wavers. Men are looking over their shoulders.' });
+    }
+  }
+  rout(side) {
+    const W = this.war;
+    W.broken[side] = true; W.morale[side] = 0;
+    for (const u of this.units) if (u.alive && u.side === side && u.line && !this.has(u, 'rout')) u.statuses.push({ id: 'rout', turns: 999 });
+    const back = side === 'enemy' && this.coming.some((u) => u.side === 'enemy');
+    if (back) this.coming = this.coming.filter((u) => u.side !== 'enemy');
+    this.emit({ type: 'rout', side, text: side === 'enemy' ? `The enemy line breaks! They throw down their weapons and run.${back ? ' The men coming up behind them turn back.' : ''}` : 'Your line breaks! The soldiers around you throw down their weapons and run.' });
+  }
+  // A unit steps off the field by its own edge: a routing soldier gone, or one of yours out of the rout.
+  leave(u) {
+    u.alive = false; u.left = true; this.fled.push(u);
+    if (u.side === 'ally' && u.line) this.war.saved++;
+    this.emit({ type: 'flee', uid: u.uid, run: true, text: this.war.escape && u.side === 'ally' ? `${u.name} gets clear of the field.` : `${u.name} runs from the field.` });
+    if (this.cur === u) this.cur = null;
+    this.checkEnd();
+  }
+
   add(u) { this.units.push(u); return u; }
   idx(x, z) { return z * this.grid.w + x; }
   inside(x, z) { return x >= 0 && z >= 0 && x < this.grid.w && z < this.grid.h; }
@@ -215,6 +284,11 @@ export class Battle {
         return u;
       }
       this.clock++;
+      if (this.war?.hold && this.clock >= this.war.hold) {
+        this.war.held = true; this.state = 'victory';
+        this.emit({ type: 'end', text: this.war.holdText || 'Horns sound across the field: the enemy is pulling back. The line held.' });
+        return null;
+      }
       if (this.coming.length && this.coming[0].at <= this.clock) this.arrive();
       for (const u of this.alive()) u.ct += this.speedOf(u);
     }
@@ -377,6 +451,7 @@ export class Battle {
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
     u.ct += (u.moved ? 0 : 20) + (u.acted ? 0 : 20); // waiting brings your next turn sooner
     this.cur = null;
+    if (this.war?.escape && u.alive && u.side === 'ally' && !this.edgeDist('ally', u.x, u.z)) this.leave(u); // off the field
     this.checkEnd();
   }
 
@@ -1021,12 +1096,15 @@ export class Battle {
     this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
     if (t.side === 'enemy') {
       // a person fighting as a character (a rival adventurer) has no monster's loot table: what they carry is
-      // settled by whoever started the fight (game/dialogue.js)
+      // settled by whoever started the fight (game/dialogue.js). In a battle of the war only what the party kills
+      // is theirs to strip; the army has the rest, and the party learns a little from watching it fall.
+      const ours = !this.war || (src && src.side === 'ally' && (src.controlled || src.summoner || src.kind === 'char'));
       if (!t.summoner && t.mid) {
-        this.xpPool += monsterXP(t.mid, t.lvl) || 0;
-        const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items);
+        this.xpPool += (monsterXP(t.mid, t.lvl) || 0) * (ours ? 1 : 0.35);
+        if (ours) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
       }
     }
+    if (this.war && t.side !== 'neutral') this.warLoss(t);
     if (!t.summoner) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side });
     if (src && src.kind === 'char') {
       const d = src.deeds;
@@ -1205,6 +1283,7 @@ export class Battle {
 
   checkEnd() {
     if (this.state !== 'active') return;
+    if (this.war) return this.warEnd();
     const foes = this.alive('enemy');
     const friends = this.units.filter((u) => u.alive && u.side === 'ally' && !u.summoner);
     if (!foes.length && this.coming.length) { this.arrive(true); if (this.alive('enemy').length) return; }
@@ -1212,11 +1291,31 @@ export class Battle {
     else if (!friends.length) { this.state = 'defeat'; this.emit({ type: 'end', text: 'Your party has fallen.' }); }
   }
 
+  // A battle of the war is won when nobody on the other side is still fighting (dead, gone, or running), and lost
+  // when the party is down, whoever else is still standing. In an escape it ends when the party is off the field.
+  warEnd() {
+    const W = this.war;
+    const party = this.units.filter((u) => u.alive && u.side === 'ally' && u.controlled && !u.summoner);
+    if (W.escape) {
+      if (party.length) return;
+      const out = this.fled.some((u) => u.isPlayer);
+      this.state = out ? 'fled' : 'defeat';
+      this.emit({ type: 'end', text: out ? `You are out of it. ${W.saved ? `${W.saved} of the men made it out with you.` : 'You came out alone.'}` : 'The black shapes are everywhere.' });
+      return;
+    }
+    let foes = this.units.filter((u) => u.alive && u.side === 'enemy' && !this.has(u, 'rout'));
+    if (!foes.length && this.coming.length && !W.broken.enemy) { this.arrive(true); foes = this.units.filter((u) => u.alive && u.side === 'enemy' && !this.has(u, 'rout')); if (foes.length) return; }
+    if (!foes.length) { this.state = 'victory'; this.emit({ type: 'end', text: W.broken.enemy ? 'The field is yours.' : 'Victory!' }); }
+    else if (!party.length) { this.state = 'defeat'; this.emit({ type: 'end', text: 'Your party has fallen.' }); }
+  }
+
   // ---------------------------------------------------------------- AI: see battleai.js (mixed in below)
 
   // ---------------------------------------------------------------- results
   results() {
-    return { state: this.state, xp: this.xpPool, coin: this.coinLoot, items: this.itemLoot, units: this.units };
+    const W = this.war;
+    return { state: this.state, xp: Math.round(this.xpPool), coin: this.coinLoot, items: this.itemLoot, units: this.units,
+      war: W ? { saved: W.saved, lost: W.lost, killed: W.killed, broken: { ...W.broken }, held: !!W.held, morale: { ...W.morale } } : null };
   }
 }
 

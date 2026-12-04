@@ -402,6 +402,24 @@ function weaponGrid(type, metal) {
     }
     case 'club': for (let z = -4; z <= 22; z++) { const rr = 0.8 + Math.max(0, z) * 0.09; g.disc(0, 0, 0, 0, 0, 0); for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) if (x * x + y * y <= rr * rr + 0.3) g.set(x, y, z, H(x, y, z) < 0.15 ? WOOD_D : WOOD); } for (const [x, y, z] of [[2, 1, 14], [-2, 0, 18], [0, 2, 20]]) g.set(x, y, z, md); break;
     case 'spear': g.box(0, 0, -26, 0, 0, 44, (x, y, z) => (z % 23 === 0 ? WOOD_D : WOOD_L)); wrap(-3, 3); { const BL = [1, 2, 2, 2, 2, 1, 1, 1, 0, 0]; for (let k = 0; k < BL.length; k++) for (let y = -BL[k]; y <= BL[k]; y++) g.set(0, y, 45 + k, y === 0 ? m : ml); g.box(-1, -1, 43, 1, 1, 44, md); } break;
+    case 'banner': {
+      // a war standard: a long ash pole with a brass cross-bar near the top, a cloth in the army's colours hanging
+      // from it (metal names the army: the Kingdom's red with a white cross, the Empire's blue with a gold eagle), a spike
+      const emp = metal === 'empire', field = emp ? 0x26306e : 0xa8282a, fieldD = emp ? 0x1a2250 : 0x7a1a1c, mark = emp ? 0xd4a82a : 0xe8e0d0, hem = emp ? 0xb08418 : 0xd8c8a0;
+      g.box(0, 0, -26, 0, 0, 62, (x, y, z) => (z % 23 === 0 ? WOOD_D : WOOD_L)); wrap(-3, 3);
+      g.box(0, -1, 58, 0, 21, 59, BRASS); g.ell(0, 22, 58.5, 1, 1, 1, BRASS);
+      for (let z = 63; z <= 67; z++) g.set(0, 0, z, z > 65 ? ml : m);
+      for (let y = 1; y <= 21; y++) {
+        const drop = 25 + Math.round(Math.sin(y * 0.5) * 1.5) + (y > 17 ? (y - 17) * 2 : 0); // the cloth's ragged lower edge
+        for (let z = 58 - drop; z <= 57; z++) {
+          const x = Math.round(Math.sin(y * 0.42 + z * 0.05) * 1.2); // folds
+          const ey = y - 11, ez = z - 44;
+          const sign = emp ? (Math.abs(ey) <= 1 && Math.abs(ez) <= 6) || (Math.abs(ez - 3) <= 1 && Math.abs(ey) <= 6) || (Math.abs(ez - 3) <= 3 && Math.abs(Math.abs(ey) - 4) <= 1 && ez > 0) : Math.abs(ey) <= 1 || Math.abs(ez) <= 1;
+          g.set(x, y, z, z === 58 - drop || y === 21 ? hem : sign ? mark : (y + z) % 7 === 0 ? fieldD : field);
+        }
+      }
+      break;
+    }
     case 'halberd': {
       // a pole-axe: the ash shaft along +z, an axe blade on one side near the top, a hook behind it, a spike on top
       g.box(0, 0, -26, 0, 0, 40, (x, y, z) => (z % 23 === 0 ? WOOD_D : WOOD_L)); wrap(-3, 3);

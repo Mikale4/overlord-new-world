@@ -223,6 +223,7 @@ function weaponGrid(type, metal) {
     case 'club': g.box(0, 0, -2, 0, 0, 6, wood).box(-1, -1, 7, 1, 1, 13, shade(wood, 1.2)); break;
     case 'dagger': g.box(0, 0, -1, 0, 0, 1, grip).box(-1, 0, 2, 1, 0, 2, 0x5a5a5a).box(0, 0, 3, 0, 0, 7, m); break;
     case 'spear': g.box(0, 0, -8, 0, 0, 16, wood).box(0, -1, 17, 0, 1, 18, m).set(0, 0, 19, m).set(0, 0, 20, m); break;
+    case 'banner': { const emp = metal === 'empire'; g.box(0, 0, -8, 0, 0, 24, wood).box(0, -1, 22, 0, 8, 22, 0xb8902a).box(0, 1, 13, 0, 8, 21, emp ? 0x26306e : 0xa8282a).box(0, 4, 13, 0, 5, 21, emp ? 0xd4a82a : 0xe8e0d0).set(0, 0, 25, 0x9aa0a8); break; }
     case 'halberd': g.box(0, 0, -8, 0, 0, 16, wood).box(0, -4, 12, 0, -1, 15, m).box(0, 1, 13, 0, 2, 13, m).set(0, 0, 17, m).set(0, 0, 18, m).set(0, 0, 19, m); break;
     case 'staff': g.box(0, -6, 0, 0, 18, 0, wood).box(-1, 19, -1, 1, 21, 1, metal === 'dark' ? 0x7a3aaa : 0x5ab0e0); break;
     case 'wand': g.box(0, 0, -1, 0, 0, 7, 0x2a2a2a).set(0, 0, 8, 0xd0b040); break;
@@ -239,7 +240,7 @@ let DETAILED = true, folkFailed = false;
 export function setDetailedPeople(on) { DETAILED = on !== false; }
 export function detailedPeople() { return DETAILED; }
 // how a weapon is carried when not fighting (a turn of the fist about x): blades lowered, a spear upright
-const REST_TILT = { sword: 1.0, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45 };
+const REST_TILT = { sword: 1.0, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, banner: -1.45 };
 function folkHumanoid(sp) {
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
   const built = buildFolk(sp, L), d = built.data, sc = built.scale;
@@ -514,7 +515,7 @@ export function animate(model, dt, state, speed = 1) {
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;
   R.hips.position.y = R.legLen * S * (state === 'sit' || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
   let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
-  const wpn = u.weapon || 'none';
+  const wpn = u.weapon === 'banner' ? 'spear' : u.weapon || 'none'; // a standard is carried and swung like a spear
   const fists = wpn === 'none' || wpn === 'fist';
   if (state === 'swim') { al = -2.6 + Math.sin(t * 4) * 0.5; ar = -2.6 - Math.sin(t * 4) * 0.5; }
   if (state === 'ready' && !moving) {
@@ -771,7 +772,7 @@ export function attackAnim(model) {
   const w = model.userData.weapon;
   if (model.userData.rig?.kind !== 'humanoid') return 'attack';
   if (!w || w === 'none' || w === 'fist') return 'punch';
-  if (w === 'spear' || w === 'dagger' || w === 'rapier') return 'thrust';
+  if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'rapier') return 'thrust';
   if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd') return 'smash';
   if (w === 'bow') return 'draw';
   return 'slash';
@@ -818,6 +819,16 @@ export const PRESETS = {
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
   cultist: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, helm: 'cowl', weapon: 'dagger' },
   imperial: { race: 'human', armor: 'plate', armorCol: 0xc0a040, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x2a2a6a },
+  // the armies at the Katze Plains: peasant levies in their own clothes, the Kingdom's bowmen and nobles' knights,
+  // the Empire's knights, archers and battle-mages of the Magic Academy, and each side's standard-bearers
+  levy: { race: 'human', armor: 'cloth', shirt: 0x7a6a50, pants: 0x4a4030, helm: 'hood', armorCol: 0x6a5a40, weapon: 'spear', metal: 'iron' },
+  kingdom_archer: { race: 'human', armor: 'leather', armorCol: 0x5a4a34, helm: 'helm', weapon: 'bow', metal: 'wood', cape: 0x8a2a2a },
+  knight_kingdom: { race: 'human', armor: 'plate', armorCol: 0x9aa0a8, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0xa8282a },
+  kingdom_standard: { race: 'human', armor: 'chain', helm: 'helm', weapon: 'banner', metal: 'kingdom', cape: 0xa8282a },
+  imperial_archer: { race: 'human', armor: 'chain', armorCol: 0xc0a040, helm: 'helm', weapon: 'bow', metal: 'wood', cape: 0x2a2a6a },
+  imperial_mage: { race: 'human', armor: 'robe', armorCol: 0x26306e, trim: 0xd4a82a, helm: 'none', weapon: 'staff', metal: 'gold', cape: 0x1a2250 },
+  imperial_standard: { race: 'human', armor: 'plate', armorCol: 0xc0a040, helm: 'greathelm', weapon: 'banner', metal: 'empire', cape: 0x2a2a6a },
+  imperial_captain: { race: 'human', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x6a1a2a, scale: 1.05 },
   // bodies for NPCs the player creates
   golem: { race: 'automaton', armor: 'plate', armorCol: 0x7a7468, skin: 0x8a8478, helm: 'greathelm', weapon: 'club', metal: 'iron', scale: 1.35 },
   homunculus: { race: 'human', armor: 'robe', armorCol: 0x4a3a5a, skin: 0xc8d8b8, hair: 0x2a3a2a, scale: 0.62 },

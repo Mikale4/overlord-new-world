@@ -41,8 +41,11 @@ test('the places that buy weapons are on the map, with their doors, what they bu
   for (const s of svc) {
     const b = g.world.plan.buildings[s.id];
     assert.ok(b && b.door.x === s.x && b.door.z === s.z, s.name);
-    if (b.place === 'erantel') assert.equal(townAt(s.x, s.z), 'erantel', s.name);
+    if (b.place === 'erantel' && !b.outside) assert.equal(townAt(s.x, s.z), 'erantel', s.name);
   }
+  // the stable stands just outside the north gate
+  const stable = by('Stable & coach');
+  assert.ok(stable && g.world.plan.buildings[stable.id].outside && stable.keeper === 'Hedda Lutz' && stable.hours, 'the stable');
   // the guild, inns and temple are there too, and the village store in Carne
   for (const n of ['Adventurers\' Guild', 'Temple', 'City Hall']) assert.ok(by(n), n);
   assert.ok(svc.some((s) => s.place === 'carne' && s.cat === 'trade'));

@@ -14,7 +14,7 @@ import { cityGenerator } from '../js/world/cities.js';
 
 const LEAVES = new Set([B.LEAVES, B.PINE_LEAVES, B.BIRCH_LEAVES]);
 const BOXES = {
-  carne: [60, 60], hollin: [45, 45], erantel: [132, 108], nazarick: [60, 60], waystation: [35, 35], wiseking: [40, 40], goblincamp: [35, 35],
+  carne: [60, 60], hollin: [45, 45], erantel: [132, 122], nazarick: [60, 60], waystation: [35, 35], wiseking: [40, 40], goblincamp: [35, 35],
   greenclaw: [45, 45], hideout: [45, 45], mine: [45, 45], crypt: [35, 40],
 };
 

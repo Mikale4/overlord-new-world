@@ -507,9 +507,12 @@ export function animate(model, dt, state, speed = 1) {
   const f = state === 'run' ? 12 : 7.5;
   const amp = moving ? (state === 'run' ? 0.85 : 0.55) : 0;
   const sw = Math.sin(t * f) * amp;
-  R.legL.rotation.x = state === 'sit' ? -1.4 : sw;
-  R.legR.rotation.x = state === 'sit' ? -1.4 : -sw;
-  R.hips.position.y = R.legLen * S * (state === 'sit' ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
+  // in the saddle ('ride'): thighs forward and astride the horse's back, knees bent down its flanks
+  const ride = state === 'ride';
+  R.legL.rotation.x = state === 'sit' ? -1.4 : ride ? -1.0 : sw;
+  R.legR.rotation.x = state === 'sit' ? -1.4 : ride ? -1.0 : -sw;
+  R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;
+  R.hips.position.y = R.legLen * S * (state === 'sit' || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
   let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
   const wpn = u.weapon || 'none';
   const fists = wpn === 'none' || wpn === 'fist';
@@ -526,6 +529,7 @@ export function animate(model, dt, state, speed = 1) {
     if (wpn === 'twin') { al = ar; alz = -arz; }
     R.legL.rotation.x = -0.2; R.legR.rotation.x = 0.24;
   } else if (state === 'idle') { al = Math.sin(t * 1.3) * 0.03; ar = -al; }
+  else if (ride) { al = ar = -0.55; alz = 0.12; arz = -0.12; tx = 0.1; } // hands forward on the reins
   if (act) {
     const p = act.t / act.dur;
     // keyframes [[p, v], ...] eased between
@@ -608,6 +612,7 @@ export function animate(model, dt, state, speed = 1) {
     let kl = 0.04, kr = 0.04;
     el = er = -0.12;
     if (state === 'sit') { kl = kr = 1.4; el = er = -0.5; }
+    else if (ride) { kl = kr = 1.3; el = er = -0.75; }
     else if (state === 'swim') { kl = 0.4 + Math.sin(t * 4) * 0.3; kr = 0.4 - Math.sin(t * 4) * 0.3; el = er = -0.3; }
     else if (moving) {
       const c = Math.cos(t * f), k = amp * (state === 'run' ? 1.6 : 1.15);

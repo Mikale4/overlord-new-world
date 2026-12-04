@@ -12,8 +12,15 @@ export class Input {
     this.enabled = true;
     this.mouseDown = false;
     this.clicks = [];
+    // Esc belongs to the game. The page the game is shown inside (claude.ai's artifact viewer) otherwise takes it
+    // and moves the keyboard focus out of the game, so it is caught first, before anything else on the page sees
+    // it: here, and earlier still by a few lines at the top of the published page (it calls __gameEsc).
+    window.__gameEsc = () => this.pressed.add('Escape');
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); e.stopImmediatePropagation(); window.__gameEsc(); } }, true);
+    window.addEventListener('keyup', (e) => { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'Backspace') e.preventDefault(); // closes a window, like Esc
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (!this.keys.has(k)) this.pressed.add(k);
       this.keys.add(k);

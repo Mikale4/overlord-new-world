@@ -25,6 +25,8 @@ import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
+import * as HR from '../rpg/horses.js';
+import * as CO from '../rpg/coach.js';
 import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
@@ -392,9 +394,11 @@ export class UI {
     if (this.modal && this.modal.classList.contains('dlg')) {
       for (let i = 1; i <= 9; i++) if (inp.was(String(i))) { const b = this.modal.querySelectorAll('[data-o]')[i - 1]; if (b && !b.disabled) b.click(); }
     }
-    if (inp.was('Escape')) {
+    // Esc, or Backspace (which only closes): Backspace still works if the page around the game takes Esc away
+    const back = inp.was('Backspace');
+    if (inp.was('Escape') || back) {
       if (this.modal && !this.modal.classList.contains('scene') && !this.modal.classList.contains('dlg') && !this.modal.classList.contains('abroad')) this.close();
-      else if (!this.modal && g.mode === 'explore') this.openMenu();
+      else if (!this.modal && g.mode === 'explore' && !back) this.openMenu();
       return;
     }
     if (g.mode === 'explore' && !this.modal) {
@@ -1001,11 +1005,16 @@ export class UI {
       label(t.title.length > 26 ? t.title.slice(0, 25) + '…' : t.title, x, y - 6 * u, true);
     }
     if (S.house) { const b = g.world.plan.buildings[S.house]; if (b) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(b.door.x * sc - 3 * u, b.door.z * sc - 3 * u, 6 * u, 6 * u); } }
+    if (S.horse?.wait && !g.city) { // your horse, where you left it
+      const w = S.horse.wait, x = w.x * sc, y = w.z * sc;
+      ctx.fillStyle = '#c08a4a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2 * u;
+      ctx.beginPath(); ctx.moveTo(x, y - 6 * u); ctx.lineTo(x + 5 * u, y); ctx.lineTo(x, y + 6 * u); ctx.lineTo(x - 5 * u, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
     body.appendChild(questLegend(qt));
-    body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue square: your property. Unvisited places are not marked. In a town, the button above shows the town itself.'));
+    body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue square: your property. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
   }
   // The town you are in, from its own blocks, with every place that trades or serves named on it, and under the
   // map what each one buys, who keeps it and when they are there.
@@ -1738,6 +1747,66 @@ export class UI {
       again();
     });
     this.bind(m, '[data-back]', () => this.openDialogue(g.dialogueFor('npc', { npc: smith, ent: g.talkingEnt })));
+  }
+  // The stable outside E-Rantel's north gate (rpg/horses.js): horses to buy, and your own horse to sell, have treated
+  // or fetched back.
+  openStable(opts) {
+    const g = this.g, S = g.S, n = opts.n, h = S.horse;
+    if (g.mode === 'explore') g.mode = 'dialogue';
+    const pct = (k) => `${Math.round((HR.HORSES[k].speed - 1) * 100)}%`;
+    let html = `<h2>${esc(n.name)}'s stable</h2>
+      <p class="muted">A horse carries you faster than you can run over open country; in a town's streets you keep to a trot. Fodder is ${fmtCoins(HR.FODDER)} a day, paid each dawn: a horse you can't feed slows. You get down when you go indoors, into deep water, onto a wagon, or when you walk quietly (Z, or the footprints button), and it waits for you there: use it to ride again. It is a big, loud animal, so monsters notice a rider from further off.</p>
+      <p>Your money: <b>${fmtCoins(S.coin)}</b></p>`;
+    if (h) {
+      const w = h.wait, d = w ? Math.hypot(w.x - HR.YARD.x, w.z - HR.YARD.z) : 0;
+      const where = !w ? 'You are riding it.' : d < 12 ? 'In the stable yard.' : `Tied up ${howFar({ d: Math.hypot(w.x - g.player.body.pos.x, w.z - g.player.body.pos.z), dir: H.bearing(g.player.body.pos.x, g.player.body.pos.z, w.x, w.z) })} from here.`;
+      html += `<h3>Your horse</h3><div class="qcard"><b>${esc(h.name)}</b> <small>${esc(HR.HORSES[h.kind].name)} · ${HR.condition(h, S.t)}${h.lame > S.t ? ` (for about ${Math.ceil((h.lame - S.t) / DAY)} more day${Math.ceil((h.lame - S.t) / DAY) === 1 ? '' : 's'})` : ''}</small><p>${where}</p>
+        <div class="row">${h.lame > S.t ? `<button class="btn" data-vet ${S.coin < HR.VET_FEE ? 'disabled' : ''}>Treat its wound (${fmtCoins(HR.VET_FEE)})</button>` : ''}${w && d >= 12 ? `<button class="btn" data-fetch ${S.coin < HR.FETCH_FEE ? 'disabled' : ''}>Have it fetched back here (${fmtCoins(HR.FETCH_FEE)})</button>` : ''}<button class="btn" data-sell>Sell ${esc(h.name)} (${fmtCoins(HR.sellPrice(h, S.t))})</button></div></div>`;
+    }
+    const trade = h ? HR.sellPrice(h, S.t) : 0;
+    html += `<h3>For sale</h3><p class="muted">They are out in the paddock beside the stable.${h ? ` ${esc(h.name)} is taken in part-exchange for ${fmtCoins(trade)}.` : ''}</p><div class="board">${Object.entries(HR.HORSES).map(([k, H]) => {
+      const pay = H.price - trade, mine = h?.kind === k;
+      return `<div class="qcard"><b>${esc(H.name)}</b> <small>${fmtCoins(H.price)} · ${pct(k)} faster than running in open country</small><p>${esc(H.desc)}</p>
+        <button class="btn primary" data-buy="${k}" ${S.coin < pay || mine ? 'disabled' : ''}>${mine ? 'You have one' : h ? `Trade up (pay ${fmtCoins(Math.max(0, pay))})` : `Buy (${fmtCoins(H.price)})`}</button></div>`;
+    }).join('')}</div>
+      <div class="row"><button class="btn" data-coach>Coach times</button><button class="btn" data-back>Back</button><button class="btn" data-close>Done</button></div>`;
+    const m = this.open('wide', html, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
+    const again = () => this.openStable(opts);
+    const act = (fn) => { const err = fn(); if (err) this.toast(err); again(); };
+    this.bind(m, '[data-buy]', (d) => act(() => g.buyHorse(d.buy)));
+    this.bind(m, '[data-vet]', () => act(() => g.vetHorse()));
+    this.bind(m, '[data-fetch]', () => act(() => g.fetchHorse()));
+    this.bind(m, '[data-sell]', () => {
+      if (this.stableSell !== S.t) { this.stableSell = S.t; this.toast(`Sell ${h.name} for ${fmtCoins(HR.sellPrice(h, S.t))}? Press again to sell.`); return; }
+      this.stableSell = null; act(() => g.sellHorse());
+    });
+    this.bind(m, '[data-coach]', () => this.openCoach({ stop: 'erantel', n }));
+    this.bind(m, '[data-back]', () => this.openDialogue(g.dialogueFor('npc', { npc: n, ent: g.talkingEnt })));
+  }
+  // The Borderland Post's timetable at a stop (rpg/coach.js), and a seat to any other stop on the line.
+  openCoach(opts) {
+    const g = this.g, S = g.S, from = opts.stop, n = opts.n || null;
+    if (g.mode === 'explore') g.mode = n ? 'dialogue' : 'menu';
+    const heads = 1 + S.party.length;
+    const clock = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+    const when = (t) => { const d = dayOf(t) - dayOf(S.t); return `${fmtClock(t)}${d === 1 ? ' tomorrow' : d > 1 ? ` in ${d} days` : ''}`; };
+    let html = `<h2>The Borderland Post</h2>
+      <p class="muted">A covered coach with a driver and a hired guard on the bench, running along the road from E-Rantel's north gate to Hollin Hamlet and back, calling at the Roadside Waystation and Carne Village. It leaves each end of the line every two hours from ${clock(CO.DEPARTS[0])} to ${clock(CO.DEPARTS[CO.DEPARTS.length - 1])}. Fares are by distance, per head. Robbers sometimes try it.${n ? ' It stops at the signpost on the road just below the stable.' : ''}</p>
+      <p>You are at <b>${esc(CO.STOPS[from].name)}</b>. It is ${fmtClock(S.t)}. Your money: <b>${fmtCoins(S.coin)}</b>${heads > 1 ? ` · ${heads} of you` : ''}${S.horse && !S.horse.wait ? ` · ${esc(S.horse.name)} goes tied behind the coach` : ''}</p>
+      <div class="board">${CO.ORDER.filter((id) => id !== from).map((to) => {
+        const c = CO.nextCoach(from, to, S.t, heads);
+        const mins = Math.max(1, Math.round((c.arrive - c.depart) / 60));
+        return `<div class="qcard"><b>To ${esc(CO.STOPS[to].name)}</b><small>next coach ${when(c.depart)} · ${mins} minutes on the road · arrives ${fmtClock(c.arrive)} · robbers ${Math.round(c.risk * 100)}% of the time</small>
+          <button class="btn primary" data-go="${to}" ${S.coin < c.fare ? 'disabled' : ''}>${c.depart - S.t > 60 ? 'Wait for it and ride' : 'Ride'} (${fmtCoins(c.fare)})</button></div>`;
+      }).join('')}</div>
+      <h3>Timetable</h3>${[true, false].map((west) => {
+        const order = west ? CO.ORDER : [...CO.ORDER].reverse(), start = order[0];
+        return `<p><b>${west ? 'Westbound, to Hollin' : 'Eastbound, to E-Rantel'}</b><br><small>${CO.DEPARTS.map((h) => order.map((id) => clock(h + CO.hours(start, id))).join(' → ')).join('<br>')}</small><br><small class="muted">${order.map((id) => esc(CO.STOPS[id].name.replace(/^the /, ''))).join(' → ')}</small></p>`;
+      }).join('')}
+      <div class="row">${n ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn" data-close>Done</button></div>`;
+    const m = this.open('wide', html, { onClose: () => { if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; if (n) g.endTalk(); } });
+    this.bind(m, '[data-go]', (d) => { const err = g.coachRide(from, d.go); if (err) { this.toast(err); this.openCoach(opts); } });
+    this.bind(m, '[data-back]', () => this.openStable({ n }));
   }
   openRest(bed) {
     const g = this.g, S = g.S;

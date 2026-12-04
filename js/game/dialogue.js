@@ -183,6 +183,20 @@ function npcMenu(g, n, ent, calmed) {
       return null;
     } });
   }
+  // The stablemaster: horses (rpg/horses.js) and the coach (rpg/coach.js)
+  if (n.role === 'stablemaster') {
+    const h = S.horse;
+    if (attitude(n) === 'hateful') opts.push({ label: 'Horses (they refuse to deal with you)', off: true, fn: () => null });
+    else opts.push({ label: h ? `About horses, and ${h.name}` : 'I\'d like to buy a horse.', fn: () => {
+      if (!g.servingAt(n, n.home)) { // she lives over the stable: up and about there, she serves you
+        const hrs = hoursAt(n, n.home, g.S.flags);
+        return { who: n.name, text: `"The stable's shut for the night. The horses are bedded down and so should I be."${hrs ? `\n\n${n.sex === 'f' ? 'She' : 'He'} keeps the stable open ${hrs}.` : ''}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+      }
+      g.ui.openStable({ n });
+      return null;
+    } });
+    opts.push({ label: 'When does the coach leave?', fn: () => { g.ui.openCoach({ stop: 'erantel', n }); return null; } });
+  }
   // Innkeeper: rooms
   const innB =n.role === 'innkeeper' && n.home && INN_PRICE[n.home] != null ? n.home : null;
   if (innB) {

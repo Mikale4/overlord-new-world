@@ -42,7 +42,7 @@ function paintChunk(c, data, stride, ox, oz) {
 const KIND = {
   guild: ['Adventurers\' Guild', 'G', 'guild'], inn: ['Inn', 'I', 'inn'], temple: ['Temple', 'T', 'temple'], hall: ['City Hall', 'H', 'hall'],
   barracks: ['Barracks', 'B', 'hall'], den: ['The Den (fence)', 'D', 'den'], smithy: ['Smithy', 'S', 'trade'], apothecary: ['Apothecary', 'P', 'trade'],
-  magic: ['Magician Guild', 'M', 'trade'],
+  magic: ['Magician Guild', 'M', 'trade'], stable: ['Stable & coach', 'R', 'trade'],
 };
 const SHOP_GLYPH = { smith: 'S', armor: 'A', general: '$', village: '$', alchemy: 'P', magic: 'M', fence: 'D', cloth: 'C', herbs: 'P', food: 'F', inn_cheap: 'I', inn_fine: 'I', inn_road: 'I', temple: 'T' };
 export const CAT_COLOR = { trade: '#e8c060', inn: '#f09a50', guild: '#7ab8ff', temple: '#f4f0e0', hall: '#b8b0a0', den: '#c08af0', city: '#e8c060' };
@@ -78,7 +78,7 @@ export function services(g) {
     if (!n.alive || n.city) continue;
     const b = n.work ? n.work.split(':')[0] : n.shop ? n.home : null; // a village shopkeeper serves from home
     if (!b) continue;
-    if (n.shop || n.role === 'innkeeper' || n.role === 'receptionist' || n.role === 'priest') (staff[b] ||= []).push(n);
+    if (n.shop || n.role === 'innkeeper' || n.role === 'receptionist' || n.role === 'priest' || n.role === 'stablemaster') (staff[b] ||= []).push(n);
   }
   for (const [id, b] of Object.entries(plan.buildings)) {
     if (!b.door) continue;
@@ -230,6 +230,15 @@ export class MiniMap {
       if (e.kind === 'npc') { const n = S.npcs[e.npcId]; dot(p.x, p.z, 2, n?.rival ? '#ff9a7a' : 'rgba(240,232,210,0.85)'); }
       else if (e.kind === 'monster') dot(p.x, p.z, MONSTERS[e.mid]?.tags?.includes('boss') ? 4 : 3, '#e04040', hunted.has(e.mid) ? '#ffd24a' : '#000');
       else if (e.kind === 'comp') dot(p.x, p.z, 3, '#5aa0ff', '#000');
+      else if (e.kind === 'horse' && !e.own) dot(p.x, p.z, 2.5, '#b08050', '#000');
+    }
+    // your horse, where you left it (rpg/horses.js): a brown diamond, or an arrow at the rim
+    const hw = !g.city && S.horse?.wait;
+    if (hw) {
+      const [sx, sz] = scr(hw.x, hw.z), d = Math.hypot(sx - r, sz - r);
+      ctx.fillStyle = '#c08a4a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2;
+      if (d < r - 8) { ctx.beginPath(); ctx.moveTo(sx, sz - 5.5); ctx.lineTo(sx + 4.5, sz); ctx.lineTo(sx, sz + 5.5); ctx.lineTo(sx - 4.5, sz); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      else { const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 7), ez = r + Math.sin(a) * (r - 7); ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 5, ez + Math.sin(a) * 5); ctx.lineTo(ex - Math.sin(a) * 4, ez + Math.cos(a) * 4); ctx.lineTo(ex + Math.sin(a) * 4, ez - Math.cos(a) * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     }
     if (g.convoy?.ent) { const [sx, sz] = scr(g.convoy.ent.body.pos.x, g.convoy.ent.body.pos.z); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#a07040'; ctx.fillRect(sx - 4, sz - 3, 8, 6); } }
     // quest targets: on the map if near, an arrow at the rim if not
@@ -262,7 +271,7 @@ const ZOOMS = [1.1, 1.8, 3.2];
 // generated for the picture and thrown away, so nothing is kept in memory for it).
 export function townImage(g, place) {
   const P = PLACES[place], W = g.world;
-  const rx = (P.rx || P.r || 40) + 12, rz = (P.rz || P.r || 40) + 12;
+  const rx = (P.rx || P.r || 40) + 22, rz = (P.rz || P.r || 40) + 22; // with the stable just outside E-Rantel's north gate
   const x0 = Math.max(0, Math.floor(P.x - rx)), z0 = Math.max(0, Math.floor(P.z - rz)), x1 = Math.min(W.X - 1, Math.ceil(P.x + rx)), z1 = Math.min(W.Z - 1, Math.ceil(P.z + rz));
   const cx0 = x0 >> 5, cx1 = x1 >> 5, cz0 = z0 >> 5, cz1 = z1 >> 5, w = (cx1 - cx0 + 1) * CS, h = (cz1 - cz0 + 1) * CS;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;

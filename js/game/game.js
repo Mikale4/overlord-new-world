@@ -42,6 +42,9 @@ import { buildCityRoster } from '../sim/cityfolk.js';
 import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
+import * as HR from '../rpg/horses.js';
+import * as CO from '../rpg/coach.js';
+import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -297,10 +300,11 @@ export class Game {
     for (const id of S.guild?.members || []) if (S.companions[id] && !S.made[id]) S.made[id] = { method: 'guild', job: S.party.includes(id) ? 'fighter' : null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), upkeep: 0 };
     // characters added to the world after this save was made
     const fresh = buildRoster(this.city ? buildPlan() : this.world.plan);
-    for (const [id, n] of Object.entries(fresh)) if (n.canon && !S.npcs[id]) S.npcs[id] = n;
+    for (const [id, n] of Object.entries(fresh)) if ((n.canon || n.late) && !S.npcs[id]) S.npcs[id] = n;
     RV.ensureRivals(S); // the rival teams, in a save from before they existed
     if (S.flags['nazarick.audience'] != null && !S.naz) NZ.scheduleSummons(S, S.t, 1); // granted before the Tomb could summon anyone
     this.S = S;
+    this.riding = false; this.lastRide = null;
     this.loading = true; // loading an older save doesn't write over the newest autosave
     try {
       if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
@@ -356,6 +360,7 @@ export class Game {
     // Movement (none while you ride on your wagon: jump to climb down)
     let wish = { x: 0, z: 0 };
     const aboard = this.aboard;
+    this.updateRiding();
     const ax = free && !aboard ? inp.axis() : { x: 0, y: 0, mag: 0 };
     const running = !inp.keys.has('Shift') && !this.walkMode; // hold Shift, or toggle walking (Z, or the footprints button)
     if (ax.mag > 0.05) {
@@ -372,7 +377,8 @@ export class Game {
     if (aboard && jump) aboard.alight();
     if (!aboard) moveBody(this.world, P.body, wish, dt, { jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
     const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
-    P.state = aboard ? 'sit' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
+    P.state = aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
+    this.rideState = spd > 4 ? 'run' : spd > 0.4 ? 'walk' : 'idle'; // the horse's gait under you
     if (this.sound?.ctx) this.footsteps(dt, spd, jump && wasGround && !fly, wasGround, P.body.fallSpeed || 0);
     if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
     P.body.fallSpeed = 0;
@@ -381,6 +387,8 @@ export class Game {
     pos.x = clamp(pos.x, edge, this.world.X - 1 - edge); pos.z = clamp(pos.z, edge, this.world.Z - 1 - edge);
     if (this.convoy) this.convoy.update(dt); // your wagon on the road, or waiting outside a foreign city (game/convoy.js)
     P.model.position.set(pos.x, pos.y, pos.z);
+    // in the saddle: sat on the horse's back, rising and falling with its stride
+    if (this.riding) P.model.position.y += HR.SEAT + (this.entities.horse?.model.userData.rig?.body.position.y || 0);
     P.model.rotation.y = P.yaw;
     animate(P.model, dt, P.state);
 
@@ -426,12 +434,14 @@ export class Game {
     const w = CH.invWeight(this.S.inv);
     if (w > 60) m *= 0.7;
     if (this.S.player.injured) m *= 0.9;
-    if (CR.withYou(this.S, 'mount') && !this.interior()) { const p = this.player.body.pos; if (!this.placeAt(p.x, p.z)) m *= 1.4; }
+    const p = this.player?.body.pos;
+    if (this.riding && p) m *= HR.rideSpeed(this.S.horse, !!this.placeAt(p.x, p.z), this.S.t); // your horse (rpg/horses.js)
+    else if (CR.withYou(this.S, 'mount') && !this.interior() && p) { if (!this.placeAt(p.x, p.z)) m *= 1.4; }
     if (this.player?.body.inWater && RACES[this.S.player.race]?.swim) m *= 1.6; // lizardmen are built for the lake
     return m;
   }
   // how close monsters notice you from: rogues and small sneaky races get closer
-  stealthMul() { const c = this.S.player; return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1); }
+  stealthMul() { const c = this.S.player; return (c.classes.thief || c.classes.assassin || c.classes.ninja ? 0.7 : 1) * (RACES[c.race]?.stealth || 1) * (this.riding ? HR.NOTICED : 1); }
   // Inside a roofed building: returns the cutaway box and height, cached per block the player stands in.
   interior() {
     const pos = this.player.body.pos;
@@ -467,7 +477,7 @@ export class Game {
     const wantDist = ins ? clamp(C.dist, 4.5, 8) : C.dist;
     this.camPitchEff = this.camPitchEff == null ? wantPitch : this.camPitchEff + (wantPitch - this.camPitchEff) * Math.min(1, dt * 5);
     const pitch = this.camPitchEff;
-    const target = new THREE.Vector3(pos.x, pos.y + 1.55, pos.z);
+    const target = new THREE.Vector3(pos.x, pos.y + (this.riding ? 1.55 + HR.SEAT : 1.55), pos.z);
     const test = this.camTest(ins);
     const dirFor = (p) => new THREE.Vector3(Math.sin(C.yaw) * Math.cos(p), Math.sin(p), Math.cos(C.yaw) * Math.cos(p));
     let dir = dirFor(pitch);
@@ -579,6 +589,9 @@ export class Game {
       if (S.coin >= h.wage) { S.coin -= h.wage; }
       else { this.journal(`${S.companions[id]?.name} leaves your service: you could not pay their wage.`); this.dismiss(id, true); }
     }
+    // your horse's fodder (rpg/horses.js)
+    const fed = HR.daily(S);
+    if (fed) this.journal(fed);
     // healing of injuries over days (twice as fast with a healer at home)
     const healer = S.house && Object.entries(S.made || {}).some(([id, m]) => m.job === 'healer' && !m.gone && !m.pending && S.companions[id]);
     for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1) - GB.healBonus(S));
@@ -864,6 +877,165 @@ export class Game {
     this.ui.walkBtn?.classList.toggle('on', this.walkMode);
     this.ui.toast(this.walkMode ? 'Walking quietly: monsters take longer to notice you.' : 'Running.', 1800);
   }
+  // ------------------------------------------------------------------ your horse (rpg/horses.js)
+  // You ride whenever your horse is under you (S.horse.wait null). You get down where you are when you go indoors,
+  // wade into deep water, walk quietly, or climb onto a wagon, and it waits there; if something carries you off
+  // without it (a teleport, a beating, a journey abroad) it waits at the last place you rode it.
+  updateRiding() {
+    const S = this.S, h = S?.horse, pos = this.player.body.pos;
+    if (!h || h.wait) { this.riding = false; this.lastRide = null; return; }
+    if (this.city) { this.dismount(null); return; } // a foreign city's map: it waits at the edge road where you set out
+    const L = this.lastRide;
+    if (L && Math.hypot(pos.x - L.x, pos.z - L.z) > 6) { this.dismount(null); return; } // carried off without it
+    const deep = this.world.getBlock(Math.floor(pos.x), Math.floor(pos.y + HR.DEEP), Math.floor(pos.z)) === B.WATER;
+    const why = this.aboard ? 'aboard' : this.walkMode ? 'walk' : deep ? 'water' : this.interior() ? 'indoors' : null;
+    if (why) { this.dismount(why); return; }
+    this.riding = true;
+    this.lastRide = { x: pos.x, y: pos.y, z: pos.z };
+  }
+  dismount(why) {
+    const h = this.S.horse, p = this.lastRide || this.player.body.pos;
+    if (!h) return;
+    h.wait = why === 'walk' || why === 'aboard' ? this.besideYou(p) : { x: p.x, y: p.y, z: p.z };
+    this.riding = false; this.lastRide = null;
+    const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (Use it to ride again.)`,
+      water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.` }[why];
+    if (msg) this.ui.toast(msg, 2800);
+  }
+  // A step to your side (or behind you) where a horse can stand, so you don't get down inside it.
+  besideYou(p) {
+    const yaw = this.player.yaw, W = this.world;
+    for (const [dx, dz] of [[Math.cos(yaw), -Math.sin(yaw)], [-Math.cos(yaw), Math.sin(yaw)], [-Math.sin(yaw), -Math.cos(yaw)]]) {
+      const x = p.x + dx * 1.4, z = p.z + dz * 1.4, y = W.surfaceY(Math.floor(x), Math.floor(z), p.y, 1, 1);
+      if (y != null && Math.abs(y - p.y) <= 1 && !W.isWater(Math.floor(x), Math.floor(y), Math.floor(z)) && !W.isSolid(Math.floor(x), Math.floor(y) + 1, Math.floor(z))) return { x, y, z };
+    }
+    return { x: p.x, y: p.y, z: p.z };
+  }
+  mount() {
+    const S = this.S, h = S.horse, e = this.entities.horse;
+    if (!h || !e || !h.wait) return;
+    if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); }
+    const p = this.player.body.pos;
+    p.x = e.body.pos.x; p.y = e.body.pos.y; p.z = e.body.pos.z;
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.player.yaw = e.yaw;
+    h.wait = null;
+    this.lastRide = { x: p.x, y: p.y, z: p.z };
+    this.intKey = null;
+    this.ui.toast(`You swing up onto ${h.name}.${h.lame > S.t ? ' It is lame: walk it gently.' : h.hungry ? ' It is hungry and slow.' : ''}`, 2400);
+  }
+  // At the stable (sim/npcs.js stable_er): buy (your own horse part-exchanged), sell, have it treated or fetched.
+  buyHorse(kind) {
+    const S = this.S, H = HR.HORSES[kind], had = S.horse;
+    const err = HR.buy(S, kind, H.price, S.t, (S.t | 0) + kind.length * 7);
+    if (err) return err;
+    S.horse.wait = { ...HR.YARD };
+    this.riding = false; this.lastRide = null;
+    this.journal(`You buy ${S.horse.name}, ${/^[aeiou]/i.test(H.name) ? 'an' : 'a'} ${H.name.toLowerCase()}${had ? `, trading in ${had.name}` : ''}. It is waiting in the stable yard. Fodder costs ${HR.FODDER} copper a day.`, true);
+    this.sfx?.('coin');
+    return null;
+  }
+  sellHorse() {
+    const S = this.S, h = S.horse;
+    if (!h) return 'You have no horse.';
+    const p = HR.sellPrice(h, S.t);
+    S.coin += p; S.horse = null; this.riding = false; this.lastRide = null;
+    this.journal(`You sell ${h.name} back to the stable for ${fmtCoins(p)}.`, true);
+    return null;
+  }
+  vetHorse() {
+    const S = this.S, h = S.horse;
+    if (!h || !(h.lame > S.t)) return 'Your horse is not lame.';
+    if (S.coin < HR.VET_FEE) return `It costs ${fmtCoins(HR.VET_FEE)}.`;
+    S.coin -= HR.VET_FEE; h.lame = 0;
+    this.journal(`The stablemaster cleans and binds ${h.name}'s wound with a poultice. It is sound again.`, true);
+    return null;
+  }
+  fetchHorse() {
+    const S = this.S, h = S.horse;
+    if (!h) return 'You have no horse.';
+    if (!h.wait) return 'You are riding it.';
+    if (S.coin < HR.FETCH_FEE) return `It costs ${fmtCoins(HR.FETCH_FEE)}.`;
+    S.coin -= HR.FETCH_FEE; h.wait = { ...HR.YARD };
+    if (this.entities.horse) { const b = this.entities.horse.body.pos; b.x = HR.YARD.x; b.y = HR.YARD.y; b.z = HR.YARD.z; }
+    this.journal(`A stable lad rides out for ${h.name} and leads it back to the stable yard.`, true);
+    return null;
+  }
+
+  // ------------------------------------------------------------------ the Borderland Post (rpg/coach.js)
+  // Wait at the stop for the next coach, pay, ride: time passes on the road. Now and then robbers try it, and you
+  // either fight beside the coach's guard or keep your head down and hope the driver gets through.
+  coachRide(from, to, robbers = null) { // robbers: true/false decides the roll (the tests use it)
+    const S = this.S, heads = 1 + S.party.length;
+    const c = CO.nextCoach(from, to, S.t, heads);
+    if (!c) return 'No coach runs between those stops.';
+    if (S.coin < c.fare) return `The fare is ${fmtCoins(c.fare)}${heads > 1 ? ` for the ${heads} of you` : ''}.`;
+    S.coin -= c.fare;
+    this.ui.close?.(true);
+    this.endTalk?.();
+    const h = S.horse, horse = !!(h && !h.wait); // a horse you rode to the stop goes tied behind the coach
+    this.lastRide = null;
+    if (c.depart - S.t > 60) this.advanceTime(c.depart - S.t);
+    const T = CO.STOPS[to], r = new RNG((S.t | 0) ^ 0xc0ac4);
+    const place = (x, z) => { this.placePlayer({ x: Math.floor(x), z: Math.floor(z), y: Math.floor(heightAt(x, z)) + 1 }); this.lastRide = null; };
+    const finish = (note) => {
+      if (S.dead) return;
+      if (c.arrive - S.t > 0) this.advanceTime(c.arrive - S.t);
+      place(T.x, T.z);
+      if (horse && S.horse === h) h.wait = null;
+      this.mode = 'explore';
+      this.journal(`${note ? note + ' ' : ''}The coach sets you down at ${T.name} at ${fmtClock(S.t)}.`, true);
+    };
+    if (robbers === false || (robbers == null && r.float(0, 1) >= c.risk)) { finish(`The Borderland Post rattles along the road for ${Math.max(1, Math.round((c.arrive - c.depart) / 60))} minutes.`); return null; }
+    // robbers on the road
+    const at = r.float(0.2, 0.8);
+    this.advanceTime((c.arrive - c.depart) * at);
+    const s = CO.AT[from] + (CO.AT[to] - CO.AT[from]) * at, dir = Math.sign(CO.AT[to] - CO.AT[from]);
+    const pt = CO.pointAt(s), ahead = CO.pointAt(s + dir * 4), yaw = Math.atan2(ahead.x - pt.x, ahead.z - pt.z);
+    place(pt.x, pt.z);
+    this.player.yaw = yaw;
+    // the coach pulled up on the road beside you, the robbers in the road ahead
+    const coach = this.coachOnRoad(pt.x + Math.cos(yaw) * 2.4, pt.z - Math.sin(yaw) * 2.4, yaw);
+    const unCoach = () => { if (this.entities.list.includes(coach)) this.entities.remove(coach); };
+    const lvl = clamp(Math.round(this.partyChars().reduce((a, x) => a + CH.totalLevel(x), 0) / this.partyChars().length), 3, 10);
+    const n = 2 + Math.floor(r.float(0, 1) * 3);
+    const members = Array.from({ length: n }, (_, i) => [i % 3 === 1 ? 'bandit_archer' : 'bandit', lvl + (i === 0 ? 1 : 0)]);
+    const foes = () => members.map(([m, l]) => unitFromMonster(m, 'enemy', { lvl: l }));
+    const guard = () => unitFromMonster(CO.GUARD, 'ally', { lvl: CO.GUARD_LVL, name: 'Coach guard', uid: 'coach_guard' });
+    this.mode = 'explore';
+    this.journal('Robbers block the road and the coach lurches to a halt!', true);
+    const fight = () => this.startBattle({ enemies: foes(), allies: [guard()], title: 'Robbers on the road', from: { x: pt.x + Math.sin(yaw) * 6, z: pt.z + Math.cos(yaw) * 6 }, onEnd: (res) => { setTimeout(unCoach, 0); if (res.state !== 'defeat') setTimeout(() => finish(res.state === 'victory' ? 'The guard wipes his blade and climbs back up beside the driver.' : 'You scramble back aboard as the driver whips the team on.'), 0); } });
+    this.ui.choice(`Robbers block the road: ${countNames(members.map(([id]) => MONSTERS[id].name))}. The coach's guard is already climbing down with his sword out.`, [
+      { label: 'Fight beside the guard', threat: this.threat(foes(), [guard()]), fn: fight },
+      { label: 'Keep your head down inside', fn: () => {
+        unCoach();
+        if (r.float(0, 1) < CO.DRIVE_THROUGH) { finish('The driver lashes the team straight at them and the coach crashes through, an arrow quivering in the panelling.'); return; }
+        const took = Math.floor(S.coin * CO.ROB_TAKE);
+        S.coin -= took;
+        const lost = horse && S.horse === h && r.float(0, 1) < 0.5;
+        if (lost) S.horse = null;
+        finish(`The robbers drag the passengers out and go through their purses${took ? `. They take ${fmtCoins(took)} from you` : ''}${lost ? `, and lead ${h.name} away` : ''}.`);
+      } },
+    ]);
+    return null;
+  }
+  // The coach stopped on the road (a scenery entity): it blocks its cells of a battle grid as cover, as your own
+  // wagon does (game/convoy.js).
+  coachOnRoad(x, z, yaw) {
+    const E = this.entities, py = this.player.body.pos.y, y = E.groundY?.(Math.floor(x), Math.floor(z), py) ?? py;
+    const outer = new THREE.Group(); outer.add(wagonModel(11)); outer.userData.height = 2.0;
+    const e = E.makeEnt('scene', outer, x, y, z, { yaw, scenery: true, name: 'The Borderland Post', update: () => {} });
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    e.blockGrid = (grid) => {
+      for (let lz = -1.6; lz <= 3.7; lz += 0.4) for (let lx = -0.85; lx <= 0.85; lx += 0.4) {
+        const gx = Math.floor(x + lz * s + lx * c) - grid.ox, gz = Math.floor(z + lz * c - lx * s) - grid.oz;
+        if (gx < 0 || gz < 0 || gx >= grid.w || gz >= grid.h) continue;
+        const i = gz * grid.w + gx;
+        grid.blocked[i] = 1; grid.blockH[i] = Math.max(grid.blockH[i], grid.height[i] + 2.5);
+      }
+    };
+    return e;
+  }
   levelOf(c) { return c ? CH.totalLevel(c) : 0; }
   // Sunlight on you (vampires burn) and forest round you (elves fight at home among the trees).
   battleCtx() {
@@ -1052,6 +1224,7 @@ export class Game {
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
     const anchor = { x: Math.floor(pos.x) - grid.ox, z: Math.floor(pos.z) - grid.oz };
     if (this.convoy) { this.convoy.blockGrid(grid); grid.blocked[anchor.z * grid.w + anchor.x] = 0; } // your wagon stands on the field as cover
+    for (const e of this.entities.list) if (e.blockGrid) { e.blockGrid(grid); grid.blocked[anchor.z * grid.w + anchor.x] = 0; } // so does a coach stopped on the road
     connectGrid(grid, anchor.x, anchor.z);
     // Everyone starts where they actually are: NPCs, companions and monsters near their world positions.
     const hintAt = (wx, wz) => ({ x: Math.floor(wx) - grid.ox, z: Math.floor(wz) - grid.oz });
@@ -1078,6 +1251,7 @@ export class Game {
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
     const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming });
     this.battleCut = indoors;
+    this.horseInFight = !!(S.horse && !S.horse.wait && !this.city); // it stands by: robbers can take it, a fight can hurt it
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
     if (CR.withYou(S, 'familiar')) {
       const pu = battle.units.find((u) => u.uid === 'player');
@@ -1166,6 +1340,13 @@ export class Game {
       if (battle.units.some((u) => u.side === 'neutral') && neutralsAlive) for (const c of chars) CH.addDeed(c, 'protected', 1);
       this.ui.toast('Victory! ' + summary.join(' · '), 5000);
     } else if (battle.state === 'fled') { S.stats.fled++; this.ui.toast('You got away.'); }
+    // your horse stood by through the fight: beasts and monsters go for it too, now and then
+    const h = S.horse;
+    if (h && this.horseInFight && battle.state !== 'defeat' && battle.units.some((u) => u.side === 'enemy' && !u.tags?.includes('human')) && Math.random() < HR.WOUND) {
+      h.lame = S.t + HR.LAME_DAYS * DAY;
+      this.journal(`${h.name} took a wound in the fight and is lame. It will carry you only at a walk for a few days, unless the stablemaster sees to it.`, true);
+    }
+    this.horseInFight = false;
     if (battle.onEnd) battle.onEnd(res, battle);
     if (battle.state === 'defeat') this.defeat(battle);
     this.refreshPlayerModel();
@@ -1214,8 +1395,11 @@ export class Game {
       const place = ['erantel', 'carne', 'waystation'].reduce((a, b) => (this.distTo(b) < this.distTo(a) ? b : a));
       this.advanceTime(6 * HOUR);
       const P = PLACES[place];
+      // robbers take the horse you rode in on
+      const horse = this.horseInFight && S.horse ? S.horse.name : null;
+      if (horse) { S.horse = null; this.riding = false; }
       const p = this.player.body.pos; p.x = P.x + 0.5; p.z = P.z + 4.5; p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
-      this.journal(`You were beaten and left for dead. ${lost ? `They took ${fmtCoins(lost)}. ` : ''}Hours later you come to near ${P.name}, badly hurt.`, true);
+      this.journal(`You were beaten and left for dead. ${lost ? `They took ${fmtCoins(lost)}${horse ? `, and ${horse}` : ''}. ` : horse ? `They took ${horse}. ` : ''}Hours later you come to near ${P.name}, badly hurt.`, true);
       return;
     }
     S.dead = true;
@@ -1248,6 +1432,7 @@ export class Game {
         return { label: `Attack ${e.name}${more ? ` and ${more} other${more > 1 ? 's' : ''}` : ''}${this.entities.unaware(pack) ? ' (unaware)' : ''}`, ent: e, pack, threat: this.packThreat(pack) };
       }
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
+      if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
       const n = this.S.npcs[e.npcId];
       if (!n) return null;
       if (e.state === 'sleep') return { label: `${n.name} (asleep)`, ent: e };
@@ -1264,6 +1449,9 @@ export class Game {
       const def = BLOCKS[b];
       if (!def?.interact) continue;
       const info = plan.interact.get(`${x},${y},${z}`) || {};
+      // the Borderland Post's signposts (rpg/coach.js)
+      const stop = def.interact === 'sign' && !this.city && Object.keys(CO.STOPS).find((id) => CO.STOPS[id].sign[0] === x && CO.STOPS[id].sign[1] === z);
+      if (stop) return { label: 'Read: Borderland Post coach times', coach: stop };
       const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild ? 'Read' : 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
       const what = def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
       return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
@@ -1291,8 +1479,10 @@ export class Game {
     if (!t) return;
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
+    if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
+      if (t.ent.kind === 'horse') { if (t.ent.own) this.mount(); else this.ui.message(HR.HORSES[t.ent.sale].name, `${HR.HORSES[t.ent.sale].desc}\n\n${fmtCoins(HR.HORSES[t.ent.sale].price)} from the stablemaster, ${this.S.npcs.stable_er?.name || 'at the stable'}.`); return; }
       const n = this.S.npcs[t.ent.npcId];
       if (t.ent.state === 'sleep') { this.ui.openDialogue(this.dialogueFor('sleeping', { npc: n, ent: t.ent })); return; }
       if (t.ent.flee) { this.ui.toast(`${n.name} backs away from you in terror.`); return; }
@@ -1984,6 +2174,11 @@ export class Game {
 
   // ------------------------------------------------------------------ smithing: melting gear down and reworking it (rpg/smithing.js)
   // Is this smith at their forge right now (awake and at work)?
+  // Up and about in a building of theirs (at work, or at home there), so they will serve you.
+  servingAt(n, bid) {
+    const S = this.S, s = scheduleFor({ ...n, away: false }, hourOf(S.t), dayOf(S.t), S.flags);
+    return s.act !== 'sleep' && (s.anchor === 'work' || (s.anchor === 'home' && n.home === bid));
+  }
   smithAtForge(n) {
     const S = this.S;
     const s = scheduleFor({ ...n, away: false }, hourOf(S.t), dayOf(S.t), S.flags);

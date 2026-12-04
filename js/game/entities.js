@@ -14,6 +14,8 @@ import { REGIONS } from '../data/regions.js';
 import { isOpaque } from '../data/blocks.js';
 import { bedLie } from '../world/props.js';
 import { senseRate, RUN } from '../sim/senses.js';
+import { HORSES } from '../rpg/horses.js';
+import { STABLE } from '../world/structures.js';
 // how long a quiet crime (lifting a purse, opening someone's chest) leaves you in view, in seconds
 const CRIME_SECONDS = 8;
 export const GUARD_ROLES = new Set(['guard', 'captain', 'undead_guard']);
@@ -89,7 +91,7 @@ export class Entities {
     if (e.npcId) this.npc.delete(e.npcId);
     if (e.compId) this.comp.delete(e.compId);
   }
-  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; }
+  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; }
 
   // ------------------------------------------------------------------ NPCs
   npcTarget(n, hour, day) {
@@ -313,6 +315,58 @@ export class Entities {
       e.state = 'idle';
       this.face(e, P.x + Math.sin(pl.yaw) * 5, P.z + Math.cos(pl.yaw) * 5, dt * 0.5);
     }
+  }
+
+  // ------------------------------------------------------------------ horses
+  // Your own horse (rpg/horses.js S.horse): under you while you ride, or standing where you left it. And the three
+  // horses for sale, loose in the paddock beside the stable (world/structures.js STABLE).
+  syncHorses() {
+    const g = this.g, h = g.S.horse, P = g.player.body.pos;
+    const want = !!h && !g.city;
+    if (this.horse && (!want || this.horse.variant !== h.variant || !this.list.includes(this.horse))) { if (this.list.includes(this.horse)) this.remove(this.horse); this.horse = null; }
+    if (want && !this.horse) {
+      const W = h.wait || P;
+      this.horse = this.makeEnt('horse', presetModel('horse', { variant: h.variant }), W.x, W.y, W.z, { own: true, talkable: !!h.wait, name: h.name, variant: h.variant, yaw: g.player.yaw });
+    }
+    if (this.horse) this.horse.name = h.name;
+    const [x0, z0, x1, z1] = STABLE.paddock, near = !g.city && Math.hypot(P.x - (x0 + x1) / 2, P.z - (z0 + z1) / 2) < 80;
+    if (!near && this.paddock) { for (const e of this.paddock) if (this.list.includes(e)) this.remove(e); this.paddock = null; }
+    if (near && !this.paddock && g.world.hasChunk(x0 >> 5, z0 >> 5) && g.world.hasChunk(x1 >> 5, z1 >> 5)) {
+      this.paddock = Object.keys(HORSES).map((kind, i) => {
+        const x = x0 + 3 + i * 4, z = z0 + 3 + (i % 2) * 5, y = this.groundY(x, z, 27) ?? 27;
+        return this.makeEnt('horse', presetModel('horse', { variant: HORSES[kind].variant }), x + 0.5, y, z + 0.5, { sale: kind, talkable: true, name: HORSES[kind].name, yaw: i * 2.1, speed: 1.1 });
+      });
+    }
+  }
+  updateHorse(e, dt, P) {
+    const g = this.g;
+    if (e.own) {
+      const h = g.S.horse;
+      if (!h) return;
+      e.talkable = !!h.wait;
+      if (!h.wait) { // ridden: it carries you
+        e.body.pos.x = P.x; e.body.pos.y = P.y; e.body.pos.z = P.z;
+        e.yaw = g.player.yaw; e.state = g.riding ? g.rideState || 'idle' : 'idle';
+        return;
+      }
+      const w = h.wait, p = e.body.pos;
+      if (Math.hypot(w.x - p.x, w.z - p.z) > 1.5) { p.x = w.x; p.y = w.y; p.z = w.z; e.body.vel.x = e.body.vel.z = e.body.vel.y = 0; }
+      if (Math.hypot(P.x - p.x, P.z - p.z) < 60) moveBody(g.world, e.body, { x: 0, z: 0 }, dt, {});
+      e.state = 'idle';
+      return;
+    }
+    // for sale: they amble about the paddock, and stand a while
+    const [x0, z0, x1, z1] = STABLE.paddock, p = e.body.pos;
+    e.wt = (e.wt ?? Math.random() * 4) - dt;
+    if (e.wt <= 0) { e.goal = Math.random() < 0.6 ? { x: x0 + 2 + Math.random() * (x1 - x0 - 3), z: z0 + 2 + Math.random() * (z1 - z0 - 3) } : null; e.wt = 5 + Math.random() * 9; }
+    const d = e.goal ? Math.hypot(e.goal.x - p.x, e.goal.z - p.z) : 0;
+    if (e.goal && d > 0.6) {
+      const wish = { x: ((e.goal.x - p.x) / d) * e.speed, z: ((e.goal.z - p.z) / d) * e.speed };
+      moveBody(g.world, e.body, wish, dt, {});
+      e.yaw = this.lerpYaw(e.yaw, Math.atan2(wish.x, wish.z), dt * 3);
+      e.state = 'walk';
+      if (Math.hypot(e.body.vel.x, e.body.vel.z) < 0.1) e.goal = null; // nosed into the fence
+    } else { e.goal = null; moveBody(g.world, e.body, { x: 0, z: 0 }, dt, {}); e.state = 'idle'; }
   }
 
   // ------------------------------------------------------------------ Monster packs
@@ -607,7 +661,7 @@ export class Entities {
     this.pathBudget = 2;
     if (this.syncT <= 0) {
       this.syncT = 0.6;
-      this.syncNPCs(); this.syncCompanions();
+      this.syncNPCs(); this.syncCompanions(); this.syncHorses();
       if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
         this.syncLocations();
         this.spawnT -= 0.6;
@@ -619,6 +673,7 @@ export class Entities {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
       if (e.kind === 'npc') { if (dist < 64 || !e.arrived) this.updateNPC(e, dt, P); if (!e.lying && e.arrived && !e.path && !e.talking && dist < 40) moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); }
       else if (e.kind === 'comp') this.updateCompanion(e, dt, P);
+      else if (e.kind === 'horse') { if (e.own || dist < 60) this.updateHorse(e, dt, P); }
       else if (e.kind === 'scene' && e.update) e.update(e, dt);
     }
     // how fast the player is really moving (walking is quieter than running), smoothed over a few frames; a jump

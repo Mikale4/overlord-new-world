@@ -544,7 +544,7 @@ export class BattleView {
     if (inp.was('q')) this.camYawT += Math.PI / 4;
     if (inp.was('e')) this.camYawT -= Math.PI / 4;
     if (!u || !u.controlled || this.auto || this.busy || this.over) return;
-    if (inp.was('Escape')) { this.cancel(); return; }
+    if (inp.was('Escape') || inp.was('Backspace')) { this.cancel(); return; }
     const list = this.skillList(u);
     for (let i = 0; i < 9; i++) if (inp.was(String(i + 1)) && list[i]) { this.choose(list[i]); return; }
     if (inp.was(' ')) { if (this.mode === 'target') this.cancel(); else this.endTurnCmd(); return; }

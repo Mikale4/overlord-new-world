@@ -4,6 +4,7 @@
 import { B } from '../data/blocks.js';
 import { WORLD, PLACES, heightAt, roadInfo } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
+import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 
 const CS = WORLD.CS, H = WORLD.H;
 
@@ -188,6 +189,23 @@ const LAYOUTS = {
     m.l.work = [Math.floor(w / 2), 1, d - 3];
   },
   empty(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, Math.floor(d / 2)]); },
+  // the stable: four stalls along the back wall with a manger of hay in each, the stablemaster's cot by the door,
+  // oats and tack
+  stable(w, d, f, m) {
+    for (let lx = 1; lx < w - 1; lx++) {
+      const div = (lx - 1) % 3 === 2;
+      if (div) for (let lz = d - 4; lz <= d - 2; lz++) f.push([lx, 1, lz, B.FENCE]);
+      else f.push([lx, 1, d - 2, B.HAY]);
+    }
+    f.push([w - 2, 1, 1, B.BED], [w - 3, 1, 1, B.BED]);
+    m.l.beds.push({ bed: [w - 2, 1, 1], stand: [w - 2, 1, 2] });
+    f.push([1, 1, 1, B.SACKS], [1, 1, 2, B.SACKS], [2, 1, 1, B.BARREL], [1, 1, 3, B.CHEST]);
+    m.l.chests.push([1, 1, 3]);
+    f.push([Math.floor(w / 2), 3, 2, B.LANTERN]);
+    m.l.work = [3, 1, 2];
+    m.l.customer = [Math.floor(w / 2), 1, 1];
+    m.l.spots.push([Math.floor(w / 2) + 1, 1, 2]);
+  },
   shopfront(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, 1]); m.l.customer = [Math.floor(w / 2), 1, 2]; m.l.work = [Math.floor(w / 2) - 1, 1, d - 3]; },
 };
 
@@ -589,6 +607,71 @@ function waystationPlan(out) {
   out.push({ id: 'way_well', bbox: [c.x - 12, base, c.z + 4, c.x + 12, base + 4, c.z + 12], paint(p) { for (let y = base + 1; y <= base + 2; y++) for (const dx of [-9, -5]) p.set(c.x + dx, y, c.z + 8, B.LOG); p.box(c.x - 9, base + 3, c.z + 8, c.x - 5, base + 3, c.z + 8, B.LOG); p.box(c.x - 8, base + 1, c.z + 7, c.x - 6, base + 1, c.z + 9, B.HAY); } });
 }
 
+// --- The stable outside E-Rantel's north gate, and the coach stops ------------------------------------
+// A yard cut level into the rise east of the Carne road, just outside the gate: a timber stable facing the gate,
+// a fenced paddock with the horses for sale (game/entities.js walks them), a trough and hay. The stablemaster
+// (sim/npcs.js stable_er) sells and buys horses (rpg/horses.js) and keeps the coach timetable (rpg/coach.js).
+export const STABLE = { x0: 756, z0: 584, x1: 786, z1: 601, paddock: [771, 586, 785, 598], gate: 592 };
+const LANE = [757, 593, 746, 599]; // from the yard's west side down to the road
+const segDist = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
+const PLANT_BLOCKS = new Set([B.TALLGRASS, B.FLOWER_RED, B.FLOWER_YELLOW, B.HERB, B.MUSHROOM, B.REEDS, B.WHEAT]);
+function groundAt(p, x, z, from) { for (let y = from; y > 4; y--) { const b = p.get(x, y, z); if (b > 0 && b !== B.WATER && !PLANT_BLOCKS.has(b) && b !== B.LEAVES) return y; } return null; }
+function stablePlan(out) {
+  const base = PLACES.erantel.base, S = STABLE, [px0, pz0, px1, pz1] = S.paddock;
+  out.push({
+    id: 'er_stable_yard', bbox: [S.x0 - 1, base - 3, S.z0 - 1, S.x1 + 1, base + 14, S.z1 + 1],
+    paint(p) {
+      p.cols(S.x0, S.z0, S.x1, S.z1, (x, z) => {
+        const top = groundAt(p, x, z, base + 12) ?? base;
+        const edge = z === S.z0 || x === S.x1 || x === S.x0;
+        for (let y = base - 3; y < base; y++) p.set(x, y, z, B.DIRT);
+        // a dry-stone wall where the yard is cut into the rise; level ground, and nothing standing, inside
+        if (edge && top > base) { p.set(x, base, z, B.COBBLE); for (let y = base + 1; y <= top; y++) p.set(x, y, z, B.COBBLE); for (let y = top + 1; y <= base + 12; y++) p.set(x, y, z, 0); return; }
+        const lane = (z >= S.gate - 1 && z <= S.gate + 1 && x <= px0) || (x >= 761 && x <= 765 && z >= 591 && z <= S.gate + 1) || segDist(x, z, ...LANE) <= 1.3;
+        p.set(x, base, z, lane ? B.PATH : B.GRASS);
+        for (let y = base + 1; y <= base + 12; y++) p.set(x, y, z, 0);
+      });
+      // the lane down to the Carne road, past the coach stop
+      p.cols(LANE[2] - 2, LANE[1] - 2, S.x0 - 1, LANE[3] + 2, (x, z) => {
+        if (segDist(x, z, ...LANE) > 1.3) return;
+        const top = groundAt(p, x, z, base + 6) ?? base;
+        if (top > base + 1) return;
+        for (let y = top; y < base; y++) p.set(x, y, z, B.DIRT);
+        p.set(x, base, z, B.PATH);
+        for (let y = base + 1; y <= base + 4; y++) p.set(x, y, z, 0);
+      });
+      // the paddock: a rail fence with a gate toward the stable, a trough, hay, a post with a lantern by the gate
+      for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) {
+        const ring = x === px0 || x === px1 || z === pz0 || z === pz1;
+        if (!ring) continue;
+        if (x === px0 && Math.abs(z - S.gate) <= 1) continue;
+        p.set(x, base + 1, z, B.FENCE);
+      }
+      for (let x = px1 - 6; x <= px1 - 3; x++) { p.set(x, base, pz1 - 1, B.WATER); p.set(x, base - 1, pz1 - 1, B.PLANKS); }
+      p.set(px1 - 7, base, pz1 - 1, B.PLANKS); p.set(px1 - 2, base, pz1 - 1, B.PLANKS);
+      for (const [x, z, h] of [[px1 - 1, pz0 + 1, 2], [px1 - 2, pz0 + 1, 1], [px1 - 1, pz0 + 2, 1]]) for (let y = 1; y <= h; y++) p.set(x, base + y, z, B.HAY);
+      p.set(px0 - 1, base + 1, S.gate + 2, B.LOG); p.set(px0 - 1, base + 2, S.gate + 2, B.LOG); p.set(px0 - 1, base + 3, S.gate + 2, B.LANTERN);
+    },
+  });
+  const st = placed({ id: 'er_stable', cx: 763, cz: 587, rot: 2, w: 11, d: 7, y: base, style: 'village', place: 'erantel', kind: 'stable' });
+  st.meta.outside = true; // E-Rantel's, but outside its walls
+  out.addBuilding([st]);
+}
+// The Borderland Post's stops: a signpost and a bench by the road, set on whatever ground is there.
+function coachStops(out, stops) {
+  for (const [id, st] of Object.entries(stops)) {
+    const [sx, sz] = st.sign, bx = st.bench[0], bz = st.bench[1];
+    out.push({
+      id: 'coach_' + id, bbox: [Math.min(sx, bx) - 1, 4, Math.min(sz, bz) - 1, Math.max(sx, bx) + 2, 60, Math.max(sz, bz) + 1],
+      paint(p) {
+        const g = groundAt(p, sx, sz, 58);
+        if (g != null) { p.set(sx, g + 1, sz, B.LOG); p.set(sx, g + 2, sz, B.SIGN); p.set(sx + 1, g + 1, sz, B.FENCE); p.set(sx + 1, g + 2, sz, B.FENCE); p.set(sx + 1, g + 3, sz, B.LANTERN); }
+        for (let i = 0; i < 2; i++) { const gb = groundAt(p, bx + i, bz, 58); if (gb != null) p.set(bx + i, gb + 1, bz, B.BENCH); }
+      },
+    });
+  }
+}
+
 // --- Nazarick (surface) ---------------------------------------------------------------------------
 function nazarickPlan(out) {
   const c = PLACES.nazarick, base = c.base;
@@ -926,6 +1009,8 @@ export function buildPlan() {
   carnePlan(out);
   hollinPlan(out);
   waystationPlan(out);
+  stablePlan(out);
+  coachStops(out, COACH_STOPS);
   nazarickPlan(out);
   wiseKingPlan(out);
   goblinCampPlan(out);

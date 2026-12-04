@@ -31,7 +31,7 @@ Tests (Node 20+): `cd overlord && node --test tests/*.test.mjs`
 | Jump | Space | ⤒ |
 | Talk / use / gather | E or Enter | ✋ |
 | Dialogue options | click or 1–9 | tap |
-| Menu (character, inventory, party, quests, journal, map, world, people, guild, system) | Tab or Esc | ☰ |
+| Menu (character, inventory, party, quests, journal, map, world, people, guild, system) | Tab or Esc (Backspace closes a window too) | ☰ |
 | Character / Inventory / Quests / Map | C / I / J / M | from ☰ |
 | Wait or rest | T | ◷ |
 | Lantern | L | — |
@@ -386,6 +386,30 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   E-Rantel is ceded to the Sorcerer King.
 - **Trade:** a merchant licence, shops you own and stock (they sell while you are away, and you empty the till),
   wagons and hired guards for caravans between towns, with prices that move with supply, demand and the war.
+- **Horses.** Hedda Lutz keeps a stable just outside E-Rantel's north gate, in a yard cut into the rise east of
+  the Carne road, with three horses loose in the paddock beside it. She sells an old cob (2g 5s, 35% faster than
+  running), a riding palfrey (9g, 60%) and a courser (28g, 90%), takes your own horse in part-exchange, buys it
+  back at forty in the hundred, treats a wound (3s) and has a horse you left far away fetched back to the yard
+  (2s 5c). The stable is open while Hedda is up, 06:00–19:00 and 21:00–22:30 (the map lists every keeper's hours). A new horse waits in the yard: walk up to it and use it to climb on.
+  You ride it at those speeds in open country and keep to a trot (10% faster than running) in a town's streets,
+  sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you go
+  through a door, ride into water too deep to wade, climb onto your wagon, or walk quietly (Z, or the footprints
+  button), and it stands tied up where you got down, a step to your side. If something carries you away without
+  it (a teleport, a beating, the coach without it, a journey abroad), it waits at the last place you rode it. A
+  brown diamond on the mini-map and the map shows where. Fodder is 4c a day, paid at dawn; a horse you can't feed
+  slows a little more each day until it is fed. It stands by in a fight: monsters and beasts sometimes wound it
+  (lame, at a walk, for three days, or until Hedda sees to it), and robbers who beat you lead it away. Riders are
+  big and loud, so monsters notice them from a quarter further off. Battles are fought on foot; you are back in
+  the saddle when one ends.
+- **The Borderland Post.** A coach runs along the road from E-Rantel's north gate to Hollin Hamlet, calling at the
+  Roadside Waystation and Carne Village. It leaves each end of the line every two hours from 07:00 to 17:00 and
+  takes about 26 minutes end to end. Each stop is a signpost with a lantern and a bench by the road; read the
+  signpost, or ask Hedda, for the timetable and a seat. Fares are by distance and per head (6c to the
+  Waystation, 1s 2c to Carne, 1s 9c to Hollin). You wait at the stop for the next coach, then the game clock runs
+  through the ride and sets you down at your stop. A horse you rode to the stop goes tied behind. Between 3% and
+  5% of trips, depending on distance, robbers block the road. The coach pulls up beside you, as cover. Either
+  fight them beside the coach's guard, or keep your head down. If you keep your head down, the driver gets
+  through about half the time; otherwise the robbers take a quarter of your purse, and perhaps the horse behind.
 - **Ride with your caravan, on every road.** To any town on the map and to every land beyond it, the
   trade screen offers "Ride with it" beside "Send the wagon", with its robbery risk (lower, since you and your
   companions count among its defenders). The wagon is then a real cart on the road: a covered wagon with spoked
@@ -574,7 +598,7 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js),
-                         melting and reworking gear (smithing.js)
+                         melting and reworking gear (smithing.js), horses (horses.js), the coach (coach.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),

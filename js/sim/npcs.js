@@ -26,6 +26,7 @@ export const ROLE_INFO = {
   mayor: { title: 'Mayor', sched: 'official', lvl: [3, 5] },
   clerk: { title: 'Clerk', sched: 'official', lvl: [1, 3] },
   merchant: { title: 'Merchant', sched: 'stall', lvl: [1, 4] },
+  stablemaster: { title: 'Stablemaster', sched: 'shop', lvl: [2, 4] },
   laborer: { title: 'Labourer', sched: 'laborer', lvl: [1, 3] },
   thug: { title: 'Ruffian', sched: 'thug', lvl: [3, 6] },
   beggar: { title: 'Beggar', sched: 'beggar', lvl: [1, 1] },
@@ -68,6 +69,9 @@ const NAMED = [
   { id: 'innkeeper_gold', name: 'Sebastian Rieder', sex: 'm', role: 'innkeeper', place: 'erantel', home: 'er_inn_silver', bed: 0, work: 'er_inn_silver:work', shop: 'inn_fine', look: { hair: 0x3a2a1a, shirt: 0xe0dcd0 }, lvl: 3,
     bio: 'Proprietor of the Shining Golden Pavilion, the finest inn in E-Rantel.' },
   { id: 'smith_er', name: 'Gerd Brenner', sex: 'm', role: 'smith', place: 'erantel', home: 'er_smithy', bed: 0, work: 'er_smithy:work', shop: 'smith', look: { apron: true, beard: true, bulky: true }, lvl: 6 },
+  // `late`: added to the world after the first saves were made; a loaded save gains them (game/game.js load)
+  { id: 'stable_er', name: 'Hedda Lutz', sex: 'f', role: 'stablemaster', place: 'erantel', home: 'er_stable', bed: 0, work: 'er_stable:work', look: { hair: 0x7a5a32, hairStyle: 1, shirt: 0x5a6a3a, apron: true }, lvl: 3, late: true,
+    bio: 'Keeps the stable outside the north gate, sells horses and runs the Borderland Post coach.' },
   { id: 'general_er', name: 'Odile Kranz', sex: 'f', role: 'shopkeeper', place: 'erantel', home: 'er_general', bed: 0, work: 'er_general:work', shop: 'general' },
   { id: 'armory_er', name: 'Falk Sattler', sex: 'm', role: 'shopkeeper', place: 'erantel', home: 'er_armory', bed: 0, work: 'er_armory:work', shop: 'armor', lvl: 5 },
   { id: 'priest_er', name: 'Father Anselm', sex: 'm', role: 'priest', place: 'erantel', home: 'er_temple', bed: 0, work: 'er_temple:work', shop: 'temple', look: { armor: 'priest' }, lvl: 9 },

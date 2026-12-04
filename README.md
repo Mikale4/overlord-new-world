@@ -387,14 +387,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Trade:** a merchant licence, shops you own and stock (they sell while you are away, and you empty the till),
   wagons and hired guards for caravans between towns, with prices that move with supply, demand and the war.
 - **Horses.** Hedda Lutz keeps a stable just outside E-Rantel's north gate, in a yard cut into the rise east of
-  the Carne road, with three horses loose in the paddock beside it. She sells an old cob (2g 5s, 35% faster than
-  running), a riding palfrey (9g, 60%) and a courser (28g, 90%), takes your own horse in part-exchange, buys it
+  the Carne road, with three horses loose in the paddock beside it. She sells an old cob (2g 5s, 60% faster than
+  running), a riding palfrey (9g, 90%) and a courser (28g, 130%), takes your own horse in part-exchange, buys it
   back at forty in the hundred, treats a wound (3s) and has a horse you left far away fetched back to the yard
   (2s 5c). The stable is open while Hedda is up, 06:00–19:00 and 21:00–22:30 (the map lists every keeper's hours). A new horse waits in the yard: walk up to it and use it to climb on.
-  You ride it at those speeds in open country and keep to a trot (10% faster than running) in a town's streets,
-  sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you go
-  through a door, ride into water too deep to wade, climb onto your wagon, or walk quietly (Z, or the footprints
-  button), and it stands tied up where you got down, a step to your side. If something carries you away without
+  You ride it at those speeds in open country and keep to a canter (40% faster than running) in a town's streets,
+  sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you press Z (or the
+  footprints button), go through a door, ride into water too deep to wade or climb onto your wagon (getting down
+  leaves you at your own running pace; Z again to walk quietly), and it stands tied up where you got down, a step to your side. If something carries you away without
   it (a teleport, a beating, the coach without it, a journey abroad), it waits at the last place you rode it. A
   brown diamond on the mini-map and the map shows where. Fodder is 4c a day, paid at dawn; a horse you can't feed
   slows a little more each day until it is fed. It stands by in a fight: monsters and beasts sometimes wound it

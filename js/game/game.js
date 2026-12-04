@@ -873,8 +873,10 @@ export class Game {
   }
   // Walking is slower and quieter than running: monster groups take longer to notice you (game/entities.js).
   toggleWalk() {
+    // on horseback the same key gets you down, and you go on at a run: you were not asking to creep along
+    if (this.riding) { this.dismount('walk'); return; }
     this.walkMode = !this.walkMode;
-    this.ui.walkBtn?.classList.toggle('on', this.walkMode);
+    this.ui.walkBtn?.classList?.toggle('on', this.walkMode);
     this.ui.toast(this.walkMode ? 'Walking quietly: monsters take longer to notice you.' : 'Running.', 1800);
   }
   // ------------------------------------------------------------------ your horse (rpg/horses.js)
@@ -888,7 +890,8 @@ export class Game {
     const L = this.lastRide;
     if (L && Math.hypot(pos.x - L.x, pos.z - L.z) > 6) { this.dismount(null); return; } // carried off without it
     const deep = this.world.getBlock(Math.floor(pos.x), Math.floor(pos.y + HR.DEEP), Math.floor(pos.z)) === B.WATER;
-    const why = this.aboard ? 'aboard' : this.walkMode ? 'walk' : deep ? 'water' : this.interior() ? 'indoors' : null;
+    if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); } // you can't creep along on a horse (mount() ends it too)
+    const why = this.aboard ? 'aboard' : deep ? 'water' : this.interior() ? 'indoors' : null;
     if (why) { this.dismount(why); return; }
     this.riding = true;
     this.lastRide = { x: pos.x, y: pos.y, z: pos.z };
@@ -898,7 +901,7 @@ export class Game {
     if (!h) return;
     h.wait = why === 'walk' || why === 'aboard' ? this.besideYou(p) : { x: p.x, y: p.y, z: p.z };
     this.riding = false; this.lastRide = null;
-    const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (Use it to ride again.)`,
+    const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (Use it to ride again; Z again to walk quietly.)`,
       water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.` }[why];
     if (msg) this.ui.toast(msg, 2800);
   }

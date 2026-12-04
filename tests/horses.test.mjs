@@ -48,23 +48,23 @@ test('horses: faster than running in the open, a trot in town; hunger and wounds
   assert.equal(S.coin, 100);
   const h = S.horse;
   assert.ok(h.name && h.variant === HR.HORSES.palfrey.variant && h.wait === null);
-  assert.equal(HR.rideSpeed(h, false), 1.6);
-  assert.equal(HR.rideSpeed(h, true), HR.TOWN_PACE, 'a trot in the streets');
+  assert.equal(HR.rideSpeed(h, false), 1.9);
+  assert.equal(HR.rideSpeed(h, true), HR.TOWN_PACE, 'a canter in the streets');
   // the faster the horse, the dearer
   const ks = Object.keys(HR.HORSES);
   for (let i = 1; i < ks.length; i++) assert.ok(HR.HORSES[ks[i]].speed > HR.HORSES[ks[i - 1]].speed && HR.HORSES[ks[i]].price > HR.HORSES[ks[i - 1]].price);
   // fodder at dawn; none paid, it goes hungry and slows, and recovers when fed
   S.coin = 2;
   assert.match(HR.daily(S), /could not pay/);
-  assert.ok(HR.rideSpeed(h, false) < 1.6 && h.hungry === 1);
+  assert.ok(HR.rideSpeed(h, false) < 1.9 && h.hungry === 1);
   S.coin = 10;
   assert.match(HR.daily(S), /pace back/);
   assert.equal(S.coin, 10 - HR.FODDER);
-  assert.equal(HR.rideSpeed(h, false), 1.6);
+  assert.equal(HR.rideSpeed(h, false), 1.9);
   // lame: a walk until it heals
   h.lame = 5 * DAY;
   assert.equal(HR.rideSpeed(h, false, DAY), HR.LAME);
-  assert.equal(HR.rideSpeed(h, false, 6 * DAY), 1.6);
+  assert.equal(HR.rideSpeed(h, false, 6 * DAY), 1.9);
   assert.equal(HR.condition(h, DAY), 'lame');
   // trading the palfrey in for a courser: it counts toward the price
   S.coin = 2800 - HR.sellPrice(h, 6 * DAY) - 1;
@@ -106,17 +106,22 @@ test('riding: you mount at the yard, ride in the open, and get down indoors, to 
   assert.ok(Math.hypot(g.player.body.pos.x - HR.YARD.x, g.player.body.pos.z - HR.YARD.z) < 0.01, 'you climb on where it stands');
   g.updateRiding();
   assert.equal(g.riding, true);
-  // speed: a third faster than running in open country, a trot in the streets
+  // speed: 60% faster than running in open country (the cob), a canter in the streets
   const p = g.player.body.pos;
   Object.assign(p, { x: 700.5, z: 540.5 });
   assert.ok(!settlementAt(700, 540, 0));
-  assert.equal(g.moveMul(), 1.35);
+  assert.equal(g.moveMul(), 1.6);
   Object.assign(p, { x: 745.5, z: 700.5 });
   assert.equal(g.moveMul(), HR.TOWN_PACE);
-  // walk quietly: you get down, and it waits where you were
+  // Z (or the footprints button): you get down, it waits where you were, and you go on at a run, not a walk
   at(g, HR.YARD.x, HR.YARD.z); g.lastRide = null; g.updateRiding();
-  g.walkMode = true; g.updateRiding();
+  g.toggleWalk(); g.updateRiding();
   assert.equal(g.riding, false);
+  assert.equal(!!g.walkMode, false, 'getting down does not leave you creeping along');
+  assert.equal(g.moveMul(), 1, 'your own running pace again');
+  g.toggleWalk();
+  assert.equal(g.walkMode, true, 'on foot, Z walks quietly as before');
+  g.toggleWalk();
   const d = Math.hypot(S.horse.wait.x - HR.YARD.x - 0.5, S.horse.wait.z - HR.YARD.z - 0.5);
   assert.ok(d > 1 && d < 1.5, 'it stands a step to your side, not on top of you');
   horseEnt(g); g.mount();

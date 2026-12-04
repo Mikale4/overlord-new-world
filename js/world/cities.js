@@ -3,8 +3,10 @@
 // its plan, its districts (regionName), the road out (exitAt, exitLabel) and the picture for the Map tab.
 import { CityGenerator } from './arwintar.js';
 import { CapitalGenerator } from './reestize.js';
+import { TombGenerator } from './tomb.js';
 
-export const CITY_GENERATORS = { arwintar: CityGenerator, capital: CapitalGenerator };
+// (and the inside of the Great Tomb of Nazarick, world/tomb.js, a map of its own you are only ever brought into)
+export const CITY_GENERATORS = { arwintar: CityGenerator, capital: CapitalGenerator, nazarick: TombGenerator };
 export function cityGenerator(region, flags = {}) {
   const G = CITY_GENERATORS[region];
   if (!G) throw new Error('No walkable map for ' + region);

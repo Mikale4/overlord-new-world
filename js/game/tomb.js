@@ -1,0 +1,306 @@
+// Inside the Great Tomb of Nazarick (world/tomb.js): what happens to you there, in the place itself. You are only
+// ever brought in, three ways:
+//
+//  - 'prison': the Tomb's enemy, taken alive by its watch (rpg/nazarick.js caught). You wake in a cell of the Ice
+//    Prison on the Fifth Floor. Neuronist Painkill sits on her stool outside the bars and asks who sent you: talk,
+//    or say nothing. Days pass. Then the master himself comes down to the bars, and takes the visit out of your head
+//    ([Control Amnesia]): you wake outside Carne Village.
+//  - 'captive': taken alive by the watch when the master wants to see you. You wake in the same cell, Lupusregina
+//    outside it; she opens the bars and you follow her across the Glacier to the way up, then up the Hall of Statues
+//    to the Throne Room, and walk the carpet to the throne yourself.
+//  - 'summons': sent for (NZ.summonsDue). Lupusregina opens a Gate where you stand, and it brings you out in the Hall
+//    of Statues near the Throne Room's doors.
+//
+// The audience is held where you stand at the foot of the dais, in front of the Guardians: what you say is
+// rpg/nazarick.js answerAudience. Then a Gate opens on the carpet behind you, and it takes you out: back where you
+// were if you were sent for, outside the Tomb's grass if you were carried in. Nothing of the Tomb is saved: a game
+// is never saved inside it (Game.save refuses), so leaving the game there takes you back to before it.
+import { THREE } from '../render/renderer.js';
+import { presetModel } from '../render/models.js';
+import { SPOTS, TOMB } from '../world/tomb.js';
+import { PLACES } from '../world/geo.js';
+import { RACES } from '../data/races.js';
+import { ITEMS } from '../data/items.js';
+import { HOUR } from '../sim/time.js';
+import * as NZ from '../rpg/nazarick.js';
+import * as CH from '../rpg/character.js';
+import { moveBody } from './physics.js';
+
+const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
+const BASE = TOMB.base;
+
+// A Gate: an oval of perfect darkness standing on its end, a faint violet edge round it.
+export function gateModel() {
+  const root = new THREE.Group(), body = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x050308, side: THREE.DoubleSide }));
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.08, 40), new THREE.MeshBasicMaterial({ color: 0x6a3aa8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+  body.add(disc, rim);
+  body.scale.set(0.95, 1.45, 1);
+  body.position.y = 1.5;
+  root.add(body);
+  root.userData.gate = body;
+  return root;
+}
+
+// What the Guardians and the others say to you after the audience, if you go up and speak to them.
+const LINES = {
+  cocytus: ['Cocytus', 'Frost spreads across the marble from the feet of the insect warrior. His mandibles click. "THE MASTER. HAS SPOKEN. YOU. WILL. GO."'],
+  demiurge: ['Demiurge', 'Demiurge adjusts his spectacles and smiles very pleasantly. "Do enjoy the rest of your stay in this world. I am quite sure Ainz-sama has already foreseen everything you will do next." Behind him, his tail of silver plates sways once.'],
+  aura: ['Aura Bella Fiora', 'The dark-elf girl looks you up and down, hands on her hips. "Huh. You don\'t look like much. Don\'t do anything stupid out there, okay? I\'d have to come and find you, and I\'m really good at finding things."'],
+  mare: ['Mare Bello Fiore', 'The other dark-elf child clutches a staff taller than he is and will not look at you. "U-um... p-please don\'t make Ainz-sama angry. P-please."'],
+  shalltear: ['Shalltear Bloodfallen', 'Shalltear smiles at you over her parasol. "If Ainz-sama should ever tire of you, de arinsu, do remember my name. I would so like to have you to myself for an evening."'],
+  albedo: ['Albedo', 'Albedo\'s smile does not reach her eyes. "The audience is over. The Gate is behind you. Use it."'],
+  lupus: ['Lupusregina Beta', '"Bye-bye! Try not to die out there, okay? It\'d be a waste of a perfectly good audience."'],
+  ainz: ['Ainz Ooal Gown', 'The red lights in the skull turn to you, and away again. He is already thinking about something else.'],
+  knight: ['Death Knight', 'The thing in the alcove is a knight of black iron, taller than any man, a flamberge as long as you are in its fist. It turns its head to follow you, and does nothing else.'],
+  lich: ['Elder Lich', 'A robed skeleton with an old staff, standing in the alcove. Its eyes follow you. Its jaw opens a little, as if to say something, and closes again.'],
+  cocytus5: ['Cocytus', 'The insect warrior does not look at you. Frost spreads across the snow from his feet. "...GO. WITH. THE MAID."'],
+};
+const BEFORE = { // and before it, while the master has not spoken
+  cocytus: 'Cocytus does not move. The cold coming off him makes your eyes water.', demiurge: 'Demiurge looks at you, smiling, with eyes like cut jewels, and says nothing at all.',
+  aura: 'Aura puts a finger to her lips and points at the throne.', mare: 'Mare shrinks away from you behind his staff.', shalltear: 'Shalltear hides a smile behind her parasol.',
+  albedo: 'Albedo watches you come up the carpet. Her hand rests on the haft of an axe you did not see her holding.',
+};
+
+export class TombVisit {
+  constructor(g, why) {
+    this.g = g; this.why = why; this.ents = []; this.stage = null; this.heard = false; this.gate = null; this.out = null;
+  }
+  get S() { return this.g.S; }
+
+  // ------------------------------------------------------------------ people and things in the Tomb
+  put(preset, at, o = {}) {
+    const g = this.g, model = o.model || presetModel(preset, { seed: 'tomb_' + preset });
+    const e = g.entities.makeEnt('scene', model, C(at.x), at.y + (o.dy || 0), C(at.z), {
+      yaw: at.yaw ?? 0, name: o.name || preset, talkable: !!o.talk, reach: o.reach || 3.2,
+      tomb: o.talk ? { id: o.id || preset, label: o.talk } : null, update: (e, dt) => this.tick(e, dt),
+    });
+    e.state = o.state || 'idle'; e.tid = o.id || preset; e.watch = !!o.watch; e.baseYaw = at.yaw ?? 0;
+    this.ents.push(e);
+    return e;
+  }
+  find(id) { return this.ents.find((e) => e.tid === id); }
+  drop(id) { const e = this.find(id); if (e) { this.g.entities.remove(e); this.ents = this.ents.filter((x) => x !== e); } }
+  clear() { for (const e of this.ents) this.g.entities.remove(e); this.ents = []; this.gate = null; }
+  // the people of the Tomb on each floor, as you come to it
+  fifthFloor(withNeuronist) {
+    if (withNeuronist) this.put('neuronist', SPOTS.neuronist, { talk: 'Speak to Neuronist Painkill', id: 'neuronist', name: 'Neuronist Painkill', state: 'sit', reach: 4.4 });
+    else this.put('lupusregina', SPOTS.outside, { talk: 'Speak to Lupusregina Beta', id: 'lupus', name: 'Lupusregina Beta', reach: 4.4 });
+    this.put('cocytus', SPOTS.cocytus, { talk: 'Look at Cocytus', id: 'cocytus5', name: 'Cocytus' });
+  }
+  tenthFloor() {
+    for (const [i, s] of SPOTS.knights.entries()) this.put('death_knight', s, { talk: 'Look at the Death Knight', id: 'knight' + i, name: 'Death Knight', watch: true });
+    for (const [i, s] of SPOTS.liches.entries()) this.put('elder_lich', s, { talk: 'Look at the Elder Lich', id: 'lich' + i, name: 'Elder Lich', watch: true });
+    this.put('ainz', SPOTS.ainz, { talk: 'Speak to Ainz Ooal Gown', id: 'ainz', name: 'Ainz Ooal Gown', state: 'sit', dy: 1.47, reach: 5 });
+    this.put('albedo', SPOTS.albedo, { talk: 'Speak to Albedo', id: 'albedo', name: 'Albedo', reach: 3.6 });
+    for (const s of SPOTS.guardians) this.put(s.who, s, { talk: `Speak to ${LINES[s.who][0]}`, id: s.who, name: LINES[s.who][0] });
+  }
+  openGate(at, label, yaw = 0) {
+    if (this.gate) this.drop('gate');
+    this.gate = this.put(null, { ...at, yaw }, { model: gateModel(), talk: label, id: 'gate', name: 'the Gate', reach: 3.4 });
+    this.gate.state = 'gate';
+    this.g.sfx?.('cast');
+    return this.gate;
+  }
+
+  // ------------------------------------------------------------------ talk, standing where you are
+  // A conversation in the Tomb: the game stops while it is on screen, and goes on in the Tomb when it closes
+  // (unless one of the choices takes you somewhere else).
+  say(title, text, opts = [{ label: 'Continue' }]) {
+    const g = this.g;
+    g.mode = 'scene';
+    g.input?.clearMove?.();
+    g.ui.openScene({ title, text, opts: opts.map((o) => ({ ...o, fn: () => {
+      g.ui.closeScene(); if (g.mode === 'scene') g.mode = 'explore';
+      if (this.hint) { g.ui.toast(this.hint, 5000); this.hint = null; }
+      o.fn?.();
+    } })) });
+  }
+
+  // ------------------------------------------------------------------ arriving
+  start() {
+    const g = this.g, S = this.S, first = this.why === 'summons' ? null : (this.firstWords || '');
+    if (this.why === 'summons') {
+      this.tenthFloor();
+      this.put('lupusregina', { x: SPOTS.summoned.x - 1.6, y: BASE + 1, z: SPOTS.summoned.z - 1.2, yaw: Math.PI }, { talk: 'Speak to Lupusregina Beta', id: 'lupus', name: 'Lupusregina Beta' });
+      this.stage = 'hall';
+      this.lead([{ x: 95.2, z: 66.2 }]);
+      return this.say('The Great Tomb of Nazarick', 'You come out of the dark into light, onto a red carpet in a hall of white marble and gold. Statues stand in alcoves down both walls; nearer the end, two knights of black iron taller than any man stand in theirs, and their heads turn to watch you.\n\nAt the end of the hall stand doors taller than a house, open.\n\n"This way!" Lupusregina skips ahead up the carpet. "Don\'t touch anything. Some of it bites."');
+    }
+    this.fifthFloor(this.why === 'prison');
+    this.stage = 'cell';
+    if (this.why === 'prison') {
+      this.hint = 'Go up to the bars to speak to her.';
+      return this.say('The Ice Prison', `${first ? first + '\n\n' : ''}You wake on a floor of ice, in a cell of ice, behind iron bars furred with frost. The cold is so deep it has stopped hurting. Through the bars you can see a white plain under a white sky, somehow, a long way underground, and far off a great insect shape of pale blue ice standing perfectly still.\n\nSomething is sitting on a stool outside your cell: a swollen, rubbery shape squeezed into black leather, with the pale head of an octopus. It holds a little notebook and a pencil. It is waiting for you to come to the bars.`);
+    }
+    this.hint = 'Go up to the bars to speak to her.';
+    return this.say('Taken', `${first ? first + '\n\n' : ''}You wake on cold ice, in a cell of ice, behind iron bars. Somewhere a long way off, someone is screaming, and someone else is humming a tune. Through the bars: a white plain under a white sky, a long way underground.\n\nA maid with red braids is crouching outside the bars, chin in her hands, watching you.`);
+  }
+
+  // ------------------------------------------------------------------ a frame
+  tick(e, dt) {
+    const g = this.g, P = g.player.body.pos;
+    if (e.state === 'gate') { const b = e.model.userData.gate; if (b) { const t = performance.now() / 1000; b.scale.set(0.95 + Math.sin(t * 2.1) * 0.03, 1.45 + Math.sin(t * 1.7) * 0.04, 1); } e.yaw = Math.atan2(P.x - e.body.pos.x, P.z - e.body.pos.z); return; }
+    // the undead in the alcoves turn to watch you go by
+    if (e.watch) {
+      const d = Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z), want = d < 9 ? Math.atan2(P.x - e.body.pos.x, P.z - e.body.pos.z) : e.baseYaw;
+      let dy = want - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      e.yaw += dy * Math.min(1, dt * 2.5);
+    }
+    if (e.path) this.walk(e, dt);
+  }
+  // Lupusregina leads the way: along her points, waiting whenever you fall behind.
+  lead(path) { const e = this.find('lupus'); if (e) { e.path = path.map((q) => ({ ...q })); e.state = 'walk'; } }
+  walk(e, dt) {
+    const g = this.g, P = g.player.body.pos, q = e.path[0], p = e.body.pos;
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.35) { e.path.shift(); if (!e.path.length) { e.path = null; e.state = 'idle'; e.yaw = Math.atan2(P.x - p.x, P.z - p.z); this.arrived(e); } return; }
+    if (Math.hypot(P.x - p.x, P.z - p.z) > 7) { e.state = 'idle'; e.yaw = Math.atan2(P.x - p.x, P.z - p.z); moveBody(g.world, e.body, { x: 0, z: 0 }, dt, {}); return; } // she waits for you
+    e.state = 'walk'; e.yaw = Math.atan2(dx, dz);
+    moveBody(g.world, e.body, { x: (dx / d) * 2.6, z: (dz / d) * 2.6 }, dt, {});
+  }
+  arrived(e) {
+    if (e.tid !== 'lupus') return;
+    if (this.stage === 'escort') this.g.ui.toast('"Through the arch you go! Don\'t be shy."', 4500);
+    if (this.stage === 'hall') this.g.ui.toast('Lupusregina stops at the doors. "In you go. Straighten up! Walk up the carpet, and don\'t speak until you\'re spoken to."', 7000);
+  }
+  // Each half second or so (Game.tombPeriodic): what you have walked into.
+  check() {
+    const g = this.g, P = g.player.body.pos;
+    if (g.mode !== 'explore') return;
+    // the arch on the Fifth Floor: walking into its gate takes you up
+    if (this.stage === 'escort' && Math.hypot(P.x - C(SPOTS.gateUp.x), P.z - C(SPOTS.gateUp.z)) < 1.1) return this.up();
+    // up the carpet to the foot of the dais: the master speaks
+    if (this.stage === 'hall' && P.x < 112 && P.z <= SPOTS.footOfDais.z + 1) return this.audience();
+    // after it, up the steps toward the throne: Albedo
+    if (this.stage === 'after' && P.x < 112 && P.z < 26.5) {
+      g.placePlayer({ x: 96, y: BASE + 1, z: 31 }, Math.PI);
+      this.say('Albedo', 'Albedo is in front of you before you see her move, the blade of a black axe resting against your throat. "That is close enough."\n\nYou step back down.');
+    }
+  }
+
+  // ------------------------------------------------------------------ talking to someone
+  use(e) {
+    const id = e.tid, S = this.S;
+    if (id === 'gate') return this.gateUsed();
+    if (id === 'neuronist') return this.question();
+    if (id === 'lupus') {
+      if (this.stage === 'cell') return this.say('Lupusregina Beta', '"Awake? Good! You\'re wanted upstairs. Lucky you." She stands, stretches, and the bars of your cell swing open at a touch, as if they had never been locked. "People who come down here don\'t usually go back up. Come on, then. Keep up!"',
+        [{ label: 'Follow her', fn: () => this.release() }]);
+      if (this.stage === 'escort') return this.say('Lupusregina Beta', '"The arch, silly. The one that\'s all black." She points. "Walk into the dark bit."');
+      if (this.stage === 'hall') return this.say('Lupusregina Beta', '"Through the doors and up the carpet. Go on! He doesn\'t like waiting. Well, he says he doesn\'t mind. Everyone else minds."');
+      return this.say(...LINES.lupus);
+    }
+    if (id === 'ainz') return this.stage === 'hall' ? this.audience() : this.say(...LINES.ainz);
+    if (/^knight/.test(id)) return this.say(...LINES.knight);
+    if (/^lich/.test(id)) return this.say(...LINES.lich);
+    if (id === 'cocytus5') return this.say(...LINES.cocytus5);
+    if (this.stage === 'hall' && BEFORE[id]) return this.say(LINES[id][0], BEFORE[id]);
+    if (LINES[id]) return this.say(...LINES[id]);
+    void S;
+  }
+
+  // ------------------------------------------------------------------ the captive: out of the cell, and up
+  release() {
+    const g = this.g;
+    for (const b of SPOTS.bars) g.world.setBlock(b.x, b.y, b.z, 0);
+    this.stage = 'escort';
+    this.lead([{ x: 24.5, z: 67.2 }, { x: 37, z: 66.5 }, { x: 51.6, z: 66.5 }]);
+    this.openGate({ x: SPOTS.gateUp.x + 0.15, y: BASE + 1, z: SPOTS.gateUp.z }, 'Step into the arch', -Math.PI / 2);
+    g.ui.toast('Follow Lupusregina.', 4000);
+  }
+  up() {
+    const g = this.g;
+    this.clear();
+    this.tenthFloor();
+    const H = SPOTS.hallIn;
+    g.placePlayer({ x: H.x, y: H.y, z: H.z }, Math.PI);
+    g.camera.yaw = 0;
+    this.put('lupusregina', { x: 95, y: BASE + 1, z: H.z - 2.2, yaw: Math.PI }, { talk: 'Speak to Lupusregina Beta', id: 'lupus', name: 'Lupusregina Beta' });
+    this.stage = 'hall';
+    this.lead([{ x: 95.2, z: 66.2 }]);
+    this.say('Up out of the dark', 'The dark in the arch is not dark when you are in it. You come out of it on the Tenth Floor: a hall of white marble and gold, a red carpet running away up it, statues standing in alcoves down both walls. Nearer the far end, two knights of black iron taller than any man stand in theirs, and their heads turn to watch you.\n\nAt the end of the hall stand doors taller than a house, open. Lupusregina is already walking.');
+  }
+
+  // ------------------------------------------------------------------ the audience
+  audience() {
+    if (this.heard) return;
+    this.heard = true;
+    const g = this.g, S = this.S, hetero = RACES[S.player.race].cat.startsWith('Heteromorph');
+    g.player.yaw = Math.PI; g.camera.yaw = 0;
+    const done = (choice, text) => {
+      NZ.answerAudience(S, choice);
+      g.journal({ serve: 'You knelt before the Sorcerer King in the Throne Room of Nazarick and swore to serve the Tomb. Lupusregina in Carne Village will bring you its orders.', trade: 'In the Throne Room of Nazarick the Tomb agreed to buy the goods of this world from you. Lupusregina in Carne Village is its buyer.', decline: 'You told the master of the Tomb, in his own Throne Room, that you wanted nothing from him. He let you go.', defy: 'You defied the master of the Great Tomb of Nazarick to his face, in his own Throne Room. He let you walk out. That was not mercy.' }[choice], true);
+      g.sfx(choice === 'defy' ? 'error' : 'levelup');
+      this.stage = 'after';
+      this.openGate(SPOTS.leaveGate, 'Step through the Gate', 0);
+      this.say('The Throne Room', `${text}\n\nBehind you, on the carpet, the air folds into an oval of perfect darkness: a Gate. It is open for you.`);
+    };
+    this.say('The Throne Room',
+      `Forty-one banners hang down the walls of the hall, one for each of the Supreme Beings. The Guardians stand either side of the carpet at the foot of the dais: an insect warrior of pale blue ice, a man in an orange suit with a tail of silver plates, two dark-elf children, a girl in a crimson ball gown. None of them is human. All of them are looking at you.\n\nOn the throne of crystal at the top of the steps sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.\n\n"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
+      [
+        { label: '"I want to serve you."', fn: () => done('serve', '"Good." A long pause, as if he is thinking of something else entirely. "Albedo."\n\nThe woman in white smiles without warmth. "You will receive orders through Lupusregina, in Carne Village. Carry them out. Do not fail more than you must. Do not ever lie to us."') },
+        { label: '"I want to trade. You need things from this world."', fn: () => done('trade', '"Hm." The skeleton taps one finger on the arm of the throne. "Nazarick does have an interest in the goods and knowledge of this world. Very well. Lupusregina will buy from you in Carne Village. Do not cheat us."\n\nAlbedo\'s smile says that she would very much like you to try.') },
+        { label: '"Nothing. I only wanted to see who you were."', fn: () => done('decline', '"Then you have seen." The red lights dim slightly. "Curiosity is forgiven. Once. Do not come to the Tomb uninvited again."') },
+        { label: '"I came to see what kind of monster rules this place."', fn: () => done('defy', 'The woman in white has moved. You did not see it: her black axe is at your throat. The Guardians have not even turned their heads.\n\n"Albedo. Let it go." She steps back instantly.\n\n"Interesting," says Ainz Ooal Gown. "Go. I want to see what you do."') },
+      ]);
+  }
+  gateUsed() {
+    const g = this.g;
+    if (this.stage === 'escort') return this.up();
+    if (this.stage === 'after') return g.leaveTomb(this.why === 'captive' ? 'push' : 'back');
+  }
+
+  // ------------------------------------------------------------------ the enemy: questioned, and let go
+  question() {
+    const S = this.S;
+    if (this.stage !== 'cell') return this.say('Neuronist Painkill', 'She is writing in her little notebook, and does not look up.');
+    this.say('Neuronist Painkill', '"Good morning," she says, in the warm voice of somebody\'s favourite aunt, and wets her pencil on something under her tentacles. "I am Neuronist Painkill. We are going to talk about who sent you to the Tomb, and what you were carrying for them." The tentacles curl. "I do so hope you will be difficult."', [
+      { label: 'Tell her who sent you (Father Anselm, and the Holy City)', fn: () => this.questioned(true) },
+      { label: 'Say nothing', fn: () => this.questioned(false) },
+    ]);
+    void S;
+  }
+  questioned(talked) {
+    const g = this.g, S = this.S, days = NZ.PRISON_DAYS[talked ? 'talked' : 'silent'];
+    this.stage = 'questioned';
+    g.advanceTime(days * 24 * HOUR); // in the cell
+    NZ.questioned(S, S.t, talked);
+    // the sealed report and the like stay in the Tomb, and the work they were for is over; talk, and so is the rest
+    const lost = [];
+    for (const q of [...S.quests]) {
+      if (q.naz !== 'enemy' || q.state !== 'active') continue;
+      const it = q.target?.item, had = it ? CH.invCount(S.inv, it) : 0;
+      if (had) { CH.invRemove(S.inv, it, had); lost.push(ITEMS[it]?.name || it); }
+      if (had || talked) g.failQuest(q, had ? `The Tomb took the ${ITEMS[it]?.name || 'thing you carried'} from you.` : 'You gave up the people it was for.');
+    }
+    for (const c of g.partyChars()) c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * (talked ? 0.5 : 0.2)));
+    this.out = { talked, days, lost };
+    // the master comes down to the bars; she gets up off her stool and stands aside for him
+    const n = this.find('neuronist');
+    if (n) { n.state = 'idle'; n.body.pos.x += 2.2; n.body.pos.z += 0.4; n.yaw = -Math.PI / 2 - 0.4; n.talkable = false; }
+    this.put('ainz', SPOTS.outside, { id: 'ainz_bars', name: 'Ainz Ooal Gown' });
+    g.player.yaw = 0;
+    const said = talked
+      ? 'You tell her everything: Father Anselm at the temple in E-Rantel, the people in the Holy City who pay for anything true about the Tomb, where you were taking what you carried. Neuronist Painkill writes it all down in her little notebook, and looks a little disappointed.'
+      : 'You say nothing. Neuronist Painkill claps her rubbery hands in delight.\n\nThe days go by in the cold, and you stop counting them. She never raises her voice. She is very patient, and very thorough, and you still say nothing. At last she sighs and closes her notebook. "Such a stubborn little thing. The master says I may not keep you. He wants to see where you run to."';
+    this.say(talked ? 'Wrung dry' : 'Let go', `${said}\n\nLater, how much later you cannot tell, she gets up off her stool and stands aside, and bows very low. A skeleton in a robe of black and gold is standing outside the bars, red lights burning in its empty eyes. It looks at you for a long moment.\n\n${talked ? '"That is all it knows. It is of no further use to anyone."' : '"Stubborn. Good. Let us see who it runs to."'} A bony hand comes up between the bars.`, [
+      { label: '"[Control Amnesia]."', fn: () => g.leaveTomb('carne') },
+    ]);
+  }
+  // after the Tomb has let you go: where you wake, what you remember
+  afterword() {
+    const g = this.g, o = this.out;
+    if (this.why === 'prison' && o) {
+      const gone = o.lost.length ? ` The ${o.lost.join(' and the ')} you were carrying ${o.lost.length > 1 ? 'are' : 'is'} gone.` : '';
+      g.journal(o.talked ? `You woke in the grass outside Carne Village, ${o.days} days later, remembering nothing after the tomb. In its prison you gave up Father Anselm and his friends in the Holy City. The Tomb counts you its enemy no longer.${gone}`
+        : `You woke in the grass outside Carne Village, ${o.days} days later, remembering nothing after the tomb. You told its prison nothing. You are still its enemy, and it is watching where you go: it will not take you alive again.${gone}`, true);
+      return this.say(o.talked ? 'Wrung dry' : 'Let go', o.talked
+        ? `You wake in the grass outside Carne Village. ${o.days} days are gone. You remember walking west toward a white tomb, and nothing after that.${gone}\n\n(The Tomb has what it wanted from you: you are no longer its enemy. Father Anselm's friends in the Holy City are another matter.)`
+        : `You wake in the grass outside Carne Village, weak and shaking with a cold that will not leave your bones. ${o.days} days are gone, and you cannot find a single moment of them.${gone}\n\n(You are still the Tomb's enemy, and now it is watching where you go. It took you alive once. If its watch takes you again, it will not.)`);
+    }
+    if (this.why === 'captive') return this.say('Out', 'The dark lets go of you on the grassland, well away from the tomb\'s walls, with the wind in your face. Behind you there is nothing but grass.');
+    return this.say('Back', 'The dark lets go of you where it found you. It is as if you had never left, except for the cold in your bones, and the memory of forty-one banners.');
+  }
+}
+export const TOMB_LINES = LINES;

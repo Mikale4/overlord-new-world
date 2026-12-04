@@ -496,9 +496,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   are a Sergeant or better, hold no title yet and bring out six or more, the Crown, desperate for heroes, knights you.
 
 **The Great Tomb of Nazarick**
-- Ask the maid who warns you off (Lupusregina) for an audience; a few days later you are summoned to the throne room
-  and choose: serve the Tomb, trade with it, refuse, or defy it. You can also attack her: a real fight against her,
-  level 59.
+- Ask the maid who warns you off (Lupusregina) for an audience. A few days later she opens a Gate for you, and you
+  walk through into the Tomb. You can also attack her: a real fight against her, level 59.
+- **Inside the Tomb you walk.** It is a real place built of blocks, with its own map, not a menu:
+  - **The Hall of Statues (Tenth Floor):** white marble and gold, a red carpet, statues in alcoves down both walls,
+    two Death Knights and two Elder Liches standing in theirs and turning their heads to follow you. Lupusregina
+    walks ahead and waits for you if you fall behind.
+  - **The Throne Room:** the 41 banners of the Supreme Beings, pillars, chandeliers, steps up to a dais and the
+    crystal throne. Ainz sits on it, Albedo stands beside it, and the Guardians (Cocytus, Demiurge, Aura, Mare and
+    Shalltear) stand at the foot of the dais. Walk up the carpet and the audience starts: serve the Tomb, trade with
+    it, refuse, or defy it. That answer is a dialogue choice. Before and after it you can speak to each Guardian,
+    to Ainz, to the knights and the liches, and each has their own lines. Try to climb the dais and Albedo stops
+    you. When it is over a Gate opens on the carpet; walk into it to leave.
+  - **The Ice Prison and the Glacier (Fifth Floor):** a row of five ice cells with iron bars, bones in some of them,
+    and outside them a yard with the Neuronist's chair, tables and a rack, lanterns on ice posts, and a snowfield
+    ringed by ice cliffs, where Cocytus stands. An arch of dark stone and gold at the east end leads up.
+  - You cannot save inside the Tomb (the last save is from before you went in), your companions do not come in
+    with you, and the only field magic that works is light.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
   - after being warned off and coming back an hour or more later, unless you have been sent for;
   - after refusing Ainz in the throne room, or being dropped from his service;
@@ -515,18 +529,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     enemy) a voice in your head says you will be sent for, and the audience follows two days later.
   - **Flee the fight,** and it is easier than usual, because they would rather see you go than chase you. You end
     up outside its reach, and it leaves you alone for two hours.
-  - **Lose or give yourself up,** and you are not killed. You wake in a cell deep in the Tomb, and Lupusregina takes
-    you up to the throne room for the audience. If you have already had your audience and refused him, he has
-    the visit taken out of your head instead: you wake outside Carne Village three days later, remembering nothing.
+  - **Lose or give yourself up,** and you are not killed. You wake on the floor of a cell in the Ice Prison with
+    Lupusregina sitting outside the bars. Go up to the bars and speak to her, and she opens them and leads you
+    across the Glacier to the arch, and up to the Throne Room for the audience. Afterwards the Gate puts you out on
+    the grassland, away from the Tomb's walls. If you have already had your audience and refused him, he has the
+    visit taken out of your head instead: you wake outside Carne Village three days later, remembering nothing,
+    so there is nothing to walk through.
   - **The Tomb's enemies** (you become one by agreeing to work against it for Father Anselm, by defying Ainz to his
     face, or by walking out of his service) get no audience and no easy escape: fleeing is no easier than usual.
     The watch says so when it comes. The first time it takes one of them, by beating them or because they give
-    themselves up, it carries them down to the Ice Prison on the Fifth Floor, where Neuronist Painkill asks who sent
-    them. Tell her (Father Anselm, and the Holy City), and the Tomb has what it wanted: you are no longer its enemy,
+    themselves up, it carries them down to a cell in the Ice Prison on the Fifth Floor. Neuronist Painkill sits on
+    her chair outside the bars; go up to them and she asks who sent you. Tell her (Father Anselm, and the Holy
+    City), and the Tomb has what it wanted: you are no longer its enemy,
     the resistance's errands you were on are over, and Father Anselm never deals with you again. Say nothing, and
     you stay its enemy, watched more closely than before. Either way, whatever you carried for the Holy City (the
     sealed report) stays in the Tomb and that errand fails, days pass (two, or six for silence, and you come out
-    badly hurt), and you wake outside Carne Village with the visit taken out of your head. It takes an enemy alive
+    badly hurt). Then she stands aside, Ainz comes down to the bars himself, and you wake outside Carne Village
+    with the visit taken out of your head. You never leave the cell this way. It takes an enemy alive
     once: the second time, losing to the watch or laying down your weapons is death, and the watch tells you so.
 - **Serving:** Lupusregina in Carne gives orders (watch a town, bring goods, deliver sealed letters, and later remove
   people who saw too much). Favour raises your rank from Curiosity to Honoured Servant, each with a perk (a shadow
@@ -645,8 +664,11 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.
-- **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
-  audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
+- **Nazarick:** only three parts of the Tomb are built: the Ice Prison and the Glacier on the Fifth Floor, and
+  the Hall of Statues and the Throne Room on the Tenth. You only go in when it brings you (summoned, or taken by
+  its watch), and only along the way it takes you; you cannot walk in by its front door, explore the other floors
+  or fight inside. The Guardians stand in place and have a few lines each, not conversations. The canon timeline
+  (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
 - **No children after marriage.**

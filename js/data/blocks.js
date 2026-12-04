@@ -113,6 +113,8 @@ def(88, 'ARMORSTAND', 'Armour stand', '#74747e', { opaque: false, hard: 0, var: 
 def(89, 'BANNER_EMPIRE', 'Imperial banner', '#26306e', { hard: 0, var: 0.04 });
 def(90, 'ROOF_COPPER', 'Copper roof', '#4f8a78', { hard: 2, var: 0.09 });
 def(91, 'STATUE', 'Marble statue', '#d6d2cc', { opaque: false, hard: 0, var: 0.02 });
+// the Tomb of Nazarick (world/tomb.js): the bars of the Ice Prison's cells, rods you can see through
+def(92, 'CELL_BARS', 'Cell bars', '#3e4048', { opaque: false, hard: 0, var: 0.02 });
 
 export const isSolid = (id) => BLOCKS[id] ? BLOCKS[id].solid : false;
 export const isOpaque = (id) => BLOCKS[id] ? BLOCKS[id].opaque : false;

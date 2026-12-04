@@ -281,6 +281,15 @@ function fence(g, { mask }) {
   }
 }
 
+// a cell's bars: upright iron rods across the block, held by a rail top and bottom,
+// frost on the rods; they run along whichever way their neighbours (more bars, or the cell walls) lie
+function cellBars(g, { mask }) {
+  const alongZ = (mask & 12) && !(mask & 3), FROST = 0xdcecf4;
+  const rod = (a, y0, y1) => { for (let y = y0; y <= y1; y++) { const c = h3(a, y, 3, 9) < 0.12 ? FROST : (a + y) % 5 === 0 ? IRON_D : IRON; if (alongZ) g.box(7, y, a, 8, y, a + 1, c); else g.box(a, y, 7, a + 1, y, 8, c); } };
+  for (const a of [3, 11]) rod(a, 0, 15); // two rods a block, so you can see through them
+  for (const y of [0, 15]) { if (alongZ) g.box(6, y, 0, 9, y, 15, IRON_D); else g.box(0, y, 6, 15, y, 9, IRON_D); }
+}
+
 function rocks(g, { v }) {
   const stones = [[[6, 6, 4.2, 2.6], [11.5, 11, 2.2, 1.6], [3, 12, 1.6, 1.1]], [[8, 8, 5.2, 3.6], [2.5, 3, 1.5, 1]], [[5, 10, 3, 2], [10.5, 5, 3.2, 2.2], [12, 12, 1.4, 1]]][v];
   for (const [x, z, r, h] of stones) g.ell(x, 0, z, r, h, r * 0.85, (xx, yy, zz) => (yy >= h - 0.5 && h3(xx, yy, zz, 7) < 0.5 ? MOSS : h3(xx, yy, zz, 8) < 0.25 ? STONE_D : yy > h * 0.5 ? STONE_L : STONE));
@@ -518,6 +527,7 @@ def('TABLE', table, { conn: true, vars: 3, shadow: 1 });
 def('CHAIR', chair, { chair: true });
 def('BENCH', bench, { conn: true });
 def('FENCE', fence, { conn: true, connOpaque: true });
+def('CELL_BARS', cellBars, { conn: true, connOpaque: true });
 def('ROCKS', rocks, { vars: 3, spin: true });
 def('STUMP', stump, { vars: 3, spin: true });
 def('BUSH', bush, { vars: 3, spin: true, tint: true });

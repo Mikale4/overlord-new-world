@@ -59,7 +59,7 @@ function describe(sp, R) {
   if (fem && !L.kid) { L.lips = H(hs, 3, 7) < 0.6; L.blush = true; }
   if (R.eyes) L.eye = R.eyes;
   if (race === 'elf' || race === 'dark_elf') L.ears = 'long';
-  if (race === 'demon') L.horns = true;
+  if (race === 'demon' && !sp.noHorns) L.horns = true;
   // clothes by armour
   const shirt = sp.shirt ?? 0x7a5a3a, pants = sp.pants ?? 0x4a3a2a, monstrous = !!(R.bones || R.insect || R.construct);
   L.shirt = shirt; L.legs = pants;
@@ -300,6 +300,24 @@ function insectHead(M, r, skin, eye) {
   hd.ell(0, B + 6.5, 0, W - 0.5, 5.6, (FZ - Z0) / 2 + 0.5, (x, y, z) => (y > B + 9 ? hi : skin));
   for (const s of [1, -1]) { hd.ell(s * (W - 1.5), B + 7.5, FZ - 2, 2.2, 2.6, 2.2, (x, y, z) => ((x + y + z) & 1 ? glow(eye) : glow(shade(eye, 0.75)))); hd.line(s * 2, B + 2, FZ, s * 1, B, FZ + 4, lo, 0.6); hd.set(s * 1, B - 1, FZ + 5, 0xe8e0c8); hd.line(s * 2, B + 11, 1, s * 5, B + 17, -4, lo, 0.4); }
 }
+// a brain eater's head: a soft swollen dome swept back over the neck, small pale eyes, and a beard of four
+// feelers that hang from where a mouth should be to the middle of the chest
+function tentacleHead(M, r, skin, eye) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(skin, 0.8), hi = tint(skin, 0.18), vein = shade(skin, 0.66);
+  clearHead(M, r);
+  hd.ell(0, B + 8, -1.5, W + 0.5, 7.2, (FZ - Z0) / 2 + 2.5, (x, y, z) => (H(x, y, z) < 0.07 ? vein : y > B + 12 ? hi : skin));
+  hd.ell(0, B + 4, FZ - 3, W - 1.5, 3.4, 2.6, lo);
+  for (const s of [1, -1]) { hd.set(s * 2, B + 7, FZ, glow(eye)); hd.set(s * 3, B + 7, FZ - 1, glow(eye)); hd.set(s * 2, B + 8, FZ, lo); }
+  for (const [x, len, sw] of [[-3, 15, -1], [-1, 18, 0.6], [1, 17, -0.6], [3, 14, 1]]) {
+    for (let i = 0; i <= len; i++) { const k = i / len, y = B + 3 - i, z = FZ - 1 + Math.sin(k * 2.4) * 2.2, xx = x + Math.sin(k * 5 + sw) * 1.1; hd.ell(xx, y, z, 1.1 - k * 0.5, 0.6, 1.1 - k * 0.5, (a, b, c) => ((a + b + c) % 3 === 0 ? lo : skin)); }
+  }
+}
+// round spectacles, rimmed
+function spectacles(M, r, col) {
+  const hd = M.parts.head.grid, { B, FZ } = r;
+  for (const s of [1, -1]) { for (let a = 0; a < 16; a++) { const t = a / 16 * TAU; hd.set(Math.round(s * 2.5 + Math.cos(t) * 1.6), Math.round(B + 6.5 + Math.sin(t) * 1.6), FZ + 1, col); } }
+  hd.set(0, B + 7, FZ + 1, col);
+}
 function goblinEars(M, r, skin) { const hd = M.parts.head.grid; for (const s of [1, -1]) { hd.line(s * (r.W + 1), r.B + 5, 0, s * (r.W + 7), r.B + 7, -2, skin, 0.9); hd.line(s * (r.W + 6), r.B + 7, -2, s * (r.W + 9), r.B + 8, -3, shade(skin, 0.85), 0.5); hd.set(s * (r.W + 2), r.B + 5, 1, shade(skin, 0.7)); } }
 function tusks(M, r) { const hd = M.parts.head.grid; for (const s of [1, -1]) { hd.set(s * 3, r.B + 1, r.FZ + 1, 0xf0e8d0); hd.set(s * 3, r.B + 2, r.FZ + 1, 0xf0e8d0); hd.set(s * 3, r.B + 3, r.FZ + 1, 0xe0d8c0); } }
 function fangs(M, r) { const hd = M.parts.head.grid; hd.set(-1, r.B + 1, r.FZ, 0xffffff); hd.set(1, r.B + 1, r.FZ, 0xffffff); }
@@ -518,13 +536,15 @@ export function buildFolk(sp, R) {
     if (race === 'lizardman') { reptileHead(M, r, skin); scales(M, r, skin); }
     if (R.insect) { insectHead(M, r, skin, R.eyes || 0x30ff90); scales(M, r, skin); }
     if (R.blank) blankFace(M, r, skin);
+    if (R.tentacles) tentacleHead(M, r, skin, R.eyes || 0xf4f0e8);
+    if (sp.glasses) spectacles(M, r, sp.glasses);
     if (R.construct) { constructFace(M, r, skin, R.eyes || 0x40e0ff); seams(M, r, shade(skin, 0.7)); }
     if (race === 'goblin') goblinEars(M, r, skin);
     if (R.tusks) tusks(M, r);
     if (race === 'vampire') fangs(M, r);
     if (R.zombie) zombieRot(M, r);
     const extras = [];
-    if (R.tail) { tail(M, r, skin, race === 'demon' ? 0x2a2020 : null); extras.push('tail'); }
+    if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
     if (R.wings || sp.wings) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon'));
     // headgear
     if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);

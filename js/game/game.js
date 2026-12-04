@@ -31,6 +31,8 @@ import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
+import { TombVisit } from './tomb.js';
+import { SPOTS as TOMB_SPOTS } from '../world/tomb.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
@@ -84,7 +86,8 @@ export class Game {
     this.camera = { yaw: Math.PI, pitch: 0.35, dist: 5.5 };
     this.player = { body: { pos: { x: 470, y: 30, z: 470 }, vel: { x: 0, y: 0, z: 0 }, onGround: false }, yaw: 0, model: null, state: 'idle' };
     this.world = new World({});
-    this.city = null; // {region, gen} while you walk a foreign city (enterCity)
+    this.city = null; // {region, gen} while you walk a foreign city (enterCity), or the inside of the Tomb (enterTomb: tomb: true)
+    this.tomb = null; // what is happening to you inside the Tomb (game/tomb.js TombVisit)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
     this.noticeView = new NoticeView(this);
@@ -183,7 +186,7 @@ export class Game {
     if (this.player.model) { this.r.scene.remove(this.player.model); disposeModel(this.player.model); this.player.model = null; }
     this.S = null;
     this.mode = 'title';
-    this.city = null;
+    this.city = null; this.tomb = null;
     this.world = new World({});
     this.r.clearChunks();
     this.ui.showTitle();
@@ -222,7 +225,7 @@ export class Game {
   }
   enterWorld(at) {
     const S = this.S;
-    this.city = null;
+    this.city = null; this.tomb = null;
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     Object.assign(S.flags, OWN.ownedFlags(S));
@@ -252,6 +255,8 @@ export class Game {
   }
   save(slot = 'auto', quiet = false) {
     if (!this.S || this.mode === 'battle') return false;
+    // nothing is saved inside the Tomb (game/tomb.js): leave the game there and you are back to before it
+    if (this.tomb) { if (!quiet) this.ui?.toast('Nothing can be saved inside the Great Tomb of Nazarick.'); return false; }
     try {
       const data = this.serialize();
       try { store.set(SAVE_PREFIX + slot, data); } catch (e) {
@@ -320,7 +325,7 @@ export class Game {
   // A save as a file (game/saveio.js): a slot's save, or (slot null) the game you are playing right now.
   exportSave(slot = null) {
     if (slot == null) {
-      if (!this.S || this.mode === 'battle') return null;
+      if (!this.S || this.mode === 'battle' || this.tomb) return null;
       const meta = metaFor(this.S, this.placeName());
       return { text: packSave(this.serialize(), meta), meta };
     }
@@ -519,7 +524,8 @@ export class Game {
     if (!S) return;
     const pos = this.player.body.pos;
     const region = !this.city && katzeMask(pos.x, pos.z) > 0.45 ? 'katze' : '';
-    const w = weatherAt(S.t, region);
+    // the Tomb has its own skies: the Fifth Floor's is white and still, and the Tenth Floor has none
+    const w = this.tomb ? { rain: 0, cloud: 0.5, fog: 0, label: this.city.gen.regionName(pos.x, pos.z).includes('Fifth') ? 'The Glacier\'s white sky' : 'Deep underground' } : weatherAt(S.t, region);
     this.weather = w;
     const h = hourOf(S.t);
     const race = RACES[S.player.race];
@@ -643,6 +649,7 @@ export class Game {
   periodic() {
     const S = this.S, pos = this.player.body.pos;
     if (Date.now() - (this.lastAutosave || 0) > AUTOSAVE_EVERY) this.autosave('timer');
+    if (this.tomb) return this.tombPeriodic();
     this.markSafe();
     if (this.city) { this.convoyCheck(); return this.cityPeriodic(); }
     this.syncOwned();
@@ -680,6 +687,7 @@ export class Game {
     this.S.safe = { x, y, z, where: this.city ? this.city.region : 'world' };
   }
   climbOut() {
+    if (this.tomb) { this.ui.toast('There is no climbing out of the Tomb.'); return; }
     const S = this.S, where = this.city ? this.city.region : 'world', sf = S.safe?.where === where ? S.safe : null;
     let at = sf;
     if (!at) { // nowhere recorded: the city's gate, or the nearest place in the borderlands
@@ -1552,6 +1560,7 @@ export class Game {
         const more = pack.members.length - 1;
         return { label: `Attack ${e.name}${more ? ` and ${more} other${more > 1 ? 's' : ''}` : ''}${this.entities.unaware(pack) ? ' (unaware)' : ''}`, ent: e, pack, threat: this.packThreat(pack) };
       }
+      if (e.tomb) return { label: e.tomb.label, tomb: e };
       if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
@@ -1602,6 +1611,7 @@ export class Game {
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
+    if (t.tomb) { this.tomb?.use(t.tomb); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
       if (t.ent.kind === 'horse') { if (t.ent.own) this.mount(); else this.ui.message(HR.HORSES[t.ent.sale].name, `${HR.HORSES[t.ent.sale].desc}\n\n${fmtCoins(HR.HORSES[t.ent.sale].price)} from the stablemaster, ${this.S.npcs.stable_er?.name || 'at the stable'}.`); return; }
@@ -2105,6 +2115,55 @@ export class Game {
     this.enterWorld(null);
     this.autosave('left city', true);
   }
+  // ------------------------------------------------------------------ inside the Great Tomb of Nazarick
+  // Brought into the Tomb (world/tomb.js, game/tomb.js): why is 'prison', 'captive' or 'summons'; first is what you
+  // last saw outside. S.pos and S.edits keep where you were in the borderlands, to come back to; nothing inside is
+  // ever saved, and while you are there nothing else can start a scene (scenes.active).
+  enterTomb(why, first = '') {
+    const S = this.S, p = this.player.body.pos;
+    if (this.riding) this.dismount(null); // your horse stays where they took you
+    if (!this.city) { S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
+    this.ui.closeScene?.();
+    this.scenes.clearActors();
+    this.entities.clear();
+    this.convoy = null; this.aboard = null;
+    this.world = new World(S.flags, cityGenerator('nazarick', S.flags));
+    this.city = { region: 'nazarick', gen: this.world.gen, tomb: true };
+    this.intKey = null;
+    this.r.clearChunks();
+    this.scenes.active = { id: 'tomb' };
+    const v = this.tomb = new TombVisit(this, why);
+    v.firstWords = first;
+    const at = why === 'summons' ? TOMB_SPOTS.summoned : TOMB_SPOTS.cell;
+    p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5; this.player.yaw = at.yaw;
+    if (this.camera) this.camera.yaw = at.yaw - Math.PI;
+    this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.refreshPlayerModel();
+    this.mode = 'explore';
+    this.lastRegion = null;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.ui.showHUD();
+    v.start();
+  }
+  // Let out of the Tomb: how is 'carne' (woken outside Carne Village, the visit taken out of your head), 'push'
+  // (set down on the grassland outside the Tomb's reach) or 'back' (where you were when it sent for you).
+  leaveTomb(how) {
+    const v = this.tomb;
+    if (!v) return;
+    v.clear();
+    this.scenes.active = null;
+    this.enterWorld(null);
+    if (how === 'carne') { const C = PLACES.carne; this.placePlayer({ x: C.x + 3, z: C.z + 26 }, Math.PI); }
+    else if (how === 'push') this.scenes.pushOut();
+    this.lastAutosave = 0;
+    v.afterword();
+  }
+  tombPeriodic() {
+    const pos = this.player.body.pos, rn = this.city.gen.regionName(pos.x, pos.z);
+    if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
+    this.tomb.check();
+  }
   // Put the player down at a point (and the party round them), as after being carried somewhere.
   placePlayer(at, yaw) {
     const p = this.player.body.pos;
@@ -2424,6 +2483,7 @@ export class Game {
     const A = ABILITIES[id];
     if (!A || !A.field || A.unfinished || this.mode === 'battle') return false;
     if (A.flySpell && c !== this.S.player) return false;
+    if (this.tomb && !A.lightSpell) return false; // the Tomb's own magic swallows anything that would carry you off
     return CH.knownAbilities(c).includes(id);
   }
   fieldTargets() { return this.partyChars(); }

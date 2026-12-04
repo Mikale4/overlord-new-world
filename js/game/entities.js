@@ -269,6 +269,7 @@ export class Entities {
     const want = new Set(ids);
     for (const [id, e] of this.comp) if (!want.has(id)) this.remove(e);
     const city = this.g.city?.region || null;
+    if (this.g.tomb) { for (const [, e] of this.comp) this.remove(e); return; } // the Tomb brings in only you
     ids.forEach((id, i) => {
       const c = S.companions[id];
       if (!c) return;

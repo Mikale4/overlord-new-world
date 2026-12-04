@@ -80,6 +80,8 @@ export const RACE_LOOK = {
   insectoid: { skins: [0x3a5a7a, 0x5a6a3a, 0x7a3a3a], noHair: true, insect: true, eyes: 0x30ff90 },
   doppelganger: { skins: [0xc8c0b8], noHair: true, blank: true, eyes: 0x101010 },
   automaton: { skins: [0x9aa0a8, 0xb89a6a], noHair: true, construct: true, eyes: 0x40e0ff },
+  // a brain eater (Neuronist Painkill, the Fifth Floor's torturer): a swollen soft head, a beard of feelers
+  brain_eater: { skins: [0xb89ab8, 0xa888b0], noHair: true, tentacles: true, bulky: true, eyes: 0xf4f0e8, scale: 1.12 },
 };
 
 // Clothing and armour palettes by armour kind.
@@ -102,6 +104,8 @@ export function randomLook(seed, race = 'human', o = {}) {
     scale: o.scale, apron: o.apron,
     // a few canon characters carry gear of their own
     ...(o.regalia ? { regalia: o.regalia } : {}), ...(o.trim != null ? { trim: o.trim } : {}), ...(o.gloves != null ? { gloves: o.gloves } : {}),
+    // and a few details of their own: a demon with no horns, spectacles, a plated tail, a heavy frame
+    ...(o.noHorns ? { noHorns: true } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}),
   };
 }
 
@@ -186,7 +190,9 @@ function headGrid(sp, L) {
   if (L.tusks) { g.set(1, 0, 6, 0xf0e8d0).set(4, 0, 6, 0xf0e8d0).set(1, 1, 6, 0xf0e8d0).set(4, 1, 6, 0xf0e8d0); }
   if (L.ears === 'elf') { g.box(-1, 3, 2, -1, 4, 3, skin).set(-2, 5, 2, skin); g.box(6, 3, 2, 6, 4, 3, skin).set(7, 5, 2, skin); }
   if (L.ears === 'goblin') { g.box(-2, 2, 2, -1, 4, 3, skin).set(-3, 4, 2, skin); g.box(6, 2, 2, 7, 4, 3, skin).set(8, 4, 2, skin); }
-  if (L.horns) { g.box(0, 6, 2, 0, 7, 2, 0x2a2020).set(-1, 8, 2, 0x2a2020).set(-1, 9, 3, 0x2a2020); g.box(5, 6, 2, 5, 7, 2, 0x2a2020).set(6, 8, 2, 0x2a2020).set(6, 9, 3, 0x2a2020); }
+  if (L.tentacles) { g.box(-1, 4, -2, 6, 8, 4, skin).box(0, 9, -1, 5, 9, 3, shade(skin, 0.9)); for (const x of [0, 2, 3, 5]) g.box(x, -4 + (x % 2), 5, x, 1, 6, shade(skin, 0.85)); }
+  if (L.horns && !sp.noHorns) { g.box(0, 6, 2, 0, 7, 2, 0x2a2020).set(-1, 8, 2, 0x2a2020).set(-1, 9, 3, 0x2a2020); g.box(5, 6, 2, 5, 7, 2, 0x2a2020).set(6, 8, 2, 0x2a2020).set(6, 9, 3, 0x2a2020); }
+  if (sp.glasses) g.box(0, 3, 6, 1, 3, 6, sp.glasses).box(4, 3, 6, 5, 3, 6, sp.glasses);
   const noHair = L.noHair || sp.helm === 'helm' || sp.helm === 'greathelm';
   if (!noHair && !L.bones) {
     g.box(0, 5, 0, 5, 6, 5, hair).box(0, 2, 0, 5, 5, 0, hair).box(0, 3, 0, 0, 5, 3, hair).box(5, 3, 0, 5, 5, 3, hair);
@@ -819,6 +825,11 @@ export const PRESETS = {
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
   narberal: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'wand', metal: 'mithril', hair: 0x0c0c0e, hairStyle: 3, skin: 0xf0d8c4 },
   vampire_bride: { race: 'vampire', sex: 'f', armor: 'robe', armorCol: 0xe8e4dc, helm: 'none', weapon: 'none', hair: 0x2a1a1a, hairStyle: 1, skin: 0xe8e0e0 },
+  // the Floor Guardians and the Fifth Floor's torturer, met inside the Tomb (world/tomb.js)
+  aura: { race: 'dark_elf', sex: 'f', armor: 'leather', armorCol: 0x9a2a2a, shirt: 0xeee8dc, pants: 0xeee8dc, weapon: 'bow', metal: 'wood', hair: 0xe8c860, hairStyle: 1, skin: 0x8a5a3a, scale: 0.7 },
+  mare: { race: 'dark_elf', sex: 'f', armor: 'robe', armorCol: 0x3a6a46, trim: 0xeee8dc, weapon: 'staff', metal: 'wood', hair: 0xe8c860, hairStyle: 1, skin: 0x8a5a3a, scale: 0.7 },
+  demiurge: { race: 'demon', armor: 'cloth', shirt: 0xc8742a, pants: 0xc8742a, skin: 0xeccaa8, hair: 0x121014, hairStyle: 0, noHorns: true, glasses: 0x2a2a30, tailCol: 0xc8ccd4, weapon: 'none', scale: 1.04 },
+  neuronist: { race: 'brain_eater', sex: 'f', armor: 'leather', armorCol: 0x16141a, shirt: 0x2a2228, pants: 0x16141a, weapon: 'dagger', metal: 'steel', bulky: true },
   eight_edge: { race: 'insectoid', armor: 'leather', armorCol: 0x16141c, skin: 0x22202a, helm: 'none', weapon: 'dagger', metal: 'dark', scale: 1.3 },
   cultist: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, helm: 'cowl', weapon: 'dagger' },
   imperial: { race: 'human', armor: 'plate', armorCol: 0xc0a040, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x2a2a6a },

@@ -182,7 +182,10 @@ export class MiniMap {
     const cv = t?.cv || document.createElement('canvas');
     cv.width = cv.height = CS;
     const x = cv.getContext('2d'), img = x.createImageData(CS, CS);
-    paintChunk(c, img.data, CS, 0, 0);
+    // inside the Tomb the tops of the columns are the rock over its halls: its own plan of the floors instead
+    const plan = this.g.city?.tomb ? (this.planImg ||= this.g.city.gen.mapImage()) : null;
+    if (plan) { const N = this.g.world.X; for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const s = ((c.cz * CS + lz) * N + c.cx * CS + lx) * 4, d = (lz * CS + lx) * 4; for (let k = 0; k < 4; k++) img.data[d + k] = plan[s + k]; } }
+    else paintChunk(c, img.data, CS, 0, 0);
     x.putImageData(img, 0, 0);
     this.tiles.set(k, { c, v: c.version, cv });
     return cv;
@@ -197,7 +200,7 @@ export class MiniMap {
     this.ui.root.classList.toggle('has-mm', on); // notices make room for it on a narrow screen
     if (!on) return;
     const g = this.g, W = g.world;
-    if (this.world !== W) { this.world = W; this.tiles.clear(); this.svc = null; }
+    if (this.world !== W) { this.world = W; this.tiles.clear(); this.svc = null; this.planImg = null; }
     if (!this.svc || performance.now() - this.svcAt > 5000) { this.svc = services(g); this.svcAt = performance.now(); }
     // sit under the clock panel, however tall the quest lines make it
     const hr = this.ui.hud.querySelector('.hud-r');

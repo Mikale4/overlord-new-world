@@ -12,7 +12,6 @@ import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as WAR from '../rpg/war.js';
 import { MONSTERS } from '../data/monsters.js';
-import { ITEMS } from '../data/items.js';
 
 export class Scenes {
   constructor(g) { this.g = g; this.active = null; this.actors = []; }
@@ -438,12 +437,17 @@ export class Scenes {
     const first = fought ? 'The last thing you see is the grass coming up to meet you.' : 'You drop your weapons. Something cold closes around your wrists, and the world goes dark.';
     if (out === 'death') return this.nazarickDeath(`${fought ? '' : first} The Tomb took you alive once. It does not do it twice.`);
     for (const c of g.partyChars()) c.hp = Math.max(c.hp, Math.round(CH.derived(c).maxHp * 0.4));
-    if (out === 'prison') return this.icePrison(first);
+    // carried inside: you wake in a cell of the Ice Prison (game/tomb.js), and what happens next happens there
+    if (out === 'prison') {
+      g.journal('The watch on the Great Tomb of Nazarick took you alive, and carried you down into its prison.', true);
+      this.active = null;
+      return g.enterTomb('prison', first);
+    }
     if (out === 'audience') {
       S.flags['nazarick.audience'] = S.t; S.flags['nazarick.warned'] ||= S.t;
       g.journal('The watch on the Great Tomb of Nazarick took you alive, and brought you inside.', true);
-      return this.say('Taken', `${first}\n\nYou wake on cold stone, somewhere very deep. Frost on the walls. Somewhere a long way off, someone is screaming, and someone else is humming a tune.\n\nA maid with red braids is crouching outside the bars, chin in her hands. "Awake? Good! You're wanted upstairs. Lucky you. People who come down here don't usually go back up."`,
-        [{ label: 'Get up', fn: () => this.nazarickSummons({ captive: true }) }]);
+      this.active = null;
+      return g.enterTomb('captive', first);
     }
     // amnesia: he has seen you once, and you refused him
     g.advanceTime(3 * 24 * HOUR);
@@ -454,68 +458,19 @@ export class Scenes {
       [{ label: 'Continue', fn: () => this.watchEnd() }]);
   }
 
-  // The Tomb's enemy, taken alive (rpg/nazarick.js caught, questioned): down to the Ice Prison on the Fifth Floor, where
-  // Neuronist Painkill asks who sent you. Talk or keep silent; either way days pass, what you carried for the Holy
-  // City stays in the Tomb, and you wake outside Carne with the visit taken out of your head.
-  icePrison(first) {
-    const g = this.g, S = g.S;
-    g.journal('The watch on the Great Tomb of Nazarick took you alive, and carried you down into its prison.', true);
-    const release = (talked) => {
-      const days = NZ.PRISON_DAYS[talked ? 'talked' : 'silent'];
-      g.advanceTime(days * 24 * HOUR); // in the cell
-      NZ.questioned(S, S.t, talked);
-      // the sealed report and the like stay in the Tomb, and the work they were for is over; talk, and so is the rest
-      const lost = [];
-      for (const q of [...S.quests]) {
-        if (q.naz !== 'enemy' || q.state !== 'active') continue;
-        const it = q.target?.item, had = it ? CH.invCount(S.inv, it) : 0;
-        if (had) { CH.invRemove(S.inv, it, had); lost.push(ITEMS[it]?.name || it); }
-        if (had || talked) g.failQuest(q, had ? `The Tomb took the ${ITEMS[it]?.name || 'thing you carried'} from you.` : 'You gave up the people it was for.');
-      }
-      for (const c of g.partyChars()) c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * (talked ? 0.5 : 0.2)));
-      const C = PLACES.carne;
-      g.placePlayer({ x: C.x + 3, z: C.z + 26 }, Math.PI);
-      const gone = lost.length ? ` The ${lost.join(' and the ')} you were carrying ${lost.length > 1 ? 'are' : 'is'} gone.` : '';
-      g.journal(talked ? `You woke in the grass outside Carne Village, ${days} days later, remembering nothing after the tomb. In its prison you gave up Father Anselm and his friends in the Holy City. The Tomb counts you its enemy no longer.${gone}`
-        : `You woke in the grass outside Carne Village, ${days} days later, remembering nothing after the tomb. You told its prison nothing. You are still its enemy, and it is watching where you go: it will not take you alive again.${gone}`, true);
-      const amnesia = 'Later, how much later you cannot tell, a skeleton in a robe of black and gold is standing outside the bars, red lights burning in its empty eyes. It looks at you for a long moment.';
-      this.say(talked ? 'Wrung dry' : 'Let go', talked
-        ? `You tell her everything: Father Anselm at the temple in E-Rantel, the people in the Holy City who pay for anything true about the Tomb, where you were taking what you carried. Neuronist Painkill writes it all down in her little notebook, and looks a little disappointed.\n\n${amnesia} "That is all it knows. It is of no further use to anyone." A bony hand comes up. "[Control Amnesia]."\n\nYou wake in the grass outside Carne Village. ${days} days are gone. You remember walking west toward a white tomb, and nothing after that.${gone}\n\n(The Tomb has what it wanted from you: you are no longer its enemy. Father Anselm's friends in the Holy City are another matter.)`
-        : `You say nothing. Neuronist Painkill claps her rubbery hands in delight.\n\nThe days go by in the cold, and you stop counting them. She never raises her voice. She is very patient, and very thorough, and you still say nothing. At last she sighs and closes her notebook. "Such a stubborn little thing. The master says I may not keep you. He wants to see where you run to."\n\n${amnesia} "[Control Amnesia]."\n\nYou wake in the grass outside Carne Village, weak and shaking with a cold that will not leave your bones. ${days} days are gone, and you cannot find a single moment of them.${gone}\n\n(You are still the Tomb's enemy, and now it is watching where you go. It took you alive once. If its watch takes you again, it will not.)`,
-        [{ label: 'Continue', fn: () => this.watchEnd() }]);
-    };
-    this.say('The Ice Prison', `${first}\n\nYou wake on a floor of ice. The cold is so deep it has stopped hurting. Through the bars you can see a white plain under a white sky, somehow, a long way underground, and far off a great insect shape of pale blue ice standing perfectly still, watching nothing.\n\nSomething is sitting on a stool outside your cell: a swollen, rubbery shape squeezed into black leather, with the pale head of an octopus. It holds a little notebook and a pencil. "Good morning," she says, in the warm voice of somebody's favourite aunt. "I am Neuronist Painkill. We are going to talk about who sent you to the Tomb." Her tentacles curl. "I do so hope you will be difficult."`, [
-      { label: 'Tell her who sent you (Father Anselm, and the Holy City)', fn: () => release(true) },
-      { label: 'Say nothing', fn: () => release(false) },
-    ]);
-  }
-
   // ------------------------------------------------------------------ the summons: an audience in the throne room
+  // Sent for: Lupusregina opens a Gate where you stand, and it brings you out inside the Tomb, in the hall before
+  // the Throne Room (game/tomb.js). The audience is held there, in front of the throne.
   nazarickSummons(o = {}) {
-    const g = this.g, S = g.S;
+    const g = this.g;
+    if (o.captive) { this.active = null; return g.enterTomb('captive'); }
     this.active = { id: 'naz_summons' };
     g.mode = 'scene';
     g.input.clearMove();
-    if (!o.captive) this.actor('lupusregina', { x: g.player.body.pos.x + Math.sin(g.player.yaw) * 5, z: g.player.body.pos.z + Math.cos(g.player.yaw) * 5 }, 0, { dist: 3 });
-    const hetero = RACES[S.player.race].cat.startsWith('Heteromorph');
-    const done = (choice, text) => {
-      NZ.answerAudience(S, choice);
-      g.journal({ serve: 'You knelt before the Sorcerer King and swore to serve the Great Tomb of Nazarick. Lupusregina in Carne Village will bring you its orders.', trade: 'The Great Tomb of Nazarick will buy the goods of this world from you. Lupusregina in Carne Village is its buyer.', decline: 'You told the master of the Tomb you wanted nothing from him. He let you go.', defy: 'You defied the master of the Great Tomb of Nazarick to his face. He let you walk out. That was not mercy.' }[choice], true);
-      g.sfx(choice === 'defy' ? 'error' : 'levelup');
-      this.say('The Great Tomb of Nazarick', text, [{ label: 'Step back through the Gate', fn: () => { if (o.captive) this.pushOut(); this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
-    };
-    const throne = () => this.say('The Throne Room',
-        `A hall of white marble, so high its ceiling is lost in shadow. Forty-one banners hang along the walls. Beings line the red carpet: an insect warrior of pale blue ice, a girl in a crimson ball gown, two dark-elf children, a man in a yellow suit with a tail like a steel whip. None of them is human. All of them are looking at you.\n\nOn the throne sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.\n\n"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
-        [
-          { label: '"I want to serve you."', fn: () => done('serve', '"Good." A long pause, as if he is thinking of something else entirely. "Albedo."\n\nThe woman in white smiles without warmth. "You will receive orders through Lupusregina, in Carne Village. Carry them out. Do not fail more than you must. Do not ever lie to us."') },
-          { label: '"I want to trade. You need things from this world."', fn: () => done('trade', '"Hm." The skeleton taps one finger on the arm of the throne. "Nazarick does have an interest in the goods and knowledge of this world. Very well. Lupusregina will buy from you in Carne Village. Do not cheat us."\n\nAlbedo\'s smile says that she would very much like you to try.') },
-          { label: '"Nothing. I only wanted to see who you were."', fn: () => done('decline', '"Then you have seen." The red lights dim slightly. "Curiosity is forgiven. Once. Do not come to the Tomb uninvited again."') },
-          { label: '"I came to see what kind of monster rules this place."', fn: () => done('defy', 'The woman in white has moved. You did not see it: her black axe is at your throat. The guardians have not even turned their heads.\n\n"Albedo. Let it go." She steps back instantly.\n\n"Interesting," says Ainz Ooal Gown. "Go. I want to see what you do."') },
-        ]);
-    if (o.captive) return this.say('Up out of the dark', 'She walks you up stairs that do not end, through halls of white stone and gold that no tomb should have, past things standing perfectly still in the alcoves that turn their heads to watch you go by. At a pair of doors taller than a house she straightens your collar and pushes you through.', [{ label: 'Go in', fn: throne }]);
+    this.actor('lupusregina', { x: g.player.body.pos.x + Math.sin(g.player.yaw) * 5, z: g.player.body.pos.z + Math.cos(g.player.yaw) * 5 }, 0, { dist: 3 });
     this.say('A Gate opens',
       `The air in front of you folds into an oval of perfect darkness. A tall maid with red braids steps out of it, smiling.\n\n"There you are! You're wanted. Don't keep him waiting — come along!"\n\nShe takes your arm, and you step through.`,
-      [{ label: 'Go with her', fn: throne }]);
+      [{ label: 'Go with her', fn: () => { this.clearActors(); this.active = null; g.ui.closeScene(); g.enterTomb('summons'); } }]);
   }
   // The Tomb sends something after its enemies.
   nazarickHunt() {

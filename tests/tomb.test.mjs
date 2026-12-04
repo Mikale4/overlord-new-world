@@ -17,6 +17,7 @@ const { TIMELINE } = await import('../js/sim/director.js');
 const { MONSTERS } = await import('../js/data/monsters.js');
 const { PRESETS } = await import('../js/render/models.js');
 const CH = await import('../js/rpg/character.js');
+const { SPOTS, BANNER_COUNT } = await import('../js/world/tomb.js');
 
 const HOUR = 3600, DAY = 86400;
 const world = new World({});
@@ -66,6 +67,25 @@ function endFight(g, state) {
 }
 const fromTomb = (g) => Math.hypot(g.player.body.pos.x - T.x, g.player.body.pos.z - T.z);
 const warned = (g) => { g.S.flags['nazarick.warned'] = g.S.t - 2 * HOUR; };
+// Can you walk from a to b on this map, a block at a time, stepping up or down one block at most?
+function walkable(w, a, b) {
+  const start = [Math.floor(a.x), a.y, Math.floor(a.z)], gx = Math.floor(b.x), gz = Math.floor(b.z);
+  const seen = new Set([start.join()]), q = [start];
+  while (q.length) {
+    const [x, y, z] = q.shift();
+    if (x === gx && z === gz) return true;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const dy of [0, 1, -1]) {
+      const nx = x + dx, ny = y + dy, nz = z + dz;
+      if (!w.standable(nx, ny, nz) || (dy === 1 && w.isSolid(x, y + 2, z))) continue;
+      const k = [nx, ny, nz].join();
+      if (!seen.has(k)) { seen.add(k); q.push([nx, ny, nz]); }
+      break;
+    }
+  }
+  return false;
+}
+// walk somewhere in the Tomb (the walk itself is checked with walkable), and see what happens there
+const walkTo = (g, at) => { g.placePlayer(at); g.tombPeriodic(); };
 
 test('the Tomb\'s guards are real units with their own looks, at their canon levels', () => {
   for (const mid of ['eight_edge', 'narberal', 'lupusregina', 'vampire_bride']) {
@@ -107,15 +127,80 @@ test('beaten by the watch: taken inside alive, and brought before Ainz Ooal Gown
   assert.ok(!S.dead && g.mode !== 'dead', 'not killed');
   assert.equal(g.shown.title, 'Taken');
   assert.ok(S.player.hp >= Math.round(CH.derived(S.player).maxHp * 0.4) - 1, 'patched up enough to stand');
-  pick(g, /Get up/);
+  // inside the Tomb, on its own map: a cell of the Ice Prison, Lupusregina outside the bars
+  assert.ok(g.city?.tomb && g.tomb?.why === 'captive', 'carried inside, onto the Tomb\'s own map');
+  assert.match(g.placeName(), /Ice Prison/);
+  assert.ok(g.tomb.find('lupus') && g.tomb.find('cocytus5'), 'Lupusregina at the bars, Cocytus out on the snow');
+  assert.ok(!walkable(g.world, SPOTS.cell, SPOTS.outside), 'locked in');
+  pick(g, /Continue/);
+  assert.equal(g.mode, 'explore', 'on your feet in the cell');
+  assert.equal(g.save('1'), false, 'nothing is saved inside the Tomb');
+  g.tomb.use(g.tomb.find('lupus'));
+  pick(g, /Follow her/);
+  for (const b of SPOTS.bars) assert.equal(g.world.getBlock(b.x, b.y, b.z), 0, 'the bars swing open');
+  assert.ok(walkable(g.world, SPOTS.cell, SPOTS.gateUp), 'out of the cell and across the Glacier to the arch, on foot');
+  assert.ok(g.tomb.find('lupus').path?.length, 'she leads the way');
+  walkTo(g, SPOTS.gateUp); // into the dark of the arch
   assert.equal(g.shown.title, 'Up out of the dark');
-  pick(g, /Go in/);
+  assert.match(g.placeName(), /Hall of Statues/);
+  pick(g, /Continue/);
+  assert.ok(walkable(g.world, SPOTS.hallIn, SPOTS.footOfDais), 'up the hall, through the doors and up the carpet, on foot');
+  for (const id of ['ainz', 'albedo', 'cocytus', 'demiurge', 'aura', 'mare', 'shalltear']) assert.ok(g.tomb.find(id), `${id} is in the Throne Room`);
+  walkTo(g, { x: 96, y: SPOTS.footOfDais.y, z: 45 });
+  assert.equal(g.shown, null, 'nothing yet halfway up the carpet');
+  walkTo(g, SPOTS.footOfDais);
   assert.equal(g.shown.title, 'The Throne Room');
+  assert.match(g.placeName(), /Throne Room/);
   pick(g, /Nothing/);
   assert.equal(NZ.naz(S).stance, 'neutral');
-  pick(g, /Step back/);
+  assert.ok(g.tomb.gate, 'a Gate opens behind you');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('demiurge'));
+  assert.match(g.shown.text, /spectacles/, 'the Guardians will speak to you now');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.gate);
+  assert.ok(!g.tomb && !g.city, 'out of the Tomb, back on the borderlands\' map');
+  assert.equal(g.shown.title, 'Out');
   assert.ok(fromTomb(g) > 40, 'sent out of the Tomb\'s reach');
+  pick(g, /Continue/);
   assert.equal(g.mode, 'explore');
+  assert.ok(g.save('1'), 'and the game can be saved again');
+});
+
+test('sent for: a Gate opens where you stand, and brings you out in the hall before the Throne Room', () => {
+  const g = makeGame(), S = g.S;
+  S.flags['nazarick.audience'] = S.t - DAY; S.flags['nazarick.warned'] = S.t - DAY;
+  const C = PLACES.carne;
+  g.placePlayer({ x: C.x + 40, z: C.z + 10 }, 0);
+  const was = { ...g.player.body.pos };
+  g.scenes.nazarickSummons();
+  assert.equal(g.shown.title, 'A Gate opens');
+  pick(g, /Go with her/);
+  assert.ok(g.tomb?.why === 'summons' && g.city?.tomb);
+  assert.match(g.placeName(), /Hall of Statues/);
+  assert.ok(g.tomb.find('lupus').path?.length, 'Lupusregina leads you to the doors');
+  assert.ok(walkable(g.world, SPOTS.summoned, SPOTS.footOfDais));
+  pick(g, /Continue/);
+  walkTo(g, SPOTS.footOfDais);
+  assert.equal(g.shown.title, 'The Throne Room');
+  pick(g, /serve you/);
+  assert.equal(NZ.naz(S).stance, 'servant');
+  pick(g, /Continue/);
+  walkTo(g, { x: 96, y: 28, z: 24 }); // up the steps toward the throne, after it
+  assert.equal(g.shown.title, 'Albedo', 'Albedo stops you');
+  assert.ok(g.player.body.pos.z > 30, 'and you step back down');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.gate);
+  assert.ok(!g.tomb && !g.city);
+  assert.ok(Math.hypot(g.player.body.pos.x - was.x, g.player.body.pos.z - was.z) < 2, 'back where you were');
+  assert.equal(g.shown.title, 'Back');
+});
+
+test('the Tomb inside: forty-one banners, and the Guardians and its torturer in bodies of their own', () => {
+  assert.equal(BANNER_COUNT, 41);
+  for (const p of ['aura', 'mare', 'demiurge', 'neuronist', 'albedo', 'cocytus', 'shalltear', 'death_knight', 'elder_lich']) assert.ok(PRESETS[p], p);
+  assert.equal(PRESETS.neuronist.race, 'brain_eater');
+  assert.ok(PRESETS.demiurge.noHorns && PRESETS.demiurge.glasses, 'Demiurge: no horns, spectacles');
 });
 
 test('beating the watch: its master wants to see you, and the next watch is worse', () => {
@@ -199,11 +284,20 @@ test('the Tomb\'s enemy, caught the first time: down to the Ice Prison, not kill
   endFight(g, 'defeat');
   assert.ok(!S.dead && g.mode !== 'dead');
   assert.equal(g.shown.title, 'The Ice Prison');
-  assert.match(g.shown.text, /Neuronist Painkill/);
+  assert.ok(g.city?.tomb && g.tomb?.why === 'prison', 'in a cell of the Ice Prison, inside the Tomb');
+  assert.ok(g.tomb.find('neuronist'), 'Neuronist Painkill on her stool outside');
+  assert.ok(!walkable(g.world, SPOTS.cell, SPOTS.outside), 'locked in');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('neuronist'));
+  assert.equal(g.shown.title, 'Neuronist Painkill');
   const t0 = S.t;
   pick(g, /Say nothing/);
   assert.equal(g.shown.title, 'Let go');
+  assert.ok(g.tomb.find('ainz_bars'), 'the master comes down to the bars himself');
   assert.ok(S.t >= t0 + NZ.PRISON_DAYS.silent * DAY - 60, 'days in the cold');
+  pick(g, /Control Amnesia/);
+  assert.ok(!g.tomb && !g.city, 'and wakes you outside');
+  assert.equal(g.shown.title, 'Let go');
   assert.ok(Math.hypot(g.player.body.pos.x - PLACES.carne.x, g.player.body.pos.z - PLACES.carne.z) < 40, 'outside Carne');
   assert.equal(N.stance, 'enemy', 'still its enemy');
   assert.ok(N.heat >= 45, 'and watched');
@@ -231,8 +325,12 @@ test('in the Ice Prison, talking ends your war with the Tomb, and Father Anselm 
   assert.ok(g.shown.opts.some((o) => /taken below and questioned/.test(o.label)), 'giving yourself up says where it leads');
   pick(g, /Give yourself up/);
   assert.equal(g.shown.title, 'The Ice Prison');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('neuronist'));
   const t0 = S.t;
   pick(g, /Tell her who sent you/);
+  assert.equal(g.shown.title, 'Wrung dry');
+  pick(g, /Control Amnesia/);
   assert.equal(g.shown.title, 'Wrung dry');
   assert.ok(S.t >= t0 + NZ.PRISON_DAYS.talked * DAY - 60);
   assert.equal(N.stance, 'neutral', 'no longer its enemy');

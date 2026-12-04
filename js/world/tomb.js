@@ -1,0 +1,322 @@
+// The Great Tomb of Nazarick, inside: a map of its own (like the walkable cities, world/cities.js), entered only
+// when the Tomb brings you in (game/tomb.js): taken by its watch, or sent for by its master. Two of its floors:
+//
+//  - the Fifth Floor, the Glacier: a snowfield under a white sky, deep underground, closed in by cliffs of ice,
+//    with spikes of ice standing out of the snow. The Ice Prison is a row of five cells of ice with iron bars,
+//    where Neuronist Painkill asks her questions; Cocytus, the floor's Guardian, stands far out on the snow.
+//    An arch of black stone at the east end is the way up (the floors are joined by gates, not stairs).
+//  - the Tenth Floor: the hall before the Throne Room, white marble and gold, its alcoves full of statues and two
+//    Death Knights at the doors; and the Throne Room itself, its forty-one banners, its pillars and crystal
+//    lights, the red carpet up to the steps of the dais, and the throne of crystal with the guild's great banner
+//    behind it.
+//
+// Between and round them is rock (on the Fifth Floor, ice): nothing else of the Tomb is built here.
+import { B } from '../data/blocks.js';
+import { WORLD, BIOME } from './geo.js';
+import { newPlan, Painter } from './structures.js';
+import { idx, computeTop } from './gen.js';
+import { fbm, hash2, smoothstep, clamp } from '../core/math.js';
+
+const { CS, H } = WORLD;
+export const TOMB = { X: 128, Z: 128, base: 24 };
+const N = TOMB.X, BASE = TOMB.base;
+
+// ------------------------------------------------------------------------------------------ the Fifth Floor
+// the snowfield: an ellipse, cliffs of ice rising round it
+const FIELD = { cx: 34, cz: 66, rx: 26, rz: 40 };
+const fieldD = (x, z) => Math.hypot((x - FIELD.cx) / FIELD.rx, (z - FIELD.cz) / FIELD.rz); // < 1 on the snow
+// the five cells, their insides x0..x0+3 by z 60..63, bars along z 64; the walls and the roof are ice
+export const CELLS = [0, 1, 2, 3, 4].map((i) => ({ x0: 12 + i * 5, z0: 60, z1: 63 }));
+const BARS_Z = 64, CELL_TOP = BASE + 3;
+export const YOUR_CELL = 2; // where you wake (x 22..25)
+const PRISON = { x0: 11, z0: 59, x1: 36, z1: BARS_Z }; // the block of cells, walls included
+const YARD = { x0: 9, z0: 65, x1: 40, z1: 74 }; // the trodden snow in front of it
+const GATE_UP = { x: 54, z: 66 }; // the arch of black stone: the way up to the Tenth Floor
+// spikes of ice out on the snow, kept off the prison, the yard and the path to the arch
+const SPIKES = [];
+for (let i = 0; i < 70; i++) {
+  const x = Math.floor(10 + hash2(i, 1, 811) * 50), z = Math.floor(30 + hash2(i, 2, 811) * 74);
+  if (fieldD(x, z) > 0.86) continue;
+  if (x >= PRISON.x0 - 3 && x <= YARD.x1 + 3 && z >= PRISON.z0 - 3 && z <= YARD.z1 + 3) continue;
+  if (z >= 61 && z <= 71 && x >= 36 && x <= GATE_UP.x + 3) continue; // the path to the arch
+  if (Math.hypot(x - 34, z - 96) < 6) continue; // where Cocytus stands
+  SPIKES.push({ x, z, h: 3 + Math.floor(hash2(i, 3, 811) * 6), w: hash2(i, 4, 811) < 0.3 ? 2 : 1 });
+}
+
+// ------------------------------------------------------------------------------------------ the Tenth Floor
+const THRONE = { x0: 83, z0: 11, x1: 109, z1: 61, top: BASE + 16 }; // inside: air from BASE+1 up to top
+const HALL = { x0: 94, z0: 63, x1: 98, z1: 109, top: BASE + 8 }; // the hall of statues
+const CARPET = { x0: 95, x1: 97 };
+const DAIS = { x0: 88, x1: 104, z0: 11, z1: 21, top: BASE + 4 }; // the platform's top block; steps below it to z 27
+const STEPS = [[22, 23, BASE + 3], [24, 25, BASE + 2], [26, 27, BASE + 1]]; // [z0, z1, top block]
+const STAIR = { x0: 92, x1: 100 };
+const PILLARS = [];
+for (const x of [88, 104]) for (let z = 30; z <= 56; z += 6) PILLARS.push({ x, z });
+const ALCOVES = [66, 74, 82, 90, 98, 106]; // z of each pair of alcoves along the hall (two blocks long)
+const CHANDELIERS = [26, 38, 50];
+// the forty-one banners of the guild's members: twenty down each side wall, and the guild's own behind the throne
+const CLOTHS = [B.BANNER_AINZ, B.WOOL_RED, B.WOOL_BLUE, B.CLOTH_GREEN, B.WOOL_WHITE, B.BANNER_EMPIRE, B.BANNER_KING, B.DARK_PLANKS];
+const MARKS = [B.GOLD, B.WOOL_WHITE, B.GOLD, B.BANNER_AINZ, B.GOLD, B.WOOL_RED];
+const BANNERS = [];
+for (const [side, x] of [[0, THRONE.x0], [1, THRONE.x1]]) for (let k = 0; k < 20; k++) {
+  const i = side * 20 + k, cloth = CLOTHS[(i * 5 + (i >> 3)) % CLOTHS.length];
+  let mark = MARKS[(i * 7 + 3) % MARKS.length];
+  if (mark === cloth) mark = B.GOLD;
+  BANNERS.push({ x, z: 14 + k * 2, cloth, mark, kind: (i * 3) % 4 });
+}
+export const BANNER_COUNT = BANNERS.length + 1;
+
+// ------------------------------------------------------------------------------------------ where things are
+export const SPOTS = {
+  cell: { x: 23, y: BASE + 1, z: 61, yaw: 0 }, // where you wake, facing the bars
+  bars: [{ x: 23, y: BASE + 1, z: BARS_Z }, { x: 24, y: BASE + 1, z: BARS_Z }, { x: 23, y: BASE + 2, z: BARS_Z }, { x: 24, y: BASE + 2, z: BARS_Z }, { x: 23, y: BASE + 3, z: BARS_Z }, { x: 24, y: BASE + 3, z: BARS_Z }], // the door in them
+  neuronist: { x: 24, y: BASE + 1, z: 67, yaw: Math.PI }, // on her stool, facing your cell
+  outside: { x: 24, y: BASE + 1, z: 66, yaw: Math.PI }, // just outside your bars
+  cocytus: { x: 34, y: BASE + 1, z: 96, yaw: Math.PI },
+  gateUp: { x: GATE_UP.x, y: BASE + 1, z: GATE_UP.z, yaw: Math.PI / 2 }, // the way up (you step into it walking east)
+  hallIn: { x: 96, y: BASE + 1, z: 106, yaw: Math.PI }, // out of the gate onto the Tenth Floor, facing the doors
+  hallGate: { x: 96, y: BASE + 1, z: 108 }, // where that gate stands
+  summoned: { x: 96, y: BASE + 1, z: 72, yaw: Math.PI }, // sent for: the Gate sets you down near the doors
+  doors: { x: 96, y: BASE + 1, z: 64 },
+  knights: [{ x: 91.5, y: BASE + 1, z: 66.5, yaw: Math.PI / 2 }, { x: 101.5, y: BASE + 1, z: 66.5, yaw: -Math.PI / 2 }],
+  liches: [{ x: 91.5, y: BASE + 1, z: 82.5, yaw: Math.PI / 2 }, { x: 101.5, y: BASE + 1, z: 82.5, yaw: -Math.PI / 2 }],
+  footOfDais: { x: 96, y: BASE + 1, z: 30 }, // the audience begins when you come this far up the carpet
+  ainz: { x: 96, y: BASE + 5, z: 14, yaw: 0 },
+  albedo: { x: 98.5, y: BASE + 5, z: 16.5, yaw: -0.25 },
+  guardians: [
+    { who: 'cocytus', x: 93, y: BASE + 1, z: 32, yaw: Math.PI / 2 },
+    { who: 'demiurge', x: 93, y: BASE + 1, z: 36, yaw: Math.PI / 2 },
+    { who: 'aura', x: 99, y: BASE + 1, z: 31.5, yaw: -Math.PI / 2 },
+    { who: 'mare', x: 99, y: BASE + 1, z: 33.5, yaw: -Math.PI / 2 },
+    { who: 'shalltear', x: 99, y: BASE + 1, z: 36, yaw: -Math.PI / 2 },
+  ],
+  leaveGate: { x: 96, y: BASE + 1, z: 33 }, // where the Gate out opens after the audience (on the carpet, below the steps)
+};
+
+// ------------------------------------------------------------------------------------------ the land
+// The top of the ground in a column outside the rooms: the cliffs of ice round the snowfield, rock elsewhere.
+function cliff(x, z) {
+  const d = fieldD(x, z);
+  return Math.round(BASE + clamp((d - 1) * 34, 0, 18) + fbm(x / 9, z / 9, 4401, 3) * 6 * smoothstep(0.98, 1.15, d));
+}
+const inBox = (b, x, z, m = 0) => x >= b.x0 - m && x <= b.x1 + m && z >= b.z0 - m && z <= b.z1 + m;
+const fifth = (x) => x < 70;
+export function tombRegion(x, z) {
+  if (fifth(x)) return inBox({ x0: PRISON.x0, z0: PRISON.z0, x1: YARD.x1, z1: YARD.z1 }, x, z, 3) ? 'Nazarick: the Ice Prison (Fifth Floor)' : 'Nazarick: the Glacier (Fifth Floor)';
+  if (z <= THRONE.z1 + 1) return 'Nazarick: the Throne Room (Tenth Floor)';
+  return 'Nazarick: the Hall of Statues (Tenth Floor)';
+}
+
+export class TombGenerator {
+  constructor(flags = {}) {
+    this.flags = flags;
+    this.X = N; this.Z = TOMB.Z; this.region = 'nazarick';
+    this.full = 'the Great Tomb of Nazarick';
+    this.plan = tombPlan();
+  }
+  span() { return []; }
+  chunksOf() { return []; }
+  flagged() { return []; }
+  placeAt() { return null; } // nobody's town: no watch, no crimes; the Tomb has its own ways
+  regionName(x, z) { return tombRegion(x, z); }
+  get margin() { return 4; }
+  exitAt() { return false; } // there is no way out but the one the Tomb gives you
+  get exitLabel() { return ''; }
+  heightAt(x, z) { return fifth(x) ? (fieldD(x, z) < 1 ? BASE : cliff(x, z)) : BASE; }
+  mapImage() { return tombMapImage(); }
+
+  generate(cx, cz) {
+    const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS);
+    const x0 = cx * CS, z0 = cz * CS;
+    const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+      const x = x0 + lx, z = z0 + lz;
+      biome[lz * CS + lx] = fifth(x) ? BIOME.SNOW : BIOME.PLAINS;
+      if (fifth(x)) {
+        // the Glacier: snow over ice over rock, cliffs of ice round it; a frozen pool or two in the snow
+        const d = fieldD(x, z), h = d < 1 ? BASE : cliff(x, z);
+        heights[lz * CS + lx] = h;
+        for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = y < BASE - 4 ? B.STONE : y === h ? (d >= 1 && h > BASE + 3 && hash2(x, z, 51) < 0.35 ? B.ICE : B.SNOW) : y > BASE - 2 ? B.ICE : B.STONE;
+        if (d < 1 && fbm(x / 7, z / 7, 991, 2) > 0.68 && !inBox(YARD, x, z, 2) && !inBox(PRISON, x, z, 2)) data[idx(lx, BASE, lz)] = B.ICE;
+      } else {
+        // the Tenth Floor: solid rock, the rooms cut out of it below
+        heights[lz * CS + lx] = BASE + 20;
+        for (let y = 0; y <= BASE + 20; y++) data[idx(lx, y, lz)] = y > BASE + 18 ? B.DARKSTONE : B.STONE;
+      }
+    }
+    const p = new Painter(chunk);
+    paintFifth(p);
+    paintHall(p);
+    paintThrone(p);
+    computeTop(chunk);
+    return chunk;
+  }
+}
+
+// ------------------------------------------------------------------------------------------ painting
+function paintFifth(p) {
+  // spikes of ice
+  for (const s of SPIKES) {
+    p.box(s.x, BASE + 1, s.z, s.x + s.w - 1, BASE + s.h, s.z + s.w - 1, B.ICE);
+    if (s.w === 2) p.box(s.x, BASE + s.h + 1, s.z, s.x, BASE + s.h + 2, s.z, B.ICE);
+    else p.set(s.x, BASE + s.h + 1, s.z, B.SNOW);
+  }
+  // the yard: trodden snow, posts of ice with crystals that light it, a table of instruments by her stool
+  p.box(YARD.x0, BASE, YARD.z0, YARD.x1, BASE, YARD.z1, B.SNOW);
+  for (const x of [10, 21, 27, 38]) { p.box(x, BASE + 1, 70, x, BASE + 2, 70, B.ICE); p.set(x, BASE + 3, 70, B.LANTERN); }
+  p.set(SPOTS.neuronist.x, BASE + 1, SPOTS.neuronist.z, B.CHAIR);
+  p.set(27, BASE + 1, 68, B.TABLE); p.set(28, BASE + 1, 68, B.TABLE);
+  p.set(29, BASE + 1, 69, B.RACK);
+  // the cells: a block of ice, five rooms in a row, a floor of ice, iron bars across the fronts
+  p.box(PRISON.x0, BASE, PRISON.z0, PRISON.x1, BASE, PRISON.z1, B.ICE);
+  p.box(PRISON.x0, BASE + 1, PRISON.z0, PRISON.x1, CELL_TOP + 1, PRISON.z1, B.ICE);
+  for (const [i, c] of CELLS.entries()) {
+    p.box(c.x0, BASE + 1, c.z0, c.x0 + 3, CELL_TOP, c.z1, 0);
+    p.box(c.x0, BASE + 1, BARS_Z, c.x0 + 3, CELL_TOP, BARS_Z, B.CELL_BARS);
+    p.set(c.x0 + 1, CELL_TOP, PRISON.z0, B.CRYSTAL); // a crystal frozen into the back wall: the only light
+    if (i === 0) { p.set(c.x0, BASE + 1, c.z0, B.BONE); p.set(c.x0 + 1, BASE + 1, c.z0, B.BONE); }
+    if (i === 4) { p.set(c.x0 + 3, BASE + 1, c.z0 + 1, B.BONE); p.set(c.x0 + 2, BASE + 1, c.z0, B.BONE); }
+    if (i === 3) p.set(c.x0 + 3, BASE + 1, c.z0, B.BONE);
+  }
+  p.box(PRISON.x0, CELL_TOP + 2, PRISON.z0, PRISON.x1, CELL_TOP + 2, PRISON.z1, B.SNOW); // snow on the roof
+  // the way up: an arch of black stone and gold at the east end of the trodden path, with a dark gate in it
+  const G = GATE_UP;
+  for (let x = 37; x <= G.x - 2; x++) for (let z = 65; z <= 67; z++) p.set(x, BASE, z, B.SNOW);
+  p.box(G.x - 1, BASE, G.z - 3, G.x + 2, BASE, G.z + 3, B.DARKSTONE);
+  for (const dz of [-3, 3]) { p.box(G.x, BASE + 1, G.z + dz, G.x, BASE + 5, G.z + dz, B.DARKSTONE); p.set(G.x, BASE + 6, G.z + dz, B.GOLD); p.set(G.x, BASE + 1, G.z + dz, B.GOLD); }
+  p.box(G.x, BASE + 6, G.z - 2, G.x, BASE + 6, G.z + 2, B.OBSIDIAN);
+  p.set(G.x, BASE + 7, G.z, B.GOLD);
+  p.box(G.x + 1, BASE + 1, G.z - 3, G.x + 2, BASE + 7, G.z + 3, B.DARKSTONE); // nothing past it but rock
+  for (const dz of [-2, 2]) p.set(G.x - 1, BASE + 1, G.z + dz, B.LANTERN);
+}
+
+function paintHall(p) {
+  const { x0, z0, x1, z1, top } = HALL;
+  p.box(x0 - 1, BASE, z0, x1 + 1, top + 1, z1 + 1, B.MARBLE); // walls, floor and ceiling of marble
+  p.box(x0, BASE + 1, z0, x1, top, z1, 0);
+  p.box(CARPET.x0, BASE, z0, CARPET.x1, BASE, z1 - 2, B.CARPET);
+  for (let z = z0; z <= z1; z++) { p.set(x0 - 1, BASE + 5, z, B.GOLD); p.set(x1 + 1, BASE + 5, z, B.GOLD); p.set(x0, top + 1, z, B.GOLD); p.set(x1, top + 1, z, B.GOLD); }
+  // the alcoves: two blocks long, two deep, a statue in each (or one of the Tomb's undead standing in it)
+  // (its walls go no further in than the hall's own wall: the hall stays clear)
+  for (const z of ALCOVES) for (const [xa, xb, xs, wa, wb] of [[x0 - 3, x0 - 1, x0 - 3, x0 - 4, x0 - 1], [x1 + 1, x1 + 3, x1 + 3, x1 + 1, x1 + 4]]) {
+    p.box(wa, BASE, z - 1, wb, BASE + 6, z + 2, B.MARBLE);
+    p.box(xa, BASE + 1, z, xb, BASE + 5, z + 1, 0);
+    p.box(xa, BASE + 6, z, xb, BASE + 6, z + 1, B.GOLD);
+    const kept = SPOTS.knights.concat(SPOTS.liches).some((s) => Math.floor(s.z) === z);
+    if (!kept) for (const zz of [z, z + 1]) { p.set(xs, BASE + 1, zz, B.STATUE); p.set(xs, BASE + 2, zz, B.STATUE); p.set(xs, BASE + 3, zz, B.STATUE); }
+  }
+  for (let z = z0 + 3; z <= z1; z += 6) p.set(96, top, z, B.LANTERN);
+  // the gate that brings you up from the Fifth Floor stands at the south end, a ring of gold in the floor
+  const g = SPOTS.hallGate;
+  for (const [dx, dz] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) p.set(g.x + dx, BASE, g.z + dz, B.GOLD);
+  p.set(g.x, BASE, g.z, B.OBSIDIAN);
+  // the doors of the Throne Room, taller than a house, gold round them
+  for (let y = BASE + 1; y <= top + 1; y++) { p.set(x0 - 1, y, z0, B.GOLD); p.set(x1 + 1, y, z0, B.GOLD); }
+}
+
+function paintThrone(p) {
+  const T = THRONE;
+  p.box(T.x0 - 1, BASE, T.z0 - 1, T.x1 + 1, T.top + 1, T.z1 + 1, B.MARBLE);
+  p.box(T.x0, BASE + 1, T.z0, T.x1, T.top, T.z1, 0);
+  // the floor: marble, a border of gold inlay, the red carpet from the doors to the throne
+  for (let x = T.x0; x <= T.x1; x++) { p.set(x, BASE, T.z0 + 1, B.GOLD); p.set(x, BASE, T.z1 - 1, B.GOLD); }
+  for (let z = T.z0 + 1; z <= T.z1 - 1; z++) { p.set(T.x0 + 1, BASE, z, B.GOLD); p.set(T.x1 - 1, BASE, z, B.GOLD); }
+  p.box(CARPET.x0, BASE, DAIS.z1 + 1, CARPET.x1, BASE, T.z1 + 1, B.CARPET);
+  // the doorway into the hall, and the doors swung back against the wall either side of it
+  p.box(HALL.x0, BASE + 1, T.z1 + 1, HALL.x1, HALL.top, T.z1 + 1, 0);
+  p.box(CARPET.x0, BASE, T.z1 + 1, CARPET.x1, BASE, T.z1 + 1, B.CARPET);
+  for (const [a, b] of [[HALL.x0 - 6, HALL.x0 - 1], [HALL.x1 + 1, HALL.x1 + 6]]) {
+    p.box(a, BASE + 1, T.z1, b, HALL.top, T.z1, B.DARK_PLANKS);
+    for (const y of [BASE + 2, BASE + 5, HALL.top - 1]) p.box(a, y, T.z1, b, y, T.z1, B.GOLD);
+  }
+  // the dais and its steps, carpeted up the middle
+  p.box(DAIS.x0, BASE + 1, DAIS.z0, DAIS.x1, DAIS.top, DAIS.z1, B.MARBLE);
+  for (const [za, zb, ty] of STEPS) p.box(STAIR.x0, BASE + 1, za, STAIR.x1, ty, zb, B.MARBLE);
+  for (const [za, zb, ty] of STEPS) p.box(CARPET.x0, ty, za, CARPET.x1, ty, zb, B.CARPET);
+  p.box(CARPET.x0, DAIS.top, 15, CARPET.x1, DAIS.top, DAIS.z1, B.CARPET);
+  for (let x = DAIS.x0; x <= DAIS.x1; x++) p.set(x, DAIS.top, DAIS.z1, x >= CARPET.x0 && x <= CARPET.x1 ? B.CARPET : B.GOLD);
+  // the throne: one great crystal, cut into a seat, glowing
+  const A = SPOTS.ainz;
+  p.box(A.x - 1, A.y, A.z - 1, A.x + 1, A.y + 3, A.z - 1, B.CRYSTAL);
+  p.set(A.x, A.y + 4, A.z - 1, B.CRYSTAL);
+  p.set(A.x - 1, A.y, A.z, B.CRYSTAL); p.set(A.x + 1, A.y, A.z, B.CRYSTAL);
+  p.set(A.x, A.y, A.z, B.CRYSTAL); // the seat (whoever sits on it sits a block up)
+  // the guild's banner behind it, purple and gold, the sign of Ainz Ooal Gown on it
+  p.box(A.x - 3, BASE + 7, T.z0, A.x + 3, BASE + 15, T.z0, B.BANNER_AINZ);
+  p.box(A.x - 3, BASE + 16, T.z0, A.x + 3, BASE + 16, T.z0, B.GOLD);
+  for (const [dx, dy] of [[0, 13], [0, 12], [0, 11], [0, 10], [-1, 12], [1, 12], [-2, 11], [2, 11], [-1, 9], [1, 9]]) p.set(A.x + dx, BASE + dy, T.z0, B.GOLD);
+  // the forty banners down the walls: each its member's colours and mark, on a rod of gold
+  for (const b of BANNERS) {
+    const x = b.x;
+    p.set(x, BASE + 14, b.z, B.GOLD);
+    p.box(x, BASE + 6, b.z, x, BASE + 13, b.z, b.cloth);
+    if (b.kind === 0) p.box(x, BASE + 10, b.z, x, BASE + 11, b.z, b.mark);
+    else if (b.kind === 1) p.set(x, BASE + 12, b.z, b.mark);
+    else if (b.kind === 2) { p.set(x, BASE + 9, b.z, b.mark); p.set(x, BASE + 12, b.z, b.mark); }
+    else p.box(x, BASE + 6, b.z, x, BASE + 7, b.z, b.mark);
+  }
+  // the pillars, gilt at foot and head, lanterns on the side toward the carpet
+  for (const q of PILLARS) {
+    p.box(q.x, BASE + 1, q.z, q.x, T.top, q.z, B.MARBLE);
+    p.set(q.x, BASE + 1, q.z, B.GOLD); p.set(q.x, T.top, q.z, B.GOLD); p.set(q.x, T.top - 1, q.z, B.GOLD);
+    p.set(q.x + (q.x < 96 ? 1 : -1), BASE + 5, q.z, B.LANTERN);
+  }
+  // three chandeliers of crystal down the middle, on chains of gold, lanterns hanging from them
+  for (const z of CHANDELIERS) {
+    p.box(96, BASE + 13, z, 96, T.top, z, B.GOLD);
+    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) p.set(96 + dx, BASE + 12, z + dz, B.CRYSTAL);
+    for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { p.set(96 + dx, BASE + 12, z + dz, B.GOLD); p.set(96 + dx, BASE + 11, z + dz, B.LANTERN); }
+  }
+  // lanterns either side of the throne, and down the walls between the banners
+  for (const dx of [-5, 5]) p.set(96 + dx, DAIS.top + 1, 13, B.LANTERN);
+  for (const x of [T.x0, T.x1]) for (let z = 15; z <= 53; z += 6) p.set(x, BASE + 4, z, B.LANTERN); // under the banners, off the wall
+}
+
+// ------------------------------------------------------------------------------------------ the plan
+let PLAN = null;
+export function tombPlan() {
+  if (PLAN) return PLAN;
+  const out = newPlan();
+  out.meta.nazarick = {
+    arrival: { ...SPOTS.summoned }, arrivalYaw: Math.PI,
+    exitNote: 'There is no way out of the Tomb but the one it gives you.',
+    landmarks: [
+      { id: 'prison', name: 'the Ice Prison', short: 'Ice Prison', x: 24, z: 62 },
+      { id: 'glacier', name: 'the Glacier', short: 'The Glacier', x: 34, z: 92 },
+      { id: 'gate_up', name: 'the way up', short: 'The way up', x: GATE_UP.x, z: GATE_UP.z },
+      { id: 'hall', name: 'the Hall of Statues', short: 'Hall of Statues', x: 96, z: 92 },
+      { id: 'throne', name: 'the Throne Room', short: 'Throne Room', x: 96, z: 36 },
+    ],
+  };
+  PLAN = out;
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------ the map picture
+export function tombMapImage() {
+  const img = new Uint8ClampedArray(N * N * 4);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    let c;
+    if (fifth(x)) {
+      const d = fieldD(x, z);
+      if (d >= 1) { const h = cliff(x, z) - BASE; c = [150 - h * 3, 178 - h * 2, 200 - h]; }
+      else c = [232, 238, 244];
+      if (inBox(PRISON, x, z)) c = [120, 160, 190];
+      if (inBox(YARD, x, z)) c = [214, 222, 230];
+      if (SPIKES.some((s) => x >= s.x && x < s.x + s.w && z >= s.z && z < s.z + s.w)) c = [150, 196, 226];
+      if (Math.abs(x - GATE_UP.x) <= 1 && Math.abs(z - GATE_UP.z) <= 3) c = [40, 36, 50];
+    } else {
+      c = [34, 32, 40];
+      if (inBox(HALL, x, z) || inBox(THRONE, x, z) || (x >= HALL.x0 && x <= HALL.x1 && z === THRONE.z1 + 1)) c = [214, 210, 204];
+      if (ALCOVES.some((a) => z >= a && z <= a + 1 && ((x >= HALL.x0 - 3 && x < HALL.x0) || (x > HALL.x1 && x <= HALL.x1 + 3)))) c = [190, 186, 180];
+      if (x >= CARPET.x0 && x <= CARPET.x1 && z >= DAIS.z0 + 4 && z <= HALL.z1 - 2) c = [140, 34, 44];
+      if (inBox(DAIS, x, z) && !(x >= CARPET.x0 && x <= CARPET.x1)) c = [196, 190, 182];
+      if (PILLARS.some((q) => q.x === x && q.z === z)) c = [212, 168, 42];
+      if (BANNERS.some((b) => b.x === x && b.z === z)) c = [120, 60, 150];
+      if (Math.abs(x - 96) <= 1 && z === 13) c = [154, 106, 216];
+    }
+    const i = (z * N + x) * 4;
+    img[i] = c[0]; img[i + 1] = c[1]; img[i + 2] = c[2]; img[i + 3] = 255;
+  }
+  return img;
+}

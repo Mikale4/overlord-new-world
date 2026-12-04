@@ -3,8 +3,9 @@
 //
 //  - 'prison': the Tomb's enemy, taken alive by its watch (rpg/nazarick.js caught). You wake in a cell of the Ice
 //    Prison on the Fifth Floor. Neuronist Painkill sits on her stool outside the bars and asks who sent you: talk,
-//    or say nothing. Days pass. Then the master himself comes down to the bars, and takes the visit out of your head
-//    ([Control Amnesia]): you wake outside Carne Village.
+//    or say nothing. Days pass. Then Lupusregina opens the bars and takes you the same way up as a captive, to be
+//    judged at the foot of the throne; the master takes the visit out of your head there ([Control Amnesia]), and
+//    you wake outside Carne Village.
 //  - 'captive': taken alive by the watch when the master wants to see you. You wake in the same cell, Lupusregina
 //    outside it; she opens the bars and you follow her across the Glacier to the way up, then up the Hall of Statues
 //    to the Throne Room, and walk the carpet to the throne yourself.
@@ -171,7 +172,7 @@ export class TombVisit {
     // the arch on the Fifth Floor: walking into its gate takes you up
     if (this.stage === 'escort' && Math.hypot(P.x - C(SPOTS.gateUp.x), P.z - C(SPOTS.gateUp.z)) < 1.1) return this.up();
     // up the carpet to the foot of the dais: the master speaks
-    if (this.stage === 'hall' && P.x < 112 && P.z <= SPOTS.footOfDais.z + 1) return this.audience();
+    if (this.stage === 'hall' && P.x < 112 && P.z <= SPOTS.footOfDais.z + 1) return this.atThrone();
     // after it, up the steps toward the throne: Albedo
     if (this.stage === 'after' && P.x < 112 && P.z < 26.5) {
       g.placePlayer({ x: 96, y: BASE + 1, z: 31 }, Math.PI);
@@ -191,7 +192,7 @@ export class TombVisit {
       if (this.stage === 'hall') return this.say('Lupusregina Beta', '"Through the doors and up the carpet. Go on! He doesn\'t like waiting. Well, he says he doesn\'t mind. Everyone else minds."');
       return this.say(...LINES.lupus);
     }
-    if (id === 'ainz') return this.stage === 'hall' ? this.audience() : this.say(...LINES.ainz);
+    if (id === 'ainz') return this.stage === 'hall' ? this.atThrone() : this.say(...LINES.ainz);
     if (/^knight/.test(id)) return this.say(...LINES.knight);
     if (/^lich/.test(id)) return this.say(...LINES.lich);
     if (id === 'cocytus5') return this.say(...LINES.cocytus5);
@@ -223,6 +224,11 @@ export class TombVisit {
   }
 
   // ------------------------------------------------------------------ the audience
+  // At the foot of the dais: an audience, or for the Tomb's enemy, judgment.
+  atThrone() { return this.why === 'prison' ? this.judgment() : this.audience(); }
+  throneRoom() {
+    return 'Forty-one banners hang down the walls of the hall, one for each of the Supreme Beings. The Guardians stand either side of the carpet at the foot of the dais: an insect warrior of pale blue ice, a man in an orange suit with a tail of silver plates, two dark-elf children, a girl in a crimson ball gown. None of them is human. All of them are looking at you.\n\nOn the throne of crystal at the top of the steps sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.';
+  }
   audience() {
     if (this.heard) return;
     this.heard = true;
@@ -237,7 +243,7 @@ export class TombVisit {
       this.say('The Throne Room', `${text}\n\nBehind you, on the carpet, the air folds into an oval of perfect darkness: a Gate. It is open for you.`);
     };
     this.say('The Throne Room',
-      `Forty-one banners hang down the walls of the hall, one for each of the Supreme Beings. The Guardians stand either side of the carpet at the foot of the dais: an insect warrior of pale blue ice, a man in an orange suit with a tail of silver plates, two dark-elf children, a girl in a crimson ball gown. None of them is human. All of them are looking at you.\n\nOn the throne of crystal at the top of the steps sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.\n\n"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
+      `${this.throneRoom()}\n\n"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
       [
         { label: '"I want to serve you."', fn: () => done('serve', '"Good." A long pause, as if he is thinking of something else entirely. "Albedo."\n\nThe woman in white smiles without warmth. "You will receive orders through Lupusregina, in Carne Village. Carry them out. Do not fail more than you must. Do not ever lie to us."') },
         { label: '"I want to trade. You need things from this world."', fn: () => done('trade', '"Hm." The skeleton taps one finger on the arm of the throne. "Nazarick does have an interest in the goods and knowledge of this world. Very well. Lupusregina will buy from you in Carne Village. Do not cheat us."\n\nAlbedo\'s smile says that she would very much like you to try.') },
@@ -276,15 +282,30 @@ export class TombVisit {
     }
     for (const c of g.partyChars()) c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * (talked ? 0.5 : 0.2)));
     this.out = { talked, days, lost };
-    // the master comes down to the bars; she gets up off her stool and stands aside for him
+    // she gets up off her stool and stands aside: the master wants to see you himself, upstairs
     const n = this.find('neuronist');
-    if (n) { n.state = 'idle'; n.body.pos.x += 2.2; n.body.pos.z += 0.4; n.yaw = -Math.PI / 2 - 0.4; n.talkable = false; }
-    this.put('ainz', SPOTS.outside, { id: 'ainz_bars', name: 'Ainz Ooal Gown' });
+    if (n) { n.state = 'idle'; n.body.pos.x += 2.2; n.body.pos.z += 0.4; n.yaw = -Math.PI / 2 - 0.4; n.talkable = false; n.tomb = null; }
+    this.put('lupusregina', SPOTS.outside, { talk: 'Speak to Lupusregina Beta', id: 'lupus', name: 'Lupusregina Beta', reach: 4.4 });
     g.player.yaw = 0;
     const said = talked
       ? 'You tell her everything: Father Anselm at the temple in E-Rantel, the people in the Holy City who pay for anything true about the Tomb, where you were taking what you carried. Neuronist Painkill writes it all down in her little notebook, and looks a little disappointed.'
-      : 'You say nothing. Neuronist Painkill claps her rubbery hands in delight.\n\nThe days go by in the cold, and you stop counting them. She never raises her voice. She is very patient, and very thorough, and you still say nothing. At last she sighs and closes her notebook. "Such a stubborn little thing. The master says I may not keep you. He wants to see where you run to."';
-    this.say(talked ? 'Wrung dry' : 'Let go', `${said}\n\nLater, how much later you cannot tell, she gets up off her stool and stands aside, and bows very low. A skeleton in a robe of black and gold is standing outside the bars, red lights burning in its empty eyes. It looks at you for a long moment.\n\n${talked ? '"That is all it knows. It is of no further use to anyone."' : '"Stubborn. Good. Let us see who it runs to."'} A bony hand comes up between the bars.`, [
+      : 'You say nothing. Neuronist Painkill claps her rubbery hands in delight.\n\nThe days go by in the cold, and you stop counting them. She never raises her voice. She is very patient, and very thorough, and you still say nothing. At last she sighs and closes her notebook. "Such a stubborn little thing. The master says I may not keep you."';
+    this.say(talked ? 'Wrung dry' : 'Let go', `${said}\n\nLater, how much later you cannot tell, she gets up off her stool and stands aside. A maid with red braids is outside the bars, swinging a ring of keys she does not need, and the bars swing open at a touch.\n\n"${talked ? 'All done? Good!' : 'Still breathing? Good!'} The master wants to look at you himself. Up you get, and keep up." She grins. "People who come down here don't usually go back up. Lucky you."`, [
+      { label: 'Follow her', fn: () => this.release() },
+    ]);
+  }
+  // ------------------------------------------------------------------ the enemy: judged at the foot of the throne
+  judgment() {
+    if (this.heard) return;
+    this.heard = true;
+    const g = this.g, o = this.out || { talked: false, days: NZ.PRISON_DAYS.silent };
+    g.player.yaw = Math.PI; g.camera.yaw = 0;
+    this.stage = 'judged';
+    const days = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][o.days] || String(o.days);
+    const spoken = o.talked
+      ? `"So this is the spy." The skeleton's voice is quiet, and fills the whole hall. "Neuronist tells me you gave her everything. A priest in E-Rantel. Friends in the Holy City."\n\n"The temple in E-Rantel will be attended to, Ainz-sama," says the man in the orange suit, smiling pleasantly, "and the Theocracy will learn only what we wish it to learn. As for this one, it has nothing left that is of any use to us."\n\n"Shall I kill it?" asks the woman in white, as if asking whether to open a window.\n\n"No." The red lights rest on you a moment longer. "Killing it would be a waste, and it will not trouble us again. But it does not need to remember this place." The skeleton rises from the throne, and lifts one bony hand toward you.`
+      : `"So this is the spy who would not speak." The skeleton's voice is quiet, and fills the whole hall. "${days[0].toUpperCase() + days.slice(1)} days, Neuronist tells me. Not one word."\n\n"Ainz-sama," says the girl in the crimson gown, "if it is of no use to you, may I have it, de arinsu?"\n\n"If I may," says the man in the orange suit, adjusting his spectacles. "A mouse that says nothing will still run home, and it will show us which hole it lives in. Let it run, and watch where it goes. Surely that is what Ainz-sama intended from the start."\n\nThe skeleton is silent for a moment. "...Exactly. Just as I intended. Well seen, Demiurge." It rises from the throne, and lifts one bony hand toward you. "Run, then. You will not remember why."`;
+    this.say('Judged', `${this.throneRoom()}\n\n${spoken}`, [
       { label: '"[Control Amnesia]."', fn: () => g.leaveTomb('carne') },
     ]);
   }
@@ -296,7 +317,7 @@ export class TombVisit {
       g.journal(o.talked ? `You woke in the grass outside Carne Village, ${o.days} days later, remembering nothing after the tomb. In its prison you gave up Father Anselm and his friends in the Holy City. The Tomb counts you its enemy no longer.${gone}`
         : `You woke in the grass outside Carne Village, ${o.days} days later, remembering nothing after the tomb. You told its prison nothing. You are still its enemy, and it is watching where you go: it will not take you alive again.${gone}`, true);
       return this.say(o.talked ? 'Wrung dry' : 'Let go', o.talked
-        ? `You wake in the grass outside Carne Village. ${o.days} days are gone. You remember walking west toward a white tomb, and nothing after that.${gone}\n\n(The Tomb has what it wanted from you: you are no longer its enemy. Father Anselm's friends in the Holy City are another matter.)`
+        ? `You wake in the grass outside Carne Village. ${o.days} days are gone. You remember walking west toward a white tomb, and nothing after that.${gone}\n\n(The Tomb has what it wanted from you: you are no longer its enemy. Father Anselm's friends in the Holy City are another matter. You were judged, not heard: if its watch takes you again, you will be taken up to answer its master for yourself.)`
         : `You wake in the grass outside Carne Village, weak and shaking with a cold that will not leave your bones. ${o.days} days are gone, and you cannot find a single moment of them.${gone}\n\n(You are still the Tomb's enemy, and now it is watching where you go. It took you alive once. If its watch takes you again, it will not.)`);
     }
     if (this.why === 'captive') return this.say('Out', 'The dark lets go of you on the grassland, well away from the tomb\'s walls, with the wind in your face. Behind you there is nothing but grass.');

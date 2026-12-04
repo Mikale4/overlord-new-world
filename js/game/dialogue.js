@@ -394,7 +394,7 @@ function nazOptions(g, n, ent, opts) {
     else if (!NZ.activeOrder(S, 'enemy')) opts.push({ label: 'Is there work against the tomb?', fn: () => nazJobMenu(g, n, ent) });
     else { const q = NZ.activeOrder(S, 'enemy'); opts.push({ label: `About the work: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}.${q.kind === 'scout' ? ` Night hours watched: ${q.progress}/${q.target.n}.` : ''}\n\n"The tomb is ${N.heat >= 60 ? 'hunting you. Leave the region for a while; go abroad if you can.' : N.heat >= 35 ? 'watching you. Be careful.' : 'not looking your way, as far as we can tell.'}"`, opts: [back] }) }); }
   }
-  if (n.id === 'panasolei' && S.flags['erantel.sorcerer'] && !N.stance && !N.summonAt) opts.push({ label: 'I want to offer my services to the Sorcerer King himself.', fn: () => { NZ.scheduleSummons(S, S.t, 1); return { who: n.name, text: '"Pheh... do you." He writes something down without looking at you. "I will pass it on. If His Majesty is interested, you will not need to go looking for him. Believe me."', opts: [back] }; } });
+  if (n.id === 'panasolei' && S.flags['erantel.sorcerer'] && NZ.audienceOwed(S) && !N.summonAt) opts.push({ label: 'I want to offer my services to the Sorcerer King himself.', fn: () => { NZ.scheduleSummons(S, S.t, 1); return { who: n.name, text: '"Pheh... do you." He writes something down without looking at you. "I will pass it on. If His Majesty is interested, you will not need to go looking for him. Believe me."', opts: [back] }; } });
 }
 function nazOrderMenu(g, n, ent) {
   const S = g.S, q = NZ.orderFor(S, S.t, CH.totalLevel(S.player));

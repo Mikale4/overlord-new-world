@@ -373,7 +373,8 @@ export class Scenes {
     if (tier === 0) { this.actor('eight_edge', T, 0, { dist: 4 }); this.actor('imp', T, 1, shade); this.actor('imp', T, 2, shade); }
     if (tier === 1) { this.actor('narberal', T, 0, { dist: 5 }); this.actor('eight_edge', T, 1, { dist: 4 }); this.actor('imp', T, 2, shade); }
     if (tier === 2) { this.actor('shalltear', T, 0, { dist: 4 }); this.actor('vampire_bride', T, 1, { dist: 4 }); this.actor('vampire_bride', T, 2, { dist: 4 }); }
-    const why = enemy ? 'The Tomb does not warn its enemies twice. ' : N.stance ? 'You were told not to come to the Tomb uninvited. ' : 'You were warned. ';
+    const owed = NZ.audienceOwed(S) && !!N.stance; // an informer: let go from its prison, never heard by its master
+    const why = enemy ? 'The Tomb does not warn its enemies twice. ' : owed ? 'The Tomb let you go once, and you came back. ' : N.stance ? 'You were told not to come to the Tomb uninvited. ' : 'You were warned. ';
     const text = [
       `${why}The grass is empty, and then it is not. Your shadow stretches the wrong way across the ground and stands up, and two more stand up with it: demons of living darkness with long white claws. Behind them something unfolds out of the dark, all legs and blades, eight of them, and their edges catch the light.\n\nNothing speaks. They have been told what to do with you.`,
       `${why}A maid in black and white is standing on the tomb's wall with her arms folded, black hair tied back, looking down at you the way you would look at a beetle on a dinner plate.\n\n"This lower lifeform again," says Narberal Gamma of the Pleiades. "The master was too kind to you." Lightning crawls over her fingers. Around you, the shadows stand up.`,
@@ -381,7 +382,8 @@ export class Scenes {
     ][tier];
     const units = () => W.units.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl }));
     const alive = NZ.takenAlive(S);
-    const note = !enemy ? '(They would rather see you go than chase you: fleeing the fight is easier than usual.)'
+    const note = owed ? '(They would rather see you go than chase you: fleeing the fight is easier than usual. If they take you, it will be up to the Throne Room: its master has judged you, but never heard what you want from the Tomb.)'
+      : !enemy ? '(They would rather see you go than chase you: fleeing the fight is easier than usual.)'
       : alive ? '(You are the Tomb\'s enemy: you agreed to work against it for Father Anselm. If they take you, it will be down to its prison, to find out who sent you.)'
       : '(They took you alive once, and let you go. They will not do it twice.)';
     this.say(W.title, `${text}\n\n${note}`, [

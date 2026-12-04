@@ -24,14 +24,19 @@ export const rankName = (S) => RANKS[naz(S).rank].name;
 export const friendly = (S) => ['servant', 'trader'].includes(naz(S).stance);
 
 // ------------------------------------------------------------------ getting noticed
+// Does the master still have to see you himself? Yes if the Tomb has no view of you yet, and yes if all it knows of
+// you is what Neuronist Painkill got out of you in its prison: an informer has been judged, but has never stood
+// before the throne and said what they want from the Tomb. Anyone who has had their audience (N.met), or who had
+// a stance of their own before they turned against the Tomb, has.
+export const audienceOwed = (S) => { const N = naz(S); return !N.stance || (N.stance === 'neutral' && !!N.informer && !N.met); };
 // The summons comes some time after the Tomb decides you are worth a look.
 export function scheduleSummons(S, now, days) {
   const N = naz(S);
-  if (N.stance || N.summonAt) return false;
+  if (!audienceOwed(S) || N.summonAt) return false;
   N.summonAt = now + days * DAY;
   return true;
 }
-export const summonsDue = (S, now) => { const N = naz(S); return !N.stance && N.summonAt > 0 && now >= N.summonAt; };
+export const summonsDue = (S, now) => { const N = naz(S); return audienceOwed(S) && N.summonAt > 0 && now >= N.summonAt; };
 
 export const AUDIENCE = {
   serve: { stance: 'servant', rep: 10, favor: 10 },
@@ -42,7 +47,7 @@ export const AUDIENCE = {
 export function answerAudience(S, choice) {
   const A = AUDIENCE[choice], N = naz(S);
   if (!A) return false;
-  N.stance = A.stance; N.summonAt = 0;
+  N.stance = A.stance; N.summonAt = 0; N.met = S.t || 1;
   N.favor += A.favor || 0; N.heat += A.heat || 0;
   S.factions.nazarick = clamp((S.factions.nazarick || 0) + A.rep, -100, 100);
   rankUp(S);
@@ -189,6 +194,7 @@ export function canResist(S) {
 export function joinResistance(S) {
   const N = naz(S), was = N.stance;
   N.stance = 'enemy';
+  if (was) N.met ||= S.t || 1; // it had a view of you already: you have stood before it, one way or another
   if (was === 'servant') { N.heat = Math.max(N.heat, 40 + 10 * N.rank); S.factions.nazarick = -60; return 'betrayed'; }
   if (was === 'trader') { N.heat = Math.max(N.heat, 15); S.factions.nazarick = clamp((S.factions.nazarick || 0) - 30, -100, 100); return 'turned'; }
   S.factions.nazarick = clamp((S.factions.nazarick || 0) - 15, -100, 100);
@@ -265,11 +271,12 @@ export function watchEscaped(S, now) { naz(S).watchAt = now; }
 // It took you. Anyone who is not its enemy is brought before the master: the first time for an audience; after that,
 // having seen him once and refused him, they wake up somewhere far away with the visit gone from their memory. Its
 // enemies go down to the Ice Prison on the Fifth Floor, to be asked who sent them. Once: the second time, it kills them.
+// Anyone the master has not yet heard out (audienceOwed, informers included) is taken up to the Throne Room.
 export function caught(S, now) {
   const N = naz(S);
   N.caught = (N.caught || 0) + 1; N.watchAt = now;
   if (N.stance === 'enemy') { if (N.jailed) return 'death'; N.jailed = now; return 'prison'; }
-  if (!N.stance) { N.summonAt = 0; return 'audience'; }
+  if (audienceOwed(S)) { N.summonAt = 0; return 'audience'; } // up to the throne, to answer him yourself
   return 'amnesia';
 }
 // Would the Tomb take you alive if its watch caught you now?

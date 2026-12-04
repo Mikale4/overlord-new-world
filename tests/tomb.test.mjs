@@ -293,8 +293,21 @@ test('the Tomb\'s enemy, caught the first time: down to the Ice Prison, not kill
   const t0 = S.t;
   pick(g, /Say nothing/);
   assert.equal(g.shown.title, 'Let go');
-  assert.ok(g.tomb.find('ainz_bars'), 'the master comes down to the bars himself');
   assert.ok(S.t >= t0 + NZ.PRISON_DAYS.silent * DAY - 60, 'days in the cold');
+  // then up through the Tomb on foot, to be judged at the foot of the throne
+  assert.ok(g.tomb.find('lupus'), 'Lupusregina comes for you');
+  pick(g, /Follow her/);
+  for (const b of SPOTS.bars) assert.equal(g.world.getBlock(b.x, b.y, b.z), 0, 'the bars swing open');
+  assert.ok(walkable(g.world, SPOTS.cell, SPOTS.gateUp), 'out of the cell and across the Glacier, on foot');
+  walkTo(g, SPOTS.gateUp);
+  assert.equal(g.shown.title, 'Up out of the dark');
+  pick(g, /Continue/);
+  assert.ok(walkable(g.world, SPOTS.hallIn, SPOTS.footOfDais), 'up the hall and the carpet, on foot');
+  walkTo(g, SPOTS.footOfDais);
+  assert.equal(g.shown.title, 'Judged');
+  assert.match(g.shown.text, /Six days/);
+  assert.match(g.shown.text, /would not speak/);
+  assert.equal(N.stance, 'enemy', 'judged, not heard: no audience, no choice');
   pick(g, /Control Amnesia/);
   assert.ok(!g.tomb && !g.city, 'and wakes you outside');
   assert.equal(g.shown.title, 'Let go');
@@ -330,6 +343,12 @@ test('in the Ice Prison, talking ends your war with the Tomb, and Father Anselm 
   const t0 = S.t;
   pick(g, /Tell her who sent you/);
   assert.equal(g.shown.title, 'Wrung dry');
+  pick(g, /Follow her/);
+  walkTo(g, SPOTS.gateUp);
+  pick(g, /Continue/);
+  walkTo(g, SPOTS.footOfDais);
+  assert.equal(g.shown.title, 'Judged');
+  assert.match(g.shown.text, /gave her everything/);
   pick(g, /Control Amnesia/);
   assert.equal(g.shown.title, 'Wrung dry');
   assert.ok(S.t >= t0 + NZ.PRISON_DAYS.talked * DAY - 60);
@@ -338,13 +357,37 @@ test('in the Ice Prison, talking ends your war with the Tomb, and Father Anselm 
   assert.ok(!S.quests.some((x) => x.naz === 'enemy'), 'and its errands with it');
   assert.equal(CH.invCount(S.inv, 'sealed_report'), 0);
   assert.ok(!S.dead);
-  // caught by the watch again now: no longer an enemy, so it is the memory taken, not death
+  // caught by the watch again now: no longer an enemy, and never heard by its master, so up to the Throne Room
   S.t += 3 * HOUR; g.placePlayer({ x: T.x + 20, z: T.z }, 0);
   pick(g, /Continue/);
+  assert.ok(NZ.audienceOwed(S), 'an informer is still owed an audience');
   g.scenes.nazarickApproach(20);
+  assert.match(g.shown.text, /up to the Throne Room/, 'the watch says where it will take you');
   pick(g, /Give yourself up/);
-  assert.equal(g.shown.title, 'Three days gone');
   assert.ok(!S.dead);
+  assert.equal(g.shown.title, 'Taken');
+  assert.ok(g.tomb?.why === 'captive', 'in the cell again, but to be taken up to the throne');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('lupus'));
+  pick(g, /Follow her/);
+  walkTo(g, SPOTS.gateUp);
+  pick(g, /Continue/);
+  walkTo(g, SPOTS.footOfDais);
+  assert.equal(g.shown.title, 'The Throne Room');
+  pick(g, /trade/);
+  assert.equal(N.stance, 'trader', 'and this time you answer him yourself');
+  assert.ok(!NZ.audienceOwed(S));
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.gate);
+  assert.ok(!g.tomb && !g.city);
+  // a second informer, who beats the watch instead: sent for
+  const h = makeGame(), HN = NZ.naz(h.S);
+  HN.stance = 'neutral'; HN.informer = h.S.t - DAY;
+  assert.equal(NZ.watchBeaten(h.S, h.S.t).summoned, true, 'beating the watch as an informer gets you sent for');
+  // and anyone who has had their audience is not owed another
+  HN.met = h.S.t; HN.summonAt = 0;
+  assert.equal(NZ.scheduleSummons(h.S, h.S.t, 1), false);
+  assert.equal(NZ.caught(h.S, h.S.t), 'amnesia');
 });
 
 test('Lupusregina: going for her is a fight with her, in her own body, and beating her gets you noticed', () => {

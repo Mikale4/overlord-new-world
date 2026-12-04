@@ -526,27 +526,32 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
   What happens next:
   - **Beat it,** and the Tomb's standing with you falls and its attention rises. The first time (unless you are its
-    enemy) a voice in your head says you will be sent for, and the audience follows two days later.
+    enemy, or have already had your audience) a voice in your head says you will be sent for, and the audience
+    follows two days later.
   - **Flee the fight,** and it is easier than usual, because they would rather see you go than chase you. You end
     up outside its reach, and it leaves you alone for two hours.
   - **Lose or give yourself up,** and you are not killed. You wake on the floor of a cell in the Ice Prison with
     Lupusregina sitting outside the bars. Go up to the bars and speak to her, and she opens them and leads you
     across the Glacier to the arch, and up to the Throne Room for the audience. Afterwards the Gate puts you out on
-    the grassland, away from the Tomb's walls. If you have already had your audience and refused him, he has the
-    visit taken out of your head instead: you wake outside Carne Village three days later, remembering nothing,
-    so there is nothing to walk through.
+    the grassland, away from the Tomb's walls. This includes former enemies who talked in the Ice Prison (below):
+    they were judged there, never heard, so the watch says it will take them up to the Throne Room, and it does.
+    If you have already had your audience and refused him, he has the visit taken out of your head instead: you
+    wake outside Carne Village three days later, remembering nothing, so there is nothing to walk through.
   - **The Tomb's enemies** (you become one by agreeing to work against it for Father Anselm, by defying Ainz to his
     face, or by walking out of his service) get no audience and no easy escape: fleeing is no easier than usual.
     The watch says so when it comes. The first time it takes one of them, by beating them or because they give
     themselves up, it carries them down to a cell in the Ice Prison on the Fifth Floor. Neuronist Painkill sits on
     her chair outside the bars; go up to them and she asks who sent you. Tell her (Father Anselm, and the Holy
-    City), and the Tomb has what it wanted: you are no longer its enemy,
+    City), and the Tomb has what it wanted: you are no longer its enemy (this is the only way to stop being one),
     the resistance's errands you were on are over, and Father Anselm never deals with you again. Say nothing, and
     you stay its enemy, watched more closely than before. Either way, whatever you carried for the Holy City (the
     sealed report) stays in the Tomb and that errand fails, days pass (two, or six for silence, and you come out
-    badly hurt). Then she stands aside, Ainz comes down to the bars himself, and you wake outside Carne Village
-    with the visit taken out of your head. You never leave the cell this way. It takes an enemy alive
-    once: the second time, losing to the watch or laying down your weapons is death, and the watch tells you so.
+    badly hurt). Then she stands aside and Lupusregina opens the bars: you walk the same way up as any captive,
+    across the Glacier, through the arch and up the Hall of Statues, to be judged at the foot of the throne. You
+    get no say there. Ainz, Albedo and the Guardians talk over what to do with you (what they say depends on
+    whether you talked), and he takes the visit out of your head; you wake outside Carne Village. It takes an
+    enemy alive once: the second time, losing to the watch or laying down your weapons is death, and the watch
+    tells you so.
 - **Serving:** Lupusregina in Carne gives orders (watch a town, bring goods, deliver sealed letters, and later remove
   people who saw too much). Favour raises your rank from Curiosity to Honoured Servant, each with a perk (a shadow
   demon that guards you in battle, the Tomb's stock, a ring from the Sorcerer King). Three failed orders and you are

@@ -417,6 +417,7 @@ export class Game {
     // Periodic checks
     this.checkT = (this.checkT || 0) - dt;
     if (this.checkT <= 0 && this.mode === 'explore') { this.checkT = 1; this.periodic(); }
+    if (this.tomb && this.mode === 'explore') this.tomb.check(); // inside the Tomb, where you walk matters at once
     this.ui.updatePrompt?.(this.mode === 'explore' ? this.promptText() : null);
   }
   footsteps(dt, spd, jumped, wasGround, fall) {

@@ -20,6 +20,7 @@ import * as RV from '../rpg/rivals.js';
 import { hoursAt } from '../ui/minimap.js';
 import * as PER from '../data/personality.js';
 import * as EST from '../rpg/estate.js';
+import * as TL from '../rpg/tailor.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -185,6 +186,18 @@ function npcMenu(g, n, ent, calmed) {
       return null;
     } });
   }
+  // Tailors (rpg/tailor.js): clothes made to measure from what you bring, and a fitting for you and your people
+  if (TL.isTailor(n.id)) {
+    if (attitude(n) === 'hateful') opts.push({ label: 'Clothes made to measure (they refuse to deal with you)', off: true, fn: () => null });
+    else opts.push({ label: 'I\'d like some clothes made, or a fitting.', fn: () => {
+      if (!g.tailorOpen(n)) {
+        const hrs = n.stall != null ? 'from seven in the morning to half past six in the evening' : hoursAt(n, n.home, g.S.flags);
+        return { who: n.name, text: `"Not now. The needles are put away."${hrs ? `\n\n${n.sex === 'f' ? 'She' : 'He'} sews ${hrs}.` : ''}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+      }
+      g.ui.openWardrobe(n);
+      return null;
+    } });
+  }
   // The stablemaster: horses (rpg/horses.js) and the coach (rpg/coach.js)
   if (n.role === 'stablemaster') {
     const h = S.horse;
@@ -227,7 +240,7 @@ function npcMenu(g, n, ent, calmed) {
   // Recruitment
   if ((n.recruit || n.guildNPC) && !n.inParty) opts.push(recruitOpt(g, n, ent));
   // Gift
-  if (S.inv.some((s) => ['food', 'consumable', 'material'].includes(ITEMS[s.id]?.type) || ITEMS[s.id]?.use?.food)) opts.push({ label: 'Offer a gift', fn: () => giftMenu(g, n, ent) });
+  if (S.inv.some((s) => ['food', 'consumable', 'material'].includes(ITEMS[s.id]?.type) || ITEMS[s.id]?.use?.food || TL.isClothing(s.id))) opts.push({ label: 'Offer a gift', fn: () => giftMenu(g, n, ent) });
   // Courtship, love and marriage
   opts.push(...romanceOpts(g, n, ent, 'npc'));
   // Persuade / intimidate for a discount on future trades
@@ -529,17 +542,20 @@ function recruitOpt(g, n, ent) {
 
 function giftMenu(g, n, ent) {
   const S = g.S;
-  const items = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && it.value > 0; }).slice(0, 10);
+  // clothes first: given to someone, they are worn (Game.giftClothes)
+  const items = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && it.value > 0; })
+    .sort((a, b) => TL.isClothing(b.id) - TL.isClothing(a.id)).slice(0, 12);
   return {
     who: n.name, text: 'What will you give?',
     opts: [
       ...items.map((s) => ({ label: `${ITEMS[s.id].name} (${fmtCoins(ITEMS[s.id].value)})`, fn: () => {
-        CH.invRemove(S.inv, s.id, 1);
+        const worn = TL.isClothing(s.id) ? g.giftClothes(n, s.id) : (CH.invRemove(S.inv, s.id, 1), null);
         const v = ITEMS[s.id].value;
         const gain = Math.min(15, Math.round(2 + Math.sqrt(v) / 2) - (n.gifts || 0));
         n.gifts = (n.gifts || 0) + 1;
         remember(n, dayOf(S.t), `Gave me ${ITEMS[s.id].name}`, { aff: Math.max(1, gain), trust: 2 });
-        return { who: n.name, text: gain > 6 ? '"For me? Thank you, really!"' : '"Oh. Thanks."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+        const said = gain > 6 ? '"For me? Thank you, really!"' : '"Oh. Thanks."';
+        return { who: n.name, text: worn ? `${said} ${n.sex === 'f' ? 'She' : 'He'} puts it on there and then.` : said, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
       } })),
       { label: 'Never mind', fn: () => npcMenu(g, n, ent) },
     ],

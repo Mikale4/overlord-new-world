@@ -2,6 +2,7 @@
 // a daily routine, a faction, and a memory of how the player has treated them.
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { PLACES } from '../world/geo.js';
+import { applyTailors } from '../rpg/tailor.js';
 
 const FIRST_M = ['Hans', 'Otto', 'Jorg', 'Bruno', 'Konrad', 'Ernst', 'Gustav', 'Erich', 'Dietrich', 'Tomas', 'Lukas', 'Matthias', 'Rolf', 'Karl', 'Willem', 'Anton', 'Berthold', 'Falk', 'Gerd', 'Heinz', 'Ivo', 'Jost', 'Kaspar', 'Lorenz', 'Moritz', 'Nils', 'Oskar', 'Pieter', 'Ruprecht', 'Sepp', 'Ulf', 'Veit', 'Walther', 'Aldo', 'Brann', 'Cedric', 'Dorn', 'Egon'];
 const FIRST_F = ['Greta', 'Mila', 'Klara', 'Anna', 'Lena', 'Ilse', 'Marta', 'Hilde', 'Rosa', 'Sofie', 'Agnes', 'Berta', 'Frieda', 'Elsa', 'Ida', 'Johanna', 'Liesel', 'Margit', 'Nora', 'Odile', 'Paula', 'Resi', 'Selma', 'Thea', 'Ursel', 'Vera', 'Wilma', 'Adela', 'Britt', 'Cilla', 'Dora', 'Edda', 'Fenna'];
@@ -197,6 +198,7 @@ export function buildRoster(plan, seed = 4127) {
   // Travellers at the waystation and lizardmen
   for (let i = 0; i < 2; i++) add({ id: `way_trav_${i}`, name: nameFor(rng, i ? 'f' : 'm'), sex: i ? 'f' : 'm', role: 'traveler', place: 'waystation', home: 'way_inn', work: 'way_inn:spot' });
   for (let i = 0; i < 8; i++) add({ id: `lizard_${i}`, name: ['Kesh', 'Ruuss', 'Thalla', 'Zek', 'Ossa', 'Grith', 'Ylsa', 'Morr'][i], sex: i % 3 ? 'm' : 'f', race: 'lizardman', role: 'lizardman', place: 'greenclaw', hut: i, look: { armor: 'hide', weapon: rng.pick(['spear', 'club']) } });
+  applyTailors(npcs); // the clothier in the market square tailors too (rpg/tailor.js)
   return npcs;
 }
 

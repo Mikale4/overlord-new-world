@@ -89,6 +89,7 @@ const ARMOR = {
   cloth: { body: 0x6a5a48, trim: 0x4a3a28 }, robe: { body: 0x3a3a6a, trim: 0xc0a040 }, leather: { body: 0x6a4428, trim: 0x3a2818 },
   hide: { body: 0x7a6040, trim: 0x4a3a20 }, chain: { body: 0x8a8e94, trim: 0x5a5e64 }, plate: { body: 0xb8bcc4, trim: 0x6a6e78 },
   darkplate: { body: 0x24222a, trim: 0x8a1a1a }, gi: { body: 0xd8d0c0, trim: 0x2a2a2a }, priest: { body: 0xe0dcd0, trim: 0xc0a040 },
+  fine: { body: 0x2a3a7a, trim: 0xc0a040 },
 };
 const WEAPON_COL = { iron: 0x9aa0a8, steel: 0xc0c6cc, mithril: 0xa8e0f0, orichalcum: 0xe0b070, adamantite: 0x50607a, wood: 0x7a5530, dark: 0x2a2030, gold: 0xd4a82a, bone: 0xddd6c3, flame: 0xff8a2a };
 

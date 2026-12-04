@@ -32,6 +32,7 @@ const ARMOR = {
   cloth: { body: 0x6a5a48, trim: 0x4a3a28 }, robe: { body: 0x3a3a6a, trim: 0xc0a040 }, leather: { body: 0x6a4428, trim: 0x3a2818 },
   hide: { body: 0x7a6040, trim: 0x4a3a20 }, chain: { body: 0x8a8e94, trim: 0x5a5e64 }, plate: { body: 0xb8bcc4, trim: 0x6a6e78 },
   darkplate: { body: 0x24222a, trim: 0x8a1a1a }, gi: { body: 0xe4dccc, trim: 0x2a2a2a }, priest: { body: 0xe0dcd0, trim: 0xc0a040 },
+  fine: { body: 0x2a3a7a, trim: 0xc0a040 }, // silk finery: Imperial blue silk with gold
 };
 
 // the four hair styles offered at character creation (by sex)
@@ -76,6 +77,12 @@ function describe(sp, R) {
   if (armor === 'chain') { L.mail = true; L.shirt = col; L.legs = sp.pants ?? 0x4a4a52; L.boots = LEATHER_D; if (sp.cape) L.tabard = sp.cape; }
   if (armor === 'plate' || armor === 'darkplate') { L.mail = true; L.shirt = col; L.legs = col; L.boots = shade(col, 0.8); L.gloves = shade(col, 0.85); }
   if (armor === 'gi') { L.shirt = col; L.legs = col; L.belt = 0x1a1a1a; L.shoes = 0x3a2a1e; }
+  // silk finery: a gown to the floor over a linen chemise, or a buttoned doublet over a linen shirt; gold at the edges
+  if (armor === 'fine') {
+    if (fem && !L.kid) { L.dress = col; L.long = true; L.shirt = 0xf4efe2; L.trim = BRASS; L.legs = 0xe8dcc8; }
+    else { L.vest = col; L.shirt = 0xf4efe2; L.sleeve = col; L.legs = sp.pants ?? 0x2a2a2e; L.boots = LEATHER_D; }
+    L.band = BRASS;
+  }
   if (sp.apron) { L.apron = sp.bulky || armor === 'cloth' && !fem ? LEATHER : 0xf0ece2; L.rolled = true; }
   // the maid's uniform: a black dress, a white apron and a headdress
   if (sp.helm === 'maid') { L.dress = sp.armorCol ?? 0x1a1a22; L.shirt = 0xf4f2ee; L.apron = 0xf4f2ee; L.fem = true; L.long = false; L.sleeve = undefined; L.band = undefined; L.trim = 0xf4f2ee; }

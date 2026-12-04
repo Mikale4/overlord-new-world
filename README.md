@@ -301,6 +301,30 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   You can also melt at a forge and rework at an anvil yourself, with no fee. You get back less metal until your
   smithing is good, each metal needs a skill level (steel 10, mithril 30, orichalcum 45, adamantite 60), and you
   must have every ingot. The prices are set so neither melting nor reworking turns a profit when you resell.
+- **Tailors.** The clothier's stall in E-Rantel's market square (Wilma Lind), the silk merchant's stall on Arwintar's
+  plaza and the cloth-and-silk stall on Re-Estize's plaza sell clothes and also tailor, in market hours (07:00–18:30).
+  "I'd like some clothes made, or a fitting" opens their wardrobe:
+  - **A fitting** for whoever is there: you, anyone in your party, or one of your own people (followers you made,
+    guild members) standing with you. Wolves, golems and other bodies with nothing to wear are left out. Choose what
+    they wear from the clothing in your pack (clothes, robes, a gi, a cloak, a hat or hood, gloves, footwear).
+    Armour stays with Equipment. Then choose the colours that show on them: shirt (a dress, on a woman with nothing
+    over it), trousers, cloak, and the dye of a robe, vestments, a gi or silk. A shirt under a robe or trousers
+    under a gown is not offered, because nobody would see it. A figure you can turn shows the result before you pay.
+    Putting clothes on is free and takes no time. New colours cost 2–12c each and take an hour. Colours belong to
+    the person, not the garment: whatever they wear next is shown in their colours, and armour keeps its own.
+  - **Made to measure** while you wait, from what you carry: Traveller's Clothes, a Monk's Gi, an Apprentice Robe,
+    a Wool Cloak, a Hood & Mask (cloth); a Leather Cap, Gloves and Boots (leather); and three garments only a tailor
+    makes. The **Spider-silk Shirt** (8 spider silk) has defence 3, still counts as cloth for Unarmoured Discipline
+    and needs level 3. The **Silk-lined Cloak** (a bolt of Imperial silk and 2 cloth) gives defence 1 and evasion +2.
+    **Silk Finery** (2 bolts and 1 cloth) gives defence 1 and Charisma +2, which counts towards prices, persuasion
+    and presence. It is a buttoned doublet over a linen shirt, or a gown to the floor. Materials and labour come to
+    a little less than a shop's price. Leather work uses your leather first, then wolf pelts and boar hides, which
+    the tailor has tanned at 2c a pelt (two leather each; any leather left over is yours). A garment made for
+    someone who is there is put on them. One made for your pack is yours to give, or to put on one of your people
+    at home through Equipment.
+  - **Clothes as gifts.** "Offer a gift" lists clothes first. Your own people put the garment on. Anyone else is
+    seen in it from then on: a robe, a gi, silk finery, a cloak or a hood changes their figure. Guards and knights
+    keep their uniform, and the famous keep their own look.
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
@@ -843,6 +867,10 @@ These are honestly missing or only partial. None of them has a button pretending
   people walking about; only your guild's members live there in person. Raids are lines in the journal, not fights
   on your land. A spouse still lives only in a house in town.
 - **No children after marriage.**
+- **A tailor changes clothes, not bodies.** Your own hair, skin and face are set when you create your character and
+  never change after that; only the people you make can be rewritten (Your people). Colours belong to the person, not
+  the garment, so two robes in your pack are not two different colours. A townsperson you give clothes to has no
+  equipment of their own: the gift changes how they look, not how they fight.
 - **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
   follow the story and you, but you cannot argue, ask follow-up questions or change their minds by talking; the
   canon characters have one story-aware greeting each, and their own scenes. Ordinary people have no names of
@@ -867,8 +895,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
-                         melting and reworking gear (smithing.js), horses (horses.js), the coach (coach.js),
-                         your land's rules (estate.js)
+                         melting and reworking gear (smithing.js), tailors (tailor.js), horses (horses.js),
+                         the coach (coach.js), your land's rules (estate.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),

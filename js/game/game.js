@@ -44,6 +44,7 @@ import { buildCityRoster } from '../sim/cityfolk.js';
 import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
+import * as TL from '../rpg/tailor.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
@@ -329,6 +330,7 @@ export class Game {
     const fresh = buildRoster(this.city ? buildPlan() : this.world.plan);
     for (const [id, n] of Object.entries(fresh)) if ((n.canon || n.late) && !S.npcs[id]) S.npcs[id] = n;
     RV.ensureRivals(S); // the rival teams, in a save from before they existed
+    TL.applyTailors(S.npcs); // the tailors, in a save from before they tailored
     if (S.flags['nazarick.audience'] != null && !S.naz) NZ.scheduleSummons(S, S.t, 1); // granted before the Tomb could summon anyone
     this.S = S;
     this.riding = false; this.lastRide = null;
@@ -2172,6 +2174,7 @@ export class Game {
     this.intKey = null;
     this.r.clearChunks();
     for (const [id, n] of Object.entries(buildCityRoster(this.world.plan, region))) if (!S.npcs[id]) S.npcs[id] = n;
+    TL.applyTailors(S.npcs);
     this.cityShelter();
     const M = this.world.plan.meta[region], p = this.player.body.pos;
     if (at) { p.x = at.x; p.y = at.y; p.z = at.z; this.player.yaw = at.yaw || 0; }
@@ -2883,6 +2886,120 @@ export class Game {
     if (this.city) return false;
     const here = this.buildingAt(this.player.body.pos.x, this.player.body.pos.z);
     return !!here && (here === S.house || here === S.guild?.base);
+  }
+
+  // ------------------------------------------------------------------ tailors (rpg/tailor.js)
+  // Is this tailor at work? A shop's keeper while up and about there; a stall's keeper in market hours.
+  tailorOpen(n) {
+    if (n.stall != null) { const h = hourOf(this.S.t); return h >= 7 && h <= 18.5; }
+    return this.servingAt(n, n.home);
+  }
+  // Who can be fitted here: you, your party, and your own people (followers you made, guild members) standing with
+  // you. Only people: a golem or a wolf has nothing to wear.
+  tailorFolk() {
+    const S = this.S, P = this.player.body.pos, out = [S.player];
+    const person = (c) => c && !c.form && !c.monster && !c.beast;
+    for (const id of S.party) { const c = S.companions[id]; if (person(c) && !c.waitAt && !c.caravan) out.push(c); }
+    for (const [id, e] of this.entities.npc) {
+      const c = S.companions[id];
+      if (!person(c) || out.includes(c) || !(S.made?.[id] || S.guild?.members?.includes(id))) continue;
+      if (Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z) < 8) out.push(c);
+    }
+    return out;
+  }
+  idOfChar(c) { return c === this.S.player ? 'player' : Object.keys(this.S.companions).find((k) => this.S.companions[k] === c) || null; }
+  // Someone's clothes changed: their figure follows, and so does the figure of one of your people at home.
+  redressed(c) {
+    const S = this.S;
+    if (c === S.player) { this.refreshPlayerModel(); return; }
+    const id = this.idOfChar(c), n = id && S.npcs[id];
+    if (n) {
+      const L = lookForChar(c);
+      n.look = { ...c.look, seed: id, armor: L.armor, armorCol: L.armorCol, helm: L.helm !== 'none' ? L.helm : undefined, cape: L.cape || undefined };
+    }
+    this.entities.rebuildModels?.();
+  }
+  // Have a tailor make a garment from what you carry. pid: one of TL.PATTERNS; forId: who it is for ('player', a
+  // companion's id), who must be here to be measured, or null for your pack. It is put on them if they can wear it.
+  // Returns an error string, or { note }.
+  tailorMake(n, pid, forId = null) {
+    const S = this.S;
+    if (!TL.isTailor(n?.id)) return 'They do not tailor.';
+    if (!this.tailorOpen(n)) return `${n.name} is not at work now.`;
+    const q = TL.makeQuote(pid, (id) => CH.invCount(S.inv, id), this.priceMods(n));
+    if (!q) return 'They do not make that.';
+    if (!q.ok) return `You need ${Object.entries(q.short).map(([m, k]) => `${k} more ${ITEMS[m].name}`).join(' and ')}.`;
+    if (S.coin < q.fee) return 'Not enough money.';
+    const who = forId === 'player' ? S.player : forId ? S.companions[forId] : null;
+    if (forId && (!who || !this.tailorFolk().includes(who))) return 'They need to be here to be measured.';
+    for (const [m, k] of Object.entries(q.use)) CH.invRemove(S.inv, m, k);
+    for (const [m, k] of Object.entries(q.spare)) CH.invAdd(S.inv, m, k);
+    S.coin -= q.fee;
+    this.advanceTime(q.hours * HOUR);
+    CH.invAdd(S.inv, pid, 1);
+    const you = who === S.player;
+    let note = '';
+    if (who) {
+      const err = CH.equipItem(who, S.inv, pid);
+      note = err ? ` ${you ? 'You' : who.name} can't wear it yet (${err.toLowerCase()}), so it went into your pack.` : ` ${you ? 'You put' : `${who.name} puts`} it on.`;
+      if (!err) this.redressed(who);
+    }
+    const used = Object.entries(q.use).map(([m, k]) => `${k} ${ITEMS[m].name}`).join(', ');
+    this.journal(`${n.name} made ${ITEMS[pid].name}${who ? ` for ${you ? 'you' : who.name}` : ''} from ${used} (${fmtCoins(q.fee)}, ${q.hours} hour${q.hours > 1 ? 's' : ''}).${note}`);
+    return { note, q };
+  }
+  // A fitting: change what someone here wears (clothing from your pack) and the colours of their clothes.
+  // want = { shirt, pants, cape, dye, wear: { slot: itemId | null } }. Putting clothes on and taking them off is free;
+  // new colours cost the fitting's fee and an hour. Returns an error string, or { fee, changed }.
+  tailorRedress(n, whoId, want = {}) {
+    const S = this.S, who = whoId === 'player' ? S.player : S.companions[whoId];
+    if (!TL.isTailor(n?.id)) return 'They do not tailor.';
+    if (!this.tailorOpen(n)) return `${n.name} is not at work now.`;
+    if (!who || !this.tailorFolk().includes(who)) return 'They need to be here for a fitting.';
+    // what they will wear, checked before anything changes (the colours on offer depend on it)
+    const equip = { ...who.equip }, swaps = [];
+    for (const [slot, id] of Object.entries(want.wear || {})) {
+      if (!TL.WEAR_SLOTS.includes(slot) || (equip[slot] || null) === (id || null)) continue;
+      if (id) {
+        if (!TL.isClothing(id) || CH.slotFor(ITEMS[id], who) !== slot) return `${ITEMS[id]?.name || id} is not worn there.`;
+        if (CH.invCount(S.inv, id) < 1) return `There is no ${ITEMS[id].name} in your pack.`;
+        const err = CH.equipProblem(who, id);
+        if (err) return `${ITEMS[id].name}: ${err}.`;
+      }
+      equip[slot] = id || null;
+      swaps.push([slot, id || null]);
+    }
+    const q = TL.fittingQuote({ look: who.look, equip }, want, this.priceMods(n));
+    if (S.coin < q.fee) return 'Not enough money.';
+    for (const [slot, id] of swaps) { if (id) CH.equipItem(who, S.inv, id, slot); else CH.unequip(who, S.inv, slot); }
+    who.look = { ...who.look };
+    for (const [field, v] of q.changes) who.look[field] = v;
+    S.coin -= q.fee;
+    if (q.hours) this.advanceTime(q.hours * HOUR);
+    if (swaps.length || q.changes.length) {
+      this.redressed(who);
+      const you = who === S.player;
+      this.journal(`${n.name} ${q.changes.length ? 'fitted' : 'helped dress'} ${you ? 'you' : who.name}${q.changes.length ? ` in new colours (${fmtCoins(q.fee)})` : ''}.`);
+    }
+    return { fee: q.fee, changed: swaps.length + q.changes.length };
+  }
+  // A garment given to someone: one of your people puts it on; anyone else who would wear it is seen in it from
+  // then on (rpg/tailor.js lookWithGift). Guards keep their uniform, and the famous keep their own look.
+  // Returns 'worn' or null (kept, not worn). The item has already left your pack, or (for your people) is taken now.
+  giftClothes(n, id) {
+    const S = this.S, c = S.companions[n.id];
+    if (c && !c.form && !c.monster && !c.beast && TL.isClothing(id) && !CH.equipProblem(c, id) && (S.made?.[n.id] || S.guild?.members?.includes(n.id) || S.party.includes(n.id))) {
+      if (CH.equipItem(c, S.inv, id)) return null;
+      this.redressed(c);
+      return 'worn';
+    }
+    CH.invRemove(S.inv, id, 1);
+    if (n.canon || n.preset || GUARD_ROLES.has(n.role) || n.role === 'knight') return null;
+    const look = TL.lookWithGift(n.look || {}, id);
+    if (!look) return null;
+    n.look = look;
+    this.entities.rebuildModels?.();
+    return 'worn';
   }
 
   // ------------------------------------------------------------------ the player's own guild

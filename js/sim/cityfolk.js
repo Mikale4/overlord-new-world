@@ -5,6 +5,7 @@
 // they are only ever embodied while you are in the city (game/entities.js).
 import { RNG, hashStr } from '../core/math.js';
 import { ROLE_INFO } from './npcs.js';
+import { applyTailors } from '../rpg/tailor.js';
 
 const FIRST_M = ['Aldric', 'Bertolf', 'Corvin', 'Dietmar', 'Edvard', 'Falko', 'Gunnar', 'Helmut', 'Isidor', 'Jurgen', 'Konstantin', 'Leopold', 'Maximilian', 'Norbert', 'Ortwin', 'Reinald', 'Siegmund', 'Tobias', 'Ulrich', 'Valentin', 'Wenzel', 'Adelbert', 'Benedikt', 'Clemens', 'Emmerich'];
 const FIRST_F = ['Adelheid', 'Brunhild', 'Cordula', 'Dorothea', 'Elisabeth', 'Friederike', 'Gertrud', 'Hedwig', 'Irene', 'Josefine', 'Kunigunde', 'Luise', 'Mechthild', 'Ottilie', 'Rosalind', 'Sabine', 'Theresia', 'Walburga', 'Amalia', 'Gisela', 'Henrike', 'Leonore', 'Viktoria'];
@@ -104,6 +105,7 @@ export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
       add(r);
     }
   }
+  applyTailors(npcs); // the tailor among the stalls (rpg/tailor.js)
   return npcs;
 }
 
@@ -224,5 +226,6 @@ function buildCapitalRoster(plan, seed) {
       add(r);
     }
   }
+  applyTailors(npcs); // the tailor among the stalls (rpg/tailor.js)
   return npcs;
 }

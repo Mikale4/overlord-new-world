@@ -645,6 +645,9 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 
 /* designing the people you make: a turnable figure beside the look rows; personality trait cards */
 .designer { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: start; }
+.wearrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; margin-bottom: 6px; }
+.wearrows label.inline { display: flex; flex-direction: column; align-items: stretch; gap: 2px; font-size: 0.9em; color: var(--muted); }
+.wearrows select { width: 100%; }
 .pv-wrap { width: 200px; height: 260px; border: 1px solid #3a2f25; border-radius: 8px; background: radial-gradient(ellipse at 50% 35%, rgba(255,230,190,0.10), rgba(0,0,0,0.35)); overflow: hidden; }
 .pv-wrap canvas.portrait { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .ptraits { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }

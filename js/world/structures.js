@@ -573,7 +573,6 @@ function erantelPlan(out) {
     { kind: 'barracks', id: 'er_barracks_e', zone: 2, at: [838, 676], w: 11, d: 9, style: 'stone' },
     { kind: 'den', id: 'er_den', zone: 2, at: [830, 752], w: 8, d: 8, style: 'slum' },
     { kind: 'warehouse', id: 'er_warehouse', zone: 2, at: [850, 712], w: 11, d: 9, style: 'townslate' },
-    { kind: 'shop', id: 'er_tailor', zone: 1, at: [775, 662], w: 8, d: 8, style: 'town' },
   ];
   for (const s of specials) {
     let best = null, bd = 1e9;

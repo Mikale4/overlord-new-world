@@ -9,8 +9,9 @@ const equipment = Object.values(ITEMS).filter(isEquip);
 const rows = (id) => Object.fromEntries(CH.itemStats(ITEMS[id]).map((r) => [r.label, r.value]));
 
 test('every field on a piece of equipment is either shown or not a stat', () => {
-  // what is not a stat: bookkeeping, looks, price, and the weapon template's own copies of the item's numbers
-  const NOT_STATS = new Set(['id', 'stack', 'weight', 'value', 'name', 'type', 'slot', 'kind', 'weapon', 'mat', 'vis', 'rarity', 'desc']);
+  // what is not a stat: bookkeeping, looks, price (silk: what a tailor charges to dye it), and the weapon template's
+  // own copies of the item's numbers
+  const NOT_STATS = new Set(['id', 'stack', 'weight', 'value', 'name', 'type', 'slot', 'kind', 'weapon', 'mat', 'vis', 'rarity', 'desc', 'silk']);
   const SHOWN = new Set(['dmg', 'lvl', 'matk', 'mp', 'heal', 'def', 'wc', 'eva', 'disguise', 'mdef', 'hpPct', 'attr', 'crit', 'resist', 'acc']);
   const W_NOT = new Set(['name', 'vis', 'dmg', 'price', 'weight', 'noMetal', 'matk']);
   const W_SHOWN = new Set(['range', 'cls', 'dtype', 'crit', 'critMult', 'finesse', 'sword', 'two', 'acc', 'minRange', 'ranged', 'magic', 'unarmed']);

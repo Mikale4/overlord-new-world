@@ -85,6 +85,13 @@ for (const [k, a] of Object.entries(BODY)) {
     });
   }
 }
+// Made only to measure, by a tailor (rpg/tailor.js PATTERNS), from silk you bring.
+add('spidersilk_shirt', { name: 'Spider-silk Shirt', type: 'armor', slot: 'body', def: 3, wc: 'cloth', value: 300, weight: 1, lvl: 3, vis: { armor: 'cloth' }, rarity: 'fine',
+  desc: 'A shirt woven close from giant spider silk. It moves like linen and turns a blade almost as well as leather, and it still counts as cloth.' });
+add('silk_finery', { name: 'Silk Finery', type: 'armor', slot: 'body', def: 1, wc: 'cloth', attr: { cha: 2 }, value: 360, weight: 1, vis: { armor: 'fine' }, silk: true, rarity: 'fine',
+  desc: 'Imperial silk cut to measure: a doublet over a linen shirt, or a gown to the floor. People treat whoever wears it as somebody, and prices and persuasion follow.' });
+add('silk_cloak', { name: 'Silk-lined Cloak', type: 'cloak', slot: 'cloak', def: 1, eva: 2, value: 200, weight: 0, silk: true, rarity: 'fine',
+  desc: 'Wool outside and Imperial silk within, cut to swing clear of the legs. Light enough to fight in.' });
 add('wooden_shield', { name: 'Wooden Shield', type: 'shield', slot: 'off', def: 2, eva: 2, value: 30, weight: 3, vis: { shield: true } });
 add('iron_shield', { name: 'Iron Shield', type: 'shield', slot: 'off', def: 3, eva: 2, value: 110, weight: 5, vis: { shield: true } });
 add('mithril_shield', { name: 'Mithril Shield', type: 'shield', slot: 'off', def: 5, eva: 3, value: 1600, weight: 3, lvl: 12, vis: { shield: true }, rarity: 'fine' });

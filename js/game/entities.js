@@ -43,7 +43,8 @@ export function lookForChar(c) {
   return {
     ...randomLook(c.id, c.race, {}), ...c.look, race: c.race, sex: c.sex,
     weapon: w?.vis?.weapon || 'none', metal: w?.vis?.metal || 'iron',
-    armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armorCol ?? c.look.armorCol,
+    // a robe, gi or silk takes the wearer's dye (a tailor's fitting, rpg/tailor.js); armour keeps its own colour
+    armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armorCol ?? (body?.wc === 'cloth' && c.look.dye != null ? c.look.dye : c.look.armorCol),
     helm: head?.vis?.helm || 'none', shield: off ? (off.vis?.shield || true) : false,
     cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
   };

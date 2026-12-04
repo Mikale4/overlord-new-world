@@ -27,6 +27,7 @@ import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
+import * as TL from '../rpg/tailor.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
@@ -2016,6 +2017,107 @@ export class UI {
       again();
     });
     this.bind(m, '[data-back]', () => this.openDialogue(g.dialogueFor('npc', { npc: smith, ent: g.talkingEnt })));
+  }
+  // A tailor (rpg/tailor.js): a fitting for whoever is here (what they wear from your pack, and the colours of their
+  // clothes) on a figure you can turn, and garments made to measure from the cloth, leather, pelts and silk you carry.
+  openWardrobe(n, quiet = false) {
+    const g = this.g, S = g.S;
+    if (g.mode === 'explore') g.mode = 'dialogue';
+    if (!g.tailorOpen(n)) { if (!quiet) this.toast(`${n.name} is putting the needles away for the day.`); this.wd = null; this.close(); g.mode = 'explore'; g.endTalk?.(); return; }
+    const folk = g.tailorFolk(), idOf = (c) => g.idOfChar(c);
+    const st = this.wd?.n === n.id ? this.wd : (this.wd = { n: n.id, who: 'player', want: { wear: {} } });
+    let c = folk.find((x) => idOf(x) === st.who);
+    if (!c) { c = S.player; st.who = 'player'; st.want = { wear: {} }; }
+    const you = c === S.player, W = st.want, mods = g.priceMods(n);
+    const have = (id) => CH.invCount(S.inv, id);
+    // what they would wear and look like with the changes picked so far
+    const equip = { ...c.equip };
+    for (const [slot, id] of Object.entries(W.wear)) equip[slot] = id || null;
+    const fit = TL.fittingQuote({ look: c.look, equip }, W, mods);
+    const swaps = Object.entries(W.wear).filter(([slot, id]) => (c.equip[slot] || null) !== (id || null));
+    const look = { ...c.look };
+    for (const [f, v] of fit.changes) look[f] = v;
+    const shown = { ...c, id: c.id || 'pv_you', look, equip };
+    const cur = (f, dflt) => (W[f] ?? (f === 'cape' ? c.look.capeCol : c.look[f]) ?? dflt);
+    const sw = (name, list, val) => list.map((col) => `<button class="sw ${val === col ? 'on' : ''}" style="background:${hex(col)}" data-${name}="${col}"></button>`).join('');
+    // what can be worn in each slot: clothing in your pack, what they have on, or nothing
+    const wearRow = (slot) => {
+      const on = equip[slot] || null, mine = new Set(S.inv.filter((s) => TL.isClothing(s.id) && CH.slotFor(ITEMS[s.id], c) === slot).map((s) => s.id));
+      if (on) mine.add(on);
+      const opts = [`<option value="" ${on ? '' : 'selected'}>Nothing</option>`, ...[...mine].map((id) => {
+        const it = ITEMS[id], why = id !== c.equip[slot] && CH.equipProblem(c, id);
+        return `<option value="${id}" ${on === id ? 'selected' : ''} ${why ? 'disabled' : ''}>${esc(it.name)}${id === c.equip[slot] ? ' (wearing)' : ''}${!TL.isClothing(id) ? ' (armour)' : ''}${why ? ` (${esc(why.toLowerCase())})` : ''}</option>`;
+      })];
+      return `<label class="inline">${TL.SLOT_NAME[slot]} <select data-wear="${slot}">${opts.join('')}</select></label>`;
+    };
+    const plainArmour = equip.body && !TL.isClothing(equip.body), show = TL.colourParts({ sex: c.sex, equip });
+    const rows = `${show.shirt ? `<div class="lookrow"><span>${!equip.body && c.sex === 'f' ? 'Dress' : 'Shirt'}</span>${sw('shirt', TL.PALETTE, cur('shirt'))}</div>` : ''}
+      ${show.pants ? `<div class="lookrow"><span>Trousers</span>${sw('pants', TL.PANTS, cur('pants'))}</div>` : ''}
+      ${show.cape ? `<div class="lookrow"><span>Cloak</span>${sw('cape', TL.PALETTE, cur('cape', 0x4a3a2a))}</div>` : ''}
+      ${show.dye ? `<div class="lookrow"><span>${TL.DYE_NAME[ITEMS[equip.body].vis.armor]}</span>${sw('dye', TL.PALETTE, cur('dye'))}</div>` : ''}
+      ${show.shirt && show.pants ? '' : `<p class="muted">${esc(ITEMS[equip.body].name)} covers the ${show.shirt ? 'trousers' : show.pants ? 'shirt' : 'shirt and trousers'}: their colours show again in other clothes.</p>`}`;
+    const changes = [...swaps.map(([slot, id]) => `${id ? `Put on ${esc(ITEMS[id].name)}` : `Take off ${esc(ITEMS[c.equip[slot]].name)}`} <small>free</small>`),
+      ...fit.changes.map(([f]) => `${{ shirt: 'A new shirt', pants: 'New trousers', capeCol: 'The cloak dyed', dye: `The ${ITEMS[equip.body]?.silk ? 'silk' : 'cloth'} dyed` }[f]}`)];
+    // made to measure
+    const whoName = you ? 'you' : esc(c.name);
+    const cards = Object.entries(TL.PATTERNS).map(([pid, P]) => {
+      const it = ITEMS[pid], q = TL.makeQuote(pid, have, mods);
+      const stats = CH.itemStats(it).filter((r) => ['Defence', 'Evasion', 'Charisma', 'Max MP', 'Disguise', 'Armour', 'Requires'].includes(r.label)).map((r) => `${r.label} ${esc(r.value)}`).join(' · ');
+      const needs = Object.entries(P.in).map(([m, k]) => {
+        const got = have(m) + (m === 'leather' ? Object.entries(TL.TAN).reduce((a, [p, per]) => a + have(p) * per, 0) : 0);
+        return `<li class="${got >= k ? 'ok' : 'no'}">${k} × ${esc(ITEMS[m].name)} <small>(you have ${have(m)}${m === 'leather' && Object.keys(TL.TAN).some((p) => have(p)) ? `, and ${Object.keys(TL.TAN).filter((p) => have(p)).map((p) => `${have(p)} ${esc(ITEMS[p].name)}`).join(', ')} to tan` : ''})</small></li>`;
+      }).join('');
+      const tan = q.tanned ? `<p class="muted">${Object.keys(TL.TAN).filter((p) => q.use[p]).map((p) => `${q.use[p]} ${esc(ITEMS[p].name)}`).join(', ')} tanned into leather${Object.keys(q.spare).length ? ` (${Object.entries(q.spare).map(([m, k]) => `${k} ${esc(ITEMS[m].name)}`).join(', ')} left over, yours)` : ''}.</p>` : '';
+      const why = !q.ok ? 'not enough material' : S.coin < q.fee ? 'not enough money' : '';
+      const fits = !CH.equipProblem(c, pid);
+      return `<div class="qcard"><b>${esc(it.name)}</b><small>${stats}${stats ? ' · ' : ''}shop price ${fmtCoins(g.buyPrice(pid, n))}</small>
+        <ul class="reqs">${needs}<li>Labour ${fmtCoins(q.fee)}${q.tanned ? ' with the tanning' : ''} · ${q.hours} hour${q.hours > 1 ? 's' : ''}</li></ul>${tan}
+        ${why ? `<p class="warn">${why}</p>` : ''}<div class="row"><button class="btn primary" data-mk="${pid}" ${why || !fits ? 'disabled' : ''}>Make it for ${whoName}</button><button class="btn" data-mkp="${pid}" ${why ? 'disabled' : ''}>Make it for your pack</button></div>
+        ${fits ? '' : `<p class="muted">${you ? 'You' : esc(c.name)} can't wear it yet: ${esc(CH.equipProblem(c, pid).toLowerCase())}.</p>`}</div>`;
+    }).join('');
+    const mats = ['cloth', 'leather', 'wolf_pelt', 'boar_hide', 'silk', 'fine_silk'].filter((m) => have(m)).map((m) => `${have(m)} ${esc(ITEMS[m].name)}`).join(', ');
+    const html = `<h2>${esc(n.name)} <small>${esc(n.title || 'Tailor')}</small></h2>
+      <p class="muted">A fitting changes what someone wears and the colours of their clothes: new colours cost a little and take an hour; putting on clothes from your pack is free. Colours belong to the person: whatever they wear next is shown in them. Garments are made while you wait from the cloth, leather, pelts and silk you bring.</p>
+      <p>Your money: <b>${fmtCoins(S.coin)}</b>${mats ? ` · ${mats}` : ''}</p>
+      <div class="row selrow">${folk.map((x) => `<button class="btn ${x === c ? 'on' : ''}" data-who="${idOf(x)}">${esc(x === S.player ? 'You' : x.name)}</button>`).join('')}</div>
+      ${folk.length < 2 ? '<p class="muted">Your companions and your own people can be fitted too, when they are here with you.</p>' : ''}
+      <h3>Fitting${you ? '' : ` for ${esc(c.name)}`}</h3>
+      <div class="designer"><div class="pv-wrap" data-pv></div><div class="design-rows">
+        <div class="wearrows">${TL.WEAR_SLOTS.map(wearRow).join('')}</div>
+        ${plainArmour && show.shirt ? `<p class="muted">${esc(ITEMS[equip.body].name)} is armour: the shirt shows under it at the arms and neck.</p>` : ''}
+        ${rows}
+        ${changes.length ? `<ul class="reqs">${changes.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p class="muted">Pick what they wear and the colours; the figure shows it before you pay.</p>'}
+        <div class="row"><button class="btn primary" data-fit ${changes.length && S.coin >= fit.fee ? '' : 'disabled'}>${fit.fee ? `Fit ${you ? 'me' : 'them'}: ${fmtCoins(fit.fee)}, an hour` : `Dress ${you ? 'me' : 'them'}`}</button>${changes.length ? '<button class="btn" data-undo>Start again</button>' : ''}</div>
+        <p class="muted">Drag the figure to turn it.</p></div></div>
+      <h3>Made to measure</h3>
+      <p class="muted">Leather work takes leather, or wolf pelts and boar hides, which ${esc(n.name)} has tanned (two leather a pelt, ${TL.TAN_FEE}c each). Spider silk comes from the lizardmen of the marsh; Imperial silk from the plaza markets of Arwintar and the Royal Capital.</p>
+      <div class="board">${cards}</div>
+      <div class="row"><button class="btn" data-back>Back</button><button class="btn" data-close>Done</button></div>`;
+    const m = this.open('wide', html, { onClose: () => { this.wd = null; if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; g.endTalk(); } });
+    this.mountPortrait($('[data-pv]', m), shown);
+    const again = () => this.openWardrobe(n, true);
+    const shut = () => (g.tailorOpen(n) ? '' : ` ${n.name} puts the needles away for the day.`);
+    this.bind(m, '[data-who]', (d) => { st.who = d.who; st.want = { wear: {} }; again(); });
+    m.querySelectorAll('[data-wear]').forEach((sel) => sel.addEventListener('change', () => { W.wear[sel.dataset.wear] = sel.value || null; again(); }));
+    for (const f of ['shirt', 'pants', 'cape', 'dye']) this.bind(m, `[data-${f}]`, (d) => { W[f] = +d[f]; again(); });
+    this.bind(m, '[data-undo]', () => { st.want = { wear: {} }; again(); });
+    this.bind(m, '[data-fit]', () => {
+      const r = g.tailorRedress(n, st.who, W);
+      if (typeof r === 'string') { this.toast(r); return; }
+      this.toast(`${r.fee ? `Fitted, for ${fmtCoins(r.fee)}.` : 'Dressed.'}${shut()}`, 4000);
+      st.want = { wear: {} };
+      again();
+    });
+    const make = (pid, forId) => {
+      const r = g.tailorMake(n, pid, forId);
+      if (typeof r === 'string') { this.toast(r, 4000); return; }
+      this.toast(`${ITEMS[pid].name}: done.${r.note}${shut()}`, 5000);
+      st.want = { wear: {} };
+      again();
+    };
+    this.bind(m, '[data-mk]', (d) => make(d.mk, st.who));
+    this.bind(m, '[data-mkp]', (d) => make(d.mkp, null));
+    this.bind(m, '[data-back]', () => { this.wd = null; this.openDialogue(g.dialogueFor('npc', { npc: n, ent: g.talkingEnt })); });
   }
   // The stable outside E-Rantel's north gate (rpg/horses.js): horses to buy, and your own horse to sell, have treated
   // or fetched back.

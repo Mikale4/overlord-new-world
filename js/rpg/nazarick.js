@@ -3,6 +3,7 @@
 import { ITEMS } from '../data/items.js';
 import { TREASURY_GIFTS, weekly, nazBookList } from '../data/treasure.js';
 import { categoryOf } from '../sim/society.js';
+import { NAZ_FOLK, FOLK } from '../data/nazarick_folk.js';
 
 const DAY = 86400, HOUR = 3600;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -75,6 +76,30 @@ export function rankGift(S, rank) {
   if (rank === 4) return { items: [['nazarick_ring', 1]], text: 'In the throne room, the Sorcerer King himself sets a ring in your palm. "You have been useful. Continue to be."' };
   return null;
 }
+
+// The Tomb's people (data/nazarick_folk.js). You know of those Lupusregina talks about at your rank, once you serve
+// or supply the Tomb, and of anyone you have stood before in the Tomb itself (N.folkMet).
+export function folkKnown(S) {
+  const N = naz(S), met = N.folkMet || [], told = ['servant', 'trader'].includes(N.stance);
+  return NAZ_FOLK.filter((f) => met.includes(f.id) || (told && f.rank <= N.rank));
+}
+export function meetFolk(S, ids) {
+  const N = naz(S);
+  N.folkMet ||= [];
+  const fresh = ids.filter((id) => FOLK[id] && !N.folkMet.includes(id));
+  N.folkMet.push(...fresh);
+  return fresh;
+}
+// The favours some of them do the Tomb's servants, once a day each. Returns why not, or null.
+export function favourReady(S, id, now) {
+  const N = naz(S), f = FOLK[id];
+  if (!f?.favour) return `${f?.name || 'They'} has no favour to do you.`;
+  if (N.stance !== 'servant') return 'The Tomb does favours only for those who serve it.';
+  if (N.rank < f.favourRank) return `Only for a ${RANKS[f.favourRank].name} or higher.`;
+  if ((N.favoursUsed?.[id] ?? -1) >= day(now)) return `${f.name} has done you a favour today already.`;
+  return null;
+}
+export function spendFavour(S, id, now) { (naz(S).favoursUsed ||= {})[id] = day(now); }
 
 // The Treasury of Nazarick (data/treasure.js TREASURY_GIFTS): past Honoured Servant, every 100 favour more earns one
 // of its YGGDRASIL pieces, in order. Returns the next gift due now, and counts it given; null when none is due.

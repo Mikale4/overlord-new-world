@@ -105,6 +105,7 @@ export class TombVisit {
     this.put('ainz', SPOTS.ainz, { talk: 'Speak to Ainz Ooal Gown', id: 'ainz', name: 'Ainz Ooal Gown', state: 'sit', dy: 1.47, reach: 5 });
     this.put('albedo', SPOTS.albedo, { talk: 'Speak to Albedo', id: 'albedo', name: 'Albedo', reach: 3.6 });
     for (const s of SPOTS.guardians) this.put(s.who, s, { talk: `Speak to ${LINES[s.who][0]}`, id: s.who, name: LINES[s.who][0] });
+    NZ.meetFolk(this.S, ['albedo', ...SPOTS.guardians.map((s) => s.who)]); // you have stood before them all (data/nazarick_folk.js)
   }
   openGate(at, label, yaw = 0) {
     if (this.gate) this.drop('gate');
@@ -197,6 +198,9 @@ export class TombVisit {
   // ------------------------------------------------------------------ talking to someone
   use(e) {
     const id = e.tid, S = this.S;
+    // whoever you speak to here, you know of now (data/nazarick_folk.js, asked about through Lupusregina later)
+    const folk = { lupus: 'lupusregina', cocytus5: 'cocytus', gargantua: 'gargantua' }[id] || id;
+    NZ.meetFolk(S, [folk]);
     if (id === 'gate') return this.gateUsed();
     if (id === 'gate_lake') return this.stage === 'escort' ? this.toLake() : null;
     if (id === 'gate_back') return this.stage === 'lake' ? this.fromLake() : null;

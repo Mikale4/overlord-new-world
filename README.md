@@ -849,6 +849,33 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - The Ring of Sustenance: nobody in this game needs food or sleep, so it would do nothing.
   - World Savior and Ouroboros are named in the story, but most of what they do here is this game's own reading.
 
+**The Tomb's people** (`js/data/nazarick_folk.js`)
+- **Everyone in Nazarick the story names is in the game**, 34 entries in all:
+  - **the Floor Guardians and the Overseer:** Albedo, Shalltear, Gargantua, Cocytus, Aura, Mare, Demiurge, Victim,
+    Sebas and Pandora's Actor;
+  - **all seven Pleiades:** Yuri, Lupusregina, Narberal, CZ, Solution, Entoma and Aurora Omega;
+  - **the Ninth Floor:** Pestonya the head maid, the Head Chef, the Sous Chef at the bar, the Forty-One General
+    Maids and Tuare;
+  - **Area Guardians and others:** Nigredo, Rubedo, Neuronist, Kyouhukou, Eclair, Pulcinella and Gashokukochuuou;
+  - **beasts and servants:** Fenrir, Quadracile, the Evil Lords, Hanzo and the Eight Edge Assassins, and the
+    Vampire Brides.
+- **How you meet them.** There are no new figures for them; you meet them in what they say and do.
+  - Lupusregina in Carne Village tells you about them once you serve or supply the Tomb. She tells you about
+    more of them as the Tomb ranks you higher; Rubedo and Aurora Omega only once you are an Honoured Servant.
+  - Anyone you speak to inside the Tomb, and every Guardian at the audience, counts as met, whatever your stance.
+  - Each has a short account of who they are and a line of their own.
+- **Favours**, once a day each, for the Tomb's servants:
+  - **Pestonya** (from Informant): your whole party healed in full, injuries included.
+  - **The Sous Chef** (from Informant): the bar's talk about the next big event, and roughly when.
+  - **The Head Chef** (from Agent): a meal that fills everyone's SP and MP.
+  - **Nigredo** (from Trusted Agent): the nearest unopened chest in the wild, how far, which way, and what holds
+    it shut.
+  - You ask for them through Lupusregina.
+- **What is invented:**
+  - Who they are follows the story; every line they say, and every favour, is this game's.
+  - Gashokukochuuou is only named in what was available to check, so its entry says so and guesses nothing.
+  - The Five Worst are not grouped as such: the sources could not confirm who all five are.
+
 **Arenas**
 - **Three arenas, in the three great cities**, each a real place you walk into, with stands, a crowd in them by day
   and someone who keeps the card (bouts from eight in the morning to six at night):

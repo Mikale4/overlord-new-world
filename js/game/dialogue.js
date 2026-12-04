@@ -13,6 +13,7 @@ import { PLACES } from '../world/geo.js';
 import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
+import { NAZ_FOLK, FOLK_GROUPS, FAVOURS } from '../data/nazarick_folk.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
@@ -433,6 +434,8 @@ function nazOptions(g, n, ent, opts) {
         { label: N.rank <= 1 ? 'Leave the Tomb\'s service' : 'Leave anyway (you will be hunted)', fn: () => { const r = NZ.leaveService(S); g.journal(r === 'left' ? 'You are no longer a servant of the Great Tomb of Nazarick.' : 'You walked away from the Great Tomb of Nazarick. It will not let that go.', true); return null; } },
         back] }) });
     }
+    if (NZ.folkKnown(S).length) opts.push({ label: 'Tell me about the Tomb\'s people.', fn: () => folkMenu(g, n, ent) });
+    if (N.stance === 'servant') opts.push({ label: 'Could the Tomb do me a favour?', fn: () => favourMenu(g, n, ent) });
     if (NZ.canTrade(S)) opts.push({ label: 'Let\'s trade.', fn: () => { g.ui.openNazTrade(n); return null; } });
     if (N.stance === 'trader') opts.push({ label: 'I want to serve the Tomb, not just sell to it.', fn: () => { N.stance = 'servant'; N.favor += 5; NZ.rankUp(S); g.journal('You offered your service to the Great Tomb of Nazarick, and Lupusregina accepted it on its behalf.', true); return { who: n.name, text: '"Ooh, ambitious! I\'ll tell the master." She leans close. "Don\'t disappoint him. I\'d hate to have to visit you."', opts: [back] }; } });
   }
@@ -445,6 +448,27 @@ function nazOptions(g, n, ent, opts) {
     else { const q = NZ.activeOrder(S, 'enemy'); opts.push({ label: `About the work: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}.${q.kind === 'scout' ? ` Night hours watched: ${q.progress}/${q.target.n}.` : ''}\n\n"The tomb is ${N.heat >= 60 ? 'hunting you. Leave the region for a while; go abroad if you can.' : N.heat >= 35 ? 'watching you. Be careful.' : 'not looking your way, as far as we can tell.'}"`, opts: [back] }) }); }
   }
   if (n.id === 'panasolei' && S.flags['erantel.sorcerer'] && NZ.audienceOwed(S) && !N.summonAt) opts.push({ label: 'I want to offer my services to the Sorcerer King himself.', fn: () => { NZ.scheduleSummons(S, S.t, 1); return { who: n.name, text: '"Pheh... do you." He writes something down without looking at you. "I will pass it on. If His Majesty is interested, you will not need to go looking for him. Believe me."', opts: [back] }; } });
+}
+// The Tomb's people (data/nazarick_folk.js): who Lupusregina will tell you about, by group, then each one.
+function folkMenu(g, n, ent) {
+  const S = g.S, known = NZ.folkKnown(S), back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const groups = FOLK_GROUPS.filter(([k]) => known.some((f) => f.group === k));
+  const hidden = NAZ_FOLK.length - known.length;
+  return { who: n.name, text: `"Who do you want to hear about? There's a lot of us."${hidden ? `\n\n(${hidden} more she does not talk about yet. She tells a servant or supplier more as the Tomb ranks them higher.)` : ''}`, opts: [
+    ...groups.map(([k, label]) => ({ label, fn: () => folkGroup(g, n, ent, k) })), back] };
+}
+function folkGroup(g, n, ent, group) {
+  const S = g.S, back = { label: 'Back', fn: () => folkMenu(g, n, ent) };
+  const list = NZ.folkKnown(S).filter((f) => f.group === group);
+  return { who: n.name, text: FOLK_GROUPS.find(([k]) => k === group)[1] + '.', opts: [
+    ...list.map((f) => ({ label: `${f.name}, ${f.title}`, fn: () => ({ who: f.name, sub: f.title, text: `${f.desc}\n\n${f.line}${f.favour ? `\n\nFavour (for a ${NZ.RANKS[f.favourRank].name} or higher who serves the Tomb, once a day): ${FAVOURS[f.favour]}` : ''}`, opts: [{ label: 'Back', fn: () => folkGroup(g, n, ent, group) }] }) })), back] };
+}
+function favourMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const givers = NAZ_FOLK.filter((f) => f.favour);
+  const lines = givers.map((f) => { const why = NZ.favourReady(S, f.id, S.t); return `${why ? '·' : '✓'} ${f.name}: ${FAVOURS[f.favour]}${why ? ` (${why})` : ''}`; });
+  return { who: n.name, text: `"A favour? From the Tomb?" She grins. "Let's see who's feeling generous."\n\n${lines.join('\n')}`, opts: [
+    ...givers.map((f) => ({ label: `Ask ${f.name}`, off: !!NZ.favourReady(S, f.id, S.t), fn: () => { const r = g.nazFavour(f.id); return { who: n.name, text: r.err || r.text, opts: [{ label: 'Back', fn: () => favourMenu(g, n, ent) }, back] }; } })), back] };
 }
 function nazOrderMenu(g, n, ent) {
   const S = g.S, q = NZ.orderFor(S, S.t, CH.totalLevel(S.player));

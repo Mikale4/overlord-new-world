@@ -13,6 +13,7 @@ import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, conn
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES, isEquip } from '../data/items.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
+import { FOLK, BAR_TALK } from '../data/nazarick_folk.js';
 import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -2143,6 +2144,38 @@ export class Game {
     this.sfx('levelup');
     const gift = NZ.rankGift(S, r);
     if (gift) { for (const [id, n] of gift.items) CH.invAdd(S.inv, id, n); this.journal(gift.text, true); }
+  }
+  // A favour from one of the Tomb's people (data/nazarick_folk.js), asked through Lupusregina: once a day each, for
+  // the Tomb's servants of high enough rank. Returns { err } or { text }.
+  nazFavour(id) {
+    const S = this.S, f = FOLK[id];
+    const why = NZ.favourReady(S, id, S.t);
+    if (why) return { err: why };
+    const party = this.partyChars();
+    let text;
+    if (f.favour === 'mend') {
+      for (const c of party) { c.injured = 0; c.hp = CH.derived(c).maxHp; } // the injury first: it lowers max HP
+      text = 'A maid with the head of a dog comes out of a Gate, lays her paws on each of you in turn, and is gone again. Everyone is whole: every wound closed, every injury healed.';
+    } else if (f.favour === 'feast') {
+      for (const c of party) { const d = CH.derived(c); c.sp = d.maxSp; c.mp = d.maxMp; }
+      text = 'A basket comes through a Gate: bread still warm, a roast, and a jar of something that glows. Everyone in your party eats, and feels it (full SP and MP).';
+    } else if (f.favour === 'gossip') {
+      const e = upcoming(S.t, 20).find((x) => BAR_TALK[x.id] || SCOUT_WARN[x.id]);
+      text = e ? `Lupusregina leans in. "The Sous Chef says the talk at the bar is that around ${fmtDate(e.t)}, ${BAR_TALK[e.id] || SCOUT_WARN[e.id]}"` : '"The Sous Chef says the bar is quiet," says Lupusregina. "Nothing big coming that anyone knows of."';
+    } else if (f.favour === 'scry') {
+      const P = this.player.body.pos;
+      const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[`${ch.x},${Math.floor(heightAt(ch.x, ch.z)) + 1},${ch.z}`]);
+      if (!left.length) text = 'The cracked voice comes back after a long while: "Every chest out there has been opened. There is nothing left to find."';
+      else {
+        const n = left.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
+        const d = Math.hypot(n.x - P.x, n.z - P.z);
+        text = `The cracked voice comes back: "A ${n.label.toLowerCase()}, ${d < 8 ? 'right where you stand' : `about ${Math.max(10, Math.round(d / 10) * 10)} paces ${H.bearing(P.x, P.z, n.x, n.z)} of you`}. ${n.seal ? `It is sealed. ${n.seal.hint}` : n.lock ? 'It is locked.' : 'Nothing holds it shut.'}"`;
+      }
+    }
+    NZ.spendFavour(S, id, S.t);
+    NZ.meetFolk(S, [id]);
+    this.journal(`${f.name} did you a favour: ${text}`, true);
+    return { text };
   }
   // The Treasury of Nazarick: past Honoured Servant, every 100 favour more brings one of its YGGDRASIL pieces
   nazarickTreasury() {

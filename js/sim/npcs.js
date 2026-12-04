@@ -198,6 +198,19 @@ export function buildRoster(plan, seed = 4127) {
   // Travellers at the waystation and lizardmen
   for (let i = 0; i < 2; i++) add({ id: `way_trav_${i}`, name: nameFor(rng, i ? 'f' : 'm'), sex: i ? 'f' : 'm', role: 'traveler', place: 'waystation', home: 'way_inn', work: 'way_inn:spot' });
   for (let i = 0; i < 8; i++) add({ id: `lizard_${i}`, name: ['Kesh', 'Ruuss', 'Thalla', 'Zek', 'Ossa', 'Grith', 'Ylsa', 'Morr'][i], sex: i % 3 ? 'm' : 'f', race: 'lizardman', role: 'lizardman', place: 'greenclaw', hut: i, look: { armor: 'hide', weapon: rng.pick(['spear', 'club']) } });
+  // The Proving Ground outside the West Gate (rpg/arena.js): the Master of the Ring at his booth, and a few who
+  // never miss a bout. Their own seed, so nobody else changes name; late, so older saves get them too.
+  const ar = plan.meta.arena;
+  if (ar?.id === 'erantel') {
+    const rr = new RNG(seed ^ 0xa7e4a), houses = Object.keys(plan.buildings).filter((k) => /^er_house_/.test(k) && plan.buildings[k].kind === 'home');
+    add({ id: 'ring_er', name: 'Bertram Voss', sex: 'm', role: 'clerk', title: 'Master of the Ring', sched: 'official', place: 'erantel', home: 'er_inn_copper', bed: 0, workAt: ar.gate, arena: 'erantel', late: true,
+      look: { shirt: 0x7a2a2a, cape: 0x3a2a1a, beard: true, bulky: true, hair: 0x4a3a2a }, lvl: 11,
+      bio: 'An old pit-fighter with a ruined knee who runs the Proving Ground for the city council. He matches fighters, takes the bets and pays the purses, and he can tell from the way you walk in whether you will walk out.' });
+    for (let i = 0; i < 6; i++) {
+      const sex = rr.chance(0.4) ? 'f' : 'm';
+      add({ id: `ring_fan_${i}`, name: nameFor(rr, sex), sex, role: 'villager', title: 'Arena-goer', sched: 'arena', seat: (i * 7) % Math.max(1, ar.seats.length), place: 'erantel', home: houses.length ? houses[(i * 13) % houses.length] : null, bed: 0, late: true });
+    }
+  }
   applyTailors(npcs); // the clothier in the market square tailors too (rpg/tailor.js)
   return npcs;
 }

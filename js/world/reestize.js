@@ -49,6 +49,9 @@ const PALACE = rect(76, 70, 108, 90), KEEP = { x: 92, z: 75, r: 5, h: 30 };
 const PLAZA = rect(110, 124, 146, 150), WELL = { x: 128, z: 137 };
 const COACH = rect(226, 116, 250, 147); // the coach station outside the East Gate
 const FIRE = { x: 188, z: 152, r: 24 }; // where the flames went through the merchant district
+// The Royal Lists (rpg/arena.js): the tilt-yard where the King's Tournament is fought, in the Old Town south-west of
+// the plaza. The tournament is from the story; this ground is invented.
+const LISTS = rect(92, 152, 115, 181), FIELD = rect(97, 155, 110, 178), LISTS_GATE = 103;
 // the castle's twelve towers: four corners, two more along each side
 const CTOWERS = [];
 for (const x of [CASTLE.x0, CASTLE.x0 + 16, CASTLE.x0 + 32, CASTLE.x1]) for (const z of [CASTLE.z0, CASTLE.z1]) CTOWERS.push({ x, z });
@@ -89,6 +92,9 @@ const STREETS = [
     if (ok) STREETS.push([[a, b], 1.4, 1]);
   }
 }
+// to the Royal Lists: down from the temple street to its north gate, and from its south gate over to the warehouses'
+// street (last, so the houses along the older streets keep their places)
+STREETS.push([[[103, 139], [103, 153]], 1.4, 1], [[[104, 180], [110, 184], [117, 184]], 1.4, 1]);
 const ROAD = new Uint8Array(N * N);
 for (const [pts, hw, kind] of STREETS) for (let i = 0; i + 1 < pts.length; i++) {
   const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
@@ -527,12 +533,67 @@ function signsPlan(out) {
     { x: 64, z: 138, label: 'The Temple of the Four', text: 'The Temple of the Four Great Gods: Fire, Water, Wind and Earth. Healing for those who ask, for an offering.' },
     { x: 89, z: 114, label: 'Ro-Lente Castle', text: 'Ro-Lente Castle and the Valencia Palace. Petitioners to the royal court apply to the Chamberlain at the bridge. Nobles only.' },
     { x: 230, z: 129, label: 'Coach station', text: 'Kingdom post coaches to E-Rantel leave by the East Road; ask the coachmaster. Walk on down the road to set out on foot.' },
+    { x: 100, z: 148, label: 'The Royal Lists', text: 'The Royal Lists. Bouts and wagers most days; challengers give their names to the Herald at the north gate. The King\'s Tournament on the fifteenth day of every month.' },
   ];
   out.push({
     id: 'cap_signs', bbox: [0, BASE, 0, N - 1, BASE + 3, CAP.Z - 1],
     paint(p) { for (const s of signs) { if (s.x < p.x0 || s.x > p.x1 || s.z < p.z0 || s.z > p.z1) continue; p.set(s.x, BASE + 1, s.z, B.LOG); p.set(s.x, BASE + 2, s.z, B.SIGN); } },
   });
   for (const s of signs) { out.interact.set(`${s.x},${BASE + 2},${s.z}`, { type: 'sign', text: s.text, label: s.label }); take(s.x, s.z, s.x, s.z); }
+}
+
+// The Royal Lists: a sand field inside a rail, timber stands of four steps on both long sides under the banners of
+// the great houses, the royal box with its canopy in the middle of the west stand, the fighters' pavilions at the
+// ends, and gates at both ends of the field.
+function listsPlan(out) {
+  const L = LISTS, F = FIELD;
+  take(L.x0, L.z0, L.x1, L.z1);
+  const boxZ = [163, 170];
+  out.push({
+    id: 'cap_lists', bbox: [L.x0, BASE - 1, L.z0, L.x1, BASE + 9, L.z1],
+    paint(p) {
+      p.cols(L.x0, L.z0, L.x1, L.z1, (x, z) => {
+        for (let y = BASE + 1; y <= BASE + 9; y++) p.set(x, y, z, 0);
+        const inField = inRect(F, x, z), r = hash2(x, z, 41);
+        if (inField) { p.set(x, BASE, z, r < 0.07 ? B.GRAVEL : B.SAND); return; }
+        p.set(x, BASE, z, r < 0.5 ? B.PATH : B.DIRT);
+        // the stands, stepping up away from the field; the back row a timber wall with banners
+        const step = x < F.x0 ? F.x0 - x : x > F.x1 ? x - F.x1 : 0;
+        if (step && z >= F.z0 && z <= F.z1) {
+          const top = BASE + Math.min(step, 5);
+          for (let y = BASE + 1; y <= top; y++) p.set(x, y, z, y === top ? (step === 5 ? B.DARK_PLANKS : B.PLANKS) : B.DARK_PLANKS);
+          if (step === 5) { p.set(x, BASE + 6, z, (z - F.z0) % 2 ? B.FENCE : B.DARK_PLANKS); if ((z - F.z0) % 6 === 3) { p.set(x, BASE + 7, z, B.LOG); p.set(x, BASE + 8, z, B.BANNER_KING); } }
+          // the royal box: carpet on the west stand's steps, a red canopy over it on posts
+          if (x < F.x0 && z >= boxZ[0] && z <= boxZ[1]) {
+            p.set(x, top, z, B.CARPET);
+            p.set(x, BASE + 8, z, B.WOOL_RED);
+            if ((z === boxZ[0] || z === boxZ[1]) && step === 1) for (let y = top + 1; y <= BASE + 7; y++) p.set(x, y, z, B.LOG);
+          }
+        }
+      });
+      // the rail round the field, open at the gates in the middle of each end
+      for (let x = F.x0; x <= F.x1; x++) for (const z of [F.z0 - 1, F.z1 + 1]) if (Math.abs(x - LISTS_GATE - 0.5) > 2) p.set(x, BASE + 1, z, B.FENCE);
+      // the fighters' pavilions at the corners: striped tents, a rack of arms and a barrel of water by each
+      for (const [cx, cz, col] of [[94, 154, B.WOOL_RED], [113, 154, B.WOOL_BLUE], [94, 179, B.WOOL_BLUE], [113, 179, B.WOOL_RED]]) {
+        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) p.set(cx + dx, BASE + 1, cz + dz, B.LOG);
+        p.box(cx - 1, BASE + 2, cz - 1, cx + 1, BASE + 2, cz + 1, col);
+        p.set(cx, BASE + 3, cz, col);
+      }
+      p.set(97, BASE + 1, 153, B.RACK); p.set(110, BASE + 1, 153, B.BARREL); p.set(97, BASE + 1, 180, B.BARREL); p.set(110, BASE + 1, 180, B.RACK);
+      // the herald's table by the north gate, where challengers put their names down
+      p.set(LISTS_GATE + 3, BASE + 1, 153, B.TABLE); p.set(LISTS_GATE + 4, BASE + 1, 153, B.BOARD);
+    },
+  });
+  // where spectators sit: the middle steps of both stands, clear of the royal box
+  const seats = [];
+  for (let z = F.z0 + 1; z <= F.z1 - 1; z += 2) for (const x of [F.x0 - 2, F.x0 - 3, F.x1 + 2, F.x1 + 3]) {
+    if (x < F.x0 && z >= boxZ[0] - 1 && z <= boxZ[1] + 1) continue;
+    seats.push({ x, y: BASE + 1 + (x < F.x0 ? F.x0 - x : x - F.x1), z });
+  }
+  out.meta.arena = {
+    id: 'capital', floor: { x: LISTS_GATE, y: BASE + 1, z: 166 }, fight: { x: LISTS_GATE, y: BASE + 1, z: 162 }, from: { x: LISTS_GATE, z: 170 },
+    gate: { x: LISTS_GATE + 3, y: BASE + 1, z: 152 }, out: { x: LISTS_GATE, y: BASE + 1, z: 150 }, seats, box: { x: F.x0 - 2, z: 166 },
+  };
 }
 
 let PLAN = null;
@@ -545,6 +606,7 @@ export function capitalPlan() {
   lampsPlan(out);
   signsPlan(out);
   take(GATE.x - 8, GATE.z - 4, GATE.x + 4, GATE.z + 4); // inside the gate, open ground
+  listsPlan(out);
   // the named buildings first, then houses wherever there is room left
   const inn = place(out, { id: 'cap_inn', kind: 'inn', style: 'town', x: 149, z: 114, w: 14, d: 13, rot: 3, floors: 2 });
   const temple = place(out, { id: 'cap_temple', kind: 'temple', style: 'stone', x: 46, z: 136, w: 11, d: 15, rot: 1, floors: 2 });
@@ -573,6 +635,7 @@ export function capitalPlan() {
       { id: 'warehouses', name: 'the Warehouse District', short: 'Warehouse District', x: 112, z: 196 },
       { id: 'nobles', name: 'the Noble Quarter', short: 'Noble Quarter', x: 168, z: 84 },
       { id: 'gate', name: 'the East Gate and the coach station', short: 'East Gate', x: GATE.x, z: GATE.z },
+      { id: 'lists', name: 'the Royal Lists', short: 'Royal Lists', x: LISTS_GATE, z: LISTS.z0 },
     ],
   };
   void den;
@@ -617,6 +680,8 @@ export function capitalMapImage(plan, flags = {}) {
     } else if (sd > -3) c = [70, 70, 76];
     else if (rd > 0 && rd <= MOAT) c = z > CASTLE.z1 && Math.abs(x - CX0) <= 3 ? [130, 128, 124] : [60, 100, 150];
     else if (rd === 0) c = Math.min(x - CASTLE.x0, CASTLE.x1 - x, z - CASTLE.z0, CASTLE.z1 - z) <= 2 ? [96, 96, 102] : inRect(PALACE, x, z) || Math.hypot(x - KEEP.x, z - KEEP.z) <= KEEP.r ? [74, 80, 96] : [92, 138, 70];
+    else if (inRect(FIELD, x, z)) c = [214, 196, 150];
+    else if (inRect(LISTS, x, z)) c = (x < FIELD.x0 || x > FIELD.x1) && z >= FIELD.z0 && z <= FIELD.z1 ? [122, 92, 62] : [150, 136, 110];
     else if (owner[z * N + x] >= 0) { const b = list[owner[z * N + x]]; c = b.burnFlag && flags[b.burnFlag] && !(b.rebuildFlag && flags[b.rebuildFlag]) ? [50, 44, 40] : roof[b.style] || [150, 120, 90]; }
     else if (inRect(PLAZA, x, z)) c = Math.hypot(x - WELL.x, z - WELL.z) < 2 ? [70, 120, 170] : [204, 198, 186];
     else if (ROAD[z * N + x] === 2) c = [186, 180, 170];

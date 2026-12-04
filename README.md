@@ -128,6 +128,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Clothes: 15 colours for the shirt or dress and 8 for trousers or legwear.
   A race without hair or a face (skeletons, insectoids, automatons, minotaurs and the like) gets only the rows that
   fit it. Picking a race rolls a random look that can use every option.
+- **Looks follow the race.** Hair colours, eye colours, skins and face details are each race's own: elves get silver,
+  gold and green-tinted hair and leaf-green or violet eyes, dark elves silver, white and lilac hair, dwarves copper
+  and iron-grey beards, vampires red eyes and pale skin, demons gold or ember eyes and red, charcoal or mauve skin,
+  and so on; a slime gets no freckles or face paint. 20 races also get a row of their own: a
+  demon's horn shape, an angel's one to three pairs of wings, ear shapes for elves and goblins, tusks for orcs and
+  ogres, a lizardman's crest, an insectoid's feelers, a dragonoid's horns, a slime's core, a skeleton's bones
+  (clean, cracked, mossy or charred), a zombie's stitches, fangs, a minotaur's nose ring, an automaton's joints, a
+  brain eater's feelers and a doppelganger's face. These rows are this game's own designs, not canon, except where
+  a canon character shows the race's look.
+- **The Dullahan's head.** In *Overlord* a dullahan is not headless the way the folk-tale rider is: Yuri Alpha, the
+  dullahan battle maid, wears her head on her neck, held on by her choker, and can take it off. So a Dullahan's head
+  sits on its collar by default, as hers does. The Race row also lets you carry it in your arm or have it float
+  above the collar; those two are this game's own.
 - 23 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Lizardman, Werewolf, Dragonoid,
   Vampire, Skeleton, Zombie, Dullahan, Demon, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
   has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
@@ -170,7 +183,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   smites and negative energy treat them as they treat monsters of that kind. The battle AI knows which side of the
   grave each of its allies is on.
 - Overlord-style levels: a total level split between **racial** classes (79, e.g. Skeleton → Skeleton Mage → Elder Lich
-  → Overlord) and **job** classes (26: 11 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
+  → Overlord) and **job** classes (28: 13 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
   normal: every level up you choose which class gets the level.
 - **Samurai, Gunner and Alchemist** are base classes from the books, open at creation and at every level up:
@@ -205,6 +218,27 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   armour piercing and Field Alchemy, and it never plans Snipe, Deadeye or Issen after moving. In battle a gun fires
   with a muzzle flash, a puff of smoke and a lead ball, and sounds like black powder. Flasks fly on an arc and burst
   where they land.
+- **Bard and Shaman** are base classes too, open at creation and at every level up:
+  - *Bard* (light armour, simple weapons). Works from **Presence**, which comes from Charisma. **Bardic Lore:**
+    Presence +15%, +2 magic defence, +3 evasion. Skills:
+    - Vicious Mockery: sonic damage to one foe, who may lose heart;
+    - Ballad of Valour: you and nearby allies deal 15% more damage with +8 accuracy;
+    - Lullaby: puts foes in an area to sleep;
+    - Song of Rest: nearby allies regenerate and resist magic;
+    - Discordant Chord: sonic damage to an area;
+    - Enthrall: charms one foe;
+    - Crescendo: you and nearby allies are hasted and hit 20% harder.
+    Starts with a dagger, leather and a lute on the back.
+  - *Shaman* (light armour, simple weapons, half a caster level of nature magic per level). Talks to spirits and
+    ancestors, from Wisdom. **Ancestors' Ward:** +3 magic defence and 25% less negative-energy damage. Skills:
+    - Spirit Bolt;
+    - Hex, which lowers a foe's defence and attack;
+    - Spirit Mend, which heals the living and the undead alike;
+    - Call Ancestor, a spirit that fights for you for 5 turns;
+    - Spirit Circle, which cleanses allies who stand in it;
+    - Ancestors' Watch, which leaves you at 1 HP once a battle instead of falling;
+    - Spirit Storm, cold damage to an area.
+  The battle AI plays both. Their kits, skills and numbers are this game's own (see *Not finished yet*).
 - **The Codex of Unmaking** (200 gold at the Magicians' Guild; sometimes in a crypt hoard) unwrites every racial and
   job level of whoever it is read to: you, anyone in your party, or a follower or guild member where they live (your
   home or guild base). They keep their character level: every level waits to be chosen again, one at a time, on the
@@ -233,10 +267,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
     screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
     teaches Brimstone Rain.
-- 499 abilities: 161 racial class features; 124 calling forms of racial abilities; and 214 other skills, passives and
+- 524 abilities: 161 racial class features; 124 calling forms of racial abilities; and 239 other skills, passives and
   spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
   base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
-  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
+  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
   now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;
@@ -422,8 +456,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   deeds; +2 Defence), *Righteous* (leaves your party if your karma falls below −100; +15% weapon damage against undead
   and demons), *Cruel* (leaves if your karma rises above 300; heals 8% with each kill, +1 damage), *Fearless* (cannot
   be frightened; +5% damage), *Cautious* (+3 Defence, +4 Evasion, −5% damage), *Diligent* (25% more from their job,
-  the training yard and guild contracts) and *Studious* (20% more experience). The battle ones show among their
-  passives. Later, **Looks & personality** on their Followers card rewrites any of it, name included, as Ainz rewrote
+  the training yard and guild contracts) and *Studious* (20% more experience). Twelve more, 20 in all:
+  - *Hot-headed*: the Fury battle trait, but less accuracy.
+  - *Vengeful*: 25% more damage for 3 turns whenever anyone on their side falls.
+  - *Protective*: the Zone of Control battle trait.
+  - *Greedy*: battles you win pay 15% more coin while they are in your party.
+  - *Glutton*: food heals them 50% more; +5% HP.
+  - *Night owl*: better accuracy and evasion in night battles, worse by day.
+  - *Stoic*: cannot be charmed or put to sleep; +2 magic defence.
+  - *Thrifty*: shops sell to you 5% cheaper and buy from you for more while they are with you.
+  - *Charming*: everyone you meet warms to you 25% faster while they are with you.
+  - *Lazy*: 25% less from their job; a gift goes further with them.
+  - *Jealous*: loses affection whenever you court or marry someone else.
+  - *Cowardly*: +6 evasion and +1 move, but less damage, and they may panic when badly hurt.
+  The battle ones show among their passives. Later, **Looks & personality** on their Followers card rewrites any of it, name included, as Ainz rewrote
   Albedo's settings, as long as they are with you or you are at the home they live in; their figure in the world
   changes with them.
 - **Companions** follow, wait where you leave them or go home on your order; romance (courting, lovers, engagement,
@@ -559,6 +605,72 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   these are now fixed: both of E-Rantel's inns had their own doorway walled shut by the guest-room partition, the
   palisade ran through Emmot's house and across the store's front, a den bed was blocked by crates, the old mine's
   stair stopped three blocks short, and a hay bale sat under the doorway of Arwintar's coach house.
+
+**Gear and treasure**
+- **Every piece of equipment has a tier** by the level it asks for. Of the 221 pieces, 80 are Beginner, 39 Early game,
+  44 Mid game, 33 Late game and 25 End game. The item card shows the tier, and every place the piece comes from.
+- **67 named pieces** with real enchantments, from a Hunter's Knife and a Rusty Shortsword to the Staff of the
+  Wandering Sage: added fire, cold, lightning or negative-energy damage, statuses on hit (poison, bleeding, burning,
+  roots, slows, stuns), regeneration, life drain, +1 Move, longer bow range, immunities (fear, blindness, poison,
+  roots and slows), a blow that leaves you at 1 HP once a battle, endless stamina. Every effect works in battle and shows on the item card.
+- **Tempering:** a smith (or your own anvil) works a weapon or armour up from +1 to +3, each step taking more
+  ingots of its tier's metal (iron and steel early on, then mithril, orichalcum, adamantite) and more labour. A
+  smith works only the metals he knows: Gerd in E-Rantel cannot work mithril.
+- **Where gear comes from, beyond the shops:**
+  - 17 treasure chests out in the wild, JRPG-style, each with a fixed prize: 11 locked (lockpicks and the Lockpicking
+    skill open them), and 5 sealed until you earn them: a guild plate of gold or orichalcum, a boss slain nearby
+    (the Elder Lich of the Sunken Crypt, the Soul Eater on the Katze Plains) or a day in the story;
+  - hoards in dungeons and bandit and goblin caches;
+  - boss drops (Brain Unglaus, Clementine, Khajit, Nigun, Death Knights, Soul Eaters and others);
+  - stealing in battle: a thief can lift one piece from a boss once a battle;
+  - pickpocketing townsfolk, and the locked chests in smithies, manors and temples;
+  - quest and exam rewards;
+  - shops bring out better stock as your guild rank rises (the magic shop's Sage's Diadem at Orichalcum, the
+    Staff of the Wandering Sage at Adamantite);
+  - forging and reworking at the smith, and the arenas' prizes and quartermasters (below);
+  - Gazef Stronoff carries two of the Kingdom's treasures, **Guardian Armour** and the **Gauntlets of Endurance**,
+    from the muster for the Katze Plains (day 150); beat him while he has them and they are yours. (At Carne the
+    nobles had kept them from him, as in the story.)
+  Guardian Armour and the Gauntlets of Endurance are canon items of the Kingdom; their numbers here are this game's.
+  Every other named piece is this game's own.
+
+**Arenas**
+- **Three arenas, in the three great cities**, each a real place you walk into, with stands, a crowd in them by day
+  and someone who keeps the card (bouts from eight in the morning to six at night):
+  - **the Imperial Arena**, Arwintar (canon): the Empire's Grand Arena. Its champion is **Go Gin, the Martial Lord**,
+    a war troll who has learned the martial arts, whom Ainz fought there. Fights are to submission.
+  - **the Royal Lists**, Re-Estize: a tilt-yard in the Old Town with a royal box, banners and corner pavilions, where
+    the **King's Tournament** is fought (in the story Gazef Stronoff won it as a commoner, beating Brain Unglaus in
+    the final, and became Warrior Captain). Its champion, Sir Roland Ashworth, the King's Lance, is invented.
+  - **the Proving Ground**, outside E-Rantel's West Gate: an old garrison amphitheatre (invented; there is no arena at
+    E-Rantel in the story) for copper and iron plates. Its champion is Hilde Brandt, the Anvil.
+- **Every fighter is real:** gladiators are characters with a race, a class, every level of it and gear worked up and
+  tempered for their level; the beasts are the game's monsters. Each arena has its own level band, purse, races,
+  classes and beasts. You fight on the arena's own sand, with the crowd in the stands round you.
+- **Modes:**
+  - *Bouts:* today's card of three, easy, even and hard (the hard one puts one more against you).
+  - *Beast hunt:* beasts from the hills and beyond.
+  - *Single combat:* you alone; your companions watch.
+  - *Team match:* your party against a team of the same size.
+  - *Gauntlet:* five fights in a row, beasts and gladiators by turns, harder each time, with no rest between them.
+    Take the pot after any fight, or lose it by falling. Walk off the sand too long and you are paid what you have.
+  - *Tournament:* eight fighters, single combat, three rounds, with healing between rounds. The Garrison Cup every 10
+    days, the King's Tournament every 30, the Emperor's Games every 15. The other matches are fought out by the
+    battle engine, not rolled, and the bracket and results are shown.
+  - *Wager:* bet on the day's exhibition bout. The house sets its odds from its own trials of the two sides (fought by
+    the engine) and pays at them; the bout itself is fought once more.
+  - *The champion:* once a week. The first win pays a purse and a prize piece (the Champion's Torc, the Champion's
+    Spurs, the Champion's Belt); rematches pay less.
+- **Rank and marks:** fame at each arena makes you Unknown, Novice, Contender, Veteran and then Crowd Favourite.
+  Single combat, team matches, the gauntlet and the tournaments need Novice (the King's Tournament and the Emperor's
+  Games need Contender); the champion needs Veteran. Wins also pay **arena marks**, which the quartermaster takes for
+  potions and gear you cannot buy elsewhere (the Proving-ground Gladius, the Pit-fighter's Wraps, the Jousting Helm,
+  the Royal Tabard, the Imperial Gladius, the Net-fighter's Trident and others). The record tab lists all three.
+- Arena fights are sport: no loot, no quest or bounty kills, and a loss leaves you hurt and carried out of the gate,
+  not dead. Beating a champion the first time is talked about (rumours) and earns the city's goodwill.
+- Your record from the old five-bout ladder at the Imperial Arena carries over as fame.
+- Invented here: the Proving Ground and its people, the Royal Lists' yard and champion, the modes, marks, ranks,
+  prizes and the schedules of the tournaments, and Go Gin's level and skills.
 
 **Careers**
 - **Noble path:** be knighted for valour or buy a title (Knight → Baron → Viscount → Count), receive fiefs, set taxes
@@ -757,7 +869,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   are with you and whether you ride a coach (5% to 90%, shown on the button). It costs six hours and trains
   stealth; if they spot you, they strike first and your side starts off guard.
 - Each city has its own market (cheap local goods, high prices for what it lacks), an inn, rumours that follow the
-  timeline, and a speciality: the Imperial Arena's five-bout ladder, the Royal Capital's court and black market, the
+  timeline, and a speciality: the Imperial Arena (see *Arenas*), the Royal Capital's court and black market, the
   Holy City's temple, the Council State's council, the quagoa in the dwarven tunnels. Some lands close their borders
   or refuse non-humans.
 - **Arwintar is a city you walk.** Take the east road to the Empire and the coach sets you down in the yard outside
@@ -768,8 +880,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   two shifts, merchants keep the stalls by day, the arena crowd fills the stands, families go home at night. Talk
   to them for local news and for directions (compass bearing and distance) to any landmark. You buy and sell where
   the goods are: the plaza market, the Academy's spellbooks and scrolls (it buys only magic goods and potions),
-  the Armoury's steel and mithril (it buys only arms, armour and ore). The arena master matches you for bouts you
-  then fight on the arena sand, against named workers. Rent a room at the Pavilion and sleep in its bed, hire one of
+  the Armoury's steel and mithril (it buys only arms, armour and ore). The Master of the Arena keeps its card: bouts,
+  beasts, the gauntlet, the Emperor's Games, wagers and Go Gin (see *Arenas*), all fought on the arena sand. Rent a room at the Pavilion and sleep in its bed, hire one of
   the workers drinking there, open the map for a picture of the city with you on it. Crimes here put a bounty on
   you in Arwintar, the knights arrest you, and the cells are in their barracks. Companions told to wait stay in the
   city until you come back. Walk out of the West Gate to take the road home; your house and everything you changed
@@ -933,17 +1045,24 @@ These are honestly missing or only partial. None of them has a button pretending
 - **No children after marriage.**
 - **Not every race and class in the books is playable.** These are not in the game yet: trolls, beastmen, bafolk,
   birdmen, naga, frost giants, quagoa and zern. Most need a body the figure builder can't make yet (wings for arms, a
-  snake's tail, a giant's size). Bard and Shaman are left out because the sources used could not confirm them as base
-  classes.
+  snake's tail, a giant's size).
 - **Some of what was added is this game's own invention, not canon:**
   - the new races' exact traits and their racial class lines;
   - the Samurai's sheath rules and skill names;
   - where guns come from (a YGGDRASIL design copied by a few southern and dwarven smiths);
-  - the Alchemist's flasks and its counting as Alchemy skill.
+  - the Alchemist's flasks and its counting as Alchemy skill;
+  - **Bard and Shaman** as base classes: the sources used could not confirm them as base classes in the books, so
+    both, with their skills and kits, are this game's own;
+  - the race-specific look rows and colour sets (see *Character*), and the Dullahan's carried and floating heads;
+  - the twelve newer personality traits;
+  - every named piece of gear except Guardian Armour and the Gauntlets of Endurance, and all the numbers;
+  - the arenas, except as noted under *Arenas*.
 - **A tailor changes clothes, not bodies.** Your own hair, skin and face are set when you create your character and
   never change after that; only the people you make can be rewritten (Your people). Colours belong to the person, not
   the garment, so two robes in your pack are not two different colours. A townsperson you give clothes to has no
   equipment of their own: the gift changes how they look, not how they fight.
+- **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
+  react to the fight beyond being there. Wagers are on one bout a day, not on any match you like.
 - **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
   follow the story and you, but you cannot argue, ask follow-up questions or change their minds by talking; the
   canon characters have one story-aware greeting each, and their own scenes. Ordinary people have no names of
@@ -969,13 +1088,14 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
                          melting and reworking gear (smithing.js), tailors (tailor.js), horses (horses.js),
-                         the coach (coach.js), your land's rules (estate.js)
+                         the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
-                         the appearance designer's options (looks.js)
+                         the appearance designer's options (looks.js), named gear (gear.js), where gear is found
+                         (treasure.js), personality traits (personality.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
 tests/                   headless tests (node --test)
 ```

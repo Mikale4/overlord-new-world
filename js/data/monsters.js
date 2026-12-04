@@ -21,6 +21,9 @@ export const MONSTERS = {
     desc: 'A mole-like demi-human of the deep tunnels with fur hard enough to turn a blade. They eat ore, and dwarves.' },
   quagoa_lord: { name: 'Quagoa Clan Lord', lvl: 12, model: 'hobgoblin', look: { skin: 0x3a2e26, armor: 'hide', armorCol: 0x2e2620, scale: 1.1 }, tags: ['humanoid', 'demihuman'], hp: 1.5, atk: 1.2, def: 1.35, move: 4, abilities: ['attack', 'brutal_swing', 'war_shout'], loot: [['mithril_ore', 0.5, 1, 2], ['gemstone', 0.3, 1, 1]], coin: [30, 120], dtype: 'slash', resist: { pierce: 0.7, slash: 0.85 } },
   ogre: { name: 'Ogre', lvl: 9, model: 'ogre', tags: ['humanoid', 'demihuman'], hp: 1.7, atk: 1.25, def: 0.8, eva: -5, move: 4, abilities: ['attack', 'brutal_swing'], loot: [['ogre_tusk', 0.9, 1, 2]], coin: [15, 90], dtype: 'blunt' },
+  // the champion of the Imperial Arena (rpg/arena.js). Go Gin and his race are from the story; his level and build here are this game's guess
+  go_gin: { name: 'Go Gin, the Martial Lord', lvl: 33, model: 'troll', tags: ['humanoid', 'demihuman', 'boss'], hp: 2.7, atk: 1.45, def: 1.3, eva: 0, move: 4, abilities: ['attack', 'brutal_swing', 'power_strike', 'fortress', 'ability_boost', 'regen_troll'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true, resist: { fire: 1.5, acid: 1.5 },
+    desc: 'Champion of the Imperial Arena: a war troll, a rare kind of troll bred for battle, who has learned the martial arts as only seasoned warriors do. His wounds close unless fire has touched them.' },
   troll: { name: 'Troll', lvl: 18, model: 'troll', tags: ['humanoid', 'demihuman'], hp: 2.0, atk: 1.25, def: 0.9, eva: -5, move: 4, abilities: ['attack', 'brutal_swing', 'regen_troll'], loot: [['troll_hide', 0.9, 1, 1]], coin: [40, 200], dtype: 'blunt', resist: { fire: 1.5, acid: 1.5 } },
 
   // --- Humans: bandits, mercenaries, soldiers ---

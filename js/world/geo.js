@@ -12,6 +12,7 @@ export const PLACES = {
   erantel: { name: 'E-Rantel', x: 745, z: 700, rx: 122, rz: 98, kind: 'city', flat: true },
   nazarick: { name: 'Strange Tomb', x: 240, z: 600, r: 40, kind: 'tomb', flat: true, trueName: 'Great Tomb of Nazarick' },
   waystation: { name: 'Roadside Waystation', x: 602, z: 572, r: 14, kind: 'inn', flat: true },
+  proving: { name: 'Proving Ground', x: 600, z: 736, r: 25, kind: 'arena', flat: true }, // E-Rantel's arena, outside the West Gate (rpg/arena.js; invented)
   tob: { name: 'Great Forest of Tob', x: 480, z: 240, kind: 'forest' },
   wiseking: { name: "Wise King's Hollow", x: 436, z: 322, kind: 'lair' },
   goblincamp: { name: 'Goblin Camp', x: 622, z: 182, r: 14, kind: 'camp', flat: true },
@@ -144,7 +145,7 @@ export function regionName(x, z) {
   for (const [id, p] of Object.entries(PLACES)) {
     if (id === 'nazarick') continue;
     if (p.kind === 'city' && flatDist({ x: p.x, z: p.z, rx: p.rx, rz: p.rz }, x, z) < 6) return p.name;
-    if ((p.kind === 'village' || p.kind === 'camp' || p.kind === 'tomb' || p.kind === 'inn' || p.kind === 'dungeon') && Math.hypot(x - p.x, z - p.z) < (p.r || 20) + 8) return p.name;
+    if ((p.kind === 'village' || p.kind === 'camp' || p.kind === 'tomb' || p.kind === 'inn' || p.kind === 'dungeon' || p.kind === 'arena') && Math.hypot(x - p.x, z - p.z) < (p.r || 20) + 8) return p.name;
   }
   if (Math.hypot(x - PLACES.nazarick.x, z - PLACES.nazarick.z) < 60) return 'Grassland (an eerie mound)';
   if (Math.hypot(x - PLACES.wiseking.x, z - PLACES.wiseking.z) < 30) return PLACES.wiseking.name;

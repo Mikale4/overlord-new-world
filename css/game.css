@@ -23,6 +23,7 @@ p { margin: 0.35em 0; line-height: 1.45; }
 .pre { white-space: pre-wrap; }
 .muted { color: var(--muted); }
 .warn { color: #ff9a7a; }
+.good { color: #8ad88a; }
 .hl { color: var(--gold2); }
 .ok { color: var(--green); } .no { color: #e07a6a; }
 small { color: var(--muted); }
@@ -674,3 +675,8 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .lotpane h5 { margin: 10px 0 4px; color: var(--gold); font-weight: normal; }
 .lotpane .qcard small.warn { display: block; margin-top: 4px; }
 @media (max-width: 600px) { .lots { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lots .lotc:nth-child(6n+3) { margin-right: 0; } }
+
+/* the arena screen (ui.js openArena) */
+.arena .pill { display: inline-block; background: rgba(0,0,0,0.3); border: 1px solid #3a3026; border-radius: 10px; padding: 2px 8px; font-size: 0.85em; }
+.arena .qcard ul.reqs { margin: 4px 0; }
+.arena .qcard .btn { margin-top: 4px; }

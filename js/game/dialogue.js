@@ -163,7 +163,7 @@ function npcMenu(g, n, ent, calmed) {
   }
   // Trade: in a foreign city you walk, each keeper's goods are their venue's (rpg/travel.js CITY_SHOPS)
   if (n.city && n.venue && VENUE_LABEL[n.venue]) {
-    const open = n.venue !== 'market' || (hourOf(S.t) >= 7 && hourOf(S.t) <= 18.5);
+    const h = hourOf(S.t), open = n.venue === 'market' ? h >= 7 && h <= 18.5 : n.venue === 'arena' ? h >= 8 && h < 18 : true; // the arenas fight from eight till six
     const label = n.venue === 'home' ? `I need passage back to ${n.city === 'capital' ? 'E-Rantel' : 'the Kingdom'}.` : VENUE_LABEL[n.venue];
     if (attitude(n) === 'hateful') opts.push({ label: `${label} (they refuse to deal with you)`, off: true, fn: () => null });
     else opts.push({ label, off: !open, fn: () => { g.ui.openAbroad(n.venue, n); return null; } });
@@ -212,6 +212,16 @@ function npcMenu(g, n, ent, calmed) {
       return null;
     } });
     opts.push({ label: 'When does the coach leave?', fn: () => { g.ui.openCoach({ stop: 'erantel', n }); return null; } });
+  }
+  // The master of an arena at home (rpg/arena.js; abroad they keep the 'arena' venue): the card, the gauntlet, the
+  // tournament, wagers and the quartermaster's prizes
+  if (n.arena) {
+    opts.push({ label: 'What\'s on the card today?', fn: () => {
+      const h = hourOf(S.t);
+      if (h < 8 || h >= 18) return { who: n.name, text: '"The ring\'s shut. Bouts from eight in the morning till six, and the card goes up at dawn. Come back then."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+      g.ui.openArena(n.arena, n);
+      return null;
+    } });
   }
   // Innkeeper: rooms
   const innB =n.role === 'innkeeper' && n.home && INN_PRICE[n.home] != null ? n.home : null;

@@ -9,7 +9,7 @@
 //   - the forge, the anvil and the alchemy table (items.js RECIPES), and tempering at a smith (rpg/smithing.js)
 //   - stealing: what is kept in the locked chests of smithies, manors and guild halls (BUILDING_LOOT), and what
 //     some people carry in their pockets (POCKETS)
-//   - story and guild rewards (sim/quests.js EXAMS and board jobs) and the arenas' prizes (data/arena.js)
+//   - story and guild rewards (sim/quests.js EXAMS and board jobs) and the arenas' prizes (rpg/arena.js)
 // All of it, and where it lies, is this game's own invention.
 
 import { dayOf } from '../sim/time.js';
@@ -86,7 +86,7 @@ export const SHOP_RANKS = {
   village: [['copper', ['gambeson', 'buckler', 'ash_quarterstaff', 'fur_hat']]],
   smith: [['iron', ['kite_shield', 'steel_sallet', 'spiked_knuckles']], ['silver', ['brigandine', 'spiked_shield', 'ember_blade']], ['gold', ['rimebite_axe', 'tiger_claws']], ['platinum', ['thunderhead_spear', 'bonebreaker']]],
   armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve']], ['silver', ['scout_leathers', 'ranger_cloak']], ['gold', ['lion_helm', 'elven_longbow']], ['mithril', ['dragonscale_mail']]],
-  magic: [['iron', ['ember_core']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale']], ['orichalcum', ['archmage_staff']]],
+  magic: [['iron', ['ember_core']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale']], ['orichalcum', ['archmage_staff', 'sage_diadem']], ['adamantite', ['staff_sage']]],
   temple: [['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
   cloth: [['iron', ['wolfskin_cloak', 'ranger_cloak']], ['gold', ['feather_cloak']]],
   fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']]],

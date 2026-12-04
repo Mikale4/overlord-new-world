@@ -381,7 +381,7 @@ function arenaPlan(out) {
     if (!seats.some((s) => s.x === x && s.z === z)) seats.push({ x, y: T + 1, z });
   }
   out.meta.arena = {
-    floor: { x: AR.x, y: BASE + 1, z: AR.z }, fight: { x: AR.x - 3, y: BASE + 1, z: AR.z },
+    id: 'arwintar', floor: { x: AR.x, y: BASE + 1, z: AR.z }, fight: { x: AR.x - 3, y: BASE + 1, z: AR.z }, from: { x: AR.x + 3, z: AR.z },
     gate: { x: AR.x - AR.rx - 2, y: BASE + 1, z: AR.z - 4 }, out: { x: AR.x - AR.rx - 3, y: BASE + 1, z: AR.z + 1 }, seats,
   };
 }
@@ -508,7 +508,7 @@ function signsPlan(out) {
     { x: CX + 5, z: CZ - 20, label: 'Signpost', text: 'The Central Plaza of Arwintar. North: the Imperial Palace. East: the Imperial Arena. South: the Imperial Magic Academy. West: the West Gate and the road to the Kingdom.' },
     { x: 150, z: 122, label: 'The Singing Apple Pavilion', text: 'The Singing Apple Pavilion. Rooms, wine, and a good table. Ask the innkeeper for a room.' },
     { x: 85, z: 133, label: 'The Imperial Armoury', text: 'The Imperial Armoury. Arms and armour of steel and mithril, made for the Emperor\'s knights and sold to anyone who can pay.' },
-    { x: AR.x - AR.rx - 2, z: AR.z + 5, label: 'The Imperial Arena', text: 'The Imperial Arena. Bouts every day; challengers see the Master of the Arena at the gate. Fights are to submission.' },
+    { x: AR.x - AR.rx - 2, z: AR.z + 5, label: 'The Imperial Arena', text: 'The Imperial Arena. Bouts every day; challengers see the Master of the Arena at the gate. Fights are to submission. The Emperor\'s Games every fifteenth day.' },
     { x: 124, z: 168, label: 'The Imperial Magic Academy', text: 'The Imperial Magic Academy. Tomes, scrolls and mana potions from the registrar inside. The tower is open to visitors: mind the stair.' },
     { x: 24, z: 133, label: 'Imperial coach station', text: 'Imperial coach station. Coaches to the Kingdom leave by the West Road; ask the coachmaster. Walk on down the road to set out on foot.' },
     { x: GATE_X + 5, z: CZ - 4, label: 'The West Gate', text: 'Arwintar, capital of the Baharuth Empire, by the grace of His Majesty Jircniv Rune Farlord El Nix. Keep the peace within these walls.' },

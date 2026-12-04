@@ -226,6 +226,17 @@ function buildCapitalRoster(plan, seed) {
       add(r);
     }
   }
+  // The Royal Lists (rpg/arena.js): the Herald who keeps the card at the north gate, and the crowd in the stands.
+  // Their own seed, so nobody else in the city changes name.
+  if (M.arena) {
+    const ar = M.arena, rr = new RNG(seed ^ 0x115f5), nm = (sex) => `${rr.pick(sex === 'f' ? CAP_F : CAP_M)} ${rr.pick(CAP_FAM)}`;
+    add({ id: 'cap_herald', name: nm('m'), sex: 'm', role: 'clerk', title: 'Herald of the Lists', sched: 'official', home: homeFor(41), bed: 0, workAt: ar.gate, venue: 'arena',
+      look: { shirt: 0xa32b2b, cape: 0xd8c890, hat: true }, lvl: 9, bio: 'Herald of the Royal Lists. He keeps the card, cries the names of the fighters and the great houses who back them, and knows the rules of the King\'s Tournament by heart.' });
+    for (let i = 0; i < 8; i++) {
+      const sex = rr.chance(0.45) ? 'f' : 'm';
+      add({ id: `cap_crowd_${i}`, name: nm(sex), sex, role: 'villager', title: 'Lists-goer', sched: 'arena', seat: (i * 5) % ar.seats.length, home: homeFor(50 + i), bed: i % 2 });
+    }
+  }
   applyTailors(npcs); // the tailor among the stalls (rpg/tailor.js)
   return npcs;
 }

@@ -52,6 +52,7 @@ import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
+import * as ARN from '../rpg/arena.js';
 import * as EST from '../rpg/estate.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
@@ -1391,6 +1392,7 @@ export class Game {
     for (const e of this.entities.list) {
       const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
       if (e.scenery && !inFight.has(e)) continue; // a wagon is part of the field, not a fighter
+      if (o.meta?.arena && !inFight.has(e) && e.body.pos.y > pos.y + 1.5) continue; // the crowd in the stands watches
       if (inFight.has(e) || (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3)) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
     }
     this.player.model.visible = false;
@@ -1407,6 +1409,9 @@ export class Game {
     this.hidden = [];
     this.player.model.visible = true;
     const res = battle.results();
+    // in the arena what the beasts carried and the gladiators' purses belong to the house: the prize is what you get
+    const sport = !!battle.meta?.arena;
+    if (sport) { res.coin = 0; res.items = []; }
     // copy vitals and deeds back to characters (a duel was yours alone: so is what it teaches)
     const chars = battle.meta?.solo ? [S.player] : this.partyChars();
     for (const u of battle.units) {
@@ -1434,7 +1439,7 @@ export class Game {
       for (const u of battle.units) if (u.side === 'enemy' && !u.alive && !u.left && u.mid && !u.summoner) {
         const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5), mine = !battle.war || u.ours;
         xp += (MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0);
-        if (!mine) continue;
+        if (!mine || sport) continue; // beasts beaten in the arena are carried off alive; they count for nothing outside it
         Q.onKillForQuests(S, u.mid);
         S.slain ||= {}; S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
         S.stats.kills++;
@@ -1494,10 +1499,10 @@ export class Game {
       this.journal(battle.meta.yieldText || 'You yield. They let you up and walk off laughing.', true);
       return;
     }
-    if (battle.meta.arena) { // bouts are fought to submission
-      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
-      this.journal('You are carried out of the arena on a stretcher, to jeers. You will live.', true);
-      const out = this.city && this.world.plan.meta.arena?.out;
+    if (battle.meta.arena) { // bouts are fought to submission: the arena's priests keep the losers alive
+      for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+      this.journal(`You are carried out of ${ARN.ARENAS[battle.meta.arena]?.name || 'the arena'} on a stretcher, to jeers. You will live.`, true);
+      const M = this.world.plan.meta.arena, out = M && (M.id || 'arwintar') === battle.meta.arena && M.out;
       if (out) this.placePlayer(out);
       return;
     }
@@ -2460,6 +2465,100 @@ export class Game {
     const arena = this.city && o.meta?.arena && this.world.plan.meta.arena;
     if (arena) this.placePlayer(arena.fight, Math.PI / 2);
     this.startBattle({ ...o, from: arena ? { x: arena.fight.x + 6, z: arena.fight.z } : o.from, onEnd: (res, b) => { if (after) after(res, b); setTimeout(() => { if (this.S.abroad && !this.S.dead && !this.city) { this.mode = 'abroad'; this.ui.openAbroad(); } }, 0); } });
+  }
+
+  // ------------------------------------------------------------------ the arenas (rpg/arena.js)
+  // Who fights, and at what level: your party (or you alone for single combat and the tournament).
+  arenaSide(solo = false) {
+    const chars = solo ? [this.S.player] : this.partyChars();
+    return { L: chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length, P: chars.length, Lsolo: CH.totalLevel(this.S.player) };
+  }
+  // A fight on the arena's own floor: you walk out onto the sand and your foes come in from the far side. after(res)
+  // runs once it is over (the battle's own end has already copied back your wounds and taught you what it taught).
+  arenaFight(id, o, after) {
+    const A = ARN.ARENAS[id], M = this.world.plan.meta.arena;
+    this.ui.close?.(true);
+    this.endTalk();
+    this.mode = 'explore';
+    const here = M && (M.id || 'arwintar') === id;
+    if (here) this.placePlayer(M.fight, Math.PI / 2);
+    const from = here ? (M.from || { x: M.fight.x + 6, z: M.fight.z }) : undefined;
+    this.startBattle({ enemies: ARN.foeUnits(o.foes), title: `${A.short}: ${o.title}`, solo: !!o.solo, canFlee: false, from, meta: { arena: id, solo: !!o.solo, lethal: false }, onEnd: (res) => {
+      after?.(res);
+      // abroad without a city to walk (an old save), the arena screen is where you stand: back to it
+      setTimeout(() => { if (this.S.abroad && !this.S.dead && !this.city && this.mode === 'explore' && !this.ui.modal) this.ui.openArena(id); }, 950);
+    } });
+  }
+  // What a win paid: coin, marks, fame and any prize, into your purse and the journal.
+  arenaPay(id, got, what) {
+    const S = this.S, A = ARN.ARENAS[id];
+    if (!got) return '';
+    if (got.coin) S.coin += got.coin;
+    for (const it of got.items || []) CH.invAdd(S.inv, it, 1);
+    const bits = [got.coin ? fmtCoins(got.coin) : null, got.marks ? `${got.marks} arena marks` : null, got.fame ? `${got.fame} fame` : null, ...(got.items || []).map((it) => ITEMS[it]?.name)].filter(Boolean);
+    const text = `${what} at ${A.name}${bits.length ? `: ${bits.join(', ')}` : ''}.`;
+    this.journal(text, true);
+    return text;
+  }
+  // The fights themselves, from the arena screen (ui.js openArena).
+  arenaOffer(id, key) {
+    const S = this.S, side = this.arenaSide(), o = ARN.offers(S, id, side.L, side.P, side.Lsolo).find((x) => x.key === key);
+    if (!o) return 'That bout is not on the card.';
+    if (o.done) return 'You have fought that one today.';
+    if (o.locked) return o.locked + '.';
+    this.arenaFight(id, o, (res) => {
+      if (res.state === 'victory') this.arenaPay(id, ARN.won(S, id, o), `You won your ${ARN.MODES[o.mode].name.toLowerCase()} (${o.title.replace(/^[^:]*: /, '')})`);
+      else ARN.lost(S, id, o);
+    });
+    return null;
+  }
+  arenaGauntlet(id) {
+    const S = this.S, st = ARN.gauntletState(S, id);
+    if (ARN.gauntletLeft(S, id)) { this.arenaGauntletCash(id, true); return 'You left the sand too long: the master paid you the pot and closed your gauntlet.'; }
+    if (!st) { const err = ARN.gauntletStart(S, id); if (err) return err; }
+    const g = ARN.gauntletState(S, id), side = this.arenaSide(), wave = ARN.gauntletWave(S, id, side.L, side.P, g.wave + 1);
+    this.arenaFight(id, wave, (res) => {
+      const r = ARN.gauntletResult(S, id, wave, res.state === 'victory');
+      if (!r) return;
+      if (r.lost != null) { this.journal(`You fell in the gauntlet at ${ARN.ARENAS[id].name}, fight ${wave.wave} of ${ARN.GAUNTLET_WAVES}, and lost the pot of ${fmtCoins(r.lost)}.`, true); return; }
+      if (r.done) { this.arenaPay(id, r, `You ran the whole gauntlet`); return; }
+      setTimeout(() => { if (this.mode === 'explore') this.ui.openArena(id, null, 'gauntlet'); }, 900); // the next fight, or the pot
+    });
+    return null;
+  }
+  arenaGauntletCash(id, left = false) { const got = ARN.gauntletCash(this.S, id); if (got) this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`); }
+  arenaCup(id) {
+    const S = this.S, A = ARN.ARENAS[id];
+    if (!ARN.cupState(S, id)) { const err = ARN.cupEnter(S, id, this.arenaSide(true).Lsolo, S.player.name); if (err) return err; this.journal(`You paid ${fmtCoins(A.cup.fee)} and put your name down for ${A.cup.name}.`); }
+    const nx = ARN.cupNext(S, id);
+    if (!nx) return 'You are out of the tournament.';
+    // the arena's priests see to you before every round
+    CH.restore(S.player); S.player.injured = 0;
+    this.arenaFight(id, { title: `${A.cup.name}, ${nx.name}: ${nx.opp.name}`, foes: [nx.opp], solo: true }, (res) => {
+      const r = ARN.cupAfter(S, id, res.state === 'victory');
+      if (!r) return;
+      for (const l of r.lines) this.journal(l);
+      if (r.won) { CH.restore(S.player); this.arenaPay(id, r.won, `You won ${A.cup.name}`); this.rumor(`cup_${id}_${dayOf(S.t)}`, `${S.player.name} won ${A.cup.name} at ${A.name}.`, id === 'erantel' ? 'erantel' : 'waystation', { offmap: id !== 'erantel' }); return; }
+      if (r.out) return;
+      setTimeout(() => { if (this.mode === 'explore') this.ui.openArena(id, null, 'cup'); }, 900);
+    });
+    return null;
+  }
+  arenaChampion(id) {
+    const S = this.S, A = ARN.ARENAS[id], o = ARN.champion(S, id);
+    if (o.locked) return o.locked + '.';
+    if (o.done) return `The champion fights again in ${o.again - dayOf(S.t)} day${o.again - dayOf(S.t) === 1 ? '' : 's'}.`;
+    const first = !ARN.rec(S, id).champ;
+    this.arenaFight(id, o, (res) => {
+      const got = ARN.championTried(S, id, res.state === 'victory');
+      if (!got) return;
+      this.arenaPay(id, got, first ? `You beat ${o.foes[0].name}, the champion, and the crowd tore the place apart` : `You beat ${o.foes[0].name} again`);
+      if (!first) return;
+      if (id === 'arwintar') { this.factionRep('empire', 10); this.rumor('martial_king', `${S.player.name} beat Go Gin the Martial Lord in the Imperial Arena at Arwintar.`, 'waystation', { offmap: true }); }
+      else if (id === 'capital') { this.factionRep('crown', 5); this.rumor('lists_champion', `${S.player.name} unhorsed the King's Lance at the Royal Lists. The capital talks of nothing else.`, 'waystation', { offmap: true }); }
+      else { this.factionRep('erantel', 4); this.rumor('proving_champion', `${S.player.name} beat Hilde the Anvil at the Proving Ground, the first to do it in six years.`, 'erantel'); }
+    });
+    return null;
   }
 
   // Companion orders: wait somewhere (out of battles and travel) or follow again.

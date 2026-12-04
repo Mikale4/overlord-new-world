@@ -181,16 +181,6 @@ test('travel: city markets, the arena ladder, the tunnels and the court', () => 
   assert.equal(TR.citySellPrice('capital', 'sealed_report'), 0);
   assert.ok(TR.BLACKMARKET.every((id) => ITEMS[id]));
   const S = state(10);
-  let b = TR.arenaBout(S, 10);
-  assert.equal(b.tier, 0); assert.ok(!b.done);
-  assert.ok(b.members.every(([m]) => MONSTERS[m]));
-  TR.arenaWin(S);
-  assert.ok(TR.arenaBout(S, 10).done, 'one bout a day');
-  S.t += DAY;
-  b = TR.arenaBout(S, 10);
-  assert.equal(b.tier, 1); assert.ok(!b.done && b.prize > TR.ARENA[0].prize);
-  for (let i = 0; i < 6; i++) TR.arenaWin(S);
-  assert.equal(TR.arenaBout(S, 10).tier, TR.ARENA.length - 1);
   assert.ok(TR.tunnelFight(10).members.every(([m]) => MONSTERS[m]));
   assert.ok(TR.courtCheck(S).some((p) => /nobles/.test(p)));
   S.title = { id: 'knight' }; S.abroad = { region: 'capital', court: false };

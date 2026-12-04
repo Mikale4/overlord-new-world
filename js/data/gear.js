@@ -142,4 +142,33 @@ export function defineGear(add, W) {
     desc: 'Boots with small white wings at the ankle that beat when you run. +2 Move, +4 Evasion.' });
   add('champion_belt', { name: 'Champion\'s Belt', type: 'acc', slot: 'acc', def: 3, attr: { str: 2, con: 2 }, hpPct: 0.1, value: 80000, weight: 1, lvl: 32, rarity: 'legend',
     desc: 'The gold belt of a grand champion of the arena. Strength +2, Constitution +2, Max HP +10%, Defence +3. Only the arena gives it.' });
+
+  // ---------------------------------------------------------------- the arenas' prizes (rpg/arena.js): all invented
+  // E-Rantel's Proving Ground (beginner to early)
+  add('pit_wraps', { name: 'Pit-fighter\'s Wraps', type: 'hands', slot: 'hands', def: 1, crit: 2, mods: { atkFlat: 1 }, value: 140, weight: 0, lvl: 2, rarity: 'fine',
+    desc: 'Linen hand-wraps stiffened with glue and grit, the way the Proving Ground\'s regulars bind their fists. +1 attack, +2% critical chance.' });
+  wpn('proving_gladius', 'shortsword', { name: 'Proving-ground Gladius', dmg: [4, 9], w: { acc: 4 }, value: 700, lvl: 5, rarity: 'fine', vis: { weapon: 'sword', metal: 'steel' },
+    desc: 'A short, heavy stabbing sword from the garrison\'s old armoury, given to fighters the ring has come to know. +4 accuracy.' });
+  add('victors_wreath', { name: 'Victor\'s Wreath', type: 'head', slot: 'head', def: 1, mdef: 2, attr: { cha: 1 }, value: 400, weight: 0, lvl: 3, rarity: 'fine',
+    desc: 'The oak wreath of a Garrison Cup winner, bound with the city\'s colours. Charisma +1. People in E-Rantel know the face under it.' });
+  add('champions_torc', { name: 'Champion\'s Torc', type: 'acc', slot: 'acc', attr: { str: 1, con: 1 }, hpPct: 0.05, value: 3000, weight: 0, lvl: 8, rarity: 'fine',
+    desc: 'The bronze torc of whoever holds the Proving Ground. Strength +1, Constitution +1, Max HP +5%.' });
+  // the Royal Lists (mid)
+  add('tourney_shield', { name: 'Tourney Shield', type: 'shield', slot: 'off', def: 4, eva: 2, mods: { counter: 0.08 }, value: 4200, weight: 3, lvl: 12, rarity: 'fine', vis: { shield: true },
+    desc: 'A heater shield painted with the arms of the lists, its face scored by a hundred lances. +2 Evasion, and an 8% chance to strike back when hit in melee.' });
+  add('jousting_helm', { name: 'Frog-mouth Helm', type: 'head', slot: 'head', def: 4, acc: 3, wc: 'heavy', mods: { immune: ['blind'] }, value: 4800, weight: 3, lvl: 13, rarity: 'fine', vis: { helm: 'greathelm' },
+    desc: 'A jousting helm with a narrow sight that keeps out splinters, dust and worse. +3 accuracy; cannot be blinded.' });
+  add('royal_tabard', { name: 'Royal Tabard', type: 'cloak', slot: 'cloak', def: 1, mdef: 3, attr: { cha: 2 }, mods: { immune: ['fear'] }, value: 6500, weight: 0, lvl: 16, rarity: 'fine',
+    desc: 'A tabard in the Kingdom\'s red, given to fighters the lists have honoured. Charisma +2; nobody who wears it in front of a crowd can be frightened.' });
+  wpn('kings_champion_sword', 'longsword', { name: 'Sword of the King\'s Champion', dmg: [9, 16], w: { crit: 9 }, mods: { atkPct: 0.06 }, value: 15000, lvl: 18, rarity: 'fine', vis: { weapon: 'sword', metal: 'mithril' },
+    desc: 'The prize of the King\'s Tournament: a mithril longsword with the royal crown on its pommel. +6% attack, and +9% critical chance where a common longsword has +5%.' });
+  add('champion_spurs', { name: 'Champion\'s Spurs', type: 'feet', slot: 'feet', def: 2, eva: 4, mods: { move: 1 }, value: 12000, weight: 1, lvl: 18, rarity: 'fine',
+    desc: 'Gilded spurs on riding boots, the sign of the champion of the Royal Lists. +1 Move, +4 Evasion.' });
+  // the Imperial Arena (late)
+  wpn('imperial_gladius', 'shortsword', { name: 'Imperial Gladius', dmg: [11, 19], w: { crit: 11 }, mods: { atkPct: 0.08 }, value: 26000, lvl: 22, rarity: 'fine', vis: { weapon: 'sword', metal: 'orichalcum' },
+    desc: 'An orichalcum short sword of the kind the Emperor gives his arena\'s favourites. +8% attack, and +11% critical chance where a common short sword has +5%.' });
+  wpn('retiarius_trident', 'spear', { name: 'Net-fighter\'s Trident', dmg: [12, 22], onHit: ['root', 0.2, 1], value: 28000, lvl: 24, rarity: 'fine', vis: { weapon: 'spear', metal: 'orichalcum' },
+    desc: 'A trident with a weighted net folded at its butt, which a quick fighter throws over a foe\'s legs: a 20% chance with every blow to root them for a turn.' });
+  add('laurel_crown', { name: 'Emperor\'s Laurel', type: 'head', slot: 'head', def: 2, mdef: 5, attr: { str: 1, dex: 1, cha: 2 }, value: 40000, weight: 0, lvl: 26, rarity: 'legend',
+    desc: 'A crown of gold laurel leaves from the Emperor\'s own hand, the prize of the Emperor\'s Games. Strength +1, Dexterity +1, Charisma +2.' });
 }

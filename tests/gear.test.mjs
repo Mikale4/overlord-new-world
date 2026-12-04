@@ -58,8 +58,8 @@ test('gear for every stage: each tier is well stocked and each piece asks for it
 });
 
 test('every named piece can be found somewhere, and every source names real things', () => {
-  const sources = (id) => gearSources(id).length + RECIPES.filter((r) => r.out === id).length + Object.values(MONSTERS).filter((m) => m.loot?.some((l) => l[0] === id)).length;
-  for (const id of GEAR) assert.ok(sources(id) > 0 || id === 'champion_belt', `${id} comes from somewhere`);
+  const sources = (id) => gearSources(id).filter(([k]) => k !== 'Upgrade').length + RECIPES.filter((r) => r.out === id).length + Object.values(MONSTERS).filter((m) => m.loot?.some((l) => l[0] === id)).length;
+  for (const id of GEAR) assert.ok(sources(id) > 0, `${id} comes from somewhere`);
   for (const c of TRE.WORLD_CHESTS) for (const i of c.always) assert.ok(ITEMS[i], `${c.id}: ${i}`);
 });
 

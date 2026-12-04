@@ -36,6 +36,7 @@ import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
+import * as ARN from '../rpg/arena.js';
 import * as GB from '../rpg/guildbase.js';
 import * as EST from '../rpg/estate.js';
 import { lotName } from '../world/estate.js';
@@ -86,6 +87,12 @@ export function gearSources(id) {
   if (pockets.length) out.push(['Pickpocketed from', pockets.join(', ')]);
   const quests = questRewards().filter(([, ids]) => ids.includes(id)).map(([t]) => t);
   if (quests.length) out.push(['Reward for', quests.join(', ')]);
+  const arena = Object.values(ARN.ARENAS).flatMap((A) => [
+    ...A.shop.filter(([i]) => i === id).map(([, c]) => `the quartermaster at ${A.name}, ${A.city} (${c} arena marks)`),
+    ...(A.cup.items.includes(id) ? [`winning ${A.cup.name} at ${A.name}`] : []),
+    ...(A.championPrize.items.includes(id) ? [`the first to beat the champion of ${A.name}`] : []),
+  ]);
+  if (arena.length) out.push(['In the arena', arena.join('; ')]);
   if (TRE.GAZEF_TREASURES.items.includes(id)) out.push(['Carried by', `Gazef Stronoff from day ${TRE.GAZEF_TREASURES.from} (the muster for the Katze Plains), if you beat him`]);
   if (ITEMS[id]?.tier && isEquip(ITEMS[id]) && !ITEMS[id].weapon?.unarmed && ITEMS[id].type !== 'acc' && ITEMS[id].type !== 'cloak') out.push(['Upgrade', `${TIER_NAMES[ITEMS[id].tier]} gear: a smith can temper it up to +3`]);
   return out;
@@ -1065,7 +1072,7 @@ export class UI {
       placed.push(box(at));
       ctx.strokeText(name, at[0], at[1]); ctx.fillText(name, at[0], at[1]);
     };
-    const known = new Set(['erantel', 'carne', 'hollin', 'waystation', 'tob', 'katze', 'lake', 'edge_w', 'edge_e', 'edge_s', 'mountains']);
+    const known = new Set(['erantel', 'proving', 'carne', 'hollin', 'waystation', 'tob', 'katze', 'lake', 'edge_w', 'edge_e', 'edge_s', 'mountains']);
     for (const [id, P] of Object.entries(PLACES)) {
       if (!known.has(id) && !S.discovered[id]) continue;
       if (P.kind === 'edge') continue;
@@ -1781,6 +1788,7 @@ export class UI {
     if (!A) return;
     const walk = !!g.city;
     if (walk && !venue) return;
+    if (venue === 'arena') return this.openArena(A.region, npc);
     const R = REGIONS[A.region], C = TR.CITIES[A.region], N = NZ.naz(S);
     if (!walk) g.mode = 'abroad';
     else if (g.mode === 'explore') g.mode = 'dialogue';
@@ -1811,9 +1819,8 @@ export class UI {
     } else if (tab === 'blackmarket') {
       body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>`;
     } else if (tab === 'arena') {
-      const b = TR.arenaBout(S, CH.totalLevel(S.player));
-      body = `<p>The Imperial Arena seats thousands. Bouts are fought to submission; the arena's priests keep the losers alive, mostly.</p><p>Your record: ${S.arena?.wins || 0} win${(S.arena?.wins || 0) === 1 ? '' : 's'}.${(S.arena?.wins || 0) >= TR.ARENA.length ? ' <b>You beat the Martial King.</b>' : ''}</p>
-        <div class="qcard"><b>Next bout: ${esc(b.name)}</b><small>Prize ${fmtCoins(b.prize)} · ${b.members.map(([m, l, nm]) => `${esc(nm || MONSTERS[m].name)} (lv ${l})`).join(', ')}</small><p>${b.champion ? 'The champion. Win, and Arwintar will know your name.' : 'Your whole party fights.'}</p><button class="btn primary" data-arena ${b.done ? 'disabled' : ''}>${b.done ? 'One bout a day' : 'Enter the arena'}${b.done ? '' : this.threatChip(g.threat(b.members.map(([mid, l, name]) => unitFromMonster(mid, 'enemy', { lvl: l, name }))))}</button></div>`;
+      const Ar = ARN.ARENAS[A.region];
+      body = `<p>${esc(Ar?.about || '')}</p><div class="row"><button class="btn primary" data-arenago>Go to ${esc(Ar?.name || 'the arena')}</button></div>`;
     } else if (tab === 'temple') {
       const p = 50 * (1 + S.party.length), ok = S.player.karma >= -50;
       body = `<p>The great cathedral of the Six. Its priests heal anyone of faith who can pay the offering.</p>${ok ? '' : '<p class="warn">The priests look at you and see what you have done. They will not bless you.</p>'}<div class="row"><button class="btn primary" data-bless ${!ok || S.coin < p ? 'disabled' : ''}>Healing and blessing (${fmtCoins(p)})</button></div>`;
@@ -1863,19 +1870,119 @@ export class UI {
     this.bind(m, '[data-bless]', () => { const p = 50 * (1 + S.party.length); if (S.coin < p) return; S.coin -= p; for (const c of g.partyChars()) { CH.restore(c); c.injured = 0; } g.factionRep('theocracy', 1); g.sfx('levelup'); this.toast('The priests heal every wound.'); re(); });
     this.bind(m, '[data-council]', () => { S.flags['argland.told'] = S.t; S.coin += 600; g.factionRep('argland', 10); if (NZ.friendly(S)) { const N2 = NZ.naz(S); N2.favor = Math.max(0, N2.favor - 30); g.factionRep('nazarick', -15); g.journal('You sold the Council State what you know about the Tomb. Somewhere, someone made a note of it.', true); } else g.journal('You told the Council State\'s envoys what you know about the white tomb. They paid well, and asked you to keep your eyes open.', true); re(); });
     this.bind(m, '[data-deliver]', (d) => { const q = S.quests.find((x) => x.id === d.deliver); if (q) { CH.invRemove(S.inv, q.target.item, 1); g.completeQuest(q); } re(); });
-    this.bind(m, '[data-arena]', () => {
-      const b = TR.arenaBout(S, CH.totalLevel(S.player)); if (b.done) return;
-      g.abroadBattle({ enemies: b.members.map(([mid, l, name]) => unitFromMonster(mid, 'enemy', { lvl: l, name })), title: `Imperial Arena: ${b.name}`, canFlee: false, meta: { arena: true, lethal: false } }, (res) => {
-        if (res.state === 'victory') { S.coin += b.prize; TR.arenaWin(S); g.journal(`You won your bout in the Imperial Arena: ${b.name}. Prize: ${fmtCoins(b.prize)}.`, true); if (b.champion) { g.factionRep('empire', 10); g.rumor('martial_king', `${S.player.name} beat the Martial King in the Imperial Arena at Arwintar.`, 'waystation', { offmap: true }); } }
-        else TR.arenaLoss(S);
-      });
-    });
+    this.bind(m, '[data-arenago]', () => this.openArena(A.region));
     this.bind(m, '[data-tunnel]', () => {
       const t = TR.tunnelFight(CH.totalLevel(S.player)); A.tunnelDay = dayOf(S.t);
       g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: 'The quagoa tunnels', canFlee: true, meta: { lethal: true } }, (res) => { if (res.state === 'victory') { S.coin += t.bounty; g.factionRep('dwarves', 4); g.journal(`You drove a quagoa band out of the dwarves' tunnels. Bounty: ${fmtCoins(t.bounty)}.`, true); } });
     });
     this.bind(m, '[data-home]', (d) => { const err = g.journey(null, d.home, true); if (err) this.toast(err); });
     this.bind(m, '[data-wagonalone]', () => { const w = CAR.wagonWaiting(S, A.region); if (!w) return; CAR.sendHome(S, w, S.t); g.journal(`${w.name} sets off home without you.`, true); g.convoyCheck(); this.openAbroad('home'); });
+  }
+  // An arena (rpg/arena.js): today's card, the gauntlet, the tournament, wagers, the champion, the quartermaster's
+  // prizes and your record there. Opened by the master of the ring (game/dialogue.js) and, between the fights of a
+  // gauntlet or a tournament, by the game itself.
+  openArena(id, npc = null, tab = null) {
+    const g = this.g, S = g.S, A = ARN.ARENAS[id];
+    if (!A || !S) return;
+    if (g.mode === 'explore') g.mode = 'dialogue';
+    if (tab) this.arTab = tab;
+    else if (this.arId !== id) this.arTab = 'card';
+    this.arId = id; this.arNpc = npc || (this.arId === id ? this.arNpc : null);
+    tab = this.arTab || 'card';
+    if (ARN.gauntletLeft(S, id)) { g.arenaGauntletCash(id, true); this.toast('You were gone from the sand too long: the master paid you the gauntlet\'s pot and closed it.'); }
+    const r = ARN.rec(S, id), d = dayOf(S.t), side = g.arenaSide(), k = ARN.rankOf(r.fame), next = ARN.RANKS[k + 1];
+    // the danger of each fight, worked out once a day for the party you have
+    const memo = (this.arThreat ||= new Map());
+    if (memo.size > 80) memo.clear();
+    const chip = (key, foes, solo) => {
+      const kk = `${id}:${d}:${key}:${side.P}:${Math.round(side.L * 10)}`;
+      if (!memo.has(kk)) memo.set(kk, g.threat(ARN.foeUnits(foes), [], { solo }));
+      return this.threatChip(memo.get(kk));
+    };
+    const who = (f) => (f.kind === 'beast' ? `${esc(f.name)} <span class="muted">lv ${f.lvl}</span>` : `${esc(f.name)} <span class="muted">${esc(RACES[f.race]?.name || f.race)} ${esc(CLASSES[f.cls]?.name || f.cls)}, lv ${f.lvl}</span>`);
+    const foeList = (foes) => `<ul class="reqs">${foes.map((f) => `<li>${who(f)}</li>`).join('')}</ul>`;
+    const pays = (o) => [o.prize ? fmtCoins(o.prize) : null, o.marks ? `${o.marks} marks` : null, o.fame ? `+${o.fame} fame` : null, ...(o.items || []).map((it) => ITEMS[it]?.name)].filter(Boolean).join(' · ');
+    const vitals = () => `<div class="row wrap">${g.partyChars().map((c) => { const dv = CH.derived(c); return `<span class="pill">${esc(c.name)} ${c.hp}/${dv.maxHp} HP · ${c.mp}/${dv.maxMp} MP</span>`; }).join(' ')}</div>`;
+    const TABS = { card: 'Today', gauntlet: 'Gauntlet', cup: 'Tournament', wager: 'Wagers', champion: 'Champion', prizes: 'Prizes', record: 'Record' };
+    let body = '';
+    if (tab === 'card') {
+      const offers = ARN.offers(S, id, side.L, side.P, side.Lsolo);
+      body = `<p class="muted">Bouts are to submission and the arena's priests see to the loser. ${S.party.length ? 'Your companions fight beside you, except in single combat.' : ''}</p><div class="board">${offers.map((o) => `<div class="qcard"><b>${esc(o.title)}</b><small>${pays(o)}</small><p class="muted">${esc(ARN.MODES[o.mode].desc)}</p>${foeList(o.foes)}
+        <button class="btn primary" data-offer="${o.key}" ${o.done || o.locked ? 'disabled' : ''}>${o.done ? 'Fought today' : o.locked ? esc(o.locked) : 'Fight'}${o.done || o.locked ? '' : chip(o.key, o.foes, o.solo)}</button></div>`).join('')}</div>`;
+    } else if (tab === 'gauntlet') {
+      const gs = ARN.gauntletState(S, id), lock = !ARN.canEnter(r, 'gauntlet');
+      if (!gs && r.done.gauntlet) body = '<p>You have run the gauntlet today. It opens again at dawn.</p>';
+      else {
+        const w = ARN.gauntletWave(S, id, side.L, side.P, (gs?.wave || 0) + 1);
+        body = `<p>${esc(ARN.MODES.gauntlet.desc)} You fight on with the wounds and the spent mana you have: no rest, and no leaving the sand for long.</p>
+          ${gs ? `<p>Fights won: <b>${gs.wave} of ${ARN.GAUNTLET_WAVES}</b> · the pot: <b>${fmtCoins(gs.pot)}</b>, ${gs.marks} marks, +${gs.fame} fame${gs.wave >= ARN.GAUNTLET_WAVES - 1 ? '' : ''}</p>` : ''}
+          ${vitals()}
+          <div class="qcard"><b>${esc(w.title)}</b><small>adds ${pays(w)} to the pot${w.wave === ARN.GAUNTLET_WAVES ? ', and a bonus of 5 marks and 10 fame for running it all' : ''}</small>${foeList(w.foes)}
+          <div class="row"><button class="btn primary" data-gauntlet ${lock ? 'disabled' : ''}>${lock ? `Needs the rank of ${ARN.RANKS[ARN.MODES.gauntlet.need].name}` : gs ? 'Fight on' : 'Start the gauntlet'}${lock ? '' : chip('g' + w.wave, w.foes)}</button>
+          ${gs && gs.wave ? `<button class="btn" data-gcash>Take the pot (${fmtCoins(gs.pot)})</button>` : ''}</div></div>`;
+      }
+    } else if (tab === 'cup') {
+      const C = A.cup, c = ARN.cupState(S, id), today = ARN.cupDay(A, d), nd = ARN.nextCup(A, today && (r.done.cup || c) ? d + 1 : d);
+      const nm = (i) => { const s = c.slots[i]; return s.you ? `<b>${esc(S.player.name)} (you)</b>` : esc(s.name); };
+      body = `<p><b>${esc(C.name.charAt(0).toUpperCase() + C.name.slice(1))}</b>: ${esc(ARN.MODES.cup.desc)} Held every ${C.every} days. Entry ${fmtCoins(C.fee)}; open to the rank of ${ARN.RANKS[C.need].name} and up. The winner takes ${pays({ prize: C.prize, items: C.items })}.</p>`;
+      if (c) {
+        const nx = ARN.cupNext(S, id);
+        const pairs = []; for (let i = 0; i + 1 < c.alive.length; i += 2) pairs.push(`<li>${nm(c.alive[i])} against ${nm(c.alive[i + 1])}</li>`);
+        body += `${c.champion != null ? `<p class="${c.slots[c.champion].you ? 'good' : ''}">${c.slots[c.champion].you ? '<b>You won it.</b>' : `${esc(c.slots[c.champion].name)} won it.`}</p>` : pairs.length ? `<h3>${esc((['The quarter-finals', 'The semi-finals', 'The final'])[c.round] || '')}</h3><ul class="reqs">${pairs.join('')}</ul>` : ''}
+          ${nx ? `<div class="qcard"><b>Your match, ${esc(nx.name)}: ${esc(nx.opp.name)}</b><small>${esc(RACES[nx.opp.race]?.name || '')} ${esc(CLASSES[nx.opp.cls]?.name || '')}, lv ${nx.opp.lvl}. The priests heal you before you go out.</small><button class="btn primary" data-cup>Fight${chip('cup' + c.round, [nx.opp], true)}</button></div>` : c.out ? '<p class="muted">You are out of it.</p>' : ''}
+          ${c.log.length ? `<h3>The day so far</h3>${c.log.map((l) => `<p class="pre">${esc(l)}</p>`).join('')}` : ''}`;
+      } else if (today && !r.done.cup) {
+        const field = ARN.cupField(S, id, side.Lsolo), err = ARN.rankOf(r.fame) < C.need ? `Needs the rank of ${ARN.RANKS[C.need].name}` : S.coin < C.fee ? 'You can\'t pay the fee' : null;
+        body += `<p>It is today. The field so far:</p>${foeList(field)}<div class="row"><button class="btn primary" data-cup ${err ? 'disabled' : ''}>${err ? esc(err) : `Put your name down (${fmtCoins(C.fee)})`}</button></div>`;
+      }
+      if (!c || c.champion != null || c.out) body += `<p class="muted">${today && !(r.done.cup || c) ? '' : `Next held on ${esc(fmtDate(nd * DAY + 9 * HOUR))}, in ${nd - d} day${nd - d === 1 ? '' : 's'}.`}</p>`;
+    } else if (tab === 'wager') {
+      const W = ARN.wagerBout(S, id, side.L), lb = r.lastBet && r.lastBet.day === d ? r.lastBet : null;
+      const sideCard = (k, nmx, foes, pay, p) => `<div class="qcard"><b>${esc(nmx)}</b><small>The house pays ${pay}× · it gives them ${Math.round(p * 100)}%</small>${foeList(foes)}
+        ${W.done ? '' : `<div class="row wrap">${ARN.STAKES.map((st) => `<button class="btn" data-bet="${k}:${st}" ${S.coin < st ? 'disabled' : ''}>${fmtCoins(st)}</button>`).join('')}</div>`}</div>`;
+      body = `<p>${esc(ARN.MODES.wager.desc)} One bet a day. The odds come from the house's own trials of the two sides; the bout itself can go either way.</p>
+        ${lb ? `<p class="${lb.hit ? 'good' : 'warn'}">Today's bout went to <b>${esc(lb.winner)}</b>${lb.decision ? ' on the judges\' decision' : ''} after ${lb.rounds} round${lb.rounds === 1 ? '' : 's'}. ${lb.hit ? `You won ${fmtCoins(lb.pay)} on a stake of ${fmtCoins(lb.stake)}.` : `You lost your stake of ${fmtCoins(lb.stake)}.`}</p>` : ''}
+        <div class="cols2">${sideCard('a', W.nameA, W.a, W.payA, W.pA)}${sideCard('b', W.nameB, W.b, W.payB, 1 - W.pA)}</div>`;
+    } else if (tab === 'champion') {
+      const o = ARN.champion(S, id), C = A.champion, f = o.foes[0];
+      const about = C.kind === 'beast' ? MONSTERS[C.mid]?.desc : C.about;
+      body = `<div class="qcard"><b>${esc(f.name)}</b><small>${C.kind === 'beast' ? `${esc(MONSTERS[C.mid]?.name || '')}, lv ${C.lvl}` : `${esc(RACES[C.race].name)} ${esc(CLASSES[C.cls].name)}, lv ${C.lvl}`}${C.solo ? ' · single combat' : ' · your whole party may face it'}</small><p>${esc(about || '')}</p>
+        <p>${r.champ ? `You have beaten the champion ${r.champ === 1 ? 'once' : r.champ + ' times'}. A rematch pays ${pays(o)}.` : `The first to beat the champion wins ${pays(o)}.`}</p>
+        <button class="btn primary" data-champ ${o.locked || o.done ? 'disabled' : ''}>${o.locked ? esc(o.locked) : o.done ? `The champion fights again in ${o.again - d} day${o.again - d === 1 ? '' : 's'}` : 'Challenge the champion'}${o.locked || o.done ? '' : chip('champ', o.foes, o.solo)}</button></div>`;
+    } else if (tab === 'prizes') {
+      body = `<p>Every win earns arena marks as well as the purse. The quartermaster gives these for them. You have <b>${r.marks} mark${r.marks === 1 ? '' : 's'}</b> here.</p>
+        <div class="col">${A.shop.map(([it, cost]) => `<button class="item" data-mbuy="${it}" ${r.marks < cost ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b><small>${cost} marks</small><em>${esc(this.itemDesc(ITEMS[it]))}</em></button>`).join('')}</div>
+        <h3>Won, never sold</h3><ul class="reqs">${[...A.cup.items.map((it) => [it, `the prize of ${A.cup.name}`]), ...A.championPrize.items.map((it) => [it, 'for the first to beat the champion'])].map(([it, how]) => `<li><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b> <small>${esc(how)}: ${esc(this.itemDesc(ITEMS[it]))}</small></li>`).join('')}</ul>`;
+    } else if (tab === 'record') {
+      body = `<p>${esc(A.about)}</p>${A.canon === true ? '' : `<p class="muted">${A.canon ? 'Partly from the story: the King\'s Tournament is canon, this tilt-yard and its champion are invented for this game.' : 'Invented for this game: there is no arena at E-Rantel in the story.'}</p>`}
+        <p>The crowd knows you as: <b>${esc(ARN.RANKS[k].name)}</b> (${r.fame} fame${next ? `; ${next.name} at ${next.fame}` : ''}). Wins ${r.wins}, losses ${r.losses}${r.cups ? `, ${r.cups} tournament${r.cups === 1 ? '' : 's'} won` : ''}${r.champ ? `, the champion beaten ${r.champ === 1 ? 'once' : r.champ + ' times'}` : ''}. ${r.bets ? `${r.bets} bet${r.bets === 1 ? '' : 's'} placed, ${r.won >= 0 ? `${fmtCoins(r.won)} up` : `${fmtCoins(-r.won)} down`}.` : ''}</p>
+        <ul class="reqs">${ARN.RANKS.map((R, i) => `<li class="${i <= k ? 'ok' : ''}"><b>${esc(R.name)}</b> <small>${R.fame} fame${Object.values(ARN.MODES).filter((M) => M.need === i).length ? ': ' + Object.values(ARN.MODES).filter((M) => M.need === i).map((M) => M.name.toLowerCase()).join(', ') : ''}</small></li>`).join('')}</ul>
+        <h3>Elsewhere</h3><ul class="reqs">${ARN.ARENA_IDS.filter((x) => x !== id).map((x) => { const q = S.arenas?.[x]; return `<li>${esc(ARN.ARENAS[x].short)}, ${esc(ARN.ARENAS[x].city)} <small>${q ? `${esc(ARN.rankName(q))}, ${q.fame} fame, ${q.marks} marks` : 'never fought there'}</small></li>`; }).join('')}</ul>`;
+    }
+    const nmx = this.arNpc?.name;
+    const m = this.open('wide venue arena', `<h2>${icon('sword')} ${esc(A.short)} <small>${nmx ? esc(nmx) + ' · ' : ''}${esc(A.city)} · ${fmtDate(S.t)}, ${fmtClock(S.t)}</small></h2>
+      <p>${esc(ARN.RANKS[k].name)} · ${r.fame} fame · <b>${r.marks}</b> marks · ${fmtCoins(S.coin)}</p>
+      <div class="tabs">${Object.entries(TABS).map(([t, n]) => `<button class="tab ${t === tab ? 'on' : ''}" data-art="${t}">${n}${t === 'cup' && ARN.cupDay(A, d) ? ' ★' : ''}</button>`).join('')}</div>
+      <div class="abroad-body">${body}</div><div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => {
+      if (S.abroad && !g.city) { this.openAbroad(); return; }
+      if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk();
+    } });
+    const re = () => this.openArena(id);
+    const go = (err) => { if (err) { this.toast(err); re(); } };
+    this.bind(m, '[data-art]', (x) => { this.arTab = x.art; re(); });
+    this.bind(m, '[data-offer]', (x) => go(g.arenaOffer(id, x.offer)));
+    this.bind(m, '[data-gauntlet]', () => go(g.arenaGauntlet(id)));
+    this.bind(m, '[data-gcash]', () => { g.arenaGauntletCash(id); g.sfx('coin'); re(); });
+    this.bind(m, '[data-cup]', () => go(g.arenaCup(id)));
+    this.bind(m, '[data-champ]', () => go(g.arenaChampion(id)));
+    this.bind(m, '[data-mbuy]', (x) => { const err = ARN.buy(S, id, x.mbuy); if (err) this.toast(err); else { g.sfx('coin'); this.toast(`The quartermaster hands you ${ITEMS[x.mbuy].name}.`); } re(); });
+    this.bind(m, '[data-bet]', (x) => {
+      const [sd, st] = x.bet.split(':'), res = ARN.wager(S, id, side.L, sd, +st);
+      if (typeof res === 'string') { this.toast(res); re(); return; }
+      g.sfx(res.hit ? 'coin' : 'error');
+      g.journal(`You bet ${fmtCoins(res.stake)} at ${A.name}. ${res.winner} beat ${res.loser}${res.decision ? ' on the judges\' decision' : ''}: ${res.hit ? `you won ${fmtCoins(res.pay)}` : 'you lost your stake'}.`);
+      re();
+    });
   }
   // Trading with the Great Tomb of Nazarick, through Lupusregina.
   openNazTrade(npc) {

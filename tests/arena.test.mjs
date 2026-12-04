@@ -1,0 +1,314 @@
+// The arenas (rpg/arena.js): the Proving Ground outside E-Rantel, the Royal Lists in the capital and the Imperial
+// Arena at Arwintar. These check that every fighter is a real character with real gear, that bouts nobody you know
+// fights in are fought out by the battle engine, that each mode keeps its own rules (one a day, the gauntlet's pot,
+// the tournament's bracket, the champion once a week, the house's odds), that the arenas stand in the world with
+// their people, and that a fight there pays its prize and nothing else.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+globalThis.document ||= {}; globalThis.window ||= { addEventListener() {} };
+
+const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
+const { World } = await import('../js/world/world.js');
+const { cityGenerator } = await import('../js/world/cities.js');
+const { buildRoster, scheduleFor } = await import('../js/sim/npcs.js');
+const { buildCityRoster } = await import('../js/sim/cityfolk.js');
+const { regionName, PLACES } = await import('../js/world/geo.js');
+const ARN = await import('../js/rpg/arena.js');
+const CH = await import('../js/rpg/character.js');
+const { ITEMS } = await import('../js/data/items.js');
+const { MONSTERS } = await import('../js/data/monsters.js');
+const { gearSources } = await import('../js/ui/ui.js');
+const { DAY, HOUR, dayOf } = await import('../js/sim/time.js');
+
+const world = new World({});
+function makeGame() {
+  const g = Object.create(Game.prototype);
+  g.settings = { ...DEFAULT_SETTINGS };
+  g.world = world;
+  g.camera = { yaw: 0, pitch: 0.3, dist: 5 };
+  g.player = { body: { pos: { x: 600, y: 40, z: 700 }, vel: { x: 0, y: 0, z: 0 } }, yaw: 0, model: { visible: true } };
+  g.toasts = []; g.opened = [];
+  g.ui = new Proxy({ toast: (t) => g.toasts.push(t), modalOpen: () => false, openArena: (...a) => g.opened.push(a) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  g.entities = { list: [], npc: new Map(), comp: new Map(), packs: [], clear() {}, witnesses: () => [], seesCrime: () => true, syncCompanions() {}, removePack() {}, unaware: () => false, groundY: () => null, nearestTalkable: () => null,
+    makeEnt(kind, model, x, y, z, o = {}) { const e = { kind, model, body: { pos: { x, y, z } }, ...o }; this.list.push(e); return e; },
+    remove(e) { const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1); } };
+  g.scenes = { start: () => false, active: null, clearActors() {} };
+  g.r = { clearChunks() {}, updateChunks() {}, scene: { add() {}, remove() {} } };
+  g.input = { clearMove() {} };
+  g.battleView = { start() {}, end() {} };
+  g.simAcc = 0;
+  g.refreshPlayerModel = () => {};
+  g.newGame({ name: 'Mira', sex: 'f', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10 }, look: {}, origin: 'road' });
+  g.mode = 'explore';
+  return g;
+}
+// a bare save state for the pure rules
+const state = (day = 20, coin = 100000) => ({ t: day * DAY + 10 * HOUR, coin, inv: [], flags: {} });
+const levelTo = (c, n) => { while (CH.totalLevel(c) < n) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, c.classes ? Object.keys(c.classes)[0] : 'fighter'); } CH.restore(c); };
+
+test('every arena\'s beasts, champions, prizes and stock are real', () => {
+  for (const [id, A] of Object.entries(ARN.ARENAS)) {
+    for (const [mid] of A.beasts) assert.ok(MONSTERS[mid], `${id}: ${mid}`);
+    for (const [it] of A.shop) assert.ok(ITEMS[it], `${id} sells ${it}`);
+    for (const it of [...A.cup.items, ...A.championPrize.items]) assert.ok(ITEMS[it], `${id} prize ${it}`);
+    const C = A.champion;
+    if (C.kind === 'beast') assert.ok(MONSTERS[C.mid], C.mid);
+    else for (const it of Object.values(C.equip)) assert.ok(ITEMS[it], `${id} champion wears ${it}`);
+    assert.ok(A.cup.at < A.cup.every);
+  }
+  assert.ok(MONSTERS.go_gin.unique && MONSTERS.go_gin.tags.includes('boss'), 'Go Gin, the Martial Lord');
+  // the prizes say where they come from
+  assert.ok(gearSources('champion_belt').some(([k, v]) => k === 'In the arena' && /Imperial Arena/.test(v)));
+  assert.ok(gearSources('proving_gladius').some(([k, v]) => k === 'In the arena' && /22 arena marks/.test(v)));
+  assert.ok(gearSources('kings_champion_sword').some(([, v]) => /King's Tournament/.test(v)));
+});
+
+test('the card: the same fighters all day, real characters in real gear, new ones tomorrow', () => {
+  const S = state(20);
+  const a = ARN.offers(S, 'capital', 12, 3), b = ARN.offers(S, 'capital', 12, 3);
+  assert.deepEqual(a.map((o) => o.title), b.map((o) => o.title), 'the same card all day');
+  assert.deepEqual(a.map((o) => o.key), ['bout0', 'bout1', 'bout2', 'beasts', 'duel', 'team']);
+  for (const o of a) {
+    assert.ok(o.prize > 0 && o.foes.length >= 1, o.key);
+    for (const f of o.foes) {
+      if (f.kind === 'beast') { assert.ok(MONSTERS[f.mid]); continue; }
+      for (const it of Object.values(f.equip)) assert.ok(ITEMS[it], `${f.name} wears ${it}`);
+      assert.ok(f.lvl >= 1);
+    }
+  }
+  assert.equal(a.find((o) => o.key === 'team').foes.length, 3, 'a team the size of yours');
+  assert.equal(a.find((o) => o.key === 'bout2').foes.length, 4, 'the hard bout puts one more against you');
+  assert.ok(a.find((o) => o.key === 'duel').solo && !a.find((o) => o.key === 'team').solo);
+  assert.ok(a[0].prize < a[1].prize && a[1].prize < a[2].prize, 'harder pays more');
+  // levels stay in the arena's band: the Proving Ground has nobody above 18
+  for (const o of ARN.offers(S, 'erantel', 40, 1)) assert.ok(o.lvl <= 19, `${o.key} lv ${o.lvl}`);
+  S.t += DAY;
+  assert.notDeepEqual(ARN.offers(S, 'capital', 12, 3).map((o) => o.title), a.map((o) => o.title), 'a new card tomorrow');
+  // the gladiator fights as what they are: every level of their class, their gear on
+  const f = a.find((o) => o.key === 'duel').foes[0], c = ARN.fighterChar(f);
+  assert.equal(CH.totalLevel(c), f.lvl);
+  assert.deepEqual(Object.fromEntries(Object.entries(c.equip).filter(([, v]) => v)), f.equip);
+  assert.equal(c.hp, CH.derived(c).maxHp, 'fresh');
+  // gear worked up and tempered with level
+  const lo = ARN.gearFor('human', 'fighter', 3), hi = ARN.gearFor('human', 'fighter', 28);
+  assert.ok(!Object.values(lo).some((id) => id.includes('+')));
+  assert.ok(Object.values(hi).some((id) => id.endsWith('+3')), JSON.stringify(hi));
+});
+
+test('ranks open the harder modes; one of each bout a day', () => {
+  const S = state(30), r = ARN.rec(S, 'erantel');
+  let o = ARN.offers(S, 'erantel', 5, 1);
+  assert.ok(!o.find((x) => x.key === 'bout0').locked);
+  assert.match(o.find((x) => x.key === 'duel').locked, /Novice/);
+  assert.equal(ARN.rankName(r), 'Unknown');
+  const got = ARN.won(S, 'erantel', o.find((x) => x.key === 'bout1'));
+  assert.equal(got.coin, o.find((x) => x.key === 'bout1').prize);
+  assert.equal(r.wins, 1); assert.equal(r.fame, 6); assert.equal(r.marks, 4);
+  r.fame = 10;
+  o = ARN.offers(S, 'erantel', 5, 1);
+  assert.ok(o.find((x) => x.key === 'bout1').done, 'fought today');
+  assert.ok(!o.find((x) => x.key === 'duel').locked, 'a Novice may fight single combat');
+  assert.equal(ARN.rankName(r), 'Novice');
+  ARN.lost(S, 'erantel', o.find((x) => x.key === 'duel'));
+  assert.equal(r.losses, 1); assert.equal(r.fame, 9);
+  S.t += DAY;
+  assert.ok(!ARN.offers(S, 'erantel', 5, 1).some((x) => x.done), 'a new day');
+});
+
+test('bouts between others are fought out by the battle engine, the same way for the same seed', () => {
+  const A = [ARN.gladiator('arwintar', 'x1', 12)], B = [ARN.gladiator('arwintar', 'x2', 12)];
+  const r1 = ARN.simulate(A, B, 77), r2 = ARN.simulate(A, B, 77);
+  assert.ok(['A', 'B'].includes(r1.winner));
+  assert.deepEqual(r1, r2);
+  assert.ok(r1.rounds >= 1);
+  // a much stronger fighter nearly always wins
+  let strong = 0;
+  for (let s = 1; s <= 4; s++) if (ARN.simulate([ARN.gladiator('arwintar', 'big', 30)], [ARN.gladiator('arwintar', 'small', 4)], s).winner === 'A') strong++;
+  assert.ok(strong >= 3, `${strong} of 4`);
+});
+
+test('wagers: the house sets odds from its trials, pays at them, one bet a day', () => {
+  const S = state(40, 5000), W = ARN.wagerBout(S, 'arwintar', 14);
+  assert.ok(W.pA > 0 && W.pA < 1);
+  assert.ok(W.payA >= 1.1 && W.payB >= 1.1 && W.payA <= 9);
+  assert.ok((W.pA >= 0.5) === (W.payA <= W.payB), 'the favourite pays less');
+  assert.equal(ARN.wager(S, 'arwintar', 14, 'a', 999999), 'You don\'t have that much.');
+  const res = ARN.wager(S, 'arwintar', 14, 'a', 100);
+  assert.equal(typeof res, 'object');
+  assert.equal(S.coin, 5000 - 100 + res.pay);
+  assert.equal(res.pay, res.hit ? Math.round(100 * W.payA) : 0);
+  const r = ARN.rec(S, 'arwintar');
+  assert.equal(r.lastBet.stake, 100); assert.equal(r.lastBet.hit, res.hit);
+  assert.match(ARN.wager(S, 'arwintar', 14, 'b', 20), /today/);
+  assert.equal(ARN.wager(S, 'arwintar', 14, 'b', 20).length > 0, true);
+  // the same bout for anyone betting on it today: the result does not depend on which side you took
+  const S2 = state(40, 5000), res2 = ARN.wager(S2, 'arwintar', 14, 'b', 100);
+  assert.equal(res2.winner, res.winner);
+});
+
+test('the gauntlet: five fights, the pot grows, falling loses it, walking off pays it', () => {
+  const S = state(50), r = ARN.rec(S, 'capital');
+  assert.match(ARN.gauntletStart(S, 'capital'), /Novice/);
+  r.fame = 15;
+  assert.equal(ARN.gauntletStart(S, 'capital'), null);
+  assert.match(ARN.gauntletStart(S, 'capital'), /today/, 'once a day');
+  const w1 = ARN.gauntletWave(S, 'capital', 10, 2, 1), w5 = ARN.gauntletWave(S, 'capital', 10, 2, 5);
+  assert.ok(w1.foes.every((f) => f.kind === 'beast'), 'the first is beasts');
+  assert.ok(w5.lvl > w1.lvl && w5.prize > w1.prize, 'harder each time');
+  assert.deepEqual(ARN.gauntletResult(S, 'capital', w1, true), { next: 2 });
+  const pot = ARN.gauntletState(S, 'capital').pot;
+  assert.equal(pot, w1.prize);
+  assert.ok(!ARN.gauntletLeft(S, 'capital'));
+  S.t += 3 * HOUR;
+  assert.ok(ARN.gauntletLeft(S, 'capital'), 'gone from the sand too long');
+  S.t -= 3 * HOUR;
+  const w2 = ARN.gauntletWave(S, 'capital', 10, 2, 2);
+  assert.ok(w2.foes.every((f) => f.kind === 'char'), 'then gladiators');
+  const lost = ARN.gauntletResult(S, 'capital', w2, false);
+  assert.equal(lost.lost, pot);
+  assert.equal(ARN.gauntletState(S, 'capital'), null);
+  // a full run the next day pays the pot and the bonus
+  S.t += DAY;
+  ARN.gauntletStart(S, 'capital');
+  let last, sum = 0;
+  for (let w = 1; w <= ARN.GAUNTLET_WAVES; w++) { const wave = ARN.gauntletWave(S, 'capital', 10, 2, w); sum += wave.prize; last = ARN.gauntletResult(S, 'capital', wave, true); }
+  assert.ok(last.done);
+  assert.equal(last.coin, sum);
+  assert.equal(last.waves, 5);
+  assert.ok(last.fame >= 10 + 3 * 5);
+});
+
+test('the tournament: fee, draw, three rounds fought by the engine, a prize for the winner', () => {
+  const A = ARN.ARENAS.erantel, d0 = ARN.nextCup(A, 100);
+  assert.ok(ARN.cupDay(A, d0) && d0 >= 100 && d0 < 100 + A.cup.every);
+  const S = state(d0 + 1, 1000);
+  assert.match(ARN.cupEnter(S, 'erantel', 8, 'Mira'), /not today/);
+  S.t = d0 * DAY + 10 * HOUR;
+  assert.match(ARN.cupEnter(S, 'erantel', 8, 'Mira'), /Novice/);
+  ARN.rec(S, 'erantel').fame = 12;
+  assert.equal(ARN.cupEnter(S, 'erantel', 8, 'Mira'), null);
+  assert.equal(S.coin, 1000 - A.cup.fee);
+  const c = ARN.cupState(S, 'erantel');
+  assert.equal(c.slots.length, 8);
+  assert.equal(c.slots.filter((s) => s.you).length, 1);
+  let nx = ARN.cupNext(S, 'erantel');
+  assert.equal(nx.name, 'the quarter-final');
+  assert.ok(nx.opp && !nx.opp.you);
+  let out = ARN.cupAfter(S, 'erantel', true);
+  assert.equal(out.lines.length, 3, 'the other three quarter-finals');
+  assert.equal(out.next.name, 'the semi-final');
+  out = ARN.cupAfter(S, 'erantel', true);
+  assert.equal(out.next.name, 'the final');
+  out = ARN.cupAfter(S, 'erantel', true);
+  assert.deepEqual(out.won.items, A.cup.items);
+  assert.equal(out.won.coin, A.cup.prize);
+  assert.equal(ARN.rec(S, 'erantel').cups, 1);
+  assert.equal(ARN.cupNext(S, 'erantel'), null);
+  assert.match(ARN.cupEnter(S, 'erantel', 8, 'Mira'), /today/);
+  // lose in the first round and the rest is fought to its end without you
+  const S2 = state(d0, 1000); ARN.rec(S2, 'erantel').fame = 12;
+  ARN.cupEnter(S2, 'erantel', 8, 'Mira');
+  const o2 = ARN.cupAfter(S2, 'erantel', false);
+  assert.ok(o2.out && !o2.won && o2.next === null);
+  const c2 = ARN.cupState(S2, 'erantel');
+  assert.ok(c2.champion != null && !c2.slots[c2.champion].you, 'someone else won it');
+  assert.equal(o2.lines.length, 3 + 2 + 1 + 1, 'every other match, and who won');
+});
+
+test('the champion: only for a Veteran, once a week, the prize the first time', () => {
+  const S = state(200), r = ARN.rec(S, 'arwintar');
+  let o = ARN.champion(S, 'arwintar');
+  assert.match(o.locked, /Veteran/);
+  assert.equal(o.foes[0].mid, 'go_gin');
+  assert.ok(!o.solo, 'your whole party may face Go Gin');
+  r.fame = 100;
+  o = ARN.champion(S, 'arwintar');
+  assert.ok(!o.locked && !o.done);
+  assert.equal(ARN.championTried(S, 'arwintar', false), null);
+  assert.ok(ARN.champion(S, 'arwintar').done, 'not again this week');
+  S.t += ARN.CHAMP_DAYS * DAY;
+  const got = ARN.championTried(S, 'arwintar', true);
+  assert.deepEqual(got.items, ['champion_belt']);
+  assert.equal(got.coin, ARN.ARENAS.arwintar.championPrize.coin);
+  S.t += ARN.CHAMP_DAYS * DAY;
+  const again = ARN.championTried(S, 'arwintar', true);
+  assert.deepEqual(again.items, []);
+  assert.ok(again.coin < got.coin, 'a rematch pays less');
+  // the knight at the Royal Lists fights you alone
+  assert.ok(ARN.champion(S, 'capital').solo);
+  assert.equal(ARN.champion(S, 'capital').foes[0].name, 'Sir Roland Ashworth the King\'s Lance');
+});
+
+test('marks buy from the quartermaster; the old Imperial Arena ladder carries over', () => {
+  const S = state(10), r = ARN.rec(S, 'erantel');
+  assert.match(ARN.buy(S, 'erantel', 'proving_gladius'), /22 marks/);
+  assert.match(ARN.buy(S, 'erantel', 'champion_belt'), /Not sold/);
+  r.marks = 25;
+  assert.equal(ARN.buy(S, 'erantel', 'proving_gladius'), null);
+  assert.equal(r.marks, 3);
+  assert.equal(CH.invCount(S.inv, 'proving_gladius'), 1);
+  const S2 = state(10); S2.arena = { wins: 5, lastDay: 3 };
+  const r2 = ARN.rec(S2, 'arwintar');
+  assert.equal(r2.fame, 75); assert.equal(r2.wins, 5); assert.equal(r2.champ, 1);
+  assert.equal(ARN.rec(S2, 'arwintar').fame, 75, 'counted once');
+});
+
+test('the arenas stand in the world, with stands, a way in and their people', () => {
+  // the Proving Ground, outside E-Rantel's West Gate
+  const M = world.plan.meta.arena;
+  assert.equal(M.id, 'erantel');
+  assert.equal(regionName(M.fight.x, M.fight.z), 'Proving Ground');
+  assert.ok(PLACES.proving);
+  assert.ok(world.standable(Math.floor(M.fight.x), M.fight.y, Math.floor(M.fight.z)) || world.standable(Math.floor(M.fight.x), M.fight.y + 1, Math.floor(M.fight.z)), 'the sand to fight on');
+  assert.ok(M.seats.length >= 20, `${M.seats.length} seats`);
+  const ok = M.seats.filter((s) => !world.isSolid(Math.floor(s.x), s.y, Math.floor(s.z)) && world.isSolid(Math.floor(s.x), s.y - 1, Math.floor(s.z)));
+  assert.ok(ok.length >= M.seats.length * 0.9, `${ok.length} of ${M.seats.length} seats to sit on`);
+  const npcs = buildRoster(world.plan);
+  assert.equal(npcs.ring_er.arena, 'erantel');
+  assert.ok(npcs.ring_er.late, 'added to old saves');
+  const fans = Object.values(npcs).filter((n) => n.sched === 'arena');
+  assert.ok(fans.length >= 4);
+  // the Royal Lists in the capital
+  const cap = new World({}, cityGenerator('capital', {}));
+  const C = cap.plan.meta.arena;
+  assert.equal(C.id, 'capital');
+  assert.ok(C.seats.length >= 20);
+  const folk = buildCityRoster(cap.plan, 'capital');
+  assert.equal(folk.cap_herald.venue, 'arena');
+  assert.ok(Object.values(folk).filter((n) => n.sched === 'arena').length >= 6);
+  void scheduleFor;
+});
+
+test('a fight on the sand: the prize and nothing else; a loss is not the end', () => {
+  const g = makeGame(), S = g.S;
+  S.t = dayOf(S.t) * DAY + 10 * HOUR;
+  const M = world.plan.meta.arena, side = g.arenaSide();
+  const o = ARN.offers(S, 'erantel', side.L, side.P).find((x) => x.key === 'bout0');
+  const coin0 = S.coin, inv0 = S.inv.length, slain0 = JSON.stringify(S.slain || {});
+  assert.equal(g.arenaOffer('erantel', 'bout0'), null);
+  const b = g.battle;
+  assert.equal(b.meta.arena, 'erantel');
+  assert.ok(!b.canFlee);
+  assert.ok(Math.hypot(g.player.body.pos.x - M.fight.x, g.player.body.pos.z - M.fight.z) < 3, 'out on the sand');
+  for (const u of b.units) if (u.side === 'enemy') { u.alive = false; u.hp = 0; }
+  b.state = 'victory';
+  g.endBattle(b);
+  assert.equal(S.coin, coin0 + o.prize, 'the purse, and not what the gladiators carried');
+  assert.equal(S.inv.length, inv0);
+  assert.equal(JSON.stringify(S.slain || {}), slain0, 'gladiators are not kills');
+  assert.ok(ARN.rec(S, 'erantel').done.bout0);
+  assert.match(g.arenaOffer('erantel', 'bout0'), /today/);
+  // lose one: hurt, carried out, alive
+  assert.equal(g.arenaOffer('erantel', 'bout2'), null);
+  const b2 = g.battle;
+  for (const u of b2.units) if (u.side === 'ally') { u.alive = false; u.hp = 0; }
+  b2.state = 'defeat';
+  g.endBattle(b2);
+  assert.ok(!S.dead, 'not dead');
+  assert.ok(S.player.hp > 0);
+  assert.ok(Math.hypot(g.player.body.pos.x - M.out.x, g.player.body.pos.z - M.out.z) < 3, 'carried out of the gate');
+  assert.equal(ARN.rec(S, 'erantel').losses, 1);
+});

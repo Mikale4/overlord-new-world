@@ -92,7 +92,7 @@ export const CITIES = {
     rumours: [
       [0, 'Emperor Jircniv Rune Farlord El Nix purged the old nobility and gave their lands to people who are actually competent. They call him the Bloody Emperor.'],
       [0, 'Fluder Paradyne, the Empire\'s court wizard, has lived for over two hundred years. He can cast sixth-tier magic. Nobody else alive can.'],
-      [0, 'The arena pays well. Its champion is a troll they call the Martial King. Workers fight there between jobs.'],
+      [0, 'The arena pays well. Its champion is Go Gin, the Martial Lord, a war troll who knows the martial arts. Workers fight there between jobs.'],
       [0, 'Workers are adventurers without a guild: they take the jobs the guild will not, for anyone who pays.'],
       [110, 'A team of workers was hired by a noble to explore a strange new tomb in the Kingdom. None of them came back.'],
       [140, 'The Emperor has allied with a magic caster king called Ainz Ooal Gown. People say the Emperor has not slept well since.'],
@@ -171,22 +171,7 @@ export function citySellPrice(dest, id, shop = null) {
   return Math.max(0, Math.round(it.value * (it.type === 'material' ? 0.8 : 0.4) * w * cheap));
 }
 
-// The Imperial Arena: a ladder of five bouts. Fights are to submission, not death.
-// A third entry names the fighter in the bout (workers fight under their own names, not as anyone's company).
-export const ARENA = [
-  { name: 'Two hungry workers', members: (L) => [['mercenary', L - 1, 'Worker'], ['bandit', L, 'Worker']], prize: 150 },
-  { name: 'An ogre from the Azerlisia', members: (L) => [['ogre', L + 1]], prize: 350 },
-  { name: 'A team of workers', members: (L) => [['mercenary', L, 'Worker'], ['bandit_archer', L, 'Worker archer'], ['merc_captain', L + 1, 'Worker team leader']], prize: 700 },
-  { name: 'Imperial Knights in exhibition', members: (L) => [['imperial', L + 1], ['imperial', L + 1]], prize: 1200 },
-  { name: 'The Martial King', members: (L) => [['troll', Math.max(L + 4, 20)]], prize: 3000, champion: true },
-];
-export function arenaBout(S, lvl) {
-  const a = (S.arena ||= { wins: 0, lastDay: -1 });
-  const B = ARENA[Math.min(a.wins, ARENA.length - 1)];
-  return { tier: Math.min(a.wins, ARENA.length - 1), name: B.name, prize: B.prize, champion: !!B.champion, members: B.members(clamp(Math.round(lvl), 3, 35)), done: a.lastDay === day(S.t) };
-}
-export function arenaWin(S) { const a = (S.arena ||= { wins: 0, lastDay: -1 }); a.lastDay = day(S.t); a.wins = Math.min(a.wins + 1, ARENA.length); }
-export function arenaLoss(S) { const a = (S.arena ||= { wins: 0, lastDay: -1 }); a.lastDay = day(S.t); }
+// The Imperial Arena itself, and the other arenas, are rpg/arena.js.
 
 // The dwarves pay a bounty for every quagoa band driven out of the tunnels.
 export function tunnelFight(lvl) {

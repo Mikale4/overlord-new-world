@@ -610,6 +610,98 @@ function lotBuilding(l, s, base) {
   return [yard, b];
 }
 
+// --- The Proving Ground: E-Rantel's old amphitheatre outside the West Gate (rpg/arena.js; invented) --------
+// An oval of rough stone on ground levelled for it: a sand floor inside a podium wall, four tiers of seats, an
+// outer wall with banners of the Kingdom. A tunnel through the north side leads from the lane off the West Road
+// onto the sand, where the Master of the Ring keeps his booth; stairs on the east and west climb into the stands.
+export const PROVING = { x: PLACES.proving.x, z: PLACES.proving.z, rx: 20, rz: 15, qf: 0.58, qp: 0.64, qs: 0.92 };
+const provQ = (x, z) => Math.hypot((x - PROVING.x) / PROVING.rx, (z - PROVING.z) / PROVING.rz);
+function provTop(base, q) { // the top solid block of the stands at this distance out (null: the open floor or outside)
+  const P = PROVING;
+  if (q < P.qf || q >= 1) return null;
+  if (q < P.qp) return base + 2;
+  if (q < P.qs) return base + 3 + Math.min(3, Math.floor((q - P.qp) / ((P.qs - P.qp) / 4)));
+  return base + 8;
+}
+function provingPlan(out) {
+  const P = PROVING, base = PLACES.proving.base, x0 = P.x - P.rx - 2, x1 = P.x + P.rx + 2, z0 = P.z - P.rz - 2, z1 = P.z + P.rz + 2;
+  const lane = { z0: Math.round(roadZ(P.x)) + 2, z1: P.z - P.rz }; // from the West Road down to the north gate
+  out.push({
+    id: 'proving_ground', bbox: [x0, base - 4, Math.min(z0, lane.z0 - 1), x1, base + 12, z1],
+    paint(p) {
+      p.cols(x0, z0, x1, z1, (x, z) => {
+        const dx = x - P.x, dz = z - P.z, q = provQ(x, z);
+        if (q >= 1.08) return;
+        for (let y = base - 4; y < base; y++) p.set(x, y, z, B.DIRT);
+        for (let y = base + 1; y <= base + 12; y++) p.set(x, y, z, 0);
+        if (q >= 1) { p.set(x, base, z, B.PATH); return; } // a trodden ring round the outside
+        const T = provTop(base, q);
+        if (T == null) { p.set(x, base, z, hash2(x, z, 21) < 0.08 ? B.GRAVEL : B.SAND); return; }
+        p.set(x, base, z, B.COBBLE);
+        const seat = q >= P.qp && q < P.qs, facade = q >= P.qs;
+        for (let y = base + 1; y <= T; y++) {
+          let b = facade ? (y >= base + 7 ? B.STONEBRICK : B.COBBLE) : y === T && seat ? ((T - base) % 2 ? B.PLANKS : B.STONEBRICK) : B.STONEBRICK;
+          if (facade) {
+            const ang = Math.atan2(dz / P.rz, dx / P.rx), cell = ((ang + Math.PI) / (Math.PI * 2)) * 32, frac = cell - Math.floor(cell);
+            if (q > 0.96 && frac > 0.25 && frac < 0.75 && y >= base + 1 && y <= base + 3) b = 0; // arches round the outside
+            if (q > 0.96 && frac > 0.25 && frac < 0.75 && y === base + 4) b = B.STONEBRICK;
+            if (q > 0.96 && frac < 0.1 && Math.floor(cell) % 4 === 0 && y >= base + 5 && y <= base + 6) b = B.BANNER_KING;
+          }
+          p.set(x, y, z, b);
+        }
+        if (facade && (x + z) % 2 === 0) p.set(x, base + 9, z, B.STONEBRICK);
+        // the north tunnel onto the sand
+        if (dz < 0 && Math.abs(dx) <= 2) {
+          for (let y = base + 1; y <= base + 3; y++) p.set(x, y, z, 0);
+          if (T >= base + 4) p.set(x, base + 4, z, B.STONEBRICK);
+          if (Math.abs(dx) === 2 && seat && (z - P.z) % 3 === 0) p.set(x, base + 3, z, B.LANTERN);
+        }
+        // stairs up into the stands, east and west
+        if (Math.abs(dz) <= 1 && q >= P.qp) {
+          const W = base + Math.max(0, Math.floor((1 - q) * P.rx * 0.9 + 0.2));
+          if (W < T) { p.set(x, W, z, B.STONEBRICK); for (let y = W + 1; y <= W + 3; y++) p.set(x, y, z, 0); }
+        }
+      });
+      // the lane from the road to the gate, levelled into whatever is there
+      p.cols(P.x - 2, lane.z0, P.x + 2, lane.z1, (x, z) => {
+        if (provQ(x, z) < 1.08) return;
+        const top = Math.floor(heightAt(x, z));
+        for (let y = Math.min(top, base) - 2; y < base; y++) p.set(x, y, z, B.DIRT);
+        p.set(x, base, z, Math.abs(x - P.x) <= 1 ? B.PATH : B.GRASS);
+        for (let y = base + 1; y <= Math.max(top, base) + 4; y++) p.set(x, y, z, 0);
+      });
+      // practice arms by the gate, a dummy and a target on the sand's edge, a lantern post at the lane's end
+      const gz = P.z - Math.round(P.rz * P.qf) + 1;
+      for (const s of [-4, 4]) p.set(P.x + s, base + 1, gz, B.RACK);
+      p.set(P.x - 7, base + 1, gz + 1, B.DUMMY); p.set(P.x + 7, base + 1, gz + 1, B.TARGET);
+      // the Master of the Ring's booth outside the gate: a table, a stool, a chalkboard of today's card, an awning
+      const bx = P.x + 4, bz = P.z - P.rz - 3;
+      p.set(bx, base + 1, bz, B.TABLE); p.set(bx + 1, base + 1, bz, B.CHAIR); p.set(bx - 1, base + 1, bz, B.BOARD);
+      p.box(bx - 1, base + 4, bz - 1, bx + 1, base + 4, bz + 1, B.WOOL_RED);
+      for (const [ax, az] of [[bx - 1, bz - 1], [bx + 1, bz - 1], [bx - 1, bz + 1], [bx + 1, bz + 1]]) if (!(ax === bx - 1 && az === bz) && !(ax === bx + 1 && az === bz)) for (let y = base + 1; y <= base + 3; y++) p.set(ax, y, az, B.LOG);
+      p.set(P.x - 3, base + 1, lane.z0 + 1, B.LOG); p.set(P.x - 3, base + 2, lane.z0 + 1, B.LOG); p.set(P.x - 3, base + 3, lane.z0 + 1, B.LANTERN);
+      p.set(P.x + 3, base + 1, lane.z0 + 1, B.LOG); p.set(P.x + 3, base + 2, lane.z0 + 1, B.SIGN);
+    },
+  });
+  out.interact.set(`${P.x + 3},${base + 2},${lane.z0 + 1}`, { type: 'sign', label: 'The Proving Ground', text: 'The Proving Ground. Bouts every day; the Master of the Ring keeps the card at his booth by the gate. Fights are to submission. The Garrison Cup every tenth day.' });
+  // where spectators sit: the middle tiers all round, clear of the tunnel and the stairs
+  const seats = [];
+  for (let k = 1; k <= 3; k++) for (let a = 0; a < 360; a += 10) {
+    const q = P.qp + (k + 0.5) * (P.qs - P.qp) / 4, t = (a * Math.PI) / 180;
+    const x = Math.round(P.x + Math.cos(t) * q * P.rx), z = Math.round(P.z + Math.sin(t) * q * P.rz), dx = x - P.x, dz = z - P.z;
+    if ((dz < 0 && Math.abs(dx) <= 3) || Math.abs(dz) <= 2) continue;
+    const T = provTop(base, provQ(x, z));
+    if (T == null || T < base + 3) continue;
+    if (!seats.some((s) => s.x === x && s.z === z)) seats.push({ x, y: T + 1, z });
+  }
+  out.meta.arena = {
+    id: 'erantel', floor: { x: P.x, y: base + 1, z: P.z }, fight: { x: P.x, y: base + 1, z: P.z - 2 }, from: { x: P.x, z: P.z + 4 },
+    gate: { x: P.x + 4, y: base + 1, z: P.z - P.rz - 2 }, out: { x: P.x - 2, y: base + 1, z: P.z - P.rz - 4 }, seats,
+  };
+}
+// where the West Road runs at this x (it leaves the West Gate heading west)
+function roadZ(x) { let best = 0, bd = 1e9; for (let z = 680; z <= 730; z++) { const r = roadInfo(x, z); if (r.d < bd) { bd = r.d; best = z; } } return best; }
+
 // --- Villages ------------------------------------------------------------------------------------
 function carnePlan(out) {
   const c = PLACES.carne, base = c.base;
@@ -1229,6 +1321,7 @@ export function buildPlan() {
   hollinPlan(out);
   waystationPlan(out);
   stablePlan(out);
+  provingPlan(out);
   coachStops(out, COACH_STOPS);
   nazarickPlan(out);
   wiseKingPlan(out);

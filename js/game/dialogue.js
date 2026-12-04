@@ -16,6 +16,7 @@ import * as NZ from '../rpg/nazarick.js';
 import { NAZ_FOLK, FOLK_GROUPS, FAVOURS } from '../data/nazarick_folk.js';
 import { MEMBER } from '../data/guild_members.js';
 import * as SUP from '../rpg/supreme.js';
+import { recordLines } from '../data/canon_db.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
@@ -501,7 +502,7 @@ function folkGroup(g, n, ent, group) {
   const S = g.S, back = { label: 'Back', fn: () => folkMenu(g, n, ent) };
   const list = NZ.folkKnown(S).filter((f) => f.group === group);
   return { who: n.name, text: FOLK_GROUPS.find(([k]) => k === group)[1] + '.', opts: [
-    ...list.map((f) => ({ label: `${f.name}, ${f.title}`, fn: () => ({ who: f.name, sub: f.title, text: `${f.desc}\n\n${f.line}${f.favour ? `\n\nFavour (for a ${NZ.RANKS[f.favourRank].name} or higher who serves the Tomb, once a day): ${FAVOURS[f.favour]}` : ''}`, opts: [{ label: 'Back', fn: () => folkGroup(g, n, ent, group) }] }) })), back] };
+    ...list.map((f) => ({ label: `${f.name}, ${f.title}`, fn: () => ({ who: f.name, sub: f.title, text: `${f.desc}\n\n${f.line}\n\n${recordLines(f.id).join('\n')}${f.favour ? `\n\nFavour (for a ${NZ.RANKS[f.favourRank].name} or higher who serves the Tomb, once a day): ${FAVOURS[f.favour]}` : ''}`, opts: [{ label: 'Back', fn: () => folkGroup(g, n, ent, group) }] }) })), back] };
 }
 function favourMenu(g, n, ent) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };

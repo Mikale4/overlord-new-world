@@ -69,7 +69,7 @@ export const NAZ_FOLK = [
   { id: 'entoma', group: 'pleiades', name: 'Entoma Vasilissa Zeta', title: 'Pleiades, the sixth', rank: 2,
     desc: 'An arachnoid in the shape of a small maid, whose face is a mask of insects and whose voice is borrowed. She commands bugs and eats people, and does not much hide either.',
     line: '"You look very... crunchy," says the voice that is not hers.' },
-  { id: 'aurora', group: 'pleiades', name: 'Aurora Omega', title: 'Pleiades, the hidden seventh', rank: 4,
+  { id: 'aurora', group: 'pleiades', name: 'Aureole Omega', title: 'Pleiades, the hidden seventh', rank: 4,
     desc: 'The seventh battle maid, whom the others call their youngest sister. She is posted away from them, on the Eighth Floor, and almost nobody outside the Tomb knows she exists.',
     line: 'You never meet her. Lupusregina only says, "There\'s seven of us, you know. Don\'t tell anyone."' },
 

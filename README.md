@@ -872,11 +872,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Left as they were:** the other fighters' lists (Gazef, Clementine, Narberal, Lupusregina, Shalltear, Albedo
   and the rest). I could not confirm more of what they use, so nothing is added on a guess.
 
-**The Tomb's people** (`js/data/nazarick_folk.js`)
+**The Tomb's people** (`js/data/nazarick_folk.js`, records in `js/data/canon_db.js`)
+- **Their records.** Each person's page shows what the story establishes about them:
+  - race, level, where they are, their duty, who made them, and what they carry;
+  - anything the sources I could check do not establish says "not established" rather than a guess. That
+    includes every job and racial class build.
+- **No official designs.** The game does not recreate the official character designs. The plan for the rest of
+  Nazarick and the timeline, and what is done so far, is in `EXPANSION.md`.
 - **Everyone in Nazarick the story names is in the game**, 34 entries in all:
   - **the Floor Guardians and the Overseer:** Albedo, Shalltear, Gargantua, Cocytus, Aura, Mare, Demiurge, Victim,
     Sebas and Pandora's Actor;
-  - **all seven Pleiades:** Yuri, Lupusregina, Narberal, CZ, Solution, Entoma and Aurora Omega;
+  - **all seven Pleiades:** Yuri, Lupusregina, Narberal, CZ, Solution, Entoma and Aureole Omega;
   - **the Ninth Floor:** Pestonya the head maid, the Head Chef, the Sous Chef at the bar, the Forty-One General
     Maids and Tuare;
   - **Area Guardians and others:** Nigredo, Rubedo, Neuronist, Kyouhukou, Eclair, Pulcinella and Gashokukochuuou;
@@ -884,7 +890,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Vampire Brides.
 - **How you meet them.** There are no new figures for them; you meet them in what they say and do.
   - Lupusregina in Carne Village tells you about them once you serve or supply the Tomb. She tells you about
-    more of them as the Tomb ranks you higher; Rubedo and Aurora Omega only once you are an Honoured Servant.
+    more of them as the Tomb ranks you higher; Rubedo and Aureole Omega only once you are an Honoured Servant.
   - Anyone you speak to inside the Tomb, and every Guardian at the audience, counts as met, whatever your stance.
   - Each has a short account of who they are and a line of their own.
 - **Favours**, once a day each, for the Tomb's servants:

@@ -39,7 +39,7 @@ const serve = (S, rank) => { const N = NZ.naz(S); N.stance = 'servant'; N.rank =
 
 test('everyone in the Tomb is here, with who they are and something to say', () => {
   for (const name of ['Albedo', 'Shalltear Bloodfallen', 'Gargantua', 'Cocytus', 'Aura Bella Fiora', 'Mare Bello Fiore', 'Demiurge', 'Victim', 'Sebas Tian', 'Pandora\'s Actor',
-    'Yuri Alpha', 'Lupusregina Beta', 'Narberal Gamma', 'CZ2128 Delta', 'Solution Epsilon', 'Entoma Vasilissa Zeta', 'Aurora Omega',
+    'Yuri Alpha', 'Lupusregina Beta', 'Narberal Gamma', 'CZ2128 Delta', 'Solution Epsilon', 'Entoma Vasilissa Zeta', 'Aureole Omega',
     'Pestonya Shortcake Wanko', 'The Head Chef', 'The Sous Chef', 'The Forty-One General Maids', 'Tuareninya Veyron',
     'Nigredo', 'Rubedo', 'Neuronist Painkill', 'Kyouhukou', 'Eclair Ecleir Eicler', 'Pulcinella', 'Gashokukochuuou',
     'Fenrir', 'Quadracile', 'The Evil Lords', 'Hanzo and the Eight Edge Assassins', 'The Vampire Brides']) {
@@ -116,4 +116,24 @@ test('their favours do what they say, once a day each, for the Tomb\'s servants 
   ask.fn();
   assert.equal(c.hp, CH.derived(c).maxHp);
   assert.ok(FOLK.pestonya);
+});
+
+test('the reference record: every one of the Tomb\'s people has one, facts filled or marked unknown, nothing else', async () => {
+  const { CANON_DB, recordLines, madeBy } = await import('../js/data/canon_db.js');
+  const { MEMBER } = await import('../js/data/guild_members.js');
+  for (const f of NAZ_FOLK) {
+    const e = CANON_DB[f.id];
+    assert.ok(e, f.id);
+    for (const k of ['race', 'level', 'where', 'duty', 'made']) assert.ok((e[k] != null) !== e.unknown.includes(k), `${f.id}.${k}`);
+    for (const k of e.checked) assert.ok(e[k] != null, `${f.id}: checked ${k} is filled`);
+    if (e.made && !['momonga', 'guild'].includes(e.made)) assert.ok(MEMBER[e.made], `${f.id} made by ${e.made}`);
+    if (e.level != null) assert.ok(e.level >= 1 && e.level <= 100);
+  }
+  assert.equal(Object.keys(CANON_DB).length, NAZ_FOLK.length, 'no record without a person');
+  assert.equal(madeBy('narberal'), 'Nishikienrai');
+  assert.equal(madeBy('gargantua'), 'won by the guild, not made by any member');
+  const lines = recordLines('aurora').join('\n');
+  assert.match(lines, /Race: not established/);
+  assert.match(lines, /Classes: not established/);
+  assert.match(recordLines('albedo').join('\n'), /Carries: .*Ginnungagap/);
 });

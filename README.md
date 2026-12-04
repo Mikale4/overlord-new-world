@@ -244,6 +244,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Trade, haggle, sell loot; rent inn rooms (and sleep in the bed you paid for), eat, rest.
 - Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty). It is marked on both maps
   with a blue house sign labelled "Your home", and the town map's legend lists it first, with its name and door.
+- Two-storey buildings have a stair of planks up an inside wall to the floor above, with a rail round the stairwell.
+  Upstairs, a home has a bedroom (bed, chest, table, shelves) and other buildings a store room. The stair keeps clear of
+  beds, counters and chests, and of the way down a guild's undercroft. Where no stair fits (the Magicians' Guilds, the
+  smallest houses, the Silver inn), the room below goes up to the roof instead of a sealed floor nobody can reach.
 - Gather herbs, mushrooms and wheat; mine ore with a pickaxe; chop wood with an axe; cook, brew, smith and craft
   (23 recipes at stations that exist in the world). Open chests (looting someone else's is theft).
 - Melt spare gear down and rework it into a better metal. Ask a smith while his forge is lit (Gerd Brenner in

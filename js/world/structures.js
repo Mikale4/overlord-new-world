@@ -216,6 +216,98 @@ const LAYOUTS = {
   shopfront(w, d, f, m) { m.l.spots.push([Math.floor(w / 2), 1, 1]); m.l.customer = [Math.floor(w / 2), 1, 2]; m.l.work = [Math.floor(w / 2) - 1, 1, d - 3]; },
 };
 
+// A building of more than one storey: for each floor above the ground, a stair of planks up along an inside wall
+// (three steps, where the rooms below leave room for them), a hole in that floor over it with a rail round it, and
+// the room up there furnished: a bedroom in a home, a store room anywhere else. Where no stair fits the floor is left
+// out, and the room below goes up to the roof. Returns the floors that have no stair (none, if all of them do).
+const STAIR_WALLS = (w, d) => [ // a line of cells along each inside wall: [cells, the way into the room]
+  [Array.from({ length: w - 2 }, (_, i) => [1 + i, d - 2]), [0, -1]], [Array.from({ length: d - 2 }, (_, i) => [1, d - 2 - i]), [1, 0]],
+  [Array.from({ length: d - 2 }, (_, i) => [w - 2, d - 2 - i]), [-1, 0]], [Array.from({ length: w - 2 }, (_, i) => [1 + i, 1]), [0, 1]],
+];
+function addStairs(w, d, floors, kind, furn, m, doorX, burnable) {
+  const k = (x, y, z) => `${x},${y},${z}`, taken = new Set(), noStair = [];
+  for (const [lx, ly, lz, b] of furn) if (b) taken.add(k(lx, ly, lz));
+  // where the people of the house stand (in bed, at work, at table), and the way in from the door
+  const keep = new Set();
+  const anchors = [...m.l.beds.map((b) => b.stand), ...m.l.spots, m.l.work, m.l.customer, m.l.master, m.l.boardStand, ...(m.l.rooms || []).map((r) => r.stand)];
+  for (const a of anchors) if (a) keep.add(`${a[0]},${a[2]}`);
+  for (let lz = 1; lz <= 2; lz++) for (let lx = doorX - 1; lx <= doorX + 1; lx++) keep.add(`${lx},${lz}`);
+  // a house may become a guild's base, and then a stair goes down from its floor at the door's column toward the
+  // back (undercroftPlan): the stair up keeps off it
+  if (kind === 'home' || kind === 'den') for (let lz = d - 5; lz <= d - 2; lz++) for (const lx of [doorX, doorX + 1]) keep.add(`${lx},${lz}`);
+  const inside = (x, z) => x >= 1 && x <= w - 2 && z >= 1 && z <= d - 2;
+  let comeIn = null; // where the stair below lands you, on the floor above it
+  for (let L = 1; L < floors; L++) {
+    const y0 = (L - 1) * 4; // the floor this stair starts from (its top is y0, you stand at y0 + 1)
+    const free = (x, z) => inside(x, z) && !(L === 1 && keep.has(`${x},${z}`)) && [1, 2, 3].every((dy) => !taken.has(k(x, y0 + dy, z)));
+    const walk = (x, z) => inside(x, z) && !taken.has(k(x, y0 + 1, z)) && !taken.has(k(x, y0 + 2, z));
+    // where you can walk on this floor from where you come onto it (the door, or the stair below), around `shut`
+    const reach = (shut) => {
+      const seen = new Set(), q = [L === 1 ? [doorX, 1] : comeIn];
+      while (q.length) {
+        const [x, z] = q.pop(), key = `${x},${z}`;
+        if (seen.has(key) || !walk(x, z) || shut.has(key)) continue;
+        seen.add(key);
+        q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+      }
+      return seen;
+    };
+    // the places people need to get to (where they stand to sleep, work or sit; beside a chest) stay in reach
+    const before = reach(new Set());
+    const nb = ([x, , z]) => [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]].map(([a, c]) => `${a},${c}`);
+    const keepNeeded = L === 1 ? [...keep].filter((c) => before.has(c)) : [];
+    const chestsNeeded = m.l.chests.filter((c) => c[1] === y0 + 1 && nb(c).some((q) => before.has(q)));
+    let found = null;
+    for (const [line, [nx, nz]] of STAIR_WALLS(w, d)) {
+      for (const dir of [1, -1]) {
+        const cells = dir > 0 ? line : [...line].reverse();
+        // three steps along the wall and the landing above them; you step onto the first from the cell before it
+        // along the wall, or from the room beside it
+        for (let i = 0; i + 3 < cells.length && !found; i++) {
+          const steps = cells.slice(i, i + 3), land = cells[i + 3], prev = cells[i - 1], side = [steps[0][0] + nx, steps[0][1] + nz];
+          if (!steps.every(([x, z]) => free(x, z)) || !inside(...land)) continue;
+          const shut = new Set(steps.map(([x, z]) => `${x},${z}`)), after = reach(shut);
+          const ok = (c) => c && after.has(`${c[0]},${c[1]}`) && !taken.has(k(c[0], y0 + 3, c[1])); // with headroom to step up
+          const from = ok(prev) && !keep.has(`${prev[0]},${prev[1]}`) ? prev : ok(side) ? side : null;
+          if (!from) continue;
+          if (keepNeeded.every((c) => after.has(c)) && chestsNeeded.every((c) => nb(c).some((q) => after.has(q)))) found = { steps, land, prev, nx, nz };
+        }
+        if (found) break;
+      }
+      if (found) break;
+    }
+    if (!found) { noStair.push(L); continue; }
+    const { steps, land, prev, nx, nz } = found;
+    comeIn = land;
+    steps.forEach(([x, z], i) => {
+      for (let dy = 1; dy <= i + 1; dy++) { furn.push([x, y0 + dy, z, B.PLANKS]); taken.add(k(x, y0 + dy, z)); }
+      furn.push([x, y0 + 4, z, 0]); // the hole in the floor above
+      for (let dy = 5; dy <= 7; dy++) taken.add(k(x, y0 + dy, z));
+    });
+    // the rail round the hole, upstairs: along its open side and across its end
+    for (const [x, z] of [...steps.map(([x, z]) => [x + nx, z + nz]), ...(prev ? [prev] : [])]) if (inside(x, z)) { furn.push([x, y0 + 5, z, B.FENCE]); taken.add(k(x, y0 + 5, z)); }
+    // and keep the landing, and the floor round it, clear to walk off the stair
+    const up = y0 + 4;
+    const clear = new Set([[land[0], land[1]], [land[0] + nx, land[1] + nz], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [land[0] + a, land[1] + b])].map(([x, z]) => `${x},${z}`));
+    const room = (x, z) => inside(x, z) && !clear.has(`${x},${z}`) && !taken.has(k(x, up + 1, z)) && !taken.has(k(x, up + 2, z));
+    const put = (x, z, b, h = 1) => { for (let dy = 1; dy <= h; dy++) { furn.push([x, up + dy, z, b]); taken.add(k(x, up + dy, z)); } };
+    // the room up there, in its corners and along its walls
+    const spots = [[1, d - 2], [w - 2, d - 2], [1, 1], [w - 2, 1], [Math.floor(w / 2), d - 2], [1, Math.floor(d / 2)], [w - 2, Math.floor(d / 2)]];
+    if (kind === 'home' || kind === 'den') {
+      for (const [[ax, az], [bx, bz]] of [[[1, d - 2], [2, d - 2]], [[w - 2, d - 2], [w - 3, d - 2]], [[w - 2, 1], [w - 3, 1]], [[1, 1], [2, 1]], [[1, d - 2], [1, d - 3]], [[w - 2, d - 2], [w - 2, d - 3]]]) {
+        if (room(ax, az) && room(bx, bz) && room(ax + (ax === 1 ? 1 : -1), az + (az === 1 ? 1 : -1))) { put(ax, az, B.BED); put(bx, bz, B.BED); break; }
+      }
+      const want = [[B.CHEST, 1], [B.TABLE, 1], [B.BOOKSHELF, 2], [B.POTS, 1]];
+      for (const [x, z] of spots) { if (!want.length) break; if (room(x, z)) { const [b, h] = want.shift(); put(x, z, b, h); if (b === B.CHEST && !burnable) m.l.chests.push([x, up + 1, z]); } } // (a burned house has no floor up there)
+    } else {
+      const want = [[B.CRATE, 2], [B.BARREL, 1], [B.SACKS, 1], [B.CHEST, 1], [B.BOOKSHELF, 2], [B.CRATE, 1]];
+      for (const [x, z] of spots) { if (!want.length) break; if (room(x, z)) { const [b, h] = want.shift(); put(x, z, b, h); if (b === B.CHEST && !burnable) m.l.chests.push([x, up + 1, z]); } } // (a burned house has no floor up there)
+    }
+    if (!taken.has(k(Math.floor(w / 2), up + 3, Math.floor(d / 2)))) furn.push([Math.floor(w / 2), up + 3, Math.floor(d / 2), B.LANTERN]);
+  }
+  return noStair;
+}
+
 // A building: walls, floors, windows, door, gable roof and an interior layout.
 export function building(o) {
   const { x, z, y, w, d, rot = 0, floors = 1, style = 'village', kind = 'home', id, place } = o;
@@ -226,6 +318,7 @@ export function building(o) {
   const furn = [];
   const m = { l: { beds: [], chests: [], spots: [] } };
   (LAYOUTS[kind] || LAYOUTS.home)(w, d, furn, m);
+  const open = floors > 1 ? addStairs(w, d, floors, kind, furn, m, doorX, !!o.burnFlag) : []; // floors left out: no stair fits
   const P = (a) => (a ? F.pt(a[0], a[1], a[2]) : null);
   const meta = {
     id, kind, place, style, rot, w, d, floors, zone: o.zone, ox: x, oy: y, oz: z,
@@ -237,7 +330,7 @@ export function building(o) {
     board: P(m.l.board), boardStand: P(m.l.boardStand),
     rooms: (m.l.rooms || []).map((r) => ({ bed: P(r.bed), stand: P(r.stand), chest: P(r.chest) })),
     stations: (m.l.stations || []).map((s) => ({ ...P(s), type: s[3] })),
-    bbox: F.bbox(1, Hh + Math.ceil(d / 2) + 3),
+    bbox: F.bbox(1, Hh + Math.ceil(d / 2) + 3), noStair: open,
     burnFlag: o.burnFlag, rebuildFlag: o.rebuildFlag,
   };
   const paint = (p, flags) => {
@@ -259,7 +352,7 @@ export function building(o) {
           const along = lz === 0 || lz === d - 1 ? lx : lz;
           if (ly % 4 === 2 && !corner && along % 3 === 1 && !(lz === 0 && Math.abs(lx - doorX) <= 1)) b = burned ? 0 : B.GLASS;
           if (burned && b) b = hole(lx, ly, lz) ? 0 : B.CHARRED;
-        } else if (ly < Hh && ly % 4 === 0) b = burned ? 0 : mat.floor;
+        } else if (ly < Hh && ly % 4 === 0 && !open.includes(ly / 4)) b = burned ? 0 : mat.floor;
         F.set(p, lx, ly, lz, b);
       }
     }

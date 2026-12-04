@@ -113,6 +113,10 @@ export class BattleView {
     this.cut = this.g.battleCut;
     if (this.cut) { this.camPitch = 1.1; this.camDist = 10; }
     this.center = this.wpos(Math.floor(G.w / 2), Math.floor(G.h / 2));
+    // the leaves over the field are cut from a block above its lowest ground (a bush on the ground stays)
+    let low = Infinity;
+    for (let i = 0; i < G.w * G.h; i++) if (!G.blocked[i]) low = Math.min(low, G.height[i]);
+    this.leafY = Math.floor(low === Infinity ? this.center.y : low) + 1;
     this.camCenter = this.center.clone(); this.pan = new THREE.Vector3();
     this.root.innerHTML = '<div class="bt-main"></div><div class="bt-fc hidden"></div><div class="bt-banner"></div><div class="bt-log"></div>';
     this.main = this.root.querySelector('.bt-main'); this.fc = this.root.querySelector('.bt-fc'); this.bannerEl = this.root.querySelector('.bt-banner'); this.logEl = this.root.querySelector('.bt-log');
@@ -153,6 +157,7 @@ export class BattleView {
     return model;
   }
   end() {
+    this.r.setLeafCut(null);
     for (const [, m] of this.models) { this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); disposeModel(m); }
     this.models.clear();
     this.r.scene.remove(this.tiles); this.tiles.geometry.dispose(); this.tiles.material.dispose();
@@ -1022,6 +1027,12 @@ export class BattleView {
     }
     this.vfx.update(bdt, this.clock);
     this.r.setCutaway(this.cut?.box || null, this.cut?.y);
+    // out of doors, the leaves over the field and between it and the camera are cut away, so a fight in a wood
+    // can be seen (the trunks stay, standing where the trees are)
+    if (!this.cut) {
+      const G = this.b.grid, p = cam.position, m = 7, f = Math.floor;
+      this.r.setLeafCut({ x0: Math.min(G.ox - m, f(p.x) - 3), z0: Math.min(G.oz - m, f(p.z) - 3), x1: Math.max(G.ox + G.w + m, f(p.x) + 4), z1: Math.max(G.oz + G.h + m, f(p.z) + 4) }, this.leafY, this.center);
+    }
     // camera: follow the action, shake on impact
     if (this.shot && this.clock > this.shot.until) this.shot = null;
     const want = (this.shot ? this.shot.center : this.camCenter).clone().add(this.pan);

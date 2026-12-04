@@ -133,12 +133,24 @@ vec3 paint(vec3 c, vec3 n, vec3 w, inout float alpha){
 const TERRAIN_FS = `
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform vec3 uTorch; uniform vec3 uFogCol;
 uniform float uFogNear; uniform float uFogFar; uniform float uOpacity; uniform vec4 uPlayer; uniform vec3 uPlayerCol; uniform float uTime;
-uniform vec4 uCutBox; uniform float uCutY; uniform vec3 uHaze; uniform float uGrade;
+uniform vec4 uCutBox; uniform float uCutY; uniform vec4 uLeafBox; uniform float uLeafY; uniform vec4 uFocus; uniform vec3 uHaze; uniform float uGrade;
 varying vec3 vCol; varying vec2 vLit; varying vec3 vN; varying float vDepth; varying vec3 vW; varying float vPat;
 ${PAINT}
 void main(){
   // Dollhouse cutaway: inside a building, everything of it above head height is not drawn.
   if (vW.y > uCutY && vW.x > uCutBox.x && vW.x < uCutBox.z && vW.z > uCutBox.y && vW.z < uCutBox.w) discard;
+  // In a fight under trees, the leaves over the field (and between it and the camera) are not drawn either.
+  // (whole blocks: the block a face belongs to is just behind it)
+  if (uLeafY < 9000.0 && int(floor((vPat + 0.001) * 0.5)) == 9) {
+    vec3 lb = floor(vW - normalize(vN) * 0.01);
+    if (lb.y >= uLeafY && lb.x >= uLeafBox.x && lb.x < uLeafBox.z && lb.z >= uLeafBox.y && lb.z < uLeafBox.w) discard;
+  }
+  // and a trunk standing between the camera and the fight is drawn see-through (every other pixel)
+  if (uFocus.w > 0.0 && int(floor((vPat + 0.001) * 0.5)) == 8) {
+    vec3 cf = uFocus.xyz - cameraPosition; float L = length(cf); vec3 dir = cf / L;
+    float t = dot(vW - cameraPosition, dir);
+    if (t > 0.0 && t < L - 1.0 && length(vW - cameraPosition - dir * t) < uFocus.w * (0.35 + 0.65 * t / L) && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) discard;
+  }
   float s = vLit.x, b = vLit.y;
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
@@ -206,7 +218,7 @@ export class Renderer {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.5, 0.5, 0.5) },
       uTorch: { value: new THREE.Color(1, 0.7, 0.4) }, uFogCol: { value: new THREE.Color(0.6, 0.7, 0.8) }, uFogNear: { value: 50 }, uFogFar: { value: 160 },
       uPlayer: { value: new THREE.Vector4(0, 0, 0, 0) }, uPlayerCol: { value: new THREE.Color(0.9, 0.65, 0.35) }, uTime: { value: 0 },
-      uCutBox: { value: new THREE.Vector4(0, 0, 0, 0) }, uCutY: { value: 9999 },
+      uCutBox: { value: new THREE.Vector4(0, 0, 0, 0) }, uCutY: { value: 9999 }, uLeafBox: { value: new THREE.Vector4(0, 0, 0, 0) }, uLeafY: { value: 9999 }, uFocus: { value: new THREE.Vector4(0, 0, 0, 0) },
       uHaze: { value: new THREE.Color(1, 0.8, 0.6) }, uGrade: { value: 1 },
     };
     const mk = (opacity, extra = {}) => new THREE.ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...this.U, uOpacity: { value: opacity } }, ...extra });
@@ -372,6 +384,14 @@ export class Renderer {
     if (!box) { this.U.uCutY.value = 9999; this.cut = null; return; }
     this.U.uCutBox.value.set(box.x0, box.z0, box.x1, box.z1); this.U.uCutY.value = y;
     this.cut = { ...box, y };
+  }
+  // Leaves over a fight: inside box = {x0, z0, x1, z1} (whole blocks), every leaf block at y and above is not drawn
+  // (null: draw them all).
+  // focus: the point the camera looks at, and the radius round it within which trunks in the way are see-through
+  setLeafCut(box, y, focus, radius = 3.5) {
+    if (!box) { this.U.uLeafY.value = 9999; this.U.uFocus.value.w = 0; return; }
+    this.U.uLeafBox.value.set(box.x0, box.z0, box.x1, box.z1); this.U.uLeafY.value = y;
+    if (focus) this.U.uFocus.value.set(focus.x, focus.y + 0.9, focus.z, radius); else this.U.uFocus.value.w = 0;
   }
   setPlayerLight(pos, radius) {
     this.U.uPlayer.value.set(pos.x, pos.y + 1, pos.z, radius);

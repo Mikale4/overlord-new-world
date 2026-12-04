@@ -63,7 +63,37 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Sunlight Scripture, Momon at the inn, Hamsuke, the ambush of the Swords of Darkness, the cemetery outbreak,
   the bandit hideout, the god battle, the lizardmen defence, Cocytus, the Katze spectacle — some with battles you can win
   or lose. Outcomes change canon: e.g. save the Swords of Darkness or Enri's parents and they stay alive afterwards.
+- **The Guardians as they look in canon** (render/guardians.js), each a model of its own, not a recoloured person:
+  - **Demiurge:** a red pinstriped three-piece suit with peach lapels, white shirt and red tie, a pocket square,
+    white cuffs and black gloves; black hair swept back, round spectacles over closed eyes, silver earrings, and a
+    tail of lavender plates ending in a spiked tip. His **true form** has the same suit under a green frog's head
+    (red slit eyes, a toothed grin, a pale throat, his tiny spectacles still on the snout, a black spiky crest and
+    pointed ears), green clawed hands, and leathery bat wings on green bones with white claws at the wrists.
+  - **Cocytus:** a towering insect warrior of pale blue ice: four arms (the lower pair holds a katana), a long
+    plated tail with ice thorns, three blue eyes, mandibles, spiked shoulders, elbows and knees, frost on his
+    shell, and the halberd Decapitation Fang.
+  - **Shalltear,** in her three forms. Her **ball gown** is dark purple, with a white and pink petticoat, frills at
+    the cuffs and capelet, a crimson sash with a bow at the hip, a bonnet with a great striped bow over a silver
+    ponytail, and a black parasol with red ties. Her **Valkyrie armour** is crimson plate with round pauldrons,
+    an owl-like helm with little white wings, clawed gauntlets, a long open-fronted pleated skirt, spiked greaves,
+    great white feathered wings and the Spuit Lance (a violet orb in a cage, a long jagged blade). Her **True
+    Vampire** form is gaunt and hunched in purple rags, with a lamprey's mouth (rings of teeth round a long red
+    tongue), glowing red eyes, long lavender hair and tendrils floating round her, long claws, and blood-red
+    flames.
+- **Blood Frenzy.** At the Death Contract hideout Shalltear walks out in her ball gown. Attack her, and when a
+  blow takes her below 60% of her health she sees her own blood and loses herself: the gown tears, she becomes the
+  True Vampire mid-fight (her model changes where she stands), and from then on she hits 35% harder, moves a step
+  further, shakes off stun, sleep, charm, fear, slow and freezing, and every blow she lands heals her by a quarter
+  of the damage. It happens once a fight. At the Tomb's watch she comes in her armour and stays in control.
 - Approaching Nazarick is not free: a maid warns you off, and coming back brings out the Tomb's watch (see below).
+- **Where people sleep.** Everyone who goes to bed lies down in a real bed, along it with their head on the pillow:
+  their own if they have one (a couple, or a child with a parent, share one side by side, and never three to a bed).
+  The smith, the priest, the guildmaster, the mayor and every innkeeper have a bed in the building they live in. The
+  people who live at an inn take its guest rooms, two to a bed, an empty bed before a shared one, but never the room
+  you have rented. Anyone left over (E-Rantel's copper-plate inn houses twenty-odd adventurers and mercenaries)
+  sleeps sitting up, chin on chest: at a table first, then against the common room's walls, one to a place. Nobody
+  sleeps stretched out on the floor. A sleeper is asleep either way: they don't see your crimes and you wake them to
+  talk. The innkeeper's own bed is not one of the rooms you can rent.
 
 **Character**
 - Creation in six steps: identity, race, class, point-buy attributes, appearance, origin.
@@ -165,7 +195,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   won't throw it at them.
 
 **Living world**
-- About 150 NPCs (27 of them canon characters) with daily routines (work, meals, inn, temple, patrols, sleep in their own beds), memory of what you
+- About 150 NPCs (27 of them canon characters) with daily routines (work, meals, inn, temple, patrols, sleep in their own beds: see *Where people sleep*), memory of what you
   did to or for them, and affection.
 - **Ordinary people talk like people** (`js/data/lines.js`, about 500 hand-written lines, chosen by `js/sim/talk.js`).
   What someone says depends on who they are (farmer, guard, the silver inn's keeper, an Imperial Knight), where,
@@ -396,7 +426,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   You ride it at those speeds in open country and keep to a canter (40% faster than running) in a town's streets,
   sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you press Z (or the
   footprints button), go through a door, ride into water too deep to wade or climb onto your wagon (getting down
-  leaves you at your own running pace; Z again to walk quietly), and it stands tied up where you got down, a step to your side. If something carries you away without
+  leaves you at your own running pace; Z again to walk quietly), and it stands tied up where you got down, a step to your side, on a spot where the whole horse fits (clear of signposts, fences and walls, so climbing back on never puts you inside one). If something carries you away without
   it (a teleport, a beating, a journey abroad), it waits at the last place you rode it. A
   brown diamond on the mini-map and the map shows where. Fodder is 4c a day, paid at dawn; a horse you can't feed
   slows a little more each day until it is fed. It stands by in a fight: monsters and beasts sometimes wound it
@@ -506,7 +536,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     crystal throne. Ainz sits on it, Albedo stands beside it, and the Guardians (Cocytus, Demiurge, Aura, Mare and
     Shalltear) stand at the foot of the dais. Walk up the carpet and the audience starts: serve the Tomb, trade with
     it, refuse, or defy it. That answer is a dialogue choice. Before and after it you can speak to each Guardian,
-    to Ainz, to the knights and the liches, and each has their own lines. Try to climb the dais and Albedo stops
+    to Ainz, to the knights and the liches, and each has their own lines. Defy him and Demiurge stops pretending:
+    he stands there for the rest of the audience in his true form, a frog-headed demon with leathery wings. Try to climb the dais and Albedo stops
     you. When it is over a Gate opens on the carpet; walk into it to leave.
   - **The Ice Prison and the Glacier (Fifth Floor):** a row of five ice cells with iron bars, bones in some of them,
     and outside them a yard with the Neuronist's chair, tables and a rack, lanterns on ice posts, and a snowfield
@@ -522,7 +553,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   you beat it:
   1. Two Shadow Demons and an Eight Edge Assassin (level 48).
   2. Narberal Gamma of the Pleiades (level 63) leading Shadow Demons and an assassin.
-  3. Shalltear Bloodfallen (level 100) with two of her Vampire Brides.
+  3. Shalltear Bloodfallen (level 100), in her crimson Valkyrie armour with the Spuit Lance, and two of her Vampire Brides.
 
   What happens next:
   - **Beat it,** and the Tomb's standing with you falls and its attention rises. The first time (unless you are its

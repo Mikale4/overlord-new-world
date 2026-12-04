@@ -13,6 +13,8 @@ function boxHits(world, x, y, z, h = HEIGHT) {
   for (let yy = y0; yy <= y1; yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) if (BLOCKS[world.getBlock(xx, yy, zz)].solid) return true;
   return false;
 }
+// Room for a body (a person, or a horse under you) to stand at (x, y, z) without its box inside any block.
+export function bodyFits(world, x, y, z) { return !boxHits(world, x, y, z); }
 export function inWater(world, p) {
   return world.getBlock(Math.floor(p.x), Math.floor(p.y + 0.6), Math.floor(p.z)) === B.WATER;
 }

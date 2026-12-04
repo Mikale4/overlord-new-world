@@ -5,7 +5,7 @@ import { World } from '../world/world.js';
 import { Renderer, THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, disposeModel, setDetailedPeople, detailedPeople } from '../render/models.js';
 import { Input } from './input.js';
-import { moveBody } from './physics.js';
+import { moveBody, bodyFits } from './physics.js';
 import { Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
@@ -931,21 +931,35 @@ export class Game {
       water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.` }[why];
     if (msg) this.ui.toast(msg, 2800);
   }
-  // A step to your side (or behind you) where a horse can stand, so you don't get down inside it.
+  // A step to your side (or behind you) where a horse can stand, so you don't get down inside it. The whole of its
+  // body has to fit, not just the spot under its middle: a horse left half inside a signpost or a fence has you stuck
+  // in that post the moment you mount. Failing every step round you, it stands where you do.
   besideYou(p) {
-    const yaw = this.player.yaw, W = this.world;
-    for (const [dx, dz] of [[Math.cos(yaw), -Math.sin(yaw)], [-Math.cos(yaw), Math.sin(yaw)], [-Math.sin(yaw), -Math.cos(yaw)]]) {
-      const x = p.x + dx * 1.4, z = p.z + dz * 1.4, y = W.surfaceY(Math.floor(x), Math.floor(z), p.y, 1, 1);
-      if (y != null && Math.abs(y - p.y) <= 1 && !W.isWater(Math.floor(x), Math.floor(y), Math.floor(z)) && !W.isSolid(Math.floor(x), Math.floor(y) + 1, Math.floor(z))) return { x, y, z };
+    const yaw = this.player.yaw, W = this.world, s = Math.sin(yaw), c = Math.cos(yaw);
+    const dirs = [[c, -s], [-c, s], [-s, -c], [c - s, -s - c], [-c - s, s - c], [s, c], [c + s, c - s], [s - c, s + c]];
+    for (const d of [1.4, 2.2]) for (const [ux, uz] of dirs) {
+      const L = Math.hypot(ux, uz), x = p.x + ux / L * d, z = p.z + uz / L * d, y = W.surfaceY(Math.floor(x), Math.floor(z), p.y, 1, 1);
+      if (y == null || Math.abs(y - p.y) > 1 || W.isWater(Math.floor(x), Math.floor(y), Math.floor(z)) || !bodyFits(W, x, y, z)) continue;
+      return { x, y, z };
     }
     return { x: p.x, y: p.y, z: p.z };
+  }
+  // Somewhere clear for you and the horse under you, as near (x, y, z) as can be found: the spot itself if it is clear.
+  clearSpot(x, y, z) {
+    const W = this.world;
+    if (bodyFits(W, x, y, z)) return { x, y, z };
+    for (let r = 0.25; r <= 2; r += 0.25) for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+      for (const ny of [y, y + 1]) if (bodyFits(W, nx, ny, nz) && W.isSolid(Math.floor(nx), Math.floor(ny) - 1, Math.floor(nz))) return { x: nx, y: ny, z: nz };
+    }
+    return { x, y, z };
   }
   mount() {
     const S = this.S, h = S.horse, e = this.entities.horse;
     if (!h || !e || !h.wait) return;
     if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); }
-    const p = this.player.body.pos;
-    p.x = e.body.pos.x; p.y = e.body.pos.y; p.z = e.body.pos.z;
+    const p = this.player.body.pos, at = this.clearSpot(e.body.pos.x, e.body.pos.y, e.body.pos.z); // never up into a post
+    p.x = at.x; p.y = at.y; p.z = at.z;
     this.player.body.vel = { x: 0, y: 0, z: 0 };
     this.player.yaw = e.yaw;
     h.wait = null;
@@ -1716,7 +1730,8 @@ export class Game {
     if (!bid) allowed = true;
     else if (S.house === bid || (S.guild && S.guild.base === bid)) allowed = true;
     else if (b.kind === 'inn') {
-      if (S.room && S.room.building === bid && (info.room == null || S.room.room === info.room || S.room.room == null)) allowed = true;
+      if (info.room == null) why = 'This is the innkeeper\'s own bed, not one of the rooms.';
+      else if (S.room && S.room.building === bid && (S.room.room === info.room || S.room.room == null)) allowed = true;
       else why = 'This bed belongs to the inn. Rent a room from the innkeeper first.';
     } else why = 'This is someone else\'s bed.';
     if (!allowed) {

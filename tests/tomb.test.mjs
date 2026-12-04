@@ -200,7 +200,32 @@ test('the Tomb inside: forty-one banners, and the Guardians and its torturer in 
   assert.equal(BANNER_COUNT, 41);
   for (const p of ['aura', 'mare', 'demiurge', 'neuronist', 'albedo', 'cocytus', 'shalltear', 'death_knight', 'elder_lich']) assert.ok(PRESETS[p], p);
   assert.equal(PRESETS.neuronist.race, 'brain_eater');
-  assert.ok(PRESETS.demiurge.noHorns && PRESETS.demiurge.glasses, 'Demiurge: no horns, spectacles');
+  // built to canon (render/guardians.js), each in every form the story shows
+  for (const [p, canon] of [['demiurge', 'demiurge'], ['demiurge_demon', 'demiurge_demon'], ['cocytus', 'cocytus'], ['shalltear', 'shalltear'], ['shalltear_armor', 'shalltear_armor'], ['shalltear_true', 'shalltear_true']]) assert.equal(PRESETS[p]?.canon, canon, p);
+});
+
+test('defy Ainz to his face, and Demiurge shows you his true form', () => {
+  const g = makeGame(), S = g.S;
+  warned(g);
+  g.scenes.nazarickApproach(20);
+  pick(g, /^Fight$/);
+  endFight(g, 'defeat');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('lupus'));
+  pick(g, /Follow her/);
+  walkTo(g, SPOTS.gateUp);
+  pick(g, /Continue/);
+  walkTo(g, SPOTS.footOfDais);
+  const suit = g.tomb.find('demiurge');
+  assert.ok(suit && !suit.model.userData.wings, 'in his suit');
+  pick(g, /monster rules/);
+  const demon = g.tomb.find('demiurge');
+  assert.ok(demon && demon !== suit && demon.model.userData.wings, 'wings out: the frog-headed demon');
+  assert.match(g.shown.text, /frog/);
+  assert.equal(NZ.naz(S).stance, 'enemy');
+  pick(g, /Continue/);
+  g.tomb.use(demon);
+  assert.ok(g.shown, 'and he can still be spoken to');
 });
 
 test('beating the watch: its master wants to see you, and the next watch is worse', () => {

@@ -13,6 +13,11 @@ import * as NZ from '../rpg/nazarick.js';
 import * as WAR from '../rpg/war.js';
 import { MONSTERS } from '../data/monsters.js';
 
+const BLOOD_FRENZY = {
+  at: 0.6, model: 'shalltear_true', label: 'Blood Frenzy', col: 0xd01828, boost: { dmg: 1.35, move: 1, acc: -8, drain: 0.25, cleanse: true },
+  text: 'A cut opens on Shalltear\'s cheek and she touches the blood with one finger. Then she stops being a girl. The gown tears to rags, her face splits into a ring of teeth around a long red tongue, and red fire pours off her: Blood Frenzy. She is not playing any more.',
+};
+
 export class Scenes {
   constructor(g) { this.g = g; this.active = null; this.actors = []; }
 
@@ -251,6 +256,8 @@ export class Scenes {
   }
 
   // ------------------------------------------------------------------ Death Contract hideout, day 12 night
+  // Hurt her and see her own blood, and Shalltear loses herself: the ball gown tears, her face opens into a lamprey's
+  // ring of teeth, and she becomes the True Vampire (a new model, harder hits, a longer stride, and every blow feeds her).
   s_shalltear_hideout() {
     const g = this.g;
     this.actor('shalltear', PLACES.hideout, 0, { dist: 14 });
@@ -258,7 +265,7 @@ export class Scenes {
       'Screams echo out of the cave in the hillside: men begging, then silence. A girl in a ball gown, silver hair, a parasol, walks out of the cave mouth, humming. Her mouth and dress are wet with blood.\n\nShe has not noticed you. Yet.',
       [
         { label: 'Stay absolutely still', fn: () => this.say('Shalltear', 'She tilts her head, sniffs the air, then wanders back inside. You do not breathe until you are a mile away.') },
-        { label: 'Attack her', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('shalltear', 'enemy')], title: 'Shalltear Bloodfallen', canFlee: false, meta: { lethal: true } }, () => this.finish(true)) },
+        { label: 'Attack her', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('shalltear', 'enemy', { morph: BLOOD_FRENZY })], title: 'Shalltear Bloodfallen', canFlee: false, meta: { lethal: true } }, () => this.finish(true)) },
       ]);
   }
 
@@ -372,15 +379,15 @@ export class Scenes {
     const T = PLACES.nazarick, shade = { look: MONSTERS.shadow_demon.look, dist: 3 };
     if (tier === 0) { this.actor('eight_edge', T, 0, { dist: 4 }); this.actor('imp', T, 1, shade); this.actor('imp', T, 2, shade); }
     if (tier === 1) { this.actor('narberal', T, 0, { dist: 5 }); this.actor('eight_edge', T, 1, { dist: 4 }); this.actor('imp', T, 2, shade); }
-    if (tier === 2) { this.actor('shalltear', T, 0, { dist: 4 }); this.actor('vampire_bride', T, 1, { dist: 4 }); this.actor('vampire_bride', T, 2, { dist: 4 }); }
+    if (tier === 2) { this.actor('shalltear_armor', T, 0, { dist: 4 }); this.actor('vampire_bride', T, 1, { dist: 4 }); this.actor('vampire_bride', T, 2, { dist: 4 }); }
     const owed = NZ.audienceOwed(S) && !!N.stance; // an informer: let go from its prison, never heard by its master
     const why = enemy ? 'The Tomb does not warn its enemies twice. ' : owed ? 'The Tomb let you go once, and you came back. ' : N.stance ? 'You were told not to come to the Tomb uninvited. ' : 'You were warned. ';
     const text = [
       `${why}The grass is empty, and then it is not. Your shadow stretches the wrong way across the ground and stands up, and two more stand up with it: demons of living darkness with long white claws. Behind them something unfolds out of the dark, all legs and blades, eight of them, and their edges catch the light.\n\nNothing speaks. They have been told what to do with you.`,
       `${why}A maid in black and white is standing on the tomb's wall with her arms folded, black hair tied back, looking down at you the way you would look at a beetle on a dinner plate.\n\n"This lower lifeform again," says Narberal Gamma of the Pleiades. "The master was too kind to you." Lightning crawls over her fingers. Around you, the shadows stand up.`,
-      `${why}The air turns cold and smells of blood. A girl in a crimson ball gown walks out of nothing, a lance as tall as a man resting on her shoulder and two pale women in white at her heels.\n\n"So you are the one who keeps knocking on our door, de arinsu," says Shalltear Bloodfallen, Guardian of the First, Second and Third Floors. She smiles, and her teeth are not human teeth. "Ainz-sama said I may play with you a little."`,
+      `${why}The air turns cold and smells of blood. A girl walks out of nothing in plate the colour of fresh blood, white wings folded at her back, a lance twice her height resting on her shoulder and two pale women in white at her heels. She was wearing a ball gown a moment ago; the gown is gone, the armour simply there.\n\n"So you are the one who keeps knocking on our door, de arinsu," says Shalltear Bloodfallen, Guardian of the First, Second and Third Floors. She smiles, and her teeth are not human teeth. "Ainz-sama said I may play with you a little."`,
     ][tier];
-    const units = () => W.units.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl }));
+    const units = () => W.units.map(([mid, lvl, model]) => unitFromMonster(mid, 'enemy', { lvl, model }));
     const alive = NZ.takenAlive(S);
     const note = owed ? '(They would rather see you go than chase you: fleeing the fight is easier than usual. If they take you, it will be up to the Throne Room: its master has judged you, but never heard what you want from the Tomb.)'
       : !enemy ? '(They would rather see you go than chase you: fleeing the fight is easier than usual.)'

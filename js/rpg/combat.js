@@ -61,7 +61,7 @@ export function unitFromMonster(id, side, o = {}) {
     s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: 0, counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
     abilities: acts, passives: pas, traits: tr, style: monsterStyle(tr), shield: tr.has('block'), fury: 0, combo: null, extraMove: 0, tags: m.tags, resist: m.resist || {}, immune: m.immune || [],
     flying: !!m.flying, undying: P('undying') ? 1 : 0, statuses: [], controlled: o.controlled ?? false, ai: o.ai || (ranged ? 'ranged' : 'balanced'),
-    model: m.model, look: m.look, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: side === 'enemy' ? -1 : 1, flee: m.flee || 0, summonTurns: o.summonTurns || 0, summoner: o.summoner || null,
+    model: o.model || m.model, look: m.look, morph: o.morph || null, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: side === 'enemy' ? -1 : 1, flee: m.flee || 0, summonTurns: o.summonTurns || 0, summoner: o.summoner || null,
   };
 }
 
@@ -1065,6 +1065,7 @@ export class Battle {
       if (t.undying && !t.undyingUsed) { t.undyingUsed = true; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying)` }); return amount; }
       this.kill(t, src);
     }
+    if (t.morph && t.alive && !t.morphed && t.hp <= t.maxHp * t.morph.at) this.morph(t);
     this.addFury(t, 6);
     if (dtype === 'fire' && !o.dot && !o.env && this.groundAt(t.x, t.z)?.type === 'brambles') this.ignite(t.x, t.z, src);
     if (shock && t.alive) {
@@ -1082,6 +1083,20 @@ export class Battle {
       if (!t.boss || this.rng.chance(0.4)) { t.statuses.push({ id: 'frozen', turns: 1, src: src?.uid }); this.emit({ type: 'status', uid: t.uid, status: 'frozen', text: `${t.name}, soaked through, freezes solid!` }); }
     }
     return amount;
+  }
+  // A second form that breaks loose when the unit is hurt badly enough (Shalltear's Blood Frenzy): a new model, harder
+  // hits, a longer stride and a thirst that heals her with every blow.
+  morph(t) {
+    const M = t.morph, b = M.boost || {};
+    t.morphed = true;
+    if (M.model) t.model = M.model;
+    if (b.dmg) t.s.dmg = t.s.dmg.map((v) => v * b.dmg);
+    if (b.move) t.s.move += b.move;
+    if (b.acc) t.s.acc += b.acc;
+    if (b.eva) t.s.eva += b.eva;
+    if (b.drain) t.s.drain = (t.s.drain || 0) + b.drain;
+    if (b.cleanse) t.statuses = t.statuses.filter((s) => !['stun', 'sleep', 'charm', 'fear', 'slow', 'frozen'].includes(s.id));
+    this.emit({ type: 'morph', uid: t.uid, model: t.model, label: M.label, col: M.col, text: M.text });
   }
   heal(t, amount, src, quiet = false) {
     if (!t.alive || amount <= 0) return 0;

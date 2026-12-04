@@ -7,6 +7,7 @@ import * as THREE from '../../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
 import { ainzRegalia, guildStaff } from './ainz.js';
+import { CANON, CANON_METALS, canonWeapon } from './guardians.js';
 
 const S = 0.024, OLD = 0.0625, TAU = Math.PI * 2;
 const H = VX.hash3, glow = VX.glow;
@@ -39,6 +40,8 @@ export const HAIR_STYLES = { f: ['long', 'bob', 'bun', 'braid'], m: ['short', 'm
 // ------------------------------------------------------------------------------------------ the description
 // Overlord's look (sp) and race look (R) become a people.js description (L), and notes for the extras.
 function describe(sp, R) {
+  // the Floor Guardians are built from their own designs (guardians.js)
+  if (sp.canon && CANON[sp.canon]) return { L: CANON[sp.canon].look(sp), armor: 'canon', col: 0, trim: 0, scale: sp.scale || 1 };
   const race = sp.race || 'human', fem = sp.sex === 'f';
   const armor = ARMOR_ALIAS[sp.armor] || sp.armor || 'cloth', ar = ARMOR[armor] || ARMOR.cloth, col = sp.armorCol ?? ar.body;
   const L = { fem, skin: sp.skin ?? 0xe8b894, hair: sp.hair ?? 0x3a2a1a };
@@ -394,6 +397,7 @@ function longCape(M, r, col, collar) {
 // Drawn in the hand's own frame: the grip at the origin, the blade along +z, its edges up and down (y).
 function weaponGrid(type, metal) {
   if (metal === 'guild') return guildStaff();
+  if (CANON_METALS.has(metal)) return canonWeapon(metal);
   const g = new VX.Grid(); g.jit = 0.03;
   const [md, m, ml] = METAL[metal] || METAL.iron, grip = LEATHER_D, gripL = 0x6a4a2e;
   const wrap = (z0, z1) => { for (let z = z0; z <= z1; z++) for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(x, y, z, (z & 1) ? grip : gripL); };
@@ -516,12 +520,20 @@ function cachedGeo(key, fn) {
   return v;
 }
 
+// the lowest row of the left fist (where the grip goes), and the finished, meshed model
+function handLow(M, r) { let lowY = 99; M.parts.fArmL.grid.each((x, y) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; }); return lowY; }
+function finish(M, r, lowY, extras) {
+  let topY = 0; for (const n of ['head', 'hat']) if (M.parts[n]) M.parts[n].grid.each((x, y) => { if (y > topY) topY = y; });
+  return { ...meshModel(M), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
+}
+
 // The model, ready for models.js: { root, rig, height, extras }.
 export function buildFolk(sp, R) {
   const key = JSON.stringify(sp) + (FOLK_OPTS.merge ? ':m' : '');
   const D = describe(sp, R);
   const data = cachedGeo('f:' + key, () => {
     const M = PEOPLE.build(D.L), r = M.raw, race = sp.race || 'human', skin = r.skin;
+    if (D.armor === 'canon') { const lowY = handLow(M, r), extras = CANON[sp.canon].dress(M, r, sp) || []; return finish(M, r, lowY, extras); }
     // armour
     const plate = D.armor === 'plate' || D.armor === 'darkplate';
     if (D.armor === 'chain') mailCoat(M, r);
@@ -555,9 +567,7 @@ export function buildFolk(sp, R) {
     if (R.halo) halo(M, r);
     if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
     else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
-    let lowY = 99; M.parts.fArmL.grid.each((x, y, z) => { if (y < lowY && Math.abs(x - r.armX) <= 1) lowY = y; });
-    let topY = 0; for (const n of ['head', 'hat']) if (M.parts[n]) M.parts[n].grid.each((x, y) => { if (y > topY) topY = y; });
-    return { ...meshModel(M), r: { Hp: r.Hp, E: r.E, Wr: r.Wr, B: r.B, HR: r.HR, armX: r.armX, dC: r.b.dC, big: r.kind === 'big', top: (topY + 1) * S }, hand: lowY + 2.2, extras };
+    return finish(M, r, handLow(M, r), extras);
   });
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;

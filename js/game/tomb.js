@@ -227,7 +227,7 @@ export class TombVisit {
   // At the foot of the dais: an audience, or for the Tomb's enemy, judgment.
   atThrone() { return this.why === 'prison' ? this.judgment() : this.audience(); }
   throneRoom() {
-    return 'Forty-one banners hang down the walls of the hall, one for each of the Supreme Beings. The Guardians stand either side of the carpet at the foot of the dais: an insect warrior of pale blue ice, a man in an orange suit with a tail of silver plates, two dark-elf children, a girl in a crimson ball gown. None of them is human. All of them are looking at you.\n\nOn the throne of crystal at the top of the steps sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.';
+    return 'Forty-one banners hang down the walls of the hall, one for each of the Supreme Beings. The Guardians stand either side of the carpet at the foot of the dais: an insect warrior of pale blue ice with four arms and a halberd, a man in a red pinstriped suit with a tail of silver plates, two dark-elf children, a small girl in a dark purple ball gown and a bonnet with a great bow. None of them is human. All of them are looking at you.\n\nOn the throne of crystal at the top of the steps sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.';
   }
   audience() {
     if (this.heard) return;
@@ -248,8 +248,16 @@ export class TombVisit {
         { label: '"I want to serve you."', fn: () => done('serve', '"Good." A long pause, as if he is thinking of something else entirely. "Albedo."\n\nThe woman in white smiles without warmth. "You will receive orders through Lupusregina, in Carne Village. Carry them out. Do not fail more than you must. Do not ever lie to us."') },
         { label: '"I want to trade. You need things from this world."', fn: () => done('trade', '"Hm." The skeleton taps one finger on the arm of the throne. "Nazarick does have an interest in the goods and knowledge of this world. Very well. Lupusregina will buy from you in Carne Village. Do not cheat us."\n\nAlbedo\'s smile says that she would very much like you to try.') },
         { label: '"Nothing. I only wanted to see who you were."', fn: () => done('decline', '"Then you have seen." The red lights dim slightly. "Curiosity is forgiven. Once. Do not come to the Tomb uninvited again."') },
-        { label: '"I came to see what kind of monster rules this place."', fn: () => done('defy', 'The woman in white has moved. You did not see it: her black axe is at your throat. The Guardians have not even turned their heads.\n\n"Albedo. Let it go." She steps back instantly.\n\n"Interesting," says Ainz Ooal Gown. "Go. I want to see what you do."') },
+        { label: '"I came to see what kind of monster rules this place."', fn: () => { this.demonForm(); done('defy', 'The woman in white has moved. You did not see it: her black axe is at your throat. The Guardians have not even turned their heads, except one. Where the smiling man in the red suit stood there is a demon now: the head of a great green frog with burning red eyes and a grin full of teeth, his little spectacles still perched on its snout, leathery wings half open behind him.\n\n"Albedo. Let it go." She steps back instantly.\n\n"Interesting," says Ainz Ooal Gown. "Go. I want to see what you do."\n\nDemiurge does not put his true face away. It watches you all the way to the door.'); } },
       ]);
+  }
+  // Defy the master of the Tomb and Demiurge shows you what he really is: the frog-headed, winged demon under the suit.
+  demonForm() {
+    const spot = SPOTS.guardians.find((s) => s.who === 'demiurge');
+    if (!spot || !this.find('demiurge')) return;
+    this.drop('demiurge');
+    this.put('demiurge_demon', spot, { talk: 'Speak to Demiurge', id: 'demiurge', name: 'Demiurge' });
+    this.g.sfx?.('summon');
   }
   gateUsed() {
     const g = this.g;
@@ -303,8 +311,8 @@ export class TombVisit {
     this.stage = 'judged';
     const days = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][o.days] || String(o.days);
     const spoken = o.talked
-      ? `"So this is the spy." The skeleton's voice is quiet, and fills the whole hall. "Neuronist tells me you gave her everything. A priest in E-Rantel. Friends in the Holy City."\n\n"The temple in E-Rantel will be attended to, Ainz-sama," says the man in the orange suit, smiling pleasantly, "and the Theocracy will learn only what we wish it to learn. As for this one, it has nothing left that is of any use to us."\n\n"Shall I kill it?" asks the woman in white, as if asking whether to open a window.\n\n"No." The red lights rest on you a moment longer. "Killing it would be a waste, and it will not trouble us again. But it does not need to remember this place." The skeleton rises from the throne, and lifts one bony hand toward you.`
-      : `"So this is the spy who would not speak." The skeleton's voice is quiet, and fills the whole hall. "${days[0].toUpperCase() + days.slice(1)} days, Neuronist tells me. Not one word."\n\n"Ainz-sama," says the girl in the crimson gown, "if it is of no use to you, may I have it, de arinsu?"\n\n"If I may," says the man in the orange suit, adjusting his spectacles. "A mouse that says nothing will still run home, and it will show us which hole it lives in. Let it run, and watch where it goes. Surely that is what Ainz-sama intended from the start."\n\nThe skeleton is silent for a moment. "...Exactly. Just as I intended. Well seen, Demiurge." It rises from the throne, and lifts one bony hand toward you. "Run, then. You will not remember why."`;
+      ? `"So this is the spy." The skeleton's voice is quiet, and fills the whole hall. "Neuronist tells me you gave her everything. A priest in E-Rantel. Friends in the Holy City."\n\n"The temple in E-Rantel will be attended to, Ainz-sama," says the man in the red suit, smiling pleasantly, "and the Theocracy will learn only what we wish it to learn. As for this one, it has nothing left that is of any use to us."\n\n"Shall I kill it?" asks the woman in white, as if asking whether to open a window.\n\n"No." The red lights rest on you a moment longer. "Killing it would be a waste, and it will not trouble us again. But it does not need to remember this place." The skeleton rises from the throne, and lifts one bony hand toward you.`
+      : `"So this is the spy who would not speak." The skeleton's voice is quiet, and fills the whole hall. "${days[0].toUpperCase() + days.slice(1)} days, Neuronist tells me. Not one word."\n\n"Ainz-sama," says the girl in the purple gown, "if it is of no use to you, may I have it, de arinsu?"\n\n"If I may," says the man in the red suit, adjusting his spectacles. "A mouse that says nothing will still run home, and it will show us which hole it lives in. Let it run, and watch where it goes. Surely that is what Ainz-sama intended from the start."\n\nThe skeleton is silent for a moment. "...Exactly. Just as I intended. Well seen, Demiurge." It rises from the throne, and lifts one bony hand toward you. "Run, then. You will not remember why."`;
     this.say('Judged', `${this.throneRoom()}\n\n${spoken}`, [
       { label: '"[Control Amnesia]."', fn: () => g.leaveTomb('carne') },
     ]);

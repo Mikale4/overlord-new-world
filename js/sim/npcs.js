@@ -170,7 +170,7 @@ export function buildRoster(plan, seed = 4127) {
       add({ id: `${id}_keeper`, name: nameFor(rng, sex), sex, role, place: b.place, home: id, bed: 0, work: `${id}:work`, shop: b.kind === 'inn' ? 'inn_cheap' : b.kind === 'shop' ? 'general' : null });
     }
     if (b.kind === 'inn' && b.place === 'erantel') {
-      add({ id: `${id}_server`, name: nameFor(rng, 'f'), sex: 'f', role: 'barmaid', place: b.place, home: id, bed: 0, work: `${id}:customer` });
+      add({ id: `${id}_server`, name: nameFor(rng, 'f'), sex: 'f', role: 'barmaid', place: b.place, home: id, work: `${id}:customer` });
     }
     if (b.kind === 'barracks') {
       for (let i = 0; i < 6; i++) {
@@ -314,7 +314,60 @@ export function guardPosts(plan) {
 }
 
 // Resolve an anchor name to a point. Uses jitter derived from the NPC id so crowds spread out.
-export function resolveAnchor(plan, n, anchor, day = 0) {
+// Where everyone sleeps tonight: { bed, stand } to lie down in a real bed, or { seat, k } to doze sitting up.
+// A bed of one's own where the home has one (a couple, or a child with a parent, two to a bed); at an inn only the
+// innkeeper owns a bed, and everyone else who lives there takes the guest rooms, two to a bed, except a room you have
+// rented. Anyone left over (a copper-plate inn is crowded, goblins have a barn) dozes sitting up at a table or against
+// the wall: nobody lies down on the bare floor.
+const bedKey = (p) => `${p.x},${p.y},${p.z}`;
+// a dozer's place: the seat itself, or a step to its side when the seat is already taken (k: how many are there before)
+const SEAT_OFF = [[0, 0], [0.42, 0], [-0.42, 0], [0, 0.42], [0, -0.42]];
+// Places to doze in a building, one sleeper each: at its tables first (facing the table), then along its walls and
+// furniture (back to the wall), clear of the door, the counter, the beds and the guest rooms. free(x, y, z): a cell
+// a person can stand in (sim code has no world of its own: the caller passes it; without it, only the tables).
+function seatsIn(b, free) {
+  const seen = new Set(), out = [];
+  const add = (p, yaw) => { const key = bedKey(p); if (!seen.has(key)) { seen.add(key); out.push({ x: p.x, y: p.y, z: p.z, yaw }); } };
+  const against = (x, y, z) => { if (free) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!free(x + dx, y, z + dz)) return [dx, dz]; return null; };
+  for (const p of b.spots || []) { const a = against(p.x, p.y, p.z); add(p, a ? Math.atan2(a[0], a[1]) : undefined); }
+  if (free && b.bbox && b.inside) {
+    const [x0, , z0, x1, , z1] = b.bbox, y = b.inside.y;
+    const clear = [b.door, b.inside, b.work, b.customer, ...(b.beds || []).map((x) => x.stand)].filter(Boolean);
+    const rooms = (b.rooms || []).map((r) => r.stand);
+    for (let x = x0 + 1; x < x1; x++) for (let z = z0 + 1; z < z1; z++) {
+      if (!free(x, y, z) || clear.some((c) => Math.abs(c.x - x) + Math.abs(c.z - z) <= 1) || rooms.some((c) => Math.max(Math.abs(c.x - x), Math.abs(c.z - z)) <= 2)) continue;
+      const a = against(x, y, z);
+      if (a) add({ x, y, z }, Math.atan2(-a[0], -a[1]));
+    }
+  }
+  if (!out.length) add(b.inside);
+  return out;
+}
+export function seatAt(sl) { const [ox, oz] = SEAT_OFF[sl.k % SEAT_OFF.length]; return { x: sl.seat.x + ox, y: sl.seat.y, z: sl.seat.z + oz }; }
+export function sleepPlaces(plan, npcs, rented = null, free = null) {
+  const B = plan.buildings, out = {}, homes = {};
+  for (const n of Object.values(npcs)) if (n.alive !== false && !n.inParty && !n.away && !n.bunk && !n.shelter && n.home && B[n.home]) (homes[n.home] ||= []).push(n);
+  for (const [hid, list] of Object.entries(homes)) {
+    const b = B[hid], all = b.beds || [], load = new Map(), rest = [];
+    const take = (n, bd) => { out[n.id] = { bed: bd.bed, stand: bd.stand }; load.set(bedKey(bd.bed), (load.get(bedKey(bd.bed)) || 0) + 1); };
+    for (const n of list) {
+      const own = n.bed != null && (b.kind !== 'inn' || n.role === 'innkeeper') ? all[Math.min(n.bed, all.length - 1)] : null;
+      if (own?.bed && (load.get(bedKey(own.bed)) || 0) < 2) take(n, own); else rest.push(n); // never three to a bed
+    }
+    const rooms = (b.rooms || []).filter((r, i) => !(rented && rented.building === hid && (rented.room == null || rented.room === i)));
+    const spare = [...rooms, ...(b.kind === 'inn' ? [] : all.filter((x) => x.bed))];
+    let seats = null, k = 0;
+    for (const n of rest) {
+      const bd = spare.find((x) => x.bed && !load.get(bedKey(x.bed))) || spare.find((x) => x.bed && load.get(bedKey(x.bed)) < 2); // an empty bed before a shared one
+      if (bd) { take(n, bd); continue; }
+      seats ||= seatsIn(b, free);
+      out[n.id] = { seat: seats[k % seats.length], k: Math.floor(k / seats.length) };
+      k++;
+    }
+  }
+  return out;
+}
+export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
   const r = new RNG(hashStr(n.id + ':' + anchor + ':' + (anchor === 'field' || anchor === 'center' || anchor === 'market' ? day : 0)));
   const B = plan.buildings;
   const home = n.home && B[n.home];
@@ -334,7 +387,7 @@ export function resolveAnchor(plan, n, anchor, day = 0) {
   // burned out of their house (the capital's fire), they sleep and keep what they saved where they shelter
   if (n.shelter && B[n.shelter] && (anchor === 'bed' || anchor === 'home')) { const s = B[n.shelter]; return s.spots.length ? s.spots[r.int(0, s.spots.length - 1)] : s.inside; }
   switch (anchor) {
-    case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
+    case 'bed': if (n.bunk && home?.[n.bunk]) return home[n.bunk]; if (sleep) return sleep.stand || seatAt(sleep); if (home) { const bd = home.beds[Math.min(n.bed || 0, home.beds.length - 1)] || home.beds[0]; return bd?.stand || home.inside; } return jit(placeCenter(), 6);
     case 'home': if (home) return home.spots.length ? home.spots[r.int(0, home.spots.length - 1)] : home.inside; return jit(placeCenter(), 6);
     case 'work': {
       if (n.workAt) return n.workAt;

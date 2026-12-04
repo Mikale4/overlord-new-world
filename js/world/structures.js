@@ -95,7 +95,8 @@ const LAYOUTS = {
     f.push([w - 2, 1, d - 2, B.BARREL], [w - 2, 1, d - 3, B.CRATE], [w - 2, 1, 1, B.CHEST], [1, 1, 1, B.RACK]);
     m.l.chests.push([w - 2, 1, 1]);
     m.l.work = [3, 1, d - 2]; m.l.customer = [3, 1, d - 5];
-    m.l.beds.push({ bed: null, stand: [3, 1, d - 2] });
+    // the smith's cot along the right wall, out of the forge's way
+    if (d >= 8) { f.push([w - 2, 1, 2, B.BED], [w - 2, 1, 3, B.BED]); m.l.beds.push({ bed: [w - 2, 1, 2], stand: [w - 3, 1, 2] }); } else m.l.beds.push({ bed: null, stand: [3, 1, d - 2] });
     m.l.stations = [[1, 1, d - 2, 'forge'], [3, 1, d - 3, 'anvil']];
   },
   apothecary(w, d, f, m) {
@@ -127,7 +128,10 @@ const LAYOUTS = {
     }
     for (const [tx, tz] of [[2, 3], [2, 6], [px - 2, 3], [px - 2, 6]]) if (tz < d - 4 && tx > 1) { f.push([tx, 1, tz, B.TABLE], [tx, 1, tz - 1, B.CHAIR], [tx, 1, tz + 1, B.CHAIR]); m.l.spots.push([tx + 1, 1, tz]); m.l.spots.push([tx - 1, 1, tz]); }
     f.push([Math.floor(px / 2), 3, 2, B.LANTERN], [Math.floor(px / 2), 3, d - 5, B.LANTERN]);
-    m.l.beds.push({ bed: null, stand: [2, 1, d - 2] });
+    // the innkeeper's own bed at the back, between the bar and the rooms (guests take the rooms: sim/npcs.js sleepPlaces)
+    // (a narrow inn has no room across the back: there the bed runs up the end of the walk from the door)
+    if (px >= 7) { f.push([5, 1, d - 2, B.BED], [6, 1, d - 2, B.BED]); m.l.beds.push({ bed: [5, 1, d - 2], stand: [5, 1, d - 3] }); }
+    else { f.push([px - 1, 1, d - 2, B.BED], [px - 1, 1, d - 3, B.BED]); m.l.beds.push({ bed: [px - 1, 1, d - 2], stand: [px - 1, 1, d - 4] }); }
   },
   guild(w, d, f, m) {
     const dx = Math.floor(w / 2);
@@ -139,7 +143,8 @@ const LAYOUTS = {
     f.push([dx, 3, 3, B.LANTERN], [dx, 3, d - 4, B.LANTERN], [1, 1, d - 2, B.BOOKSHELF], [1, 2, d - 2, B.BOOKSHELF], [w - 2, 1, d - 2, B.CHEST]);
     m.l.chests.push([w - 2, 1, d - 2]);
     m.l.work = [dx, 1, d - 2]; m.l.customer = [dx, 1, d - 4]; m.l.master = [w - 3, 1, d - 2];
-    m.l.beds.push({ bed: null, stand: [dx, 1, d - 2] });
+    // a bed behind the counter, at the far end from its gap, for whoever keeps the hall at night
+    if (dx >= 5) { f.push([2, 1, d - 2, B.BED], [3, 1, d - 2, B.BED]); m.l.beds.push({ bed: [2, 1, d - 2], stand: [4, 1, d - 2] }); } else m.l.beds.push({ bed: null, stand: [dx, 1, d - 2] });
   },
   temple(w, d, f, m) {
     const dx = Math.floor(w / 2);
@@ -149,7 +154,8 @@ const LAYOUTS = {
     f.push([1, 3, d - 3, B.LANTERN], [w - 2, 3, d - 3, B.LANTERN], [dx, 4, 3, B.LANTERN]);
     m.l.work = [dx, 1, d - 3]; m.l.customer = [dx, 1, d - 5];
     m.l.stations = [[dx, 1, d - 2, 'altar']];
-    m.l.beds.push({ bed: null, stand: [dx, 1, d - 3] });
+    // the priest's cot in the back corner, beside the altar
+    if (dx >= 3) { f.push([1, 1, d - 2, B.BED], [2, 1, d - 2, B.BED]); m.l.beds.push({ bed: [1, 1, d - 2], stand: [1, 1, d - 3] }); } else m.l.beds.push({ bed: null, stand: [dx, 1, d - 3] });
     for (let lz = 4; lz < d - 4; lz += 2) m.l.spots.push([dx + 2, 1, lz]);
   },
   hall(w, d, f, m) {
@@ -160,7 +166,8 @@ const LAYOUTS = {
     f.push([dx, 4, 3, B.LANTERN], [dx, 4, d - 3, B.LANTERN], [2, 1, 1, B.BOOKSHELF], [2, 2, 1, B.BOOKSHELF], [w - 3, 1, 1, B.CHEST]);
     m.l.chests.push([w - 3, 1, 1]);
     m.l.work = [dx, 1, d - 3]; m.l.customer = [dx, 1, d - 6];
-    m.l.beds.push({ bed: null, stand: [dx, 1, d - 3] });
+    // the mayor's bed in the back corner, under the banner
+    if (w >= 9) { f.push([w - 2, 1, d - 2, B.BED], [w - 3, 1, d - 2, B.BED]); m.l.beds.push({ bed: [w - 2, 1, d - 2], stand: [w - 2, 1, d - 3] }); } else m.l.beds.push({ bed: null, stand: [dx, 1, d - 3] });
     m.l.spots.push([2, 1, d - 3], [w - 3, 1, d - 3]);
   },
   barracks(w, d, f, m) {

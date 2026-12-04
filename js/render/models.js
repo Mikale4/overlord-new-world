@@ -106,6 +106,8 @@ export function randomLook(seed, race = 'human', o = {}) {
     ...(o.regalia ? { regalia: o.regalia } : {}), ...(o.trim != null ? { trim: o.trim } : {}), ...(o.gloves != null ? { gloves: o.gloves } : {}),
     // and a few details of their own: a demon with no horns, spectacles, a plated tail, a heavy frame
     ...(o.noHorns ? { noHorns: true } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}),
+    // the Floor Guardians are built from their own designs (guardians.js)
+    ...(o.canon ? { canon: o.canon } : {}),
   };
 }
 
@@ -246,7 +248,9 @@ let DETAILED = true, folkFailed = false;
 export function setDetailedPeople(on) { DETAILED = on !== false; }
 export function detailedPeople() { return DETAILED; }
 // how a weapon is carried when not fighting (a turn of the fist about x): blades lowered, a spear upright
-const REST_TILT = { sword: 1.0, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, banner: -1.45 };
+const REST_TILT = { sword: 1.0, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, halberd: -1.45, banner: -1.45 };
+// how far a long tail swings (Cocytus's trails along the floor and barely stirs)
+const TAIL_SWAY = { cocytus: 0.05, demiurge: 0.16, demiurge_demon: 0.18 };
 function folkHumanoid(sp) {
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
   const built = buildFolk(sp, L), d = built.data, sc = built.scale;
@@ -266,7 +270,10 @@ function folkHumanoid(sp) {
   root.userData.height = d.r.top * sc;
   if (J.cape) root.userData.cape = J.cape;
   if (J.tail) root.userData.tail = J.tail;
+  if (J.tail && TAIL_SWAY[sp.canon] != null) root.userData.tailSway = TAIL_SWAY[sp.canon];
   if (J.wingL) root.userData.wings = [J.wingL, J.wingR];
+  if (J.arm2L) root.userData.arms2 = [J.arm2L, J.arm2R];
+  if (J.flames) root.userData.flames = J.flames;
   addShadow(root, 0.4 * sc * (d.r.big ? 1.15 : 1));
   return root;
 }
@@ -516,10 +523,11 @@ export function animate(model, dt, state, speed = 1) {
   const sw = Math.sin(t * f) * amp;
   // in the saddle ('ride'): thighs forward and astride the horse's back, knees bent down its flanks
   const ride = state === 'ride';
-  R.legL.rotation.x = state === 'sit' ? -1.4 : ride ? -1.0 : sw;
-  R.legR.rotation.x = state === 'sit' ? -1.4 : ride ? -1.0 : -sw;
+  const seated = state === 'sit' || state === 'doze'; // 'doze': asleep sitting up (no bed for them tonight)
+  R.legL.rotation.x = seated ? -1.4 : ride ? -1.0 : sw;
+  R.legR.rotation.x = seated ? -1.4 : ride ? -1.0 : -sw;
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;
-  R.hips.position.y = R.legLen * S * (state === 'sit' || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
+  R.hips.position.y = R.legLen * S * (seated || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
   let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
   const wpn = u.weapon === 'banner' ? 'spear' : u.weapon || 'none'; // a standard is carried and swung like a spear
   const fists = wpn === 'none' || wpn === 'fist';
@@ -608,6 +616,7 @@ export function animate(model, dt, state, speed = 1) {
   // two hands on one weapon: the right arm brings it round to the middle, where the left can take it too
   const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && !calm && !lying && !ONE_HAND_ACTS.has(act?.type) && (wpn !== 'spear' || !act || act.type === 'thrust');
   if (twoGrip && (wpn === 'spear' || wpn === 'halberd')) arz -= 0.25;
+  if (state === 'doze') { al = ar = -0.35; alz = 0.18; arz = -0.18; tx = 0.2; headX = 0.55 + Math.sin(t * 0.7) * 0.04; } // chin on chest, hands in the lap
   let el = 0, er = 0;
   // (detailed people are built facing the other way round in x: their weapon arm is at -x, so sideways turns flip)
   const mx = R.mirror ? -1 : 1;
@@ -618,7 +627,7 @@ export function animate(model, dt, state, speed = 1) {
     // knees and elbows: a knee folds as its leg swings through, elbows bend with the pace and the stance
     let kl = 0.04, kr = 0.04;
     el = er = -0.12;
-    if (state === 'sit') { kl = kr = 1.4; el = er = -0.5; }
+    if (seated) { kl = kr = 1.4; el = er = state === 'doze' ? -0.9 : -0.5; }
     else if (ride) { kl = kr = 1.3; el = er = -0.75; }
     else if (state === 'swim') { kl = 0.4 + Math.sin(t * 4) * 0.3; kr = 0.4 - Math.sin(t * 4) * 0.3; el = er = -0.3; }
     else if (moving) {
@@ -659,7 +668,10 @@ export function animate(model, dt, state, speed = 1) {
   R.head.rotation.x = headX;
   R.head.rotation.y = state === 'idle' ? Math.sin(t * 0.4) * 0.25 : 0;
   if (u.cape) u.cape.rotation.x = 0.1 + (moving ? 0.25 + Math.sin(t * f) * 0.05 : Math.sin(t * 1.5) * 0.03);
-  if (u.tail) u.tail.rotation.y = Math.sin(t * 2.5) * 0.25;
+  if (u.tail) u.tail.rotation.y = Math.sin(t * 2.5) * (u.tailSway ?? 0.25);
+  // Cocytus's lower arms shift a little on their own; the True Vampire's flames turn about her
+  if (u.arms2) u.arms2.forEach((a, i) => { a.rotation.x = Math.sin(t * 1.3 + i * 1.9) * 0.08 - (act ? 0.35 : 0); a.rotation.z = (i ? -1 : 1) * Math.sin(t * 0.9 + i) * 0.05; });
+  if (u.flames) u.flames.rotation.y = t * 0.6;
   if (u.wings) u.wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (-0.5 + Math.sin(t * 2) * 0.12); });
 }
 // The Dark Young: a slow lumbering gait on its goat legs, the trunk swaying, every tentacle writhing on its own
@@ -819,8 +831,11 @@ export const PRESETS = {
   clementine: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x2a2a30, weapon: 'dagger', metal: 'steel', hair: 0xd8c070, cape: 0x1a1a1a },
   khajit: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, weapon: 'staff', metal: 'dark', hairStyle: 0, hair: 0xd0c8b0 },
   brain: { race: 'human', armor: 'cloth', shirt: 0x4a4a5a, weapon: 'sword', metal: 'steel', hair: 0x4a3a2a },
-  shalltear: { race: 'vampire', sex: 'f', armor: 'darkplate', armorCol: 0x8a1020, helm: 'none', weapon: 'spear', metal: 'flame', hair: 0xe8e0d0, hairStyle: 1, scale: 0.85 },
-  cocytus: { race: 'insectoid', armor: 'plate', armorCol: 0x9ad0e8, weapon: 'greatsword', metal: 'mithril', scale: 1.7, skin: 0x7ab8d8 },
+  // Shalltear's three forms: her gown and parasol, her crimson Valkyrie armour with the Spuit Lance, the True Vampire
+  shalltear: { race: 'vampire', sex: 'f', canon: 'shalltear', weapon: 'staff', metal: 'parasol', scale: 0.85 },
+  shalltear_armor: { race: 'vampire', sex: 'f', canon: 'shalltear_armor', weapon: 'spear', metal: 'spuit', scale: 0.85 },
+  shalltear_true: { race: 'vampire', sex: 'f', canon: 'shalltear_true', weapon: 'none', scale: 0.9 },
+  cocytus: { race: 'insectoid', sex: 'm', canon: 'cocytus', weapon: 'halberd', metal: 'fang', scale: 1.4 },
   lizardman: { race: 'lizardman', armor: 'hide', weapon: 'spear', metal: 'iron' },
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
   narberal: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'wand', metal: 'mithril', hair: 0x0c0c0e, hairStyle: 3, skin: 0xf0d8c4 },
@@ -828,7 +843,9 @@ export const PRESETS = {
   // the Floor Guardians and the Fifth Floor's torturer, met inside the Tomb (world/tomb.js)
   aura: { race: 'dark_elf', sex: 'f', armor: 'leather', armorCol: 0x9a2a2a, shirt: 0xeee8dc, pants: 0xeee8dc, weapon: 'bow', metal: 'wood', hair: 0xe8c860, hairStyle: 1, skin: 0x8a5a3a, scale: 0.7 },
   mare: { race: 'dark_elf', sex: 'f', armor: 'robe', armorCol: 0x3a6a46, trim: 0xeee8dc, weapon: 'staff', metal: 'wood', hair: 0xe8c860, hairStyle: 1, skin: 0x8a5a3a, scale: 0.7 },
-  demiurge: { race: 'demon', armor: 'cloth', shirt: 0xc8742a, pants: 0xc8742a, skin: 0xeccaa8, hair: 0x121014, hairStyle: 0, noHorns: true, glasses: 0x2a2a30, tailCol: 0xc8ccd4, weapon: 'none', scale: 1.04 },
+  // Demiurge in his suit; and in his demon's form, the frog's head and the wings
+  demiurge: { race: 'demon', sex: 'm', canon: 'demiurge', weapon: 'none', scale: 1.02 },
+  demiurge_demon: { race: 'demon', sex: 'm', canon: 'demiurge_demon', weapon: 'none', scale: 1.02 },
   neuronist: { race: 'brain_eater', sex: 'f', armor: 'leather', armorCol: 0x16141a, shirt: 0x2a2228, pants: 0x16141a, weapon: 'dagger', metal: 'steel', bulky: true },
   eight_edge: { race: 'insectoid', armor: 'leather', armorCol: 0x16141c, skin: 0x22202a, helm: 'none', weapon: 'dagger', metal: 'dark', scale: 1.3 },
   cultist: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, helm: 'cowl', weapon: 'dagger' },

@@ -2,7 +2,7 @@
 import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
 import { moveBody, findPath } from './physics.js';
-import { scheduleFor, resolveAnchor } from '../sim/npcs.js';
+import { scheduleFor, resolveAnchor, sleepPlaces, seatAt } from '../sim/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
 import { regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
@@ -95,10 +95,22 @@ export class Entities {
   clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; this.coaches = null; }
 
   // ------------------------------------------------------------------ NPCs
+  // Who sleeps where (sim/npcs.js sleepPlaces), worked out again when a day turns, someone dies or joins you, or
+  // your room rental changes.
+  sleepOf(n) {
+    const S = this.g.S, R = S.room && S.t <= S.room.until ? S.room : null, plan = this.g.world.plan;
+    let gone = 0; for (const m of Object.values(S.npcs)) if (m.alive === false || m.inParty || m.away) gone++;
+    const key = `${dayOf(S.t)}|${R ? R.building + ':' + R.room : ''}|${gone}|${Object.keys(S.npcs).length}`;
+    if (this.sleepKey !== key || this.sleepPlan !== plan) {
+      const w = this.g.world, free = (x, y, z) => !w.isSolid(x, y, z) && !w.isSolid(x, y + 1, z) && w.isSolid(x, y - 1, z);
+      this.sleepMap = sleepPlaces(plan, S.npcs, R, free); this.sleepKey = key; this.sleepPlan = plan;
+    }
+    return this.sleepMap[n.id] || null;
+  }
   npcTarget(n, hour, day) {
     const sc = scheduleFor(n, hour, day, this.g.S.flags);
     if (!sc.anchor) return null;
-    const p = resolveAnchor(this.g.world.plan, n, sc.anchor, day);
+    const p = resolveAnchor(this.g.world.plan, n, sc.anchor, day, sc.anchor === 'bed' ? this.sleepOf(n) : null);
     if (!p) return null;
     return { ...sc, x: p.x, y: p.y, z: p.z, loose: p.loose };
   }
@@ -127,7 +139,7 @@ export class Entities {
         const ed = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
         if (ed > NPC_DROP && d > NPC_DROP) { this.remove(e); continue; }
         if (!e.tgt || e.tgt.x !== tg.x || e.tgt.z !== tg.z || e.tgt.act !== tg.act) {
-          e.tgt = tg; e.arrived = false; e.path = null; e.lying = false;
+          e.tgt = tg; e.arrived = false; e.path = null; e.lying = false; e.doze = false;
           e.needPath = true;
         }
       }
@@ -170,11 +182,19 @@ export class Entities {
   }
   // Snap into the pose for an activity at its destination.
   settle(e, tg) {
-    e.arrived = true; e.lying = false; e.state = 'idle'; e.bedKey = null;
+    e.arrived = true; e.lying = false; e.doze = false; e.state = 'idle'; e.bedKey = null;
     if (tg.act === 'sleep') {
       const n = this.g.S.npcs[e.npcId];
-      const home = n?.home && this.g.world.plan.buildings[n.home];
-      const bed = home?.beds?.[Math.min(n.bed || 0, home.beds.length - 1)]?.bed;
+      const sl = n && tg.anchor === 'bed' && !n.bunk ? this.sleepOf(n) : null;
+      const home = n?.bunk && n.home && this.g.world.plan.buildings[n.home];
+      const bed = sl ? sl.bed : home?.beds?.[Math.min(n.bed || 0, home.beds.length - 1)]?.bed;
+      if (sl?.seat) {
+        // no bed for them tonight: asleep sitting up, chin on chest, not stretched out on the floorboards
+        const at = seatAt(sl);
+        e.body.pos.x = at.x + 0.5; e.body.pos.z = at.z + 0.5;
+        if (sl.seat.yaw != null) e.yaw = sl.seat.yaw;
+        e.doze = true;
+      }
       if (bed) {
         // along the bed, head on the pillow: a sleeper lies on their back, feet at the model's origin and head
         // toward its -z (render/models.js), so the feet go just inside the foot end and the yaw points the head
@@ -196,6 +216,7 @@ export class Entities {
         }
       }
       e.state = 'sleep';
+      e.doze = !e.lying; // without a bed (an alley, a shelter, a bunk not yet built) they sleep sitting up
     } else if (tg.act === 'tavern' || tg.act === 'social') e.state = Math.random() < 0.5 ? 'sit' : 'idle';
     else if (tg.act === 'pray') e.state = 'idle';
   }
@@ -705,7 +726,7 @@ export class Entities {
       if (!e.model.visible) continue;
       e.model.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
       e.model.rotation.y = e.yaw;
-      if (dist < 50) animate(e.model, dt, e.state);
+      if (dist < 50) animate(e.model, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state);
     }
   }
 

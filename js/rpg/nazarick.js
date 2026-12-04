@@ -246,7 +246,7 @@ export function addHeat(S, n) { naz(S).heat = clamp(naz(S).heat + n, 0, 100); }
 export const WATCH = [
   { title: 'The watch on the Tomb', units: [['eight_edge', 48], ['shadow_demon', 30], ['shadow_demon', 30]] },
   { title: 'Narberal Gamma', units: [['narberal', 63], ['eight_edge', 48], ['shadow_demon', 32], ['shadow_demon', 32]] },
-  { title: 'Shalltear Bloodfallen', units: [['shalltear', 100], ['vampire_bride', 40], ['vampire_bride', 40]] },
+  { title: 'Shalltear Bloodfallen', units: [['shalltear', 100, 'shalltear_armor'], ['vampire_bride', 40], ['vampire_bride', 40]] },
 ];
 export const watchTier = (S) => Math.min(WATCH.length - 1, naz(S).watchBeaten || 0);
 // Is the watch coming for you here, now? (dist: blocks from the Tomb; warned: when Lupusregina warned you off)

@@ -130,7 +130,7 @@ export class BattleView {
     let model;
     if (u.kind === 'char') model = modelForChar(u.ref);
     else if (u.kind === 'npc') model = u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
-    else model = u.npcRec ? modelForNPC(u.npcRec) : modelForMonster(u.mid);
+    else model = u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.uid, look: u.look }) : modelForMonster(u.mid);
     model.position.copy(this.wpos(u.x, u.z));
     model.rotation.y = Math.atan2(u.fx, u.fz);
     model.userData.yawT = model.rotation.y;
@@ -627,6 +627,7 @@ export class BattleView {
       case 'resist': if (m) this.float(m, 'Resisted', 'miss'); await this.wait(0.08); break;
       case 'status': if (m) this.onStatus(e, m); await this.wait(0.06); break;
       case 'death': await this.onDeath(e, m, u); break;
+      case 'morph': if (m && u) await this.onMorph(e, m, u); break;
       case 'wave': this.sfx('alert'); this.banner(e.side === 'enemy' ? 'More of them' : 'Help is here', 'Reinforcements', 'turn'); await this.wait(0.4); break;
       case 'rout': {
         this.sfx(e.side === 'enemy' ? 'start' : 'alert'); this.banner(e.side === 'enemy' ? 'Their line breaks!' : 'Our line breaks!', 'Rout', e.side === 'enemy' ? 'victory' : 'defeat'); this.shake(0.2);
@@ -906,6 +907,23 @@ export class BattleView {
     const lastFoe = u && u.side === 'enemy' && !this.b.units.some((v) => v.alive && v.side === 'enemy');
     if (lastFoe || u?.boss) { this.slowmo(0.25, 0.9); this.frameShot(m.position, m.position, 1.4); this.shot.dist = 6.5; }
     await this.wait(lastFoe ? 0.5 : 0.25);
+  }
+  // A unit changes form mid-fight: a burst of colour, the old body swapped for the new one where it stood.
+  async onMorph(e, m, u) {
+    await this.settle();
+    const col = e.col || 0xd02030, p = this.chest(m);
+    this.sfx('summon', {}, m);
+    this.vfx.burst(p, 34, { col: [col, 0x3a0010, 0xff6060], speed: 2.2, up: 1.4, g: -0.3, drag: 1.2, life: 1, size: 0.14, size1: 0.34 });
+    this.vfx.glow(p, 2.4, col, 0.5);
+    this.shake(0.3); this.hitstop(0.12);
+    const pos = m.position.clone(), yaw = m.rotation.y, yawT = m.userData.yawT;
+    this.removeModel(e.uid); disposeModel(m);
+    const n = this.addModel(u);
+    n.position.copy(pos); n.rotation.y = yaw; n.userData.yawT = yawT;
+    this.callout(n, e.label || 'Transforms', 'crit');
+    this.banner(e.label || 'Transformation', u.name, 'turn');
+    this.frameShot(n.position, n.position, 1.6);
+    await this.wait(0.8);
   }
   async onSummon(e) {
     const mm = this.addModel(e.unit);

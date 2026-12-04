@@ -23,6 +23,7 @@ import { lookForChar } from '../game/entities.js';
 import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
+import * as RV from '../rpg/rivals.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
@@ -318,7 +319,8 @@ export class UI {
     const qctx = g.questCtx();
     const topClass = Object.entries(c.classes).filter(([k]) => !CLASSES[k]?.racial).sort((a, b) => b[1] - a[1])[0]?.[0];
     // the quest due soonest is the one shown under the clock
-    const quest = S.quests.filter((q) => q.state === 'active').sort((a, b) => (a.deadline || 1e15) - (b.deadline || 1e15))[0];
+    const due = (q) => Math.min(q.deadline || 1e15, q.race?.until || 1e15); // a rival racing you for it brings the day closer
+    const quest = S.quests.filter((q) => q.state === 'active').sort((a, b) => due(a) - due(b))[0];
     this.hud.innerHTML = `
       <div class="hud-l">
         <div class="pname">${esc(CAR.styledName(S))}<small>Level ${CH.totalLevel(c)} ${esc(RACES[c.race].name)} ${esc(CLASSES[topClass]?.name || '')}</small></div>
@@ -336,7 +338,7 @@ export class UI {
         <div class="date">${fmtDate(S.t)}</div>
         <div class="wx">${esc(w.label)}${S.lantern ? ' · Lantern' : ''}</div>
         <div class="reg">${esc(this.regionName || '')}</div>
-        ${quest ? `<div class="hquest"><b>${esc(quest.title)}</b><span>${esc(Q.questProgressText(quest, qctx))}${Q.questReady(quest, qctx) ? ' — ready' : ''}</span></div>` : ''}
+        ${quest ? `<div class="hquest"><b>${esc(quest.title)}</b><span>${esc(Q.questProgressText(quest, qctx))}${Q.questReady(quest, qctx) ? ' — ready' : ''}</span>${quest.race ? `<span class="race">${esc(S.teams[quest.race.team]?.short || S.teams[quest.race.team]?.name || 'A rival team')} report back ${fmtClock(quest.race.until)}, ${fmtDate(quest.race.until)}</span>` : ''}</div>` : ''}
       </div>
       ${g.input.touch ? '' : '<button class="hudbtn" data-menu>Menu (Tab)</button>'}`;
     const mb = this.hud.querySelector('[data-menu]'); if (mb) mb.onclick = () => this.openMenu();
@@ -904,6 +906,7 @@ export class UI {
     body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
       ${S.quests.length ? S.quests.map((q) => `<div class="qcard ${Q.questReady(q, ctx) ? 'ready' : ''}"><b>${esc(q.title)}</b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
         <p>${esc(q.desc)}</p><p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>
+        ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
         <button class="btn danger" data-ab="${q.id}">Abandon</button></div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
       <p class="muted">Completed: ${S.questsDone.length}</p>`;
     this.bind(body, '[data-ab]', (d) => { const q = S.quests.find((x) => x.id === d.ab); if (q) g.failQuest(q, 'Abandoned.'); this.renderTab(); });
@@ -1031,7 +1034,7 @@ export class UI {
         <div class="minibars"><span>Military</span><div class="bar thin"><i style="width:${n.military}%"></i></div><span>Economy</span><div class="bar thin"><i style="width:${n.economy}%"></i></div><span>Stability</span><div class="bar thin"><i style="width:${n.stability}%"></i></div></div><p class="muted">${esc(n.desc)}</p></div>`).join('')}</div>
       <h3>Relations</h3><p>${SOC.RELATION_PAIRS.filter(([a, b]) => N[a]?.exists && N[b]?.exists).map(([a, b]) => `${esc(N[a].name)} — ${esc(N[b].name)}: <b>${SOC.relLabel(S.relations[a + '|' + b] || 0)}</b>`).join('<br>')}</p>
       <h3>Your standing</h3><p>${Object.entries(SOC.FACTIONS).map(([k, f]) => `${esc(f.name)}: <b>${Math.round(S.factions[k] || 0)}</b>`).join(' · ')}</p>
-      <h3>Adventurer teams of E-Rantel</h3><p>${Object.values(S.teams).filter((t) => !t.hidden).map((t) => `${esc(t.name)} (${t.rank}) — ${t.alive ? (t.status === 'quest' ? 'out on a job' : t.status === 'absent' ? 'away' : 'in town') : 'disbanded'}`).join('<br>')}</p>
+      <h3>Adventurer teams of E-Rantel</h3><p>${Object.values(S.teams).filter((t) => !t.hidden).map((t) => `${esc(t.name)} (${t.rank}) — ${t.alive ? ({ quest: t.racing ? 'racing you for a contract' : 'out on a job', absent: 'away', hunting: 'out of town', hurt: 'in town, nursing their wounds' }[t.status] || 'in town') : 'disbanded'}${t.rival && t.alive ? ` <span class="muted">· rivals: ${esc(RV.standing(t))}</span>` : ''}`).join('<br>')}</p>
       <h3>Chronicle <small>${g.settings.spoilers ? '(including events you have not heard of)' : '(what you have seen or heard)'}</small></h3>
       <div class="journal">${chron.slice().reverse().map((c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`).join('') || '<p class="muted">Nothing yet. Talk to people to hear the news.</p>'}</div>
       <h3>Rumours heard</h3><div class="journal">${S.rumors.filter((r) => S.heard[r.id]).reverse().map((r) => `<p><small>${fmtDate(S.heard[r.id])}</small> ${esc(r.text)}</p>`).join('') || '<p class="muted">None yet.</p>'}</div>

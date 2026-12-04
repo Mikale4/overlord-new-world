@@ -1020,9 +1020,11 @@ export class Battle {
     t.alive = false; t.hp = 0;
     this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
     if (t.side === 'enemy') {
-      if (!t.summoner) {
+      // a person fighting as a character (a rival adventurer) has no monster's loot table: what they carry is
+      // settled by whoever started the fight (game/dialogue.js)
+      if (!t.summoner && t.mid) {
         this.xpPool += monsterXP(t.mid, t.lvl) || 0;
-        if (t.mid) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
+        const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items);
       }
     }
     if (!t.summoner) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side });

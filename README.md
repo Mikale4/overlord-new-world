@@ -187,6 +187,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   reputation (towns, guild, crown, temple, underworld, lizardmen, Nazarick, the Theocracy…).
 - Town markets with supply and demand: buying out a stock raises prices, events (war, the Sorcerer Kingdom) move them.
 - Five other adventurer teams that go out on jobs and come back — or die where the story kills them.
+- **Three rival teams** work the same guild board as you, each with its own temper: the Gravel Jackals (crooked
+  copper plates who lean on newcomers), the Crimson Spur (an iron team in a hurry, who take what they want) and
+  the Lantern Wardens (a gold team that competes hard and fairly). Their eleven members live in E-Rantel's inns,
+  keep its hours and fight as real characters, with their own class, level and gear.
+  - They take jobs off the board, are paid for them, gain a level every third job and earn the next plate.
+  - When you take a guild contract, one of them may take the same one. The quest log and the clock show when they
+    mean to report: if they get there first the guild pays them and your quest fails; if you do, you get 2 extra
+    guild points and they resent it.
+  - They remember. Every race won or lost, every threat faced down or bowed to, every fight, purse and life taken
+    or spared moves how much they resent you, respect you and fear you. The World tab shows where each team stands.
+  - Resent you enough and their leader stops you in the street: back down, stare them down, pay them off, or settle
+    it in a bout to the first to yield (the Wardens' leader fights you one on one; the others come as a team).
+  - The Jackals and the Spur, if they hate you and think they can win, go out and wait for you on open ground away
+    from the towns (a rumour in E-Rantel gives them away). Pay, talk them down, run, or fight. Lose, and they take a
+    third of your coin; win, and you choose: let them go, take their purses, or kill them where they lie.
+  - Talk to them in town: the leader will hear an apology, a taunt, a challenge or a price, and agree a truce once
+    they respect you (the Wardens) or fear you enough (the others). A truce ends their races and ambushes until you
+    break it. A team that loses too many people breaks up.
 - Rumours spread from place to place over days; NPCs tell you what has reached them.
 
 **What you can do**
@@ -500,7 +518,7 @@ These are honestly missing or only partial. None of them has a button pretending
   audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
-- **No rival guilds**, and no children after marriage.
+- **No children after marriage.**
 - **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
   follow the story and you, but you cannot argue, ask follow-up questions or change their minds by talking; the
   canon characters have one story-aware greeting each, and their own scenes. Ordinary people have no names of
@@ -524,7 +542,7 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          (saveio.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
-                         a fight (threat.js)
+                         a fight (threat.js), the rival teams (rivals.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js)

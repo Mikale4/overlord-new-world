@@ -7,7 +7,7 @@ import { CLASSES } from '../data/classes.js';
 import { ROLE_INFO, remember, attitude } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
-import { unitFromMonster } from '../rpg/combat.js';
+import { unitFromMonster, unitFromChar } from '../rpg/combat.js';
 import { dayOf, hourOf, HOUR, DAY, fmtDate } from '../sim/time.js';
 import { PLACES } from '../world/geo.js';
 import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
@@ -16,6 +16,7 @@ import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
+import * as RV from '../rpg/rivals.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -31,6 +32,8 @@ export function buildDialogue(g, kind, ctx) {
   if (kind === 'companion') return companion(g, ctx.id);
   if (kind === 'altar') return altar(g, ctx.at);
   if (kind === 'guard_confront') return guardConfront(g, ctx);
+  if (kind === 'rival_confront') return rivalConfront(g, ctx);
+  if (kind === 'rival_ambush') return rivalAmbush(g, ctx);
   return { who: '...', text: '...', opts: [{ label: 'Leave', fn: () => null }] };
 }
 
@@ -50,6 +53,7 @@ function bye(label = 'Goodbye') { return { label, fn: () => null }; }
 function greeting(g, n) {
   const special = CANON[n.id]?.(g, n);
   if (special) return special;
+  if (n.rival && g.S.teams[n.rival]) return rivalGreeting(g, n);
   return TALK.greetLine(g.S, n, talkEnv(g));
 }
 function talkEnv(g) {
@@ -128,6 +132,7 @@ function npcMenu(g, n, ent, calmed) {
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
   if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
+  if (n.rival && S.teams[n.rival]?.alive) opts.push({ label: n.leader ? 'About this rivalry of ours…' : 'About your team', fn: () => rivalTalk(g, n, ent) });
   if (n.city) opts.push({ label: 'Where can I find…?', fn: () => directions(g, n, ent) });
   // Quests: turn-ins first
   for (const q of S.quests) {
@@ -540,7 +545,8 @@ function templateFor(n) {
   if (n.role === 'mage' || n.role === 'apothecary') return ['cultist', n.lvl || 6];
   return ['bandit', Math.max(1, n.lvl || 1)];
 }
-export function npcEnemy(n) {
+export function npcEnemy(n, t = 0) {
+  if (n.build) return rivalUnit(n, t); // someone with a real build fights as a character (rpg/rivals.js)
   const [mid, lvl] = templateFor(n);
   const u = unitFromMonster(mid, 'enemy', { lvl, name: n.name });
   u.npcRec = n; u.npcId = n.id;
@@ -575,7 +581,7 @@ function attackOpt(g, n, ent) {
 // who had already half-noticed you is alert: an ambush does not catch them off guard.
 export function npcFightEnemies(g, targets) {
   const S = g.S, pos = g.player.body.pos;
-  const enemies = targets.map(npcEnemy);
+  const enemies = targets.map((n) => npcEnemy(n, S.t));
   const extra = g.entities.list.filter((e) => e.kind === 'npc' && e.state !== 'sleep' && ['guard', 'captain', 'undead_guard'].includes(S.npcs[e.npcId]?.role) && !targets.some((t) => t.id === e.npcId) && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < 22).slice(0, 3);
   for (const e of extra) { const u = npcEnemy(S.npcs[e.npcId]); if ((e.notice || 0) >= 0.5) u.alert = true; enemies.push(u); }
   return enemies;
@@ -617,7 +623,11 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
           for (const o of Object.values(S.npcs)) if (o.place === n.place && o.alive && o.home === n.home && o.id !== n.id) remember(o, dayOf(S.t), `You killed ${n.name}`, { aff: -80, fear: 40 });
           g.chronicle(`${n.name} of ${g.placeLabel(n.place)} was killed by ${S.player.name}.`, n.place, { seen: true });
           if (n.unique || n.canon) g.setFlag('dead.' + n.id, 1);
-        } else remember(n, dayOf(S.t), 'You attacked me', { aff: -50, trust: -50, fear: 25 });
+          if (n.rival && S.teams[n.rival]) { S.teams[n.rival].truce = false; RV.note(S, n.rival, `You murdered ${n.name}`, [100, 0, 30]); }
+        } else {
+          remember(n, dayOf(S.t), 'You attacked me', { aff: -50, trust: -50, fear: 25 });
+          if (n.rival && S.teams[n.rival]) { S.teams[n.rival].truce = false; RV.note(S, n.rival, `You attacked ${n.name} in the street`, [40, 0, 10]); }
+        }
       }
       if (res.state === 'defeat' && !heroes) {
         // the guards drag you to the cells
@@ -841,5 +851,279 @@ function guardConfront(g, ctx) {
       { label: 'Resist arrest', threat: th, fn: fight },
     ],
   };
+}
+// ------------------------------------------------------------------ rival teams (rpg/rivals.js)
+// Three teams on the same board as you, each with its own temper. What they say turns on that temper, on how they
+// stand towards you, and on the last contract you beat them to.
+const pro = (n) => (n.sex === 'f' ? { he: 'she', his: 'her', him: 'her', He: 'She', His: 'Her' } : { he: 'he', his: 'his', him: 'him', He: 'He', His: 'His' });
+const listNames = (ns) => (ns.length < 2 ? ns.map((n) => n.name).join('') : ns.slice(0, -1).map((n) => n.name).join(', ') + ' and ' + ns[ns.length - 1].name);
+const RIVAL_TALK = {
+  crooked: {
+    confront: (L, what, others) => `${L.name} plants ${pro(L).his} feet in your path${others ? `, ${others} at ${pro(L).his} shoulders` : ''}. "${what ? `'${what}'. That was a Jackals job.` : 'You keep turning up on our jobs.'} Here's how it works in this town: new faces pay their dues to the ones who were here first. Or they find work somewhere else."`,
+    backed: (L) => `"Smart." ${L.name} pats your cheek, not gently. "We'll be seeing you."`,
+    faced: (L) => `${L.name} looks you up and down, then at ${pro(L).his} friends, and finds a reason to be somewhere else. "...Another time."`,
+    unfazed: (L) => `${L.name} laughs in your face. "That's the best you've got? Dues just went up."`,
+    paid: (L) => `${L.name} weighs the purse and grins. "Pleasure doing business. You're all right, you are."`,
+    duelLabel: () => 'Settle it with fists, here and now: you and yours against them',
+    won: (L) => `${L.name} spits blood into the gutter. "...Fine. Fine! Take your bloody jobs." ${pro(L).His} friends won't meet your eye.`,
+    lost: (L) => `You yield. ${L.name} helps ${pro(L).him}self to a few coins from your purse "for the trouble", and the Jackals swagger off.`,
+    walk: (L) => `"That's right, walk away," ${L.name} calls after you.`,
+    ambush: (L, all) => `${all} step out onto the road ahead of you and behind, steel out. "Toll road, this," ${L.name} says. "Your purse, and nobody gets hurt. Much."`,
+    payLabel: 'Pay the toll',
+    paidRoad: (L) => `${L.name} counts it twice, then tips ${pro(L).his} head at the road. "Off you go. Safe travels."`,
+    talked: (L) => `${L.name} hesitates, glances at the others, and lowers ${pro(L).his} axe. "...Not worth it. Go on, then."`,
+    view: (tm, st) => ({ 'a truce with you': '"We\'ve got no trouble with you. Right?"', 'afraid of you': '"No trouble. We don\'t want any trouble."', 'they hate you': '"You know what you are? A thief. Our jobs, our coin, our town."', 'they resent you': '"You\'ve been taking food off our table. People remember that."', 'they respect you': '"You\'re all right. For a newcomer."', 'they have their eye on you': '"We\'re watching you. Just so you know."' }[st] || '"Leave the escort work to us and we\'ll get on fine."'),
+    greet: { truce: 'We\'ve got no trouble with you. Right?', afraid: 'Didn\'t see you there. No trouble.', hate: 'You\'ve got some nerve, showing your face here.', resent: 'Look who it is. The job thief.', respect: 'Ha. Our favourite newcomer.', none: 'New face, eh? Board\'s thin this week. Leave the escort jobs to us and we\'ll get along.' },
+  },
+  ruthless: {
+    confront: (L, what, others) => `${L.name} of the Crimson Spur blocks your way, red cloak thrown back from ${pro(L).his} sword hilt${others ? `, ${others} spreading out behind ${pro(L).him}` : ''}. "${what ? `'${what}'. We'd scouted that job for a week.` : 'Every contract we want, there you are.'} So here's a warning, and you'll only get the one: stay off the Spur's work. Out on the roads, accidents happen."`,
+    backed: (L) => `"Good." ${L.name} doesn't even look back.`,
+    faced: (L) => `${L.name}'s jaw works. "...You've got nerve. Fine. We'll see whose name is still on the board by midsummer."`,
+    unfazed: (L) => `"Brave words." ${L.name} smiles without any warmth in it. "Remember them when you're bleeding in a ditch."`,
+    paid: (L) => `${L.name} pockets it without counting. "Wise. Stay out of our way and it stays that way."`,
+    duelLabel: () => 'Settle it here: your team against theirs, until one side yields',
+    won: (L) => `${L.name} gets up slowly, wiping blood from ${pro(L).his} mouth. "This isn't finished." But ${pro(L).he} says it quietly.`,
+    lost: (L) => `You yield. ${L.name} stands over you a moment longer than ${pro(L).he} needs to. "Stay off our jobs."`,
+    walk: (L) => `${L.name} watches you go, ${pro(L).his} hand still on ${pro(L).his} sword.`,
+    ambush: (L, all) => `${all} close in from both sides of the road, ${L.name} at the front with ${pro(L).his} sword out. "Told you," ${pro(L).he} says. "Out here there's no guild and no guards."`,
+    payLabel: 'Offer them coin to let it go',
+    paidRoad: (L) => `${L.name} weighs the purse, then sheathes ${pro(L).his} sword. "This once." The Spur melt back into the trees.`,
+    talked: (L) => `Something you say lands. ${L.name} looks at ${pro(L).his} people, at the odds, and steps back. "Not today, then."`,
+    view: (tm, st) => ({ 'a truce with you': '"The truce holds. Don\'t push it."', 'afraid of you': '"We keep to our contracts and you keep to yours. That\'s all."', 'they hate you': '"Every job you take is one we don\'t. Think about where that ends."', 'they resent you': '"You\'re in our way. I haven\'t decided what to do about it yet."', 'they respect you': '"You\'re good. Better than I thought. Don\'t let it go to your head."', 'they have their eye on you': '"I know your name now. That\'s not a compliment."' }[st] || '"Another plate after the same coin. Try not to get in our way."'),
+    greet: { truce: 'Truce holds. Don\'t push it.', afraid: 'We\'re not looking for trouble.', hate: 'Enjoy the town while you can.', resent: 'Still here?', respect: 'You again. Good hunting out there.', none: 'Another plate after the same coin. Try not to get in our way.' },
+  },
+  honourable: {
+    confront: (L, what, others) => `${L.name} of the Lantern Wardens steps into your path and inclines ${pro(L).his} head${others ? `; ${others} wait a few paces back` : ''}. "${what ? `You beat us to '${what}'. Fairly, I'm told, and well done.` : 'You keep taking the contracts we wanted.'} My people want it settled, and the guild allows a bout between teams: one against one, first to yield, and no grudges after. I'm asking."`,
+    backed: (L) => `"Hm." ${L.name} looks more disappointed than pleased. "As you like."`,
+    faced: (L) => `"Fair enough." ${L.name} steps aside. "Nobody can say you lack spine."`,
+    unfazed: (L) => `${L.name} doesn't move. "Threats don't work on us. The bout or not: your choice."`,
+    duelLabel: (L) => `Accept the bout: you and ${L.name}, one on one, first to yield`,
+    won: (L) => `${L.name} raises a hand from the ground. "Yield! I yield." ${pro(L).He} takes your hand to get up and grins in spite of the split lip. "Well fought. The Wardens have no quarrel with you."`,
+    lost: (L) => `You yield. ${L.name} helps you up. "Well fought. That's an end to it, as far as we're concerned."`,
+    walk: (L) => `"As you like," ${L.name} says.`,
+    view: (tm, st) => ({ 'a truce with you': '"We\'re square, you and us. I\'m glad of it."', 'afraid of you': '"We keep our distance. I think that\'s wiser."', 'they hate you': '"My people are angry. I\'m trying to keep it inside the guild\'s rules."', 'they resent you': '"Some of my people think you\'ve been lucky. I think you\'ve been good. We\'ll see."', 'they respect you': '"You\'re good. If you ever want to work a contract together, ask."', 'they have their eye on you': '"You\'re quick off the mark. We\'ve noticed."' }[st] || '"Welcome. If the guild sends you somewhere you don\'t know, ask us first. We\'d rather you came back."'),
+    greet: { truce: 'Good to see you.', afraid: 'Ah. Good day.', hate: 'Keep your distance today. Please.', resent: 'We\'ll talk, you and I. Not now.', respect: 'Good to see you about. How was the road?', none: 'Welcome. If the guild sends you somewhere you don\'t know, ask us first.' },
+  },
+};
+const rivalSay = (tm) => RIVAL_TALK[tm.temper] || RIVAL_TALK.ruthless;
+function rivalGreeting(g, n) {
+  const tm = g.S.teams[n.rival], st = RV.standing(tm), G = rivalSay(tm).greet;
+  const k = tm.truce ? 'truce' : st === 'afraid of you' ? 'afraid' : st === 'they hate you' ? 'hate' : st === 'they resent you' ? 'resent' : st === 'they respect you' ? 'respect' : 'none';
+  if (!tm.alive) return `"The ${tm.name.replace(/^The /, '')}? There's nobody left of them but me."`;
+  return `"${G[k]}"`;
+}
+function rivalUnit(n, t) {
+  const u = unitFromChar(RV.fighterOf(n, t), 'enemy', { uid: n.id });
+  u.npcRec = n; u.npcId = n.id;
+  return u;
+}
+// Facing a team down: your level and company against theirs, a strong arm or a hard stare, and how much they
+// already fear you.
+function faceChance(g, id) {
+  const S = g.S, tm = S.teams[id], A = CH.effAttrs(pc(g));
+  const edge = CH.totalLevel(pc(g)) + S.party.length * 2 - RV.avgLevel(S, id) - RV.membersOf(S, id).length;
+  return clamp(0.3 + edge * 0.05 + (Math.max(A.str, A.cha) - 10) * 0.03 + (tm.fear || 0) / 200 + (pc(g).skills.persuasion || 0) / 300, 0.04, 0.92);
+}
+// A bout, to submission: the Wardens put up their leader against you alone; the others come at you as a team.
+// Whoever falls has yielded, and is hurt for a few days (they fight at half strength until they heal).
+function rivalBout(g, id) {
+  const S = g.S, tm = S.teams[id], L = RV.leaderOf(S, id);
+  const solo = tm.temper === 'honourable';
+  const who = solo ? [L] : RV.membersOf(S, id);
+  return { solo, who, foes: () => who.map((n) => rivalUnit(n, S.t)), L };
+}
+function startRivalBout(g, id) {
+  const S = g.S, tm = S.teams[id], T = RV.temperOf(tm), say = rivalSay(tm), B = rivalBout(g, id), L = B.L;
+  g.endTalk();
+  g.startBattle({
+    enemies: B.foes(), title: B.solo ? `A bout with ${L.name}` : `${tm.name}: to the first to yield`, solo: B.solo,
+    meta: { duel: true, solo: B.solo, yieldText: say.lost(L) },
+    onEnd: (res, battle) => {
+      if (res.state === 'victory') {
+        for (const u of battle.units) if (u.npcId && u.side === 'enemy' && !u.alive) S.npcs[u.npcId].hurtUntil = S.t + 3 * DAY;
+        RV.note(S, id, B.solo ? 'Beat our leader in a fair bout' : 'Beat us in the street', T.duelWon);
+        if (B.solo) { S.rankPts += 2; g.factionRep('guild', 2); }
+        g.journal(say.won(L) + (B.solo ? ' (+2 guild points)' : ''), true);
+      } else if (res.state === 'defeat') {
+        RV.note(S, id, 'Made them yield', T.duelLost);
+        if (tm.temper === 'crooked') { const took = Math.floor(S.coin * 0.1); S.coin -= took; }
+      } else {
+        RV.note(S, id, 'Ran from a fight with us', [5, -10, -5]);
+        g.journal(`You break off and get clear. ${tm.name} won't let you forget it.`);
+      }
+    },
+  });
+}
+// A team's leader stops you in E-Rantel over the contracts you have taken from them.
+function rivalConfront(g, ctx) {
+  const S = g.S, id = ctx.team, tm = S.teams[id], T = RV.temperOf(tm), say = rivalSay(tm), L = RV.leaderOf(S, id);
+  if (ctx.ent) { ctx.ent.talking = true; g.talkingEnt = ctx.ent; }
+  L.met = true;
+  const others = listNames(RV.membersOf(S, id).filter((n) => n !== L));
+  const sub = `${tm.name} · ${tm.rank} plate`;
+  const end = (text) => ({ who: L.name, sub, text, opts: [bye('Leave')] });
+  const opts = [];
+  opts.push({ label: tm.temper === 'honourable' ? '"I\'ll pass, and I\'ll keep off your contracts."' : '"All right. I\'ll stay off your jobs."', fn: () => { RV.note(S, id, 'Backed down when we warned them', T.backed); g.factionRep('guild', -1); return end(say.backed(L)); } });
+  const pf = faceChance(g, id);
+  opts.push({ label: `"Get out of my way." (${Math.round(pf * 100)}%)`, fn: () => {
+    CH.raiseSkill(pc(g), 'persuasion', 1);
+    if (roll(pf)) { RV.note(S, id, 'Faced us down in the street', T.faced); return end(say.faced(L)); }
+    RV.note(S, id, 'Tried to scare us off', [10, -2, 0]);
+    return end(say.unfazed(L));
+  } });
+  if (tm.temper !== 'honourable') {
+    const cost = RV.payOff(S, id);
+    opts.push({ label: `Pay them to leave you be (${fmtCoins(cost)})`, off: S.coin < cost, fn: () => {
+      if (S.coin < cost) return null;
+      S.coin -= cost; RV.note(S, id, 'Paid us to leave them be', T.paid); g.journal(`You paid ${RV.nameIn(tm)} ${fmtCoins(cost)} to leave you be.`);
+      return end(say.paid(L));
+    } });
+  }
+  const B = rivalBout(g, id), th = g.threat(B.foes(), [], { solo: B.solo });
+  opts.push({ label: say.duelLabel(L), threat: th, fn: () => ({
+    who: L.name, sub, text: `${B.solo ? `${L.name} alone, against you alone: your companions stand back.` : `All of them against all of you.`} It is fought until one side yields; nobody dies of it, but whoever loses is hurt for days.\n\n${sizeUp(g, B.foes(), th, B.who.length)}`,
+    opts: [{ label: 'Fight', threat: th, fn: () => { startRivalBout(g, id); return null; } }, { label: 'Not now', fn: () => rivalConfront(g, { team: id }) }],
+  }) });
+  opts.push({ label: 'Walk away', fn: () => { RV.note(S, id, null, [3, -2, 0]); return end(say.walk(L)); } });
+  return { who: L.name, sub, text: say.confront(L, RV.lastBeat(tm), others), opts };
+}
+// A team that hates you enough waits for you on the road, away from every guard. Fight, pay, talk them down or
+// get away; beat them, and their lives are in your hands.
+function rivalAmbush(g, ctx) {
+  const S = g.S, id = ctx.team, tm = S.teams[id], say = rivalSay(tm), L = RV.leaderOf(S, id);
+  const ms = RV.membersOf(S, id), foes = () => ms.map((n) => rivalUnit(n, S.t));
+  const sub = `${tm.name} · ${tm.rank} plate`;
+  const home = (status) => { tm.status = status; tm.hunt = 0; tm.until = status === 'hurt' ? S.t + 5 * DAY : 0; for (const n of ms) n.away = false; };
+  const fight = (caught) => {
+    g.startBattle({
+      enemies: foes(), title: tm.name + (caught ? ' (they caught you)' : ''), surprise: caught ? 'enemy' : null,
+      meta: { lethal: false, take: 0.3 }, // beaten, you are robbed (a third of your coin) and left in the road
+      onEnd: (res, battle) => {
+        if (res.state === 'victory') {
+          const down = battle.units.filter((u) => u.npcId && u.side === 'enemy' && !u.alive).map((u) => S.npcs[u.npcId]).filter(Boolean);
+          home('hurt');
+          setTimeout(() => g.ui.openDialogue(rivalSpare(g, id, down)), 0);
+        } else if (res.state === 'defeat') {
+          home('town');
+          RV.note(S, id, 'Beat you on the road and took your purse', [-35, -5, -10]);
+        } else {
+          home('town');
+          RV.note(S, id, 'You ran from us on the road', [0, -5, -5]);
+          g.journal(`You got away from ${RV.nameIn(tm)}. They head back to E-Rantel, for now.`, true);
+        }
+      },
+    });
+    return null;
+  };
+  const th = g.threat(foes()), caught = g.threat(foes(), [], { caught: true });
+  const toll = Math.floor(S.coin * 0.3);
+  const pTalk = clamp(chance(g, 0.1, 'cha', 'persuasion', L) + (tm.respect || 0) / 300 + (tm.fear || 0) / 150, 0.04, 0.9);
+  const pSlip = g.slipChance('foot');
+  g.journal(`${tm.name} were waiting for you on the road.`, true);
+  return {
+    who: L.name, sub, text: `${say.ambush(L, listNames(ms))}\n\n${sizeUp(g, foes(), th, ms.length)}`,
+    opts: [
+      { label: 'Fight', threat: th, fn: () => fight(false) },
+      { label: `${say.payLabel} (${fmtCoins(toll)})`, fn: () => {
+        S.coin -= toll; home('town'); RV.note(S, id, 'Paid us off on the road', [-30, -5, 0]);
+        g.journal(`You paid ${RV.nameIn(tm)} ${fmtCoins(toll)} on the road.`);
+        return { who: L.name, sub, text: say.paidRoad(L), opts: [bye('Go on your way')] };
+      } },
+      { label: `Talk them out of it (${Math.round(pTalk * 100)}%)`, fn: () => {
+        CH.raiseSkill(pc(g), 'persuasion', 2);
+        if (roll(pTalk)) { home('town'); RV.note(S, id, 'Talked us out of a fight on the road', [-15, 5, 0]); return { who: L.name, sub, text: say.talked(L), opts: [bye('Go on your way')] }; }
+        g.journal('Whatever you say, it does not work.');
+        return fight(false);
+      } },
+      { label: `Run for it (${Math.round(pSlip * 100)}%; caught: ${caught.danger.name})`, fn: () => {
+        CH.raiseSkill(pc(g), 'stealth', 2);
+        if (roll(pSlip)) { home('town'); RV.note(S, id, 'Gave us the slip on the road', [0, 0, 0]); g.journal(`You lose ${RV.nameIn(tm)} in the brush. They give up and go back to town.`, true); g.advanceTime(2 * HOUR); return null; }
+        g.journal('They run you down before you are ready!', true);
+        return fight(true);
+      } },
+    ],
+  };
+}
+// They lie beaten in the road. What you do now, they will remember (if they live to).
+function rivalSpare(g, id, down) {
+  const S = g.S, tm = S.teams[id], T = RV.temperOf(tm), L = RV.leaderOf(S, id) || down[0];
+  const sub = tm.name;
+  const purse = down.reduce((a, n) => a + Math.floor((n.gold || 0) * 0.8), 0);
+  return {
+    who: tm.name, sub: 'Beaten', text: `${listNames(down)} ${down.length > 1 ? 'lie' : 'lies'} in the road, beaten and bleeding. ${L ? `${L.name} looks up at you and says nothing.` : ''} Nobody is near. Whatever you do here, no guard will ever know.`,
+    opts: [
+      { label: 'Let them go', fn: () => {
+        RV.note(S, id, 'Beat us on the road, and let us live', T.spared); CH.addKarma(pc(g), 5);
+        g.journal(`You let ${RV.nameIn(tm)} limp back to E-Rantel.`, true);
+        return { who: L?.name || tm.name, sub, text: tm.temper === 'crooked' ? '"...We won\'t forget this." It is hard to tell whether that is a threat or thanks.' : '"...Why?" You don\'t answer. They gather themselves and go.', opts: [bye('Go on your way')] };
+      } },
+      { label: `Let them go, but take their purses (${fmtCoins(purse)})`, fn: () => {
+        for (const n of down) n.gold = Math.floor((n.gold || 0) * 0.2);
+        S.coin += purse; CH.addKarma(pc(g), -10);
+        RV.note(S, id, 'Beat us on the road and robbed us', [T.spared[0] + 25, T.spared[1] - 10, T.spared[2]]);
+        g.journal(`You took ${fmtCoins(purse)} from ${RV.nameIn(tm)} and left them in the road.`, true);
+        return { who: L?.name || tm.name, sub, text: 'They watch you count their coin and say nothing at all.', opts: [bye('Go on your way')] };
+      } },
+      { label: 'Finish them', fn: () => ({
+        who: tm.name, sub, text: `Kill ${listNames(down)} where they lie? They are helpless. Nobody would ever know, except you.`,
+        opts: [{ label: 'Do it', fn: () => {
+          for (const n of down) { g.npcDie(n.id, `Killed on the road by ${S.player.name}`); }
+          S.coin += purse; CH.addKarma(pc(g), -40 * down.length);
+          RV.note(S, id, 'Murdered our friends on the road', [100, 0, 40]);
+          g.journal(`You killed ${listNames(down)} on the road, and took ${fmtCoins(purse)} from their bodies.`, true);
+          g.rumor('rival_gone_' + id + '_' + dayOf(S.t), `${listNames(down)} of ${RV.nameIn(tm)} went out on the road and never came back.`, 'erantel', { delay: 1 });
+          return null;
+        } }, { label: 'No', fn: () => rivalSpare(g, id, down) }],
+      }) },
+    ],
+  };
+}
+// Talking to a member of a rival team about it, in town: how they see you, what they remember, and (with the
+// leader) making amends, making it worse, a bout, a price, or a truce.
+function rivalTalk(g, n, ent) {
+  const S = g.S, id = n.rival, tm = S.teams[id], T = RV.temperOf(tm), say = rivalSay(tm), day = dayOf(S.t);
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const again = (text) => ({ who: n.name, sub: tm.name, text, opts: [{ label: 'Back', fn: () => rivalTalk(g, n, ent) }] });
+  const ms = RV.membersOf(S, id), st = RV.standing(tm);
+  const status = tm.status === 'hurt' ? 'still licking their wounds' : tm.status === 'quest' ? 'out on a contract' : 'in town';
+  const facts = `${tm.name}: ${tm.rank}-plate adventurers, ${ms.length} of them (${listNames(ms)}), ${status}. ${tm.jobs ? `${tm.jobs} contract${tm.jobs > 1 ? 's' : ''} brought in since you came to E-Rantel.` : ''}`;
+  const mem = (tm.mem || []).slice(-3).map((m) => m.text);
+  const text = `${say.view(tm, st)}\n\n${facts}${mem.length ? `\n\nBetween you and them: ${mem.join('; ')}.` : ''}`;
+  if (!n.leader) return { who: n.name, sub: tm.name, text, opts: [back] };
+  const opts = [];
+  opts.push({ label: '"I\'m sorry for the trouble between us."', off: tm.grudge < 5, fn: () => {
+    if (tm.sorryDay === day) return again(`"You said that already."`);
+    tm.sorryDay = day;
+    const d = { honourable: [-12, 4, 0], ruthless: [-6, -3, 0], crooked: [-8, -4, 0] }[tm.temper] || [-6, 0, 0];
+    RV.note(S, id, null, d);
+    return again({ honourable: '"Accepted. Let\'s leave it on the board where it belongs."', ruthless: '"Sorry doesn\'t pay for a lost contract. But I heard you."', crooked: '"Sorry\'s cheap. Coin\'s better. ...But all right."' }[tm.temper]);
+  } });
+  opts.push({ label: '"Your team is a joke."', fn: () => {
+    const broke = tm.truce; tm.truce = false;
+    RV.note(S, id, 'Mocked us to our faces', [12, -2, 0]);
+    return again(`${n.name}'s face goes hard. ${broke ? '"So much for the truce, then."' : '"Say that again on the road, where there\'s nobody to save you."'}`);
+  } });
+  if (!tm.truce) {
+    const B = rivalBout(g, id), th = g.threat(B.foes(), [], { solo: B.solo });
+    opts.push({ label: B.solo ? `Challenge ${n.name} to a bout` : 'Challenge them to settle it, team against team', threat: th, fn: () => ({
+      who: n.name, sub: tm.name, text: `${B.solo ? `${n.name} against you, one on one.` : `All of them against all of you.`} First to yield; nobody dies of it.\n\n${sizeUp(g, B.foes(), th, B.who.length)}`,
+      opts: [{ label: 'Fight', threat: th, fn: () => { startRivalBout(g, id); return null; } }, { label: 'Not now', fn: () => rivalTalk(g, n, ent) }],
+    }) });
+  }
+  if (tm.temper !== 'honourable' && tm.grudge >= 10) {
+    const cost = RV.payOff(S, id);
+    opts.push({ label: `Pay them to let it go (${fmtCoins(cost)})`, off: S.coin < cost, fn: () => { if (S.coin < cost) return null; S.coin -= cost; RV.note(S, id, 'Paid us to let it go', T.paid); g.journal(`You paid ${RV.nameIn(tm)} ${fmtCoins(cost)} to let it go.`); return again(say.paid(n)); } });
+  }
+  if (!tm.truce) {
+    const ok = tm.temper === 'honourable' ? tm.respect >= 40 && tm.grudge < 30 : tm.temper === 'ruthless' ? (tm.fear || 0) >= 50 || (tm.respect >= 50 && tm.grudge < 20) : (tm.fear || 0) >= 40 || (tm.respect >= 30 && tm.grudge < 10);
+    const why = tm.temper === 'honourable' ? 'they would need to respect you more' : 'they would need to fear or respect you more';
+    opts.push({ label: `Propose a truce${ok ? '' : ` (${why})`}`, off: !ok, fn: () => {
+      tm.truce = true; RV.note(S, id, 'Agreed a truce with us', [-20, 5, 0]);
+      g.journal(`You and ${RV.nameIn(tm)} agreed a truce: they won't race you for contracts or come after you, as long as it holds.`, true);
+      return again({ honourable: `${n.name} clasps your forearm. "Done. The Wardens keep their word."`, ruthless: `"Fine. A truce." ${n.name} doesn't offer a hand. "Don't make me regret it."`, crooked: '"Truce. Yeah. Why not." A grin. "Friends, eh?"' }[tm.temper]);
+    } });
+  }
+  opts.push(back);
+  return { who: n.name, sub: tm.name, text, opts };
 }
 void CLASSES; void SOC.FACTIONS;

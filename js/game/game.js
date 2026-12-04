@@ -40,6 +40,7 @@ import { REGIONS } from '../data/regions.js';
 import { cityGenerator } from '../world/cities.js';
 import { buildCityRoster } from '../sim/cityfolk.js';
 import * as TH from '../rpg/threat.js';
+import * as RV from '../rpg/rivals.js';
 import { packSave, metaFor } from './saveio.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -205,6 +206,7 @@ export class Game {
       shopStock: {}, gave: {}, scenesSeen: {}, dead: false, made: {},
     };
     this.S = S;
+    RV.ensureRivals(S);
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
     this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
     this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
@@ -295,6 +297,7 @@ export class Game {
     // characters added to the world after this save was made
     const fresh = buildRoster(this.city ? buildPlan() : this.world.plan);
     for (const [id, n] of Object.entries(fresh)) if (n.canon && !S.npcs[id]) S.npcs[id] = n;
+    RV.ensureRivals(S); // the rival teams, in a save from before they existed
     if (S.flags['nazarick.audience'] != null && !S.naz) NZ.scheduleSummons(S, S.t, 1); // granted before the Tomb could summon anyone
     this.S = S;
     this.loading = true; // loading an older save doesn't write over the newest autosave
@@ -543,8 +546,15 @@ export class Game {
   }
   hourly(hour) {
     const S = this.S;
-    // teams come back from quests
-    for (const tm of Object.values(S.teams)) if (tm.status === 'quest' && tm.until && S.t >= tm.until) { tm.status = 'town'; tm.until = 0; }
+    // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
+    for (const l of RV.hourly(S, S.t)) { this.journal(l.text); if (l.chronicle) this.chronicle(l.text, 'erantel'); if (l.rumor) this.rumor('rival_' + dayOf(S.t) + '_' + l.text.length, l.text.charAt(0).toLowerCase() + l.text.slice(1), 'erantel'); }
+    for (const { q, team } of RV.racesLost(S, S.t)) {
+      const up = RV.rivalWins(S, q, S.t), tm = S.teams[team];
+      this.failQuest(q, `${tm.name} brought it in first, and the guild paid them.`);
+      if (up) { this.journal(up.text); this.chronicle(up.text, 'erantel'); }
+    }
+    // the other teams come back from their jobs
+    for (const tm of Object.values(S.teams)) if (!tm.rival && tm.status === 'quest' && tm.until && S.t >= tm.until) { tm.status = 'town'; tm.until = 0; }
     if (hour === 6) Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
     this.careersHourly();
     this.nazarickHourly();
@@ -578,6 +588,9 @@ export class Game {
     // the guild's rooms, and the Tomb
     for (const l of GB.guildDaily(S, day)) this.journal(l);
     this.nazarickDaily(day);
+    // rival teams cool off, or go out to wait for you on the road
+    const hunt = RV.daily(S, S.t, CH.totalLevel(S.player), Math.random);
+    if (hunt) this.rumor('rival_hunt_' + day, `${RV.nameIn(S.teams[hunt])} left town armed to the teeth, asking which road you took.`, 'erantel');
     // a spouse at home keeps the hearth: a meal in the chest and company
     const sp = S.spouse && S.npcs[S.spouse];
     if (sp && sp.alive && S.house && sp.home === S.house && !S.party.includes(sp.id)) {
@@ -621,6 +634,8 @@ export class Game {
     this.nazarickPeriodic();
     // guards confront wanted players
     this.guardCheck();
+    // rival teams with a grudge: in the street, or on the road
+    if (this.mode === 'explore') this.rivalCheck();
     // stray monsters inside towns don't exist; fine.
     if (S.player.hp <= 0) S.player.hp = 1;
   }
@@ -727,6 +742,35 @@ export class Game {
     for (const e of guards) e.notice = 0;
     this.guardCool = S.t + 2 * HOUR;
     this.ui.openDialogue(this.dialogueFor('guard_confront', { guards, monster: w.monster, place: w.place }));
+  }
+  // Rival teams (rpg/rivals.js): a leader with a grudge stops you in E-Rantel's streets when they see you; a team
+  // out hunting you waits on open ground well away from every settlement (each hour out there is a chance they
+  // find you). Not while you ride with a wagon (the caravan's own dangers are convoy.js's).
+  rivalCheck() {
+    const S = this.S;
+    if (this.scenes.active || this.convoy || this.aboard) return;
+    const place = this.placeAt(), pos = this.player.body.pos;
+    if (place === 'erantel') {
+      for (const [id] of RV.rivalTeams(S)) {
+        if (!RV.wouldConfront(S, id, S.t)) continue;
+        const lead = RV.leaderOf(S, id), e = lead && this.entities.npc.get(lead.id);
+        if (!e || e.state === 'sleep' || e.talking || Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) > 14) continue;
+        S.teams[id].confronted = S.t;
+        this.ui.openDialogue(this.dialogueFor('rival_confront', { team: id, ent: e }));
+        return;
+      }
+      return;
+    }
+    const hunt = RV.hunter(S);
+    if (!hunt || place) return;
+    const d = this.distTo('erantel');
+    if (d < 40 || d > 320) return;
+    const hr = Math.floor(S.t / HOUR);
+    if (this.rivalHour === hr) return;
+    this.rivalHour = hr;
+    if (Math.random() > 0.35) return;
+    S.teams[hunt].ambushed = S.t;
+    this.ui.openDialogue(this.dialogueFor('rival_ambush', { team: hunt }));
   }
 
   // ------------------------------------------------------------------ facade used by the director
@@ -835,7 +879,7 @@ export class Game {
   // o.surprise: you would catch them unaware (an ambush)
   threat(enemies, extraAllies = [], o = {}) {
     if (!enemies?.length) return null;
-    const r = TH.assess([...this.battleAllies(), ...extraAllies], enemies, this.S.inv, o);
+    const r = TH.assess([...(o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies()), ...extraAllies], enemies, this.S.inv, o);
     const own = enemies.filter((u) => !u.joins); // the level shown is of those you face, not who would join them
     return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, why: r.why, lvl: TH.groupLevelText(own.length ? own : enemies), long: own.length === 1 ? TH.levelText(own[0], true) : null, n: own.length, joiners: enemies.length - own.length };
   }
@@ -997,10 +1041,11 @@ export class Game {
     if (this.aboard) this.aboard.alight(); // nobody fights from the bench
     const pos = this.player.body.pos;
     const { sun } = this.battleCtx();
-    const allies = this.battleAllies();
+    // o.solo: you alone (a duel); your companions stand and watch
+    const allies = o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies();
     for (const a of o.allies || []) allies.push(a);
-    // an agent of Nazarick is never quite alone
-    const guard = !o.meta?.nazarick && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
+    // an agent of Nazarick is never quite alone (except in a duel, where it keeps to your shadow)
+    const guard = !o.meta?.nazarick && !o.solo && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
     if (guard) { const u = unitFromMonster(guard.mid, 'ally', { lvl: guard.lvl, name: 'Shadow Demon', uid: 'shadow_guard' }); allies.push(u); this.journal('A shadow demon peels itself out of your shadow to fight beside you.'); }
     const grid = gridFromWorld(this.world, Math.floor(pos.x), Math.floor(pos.z), Math.floor(pos.y), o.w || 13, o.h || 11);
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
@@ -1074,8 +1119,8 @@ export class Game {
     this.hidden = [];
     this.player.model.visible = true;
     const res = battle.results();
-    // copy vitals and deeds back to characters
-    const chars = this.partyChars();
+    // copy vitals and deeds back to characters (a duel was yours alone: so is what it teaches)
+    const chars = battle.meta?.solo ? [S.player] : this.partyChars();
     for (const u of battle.units) {
       if (u.madeRef) { // a beast or undead you made, fighting in its own body
         const c = u.ref, d = CH.derived(c);
@@ -1084,7 +1129,7 @@ export class Game {
         if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
         continue;
       }
-      if (u.kind !== 'char') continue;
+      if (u.kind !== 'char' || u.side !== 'ally') continue; // a rival fighting as a character is rebuilt each fight
       const c = u.ref;
       c.hp = u.alive ? Math.max(1, u.hp) : 1; c.mp = Math.max(0, u.mp); c.sp = Math.max(0, u.sp);
       if (!u.alive) c.injured = Math.max(c.injured, 2);
@@ -1102,6 +1147,12 @@ export class Game {
         Q.onKillForQuests(S, u.mid);
         S.stats.kills++;
         if (MONSTERS[u.mid]?.unique) this.uniqueKilled(u.mid);
+      }
+      // people who fought you as characters (rival adventurers): as much as a monster of their level and more,
+      // for the classes and gear they fought with
+      for (const u of battle.units) if (u.side === 'enemy' && !u.alive && u.kind === 'char') {
+        const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5);
+        xp += Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * 1.3 * f);
       }
       const share = xpShare(xp, chars.length);
       for (const c of chars) { const g = CH.gainXP(c, share); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000); }
@@ -1136,6 +1187,11 @@ export class Game {
   }
   defeat(battle) {
     const S = this.S;
+    if (battle.meta.duel) { // a duel between adventurers ends when one side yields
+      for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+      this.journal(battle.meta.yieldText || 'You yield. They let you up and walk off laughing.', true);
+      return;
+    }
     if (battle.meta.arena) { // bouts are fought to submission
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
       this.journal('You are carried out of the arena on a stretcher, to jeers. You will live.', true);
@@ -1145,7 +1201,7 @@ export class Game {
     }
     const humans = battle.units.filter((u) => u.side === 'enemy' && u.tags?.includes('human') && u.alive);
     if (battle.meta.lethal === false || (humans.length && !battle.meta.lethal)) {
-      const lost = Math.floor(S.coin * 0.5);
+      const lost = Math.floor(S.coin * (battle.meta.take ?? 0.5));
       S.coin -= lost;
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = 3; }
       if (this.city) { // the watch finds you in the street and drags you to the gate
@@ -1861,6 +1917,9 @@ export class Game {
     if (!S.quests.includes(q)) S.quests.push(q);
     for (const [id, n] of q.give || []) CH.invAdd(S.inv, id, n);
     this.journal(`Quest accepted: ${q.title}.`);
+    // a rival team may go after the same contract: whoever reports first is paid
+    const rival = RV.contest(S, q, S.t, Math.random);
+    if (rival) this.journal(`${S.teams[rival].name} took the same contract! Whoever reports first is paid.`, true); // when they mean to be back: the quest log and under the clock
   }
   completeQuest(q) {
     const S = this.S;
@@ -1888,6 +1947,7 @@ export class Game {
     CH.addDeed(S.player, 'quests', 1);
     for (const c of this.partyChars()) CH.gainXP(c, Math.round((R.coin || 50) * 0.25 + (R.pts || 0) * 6));
     if (q.giver === 'guild') this.factionRep('guild', 2);
+    if (q.race && RV.youWin(S, q, S.t)) { S.rankPts += 2; this.journal(`You beat ${RV.nameIn(S.teams[q.race.team])} to it (+2 guild points). They won't forget it.`); }
     CH.addKarma(S.player, 3);
     this.journal(`Quest complete: ${q.title}. Reward: ${fmtCoins(R.coin || 0)}${R.pts ? `, ${R.pts} guild points` : ''}.`, true);
   }

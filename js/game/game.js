@@ -14,6 +14,9 @@ import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES, isEquip } from '../data/items.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
 import { FOLK, BAR_TALK } from '../data/nazarick_folk.js';
+import { MEMBER } from '../data/guild_members.js';
+import * as SUP from '../rpg/supreme.js';
+import { campModel } from '../render/camp.js';
 import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -679,6 +682,7 @@ export class Game {
     for (const l of GB.guildDaily(S, day)) this.journal(l);
     for (const l of EST.estateDaily(S, day, !!this.city?.estate)) this.journal(l);
     this.nazarickDaily(day);
+    this.supremeDaily(day);
     // rival teams cool off, or go out to wait for you on the road
     const hunt = RV.daily(S, S.t, CH.totalLevel(S.player), Math.random);
     if (hunt) this.rumor('rival_hunt_' + day, `${RV.nameIn(S.teams[hunt])} left town armed to the teeth, asking which road you took.`, 'erantel');
@@ -1161,6 +1165,22 @@ export class Game {
         grid.blocked[i] = 1; grid.blockH[i] = Math.max(grid.blockH[i], grid.height[i] + 2.5);
       }
     };
+    return e;
+  }
+  // A guild member's camp on their way to the Tomb (rpg/supreme.js; game/entities.js syncCamps): a scenery entity you
+  // walk up to and sit down at. Only the camp is drawn.
+  guildCamp(c) {
+    const E = this.entities, near = Math.floor(heightAt(c.x, c.z)) + 1;
+    const y = E.groundY?.(c.x, c.z, near) ?? near;
+    const model = campModel(c.x * 31 + c.z), fire = model.userData.fire;
+    let t = 0;
+    const e = E.makeEnt('scene', model, c.x + 0.5, y, c.z + 0.5, { yaw: ((c.x * 7 + c.z * 13) % 628) / 100, scenery: true, name: 'A traveller\'s camp', guildCamp: c.m.id, campAt: c.x + ',' + c.z, talkable: true, reach: 3.6,
+      update: (_, dt) => {
+        if (!fire) return;
+        t += dt;
+        const k = 1 + Math.sin(t * 9.3) * 0.08 + Math.sin(t * 5.1 + 1.3) * 0.06; // the fire flickers
+        fire.scale.set(1, k, 1);
+      } });
     return e;
   }
   levelOf(c) { return c ? CH.totalLevel(c) : 0; }
@@ -1649,6 +1669,7 @@ export class Game {
       }
       if (e.tomb) return { label: e.tomb.label, tomb: e };
       if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
+      if (e.guildCamp) return { label: SUP.met(this.S, e.guildCamp) ? `Sit at ${MEMBER[e.guildCamp].name}'s fire` : 'Approach the camp', camp: e.guildCamp };
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
       const n = this.S.npcs[e.npcId];
@@ -1699,6 +1720,7 @@ export class Game {
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
     if (t.tomb) { this.tomb?.use(t.tomb); return; }
+    if (t.camp) { this.ui.openDialogue(this.dialogueFor('guild_camp', { id: t.camp })); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
       if (t.ent.kind === 'horse') { if (t.ent.own) this.mount(); else this.ui.message(HR.HORSES[t.ent.sale].name, `${HR.HORSES[t.ent.sale].desc}\n\n${fmtCoins(HR.HORSES[t.ent.sale].price)} from the stablemaster, ${this.S.npcs.stable_er?.name || 'at the stable'}.`); return; }
@@ -2175,6 +2197,75 @@ export class Game {
     NZ.spendFavour(S, id, S.t);
     NZ.meetFolk(S, [id]);
     this.journal(`${f.name} did you a favour: ${text}`, true);
+    return { text };
+  }
+  // ------------------------------------------------------------------ the guild's members on the road (rpg/supreme.js)
+  // Where a spot is, in words: the region, and how far from the nearest named place.
+  whereWords(x, z) {
+    let best = null, bd = 1e9;
+    for (const [id, p] of Object.entries(PLACES)) {
+      if (p.kind === 'edge' || p.kind === 'region') continue;
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bd) { bd = d; best = id; }
+    }
+    const p = PLACES[best];
+    return { place: best, text: `in ${regionName(x, z)}, about ${Math.max(10, Math.round(bd / 10) * 10)} paces ${H.bearing(p.x, p.z, x, z)} of ${p.name}` };
+  }
+  supremeDaily(day) {
+    const S = this.S, r = SUP.daily(S, day), friend = NZ.friendly(S);
+    for (const c of r.moved) {
+      const w = this.whereWords(c.x, c.z);
+      this.rumor(`supreme_${c.m.id}_${c.i}`, `A traveller who keeps their hood up has made camp ${w.text}. They ask everyone they meet about a great tomb in the grasslands.`, w.place);
+      if (SUP.met(S, c.m.id)) this.journal(`${c.m.name} has moved on. Their camp is now ${w.text}.`);
+    }
+    for (const m of r.arrived) {
+      this.rumor(`supreme_home_${m.id}`, 'Herders near the grasslands say a cloaked stranger walked straight into the Strange Tomb, and the dead that guard it knelt.', 'nazarick', { delay: 1 });
+      if (SUP.met(S, m.id) || friend) this.journal(`${m.name} has reached the Great Tomb of Nazarick${SUP.sup(S).told[m.id] != null ? ', by the way you showed them' : ''}.`, true);
+    }
+    if (r.unnamed > 0 && friend) this.journal(r.unnamed > 1 ? `Word from the Tomb: ${r.unnamed} more of the Forty-One have come home.` : 'Word from the Tomb: another of the Forty-One has come home.', true);
+  }
+  // You know the way to the Tomb if you have seen it, or the Tomb has dealt with you.
+  knowsTomb() { const S = this.S; return !!(S.discovered?.nazarick || NZ.naz(S).stance || NZ.naz(S).met); }
+  campTell(id) {
+    const S = this.S, m = MEMBER[id], day = dayOf(S.t);
+    if (!this.knowsTomb()) return { err: 'You do not know the way yourself.' };
+    if (!SUP.tellWay(S, id, day)) return { err: 'They already know the way.' };
+    let text = `${m.name} listens to every turn of the road twice over, then starts packing. They will be at the Tomb in ${SUP.homeDay(S, m) - day} days.`;
+    if (NZ.naz(S).stance === 'servant') {
+      for (const rk of NZ.addFavor(S, 20)) this.journal(`The Tomb raises you to ${NZ.RANKS[rk].name}.`, true);
+      text += ' The Tomb will hear who sent them home. (+20 favour with Nazarick)';
+    }
+    this.journal(`You showed ${m.name} the way to the Great Tomb of Nazarick.`);
+    return { text };
+  }
+  campHelp(id) {
+    const S = this.S, m = MEMBER[id], h = m.help, day = dayOf(S.t);
+    if (SUP.helped(S, id)) return { err: 'They have already done what they can for you.' };
+    const party = this.partyChars();
+    let text = h.text;
+    if (h.kind === 'train') {
+      const got = party.map((c) => { const r = CH.gainXP(c, Math.round(CH.xpToNext(CH.totalLevel(c) + c.pendingLevels) * h.mul)); return `${c.name} +${r.xp} XP${r.levels ? ` (${r.levels} level${r.levels > 1 ? 's' : ''} to spend)` : ''}`; });
+      text += ` ${got.join(', ')}.`;
+    } else if (h.kind === 'gift') {
+      for (const [it, n] of h.items) CH.invAdd(S.inv, it, n);
+      text += ` (${h.items.map(([it, n]) => `${ITEMS[it].name}${n > 1 ? ` ×${n}` : ''}`).join(', ')})`;
+    } else if (h.kind === 'mend') {
+      for (const c of party) { c.injured = 0; const d = CH.derived(c); c.hp = d.maxHp; c.sp = d.maxSp; c.mp = d.maxMp; }
+      text += ' Everyone is whole again: wounds closed, injuries healed, strength and mana back.';
+    } else if (h.kind === 'chest') {
+      const P = this.player.body.pos;
+      const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[`${ch.x},${Math.floor(heightAt(ch.x, ch.z)) + 1},${ch.z}`]);
+      if (!left.length) text += ' "But someone has been everywhere before me. Every hoard I found was already empty."';
+      else {
+        const n = left.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
+        text += ` "A ${n.label.toLowerCase()}, ${this.whereWords(n.x, n.z).text}.${n.seal ? ` It is sealed: ${n.seal.hint}` : ''}"`;
+      }
+    } else if (h.kind === 'event') {
+      const e = upcoming(S.t, 20).find((x) => BAR_TALK[x.id] || SCOUT_WARN[x.id]);
+      text += e ? ` "Around ${fmtDate(e.t)}, ${BAR_TALK[e.id] || SCOUT_WARN[e.id]}"` : ' "Nothing big is coming that anyone on the road knows of."';
+    }
+    SUP.markHelped(S, id, day);
+    this.journal(`${m.name}: ${text}`, true);
     return { text };
   }
   // The Treasury of Nazarick: past Honoured Servant, every 100 favour more brings one of its YGGDRASIL pieces

@@ -16,6 +16,7 @@ import { bedLie } from '../world/props.js';
 import { senseRate, RUN } from '../sim/senses.js';
 import { HORSES } from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
+import * as SUP from '../rpg/supreme.js';
 import { STABLE } from '../world/structures.js';
 // how long a quiet crime (lifting a purse, opening someone's chest) leaves you in view, in seconds
 const CRIME_SECONDS = 8;
@@ -95,7 +96,7 @@ export class Entities {
     if (e.npcId) this.npc.delete(e.npcId);
     if (e.compId) this.comp.delete(e.compId);
   }
-  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; this.coaches = null; }
+  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; this.coaches = null; this.camps = null; }
 
   // ------------------------------------------------------------------ NPCs
   // Who sleeps where (sim/npcs.js sleepPlaces), worked out again when a day turns, someone dies or joins you, or
@@ -375,6 +376,18 @@ export class Entities {
       if (e && (!want || !this.list.includes(e))) { if (this.list.includes(e)) this.remove(e); this.coaches[id] = null; }
       if (want && !this.coaches[id]) this.coaches[id] = g.coachOnRoad(at.x, at.z, at.yaw, id);
     }
+  }
+  // The camps of the guild's members on their way to the Tomb (rpg/supreme.js), standing while you are near one.
+  syncCamps() {
+    const g = this.g, P = g.player.body.pos, day = dayOf(g.S.t);
+    this.camps ||= {};
+    const want = {};
+    if (!g.tomb && !g.city) for (const c of SUP.camps(g.S, day)) if (Math.hypot(P.x - c.x, P.z - c.z) < 100 && g.world.hasChunk(c.x >> 5, c.z >> 5)) want[c.m.id] = c;
+    for (const [id, e] of Object.entries(this.camps)) {
+      const c = want[id];
+      if (e && (!c || !this.list.includes(e) || e.campAt !== c.x + ',' + c.z)) { if (this.list.includes(e)) this.remove(e); delete this.camps[id]; }
+    }
+    for (const [id, c] of Object.entries(want)) if (!this.camps[id]) this.camps[id] = g.guildCamp(c);
   }
   updateHorse(e, dt, P) {
     const g = this.g;
@@ -702,6 +715,7 @@ export class Entities {
       this.syncNPCs(); this.syncCompanions(); this.syncHorses(); this.syncCoaches();
       if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
         this.syncLocations();
+        this.syncCamps();
         this.spawnT -= 0.6;
         if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }
       }

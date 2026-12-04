@@ -876,6 +876,47 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Gashokukochuuou is only named in what was available to check, so its entry says so and guesses nothing.
   - The Five Worst are not grouped as such: the sources could not confirm who all five are.
 
+**The guild's members on the road** (`js/data/guild_members.js`, `js/rpg/supreme.js`)
+- **The premise is invented.** In the story, Momonga is the only member of Ainz Ooal Gown in the New World. Here,
+  the other forty woke up scattered across the borderlands when YGGDRASIL shut down. Over the months, each makes
+  their way to the Great Tomb.
+- **Who.** Twenty members have names:
+  - Touch Me, Ulbert Alain Odle, Warrior Takemikazuchi, Tabula Smaragdina, Herohero and Nishikienrai;
+  - Peroroncino, Bukubukuchagama, Amanomahitotsu, Blue Planet, Punitto Moe, Bellriver, Yamaiko and Ankoro Mochi
+    Mochi;
+  - Luci★Fer, Variable Talisman, Whitebrim, Garnet, Genjiro and Coup de Grâce.
+
+  These are the names I could confirm. What each is known for (and which of the Tomb's people they made) comes
+  from the story, and only where I could check it. The last five are confirmed as names and little else, so they
+  say little about themselves.
+
+  I could not confirm the names of the other twenty, so they are counted, not named. They come home on their own
+  days, and the Tomb's friends hear of it.
+- **Their camps.** Each named member camps at two or three places on the way, a few weeks at each, then reaches
+  the Tomb on a set day, between day 20 and day 200.
+  - A camp is a tent, a bedroll and a fire on open ground away from any settlement. Only the camp is drawn,
+    because the member keeps out of sight under a hood.
+  - When a member moves camp, a rumour says roughly where: the region, and how far and which way from the
+    nearest named place.
+  - If you have met them, your journal follows them from camp to camp.
+- **At the fire** (walk up to the camp):
+  - They introduce themselves, tell you who they are and say something of their own.
+  - **Tell them the way to the Great Tomb**, if you know it (you have found it, or the Tomb has dealt with you).
+    They get there in 3 days instead. A servant of the Tomb gains 20 favour for it. You can do this once per
+    member.
+  - **Their help**, once each:
+    - training: XP for you and everyone with you, worth part of a level each;
+    - a gift from their pack: a tome, scrolls, potions or mithril;
+    - healing: your whole party back to full, injuries included;
+    - what they found under the ruins: the nearest unopened World Item cache and its seal;
+    - what they heard on the road: the next big event and roughly when.
+- **Coming home.**
+  - Each arrival starts a rumour from the Tomb.
+  - Your journal records the arrival if you had met them, or if you serve or trade with the Tomb.
+  - Lupusregina will tell you who has come home so far, and how many are still out there.
+- **What is invented:** the whole premise, every route and date, every line they say, the help they give, and
+  the camps themselves.
+
 **Arenas**
 - **Three arenas, in the three great cities**, each a real place you walk into, with stands, a crowd in them by day
   and someone who keeps the card (bouts from eight in the morning to six at night):

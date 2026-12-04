@@ -14,6 +14,8 @@ import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import { NAZ_FOLK, FOLK_GROUPS, FAVOURS } from '../data/nazarick_folk.js';
+import { MEMBER } from '../data/guild_members.js';
+import * as SUP from '../rpg/supreme.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
@@ -40,6 +42,7 @@ export function buildDialogue(g, kind, ctx) {
   if (kind === 'guard_confront') return guardConfront(g, ctx);
   if (kind === 'rival_confront') return rivalConfront(g, ctx);
   if (kind === 'rival_ambush') return rivalAmbush(g, ctx);
+  if (kind === 'guild_camp') return guildCamp(g, ctx.id);
   return { who: '...', text: '...', opts: [{ label: 'Leave', fn: () => null }] };
 }
 
@@ -436,6 +439,7 @@ function nazOptions(g, n, ent, opts) {
     }
     if (NZ.folkKnown(S).length) opts.push({ label: 'Tell me about the Tomb\'s people.', fn: () => folkMenu(g, n, ent) });
     if (N.stance === 'servant') opts.push({ label: 'Could the Tomb do me a favour?', fn: () => favourMenu(g, n, ent) });
+    if (NZ.friendly(S)) opts.push({ label: 'Have any of the Supreme Beings come home?', fn: () => supremeNews(g, n, ent) });
     if (NZ.canTrade(S)) opts.push({ label: 'Let\'s trade.', fn: () => { g.ui.openNazTrade(n); return null; } });
     if (N.stance === 'trader') opts.push({ label: 'I want to serve the Tomb, not just sell to it.', fn: () => { N.stance = 'servant'; N.favor += 5; NZ.rankUp(S); g.journal('You offered your service to the Great Tomb of Nazarick, and Lupusregina accepted it on its behalf.', true); return { who: n.name, text: '"Ooh, ambitious! I\'ll tell the master." She leans close. "Don\'t disappoint him. I\'d hate to have to visit you."', opts: [back] }; } });
   }
@@ -448,6 +452,42 @@ function nazOptions(g, n, ent, opts) {
     else { const q = NZ.activeOrder(S, 'enemy'); opts.push({ label: `About the work: ${q.title}`, fn: () => ({ who: n.name, text: `"${q.desc}"\n\nDue by ${fmtDate(q.deadline)}.${q.kind === 'scout' ? ` Night hours watched: ${q.progress}/${q.target.n}.` : ''}\n\n"The tomb is ${N.heat >= 60 ? 'hunting you. Leave the region for a while; go abroad if you can.' : N.heat >= 35 ? 'watching you. Be careful.' : 'not looking your way, as far as we can tell.'}"`, opts: [back] }) }); }
   }
   if (n.id === 'panasolei' && S.flags['erantel.sorcerer'] && NZ.audienceOwed(S) && !N.summonAt) opts.push({ label: 'I want to offer my services to the Sorcerer King himself.', fn: () => { NZ.scheduleSummons(S, S.t, 1); return { who: n.name, text: '"Pheh... do you." He writes something down without looking at you. "I will pass it on. If His Majesty is interested, you will not need to go looking for him. Believe me."', opts: [back] }; } });
+}
+// The guild's members on their way home (rpg/supreme.js): who has come back to the Tomb so far.
+function supremeNews(g, n, ent) {
+  const S = g.S, h = SUP.homeSoFar(S, dayOf(S.t)), count = h.named.length + h.unnamed;
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const names = h.named.map((m) => m.name);
+  const text = !count
+    ? '"Not one. Not yet." For once she is not smiling. "Lord Ainz still waits for them, every night. If you ever meet one of them on the road, you tell them where we are."'
+    : `"${count} of the master's ${h.of} friends have come home!" She can hardly sit still. ${names.length ? `"${names.join(', ')}${h.unnamed ? `, and ${h.unnamed} more` : ''}."` : `"${count} of them so far."`}\n\n${count >= h.of ? '"All of them. Every single one. The Tomb has not been this loud in years."' : '"The rest are still out there somewhere. Lord Ainz keeps the lights on for them."'}`;
+  return { who: n.name, text, opts: [back] };
+}
+// A guild member's camp on the road to the Tomb: who they are, showing them the way, and the help they give once.
+function guildCamp(g, id) {
+  const S = g.S, m = MEMBER[id], day = dayOf(S.t), first = !SUP.met(S, id);
+  SUP.meet(S, id, day);
+  if (first) g.journal(`You met ${m.name} of Ainz Ooal Gown at their camp on the road to the Great Tomb of Nazarick.`, true);
+  const intro = first
+    ? `Someone sits by the fire with a hood pulled low and a cloak over everything else. When you come close they look up, and whatever is under the hood is not human. Then they ask, almost shyly, whether you have heard of a great tomb in the grasslands. They give the name ${m.name}.`
+    : `${m.name} makes room for you at the fire.`;
+  const root = () => guildCampMenu(g, m, `${intro}\n\n"${m.line}"`);
+  return root();
+}
+const HELP_LABEL = { train: 'Ask them to train you', gift: 'Ask if they can spare anything', mend: 'Ask them to tend your wounds', chest: 'Ask what they found on the way', event: 'Ask what they have heard on the road' };
+function guildCampMenu(g, m, text) {
+  const S = g.S, day = dayOf(S.t), back = { label: 'Back', fn: () => guildCampMenu(g, m, `${m.name} pokes at the fire.`) };
+  const reply = (r) => ({ who: m.name, sub: m.title, text: r.err || r.text, opts: [back] });
+  const told = SUP.sup(S).told[m.id] != null, gone = day >= SUP.homeDay(S, m);
+  const opts = [
+    { label: 'Who are you?', fn: () => ({ who: m.name, sub: m.title, text: `${m.desc}\n\nOne of the Forty-One of Ainz Ooal Gown, the guild that built the Great Tomb of Nazarick.`, opts: [back] }) },
+    told || gone ? { label: 'Tell them the way to the Great Tomb (done)', off: true, fn: () => null }
+      : g.knowsTomb() ? { label: 'Tell them the way to the Great Tomb', fn: () => reply(g.campTell(m.id)) }
+        : { label: 'Tell them the way to the Great Tomb (you do not know it yourself)', off: true, fn: () => null },
+    SUP.helped(S, m.id) ? { label: `${HELP_LABEL[m.help.kind]} (done)`, off: true, fn: () => null } : { label: HELP_LABEL[m.help.kind], fn: () => reply(g.campHelp(m.id)) },
+    { label: 'Leave them to their fire', fn: () => null },
+  ];
+  return { who: m.name, sub: m.title, text, opts };
 }
 // The Tomb's people (data/nazarick_folk.js): who Lupusregina will tell you about, by group, then each one.
 function folkMenu(g, n, ent) {

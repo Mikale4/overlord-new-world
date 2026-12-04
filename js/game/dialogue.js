@@ -17,6 +17,7 @@ import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
 import * as RV from '../rpg/rivals.js';
+import { hoursAt } from '../ui/minimap.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -169,8 +170,21 @@ function npcMenu(g, n, ent, calmed) {
     if (attitude(n) === 'hateful') opts.push({ label: 'Trade (they refuse to deal with you)', off: true, fn: () => null });
     else opts.push({ label: `Trade (${SOC.SHOPS[shopId].name})`, off: !open, fn: () => { g.ui.openShop(n, shopId); return null; } });
   }
+  // Smiths melt spare gear down into ingots and rework it into a better metal (rpg/smithing.js), at their forge
+  if (n.role === 'smith') {
+    if (attitude(n) === 'hateful') opts.push({ label: 'Melt down or rework gear (they refuse to deal with you)', off: true, fn: () => null });
+    else opts.push({ label: 'Can you melt down or rework some gear?', fn: () => {
+      if (!g.smithAtForge(n)) {
+        const b = (n.work || '').split(':')[0];
+        const hrs = b ? hoursAt(n, null, g.S.flags) : ''; // at work, not upstairs at home
+        return { who: n.name, text: `"Not now. The forge is banked and I'm off my feet."${hrs ? `\n\n${n.sex === 'f' ? 'She' : 'He'} works the forge ${hrs}.` : ''}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+      }
+      g.ui.openSmithy({ n });
+      return null;
+    } });
+  }
   // Innkeeper: rooms
-  const innB = n.role === 'innkeeper' && n.home && INN_PRICE[n.home] != null ? n.home : null;
+  const innB =n.role === 'innkeeper' && n.home && INN_PRICE[n.home] != null ? n.home : null;
   if (innB) {
     const price = Math.round(INN_PRICE[innB] * g.priceMods(n));
     const has = S.room && S.room.building === innB;

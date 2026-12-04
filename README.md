@@ -215,6 +215,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty).
 - Gather herbs, mushrooms and wheat; mine ore with a pickaxe; chop wood with an axe; cook, brew, smith and craft
   (23 recipes at stations that exist in the world). Open chests (looting someone else's is theft).
+- Melt spare gear down and rework it into a better metal. Ask a smith while his forge is lit (Gerd Brenner in
+  E-Rantel, 07:30–19:00) and he melts any plain metal weapon or armour into ingots for a small fee. He recovers about
+  two thirds of the metal by weight; crude gear is half slag, and leather, wood, cloth and one-of-a-kind pieces have
+  none. "Melt everything" asks you to confirm first. He also reworks a piece one metal up: crude, then iron, steel,
+  mithril, orichalcum, adamantite. A Crude Longsword becomes an Iron Longsword, and gear you are wearing is changed
+  where it sits. It takes ingots of the new metal (half the piece's weight). He uses yours first, sells you the rest
+  and charges for his labour. Each smith has a limit. Gerd works iron and steel, the smith in the Royal Capital
+  works mithril, and the Imperial Armoury in Arwintar works orichalcum. No smith in human lands works adamantite.
+  You can also melt at a forge and rework at an anvil yourself, with no fee. You get back less metal until your
+  smithing is good, each metal needs a skill level (steel 10, mithril 30, orichalcum 45, adamantite 60), and you
+  must have every ingot. The prices are set so neither melting nor reworking turns a profit when you resell.
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
@@ -552,7 +563,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          (saveio.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
-                         a fight (threat.js), the rival teams (rivals.js)
+                         a fight (threat.js), the rival teams (rivals.js),
+                         melting and reworking gear (smithing.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory,
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js)

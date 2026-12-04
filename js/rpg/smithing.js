@@ -1,0 +1,114 @@
+// Melting gear down and reworking it into a better metal, at a smith or at your own forge and anvil.
+//
+// Only the metal in an item counts. A sword is so much iron by weight (the base weight of its kind, before mithril's
+// lightness); leather, wood and cloth gear has no metal worth the fire. Crude gear is half slag. A smith recovers about
+// two thirds of the metal as ingots; you recover less until your smithing skill catches up.
+//
+// Reworking puts an item through the fire with fresh ingots of the next metal (crude -> iron -> steel -> mithril ->
+// orichalcum -> adamantite) and makes it that item: an Iron Longsword becomes a Steel Longsword. Half its weight in new
+// ingots goes in. A smith charges for the labour and can supply ingots you lack from his own stock; at your own anvil
+// you need every ingot and the skill to work the metal.
+import { ITEMS, MATERIALS } from '../data/items.js';
+
+export const METALS = ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
+export const INGOT = { crude: 'iron_ingot', iron: 'iron_ingot', steel: 'steel_ingot', mithril: 'mithril_ingot', orichalcum: 'orichalcum_ingot', adamantite: 'adamantite_ingot' };
+// Smithing skill you need to melt or work a metal yourself (smelt_mithril in data/items.js asks the same 30).
+export const WORK_SKILL = { crude: 0, iron: 0, steel: 10, mithril: 30, orichalcum: 45, adamantite: 60 };
+// The best metal each smith's forge and skill can handle. A provincial smithy runs iron and steel; mithril wants the
+// capital's furnaces; the Imperial Armoury works orichalcum. Nobody in human lands works adamantite: only the dwarves.
+export const SMITH_TIER = { smith_er: 'steel', cap_smith: 'mithril', arw_armourer: 'orichalcum' };
+// Gear that is not generated per material but is plainly metal: [metal, units].
+const SPECIAL = {
+  iron_shield: ['iron', 5], mithril_shield: ['mithril', 5], tower_shield: ['iron', 4], iron_helm: ['iron', 2], greathelm: ['steel', 3],
+  gauntlets: ['iron', 2], iron_boots: ['iron', 2], pickaxe: ['iron', 2],
+};
+export const SMITH_YIELD = 0.67;
+const MELT_FEE = 0.2; // of the ingots' value
+const LABOUR = 0.35; // of the value the rework adds
+export const MELT_MINS = { smith: 10, self: 20 };
+export const REWORK_MINS = { smith: 180, self: 240 };
+
+const tierIdx = (m) => METALS.indexOf(m);
+
+// The metal in an item: { metal, units } or null. Generated metal gear has an id ending in its material; leather,
+// cloth, wood and the one-of-a-kind named weapons have none.
+export function metalOf(id) {
+  const it = ITEMS[id];
+  if (!it) return null;
+  if (SPECIAL[id]) return { metal: SPECIAL[id][0], units: SPECIAL[id][1] };
+  if (!it.mat || !MATERIALS[it.mat] || !id.endsWith('_' + it.mat)) return null;
+  const units = it.type === 'weapon' ? it.weapon.weight : it.weight;
+  if (!units) return null;
+  return { metal: it.mat, units };
+}
+
+// How well you melt and rework metal yourself: 0.4 of the metal at smithing 0, rising to 0.7 at smithing 30.
+export function selfYield(skill = 0) { return 0.4 + Math.min(0.3, Math.max(0, skill) / 100); }
+
+// What melting one item gives back: { ingot, n, metal } (n can be 0 for a crude scrap too small to bother with).
+export function meltYield(id, yieldFrac = SMITH_YIELD) {
+  const m = metalOf(id);
+  if (!m) return null;
+  const n = Math.round(m.units * yieldFrac * (m.metal === 'crude' ? 0.5 : 1));
+  return { ingot: INGOT[m.metal], n, metal: m.metal };
+}
+
+// What a smith charges to melt one item (before the price adjustments for who you are).
+export function meltFee(id) {
+  const y = meltYield(id);
+  if (!y) return 0;
+  return Math.max(5, Math.round(ITEMS[y.ingot].value * Math.max(1, y.n) * MELT_FEE));
+}
+
+// The id this item becomes when reworked one metal up, or null (no metal, already adamantite, or no such item).
+export function nextMetalId(id) {
+  const m = metalOf(id);
+  if (!m || SPECIAL[id]) return null;
+  const it = ITEMS[id];
+  const next = METALS[tierIdx(it.mat) + 1];
+  if (!next) return null;
+  const to = id.slice(0, -(it.mat.length + 1)) + '_' + next;
+  return ITEMS[to] ? to : null;
+}
+
+// The rework from one metal to the next: { from, to, metal, ingot, need, labour } where labour is the smith's fee
+// before price adjustments.
+export function reworkPlan(id) {
+  const to = nextMetalId(id);
+  if (!to) return null;
+  const m = metalOf(id);
+  const metal = ITEMS[to].mat;
+  const need = Math.max(1, Math.ceil(m.units / 2));
+  const labour = Math.max(10, Math.round((ITEMS[to].value - ITEMS[id].value) * LABOUR));
+  return { from: id, to, metal, ingot: INGOT[metal], need, labour };
+}
+
+// Can this smith (an NPC id) work the metal? Unknown smiths are provincial: up to steel.
+export function smithCanWork(smithId, metal) {
+  return tierIdx(metal) <= tierIdx(SMITH_TIER[smithId] || 'steel');
+}
+// Can you work the metal yourself at this smithing skill?
+export function selfCanWork(skill, metal) { return (skill || 0) >= (WORK_SKILL[metal] ?? 999); }
+
+// The full price of a rework at a smith, given how many of the needed ingots you hand over yourself and what one of
+// the smith's ingots costs you: { useOwn, buy, ingotCost, labour, total }.
+export function reworkCost(plan, have, ingotPrice, labourMod = 1) {
+  const useOwn = Math.min(have, plan.need);
+  const buy = plan.need - useOwn;
+  const ingotCost = buy * ingotPrice;
+  const labour = Math.max(1, Math.round(plan.labour * labourMod));
+  return { useOwn, buy, ingotCost, labour, total: ingotCost + labour };
+}
+
+// Which of a pile of inventory slots are worth melting, grouped by item id: [{ id, count, ingot, n }] — n per item.
+export function meltable(inv, yieldFrac = SMITH_YIELD) {
+  const by = new Map();
+  for (const s of inv) {
+    const y = meltYield(s.id, yieldFrac);
+    if (!y) continue;
+    const e = by.get(s.id) || { id: s.id, count: 0, ingot: y.ingot, n: y.n, metal: y.metal };
+    e.count += s.n;
+    by.set(s.id, e);
+  }
+  return [...by.values()].sort((a, b) => tierIdx(a.metal) - tierIdx(b.metal) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
+}

@@ -24,6 +24,7 @@ import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
+import * as SM from '../rpg/smithing.js';
 import { MiniMap, services, questTargets, townImage, townAt, CAT_COLOR } from './minimap.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
@@ -1607,6 +1608,105 @@ export class UI {
       return `<div class="qcard"><b>${esc(ITEMS[r.out].name)}${r.n > 1 ? ' ×' + r.n : ''}</b><small>${esc(CH.SKILLS[r.skill])} ${r.lvl} (you: ${Math.floor(c.skills[r.skill] || 0)}) · ${r.mins} min</small><p>${have}</p><button class="btn" data-r="${r.id}" ${can ? '' : 'disabled'}>Make</button></div>`;
     }).join('') || '<p class="muted">Nothing can be made here.</p>'}</div><div class="row"><button class="btn" data-close>Close</button></div>`);
     this.bind(m, '[data-r]', (d) => { const err = g.craft(d.r, station === 'campfire' ? 'kitchen' : station); if (err) this.toast(err); else this.toast('Made ' + ITEMS[RECIPES.find((x) => x.id === d.r).out].name + '.'); this.openCraft(station); });
+    if (station === 'forge' || station === 'anvil') {
+      m.querySelector('.row').insertAdjacentHTML('afterbegin', `<button class="btn primary" data-smithy>${station === 'forge' ? 'Melt down gear…' : 'Rework gear into a better metal…'}</button>`);
+      this.bind(m, '[data-smithy]', () => this.openSmithy({ station }));
+    }
+  }
+  // Melting gear down into ingots and reworking it a metal up (rpg/smithing.js). opts.n: a smith who does it for a fee;
+  // opts.station: 'forge' (melt) or 'anvil' (rework) when you do it yourself.
+  openSmithy(opts) {
+    const g = this.g, S = g.S, smith = opts.n || null, station = opts.station || null;
+    if (g.mode === 'explore') g.mode = smith ? 'dialogue' : 'menu';
+    const skill = g.selfSmithing();
+    const frac = smith ? SM.SMITH_YIELD : SM.selfYield(skill);
+    const can = (metal) => (smith ? SM.smithCanWork(smith.id, metal) : SM.selfCanWork(skill, metal));
+    const ingotName = (id, n) => `${n} ${ITEMS[id].name}${n === 1 ? '' : 's'}`;
+    const st = this.smithyUi ||= {};
+    const showMelt = !station || station === 'forge', showRework = !station || station === 'anvil';
+    const tier = smith ? SM.SMITH_TIER[smith.id] || 'steel' : null;
+    const works = smith ? SM.METALS.slice(1, SM.METALS.indexOf(tier) + 1).join(', ').replace(/, ([^,]*)$/, ' and $1')
+      : SM.METALS.slice(1).filter((m) => SM.selfCanWork(skill, m)).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const intro = smith ? `${esc(smith.name)} works ${works}. A smith gets back about two thirds of the metal in a piece; leather, wood and cloth have none worth the fire.`
+      : `Your smithing is ${Math.floor(skill)}: you can work ${works || 'iron'} and get back about ${Math.round(frac * 100)}% of the metal (a smith gets about 67%; you reach 70% at smithing 30).`;
+    const held = Object.values(SM.INGOT).filter((v, i, a) => a.indexOf(v) === i).map((id) => [id, CH.invCount(S.inv, id)]).filter(([, n]) => n);
+    let html = `<h2>${smith ? `${esc(smith.name)}'s forge` : station === 'forge' ? 'Melt down gear' : 'Rework gear'}</h2><p class="muted">${intro}</p>
+      <p>Your money: <b>${fmtCoins(S.coin)}</b>${held.length ? ` · Ingots: ${held.map(([id, n]) => ingotName(id, n)).join(', ')}` : ''}</p>`;
+    // melting
+    let meltList = [];
+    if (showMelt) {
+      meltList = SM.meltable(S.inv, frac);
+      const fee = (id) => (smith ? Math.max(1, Math.round(SM.meltFee(id) * g.priceMods(smith))) : 0);
+      const ok = meltList.filter((e) => e.n > 0 && can(e.metal));
+      const tot = ok.reduce((a, e) => { a.items += e.count; a.fee += fee(e.id) * e.count; a.ing[e.ingot] = (a.ing[e.ingot] || 0) + e.n * e.count; return a; }, { items: 0, fee: 0, ing: {} });
+      const mins = (smith ? SM.MELT_MINS.smith : SM.MELT_MINS.self);
+      html += `<h3>Melt down</h3><p class="muted">Gear in your pack with metal in it. Worn gear isn't listed: take it off first. ${smith ? `About ${mins} minutes a piece.` : `${mins} minutes a piece; each one trains your smithing.`}</p>`;
+      if (ok.length > 1 || (ok.length === 1 && ok[0].count > 1)) {
+        const armed = st.meltAll === S.t;
+        html += `<div class="row"><button class="btn ${armed ? 'danger' : ''}" data-meltall>${armed ? `Sure? Melt all ${tot.items} pieces` : `Melt everything listed: ${tot.items} pieces`} → ${Object.entries(tot.ing).map(([id, n]) => ingotName(id, n)).join(', ')}${tot.fee ? ` for ${fmtCoins(tot.fee)}` : ''}</button></div>`;
+      }
+      html += `<div class="board">${meltList.map((e) => {
+        const why = !can(e.metal) ? (smith ? `${esc(smith.name)} can't work ${e.metal}` : `needs smithing ${SM.WORK_SKILL[e.metal]}`) : e.n <= 0 ? 'too little good metal to be worth the fire' : '';
+        const f = fee(e.id);
+        return `<div class="qcard"><b>${esc(ITEMS[e.id].name)}${e.count > 1 ? ' ×' + e.count : ''}</b><small>${why ? `<span class="warn">${why}</span>` : `${ingotName(e.ingot, e.n)} each${f ? ` · ${fmtCoins(f)} each` : ''} · sells for ${fmtCoins(g.sellPrice(e.id, smith))}`}</small>
+          ${why ? '' : `<div class="row"><button class="btn" data-m1="${e.id}" ${S.coin < f ? 'disabled' : ''}>Melt one</button>${e.count > 1 ? `<button class="btn" data-ma="${e.id}" ${S.coin < f * e.count ? 'disabled' : ''}>Melt all ${e.count}</button>` : ''}</div>`}</div>`;
+      }).join('') || '<p class="muted">Nothing in your pack has metal in it.</p>'}</div>`;
+    }
+    // reworking
+    let rw = [];
+    if (showRework) {
+      rw = g.reworkables();
+      const hrs = (smith ? SM.REWORK_MINS.smith : SM.REWORK_MINS.self) / 60;
+      html += `<h3>Rework into a better metal</h3><p class="muted">The piece goes back through the fire with new ingots of the next metal and comes out as that metal: crude, iron, steel, mithril, orichalcum, adamantite. ${smith ? `${esc(smith.name)} uses your ingots first and supplies the rest from ${smith.sex === 'f' ? 'her' : 'his'} own stock.` : 'You need every ingot yourself.'} About ${hrs} hours.</p>`;
+      html += `<div class="board">${rw.map((r, i) => {
+        const from = ITEMS[r.id], to = ITEMS[r.plan.to], q = g.reworkQuote(r.plan, smith);
+        const owner = r.who ? g.partyChars().find((c) => (c.isPlayer ? 'player' : c.id) === r.who) : null;
+        const stat = from.type === 'weapon' ? `damage ${from.dmg[0]}–${from.dmg[1]} → ${to.dmg[0]}–${to.dmg[1]}${to.matk ? ` · magic ${from.matk || 0} → ${to.matk}` : ''}` : `defence ${from.def} → ${to.def}`;
+        const extra = [];
+        if (to.weight !== from.weight) extra.push(`weight ${from.weight} → ${to.weight}`);
+        if (to.wc && to.wc !== from.wc) extra.push(`${to.wc} armour`);
+        const lvlNeed = (to.lvl || 1) > CH.totalLevel(owner || S.player) ? `<p class="warn">Needs level ${to.lvl} to wield${owner ? ` (${esc(owner.isPlayer ? 'you are' : owner.name + ' is')} level ${CH.totalLevel(owner)})` : ''}.</p>` : '';
+        const why = !can(r.plan.metal) ? (smith ? `${esc(smith.name)} can't work ${r.plan.metal}${r.plan.metal === 'mithril' ? ' (the smith in the Royal Capital can)' : r.plan.metal === 'orichalcum' ? ' (the Imperial Armoury in Arwintar can)' : r.plan.metal === 'adamantite' ? ' (no smith in human lands can)' : ''}` : `needs smithing ${SM.WORK_SKILL[r.plan.metal]}`)
+          : q.short ? `you need ${ingotName(r.plan.ingot, r.plan.need)}, you have ${q.useOwn}` : S.coin < q.total ? 'not enough money' : '';
+        const have = CH.invCount(S.inv, r.plan.ingot);
+        const cost = `Takes ${ingotName(r.plan.ingot, r.plan.need)}; you have ${have}.${smith ? `${q.buy ? ` ${esc(smith.name)} supplies ${q.buy} for ${fmtCoins(q.ingotCost)}.` : ''} Labour ${fmtCoins(q.labour)}.` : ''}`;
+        return `<div class="qcard"><b>${esc(from.name)} → ${esc(to.name)}</b><small>${owner ? `worn by ${owner.isPlayer ? 'you' : esc(owner.name)} · ` : ''}${stat}${extra.length ? ' · ' + extra.join(' · ') : ''}</small><p>${cost}</p>${lvlNeed}
+          ${why ? `<p class="warn">${why}</p>` : ''}<button class="btn primary" data-rw="${i}" ${why ? 'disabled' : ''}>Rework${smith ? ` (${fmtCoins(q.total)})` : ''}</button></div>`;
+      }).join('') || '<p class="muted">Nothing you carry or wear can be reworked. Only plain metal gear can: leather, wood, cloth and one-of-a-kind pieces can\'t.</p>'}</div>`;
+    }
+    html += `<div class="row">${smith ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn" data-close>Done</button></div>`;
+    const m = this.open('wide', html, { onClose: () => { if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; if (smith) g.endTalk(); } });
+    const again = () => this.openSmithy(opts);
+    const doMelt = (id, n) => {
+      const r = g.melt(id, n, smith);
+      if (typeof r === 'string') this.toast(r);
+      else this.toast(r.n ? `${ITEMS[id].name}${n > 1 ? ` ×${n}` : ''} → ${ingotName(r.ingot, r.n)}` : 'Melted.');
+      again();
+    };
+    this.bind(m, '[data-m1]', (d) => doMelt(d.m1, 1));
+    this.bind(m, '[data-ma]', (d) => doMelt(d.ma, CH.invCount(S.inv, d.ma)));
+    this.bind(m, '[data-meltall]', () => {
+      if (st.meltAll !== S.t) { st.meltAll = S.t; again(); return; }
+      st.meltAll = null;
+      const got = {}; let fee = 0, err = null;
+      for (const e of meltList) {
+        if (e.n <= 0 || !can(e.metal)) continue;
+        const r = g.melt(e.id, e.count, smith);
+        if (typeof r === 'string') { err = r; break; }
+        got[r.ingot] = (got[r.ingot] || 0) + r.n; fee += r.fee;
+      }
+      const msg = Object.entries(got).map(([id, n]) => ingotName(id, n)).join(', ');
+      this.toast(err ? `${msg ? msg + '. ' : ''}${err}` : `Melted it all: ${msg}${fee ? ` for ${fmtCoins(fee)}` : ''}.`);
+      again();
+    });
+    this.bind(m, '[data-rw]', (d) => {
+      const r = rw[+d.rw];
+      const res = g.rework(r, smith);
+      if (typeof res === 'string') this.toast(res);
+      else this.toast(`Reworked into ${/^[AEIOU]/.test(ITEMS[res.to].name) ? 'an' : 'a'} ${ITEMS[res.to].name}.${res.note}`);
+      again();
+    });
+    this.bind(m, '[data-back]', () => this.openDialogue(g.dialogueFor('npc', { npc: smith, ent: g.talkingEnt })));
   }
   openRest(bed) {
     const g = this.g, S = g.S;

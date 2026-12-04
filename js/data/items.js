@@ -150,7 +150,7 @@ add('book_gods', { name: 'The Six Great Gods', type: 'book', value: 60, weight: 
 
 // Materials
 const MATS = {
-  wood: ['Wood', 2], stone: ['Stone', 1], iron_ore: ['Iron Ore', 8], iron_ingot: ['Iron Ingot', 22], steel_ingot: ['Steel Ingot', 60], mithril_ore: ['Mithril Ore', 160], mithril_ingot: ['Mithril Ingot', 420],
+  wood: ['Wood', 2], stone: ['Stone', 1], iron_ore: ['Iron Ore', 8], iron_ingot: ['Iron Ingot', 22], steel_ingot: ['Steel Ingot', 60], mithril_ore: ['Mithril Ore', 160], mithril_ingot: ['Mithril Ingot', 420], orichalcum_ingot: ['Orichalcum Ingot', 1600], adamantite_ingot: ['Adamantite Ingot', 6000],
   leather: ['Leather', 12], wolf_pelt: ['Wolf Pelt', 18], boar_hide: ['Boar Hide', 15], cloth: ['Cloth', 6], enfine_herb: ['Enfine Herb', 14], mushroom: ['Forest Mushroom', 3], wheat: ['Wheat', 1],
   raw_meat: ['Raw Meat', 3], bone: ['Bone', 1], bone_dust: ['Bone Dust', 6], goblin_ear: ['Goblin Ear', 3], ogre_tusk: ['Ogre Tusk', 40], troll_hide: ['Troll Hide', 120],
   ectoplasm: ['Ectoplasm', 30], lich_dust: ['Lich Dust', 300], dirt: ['Dirt', 0], sand: ['Sand', 0], gemstone: ['Gemstone', 250], silk: ['Spider Silk', 25],
@@ -266,6 +266,8 @@ const DESC = {
   steel_ingot: 'Iron worked twice through the forge into steel.',
   mithril_ore: 'Rock with silvery threads of mithril through it, found deep underground and in the old mine. Mine it with a pickaxe.',
   mithril_ingot: 'A bar of pure mithril. Few smiths in the Kingdom can work it.',
+  orichalcum_ingot: 'A bar of orichalcum, the gold-red metal of legendary arms. Only the Imperial Armoury of Arwintar works it, or a master smith (smithing 45).',
+  adamantite_ingot: 'A bar of adamantite, the hardest metal known. No smith in human lands will touch it; a master smith (smithing 60) might.',
   leather: 'Tanned hide, made at the anvil from wolf pelts or boar hides. Used for grips, straps and armour.',
   wolf_pelt: 'A grey wolf\'s pelt. Tan it into leather, or sell it to a furrier.',
   boar_hide: 'The bristly hide of a wild boar. It tans into good leather.',

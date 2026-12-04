@@ -16,7 +16,7 @@ import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
 import { MONSTERS } from '../data/monsters.js';
-import { buildRoster, remember } from '../sim/npcs.js';
+import { buildRoster, remember, scheduleFor } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { runDirector, resolveEvent } from '../sim/director.js';
@@ -41,6 +41,7 @@ import { cityGenerator } from '../world/cities.js';
 import { buildCityRoster } from '../sim/cityfolk.js';
 import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
+import * as SM from '../rpg/smithing.js';
 import { packSave, metaFor } from './saveio.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -1979,6 +1980,91 @@ export class Game {
     CH.raiseSkill(S.player, r.skill, 2 * (race.craft?.[r.skill] || 1));
     CH.addDeed(S.player, 'crafted', 1);
     return null;
+  }
+
+  // ------------------------------------------------------------------ smithing: melting gear down and reworking it (rpg/smithing.js)
+  // Is this smith at their forge right now (awake and at work)?
+  smithAtForge(n) {
+    const S = this.S;
+    const s = scheduleFor({ ...n, away: false }, hourOf(S.t), dayOf(S.t), S.flags);
+    return s.act !== 'sleep' && s.anchor === 'work';
+  }
+  // The smithing skill and race bonus of whoever works the metal yourself.
+  selfSmithing() { return this.S.player.skills.smithing || 0; }
+  // Melt `count` of an item from your pack: at a smith's forge (smith = the NPC, who charges a fee) or at a forge of
+  // your own (smith = null). Returns an error string, or { ingot, n, fee }.
+  melt(id, count, smith) {
+    const S = this.S;
+    const skill = this.selfSmithing();
+    const frac = smith ? SM.SMITH_YIELD : SM.selfYield(skill);
+    const y = SM.meltYield(id, frac);
+    if (!y) return 'There is no metal in that worth melting.';
+    if (smith && !SM.smithCanWork(smith.id, y.metal)) return `${smith.name} can't work ${y.metal}.`;
+    if (!smith && !SM.selfCanWork(skill, y.metal)) return `Melting ${y.metal} takes smithing ${SM.WORK_SKILL[y.metal]}.`;
+    if (y.n <= 0) return 'Too little good metal in it to be worth the fire.';
+    count = Math.min(count, CH.invCount(S.inv, id));
+    if (count <= 0) return 'Not in your pack.';
+    const fee = smith ? Math.max(1, Math.round(SM.meltFee(id) * this.priceMods(smith))) * count : 0;
+    if (S.coin < fee) return 'Not enough money.';
+    CH.invRemove(S.inv, id, count);
+    CH.invAdd(S.inv, y.ingot, y.n * count);
+    S.coin -= fee;
+    this.advanceTime(count * (smith ? SM.MELT_MINS.smith : SM.MELT_MINS.self) * 60);
+    if (!smith) CH.raiseSkill(S.player, 'smithing', 0.6 * count * (RACES[S.player.race].craft?.smithing || 1));
+    const what = `${count > 1 ? count + '× ' : ''}${ITEMS[id].name}`;
+    this.journal(smith ? `${smith.name} melted down ${what} for you: ${y.n * count} ${ITEMS[y.ingot].name}${y.n * count > 1 ? 's' : ''}${fee ? ` (${fmtCoins(fee)})` : ''}.`
+      : `Melted down ${what} at the forge: ${y.n * count} ${ITEMS[y.ingot].name}${y.n * count > 1 ? 's' : ''}.`);
+    return { ingot: y.ingot, n: y.n * count, fee };
+  }
+  // The gear you could rework: what is in your pack and what your party has on. [{ id, who, slot, plan }]
+  reworkables() {
+    const S = this.S, out = [], seen = new Set();
+    for (const s of S.inv) {
+      if (seen.has(s.id)) continue;
+      const plan = SM.reworkPlan(s.id);
+      if (plan) { seen.add(s.id); out.push({ id: s.id, who: null, slot: null, plan }); }
+    }
+    for (const c of this.partyChars()) for (const [slot, id] of Object.entries(c.equip || {})) {
+      const plan = id && SM.reworkPlan(id);
+      if (plan) out.push({ id, who: c.isPlayer ? 'player' : c.id, slot, plan });
+    }
+    return out;
+  }
+  // What a rework would cost at this smith (or yourself at an anvil when smith is null).
+  reworkQuote(plan, smith) {
+    const S = this.S;
+    const have = CH.invCount(S.inv, plan.ingot);
+    if (!smith) return { useOwn: Math.min(have, plan.need), buy: 0, ingotCost: 0, labour: 0, total: 0, short: Math.max(0, plan.need - have) };
+    return { ...SM.reworkCost(plan, have, this.buyPrice(plan.ingot, smith), this.priceMods(smith)), short: 0 };
+  }
+  // Rework one item a metal up. ref = { id, who, slot } from reworkables(). Returns an error string, or { to, note }.
+  rework(ref, smith) {
+    const S = this.S;
+    const plan = SM.reworkPlan(ref.id);
+    if (!plan) return 'That can\'t be reworked.';
+    const c = ref.who ? this.partyChars().find((x) => (x.isPlayer ? 'player' : x.id) === ref.who) : null;
+    if (ref.who && (!c || c.equip[ref.slot] !== ref.id)) return 'That is no longer equipped.';
+    if (!ref.who && CH.invCount(S.inv, ref.id) < 1) return 'Not in your pack.';
+    const skill = this.selfSmithing();
+    if (smith && !SM.smithCanWork(smith.id, plan.metal)) return `${smith.name} can't work ${plan.metal}.`;
+    if (!smith && !SM.selfCanWork(skill, plan.metal)) return `Working ${plan.metal} takes smithing ${SM.WORK_SKILL[plan.metal]}.`;
+    const q = this.reworkQuote(plan, smith);
+    if (q.short) return `You need ${plan.need} ${ITEMS[plan.ingot].name}s (you have ${q.useOwn}).`;
+    if (S.coin < q.total) return 'Not enough money.';
+    S.coin -= q.total;
+    if (q.useOwn) CH.invRemove(S.inv, plan.ingot, q.useOwn);
+    let note = '';
+    const toIt = ITEMS[plan.to];
+    if (c) {
+      if ((toIt.lvl || 1) > CH.totalLevel(c)) { c.equip[ref.slot] = null; CH.invAdd(S.inv, plan.to, 1); note = ` It needs level ${toIt.lvl} to wield, so it went into your pack.`; }
+      else c.equip[ref.slot] = plan.to;
+      CH.clampVitals(c);
+    } else { CH.invRemove(S.inv, ref.id, 1); CH.invAdd(S.inv, plan.to, 1); }
+    this.advanceTime((smith ? SM.REWORK_MINS.smith : SM.REWORK_MINS.self) * 60);
+    if (!smith) { CH.raiseSkill(S.player, 'smithing', 3 * (RACES[S.player.race].craft?.smithing || 1)); CH.addDeed(S.player, 'crafted', 1); }
+    const paid = smith ? ` (${q.useOwn ? `${q.useOwn} of your own ingots, ` : ''}${fmtCoins(q.total)})` : '';
+    this.journal(`${smith ? `${smith.name} reworked` : 'Reworked'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name} into ${/^[AEIOU]/.test(toIt.name) ? 'an' : 'a'} ${toIt.name}${paid}.${note}`);
+    return { to: plan.to, note };
   }
 
   // ------------------------------------------------------------------ dialogue

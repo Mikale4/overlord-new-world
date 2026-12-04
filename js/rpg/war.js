@@ -12,10 +12,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const MUSTER = 150, MASSACRE = 160;
 // The camps: the Kingdom's on the west of the plain, the Empire's on the east. Battle orders are posted on the
-// board in each command tent (world/structures.js katzeCampPlan).
+// board at the back of each command pavilion (world/structures.js katzeCampPlan); back: where the company falls
+// out on the lane beside the pavilion when it marches home.
 export const CAMPS = {
-  kingdom: { name: 'the Royal Army\'s camp', x: 790, z: 878, board: [791, 874] },
-  empire: { name: 'the Imperial camp', x: 962, z: 846, board: [963, 842] },
+  kingdom: { name: 'the Royal Army\'s camp', x: 790, z: 878, board: [790, 881], back: [797, 878] },
+  empire: { name: 'the Imperial camp', x: 968, z: 846, board: [968, 849], back: [975, 846] },
 };
 // How strong each kind of soldier can be, whoever they face: a levy is a farmer with a spear, a knight captain is not.
 export const LV = {
@@ -40,28 +41,28 @@ export const BATTLES = {
     won: 'The Imperial scouts broke and rode for their lines.', lost: 'The scouts drove the company back to the pickets.',
   },
   stakes: {
-    side: 'kingdom', from: 153, hours: [7, 15], title: 'Hold the stakes', objective: 'hold', hold: 80,
-    field: { x: 841, z: 878, dir: { x: 1, z: 0 } },
+    side: 'kingdom', from: 153, hours: [7, 15], title: 'Hold the stakes', objective: 'hold', hold: 70,
+    field: { x: 838, z: 878, dir: { x: 1, z: 0 } }, // the stake line itself (structures.js: x 838) between the two
     brief: 'The Imperial knights are testing the stake line east of the camp, a few lances at a time. Hold it until the reserve comes up. That is all that is asked of you: hold.',
-    ally: [R('kingdom_standard', -2), R('soldier', -2, 3), R('kingdom_archer', -3, 3), R('levy', -6, 4)],
-    enemy: [R('imperial', -3, 4), R('imperial_mage', -4)],
+    ally: [R('kingdom_standard', -2), R('soldier', -2, 4), R('kingdom_archer', -3, 3), R('levy', -6, 4)],
+    enemy: [R('imperial', -4, 3), R('imperial_mage', -5)],
     waves: [
-      { at: 25, from: 'far', units: [R('imperial', -3, 3), R('imperial_archer', -4)], text: 'A second troop of Imperial knights comes up at a trot.' },
-      { at: 52, from: 'far', units: [R('imperial_standard', -3), R('imperial', -3, 2)], text: 'The Empire brings up a banner and more knights behind it.' },
+      { at: 25, from: 'far', units: [R('imperial', -4, 2), R('imperial_archer', -5)], text: 'A second troop of Imperial knights comes up at a trot.' },
+      { at: 50, from: 'far', units: [R('imperial_standard', -4), R('imperial', -4, 2)], text: 'The Empire brings up a banner and more knights behind it.' },
     ],
     reward: { merit: 15, coin: 150, rep: 4 },
     won: 'The stake line held until the knights withdrew.', lost: 'The Imperial knights broke through the stakes before the reserve came up.',
   },
   raid: {
     side: 'kingdom', from: 156, hours: [21, 27], title: 'The night raid', objective: 'head', surprise: true, night: true,
-    field: { x: 932, z: 852, dir: { x: 1, z: 0 } },
+    field: { x: 928, z: 847, dir: { x: 1, z: 0 } }, // among the tents of the forward post, west of the palisade
     brief: 'A knight captain of the Imperial Fourth Legion sleeps at the forward post with his standard. Take a few good men across in the dark, cut him down, and come back. The alarm will be up the moment the first sword is drawn.',
-    ally: [R('soldier', -1, 3), R('kingdom_knight', 0)],
-    enemy: [R('imperial_captain', 1, 1, { head: true, standard: true }), R('imperial_standard', -2), R('imperial', -3, 3)],
+    ally: [R('soldier', -1, 4), R('kingdom_knight', 0)],
+    enemy: [R('imperial_captain', 1, 1, { head: true, standard: true }), R('imperial', -4, 3)],
     waves: [
-      { at: 18, from: 'far', units: [R('imperial', -3, 2)], text: 'Shouts across the post: the alarm is up.' },
-      { at: 38, from: 'far', units: [R('imperial', -3, 2), R('imperial_archer', -3)], text: 'More knights come running, half armed.' },
-      { at: 60, from: 'far', units: [R('imperial', -2, 3)], text: 'A whole troop is coming now, in good order.' },
+      { at: 20, from: 'far', units: [R('imperial', -4, 2)], text: 'Shouts across the post: the alarm is up.' },
+      { at: 40, from: 'far', units: [R('imperial', -4, 2), R('imperial_archer', -4)], text: 'More knights come running, half armed.' },
+      { at: 62, from: 'far', units: [R('imperial', -3, 3)], text: 'A whole troop is coming now, in good order.' },
     ],
     reward: { merit: 25, coin: 250, rep: 6 },
     won: 'Raiders from the Royal Army cut down an Imperial knight captain in his own camp.', lost: 'A night raid on the Imperial forward post was beaten off.',
@@ -70,8 +71,8 @@ export const BATTLES = {
     side: 'empire', from: 151, hours: [6, 12], title: 'Clear the outriders', objective: 'break',
     field: { x: 900, z: 862, dir: { x: -1, z: 0 } },
     brief: 'Kingdom outriders are watching our lines from the dry stream to the west. The legion commander wants them gone before the army moves. You are paid to be useful: be useful.',
-    ally: [R('imperial_standard', -3), R('imperial', -4, 4), R('imperial_archer', -4)],
-    enemy: [R('kingdom_standard', -2), R('soldier', -1, 4), R('kingdom_archer', -2, 3), R('kingdom_knight', 0)],
+    ally: [R('imperial_standard', -2), R('imperial', -2, 5), R('imperial_archer', -3)],
+    enemy: [R('kingdom_standard', -3), R('soldier', -3, 4), R('kingdom_archer', -4, 3), R('kingdom_knight', -1)],
     waves: [],
     reward: { merit: 10, coin: 300, rep: 3 },
     won: 'Imperial knights and their hired blades scattered the Kingdom\'s outriders.', lost: 'The Kingdom\'s outriders beat off an Imperial patrol.',
@@ -90,22 +91,30 @@ export const BATTLES = {
     side: 'empire', from: 156, hours: [10, 17], title: 'Hold against the sortie', objective: 'hold', hold: 80,
     field: { x: 915, z: 858, dir: { x: -1, z: 0 } },
     brief: 'The Kingdom is sending a sortie against our left, the Royal Guard at the front of it. Imperial knights do not give ground. Neither will you, for what we are paying you. Hold until the cavalry comes round their flank.',
-    ally: [R('imperial_standard', -3), R('imperial', -4, 4), R('imperial_archer', -4, 2)],
-    enemy: [R('kingdom_standard', -2), R('guard', -2, 3, { name: 'Royal Guard' }), R('kingdom_knight', -1, 2)],
+    ally: [R('imperial_standard', -2), R('imperial', -2, 5), R('imperial_archer', -3, 2)],
+    enemy: [R('kingdom_standard', -3), R('guard', -3, 3, { name: 'Royal Guard' }), R('kingdom_knight', -2, 2)],
     waves: [
-      { at: 26, from: 'far', units: [R('soldier', -2, 4), R('kingdom_archer', -2, 2)], text: 'Kingdom foot come up behind the Guard.' },
-      { at: 52, from: 'far', units: [R('kingdom_knight', -1, 2), R('soldier', -2, 2)], text: 'Mounted knights of the Kingdom join the push.' },
+      { at: 26, from: 'far', units: [R('soldier', -3, 4), R('kingdom_archer', -4, 2)], text: 'Kingdom foot come up behind the Guard.' },
+      { at: 52, from: 'far', units: [R('kingdom_knight', -2, 2), R('soldier', -3, 2)], text: 'Mounted knights of the Kingdom join the push.' },
     ],
     reward: { merit: 18, coin: 450, rep: 5 },
     won: 'The Imperial left held against a sortie of the Royal Guard.', lost: 'A sortie of the Royal Guard drove in the Imperial left.',
   },
 };
 // The rout at Katze (day 160): the Dark Young come from the east, you lead the men around you out to the west.
+// They are the size of houses and kill whatever they reach, but they wade through the dead slowly (pace): faster
+// than a man stumbling blind on his own, slower than one who has somebody to follow. What matters is staying out of
+// their way, and how many of the men strewn over the field you can gather up and keep with you while you do.
+const DARK = { line: false, pace: { speed: 11, move: 3 } };
 export const ESCAPE = {
   side: 'kingdom', title: 'Out of the slaughter', objective: 'escape',
   field: { x: 862, z: 872, dir: { x: 1, z: 0 } },
   ally: [R('soldier', -2, 4), R('levy', -6, 9)],
-  enemy: [R('horror', 0, 3, { line: false })],
+  enemy: [R('horror', 0, 3, DARK)],
+  waves: [
+    { at: 30, from: 'far', units: [R('horror', 0, 2, DARK)], text: 'Two more of the black shapes come up out of the dust behind the first.' },
+    { at: 60, from: 'far', units: [R('horror', 0, 2, DARK)], text: 'And more. There is no end to them.' },
+  ],
 };
 
 // ------------------------------------------------------------------------------------------- who fights
@@ -153,6 +162,7 @@ export function forces(def, P, make) {
     const u = make(r.mid, side, { lvl: clamp(Math.round(P + r.rel), lo, hi), name: r.name });
     u.line = r.line !== false && !MONSTERS[r.mid]?.tags.includes('boss');
     if (r.standard || /standard/.test(r.mid)) u.standard = true;
+    if (r.pace) Object.assign(u.s, r.pace);
     if (r.head) u.head = true;
     return u;
   };
@@ -170,9 +180,11 @@ export function formation(def, F, partyN = 1) {
   const at = (along, across) => ({ x: Math.round(f.x + d.x * along + px * across), z: Math.round(f.z + d.z * along + pz * across) });
   const rank = (u) => (u.standard ? 2 : u.s?.ranged || u.mid === 'imperial_mage' ? 1 : 0);
   const place = (units, side) => {
+    // the rout: there is no line any more, the men are strewn over our half of the field, each running his own way
+    if (def.objective === 'escape' && side === 'ally') { units.forEach((u, i) => { u.whint = at(-1 - ((i * 3) % 7), ((i * 7) % 17) - 8); }); return; }
     const sgn = side === 'ally' ? -1 : 1, rows = [[], [], []];
     for (const u of units) rows[rank(u)].push(u);
-    const front = def.objective === 'escape' ? (side === 'ally' ? 2 : 10) : 3;
+    const front = def.objective === 'escape' ? 5 : 3; // in the rout the black shapes are already among us
     rows.forEach((row, r) => {
       // the party stands in the middle of the front rank: leave room there
       const gap = side === 'ally' && r === 0 ? partyN : 0, n = row.length + gap;

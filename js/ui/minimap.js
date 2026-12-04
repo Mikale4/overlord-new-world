@@ -14,6 +14,7 @@ import * as Q from '../sim/quests.js';
 import * as H from '../sim/hunting.js';
 import { ITEMS } from '../data/items.js';
 import { plural } from '../rpg/combat.js';
+import * as WAR from '../rpg/war.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -129,6 +130,16 @@ export function questTargets(g) {
     const col = QUEST_COLS[n % QUEST_COLS.length];
     const d = p ? Math.hypot(p.x - P.x, p.z - P.z) : null;
     out.push({ q, n: ++n, col, x: p ? p.x : null, z: p ? p.z : null, title: q.title, what, quarry, night, d, dir: p ? H.bearing(P.x, P.z, p.x, p.z) : null });
+  }
+  // the war on the Katze Plains (rpg/war.js): your army's camp until you have reported there, then the board in its
+  // command pavilion while it has orders you can still march on
+  const report = S.service?.orders?.camp && !S.service.orders.reported ? (S.service.army === 'empire' ? 'empire' : 'kingdom')
+    : S.title?.levy?.choice === 'serve' && !S.title.levy.reported && !S.title.levy.done ? 'kingdom' : null;
+  const side = WAR.warSide(S), open = side && WAR.warOn(S, S.t) && WAR.orders(S, side, S.t).some((o) => !o.why);
+  if ((report || open) && !g.city) {
+    const C = WAR.CAMPS[report || side], p = report ? { x: C.x, z: C.z } : { x: C.board[0], z: C.board[1] };
+    out.push({ q: { id: 'war' }, n: ++n, col: QUEST_COLS[(n - 1) % QUEST_COLS.length], x: p.x, z: p.z, title: report ? 'Report at the war camp' : 'Battle orders',
+      what: report ? `Report at ${C.name} on the Katze Plains` : `Orders posted in ${C.name}'s command pavilion`, quarry: null, night: false, d: Math.hypot(p.x - P.x, p.z - P.z), dir: H.bearing(P.x, P.z, p.x, p.z) });
   }
   return out;
 }

@@ -180,6 +180,12 @@ export class Battle {
     if (t.side === 'enemy') W.killed++;
     if (t.side === 'ally' && t.line) W.lost++;
     if (t.standard) this.emit({ type: 'callout', uid: t.uid, label: 'Banner down!', text: `${t.side === 'enemy' ? 'The enemy\'s' : 'Your side\'s'} banner falls!` });
+    // their commander (u.head): with him gone nobody is giving orders, and the whole line breaks at once
+    if (t.head && !W.escape && !W.broken[t.side]) {
+      this.emit({ type: 'callout', uid: t.uid, label: 'Commander down!', text: `${t.name} is cut down. Nobody is giving orders any more.` });
+      this.rout(t.side);
+      return;
+    }
     if (t.line || t.standard) this.moraleHit(t.side, (t.standard ? 40 : 0) + (t.line ? 100 / Math.max(2, W.line0[t.side] * 0.65) : 0));
   }
   moraleHit(side, amount) {
@@ -313,6 +319,7 @@ export class Battle {
       const t = this.foesOf(u).sort((a, b) => cheb(u.x, u.z, a.x, a.z) - cheb(u.x, u.z, b.x, b.z))[0];
       if (t) { u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); if (!u.fx && !u.fz) u.fz = 1; }
       this.add(u);
+      if (u.waveText) this.emit({ type: 'wave', side: u.side, text: u.waveText }); // the first of a battle's reinforcements (rpg/war.js)
       if ((this.rain || g.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
       const verb = u.tags?.includes('undead') ? 'lurches out of the dark, drawn by the living' : u.tags?.includes('beast') ? 'comes bounding in to the sound of the fight' : 'comes running to join the fight';
       this.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} ${verb}!` });
@@ -1098,7 +1105,8 @@ export class Battle {
       // a person fighting as a character (a rival adventurer) has no monster's loot table: what they carry is
       // settled by whoever started the fight (game/dialogue.js). In a battle of the war only what the party kills
       // is theirs to strip; the army has the rest, and the party learns a little from watching it fall.
-      const ours = !this.war || (src && src.side === 'ally' && (src.controlled || src.summoner || src.kind === 'char'));
+      const ours = !this.war || !!(src && src.side === 'ally' && (src.controlled || src.summoner || src.kind === 'char'));
+      t.ours = ours; // game.js endBattle: the experience of a kill the army made is the party's only in part
       if (!t.summoner && t.mid) {
         this.xpPool += (monsterXP(t.mid, t.lvl) || 0) * (ours ? 1 : 0.35);
         if (ours) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }

@@ -27,6 +27,7 @@ import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
+import * as WAR from '../rpg/war.js';
 import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
@@ -1218,7 +1219,7 @@ export class UI {
     if (s?.army) {
       const A = CAR.ARMIES[s.army], pq = CAR.promotionCheck(S);
       h += `<p><b>${esc(CAR.rankName(S))}</b> in ${esc(A.name)} · ${s.merit} merit · pay owed ${fmtCoins(Math.round(s.owed))} · last reported ${fmtDate(s.lastReport)}</p>
-        ${s.orders?.camp ? `<p class="warn">Orders: report to the war camp on the Katze Plains by ${fmtDate(s.orders.by)}.${s.orders.reported ? ' You have reported.' : ''}</p>` : ''}
+        ${s.orders?.camp ? `<p class="warn">Orders: report to the war camp on the Katze Plains by ${fmtDate(s.orders.by)}.${s.orders.reported ? ' You have reported. Battle orders for the companies are posted on the board in the command pavilion.' : ''}</p>` : ''}
         <p class="muted">Report in at least once a week (${s.army === 'kingdom' ? 'Captain Vogt, at the barracks in E-Rantel' : 'the Imperial officer at the waystation'}) or you will be listed as a deserter. Orders and promotions come from the same officer.</p>
         ${pq.next ? `<details><summary>Next rank: ${esc(pq.next.name)}</summary>${reqs(pq)}</details>` : ''}`;
     } else h += `<p class="muted">You serve no army. ${S.flags['erantel.sorcerer'] ? 'The Royal Army has left E-Rantel.' : 'The Royal Army recruits at the barracks in E-Rantel (Captain Vogt).'}${S.arcsDone?.ultimatum && dayOf(S.t) <= 163 ? ' An Imperial officer is hiring mercenaries at the waystation.' : ''}${s?.veteran ? ' You are a veteran of the Katze Plains.' : ''}</p>`;
@@ -1467,6 +1468,36 @@ export class UI {
     m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
   }
 
+  // The battle orders posted in a camp's command pavilion on the Katze Plains (rpg/war.js): each order with its
+  // brief, when the company marches, who is on each side and the danger, and the record of what you have fought.
+  openWarOrders(side) {
+    const g = this.g, S = g.S;
+    if (g.mode === 'explore') g.mode = 'menu';
+    const list = WAR.orders(S, side, S.t), W = WAR.record(S), mine = WAR.warSide(S) === side;
+    const goal = { break: 'Break their line', hold: 'Hold until relieved', head: 'Cut down their commander' };
+    const when = (t) => { const d = dayOf(t) - dayOf(S.t); return t <= S.t ? 'now' : `at ${fmtClock(t)}${d === 1 ? ' tomorrow' : d > 1 ? ` in ${d} days` : ''}`; };
+    const count = (rows) => rows.reduce((n, r) => n + r.n, 0);
+    const who = side === 'kingdom'
+      ? (S.service?.army === 'kingdom' ? `You serve in the Royal Army (${esc(CAR.rankName(S))}).` : S.title?.levy?.choice === 'serve' ? 'You came with your retinue, as you promised the Crown.' : '')
+      : (S.service?.army === 'empire' ? 'You are under contract to the Imperial army.' : '');
+    const cards = list.map(({ id, b, why, march }) => {
+      const th = mine && !why ? g.warThreat(id) : null;
+      const waves = (b.waves || []).length;
+      return `<div class="qcard war"><b>${esc(b.title)}</b>
+        <small>${esc(goal[b.objective])}${b.night ? ' · at night' : ''} · marches ${march != null ? when(march) : `${String(b.hours[0] % 24).padStart(2, '0')}:00 to ${String(b.hours[1] % 24).padStart(2, '0')}:00`} · ${count(b.ally)} of ours against ${count(b.enemy)}${waves ? `, more of them coming in ${waves} wave${waves > 1 ? 's' : ''}` : ''}</small>
+        <p>${esc(b.brief)}</p>
+        <small class="muted">Won: ${b.reward.merit} merit, ${fmtCoins(b.reward.coin)} pay${b.karma ? ' · the men you will kill are farmers' : ''}</small>
+        ${why ? `<p class="muted">${esc(why)}</p>` : `<div class="row">${th ? this.threatChip(th) : ''}<button class="btn primary" data-march="${id}">${march > S.t ? 'Wait and march with them' : 'March with them'}</button></div>`}</div>`;
+    }).join('');
+    const html = `<h2>Battle orders <small>${esc(WAR.CAMPS[side].name)}</small></h2>
+      <p class="muted">${side === 'kingdom' ? 'Orders for the companies, posted by the Marshal\'s clerks. The ink runs in the damp.' : 'Orders of the day, in a clerk\'s neat hand, signed and sealed by the legion\'s commander.'} Each company fights alongside you under its banner: kill their banner-bearer and their line wavers; break their line and they run.</p>
+      ${who ? `<p>${who} It is ${fmtClock(S.t)}, ${fmtDate(S.t)}.</p>` : ''}
+      ${W.won + W.lost ? `<p>Your battles: <b>${W.won}</b> won, <b>${W.lost}</b> lost.</p>` : ''}
+      <div class="board">${cards}</div>
+      <div class="row"><button class="btn" data-close>Close</button></div>`;
+    const m = this.open('wide', html, { onClose: () => { if (g.mode === 'menu') g.mode = 'explore'; } });
+    this.bind(m, '[data-march]', (d) => { this.close(true); if (g.mode === 'menu') g.mode = 'explore'; const err = g.marchToWar(d.march); if (err) this.toast(err, 4000); });
+  }
   // ------------------------------------------------------------------ board, shop, chest, craft, rest
   openBoard() {
     const g = this.g, S = g.S;

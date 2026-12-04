@@ -449,6 +449,41 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **War service:** enlist with the Royal Army, or sign a mercenary contract with the Empire before the Katze Plains
   war; report for duty, take orders and fight the battles you are sent to. Rank and pay grow with merit; stop
   reporting for two weeks and you are a deserter.
+- **The war on the Katze Plains.** From the muster (day 150) the two armies camp on the plains: the Kingdom's tents
+  to the west, the Empire's palisade to the east. When your orders come, the mini-map marks your own army's camp
+  until you have reported there. Each camp has a command pavilion with a **battle-orders board**, which is marked
+  on the map while orders are open. Read it to see the battles posted for your army:
+  - The Royal Army (soldiers who have reported, and nobles who came with their men): a skirmish at the pickets
+    (from day 1 of the muster), holding the stakes (day 3), and a night raid on an Imperial post (day 6).
+  - The Empire (mercenaries under contract): clearing the Kingdom's outriders (day 1), breaking a noble's levy of
+    farmers (day 3, which costs karma), and holding the Imperial left against a sortie of the Royal Guard (day 6).
+
+  Each order shows its goal, when the company marches, how many fight on each side and how many more are coming,
+  the pay, and a danger rating. You fight one battle a day, and each battle once. Marching waits until the
+  company forms up (a night raid marches after dark), then the battle is fought on its own stretch of the plains.
+  The grid is 25 × 19 cells, with two lines of 10 to 25 soldiers facing each other: banners behind, archers and
+  casters in the back rank, and you and your companions in the middle of your own front rank.
+  - **Morale.** Each side has a morale bar at the top of the battle screen. Every soldier of the line who falls
+    lowers it, and a fallen banner lowers it a lot. Below 40 the line wavers. At 0 it breaks: everyone left on that
+    side runs for their own edge of the field and leaves it, and the men still coming up behind them turn back.
+  - **Winning.** You win when the enemy line breaks or every one of them is down. The other ways depend on the
+    order: in a "hold" battle you win by lasting a set number of rounds (the goal at the top counts them down). In the night
+    raid you win by cutting down their commander, and the whole post breaks the moment he falls.
+  - **Reinforcements** arrive at set times, with a banner and a line in the log. The AI goes for banners and
+    commanders.
+  - **What you get.** A win pays merit, coin and standing with your army's faction, more for each enemy killed.
+    Fleeing costs merit. Going down on the field is not death: you wake in camp badly hurt. Only what your party
+    kills is yours to loot. The army's kills give your party about a third of their experience.
+  - **After the battle** the company marches back to camp, and the battle goes into the chronicle.
+- **The rout at Katze (day 160).** If you are on the plains as a soldier of the Royal Army who reported at the camp
+  when the Sorcerer King's spell falls, one of your choices is to rally the men around you and lead them out. That is a battle you cannot win, only get out
+  of. The men are strewn over the field, and the black shapes come out of the dust from the east, more of them as
+  it goes on. A man with nobody to follow runs blind and slowly, the wrong way at times, and some throw themselves
+  down among the dead. A man you come within two cells of falls in behind you and runs at your pace. Your edge of
+  the field (west) is lit in gold, and the battle ends when you step off it, so anyone you have not got out by
+  then stays behind. Running straight for it saves only the few already near the edge; staying to gather them up
+  saves more, and can get you killed. The men you bring out earn merit, standing with the Crown and karma. If you
+  are a Sergeant or better, hold no title yet and bring out six or more, the Crown, desperate for heroes, knights you.
 
 **The Great Tomb of Nazarick**
 - Ask the maid who warns you off for an audience instead of dying; a few days later you are summoned to the throne
@@ -567,8 +602,9 @@ These are honestly missing or only partial. None of them has a button pretending
   palaces stay shut: in Arwintar behind its barred gate, in Re-Estize behind the castle's portcullis. There is no
   audience with the Emperor or the King, and the court is a hearing you buy, not a room you walk into. During the
   capital's riot the fire is there but the demons are not; you will not meet Jaldabaoth in the streets.
-- **Wars stay squad-sized.** Army service gives you battles of a handful of units each; the war itself is still
-  resolved by the simulation and the timeline.
+- **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
+  grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
+  is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.
 - **Nazarick:** you can serve, trade with or oppose the Tomb, but you cannot enter it outside the throne-room
   audience, and the canon timeline (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
@@ -597,7 +633,7 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          (saveio.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
-                         a fight (threat.js), the rival teams (rivals.js),
+                         a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
                          melting and reworking gear (smithing.js), horses (horses.js), the coach (coach.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),

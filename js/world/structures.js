@@ -1025,7 +1025,7 @@ function cookfire(p, x, z) {
 function katzeCampPlan(out) {
   // --- the Royal Army: a sprawl of red-and-white tents round lanes, the stake line before it to the east
   const cx = 790, cz = 878;
-  const KB = { x: cx, y: gy(cx, cz) + 1, z: cz + 2 };
+  const KB = { x: cx, y: gy(cx, cz + 1) + 1, z: cz + 3 }; // pavilion() at (cx, cz + 1) puts its board here
   out.push({
     id: 'katze_camp', bbox: [cx - 40, 10, cz - 24, cx + 52, 50, cz + 24],
     paint(p, flags) {
@@ -1058,7 +1058,7 @@ function katzeCampPlan(out) {
   out.meta.katzeCamp = { center: { x: cx, z: cz }, board: KB, stakes: cx + 48 };
   // --- the Empire: ordered rows of blue tents inside a log palisade, gates west and east, a forward post outside
   const ex = 968, ez = 846, X0 = ex - 24, X1 = ex + 24, Z0 = ez - 20, Z1 = ez + 20;
-  const EB = { x: ex, y: gy(ex, ez) + 1, z: ez + 2 };
+  const EB = { x: ex, y: gy(ex, ez + 1) + 1, z: ez + 3 };
   out.push({
     id: 'imperial_camp', bbox: [X0 - 40, 10, Z0 - 2, X1 + 2, 50, Z1 + 2],
     paint(p, flags) {

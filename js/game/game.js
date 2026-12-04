@@ -44,6 +44,7 @@ import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
+import * as WAR from '../rpg/war.js';
 import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
 
@@ -1239,7 +1240,9 @@ export class Game {
     // an agent of Nazarick is never quite alone (except in a duel, where it keeps to your shadow)
     const guard = !o.meta?.nazarick && !o.solo && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
     if (guard) { const u = unitFromMonster(guard.mid, 'ally', { lvl: guard.lvl, name: 'Shadow Demon', uid: 'shadow_guard' }); allies.push(u); this.journal('A shadow demon peels itself out of your shadow to fight beside you.'); }
-    const grid = gridFromWorld(this.world, Math.floor(pos.x), Math.floor(pos.z), Math.floor(pos.y), o.w || 13, o.h || 11);
+    // o.center: a battle of the war is fought over its own field (rpg/war.js), not centred on you
+    const mid = o.center || pos;
+    const grid = gridFromWorld(this.world, Math.floor(mid.x), Math.floor(mid.z), Math.floor(pos.y), o.w || 13, o.h || 11);
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
     const anchor = { x: Math.floor(pos.x) - grid.ox, z: Math.floor(pos.z) - grid.oz };
     if (this.convoy) { this.convoy.blockGrid(grid); grid.blocked[anchor.z * grid.w + anchor.x] = 0; } // your wagon stands on the field as cover
@@ -1249,6 +1252,8 @@ export class Game {
     const hintAt = (wx, wz) => ({ x: Math.floor(wx) - grid.ox, z: Math.floor(wz) - grid.oz });
     allies[0].hint = anchor;
     for (const u of allies.slice(1)) { const e = u.ent || this.entities.list.find((x) => x.kind === 'comp' && x.compId === u.uid); if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z); }
+    // soldiers of the war's two lines stand in their ranks (u.whint: world blocks)
+    for (const u of [...allies.slice(1), ...o.enemies]) if (u.whint && !u.hint) u.hint = hintAt(u.whint.x, u.whint.z);
     for (const u of [...o.enemies, ...(o.neutrals || [])]) {
       if (u.hint) continue;
       const e = u.npcId ? this.entities.npc.get(u.npcId) : u.ent;
@@ -1261,14 +1266,14 @@ export class Game {
       const p = u.wp || u.ent?.body.pos;
       if (!p) continue;
       u.hint = hintAt(p.x, p.z);
-      u.at = this.arrivalTick(u, u.hint.x, u.hint.z, grid);
+      u.at = u.at ?? this.arrivalTick(u, u.hint.x, u.hint.z, grid); // a war's reinforcements come when they are due
       (u.at ? coming : o.enemies).push(u);
     }
     let dir = { x: Math.sin(this.player.yaw), z: Math.cos(this.player.yaw) };
     if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming });
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
     this.battleCut = indoors;
     this.horseInFight = !!(S.horse && !S.horse.wait && !this.city); // it stands by: robbers can take it, a fight can hurt it
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
@@ -1324,9 +1329,9 @@ export class Game {
         continue;
       }
       if (u.kind !== 'char' || u.side !== 'ally') continue; // a rival fighting as a character is rebuilt each fight
-      const c = u.ref;
-      c.hp = u.alive ? Math.max(1, u.hp) : 1; c.mp = Math.max(0, u.mp); c.sp = Math.max(0, u.sp);
-      if (!u.alive) c.injured = Math.max(c.injured, 2);
+      const c = u.ref, down = !u.alive && !u.left; // u.left: got off the field (the rout at Katze)
+      c.hp = down ? 1 : Math.max(1, u.hp); c.mp = Math.max(0, u.mp); c.sp = Math.max(0, u.sp);
+      if (down) c.injured = Math.max(c.injured, 2);
       for (const [k, v] of Object.entries(u.deeds)) if (k !== 'murders') CH.addDeed(c, k, v);
       if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
     }
@@ -1335,9 +1340,12 @@ export class Game {
       S.stats.won++;
       const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
       let xp = 0;
-      for (const u of battle.units) if (u.side === 'enemy' && !u.alive && u.mid && !u.summoner) {
-        const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5);
-        xp += (MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f) : 0);
+      // in a battle of the war (combat.js kill: u.ours) the army's kills teach the party a little, and are not
+      // theirs to count; those who ran from the field (u.left) were not killed at all
+      for (const u of battle.units) if (u.side === 'enemy' && !u.alive && !u.left && u.mid && !u.summoner) {
+        const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5), mine = !battle.war || u.ours;
+        xp += (MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0);
+        if (!mine) continue;
         Q.onKillForQuests(S, u.mid);
         S.stats.kills++;
         if (MONSTERS[u.mid]?.unique) this.uniqueKilled(u.mid);
@@ -1400,6 +1408,12 @@ export class Game {
       if (out) this.placePlayer(out);
       return;
     }
+    if (battle.meta.war) { // the company carries you off the field: the surgeons' tent, not a grave (warDone moved you)
+      if (battle.meta.war === 'escape') return; // the rout at Katze: scenes.js tells what happened to you
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 3); }
+      this.journal('You went down on the field. Your company carried you back to camp, and the surgeons say you will live.', true);
+      return;
+    }
     const humans = battle.units.filter((u) => u.side === 'enemy' && u.tags?.includes('human') && u.alive);
     if (battle.meta.lethal === false || (humans.length && !battle.meta.lethal)) {
       const lost = Math.floor(S.coin * (battle.meta.take ?? 0.5));
@@ -1426,6 +1440,65 @@ export class Game {
     this.ui.showDeath(battle.units.filter((u) => u.side === 'enemy').map((u) => u.name)[0] || 'your enemies');
   }
   distTo(place) { if (this.city) return 1e9; const P = PLACES[place], p = this.player.body.pos; return Math.hypot(P.x - p.x, P.z - p.z); }
+
+  // ------------------------------------------------------------------ the war on the Katze Plains (rpg/war.js)
+  // Both armies' soldiers are sized to your party: the levies stay farmers, the knight captains stay dangerous.
+  warForces(id) {
+    const def = id === 'escape' ? WAR.ESCAPE : WAR.BATTLES[id];
+    const chars = this.partyChars(), P = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
+    return { def, F: WAR.forces(def, P, (mid, side, o) => unitFromMonster(mid, side, o)) };
+  }
+  // the danger of an order, counting the soldiers on your side and those who will come up against you
+  warThreat(id) {
+    const { F } = this.warForces(id);
+    const later = F.waves.flatMap((w) => w.units);
+    for (const u of later) u.joins = true;
+    return this.threat([...F.enemy, ...later], F.ally);
+  }
+  // Answer an order from the board: wait for the company to form up (at the hour it marches), then fight.
+  marchToWar(id) {
+    const S = this.S, b = WAR.BATTLES[id];
+    const o = b && WAR.orders(S, b.side, S.t).find((x) => x.id === id);
+    if (!o || o.why) return o?.why || 'There are no such orders.';
+    if (this.convoy?.spawned() || this.aboard) return 'Not while you are on the road with a wagon.';
+    if (o.march > S.t) this.advanceTime(o.march - S.t);
+    if (this.mode !== 'explore' || this.scenes.active) return 'Something else needs you first.';
+    this.startWarBattle(id);
+    return null;
+  }
+  // The battle itself: you, your companions and your company in the front of your line under its banner, theirs
+  // across the field, more of them on the way. o.onEnd: who called it carries on afterwards (the rout at Katze).
+  startWarBattle(id, o = {}) {
+    const S = this.S, { def, F } = this.warForces(id), escape = id === 'escape';
+    const at = WAR.formation(def, F, this.partyChars().length);
+    this.placePlayer({ x: at.you.x, z: at.you.z }, at.facing);
+    this.camera.yaw = at.facing + Math.PI;
+    const coming = F.waves.flatMap((w) => w.units.map((u, i) => { u.at = w.at; if (!i) u.waveText = w.text; return u; }));
+    this.journal(escape ? 'The world has gone silent. The men around you are running.' : `${def.title}: your company marches out.`);
+    this.startBattle({
+      enemies: F.enemy, allies: F.ally, coming, center: def.field, w: 25, h: 19, title: def.title,
+      surprise: def.surprise ? 'ally' : null, canFlee: !escape,
+      from: { x: def.field.x + def.field.dir.x * 10, z: def.field.z + def.field.dir.z * 10 },
+      war: { dir: def.field.dir, objective: def.objective, hold: def.hold || 0, escape },
+      meta: { war: id, lethal: false },
+      onEnd: (res, battle) => { if (escape) o.onEnd?.(res, battle); else this.warDone(id, res); },
+    });
+  }
+  // After a battle of the war: what it is worth, the news of it, and the march back to camp.
+  warDone(id, res) {
+    const S = this.S, b = WAR.BATTLES[id], won = res.state === 'victory';
+    const out = WAR.settle(S, id, res, S.t);
+    if (out.rep) this.factionRep(b.side === 'kingdom' ? 'crown' : 'empire', out.rep);
+    const W = res.war || {};
+    const tally = [W.killed ? `${W.killed} of the enemy fell` : '', W.lost ? `your side lost ${W.lost}` : 'your side lost nobody'].filter(Boolean).join('; ');
+    const paid = [out.merit > 0 ? `+${out.merit} merit` : out.merit < 0 ? `${out.merit} merit for leaving the line` : '', out.coin ? `${fmtCoins(out.coin)} in pay` : ''].filter(Boolean).join(', ');
+    SOC.addChronicle(S, { t: S.t, text: won ? b.won : b.lost, place: 'katze', seen: true }); // the journal line below tells it
+    this.journal(`${b.title}: ${won ? (W.held ? 'you held' : 'won') : res.state === 'fled' ? 'you left the field' : 'lost'}. ${tally}.${paid ? ` ${paid[0].toUpperCase() + paid.slice(1)}.` : ''}${out.karma < 0 ? ' Most of the men you cut down were farmers.' : ''}`, true);
+    // the company marches back and falls out by the command pavilion
+    const C = WAR.CAMPS[b.side];
+    this.advanceTime(HOUR);
+    this.placePlayer({ x: C.back[0], z: C.back[1] }, Math.PI);
+  }
 
   // ------------------------------------------------------------------ interaction
   promptText() {
@@ -1471,7 +1544,7 @@ export class Game {
       // the Borderland Post's signposts (rpg/coach.js)
       const stop = def.interact === 'sign' && !this.city && Object.keys(CO.STOPS).find((id) => CO.STOPS[id].sign[0] === x && CO.STOPS[id].sign[1] === z);
       if (stop) return { label: 'Read: Borderland Post coach times', coach: stop };
-      const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild ? 'Read' : 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
+      const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild || info.war ? 'Read' : 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
       const what = def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
       return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
     }
@@ -1553,6 +1626,7 @@ export class Game {
     const S = this.S;
     const t = blk.type, info = blk.info || {};
     if (t === 'board' && info.guild) { this.ui.openMenu('guild', 'rooms'); return; }
+    if (t === 'board' && info.war) { this.ui.openWarOrders(info.war); return; }
     if (t === 'board') { this.ui.openBoard(); return; }
     if (t === 'sign' && info.premises) { this.ui.message(CAR.biz(S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises].buy ? 'For sale' : 'To let', this.premisesSign(info.premises)); return; }
     if (t === 'sign' && info.room) { this.ui.message(GB.UPGRADES[info.room].name, this.roomSign(info.room)); return; }
@@ -1801,10 +1875,12 @@ export class Game {
   }
   careersPeriodic() {
     const S = this.S, pos = this.player.body.pos;
-    // reporting at the war camp on the Katze Plains
-    const atCamp = this.playerNear(800, 870, 120);
+    // reporting at the war camp on the Katze Plains: your own army's (rpg/war.js CAMPS), the Kingdom's on the west of
+    // the plain and the Empire's on the east
+    const near = (side) => this.playerNear(WAR.CAMPS[side].x, WAR.CAMPS[side].z, 70);
+    const atCamp = near(S.service?.army === 'empire' ? 'empire' : 'kingdom');
     if (atCamp && S.service?.orders?.camp && !S.service.orders.reported) { S.service.orders.reported = S.t; S.service.lastReport = S.t; this.journal(`You report at the war camp on the Katze Plains. ${S.service.army === 'empire' ? 'The Imperial lines are drawn up in perfect order.' : 'Peasant levies sit around cookfires, most of them holding a spear for the first time.'}`, true); }
-    if (atCamp && S.title?.levy?.choice === 'serve' && !S.title.levy.reported) { S.title.levy.reported = S.t; this.journal('You present yourself at the war camp with your retinue, as you promised the Crown.', true); }
+    if (near('kingdom') && S.title?.levy?.choice === 'serve' && !S.title.levy.reported) { S.title.levy.reported = S.t; this.journal('You present yourself at the war camp with your retinue, as you promised the Crown.', true); }
     // military missions: the enemy force shows up when you come close to where it was reported
     for (const q of S.quests) {
       if (!q.spawn || q.state !== 'active' || q.progress >= q.target.n) continue;
@@ -1833,7 +1909,8 @@ export class Game {
         CAR.discharge(S, S.t, 'honour');
       }
       if (s?.army === 'empire') {
-        if (at) { S.coin += 500; CAR.addMerit(S, 20); this.factionRep('empire', 10); s.veteran = 'katze'; log.push('Your contract with the Empire ends after the battle at Katze, with a bonus of 500c. You never had to draw your sword.'); }
+        const fought = Object.keys(WAR.record(S).fought).length;
+        if (at) { S.coin += 500; CAR.addMerit(S, 20); this.factionRep('empire', 10); s.veteran = 'katze'; log.push(`Your contract with the Empire ends after the battle at Katze, with a bonus of 500c. ${fought ? 'On the day itself you never had to draw your sword.' : 'You never had to draw your sword.'}`); }
         CAR.discharge(S, S.t, 'honour');
       }
       if (S.title?.levy?.choice === 'serve' && S.title.levy.reported) { this.factionRep('crown', 10); log.push('The Crown remembers that you came to Katze in person.'); }

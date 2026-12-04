@@ -18,13 +18,14 @@ const C = (r, g, b) => new THREE.Color(r, g, b);
 const COL = {
   base: null, move: C(0.22, 0.52, 1.0), path: C(1, 0.86, 0.4), dest: C(1, 0.95, 0.6), target: C(0.95, 0.25, 0.18),
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
+  exit: C(0.95, 0.78, 0.2),
 };
 const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower']);
 const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle', empower: 'star' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
-const SPEEDS = [1, 1.5, 2, 3];
+const SPEEDS = [1, 1.5, 2, 3, 4];
 // events that start something new, so an area blow's side-by-side reactions stop before them
 const VOLLEY_END = new Set(['act', 'move', 'teleport', 'summon', 'arrive', 'end']);
 // how far into each melee swing (0..1 of the animation) the weapon meets the target
@@ -119,7 +120,7 @@ export class BattleView {
     this.syncGround();
     this.renderUI();
     this.log(`<b>${esc(battle.title)}</b>`);
-    this.banner(battle.title, 'Battle', 'title');
+    this.banner(battle.title, battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle', 'title');
     this.sfx('start');
     this.busy = true;
     // opening effects (ambushers vanish, rain soaks) play first
@@ -252,6 +253,8 @@ export class BattleView {
       // enemies you could reach and strike this turn are marked too
       if (b.canMove(u)) for (const t of b.foesOf(u)) if (!this.hl.has(t.x + ',' + t.z) && this.approach(u, t)) this.paint([[t.x, t.z]], COL.target, 'engage');
     }
+    // the rout at Katze: the edge you get out by (end your turn on it and you are clear)
+    if (b.war?.escape) this.paint(b.exitCells(), COL.exit);
   }
   pathTo(n) { const p = []; for (let c = n; c; c = c.prev) p.unshift([c.x, c.z]); return p; }
   // Best cell to strike t from this turn: behind or beside it, safe from free strikes, out of the fire.
@@ -624,7 +627,23 @@ export class BattleView {
       case 'resist': if (m) this.float(m, 'Resisted', 'miss'); await this.wait(0.08); break;
       case 'status': if (m) this.onStatus(e, m); await this.wait(0.06); break;
       case 'death': await this.onDeath(e, m, u); break;
-      case 'vanish': case 'flee': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
+      case 'wave': this.sfx('alert'); this.banner(e.side === 'enemy' ? 'More of them' : 'Help is here', 'Reinforcements', 'turn'); await this.wait(0.4); break;
+      case 'rout': {
+        this.sfx(e.side === 'enemy' ? 'start' : 'alert'); this.banner(e.side === 'enemy' ? 'Their line breaks!' : 'Our line breaks!', 'Rout', e.side === 'enemy' ? 'victory' : 'defeat'); this.shake(0.2);
+        // the battle is won the moment their line breaks, so nobody takes another turn: show the whole broken line
+        // turning and running for its edge of the field (the battle's own data is not touched)
+        if (e.side === 'enemy') {
+          await this.settle();
+          let n = 0;
+          for (const r of this.b.units) {
+            const rm = r.alive && r.side === 'enemy' && r.statuses.some((s) => s.id === 'rout') && this.models.get(r.uid);
+            if (rm) { const run = r; setTimeout(() => rm.parent && this.runOff(rm, run), n++ * 90); }
+          }
+        }
+        await this.wait(0.8); break;
+      }
+      case 'flee': if (m && e.run) { await this.runOff(m, u); break; } // falls through: vanish
+      case 'vanish': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
       case 'summon': await this.settle(); await this.onSummon(e); break;
       case 'arrive': await this.settle(); await this.onArrive(e); break;
       case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
@@ -1144,13 +1163,37 @@ export class BattleView {
       }
     }
     const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${esc(u.name)} is acting…</div>` : '';
-    this.main.innerHTML = `<div class="bt-order">${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
+    this.main.classList.toggle('war', !!b.war);
+    this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
       <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button><button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button><button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
     this.logEl.classList.toggle('hidden', !this.showLog);
     this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
     this.main.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
     this.main.querySelectorAll('[data-info]').forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); this.g.ui.skillPop(bt.dataset.info, this.cur?.ref); });
     this.main.querySelectorAll('[data-item]').forEach((bt) => bt.onclick = () => this.choose(null, bt.dataset.item));
+  }
+  // A battle of the war: what you are there to do, and how much fight each line has left.
+  warStrip(b) {
+    const W = b.war;
+    if (W.escape) {
+      const left = b.units.filter((u) => u.alive && u.side === 'ally' && u.line).length;
+      return `<div class="bt-war esc"><div class="obj">${icon('run')}<b>Get out to the west</b><span>Reach the gold edge and end your turn there. Men next to you follow you out.</span></div><div class="tally">Out: <b>${W.saved}</b> · still on the field: <b>${left}</b></div></div>`;
+    }
+    const goal = W.objective === 'hold' ? `Hold: ${b.holdLeft()} round${b.holdLeft() === 1 ? '' : 's'} more` : W.objective === 'head' ? 'Cut down their commander' : 'Break their line';
+    const bar = (side, label) => `<div class="morale ${side}${W.broken[side] ? ' broken' : ''}"><span>${label}</span><i style="width:${Math.round(W.morale[side])}%"></i><em>${W.broken[side] ? 'Broken' : Math.round(W.morale[side])}</em></div>`;
+    const coming = b.coming.filter((u) => u.side === 'enemy').length;
+    return `<div class="bt-war"><div class="obj">${icon('banner')}<b>${esc(goal)}</b>${coming ? `<span>${coming} more on the way</span>` : ''}</div>${bar('ally', 'Our line')}${bar('enemy', 'Their line')}</div>`;
+  }
+  // A routing soldier runs for his own edge of the field and is gone.
+  async runOff(m, u) {
+    const W = this.b.war, sgn = (u?.side === 'ally' ? -1 : 1) * W.sign;
+    const dx = W.axis === 'x' ? sgn : 0, dz = W.axis === 'z' ? sgn : 0;
+    const a = m.position.clone(), to = a.clone().add(new THREE.Vector3(dx * 3.5, 0, dz * 3.5));
+    m.userData.yawT = m.rotation.y = Math.atan2(dx, dz);
+    m.userData.anim = 'run';
+    m.userData.label?.remove();
+    this.tween(0.7, (k) => { m.position.lerpVectors(a, to, k); m.userData.ring.visible = false; if (Math.random() < 0.25) this.vfx.dust(m.position.clone().setY(a.y + 0.05), 1, { speed: 0.6 }); }).then(() => this.removeModel(u?.uid || [...this.models].find(([, x]) => x === m)?.[0]));
+    await this.wait(0.12);
   }
   cmd(c) {
     if (c === 'speed') { this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length]; this.renderUI(); return; }

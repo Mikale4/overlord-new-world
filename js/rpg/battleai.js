@@ -453,6 +453,7 @@ export const BattleAI = {
   runAI(u) {
     if (u.ai === 'civilian') return this.aiCivilian(u);
     if (this.war && this.has(u, 'rout')) return this.aiRout(u);
+    if (this.war?.escape && u.side === 'ally' && u.controlled) return this.aiLeadOut(u);
     // fleeing monsters
     if (u.side === 'enemy' && u.flee && u.hp / u.maxHp < 0.3 && this.alive('enemy').length <= this.alive('ally').length && this.rng.chance(u.flee)) {
       u.alive = false; this.fled.push(u);
@@ -570,27 +571,55 @@ export const BattleAI = {
     if (this.state === 'active' && u.alive && this.canOverwatch(u)) this.setOverwatch(u);
   },
   // A soldier whose line has broken runs for the edge of the field their side came from, keeping clear of the
-  // enemy where it can, and leaves the field from it. In the rout at Katze (war.escape) a panicking soldier only
-  // stumbles half as far, unless one of the party is within 2 cells to lead them out.
+  // enemy where it can, and leaves the field from it. In the rout at Katze (war.escape) a panicking soldier with
+  // nobody to follow runs blind: he stumbles half as far, not always the right way, and now and then throws himself
+  // down among the dead and will not get up. One of the party within 2 cells, and he follows them out at a run.
   aiRout(u) {
     const reach = this.reachable(u), foes = this.foesOf(u);
-    let lim = Infinity;
+    let lim = Infinity, blind = 0;
     if (this.war.escape && u.side === 'ally') {
       const led = this.units.some((v) => v.alive && v.side === 'ally' && v.controlled && cheb(v.x, v.z, u.x, u.z) <= 2);
-      if (!led) lim = Math.max(1, Math.floor(this.moveRange(u) / 2));
-      else if (!u.ledSaid) { u.ledSaid = true; this.emit({ type: 'callout', uid: u.uid, label: 'Follows you', text: `${u.name} sees you and follows.` }); }
+      if (!led) {
+        if (this.rng.chance(0.35)) {
+          if (!u.cowerSaid) { u.cowerSaid = true; this.emit({ type: 'text', text: `${u.name} throws himself down among the dead and will not get up.` }); }
+          if (this.cur === u) this.endTurn(u);
+          return;
+        }
+        lim = Math.max(1, Math.floor(this.moveRange(u) / 2)); blind = 3;
+      } else if (!u.ledSaid) { u.ledSaid = true; this.emit({ type: 'callout', uid: u.uid, label: 'Follows you', text: `${u.name} sees you and follows.` }); }
     }
     let best = null, bs = Infinity;
     for (const n of reach.values()) {
       if (n.cost > lim) continue;
       const near = foes.length ? Math.min(...foes.map((f) => cheb(n.x, n.z, f.x, f.z))) : 9;
-      const s = this.edgeDist(u.side, n.x, n.z) * 2 - Math.min(near, 4) * 0.7 + n.cost * 0.05;
+      const s = this.edgeDist(u.side, n.x, n.z) * 2 - Math.min(near, 4) * 0.7 + n.cost * 0.05 + (blind ? this.rng.float() * blind : 0);
       if (s < bs) { bs = s; best = n; }
     }
     if (best && (best.x !== u.x || best.z !== u.z)) this.move(u, best.x, best.z);
     if (!u.alive || this.state !== 'active') return;
     if (!this.edgeDist(u.side, u.x, u.z)) { this.leave(u); return; }
     if (this.cur === u) this.endTurn(u);
+  },
+  // Auto for the party in the rout at Katze: there is nothing here to fight. Keep out of reach of the black shapes,
+  // gather up the men within a few cells, and step off the field to the west once nobody near is left to follow
+  // (or the shapes are close).
+  aiLeadOut(u) {
+    const men = this.units.filter((v) => v.alive && v.side === 'ally' && !v.controlled && v.line), foes = this.foesOf(u);
+    // how far each of them can strike from where it stands: its move, then its longest blow (a lash along a line
+    // reaches past its first cell)
+    const reach = (f) => this.moveRange(f) + Math.max(1, ...f.abilities.map((id) => { const ab = ABILITIES[id]; if (!ab || ab.target === 'self') return 1; return (ab.range === 'weapon' ? f.s.range : ab.range ?? 1) + (ab.line ? ab.line - 1 : 0); }));
+    const margin = (x, z) => (foes.length ? Math.min(...foes.map((f) => cheb(x, z, f.x, f.z) - reach(f))) : 99); // > 0: out of their reach next turn
+    const pressed = margin(u.x, u.z) <= 1;
+    let best = null, bs = Infinity;
+    for (const n of this.reachable(u).values()) {
+      if (this.unitAt(n.x, n.z) && !(n.x === u.x && n.z === u.z)) continue;
+      const e = this.edgeDist(u.side, n.x, n.z), m = margin(n.x, n.z);
+      if (!e && !pressed && men.some((v) => cheb(v.x, v.z, n.x, n.z) <= 5)) continue;
+      const s = e - Math.min(3, men.filter((v) => cheb(v.x, v.z, n.x, n.z) <= 2).length) * 2 + (m <= 0 ? (1 - m) * 8 : 0) + n.cost * 0.05;
+      if (s < bs) { bs = s; best = n; }
+    }
+    if (best && (best.x !== u.x || best.z !== u.z)) this.move(u, best.x, best.z);
+    if (u.alive && this.state === 'active' && this.cur === u) this.endTurn(u);
   },
   aiCivilian(u) {
     const foes = this.foesOf(u);
@@ -612,6 +641,9 @@ export const BattleAI = {
     if (this.has(t, 'mark')) s += 8;
     if (u.combo?.uid === t.uid) s += 6 * u.combo.n; // keep the chain going
     if (this.smart(u)) s += Math.min(20, this.dps(t)); // the dangerous ones first
+    // a battle of the war: soldiers go for the other side's banner, and for its commander most of all, since that
+    // is what breaks a line (combat.js warLoss)
+    if (this.war && !this.war.escape) s += (t.head ? 14 : 0) + (t.standard ? 8 : 0);
     return s;
   },
 };

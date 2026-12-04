@@ -364,6 +364,20 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .bt-banner small { display: block; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: #e8dcc0; text-shadow: 0 1px 6px #000; }
 .bt-banner.turn b { font-size: clamp(20px, 3.4vw, 30px); }
 .bt-banner.victory b { color: #ffe08a; } .bt-banner.defeat b { color: #ff7a6a; }
+/* a battle of the war: the objective and each line's morale, under the turn order */
+.bt-war { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 50px); left: 50%; transform: translateX(-50%); width: min(440px, 64vw); padding: 6px 10px 7px; font-size: 11.5px; color: #e8e0d0;
+  background: linear-gradient(180deg, rgba(20,16,24,0.88), rgba(10,8,12,0.78)); border: 1px solid rgba(216,180,106,0.25); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
+.bt-war .obj { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 3px; }
+.bt-war .obj .ic { color: var(--gold2); }
+.bt-war .obj b { color: var(--gold2); font-weight: normal; font-family: var(--font); font-size: 14px; letter-spacing: .03em; }
+.bt-war .obj span { color: var(--muted); }
+.bt-war .tally b { color: var(--gold2); font-weight: normal; }
+.morale { position: relative; height: 13px; margin: 3px 0; background: rgba(0,0,0,0.55); border-radius: 4px; overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,0.6); }
+.morale i { display: block; height: 100%; transition: width .4s ease; }
+.morale.ally i { background: linear-gradient(180deg, #5a9af0, #2a5aa8); } .morale.enemy i { background: linear-gradient(180deg, #e05a48, #9a2a20); }
+.morale span, .morale em { position: absolute; top: 0; line-height: 13px; font-size: 10px; font-style: normal; text-shadow: 0 1px 2px #000; letter-spacing: .03em; }
+.morale span { left: 7px; } .morale em { right: 7px; }
+.morale.broken em { color: #ffd0a0; }
 @media (max-width: 720px) {
   .bt-card { bottom: auto; top: 60px; width: min(230px, 58vw); padding: 7px 9px; font-size: 12px; }
   .bt-card .traits, .bt-card .role { display: none; }
@@ -376,6 +390,12 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
   .bt-order::-webkit-scrollbar { display: none; }
   .tchip span { max-width: 52px; }
   .tchip.now span { max-width: 96px; }
+  .bt-war { left: max(8px, env(safe-area-inset-left)); right: 86px; width: auto; transform: none; top: calc(max(8px, env(safe-area-inset-top)) + 46px); padding: 4px 8px 5px; font-size: 10.5px; }
+  .bt-war .obj span { display: none; }
+  .bt-war.esc .obj span { display: block; flex-basis: 100%; }
+  .bt-war .obj b { font-size: 12.5px; }
+  .morale { height: 11px; margin: 2px 0; } .morale span, .morale em { line-height: 11px; }
+  .bt-main.war .bt-card { top: 124px; }
 }
 .ulabel { position: absolute; left: 0; top: 0; font-size: 11px; text-align: center; pointer-events: none; white-space: nowrap; }
 .ulabel .un { text-shadow: 0 1px 2px #000, 0 0 3px #000; font-weight: 600; letter-spacing: .02em; }

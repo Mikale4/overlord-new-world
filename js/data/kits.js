@@ -16,6 +16,8 @@ export const CLASS_KITS = {
   samurai: { equip: { main: 'katana_iron', body: 'chainshirt_iron', feet: 'boots' }, items: [['rations', 2], ['stamina_draught', 1]], note: 'An iron katana of the southern style, a mail shirt and good boots.' },
   gunner: { equip: { main: 'musket_iron', body: 'leather_armor', cloak: 'cloak' }, items: [['rations', 2], ['antidote', 1]], note: 'An iron musket (a rare thing in this world), leather and a cloak to keep the powder dry.' },
   alchemist: { equip: { main: 'dagger_iron', body: 'robe', hands: 'leather_gloves' }, items: [['alchemist_fire', 2], ['potion_minor', 1], ['antidote', 1], ['enfine_herb', 3]], note: 'A knife for cutting herbs, a robe, gloves against the acids, two flasks of alchemist\'s fire and the makings of more potions.' },
+  bard: { equip: { main: 'dagger_iron', body: 'leather_armor', cloak: 'cloak', acc1: 'lute' }, items: [['rations', 2], ['potion_minor', 1], ['ale', 1]], note: 'A lute on your back (Presence +3), a dagger, leather and a cloak for the road between inns.' },
+  shaman: { equip: { main: 'staff', body: 'hide_armor', acc1: 'spirit_fetish' }, items: [['enfine_herb', 3], ['herb_stew', 1], ['mana_potion', 1]], note: 'A plain staff, hides, a spirit fetish (+2 power), herbs and a mana potion.' },
 };
 
 const MARTIAL = new Set(['fighter', 'warrior', 'ranger']);

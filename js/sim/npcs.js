@@ -414,10 +414,17 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
 
 // ---------------------------------------------------------------------------------------------
 // Relationships and memory
+// How readily people warm to you just now: a charming companion in your party makes every rise in affection a
+// quarter larger (game.update sets it from the party; data/personality.warmth). Fractions carry over (n.warm).
+export const GOODWILL = { mul: 1 };
 export function remember(n, day, text, delta = {}) {
   n.mem.push({ day, text });
   if (n.mem.length > 12) n.mem.shift();
-  if (delta.aff) n.aff = clamp(n.aff + delta.aff, -100, 100);
+  if (delta.aff > 0 && GOODWILL.mul !== 1) {
+    const v = delta.aff * GOODWILL.mul + (n.warm || 0), whole = Math.floor(v);
+    n.warm = v - whole;
+    n.aff = clamp(n.aff + whole, -100, 100);
+  } else if (delta.aff) n.aff = clamp(n.aff + delta.aff, -100, 100);
   if (delta.trust) n.trust = clamp(n.trust + delta.trust, -100, 100);
   if (delta.fear) n.fear = clamp(n.fear + delta.fear, 0, 100);
 }

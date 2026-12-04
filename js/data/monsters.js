@@ -1,3 +1,4 @@
+import { BOSS_GEAR } from './treasure.js';
 // Creatures and enemy archetypes. Stats derive from level; mult scales them for elites and bosses.
 // tags: beast | humanoid | human | demihuman | undead | demon | angel | construct | boss | summon
 // model: a preset name from render/models.js. loot: [[itemId, chance, min, max]]. coin: [min,max] copper.
@@ -71,6 +72,7 @@ export const MONSTERS = {
   squire_zombie: { name: 'Squire Zombie', lvl: 8, model: 'zombie', look: { armor: 'chain' }, tags: ['undead', 'summon'], hp: 1.0, atk: 0.9, def: 0.9, move: 3, abilities: ['attack'], loot: [], coin: [0, 0], dtype: 'slash', resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm'] },
 
   // --- Summons ---
+  ancestor_spirit: { name: 'Ancestor Spirit', lvl: 6, model: 'elder_lich', look: { armorCol: 0x8ab8c8 }, tags: ['spirit', 'summon'], hp: 0.7, atk: 0.8, def: 0.5, eva: 18, mag: 0.9, move: 5, abilities: ['attack', 'spirit_bolt'], loot: [], coin: [0, 0], dtype: 'cold', resist: { negative: 0.5, poison: 0 }, immune: ['fear', 'sleep', 'charm', 'poison', 'bleed'], flying: true },
   archangel_flame: { name: 'Archangel Flame', lvl: 12, model: 'angel', tags: ['angel', 'summon'], hp: 0.8, atk: 1.0, def: 0.9, move: 5, abilities: ['attack', 'holy_light'], loot: [], coin: [0, 0], dtype: 'fire', resist: { holy: 0.5, fire: 0.5, negative: 1.5 }, immune: ['fear', 'sleep', 'charm'], flying: true },
   fire_spirit: { name: 'Fire Spirit', lvl: 8, model: 'angel', look: { race: 'demon', armor: 'cloth', shirt: 0xff7a2a, pants: 0xc04010, weapon: 'none', helm: 'none' }, tags: ['summon'], hp: 0.7, atk: 0.9, def: 0.6, move: 5, abilities: ['attack', 'hellflame'], loot: [], coin: [0, 0], dtype: 'fire', resist: { fire: 0, cold: 1.5 }, immune: ['poison', 'bleed'] },
 
@@ -132,6 +134,13 @@ export const ENCOUNTERS = {
 };
 
 // Loot rolled after a battle.
+// The named gear bosses and captains carry (data/treasure.js): added to their drops, and what a thief can lift.
+for (const [id, g] of Object.entries(BOSS_GEAR)) {
+  const m = MONSTERS[id];
+  if (!m) continue;
+  m.loot = [...(m.loot || []), ...(g.loot || [])];
+  if (g.steal) m.steal = g.steal;
+}
 export function rollLoot(rng, id) {
   const m = MONSTERS[id];
   const out = [];

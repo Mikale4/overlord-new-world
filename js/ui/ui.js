@@ -42,6 +42,8 @@ import { lotName } from '../world/estate.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
+import * as TRE from '../data/treasure.js';
+import { TIER_NAMES, baseOf, temperOf } from '../data/items.js';
 
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
@@ -51,6 +53,42 @@ const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
 function questLegend(qt) {
   if (!qt.length) return el('p', 'muted', 'No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning.');
   return el('ol', 'qlegend', qt.map((t) => `<li><span class="qn" style="background:${t.col}">${t.n}</span><b>${esc(t.title)}</b>${t.what ? ` — ${esc(t.what)}` : ''}${t.x != null ? `, ${esc(howFar(t))}` : t.what ? '' : ' — not on this map'}.</li>`).join(''));
+}
+
+// Where named gear turns up (data/treasure.js), for the item window: shops by guild rank, the wild chests, the
+// hoards, thieving, quest and story rewards, tempering.
+const CACHE_PLACE = { goblin_cache: 'the Goblin Camp\'s stash', bandit_cache: 'the mercenaries\' stores in the Hillside Cave', brain_chest: 'Brain Unglaus\'s chest in the Hillside Cave', mine_cache: 'the abandoned miner\'s chest in the Old Iron Mine', crypt_hoard: 'the hoard of the Sunken Crypt' };
+const BUILDING_NAME = { smithy: 'smithies', magic: 'magic shops', manor: 'manors', guild: 'guild halls', barracks: 'barracks', den: 'thieves\' dens', temple: 'temples' };
+const nearestPlace = (x, z) => Object.values(PLACES).filter((p) => p.kind !== 'edge' && p.kind !== 'region').reduce((b, p) => ((p.x - x) ** 2 + (p.z - z) ** 2 < (b.x - x) ** 2 + (b.z - z) ** 2 ? p : b)).name;
+let questGear = null;
+function questRewards() {
+  if (questGear) return questGear;
+  const stub = { int: (a) => a, range: (a) => a, pick: (l) => l[0], chance: () => false, float: () => 0, weighted: (l) => l[0] };
+  const list = [...Q.BOARD_TEMPLATES.map((t) => { try { return t.make(stub); } catch { return null; } }), ...Object.values(Q.EXAMS), ...Object.values(Q.PERSONAL)].filter(Boolean);
+  questGear = list.filter((q) => q.reward?.items).map((q) => [q.title, q.reward.items.map(([i]) => i)]);
+  return questGear;
+}
+export function gearSources(id) {
+  const out = [], base = baseOf(id), n = temperOf(id);
+  if (n) { out.push(['Made', `by tempering a ${ITEMS[base]?.name} ${n} time${n > 1 ? 's' : ''} at a smith or your own anvil`]); return out; }
+  const shops = Object.entries(SOC.SHOPS).filter(([, sh]) => sh.items.includes(id)).map(([, sh]) => sh.name);
+  for (const [k, tiers] of Object.entries(TRE.SHOP_RANKS)) for (const [rk, ids] of tiers) if (ids.includes(id)) shops.push(`${SOC.SHOPS[k]?.name || k} (from ${Q.rankName(rk)} rank)`);
+  if (shops.length) out.push(['Sold at', [...new Set(shops)].join(', ')]);
+  const chests = TRE.WORLD_CHESTS.filter((c) => c.always.includes(id)).map((c) => `${c.label}, out in the wild near ${nearestPlace(c.x, c.z)}${c.lock ? ' (locked)' : ''}${c.seal ? ' (sealed)' : ''}`);
+  if (chests.length) out.push(['Found in', chests.join('; ')]);
+  const hoards = Object.entries(TRE.CACHE_GEAR).filter(([, g]) => g.always.includes(id) || g.pool.includes(id)).map(([k, g]) => `${CACHE_PLACE[k] || k}${g.always.includes(id) ? '' : ' (sometimes)'}`);
+  if (hoards.length) out.push(['Hoarded in', hoards.join(', ')]);
+  const steal = Object.values(MONSTERS).filter((m) => m.steal === id).map((m) => m.name);
+  if (steal.length) out.push(['Stolen in battle from', steal.join(', ')]);
+  const burgle = Object.entries(TRE.BUILDING_LOOT).filter(([, L]) => L.pool.includes(id)).map(([k]) => BUILDING_NAME[k] || k);
+  if (burgle.length) out.push(['Kept in the locked chests of', burgle.join(', ')]);
+  const pockets = Object.entries(TRE.POCKETS).filter(([, l]) => l.includes(id)).map(([r]) => `${(ROLE_INFO[r]?.title || r).toLowerCase()}s`);
+  if (pockets.length) out.push(['Pickpocketed from', pockets.join(', ')]);
+  const quests = questRewards().filter(([, ids]) => ids.includes(id)).map(([t]) => t);
+  if (quests.length) out.push(['Reward for', quests.join(', ')]);
+  if (TRE.GAZEF_TREASURES.items.includes(id)) out.push(['Carried by', `Gazef Stronoff from day ${TRE.GAZEF_TREASURES.from} (the muster for the Katze Plains), if you beat him`]);
+  if (ITEMS[id]?.tier && isEquip(ITEMS[id]) && !ITEMS[id].weapon?.unarmed && ITEMS[id].type !== 'acc' && ITEMS[id].type !== 'cloak') out.push(['Upgrade', `${TIER_NAMES[ITEMS[id].tier]} gear: a smith can temper it up to +3`]);
+  return out;
 }
 
 export class UI {
@@ -875,6 +913,7 @@ export class UI {
     if (into.length) out.push(['Used to make', into.join(', ')]);
     const by = [...new Set(Object.values(MONSTERS).filter((m) => m.loot?.some((l) => l[0] === id)).map((m) => m.name))];
     if (by.length) out.push(['Dropped by', by.slice(0, 6).join(', ') + (by.length > 6 ? ` and ${by.length - 6} more` : '')]);
+    out.push(...gearSources(id));
     return out;
   }
   teachesText(it) { return it.teaches ? `Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})` : ''; }
@@ -1708,7 +1747,7 @@ export class UI {
     if (g.mode === 'explore') g.mode = 'dialogue';
     const sellable = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && (shop.buys.includes(SOC.categoryOf(it)) || shop.fence); });
     const m = this.open('wide shop', `<h2>${esc(shop.name)} <small>${esc(npc.name)}</small></h2><p>Your money: <b>${fmtCoins(S.coin)}</b>${npc.discount ? ' · discount active' : ''}${g.acceptance() === 'shunned' && g.exposed() > 0.3 ? ' · <span class="warn">they charge your kind more</span>' : ''}</p>
-      <div class="cols2"><div><h3>Buy</h3>${shop.items.map((id) => { const p = g.buyPrice(id, npc); return `<button class="item" data-buy="${id}" ${S.coin < p ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[id].rarity || 'common']}">${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>
+      <div class="cols2"><div><h3>Buy</h3>${g.shopItems(shopId).map((id) => { const p = g.buyPrice(id, npc); return `<button class="item" data-buy="${id}" ${S.coin < p ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[id].rarity || 'common']}">${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>
       <div><h3>Sell</h3>${sellable.map((s) => `<button class="item" data-sell="${s.id}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(g.sellPrice(s.id, npc, null, shop))}</small></button>`).join('') || `<p class="muted">Nothing they want. They buy: ${shop.buys.map((c) => SOC.CATEGORIES[c]).join(', ') || 'nothing'}.</p>`}</div></div>
       <div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
     this.bind(m, '[data-buy]', (d) => { const err = g.buy(d.buy, 1, npc, shopId); if (err) this.toast(err); else { this.toast(`Bought ${ITEMS[d.buy].name}.`); this.openShop(npc, shopId); } });
@@ -1910,7 +1949,7 @@ export class UI {
     }).join('') || '<p class="muted">Nothing can be made here.</p>'}</div><div class="row"><button class="btn" data-close>Close</button></div>`);
     this.bind(m, '[data-r]', (d) => { const err = g.craft(d.r, station === 'campfire' ? 'kitchen' : station); if (err) this.toast(err); else this.toast('Made ' + ITEMS[RECIPES.find((x) => x.id === d.r).out].name + '.'); this.openCraft(station); });
     if (station === 'forge' || station === 'anvil') {
-      m.querySelector('.row').insertAdjacentHTML('afterbegin', `<button class="btn primary" data-smithy>${station === 'forge' ? 'Melt down gear…' : 'Rework gear into a better metal…'}</button>`);
+      m.querySelector('.row').insertAdjacentHTML('afterbegin', `<button class="btn primary" data-smithy>${station === 'forge' ? 'Melt down gear…' : 'Rework or temper gear…'}</button>`);
       this.bind(m, '[data-smithy]', () => this.openSmithy({ station }));
     }
   }
@@ -1975,8 +2014,30 @@ export class UI {
           ${why ? `<p class="warn">${why}</p>` : ''}<button class="btn primary" data-rw="${i}" ${why ? 'disabled' : ''}>Rework${smith ? ` (${fmtCoins(q.total)})` : ''}</button></div>`;
       }).join('') || '<p class="muted">Nothing you carry or wear can be reworked. Only plain metal gear can: leather, wood, cloth and one-of-a-kind pieces can\'t.</p>'}</div>`;
     }
+    // tempering: the same piece, a level harder (+1 to +3)
+    let tp = [];
+    if (showRework) {
+      tp = g.reworkables(true);
+      const hrs = (smith ? SM.TEMPER_MINS.smith : SM.TEMPER_MINS.self) / 60;
+      html += `<h3>Temper (+1 to +3)</h3><p class="muted">Any weapon, shield or piece of armour can be hardened up to three times: a weapon gains damage (+1 at the bottom of its range, about 10% at the top, a level), armour +1 Defence a level. Each level takes ingots of the metal its tier is worked in (beginner and early gear iron or steel, mid-game mithril, late orichalcum, end-game adamantite), one more each level. A tempered piece can't be reworked or melted. About ${hrs} hours.</p>`;
+      html += `<div class="board">${tp.map((r, i) => {
+        const from = ITEMS[r.id], to = ITEMS[r.plan.to], q = g.reworkQuote(r.plan, smith);
+        const owner = r.who ? g.partyChars().find((c) => (c.isPlayer ? 'player' : c.id) === r.who) : null;
+        const stat = from.type === 'weapon' ? `damage ${from.dmg[0]}–${from.dmg[1]} → ${to.dmg[0]}–${to.dmg[1]}${to.matk ? ` · magic ${from.matk || 0} → ${to.matk}` : ''}` : `defence ${from.def || 0} → ${to.def}`;
+        const why = !can(r.plan.metal) ? (smith ? `${esc(smith.name)} can't work ${r.plan.metal}` : `working ${r.plan.metal} takes smithing ${SM.WORK_SKILL[r.plan.metal]}`)
+          : q.short ? `you need ${ingotName(r.plan.ingot, r.plan.need)}, you have ${q.useOwn}` : S.coin < q.total ? 'not enough money' : '';
+        const cost = `Takes ${ingotName(r.plan.ingot, r.plan.need)}; you have ${CH.invCount(S.inv, r.plan.ingot)}.${smith ? `${q.buy ? ` ${esc(smith.name)} supplies ${q.buy} for ${fmtCoins(q.ingotCost)}.` : ''} Labour ${fmtCoins(q.labour)}.` : ''}`;
+        return `<div class="qcard"><b>${esc(from.name)} → ${esc(to.name)}</b><small>${owner ? `worn by ${owner.isPlayer ? 'you' : esc(owner.name)} · ` : ''}${stat}</small><p>${cost}</p>
+          ${why ? `<p class="warn">${why}</p>` : ''}<button class="btn primary" data-tp="${i}" ${why ? 'disabled' : ''}>Temper${smith ? ` (${fmtCoins(q.total)})` : ''}</button></div>`;
+      }).join('') || '<p class="muted">Nothing you carry or wear can be tempered further.</p>'}</div>`;
+    }
     html += `<div class="row">${smith ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn" data-close>Done</button></div>`;
     const m = this.open('wide', html, { onClose: () => { if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; if (smith) g.endTalk(); } });
+    this.bind(m, '[data-tp]', (d) => {
+      const res = g.rework(tp[+d.tp], smith);
+      if (typeof res === 'string') this.toast(res); else this.toast(`Tempered: ${ITEMS[res.to].name}.${res.note}`);
+      again();
+    });
     const again = () => this.openSmithy(opts);
     const doMelt = (id, n) => {
       const r = g.melt(id, n, smith);

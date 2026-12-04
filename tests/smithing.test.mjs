@@ -186,7 +186,7 @@ test('Gerd offers the work in conversation, but only while his forge is lit', ()
   atHour(g, 10);
   assert.ok(g.smithAtForge(gerd));
   let node = g.dialogueFor('npc', { npc: gerd });
-  const opt = () => node.opts.find((o) => /melt down or rework/.test(o.label));
+  const opt = () => node.opts.find((o) => /melt down, rework or temper/.test(o.label));
   assert.ok(opt(), 'the smith offers it');
   assert.equal(opt().fn(), null);
   assert.equal(g.opened.at(-1).smithy.n, gerd, 'opens the smithy window');

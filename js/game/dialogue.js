@@ -19,6 +19,7 @@ import * as TALK from '../sim/talk.js';
 import * as RV from '../rpg/rivals.js';
 import { hoursAt } from '../ui/minimap.js';
 import * as PER from '../data/personality.js';
+import * as TRE from '../data/treasure.js';
 import * as EST from '../rpg/estate.js';
 import * as TL from '../rpg/tailor.js';
 
@@ -175,8 +176,8 @@ function npcMenu(g, n, ent, calmed) {
   }
   // Smiths melt spare gear down into ingots and rework it into a better metal (rpg/smithing.js), at their forge
   if (n.role === 'smith') {
-    if (attitude(n) === 'hateful') opts.push({ label: 'Melt down or rework gear (they refuse to deal with you)', off: true, fn: () => null });
-    else opts.push({ label: 'Can you melt down or rework some gear?', fn: () => {
+    if (attitude(n) === 'hateful') opts.push({ label: 'Melt down, rework or temper gear (they refuse to deal with you)', off: true, fn: () => null });
+    else opts.push({ label: 'Can you melt down, rework or temper some gear?', fn: () => {
       if (!g.smithAtForge(n)) {
         const b = (n.work || '').split(':')[0];
         const hrs = b ? hoursAt(n, null, g.S.flags) : ''; // at work, not upstairs at home
@@ -591,6 +592,15 @@ function pickpocket(g, n, ent, asleep, unseen = false) {
   const S = g.S;
   CH.raiseSkill(pc(g), 'stealth', 2);
   if (roll(pickChance(g, n, asleep, unseen))) {
+    // some people carry something better than coin (data/treasure.js POCKETS)
+    const worth = TRE.POCKETS[n.role];
+    if (worth && !n.robbed && roll(0.2)) {
+      const id = worth[Math.floor(Math.random() * worth.length)];
+      n.robbed = true;
+      CH.invAdd(S.inv, id, 1);
+      CH.addKarma(pc(g), -4); CH.addDeed(pc(g), 'thefts', 1);
+      return { who: n.name, text: `Your fingers close on something better than coin: ${ITEMS[id].name}. They never feel it go.`, opts: [bye('Walk away casually')] };
+    }
     const take = Math.max(1, Math.floor((n.gold || 20) * (0.2 + Math.random() * 0.3)));
     n.gold = Math.max(0, (n.gold || 20) - take);
     S.coin += take;
@@ -828,6 +838,7 @@ function romanceOpts(g, n, ent, where) {
       n.romance = 1; g.sfx?.('heart');
       if (rival) { remember(rival, day, `Heard you were courting ${n.name}`, { aff: -15, trust: -25 }); g.journal(`${rival.name} will hear that you are courting ${n.name}. They will not be pleased.`); }
       remember(n, day, 'We started courting', { aff: 5 });
+      jealousy(g, n, day, 'courting');
       g.journal(`You are courting ${n.name}.`, true);
       return { who: n.name, text: `${n.name} looks surprised, then pleased. "...I'd like that."`, opts: [back] };
     } });
@@ -880,6 +891,16 @@ function romanceOpts(g, n, ent, where) {
     back] }) });
   return out;
 }
+// Jealous companions (data/personality.js) take it badly when you court or marry someone else.
+export function jealousy(g, n, day, what) {
+  const S = g.S;
+  for (const [id, c] of Object.entries(S.companions || {})) {
+    const m = S.npcs[id];
+    if (id === n.id || !m || !PER.hasTrait(c, 'jealous')) continue;
+    remember(m, day, `You ${what === 'married' ? 'married' : 'started courting'} ${n.name}`, { aff: -15 });
+    g.journal(`${c.name} heard that you ${what === 'married' ? 'married' : 'are courting'} ${n.name}, and goes quiet with you. (Jealous: −15 affection)`);
+  }
+}
 function wedding(g, n) {
   const S = g.S;
   if (S.coin < 500) return { who: 'Priest', text: '"A wedding is not free, I am afraid."', opts: [bye('Leave')] };
@@ -887,6 +908,7 @@ function wedding(g, n) {
   g.advanceTime(3 * HOUR);
   n.romance = 4; S.spouse = n.id; g.sfx?.('heart');
   remember(n, dayOf(S.t), 'We were married', { aff: 10, trust: 10 });
+  jealousy(g, n, dayOf(S.t), 'married');
   g.journal(`You married ${n.name} before the altar of the Four. Friends and strangers drank to you both.`, true);
   g.rumor('wedding_' + n.id, `${pc(g).name} married ${n.name}.`, n.place);
   if (S.house) g.spouseMoveIn(n);

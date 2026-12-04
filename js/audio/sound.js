@@ -376,6 +376,13 @@ const SFX = {
     this.tone({ f: 95, f2: 38, d: 0.3, g: 0.22 * k, pan });
     this.noise({ at: 0.03, filter: 'bandpass', f: 4200, q: 1.2, d: 0.12, g: 0.03, pan });
   },
+  // a bard's phrase: a plucked lute arpeggio, rising for a song of help and falling for a cutting verse
+  song(o) {
+    const up = o.down ? [784, 659, 523, 392] : [392, 494, 587, 784], pan = o.pan;
+    up.forEach((f, i) => { this.tone({ at: i * 0.09, f, type: 'triangle', d: 0.38, g: 0.07, pan }); this.tone({ at: i * 0.09, f: f * 2, type: 'sine', d: 0.18, g: 0.02, pan }); });
+  },
+  // a shaman's call: a low drone and a breathy rattle
+  chant(o) { this.tone({ f: 110, f2: 98, type: 'sawtooth', d: 0.7, g: 0.05, pan: o.pan }); this.tone({ f: 165, type: 'sine', d: 0.7, g: 0.04, pan: o.pan }); for (let i = 0; i < 5; i++) this.noise({ at: i * 0.07, filter: 'bandpass', f: 3000, q: 4, d: 0.05, g: 0.04, pan: o.pan }); },
   // a glass flask breaking where it lands
   shatter(o) { for (let i = 0; i < 6; i++) this.tone({ at: i * rand(0.008, 0.02), f: rand(2400, 4200), type: 'triangle', d: rand(0.05, 0.12), g: 0.035, pan: o.pan }); this.noise({ filter: 'highpass', f: 3500, d: 0.08, g: 0.08, pan: o.pan }); },
   hit(o) {

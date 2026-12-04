@@ -13,7 +13,7 @@ const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 export { STATUS_NAMES };
 const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
-const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1 };
+const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1 };
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
 const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt']);
 
@@ -31,17 +31,19 @@ export function countNames(list) {
 // Units
 // Player races that count as monster kinds for holy ground, smites and negative energy.
 const RACE_TAG = { demon: 'demon', angel: 'angel', automaton: 'construct' };
+// What a weapon's own on-hit status is rolled as: a blow (the wielder's technique against the foe's Fortitude).
+const WEAPON_BLOW = { kind: 'melee', school: 'martial' };
 export function unitFromChar(c, side, o = {}) {
   const d = derived(c, o.ctx || {});
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
     controlled: o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
-    traits: new Set([...charTraits(c.classes), ...d.traits]), style: charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
+    traits: new Set([...charTraits(c.classes), ...d.traits]), style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
   if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
   return u;
@@ -412,6 +414,11 @@ export class Battle {
     } else if (g.type === 'holy' && !entering) {
       if (u.tags.includes('undead') || u.tags.includes('demon')) this.damage(u, Math.round(5 + g.lvl * 0.7), 'holy', src, { env: true, text: `The sanctified ground burns ${u.name}.` });
       else if (u.side === g.side) this.heal(u, Math.round(3 + u.maxHp * 0.06), null);
+    } else if (g.type === 'spirit' && !entering) {
+      if (u.side !== g.side) return;
+      const bad = ['poison', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'], had = u.statuses.filter((s) => bad.includes(s.id));
+      if (had.length) { u.statuses = u.statuses.filter((s) => !bad.includes(s.id)); this.emit({ type: 'text', uid: u.uid, text: `The spirits draw ${had.map((s) => STATUS_NAMES[s.id]?.toLowerCase() || s.id).join(', ')} out of ${u.name}.` }); }
+      if (u.maxMp > 0 && u.mp < u.maxMp) { const got = Math.min(u.maxMp - u.mp, Math.round(3 + u.maxMp * 0.05)); u.mp += got; this.emit({ type: 'text', uid: u.uid, text: `${u.name} draws ${got} MP from the circle.` }); }
     } else if (g.type === 'unholy' && !entering) {
       const dark = u.tags.includes('undead') || u.tags.includes('demon');
       if (dark && u.side === g.side) this.heal(u, Math.round(3 + u.maxHp * 0.06), null);
@@ -439,12 +446,16 @@ export class Battle {
     if (u.alive && u.s.regen && !u.trollBurned) this.heal(u, Math.round(u.maxHp * u.s.regen), null, true);
     u.trollBurned = false;
     if (!u.alive) return;
+    // Cowardly (personality): badly hurt, they may lose their nerve
+    if (u.s.panic && u.hp < u.maxHp * 0.3 && !u.immune.includes('fear') && !this.has(u, 'rage') && !this.has(u, 'fear') && this.rng.float() < 1 / 3) {
+      if (this.applyStatus(u, u, 'fear', 1, 1)) this.emit({ type: 'callout', uid: u.uid, label: 'Panic', text: `${u.name} panics!` });
+    }
     // cooldowns
     for (const k in u.cds) if (u.cds[k] > 0) u.cds[k]--;
     // summoned creatures expire
     if (u.summonTurns) { u.summonTurns--; if (u.summonTurns <= 0) { u.alive = false; this.emit({ type: 'vanish', uid: u.uid, text: `${u.name} fades away.` }); this.checkEnd(); return; } }
     // small SP regen each turn
-    u.sp = Math.min(u.maxSp, u.sp + Math.max(1, Math.round(u.maxSp * 0.06)));
+    u.sp = u.s.endless ? u.maxSp : Math.min(u.maxSp, u.sp + Math.max(1, Math.round(u.maxSp * 0.06))); // the Gauntlets of Endurance: no fatigue
     const dis = u.statuses.find((s) => DISABLING.has(s.id));
     if (dis) { this.emit({ type: 'skip', uid: u.uid, text: `${u.name} is ${STATUS_NAMES[dis.id].toLowerCase()} and cannot act.` }); this.skipTurn = true; }
     // stances from the previous round end
@@ -639,6 +650,7 @@ export class Battle {
   // negative energy (an undead caster's) mends the undead and withers the living, or leaves them be.
   healEffect(ab, t) {
     const undead = t.tags.includes('undead');
+    if (ab.energy === 'spirit') return t.tags.includes('construct') ? 'none' : 'heal'; // spirits mend the living and the dead
     if (ab.energy === 'negative') return undead ? 'heal' : ab.harmLiving && !t.tags.includes('construct') ? 'harm' : 'none';
     return undead ? 'harm' : 'heal';
   }
@@ -786,7 +798,7 @@ export class Battle {
     }
     if (ab.selfStatus) {
       const targets = ab.allies ? this.units.filter((v) => v.alive && !this.hostile(u, v) && v.side === u.side && cheb(v.x, v.z, u.x, u.z) <= (ab.aoe || 0)) : [u];
-      for (const t of targets) for (const [sid, ch, turns, val] of ab.selfStatus) this.applyStatus(u, t, sid, ch, turns, val);
+      for (const t of targets) for (const [sid, ch, turns, val] of ab.selfStatus) this.applyStatus(u, t, sid, ch, turns, val, ab);
     }
     const cells = ab.target === 'self' && !ab.aoe ? [] : (ab.aoe || ab.line ? this.area(u, id, tx, tz) : [[tx, tz]]);
     let targets = cells.map(([x, z]) => this.unitAt(x, z)).filter(Boolean);
@@ -847,6 +859,9 @@ export class Battle {
       if (ls && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.heal(u, Math.round(dealt * ls), u, true);
       // flame blade
       if (physical && this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
+      // an enchanted weapon (data/gear.js): added damage of its kind, and a chance at its status, with every blow
+      if (physical && u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
+      if (physical && u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
       // execute
       if (ab.execute && t.alive && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
       // counter attack (much likelier against a guarding fighter)
@@ -1164,6 +1179,11 @@ export class Battle {
       this.emit({ type: 'callout', uid: src.uid, label: 'Opportunist', text: `${src.name} can move again. (Opportunist)` });
     }
     if (src && src.s.killHeal) this.heal(src, Math.round(src.maxHp * src.s.killHeal), src);
+    // Vengeful (personality): the fall of anyone on their side drives them on
+    if (!t.summoner && t.side !== 'neutral') for (const a of this.units) if (a.alive && a !== t && a.side === t.side && a.s.avenge) {
+      this.applyStatus(a, a, 'atk_up', 1, 3, a.s.avenge);
+      this.emit({ type: 'callout', uid: a.uid, label: 'Vengeance', text: `${a.name} swears vengeance for ${t.name}! (+${Math.round(a.s.avenge * 100)}% damage, 3 turns)` });
+    }
     // A Death Knight's victims rise as squire zombies.
     if (src && src.mid === 'death_knight' && t.tags.includes('humanoid') && !t.tags.includes('undead')) {
       const z = unitFromMonster('squire_zombie', src.side, { lvl: Math.max(5, t.lvl), summoner: src.uid, summonTurns: 99 });
@@ -1180,7 +1200,8 @@ export class Battle {
   spellPower(u, ab) {
     const emp = 1 + (this.stat(u, 'empower')?.value || 0); // Empowered: blood offered up, a mana core overdriven
     if (ab?.stat === 'heal' || ab?.school === 'divine') return u.s.heal * emp;
-    if (ab?.school === 'nature') return (u.s.natk ?? u.s.matk) * emp;
+    if (ab?.school === 'nature' || ab?.school === 'spirit') return (u.s.natk ?? u.s.matk) * emp;
+    if (ab?.school === 'song') return (u.s.pres ?? u.s.matk) * emp; // a bard's songs: Presence
     return u.s.matk * emp;
   }
   // What a status put on a foe is driven by, and what resists it: [power, resistance].
@@ -1207,6 +1228,9 @@ export class Battle {
       if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     }
     value = this.statusAmount(src, value);
+    // a virtuoso's songs ring on a turn longer; a spirit-bound shaman's curses cling a turn longer
+    if (ab?.school === 'song' && src.traits?.has('virtuoso') && !BAD.has(id)) turns += 1;
+    if (ab?.school === 'spirit' && src.traits?.has('spiritbound') && BAD.has(id)) turns += 1;
     if ((id === 'poison' || id === 'burn' || id === 'bleed') && value) value = Math.round(value + src.lvl * 0.4);
     const ex = this.stat(t, id);
     const fresh = t === this.cur;
@@ -1243,6 +1267,8 @@ export class Battle {
     if (!t || !t.alive) return;
     if (t.kind !== 'monster' || this.rng.chance(0.45)) { this.emit({ type: 'text', text: `${u.name} finds nothing to steal.` }); return; }
     const m = MONSTERS[t.mid];
+    // what it carries that is worth a thief's while (data/treasure.js), once a battle
+    if (m.steal && !t.robbed && this.rng.chance(0.5)) { t.robbed = true; this.itemLoot.push([m.steal, 1]); this.emit({ type: 'text', text: `${u.name} steals ${ITEMS[m.steal]?.name || m.steal}!` }); return; }
     const coin = this.rng.int(m.coin?.[0] || 0, (m.coin?.[1] || 5) * 1.5);
     if (m.loot?.length && this.rng.chance(0.5)) { const [it] = this.rng.pick(m.loot); this.itemLoot.push([it, 1]); this.emit({ type: 'text', text: `${u.name} steals ${ITEMS[it]?.name || it}!` }); }
     else { this.coinLoot += coin; this.emit({ type: 'text', text: `${u.name} lifts ${coin} copper.` }); }
@@ -1299,7 +1325,7 @@ export class Battle {
     u.acted = true;
     this.emit({ type: 'act', uid: u.uid, ability: 'item', item: itemId, tx, tz, tuid: t.uid, anim: 'cast', text: `${u.name} uses ${it.name}${t !== u ? ' on ' + t.name : ''}.` });
     const undead = t.tags.includes('undead');
-    let amt = Math.round(((U.heal || 0) + (U.healPct ? t.maxHp * U.healPct : 0)) * (u.traits.has('brew') ? 1.5 : 1)); // Field Alchemy: an alchemist gets more out of every potion
+    let amt = Math.round(((U.heal || 0) + (U.healPct ? t.maxHp * U.healPct : 0)) * (u.traits.has('brew') ? 1.5 : 1) * (U.food && t.s.foodPct ? 1 + t.s.foodPct : 1)); // Field Alchemy: an alchemist gets more out of every potion; a glutton out of every meal
     if (amt) {
       if (U.negative ? !undead : undead) { this.damage(t, Math.round(amt * 0.6), U.negative ? 'negative' : 'holy', null, {}); this.emit({ type: 'text', text: undead ? `The potion's positive energy burns ${t.name}!` : `The salve sickens ${t.name}.` }); }
       else this.heal(t, amt, u);

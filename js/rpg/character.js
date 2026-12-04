@@ -6,7 +6,7 @@ import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId } from '../data/raceclass.js';
 import { TRAITS } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
-import { ITEMS, WEAPONS } from '../data/items.js';
+import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
 import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
 
@@ -234,7 +234,8 @@ export function derived(c, ctx = {}) {
   // Passives (some only work under a condition: see PASSIVE_WHEN)
   const offIt = ITEMS[c.equip.off];
   const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, weaponName: w.name }, ctx.without);
-  const on = pstate.filter((p) => p.active).map((p) => p.mods);
+  // the passives that are switched on, and the enchantments of what is worn (an item's mods work like a passive's)
+  const on = [...pstate.filter((p) => p.active).map((p) => p.mods), ...items.filter((it) => it.mods).map((it) => it.mods)];
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
   const trained = P('armorPenalty') < 0 ? 0.5 : 1;
   const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
@@ -245,7 +246,9 @@ export function derived(c, ctx = {}) {
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
   let acc = 75 + (W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
-  const eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
+  let eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
+  // a night owl (personality) is sharp after dark and dull by day; ctx.night is only known in battle
+  if (P('nightOwl') && ctx.night != null) { if (ctx.night) { acc += 10; eva += 10; } else acc -= 5; }
   const atkFlat = statMod + bab * 0.5 + P('atkFlat');
   let atkPct = P('atkPct');
   // Spell power (arcane and necromantic spells): Intelligence. Nature power (druid spells): Wisdom.
@@ -257,7 +260,8 @@ export function derived(c, ctx = {}) {
   // weapon in hand. Presence (Charisma) drives taunts, terror and charm. Fortitude (Constitution) resists the
   // bodily ones, as magic defence (Wisdom) resists spells and the mind-affecting ones.
   const patk = 2 + statMod * 1.5 + bab * 0.8;
-  const pres = 2 + mod(A.cha) * 1.5 + L * 0.4;
+  // a bard's levels train the voice: Presence is also what their songs work with
+  const pres = (2 + mod(A.cha) * 1.5 + L * 0.4 + (c.classes?.bard || 0) * 0.8 + sum('pres')) * (1 + P('presPct'));
   const fort = 1 + Math.max(0, mod(A.con)) + L * 0.5 + P('fort');
   const crit = 5 + (W.crit || 0) + Math.max(0, mod(A.dex)) * 0.5 + sum('crit') + P('crit');
   const critMult = (W.critMult || 1.5) + (race.critDmg || 0);
@@ -289,7 +293,7 @@ export function derived(c, ctx = {}) {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
-    dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'),
+    dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
     castFail, cast, passives: pstate,
   };
@@ -304,10 +308,10 @@ export function hitDamage(d) {
 export const SHEET_STATS = [
   ['maxHp', 'Max HP'], ['maxMp', 'Max MP'], ['maxSp', 'Max SP'], ['def', 'Defence'], ['mdef', 'Magic defence'], ['acc', 'Accuracy'], ['eva', 'Evasion'],
   ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'],
-  ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
+  ['pres', 'Presence'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
   ['drain', 'Life drain', '%', 100], ['castFail', 'Spell failure in armour', '%', 100],
 ];
-const PCT_SHOWN = { matkPct: ['matk', 'Spell power'], natkPct: ['natk', 'Nature power'], healPct: ['heal', 'Healing power'], mpPct: ['maxMp', 'Max MP'], hpPct: ['maxHp', 'Max HP'], atkPct: ['hit', 'Damage per hit'] };
+const PCT_SHOWN = { presPct: ['pres', 'Presence'], matkPct: ['matk', 'Spell power'], natkPct: ['natk', 'Nature power'], healPct: ['heal', 'Healing power'], mpPct: ['maxMp', 'Max MP'], hpPct: ['maxHp', 'Max HP'], atkPct: ['hit', 'Damage per hit'] };
 const sheetVal = (d, k) => (k === 'hit' ? hitDamage(d)[1] : Math.round((d[k] || 0) * 100) / 100);
 // For each passive: whether it is on, why not, and exactly how much it changes each stat right now
 // (worked out by recomputing the character without it, so conditional and scaling passives are exact).
@@ -541,6 +545,7 @@ export function unequip(c, inv, slot) {
 // (two daggers can differ in critical chance; a greatsword trades accuracy for damage). derived() is the
 // reader: a field that is not listed here does nothing.
 const WC_TEXT = { cloth: 'Cloth', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
+const STATUS_SHOWN = { poison: 'Poison', burn: 'Burning', bleed: 'Bleeding', slow: 'Slow', stun: 'Stun', root: 'Rooted', fear: 'Fear', charm: 'Charm', sleep: 'Sleep', blind: 'Blind' };
 const TRAINING = { simple: 'Simple', martial: 'Martial', monk: 'Monk', gun: 'Gun (Gunner)' };
 const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0');
 export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v === 1 ? 'normal' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% (weak)`);
@@ -571,11 +576,28 @@ export function itemStats(it) {
   if (it.wc) row('Armour', WC_TEXT[it.wc] || it.wc);
   if (it.matk) row('Spell power', signed(it.matk), it.matk);
   if (it.heal) row('Healing power', signed(it.heal), it.heal);
+  if (it.pres) row('Presence', signed(it.pres), it.pres);
   if (it.mp) row('Max MP', signed(it.mp), it.mp);
   if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`, it.hpPct);
   for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);
   for (const [k, v] of Object.entries(it.resist || {})) row(k === 'mental' ? 'Mind magic' : `${k[0].toUpperCase() + k.slice(1)} damage`, k === 'mental' && v === 0 ? 'immune (charm, fear, sleep)' : resistText(v), 1 - v, true);
   if (it.disguise) row('Disguise', `${Math.round(it.disguise * 100)}%`, it.disguise);
+  if (it.extra) row('Added damage', `+${it.extra[1]} ${it.extra[0]} per hit`, it.extra[1]);
+  if (it.onHit) row('On hit', `${Math.round(it.onHit[1] * 100)}% chance: ${STATUS_SHOWN[it.onHit[0]] || it.onHit[0]} (${it.onHit[2]} turn${it.onHit[2] > 1 ? 's' : ''})`, it.onHit[1], true);
+  const M = it.mods || {};
+  if (M.regen) row('Regeneration', `${Math.round(M.regen * 100)}% HP per turn`, M.regen);
+  if (M.drain) row('Life drain', `${Math.round(M.drain * 100)}% of weapon damage`, M.drain);
+  if (M.counter) row('Counter chance', `+${Math.round(M.counter * 100)}%`, M.counter);
+  if (M.atkPct) row('Damage', `${M.atkPct > 0 ? '+' : '−'}${Math.round(Math.abs(M.atkPct) * 100)}%`, M.atkPct);
+  if (M.move) row('Move', signed(M.move), M.move);
+  if (M.range) row('Range (bows, guns)', signed(M.range), M.range);
+  if (M.mpPct) row('Max MP', `+${Math.round(M.mpPct * 100)}%`, M.mpPct);
+  if (M.immune) row('Immune to', M.immune.map((x) => STATUS_SHOWN[x] || x).join(', '), undefined, true);
+  for (const [k, v] of Object.entries(M.bane || {})) row(`Damage vs ${k}`, `+${Math.round(v * 100)}%`, v);
+  for (const [k, v] of Object.entries(M.dmgType || {})) row(`${k[0].toUpperCase() + k.slice(1)} damage dealt`, `+${Math.round(v * 100)}%`, v);
+  if (M.undying) row('Deathward', 'once a battle, a killing blow leaves you at 1 HP', 1, true);
+  if (M.endless) row('Endless stamina', 'SP refills at the start of every turn', 1, true);
+  for (const t of M.traits || []) row('Battle trait', TRAITS[t]?.name || t, undefined, true);
   const U = it.use;
   if (U) { // consumables: what using one actually does
     if (U.dmg) {
@@ -597,6 +619,7 @@ export function itemStats(it) {
     row('Usable', [U.battle && 'in battle', U.field && 'outside battle'].filter(Boolean).join(' and ') || '—');
   }
   if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);
+  if (it.tier) row('Tier', TIER_NAMES[it.tier] + (it.temper ? ` (tempered +${it.temper})` : ''));
   return out;
 }
 // An item's stats against the one worn in the slot it would go to, row by row: cmp 1 if this item is better

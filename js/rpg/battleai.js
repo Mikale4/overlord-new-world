@@ -41,6 +41,8 @@ export const BattleAI = {
   role(u) {
     const r = ROLES[u.style] || ROLES.balanced;
     if (u.s.ranged && !r.ranged) return ROLES.skirmish;
+    // a caster, healer or singer whose MP has run dry, with no bow or gun, has only its blade left: it closes in
+    if (r.ranged && !u.s.ranged && u.kind === 'char' && !(u.abilities || []).some((id) => { const ab = ABILITIES[id]; return id !== 'attack' && ab && ab.kind !== 'passive' && ((ab.mp || 0) <= u.mp) && ((ab.sp || 0) <= u.sp) && ((ab.mp || 0) > 0 || ab.range > 1); })) return ROLES.balanced;
     return r;
   },
   // Party characters plan with full care; most monsters with a little less (they are not all tacticians).
@@ -262,6 +264,10 @@ export const BattleAI = {
           const t = this.unitAt(x, z);
           if (!t) continue;
           const dark = t.tags.includes('undead') || t.tags.includes('demon'), mend = Math.min(t.maxHp - t.hp, 3 + t.maxHp * 0.06) * 1.6;
+          if (ab.ground[0] === 'spirit') { // a spirit circle: cleanses friends and gives them back MP
+            if (!this.hostile(u, t)) s += t.statuses.filter((st) => ['poison', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'].includes(st.id)).reduce((a, st) => a + 4 + (st.value || 3) * st.turns, 0) + (t.maxMp ? Math.min(t.maxMp - t.mp, 3 + t.maxMp * 0.05) * 0.8 : 0);
+            continue;
+          }
           if (ab.ground[0] === 'unholy') { // defiled ground: mends the dark on your side, withers living foes
             if (dark && !this.hostile(u, t)) s += mend;
             else if (!dark && this.hostile(u, t) && !t.tags.includes('construct')) s += 6 + u.lvl * 0.7;
@@ -320,7 +326,8 @@ export const BattleAI = {
   // shots aimed at a cell: only height, for physical shots, and whether the unit moved matter), and
   // skipping cells with nobody in the blast.
   planValue(u, id, ab, n, tx, tz, C, start, tag = '') {
-    const free = ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee';
+    // (a summon goes on an empty cell, so it is valued where it lands, not by who stands there)
+    const free = ab.target === 'cell' && !ab.line && !ab.allies && !ab.charge && !ab.teleportBehind && ab.kind !== 'melee' && ab.kind !== 'summon';
     if (!free) return this.actionValue(u, id, ab, n, tx, tz, C);
     const r = ab.aoe || 0;
     if (!C.units.some((v) => cheb(v.x, v.z, tx, tz) <= r)) return 0;

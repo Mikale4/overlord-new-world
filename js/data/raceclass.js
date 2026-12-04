@@ -14,10 +14,10 @@
 export const FAMILY = {
   fighter: 'martial', warrior: 'martial', knight: 'martial', dark_knight: 'martial', berserker: 'martial', swordmaster: 'martial', sword_saint: 'martial', samurai: 'martial',
   ranger: 'hunter', gunner: 'hunter',
-  thief: 'shadow', assassin: 'shadow', ninja: 'shadow',
+  thief: 'shadow', assassin: 'shadow', ninja: 'shadow', bard: 'shadow',
   cleric: 'divine', priest: 'divine', paladin: 'divine',
   mage: 'arcane', alchemist: 'arcane', necromancer: 'arcane', summoner: 'arcane', spellblade: 'arcane', archmage: 'arcane', eclipse: 'arcane',
-  druid: 'nature', beast_tamer: 'nature',
+  druid: 'nature', beast_tamer: 'nature', shaman: 'nature',
   monk: 'monk',
 };
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };

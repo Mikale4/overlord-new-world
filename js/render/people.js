@@ -481,6 +481,52 @@ import { VX } from './vox.js';
       for (let r = 5; r < HR - 1; r++) for (let x = -1; x <= 1; x++) hd.set(x, B + r, Z0 - 1, hairCol(x, B + r, Z0 - 1));
     } else if (style === 'shaved') {                                     // shaved to the scalp: only a shadow of hair
       hd.paint((x, y, z) => inSkull(x, y, z) && (y - B >= HR - 2 || z <= Z0 + 1 && y - B >= 5 || Math.abs(x) === W && z <= 0 && y - B >= 7), mix(skin2, hairC, 0.32));
+    } else if (style === 'elfbraids') {                                  // long and loose, a thin braid from each temple (below)
+      shell(0.2, HR - 3, 2, 0);
+      bangs(FEM_BANGS);
+    } else if (style === 'crownbraid') {                                 // gathered up, and a braid wound round the head like a crown
+      shell(-0.2, HR - 3, HR - 4, 3, (x, y, z) => ((x + z + 40) % 4 === 0 ? hairD : hairC));      // combed smooth beneath it
+      bangs(x => [0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0][x + 6] || 0);
+      const ry = B + HR - 4;
+      for (let i = 0; i < 96; i++) {                                     // the plait: two strands crossing, standing out of the hair
+        const a = i / 96 * TAU, back = Math.cos(a) < 0 ? 1 : 0, x = Math.round(Math.sin(a) * (W + 2.2)), z = Math.round(hcz + Math.cos(a) * (hrz + 1));
+        for (const dy of [0, 1]) hd.set(x, ry + dy + back, z, (((i >> 1) + dy) & 1) ? hairL : shade(hairC, 0.62));
+      }
+    } else if (style === 'twinbraids') {                                 // two thick braids from behind the ears over the shoulders (below)
+      shell(-0.1, HR - 3, HR - 5, 3);
+      bangs(x => [1, 2, 1, 1, 2, 1, 0, 1, 2, 1, 1, 2, 1][x + 6] || 0);
+    } else if (style === 'scalplock') {                                  // shaved but for one long lock at the crown, falling behind (below)
+      hd.paint((x, y, z) => inSkull(x, y, z) && (y - B >= HR - 2 || z <= Z0 + 1 && y - B >= 5 || Math.abs(x) === W && z <= 0 && y - B >= 7), mix(skin2, hairC, 0.22));
+      const tz = Math.round(hcz - 1.5);
+      hd.ell(0, B + HR + 0.6, tz, 2.2, 1.3, 2.4, hairCol);
+      hd.box(-1, B + HR + 1, tz - 3, 1, B + HR + 2, tz - 1, hairCol);
+    } else if (style === 'wisps') {                                      // a bare scalp and a few long thin strands
+      for (const [x, z, dx, dz, len] of [[-4, -3, -2, -2, 6], [-2, -4, -1, -3, 8], [1, -4, 1, -3, 7], [4, -2, 2, -2, 6], [-5, 0, -2, 0, 5], [5, 1, 2, 0, 4], [0, -2, 0, -3, 5], [3, -4, 1, -2, 8]]) {
+        let y0 = B + HR + 1; while (y0 > B && !inSkull(x, y0 - 1, z)) y0--;
+        hd.line(x, y0, z, x + dx, y0 - len, z + dz, hairCol, 0.4);
+        hd.set(x + dx, y0 - len, z + dz, hairD);
+      }
+    } else if (style === 'mane') {                                       // a wild mane: thick over the crown, tufted at the sides, down the nape (below)
+      shell(0.6, HR - 3, HR - 8, 2);
+      for (let i = 0; i < 22; i++) {
+        const a = Math.PI * 0.45 + H(i, 9, 4) * Math.PI * 1.1, r = HR - 2 - H(i, 2, 7) * 7, x = Math.sin(a) * (W + 1.2), z = hcz + Math.cos(a) * (hrz - 0.4);
+        hd.ell(x, B + r, z, 1.8, 1.5, 1.8, hairCol);
+        hd.line(x, B + r, z, x * 1.25, B + r - 2, z * 1.15 - 0.5, hairCol, 0.5);
+      }
+      for (const [x, z] of [[-3, 1], [2, 2], [0, -2], [-4, -3], [4, -2]]) hd.ell(x, B + HR + 1.1, z, 2, 1.5, 2, hairCol);
+      bangs(x => [2, 3, 2, 4, 1, 2, 3, 2, 1, 4, 2, 3, 2][x + 6] || 0);
+    } else if (style === 'ringlets') {                                   // long hair falling in corkscrew ringlets (below)
+      shell(0.2, HR - 3, HR - 5, 2);
+      bangs(FEM_BANGS);
+      for (const s of [1, -1]) for (let y = B + HR - 5; y >= B - 2; y--) {   // one by each cheek
+        const a = y * 1.4, x = s * (W + 1.5) + Math.round(Math.cos(a)), z = 2 + Math.round(Math.sin(a));
+        hd.set(x, y, z, hairCol(x, y, z)); hd.set(x, y, z - 1, (y & 1) ? hairD : hairC);
+      }
+    } else if (style === 'swept') {                                      // combed straight back from the brow, close to the head
+      shell(0, HR - 2, HR - 6, 3);
+      hd.paint((x, y, z) => !inSkull(x, y, z) && y >= B + HR - 3 && (x + 40) % 3 === 0, hairD);           // the lines of the comb
+      hd.ell(0, B + 5, Z0 - 1.2, W - 1.5, 2.2, 1.3, hairCol);                                              // a little fullness at the nape
+      for (const s of [1, -1]) hd.set(s * 1, B + HR - 1, FZ + 1, hairD);                                    // the peak at the brow
     } else if (style === 'maron') {                                      // Trap Trick's own hair, brushed and tied for school: see cast.js
       for (const sd of [1, -1]) for (let r = 2; r <= HR - 2; r++) for (let z = r < 4 ? 3 : 2; z <= 4; z++) hd.set(sd * (W + 1), B + r, z, r <= 2 ? hairD : hairCol(sd * (W + 1), B + r, z));
     } else if (style === 'bald') {                                       // a horseshoe of hair round the back and sides
@@ -493,28 +539,38 @@ import { VX } from './vox.js';
       hd.set(2, B + HR - 1, 1, tint(skin, 0.4)); hd.set(3, B + HR - 1, 0, tint(skin, 0.3)); hd.set(2, B + HR - 1, 0, tint(skin, 0.25));
     }
     // hair that falls below the head lies on the back (on the torso, so the head turns without it)
-    // (from the back of the head, z0, it curves in over six rows to lie on the back)
-    const headBack = Math.round(hcz - hrz) + 1;
+    // (from the back of the head, z0, it curves in over six rows to lie on the back). A head that is off its shoulders
+    // (a dullahan's, carried or floating: L.loose) has nothing to lie on, so its hair hangs straight down from it, shorter
+    const headBack = Math.round(hcz - hrz) + 1, loose = !!L.loose;
     const fallZ = y => {
+      if (loose) return headBack;
       const onBack = (backOf(tor, 0, Math.min(y, topRow)) || -3) - 1, t = Math.min(1, Math.max(0, (B + 1 - y) / 6));
       return Math.round(headBack + (Math.max(onBack, headBack) - headBack) * t);
     };
-    if (style === 'long') {
-      const bot = Math.round(Sh - (kind === 'kid' ? 8 : 12));
+    const fallG = y => (loose || y >= B ? hd : tor);
+    const fallBot = n => (loose ? Math.max(Math.round(Sh - n), B - 9) : Math.round(Sh - n));
+    if (style === 'long' || style === 'elfbraids' || style === 'mane' || style === 'ringlets') {
+      const mane = style === 'mane', bot = fallBot(kind === 'kid' ? 8 : mane ? 4 : style === 'ringlets' ? 10 : 12);
       for (let y = B + 1; y >= bot; y--) {
-        const hw = Math.round(W - 0.5 - (B - y) * 0.05), z0 = fallZ(y);
+        const hw = Math.round((mane ? W + 1 : W - 0.5) - (B - y) * 0.05), z0 = fallZ(y), g = fallG(y);
         for (let x = -hw; x <= hw; x++) {
-          const tipLen = Math.floor(H(x, 7, 3) * 4);
+          const tipLen = Math.floor(H(x, 7, 3) * (mane ? 5 : 4));
           if (y < bot + tipLen) continue;
+          if (style === 'ringlets' && y < B - 3) {                       // the ends twist into ringlets
+            if ((x + 40) % 3 !== 1) continue;
+            const a = y * 1.4 + x, ox = Math.round(Math.cos(a) * 0.9), oz = Math.round(Math.sin(a) * 0.9);
+            g.set(x + ox, y, z0 - 1 + oz, (y & 1) ? hairD : hairCol(x, y, z0)); g.set(x, y, z0 - 1, hairC);
+            continue;
+          }
           const c = y <= bot + tipLen ? hairD : hairCol(x, y, z0);
-          tor.set(x, y, z0, c); tor.set(x, y, z0 - 1, hairCol(x, y, z0 - 1));
+          g.set(x, y, z0, c); g.set(x, y, z0 - 1, hairCol(x, y, z0 - 1));
         }
       }
     }
     if (style === 'braid') {
-      const bot = Math.round(Sh - (kind === 'kid' ? 7 : 11)), ribbon = L.ribbon || 0xd84a5a;
+      const bot = fallBot(kind === 'kid' ? 7 : 11), ribbon = L.ribbon || 0xd84a5a;
       for (let y = B + 5; y >= bot; y--) {
-        const onHead = y >= B, g = onHead ? hd : tor, z = onHead ? headBack - 1 : fallZ(y) - 1, j = Math.floor((B + 5 - y) / 2), ox = (j & 1) ? 1 : -1;
+        const g = fallG(y), z = y >= B ? headBack - 1 : fallZ(y) - 1, j = Math.floor((B + 5 - y) / 2), ox = (j & 1) ? 1 : -1;
         if (y <= bot + 3) {
           if (y >= bot + 2) { for (let x = -1; x <= 1; x++) g.set(x, y, z, ribbon); g.set(-2, y, z, ribbon); g.set(2, y - 1, z, ribbon); }
           else g.set(0, y, z, y === bot ? hairD : hairC);
@@ -524,13 +580,26 @@ import { VX } from './vox.js';
         g.set(-ox, y, z, hairD); g.set(ox, y, z - 1, hairCol(ox, y, z - 1));
       }
     }
-    if (style === 'ponytail') {                                           // gathered behind the crown, falling between the shoulders
-      const bot = Math.round(Sh - (kind === 'kid' ? 5 : 8)), tie = B + HR - 4, tieC = L.ribbon || 0x3a2a2a;
+    if (style === 'ponytail' || style === 'scalplock') {                  // gathered behind the crown (or a lock from it), falling between the shoulders
+      const lock = style === 'scalplock', bot = fallBot(kind === 'kid' ? 5 : lock ? 10 : 8), tie = B + HR - (lock ? 2 : 4), tieC = L.ribbon || 0x3a2a2a;
       for (let y = tie; y >= bot; y--) {
-        const onHead = y >= B, g = onHead ? hd : tor, z = onHead ? headBack - 1 : fallZ(y) - 1, k = (tie - y) / Math.max(1, tie - bot), hw = k < 0.12 || k > 0.86 ? 1 : 2;
+        const g = fallG(y), z = y >= B ? headBack - 1 : fallZ(y) - 1, k = (tie - y) / Math.max(1, tie - bot), hw = lock ? (k > 0.85 ? 0 : 1) : k < 0.12 || k > 0.86 ? 1 : 2;
         for (let x = -hw; x <= hw; x++) for (let dz = 0; dz <= (hw > 1 ? 1 : 0); dz++) g.set(x, y, z - dz, y <= bot + 1 ? hairD : hairCol(x, y, z - dz));
       }
       for (let x = -1; x <= 1; x++) hd.set(x, tie + 1, headBack - 2, tieC);
+    }
+    // braids that hang in front: a thin one from each temple (elven), or two thick ones from behind the ears, tied at the ends
+    if (style === 'elfbraids' || style === 'twinbraids') {
+      const thick = style === 'twinbraids', tieC = L.ribbon || (thick ? 0xc8a24a : 0x3a6a3a), top = thick ? B + 5 : B + HR - 4;
+      const bot = loose ? B - 7 : Math.round(Sh - (kind === 'kid' ? 4 : thick ? 10 : 8));
+      for (const s of [1, -1]) for (let y = top; y >= bot; y--) {
+        const onHead = loose || y > topRow + 1, g = onHead ? hd : tor;
+        const x = onHead ? s * (W + (thick ? 1 : 2)) : s * 4;
+        const z = onHead ? (thick ? 1 : 3) : (frontOf(tor, x, y) ?? 3) + 1, j = ((top - y) >> 1) & 1, tie = y === bot + 1;
+        // a plait: the strands cross from side to side every two rows, light over dark
+        for (let dx = -1; dx <= (thick ? 1 : 0); dx++) g.set(x + dx, y, z, tie ? tieC : y === bot ? hairD : (dx === (j ? (thick ? 1 : 0) : -1)) ? shade(hairC, 0.62) : (thick ? hairCol(x + dx, y, z) : hairL));
+        if (thick && !tie && y > bot) g.set(x, y, z + 1, j ? hairL : hairC);
+      }
     }
     // facial hair that is not a full beard: stubble shading the jaw, a moustache, a moustache and a pointed goatee
     if (L.beard === 'stubble') {
@@ -545,18 +614,33 @@ import { VX } from './vox.js';
         for (let r = -1; r >= -3; r--) for (let x = -1; x <= 1; x++) if (Math.abs(x) <= (r < -2 ? 0 : 1)) for (let z = FZ - 1; z <= FZ; z++) hd.set(x, B + r, z, r === -3 ? hairD : hairCol(x, B + r, z));
       }
     } else if (L.beard) {
-      // a beard: hugging the jaw, a moustache over the mouth; a long one hangs to a point
-      const long = L.beard === 'long', bot = long ? -6 : -1;
+      // a beard: hugging the jaw, a moustache over the mouth; a long one hangs to a point. A dwarf's may be forked into two
+      // points, worn as a great beard spread over the chest, or a full beard with one thick plait from the chin, ringed in metal
+      const bk = L.beard, long = bk === 'long' || bk === 'forked' || bk === 'great', bot = bk === 'great' ? -10 : bk === 'forked' ? -8 : long ? -6 : -1;
       for (let r = bot; r <= 4; r++) {
         const y = B + r, k = skRow(Math.max(0, r));
         for (let x = -W - 1; x <= W + 1; x++) for (let z = 0; z <= FZ + 1; z++) {
           if (inSkull(x, y, z)) continue;
           let ok = false;
-          if (r < 0) { const w = long ? Math.max(0, 3 + r * 0.45) : 3; ok = Math.abs(x) <= w && z >= 1 && z <= FZ - (long ? Math.round(-r * 0.3) : 0); }
+          if (r < 0) {
+            if (bk === 'forked' && r < -2) { const w = Math.max(0, 1.6 + (r + 3) * 0.18); ok = Math.abs(Math.abs(x) - 2) <= w && z >= 2 && z <= FZ - 1; }
+            else if (bk === 'great') { const w = Math.max(0.5, 4.4 + r * 0.22); ok = Math.abs(x) <= w && z >= 1 && z <= FZ + (r < -3 ? 1 : 0) - Math.round(-r * 0.12); }
+            else { const w = long ? Math.max(0, 3 + r * 0.45) : 3; ok = Math.abs(x) <= w && z >= 1 && z <= FZ - (long ? Math.round(-r * 0.3) : 0); }
+          }
           else if (z === FZ + 1) ok = r <= 3 && Math.abs(x) <= (r <= 1 ? k[0] : 4) && !(r === 2 && Math.abs(x) <= 1);
           else ok = Math.abs(x) === k[0] + 1 && z >= Math.max(1, k[1]);
-          if (ok) hd.set(x, y, z, r === bot && long ? hairD : hairCol(x, y, z));
+          if (ok) hd.set(x, y, z, r === bot && long ? hairD : bk === 'great' && (x + 40) % 3 === 0 && r < 0 ? hairD : hairCol(x, y, z));
         }
+      }
+      if (bk === 'braided') {                                             // the plait, and its rings
+        const ring = L.beardRing || 0xc8a24a;
+        for (let r = -2; r >= -9; r--) {
+          const j = ((-r) >> 1) & 1, rg = r === -5 || r === -8;
+          for (let x = -1; x <= 1; x++) hd.set(x, B + r, 4, rg ? ring : x === (j ? 1 : -1) ? shade(hairC, 0.62) : hairCol(x, B + r, 4));
+          hd.set(0, B + r, 5, rg ? ring : j ? hairL : hairC);
+          if (rg) for (const x of [-1, 1]) hd.set(x, B + r, 5, shade(ring, 0.8));
+        }
+        hd.set(0, B - 10, 4, hairD);
       }
       if (!story) for (const x of [-1, 0, 1]) put(x, 2, 0x5a3030);
     }
@@ -623,8 +707,16 @@ import { VX } from './vox.js';
     }
     if (L.ears === 'fox') for (const sd of [1, -1]) for (let k = 0; k < 7; k++) { const hw = k < 2 ? 2 : k < 5 ? 1.4 : 0.6; for (let x = -2; x <= 2; x++) if (Math.abs(x) <= hw) for (let z = -1; z <= 0; z++) hd.set(sd * (5 - k * 0.12) + x, T0 + k, z + 1, z === 0 && Math.abs(x) < hw - 0.4 && k < 5 ? 0xf0d0c0 : k > 4 ? hairD : hairC); }
     if (L.ears === 'long') for (const sd of [1, -1]) { hd.line(sd * (W + 1), B + 5, 0, sd * (W + 6), B + 8, -3, skin, 0.5); hd.set(sd * (W + 7), B + 9, -3, skin2); }
+    if (L.ears === 'swept') for (const sd of [1, -1]) { hd.line(sd * (W + 1), B + 5, 0, sd * (W + 3), B + 8, -6, skin, 0.5); hd.line(sd * (W + 1), B + 6, -1, sd * (W + 2), B + 9, -7, skin2, 0.4); hd.set(sd * (W + 3), B + 9, -8, skin2); }   // laid back along the head
+    if (L.ears === 'low') for (const sd of [1, -1]) { hd.line(sd * (W + 1), B + 6, 0, sd * (W + 6), B + 4, -2, skin, 0.5); hd.set(sd * (W + 7), B + 3, -2, skin2); }   // drooping
+    if (L.ears === 'fold') for (const sd of [1, -1]) for (let k = 0; k < 6; k++) { const hw = k < 2 ? 2 : k < 4 ? 1.4 : 0.6, fwd = k >= 3 ? k - 2 : 0; for (let x = -2; x <= 2; x++) if (Math.abs(x) <= hw) hd.set(sd * 5 + x, T0 + Math.min(k, 3), 1 + fwd, k >= 4 ? hairD : hairC); }   // a wolf's ears, the tips folded over
     if (L.ears === 'half') for (const sd of [1, -1]) { hd.line(sd * (W + 1), B + 5, 0, sd * (W + 3), B + 7, -1, skin, 0.5); hd.set(sd * (W + 3), B + 8, -2, skin2); }   // a half-elf's: pointed, but short
-    if (L.horns) for (const sd of [1, -1]) for (let t = 0; t <= 1; t += 0.05) hd.ell(sd * (4.5 + Math.sin(t * 2.6) * 4.5), B + HR - 2 + t * 4 - t * t * 2, 2 - t * 9 + t * t * 5, 1.5 - t, 1.5 - t, 1.5 - t, Math.floor(t * 10) & 1 ? 0x8a7a68 : 0xa09080);
+    // a demon's horns: curled back (the usual), a ram's spiralling round the ears, straight up, or small nubs
+    const hornC = (t) => (Math.floor(t * 10) & 1 ? 0x8a7a68 : 0xa09080);
+    if (L.horns === 'ram') for (const sd of [1, -1]) for (let t = 0; t <= 1; t += 0.025) { const a = t * TAU * 0.95, rr = 4.2 - t * 2.2; hd.ell(sd * (W + 0.5 + t * 2.2), B + HR - 4 + Math.cos(a) * rr, -1 - Math.sin(a) * rr, 1.7 - t * 0.9, 1.7 - t * 0.9, 1.7 - t * 0.9, hornC(t)); }
+    else if (L.horns === 'straight') for (const sd of [1, -1]) for (let t = 0; t <= 1; t += 0.05) hd.ell(sd * (4 + t * 1.5), B + HR - 1 + t * 9, 1 - t * 2, 1.4 - t * 1.1, 1, 1.4 - t * 1.1, hornC(t));
+    else if (L.horns === 'small') for (const sd of [1, -1]) { hd.ell(sd * 3.5, B + HR + 0.5, 2, 1.2, 1.6, 1.2, 0xa09080); hd.set(sd * 3.5, B + HR + 2, 2, 0x8a7a68); }
+    else if (L.horns) for (const sd of [1, -1]) for (let t = 0; t <= 1; t += 0.05) hd.ell(sd * (4.5 + Math.sin(t * 2.6) * 4.5), B + HR - 2 + t * 4 - t * t * 2, 2 - t * 9 + t * t * 5, 1.5 - t, 1.5 - t, 1.5 - t, Math.floor(t * 10) & 1 ? 0x8a7a68 : 0xa09080);
     if (L.flower) {                                                       // a flower tucked behind the ear
       const fx = W + 2, fy = B + HR - 3;
       hd.set(fx, fy, 3, 0xffd04a);

@@ -227,6 +227,8 @@ const APPRENTICE_TYPES = {
   samurai: ['fighter', 'guard', 'courier'],
   gunner: ['fighter', 'hunter', 'scout', 'guard'],
   alchemist: ['fighter', 'alchemist', 'healer', 'researcher', 'merchant'],
+  bard: ['spy', 'merchant', 'cook', 'courier', 'scout'],
+  shaman: ['healer', 'hunter', 'researcher', 'fighter', 'farmer'],
 };
 function bestBase(S, min) {
   let best = null, bl = min - 1;

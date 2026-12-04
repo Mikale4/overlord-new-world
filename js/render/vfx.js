@@ -3,8 +3,9 @@
 // Everything advances with the battle view's own clock, so impact freezes and slow motion slow it too.
 import { THREE } from './renderer.js';
 
+const GROUND_COL = { fire: 0xff6a1a, holy: 0xffe8a0, unholy: 0x7a2ad0, spirit: 0x5ad8c8 };
 export const ELEM = {
-  fire: 0xff7a2a, holy: 0xfff0a0, negative: 0x9a4aff, arcane: 0x7ab0ff, lightning: 0xd8ecff, acid: 0x9aff3a, cold: 0xa8f0ff,
+  sonic: 0xff9ad8, spirit: 0x8af0e0, fire: 0xff7a2a, holy: 0xfff0a0, negative: 0x9a4aff, arcane: 0x7ab0ff, lightning: 0xd8ecff, acid: 0x9aff3a, cold: 0xa8f0ff,
   pierce: 0xe8e0d0, slash: 0xf4f4ff, blunt: 0xffe0b0, poison: 0x7ae05a, bleed: 0xd02020, true: 0xffffff, nature: 0x8ad050, weapon: 0xf4f4ff,
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -229,8 +230,8 @@ export class VFX {
         this.scene.add(grp);
         g.obj = grp; g.grow = 0;
         g.dispose = () => { geo.dispose(); for (const m of mats) m.dispose(); };
-      } else if (c.type === 'fire' || c.type === 'holy') {
-        const mat = new THREE.MeshBasicMaterial({ map: glowTex, color: c.type === 'fire' ? 0xff6a1a : 0xffe8a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.6 });
+      } else if (c.type === 'fire' || c.type === 'holy' || c.type === 'unholy' || c.type === 'spirit') {
+        const mat = new THREE.MeshBasicMaterial({ map: glowTex, color: GROUND_COL[c.type], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.6 });
         const geo = new THREE.PlaneGeometry(1.15, 1.15);
         const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.copy(pos); m.position.y += 0.07;
         this.scene.add(m);
@@ -259,9 +260,10 @@ export class VFX {
           g.acc -= 0.05;
           this.p({ x: P.x + rnd(-0.42, 0.42), y: P.y + 0.1, z: P.z + rnd(-0.42, 0.42), vy: rnd(0.8, 2.2), vx: rnd(-0.2, 0.2), vz: rnd(-0.2, 0.2), g: -0.6, drag: 1, life: rnd(0.35, 0.8), size: rnd(0.08, 0.2), size1: 0.01, col: pick([0xff8a2a, 0xffb040, 0xff5a1a, 0xffd070]) });
         }
-      } else if (g.type === 'holy') {
+      } else if (g.type === 'holy' || g.type === 'unholy' || g.type === 'spirit') {
         g.mat.opacity = 0.32 + Math.sin(time * 3 + P.x) * 0.08;
-        while (g.acc > 0.16) { g.acc -= 0.16; this.p({ x: P.x + rnd(-0.4, 0.4), y: P.y + 0.1, z: P.z + rnd(-0.4, 0.4), vy: rnd(0.4, 0.9), g: 0, drag: 0.2, life: rnd(0.9, 1.5), size: 0.06, size1: 0.01, col: 0xfff0b0 }); }
+        const mote = g.type === 'holy' ? 0xfff0b0 : g.type === 'unholy' ? 0xa86aff : 0xb0fff0;
+        while (g.acc > 0.16) { g.acc -= 0.16; this.p({ x: P.x + rnd(-0.4, 0.4), y: P.y + 0.1, z: P.z + rnd(-0.4, 0.4), vy: rnd(0.4, 0.9) * (g.type === 'unholy' ? 0.5 : 1), g: 0, drag: 0.2, life: rnd(0.9, 1.5), size: 0.06, size1: 0.01, col: mote }); }
       } else if (g.type === 'brambles') {
         if (g.grow < 1) { g.grow = Math.min(1, g.grow + dt * 4); g.obj.scale.setScalar(easeOut(g.grow)); }
       } else if (g.type === 'smoke') {
@@ -270,6 +272,10 @@ export class VFX {
     }
   }
 
+  // A bard's song: glowing notes that bob up from the singer in a few waves.
+  notes(pos, col, n = 10) {
+    for (let i = 0; i < n; i++) this.p({ x: pos.x + rnd(-0.35, 0.35), y: pos.y + rnd(1.2, 1.7), z: pos.z + rnd(-0.35, 0.35), vx: rnd(-0.4, 0.4), vy: rnd(0.5, 1.1), vz: rnd(-0.4, 0.4), g: 0, drag: 0.6, life: rnd(0.9, 1.5), size: rnd(0.07, 0.11), size1: 0.02, col: pick([col, 0xffffff, 0xffe0a0]) });
+  }
   // --------------------------------------------------------------- named composites
   hit(pos, dtype, o = {}) {
     const col = ELEM[dtype] || 0xffffff;

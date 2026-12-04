@@ -12,6 +12,18 @@ export const PERSONA = {
   cautious: { name: 'Cautious', desc: '+3 Defence and +4 Evasion, but 5% less damage.' },
   diligent: { name: 'Diligent', desc: '25% more from any job they do for you, from a day in the training yard, and from guild contracts.' },
   studious: { name: 'Studious', desc: 'Gains 20% more experience from everything.' },
+  hotheaded: { name: 'Hot-headed', desc: 'Fights with the Fury battle trait (every blow given or taken builds up to +40% damage), but −2 Defence.' },
+  vengeful: { name: 'Vengeful', desc: 'When anyone on their side falls in battle, they deal 25% more damage for 3 turns.' },
+  protective: { name: 'Protective', desc: 'Guards the people beside them: the Zone of Control battle trait (a free strike at any foe that walks away from them) and +1 Defence.' },
+  greedy: { name: 'Greedy', desc: 'Picks every corpse clean: while they are in your party, battles you win pay 15% more coin.' },
+  glutton: { name: 'Glutton', desc: 'Food heals them 50% more, in battle or out of it. +5% maximum HP.' },
+  nightowl: { name: 'Night owl', desc: 'Wide awake after dark: +10 Accuracy and +10 Evasion in battles fought at night, but −5 Accuracy by day.' },
+  stoic: { name: 'Stoic', desc: 'Nothing moves them: cannot be charmed or put to sleep. +2 Magic Defence.' },
+  thrifty: { name: 'Thrifty', desc: 'Haggles for you: while they are in your party, shops sell to you 5% cheaper and buy from you 5% dearer.' },
+  charming: { name: 'Charming', desc: 'Puts people at ease: while they are in your party, everyone you meet warms to you 25% faster (any rise in affection is a quarter larger).' },
+  lazy: { name: 'Lazy', desc: '25% less from any job they do for you, a day in the training yard and guild contracts. Well rested, though: they regain 3% of their HP each turn in battle.' },
+  jealous: { name: 'Jealous', desc: 'Loses 15 affection for you whenever you start courting or marry someone else. Burns hot in a fight: +8% damage.' },
+  cowardly: { name: 'Cowardly', desc: '+6 Evasion and +1 Move, but 10% less damage. Below 30% HP they may panic at the start of their turn (1 in 3: Afraid for a turn), and when the AI fights for them they run when hurt.' },
 };
 export const PERSONA_ORDER = Object.keys(PERSONA);
 export const MAX_TRAITS = 2;
@@ -19,8 +31,15 @@ export const MAX_TRAITS = 2;
 export const hasTrait = (c, t) => !!c?.traits?.includes(t);
 // Keep only real traits, at most two.
 export function cleanTraits(list) { return [...new Set((list || []).filter((t) => PERSONA[t]))].slice(0, MAX_TRAITS); }
-export const workMul = (c) => (hasTrait(c, 'diligent') ? 1.25 : 1);
+export const workMul = (c) => (hasTrait(c, 'diligent') ? 1.25 : 1) * (hasTrait(c, 'lazy') ? 0.75 : 1);
 export const xpMul = (c) => (hasTrait(c, 'studious') ? 1.2 : 1);
+// Traits that work through the party as a whole: whether anyone with you has it.
+export const partyHas = (chars, t) => (chars || []).some((c) => hasTrait(c, t));
+export const coinMul = (chars) => (partyHas(chars, 'greedy') ? 1.15 : 1);
+export const haggle = (chars) => (partyHas(chars, 'thrifty') ? 0.05 : 0);
+export const warmth = (chars) => (partyHas(chars, 'charming') ? 1.25 : 1);
+// Food heals a glutton half again as much.
+export const foodMul = (c) => (hasTrait(c, 'glutton') ? 1.5 : 1);
 
 // Whether a party member walks out over your karma, and why (null: they stay). The old rule for everyone else
 // still holds: a good-hearted companion (karma above 150) leaves someone whose karma falls below −300.

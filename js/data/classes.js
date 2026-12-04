@@ -42,6 +42,13 @@ export const CLASSES = {
   alchemist: { name: 'Alchemist', tier: 'base', max: 15, hp: 5, mp: 2, sp: 2, bab: 0.35, growth: { int: 0.55, dex: 0.2, wis: 0.15 }, armor: 'light', weapons: 'simple', caster: 'arcane', casterMult: 0.5,
     grants: { 1: ['acid_flask', 'alchemical_lore'], 2: ['healing_draught'], 3: ['fire_flask'], 5: ['noxious_flask'], 7: ['quicksilver_tonic'], 9: ['ability_boost'], 11: ['alkahest'] },
     desc: 'Lizzie and Nfirea Bareare\'s craft. Throws acid, fire and poison in flasks and heals with draughts (all from Intelligence), gets more out of every potion, and each Alchemist level counts as 3 levels of the Alchemy skill at an alchemy bench. Half a level of arcane casting per level.' },
+  // Not confirmed as job classes in the books: this game's own, filling the roles a party of the New World would hire.
+  bard: { name: 'Bard', tier: 'base', max: 15, hp: 6, mp: 3, sp: 1, bab: 0.4, growth: { cha: 0.55, dex: 0.25, int: 0.1 }, armor: 'light', weapons: 'simple',
+    grants: { 1: ['vicious_mockery', 'bardic_lore'], 2: ['ballad_of_valor'], 3: ['lullaby'], 5: ['song_of_rest'], 7: ['discordant_chord'], 9: ['evasion'], 10: ['enthrall'], 12: ['crescendo'] },
+    desc: 'A singer and storyteller of the inns and the road. Songs that lift your friends and lull, mock and charm your foes, all from Charisma (Presence). Songs cost MP. Every Bard level also adds to your Presence, which drives taunts, fear and charm for anyone.' },
+  shaman: { name: 'Shaman', tier: 'base', max: 15, hp: 6, mp: 4, sp: 1, bab: 0.35, growth: { wis: 0.55, con: 0.25, cha: 0.1 }, armor: 'light', weapons: 'simple', caster: 'nature', casterMult: 0.5,
+    grants: { 1: ['spirit_bolt', 'spirit_ward'], 2: ['hex'], 3: ['spirit_mend'], 4: ['call_ancestor'], 6: ['spirit_circle'], 9: ['ancestors_watch'], 11: ['spirit_storm'] },
+    desc: 'Speaks with the spirits of the land and of the dead, as the demi-human tribes\' wise ones do. Spirit bolts, hexes, healing that mends the living and the undead alike, circles that cleanse and restore MP, and an ancestor who fights beside you; all from Wisdom. Half a level of nature casting per level.' },
 
   // ---------------- Advanced jobs ----------------
   knight: { name: 'Knight', tier: 'advanced', max: 10, hp: 11, mp: 0, sp: 3, bab: 0.6, growth: { con: 0.5, str: 0.35, cha: 0.15 }, armor: 'heavy', weapons: 'martial',
@@ -177,7 +184,7 @@ export const CLASSES = {
   maze_warden: { name: 'Maze Warden', racial: true, max: 5, hp: 9, mp: 4, growth: { int: 0.4, wis: 0.3, con: 0.2 }, caster: 'arcane', casterMult: 0.5, req: [{ cls: 'minotaur', lvl: 3 }, { family: ['arcane', 'divine'], lvl: 2 }], grants: { 1: ['labyrinth_ward'], 3: ['magic_shield'] }, desc: 'A minotaur spellcaster who raises the walls of the labyrinth around its enemies.' },
 };
 
-export const BASE_CLASSES = ['fighter', 'warrior', 'ranger', 'thief', 'cleric', 'mage', 'monk', 'druid', 'samurai', 'gunner', 'alchemist'];
+export const BASE_CLASSES = ['fighter', 'warrior', 'ranger', 'thief', 'cleric', 'mage', 'monk', 'druid', 'samurai', 'gunner', 'alchemist', 'bard', 'shaman'];
 export const ARMOR_RANK = { none: 0, cloth: 1, light: 2, medium: 3, heavy: 4 };
 export const DEED_NAMES = {
   battles_won: 'Battles won', kills: 'Foes slain', kills_undead: 'Undead destroyed', kills_human: 'Humans and demi-humans slain', kills_beast: 'Beasts slain',

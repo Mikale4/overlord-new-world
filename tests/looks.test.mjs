@@ -2,8 +2,8 @@
 // for each value of each row and the voxels must differ, so no option can be a name with nothing behind it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFolk } from '../js/render/folk.js';
-import { RACE_LOOK, randomLook as modelLook, LOOK_EXTRAS } from '../js/render/models.js';
+import { buildFolk, raceHair } from '../js/render/folk.js';
+import { RACE_LOOK, randomLook as modelLook, LOOK_EXTRAS, humanoid } from '../js/render/models.js';
 import { RACE_ORDER } from '../js/data/races.js';
 import * as LK from '../js/data/looks.js';
 
@@ -79,4 +79,68 @@ test('what the designer shows as chosen matches the figure: a dwarf man is drawn
   assert.equal(plain, long); assert.notEqual(none, long);
   assert.equal(LK.lookValue({}, 'height', 'human', 'm'), 0);
   assert.equal(LK.lookValue({ height: 2 }, 'height', 'human', 'm'), 2);
+});
+
+test('appearances vary by race: each people has its own hair styles, colours, eyes, beards and features', () => {
+  const rows = (race, sex = 'm') => Object.fromEntries(LK.lookOptions(race, sex).map((r) => [r.key, r]));
+  const styles = (race, sex = 'm') => (rows(race, sex).hairStyle?.values || []).map((v) => v[1]);
+  // no two races offer the same designer (for either sex)
+  const sigs = new Map();
+  for (const race of RACE_ORDER) for (const sex of ['m', 'f']) {
+    const s = sex + JSON.stringify(LK.lookOptions(race, sex).map((r) => [r.key, r.label, r.values]));
+    assert.ok(!sigs.has(s), `${race} ${sex} offers the same choices as ${sigs.get(s)}`);
+    sigs.set(s, `${race} ${sex}`);
+  }
+  // hair: elves don't shave into a crest, goblins wear wisps, werewolves a mane; dwarves braid their beards; elves grow none
+  assert.ok(styles('elf').includes('Elven braids') && !styles('elf').includes('Crest') && !styles('elf').includes('Balding'));
+  assert.ok(styles('goblin').includes('Wisps') && !styles('goblin').includes('Ringlets'));
+  assert.ok(styles('werewolf').includes('Mane') && styles('vampire').includes('Ringlets') && styles('demon').includes('Swept back'));
+  assert.ok(!styles('human').includes('Elven braids') && !styles('human').includes('Mane'));
+  assert.ok(!rows('elf').beard && !rows('goblin').beard && !rows('angel').beard);
+  assert.deepEqual(rows('dwarf').beard.values.map((v) => v[0]).filter((b) => ['forked', 'braided', 'great'].includes(b)), ['forked', 'braided', 'great']);
+  assert.ok(!rows('human').beard.values.some((v) => v[0] === 'great'));
+  // colours: no blond goblins, no green-haired humans; red eyes for vampires, not for people
+  assert.ok(!LK.hairsFor('goblin').includes(0xc8a050) && !LK.hairsFor('human').includes(0x9ab87a) && LK.hairsFor('elf').includes(0x9ab87a));
+  assert.ok(LK.eyesFor('vampire').includes(0xd0102a) && !LK.eyesFor('human').includes(0xd0102a));
+  // face marks: orcs paint for war, elves wear markings, skeletons and slimes have neither
+  assert.equal(rows('orc').paint.label, 'War paint'); assert.equal(rows('elf').paint.label, 'Markings');
+  assert.ok(!rows('slime', 'f').paint && !rows('slime', 'f').scar && !rows('vampire').freckles);
+  // a race's own features
+  for (const [race, key] of [['dullahan', 'head'], ['angel', 'wingPairs'], ['lizardman', 'crest'], ['insectoid', 'antennae'], ['orc', 'tusks'], ['goblin', 'ears'], ['slime', 'core'], ['skeleton', 'wear'], ['zombie', 'stitches'], ['minotaur', 'ring'], ['brain_eater', 'feelers'], ['automaton', 'joints'], ['doppelganger', 'face'], ['dragonoid', 'horns'], ['demon', 'horns']]) {
+    assert.ok(rows(race)[key], `${race} has ${key}`);
+    assert.ok(!rows('human')[key], `a human has no ${key}`);
+  }
+});
+
+test('a dullahan\'s head: on the collar, carried in the crook of the left arm, or floating over the collar; a closed helm keeps it on', () => {
+  const look = (o) => modelLook('dh', 'dullahan', { sex: 'f', hairStyle: 2, ...o });
+  const on = buildFolk(look({}), RACE_LOOK.dullahan).data, arm = buildFolk(look({ head: 'arm' }), RACE_LOOK.dullahan).data, fl = buildFolk(look({ head: 'float' }), RACE_LOOK.dullahan).data;
+  assert.equal(on.pivots.head[1], 'torso'); assert.ok(!on.parts.neck);
+  // carried: the neck and collar stay on the shoulders, the head rides on the left arm, low and in front
+  assert.ok(arm.parts.neck && arm.pivots.head[1] === 'uArmL' && arm.cradle);
+  assert.ok(arm.pivots.head[0][1] < on.pivots.head[0][1] - 15 && arm.pivots.head[0][2] > 5);
+  assert.ok(arm.r.top < on.r.top, 'the figure is no taller than its collar');
+  // floating: a hand's breadth higher, with a light between
+  assert.ok(fl.parts.neck && fl.pivots.head[1] === 'torso' && Math.abs(fl.pivots.head[0][1] - on.pivots.head[0][1] - 5) < 1e-9);
+  assert.ok(fl.parts.neck.glow, 'a light rises from the cut');
+  // the parts on the head go with it (a pigtail's tufts)
+  const tails = buildFolk(look({ head: 'arm', sex: 'f', hairStyle: 9 }), RACE_LOOK.dullahan).data;
+  assert.ok(tails.pivots.tuftL[0][1] < on.pivots.head[0][1]);
+  // a closed helm holds it on
+  const helm = buildFolk(look({ head: 'arm', helm: 'greathelm', armor: 'plate' }), RACE_LOOK.dullahan).data;
+  assert.equal(helm.pivots.head[1], 'torso');
+  // the model bends the arm that carries it
+  const m = humanoid(look({ head: 'arm' }));
+  assert.ok(m.userData.rig.cradle);
+});
+
+test('townsfolk of each race wear their own people\'s hair and now and then its features', () => {
+  for (const race of RACE_ORDER) {
+    const pool = new Set(raceHair(race, 'm')), poolF = new Set(raceHair(race, 'f'));
+    for (let i = 0; i < 30; i++) { const l = modelLook('town' + i, race); assert.ok((l.sex === 'f' ? poolF : pool).has(l.hairStyle) || race === 'human', `${race}: ${l.hairStyle}`); }
+  }
+  const crests = new Set(Array.from({ length: 60 }, (_, i) => modelLook('lz' + i, 'lizardman').crest ?? 'ridge'));
+  assert.ok(crests.size >= 3, 'lizardmen in town wear different crests');
+  // a look's own choice wins over the town's variety
+  assert.equal(modelLook('lz1', 'lizardman', { crest: 'spines' }).crest, 'spines');
 });

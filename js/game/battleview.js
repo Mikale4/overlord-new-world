@@ -788,13 +788,15 @@ export class BattleView {
     return 'channel';
   }
   async spellAct(e, u, m, tm, tp, ab, out) {
-    const col = ab.kind === 'heal' ? 0x9affb0 : ELEM[ab.dtype] || (ab.school === 'divine' ? ELEM.holy : ab.school === 'nature' ? ELEM.nature : ELEM.arcane);
+    const col = ab.kind === 'heal' ? (ab.school === 'spirit' ? ELEM.spirit : 0x9affb0) : ab.school === 'song' ? ELEM.sonic : ab.school === 'spirit' && !ab.power ? ELEM.spirit : ELEM[ab.dtype] || (ab.school === 'divine' ? ELEM.holy : ab.school === 'nature' ? ELEM.nature : ELEM.arcane);
     playAction(m, this.castAnim(ab), 0.7);
     const fwd = new THREE.Vector3(Math.sin(m.userData.yawT ?? m.rotation.y), 0, Math.cos(m.userData.yawT ?? m.rotation.y));
     const hand = this.chest(m).addScaledVector(fwd, 0.4);
     if (ab.school === 'divine') hand.y += 0.6;
     this.vfx.charge(hand, col, 280);
-    this.sfx('cast', { dtype: ab.kind === 'heal' ? 'heal' : ab.dtype }, m);
+    if (ab.school === 'song') { this.sfx('song', { down: !!ab.power || ab.target === 'enemy' }, m); this.vfx.notes(m.position, col); }
+    else if (ab.school === 'spirit') this.sfx('chant', {}, m);
+    else this.sfx('cast', { dtype: ab.kind === 'heal' ? 'heal' : ab.dtype }, m);
     await this.wait(0.3);
     if (ab.power && ab.kind !== 'heal' && ab.kind !== 'summon') this.sfx('release', { dtype: ab.dtype }, m);
     const area = ab.aoe || ab.line;

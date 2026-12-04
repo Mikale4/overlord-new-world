@@ -127,3 +127,120 @@ test('a diligent member trains harder in the yard', () => {
   assert.ok(gained[0] > 0);
   assert.equal(gained[1], Math.round(gained[0] * 1.25));
 });
+
+// ---- the newer traits ----
+const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
+const NPCS = await import('../js/sim/npcs.js');
+const { jealousy } = await import('../js/game/dialogue.js');
+const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
+const fighter = (traits = [], name = 'A') => Object.assign(CH.newCharacter({ name, race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } }), { traits });
+const fight = (us, foes) => {
+  const b = new Battle({ grid: grid(), seed: 3, allies: us, enemies: foes, inv: [] });
+  us.forEach((u, i) => { u.x = 3; u.z = 3 + i; }); foes.forEach((f, i) => { f.x = 7 + i; f.z = 4; });
+  b.cur = us[0]; b.events.length = 0;
+  return b;
+};
+
+test('twenty traits, every one described, and the new battle ones are real passives', () => {
+  assert.equal(PER.PERSONA_ORDER.length, 20);
+  for (const t of ['hotheaded', 'vengeful', 'protective', 'glutton', 'nightowl', 'stoic', 'lazy', 'jealous', 'cowardly']) assert.equal(ABILITIES['pt_' + t]?.kind, 'passive', t);
+  for (const t of ['greedy', 'thrifty', 'charming']) assert.ok(!ABILITIES['pt_' + t], `${t} works through the party, not the sheet`);
+});
+
+test('the new traits change the sheet and the battle unit', () => {
+  const base = CH.derived(fighter());
+  const hot = unitFromChar(fighter(['hotheaded']), 'ally');
+  assert.ok(hot.traits.has('fury')); assert.equal(CH.derived(fighter(['hotheaded'])).def, base.def - 2);
+  const pro = unitFromChar(fighter(['protective']), 'ally');
+  assert.ok(pro.traits.has('zoc')); assert.equal(CH.derived(fighter(['protective'])).def, base.def + 1);
+  const stoic = CH.derived(fighter(['stoic']));
+  assert.ok(stoic.immune.includes('charm') && stoic.immune.includes('sleep')); assert.equal(stoic.mdef, base.mdef + 2);
+  assert.ok(CH.derived(fighter(['glutton'])).maxHp > base.maxHp);
+  assert.equal(CH.derived(fighter(['lazy'])).regen, 0.03);
+  assert.ok(CH.derived(fighter(['jealous'])).atkPct > base.atkPct);
+  const cow = CH.derived(fighter(['cowardly']));
+  assert.ok(cow.eva === base.eva + 6 && cow.move === base.move + 1 && cow.atkPct < base.atkPct);
+  assert.equal(unitFromChar(fighter(['cowardly']), 'ally').style, 'coward', 'under the AI they run when hurt');
+  // the night owl: only known in battle, where the hour is
+  const owl = fighter(['nightowl']);
+  assert.equal(CH.derived(owl).acc, base.acc, 'the sheet, with no hour, shows no change');
+  assert.equal(CH.derived(owl, { night: true }).acc, base.acc + 10);
+  assert.equal(CH.derived(owl, { night: true }).eva, base.eva + 10);
+  assert.equal(CH.derived(owl, { night: false }).acc, base.acc - 5);
+  assert.equal(unitFromChar(owl, 'ally', { ctx: { night: true } }).s.eva, base.eva + 10);
+});
+
+test('Vengeful: when someone on their side falls, they deal 25% more damage for 3 turns', () => {
+  const avenger = unitFromChar(fighter(['vengeful']), 'ally'), friend = unitFromChar(fighter([], 'Bo'), 'ally'), plain = unitFromChar(fighter([], 'Cy'), 'ally');
+  const g = unitFromMonster('goblin', 'enemy', { lvl: 1 });
+  const b = fight([avenger, friend, plain], [g]);
+  b.damage(friend, friend.hp + 99, 'blunt', g, {});
+  assert.ok(!friend.alive);
+  const st = b.stat(avenger, 'atk_up');
+  assert.ok(st && st.turns === 3 && st.value === 0.25);
+  assert.ok(!b.has(plain, 'atk_up'), 'only the vengeful');
+  assert.ok(b.events.some((e) => e.label === 'Vengeance'));
+  // a foe falling does not count
+  avenger.statuses = [];
+  b.damage(g, g.hp + 99, 'blunt', avenger, {});
+  assert.ok(!b.has(avenger, 'atk_up'));
+});
+
+test('Cowardly: badly hurt, they sometimes panic; fearless ones never do', () => {
+  const c = unitFromChar(fighter(['cowardly']), 'ally'), g = unitFromMonster('goblin', 'enemy', { lvl: 1 });
+  const b = fight([c], [g]);
+  let panics = 0;
+  for (let i = 0; i < 60; i++) { c.statuses = []; c.hp = Math.floor(c.maxHp * 0.2); b.cur = c; b.startTurn(c); if (b.has(c, 'fear')) panics++; }
+  assert.ok(panics > 8 && panics < 35, `about one in three (${panics}/60)`);
+  c.statuses = []; c.hp = c.maxHp; b.startTurn(c); assert.ok(!b.has(c, 'fear'), 'not when healthy');
+  const brave = unitFromChar(fighter(['cowardly', 'fearless']), 'ally');
+  const b2 = fight([brave], [unitFromMonster('goblin', 'enemy', { lvl: 1 })]);
+  for (let i = 0; i < 30; i++) { brave.hp = 2; b2.startTurn(brave); }
+  assert.ok(!b2.has(brave, 'fear'));
+});
+
+test('Glutton: food heals half again as much, in the field and in battle', () => {
+  const g = makeGame(), S = g.S;
+  const glut = fighter(['glutton']), plain = fighter();
+  for (const c of [glut, plain]) { c.hp = 1; CH.invAdd(S.inv, 'roast_meat', 1); g.useItem('roast_meat', c); }
+  assert.equal(plain.hp, 21); assert.equal(glut.hp, 31);
+  const u = unitFromChar(fighter(['glutton']), 'ally'), v = unitFromChar(fighter([], 'B'), 'ally');
+  assert.equal(u.s.foodPct, 0.5); assert.equal(v.s.foodPct, 0);
+});
+
+test('Greedy, Thrifty and Charming work through the party', () => {
+  const g = makeGame(), S = g.S;
+  const n = Object.values(S.npcs).find((m) => m.role === 'merchant' || m.shop) || Object.values(S.npcs)[0];
+  const before = g.priceMods(n);
+  const pal = fighter(['thrifty'], 'Pal'); pal.id = 'pal'; S.companions.pal = pal; S.party.push('pal');
+  assert.ok(Math.abs(g.priceMods(n) - (before - 0.05)) < 1e-9, 'a thrifty friend haggles 5% off');
+  assert.equal(PER.coinMul(g.partyChars()), 1);
+  pal.traits = ['greedy'];
+  assert.equal(PER.coinMul(g.partyChars()), 1.15);
+  pal.traits = ['charming'];
+  NPCS.GOODWILL.mul = PER.warmth(g.partyChars());
+  const m = { mem: [], aff: 0, trust: 0, fear: 0 };
+  for (let i = 0; i < 4; i++) NPCS.remember(m, 1, 'chat', { aff: 4 });
+  assert.equal(m.aff, 20, '16 affection becomes 20');
+  NPCS.remember(m, 1, 'insult', { aff: -10 });
+  assert.equal(m.aff, 10, 'losses are not softened');
+  NPCS.GOODWILL.mul = 1;
+});
+
+test('Jealous: courting or marrying someone else costs 15 affection', () => {
+  const g = makeGame(), S = g.S;
+  const ids = Object.keys(S.npcs);
+  const [jid, oid, target] = ids;
+  S.companions[jid] = fighter(['jealous'], 'J'); S.companions[oid] = fighter([], 'O');
+  const a0 = S.npcs[jid].aff, o0 = S.npcs[oid].aff;
+  jealousy(g, S.npcs[target], 2, 'courting');
+  assert.equal(S.npcs[jid].aff, Math.max(-100, a0 - 15));
+  assert.equal(S.npcs[oid].aff, o0, 'others do not mind');
+  jealousy(g, S.npcs[jid], 3, 'married');
+  assert.equal(S.npcs[jid].aff, Math.max(-100, a0 - 15), 'marrying them is no cause for jealousy');
+});
+
+test('Lazy works a quarter less; diligent and lazy cancel to a little under par', () => {
+  assert.equal(PER.workMul({ traits: ['lazy'] }), 0.75);
+  assert.equal(PER.workMul({ traits: ['diligent', 'lazy'] }), 1.25 * 0.75);
+});

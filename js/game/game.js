@@ -11,12 +11,12 @@ import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
-import { ITEMS, RECIPES } from '../data/items.js';
+import { ITEMS, RECIPES, isEquip } from '../data/items.js';
 import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
 import { MONSTERS } from '../data/monsters.js';
-import { buildRoster, remember, scheduleFor } from '../sim/npcs.js';
+import { buildRoster, remember, scheduleFor, GOODWILL } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { runDirector, resolveEvent } from '../sim/director.js';
@@ -51,6 +51,7 @@ import * as WAR from '../rpg/war.js';
 import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
 import * as PER from '../data/personality.js';
+import * as TRE from '../data/treasure.js';
 import * as EST from '../rpg/estate.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
@@ -64,10 +65,16 @@ const CHEST_LOOT = {
   mine_cache: { always: ['pickaxe'], pool: ['iron_ore', 'mithril_ore', 'lantern', 'potion_minor', 'iron_ingot'], n: [3, 6], coin: [30, 150] },
   crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking'], n: [3, 6], coin: [1500, 4000] },
 };
+// The named gear in the dungeon hoards, the chests left in the wild (tc_<id>), and what burglars find in each kind
+// of building (data/treasure.js).
+for (const [k, g] of Object.entries(TRE.CACHE_GEAR)) { const L = CHEST_LOOT[k]; L.always = [...(L.always || []), ...g.always]; L.pool = [...L.pool, ...g.pool]; }
+for (const c of TRE.WORLD_CHESTS) CHEST_LOOT['tc_' + c.id] = { always: c.always, pool: [], n: [0, 0], coin: c.coin };
+const WORLD_CHEST = Object.fromEntries(TRE.WORLD_CHESTS.map((c) => ['tc_' + c.id, c]));
 // Which chests are locked, and how well (1 simple, 2 fair, 3 good). kind: the building's kind, null for your own or
 // one in the wild; loot: a cache's loot table; owned: someone lives there.
 const LOCKED_KINDS = new Set(['shop', 'shopfront', 'inn', 'guild', 'hall', 'magic', 'smithy', 'apothecary', 'temple', 'den', 'manor', 'barracks', 'warehouse']);
 export function chestLock(kind, loot, owned, rng) {
+  if (WORLD_CHEST[loot]) return WORLD_CHEST[loot].lock || 0;
   if (loot === 'bandit_cache') return 2;
   if (loot === 'crypt_hoard') return 3;
   if (!kind || !owned) return 0;
@@ -137,6 +144,7 @@ export class Game {
     requestAnimationFrame(loop);
   }
   update(dt) {
+    if (this.S) GOODWILL.mul = PER.warmth(this.partyChars()); // a charming companion warms people to you (sim/npcs.remember)
     this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
     else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
@@ -1143,7 +1151,7 @@ export class Game {
     const pos = this.player.body.pos;
     const sun = isDaylight(hourOf(this.S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
     const forest = !this.city && !this.interior() && forestMask(pos.x, pos.z) > 0.55;
-    return { sun, forest };
+    return { sun, forest, night: isNight(hourOf(this.S.t)) };
   }
   // Your side of a fight: you and the companions with you, as you are now.
   battleAllies(ctx = this.battleCtx()) {
@@ -1428,6 +1436,7 @@ export class Game {
         xp += (MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0);
         if (!mine) continue;
         Q.onKillForQuests(S, u.mid);
+        S.slain ||= {}; S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
         S.stats.kills++;
         if (MONSTERS[u.mid]?.unique) this.uniqueKilled(u.mid);
       }
@@ -1439,6 +1448,9 @@ export class Game {
       }
       const share = xpShare(xp, chars.length);
       for (const c of chars) { const g = CH.gainXP(c, share); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000); }
+      res.coin = Math.round(res.coin * PER.coinMul(chars)); // a greedy companion picks every corpse clean
+      // Gazef carries the Kingdom's treasures from the muster for the Katze Plains on (data/treasure.js)
+      if (dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
       S.coin += res.coin;
       for (const [id, n] of res.items) CH.invAdd(S.inv, id, n);
       summary.push(`+${share} XP each`);
@@ -1779,10 +1791,17 @@ export class Game {
     const mine = this.city?.estate || (bid && (S.house === bid || S.guild?.base === bid || (S.room && S.room.building === bid && info.room === S.room.room)));
     S.chests ||= {};
     if (info.store && S.estate) { this.sfx('chest'); return this.ui.openChest(S.estate.store, { owned: false, owner: null, bid, mine: true, key: EST.STORE_KEY, store: true }); } // the land's store
+    // a sealed chest in the wild (data/treasure.js) stays shut until its seal breaks
+    const seal = WORLD_CHEST[info.loot]?.seal;
+    if (seal && !S.chests[key]) {
+      const st = TRE.sealState(S, seal, SOC.rankIndex);
+      if (!st.open) { this.ui.toast(`Sealed. ${st.hint || ''}`, 5000); return; }
+    }
     if (!S.chests[key]) {
       // fill with a little loot once
       const rng = new RNG(blk.x * 31 + blk.z * 17 + blk.y);
-      const L = CHEST_LOOT[info.loot] || (bid ? CHEST_LOOT.home : CHEST_LOOT.wild);
+      const kind = bid && this.world.plan.buildings[bid]?.kind;
+      const L = CHEST_LOOT[info.loot] || (bid ? (this.chestOwner(bid) && TRE.BUILDING_LOOT[kind]) || CHEST_LOOT.home : CHEST_LOOT.wild);
       const items = [];
       if (!mine) {
         for (const id of L.always || []) if (ITEMS[id]) items.push({ id, n: 1 });
@@ -1879,6 +1898,7 @@ export class Game {
     if (npc) m -= (npc.aff || 0) * 0.002;
     if (this.acceptance() === 'shunned' && this.exposed() > 0.3) m += 0.5;
     if (npc?.discount) m -= npc.discount;
+    m -= PER.haggle(this.partyChars()); // a thrifty companion haggles for you
     // a title earns respect (and better prices) in its own realm
     if (S.title && npc && ['erantel', 'carne', 'hollin', 'waystation'].includes(npc.place) && S.title.realm === CAR.realmNow(S)) m -= 0.03 * CAR.TITLES[S.title.id].rank;
     return clamp(m, 0.6, 2);
@@ -1893,6 +1913,12 @@ export class Game {
     const f = SOC.priceFactor(this.S, place || npc?.place || 'erantel', SOC.categoryOf(it));
     const fence = shop?.fence ? 0.5 : 1;
     return Math.max(0, Math.floor(it.value * 0.4 * f * fence / this.priceMods(npc)));
+  }
+  // What a shop has out: its everyday stock and the better pieces it brings out for your guild rank (data/treasure.js).
+  shopItems(shopId) {
+    const base = SOC.SHOPS[shopId]?.items || [], r = SOC.rankIndex(this.S.rank);
+    const more = (TRE.SHOP_RANKS[shopId] || []).filter(([rk]) => r >= SOC.rankIndex(rk)).flatMap(([, ids]) => ids);
+    return [...new Set([...base, ...more])].filter((id) => ITEMS[id]);
   }
   buy(id, n, npc, shopId) {
     const S = this.S;
@@ -2566,6 +2592,7 @@ export class Game {
     if (R.pts) S.rankPts += R.pts;
     for (const [f, v] of Object.entries(R.rep || {})) this.factionRep(f, v);
     for (const [id, n] of R.items || []) CH.invAdd(S.inv, id, n);
+    if (R.items?.some(([id]) => isEquip(ITEMS[id]))) this.journal(`Reward for "${q.title}": ${R.items.map(([id, n]) => `${ITEMS[id]?.name}${n > 1 ? ' ×' + n : ''}`).join(', ')}.`, true);
     if (R.aff && q.giver !== 'guild' && S.npcs[q.giver]) remember(S.npcs[q.giver], dayOf(S.t), `You completed "${q.title}" for them`, { aff: R.aff, trust: 15 });
     if (R.discount && S.npcs[q.giver]) S.npcs[q.giver].discount = R.discount;
     if (R.promote) this.promote(true);
@@ -2656,16 +2683,17 @@ export class Game {
     return { ingot: y.ingot, n: y.n * count, fee };
   }
   // The gear you could rework: what is in your pack and what your party has on. [{ id, who, slot, plan }]
-  reworkables() {
-    const S = this.S, out = [], seen = new Set();
+  // temper: the gear you could temper a level harder instead (rpg/smithing.js temperPlan).
+  reworkables(temper = false) {
+    const S = this.S, out = [], seen = new Set(), planOf = (id) => (temper ? SM.temperPlan(id) : SM.reworkPlan(id));
     for (const s of S.inv) {
       if (seen.has(s.id)) continue;
-      const plan = SM.reworkPlan(s.id);
-      if (plan) { seen.add(s.id); out.push({ id: s.id, who: null, slot: null, plan }); }
+      const plan = planOf(s.id);
+      if (plan) { seen.add(s.id); out.push({ id: s.id, who: null, slot: null, plan, temper }); }
     }
     for (const c of this.partyChars()) for (const [slot, id] of Object.entries(c.equip || {})) {
-      const plan = id && SM.reworkPlan(id);
-      if (plan) out.push({ id, who: c.isPlayer ? 'player' : c.id, slot, plan });
+      const plan = id && planOf(id);
+      if (plan) out.push({ id, who: c.isPlayer ? 'player' : c.id, slot, plan, temper });
     }
     return out;
   }
@@ -2679,8 +2707,8 @@ export class Game {
   // Rework one item a metal up. ref = { id, who, slot } from reworkables(). Returns an error string, or { to, note }.
   rework(ref, smith) {
     const S = this.S;
-    const plan = SM.reworkPlan(ref.id);
-    if (!plan) return 'That can\'t be reworked.';
+    const plan = ref.temper ? SM.temperPlan(ref.id) : SM.reworkPlan(ref.id);
+    if (!plan) return ref.temper ? 'That can\'t be tempered any further.' : 'That can\'t be reworked.';
     const c = ref.who ? this.partyChars().find((x) => (x.isPlayer ? 'player' : x.id) === ref.who) : null;
     if (ref.who && (!c || c.equip[ref.slot] !== ref.id)) return 'That is no longer equipped.';
     if (!ref.who && CH.invCount(S.inv, ref.id) < 1) return 'Not in your pack.';
@@ -2699,9 +2727,10 @@ export class Game {
       else c.equip[ref.slot] = plan.to;
       CH.clampVitals(c);
     } else { CH.invRemove(S.inv, ref.id, 1); CH.invAdd(S.inv, plan.to, 1); }
-    this.advanceTime((smith ? SM.REWORK_MINS.smith : SM.REWORK_MINS.self) * 60);
+    this.advanceTime(((ref.temper ? SM.TEMPER_MINS : SM.REWORK_MINS)[smith ? 'smith' : 'self']) * 60);
     if (!smith) { CH.raiseSkill(S.player, 'smithing', 3 * (RACES[S.player.race].craft?.smithing || 1)); CH.addDeed(S.player, 'crafted', 1); }
     const paid = smith ? ` (${q.useOwn ? `${q.useOwn} of your own ingots, ` : ''}${fmtCoins(q.total)})` : '';
+    if (ref.temper) { this.journal(`${smith ? `${smith.name} tempered` : 'Tempered'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name}: it is now ${toIt.name}${paid}.${note}`); return { to: plan.to, note }; }
     this.journal(`${smith ? `${smith.name} reworked` : 'Reworked'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name} into ${/^[AEIOU]/.test(toIt.name) ? 'an' : 'a'} ${toIt.name}${paid}.${note}`);
     return { to: plan.to, note };
   }
@@ -2806,7 +2835,7 @@ export class Game {
     const d = CH.derived(who);
     const undead = RACES[who.race].undead;
     if (u.heal) {
-      const amt = u.negative ? (undead ? u.heal : -Math.round(u.heal / 2)) : (undead && !u.food ? -Math.round(u.heal / 2) : u.heal);
+      const amt = u.negative ? (undead ? u.heal : -Math.round(u.heal / 2)) : (undead && !u.food ? -Math.round(u.heal / 2) : Math.round(u.heal * (u.food ? PER.foodMul(who) : 1)));
       who.hp = clamp(who.hp + amt, 1, d.maxHp);
     }
     if (u.healPct) who.hp = clamp(who.hp + d.maxHp * u.healPct * (undead ? -0.5 : 1), 1, d.maxHp);

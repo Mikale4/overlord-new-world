@@ -25,6 +25,8 @@ export const TRAITS = {
   relentless: { name: 'Relentless', desc: 'Mindless: never afraid, never careful.' },
   iaido: { name: 'Drawn Blade', desc: 'You start every battle with your blade in its sheath, and sheathe it again after any turn in which you make no melee blow. Your next melee blow comes from the sheath: +25% damage and +20% critical chance.' },
   steadyaim: { name: 'Steady Aim', desc: 'Weapon shots you take before moving in a turn: +10 accuracy and +10% critical chance.' },
+  virtuoso: { name: 'Virtuoso', desc: 'The good things your songs give (courage, haste, rest) last 1 turn longer on everyone they touch.' },
+  spiritbound: { name: 'Spirit-bound', desc: 'Hexes, fear, slow and every other ill your spirits lay on a foe cling to them 1 turn longer.' },
   brew: { name: 'Field Alchemy', desc: 'Potions and salves you use (on yourself or an ally) heal 50% more, and flasks you throw (Alchemist\'s Fire, holy water) hit 25% harder.' },
 };
 
@@ -40,6 +42,8 @@ export const CLASS_TRAITS = {
   samurai: ['zoc', 'iaido'],
   gunner: ['overwatch', 'steadyaim'],
   alchemist: ['brew'],
+  bard: ['virtuoso', 'slippery'],
+  shaman: ['spiritbound', 'wild'],
   knight: ['zoc', 'guardstance', 'block'],
   paladin: ['zoc', 'block', 'overheal'],
   dark_knight: ['zoc', 'fury'],
@@ -70,6 +74,8 @@ export const CLASS_STYLE = {
   samurai: { role: 'Front line · duelist', style: 'Fights from the sheath: the first cut of a battle, and the first after a turn spent waiting, hits far harder and crits far more. Strike, hold a turn to re-sheathe, strike again. Fear cannot touch you.' },
   gunner: { role: 'Ranged · marksman', style: 'Guns go through armour and cannot be deflected. Stand still to shoot: aimed shots before you move are steadier, and the strongest shots only work if you have not moved. Set Overwatch to shoot whatever moves.' },
   alchemist: { role: 'Support · bomber', style: 'Throws acid, fire and poison flasks at clusters of foes and healing draughts to friends, and gets half again out of every potion in the pack. Brews better at the alchemy bench than anyone.' },
+  bard: { role: 'Support · controller', style: 'Sings from the second rank: songs that make your friends hit harder, heal over time and move faster, and lullabies, mockery and charm that take foes out of the fight. Slips away from melee without provoking free strikes.' },
+  shaman: { role: 'Support · hexer', style: 'Curses the strongest foe, calls an ancestor spirit and draws circles that cleanse your friends and give back their MP. Spirit healing works on the living and the undead, so a shaman can mend any party. Its curses cling a turn longer.' },
 };
 
 const ZOC_MONSTERS = new Set(['soldier', 'guard', 'imperial', 'mercenary', 'merc_captain', 'knight_disguised', 'hobgoblin', 'ogre', 'troll', 'skeleton_warrior', 'death_knight', 'lizardman', 'gazef', 'brain', 'cocytus', 'shalltear']);
@@ -101,6 +107,7 @@ export function charAI(classes, ranged) {
   const best = Object.entries(classes || {}).filter(([k]) => CLASS_TRAITS[k]).sort((a, b) => b[1] - a[1])[0]?.[0] || 'fighter';
   if (ranged) return 'skirmish';
   if (['cleric', 'priest'].includes(best) || lv('cleric') + lv('priest') > 3) return 'support';
+  if (['bard', 'shaman'].includes(best)) return 'support';
   if (['mage', 'necromancer', 'summoner', 'archmage', 'eclipse', 'druid', 'alchemist'].includes(best)) return 'caster';
   if (['thief', 'assassin', 'ninja', 'monk'].includes(best)) return 'flanker';
   if (['fighter', 'knight', 'paladin', 'samurai'].includes(best)) return 'defender';

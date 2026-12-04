@@ -1,8 +1,32 @@
 // Item templates. Prices are in copper (1 gold = 10 silver = 100 copper).
 // Weapons and armour are generated per material: iron, steel, mithril, orichalcum, adamantite (the New World's metals).
 
-export const ITEMS = {};
-const add = (id, o) => { ITEMS[id] = { id, stack: false, weight: 1, value: 1, ...o }; return ITEMS[id]; };
+import { defineGear, GEAR_MATS } from './gear.js';
+
+// Tempered gear (rpg/smithing.js temperPlan) has its own id, the plain id with '+1' to '+3' on the end. Those are
+// made the first time anything asks for one, so a save that holds a 'longsword_steel+2' finds it waiting.
+const STORE = {};
+export const MAX_TEMPER = 3;
+const TEMPERABLE = new Set(['weapon', 'armor', 'shield', 'head', 'hands', 'feet']);
+export const temperOf = (id) => +(/\+([1-3])$/.exec(id || '')?.[1] || 0);
+export const baseOf = (id) => (id || '').replace(/\+[1-3]$/, '');
+export const canTemper = (id) => TEMPERABLE.has(STORE[baseOf(id)]?.type) && temperOf(id) < MAX_TEMPER;
+function tempered(base, n) {
+  const b = STORE[base], t = { ...b, id: `${base}+${n}`, name: `${b.name} +${n}`, base, temper: n, value: Math.round(b.value * (1 + 0.5 * n)) };
+  if (b.type === 'weapon') {
+    t.dmg = [b.dmg[0] + n, Math.max(b.dmg[1] + n, Math.round(b.dmg[1] * (1 + 0.1 * n)))]; // +n and +10% a level at the top
+    if (b.matk) t.matk = b.matk + n;
+  } else t.def = (b.def || 0) + n;
+  return t;
+}
+export const ITEMS = new Proxy(STORE, {
+  get(t, k) {
+    if (typeof k === 'string' && !(k in t)) { const m = /^(.+)\+([1-3])$/.exec(k); if (m && TEMPERABLE.has(t[m[1]]?.type)) t[k] = tempered(m[1], +m[2]); }
+    return t[k];
+  },
+  has(t, k) { return k in t || (typeof k === 'string' && /\+[1-3]$/.test(k) && TEMPERABLE.has(t[baseOf(k)]?.type)); },
+});
+const add = (id, o) => { STORE[id] = { id, stack: false, weight: 1, value: 1, ...o }; return STORE[id]; };
 
 export const MATERIALS = {
   crude: { name: 'Crude', mult: 0.8, price: 0.5, lvl: 1, metal: 'iron' },
@@ -120,11 +144,16 @@ add('ring_protection', { name: 'Ring of Protection', type: 'acc', slot: 'acc', d
 add('amulet_health', { name: 'Amulet of Vigour', type: 'acc', slot: 'acc', hpPct: 0.12, value: 1500, weight: 0, rarity: 'fine' });
 add('ring_mana', { name: 'Ring of Mana', type: 'acc', slot: 'acc', mp: 12, value: 1300, weight: 0, rarity: 'fine' });
 add('ring_might', { name: 'Ring of Might', type: 'acc', slot: 'acc', attr: { str: 2 }, value: 1400, weight: 0, rarity: 'fine' });
+add('lute', { name: 'Lute', type: 'acc', slot: 'acc', pres: 3, value: 90, weight: 1, vis: { back: 'lute' }, desc: 'A pear-bodied lute of spruce and maple, worn on the back by its strap. A bard sings better with one: Presence +3.' });
+add('lute_fine', { name: 'Imperial Concert Lute', type: 'acc', slot: 'acc', pres: 6, mdef: 1, value: 900, weight: 1, lvl: 8, rarity: 'fine', vis: { back: 'lute' }, desc: 'A lute from an Arwintar luthier, inlaid with mother-of-pearl, whose voice carries over a battlefield. Presence +6.' });
+add('spirit_fetish', { name: 'Spirit Fetish', type: 'acc', slot: 'acc', matk: 2, mdef: 1, value: 110, weight: 0, desc: 'Feathers, a bird skull and knotted cord: a shaman\'s way to the spirits. Spell and Nature power +2, Magic Defence +1.' });
 add('charm_luck', { name: 'Lucky Charm', type: 'acc', slot: 'acc', crit: 3, value: 300, weight: 0 });
 add('holy_symbol', { name: 'Holy Symbol', type: 'acc', slot: 'acc', heal: 3, mdef: 1, value: 120, weight: 0 });
 add('dark_symbol', { name: 'Death\'s-Head Fetish', type: 'acc', slot: 'acc', heal: 3, mdef: 1, value: 120, weight: 0, desc: 'A bone charm of the dark powers. Focuses negative or infernal prayer as a holy symbol focuses holy prayer.' });
 add('nazarick_ring', { name: 'Ring of the Sorcerer King\'s Favour', type: 'acc', slot: 'acc', def: 3, mdef: 3, hpPct: 0.1, mp: 10, value: 8000, weight: 0, rarity: 'rare', desc: 'A plain ring of black metal, given by the Sorcerer King\'s own hand. Those of Nazarick who see it treat you differently.' });
 add('ring_mental', { name: 'Ring of Clear Mind', type: 'acc', slot: 'acc', resist: { mental: 0 }, value: 2500, weight: 0, rarity: 'rare', desc: 'Grants immunity to mind-affecting magic.' });
+// Named gear for every stage of the game, beginner to end (data/gear.js); where to find it is in data/treasure.js.
+defineGear(add, WEAPONS);
 
 // Consumables. use: {heal, healPct, mp, sp, cure:[], dmg, dtype, aoe, flee, buff, field, battle}
 add('potion_minor', { name: 'Minor Healing Potion', type: 'consumable', stack: true, value: 110, weight: 0, use: { heal: 40, battle: true, field: true }, desc: 'A blue potion brewed in the New World by herbal alchemy.' });
@@ -172,6 +201,7 @@ const MATS = {
   ectoplasm: ['Ectoplasm', 30], lich_dust: ['Lich Dust', 300], dirt: ['Dirt', 0], sand: ['Sand', 0], gemstone: ['Gemstone', 250], silk: ['Spider Silk', 25],
 };
 for (const [id, [name, v]] of Object.entries(MATS)) add(id, { name, type: 'material', stack: true, value: v, weight: 0 });
+for (const [id, [name, v, desc]] of Object.entries(GEAR_MATS)) add(id, { name, type: 'material', stack: true, value: v, weight: 0, desc });
 // Trade goods: carried by caravans. Imported goods fetch more in the towns of this map than where they are made.
 const TRADE = {
   salt: ['Salt', 10, 'Coarse grey salt from the coast, in a sealed crock.'], wine: ['Cask of Wine', 40, 'A small cask of red wine from the south.'],
@@ -349,8 +379,35 @@ export const RECIPES = [
   { id: 'roast_meat', out: 'roast_meat', n: 1, in: { raw_meat: 1 }, station: 'campfire', skill: 'cooking', lvl: 0, mins: 20 },
   { id: 'bread', out: 'bread', n: 2, in: { wheat: 3 }, station: 'kitchen', skill: 'cooking', lvl: 0, mins: 40 },
   { id: 'herb_stew', out: 'herb_stew', n: 1, in: { raw_meat: 1, mushroom: 1, enfine_herb: 1 }, station: 'kitchen', skill: 'cooking', lvl: 8, mins: 40 },
+  // named gear (data/gear.js): enchanting materials at the alchemy table, then the anvil
+  { id: 'ember_core', out: 'ember_core', n: 1, in: { alchemist_fire: 2, gemstone: 1 }, station: 'alchemy', skill: 'alchemy', lvl: 20, mins: 120 },
+  { id: 'storm_glass', out: 'storm_glass', n: 1, in: { gemstone: 1, mana_potion: 2 }, station: 'alchemy', skill: 'alchemy', lvl: 30, mins: 150 },
+  { id: 'snakestone', out: 'snakestone', n: 1, in: { gemstone: 1, antidote: 3 }, station: 'alchemy', skill: 'alchemy', lvl: 15, mins: 120 },
+  { id: 'trollblood_ring', out: 'trollblood_ring', n: 1, in: { troll_hide: 2, gemstone: 1, potion_healing: 2 }, station: 'alchemy', skill: 'alchemy', lvl: 40, mins: 240 },
+  { id: 'wolfskin_cloak', out: 'wolfskin_cloak', n: 1, in: { wolf_pelt: 2 }, station: 'anvil', skill: 'smithing', lvl: 0, mins: 60 },
+  { id: 'fur_hat', out: 'fur_hat', n: 1, in: { wolf_pelt: 1 }, station: 'anvil', skill: 'smithing', lvl: 0, mins: 30 },
+  { id: 'gambeson', out: 'gambeson', n: 1, in: { cloth: 4 }, station: 'anvil', skill: 'smithing', lvl: 0, mins: 90 },
+  { id: 'buckler', out: 'buckler', n: 1, in: { iron_ingot: 1, wood: 1 }, station: 'anvil', skill: 'smithing', lvl: 2, mins: 60 },
+  { id: 'spiked_knuckles', out: 'spiked_knuckles', n: 1, in: { knuckles_iron: 1, iron_ingot: 1 }, station: 'anvil', skill: 'smithing', lvl: 8, mins: 90 },
+  { id: 'steel_sallet', out: 'steel_sallet', n: 1, in: { steel_ingot: 2, leather: 1 }, station: 'anvil', skill: 'smithing', lvl: 15, mins: 150 },
+  { id: 'kite_shield', out: 'kite_shield', n: 1, in: { steel_ingot: 3, wood: 1, leather: 1 }, station: 'anvil', skill: 'smithing', lvl: 18, mins: 180 },
+  { id: 'brigandine', out: 'brigandine', n: 1, in: { steel_ingot: 3, leather: 3, cloth: 2 }, station: 'anvil', skill: 'smithing', lvl: 20, mins: 240 },
+  { id: 'ranger_cloak', out: 'ranger_cloak', n: 1, in: { wolf_pelt: 2, cloth: 3, leather: 1 }, station: 'anvil', skill: 'smithing', lvl: 12, mins: 120 },
+  { id: 'ember_blade', out: 'ember_blade', n: 1, in: { longsword_steel: 1, ember_core: 2 }, station: 'anvil', skill: 'smithing', lvl: 22, mins: 240 },
+  { id: 'rimebite_axe', out: 'rimebite_axe', n: 1, in: { battleaxe_steel: 1, rime_shard: 2 }, station: 'anvil', skill: 'smithing', lvl: 24, mins: 240 },
+  { id: 'spiked_shield', out: 'spiked_shield', n: 1, in: { iron_shield: 1, steel_ingot: 2 }, station: 'anvil', skill: 'smithing', lvl: 25, mins: 180 },
+  { id: 'thunderhead_spear', out: 'thunderhead_spear', n: 1, in: { spear_mithril: 1, storm_glass: 2 }, station: 'anvil', skill: 'smithing', lvl: 38, mins: 300 },
+  { id: 'flamberge', out: 'flamberge', n: 1, in: { greatsword_mithril: 1, ember_core: 4 }, station: 'anvil', skill: 'smithing', lvl: 45, mins: 360 },
+  { id: 'dragonscale_mail', out: 'dragonscale_mail', n: 1, in: { dragon_scale: 6, mithril_ingot: 2, leather: 4 }, station: 'anvil', skill: 'smithing', lvl: 55, mins: 600 },
+  { id: 'dragontooth_halberd', out: 'dragontooth_halberd', n: 1, in: { halberd_orichalcum: 1, dragon_scale: 2, ember_core: 3 }, station: 'anvil', skill: 'smithing', lvl: 58, mins: 480 },
 ];
 
 // Thrown flasks: some only harm certain kinds (holy water burns undead and demons, nothing else).
 export const flaskHurts = (U, v) => !U.only || U.only.some((t) => v.tags.includes(t));
 export const flaskDamage = (U, v) => U.dmg * ((U.only && U.mult) || (U.dtype === 'negative' && v.tags.includes('angel') ? 1.6 : 1));
+
+// Tiers: how far into the game a piece of gear belongs, by the level it asks for.
+export const TIERS = ['beginner', 'early', 'mid', 'late', 'end'];
+export const TIER_NAMES = { beginner: 'Beginner', early: 'Early game', mid: 'Mid game', late: 'Late game', end: 'End game' };
+export const tierOf = (lvl = 1) => (lvl <= 3 ? 'beginner' : lvl <= 9 ? 'early' : lvl <= 19 ? 'mid' : lvl <= 31 ? 'late' : 'end');
+for (const it of Object.values(STORE)) if (isEquip(it)) it.tier = tierOf(it.lvl || 1);

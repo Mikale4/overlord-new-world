@@ -5,6 +5,7 @@ import { B } from '../data/blocks.js';
 import { WORLD, PLACES, heightAt, roadInfo } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
+import { WORLD_CHESTS } from '../data/treasure.js';
 
 const CS = WORLD.CS, H = WORLD.H;
 
@@ -1036,6 +1037,14 @@ function greenClawPlan(out) {
   out.meta.greenclaw = { center: { x: c.x + 1, y: fy + 1, z: c.z + 1 }, shore: { x: ex + 2, y: Math.floor(heightAt(ex + 2, c.z)) + 1, z: c.z }, huts: huts.map(([hx, hz]) => ({ x: c.x + hx, y: fy + 1, z: c.z + hz })) };
 }
 
+// Chests left out in the wild, JRPG fashion (data/treasure.js WORLD_CHESTS): each on the open ground where it lies.
+function treasurePlan(out) {
+  for (const c of WORLD_CHESTS) {
+    const y = Math.floor(heightAt(c.x, c.z)) + 1;
+    out.push({ id: 'chest_' + c.id, bbox: [c.x - 1, y - 1, c.z - 1, c.x + 1, y + 1, c.z + 1], paint(p) { p.set(c.x, y, c.z, B.CHEST); } });
+    out.interact.set(`${c.x},${y},${c.z}`, { type: 'chest', owner: 'none', loot: 'tc_' + c.id, label: c.label });
+  }
+}
 function signsPlan(out) {
   const signs = [
     { x: 476, z: 478, text: 'Carne Village. E-Rantel lies along the road to the south-east.' },
@@ -1229,6 +1238,7 @@ export function buildPlan() {
   cryptPlan(out);
   greenClawPlan(out);
   signsPlan(out);
+  treasurePlan(out);
   katzeCampPlan(out);
   ownedPlan(out); // last, so it paints over what stands there
   return out;

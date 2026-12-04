@@ -8,7 +8,7 @@
 // orichalcum -> adamantite) and makes it that item: an Iron Longsword becomes a Steel Longsword. Half its weight in new
 // ingots goes in. A smith charges for the labour and can supply ingots you lack from his own stock; at your own anvil
 // you need every ingot and the skill to work the metal.
-import { ITEMS, MATERIALS } from '../data/items.js';
+import { ITEMS, MATERIALS, MAX_TEMPER, temperOf, baseOf, canTemper } from '../data/items.js';
 
 export const METALS = ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
 export const INGOT = { crude: 'iron_ingot', iron: 'iron_ingot', steel: 'steel_ingot', mithril: 'mithril_ingot', orichalcum: 'orichalcum_ingot', adamantite: 'adamantite_ingot' };
@@ -111,4 +111,20 @@ export function meltable(inv, yieldFrac = SMITH_YIELD) {
     by.set(s.id, e);
   }
   return [...by.values()].sort((a, b) => tierIdx(a.metal) - tierIdx(b.metal) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
+}
+
+// Tempering: any weapon, shield or piece of armour can go back to the smith to be hardened, up to three times
+// (+1, +2, +3). A weapon gains +1 damage at the bottom of its range and about 10% at the top per level (and +1 spell
+// power on a staff); armour gains +1 Defence per level. Each level takes ingots of the metal its tier is worked in
+// (beginner and early gear iron and steel, mid mithril, late orichalcum, end adamantite) and labour. A tempered
+// piece keeps its id with +N on the end, so it cannot also be reworked into a new metal or melted: the temper
+// would be lost in the fire.
+export const TEMPER_METAL = { beginner: 'iron', early: 'steel', mid: 'mithril', late: 'orichalcum', end: 'adamantite' };
+export const TEMPER_MINS = { smith: 120, self: 180 };
+export function temperPlan(id) {
+  if (!canTemper(id)) return null;
+  const n = temperOf(id) + 1, base = baseOf(id), it = ITEMS[base];
+  const metal = TEMPER_METAL[it.tier || 'beginner'];
+  const to = `${base}+${n}`;
+  return { from: id, to, metal, ingot: INGOT[metal], need: n, labour: Math.max(20, Math.round(it.value * 0.15 * n)), temper: n, max: MAX_TEMPER };
 }

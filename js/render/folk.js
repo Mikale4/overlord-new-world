@@ -37,13 +37,47 @@ const ARMOR = {
 
 // the hair styles offered at character creation. look.hairStyle is an index into the list for one's sex: the first four
 // are each sex's usual styles (townsfolk are drawn from those), the rest are the same for everyone.
-const MORE_HAIR = ['ponytail', 'topknot', 'pigtails', 'mohawk', 'shaved', 'bald'];
+const MORE_HAIR = ['ponytail', 'topknot', 'pigtails', 'mohawk', 'shaved', 'bald', 'elfbraids', 'crownbraid', 'twinbraids', 'scalplock', 'wisps', 'mane', 'ringlets', 'swept'];
 export const HAIR_STYLES = { f: ['long', 'bob', 'bun', 'braid', 'curls', 'short', 'messy', ...MORE_HAIR], m: ['short', 'messy', 'long', 'curls', 'bob', 'braid', 'bun', ...MORE_HAIR] };
-export const HAIR_NAME = { long: 'Long', bob: 'Bob', bun: 'Bun', braid: 'Braid', curls: 'Curls', short: 'Short', messy: 'Messy', ponytail: 'Ponytail', topknot: 'Topknot', pigtails: 'Pigtails', mohawk: 'Crest', shaved: 'Shaved', bald: 'Balding' };
+export const HAIR_NAME = { long: 'Long', bob: 'Bob', bun: 'Bun', braid: 'Braid', curls: 'Curls', short: 'Short', messy: 'Messy', ponytail: 'Ponytail', topknot: 'Topknot', pigtails: 'Pigtails', mohawk: 'Crest', shaved: 'Shaved', bald: 'Balding',
+  elfbraids: 'Elven braids', crownbraid: 'Crown braid', twinbraids: 'Twin braids', scalplock: 'Scalp lock', wisps: 'Wisps', mane: 'Mane', ringlets: 'Ringlets', swept: 'Swept back' };
 // a look's height and build, and its facial hair: what the creation screens offer (rows added to the frame, girth)
 export const HEIGHTS = [[-4, 'Short'], [-2, 'Shorter'], [0, 'Average'], [2, 'Tall'], [4, 'Very tall']];
 export const BUILDS = { slim: 0.86, average: 1, stocky: 1.12, heavy: 1.24 };
-export const BEARDS = ['none', 'stubble', 'moustache', 'goatee', 'short', 'long'];
+export const BEARDS = ['none', 'stubble', 'moustache', 'goatee', 'short', 'long', 'forked', 'braided', 'great'];
+// Each people wears its own hair and beards (this game's choices: the books describe few of them). The first four of a
+// race's styles are what its townsfolk mostly wear. Races with no beards here (elves, dark elves, goblins, angels, slimes)
+// have no facial-hair row; the hairless have no hair rows at all.
+const COMMON_HAIR = ['short', 'messy', 'long', 'curls', 'bob', 'braid', 'bun', 'ponytail', 'topknot', 'pigtails', 'mohawk', 'shaved', 'bald'];
+export const RACE_HAIR = {
+  human: [...COMMON_HAIR, 'crownbraid', 'swept', 'ringlets', 'twinbraids'],
+  half_elf: ['short', 'long', 'messy', 'braid', 'bob', 'bun', 'ponytail', 'curls', 'pigtails', 'elfbraids', 'crownbraid', 'swept'],
+  elf: ['long', 'elfbraids', 'braid', 'short', 'bun', 'bob', 'ponytail', 'crownbraid', 'swept'],
+  dark_elf: ['short', 'bob', 'long', 'elfbraids', 'braid', 'ponytail', 'pigtails', 'crownbraid', 'mohawk'],
+  dwarf: ['short', 'twinbraids', 'braid', 'messy', 'long', 'bun', 'topknot', 'crownbraid', 'mohawk', 'shaved', 'bald'],
+  goblin: ['wisps', 'mohawk', 'topknot', 'scalplock', 'shaved', 'messy'],
+  orc: ['mohawk', 'topknot', 'scalplock', 'shaved', 'twinbraids', 'messy', 'braid', 'long', 'bald'],
+  ogre: ['shaved', 'messy', 'scalplock', 'wisps', 'topknot', 'bald', 'mane'],
+  vampire: ['long', 'swept', 'ringlets', 'bob', 'bun', 'ponytail', 'short', 'braid', 'crownbraid'],
+  zombie: ['wisps', 'messy', 'long', 'short', 'bald', 'braid', 'bob'],
+  demon: ['swept', 'long', 'short', 'messy', 'ponytail', 'ringlets', 'mohawk', 'bun'],
+  angel: ['long', 'ringlets', 'curls', 'short', 'braid', 'crownbraid', 'bun', 'bob'],
+  werewolf: ['mane', 'messy', 'short', 'long', 'ponytail', 'braid', 'topknot', 'shaved'],
+  dragonoid: ['swept', 'short', 'long', 'ponytail', 'topknot', 'braid', 'mane', 'bald'],
+  slime: ['long', 'bob', 'ringlets', 'short', 'curls', 'ponytail', 'pigtails', 'bun'],
+  dullahan: ['bun', 'short', 'bob', 'long', 'braid', 'crownbraid', 'swept', 'ponytail'],
+};
+export const RACE_BEARDS = {
+  human: ['none', 'stubble', 'moustache', 'goatee', 'short', 'long'],
+  half_elf: ['none', 'stubble', 'moustache', 'goatee', 'short'],
+  dwarf: ['none', 'stubble', 'moustache', 'short', 'long', 'forked', 'braided', 'great'],
+  orc: ['none', 'stubble', 'goatee', 'short'], ogre: ['none', 'stubble', 'short', 'long'],
+  vampire: ['none', 'stubble', 'moustache', 'goatee'], zombie: ['none', 'stubble', 'short', 'long'],
+  demon: ['none', 'goatee', 'moustache', 'short'], werewolf: ['none', 'stubble', 'short', 'long'],
+  dragonoid: ['none', 'moustache', 'goatee', 'short', 'long'], dullahan: ['none', 'stubble', 'moustache', 'short'],
+};
+// a race's hair styles as indices into the list for one's sex (what look.hairStyle holds)
+export const raceHair = (race, sex) => { const list = HAIR_STYLES[sex === 'f' ? 'f' : 'm']; return (RACE_HAIR[race] || RACE_HAIR.human).map((n) => list.indexOf(n)).filter((i) => i >= 0); };
 
 // ------------------------------------------------------------------------------------------ the description
 // Overlord's look (sp) and race look (R) become a people.js description (L), and notes for the extras.
@@ -77,10 +111,13 @@ function describe(sp, R) {
   if (sp.eyes != null || R.eyes) L.eye = sp.eyes ?? R.eyes;
   if (sp.eye2 != null) L.eye2 = sp.eye2;
   if (sp.freckles) L.freckles = true;
-  if (race === 'elf' || race === 'dark_elf') L.ears = 'long';
+  if (race === 'elf' || race === 'dark_elf') L.ears = sp.ears === 'swept' || sp.ears === 'low' ? sp.ears : 'long';
   if (R.ears === 'half') L.ears = 'half';
-  if (R.wolf) L.ears = 'fox'; // a werewolf's ears stand on top of the head, in the hair's colour
-  if (race === 'demon' && !sp.noHorns) L.horns = true;
+  if (R.wolf) L.ears = sp.ears === 'fold' ? 'fold' : 'fox'; // a werewolf's ears stand on top of the head, in the hair's colour
+  if (race === 'demon' && !sp.noHorns) L.horns = ['ram', 'straight', 'small'].includes(sp.horns) ? sp.horns : true;
+  if (bd === 'braided') L.beardRing = METALS_WORN[sp.earring] || BRASS;
+  // a dullahan's head off its shoulders (carried, or floating over them): its hair hangs from it, not down the back
+  if (R.collar && headOff(sp)) L.loose = true;
   // clothes by armour
   const shirt = sp.shirt ?? 0x7a5a3a, pants = sp.pants ?? 0x4a3a2a, monstrous = !!(R.bones || R.insect || R.construct);
   L.shirt = shirt; L.legs = pants;
@@ -313,24 +350,32 @@ function mask(M, r) {
   }
   hd.box(-1, B + 3, FZ + 1, 1, B + 3, FZ + 1, d); hd.set(-2, B + 2, FZ + 1, d); hd.set(2, B + 2, FZ + 1, d); // a frown
 }
-function reptileHead(M, r, skin, eye = 0xe8c020) {
+function reptileHead(M, r, skin, eye = 0xe8c020, crest) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, sk2 = shade(skin, 0.78), belly = tint(skin, 0.35);
   clearHead(M, r);
   hd.ell(0, B + 6, -0.5, W - 1, 4.8, (FZ - Z0) / 2, (x, y, z) => ((x + y + z) % 3 === 0 ? sk2 : skin));
   for (let z = 2; z <= FZ + 7; z++) { const t = (z - 2) / (FZ + 5), w = Math.max(1.5, 4.2 - t * 2.4), y0 = B + 2, y1 = B + 7 - t * 2.4; for (let x = -Math.ceil(w); x <= Math.ceil(w); x++) for (let y = y0; y <= y1; y++) if (Math.abs(x) <= w) hd.set(x, y, z, y <= y0 + 1 ? belly : ((x + z) % 3 === 0 ? sk2 : skin)); }
   for (let z = 4; z <= FZ + 6; z++) hd.set(0, B + 3, z, 0x3a1a1a), hd.set(Math.round(Math.max(1.5, 4.2 - (z - 2) / (FZ + 5) * 2.4)), B + 3, z, 0x3a1a1a), hd.set(-Math.round(Math.max(1.5, 4.2 - (z - 2) / (FZ + 5) * 2.4)), B + 3, z, 0x3a1a1a); // the mouth line
   for (const s of [1, -1]) { hd.set(s * (W - 1), B + 7, 2, eye); hd.set(s * (W - 1), B + 7, 3, eye); hd.set(s * (W - 1), B + 8, 2, 0x1a1a10); hd.set(s * 1, B + 5, FZ + 7, 0x1a1a10); }
-  for (let k = 0; k < 7; k++) { hd.set(0, B + 11 - Math.floor(k * 0.4), 1 - k * 1.2, sk2); hd.set(0, B + 12 - Math.floor(k * 0.5), 1 - k * 1.2, k & 1 ? 0xc84a2a : sk2); } // a crest
+  // the crest: a low ridge (the usual), a frill fanned out behind the jaw, a row of tall spines, or none
+  if (crest === 'frill') for (const s of [1, -1]) for (let k = 0; k <= 8; k++) { const a = -0.4 + k * 0.2; hd.line(s * (W - 2), B + 5, -2, s * (W + 3 + Math.cos(a) * 1.5), B + 5 + Math.sin(a) * 6, -4 - Math.cos(a) * 2, k & 1 ? 0xc84a2a : tint(skin, 0.2), 0.5); }
+  else if (crest === 'spines') for (let k = 0; k < 6; k++) { const z = 1 - k * 1.5, y0 = B + 11 - Math.floor(k * 0.5), h = 4 - Math.abs(k - 2) * 0.7; hd.line(0, y0, z, 0, y0 + h, z - 1, k & 1 ? sk2 : 0xe8dcc0, 0.5); }
+  else if (crest !== 'none') for (let k = 0; k < 7; k++) { hd.set(0, B + 11 - Math.floor(k * 0.4), 1 - k * 1.2, sk2); hd.set(0, B + 12 - Math.floor(k * 0.5), 1 - k * 1.2, k & 1 ? 0xc84a2a : sk2); }
 }
-function insectHead(M, r, skin, eye) {
+function insectHead(M, r, skin, eye, ant) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, hi = tint(skin, 0.25), lo = shade(skin, 0.7);
   clearHead(M, r);
   hd.ell(0, B + 6.5, 0, W - 0.5, 5.6, (FZ - Z0) / 2 + 0.5, (x, y, z) => (y > B + 9 ? hi : skin));
-  for (const s of [1, -1]) { hd.ell(s * (W - 1.5), B + 7.5, FZ - 2, 2.2, 2.6, 2.2, (x, y, z) => ((x + y + z) & 1 ? glow(eye) : glow(shade(eye, 0.75)))); hd.line(s * 2, B + 2, FZ, s * 1, B, FZ + 4, lo, 0.6); hd.set(s * 1, B - 1, FZ + 5, 0xe8e0c8); hd.line(s * 2, B + 11, 1, s * 5, B + 17, -4, lo, 0.4); }
+  for (const s of [1, -1]) { hd.ell(s * (W - 1.5), B + 7.5, FZ - 2, 2.2, 2.6, 2.2, (x, y, z) => ((x + y + z) & 1 ? glow(eye) : glow(shade(eye, 0.75)))); hd.line(s * 2, B + 2, FZ, s * 1, B, FZ + 4, lo, 0.6); hd.set(s * 1, B - 1, FZ + 5, 0xe8e0c8);
+    // the feelers: long (the usual), short stubs, feathered like a moth's, or none
+    if (ant === 'short') hd.line(s * 2, B + 11, 1, s * 3, B + 13, -1, lo, 0.4);
+    else if (ant === 'plumed') { hd.line(s * 2, B + 11, 1, s * 6, B + 18, -3, lo, 0.4); for (let k = 1; k <= 6; k++) { const x = s * (2 + k * 0.66), y = B + 11 + k * 1.17, z = 1 - k * 0.66; hd.line(x, y, z, x + s * 1.5, y - 1, z + 0.5, hi, 0.3); hd.line(x, y, z, x - s * 0.5, y + 1, z - 1.5, hi, 0.3); } }
+    else if (ant !== 'none') hd.line(s * 2, B + 11, 1, s * 5, B + 17, -4, lo, 0.4);
+  }
 }
 // a brain eater's head: a soft swollen dome swept back over the neck, small pale eyes, and a beard of four
 // feelers that hang from where a mouth should be to the middle of the chest
-function tentacleHead(M, r, skin, eye) {
+function tentacleHead(M, r, skin, eye, feelers) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(skin, 0.8), hi = tint(skin, 0.18), vein = shade(skin, 0.66);
   clearHead(M, r);
   hd.ell(0, B + 8, -1.5, W + 0.5, 7.2, (FZ - Z0) / 2 + 2.5, (x, y, z) => (H(x, y, z) < 0.07 ? vein : y > B + 12 ? hi : skin));
@@ -338,7 +383,8 @@ function tentacleHead(M, r, skin, eye) {
   // the eyes sit on the front of the dome, wherever its surface is
   const front = (x, y) => { for (let z = FZ + 8; z > Z0; z--) if (hd.has(x, y, z)) return z; return FZ; };
   for (const s of [1, -1]) { hd.set(s * 2, B + 7, front(s * 2, B + 7), glow(eye)); hd.set(s * 3, B + 7, front(s * 3, B + 7), glow(eye)); hd.set(s * 2, B + 8, front(s * 2, B + 8), lo); }
-  for (const [x, len, sw] of [[-3, 15, -1], [-1, 18, 0.6], [1, 17, -0.6], [3, 14, 1]]) {
+  const F = feelers === 'six' ? [[-4, 13, -1], [-2, 16, 0.4], [-0.5, 19, 0.9], [0.5, 18, -0.9], [2, 15, -0.4], [4, 12, 1]] : feelers === 'short' ? [[-3, 7, -1], [-1, 9, 0.6], [1, 8, -0.6], [3, 7, 1]] : [[-3, 15, -1], [-1, 18, 0.6], [1, 17, -0.6], [3, 14, 1]];
+  for (const [x, len, sw] of F) {
     for (let i = 0; i <= len; i++) { const k = i / len, y = B + 3 - i, z = FZ - 1 + Math.sin(k * 2.4) * 2.2, xx = x + Math.sin(k * 5 + sw) * 1.1; hd.ell(xx, y, z, 1.1 - k * 0.5, 0.6, 1.1 - k * 0.5, (a, b, c) => ((a + b + c) % 3 === 0 ? lo : skin)); }
   }
 }
@@ -347,6 +393,9 @@ function tentacleHead(M, r, skin, eye) {
 export const plainFace = (race, R) => !(race === 'skeleton' || race === 'lizardman' || R.insect || R.construct || R.blank || R.tentacles || R.ownHead || R.bull);
 // races drawn on the child's frame, whose height is their own
 export const smallFolk = (race) => race === 'goblin';
+const CLOSED_HELMS = ['greathelm', 'horned', 'momon'];
+// a dullahan's head is carried under the arm or floats over the collar unless a closed helm holds it on
+export const headOff = (sp) => (sp.head === 'arm' || sp.head === 'float') && !CLOSED_HELMS.includes(sp.helm);
 export const PAINTS = [0x9a2a1a, 0xe8e4dc, 0x2a4a8a, 0x1a1a1a, 0xc8a24a];
 export const METALS_WORN = { gold: 0xd4a82a, silver: 0xc8ccd4 };
 function faceMarks(M, r, sp) {
@@ -366,13 +415,32 @@ function spectacles(M, r, col) {
   for (const s of [1, -1]) { for (let a = 0; a < 16; a++) { const t = a / 16 * TAU; hd.set(Math.round(s * 2.5 + Math.cos(t) * 1.6), Math.round(B + 6.5 + Math.sin(t) * 1.6), FZ + 1, col); } }
   hd.set(0, B + 7, FZ + 1, col);
 }
-function goblinEars(M, r, skin) { const hd = M.parts.head.grid; for (const s of [1, -1]) { hd.line(s * (r.W + 1), r.B + 5, 0, s * (r.W + 7), r.B + 7, -2, skin, 0.9); hd.line(s * (r.W + 6), r.B + 7, -2, s * (r.W + 9), r.B + 8, -3, shade(skin, 0.85), 0.5); hd.set(s * (r.W + 2), r.B + 5, 1, shade(skin, 0.7)); } }
-function tusks(M, r) { const hd = M.parts.head.grid; for (const s of [1, -1]) { hd.set(s * 3, r.B + 1, r.FZ + 1, 0xf0e8d0); hd.set(s * 3, r.B + 2, r.FZ + 1, 0xf0e8d0); hd.set(s * 3, r.B + 3, r.FZ + 1, 0xe0d8c0); } }
-function fangs(M, r) { const hd = M.parts.head.grid; hd.set(-1, r.B + 1, r.FZ, 0xffffff); hd.set(1, r.B + 1, r.FZ, 0xffffff); }
-function blankFace(M, r, skin) {
+// a goblin's ears: long and pointed out to the sides, one torn short with a notch bitten out, or drooping
+function goblinEars(M, r, skin, kind) {
+  const hd = M.parts.head.grid, lo = shade(skin, 0.85);
+  for (const s of [1, -1]) {
+    if (kind === 'low') { hd.line(s * (r.W + 1), r.B + 6, 0, s * (r.W + 7), r.B + 3, -1, skin, 0.9); hd.line(s * (r.W + 6), r.B + 3, -1, s * (r.W + 8), r.B + 1, -1, lo, 0.5); }
+    else if (kind === 'torn' && s < 0) { hd.line(s * (r.W + 1), r.B + 5, 0, s * (r.W + 4), r.B + 6, -1, skin, 0.9); hd.set(s * (r.W + 5), r.B + 6, -1, lo); hd.del(s * (r.W + 3), r.B + 7, -1); hd.set(s * (r.W + 4), r.B + 5, -1, 0x7a2a1a); }
+    else { hd.line(s * (r.W + 1), r.B + 5, 0, s * (r.W + 7), r.B + 7, -2, skin, 0.9); hd.line(s * (r.W + 6), r.B + 7, -2, s * (r.W + 9), r.B + 8, -3, lo, 0.5); }
+    hd.set(s * (r.W + 2), r.B + 5, 1, shade(skin, 0.7));
+  }
+}
+// tusks from the lower jaw: short, long (up past the lip to the cheek, curving out), or one broken off
+function tusks(M, r, kind) {
+  const hd = M.parts.head.grid;
+  for (const s of [1, -1]) {
+    const n = kind === 'long' ? 6 : kind === 'broken' && s < 0 ? 1 : 3;
+    for (let k = 0; k < n; k++) hd.set(s * (3 + (kind === 'long' && k >= 3 ? 1 : 0)), r.B + 1 + k, r.FZ + 1 + (kind === 'long' && k >= 4 ? 1 : 0), k >= n - 1 ? 0xe0d8c0 : 0xf0e8d0);
+    if (kind === 'broken' && s < 0) hd.set(s * 3, r.B + 2, r.FZ + 1, 0xa89a80);
+  }
+}
+function fangs(M, r, long) { const hd = M.parts.head.grid; for (const x of [-1, 1]) { hd.set(x, r.B + 1, r.FZ, 0xffffff); if (long) { hd.set(x, r.B, r.FZ, 0xffffff); hd.set(x, r.B + 1, r.FZ + 1, 0xf4f0f0); } } }
+// a doppelganger's own face: three holes, or (this game's choice) smooth and featureless, a shape not yet taken
+function blankFace(M, r, skin, smooth) {
   const hd = M.parts.head.grid, { B, FZ, W } = r;
   carve(hd, (x, y, z) => y >= r.B && !r.inSkull(x, y, z));
   hd.paint((x, y, z) => y >= B && z === FZ, skin);
+  if (smooth) { hd.paint((x, y, z) => y >= B + 3 && y <= B + 9 && z === FZ && Math.abs(x) <= 3, tint(skin, 0.12)); return; }
   for (const s of [1, -1]) hd.box(s * 2, B + 6, FZ, s * 3, B + 7, FZ, 0x080808);
   hd.box(-1, B + 2, FZ, 1, B + 2, FZ, 0x080808);
   void W;
@@ -427,21 +495,66 @@ function slimeGel(M, r, skin) {
   }
   const hd = M.parts.head.grid; for (let k = 1; k <= 2; k++) hd.set(1, r.B - k, r.FZ - 1, skin);
 }
+// a bard's lute slung across the back by its strap: the pear-shaped bowl low on the left, a spruce face with a
+// carved rose and a bridge, the neck rising past the right shoulder to a pegbox bent back, and the strap over the chest
+function backLute(M, r) {
+  const tor = M.parts.torso.grid, Y0 = r.topRow - 6, zb = (r.backOf(tor, 0, Y0) ?? -3) - 1, L = M.part('lute', 'torso', [0, Y0, zb]);
+  const wood = 0x8a4a22, stave = 0xa8622e, rib = 0x5a2c14, face = 0xd8b478, neck = 0x4a2a16, peg = 0x1e140c;
+  // part grids share the figure's own frame, so everything is placed from (0, Y0, zb): the face lies against the back and
+  // the ribbed bowl bulges out behind; the long axis runs from 12 below the strap point on the left to 9 above it on the right
+  const ax = [11, 21], len = Math.hypot(...ax), ux = ax[0] / len, uy = ax[1] / len, at = (k, side) => [-5 + ux * k - uy * side, Y0 - 12 + uy * k + ux * side];
+  for (let k = 0; k <= 11; k++) {
+    const w = Math.round(Math.sin(Math.min(1, (k + 1) / 12) * Math.PI * 0.95) * 4.6);
+    for (let sd = -w; sd <= w; sd++) {
+      const [x, y] = at(k, sd), X = Math.round(x), Y = Math.round(y), edge = Math.abs(sd) === w;
+      const depth = Math.round(Math.cos((sd / (w + 0.5)) * Math.PI / 2) * 3);
+      for (let d = 0; d <= depth; d++) L.set(X, Y, zb - 1 - d, d === depth ? (k === 0 ? rib : (sd & 1 ? stave : wood)) : wood);
+      L.set(X, Y, zb, edge ? rib : face);
+    }
+  }
+  // the neck past the right shoulder, frets on its outer side, then the pegbox bent back with its pegs
+  for (let k = 12; k <= 23; k++) { const [x, y] = at(k, 0), X = Math.round(x), Y = Math.round(y); L.set(X, Y, zb, neck); L.set(X + 1, Y, zb, neck); L.set(X, Y, zb - 1, k % 3 === 0 ? 0xc8c0b0 : neck); L.set(X + 1, Y, zb - 1, neck); }
+  for (let k = 24; k <= 27; k++) { const [x, y] = at(k, 0), X = Math.round(x), Y = Math.round(y), z = zb - 1 - (k - 24); L.set(X, Y, z, peg); L.set(X + 1, Y, z, peg); if (k % 2 === 0) { L.set(X - 1, Y, z, 0xd8c8a0); L.set(X + 2, Y, z, 0xd8c8a0); } }
+  // the strap from the right shoulder over the chest to the left hip
+  for (let y = r.topRow - 1; y >= r.topRow - 16; y--) { const x = Math.round(-4 + (y - r.topRow + 16) * 0.55), z = r.frontOf(tor, x, y); if (z != null) tor.set(x, y, z + 1, 0x5a3a1e); }
+}
 // a dullahan's high collar, holding the head on, with a brooch at the throat and the seam showing just above it
 function dullahanCollar(M, r, col) {
   const hd = M.parts.head.grid, rows = new Set(); let nw = 0;
-  hd.each((x, y) => { if (y < r.B) { rows.add(y); nw = Math.max(nw, Math.abs(x)); } });
+  // the neck's rows and width (not hair or a beard hanging below the head)
+  hd.each((x, y, z) => { if (y < r.B && Math.abs(x) <= 3 && z >= -3 && z <= 0) { rows.add(y); nw = Math.max(nw, Math.abs(x)); } });
   const ys = [...rows].sort((a, b) => a - b), seam = mix(r.skin, 0x7a1a1a, 0.55), w = nw + 1;
   ys.forEach((y, i) => {
     if (i === ys.length - 1 && ys.length > 1) { hd.each((x, yy, z, v) => { if (yy === y && (v === r.skin || v === r.skin2)) hd.set(x, yy, z, seam); }); return; }
     for (let x = -w; x <= w; x++) for (let z = -w; z <= w + 1; z++) if (Math.abs(x) === w || z === -w || z === w + 1) hd.set(x, y, z, i === 0 ? shade(col, 0.8) : col);
   });
   hd.set(0, ys[0], w + 2, 0xd8b048);
+  return w;
+}
+// A dullahan's head taken off: the neck and its collar stay on the shoulders (a part of their own) and the head is moved,
+// after meshing (reseatHead), to float a hand's breadth over the collar or to be carried in the left hand at the hip.
+function detachHead(M, r, mode, w) {
+  const hd = M.parts.head.grid, neck = M.part('neck', 'torso', [...M.parts.head.pivot]), stay = [];
+  hd.each((x, y, z, v) => { if (y < r.B && Math.abs(x) <= w && z >= -w && z <= w + 2) stay.push([x, y, z, v]); });
+  for (const [x, y, z, v] of stay) { hd.del(x, y, z); neck.set(x, y, z, v); }
+  // floating: a pale light rises from the cut to where the head should sit
+  if (mode === 'float') for (let y = r.B; y <= r.B + 3; y++) for (const [x, z] of [[0, 0], [1, -1], [-1, -1], [0, -2]]) if (H(x, y, z) < 0.75 - (y - r.B) * 0.15) neck.set(x, y, z, glow(0x9ad0f0));
+}
+function reseatHead(out, r, mode, HR) {
+  const P = out.pivots, old = P.head[0];
+  // float: 5 rows up; carried: in front of the left hip, its middle at the height of the hand, the forearm bent under it
+  // (models.js bends it while the arm is free); it rides on the upper arm, so it swings as she walks
+  const at = mode === 'float' ? [old[0], old[1] + 5, old[2] + 0.5] : [r.armX - 0.5, r.Wr - 1 - HR * 0.58, 7.2];
+  const d = [at[0] - old[0], at[1] - old[1], at[2] - old[2]];
+  const shift = (n) => { const p = P[n][0]; P[n] = [[p[0] + d[0], p[1] + d[1], p[2] + d[2]], P[n][1], P[n][2]]; for (const k of Object.keys(P)) if (P[k][1] === n) shift(k); };
+  shift('head');
+  if (mode === 'arm') { P.head = [P.head[0], 'uArmL', P.head[2]]; out.r.top = (r.B + 1) * S; out.cradle = true; }
+  else out.r.top += 5 * S;
 }
 // an ogre's heavy brow
 function ogreBrow(M, r, skin) { const hd = M.parts.head.grid; for (let x = -4; x <= 4; x++) if (x !== 0) hd.set(x, r.B + 8, r.FZ + 1, shade(skin, 0.85)); hd.set(0, r.B + 7, r.FZ + 1, shade(skin, 0.9)); }
 // a minotaur's head: a bull's skull and muzzle, ears out to the sides, horns that sweep out and up, a forelock between them
-function bullHead(M, r, skin, eye, horn) {
+function bullHead(M, r, skin, eye, horn, ring) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(skin, 0.8), muz = mix(skin, 0x9a8a80, 0.45), hornD = shade(horn, 0.55), lock = shade(skin, 0.6);
   clearHead(M, r);
   // a thick neck out of the shoulders, then the skull, then a long muzzle
@@ -455,6 +568,8 @@ function bullHead(M, r, skin, eye, horn) {
     for (let t = 0; t <= 1; t += 0.03) hd.ell(s * (W - 1 + t * 9), B + 13 + t * t * 8, 0.5 + t * 3, 2.1 - t * 1.5, 2.1 - t * 1.5, 2.1 - t * 1.5, t > 0.78 ? hornD : horn);
   }
   hd.ell(0, B + 14, 1, 2.6, 1.6, 1.8, (x, y, z) => noise(lock, x, y, z, 0.3));
+  // a ring through the nose
+  if (ring) for (let a = 0; a < 20; a++) { const t = a / 20 * TAU, y = B + 0.4 + Math.cos(t) * 1.8, x = Math.sin(t) * 1.8; if (y < B + 1.5) hd.set(Math.round(x), Math.round(y), FZ + 8, a & 1 ? ring : shade(ring, 0.8)); }
 }
 function furCoat(M, r, skin) { const lo = shade(skin, 0.86); for (const n in M.parts) if (n !== 'head') { const g = M.parts[n].grid; g.each((x, y, z, v) => { if ((v === r.skin || v === r.skin2) && H(x, y * 2, z) < 0.3) g.set(x, y, z, lo); }); } }
 
@@ -463,19 +578,59 @@ function tail(M, r, skin, tip) {
   for (let i = 0; i <= 22; i++) { const k = i / 22, y = r.Wt - 3 - k * 10 - k * k * 6, z = zb - i * 0.9, rr = 2.2 - k * 1.5; t.ell(Math.sin(k * 3) * 1.5, y, z, rr, rr, rr, (x, yy, zz) => ((x + yy + zz) % 3 === 0 ? shade(skin, 0.85) : skin)); }
   if (tip) { const y = r.Wt - 19, z = zb - 21; t.ell(Math.sin(3) * 1.5, y - 1, z - 1, 2.2, 1.4, 1.2, tip); }
 }
-function wings(M, r, col, dark) {
+// wings from the shoulder blades; a higher angel may have two or three pairs (this game's choice): the second pair below
+// and smaller, the third above, swept up. Each extra pair hangs from the first, so they beat together.
+function wings(M, r, col, dark, pairs = 1) {
   const zb = (r.backOf(M.parts.torso.grid, 0, r.topRow - 4) ?? -3) - 1, hi = tint(col, 0.2), lo = shade(col, 0.82), out = [];
+  const draw = (w, s, y0, z, span, lenK, lift) => {
+    // the arm of the wing rises out and up, the feathers hang from it in rows, longest at the tip
+    for (let i = 0; i <= span; i++) {
+      const k = i / span, x = s * (2 + i), y = y0 + Math.sin(k * Math.PI * 0.8) * lift, len = (6 + k * 16) * lenK;
+      w.set(x, Math.round(y), z, hi); w.set(x, Math.round(y) + 1, z, hi);
+      for (let j = 1; j <= len; j++) { const c = j > len - 3 ? (dark ? shade(col, 0.6) : lo) : (i % 3 === 0 ? lo : col); w.set(x, Math.round(y - j), z - (j > len * 0.6 ? 1 : 0), c); }
+    }
+  };
   for (const n of ['L', 'R']) {
     const s = n === 'L' ? 1 : -1, w = M.part('wing' + n, 'torso', [s * 2, r.topRow - 4, zb]);
-    // the arm of the wing rises out and up, the feathers hang from it in rows, longest at the tip
-    for (let i = 0; i <= 26; i++) {
-      const k = i / 26, x = s * (2 + i), y = r.topRow - 4 + Math.sin(k * Math.PI * 0.8) * 9, len = 6 + k * 16;
-      w.set(x, Math.round(y), zb, hi); w.set(x, Math.round(y) + 1, zb, hi);
-      for (let j = 1; j <= len; j++) { const c = j > len - 3 ? (dark ? shade(col, 0.6) : lo) : (i % 3 === 0 ? lo : col); w.set(x, Math.round(y - j), zb - (j > len * 0.6 ? 1 : 0), c); }
-    }
+    draw(w, s, r.topRow - 4, zb, 26, 1, 9);
     out.push('wing' + n);
+    if (pairs >= 2) { const w2 = M.part('wing2' + n, 'wing' + n, [s * 2, r.topRow - 10, zb - 1]); draw(w2, s, r.topRow - 10, zb - 1, 18, 0.62, 4); out.push('wing2' + n); }
+    if (pairs >= 3) { const w3 = M.part('wing3' + n, 'wing' + n, [s * 2, r.topRow - 1, zb - 2]); draw(w3, s, r.topRow + 1, zb - 2, 15, 0.5, 13); out.push('wing3' + n); }
   }
   return out;
+}
+// a dragonoid's horns (this game's choice, not Sebas's): swept back along the head, or a crown of short spikes
+function dragonHorns(M, r, kind, scale) {
+  const hd = M.parts.head.grid, { B, HR } = r, hc = shade(mix(scale, 0xd8ccb0, 0.2), 0.7), tip = tint(hc, 0.55);
+  if (kind === 'swept') for (const s of [1, -1]) for (let t = 0; t <= 1; t += 0.03) hd.ell(s * (4.5 + t * 2), B + HR - 1 + t * 4 - t * t * 2, 2 - t * 10, 1.9 - t * 1.5, 1.9 - t * 1.5, 1.9 - t * 1.5, t > 0.72 ? tip : hc);
+  if (kind === 'crown') for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * Math.PI * 1.2, x = Math.sin(a) * 5, z = r.hcz + Math.cos(a) * 3.5 - 1.5, h = 5 - Math.abs(i - 3) * 0.6; hd.ell(x, B + HR + 0.5, z, 1.1, 1, 1.1, hc); hd.line(x, B + HR, z, x * 1.15, B + HR + h, z - 1.5, hc, 0.6); hd.set(Math.round(x * 1.15), Math.round(B + HR + h), Math.round(z - 1.5), tip); }
+}
+// a slime's core: a glowing heart showing through the gel and the clothes over it
+function slimeCore(M, r, col) {
+  const tor = M.parts.torso.grid, y0 = Math.round(r.Wt + (r.topRow - r.Wt) * 0.6), x0 = 2;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const d = Math.hypot(dx, dy); if (d > 2.2) continue; const z = r.frontOf(tor, x0 + dx, y0 + dy); if (z != null) tor.set(x0 + dx, y0 + dy, z, glow(d < 1 ? tint(col, 0.45) : col)); }
+}
+// a skeleton's bones: clean, cracked, green with moss, or charred black with embers in the cracks
+function boneWear(M, r, kind, bone) {
+  const near = (v) => { const a = ch(v), b = ch(bone); return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 150; };
+  for (const n in M.parts) {
+    const g = M.parts[n].grid, ch2 = [];
+    g.each((x, y, z, v) => { if (v >= 0 && near(v) && outer(g, x, y, z)) ch2.push([x, y, z, v]); });
+    for (const [x, y, z, v] of ch2) {
+      const h = H(x * 3, y, z * 7);
+      if (kind === 'cracked' && (h < 0.07 || (H(x, y + 1, z) < 0.07 && h < 0.3))) g.set(x, y, z, shade(v, 0.5));
+      if (kind === 'mossy' && h < 0.22 && H(x, y * 2, z) < 0.6) g.set(x, y, z, h < 0.1 ? 0x4a6a2a : 0x6a8a3a);
+      if (kind === 'charred') g.set(x, y, z, h < 0.04 ? glow(0xff7a2a) : mix(v, 0x241e1a, h < 0.5 ? 0.72 : 0.6));
+    }
+  }
+}
+// a zombie sewn together: a seam across the brow and down the cheek, and round each upper arm
+function zombieStitches(M, r) {
+  const hd = M.parts.head.grid, { B, FZ } = r, th = 0x2a1a1a;
+  const seam = (g, pts) => { for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let k = 0; k <= n; k++) { const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n); g.set(x, y, FZ, th); if (k % 2 === 0) { g.set(x, y + 1, FZ, th); g.set(x, y - 1, FZ, th); } } } };
+  seam(hd, [[-5, B + 12], [-1, B + 11], [3, B + 12]]);
+  seam(hd, [[4, B + 5], [5, B + 2]]);
+  for (const n of ['uArmL', 'uArmR']) { const g = M.parts[n].grid, y = Math.round(r.E + 3), pts = []; g.each((x, yy, z) => { if (yy === y && outer(g, x, yy, z)) pts.push([x, z]); }); for (const [x, z] of pts) { g.set(x, y, z, th); if ((x + z) & 1) { g.set(x, y + 1, z, th); g.set(x, y - 1, z, th); } } }
 }
 function halo(M, r) { const hd = M.parts.head.grid; for (let a = 0; a < 40; a++) { const t = a / 40 * TAU; hd.set(Math.round(Math.sin(t) * 5.5), r.B + r.HR + 4, Math.round(r.hcz + Math.cos(t) * 5.2), glow(0xffe890)); } }
 function longCape(M, r, col, collar) {
@@ -699,27 +854,29 @@ export function buildFolk(sp, R) {
     if (race === 'skeleton') { if (!D.L.dress && !plate && D.armor !== 'chain' && D.armor !== 'leather') bones(M, r, skin); else for (const n of ['L', 'R']) { const fa = M.parts['fArm' + n].grid, ax = (n === 'L' ? 1 : -1) * r.armX; carve(fa, (x, y) => y < r.Wr && Math.abs(x - ax) <= 1 && ((y + 9) & 1) && H(x, y, 0) < 0.6); } }
     const eyes = sp.eyes ?? R.eyes;
     if (race === 'skeleton' && !['greathelm', 'horned', 'momon', 'hood', 'cowl'].includes(sp.helm)) skull(M, r, skin, eyes || 0xff4030);
-    if (race === 'lizardman') { reptileHead(M, r, skin, eyes); scales(M, r, skin); }
-    if (R.insect) { insectHead(M, r, skin, eyes || 0x30ff90); scales(M, r, skin); }
-    if (R.blank) blankFace(M, r, skin);
-    if (R.tentacles) tentacleHead(M, r, skin, eyes || 0xf4f0e8);
-    if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn); furCoat(M, r, skin); }
-    if (R.slime) slimeGel(M, r, skin);
+    if (race === 'skeleton' && ['cracked', 'mossy', 'charred'].includes(sp.wear)) boneWear(M, r, sp.wear, skin);
+    if (race === 'lizardman') { reptileHead(M, r, skin, eyes, sp.crest); scales(M, r, skin); }
+    if (R.insect) { insectHead(M, r, skin, eyes || 0x30ff90, sp.antennae); scales(M, r, skin); }
+    if (R.blank) blankFace(M, r, skin, sp.face === 'smooth');
+    if (R.tentacles) tentacleHead(M, r, skin, eyes || 0xf4f0e8, sp.feelers);
+    if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn, sp.ring); furCoat(M, r, skin); }
+    if (R.slime) { slimeGel(M, r, skin); if (sp.core) slimeCore(M, r, sp.core); }
     if (plainFace(race, R)) faceMarks(M, r, sp);
     if (sp.glasses) spectacles(M, r, sp.glasses);
-    if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff); seams(M, r, shade(skin, 0.7)); }
-    if (race === 'goblin') goblinEars(M, r, skin);
-    if (R.tusks) tusks(M, r);
-    if (race === 'vampire' || R.wolf) fangs(M, r);
-    if (R.scaled) dragonScales(M, r, sp.feature ?? R.scaled);
-    if (R.collar && !['greathelm', 'horned', 'momon'].includes(sp.helm)) dullahanCollar(M, r, sp.feature ?? R.collar);
+    if (R.construct) { constructFace(M, r, skin, eyes || 0x40e0ff); seams(M, r, sp.joints ?? shade(skin, 0.7)); }
+    if (race === 'goblin') goblinEars(M, r, skin, sp.ears);
+    if (R.tusks) tusks(M, r, sp.tusks);
+    if (race === 'vampire' || R.wolf) fangs(M, r, sp.fangs === 'long');
+    if (R.scaled) { dragonScales(M, r, sp.feature ?? R.scaled); if (sp.horns === 'swept' || sp.horns === 'crown') dragonHorns(M, r, sp.horns, sp.feature ?? R.scaled); }
+    const collarW = R.collar && !CLOSED_HELMS.includes(sp.helm) ? dullahanCollar(M, r, sp.feature ?? R.collar) : 0;
     if (R.brow) ogreBrow(M, r, skin);
-    if (R.zombie) zombieRot(M, r);
+    if (R.zombie) { zombieRot(M, r); if (sp.stitches) zombieStitches(M, r); }
     const extras = [];
     if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
-    if (R.wings || sp.wings) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon'));
+    if (R.wings || sp.wings) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1));
     if (R.wolf) { furTail(M, r, sp.tailCol ?? D.L.hair); extras.push('tail'); }
     if (R.bull) { cowTail(M, r, skin); extras.push('tail'); }
+    if (sp.back === 'lute') { backLute(M, r); extras.push('lute'); }
     // headgear
     if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);
     if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes);
@@ -729,7 +886,11 @@ export function buildFolk(sp, R) {
     if (R.halo && !sp.noHalo) halo(M, r);
     if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
     else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }
-    return finish(M, r, handLow(M, r), extras);
+    const off = collarW && headOff(sp) ? sp.head : null;
+    if (off) detachHead(M, r, off, collarW);
+    const out = finish(M, r, handLow(M, r), extras);
+    if (off) reseatHead(out, r, off, r.HR);
+    return out;
   });
   const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;

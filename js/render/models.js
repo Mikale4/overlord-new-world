@@ -1,7 +1,7 @@
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
 import * as THREE from '../../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
-import { buildFolk, rigFolk, FOLK_S } from './folk.js';
+import { buildFolk, rigFolk, FOLK_S, raceHair } from './folk.js';
 import { buildBeast } from './beasts.js';
 import { buildHorror } from './horror.js';
 
@@ -104,15 +104,17 @@ const ARMOR = {
   darkplate: { body: 0x24222a, trim: 0x8a1a1a }, gi: { body: 0xd8d0c0, trim: 0x2a2a2a }, priest: { body: 0xe0dcd0, trim: 0xc0a040 },
   fine: { body: 0x2a3a7a, trim: 0xc0a040 },
 };
-const WEAPON_COL = { iron: 0x9aa0a8, steel: 0xc0c6cc, mithril: 0xa8e0f0, orichalcum: 0xe0b070, adamantite: 0x50607a, wood: 0x7a5530, dark: 0x2a2030, gold: 0xd4a82a, bone: 0xddd6c3, flame: 0xff8a2a };
+const WEAPON_COL = { iron: 0x9aa0a8, steel: 0xc0c6cc, mithril: 0xa8e0f0, orichalcum: 0xe0b070, adamantite: 0x50607a, wood: 0x7a5530, dark: 0x2a2030, gold: 0xd4a82a, bone: 0xddd6c3, flame: 0xff8a2a, frost: 0x9ad8ff, storm: 0x7a8cff, blood: 0x9a1a24 };
 
 export function randomLook(seed, race = 'human', o = {}) {
   const r = new RNG(typeof seed === 'string' ? hashStr(seed) : seed);
-  const L = RACE_LOOK[race] || RACE_LOOK.human;
+  const L = RACE_LOOK[race] || RACE_LOOK.human, sex = o.sex || (r.chance(0.5) ? 'f' : 'm'), skin = o.skin ?? r.pick(L.skins), hair = o.hair ?? (L.hairs ? r.pick(L.hairs) : 0x222222);
+  // townsfolk wear their own people's hair (the first few of the race's styles), and now and then its other features
+  const pool = raceHair(race, sex), pick = r.int(0, 3), v = new RNG(hashStr(String(seed) + ':v')), [vk, vals] = VARIETY[race] || [];
   return {
-    race, sex: o.sex || (r.chance(0.5) ? 'f' : 'm'),
-    skin: o.skin ?? r.pick(L.skins), hair: o.hair ?? (L.hairs ? r.pick(L.hairs) : 0x222222),
-    hairStyle: o.hairStyle ?? r.int(0, 3), shirt: o.shirt ?? r.pick([0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a]),
+    race, sex, skin, hair,
+    ...(vk && o[vk] == null && v.chance(0.35) ? { [vk]: v.pick(vals) } : {}),
+    hairStyle: o.hairStyle ?? (race === 'human' ? pick : pool[Math.min(pick, pool.length - 1)] ?? pick), shirt: o.shirt ?? r.pick([0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a]),
     pants: o.pants ?? r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), armor: o.armor || 'cloth', armorCol: o.armorCol, helm: o.helm || 'none',
     weapon: o.weapon || 'none', metal: o.metal || 'iron', shield: !!o.shield, cape: o.cape ?? null, beard: o.beard,
     scale: o.scale, apron: o.apron,
@@ -126,7 +128,12 @@ export function randomLook(seed, race = 'human', o = {}) {
     ...Object.fromEntries(LOOK_EXTRAS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
   };
 }
-export const LOOK_EXTRAS = ['eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature'];
+export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
+  'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face'];
+// the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
+const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
+  insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],
+  skeleton: ['wear', ['cracked', 'mossy']], zombie: ['stitches', [true]], vampire: ['fangs', ['long']], brain_eater: ['feelers', ['six', 'short']] };
 
 // ---------------------------------------------------------------------------------------------
 function legGrid(sp, L, len) {
@@ -282,7 +289,7 @@ function folkHumanoid(sp) {
     body, hips: F.frames.hips, torso: J.torso, head: J.head, armL: J.uArmL, armR: J.uArmR, legL: J.thighL, legR: J.thighR,
     shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR,
     legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
-    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin',
+    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin', cradle: !!d.cradle,
   };
   root.userData.weapon = sp.weapon || 'none';
   root.userData.shield = !!sp.shield;
@@ -683,6 +690,7 @@ export function animate(model, dt, state, speed = 1) {
       }
     }
     if (carry) { er = -1.95; if (wpn === 'twin') el = er; }
+    if (R.cradle && !twoGrip && !lying) el = Math.min(el, -0.9);   // a dullahan's carried head, cradled in the left arm
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
   }
   holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt);

@@ -47,6 +47,8 @@ export function lookForChar(c) {
     armor: body?.vis?.armor || (c.look.armor || 'cloth'), armorCol: body?.vis?.armorCol ?? (body?.wc === 'cloth' && c.look.dye != null ? c.look.dye : c.look.armorCol),
     helm: head?.vis?.helm || 'none', shield: off ? (off.vis?.shield || true) : false,
     cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
+    // an instrument slung on the back (a bard's lute)
+    back: [c.equip.acc1, c.equip.acc2].map((id) => ITEMS[id]?.vis?.back).find(Boolean) || null,
   };
 }
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.

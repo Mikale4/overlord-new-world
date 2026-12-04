@@ -18,6 +18,8 @@ const { MONSTERS } = await import('../js/data/monsters.js');
 const { PRESETS } = await import('../js/render/models.js');
 const CH = await import('../js/rpg/character.js');
 const { SPOTS, BANNER_COUNT } = await import('../js/world/tomb.js');
+const { B } = await import('../js/data/blocks.js');
+const { Entities } = await import('../js/game/entities.js');
 
 const HOUR = 3600, DAY = 86400;
 const world = new World({});
@@ -88,11 +90,14 @@ function walkable(w, a, b) {
 const walkTo = (g, at) => { g.placePlayer(at); g.tombPeriodic(); };
 
 test('the Tomb\'s guards are real units with their own looks, at their canon levels', () => {
-  for (const mid of ['eight_edge', 'narberal', 'lupusregina', 'vampire_bride']) {
+  assert.ok(PRESETS[MONSTERS.death_knight.model], 'Albedo\'s Death Knights have bodies of their own');
+  for (const mid of ['eight_edge', 'narberal', 'lupusregina', 'vampire_bride', 'albedo']) {
     assert.ok(MONSTERS[mid]?.unique, mid);
     assert.ok(PRESETS[MONSTERS[mid].model], `${mid} has a body of its own`);
   }
-  assert.deepEqual(NZ.WATCH.map((w) => w.units[0][0]), ['eight_edge', 'narberal', 'shalltear']);
+  assert.deepEqual(NZ.WATCH.map((w) => w.units[0][0]), ['eight_edge', 'narberal', 'shalltear', 'albedo']);
+  assert.equal(MONSTERS.albedo.lvl, 100);
+  assert.equal(MONSTERS.albedo.model, 'albedo_armor', 'in Hermes Trismegistus, her black armour');
   assert.equal(MONSTERS.narberal.lvl, 63);
   assert.equal(MONSTERS.eight_edge.lvl, 48);
 });
@@ -165,6 +170,67 @@ test('beaten by the watch: taken inside alive, and brought before Ainz Ooal Gown
   pick(g, /Continue/);
   assert.equal(g.mode, 'explore');
   assert.ok(g.save('1'), 'and the game can be saved again');
+});
+
+test('the Fourth Floor: an arch at the north end of the Glacier, the Underground Lake, Gargantua in the water, and back', () => {
+  const g = makeGame(), S = g.S;
+  g.enterTomb('captive');
+  pick(g, /Continue/);
+  assert.equal(g.tomb.find('gate_lake'), undefined, 'not while you are locked in');
+  g.tomb.use(g.tomb.find('lupus'));
+  pick(g, /Follow her/);
+  assert.ok(g.tomb.find('gate_lake'), 'with the bars open, the dark stands in the other arch too');
+  assert.ok(walkable(g.world, SPOTS.cell, SPOTS.gateLake), 'out of the cell and across the snow to it, on foot');
+  walkTo(g, SPOTS.gateLake);
+  assert.equal(g.tomb.stage, 'lake');
+  assert.equal(g.shown.title, 'The Fourth Floor');
+  assert.match(g.placeName(), /Underground Lake \(Fourth Floor\)/);
+  assert.match(S.journal.at(-1).text || S.journal.at(-1), /Gargantua/);
+  pick(g, /Continue/);
+  assert.ok(g.tomb.find('gargantua_body'), 'Gargantua stands in the lake');
+  assert.ok(g.world.getBlock(Math.floor(SPOTS.gargantua.x), SPOTS.gargantua.y, Math.floor(SPOTS.gargantua.z)) === 0 || g.world.getBlock(Math.floor(SPOTS.gargantua.x), SPOTS.gargantua.y, Math.floor(SPOTS.gargantua.z)) === B.WATER, 'on the lake bed, in the water');
+  assert.ok(walkable(g.world, SPOTS.lakeIn, SPOTS.lakeShore), 'from the arch down to the shore');
+  g.placePlayer(SPOTS.lakeShore, 0);
+  const t = Entities.prototype.nearestTalkable.call({ list: g.entities.list }, g.player.body.pos, 0); // facing south, over the water
+  assert.equal(t?.tomb?.label, 'Look at Gargantua', 'he is spoken to from the shore');
+  g.tomb.use(t);
+  assert.match(g.shown.text, /thirty metres/);
+  assert.match(g.shown.text, /does not think/);
+  pick(g, /Continue/);
+  assert.equal(g.save('1'), false, 'still nothing is saved inside the Tomb');
+  // and back up through the arch behind you, to Lupusregina, who is still waiting
+  walkTo(g, SPOTS.lakeGate);
+  assert.equal(g.tomb.stage, 'escort');
+  assert.match(g.placeName(), /Glacier/);
+  assert.ok(g.tomb.find('lupus'), 'she waited');
+  walkTo(g, SPOTS.gateLake);
+  assert.equal(g.tomb.stage, 'lake', 'you can go down again');
+  assert.equal(g.shown, null, 'without the whole speech the second time');
+  walkTo(g, SPOTS.lakeGate);
+  walkTo(g, SPOTS.gateUp);
+  assert.equal(g.shown.title, 'Up out of the dark', 'and on up to the Throne Room as before');
+});
+
+test('the Throne Room: Victim and Pandora\'s Actor stand with the other Guardians', () => {
+  const g = makeGame();
+  g.enterTomb('summons');
+  pick(g, /Continue/);
+  for (const id of ['victim', 'pandora']) assert.ok(g.tomb.find(id), `${id} is there`);
+  assert.ok(PRESETS.victim && PRESETS.pandora && PRESETS.gargantua, 'each in a body of its own');
+  g.tomb.use(g.tomb.find('pandora'));
+  assert.match(g.shown.text, /bows/, 'before the master has spoken, they keep quiet');
+  pick(g, /Continue/);
+  walkTo(g, SPOTS.footOfDais);
+  assert.match(g.shown.text, /unborn child/);
+  assert.match(g.shown.text, /smooth egg/);
+  pick(g, /Nothing/);
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('victim'));
+  assert.match(g.shown.text, /Eighth Floor/);
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('pandora'));
+  assert.match(g.shown.text, /Guardian of the Treasury/);
+  assert.match(g.shown.text, /Wenn es meines Gottes Wille/);
 });
 
 test('sent for: a Gate opens where you stand, and brings you out in the hall before the Throne Room', () => {
@@ -254,6 +320,24 @@ test('beating the watch: its master wants to see you, and the next watch is wors
   S.t += 3 * HOUR;
   g.scenes.nazarickApproach(20);
   assert.equal(g.shown.title, 'Shalltear Bloodfallen');
+  pick(g, /^Fight$/);
+  endFight(g, 'victory');
+  assert.match(g.shown.text, /de arinsu/);
+  pick(g, /Continue/);
+  // and after Shalltear, Albedo, with two Death Knights; and she is the last: beat her, and she comes again
+  S.t += 3 * HOUR;
+  g.scenes.nazarickApproach(20);
+  assert.equal(g.shown.title, 'Albedo');
+  assert.match(g.shown.text, /Overseer of the Floor Guardians/);
+  pick(g, /^Fight$/);
+  assert.deepEqual(g.fought.enemies.map((u) => u.mid), ['albedo', 'death_knight', 'death_knight']);
+  endFight(g, 'victory');
+  assert.match(g.shown.text, /Hermes Trismegistus/);
+  assert.match(g.shown.text, /send her again/);
+  pick(g, /Continue/);
+  S.t += 3 * HOUR;
+  g.scenes.nazarickApproach(20);
+  assert.equal(g.shown.title, 'Albedo', 'nothing worse than her');
 });
 
 test('running from the watch gets you away, out of its reach, and it does not come again at once', () => {

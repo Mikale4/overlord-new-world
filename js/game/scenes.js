@@ -370,7 +370,7 @@ export class Scenes {
   }
   // ------------------------------------------------------------------ the watch on the Tomb (rpg/nazarick.js WATCH)
   // It comes up out of the grass: shadow demons and an Eight Edge Assassin; after you have beaten that, Narberal
-  // Gamma leads it; after that, Shalltear Bloodfallen comes herself.
+  // Gamma leads it; after that, Shalltear Bloodfallen comes herself; and after her, Albedo, with two Death Knights.
   nazarickWatch() {
     const g = this.g, S = g.S, N = NZ.naz(S), tier = NZ.watchTier(S), W = NZ.WATCH[tier], enemy = N.stance === 'enemy';
     this.active = { id: 'naz_watch' };
@@ -380,12 +380,14 @@ export class Scenes {
     if (tier === 0) { this.actor('eight_edge', T, 0, { dist: 4 }); this.actor('imp', T, 1, shade); this.actor('imp', T, 2, shade); }
     if (tier === 1) { this.actor('narberal', T, 0, { dist: 5 }); this.actor('eight_edge', T, 1, { dist: 4 }); this.actor('imp', T, 2, shade); }
     if (tier === 2) { this.actor('shalltear_armor', T, 0, { dist: 4 }); this.actor('vampire_bride', T, 1, { dist: 4 }); this.actor('vampire_bride', T, 2, { dist: 4 }); }
+    if (tier === 3) { this.actor('albedo_armor', T, 0, { dist: 4 }); this.actor('death_knight', T, 1, { dist: 4.5 }); this.actor('death_knight', T, 2, { dist: 4.5 }); }
     const owed = NZ.audienceOwed(S) && !!N.stance; // an informer: let go from its prison, never heard by its master
     const why = enemy ? 'The Tomb does not warn its enemies twice. ' : owed ? 'The Tomb let you go once, and you came back. ' : N.stance ? 'You were told not to come to the Tomb uninvited. ' : 'You were warned. ';
     const text = [
       `${why}The grass is empty, and then it is not. Your shadow stretches the wrong way across the ground and stands up, and two more stand up with it: demons of living darkness with long white claws. Behind them something unfolds out of the dark, all legs and blades, eight of them, and their edges catch the light.\n\nNothing speaks. They have been told what to do with you.`,
       `${why}A maid in black and white is standing on the tomb's wall with her arms folded, black hair tied back, looking down at you the way you would look at a beetle on a dinner plate.\n\n"This lower lifeform again," says Narberal Gamma of the Pleiades. "The master was too kind to you." Lightning crawls over her fingers. Around you, the shadows stand up.`,
       `${why}The air turns cold and smells of blood. A girl walks out of nothing in plate the colour of fresh blood, white wings folded at her back, a lance twice her height resting on her shoulder and two pale women in white at her heels. She was wearing a ball gown a moment ago; the gown is gone, the armour simply there.\n\n"So you are the one who keeps knocking on our door, de arinsu," says Shalltear Bloodfallen, Guardian of the First, Second and Third Floors. She smiles, and her teeth are not human teeth. "Ainz-sama said I may play with you a little."`,
+      `${why}Two knights of black iron come up out of the ground either side of you, taller than any man, each with a flamberge as long as you are and a great shield, and stand there. Between them walks a figure in full plate of black, horned and spiked, a bardiche in its hands. Black wings open behind it.\n\nThe helm turns to you. The voice inside it is a woman's, soft and lovely, and it has no warmth in it at all. "Shalltear went home and told everyone how much fun she had. I am Albedo, the Overseer of the Floor Guardians." The bardiche comes down level. "Ainz-sama is too generous with you. I am not."`,
     ][tier];
     const units = () => W.units.map(([mid, lvl, model]) => unitFromMonster(mid, 'enemy', { lvl, model }));
     const alive = NZ.takenAlive(S);
@@ -398,7 +400,7 @@ export class Scenes {
       { label: !enemy ? 'Give yourself up' : alive ? 'Give yourself up (to be taken below and questioned)' : 'Lay down your weapons (this time they kill you)', fn: () => this.watchTaken(false) },
     ]);
   }
-  // who: the watch's tier (0–2), or 'lupus' when you went for Lupusregina when she warned you off
+  // who: the watch's tier (0–3), or 'lupus' when you went for Lupusregina when she warned you off
   watchFight(enemies, title, who) {
     const S = this.g.S, enemy = NZ.naz(S).stance === 'enemy';
     this.clearActors();
@@ -423,10 +425,11 @@ export class Scenes {
       0: 'The last of the shadows comes apart like smoke, and the thing with eight blades folds itself back into the dark it came out of, hurt. Nothing else moves on the grass.',
       1: 'Narberal Gamma looks at the blood on her sleeve as if she cannot understand what it is. "Impossible. A lower lifeform..." She says one word, [Greater Teleportation], and she is gone. The shadows go with her.',
       2: 'Shalltear Bloodfallen laughs, high and delighted, with your blood on her teeth. "How fun, de arinsu! But Ainz-sama said only to look at you, so..." A Gate opens behind her, and she steps back through it, still laughing.',
+      3: 'Albedo stands looking at a dent in Hermes Trismegistus, the black plate she wears, as if it has insulted her personally. "Ainz-sama will want to hear about this from me, not from Shalltear," she says, quite calmly, and the knights sink back into the ground. A Gate opens behind her. She looks at you once more over her shoulder before she steps through, and you will remember that look for a long time.',
     }[who];
     const after = r.summoned ? '\n\nThen a voice speaks inside your head, deep and calm, as if from very far below: "Interesting. Come no closer today. You will be sent for."'
-      : `\n\nThe Tomb will remember this.${who === 2 ? '' : ' Next time it will send something worse.'}`;
-    g.journal(`You beat the watch on the Great Tomb of Nazarick${who === 'lupus' ? ' (Lupusregina Beta)' : who ? ` (${NZ.WATCH[who].title})` : ''}. ${r.summoned ? 'Its master has sent word that you will be sent for.' : 'It will send something worse next time.'}`, true);
+      : `\n\nThe Tomb will remember this.${who === NZ.WATCH.length - 1 ? ' It will send her again.' : ' Next time it will send something worse.'}`;
+    g.journal(`You beat the watch on the Great Tomb of Nazarick${who === 'lupus' ? ' (Lupusregina Beta)' : who ? ` (${NZ.WATCH[who].title})` : ''}. ${r.summoned ? 'Its master has sent word that you will be sent for.' : who === NZ.WATCH.length - 1 ? 'It will send her again.' : 'It will send something worse next time.'}`, true);
     g.rumor('tomb_watch_' + S.t, 'somebody fought something out on the grassland west of Carne, at the white tomb. Lights, and screaming that was not human.', 'carne');
     this.say('Still standing', text + after, [{ label: 'Continue', fn: () => this.watchEnd() }]);
   }

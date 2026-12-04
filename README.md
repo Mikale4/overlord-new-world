@@ -80,6 +80,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Vampire** form is gaunt and hunched in purple rags, with a lamprey's mouth (rings of teeth round a long red
     tongue), glowing red eyes, long lavender hair and tendrils floating round her, long claws, and blood-red
     flames.
+  - **Albedo,** in two forms. In her **dress**: a white off-shoulder gown to the floor, long white opera gloves, a
+    gold spider-web necklace over the collarbones, straight black hair to the hips, slit gold eyes, curled ivory
+    goat's horns at the temples, and black feathered wings folded at her hips. In **Hermes Trismegistus**, her
+    armour: layered jet-black plate with a line of violet light down the breastplate, a closed helm with her horns
+    curling over it, tiers of tassets for a skirt, and her wings. Her weapon is a black bardiche with a crescent
+    blade edged in violet (Ginnungagap, the World Item, in its battle shape).
+  - **Aura Bella Fiora and Mare Bello Fiore,** the dark-elf twins: gold hair (hers short, his a bob), long ears, odd
+    eyes (hers right green and left blue, his the other way about), a white vest edged in gold with the guild's sign
+    over sleeves of dragon scale (red for her, blue for him). Aura wears white trousers, brown boots and a coiled
+    whip, and carries a bow; Mare wears a short white pleated skirt, blue scaled stockings, a cloak of green leaves
+    and an acorn on a chain, and carries the staff Shadow of Yggdrasil, black wood twisted round itself.
+  - **Victim,** Guardian of the Eighth Floor: a pink, unborn-looking angel about a metre long, curled up with arms
+    and legs folded, great dark eyes, a cord trailing below it, a ring of light over its head and two bare branches
+    for wings. It floats.
+  - **Pandora's Actor,** Guardian of the Treasury, made by Ainz himself: a face like a smooth pink egg with three
+    black holes in it, a khaki-yellow officer's uniform with a high collar, silver buttons, a black belt and cross
+    strap, breeches and tall black boots, and a peaked cap with the guild's sign.
+  - **Gargantua,** Guardian of the Fourth Floor: a siege golem of grey stone thirty metres tall, a small head sunk
+    between boulder shoulders, red eyes, and a red heart of light in its chest with red lines running out over the
+    stone.
 - **Blood Frenzy.** At the Death Contract hideout Shalltear walks out in her ball gown. Attack her, and when a
   blow takes her below 60% of her health she sees her own blood and loses herself: the gown tears, she becomes the
   True Vampire mid-fight (her model changes where she stands), and from then on she hits 35% harder, moves a step
@@ -577,8 +597,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     two Death Knights and two Elder Liches standing in theirs and turning their heads to follow you. Lupusregina
     walks ahead and waits for you if you fall behind.
   - **The Throne Room:** the 41 banners of the Supreme Beings, pillars, chandeliers, steps up to a dais and the
-    crystal throne. Ainz sits on it, Albedo stands beside it, and the Guardians (Cocytus, Demiurge, Aura, Mare and
-    Shalltear) stand at the foot of the dais. Walk up the carpet and the audience starts: serve the Tomb, trade with
+    crystal throne. Ainz sits on it, Albedo stands beside it, and the Guardians (Cocytus, Demiurge, Aura, Mare,
+    Shalltear, Victim floating a little above the floor, and Pandora's Actor) stand at the foot of the dais. Walk up the carpet and the audience starts: serve the Tomb, trade with
     it, refuse, or defy it. That answer is a dialogue choice. Before and after it you can speak to each Guardian,
     to Ainz, to the knights and the liches, and each has their own lines. Defy him and Demiurge stops pretending:
     he stands there for the rest of the audience in his true form, a frog-headed demon with leathery wings. Try to climb the dais and Albedo stops
@@ -586,6 +606,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **The Ice Prison and the Glacier (Fifth Floor):** a row of five ice cells with iron bars, bones in some of them,
     and outside them a yard with the Neuronist's chair, tables and a rack, lanterns on ice posts, and a snowfield
     ringed by ice cliffs, where Cocytus stands. An arch of dark stone and gold at the east end leads up.
+  - **The Underground Lake (Fourth Floor):** while Lupusregina is leading you across the Glacier, a second arch at
+    its north end stands open. Step into its dark and you come out in a cavern of rock under a roof lost in the dark,
+    at the end of a long black lake with lanterns on posts along its shore. Gargantua stands in the water. Look at
+    him from the shore; he does not think, and has nothing to say. Fall in and you can swim, and pull yourself out
+    onto the shore. The arch behind you takes you back to the Glacier, where Lupusregina is waiting, and you go on up
+    as before.
   - You cannot save inside the Tomb (the last save is from before you went in), your companions do not come in
     with you, and the only field magic that works is light.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
@@ -598,6 +624,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   1. Two Shadow Demons and an Eight Edge Assassin (level 48).
   2. Narberal Gamma of the Pleiades (level 63) leading Shadow Demons and an assassin.
   3. Shalltear Bloodfallen (level 100), in her crimson Valkyrie armour with the Spuit Lance, and two of her Vampire Brides.
+  4. Albedo (level 100), the Overseer of the Floor Guardians, in Hermes Trismegistus with her bardiche, and two Death
+     Knights. She is the hardest of them all to hurt, and the last: beat her and the Tomb sends her again.
 
   What happens next:
   - **Beat it,** and the Tomb's standing with you falls and its attention rises. The first time (unless you are its
@@ -801,10 +829,12 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.
-- **Nazarick:** only three parts of the Tomb are built: the Ice Prison and the Glacier on the Fifth Floor, and
-  the Hall of Statues and the Throne Room on the Tenth. You only go in when it brings you (summoned, or taken by
-  its watch), and only along the way it takes you; you cannot walk in by its front door, explore the other floors
-  or fight inside. The Guardians stand in place and have a few lines each, not conversations. The canon timeline
+- **Nazarick:** only four parts of the Tomb are built: the Ice Prison and the Glacier on the Fifth Floor, the
+  Underground Lake on the Fourth, and the Hall of Statues and the Throne Room on the Tenth. You only go in when it
+  brings you (summoned, or taken by its watch), and only along the way it takes you (the lake is the one side trip,
+  while you are being led across the Glacier); you cannot walk in by its front door, explore the other floors or
+  fight inside. The Guardians stand in place and have a few lines each, not conversations. Victim's death, which
+  binds everything round it, is not in the game; nor is the Treasury that Pandora's Actor keeps. The canon timeline
   (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.

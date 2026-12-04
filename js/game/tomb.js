@@ -12,6 +12,10 @@
 //  - 'summons': sent for (NZ.summonsDue). Lupusregina opens a Gate where you stand, and it brings you out in the Hall
 //    of Statues near the Throne Room's doors.
 //
+// While Lupusregina leads you across the Glacier, a second arch at its north end is open too: step into it and you
+// come out on the Fourth Floor, by the Underground Lake, where Gargantua stands in the water. The arch behind you
+// there brings you back to her.
+//
 // The audience is held where you stand at the foot of the dais, in front of the Guardians: what you say is
 // rpg/nazarick.js answerAudience. Then a Gate opens on the carpet behind you, and it takes you out: back where you
 // were if you were sent for, outside the Tomb's grass if you were carried in. Nothing of the Tomb is saved: a game
@@ -30,11 +34,12 @@ import { moveBody } from './physics.js';
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const BASE = TOMB.base;
 
-// A Gate: an oval of perfect darkness standing on its end, a faint violet edge round it.
-export function gateModel() {
-  const root = new THREE.Group(), body = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x050308, side: THREE.DoubleSide }));
-  const rim = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.08, 40), new THREE.MeshBasicMaterial({ color: 0x6a3aa8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+// A Gate: an oval of perfect darkness standing on its end, a faint violet edge round it. oneSided: seen only from in
+// front (the dark standing in an arch, which the camera can come round behind when you step out of it).
+export function gateModel(oneSided = false) {
+  const root = new THREE.Group(), body = new THREE.Group(), side = oneSided ? THREE.FrontSide : THREE.DoubleSide;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x050308, side }));
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.08, 40), new THREE.MeshBasicMaterial({ color: 0x6a3aa8, side, transparent: true, opacity: 0.85 }));
   body.add(disc, rim);
   body.scale.set(0.95, 1.45, 1);
   body.position.y = 1.5;
@@ -56,11 +61,16 @@ const LINES = {
   knight: ['Death Knight', 'The thing in the alcove is a knight of black iron, taller than any man, a flamberge as long as you are in its fist. It turns its head to follow you, and does nothing else.'],
   lich: ['Elder Lich', 'A robed skeleton with an old staff, standing in the alcove. Its eyes follow you. Its jaw opens a little, as if to say something, and closes again.'],
   cocytus5: ['Cocytus', 'The insect warrior does not look at you. Frost spreads across the snow from his feet. "...GO. WITH. THE MAID."'],
+  victim: ['Victim', 'Victim drifts a hand\'s breadth above the marble: a pink thing like an unborn child, a halo of light over its head, little wings folded at its back and a long cord trailing from its belly to a branching tangle behind it. It speaks to you in a language like nothing you have heard. "Ol sonf vorsg..."\n\n"Victim, Guardian of the Eighth Floor, bids you welcome," says Demiurge without turning his head, "and hopes you will be of use to Ainz-sama. It is very sincere."'],
+  pandora: ['Pandora\'s Actor', 'The figure in the uniform of dull yellow-brown clicks his heels together and throws you a salute that ends in a flourish of the gloved hand. His face is smooth and round as an egg, with three dark holes in it for eyes and a mouth. "Pandora\'s Actor, Guardian of the Treasury, at your service! Created by the Supreme One himself!" He sweeps his cap across his chest. "Wenn es meines Gottes Wille!"\n\nOn the throne, very quietly, the skeleton puts one bony hand over its face.'],
+  gargantua: ['Gargantua', 'Gargantua stands in the lake with the dark water about its knees: a golem of grey stone thirty metres tall, its head lost in the shadows under the roof of the cavern. It is the Guardian of the Fourth Floor, and the only Guardian that does not think. It has no will of its own and nothing to say to you. It is a weapon for breaking walls, kept here until the Tomb has walls it wants broken.\n\nThe lanterns along the shore make little lights on the water. Nothing else moves.'],
 };
 const BEFORE = { // and before it, while the master has not spoken
   cocytus: 'Cocytus does not move. The cold coming off him makes your eyes water.', demiurge: 'Demiurge looks at you, smiling, with eyes like cut jewels, and says nothing at all.',
   aura: 'Aura puts a finger to her lips and points at the throne.', mare: 'Mare shrinks away from you behind his staff.', shalltear: 'Shalltear hides a smile behind her parasol.',
   albedo: 'Albedo watches you come up the carpet. Her hand rests on the haft of an axe you did not see her holding.',
+  victim: 'Victim hangs in the air without a sound, a little above the floor. Its eyes, if they are eyes, never leave you.',
+  pandora: 'The one in the uniform bows to you, very deep, with a flourish of his cap, and says nothing at all. On the throne, someone sighs.',
 };
 
 export class TombVisit {
@@ -141,6 +151,7 @@ export class TombVisit {
   // ------------------------------------------------------------------ a frame
   tick(e, dt) {
     const g = this.g, P = g.player.body.pos;
+    if (e.state === 'arch') { const b = e.model.userData.gate; if (b) { const t = performance.now() / 1000; b.scale.set(1.25 + Math.sin(t * 2.1) * 0.03, 1.6 + Math.sin(t * 1.7) * 0.04, 1); } return; }
     if (e.state === 'gate') { const b = e.model.userData.gate; if (b) { const t = performance.now() / 1000; b.scale.set(0.95 + Math.sin(t * 2.1) * 0.03, 1.45 + Math.sin(t * 1.7) * 0.04, 1); } e.yaw = Math.atan2(P.x - e.body.pos.x, P.z - e.body.pos.z); return; }
     // the undead in the alcoves turn to watch you go by
     if (e.watch) {
@@ -171,6 +182,9 @@ export class TombVisit {
     if (g.mode !== 'explore') return;
     // the arch on the Fifth Floor: walking into its gate takes you up
     if (this.stage === 'escort' && Math.hypot(P.x - C(SPOTS.gateUp.x), P.z - C(SPOTS.gateUp.z)) < 1.1) return this.up();
+    // the arch at the north end of the Glacier: down to the Fourth Floor; and the one there that brings you back
+    if (this.stage === 'escort' && Math.abs(P.x - C(SPOTS.gateLake.x)) < 1.6 && P.z < SPOTS.gateLake.z + 0.9) return this.toLake();
+    if (this.stage === 'lake' && Math.abs(P.x - C(SPOTS.lakeGate.x)) < 1.6 && P.z < SPOTS.lakeGate.z + 0.9) return this.fromLake();
     // up the carpet to the foot of the dais: the master speaks
     if (this.stage === 'hall' && P.x < 112 && P.z <= SPOTS.footOfDais.z + 1) return this.atThrone();
     // after it, up the steps toward the throne: Albedo
@@ -184,6 +198,8 @@ export class TombVisit {
   use(e) {
     const id = e.tid, S = this.S;
     if (id === 'gate') return this.gateUsed();
+    if (id === 'gate_lake') return this.stage === 'escort' ? this.toLake() : null;
+    if (id === 'gate_back') return this.stage === 'lake' ? this.fromLake() : null;
     if (id === 'neuronist') return this.question();
     if (id === 'lupus') {
       if (this.stage === 'cell') return this.say('Lupusregina Beta', '"Awake? Good! You\'re wanted upstairs. Lucky you." She stands, stretches, and the bars of your cell swing open at a touch, as if they had never been locked. "People who come down here don\'t usually go back up. Come on, then. Keep up!"',
@@ -208,7 +224,40 @@ export class TombVisit {
     this.stage = 'escort';
     this.lead([{ x: 24.5, z: 67.2 }, { x: 37, z: 66.5 }, { x: 51.6, z: 66.5 }]);
     this.openGate({ x: SPOTS.gateUp.x + 0.15, y: BASE + 1, z: SPOTS.gateUp.z }, 'Step into the arch', -Math.PI / 2);
+    this.archDark(SPOTS.gateLake, 'gate_lake', 'Step into the arch (down to the Fourth Floor)');
     g.ui.toast('Follow Lupusregina.', 4000);
+  }
+  // the dark standing in an arch you can walk into (the way to the lake, and back): it fills the arch, facing out of
+  // it (south), and cannot be seen from behind
+  archDark(at, id, label) {
+    if (this.find(id)) return;
+    const e = this.put(null, { ...at, yaw: 0 }, { model: gateModel(true), talk: label, id, name: 'the arch', reach: 3.4 });
+    e.state = 'arch';
+  }
+  // ------------------------------------------------------------------ the Fourth Floor, and back
+  toLake() {
+    const g = this.g, I = SPOTS.lakeIn;
+    this.stage = 'lake';
+    g.placePlayer({ x: I.x, y: I.y, z: I.z }, I.yaw);
+    g.camera.yaw = Math.PI;
+    const first = !this.find('gargantua');
+    if (first) {
+      this.put('gargantua', SPOTS.gargantua, { id: 'gargantua_body', name: 'Gargantua' });
+      // he is far out in the water: you speak to him (or look at him) from the shore
+      const sh = SPOTS.lakeShore, mark = this.put(null, { x: sh.x, y: sh.y, z: sh.z + 2.5, yaw: Math.PI }, { model: new THREE.Group(), talk: 'Look at Gargantua', id: 'gargantua', name: 'Gargantua', reach: 6 });
+      mark.state = 'mark';
+      this.archDark({ ...SPOTS.lakeGate, z: SPOTS.lakeGate.z - 0.45 }, 'gate_back', 'Step into the arch (back up to the Glacier)');
+    }
+    if (!first) return g.ui.toast('The Fourth Floor: the Underground Lake. Gargantua has not moved.', 4000);
+    g.journal('You went down through an arch on the Glacier to the Fourth Floor of Nazarick, the Underground Lake, and saw Gargantua.');
+    this.say('The Fourth Floor', 'The dark in the arch lets you out somewhere else entirely: in a cavern whose roof is lost in the dark overhead, at the end of a long black lake. Lanterns stand on posts along the shore, and their lights lie on the water.\n\nIn the middle of the lake something is standing. At first you take it for a pillar holding up the roof. Then you see the knees, and the hands, each bigger than a house. A golem of grey stone, thirty metres tall, the water about its legs, perfectly still.\n\nBehind you, Lupusregina\'s voice comes faintly through the arch: "Not that way! ...Oh, fine, have a look. Don\'t fall in. He won\'t fish you out."');
+  }
+  fromLake() {
+    const g = this.g, F = SPOTS.fromLake;
+    this.stage = 'escort';
+    g.placePlayer({ x: F.x, y: F.y, z: F.z }, F.yaw);
+    g.camera.yaw = Math.PI;
+    g.ui.toast('Lupusregina is waiting, tapping her foot. "Seen enough? He\'s sweet, isn\'t he? Doesn\'t do much. This way!"', 6000);
   }
   up() {
     const g = this.g;
@@ -227,7 +276,7 @@ export class TombVisit {
   // At the foot of the dais: an audience, or for the Tomb's enemy, judgment.
   atThrone() { return this.why === 'prison' ? this.judgment() : this.audience(); }
   throneRoom() {
-    return 'Forty-one banners hang down the walls of the hall, one for each of the Supreme Beings. The Guardians stand either side of the carpet at the foot of the dais: an insect warrior of pale blue ice with four arms and a halberd, a man in a red pinstriped suit with a tail of silver plates, two dark-elf children, a small girl in a dark purple ball gown and a bonnet with a great bow. None of them is human. All of them are looking at you.\n\nOn the throne of crystal at the top of the steps sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.';
+    return 'Forty-one banners hang down the walls of the hall, one for each of the Supreme Beings. The Guardians stand either side of the carpet at the foot of the dais: an insect warrior of pale blue ice with four arms and a halberd, a man in a red pinstriped suit with a tail of silver plates, two dark-elf children, a small girl in a dark purple ball gown and a bonnet with a great bow, a pink thing like an unborn child with a halo over it, floating a little above the floor, and a figure in a military uniform of dull yellow-brown whose face is a smooth egg with three dark holes in it. None of them is human. All of them are looking at you.\n\nOn the throne of crystal at the top of the steps sits a skeleton in a robe of black and gold, red lights burning in its empty eyes. Beside it stands a woman in white with black wings folded at her hips.';
   }
   audience() {
     if (this.heard) return;

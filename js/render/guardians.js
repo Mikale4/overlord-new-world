@@ -29,8 +29,8 @@
 // Albedo has two forms:
 //   - her dress: a white off-shoulder gown to the floor, long white opera gloves, a gold spider-web necklace over
 //     the collarbones, long straight black hair to the hips with locks either side of the face, slit gold eyes,
-//     curled ivory goat's horns at the temples, and black feathered wings folded at her hips. Her weapon is the
-//     black bardiche Ginnungagap, its crescent blade edged in violet.
+//     curled ivory goat's horns at the temples, and black feathered wings folded at her hips. Her weapon is a
+//     black bardiche, its crescent blade edged in violet: Ginnungagap, a World Item, in its battle shape.
 //   - Hermes Trismegistus: black full plate, layered, a line of violet light down the breastplate, a closed helm
 //     with an eye slit and her horns curling over it, tiers of tassets for a skirt, and her wings.
 // Aura Bella Fiora and Mare Bello Fiore: dark-elf twins, gold hair (hers short, his a bob), long ears, odd eyes
@@ -1156,7 +1156,7 @@ function gargantua(M, r) {
 }
 
 // ================================================================================================ their weapons
-// Albedo's bardiche, "3F": a long black shaft; a great crescent blade of black steel fixed along it at two collars
+// Albedo's bardiche (Ginnungagap, the World Item that is a wand at rest, in its battle shape): a long black shaft; a great crescent blade of black steel fixed along it at two collars
 // and running on past its end to a point, its edge violet; a spike at the foot
 function bardicheGrid() {
   const g = new VX.Grid(); g.jit = 0.02;

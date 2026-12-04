@@ -10,6 +10,10 @@
 //    lights, the red carpet up to the steps of the dais, and the throne of crystal with the guild's great banner
 //    behind it.
 //
+//  - the Fourth Floor, the Underground Lake: a great cavern of rock, dark water filling most of its floor, and
+//    standing in the water Gargantua, the floor's Guardian, a golem of stone thirty metres tall. An arch at the
+//    north end of the Glacier leads down to it, and another brings you back.
+//
 // Between and round them is rock (on the Fifth Floor, ice): nothing else of the Tomb is built here.
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
@@ -32,6 +36,7 @@ export const YOUR_CELL = 2; // where you wake (x 22..25)
 const PRISON = { x0: 11, z0: 59, x1: 36, z1: BARS_Z }; // the block of cells, walls included
 const YARD = { x0: 9, z0: 65, x1: 40, z1: 74 }; // the trodden snow in front of it
 const GATE_UP = { x: 54, z: 66 }; // the arch of black stone: the way up to the Tenth Floor
+const GATE_LAKE = { x: 34, z: 29 }; // the arch at the north end of the snow: the way to the Fourth Floor
 // spikes of ice out on the snow, kept off the prison, the yard and the path to the arch
 const SPIKES = [];
 for (let i = 0; i < 70; i++) {
@@ -40,6 +45,7 @@ for (let i = 0; i < 70; i++) {
   if (x >= PRISON.x0 - 3 && x <= YARD.x1 + 3 && z >= PRISON.z0 - 3 && z <= YARD.z1 + 3) continue;
   if (z >= 61 && z <= 71 && x >= 36 && x <= GATE_UP.x + 3) continue; // the path to the arch
   if (Math.hypot(x - 34, z - 96) < 6) continue; // where Cocytus stands
+  if (Math.hypot(x - GATE_LAKE.x, z - GATE_LAKE.z - 3) < 7) continue; // before the arch to the lake
   SPIKES.push({ x, z, h: 3 + Math.floor(hash2(i, 3, 811) * 6), w: hash2(i, 4, 811) < 0.3 ? 2 : 1 });
 }
 
@@ -54,6 +60,14 @@ const PILLARS = [];
 for (const x of [88, 104]) for (let z = 30; z <= 56; z += 6) PILLARS.push({ x, z });
 const ALCOVES = [66, 74, 82, 90, 98, 106]; // z of each pair of alcoves along the hall (two blocks long)
 const CHANDELIERS = [26, 38, 50];
+
+// ------------------------------------------------------------------------------------------ the Fourth Floor
+// the cavern (inside: air from BASE+1 up to top, less where the rock hangs down), the lake in it (an ellipse; its
+// water from its bed up to BASE-1, a lip of rock a block above it), and the arch you come out of at the north end
+export const LAKE = { x0: 105, z0: 70, x1: 123, z1: 122, top: BASE + 30, cx: 114, cz: 101, rx: 6.5, rz: 17 };
+const lakeD = (x, z) => Math.hypot((x - LAKE.cx) / LAKE.rx, (z - LAKE.cz) / LAKE.rz); // < 1 in the water
+const lakeBed = (x, z) => BASE - 1 - Math.round(8 * clamp(1 - lakeD(x, z) ** 2, 0.15, 1)); // the top block of rock under the water
+const ARCH4 = { x: 114, z: LAKE.z0 }; // the arch in the cavern's north wall
 // the forty-one banners of the guild's members: twenty down each side wall, and the guild's own behind the throne
 const CLOTHS = [B.BANNER_AINZ, B.WOOL_RED, B.WOOL_BLUE, B.CLOTH_GREEN, B.WOOL_WHITE, B.BANNER_EMPIRE, B.BANNER_KING, B.DARK_PLANKS];
 const MARKS = [B.GOLD, B.WOOL_WHITE, B.GOLD, B.BANNER_AINZ, B.GOLD, B.WOOL_RED];
@@ -83,12 +97,20 @@ export const SPOTS = {
   footOfDais: { x: 96, y: BASE + 1, z: 30 }, // the audience begins when you come this far up the carpet
   ainz: { x: 96, y: BASE + 5, z: 14, yaw: 0 },
   albedo: { x: 98.5, y: BASE + 5, z: 16.5, yaw: -0.25 },
+  gateLake: { x: GATE_LAKE.x, y: BASE + 1, z: GATE_LAKE.z }, // the arch to the Fourth Floor (you step into it walking north)
+  fromLake: { x: GATE_LAKE.x, y: BASE + 1, z: GATE_LAKE.z + 3, yaw: 0 }, // back out of it onto the snow, facing south
+  lakeIn: { x: ARCH4.x, y: BASE + 1, z: ARCH4.z + 3, yaw: 0 }, // out of the arch on the Fourth Floor, facing the lake
+  lakeGate: { x: ARCH4.x, y: BASE + 1, z: ARCH4.z + 1 }, // the dark in that arch: the way back
+  gargantua: { x: LAKE.cx, y: BASE - 8, z: LAKE.cz + 3, yaw: Math.PI }, // on the lake's bed, facing the arch
+  lakeShore: { x: LAKE.cx, y: BASE + 1, z: LAKE.cz - LAKE.rz - 2 }, // the water's north edge, under him
   guardians: [
     { who: 'cocytus', x: 93, y: BASE + 1, z: 32, yaw: Math.PI / 2 },
     { who: 'demiurge', x: 93, y: BASE + 1, z: 36, yaw: Math.PI / 2 },
     { who: 'aura', x: 99, y: BASE + 1, z: 31.5, yaw: -Math.PI / 2 },
     { who: 'mare', x: 99, y: BASE + 1, z: 33.5, yaw: -Math.PI / 2 },
     { who: 'shalltear', x: 99, y: BASE + 1, z: 36, yaw: -Math.PI / 2 },
+    { who: 'victim', x: 93, y: BASE + 1, z: 40, yaw: Math.PI / 2 }, // it floats a little above the floor
+    { who: 'pandora', x: 99, y: BASE + 1, z: 40, yaw: -Math.PI / 2 },
   ],
   leaveGate: { x: 96, y: BASE + 1, z: 33 }, // where the Gate out opens after the audience (on the carpet, below the steps)
 };
@@ -103,6 +125,7 @@ const inBox = (b, x, z, m = 0) => x >= b.x0 - m && x <= b.x1 + m && z >= b.z0 - 
 const fifth = (x) => x < 70;
 export function tombRegion(x, z) {
   if (fifth(x)) return inBox({ x0: PRISON.x0, z0: PRISON.z0, x1: YARD.x1, z1: YARD.z1 }, x, z, 3) ? 'Nazarick: the Ice Prison (Fifth Floor)' : 'Nazarick: the Glacier (Fifth Floor)';
+  if (inBox(LAKE, x, z, 1)) return 'Nazarick: the Underground Lake (Fourth Floor)';
   if (z <= THRONE.z1 + 1) return 'Nazarick: the Throne Room (Tenth Floor)';
   return 'Nazarick: the Hall of Statues (Tenth Floor)';
 }
@@ -139,15 +162,17 @@ export class TombGenerator {
         for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = y < BASE - 4 ? B.STONE : y === h ? (d >= 1 && h > BASE + 3 && hash2(x, z, 51) < 0.35 ? B.ICE : B.SNOW) : y > BASE - 2 ? B.ICE : B.STONE;
         if (d < 1 && fbm(x / 7, z / 7, 991, 2) > 0.68 && !inBox(YARD, x, z, 2) && !inBox(PRISON, x, z, 2)) data[idx(lx, BASE, lz)] = B.ICE;
       } else {
-        // the Tenth Floor: solid rock, the rooms cut out of it below
-        heights[lz * CS + lx] = BASE + 20;
-        for (let y = 0; y <= BASE + 20; y++) data[idx(lx, y, lz)] = y > BASE + 18 ? B.DARKSTONE : B.STONE;
+        // the Tenth Floor: solid rock, the rooms cut out of it below (and, higher over the cavern, the Fourth Floor)
+        const top = inBox(LAKE, x, z, 2) ? LAKE.top + 2 : BASE + 20;
+        heights[lz * CS + lx] = top;
+        for (let y = 0; y <= top; y++) data[idx(lx, y, lz)] = y > top - 2 ? B.DARKSTONE : B.STONE;
       }
     }
     const p = new Painter(chunk);
     paintFifth(p);
     paintHall(p);
     paintThrone(p);
+    paintLake(p);
     computeTop(chunk);
     return chunk;
   }
@@ -188,6 +213,45 @@ function paintFifth(p) {
   p.set(G.x, BASE + 7, G.z, B.GOLD);
   p.box(G.x + 1, BASE + 1, G.z - 3, G.x + 2, BASE + 7, G.z + 3, B.DARKSTONE); // nothing past it but rock
   for (const dz of [-2, 2]) p.set(G.x - 1, BASE + 1, G.z + dz, B.LANTERN);
+  // the way to the Fourth Floor: an arch like it at the north end of the snow, facing south, rock behind it
+  const L = GATE_LAKE;
+  p.box(L.x - 3, BASE, L.z, L.x + 3, BASE, L.z + 1, B.DARKSTONE);
+  for (const dx of [-3, 3]) { p.box(L.x + dx, BASE + 1, L.z, L.x + dx, BASE + 5, L.z, B.DARKSTONE); p.set(L.x + dx, BASE + 6, L.z, B.GOLD); p.set(L.x + dx, BASE + 1, L.z, B.GOLD); }
+  p.box(L.x - 2, BASE + 6, L.z, L.x + 2, BASE + 6, L.z, B.OBSIDIAN);
+  p.set(L.x, BASE + 7, L.z, B.GOLD);
+  p.box(L.x - 3, BASE + 1, L.z - 2, L.x + 3, BASE + 7, L.z - 1, B.DARKSTONE);
+  for (const dx of [-2, 2]) p.set(L.x + dx, BASE + 1, L.z + 1, B.LANTERN);
+}
+
+// The Fourth Floor: the cavern, the lake, the arch, and lights along the shore.
+function paintLake(p) {
+  const L = LAKE;
+  for (let z = L.z0; z <= L.z1; z++) for (let x = L.x0; x <= L.x1; x++) {
+    // the roof is rough: the rock hangs down in places, more toward the walls, never low over the water
+    const edge = Math.min(x - L.x0, L.x1 - x, z - L.z0, L.z1 - z), wet = lakeD(x, z) < 1.15;
+    const hang = wet ? 0 : Math.floor(clamp(fbm(x / 5, z / 5, 4471, 2) * 8 - edge * 0.5, 0, 6)) + (hash2(x, z, 4473) < 0.04 && !wet ? 3 : 0);
+    p.box(x, BASE + 1, z, x, L.top - hang, z, 0);
+    if (lakeD(x, z) < 1) {
+      const bed = lakeBed(x, z);
+      p.box(x, bed + 1, z, x, BASE - 1, z, B.WATER);
+      p.box(x, bed - 1, z, x, bed, z, B.STONE);
+      p.set(x, BASE, z, 0);
+    } else p.set(x, BASE, z, hash2(x, z, 4475) < 0.12 ? B.GRAVEL : B.STONE);
+  }
+  // the arch you come out of: black stone and gold in the north wall, the dark in it
+  const A = ARCH4;
+  for (const dx of [-3, 3]) { p.box(A.x + dx, BASE + 1, A.z, A.x + dx, BASE + 5, A.z, B.DARKSTONE); p.set(A.x + dx, BASE + 6, A.z, B.GOLD); p.set(A.x + dx, BASE + 1, A.z, B.GOLD); }
+  p.box(A.x - 2, BASE + 6, A.z, A.x + 2, BASE + 6, A.z, B.OBSIDIAN);
+  p.set(A.x, BASE + 7, A.z, B.GOLD);
+  p.box(A.x - 2, BASE + 1, A.z - 1, A.x + 2, BASE + 5, A.z - 1, B.DARKSTONE);
+  p.box(A.x - 3, BASE, A.z, A.x + 3, BASE, A.z + 2, B.DARKSTONE);
+  // posts with lanterns along the shore, and a few crystals in the roof
+  for (let i = 0; i < 14; i++) {
+    const t = ((i + 0.5) / 14) * Math.PI * 2, x = Math.round(L.cx + Math.sin(t) * (L.rx + 1.6)), z = Math.round(L.cz + Math.cos(t) * (L.rz + 1.6));
+    if (inBox(L, x, z, -1) && lakeD(x, z) >= 1.05) { p.set(x, BASE + 1, z, B.DARKSTONE); p.set(x, BASE + 2, z, B.LANTERN); }
+  }
+  for (const [x, z] of [[108, 76], [120, 80], [110, 120], [121, 114], [106, 98]]) p.set(x, L.top - 2, z, B.CRYSTAL);
+  for (const dx of [-2, 2]) p.set(A.x + dx, BASE + 1, A.z + 2, B.LANTERN);
 }
 
 function paintHall(p) {
@@ -286,6 +350,8 @@ export function tombPlan() {
       { id: 'gate_up', name: 'the way up', short: 'The way up', x: GATE_UP.x, z: GATE_UP.z },
       { id: 'hall', name: 'the Hall of Statues', short: 'Hall of Statues', x: 96, z: 92 },
       { id: 'throne', name: 'the Throne Room', short: 'Throne Room', x: 96, z: 36 },
+      { id: 'gate_lake', name: 'the arch to the Fourth Floor', short: 'Way to the lake', x: GATE_LAKE.x, z: GATE_LAKE.z },
+      { id: 'lake', name: 'the Underground Lake', short: 'Underground Lake', x: LAKE.cx, z: LAKE.cz },
     ],
   };
   PLAN = out;
@@ -305,8 +371,11 @@ export function tombMapImage() {
       if (inBox(YARD, x, z)) c = [214, 222, 230];
       if (SPIKES.some((s) => x >= s.x && x < s.x + s.w && z >= s.z && z < s.z + s.w)) c = [150, 196, 226];
       if (Math.abs(x - GATE_UP.x) <= 1 && Math.abs(z - GATE_UP.z) <= 3) c = [40, 36, 50];
+      if (Math.abs(z - GATE_LAKE.z) <= 1 && Math.abs(x - GATE_LAKE.x) <= 3) c = [40, 36, 50];
     } else {
       c = [34, 32, 40];
+      if (inBox(LAKE, x, z)) c = lakeD(x, z) < 1 ? [26, 52, 92] : [92, 88, 96];
+      if (Math.hypot(x - SPOTS.gargantua.x, z - SPOTS.gargantua.z) < 2.5) c = [120, 112, 104];
       if (inBox(HALL, x, z) || inBox(THRONE, x, z) || (x >= HALL.x0 && x <= HALL.x1 && z === THRONE.z1 + 1)) c = [214, 210, 204];
       if (ALCOVES.some((a) => z >= a && z <= a + 1 && ((x >= HALL.x0 - 3 && x < HALL.x0) || (x > HALL.x1 && x <= HALL.x1 + 3)))) c = [190, 186, 180];
       if (x >= CARPET.x0 && x <= CARPET.x1 && z >= DAIS.z0 + 4 && z <= HALL.z1 - 2) c = [140, 34, 44];

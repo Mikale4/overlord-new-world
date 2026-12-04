@@ -242,11 +242,12 @@ export function addHeat(S, n) { naz(S).heat = clamp(naz(S).heat + n, 0, 100); }
 // Whoever comes close again after being warned off (or after being told, in the throne room, not to come uninvited),
 // and every enemy of the Tomb who comes close at all, is met by its watch. Each time you beat it, the next watch is
 // worse: first the shadow demons and an Eight Edge Assassin; then one of the Pleiades leading them; then a Floor
-// Guardian with her brides.
+// Guardian with her brides; last, and every time after that, Albedo herself, the Overseer of the Floor Guardians.
 export const WATCH = [
   { title: 'The watch on the Tomb', units: [['eight_edge', 48], ['shadow_demon', 30], ['shadow_demon', 30]] },
   { title: 'Narberal Gamma', units: [['narberal', 63], ['eight_edge', 48], ['shadow_demon', 32], ['shadow_demon', 32]] },
   { title: 'Shalltear Bloodfallen', units: [['shalltear', 100, 'shalltear_armor'], ['vampire_bride', 40], ['vampire_bride', 40]] },
+  { title: 'Albedo', units: [['albedo', 100, 'albedo_armor'], ['death_knight', 35], ['death_knight', 35]] },
 ];
 export const watchTier = (S) => Math.min(WATCH.length - 1, naz(S).watchBeaten || 0);
 // Is the watch coming for you here, now? (dist: blocks from the Tomb; warned: when Lupusregina warned you off)

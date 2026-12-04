@@ -481,6 +481,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   becomes a protective ward…),
   shown in character creation, on the sheet and in battle. Enemies use the same rules. Losing to monsters kills you
   (load a save); losing to people usually means being robbed and left alive.
+- **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
+  had fought it alone, however many of you there are.
 - **You can see a fight in a wood.** Out of doors, the leaves over the battle field are not drawn while you fight:
   everything from a block above the field's lowest ground up, over the field and a margin round it, and between the
   field and the camera. The trunks stay where the trees are, and a trunk standing between the camera and the fight is

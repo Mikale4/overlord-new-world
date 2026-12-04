@@ -269,3 +269,8 @@ test('the item card shows every canon power', () => {
   assert.ok(rows('avarice_generosity')['Avarice and Generosity']);
   for (const id of CANON.filter((i) => isEquip(ITEMS[i]))) assert.ok(CH.itemStats(ITEMS[id]).length > 1, id);
 });
+
+test('experience is not split: every party member gets the whole of it', async () => {
+  const { xpShare } = await import('../js/rpg/combat.js');
+  for (const n of [1, 2, 4, 6]) assert.equal(xpShare(300, n), 300, `${n} in the party`);
+});

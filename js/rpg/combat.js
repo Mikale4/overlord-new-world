@@ -1496,4 +1496,5 @@ export function connectGrid(grid, sx, sz) {
 }
 
 // Party XP share.
-export function xpShare(total, n) { return Math.round(total * (n <= 1 ? 1 : 1.5 / (n + 0.5))); }
+// Experience is not divided: every member of the party gets the whole of it, as if they had fought alone.
+export function xpShare(total, n) { return Math.round(total); } // eslint-disable-line no-unused-vars

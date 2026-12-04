@@ -24,6 +24,7 @@ import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
 import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
+import { MiniMap, services, questTargets, townImage, townAt, CAT_COLOR } from './minimap.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
@@ -45,6 +46,7 @@ export class UI {
     this.hud = el('div', 'hud hidden'); this.root.appendChild(this.hud);
     this.toasts = el('div', 'toasts'); this.root.appendChild(this.toasts);
     this.promptEl = el('div', 'prompt hidden'); this.root.appendChild(this.promptEl);
+    this.mini = new MiniMap(this);
     this.modal = null;
     this.menuTab = 'char';
     this.sel = 'player';
@@ -378,6 +380,7 @@ export class UI {
     if (g.mode === 'abroad' && !this.modal && !this.screen && g.S.abroad) this.openAbroad();
     this.hudT -= dt;
     if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }
+    try { this.mini.frame(); } catch (e) { console.error(e); this.mini.el.classList.add('hidden'); }
     // keys
     if (this.modal && this.modal.classList.contains('dlg')) {
       for (let i = 1; i <= 9; i++) if (inp.was(String(i))) { const b = this.modal.querySelectorAll('[data-o]')[i - 1]; if (b && !b.disabled) b.click(); }
@@ -532,12 +535,13 @@ export class UI {
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
       <label>Before a fight, show <select id="thr">${[['both', 'their level and the danger to you'], ['level', 'their level only'], ['danger', 'the danger to you only']].map(([v, n]) => `<option ${(s.threatInfo || 'both') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
+      <label>Mini-map <select id="mm">${[['rotate', 'turns with the camera'], ['north', 'north always up'], ['off', 'hidden']].map(([v, n]) => `<option ${(s.minimap || 'rotate') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the Chronicle (spoilers)</label>
       <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: () => { this.g.sound?.set(this.g.settings); if (back) this.backToMenu(); } });
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
     m.querySelector('[data-apply]').onclick = () => {
       s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
-      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value;
+      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');
@@ -919,6 +923,12 @@ export class UI {
   tab_map(body) {
     const g = this.g, S = g.S;
     if (g.city) return this.cityMap(body);
+    // where you stand, above the map; in a town, its own map (with what each place sells and buys) or the borderlands
+    const pp = g.player.body.pos, town = townAt(pp.x, pp.z), view = town && this.mapView !== 'world' ? 'town' : 'world';
+    const head = el('div', 'maphead', `<span>You are at <b>${Math.floor(pp.x)}, ${Math.floor(pp.z)}</b> · ${esc(g.placeName())}</span>${town ? `<span class="row seg"><button class="btn ${view === 'town' ? 'on' : ''}" data-mv="town">${esc(PLACES[town].name)}</button><button class="btn ${view === 'world' ? 'on' : ''}" data-mv="world">The borderlands</button></span>` : ''}`);
+    body.appendChild(head);
+    this.bind(head, '[data-mv]', (d) => { this.mapView = d.mv; this.renderTab(); });
+    if (view === 'town') return this.townMap(body, town);
     const cv = document.createElement('canvas');
     cv.width = 512; cv.height = 512; cv.className = 'mapcv';
     body.appendChild(cv);
@@ -968,7 +978,56 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    body.appendChild(el('p', 'muted', `You are at ${Math.round(p.x)}, ${Math.round(p.z)} — ${esc(g.placeName())}. Yellow: quest targets. Blue: your property. Unvisited places are not marked.`));
+    body.appendChild(el('p', 'muted', 'Yellow: quest targets. Blue: your property. Unvisited places are not marked. In a town, the button above shows the town itself.'));
+  }
+  // The town you are in, from its own blocks, with every place that trades or serves named on it, and under the
+  // map what each one buys, who keeps it and when they are there.
+  townMap(body, town) {
+    const g = this.g, S = g.S;
+    const key = `${town}|${g.world.edits.size}|${JSON.stringify(S.flags).length}`;
+    if (this.townKey !== key || this.townWorld !== g.world) { this.townImg = townImage(g, town); this.townKey = key; this.townWorld = g.world; }
+    const T = this.townImg, w = T.x1 - T.x0 + 1, h = T.z1 - T.z0 + 1;
+    const cv = document.createElement('canvas');
+    cv.className = 'mapcv'; cv.style.aspectRatio = `${w} / ${h}`;
+    body.appendChild(cv);
+    const cw = cv.clientWidth || 512, res = Math.min(1536, Math.max(512, Math.round(cw * (window.devicePixelRatio || 1)))), H = 512 * h / w;
+    cv.width = res; cv.height = Math.round(res * h / w);
+    const ctx = cv.getContext('2d');
+    ctx.scale(res / 512, res / 512);
+    const u = 512 / cw, sc = 512 / w, X = (x) => (x + 0.5 - T.x0) * sc, Z = (z) => (z + 0.5 - T.z0) * sc;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(T.cv, T.x0 - T.ox, T.z0 - T.oz, w, h, 0, 0, 512, H);
+    const svc = services(g).filter((s) => s.x >= T.x0 && s.x <= T.x1 && s.z >= T.z0 && s.z <= T.z1);
+    // the places, each a lettered box with its name beside it where there is room
+    const placed = [];
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+    for (const s of svc) {
+      const x = X(s.x), y = Z(s.z), b = 7 * u;
+      ctx.fillStyle = 'rgba(14,10,6,0.9)'; ctx.fillRect(x - b, y - b, 2 * b, 2 * b);
+      ctx.strokeStyle = CAT_COLOR[s.cat]; ctx.lineWidth = 1.5 * u; ctx.strokeRect(x - b, y - b, 2 * b, 2 * b);
+      ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.fillStyle = CAT_COLOR[s.cat]; ctx.fillText(s.glyph, x, y + 3.5 * u);
+      placed.push([x - b, y - b, x + b, y + b]);
+    }
+    const pp2 = g.player.body.pos;
+    placed.push([X(pp2.x - 0.5) - 9 * u, Z(pp2.z - 0.5) - 9 * u, X(pp2.x - 0.5) + 9 * u, Z(pp2.z - 0.5) + 9 * u]); // names keep clear of you
+    ctx.font = `600 ${Math.round(11 * u)}px sans-serif`;
+    for (const s of svc) {
+      const x = X(s.x), y = Z(s.z), tw = ctx.measureText(s.name).width, th = 12 * u, d = 9 * u;
+      const spots = [[x, y - d], [x, y + d + th], [x + tw / 2 + d * 1.2, y + th / 3], [x - tw / 2 - d * 1.2, y + th / 3]];
+      const box = ([cx, by]) => [cx - tw / 2, by - th, cx + tw / 2, by];
+      const at = spots.find((p) => { const bx = box(p); return !placed.some((o) => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1]) && bx[0] >= 0 && bx[2] <= 512 && bx[1] >= 0 && bx[3] <= H; });
+      if (!at) continue; // the legend below names it
+      placed.push(box(at));
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; ctx.strokeText(s.name, at[0], at[1]); ctx.fillStyle = '#f0e6cc'; ctx.fillText(s.name, at[0], at[1]);
+    }
+    for (const q of questTargets(g)) { if (q.x < T.x0 || q.x > T.x1 || q.z < T.z0 || q.z > T.z1) continue; ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#000'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc(X(q.x), Z(q.z), 5 * u, 0, 7); ctx.fill(); ctx.stroke(); }
+    if (S.house) { const b = g.world.plan.buildings[S.house]; if (b?.door && b.door.x >= T.x0 && b.door.x <= T.x1) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(X(b.door.x) - 4 * u, Z(b.door.z) - 4 * u, 8 * u, 8 * u); } }
+    const p = g.player.body.pos;
+    ctx.save(); ctx.translate(X(p.x - 0.5), Z(p.z - 0.5)); ctx.rotate(-g.player.yaw + Math.PI);
+    ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    const order = ['trade', 'den', 'inn', 'guild', 'temple', 'hall'];
+    svc.sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || a.name.localeCompare(b.name));
+    body.appendChild(el('div', 'legend', svc.map((s) => `<div><span class="glyph" style="color:${CAT_COLOR[s.cat]};border-color:${CAT_COLOR[s.cat]}">${esc(s.glyph)}</span><b>${esc(s.name)}</b> <small>door ${s.x}, ${s.z}</small>${s.keeper ? ` · ${esc(s.keeper)}${s.hours ? `, there ${esc(s.hours)}` : ''}` : ''}${s.buys ? `<br><span class="muted">Buys ${esc(s.buys.join(', ').toLowerCase())}.</span>` : s.cat === 'trade' || s.cat === 'inn' ? '<br><span class="muted">Sells, but buys nothing.</span>' : ''}</div>`).join('') + '<p class="muted">Red arrow: you. Yellow: quest targets. Blue: your property. A shop trades with you whenever its keeper is awake and you can find them, at work or not.</p>'));
   }
   // The map of a foreign city you walk (world/arwintar.js): its roofs and streets, its landmarks, and you.
   cityMap(body) {

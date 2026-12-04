@@ -1,0 +1,247 @@
+// The mini-map in the corner of the screen, and the town view on the Map tab. Both are drawn from the blocks of
+// the world itself (the top block of every column, shaded by height), so streets, roofs, walls, water and fields
+// show as they are, edits included. The mini-map marks you, your companions, people, monsters, your wagon, your
+// house, quest targets (an arrow at the rim when they are further off) and the places that trade or serve:
+// smithy, armoury, the fence, inns, the guild and so on. The town view names them, with what each buys and when
+// someone is there to serve you.
+import { BLOCKS, B } from '../data/blocks.js';
+import { idx, computeTop } from '../world/gen.js';
+import { PLACES, settlementAt } from '../world/geo.js';
+import { SHOPS, CATEGORIES } from '../sim/society.js';
+import { scheduleFor } from '../sim/npcs.js';
+import { MONSTERS } from '../data/monsters.js';
+import * as Q from '../sim/quests.js';
+
+const CS = 32;
+const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+const TOP = BLOCKS.map((b) => (b ? rgb(b.top) : [0, 0, 0]));
+const WATER = [52, 96, 156];
+
+// One chunk's columns as pixels: the top block's colour, lit from the north-west by the step to the next column
+// and a little brighter the higher it stands; water over whatever lies under it, darker the deeper.
+function paintChunk(c, data, stride, ox, oz) {
+  const d = c.data, top = c.top;
+  for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+    const y = top[lz * CS + lx];
+    let col = TOP[d[idx(lx, y, lz)]] || TOP[B.STONE];
+    let w = 0;
+    for (let yy = y + 1; yy < y + 12 && d[idx(lx, yy, lz)] === B.WATER; yy++) w++;
+    const yn = lx && lz ? top[(lz - 1) * CS + lx - 1] : lx ? top[lz * CS + lx - 1] : lz ? top[(lz - 1) * CS + lx] : y;
+    let f = 0.86 + Math.min(0.24, Math.max(-0.1, (y - 26) * 0.012));
+    f *= 1 + Math.max(-0.28, Math.min(0.28, (y - yn) * 0.14));
+    const i = ((oz + lz) * stride + ox + lx) * 4;
+    if (w) { const k = Math.max(0.45, 1 - w * 0.09); col = [WATER[0] * k + col[0] * 0.12, WATER[1] * k + col[1] * 0.12, WATER[2] * k + col[2] * 0.12]; f = 1; }
+    data[i] = col[0] * f; data[i + 1] = col[1] * f; data[i + 2] = col[2] * f; data[i + 3] = 255;
+  }
+}
+
+// What a building is for, by its kind or by the shop of whoever works there. glyph: the letter on the map.
+const KIND = {
+  guild: ['Adventurers\' Guild', 'G', 'guild'], inn: ['Inn', 'I', 'inn'], temple: ['Temple', 'T', 'temple'], hall: ['City Hall', 'H', 'hall'],
+  barracks: ['Barracks', 'B', 'hall'], den: ['The Den (fence)', 'D', 'den'], smithy: ['Smithy', 'S', 'trade'], apothecary: ['Apothecary', 'P', 'trade'],
+  magic: ['Magician Guild', 'M', 'trade'],
+};
+const SHOP_GLYPH = { smith: 'S', armor: 'A', general: '$', village: '$', alchemy: 'P', magic: 'M', fence: 'D', cloth: 'C', herbs: 'P', food: 'F', inn_cheap: 'I', inn_fine: 'I', inn_road: 'I', temple: 'T' };
+export const CAT_COLOR = { trade: '#e8c060', inn: '#f09a50', guild: '#7ab8ff', temple: '#f4f0e0', hall: '#b8b0a0', den: '#c08af0', city: '#e8c060' };
+// When someone is there to serve you: the half-hours of the day they are awake in this building (at work, or at
+// home when they live over the shop), as "07:30–19:00, 21:00–22:30".
+export function hoursAt(n, b, flags = {}) {
+  if (!n) return '';
+  const at = [];
+  for (let k = 0; k < 48; k++) {
+    const s = scheduleFor({ ...n, away: false }, k / 2 + 0.01, 1, flags);
+    at.push(s.act !== 'sleep' && (s.anchor === 'work' || (s.anchor === 'home' && n.home === b)));
+  }
+  if (at.every(Boolean)) return 'day and night';
+  const f = (k) => { const h = (k % 48) / 2; return `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`; };
+  const out = [];
+  for (let k = 0; k < 48; k++) {
+    if (!at[k] || at[(k + 47) % 48]) continue; // the start of a stretch
+    let e = k; while (at[(e + 1) % 48] && e - k < 47) e++;
+    out.push(`${f(k)}–${f(e + 1)}`);
+  }
+  return out.join(', ');
+}
+// The places that trade or serve in this world (the borderlands, or a foreign city's landmarks): where their door
+// is, what they are called, what they buy, who keeps them and when.
+export function services(g) {
+  const plan = g.world.plan, S = g.S, out = [];
+  if (g.city) {
+    for (const l of plan.meta[g.city.region]?.landmarks || []) out.push({ x: l.x, z: l.z, name: l.short || l.name, glyph: '•', cat: 'city' });
+    return out;
+  }
+  const staff = {};
+  for (const n of Object.values(S.npcs)) {
+    if (!n.alive || n.city) continue;
+    const b = n.work ? n.work.split(':')[0] : n.shop ? n.home : null; // a village shopkeeper serves from home
+    if (!b) continue;
+    if (n.shop || n.role === 'innkeeper' || n.role === 'receptionist' || n.role === 'priest') (staff[b] ||= []).push(n);
+  }
+  for (const [id, b] of Object.entries(plan.buildings)) {
+    if (!b.door) continue;
+    const keeper = (staff[id] || []).find((n) => n.shop) || (staff[id] || [])[0];
+    const shop = keeper?.shop && SHOPS[keeper.shop];
+    let k = KIND[b.kind];
+    if (b.kind === 'shop' || b.kind === 'shopfront') k = null;
+    if (shop && (!k || k[2] === 'trade')) k = [shop.name, SHOP_GLYPH[keeper.shop] || '$', 'trade'];
+    if (!k) continue;
+    const name = b.kind === 'inn' && shop && shop.name !== 'Innkeeper' ? shop.name : k[0];
+    out.push({ id, x: b.door.x, z: b.door.z, name, glyph: (shop && SHOP_GLYPH[keeper.shop]) || k[1], cat: k[2], place: b.place,
+      buys: shop?.buys?.length ? shop.buys.map((c) => CATEGORIES[c] || c) : null, keeper: keeper?.name, hours: keeper ? hoursAt(keeper, id, S.flags) : '' });
+  }
+  return out;
+}
+// Where your quests point: who to deliver to or collect from, the place to clear, the guild when a board job is
+// ready to report, the person who asked when theirs is. Monsters you are hunting are marked where they stand.
+export function questTargets(g) {
+  const S = g.S, out = [], ctx = g.questCtx();
+  const at = (npc) => { const e = g.entities.npc.get(npc?.id); return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc?.place] || null; };
+  for (const q of S.quests) {
+    if (q.state !== 'active') continue;
+    let p = null;
+    const ready = Q.questReady(q, ctx);
+    if (q.kind === 'clear' && !q.progress) p = PLACES[q.target.loc] || null;
+    else if ((q.kind === 'deliver' || q.kind === 'collect') && !q.progress) p = at(S.npcs[q.target.npc]);
+    else if (ready) p = q.giver === 'guild' ? g.world.plan.buildings.er_guild?.door : at(S.npcs[q.giver]);
+    if (p && !g.city) out.push({ x: p.x, z: p.z, title: q.title });
+  }
+  return out;
+}
+
+export class MiniMap {
+  constructor(ui) {
+    this.ui = ui; this.g = ui.g;
+    this.el = document.createElement('div');
+    this.el.className = 'minimap hidden';
+    this.el.innerHTML = '<canvas></canvas><div class="mm-foot"><span class="mm-xz"></span><button class="mm-z" data-z="-1" aria-label="Zoom out">−</button><button class="mm-z" data-z="1" aria-label="Zoom in">+</button></div>';
+    this.cv = this.el.querySelector('canvas');
+    this.xz = this.el.querySelector('.mm-xz');
+    this.tiles = new Map();
+    this.cv.addEventListener('click', () => this.ui.openMenu('map'));
+    this.el.querySelectorAll('[data-z]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const s = this.g.settings;
+      s.minimapZoom = Math.max(0, Math.min(ZOOMS.length - 1, (s.minimapZoom ?? 1) + +b.dataset.z));
+      this.g.saveSettings?.();
+    }));
+    ui.root.appendChild(this.el);
+  }
+  // One chunk's picture, kept until the chunk changes (an edit, a flag that rebuilds it).
+  tile(c) {
+    const k = c.cx + c.cz * 64, t = this.tiles.get(k);
+    if (t && t.c === c && t.v === c.version) return t.cv;
+    const cv = t?.cv || document.createElement('canvas');
+    cv.width = cv.height = CS;
+    const x = cv.getContext('2d'), img = x.createImageData(CS, CS);
+    paintChunk(c, img.data, CS, 0, 0);
+    x.putImageData(img, 0, 0);
+    this.tiles.set(k, { c, v: c.version, cv });
+    return cv;
+  }
+  shown() {
+    const g = this.g, ui = this.ui;
+    return g.S && (g.settings.minimap || 'rotate') !== 'off' && !ui.hud.classList.contains('hidden') && !ui.modal && !ui.screen && ['explore', 'dialogue', 'menu'].includes(g.mode);
+  }
+  frame() {
+    const on = this.shown();
+    this.el.classList.toggle('hidden', !on);
+    this.ui.root.classList.toggle('has-mm', on); // notices make room for it on a narrow screen
+    if (!on) return;
+    const g = this.g, W = g.world;
+    if (this.world !== W) { this.world = W; this.tiles.clear(); this.svc = null; }
+    if (!this.svc || performance.now() - this.svcAt > 5000) { this.svc = services(g); this.svcAt = performance.now(); }
+    // sit under the clock panel, however tall the quest lines make it
+    const hr = this.ui.hud.querySelector('.hud-r');
+    if (hr) { const b = hr.getBoundingClientRect().bottom; if (b > 0 && Math.abs(b - (this.top || 0)) > 1) { this.top = b; this.el.style.top = `${Math.round(b + 8)}px`; } }
+    const size = this.cv.clientWidth || 160, dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.round(size * dpr);
+    if (this.cv.width !== px) { this.cv.width = this.cv.height = px; }
+    const ctx = this.cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const r = size / 2, k = ZOOMS[g.settings.minimapZoom ?? 1] * (size / 160), P = g.player.body.pos;
+    const rot = (g.settings.minimap || 'rotate') === 'rotate' ? g.camera.yaw : 0, cs = Math.cos(rot), sn = Math.sin(rot);
+    const scr = (x, z) => { const dx = x - P.x, dz = z - P.z; return [r + (dx * cs - dz * sn) * k, r + (dx * sn + dz * cs) * k]; };
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(r, r, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#16120c'; ctx.fillRect(0, 0, size, size);
+    // the ground: every loaded chunk in reach
+    ctx.save();
+    ctx.translate(r, r); ctx.rotate(rot); ctx.scale(k, k); ctx.translate(-P.x, -P.z);
+    ctx.imageSmoothingEnabled = false;
+    const reach = (r / k) * 1.45, cx0 = Math.floor((P.x - reach) / CS), cx1 = Math.floor((P.x + reach) / CS), cz0 = Math.floor((P.z - reach) / CS), cz1 = Math.floor((P.z + reach) / CS);
+    for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) {
+      const c = W.chunks.get(cx + cz * 64);
+      if (c) ctx.drawImage(this.tile(c), cx * CS, cz * CS);
+    }
+    ctx.restore();
+    // night dims the ground a little, so the marks stand out
+    ctx.fillStyle = 'rgba(10,8,20,0.12)'; ctx.fillRect(0, 0, size, size);
+    const dot = (x, z, rad, fill, stroke) => { const [sx, sz] = scr(x, z); if (Math.hypot(sx - r, sz - r) > r - 2) return; ctx.beginPath(); ctx.arc(sx, sz, rad, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = 1; ctx.strokeStyle = stroke; ctx.stroke(); } };
+    // places that serve you
+    ctx.font = '700 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const labels = (g.settings.minimapZoom ?? 1) >= ZOOMS.length - 1;
+    for (const s of this.svc) {
+      const [sx, sz] = scr(s.x + 0.5, s.z + 0.5);
+      if (Math.hypot(sx - r, sz - r) > r - 6) continue;
+      ctx.fillStyle = 'rgba(14,10,6,0.85)'; ctx.fillRect(sx - 6, sz - 6, 12, 12);
+      ctx.strokeStyle = CAT_COLOR[s.cat] || '#e8c060'; ctx.lineWidth = 1.2; ctx.strokeRect(sx - 6, sz - 6, 12, 12);
+      ctx.fillStyle = CAT_COLOR[s.cat] || '#e8c060'; ctx.fillText(s.glyph, sx, sz + 0.5);
+      if (labels) { ctx.font = '600 9px sans-serif'; ctx.lineWidth = 2.5; ctx.strokeStyle = '#000'; ctx.strokeText(s.name, sx, sz - 11); ctx.fillStyle = '#f0e6cc'; ctx.fillText(s.name, sx, sz - 11); ctx.font = '700 9px sans-serif'; }
+    }
+    // your house
+    const S = g.S;
+    if (S.house && !g.city) { const b = W.plan.buildings[S.house]; if (b?.door) { const [sx, sz] = scr(b.door.x + 0.5, b.door.z + 0.5); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(sx - 4, sz - 4, 8, 8); ctx.strokeStyle = '#000'; ctx.strokeRect(sx - 4, sz - 4, 8, 8); } } }
+    // who is about: people, monsters (gold-ringed if a quest wants them dead), your companions, your wagon
+    const hunted = new Set(S.quests.filter((q) => q.kind === 'kill' && q.state === 'active').flatMap((q) => q.target.monster || []));
+    for (const e of g.entities.list) {
+      if (e.battleHidden) continue;
+      const p = e.body.pos;
+      if (e.kind === 'npc') { const n = S.npcs[e.npcId]; dot(p.x, p.z, 2, n?.rival ? '#ff9a7a' : 'rgba(240,232,210,0.85)'); }
+      else if (e.kind === 'monster') dot(p.x, p.z, MONSTERS[e.mid]?.tags?.includes('boss') ? 4 : 3, '#e04040', hunted.has(e.mid) ? '#ffd24a' : '#000');
+      else if (e.kind === 'comp') dot(p.x, p.z, 3, '#5aa0ff', '#000');
+    }
+    if (g.convoy?.ent) { const [sx, sz] = scr(g.convoy.ent.body.pos.x, g.convoy.ent.body.pos.z); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#a07040'; ctx.fillRect(sx - 4, sz - 3, 8, 6); } }
+    // quest targets: on the map if near, an arrow at the rim if not
+    for (const t of questTargets(g)) {
+      const [sx, sz] = scr(t.x + 0.5, t.z + 0.5), d = Math.hypot(sx - r, sz - r);
+      ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+      if (d < r - 8) { ctx.beginPath(); ctx.arc(sx, sz, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); continue; }
+      const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 8), ez = r + Math.sin(a) * (r - 8);
+      ctx.save(); ctx.translate(ex, ez); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+    // you
+    const yw = g.player.yaw, fx = Math.sin(yw), fz = Math.cos(yw), a = Math.atan2(fx * sn + fz * cs, fx * cs - fz * sn);
+    ctx.save(); ctx.translate(r, r); ctx.rotate(a + Math.PI / 2);
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(0, 2.5); ctx.lineTo(-5, 5); ctx.closePath();
+    ctx.fillStyle = '#ff4a3a'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.restore();
+    ctx.restore();
+    // the rim, and north on it
+    ctx.beginPath(); ctx.arc(r, r, r - 1, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(216,180,106,0.75)'; ctx.stroke();
+    const nx = r + (0 * cs - -1 * sn) * (r - 9), nz = r + (0 * sn + -1 * cs) * (r - 9);
+    ctx.font = '700 10px sans-serif'; ctx.fillStyle = '#f0d890'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('N', nx, nz); ctx.fillText('N', nx, nz);
+    const t = `${Math.floor(P.x)}, ${Math.floor(P.z)}`;
+    if (this.xz.textContent !== t) this.xz.textContent = t;
+  }
+}
+// Pixels per block at each zoom (for a mini-map 160 px across): about 90, 55 and 30 blocks from rim to rim.
+const ZOOMS = [1.1, 1.8, 3.2];
+
+// The town you are in, drawn from its blocks at one pixel a block: built once per visit (chunks not yet loaded are
+// generated for the picture and thrown away, so nothing is kept in memory for it).
+export function townImage(g, place) {
+  const P = PLACES[place], W = g.world;
+  const rx = (P.rx || P.r || 40) + 12, rz = (P.rz || P.r || 40) + 12;
+  const x0 = Math.max(0, Math.floor(P.x - rx)), z0 = Math.max(0, Math.floor(P.z - rz)), x1 = Math.min(W.X - 1, Math.ceil(P.x + rx)), z1 = Math.min(W.Z - 1, Math.ceil(P.z + rz));
+  const cx0 = x0 >> 5, cx1 = x1 >> 5, cz0 = z0 >> 5, cz1 = z1 >> 5, w = (cx1 - cx0 + 1) * CS, h = (cz1 - cz0 + 1) * CS;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) {
+    let c = W.chunks.get(cx + cz * 64);
+    if (!c) { c = W.gen.generate(cx, cz); W.applyEdits(c); if (!c.top) computeTop(c); }
+    paintChunk(c, img.data, w, (cx - cx0) * CS, (cz - cz0) * CS);
+  }
+  ctx.putImageData(img, 0, 0);
+  return { cv, ox: cx0 * CS, oz: cz0 * CS, x0, z0, x1, z1 };
+}
+// The settlement around a point, for the town view: E-Rantel, Carne, the waystation and so on.
+export const townAt = (x, z) => { const s = settlementAt(x, z, 4); return s && PLACES[s] && PLACES[s].kind !== 'edge' ? s : null; };

@@ -580,3 +580,28 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .filebtn { display: block; text-align: center; cursor: pointer; }
 .impres .bad { color: #ffb0a0; }
 .impres [data-into] small { display: block; opacity: 0.75; }
+
+/* The mini-map: under the clock panel, right-aligned with it; tap it for the full map */
+.minimap { position: fixed; right: max(10px, env(safe-area-inset-right)); top: 150px; width: 160px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.minimap.hidden { display: none; }
+.minimap canvas { width: 160px; height: 160px; border-radius: 50%; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.45); background: #16120c; }
+.minimap .mm-foot { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--gold2); background: rgba(10,8,12,0.6); border: 1px solid rgba(216,180,106,0.22); border-radius: 10px; padding: 1px 3px 1px 8px; }
+.minimap .mm-xz { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; }
+.minimap .mm-z { width: 20px; height: 18px; line-height: 16px; padding: 0; border-radius: 6px; border: 1px solid rgba(216,180,106,0.35); background: rgba(40,30,20,0.8); color: var(--gold2); font-size: 13px; cursor: pointer; }
+@media (max-width: 700px) {
+  .minimap { width: 108px; }
+  .minimap canvas { width: 108px; height: 108px; }
+  .minimap .mm-foot { font-size: 10px; }
+}
+/* the Map tab: where you are, and the town/borderlands switch, above the map */
+.maphead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 2px 0 4px; font-size: 13px; }
+.maphead .seg { gap: 4px; margin: 0; }
+.maphead .seg .btn { padding: 4px 10px; font-size: 12px; }
+.legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 14px; margin: 8px 0; font-size: 12.5px; }
+.legend > div { line-height: 1.35; }
+.legend .glyph { display: inline-block; width: 16px; height: 16px; line-height: 14px; text-align: center; font-weight: 700; font-size: 11px; border: 1.5px solid; border-radius: 3px; margin-right: 6px; background: rgba(14,10,6,0.9); }
+.legend small { color: var(--muted); }
+.legend > p { grid-column: 1 / -1; margin: 4px 0 0; }
+@media (max-width: 700px) {
+  #ui.has-mm > .toasts:not(.inbattle) { left: 8px; transform: none; width: calc(100vw - 132px); align-items: flex-start; }
+}

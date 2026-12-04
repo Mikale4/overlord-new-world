@@ -321,6 +321,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   shared pack: potions when hurt, mana and stamina when dry, antidotes, thrown flasks into crowds, scrolls, and
   smoke when a fight is lost. Area spells avoid allies. In 80 simulated fights against foes three levels up, auto
   parties won all 80 and lost one member in total.
+- **Mini-map**, under the clock. It is drawn from the blocks around you, so streets, roofs, walls, water and fields
+  show as they are. It marks you, your companions, people (rival adventurers in red), monsters (ringed in gold
+  when a quest wants them dead), your wagon and your house. Quest targets are dots, or an arrow at the rim when
+  further off. Every place that trades or serves has a lettered box: S smithy, A armoury, $ general goods,
+  P apothecary, M magic shop, D the fence, I inn, G guild, T temple, H city hall, B barracks. Your coordinates are
+  under it, with zoom buttons; at the closest zoom the places are named. Tap it for the full map. In Settings it
+  can turn with the camera (the default), keep north up, or be hidden.
+- **Town maps.** In a town, the Map tab shows the town itself, drawn from its blocks, with every shop, inn, temple
+  and hall named. Under it, each place has its door's coordinates, its keeper, the hours they are there, and what
+  they buy. A button switches to the borderlands map. Where you stand is shown above either map.
 - Save, load and autosave. The game autosaves every three real minutes of play, right before and right after
   every battle, when you arrive somewhere, after you sleep, when you enter or leave a foreign city, and when the tab
   is hidden or closed (a small "Autosaved" fades in at the bottom). It keeps three autosaves: the latest, and two
@@ -547,7 +557,7 @@ js/sim/                  time and weather, the canon timeline director, NPC sche
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js)
-js/ui/                   all menus and screens
+js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
 tests/                   headless tests (node --test)
 ```
 

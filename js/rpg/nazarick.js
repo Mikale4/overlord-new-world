@@ -182,6 +182,7 @@ export function nazBuy(S, id) {
 // Father Anselm passes on work from people in the Holy City who want to know what the Tomb is.
 export function canResist(S) {
   const N = naz(S);
+  if (N.informer) return false; // you gave them up in the Ice Prison: someone talked, and they know who
   if (N.stance === 'enemy') return true;
   return !!(S.flags['nazarick.seen'] || S.flags['ainz.met'] || S.flags['erantel.sorcerer']);
 }
@@ -261,13 +262,30 @@ export function watchBeaten(S, now) {
 }
 // You got away from it.
 export function watchEscaped(S, now) { naz(S).watchAt = now; }
-// It took you. Its enemies it kills. Anyone else is brought before the master: the first time for an audience; after
-// that, having seen him once and refused him, they wake up somewhere far away with the visit gone from their memory.
+// It took you. Anyone who is not its enemy is brought before the master: the first time for an audience; after that,
+// having seen him once and refused him, they wake up somewhere far away with the visit gone from their memory. Its
+// enemies go down to the Ice Prison on the Fifth Floor, to be asked who sent them. Once: the second time, it kills them.
 export function caught(S, now) {
   const N = naz(S);
   N.caught = (N.caught || 0) + 1; N.watchAt = now;
-  if (N.stance === 'enemy') return 'death';
+  if (N.stance === 'enemy') { if (N.jailed) return 'death'; N.jailed = now; return 'prison'; }
   if (!N.stance) { N.summonAt = 0; return 'audience'; }
   return 'amnesia';
+}
+// Would the Tomb take you alive if its watch caught you now?
+export const takenAlive = (S) => naz(S).stance !== 'enemy' || !naz(S).jailed;
+// Questioned in the Ice Prison by Neuronist Painkill. Talk, and the people who sent you are the Tomb's to deal with:
+// it has wrung you dry, and you are nobody's enemy any more (and the resistance never trusts you again). Keep silent,
+// and you stay its enemy, let go to see where you run: watched. Days pass either way.
+export const PRISON_DAYS = { talked: 2, silent: 6 };
+export function questioned(S, now, talked) {
+  const N = naz(S);
+  if (talked) {
+    N.stance = 'neutral'; N.heat = Math.min(N.heat, 10); N.huntDue = false; N.informer = now;
+    S.factions.nazarick = clamp((S.factions.nazarick || 0) + 25, -100, 100);
+    return 'talked';
+  }
+  N.heat = Math.max(N.heat, 45); N.huntDue = false; // let go to see where you run: its hunters come later, if at all
+  return 'silent';
 }
 export { HOUR };

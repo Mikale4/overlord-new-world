@@ -518,8 +518,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Lose or give yourself up,** and you are not killed. You wake in a cell deep in the Tomb, and Lupusregina takes
     you up to the throne room for the audience. If you have already had your audience and refused him, he has
     the visit taken out of your head instead: you wake outside Carne Village three days later, remembering nothing.
-  - **The Tomb's enemies** get no audience and no easy escape: losing to the watch, or laying down your weapons, is
-    death.
+  - **The Tomb's enemies** (you become one by agreeing to work against it for Father Anselm, by defying Ainz to his
+    face, or by walking out of his service) get no audience and no easy escape: fleeing is no easier than usual.
+    The watch says so when it comes. The first time it takes one of them, by beating them or because they give
+    themselves up, it carries them down to the Ice Prison on the Fifth Floor, where Neuronist Painkill asks who sent
+    them. Tell her (Father Anselm, and the Holy City), and the Tomb has what it wanted: you are no longer its enemy,
+    the resistance's errands you were on are over, and Father Anselm never deals with you again. Say nothing, and
+    you stay its enemy, watched more closely than before. Either way, whatever you carried for the Holy City (the
+    sealed report) stays in the Tomb and that errand fails, days pass (two, or six for silence, and you come out
+    badly hurt), and you wake outside Carne Village with the visit taken out of your head. It takes an enemy alive
+    once: the second time, losing to the watch or laying down your weapons is death, and the watch tells you so.
 - **Serving:** Lupusregina in Carne gives orders (watch a town, bring goods, deliver sealed letters, and later remove
   people who saw too much). Favour raises your rank from Curiosity to Honoured Servant, each with a perk (a shadow
   demon that guards you in battle, the Tomb's stock, a ring from the Sorcerer King). Three failed orders and you are

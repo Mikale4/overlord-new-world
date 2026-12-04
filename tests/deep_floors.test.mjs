@@ -1,0 +1,349 @@
+// The rest of the Great Tomb (Stage 2: world/deep.js, the Fifth Floor's buildings in world/tomb.js, data/deep_folk.js,
+// game/floor.js): every floor a guest can be taken to can be walked, its people stand, sit and sleep where they can,
+// every way between their places is clear, the Pleiad and the Gates send a guest only where their standing allows,
+// the arches of the stairs join each floor to the next, and coming and going leaves nothing behind.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+
+const NZ = await import('../js/rpg/nazarick.js');
+const { World } = await import('../js/world/world.js');
+const { cityGenerator } = await import('../js/world/cities.js');
+const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
+const { Scenes } = await import('../js/game/scenes.js');
+const { TIMELINE } = await import('../js/sim/director.js');
+const { SPOTS, TOMB, FIFTH_PLACES, DOME5, CRYSTALS5, HOUSE5, tombMapImage } = await import('../js/world/tomb.js');
+const { B } = await import('../js/data/blocks.js');
+const DEEP = await import('../js/world/deep.js');
+const { DEEP_HOUSEHOLDS, deepWhereNow } = await import('../js/data/deep_folk.js');
+const { FLOOR_DEFS, FLOOR_ORDER, mayVisit } = await import('../js/game/floor.js');
+const { FOLK } = await import('../js/data/nazarick_folk.js');
+
+const HOUR = 3600, DAY = 86400, BASE = TOMB.base;
+const tomb = new World({}, cityGenerator('nazarick', {}));
+const at = (d, h) => d * DAY + h * HOUR;
+
+// ------------------------------------------------------------------ the floors themselves
+const clear = (x, z) => !tomb.isSolid(x, BASE + 1, z) && !tomb.isSolid(x, BASE + 2, z) && tomb.isSolid(x, BASE, z) && tomb.getBlock(x, BASE, z) !== B.WATER && tomb.getBlock(x, BASE, z) !== B.LAVA;
+const standOK = (s) => (s.act === 'sit' ? tomb.getBlock(s.x, BASE + 1, s.z) === B.CHAIR && tomb.isSolid(s.x, BASE, s.z) : clear(s.x, s.z));
+function lineClear(a, b) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * 4));
+  for (let j = 0; j <= n; j++) {
+    const x = a.x + (b.x - a.x) * (j / n) + 0.5, z = a.z + (b.z - a.z) * (j / n) + 0.5;
+    for (const [ox, oz] of [[0, 0], [0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]) {
+      const bx = Math.floor(x + ox), bz = Math.floor(z + oz), blk = tomb.getBlock(bx, BASE + 1, bz);
+      if (!(clear(bx, bz) || (blk === B.CHAIR && tomb.isSolid(bx, BASE, bz)))) return `${bx},${bz}`;
+    }
+  }
+  return null;
+}
+// each floor with people on it: where a guest comes in, on the main way every place is reached from
+const HUBS = { f1: { x: 32, z: 206 }, f2: { x: 95, z: 206 }, f3: { x: 159, z: 206 }, f5: { x: 46, z: 72 }, f7: { x: 46, z: 284 }, f10: { x: 96, z: 106 } };
+
+test('the Tomb\'s map holds every floor, and the deeper floors keep to the level of the rest', () => {
+  assert.equal(TOMB.base, 24, 'world/deep.js builds on the same floor level as world/tomb.js');
+  assert.ok(TOMB.Z > DEEP.ZONES.treasury.z1 && TOMB.X > DEEP.ZONES.f3.x1);
+  assert.equal(tombMapImage().length, TOMB.X * TOMB.Z * 4);
+  const names = { 'Ossuary (First Floor)': [11, 232], 'Great Hall (Second Floor)': [79, 228], 'Black Capsule (Second Floor)': [111, 238], 'Bone Pit (Third Floor)': [140, 233],
+    'Temple (Seventh Floor)': [46, 330], 'Lava (Seventh Floor)': [20, 290], 'Wilderness (Eighth Floor)': [110, 330], 'Sanctuary (Eighth Floor)': [147, 289], 'Treasury': [177, 300],
+    'Great Library (Tenth Floor)': [80, 100], 'Dome and its crystals (Fifth Floor)': [24, 88], 'Frozen Prison (Fifth Floor)': [23, 44] };
+  for (const [want, [x, z]] of Object.entries(names)) assert.ok(tomb.gen.regionName(x, z).includes(want), `${x},${z}: ${tomb.gen.regionName(x, z)}`);
+  // the floors built before are where they were
+  assert.match(tomb.gen.regionName(50, 159), /Amphitheatre/);
+  assert.match(tomb.gen.regionName(96, 36), /Throne Room/);
+  assert.match(tomb.gen.regionName(24, 62), /Ice Prison/);
+});
+
+test('every place and spot on every floor with people can be reached along its main way, and stood, sat or slept in', () => {
+  for (const [fid, H] of Object.entries(DEEP_HOUSEHOLDS)) {
+    const hub = HUBS[fid];
+    for (const [id, P] of Object.entries(H.places)) {
+      const first = P.via[0] ?? P.at;
+      assert.equal(lineClear(hub, first), null, `${fid}: the main way from ${JSON.stringify(hub)} to ${id}`);
+      for (const [i, s] of P.spots.entries()) {
+        assert.ok(standOK(s), `${fid} ${id} spot ${i} (${s.x},${s.z}) is ${s.act === 'sit' ? 'a chair' : 'clear ground'}: ${tomb.getBlock(s.x, BASE + 1, s.z)}`);
+        if (s.bed) assert.equal(tomb.getBlock(s.bed.x, BASE + 1, s.bed.z), B.BED, `${fid} ${id} spot ${i} has its bed`);
+        const pts = [first, ...P.via, P.at, ...(s.via || []), s];
+        for (let k = 1; k < pts.length; k++) assert.equal(lineClear(pts[k - 1], pts[k]), null, `${fid} ${id} spot ${i}: the way ${JSON.stringify(pts[k - 1])} to ${JSON.stringify(pts[k])}`);
+      }
+    }
+  }
+});
+
+test('every floor a guest can come to: they come out on clear ground with room for the Gate, and every arch can be walked into', () => {
+  for (const id of FLOOR_ORDER) {
+    const d = FLOOR_DEFS[id];
+    for (const k of ['in', 'fromUp', 'fromDown']) assert.ok(clear(d[k].x, d[k].z), `${id} ${k} (${d[k].x},${d[k].z})`);
+    assert.ok(clear(d.gate.x, d.gate.z), `${id}: the Gate's ground`);
+    for (const a of d.arches) {
+      for (let dx = -2; dx <= 2; dx++) assert.ok(!tomb.isSolid(a.at.x + dx, BASE + 1, a.at.z) && !tomb.isSolid(a.at.x + dx, BASE + 2, a.at.z), `${id} arch ${a.id}: open at ${a.at.x + dx},${a.at.z}`);
+      const inside = { x: a.at.x, z: a.at.z + (a.wall === 'N' ? 1 : -1) };
+      assert.ok(clear(inside.x, inside.z), `${id} arch ${a.id}: you can walk up to it`);
+      for (const to of [a.to].flat()) assert.ok(FLOOR_DEFS[to], `${id} arch ${a.id} leads to ${to}`);
+    }
+    if (d.bench) assert.ok(tomb.getBlock(d.bench.x, BASE + 1, d.bench.z) !== 0 || clear(d.bench.x, d.bench.z), `${id}: its bench`);
+  }
+  // the way from each floor's Gate to its arches and back is walkable (the catacombs' spines, the road over the lava)
+  assert.equal(lineClear({ x: 32, z: 205 }, { x: 32, z: 265 }), null, 'down the First Floor');
+  assert.equal(lineClear({ x: 95, z: 201 }, { x: 95, z: 265 }), null, 'down the Second Floor');
+  assert.equal(lineClear({ x: 159, z: 201 }, { x: 159, z: 265 }), null, 'down the Third Floor');
+  assert.equal(lineClear({ x: 46, z: 284 }, { x: 46, z: 341 }), null, 'across the lava and into the temple');
+  assert.equal(lineClear({ x: 104, z: 279 }, { x: 128, z: 281 }), null, 'onto the Eighth Floor\'s road');
+  assert.equal(lineClear({ x: 177, z: 281 }, { x: 177, z: 319 }), null, 'down the Treasury between its heaps');
+  assert.equal(lineClear({ x: 96, z: 102 }, { x: 81, z: 102 }), null, 'from the Hall of Statues into the Great Library');
+});
+
+test('the floors are built as the story describes them, in this game\'s own way', () => {
+  // the catacombs: bones in the gallery walls, the barred stair to the surface, the Black Capsule's crawling floor behind bars
+  assert.equal(tomb.getBlock(20, BASE + 2, 216), B.BONE);
+  assert.equal(tomb.getBlock(32, BASE + 2, 199), B.CELL_BARS);
+  assert.equal(tomb.getBlock(110, BASE, 238), B.SWARM);
+  assert.equal(tomb.getBlock(101, BASE + 2, 238), B.CELL_BARS);
+  assert.equal(tomb.getBlock(79, BASE + 1, 213), B.CHAIR, 'the high seat of the Great Hall');
+  // the Fifth Floor: the dome, its six crystals, the house frozen over with its door frozen shut
+  assert.equal(CRYSTALS5.length, 6);
+  for (const c of CRYSTALS5) assert.equal(tomb.getBlock(c.x, BASE + 6, c.z), B.CRYSTAL);
+  assert.ok(tomb.isSolid(DOME5.x, BASE + DOME5.h, DOME5.z) && !tomb.isSolid(DOME5.x, BASE + 2, DOME5.z), 'the dome is a dome');
+  assert.equal(tomb.getBlock(23, BASE + 1, HOUSE5.z1), B.ICE);
+  // the Seventh Floor: lava, walled where it meets the floor, a bridge over it on the road
+  let lava = 0, open = 0;
+  for (let x = 6; x <= 90; x++) for (let z = 278; z <= 344; z++) {
+    if (tomb.getBlock(x, BASE, z) !== B.LAVA) continue;
+    lava++;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const X = x + a, Z = z + b;
+      if (tomb.getBlock(X, BASE, Z) === B.LAVA || tomb.isSolid(X, BASE + 1, Z)) continue;
+      if (X >= 45 && X <= 47) continue; // the road, which has the bridge's walls on either side
+      open++;
+    }
+  }
+  assert.ok(lava > 300, `a river of lava (${lava})`);
+  assert.equal(open, 0, 'the lava is walled off from the floor everywhere but the bridge');
+  assert.equal(tomb.getBlock(46, BASE, 301), B.STONEBRICK, 'the bridge');
+  // the Eighth Floor is open to its sky; its great tree and its cherry blossom
+  assert.ok(tomb.topY(104, 282) <= BASE + 1 && tomb.topY(110, 330) <= BASE + 6);
+  assert.equal(tomb.getBlock(DEEP.TREE8.x, BASE + 10, DEEP.TREE8.z), B.LOG);
+  let blossom = 0;
+  for (let x = 136; x <= 158; x++) for (let z = 278; z <= 300; z++) for (let y = BASE + 2; y <= BASE + 8; y++) if (tomb.getBlock(x, y, z) === B.BLOSSOM) blossom++;
+  assert.ok(blossom > 40, 'cherry trees in blossom');
+  // the Treasury's gold, and the Great Library's shelves
+  assert.equal(tomb.getBlock(171, BASE + 2, 294), B.COINS);
+  assert.equal(tomb.getBlock(75, BASE + 3, 86), B.BOOKSHELF);
+});
+
+// ------------------------------------------------------------------ who keeps them
+test('each of them has a record, a figure, something to say, and a day on its floor\'s places', () => {
+  let n = 0;
+  for (const [fid, H] of Object.entries(DEEP_HOUSEHOLDS)) {
+    assert.ok(H.folk.length >= 5, `${fid} has people`);
+    for (const p of H.folk) {
+      n++;
+      assert.ok(p.drawn && p.duty && Array.isArray(p.record) && p.record.length, `${fid} ${p.id}`);
+      assert.ok(p.mute || (p.lines.first && p.lines.again && p.lines.ring), `${fid} ${p.id} has lines`);
+      assert.ok(p.lines.first && p.lines.ring, `${fid} ${p.id}: something happens when you look at it`);
+      assert.ok(p.preset || p.look, `${fid} ${p.id} has a figure`);
+      assert.ok(H.places[p.home], `${fid} ${p.id} home ${p.home}`);
+      assert.ok(!p.folk || FOLK[p.folk], `${fid} ${p.id} folk ${p.folk}`);
+      assert.ok(!/Shalltear Bloodfallen|Demiurge|Cocytus|Victim|Rubedo|Nigredo|Kyouhukou|Pandora/.test(p.name), `${p.id}: none of the story's named characters is drawn here`);
+      for (const [a, b, place] of p.day) {
+        assert.ok(a < b, p.id);
+        for (const pl of [place].flat()) assert.ok(H.places[pl], `${fid} ${p.id}: ${pl}`);
+      }
+      for (let h = 0; h < 24; h += 0.5) assert.ok(H.planOf(p, 100, h), `${fid} ${p.id} is somewhere at ${h}`);
+    }
+    // and nobody is ever put on someone else's spot
+    for (let h = 0; h < 24; h += 0.25) {
+      const L = H.layout(at(100, h)), used = new Set();
+      for (const w of Object.values(L)) { const k = w.place + ':' + w.spot; assert.ok(!used.has(k), `${fid} ${k} at ${h}`); used.add(k); }
+      assert.equal(Object.keys(L).length, H.folk.length, `${fid}: all of them on the floor at ${h}`);
+    }
+  }
+  assert.ok(n >= 35, `${n} people`);
+  assert.match(deepWhereNow('sexton', at(100, 7)), /First Floor, in the Ossuary/);
+  assert.match(deepWhereNow('ink', at(100, 10)), /Second Floor.*resting/);
+  assert.equal(deepWhereNow('nobody', 0), null);
+});
+
+// ------------------------------------------------------------------ a guest, taken there
+function makeGame() {
+  const g = Object.create(Game.prototype);
+  g.settings = { ...DEFAULT_SETTINGS };
+  g.world = new World({});
+  g.camera = { yaw: 0, pitch: 0.3, dist: 5 };
+  g.player = { body: { pos: { x: 700.5, y: 40, z: 700.5 }, vel: { x: 0, y: 0, z: 0 } }, yaw: 0, model: { visible: true } };
+  g.toasts = [];
+  g.ui = new Proxy({ toast: (t) => g.toasts.push(t), modalOpen: () => false, openScene: (s) => { g.shown = s; }, closeScene: () => { g.shown = null; } }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  g.entities = { list: [], npc: new Map(), comp: new Map(), packs: [], clear() { this.list = []; }, witnesses: () => [], syncCompanions() {}, removePack() {}, groundY: () => null, nearestTalkable: () => null,
+    makeEnt(kind, model, x, y, z, o = {}) { const e = { kind, model, body: { pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 } }, yaw: 0, state: 'idle', ...o }; this.list.push(e); return e; },
+    remove(e) { const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1); } };
+  g.r = { clearChunks() {}, updateChunks() {}, scene: { add() {}, remove() {} } };
+  g.input = { clearMove() {} };
+  g.battleView = { start() {}, end() {} };
+  g.simAcc = 0;
+  g.refreshPlayerModel = () => {};
+  g.autosave = () => {};
+  g.newGame({ name: 'Mira', sex: 'f', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10 }, look: {}, origin: 'road' });
+  g.scenes = new Scenes(g);
+  g.S.t = at(90, 10);
+  for (const ev of TIMELINE) g.S.arcsDone[ev.id] = ev.t; // nothing of the story fires while we test
+  g.mode = 'explore';
+  return g;
+}
+const serve = (S, rank) => { const N = NZ.naz(S); N.stance = 'servant'; N.rank = rank; N.favor = NZ.RANKS[rank].favor; };
+const pick = (g, re) => {
+  const o = g.shown?.opts.find((x) => re.test(x.label));
+  assert.ok(o, `an option ${re} in "${g.shown?.title}": ${g.shown?.opts.map((x) => x.label).join(' / ')}`);
+  assert.ok(!o.off, `${o.label} is open`);
+  o.fn();
+};
+function guest(rank, ring = false) {
+  const g = makeGame();
+  serve(g.S, rank);
+  if (ring) g.S.player.equip.acc1 = 'ring_aog';
+  NZ.guestVisit(g.S, g.S.t);
+  g.enterTomb('guest');
+  pick(g, /Continue/);
+  return g;
+}
+const directory = (g) => { g.tomb.use(g.tomb.find('n9_yuri')); pick(g, /another floor/); };
+const go = (g, title) => { directory(g); pick(g, new RegExp(`^${title}$`)); pick(g, /Continue/); };
+const ids = (g) => g.tomb.ents.map((e) => e.tid);
+const walkInto = (g, a) => { const P = g.player.body.pos; P.x = a.at.x + 0.5; P.z = a.at.z + 0.5; g.tomb.check(); };
+
+test('the Pleiad on watch opens a Gate only to the floors a guest\'s standing allows; the Ring opens them all', () => {
+  const open = (rank, ring) => { const g = guest(rank, ring); directory(g); return Object.fromEntries(g.shown.opts.filter((o) => /Floor|Treasury/.test(o.label)).map((o) => [o.label.replace(/ \(not open to you\)/, ''), !o.off])); };
+  const a = open(3);
+  for (const f of ['The First Floor', 'The Second Floor', 'The Third Floor', 'The Fourth Floor', 'The Fifth Floor']) assert.equal(a[f], true, `${f} for a ${NZ.RANKS[3].name}`);
+  for (const f of ['The Seventh Floor', 'The Tenth Floor', 'The Eighth Floor', 'The Treasury']) assert.equal(a[f], false, f);
+  const b = open(4);
+  assert.equal(b['The Seventh Floor'], true); assert.equal(b['The Tenth Floor'], true);
+  assert.equal(b['The Eighth Floor'], false); assert.equal(b['The Treasury'], false);
+  const c = open(2, true);
+  assert.ok(Object.values(c).every(Boolean), 'the Ring\'s bearer goes anywhere');
+  const g = guest(2);
+  directory(g);
+  assert.match(g.shown.text, /Not open to you/);
+  for (const id of FLOOR_ORDER) assert.equal(mayVisit(g.S, id), false, id);
+});
+
+test('on each floor: its people on their spots, a Gate back, and every one of them answers when spoken to', () => {
+  for (const id of ['f1', 'f2', 'f3', 'f5', 'f7', 'f10']) {
+    const g = guest(4), d = FLOOR_DEFS[id];
+    go(g, d.title);
+    assert.equal(g.tomb.stage, id);
+    assert.deepEqual([g.player.body.pos.x, g.player.body.pos.z].map(Math.floor), [d.in.x, d.in.z], `${id}: where you come out`);
+    assert.ok(g.tomb.find('gate'), `${id}: its Gate`);
+    assert.ok(!g.tomb.find('n9_yuri'), `${id}: the Ninth Floor's people stay up there`);
+    const L = d.H.layout(g.S.t);
+    for (const pid of Object.keys(L)) {
+      const e = g.tomb.find(`n${id}_${pid}`), s = d.H.places[L[pid].place].spots[L[pid].spot];
+      assert.ok(e, `${id} ${pid} is on the floor`);
+      if (L[pid].kind !== 'sleep') assert.deepEqual([e.body.pos.x, e.body.pos.z], [s.x + 0.5, s.z + 0.5], `${id} ${pid} on their spot`);
+      g.tomb.use(e);
+      assert.equal(g.shown.title, d.H.F[pid].name);
+      pick(g, /Their record/);
+      assert.match(g.shown.text, /this game's own|draws every/);
+      pick(g, /Leave/);
+    }
+    assert.ok(g.S.journal.some((j) => (j.text || j) === d.seen), `${id}: in the journal`);
+  }
+});
+
+test('the stairs: each arch takes you to the next floor, and back, only where you may go', () => {
+  const g = guest(3);
+  go(g, 'The First Floor');
+  walkInto(g, FLOOR_DEFS.f1.arches[0]);
+  assert.equal(g.tomb.stage, 'f2');
+  pick(g, /Continue/);
+  assert.deepEqual([g.player.body.pos.x, g.player.body.pos.z].map(Math.floor), [FLOOR_DEFS.f2.fromUp.x, FLOOR_DEFS.f2.fromUp.z]);
+  walkInto(g, FLOOR_DEFS.f2.arches[1]);
+  assert.equal(g.tomb.stage, 'f3');
+  pick(g, /Continue/);
+  walkInto(g, FLOOR_DEFS.f3.arches[1]);
+  assert.equal(g.tomb.stage, 'f4');
+  pick(g, /Continue/);
+  walkInto(g, FLOOR_DEFS.f4.arches[0]);
+  pick(g, /Down to the Fifth Floor/);
+  assert.equal(g.tomb.stage, 'f5');
+  pick(g, /Continue/);
+  assert.deepEqual([g.player.body.pos.x, g.player.body.pos.z].map(Math.floor), [SPOTS.fromLake.x, SPOTS.fromLake.z]);
+  walkInto(g, FLOOR_DEFS.f5.arches[0]);
+  assert.equal(g.tomb.stage, 'f4');
+  walkInto(g, FLOOR_DEFS.f4.arches[0]);
+  pick(g, /Up to the Third Floor/);
+  assert.equal(g.tomb.stage, 'f3');
+  assert.deepEqual([g.player.body.pos.x, g.player.body.pos.z].map(Math.floor), [FLOOR_DEFS.f3.fromDown.x, FLOOR_DEFS.f3.fromDown.z]);
+  walkInto(g, FLOOR_DEFS.f3.arches[0]);
+  assert.equal(g.tomb.stage, 'f2');
+  walkInto(g, FLOOR_DEFS.f2.arches[0]);
+  assert.equal(g.tomb.stage, 'f1');
+  // nothing is left behind or doubled by all that coming and going
+  assert.equal(new Set(ids(g)).size, ids(g).length);
+  assert.equal(g.tomb.ents.filter((e) => e.floorFolk).length, Object.keys(FLOOR_DEFS.f1.H.layout(g.S.t)).length);
+  // the Seventh Floor's arch will not let a guest without the Ring down to the Eighth
+  const h = guest(4);
+  go(h, 'The Seventh Floor');
+  walkInto(h, FLOOR_DEFS.f7.arches[0]);
+  assert.equal(h.tomb.stage, 'f7');
+  assert.match(h.shown.text, /not open to you/);
+  assert.ok(h.player.body.pos.z < FLOOR_DEFS.f7.arches[0].at.z - 1, 'you are put back out of the arch');
+  pick(h, /Continue/);
+  h.tomb.check(); // a step out of the arch, as the next frame would see it
+  h.S.player.equip.acc1 = 'ring_aog';
+  walkInto(h, FLOOR_DEFS.f7.arches[0]);
+  assert.equal(h.tomb.stage, 'f8');
+  pick(h, /Continue/);
+  walkInto(h, FLOOR_DEFS.f8.arches[0]);
+  assert.equal(h.tomb.stage, 'f7');
+});
+
+test('the Gate on a floor goes back to the Ninth Floor, to another floor, or out; the Throne Room stays shut to guests', () => {
+  const g = guest(4);
+  go(g, 'The Tenth Floor');
+  const P = g.player.body.pos;
+  P.x = 96.5; P.z = 65.5;
+  g.tomb.check();
+  assert.match(g.shown.title, /Throne Room/);
+  assert.ok(P.z > 66, 'you are put back from the doors');
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('gate'));
+  pick(g, /To another floor/);
+  pick(g, /^The Third Floor$/);
+  pick(g, /Continue/);
+  assert.equal(g.tomb.stage, 'f3');
+  assert.ok(!g.tomb.ents.some((e) => e.tid.startsWith('nf10_')), 'the Tenth Floor\'s people stay there');
+  g.tomb.use(g.tomb.find('gate'));
+  pick(g, /Back up to the Ninth Floor/);
+  assert.equal(g.tomb.stage, 'ninth');
+  assert.ok(g.tomb.find('n9_yuri') || g.tomb.ents.some((e) => e.tid.startsWith('n9_')), 'the Ninth Floor is full again');
+  assert.ok(!g.tomb.ents.some((e) => e.floorFolk), 'nobody from the Third Floor came up');
+  assert.equal(new Set(ids(g)).size, ids(g).length);
+});
+
+test('they keep their days while you watch, the floor waits an hour with you, and it closes to guests at ten at night', () => {
+  const g = guest(3), S = g.S;
+  go(g, 'The First Floor');
+  // the ghoul sexton goes from the chapel to the ossuary at six in the morning; wait on the chapel's bench
+  S.t = at(dayOf(S.t), 5.5);
+  g.tomb.floor.refresh(true);
+  assert.equal(g.tomb.floor.lay.sexton.place, 'chapel');
+  g.tomb.use(g.tomb.find('bench_f1'));
+  pick(g, /Wait an hour/);
+  assert.equal(g.tomb.floor.lay.sexton.place, 'ossuary');
+  // the guards on their rounds walk from room to room
+  const e = g.tomb.find('nf1_glaive'), before = e.at.place;
+  for (let i = 0; i < 400 && e.at.place === before; i++) { S.t += 30; for (const x of [...g.entities.list]) x.update?.(x, 0.1); }
+  assert.notEqual(e.at.place, before, 'the spear guard moved on');
+  // ten at night: the maid on watch sends word, and a Gate takes you out
+  S.t = at(dayOf(S.t), 21.99);
+  g.tomb.floor.closing = false;
+  S.t = at(dayOf(S.t), 22.01);
+  g.tomb.check();
+  assert.equal(g.shown.title, 'A Message');
+  pick(g, /Step through the Gate/);
+  assert.ok(!g.tomb && !g.city, 'out of the Tomb, back on the borderlands\' map');
+  assert.ok(!g.entities.list.some((x) => x.floorFolk || x.arch), 'and nothing of the floor came out with you');
+});
+const dayOf = (t) => Math.floor(t / DAY);

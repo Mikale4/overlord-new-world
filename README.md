@@ -891,8 +891,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **beasts and servants:** Fenrir, Quadracile, the Evil Lords, Hanzo and the Eight Edge Assassins, and the
     Vampire Brides.
 - **How you meet them.** The Ninth and Sixth Floors' people are there in person, at their duties (see *The Ninth
-  Floor, as a guest* and *The Sixth Floor, as a guest*). Those on floors not yet built have no figures yet; you meet
-  them in what they say and do.
+  Floor, as a guest* and *The Sixth Floor, as a guest*). The other floors are built and kept by figures of this
+  game's own (see *The rest of the Tomb, as a guest*). The story's named characters who live on those floors have no
+  figures there; you meet them in what they say and do.
   - Lupusregina in Carne Village tells you about them once you serve or supply the Tomb. She tells you about
     more of them as the Tomb ranks you higher; Rubedo and Aureole Omega only once you are an Honoured Servant.
   - Anyone you speak to inside the Tomb, and every Guardian at the audience, counts as met, whatever your stance.
@@ -1246,6 +1247,99 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Not on the floor:** Quadracile, whom the story names among Aura's beasts. What kind of creature it is and
       how it looks are not something this game could confirm, so it is not drawn; Aura mentions it when you ask
       about her beasts. Her other beasts are not drawn either, for the same reason.
+- **The rest of the Tomb, as a guest.** The same Pleiad at the Ninth Floor's station also answers "Could I see
+  another floor?" with a list of every floor, each open or not open to you:
+  - **Who may go where:**
+    - a Trusted Agent or higher: the First, Second, Third, Fourth and Fifth Floors;
+    - an Honoured Servant: also the Seventh Floor and the Tenth (the Hall of Statues and the Great Library);
+    - only one who wears the Ring of Ainz Ooal Gown: the Eighth Floor and the Treasury (the Ring opens every
+      floor whatever your rank).
+  - **Getting about:**
+    - the Gate on each floor takes you back up to the Ninth Floor, to another floor, or out of the Tomb;
+    - the stairs are real: walk into the dark arch at the end of a floor and it takes you to the next. You can
+      walk from the First Floor down to the Fifth, and from the Seventh down to the Eighth and back;
+    - an arch to a floor you may not enter puts you back out and says what you would need;
+    - every floor closes to guests at 10 at night, as the Ninth and Sixth do: the Pleiad on watch sends word
+      and opens a Gate out.
+  - **The catacombs, the First, Second and Third Floors.** Each is a hall where you come in, a long gallery running
+    south with the dead walled into its sides, rooms off the gallery, and a stair at the far end.
+    - **First Floor:** the broad stair down from the surface, shut behind a grille of iron; a crypt, a guard room
+      with weapon racks, an ossuary, a chapel with an altar and a bench, a room of coffins, and a guard post.
+    - **Second Floor:**
+      - the Great Hall: candles, pale figures standing along its walls, a high seat at the north end, a red
+        hanging and a coffin;
+      - the Brides' Chamber, with three beds;
+      - the Black Capsule, a sealed room whose whole floor crawls, behind iron bars.
+    - **Third Floor:** a bone pit, a hall of black pillars, a charnel house, sealed vaults and crypts, a guard room.
+  - **The Fourth Floor** is the Underground Lake already built; its arch now leads up to the Third Floor as well as
+    down to the Fifth.
+  - **The Fifth Floor** now also has:
+    - a dome of snow in layered bands, with a door and stands inside it;
+    - six tall crystals of ice in a ring round the dome;
+    - the Frozen Prison: a house of two storeys, its boards and windows sheathed in ice and its door frozen shut.
+  - **The Seventh Floor:**
+    - a cavern of black rock lit by rivers of lava, walled along their banks, with a bridge where the road crosses;
+    - a landing with braziers where you come in;
+    - a temple of red stone under a black roof, with columns, braziers, and a study at the back with a desk, a
+      chair and shelves;
+    - the arch to the Eighth Floor behind the temple.
+  - **The Eighth Floor:**
+    - a wilderness of bare earth, rock and dead trees under an open sky;
+    - one great living tree in the middle of it;
+    - a sanctuary of cherry trees in blossom round a small shrine with an altar under a red roof, a red gate and a
+      stone path;
+    - a bench under the cherry trees.
+  - **The Treasury:** an anteroom of white marble, then a hall heaped with drifts of gold coin either side of a
+    carpeted way, racks of weapons, stands of armour and closed chests, and a door of black and gold at the end,
+    shut.
+  - **The Tenth Floor:**
+    - the Hall of Statues, already built;
+    - Ashurbanipal, the Great Library, now open off its west wall through a door framed in gold: rows of shelves,
+      carpeted aisles, and reading desks with chairs;
+    - the Throne Room's doors stay shut to a guest, and walking up to them puts you back.
+  - **Who keeps them:** 35 figures in all, each on its own spot and keeping its own day. All of them are this game's
+    own (see below).
+
+    | Floor | Who is there |
+    | --- | --- |
+    | First | 4 skeleton guards (one at the barred stair, one in the chapel, two walking rounds from room to room) and a ghoul sexton who tends the chapel, the ossuary and the coffins by the hour |
+    | Second | 3 vampire brides (on duty in the Great Hall and the galleries, resting in their beds in the Brides' Chamber from 8 to 14), a guard at the Black Capsule and a guard on a round |
+    | Third | 2 wraiths (the bone pit, the pillared hall), a guard at the stair down, a guard on a round, and a zombie gravedigger |
+    | Fifth | 3 frost maidens (the dome and the two halves of the ring of crystals) and 2 wraiths at the Frozen Prison |
+    | Seventh | 2 demon guards on the temple steps, an imp who tends the braziers, an imp with a ledger who carries the reports, a demon scribe at the desk in the study, and a watcher on the bridge |
+    | Tenth | 2 Death Knights at the Throne Room's doors, 2 Elder Liches in the Hall of Statues' alcoves, 2 golems at the library door, and 3 lich librarians (shelving, copying at a desk, cataloguing) |
+
+  - **They meet:** the brides light the Great Hall's candles together (20 to 21); the three frost maidens meet at
+    the dome's door at dawn (6 to 7); the ledger imp reads the morning's reports to the scribe in the study (9 to
+    10).
+  - **Speak to anyone,** as on the Ninth Floor: their lines, their day, their record. The mindless ones (the
+    skeleton guards, the wraiths, the zombie, the Death Knights, the golems) can only be looked at and watched a
+    while; they do not talk, bow or do favours.
+  - **Benches** in the First Floor's chapel and under the Eighth Floor's cherry trees let you wait an hour at a time.
+  - **What is from the story,** as far as this game's sources go: which floors are catacombs, that the Second Floor
+    has the Black Capsule (a room crawling with insects), the vampire brides, the Fifth Floor's glacier, its dome
+    and its house of ice, the Seventh Floor's lava and temple, the Eighth Floor's wilderness, its great tree and its
+    cherry-blossom sanctuary, the Treasury reached only by the Ring, the Great Library's name, its golems, and Elder
+    Liches working there, and the Death Knights.
+  - **What is this game's own:**
+    - every layout: the rooms, their sizes and places, the stairs and arches, and the props in them;
+    - every figure on these floors: none of them is a named character from the story, and their names, looks,
+      days, meetings and lines are all this game's;
+    - which rank opens which floor, the benches and the closing hour.
+  - **Not on these floors:** the named characters who live there in the story. This game does not draw new figures
+    of the story's named characters, so they are not there:
+    - Shalltear and Kyouhukou on the Second Floor;
+    - Gargantua on the Fourth;
+    - Nigredo in the Frozen Prison;
+    - Demiurge and the Evil Lords on the Seventh;
+    - Victim and Rubedo on the Eighth;
+    - Titus Annaeus Secundus in the Great Library;
+    - Pandora's Actor in the Treasury.
+
+    All of them but Titus have an entry in Lupusregina's pages; Titus is not in the game at all.
+
+    Cocytus, Shalltear, Victim and Pandora's Actor keep the figures this game already gave them in the Throne Room.
+    The Fourth and Eighth Floors and the Treasury have nobody on them.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
   - after being warned off and coming back an hour or more later, unless you have been sent for;
   - after refusing Ainz in the throne room, or being dropped from his service;
@@ -1465,23 +1559,35 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.
-- **Nazarick:** only six parts of the Tomb are built:
-  - the Ninth Floor, which you can visit as a guest;
-  - the Sixth Floor (the Amphitheatre, the jungle, the Giant Tree, the pool and the orchard), which a trusted
-    guest can be taken down to from the Ninth;
-  - the Ice Prison and the Glacier on the Fifth Floor;
-  - the Underground Lake on the Fourth;
-  - the Hall of Statues and the Throne Room on the Tenth.
-
-  Otherwise you only go in when it brings you (summoned, or taken by its watch), and only along the way it takes
-  you (the lake is the one side trip, while you are being led across the Glacier). You cannot walk in by its front
-  door, explore the other floors or fight inside.
-  - On the Ninth Floor only 4 of the 41 General Maids are there, and only 24 of the 41 doors are built. On the
-    Sixth, only Fenrir of Aura's beasts is there. The Guardians in the Throne Room stand in place and have a few
-    lines each, not conversations. Victim's death, which
-  binds everything round it, is not in the game; nor can you walk into the Treasury that Pandora's Actor keeps (its
-  pieces come to you as gifts, see *The story's equipment*). The canon timeline
-  (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
+- **Nazarick:** every floor from the First to the Tenth, and the Treasury, has something built that a guest can be
+  taken to (see *The rest of the Tomb, as a guest*). What is still missing:
+  - **You cannot walk in by the front door.** You go in only when the Tomb brings you (summoned, taken by its watch,
+    or as a guest by Gate), and you cannot fight inside.
+  - **No surface:** the mausoleum and the grounds above the First Floor are not built. The stair up from the First
+    Floor ends at a grille.
+  - **The floors are much smaller than the story's,** and each is only part of what the story describes:
+    - the First to Third Floors are one stretch of catacombs each, not the maze they are in the story, and their
+      traps are not built;
+    - the Fourth Floor is only its lake shore;
+    - the Fifth Floor has no Snowball Earth beyond the dome;
+    - the Seventh Floor is one cavern and one temple;
+    - the Eighth Floor is a corner of its wilderness;
+    - the Ninth Floor has only 24 of the 41 doors, and not its shops or its Guest Room;
+    - on the Tenth, the Throne Room's doors stay shut to a guest, and the hall of the Evil Lords' statues
+      (Lemegeton) is this game's Hall of Statues, not a room of its own;
+    - only the Treasury's first hall is built: what lies beyond its black door (the armoury, the hall of the
+      World Items, the Avatara) is not.
+  - **Missing people:**
+    - The named characters who live on the floors built in Stage 2 have no figures there (listed under *The rest
+      of the Tomb, as a guest*).
+    - On the Ninth Floor only 4 of the 41 General Maids are there. On the Sixth, only Fenrir of Aura's beasts is
+      there.
+    - The Fourth and Eighth Floors and the Treasury have nobody on them.
+  - **The Guardians in the Throne Room** stand in place and have a few lines each, not conversations.
+  - **Not in the game:**
+    - Victim's death, which binds everything round it;
+    - the Treasury's pieces as things to pick up there (they come to you as gifts, see *The story's equipment*).
+  - **The canon timeline** (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
 - **Your land is yours alone, and its tenants are counted, not met.** There is no multiplayer yet: the land lives
@@ -1523,7 +1629,9 @@ index.html, css/game.css
 js/main.js               entry point
 js/world/                terrain generation, structures, chunked voxel storage, meshing, small-voxel props,
                          the city of Arwintar (arwintar.js), the Royal Capital (reestize.js), the walkable-city
-                         registry (cities.js), the map of your land (estate.js), the Tomb's floors (tomb.js)
+                         registry (cities.js), the map of your land (estate.js), the Tomb's floors (tomb.js;
+                         the catacombs, the Seventh and Eighth Floors, the Treasury and the Great Library in
+                         deep.js)
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
                          people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
                          blocky models and how everyone moves and holds things (models.js), Eclair (penguin.js),
@@ -1532,7 +1640,8 @@ js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view, the notice meter (noticeview.js), save files
                          (saveio.js), inside the Tomb (tomb.js), a floor's people at their days
-                         (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js)
+                         (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js), the other
+                         floors a guest is taken to, their arches and who may enter (floor.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
@@ -1547,7 +1656,7 @@ js/data/                 races, classes, abilities, items, monsters, blocks, ord
                          (treasure.js), personality traits (personality.js), the Tomb's people
                          (nazarick_folk.js, their records in canon_db.js), how a floor's days are kept
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
-                         sixth_folk.js)
+                         sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
 tests/                   headless tests (node --test)
 ```

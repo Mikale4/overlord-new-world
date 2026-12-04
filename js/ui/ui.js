@@ -1238,7 +1238,7 @@ export class UI {
   }
   // The map of a foreign city you walk (world/arwintar.js): its roofs and streets, its landmarks, and you.
   cityMap(body) {
-    const g = this.g, plan = g.world.plan, region = g.city.region, M = plan.meta[region], N = g.world.X;
+    const g = this.g, plan = g.world.plan, region = g.city.region, M = plan.meta[region], WX = g.world.X, WZ = g.world.Z || WX, N = Math.max(WX, WZ); // a map taller than it is wide (the Tomb) keeps its shape
     const cv = document.createElement('canvas');
     cv.width = 512; cv.height = 512; cv.className = 'mapcv';
     body.appendChild(cv);
@@ -1249,14 +1249,15 @@ export class UI {
     const u = 512 / cw;
     const key = region + ':' + JSON.stringify(g.city.gen.flagged('capital.fire').length ? [g.S.flags['capital.fire'], g.S.flags['capital.rebuilt']] : []);
     if (this.cityImgFor !== key || g.city.estate) { // repainted when the city changes (the capital's fire, what you build on your land)
-      const c = document.createElement('canvas'); c.width = c.height = N;
-      const c2 = c.getContext('2d'), img = c2.createImageData(N, N);
+      const c = document.createElement('canvas'); c.width = WX; c.height = WZ;
+      const c2 = c.getContext('2d'), img = c2.createImageData(WX, WZ);
       img.data.set(g.city.gen.mapImage()); c2.putImageData(img, 0, 0);
       this.cityImg = c; this.cityImgFor = key;
     }
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.cityImg, 0, 0, 512, 512);
     const sc = 512 / N, placed = [];
+    if (WX !== WZ) { ctx.fillStyle = '#100c14'; ctx.fillRect(0, 0, 512, 512); }
+    ctx.drawImage(this.cityImg, 0, 0, WX * sc, WZ * sc);
     ctx.font = `600 ${Math.round(11 * u)}px sans-serif`; ctx.textAlign = 'center';
     for (const l of M.landmarks || []) {
       const x = l.x * sc, y = l.z * sc, name = l.short || l.name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());

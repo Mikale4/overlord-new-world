@@ -63,7 +63,7 @@ export class Household {
   model(p) { return humanoid(lookOf(p)); }
   make(p, want) {
     const e = this.g.entities.makeEnt('scene', this.model(p), 0, this.y, 0, { name: p.name, talkable: true, reach: p.reach || 3, update: (e, dt) => this.tick(e, dt) });
-    e.tid = this.prefix + p.id; e.who = p.id; e[this.tag] = p.id; e.tomb = { id: e.tid, label: `${p.beast ? 'Look at' : 'Speak to'} ${p.name}` }; e.speed = p.speed;
+    e.tid = this.prefix + p.id; e.who = p.id; e[this.tag] = p.id; e.tomb = { id: e.tid, label: `${p.beast || p.mute ? 'Look at' : 'Speak to'} ${p.name}` }; e.speed = p.speed;
     this.v.ents.push(e);
     this.place(e, want);
     return e;
@@ -185,7 +185,7 @@ export class Household {
       const pa = F[a.who], pb = F[b.who];
       if (this.aside(P, a, b, pa, pb, now)) continue;
       if (!a.path && !b.path) continue; // only in passing
-      if (pa.rank === pb.rank || pa.beast || pb.beast) continue;
+      if (pa.rank === pb.rank || pa.beast || pb.beast || pa.mute || pb.mute) continue; // the mindless keep their posts and bow to nobody
       const [lo, hi] = pa.rank < pb.rank ? [a, b] : [b, a], key = lo.who + '>' + hi.who;
       if (now - (this.bows.get(key) ?? -1e9) < HOUR) continue;
       this.bows.set(key, now);
@@ -209,21 +209,21 @@ export class Household {
     const spoke = (N.spoke ||= {}), first = !spoke[id];
     spoke[id] = (spoke[id] || 0) + 1;
     let gain = '';
-    if (first && N.stance === 'servant' && !p.beast) { const up = NZ.addFavor(S, 2); gain = `\n\n(+2 favour with the Tomb: ${short(p)} has received you.${up.length ? ` You are now ${NZ.RANKS[N.rank].name}.` : ''})`; }
+    if (first && N.stance === 'servant' && !p.beast && !p.mute && FOLK[p.folk]) { const up = NZ.addFavor(S, 2); gain = `\n\n(+2 favour with the Tomb: ${short(p)} has received you.${up.length ? ` You are now ${NZ.RANKS[N.rank].name}.` : ''})`; }
     const line = NZ.ringBearer(S) ? p.lines.ring : S.player.race === 'human' && p.lines.human && first ? p.lines.human : first ? p.lines.first : p.lines.again;
     this.menu(id, e, `${w ? `${p.name} is ${w.doing}.\n\n` : ''}${line}${gain}`);
   }
   menu(id, e, text) {
     const g = this.g, S = this.S, p = this.H.F[id], day = dayOf(S.t), w = this.lay[id];
-    const back = (t) => () => this.menu(id, e, t);
+    const back = (t) => () => this.menu(id, e, t), dumb = p.beast || p.mute;
     const opts = [
-      { label: p.beast ? 'Watch it a while' : 'Ask about their work', fn: back(`${p.beast ? p.duty : quoted(p.duty)}\n\n${p.name}'s day on the floor:\n${this.H.dayPlan(p, day).join('\n')}`) },
-      { label: 'Their record', fn: back(`${recordLines(p.folk).join('\n')}${p.unknown.length ? `\nNot established by the story: ${p.unknown.join(', ')}.` : ''}\n\nHow this game draws them (its own design, not the official artwork): ${p.drawn}`) },
+      { label: dumb ? 'Watch it a while' : 'Ask about their work', fn: back(`${dumb ? p.duty : quoted(p.duty)}\n\n${p.name}'s day on the floor:\n${this.H.dayPlan(p, day).join('\n')}`) },
+      { label: 'Their record', fn: back(`${(p.record || recordLines(p.folk)).join('\n')}${p.unknown.length ? `\nNot established by the story: ${p.unknown.join(', ')}.` : ''}\n\nHow this game draws them (its own design, not the official artwork): ${p.drawn}`) },
     ];
     const f = FOLK[p.folk];
     if (f?.favour && p.folk !== 'maids') opts.push({ label: `Ask a favour: ${FAVOURS[f.favour]}`, off: !!NZ.favourReady(S, p.folk, S.t), fn: () => { const r = g.nazFavour(p.folk); this.menu(id, e, r.err || r.text); } });
     this.extras(id, e, w, opts, back);
-    opts.push({ label: p.beast ? 'Leave it be' : 'Leave them be', fn: () => null });
+    opts.push({ label: dumb ? 'Leave it be' : 'Leave them be', fn: () => null });
     this.chat(e, p.name, text, opts);
   }
   extras() {}

@@ -117,6 +117,13 @@ def(91, 'STATUE', 'Marble statue', '#d6d2cc', { opaque: false, hard: 0, var: 0.0
 def(92, 'CELL_BARS', 'Cell bars', '#3e4048', { opaque: false, hard: 0, var: 0.02 });
 // the apples in the crowns of the Sixth Floor's orchard: leaves heavy with red fruit
 def(93, 'APPLES', 'Apple boughs', '#b3352b', { spots: '#4f7a32', var: 0.12, tool: 'axe' });
+// the Tomb's deeper floors (world/deep.js): the Seventh Floor's rivers of lava (hot, not burning: walls keep you off
+// them), the blossom of the Eighth Floor's cherry trees, the crawling floor of the Second Floor's Black Capsule, and
+// the coin heaped in the Treasury
+def(94, 'LAVA', 'Lava', '#e2561c', { light: 15, hard: 0, var: 0.22, spots: '#ffc23a' });
+def(95, 'BLOSSOM', 'Cherry blossom', '#f2b6c8', { spots: '#e48aa8', var: 0.1, tool: 'axe' });
+def(96, 'SWARM', 'Crawling floor', '#2a1c14', { hard: 0, var: 0.3, spots: '#6a4026' });
+def(97, 'COINS', 'Heaped gold coin', '#e0b23a', { hard: 0, var: 0.18, spots: '#fff0a0' });
 
 export const isSolid = (id) => BLOCKS[id] ? BLOCKS[id].solid : false;
 export const isOpaque = (id) => BLOCKS[id] ? BLOCKS[id].opaque : false;

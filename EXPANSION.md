@@ -47,9 +47,55 @@ Not done:
 - More of the Tomb's people beyond these 35. Four General Maids are now in by name (Cixous, Foire, Increa and
   Lumière); the other named maids and the minor Area Guardians each need a confirmed source first.
 
-## Stage 2: the ten floors (partial)
+## Stage 2: the ten floors (built and tested; partial in scale)
 
-Built and walkable (`js/world/tomb.js`):
+Every floor from the First to the Tenth, and the Treasury, now has something built that a guest can reach.
+
+Built in Stage 2 (`js/world/deep.js`, the Fifth Floor's additions in `js/world/tomb.js`, the floors' keepers in
+`js/data/deep_folk.js`, getting about in `js/game/floor.js`). README, *The rest of the Tomb, as a guest*, has the
+full account.
+- **First, Second and Third Floors:** the catacombs.
+  - First: the barred stair from the surface, a crypt, a guard room, an ossuary, a chapel, a room of coffins and a
+    guard post.
+  - Second: the Great Hall, the Brides' Chamber and the Black Capsule.
+  - Third: a bone pit, a pillared hall, a charnel house, vaults and crypts.
+- **Fifth Floor:** the dome, its six crystals, and the Frozen Prison (a two-storey house frozen over).
+- **Seventh Floor:** the lava cavern with its bridge, and the temple with a study at its back.
+- **Eighth Floor:** the wilderness under an open sky, the great tree, and the cherry-blossom sanctuary with its
+  shrine.
+- **The Treasury:** the hall of gold, as far as its sealed door.
+- **Tenth Floor:** Ashurbanipal, the Great Library, off the Hall of Statues.
+- **Getting about:** stairs that end in arches join the First to the Fifth, and the Seventh to the Eighth. The
+  Pleiad's directory and each floor's Gate go to any floor your rank or the Ring opens: the First to the Fifth for a
+  Trusted Agent, the Seventh and the Tenth for an Honoured Servant, the Eighth and the Treasury for the Ring alone.
+- **Keepers:** 35 of this game's own figures on the First, Second, Third, Fifth, Seventh and Tenth Floors. Each
+  keeps a day on its floor, and there are three meetings.
+- **Tested** (`tests/deep_floors.test.mjs`):
+  - every place, spot, chair and bed, and every way between them, is clear;
+  - every arrival and Gate spot is clear, and every arch can be walked into;
+  - who may go where;
+  - every keeper is placed and answers;
+  - the arches go both ways, and the Throne Room's doors stay shut;
+  - closing time;
+  - nothing is left behind or doubled by coming and going.
+
+  The floors were also looked at in the browser.
+
+Not built in Stage 2:
+- **Named characters:** the story's named residents of these floors have no figures there (Shalltear, Kyouhukou,
+  Nigredo, Demiurge and the Evil Lords, Victim, Rubedo, Titus, Pandora's Actor). This game does not draw new figures
+  of the story's named characters.
+- **Empty floors:** the Fourth and Eighth Floors and the Treasury have nobody on them.
+- **Rooms:**
+  - the surface mausoleum;
+  - the catacombs' traps and their full maze;
+  - Snowball Earth beyond the dome;
+  - the Ninth Floor's shops and Guest Room;
+  - the Treasury beyond its door;
+  - Lemegeton as a room of its own;
+  - the Throne Room for a guest.
+
+Built before Stage 2 (`js/world/tomb.js`):
 - **Fourth Floor:** the underground lake, with Gargantua.
 - **Fifth Floor:** the Glacier and the Ice Prison, with Cocytus and Neuronist.
 - **Sixth Floor**, which a trusted guest can be taken down to from the Ninth (Trusted Agent or higher, or the
@@ -62,10 +108,7 @@ Built and walkable (`js/world/tomb.js`):
   - the dining hall, the kitchen, the bar, the spa, and the maids' hall with its beds.
 - **Tenth Floor:** the hall before the Throne Room, and the Throne Room.
 
-Except for the Ninth and Sixth Floors, these are entered only when the Tomb brings you in.
-
-Not built: the First to Third Floors, the Seventh and Eighth Floors, the Treasury, the Great Library and the rest. They
-will be built from the story's descriptions of each place, in this game's own architecture.
+The Fourth, Fifth and Tenth Floors can now also be reached as a guest, through the directory above.
 
 ## Stage 3: routines and duties (partial: the Ninth and Sixth Floors)
 
@@ -103,8 +146,9 @@ Done, for the Sixth Floor (`js/data/sixth_folk.js`, `js/game/sixth.js`), on the 
 Not done:
 - **Routines on the other built floors.** Cocytus, Neuronist, Gargantua and the Throne Room's people still stand
   in place.
-- **The Tomb's people outside the Ninth and Sixth Floors.** They have no routines yet. Lupusregina in Carne Village, and
-  Narberal and Momon in E-Rantel, keep routines like any townsperson.
+- **The Tomb's named people outside the Ninth and Sixth Floors.** They have no routines yet. Lupusregina in Carne
+  Village, and Narberal and Momon in E-Rantel, keep routines like any townsperson. The keepers of the other floors
+  that Stage 2 added (this game's own figures) already keep days of their own on the same engine.
 
 ## Stage 4: the timeline (partial)
 

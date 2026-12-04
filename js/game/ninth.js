@@ -82,7 +82,10 @@ export class NinthFloor extends Household {
     if (id === 'sous_chef' && w?.place === 'bar') opts.push({ label: `Buy a drink (${fmtCoins(DRINK)})`, off: S.coin < DRINK, fn: () => this.menu(id, e, this.drink()) });
     if (id === 'sebas' && !this.toured && w?.place !== 'master' && !w?.meeting) opts.push({ label: 'Would you show me the floor?', fn: () => this.startTour(e) });
     if (id === 'tuare') opts.push({ label: 'How did you come to be here?', fn: back(TUARE) });
-    if (['yuri', 'cz', 'solution', 'entoma'].includes(id) && w?.place === 'station') opts.push({ label: 'Could I see the Sixth Floor?', fn: () => this.askSixth(id, e, back) });
+    if (['yuri', 'cz', 'solution', 'entoma'].includes(id) && w?.place === 'station') {
+      opts.push({ label: 'Could I see the Sixth Floor?', fn: () => this.askSixth(id, e, back) });
+      opts.push({ label: 'Could I see another floor?', fn: () => this.v.floorDirectory(NF[id].name, `${id === 'cz' ? '"...which one."' : '"Which floor?" She touches a finger to her temple, ready to open a Gate.'} Guests go only where their standing allows.`) });
+    }
     if (p.maid && maidOfDay(day) === id && w?.place === 'master') opts.push({ label: 'Could I see the master?', fn: back('"No," she says, perfectly pleasantly, and does not move from in front of the door. "Today is my day to attend him. Nobody goes in that he has not sent for."') });
   }
   // The Pleiad on watch takes a guest of standing down to the Sixth Floor (game/sixth.js): one the Tomb trusts (a

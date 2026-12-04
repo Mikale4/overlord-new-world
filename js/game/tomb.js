@@ -14,7 +14,9 @@
 //  - 'guest': let in by day as the Tomb's guest (asked of Lupusregina by an Agent or higher, or by one who wears the
 //    Ring of Ainz Ooal Gown: rpg/nazarick.js guestWhy). A Gate brings you out on the Ninth Floor, where the household
 //    keeps its day around you (game/ninth.js), and the Gate over the gold ring takes you back. A guest the Tomb trusts
-//    can be taken down from there to the Sixth Floor (game/sixth.js), and come back up the same way.
+//    can be taken down from there to the Sixth Floor (game/sixth.js), and come back up the same way; and to the
+//    Tomb's other floors (game/floor.js), as far as their standing allows: the Gate that stands on each takes them
+//    back, and the arches at the ends of its stairs take them on to the next floor.
 //
 // While Lupusregina leads you across the Glacier, a second arch at its north end is open too: step into it and you
 // come out on the Fourth Floor, by the Underground Lake, where Gargantua stands in the water. The arch behind you
@@ -36,6 +38,7 @@ import * as CH from '../rpg/character.js';
 import { moveBody } from './physics.js';
 import { NinthFloor } from './ninth.js';
 import { SixthFloor } from './sixth.js';
+import { TombFloor, FLOOR_DEFS, FLOOR_ORDER, mayVisit, needs } from './floor.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const BASE = TOMB.base;
@@ -168,7 +171,7 @@ export class TombVisit {
   // there while you are away), and the floor you come to fills with whoever its day puts there.
   toSixth() {
     const g = this.g, I = SPOTS.sixthIn;
-    this.ninth?.despawn();
+    this.ninth?.despawn(); this.floor?.despawn(); this.floor = null;
     this.clear();
     this.stage = 'sixth';
     this.sixth ||= new SixthFloor(this);
@@ -180,13 +183,78 @@ export class TombVisit {
   }
   toNinth() {
     const g = this.g, I = SPOTS.ninthIn;
-    this.sixth?.despawn();
+    this.sixth?.despawn(); this.floor?.despawn(); this.floor = null;
     this.clear();
     this.stage = 'ninth';
     g.placePlayer({ x: I.x, y: I.y, z: I.z }, I.yaw);
     this.ninth.spawn();
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
     g.ui.toast('The Gate lets you out on the Ninth Floor again, among the gold and the marble.', 4000);
+  }
+
+  // To one of the Tomb's other floors (game/floor.js): by the Gate (how 'gate'), or by its stair from the floor
+  // above ('up': you come out at the top of this floor's stair) or below ('down').
+  toFloor(id, how = 'gate') {
+    const g = this.g, d = FLOOR_DEFS[id], I = how === 'up' ? d.fromUp : how === 'down' ? d.fromDown : d.in;
+    this.ninth?.despawn(); this.sixth?.despawn(); this.floor?.despawn();
+    this.clear();
+    this.stage = id;
+    this.floors ||= {};
+    this.floor = this.floors[id] ||= new TombFloor(this, d);
+    g.placePlayer({ x: I.x, y: BASE + 1, z: I.z }, I.yaw ?? 0);
+    g.camera.yaw = (I.yaw ?? 0) + Math.PI;
+    this.floor.spawn();
+    this.openGate(d.gate, 'Step into the Gate', Math.PI / 2);
+    for (const a of d.arches) this.floorArch(a);
+    this.archNear = null;
+    const N = NZ.naz(this.S);
+    if (how === 'gate' || !N.floorsSeen?.[id]) return this.say(d.title, this.floor.welcome());
+    g.ui.toast(`The dark lets you out on ${d.name}.`, 3500);
+  }
+  // the dark standing in an arch at the end of a stair: it fills the arch, facing out into the room
+  floorArch(a) {
+    const north = a.wall === 'N', e = this.put(null, { x: a.at.x, y: BASE + 1, z: a.at.z + (north ? 0.55 : 0.45), yaw: north ? 0 : Math.PI },
+      { model: gateModel(true), talk: `Walk into the arch (${this.archWhere(a)})`, id: `arch_${a.id}`, name: 'the arch', reach: 3.4 });
+    e.state = 'arch'; e.arch = a;
+  }
+  archWhere(a) {
+    if (Array.isArray(a.to)) return a.to.map((t) => FLOOR_DEFS[t].name).join(' or ');
+    return `${FLOOR_DEFS[a.to].n < FLOOR_DEFS[this.stage].n ? 'up' : 'down'} to ${FLOOR_DEFS[a.to].name}`;
+  }
+  // Walking into an arch: on to the next floor if it is open to you; the Fourth Floor's goes both ways.
+  useArch(a) {
+    const S = this.S, here = FLOOR_DEFS[this.stage];
+    const go = (to) => (mayVisit(S, to) ? this.toFloor(to, FLOOR_DEFS[to].n > here.n ? 'up' : 'down') : this.refuseArch(a, to));
+    if (Array.isArray(a.to)) return this.say('The arch', 'The stair behind the arch goes both ways.', [...a.to.map((t) => ({ label: `${FLOOR_DEFS[t].n < here.n ? 'Up' : 'Down'} to ${FLOOR_DEFS[t].name}`, fn: () => go(t) })), { label: 'Stay here', fn: () => this.stepBack(a) }]);
+    return go(a.to);
+  }
+  refuseArch(a, to) {
+    this.stepBack(a);
+    this.say('The arch', `The dark in the arch is as hard as stone to you: ${FLOOR_DEFS[to].name} is not open to you.\n\n(It is for ${needs(to)}.)`);
+  }
+  stepBack(a) {
+    const g = this.g, north = a.wall === 'N';
+    g.placePlayer({ x: a.at.x, y: BASE + 1, z: a.at.z + (north ? 3 : -2) }, north ? 0 : Math.PI);
+  }
+  // The floors the Pleiad on watch (or the Gate) can send you to, and which of them are open to you.
+  floorDirectory(title, pre = '') {
+    const S = this.S, opts = FLOOR_ORDER.filter((id) => id !== this.stage).map((id) => ({ label: `${FLOOR_DEFS[id].title}${mayVisit(S, id) ? '' : ' (not open to you)'}`, off: !mayVisit(S, id), fn: () => this.toFloor(id) }));
+    const shut = FLOOR_ORDER.filter((id) => !mayVisit(S, id));
+    this.say(title, `${pre}${shut.length ? `\n\n(Not open to you: ${shut.map((id) => `${FLOOR_DEFS[id].name}, for ${needs(id)}`).join('; ')}.)` : ''}`, [...opts, { label: 'Not now', fn: () => null }]);
+  }
+  // Each half second or so on one of those floors: its people, its arches, and on the Tenth Floor, the doors.
+  floorCheck(P) {
+    const g = this.g;
+    for (const a of this.floor.D.arches) {
+      const inside = Math.abs(P.x - (a.at.x + 0.5)) < 2.4 && (a.wall === 'N' ? P.z < a.at.z + 0.95 : P.z > a.at.z + 0.05);
+      if (inside && this.archNear !== a.id) { this.archNear = a.id; return this.useArch(a); }
+      if (!inside && this.archNear === a.id) this.archNear = null;
+    }
+    if (this.stage === 'f10' && P.z < 66.2 && P.x > 93 && P.x < 100) {
+      g.placePlayer({ x: 96, y: BASE + 1, z: 69 }, 0);
+      return this.say('The doors of the Throne Room', 'The Death Knights\' swords come down across the doorway together, and stop a hand\'s breadth from you. The doors of the Throne Room are not opened to guests.');
+    }
+    return this.floor.check();
   }
 
   // ------------------------------------------------------------------ a frame
@@ -223,6 +291,7 @@ export class TombVisit {
     if (g.mode !== 'explore') return;
     if (this.stage === 'ninth') return this.ninth.check();
     if (this.stage === 'sixth') return this.sixth.check();
+    if (this.floor && this.stage === this.floor.D.id) return this.floorCheck(P);
     // the arch on the Fifth Floor: walking into its gate takes you up
     if (this.stage === 'escort' && Math.hypot(P.x - C(SPOTS.gateUp.x), P.z - C(SPOTS.gateUp.z)) < 1.1) return this.up();
     // the arch at the north end of the Glacier: down to the Fourth Floor; and the one there that brings you back
@@ -242,6 +311,8 @@ export class TombVisit {
     const id = e.tid, S = this.S;
     if (this.ninth && (e.ninth || e.door9 || e.bench9)) return this.ninth.use(e);
     if (this.sixth && (e.sixth || e.bench6)) return this.sixth.use(e);
+    if (this.floor && (e.floorFolk || e.floorBench)) return this.floor.use(e);
+    if (e.arch && this.floor) return this.useArch(e.arch);
     // whoever you speak to here, you know of now (data/nazarick_folk.js, asked about through Lupusregina later)
     const folk = { lupus: 'lupusregina', cocytus5: 'cocytus', gargantua: 'gargantua' }[id] || id;
     NZ.meetFolk(S, [folk]);
@@ -360,8 +431,9 @@ export class TombVisit {
     const g = this.g;
     if (this.stage === 'escort') return this.up();
     if (this.stage === 'ninth') return g.leaveTomb('back');
-    if (this.stage === 'sixth') return this.say('The Gate', 'The Gate stands on the sand, waiting. Where to?', [
+    if (this.stage === 'sixth' || (this.floor && this.stage === this.floor.D.id)) return this.say('The Gate', `The Gate stands ${this.stage === 'sixth' ? 'on the sand' : 'beside you'}, waiting. Where to?`, [
       { label: 'Back up to the Ninth Floor', fn: () => this.toNinth() },
+      { label: 'To another floor', fn: () => this.floorDirectory('The Gate', 'Where should the Gate take you?') },
       { label: 'Out of the Tomb', fn: () => g.leaveTomb('back') },
       { label: 'Stay a while', fn: () => null },
     ]);
@@ -423,7 +495,7 @@ export class TombVisit {
   // after the Tomb has let you go: where you wake, what you remember
   afterword() {
     const g = this.g, o = this.out;
-    if (this.why === 'guest') return (this.stage === 'sixth' ? this.sixth : this.ninth).afterword();
+    if (this.why === 'guest') return (this.floor && this.stage === this.floor.D.id ? this.floor : this.stage === 'sixth' ? this.sixth : this.ninth).afterword();
     if (this.why === 'prison' && o) {
       const gone = o.lost.length ? ` The ${o.lost.join(' and the ')} you were carrying ${o.lost.length > 1 ? 'are' : 'is'} gone.` : '';
       g.journal(o.talked ? `You woke in the grass outside Carne Village, ${o.days} days later, remembering nothing after the tomb. In its prison you gave up Father Anselm and his friends in the Holy City. The Tomb counts you its enemy no longer.${gone}`

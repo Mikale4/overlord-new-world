@@ -20,9 +20,10 @@ import { WORLD, BIOME } from './geo.js';
 import { newPlan, Painter } from './structures.js';
 import { idx, computeTop, tree, blob } from './gen.js';
 import { fbm, hash2, smoothstep, clamp } from '../core/math.js';
+import { DEEP_Z, deepZ, deepColumn, paintDeep, deepRegion, deepColour, libColour, libRegion, DEEP_LANDMARKS } from './deep.js';
 
 const { CS, H } = WORLD;
-export const TOMB = { X: 192, Z: 192, base: 24 };
+export const TOMB = { X: 192, Z: 352, base: 24 }; // the deeper floors lie south of z 194 (world/deep.js)
 const N = TOMB.X, BASE = TOMB.base;
 
 // ------------------------------------------------------------------------------------------ the Fifth Floor
@@ -38,6 +39,13 @@ const YARD = { x0: 9, z0: 65, x1: 40, z1: 74 }; // the trodden snow in front of 
 const GATE_UP = { x: 54, z: 66 }; // the arch of black stone: the way up to the Tenth Floor
 const GATE_LAKE = { x: 34, z: 29 }; // the arch at the north end of the snow: the way to the Fourth Floor
 // spikes of ice out on the snow, kept off the prison, the yard and the path to the arch
+// The Fifth Floor's other buildings (Stage 2): the white dome its Guardian lives in, ringed by six crystals where the
+// spirits who wait on him live, and the Frozen Prison, a house of two storeys frozen over, its door frozen shut. The
+// ways a guest's hosts walk between them (game/floor.js) are kept clear of spikes.
+export const DOME5 = { x: 24, z: 88, r: 5.5, h: 6 };
+export const CRYSTALS5 = [30, 90, 150, 210, 270, 330].map((a) => ({ x: Math.round(DOME5.x + 9 * Math.cos((a * Math.PI) / 180)), z: Math.round(DOME5.z + 9 * Math.sin((a * Math.PI) / 180)) }));
+export const HOUSE5 = { x0: 18, x1: 28, z0: 40, z1: 48 };
+const FIFTH_WAYS = [[46, 40, 46, 96], [30, 44, 46, 44], [19, 51, 46, 51], [29, 88, 46, 88], [18, 82, 46, 82], [18, 96, 46, 96]];
 const SPIKES = [];
 for (let i = 0; i < 70; i++) {
   const x = Math.floor(10 + hash2(i, 1, 811) * 50), z = Math.floor(30 + hash2(i, 2, 811) * 74);
@@ -46,6 +54,8 @@ for (let i = 0; i < 70; i++) {
   if (z >= 61 && z <= 71 && x >= 36 && x <= GATE_UP.x + 3) continue; // the path to the arch
   if (Math.hypot(x - 34, z - 96) < 6) continue; // where Cocytus stands
   if (Math.hypot(x - GATE_LAKE.x, z - GATE_LAKE.z - 3) < 7) continue; // before the arch to the lake
+  if (Math.hypot(x - 24, z - 88) < 13 || (x >= 14 && x <= 32 && z >= 36 && z <= 53)) continue; // the dome and its crystals; the Frozen Prison
+  if (FIFTH_WAYS.some(([a, b, c, d]) => x >= Math.min(a, c) - 2 && x <= Math.max(a, c) + 2 && z >= Math.min(b, d) - 2 && z <= Math.max(b, d) + 2)) continue; // the ways across the snow
   SPIKES.push({ x, z, h: 3 + Math.floor(hash2(i, 3, 811) * 6), w: hash2(i, 4, 811) < 0.3 ? 2 : 1 });
 }
 
@@ -151,7 +161,7 @@ const RING9 = { x: 151, z: 10 };
 // where Aura and Mare live; a pool; and Pinison's apple orchard. One path runs east from the Amphitheatre's gate past
 // them all, and the floor's people walk it from place to place.
 export const SIXTH = { x0: 6, x1: 186, z0: 130, z1: 188 };
-export const sixthZ = (z) => z >= SIXTH.z0 - 6; // the Sixth Floor's columns (and the rock between it and the floors north of it)
+export const sixthZ = (z) => z >= SIXTH.z0 - 6 && z < DEEP_Z; // the Sixth Floor's columns (and the rock round it)
 const edge6 = (x, z) => Math.min(x - SIXTH.x0, SIXTH.x1 - x, z - SIXTH.z0, SIXTH.z1 - z); // < 0: rock; < 3: the walls
 const AMPH = { x: 46, z: 159, rx: 26, rz: 21, qf: 0.56, qp: 0.62, qs: 0.92, top: BASE + 16 };
 const amphQ = (x, z) => Math.hypot((x - AMPH.x) / AMPH.rx, (z - AMPH.z) / AMPH.rz);
@@ -203,6 +213,20 @@ export const SIXTH_PLACES = {
 };
 for (const s of SIXTH_PLACES.tree.spots) if (s.act === 'sleep') s.bed = { x: s.x, z: s.z + 1 }; // the beds against the trunk's south wall
 
+// Where the Fifth Floor's people go while a guest is there (game/floor.js): the main way is x 46, down the snow.
+const v5 = (...pts) => pts.map(([x, z]) => ({ x, z }));
+export const FIFTH_PLACES = {
+  dome: { name: 'the dome', at: { x: 31, z: 88 }, via: v5([46, 88], [32, 88]),
+    spots: [sp(31, 87, FW, 'work'), sp(31, 89, FW), sp(25, 88, FW, 'work', [[27, 88]]), sp(26, 86, FW, null, [[27, 88]])] },
+  crystals_n: { name: 'the crystals north of the dome', at: { x: 28, z: 82 }, via: v5([46, 82], [29, 82]),
+    spots: [sp(26, 80, FW, 'work', [[26, 82]]), sp(31, 84, FE, 'work'), sp(18, 84, FW, 'work', [[18, 82]]), sp(28, 82)] },
+  crystals_s: { name: 'the crystals south of the dome', at: { x: 28, z: 96 }, via: v5([46, 96], [29, 96]),
+    spots: [sp(26, 97, FW, 'work'), sp(31, 93, FE, 'work', [[31, 96]]), sp(18, 93, FW, 'work', [[18, 96]]), sp(28, 96)] },
+  house_e: { name: 'the Frozen Prison', at: { x: 30, z: 44 }, via: v5([46, 44], [31, 44]), spots: [sp(30, 44, FW, 'watch'), sp(30, 41, FW), sp(30, 47, FW)] },
+  house_s: { name: 'the door of the Frozen Prison', at: { x: 23, z: 51 }, via: v5([46, 51], [24, 51]), spots: [sp(23, 50, FS, 'watch'), sp(19, 51, FS), sp(27, 51, FS)] },
+  snow: { name: 'the snow', at: { x: 46, z: 72 }, via: [], spots: [sp(46, 70, FN), sp(44, 74, FW), sp(48, 68, FE)] },
+};
+
 // ------------------------------------------------------------------------------------------ where things are
 export const SPOTS = {
   cell: { x: 23, y: BASE + 1, z: 61, yaw: 0 }, // where you wake, facing the bars
@@ -240,6 +264,9 @@ export const SPOTS = {
   ninthRing: { x: RING9.x, y: BASE + 1, z: RING9.z }, // and leaves by a Gate opened over the ring
   sixthIn: { x: 55, y: BASE + 1, z: 163, yaw: -Math.PI / 2 }, // on the Amphitheatre's sand, by its east gate, facing in
   sixthGate: { x: 57, y: BASE + 1, z: 165 }, // and the Gate out, behind you
+  fifthIn: { x: 46, y: BASE + 1, z: 72, yaw: Math.PI }, // a guest on the Glacier: out of the Gate onto the snow, facing north
+  fifthGate: { x: 49, y: BASE + 1, z: 74 },
+  lakeGuestGate: { x: 118, y: BASE + 1, z: 74 }, // and by the Underground Lake, beside the arch
 };
 
 // ------------------------------------------------------------------------------------------ the land
@@ -251,6 +278,11 @@ function cliff(x, z) {
 const inBox = (b, x, z, m = 0) => x >= b.x0 - m && x <= b.x1 + m && z >= b.z0 - m && z <= b.z1 + m;
 const fifth = (x) => x < 70;
 export function tombRegion(x, z) {
+  if (deepZ(z)) return deepRegion(x, z);
+  const lib = libRegion(x, z);
+  if (lib) return lib;
+  if (fifth(x) && Math.hypot(x - DOME5.x, z - DOME5.z) < 12) return 'Nazarick: the Dome and its crystals (Fifth Floor)';
+  if (fifth(x) && inBox(HOUSE5, x, z, 4)) return 'Nazarick: the Frozen Prison (Fifth Floor)';
   if (sixthZ(z)) {
     if (amphQ(x, z) < 1.02) return 'Nazarick: the Amphitheatre (Sixth Floor)';
     if (Math.hypot(x - TREE6.x, z - TREE6.z) <= TREE6.r + 1.5) return 'Nazarick: the Giant Tree (Sixth Floor)';
@@ -283,7 +315,7 @@ export class TombGenerator {
   get margin() { return 4; }
   exitAt() { return false; } // there is no way out but the one the Tomb gives you
   get exitLabel() { return ''; }
-  heightAt(x, z) { return sixthZ(z) ? (edge6(x, z) < 0 ? BASE + 20 : wall6(x, z)) : fifth(x) ? (fieldD(x, z) < 1 ? BASE : cliff(x, z)) : BASE; }
+  heightAt(x, z) { return deepZ(z) ? BASE : sixthZ(z) ? (edge6(x, z) < 0 ? BASE + 20 : wall6(x, z)) : fifth(x) ? (fieldD(x, z) < 1 ? BASE : cliff(x, z)) : BASE; }
   mapImage() { return tombMapImage(); }
 
   generate(cx, cz) {
@@ -292,8 +324,10 @@ export class TombGenerator {
     const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const x = x0 + lx, z = z0 + lz;
-      biome[lz * CS + lx] = sixthZ(z) ? BIOME.FOREST : fifth(x) ? BIOME.SNOW : BIOME.PLAINS;
-      if (sixthZ(z)) {
+      biome[lz * CS + lx] = sixthZ(z) ? BIOME.FOREST : deepZ(z) ? BIOME.PLAINS : fifth(x) ? BIOME.SNOW : BIOME.PLAINS;
+      if (deepZ(z)) {
+        heights[lz * CS + lx] = deepColumn(x, z, (y, b) => { data[idx(lx, y, lz)] = b; });
+      } else if (sixthZ(z)) {
         // the Sixth Floor: earth and grass open to its sky, undergrowth under the trees, walls of rock round it all
         const e = edge6(x, z), h = e < 0 ? BASE + 20 : wall6(x, z);
         heights[lz * CS + lx] = h;
@@ -322,14 +356,50 @@ export class TombGenerator {
     paintThrone(p);
     paintLake(p);
     paintNinth(p);
-    if (sixthZ(z0 + CS)) paintSixth(p, x0, z0);
+    if (sixthZ(z0 + CS) || sixthZ(z0)) paintSixth(p, x0, z0);
+    paintDeep(p, x0, z0, CS);
     computeTop(chunk);
     return chunk;
   }
 }
 
 // ------------------------------------------------------------------------------------------ painting
+// The Fifth Floor's dome, its crystals, and the Frozen Prison (this game's own building of what the story names).
+function paintFifthMore(p) {
+  if (p.x0 > 48 || p.z1 < 30 || p.z0 > 104) return;
+  const D = DOME5;
+  for (let z = D.z - 6; z <= D.z + 6; z++) for (let x = D.x - 6; x <= D.x + 6; x++) {
+    const d = Math.hypot(x - D.x, z - D.z);
+    if (d > D.r) continue;
+    const top = BASE + Math.max(1, Math.round(D.h * Math.sqrt(1 - (d / D.r) ** 2))), band = (y) => ((y - BASE) % 2 ? B.SNOW : B.WOOL_WHITE);
+    if (d > D.r - 1.3) for (let y = BASE + 1; y <= top; y++) p.set(x, y, z, band(y));
+    else { for (let y = BASE + 1; y < top; y++) p.set(x, y, z, 0); p.set(x, top, z, band(top)); p.set(x, BASE, z, B.ICE); }
+  }
+  p.box(D.x + 4, BASE + 1, D.z - 1, D.x + 6, BASE + 3, D.z + 1, 0); // its door, facing east
+  p.set(D.x - 3, BASE + 1, D.z - 2, B.ARMORSTAND); p.set(D.x - 3, BASE + 1, D.z + 2, B.RACK); p.set(D.x - 4, BASE + 1, D.z, B.ARMORSTAND);
+  p.set(D.x, BASE + D.h - 1, D.z, B.CRYSTAL);
+  for (const c of CRYSTALS5) { p.box(c.x, BASE + 1, c.z, c.x + 1, BASE + 5, c.z + 1, B.ICE); p.box(c.x, BASE + 6, c.z, c.x + 1, BASE + 6, c.z + 1, B.CRYSTAL); p.set(c.x, BASE + 7, c.z, B.CRYSTAL); }
+  // the Frozen Prison: a house of two storeys under a pitched roof, ice over its boards, its door frozen shut
+  const Hs = HOUSE5;
+  p.box(Hs.x0, BASE + 1, Hs.z0, Hs.x1, BASE + 8, Hs.z1, B.PLANKS);
+  p.box(Hs.x0 + 1, BASE + 1, Hs.z0 + 1, Hs.x1 - 1, BASE + 8, Hs.z1 - 1, 0);
+  p.box(Hs.x0 + 1, BASE + 4, Hs.z0 + 1, Hs.x1 - 1, BASE + 4, Hs.z1 - 1, B.DARK_PLANKS);
+  for (let y = BASE + 1; y <= BASE + 8; y++) for (let x = Hs.x0; x <= Hs.x1; x++) for (let z = Hs.z0; z <= Hs.z1; z++) {
+    if (x !== Hs.x0 && x !== Hs.x1 && z !== Hs.z0 && z !== Hs.z1) continue;
+    if (hash2(x * 13 + y, z, 5051) < 0.45) p.set(x, y, z, B.ICE);
+  }
+  for (const y of [BASE + 2, BASE + 6]) {
+    for (const x of [Hs.x0 + 2, Hs.x0 + 5, Hs.x0 + 8]) { p.set(x, y, Hs.z0, B.GLASS); p.set(x, y, Hs.z1, B.GLASS); }
+    for (const z of [Hs.z0 + 2, Hs.z0 + 6]) { p.set(Hs.x0, y, z, B.GLASS); p.set(Hs.x1, y, z, B.GLASS); }
+  }
+  for (let k = 0; k <= 5; k++) p.box(Hs.x0 - 1, BASE + 9 + k, Hs.z0 - 1 + k, Hs.x1 + 1, BASE + 9 + k, Hs.z1 + 1 - k, k === 5 ? B.SNOW : B.ROOF_SLATE);
+  for (let x = Hs.x0 - 1; x <= Hs.x1 + 1; x += 2) { p.set(x, BASE + 8, Hs.z0 - 1, B.ICE); p.set(x, BASE + 8, Hs.z1 + 1, B.ICE); }
+  for (const x of [22, 24]) p.box(x, BASE + 1, Hs.z1, x, BASE + 3, Hs.z1, B.DARK_PLANKS);
+  p.set(23, BASE + 3, Hs.z1, B.DARK_PLANKS);
+  p.box(23, BASE + 1, Hs.z1, 23, BASE + 2, Hs.z1, B.ICE);
+}
 function paintFifth(p) {
+  paintFifthMore(p);
   // spikes of ice
   for (const s of SPIKES) {
     p.box(s.x, BASE + 1, s.z, s.x + s.w - 1, BASE + s.h, s.z + s.w - 1, B.ICE);
@@ -704,6 +774,9 @@ export function tombPlan() {
       { id: 'tree6', name: 'the Giant Tree', short: 'Giant Tree', x: TREE6.x, z: TREE6.z },
       { id: 'pool6', name: 'the pool', short: 'Pool', x: POND.cx, z: POND.cz },
       { id: 'orchard', name: 'the orchard', short: 'Orchard', x: 162, z: 175 },
+      { id: 'dome5', name: 'the dome on the Glacier', short: 'Dome', x: DOME5.x, z: DOME5.z },
+      { id: 'house5', name: 'the Frozen Prison', short: 'Frozen Prison', x: 23, z: 44 },
+      ...DEEP_LANDMARKS,
     ],
   };
   PLAN = out;
@@ -712,10 +785,11 @@ export function tombPlan() {
 
 // ------------------------------------------------------------------------------------------ the map picture
 export function tombMapImage() {
-  const img = new Uint8ClampedArray(N * N * 4);
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+  const img = new Uint8ClampedArray(N * TOMB.Z * 4);
+  for (let z = 0; z < TOMB.Z; z++) for (let x = 0; x < N; x++) {
     let c;
-    if (sixthZ(z)) {
+    if (deepZ(z)) c = deepColour(x, z) || [34, 32, 40];
+    else if (sixthZ(z)) {
       const e = edge6(x, z);
       c = e < 0 ? [34, 32, 40] : e < 3 ? [92, 96, 80] : [64, 112, 52];
       if (e >= 3 && JUNGLE.some((t) => Math.abs(t.x - x) <= 2 && Math.abs(t.z - z) <= 2)) c = [38, 82, 40];
@@ -735,6 +809,9 @@ export function tombMapImage() {
       if (SPIKES.some((s) => x >= s.x && x < s.x + s.w && z >= s.z && z < s.z + s.w)) c = [150, 196, 226];
       if (Math.abs(x - GATE_UP.x) <= 1 && Math.abs(z - GATE_UP.z) <= 3) c = [40, 36, 50];
       if (Math.abs(z - GATE_LAKE.z) <= 1 && Math.abs(x - GATE_LAKE.x) <= 3) c = [40, 36, 50];
+      if (Math.hypot(x - DOME5.x, z - DOME5.z) <= DOME5.r) c = [246, 246, 250];
+      if (CRYSTALS5.some((q) => x >= q.x && x <= q.x + 1 && z >= q.z && z <= q.z + 1)) c = [170, 150, 230];
+      if (inBox(HOUSE5, x, z)) c = [110, 96, 80];
     } else {
       c = [34, 32, 40];
       if (inBox(LAKE, x, z)) c = lakeD(x, z) < 1 ? [26, 52, 92] : [92, 88, 96];
@@ -749,6 +826,7 @@ export function tombMapImage() {
       if (inBox(GALLERY, x, z) || inBox(STATION, x, z)) c = x >= GALLERY.x0 + 2 && x <= GALLERY.x1 - 2 && z >= GALLERY.z0 ? [140, 34, 44] : [214, 210, 204];
       for (const r of Object.values(ROOMS)) if (inBox(r, x, z)) c = r === ROOMS.bar ? [110, 80, 56] : [204, 200, 194];
       if (inBox(POOL, x, z)) c = [70, 150, 190];
+      c = libColour(x, z) || c;
     }
     const i = (z * N + x) * 4;
     img[i] = c[0]; img[i + 1] = c[1]; img[i + 2] = c[2]; img[i + 3] = 255;

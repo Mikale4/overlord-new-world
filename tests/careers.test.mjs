@@ -180,17 +180,23 @@ test('soldiering: enlist, pay, missions, promotion and desertion', () => {
 });
 
 test('riding with a wagon: road routes, robbers placed on the way, selling in person, and the ways home', () => {
-  // roads join E-Rantel, the waystation, Carne and Hollin; Carne's two roads meet across the village
+  // roads join E-Rantel, the waystation, Carne and Hollin; Carne's two roads meet across the village; a cart
+  // track runs on from Hollin to Green Claw's landing; the roads out of the borderlands run through E-Rantel
   const r = CAR.roadRoute('erantel', 'hollin');
   assert.deepEqual(r[0], CAR.STOPS.erantel); assert.deepEqual(r[r.length - 1], CAR.STOPS.hollin);
   assert.ok(Math.abs(CAR.routeLength(r) - 480) < 5, CAR.routeLength(r));
-  assert.equal(CAR.roadRoute('erantel', 'greenclaw'), null, 'no road to Green Claw');
-  assert.ok(!CAR.canRide('erantel', 'arwintar'));
+  const gc = CAR.roadRoute('erantel', 'greenclaw');
+  assert.deepEqual(gc[gc.length - 1], CAR.STOPS.greenclaw, 'the track to Green Claw');
+  assert.ok(gc.some((p) => p[0] === 330 && p[1] === 444), 'by way of Hollin');
+  const ar = CAR.roadRoute('carne', 'arwintar');
+  assert.deepEqual(ar[ar.length - 1], CAR.EDGE_STOPS.edge_e, 'to the stop where the East Road leaves the map');
+  assert.ok(ar.some((p) => p[0] === 745 && p[1] === 700), 'through E-Rantel\'s central square');
+  assert.ok(CAR.canRide('erantel', 'arwintar') && CAR.canRide('hollin', 'dwarves') && CAR.canRide('waystation', 'theocracy'));
+  assert.ok(!CAR.canRide('capital', 'arwintar'), 'not from one land beyond the map to another');
   const S = state(5);
   CAR.buyLicence(S, CAR.licenceCheck(S, {}), S.t); CAR.buyWagon(S, 'erantel', S.t);
   const w = CAR.biz(S).wagons[0];
   invAdd(S.inv, 'wolf_pelt', 40); CAR.loadWagon(S, w, 'wolf_pelt', 40);
-  assert.ok(CAR.caravanPlan(S, w, 'arwintar', { guards: 2, ride: true }, S.t).problems.some((p) => /no road there to ride/.test(p)));
   const alone = CAR.caravanPlan(S, w, 'carne', { guards: 0 }, S.t), plan = CAR.caravanPlan(S, w, 'carne', { guards: 0, ride: true }, S.t);
   assert.ok(plan.risk < alone.risk, 'you are counted among its defenders');
   assert.deepEqual(plan.problems, []);
@@ -235,4 +241,53 @@ test('riding with a wagon: road routes, robbers placed on the way, selling in pe
   const c2 = S.coin;
   CAR.caravanTick(S, w.trip.back + 1, seq(0.99));
   assert.ok(!w.trip && w.at === 'erantel' && S.coin === c2, 'home, and not paid twice');
+});
+
+test('riding with a wagon beyond the map: to the edge, the long road, selling in person there, and home with it', () => {
+  const S = state(6);
+  S.coin = 50000;
+  CAR.buyLicence(S, CAR.licenceCheck(S, {}), S.t); CAR.buyWagon(S, 'carne', S.t);
+  const w = CAR.biz(S).wagons[0];
+  invAdd(S.inv, 'wolf_pelt', 30); CAR.loadWagon(S, w, 'wolf_pelt', 30);
+  const plan = CAR.caravanPlan(S, w, 'capital', { guards: 2, ride: true, budget: 400 }, S.t);
+  assert.deepEqual(plan.problems, []);
+  assert.ok(plan.off && plan.mapRisk < plan.risk, 'the road to the edge is safer than the long road beyond it');
+  assert.ok(Math.abs(plan.total - (1 - (1 - plan.mapRisk) * (1 - plan.risk))) < 1e-9);
+  const c0 = S.coin;
+  CAR.sendCaravan(S, w, plan, S.t, seq(0.99));
+  const T = w.trip;
+  assert.ok(T.off && T.ride.dir === 'out' && T.ride.ambushAt == null && S.coin === c0 - plan.wages - plan.budget);
+  assert.ok(Math.abs(T.ride.len - CAR.routeLength(CAR.roadRoute('carne', 'capital'))) < 1e-6 && T.ride.len > 1000, 'Carne to the West Road\'s end');
+  // the daily tick leaves a wagon you ride with alone, on the map or abroad
+  assert.equal(CAR.caravanTick(S, S.t + 40 * DAY, seq(0)).length, 0);
+  // whoever waits on the long road: rolled with the land's own danger, a little less on the way home
+  assert.ok(CAR.crossRoll(S, w, 'out', () => T.risk - 0.001) && !CAR.crossRoll(S, w, 'back', () => T.risk * 0.7 + 0.001));
+  // across: sold in person in the capital and paid at once; it waits there for you
+  T.ride.s = T.ride.len;
+  const c1 = S.coin, sold = CAR.crossArrive(S, w, []);
+  assert.ok(sold.sale > 0 && S.coin === c1 + sold.got && sold.got === sold.sale + sold.left);
+  assert.ok(w.cargo.every((c) => c.id !== 'wolf_pelt'), 'the pelts are sold');
+  assert.equal(CAR.sellAt(S, 'capital', 'wolf_pelt', true), Math.round(CAR.sellAt(S, 'capital', 'wolf_pelt', false) * 1.1) || CAR.sellAt(S, 'capital', 'wolf_pelt', true));
+  assert.equal(CAR.wagonWaiting(S, 'capital'), w); assert.equal(CAR.wagonWaiting(S, 'arwintar'), null);
+  // home with it: the road on the map from the West Road's end back to Carne
+  CAR.rideHomeFromAbroad(S, w, seq(0.99));
+  assert.ok(w.trip.stage === 'back' && w.trip.ride.dir === 'back' && !w.trip.ride.abroad);
+  const back = CAR.roadRoute(w.trip.to, w.trip.from);
+  assert.deepEqual(back[0], CAR.EDGE_STOPS.edge_w); assert.deepEqual(back[back.length - 1], CAR.STOPS.carne);
+  assert.ok(CAR.rideArrive(S, w, []).home && w.at === 'carne' && !w.trip, 'home, and unloaded where it stands');
+  // at the edge you can still turn back: the goods come home unsold and the buying money comes back
+  invAdd(S.inv, 'wolf_pelt', 10); CAR.loadWagon(S, w, 'wolf_pelt', 10);
+  CAR.sendCaravan(S, w, CAR.caravanPlan(S, w, 'arwintar', { guards: 0, ride: true, budget: 300 }, S.t), S.t, seq(0.99));
+  w.trip.ride.s = w.trip.ride.len;
+  const c2 = S.coin, aboard = CAR.cargoCount(w);
+  assert.ok(aboard >= 10, 'the pelts, and what it bought in the capital');
+  CAR.turnBack(S, w, seq(0.99));
+  assert.ok(S.coin === c2 + 300 && w.trip.ride.dir === 'back' && CAR.cargoCount(w) === aboard);
+  assert.ok(CAR.rideArrive(S, w, []).home && w.at === 'carne' && CAR.cargoCount(w) === aboard);
+  // or send it on without you from the edge: the whole long road is still ahead of it
+  CAR.sendCaravan(S, w, CAR.caravanPlan(S, w, 'dwarves', { guards: 0, ride: true }, S.t), S.t, seq(0.99));
+  const days = w.trip.days;
+  w.trip.ride.s = w.trip.ride.len;
+  CAR.sendOn(S, w, S.t);
+  assert.ok(!w.trip.ride && Math.abs(w.trip.arrive - (S.t + days * DAY)) < 1);
 });

@@ -1100,7 +1100,7 @@ export class UI {
             ${party.length ? `<div class="row">Escorts: ${party.map((id) => `<label class="chk"><input type="checkbox" data-cesc="${w.id}|${id}" ${pl.escorts.includes(id) ? 'checked' : ''}> ${esc(S.companions[id].name)}</label>`).join('')}</div>` : ''}
             <p class="muted">${plan.problems?.length && !plan.days ? '' : `${plan.days} day${plan.days === 1 ? '' : 's'} each way · guards' wages ${fmtCoins(plan.wages || 0)} · the cargo should fetch about ${fmtCoins(plan.value || 0)} there · risk of robbery about ${Math.round((plan.risk || 0) * 100)}% each way`}</p>
             ${plan.problems?.length ? reqs(plan) : ''}
-            <div class="row"><button class="btn primary" data-send="${w.id}" ${plan.problems?.length ? 'disabled' : ''}>Send the wagon</button>${CAR.canRide(w.at, pl.dest) ? (() => { const rp = CAR.caravanPlan(S, w, pl.dest, { ...pl, ride: true }, S.t); return `<button class="btn" data-ride="${w.id}" ${rp.problems?.length ? 'disabled' : ''} title="Walk or ride beside it on the road; sell in person at the far end">Ride with it (robbery risk about ${Math.round((rp.risk || 0) * 100)}%)</button>`; })() : ''}</div>`;
+            <div class="row"><button class="btn primary" data-send="${w.id}" ${plan.problems?.length ? 'disabled' : ''}>Send the wagon</button>${CAR.canRide(w.at, pl.dest) ? (() => { const rp = CAR.caravanPlan(S, w, pl.dest, { ...pl, ride: true }, S.t); return `<button class="btn" data-ride="${w.id}" ${rp.problems?.length ? 'disabled' : ''} title="${rp.off ? 'Ride beside it to the edge of the borderlands and on along the long road; sell in person when you arrive, and ride home with it' : 'Walk or ride beside it on the road; sell in person at the far end'}">Ride with it (risk about ${Math.round((rp.total ?? rp.risk ?? 0) * 100)}%${rp.off ? ' each way' : ''})</button>`; })() : ''}</div>`;
         } else if (Tr?.ride) h += `<div class="row"><button class="btn" data-sendon="${w.id}">${Tr.ride.sold ? 'Send it home on its own' : 'Send it on without you'}</button></div>`;
         else if (!Tr) h += `<p class="muted">Go to ${esc(CAR.placeName(w.at))} to load it or send it out.</p>`;
         h += '</div>';
@@ -1462,7 +1462,12 @@ export class UI {
       body = `<p>You have been in ${esc(R.name)} since ${fmtDate(A.since)}. ${esc(way || '')}${walk ? ' Companions you told to wait here stay in the city.' : ''}</p><div class="board">${Object.entries(TR.MODES).map(([k, M]) => {
         const days = Math.max(1, Math.round(R.days * M.speed)), fare = M.fare * days * (1 + S.party.length), off = (k === 'coach' && A.region === 'dwarves') || fare > S.coin;
         return `<div class="qcard"><b>${esc(M.name)}</b><small>${days} days · ${fare ? fmtCoins(fare) : `${days * (1 + S.party.length)} rations`} · ambush risk ${Math.round(R.danger * M.risk * 100)}%</small><p>${esc(M.desc)}</p><button class="btn primary" data-home="${k}" ${off ? 'disabled' : ''}>Set out for home</button></div>`;
-      }).join('')}</div>`;
+      }).join('')}${(() => {
+        const w = CAR.wagonWaiting(S, A.region);
+        if (!w) return '';
+        const T = w.trip, n = T.guards || 0;
+        return `<div class="qcard"><b>With your wagon</b><small>${T.days} days · no fare: it carries its own stores · ambush risk ${Math.round(Math.min(0.9, T.risk * 0.7) * 100)}%</small><p>${esc(w.name)}${w.cargo.length ? `, with ${CAR.cargoCount(w)} goods aboard` : ''}${n ? ` and ${n} hired guard${n === 1 ? '' : 's'}` : ''}, back the way it came to ${esc(CAR.placeName(T.from))}. Whatever waits on the road meets you where it comes back onto the borderlands, with the wagon and its guards beside you.</p><div class="row"><button class="btn primary" data-home="wagon">Ride home with it</button><button class="btn" data-wagonalone>Send it home alone</button></div></div>`;
+      })()}</div>`;
     }
     const money = `<p>Your money: <b>${fmtCoins(S.coin)}</b>${N.stance === 'enemy' && N.heat ? ` · the Tomb's attention cools faster here (${Math.round(N.heat)})` : ''}</p>`;
     const hand = deliveries.map((q) => `<div class="pcard"><b>${esc(q.title)}</b><p>${esc(q.desc)}</p><button class="btn primary" data-deliver="${q.id}">Hand over the report</button></div>`).join('');
@@ -1503,6 +1508,7 @@ export class UI {
       g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: 'The quagoa tunnels', canFlee: true, meta: { lethal: true } }, (res) => { if (res.state === 'victory') { S.coin += t.bounty; g.factionRep('dwarves', 4); g.journal(`You drove a quagoa band out of the dwarves' tunnels. Bounty: ${fmtCoins(t.bounty)}.`, true); } });
     });
     this.bind(m, '[data-home]', (d) => { const err = g.journey(null, d.home, true); if (err) this.toast(err); });
+    this.bind(m, '[data-wagonalone]', () => { const w = CAR.wagonWaiting(S, A.region); if (!w) return; CAR.sendHome(S, w, S.t); g.journal(`${w.name} sets off home without you.`, true); g.convoyCheck(); this.openAbroad('home'); });
   }
   // Trading with the Great Tomb of Nazarick, through Lupusregina.
   openNazTrade(npc) {

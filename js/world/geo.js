@@ -16,7 +16,7 @@ export const PLACES = {
   wiseking: { name: "Wise King's Hollow", x: 436, z: 322, kind: 'lair' },
   goblincamp: { name: 'Goblin Camp', x: 622, z: 182, r: 14, kind: 'camp', flat: true },
   lake: { name: 'Great Lake', x: 165, z: 185, kind: 'lake' },
-  greenclaw: { name: 'Green Claw Village', x: 262, z: 214, kind: 'village' },
+  greenclaw: { name: 'Green Claw Village', x: 235, z: 200, kind: 'village' }, // on stilts over the lake: the shore runs 19 paces east
   hideout: { name: 'Hillside Cave', x: 872, z: 318, kind: 'cave', trueName: 'Death Contract Hideout' },
   mine: { name: 'Old Iron Mine', x: 540, z: 96, kind: 'cave' },
   katze: { name: 'Katze Plains', x: 880, z: 930, kind: 'region' },
@@ -31,12 +31,17 @@ export const PLACES = {
 export const ROADS = [
   { id: 'carne_erantel', w: 2.2, pts: [[470, 476], [520, 520], [602, 572], [690, 590], [745, 600]] },
   { id: 'hollin_carne', w: 1.6, pts: [[330, 444], [380, 462], [430, 462], [470, 450]] },
-  { id: 'west', w: 2.4, pts: [[623, 700], [520, 704], [400, 690], [260, 706], [120, 712], [0, 712]] },
-  { id: 'east', w: 2.4, pts: [[867, 700], [940, 694], [1023, 690]] },
-  { id: 'south', w: 2.4, pts: [[745, 798], [722, 860], [680, 930], [612, 1023]] },
+  // the three edge roads end a few paces short of the map's edge at a stop where your wagon crosses (rpg/careers.js)
+  { id: 'west', w: 2.4, pts: [[623, 700], [520, 704], [400, 690], [260, 706], [120, 712], [10, 712], [0, 712]] },
+  { id: 'east', w: 2.4, pts: [[867, 700], [940, 694], [1013, 690], [1023, 690]] },
+  { id: 'south', w: 2.4, pts: [[745, 798], [722, 860], [680, 930], [618, 1015], [612, 1023]] },
   { id: 'hideout_trail', w: 1.3, pts: [[790, 606], [830, 520], [860, 420], [868, 340]] },
   { id: 'crypt_trail', w: 1.3, pts: [[716, 872], [800, 890], [896, 900]] },
   { id: 'mine_trail', w: 1.3, pts: [[520, 520], [512, 430], [500, 300], [520, 180], [540, 110]] },
+  // a cart track round Hollin and north through the edge of the forest to Green Claw's landing on the lake
+  { id: 'greenclaw_trail', w: 1.3, pts: [[330, 444], [338, 430], [336, 400], [300, 330], [280, 262], [268, 226], [262, 200]] },
+  // off the mine trail and up into the Azerlisia foothills, where the dwarves' mule track begins
+  { id: 'mountain_trail', w: 1.3, pts: [[520, 180], [600, 150], [660, 95], [690, 62]] },
 ];
 
 const SEGS = [];

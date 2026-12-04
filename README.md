@@ -317,7 +317,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   E-Rantel is ceded to the Sorcerer King.
 - **Trade:** a merchant licence, shops you own and stock (they sell while you are away, and you empty the till),
   wagons and hired guards for caravans between towns, with prices that move with supply, demand and the war.
-- **Ride with your caravan.** Between E-Rantel, the waystation, Carne and Hollin (the towns joined by roads), the
+- **Ride with your caravan, on every road.** To any town on the map and to every land beyond it, the
   trade screen offers "Ride with it" beside "Send the wagon", with its robbery risk (lower, since you and your
   companions count among its defenders). The wagon is then a real cart on the road: a covered wagon with spoked
   wheels that turn as it rolls, cargo you can see through the back, a driver and two horses, and your hired guards
@@ -330,6 +330,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   you sell in person, for a tenth more than a wagon gets alone, and are paid on the spot; then ride back with it,
   send it home on its own, or keep it there. "Send it on without you" on the trade screen lets it go on alone from
   wherever it stands. One wagon at a time can be ridden with, and it is still there after a save.
+  The roads: a wagon crosses E-Rantel by its main streets (North Gate to the central square and out by the West,
+  East or South Gate), a cart track runs from Hollin up the forest's edge to Green Claw's landing, and a trail
+  climbs off the mine trail into the Azerlisia foothills. Bound for a land beyond the map, the wagon rolls to the
+  stop where its road leaves the borderlands (West Road for Re-Estize, East Road for Arwintar and the Council
+  State, South Road for the Holy City, the foothills for Feoh Berkana) and asks: ride on, send it on without you,
+  or turn back home with the goods unsold (the buying money comes back). The road to the edge is as safe as any
+  road here; the long road beyond carries the land's own danger, and whoever waits on it (robbers on the West
+  Road, the dead of the Katze Plains, monsters in the eastern hills, quagoa on the mountain trail) is met right
+  there at the edge, with your wagon and guards in the fight. Then the days pass on the road, you sell in person
+  where you arrive and are paid at once, and the wagon waits: in Re-Estize and Arwintar it stands on the coach road
+  outside the gate with its guards (E on it to send it home alone instead), elsewhere outside the town. "With your
+  wagon" is then a way home on the Journey home screen, beside the coach and walking: no fare, its own stores, and
+  anything waiting on the road meets you where it comes back onto the borderlands; then it rolls on to the town it
+  set out from.
+- **Green Claw stands on the water.** The lizardmen's village had been built into the hillside above the lake,
+  its stilt platforms and campfire buried under the bank. It now stands on its stilts over the lake shallows west
+  of the old spot, with the plank walkway to the shore it was always meant to have.
 - **Your shops stand in the world.** The stall on E-Rantel's market square, the shopfront east of it, the corner of
   the Carne store and the stall in the waystation yard each have a sign while they are to let or for sale (read it to
   learn who to ask). Once they are yours they are fitted out: counters, a striped awning on the stalls, and the
@@ -449,9 +466,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Most caravans still travel off-screen.** You can ride along only on the roads between E-Rantel, the
-  waystation, Carne and Hollin; wagons to the Empire, the Holy Kingdom, the other off-map regions and the Green
-  Claw lizardmen go alone, and the road there is a roll of the dice, not a journey.
+- **The long road beyond the map is not walked.** Riding with your wagon to another land, the stretch beyond the
+  map's edge passes as days on the road (anything waiting on it is fought at the edge). Wagons you send alone
+  still travel off-screen, and their road is a roll of the dice.
 - **Only Arwintar and the Royal Capital are walkable.** The Holy City, the Council State and the dwarven tunnels
   are still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces stay shut: in Arwintar behind its barred gate, in Re-Estize behind the castle's portcullis. There is no

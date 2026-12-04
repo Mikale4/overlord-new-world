@@ -65,7 +65,7 @@ const store = {
 
 const AUTOSAVE_EVERY = 3 * 60000, AUTOSAVE_KEEP = 5 * 60000; // real milliseconds
 
-const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [262, 214, 50], katze: [790, 878, 50], cemetery: [660, 680, 40] };
+const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [235, 200, 50], katze: [790, 878, 50], cemetery: [660, 680, 40] };
 
 export class Game {
   constructor(canvas) {
@@ -375,7 +375,7 @@ export class Game {
     if (pos.y < 2) { pos.y = this.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)); }
     const edge = this.world.gen.margin || 1; // a foreign city's map stops short of its own edge
     pos.x = clamp(pos.x, edge, this.world.X - 1 - edge); pos.z = clamp(pos.z, edge, this.world.Z - 1 - edge);
-    if (this.convoy && !this.city) this.convoy.update(dt); // your wagon on the road (game/convoy.js)
+    if (this.convoy) this.convoy.update(dt); // your wagon on the road, or waiting outside a foreign city (game/convoy.js)
     P.model.position.set(pos.x, pos.y, pos.z);
     P.model.rotation.y = P.yaw;
     animate(P.model, dt, P.state);
@@ -600,7 +600,7 @@ export class Game {
     const S = this.S, pos = this.player.body.pos;
     if (Date.now() - (this.lastAutosave || 0) > AUTOSAVE_EVERY) this.autosave('timer');
     this.markSafe();
-    if (this.city) return this.cityPeriodic();
+    if (this.city) { this.convoyCheck(); return this.cityPeriodic(); }
     this.syncOwned();
     const rn = regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) {
@@ -886,11 +886,59 @@ export class Game {
     }
     return out;
   }
-  // A wagon you ride with is on the map whenever you are (not abroad); one that is no longer riding is not.
+  // A wagon you ride with is on the map whenever you are (not abroad); one that is no longer riding is not. In a
+  // foreign city you walk, a wagon that came with you stands outside its gate.
   convoyCheck() {
-    const S = this.S, w = CAR.biz(S).wagons.find((x) => x.trip?.ride);
-    if (this.convoy && (this.convoy.w !== w || this.city || S.abroad)) this.convoy.end();
-    if (!this.convoy && w && !this.city && !S.abroad) this.convoy = new Convoy(this, w);
+    const S = this.S, B = CAR.biz(S);
+    const w = this.city ? B.wagons.find((x) => x.trip?.ride?.abroad === this.city.region) : S.abroad ? null : B.wagons.find((x) => x.trip?.ride && !x.trip.ride.abroad);
+    if (this.convoy && this.convoy.w !== w) this.convoy.end();
+    if (!this.convoy && w) this.convoy = new Convoy(this, w);
+  }
+  // At the edge of the map with your wagon, riding on: whoever waits on the long road is met here, then crossOver.
+  wagonCross(cv) {
+    const S = this.S, w = cv.w, T = w.trip;
+    const stop = TR.journeyQuote(S, T.to, 'walk', this.travelCtx()).problems.filter((x) => !/fare|abroad already/.test(x));
+    if (stop.length) { this.ui.toast(stop[0]); return; }
+    const chars = this.partyChars(), lvl = chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length;
+    const r = new RNG((S.t | 0) ^ 0xc4055);
+    if (CAR.crossRoll(S, w, 'out', () => r.float(0, 1))) { cv.ambush(TR.ambushParty(T.to, lvl, () => r.float(0, 1)), true); return; }
+    this.crossOver(cv);
+  }
+  // The days on the long road, and the land beyond: you sell in person there, and the wagon waits for you.
+  crossOver(cv) {
+    const S = this.S, w = cv.w, T = w.trip, region = T.to, R = REGIONS[region];
+    if (!T || S.dead) return;
+    if (this.aboard) this.aboard = null;
+    cv.end();
+    this.advanceTime(T.days * DAY);
+    const log = [], r = CAR.crossArrive(S, w, log);
+    this.journal(`${T.days} day${T.days === 1 ? '' : 's'} on the road with ${w.name}, and you reach ${R.name}.`, true);
+    for (const l of log) this.journal(l, true);
+    this.sfx('coin');
+    this.arriveAbroad(region, 'wagon');
+    this.ui.toast(`${r.sale ? `You sell the cargo in person: ${fmtCoins(r.sale)}. ` : ''}${w.name} waits for you ${TR.CITY_MAPS[region] ? 'on the coach road outside the gate' : 'outside the town'}, to ride home with you.`);
+  }
+  // Home by your own wagon: the long road (whoever waits on it meets you at the edge of the borderlands, as you
+  // come back onto the map), then the road on the map from the edge to the town it set out from.
+  wagonHome() {
+    const S = this.S, region = S.abroad?.region, w = region && CAR.wagonWaiting(S, region);
+    if (!w) return 'Your wagon is not here.';
+    const T = w.trip, R = REGIONS[region], chars = this.partyChars(), lvl = chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length;
+    const r = new RNG((S.t | 0) ^ 0xb4c4);
+    const met = CAR.crossRoll(S, w, 'back', () => r.float(0, 1));
+    S.abroad = null;
+    this.ui.close?.(true);
+    if (this.city) this.leaveCity();
+    this.advanceTime(T.days * DAY);
+    CAR.rideHomeFromAbroad(S, w, () => r.float(0, 1));
+    if (met) { T.ride.ambushAt = 12; T.ride.foes = TR.ambushParty(region, lvl, () => r.float(0, 1)); }
+    // you come back onto the map beside it, where the road leaves the borderlands
+    const route = CAR.roadRoute(region, T.from), [ax, az] = route[0], [bx, bz] = route[1], d = Math.hypot(bx - ax, bz - az) || 1;
+    this.placePlayer({ x: Math.floor(ax + (bx - ax) / d * 2 - (bz - az) / d * 2), z: Math.floor(az + (bz - az) / d * 2 + (bx - ax) / d * 2) }, Math.atan2(bx - ax, bz - az));
+    this.mode = 'explore';
+    this.journal(`After ${T.days} days on the road you and ${w.name} are back in the borderlands, at the ${PLACES[R.edge].name.replace(/ \(.*\)/, '')}.`, true);
+    this.convoyCheck();
+    return null;
   }
   startConvoy(w) {
     this.convoyCheck();
@@ -1131,7 +1179,7 @@ export class Game {
     const cv = this.convoy?.spawned() ? this.convoy : null;
     if (cv && this.aboard === cv) return { label: `Climb down from ${cv.w.name}`, wagon: 'down' };
     const dW = cv ? Math.hypot(pos.x - cv.ent.body.pos.x, pos.z - cv.ent.body.pos.z) : 1e9;
-    const wagonT = cv && dW < 3.4 ? (cv.halt?.arrived ? { label: `Decide what to do with ${cv.w.name}`, wagon: 'decide' } : cv.halt?.pack ? null : { label: `Climb aboard ${cv.w.name}`, wagon: 'up' }) : null;
+    const wagonT = cv && dW < 3.4 ? (cv.halt?.arrived || cv.halt?.edge || cv.halt?.parked ? { label: `Decide what to do with ${cv.w.name}`, wagon: 'decide' } : cv.halt?.pack ? null : { label: `Climb aboard ${cv.w.name}`, wagon: 'up' }) : null;
     if (wagonT && dW < 2.2) return wagonT;
     const e = this.entities.nearestTalkable(pos, P.yaw);
     if (!e && wagonT) return wagonT;
@@ -1564,6 +1612,7 @@ export class Game {
   // Leave by an edge road. Time passes on the road; there may be a fight on the way.
   journey(dest, mode, home) {
     const S = this.S;
+    if (home && mode === 'wagon') return this.wagonHome();
     const q = home ? { days: Math.max(1, Math.round(REGIONS[S.abroad.region].days * TR.MODES[mode].speed)), fare: TR.MODES[mode].fare * Math.max(1, Math.round(REGIONS[S.abroad.region].days * TR.MODES[mode].speed)) * (1 + S.party.length), rations: 0, risk: REGIONS[S.abroad.region].danger * TR.MODES[mode].risk, problems: [] } : TR.journeyQuote(S, dest, mode, this.travelCtx());
     if (home && mode === 'walk') { const need = q.days * (1 + S.party.length), have = CH.invCount(S.inv, 'rations'); q.rations = Math.min(need, have); if (have < need) q.days += Math.ceil((need - have) / (1 + S.party.length) / 2); }
     if (home && q.fare > S.coin) q.problems.push('You cannot pay the fare home.');

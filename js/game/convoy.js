@@ -12,12 +12,18 @@
 //
 // At the far end you sell the cargo in person (a tenth more than the wagon gets alone) and are paid at once,
 // then ride back with it, send it home on its own, or keep it there.
+//
+// Bound for a land beyond the map, it rolls to the stop where the road leaves the borderlands. There you ride on
+// with it (game.js wagonCross): whoever waits on the long road (the land's own dangers: robbers on the West Road,
+// the dead of the Katze Plains, quagoa on the mountain trail) is met right there at the edge, the wagon standing
+// in the fight. Then the days on the road pass, and in Re-Estize or Arwintar the wagon stands on the coach road
+// outside the gate while you walk the city; elsewhere it waits outside. It comes home with you when you go.
 import { THREE } from '../render/renderer.js';
 import { wagonModel, WAGON } from '../render/wagon.js';
 import { presetModel, animate } from '../render/models.js';
 import * as CAR from '../rpg/careers.js';
 import * as CH from '../rpg/character.js';
-import { unitFromMonster } from '../rpg/combat.js';
+import { unitFromMonster, countNames } from '../rpg/combat.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RNG, clamp, fmtCoins } from '../core/math.js';
 
@@ -31,17 +37,24 @@ export class Convoy {
     this.g = g; this.w = w;
     this.halt = null; this.guards = []; this.ent = null; this.wheelA = 0; this.waitSaid = false;
     this.plan();
-    if (this.leg.sold) this.halt = { arrived: true }; // traded at the far end before a save: still waiting for your word
+    if (this.leg.abroad) this.halt = { parked: true }; // waiting for you in a foreign city
+    else if (this.leg.sold) this.halt = { arrived: true }; // traded at the far end before a save: still waiting for your word
+    else if (this.T.off && this.leg.dir === 'out' && this.leg.s >= this.len) this.halt = { edge: true }; // at the edge of the map
   }
   get T() { return this.w.trip; }
   get leg() { return this.w.trip?.ride; }
   // the road for this leg, and its length
   plan() {
     const T = this.T, L = this.leg;
-    this.route = CAR.roadRoute(L.dir === 'out' ? T.from : T.to, L.dir === 'out' ? T.to : T.from);
+    if (L.abroad) { // parked on the coach road outside a foreign city's gate, behind where travellers are set down
+      const M = this.g.world.plan.meta[L.abroad], A = M.arrival, fx = Math.sin(M.arrivalYaw), fz = Math.cos(M.arrivalYaw);
+      const px = A.x + 0.5 - fx * 7 + fz * 2.5, pz = A.z + 0.5 - fz * 7 - fx * 2.5;
+      this.route = [[px - fx * 3, pz - fz * 3], [px, pz]];
+    } else this.route = CAR.roadRoute(L.dir === 'out' ? T.from : T.to, L.dir === 'out' ? T.to : T.from);
     this.segs = []; let s = 0;
     for (let i = 0; i + 1 < this.route.length; i++) { const [ax, az] = this.route[i], [bx, bz] = this.route[i + 1], l = Math.hypot(bx - ax, bz - az); this.segs.push({ ax, az, bx, bz, l, s }); s += l; }
-    this.len = s; L.len = s;
+    this.len = s;
+    if (L.abroad) L.s = s; else L.len = s;
   }
   // the point s paces along the road, and which way the road runs there (turning smoothly through the corners)
   at(s) {
@@ -98,6 +111,7 @@ export class Convoy {
       else if (d > LEAVE) { this.robbed(0.5, 'While you were away, the robbers looted the wagon and made off.'); g.entities.removePack(pk); }
     }
     let move = 0;
+    if (this.halt?.parked) { this.place(dt, 0); this.pushOut(); return; }
     if (!busy && !this.halt && L.s < this.len) {
       if (d <= WAIT || g.aboard === this) { move = SPEED * dt * Math.min(1, (this.rolled = (this.rolled || 0) + dt) / 1.5); this.waitSaid = false; }
       else { this.rolled = 0; if (!this.waitSaid) { this.waitSaid = true; g.ui.toast(`${this.w.name} stops to wait for you.`); } }
@@ -171,29 +185,39 @@ export class Convoy {
   }
 
   // ---------------------------------------------------------------------------------------- robbers
-  ambush() {
+  // foes: { title, members } from the long road beyond the map (rpg/travel.js ambushParty), else robbers sized to
+  // your party; cross: met at the edge on the way out, and the wagon crosses once they are dealt with
+  ambush(foes = this.leg.foes, cross = false) {
     const g = this.g, S = g.S, L = this.leg;
     const chars = g.partyChars(), lvl = chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length;
     const rng = new RNG(((S.t | 0) ^ 0x5eed) + Math.floor(L.s));
-    const n = clamp(2 + Math.floor((this.T.guards || 0) / 2) + chars.length - 1 + rng.int(0, 1), 2, 7);
-    const members = [];
-    for (let i = 0; i < n; i++) members.push([i === n - 1 && n >= 3 ? 'bandit_archer' : 'bandit', clamp(Math.round(lvl + rng.float(-1.5, 1)), 2, 40)]);
-    if (lvl >= 10) members[0] = ['merc_captain', Math.max(MONSTERS.merc_captain.lvl, Math.round(lvl))];
-    const p = this.at(Math.min(this.len, L.s + 14)), y = this.ground(p.x, p.z, this.ent.body.pos.y);
-    const pk = g.entities.addPack({ members, home: { x: Math.floor(p.x), y, z: Math.floor(p.z) }, r: 1, wander: false, aggro: 30, robbers: true });
+    let members = foes?.members;
+    if (!members) {
+      const n = clamp(2 + Math.floor((this.T.guards || 0) / 2) + chars.length - 1 + rng.int(0, 1), 2, 7);
+      members = [];
+      for (let i = 0; i < n; i++) members.push([i === n - 1 && n >= 3 ? 'bandit_archer' : 'bandit', clamp(Math.round(lvl + rng.float(-1.5, 1)), 2, 40)]);
+      if (lvl >= 10) members[0] = ['merc_captain', Math.max(MONSTERS.merc_captain.lvl, Math.round(lvl))];
+    }
+    // ahead on the road; at the edge, on the last stretch between the wagon and the edge of the map
+    let p;
+    if (cross) { const G = this.segs[this.segs.length - 1], d = Math.hypot(G.bx - G.ax, G.bz - G.az) || 1, e = this.at(this.len); p = { x: e.x + (G.bx - G.ax) / d * 8, z: e.z + (G.bz - G.az) / d * 8, yaw: e.yaw }; }
+    else p = this.at(Math.min(this.len, L.s + 14));
+    const y = this.ground(p.x, p.z, this.ent.body.pos.y);
+    const pk = g.entities.addPack({ members: members.map((m) => [...m]), home: { x: Math.floor(p.x), y, z: Math.floor(p.z) }, r: 1, wander: false, aggro: 30, robbers: true });
     pk.state = 'chase'; pk.spotted = performance.now();
     for (const e of pk.ents) e.yaw = p.yaw + Math.PI;
-    this.halt = { pack: pk };
+    this.halt = { pack: pk, cross };
     if (g.aboard === this) this.alight();
     g.sfx?.('alert');
-    g.journal(`Robbers step out onto the road ahead of ${this.w.name}! The driver reins in the horses.`, true);
+    const who = foes?.members ? `${foes.title}: ${countNames(members.map(([id]) => MONSTERS[id].name))} on the road` : 'Robbers step out onto the road';
+    g.journal(`${who} ahead of ${this.w.name}! The driver reins in the horses.`, true);
   }
   robbed(frac, why) {
-    const log = [];
+    const log = [], cross = this.halt?.cross;
     CAR.robWagon(this.g.S, this.w, frac, log);
     this.g.journal(why, true);
     for (const l of log) this.g.journal(l, true);
-    this.halt = null; if (this.leg) this.leg.ambushAt = null;
+    this.halt = cross ? { edge: true } : null; if (this.leg) { this.leg.ambushAt = null; this.leg.foes = null; }
   }
   // Hired guards, as battle units, when the wagon is near enough to the fight for them to join it.
   guardUnits() {
@@ -221,16 +245,23 @@ export class Convoy {
     for (const i of dead) { const ge = this.guards[i]; if (ge) { g.entities.remove(ge); this.guards.splice(i, 1); } T.guards = Math.max(0, (T.guards || 0) - 1); }
     if (dead.length) g.journal(`${dead.length === 1 ? 'One of your hired guards' : `${dead.length} of your hired guards`} fell in the fight.`, true);
     if (!this.halt || !packs.includes(this.halt.pack)) return;
-    if (res.state === 'victory') { g.journal(`The robbers are beaten. ${this.w.name} rolls on.`, true); this.halt = null; this.leg.ambushAt = null; return; }
+    const cross = this.halt.cross, wild = !!this.leg.foes;
+    if (res.state === 'victory') {
+      this.leg.ambushAt = null; this.leg.foes = null;
+      if (cross) { this.halt = { edge: true }; g.journal(`The road is clear. ${this.w.name} rolls on, out of the borderlands.`, true); setTimeout(() => g.crossOver(this), 0); return; }
+      g.journal(`${wild ? 'The road is clear' : 'The robbers are beaten'}. ${this.w.name} rolls on.`, true); this.halt = null; return;
+    }
     const frac = res.state === 'defeat' ? 0.75 : T.guards > 0 ? 0.35 : 0.6;
-    this.robbed(frac, res.state === 'defeat' ? 'The robbers beat you, and turn to the wagon.' : 'You got away, but the robbers fall on the wagon.');
+    this.robbed(frac, res.state === 'defeat' ? 'You are beaten, and they turn to the wagon.' : 'You got away, but they fall on the wagon.');
     if (g.entities.packs.includes(packs[0])) g.entities.removePack(packs[0]);
+    if (cross && !g.S.dead) setTimeout(() => g.crossOver(this), 0); // what is left of the cargo goes on, and you with it
   }
 
   // ---------------------------------------------------------------------------------------- the far end
   arrive() {
     const g = this.g, S = g.S, w = this.w;
     if (g.aboard === this) this.alight();
+    if (this.T.off && this.leg.dir === 'out') { this.halt = { edge: true }; g.sfx?.('page'); this.decide(); return; }
     const log = [];
     const r = CAR.rideArrive(S, w, log);
     for (const l of log) g.journal(l, true);
@@ -242,6 +273,23 @@ export class Convoy {
   }
   decide(text) {
     const g = this.g, S = g.S, w = this.w, T = this.T;
+    if (this.leg?.abroad) { // waiting outside a foreign city's gate
+      g.ui.choice(`${w.name} stands on the coach road outside the gate${this.T.guards ? `, its ${this.T.guards} hired guard${this.T.guards === 1 ? '' : 's'} with it` : ''}. When you set out for home you can ride back with it (the City menu's way home, or the road out).`, [
+        { label: 'It waits for me here', fn: () => {} },
+        { label: 'Send it home on its own now', fn: () => { CAR.sendHome(S, w, S.t); g.journal(`${w.name} sets off home without you.`, true); this.end(); } },
+      ]);
+      return;
+    }
+    if (this.halt?.edge) { // the road leaves the map here
+      const R = CAR.placeName(T.to);
+      g.ui.choice(text || `${w.name} has come to the edge of the borderlands. The road goes on to ${R}: ${T.days} day${T.days === 1 ? '' : 's'} more, and its dangers are the land's own (about ${Math.round(Math.min(0.9, T.risk) * 100)}% that something waits on the way).`, [
+        { label: `Ride on with it to ${R}`, fn: () => g.wagonCross(this) },
+        { label: 'Send it on without you', fn: () => this.sendOn() },
+        { label: `Turn back for ${CAR.placeName(T.from)} with the goods`, fn: () => { CAR.turnBack(S, w); this.plan(); this.halt = null; g.journal(`${w.name} turns back for ${CAR.placeName(T.from)}, its goods unsold.`, true); } },
+        { label: 'Not yet', fn: () => {} },
+      ]);
+      return;
+    }
     g.ui.choice(text || `${w.name} stands at ${CAR.placeName(T.to)}. What now?`, [
       { label: `Ride back with it to ${CAR.placeName(T.from)}`, fn: () => { CAR.rideBack(S, w); this.plan(); this.halt = null; g.journal(`${w.name} turns for home, with you along.`, true); } },
       { label: 'Send it home on its own', fn: () => { CAR.sendHome(S, w, S.t); g.journal(`${w.name} sets off home without you.`, true); this.end(); } },

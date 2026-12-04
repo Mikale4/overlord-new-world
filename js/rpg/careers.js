@@ -338,15 +338,21 @@ export function caravanPlan(S, w, dest, o = {}, now = S.t) {
   const riders = o.ride ? [S.player, ...S.party.map((id) => S.companions[id]).filter((c) => c && !c.waitAt && !c.caravan)] : escorts.map((id) => S.companions[id]);
   const strength = guards * 8 + riders.reduce((a, c) => a + CH.totalLevel(c) * 2, 0);
   const threat = 12 + r.danger * 60 + value / 400;
-  const risk = clamp(r.danger * (1.4 - Math.min(1.2, strength / threat)), 0.01, 0.9);
-  if (o.ride && !canRide(w.at, dest)) problems.push('There is no road there to ride along: only E-Rantel, the waystation, Carne and Hollin are joined by roads.');
-  return { dest, name: r.name, days: r.days, danger: r.danger, wages, budget, guards, escorts, value, risk, problems, off: r.off, ride: !!o.ride };
+  const cover = 1.4 - Math.min(1.2, strength / threat);
+  const risk = clamp(r.danger * cover, 0.01, 0.9);
+  if (o.ride && !canRide(w.at, dest)) problems.push('There is no road there to ride along.');
+  // riding to a land beyond the map: the road to the edge of the borderlands is as safe as any road here, and
+  // the long road beyond carries the land's own danger
+  const mapRisk = r.off ? clamp(0.08 * cover, 0.01, 0.9) : risk;
+  const total = r.off && o.ride ? 1 - (1 - mapRisk) * (1 - risk) : risk;
+  return { dest, name: r.name, days: r.days, danger: r.danger, wages, budget, guards, escorts, value, risk, mapRisk, total, problems, off: r.off, ride: !!o.ride };
 }
 export function sendCaravan(S, w, plan, now, rng = Math.random) {
   if (plan.problems.length) return plan.problems[0];
   S.coin -= plan.wages + plan.budget;
   w.trip = { from: w.at, to: plan.dest, depart: now, arrive: now + plan.days * DAY, back: now + plan.days * 2 * DAY, days: plan.days, guards: plan.guards, escorts: plan.escorts, budget: plan.budget, risk: plan.risk, stage: 'out' };
-  if (plan.ride) w.trip.ride = rideLeg('out', w.at, plan.dest, plan.risk, rng);
+  if (plan.off) w.trip.off = true;
+  if (plan.ride) { w.trip.mapRisk = plan.mapRisk ?? plan.risk; w.trip.ride = rideLeg('out', w.at, plan.dest, w.trip.mapRisk, rng); }
   for (const id of plan.escorts) { const c = S.companions[id]; if (c) { c.caravan = w.id; c.waitAt = null; } }
   return null;
 }
@@ -418,17 +424,28 @@ export function caravanTick(S, now, rng) {
 // robbers may wait on the way with the same odds as for a wagon alone (you and your companions counted among its
 // defenders), and at the far end you sell in person and are paid at once.
 // Where each town's road begins: the towns on this map a road joins.
-export const STOPS = { erantel: [745, 600], waystation: [602, 572], carne: [470, 476], hollin: [330, 444] };
-const LINKS = [[[470, 450], [470, 476]]]; // Carne's two roads meet across the village
-export const canRide = (a, b) => a !== b && !!STOPS[a] && !!STOPS[b];
-// The shortest way between two towns along the roads, as points [x, z].
+export const STOPS = { erantel: [745, 600], waystation: [602, 572], carne: [470, 476], hollin: [330, 444], greenclaw: [262, 200] };
+// Where each road leaves the map, a few paces short of the edge: a wagon bound for a land beyond the borderlands
+// rolls this far on the map, and crosses from here (game.js wagonCross); on the way home it comes back in here.
+export const EDGE_STOPS = { edge_w: [10, 712], edge_e: [1013, 690], edge_s: [618, 1015], mountains: [690, 62] };
+const LINKS = [
+  [[470, 450], [470, 476]], // Carne's two roads meet across the village
+  // through E-Rantel: from the North Gate (where the road from Carne comes in) down the main streets to the
+  // central square, and out by the West, East and South Gates
+  [[745, 600], [745, 700]], [[623, 700], [745, 700]], [[867, 700], [745, 700]], [[745, 798], [745, 700]],
+];
+export const stopOf = (id) => STOPS[id] || (REGIONS[id] && EDGE_STOPS[REGIONS[id].edge]) || null;
+export const isAbroad = (id) => !!REGIONS[id];
+export const canRide = (a, b) => a !== b && !!stopOf(a) && !!stopOf(b) && !(isAbroad(a) && isAbroad(b));
+// The shortest way between two places along the roads, as points [x, z]: a town's road end, or the stop at the
+// edge of the map where the road to a land beyond it leaves.
 export function roadRoute(from, to) {
   if (!canRide(from, to)) return null;
   const k = (p) => p[0] + ',' + p[1], adj = new Map(), pt = new Map();
   const edge = (a, b) => { for (const [p, q] of [[a, b], [b, a]]) { pt.set(k(p), p); if (!adj.has(k(p))) adj.set(k(p), []); adj.get(k(p)).push([k(q), Math.hypot(q[0] - p[0], q[1] - p[1])]); } };
   for (const r of ROADS) for (let i = 0; i + 1 < r.pts.length; i++) edge(r.pts[i], r.pts[i + 1]);
   for (const [a, b] of LINKS) edge(a, b);
-  const src = k(STOPS[from]), dst = k(STOPS[to]), dist = new Map([[src, 0]]), prev = new Map(), open = new Set([src]);
+  const src = k(stopOf(from)), dst = k(stopOf(to)), dist = new Map([[src, 0]]), prev = new Map(), open = new Set([src]);
   while (open.size) {
     let u = null; for (const n of open) if (u == null || dist.get(n) < dist.get(u)) u = n;
     open.delete(u);
@@ -446,6 +463,36 @@ export function rideLeg(dir, from, to, risk, rng = Math.random) {
   const len = routeLength(roadRoute(from, to));
   return { dir, s: 0, len, ambushAt: rng() < (dir === 'back' ? risk * 0.7 : risk) ? len * (0.3 + rng() * 0.45) : null, robbed: false };
 }
+// --- a ride to a land beyond the map: to the edge on the map, then the long road there, then home again ---------
+// Who waits on the long road beyond the edge, if anyone: rolled once when you cross, with the land's own danger
+// (the way home a little safer). They are met at the edge, where the road leaves the map, with your wagon there.
+export function crossRoll(S, w, dir, rng = Math.random) { const T = w.trip; return rng() < (dir === 'back' ? T.risk * 0.7 : T.risk); }
+// Across: the days on the road pass, then you sell the cargo in person in the land you came to and are paid at
+// once. The wagon waits there (ride.abroad) for your word: ride home with it when you go, or send it alone.
+export function crossArrive(S, w, log) {
+  const T = w.trip;
+  const r = tradeAtDest(S, w, T.to, true, log);
+  S.coin += r.got;
+  T.purse = 0;
+  T.ride = { dir: 'out', s: 0, len: 0, abroad: T.to, sold: true, robbed: !!T.ride?.robbed };
+  return { got: r.got, sale: r.sale, left: r.left };
+}
+// The wagon waiting for you abroad sets out home with you: the long road (game.js journey home, 'wagon'), then
+// the road on the map from the edge to the town it came from.
+export function rideHomeFromAbroad(S, w, rng = Math.random) {
+  const T = w.trip;
+  T.stage = 'back';
+  T.ride = rideLeg('back', T.to, T.from, T.mapRisk ?? 0.08, rng);
+}
+// A wagon of yours waiting for you in this land beyond the map, if any.
+// At the edge, you change your mind: it goes home with the goods unsold, and the buying money comes back to you.
+export function turnBack(S, w, rng = Math.random) {
+  const T = w.trip;
+  S.coin += T.budget || 0; T.budget = 0;
+  T.stage = 'back';
+  T.ride = rideLeg('back', T.to, T.from, T.mapRisk ?? T.risk, rng);
+}
+export const wagonWaiting = (S, region) => biz(S).wagons.find((w) => w.trip?.ride?.abroad === region) || null;
 // The robbers got at the wagon (you fled, or fell): they take frac of the goods, and of the buying money if it
 // has not been spent yet.
 export function robWagon(S, w, frac, log) {
@@ -475,8 +522,10 @@ export function sendHome(S, w, now) { const T = w.trip; T.ride = null; T.stage =
 export function keepAt(S, w) { w.at = w.trip.to; w.trip = null; }
 // You leave a wagon you were riding with to go on alone, from wherever it stands on the road.
 export function sendOn(S, w, now) {
-  const T = w.trip, R = T.ride, left = Math.max(0.1, 1 - R.s / Math.max(1, R.len)), days = T.days || 1;
+  const T = w.trip, R = T.ride, days = T.days || 1;
   if (R.sold) { sendHome(S, w, now); return; } // already traded at the far end: it only has to come home
+  // bound beyond the map, the long road is still all ahead of it on the way out; on the way home it is past
+  const left = T.off ? (R.dir === 'out' ? 1 : Math.max(0.03, (1 - R.s / Math.max(1, R.len)) * 0.15)) : Math.max(0.1, 1 - R.s / Math.max(1, R.len));
   T.ride = null;
   if (R.dir === 'out') { T.arrive = now + days * left * DAY; T.back = T.arrive + days * DAY; }
   else { T.stage = 'back'; T.purse = 0; T.back = now + days * left * DAY; }

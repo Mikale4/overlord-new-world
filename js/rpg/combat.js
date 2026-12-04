@@ -699,7 +699,7 @@ export class Battle {
   // Does u's side hold this item: worn by someone on it, or in the party's pack (Ouroboros copies a World Item's power)?
   sideHolds(u, id) {
     if (this.inv?.some((s) => s.id === id && s.n > 0) && u.side === 'ally') return true;
-    return this.units.some((v) => v.alive && v.side === u.side && v.ref?.equip && Object.values(v.ref.equip).includes(id));
+    return this.units.some((v) => v.alive && v.side === u.side && ((v.ref?.equip && Object.values(v.ref.equip).includes(id)) || v.carries?.includes(id)));
   }
   targetCells(u, id, fx = u.x, fz = u.z) {
     const ab = ABILITIES[id];
@@ -827,6 +827,16 @@ export class Battle {
     }
     if (ab.wish) { this.wish(u); return true; }
     if (ab.erase) return this.erase(u, this.unitAt(tx, tz), ab.item), true;
+    if (ab.swallow) { // Black Hole: a summoned creature is pulled in whole; anything else only takes the damage
+      const t = this.unitAt(tx, tz);
+      if (t && t.alive && t.summoner && this.hostile(u, t) && !this.bearsWorldItem(t)) {
+        this.emit({ type: 'text', text: `A sphere of darkness opens on ${t.name} and swallows it whole.` });
+        t.undying = 0; t.undyingUsed = true;
+        this.kill(t, u);
+        this.checkEnd();
+        return true;
+      }
+    }
     if (ab.teleportBehind) {
       const t = this.unitAt(tx, tz);
       if (t) {

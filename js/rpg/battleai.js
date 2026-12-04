@@ -537,7 +537,9 @@ export const BattleAI = {
     const bestAfter = canAfter ? Math.max(...pos.values()) : pos.get(start.x + ',' + start.z);
     const posOf = (n) => (n === start || (n.x === start.x && n.z === start.z) ? bestAfter : pos.get(n.x + ',' + n.z)) - n.cost * 0.1;
     let best = null, bs = -Infinity;
-    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id));
+    // a monster keeps its super-tier magic back until it is hurt or faces an army, the way the story's mightiest do
+    const holdBack = u.kind === 'monster' && u.hp > u.maxHp * 0.6 && this.units.filter((v) => v.alive && this.hostile(u, v)).length < 6;
+    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier));
     for (const id of ids) {
       const ab = ABILITIES[id];
       if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind)) continue;

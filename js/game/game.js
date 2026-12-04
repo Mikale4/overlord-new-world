@@ -1370,6 +1370,8 @@ export class Game {
     // o.center: a battle of the war is fought over its own field (rpg/war.js), not centred on you
     // the story's gear its holders carry (data/treasure.js): a piece that is already yours, they fight without
     for (const u of [...o.enemies, ...(o.coming || [])]) if (u.carries) u.carries = u.carries.filter((id) => !S.canonGot?.[id]);
+    // and they fight with what that gear grants (Ginnungagap's rift, the Orb of Death's dead, the Staff's elemental)
+    for (const u of [...o.enemies, ...(o.coming || [])]) for (const id of u.carries || []) for (const a of ITEMS[id]?.grants || []) if (ABILITIES[a] && ABILITIES[a].kind !== 'passive' && !u.abilities.includes(a)) u.abilities.push(a);
     const mid = o.center || pos;
     const grid = gridFromWorld(this.world, Math.floor(mid.x), Math.floor(mid.z), Math.floor(pos.y), o.w || 13, o.h || 11);
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).

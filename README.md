@@ -849,6 +849,29 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - The Ring of Sustenance: nobody in this game needs food or sleep, so it would do nothing.
   - World Savior and Ouroboros are named in the story, but most of what they do here is this game's own reading.
 
+**The story's fighters and their kits** (`js/data/monsters.js`, `js/data/treasure.js`)
+- **Ainz Ooal Gown** fights with the magic the story shows him using:
+  - Grasp Heart (his favourite), Negative Burst, Hellflame and **Black Hole**, from the fight with the Sunlight
+    Scripture;
+  - Body of Effulgent Beryl, Explode Mine, Perfect Warrior and the super-tier **Fallen Down**, from the fight with
+    Shalltear;
+  - the super-tier **Iä Shub-Niggurath**, from the Katze Plains;
+  - Reality Slash, Fly and Create Undead: Death Knight.
+
+  Black Hole is new. It opens a sphere of darkness on one enemy. A summoned creature is pulled in whole, the way
+  the Dominion Authority was; anything else only takes the damage. No tome teaches it, and its numbers are this
+  game's.
+- **Brain Unglaus** now also uses his own art, Instantaneous Flash.
+- **Gear in use.** Whoever carries the story's gear into a fight also uses what it grants: Albedo has
+  Ginnungagap's rift, and Ainz has the Staff's Primal Fire Elemental, the Orb of Death's skeletons and Shooting
+  Star's wish.
+  - Abilities that copy a World Item (Ouroboros) count a piece carried by anyone on that side.
+  - A piece you have already taken from them, they fight without, and without what it grants.
+- **Super-tier magic.** A monster keeps its super-tier magic back until it is below 60% HP or faces six or more
+  foes, as Ainz holds back until he truly needs it. Before this, Ainz opened every fight with Fallen Down.
+- **Left as they were:** the other fighters' lists (Gazef, Clementine, Narberal, Lupusregina, Shalltear, Albedo
+  and the rest). I could not confirm more of what they use, so nothing is added on a guess.
+
 **The Tomb's people** (`js/data/nazarick_folk.js`)
 - **Everyone in Nazarick the story names is in the game**, 34 entries in all:
   - **the Floor Guardians and the Overseer:** Albedo, Shalltear, Gargantua, Cocytus, Aura, Mare, Demiurge, Victim,

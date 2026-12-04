@@ -77,10 +77,10 @@ export const silkWorn = (c) => !!ITEMS[c?.equip?.body]?.silk;
 // Which colours show on someone, by what they wear (render/folk.js describe): plain clothes and leather show the
 // shirt; a robe, vestments, a gi, hide or metal cover it; a gown covers the trousers too.
 export function colourParts(c) {
-  const it = ITEMS[c?.equip?.body], a = it ? it.vis?.armor || 'cloth' : 'cloth';
+  const it = ITEMS[c?.equip?.body], a = it ? it.vis?.armor || 'cloth' : 'cloth', bare = c?.race === 'skeleton' && a === 'cloth' && !c?.form;
   return {
-    shirt: a === 'cloth' || a === 'leather',
-    pants: a === 'cloth' || a === 'leather' || a === 'chain' || (a === 'fine' && c?.sex !== 'f'),
+    shirt: (a === 'cloth' || a === 'leather') && !bare,
+    pants: (a === 'cloth' || a === 'leather' || a === 'chain' || (a === 'fine' && c?.sex !== 'f')) && !bare,
     cape: !!c?.equip?.cloak,
     dye: dyeable(c),
   };

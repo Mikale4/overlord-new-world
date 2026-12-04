@@ -13,6 +13,9 @@ export const CLASS_KITS = {
   mage: { equip: { main: 'staff_oak', body: 'robe', head: 'wizard_hat' }, items: [['mana_potion', 1], ['scroll_magic_arrow', 1]], note: 'Oak staff, robe and hat (+MP), a mana potion and a spare scroll.' },
   monk: { equip: { main: 'wraps', body: 'gi', feet: 'boots' }, items: [['stamina_draught', 1], ['herb_stew', 2]], note: 'Wrapped fists, a gi and good boots. Nothing to weigh you down.' },
   druid: { equip: { main: 'staff', body: 'hide_armor' }, items: [['enfine_herb', 3], ['antidote', 1], ['herb_stew', 1]], note: 'A plain staff, hides, herbs and an antidote.' },
+  samurai: { equip: { main: 'katana_iron', body: 'chainshirt_iron', feet: 'boots' }, items: [['rations', 2], ['stamina_draught', 1]], note: 'An iron katana of the southern style, a mail shirt and good boots.' },
+  gunner: { equip: { main: 'musket_iron', body: 'leather_armor', cloak: 'cloak' }, items: [['rations', 2], ['antidote', 1]], note: 'An iron musket (a rare thing in this world), leather and a cloak to keep the powder dry.' },
+  alchemist: { equip: { main: 'dagger_iron', body: 'robe', hands: 'leather_gloves' }, items: [['alchemist_fire', 2], ['potion_minor', 1], ['antidote', 1], ['enfine_herb', 3]], note: 'A knife for cutting herbs, a robe, gloves against the acids, two flasks of alchemist\'s fire and the makings of more potions.' },
 };
 
 const MARTIAL = new Set(['fighter', 'warrior', 'ranger']);
@@ -112,6 +115,49 @@ export const RACE_KITS = {
     coin: 60, construct: true, note: 'Construct: no food, but stamina draughts as lubricant and iron ingots for repairs.',
     apply(k) { add(k, 'stamina_draught', 2); add(k, 'iron_ingot', 2); },
   },
+  half_elf: {
+    coin: 130, note: 'Raised between two peoples: human rations and elven herbs, and an elven longbow for rangers.',
+    apply(k) { swap(k, 'shortbow', 'longbow_crude'); add(k, 'rations', 1); add(k, 'enfine_herb', 1); },
+  },
+  werewolf: {
+    coin: 60, note: 'A wolf\'s needs: raw meat, and a cloak to hide the tail in town.',
+    apply(k) { k.equip.cloak ||= 'cloak'; add(k, 'raw_meat', 4); },
+  },
+  dragonoid: {
+    coin: 220, note: 'A little of a dragon\'s hoard: plenty of coin and iron where others carry crude steel. Dragons have no use for caps.',
+    apply(k) {
+      swap(k, 'longsword_crude', 'longsword_iron'); swap(k, 'battleaxe_crude', 'battleaxe_iron'); swap(k, 'mace_crude', 'mace_iron');
+      if (k.equip.head === 'leather_cap') delete k.equip.head;
+    },
+  },
+  slime: {
+    coin: 50, note: 'Slime: leather and hide only trap a body like yours, so you go in plain clothes and bare hands, with a flask of alchemist\'s fire brewed inside you.',
+    apply(k) { if (['leather_armor', 'hide_armor'].includes(k.equip.body)) k.equip.body = 'clothes'; delete k.equip.hands; add(k, 'alchemist_fire', 1); },
+  },
+  dullahan: {
+    coin: 90, undead: true, note: 'Undead: grave salve instead of potions, no food. An iron helm for fighters, warriors and rangers to keep your head on, and iron knuckles for monks.',
+    apply(k, cls) { if (k.equip.main === 'wraps') k.equip.main = 'knuckles_iron'; if (MARTIAL.has(cls)) k.equip.head = 'iron_helm'; },
+  },
+  brain_eater: {
+    coin: 120, note: 'A torturer\'s kit: a fine knife besides your weapon, a mana potion and an antidote.',
+    apply(k) { add(k, 'dagger_iron', 1); add(k, 'mana_potion', 1); add(k, 'antidote', 1); },
+  },
+  ogre: {
+    coin: 30, note: 'Ogre: clubs and big axes, hides instead of leather, and a great deal of meat. Hats do not fit.',
+    apply(k) {
+      swap(k, 'battleaxe_crude', 'greataxe_crude'); swap(k, 'longsword_crude', 'club'); swap(k, 'mace_crude', 'club');
+      if (k.equip.body === 'leather_armor') k.equip.body = 'hide_armor';
+      delete k.equip.head; add(k, 'roast_meat', 4);
+    },
+  },
+  minotaur: {
+    coin: 60, note: 'Minotaur: axes for fighters and warriors, no hat over the horns, and ale and roast meat from the herds.',
+    apply(k) {
+      swap(k, 'battleaxe_crude', 'greataxe_crude'); swap(k, 'longsword_crude', 'battleaxe_crude');
+      if (k.equip.head === 'leather_cap' || k.equip.head === 'wizard_hat') delete k.equip.head;
+      add(k, 'roast_meat', 2); add(k, 'ale', 2);
+    },
+  },
 };
 
 // The full kit for a race and class: { equip: {slot: id}, items: [[id, n]], coin, notes }.
@@ -124,7 +170,12 @@ export function startingKit(raceId, clsId) {
   const dark = (R.undead || raceId === 'demon') && Object.values(k.equip).includes('holy_symbol');
   if (dark) { swap(k, 'holy_symbol', 'dark_symbol'); for (const it of k.items) if (it[0] === 'holy_water') it[0] = 'unholy_water'; }
   // everyone gets something to heal with and something to eat, suited to what they are
-  if (R.undead) add(k, 'dark_salve', 2);
+  if (R.undead) {
+    // a class kit's healing potions (an alchemist's) become grave salve too
+    const potions = k.items.filter(([id]) => /^potion_/.test(id)).reduce((n, x) => n + x[1], 0);
+    k.items = k.items.filter(([id]) => !/^potion_/.test(id));
+    add(k, 'dark_salve', 2 + potions);
+  }
   else add(k, 'potion_minor', 1);
   if (!R.undead && !R.construct && !k.items.some(([id]) => ITEMS[id]?.use?.food)) add(k, 'bread', 3);
   if (R.undead || R.construct) k.items = k.items.filter(([id]) => !ITEMS[id]?.use?.food || id === 'raw_meat');

@@ -9,8 +9,7 @@ import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, isEquip } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
-import { RACE_LOOK } from '../render/models.js';
-import { HAIR_STYLES } from '../render/folk.js';
+import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
@@ -46,7 +45,6 @@ import { REGIONS } from '../data/regions.js';
 
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
-const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
 // The list under the borderlands map: each active quest's number and colour, what to do next, and how far.
@@ -207,26 +205,20 @@ export class UI {
     this.renderCreate();
   }
   randomLook() { const st = this.cs; st.look = this.lookFor(st.race, st.sex); }
-  // A random look for a race (skin and hair from the race's own range), for you or anyone you make.
-  lookFor(race, sex) {
-    const L = RACE_LOOK[race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
-    return { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), pants: r.pick([0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a]), beard: sex === 'm' && race === 'dwarf' ? true : undefined };
-  }
-  // The appearance rows of character creation (skin, hair, hair style, clothes, beard), for any look; bindLook wires them.
+  // A random look for a race that uses every appearance option (data/looks.js), for you or anyone you make.
+  lookFor(race, sex) { return LK.randomLook(race, sex); }
+  // The appearance designer (body, hair, face, the race's own features, clothes) for any look; bindLook wires it.
+  // Every row comes from data/looks.js lookOptions, and every choice there is drawn on the figure.
   lookRows(race, sex, look) {
-    const L = RACE_LOOK[race] || RACE_LOOK.human;
-    return `<div class="lookrow"><span>Skin</span>${L.skins.map((c) => `<button class="sw ${look.skin === c ? 'on' : ''}" style="background:${hex(c)}" data-skin="${c}"></button>`).join('')}</div>
-      ${L.noHair ? '' : `<div class="lookrow"><span>Hair</span>${[...new Set([...(L.hairs || []), 0x1a1a1a, 0x8a6a3a, 0xe8d8a0, 0x9a3a1a])].map((c) => `<button class="sw ${look.hair === c ? 'on' : ''}" style="background:${hex(c)}" data-hair="${c}"></button>`).join('')}</div>
-      <div class="lookrow"><span>Style</span>${[0, 1, 2, 3].map((s) => `<button class="sbtn ${look.hairStyle === s ? 'on' : ''}" data-hs="${s}">${HAIR_STYLES[sex === 'f' ? 'f' : 'm'][s].replace(/^./, (c) => c.toUpperCase())}</button>`).join('')}</div>`}
-      <div class="lookrow"><span>Clothes</span>${SHIRTS.map((c) => `<button class="sw ${look.shirt === c ? 'on' : ''}" style="background:${hex(c)}" data-shirt="${c}"></button>`).join('')}</div>
-      ${sex === 'm' && !L.noHair ? `<div class="lookrow"><span>Beard</span><button class="sbtn ${look.beard ? 'on' : ''}" data-beard="1">${look.beard ? 'Yes' : 'No'}</button></div>` : ''}`;
+    const rows = LK.lookOptions(race, sex), same = (k, v) => JSON.stringify(LK.lookValue(look, k, race, sex)) === JSON.stringify(v);
+    const btn = (r, v, inner, cls, style = '') => `<button class="${cls} ${same(r.key, v) ? 'on' : ''}" ${style} data-lk="${r.key}" data-v="${esc(JSON.stringify(v))}">${inner}</button>`;
+    const row = (r) => `<div class="lookrow"><span>${esc(r.label)}</span>${r.none ? btn(r, null, esc(r.none), 'sbtn') : ''}${r.kind === 'swatch'
+      ? r.values.map((c) => btn(r, c, '', 'sw', `style="background:${hex(c)}" aria-label="${esc(r.label)} ${hex(c)}"`)).join('')
+      : r.values.map(([v, n]) => btn(r, v, esc(n), 'sbtn')).join('')}</div>`;
+    return LK.LOOK_GROUPS.map((g) => { const rs = rows.filter((r) => r.group === g); return rs.length ? `<div class="lookgroup"><h4>${esc(g === 'Race' ? RACES[race]?.name || g : g)}</h4>${rs.map(row).join('')}</div>` : ''; }).join('');
   }
   bindLook(root, look, re, rand) {
-    this.bind(root, '[data-skin]', (d) => { look.skin = +d.skin; re(); });
-    this.bind(root, '[data-hair]', (d) => { look.hair = +d.hair; re(); });
-    this.bind(root, '[data-hs]', (d) => { look.hairStyle = +d.hs; re(); });
-    this.bind(root, '[data-shirt]', (d) => { look.shirt = +d.shirt; re(); });
-    this.bind(root, '[data-beard]', () => { look.beard = !look.beard || undefined; re(); });
+    this.bind(root, '[data-lk]', (d) => { LK.setLook(look, d.lk, JSON.parse(d.v)); re(); });
     if (rand) this.bind(root, '[data-rand]', () => { rand(); re(); });
   }
   // A live, turnable 3D figure of a character (render/portrait.js), kept between redraws of the same screen.
@@ -275,7 +267,6 @@ export class UI {
   renderCreate() {
     const st = this.cs, sc = this.screen, race = RACES[st.race], cls = CLASSES[st.cls];
     const left = this.attrPool() - this.attrSpent();
-    const L = RACE_LOOK[st.race] || RACE_LOOK.human;
     const acc = { accepted: 'Accepted in human lands', shunned: 'Distrusted in human lands: higher prices, wary guards', hostile: 'Attacked on sight in human lands unless disguised', awe: 'Stared at with awe and fear' }[race.acceptance];
     const steps = ['Identity', 'Race', 'Class', 'Attributes', 'Appearance', 'Origin'];
     let body = '';
@@ -1551,8 +1542,7 @@ export class UI {
     this.bindPersona(body, st, () => { read(); this.renderTab(); });
     this.bind(body, '[data-mk]', () => {
       read();
-      const L = RACE_LOOK[st.race] || RACE_LOOK.human, r = new RNG((Math.random() * 1e9) | 0);
-      const res = g.createNPC('guild', { ...st, type: 'fighter', look: { skin: r.pick(L.skins), hair: L.hairs ? r.pick(L.hairs) : 0x222222, hairStyle: r.int(0, 3), shirt: r.pick(SHIRTS), sex: st.sex } });
+      const res = g.createNPC('guild', { ...st, type: 'fighter', look: { ...LK.randomLook(st.race, st.sex), sex: st.sex } });
       if (res.err) this.toast(res.err); else { const c = S.companions[res.id]; if (c) { c.karma = st.karma; c.personality = st.personality; c.bio = st.bio; c.traits = PER.cleanTraits(st.traits); } this.gn = null; this.renderTab(); }
     });
     this.bind(body, '[data-room]', (d) => { if (GB.build(S, d.room, S.t)) { g.sfx('levelup'); g.journal(`The guild's ${GB.UPGRADES[d.room].name.toLowerCase()} ${d.room === 'workshop' ? 'are' : 'is'} built.`, true); } else this.toast(GB.buildCheck(S, d.room)[0] || 'Cannot build that.'); this.renderTab(); });
@@ -1914,8 +1904,9 @@ export class UI {
     const names = { forge: 'Forge', anvil: 'Anvil', alchemy: 'Alchemy table', kitchen: 'Kitchen', campfire: 'Campfire' };
     const m = this.open('wide', `<h2>${names[station]}</h2><div class="board">${list.map((r) => {
       const have = Object.entries(r.in).map(([id, n]) => `<span class="${CH.invCount(S.inv, id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${CH.invCount(S.inv, id)}/${n}</span>`).join(', ');
-      const can = Object.entries(r.in).every(([id, n]) => CH.invCount(S.inv, id) >= n) && (c.skills[r.skill] || 0) >= r.lvl;
-      return `<div class="qcard"><b>${esc(ITEMS[r.out].name)}${r.n > 1 ? ' ×' + r.n : ''}</b><small>${esc(CH.SKILLS[r.skill])} ${r.lvl} (you: ${Math.floor(c.skills[r.skill] || 0)}) · ${r.mins} min</small><p>${have}</p><button class="btn" data-r="${r.id}" ${can ? '' : 'disabled'}>Make</button></div>`;
+      const sk = CH.craftSkill(c, r.skill), fromCls = sk - (c.skills[r.skill] || 0);
+      const can = Object.entries(r.in).every(([id, n]) => CH.invCount(S.inv, id) >= n) && sk >= r.lvl;
+      return `<div class="qcard"><b>${esc(ITEMS[r.out].name)}${r.n > 1 ? ' ×' + r.n : ''}</b><small>${esc(CH.SKILLS[r.skill])} ${r.lvl} (you: ${Math.floor(sk)}${fromCls ? `, ${fromCls} from Alchemist levels` : ''}) · ${r.mins} min</small><p>${have}</p><button class="btn" data-r="${r.id}" ${can ? '' : 'disabled'}>Make</button></div>`;
     }).join('') || '<p class="muted">Nothing can be made here.</p>'}</div><div class="row"><button class="btn" data-close>Close</button></div>`);
     this.bind(m, '[data-r]', (d) => { const err = g.craft(d.r, station === 'campfire' ? 'kitchen' : station); if (err) this.toast(err); else this.toast('Made ' + ITEMS[RECIPES.find((x) => x.id === d.r).out].name + '.'); this.openCraft(station); });
     if (station === 'forge' || station === 'anvil') {

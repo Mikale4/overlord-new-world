@@ -117,13 +117,38 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 **Character**
 - Creation in six steps: identity, race, class, point-buy attributes, appearance, origin.
-- 15 races (Human, Elf, Dark Elf, Dwarf, Goblin, Orc, Lizardman, Vampire, Skeleton, Zombie, Demon, Angel, Insectoid,
-  Doppelganger, Automaton) with their own stats, resistances, immunities, weaknesses (e.g. undead and sunlight,
-  holy damage, poison immunity) and how society treats them. Race traits are all real rules: elves get +10 evasion
-  in battles fought in the forest, goblins are harder to notice and hit 15% harder from behind or from hiding, and
-  lizardmen swim 60% faster.
+- **Appearance** is designed on a live 3D figure you can turn, in five groups. Every choice is drawn, and a test
+  builds a figure with and without each one and checks that it changes.
+  - Body: skin (bone, plating, scales, hide or gel for the races that have them), five heights and four builds.
+  - Hair: 14 colours and 13 styles; for men, six kinds of facial hair.
+  - Face: 10 eye colours, an odd second eye, freckles, a scar over an eye or on the cheek, face paint, spectacles and
+    earrings.
+  - Race: a demon's horns and tail, an angel's wings and halo, a werewolf's tail, a dragonoid's scales, a dullahan's
+    collar and a minotaur's horns.
+  - Clothes: 15 colours for the shirt or dress and 8 for trousers or legwear.
+  A race without hair or a face (skeletons, insectoids, automatons, minotaurs and the like) gets only the rows that
+  fit it. Picking a race rolls a random look that can use every option.
+- 23 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Lizardman, Werewolf, Dragonoid,
+  Vampire, Skeleton, Zombie, Dullahan, Demon, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
+  has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
+  and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
+  goblins are harder to notice and hit 15% harder from behind or from hiding, and lizardmen swim 60% faster.
+- The eight races added from the books and the battle maids:
+  - **Half-Elf:** +1 attribute point at creation, +5% experience, +4 accuracy, mind effects 10% weaker.
+  - **Werewolf** (like Lupusregina Beta): +1 move in battle, +5 accuracy, regenerates 2% of max HP each turn.
+  - **Dragonoid** (like Sebas Tian): +2 defence, +10% max HP, fire damage −25%.
+  - **Slime** (like Solution Epsilon): piercing halved, slashing −25%, immune to acid, poison, bleeding and
+    blindness, but cold hurts 50% more.
+  - **Dullahan** (like Yuri Alpha): undead, +4 accuracy.
+  - **Brain Eater** (like Neuronist Painkill): mind effects halved, blunt damage +25%.
+  - **Ogre:** +15% max HP and +1 defence, but mind effects 25% stronger.
+  - **Minotaur** (from the Great Minotaur Nation): critical hits +15% damage, +10% max HP, darkvision.
+
+  Every one of them has its own racial class line (two levels of the race, then two job-gated branches), its own
+  feature for each class family, its own model, and townsfolk who react to it. Ogres can call their kin near the
+  mountains like goblins and orcs; half-elves can be trained as apprentices.
 - **The same class plays differently for every race.** Classes fall into seven families (warriors, rangers, rogues,
-  priests, arcane casters, druids, monks), and each of the 15 races has its own feature for each family: 105 racial
+  priests, arcane casters, druids, monks), and each of the 23 races has its own feature for each family: 161 racial
   class features, all different within a family. You pick one up with your first level in that family. They are real
   numbers and battle traits on the character sheet, for example:
   - a Dwarf warrior holds the line (Guard Stance), but a Dwarf mage's armour spoils fewer spells;
@@ -144,10 +169,42 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   living demon. Player demons, angels and automatons count as demons, angels and constructs, so holy ground,
   smites and negative energy treat them as they treat monsters of that kind. The battle AI knows which side of the
   grave each of its allies is on.
-- Overlord-style levels: a total level split between **racial** classes (51, e.g. Skeleton → Skeleton Mage → Elder Lich
-  → Overlord) and **job** classes (23: 8 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
+- Overlord-style levels: a total level split between **racial** classes (79, e.g. Skeleton → Skeleton Mage → Elder Lich
+  → Overlord) and **job** classes (26: 11 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
   normal: every level up you choose which class gets the level.
+- **Samurai, Gunner and Alchemist** are base classes from the books, open at creation and at every level up:
+  - *Samurai* (heavy armour, martial weapons). **Drawn Blade:** you start a battle with the blade sheathed, and
+    sheathe it again after any turn without a melee blow. The next blow from the sheath does +25% damage with +20%
+    critical chance; the battle shows the sheathed blade on the unit and in the attack preview. **Bushido:** +2 magic
+    defence, +2 Fortitude, immune to fear. Skills:
+    - Iaijutsu, a sure, critical-prone draw cut;
+    - Kesa-giri, a diagonal cut that bleeds;
+    - Mind's Eye (+20 evasion and a guard);
+    - Swallow Cut (two cuts);
+    - Issen, a charge of up to 4 cells, only before moving.
+    Starts with an iron katana and a chain shirt.
+  - *Gunner* (light armour, guns), like CZ2128 Delta. A musket (range 6, two hands) or a pistol (range 4, one hand)
+    ignores 40% or 30% of the target's armour, can't be deflected, and crits for double. **Firearms Training:** +6
+    accuracy and +5% critical chance with a gun. **Steady Aim:** a shot before moving gets +10 accuracy and +10%
+    critical chance. Snipe and Deadeye only work before you move. Piercing Round hits everyone on a line of 6 cells,
+    allies included. Then Crippling Shot (slows) and Quick Draw (two shots). Guns are sold only at the fence (The
+    Den).
+  - *Alchemist* (light armour, simple weapons, half a caster level per level), like Lizzie and Nfirea Bareare.
+    Flasks and draughts are thrown on an arc and work from Intelligence:
+    - Acid Flask (lowers defence);
+    - Healing Draught (Embalming Draught for the undead);
+    - Fire Flask (burns an area);
+    - Noxious Flask (poisons and blinds);
+    - Quicksilver Tonic (haste);
+    - Alkahest (an acid burst).
+    **Field Alchemy:** your thrown flasks do +25% and your healing potions heal +50%. **Alchemical Lore:** +10% spell
+    power, and poison and acid do 25% less. Each Alchemist level counts as 3 levels of the Alchemy skill at an
+    alchemy bench. The craft card shows how much comes from the class. The apothecary trains Alchemist recruits.
+  The battle AI plays all three by the same rules. Its damage estimates include the drawn blade, Steady Aim, a gun's
+  armour piercing and Field Alchemy, and it never plans Snipe, Deadeye or Issen after moving. In battle a gun fires
+  with a muzzle flash, a puff of smoke and a lead ball, and sounds like black powder. Flasks fly on an arc and burst
+  where they land.
 - **The Codex of Unmaking** (200 gold at the Magicians' Guild; sometimes in a crypt hoard) unwrites every racial and
   job level of whoever it is read to: you, anyone in your party, or a follower or guild member where they live (your
   home or guild base). They keep their character level: every level waits to be chosen again, one at a time, on the
@@ -158,26 +215,28 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Racial classes change with your jobs**, in two ways:
   - *Your calling.* Your calling is the kind of job you have the most levels in. Racial levels don't count, and ties
     go to the job you took first. The callings are Steel (warriors and monks), Shadow (rogues and rangers), Arcane,
-    Faith (priests) and Wild (druids). Each of the 20 abilities racial classes teach for themselves (Blood Drain,
-    Bone Carapace, Hellflame, Radiance, Overclock and the rest) has its own form for two to five callings, 81 forms
-    in all. A calling without a form keeps the original. A Vampire's Blood
+    Faith (priests) and Wild (druids). Each of the 34 abilities racial classes teach for themselves (Blood Drain,
+    Bone Carapace, Hellflame, Radiance, Overclock, a werewolf's Savage Bite and the rest) has its own form for two to
+    five callings, 124 forms in all. A calling without a form keeps the original. A Vampire's Blood
     Drain is Rend and Drink for a fighter, Jugular Bite for a thief, Blood Bolt for a mage, Blood Rite for a cleric
     (the blood Empowers your prayers) and Bat Swarm for a druid. The form follows your build: put more levels into
     another kind of job and your racial abilities change shape, and the level-up message says so. The character
     sheet shows your calling and what it is made of, and every racial skill's window lists all five forms.
-  - *Branches.* Every racial line splits by job, the way Skeleton Warrior and Skeleton Mage always did. There are 23
-    new branch classes, each needing levels in a kind of job (any mix counts), for example:
+  - *Branches.* Every racial line splits by job, the way Skeleton Warrior and Skeleton Mage always did. There are 37
+    branch classes, each needing levels in a kind of job (any mix counts), for example:
     - Vampire → Blood Knight (3 warrior-job levels), Blood Magus or Night Stalker;
     - Goblin → Goblin Cutthroat or Goblin Hexer;
     - Zombie → Grave Brute or Plague Priest;
     - Angel → Dominion or Virtue;
-    - Automaton → Gunner Frame or Spellforge Frame.
+    - Automaton → Gunner Frame or Spellforge Frame;
+    - Werewolf → Moon Hunter or Moon Priest, and Minotaur → Minotaur Axelord or Maze Warden.
     Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
     screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
     teaches Brimstone Rain.
-- 346 abilities: 136 skills, passives and spells; 105 racial class features; 81 calling forms of racial abilities;
-  and 24 racial branch skills. Spells of tiers 1–7 and 10 are gated by caster level. Every base class starts with a
-  passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond, Unarmoured Discipline). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
+- 499 abilities: 161 racial class features; 124 calling forms of racial abilities; and 214 other skills, passives and
+  spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
+  base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
+  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
   now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;
@@ -201,11 +260,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Cleave, Charge and the other strikes need a melee weapon.
   - Backstab and Poison Blade need a blade or point.
   - Shield Bash needs a shield, and bow skills need a bow.
+  - Iaijutsu, Swallow Cut and Issen need a katana or another sword, and a Gunner's shots need a musket or a pistol.
 - A class teaches each spell at the level where a character who has just met that class's prerequisites can cast
   it. The one exception is the Priest's Raise Dead (5th tier, divine caster level 20). The sheet lists such spells
   as waiting, with the caster level they need, and a level-up names every spell it makes castable.
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
-  without penalty (others are allowed but cost accuracy, evasion and spellcasting). 210 items, materials from iron to
+  without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
 - Item windows list every stat an item has: for weapons that includes critical chance and damage, accuracy, range,
   hands, training and which attribute drives damage. Beside each stat is the item worn in that slot, with ▲ where the new
@@ -354,7 +414,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   are not only fighters: guards, labourers, farmers, hunters, smiths, alchemists, cooks, healers, researchers,
   merchants, couriers, scouts, spies, mounts and familiars each do a real job that shows up in your stores, coin or news.
 - **Designing them:** when you commission someone (Followers → Commission…), you choose their looks the way you chose
-  your own at the start (skin, hair colour, hair style, clothes, beard) on a live 3D figure you can turn. Golems, beasts,
+  your own at the start (every appearance row above, with a Randomise button) on a live 3D figure you can turn. Golems, beasts,
   the risen dead and the like keep their kind's own body. You also give them up to two **personality** traits, and a
   *setting* in your own words (shown on their sheet and when you talk to them; it changes nothing by itself). Each trait
   does something: *In love with you* (never leaves; a guild member's affection and trust stay at 90 and 80 or more,
@@ -803,13 +863,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - People are built the way Trap Trick's are (its townsfolk builder, `js/render/people.js` and `vox.js`, ported from
   Mikale4/trap-trick): 2.4 cm voxels with ambient occlusion, painted eyes with lashes and catch-lights, sculpted hair,
   clothes with seams, folds, trims, belts and pouches. `js/render/folk.js` extends it to every race and class here:
-  pointed ears, tusks, lizard snouts and tails, horns, feathered wings and halos, skeletons, insect and construct heads;
+  pointed ears, tusks, lizard snouts and tails, horns, feathered wings and halos, skeletons, insect and construct heads,
+  a werewolf's ears and brush, a dragonoid's scales, a slime's dripping gel, a dullahan's high collar, a brain eater's
+  feelers, an ogre's brow and a minotaur's bull head;
   mail, plate (pauldrons, couters, greaves, tassets), leather, furs, robes and a maid's uniform; closed helms, hoods,
   cowls, masks and crowns; capes; and weapons and shields at the same scale. They walk with knees and elbows. Weapons
   are held the way they are used: staffs and bows stay upright in the fist, spears and halberds stand upright at rest
   and are levelled at the foe in a fight, and greatswords and greataxes ride on the shoulder when walking. In a fight
   both hands go on a two-hander's grip or a pole's shaft, and a shield hand stays on its shield. Monks' fist weapons
-  show as knuckle wraps.
+  show as knuckle wraps. A katana has a silk-bound hilt, a round guard and a curved blade, and takes both hands
+  without a shield. A musket (walnut stock, brass bands, lock and ramrod) is carried muzzle-up and shouldered to
+  fire. A pistol is aimed at arm's length. Brain Unglaus carries a katana.
 - Ainz is drawn from his official design: black hood with a gold rim, cracked skull with red pin-point eyes, gold
   gorget, robe open over his ribs and the red orb, violet stoles, white shoulder armour with horns, bell sleeves,
   ringed bone fingers and the Staff of Ainz Ooal Gown. Masked, he wears the Mask of Envy and gauntlets.
@@ -867,6 +931,15 @@ These are honestly missing or only partial. None of them has a button pretending
   people walking about; only your guild's members live there in person. Raids are lines in the journal, not fights
   on your land. A spouse still lives only in a house in town.
 - **No children after marriage.**
+- **Not every race and class in the books is playable.** These are not in the game yet: trolls, beastmen, bafolk,
+  birdmen, naga, frost giants, quagoa and zern. Most need a body the figure builder can't make yet (wings for arms, a
+  snake's tail, a giant's size). Bard and Shaman are left out because the sources used could not confirm them as base
+  classes.
+- **Some of what was added is this game's own invention, not canon:**
+  - the new races' exact traits and their racial class lines;
+  - the Samurai's sheath rules and skill names;
+  - where guns come from (a YGGDRASIL design copied by a few southern and dwarven smiths);
+  - the Alchemist's flasks and its counting as Alchemy skill.
 - **A tailor changes clothes, not bodies.** Your own hair, skin and face are set when you create your character and
   never change after that; only the people you make can be rewritten (Your people). Colours belong to the person, not
   the garment, so two robes in your pack are not two different colours. A townsperson you give clothes to has no
@@ -901,7 +974,8 @@ js/sim/                  time and weather, the canon timeline director, NPC sche
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js)
-js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js)
+js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
+                         the appearance designer's options (looks.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
 tests/                   headless tests (node --test)
 ```

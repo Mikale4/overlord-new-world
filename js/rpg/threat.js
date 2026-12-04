@@ -48,7 +48,7 @@ function evOf(b, u, t, id) {
     const physical = ab.kind === 'melee' || ab.kind === 'ranged';
     const shot = ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
     if (physical && t.shield && t.traits?.has('block')) ev *= 1 - 0.25 * (2 / 3); // a shield takes a quarter of blows from the front
-    if (shot && t.traits?.has('deflect')) ev *= 0.7;
+    if (shot && !u.s.gun && t.traits?.has('deflect')) ev *= 0.7;
     if (physical && !u.s.ranged && u.traits?.has('combo')) ev *= 1.2; // blows that build on each other
     // poison, burning and bleeding keep hurting after the blow (ticks at the start of each of the victim's turns)
     for (const [sid, ch, turns, val] of ab.status || []) {

@@ -183,6 +183,16 @@ export class VFX {
       for (const m of g.userData.mats) m.dispose(); g.traverse((c) => c.geometry?.dispose());
     });
   }
+  // A gunshot: a flash and a gout of white smoke at the muzzle, then a lead ball too fast to follow, with a faint streak.
+  bullet(from, to, o = {}) {
+    const dir = to.clone().sub(from).normalize();
+    this.glow(from, o.pistol ? 0.8 : 1.1, 0xffd080, 0.09, { size1: 0.3 });
+    this.burst(from, 6, { col: [0xffe0a0, 0xffa040], speed: 4, g: 0, drag: 6, life: 0.12, size: 0.06, dir });
+    this.burst(from, o.pistol ? 7 : 12, { col: [0xe8e8e8, 0xc8c8c8, 0xf4f4f4], glow: false, speed: 1.4, up: 0.3, g: -0.3, drag: 2.4, life: 1.1, size: 0.17, size1: 0.03, dir });
+    this.beam(from, to, 0xfff0c0, 0.025, 0.07);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: 0x3a3a3a }));
+    return this.fly(ball, from, to, Math.min(140, 40 + from.distanceTo(to) * 9), { arc: 0, orient: false }).then(() => { ball.geometry.dispose(); ball.material.dispose(); });
+  }
   // A glowing orb with a particle trail (magic missiles, fire bolts, acid).
   orb(from, to, col, o = {}) {
     const mat = new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });

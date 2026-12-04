@@ -33,16 +33,18 @@ export function countNames(list) {
 const RACE_TAG = { demon: 'demon', angel: 'angel', automaton: 'construct' };
 export function unitFromChar(c, side, o = {}) {
   const d = derived(c, o.ctx || {});
-  return {
+  const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
     controlled: o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
     traits: new Set([...charTraits(c.classes), ...d.traits]), style: charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
+  if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
+  return u;
 }
 
 export function unitFromMonster(id, side, o = {}) {
@@ -418,7 +420,7 @@ export class Battle {
   }
 
   startTurn(u) {
-    u.reacted = false; u.extraMove = 0;
+    u.reacted = false; u.extraMove = 0; u.drew = false;
     u.statuses = u.statuses.filter((s) => s.id !== 'offguard'); // they have their wits about them now
     if (u.fury) u.fury = Math.max(0, u.fury - 12);
     this.tickGround();
@@ -450,6 +452,11 @@ export class Battle {
   }
   endTurn(u, forced = false) {
     if (!forced && !u.acted && !u.moved) u.statuses.push({ id: 'defend', turns: 1 });
+    // Drawn Blade: a samurai who made no melee blow this turn puts the blade back in its sheath
+    if (u.traits.has('iaido') && u.alive && !u.drew && !this.has(u, 'sheathed')) {
+      u.statuses.push({ id: 'sheathed', turns: 99 });
+      this.emit({ type: 'status', uid: u.uid, status: 'sheathed', text: `${u.name} sheathes their blade.` });
+    }
     if (!forced && !u.acted && u.traits.has('guardstance') && u.alive) {
       u.statuses.push({ id: 'guard', turns: 1 });
       this.emit({ type: 'status', uid: u.uid, status: 'guard', text: `${u.name} raises their guard.` });
@@ -620,7 +627,7 @@ export class Battle {
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} turns`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
     if (ab.requires?.shield && !u.shield) return 'Needs a shield';
-    if (ab.charge && u.moved) return 'Already moved';
+    if ((ab.charge || ab.still) && u.moved) return 'Already moved';
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
     const need = u.kind === 'char' && this.gearNeeds(u, ab.requires);
     if (need) return need;
@@ -866,11 +873,12 @@ export class Battle {
   strikeRoll(u, t, ab, id, o) {
     const physical = o.physical ?? (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat));
     const r = this.attackRoll(u, t, ab, !!o.sneak);
+    if (physical && !isWeaponShot(u, ab, id) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
     if (!r.hit) {
       this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name} misses ${t.name}.` });
       return null;
     }
-    if (physical && isWeaponShot(u, ab, id) && t.traits.has('deflect') && !this.disabled(t) && this.rng.chance(0.3)) {
+    if (physical && isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect') && !this.disabled(t) && this.rng.chance(0.3)) {
       this.emit({ type: 'deflect', uid: t.uid, src: u.uid, text: `${t.name} knocks the missile aside! (Deflect)` });
       return null;
     }
@@ -898,7 +906,12 @@ export class Battle {
   // Everything about an attack except the dice: hit chance, damage range, multipliers, crit chance, flank.
   attackCalc(u, t, ab, sneak) {
     const physical = ab.kind === 'melee' || ab.kind === 'ranged';
-    let acc = u.s.acc + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0);
+    const shot = physical && isWeaponShot(u, ab);
+    // Steady Aim (gunners): a weapon shot before moving this turn is steadier and finds the weak spot more often
+    const steady = shot && u.traits.has('steadyaim') && !u.moved;
+    // Drawn Blade (samurai): the first melee blow from the sheath
+    const drawn = physical && !shot && u.traits.has('iaido') && this.has(u, 'sheathed');
+    let acc = u.s.acc + (steady ? 10 : 0) + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0);
     const offguard = this.has(t, 'offguard');
     const eva = t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0);
     // flanking
@@ -918,7 +931,7 @@ export class Battle {
     } else {
       const [a, b] = u.s.dmg;
       const add = ab.addMatk ? ab.addMatk * u.s.matk : 0;
-      let def = t.s.def * (1 - (ab.ignoreDef || 0));
+      let def = t.s.def * (1 - Math.min(1, (ab.ignoreDef || 0) + (shot && u.s.pierce ? u.s.pierce : 0))); // a gun's ball goes through part of the armour
       const du = this.stat(t, 'def_up'), dd = this.stat(t, 'def_down');
       if (du) def *= 1 + du.value; if (dd) def *= 1 - dd.value;
       if (this.has(t, 'defend')) def *= 1.5;
@@ -950,9 +963,10 @@ export class Battle {
     const focus = !physical && ab.stat === 'matk' && u.traits.has('focus') && !u.moved;
     if (focus) mult += 0.2;
     if (this.has(t, 'frozen') && dtype === 'blunt') mult += 0.3;
+    if (drawn) mult += 0.25;
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
-    const critChance = physical || ab.critBonus ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) : 0;
-    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus };
+    const critChance = physical || ab.critBonus ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) : 0;
+    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, pierce: shot && u.s.pierce ? u.s.pierce : 0 };
   }
   attackRoll(u, t, ab, sneak) {
     const c = this.attackCalc(u, t, ab, sneak);
@@ -995,10 +1009,13 @@ export class Battle {
       if (c.highground) notes.push('High ground +15%');
       else if (c.dh >= 2 && c.physical) notes.push('Higher ground');
       if (c.combo) notes.push(`Combo ×${c.combo} +${c.combo * 12}%`);
+      if (c.drawn) notes.push('Drawn blade +25%, +20% crit');
+      if (c.steady) notes.push('Steady aim +10 acc, +10% crit');
+      if (c.pierce) notes.push(`Bullet: ${Math.round(c.pierce * 100)}% of armour ignored`);
       if (u.fury >= 5) notes.push(`Fury +${Math.round(u.fury * 0.4)}%`);
       if (c.focus) notes.push('Focused +20%');
       if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${this.has(t, 'guard') || this.has(t, 'defend') ? 40 : 25}%)`); }
-      if (t.traits.has('deflect') && isWeaponShot(u, ab, id)) notes.push('May deflect (30%)');
+      if (t.traits.has('deflect') && isWeaponShot(u, ab, id) && !u.s.gun) notes.push('May deflect (30%)');
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
       if (t.s.nullify && u.lvl < t.s.nullify && c.physical) { k = 0; notes.push('Too weak to pierce its defences'); }
       if (ab.tier && t.s.spellImmune >= ab.tier) { k = 0; notes.push('Immune to this tier'); }
@@ -1270,7 +1287,7 @@ export class Battle {
         const v = this.unitAt(x, z);
         if (v && this.hostile(u, v)) {
           if (!flaskHurts(U, v)) { this.emit({ type: 'immune', uid: v.uid, text: `The ${it.name.toLowerCase()} splashes harmlessly over ${v.name}.` }); continue; }
-          this.damage(v, Math.round(flaskDamage(U, v) * this.rng.range(0.9, 1.1)), U.dtype, u, {});
+          this.damage(v, Math.round(flaskDamage(U, v) * (u.traits.has('brew') ? 1.25 : 1) * this.rng.range(0.9, 1.1)), U.dtype, u, {});
           if (U.status && v.alive) this.applyStatus(u, v, ...U.status);
         }
       }
@@ -1282,7 +1299,7 @@ export class Battle {
     u.acted = true;
     this.emit({ type: 'act', uid: u.uid, ability: 'item', item: itemId, tx, tz, tuid: t.uid, anim: 'cast', text: `${u.name} uses ${it.name}${t !== u ? ' on ' + t.name : ''}.` });
     const undead = t.tags.includes('undead');
-    let amt = (U.heal || 0) + (U.healPct ? Math.round(t.maxHp * U.healPct) : 0);
+    let amt = Math.round(((U.heal || 0) + (U.healPct ? t.maxHp * U.healPct : 0)) * (u.traits.has('brew') ? 1.5 : 1)); // Field Alchemy: an alchemist gets more out of every potion
     if (amt) {
       if (U.negative ? !undead : undead) { this.damage(t, Math.round(amt * 0.6), U.negative ? 'negative' : 'holy', null, {}); this.emit({ type: 'text', text: undead ? `The potion's positive energy burns ${t.name}!` : `The salve sickens ${t.name}.` }); }
       else this.heal(t, amt, u);

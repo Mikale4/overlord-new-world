@@ -71,7 +71,7 @@ export const RACE_LOOK = {
   dwarf: { skins: [0xd8a07a, 0xc08868], hairs: [0x8a3a1a, 0x5a3a1a, 0x2a1a10, 0xa0a0a0], beard: true, short: true },
   goblin: { skins: [0x6a8a3a, 0x7a9a4a, 0x5a7a30], hairs: [0x1a1a10], ears: 'goblin', scale: 0.7 },
   orc: { skins: [0x6f8250, 0x7a8a5a, 0x5e7046], hairs: [0x1a1a10, 0x2a2a1a], tusks: true, bulky: true, scale: 1.1 },
-  lizardman: { skins: [0x4a7a4a, 0x3a6a5a, 0x5a7a3a], hairs: [0x2a4a2a], snout: true, tail: true, scale: 1.06, noHair: true },
+  lizardman: { skins: [0x4a7a4a, 0x3a6a5a, 0x5a7a3a], hairs: [0x2a4a2a], snout: true, tail: true, scale: 1.06, noHair: true, eyes: 0xe8c020 },
   vampire: { skins: [0xece4e0], hairs: [0xe8d8b0, 0x1a1a1a, 0x8a1a2a], eyes: 0xd0102a },
   skeleton: { skins: [0xdcd4c0], bones: true, noHair: true, eyes: 0xff4030 },
   zombie: { skins: [0x7a8a6a, 0x8a8a70], hairs: [0x3a3020], zombie: true, eyes: 0xc8c860 },
@@ -82,6 +82,19 @@ export const RACE_LOOK = {
   automaton: { skins: [0x9aa0a8, 0xb89a6a], noHair: true, construct: true, eyes: 0x40e0ff },
   // a brain eater (Neuronist Painkill, the Fifth Floor's torturer): a swollen soft head, a beard of feelers
   brain_eater: { skins: [0xb89ab8, 0xa888b0], noHair: true, tentacles: true, bulky: true, eyes: 0xf4f0e8, scale: 1.12 },
+  // the races added later
+  half_elf: { skins: [0xecc8a4, 0xdcae88, 0xc89a74], hairs: [0x5a3a1a, 0xc8a050, 0x2a1a10, 0xe8d8a0], ears: 'half', h: 1 },
+  // a werewolf in a person's shape (Lupusregina Beta): wolf ears and a brush of a tail in the hair's colour, amber eyes
+  werewolf: { skins: [0xe0b090, 0xc89470, 0xf0c8a8], hairs: [0x6a6a70, 0x3a3030, 0xc8b8a0, 0x8a5a3a, 0xe8e4dc, 0xc8442a], wolf: true, eyes: 0xe8a020 },
+  // a dragon in a man's body (Sebas Tian): a few scales at the cheekbones, the neck and the backs of the hands, dragon's eyes
+  dragonoid: { skins: [0xe8c0a0, 0xd8a888, 0xb88a68], hairs: [0xe8e6ea, 0x9c9ca6, 0x1a1a1a, 0x5a3a1a], scaled: 0x3a6a5a, eyes: 0xe8b020 },
+  // a slime holding a person's shape (Solution Epsilon): a glossy gel body that drips
+  slime: { skins: [0x8ac850, 0x60b8c8, 0xe8c850, 0xc878a8], hairs: [0xa8e070, 0x80d0e0, 0xf0d870, 0xe098c0, 0xe8d8a0], slime: true, eyes: 0x2a6ab0 },
+  // a dullahan (Yuri Alpha): pale, with a high collar holding the head on
+  dullahan: { skins: [0xece6e4, 0xe0d0c8, 0xc8bcb8], hairs: [0x1a1a1a, 0x2a1a10, 0xe8e6ea, 0x5a3a1a], collar: 0x1a1a1e, eyes: 0x8ab0d0 },
+  ogre: { skins: [0xb8946a, 0x9a8a6a, 0x8a7a5a, 0xa87a5a], hairs: [0x1a1a10, 0x3a2a1a, 0x5a4a3a], tusks: true, brow: true, bulky: true, scale: 1.24, eyes: 0xc8a020 },
+  // a minotaur: a bull's head and horns on a huge furred body, and a cow's tail
+  minotaur: { skins: [0x5a3a2a, 0x2a2220, 0x8a6a4a, 0xd8d0c0], noHair: true, bull: true, ownHead: true, bulky: true, scale: 1.2, eyes: 0x3a1a10, horn: 0xe8e0c8 },
 };
 
 // Clothing and armour palettes by armour kind.
@@ -109,8 +122,11 @@ export function randomLook(seed, race = 'human', o = {}) {
     ...(o.noHorns ? { noHorns: true } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}),
     // the Floor Guardians are built from their own designs (guardians.js)
     ...(o.canon ? { canon: o.canon } : {}),
+    // what a look was given at creation (ui.lookRows): eyes, face, height and build, and a race's own features
+    ...Object.fromEntries(LOOK_EXTRAS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
   };
 }
+export const LOOK_EXTRAS = ['eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature'];
 
 // ---------------------------------------------------------------------------------------------
 function legGrid(sp, L, len) {
@@ -236,6 +252,9 @@ function weaponGrid(type, metal) {
     case 'halberd': g.box(0, 0, -8, 0, 0, 16, wood).box(0, -4, 12, 0, -1, 15, m).box(0, 1, 13, 0, 2, 13, m).set(0, 0, 17, m).set(0, 0, 18, m).set(0, 0, 19, m); break;
     case 'staff': g.box(0, -6, 0, 0, 18, 0, wood).box(-1, 19, -1, 1, 21, 1, metal === 'dark' ? 0x7a3aaa : 0x5ab0e0); break;
     case 'wand': g.box(0, 0, -1, 0, 0, 7, 0x2a2a2a).set(0, 0, 8, 0xd0b040); break;
+    case 'katana': g.box(0, 0, -4, 0, 0, 0, 0x16161c).box(-1, -1, 1, 1, 1, 1, 0x2a2a2e).box(0, 0, 2, 0, 0, 9, m).box(0, 1, 9, 0, 1, 13, m).set(0, 1, 14, m).box(0, -1, 3, 0, -1, 8, shade(m, 1.15)); break;
+    case 'gun': g.box(0, -2, -6, 0, 0, -1, wood).box(0, 0, 0, 0, 0, 12, wood).box(0, 1, -1, 0, 1, 17, 0x3a3a40).set(0, 2, 0, 0x2a2a2a); break;
+    case 'pistol': g.box(0, -2, -1, 0, 0, 0, wood).box(0, 1, -1, 0, 1, 6, 0x3a3a40).set(0, 2, 0, 0x2a2a2a); break;
     case 'bow': for (let y = -9; y <= 9; y++) g.set(0, y, 2 - Math.round(Math.abs(y) * Math.abs(y) / 30), wood); g.box(0, -8, -1, 0, 8, -1, 0xd8d0c0); break;
     case 'holy': g.box(0, 0, -2, 0, 0, 8, 0xc0a040).box(-1, -1, 9, 1, 1, 11, 0xe8e0c0); break;
     case 'fist': g.box(-1, -1, 0, 1, 1, 1, 0xd8d0c0); break;
@@ -249,7 +268,7 @@ let DETAILED = true, folkFailed = false;
 export function setDetailedPeople(on) { DETAILED = on !== false; }
 export function detailedPeople() { return DETAILED; }
 // how a weapon is carried when not fighting (a turn of the fist about x): blades lowered, a spear upright
-const REST_TILT = { sword: 1.0, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, halberd: -1.45, banner: -1.45 };
+const REST_TILT = { sword: 1.0, katana: 1.0, pistol: 1.1, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, halberd: -1.45, banner: -1.45 };
 // how far a long tail swings (Cocytus's trails along the floor and barely stirs)
 const TAIL_SWAY = { cocytus: 0.05, demiurge: 0.16, demiurge_demon: 0.18 };
 function folkHumanoid(sp) {
@@ -538,6 +557,8 @@ export function animate(model, dt, state, speed = 1) {
     const br = Math.sin(t * 2.4);
     dip = 0.035 + br * 0.008; tx = 0.1; ty = Math.sin(t * 0.9) * 0.06;
     if (wpn === 'bow') { al = -0.35; ar = -0.25; }
+    else if (wpn === 'gun') { ar = -0.95 + br * 0.02; al = -1.1; } // the musket up at the shoulder, both hands on it
+    else if (wpn === 'pistol') { ar = -1.25 + br * 0.03; al = -0.3; alz = 0.15; } // arm out, the pistol levelled at the foe
     else if ((wpn === 'spear' || wpn === 'halberd') && !u.shield) { ar = -0.3 + br * 0.03; al = -0.7; }   // the butt at the hip, the point at the foe
     else if (wpn === 'staff' || wpn === 'wand') { ar = -0.75 + br * 0.03; al = -0.3; arz = -0.15; }
     else if (fists) { al = -1.2 + br * 0.04; ar = -1.35 - br * 0.04; alz = -0.35; arz = 0.35; }
@@ -554,7 +575,7 @@ export function animate(model, dt, state, speed = 1) {
       for (let k = 1; k < keys.length; k++) if (p <= keys[k][0]) { const [p0, v0] = keys[k - 1], [p1, v1] = keys[k]; const f = (p - p0) / (p1 - p0 || 1); return v0 + (v1 - v0) * f * f * (3 - 2 * f); }
       return keys[keys.length - 1][1];
     };
-    const two = wpn === 'twin' || wpn === 'greataxe' || wpn === 'greatsword' || wpn === 'flamberge';
+    const two = wpn === 'twin' || wpn === 'greataxe' || wpn === 'greatsword' || wpn === 'flamberge' || (wpn === 'katana' && !u.shield);
     switch (act.type) {
       case 'attack': case 'slash':
         ar = kf([[0, -0.55], [0.38, -2.6], [0.55, -0.35], [1, -0.55]]); arz = kf([[0, -0.06], [0.38, -0.85], [0.55, 0.6], [1, -0.06]]);
@@ -579,7 +600,11 @@ export function animate(model, dt, state, speed = 1) {
         ar = kf([[0, -0.25], [0.2, -1.55], [0.7, -1.45], [0.76, -1.2], [1, -0.25]]); arz = kf([[0, -0.06], [0.2, 0.3], [0.7, -0.3], [0.76, -0.7], [1, -0.06]]);
         ty = kf([[0, 0], [0.2, 0.5], [0.8, 0.5], [1, 0]]);
         break;
-      case 'shoot': al = -1.55; ar = -1.4 + Math.sin(p * Math.PI) * 0.3; break;
+      case 'shoot':
+        if (wpn === 'gun') { ar = kf([[0, -1.0], [0.3, -1.12], [0.38, -0.85], [1, -1.0]]); al = -1.15; tx = kf([[0, 0.1], [0.34, 0.12], [0.42, -0.14], [1, 0.1]]); }
+        else if (wpn === 'pistol') { ar = kf([[0, -1.3], [0.32, -1.42], [0.4, -1.95], [1, -1.3]]); al = -0.3; tx = kf([[0, 0.1], [0.4, -0.05], [1, 0.1]]); }
+        else { al = -1.55; ar = -1.4 + Math.sin(p * Math.PI) * 0.3; }
+        break;
       case 'cast': case 'channel':
         al = ar = kf([[0, -0.6], [0.3, -1.45], [0.7, -1.5], [1, -0.6]]); alz = kf([[0, 0.06], [0.3, -0.32], [1, 0.06]]); arz = -alz;
         tx = kf([[0, 0.1], [0.3, 0.18], [1, 0.1]]);
@@ -615,7 +640,7 @@ export function animate(model, dt, state, speed = 1) {
   const carry = calm && TWO && !!R.shinL;
   if (carry) { ar = -0.32; arz = -0.24; if (wpn === 'twin') { al = ar; alz = -arz; } }
   // two hands on one weapon: the right arm brings it round to the middle, where the left can take it too
-  const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && !calm && !lying && !ONE_HAND_ACTS.has(act?.type) && (wpn !== 'spear' || !act || act.type === 'thrust');
+  const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && !calm && !lying && (!ONE_HAND_ACTS.has(act?.type) || (wpn === 'gun' && act.type === 'shoot')) && (wpn !== 'spear' || !act || act.type === 'thrust');
   if (twoGrip && (wpn === 'spear' || wpn === 'halberd')) arz -= 0.25;
   if (state === 'doze') { al = ar = -0.35; alz = 0.18; arz = -0.18; tx = 0.2; headX = 0.55 + Math.sin(t * 0.7) * 0.04; } // chin on chest, hands in the lap
   let el = 0, er = 0;
@@ -637,17 +662,17 @@ export function animate(model, dt, state, speed = 1) {
       el = er = state === 'run' ? -1.1 : -0.3;
     } else if (state === 'ready') {
       kl = 0.32; kr = 0.4;
-      if (fists) { el = -1.2; er = -1.3; } else if ((wpn === 'spear' || wpn === 'halberd') && !u.shield) { el = -0.6; er = -1.1; } else if (wpn === 'bow') { el = -0.1; er = -0.6; } else if (wpn === 'staff' || wpn === 'wand') { el = -0.6; er = -0.35; } else { el = u.shield ? -1.0 : -0.6; er = -0.45; }
+      if (fists) { el = -1.2; er = -1.3; } else if (wpn === 'gun') { el = -0.5; er = -0.9; } else if (wpn === 'pistol') { el = -0.4; er = -0.15; } else if ((wpn === 'spear' || wpn === 'halberd') && !u.shield) { el = -0.6; er = -1.1; } else if (wpn === 'bow') { el = -0.1; er = -0.6; } else if (wpn === 'staff' || wpn === 'wand') { el = -0.6; er = -0.35; } else { el = u.shield ? -1.0 : -0.6; er = -0.45; }
     } else if (state === 'idle') { el = er = -0.12 - Math.sin(t * 1.3) * 0.03; }
     if (act) {
       const p = act.t / act.dur, bend = (keys) => { for (let k = 1; k < keys.length; k++) if (p <= keys[k][0]) { const [p0, v0] = keys[k - 1], [p1, v1] = keys[k], q = (p - p0) / (p1 - p0 || 1); return v0 + (v1 - v0) * q * q * (3 - 2 * q); } return keys[keys.length - 1][1]; };
       switch (act.type) {
-        case 'attack': case 'slash': er = bend([[0, -0.45], [0.38, -1.2], [0.55, -0.1], [1, -0.45]]); if (wpn === 'twin' || wpn === 'greatsword' || wpn === 'flamberge' || wpn === 'greataxe') el = er; kl = 0.3; kr = bend([[0, 0.4], [0.55, 0.7], [1, 0.4]]); break;
+        case 'attack': case 'slash': er = bend([[0, -0.45], [0.38, -1.2], [0.55, -0.1], [1, -0.45]]); if (wpn === 'twin' || wpn === 'greatsword' || wpn === 'flamberge' || wpn === 'greataxe' || (wpn === 'katana' && !u.shield)) el = er; kl = 0.3; kr = bend([[0, 0.4], [0.55, 0.7], [1, 0.4]]); break;
         case 'thrust': er = bend([[0, -0.5], [0.35, -1.4], [0.5, -0.05], [0.7, -0.1], [1, -0.5]]); kl = bend([[0, 0.3], [0.5, 0.65], [1, 0.3]]); break;
         case 'smash': el = er = bend([[0, -0.5], [0.42, -1.3], [0.58, -0.1], [1, -0.5]]); kl = kr = bend([[0, 0.3], [0.58, 0.8], [1, 0.3]]); break;
         case 'punch': er = bend([[0, -1.3], [0.12, -1.6], [0.25, -0.05], [0.4, -1.3], [1, -1.3]]); el = bend([[0, -1.2], [0.55, -1.5], [0.68, -0.05], [0.82, -1.2], [1, -1.2]]); break;
         case 'draw': el = -0.05; er = bend([[0, -0.4], [0.2, -0.8], [0.7, -2.0], [0.76, -0.8], [1, -0.4]]); break;
-        case 'shoot': el = -0.05; er = -0.5; break;
+        case 'shoot': el = -0.05; er = wpn === 'gun' ? -0.9 : wpn === 'pistol' ? -0.1 : -0.5; break;
         case 'cast': case 'channel': el = er = bend([[0, -0.4], [0.3, -0.15], [1, -0.4]]); break;
         case 'raise': case 'cheer': case 'wave': el = er = -0.2; break;
         case 'sweep': el = er = -0.25; break;
@@ -663,7 +688,7 @@ export function animate(model, dt, state, speed = 1) {
   holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt);
   // both hands on a two-handed weapon in a fight: the left fist closes on the grip below the right
   // (a spear or halberd held at the ready keeps its butt at the right hip; everything else is swung from the middle)
-  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), pole && (!act || act.type === 'thrust')); }
+  if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), wpn === 'gun' || (pole && (!act || act.type === 'thrust'))); }
   R.hips.position.y -= dip;
   R.body.rotation.z = lean;
   R.head.rotation.x = headX;
@@ -724,6 +749,8 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt) {
   if (wpn === 'staff') wr = swing ? 0 : -totR;
   else if (wpn === 'bow') { wr = 0; wl = -totL; }
   else if (wpn === 'spear' || wpn === 'halberd') wr = calm ? -totR - Math.PI / 2 + 0.12 : swing ? 0 : -totR + 0.1;
+  else if (wpn === 'gun') wr = calm ? -totR - Math.PI / 2 + 0.2 : -totR; // carried muzzle-up; levelled at the foe in a fight
+  else if (wpn === 'pistol' && !calm) wr = -totR; // aimed straight ahead
   else if (wpn === 'wand' && (type === 'cast' || type === 'channel' || type === 'raise')) wr = -totR;
   else if (wpn === 'dagger' && type === 'thrust') wr = -totR;
   if (carry) wr = -2.36 - totR;
@@ -734,7 +761,7 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt) {
   if (wl != null) R.lHand.rotation.x += (wl - R.lHand.rotation.x) * k;
 }
 // where the left fist closes on a two-handed weapon, in the weapon's voxels along it from the right fist
-const GRIP2 = { greatsword: -7, flamberge: -7, greataxe: -11, spear: 14, halberd: 12 };
+const GRIP2 = { greatsword: -7, flamberge: -7, greataxe: -11, spear: 14, halberd: 12, katana: -6, gun: 16 };
 const ONE_HAND_ACTS = new Set(['cast', 'channel', 'raise', 'block', 'dodge', 'stagger', 'cheer', 'wave', 'draw', 'shoot', 'bow', 'work', 'punch', 'sweep']);
 const _gt = new THREE.Vector3(), _gv = new THREE.Vector3();
 // Two-bone reach for the left arm: bend the elbow until the fist is as far from the shoulder as the grip
@@ -794,6 +821,7 @@ export function attackAnim(model) {
   if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'rapier') return 'thrust';
   if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd') return 'smash';
   if (w === 'bow') return 'draw';
+  if (w === 'gun' || w === 'pistol') return 'shoot';
   return 'slash';
 }
 export function flash(model) { model.userData.flash = 0.25; }
@@ -833,7 +861,7 @@ export const PRESETS = {
   angel: { race: 'angel', armor: 'plate', armorCol: 0xe8e4d8, helm: 'greathelm', weapon: 'sword', metal: 'flame' },
   clementine: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x2a2a30, weapon: 'dagger', metal: 'steel', hair: 0xd8c070, cape: 0x1a1a1a },
   khajit: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, weapon: 'staff', metal: 'dark', hairStyle: 0, hair: 0xd0c8b0 },
-  brain: { race: 'human', armor: 'cloth', shirt: 0x4a4a5a, weapon: 'sword', metal: 'steel', hair: 0x4a3a2a },
+  brain: { race: 'human', armor: 'cloth', shirt: 0x4a4a5a, weapon: 'katana', metal: 'steel', hair: 0x4a3a2a },
   // Shalltear's three forms: her gown and parasol, her crimson Valkyrie armour with the Spuit Lance, the True Vampire
   shalltear: { race: 'vampire', sex: 'f', canon: 'shalltear', weapon: 'staff', metal: 'parasol', scale: 0.85 },
   shalltear_armor: { race: 'vampire', sex: 'f', canon: 'shalltear_armor', weapon: 'spear', metal: 'spuit', scale: 0.85 },

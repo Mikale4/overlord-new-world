@@ -33,9 +33,17 @@ export const WEAPONS = {
   // unarmed: true — wraps and knuckles ADD their dmg to the wearer's bare-fist damage (which grows with monk levels)
   wraps: { name: 'Hand Wraps', vis: 'none', dmg: [1, 2], range: 1, cls: 'monk', dtype: 'blunt', price: 10, weight: 0, noMetal: true, unarmed: true },
   knuckles: { name: 'Knuckles', vis: 'fist', dmg: [2, 3], range: 1, cls: 'monk', dtype: 'blunt', price: 60, weight: 1, unarmed: true },
+  // a curved single-edged sword of the southern lands: keener than a longsword and quicker to the crit, never crude work
+  katana: { name: 'Katana', vis: 'katana', dmg: [4, 9], range: 1, cls: 'martial', dtype: 'slash', crit: 10, critMult: 1.75, price: 280, weight: 2, sword: true },
+  // black-powder guns (gun: true): a ball goes through armour (pierce: the share of defence it ignores) and is too fast to
+  // knock aside. Only a Gunner is trained in them (cls 'gun'); anyone else fires one at -15 accuracy.
+  musket: { name: 'Musket', vis: 'gun', dmg: [6, 12], range: 6, cls: 'gun', dtype: 'pierce', two: true, ranged: true, gun: true, pierce: 0.4, critMult: 2, price: 480, weight: 5 },
+  pistol: { name: 'Pistol', vis: 'pistol', dmg: [4, 9], range: 4, cls: 'gun', dtype: 'pierce', ranged: true, gun: true, pierce: 0.3, critMult: 2, price: 320, weight: 2 },
 };
+// the metals each weapon is made in (crude to adamantite unless listed): no smith makes a katana or a gun of crude iron
+const WEAPON_MATS = { knuckles: ['iron', 'steel', 'mithril'], katana: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], musket: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'], pistol: ['iron', 'steel', 'mithril', 'orichalcum', 'adamantite'] };
 for (const [k, w] of Object.entries(WEAPONS)) {
-  const mats = w.noMetal ? ['iron'] : k === 'knuckles' ? ['iron', 'steel', 'mithril'] : ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
+  const mats = w.noMetal ? ['iron'] : WEAPON_MATS[k] || ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
   for (const m of mats) {
     const M = MATERIALS[m];
     const id = w.noMetal ? k : `${k}_${m}`;
@@ -53,7 +61,7 @@ add('staff_oak', { name: 'Oak Staff', type: 'weapon', slot: 'main', kind: 'staff
 add('staff_magus', { name: 'Magus Staff', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [3, 6], matk: 8, mp: 10, value: 900, weight: 3, lvl: 6, vis: { weapon: 'staff', metal: 'iron' }, rarity: 'fine' });
 add('staff_deathcult', { name: 'Staff of the Zurrernorn', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 20, value: 4000, weight: 3, lvl: 14, vis: { weapon: 'staff', metal: 'dark' }, rarity: 'rare' });
 add('holy_mace', { name: 'Blessed Mace', type: 'weapon', slot: 'main', kind: 'mace', weapon: { ...WEAPONS.mace, dtype: 'holy' }, dmg: [5, 9], heal: 3, value: 600, weight: 3, lvl: 4, vis: { weapon: 'holy', metal: 'gold' }, rarity: 'fine' });
-add('katana_brain', { name: 'Razor Edge (katana)', type: 'weapon', slot: 'main', kind: 'longsword', weapon: { ...WEAPONS.longsword, crit: 15 }, dmg: [14, 22], value: 9000, weight: 2, lvl: 20, vis: { weapon: 'sword', metal: 'mithril' }, rarity: 'rare', desc: 'A blade from the southern lands. Brain Unglaus\'s treasure.' });
+add('katana_brain', { name: 'Razor Edge (katana)', type: 'weapon', slot: 'main', kind: 'katana', weapon: { ...WEAPONS.katana, crit: 15 }, dmg: [14, 22], value: 9000, weight: 2, lvl: 20, vis: { weapon: 'katana', metal: 'mithril' }, rarity: 'rare', desc: 'A blade from the southern lands. Brain Unglaus\'s treasure.' });
 add('stiletto_clem', { name: 'Clementine\'s Stiletto', type: 'weapon', slot: 'main', kind: 'dagger', weapon: { ...WEAPONS.dagger, crit: 20 }, dmg: [10, 16], value: 7000, weight: 1, lvl: 18, vis: { weapon: 'dagger', metal: 'orichalcum' }, rarity: 'rare' });
 
 // Armour bodies: def, weight class, eva penalty, mp bonus, matk, disguise.
@@ -202,6 +210,9 @@ const KIND_TEXT = {
   wand: 'A short rod of carved wood that spits a bolt of raw magic at a distance.',
   wraps: 'Cloth strips bound round the knuckles. A monk fights bare-handed; these add a little to each blow.',
   knuckles: 'Metal knuckles for a monk\'s fists. They add to bare-handed damage, which grows with monk training.',
+  katana: 'A curved, single-edged sword of the southern lands, rare in the Kingdom. Light and very sharp: it finds a critical cut more often than any straight sword, and cuts deeper when it does.',
+  musket: 'A long black-powder gun. Guns came into this world with the players of YGGDRASIL; a few southern and dwarven smiths copy them. The ball goes through 40% of armour and is too fast to knock aside, but only a Gunner is trained to shoot one well.',
+  pistol: 'A short black-powder gun for one hand. Less reach than a musket, but it leaves the other hand free. The ball goes through 30% of armour and cannot be deflected; only a Gunner is trained to shoot one well.',
 };
 const MAT_TEXT = {
   crude: 'Crude work: soft, badly tempered iron from a goblin\'s forge or a village smith in a hurry.',

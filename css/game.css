@@ -104,7 +104,11 @@ table.attrs td, table.stats td { padding: 4px 6px; border-bottom: 1px solid rgba
 td.num { font-variant-numeric: tabular-nums; }
 td.num small { margin-left: 3px; }
 .lookrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
-.lookrow span { width: 64px; color: var(--muted); }
+.lookrow span { width: 84px; color: var(--muted); }
+.lookgroup { border-top: 1px solid #4a3a26; padding-top: 4px; margin-top: 6px; }
+.lookgroup h4 { margin: 4px 0 0; font-size: 13px; color: var(--gold2); letter-spacing: .04em; text-transform: uppercase; }
+.lookrow .sbtn { padding: 0 8px; }
+@media (max-width: 600px) { .lookrow span { width: 100%; } .lookrow { gap: 5px; margin: 6px 0; } .lookrow .sw { width: 28px; height: 28px; } }
 .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #222; cursor: pointer; }
 .sw.on { border-color: var(--gold2); box-shadow: 0 0 0 2px #000; }
 

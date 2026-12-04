@@ -151,10 +151,14 @@ function allowedWeapons(c) {
     const w = CLASSES[k]?.weapons;
     if (w === 'martial') { s.add('martial'); }
     if (w === 'monk') s.add('monk');
+    if (w === 'gun') { s.add('martial'); s.add('gun'); } // a Gunner is trained in guns and in the usual martial weapons
   }
   if (Object.keys(c.classes).some((k) => CLASSES[k]?.racial && !CLASSES[k]?.caster)) s.add('martial');
   return s;
 }
+// A crafting skill as it counts at a workbench: each Alchemist level counts as 3 levels of Alchemy.
+export const ALCHEMIST_SKILL = 3;
+export function craftSkill(c, skill) { return (c.skills?.[skill] || 0) + (skill === 'alchemy' ? ALCHEMIST_SKILL * (c.classes?.alchemist || 0) : 0); }
 // Bare-fist damage grows with monk (and ninja) training.
 export function fistDamage(c) {
   const lv = (c.classes.monk || 0) + (c.classes.ninja || 0);
@@ -177,6 +181,7 @@ export const PASSIVE_WHEN = {
   ranged: { text: 'a ranged weapon in hand', test: (k) => (k.ranged ? null : 'you are not holding a bow or other ranged weapon') },
   armoured: { text: 'medium or heavy armour', test: (k) => (k.worn >= ARMOR_RANK.medium ? null : `${k.heaviest?.name || 'what you wear'} is lighter than medium armour`) },
   sword: { text: 'a sword in hand', test: (k) => (k.sword ? null : 'you are not holding a sword') },
+  gun: { text: 'a gun in hand', test: (k) => (k.gun ? null : 'you are not holding a musket or pistol') },
   shield: { text: 'a shield', test: (k) => (k.shield ? null : 'you are not carrying a shield') },
   unarmed: { text: 'bare fists (wraps and knuckles count)', test: (k) => (k.unarmed ? null : `you are holding ${k.weaponName || 'a weapon'}`) },
 };
@@ -228,13 +233,13 @@ export function derived(c, ctx = {}) {
 
   // Passives (some only work under a condition: see PASSIVE_WHEN)
   const offIt = ITEMS[c.equip.off];
-  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, weaponName: w.name }, ctx.without);
+  const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, weaponName: w.name }, ctx.without);
   const on = pstate.filter((p) => p.active).map((p) => p.mods);
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
   const trained = P('armorPenalty') < 0 ? 0.5 : 1;
   const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
 
-  let maxHp = Math.round(((12 + A.con) + hpCls + mod(A.con) * L) * (1 + sum('hpPct') + P('hpPct')));
+  let maxHp = Math.round(((12 + A.con) + hpCls + mod(A.con) * L) * (1 + (race.hpPct || 0) + sum('hpPct') + P('hpPct')));
   const maxMp = Math.max(0, Math.round((mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp')) * (1 + P('mpPct'))) - (c.mpReserve || 0)); // mana bound into lasting summons
   const maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
@@ -282,7 +287,7 @@ export function derived(c, ctx = {}) {
   const castFail = over * 0.15 * Math.max(0, 1 + P('castFailPct'));
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
-    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged,
+    weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
@@ -536,7 +541,7 @@ export function unequip(c, inv, slot) {
 // (two daggers can differ in critical chance; a greatsword trades accuracy for damage). derived() is the
 // reader: a field that is not listed here does nothing.
 const WC_TEXT = { cloth: 'Cloth', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
-const TRAINING = { simple: 'Simple', martial: 'Martial', monk: 'Monk' };
+const TRAINING = { simple: 'Simple', martial: 'Martial', monk: 'Monk', gun: 'Gun (Gunner)' };
 const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0');
 export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v === 1 ? 'normal' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% (weak)`);
 // Each row: label, value as shown, and n, a number where more is better (none for a trade-off such as range,
@@ -553,6 +558,7 @@ export function itemStats(it) {
     row('Accuracy', signed(W.acc || 0), W.acc || 0);
     row('Range', W.minRange ? `${W.minRange}–${W.range}` : W.ranged ? `1–${W.range}` : W.range > 1 ? `${W.range} (reach)` : '1');
     row('Hands', W.two ? 'Two' : 'One');
+    if (W.pierce) row('Goes through armour', `${Math.round(W.pierce * 100)}% of defence ignored; cannot be deflected`, W.pierce);
     row('Training', TRAINING[W.cls] || W.cls);
     if (it.kind && WEAPONS[it.kind]) row('Type', WEAPONS[it.kind].name); // techniques that need a dagger, a sword, a bow...
     row('Damage uses', W.magic ? 'Int or Wis (your casting)' : W.ranged ? 'Dexterity' : W.finesse || W.unarmed ? 'Str or Dex, the better' : 'Strength', undefined, true);

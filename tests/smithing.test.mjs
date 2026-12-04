@@ -61,7 +61,9 @@ test('every metal weapon and armour can be reworked up the chain to adamantite (
     let id = ITEMS[`${k}_crude`] ? `${k}_crude` : `${k}_iron`, steps = 0;
     while (SM.reworkPlan(id)) { const p = SM.reworkPlan(id); assert.equal(ITEMS[p.to].kind, k); assert.ok(ITEMS[p.to].dmg[1] >= ITEMS[id].dmg[1]); id = p.to; steps++; }
     assert.equal(id, k === 'knuckles' ? 'knuckles_mithril' : `${k}_adamantite`, k);
-    assert.equal(steps, k === 'knuckles' ? 2 : 5, k);
+    // one step per metal it comes in after the first (crude to adamantite is 5; katanas and guns start at iron, knuckles stop at mithril)
+    assert.equal(steps, ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'].filter((m) => ITEMS[`${k}_${m}`]).length - 1, k);
+    assert.equal(steps, k === 'knuckles' ? 2 : ITEMS[`${k}_crude`] ? 5 : 4, k);
   }
   assert.equal(SM.reworkPlan('chainmail_iron').to, 'chainmail_steel');
   assert.ok(ITEMS.chainmail_steel.def > ITEMS.chainmail_iron.def);

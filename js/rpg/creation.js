@@ -62,7 +62,7 @@ export const METHODS = {
     options(S) {
       const k = bestBase(S, 5) || 'fighter';
       const own = RACES[race(S)].acceptance === 'accepted' ? [] : [race(S)];
-      return { types: APPRENTICE_TYPES[k] || ['fighter'], races: [...new Set(['human', 'elf', 'dark_elf', 'dwarf', ...own])], cls: k, maxLevel: Math.max(1, Math.floor(cls(S, k) / 2)) };
+      return { types: APPRENTICE_TYPES[k] || ['fighter'], races: [...new Set(['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', ...own])], cls: k, maxLevel: Math.max(1, Math.floor(cls(S, k) / 2)) };
     },
     quote(S, o) {
       const lv = o.lvl, q = { coin: 500 + 150 * lv * lv, days: 8 + lv * 2, upkeep: 4 + lv * 2, notes: [] };
@@ -101,7 +101,7 @@ export const METHODS = {
     name: 'Make a blood thrall', icon: 'drop', by: 'Vampire at level 4+',
     desc: 'Drain a mortal almost to death and give them your blood. They stay loyal, pale and hungry. It weakens you for days.',
     who(S, w) { const out = []; if (race(S) !== 'vampire' || L(S) < 4) out.push('Vampire race at level 4+'); if (!w?.night) out.push('Only at night'); return out; },
-    options(S) { return { types: ['fighter', 'spy', 'cook', 'merchant', 'guard'], races: ['human', 'elf', 'dwarf'], maxLevel: Math.max(1, L(S) - 2) }; },
+    options(S) { return { types: ['fighter', 'spy', 'cook', 'merchant', 'guard'], races: ['human', 'half_elf', 'elf', 'dwarf'], maxLevel: Math.max(1, L(S) - 2) }; },
     quote(S, o) { return { hpPct: 0.5, injured: 2 + Math.ceil(o.lvl / 2), karma: -(25 + o.lvl * 3), coin: 60 * o.lvl, hours: 3, upkeep: 0, notes: ['You give half your blood: HP halved and wounded for days', 'Coin: a purse to buy someone\'s silence'] }; },
     make(S, o) { return { race: o.race, cls: o.type === 'fighter' || o.type === 'guard' ? 'fighter' : 'thief', form: null, look: { skin: 0xe8e0e0, eyes: 0xc01010 } }; },
   },
@@ -171,12 +171,12 @@ export const METHODS = {
     make(S, o) { const k = pactKind(S) || 'infernal'; return { race: k === 'divine' ? 'angel' : 'demon', cls: o.type === 'healer' ? 'cleric' : o.type === 'fighter' || o.type === 'guard' ? 'warrior' : 'thief', form: o.type === 'familiar' ? (k === 'divine' ? 'wisp' : 'imp') : k === 'divine' ? 'angel' : null, monster: k === 'divine' && o.type === 'fighter' ? 'archangel_flame' : null }; },
   },
   kin: {
-    name: 'Call your kin', icon: 'people', by: 'Goblin, Orc or Lizardman at level 3+, near their homeland',
+    name: 'Call your kin', icon: 'people', by: 'Goblin, Orc, Ogre or Lizardman at level 3+, near their homeland',
     desc: 'Go to your people and prove yourself. Those who follow you want food, a share of the spoils and respect.',
     who(S, w) {
       const out = [];
       const r = race(S), home = KIN_HOME[r];
-      if (!home || L(S) < 3) out.push('Goblin, Orc or Lizardman race at level 3+');
+      if (!home || L(S) < 3) out.push('Goblin, Orc, Ogre or Lizardman race at level 3+');
       else if (!near(w?.pos, home, 70)) out.push(`At your people's home: ${home.map((h) => PLACES[h].name).join(' or ')}`);
       if ((S.player.deeds?.battles_won || 0) < 5) out.push('5 battles won, to prove your strength');
       return out;
@@ -214,7 +214,7 @@ export const METHODS = {
   },
 };
 
-const KIN_HOME = { goblin: ['goblincamp', 'tob'], orc: ['goblincamp', 'mountains', 'hideout'], lizardman: ['greenclaw', 'lake'] };
+const KIN_HOME = { goblin: ['goblincamp', 'tob'], orc: ['goblincamp', 'mountains', 'hideout'], ogre: ['mountains', 'tob'], lizardman: ['greenclaw', 'lake'] };
 const APPRENTICE_TYPES = {
   fighter: ['fighter', 'guard', 'laborer', 'smith'],
   warrior: ['fighter', 'guard', 'laborer', 'hunter'],
@@ -224,6 +224,9 @@ const APPRENTICE_TYPES = {
   mage: ['fighter', 'researcher', 'alchemist'],
   monk: ['fighter', 'guard', 'courier', 'healer'],
   druid: ['fighter', 'farmer', 'hunter', 'alchemist', 'healer'],
+  samurai: ['fighter', 'guard', 'courier'],
+  gunner: ['fighter', 'hunter', 'scout', 'guard'],
+  alchemist: ['fighter', 'alchemist', 'healer', 'researcher', 'merchant'],
 };
 function bestBase(S, min) {
   let best = null, bl = min - 1;

@@ -368,6 +368,16 @@ const SFX = {
   },
   bow(o) { this.tone({ f: 190, f2: 150, type: 'triangle', d: 0.18, g: 0.08, pan: o.pan }); this.noise({ filter: 'highpass', f: 2500, d: 0.06, g: 0.05, pan: o.pan }); },
   arrow(o) { this.noise({ filter: 'bandpass', f: 2600, f2: 1400, q: 3, a: 0.02, d: 0.22, g: 0.05, pan: o.pan }); },
+  // black powder: the crack of the charge, a low boom rolling after it, and the hiss of the pan
+  gunshot(o) {
+    const pan = o.pan, k = o.pistol ? 0.7 : 1;
+    this.noise({ filter: 'highpass', f: 2200, d: 0.05, g: 0.22 * k, pan });
+    this.noise({ filter: 'lowpass', f: 1400, f2: 180, a: 0.003, d: 0.55 * k, g: 0.32 * k, pan, verb: 0.35 });
+    this.tone({ f: 95, f2: 38, d: 0.3, g: 0.22 * k, pan });
+    this.noise({ at: 0.03, filter: 'bandpass', f: 4200, q: 1.2, d: 0.12, g: 0.03, pan });
+  },
+  // a glass flask breaking where it lands
+  shatter(o) { for (let i = 0; i < 6; i++) this.tone({ at: i * rand(0.008, 0.02), f: rand(2400, 4200), type: 'triangle', d: rand(0.05, 0.12), g: 0.035, pan: o.pan }); this.noise({ filter: 'highpass', f: 3500, d: 0.08, g: 0.08, pan: o.pan }); },
   hit(o) {
     const pan = o.pan, crit = o.crit, k = crit ? 1.4 : 1;
     switch (o.dtype) {

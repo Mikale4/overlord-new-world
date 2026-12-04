@@ -23,6 +23,9 @@ export const TRAITS = {
   brute: { name: 'Brute', desc: 'Charges the nearest foe and smashes them aside.' },
   coward: { name: 'Cowardly', desc: 'Picks on the weakest and runs when hurt.' },
   relentless: { name: 'Relentless', desc: 'Mindless: never afraid, never careful.' },
+  iaido: { name: 'Drawn Blade', desc: 'You start every battle with your blade in its sheath, and sheathe it again after any turn in which you make no melee blow. Your next melee blow comes from the sheath: +25% damage and +20% critical chance.' },
+  steadyaim: { name: 'Steady Aim', desc: 'Weapon shots you take before moving in a turn: +10 accuracy and +10% critical chance.' },
+  brew: { name: 'Field Alchemy', desc: 'Potions and salves you use (on yourself or an ally) heal 50% more, and flasks you throw (Alchemist\'s Fire, holy water) hit 25% harder.' },
 };
 
 export const CLASS_TRAITS = {
@@ -34,6 +37,9 @@ export const CLASS_TRAITS = {
   mage: ['focus'],
   monk: ['combo', 'flow', 'deflect', 'slippery'],
   druid: ['wild'],
+  samurai: ['zoc', 'iaido'],
+  gunner: ['overwatch', 'steadyaim'],
+  alchemist: ['brew'],
   knight: ['zoc', 'guardstance', 'block'],
   paladin: ['zoc', 'block', 'overheal'],
   dark_knight: ['zoc', 'fury'],
@@ -61,6 +67,9 @@ export const CLASS_STYLE = {
   mage: { role: 'Ranged · spellcaster', style: 'Fragile but devastating. Stand still to focus your spells for extra power, and combine elements: lightning arcs through water and rain, fire ignites brambles, frost freezes the wet.' },
   monk: { role: 'Skirmisher · duelist', style: 'Chains hit after hit on one foe for rising damage, then flows two steps away. Deflects arrows and never provokes free strikes.' },
   druid: { role: 'Control · summoner', style: 'Shapes the battlefield: brambles that tangle and cut, beasts that fight beside you, storms from a clear sky. Set brambles alight with fire for a burning trap.' },
+  samurai: { role: 'Front line · duelist', style: 'Fights from the sheath: the first cut of a battle, and the first after a turn spent waiting, hits far harder and crits far more. Strike, hold a turn to re-sheathe, strike again. Fear cannot touch you.' },
+  gunner: { role: 'Ranged · marksman', style: 'Guns go through armour and cannot be deflected. Stand still to shoot: aimed shots before you move are steadier, and the strongest shots only work if you have not moved. Set Overwatch to shoot whatever moves.' },
+  alchemist: { role: 'Support · bomber', style: 'Throws acid, fire and poison flasks at clusters of foes and healing draughts to friends, and gets half again out of every potion in the pack. Brews better at the alchemy bench than anyone.' },
 };
 
 const ZOC_MONSTERS = new Set(['soldier', 'guard', 'imperial', 'mercenary', 'merc_captain', 'knight_disguised', 'hobgoblin', 'ogre', 'troll', 'skeleton_warrior', 'death_knight', 'lizardman', 'gazef', 'brain', 'cocytus', 'shalltear']);
@@ -92,8 +101,8 @@ export function charAI(classes, ranged) {
   const best = Object.entries(classes || {}).filter(([k]) => CLASS_TRAITS[k]).sort((a, b) => b[1] - a[1])[0]?.[0] || 'fighter';
   if (ranged) return 'skirmish';
   if (['cleric', 'priest'].includes(best) || lv('cleric') + lv('priest') > 3) return 'support';
-  if (['mage', 'necromancer', 'summoner', 'archmage', 'eclipse', 'druid'].includes(best)) return 'caster';
+  if (['mage', 'necromancer', 'summoner', 'archmage', 'eclipse', 'druid', 'alchemist'].includes(best)) return 'caster';
   if (['thief', 'assassin', 'ninja', 'monk'].includes(best)) return 'flanker';
-  if (['fighter', 'knight', 'paladin'].includes(best)) return 'defender';
+  if (['fighter', 'knight', 'paladin', 'samurai'].includes(best)) return 'defender';
   return 'brute';
 }

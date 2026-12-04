@@ -98,9 +98,64 @@ export const RACES = {
     resist: { lightning: 1.5, poison: 0 }, immune: ['poison', 'bleed', 'sleep', 'charm'], def: 2,
     racial: ['automaton', 'war_automaton'],
   },
+  half_elf: {
+    name: 'Half-Elf', cat: 'Humanoid', acceptance: 'accepted',
+    desc: 'Born between two peoples, at home in neither. Half-elves have no racial levels to spend, like humans, and something of an elf\'s eye and an elf\'s calm.',
+    attr: { dex: 1, int: 1 }, freePoints: 1, xpMult: 1.05, traits: ['Two worlds: +5% experience and +1 attribute point at creation', 'Elven eye: +4 accuracy', 'Even temper: mind-affecting effects 10% weaker'],
+    resist: { mental: 0.9 }, immune: [], acc: 4,
+  },
+  werewolf: {
+    name: 'Werewolf', cat: 'Heteromorph', acceptance: 'shunned',
+    desc: 'A wolf in a person\'s shape, like the battle maid Lupusregina Beta. The ears and the tail give you away, so towns watch you closely; the wolf\'s blood closes your wounds.',
+    attr: { str: 1, dex: 1, con: 1, int: -1 }, traits: ['Wolf\'s stride: +1 move in battle', 'Keen nose: +5 accuracy', 'Wolf\'s blood: regenerate 2% of max HP each turn in battle', 'Darkvision'],
+    resist: {}, immune: [], acc: 5, move: 1, regen: 0.02, darkvision: true,
+    racial: ['werewolf', 'alpha_werewolf'],
+  },
+  dragonoid: {
+    name: 'Dragonoid', cat: 'Heteromorph', acceptance: 'accepted',
+    desc: 'A dragon wearing a human body, like Sebas Tian, Nazarick\'s butler. You pass for human but for a few scales and a dragon\'s eyes; inside the body is a dragon\'s strength and hide.',
+    attr: { str: 2, con: 1, wis: 1, dex: -1, int: -1 }, traits: ['Dragon\'s hide: +2 defence', 'Dragon\'s vigour: +10% max HP', 'Fire-blooded: fire damage −25%'],
+    resist: { fire: 0.75 }, immune: [], def: 2, hpPct: 0.1,
+    racial: ['dragonoid', 'elder_dragonoid'],
+  },
+  slime: {
+    name: 'Slime', cat: 'Heteromorph', acceptance: 'hostile',
+    desc: 'A living ooze holding a person\'s shape, like the battle maid Solution Epsilon. Blades pass through you; acid is what you are made of; the cold sets you solid.',
+    attr: { con: 2, dex: 1, str: -1, cha: -1 }, traits: ['Gel body: piercing damage halved, slashing −25%', 'Acidic: immune to acid and poison', 'No blood, no eyes: cannot bleed or be blinded', 'Congeals: cold damage +50%'],
+    resist: { pierce: 0.5, slash: 0.75, acid: 0, poison: 0, cold: 1.5 }, immune: ['poison', 'bleed', 'blind'],
+    racial: ['slime', 'predatory_slime'],
+  },
+  dullahan: {
+    name: 'Dullahan', cat: 'Heteromorph (Undead)', acceptance: 'hostile', undead: true,
+    desc: 'A headless knight of the dead whose head is held on by will and a high collar, like the battle maid Yuri Alpha. Undead, tireless, and able to look where the body cannot.',
+    attr: { str: 2, con: 1, cha: -1 }, traits: ['Undead: immune to poison, sleep, fear and bleeding; negative energy heals', 'Head apart: +4 accuracy', 'Holy damage +50%', 'Darkvision'],
+    resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'bleed'], acc: 4, darkvision: true,
+    racial: ['dullahan', 'headless_knight'],
+  },
+  brain_eater: {
+    name: 'Brain Eater', cat: 'Heteromorph', acceptance: 'hostile',
+    desc: 'A swollen-headed thing with feelers for a mouth that feeds on minds, like Neuronist Painkill, Nazarick\'s torturer. A brilliant, cold intellect in a soft body.',
+    attr: { int: 3, wis: 1, str: -1, con: -1 }, traits: ['Mind-eater: mind-affecting effects halved', 'Darkvision', 'Soft body: blunt damage +25%'],
+    resist: { mental: 0.5, blunt: 1.25 }, immune: [], darkvision: true,
+    racial: ['brain_eater', 'elder_brain'],
+  },
+  ogre: {
+    name: 'Ogre', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'A huge, hungry brute from the forests and the mountain foothills. Humans fight ogres on sight; ogres usually start it.',
+    attr: { str: 4, con: 2, int: -2, dex: -1, cha: -2 }, traits: ['Huge: +15% max HP', 'Thick hide: +1 defence', 'Dull: mind-affecting effects 25% stronger'],
+    resist: { mental: 1.25 }, immune: [], def: 1, hpPct: 0.15,
+    racial: ['ogre_brute', 'ogre_chieftain'],
+  },
+  minotaur: {
+    name: 'Minotaur', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'Bull-headed demi-humans of the Great Minotaur Nation far to the south, who keep humans as livestock. Horns, hide and a sense of direction no maze can fool.',
+    attr: { str: 3, con: 2, int: -1, cha: -2 }, traits: ['Horns: critical hits deal +15% damage', 'Bull\'s hide: +10% max HP', 'Labyrinth sense: darkvision'],
+    resist: {}, immune: [], critDmg: 0.15, hpPct: 0.1, darkvision: true,
+    racial: ['minotaur', 'minotaur_lord'],
+  },
 };
 
-export const RACE_ORDER = ['human', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'lizardman', 'vampire', 'skeleton', 'zombie', 'demon', 'angel', 'insectoid', 'doppelganger', 'automaton'];
+export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'lizardman', 'werewolf', 'dragonoid', 'vampire', 'skeleton', 'zombie', 'dullahan', 'demon', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
 
 // Where a new character can wake up.
 export const ORIGINS = {

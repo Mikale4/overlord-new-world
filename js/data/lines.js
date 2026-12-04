@@ -74,6 +74,12 @@ export const GREET = [
   { when: (c) => c.race === 'dwarf', l: ['"A dwarf! You\'re a long way from the mountains."', '"A dwarf, in the lowlands. Is it true you live under the Azerlisia peaks?"'] },
   { when: (c) => c.acc === 'awe' && c.shown, w: 5, s: 4, l: ['{npc} drops to one knee. "A messenger of the gods, here?"', '"An angel... Gods above. What would you have of me?"'] },
   { when: (c) => c.shown && c.cat === 'demi' && c.place !== 'greenclaw' && !(c.place === 'carne' && c.race === 'goblin' && c.f('carne.goblins')), w: 3, l: ['"A {race}... in town? Does the guard know you\'re here?"', '{npc} takes a step back. "A {race}. Well. Keep your distance, and I\'ll keep mine."', '"I\'ve never spoken to a {race} before. Do you... eat what we eat?"'] },
+  { when: (c) => c.race === 'half_elf', l: ['"Half an elf, are you? You\'ve your mother\'s ears, or your father\'s."', '"A half-elf. Not many of you about, and fewer who stay."'] },
+  { when: (c) => c.shown && c.race === 'werewolf', w: 3, l: ['"Are those... ears? And a tail? Is that some festival costume?"', '{npc} stares at your tail, then at your teeth, and decides not to ask.'] },
+  { when: (c) => c.race === 'dragonoid', l: ['"Your eyes... they\'re the colour of a cat\'s. Or a snake\'s. Forgive me, I\'m staring."', '"You carry yourself like a nobleman\'s butler. Do you serve some great house?"'] },
+  { when: (c) => c.shown && c.race === 'slime', w: 3, l: ['"Gods, you\'re... wet. All the way through. What ARE you?"', '{npc} watches a drip of you land on the cobbles and hiss.'] },
+  { when: (c) => c.shown && c.race === 'brain_eater', w: 3, l: ['{npc} goes white at the sight of your feelers and backs into a wall.', '"Don\'t— don\'t come any closer with those... things."'] },
+  { when: (c) => c.shown && c.race === 'dullahan', w: 3, l: ['"Is your collar always that high? Only, your head looks... loose."', '{npc} glances at your neck and swallows.'] },
   { when: (c) => c.shown && c.race === 'automaton', w: 3, l: ['"Is that... armour, walking about by itself?"', '"What are you? A golem? Who made you?"'] },
   { when: (c) => c.shown && c.undead && c.place === 'erantel' && sorc(c), w: 4, s: 4, l: ['"One of His Majesty\'s... I\'ll not keep you." They step well aside.', '"Good {tod}, sir. Madam. Ah, I\'m sorry, I don\'t know how to address—" They stop and bow instead.'] },
 

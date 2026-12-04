@@ -341,7 +341,7 @@ export const BattleAI = {
     if (this.has(t, 'fortress')) e *= 0.5;
     const sh = this.stat(t, 'shield'); if (sh) e = Math.max(0, e - (sh.value || 0) * 0.7);
     if (c.physical && t.shield && t.traits.has('block')) { const fx = Math.sign(u.x - t.x), fz = Math.sign(u.z - t.z); if (fx * t.fx + fz * t.fz > 0) e *= 1 - (this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25) * 0.67; }
-    if (isWeaponShot(u, ab, id) && t.traits.has('deflect')) e *= 0.7;
+    if (isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect')) e *= 0.7; // bullets are too fast to knock aside
     if (t.s.nullify && u.lvl < t.s.nullify && c.physical) e = 0;
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
     if (c.physical && cheb(u.x, u.z, t.x, t.z) <= 1 && t.s.counter && !t.s.ranged) e -= this.expectedHit(t, u) * t.s.counter * 0.5; // risk of a counter
@@ -377,7 +377,7 @@ export const BattleAI = {
             if (cheb(n.x, n.z, f.x, f.z) > (U.range || 4)) continue;
             let v = 0, hit = 0, kills = 0;
             for (const g of C.foes) if (cheb(g.x, g.z, f.x, f.z) <= (U.aoe || 0) && flaskHurts(U, g)) {
-              let d = flaskDamage(U, g);
+              let d = flaskDamage(U, g) * (u.traits.has('brew') ? 1.25 : 1); // Field Alchemy
               const r = g.resist?.[U.dtype]; if (r != null) d *= Math.max(0, r);
               if (d <= 0) continue;
               hit++; if (d >= g.hp) kills++;
@@ -414,7 +414,7 @@ export const BattleAI = {
           if (cheb(n.x, n.z, t.x, t.z) > 1) continue;
           const undead = t.tags.includes('undead');
           let v = 0;
-          const amt = (U.heal || 0) + (U.healPct ? t.maxHp * U.healPct : 0);
+          const amt = ((U.heal || 0) + (U.healPct ? t.maxHp * U.healPct : 0)) * (u.traits.has('brew') ? 1.5 : 1);
           if (amt) {
             if (U.negative ? !undead : undead) continue; // the wrong energy would hurt them
             const f = t.hp / t.maxHp;
@@ -513,7 +513,7 @@ export const BattleAI = {
       if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind)) continue;
       const selfOnly = ab.target === 'self' && !ab.power && !ab.aoe;
       for (const n of selfOnly ? [start] : reach) {
-        if (ab.charge && n !== start) continue; // a charge is the move
+        if ((ab.charge || ab.still) && n !== start) continue; // a charge is the move; an aimed shot needs you not to have moved
         for (const [tx, tz] of this.targetCells(u, id, n.x, n.z)) {
           const v = this.planValue(u, id, ab, n, tx, tz, C, start);
           if (v <= 0.5) continue;

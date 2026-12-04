@@ -160,7 +160,7 @@ export function rumorFlavor(r, rng) {
 export const SHOPS = {
   general: { name: 'General Goods', buys: ['food', 'herb', 'hide', 'misc', 'ore', 'potion'], items: ['bread', 'rations', 'ale', 'bedroll', 'lantern', 'pickaxe', 'woodaxe', 'lockpick', 'cloak', 'boots', 'leather_cap', 'leather_gloves', 'clothes', 'antidote', 'potion_minor', 'torch_dummy', 'hood_mask', 'book_history', 'book_gods'] },
   village: { name: 'Village Store', buys: ['food', 'herb', 'hide', 'misc'], items: ['bread', 'rations', 'ale', 'roast_meat', 'club', 'spear_crude', 'clothes', 'boots', 'cloak', 'woodaxe', 'potion_minor', 'antidote', 'hood_mask'] },
-  smith: { name: 'Smithy', buys: ['weapon', 'armor', 'ore'], items: ['dagger_iron', 'shortsword_iron', 'longsword_iron', 'longsword_steel', 'greatsword_iron', 'handaxe_iron', 'battleaxe_iron', 'greataxe_iron', 'mace_iron', 'mace_steel', 'spear_iron', 'halberd_iron', 'knuckles_iron', 'iron_shield', 'wooden_shield', 'iron_ingot', 'pickaxe'] },
+  smith: { name: 'Smithy', buys: ['weapon', 'armor', 'ore'], items: ['dagger_iron', 'shortsword_iron', 'longsword_iron', 'longsword_steel', 'greatsword_iron', 'handaxe_iron', 'battleaxe_iron', 'greataxe_iron', 'mace_iron', 'mace_steel', 'spear_iron', 'halberd_iron', 'knuckles_iron', 'katana_iron', 'iron_shield', 'wooden_shield', 'iron_ingot', 'pickaxe'] },
   armor: { name: 'Armoury', buys: ['weapon', 'armor'], items: ['leather_armor', 'studded_armor', 'hide_armor', 'chainshirt_iron', 'chainmail_iron', 'chainmail_steel', 'banded_iron', 'fullplate_iron', 'iron_helm', 'greathelm', 'gauntlets', 'iron_boots', 'tower_shield', 'shortbow', 'longbow_iron', 'gi', 'mask_of_envy'] },
   alchemy: { name: 'Bareare Apothecary', buys: ['herb', 'potion', 'magic'], items: ['potion_minor', 'potion_healing', 'potion_greater', 'mana_potion', 'antidote', 'stamina_draught', 'holy_water', 'alchemist_fire', 'smoke_pellet'] },
   magic: { name: 'Magician Guild', buys: ['magic'], items: ['robe', 'magerobe', 'wizard_hat', 'staff_oak', 'staff_magus', 'wand', 'scroll_magic_arrow', 'scroll_healing', 'scroll_fireball', 'tome_charm_person', 'tome_sleep', 'tome_magic_shield', 'tome_acid_arrow', 'tome_invisibility', 'tome_fear', 'ring_mana', 'ring_protection', 'charm_luck', 'codex_unmaking'] },
@@ -171,7 +171,7 @@ export const SHOPS = {
   food: { name: 'Food Stall', buys: ['food', 'herb'], items: ['bread', 'rations', 'roast_meat', 'ale', 'herb_stew'] },
   herbs: { name: 'Herb Stall', buys: ['herb'], items: ['enfine_herb', 'mushroom', 'antidote', 'potion_minor'] },
   cloth: { name: 'Clothier', buys: ['hide'], items: ['clothes', 'robe', 'cloak', 'hood_mask', 'boots', 'leather_gloves', 'gi', 'wizard_hat'] },
-  fence: { name: 'The Den', buys: ['weapon', 'armor', 'magic', 'misc', 'potion', 'ore', 'hide'], fence: true, items: ['lockpick', 'smoke_pellet', 'dagger_steel', 'cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'hood_mask', 'tome_negative_energy'] },
+  fence: { name: 'The Den', buys: ['weapon', 'armor', 'magic', 'misc', 'potion', 'ore', 'hide'], fence: true, items: ['lockpick', 'smoke_pellet', 'dagger_steel', 'pistol_iron', 'musket_iron', 'cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'hood_mask', 'tome_negative_energy'] },
 };
 for (const s of Object.values(SHOPS)) s.items = s.items.filter((i) => ITEMS[i]);
 

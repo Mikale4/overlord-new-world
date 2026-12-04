@@ -17,6 +17,7 @@ const { DAY, HOUR } = await import('../js/sim/time.js');
 const { buildDialogue } = await import('../js/game/dialogue.js');
 const T = await import('../js/sim/talk.js');
 const { GREET, TALK, DONE } = await import('../js/data/lines.js');
+const { RACES, RACE_ORDER } = await import('../js/data/races.js');
 
 function makeGame(cfg = {}) {
   const g = Object.create(Game.prototype);
@@ -80,6 +81,14 @@ test('every condition runs for everyone, all through the story, and every greeti
           assert.ok(line && !/[{}]|undefined|NaN/.test(line), `${n.id} on day ${days}: ${line}`);
         }
       }
+    }
+  }
+  // every other race, shown, to the townsfolk: the lines about what you are
+  for (const race of RACE_ORDER) {
+    S.player.race = race;
+    for (const n of Object.values(S.npcs).filter((x) => x.alive && !x.canon).slice(0, 80)) {
+      const c = T.talkCtx(S, n, env({ acceptance: RACES[race].acceptance, exposed: 1 }));
+      for (const pool of [GREET, TALK, DONE]) for (const x of T.candidates(pool, c)) seen.add(x.l);
     }
   }
   S.player.race = 'human';

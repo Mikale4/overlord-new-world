@@ -12,25 +12,25 @@
 // Pure data: abilities.js turns RACE_CLASS into passive abilities, character.js grants them.
 
 export const FAMILY = {
-  fighter: 'martial', warrior: 'martial', knight: 'martial', dark_knight: 'martial', berserker: 'martial', swordmaster: 'martial', sword_saint: 'martial',
-  ranger: 'hunter',
+  fighter: 'martial', warrior: 'martial', knight: 'martial', dark_knight: 'martial', berserker: 'martial', swordmaster: 'martial', sword_saint: 'martial', samurai: 'martial',
+  ranger: 'hunter', gunner: 'hunter',
   thief: 'shadow', assassin: 'shadow', ninja: 'shadow',
   cleric: 'divine', priest: 'divine', paladin: 'divine',
-  mage: 'arcane', necromancer: 'arcane', summoner: 'arcane', spellblade: 'arcane', archmage: 'arcane', eclipse: 'arcane',
+  mage: 'arcane', alchemist: 'arcane', necromancer: 'arcane', summoner: 'arcane', spellblade: 'arcane', archmage: 'arcane', eclipse: 'arcane',
   druid: 'nature', beast_tamer: 'nature',
   monk: 'monk',
 };
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };
 
 // Which spells change for each kind of energy.
-export const RACE_ENERGY = { vampire: 'death', skeleton: 'death', zombie: 'death', demon: 'infernal' };
+export const RACE_ENERGY = { vampire: 'death', skeleton: 'death', zombie: 'death', dullahan: 'death', demon: 'infernal' };
 export const ENERGY = {
   death: {
     name: 'Negative energy',
     text: 'Undead cannot channel life. Your divine and nature magic is negative energy: your healing mends the undead (you included) and withers the living, and the holy spells turn dark.',
     swap: {
       light_healing: 'dark_mending', middle_cure: 'dark_cure', mass_cure: 'mass_dark_cure', heal: 'dark_heal', cure_toxin: 'purge',
-      regrowth: 'rot_mend', holy_smite: 'unholy_smite', consecrate: 'desecrate', turn_undead: 'rebuke_life', summon_angel: 'summon_wraith', smite_evil: 'grave_smite',
+      regrowth: 'rot_mend', healing_draught: 'embalming_draught', holy_smite: 'unholy_smite', consecrate: 'desecrate', turn_undead: 'rebuke_life', summon_angel: 'summon_wraith', smite_evil: 'grave_smite',
     },
   },
   infernal: {
@@ -177,6 +177,78 @@ export const RACE_CLASS = {
     arcane: { name: 'Mana Engine', flavour: 'A mana reservoir built into the frame, and warding runes etched in the plating.', mods: { mpPct: 0.1, mdef: 3 } },
     nature: { name: 'Clockwork Garden', flavour: 'You tend nature the way you tend gears.', mods: { natkPct: 0.05, def: 1 } },
     monk: { name: 'Pistons', flavour: 'Every punch is driven by a spring and timed to the tick.', mods: { when: 'unarmed', atkFlat: 1, acc: 5 } },
+  },
+  half_elf: {
+    martial: { name: 'Two-School Fencing', flavour: 'Taught the human drill and the elven footwork both.', mods: { acc: 3, eva: 3 } },
+    hunter: { name: 'Half-Elven Eye', flavour: 'An elf\'s sight and a human\'s patience.', mods: { when: 'ranged', acc: 5, crit: 2 } },
+    shadow: { name: 'Belongs Nowhere', flavour: 'Nobody remembers the half-elf in the corner, and nobody\'s spells find you easily.', mods: { eva: 3, crit: 3, mdef: 1 } },
+    divine: { name: 'Bridge Between', flavour: 'You pray in two tongues, and both gods listen.', mods: { healPct: 0.1, mpPct: 0.05 } },
+    arcane: { name: 'Mixed Blood', flavour: 'Half an elf\'s magic and all of a human\'s method.', mods: { matkPct: 0.08, mpPct: 0.08 } },
+    nature: { name: 'Edge of the Wood', flavour: 'Raised where the farms meet the forest.', mods: { natkPct: 0.08, acc: 3 } },
+    monk: { name: 'Patient Mind', flavour: 'Discipline comes easily to someone used to keeping calm.', mods: { mdef: 3, eva: 2 } },
+  },
+  werewolf: {
+    martial: { name: 'Wolf\'s Jaws', flavour: 'You fight like the pack: low, fast and for the throat.', mods: { crit: 4, atkFlat: 1 } },
+    hunter: { name: 'Scent Tracker', flavour: 'You follow blood by smell, and one kill puts you on the next scent: killing a foe lets you move again.', mods: { acc: 3, traits: ['opportunist'] } },
+    shadow: { name: 'Night Prowler', flavour: 'Silent paws that never give anyone a free strike.', mods: { eva: 3, crit: 4, traits: ['slippery'] } },
+    divine: { name: 'Moon\'s Grace', flavour: 'Like Lupusregina Beta, a cleric with a wolf\'s grin: the moon blesses your healing and your own wounds.', mods: { healPct: 0.1, regen: 0.01 } },
+    arcane: { name: 'Feral Sorcery', flavour: 'Spells howled more than spoken, by a body that shrugs off what comes back.', mods: { matkPct: 0.05, hpPct: 0.05 } },
+    nature: { name: 'Pack Mother', flavour: 'Wolves know you as one of theirs: your summoned beasts stay longer.', mods: { natkPct: 0.05, hpPct: 0.05, traits: ['wild'] } },
+    monk: { name: 'Claw and Fang', flavour: 'Your hands are claws already.', mods: { when: 'unarmed', crit: 5, atkFlat: 1 } },
+  },
+  dragonoid: {
+    martial: { name: 'Dragon\'s Strength', flavour: 'A dragon\'s muscles under a man\'s coat.', mods: { atkPct: 0.1 } },
+    hunter: { name: 'Dragon\'s Eyes', flavour: 'Slit pupils that see the heat of living things.', mods: { acc: 5, crit: 3 } },
+    shadow: { name: 'Coiled Strike', flavour: 'Still as a sleeping wyrm, then very fast.', mods: { crit: 6, def: 1 } },
+    divine: { name: 'Dragon Faith', flavour: 'Dragons were worshipped once; something of that answers your prayers.', mods: { healPct: 0.1, def: 1 } },
+    arcane: { name: 'Draconic Blood', flavour: 'Magic was a dragon\'s first language, and fire its first word.', mods: { matkPct: 0.1, dmgType: { fire: 0.1 } } },
+    nature: { name: 'Wyrm Druid', flavour: 'The land remembers the dragons.', mods: { natkPct: 0.1, def: 1 } },
+    monk: { name: 'Iron Butler', flavour: 'Like Sebas Tian: a monk\'s bare fists with a dragon behind them.', mods: { when: 'unarmed', atkFlat: 3 } },
+  },
+  slime: {
+    martial: { name: 'Absorbing Body', flavour: 'Blows sink into you, and you close around the weapon and strike back.', mods: { counter: 0.1, fort: 3 } },
+    hunter: { name: 'Acid Spitter', flavour: 'You aim with your whole body.', mods: { when: 'ranged', acc: 4, crit: 3 } },
+    shadow: { name: 'Swallowed Whole', flavour: 'Like Solution Epsilon, you hide what you take inside yourself and slowly digest it.', mods: { crit: 3, eva: 3, drain: 0.05 } },
+    divine: { name: 'Gel Chalice', flavour: 'Your body holds blessed water like a vessel.', mods: { healPct: 0.1, fort: 2 } },
+    arcane: { name: 'Living Solvent', flavour: 'Your body is a reagent: acid magic comes easily.', mods: { dmgType: { acid: 0.2 }, mpPct: 0.05 } },
+    nature: { name: 'Mould and Ooze', flavour: 'Kin to every damp thing that grows, and as hard to kill.', mods: { natkPct: 0.05, regen: 0.02 } },
+    monk: { name: 'Boneless', flavour: 'No bones to break and no joints to lock.', mods: { eva: 3, fort: 4 } },
+  },
+  dullahan: {
+    martial: { name: 'Headless Rider', flavour: 'A knight of the dead who fought on after losing his head.', mods: { def: 1, fort: 3, acc: 2 } },
+    hunter: { name: 'Head Held High', flavour: 'Lift your head above the battle line to see further.', mods: { when: 'ranged', range: 1, crit: 3 } },
+    shadow: { name: 'Eyes Around Corners', flavour: 'Your head peers around corners while your body waits.', mods: { crit: 4, acc: 4 } },
+    divine: { name: 'Herald of Death', flavour: 'You announce deaths, and your god of death listens closely.', mods: { healPct: 0.15, mdef: 1 } },
+    arcane: { name: 'Grave Lantern', flavour: 'Your head shines with cold witch-light.', mods: { dmgType: { negative: 0.1 }, mdef: 2 } },
+    nature: { name: 'Barrow Warden', flavour: 'You guard the old burial mounds and what grows on them.', mods: { natkPct: 0.05, def: 1, fort: 2 } },
+    monk: { name: 'Gauntlet Brawler', flavour: 'Like Yuri Alpha, you fight with spiked gauntlets and a straight back.', mods: { when: 'unarmed', atkFlat: 2, def: 1 } },
+  },
+  brain_eater: {
+    martial: { name: 'Cold Calculation', flavour: 'You see where each blow will land before it is thrown.', mods: { acc: 4, eva: 2 } },
+    hunter: { name: 'Predicted Path', flavour: 'You shoot where the mind behind the target means to go.', mods: { when: 'ranged', acc: 7 } },
+    shadow: { name: 'Torturer\'s Hands', flavour: 'Like Neuronist Painkill, you know exactly where it hurts most.', mods: { crit: 7 } },
+    divine: { name: 'Mind Priest', flavour: 'You pray with the whole of a vast mind, and no will can be forced on it.', mods: { healPct: 0.05, mdef: 4 } },
+    arcane: { name: 'Vast Intellect', flavour: 'A head swollen with thought.', mods: { matkPct: 0.15 } },
+    nature: { name: 'Fungal Mind', flavour: 'You think with the moulds, and they think with you.', mods: { natkPct: 0.1, mdef: 2 } },
+    monk: { name: 'Mind over Body', flavour: 'A soft body driven by a hard will.', mods: { mdef: 3, fort: 3 } },
+  },
+  ogre: {
+    martial: { name: 'Overwhelming Size', flavour: 'You do not dodge; you are too big to need to.', mods: { hpPct: 0.1, atkFlat: 2 } },
+    hunter: { name: 'Boulder Arm', flavour: 'Ogres throw rocks; you draw a bow like you are throwing one.', mods: { when: 'ranged', atkFlat: 3 } },
+    shadow: { name: 'Club from the Dark', flavour: 'Big things can wait quietly too.', mods: { crit: 3, atkFlat: 2 } },
+    divine: { name: 'Gut Priest', flavour: 'Your god is hunger, and hunger is generous to the well fed.', mods: { healPct: 0.05, hpPct: 0.15 } },
+    arcane: { name: 'Brute Magic', flavour: 'Your spells are crude and loud, and you can take a beating while you cast them.', mods: { matkPct: 0.05, hpPct: 0.15 } },
+    nature: { name: 'Hill Shaman', flavour: 'You know the bogs and the bone-heaps of the foothills.', mods: { natkPct: 0.05, hpPct: 0.1, def: 1 } },
+    monk: { name: 'Stone Fists', flavour: 'Fists the size of a man\'s head.', mods: { when: 'unarmed', atkFlat: 4 } },
+  },
+  minotaur: {
+    martial: { name: 'Bull\'s Charge', flavour: 'Head down and through: anyone who backs away from you gets the horns.', mods: { atkFlat: 1, def: 1, traits: ['zoc'] } },
+    hunter: { name: 'Herdsman\'s Aim', flavour: 'Your nation drives herds of men; you never lose one.', mods: { acc: 3, def: 1, crit: 2 } },
+    shadow: { name: 'Maze Lurker', flavour: 'A minotaur in the dark of the maze waits where the passages meet: you start every fight hidden.', mods: { crit: 4, traits: ['ambush'] } },
+    divine: { name: 'Horned God', flavour: 'You worship the bull of the labyrinth, who blesses the horns.', mods: { healPct: 0.1, atkFlat: 1 } },
+    arcane: { name: 'Maze Geometry', flavour: 'The geometry of labyrinths is a kind of magic, and a kind of armour.', mods: { matkPct: 0.05, def: 1, mdef: 1 } },
+    nature: { name: 'Pasture Druid', flavour: 'Grass, cattle and blood.', mods: { natkPct: 0.05, hpPct: 0.1 } },
+    monk: { name: 'Horn and Hoof', flavour: 'Butt, kick and stamp.', mods: { crit: 3, atkFlat: 1, fort: 2 } },
   },
 };
 

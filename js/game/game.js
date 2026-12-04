@@ -1949,7 +1949,7 @@ export class Game {
   recruit(n, wage = 0) {
     const S = this.S;
     if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
-    const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'druid', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
+    const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'alchemist', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
     let c = S.companions[n.id];
     if (!c) {
       c = CH.newCharacter({ id: n.id, name: n.name, race: n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, cls: R.cls, karma: n.karma || 0 });
@@ -2605,7 +2605,7 @@ export class Game {
     const S = this.S;
     const r = RECIPES.find((x) => x.id === rid);
     if (!r || r.station !== station) return 'Wrong station.';
-    if ((S.player.skills[r.skill] || 0) < r.lvl) return `Requires ${r.skill} ${r.lvl}.`;
+    if (CH.craftSkill(S.player, r.skill) < r.lvl) return `Requires ${r.skill} ${r.lvl}.`;
     for (const [id, n] of Object.entries(r.in)) if (CH.invCount(S.inv, id) < n) return `Missing ${ITEMS[id].name}.`;
     for (const [id, n] of Object.entries(r.in)) CH.invRemove(S.inv, id, n);
     this.advanceTime(r.mins * 60);

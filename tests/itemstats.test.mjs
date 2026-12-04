@@ -14,7 +14,7 @@ test('every field on a piece of equipment is either shown or not a stat', () => 
   const NOT_STATS = new Set(['id', 'stack', 'weight', 'value', 'name', 'type', 'slot', 'kind', 'weapon', 'mat', 'vis', 'rarity', 'desc', 'silk']);
   const SHOWN = new Set(['dmg', 'lvl', 'matk', 'mp', 'heal', 'def', 'wc', 'eva', 'disguise', 'mdef', 'hpPct', 'attr', 'crit', 'resist', 'acc']);
   const W_NOT = new Set(['name', 'vis', 'dmg', 'price', 'weight', 'noMetal', 'matk']);
-  const W_SHOWN = new Set(['range', 'cls', 'dtype', 'crit', 'critMult', 'finesse', 'sword', 'two', 'acc', 'minRange', 'ranged', 'magic', 'unarmed']);
+  const W_SHOWN = new Set(['range', 'cls', 'dtype', 'crit', 'critMult', 'finesse', 'sword', 'two', 'acc', 'minRange', 'ranged', 'magic', 'unarmed', 'pierce', 'gun']);
   for (const it of equipment) {
     for (const k of Object.keys(it)) assert.ok(NOT_STATS.has(k) || SHOWN.has(k), `${it.id}.${k} is neither shown nor known to be cosmetic`);
     for (const k of Object.keys(it.weapon || {})) assert.ok(W_NOT.has(k) || W_SHOWN.has(k), `${it.id}.weapon.${k} is neither shown nor known to be cosmetic`);

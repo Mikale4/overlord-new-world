@@ -13,8 +13,9 @@ test('every base class starts with a passive that visibly changes a stat', () =>
     const pas = (CLASSES[id].grants[1] || []).filter((a) => ABILITIES[a]?.kind === 'passive');
     assert.ok(pas.length >= 1, id + ' has a level-1 passive');
     const c = make(id);
-    // give rangers their bow so Keen Eye is on
+    // give rangers their bow so Keen Eye is on, and gunners their musket for Firearms Training
     if (id === 'ranger') c.equip.main = 'shortbow';
+    if (id === 'gunner') c.equip.main = 'musket_iron';
     const b = CH.passiveBreakdown(c).find((x) => x.id === pas[0]);
     assert.ok(b.active, id + ': ' + b.why);
     assert.ok(b.diffs.length + b.resist.length > 0, id + ' passive changes something on the sheet');

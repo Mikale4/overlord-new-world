@@ -20,8 +20,8 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower']);
-const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle', empower: 'star' };
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed']);
+const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
@@ -402,7 +402,7 @@ export class BattleView {
     if (!flaskHurts(U, t)) return head('<small>no effect</small>');
     const r = t.resist?.[U.dtype] ?? 1;
     if (r < 0) return head('<small>heals it</small>');
-    const d = flaskDamage(U, t) * r * (this.b.has(t, 'fortress') ? 0.5 : 1), lo = Math.round(d * 0.9), hi = Math.round(d * 1.1);
+    const d = flaskDamage(U, t) * r * (this.b.has(t, 'fortress') ? 0.5 : 1) * (this.cur?.traits.has('brew') ? 1.25 : 1), lo = Math.round(d * 0.9), hi = Math.round(d * 1.1);
     if (hi <= 0) return head('<small>no effect</small>');
     return head(`<small>${t.hp}/${t.maxHp}</small>`) + `<div class="fc-main"><span class="fc-dmg">${lo === hi ? lo : lo + '–' + hi}</span>${lo >= t.hp ? '<span class="fc-kill">Lethal</span>' : hi >= t.hp ? '<span class="fc-kill maybe">May kill</span>' : ''}</div>`;
   }
@@ -727,6 +727,7 @@ export class BattleView {
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
     this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m, prev, area: !!(ab.aoe || ab.line || (e.ability === 'item' && e.aoe)) };
     if (e.ability === 'item') return this.itemAct(e, m, tm, tp);
+    if (ab.flask) return this.flaskAct(e, m, tm, tp, ab);
     if (e.anim === 'attack') return this.meleeAct(e, u, m, tp, ab);
     if (e.anim === 'shoot') return this.shotAct(e, u, m, tm, tp, missed);
     return this.spellAct(e, u, m, tm, tp, ab, out);
@@ -763,16 +764,22 @@ export class BattleView {
     else if (anim === 'punch') this.vfx.glow(cp.clone().addScaledVector(dir, 0.35), 0.5, 0xffe8c0, 0.12);
   }
   async shotAct(e, u, m, tm, tp, missed) {
-    const bow = m.userData.weapon === 'bow';
+    const w = m.userData.weapon, bow = w === 'bow', gun = w === 'gun' || w === 'pistol';
     playAction(m, bow ? 'draw' : 'shoot', 0.55);
-    await this.wait(0.36);
+    await this.wait(gun ? 0.22 : 0.36);
     const dir = tp.clone().sub(m.position).setY(0).normalize();
-    const from = m.position.clone().addScaledVector(dir, 0.3); from.y += (m.userData.height || 1.8) * 0.68;
+    const from = m.position.clone().addScaledVector(dir, gun ? (w === 'gun' ? 1.1 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
     const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
     if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
     Object.assign(this.actCtx, { kind: 'shot', from, to: tm ? this.chest(tm) : to });
+    await this.loose(m, from, to, tm);
+  }
+  // one missile from a held weapon: an arrow from a bow, a ball from a gun (with its flash, smoke and report)
+  loose(m, from, to, tm) {
+    const w = m.userData.weapon;
+    if (w === 'gun' || w === 'pistol') { this.sfx('gunshot', { pistol: w === 'pistol' }, m); this.shake(w === 'gun' ? 0.12 : 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' }); }
     this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m);
-    await this.vfx.arrow(from, to);
+    return this.vfx.arrow(from, to);
   }
   castAnim(ab) {
     if (ab.school === 'martial') return 'cheer';
@@ -835,6 +842,20 @@ export class BattleView {
       this.sfx('explode', { dtype: e.dtype, size: e.aoe || 0.6 }, to); this.vfx.explode(to, e.aoe || 0.6, e.dtype); this.shake(0.2);
     } else { playAction(m, 'channel', 0.45); this.sfx('drink', {}, m); await this.wait(0.2); }
   }
+  // An alchemist's flask or draught: lobbed in an arc, bursting where it lands (in a cloud of its element over an
+  // area, a splash on one foe), or caught by the ally it was thrown to.
+  async flaskAct(e, m, tm, tp, ab) {
+    playAction(m, 'shoot', 0.5);
+    this.sfx('swing', {}, m);
+    await this.wait(0.25);
+    const col = ab.kind === 'heal' ? (ab.energy === 'negative' ? 0x8a5ac0 : 0x4a8aff) : ab.kind === 'buff' ? 0xd8e0f0 : ELEM[ab.dtype] || 0xffffff;
+    const from = this.chest(m), to = tm && !ab.aoe ? this.chest(tm) : tp.clone().setY(tp.y + 0.4);
+    if (tm === m) { this.sfx('drink', {}, m); return; } // drunk, not thrown
+    await this.vfx.orb(from, to, col, { size: 0.3, arc: 1.3 });
+    this.sfx('shatter', {}, to);
+    if (ab.aoe) { this.sfx('explode', { dtype: ab.dtype, size: ab.aoe }, to); this.vfx.explode(to, ab.aoe, ab.dtype); this.shake(0.15); }
+    else if (ab.kind === 'spell') this.vfx.burst(to, 12, { col: [col, 0xffffff], speed: 2.5, g: 6, life: 0.5, size: 0.08, glow: false, floor: to.y - 1.1 });
+  }
   // The swing, shot or missile of a second, third... blow of the same action. Called once per blow, before any of
   // that blow's events show (a block and the damage that gets through it are one blow; flame-blade, execute and
   // lightning-arc damage ride on a blow and add no swing of their own). An area blow is one swing for everyone.
@@ -849,7 +870,7 @@ export class BattleView {
       if (!this.lunged.includes(c.m)) { const home = c.m.position.clone(); c.m.userData.home = home; this.lunged.push(c.m); this.tween(0.07, (k) => c.m.position.copy(home).addScaledVector(c.dir, c.reach * k)); }
       await this.wait(0.3 * (SWING_HIT[c.anim] ?? 0.5));
       this.strikeFx(c.m, c.dir, c.anim, c.col, c.reach);
-    } else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); this.sfx('bow', {}, c.m); await this.vfx.arrow(c.from, c.to); }
+    } else if (c.kind === 'shot') { playAction(c.m, c.m.userData.weapon === 'bow' ? 'draw' : 'shoot', 0.35); await this.wait(0.18); await this.loose(c.m, c.from, c.to); }
     else if (c.kind === 'missiles') await c.lands[c.n - 1];
   }
   // between the missiles of one cast there is no extra pause: the next missile's landing sets the pace

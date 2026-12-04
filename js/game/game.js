@@ -1299,7 +1299,7 @@ export class Game {
     if (t === 'treasury' || t === 'ledger') { this.ui.openMenu('guild', t === 'treasury' ? 'treasury' : 'rooms'); return; }
     if (t === 'bed') return this.useBed(blk, info);
     if (t === 'chest') return this.openChest(blk, info);
-    if (t === 'altar') { this.ui.openDialogue(this.dialogueFor('altar', {})); return; }
+    if (t === 'altar') { this.ui.openDialogue(this.dialogueFor('altar', { at: { x: blk.x, y: blk.y, z: blk.z } })); return; }
     if (['forge', 'anvil', 'alchemy', 'kitchen', 'campfire'].includes(t)) { this.ui.openCraft(t); return; }
   }
   // The sign on premises you could rent or buy (world/structures.js ownedPlan), and on the guild's unbuilt rooms.

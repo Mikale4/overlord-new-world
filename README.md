@@ -167,6 +167,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 **Living world**
 - About 150 NPCs (27 of them canon characters) with daily routines (work, meals, inn, temple, patrols, sleep in their own beds), memory of what you
   did to or for them, and affection.
+- A temple altar is only as good as who is there. You can pray at it or leave an offering at any hour, but a
+  wedding needs a priest of that temple standing near, awake; the altar says who is tending the candles, or that
+  nobody is. The cemetery crypt's altar is no temple's: nothing answers a prayer there, unless you are undead.
 - Six nations (Re-Estize, Baharuth, the Slane Theocracy, Argland, the Draconic Kingdom, later the Sorcerer Kingdom)
   with leaders, military, economy and stability that drift every few days; relations between them; 11 factions with
   reputation (towns, guild, crown, temple, underworld, lizardmen, Nazarick, the Theocracy…).
@@ -303,13 +306,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   reason, and nothing is overwritten.
 - **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
   in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
+- **Climbing out of water.** Swimming up never lifts you over an edge as high as the water's surface, so pushing
+  against a bank, a quay or a well's rim pulls you up onto it, when its top is no more than a block above the
+  water. In a deep well you rise along the wall first. (Carne's well used to hold anyone who fell in.)
 - **Walkability is tested.** A headless test floods every village, town, camp, lair and dungeon with the player's
-  own moves (step up one block, fall any height, swim up) and runs the flood backwards: it fails on any spot you
-  can get into but not out of, and on any door, bed, seat, counter or chest nobody can reach. It runs on the world
-  as it starts and again with the story flags that rebuild it (Carne's palisade, burned Hollin, the Katze camp, a
-  guild undercroft under each house it can be dug beneath). It found, and these are now fixed: both of E-Rantel's
-  inns had their own doorway walled shut by the guest-room partition, the palisade ran through Emmot's house and
-  across the store's front, a den bed was blocked by crates, and the old mine's stair stopped three blocks short.
+  own moves (step up one block, fall any height, swim up, climb out of water) and runs the flood backwards: it
+  fails on any spot you can get into but not out of, and on any door, bed, seat, counter or chest nobody can reach.
+  It runs on the world as it starts and again with the story flags that rebuild it (Carne's palisade, burned
+  Hollin, the Katze camp, a guild undercroft under each house it can be dug beneath), and over the whole of
+  Arwintar and the Royal Capital (as it starts, burning, and rebuilt) from the gate you arrive by. It found, and
+  these are now fixed: both of E-Rantel's inns had their own doorway walled shut by the guest-room partition, the
+  palisade ran through Emmot's house and across the store's front, a den bed was blocked by crates, the old mine's
+  stair stopped three blocks short, and a hay bale sat under the doorway of Arwintar's coach house.
 
 **Careers**
 - **Noble path:** be knighted for valour or buy a title (Knight → Baron → Viscount → Count), receive fiefs, set taxes

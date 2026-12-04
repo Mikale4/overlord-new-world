@@ -17,6 +17,34 @@ export function inWater(world, p) {
   return world.getBlock(Math.floor(p.x), Math.floor(p.y + 0.6), Math.floor(p.z)) === B.WATER;
 }
 
+// Climbing out of water. Swimming alone never lifts you over an edge as high as the water's own surface (you leave
+// the water before your feet clear it), so a swimmer pushing against an edge pulls up onto it, as out of a pond or
+// a well, when its top is no more than a block above the surface. From deep water you rise along the wall first.
+// (dx, dz): the direction being pushed. Returns true when it moved the body, by a climb or a rise toward one.
+function climbOut(world, body, dx, dz) {
+  // the next column along: a long frame can stop you a little short of the wall, so not from where your edge is
+  const p = body.pos, cx = Math.floor(p.x), cz = Math.floor(p.z), nx = cx + dx, nz = cz + dz;
+  if (nx === cx && nz === cz) return false;
+  let surf = Math.floor(p.y + 0.6);
+  while (world.getBlock(cx, surf, cz) === B.WATER && surf < 255) surf++;
+  let ledge = null;
+  for (let ty = Math.floor(p.y) + 1; ty <= surf + 1; ty++) {
+    if (solidAt(world, nx + 0.5, ty - 1, nz + 0.5) && !solidAt(world, nx + 0.5, ty, nz + 0.5) && !solidAt(world, nx + 0.5, ty + 1, nz + 0.5)) { ledge = ty; break; }
+  }
+  if (ledge == null) return false;
+  if (ledge - p.y > 2.1) { body.vel.y = Math.max(body.vel.y, 3); return true; }
+  if (boxHits(world, p.x, ledge, p.z)) return false; // no room overhead to pull up through
+  // onto the ledge, just past its lip; or onto the middle of it, if the lip is crowded
+  const at = [[dx > 0 ? nx + R + 0.02 : dx < 0 ? nx + 1 - R - 0.02 : p.x, dz > 0 ? nz + R + 0.02 : dz < 0 ? nz + 1 - R - 0.02 : p.z], [nx + 0.5, nz + 0.5]];
+  for (const [x, z] of at) {
+    if (boxHits(world, x, ledge, z)) continue;
+    p.x = x; p.z = z; p.y = ledge;
+    body.vel.y = 0; body.onGround = true; body.stepped = 0.2; body.climbed = true;
+    return true;
+  }
+  return false;
+}
+
 // body: {pos:{x,y,z}, vel:{x,y,z}, onGround}. wish: desired horizontal velocity {x,z}. Returns body.
 export function moveBody(world, body, wish, dt, o = {}) {
   const p = body.pos, v = body.vel;
@@ -34,12 +62,14 @@ export function moveBody(world, body, wish, dt, o = {}) {
   let nx = p.x + v.x * dt;
   if (boxHits(world, nx, p.y, p.z)) {
     if (body.onGround && !boxHits(world, nx, p.y + 1.05, p.z) && !boxHits(world, p.x, p.y + 1.05, p.z)) { p.y += 1.05; body.stepped = 0.12; }
+    else if (water && !o.fly && climbOut(world, body, Math.sign(v.x), 0)) nx = p.x;
     else { nx = p.x; v.x = 0; }
   }
   p.x = nx;
   let nz = p.z + v.z * dt;
   if (boxHits(world, p.x, p.y, nz)) {
     if (body.onGround && !boxHits(world, p.x, p.y + 1.05, nz) && !boxHits(world, p.x, p.y + 1.05, p.z)) { p.y += 1.05; body.stepped = 0.12; }
+    else if (water && !o.fly && climbOut(world, body, 0, Math.sign(v.z))) nz = p.z;
     else { nz = p.z; v.z = 0; }
   }
   p.z = nz;

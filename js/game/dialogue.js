@@ -28,7 +28,7 @@ export function buildDialogue(g, kind, ctx) {
   if (kind === 'sleeping') return sleeping(g, ctx.npc, ctx.ent);
   if (kind === 'unseen') return unseen(g, ctx.npc, ctx.ent);
   if (kind === 'companion') return companion(g, ctx.id);
-  if (kind === 'altar') return altar(g);
+  if (kind === 'altar') return altar(g, ctx.at);
   if (kind === 'guard_confront') return guardConfront(g, ctx);
   return { who: '...', text: '...', opts: [{ label: 'Leave', fn: () => null }] };
 }
@@ -713,16 +713,44 @@ function companion(g, id) {
   };
 }
 
-function altar(g) {
+// An altar: the temple's, where the priest who keeps it may or may not be in at the moment, or the old one in the
+// crypt under E-Rantel's cemetery, which belongs to nobody the temple would own.
+function altar(g, at) {
   const S = g.S;
+  const temple = at && Object.values(g.world.plan.buildings).find((b) => b.kind === 'temple' && at.x >= b.bbox[0] && at.x <= b.bbox[3] && at.z >= b.bbox[2] && at.z <= b.bbox[5] && at.y >= b.oy);
+  if (at && !temple) return darkAltar(g);
+  // the priests of this temple who are in it now, awake (sim/npcs.js: the temple schedule keeps them at the altar
+  // from five in the morning till half past nine at night)
+  const priests = Object.values(S.npcs).filter((n) => n.alive && n.role === 'priest' && temple && (n.home === temple.id || String(n.work || '').startsWith(temple.id + ':')));
+  // with no place given (a test's stub game), the altar is the temple's, its priest in attendance
+  const here = !at ? { name: 'The priest', mem: [], stub: true } : priests.find((n) => { const e = g.entities.npc.get(n.id); return e && e.state !== 'sleep' && Math.hypot(e.body.pos.x - at.x, e.body.pos.z - at.z) < 14; });
   const fiance = Object.values(S.npcs).find((n) => n.romance === 3 && n.alive);
-  const opts = [
-    ...(fiance ? [{ label: `Hold your wedding with ${fiance.name} (${fmtCoins(500)}: the priest, the feast, the rings)`, off: S.coin < 500, fn: () => wedding(g, fiance) }] : []),
-    { label: 'Pray for a while (30 min)', fn: () => { g.advanceTime(1800); const c = pc(g); if (RACES[c.race].undead) return { who: 'Altar of the Four', text: 'The holy symbols seem to press against your skin like a hand pushing you away. Nothing answers you.', opts: [bye('Leave')] }; c.mp = Math.min(CH.derived(c).maxMp, c.mp + 5); CH.addKarma(c, 1); return { who: 'Altar of the Four', text: 'You kneel. For a while, the noise of the world falls away.', opts: [bye('Rise')] }; } },
-  ];
-  for (const amt of [50, 500]) opts.push({ label: `Donate ${fmtCoins(amt)} to the temple`, off: S.coin < amt, fn: () => { if (S.coin < amt) return null; S.coin -= amt; CH.addKarma(pc(g), amt / 25); g.factionRep('temple', amt / 50); return { who: 'Altar of the Four', text: 'A priest nods his thanks as the coins drop into the offering box.', opts: [bye('Leave')] }; } });
+  const opts = [];
+  if (fiance) {
+    const label = `Hold your wedding with ${fiance.name} (${fmtCoins(500)}: the priest, the feast, the rings)`;
+    if (here) opts.push({ label, off: S.coin < 500, fn: () => wedding(g, fiance) });
+    else opts.push({ label: `${label}: there is no priest here to marry you`, off: true, fn: () => null });
+  }
+  opts.push({ label: 'Pray for a while (30 min)', fn: () => { g.advanceTime(1800); const c = pc(g); if (RACES[c.race].undead) return { who: 'Altar of the Four', text: 'The holy symbols seem to press against your skin like a hand pushing you away. Nothing answers you.', opts: [bye('Leave')] }; c.mp = Math.min(CH.derived(c).maxMp, c.mp + 5); CH.addKarma(c, 1); return { who: 'Altar of the Four', text: 'You kneel. For a while, the noise of the world falls away.', opts: [bye('Rise')] }; } });
+  for (const amt of [50, 500]) opts.push({ label: `Donate ${fmtCoins(amt)} to the temple`, off: S.coin < amt, fn: () => {
+    if (S.coin < amt) return null;
+    S.coin -= amt; CH.addKarma(pc(g), amt / 25); g.factionRep('temple', amt / 50);
+    if (here && !here.stub) remember(here, dayOf(S.t), 'Gave to the temple', { aff: amt >= 500 ? 4 : 1 });
+    const text = here ? `${here.name} murmurs a blessing as the coins drop into the offering box.` : 'The coins drop into the offering box. Nobody is here to see it but the Four.';
+    return { who: 'Altar of the Four', text, opts: [bye('Leave')] };
+  } });
   opts.push(bye('Leave'));
-  return { who: 'Altar of the Four Great Gods', text: 'Candles burn before the symbols of the Four: Fire, Water, Wind and Earth.', opts };
+  const who = here ? `${here.name} tends the candles nearby.` : priests.length ? 'The priest is not here just now.' : '';
+  return { who: 'Altar of the Four Great Gods', text: `Candles burn before the symbols of the Four: Fire, Water, Wind and Earth.${who ? ' ' + who : ''}`, opts };
+}
+function darkAltar(g) {
+  const c = pc(g), undead = RACES[c.race].undead;
+  const pray = () => {
+    g.advanceTime(1800);
+    if (undead) { c.mp = Math.min(CH.derived(c).maxMp, c.mp + 10); return { who: 'Crypt altar', text: 'Something down here answers you. The cold settles into your bones like a welcome, and your strength returns.', opts: [bye('Rise')] }; }
+    return { who: 'Crypt altar', text: 'You kneel on the cold stone. Nothing answers, and you find you are glad of it.', opts: [bye('Rise')] };
+  };
+  return { who: 'Crypt altar', text: 'An old stone altar in the dark under the mausoleum, its top stained brown. Whoever prayed here last was not praying to the Four.', opts: [{ label: 'Kneel and pray (30 min)', fn: pray }, bye('Leave')] };
 }
 
 // ------------------------------------------------------------------ romance

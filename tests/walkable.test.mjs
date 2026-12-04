@@ -3,12 +3,14 @@
 // to find any cell you can get into but never out of (a pit, a stairwell missing a step), and every door, bed,
 // seat, counter and interactive block that nobody can reach at all. It runs once with no story flags and again
 // with the flags that change the world: the palisade going up round Carne, Hollin burned, the guild's undercroft
-// built under each house it can be bought for, the Katze camp, and so on.
+// built under each house it can be bought for, the Katze camp, and so on. The Empire's capital and the Kingdom's are
+// flooded whole from the gate you arrive by, the royal capital also burned and rebuilt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../js/world/world.js';
 import { PLACES } from '../js/world/geo.js';
 import { B } from '../js/data/blocks.js';
+import { cityGenerator } from '../js/world/cities.js';
 
 const LEAVES = new Set([B.LEAVES, B.PINE_LEAVES, B.BIRCH_LEAVES]);
 const BOXES = {
@@ -16,24 +18,37 @@ const BOXES = {
   greenclaw: [45, 45], hideout: [45, 45], mine: [45, 45], crypt: [35, 40],
 };
 
-function audit(W, flags, cx, cz, rx, rz) {
+function audit(W, flags, cx, cz, rx, rz, start = null) {
   const x0 = cx - rx, x1 = cx + rx, z0 = cz - rz, z1 = cz + rz, ZN = z1 - z0 + 1;
   const S = (x, y, z) => W.isSolid(x, y, z), Wt = (x, y, z) => W.isWater(x, y, z);
   const key = (x, y, z) => ((x - x0) * ZN + (z - z0)) * 128 + y;
   const dec = (k) => { const y = k % 128, r = (k - y) / 128; return [Math.floor(r / ZN) + x0, y, (r % ZN) + z0]; };
   const inBox = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
-  const settle = (x, y, z) => { while (y > 1 && !S(x, y - 1, z) && !Wt(x, y, z) && !Wt(x, y - 1, z)) y--; return y; };
+  // you fall until you land or your feet are in water (game/physics.js moveBody)
+  const settle = (x, y, z) => { while (y > 1 && !S(x, y - 1, z) && !Wt(x, y, z)) y--; return y; };
   const moves = (x, y, z) => {
-    const out = [];
-    if ((Wt(x, y, z) || Wt(x, y + 1, z)) && !S(x, y + 1, z) && !S(x, y + 2, z)) out.push([x, y + 1, z]);
+    const out = [], wet = Wt(x, y, z);
+    let surf = y;
+    if (wet) {
+      while (Wt(x, surf, z)) surf++; // the first dry block above: the water's surface
+      if (Wt(x, y + 1, z) && !S(x, y + 2, z)) out.push([x, y + 1, z]); // swim up, as far as the top water block
+      if (!S(x, y - 1, z)) out.push([x, y - 1, z]); // sink
+    }
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, nz = z + dz;
       if (!S(nx, y, nz) && !S(nx, y + 1, nz)) out.push([nx, settle(nx, y, nz), nz]);
-      else if (S(nx, y, nz) && !S(nx, y + 1, nz) && !S(nx, y + 2, nz) && !S(x, y + 2, z)) out.push([nx, y + 1, nz]);
+      // a step up needs your feet on something: a swimmer afloat cannot step
+      else if (S(x, y - 1, z) && S(nx, y, nz) && !S(nx, y + 1, nz) && !S(nx, y + 2, nz) && !S(x, y + 2, z)) out.push([nx, y + 1, nz]);
+      // climbing out of water onto an edge no higher than a block above the surface (physics.js climbOut)
+      if (wet) for (let ty = y + 1; ty <= surf + 1; ty++) {
+        if (!(S(nx, ty - 1, nz) && !S(nx, ty, nz) && !S(nx, ty + 1, nz))) continue;
+        if (ty - y <= 2 && !S(x, ty, z) && !S(x, ty + 1, z)) out.push([nx, ty, nz]);
+        break;
+      }
     }
     return out;
   };
-  let st = null;
+  let st = start;
   for (let r = 0; r < 30 && !st; r++) for (let dx = -r; dx <= r && !st; dx++) for (const dz of [-r, r]) {
     const x = cx + dx, z = cz + dz, y = W.surfaceY(x, z);
     if (W.standable(x, y, z) && !Wt(x, y, z)) { st = [x, y, z]; break; }
@@ -112,5 +127,16 @@ test('a guild undercroft dug under each house it can be bought for is walkable, 
   const rooms = Object.fromEntries(['barracks', 'infirmary', 'workshop', 'yard', 'office', 'vault'].map((r) => ['guild.room.' + r, 2]));
   for (const [base, place] of [['er_forsale_a', 'erantel'], ['er_forsale_b', 'erantel'], ['carne_h7', 'carne']]) {
     assert.deepEqual(auditAll({ 'guild.base': base, ...rooms, 'shop.er_shop': 3, 'shop.carne_corner': 3 }, [place]), [], base);
+  }
+});
+
+test('Arwintar and the royal capital: no pits you cannot leave, and every door, bed and counter is reachable from the gate', () => {
+  for (const [city, flags] of [['arwintar', {}], ['capital', {}], ['capital', { 'capital.fire': 1 }], ['capital', { 'capital.fire': 1, 'capital.rebuilt': 1 }]]) {
+    const W = new World(flags, cityGenerator(city, flags)), A = W.plan.meta[city].arrival;
+    const hx = Math.floor(W.X / 2), hz = Math.floor(W.Z / 2);
+    const r = audit(W, flags, hx, hz, hx - 1, hz - 1, [A.x, A.y, A.z]);
+    const bad = [...(r.traps.length ? [`${r.traps.length} cells you cannot climb out of, e.g. ${r.traps.slice(0, 4).join(' ')}`] : []), ...r.miss.map((m) => 'cannot reach ' + m)];
+    assert.ok(r.cells > 20000, `${city} floods (${r.cells} cells)`);
+    assert.deepEqual(bad, [], `${city} ${JSON.stringify(flags)}`);
   }
 });

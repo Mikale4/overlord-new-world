@@ -438,7 +438,9 @@ function coachPlan(out) {
   out.push({
     id: 'arw_coachyard', bbox: [COACH.x0, BASE - 1, COACH.z0, COACH.x1, BASE + 8, COACH.z1],
     paint(p) {
-      p.cols(15, 135, 21, 139, (x, z) => { if ((x + z) % 3 === 0) p.set(x, BASE + 1, z, B.HAY); });
+      // hay on the floor of the coach house, either side of an aisle from the door (x 18) to the back wall: a bale
+      // stood just inside the door, where a lintel overhead leaves no room to step up onto it
+      p.cols(15, 135, 21, 139, (x, z) => { if ((x + z) % 3 === 0 && Math.abs(x - 18) > 1 && z > 135) p.set(x, BASE + 1, z, B.HAY); });
       // a coach of the Imperial post: a closed body on four wheels, a blue roof, a lamp by the box
       p.box(25, BASE + 1, 134, 29, BASE + 1, 134, B.FENCE);
       for (const [x, z] of [[26, 135], [29, 135], [26, 138], [29, 138]]) p.set(x, BASE + 1, z, B.LOG);
@@ -492,7 +494,12 @@ function lotsPlan(out) {
     const dxA = Math.abs(l.cx - CX), dzA = Math.abs(l.cz - CZ);
     const rot = dxA < dzA ? (l.cx > CX ? 3 : 1) : (l.cz > CZ ? 0 : 2);
     const sx = rot % 2 === 0 ? w : d, sz = rot % 2 === 0 ? d : w;
-    out.addBuilding([building({ id: 'arw_house_' + n++, kind: 'home', place: 'arwintar', style, floors, w, d, rot, y: BASE, x: l.x0 + Math.floor((11 - sx) / 2), z: l.z0 + Math.floor((11 - sz) / 2) })]);
+    const house = building({ id: 'arw_house_' + n++, kind: 'home', place: 'arwintar', style, floors, w, d, rot, y: BASE, x: l.x0 + Math.floor((11 - sx) / 2), z: l.z0 + Math.floor((11 - sz) / 2) });
+    // no lamp post or avenue tree on the step or in the way of a front door: one stood on arw_house_6's doorstep
+    const m = house.meta, ox = Math.sign(m.door.x - m.inside.x), oz = Math.sign(m.door.z - m.inside.z);
+    const inFront = (q, wide) => { const ax = (q.x - m.door.x) * ox + (q.z - m.door.z) * oz, lat = Math.abs((q.x - m.door.x) * oz - (q.z - m.door.z) * ox); return ax >= 0 && ax <= 2 + wide && lat <= 1 + wide; };
+    for (const [list, wide] of [[LAMPS, 0], [AVENUE_TREES, 1]]) for (let i = list.length - 1; i >= 0; i--) if (inFront(list[i], wide)) list.splice(i, 1);
+    out.addBuilding([house]);
   }
 }
 

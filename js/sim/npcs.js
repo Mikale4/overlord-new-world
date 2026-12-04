@@ -295,7 +295,7 @@ export function scheduleFor(n, hour, day, story = {}) {
       return { act: 'home', anchor: 'home' };
     case 'guild': // with a room for their job under the base (rpg/owned.js), members work there by day
       if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
-      if (n.work && h >= 8 && h < 18) return { act: 'work', anchor: 'work' };
+      if ((n.work || n.workAt) && h >= 8 && h < 18) return { act: 'work', anchor: 'work' }; // workAt: a guard's post on your land
       return { act: 'home', anchor: 'home' };
     default:
       return { act: 'wander', anchor: 'center' };

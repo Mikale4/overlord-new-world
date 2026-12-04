@@ -251,6 +251,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Trade, haggle, sell loot; rent inn rooms (and sleep in the bed you paid for), eat, rest.
 - Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty). It is marked on both maps
   with a blue house sign labelled "Your home", and the town map's legend lists it first, with its name and door.
+  Beyond that, you can buy **land of your own** outside the borderlands and build a whole settlement on it (see
+  "Your land" below).
 - Two-storey buildings have a stair of planks up an inside wall to the floor above, with a rail round the stairwell.
   Upstairs, a home has a bedroom (bed, chest, table, shelves) and other buildings a store room. The stair keeps clear of
   beds, counters and chests, and of the way down a guild's undercroft. Where no stair fits (the Magicians' Guilds, the
@@ -299,7 +301,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   below −300).
 - Heteromorphic races are feared or attacked in human towns until you hide your face — or until E-Rantel becomes
   the Sorcerer Kingdom, after which they are tolerated.
-- Found your own guild (needs level 10, a property, Iron rank or 5 quest deeds, 200c), then create custom guild NPCs
+- Found your own guild (needs level 10, a property (a house, or the manor on your land), Iron rank or 5 quest deeds, 200c), then create custom guild NPCs
   Nazarick-style from a level budget that grows with your level: race, class, level, karma, looks, personality,
   setting, backstory.
 - **Making NPCs of your own:** every race and class has its own costly way to make followers (necromancers raise the
@@ -687,6 +689,63 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   and alchemy bench, a sanded yard with dummies and butts, a desk and contract board, strongboxes), and a room you
   cannot pay for goes dark. Arches still bricked up carry a sign with the cost. Members work in the room for their
   job by day and sleep in the barracks bunks; the strongbox opens the treasury and the desk the guild's ledger.
+- **Or seat the guild on your land.** From the Guild tab or the Land tab you can move the guild's seat from your
+  house in town to the manor house on your land, and back. On the land each room is a building of its own on a lot
+  (see below), built with materials as well as coin. The rooms under the house stay there, empty, and are the
+  guild's again if the seat comes back.
+
+**Your land**
+- **A charter for land.** The Mayor of E-Rantel (Panasolei) and the city's clerks sell charters for tracts beyond
+  the borderlands where nobody has built yet: "Is there land to be had beyond the borderlands?". There are three
+  sites, one to a person: meadowland on the Kingdom's frontier (80 gold; wheat does half again as well, timber,
+  stone and iron worse), a clearing on the edge of the Great Forest of Tob (70 gold; timber, herbs and mushrooms
+  do far better, raids come more often), and hill country under the Azerlisia Mountains (100 gold; stone and iron
+  do far better, farms poorly). Shunned races pay half again if the clerk has seen what you are; hostile ones are
+  refused.
+- **It is a map of its own, off the borderlands map.** The Land tab of the menu has "Take the road to your land"
+  (six hours, or four with a horse of your own once stables stand there), and on the land, "Take the road back to
+  the borderlands". You can also walk out along the road west. Time passes on
+  the road. You come back to where you left the borderlands. Saves keep the land, everything on it, and where you
+  stood on it. Your land is part of your save, not shared with anyone; the game is built so that, when it has more
+  than one player, each would hold land of their own.
+- **24 lots along two roads and two lanes, round a square** with a statue, lamps, benches and a signpost. Each empty
+  lot has fence posts at its corners and a sign: read it, or open the Land tab, and pick a lot to build on.
+- **Twenty buildings to choose from**, in four groups, plus a palisade:
+  - Home and people: the **manor house** (40 gold plus 60 wood and 40 stone, 4 days; the first thing you must
+    build; two storeys, beds and chests that are yours, the seat of the land; it counts as your home), **tenant
+    cottages** (up to 8; each family is 4 more hands to work the land), a **chapel** (everything the land makes is
+    a tenth more) and **stables** (the road takes 4 hours with your horse).
+  - Work: **farmsteads** (24 wheat a day), **lumber camps** (14 wood), a **quarry and mine** (18 stone and 3 iron
+    ore; a stepped cut into the rock you can climb down into), **herb gardens** (Enfine herb and mushrooms), a
+    **smithy** (smelts 8 iron ore from the store into 4 ingots a day; its forge is yours to use), a **still-room**
+    (brews 2 minor healing potions a day from the store's herbs; its alchemy bench is yours to use), a **mill and
+    bakery** (24 wheat into 16 loaves), **storehouses** (600 more room in the land's store each) and a **market hall**
+    (sells up to 4 gold of the store's surplus a day at four-fifths of its worth, keeping back what the land needs).
+  - Defence: **watchtowers** (up to 4; a stone tower with a stair up its side to a lookout under a slate roof; each
+    makes a raid 40% less likely) and the **palisade** (18 gold and 200 wood, 5 days: sharpened logs round the whole
+    settlement with gates on the road; raids half as likely).
+  - The guild: **barracks, infirmary, workshops, training yard, contract office and vault**, each the guild room of
+    that name (same price, level and effect as under a house), built only while the guild's seat is on your land.
+  Each building shows what it costs, what materials it takes, how many days it takes, the hands it needs and how
+  many may stand. You pay when you order it. The builders take the materials from the land's store and buy in
+  whatever it lacks at three times its worth. While it goes up you see foundations, log scaffolds at the corners
+  and stacked materials on the lot; when it is done the finished building stands there and the journal says so.
+  You can pull a building down (not the manor while the guild sits in it).
+- **Hands and wages.** The manor's household is 2 hands and each cottage 4. Working buildings take their hands in
+  lot order; one without enough stands idle, and the Land tab says which. Each hand at work costs 3 copper a day.
+  If you cannot pay, nobody works until you can.
+- **The land's store.** What the land makes goes into its store (300 goods, plus 600 for each storehouse); open it
+  at the first chest in the manor or at a storehouse's chest. When it is full, the rest is wasted and the journal
+  tells you once.
+- **Raids** come only on nights you are away: 4% to 6% a night by site, less for each watchtower, the palisade and
+  each guild guard living there. Raiders carry off 30% of each stack in the store, unless the guild's vault stands
+  on the land. The Land tab shows the chance as it stands.
+- **Your people live there.** With the guild seated on your land, its members live in the barracks (the manor
+  until it stands) and work in the building for their job by day; a guard with no vault to mind keeps watch at the
+  foot of a watchtower, or by the road in. With no house in town, the manor is your home: you can train and
+  commission workers, they work there, and what they make goes into the land's store. You sleep in the manor's
+  beds (the well-rested bonus at home), and companions you send home while you are on your land wait at the
+  manor's door.
 
 **Sound and look**
 - People are built the way Trap Trick's are (its townsfolk builder, `js/render/people.js` and `vox.js`, ported from
@@ -749,6 +808,10 @@ These are honestly missing or only partial. None of them has a button pretending
   (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
+- **Your land is yours alone, and its tenants are counted, not met.** There is no multiplayer yet: the land lives
+  in your save. The tenants and hands who work the farms, quarries and workshops are numbers in the Land tab, not
+  people walking about; only your guild's members live there in person. Raids are lines in the journal, not fights
+  on your land. A spouse still lives only in a house in town.
 - **No children after marriage.**
 - **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
   follow the story and you, but you cannot argue, ask follow-up questions or change their minds by talking; the
@@ -763,7 +826,7 @@ index.html, css/game.css
 js/main.js               entry point
 js/world/                terrain generation, structures, chunked voxel storage, meshing, small-voxel props,
                          the city of Arwintar (arwintar.js), the Royal Capital (reestize.js), the walkable-city
-                         registry (cities.js)
+                         registry (cities.js), the map of your land (estate.js)
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
                          people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
                          blocky models and how everyone moves and holds things (models.js), effects
@@ -774,7 +837,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
-                         melting and reworking gear (smithing.js), horses (horses.js), the coach (coach.js)
+                         melting and reworking gear (smithing.js), horses (horses.js), the coach (coach.js),
+                         your land's rules (estate.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),

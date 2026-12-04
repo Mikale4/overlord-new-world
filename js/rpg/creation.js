@@ -11,6 +11,13 @@ import { CLASSES, BASE_CLASSES } from '../data/classes.js';
 import * as CH from './character.js';
 import { PLACES } from '../world/geo.js';
 import * as PER from '../data/personality.js';
+import { manor as landManor, storeCap, storeUsed } from './estate.js';
+
+// Your home: the house you bought in town or, failing that, the manor house on your land (rpg/estate.js). Workers live
+// and work there; with no town house their goods go to the land's store, which has only so much room.
+export const hasHome = (S) => !!S.house || landManor(S);
+const homeChest = (S) => (S.house || !landManor(S) ? (S.houseChest ||= []) : S.estate.store.items);
+const roomLeft = (S) => (S.house || !landManor(S) ? Infinity : Math.max(0, storeCap(S) - storeUsed(S)));
 
 // ------------------------------------------------------------------ what made NPCs can do
 // party: travels and fights with you. base: lives and works at your property. away: works out in the world.
@@ -51,7 +58,7 @@ export const METHODS = {
   apprentice: {
     name: 'Train an apprentice', icon: 'book', by: 'Any class at level 5+',
     desc: 'Take on a young apprentice and teach them your craft. Slow and expensive, but they learn your class and can grow.',
-    who(S) { const out = []; if (!bestBase(S, 5)) out.push('Level 5 in a base class'); if (!S.house) out.push('A home of your own to house them'); return out; },
+    who(S) { const out = []; if (!bestBase(S, 5)) out.push('Level 5 in a base class'); if (!hasHome(S)) out.push('A home of your own to house them (a town house or the manor on your land)'); return out; },
     options(S) {
       const k = bestBase(S, 5) || 'fighter';
       const own = RACES[race(S)].acceptance === 'accepted' ? [] : [race(S)];
@@ -104,7 +111,7 @@ export const METHODS = {
     who(S) {
       const out = [];
       if (!((race(S) === 'dwarf' && L(S) >= 4) || (race(S) === 'automaton' && L(S) >= 3) || arcane(S) >= 6)) out.push('Dwarf at level 4+, Automaton at level 3+, or an arcane caster of level 6+');
-      if (!S.house) out.push('A home with room for a workshop');
+      if (!hasHome(S)) out.push('A home with room for a workshop');
       return out;
     },
     options(S) { return { types: ['fighter', 'guard', 'laborer', 'smith', 'mount'], maxLevel: Math.max(1, L(S)) }; },
@@ -123,7 +130,7 @@ export const METHODS = {
   homunculus: {
     name: 'Grow a homunculus', icon: 'flask', by: 'Arcane caster level 4+ with Intelligence 14+',
     desc: 'An artificial person grown in a flask of herbs, fungus and mana. Small, clever and short-tempered.',
-    who(S) { const out = []; if (arcane(S) < 4 || attr(S, 'int') < 14) out.push('Arcane caster level 4+ and Intelligence 14+'); if (!S.house) out.push('A home with an alchemy bench'); return out; },
+    who(S) { const out = []; if (arcane(S) < 4 || attr(S, 'int') < 14) out.push('Arcane caster level 4+ and Intelligence 14+'); if (!hasHome(S)) out.push('A home with an alchemy bench'); return out; },
     options(S) { return { types: ['alchemist', 'researcher', 'cook', 'familiar'], maxLevel: Math.max(1, Math.floor(arcane(S) / 2) + 1) }; },
     quote(S, o) { const lv = o.lvl; return { items: [['enfine_herb', 3 + lv * 2], ['mushroom', 2 + lv], ['mana_potion', 1], ...(lv >= 3 ? [['gemstone', 1]] : [])], coin: 150 * lv, mp: 30 + lv * 5, days: 3, upkeep: 1, notes: ['Needs a few coppers of herbs a day to stay alive'] }; },
     make() { return { race: 'human', cls: 'mage', form: 'homunculus' }; },
@@ -181,7 +188,7 @@ export const METHODS = {
   brood: {
     name: 'Lay a brood', icon: 'paw', by: 'Insectoid at level 3+',
     desc: 'Feed and lay a clutch; one hatchling survives to serve you. Costs you a great deal of food and strength.',
-    who(S) { const out = []; if (race(S) !== 'insectoid' || L(S) < 3) out.push('Insectoid race at level 3+'); if (!S.house) out.push('A home to keep the brood chamber in'); return out; },
+    who(S) { const out = []; if (race(S) !== 'insectoid' || L(S) < 3) out.push('Insectoid race at level 3+'); if (!hasHome(S)) out.push('A home to keep the brood chamber in'); return out; },
     options(S) { return { types: ['fighter', 'guard', 'laborer', 'farmer', 'scout'], races: ['insectoid'], maxLevel: Math.max(1, L(S) - 1) }; },
     quote(S, o) { const lv = o.lvl; return { items: [['raw_meat', 6 + lv * 3], ['mushroom', 2 + lv]], hpPct: 0.3, injured: 1, days: 3 + lv, upkeep: 1, notes: ['Laying takes a third of your HP and a day of rest'] }; },
     make(S, o) { return { race: 'insectoid', cls: o.type === 'scout' ? 'ranger' : 'warrior', form: null, look: { scale: 0.85 } }; },
@@ -233,7 +240,7 @@ function pactKind(S) {
 
 // ------------------------------------------------------------------ limits
 export function capacity(S) {
-  const max = 1 + Math.floor(L(S) / 5) + (S.house ? 2 : 0) + (S.guild ? 3 : 0);
+  const max = 1 + Math.floor(L(S) / 5) + (S.house ? 2 : 0) + (landManor(S) ? 2 : 0) + (S.guild ? 3 : 0); // a manor on your land (rpg/estate.js) houses two more
   const used = Object.values(S.made || {}).filter((m) => !m.gone && m.method !== 'guild').length;
   return { max, used };
 }
@@ -259,7 +266,7 @@ export function quote(S, id, o, w) {
   if (opts.bodies && !opts.bodies.includes(o.body)) q.problems.push('Choose a body');
   if (o.body === 'horse' && o.type !== 'mount') q.problems.push('Horses only serve as mounts');
   if (id === 'tame' && o.type === 'mount' && o.body !== 'horse' && o.body !== 'dire_wolf') q.problems.push('Only horses and dire wolves can carry you');
-  if (NPC_TYPES[o.type]?.where === 'base' && !S.house) q.problems.push('Workers need a home of yours to live and work in');
+  if (NPC_TYPES[o.type]?.where === 'base' && !hasHome(S)) q.problems.push('Workers need a home of yours to live and work in (a town house or the manor on your land)');
   if (S.coin < q.coin) q.problems.push(`Need ${q.coin} copper (you have ${S.coin})`);
   for (const [it, n] of q.items) if (!has(S, it, n)) q.problems.push(`Need ${n} × ${ITEMS[it]?.name || it} (you have ${S.inv.find((x) => x.id === it)?.n || 0})`);
   if (q.mp && S.player.mp < q.mp) q.problems.push(`Need ${q.mp} MP (you have ${Math.floor(S.player.mp)})`);
@@ -307,21 +314,21 @@ export function makeChar(S, id, o, q, uid) {
 const CHEST_MAX = 60;
 function chestAdd(S, id, n) {
   if (!ITEMS[id] || n <= 0) return 0;
-  const cur = S.houseChest.find((x) => x.id === id);
+  const C = homeChest(S), cur = C.find((x) => x.id === id);
   const have = cur?.n || 0;
-  const take = Math.max(0, Math.min(n, CHEST_MAX - have));
+  const take = Math.max(0, Math.min(n, CHEST_MAX - have, roomLeft(S)));
   if (!take) return 0;
-  if (cur) cur.n += take; else S.houseChest.push({ id, n: take });
+  if (cur) cur.n += take; else C.push({ id, n: take });
   return take;
 }
 function chestTake(S, id, n) {
-  const cur = S.houseChest.find((x) => x.id === id);
+  const C = homeChest(S), cur = C.find((x) => x.id === id);
   if (!cur || cur.n < n) return false;
   cur.n -= n;
-  if (cur.n <= 0) S.houseChest.splice(S.houseChest.indexOf(cur), 1);
+  if (cur.n <= 0) C.splice(C.indexOf(cur), 1);
   return true;
 }
-const chestN = (S, id) => S.houseChest.find((x) => x.id === id)?.n || 0;
+const chestN = (S, id) => homeChest(S).find((x) => x.id === id)?.n || 0;
 const JUNK = ['goblin_ear', 'ogre_tusk', 'troll_hide', 'bone', 'horn_goblin', 'wolf_pelt', 'boar_hide', 'lich_dust', 'ectoplasm'];
 
 // Every made NPC (and guild member) with a job works once a day. Returns lines for the journal.
@@ -339,7 +346,7 @@ export function dailyWork(S, ctx) {
   for (const w of workers) {
     const lv = CH.totalLevel(w.c), job = w.m.job;
     const out = (n) => Math.max(1, Math.round(n * (1 + lv * 0.08) * (cook && job !== 'cook' && NPC_TYPES[job].where === 'base' ? 1.2 : 1) * (NPC_TYPES[job].where === 'base' ? ctx.workMul || 1 : 1) * PER.workMul(w.c)));
-    if (NPC_TYPES[job]?.where === 'base' && !S.house) continue; // homeless workers do nothing
+    if (NPC_TYPES[job]?.where === 'base' && !hasHome(S)) continue; // homeless workers do nothing
     if (job === 'merchant' && w.m.shop) continue; // minding one of your shops instead (see careers.js)
     switch (job) {
       case 'laborer': put('wood', out(2)); put('stone', out(2)); if (rng() < 0.5) put('iron_ore', out(1)); break;

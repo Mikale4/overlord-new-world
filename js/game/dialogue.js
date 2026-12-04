@@ -19,6 +19,7 @@ import * as TALK from '../sim/talk.js';
 import * as RV from '../rpg/rivals.js';
 import { hoursAt } from '../ui/minimap.js';
 import * as PER from '../data/personality.js';
+import * as EST from '../rpg/estate.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -332,6 +333,7 @@ function guildOptions(g, n, ent, opts) {
 
 function propertyOptions(g, n, ent, opts) {
   const S = g.S;
+  if (n.id !== 'carne_chief') opts.push({ label: 'Is there land to be had beyond the borderlands?', fn: () => landMenu(g, n, ent) });
   const list = Object.entries(PROPERTIES).filter(([, p]) => (n.id === 'carne_chief' ? p.place === 'carne' : p.place === 'erantel') && (!p.when || p.when(S)));
   if (!list.length) return;
   opts.push({ label: 'Is there any property for sale?', fn: () => ({
@@ -351,6 +353,29 @@ function propertyOptions(g, n, ent, opts) {
       { label: 'Back', fn: () => npcMenu(g, n, ent) },
     ],
   }) });
+}
+
+// Charters for land of your own (rpg/estate.js): three tracts beyond the borderlands, one to a person.
+function landMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (S.estate) return { who: n.name, text: `"You hold a charter already: ${EST.SITES[S.estate.site].name.replace(/^./, (c) => c.toLowerCase())}. The city grants one to a person."`, opts: [back] };
+  const mark = g.acceptance() === 'shunned' && g.exposed() > 0.3 ? 1.5 : 1;
+  return {
+    who: n.name,
+    text: `"There is. The city sells charters for tracts beyond the borderlands where nobody has built yet: the land is yours to build up as you please, and whatever you raise on it is yours. Three are open."\n\n${EST.SITE_ORDER.map((k) => `${EST.SITES[k].name}: ${EST.SITES[k].desc}`).join('\n\n')}`,
+    opts: [
+      ...EST.SITE_ORDER.map((k) => {
+        const P = EST.SITES[k], price = Math.round(P.price * mark);
+        return { label: `Buy the charter: ${P.short} — ${fmtCoins(price)}`, off: S.coin < price, fn: () => {
+          if (g.acceptance() === 'hostile' && g.exposed() > 0.3) return { who: n.name, text: '"I will not sell to... to whatever you are."', opts: [bye('Leave')] };
+          const err = g.buyLand(k, price);
+          if (err) return { who: n.name, text: `"${err}"`, opts: [back] };
+          return { who: n.name, text: '"Here is the charter, sealed. The road out to it is marked on the back. Build what you like: it is yours."\n\n(Open the Land tab of the menu to travel there and to build.)', opts: [back] };
+        } };
+      }),
+      back,
+    ],
+  };
 }
 
 // ------------------------------------------------------------------ careers: titles, trade, soldiering
@@ -701,7 +726,7 @@ function companion(g, id) {
     opts: [
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
         : [{ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `"I'll be right here." ${c.name} will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } },
-          ...(S.house ? [{ label: 'Go home and wait for me there.', fn: () => { g.companionWait(id, 'home'); return { who: c.name, text: '"See you at home."', opts: [bye('Go')] }; } }] : [])]),
+          ...(S.house || (g.city?.estate && g.landManor()) ? [{ label: 'Go home and wait for me there.', fn: () => { g.companionWait(id, 'home'); return { who: c.name, text: '"See you at home."', opts: [bye('Go')] }; } }] : [])]),
       { label: `In battle: ${c.tactic === 'manual' ? 'I give the orders' : 'act on your own'} (switch)`, fn: () => { c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; return companion(g, id); } },
       ...(n && n.romance ? romanceOpts(g, n, null, 'companion') : []),
       { label: 'Part ways here', fn: () => { g.dismiss(id); if (n) n.aff = Math.max(n.aff, 10); return null; } },

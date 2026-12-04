@@ -50,6 +50,8 @@ import * as WAR from '../rpg/war.js';
 import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
 import * as PER from '../data/personality.js';
+import * as EST from '../rpg/estate.js';
+import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 const CHEST_LOOT = {
@@ -267,7 +269,8 @@ export class Game {
     const S = this.S;
     const p = this.player.body.pos, here = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
     // in a foreign city, where you stand there is kept apart from where you left the borderlands
-    if (this.city && S.abroad) { S.abroad.pos = here; (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); }
+    if (this.city?.estate) { S.estate.pos = here; (S.cityEdits ||= {}).estate = this.world.serializeEdits(); }
+    else if (this.city && S.abroad) { S.abroad.pos = here; (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); }
     else { S.pos = here; S.edits = this.world.serializeEdits(); }
     return JSON.stringify(S);
   }
@@ -331,7 +334,8 @@ export class Game {
     this.riding = false; this.lastRide = null;
     this.loading = true; // loading an older save doesn't write over the newest autosave
     try {
-      if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
+      if (S.estate?.here) this.enterEstate(S.estate.pos);
+      else if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
       else this.enterWorld(null);
     } finally { this.loading = false; }
     this.lastAutosave = Date.now();
@@ -613,6 +617,8 @@ export class Game {
     this.nazarickHourly();
     // room rental expiry
     if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
+    // buildings on your land go up (rpg/estate.js)
+    this.estateHourly();
     // creations that take days finish
     for (const [id, m] of Object.entries(S.made || {})) if (m.pending && S.t >= m.pending) {
       m.pending = 0;
@@ -635,7 +641,7 @@ export class Game {
     const fed = HR.daily(S);
     if (fed) this.journal(fed);
     // healing of injuries over days (twice as fast with a healer at home)
-    const healer = S.house && Object.entries(S.made || {}).some(([id, m]) => m.job === 'healer' && !m.gone && !m.pending && S.companions[id]);
+    const healer = CR.hasHome(S) && Object.entries(S.made || {}).some(([id, m]) => m.job === 'healer' && !m.gone && !m.pending && S.companions[id]);
     for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1) - GB.healBonus(S));
     // the people you made work, earn and cost upkeep
     this.creationsDaily(day, healer);
@@ -643,6 +649,7 @@ export class Game {
     this.careersDaily(day);
     // the guild's rooms, and the Tomb
     for (const l of GB.guildDaily(S, day)) this.journal(l);
+    for (const l of EST.estateDaily(S, day, !!this.city?.estate)) this.journal(l);
     this.nazarickDaily(day);
     // rival teams cool off, or go out to wait for you on the road
     const hunt = RV.daily(S, S.t, CH.totalLevel(S.player), Math.random);
@@ -722,6 +729,7 @@ export class Game {
   // In a foreign city you walk: the district banner, the law and its witnesses; nothing of the borderlands
   // (their places, war camps, the Tomb's watchers) reaches this far.
   cityPeriodic() {
+    if (this.landDirty && this.mode === 'explore') this.refreshLand();
     const S = this.S, pos = this.player.body.pos;
     const rn = this.city.gen.regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
@@ -853,7 +861,7 @@ export class Game {
   syncOwned() {
     const S = this.S;
     for (const [k, v] of Object.entries(OWN.ownedFlags(S))) if ((S.flags[k] ?? 0) !== v) this.setFlag(k, v);
-    OWN.assignRooms(S);
+    this.assignGuildRooms();
   }
   regenArea(x, z, r) {
     const W = this.world;
@@ -1660,6 +1668,7 @@ export class Game {
     if (t.gather) return this.gather(t.gather);
     if (t.block) return this.useBlock(t.block);
     if (t.travel) return this.ui.openTravel(t.travel);
+    if (t.travelHome && this.city?.estate) return this.ui.choice(`Take the road back to the borderlands? (${EST.travelHours(this.S)} hours)`, [{ label: 'Set out', fn: () => this.leaveEstate() }, { label: 'Stay', fn: () => {} }]);
     if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
@@ -1705,6 +1714,7 @@ export class Game {
     if (t === 'board') { this.ui.openBoard(); return; }
     if (t === 'sign' && info.premises) { this.ui.message(CAR.biz(S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises].buy ? 'For sale' : 'To let', this.premisesSign(info.premises)); return; }
     if (t === 'sign' && info.room) { this.ui.message(GB.UPGRADES[info.room].name, this.roomSign(info.room)); return; }
+    if (t === 'sign' && info.lot != null) { this.ui.openLand(info.lot); return; }
     if (t === 'sign') { this.ui.message(info.label || 'Signpost', info.text || 'The writing has worn away.'); return; }
     if (t === 'counter') {
       if (CAR.biz(S).shops[info.shop]) this.ui.openMenu('career', 'shop:' + info.shop);
@@ -1748,7 +1758,7 @@ export class Game {
     const b = bid && this.world.plan.buildings[bid];
     let allowed = false, why = '';
     if (!bid) allowed = true;
-    else if (S.house === bid || (S.guild && S.guild.base === bid)) allowed = true;
+    else if (S.house === bid || (S.guild && S.guild.base === bid) || this.city?.estate) allowed = true;
     else if (b.kind === 'inn') {
       if (info.room == null) why = 'This is the innkeeper\'s own bed, not one of the rooms.';
       else if (S.room && S.room.building === bid && (S.room.room === info.room || S.room.room == null)) allowed = true;
@@ -1764,8 +1774,9 @@ export class Game {
     const S = this.S;
     const key = `${this.city ? this.city.region + ':' : ''}${blk.x},${blk.y},${blk.z}`;
     const bid = info.building || this.buildingAt(blk.x, blk.z);
-    const mine = bid && (S.house === bid || S.guild?.base === bid || (S.room && S.room.building === bid && info.room === S.room.room));
+    const mine = this.city?.estate || (bid && (S.house === bid || S.guild?.base === bid || (S.room && S.room.building === bid && info.room === S.room.room)));
     S.chests ||= {};
+    if (info.store && S.estate) { this.sfx('chest'); return this.ui.openChest(S.estate.store, { owned: false, owner: null, bid, mine: true, key: EST.STORE_KEY, store: true }); } // the land's store
     if (!S.chests[key]) {
       // fill with a little loot once
       const rng = new RNG(blk.x * 31 + blk.z * 17 + blk.y);
@@ -1921,7 +1932,7 @@ export class Game {
     if (sleeping && !interrupted && hours >= 6) {
       for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
       const p = this.player.body.pos;
-      if (S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house) {
+      if ((S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house) || this.atLandHome()) {
         S.lastHomeDay = dayOf(S.t);
         const sp = S.spouse && S.npcs[S.spouse];
         if (sp && sp.alive && sp.home === S.house) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); }
@@ -2192,6 +2203,163 @@ export class Game {
     this.enterWorld(null);
     this.autosave('left city', true);
   }
+  // ------------------------------------------------------------------ your land (rpg/estate.js, world/estate.js)
+  // A map of its own, like a foreign city: S.pos and S.edits keep where you left the borderlands, S.estate.pos where
+  // you stood on your land when you saved, S.cityEdits.estate what you changed there.
+  enterEstate(at = null) {
+    const S = this.S;
+    if (!S.estate) return;
+    this.entities.clear();
+    this.convoy = null; this.aboard = null;
+    this.world = new World(S.flags, new EstateGenerator(S.flags, S.estate));
+    this.city = { region: 'estate', gen: this.world.gen, estate: true };
+    this.world.loadEdits(S.cityEdits?.estate);
+    S.estate.here = true;
+    this.intKey = null;
+    this.landDirty = null;
+    this.r.clearChunks();
+    this.assignGuildRooms();
+    const M = this.world.plan.meta.estate, p = this.player.body.pos;
+    if (at) { p.x = at.x; p.y = at.y; p.z = at.z; this.player.yaw = at.yaw || 0; }
+    else { p.x = M.arrival.x + 0.5; p.y = M.arrival.y; p.z = M.arrival.z + 0.5; this.player.yaw = M.arrivalYaw; if (this.camera) this.camera.yaw = M.arrivalYaw - Math.PI; }
+    this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
+    if (!this.world.standable(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), p.y, 6, 12) ?? this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.refreshPlayerModel();
+    if (this.mode !== 'menu') this.mode = 'explore';
+    this.lastRegion = null;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.ui.showHUD();
+  }
+  // Can you set out for your land from here? null if you can, else why not.
+  landTripProblem() {
+    const S = this.S;
+    if (!S.estate) return 'You hold no land. Buy a charter from Panasolei or the clerk at E-Rantel\'s city hall.';
+    if (this.city?.estate) return 'You are on your land.';
+    if (this.tomb || this.city || S.abroad) return 'You can only set out for your land from the borderlands.';
+    if (this.scenes?.active || !['explore', 'menu'].includes(this.mode)) return 'Not now.';
+    if (this.aboard) return 'Climb down from the wagon first.';
+    return null;
+  }
+  // The road to your land: hours on it (rpg/estate.js travelHours), with your party; anyone waiting stays.
+  goToLand() {
+    const why = this.landTripProblem();
+    if (why) return why;
+    const S = this.S, p = this.player.body.pos, h = EST.travelHours(S);
+    if (this.riding) this.dismount(null); // your horse waits where you left it
+    S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits();
+    this.ui.close?.(true);
+    this.advanceTime(h * HOUR);
+    this.enterEstate(null);
+    this.journal(`After ${h} hours on the road you reach your land: ${EST.SITES[S.estate.site].name}.`);
+    this.autosave('land', true);
+    return null;
+  }
+  leaveEstate() {
+    const S = this.S;
+    if (!this.city?.estate) return;
+    (S.cityEdits ||= {}).estate = this.world.serializeEdits();
+    S.estate.here = false; delete S.estate.pos;
+    this.ui.close?.(true);
+    this.enterWorld(null); // back where you set out from
+    const h = EST.travelHours(S);
+    this.advanceTime(h * HOUR);
+    this.journal(`${h} hours on the road bring you back to the borderlands.`);
+    this.autosave('left land', true);
+  }
+  // Build, pull down or finish something on your land: what changed is drawn again when you are next out walking
+  // there (lots: the lots that changed; what you had dug or placed on them is cleared).
+  landChanged(lots = []) {
+    this.assignGuildRooms();
+    if (!this.city?.estate) return;
+    (this.landDirty ||= new Set());
+    for (const i of lots) this.landDirty.add(i);
+    this.landDirty.add(-1);
+  }
+  refreshLand() {
+    const S = this.S, lots = [...(this.landDirty || [])].filter((i) => i >= 0);
+    this.landDirty = null;
+    if (!this.city?.estate) return;
+    const W = this.world, X = W.X, Z = W.Z;
+    for (const k of [...W.edits.keys()]) { const x = k % X, z = Math.floor(k / X) % Z; if (lots.some((i) => { const r = lotRect(i); return x >= r.x0 - 1 && x <= r.x1 + 1 && z >= r.z0 - 1 && z <= r.z1 + 1; })) W.edits.delete(k); }
+    (S.cityEdits ||= {}).estate = W.serializeEdits();
+    const p = this.player.body.pos, at = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
+    const inLot = lots.find((i) => { const r = lotRect(i); return p.x >= r.x0 && p.x <= r.x1 + 1 && p.z >= r.z0 && p.z <= r.z1 + 1; });
+    if (inLot != null) { const r = lotRect(inLot); at.x = r.cx + 0.5; at.z = (r.face < 0 ? r.z0 - 1 : r.z1 + 1) + 0.5; at.y = 25; } // out onto its road
+    this.enterEstate(at);
+  }
+  estateHourly() {
+    const S = this.S;
+    if (!S.estate) return;
+    const done = EST.finishBuilds(S, S.t);
+    if (!done.length) return;
+    for (const d of done) this.journal(d.works ? `The ${EST.WORKS[d.works].name.toLowerCase()} round your land is finished.` : `On your land: the ${EST.BUILDINGS[d.kind].name.toLowerCase()} on lot ${d.lot + 1} is finished.`, true);
+    this.assignGuildRooms();
+    this.landChanged(done.filter((d) => d.lot != null).map((d) => d.lot));
+  }
+  // the manor house on your land, as the map you are on has it (null: not built, or not on your land)
+  landManor() {
+    const i = EST.lotsOf(this.S).findIndex((l) => l && l.b === 'manor' && EST.isDone(l));
+    return i >= 0 && this.city?.estate ? this.world.plan.buildings['est_lot_' + i] || null : null;
+  }
+  atLandHome() {
+    const m = this.landManor(), p = this.player.body.pos;
+    return !!m && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === m.id;
+  }
+  buyLand(site, price = EST.SITES[site]?.price) {
+    const S = this.S, P = EST.SITES[site];
+    if (!P) return 'No such land.';
+    if (S.estate) return 'You already hold land.';
+    if (S.coin < price) return 'You do not have the money.';
+    S.coin -= price;
+    S.estate = EST.newEstate(site, S.t);
+    this.journal(`You bought a charter for land: ${P.name}. It is yours to build on. Open the Land tab to travel there and to build.`, true);
+    return null;
+  }
+  // Where the guild's people live: under the house in town, or on your land (in the barracks there once built,
+  // else the manor).
+  // The guild's people to their rooms (rpg/owned.js); on your land a guard with no vault to mind stands watch at a
+  // watchtower, or by the road in.
+  assignGuildRooms() {
+    const S = this.S;
+    OWN.assignRooms(S);
+    const land = S.guild?.base === 'estate' && S.estate, posts = land ? guardPosts(S.estate) : [];
+    let k = 0;
+    for (const id of S.guild?.members || []) {
+      const n = S.npcs[id];
+      if (!n) continue;
+      const post = land && S.made?.[id]?.job === 'guard' && !n.work ? posts[k++ % posts.length] : null;
+      if (post) n.workAt = { ...post }; else if (n.workAt) delete n.workAt;
+    }
+  }
+  guildHome() {
+    const S = this.S;
+    if (S.guild?.base !== 'estate') return { place: PROPERTIES_PLACE[S.guild?.base] || 'erantel', home: S.guild?.base };
+    return { place: 'estate', home: OWN.landHome(S) };
+  }
+  // Move the guild's seat between your town house and your land. Rooms dug under the house stay there, empty, and
+  // are the guild's again if the seat comes back; on your land the rooms are the buildings you put up there.
+  moveGuildSeat(to) {
+    const S = this.S, G = S.guild;
+    if (!G) return 'You have no guild.';
+    if (to === 'estate') {
+      if (G.base === 'estate') return 'The guild already sits on your land.';
+      if (!EST.manor(S)) return 'Build the manor house on your land first.';
+      (G.stored ||= {})[G.base] = G.rooms || {};
+      G.base = 'estate'; G.rooms = EST.landRooms(S);
+    } else {
+      if (!S.house) return 'You own no house in town.';
+      if (G.base === S.house) return 'The guild already sits in your house.';
+      G.base = S.house; G.rooms = G.stored?.[S.house] || {};
+    }
+    G.unpaid = false;
+    const H = this.guildHome();
+    for (const id of G.members || []) { const n = S.npcs[id]; if (n) { n.place = H.place; n.home = H.home; n.work = null; n.bunk = null; } }
+    this.assignGuildRooms();
+    this.entities.syncT = 0;
+    this.journal(to === 'estate' ? `${G.name} moves its seat to the manor on your land.` : `${G.name} moves its seat back to your house in town.`, true);
+    return null;
+  }
   // ------------------------------------------------------------------ inside the Great Tomb of Nazarick
   // Brought into the Tomb (world/tomb.js, game/tomb.js): why is 'prison', 'captive' or 'summons'; first is what you
   // last saw outside. S.pos and S.edits keep where you were in the borderlands, to come back to; nothing inside is
@@ -2270,8 +2438,9 @@ export class Game {
     const S = this.S, c = S.companions[id];
     if (!c) return;
     let x, y, z, place;
-    if (where === 'home' && S.house && !this.city && this.world.plan.buildings[S.house]) {
-      const b = this.world.plan.buildings[S.house];
+    const landHome = this.city?.estate && this.landManor();
+    if (where === 'home' && (landHome || (S.house && !this.city && this.world.plan.buildings[S.house]))) {
+      const b = landHome || this.world.plan.buildings[S.house];
       x = b.door.x + 0.5; z = b.door.z + 0.5; y = this.world.surfaceY(Math.floor(x), Math.floor(z)); place = 'your home';
     } else {
       const e = this.entities.comp?.get(id), p = e ? e.body.pos : this.player.body.pos;
@@ -2319,7 +2488,7 @@ export class Game {
     if (method === 'guild') {
       S.guild.members.push(id);
       S.made[id].types = Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar');
-      S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', place: PROPERTIES_PLACE[S.guild.base] || 'erantel', home: S.guild.base, bed: 0, alive: true, aff: 80, trust: 80, fear: 0, met: true, mem: [{ day: dayOf(S.t), text: 'Was created by you' }], gold: 0, karma: c.karma, lvl: o.lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, bio: o.bio || '', personality: o.personality || '' };
+      S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', ...this.guildHome(), bed: 0, alive: true, aff: 80, trust: 80, fear: 0, met: true, mem: [{ day: dayOf(S.t), text: 'Was created by you' }], gold: 0, karma: c.karma, lvl: o.lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, bio: o.bio || '', personality: o.personality || '' };
     }
     this.personaFloor(id);
     const T = CR.NPC_TYPES[o.type];
@@ -2336,7 +2505,7 @@ export class Game {
     if (!m || m.gone) return 'Gone.';
     if (m.pending) return 'Not ready yet.';
     if (job && !(m.types || []).includes(job)) return 'They cannot do that work.';
-    if (job && CR.NPC_TYPES[job].where === 'base' && !S.house) return 'You need a home for them to work at.';
+    if (job && CR.NPC_TYPES[job].where === 'base' && !S.house && !EST.manor(S)) return 'You need a home for them to work at.';
     if (job === 'fighter' && !S.party.includes(id)) {
       if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
       S.party.push(id);
@@ -2710,6 +2879,7 @@ export class Game {
   canReachFollower(who) {
     const S = this.S;
     if (who === S.player || S.party.some((id) => S.companions[id] === who)) return true;
+    if (this.city?.estate) return true; // your land: everyone who lives there is somewhere about
     if (this.city) return false;
     const here = this.buildingAt(this.player.body.pos.x, this.player.body.pos.z);
     return !!here && (here === S.house || here === S.guild?.base);
@@ -2720,7 +2890,7 @@ export class Game {
     const S = this.S;
     return [
       { text: 'Character level 10', ok: CH.totalLevel(S.player) >= 10 },
-      { text: 'Own property to serve as a base', ok: !!S.house },
+      { text: 'Own property to serve as a base (a house, or a manor on your land)', ok: !!S.house || EST.manor(S) },
       { text: 'Iron rank or higher with the Adventurers\' Guild, or 5 deeds of renown (quests)', ok: SOC.rankIndex(S.rank) >= 2 || (S.player.deeds.quests || 0) >= 5 },
       { text: 'Registration fee: 2 gold (200 copper)', ok: S.coin >= 200 },
     ];
@@ -2732,8 +2902,9 @@ export class Game {
     name = (name || '').trim().slice(0, 40);
     if (!name) return 'Your guild needs a name.';
     S.coin -= 200;
-    S.guild = { name, base: S.house, founded: S.t, members: [], npcBudgetUsed: 0 };
-    this.journal(`You founded the guild "${name}". Its base is your property.`, true);
+    S.guild = { name, base: S.house || 'estate', founded: S.t, members: [], npcBudgetUsed: 0 };
+    if (S.guild.base === 'estate') S.guild.rooms = EST.landRooms(S);
+    this.journal(`You founded the guild "${name}". Its base is ${S.house ? 'your property' : 'the manor on your land'}.`, true);
     this.rumor('guild_' + name, `a new guild called "${name}" has been founded by ${S.player.name}.`, 'erantel');
     return null;
   }

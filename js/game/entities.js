@@ -126,7 +126,7 @@ export class Entities {
       if (n.inParty) continue;
       const e = this.npc.get(n.id);
       // the people of a foreign city (sim/cityfolk.js) live only on its map, and the borderlands' only on theirs
-      const away = (REGIONS[n.place] ? n.place : null) !== city;
+      const away = (REGIONS[n.place] || n.place === 'estate' ? n.place : null) !== city; // (and your guild's on your land, only there)
       if (!n.alive || n.away || n.hiddenFromWorld || away) { if (e) this.remove(e); continue; }
       const tg = this.npcTarget(n, hour, day);
       if (!tg) { if (e) this.remove(e); continue; }

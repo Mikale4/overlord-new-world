@@ -20,7 +20,8 @@ export function buildCheck(S, id) {
   else if (S.guild.rooms?.[id]) problems.push('Already built.');
   if (U && CH.totalLevel(S.player) < U.lvl) problems.push(`Character level ${U.lvl}.`);
   if (U && S.coin < U.cost) problems.push(`${U.cost}c.`);
-  if (S.guild && S.house !== S.guild.base) problems.push('Your guild has no base: you no longer own the property.');
+  if (S.guild && S.guild.base === 'estate') problems.push('The guild sits on your land: its rooms are buildings you put up on your lots (the Land tab).');
+  else if (S.guild && S.house !== S.guild.base) problems.push('Your guild has no base: you no longer own the property.');
   return problems;
 }
 export function build(S, id, now) {

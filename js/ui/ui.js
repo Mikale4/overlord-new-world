@@ -37,12 +37,14 @@ import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
+import * as EST from '../rpg/estate.js';
+import { lotName } from '../world/estate.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
 
 
-const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
+const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
@@ -958,7 +960,7 @@ export class UI {
         <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
         ${id === 'player' ? '' : `<div class="row"><button class="btn" data-view="${id}">Character</button><button class="btn" data-eq="${id}">Equipment</button>
         <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>
-        ${c.waitAt ? `<span class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</span>${this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : ''}` : `<button class="btn" data-wait="${id}">Wait here</button>${S.house ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
+        ${c.waitAt ? `<span class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</span>${this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : ''}` : `<button class="btn" data-wait="${id}">Wait here</button>${S.house || (g.city?.estate && g.landManor()) ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
         ${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}${S.npcs[id]?.romance ? `<small class="hl">${esc(ROMANCE_STAGE[S.npcs[id].romance])}</small>` : ''}<button class="btn danger" data-dis="${id}">Dismiss</button></div>`}</div>`;
     }).join('');
     body.appendChild(list);
@@ -1157,7 +1159,7 @@ export class UI {
     ctx.scale(res / 512, res / 512);
     const u = 512 / cw;
     const key = region + ':' + JSON.stringify(g.city.gen.flagged('capital.fire').length ? [g.S.flags['capital.fire'], g.S.flags['capital.rebuilt']] : []);
-    if (this.cityImgFor !== key) { // repainted when the city changes (the capital's fire)
+    if (this.cityImgFor !== key || g.city.estate) { // repainted when the city changes (the capital's fire, what you build on your land)
       const c = document.createElement('canvas'); c.width = c.height = N;
       const c2 = c.getContext('2d'), img = c2.createImageData(N, N);
       img.data.set(g.city.gen.mapImage()); c2.putImageData(img, 0, 0);
@@ -1181,7 +1183,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    body.appendChild(el('p', 'muted', `${esc(g.city.gen.full || REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^[^:]+: /, ''))}.${g.city.tomb ? '' : ' Anyone in the street will tell you the way.'} ${esc(M.exitNote || '')}`));
+    body.appendChild(el('p', 'muted', `${esc(g.city.gen.full || REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^[^:]+: /, ''))}.${g.city.tomb || g.city.estate ? '' : ' Anyone in the street will tell you the way.'} ${esc(M.exitNote || '')}`));
   }
   buildMap() {
     const N = 256, cv = document.createElement('canvas');
@@ -1517,15 +1519,15 @@ export class UI {
       this.bind(body, '[data-found]', () => { const err = g.foundGuild($('#gname', body).value); if (err) this.toast(err); this.renderTab(); });
       return;
     }
-    const B = g.guildBudget();
+    const B = g.guildBudget(), land = S.guild.base === 'estate';
     const st = this.gn ||= { name: '', race: 'human', sex: 'f', cls: 'fighter', lvl: 1, karma: 0, personality: '', bio: '', traits: [] };
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
     body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
-      <p>Base: ${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
+      <p>Base: ${land ? 'the manor house on your land' : `${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''}`} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
       <h4 data-focus="rooms">Rooms of the base</h4>
-      ${S.house === S.guild.base ? '<p class="muted">The rooms are dug out under the house: a stair goes down from its floor. Your people work in the rooms for their jobs.</p>' : ''}
+      ${land ? '<p class="muted">On your land each room is a building of its own, put up on a lot from the Land tab. Your people live in the barracks there (else the manor) and work in the rooms for their jobs.</p>' : S.house === S.guild.base ? `<p class="muted">The rooms are dug out under the house: a stair goes down from its floor. Your people work in the rooms for their jobs.${EST.manor(S) ? ' With a manor on your land, you can move the guild\'s seat there from the Land tab, and put the rooms up as buildings of their own.' : ''}</p>` : ''}
       <p class="muted">Upkeep ${fmtCoins(GB.upkeep(S))} a day${S.guild.unpaid ? ' · <span class="warn">unpaid: the rooms stand empty</span>' : ''}. Members at the base without a job: ${GB.idleAtBase(S).map((c) => esc(c.name)).join(', ') || 'none'}.</p>
-      <div class="board">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<div class="qcard"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · then ${U.upkeep}c a day · level ${U.lvl}`}</small><p>${esc(U.desc)}</p>${has ? '' : `<button class="btn mini" data-room="${id}" ${pr.length ? `disabled title="${esc(pr.join(' '))}"` : ''}>Build</button>`}</div>`; }).join('')}</div>
+      <div class="board">${GB.ORDER.map((id) => { const U = GB.UPGRADES[id], has = S.guild.rooms?.[id], pr = GB.buildCheck(S, id); return `<div class="qcard"><b>${esc(U.name)}</b><small>${has ? (S.guild.unpaid ? 'built · not staffed' : 'built') : `${fmtCoins(U.cost)} · then ${U.upkeep}c a day · level ${U.lvl}`}</small><p>${esc(U.desc)}</p>${has ? '' : land ? `<button class="btn mini" data-landroom="${id}">Build it on your land</button>` : `<button class="btn mini" data-room="${id}" ${pr.length ? `disabled title="${esc(pr.join(' '))}"` : ''}>Build</button>`}</div>`; }).join('')}</div>
       ${GB.built(S, 'vault') || S.guild.treasury ? `<p data-focus="treasury">Treasury: <b>${fmtCoins(S.guild.treasury || 0)}</b> <button class="btn mini" data-dep="100">Deposit 100</button> <button class="btn mini" data-dep="1000">Deposit 1000</button> <button class="btn mini" data-wd="${S.guild.treasury || 0}">Withdraw all</button></p>` : ''}
       <h4>Members</h4>${S.guild.members.map((id) => { const c = S.companions[id]; return c ? `<p>${esc(c.name)} — ${esc(RACES[c.race].name)} ${esc(CH.buildLabel(c))}, karma ${c.karma}${S.party.includes(id) ? ' (with you)' : ''}${S.npcs[id]?.alive === false ? ' (dead)' : ''}</p>` : ''; }).join('') || '<p class="muted">No guild NPCs yet.</p>'}
       <div class="row"><button class="btn primary" data-gofollow>${icon('people')} Commission a member (any race, class and job)</button></div>
@@ -1555,7 +1557,88 @@ export class UI {
     this.bind(body, '[data-room]', (d) => { if (GB.build(S, d.room, S.t)) { g.sfx('levelup'); g.journal(`The guild's ${GB.UPGRADES[d.room].name.toLowerCase()} ${d.room === 'workshop' ? 'are' : 'is'} built.`, true); } else this.toast(GB.buildCheck(S, d.room)[0] || 'Cannot build that.'); this.renderTab(); });
     this.bind(body, '[data-dep]', (d) => { const n = GB.deposit(S, +d.dep); if (n) g.sfx('coin'); else this.toast('The vault is not built or staffed.'); this.renderTab(); });
     this.bind(body, '[data-wd]', (d) => { if (GB.withdraw(S, +d.wd)) g.sfx('coin'); this.renderTab(); });
+    this.bind(body, '[data-landroom]', () => { this.menuTab = 'land'; this.landLot = EST.lotsOf(S).findIndex((l) => !l); this.renderTab(); this.markTab(); });
     this.bind(body, '[data-gofollow]', () => { this.menuTab = 'followers'; this.mk = 'guild'; this.mkst = null; this.renderTab(); this.markTab(); });
+  }
+  // Your land (rpg/estate.js): travel there and back, how it stands, and what to build on each of its 24 lots.
+  openLand(lot = null) { this.landLot = lot; if (this.g.mode === 'explore') this.openMenu('land'); else { this.menuTab = 'land'; this.renderTab(); this.markTab(); } }
+  landCost(q) {
+    const mats = q.mat.map((m) => `${esc(ITEMS[m.id].name.toLowerCase())} ${m.n}${m.short ? ` <span class="muted">(${m.have} in the store, ${m.short} bought in for ${fmtCoins(m.price)})</span>` : ' <span class="muted">(from the store)</span>'}`).join(', ');
+    return `<b>${fmtCoins(q.total)}</b> · ${q.days} days to build${mats ? ` · ${mats}` : ''}`;
+  }
+  tab_land(body) {
+    const g = this.g, S = g.S, E = S.estate;
+    if (!E) {
+      body.innerHTML = `<h3>Land of your own</h3>
+        <p>Beyond the borderlands there is land to be had for anyone who can pay for a charter: a stretch of country of your own, a map you travel to and back from this tab. You build it up yourself, lot by lot: a manor house, cottages for tenants, farms, a lumber camp, a quarry and mine, a smithy, a still-room, storehouses, a market hall, a chapel, stables, watchtowers and a palisade, and, once your guild's seat is there, the guild's own buildings. What the land makes comes into its store each day.</p>
+        <div class="board">${EST.SITE_ORDER.map((k) => { const P = EST.SITES[k]; return `<div class="qcard"><b>${esc(P.name)}</b><small>${fmtCoins(P.price)}</small><p>${esc(P.desc)}</p></div>`; }).join('')}</div>
+        <p class="muted">Charters are sold by Panasolei at E-Rantel's city hall, and by the city's clerk: ask them whether there is any property for sale. You can hold one charter, and keep your house in town as well.</p>`;
+      return;
+    }
+    const P = EST.SITES[E.site], here = !!g.city?.estate, why = g.landTripProblem(), h = EST.travelHours(S);
+    const st = EST.staffing(S), yl = EST.dailyYield(S), working = st.filter((x) => x.ok).reduce((a, x) => a + x.need, 0);
+    const idle = st.filter((x) => !x.ok);
+    const conv = st.filter((x) => x.ok && EST.BUILDINGS[x.kind].convert).map((x) => { const C = EST.BUILDINGS[x.kind].convert; return `the ${EST.BUILDINGS[x.kind].name.toLowerCase()} turns up to ${Object.entries(C.from).map(([id, n]) => `${n * C.times} ${ITEMS[id].name.toLowerCase()}`).join(' and ')} into ${Object.entries(C.to).map(([id, n]) => `${n * C.times} ${ITEMS[id].name.toLowerCase()}`).join(' and ')}`; });
+    const sel = this.landLot != null && this.landLot >= 0 && this.landLot < EST.LOT_COUNT ? this.landLot : null;
+    const lotCard = (i) => {
+      const l = E.lots[i], D = l && EST.BUILDINGS[l.b], idleHere = l && idle.some((x) => x.lot === i);
+      const state = !l ? 'empty' : l.building ? 'busy' : idleHere ? 'idle' : 'up';
+      return `<button class="lotc ${state} ${sel === i ? 'on' : ''}" data-lot="${i}"><b>${i + 1}</b><small>${!l ? 'empty' : esc(D.name)}${l?.building ? ' (building)' : idleHere ? ' (idle)' : ''}</small></button>`;
+    };
+    const items = E.store.items.slice().sort((a, b) => b.n - a.n);
+    const W = EST.WORKS.palisade, wp = E.works?.palisade, wpr = EST.worksCheck(S, 'palisade');
+    let guild = '';
+    if (S.guild && S.guild.base !== 'estate') guild = `<p>${esc(S.guild.name)} has its seat in your house in town.${EST.manor(S) ? '' : ' Once the manor house here stands, the guild can move its seat to your land.'}</p>${EST.manor(S) ? '<p class="muted">Moving the seat: the rooms dug under your town house stay there, empty, and are the guild\'s again if the seat moves back. Here each room is a building you put up on a lot, and your guild\'s people come to live here.</p><div class="row"><button class="btn" data-seat="estate">Move the guild\'s seat to your land</button></div>' : ''}`;
+    else if (S.guild) guild = `<p>${esc(S.guild.name)} has its seat in the manor house here. Its rooms are the guild buildings on your lots: ${Object.keys(EST.landRooms(S)).map((r) => GB.UPGRADES[r].name).join(', ') || 'none yet'}. Its guards make raids less likely.</p>${S.house ? '<div class="row"><button class="btn" data-seat="house">Move the seat back to your house in town</button></div>' : ''}`;
+    else guild = `<p class="muted">With the manor house built, you can found a guild with its seat on your land (Guild tab).</p>`;
+    body.innerHTML = `<h3>${esc(P.name)} <small>yours since ${fmtDate(E.bought)}</small></h3>
+      <p class="muted">${esc(P.desc)}</p>
+      <div class="row">${here ? `<button class="btn primary" data-leave>Take the road back to the borderlands (${h} hours)</button>` : `<button class="btn primary" data-go ${why ? 'disabled' : ''}>Travel to your land (${h} hours)</button>`}</div>
+      ${!here && why ? `<p class="muted">${esc(why)}</p>` : ''}
+      <h4>How it stands</h4>
+      <p>Hands: <b>${working}</b> of ${EST.hands(S)} at work (the manor's household 2, each tenant cottage 4) · Wages ${fmtCoins(EST.wages(S))} a day${E.unpaid ? ' <span class="warn">unpaid: nobody is working</span>' : ''} · Store ${EST.storeUsed(S)} of ${EST.storeCap(S)} · Raid risk ${Math.round(EST.raidChance(S) * 1000) / 10}% a night while you are away${E.raids ? ` (raided ${E.raids} time${E.raids === 1 ? '' : 's'})` : ''}</p>
+      <p>Each day: ${Object.entries(yl).map(([id, n]) => `${n} ${esc(ITEMS[id].name.toLowerCase())}`).join(', ') || 'nothing yet'}${conv.length ? '; ' + conv.join('; ') : ''}${EST.hasBuilt(S, 'market') ? '; the market hall sells the surplus' : ''}.</p>
+      ${idle.length ? `<p class="warn">Standing idle for want of hands: ${idle.map((x) => `${EST.BUILDINGS[x.kind].name} (lot ${x.lot + 1}, needs ${x.need})`).join(', ')}. Build tenant cottages.</p>` : ''}
+      <p>In the store: ${items.slice(0, 12).map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}`).join(', ') || 'nothing'}${items.length > 12 ? ', …' : ''}. <span class="muted">${here ? 'Open it at the chest in the manor or in a storehouse.' : 'You can take from it when you are there.'}</span></p>
+      <h4>The guild</h4>${guild}
+      <h4>Works</h4>
+      <div class="board"><div class="qcard"><b>${esc(W.name)}</b><small>${wp ? (wp.building ? `being built, ready ${fmtDate(wp.done)} ${fmtClock(wp.done)}` : 'built') : this.landCost(EST.quote(S, 'palisade'))}</small><p>${esc(W.desc)}</p>${wp ? '' : `<button class="btn mini" data-works="palisade" ${wpr.length ? `disabled title="${esc(wpr.join(' '))}"` : ''}>Build</button>${wpr.length ? `<small class="warn">${esc(wpr.join(' '))}</small>` : ''}`}</div></div>
+      <h4 data-focus="lots">The lots <small>as they lie: the north lane, the main road (both sides), the south lane</small></h4>
+      <div class="lots">${Array.from({ length: EST.LOT_COUNT }, (_, i) => lotCard(i)).join('')}</div>
+      <div class="lotpane" data-focus="lot"></div>`;
+    const pane = body.querySelector('.lotpane');
+    if (sel != null) {
+      const l = E.lots[sel];
+      if (!l) {
+        const groups = [['home', 'Home and people'], ['people', 'For the people'], ['work', 'Work'], ['defence', 'Defence'], ['guild', 'Guild buildings']];
+        pane.innerHTML = `<h4>${esc(lotName(sel))}: empty</h4><p class="muted">Builders are paid now and take the materials from the land's store; whatever the store lacks they buy in at three times its worth.</p>` + groups.map(([gk, gname]) => {
+          const list = EST.BUILD_ORDER.filter((k) => EST.BUILDINGS[k].group === gk);
+          return `<h5>${gname}</h5><div class="board">${list.map((k) => { const D = EST.BUILDINGS[k], pr = EST.buildCheck(S, sel, k); return `<div class="qcard"><b>${esc(D.name)}</b><small>${this.landCost(EST.quote(S, k))}${D.hands ? ` · needs ${D.hands} hand${D.hands > 1 ? 's' : ''}` : ''}${D.max > 1 ? ` · up to ${D.max}` : ''}</small><p>${esc(D.desc)}${D.make ? ` Makes ${Object.entries(D.make).map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()}`).join(' and ')} a day (${esc(P.short.toLowerCase())}: ${Object.keys(D.make).map((id) => `×${P.mul[id] || 1}`).join(', ')}).` : ''}</p><button class="btn mini" data-build="${k}" ${pr.length ? 'disabled' : ''}>Build here</button>${pr.length ? `<small class="warn">${esc(pr.join(' '))}</small>` : ''}</div>`; }).join('')}</div>`;
+        }).join('');
+      } else {
+        const D = EST.BUILDINGS[l.b], s2 = st.find((x) => x.lot === sel);
+        pane.innerHTML = `<h4>${esc(lotName(sel))}: ${esc(D.name)}</h4><p>${esc(D.desc)}</p>
+          <p>${l.building ? `Being built: ready ${fmtDate(l.done)}, ${fmtClock(l.done)}.` : s2 ? (s2.ok ? (E.unpaid ? '<span class="warn">Idle: the wages are unpaid.</span>' : 'At work.') : `<span class="warn">Idle: it needs ${s2.need} hand${s2.need > 1 ? 's' : ''} and none are free.</span>`) : 'Standing.'}</p>
+          ${l.building ? '' : '<div class="row"><button class="btn danger" data-demolish>Pull it down (nothing comes back)</button></div>'}`;
+      }
+    } else pane.innerHTML = '<p class="muted">Choose a lot to see it, or to build on it.</p>';
+    this.bind(body, '[data-go]', () => { const w = g.goToLand(); if (w) this.toast(w); });
+    this.bind(body, '[data-leave]', () => g.leaveEstate());
+    this.bind(body, '[data-lot]', (d) => { this.landLot = +d.lot; this.menuFocus = 'lot'; this.renderTab(); });
+    this.bind(body, '[data-build]', (d) => {
+      if (!EST.build(S, sel, d.build, S.t)) { this.toast(EST.buildCheck(S, sel, d.build)[0] || 'Cannot build that.'); return; }
+      g.sfx('coin'); g.journal(`You ordered a ${EST.BUILDINGS[d.build].name.toLowerCase()} built on ${lotName(sel).replace(/^Lot/, 'lot')}: ready in ${EST.BUILDINGS[d.build].days} days.`);
+      g.landChanged([sel]); this.menuFocus = 'lot'; this.renderTab();
+    });
+    this.bind(body, '[data-works]', (d) => { if (EST.buildWorks(S, d.works, S.t)) { g.sfx('coin'); g.journal(`You ordered a ${EST.WORKS[d.works].name.toLowerCase()} built round your land.`); } else this.toast(EST.worksCheck(S, d.works)[0] || 'Cannot build that.'); this.renderTab(); });
+    this.bind(body, '[data-demolish]', () => {
+      const back = () => { this.menuTab = 'land'; this.menuFocus = 'lot'; this.backToMenu(); };
+      this.choice(`Pull down the ${EST.BUILDINGS[E.lots[sel].b].name.toLowerCase()} on lot ${sel + 1}? Nothing comes back.`, [
+        { label: 'Pull it down', fn: () => { const w = EST.demolish(S, sel); if (w) this.toast(w, 4000); else { g.journal(`You had the building on lot ${sel + 1} of your land pulled down.`); g.landChanged([sel]); } back(); } },
+        { label: 'Keep it', fn: back },
+      ]);
+    });
+    this.bind(body, '[data-seat]', (d) => { const w = g.moveGuildSeat(d.seat); if (w) this.toast(w); this.renderTab(); });
   }
   tab_system(body) {
     const g = this.g, S = g.S;
@@ -1793,7 +1876,7 @@ export class UI {
     const box = [];
     for (const s of chest.items) { const e = box.find((x) => x.id === s.id); if (e) e.n += s.n; else box.push({ id: s.id, n: s.n }); }
     chest.items = box; // (stored one at a time, unstackable things used to sit in a line of their own each)
-    const m = this.open('wide', `<h2>Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}</h2>
+    const m = this.open('wide', `<h2>${o.store ? `The land's store <small>${EST.storeUsed(S)} of ${EST.storeCap(S)} places taken · what your people make comes here, and building takes its timber, stone and iron from here</small>` : `Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}`}</h2>
       ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
       <div class="chest-panes"><div><h3>In the chest</h3>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
       ${o.mine ? `<div><h3>Your pack</h3>${sects(pack, 'Store', 'put') || '<p class="muted">Nothing to store.</p>'}</div>` : ''}</div>

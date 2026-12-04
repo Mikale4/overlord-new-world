@@ -4,6 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { categoryOf } from '../sim/society.js';
 import { PREMISES, biz } from './careers.js';
 import { ORDER, built } from './guildbase.js';
+import { roomLot, lotsOf, isDone } from './estate.js';
 
 // goods by kind, as the world draws them: w weapons (a rack), a armour (a stand), p potions (a stocked shelf),
 // f food (a barrel), h herbs (sacks), o ore (crates), d hides (a crate), m books and magic (a bookcase), x the rest
@@ -43,17 +44,31 @@ export function roomFor(S, job) {
   if (job) return JOB_ROOM[job] || null;
   return built(S, 'yard') ? 'yard' : built(S, 'office') ? 'office' : null;
 }
+// With the guild's seat on your land (rpg/estate.js), each room is a building of its own there: they work in it,
+// and live in the barracks once it stands (else the manor house).
+export function landHome(S) {
+  const L = lotsOf(S), b = L.findIndex((l) => isDone(l) && l.b === 'g_barracks'), m = L.findIndex((l) => l && l.b === 'manor');
+  return 'est_lot_' + (b >= 0 ? b : Math.max(0, m));
+}
 export function assignRooms(S) {
   const g = S.guild;
   if (!g) return;
-  const base = guildBase(S);
+  const base = guildBase(S), land = g.base === 'estate' && S.estate;
   let i = 0;
   for (const id of g.members || []) {
     const n = S.npcs[id];
     if (!n) continue;
     const room = roomFor(S, S.made?.[id]?.job);
-    const work = base && room && built(S, room) ? `${base}:gr_${room}` : null;
-    const bunk = base && built(S, 'barracks') ? 'gr_bunk_' + (i++ % 3) : null;
+    let work = null, bunk = null;
+    if (land) {
+      const lot = room && built(S, room) ? roomLot(S, room) : -1;
+      work = lot >= 0 ? `est_lot_${lot}:work` : null;
+      const home = landHome(S);
+      if (n.home !== home || n.place !== 'estate') { n.home = home; n.place = 'estate'; }
+    } else {
+      work = base && room && built(S, room) ? `${base}:gr_${room}` : null;
+      bunk = base && built(S, 'barracks') ? 'gr_bunk_' + (i++ % 3) : null;
+    }
     if (n.work !== work) n.work = work;
     if (n.bunk !== bunk) n.bunk = bunk;
   }

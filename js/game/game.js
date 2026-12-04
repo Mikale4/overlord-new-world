@@ -30,7 +30,7 @@ import * as CR from '../rpg/creation.js';
 import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
-import { Convoy } from './convoy.js';
+import { Convoy, pushOutOf } from './convoy.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
@@ -993,8 +993,10 @@ export class Game {
     S.coin -= c.fare;
     this.ui.close?.(true);
     this.endTalk?.();
-    const h = S.horse, horse = !!(h && !h.wait); // a horse you rode to the stop goes tied behind the coach
-    this.lastRide = null;
+    // your horse goes tied behind the coach: the one you rode to the stop, or one tied up near it
+    const h = S.horse, horse = this.horseComes(from);
+    if (horse) { const st = CO.standAt(from); h.wait = { x: st.x, y: heightAt(st.x, st.z) + 1, z: st.z }; } // off you and onto the coach's tail
+    this.riding = false; this.lastRide = null;
     if (c.depart - S.t > 60) this.advanceTime(c.depart - S.t);
     const T = CO.STOPS[to], r = new RNG((S.t | 0) ^ 0xc0ac4);
     const place = (x, z) => { this.placePlayer({ x: Math.floor(x), z: Math.floor(z), y: Math.floor(heightAt(x, z)) + 1 }); this.lastRide = null; };
@@ -1002,9 +1004,13 @@ export class Game {
       if (S.dead) return;
       if (c.arrive - S.t > 0) this.advanceTime(c.arrive - S.t);
       place(T.x, T.z);
-      if (horse && S.horse === h) h.wait = null;
+      // you get down behind the coach (it stands at the stop: rpg/coach.js standAt), and your horse is led round to you
+      const st = CO.standAt(to), p = this.player.body.pos;
+      this.player.yaw = Math.atan2(st.x - p.x, st.z - p.z);
+      const led = horse && S.horse === h;
+      if (led) h.wait = this.besideYou(p);
       this.mode = 'explore';
-      this.journal(`${note ? note + ' ' : ''}The coach sets you down at ${T.name} at ${fmtClock(S.t)}.`, true);
+      this.journal(`${note ? note + ' ' : ''}The coach sets you down at ${T.name} at ${fmtClock(S.t)}.${led ? ` The driver's boy unties ${h.name} from the back of the coach and hands you the reins.` : ''}`, true);
     };
     if (robbers === false || (robbers == null && r.float(0, 1) >= c.risk)) { finish(`The Borderland Post rattles along the road for ${Math.max(1, Math.round((c.arrive - c.depart) / 60))} minutes.`); return null; }
     // robbers on the road
@@ -1017,6 +1023,7 @@ export class Game {
     // the coach pulled up on the road beside you, the robbers in the road ahead
     const coach = this.coachOnRoad(pt.x + Math.cos(yaw) * 2.4, pt.z - Math.sin(yaw) * 2.4, yaw);
     const unCoach = () => { if (this.entities.list.includes(coach)) this.entities.remove(coach); };
+    if (horse) { const cp = coach.body.pos; h.wait = { x: cp.x - Math.sin(yaw) * 3, y: cp.y, z: cp.z - Math.cos(yaw) * 3 }; } // tied at its tail
     const lvl = clamp(Math.round(this.partyChars().reduce((a, x) => a + CH.totalLevel(x), 0) / this.partyChars().length), 3, 10);
     const n = 2 + Math.floor(r.float(0, 1) * 3);
     const members = Array.from({ length: n }, (_, i) => [i % 3 === 1 ? 'bandit_archer' : 'bandit', lvl + (i === 0 ? 1 : 0)]);
@@ -1024,7 +1031,10 @@ export class Game {
     const guard = () => unitFromMonster(CO.GUARD, 'ally', { lvl: CO.GUARD_LVL, name: 'Coach guard', uid: 'coach_guard' });
     this.mode = 'explore';
     this.journal('Robbers block the road and the coach lurches to a halt!', true);
-    const fight = () => this.startBattle({ enemies: foes(), allies: [guard()], title: 'Robbers on the road', from: { x: pt.x + Math.sin(yaw) * 6, z: pt.z + Math.cos(yaw) * 6 }, onEnd: (res) => { setTimeout(unCoach, 0); if (res.state !== 'defeat') setTimeout(() => finish(res.state === 'victory' ? 'The guard wipes his blade and climbs back up beside the driver.' : 'You scramble back aboard as the driver whips the team on.'), 0); } });
+    const fight = () => {
+      this.startBattle({ enemies: foes(), allies: [guard()], title: 'Robbers on the road', from: { x: pt.x + Math.sin(yaw) * 6, z: pt.z + Math.cos(yaw) * 6 }, onEnd: (res) => { setTimeout(unCoach, 0); if (res.state !== 'defeat') setTimeout(() => finish(res.state === 'victory' ? 'The guard wipes his blade and climbs back up beside the driver.' : 'You scramble back aboard as the driver whips the team on.'), 0); } });
+      if (horse && S.horse === h) this.horseInFight = true; // tied behind the coach: if they beat you, they lead it off
+    };
     this.ui.choice(`Robbers block the road: ${countNames(members.map(([id]) => MONSTERS[id].name))}. The coach's guard is already climbing down with his sword out.`, [
       { label: 'Fight beside the guard', threat: this.threat(foes(), [guard()]), fn: fight },
       { label: 'Keep your head down inside', fn: () => {
@@ -1039,12 +1049,30 @@ export class Game {
     ]);
     return null;
   }
-  // The coach stopped on the road (a scenery entity): it blocks its cells of a battle grid as cover, as your own
-  // wagon does (game/convoy.js).
-  coachOnRoad(x, z, yaw) {
-    const E = this.entities, py = this.player.body.pos.y, y = E.groundY?.(Math.floor(x), Math.floor(z), py) ?? py;
-    const outer = new THREE.Group(); outer.add(wagonModel(11)); outer.userData.height = 2.0;
-    const e = E.makeEnt('scene', outer, x, y, z, { yaw, scenery: true, name: 'The Borderland Post', update: () => {} });
+  // Does your horse come along on the coach from this stop? The one you are riding does, and one tied up within
+  // HORSE_REACH of the stop (the stable yard below E-Rantel's stop is): the driver's boy fetches it. One left further
+  // off stays where it is.
+  horseComes(from) {
+    const h = this.S.horse, s = CO.STOPS[from];
+    if (!h || !s) return false;
+    return !h.wait || Math.hypot(h.wait.x - s.x, h.wait.z - s.z) <= CO.HORSE_REACH;
+  }
+  // A Borderland Post coach (a scenery entity): stopped on the road by robbers, or standing at a stop to be boarded
+  // (stop: its id; game/entities.js syncCoaches). It blocks its cells of a battle grid as cover, as your own wagon
+  // does (game/convoy.js), and you can't walk through it or its team.
+  coachOnRoad(x, z, yaw, stop = null) {
+    const E = this.entities, near = stop ? Math.floor(heightAt(x, z)) + 1 : this.player.body.pos.y;
+    const y = E.groundY?.(Math.floor(x), Math.floor(z), near) ?? near;
+    const inner = wagonModel(11), outer = new THREE.Group(); outer.add(inner); outer.userData.height = 2.0;
+    const U = inner.userData;
+    const e = E.makeEnt('scene', outer, x, y, z, { yaw, scenery: true, name: 'The Borderland Post', coachStop: stop, talkable: !!stop, reach: 3.4, mid: 1.05,
+      update: (_, dt) => {
+        const P = this.player.body.pos;
+        if (Math.hypot(P.x - x, P.z - z) > 40) return;
+        for (const hm of U.horses || []) animate(hm, dt, 'idle', 1);
+        if (U.driver) animate(U.driver, dt, 'sit');
+        if (stop && !this.aboard && this.mode === 'explore') pushOutOf(P, e);
+      } });
     const c = Math.cos(yaw), s = Math.sin(yaw);
     e.blockGrid = (grid) => {
       for (let lz = -1.6; lz <= 3.7; lz += 0.4) for (let lx = -0.85; lx <= 0.85; lx += 0.4) {
@@ -1524,6 +1552,7 @@ export class Game {
         const more = pack.members.length - 1;
         return { label: `Attack ${e.name}${more ? ` and ${more} other${more > 1 ? 's' : ''}` : ''}${this.entities.unaware(pack) ? ' (unaware)' : ''}`, ent: e, pack, threat: this.packThreat(pack) };
       }
+      if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
       const n = this.S.npcs[e.npcId];

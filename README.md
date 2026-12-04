@@ -344,7 +344,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   they buy. A button switches to the borderlands map. Where you stand is shown above either map.
 - **Active quests on the map.** Every active quest has a number and a colour on the borderlands map, the
   mini-map, the town map and the quest log, pointing where to go next. That is the person to deliver to (where
-  they are now), the place to clear or watch, or whoever to report to once the job is done. A hunting or
+  they are now), the place to clear or watch, or whoever to report to once the job is done. A job in a land
+  beyond the map (carrying the sealed report to the Holy City or the Council State) points at the road off the
+  map that leads there: the South Road, or the East Road for the Council State. A hunting or
   gathering job points at the nearest ground where its quarry is really found. Ground is worked out from the
   same rules that spawn monsters: which encounter table a spot uses by day and by night, and the 40-pace ring
   round every settlement where nothing spawns. Ground where a monster turns up in fewer than one pack in seven is
@@ -395,7 +397,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you press Z (or the
   footprints button), go through a door, ride into water too deep to wade or climb onto your wagon (getting down
   leaves you at your own running pace; Z again to walk quietly), and it stands tied up where you got down, a step to your side. If something carries you away without
-  it (a teleport, a beating, the coach without it, a journey abroad), it waits at the last place you rode it. A
+  it (a teleport, a beating, a journey abroad), it waits at the last place you rode it. A
   brown diamond on the mini-map and the map shows where. Fodder is 4c a day, paid at dawn; a horse you can't feed
   slows a little more each day until it is fed. It stands by in a fight: monsters and beasts sometimes wound it
   (lame, at a walk, for three days, or until Hedda sees to it), and robbers who beat you lead it away. Riders are
@@ -403,13 +405,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the saddle when one ends.
 - **The Borderland Post.** A coach runs along the road from E-Rantel's north gate to Hollin Hamlet, calling at the
   Roadside Waystation and Carne Village. It leaves each end of the line every two hours from 07:00 to 17:00 and
-  takes about 26 minutes end to end. Each stop is a signpost with a lantern and a bench by the road; read the
-  signpost, or ask Hedda, for the timetable and a seat. Fares are by distance and per head (6c to the
-  Waystation, 1s 2c to Carne, 1s 9c to Hollin). You wait at the stop for the next coach, then the game clock runs
-  through the ride and sets you down at your stop. A horse you rode to the stop goes tied behind. Between 3% and
-  5% of trips, depending on distance, robbers block the road. The coach pulls up beside you, as cover. Either
-  fight them beside the coach's guard, or keep your head down. If you keep your head down, the driver gets
-  through about half the time; otherwise the robbers take a quarter of your purse, and perhaps the horse behind.
+  takes about 26 minutes end to end. Each stop is a signpost with a lantern and a bench by the road, and through
+  the day a coach stands waiting on the road beside it, its team in harness and the driver on the bench: from half
+  an hour before the first call there until half an hour after the last (about 06:30 to 18:00). After that the
+  coaches are put up for the night and the stops stand empty. So the coach that sets you down is still there when
+  you want to go on or go back. Walk up to it (anywhere along it: the wagon or its team) and use it, read the
+  signpost, or ask Hedda, for the timetable and a seat; you can't walk through it. Fares are by distance and per
+  head (6c to the Waystation, 1s 2c to Carne, 1s 9c to Hollin). You wait for the next departure, then the game
+  clock runs through the ride and sets you down behind the coach at your stop. Your horse comes along tied behind
+  the coach if you rode it to the stop or it is tied up within 40 paces of it (the stable yard below E-Rantel's
+  stop is), and the driver's boy hands you its reins where you get off; one left further off stays where it is,
+  and the coach's booking screen says which. Between 3% and 5% of trips, depending on distance, robbers block the
+  road. The coach pulls up beside you, as cover, your horse tied at its tail. Either fight them beside the coach's
+  guard, or keep your head down. If you keep your head down, the driver gets through about half the time;
+  otherwise the robbers take a quarter of your purse, and perhaps the horse behind. If they beat you in the fight,
+  they lead the horse off.
 - **Ride with your caravan, on every road.** To any town on the map and to every land beyond it, the
   trade screen offers "Ride with it" beside "Send the wagon", with its robbery risk (lower, since you and your
   companions count among its defenders). The wagon is then a real cart on the road: a covered wagon with spoked

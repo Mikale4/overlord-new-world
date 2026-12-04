@@ -15,6 +15,7 @@ import { isOpaque } from '../data/blocks.js';
 import { bedLie } from '../world/props.js';
 import { senseRate, RUN } from '../sim/senses.js';
 import { HORSES } from '../rpg/horses.js';
+import * as CO from '../rpg/coach.js';
 import { STABLE } from '../world/structures.js';
 // how long a quiet crime (lifting a purse, opening someone's chest) leaves you in view, in seconds
 const CRIME_SECONDS = 8;
@@ -91,7 +92,7 @@ export class Entities {
     if (e.npcId) this.npc.delete(e.npcId);
     if (e.compId) this.comp.delete(e.compId);
   }
-  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; }
+  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; this.coaches = null; }
 
   // ------------------------------------------------------------------ NPCs
   npcTarget(n, hour, day) {
@@ -336,6 +337,18 @@ export class Entities {
         const x = x0 + 3 + i * 4, z = z0 + 3 + (i % 2) * 5, y = this.groundY(x, z, 27) ?? 27;
         return this.makeEnt('horse', presetModel('horse', { variant: HORSES[kind].variant }), x + 0.5, y, z + 0.5, { sale: kind, talkable: true, name: HORSES[kind].name, yaw: i * 2.1, speed: 1.1 });
       });
+    }
+  }
+  // The Borderland Post's coaches standing at their stops through the day (rpg/coach.js standing, standAt): there to
+  // be boarded at whichever stop you are at, the one you got off at included. Put up for the night after the last call.
+  syncCoaches() {
+    const g = this.g, P = g.player.body.pos;
+    this.coaches ||= {};
+    for (const id of CO.ORDER) {
+      const at = CO.standAt(id), e = this.coaches[id];
+      const want = !g.city && CO.standing(id, g.S.t) && Math.hypot(P.x - at.x, P.z - at.z) < 90 && g.world.hasChunk(Math.floor(at.x) >> 5, Math.floor(at.z) >> 5);
+      if (e && (!want || !this.list.includes(e))) { if (this.list.includes(e)) this.remove(e); this.coaches[id] = null; }
+      if (want && !this.coaches[id]) this.coaches[id] = g.coachOnRoad(at.x, at.z, at.yaw, id);
     }
   }
   updateHorse(e, dt, P) {
@@ -661,7 +674,7 @@ export class Entities {
     this.pathBudget = 2;
     if (this.syncT <= 0) {
       this.syncT = 0.6;
-      this.syncNPCs(); this.syncCompanions(); this.syncHorses();
+      this.syncNPCs(); this.syncCompanions(); this.syncHorses(); this.syncCoaches();
       if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
         this.syncLocations();
         this.spawnT -= 0.6;
@@ -700,8 +713,10 @@ export class Entities {
     let best = null, bs = 1e9;
     for (const e of this.list) {
       if (!e.talkable && e.kind !== 'monster') continue;
-      const dx = e.body.pos.x - P.x, dz = e.body.pos.z - P.z, d = Math.hypot(dx, dz);
-      if (d > 3 || Math.abs(e.body.pos.y - P.y) > 2.2) continue;
+      // something long (a coach and its team) is reached from anywhere along it: measured from its middle (e.mid ahead of its origin)
+      const m = e.mid || 0;
+      const dx = e.body.pos.x + Math.sin(e.yaw) * m - P.x, dz = e.body.pos.z + Math.cos(e.yaw) * m - P.z, d = Math.hypot(dx, dz);
+      if (d > (e.reach || 3) || Math.abs(e.body.pos.y - P.y) > 2.2) continue;
       const facing = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / (d || 1);
       const s = d - facing * 1.2;
       if ((facing > 0.2 || d < 1.6) && s < bs) { bs = s; best = e; }

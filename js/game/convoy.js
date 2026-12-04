@@ -32,6 +32,18 @@ const SPEED = 2.4, WAIT = 30, LEAVE = 45, NEAR = 25;
 // bench, then further out
 const POSTS = [[-1.5, -2.5], [1.5, -2.5], [-1.5, 1.2], [1.5, 1.2], [-1.6, -4.3], [1.6, -4.3], [-2.6, -0.8], [2.6, -0.8]];
 
+// A wagon (render/wagon.js: its bed from 1.6 behind its middle, its team out to 3.8 ahead) is not a ghost: someone
+// walking into it or its horses is pushed out to the nearer side. Your own wagon and the Borderland Post's coaches.
+export function pushOutOf(P, e) {
+  const c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+  const dx = P.x - e.body.pos.x, dz = P.z - e.body.pos.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+  const half = lz > 1.9 ? 1.15 : 0.95;
+  if (lz < -1.6 || lz > 3.8 || Math.abs(lx) >= half || Math.abs(P.y - e.body.pos.y) > 2.5) return false;
+  const nx = Math.sign(lx || 1) * half, wx = nx * c + lz * s, wz = -nx * s + lz * c;
+  P.x = e.body.pos.x + wx; P.z = e.body.pos.z + wz;
+  return true;
+}
+
 export class Convoy {
   constructor(g, w) {
     this.g = g; this.w = w;
@@ -152,14 +164,7 @@ export class Convoy {
     });
   }
   // you are not a ghost: walking into the wagon or its team pushes you out to the nearer side
-  pushOut() {
-    const g = this.g, P = g.player.body.pos, e = this.ent, c = Math.cos(e.yaw), s = Math.sin(e.yaw);
-    const dx = P.x - e.body.pos.x, dz = P.z - e.body.pos.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
-    const half = lz > 1.9 ? 1.15 : 0.95;
-    if (lz < -1.6 || lz > 3.8 || Math.abs(lx) >= half || Math.abs(P.y - e.body.pos.y) > 2.5) return;
-    const nx = Math.sign(lx || 1) * half, wx = nx * c + lz * s, wz = -nx * s + lz * c;
-    P.x = e.body.pos.x + wx; P.z = e.body.pos.z + wz;
-  }
+  pushOut() { pushOutOf(this.g.player.body.pos, this.ent); }
 
   // ---------------------------------------------------------------------------------------- aboard
   canBoard() { return this.spawned() && !this.halt; }

@@ -70,7 +70,7 @@ test('questTargets gives every active quest a number, a colour, a place and what
     q('deliver', { npc: 'carne_chief', item: 'supplies', n: 1 }, { title: 'Deliver supplies to Carne' }),
     q('clear', { loc: 'goblincamp' }, { title: 'Destroy the goblin camp' }),
     q('kill', { monster: ['boar'], n: 1 }, { title: 'Boar', progress: 1 }), // done: report
-    q('abroad', { item: 'sealed_report' }, { title: 'Carry word abroad' }),
+    q('abroad', { region: 'argland', item: 'sealed_report' }, { title: 'Carry word to the Council State' }),
   ];
   const t = questTargets(g);
   assert.deepEqual(t.map((x) => x.n), [1, 2, 3, 4, 5, 6]);
@@ -85,6 +85,8 @@ test('questTargets gives every active quest a number, a colour, a place and what
   assert.match(report.what, /Report to the Adventurers' Guild/);
   const door = g.world.plan.buildings.er_guild.door;
   assert.deepEqual([report.x, report.z], [door.x, door.z]);
-  assert.equal(abroad.x, null, 'a journey abroad has nowhere on this map');
+  // a land abroad: the road off the map that leads there, the East Road for the Council State
+  assert.deepEqual([abroad.x, abroad.z], [PLACES.edge_e.x, PLACES.edge_e.z]);
+  assert.match(abroad.what, /Take the East Road off the map to the Argland Council State, and deliver Sealed Report/);
   assert.match(howFar(clear), /^about \d+ paces (north|north-west|north-east|west|east)/);
 });

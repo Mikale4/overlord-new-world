@@ -960,10 +960,14 @@ export class UI {
     for (const r of ROADS) { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(x * sc, z * sc) : ctx.moveTo(x * sc, z * sc))); ctx.stroke(); }
     ctx.font = `600 ${Math.round(11.5 * u)}px sans-serif`; ctx.textAlign = 'center';
     const placed = []; // label boxes already drawn: a label that would cover one tries below, then left or right
-    const label = (name, x, y, optional) => { // optional: left off when there is no free room (the list below names it)
+    // optional: left off when there is no free room (the list below names it). r: how far out from (x, y) the label
+    // must start, to clear what it names (a quest marker's circle, which is in `placed` already)
+    const label = (name, x, y, optional, r = 4 * u) => {
       const w = ctx.measureText(name).width, h = 12 * u, d = 4 * u;
-      const spots = [[x, y - d], [x, y + d + h], [x + w / 2 + d * 1.5, y + h / 2], [x - w / 2 - d * 1.5, y + h / 2]];
-      const box = ([cx, by]) => [cx - w / 2, by - h, cx + w / 2, by];
+      // above, below, or beside it; above and below slide sideways to stay on the map, for a marker at its edge
+      const cx = clamp(x, w / 2 + 1, 512 - w / 2 - 1);
+      const spots = [[cx, y - r], [cx, y + r + h], [x + w / 2 + r + d * 1.5, y + h / 2], [x - w / 2 - r - d * 1.5, y + h / 2]];
+      const box = ([bx, by]) => [bx - w / 2, by - h, bx + w / 2, by];
       const hit = (a) => placed.some((b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
       const at = spots.find((s) => { const bx = box(s); return !hit(bx) && bx[0] >= 0 && bx[2] <= 512 && bx[1] >= 0 && bx[3] <= 512; }) || (optional ? null : spots[0]);
       if (!at) return;
@@ -994,16 +998,17 @@ export class UI {
     const dots = []; // two quests pointing at the same spot (goblins and herbs both at the forest edge) sit side by side
     for (const t of qt) {
       if (t.x == null) continue;
-      let x = t.x * sc;
-      const y = t.z * sc;
-      while (dots.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < 13 * u)) x += 15 * u;
+      // a marker at the very edge (the road off the map to a land abroad) is drawn whole, just inside it
+      let x = clamp(t.x * sc, 9 * u, 512 - 9 * u);
+      const y = clamp(t.z * sc, 9 * u, 512 - 9 * u);
+      while (dots.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < 13 * u)) x += x > 256 ? -15 * u : 15 * u;
       dots.push([x, y]);
       ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5 * u;
       ctx.beginPath(); ctx.arc(x, y, 7 * u, 0, 7); ctx.fill(); ctx.stroke();
       ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(String(t.n), x, y + 0.5 * u);
       ctx.textBaseline = 'alphabetic'; ctx.font = `600 ${Math.round(11 * u)}px sans-serif`; ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u;
       placed.push([x - 7 * u, y - 7 * u, x + 7 * u, y + 7 * u]); // the circle itself
-      label(t.title.length > 26 ? t.title.slice(0, 25) + '…' : t.title, x, y - 6 * u, true);
+      label(t.title.length > 26 ? t.title.slice(0, 25) + '…' : t.title, x, y, true, 8 * u);
     }
     if (S.house) { const b = g.world.plan.buildings[S.house]; if (b) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(b.door.x * sc - 3 * u, b.door.z * sc - 3 * u, 6 * u, 6 * u); } }
     if (S.horse?.wait && !g.city) { // your horse, where you left it
@@ -1822,8 +1827,8 @@ export class UI {
     const clock = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
     const when = (t) => { const d = dayOf(t) - dayOf(S.t); return `${fmtClock(t)}${d === 1 ? ' tomorrow' : d > 1 ? ` in ${d} days` : ''}`; };
     let html = `<h2>The Borderland Post</h2>
-      <p class="muted">A covered coach with a driver and a hired guard on the bench, running along the road from E-Rantel's north gate to Hollin Hamlet and back, calling at the Roadside Waystation and Carne Village. It leaves each end of the line every two hours from ${clock(CO.DEPARTS[0])} to ${clock(CO.DEPARTS[CO.DEPARTS.length - 1])}. Fares are by distance, per head. Robbers sometimes try it.${n ? ' It stops at the signpost on the road just below the stable.' : ''}</p>
-      <p>You are at <b>${esc(CO.STOPS[from].name)}</b>. It is ${fmtClock(S.t)}. Your money: <b>${fmtCoins(S.coin)}</b>${heads > 1 ? ` · ${heads} of you` : ''}${S.horse && !S.horse.wait ? ` · ${esc(S.horse.name)} goes tied behind the coach` : ''}</p>
+      <p class="muted">A covered coach with a driver and a hired guard on the bench, running along the road from E-Rantel's north gate to Hollin Hamlet and back, calling at the Roadside Waystation and Carne Village. It leaves each end of the line every two hours from ${clock(CO.DEPARTS[0])} to ${clock(CO.DEPARTS[CO.DEPARTS.length - 1])}. A coach stands waiting at each stop from half an hour before the first call of the day until half an hour after the last; your horse goes tied behind it. Fares are by distance, per head. Robbers sometimes try it.${n ? ' It stops at the signpost on the road just below the stable.' : ''}</p>
+      <p>You are at <b>${esc(CO.STOPS[from].name)}</b>. It is ${fmtClock(S.t)}. Your money: <b>${fmtCoins(S.coin)}</b>${heads > 1 ? ` · ${heads} of you` : ''}${S.horse ? (g.horseComes(from) ? ` · ${esc(S.horse.name)} goes tied behind the coach` : ` · ${esc(S.horse.name)} is tied up too far from the stop to come along`) : ''}</p>
       <div class="board">${CO.ORDER.filter((id) => id !== from).map((to) => {
         const c = CO.nextCoach(from, to, S.t, heads);
         const mins = Math.max(1, Math.round((c.arrive - c.depart) / 60));

@@ -13,7 +13,7 @@ const CO = await import('../js/rpg/coach.js');
 const { B } = await import('../js/data/blocks.js');
 const { buildRoster, resolveAnchor } = await import('../js/sim/npcs.js');
 const { DAY, HOUR, hourOf } = await import('../js/sim/time.js');
-const { ROADS, settlementAt } = await import('../js/world/geo.js');
+const { ROADS, settlementAt, heightAt } = await import('../js/world/geo.js');
 const { STABLE } = await import('../js/world/structures.js');
 
 let world = null;
@@ -231,4 +231,93 @@ test('riding the coach: you wait for it, pay, and are set down at the stop; robb
   assert.ok(Math.hypot(p.x - CO.STOPS.erantel.x, p.z - CO.STOPS.erantel.z) < 2, 'the coach still gets you there');
   assert.ok(!g.entities.list.includes(coach), 'and drives on');
   assert.ok(S.journal.some((j) => /sets you down at E-Rantel/.test(j.text)));
+});
+
+test('a coach stands waiting at each stop through the day, clear of the houses, and you get on it there', async () => {
+  const W = world ||= new World({});
+  const { pushOutOf } = await import('../js/game/convoy.js');
+  const { Entities } = await import('../js/game/entities.js');
+  const day0 = 10 * DAY;
+  for (const id of CO.ORDER) {
+    const c = CO.calls(id);
+    assert.equal(c.length, CO.DEPARTS.length * 2, `${id}: a call each way for every departure (an arrival at an end counts)`);
+    assert.equal(CO.standing(id, day0 + (c[0] - 0.6) * HOUR), false, `${id}: nothing there before dawn`);
+    assert.equal(CO.standing(id, day0 + c[0] * HOUR), true);
+    assert.equal(CO.standing(id, day0 + (c[c.length - 1] + 0.4) * HOUR), true, `${id}: the last coach in still waits there`);
+    assert.equal(CO.standing(id, day0 + 22 * HOUR), false, `${id}: put up for the night`);
+    // it stands on open ground on the road, and whoever it sets down at the stop is not inside it
+    const a = CO.standAt(id), s = CO.STOPS[id], e = { yaw: a.yaw, body: { pos: { x: a.x, y: 0, z: a.z } } };
+    const gy = W.surfaceY(Math.floor(a.x), Math.floor(a.z), Math.floor(heightAt(a.x, a.z)) + 1, 3, 6);
+    e.body.pos.y = gy;
+    const cs = Math.cos(a.yaw), sn = Math.sin(a.yaw);
+    for (let lz = -1.6; lz <= 3.8; lz += 0.4) for (let lx = -1.1; lx <= 1.1; lx += 0.4) {
+      const x = Math.floor(a.x + lz * sn + lx * cs), z = Math.floor(a.z + lz * cs - lx * sn);
+      for (let dy = 0; dy < 3; dy++) assert.ok(!W.isSolid(x, gy + dy, z), `${id}: nothing solid under the coach at ${x},${gy + dy},${z}`);
+    }
+    assert.equal(pushOutOf({ x: s.x + 0.5, y: gy, z: s.z + 0.5 }, e), false, `${id}: the stop itself is clear of it`);
+    assert.ok(Math.hypot(a.x - s.x, a.z - s.z) < 8, `${id}: right by the stop`);
+    // walking into it pushes you out to its side
+    const P = { x: a.x + sn * 1, y: gy, z: a.z + cs * 1 };
+    assert.equal(pushOutOf(P, e), true);
+    assert.ok(Math.abs((P.x - a.x) * cs - (P.z - a.z) * sn) >= 0.94);
+  }
+  // in the game: the coach at the stop is something to use, and using it opens the timetable and fares for that stop
+  const g = makeGame(), S = g.S;
+  S.t = day0 + 9 * HOUR;
+  g.entities.nearestTalkable = Entities.prototype.nearestTalkable;
+  g.lookTarget = g.lookTarget.bind(g);
+  let opened = null;
+  g.ui.openCoach = (o) => { opened = o; };
+  const a = CO.standAt('carne');
+  const coach = g.coachOnRoad(a.x, a.z, a.yaw, 'carne');
+  assert.ok(coach.talkable && coach.coachStop === 'carne' && coach.blockGrid);
+  // stand beside its team, facing it: far from its back end, but in reach of it
+  const sn = Math.sin(a.yaw), cs = Math.cos(a.yaw), p = g.player.body.pos;
+  p.x = a.x + sn * 3.2 + cs * 1.6; p.z = a.z + cs * 3.2 - sn * 1.6; p.y = coach.body.pos.y;
+  g.player.yaw = Math.atan2(a.x + sn * 3.2 - p.x, a.z + cs * 3.2 - p.z);
+  const t = g.lookTarget();
+  assert.equal(t?.label, 'Board: The Borderland Post');
+  g.interact();
+  assert.deepEqual(opened, { stop: 'carne' });
+});
+
+test('your horse comes with you on the coach, tied behind, and is handed back to you where you get off', () => {
+  const g = makeGame(), S = g.S;
+  S.t = 10 * DAY + 6 * HOUR; S.coin = 500; S.party = [];
+  // ridden to the stop
+  assert.equal(g.buyHorse('cob'), null);
+  const h = S.horse;
+  at(g, CO.STOPS.erantel.x, CO.STOPS.erantel.z);
+  h.wait = null; g.riding = true;
+  assert.equal(g.horseComes('erantel'), true);
+  assert.equal(g.coachRide('erantel', 'carne', false), null);
+  const p = g.player.body.pos;
+  assert.ok(Math.hypot(p.x - CO.STOPS.carne.x, p.z - CO.STOPS.carne.z) < 2);
+  assert.ok(h.wait && Math.hypot(h.wait.x - p.x, h.wait.z - p.z) < 2.5, 'standing beside you at Carne, ready to ride');
+  assert.equal(g.riding, false);
+  assert.ok(CO.standing('carne', S.t), 'and the coach waits at Carne to take you on or back');
+  assert.ok(S.journal.some((j) => new RegExp(`unties ${h.name}`).test(j.text)));
+  // tied up near the stop (the stable yard is): it comes too
+  S.t = 10 * DAY + 6 * HOUR + DAY; h.wait = { ...HR.YARD };
+  at(g, CO.STOPS.erantel.x, CO.STOPS.erantel.z);
+  assert.equal(g.horseComes('erantel'), true, 'the yard is a few paces from the stop');
+  assert.equal(g.coachRide('erantel', 'hollin', false), null);
+  assert.ok(Math.hypot(h.wait.x - CO.STOPS.hollin.x, h.wait.z - CO.STOPS.hollin.z) < 4, 'at Hollin with you');
+  // left far off: it stays where it is
+  const far = { x: CO.STOPS.carne.x, y: 30, z: CO.STOPS.carne.z };
+  h.wait = { ...far };
+  assert.equal(g.horseComes('hollin'), false);
+  assert.equal(g.coachRide('hollin', 'erantel', false), null);
+  assert.deepEqual(h.wait, far, 'still tied up at Carne');
+  // robbers who beat you lead off the horse tied behind the coach
+  h.wait = null;
+  at(g, CO.STOPS.erantel.x, CO.STOPS.erantel.z);
+  g.choices = [];
+  let started = null;
+  g.startBattle = (o) => { started = o; g.horseInFight = false; };
+  assert.equal(g.coachRide('erantel', 'carne', true), null);
+  const coach = g.entities.list.find((e) => e.name === 'The Borderland Post' && !e.coachStop);
+  assert.ok(Math.hypot(h.wait.x - coach.body.pos.x, h.wait.z - coach.body.pos.z) < 3.5, 'tied at the tail of the stopped coach');
+  g.choices[0].opts[0].fn();
+  assert.ok(started && g.horseInFight, 'it is there to be taken');
 });

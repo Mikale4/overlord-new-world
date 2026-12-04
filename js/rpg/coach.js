@@ -24,6 +24,7 @@ export const PER_BLOCK = 1 / 25; // copper a pace, a head
 export const DRIVE_THROUGH = 0.45; // keep your head down: the chance the driver gets the coach through
 export const ROB_TAKE = 0.25; // otherwise the robbers take this share of your purse
 export const GUARD = 'guard', GUARD_LVL = 7; // the coach's guard, a hired man-at-arms on the bench beside the driver
+export const HORSE_REACH = 40; // your horse comes along, tied behind, if you ride it to the stop or it is tied up this near
 
 // Cumulative distance along the route at each point, and where each stop falls on it.
 const CUM = [0];
@@ -80,6 +81,25 @@ export function timetable(stop) {
     out.push({ toward: end, times: DEPARTS.map((h) => h + off) });
   }
   return out;
+}
+// The clock hours coaches call at a stop, both ways along the line, in order (an arrival at the end of the line is a call).
+export function calls(stop) {
+  return ['erantel', 'hollin'].flatMap((start) => DEPARTS.map((h) => h + hours(start, stop))).sort((a, b) => a - b);
+}
+// The Post keeps a coach standing at each stop through its day, from half an hour before the first call there until half
+// an hour after the last: the one you came in on waits where it set you down, and you can board it to go on or back.
+// After dark the coaches are put up for the night and the stops stand empty (the signpost still gives the times).
+export const STAND_MARGIN = 0.5;
+export function standing(stop, now) {
+  const c = calls(stop), h = (((now % DAY) + DAY) % DAY) / HOUR;
+  return h >= c[0] - STAND_MARGIN && h <= c[c.length - 1] + STAND_MARGIN;
+}
+// Where it stands: on the road a few paces short of the stop on the E-Rantel side, facing back toward E-Rantel (past
+// the stop at E-Rantel itself, the end of the line), clear of the Waystation's and Carne's houses, so whoever it sets
+// down stands just behind it.
+export function standAt(stop) {
+  const dir = stop === 'erantel' ? 1 : -1, s = AT[stop] + dir * 3.6, p = pointAt(s), q = pointAt(s + dir * 2);
+  return { x: p.x, z: p.z, yaw: Math.atan2(q.x - p.x, q.z - p.z) };
 }
 // Which stop is this, if you stand within reach of its signpost or bench?
 export function stopAt(x, z, reach = 5) {

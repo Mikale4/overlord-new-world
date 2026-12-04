@@ -15,6 +15,8 @@ import * as H from '../sim/hunting.js';
 import { ITEMS } from '../data/items.js';
 import { plural } from '../rpg/combat.js';
 import * as WAR from '../rpg/war.js';
+import * as TR from '../rpg/travel.js';
+import { REGIONS } from '../data/regions.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -100,7 +102,8 @@ export function services(g) {
 // Where each active quest sends you, numbered as the map numbers them: [{ q, n, col, x, z, title, what, quarry,
 // night, d, dir }]. Hunting and gathering jobs point at the nearest ground where the quarry is really found
 // (sim/hunting.js, from the spawn rules), and carry the quarry so the map can shade all of its ground. A quest with
-// nowhere on this map to point (a journey abroad, or while you walk a foreign city) has x = null.
+// nowhere on this map to point (while you walk a foreign city) has x = null; one to a land abroad points at the road
+// off the map that leads there.
 export const QUEST_COLS = ['#ffd24a', '#ff9a4a', '#b8f070', '#f08ad8', '#8ae0e8'];
 export function questTargets(g) {
   const S = g.S, out = [], ctx = g.questCtx(), P = g.player.body.pos;
@@ -118,6 +121,10 @@ export function questTargets(g) {
     else if (q.kind === 'collect') { p = at(S.npcs[T.npc]); what = `Collect from ${nm(T.npc)}`; }
     else if (q.kind === 'watch') { p = PLACES[T.place] || null; what = `Spend ${T.n} hours in ${PLACES[T.place]?.name || 'the place'}`; }
     else if (q.kind === 'scout') { p = PLACES.nazarick; what = 'Watch the tomb at night, from a distance'; }
+    else if (q.kind === 'abroad') { // a land beyond the map: point at the road off the map that leads there (rpg/travel.js EDGES)
+      const edge = REGIONS[T.region]?.edge || TR.edgeOf(T.region), land = REGIONS[T.region]?.full || T.region;
+      if (edge) { p = PLACES[edge]; what = `Take the ${PLACES[edge].name.replace(/ \(.*\)$/, '')} off the map to ${land}, and deliver ${ITEMS[T.item]?.name || 'it'} there`; }
+    }
     else if ((quarry = H.questQuarry(q))) {
       const ng = H.nearestGround(quarry, P.x, P.z);
       if (ng) {

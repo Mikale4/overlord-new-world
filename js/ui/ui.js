@@ -1010,7 +1010,16 @@ export class UI {
       placed.push([x - 7 * u, y - 7 * u, x + 7 * u, y + 7 * u]); // the circle itself
       label(t.title.length > 26 ? t.title.slice(0, 25) + '…' : t.title, x, y, true, 8 * u);
     }
-    if (S.house) { const b = g.world.plan.buildings[S.house]; if (b) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(b.door.x * sc - 3 * u, b.door.z * sc - 3 * u, 6 * u, 6 * u); } }
+    const home = S.house && g.world.plan.buildings[S.house]?.door;
+    if (home) { // your property: a house mark at its door, named
+      const x = home.x * sc, y = home.z * sc, b = 6 * u;
+      ctx.fillStyle = 'rgba(14,10,6,0.9)'; ctx.fillRect(x - b, y - b, 2 * b, 2 * b);
+      ctx.strokeStyle = CAT_COLOR.home; ctx.lineWidth = 1.5 * u; ctx.strokeRect(x - b, y - b, 2 * b, 2 * b);
+      ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.fillStyle = CAT_COLOR.home; ctx.fillText('⌂', x, y + 3.5 * u);
+      placed.push([x - b, y - b, x + b, y + b]);
+      ctx.font = `600 ${Math.round(11 * u)}px sans-serif`; ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u;
+      label('Your home', x, y, true, 7 * u);
+    }
     if (S.horse?.wait && !g.city) { // your horse, where you left it
       const w = S.horse.wait, x = w.x * sc, y = w.z * sc;
       ctx.fillStyle = '#c08a4a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2 * u;
@@ -1020,7 +1029,8 @@ export class UI {
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
     body.appendChild(questLegend(qt));
-    body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue square: your property. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
+    body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue ⌂: your home. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
+    if (home) body.appendChild(el('p', '', `<span style="color:${CAT_COLOR.home}">⌂</span> <b>Your home:</b> ${esc(PROPERTIES[S.house]?.name || 'your property')}, door ${home.x}, ${home.z}.`));
   }
   // The town you are in, from its own blocks, with every place that trades or serves named on it, and under the
   // map what each one buys, who keeps it and when they are there.
@@ -1040,6 +1050,8 @@ export class UI {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(T.cv, T.x0 - T.ox, T.z0 - T.oz, w, h, 0, 0, 512, H);
     const svc = services(g).filter((s) => s.x >= T.x0 && s.x <= T.x1 && s.z >= T.z0 && s.z <= T.z1);
+    const home = S.house && g.world.plan.buildings[S.house]?.door;
+    if (home && home.x >= T.x0 && home.x <= T.x1 && home.z >= T.z0 && home.z <= T.z1) svc.unshift({ x: home.x, z: home.z, name: 'Your home', glyph: '⌂', cat: 'home', note: `${PROPERTIES[S.house]?.name || 'Your property'}. Yours, with the beds and chests inside it.` });
     // the places, each a lettered box with its name beside it where there is room
     const placed = [];
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
@@ -1068,13 +1080,12 @@ export class UI {
       ctx.fillStyle = q.col; ctx.strokeStyle = '#000'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc(X(q.x), Z(q.z), 7 * u, 0, 7); ctx.fill(); ctx.stroke();
       ctx.font = `700 ${Math.round(10 * u)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(String(q.n), X(q.x), Z(q.z) + 0.5 * u); ctx.textBaseline = 'alphabetic';
     }
-    if (S.house) { const b = g.world.plan.buildings[S.house]; if (b?.door && b.door.x >= T.x0 && b.door.x <= T.x1) { ctx.fillStyle = '#7ad0ff'; ctx.fillRect(X(b.door.x) - 4 * u, Z(b.door.z) - 4 * u, 8 * u, 8 * u); } }
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(X(p.x - 0.5), Z(p.z - 0.5)); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    const order = ['trade', 'den', 'inn', 'guild', 'temple', 'hall'];
+    const order = ['home', 'trade', 'den', 'inn', 'guild', 'temple', 'hall'];
     svc.sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || a.name.localeCompare(b.name));
-    body.appendChild(el('div', 'legend', svc.map((s) => `<div><span class="glyph" style="color:${CAT_COLOR[s.cat]};border-color:${CAT_COLOR[s.cat]}">${esc(s.glyph)}</span><b>${esc(s.name)}</b> <small>door ${s.x}, ${s.z}</small>${s.keeper ? ` · ${esc(s.keeper)}${s.hours ? `, there ${esc(s.hours)}` : ''}` : ''}${s.buys ? `<br><span class="muted">Buys ${esc(s.buys.join(', ').toLowerCase())}.</span>` : s.cat === 'trade' || s.cat === 'inn' ? '<br><span class="muted">Sells, but buys nothing.</span>' : ''}</div>`).join('') + '<p class="muted">Red arrow: you. Yellow: quest targets. Blue: your property. A shop trades with you whenever its keeper is awake and you can find them, at work or not.</p>'));
+    body.appendChild(el('div', 'legend', svc.map((s) => `<div><span class="glyph" style="color:${CAT_COLOR[s.cat]};border-color:${CAT_COLOR[s.cat]}">${esc(s.glyph)}</span><b>${esc(s.name)}</b> <small>door ${s.x}, ${s.z}</small>${s.keeper ? ` · ${esc(s.keeper)}${s.hours ? `, there ${esc(s.hours)}` : ''}` : ''}${s.note ? `<br><span class="muted">${esc(s.note)}</span>` : s.buys ? `<br><span class="muted">Buys ${esc(s.buys.join(', ').toLowerCase())}.</span>` : s.cat === 'trade' || s.cat === 'inn' ? '<br><span class="muted">Sells, but buys nothing.</span>' : ''}</div>`).join('') + '<p class="muted">Red arrow: you. Yellow: quest targets. Blue ⌂: your home. A shop trades with you whenever its keeper is awake and you can find them, at work or not.</p>'));
   }
   // The map of a foreign city you walk (world/arwintar.js): its roofs and streets, its landmarks, and you.
   cityMap(body) {

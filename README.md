@@ -242,7 +242,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Adventurers' Guild: register, take board jobs, earn promotion points, rank from Copper to Adamantite, with
   promotion exams at Silver, Platinum and Orichalcum.
 - Trade, haggle, sell loot; rent inn rooms (and sleep in the bed you paid for), eat, rest.
-- Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty).
+- Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty). It is marked on both maps
+  with a blue house sign labelled "Your home", and the town map's legend lists it first, with its name and door.
 - Gather herbs, mushrooms and wheat; mine ore with a pickaxe; chop wood with an axe; cook, brew, smith and craft
   (23 recipes at stations that exist in the world). Open chests (looting someone else's is theft).
 - Melt spare gear down and rework it into a better metal. Ask a smith while his forge is lit (Gerd Brenner in

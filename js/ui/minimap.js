@@ -48,7 +48,7 @@ const KIND = {
   magic: ['Magician Guild', 'M', 'trade'], stable: ['Stable & coach', 'R', 'trade'],
 };
 const SHOP_GLYPH = { smith: 'S', armor: 'A', general: '$', village: '$', alchemy: 'P', magic: 'M', fence: 'D', cloth: 'C', herbs: 'P', food: 'F', inn_cheap: 'I', inn_fine: 'I', inn_road: 'I', temple: 'T' };
-export const CAT_COLOR = { trade: '#e8c060', inn: '#f09a50', guild: '#7ab8ff', temple: '#f4f0e0', hall: '#b8b0a0', den: '#c08af0', city: '#e8c060' };
+export const CAT_COLOR = { trade: '#e8c060', inn: '#f09a50', guild: '#7ab8ff', temple: '#f4f0e0', hall: '#b8b0a0', den: '#c08af0', city: '#e8c060', home: '#7ad0ff' };
 // When someone is there to serve you: the half-hours of the day they are awake in this building (at work, or at
 // home when they live over the shop), as "07:30–19:00, 21:00–22:30".
 export function hoursAt(n, b, flags = {}) {

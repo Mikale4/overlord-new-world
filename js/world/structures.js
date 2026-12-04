@@ -963,22 +963,133 @@ function signsPlan(out) {
   for (const s of signs) out.interact.set(`${s.x},${Math.floor(heightAt(s.x, s.z)) + 2},${s.z}`, { type: 'sign', text: s.text, label: 'Signpost' });
 }
 
-// Katze war camp appears when the Kingdom musters its army in autumn.
+// The war camps on the Katze Plains, standing from the Kingdom's muster (day 150) until the Sorcerer King's spell
+// (day 160): the Royal Army's sprawl of tents on the west of the plain with a stake line before it, and the
+// Empire's ordered camp inside a palisade on the east with a forward post west of its gate. Each has a command
+// pavilion where the battle orders are posted (rpg/war.js CAMPS).
+const gy = (x, z) => Math.floor(heightAt(x, z));
+// Make the ground under a rectangle level at y (fill up with dirt, cut down to air), for a tent or pavilion.
+function level(p, x0, z0, x1, z1, y, top = B.GRASS) {
+  p.cols(x0, z0, x1, z1, (x, z) => {
+    const g = gy(x, z);
+    for (let yy = Math.min(g, y) - 1; yy <= y; yy++) p.set(x, yy, z, yy === y ? top : B.DIRT);
+    for (let yy = y + 1; yy <= Math.max(g, y) + 3; yy++) p.set(x, yy, z, B.AIR);
+  });
+}
+// A ridge tent 5 wide (across) and len long, its open end at the + end of its length (along 'x' or 'z'): canvas
+// in two colours (body below, band and ridge above), a closed back, a pole and a bedroll inside.
+function tent(p, cx, cz, along, len, body, band, ridge) {
+  const y = gy(cx, cz), half = len >> 1;
+  const at = (t, a, h, b) => (along === 'x' ? p.set(cx + t, y + h, cz + a, b) : p.set(cx + a, y + h, cz + t, b));
+  level(p, cx - (along === 'x' ? half : 2), cz - (along === 'x' ? 2 : half), cx + (along === 'x' ? half + 1 : 2), cz + (along === 'x' ? 2 : half + 1), y);
+  for (let t = -half; t <= half; t++) {
+    for (let k = 0; k < 3; k++) { const c = k === 2 ? ridge : k === 1 ? band : body; at(t, -(2 - k), 1 + k, c); at(t, 2 - k, 1 + k, c); }
+    if (t === -half) { at(t, -1, 1, body); at(t, 0, 1, body); at(t, 1, 1, body); at(t, 0, 2, band); } // the back, closed
+  }
+  at(half + 1, 0, 1, B.FENCE); at(half + 1, 0, 2, B.FENCE); // the front pole
+  at(-half + 1, 0, 1, B.CARPET); at(-half + 2, 0, 1, B.CARPET); // a bedroll
+}
+// A command pavilion: an open-fronted canopy on posts, walls on three sides, a table with the campaign map, and the
+// battle-orders board against the back wall. Its front faces -z. Returns the board's cell.
+function pavilion(p, cx, cz, body, stripe, banner) {
+  const y = gy(cx, cz), x0 = cx - 4, x1 = cx + 4, z0 = cz - 3, z1 = cz + 3;
+  level(p, x0 - 1, z0 - 2, x1 + 1, z1 + 1, y, B.PATH);
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [cx, z0], [cx, z1]]) p.box(x, y + 1, z, x, y + 4, z, B.LOG);
+  // walls: the back and both sides, cloth two high
+  for (let x = x0; x <= x1; x++) for (let h = 1; h <= 2; h++) if (p.get(x, y + h, z1) === B.AIR) p.set(x, y + h, z1, h === 2 ? stripe : body);
+  for (let z = z0 + 1; z < z1; z++) for (let h = 1; h <= 2; h++) { p.set(x0, y + h, z, h === 2 ? stripe : body); p.set(x1, y + h, z, h === 2 ? stripe : body); }
+  // the roof: a gable along x, striped
+  for (let x = x0 - 1; x <= x1 + 1; x++) {
+    const c = (x & 1) ? body : stripe;
+    for (let z = z0 - 1; z <= z1 + 1; z++) p.set(x, y + 4, z, c);
+    for (let z = z0 + 1; z <= z1 - 1; z++) p.set(x, y + 5, z, c);
+    p.set(x, y + 6, cz, B.WOOL_WHITE);
+  }
+  // the map table and the officers' chairs
+  for (let x = cx - 1; x <= cx + 1; x++) p.set(x, y + 1, cz, B.TABLE);
+  p.set(cx - 2, y + 1, cz, B.CHAIR); p.set(cx + 2, y + 1, cz, B.CHAIR); p.set(cx, y + 1, cz - 1, B.CHAIR);
+  p.set(x0 + 1, y + 1, z1 - 1, B.CHEST); p.set(x1 - 1, y + 1, z1 - 1, B.DESK); p.set(x1 - 1, y + 1, z0 + 1, B.RACK);
+  p.set(cx, y + 1, z1 - 1, B.BOARD);
+  // banners on poles either side of the open front
+  for (const x of [x0 - 2, x1 + 2]) { p.box(x, y + 1, z0 - 1, x, y + 5, z0 - 1, B.FENCE); p.set(x, y + 6, z0 - 1, banner); p.set(x, y + 5, z0 - 2, banner); }
+  p.set(cx - 2, y + 4, z0 - 1, B.LANTERN); p.set(cx + 2, y + 4, z0 - 1, B.LANTERN);
+  return { x: cx, y: y + 1, z: z1 - 1 };
+}
+// a cookfire with log seats round it
+function cookfire(p, x, z) {
+  const y = gy(x, z);
+  p.set(x, y + 1, z, B.CAMPFIRE);
+  for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2]]) p.set(x + dx, y + 1, z + dz, B.BENCH);
+  p.set(x, y, z, B.COBBLE);
+}
 function katzeCampPlan(out) {
+  // --- the Royal Army: a sprawl of red-and-white tents round lanes, the stake line before it to the east
   const cx = 790, cz = 878;
+  const KB = { x: cx, y: gy(cx, cz) + 1, z: cz + 2 };
   out.push({
-    id: 'katze_camp', bbox: [cx - 40, 10, cz - 24, cx + 40, 50, cz + 24],
+    id: 'katze_camp', bbox: [cx - 40, 10, cz - 24, cx + 52, 50, cz + 24],
     paint(p, flags) {
       if (!flags['katze.camp']) return;
+      // lanes: east–west through the middle and north–south past the pavilion
+      p.cols(cx - 38, cz - 1, cx + 38, cz + 1, (x, z) => { const y = gy(x, z); if (p.get(x, y, z) === B.GRASS || p.get(x, y, z) === B.DIRT) p.set(x, y, z, B.PATH); });
       for (let i = -4; i <= 4; i++) for (let j = -2; j <= 2; j++) {
-        const tx = cx + i * 8, tz = cz + j * 9;
-        const by = Math.floor(heightAt(tx, tz));
-        for (let k = 0; k < 3; k++) for (let dz = -1; dz <= 1; dz++) { p.set(tx - 2 + k, by + 1 + k, tz + dz, k === 2 ? B.WOOL_WHITE : B.WOOL_RED); p.set(tx + 2 - k, by + 1 + k, tz + dz, k === 2 ? B.WOOL_WHITE : B.WOOL_RED); }
-        if ((i + j) % 3 === 0) p.set(tx, by + 1, tz + 4, B.CAMPFIRE);
+        if (Math.abs(i) <= 1 && Math.abs(j) <= 1) continue; // the pavilion's square
+        if (j === 0) continue; // the lane
+        const tx = cx + i * 8, tz = cz + j * 9 + (j > 0 ? 1 : -1);
+        tent(p, tx, tz, 'z', 5, B.WOOL_WHITE, B.WOOL_RED, B.WOOL_RED);
+        if ((i + j + 9) % 3 === 0) cookfire(p, tx + 4, tz + (j > 0 ? -4 : 4));
+        else if ((i + j + 9) % 3 === 1) { const y = gy(tx + 4, tz); p.set(tx + 4, y + 1, tz, B.BARREL); p.set(tx + 4, y + 1, tz + 1, B.CRATE); }
+        else { const y = gy(tx + 4, tz); p.set(tx + 4, y + 1, tz, B.RACK); }
+      }
+      pavilion(p, cx, cz + 1, B.WOOL_WHITE, B.WOOL_RED, B.BANNER_KING);
+      // the horse lines and hay on the north edge
+      for (let x = cx - 30; x <= cx - 14; x++) { const y = gy(x, cz - 22); p.set(x, y + 1, cz - 22, (x & 3) === 0 ? B.LOG : B.FENCE); }
+      for (const x of [cx - 26, cx - 18]) { const y = gy(x, cz - 20); p.set(x, y + 1, cz - 20, B.HAY); }
+      // the stake line: a row of sharpened stakes leaning east, with gaps for the army's own sorties
+      for (let z = cz - 22; z <= cz + 22; z++) {
+        if ((z >= cz - 5 && z <= cz - 4) || (z >= cz + 4 && z <= cz + 5) || (z >= cz - 16 && z <= cz - 15) || (z >= cz + 15 && z <= cz + 16)) continue;
+        const x = cx + 48, y = gy(x, z);
+        p.set(x, y + 1, z, B.LOG); p.set(x, y + 2, z, B.FENCE);
+        if (z & 1) p.set(x + 1, y + 1, z, B.FENCE);
       }
     },
   });
-  out.meta.katzeCamp = { center: { x: cx, z: cz } };
+  out.interact.set(`${KB.x},${KB.y},${KB.z}`, { type: 'board', war: 'kingdom', label: 'Battle orders of the Royal Army' });
+  out.meta.katzeCamp = { center: { x: cx, z: cz }, board: KB, stakes: cx + 48 };
+  // --- the Empire: ordered rows of blue tents inside a log palisade, gates west and east, a forward post outside
+  const ex = 968, ez = 846, X0 = ex - 24, X1 = ex + 24, Z0 = ez - 20, Z1 = ez + 20;
+  const EB = { x: ex, y: gy(ex, ez) + 1, z: ez + 2 };
+  out.push({
+    id: 'imperial_camp', bbox: [X0 - 40, 10, Z0 - 2, X1 + 2, 50, Z1 + 2],
+    paint(p, flags) {
+      if (!flags['katze.camp']) return;
+      // the palisade, with a walk of packed earth inside it and gates in the middle of the west and east sides
+      for (let x = X0; x <= X1; x++) for (let z = Z0; z <= Z1; z++) {
+        const edge = x === X0 || x === X1 || z === Z0 || z === Z1;
+        if (!edge) continue;
+        if ((x === X0 || x === X1) && Math.abs(z - ez) <= 2) continue;
+        const y = gy(x, z);
+        p.box(x, y + 1, z, x, y + 3, z, B.LOG);
+        if (((x + z) & 1) === 0) p.set(x, y + 4, z, B.FENCE);
+      }
+      for (const x of [X0, X1]) for (const dz of [-3, 3]) { const y = gy(x, ez + dz); p.box(x, y + 1, ez + dz, x, y + 5, ez + dz, B.LOG); p.set(x, y + 6, ez + dz, B.BANNER_EMPIRE); }
+      p.cols(X0 - 12, ez - 1, X1 + 1, ez + 1, (x, z) => { const y = gy(x, z); p.set(x, y, z, B.PATH); });
+      for (let i = -3; i <= 3; i++) for (const j of [-2, -1, 1, 2]) {
+        if (Math.abs(i) <= 1 && Math.abs(j) <= 1) continue;
+        tent(p, ex + i * 6, ez + j * 8 + (j > 0 ? 0 : -1), 'z', 5, B.WOOL_BLUE, B.WOOL_BLUE, B.WOOL_WHITE);
+      }
+      pavilion(p, ex, ez + 1, B.WOOL_BLUE, B.WOOL_WHITE, B.BANNER_EMPIRE);
+      for (const [x, z] of [[ex - 14, ez + 4], [ex + 14, ez + 4]]) cookfire(p, x, z);
+      for (const [x, z] of [[ex - 18, ez - 4], [ex + 18, ez - 4], [ex - 10, ez - 4]]) { const y = gy(x, z); p.set(x, y + 1, z, B.RACK); p.set(x + 1, y + 1, z, B.ARMORSTAND); }
+      // the forward post west of the gate: a few tents, braziers, a supply wagon's load of crates and sacks
+      const fx = X0 - 12;
+      for (const [x, z] of [[fx, ez - 6], [fx - 6, ez - 6], [fx, ez + 6]]) tent(p, x, z, 'z', 5, B.WOOL_BLUE, B.WOOL_BLUE, B.WOOL_WHITE);
+      for (const [x, z] of [[fx + 4, ez - 3], [fx - 4, ez + 3]]) { const y = gy(x, z); p.set(x, y + 1, z, B.COBBLE); p.set(x, y + 2, z, B.CAMPFIRE); }
+      { const x = fx - 6, z = ez + 6, y = gy(x, z); p.box(x - 1, y + 1, z - 1, x + 1, y + 1, z + 1, B.CRATE); p.set(x, y + 2, z, B.SACKS); p.set(x + 2, y + 1, z, B.BARREL); }
+    },
+  });
+  out.interact.set(`${EB.x},${EB.y},${EB.z}`, { type: 'board', war: 'empire', label: 'Battle orders of the Imperial army' });
+  out.meta.imperialCamp = { center: { x: ex, z: ez }, board: EB, gate: { x: X0, z: ez }, post: { x: X0 - 12, z: ez } };
 }
 
 // --- Plan ---------------------------------------------------------------------------------------

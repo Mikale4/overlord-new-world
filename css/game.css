@@ -631,3 +631,13 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .qn { vertical-align: -3px; }
 .qlegend li { margin: 5px 0; line-height: 1.45; }
 .qwhere { color: #e8dcc0; }
+
+/* chest: the chest and your pack side by side, each in sections by kind of thing */
+.chest-panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.chest-panes h3 { margin: 4px 0 6px; }
+.csec { margin: 0 0 10px; }
+.csec-h { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #3a2f25; padding: 2px 0 3px; margin-bottom: 2px; }
+.csec-h small { color: var(--muted, #a89a86); }
+.csec-h .btn.mini { margin-left: auto; }
+.csec .item { cursor: default; }
+.csec .item .row { gap: 4px; margin: 0; }

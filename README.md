@@ -250,6 +250,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   smallest houses, the Silver inn), the room below goes up to the roof instead of a sealed floor nobody can reach.
 - Gather herbs, mushrooms and wheat; mine ore with a pickaxe; chop wood with an axe; cook, brew, smith and craft
   (23 recipes at stations that exist in the world). Open chests (looting someone else's is theft).
+- A chest's screen sorts what is in it, and what is in your pack beside it when the chest is yours, into sections:
+  weapons, armour and clothing, potions, food and drink (raw meat too), herbs, hides, ore and stone, magic and books,
+  tools, other goods. Each stack takes or stores one at a time or all at once, and each section all at once.
+- Other people's chests are usually locked: shops, inns, halls, temples, smithies and the Den nearly always (a simple,
+  fair or good lock), homes more often than not (simple or fair); bandit caches (fair) and crypt hoards (good) too.
+  Your own never are. A locked chest asks before it opens. Pick the lock with a lockpick: a minute a try, a chance on
+  your Lockpicking skill, Dexterity and the lock (Thieves, Assassins and Ninjas pick better, and snap fewer picks; a
+  failed try snaps the pick half the time). Every try teaches you a little, an opened lock more, and it stays open.
+  Or force it on your Strength: no picks, two minutes a try, and loud. Picking someone's lock is theft in the act,
+  seen by whoever notices you at it; forcing it is heard by anyone near, like a fight. Lockpicks sell at the general
+  store and the Den, and thieves start with three.
 - Melt spare gear down and rework it into a better metal. Ask a smith while his forge is lit (Gerd Brenner in
   E-Rantel, 07:30–19:00) and he melts any plain metal weapon or armour into ingots for a small fee. He recovers about
   two thirds of the metal by weight; crude gear is half slag, and leather, wood, cloth and one-of-a-kind pieces have

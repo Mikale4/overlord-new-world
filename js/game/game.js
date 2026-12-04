@@ -60,6 +60,23 @@ const CHEST_LOOT = {
   mine_cache: { always: ['pickaxe'], pool: ['iron_ore', 'mithril_ore', 'lantern', 'potion_minor', 'iron_ingot'], n: [3, 6], coin: [30, 150] },
   crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear'], n: [3, 6], coin: [1500, 4000] },
 };
+// Which chests are locked, and how well (1 simple, 2 fair, 3 good). kind: the building's kind, null for your own or
+// one in the wild; loot: a cache's loot table; owned: someone lives there.
+const LOCKED_KINDS = new Set(['shop', 'shopfront', 'inn', 'guild', 'hall', 'magic', 'smithy', 'apothecary', 'temple', 'den', 'manor', 'barracks', 'warehouse']);
+export function chestLock(kind, loot, owned, rng) {
+  if (loot === 'bandit_cache') return 2;
+  if (loot === 'crypt_hoard') return 3;
+  if (!kind || !owned) return 0;
+  const shut = LOCKED_KINDS.has(kind) ? 0.85 : 0.6;
+  if (rng.next() >= shut) return 0;
+  return LOCKED_KINDS.has(kind) ? rng.int(1, 3) : rng.int(1, 2);
+}
+// Breaking a lock open with main strength instead: no picks needed, but loud.
+export function forceChance(grade, str) { return clamp(0.15 + (str - 10) * 0.04 - (grade - 1) * 0.12, 0.05, 0.9); }
+// The chance one try opens a lock of that grade.
+export function lockChance(grade, skill, dex, thief) {
+  return clamp(0.25 + skill * 0.006 + (dex - 10) * 0.03 + (thief ? 0.2 : 0) - (grade - 1) * 0.18, 0.05, 0.95);
+}
 const SETTINGS_KEY = 'overlord_nw_settings';
 export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1 };
 
@@ -1756,10 +1773,50 @@ export class Game {
         for (let i = 0; i < rng.int(L.n[0], L.n[1]); i++) { const id = rng.pick(L.pool); if (ITEMS[id]) { const ex = items.find((x) => x.id === id && ITEMS[id].stack); if (ex) ex.n++; else items.push({ id, n: 1 }); } }
       }
       S.chests[key] = { items, coin: mine ? 0 : rng.int(L.coin[0], L.coin[1]) };
+      // Most people lock what they keep; shops and halls nearly always. Bandit and crypt hoards are locked too.
+      // (Chests opened in older saves stay as they were: unlocked.)
+      const lock = chestLock(mine ? null : bid && this.world.plan.buildings[bid]?.kind, info.loot, !!this.chestOwner(bid), rng);
+      if (lock) S.chests[key].lock = lock;
     }
-    const owner = mine ? null : this.chestOwner(bid);
+    const chest = S.chests[key], owner = mine ? null : this.chestOwner(bid);
+    const o = { owned: !!owner, owner, bid, mine, key };
     this.sfx('chest');
-    this.ui.openChest(S.chests[key], { owned: !!owner, owner, bid, mine });
+    if (chest.lock && !mine) return this.ui.openLock(chest, o);
+    this.ui.openChest(chest, o);
+  }
+  // Your hands at a lock: the Lockpicking skill, Dexterity, and the thieving classes.
+  thiefish(c = this.S.player) { return ['thief', 'assassin', 'ninja'].some((k) => (c.classes[k] || 0) > 0); }
+  lockChance(grade, c = this.S.player) { return lockChance(grade, c.skills.lockpicking || 0, CH.effAttrs(c).dex, this.thiefish(c)); }
+  forceChance(grade, c = this.S.player) { return forceChance(grade, CH.effAttrs(c).str); }
+  // One try at a locked chest with a lockpick: a minute's work. It opens, or the pick slips (and may snap).
+  // Picking someone's lock is theft in the act: anyone who notices you at it (the crime senses) raises the cry.
+  pickLock(chest, o) {
+    const S = this.S, c = S.player;
+    if (!CH.invCount(S.inv, 'lockpick')) return { open: false, text: 'You have no lockpicks.' };
+    const ch = this.lockChance(chest.lock);
+    this.advanceTime(60);
+    if (o.owned && !chest.tried) { chest.tried = true; this.crime('theft', this.placeAt() || o.owner.place, o.owner, 'picked the lock on their chest', 10, { quiet: true }); }
+    if (Math.random() < ch) {
+      const grade = chest.lock;
+      chest.lock = 0;
+      const up = CH.raiseSkill(c, 'lockpicking', 1 + grade);
+      this.sfx('chest');
+      return { open: true, text: `The lock gives.${up ? ` Lockpicking ${Math.floor(c.skills.lockpicking)}.` : ''}` };
+    }
+    const up = CH.raiseSkill(c, 'lockpicking', 1);
+    const snap = Math.random() < (this.thiefish(c) ? 0.35 : 0.5);
+    if (snap) CH.invRemove(S.inv, 'lockpick', 1);
+    return { open: false, text: `${snap ? 'Your pick snaps in the lock.' : 'The pick slips.'}${up ? ` Lockpicking ${Math.floor(c.skills.lockpicking)}.` : ''}` };
+  }
+  // Or break it: two minutes of prying and hammering that anyone near enough hears (a loud crime when it is
+  // someone's), and the lock is ruined for good.
+  forceLock(chest, o) {
+    const S = this.S, ch = forceChance(chest.lock, CH.effAttrs(S.player).str);
+    this.advanceTime(120);
+    this.sfx('hit');
+    if (o.owned && !chest.forced) { chest.forced = true; chest.tried = true; this.crime('theft', this.placeAt() || o.owner.place, o.owner, 'broke open their chest', 25, { loud: true }); }
+    if (Math.random() < ch) { chest.lock = 0; chest.broken = true; return { open: true, text: 'The hasp tears free.' }; }
+    return { open: false, text: 'The lock holds.' };
   }
   chestOwner(bid) {
     if (!bid) return null;
@@ -1769,12 +1826,13 @@ export class Game {
   // ------------------------------------------------------------------ crime & law
   // Returns true if witnessed.
   // o.victimSaw: the victim caught you in the act and raised the cry, so it counts as witnessed even with nobody else about.
+  // o.loud: a noisy crime (breaking a lock) is heard like violence.
   // o.quiet: a killing nobody could hear (in someone's sleep). Quiet crimes are seen only by those who notice
   // them happen (entities.seesCrime: who faces you, how near, the dark, your stealth); violence by anyone in sight.
   crime(kind, place, victim, desc, bountyAmt, o = {}) {
     const S = this.S;
     const pos = this.player.body.pos;
-    const loud = (kind === 'murder' || kind === 'assault') && !o.quiet, r = loud ? 20 : 11;
+    const loud = o.loud || ((kind === 'murder' || kind === 'assault') && !o.quiet), r = loud ? 20 : 11;
     const w = this.entities.witnesses(pos.x, pos.y, pos.z, r, victim?.id).filter((e) => !S.npcs[e.npcId]?.inParty && this.entities.seesCrime(e, pos, r, loud));
     CH.addKarma(S.player, kind === 'murder' ? -60 : kind === 'assault' ? -15 : -5);
     S.stats.crimes++;

@@ -65,6 +65,16 @@ export function categoryOf(it) {
   if (it.type === 'scroll' || it.type === 'book' || it.type === 'acc' || /dust|ectoplasm|gem/.test(it.id)) return 'magic';
   return 'misc';
 }
+// The sections a chest's contents and your pack are shown in when you store things (UI.openChest): the trade
+// categories, with tools apart and raw meat counted as food.
+export const STORE_SECTIONS = [['weapon', 'Weapons'], ['armor', 'Armour & clothing'], ['potion', 'Potions & remedies'], ['food', 'Food & drink'], ['herb', 'Herbs & crops'], ['hide', 'Hides, pelts & bone'], ['ore', 'Ore, metal & stone'], ['magic', 'Magic, books & scrolls'], ['tool', 'Tools'], ['misc', 'Other goods']];
+export function storeSection(id) {
+  const it = ITEMS[id];
+  if (!it) return 'misc';
+  if (it.type === 'tool') return 'tool';
+  if (/meat/.test(id)) return 'food';
+  return categoryOf({ ...it, id });
+}
 export function initMarkets() {
   const base = () => Object.fromEntries(Object.keys(CATEGORIES).map((k) => [k, 1]));
   return { erantel: base(), carne: { ...base(), food: 1.1, weapon: 0.6, magic: 0.3 }, hollin: { ...base(), food: 1.1, weapon: 0.5 }, waystation: base(), greenclaw: { ...base(), food: 1.2 } };

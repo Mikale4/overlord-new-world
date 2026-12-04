@@ -39,6 +39,7 @@ import { unitFromMonster } from '../rpg/combat.js';
 import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
 
+
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['system', 'System']];
 const SHIRTS = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
@@ -1673,17 +1674,52 @@ export class UI {
     this.bind(m, '[data-nb]', (d) => { if (NZ.nazBuy(S, d.nb)) g.sfx('coin'); this.openNazTrade(npc); });
     this.bind(m, '[data-ns]', (d) => { if (NZ.nazSell(S, d.ns, S.t)) g.sfx('coin'); this.openNazTrade(npc); });
   }
+  // A chest: what is in it and what is in your pack (when it is yours to store in), each split into sections by the
+  // kind of thing, with "1" and "all" for a stack and "all" for a whole section.
   openChest(chest, o) {
     const g = this.g, S = g.S;
-    const m = this.open('small', `<h2>Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}</h2>
+    const sects = (stacks, verb, attr) => SOC.STORE_SECTIONS.map(([k, name]) => {
+      const here = stacks.filter((s) => SOC.storeSection(s.id) === k);
+      if (!here.length) return '';
+      const n = here.reduce((a, s) => a + s.n, 0);
+      return `<div class="csec"><div class="csec-h"><b>${name}</b> <small>${n}</small><button class="btn mini" data-${attr}sec="${k}">${verb} all</button></div>${here.map((s) => `<div class="item"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><span class="row">${s.n > 1 ? `<button class="btn mini" data-${attr}1="${s.id}">${verb} 1</button>` : ''}<button class="btn mini" data-${attr}="${s.id}">${s.n > 1 ? verb + ' all' : verb}</button></span></div>`).join('')}</div>`;
+    }).join('');
+    // the pack's stacks, one line a kind (unstackable things you carry several of are counted together)
+    const pack = [];
+    for (const s of S.inv) { if (ITEMS[s.id]?.type === 'quest') continue; const e = pack.find((x) => x.id === s.id); if (e) e.n += s.n; else pack.push({ id: s.id, n: s.n }); }
+    const box = [];
+    for (const s of chest.items) { const e = box.find((x) => x.id === s.id); if (e) e.n += s.n; else box.push({ id: s.id, n: s.n }); }
+    chest.items = box; // (stored one at a time, unstackable things used to sit in a line of their own each)
+    const m = this.open('wide', `<h2>Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}</h2>
       ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
-      <div class="col">${chest.coin ? `<button class="item" data-coin><b>${fmtCoins(chest.coin)}</b><small>take</small></button>` : ''}${chest.items.map((s, i) => `<button class="item" data-take="${i}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>take</small></button>`).join('') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
-      ${o.mine ? `<h3>Store from your pack</h3><div class="col">${S.inv.filter((s) => ITEMS[s.id]?.type !== 'quest').map((s) => `<button class="item" data-put="${s.id}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>store</small></button>`).join('')}</div>` : ''}
+      <div class="chest-panes"><div><h3>In the chest</h3>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
+      ${o.mine ? `<div><h3>Your pack</h3>${sects(pack, 'Store', 'put') || '<p class="muted">Nothing to store.</p>'}</div>` : ''}</div>
       <div class="row"><button class="btn" data-close>Close</button></div>`);
     const steal = (val) => { if (o.owned) { CH.addKarma(S.player, -3); CH.addDeed(S.player, 'thefts', 1); g.crime('theft', g.placeAt() || o.owner.place, o.owner, 'stole from their chest', Math.max(20, Math.round(val))); } };
-    this.bind(m, '[data-coin]', () => { S.coin += chest.coin; steal(chest.coin); chest.coin = 0; this.openChest(chest, o); });
-    this.bind(m, '[data-take]', (d) => { const s = chest.items.splice(+d.take, 1)[0]; if (s) { CH.invAdd(S.inv, s.id, s.n); steal(ITEMS[s.id].value * s.n); } this.openChest(chest, o); });
-    this.bind(m, '[data-put]', (d) => { if (CH.invRemove(S.inv, d.put, 1)) { const ex = chest.items.find((x) => x.id === d.put && ITEMS[d.put].stack); if (ex) ex.n++; else chest.items.push({ id: d.put, n: 1 }); } this.openChest(chest, o); });
+    const take = (id, n) => { const s = chest.items.find((x) => x.id === id); if (!s) return 0; n = Math.min(n, s.n); s.n -= n; if (s.n <= 0) chest.items.splice(chest.items.indexOf(s), 1); CH.invAdd(S.inv, id, n); return ITEMS[id].value * n; };
+    const put = (id, n) => { n = Math.min(n, CH.invCount(S.inv, id)); if (n <= 0) return; CH.invRemove(S.inv, id, n); const s = chest.items.find((x) => x.id === id); if (s) s.n += n; else chest.items.push({ id, n }); };
+    const again = () => this.openChest(chest, o);
+    this.bind(m, '[data-coin]', () => { S.coin += chest.coin; steal(chest.coin); chest.coin = 0; again(); });
+    this.bind(m, '[data-take1]', (d) => { steal(take(d.take1, 1)); again(); });
+    this.bind(m, '[data-take]', (d) => { steal(take(d.take, Infinity)); again(); });
+    this.bind(m, '[data-takesec]', (d) => { let v = 0; for (const s of [...chest.items]) if (SOC.storeSection(s.id) === d.takesec) v += take(s.id, Infinity); steal(v); again(); });
+    this.bind(m, '[data-put1]', (d) => { put(d.put1, 1); again(); });
+    this.bind(m, '[data-put]', (d) => { put(d.put, Infinity); again(); });
+    this.bind(m, '[data-putsec]', (d) => { for (const s of pack) if (SOC.storeSection(s.id) === d.putsec) put(s.id, Infinity); again(); });
+  }
+  // A locked chest that is not yours: pick the lock (rpg/lockpicking via Game.pickLock), or leave it.
+  openLock(chest, o) {
+    const g = this.g, S = g.S, picks = CH.invCount(S.inv, 'lockpick'), ch = g.lockChance(chest.lock);
+    const m = this.open('small', `<h2>Chest <small>locked</small></h2>
+      <p>${o.owner ? `It belongs to ${esc(o.owner.name)}. ` : ''}It has ${['', 'a simple', 'a fair', 'a good'][chest.lock] || 'a good'} lock.</p>
+      <p>Lockpicking ${Math.floor(S.player.skills.lockpicking || 0)} · Dexterity ${CH.effAttrs(S.player).dex}${g.thiefish() ? ' · a thief\'s hands' : ''}. <b>Chance to open it: ${Math.round(ch * 100)}%.</b></p>
+      <p class="muted">Lockpicks: ${picks}. A pick can break when you fail. Every try takes a minute, and teaches you a little.</p>
+      ${o.owner ? '<p class="warn">Picking someone\'s lock is a crime if anyone sees you at it.</p>' : ''}
+      <p class="muted">Or force it: ${Math.round(g.forceChance(chest.lock) * 100)}% a try on your Strength (${CH.effAttrs(S.player).str}), two minutes, and loud${o.owner ? ': anyone near enough hears you' : ''}.</p>
+      <div class="row"><button class="btn primary" data-pick ${picks ? '' : 'disabled'}>${picks ? 'Pick the lock' : 'You have no lockpicks'}</button><button class="btn" data-force>Force it</button><button class="btn" data-close>Leave it</button></div>`);
+    const after = (r) => { this.toast(r.text, 3500); if (r.open) this.openChest(chest, o); else if (this.modalOpen()) this.openLock(chest, o); };
+    this.bind(m, '[data-pick]', () => after(g.pickLock(chest, o)));
+    this.bind(m, '[data-force]', () => after(g.forceLock(chest, o)));
   }
   openCraft(station) {
     const g = this.g, S = g.S, c = S.player;

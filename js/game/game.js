@@ -1331,6 +1331,8 @@ export class Game {
     const guard = !o.meta?.nazarick && !o.solo && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
     if (guard) { const u = unitFromMonster(guard.mid, 'ally', { lvl: guard.lvl, name: 'Shadow Demon', uid: 'shadow_guard' }); allies.push(u); this.journal('A shadow demon peels itself out of your shadow to fight beside you.'); }
     // o.center: a battle of the war is fought over its own field (rpg/war.js), not centred on you
+    // the story's gear its holders carry (data/treasure.js): a piece that is already yours, they fight without
+    for (const u of [...o.enemies, ...(o.coming || [])]) if (u.carries) u.carries = u.carries.filter((id) => !S.canonGot?.[id]);
     const mid = o.center || pos;
     const grid = gridFromWorld(this.world, Math.floor(mid.x), Math.floor(mid.z), Math.floor(pos.y), o.w || 13, o.h || 11);
     // Only the space the player can actually walk to is part of the fight (walls, rooms, cliffs).
@@ -1452,13 +1454,19 @@ export class Game {
         xp += Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * 1.3 * f);
       }
       const share = xpShare(xp, chars.length);
-      for (const c of chars) { const g = CH.gainXP(c, share); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000); }
+      for (const c of chars) {
+        // Avarice and Generosity (data/canon_gear.js): the black gauntlet takes what its wearer earns, to give later
+        if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share; summary.push(`Avarice stores ${share} XP`); continue; }
+        const g = CH.gainXP(c, share); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
+      }
+      // White Dragon Bone feeds on its wearer's mind with every victory
+      for (const c of chars) if (CH.feedBone(c)) this.journal(`The White Dragon Bone hardens around ${c.name}. Something is missing from ${c === S.player ? 'your' : 'their'} thoughts (Intelligence ${c.attrs.int}).`);
       res.coin = Math.round(res.coin * PER.coinMul(chars)); // a greedy companion picks every corpse clean
       // Gazef carries the Kingdom's treasures from the muster for the Katze Plains on (data/treasure.js)
       if (dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
       S.coin += res.coin;
-      for (const [id, n] of res.items) CH.invAdd(S.inv, id, n);
-      summary.push(`+${share} XP each`);
+      for (const [id, n] of res.items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
+      summary.unshift(`+${share} XP each`);
       if (res.coin) summary.push(fmtCoins(res.coin));
       if (res.items.length) summary.push(res.items.map(([id, n]) => `${ITEMS[id]?.name}${n > 1 ? ' ×' + n : ''}`).join(', '));
       const neutralsAlive = battle.units.filter((u) => u.side === 'neutral' && u.alive).length;
@@ -2119,6 +2127,45 @@ export class Game {
     const gift = NZ.rankGift(S, r);
     if (gift) { for (const [id, n] of gift.items) CH.invAdd(S.inv, id, n); this.journal(gift.text, true); }
   }
+  // The Treasury of Nazarick: past Honoured Servant, every 100 favour more brings one of its YGGDRASIL pieces
+  nazarickTreasury() {
+    const S = this.S;
+    for (let g = NZ.treasuryGift(S); g; g = NZ.treasuryGift(S)) { CH.invAdd(S.inv, g.id, 1); this.gotCanon(g.id); this.journal(g.text, true); this.sfx('levelup'); }
+  }
+  // A unique piece of the story's equipment is yours now: its holder in the story no longer carries it into a fight
+  gotCanon(id) {
+    if (!ITEMS[id]?.canon) return;
+    (this.S.canonGot ||= {})[id] = true;
+  }
+  // Ring of Ainz Ooal Gown: the Tomb's wards let its bearer through, so it carries you to the Tomb from anywhere
+  // in the borderlands (data/canon_gear.js). The party follows, as with Teleportation.
+  guildRingTeleport(c = this.S.player) {
+    const S = this.S;
+    if (!CH.wears(c, 'ring_aog')) return 'You must wear the ring.';
+    if (S.abroad) return 'The ring reaches only the Tomb, and the Tomb is far from here.';
+    if (this.mode === 'battle' || this.scenes.active || this.tomb) return 'Not now.';
+    const T = PLACES.nazarick, at = TR.landingSpot(this.world, T.x, T.z, heightAt, null);
+    if (!at) return 'There is no open ground at the Tomb to arrive on.';
+    const p = this.player.body.pos;
+    p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.intKey = null; this.lastRegion = null; this.flyTime = 0;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.advanceTime(60);
+    S.visited ||= {}; S.visited.nazarick = true;
+    this.journal('The guild ring carries you through the Tomb\'s wards to its doors.');
+    return null;
+  }
+  // Generosity: pour the experience Avarice stored into someone in the party
+  pourAvarice(from, to) {
+    const n = from.avarice || 0;
+    if (!n) return 'The gauntlets hold nothing.';
+    from.avarice = 0;
+    const g = CH.gainXP(to, n);
+    this.journal(`Generosity pours ${n} stored experience into ${to.name}.`);
+    if (g.levels) this.ui.toast(`${to.name} can advance to level ${CH.totalLevel(to) + to.pendingLevels}! (Character menu)`, 5000);
+    return null;
+  }
 
   // ------------------------------------------------------------------ journeys beyond the map (rpg/travel.js)
   travelCtx() { const S = this.S; return { party: S.party.length, race: S.player.race, warDanger: 0 }; }
@@ -2695,7 +2742,7 @@ export class Game {
     if (R.aff && q.giver !== 'guild' && S.npcs[q.giver]) remember(S.npcs[q.giver], dayOf(S.t), `You completed "${q.title}" for them`, { aff: R.aff, trust: 15 });
     if (R.discount && S.npcs[q.giver]) S.npcs[q.giver].discount = R.discount;
     if (R.promote) this.promote(true);
-    if (R.favor) { const up = NZ.addFavor(S, R.favor); this.journal(`The Tomb is pleased with you (+${R.favor} favour).`); for (const r of up) this.nazarickRank(r); }
+    if (R.favor) { const up = NZ.addFavor(S, R.favor); this.journal(`The Tomb is pleased with you (+${R.favor} favour).`); for (const r of up) this.nazarickRank(r); this.nazarickTreasury(); }
     if (R.heat) NZ.addHeat(S, R.heat);
     if (R.karma) CH.addKarma(S.player, R.karma);
     if (q.naz === 'enemy') NZ.naz(S).jobs++;
@@ -2930,7 +2977,7 @@ export class Game {
     if (it.type === 'book') return this.readBook(id, who);
     const u = it.use;
     if (!u || !u.field) return 'You can only use that in battle.';
-    if (!CH.invRemove(S.inv, id, 1)) return 'You have none.';
+    if (u.keep ? !S.inv.some((x) => x.id === id) : !CH.invRemove(S.inv, id, 1)) return 'You have none.'; // the Great Wine Pot never empties
     const d = CH.derived(who);
     const undead = RACES[who.race].undead;
     if (u.heal) {

@@ -209,6 +209,7 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .istats > div, .idiff > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .istats > div.wide { grid-column: 1 / -1; }
 .idesc { margin: 4px 0 8px; font-style: italic; line-height: 1.45; color: var(--text, #e8dfcc); }
+.canon-tag { margin: 2px 0 0; font-size: 12px; letter-spacing: .02em; color: var(--muted, #b8ac94); }
 .isrc { margin: 6px 0 8px; font-size: 13.5px; border-top: 1px solid rgba(255,255,255,0.08); }
 .isrc > div { display: grid; grid-template-columns: 108px 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .isrc span { color: var(--muted); }

@@ -7,7 +7,7 @@ import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
-import { ITEMS, RECIPES, RARITY_COLOR, isEquip } from '../data/items.js';
+import { ITEMS, RECIPES, RARITY_COLOR, isEquip, canTemper } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
@@ -61,6 +61,7 @@ function questLegend(qt) {
 const CACHE_PLACE = { goblin_cache: 'the Goblin Camp\'s stash', bandit_cache: 'the mercenaries\' stores in the Hillside Cave', brain_chest: 'Brain Unglaus\'s chest in the Hillside Cave', mine_cache: 'the abandoned miner\'s chest in the Old Iron Mine', crypt_hoard: 'the hoard of the Sunken Crypt' };
 const BUILDING_NAME = { smithy: 'smithies', magic: 'magic shops', manor: 'manors', guild: 'guild halls', barracks: 'barracks', den: 'thieves\' dens', temple: 'temples' };
 const nearestPlace = (x, z) => Object.values(PLACES).filter((p) => p.kind !== 'edge' && p.kind !== 'region').reduce((b, p) => ((p.x - x) ** 2 + (p.z - z) ** 2 < (b.x - x) ** 2 + (b.z - z) ** 2 ? p : b)).name;
+const CANON_PERSON = { zaryusu: 'Zaryusu Shasha (Green Claw village)', momon: 'Momon, the Dark Warrior' };
 let questGear = null;
 function questRewards() {
   if (questGear) return questGear;
@@ -94,7 +95,15 @@ export function gearSources(id) {
   ]);
   if (arena.length) out.push(['In the arena', arena.join('; ')]);
   if (TRE.GAZEF_TREASURES.items.includes(id)) out.push(['Carried by', `Gazef Stronoff from day ${TRE.GAZEF_TREASURES.from} (the muster for the Katze Plains), if you beat him`]);
-  if (ITEMS[id]?.tier && isEquip(ITEMS[id]) && !ITEMS[id].weapon?.unarmed && ITEMS[id].type !== 'acc' && ITEMS[id].type !== 'cloak') out.push(['Upgrade', `${TIER_NAMES[ITEMS[id].tier]} gear: a smith can temper it up to +3`]);
+  // the story's equipment (data/canon_gear.js): who has it on them, and the other ways it comes to you
+  const holders = Object.entries(TRE.CANON_HOLDERS).filter(([, l]) => l.includes(id)).map(([m]) => MONSTERS[m]?.name || m);
+  if (holders.length) out.push(['Carried into battle by', `${holders.join(', ')}: beat them for it, or steal it from them mid-fight (once it is yours, they fight without it)`]);
+  const people = Object.entries(TRE.CANON_POCKETS).filter(([, l]) => l.includes(id)).map(([n]) => CANON_PERSON[n] || n);
+  if (people.length) out.push(['On the person of', `${people.join(', ')}: pick their pocket, or take it from them in a fight`]);
+  const tg = TRE.TREASURY_GIFTS.indexOf(id);
+  if (tg >= 0) out.push(['From the Treasury of Nazarick', `a gift once you are the Tomb's Honoured Servant and earn ${100 * (tg + 1)} favour more`]);
+  if (TRE.BLACKMARKET_CANON.includes(id)) out.push(['Sold by', 'the Eight Fingers\' black market in the Royal Capital, one only']);
+  if (ITEMS[id]?.tier && isEquip(ITEMS[id]) && canTemper(id) && !ITEMS[id].weapon?.unarmed && ITEMS[id].type !== 'acc' && ITEMS[id].type !== 'cloak') out.push(['Upgrade', `${TIER_NAMES[ITEMS[id].tier]} gear: a smith can temper it up to +3`]);
   return out;
 }
 
@@ -954,7 +963,12 @@ export class UI {
     const prob = eq && !slot ? CH.equipProblem(c, id) : null;
     const warn = eq && !slot ? CH.equipWarnings(c, id) : [];
     const acts = [];
-    if (slot) acts.push(`<button class="btn" data-act="unequip">Take off</button>`);
+    if (slot) {
+      acts.push(`<button class="btn${it.cursed ? ' danger' : ''}" data-act="unequip">${it.cursed ? 'Take off (it breaks)' : 'Take off'}</button>`);
+      // worn powers you use outside battle (data/canon_gear.js)
+      if (id === 'ring_aog' && c === S.player) acts.push('<button class="btn primary" data-act="ringgo">Teleport to the Tomb</button>');
+      if (it.avarice) acts.push(`<button class="btn primary" data-act="pour" ${c.avarice ? '' : 'disabled'}>Generosity: give ${c.avarice || 0} stored XP</button>`);
+    }
     else {
       if (eq) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">Use on ${esc(c.name)}</button>`);
@@ -963,6 +977,7 @@ export class UI {
     }
     const src = this.itemSources(it);
     const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
+      ${it.grade ? `<p class="canon-tag">${it.canon ? 'From the story' : 'Invented'} · ${esc(it.grade)}${it.holder ? ` · held by ${esc(it.holder)}` : ''}${it.charges ? ` · ${CH.chargesLeft(c, id)} of ${it.charges} charges left` : ''}</p>` : ''}
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
       ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}
       ${src.length ? `<div class="isrc">${src.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
@@ -977,7 +992,10 @@ export class UI {
     this.bind(m, '[data-act]', (d) => {
       let err = null;
       if (d.act === 'read' && it.respec) { this.close(true); this.confirmUnmake(c); return; }
+      if (d.act === 'unequip' && it.cursed && !d.sure) { this.choice(`Take off the ${it.name}? It will break, and it is gone for good.`, [{ label: 'Break it off', fn: () => { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); g.journal(`The ${it.name} cracks apart as it comes off ${c === S.player ? 'your' : c.name + '\'s'} head.`); back(); } }, { label: 'Leave it on', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }
+      if (d.act === 'ringgo') { err = g.guildRingTeleport(c); if (!err) { this.close(true); return; } }
+      if (d.act === 'pour') { this.choice('Pour the stored experience into whom?', [...g.partyChars().map((p) => ({ label: p.name, fn: () => { const e = g.pourAvarice(c, p); if (e) this.toast(e); back(); } })), { label: 'Nobody yet', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id); g.refreshPlayerModel(); }
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);
@@ -1817,7 +1835,7 @@ export class UI {
       const pr = TR.courtCheck(S);
       body = `<p>${walk ? 'The Chamberlain keeps the list of petitioners for the palace at Ro-Lente. ' : ''}The royal palace of Ro-Lente. Nobles of the royal faction and the Noble faction circle each other in its halls; the right gifts in the right hands buy you a hearing, and the Crown's goodwill.</p>${pr.length ? `<ul class="reqs">${pr.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn primary" data-court ${pr.length ? 'disabled' : ''}>Attend court (300c in gifts)</button></div>`;
     } else if (tab === 'blackmarket') {
-      body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>`;
+      body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.filter((id) => !(TRE.BLACKMARKET_CANON.includes(id) && S.canonGot?.[id])).map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>`;
     } else if (tab === 'arena') {
       const Ar = ARN.ARENAS[A.region];
       body = `<p>${esc(Ar?.about || '')}</p><div class="row"><button class="btn primary" data-arenago>Go to ${esc(Ar?.name || 'the arena')}</button></div>`;
@@ -1858,7 +1876,7 @@ export class UI {
     this.bind(m, '[data-save]', () => { this.toast(g.autosave('abroad', true) ? 'Saved (autosave slot).' : 'Could not save.'); });
     this.bind(m, '[data-buy]', (d) => { const x = TR.cityStock(A.region, shop).find((y) => y.id === d.buy); if (x && S.coin >= x.price) { S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); } re(); });
     this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell, shop); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
-    this.bind(m, '[data-bm]', (d) => { const p = Math.round(ITEMS[d.bm].value * 1.4); if (S.coin >= p) { S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.sfx('coin'); } re(); });
+    this.bind(m, '[data-bm]', (d) => { const p = Math.round(ITEMS[d.bm].value * 1.4); if (S.coin >= p && !(TRE.BLACKMARKET_CANON.includes(d.bm) && S.canonGot?.[d.bm])) { S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.gotCanon(d.bm); g.sfx('coin'); } re(); });
     this.bind(m, '[data-inn]', () => {
       const p = C.inn * (1 + S.party.length); if (S.coin < p) return;
       S.coin -= p; const h = hourOf(S.t), hrs = h < 6 ? 6 - h : 30 - h;

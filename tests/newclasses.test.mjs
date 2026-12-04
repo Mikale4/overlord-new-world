@@ -61,7 +61,7 @@ test('Samurai: Bushido makes them fearless, and the katana arts need a katana or
   assert.equal(b.canUse(u, 'instant_slash'), null, 'Brain Unglaus\'s arts work with a katana');
   u.weaponKind = 'axe';
   assert.match(String(b.canUse(u, 'iaijutsu')), /Needs/);
-  assert.equal(ITEMS.katana_brain.vis.weapon, 'katana', 'Brain\'s Razor Edge is drawn as a katana');
+  assert.equal(ITEMS.katana_brain.vis.weapon, 'katana', 'Brain\'s katana is drawn as a katana');
   assert.ok(ITEMS.katana_iron.weapon.sword, 'a katana is a sword for Field and sword crits');
 });
 

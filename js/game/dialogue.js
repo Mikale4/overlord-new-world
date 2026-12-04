@@ -602,6 +602,14 @@ function pickpocket(g, n, ent, asleep, unseen = false) {
   const S = g.S;
   CH.raiseSkill(pc(g), 'stealth', 2);
   if (roll(pickChance(g, n, asleep, unseen))) {
+    // a piece of the story's equipment on them (data/treasure.js CANON_POCKETS): the prize, and the hardest lift
+    const canon = (TRE.CANON_POCKETS[n.id] || []).filter((id) => !S.canonGot?.[id]);
+    if (canon.length && roll(0.25)) {
+      const id = canon[Math.floor(Math.random() * canon.length)];
+      CH.invAdd(S.inv, id, 1); g.gotCanon(id);
+      CH.addKarma(pc(g), -6); CH.addDeed(pc(g), 'thefts', 1);
+      return { who: n.name, text: `Your fingers find something no purse holds: ${ITEMS[id].name}. ${n.name} never feels it go.`, opts: [bye('Walk away, very casually')] };
+    }
     // some people carry something better than coin (data/treasure.js POCKETS)
     const worth = TRE.POCKETS[n.role];
     if (worth && !n.robbed && roll(0.2)) {
@@ -641,6 +649,10 @@ export function npcEnemy(n, t = 0) {
   const [mid, lvl] = templateFor(n);
   const u = unitFromMonster(mid, 'enemy', { lvl, name: n.name });
   u.npcRec = n; u.npcId = n.id;
+  // what this person carries of the story's equipment (data/treasure.js CANON_POCKETS), in place of what the
+  // monster they fight as would have: Momon carries Momon's gear, not the Sorcerer King's
+  if (TRE.CANON_POCKETS[n.id]) u.carries = [...TRE.CANON_POCKETS[n.id]];
+  else if (mid !== n.id) u.carries = []; // Narberal fights like Shalltear, but she does not have Shalltear's lance
   if (!['ainz', 'shalltear', 'gazef', 'death_knight', 'guard', 'mercenary'].includes(mid)) { u.s.dmg = [1 + lvl, 3 + lvl * 1.5]; }
   return u;
 }

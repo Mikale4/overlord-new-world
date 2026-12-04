@@ -3,7 +3,7 @@
 import { ABILITIES, STATUS_NAMES } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
-import { derived, actives, passives, totalLevel } from './character.js';
+import { derived, actives, passives, totalLevel, chargesLeft, spendCharge } from './character.js';
 import { RNG, clamp } from '../core/math.js';
 import { charTraits, monsterTraits, charAI } from './traits.js';
 import { BattleAI } from './battleai.js';
@@ -38,11 +38,12 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
-    controlled: o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
+    worldItem: d.worldItem, thrall: d.thrall, // a World Item worn; the Crown of Wisdom's hold on its wearer (no orders reach them)
+    controlled: d.thrall ? false : o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
     traits: new Set([...charTraits(c.classes), ...d.traits]), style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
   if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
@@ -65,6 +66,7 @@ export function unitFromMonster(id, side, o = {}) {
     s: { atkFlat: 0, atkPct: 0, dmg: [st.atk * 0.85, st.atk * 1.15], matk: st.matk, natk: st.matk, heal: st.heal, patk: st.matk, pres: st.matk, fort: st.mdef, def: st.def, mdef: st.mdef, acc: st.acc, eva: st.eva, crit: st.crit, critMult: 1.5, move: st.move, speed: st.speed, range: ranged || 1, minRange: ranged ? 2 : 0, ranged: !!ranged, dtype: m.dtype || 'blunt', castFail: 0, regen: P('regen'), drain: 0, counter: P('counter'), killHeal: 0, nullify: P('nullify'), spellImmune: P('spellImmune') },
     abilities: acts, passives: pas, traits: tr, style: monsterStyle(tr), shield: tr.has('block'), fury: 0, combo: null, extraMove: 0, tags: m.tags, resist: m.resist || {}, immune: m.immune || [],
     flying: !!m.flying, undying: P('undying') ? 1 : 0, statuses: [], controlled: o.controlled ?? false, ai: o.ai || (ranged ? 'ranged' : 'balanced'),
+    carries: [...(m.carries || [])], // the story's equipment it has on it (data/treasure.js CANON_HOLDERS)
     model: o.model || m.model, look: m.look, morph: o.morph || null, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: side === 'enemy' ? -1 : 1, flee: m.flee || 0, summonTurns: o.summonTurns || 0, summoner: o.summoner || null,
   };
 }
@@ -637,6 +639,7 @@ export class Battle {
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} turns`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
+    if (ab.itemCharges && u.ref && chargesLeft(u.ref, ab.itemCharges) <= 0) return 'No charges left';
     if (ab.requires?.shield && !u.shield) return 'Needs a shield';
     if ((ab.charge || ab.still) && u.moved) return 'Already moved';
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
@@ -784,7 +787,11 @@ export class Battle {
     // spell failure from untrained armour
     if (isSpell && u.s.castFail && this.rng.chance(u.s.castFail)) { this.emit({ type: 'text', text: `${u.name}'s armour disrupts the spell. It fizzles.` }); return true; }
 
+    // the story's equipment (data/canon_gear.js): a charge of a worn item spent (a wish)
+    if (ab.itemCharges && u.ref) this.spendItemCharge(u, ab.itemCharges);
     if (ab.kind === 'summon') return this.doSummon(u, ab, tx, tz), true;
+    if (ab.wish) return this.wish(u), true;
+    if (ab.erase) return this.erase(u, this.unitAt(tx, tz)), true;
     if (ab.teleportBehind) {
       const t = this.unitAt(tx, tz);
       if (t) {
@@ -946,7 +953,8 @@ export class Battle {
     } else {
       const [a, b] = u.s.dmg;
       const add = ab.addMatk ? ab.addMatk * u.s.matk : 0;
-      let def = t.s.def * (1 - Math.min(1, (ab.ignoreDef || 0) + (shot && u.s.pierce ? u.s.pierce : 0))); // a gun's ball goes through part of the armour
+      // a gun's ball goes through part of the armour; so does a blade like Razor Edge (item mods.ignoreDef)
+      let def = t.s.def * (1 - Math.min(1, (ab.ignoreDef || 0) + (shot && u.s.pierce ? u.s.pierce : 0) + (u.s.ignoreDef || 0)));
       const du = this.stat(t, 'def_up'), dd = this.stat(t, 'def_down');
       if (du) def *= 1 + du.value; if (dd) def *= 1 - dd.value;
       if (this.has(t, 'defend')) def *= 1.5;
@@ -1159,6 +1167,8 @@ export class Battle {
         this.xpPool += (monsterXP(t.mid, t.lvl) || 0) * (ours ? 1 : 0.35);
         if (ours) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
       }
+      if (ours && !t.summoner) for (const id of t.carries || []) this.itemLoot.push([id, 1]); // the story's gear it had on it
+      if (t.carries) t.carries = [];
     }
     if (this.war && t.side !== 'neutral') this.warLoss(t);
     if (!t.summoner) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side });
@@ -1218,6 +1228,16 @@ export class Battle {
   }
   applyStatus(src, t, id, chance, turns, value, ab) {
     if (!t.alive) return false;
+    // a World Item's power (Downfall of Castle and Country): nothing resists it but another World Item. The target's
+    // mind is taken: it changes sides for the rest of the battle and fights on its own, as Shalltear did
+    if (ab?.worldPower && this.hostile(src, t)) {
+      if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears turns the power aside.` }); return false; }
+      t.statuses = t.statuses.filter((st) => !BAD.has(st.id));
+      t.side = src.side; t.controlled = false; t.turned = src.uid; t.summoner = t.summoner || null;
+      this.emit({ type: 'status', uid: t.uid, status: 'charm', text: `${t.name}'s mind is taken. ${t.name} fights for ${src.name}'s side until the battle ends.` });
+      this.checkEnd();
+      return true;
+    }
     if (t.immune.includes(id) || (id === 'fear' && (this.has(t, 'rage') || t.traits.has('relentless')))) { if (BAD.has(id)) this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is immune to ${STATUS_NAMES[id]?.toLowerCase() || id}.` }); return false; }
     if (BAD.has(id) && this.hostile(src, t)) {
       const [pw, rs] = this.statusOdds(src, t, id, ab);
@@ -1263,10 +1283,53 @@ export class Battle {
     }
   }
 
+  // ---------------------------------------------------------------- the story's equipment (data/canon_gear.js)
+  // A World Item, worn or carried, shields its bearer from other World Items' powers.
+  bearsWorldItem(t) { return !!(t.worldItem || t.carries?.some((id) => ITEMS[id]?.worldItem)); }
+  // A worn item's charge spent. When the last goes, the item is used up: a ring with no wishes left is only a ring,
+  // and Longinus is gone from the world (taken out of its wearer's hands).
+  spendItemCharge(u, id) {
+    const left = spendCharge(u.ref, id);
+    if (left > 0) return;
+    if (ITEMS[id]?.grants && !ITEMS[id].keepSpent) {
+      for (const [k, v] of Object.entries(u.ref.equip || {})) if (v === id) u.ref.equip[k] = null;
+      this.emit({ type: 'text', text: `${ITEMS[id].name} is spent and gone.` });
+    }
+  }
+  // Wish Upon a Star (Shooting Star): everyone on the wisher's side healed in full and freed of every ailment.
+  wish(u) {
+    this.emit({ type: 'text', text: `${u.name} makes a wish upon a falling star. Light pours over the field.` });
+    for (const v of this.units) if (v.alive && v.side === u.side) {
+      v.statuses = v.statuses.filter((st) => !BAD.has(st.id));
+      if (v.hp < v.maxHp) this.heal(v, v.maxHp - v.hp, u);
+      v.mp = v.maxMp; v.sp = v.maxSp;
+    }
+  }
+  // Longinus: the target is erased, however strong, unless it bears a World Item; the one who used it falls too.
+  erase(u, t) {
+    if (!t || !t.alive || !this.hostile(u, t)) return;
+    if (this.bearsWorldItem(t)) { this.emit({ type: 'immune', uid: t.uid, text: `The World Item ${t.name} bears holds against Longinus. The spear is spent for nothing.` }); return; }
+    this.emit({ type: 'text', text: `Longinus pierces ${t.name}, and ${t.name} is erased from the world.` });
+    t.undying = 0; t.undyingUsed = true;
+    this.kill(t, u);
+    this.emit({ type: 'text', text: `The spear takes ${u.name} with it.` });
+    u.undying = 0; u.undyingUsed = true;
+    this.kill(u, null);
+    this.checkEnd();
+  }
+
   steal(u, t) {
     if (!t || !t.alive) return;
     if (t.kind !== 'monster' || this.rng.chance(0.45)) { this.emit({ type: 'text', text: `${u.name} finds nothing to steal.` }); return; }
     const m = MONSTERS[t.mid];
+    // the story's equipment it has on it: lift a piece and it can no longer use it (data/treasure.js CANON_HOLDERS)
+    if (t.carries?.length && this.rng.chance(0.4)) {
+      const id = this.rng.pick(t.carries);
+      t.carries.splice(t.carries.indexOf(id), 1);
+      this.itemLoot.push([id, 1]);
+      this.emit({ type: 'text', text: `${u.name} steals ${ITEMS[id]?.name || id} from ${t.name}!` });
+      return;
+    }
     // what it carries that is worth a thief's while (data/treasure.js), once a battle
     if (m.steal && !t.robbed && this.rng.chance(0.5)) { t.robbed = true; this.itemLoot.push([m.steal, 1]); this.emit({ type: 'text', text: `${u.name} steals ${ITEMS[m.steal]?.name || m.steal}!` }); return; }
     const coin = this.rng.int(m.coin?.[0] || 0, (m.coin?.[1] || 5) * 1.5);
@@ -1362,7 +1425,7 @@ export class Battle {
   // when the party is down, whoever else is still standing. In an escape it ends when the party is off the field.
   warEnd() {
     const W = this.war;
-    const party = this.units.filter((u) => u.alive && u.side === 'ally' && u.controlled && !u.summoner);
+    const party = this.units.filter((u) => u.alive && u.side === 'ally' && (u.controlled || u.thrall) && !u.summoner && !u.turned);
     if (W.escape) {
       if (party.length) return;
       const out = this.fled.some((u) => u.isPlayer);

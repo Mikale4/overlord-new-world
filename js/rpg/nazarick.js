@@ -1,6 +1,7 @@
 // The Great Tomb of Nazarick as a power the player can deal with: serve it, trade with it, or work
 // against it. Pure rules on the save state S; the game layer runs the scenes, battles and dialogue.
 import { ITEMS } from '../data/items.js';
+import { TREASURY_GIFTS } from '../data/treasure.js';
 import { categoryOf } from '../sim/society.js';
 
 const DAY = 86400, HOUR = 3600;
@@ -22,6 +23,8 @@ export function naz(S) {
 export const stanceName = (S) => STANCES[naz(S).stance] || 'Unknown to Nazarick';
 export const rankName = (S) => RANKS[naz(S).rank].name;
 export const friendly = (S) => ['servant', 'trader'].includes(naz(S).stance);
+// Wearing the Ring of Ainz Ooal Gown (data/canon_gear.js): the Tomb takes its bearer for one of the guild.
+export const ringBearer = (S) => ['acc1', 'acc2'].some((s) => S.player?.equip?.[s] === 'ring_aog');
 
 // ------------------------------------------------------------------ getting noticed
 // Does the master still have to see you himself? Yes if the Tomb has no view of you yet, and yes if all it knows of
@@ -71,6 +74,18 @@ export function rankGift(S, rank) {
   if (rank === 3) return { items: [['potion_red', 3]], text: 'Lupusregina hands you three blood-red potions. "From the master. Don\'t drink them all at once!"' };
   if (rank === 4) return { items: [['nazarick_ring', 1]], text: 'In the throne room, the Sorcerer King himself sets a ring in your palm. "You have been useful. Continue to be."' };
   return null;
+}
+
+// The Treasury of Nazarick (data/treasure.js TREASURY_GIFTS): past Honoured Servant, every 100 favour more earns one
+// of its YGGDRASIL pieces, in order. Returns the next gift due now, and counts it given; null when none is due.
+export const TREASURY_STEP = 100;
+export function treasuryGift(S) {
+  const N = naz(S);
+  if (N.stance !== 'servant' || N.rank < RANKS.length - 1) return null;
+  const given = N.treasury || 0, id = TREASURY_GIFTS[given];
+  if (!id || N.favor < RANKS[RANKS.length - 1].favor + TREASURY_STEP * (given + 1)) return null;
+  N.treasury = given + 1;
+  return { id, text: `Pandora's Actor brings a piece up from the Treasury, on the Sorcerer King's word: ${ITEMS[id]?.name || id}. "Use it well. It belonged to one of the Supreme Beings' collection."` };
 }
 
 // ------------------------------------------------------------------ orders from the Tomb (servants)
@@ -254,6 +269,7 @@ export const watchTier = (S) => Math.min(WATCH.length - 1, naz(S).watchBeaten ||
 export function watchComes(S, now, dist, warned, audience) {
   const N = naz(S);
   if (dist > 32 || friendly(S)) return false;
+  if (ringBearer(S)) return false; // the guild ring: the Tomb's watch knows its own
   if (N.watchAt && now - N.watchAt < 2 * HOUR) return false; // it has just dealt with you
   if (N.stance === 'enemy' || N.stance === 'neutral' || N.stance === 'dismissed') return true;
   return !!warned && now - warned > HOUR && audience == null; // warned off, came back, and nobody sent for you

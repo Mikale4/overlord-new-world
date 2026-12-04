@@ -121,7 +121,45 @@ export function knownAbilities(c) {
   for (const id of raceFeatures(c)) set.add(id);
   for (const t of c.traits || []) if (ABILITIES['pt_' + t]) set.add('pt_' + t); // personality (data/personality.js)
   for (const id of formed) set.delete(id); // a racial ability in your calling's form replaces the plain one
-  return [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
+  const known = [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
+  // what worn equipment lets you do (data/canon_gear.js grants): the item holds the power, so any tier works,
+  // unless its charges are spent
+  for (const id of itemGrants(c)) if (!known.includes(id)) known.push(id);
+  return known;
+}
+// Abilities the equipment you wear gives you (an item's grants), while it still has charges to give them.
+export function itemGrants(c) {
+  const out = [];
+  for (const s of SLOTS) {
+    const it = ITEMS[c.equip?.[s]];
+    if (!it?.grants || (it.charges && chargesLeft(c, c.equip[s]) <= 0)) continue;
+    for (const id of it.grants) if (ABILITIES[id] && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+// Charges left on an item with a fixed number of uses (Shooting Star's three wishes), kept on the character.
+export function chargesLeft(c, id) {
+  const it = ITEMS[id];
+  if (!it?.charges) return Infinity;
+  return Math.max(0, it.charges - (c.spent?.[id] || 0));
+}
+export function spendCharge(c, id) {
+  c.spent ||= {};
+  c.spent[id] = (c.spent[id] || 0) + 1;
+  return chargesLeft(c, id);
+}
+// Is c wearing this item (by id), or anything with this flag (avarice, worldItem...)?
+export function wears(c, what) {
+  return SLOTS.some((s) => { const id = c?.equip?.[s]; return !!id && (id === what || ITEMS[id]?.[what] === true); });
+}
+// White Dragon Bone (data/canon_gear.js): each battle won in it takes a point of Intelligence for good and makes it
+// 2 Defence harder for that wearer, up to +16.
+export const BONE = { perWin: 2, max: 16, floor: 3 };
+export const boneHardness = (c) => Math.min(BONE.max, (c.boneFed || 0) * BONE.perWin);
+export function feedBone(c) {
+  if (!ITEMS[c.equip?.body]?.boneArmour || boneHardness(c) >= BONE.max || (c.attrs?.int ?? 0) <= BONE.floor) return false;
+  c.attrs.int -= 1; c.boneFed = (c.boneFed || 0) + 1;
+  return true;
 }
 // Spells your classes have taught that are beyond the tier your caster level reaches: what each waits for.
 export function pendingSpells(c) {
@@ -244,6 +282,7 @@ export function derived(c, ctx = {}) {
   const maxMp = Math.max(0, Math.round((mpCls + (anyCaster ? 6 + Math.max(0, castMod) * (2 + L * 0.4) : 0) + sum('mp')) * (1 + P('mpPct'))) - (c.mpReserve || 0)); // mana bound into lasting summons
   const maxSp = Math.round(10 + spCls + Math.max(0, mod(A.con)) * 2 + Math.max(0, mod(A.dex)) + L * 0.5);
   let def = sum('def') + (race.def || 0) + P('def') + Math.max(0, mod(A.con)) * 0.5 + L * 0.25;
+  if (bodyItem?.boneArmour) def += boneHardness(c); // White Dragon Bone: as hard as the mind it has eaten
   const mdef = 1 + Math.max(0, mod(A.wis)) + L * 0.5 + sum('mdef') + P('mdef');
   let acc = 75 + (W.magic ? castMod : mod(A.dex)) * 2 + bab * 0.8 + (race.acc || 0) + sum('acc') + P('acc') - (prof ? 0 : 15) - over * 6 + (W.acc || 0);
   let eva = 5 + mod(A.dex) * 2 + (race.eva || 0) + (ctx.forest ? race.forestEva || 0 : 0) + sum('eva') + P('eva') - over * 8 - heavyPen;
@@ -294,6 +333,7 @@ export function derived(c, ctx = {}) {
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
+    ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
     castFail, cast, passives: pstate,
   };
@@ -528,17 +568,20 @@ export function equipItem(c, inv, id, slot) {
   if (prob) return prob;
   slot = slot || slotFor(it, c);
   if (!invRemove(inv, id, 1)) return 'Not in inventory';
-  if (c.equip[slot]) invAdd(inv, c.equip[slot], 1);
+  if (c.equip[slot] && ITEMS[c.equip[slot]]?.cursed !== 'breaks') invAdd(inv, c.equip[slot], 1);
   c.equip[slot] = id;
   if (it.weapon?.two && c.equip.off) { invAdd(inv, c.equip.off, 1); c.equip.off = null; }
   clampVitals(c);
   return null;
 }
 export function unequip(c, inv, slot) {
-  if (!c.equip[slot]) return;
-  invAdd(inv, c.equip[slot], 1);
+  const id = c.equip[slot];
+  if (!id) return;
+  // a cursed piece (the Crown of Wisdom) does not come off whole: taking it off breaks it
+  if (ITEMS[id]?.cursed !== 'breaks') invAdd(inv, id, 1);
   c.equip[slot] = null;
   clampVitals(c);
+  return ITEMS[id]?.cursed === 'breaks' ? 'broken' : null;
 }
 
 // Everything the rules read off a piece of equipment, one row per stat, so no item window hides a number
@@ -598,6 +641,15 @@ export function itemStats(it) {
   if (M.undying) row('Deathward', 'once a battle, a killing blow leaves you at 1 HP', 1, true);
   if (M.endless) row('Endless stamina', 'SP refills at the start of every turn', 1, true);
   for (const t of M.traits || []) row('Battle trait', TRAITS[t]?.name || t, undefined, true);
+  if (M.ignoreDef) row('Ignores armour', `${Math.round(M.ignoreDef * 100)}% of the target's Defence, every weapon blow`, M.ignoreDef, true);
+  if (M.natkPct) row('Nature power', `+${Math.round(M.natkPct * 100)}%`, M.natkPct);
+  if (M.thrall) row('Takes your will', 'in battle you act on your own, beyond your orders', -1, true);
+  for (const id of it.grants || []) row('Grants', `${ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, undefined, true);
+  if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
+  if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);
+  if (it.boneArmour) row('Feeds on the mind', `each battle won in it: −1 Intelligence for good, +${BONE.perWin} Defence (up to +${BONE.max})`, undefined, true);
+  if (it.avarice) row('Avarice and Generosity', 'stores the XP you earn; pour it into anyone (Use)', undefined, true);
+  if (it.cursed) row('Cursed', 'taking it off destroys it', -1, true);
   const U = it.use;
   if (U) { // consumables: what using one actually does
     if (U.dmg) {
@@ -616,6 +668,7 @@ export function itemStats(it) {
     if (U.cure) row('Cures', U.cure.join(', '));
     if (U.cast) row('Casts', `${ABILITIES[U.cast]?.name || U.cast} (at tier strength or better)`, undefined, true);
     if (U.flee) row('Effect', 'your whole party escapes the battle', undefined, true);
+    if (U.keep) row('Never runs out', 'using it does not use it up', undefined, true);
     row('Usable', [U.battle && 'in battle', U.field && 'outside battle'].filter(Boolean).join(' and ') || '—');
   }
   if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);

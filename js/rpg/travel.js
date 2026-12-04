@@ -186,7 +186,7 @@ export function courtCheck(S) {
   if (S.abroad?.court) problems.push('You have already been to court on this visit.');
   return problems;
 }
-export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
+export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem', 'kilineiram', 'fel_iron', 'gaze_bane', 'sealing_crystal'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
 
 // ---------------------------------------------------------------- Teleportation (5th tier)
 // The spell takes the caster and everyone following them to a place the player has stood in themselves,
@@ -200,7 +200,9 @@ export const TELEPORT = {
 export function teleportPlaces(S, places, pos, buildings = {}, minDist = 24) {
   const out = [];
   for (const [id, P] of Object.entries(places)) {
-    if (!S.visited?.[id] || TELEPORT.barred[P.kind]) continue;
+    // the Tomb's wards let the guild ring's bearer through (data/canon_gear.js ring_aog)
+    const ring = P.kind === 'tomb' && ['acc1', 'acc2'].some((k) => S.player?.equip?.[k] === 'ring_aog');
+    if (!S.visited?.[id] || (TELEPORT.barred[P.kind] && !ring)) continue;
     out.push({ id, name: P.trueName && S.flags?.['ainz.met'] ? P.trueName : P.name, x: P.x, z: P.z });
   }
   const own = [[S.house, 'Your house']];

@@ -6,10 +6,10 @@
 //   mods: the same effects a passive gives (regen, drain, counter, move, immune, traits, bane, dmgType, undying,
 //         endless: SP refills every turn), read by character.derived as if the item were a passive
 // Where each piece comes from (shops, the forge, chests in the wild, bosses, quests, the arena) is in
-// data/treasure.js. Everything here is this game's invention unless its description says it is from the story:
-// the Gauntlets of Endurance and the Guardian Armour are two of the Re-Estize Kingdom's treasures, which Gazef
-// Stronoff wore at the Katze Plains (light novel volume 9); the Black Knight's four Swords of Darkness are from
-// the story too (Lakyus of Blue Rose carries one, Kilineiram), but the one here and where it lies are invented.
+// data/treasure.js. Everything here is this game's invention unless it is marked canon: the Gauntlets of Endurance
+// and the Guardian Armour (two of the Re-Estize Kingdom's treasures, which Gazef Stronoff wore at the Katze Plains)
+// and Crocdabal (one of the Black Knight's four Swords of Darkness; where it lies is invented). The rest of the
+// story's equipment is in data/canon_gear.js.
 
 // Materials for enchanting at the anvil and the alchemy table (data/items.js RECIPES).
 export const GEAR_MATS = {
@@ -126,12 +126,12 @@ export function defineGear(add, W) {
     desc: 'A ring of liquid metal that never stops moving. Neither will you: +6 Evasion, +1 Move.' });
 
   // ---------------------------------------------------------------- end (levels 32+)
-  add('guardian_armor', { name: 'Guardian Armour', type: 'armor', slot: 'body', def: 30, wc: 'heavy', mods: { undying: 1 }, value: 200000, weight: 8, lvl: 32, rarity: 'legend', canon: true, vis: { armor: 'plate', armorCol: 0x50607a },
+  add('guardian_armor', { name: 'Guardian Armour', type: 'armor', slot: 'body', def: 30, wc: 'heavy', mods: { undying: 1 }, value: 200000, weight: 8, lvl: 32, rarity: 'legend', canon: true, grade: 'Kingdom treasure', holder: 'Gazef Stronoff', vis: { armor: 'plate', armorCol: 0x50607a },
     desc: 'From the story: one of the treasures of the Re-Estize Kingdom, all of adamantite, said to turn aside a killing blow. Gazef Stronoff wore it at the Katze Plains. Once each battle, a blow that would kill you leaves you at 1 HP.' });
-  add('gauntlets_endurance', { name: 'Gauntlets of Endurance', type: 'hands', slot: 'hands', def: 4, wc: 'heavy', mods: { endless: 1 }, value: 120000, weight: 2, lvl: 30, rarity: 'legend', canon: true,
+  add('gauntlets_endurance', { name: 'Gauntlets of Endurance', type: 'hands', slot: 'hands', def: 4, wc: 'heavy', mods: { endless: 1 }, value: 120000, weight: 2, lvl: 30, rarity: 'legend', canon: true, grade: 'Kingdom treasure', holder: 'Gazef Stronoff',
     desc: 'From the story: one of the treasures of the Re-Estize Kingdom, worn by Gazef Stronoff at the Katze Plains. They take away fatigue: your SP refills at the start of every turn.' });
-  wpn('sword_darkness', 'longsword', { name: 'Sword of Darkness', dmg: [14, 30], extra: ['negative', 8], mods: { atkPct: 0.1, drain: 0.1 }, value: 160000, lvl: 34, rarity: 'legend', vis: { weapon: 'sword', metal: 'dark' },
-    desc: 'One of the four Swords of Darkness that the Black Knight of the Thirteen Heroes carried (Lakyus of Blue Rose bears another, Kilineiram). Which one this is, and that it lay sealed under the Katze Plains, is this game\'s invention. +8 negative-energy damage per hit, +10% damage, 10% life drain.' });
+  wpn('sword_darkness', 'longsword', { name: 'Crocdabal', dmg: [14, 30], extra: ['negative', 8], mods: { atkPct: 0.1, drain: 0.1 }, value: 160000, lvl: 34, rarity: 'legend', canon: true, grade: 'Sword of Darkness', holder: 'lost since the Thirteen Heroes', vis: { weapon: 'sword', metal: 'dark' },
+    desc: 'One of the four Swords of Darkness the Black Knight of the Thirteen Heroes carried (Lakyus of Blue Rose bears another, Kilineiram). The story names it and no more: its powers, and that it lay sealed in the Katze Plains, are this game\'s. +8 negative-energy damage per hit, +10% damage, 10% life drain.' });
   wpn('staff_sage', 'staff', { name: 'Staff of the Wandering Sage', dmg: [6, 12], matk: 28, mp: 40, mods: { mpPct: 0.1 }, value: 140000, lvl: 34, rarity: 'legend', vis: { weapon: 'staff', metal: 'gold' },
     desc: 'A plain-looking staff said to have walked with one of the Thirteen Heroes. Spell power +28, Max MP +40 and +10% more.' });
   add('sage_diadem', { name: 'Sage\'s Diadem', type: 'head', slot: 'head', mp: 15, matk: 4, mdef: 6, value: 90000, weight: 0, lvl: 33, rarity: 'legend',

@@ -31,6 +31,9 @@ export const WORLD_CHESTS = [
   // mid
   { id: 'foothills', x: 725, z: 55, label: 'Dwarf-forged chest', always: ['ogre_gauntlets', 'storm_glass', 'storm_glass', 'mithril_ingot'], coin: [400, 900], lock: 2, seal: { rank: 'gold', hint: 'Dwarven runes ask for a guild plate of gold or better.' } },
   { id: 'lizard_marsh', x: 275, z: 160, label: 'Reed-wrapped chest', always: ['feather_cloak', 'rime_shard'], coin: [200, 500] },
+  // two of the lizardmen's four treasures (data/canon_gear.js). Their keepers in the story, the Razor Tail and Dragon
+  // Tusk chiefs, are not in this game; that the treasures were hidden here, out of the Tomb's reach, is invented
+  { id: 'tribe_hoard', x: 238, z: 118, label: 'Lizardmen\'s hidden hoard', always: ['white_dragon_bone', 'great_wine_pot'], coin: [300, 700], lock: 2 },
   { id: 'tomb_field', x: 305, z: 655, label: 'Grave-robber\'s chest', always: ['spellward_amulet', 'rime_shard', 'rime_shard'], coin: [300, 700], lock: 2 },
   { id: 'katze_edge', x: 761, z: 851, label: 'Patrol\'s lost chest', always: ['bonebreaker', 'pilgrim_vestments'], coin: [300, 800], lock: 1 },
   // late
@@ -38,8 +41,10 @@ export const WORLD_CHESTS = [
   { id: 'far_nw', x: 60, z: 80, label: 'Wind-scoured chest', always: ['windcaller', 'dragon_scale', 'dragon_scale'], coin: [1200, 2500], lock: 3 },
   { id: 'far_east', x: 990, z: 210, label: 'Mercenary paymaster\'s chest', always: ['quicksilver_ring', 'orichalcum_ingot'], coin: [2000, 4000], lock: 3, seal: { rank: 'orichalcum', hint: 'The Death Contract\'s mark: it opens only for an orichalcum plate or better.' } },
   // end
-  { id: 'far_sw', x: 45, z: 975, label: 'Chest of the Thirteen', always: ['winged_boots', 'adamantite_ingot'], coin: [5000, 9000], lock: 3, seal: { day: 160, hint: 'Old wards hold it. They will not break while the Kingdom and Empire still march to the Katze Plains (day 160).' } },
-  { id: 'black_reliquary', x: 925, z: 915, label: 'Black reliquary', always: ['sword_darkness', 'dragonheart_ring'], coin: [8000, 15000], lock: 3, seal: { slain: 'soul_eater', hint: 'Chains of bone bind it. A Soul Eater, the three-headed bone beast that hunts the Katze Plains, holds the other end.' } },
+  { id: 'far_sw', x: 45, z: 975, label: 'Chest of the Thirteen', always: ['winged_boots', 'adamantite_ingot', 'sfeiz'], coin: [5000, 9000], lock: 3, seal: { day: 160, hint: 'Old wards hold it. They will not break while the Kingdom and Empire still march to the Katze Plains (day 160).' } },
+  { id: 'black_reliquary', x: 925, z: 915, label: 'Black reliquary', always: ['sword_darkness', 'hyumilis', 'dragonheart_ring'], coin: [8000, 15000], lock: 3, seal: { slain: 'soul_eater', hint: 'Chains of bone bind it. A Soul Eater, the three-headed bone beast that hunts the Katze Plains, holds the other end.' } },
+  // the World Item that took Shalltear's mind (data/canon_gear.js). That the Black Scripture lost it here, and the seal, are invented
+  { id: 'scripture_casket', x: 470, z: 985, label: 'Theocracy reliquary casket', always: ['downfall_castle'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'Silver chains and the Six Gods\' seals. The casket was made to carry a power that bound a vampire; it opens only for someone who has beaten that vampire.' } },
 ];
 
 // Extra things in the dungeon and camp hoards (game.js CHEST_LOOT): always, and added to the random pool.
@@ -66,10 +71,8 @@ export const BOSS_GEAR = {
   troll: { loot: [['trollblood_ring', 0.25, 1, 1]], steal: 'trollblood_ring' },
   wraith: { loot: [['rime_shard', 0.4, 1, 1]], steal: 'rime_shard' },
   elder_lich: { loot: [['sage_robe', 0.4, 1, 1], ['staff_winter', 0.25, 1, 1]], steal: 'spellward_amulet' },
-  khajit: { loot: [['spellward_amulet', 0.5, 1, 1]], steal: 'sage_robe' },
   clementine: { loot: [['quicksilver_ring', 0.5, 1, 1]], steal: 'nightveil' },
   brain: { loot: [['moonshadow_katana', 0.5, 1, 1]], steal: 'scout_leathers' },
-  nigun: { loot: [['saint_vestments', 0.5, 1, 1]], steal: 'pilgrim_vestments' },
   death_knight: { loot: [['flamberge', 0.25, 1, 1]], steal: 'spiked_shield' },
   skeletal_dragon: { steal: 'dragon_scale' }, // only ever raised by a necromancer, and summoned things leave nothing behind
   soul_eater: { loot: [['bloodthirst', 0.3, 1, 1]] },
@@ -78,7 +81,38 @@ export const BOSS_GEAR = {
 };
 // Gazef Stronoff carries the Kingdom's treasures only from the muster for the Katze Plains (day 150): at Carne the
 // nobles had kept them from him (as in the story, volume 1). Beaten while he has them on, he leaves them to you.
-export const GAZEF_TREASURES = { from: 150, items: ['guardian_armor', 'gauntlets_endurance'] };
+export const GAZEF_TREASURES = { from: 150, items: ['guardian_armor', 'gauntlets_endurance', 'razor_edge', 'amulet_immortality'] };
+
+// ------------------------------------------------------------------ the story's equipment (data/canon_gear.js)
+// What the story's people carry into every fight you can have with them: a thief can lift one piece, and the rest
+// drop when they fall. Each piece is unique: once one is yours, its holder fights on without it. Only people you
+// can really fight are here (Khajit and Nigun never are, so the Orb of Death is with Ainz, who took it after
+// Khajit's end in the story, and the Sealing Crystal is on the black market).
+export const CANON_HOLDERS = {
+  gazef: ['rigrits_ring'],
+  clementine: ['crown_wisdom'],
+  shalltear: ['spuit_lance', 'shalltear_plate'],
+  albedo: ['hermes_trismegistus', 'bardiche_3f', 'ginnungagap', 'ring_aog'],
+  ainz: ['staff_aog', 'houyi_bow', 'amaterasu_tsukuyomi', 'shooting_star', 'mask_envy', 'avarice_generosity', 'orb_of_death'],
+  horror: ['longinus'], // invented: nobody in the story is said to hold Longinus
+};
+// People in the world (sim/npcs.js ids) who carry a piece: lifted from their pocket, or dropped when they are beaten.
+// (Gazef is not here: nobody can pick a hero's pocket, and he carries Rigrit's Ring into every fight as it is.)
+export const CANON_POCKETS = {
+  zaryusu: ['frost_pain'],
+  momon: ['jarngreipr', 'haste_boots', 'black_belt', 'crown_mental_barriers', 'momon_greatsword'],
+};
+// The Treasury of Nazarick, where the guild keeps its YGGDRASIL gear. Once you are its Honoured Servant, every 100
+// favour more earns one of these from the Sorcerer King's hand, in this order (the gifts are invented: in the story
+// nobody outside the Tomb is given these). Cocytus's two blades are here, not on him: Cocytus is never fought in this
+// game, and Takemikazuchi MK 8 did lie in the Treasury until Ainz took it out.
+export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn', 'silver_acorn', 'necroplasmic_mantle', 'nemean_lion', 'black_widow_clothes',
+  'christmas_costume', 'beach_swimsuit', 'cz_scarf', 'jarngreipr', 'haste_boots', 'black_belt', 'crown_mental_barriers', 'earth_recover', 'susanoo', 'shadow_yggdrasil',
+  'takemikazuchi_mk8', 'god_slaying_blade', 'mask_envy'];
+// For sale behind the brothel in the capital (rpg/travel.js BLACKMARKET), one of each: Blue Rose's gear, and a
+// Theocracy sealing crystal like the one Nigun broke at Carne. Lakyus and Gagaran are not in this game, nor is a
+// fight with Nigun; how the Eight Fingers came by any of it is invented.
+export const BLACKMARKET_CANON = ['kilineiram', 'fel_iron', 'gaze_bane', 'sealing_crystal'];
 
 // Shops bring out their better pieces for adventurers of higher rank (guild rank ids, sim/society.js RANKS).
 export const SHOP_RANKS = {

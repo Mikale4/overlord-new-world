@@ -109,7 +109,8 @@ test('tempering: +1 to +3 at a smith, better each time, paid in the tier\'s ingo
   assert.deepEqual([p.to, p.metal, p.need], ['longsword_steel+1', 'steel', 1]);
   assert.equal(SM.temperPlan('ember_blade').metal, 'steel', 'early gear: steel');
   assert.equal(SM.temperPlan('flamberge').metal, 'mithril', 'mid gear: mithril');
-  assert.equal(SM.temperPlan('guardian_armor').metal, 'adamantite');
+  assert.equal(SM.temperPlan('staff_sage').metal, 'adamantite');
+  assert.equal(SM.temperPlan('guardian_armor'), null, 'the story\'s own pieces are not reforged');
   assert.equal(SM.temperPlan('longsword_steel+3'), null, 'three times at most');
   assert.equal(SM.temperPlan('ring_mana'), null, 'rings are not tempered');
   assert.equal(SM.reworkPlan('longsword_steel+1'), null);

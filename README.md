@@ -607,8 +607,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stair stopped three blocks short, and a hay bale sat under the doorway of Arwintar's coach house.
 
 **Gear and treasure**
-- **Every piece of equipment has a tier** by the level it asks for. Of the 221 pieces, 80 are Beginner, 39 Early game,
-  44 Mid game, 33 Late game and 25 End game. The item card shows the tier, and every place the piece comes from.
+- **Every piece of equipment has a tier** by the level it asks for. Of the 267 pieces, 87 are Beginner, 39 Early game,
+  48 Mid game, 46 Late game and 47 End game. The item card shows the tier, and every place the piece comes from.
 - **67 named pieces** with real enchantments, from a Hunter's Knife and a Rusty Shortsword to the Staff of the
   Wandering Sage: added fire, cold, lightning or negative-energy damage, statuses on hit (poison, bleeding, burning,
   roots, slows, stuns), regeneration, life drain, +1 Move, longer bow range, immunities (fear, blindness, poison,
@@ -617,22 +617,101 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   ingots of its tier's metal (iron and steel early on, then mithril, orichalcum, adamantite) and more labour. A
   smith works only the metals he knows: Gerd in E-Rantel cannot work mithril.
 - **Where gear comes from, beyond the shops:**
-  - 17 treasure chests out in the wild, JRPG-style, each with a fixed prize: 11 locked (lockpicks and the Lockpicking
-    skill open them), and 5 sealed until you earn them: a guild plate of gold or orichalcum, a boss slain nearby
-    (the Elder Lich of the Sunken Crypt, the Soul Eater on the Katze Plains) or a day in the story;
+  - 19 treasure chests out in the wild, JRPG-style, each with a fixed prize: 13 locked (lockpicks and the Lockpicking
+    skill open them), and 6 sealed until you earn them: a guild plate of gold or orichalcum, a boss slain nearby
+    (the Elder Lich of the Sunken Crypt, the Soul Eater on the Katze Plains), Shalltear Bloodfallen beaten, or a
+    day in the story;
   - hoards in dungeons and bandit and goblin caches;
-  - boss drops (Brain Unglaus, Clementine, Khajit, Nigun, Death Knights, Soul Eaters and others);
+  - boss drops (Brain Unglaus, Clementine, the Elder Lich, Death Knights, Soul Eaters and others);
   - stealing in battle: a thief can lift one piece from a boss once a battle;
   - pickpocketing townsfolk, and the locked chests in smithies, manors and temples;
   - quest and exam rewards;
   - shops bring out better stock as your guild rank rises (the magic shop's Sage's Diadem at Orichalcum, the
     Staff of the Wandering Sage at Adamantite);
   - forging and reworking at the smith, and the arenas' prizes and quartermasters (below);
-  - Gazef Stronoff carries two of the Kingdom's treasures, **Guardian Armour** and the **Gauntlets of Endurance**,
-    from the muster for the Katze Plains (day 150); beat him while he has them and they are yours. (At Carne the
-    nobles had kept them from him, as in the story.)
-  Guardian Armour and the Gauntlets of Endurance are canon items of the Kingdom; their numbers here are this game's.
-  Every other named piece is this game's own.
+  - Gazef Stronoff carries four of the Kingdom's treasures, **Guardian Armour**, the **Gauntlets of Endurance**,
+    **Razor Edge** and the **Amulet of Immortality**, from the muster for the Katze Plains (day 150); beat him while
+    he has them and they are yours. (At Carne the nobles had kept them from him, as in the story.)
+  The named pieces in `js/data/gear.js` are this game's own, except the three marked as canon there. The story's
+  equipment is below.
+
+**The story's equipment**
+- **Every piece of equipment the sources name with a known type is in the game: 50 pieces to wear and 2 to use**
+  (`js/data/canon_gear.js`, plus Guardian Armour, the Gauntlets of Endurance, Crocdabal and Brain's katana). Each
+  one does something real in battle or out of it. Its card says "From the story", its class (Divine, Relic,
+  Legacy, World Item, Kingdom treasure and so on) and who has it in the story.
+- **Holders carry their pieces into every fight you can have with them.**
+  - A thief's Steal can take a carried piece; the holder then fights without it.
+  - Whatever a holder carries drops when they fall.
+  - Each piece exists once: when it is yours, its holder fights on without it.
+  - Only people you can really fight hold anything. Khajit, Nigun and Cocytus are never fought in this game, so
+    their pieces are placed elsewhere (below).
+- **New rules the pieces bring:**
+  - Powers granted by an item work whatever your classes and spell tier.
+  - Shooting Star has three wishes, then it is spent.
+  - Longinus works once.
+  - Taking off the Crown of Wisdom breaks it, and while you wear it the battle plays you.
+  - The White Dragon Bone takes 1 Intelligence for each victory and hardens as it does.
+  - Avarice and Generosity stores the experience you earn and can pour it into anyone in your party.
+  - The Great Wine Pot never empties.
+  - The Ring of Ainz Ooal Gown teleports you to the Tomb, and its watch lets you be.
+  - World Items (Downfall of Castle and Country, Longinus, Ginnungagap, Avarice and Generosity) cannot touch
+    someone who bears a World Item.
+  - The story's pieces cannot be tempered.
+- **Where each piece comes from:**
+  - **Gazef Stronoff:** the four treasures above (from day 150), and Rigrit's Ring at any time (beat him for it,
+    or steal it from him in a fight).
+  - **Clementine:** the Crown of Wisdom.
+  - **Brain Unglaus:** his katana.
+  - **Zaryusu Shasha:** Frost Pain (beat him, or pick his pocket).
+  - **Momon:** Járngreipr, the Haste Boots, the Black Belt, the Crown of Mental Barriers and the Dark Warrior's
+    Greatsword (beat him, or pick his pocket).
+  - **Shalltear Bloodfallen** (at the bandits' cave, or leading the Tomb's watch): the Spuit Lance and her
+    armour.
+  - **Albedo** (the Tomb's last watch): Hermes Trismegistus, 3F, Ginnungagap and a Ring of Ainz Ooal Gown.
+  - **Ainz Ooal Gown:** the Staff of Ainz Ooal Gown, Houyi's Bow, Amaterasu & Tsukuyomi, Shooting Star, the Mask
+    of Envy, Avarice and Generosity, and the Orb of Death (he took it after Khajit's end, as in the story).
+  - **The Dark Young on the Katze Plains:** Longinus.
+  - **Chests:**
+    - the lizardmen's hidden hoard: the White Dragon Bone and the Great Wine Pot;
+    - the Chest of the Thirteen: Sfeiz;
+    - the black reliquary: Crocdabal and Hyumilis;
+    - a Theocracy casket that opens only after you have beaten Shalltear: Downfall of Castle and Country.
+  - **The capital's black market:** Blue Rose's gear (Demon Sword Kilineiram, Fel Iron, Gaze Bane) and a Magic
+    Sealing Crystal, one of each. Break the crystal in battle and a Dominion Authority fights for you for 6 turns.
+  - **The Treasury of Nazarick:** as its Honoured Servant, every 100 favour more brings one piece from the
+    Sorcerer King's hand, in a fixed order:
+    - the Ghillie Cloak, the Sure Hit Glasses, the gold and silver acorn necklaces;
+    - the Necroplasmic Mantle, Nemean Lion, the Black Widow Spider Clothes, the Christmas Costume and the beach
+      swimsuit;
+    - CZ's Scarf, Momon's four Relics, Earth Recover, Susanoo and the Shadow of Yggdrasil;
+    - Takemikazuchi MK 8, the God Slaying Emperor Blade, and last the Mask of Envy.
+- **What is canon and what is this game's:**
+  - Canon: the names, the item classes, who holds each piece, and what the story says a piece does. That covers
+    Razor Edge cutting through armour, the Amulet closing wounds, the Orb's undead and negative energy, the
+    Crown's high-tier magic and lost will, the White Dragon Bone eating its wearer's mind and the Spuit Lance's
+    healing. It also covers Houyi's Bow ignoring missile protection, Shooting Star's three free wishes, Avarice
+    and Generosity storing experience, Downfall taking a mind, Longinus erasing its target and its user, and
+    Ginnungagap's power over places.
+  - This game's: every number. Where the story gives a name and an item class but no power, the power is
+    invented, and that piece's card says so. That covers Sfeiz, Hyumilis, Fel Iron, Gaze Bane, Shalltear's
+    armour, 3F, Susanoo, Momon's Relics, CZ's Scarf, the acorn necklaces, the Treasury's cloaks and clothes, and
+    Earth Recover. What a wish does here (your whole side healed and cured) is invented too.
+  - Invented placements, for pieces whose owners are not in the game or are never fought:
+    - Blue Rose's gear on the black market (Lakyus and Gagaran are not in the game);
+    - the Sealing Crystal on the black market (Nigun is never fought);
+    - the lizardmen's hoard (the chiefs who hold those treasures are not in the game);
+    - the Theocracy casket (Kaire is not in the game);
+    - the lost Swords of Darkness in chests;
+    - Longinus on the Dark Young (nobody in the story is said to hold it);
+    - Cocytus's two blades in the Treasury (Cocytus is never fought);
+    - all the Treasury gifts.
+  - Brain's katana was called "Razor Edge" before. That was wrong: Razor Edge is the Kingdom's sword, and Brain
+    holds it only later in the story. His own katana is now just Brain Unglaus's Katana.
+- **Left out:**
+  - Kal Kan (Premium) and Guardian Heroes: the sources give names but no type or power.
+  - Ainz's own World Item: its name could not be confirmed.
+  - The Throne of Kings and the Caloric Stone: not equipment.
 
 **Arenas**
 - **Three arenas, in the three great cities**, each a real place you walk into, with stands, a crowd in them by day
@@ -1034,7 +1113,8 @@ These are honestly missing or only partial. None of them has a button pretending
   brings you (summoned, or taken by its watch), and only along the way it takes you (the lake is the one side trip,
   while you are being led across the Glacier); you cannot walk in by its front door, explore the other floors or
   fight inside. The Guardians stand in place and have a few lines each, not conversations. Victim's death, which
-  binds everything round it, is not in the game; nor is the Treasury that Pandora's Actor keeps. The canon timeline
+  binds everything round it, is not in the game; nor can you walk into the Treasury that Pandora's Actor keeps (its
+  pieces come to you as gifts, see *The story's equipment*). The canon timeline
   (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
@@ -1055,7 +1135,8 @@ These are honestly missing or only partial. None of them has a button pretending
     both, with their skills and kits, are this game's own;
   - the race-specific look rows and colour sets (see *Character*), and the Dullahan's carried and floating heads;
   - the twelve newer personality traits;
-  - every named piece of gear except Guardian Armour and the Gauntlets of Endurance, and all the numbers;
+  - every named piece of gear not marked as from the story, and every gear number (the story's own pieces, and
+    what about them is invented, are listed under *The story's equipment*);
   - the arenas, except as noted under *Arenas*.
 - **A tailor changes clothes, not bodies.** Your own hair, skin and face are set when you create your character and
   never change after that; only the people you make can be rewritten (Your people). Colours belong to the person, not

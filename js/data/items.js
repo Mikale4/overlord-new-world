@@ -2,6 +2,7 @@
 // Weapons and armour are generated per material: iron, steel, mithril, orichalcum, adamantite (the New World's metals).
 
 import { defineGear, GEAR_MATS } from './gear.js';
+import { defineCanonGear } from './canon_gear.js';
 
 // Tempered gear (rpg/smithing.js temperPlan) has its own id, the plain id with '+1' to '+3' on the end. Those are
 // made the first time anything asks for one, so a save that holds a 'longsword_steel+2' finds it waiting.
@@ -10,7 +11,7 @@ export const MAX_TEMPER = 3;
 const TEMPERABLE = new Set(['weapon', 'armor', 'shield', 'head', 'hands', 'feet']);
 export const temperOf = (id) => +(/\+([1-3])$/.exec(id || '')?.[1] || 0);
 export const baseOf = (id) => (id || '').replace(/\+[1-3]$/, '');
-export const canTemper = (id) => TEMPERABLE.has(STORE[baseOf(id)]?.type) && temperOf(id) < MAX_TEMPER;
+export const canTemper = (id) => TEMPERABLE.has(STORE[baseOf(id)]?.type) && !STORE[baseOf(id)]?.canon && temperOf(id) < MAX_TEMPER; // the story's own pieces are as they are
 function tempered(base, n) {
   const b = STORE[base], t = { ...b, id: `${base}+${n}`, name: `${b.name} +${n}`, base, temper: n, value: Math.round(b.value * (1 + 0.5 * n)) };
   if (b.type === 'weapon') {
@@ -85,7 +86,7 @@ add('staff_oak', { name: 'Oak Staff', type: 'weapon', slot: 'main', kind: 'staff
 add('staff_magus', { name: 'Magus Staff', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [3, 6], matk: 8, mp: 10, value: 900, weight: 3, lvl: 6, vis: { weapon: 'staff', metal: 'iron' }, rarity: 'fine' });
 add('staff_deathcult', { name: 'Staff of the Zurrernorn', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 20, value: 4000, weight: 3, lvl: 14, vis: { weapon: 'staff', metal: 'dark' }, rarity: 'rare' });
 add('holy_mace', { name: 'Blessed Mace', type: 'weapon', slot: 'main', kind: 'mace', weapon: { ...WEAPONS.mace, dtype: 'holy' }, dmg: [5, 9], heal: 3, value: 600, weight: 3, lvl: 4, vis: { weapon: 'holy', metal: 'gold' }, rarity: 'fine' });
-add('katana_brain', { name: 'Razor Edge (katana)', type: 'weapon', slot: 'main', kind: 'katana', weapon: { ...WEAPONS.katana, crit: 15 }, dmg: [14, 22], value: 9000, weight: 2, lvl: 20, vis: { weapon: 'katana', metal: 'mithril' }, rarity: 'rare', desc: 'A blade from the southern lands. Brain Unglaus\'s treasure.' });
+add('katana_brain', { name: 'Brain Unglaus\'s Katana', type: 'weapon', slot: 'main', kind: 'katana', weapon: { ...WEAPONS.katana, crit: 15 }, dmg: [14, 22], value: 9000, weight: 2, lvl: 20, vis: { weapon: 'katana', metal: 'mithril' }, rarity: 'rare', canon: true, holder: 'Brain Unglaus', desc: 'The katana from the southern lands that Brain Unglaus bought at great cost and honed his Domain and Instant Slash with. The story never names it (Razor Edge is the Kingdom\'s sword, which he only held later). +15% critical chance.' });
 add('stiletto_clem', { name: 'Clementine\'s Stiletto', type: 'weapon', slot: 'main', kind: 'dagger', weapon: { ...WEAPONS.dagger, crit: 20 }, dmg: [10, 16], value: 7000, weight: 1, lvl: 18, vis: { weapon: 'dagger', metal: 'orichalcum' }, rarity: 'rare' });
 
 // Armour bodies: def, weight class, eva penalty, mp bonus, matk, disguise.
@@ -154,6 +155,7 @@ add('nazarick_ring', { name: 'Ring of the Sorcerer King\'s Favour', type: 'acc',
 add('ring_mental', { name: 'Ring of Clear Mind', type: 'acc', slot: 'acc', resist: { mental: 0 }, value: 2500, weight: 0, rarity: 'rare', desc: 'Grants immunity to mind-affecting magic.' });
 // Named gear for every stage of the game, beginner to end (data/gear.js); where to find it is in data/treasure.js.
 defineGear(add, WEAPONS);
+defineCanonGear(add, WEAPONS); // the story's own equipment
 
 // Consumables. use: {heal, healPct, mp, sp, cure:[], dmg, dtype, aoe, flee, buff, field, battle}
 add('potion_minor', { name: 'Minor Healing Potion', type: 'consumable', stack: true, value: 110, weight: 0, use: { heal: 40, battle: true, field: true }, desc: 'A blue potion brewed in the New World by herbal alchemy.' });
@@ -348,7 +350,7 @@ for (const it of Object.values(ITEMS)) {
   }
 }
 
-export const RARITY_COLOR = { common: '#d8d0c0', fine: '#6ab0ff', rare: '#d08aff', legend: '#ffb040', divine: '#ff5050' };
+export const RARITY_COLOR = { common: '#d8d0c0', fine: '#6ab0ff', rare: '#d08aff', legend: '#ffb040', divine: '#ff5050', world: '#7af0e0' };
 
 export function itemName(id) { return ITEMS[id]?.name || id; }
 export function isEquip(it) { return it && ['weapon', 'armor', 'shield', 'head', 'hands', 'feet', 'acc', 'cloak'].includes(it.type); }

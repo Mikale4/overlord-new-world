@@ -4,8 +4,10 @@
 //  - 'raid': you went down the mausoleum's stair with the workers (game/scenes.js s_workers_raid). On the First Floor
 //    the teams split up to loot it (the story's), and you choose whom to go with:
 //      Heavy Masher: a trap sets Gringham and his men down in the Black Capsule on the Second Floor, Kyouhukou's room
-//        of cockroaches, and one of them somewhere else (in Neuronist's chamber, the story says); they die there
-//        (the story's). Fight beside them, or put your back to the wall and watch it fought out.
+//        of cockroaches, and one of them somewhere else, in Neuronist Painkill's chamber; they die there (the
+//        story's). Keep up with Gringham, or hang back with that one, Dolf (his name, and that you can be with him,
+//        are this game's), and come down with him in the Room of Truth in the Frozen Prison on the Fifth Floor, before
+//        Neuronist and her four Torturers. Either way, fight beside them, or put your back to the wall and watch.
 //      Tenmu: Erya Uzruth and his three elves are set down on the sand of the Amphitheatre, where Aura tests Hamsuke's
 //        training on him; he shrieks at his elves to heal him, they mock him, and Hamsuke crushes his face (the
 //        story's; Hamsuke is Momon's beast by then, and if she is not in the Tomb in your game one of Aura's beasts,
@@ -20,14 +22,14 @@
 //    takes the night out of your head and leaves you on the grass by Carne; win, and he lets you all go the same way.
 //  - 'raidwatch': you serve the Tomb, and Lupusregina takes you down to watch from the guild's box over the north
 //    stands. Watch Hamsuke's test of Erya first, or have her take you to the bars of the Black Capsule to see Heavy
-//    Masher's end; then Foresight: watch (the fight is played out on the sand, and you see it), go down and face the
+//    Masher's end, or by Gate into a corner of the Room of Truth to see the fifth man's; then Foresight: watch (the fight is played out on the sand, and you see it), go down and face the
 //    four yourself, or ask the master to spare the girl, which is a favour asked of him and costs you in his regard.
 //
 // Beat a guardian of the Tomb (its master, Kyouhukou, Hamsuke) and he lets the winners go with the night taken out of
 // their heads: this game's rule, as is every line, the traps, the box, the checks and the outcomes. The story has
 // all of them killed there.
 import { presetModel } from '../render/models.js';
-import { TOMB } from '../world/tomb.js';
+import { TOMB, HOUSE5 } from '../world/tomb.js';
 import { FLOOR_DEFS } from './floor.js';
 import { modelForNPC } from './entities.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
@@ -61,10 +63,31 @@ const CSPOT = {
   gringham: { x: 115, z: 237, yaw: W }, hm2: { x: 115, z: 239, yaw: W }, hm3: { x: 116, z: 236, yaw: W }, hm4: { x: 116, z: 240, yaw: W },
   kyouhukou: { x: 105, z: 238, yaw: E },
 };
-// four of Heavy Masher come down in the Capsule (the fifth went to Neuronist's chamber), and the three elves of Tenmu
+// four of Heavy Masher come down in the Capsule (the fifth, Dolf, in Neuronist's chamber), and the three elves of Tenmu
 const HMK = ['gringham', 'hm2', 'hm3', 'hm4'], ELVES = ['elf1', 'elf2', 'elf3'];
-const PRESET = { gringham: 'gringham', hm2: 'mercenary', hm3: 'mercenary', hm4: 'soldier', erya: 'erya', elf1: 'elf_slave', elf2: 'elf_slave', elf3: 'elf_slave' };
-const TNAME = { gringham: 'Gringham', hm2: 'A worker of Heavy Masher', hm3: 'A worker of Heavy Masher', hm4: 'A worker of Heavy Masher', erya: 'Erya Uzruth', elf1: 'One of Erya\'s elves', elf2: 'One of Erya\'s elves', elf3: 'One of Erya\'s elves' };
+const PRESET = { gringham: 'gringham', hm2: 'mercenary', hm3: 'mercenary', hm4: 'soldier', hm5: 'mercenary', erya: 'erya', elf1: 'elf_slave', elf2: 'elf_slave', elf3: 'elf_slave' };
+const TNAME = { gringham: 'Gringham', hm2: 'A worker of Heavy Masher', hm3: 'A worker of Heavy Masher', hm4: 'A worker of Heavy Masher', hm5: 'Dolf of Heavy Masher', erya: 'Erya Uzruth', elf1: 'One of Erya\'s elves', elf2: 'One of Erya\'s elves', elf3: 'One of Erya\'s elves' };
+// The Room of Truth, on the ground floor of the Frozen Prison on the Fifth Floor (world/tomb.js HOUSE5: inside it x
+// 19-27, z 41-47): the long table in the middle, Neuronist Painkill's chair at its east end, her four Torturers about
+// it. Dolf, and you if you hung back with him, come down at its west end; Lupusregina's Gate opens in its south-west
+// corner. That it is there (the story puts her in the Frozen Prison), and how it is laid out, are this game's.
+export const TRUTH = { x: 22, y: BASE + 1, z: 44 }; // the open boards beside the table, where a fight there is centred
+// a fight or a bout there is seen from above, with the house over head height (its upper storey, its roof and eaves)
+// cut away, as in a room of a building (game.js startBattle, spectateBout o.cut)
+export const TRUTH_CUT = { box: { x0: HOUSE5.x0 - 1, z0: HOUSE5.z0 - 1, x1: HOUSE5.x1 + 2, z1: HOUSE5.z1 + 2 }, y: BASE + 3.9 };
+const RSPOT = {
+  you: { x: 20, z: 43, yaw: E }, hm5: { x: 20, z: 45, yaw: E }, wall: { x: 19, z: 42, yaw: E }, corner: { x: 19, z: 47, yaw: E }, lupus: { x: 20, z: 47, yaw: E },
+  neuronist: { x: 26, z: 44, yaw: W }, t0: { x: 24, z: 42, yaw: W }, t1: { x: 24, z: 46, yaw: W }, t2: { x: 26, z: 42, yaw: W }, t3: { x: 26, z: 46, yaw: W },
+  table: { x: 24, z: 44, yaw: E },
+};
+const TORT = ['t0', 't1', 't2', 't3'];
+const TORT_IDS = TORT.map((k) => 'raid_' + k);
+// Neuronist Painkill and her four Torturers; when only Dolf stands against them, she stays in her chair and watches
+export function truthFoes(side = 'enemy', withHer = true) {
+  const her = unitFromMonster('neuronist', side, { uid: 'neuronist' });
+  her.key = 'neuronist';
+  return [...(withHer ? [her] : []), ...TORT.map((k, i) => Object.assign(unitFromMonster('torturer', side, { uid: 'torturer' + i, name: 'Torturer' }), { key: k }))];
+}
 // Tenmu on the sand, where Foresight will come down after them; and where they are when it is over
 const TSPOT = {
   you: { x: 54, z: 163, yaw: W }, erya: { x: 51, z: 159, yaw: W }, elf1: { x: 54, z: 157, yaw: W }, elf2: { x: 55, z: 159, yaw: W }, elf3: { x: 54, z: 161, yaw: W },
@@ -128,8 +151,8 @@ export function pleaChance(S, base) {
 
 export class WorkersRaid {
   // out.how: what came of Foresight ('lost', 'spared', 'arche', 'mine'); out.team: whom you went with ('fs', 'hm',
-  // 'tenmu'); out.hm and out.tenmu: what came of those teams, if you saw it ('saved' or 'lost')
-  constructor(v) { this.v = v; this.g = v.g; this.out = { how: 'lost', fought: false, beaten: false, watched: false, team: 'fs', hm: null, tenmu: null }; }
+  // 'tenmu', or 'hm5' with Dolf); out.hm, out.hm5 and out.tenmu: what came of those, if you saw it ('saved' or 'lost')
+  constructor(v) { this.v = v; this.g = v.g; this.out = { how: 'lost', fought: false, beaten: false, watched: false, team: 'fs', hm: null, hm5: null, tenmu: null }; }
   get S() { return this.g.S; }
   // Foresight standing where you are: drawn as the people you met in Arwintar, if you did
   putFolk(id, at) {
@@ -161,7 +184,7 @@ export class WorkersRaid {
     g.journal('You went down into the Great Tomb of Nazarick with the workers.', true);
     const opts = [];
     if (folk.length) opts.push({ label: 'Stay with Foresight', fn: () => this.foresightRoom() });
-    opts.push({ label: 'Go with Gringham and Heavy Masher', fn: () => this.capsuleIn() }, { label: 'Go with Erya Uzruth and his elves', fn: () => this.tenmuIn() });
+    opts.push({ label: 'Go with Gringham and Heavy Masher', fn: () => this.hmIn() }, { label: 'Go with Erya Uzruth and his elves', fn: () => this.tenmuIn() });
     v.say('The First Floor', `The stair goes down a long way. At the foot of it are catacombs of old grey stone, cold and dry, and much bigger than a tomb on the grassland has any right to be. The teams split up at the first crossing, each after the best of it before the others: Gringham's Heavy Masher down the left-hand passage, Erya Uzruth and his three elves down the right${folk.length ? ', Foresight straight on' : ''}.\n\nWhom do you go with?`, opts);
   }
   // with Foresight: Imina finds a side room
@@ -172,6 +195,13 @@ export class WorkersRaid {
   }
 
   // ------------------------------------------------------------------ Heavy Masher, in the Black Capsule
+  // down the left-hand passage with them: keep up with Gringham, or hang back with Dolf, who stops to dig at the gilt
+  hmIn() {
+    this.v.say('The left-hand passage', 'Heavy Masher go down the left-hand passage at a trot, Gringham in front with his mace on his shoulder and his men strung out behind him, torches up. The carvings on the walls are picked out in real gold.\n\nAt the back, the youngest of them, Dolf, has stopped to work the point of his knife under the gilt of a carving. "Dolf!" Gringham bellows, without looking round. "Keep up!"\n\n"Coming," Dolf says, not coming.', [
+      { label: 'Keep up with Gringham', fn: () => this.capsuleIn() },
+      { label: 'Hang back with Dolf', fn: () => this.truthIn() },
+    ]);
+  }
   capsuleIn() {
     const g = this.g, v = this.v, S = this.S;
     v.clear();
@@ -183,7 +213,7 @@ export class WorkersRaid {
     this.putCapsule();
     NZ.meetFolk(S, ['kyouhukou']);
     const foes = capsuleFoes(), friends = HMK.map((k) => teamUnit(k, 'ally'));
-    v.say('The Black Capsule', 'Gringham leads his men down a passage that goes on longer than it should. At the end of it the floor lights up under all of you at once, a circle of white light, and then you are somewhere else: somewhere close and dark and loud with a dry, endless rustling.\n\nSomebody gets a torch going. The walls are moving. The floor is moving. The low ceiling is moving: cockroaches, thousands upon thousands of them, as long as your hand, as long as your arm, pouring over each other. Only four of Heavy Masher came down with you. The fifth man is not here, and nobody saw where he went.\n\nAt the far end of the room something stands up on its hind legs: a cockroach no taller than your knee, with a tiny gold crown, a red cape edged in gold thread and a little sceptre with a white stone. "Welcome," it says, in a voice like dry leaves, "to the Black Capsule. I am Kyouhukou, its lord. My children are so very hungry."\n\n"Formation!" Gringham roars. "Back to back, you dogs!"', [
+    v.say('The Black Capsule', 'Gringham leads his men down a passage that goes on longer than it should. At the end of it the floor lights up under all of you at once, a circle of white light, and then you are somewhere else: somewhere close and dark and loud with a dry, endless rustling.\n\nSomebody gets a torch going. The walls are moving. The floor is moving. The low ceiling is moving: cockroaches, thousands upon thousands of them, as long as your hand, as long as your arm, pouring over each other. Only four of Heavy Masher came down with you. Dolf, who was at the back, is not here, and nobody saw where he went.\n\nAt the far end of the room something stands up on its hind legs: a cockroach no taller than your knee, with a tiny gold crown, a red cape edged in gold thread and a little sceptre with a white stone. "Welcome," it says, in a voice like dry leaves, "to the Black Capsule. I am Kyouhukou, its lord. My children are so very hungry."\n\n"Formation!" Gringham roars. "Back to back, you dogs!"', [
       { label: 'Fight beside Gringham', threat: g.threat(foes, friends), fn: () => this.capsuleFight() },
       { label: 'Get your back to the wall and watch', fn: () => this.capsuleWatch('wall') },
     ]);
@@ -244,6 +274,101 @@ export class WorkersRaid {
     const by = how === 'fought' ? 'you and Gringham and his men' : 'Gringham and his men';
     if (how === 'bars') return this.boxBack(`Against everything Lupusregina expected, Kyouhukou goes down, his crown rolling away across the floor, and the swarm drags him into the walls.\n\n"Oh no," Lupusregina says, delighted. "He'll sulk for a month." She listens to something only she can hear. "The master says the ones who beat a guardian go home. Without tonight in their heads. Back to the box!"`);
     this.v.say('The Black Capsule', `Kyouhukou goes down, his little crown rolling away across the floor, and the swarm drags him back into the walls with it. For a moment there is nothing in the Capsule but ${by}, breathing hard in the torchlight.\n\nThen a Gate opens in the dark, and a skeleton in a black robe steps out of it and looks at the four of them, and at you, and at the crown on the floor. "Kyouhukou will be unbearable about this for a month," he says. "You beat one of my guardians in his own room. Go home, all of you. You will not remember the way." He lifts a hand. "[Control Amnesia]."`, [{ label: 'Continue', fn: () => this.leave() }]);
+  }
+
+  // ------------------------------------------------------------------ Dolf, in the Room of Truth
+  // You hung back with him, and the trap takes the two of you to Neuronist Painkill (the story sends the fifth man of
+  // Heavy Masher to her; that you are with him is this game's)
+  truthIn() {
+    const g = this.g, v = this.v, S = this.S;
+    v.clear();
+    v.stage = 'raid_truth';
+    this.out.team = 'hm5';
+    g.placePlayer({ x: RSPOT.you.x, y: BASE + 1, z: RSPOT.you.z }, RSPOT.you.yaw);
+    g.camera.yaw = RSPOT.you.yaw + Math.PI;
+    this.putWorker('hm5', RSPOT.hm5);
+    this.putTruth();
+    NZ.meetFolk(S, ['neuronist']);
+    const foes = truthFoes(), friends = [teamUnit('hm5', 'ally')];
+    v.say('The Room of Truth', 'You are telling Dolf to hurry when the floor lights up under the two of you, a circle of white light, and then you are somewhere else.\n\nSomewhere warm, after the cold of the catacombs: a low room of dark boards, lit by lamps. A long table stands in the middle of it, with straps. Along the walls are racks of instruments laid out as neatly as a surgeon\'s knives, and some of them are a surgeon\'s knives. Four figures in hoods and black leather aprons stand about the table, quite still, their faces behind plain white masks.\n\nAt the far end, in a chair too small for it, sits something huge and grey and swollen, like a body a long time in the water, with tentacles where a mouth should be and long fingers ending in long nails. It is writing in a little notebook. It looks up.\n\n"Oh!" it says, in a voice as warm as somebody\'s favourite aunt. "Two of you! Welcome to the Room of Truth. I am Neuronist Painkill, and I am going to be a big sister to you both." The tentacles stir. "Boys. Gently, now. I want them able to talk."\n\nDolf draws his sword with a hand that shakes.', [
+      { label: 'Fight beside Dolf', threat: g.threat(foes, friends), fn: () => this.truthFight() },
+      { label: 'Get your back to the wall and watch', fn: () => this.truthWatch('wall') },
+    ]);
+  }
+  // Neuronist in her chair and her Torturers about the table, and the lamps hung over it
+  putTruth() {
+    const v = this.v;
+    v.torch = { x: RSPOT.table.x, y: TRUTH.y + 1, z: RSPOT.table.z + 0.5, r: 10 };
+    this.neuronist = v.put('neuronist', { ...RSPOT.neuronist, y: BASE + 1 }, { talk: 'Look at Neuronist Painkill', id: 'raid_neuronist', name: 'Neuronist Painkill', state: 'sit', reach: 4.4 });
+    TORT.forEach((k) => v.put('torturer', { ...RSPOT[k], y: BASE + 1 }, { talk: 'Look at the Torturer', id: 'raid_' + k, name: 'A Torturer' }));
+  }
+  clearTruth() { this.v.torch = null; for (const id of ['raid_hm5', 'raid_neuronist', 'raid_lupus2', ...TORT_IDS]) this.v.drop(id); this.neuronist = null; }
+  // lost: Dolf on the long table, and her Torturers about him
+  onTable() {
+    const e = this.v.find('raid_hm5');
+    // laid along the two blocks of the table (x 23-24), on its top (15/16 of a block up: world/props.js table)
+    if (e) { e.body.pos.x = RSPOT.table.x; e.body.pos.z = RSPOT.table.z + 0.5; e.body.pos.y = BASE + 1 + 15 / 16; e.yaw = RSPOT.table.yaw; e.state = 'dead'; e.pose = 'dead'; }
+    // and the Torturers who are still standing about it, two to a side, facing in
+    TORT.forEach((k, i) => {
+      const t = this.v.find('raid_' + k);
+      if (!t || t.state === 'dead') return;
+      t.body.pos.x = RSPOT.table.x - 0.5 + (i % 2); t.body.pos.z = RSPOT.table.z + 0.5 + (i < 2 ? -1 : 1); t.yaw = i < 2 ? 0 : Math.PI; t.state = 'idle'; t.pose = 'idle';
+    });
+    if (this.neuronist) { this.neuronist.state = 'idle'; this.neuronist.pose = 'idle'; }
+  }
+  truthFight() {
+    const g = this.g, S = this.S;
+    this.out.fought = true;
+    g.setFlag('heavymasher.fifth_seen', 1);
+    CH.addKarma(S.player, 3);
+    const allies = standing(this.v, [teamUnit('hm5', 'ally')], ['raid_hm5']), enemies = standing(this.v, truthFoes(), ['raid_neuronist', ...TORT_IDS]);
+    g.ui.closeScene(); g.mode = 'explore';
+    g.startBattle({ enemies, allies, center: TRUTH, cut: TRUTH_CUT, title: 'Neuronist Painkill, in the Room of Truth', canFlee: false, from: RSPOT.neuronist, meta: { workers: true, nazarick: true, lethal: false }, onEnd: (res) => {
+      g.mode = 'scene';
+      this.fallen(allies);
+      this.fallen(enemies);
+      if (res.state === 'victory') return this.truthWon('fought');
+      this.out.beaten = true;
+      this.out.hm5 = 'lost';
+      this.onTable();
+      this.v.say('The Room of Truth', 'They are very good at it. A hand closes on your wrist and something in it goes, and then you are face down on the boards with a knee in your back, and someone is humming. You see Dolf lifted onto the long table, still fighting, and the straps go over him.\n\nThen the four of them begin to sing, softly, in harmony, while they work. Whenever he is about to die, one of them lays a hand on him, and he does not die.\n\n"And this one?" The great grey head bends over you, and the tentacles touch your hair. "Ainz-sama, may I-"\n\n"No." A Gate has opened in the corner, and a skeleton in a black robe stands in it. "Not this one, Neuronist. This one touched nothing." A bony hand rests on your forehead. "Forget." [Control Amnesia].', [{ label: 'Continue', fn: () => this.leave() }]);
+    } });
+  }
+  // watched: from the wall (you came down with him), or from the corner Lupusregina's Gate opens in. Only her
+  // Torturers fight him; she stays in her chair, and does not go out of sight while they do it (game.js spectateBout)
+  truthWatch(how) {
+    const g = this.g;
+    this.out.watched = true;
+    g.setFlag('heavymasher.fifth_seen', 1);
+    const a = standing(this.v, [teamUnit('hm5', 'ally')], ['raid_hm5']), b = standing(this.v, truthFoes('enemy', false), TORT_IDS);
+    const still = [this.neuronist, this.v.find('raid_lupus2')].filter(Boolean);
+    for (const e of still) e.scenery = true;
+    g.spectateBout(null, null, null, { units: { a, b }, mid: TRUTH, cut: TRUTH_CUT, seat: { ...RSPOT[how === 'corner' ? 'corner' : 'wall'], y: BASE + 1 }, bell: false, title: 'Dolf of Heavy Masher against the Torturers', nameA: 'Dolf of Heavy Masher', nameB: 'Neuronist\'s Torturers',
+      note: how === 'corner' ? 'from the corner, by Lupusregina\'s Gate' : 'from the wall of the Room of Truth', from: how === 'corner' ? 'From the corner' : 'From the wall', onDone: (r) => {
+        g.mode = 'scene';
+        for (const e of still) e.scenery = false;
+        this.fallen(a);
+        this.fallen(b);
+        if (r.winner === 'a') return this.truthWon(how);
+        this.out.hm5 = 'lost';
+        this.onTable();
+        const on = 'It does not take long. Dolf gets one cut in, and then they have his sword, and his arms, and him, and they lift him onto the long table and buckle the straps over him while he screams for Gringham.\n\nNeuronist gets up out of her chair at last, comes and bends over him, and wets the tip of her pencil. "Now then. Let\'s begin with your name." And the four Torturers begin to sing, softly, in harmony, while they work. Whenever he is about to die, one of them lays a hand on him, and he does not die.';
+        if (how === 'corner') return this.boxBack(`${on}\n\n"She'll be days with him," Lupusregina says happily. "Weeks, if he's interesting. Seen enough? Back to the box!"`);
+        this.v.say('The Room of Truth', `${on}\n\nYou are still standing against the wall when a Gate opens beside you, and a skeleton in a black robe looks out of it. "Not that one, Neuronist," he says. "That one touched nothing." A bony hand rests on your forehead. "Forget." [Control Amnesia].`, [{ label: 'Continue', fn: () => this.leave() }]);
+      } });
+  }
+  // Dolf beat them (with you, or alone): the master lets him go, with the night taken out of his head
+  truthWon(how) {
+    const g = this.g, S = this.S;
+    this.out.hm5 = 'saved';
+    g.setFlag('heavymasher.fifth_saved', 1);
+    NZ.addHeat(S, how === 'fought' ? 10 : 5);
+    if (how === 'fought' && this.neuronist) { this.neuronist.state = 'sit'; this.neuronist.pose = 'sit'; }
+    if (how === 'corner') return this.boxBack('Against everything Lupusregina expected, the last of the Torturers goes down against the racks, and Dolf is still standing, bleeding, in the middle of the room with his sword up.\n\nNeuronist claps her long hands together. "Oh, bravo! Bravo!"\n\n"Oh no," Lupusregina says, delighted. "She\'ll want to keep him now." She listens to something only she can hear, and pouts. "The master says he goes home. Without tonight in his head. Back to the box!"');
+    const t = how === 'fought'
+      ? 'The last of the Torturers goes down against the racks, and Neuronist Painkill sits down heavily on the boards, her tentacles limp. "Oh," she says faintly. "Oh, how very rude."\n\nA Gate opens in the corner, and a skeleton in a black robe steps out of it, and looks at her, and at the two of you. "You beat one of my guardians in her own room," he says. "Go home, both of you. You will not remember the way." He lifts a hand. "[Control Amnesia]."'
+      : 'Against all sense, the last of the Torturers goes down, and Dolf is still standing, bleeding, in the middle of the room with his sword up. Neuronist claps her long hands together. "Oh, bravo! Bravo! Ainz-sama, may I keep him?"\n\n"No." A Gate has opened in the corner, and a skeleton in a black robe stands in it. "He beat your own in your own room. Let him go." He looks at Dolf, and at you against the wall. "Both of them. You will not remember the way." He lifts a hand. "[Control Amnesia]."';
+    this.v.say('The Room of Truth', t, [{ label: 'Continue', fn: () => this.leave() }]);
   }
 
   // ------------------------------------------------------------------ Tenmu, on the sand of the Amphitheatre
@@ -478,6 +603,7 @@ export class WorkersRaid {
         this.hadForesight ? ({ lost: 'You watched from the guild\'s box of the Amphitheatre as the master of the Tomb killed Foresight on the sand.', mine: 'You went down onto the sand of the Amphitheatre and killed Foresight yourself, while the master of the Tomb watched.', arche: 'You asked the master of the Tomb for the girl, Arche of Foresight, and he gave her to you: she went home with the night taken from her head. The other three died on the sand.', spared: 'Foresight beat the master of the Tomb on the sand of the Amphitheatre, and he let them go, their memories taken.' })[o.how] : null,
         o.tenmu === 'lost' ? `You watched ${beast} kill Erya Uzruth of Tenmu on the sand; his own elves laughed at him.` : o.tenmu === 'saved' ? `You watched Erya Uzruth of Tenmu beat ${beast} on the sand; the master let him go, his memory taken.` : null,
         o.hm === 'lost' ? 'Through the bars of the Black Capsule you watched Kyouhukou\'s swarm take Gringham and Heavy Masher.' : o.hm === 'saved' ? 'Through the bars of the Black Capsule you watched Gringham and Heavy Masher beat Kyouhukou; the master let them go, their memories taken.' : null,
+        o.hm5 === 'lost' ? 'In the Room of Truth on the Fifth Floor you watched Neuronist Painkill\'s Torturers take Dolf, the fifth man of Heavy Masher, and strap him to her table.' : o.hm5 === 'saved' ? 'In the Room of Truth on the Fifth Floor you watched Dolf of Heavy Masher beat Neuronist Painkill\'s Torturers; the master let him go, his memory taken.' : null,
       ].filter(Boolean);
       const t = seen.join(' ') || 'You watched from the guild\'s box of the Amphitheatre the night the workers came into the Tomb.';
       g.journal(t, true);
@@ -485,14 +611,14 @@ export class WorkersRaid {
     }
     if (o.beaten) for (const c of g.partyChars()) c.hp = Math.max(1, c.hp);
     // who woke beside you outside Carne: whoever came out of it alive with you
-    const woke = [o.how === 'spared' ? 'Foresight, all four of them' : null, o.hm === 'saved' ? 'Gringham and three of Heavy Masher' : null, o.tenmu === 'saved' ? 'Erya Uzruth' : null].filter(Boolean);
+    const woke = [o.how === 'spared' ? 'Foresight, all four of them' : null, o.hm === 'saved' ? 'Gringham and three of Heavy Masher' : null, o.hm5 === 'saved' ? 'Dolf of Heavy Masher' : null, o.tenmu === 'saved' ? 'Erya Uzruth' : null].filter(Boolean);
     let t = 'You went into the Great Tomb of Nazarick with the workers. You remember the stair going down, and nothing after it, until you woke on the grass outside Carne Village.';
     t += woke.length ? ` ${andList(woke)} woke beside you, with no more idea how they got there than you have.` : '';
     if (o.how === 'arche') t += ' Of Foresight, only Arche has been seen since: she walked home to Arwintar, knowing as little as you.';
     t += ' None of the others came out.';
     g.journal(t.replace(/^./, (c) => c.toUpperCase()), true);
-    const last = o.team === 'hm' ? 'Gringham\'s broad back going down ahead of you' : o.team === 'tenmu' ? 'Erya Uzruth complaining about the damp' : 'Hekkeran grinning over his shoulder at you';
-    const who = [o.how === 'spared' ? 'Hekkeran, Imina, Roberdyck and Arche' : null, o.hm === 'saved' ? 'Gringham and three of his men' : null, o.tenmu === 'saved' ? 'Erya Uzruth, his sword across his knees' : null].filter(Boolean);
+    const last = o.team === 'hm' ? 'Gringham\'s broad back going down ahead of you' : o.team === 'hm5' ? 'Dolf digging at the gilt on a carving with his knife' : o.team === 'tenmu' ? 'Erya Uzruth complaining about the damp' : 'Hekkeran grinning over his shoulder at you';
+    const who = [o.how === 'spared' ? 'Hekkeran, Imina, Roberdyck and Arche' : null, o.hm === 'saved' ? 'Gringham and three of his men' : null, o.hm5 === 'saved' ? 'Dolf of Heavy Masher, the youngest of them' : null, o.tenmu === 'saved' ? 'Erya Uzruth, his sword across his knees' : null].filter(Boolean);
     return this.v.say('Outside Carne Village', `You wake in wet grass with the sun in your eyes, outside the fence of Carne Village. Your head aches. You remember a stair going down into the dark under a white tomb, and torches, and ${last}. After that there is nothing at all.${o.beaten ? ' Every bone in your body hurts, and you do not know why.' : ''}${who.length ? `\n\nOthers are sitting up in the grass around you, holding their heads: ${andList(who)}. None of them knows how they got here either.` : ''}`);
   }
 
@@ -501,7 +627,7 @@ export class WorkersRaid {
     const g = this.g, v = this.v, S = this.S, ham = hamsukeIn(S);
     v.stage = 'raidwatch';
     this.hadForesight = this.here().length > 0;
-    this.seen = { tenmu: false, hm: false };
+    this.seen = { tenmu: false, hm: false, hm5: false };
     g.placePlayer(BOX, Math.PI);
     g.camera.yaw = 0; g.camera.pitch = 0.45;
     v.put('lupusregina', { ...SPOT.lupus, y: BOX.y }, { talk: 'Speak to Lupusregina Beta', id: 'raid_lupus', name: 'Lupusregina Beta' });
@@ -519,6 +645,7 @@ export class WorkersRaid {
     const S = this.S, ham = hamsukeIn(S), opts = [];
     if (!this.seen.tenmu) opts.push({ label: `Watch Erya Uzruth against ${ham ? 'Hamsuke' : 'the wolf'}`, fn: () => { this.seen.tenmu = true; this.tenmuWatch('box'); } });
     if (!this.seen.hm) opts.push({ label: 'Ask Lupusregina to take you to the Black Capsule, to see Heavy Masher', fn: () => this.boxCapsule() });
+    if (!this.seen.hm5) opts.push({ label: 'Ask Lupusregina where the fifth man of Heavy Masher went', fn: () => this.boxTruth() });
     if (this.hadForesight) opts.push(...this.foresightOpts());
     else opts.push({ label: 'Step into the Gate: you have seen enough', fn: () => this.watchOut() });
     return opts;
@@ -526,7 +653,7 @@ export class WorkersRaid {
   // back up in the box after something you watched, and the next thing to see
   boxBack(text, onSand = false) {
     const g = this.g;
-    if (!onSand) { this.clearCapsule(); g.placePlayer(BOX, Math.PI); g.camera.yaw = 0; g.camera.pitch = 0.45; }
+    if (!onSand) { this.clearCapsule(); this.clearTruth(); g.placePlayer(BOX, Math.PI); g.camera.yaw = 0; g.camera.pitch = 0.45; }
     else this.clearTenmu();
     this.v.say('The guild\'s box', text, this.boxOpts());
   }
@@ -540,6 +667,18 @@ export class WorkersRaid {
     g.placePlayer(CAPSULE_SEAT, E);
     g.camera.yaw = E + Math.PI;
     v.say('The Black Capsule', 'Lupusregina snaps her fingers, and a Gate opens on the carpet. On the other side of it is a dark stone passage on the Second Floor, and a door of iron bars, and beyond the bars a room where everything moves: walls, floor and ceiling, crawling with cockroaches.\n\nFour men of Heavy Masher stand back to back in the middle of it with one torch between them, Gringham roaring at the dark. At the far end of the room a cockroach no taller than a man\'s knee stands on its hind legs, with a tiny gold crown, a red cape and a little sceptre: Kyouhukou.\n\n"There were five of them," Lupusregina says. "One went to Neuronist instead. Lucky him! Or not."', [{ label: 'Watch through the bars', fn: () => this.capsuleWatch('bars') }]);
+  }
+  // through her Gate into a corner of the Room of Truth in the Frozen Prison, to see the fifth man's end
+  boxTruth() {
+    const g = this.g, v = this.v;
+    this.seen.hm5 = true;
+    this.putWorker('hm5', RSPOT.you); // his back to the west wall
+    this.putTruth();
+    v.put('lupusregina', { ...RSPOT.lupus, y: BASE + 1 }, { talk: 'Speak to Lupusregina Beta', id: 'raid_lupus2', name: 'Lupusregina Beta' });
+    NZ.meetFolk(this.S, ['neuronist']);
+    g.placePlayer({ ...RSPOT.corner, y: BASE + 1 }, RSPOT.corner.yaw);
+    g.camera.yaw = RSPOT.corner.yaw + Math.PI;
+    v.say('The Room of Truth', 'Lupusregina snaps her fingers, and a Gate opens on the carpet. "There were five of them," she says, "and one went to Neuronist. Come on, then!"\n\nThe Gate lets you out in the corner of a low, warm room of dark boards, lit by lamps: a long table with straps in the middle of it, racks of instruments along the walls. A young worker with his sword out has his back to the other wall, and four figures in hoods, black leather aprons and plain white masks are walking toward him round both sides of the table, unhurried.\n\nIn a chair at the far end sits something huge and grey and swollen, with tentacles where a mouth should be, writing in a little notebook. It looks up. "Lupusregina! And a guest! Do sit. We were only getting acquainted." The tentacles stir. "Boys. Gently. I want him able to talk."', [{ label: 'Watch from the corner', fn: () => this.truthWatch('corner') }]);
   }
   clearCapsule() { this.v.torch = null; for (const id of [...HMK.map((k) => 'raid_' + k), 'raid_kyou', ...[0, 1, 2, 3, 4, 5].map((i) => 'raid_roach' + i)]) this.v.drop(id); this.kyou = null; }
   // Tenmu off the sand once their test is over, so Foresight can be brought down onto it
@@ -616,6 +755,13 @@ export class WorkersRaid {
       hm2: ['A worker of Heavy Masher', 'He is counting under his breath, over and over, and has lost count every time.'],
       hm3: ['A worker of Heavy Masher', '"Where\'s Dolf?" he keeps saying. "He was right behind me. Where\'s Dolf?"'],
       hm4: ['A worker of Heavy Masher', 'He holds the torch higher, as if that would help.'],
+      hm5: ['Dolf of Heavy Masher', this.v.stage === 'raid_truth' ? '"It\'s a trap room. It\'s just a trap room," Dolf whispers. "Gringham will come. Gringham always comes."' : 'He is pale and sweating, and he keeps wiping his sword hand on his breeches.'],
+      raid_neuronist: ['Neuronist Painkill', '"Patience, dear." The tentacles curl. "Everybody gets a turn at the table. Everybody tells me everything, in the end. It is the Room of Truth."'],
+      raid_t0: ['A Torturer', 'The white mask turns toward you, and away. Under its breath it is humming.'],
+      raid_t1: ['A Torturer', 'It is laying out its instruments in a row on the table, and straightening each one.'],
+      raid_t2: ['A Torturer', 'It does not move at all. Its hands are folded on its apron, like a choirboy\'s.'],
+      raid_t3: ['A Torturer', 'It is humming the same few notes as the others, a little behind them.'],
+      raid_lupus2: ['Lupusregina Beta', '"Shh! I love this part." She is grinning like a child at a puppet show.'],
       erya: ['Erya Uzruth', '"Undefeated," Erya says, to nobody in particular. "Never once, in the arena of Arwintar. Remember that."'],
       elf1: ['One of Erya\'s elves', 'She does not look at you. She does not look at him either.'],
       elf2: ['One of Erya\'s elves', 'She stands as far from Erya as he lets her, and flinches when he moves.'],

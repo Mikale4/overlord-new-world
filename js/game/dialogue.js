@@ -876,6 +876,11 @@ function foresightOptions(g, n, ent, opts) {
 function gondoOptions(g, n, ent, opts) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   if (!n.guildNPC) {
+    // gone to the Sorcerer Kingdom with the runesmiths (sim/director.js feo_berkana): he has his patron now
+    if (S.flags['gondo.sorcerer']) {
+      opts.push({ label: '"How are the runes coming?"', fn: () => ({ who: n.name, text: '"Better than they have in two hundred years." He holds up a hand black to the wrist with forge soot. "The Sorcerer King pays for the metal, the books, the failures, all of it, and asks nothing but that we keep at it. The Council gave us away like old tools." He snorts. "Their loss."', opts: [back] }) });
+      return;
+    }
     if (S.guild) opts.push({ label: '"My guild would back you. Come and do your research with us."', fn: () => ({ who: n.name, text: '"Back me?" He stares at you as if you had grown a second head. "Nobody backs runes. Runes are dead." Then, slowly: "...You mean it."\n\nHe stands up, not quite steadily. "Then I\'m yours. Pay for the books and the metal, and give me time, and I\'ll cut you a rune my father would have been proud of."', opts: [...joinNow(g, n, '"To the runes!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
     return;
   }

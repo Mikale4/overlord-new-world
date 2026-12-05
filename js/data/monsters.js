@@ -117,6 +117,13 @@ export const MONSTERS = {
   // monk who fights bare-handed and hardens his body with ki, as the story has him; the numbers are this game's.
   zenberu: { name: 'Zenberu Gugu', lvl: 18, model: 'zenberu', tags: ['humanoid', 'demihuman', 'boss'], hp: 1.9, atk: 1.35, def: 1.2, eva: 10, move: 4, abilities: ['ki_strike', 'flurry', 'iron_skin', 'tail_sweep'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true, resist: { cold: 1.25 },
     desc: 'Chief of the Dragon Tusk, the "Rampaging Giant Arm": the strongest warrior of the Great Lake, who fights with his bare hands.' },
+  // Zaryusu Shasha of the Green Claw (sim/npcs.js), as he fights Zenberu at the Dragon Tusk (game/lakeduel.js), with
+  // Frost Pain's cold on every blow (put on the unit there). Level 14 as this game has him; the numbers are this game's,
+  // set so that against Zenberu he wins about three fights in five (in the story he wins).
+  zaryusu: { name: 'Zaryusu Shasha', lvl: 14, model: 'zaryusu', tags: ['humanoid', 'demihuman'], hp: 2.1, atk: 1.75, def: 1.4, eva: 20, move: 4, abilities: ['attack', 'icy_burst', 'power_strike', 'tail_sweep', 'regenerate'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { cold: 1.25 },
+    desc: 'A travelling warrior of the Green Claw, who carries the frost-blade Frost Pain, one of the four treasures of the lake.' },
+  // a soldier of Feo Jera's garrison (sim/cityfolk.js), as they hold the bridge fortress (sim/director.js dwarf_visit)
+  dwarf_soldier: { name: 'Soldier of the Garrison', lvl: 10, model: 'dwarf_soldier', tags: ['humanoid', 'demihuman'], hp: 1.2, atk: 1.0, def: 1.3, move: 3, abilities: ['attack', 'power_strike', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', unique: true },
   lizardman: { name: 'Lizardman Warrior', lvl: 8, model: 'lizardman', tags: ['humanoid', 'demihuman'], hp: 1.1, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'tail_sweep', 'regenerate'], loot: [['raw_meat', 0.4, 1, 2]], coin: [5, 30], dtype: 'pierce', resist: { cold: 1.25 } },
   horror: { name: 'Dark Young', lvl: 90, model: 'horror', tags: ['demon', 'boss'], hp: 5, atk: 3, def: 3, move: 5, abilities: ['tail_lash', 'fear_aura'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true },
 
@@ -153,6 +160,10 @@ export const MONSTERS = {
     desc: 'The Area Guardian of the Black Capsule on the Second Floor: a cockroach about a foot tall who stands on his hind legs, with a small gold crown, a red cape edged in gold thread and a little sceptre, lord of a room full of his kin.' },
   roach: { name: 'Black Capsule roach', lvl: 7, model: 'roach', tags: ['beast'], hp: 0.6, atk: 0.8, def: 0.6, eva: 20, move: 6, abilities: ['bite', 'infectious_bite'], loot: [], coin: [0, 0], dtype: 'pierce', immune: ['fear'],
     desc: 'One of Kyouhukou\'s kin: a cockroach as long as your arm. There are always more of them.' },
+  neuronist: { name: 'Neuronist Painkill', lvl: 34, model: 'neuronist', tags: ['humanoid', 'boss'], hp: 2.2, atk: 1.15, def: 1.0, mag: 1.3, move: 4, abilities: ['attack', 'exquisite_pain', 'fear_aura', 'light_healing'], loot: [], coin: [0, 0], dtype: 'pierce', unique: true, immune: ['fear', 'charm'],
+    desc: 'The Area Guardian of the Frozen Prison on the Fifth Floor, the Tomb\'s Special Intelligence Officer: a huge grey swollen thing like a corpse long in the water, with tentacles and long sharp-nailed fingers, who calls herself everyone\'s big sister and asks her questions in the Room of Truth.' },
+  torturer: { name: 'Torturer', lvl: 22, model: 'torturer', tags: ['humanoid'], hp: 1.3, atk: 1.1, def: 1.05, mag: 0.9, move: 4, abilities: ['attack', 'exquisite_pain', 'light_healing'], loot: [], coin: [0, 0], dtype: 'pierce', immune: ['fear'],
+    desc: 'One of the four Torturers who serve Neuronist Painkill in the Room of Truth. They sing while they work, and heal what they hurt, so that it lasts.' },
   aura_beast: { name: 'One of Aura\'s beasts', lvl: 30, model: 'dire_wolf', look: { scale: 1.6 }, tags: ['beast', 'boss'], hp: 2.8, atk: 1.4, def: 1.1, eva: 10, move: 7, abilities: ['bite', 'fear_aura', 'charge'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, immune: ['fear'],
     desc: 'A huge wolf from Aura Bella Fiora\'s beasts on the Sixth Floor, sent out to test the workers in Hamsuke\'s place.' },
   shalltear: { name: 'Shalltear Bloodfallen', lvl: 100, model: 'shalltear', tags: ['undead', 'boss'], hp: 6, atk: 4, def: 3, eva: 40, move: 7, abilities: ['attack', 'blood_drain', 'fear_aura', 'nullify'], loot: [], coin: [0, 0], dtype: 'pierce', unique: true, resist: { negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },

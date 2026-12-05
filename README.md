@@ -206,7 +206,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     two days before he will fight you again. If you lead a guild and the tribes have not yet submitted to the Tomb,
     he asks to come with you (or, beaten before you had a guild, he still will when you ask later). In your guild he
     is not at the lake when Cocytus comes. After the tribes submit he still fights you, but his strength belongs to
-    the Tomb.
+    the Tomb. On day 31 Zaryusu Shasha comes to the Dragon Tusk and fights him for the tribe (see *Zaryusu's single
+    combat with Zenberu*, below); after that fight, as after yours, he is sore for a day. If he is in your guild by
+    then, nobody fights Zaryusu for it and the Dragon Tusk join on his word.
     - **Canon:** chief of the Dragon Tusk, a bare-handed monk, epithet "Rampaging Giant Arm"; level 18 (lizardman 5;
       Fighter 1, Monk 10, Single Blow 1, Ki Master 1); Zaryusu beats him in single combat and so brings the Dragon Tusk
       into the alliance ([anibase](https://anibase.net/en/character/ly08b/Zenberu-Gugu),
@@ -255,14 +257,25 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       past the third tier, unless they hurt him; nothing of theirs gets through his immunities.
     - **The other teams, below.** At the first crossing on the First Floor the teams split up, and you choose whom to
       go with: Foresight (above), **Gringham's Heavy Masher**, or **Erya Uzruth's Tenmu**.
-      - *Heavy Masher:* a circle of light under your feet puts you and four of them in the Black Capsule on the
-        Second Floor (the fifth man is gone). It is a low room whose walls, floor and ceiling crawl with
+      - *Heavy Masher:* down the left-hand passage the youngest of them, Dolf, stops to dig the gilt off a carving.
+        **Keep up with Gringham**, and a circle of light under your feet puts you and four of them in the Black
+        Capsule on the Second Floor (Dolf is gone). It is a low room whose walls, floor and ceiling crawl with
         cockroaches, lit only by the one torch Heavy Masher get going, and Kyouhukou, its Area Guardian, sets six of
         his kin on you. You can **fight beside Gringham** (a real fight in that room, with everyone starting where
         they stand) or **put your back to the wall and watch** it fought out. If they lose, the master of the Tomb
         takes the night out of your head ("this one touched nothing") and you wake outside Carne. If they win, with
         or without you, he lets all of you go with the same forgetting, and Gringham and three of his men wake
         beside you.
+      - *Dolf, the fifth man:* **hang back with him**, and the light takes the two of you to the Room of Truth: the
+        ground floor of the Frozen Prison on the Fifth Floor (the two-storey house frozen over on the Glacier), a
+        low lamplit room of dark boards with a long table with straps in the middle, racks of instruments, and four
+        Torturers in hoods, black leather aprons and white masks. Neuronist Painkill sits in her chair at the end of
+        the table and welcomes you. You can **fight beside Dolf** (against her and all four, seen from above with
+        the house cut away over head height) or **get your back to the wall and watch** (then only her Torturers
+        fight him, and she watches from her chair). If he loses, they strap him to the table and begin to sing, and
+        heal him whenever he is about to die; the master of the Tomb takes the night out of your head and you wake
+        outside Carne. If you win, or he does, he goes home with you, his memory taken, and the chronicle names him
+        among those who came out. Alone against four Torturers he almost never wins.
       - *Tenmu:* the floor puts you on the Amphitheatre's sand with Erya and his three elf slaves. Aura sets Hamsuke
         on him if Hamsuke went to the Tomb with Momon (and is not dead or in your guild); otherwise she sets one of
         her wolves on him. You can **stand with Erya** or **stand back by the wall with the elves and watch**. If he
@@ -270,7 +283,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         he wins, Aura sends him to sit by the wall to be sent home without his memory. Then, if Foresight came down,
         they drop onto the same sand and their part plays out as above; if not, nobody else comes.
       - *Serving the Tomb:* from the guild's box you can also watch Erya's fight, and Lupusregina will take you by
-        Gate to the bars of the Capsule's door to watch Heavy Masher, before it is Foresight's turn.
+        Gate to the bars of the Capsule's door to watch Heavy Masher, or into a corner of the Room of Truth to see
+        where the fifth man went, before it is Foresight's turn.
       - However it goes, you wake the next morning outside Carne. Whoever wakes beside you is named, and on day 101
         Arwintar hears which of the teams came home.
     - **Dragon Hunt, on the grass.** If you kept back at the doors (or stayed up top with Parpatra), you see what
@@ -306,8 +320,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       name is given differently by different sources, so the game leaves him unnamed.
     - **Canon, the other teams' fates:**
       - Gringham and most of Heavy Masher were teleported into Kyouhukou's Black Capsule; one of them went to
-        Neuronist Painkill's chamber instead
-        ([anibase: Gringham](https://anibase.net/en/character/mQdAe/Gringham)).
+        Neuronist Painkill's chamber instead, the Room of Truth in the Frozen Prison on the Fifth Floor, where she
+        and her four Torturers question him, singing as they work and healing him so that it goes on
+        ([anibase: Gringham](https://anibase.net/en/character/mQdAe/Gringham),
+        [Overlord Wiki: Heavy Masher](https://overlordmaruyama.fandom.com/wiki/Heavy_Masher),
+        [Workers Invasion](https://overlordmaruyama.fandom.com/wiki/Workers_Invasion),
+        [Overlord Manga Chapter 63](https://overlordmaruyama.fandom.com/wiki/Overlord_Manga_Chapter_63),
+        [Baidu Baike: Neuronist Painkill](https://baike.baidu.com/en/item/Neuronist%20Painkill/3442696)).
+      - Neuronist Painkill is the Area Guardian of the Frozen Prison and the Tomb's interrogator: a huge grey
+        bloated corpse-like body with tentacles and very long fingers with sharp nails, of a sexless race, who calls
+        herself an "onee-san", a big sister
+        ([MyAnimeList: Neuronist Painkill](https://myanimelist.net/character/132519/Neuronist_Painkill),
+        [Wikipedia: characters](https://Www.Wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters)).
+      - **This game's, of the fifth man:** his name (Dolf), that you can hang back with him or be taken to watch,
+        the room's furniture and where it stands in the house, every line, the Torturers' look (the sources found
+        give none), her and their levels and fighting, and that he can win and go home.
       - Kyouhukou is the Black Capsule's Area Guardian on the Second Floor: a cockroach about 30 cm tall that stands
         on two legs, with a small gold crown, a red cape edged with gold thread and a little sceptre with a white
         stone. The Black Capsule is a room packed with his kin
@@ -354,8 +381,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       total level 11 (Weapon Smith 4, Armor Smith 3, Item Smith 3, Rune Smith 1)
       ([Grand Library of Nazarick](https://grand-library-of-nazarick.fandom.com/wiki/Gondo_Firebeard),
       [anibase](https://anibase.net/fr/character/1DZgk/Gondo-Firebeard)). In the story it is Ainz Ooal Gown who backs
-      him and takes him to the Sorcerer Kingdom; that visit is not in this game.
-    - **This game's:** his joining you, the research and its price and length, what a rune does and costs, and his
+      him and takes him to the Sorcerer Kingdom; that is in this game too (see *The Sorcerer King at Feo Jera*). Unless
+      he is in your guild by then, or you talked him into staying, on day 179 he goes, and from then on he lodges at
+      E-Rantel's fine inn and works at its smithy, the Sorcerer Kingdom's runesmith: he will talk runes with you, but
+      no longer joins a guild.
+    - **This game's:** where he lives and works in E-Rantel (the sources found do not say where the runesmiths
+      went), his joining you, the research and its price and length, what a rune does and costs, and his
       classes (no smith classes here: Fighter 6 and Warrior 5, with a smithing skill of 40).
 - **The Guardians as they look in canon** (render/guardians.js), each a model of its own, not a recoloured person:
   - **Demiurge:** a red pinstriped three-piece suit with peach lapels, white shirt and red tie, a pocket square,
@@ -1591,6 +1622,30 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (the story has him in later volumes). **This game's own:** where each village stands, its layout and what marks
     it out, the villagers and their names and sayings, the chiefs' levels, and Zenberu being raised right after the
     battle.
+- **Zaryusu's single combat with Zenberu** (sim/director.js zaryusu_duel, game/lakeduel.js; tests/lakeduel.test.mjs).
+  On day 31 at 15:00, two days before the first army comes, Zaryusu Shasha walks out along the Dragon Tusk's
+  causeway, with Crusch Lulu if she is free, to ask the tribe into the alliance against the dead. You are asked
+  about it if it concerns you (you are of the lake, you stand well with the lizardmen, you have met Zaryusu, or one of
+  the tribes is with you) or if you are within 60 blocks of the Dragon Tusk. On its deck Zenberu stands in a ring of
+  five of his warriors and tells Zaryusu the Dragon Tusk follow nobody they have not fought. Then:
+  - **Watch the fight.** It is fought out on the battle screen where the two of them stand, Zaryusu with Frost
+    Pain's cold on every blow (+6 cold, and a chance to slow), Icy Burst and Regenerate, against Zenberu's fists.
+    Zaryusu is the weaker of the two (level 14 against 18) and wins about three times in five.
+  - **Keep back on the causeway.** It goes as the story has it, and you see it acted out on the deck: Zenberu goes
+    down on one knee, yields, and gets up laughing.
+
+  If Zaryusu wins, the Dragon Tusk join the alliance. If he loses, Zenberu hauls him up, the two of them walk back
+  out along the causeway, and the Dragon Tusk keep to their own marsh: two days later they fight the first army
+  alone, and the chronicle says so. If Zaryusu is dead or out with you, nobody comes to ask them, and they stay apart.
+  - **Canon** (the novels' volume 4; *Overlord II* episodes 4 and 5): Zaryusu goes to the Dragon Tusk with Crusch to
+    bring them into the alliance; Zenberu will have it only if Zaryusu beats him one on one; Zaryusu, the weaker,
+    wins with Frost Pain's cold, Zenberu yields and becomes his friend, and the Dragon Tusk join
+    ([anibase: Zenberu](https://anibase.net/en/character/ly08b/Zenberu-Gugu),
+    [anibase: Zaryusu](https://anibase.net/en/character/4kL9X/Zaryusu-Shasha),
+    [Overlord Wiki: Overlord II Episode 04](https://overlordmaruyama.fandom.com/wiki/Overlord_II_Episode_04),
+    [Episode 05](https://overlordmaruyama.fandom.com/wiki/Overlord_II_Episode_05)).
+  - **This game's:** the day and hour, the five warriors, every line, Zaryusu's numbers, that you can watch it as a
+    real fight either of them can win, and what comes of his losing it.
 - **Every lake hut can be walked into.** Green Claw's walkways ran straight at each hut's middle and missed its door,
   which opened over open water, too high to climb out onto. Each walkway now leads to the door. The banner the
   Sorcerer King's people put up after the lizardmen submit, and each village's other features, stand clear of the
@@ -1871,6 +1926,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       your party gains 8% of the way to their next level);
     - six tall crystals of ice in a ring round the dome;
     - the Frozen Prison: a house of two storeys, its boards and windows sheathed in ice and its door frozen shut.
+      Its ground floor is the Room of Truth, Neuronist Painkill's, with its long table, her chair, racks and lamps;
+      you are only ever brought into it, on the night of the workers' raid (see *The other teams, below*).
   - **The Seventh Floor:**
     - a cavern of black rock lit by rivers of lava, walled along their banks, with a bridge where the road crosses;
     - a landing with braziers where you come in;
@@ -2218,6 +2275,40 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   rift and the garrison lie under the open sky, the bridge fortress and the garrison are one, and the gates are
   wood. Everything else you see is this game's too: the cavern, its streets and buildings, the inn's name, every
   name (made the way the books name dwarves, like Gondo Firebeard), every post and every price.
+- **The Sorcerer King at Feo Jera** (sim/director.js dwarf_visit and feo_berkana, game/feojera.js;
+  tests/feojera.test.mjs). On day 176, if you are in Feo Jera, the garrison bell rings at 10:00: the quagoa, six
+  and their clan lord, have come over the bridge into the garrison's yard, and the captain and three soldiers fall
+  back to the gate tunnel. Behind them a robed figure in a crown walks over the bridge with two girls, the dark elf
+  Aura and the vampire Shalltear, raises a hand, and two Death Knights stand up in the wall's gateway. Then:
+  - **Stand in the line with the garrison**: a real fight in the yard, you, the captain and his three soldiers and
+    the two Death Knights against the seven quagoa, everyone starting where they stand. It can kill you.
+  - **Watch from the mouth of the gate tunnel**: the same fight on the battle screen, without you.
+  - **Keep back in the gate tunnel**: the Death Knights go through the quagoa in front of you.
+
+  Then the Sorcerer King walks into the yard, names himself, tells the captain the fortress is his again and asks to
+  be taken to whoever governs; they all go into the gate tunnel. If you have met Gondo Firebeard and he is not of your
+  guild, he comes out of the tunnel a little later, furious: the Council has handed every runesmith to the Sorcerer
+  King, and he has been asked to guide him to Feo Berkana. He asks you what you would do: **go with him** (as the
+  story has it), **come to your guild instead** (if you lead one), or **stay** (he listens only if he likes you well
+  enough: 25 or more). On day 179 the chronicle has Feo Berkana taken back, the quagoa's lord and the frost dragons
+  sworn to the Sorcerer King, and the runesmiths gone to his kingdom, Gondo with them unless he stayed or is yours.
+  - **Canon** (the novels' volume 11, *The Dwarven Crafter*; the anime's fourth season): Ainz goes to the Dwarf
+    Kingdom with Aura and Shalltear for its runecraft; the quagoa have breached the fortress over the Great Rift, and
+    his Death Knights slaughter them and take it back; he offers the Regency Council help against the quagoa and to
+    take back Feo Berkana in return for the runesmiths, and the Council agrees; Gondo, who guides him, gathers the
+    runesmiths and feels the Council traded them away too easily; Feo Berkana is taken back, the quagoa swear
+    allegiance and the frost dragons become vassals
+    ([Goodreads: volume 11](https://www.goodreads.com/book/show/44308711),
+    [TheTVDB](https://thetvdb.com/series/overlord/episodes/9243554),
+    [Overlord Wiki: Feo Jera's Garrison](https://overlordmaruyama.fandom.com/wiki/Feo_Jera%27s_Garrison),
+    [Recapture of Feo Berkana](https://overlordmaruyama.fandom.com/wiki/Recapture_of_Feo_Berkana),
+    [Sorcerer Kingdom](https://overlordmaruyama.fandom.com/wiki/Sorcerer_Kingdom),
+    [Grand Library of Nazarick: Gondo Firebeard](https://grand-library-of-nazarick.fandom.com/wiki/Gondo_Firebeard),
+    [The Cinemaholic: season 4 episode 6](https://thecinemaholic.com/overlord-season-4-episode-6-recap-and-ending-explained)).
+  - **This game's:** the days and hours, how many quagoa there are and where everyone stands, every line, that
+    you can stand in the line or watch, that the Council's bargain is made out of sight, that Gondo asks you and
+    can be talked out of it, and where he lives afterwards. Feo Berkana's recapture is told in the chronicle, not
+    played.
 
 **Audiences at court**
 - **The King and the Emperor receive you in their throne rooms, and you walk in.** Ask at the list: the Royal
@@ -2613,18 +2704,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **The workers' raid is entered only on the night itself, and only by the doors.** Heavy Masher's fifth man,
-  who goes to Neuronist Painkill in the story, is only spoken of. Zaryusu's own single combat with Zenberu, and
-  the Sorcerer King's visit to Feo Jera that takes Gondo away in the story, are not in the game.
+- **The workers' raid is entered only on the night itself, and only by the doors.**
+- **Feo Berkana's recapture is told, not played.** After the Sorcerer King's visit to Feo Jera, the march on the old
+  capital, its quagoa and its frost dragons are a line in the chronicle.
 - **Guards out of sight.** A wagon's or the coach's guards fight robbers blow by blow only while you are near
   enough to see; with nobody near, the dice still settle it. On foot you can still let the days on the long road
   pass instead of walking it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
   Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
   Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon
-  people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. In Feo Jera the only one of the Dwarf Kingdom's canon
-  people you meet is Gondo Firebeard (none of the Regency Council's members), the Regency Council never sits, Feo Berkana and Feo Raizo
-  are only rumours, and the quagoa come only as the warden's fight at the barricade, never as a siege. Ambushes on the road are fought at the edge of the map where the road leaves it. The
+  people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. In Feo Jera the Dwarf Kingdom's canon
+  people you meet are Gondo Firebeard and, on the day of his visit, the Sorcerer King with Aura and Shalltear (none of
+  the Regency Council's members); the Regency Council never sits, and its bargain is made out of sight; Feo Raizo is
+  only a rumour; and the quagoa come only as the warden's fight at the barricade and the one breach into the
+  garrison's yard, never as a siege. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
   the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the
   burning block are played: the nobles' raid on the Eight Fingers' other houses that night and Evileye's own fight

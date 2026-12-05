@@ -11,6 +11,7 @@ const at = (d, h = 0) => d * DAY + h * HOUR;
 export function teamsOut(G) {
   const out = [];
   if (G.flag('heavymasher.saved')) out.push('Gringham and three of Heavy Masher');
+  if (G.flag('heavymasher.fifth_saved')) out.push('Dolf of Heavy Masher');
   if (G.flag('tenmu.saved')) out.push('Erya Uzruth of Tenmu');
   return out;
 }
@@ -332,10 +333,46 @@ export const TIMELINE = [
     G.rumor('momon_adamantite', 'Momon slew a vampire that killed Igvarge of Kralgra. E-Rantel finally has an adamantite team: "Darkness".', 'erantel');
     G.chronicle('Momon reports the vampire destroyed and is promoted to adamantite, the highest rank.', 'erantel');
   } },
-  { id: 'lizard_first', label: 'The first army at the lake', t: at(33, 7), where: P('greenclaw', 80), scene: 'lizard_defense', altScene: { no_zaryusu: 'lizard_defense', with_you: 'lizard_defense' },
-    who: ['zaryusu'], wait: 72, hinge: 'Zaryusu Shasha alive, and at the lake to unite the five tribes',
-    needs: (G) => (!alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : null),
+  // Zaryusu Shasha at the Dragon Tusk (volume 4): Zenberu Gugu will bring his tribe into the alliance only if Zaryusu
+  // beats him one on one, and he does, with Frost Pain's cold. Watched (game/lakeduel.js), it is a real fight that
+  // either can win; lost, the Dragon Tusk keep to their own marsh (this game's). The day and hour are this game's.
+  { id: 'zaryusu_duel', label: 'Zaryusu and Zenberu at the Dragon Tusk', t: at(31, 15), where: P('dragontusk', 60), scene: 'zaryusu_duel',
+    who: ['zaryusu'], wait: 36, hinge: 'Zaryusu Shasha alive and free to go to the Dragon Tusk, Zenberu Gugu their chief, and Zaryusu winning',
+    needs: (G) => (!alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : !alive(G, 'zenberu') || withYou(G, 'zenberu') || G.S.npcs.zenberu?.guildNPC ? 'no_zenberu'
+      : G.flag('zaryusu.duel_lost') ? 'lost' : null),
     alt(G, present, why) {
+      if (why === 'no_zenberu') {
+        G.setFlag('dragontusk.allied', 1);
+        G.chronicle('Zaryusu Shasha comes to the Dragon Tusk to ask them into the alliance against the dead. Their chief Zenberu Gugu is gone from the lake, and there is nobody to fight him for it: the Dragon Tusk hear him out and join.', 'dragontusk', { seen: present });
+        return 'Zenberu Gugu was gone from the lake: nobody fought Zaryusu at the Dragon Tusk, and they joined the alliance on his word.';
+      }
+      G.setFlag('dragontusk.apart', 1);
+      if (why === 'lost') {
+        sore(G, 'zenberu');
+        G.chronicle('At the Dragon Tusk, Zaryusu Shasha takes Zenberu Gugu\'s challenge to single combat and loses. The Dragon Tusk keep to their own marsh.', 'dragontusk', { seen: present });
+        G.rumor('zaryusu_duel', 'the chief of the Dragon Tusk beat the Green Claw\'s traveller with the cold sword, fist against blade. The Dragon Tusk will fight nobody\'s war but their own.', 'greenclaw', { slow: 1.5 });
+        return 'Zaryusu Shasha lost his single combat with Zenberu Gugu: the Dragon Tusk stayed out of the alliance.';
+      }
+      G.chronicle(`Nobody comes to the Dragon Tusk to ask them into an alliance: ${why === 'no_zaryusu' ? 'Zaryusu Shasha is dead' : 'Zaryusu Shasha is away'}. They keep to their own marsh.`, 'dragontusk', { seen: present });
+      return `${why === 'no_zaryusu' ? 'Zaryusu Shasha was dead' : 'Zaryusu Shasha was away with you'}: nobody went to the Dragon Tusk, and Zenberu Gugu never fought him.`;
+    },
+    run(G, present) {
+      G.setFlag('dragontusk.allied', 1);
+      sore(G, 'zenberu');
+      G.chronicle('At the Dragon Tusk, Zenberu Gugu will join the alliance only if Zaryusu Shasha beats him one on one. Zaryusu, the weaker of the two, wins with Frost Pain\'s cold; Zenberu yields with a laugh, and the Dragon Tusk join the alliance.', 'dragontusk', { seen: present });
+      G.rumor('zaryusu_duel', 'the Green Claw\'s traveller beat the chief of the Dragon Tusk in single combat. Froze him, they say, with that sword of his. Now the Dragon Tusk fight beside the Green Claw.', 'greenclaw', { slow: 1.5 });
+    } },
+  { id: 'lizard_first', label: 'The first army at the lake', t: at(33, 7), where: P('greenclaw', 80), scene: 'lizard_defense', altScene: { no_zaryusu: 'lizard_defense', with_you: 'lizard_defense', no_dragontusk: 'lizard_defense' },
+    who: ['zaryusu'], wait: 72, hinge: 'Zaryusu Shasha alive, and at the lake to unite the five tribes',
+    needs: (G) => (!alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : G.flag('dragontusk.apart') ? 'no_dragontusk' : null),
+    alt(G, present, why) {
+      // Zaryusu lost to Zenberu (zaryusu_duel): four tribes stand together, and the Dragon Tusk alone
+      if (why === 'no_dragontusk') {
+        G.setFlag('lizardmen.dragontusk_alone', 1);
+        G.chronicle('An undead army led by an elder lich marches on the lizardmen. Zaryusu Shasha unites four of the tribes against it; the Dragon Tusk, who would not join, hold their own marsh alone. The dead are broken, but the Dragon Tusk lose many of their warriors.', 'greenclaw', { seen: present });
+        G.rumor('lizard_war1', 'the lizardmen in the great lake fought off an army of undead. The Dragon Tusk fought apart from the rest, and paid for it.', 'greenclaw', { slow: 1.5 });
+        return 'Zaryusu Shasha had lost to Zenberu Gugu: the Dragon Tusk fought the first army alone, and lost many more.';
+      }
       G.setFlag('lizardmen.divided', 1);
       G.chronicle(`An undead army led by an elder lich marches on the lizardmen. ${why === 'no_zaryusu' ? 'Zaryusu Shasha is dead' : 'Zaryusu Shasha is away'}, and nobody unites the five tribes: each holds its own marsh. They break the army, but at a far heavier cost.`, 'greenclaw', { seen: present });
       G.rumor('lizard_war1', 'the lizardmen in the great lake fought off an army of undead, tribe by tribe. Many died.', 'greenclaw', { slow: 1.5 });
@@ -516,6 +553,32 @@ export const TIMELINE = [
     G.rumor('sorcerer', 'E-Rantel belongs to the Sorcerer King now. Undead walk the streets, but nobody has been hurt who kept the law.', 'erantel');
     G.careerEvent?.('cession');
   } },
+  // The Sorcerer King comes to the Dwarf Kingdom for its runesmiths (volume 11), with Aura and Shalltear. The story's:
+  // the quagoa break into the fortress that guards the suspension bridge over the Great Rift; his Death Knights break
+  // them and take it back; he offers the Regency Council his help against the quagoa, and to take back their lost
+  // capital Feo Berkana, in exchange for their runesmiths, and the Council agrees. That the quagoa come over the bridge
+  // into the garrison's yard (world/dwarfcity.js), the day and the hour, and that you can stand in the line or watch,
+  // are this game's (sim/live_events.js, game/scenes.js s_dwarf_visit).
+  { id: 'dwarf_visit', label: 'The Sorcerer King at Feo Jera', t: at(176, 10), abroad: 'dwarves', where: { x: 88, z: 80, r: 50 }, scene: 'dwarf_visit',
+    hinge: 'the Sorcerer King at Feo Jera for its runesmiths (it happens either way)',
+    run(G, present) {
+      G.setFlag('dwarves.sorcerer', 1);
+      G.chronicle('The Sorcerer King Ainz Ooal Gown comes to Feo Jera with the dark elf Aura and the vampire Shalltear. The quagoa have broken into the fortress over the Great Rift; his Death Knights break them and take it back. He offers the Regency Council his help against the quagoa, and to take back their lost capital Feo Berkana, for their runesmiths. The Council agrees.', 'dwarves', { seen: present });
+      G.rumor('dwarf_visit', 'the Sorcerer King went up into the mountains to the dwarves, and came back with a bargain: their runesmiths, for their old capital.', 'erantel', { offmap: true, delay: 3 });
+    } },
+  // Feo Berkana taken back (volume 11): the quagoa's lord and the frost dragons in the old palace become the Sorcerer
+  // Kingdom's vassals, and the runesmiths go to it, Gondo Firebeard, the expedition's guide, among them. Where he lives
+  // and works in E-Rantel afterwards (the silver-plate inn, the smithy) is this game's. Talked out of going, or of your
+  // guild, he does not go, and another dwarf guides the expedition (this game's).
+  { id: 'feo_berkana', label: 'Gondo goes to the Sorcerer Kingdom', t: at(179, 18), after: ['dwarf_visit'], hinge: 'Gondo Firebeard alive, of Feo Jera, and not talked out of going',
+    needs: (G) => (G.S.npcs.gondo && !alive(G, 'gondo') ? 'no_gondo' : G.S.npcs.gondo?.guildNPC ? 'gondo_yours' : G.flag('gondo.stays') ? 'stayed' : null),
+    alt(G, present, why) {
+      berkana(G, false);
+      return why === 'gondo_yours' ? 'Gondo Firebeard was of your guild: another dwarf guided the Sorcerer King to Feo Berkana, and the runesmiths went without him.'
+        : why === 'stayed' ? 'You talked Gondo Firebeard out of going: he stayed in Feo Jera, and the runesmiths went to the Sorcerer Kingdom without him.'
+        : 'Gondo Firebeard was dead: another dwarf guided the Sorcerer King to Feo Berkana.';
+    },
+    run(G) { berkana(G, true); gondoToErantel(G); } },
   { id: 'guild_reform', t: at(180, 8), run(G) {
     G.rumor('guild_reform', 'the Sorcerer King wants adventurers to be true explorers, not monster exterminators. The guild is changing.', 'erantel');
     G.chronicle('Guildmaster Ainzach agrees to the Sorcerer King\'s plan to turn the Adventurers\' Guild into a body of explorers.', 'erantel');
@@ -544,6 +607,25 @@ function takeNfirea(G) {
   G.setFlag('nfirea.taken', 1);
   G.npcSet('nfirea', { away: true, taken: true });
 }
+// Feo Berkana taken back, and the runesmiths gone to the Sorcerer Kingdom (with Gondo, or without him)
+function berkana(G, gondo) {
+  G.setFlag('dwarves.berkana', 1);
+  G.chronicle(`Guided by ${gondo ? 'Gondo Firebeard' : 'a dwarf of Feo Jera'}, the Sorcerer King takes back Feo Berkana, the dwarves' lost capital. The quagoa's lord and the frost dragons who held its palace kneel to him and become vassals of the Sorcerer Kingdom. The runesmiths of Feo Jera go to the Sorcerer Kingdom${gondo ? ', Gondo among them' : ''}.`, 'dwarves', {});
+  G.rumor('feo_berkana', `dwarves in E-Rantel! Runesmiths, from under the mountains. The Sorcerer King pays them to cut runes${gondo ? ', and one with a red beard argues with Gerd at the smithy all day' : ''}.`, 'erantel', { delay: 1 });
+}
+// Gondo Firebeard moves to E-Rantel: he lodges at the silver-plate inn and works in the smithy (this game's). If you
+// never went to Feo Jera his record is made here (as sim/cityfolk.js makes it there), so he is not drawn there later.
+function gondoToErantel(G) {
+  const S = G.S;
+  const n = S.npcs.gondo || (S.npcs.gondo = { id: 'gondo', name: 'Gondo Firebeard', sex: 'm', race: 'dwarf', role: 'villager', preset: 'gondo', lvl: 11, canon: true, alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: 400, karma: 20, traits: [], look: { seed: 'gondo' } });
+  Object.assign(n, { place: 'erantel', home: 'er_inn_silver', bed: undefined, work: 'er_smithy:spot', workAt: null, sched: 'villager', away: false, title: 'Runesmith of the Sorcerer Kingdom',
+    bio: 'A dwarf of Feo Jera, son of a master runesmith, who called himself a "rune developer" when nobody under the mountain believed in runes. The Sorcerer King did, and paid for it. He works at the smithy in E-Rantel now.' });
+  delete n.city;
+  G.setFlag('gondo.sorcerer', 1);
+  G.entities?.respawnNPC?.('gondo');
+}
+// someone the worse for a fight, for a day (Zenberu will not take another challenge while sore: game.js zenberuDuel)
+function sore(G, id) { const n = G.S.npcs[id]; if (n) n.hurtUntil = Math.max(n.hurtUntil || 0, G.S.t + DAY); }
 function lizardsSubmit(G, present, zaryusu) {
   G.setFlag('lizardmen.subjugated', 1);
   const shasryu = alive(G, 'shasryu') && !withYou(G, 'shasryu');

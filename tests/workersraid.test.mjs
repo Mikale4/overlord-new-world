@@ -18,6 +18,8 @@ const { TIMELINE, EVENT_BY_ID, outcome, dueSoon, divergences } = await import('.
 const { LIVE, INVOLVES } = await import('../js/sim/live_events.js');
 const NZ = await import('../js/rpg/nazarick.js');
 const RAID = await import('../js/game/raid.js');
+const { HOUSE5, TOMB } = await import('../js/world/tomb.js');
+const { B } = await import('../js/data/blocks.js');
 const { DAY, HOUR } = await import('../js/sim/time.js');
 
 const at = (d, h = 0) => d * DAY + h * HOUR;
@@ -467,11 +469,14 @@ test('with Heavy Masher into the Black Capsule: win beside Gringham and they wak
   inTomb(g);
   assert.ok(g.tomb.find('raid_gringham') && g.tomb.find('raid_erya'), 'the other teams at the foot of the stair');
   pick(g, /Heavy Masher/);
+  assert.equal(g.shown.title, 'The left-hand passage');
+  pick(g, /Keep up with Gringham/);
   assert.equal(g.tomb.stage, 'raid_capsule');
   assert.equal(g.shown.title, 'The Black Capsule');
   const P = g.player.body.pos;
   assert.ok(P.x > 102 && P.x < 121 && P.z > 230 && P.z < 246, 'in the Black Capsule (world/deep.js)');
   assert.ok(HMK.every((k) => g.tomb.find('raid_' + k)) && !g.tomb.find('raid_hm5'), 'four of them: the fifth went somewhere else');
+  assert.match(g.shown.text, /Dolf, who was at the back, is not here/);
   assert.ok(g.tomb.find('raid_kyou'));
   g.tomb.use(g.tomb.find('raid_kyou'));
   assert.match(g.shown.text, /A guest/);
@@ -499,6 +504,7 @@ test('with Heavy Masher into the Black Capsule: win beside Gringham and they wak
   const h = makeGame();
   inTomb(h);
   pick(h, /Heavy Masher/);
+  pick(h, /Keep up with Gringham/);
   pick(h, /Fight beside Gringham/);
   endFight(h, 'defeat');
   assert.ok(!h.S.flags['heavymasher.saved']);
@@ -512,6 +518,7 @@ test('with Heavy Masher into the Black Capsule: win beside Gringham and they wak
   const k = makeGame();
   inTomb(k);
   pick(k, /Heavy Masher/);
+  pick(k, /Keep up with Gringham/);
   pick(k, /back to the wall/);
   assert.equal(k.watched.units.a.length, 4);
   assert.equal(k.watched.units.b.length, 7);
@@ -520,6 +527,156 @@ test('with Heavy Masher into the Black Capsule: win beside Gringham and they wak
   assert.match(k.shown.text, /Not that one, Kyouhukou/);
   pick(k, /Continue/);
   assert.ok(!k.tomb && !k.S.flags['heavymasher.saved']);
+});
+
+// Dolf, the fifth man of Heavy Masher: the story sends him to Neuronist Painkill; hang back with him and you go too
+const inRoom = (g) => { const P = g.player.body.pos; return P.x > HOUSE5.x0 && P.x < HOUSE5.x1 && P.z > HOUSE5.z0 && P.z < HOUSE5.z1; };
+const TORT = ['t0', 't1', 't2', 't3'];
+test('hang back with Dolf: the trap sets the two of you down in the Room of Truth, before Neuronist Painkill and her four Torturers', () => {
+  const g = makeGame(), S = g.S;
+  inTomb(g);
+  pick(g, /Heavy Masher/);
+  assert.match(g.shown.text, /Dolf, has stopped to work the point of his knife/);
+  pick(g, /Hang back with Dolf/);
+  assert.equal(g.tomb.stage, 'raid_truth');
+  assert.equal(g.shown.title, 'The Room of Truth');
+  assert.match(g.shown.text, /I am Neuronist Painkill/);
+  assert.match(g.shown.text, /Four figures in hoods/);
+  assert.ok(inRoom(g), 'inside the Frozen Prison on the Fifth Floor (world/tomb.js HOUSE5)');
+  assert.match(g.placeName(), /Room of Truth, in the Frozen Prison \(Fifth Floor\)/);
+  assert.equal(g.world.getBlock(23, TOMB.base + 1, 44), B.TABLE, 'the long table');
+  assert.equal(g.world.getBlock(26, TOMB.base + 1, 44), B.CHAIR, 'her chair');
+  assert.ok(g.tomb.find('raid_hm5') && g.tomb.find('raid_neuronist') && TORT.every((k) => g.tomb.find('raid_' + k)));
+  assert.ok(!g.tomb.find('raid_gringham'), 'the other four are in the Black Capsule');
+  assert.equal(g.tomb.find('raid_neuronist').state, 'sit');
+  assert.ok(g.tomb.torch, 'her lamps light the room');
+  assert.ok(NZ.naz(S).folkMet.includes('neuronist'), 'you have met her (data/nazarick_folk.js)');
+  g.tomb.use(g.tomb.find('raid_neuronist'));
+  assert.match(g.shown.text, /Room of Truth/);
+  pick(g, /Continue/);
+  g.tomb.use(g.tomb.find('raid_t2'));
+  assert.match(g.shown.text, /choirboy/);
+  pick(g, /Continue/);
+  g.tomb.raid.truthIn();
+  pick(g, /Fight beside Dolf/);
+  assert.deepEqual(g.fought.enemies.map((u) => u.mid), ['neuronist', 'torturer', 'torturer', 'torturer', 'torturer']);
+  assert.deepEqual(g.fought.allies.map((u) => u.mid), ['worker']);
+  assert.equal(g.fought.allies[0].name, 'Dolf of Heavy Masher');
+  assert.ok([...g.fought.enemies, ...g.fought.allies].every((u) => u.ent), 'they fight where they stand');
+  assert.ok(g.fought.meta.nazarick && g.fought.meta.lethal === false);
+  assert.equal(g.fought.center, RAID.TRUTH);
+  assert.equal(g.fought.cut, RAID.TRUTH_CUT, 'seen from above, the house over head height cut away');
+  endFight(g, 'victory');
+  assert.ok(S.flags['heavymasher.fifth_saved'] && !S.flags['heavymasher.saved']);
+  assert.match(g.shown.text, /how very rude/);
+  assert.match(g.shown.text, /beat one of my guardians in her own room/);
+  pick(g, /Continue/);
+  assert.ok(!g.tomb);
+  assert.equal(outcome(S, 'workers_raid'), 'story');
+  assert.match(g.shown.text, /Dolf digging at the gilt/);
+  assert.match(g.shown.text, /holding their heads: Dolf of Heavy Masher, the youngest of them/);
+  assert.ok(S.chronicle.some((c) => /only Dolf of Heavy Masher comes out, and he does not remember how/.test(c.text)), 'the chronicle says who came out');
+  assert.ok(S.journal.some((j) => /Dolf of Heavy Masher woke beside you/.test(j.text || j)));
+
+  // beaten down: they strap him to the table, and the master takes the night from you
+  const h = makeGame();
+  inTomb(h);
+  pick(h, /Heavy Masher/);
+  pick(h, /Hang back with Dolf/);
+  pick(h, /Fight beside Dolf/);
+  endFight(h, 'defeat');
+  assert.ok(!h.S.flags['heavymasher.fifth_saved']);
+  assert.match(h.shown.text, /begin to sing, softly, in harmony/);
+  assert.match(h.shown.text, /Not this one, Neuronist/);
+  const d = h.tomb.find('raid_hm5');
+  assert.equal(d.pose, 'dead');
+  assert.ok(Math.abs(d.body.pos.x - 24) < 0.6 && Math.abs(d.body.pos.z - 44.5) < 0.6 && d.body.pos.y > TOMB.base + 1.5, 'laid on the long table');
+  pick(h, /Continue/);
+  assert.ok(!h.tomb);
+  assert.ok(h.S.chronicle.some((c) => /None of them come out/.test(c.text)));
+});
+
+test('watch Dolf from the wall: only the Torturers fight him, and she stays in her chair where you can see her', () => {
+  const g = makeGame(), S = g.S;
+  inTomb(g);
+  pick(g, /Heavy Masher/);
+  pick(g, /Hang back with Dolf/);
+  pick(g, /back to the wall/);
+  const o = g.watched;
+  assert.deepEqual(o.units.a.map((u) => u.name), ['Dolf of Heavy Masher']);
+  assert.deepEqual(o.units.b.map((u) => u.mid), ['torturer', 'torturer', 'torturer', 'torturer']);
+  assert.ok([...o.units.a, ...o.units.b].every((u) => u.ent), 'they start where they stand');
+  assert.equal(o.mid, RAID.TRUTH);
+  assert.equal(o.cut, RAID.TRUTH_CUT);
+  assert.match(o.from, /wall/);
+  assert.ok(g.tomb.find('raid_neuronist').scenery, 'she is not hidden with the floor while they fight');
+  endWatch(g, 'b');
+  assert.ok(!g.tomb.find('raid_neuronist').scenery);
+  assert.match(g.shown.text, /screams for Gringham/);
+  assert.match(g.shown.text, /Let's begin with your name/);
+  assert.match(g.shown.text, /That one touched nothing/);
+  assert.equal(g.tomb.find('raid_hm5').pose, 'dead');
+  pick(g, /Continue/);
+  assert.ok(!g.tomb && !S.flags['heavymasher.fifth_saved']);
+  assert.match(g.shown.text, /Dolf digging at the gilt/);
+
+  // and if, against all sense, he beats them: he goes home too
+  const k = makeGame();
+  inTomb(k);
+  pick(k, /Heavy Masher/);
+  pick(k, /Hang back with Dolf/);
+  pick(k, /back to the wall/);
+  endWatch(k, 'a');
+  assert.ok(k.S.flags['heavymasher.fifth_saved']);
+  assert.match(k.shown.text, /He beat your own in your own room/);
+  pick(k, /Continue/);
+  assert.match(k.shown.text, /Dolf of Heavy Masher, the youngest of them/);
+});
+
+test('alone against her four Torturers, Dolf almost never wins', async () => {
+  const { Battle, unitFromMonster } = await import('../js/rpg/combat.js');
+  let won = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const W = 11, H = 9, grid = { w: W, h: H, ox: 0, oz: 0, height: new Int16Array(W * H).fill(20), blocked: new Uint8Array(W * H), water: new Uint8Array(W * H), blockH: new Float32Array(W * H) };
+    const dolf = unitFromMonster('worker', 'ally', { uid: 'dolf', name: 'Dolf of Heavy Masher' });
+    dolf.controlled = false; dolf.hint = { x: 3, z: 4 };
+    const b = RAID.truthFoes('enemy', false);
+    b.forEach((u, i) => { u.hint = { x: 7, z: 2 + i }; });
+    assert.equal(b.length, 4);
+    const bt = new Battle({ grid, allies: [dolf], enemies: b, seed, inv: [], canFlee: false, title: 'x' });
+    for (let n = 0; n < 3000 && bt.state === 'active' && bt.turn < 200; n++) { const u = bt.next(); bt.events.length = 0; if (!u) break; if (!u.alive || bt.cur !== u) continue; bt.runAI(u); bt.events.length = 0; }
+    if (bt.state === 'victory') won++;
+  }
+  assert.ok(won <= 4, `Dolf won ${won} of 40`);
+});
+
+test('serving the Tomb: Lupusregina takes you by Gate into a corner of the Room of Truth to see where the fifth man went', () => {
+  const g = makeGame(), S = g.S;
+  const N = NZ.naz(S); N.stance = 'servant'; N.favor = 100; N.rank = 2;
+  toRaid(g);
+  fire(g, 'workers_raid');
+  pick(g, /guild's box/);
+  pick(g, /where the fifth man of Heavy Masher went/);
+  assert.equal(g.shown.title, 'The Room of Truth');
+  assert.match(g.shown.text, /one went to Neuronist/);
+  assert.ok(inRoom(g));
+  assert.match(g.placeName(), /Room of Truth/, 'in its corner, still inside its walls');
+  assert.ok(g.tomb.find('raid_lupus2') && g.tomb.find('raid_hm5') && g.tomb.find('raid_neuronist'));
+  pick(g, /Watch from the corner/);
+  assert.match(g.watched.from, /corner/);
+  assert.ok(g.tomb.find('raid_lupus2').scenery && g.tomb.find('raid_neuronist').scenery);
+  endWatch(g, 'b');
+  assert.equal(g.shown.title, 'The guild\'s box');
+  assert.match(g.shown.text, /She'll be days with him/);
+  const P = g.player.body.pos;
+  assert.ok(Math.abs(P.x - RAID.BOX.x) < 2 && Math.abs(P.z - RAID.BOX.z) < 2, 'back in the box');
+  assert.ok(!g.tomb.find('raid_neuronist') && !g.tomb.find('raid_hm5') && !g.tomb.find('raid_lupus2') && !g.tomb.torch, 'the room is cleared');
+  assert.ok(!g.shown.opts.some((o) => /fifth man/.test(o.label)), 'seen once');
+  pick(g, /Watch Foresight face the master/);
+  endWatch(g, 'b');
+  pick(g, /Step into the Gate/);
+  const J = S.journal.map((j) => j.text || j).join('\n');
+  assert.match(J, /watched Neuronist Painkill's Torturers take Dolf, the fifth man of Heavy Masher/);
 });
 
 test('with Erya Uzruth onto the sand: Hamsuke tests him; watch, and his elves laugh as he dies; then Foresight come down in front of you', () => {

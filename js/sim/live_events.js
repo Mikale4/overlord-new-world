@@ -7,6 +7,7 @@ import { PLACES } from '../world/geo.js';
 import { invCount } from '../rpg/character.js';
 import { RANKS } from './society.js';
 import * as DHUNT from '../game/dragonhunt.js';
+import * as FJ from '../game/feojera.js';
 
 const P = (id) => ({ x: PLACES[id].x, z: PLACES[id].z });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
@@ -47,11 +48,13 @@ export const INVOLVES = {
     G.flag('nfirea.taken') && met(G, 'nfirea') && 'Nfirea Bareare, whom you know, was taken toward the cemetery'),
   hideout_massacre: (G) => or(yours(G, ['brain']), G.flag('brain.beaten') && 'you have crossed swords with the Death Contract'),
   god_battle: (G) => rankAt(G, 'mithril') && 'the guild has called on its mithril and adamantite teams',
+  zaryusu_duel: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend', met(G, 'zaryusu') && 'you know Zaryusu Shasha'),
   lizard_first: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   lizard_second: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   six_arms: (G) => or(yours(G, ['brain']), G.flag('raid.joined') && 'you went into the Eight Fingers\' brothel with Sebas and Climb'),
   massacre: (G) => or(G.S.service?.army && `you serve in the ${G.S.service.army === 'empire' ? 'Empire\'s' : 'Kingdom\'s'} army`, yours(G, ['brain'])),
   workers_leave: (G) => or(met(G, 'hekkeran') && 'you know Hekkeran of Foresight, who took the job', met(G, 'arche') && 'you know Arche of Foresight, who said this job would be her last'),
+  dwarf_visit: (G) => or(yours(G, ['gondo']), met(G, 'gondo') && 'you know Gondo Firebeard, of Feo Jera'),
   workers_raid: (G) => or(G.flag('workers.joined') && 'you rode out of Arwintar with the workers', servant(G) && 'the Tomb you serve is expecting guests tonight',
     met(G, 'hekkeran') && 'you know Foresight, who took the job'),
 };
@@ -94,6 +97,8 @@ export const TEASE = {
   hideout_massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus wants to go back to the Death Contract\'s cave in the eastern hills tonight, to settle things with his old company. He asks you to come.'
     : 'A girl in a ball gown was seen walking the east road at dusk, alone, toward the hills where the mercenaries keep their cave.',
   god_battle: () => 'Something is going on in the northern forest tonight. Hunters have come out of it white-faced, and the birds have left.',
+  zaryusu_duel: () => 'Zaryusu Shasha of the Green Claw is on his way to the Dragon Tusk, to ask their chief Zenberu Gugu to stand with the other tribes against the dead. The Dragon Tusk are said to answer such asks with their fists.',
+  dwarf_visit: () => 'The garrison bell is ringing over the Great Rift: the quagoa have come over the bridge in the night, more of them than anyone has seen. And on the trail behind them, the gatewarden swears, a robed figure in a crown is walking up the mountain with two girls and no escort at all.',
   lizard_first: () => 'An army of the dead is marching through the marshes on the lizardmen\'s villages by the great lake.',
   lizard_second: () => 'A second army has come to the great lake, and a giant in ice-blue armour walks at the head of it.',
   six_arms: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus comes back from the old butler\'s house white in the face. "The Eight Fingers took the girl he saved. Tuare. They left a letter: he is to come to a warehouse in the south, alone, tonight." He checks his katana. "He is not going alone. Neither am I."'
@@ -215,6 +220,74 @@ export const LIVE = {
     { m: 20, drop: ['sentry'] },
   ] }),
   god_battle: () => ({ at: { x: 600, z: 150 }, r: 220, view: 120, where: 'at the edge of the northern forest', beats: [{ m: 0, scene: true }] }),
+  // Zaryusu at the Dragon Tusk (sim/director.js zaryusu_duel, game/lakeduel.js): he comes in along the causeway from the
+  // north, with Crusch if she can, to the deck round the fire where Zenberu waits with his warriors; the challenge; the
+  // fight (the scene: watch it as a real one, or keep back and see it go as the story has it). Who stands where, and
+  // every line, are this game's.
+  zaryusu_duel: (G) => {
+    const crusch = free(G, 'crusch'), watched = () => !!G.flag('zaryusu.duel_watched'), won = () => !G.flag('zaryusu.duel_lost');
+    const DT = ['dt1', 'dt2', 'dt3', 'dt4', 'dt5'], dt = { name: 'A Dragon Tusk warrior', scale: 1.1 };
+    const told = (b) => ({ do: (g, L, quick) => { if (!watched()) L.beat(b, quick); } });
+    return { at: P('dragontusk'), r: 60, view: 6, stand: { x: P('dragontusk').x + 1, z: P('dragontusk').z - 6 }, where: 'at the Dragon Tusk, on the lake', beats: [
+      { m: -16, put: [['zenberu', '@zenberu', [2, 0], { face: [-2, 0] }], ...[[-3, -3], [3, -3], [-3, 3], [3, 3], [0, 3]].map(([x, z], i) => [DT[i], 'lizardman', [x, z], { ...dt, look: { weapon: ['axe', 'club', 'greatsword', 'axe', 'club'][i] }, face: [0, 0] }]),
+        ['zaryusu', '@zaryusu', [1, -16]], ...(crusch ? [['crusch', '@crusch', [1, -17]]] : [])],
+        go: [['zaryusu', [-2, -1]], ...(crusch ? [['crusch', [-1, -3]]] : [])] },
+      { m: -12, near: ['zaryusu', 'zenberu', 6, 8], say: ['Zaryusu Shasha', 'Zenberu Gugu, chief of the Dragon Tusk. I am Zaryusu Shasha of the Green Claw. The dead are coming for every tribe on the lake, yours too. I have come to ask you to stand with us.'] },
+      { m: -10, say: ['Zenberu Gugu', 'The traveller with the cold sword. I have heard of you.' ], act: [['zenberu', 'block']] },
+      { m: -9, say: ['Zenberu Gugu', 'The Dragon Tusk do not follow words. Fight me, here, one on one, until one of us yields. Win, and we are yours.'] },
+      { m: -7, say: [crusch && ['Crusch Lulu', 'Zaryusu. He is the strongest warrior on the lake.'], ['Zaryusu Shasha', 'I know. That is why it has to be me.']].filter(Boolean) },
+      { m: -5, go: [['zaryusu', [-2, 0]]], say: ['(The deck)', 'The Dragon Tusk close in round the deck, stamping on the planks.'] },
+      { m: 0, scene: true },
+      // kept back: it goes as the story has it, in front of you
+      { m: 1, ...told({ act: [['zaryusu', 'attack']], say: ['(The deck)', 'Frost Pain hisses. Where it touches Zenberu\'s scales they go white with frost.'] }) },
+      { m: 2, ...told({ act: [['zenberu', 'attack']], say: ['(The deck)', 'Zenberu\'s great fist comes down like a falling tree. Zaryusu is not there when it lands.'] }) },
+      { m: 3, ...told({ act: [['zaryusu', 'attack'], ['zenberu', 'block']] }) },
+      { m: 4, ...told({ act: [['zenberu', 'attack']], say: ['(The deck)', 'The blow catches Zaryusu on the shoulder and spins him round. He comes back with the blade low.'] }) },
+      { m: 5, ...told({ act: [['zaryusu', 'attack']], say: ['Zenberu Gugu', 'Hrrh. My arm... it will not close.'] }) },
+      { m: 6, do: (g, L, quick) => L.beat(!watched() ? { act: [['zenberu', 'sit']], say: ['Zenberu Gugu', 'Enough! I yield! Cold, that sword is cold. Fine, Zaryusu Shasha. The Dragon Tusk stand with you.'] }
+        : { act: [[won() ? 'zenberu' : 'zaryusu', 'sit']] }, quick) },
+      // either way, what comes after: a roar for the winner, and the two of them walk out again if he lost
+      { m: 8, do: (g, L, quick) => L.beat(won() ? { act: [['zenberu', 'idle']], say: ['A Dragon Tusk warrior', 'He yielded! The chief yielded to a Green Claw!'] }
+        : { act: [['zaryusu', 'idle']], go: [['zaryusu', [1, -18]], ...(crusch ? [['crusch', [1, -19]]] : [])] }, quick) },
+      { m: 16, drop: ['zaryusu', 'crusch', 'zenberu', ...DT] },
+    ] };
+  },
+  // The Sorcerer King at Feo Jera (sim/director.js dwarf_visit, game/feojera.js): the quagoa come over the bridge into
+  // the garrison's yard and the garrison falls back to the gate tunnel; the Sorcerer King comes up the trail with Aura
+  // and Shalltear and raises two Death Knights at the wall's gate behind them (the scene: stand in the line, watch, or
+  // keep back); the knights break the quagoa; he walks in and asks for the Council; and Gondo, if you know him, comes
+  // to ask you what you would do. Who stands where, and every line, are this game's.
+  dwarf_visit: (G) => {
+    const Y = FJ.YARD, fought = () => !!(G.flag('feojera.fought') || G.flag('feojera.watched')), at = (dx, dz) => ({ x: Y.x + dx, z: Y.z + dz });
+    const gondo = () => { const n = G.S.npcs.gondo; return !!(n?.alive && !n.guildNPC && !n.inParty && !n.away); };
+    const q = (k, i) => { const [m, look] = FJ.quagoaLook(k); return [k, m, at(-20 + (i % 3), -1 + (i % 3)), { name: k === 'qlord' ? 'A quagoa clan lord' : 'A quagoa', look, face: at(8, 0) }]; };
+    const yard = [[-2, -3], [-1, 3], [0, -1], [1, 2], [-3, 1], [2, -3], [0, 1]], cap = G.S.npcs.feo_guard_0 ? '@feo_guard_0' : 'dwarf_soldier';
+    const slay = (i) => ({ do: (g, L, quick) => { if (!fought()) L.beat({ act: [[i % 2 ? 'dk2' : 'dk1', 'attack'], ...FJ.QUAGOA.slice(i * 2, i * 2 + 2).map((k) => [k, 'dead'])] }, quick); } });
+    return { at: at(0, 0), r: 50, view: 14, stand: at(12, 1), where: 'at the garrison over the Great Rift', beats: [
+      { m: -20, put: [...FJ.QUAGOA.map(q), ['feo_guard_0', cap, at(2, 0), { name: 'Captain of the Garrison', face: at(-6, 0) }], ...['d1', 'd2', 'd3'].map((k, i) => [k, 'dwarf_soldier', at(1 + (i % 2), -2 + i * 2), { name: 'A soldier of the garrison', face: at(-6, 0) }])],
+        go: FJ.QUAGOA.map((k, i) => [k, at(...yard[i]), { run: true }]), say: ['Captain of the Garrison', 'They\'re over the bridge! Fall back! Fall back to the gate and hold the tunnel!'] },
+      { m: -16, go: [['feo_guard_0', at(6, 0)], ['d1', at(5, -2)], ['d2', at(6, 2)], ['d3', at(5, 1)]], act: [['q1', 'attack'], ['d1', 'block']] },
+      { m: -10, put: [['ainz', 'ainz', at(-46, 0), { name: 'Ainz Ooal Gown' }], ['aura', 'aura', at(-47, -1), { name: 'Aura Bella Fiora' }], ['shalltear', 'shalltear', at(-47, 1), { name: 'Shalltear Bloodfallen' }]],
+        go: [['ainz', at(-24, 0)], ['aura', at(-26, -1)], ['shalltear', at(-26, 1)]] }, // on the deck, not its railings (world/dwarfcity.js BRIDGE)
+      { m: -4, say: ['A soldier of the garrison', 'Captain! On the bridge, behind them! Someone is coming over the bridge!'] },
+      { m: -2, act: [['ainz', 'cast']], put: FJ.DK.map((k, i) => [k, 'death_knight', at(-7, i ? 2 : -2), { name: 'Death Knight', face: at(0, 0) }]), say: ['(The gate in the wall)', 'Two black knights taller than any man rise out of the ground in the gateway, as if climbing out of a grave.'] },
+      { m: 0, scene: true },
+      // kept back: the knights cut through them in front of you (fought or watched, they are down already)
+      { m: 1, do: (g, L, quick) => L.beat(fought() ? { act: FJ.QUAGOA.map((k) => [k, 'dead']), go: [['dk1', at(-1, -1)], ['dk2', at(0, 2)]] } : { go: [['dk1', at(-2, -2)], ['dk2', at(-1, 2)]], act: [['dk1', 'attack']] }, quick) },
+      { m: 2, ...slay(0) }, { m: 3, ...slay(1) }, { m: 4, ...slay(2) }, { m: 5, ...slay(3) },
+      { m: 7, go: [['ainz', at(-4, 0)], ['aura', at(-5, -2)], ['shalltear', at(-5, 2)]] },
+      { m: 10, say: ['Ainz Ooal Gown', 'I am Ainz Ooal Gown, the Sorcerer King. Your fortress is yours again, captain. Now take me to whoever governs here. I have come to trade.'] },
+      { m: 12, say: [['Captain of the Garrison', 'T-to the Regency Council, then. This way, Your... Majesty.'], ['Aura Bella Fiora', 'They\'re so short! And all beard!']] },
+      { m: 13, say: ['Shalltear Bloodfallen', 'Mind your manners. The master is here to buy, not to frighten the shopkeepers.'] },
+      { m: 14, go: [['feo_guard_0', at(26, 0)], ['ainz', at(24, 0)], ['aura', at(23, -1)], ['shalltear', at(23, 1)], ['dk1', at(9, -1)], ['dk2', at(9, 1)]] },
+      { m: 22, drop: ['ainz', 'aura', 'shalltear', 'feo_guard_0'] },
+      // a little later Gondo comes out to find you, if you know him and he is free to go
+      { m: 30, do: (g, L, quick) => { if (gondo() && FJ.gondoAsks(g)) L.beat({ put: [['gondo', '@gondo', at(24, 0)]], go: [['gondo', at(10, 0), { run: true }]] }, quick); } },
+      { m: 34, do: (g, L, quick) => FJ.gondoChoice(g, L, quick) },
+      { m: 40, go: [['gondo', at(24, 0)]] },
+      { m: 50, drop: ['gondo', 'd1', 'd2', 'd3', ...FJ.DK, ...FJ.QUAGOA] },
+    ] };
+  },
   lizard_first: (G) => ({ at: P('greenclaw'), r: 80, view: 22, where: 'at the great lake, by Green Claw Village', beats: [
     { m: -30, put: [['l1', 'lizardman', [16, 2]], ['l2', 'lizardman', [17, -2]], ['l3', 'lizardman', [16, 6]], ...(free(G, 'zaryusu') ? [['zaryusu', '@zaryusu', [18, 0]]] : [])],
       say: free(G, 'zaryusu') ? ['Zaryusu Shasha', 'They come from the east. Hold the shallows, and let them come to us.'] : ['A Green Claw warrior', 'The drums! The dead are coming!'] },

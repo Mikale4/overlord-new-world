@@ -1550,7 +1550,9 @@ export class Game {
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
     const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
-    this.battleCut = indoors;
+    // indoors, the walls over head height are cut away so the camera can look down into the room: the room you are
+    // in, or one the caller names (o.cut: a room of the Tomb, game/raid.js, which is no building of the world's plan)
+    this.battleCut = o.cut || indoors;
     this.horseInFight = !!(S.horse && !S.horse.wait && !this.city); // it stands by: robbers can take it, a fight can hurt it
     // a familiar shares its senses: sharper aim, and nothing gets the drop on you
     if (CR.withYou(S, 'familiar')) {
@@ -1953,7 +1955,8 @@ export class Game {
   // Gondo Firebeard's runes (rpg/smithing.js runePlan). Once he is of your guild, pay for his research (old rune
   // books bought from the houses that still keep them, and the metal he will waste) and in RUNE_DAYS he can cut a
   // rune into a piece tempered to +3. This game's own: in the story Ainz Ooal Gown takes him to the Sorcerer Kingdom to
-  // bring runecraft back, and what comes of it is not this game's to say.
+  // bring runecraft back (sim/director.js feo_berkana: he goes, unless he is of your guild or you talked him out of
+  // it), and what comes of his runes there is not this game's to say.
   runeState() {
     const S = this.S, n = S.npcs.gondo, R = S.runes || null;
     if (!n?.guildNPC || !n.alive) return null;
@@ -3446,7 +3449,7 @@ export class Game {
     const battle = new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? ((S.t | 0) ^ 0x5b), inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
     battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null } };
     battle.onEnd = o.onDone;
-    this.battleCut = null;
+    this.battleCut = o.cut || null; // a room's walls cut away over head height, as in startBattle
     this.battle = battle;
     this.mode = 'battle';
     this.input.clearMove();

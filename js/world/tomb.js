@@ -301,6 +301,7 @@ export function tombRegion(x, z) {
   if (lib) return lib;
   if (fifth(x) && Math.hypot(x - DOME5.x, z - DOME5.z) < DOME5.r) return 'Nazarick: Snowball Earth, Cocytus\'s dome (Fifth Floor)';
   if (fifth(x) && Math.hypot(x - DOME5.x, z - DOME5.z) < 12) return 'Nazarick: Snowball Earth and its crystals (Fifth Floor)';
+  if (fifth(x) && inBox(HOUSE5, Math.floor(x), Math.floor(z), -1)) return 'Nazarick: the Room of Truth, in the Frozen Prison (Fifth Floor)'; // inside its walls
   if (fifth(x) && inBox(HOUSE5, x, z, 4)) return 'Nazarick: the Frozen Prison (Fifth Floor)';
   if (sixthZ(z)) {
     if (amphQ(x, z) < 1.02) return 'Nazarick: the Amphitheatre (Sixth Floor)';
@@ -423,6 +424,12 @@ function paintFifthMore(p) {
   p.set(23, BASE + 3, Hs.z1, B.DARK_PLANKS);
   p.box(23, BASE + 1, Hs.z1, 23, BASE + 2, Hs.z1, B.ICE);
   p.set(26, BASE + 1, Hs.z1 + 2, B.CHAIR); // the frost-reader's seat by the door (data/deep_folk.js)
+  // inside, on the ground floor, the Room of Truth (game/raid.js): the long table, Neuronist Painkill's chair at its
+  // east end, racks of instruments in the corners, and lamps hung from the boards overhead
+  p.set(23, BASE + 1, 44, B.TABLE); p.set(24, BASE + 1, 44, B.TABLE);
+  p.set(26, BASE + 1, 44, B.CHAIR);
+  p.set(Hs.x1 - 1, BASE + 1, Hs.z0 + 1, B.RACK); p.set(Hs.x1 - 1, BASE + 1, Hs.z1 - 1, B.RACK); p.set(Hs.x0 + 3, BASE + 1, Hs.z0 + 1, B.RACK);
+  for (const z of [Hs.z0 + 2, Hs.z1 - 2]) p.set(23, BASE + 3, z, B.LANTERN);
 }
 function paintFifth(p) {
   paintFifthMore(p);

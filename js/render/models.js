@@ -920,6 +920,8 @@ export const PRESETS = {
   lizardman: { race: 'lizardman', armor: 'hide', weapon: 'spear', metal: 'iron' },
   // Zenberu Gugu, "Rampaging Giant Arm": a big, bare-handed lizardman whose right arm is far bigger than his left
   zenberu: { race: 'lizardman', sex: 'm', armor: 'hide', weapon: 'none', scale: 1.3, bulky: true, bigArm: 1.4 },
+  // Zaryusu Shasha with Frost Pain (as his record in sim/npcs.js has him)
+  zaryusu: { race: 'lizardman', sex: 'm', armor: 'hide', weapon: 'sword', metal: 'cold' },
   // Foresight, the worker team of Arwintar (sim/cityfolk.js): Hekkeran's two blades and Roberdyck's priest's robe
   // are the story's; colours and the rest of their looks are this game's
   hekkeran: { race: 'human', sex: 'm', armor: 'leather', armorCol: 0x5a4a3a, weapon: 'twin', metal: 'steel', hair: 0x3a2a1a, hairStyle: 1 },
@@ -941,6 +943,8 @@ export const PRESETS = {
   yuri: { race: 'dullahan', sex: 'f', armor: 'priest', armorCol: 0x3e2440, trim: 0xc9a227, apron: 0xeee6d6, helm: 'maid', hair: 0x1a1a1a, hairStyle: 'bun', glasses: 0xc9a227, weapon: 'fist', metal: 'steel' },
   entoma: { race: 'insectoid', sex: 'f', armor: 'priest', armorCol: 0x3e2440, trim: 0xc9a227, apron: 0xeee6d6, helm: 'maid', skin: 0x5a3a4a, antennae: 'plumed', eyes: 0xe0a030, weapon: 'none', scale: 0.84 },
   // Gondo Firebeard of Feo Jera (sim/cityfolk.js): a dwarf smith with a red beard
+  // a soldier of Feo Jera's garrison, as sim/cityfolk.js dresses them
+  dwarf_soldier: { race: 'dwarf', sex: 'm', armor: 'chain', armorCol: 0x7a7e86, helm: 'helm', weapon: 'axe', metal: 'steel', shield: true, cape: 0x8a2a1a, beard: true },
   gondo: { race: 'dwarf', sex: 'm', armor: 'cloth', shirt: 0x6a4a2a, pants: 0x3a2a1a, apron: true, weapon: 'mace', metal: 'iron', hair: 0xb8401a, beard: true, bulky: true },
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
   narberal: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'wand', metal: 'mithril', hair: 0x0c0c0e, hairStyle: 3, skin: 0xf0d8c4 },
@@ -956,6 +960,8 @@ export const PRESETS = {
   demiurge: { race: 'demon', sex: 'm', canon: 'demiurge', weapon: 'none', scale: 1.02 },
   demiurge_demon: { race: 'demon', sex: 'm', canon: 'demiurge_demon', weapon: 'none', scale: 1.02 },
   neuronist: { race: 'brain_eater', sex: 'f', armor: 'leather', armorCol: 0x16141a, shirt: 0x2a2228, pants: 0x16141a, weapon: 'dagger', metal: 'steel', bulky: true },
+  // her four Torturers (game/raid.js): the story gives them no look; hoods, black leather aprons and plain white masks are this game's
+  torturer: { race: 'human', sex: 'm', armor: 'leather', armorCol: 0x1a1418, shirt: 0x2a2228, pants: 0x16141a, helm: 'hood', faceMask: 'plain', weapon: 'dagger', metal: 'steel', build: 'stocky' },
   eight_edge: { race: 'insectoid', armor: 'leather', armorCol: 0x16141c, skin: 0x22202a, helm: 'none', weapon: 'dagger', metal: 'dark', scale: 1.3 },
   cultist: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, helm: 'cowl', weapon: 'dagger' },
   imperial: { race: 'human', armor: 'plate', armorCol: 0xc0a040, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x2a2a6a },

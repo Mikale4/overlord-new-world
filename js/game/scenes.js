@@ -15,6 +15,8 @@ import { MONSTERS } from '../data/monsters.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import * as Q from '../sim/quests.js';
 import * as RAID from './raid.js';
+import * as LD from './lakeduel.js';
+import * as FJ from './feojera.js';
 import { fmtCoins } from '../core/math.js';
 
 const BLOOD_FRENZY = {
@@ -374,6 +376,57 @@ export class Scenes {
   s_cocytus() {
     this.actor('cocytus', PLACES.greenclaw, 0, { dist: 14 });
     this.say('Cocytus', 'A towering insectoid warrior of ice-blue chitin leads the second assault in person. The lizardmen\'s greatest warriors challenge him one by one. He honours each of them with death.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+  }
+  // The Dragon Tusk, day 31 (sim/director.js zaryusu_duel, game/lakeduel.js): Zenberu's challenge, taken. Watch it, and
+  // it is a real fight in front of you that either can win; keep back, and it goes as the story has it.
+  s_zaryusu_duel() {
+    const g = this.g, S = g.S, crusch = !!S.npcs.crusch?.alive && !S.npcs.crusch.inParty && !S.npcs.crusch.guildNPC;
+    const T = 'The ring at the Dragon Tusk';
+    const watch = () => {
+      const L = g.live?.run?.ev.id === 'zaryusu_duel' ? g.live : null, U = LD.duelUnits(L);
+      const ea = U.a[0].ent, eb = U.b[0].ent, P = g.player.body.pos;
+      const mid = ea && eb ? { x: (ea.body.pos.x + eb.body.pos.x) / 2, y: ea.body.pos.y, z: (ea.body.pos.z + eb.body.pos.z) / 2 } : { x: P.x, y: P.y, z: P.z };
+      g.ui.closeScene();
+      g.mode = 'explore';
+      g.setFlag('zaryusu.duel_watched', 1);
+      g.spectateBout(null, null, null, { units: U, mid, bell: false, title: 'Single combat: Zaryusu Shasha against Zenberu Gugu', nameA: 'Zaryusu Shasha', nameB: 'Zenberu Gugu', note: 'to the first who yields', from: 'From the edge of the deck',
+        onDone: (r) => {
+          const won = r.winner === 'a';
+          if (!won) g.setFlag('zaryusu.duel_lost', 1);
+          g.mode = 'scene';
+          this.say(T, LD.outcomeText(won, true, crusch), [{ label: 'Continue', fn: () => this.finish(true) }]);
+        } });
+    };
+    this.say(T, `The Dragon Tusk warriors stamp on the planks round the deck, and the fire in the middle throws their shadows out over the water. Zenberu Gugu rolls his great right shoulder and grins at Zaryusu across the fire.\n\n"Draw that cold sword of yours, Green Claw. I will not hold back. Neither should you."\n\nZaryusu draws Frost Pain, and the air round the blade turns to white mist.${crusch ? ' Crusch Lulu stands at the edge of the deck with her hands clasped tight.' : ''}`, [
+      { label: 'Watch the fight from the edge of the deck', fn: watch },
+      { label: 'Keep back on the causeway', fn: () => this.finish(true) },
+    ]);
+  }
+  // Feo Jera, day 176 (sim/director.js dwarf_visit, game/feojera.js): the quagoa in the garrison's yard, the garrison
+  // at the gate tunnel, and two Death Knights rising in the wall's gate behind them. Stand in the line (a real fight,
+  // with the knights on your side), watch it from the tunnel, or keep back; the knights break them whatever you do.
+  s_dwarf_visit() {
+    const g = this.g, T = 'The garrison over the Great Rift';
+    const L = g.live?.run?.ev.id === 'dwarf_visit' ? g.live : null, Y = FJ.YARD;
+    const done = (text) => this.say(T, text, [{ label: 'Continue', fn: () => this.finish(true) }]);
+    const stand = () => {
+      if (!this.dry) { g.setFlag('feojera.fought', 1); g.placePlayer({ x: Y.x + 4, z: Y.z }, -Math.PI / 2); }
+      this.fight({ enemies: FJ.quagoaUnits(L), allies: [...FJ.garrisonUnits(L), ...FJ.knightUnits(L)], center: { x: Y.x, z: Y.z }, w: 15, h: 11, title: T, meta: { lethal: true } },
+        (res) => done(res.state === 'victory' ? 'The Death Knights go through the quagoa from behind like scythes through wheat, and what is left of them breaks and runs for the bridge. None of them reach it.\n\nThe captain of the garrison lowers his axe and stares at the two black knights standing in his yard among the bodies. Then at you. "Who... whose are they?"' : 'The quagoa are gone, one way or another.'));
+    };
+    const watch = () => {
+      g.setFlag('feojera.watched', 1);
+      g.ui.closeScene();
+      g.mode = 'explore';
+      g.spectateBout(null, null, null, { units: { a: [...FJ.garrisonUnits(L), ...FJ.knightUnits(L)], b: FJ.quagoaUnits(L) }, mid: { x: Y.x, y: g.player.body.pos.y, z: Y.z }, bell: false, title: T,
+        nameA: 'The garrison and two Death Knights', nameB: 'The quagoa', note: 'from the gate tunnel', from: 'From the gate tunnel',
+        onDone: () => { g.mode = 'scene'; done('From the mouth of the tunnel you watch the two black knights wade through the quagoa as if through long grass. It does not take long.'); } });
+    };
+    this.say(T, 'The quagoa are over the bridge and into the garrison\'s yard: dozens of them, clawed and armoured in their own stony hides, and the soldiers have fallen back to the mouth of the gate tunnel, where their captain is shouting for a line.\n\nBehind the quagoa, two black knights taller than any man stand in the gateway of the wall where nothing stood a moment ago. Beyond them, at the end of the bridge, a robed figure in a crown lowers one bony hand.', [
+      { label: 'Stand in the line with the garrison', fight: true, fn: stand },
+      { label: 'Watch from the mouth of the gate tunnel', fn: watch },
+      { label: 'Keep back in the gate tunnel', fn: () => this.finish(true) },
+    ]);
   }
   // The royal capital, night of day 57 (volume 5): Sebas Tian, Climb and Brain Unglaus break into an Eight Fingers
   // brothel. With Brain travelling with you, he asks you to come; otherwise you see them go in, and can follow.

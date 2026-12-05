@@ -3,7 +3,7 @@
 // off-screen. What the player has done before decides whether it happens as the story has it, or otherwise.
 import { DAY, HOUR, MIN } from './time.js';
 import { PLACES } from '../world/geo.js';
-import { LIVE, TEASE } from './live_events.js';
+import { LIVE, TEASE, INVOLVES } from './live_events.js';
 
 const at = (d, h = 0) => d * DAY + h * HOUR;
 const P = (id, r) => ({ x: PLACES[id].x, z: PLACES[id].z, r });
@@ -490,7 +490,7 @@ function sixArmsFall(G, present, brain) {
 
 // ------------------------------------------------------------------ running them
 // the events you can see happen (sim/live_events.js), and what the prompt before each says
-for (const e of TIMELINE) if (LIVE[e.id]) { e.live = LIVE[e.id]; e.tease = TEASE[e.id] || (() => 'Something is about to happen nearby.'); }
+for (const e of TIMELINE) if (LIVE[e.id]) { e.live = LIVE[e.id]; e.tease = TEASE[e.id] || (() => 'Something is about to happen nearby.'); e.involves = INVOLVES[e.id] || (() => null); }
 const ORDER = [...TIMELINE].sort((a, b) => a.t - b.t);
 const BY_ID = Object.fromEntries(TIMELINE.map((e) => [e.id, e]));
 export const EVENT_BY_ID = BY_ID;
@@ -555,6 +555,9 @@ export function runDirector(G, t) {
 // The next event worth going to see, an hour (or the event's own lead) before it starts: one you can see (it has a
 // live version for the way it is going), not yet asked about, gone to, turned down or started, and not waiting for
 // someone travelling with you. { ev, why, start, def } or null. (game/live.js asks you.)
+// How near you must be to an event for it to be put to you just for that: its own vicinity, or two and a half times
+// the distance you count as there, and never less than 150.
+export const vicinity = (def) => def.near ?? Math.max(def.r * 2.5, 150);
 export function dueSoon(G, t) {
   const S = G.S;
   for (const ev of ORDER) {
@@ -571,7 +574,11 @@ export function dueSoon(G, t) {
     if (!def) continue;
     const start = ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN;
     if (t < start - (def.lead ?? 60) * MIN || t > ev.t) continue;
-    return { ev, why, start, def };
+    // only if it concerns you: near enough to see it, or part of it (sim/live_events.js INVOLVES)
+    const near = G.playerNear(def.at.x, def.at.z, vicinity(def), ev.abroad || null);
+    const how = near ? null : ev.involves(G, why);
+    if (!near && !how) continue;
+    return { ev, why, start, def, how };
   }
   return null;
 }

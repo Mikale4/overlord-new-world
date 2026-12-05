@@ -409,9 +409,17 @@ test('Six Arms in the royal capital: put to you only on its streets and once the
   until(g, at(57, 21.05));
   assert.equal(how(g, 'brain_raid'), 'story');
   assert.deepEqual(started, ['brain_raid'], 'the brothel raid is seen anywhere in the city');
+  assert.equal(dueSoon(g, g.S.t), null, 'across the city, and no part of it: not put to you');
+  g.setFlag('raid.joined', 1);
   const due = dueSoon(g, g.S.t);
-  assert.equal(due?.ev.id, 'six_arms');
+  assert.equal(due?.ev.id, 'six_arms', 'you went into the brothel with them: you hear of it');
+  assert.match(due.how, /brothel/);
+  g.setFlag('raid.joined', 0);
+  g.player.body.pos.x = 150; g.player.body.pos.z = 150;
+  assert.equal(dueSoon(g, g.S.t)?.how, null, 'in the warehouses\' part of the city: near enough');
   assert.match(ev.tease(g, null), /warehouse/);
+  g.S.eventSkip = { six_arms: g.S.t };
+  g.player.body.pos.x = 30; g.player.body.pos.z = 40;
   // far off in the city it goes by without you, as the story has it
   until(g, at(57, 21.8));
   assert.equal(how(g, 'six_arms'), 'story');
@@ -451,4 +459,56 @@ test('Six Arms in the royal capital: put to you only on its streets and once the
   h.setFlag('sixarms.succulent', 'you'); shown.length = 0;
   for (const b of succ) b.do(h, L, false);
   assert.equal(shown.length, 0);
+});
+
+test('an event is put to you only if it concerns you: near enough to see it, or part of it by the story, by your people, by what you carry or by what you have done', async () => {
+  const { dueSoon, EVENT_BY_ID, vicinity } = await import('../js/sim/director.js');
+  const { INVOLVES, LIVE } = await import('../js/sim/live_events.js');
+  const { PLACES } = await import('../js/world/geo.js');
+  // every event you can see has its reasons
+  for (const id of Object.keys(LIVE)) assert.equal(typeof INVOLVES[id], 'function', id);
+  const g = makeGame();
+  until(g, at(1, 9.5));
+  g.mode = 'explore';
+  // the raid on Carne at 10:00: far off on the road, nothing; near Carne, asked
+  assert.equal(dueSoon(g, g.S.t), null, 'far away and none of yours there');
+  const def = EVENT_BY_ID.carne_raid.live(g, null);
+  g.player.body.pos.x = PLACES.carne.x + vicinity(def) - 10; g.player.body.pos.z = PLACES.carne.z;
+  assert.equal(dueSoon(g, g.S.t)?.ev.id, 'carne_raid');
+  assert.equal(dueSoon(g, g.S.t).how, null, 'near: no other reason needed');
+  // far again, but Enri travels with you: asked, and told why
+  g.player.body.pos.x = 1000; g.player.body.pos.z = 20;
+  g.S.npcs.enri.inParty = true;
+  const d = dueSoon(g, g.S.t);
+  assert.equal(d?.ev.id, 'carne_raid');
+  assert.match(d.how, /Enri.*travels with you/);
+  g.S.npcs.enri.inParty = false;
+  // of your guild counts as well
+  g.S.npcs.enri.guildNPC = true;
+  assert.match(dueSoon(g, g.S.t)?.how || '', /of your guild/);
+  g.S.npcs.enri.guildNPC = false;
+  // by the story: you started at Carne's forest edge
+  g.S.origin = 'carne';
+  assert.match(dueSoon(g, g.S.t)?.how || '', /living at the forest/);
+  g.S.origin = 'road';
+  assert.equal(dueSoon(g, g.S.t), null);
+  // what you carry: the Crown of Wisdom puts the Dance of Death to you from anywhere
+  const h = makeGame();
+  until(h, at(6, 20.2));
+  h.mode = 'explore';
+  assert.notEqual(dueSoon(h, h.S.t)?.ev.id, 'dance_of_death');
+  h.S.inv.push({ id: 'crown_wisdom', n: 1 });
+  const dd = dueSoon(h, h.S.t);
+  assert.equal(dd?.ev.id, 'dance_of_death');
+  assert.match(dd.how, /Crown of Wisdom/);
+  // what you have done: heard of the lights in the cemetery
+  h.S.inv.pop(); h.S.heard.cemetery_lights = h.S.t;
+  assert.match(dueSoon(h, h.S.t)?.how || '', /lights in the cemetery/);
+  // and the prompt says why
+  const { Live } = await import('../js/game/live.js');
+  let asked = null;
+  h.ui.choice = (text) => { asked = text; };
+  h.live = new Live(h);
+  h.live.check();
+  assert.match(asked, /You hear of it because you heard about the lights in the cemetery\./);
 });

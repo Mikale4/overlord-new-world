@@ -4,6 +4,8 @@
 // its beats, in game minutes from the event's time. '@id' as a model is that person of the world as they look
 // (sim/npcs.js). The lines are this game's, written to the story's events; none is quoted from the novels.
 import { PLACES } from '../world/geo.js';
+import { invCount } from '../rpg/character.js';
+import { RANKS } from './society.js';
 
 const P = (id) => ({ x: PLACES[id].x, z: PLACES[id].z });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
@@ -11,6 +13,44 @@ const free = (G, id) => alive(G, id) && !G.S.npcs[id]?.inParty;
 const SWORDS = ['peter', 'lukrut', 'ninya', 'dyne'];
 // a row of people standing around a point, so nobody stands inside anybody else
 const row = (keys, x, z, dx = 1.4, dz = 0.9) => keys.map((k, i) => [k, { x: x + (i % 4) * dx - 2, z: z + Math.floor(i / 4) * dz }]);
+
+// Why an event is put to you when you are not near where it happens (sim/director.js dueSoon): you are part of it
+// by the story; someone travelling with you or of your guild is part of it; you carry something it turns on; or you
+// have done what lets you be part of it. Each gives the reason in a few words, or null. Near enough to see it (its
+// vicinity) is always reason enough, and needs nothing here.
+const CARNE = ['enri', 'nemu', 'emmot_father', 'emmot_mother', 'carne_chief', 'carne_chief_wife', 'carne_store'];
+const LAKE = ['zaryusu', 'shasryu', 'sukyu', 'kyuku', 'crusch', 'zenberu'];
+const ERANTEL = ['nfirea', 'lizzie', ...SWORDS];
+// the first of these people who travels with you or is of your guild
+function yours(G, ids) {
+  for (const id of ids) {
+    const n = G.S.npcs[id];
+    if (n?.alive && (n.inParty || n.guildNPC)) return `${n.name}, ${n.inParty ? 'who travels with you' : 'of your guild'}, is part of it`;
+  }
+  return null;
+}
+const carries = (G, id) => invCount(G.S.inv || [], id) > 0 || (G.partyChars?.() || [G.S.player]).some((c) => Object.values(c?.equip || {}).includes(id));
+const met = (G, id) => !!G.S.npcs[id]?.met;
+const rankAt = (G, id) => RANKS.findIndex((r) => r.id === G.S.rank) >= RANKS.findIndex((r) => r.id === id);
+const or = (...r) => r.find(Boolean) || null;
+
+export const INVOLVES = {
+  hollin_raid: (G) => yours(G, ['hollin_elder', 'hollin_trader']),
+  carne_raid: (G) => or(yours(G, CARNE), G.S.origin === 'carne' && 'you have been living at the forest\'s edge by Carne'),
+  sunlight: (G) => or(yours(G, CARNE), (G.S.scenesSeen?.raid_carne || G.flag('carne.emmots')) && 'you were at Carne when the knights came', G.flag('gazef.friend') && 'Gazef Stronoff counts you a friend'),
+  momon_registers: (G) => rankAt(G, 'copper') && 'you are an adventurer of the guild in E-Rantel',
+  hamsuke: (G) => or(yours(G, ['nfirea', ...SWORDS]), met(G, 'nfirea') && 'you know Nfirea Bareare, and he told you about the trip'),
+  clementine: (G) => or(yours(G, ERANTEL), G.flag('clementine.spared') && 'Clementine knows your face', carries(G, 'crown_wisdom') && 'you carry the Crown of Wisdom',
+    (met(G, 'nfirea') || met(G, 'lizzie')) && 'you know the Bareares'),
+  dance_of_death: (G) => or(yours(G, ['nfirea', 'lizzie']), carries(G, 'crown_wisdom') && 'you carry the Crown of Wisdom', G.S.heard?.cemetery_lights && 'you heard about the lights in the cemetery',
+    G.flag('nfirea.taken') && met(G, 'nfirea') && 'Nfirea Bareare, whom you know, was taken toward the cemetery'),
+  hideout_massacre: (G) => or(yours(G, ['brain']), G.flag('brain.beaten') && 'you have crossed swords with the Death Contract'),
+  god_battle: (G) => rankAt(G, 'mithril') && 'the guild has called on its mithril and adamantite teams',
+  lizard_first: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
+  lizard_second: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
+  six_arms: (G) => or(yours(G, ['brain']), G.flag('raid.joined') && 'you went into the Eight Fingers\' brothel with Sebas and Climb'),
+  massacre: (G) => or(G.S.service?.army && `you serve in the ${G.S.service.army === 'empire' ? 'Empire\'s' : 'Kingdom\'s'} army`, yours(G, ['brain'])),
+};
 
 export const TEASE = {
   hollin_raid: () => 'Riders in Imperial armour were seen on the east road this morning, heading for the villages along the forest.',

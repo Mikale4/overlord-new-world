@@ -53,12 +53,12 @@ export class Live {
       if (S.t >= ev.t + (def.beats[0]?.m || 0) * MIN && g.playerNear(def.at.x, def.at.z, def.r * 1.5, ev.abroad || null)) { this.start(ev, ev.needs?.(g) || null); return; }
     }
   }
-  ask({ ev, why, start, def }) {
+  ask({ ev, why, start, def, how }) {
     const g = this.g, S = g.S, p = g.player.body.pos;
     const d = Math.hypot(def.at.x - p.x, def.at.z - p.z), here = d < def.r * 0.9;
     const mins = Math.max(0, Math.round((start - S.t) / MIN)), road = Math.max(1, Math.round(d / PACE * 60));
     const spoil = !!S.settings?.spoilers || !!g.settings?.spoilers;
-    const text = `${ev.tease(g, why)}\n\n${here ? 'It is about to happen right here' : `It will happen ${def.where || 'nearby'}`}, ${mins ? `in about ${mins} minutes (at ${hm(start)})` : 'any moment now'}.${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
+    const text = `${ev.tease(g, why)}\n\n${here ? 'It is about to happen right here' : `It will happen ${def.where || 'nearby'}`}, ${mins ? `in about ${mins} minutes (at ${hm(start)})` : 'any moment now'}.${how ? ` You hear of it because ${how}.` : ''}${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
     g.ui.choice(text, [
       { label: here ? 'Stay and take part' : `Take part (go there: about ${road} minutes on the way)`, fn: () => this.go(ev, why, def, start) },
       { label: 'Carry on as usual (it happens without you)', fn: () => { (S.eventSkip ||= {})[ev.id] = S.t; } },

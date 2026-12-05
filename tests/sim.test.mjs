@@ -181,7 +181,7 @@ test('heteromorph acceptance changes once E-Rantel becomes the Sorcerer Kingdom'
   assert.ok(g.exposed() < 0.5, 'a mask hides what you are');
 });
 
-test('resting restores, and time advances honestly; something of the story about to happen wakes you to ask', () => {
+test('resting restores, and time advances honestly; something of the story about to happen wakes you to ask', async () => {
   const g = makeGame();
   g.S.t = 20 * DAY; // a quiet stretch: nothing of the story for days
   g.S.player.hp = 5;
@@ -189,13 +189,20 @@ test('resting restores, and time advances honestly; something of the story about
   g.rest(8, true, 'bed');
   assert.equal(Math.round((g.S.t - t) / HOUR), 8);
   assert.equal(g.S.player.hp, CH.derived(g.S.player).maxHp);
-  // the first army at the lake (day 33, 07:00): you are woken an hour or so before it to be asked
-  const h = makeGame(), toasts = [];
-  h.ui.toast = (m) => toasts.push(m);
-  h.S.t = 32 * DAY + 20 * HOUR;
-  h.rest(12, true, 'bed');
-  assert.ok(h.S.t < 33 * DAY + 7 * HOUR, 'woken before it');
-  assert.ok(toasts.some((m) => /You are woken: something is about to happen/.test(m)));
+  // the first army at the lake (day 33, 07:00): asleep by the lake, you are woken an hour or so before it to be
+  // asked; asleep far from it, and none of it yours, you sleep through
+  const { PLACES } = await import('../js/world/geo.js');
+  for (const near of [true, false]) {
+    const h = makeGame(), toasts = [];
+    h.ui.toast = (m) => toasts.push(m);
+    if (near) { h.player.body.pos.x = PLACES.greenclaw.x + 40; h.player.body.pos.z = PLACES.greenclaw.z; }
+    h.S.t = 32 * DAY + 20 * HOUR;
+    h.rest(12, true, 'bed');
+    if (near) {
+      assert.ok(h.S.t < 33 * DAY + 7 * HOUR, 'woken before it');
+      assert.ok(toasts.some((m) => /You are woken: something is about to happen/.test(m)));
+    } else assert.ok(!toasts.some((m) => /You are woken/.test(m)), 'far away, it does not wake you');
+  }
 });
 
 test('companions wait where told and leave battles until called back', () => {

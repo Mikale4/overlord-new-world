@@ -135,7 +135,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     two red potions as Ainz's reward. (Ainz raising Shalltear is the story's, volume 3; who else he raises, and
     when, is this game's.)
 - **Seeing the story's events as they happen.** About an hour before an event you could see (some have a longer
-  lead), the game stops and asks:
+  lead), the game stops and asks, but only if the event concerns you (sim/live_events.js INVOLVES):
+  - you are near where it happens (within two and a half times the distance that counts as being there, and never
+    less than 150 paces), or
+  - you are part of it by the story (you started out at Carne's forest edge, or by the great lake; you serve in the
+    army at Katze; Clementine knows your face), or
+  - someone travelling with you or of your guild is part of it (Enri or another of Carne's people for the raid on
+    Carne; Nfirea or the Swords of Darkness for the herb trip and the night at the shop; Brain for the cave, Six
+    Arms and Katze; a lizardman of the lake for its two battles), or
+  - you carry something it turns on (the Crown of Wisdom, for Clementine's night and the Dance of Death), or
+  - you have done what lets you be part of it (you were at Carne when the knights came, for the Sunlight Scripture;
+    you know Nfirea, for the herb trip; you heard about the lights in the cemetery; you crossed swords with the
+    Death Contract; you went into the brothel with Sebas and Climb, for Six Arms; your guild rank, for Momon at the
+    inn and the battle in the forest; the Green Claw count you a friend).
+
+  When it is not just that you are near, the prompt says why you hear of it. Which reason counts for which event is
+  this game's own. The choices are:
   - **Take part** (or **Stay and take part** if you are already there): you hurry there, the time passing on the
     way, and it plays out around you on the game clock. Its people walk in and talk (their lines show as subtitles
     at the bottom of the screen), the fighting is real fighting you can join, and its choices come at its turning

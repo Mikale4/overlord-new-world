@@ -1,8 +1,9 @@
-// The guild's members on the road to the Tomb (data/guild_members.js, rpg/supreme.js; the premise is invented):
-// every one of them has camps on dry open ground and a day they get home, their camps stand in the world, you can
-// sit at their fire, show them the way and take their help once, and the Tomb tells its friends who has come home.
+// The Forty-One (data/guild_members.js): as in the story, none of the guild but Ainz is in this world. They appear
+// nowhere in the game: no camp, no figure, no homecoming, no light under their doors. The Tomb's people talk about
+// them, and the records of who made whom name them, and that is all.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -10,12 +11,8 @@ globalThis.document ||= {}; globalThis.window ||= { addEventListener() {} };
 
 const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
-const CH = await import('../js/rpg/character.js');
 const NZ = await import('../js/rpg/nazarick.js');
-const SUP = await import('../js/rpg/supreme.js');
-const { MEMBERS, MEMBER, UNNAMED_HOME, GUILD_SIZE, TOLD_DAYS, campSpot } = await import('../js/data/guild_members.js');
-const { ITEMS } = await import('../js/data/items.js');
-const { heightAt, settlementAt, WORLD } = await import('../js/world/geo.js');
+const { MEMBERS, MEMBER, GUILD_SIZE } = await import('../js/data/guild_members.js');
 const { buildDialogue } = await import('../js/game/dialogue.js');
 const { DAY } = await import('../js/sim/time.js');
 
@@ -39,100 +36,52 @@ function makeGame() {
   return g;
 }
 
-test('forty members besides Momonga, each named one with camps on open dry land, in order, and a day home after the last', () => {
-  assert.equal(MEMBERS.length + UNNAMED_HOME.length, GUILD_SIZE - 1);
-  for (const name of ['Touch Me', 'Ulbert Alain Odle', 'Warrior Takemikazuchi', 'Tabula Smaragdina', 'Herohero', 'Nishikienrai', 'Peroroncino', 'Bukubukuchagama',
-    'Amanomahitotsu', 'Blue Planet', 'Punitto Moe', 'Bellriver', 'Yamaiko', 'Ankoro Mochi Mochi', 'Luci★Fer']) assert.ok(MEMBERS.some((m) => m.name === name), name);
-  assert.equal(new Set(MEMBERS.map((m) => m.id)).size, MEMBERS.length);
+test('what the game keeps of them: a name, a title, who they made, and a few words, to be talked about', () => {
+  assert.equal(MEMBERS.length, 20, 'the members this game could confirm a name for');
+  assert.ok(MEMBERS.length < GUILD_SIZE);
   for (const m of MEMBERS) {
-    assert.ok(m.title && m.desc && m.line && m.help?.text, m.id);
-    for (const [it] of m.help.items || []) assert.ok(ITEMS[it], `${m.id} gives ${it}`);
-    let last = -1;
-    for (const [x, z, d] of m.stops) {
-      assert.ok(d > last, `${m.id}: stops in order`); last = d;
-      const at = campSpot(x, z);
-      assert.ok(at, `${m.id} has somewhere to camp near ${x},${z}`);
-      assert.ok(heightAt(at.x, at.z) > WORLD.SEA + 1 && !settlementAt(at.x, at.z, 30), `${m.id}: dry, outside any settlement`);
-    }
-    assert.ok(m.home > last, `${m.id} gets home after their last camp`);
+    assert.ok(m.name && m.title && m.desc, m.id);
+    assert.deepEqual(Object.keys(m).sort(), ['desc', 'id', 'made', 'name', 'title'], `${m.id}: nothing about being on the road`);
+    assert.equal(MEMBER[m.id], m);
+  }
+  // the code that put them in the world is gone
+  for (const f of ['../js/rpg/supreme.js', '../js/render/camp.js']) assert.ok(!existsSync(new URL(f, import.meta.url)), f);
+  for (const f of ['game.js', 'entities.js', 'dialogue.js', 'ninth.js']) {
+    const src = readFileSync(new URL(`../js/game/${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /guildCamp|syncCamps|supremeDaily|campTell|campHelp|homeSoFar/, f);
   }
 });
 
-test('they move from camp to camp, get home on their day, and the news travels', () => {
-  const g = makeGame(), S = g.S, tm = MEMBER.touch_me;
-  assert.equal(SUP.whereIs(S, tm, 0), null, 'nowhere yet on the first day');
-  const w = SUP.whereIs(S, tm, tm.stops[0][2]);
-  assert.equal(w.i, 0);
-  assert.equal(SUP.whereIs(S, tm, tm.stops[1][2]).i, 1);
-  assert.deepEqual(SUP.whereIs(S, tm, tm.home), { home: true });
-  // the daily check reports each move once, and each homecoming once
-  const r1 = SUP.daily(S, tm.stops[0][2]);
-  assert.ok(r1.moved.some((c) => c.m.id === 'touch_me'));
-  assert.ok(!SUP.daily(S, tm.stops[0][2]).moved.some((c) => c.m.id === 'touch_me'));
-  // through the game's day: a rumour of the camp, and a servant of the Tomb hears who came home
-  const N = NZ.naz(S); N.stance = 'servant';
-  for (let d = 1; d <= tm.home; d++) g.supremeDaily(d);
-  assert.ok(S.rumors.some((r) => r.id === 'supreme_touch_me_1' && /hood/.test(r.text)));
-  assert.ok(S.journal.some((j) => /Touch Me has reached the Great Tomb/.test(j.text)));
-  assert.ok(S.journal.some((j) => /Forty-One ha(s|ve) come home/.test(j.text)), 'the others too');
-  const h = SUP.homeSoFar(S, tm.home);
-  assert.ok(h.named.includes(tm) && h.unnamed === UNNAMED_HOME.filter((d) => d <= tm.home).length);
-  // Lupusregina tells you
-  S.t = tm.home * DAY + 10 * 3600;
-  const node = buildDialogue(g, 'npc', { npc: S.npcs.lupusregina }).opts.find((o) => /Supreme Beings/.test(o.label)).fn();
-  assert.match(node.text, /Touch Me/);
+test('the days go by and none of them turns up: no camp, no news, no homecoming', () => {
+  const g = makeGame(), S = g.S;
+  NZ.naz(S).stance = 'servant'; // a friend of the Tomb would have heard
+  for (let d = 1; d <= 120; d++) { S.t = d * DAY; g.daily(d); }
+  assert.equal(S.supreme, undefined);
+  const names = new RegExp(MEMBERS.map((m) => m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+  for (const j of S.journal) assert.doesNotMatch(j.text || j, /Forty-One ha(s|ve) come home|has reached the Great Tomb/, 'no news of a homecoming');
+  for (const j of S.journal) assert.doesNotMatch(j.text || j, names, 'none of them is met or heard of');
+  assert.ok(!(S.rumors || []).some((r) => /^supreme_/.test(r.id) || /hood up has made camp/.test(r.text)), 'no camps on the road');
+  assert.ok(!g.entities.list.some((e) => e.guildCamp), 'and nothing of theirs stands in the world');
 });
 
-test('at their fire: meet them, show them the way, and take their help once', () => {
-  const g = makeGame(), S = g.S, c = S.player, id = 'yamaiko', m = MEMBER[id];
-  S.t = m.stops[0][2] * DAY + 10 * 3600;
-  let node = buildDialogue(g, 'guild_camp', { id });
-  assert.equal(node.who, 'Yamaiko');
-  assert.ok(SUP.met(S, id), 'met');
-  assert.ok(S.journal.some((j) => /You met Yamaiko/.test(j.text)));
-  // you cannot show the way to a place you do not know
-  const tell = () => node.opts.find((o) => /way to the Great Tomb/.test(o.label));
-  assert.ok(tell().off);
-  S.discovered.nazarick = S.t;
+test('Lupusregina talks about them: who they were, all of them gone but Ainz', () => {
+  const g = makeGame(), S = g.S;
   NZ.naz(S).stance = 'servant';
-  node = buildDialogue(g, 'guild_camp', { id });
-  assert.ok(!tell().off);
-  const f0 = NZ.naz(S).favor;
-  tell().fn();
-  assert.equal(SUP.homeDay(S, m), m.stops[0][2] + TOLD_DAYS, 'home in a few days now');
-  assert.equal(NZ.naz(S).favor, f0 + 20, 'the Tomb is grateful');
-  assert.ok(g.campTell(id).err, 'once');
-  // her help: training for you and everyone with you
-  const xp0 = c.xp, lv0 = c.pendingLevels;
-  node = buildDialogue(g, 'guild_camp', { id });
-  node.opts.find((o) => o.label === 'Ask them to train you').fn();
-  assert.ok(c.xp > xp0 || c.pendingLevels > lv0);
-  node = buildDialogue(g, 'guild_camp', { id });
-  assert.ok(node.opts.find((o) => /train you/.test(o.label)).off, 'once');
-  // other kinds of help do what they say
-  const inv0 = CH.invCount(S.inv, 'mithril_ingot');
-  assert.ok(g.campHelp('amanomahitotsu').text);
-  assert.equal(CH.invCount(S.inv, 'mithril_ingot'), inv0 + 3);
-  c.hp = 1; c.injured = 2;
-  g.campHelp('bukubukuchagama');
-  assert.equal(c.injured, 0);
-  assert.equal(c.hp, CH.derived(c).maxHp);
-  assert.match(g.campHelp('tabula').text, /paces|already empty/);
-  assert.match(g.campHelp('punitto_moe').text, /Around|Nothing big/);
-});
-
-test('their camps stand in the world near you, and the prompt leads to the fire', () => {
-  const g = makeGame(), S = g.S, m = MEMBER.herohero;
-  S.t = m.stops[0][2] * DAY + 10 * 3600;
-  const c = SUP.camps(S, m.stops[0][2]).find((k) => k.m.id === 'herohero');
-  assert.ok(c);
-  const made = [];
-  g.entities = { list: [], packs: [], makeEnt(kind, model, x, y, z, o) { const e = { kind, model, body: { pos: { x, y, z } }, ...o }; made.push(e); return e; } };
-  const e = g.guildCamp(c);
-  assert.equal(e.guildCamp, 'herohero');
-  assert.ok(e.talkable && e.model.userData.fire, 'a fire you can walk up to');
-  g.entities.nearestTalkable = () => e;
-  assert.deepEqual(g.lookTarget(), { label: 'Approach the camp', camp: 'herohero' });
-  SUP.meet(S, 'herohero', 1);
-  assert.equal(g.lookTarget().label, 'Sit at Herohero\'s fire');
+  let node = buildDialogue(g, 'npc', { npc: S.npcs.lupusregina }).opts.find((o) => /Supreme Beings/.test(o.label)).fn();
+  assert.match(node.text, /only Lord Ainz was left/);
+  const asked = [];
+  for (let page = 0; page < 5; page++) {
+    for (const o of node.opts.filter((x) => MEMBER[MEMBERS.find((m) => m.name === x.label)?.id])) {
+      const r = o.fn();
+      assert.ok(r.text.includes(MEMBERS.find((m) => m.name === o.label).desc));
+      asked.push(o.label);
+    }
+    const more = node.opts.find((o) => /Others/.test(o.label));
+    if (!more) break;
+    node = more.fn();
+  }
+  assert.deepEqual(asked.sort(), MEMBERS.map((m) => m.name).sort(), 'she can tell you about every one of them');
+  // a stranger to the Tomb hears none of it
+  const h = makeGame();
+  assert.ok(!buildDialogue(h, 'npc', { npc: h.S.npcs.lupusregina }).opts.some((o) => /Supreme Beings/.test(o.label)));
 });

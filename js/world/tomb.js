@@ -224,6 +224,7 @@ export const FIFTH_PLACES = {
     spots: [sp(26, 97, FW, 'work'), sp(31, 93, FE, 'work', [[31, 96]]), sp(18, 93, FW, 'work', [[18, 96]]), sp(28, 96)] },
   house_e: { name: 'the Frozen Prison', at: { x: 30, z: 44 }, via: v5([46, 44], [31, 44]), spots: [sp(30, 44, FW, 'watch'), sp(30, 41, FW), sp(30, 47, FW)] },
   house_s: { name: 'the door of the Frozen Prison', at: { x: 23, z: 51 }, via: v5([46, 51], [24, 51]), spots: [sp(23, 50, FS, 'watch'), sp(19, 51, FS), sp(27, 51, FS)] },
+  porch: { name: 'the porch of the Frozen Prison', at: { x: 26, z: 51 }, via: v5([46, 51], [27, 51]), spots: [sp(26, 50, FS, 'sit')] },
   snow: { name: 'the snow', at: { x: 46, z: 72 }, via: [], spots: [sp(46, 70, FN), sp(44, 74, FW), sp(48, 68, FE)] },
 };
 
@@ -397,6 +398,7 @@ function paintFifthMore(p) {
   for (const x of [22, 24]) p.box(x, BASE + 1, Hs.z1, x, BASE + 3, Hs.z1, B.DARK_PLANKS);
   p.set(23, BASE + 3, Hs.z1, B.DARK_PLANKS);
   p.box(23, BASE + 1, Hs.z1, 23, BASE + 2, Hs.z1, B.ICE);
+  p.set(26, BASE + 1, Hs.z1 + 2, B.CHAIR); // the frost-reader's seat by the door (data/deep_folk.js)
 }
 function paintFifth(p) {
   paintFifthMore(p);

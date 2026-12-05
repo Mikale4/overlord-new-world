@@ -14,8 +14,7 @@ import { RNG, clamp, fmtCoins, hashStr } from '../core/math.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import { NAZ_FOLK, FOLK_GROUPS, FAVOURS } from '../data/nazarick_folk.js';
-import { MEMBER } from '../data/guild_members.js';
-import * as SUP from '../rpg/supreme.js';
+import { MEMBERS, GUILD_SIZE } from '../data/guild_members.js';
 import { recordLines } from '../data/canon_db.js';
 import { NINTH_FOLK, whereNow } from '../data/ninth_folk.js';
 import { SIXTH_FOLK, whereNow as whereNow6 } from '../data/sixth_folk.js';
@@ -45,7 +44,6 @@ export function buildDialogue(g, kind, ctx) {
   if (kind === 'guard_confront') return guardConfront(g, ctx);
   if (kind === 'rival_confront') return rivalConfront(g, ctx);
   if (kind === 'rival_ambush') return rivalAmbush(g, ctx);
-  if (kind === 'guild_camp') return guildCamp(g, ctx.id);
   return { who: '...', text: '...', opts: [{ label: 'Leave', fn: () => null }] };
 }
 
@@ -442,7 +440,7 @@ function nazOptions(g, n, ent, opts) {
     }
     if (NZ.folkKnown(S).length) opts.push({ label: 'Tell me about the Tomb\'s people.', fn: () => folkMenu(g, n, ent) });
     if (N.stance === 'servant') opts.push({ label: 'Could the Tomb do me a favour?', fn: () => favourMenu(g, n, ent) });
-    if (NZ.friendly(S)) opts.push({ label: 'Have any of the Supreme Beings come home?', fn: () => supremeNews(g, n, ent) });
+    if (NZ.friendly(S)) opts.push({ label: 'Tell me about the Supreme Beings.', fn: () => supremeTalk(g, n, ent) });
     if (N.stance === 'servant' || NZ.ringBearer(S)) opts.push({ label: 'Could I see inside the Tomb?', fn: () => guestAsk(g, n, ent) });
     if (NZ.canTrade(S)) opts.push({ label: 'Let\'s trade.', fn: () => { g.ui.openNazTrade(n); return null; } });
     if (N.stance === 'trader') opts.push({ label: 'I want to serve the Tomb, not just sell to it.', fn: () => { N.stance = 'servant'; N.favor += 5; NZ.rankUp(S); g.journal('You offered your service to the Great Tomb of Nazarick, and Lupusregina accepted it on its behalf.', true); return { who: n.name, text: '"Ooh, ambitious! I\'ll tell the master." She leans close. "Don\'t disappoint him. I\'d hate to have to visit you."', opts: [back] }; } });
@@ -469,41 +467,15 @@ function guestAsk(g, n, ent) {
     { label: 'Step through the Gate', fn: () => { NZ.guestVisit(S, S.t); g.enterTomb('guest'); return null; } },
     back] };
 }
-// The guild's members on their way home (rpg/supreme.js): who has come back to the Tomb so far.
-function supremeNews(g, n, ent) {
-  const S = g.S, h = SUP.homeSoFar(S, dayOf(S.t)), count = h.named.length + h.unnamed;
-  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
-  const names = h.named.map((m) => m.name);
-  const text = !count
-    ? '"Not one. Not yet." For once she is not smiling. "Lord Ainz still waits for them, every night. If you ever meet one of them on the road, you tell them where we are."'
-    : `"${count} of the master's ${h.of} friends have come home!" She can hardly sit still. ${names.length ? `"${names.join(', ')}${h.unnamed ? `, and ${h.unnamed} more` : ''}."` : `"${count} of them so far."`}\n\n${count >= h.of ? '"All of them. Every single one. The Tomb has not been this loud in years."' : '"The rest are still out there somewhere. Lord Ainz keeps the lights on for them."'}`;
-  return { who: n.name, text, opts: [back] };
-}
-// A guild member's camp on the road to the Tomb: who they are, showing them the way, and the help they give once.
-function guildCamp(g, id) {
-  const S = g.S, m = MEMBER[id], day = dayOf(S.t), first = !SUP.met(S, id);
-  SUP.meet(S, id, day);
-  if (first) g.journal(`You met ${m.name} of Ainz Ooal Gown at their camp on the road to the Great Tomb of Nazarick.`, true);
-  const intro = first
-    ? `Someone sits by the fire with a hood pulled low and a cloak over everything else. When you come close they look up, and whatever is under the hood is not human. Then they ask, almost shyly, whether you have heard of a great tomb in the grasslands. They give the name ${m.name}.`
-    : `${m.name} makes room for you at the fire.`;
-  const root = () => guildCampMenu(g, m, `${intro}\n\n"${m.line}"`);
-  return root();
-}
-const HELP_LABEL = { train: 'Ask them to train you', gift: 'Ask if they can spare anything', mend: 'Ask them to tend your wounds', chest: 'Ask what they found on the way', event: 'Ask what they have heard on the road' };
-function guildCampMenu(g, m, text) {
-  const S = g.S, day = dayOf(S.t), back = { label: 'Back', fn: () => guildCampMenu(g, m, `${m.name} pokes at the fire.`) };
-  const reply = (r) => ({ who: m.name, sub: m.title, text: r.err || r.text, opts: [back] });
-  const told = SUP.sup(S).told[m.id] != null, gone = day >= SUP.homeDay(S, m);
-  const opts = [
-    { label: 'Who are you?', fn: () => ({ who: m.name, sub: m.title, text: `${m.desc}\n\nOne of the Forty-One of Ainz Ooal Gown, the guild that built the Great Tomb of Nazarick.`, opts: [back] }) },
-    told || gone ? { label: 'Tell them the way to the Great Tomb (done)', off: true, fn: () => null }
-      : g.knowsTomb() ? { label: 'Tell them the way to the Great Tomb', fn: () => reply(g.campTell(m.id)) }
-        : { label: 'Tell them the way to the Great Tomb (you do not know it yourself)', off: true, fn: () => null },
-    SUP.helped(S, m.id) ? { label: `${HELP_LABEL[m.help.kind]} (done)`, off: true, fn: () => null } : { label: HELP_LABEL[m.help.kind], fn: () => reply(g.campHelp(m.id)) },
-    { label: 'Leave them to their fire', fn: () => null },
-  ];
-  return { who: m.name, sub: m.title, text, opts };
+// The Supreme Beings, as the Tomb's people speak of them (data/guild_members.js). As in the story, only Ainz is in
+// this world: the others are remembered and talked about, and appear nowhere else in the game.
+function supremeTalk(g, n, ent, page = 0) {
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, per = 7, list = MEMBERS.slice(page * per, page * per + per);
+  const text = page ? '"Who else?" She is enjoying this.' : `"The Supreme Beings. Forty-one of them made this place, and everyone in it." For once Lupusregina is not smiling. "Then one by one they stopped coming, until only Lord Ainz was left. He is the only one who stayed. He keeps their rooms ready and their banners up, and he doesn't talk about it." She brightens, a little too quickly. "We talk about them, though. Ask me about any of them."\n\n(${MEMBERS.length} of the ${GUILD_SIZE} are named here: those this game could confirm. Nobody in the game has seen any of them but Ainz.)`;
+  return { who: n.name, text, opts: [
+    ...list.map((m) => ({ label: m.name, fn: () => ({ who: n.name, sub: m.title, text: `"${m.name}." She takes a moment, as if to get it right.\n\n${m.desc}`, opts: [{ label: 'Ask about another', fn: () => supremeTalk(g, n, ent, page) }, back] }) })),
+    ...((page + 1) * per < MEMBERS.length ? [{ label: 'Others…', fn: () => supremeTalk(g, n, ent, page + 1) }] : []),
+    back] };
 }
 // Where one of the Ninth Floor's household is at this moment (data/ninth_folk.js), for their page; null for others.
 // where one of the Tomb's people is now, for those who live on a floor this game has built (the Ninth, the Sixth)

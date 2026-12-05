@@ -317,7 +317,8 @@ function temple7(p) {
   p.box(45, BASE, Cl.z0, 47, BASE, Cl.z1 - 1, B.CARPET);
   for (const [x, z] of BRAZIERS7) { p.set(x, BASE + 1, z, B.DARKSTONE); p.set(x, BASE + 2, z, B.CAMPFIRE); }
   p.set(37, BASE + 1, 338, B.DESK); p.set(38, BASE + 1, 338, B.CHAIR);
-  for (let z = 330; z <= 341; z++) p.box(Cl.x0 + 1, BASE + 1, z, Cl.x0 + 1, BASE + 4, z, B.BOOKSHELF);
+  p.set(55, BASE + 1, 338, B.DESK); p.set(54, BASE + 1, 338, B.CHAIR); // the Magister's (data/deep_folk.js)
+  for (let z = 330; z <= 341; z++) for (const x of [Cl.x0 + 1, Cl.x1 - 1]) p.box(x, BASE + 1, z, x, BASE + 4, z, B.BOOKSHELF);
   for (let x = 33; x <= 41; x += 4) for (const z of [326, 336]) p.set(x, T.roof - 2, z, B.LANTERN);
   arch(p, 46, Cl.z1, 1);
 }
@@ -426,19 +427,22 @@ export const F1_PLACES = {
     [sp(12, 246, FW), sp(10, 244, FN, 'work'), sp(13, 248, FS, 'work'), sp(8, 246)],
     [sp(52, 246, FW, 'watch'), sp(56, 243, FW), sp(56, 249, FW), sp(54, 246)]),
   stair1: stairPl(32),
+  door_down: { name: 'the stair down to the Second Floor', at: { x: 32, z: 263 }, via: [], spots: [sp(32, 263, FN)] },
 };
 export const F2_PLACES = {
   hall2: hallPl(95, 'the Upper Landing'),
   greathall: { name: 'the Great Hall', at: { x: 84, z: 228 }, via: v([95, 228], [90, 228]),
     spots: [sp(79, 216, FN, 'work', [[79, 228]]), sp(76, 224, FE, 'work', [[79, 228]]), sp(82, 224, FW, 'work', [[79, 228]]), sp(76, 233, FE, 'work', [[79, 228]]), sp(82, 233, FW, 'work', [[79, 228]]),
-      sp(88, 226, FW, 'watch'), sp(88, 230, FW, 'watch'), sp(79, 230, FN)] },
+      sp(88, 226, FW, 'watch'), sp(88, 230, FW, 'watch'), sp(79, 230, FN), sp(79, 213, FS, 'sit', [[79, 228]])] },
   brides: { name: 'the Brides\' Chamber', at: { x: 110, z: 218 }, via: v([95, 218], [106, 218]),
     spots: [{ ...sp(109, 213, FS, 'sleep', [[109, 218]]), bed: { x: 109, z: 212 } }, { ...sp(113, 213, FS, 'sleep', [[113, 218]]), bed: { x: 113, z: 212 } }, { ...sp(117, 213, FS, 'sleep', [[117, 218]]), bed: { x: 117, z: 212 } },
       sp(119, 222, FE, 'sit', [[119, 218]]), sp(111, 220), sp(115, 222), sp(114, 216)] },
-  capsule: { name: 'the door of the Black Capsule', at: { x: 98, z: 238 }, via: v([95, 238]), spots: [sp(99, 238, FE, 'watch'), sp(98, 237, FE), sp(98, 239, FE)] },
+  capsule: { name: 'the door of the Black Capsule', at: { x: 98, z: 238 }, via: v([95, 238]), spots: [sp(99, 238, FE, 'watch'), sp(98, 237, FE), sp(98, 239, FE), sp(100, 237, FE, 'work'), sp(100, 239, FE)] },
   gal2w: { name: 'the burial galleries', at: { x: 80, z: 250 }, via: v([95, 250]), spots: [sp(80, 250, FW), sp(74, 250, FW, 'work')] },
   gal2e: { name: 'the burial galleries', at: { x: 110, z: 250 }, via: v([95, 250]), spots: [sp(110, 250, FE), sp(116, 250, FE, 'work')] },
   stair2: stairPl(95),
+  door_up: { name: 'the stair up to the First Floor', at: { x: 95, z: 202 }, via: [], spots: [sp(95, 202, FS)] },
+  door_down: { name: 'the stair down to the Third Floor', at: { x: 95, z: 263 }, via: [], spots: [sp(95, 263, FN)] },
 };
 export const F3_PLACES = {
   hall3: hallPl(159, 'the Upper Landing'),
@@ -452,16 +456,42 @@ export const F3_PLACES = {
     [sp(141, 246, FW, 'work'), sp(137, 245, FW, 'work'), sp(138, 248, FN)],
     [sp(177, 246, FE), sp(181, 247, FE, 'work'), sp(184, 246, FE)]),
   stair3: stairPl(159),
+  door_up: { name: 'the stair up to the Second Floor', at: { x: 159, z: 202 }, via: [], spots: [sp(159, 202, FS)] },
 };
 export const F7_PLACES = {
-  landing: { name: 'the landing', at: { x: 46, z: 284 }, via: [], spots: [sp(42, 283, FS), sp(50, 283, FS), sp(46, 286), sp(44, 286)] },
+  landing: { name: 'the landing', at: { x: 46, z: 284 }, via: [], spots: [sp(42, 283, FS), sp(50, 283, FS), sp(46, 286), sp(44, 286), sp(40, 285, FE), sp(52, 285, FW)] },
   bridge: { name: 'the bridge over the lava', at: { x: 46, z: 301 }, via: [], spots: [sp(46, 301, FE, 'watch'), sp(46, 297), sp(46, 305)] },
   steps: { name: 'the temple steps', at: { x: 46, z: 318 }, via: [], spots: [sp(43, 319, FN, 'watch'), sp(49, 319, FN, 'watch'), sp(46, 317), sp(46, 320)] },
   braziers_w: { name: 'the west colonnade', at: { x: 27, z: 330 }, via: v([46, 318], [27, 318]), spots: [sp(26, 326, FW, 'work'), sp(26, 334, FW, 'work'), sp(27, 340, FW, 'work')] },
   braziers_e: { name: 'the east colonnade', at: { x: 65, z: 330 }, via: v([46, 318], [65, 318]), spots: [sp(66, 326, FE, 'work'), sp(66, 334, FE, 'work'), sp(65, 340, FE, 'work')] },
   cella: { name: 'the temple hall', at: { x: 46, z: 330 }, via: v([46, 322]), spots: [sp(42, 330, FE, 'work'), sp(50, 330, FW, 'work'), sp(46, 333), sp(35, 327, FW, 'work', [[46, 327]])] },
   sanctum: { name: 'the Guardian\'s study', at: { x: 41, z: 337 }, via: v([46, 322], [46, 337]),
-    spots: [sp(38, 338, FW, 'sit'), sp(41, 340, FW), sp(52, 340, FE)] },
+    spots: [sp(38, 338, FW, 'sit'), sp(41, 340, FW), sp(52, 340, FE), sp(54, 338, FE, 'sit')] },
+};
+// The Fourth Floor's shore (world/tomb.js builds the lake): its head under the arch, the lanterns down both sides,
+// and its foot. The main way runs round the shore from the arch.
+export const F4_PLACES = {
+  head4: { name: 'the head of the lake', at: { x: 114, z: 76 }, via: [], spots: [sp(114, 77, FS, 'watch'), sp(110, 76, FS)] },
+  lamps_w: { name: 'the lanterns on the west shore', at: { x: 105, z: 100 }, via: v([105, 74]), spots: [sp(105, 100, FE, 'work'), sp(105, 90, FE, 'work'), sp(105, 112, FE, 'work')] },
+  lamps_e: { name: 'the lanterns on the east shore', at: { x: 123, z: 100 }, via: v([123, 74]), spots: [sp(123, 100, FW, 'work'), sp(123, 90, FW, 'work'), sp(123, 112, FW, 'work')] },
+  foot4: { name: 'the foot of the lake', at: { x: 114, z: 120 }, via: v([105, 74], [105, 120]), spots: [sp(114, 120, FN, 'watch'), sp(110, 121, FN)] },
+};
+// The Eighth Floor: the roots of the great tree, three posts out on the wilderness, and the shrine among the cherry
+// trees. The main way runs east from the arch along the floor's north edge.
+export const F8_PLACES = {
+  roots: { name: 'the roots of the great tree', at: { x: 132, z: 321 }, via: v([136, 281], [136, 321]), spots: [sp(128, 321, FN, 'work'), sp(132, 320, FN, 'work'), sp(136, 323, FW)] },
+  post_w: { name: 'the western reach of the wilderness', at: { x: 112, z: 300 }, via: v([112, 281]), spots: [sp(112, 300, FW, 'watch')] },
+  post_s: { name: 'the southern reach of the wilderness', at: { x: 118, z: 335 }, via: v([118, 281], [118, 300]), spots: [sp(118, 335, FS, 'watch')] },
+  post_e: { name: 'the eastern reach of the wilderness', at: { x: 150, z: 320 }, via: v([136, 281], [136, 300], [150, 300]), spots: [sp(150, 320, FE, 'watch')] },
+  shrine: { name: 'the cherry-blossom shrine', at: { x: 147, z: 290 }, via: v([152, 281], [152, 290]), spots: [sp(145, 290, FN, 'work'), sp(149, 290, FN, 'work'), sp(147, 291, FN)] },
+};
+// The Treasury's first hall: the anteroom, the way down the middle, the heaps either side, and the black door.
+export const TREASURY_PLACES = {
+  ante: { name: 'the anteroom', at: { x: 177, z: 283 }, via: [], spots: [sp(174, 283, FS), sp(180, 283, FS)] },
+  hall_t: { name: 'the hall of gold', at: { x: 177, z: 300 }, via: [], spots: [sp(176, 300, FE, 'work'), sp(178, 300, FW)] },
+  heaps_w: { name: 'the western heaps', at: { x: 174, z: 297 }, via: v([177, 297]), spots: [sp(174, 297, FW, 'work'), sp(174, 301, FW, 'work')] },
+  heaps_e: { name: 'the eastern heaps', at: { x: 181, z: 301 }, via: v([177, 301]), spots: [sp(181, 301, FE, 'work'), sp(180, 309, FE, 'work')] },
+  vault: { name: 'the black door', at: { x: 177, z: 319 }, via: [], spots: [sp(175, 319, FS, 'watch'), sp(179, 319, FS)] },
 };
 export const F10_PLACES = {
   doors10: { name: 'the doors of the Throne Room', at: { x: 96, z: 70 }, via: [], spots: [sp(91, 66, FE, 'watch', [[96, 66]]), sp(101, 66, FW, 'watch', [[96, 66]])] },

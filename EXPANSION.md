@@ -22,6 +22,11 @@ what has not been started. Nothing is listed as done if it only exists as placeh
   the novels or the anime.
 - **Invented things are marked** in the README.
 
+- **The Forty-One are only talked about.** As in the story, Ainz is the only member of the guild in this world. The
+  other forty appear nowhere in the game: no figure, no camp, no homecoming. The Tomb's people speak of them, and
+  the records of who made whom name them. (An earlier version had them walking home to the Tomb across the
+  borderlands; that invented premise is gone.)
+
 ## Stage 1: the Tomb's people, as data (partial)
 
 Done:
@@ -68,8 +73,16 @@ full account.
 - **Getting about:** stairs that end in arches join the First to the Fifth, and the Seventh to the Eighth. The
   Pleiad's directory and each floor's Gate go to any floor your rank or the Ring opens: the First to the Fifth for a
   Trusted Agent, the Seventh and the Tenth for an Honoured Servant, the Eighth and the Treasury for the Ring alone.
-- **Keepers:** 35 of this game's own figures on the First, Second, Third, Fifth, Seventh and Tenth Floors. Each
-  keeps a day on its floor, and there are three meetings.
+- **Keepers:** 48 of this game's own figures on every floor a guest can reach. Each keeps a day on its floor, and
+  there are five meetings.
+- **The Tomb's own residents:** 13 of those keepers are characters made up for this game, one in each post the
+  story gives a named keeper on these floors (README, *The Tomb's own residents*): Lord Vorlund and Mother Husk
+  (Second Floor), Old Wick (Fourth), Old Halvard (Fifth), Magister Orvhal and the three Coal-Wardens (Seventh),
+  Brother Tegmen, the White Sentinel and Hollis (Eighth), Archivist Mehren (Tenth) and the Tallyman (Treasury).
+  - Each has their own name, look, day, lines and something they do for a guest.
+  - None is a renamed or redrawn copy of the story's character, and none stands in for one.
+  - Lord Vorlund walks the First and Third Floors for an hour a day each, coming and going by the arches of the
+    stairs: the first of the Tomb's people whose day crosses floors.
 - **Tested** (`tests/deep_floors.test.mjs`):
   - every place, spot, chair and bed, and every way between them, is clear;
   - every arrival and Gate spot is clear, and every arch can be walked into;
@@ -84,8 +97,7 @@ full account.
 Not built in Stage 2:
 - **Named characters:** the story's named residents of these floors have no figures there (Shalltear, Kyouhukou,
   Nigredo, Demiurge and the Evil Lords, Victim, Rubedo, Titus, Pandora's Actor). This game does not draw new figures
-  of the story's named characters.
-- **Empty floors:** the Fourth and Eighth Floors and the Treasury have nobody on them.
+  of the story's named characters; its own residents hold those posts.
 - **Rooms:**
   - the surface mausoleum;
   - the catacombs' traps and their full maze;
@@ -103,7 +115,7 @@ Built before Stage 2 (`js/world/tomb.js`):
   with the twins' room in it, a pool, and Pinison's orchard. All of it is much smaller than the story's.
 - **Ninth Floor**, which a guest can visit (Agent or higher, or the ring):
   - the Pleiades' station;
-  - the gallery of the members' rooms, with 24 of the 41 doors, lit as members come home;
+  - the gallery of the members' rooms, with 24 of the 41 doors, all shut;
   - Ainz's door;
   - the dining hall, the kitchen, the bar, the spa, and the maids' hall with its beds.
 - **Tenth Floor:** the hall before the Throne Room, and the Throne Room.
@@ -146,6 +158,7 @@ Done, for the Sixth Floor (`js/data/sixth_folk.js`, `js/game/sixth.js`), on the 
 Not done:
 - **Routines on the other built floors.** Cocytus, Neuronist, Gargantua and the Throne Room's people still stand
   in place.
+- **Duties across floors:** only Lord Vorlund's walks so far. Errands for a guest between floors are not built.
 - **The Tomb's named people outside the Ninth and Sixth Floors.** They have no routines yet. Lupusregina in Carne
   Village, and Narberal and Momon in E-Rantel, keep routines like any townsperson. The keepers of the other floors
   that Stage 2 added (this game's own figures) already keep days of their own on the same engine.

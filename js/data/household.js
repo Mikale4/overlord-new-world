@@ -15,6 +15,11 @@
 // rounds: how a day spent going between places is put ("going from room to room").
 //
 // override(p, day, h): a duty that comes before gatherings and the day (the maid of the day at the master's door).
+//
+// Off the floor for part of a day: out: [[from hour, to hour, where, door]] (the hours someone who lives here is
+// elsewhere in the Tomb, and the door they leave and come back by); within: [[from hour, to hour, door]] (someone who
+// lives on another floor and is only here for those hours, coming and going by that door), with elsewhere: where
+// they are the rest of the time. A door is a place of the floor's (game/household.js walks them to and from it).
 import { dayOf, hourOf } from '../sim/time.js';
 
 const KIND = (act) => (act === 'sit' || act === 'sleep' ? act : 'stand');
@@ -24,13 +29,20 @@ export function present(p, day) {
   return !(p.away || []).some(([a, b]) => day >= a && day <= b);
 }
 export const awayWhere = (p, day) => (p.from != null && day < p.from ? 'not yet in the Tomb' : (p.away || []).find(([a, b]) => day >= a && day <= b)?.[2] || null);
+// Where someone is at an hour when it is not on this floor (null: they are here, by the hour).
+export function outAt(p, h) {
+  const o = (p.out || []).find(([a, b]) => h >= a && h < b);
+  if (o) return o[2];
+  if (p.within && !p.within.some(([a, b]) => h >= a && h < b)) return p.elsewhere || 'elsewhere in the Tomb';
+  return null;
+}
 
 export function household({ folk, places, meetings, floor, rounds = 'going from place to place', override = () => null }) {
   const F = Object.fromEntries(folk.map((p) => [p.id, p]));
   const meetingFor = (id, day, h) => meetings.find((m) => m.who.includes(id) && h >= m.from && h < m.to && (m.fromDay == null || day >= m.fromDay));
   // What someone is doing at an hour of a day: { place, doing, act, meeting } (or null: not on the floor).
   function planOf(p, day, h) {
-    if (!present(p, day)) return null;
+    if (!present(p, day) || outAt(p, h)) return null;
     // a follower keeps their leader's place, except at the hours their own day names a place of its own
     const own = p.follows && p.day.find(([a, b]) => h >= a && h < b);
     if (p.follows && !own?.[2]) {
@@ -73,7 +85,7 @@ export function household({ folk, places, meetings, floor, rounds = 'going from 
     const p = F[id];
     if (!p) return null;
     const day = dayOf(t), pl = planOf(p, day, hourOf(t));
-    if (!pl) return `Away: ${awayWhere(p, day)}.`;
+    if (!pl) return `Away: ${(present(p, day) && outAt(p, hourOf(t))) || awayWhere(p, day)}.`;
     return `Now: on the ${floor}, ${placeName(pl.place).startsWith('the ') ? 'in ' : 'at '}${placeName(pl.place)}, ${pl.doing}.`;
   }
   // The day as a list, for asking someone about their work: "06:00 to 07:00: at the morning briefing, at the station".
@@ -81,12 +93,12 @@ export function household({ folk, places, meetings, floor, rounds = 'going from 
     const out = [];
     let cur = null;
     for (let q = 0; q < 24 * 4; q++) {
-      const h = q / 4, pl = planOf(p, day, h + 0.01);
-      const key = pl ? `${pl.doing}|${!p.follows && Array.isArray(p.day.find(([a, b]) => h >= a && h < b)?.[2]) ? 'round' : pl.place}` : 'away';
-      if (!cur || cur.key !== key) { cur = { key, from: h, to: h + 0.25, pl }; out.push(cur); } else cur.to = h + 0.25;
+      const h = q / 4, pl = planOf(p, day, h + 0.01), where = pl ? null : (present(p, day) && outAt(p, h + 0.01)) || 'away';
+      const key = pl ? `${pl.doing}|${!p.follows && Array.isArray(p.day.find(([a, b]) => h >= a && h < b)?.[2]) ? 'round' : pl.place}` : `away|${where}`;
+      if (!cur || cur.key !== key) { cur = { key, from: h, to: h + 0.25, pl, where }; out.push(cur); } else cur.to = h + 0.25;
     }
     const hh = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-    return out.map((c) => `${hh(c.from)} to ${hh(c.to % 24)}: ${!c.pl ? 'away' : c.key.endsWith('|round') ? `${c.pl.doing}, ${rounds}` : c.pl.doing.includes(placeName(c.pl.place)) ? c.pl.doing : `${c.pl.doing}, ${placeName(c.pl.place)}`}`);
+    return out.map((c) => `${hh(c.from)} to ${hh(c.to % 24)}: ${!c.pl ? c.where : c.key.endsWith('|round') ? `${c.pl.doing}, ${rounds}` : c.pl.doing.includes(placeName(c.pl.place)) ? c.pl.doing : `${c.pl.doing}, ${placeName(c.pl.place)}`}`);
   }
   return { folk, F, places, meetings, floor, planOf, spotsOf, layout, placeName, whereNow, dayPlan };
 }

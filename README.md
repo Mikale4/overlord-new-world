@@ -910,46 +910,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Gashokukochuuou is only named in what was available to check, so its entry says so and guesses nothing.
   - The Five Worst are not grouped as such: the sources could not confirm who all five are.
 
-**The guild's members on the road** (`js/data/guild_members.js`, `js/rpg/supreme.js`)
-- **The premise is invented.** In the story, Momonga is the only member of Ainz Ooal Gown in the New World. Here,
-  the other forty woke up scattered across the borderlands when YGGDRASIL shut down. Over the months, each makes
-  their way to the Great Tomb.
-- **Who.** Twenty members have names:
+**The Forty-One: talked about, never met** (`js/data/guild_members.js`)
+- **As in the story, Ainz is the only member of Ainz Ooal Gown in this world.** The other forty are not in the game:
+  no camp, no figure, no homecoming. They live on in what the Tomb's people say about them, and in the records of
+  who made whom.
+- **Talking about them.** A friend of the Tomb (a servant or a supplier) can ask Lupusregina in Carne Village to
+  *tell me about the Supreme Beings*. She says how they built the Tomb and went away one by one, and tells you about
+  any of the twenty whose names this game could confirm:
   - Touch Me, Ulbert Alain Odle, Warrior Takemikazuchi, Tabula Smaragdina, Herohero and Nishikienrai;
   - Peroroncino, Bukubukuchagama, Amanomahitotsu, Blue Planet, Punitto Moe, Bellriver, Yamaiko and Ankoro Mochi
     Mochi;
   - Luci★Fer, Variable Talisman, Whitebrim, Garnet, Genjiro and Coup de Grâce.
 
-  These are the names I could confirm. What each is known for (and which of the Tomb's people they made) comes
-  from the story, and only where I could check it. The last five are confirmed as names and little else, so they
-  say little about themselves.
-
-  I could not confirm the names of the other twenty, so they are counted, not named. They come home on their own
-  days, and the Tomb's friends hear of it.
-- **Their camps.** Each named member camps at two or three places on the way, a few weeks at each, then reaches
-  the Tomb on a set day, between day 20 and day 200.
-  - A camp is a tent, a bedroll and a fire on open ground away from any settlement. Only the camp is drawn,
-    because the member keeps out of sight under a hood.
-  - When a member moves camp, a rumour says roughly where: the region, and how far and which way from the
-    nearest named place.
-  - If you have met them, your journal follows them from camp to camp.
-- **At the fire** (walk up to the camp):
-  - They introduce themselves, tell you who they are and say something of their own.
-  - **Tell them the way to the Great Tomb**, if you know it (you have found it, or the Tomb has dealt with you).
-    They get there in 3 days instead. A servant of the Tomb gains 20 favour for it. You can do this once per
-    member.
-  - **Their help**, once each:
-    - training: XP for you and everyone with you, worth part of a level each;
-    - a gift from their pack: a tome, scrolls, potions or mithril;
-    - healing: your whole party back to full, injuries included;
-    - what they found under the ruins: the nearest unopened World Item cache and its seal;
-    - what they heard on the road: the next big event and roughly when.
-- **Coming home.**
-  - Each arrival starts a rumour from the Tomb.
-  - Your journal records the arrival if you had met them, or if you serve or trade with the Tomb.
-  - Lupusregina will tell you who has come home so far, and how many are still out there.
-- **What is invented:** the whole premise, every route and date, every line they say, the help they give, and
-  the camps themselves.
+  What each is known for, and which of the Tomb's people they made, comes from the story, and only where I could
+  check it; the last five are confirmed as names and little else. The other twenty are counted, not named.
+- **Their rooms** on the Ninth Floor stay shut, and nobody answers a knock. The maids clean them every morning all
+  the same.
+- **What is invented:** every word Lupusregina says about them.
+- **Removed:** an earlier version of this game had the forty wake up scattered across the borderlands, camp on the
+  roads and walk home to the Tomb. That premise was this game's own invention, not the story's, and it is gone.
+  Old saves load without it.
 
 **Arenas**
 - **Three arenas, in the three great cities**, each a real place you walk into, with stands, a crowd in them by day
@@ -1137,8 +1117,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   come out where you stood.
   - **What is built:**
     - the Pleiades' station;
-    - the long gallery of the guild members' rooms, with 24 of the 41 doors. A door is lit once its member has
-      come home to the Tomb (see *The guild's members on the road*);
+    - the long gallery of the guild members' rooms, with 24 of the 41 doors, all shut (see *The Forty-One:
+      talked about, never met*);
     - the door to Ainz's own room at the gallery's end;
     - the dining hall, the kitchen, the bar, the spa, and the maids' hall with its beds and Pestonya's desk.
   - **Who lives there:** 14 people, each a figure of their own:
@@ -1297,21 +1277,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Ashurbanipal, the Great Library, now open off its west wall through a door framed in gold: rows of shelves,
       carpeted aisles, and reading desks with chairs;
     - the Throne Room's doors stay shut to a guest, and walking up to them puts you back.
-  - **Who keeps them:** 35 figures in all, each on its own spot and keeping its own day. All of them are this game's
-    own (see below).
+  - **Who keeps them:** 48 figures in all, each on its own spot and keeping its own day. All of them are this game's
+    own (see below), and 13 of them are the Tomb's own residents (see *The Tomb's own residents*).
 
     | Floor | Who is there |
     | --- | --- |
     | First | 4 skeleton guards (one at the barred stair, one in the chapel, two walking rounds from room to room) and a ghoul sexton who tends the chapel, the ossuary and the coffins by the hour |
-    | Second | 3 vampire brides (on duty in the Great Hall and the galleries, resting in their beds in the Brides' Chamber from 8 to 14), a guard at the Black Capsule and a guard on a round |
-    | Third | 2 wraiths (the bone pit, the pillared hall), a guard at the stair down, a guard on a round, and a zombie gravedigger |
-    | Fifth | 3 frost maidens (the dome and the two halves of the ring of crystals) and 2 wraiths at the Frozen Prison |
-    | Seventh | 2 demon guards on the temple steps, an imp who tends the braziers, an imp with a ledger who carries the reports, a demon scribe at the desk in the study, and a watcher on the bridge |
-    | Tenth | 2 Death Knights at the Throne Room's doors, 2 Elder Liches in the Hall of Statues' alcoves, 2 golems at the library door, and 3 lich librarians (shelving, copying at a desk, cataloguing) |
+    | First | (and Lord Vorlund, walking the galleries from 10 to 11) |
+    | Second | **Lord Vorlund** in the high seat and **Mother Husk** at the Black Capsule; 3 vampire brides (on duty in the Great Hall and the galleries, resting in their beds in the Brides' Chamber from 8 to 14), a guard at the Black Capsule and a guard on a round |
+    | Third | 2 wraiths (the bone pit, the pillared hall), a guard at the stair down, a guard on a round, and a zombie gravedigger (and Lord Vorlund, from 15 to 16) |
+    | Fourth | **Old Wick**, who keeps the lamps along the lake shore |
+    | Fifth | **Old Halvard** on the porch of the Frozen Prison; 3 frost maidens (the dome and the two halves of the ring of crystals) and 2 wraiths at the Frozen Prison |
+    | Seventh | **Magister Orvhal** at his desk, and the three Coal-Wardens **Cinder**, **Slag** and **Ember**; 2 demon guards on the temple steps, an imp who tends the braziers, an imp with a ledger who carries the reports, a demon scribe at the desk in the study, and a watcher on the bridge |
+    | Eighth | **Brother Tegmen** at the roots of the great tree, **the White Sentinel** walking its three posts, and **Hollis** at the cherry shrine |
+    | Tenth | **Archivist Mehren** at the reading tables; 2 Death Knights at the Throne Room's doors, 2 Elder Liches in the Hall of Statues' alcoves, 2 golems at the library door, and 3 lich librarians (shelving, copying at a desk, cataloguing) |
+    | Treasury | **the Tallyman**, counting the gold |
 
-  - **They meet:** the brides light the Great Hall's candles together (20 to 21); the three frost maidens meet at
-    the dome's door at dawn (6 to 7); the ledger imp reads the morning's reports to the scribe in the study (9 to
-    10).
+  - **They meet:** Lord Vorlund and the brides light the Great Hall's candles together (20 to 21); the three frost
+    maidens meet at the dome's door at dawn (6 to 7); the ledger imp reads the morning's reports to the scribe and
+    Magister Orvhal in the study (9 to 10); the Coal-Wardens meet on the landing (14 to 15); Tegmen and Hollis talk
+    under the cherry trees (16 to 17).
   - **Speak to anyone,** as on the Ninth Floor: their lines, their day, their record. The mindless ones (the
     skeleton guards, the wraiths, the zombie, the Death Knights, the golems) can only be looked at and watched a
     while; they do not talk, bow or do favours.
@@ -1339,7 +1324,29 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     All of them but Titus have an entry in Lupusregina's pages; Titus is not in the game at all.
 
     Cocytus, Shalltear, Victim and Pandora's Actor keep the figures this game already gave them in the Throne Room.
-    The Fourth and Eighth Floors and the Treasury have nobody on them.
+    Their posts on these floors are held by characters of this game's own (below).
+- **The Tomb's own residents** (`js/data/deep_folk.js`, marked `own`; what they do in `js/game/floor.js`). Where the
+  story gives one of these floors a named keeper, this game puts a character of its own in the post: thirteen
+  people made up for this game, each with a name, a look, a manner, a day and lines of their own. **None of them is
+  the story's character renamed or redrawn**, and none stands in for one; the story's people are still not drawn.
+  Their records say "Made up for this game".
+
+  | Who | Where, and their day | What they do for you |
+  | --- | --- | --- |
+  | **Lord Vorlund, Warden of the Catacombs**: an old, broad vampire with a white beard, in moss-green plate, with a mace | The high seat of the Second Floor's Great Hall; walks his floor from 8 to 10, the First Floor from 10 to 11 and the Third from 15 to 16 (by the arches of the stairs), and leads the lighting of the hall at 20 | Shows you round the Second Floor, stop by stop (once a day) |
+  | **Mother Husk, Keeper of the Black Capsule**: a stooped ghoul woman in brown, with a staff | At the bars of the Black Capsule, feeding what lives behind them; rests her back in the gallery from 13 to 14 | An antidote (once a day) |
+  | **Old Wick, the Lamplighter of the Lake**: a tall, thin drowned man in oilskins, always dripping | The Fourth Floor's shore: trims the lamps 6 to 8, lights them 18 to 20, and watches the water between | An hour sitting by the water: your party's SP back (once a day) |
+  | **Old Halvard, the Frost-Reader**: the oldest of the frost spirits, a white-bearded old man in white fur | A chair on the porch of the Frozen Prison, 6 to 22; reads the crystals 12 to 13; sleeps in the drifts behind the house | Reads the frost for the nearest unopened chest in the world, from where you came in (once a day) |
+  | **Magister Orvhal of the Red Temple**: an ash-grey demon with ram's horns and a black beard, in an oxblood robe | His desk in the Seventh Floor's study; the temple hall 12 to 13; the landing 18 to 19; hears the morning's reports | Tells you where you stand with the Tomb: your favour, what the next standing needs, the floors open to you |
+  | **Cinder, Slag and Ember, the Coal-Wardens**: a lean red demon in an iron mask with a spear; a huge black one in a leather apron; a small orange one with wings | The landing and the bridge; the braziers; the temple hall. They meet on the landing at 14 | Keep the floor (they talk, but do no favours) |
+  | **Brother Tegmen, Keeper of the Great Tree**: a beetle-man the height of a child, green-shelled, in an apron | The roots of the Eighth Floor's great tree, all day | A Leaf of the Great Tree (restores 20 HP and 25 MP; once a day) |
+  | **The White Sentinel**: a tall knight in bone-white plate and a closed helm, with a two-handed sword; it does not speak | Walks three posts at the edge of the wilderness, round the clock | Nothing: it keeps watch |
+  | **Hollis, Keeper of the Cherry Shrine**: a grey-haired half-elf woman in white and moss green | Sweeps the shrine among the cherry trees; keeps a vigil there at night | A prayer: your party's MP back (once a day) |
+  | **Archivist Mehren of the Great Library**: a mummy in a deep blue robe, with brass spectacles over his bandages | The library's reading tables; goes along the shelves 8 to 10 and 18 to 20 | An hour reading with him: some experience for your party (once a day) |
+  | **The Tallyman of the Treasury**: a gilded automaton with green glass eyes | Walks the Treasury's hall from end to end, counting | Counts your pack: what it is worth, and the best thing in it |
+
+  On the Eighth Floor and in the Treasury, where only the Ring's bearer comes, they greet you as one.
+  - **What is this game's own:** all of it: the people, their names, looks, days, meetings, lines and favours.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
   - after being warned off and coming back an hour or more later, unless you have been sent for;
   - after refusing Ainz in the throne room, or being dropped from his service;
@@ -1579,10 +1586,9 @@ These are honestly missing or only partial. None of them has a button pretending
       World Items, the Avatara) is not.
   - **Missing people:**
     - The named characters who live on the floors built in Stage 2 have no figures there (listed under *The rest
-      of the Tomb, as a guest*).
+      of the Tomb, as a guest*); characters of this game's own hold their posts.
     - On the Ninth Floor only 4 of the 41 General Maids are there. On the Sixth, only Fenrir of Aura's beasts is
       there.
-    - The Fourth and Eighth Floors and the Treasury have nobody on them.
   - **The Guardians in the Throne Room** stand in place and have a few lines each, not conversations.
   - **Not in the game:**
     - Victim's death, which binds everything round it;

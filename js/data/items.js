@@ -180,6 +180,7 @@ add('smoke_pellet', { name: 'Smoke Pellet', type: 'consumable', stack: true, val
 add('bread', { name: 'Bread', type: 'consumable', stack: true, value: 2, weight: 0, use: { heal: 6, field: true, food: true } });
 add('rations', { name: 'Travel Rations', type: 'consumable', stack: true, value: 5, weight: 0, use: { heal: 12, field: true, food: true } });
 add('nazarick_apple', { name: 'Apple from the Sixth Floor', type: 'consumable', stack: true, value: 40, weight: 0, use: { heal: 30, sp: 15, field: true, food: true }, desc: 'A red apple from the orchard Pinison Pol Perlia keeps on the Sixth Floor of Nazarick, under a sky that never burns it. Crisp, and sweeter than anything grown outside.' });
+add('great_tree_leaf', { name: 'Leaf of the Great Tree', type: 'consumable', stack: true, value: 60, weight: 0, use: { heal: 20, mp: 25, field: true }, desc: 'A broad green leaf from the one living tree on the Eighth Floor of Nazarick, given by the beetle who tends it. Chewed, it tastes of rain, and clears the head (restores 20 HP and 25 MP).' });
 add('roast_meat', { name: 'Roast Meat', type: 'consumable', stack: true, value: 8, weight: 0, use: { heal: 20, sp: 10, field: true, food: true } });
 add('herb_stew', { name: 'Herb Stew', type: 'consumable', stack: true, value: 15, weight: 0, use: { heal: 30, mp: 8, field: true, food: true } });
 add('ale', { name: 'Ale', type: 'consumable', stack: true, value: 3, weight: 0, use: { sp: 5, field: true, food: true } });

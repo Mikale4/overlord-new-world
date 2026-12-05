@@ -17,7 +17,9 @@ const { TIMELINE } = await import('../js/sim/director.js');
 const { SPOTS, TOMB, FIFTH_PLACES, DOME5, CRYSTALS5, HOUSE5, tombMapImage } = await import('../js/world/tomb.js');
 const { B } = await import('../js/data/blocks.js');
 const DEEP = await import('../js/world/deep.js');
-const { DEEP_HOUSEHOLDS, deepWhereNow } = await import('../js/data/deep_folk.js');
+const { DEEP_HOUSEHOLDS, OWN_RESIDENTS, deepWhereNow } = await import('../js/data/deep_folk.js');
+const { outAt } = await import('../js/data/household.js');
+const CH = await import('../js/rpg/character.js');
 const { FLOOR_DEFS, FLOOR_ORDER, mayVisit } = await import('../js/game/floor.js');
 const { FOLK } = await import('../js/data/nazarick_folk.js');
 
@@ -40,7 +42,8 @@ function lineClear(a, b) {
   return null;
 }
 // each floor with people on it: where a guest comes in, on the main way every place is reached from
-const HUBS = { f1: { x: 32, z: 206 }, f2: { x: 95, z: 206 }, f3: { x: 159, z: 206 }, f5: { x: 46, z: 72 }, f7: { x: 46, z: 284 }, f10: { x: 96, z: 106 } };
+const HUBS = { f1: { x: 32, z: 206 }, f2: { x: 95, z: 206 }, f3: { x: 159, z: 206 }, f5: { x: 46, z: 72 }, f7: { x: 46, z: 284 }, f10: { x: 96, z: 106 },
+  f4: { x: 114, z: 73 }, f8: { x: 104, z: 282 }, treasury: { x: 177, z: 282 } };
 
 test('the Tomb\'s map holds every floor, and the deeper floors keep to the level of the rest', () => {
   assert.equal(TOMB.base, 24, 'world/deep.js builds on the same floor level as world/tomb.js');
@@ -137,7 +140,7 @@ test('the floors are built as the story describes them, in this game\'s own way'
 test('each of them has a record, a figure, something to say, and a day on its floor\'s places', () => {
   let n = 0;
   for (const [fid, H] of Object.entries(DEEP_HOUSEHOLDS)) {
-    assert.ok(H.folk.length >= 5, `${fid} has people`);
+    assert.ok(H.folk.length >= (['f4', 'f8', 'treasury'].includes(fid) ? 1 : 5), `${fid} has people`);
     for (const p of H.folk) {
       n++;
       assert.ok(p.drawn && p.duty && Array.isArray(p.record) && p.record.length, `${fid} ${p.id}`);
@@ -146,18 +149,19 @@ test('each of them has a record, a figure, something to say, and a day on its fl
       assert.ok(p.preset || p.look, `${fid} ${p.id} has a figure`);
       assert.ok(H.places[p.home], `${fid} ${p.id} home ${p.home}`);
       assert.ok(!p.folk || FOLK[p.folk], `${fid} ${p.id} folk ${p.folk}`);
-      assert.ok(!/Shalltear Bloodfallen|Demiurge|Cocytus|Victim|Rubedo|Nigredo|Kyouhukou|Pandora/.test(p.name), `${p.id}: none of the story's named characters is drawn here`);
+      assert.ok(!/Shalltear|Demiurge|Cocytus|Victim|Rubedo|Nigredo|Kyouhukou|Pandora|Titus|Aureole|Gargantua|Mammon|Evil Lord/.test(p.name), `${p.id}: none of the story's named characters is drawn here`);
       for (const [a, b, place] of p.day) {
         assert.ok(a < b, p.id);
         for (const pl of [place].flat()) assert.ok(H.places[pl], `${fid} ${p.id}: ${pl}`);
       }
-      for (let h = 0; h < 24; h += 0.5) assert.ok(H.planOf(p, 100, h), `${fid} ${p.id} is somewhere at ${h}`);
+      // every hour of the day they are somewhere on the floor, or their day has taken them off it
+      for (let h = 0; h < 24; h += 0.5) assert.ok(!H.planOf(p, 100, h) !== !outAt(p, h), `${fid} ${p.id} is somewhere at ${h}`);
     }
     // and nobody is ever put on someone else's spot
     for (let h = 0; h < 24; h += 0.25) {
       const L = H.layout(at(100, h)), used = new Set();
       for (const w of Object.values(L)) { const k = w.place + ':' + w.spot; assert.ok(!used.has(k), `${fid} ${k} at ${h}`); used.add(k); }
-      assert.equal(Object.keys(L).length, H.folk.length, `${fid}: all of them on the floor at ${h}`);
+      assert.equal(Object.keys(L).length, H.folk.filter((p) => !outAt(p, h + 0.001)).length, `${fid}: all of them on the floor at ${h}, but those off it`);
     }
   }
   assert.ok(n >= 35, `${n} people`);
@@ -229,8 +233,8 @@ test('the Pleiad on watch opens a Gate only to the floors a guest\'s standing al
 });
 
 test('on each floor: its people on their spots, a Gate back, and every one of them answers when spoken to', () => {
-  for (const id of ['f1', 'f2', 'f3', 'f5', 'f7', 'f10']) {
-    const g = guest(4), d = FLOOR_DEFS[id];
+  for (const id of FLOOR_ORDER) {
+    const g = guest(4, !!FLOOR_DEFS[id].ring), d = FLOOR_DEFS[id];
     go(g, d.title);
     assert.equal(g.tomb.stage, id);
     assert.deepEqual([g.player.body.pos.x, g.player.body.pos.z].map(Math.floor), [d.in.x, d.in.z], `${id}: where you come out`);
@@ -347,3 +351,139 @@ test('they keep their days while you watch, the floor waits an hour with you, an
   assert.ok(!g.entities.list.some((x) => x.floorFolk || x.arch), 'and nothing of the floor came out with you');
 });
 const dayOf = (t) => Math.floor(t / DAY);
+
+// ------------------------------------------------------------------ the Tomb's own residents
+const OWN_IDS = ['vorlund', 'husk', 'wick', 'halvard', 'orvhal', 'cinder', 'slag', 'ember', 'tegmen', 'sentinel', 'hollis', 'mehren', 'tallyman'];
+test('the Tomb\'s own residents: a character of this game\'s own in each post the story gives a named keeper, each one distinct', () => {
+  assert.deepEqual(OWN_RESIDENTS.map((p) => p.id).sort(), [...OWN_IDS].sort());
+  const names = new Set(), looks = new Set();
+  for (const p of OWN_RESIDENTS) {
+    assert.ok(p.own && p.record.some((r) => /Made up for this game/.test(r)), `${p.id}: its record says it is this game's own`);
+    assert.match(p.drawn, /this game's own character/, p.id);
+    assert.ok(p.mute || (p.lines.first && p.lines.again && p.lines.ring), p.id);
+    names.add(p.name); looks.add(JSON.stringify([p.figure, p.look]));
+  }
+  assert.equal(names.size, OWN_RESIDENTS.length, 'each has a name of its own');
+  assert.equal(looks.size, OWN_RESIDENTS.length, 'and a look of its own');
+  // every floor a guest can be taken to has at least one of them living there, or walking it every day
+  for (const f of FLOOR_ORDER) assert.ok(FLOOR_DEFS[f].H.folk.some((p) => p.own), `${f} has one of them`);
+});
+
+test('Lord Vorlund walks the First Floor each morning and the Third each afternoon, by the arches of the stairs', () => {
+  const H = DEEP_HOUSEHOLDS, d = 100;
+  assert.equal(H.f2.planOf(H.f2.F.vorlund, d, 10.5), null, 'off the Second Floor at half past ten');
+  assert.equal(H.f1.planOf(H.f1.F.vorlund, d, 10.5).doing, 'walking the galleries of the First Floor');
+  assert.equal(H.f1.planOf(H.f1.F.vorlund, d, 12), null);
+  assert.ok(H.f3.planOf(H.f3.F.vorlund, d, 15.5) && !H.f2.planOf(H.f2.F.vorlund, d, 15.5));
+  assert.match(deepWhereNow('vorlund', at(d, 10.5)), /Now: on the First Floor/);
+  assert.match(deepWhereNow('vorlund', at(d, 15.5)), /Now: on the Third Floor/);
+  assert.match(deepWhereNow('vorlund', at(d, 12)), /Now: on the Second Floor, in the Great Hall, sitting in the high seat/);
+  assert.match(H.f2.whereNow('vorlund', at(d, 10.5)), /Away: on the First Floor/);
+  assert.match(H.f2.dayPlan(H.f2.F.vorlund, d).join('\n'), /10:00 to 11:00: on the First Floor.*\n.*\n15:00 to 16:00: on the Third Floor/);
+  // on the First Floor: he comes in by the arch of the stair down at ten, walks the galleries, and leaves by it at eleven
+  const g = guest(3), S = g.S, P = g.player.body.pos;
+  go(g, 'The First Floor');
+  const F = g.tomb.floor, day = dayOf(S.t), door = FLOOR_DEFS.f1.H.places.door_down.spots[0];
+  S.t = at(day, 9.9); F.refresh(true);
+  assert.ok(!g.tomb.find('nf1_vorlund'), 'not there before ten');
+  S.t = at(day, 10.01); F.refresh(false);
+  let e = g.tomb.find('nf1_vorlund');
+  assert.ok(e, 'here at ten');
+  assert.deepEqual([e.body.pos.x, e.body.pos.z], [door.x + 0.5, door.z + 0.5], 'he comes in at the arch');
+  P.x = 32.5; P.z = 240.5; // stand where you can see him
+  for (let i = 0; i < 600; i++) for (const x of [...g.entities.list]) x.update?.(x, 0.1);
+  assert.ok(Math.hypot(e.body.pos.x - door.x, e.body.pos.z - door.z) > 3, 'and walks on to his round');
+  S.t = at(day, 11.01); F.refresh(false);
+  assert.ok(e.leaving, 'at eleven he makes for the arch');
+  for (let i = 0; i < 3000 && g.tomb.find('nf1_vorlund'); i++) for (const x of [...g.entities.list]) x.update?.(x, 0.1);
+  assert.ok(!g.tomb.find('nf1_vorlund'), 'and is gone through it');
+  assert.equal(new Set(ids(g)).size, ids(g).length);
+  // talking to him there: his whole day, his own floor's
+  S.t = at(day, 10.5); F.refresh(true);
+  e = g.tomb.find('nf1_vorlund');
+  g.tomb.use(e);
+  assert.equal(g.shown.title, 'Lord Vorlund, Warden of the Catacombs');
+  pick(g, /Ask about their work/);
+  assert.match(g.shown.text, /00:00 to 08:00: sitting in the high seat/);
+});
+
+// talk to one of them at an hour of the day; what they say
+function meet(g, floor, id, h) {
+  const S = g.S;
+  if (g.tomb.stage !== floor) { // by the Gate that stands on each floor
+    g.tomb.use(g.tomb.find('gate')); pick(g, /To another floor/); pick(g, new RegExp(`^${FLOOR_DEFS[floor].title}$`)); pick(g, /Continue/);
+  }
+  S.t = at(dayOf(S.t), h); g.tomb.floor.refresh(true);
+  const e = g.tomb.find(`n${floor}_${id}`);
+  assert.ok(e, `${id} is on ${floor} at ${h}`);
+  g.tomb.use(e);
+  return e;
+}
+const offNow = (g, re) => g.shown.opts.find((o) => re.test(o.label)).off;
+const count = (S, id) => S.inv.filter((s) => s.id === id).reduce((a, s) => a + s.n, 0);
+
+test('what they do for a guest: the gifts and the hours with them come once a day; the tour, the accounts and the count any time', () => {
+  const g = guest(4, true), S = g.S, party = () => g.partyChars();
+  go(g, 'The Second Floor');
+  // Mother Husk: an antidote, once a day
+  meet(g, 'f2', 'husk', 12);
+  let n = count(S, 'antidote');
+  pick(g, /against poison/);
+  assert.equal(count(S, 'antidote'), n + 1);
+  meet(g, 'f2', 'husk', 12);
+  assert.ok(offNow(g, /against poison/), 'not twice in a day');
+  // Lord Vorlund shows you round the Second Floor; you follow him from stop to stop
+  const v = meet(g, 'f2', 'vorlund', 12);
+  pick(g, /show me the floor/);
+  assert.ok(v.tour?.length === 6);
+  const P = g.player.body.pos;
+  for (let i = 0; i < 6000 && v.tour; i++) { P.x = v.body.pos.x + 1; P.z = v.body.pos.z + 1; for (const x of [...g.entities.list]) x.update?.(x, 0.1); }
+  assert.ok(!v.tour, 'the tour comes to its end');
+  assert.ok(S.journal.some((j) => /Lord Vorlund.*showed you round the Second Floor/.test(j.text || j)));
+  // Old Wick: an hour by the water, and the party's SP back
+  for (const c of party()) c.sp = 0;
+  meet(g, 'f4', 'wick', 12);
+  const t0 = S.t;
+  pick(g, /Sit by the water/);
+  assert.ok(S.t >= t0 + HOUR - 60, 'an hour goes by');
+  assert.ok(party().every((c) => c.sp === CH.derived(c).maxSp && c.sp > 0), 'everyone\'s SP is back');
+  // Old Halvard reads the frost for the nearest chest nobody has opened
+  meet(g, 'f5', 'halvard', 9);
+  pick(g, /read the frost/);
+  assert.match(g.shown.text, /paces|right where you stand|Every box/);
+  // Magister Orvhal: where you stand
+  meet(g, 'f7', 'orvhal', 11);
+  pick(g, /where you stand/);
+  assert.match(g.shown.text, /You wear the Ring.*The floors open to you: First Floor, .*Treasury/);
+  // Brother Tegmen's leaf, and Hollis's prayer
+  meet(g, 'f8', 'tegmen', 12);
+  n = count(S, 'great_tree_leaf');
+  pick(g, /leaf of the Great Tree/);
+  assert.equal(count(S, 'great_tree_leaf'), n + 1);
+  for (const c of party()) c.mp = 0;
+  meet(g, 'f8', 'hollis', 12);
+  pick(g, /prayer/);
+  assert.ok(party().every((c) => c.mp === CH.derived(c).maxMp), 'everyone\'s MP is back');
+  // Archivist Mehren: an hour's reading, for experience
+  const xp = S.player.xp;
+  meet(g, 'f10', 'mehren', 12);
+  pick(g, /Read with him/);
+  assert.ok(S.player.xp > xp, 'the hour was worth something');
+  // the Tallyman counts your pack
+  meet(g, 'treasury', 'tallyman', 12);
+  pick(g, /count your pack/);
+  assert.match(g.shown.text, /Items: \d+\. Value, at the Treasury's prices: .*The best of it: /);
+  // a day later the gifts come again
+  S.t += 86400;
+  meet(g, 'f8', 'tegmen', 12);
+  assert.ok(!offNow(g, /leaf of the Great Tree/));
+});
+
+test('without the Ring, Orvhal tells a guest how far they are from the next standing', () => {
+  const g = guest(4), N = NZ.naz(g.S);
+  go(g, 'The Seventh Floor');
+  N.rank = 3; N.favor = 250;
+  meet(g, 'f7', 'orvhal', 11);
+  pick(g, /where you stand/);
+  assert.match(g.shown.text, /You are a Trusted Agent, with 250 in favour\. Honoured Servant is at 400: you are 150 short\. The floors open to you: First Floor, Second Floor, Third Floor, Fourth Floor, Fifth Floor\./);
+});

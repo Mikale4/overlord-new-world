@@ -12,7 +12,6 @@ import { penguinModel } from '../render/penguin.js';
 import { NINTH_DOORS, NINTH_BENCH, TOMB } from '../world/tomb.js';
 import { NF, NINTH, maidOfDay } from '../data/ninth_folk.js';
 import * as NZ from '../rpg/nazarick.js';
-import * as SUP from '../rpg/supreme.js';
 import * as CH from '../rpg/character.js';
 import { dayOf, HOUR, fmtClock } from '../sim/time.js';
 import { fmtCoins } from '../core/math.js';
@@ -111,15 +110,11 @@ export class NinthFloor extends Household {
     this.v.say('Sebas Tian', '"It would be a pleasure. This way, please." He sets off down the gallery at a pace that lets you keep up without hurrying.');
   }
   tourDone() { this.g.journal('Sebas Tian showed you round the Ninth Floor of the Great Tomb of Nazarick.'); }
-  // The members' doors: shut. As the guild comes home (rpg/supreme.js), there is light under more of them.
+  // The members' doors: shut, every one. As in the story, nobody behind them came to this world; only the master's
+  // room is lived in.
   door(e) {
-    const S = this.S, d = e.door9, day = dayOf(S.t);
-    if (d.kind === 'master') return this.masterDoor();
-    const h = SUP.homeSoFar(S, day), home = h.named.length + h.unnamed, lit = e.doorIdx < home;
-    const tail = home ? `\n\n(${home} of the Forty-One have come home so far. There is light under ${Math.min(home, NINTH_DOORS.length - 1)} of the doors on this wall.)` : '';
-    this.v.say('A member\'s door', lit
-      ? `There is light under this door now. You knock, and after a moment a voice on the other side asks who it is; then it says, not unkindly, that it is resting, and hopes you are enjoying the floor.${tail}`
-      : `A door of dark wood framed in gold, under a banner. You knock. Nobody answers. One of the Forty-One lived here, and the maids clean the room every morning all the same, in case whoever it was comes home tonight.${tail}`);
+    if (e.door9.kind === 'master') return this.masterDoor();
+    this.v.say('A member\'s door', 'A door of dark wood framed in gold, under a banner. You knock. Nobody answers. One of the Forty-One had this room. None of them has slept in it for a very long time, and the maids clean it every morning all the same.');
   }
   masterDoor() {
     const g = this.g, S = this.S, day = dayOf(S.t), mid = maidOfDay(day), maid = this.lay[mid]?.place === 'master' ? NF[mid] : null;

@@ -22,7 +22,6 @@ const { CANON_DB } = await import('../js/data/canon_db.js');
 const { FOLK } = await import('../js/data/nazarick_folk.js');
 const { buildDialogue } = await import('../js/game/dialogue.js');
 const { NEAR, DRINK } = await import('../js/game/ninth.js');
-const SUP = await import('../js/rpg/supreme.js');
 
 const HOUR = 3600, DAY = 86400, BASE = TOMB.base, GX = 158;
 const tomb = new World({}, cityGenerator('nazarick', {}));
@@ -328,15 +327,17 @@ test('a drink at the bar, Sebas\'s round of the floor, and Tuare\'s story', () =
   assert.match(g.shown.text, /Lord Sebas found me/);
 });
 
-test('the doors: shut, lit as the guild comes home; and pushing past to the master costs you', () => {
+test('the doors: the members\' rooms are shut and empty, every one, on any day; and pushing past to the master costs you', () => {
   const g = guest(), S = g.S, N = NZ.naz(S);
-  const h = SUP.homeSoFar(S, 60), home = h.named.length + h.unnamed;
-  assert.ok(home > 0 && home < 20, 'some of the guild are home by now');
-  g.tomb.use(g.tomb.find('door9_0'));
-  assert.match(g.shown.text, /light under this door/);
-  assert.match(g.shown.text, new RegExp(`${home} of the Forty-One have come home`));
-  g.tomb.use(g.tomb.find('door9_20'));
-  assert.match(g.shown.text, /Nobody answers/);
+  const t0 = S.t;
+  for (const t of [t0 + 200 * 86400, t0]) {
+    S.t = t;
+    for (const id of ['door9_0', 'door9_10', 'door9_20']) {
+      g.tomb.use(g.tomb.find(id));
+      assert.match(g.shown.text, /Nobody answers/);
+      assert.doesNotMatch(g.shown.text, /light under|come home/);
+    }
+  }
   const f0 = N.favor;
   const master = g.tomb.ents.find((e) => e.door9?.kind === 'master');
   g.tomb.use(master);

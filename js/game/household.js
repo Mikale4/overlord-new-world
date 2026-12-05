@@ -53,19 +53,39 @@ export class Household {
     const m = Math.floor(this.S.t / 60);
     if (m === this.min && !snap) return;
     this.min = m; this.lay = this.H.layout(this.S.t);
+    const h = hourOf(this.S.t);
     for (const p of this.H.folk) {
       const want = this.lay[p.id], e = this.ent(p.id);
-      if (want && !e) this.make(p, want);
-      else if (!want && e) this.v.drop(e.tid);
-      else if (e && snap) { e.tour = null; this.place(e, want); }
+      if (want && !e) this.make(p, want, snap ? null : this.doorFor(p, h, true));
+      else if (!want && e) {
+        const door = !snap && !e.leaving && this.doorFor(p, h, false);
+        if (door) this.leave(e, door);
+        else if (snap || !e.leaving) this.v.drop(e.tid);
+      } else if (e && snap) { e.tour = null; e.leaving = false; this.place(e, want); }
+      else if (e && e.leaving) { e.leaving = false; e.path = null; } // back before they reached the stair
     }
   }
+  // The door someone comes onto the floor by, or leaves it by, when their day takes them to another floor
+  // (data/household.js out and within). null: they simply appear or go (no such door on this floor).
+  doorFor(p, h, coming) {
+    const wins = p.within || p.out;
+    if (!wins) return null;
+    const cur = wins.find(([a, b]) => h >= a && h < b), last = wins.filter(([, b]) => b <= h).sort((x, y) => y[1] - x[1])[0];
+    const w = p.within ? (coming ? cur : last) : (coming ? last : cur), id = w?.[p.within ? 2 : 3];
+    return id && this.P[id] ? id : null;
+  }
+  // Off to another floor: they walk to the stair, and are gone (tick drops them there, or at once out of sight).
+  leave(e, door) {
+    e.leaving = true; e.tour = null; e.talking = false;
+    this.route(e, { place: door, spot: 0, kind: 'stand', act: null });
+  }
   model(p) { return humanoid(lookOf(p)); }
-  make(p, want) {
+  make(p, want, door = null) {
     const e = this.g.entities.makeEnt('scene', this.model(p), 0, this.y, 0, { name: p.name, talkable: true, reach: p.reach || 3, update: (e, dt) => this.tick(e, dt) });
     e.tid = this.prefix + p.id; e.who = p.id; e[this.tag] = p.id; e.tomb = { id: e.tid, label: `${p.beast || p.mute ? 'Look at' : 'Speak to'} ${p.name}` }; e.speed = p.speed;
     this.v.ents.push(e);
-    this.place(e, want);
+    if (door) { e.at = { place: door, spot: 0 }; this.pose(e, this.P[door].spots[0], { kind: 'stand' }); } // in by the stair; tick walks them on
+    else this.place(e, want);
     return e;
   }
   // Put someone exactly on their spot, in its pose: in the chair, in bed, standing their watch.
@@ -95,6 +115,7 @@ export class Household {
     e.path = path; e.goal = goal; e.state = 'walk'; e.work = false; e.best = 1e9; e.stuck = 0;
   }
   arrive(e) {
+    if (e.leaving) return this.v.drop(e.tid); // at the stair, and away to the next floor
     const goal = e.goal;
     e.path = null; e.at = { place: goal.place, spot: goal.spot };
     this.pose(e, this.P[goal.place].spots[goal.spot], goal);
@@ -104,9 +125,10 @@ export class Household {
   // ------------------------------------------------------------------ a frame, for each of them
   tick(e, dt) {
     this.refresh();
-    const want = this.lay[e.who];
+    if (!this.v.ents.includes(e)) return; // gone off the floor this minute
+    const want = this.lay[e.who], P = this.g.player.body.pos, d = Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z);
+    if (e.leaving) return !e.path || d > NEAR ? this.v.drop(e.tid) : this.walk(e, dt, P, d);
     if (!want) return;
-    const P = this.g.player.body.pos, d = Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z);
     if (e.talking) { if (!e.lying && e.state !== 'sit') { e.state = 'idle'; e.yaw = turn(e.yaw, Math.atan2(P.x - e.body.pos.x, P.z - e.body.pos.z), dt * 6); } return; }
     if (e.pause > 0) { e.pause -= dt; if (e.state === 'walk') e.state = 'idle'; return; }
     // showing you round comes before the day's plan
@@ -217,7 +239,7 @@ export class Household {
     const g = this.g, S = this.S, p = this.H.F[id], day = dayOf(S.t), w = this.lay[id];
     const back = (t) => () => this.menu(id, e, t), dumb = p.beast || p.mute;
     const opts = [
-      { label: dumb ? 'Watch it a while' : 'Ask about their work', fn: back(`${dumb ? p.duty : quoted(p.duty)}\n\n${p.name}'s day on the floor:\n${this.H.dayPlan(p, day).join('\n')}`) },
+      { label: dumb ? 'Watch it a while' : 'Ask about their work', fn: back(`${dumb ? p.duty : quoted(p.duty)}\n\n${p.name}'s day on the floor:\n${(p.homeH ? p.homeH.dayPlan(p.homeH.F[p.id], day) : this.H.dayPlan(p, day)).join('\n')}`) },
       { label: 'Their record', fn: back(`${(p.record || recordLines(p.folk)).join('\n')}${p.unknown.length ? `\nNot established by the story: ${p.unknown.join(', ')}.` : ''}\n\nHow this game draws them (its own design, not the official artwork): ${p.drawn}`) },
     ];
     const f = FOLK[p.folk];

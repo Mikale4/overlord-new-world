@@ -13,6 +13,7 @@
 //   drop: [key...]                       they leave
 //   pack: [{ members, place, r, aggro }] enemies who will fight you (real ones, on the ground)
 //   watch: { who, near, secs, warn, fight } | null   people who take it badly if you stay too close to them
+//   near: [a, b, d, wait]                 the beat waits (up to wait game minutes, default 4) for a and b to be within d
 //   scene: true                          the turning point: the event's own scene, with its choices
 //   do(G, live)                          anything else
 import { presetModel, playAction } from '../render/models.js';
@@ -32,7 +33,8 @@ export class Live {
   // Called every second or so: the next event worth seeing, an hour before it starts, is put to you once.
   check() {
     const g = this.g, S = g.S;
-    if (!S || this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active || g.city || g.tomb || S.abroad || g.convoy || g.aboard) return;
+    if (!S || this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active || g.tomb || g.city?.tomb || g.city?.road || g.city?.estate || g.convoy || g.aboard) return;
+    if (S.abroad && g.city?.region !== S.abroad.region) return; // abroad, but not on a city's streets
     this.resume();
     if (this.run) return;
     const due = dueSoon(g, S.t);
@@ -48,7 +50,7 @@ export class Live {
       if (!ev || outcome(S, id) != null || S.arcsDone?.[id] != null) { delete S.eventJoin[id]; continue; }
       const def = ev.live?.(g, ev.needs?.(g) || null);
       if (!def) { delete S.eventJoin[id]; continue; }
-      if (S.t >= ev.t + (def.beats[0]?.m || 0) * MIN && g.playerNear(def.at.x, def.at.z, def.r * 1.5)) { this.start(ev, ev.needs?.(g) || null); return; }
+      if (S.t >= ev.t + (def.beats[0]?.m || 0) * MIN && g.playerNear(def.at.x, def.at.z, def.r * 1.5, ev.abroad || null)) { this.start(ev, ev.needs?.(g) || null); return; }
     }
   }
   ask({ ev, why, start, def }) {
@@ -121,7 +123,8 @@ export class Live {
     const R = this.run, g = this.g;
     if (!R || g.mode === 'battle' || g.mode === 'dead' || g.mode === 'title') return;
     const S = g.S, P = g.player.body.pos, F = this.focus();
-    if (g.city || g.tomb || S.abroad) return this.leave();
+    // gone from where it happens: out of the city it is in, or (one of the borderlands) into a city, the Tomb or abroad
+    if (R.ev.abroad ? g.city?.region !== R.ev.abroad || g.tomb : g.city || g.tomb || S.abroad) return this.leave();
     if (g.mode === 'explore' && Math.hypot(P.x - F.x, P.z - F.z) > R.def.r * 1.8) return this.leave();
     if (g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active) return;
     const B = R.def.beats;
@@ -129,6 +132,8 @@ export class Live {
       const b = B[R.i];
       // the turning point waits for the event itself (sim/director.js fires it at its time and calls back here)
       if (b.scene && S.eventPending?.[R.ev.id] == null && outcome(S, R.ev.id) == null) return;
+      // a blow waits for the two to be face to face (for a few game minutes at most)
+      if (b.near && !this.close(b.near) && S.t < R.t0 + (b.m + (b.near[3] ?? 4)) * MIN) return;
       R.i++;
       this.beat(b, false);
       if (!this.run || g.mode !== 'explore') return;
@@ -136,6 +141,11 @@ export class Live {
     if (R.watch && !R.allowed) this.watching(dt);
     if (R.i >= B.length && S.eventPending?.[R.ev.id] != null) resolveEvent(g, R.ev.id, true);
     if (R.i >= B.length && outcome(S, R.ev.id) != null) this.end();
+  }
+  // [a, b, d]: the actors a and b are within d of each other (or one of them is not there)
+  close([a, b, d]) {
+    const R = this.run, A = R.actors[a], B = R.actors[b];
+    return !A || !B || Math.hypot(A.body.pos.x - B.body.pos.x, A.body.pos.z - B.body.pos.z) <= d;
   }
   watching(dt) {
     const R = this.run, W = R.watch, e = R.actors[W.who], P = this.g.player.body.pos;
@@ -233,6 +243,7 @@ export class Live {
     if (!key) return null;
     const e = R.actors[key];
     delete R.actors[key];
+    e.wasGoing = e.goal; // where a beat had sent them: they go on there when they are given back
     e.update = null; e.goal = null; e.borrowed = key;
     return e;
   }
@@ -244,6 +255,8 @@ export class Live {
     if (!R || R.actors[key]) return false;
     R.actors[key] = e;
     e.update = (ent, dt) => this.step(ent, dt);
+    if (e.wasGoing && e.state !== 'dead' && e.pose !== 'dead') { e.goal = e.wasGoing; e.path = null; e.needPath = true; }
+    delete e.wasGoing;
     return true;
   }
   // You walked away before it was over: it goes on without you.

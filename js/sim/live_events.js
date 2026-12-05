@@ -26,6 +26,8 @@ export const TEASE = {
   god_battle: () => 'Something is going on in the northern forest tonight. Hunters have come out of it white-faced, and the birds have left.',
   lizard_first: () => 'An army of the dead is marching through the marshes on the lizardmen\'s villages by the great lake.',
   lizard_second: () => 'A second army has come to the great lake, and a giant in ice-blue armour walks at the head of it.',
+  six_arms: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus comes back from the old butler\'s house white in the face. "The Eight Fingers took the girl he saved. Tuare. They left a letter: he is to come to a warehouse in the south, alone, tonight." He checks his katana. "He is not going alone. Neither am I."'
+    : 'Word in the street: the Eight Fingers took a girl from a house in the capital to get at the old man who keeps it, and told him to come to a warehouse in the south, alone, tonight. He is going. He is not going alone.',
   massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus means to stand beside Gazef Stronoff on the Katze Plains. He asks you to come with him.'
     : 'The Kingdom\'s army and the Empire\'s are drawn up on the Katze Plains. The battle is expected at noon.',
 };
@@ -156,6 +158,55 @@ export const LIVE = {
     { m: 0, scene: true },
     { m: 30, drop: ['cocytus', 'u1', 'u2', 'u3', 'l1', 'l2', 'zaryusu'] },
   ] }),
+  // The Six Arms night in the royal capital (sim/director.js six_arms): a warehouse in the Warehouse District, its
+  // door at (130, 202). Inside, four of Six Arms wait for Sebas with Tuare; out in the lane to the west, Zero waits with
+  // Succulent, who wears her face. Sebas goes in; Brain, Climb and Lockmeier take the lane. After the turning point
+  // (the scene, whatever you chose), Sebas kills the four inside, Climb and Lockmeier beat Succulent (unless you did),
+  // and Sebas walks out with Tuare and kills Zero with one blow. Who stands where, and every line, are this game's.
+  six_arms: (G) => {
+    // Brain Unglaus is there as in the story (he has no record of his own until he joins you), or with you
+    const B = G.S.npcs.brain, brainHere = !G.flag('brain.dead') && (B ? B.alive && !B.inParty : true);
+    const brain = brainHere || (!!B?.inParty && G.S.abroad?.region === 'capital');
+    const unless = (flag, b) => ({ do: (g, L, quick) => { if (!g.flag(flag)) L.beat(b, quick); } });
+    return { at: { x: 122, z: 203 }, r: 40, view: 8, stand: { x: 122, z: 206 }, lead: 25, where: 'at a warehouse in the Warehouse District', beats: [
+      { m: -20, put: [
+        ['peshurian', 'peshurian', { x: 128, z: 196 }, { name: 'Peshurian', face: { x: 130, z: 202 } }], ['malmvist', 'malmvist', { x: 132, z: 196 }, { name: 'Malmvist', face: { x: 130, z: 202 } }],
+        ['edstrom', 'edstrom', { x: 129, z: 195 }, { name: 'Edström', face: { x: 130, z: 202 } }], ['davernoch', 'davernoch', { x: 131, z: 195 }, { name: 'Davernoch', face: { x: 130, z: 202 } }],
+        ['tuare', 'tuare', { x: 130, z: 194 }, { name: 'Tuare', state: 'sit', face: { x: 130, z: 202 } }],
+        ['g1', 'mercenary', { x: 128, z: 204 }, { name: 'Eight Fingers Guard' }], ['g2', 'mercenary', { x: 132, z: 204 }, { name: 'Eight Fingers Guard' }],
+        ['zero', 'zero', { x: 111, z: 197 }, { name: 'Zero', face: { x: 122, z: 203 } }], ['succulent', 'succulent', { x: 115, z: 199 }, { name: 'A girl in a maid\'s dress', face: { x: 122, z: 203 } }]],
+        say: ['An Eight Fingers guard', 'Eyes on the lane. The letter said he comes alone.'] },
+      { m: -14, put: [['sebas', 'sebas', { x: 140, z: 206 }, { name: 'Sebas Tian' }], ['climb', 'climb', { x: 141, z: 208 }, { name: 'Climb' }], ['lockmeier', 'lockmeier', { x: 142, z: 205 }, { name: 'Lockmeier' }],
+        ...(brainHere ? [['brain', 'brain', { x: 142, z: 207 }, { name: 'Brain Unglaus' }]] : [])],
+        go: [['sebas', { x: 130, z: 206 }], ['climb', { x: 127, z: 207 }], ['lockmeier', { x: 126, z: 205 }], ['brain', { x: 128, z: 208 }]] },
+      { m: -10, say: [['An Eight Fingers guard', 'That\'s him. And he\'s brought friends.'], ['Sebas Tian', 'I was asked to come alone. I am sorry to disappoint you.']] },
+      { m: -8, go: [['sebas', { x: 130, z: 203 }]], act: [['g1', 'attack']] },
+      { m: -7, act: [['sebas', 'smash'], ['g1', 'dead'], ['g2', 'dead']] },
+      { m: -6, go: [['sebas', { x: 130, z: 198 }], ['climb', { x: 117, z: 202 }], ['lockmeier', { x: 118, z: 200 }], ['brain', { x: 113, z: 200 }]],
+        say: brain ? ['Brain Unglaus', 'Go and get her, old man. We\'ll take whatever is waiting out here.'] : ['Climb', 'Go, Sebas-sama. We will watch the lane!'] },
+      { m: -3, say: [['(From inside the warehouse)', 'A man\'s voice, amused: "The butler, at last. Four of us, old man. Did they tell you?"'], ['A girl in a maid\'s dress', 'Climb! Climb, help me, please!']] },
+      { m: 0, scene: true },
+      // inside: the four go at him together, and do not last
+      { m: 1, act: [['peshurian', 'attack'], ['malmvist', 'attack']], say: ['(From inside the warehouse)', 'Steel, a great deal of it, all at once.'] },
+      { m: 2, act: [['sebas', 'smash'], ['peshurian', 'dead']] },
+      { m: 3, act: [['sebas', 'smash'], ['malmvist', 'dead'], ['edstrom', 'attack']] },
+      { m: 4, act: [['sebas', 'smash'], ['edstrom', 'dead'], ['davernoch', 'cast']], say: ['Davernoch', 'I am Davernoch! Death has no hold on m'] },
+      { m: 5, act: [['sebas', 'smash'], ['davernoch', 'dead']] },
+      // out in the lane: Climb and Lockmeier, and Succulent (unless you beat him already)
+      { m: 5, ...unless('sixarms.succulent', { act: [['climb', 'attack'], ['lockmeier', 'attack'], ['succulent', 'attack']], say: ['Lockmeier', 'That isn\'t her, boy! Look at the feet!'] }) },
+      { m: 6, ...unless('sixarms.succulent', { act: [['lockmeier', 'attack'], ['climb', 'slash'], ['succulent', 'dead']], say: ['Climb', 'Got him!'] }) },
+      // he brings her out, and Zero comes to meet him (on his feet again, if you put him down)
+      { m: 6.5, act: [['tuare', 'idle']], go: [['sebas', { x: 130, z: 195 }]] },
+      { m: 7.5, go: [['sebas', { x: 130, z: 204 }], ['tuare', { x: 131, z: 203 }]], say: ['Sebas Tian', 'Come, Tuare. It is over. Do not look.'] },
+      { m: 9, act: [['zero', 'idle']], go: [['sebas', { x: 117, z: 201 }], ['tuare', { x: 123, z: 204 }], ['zero', { x: 114, z: 199 }]] },
+      { m: 11, near: ['sebas', 'zero', 3.5], act: [['zero', 'attack']], say: ['Zero', 'Old man! Everything I have, then!'] },
+      { m: 11.5, act: [['sebas', 'smash'], ['zero', 'dead']] },
+      { m: 12.5, say: brain ? ['Brain Unglaus', 'One kick. I stood in front of that man and could not find a way in.'] : ['Climb', 'One blow...'] },
+      { m: 14, go: [['sebas', { x: 141, z: 206 }], ['tuare', { x: 142, z: 207 }]], say: ['Sebas Tian', 'Thank you, all of you. Now I must take her somewhere safe.'] },
+      { m: 18, drop: ['sebas', 'tuare'] },
+      { m: 22, drop: ['peshurian', 'malmvist', 'edstrom', 'davernoch', 'g1', 'g2', 'zero', 'succulent', 'climb', 'lockmeier', 'brain'] },
+    ] };
+  },
   massacre: (G) => ({ at: { x: 790, z: 878 }, r: 200, view: 60, where: 'on the Katze Plains', beats: [
     { m: -40, put: [['k1', 'levy', [-40, 6]], ['k2', 'levy', [-41, 2]], ['k3', 'levy', [-40, -2]], ['k4', 'kingdom_standard', [-44, 0]], ...(alive(G, 'gazef') ? [['gazef', 'gazef', [-36, 0]]] : []),
       ...(G.S.npcs.brain?.inParty ? [] : [['brain', 'brain', [-37, 3]]])],

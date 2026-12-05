@@ -232,7 +232,8 @@ export class Household {
     spoke[id] = (spoke[id] || 0) + 1;
     let gain = '';
     if (first && N.stance === 'servant' && !p.beast && !p.mute && FOLK[p.folk]) { const up = NZ.addFavor(S, 2); gain = `\n\n(+2 favour with the Tomb: ${short(p)} has received you.${up.length ? ` You are now ${NZ.RANKS[N.rank].name}.` : ''})`; }
-    const line = NZ.ringBearer(S) ? p.lines.ring : S.player.race === 'human' && p.lines.human && first ? p.lines.human : first ? p.lines.first : p.lines.again;
+    const met = p.lines.met && p.metFlag && S.flags?.[p.metFlag];
+    const line = NZ.ringBearer(S) ? p.lines.ring : met && first ? p.lines.met : S.player.race === 'human' && p.lines.human && first ? p.lines.human : first ? p.lines.first : p.lines.again;
     this.menu(id, e, `${w ? `${p.name} is ${w.doing}.\n\n` : ''}${line}${gain}`);
   }
   menu(id, e, text) {

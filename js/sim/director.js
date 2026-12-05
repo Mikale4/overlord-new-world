@@ -356,6 +356,23 @@ export const TIMELINE = [
       if (brainGuild(G)) G.journal?.('Brain Unglaus sends word from the royal capital: he and a boy called Climb went into an Eight Fingers brothel with an old butler who fought like nothing he has ever seen.', true);
       G.chronicle('In the royal capital, Sebas Tian, the young soldier Climb and Brain Unglaus break into one of the Eight Fingers\' brothels and free the women held there.', 'kingdom', { spoiler: true });
     } },
+  // The Six Arms night (volume 6): the Eight Fingers took the girl Tuare from Sebas's house to bait him, and he goes to
+  // their compound in the Warehouse District with Brain Unglaus, Climb and the thief Lockmeier. Sebas kills the four of
+  // Six Arms waiting for him in the warehouse; Succulent, wearing Tuare's face, is beaten by Climb and Lockmeier while
+  // Zero faces Brain; then Sebas walks out with Tuare and kills Zero with one blow. (That it is the same night as the
+  // brothel raid, an hour after it, and the place and times, are this game's.) In the capital you can be there
+  // (game/scenes.js s_six_arms, sim/live_events.js six_arms).
+  { id: 'six_arms', label: 'Six Arms and Tuare', t: at(57, 21 + 40 / 60), abroad: 'capital', where: { x: 122, z: 203, r: 40 }, scene: 'six_arms', altScene: { no_brain: 'six_arms' }, after: ['brain_raid'],
+    hinge: 'Brain Unglaus in the capital with Sebas and Climb (if he travels with you, only if you are there with him)',
+    needs: (G) => (G.flag('brain.dead') ? 'no_brain' : withYou(G, 'brain') && G.S.abroad?.region !== 'capital' ? 'with_you' : null),
+    alt(G, present, why) {
+      sixArmsFall(G, present, false);
+      return why === 'with_you' ? 'Brain Unglaus was travelling with you, not in the capital: Climb and Lockmeier faced Six Arms without him.' : 'Brain Unglaus was dead: Climb and Lockmeier faced Six Arms without him.';
+    },
+    run(G, present) {
+      if (!present && brainGuild(G)) G.journal?.('Brain Unglaus sends word from the royal capital: the Eight Fingers took a girl the old butler had saved, and he and Climb went with him to get her back. "I stood in front of their leader and could not see a way to win. The old man walked out with the girl and killed him with one kick."', true);
+      sixArmsFall(G, present, true);
+    } },
   { id: 'capital_riot', t: at(58, 0), run(G) {
     G.rumor('jaldabaoth', 'fires and riots in the royal capital: a demon emperor called Jaldabaoth attacked, and demons walked the streets behind a wall of flame.', 'erantel', { offmap: true });
     G.chronicle('In the royal capital, "Jaldabaoth" (Demiurge in disguise) stages a demon attack to steal goods and people. Momon and the adamantite team Blue Rose "drive him off".', 'kingdom', { spoiler: true });
@@ -461,6 +478,16 @@ function katze(G, present, gazef) {
   }
 }
 
+// Six Arms broken in the capital: Sebas has killed five of them, Climb and Lockmeier have the sixth, and Tuare is out.
+function sixArmsFall(G, present, brain) {
+  const you = present && G.flag('sixarms.joined');
+  const zero = G.flag('sixarms.zero') === 'you' ? ' after you had beaten him to his knees' : '';
+  const succ = G.flag('sixarms.succulent') === 'you' ? 'you, Climb and Lockmeier' : 'Climb and the thief Lockmeier';
+  G.setFlag('sixarms.broken', 1);
+  G.chronicle(`In the royal capital, Sebas Tian goes to the Eight Fingers' warehouse for the girl Tuare, whom they took to bait him. He kills the four of Six Arms waiting inside; ${succ} beat Succulent, who wore Tuare's face${brain ? ', while Brain Unglaus holds Zero' : ''}. Sebas walks out with Tuare and kills Zero, the leader of Six Arms, with one kick${zero}.`, 'kingdom', you ? { seen: true } : { spoiler: true });
+  G.rumor('six_arms', 'the Eight Fingers\' Six Arms are finished. Five of them dead in one night in the Warehouse District, and they say an old man in a butler\'s coat did it with his bare hands.', 'erantel', { offmap: true, delay: 1 });
+}
+
 // ------------------------------------------------------------------ running them
 // the events you can see happen (sim/live_events.js), and what the prompt before each says
 for (const e of TIMELINE) if (LIVE[e.id]) { e.live = LIVE[e.id]; e.tease = TEASE[e.id] || (() => 'Something is about to happen nearby.'); }
@@ -499,8 +526,10 @@ function presentAt(G, ev) {
   const S = G.S;
   if (G.live?.run?.ev.id === ev.id) return true;
   if (S.eventSkip?.[ev.id] != null || !G.canWitness()) return false;
-  if (ev.abroad) return S.abroad?.region === ev.abroad;
-  return !!ev.where && G.playerNear(ev.where.x, ev.where.z, ev.where.r);
+  if (ev.abroad && S.abroad?.region !== ev.abroad) return false;
+  // in the foreign city it happens in: anywhere in it, unless it has a place in the city's streets of its own
+  if (ev.abroad && !(ev.where && G.city?.region === ev.abroad)) return true;
+  return !!ev.where && G.playerNear(ev.where.x, ev.where.z, ev.where.r, ev.abroad || null);
 }
 export function runDirector(G, t) {
   const S = G.S, done = S.arcsDone;
@@ -530,9 +559,11 @@ export function dueSoon(G, t) {
   const S = G.S;
   for (const ev of ORDER) {
     if (ev.t - 6 * HOUR > t) break;
-    if (!ev.live || ev.secret || ev.abroad) continue;
+    if (!ev.live || ev.secret) continue;
+    // one in a foreign city only while you walk that city; one of the borderlands only while you are in them
+    if (ev.abroad ? G.city?.region !== ev.abroad || S.abroad?.region !== ev.abroad : G.city || S.abroad) continue;
     if (S.arcsDone[ev.id] != null || S.eventAsked?.[ev.id] != null || S.eventSkip?.[ev.id] != null || S.eventJoin?.[ev.id] != null) continue;
-    if (ev.after?.some((id) => S.arcsDone[id] == null && BY_ID[id].t > ev.t)) continue;
+    if (ev.after?.some((id) => outcome(S, id) == null)) continue; // asked about once what it comes after is over
     if (ev.who?.some((id) => alive(G, id) && withYou(G, id))) continue;
     const why = ev.needs?.(G) || null;
     if (!(why ? ev.altScene?.[why] : ev.scene)) continue; // going a way there is nothing to see

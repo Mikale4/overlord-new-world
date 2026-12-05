@@ -899,6 +899,15 @@ export const PRESETS = {
   // he fights bare-handed), and Climb, Princess Renner's young soldier, in his plain white armour
   sebas: { race: 'human', sex: 'm', hairStyle: 20, armor: 'cloth', shirt: 0x14141a, pants: 0x14141a, weapon: 'none', hair: 0xe0e0e0, beard: true, skin: 0xd8a888 },
   climb: { race: 'human', sex: 'm', hairStyle: 0, armor: 'plate', armorCol: 0xd8d8d0, weapon: 'sword', metal: 'steel', hair: 0xb89a5a },
+  // The Six Arms night (sim/live_events.js six_arms). Kinds of fighter from the books; their looks here are this game's.
+  zero: { race: 'human', sex: 'm', hairStyle: 0, hair: 0x1a1612, armor: 'cloth', shirt: 0x2a2420, pants: 0x2a2420, weapon: 'fist', build: 'stocky', skin: 0xb07850, scale: 1.08 },
+  succulent: { race: 'human', sex: 'm', armor: 'priest', armorCol: 0x14141a, apron: 0xe8e4da, helm: 'maid', weapon: 'sword', metal: 'steel', hair: 0x6a4a2a, hairStyle: 1, skin: 0xe8c0a0 },
+  peshurian: { race: 'human', sex: 'm', armor: 'darkplate', armorCol: 0x2a2830, helm: 'greathelm', weapon: 'sword', metal: 'steel' },
+  malmvist: { race: 'human', sex: 'm', armor: 'fine', armorCol: 0x3a2a4a, weapon: 'sword', metal: 'steel', hair: 0x2a2018, hairStyle: 1, build: 'slim' },
+  edstrom: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x6a2a3a, weapon: 'twin', metal: 'steel', hair: 0x1a1410, hairStyle: 3 },
+  davernoch: { race: 'skeleton', armor: 'robe', armorCol: 0x2a1a3a, helm: 'cowl', weapon: 'staff', metal: 'dark' },
+  lockmeier: { race: 'human', sex: 'm', armor: 'leather', armorCol: 0x4a3a2a, weapon: 'dagger', metal: 'steel', hair: 0x5a4a3a, hairStyle: 1, beard: 'stubble' },
+  tuare: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, apron: 0xe8e4da, helm: 'maid', weapon: 'none', hair: 0x6a4a2a, hairStyle: 'short', skin: 0xe8c0a0 },
   // Shalltear's three forms: her gown and parasol, her crimson Valkyrie armour with the Spuit Lance, the True Vampire
   shalltear: { race: 'vampire', sex: 'f', canon: 'shalltear', weapon: 'staff', metal: 'parasol', scale: 0.85 },
   shalltear_armor: { race: 'vampire', sex: 'f', canon: 'shalltear_armor', weapon: 'spear', metal: 'spuit', scale: 0.85 },

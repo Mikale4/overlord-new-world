@@ -396,6 +396,60 @@ export class Scenes {
         : 'At the end of an alley in the capital, three men are standing at a heavy door with no sign over it: a young man in a soldier\'s coat, an old man in a butler\'s black with a white beard and very straight shoulders, and a swordsman you know: Brain Unglaus. The old man knocks once, politely. Then the door is not there any more.',
       [goIn, { label: withBrain ? 'Let him go without you' : 'Keep walking', fn: () => this.finish(true) }]);
   }
+  // The royal capital, the Six Arms night (sim/director.js six_arms): Sebas has gone into the warehouse for Tuare. Out
+  // in the lane, a girl in a maid's dress runs at Climb crying for help, and Zero, the leader of Six Arms, waits behind
+  // her. Three ways to take part: go for the girl with Climb and Lockmeier (she is Succulent), stand against Zero (with
+  // Brain, if he is here), or go into the warehouse behind Sebas and see what he does to the four inside. Whatever you
+  // choose, the night goes on around you afterwards (sim/live_events.js six_arms): Sebas walks out with Tuare and
+  // kills Zero with one blow.
+  s_six_arms(ev) {
+    const g = this.g, S = g.S, withBrain = !!S.npcs.brain?.inParty;
+    const brainHere = !withBrain && !g.flag('brain.dead') && (S.npcs.brain ? S.npcs.brain.alive : true); // as in the story
+    const lane = { x: 113, z: 198 };
+    const succ = this.actor('succulent', lane, 0, { name: 'A girl in a maid\'s dress' });
+    const zero = this.actor('zero', lane, 1, { name: 'Zero' });
+    this.actor('climb', lane, 2, { name: 'Climb' });
+    this.actor('lockmeier', lane, 3, { name: 'Lockmeier' });
+    if (brainHere) this.actor('brain', lane, 4, { name: 'Brain Unglaus' });
+    const done = (title, text) => this.say(title, text, [{ label: 'Continue', fn: () => this.finish(true) }]);
+    const joined = (how) => { g.setFlag('sixarms.joined', how); g.setFlag('tuare.met', 1); };
+    const brainBy = withBrain || brainHere;
+    const goGirl = { label: 'Go for the girl with Climb and Lockmeier', fight: true, fn: () => this.fight({
+      enemies: [unitFromMonster('succulent', 'enemy', {}), unitFromMonster('mercenary', 'enemy', { name: 'Eight Fingers Guard' }), unitFromMonster('bandit', 'enemy', { name: 'Eight Fingers Thug' })],
+      allies: [unitFromMonster('climb', 'ally', {}), unitFromMonster('lockmeier', 'ally', {})],
+      title: 'Succulent, the Phantom Demon', canFlee: true, meta: { lethal: false },
+    }, (res) => {
+      joined('succulent');
+      if (res.state === 'victory') {
+        g.setFlag('sixarms.succulent', 'you'); CH.addKarma(S.player, 15); g.factionRep('crown', 8);
+        for (const c of g.partyChars()) CH.addDeed(c, 'protected', 1);
+        if (succ) { succ.state = 'dead'; succ.pose = 'dead'; }
+        done('The girl in the lane', 'The girl\'s face runs off him like water. It is a man in a maid\'s dress with a rapier in his fist, flat on his back in the mud: Succulent, of Six Arms, whose phantoms you have been cutting through. Lockmeier kneels on his chest and ties his thumbs together. "Illusions," the old thief says. "Cheap ones. The real girl is in there with the butler."\n\nClimb is staring at the warehouse. The noise inside has stopped.');
+      } else done('The girl in the lane', 'There are three of the girl, then five, then none, and a blade comes out of the empty air. You go down in the mud. When you can see again, Climb and Lockmeier are still on their feet, and still at it.');
+    }) };
+    const zeroFoe = { label: brainBy ? 'Stand with Brain against Zero' : 'Stand against Zero', fight: true, fn: () => this.fight({
+      enemies: [unitFromMonster('zero', 'enemy', {})],
+      allies: brainHere ? [unitFromMonster('brain', 'ally', {})] : [],
+      title: 'Zero, the Fighting Demon', canFlee: true, meta: { lethal: false },
+    }, (res) => {
+      joined('zero');
+      if (res.state === 'victory') {
+        g.setFlag('sixarms.zero', 'you'); CH.addKarma(S.player, 10); g.factionRep('crown', 8);
+        for (const c of g.partyChars()) CH.addDeed(c, 'protected', 1);
+        if (zero) { zero.state = 'sit'; zero.pose = 'sit'; }
+        done('Zero', `Zero goes down on one knee with blood in his mouth, the beasts inked on his arms running with sweat, and laughs. "Not bad. Not bad at all."${brainBy ? ' Brain does not lower his katana. "Stay down," he says.' : ''}\n\nThen the warehouse door opens behind you.`);
+      } else done('Zero', `Zero picks you up by the collar and throws you into a wall as if you were a coat.${brainBy ? ' Brain steps between you, and the two of them stand looking at each other, and neither moves.' : ''} Then Zero lets go of the fight altogether and looks past you, at the warehouse door.`);
+    }) };
+    const goIn = { label: 'Go into the warehouse behind Sebas', fn: () => {
+      joined('warehouse');
+      g.placePlayer({ x: 131, z: 199 }, Math.PI); // just inside the door, facing them (north)
+      g.camera.yaw = 0; g.camera.pitch = 0.3;
+      done('The warehouse', 'You slip in at the door behind the old man. Lamps on the crates, four people waiting in the middle of the floor as if for a dance: a man in full armour with a thin blade, a fencer with a rapier, a woman with scimitars hanging in the air around her, and a robed skeleton with lights in its eyes. At the back, tied to a chair, a girl with short brown hair: Tuare.\n\nSebas takes off his gloves, and folds them, and puts them in his pocket.');
+    } };
+    this.say('A lane in the Warehouse District',
+      `${withBrain ? 'Brain Unglaus stands at your shoulder, his hand on his katana. ' : ''}The old butler has gone into the warehouse alone, as the letter told him to. Out here in the lane, under the one lamp, a girl in a maid's dress comes stumbling toward you crying Climb's name: Tuare, or something wearing her face. Lockmeier, the old thief who came with Climb, has his knives out and is not looking at her face at all.\n\nBehind her a big bare-armed man with beasts inked all over his skin cracks his knuckles and smiles: Zero, the leader of Six Arms.${brainHere ? ' Brain Unglaus steps out to meet him.' : ''}`,
+      [goGirl, zeroFoe, goIn]);
+  }
   s_katze_spectacle() {
     const g = this.g, S = g.S, s = S.service;
     const intro = 'A single spell from the Sorcerer King kills a hundred and eighty thousand soldiers of the Kingdom. From where they fell, enormous black shapes rise, things of mouths and hooves and tentacles, and begin to trample what is left of the army.';

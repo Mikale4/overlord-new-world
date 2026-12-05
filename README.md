@@ -144,8 +144,44 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Let the time pass until it is over:** the clock runs on until it has happened, and you are told what came of it.
   - Events you can watch this way: the raids on Hollin and Carne, the Sunlight Scripture, Momon at the inn, Momon
     and the Wise King of the Forest, the night at the Bareare shop, the Dance of Death, Shalltear at the Death
-    Contract's cave, the god battle in the forest, both lizardmen battles and the Katze Plains.
+    Contract's cave, the god battle in the forest, both lizardmen battles, the Six Arms night in the royal capital
+    and the Katze Plains.
+  - An event in a foreign city (so far only the Six Arms night) is put to you only while you are on that city's
+    streets, and one of the borderlands only while you are in the borderlands. An event that comes after another
+    is not put to you until that one is over.
   - The staging and every line spoken in them are this game's, written to the story's events; none is quoted.
+- **The Six Arms night** (the royal capital, day 57, from about 21:20; sim/director.js six_arms, game/scenes.js
+  s_six_arms). In the capital that night, once the brothel raid is over, you hear that the Eight Fingers have taken
+  a girl to get at the old man who keeps her, and told him to come to a warehouse in the Warehouse District alone.
+  Go, and it plays out there: the four of Six Arms waiting inside the warehouse with Tuare tied to a chair; Zero and
+  a girl in a maid's dress waiting in the lane outside; two guards at the door; Sebas Tian walking up with Climb,
+  the thief Lockmeier and Brain Unglaus, putting the guards down and going in alone. At the turning point you choose
+  one of three:
+  - **Go for the girl with Climb and Lockmeier:** she is Succulent, wearing Tuare's face. A battle beside Climb and
+    Lockmeier against him and two Eight Fingers men. Win and he lies in the mud with his thumbs tied; lose and they
+    finish it without you.
+  - **Stand with Brain against Zero** (alone, if Brain is dead): a battle against Zero (level 32 here), with Brain
+    beside you if he is there. Win and Zero is on one knee when the warehouse door opens; lose and Brain steps in.
+  - **Go into the warehouse behind Sebas,** and watch from just inside the door.
+  - Whichever you choose, the night goes on around you: Sebas kills the four inside one after another, Climb and
+    Lockmeier beat Succulent (if you did not), and Sebas walks Tuare out into the lane, where Zero comes at him with
+    everything he has and dies of one kick. Then Sebas takes her away. Tuare remembers you afterwards on the Ninth
+    Floor of the Tomb. Brain dead, or travelling with you outside the capital, and it goes the same without him.
+  - **Canon** (the novels' volume 6; season 2 of the anime): Zero has Tuare abducted to bait Sebas; Sebas, Climb
+    and Brain go to the Six Arms' compound; Sebas kills the four of Six Arms waiting for him at the warehouse
+    (Peshurian, Malmvist, Edström and Davernoch); Succulent, disguised as Tuare, is beaten by Climb and Lockmeier;
+    Zero faces Brain; Sebas comes in with the rescued Tuare and kills Zero with one blow (a kick) that Zero's full
+    strength could not touch. The fan wikis disagree in places about who fought whom where, so the split here
+    follows the [Overlord Wiki's Six Arms page](https://overlordmaruyama.fandom.com/wiki/Six_Arms); see also its
+    [volume 6](https://overlordmaruyama.fandom.com/wiki/Overlord_Volume_06) and [Sebas
+    Tian](https://overlordmaruyama.fandom.com/wiki/Sebas_Tian) pages and [Zero's
+    entry](https://anibase.net/en/character/mzxOj/Zero).
+  - **This game's:** that it is the same night as the brothel raid, an hour after it, and the hour; the warehouse
+    and the lane, who stands where and every line; the guards at the door; your three ways in and their battles;
+    Succulent's two men; the levels and builds of all six of Six Arms, Climb (14) and Lockmeier (20); their looks
+    (Succulent in a maid's dress, as the story has him that night, Zero bare-armed with inked beasts, Davernoch as a
+    robed lich); and Tuare remembering you. In the books Climb fights Succulent more than once in this arc; here it
+    is the one fight in the lane.
 - **The Guardians as they look in canon** (render/guardians.js), each a model of its own, not a recoloured person:
   - **Demiurge:** a red pinstriped three-piece suit with peach lapels, white shirt and red tie, a pocket square,
     white cuffs and black gloves; black hair swept back, round spectacles over closed eyes, silver earrings, and a

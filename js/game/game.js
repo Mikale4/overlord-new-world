@@ -817,6 +817,8 @@ export class Game {
     if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
     this.exposureCheck();
     this.guardCheck();
+    // the story's events in this city's streets (game/live.js; sim/director.js events with abroad and where)
+    if (!this.city.estate && !this.city.road) this.live?.check();
     if (S.player.hp <= 0) S.player.hp = 1;
   }
   placeAt(x = this.player.body.pos.x, z = this.player.body.pos.z) {
@@ -990,7 +992,8 @@ export class Game {
     }
     return n;
   }
-  playerNear(x, z, r) { if (this.city) return false; const p = this.player.body.pos; return Math.hypot(p.x - x, p.z - z) < r; }
+  // Within r of (x, z) in the borderlands, or (region given) on that foreign city's own map.
+  playerNear(x, z, r, region = null) { if ((this.city?.region ?? null) !== region) return false; const p = this.player.body.pos; return Math.hypot(p.x - x, p.z - z) < r; }
   canWitness() { return this.mode === 'explore' || this.mode === 'menu' || this.mode === 'dialogue'; }
   playerInErantel() { return this.placeAt() === 'erantel'; }
   // An event's scene: played out around you where it happens, when it has a live version (game/live.js); else told.

@@ -391,3 +391,64 @@ test('an event is put to you before it happens: carry on and it goes by without 
     assert.equal(g.live.run, null);
   }
 });
+
+test('Six Arms in the royal capital: put to you only on its streets and once the brothel raid is over; you see it only near the warehouse', async () => {
+  const { dueSoon, EVENT_BY_ID } = await import('../js/sim/director.js');
+  const { LIVE } = await import('../js/sim/live_events.js');
+  const ev = EVENT_BY_ID.six_arms, raid = EVENT_BY_ID.brain_raid;
+  assert.ok(ev.t > raid.t && ev.t < at(57, 22), 'after the brothel raid, before the wall of flame');
+  const g = makeGame();
+  const started = [];
+  g.scenes = { active: null, clearActors() {}, start(id) { started.push(id); return false; } };
+  until(g, at(57, 20.5));
+  g.mode = 'explore';
+  assert.notEqual(dueSoon(g, at(57, 21.3))?.ev.id, 'six_arms', 'not put to you in the borderlands');
+  g.S.abroad = { region: 'capital' }; g.city = { region: 'capital', gen: { placeAt: () => 'capital', regionName: () => 'Re-Estize', flagged: () => [] } };
+  assert.notEqual(dueSoon(g, at(57, 20.9))?.ev.id, 'six_arms', 'not before the brothel raid is over');
+  g.player.body.pos.x = 30; g.player.body.pos.z = 40; // across the city from the warehouse
+  until(g, at(57, 21.05));
+  assert.equal(how(g, 'brain_raid'), 'story');
+  assert.deepEqual(started, ['brain_raid'], 'the brothel raid is seen anywhere in the city');
+  const due = dueSoon(g, g.S.t);
+  assert.equal(due?.ev.id, 'six_arms');
+  assert.match(ev.tease(g, null), /warehouse/);
+  // far off in the city it goes by without you, as the story has it
+  until(g, at(57, 21.8));
+  assert.equal(how(g, 'six_arms'), 'story');
+  assert.ok(!started.includes('six_arms'));
+  assert.ok(g.S.flags['sixarms.broken']);
+  assert.ok(g.S.chronicle.some((c) => /kills Zero/.test(c.text) && c.spoiler));
+
+  // there, by the warehouse: its scene
+  const h = makeGame(), seen = [];
+  h.scenes = { active: null, clearActors() {}, start(id) { seen.push(id); return false; } };
+  until(h, at(57, 20.5));
+  h.mode = 'explore'; h.S.abroad = { region: 'capital' }; h.city = { region: 'capital', gen: { placeAt: () => 'capital', regionName: () => 'Re-Estize', flagged: () => [] } };
+  h.player.body.pos.x = 124; h.player.body.pos.z = 205;
+  until(h, at(57, 21.8));
+  assert.deepEqual(seen, ['brain_raid', 'six_arms']);
+
+  // Brain's part: dead, or away with you
+  h.setFlag('brain.dead', 1);
+  assert.equal(ev.needs(h), 'no_brain');
+  h.setFlag('brain.dead', 0); h.S.npcs.brain = { id: 'brain', alive: true, inParty: true }; h.S.abroad = null;
+  assert.equal(ev.needs(h), 'with_you');
+  h.S.abroad = { region: 'capital' };
+  assert.equal(ev.needs(h), null, 'with you in the capital, he is there');
+
+  // its beats are all timed; Brain stands in the lane unless he is with you; Climb and Lockmeier beat Succulent only
+  // if you did not
+  const keys = (d) => d.beats.flatMap((b) => (b.put || []).map((q) => q[0]));
+  assert.ok(!keys(LIVE.six_arms(h, null)).includes('brain'), 'with you, he is not put in the lane');
+  delete h.S.npcs.brain;
+  assert.ok(keys(LIVE.six_arms(h, null)).includes('brain'), 'as in the story, he is');
+  const def = LIVE.six_arms(h, null), shown = [];
+  assert.ok(def.beats.every((b) => Number.isFinite(b.m)) && def.beats.filter((b) => b.scene).length === 1);
+  const L = { beat: (b) => shown.push(b) };
+  const succ = def.beats.filter((b) => b.do);
+  for (const b of succ) b.do(h, L, false);
+  assert.equal(shown.length, 2);
+  h.setFlag('sixarms.succulent', 'you'); shown.length = 0;
+  for (const b of succ) b.do(h, L, false);
+  assert.equal(shown.length, 0);
+});

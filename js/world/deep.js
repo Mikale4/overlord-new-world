@@ -10,7 +10,10 @@
 //    Guardian keeps his residence; the way down to the Eighth is through the back of the temple.
 //  - the Eighth Floor: a wilderness under an open sky, a single great living tree in the middle of it, and a
 //    sanctuary of cherry trees in one corner.
-//  - the Treasury: reached only by the Ring of Ainz Ooal Gown. Halls heaped with gold, and a sealed door.
+//  - the Treasury: reached only by the Ring of Ainz Ooal Gown. Halls heaped with gold, and a black door that opens
+//    to a spoken verse; beyond it the Hall of Arms where its Area Guardian keeps his post, and the Mausoleum, its
+//    alcoves holding the thirty-seven Avatara and the pedestals made for the guild's World Items.
+//  - the old passages: between the catacombs' galleries, mazes of narrow passages with traps in their floors.
 //  - Ashurbanipal, the Great Library of the Tenth Floor: shelves, reading tables, and two golems at its door.
 //
 // The floors are joined by stairs that end in arches of black stone: walking into the dark in one takes you to the
@@ -33,7 +36,7 @@ export const ZONES = {
   f3: { x0: 130, x1: 188, z0: 196, z1: 268, floor: 'Third Floor' },
   f7: { x0: 4, x1: 92, z0: 276, z1: 346, floor: 'Seventh Floor' },
   f8: { x0: 98, x1: 160, z0: 276, z1: 346, floor: 'Eighth Floor' },
-  treasury: { x0: 166, x1: 188, z0: 276, z1: 346, floor: 'Treasury' },
+  treasury: { x0: 166, x1: 188, z0: 276, z1: 397, floor: 'Treasury' },
 };
 
 // ------------------------------------------------------------------------------------------ the catacombs
@@ -43,7 +46,7 @@ export const ZONES = {
 const gal = (s, zc, x0, x1) => R(x0, zc - 1, x1, zc + 1, 4, 'the burial galleries', 'gallery');
 const spine = (s) => R(s - 1, 211, s + 1, 255, 5, 'the catacombs', 'spine');
 export const CATACOMBS = {
-  f1: { s: 32, up: null, down: 32, rooms: [
+  f1: { s: 32, up: 32, down: 32, rooms: [
     R(22, 200, 42, 210, 7, 'the Stair Hall', 'hall'), spine(32), gal(32, 218, 17, 47), gal(32, 232, 17, 47), gal(32, 246, 17, 47),
     R(6, 212, 16, 224, 5, 'the Old Crypt', 'crypt'), R(48, 212, 58, 224, 5, 'the Guardroom', 'guard'),
     R(6, 226, 16, 238, 6, 'the Ossuary', 'ossuary'), R(48, 226, 58, 238, 7, 'the Chapel of the Dead', 'chapel'),
@@ -63,6 +66,96 @@ export const CATACOMBS = {
     R(148, 256, 170, 266, 7, 'the Stair Down', 'stair')] },
 };
 const CAPSULE_BARS = { x: 101, z0: 237, z1: 239 }; // you can look into the Black Capsule through these, not go in
+
+// ------------------------------------------------------------------------------------------ the old passages
+// Mazes of narrow passages in the rock between the catacombs' galleries (on the First and Third Floors), and either
+// side of the Second Floor's stair down: this game's own layout. Each is a grid of cells two blocks square with a
+// wall of one block between them (a pitch of 3), so nx cells span 3*nx+1 blocks from its outer wall at x0 (and z0).
+// Its ways out: [i, j, side, len], a cell on its edge and the side it opens through, len blocks of wall and rock to
+// cut through to the gallery, the spine or the stair hall beyond. The passages are not on the household's ways, and
+// the traps in them (TRAPS) are for whoever goes in.
+const MZ = (floor, x0, z0, nx, nz, doors) => ({ floor, x0, z0, nx, nz, doors, x1: x0 + 3 * nx, z1: z0 + 3 * nz });
+export const MAZES = [
+  MZ('f1', 18, 220, 4, 3, [[0, 0, 'N', 1], [3, 1, 'E', 1], [2, 2, 'S', 2]]),
+  MZ('f1', 34, 220, 4, 3, [[3, 0, 'N', 1], [0, 1, 'W', 1], [1, 2, 'S', 2]]),
+  MZ('f1', 18, 234, 4, 3, [[1, 0, 'N', 1], [3, 2, 'E', 1], [0, 2, 'S', 2]]),
+  MZ('f1', 34, 234, 4, 3, [[2, 0, 'N', 1], [0, 2, 'W', 1], [3, 2, 'S', 2]]),
+  MZ('f2', 68, 252, 5, 5, [[1, 0, 'N', 1], [4, 4, 'E', 1]]),
+  MZ('f2', 107, 252, 5, 5, [[3, 0, 'N', 1], [0, 4, 'W', 1]]),
+  MZ('f3', 147, 220, 3, 3, [[0, 0, 'N', 1], [2, 1, 'E', 2], [1, 2, 'S', 2]]),
+  MZ('f3', 162, 220, 3, 3, [[2, 0, 'N', 1], [0, 1, 'W', 2], [1, 2, 'S', 2]]),
+  MZ('f3', 147, 234, 3, 3, [[1, 0, 'N', 1], [2, 2, 'E', 2], [0, 2, 'S', 2]]),
+  MZ('f3', 162, 234, 3, 3, [[1, 0, 'N', 1], [0, 2, 'W', 2], [2, 2, 'S', 2]]),
+];
+// the block a cell's passage starts at (its north-west corner)
+export const cellAt = (m, i, j) => ({ x: m.x0 + 1 + 3 * i, z: m.z0 + 1 + 3 * j });
+// Each maze's walls, cut by a walk that wanders from its first cell and backs up when it is boxed in (so every cell
+// can be reached), then one more wall knocked through to make a loop. E: the walls on the east of cell "i,j" that
+// are open; S: those on its south.
+function mazeOf(m, k) {
+  const seen = new Set(['0,0']), E = new Set(), S = new Set(), stack = [[0, 0]];
+  let n = 0;
+  while (stack.length) {
+    const [i, j] = stack[stack.length - 1];
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [i + a, j + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < m.nx && b < m.nz && !seen.has(a + ',' + b));
+    if (!nb.length) { stack.pop(); continue; }
+    const [a, b] = nb[Math.floor(hash2(k * 97 + n++, i * 7 + j, 4243) * nb.length)];
+    if (a !== i) E.add(`${Math.min(a, i)},${j}`); else S.add(`${i},${Math.min(b, j)}`);
+    seen.add(a + ',' + b); stack.push([a, b]);
+  }
+  for (let t = 0; t < 20; t++) { // the loop: a wall not yet open
+    const i = Math.floor(hash2(k, t, 4247) * (m.nx - 1)), j = Math.floor(hash2(t, k, 4249) * m.nz);
+    if (!E.has(`${i},${j}`)) { E.add(`${i},${j}`); break; }
+  }
+  return { E, S };
+}
+const MAZE_WALLS = MAZES.map((m, k) => mazeOf(m, k));
+// Whether a block of a maze is passage (true), wall (false), or not in it (null).
+export function mazeOpen(x, z) {
+  for (const [k, m] of MAZES.entries()) {
+    if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1) continue;
+    const dx = x - m.x0, dz = z - m.z0, i = Math.floor((dx - 1) / 3), j = Math.floor((dz - 1) / 3), wx = dx % 3 === 0, wz = dz % 3 === 0, W = MAZE_WALLS[k];
+    if (wx && wz) return false;
+    if (wx) return i >= 0 && i < m.nx - 1 && W.E.has(`${i},${j}`);
+    if (wz) return j >= 0 && j < m.nz - 1 && W.S.has(`${i},${j}`);
+    return true;
+  }
+  return null;
+}
+// the blocks a maze's way out cuts through its outer wall (and the rock beyond)
+function mazeDoorBlocks(m, [i, j, side, len]) {
+  const c = cellAt(m, i, j), out = [];
+  for (let s = 0; s < len; s++) for (let w = 0; w < 2; w++) {
+    if (side === 'N') out.push([c.x + w, m.z0 - s]);
+    if (side === 'S') out.push([c.x + w, m.z1 + s]);
+    if (side === 'W') out.push([m.x0 - s, c.z + w]);
+    if (side === 'E') out.push([m.x1 + s, c.z + w]);
+  }
+  return out;
+}
+// The traps: two in each maze, in cells that are not a way out; each fills its cell's floor. blade: blades from the
+// walls; pit: the floor gives way into the dark of a teleport, and you come down in a maze on another floor; alarm:
+// bells in the walls, and the floor's watch comes running.
+export const TRAPS = [];
+for (const [k, m] of MAZES.entries()) {
+  const doorCells = new Set(m.doors.map(([i, j]) => i + ',' + j)), cells = [];
+  for (let j = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++) if (!doorCells.has(i + ',' + j)) cells.push([i, j]);
+  const picks = [];
+  for (let t = 0; picks.length < 2 && t < 40; t++) { const c = cells[Math.floor(hash2(k, t, 4251) * cells.length)]; if (!picks.includes(c)) picks.push(c); }
+  for (const [t, [i, j]] of picks.entries()) {
+    const kind = ['blade', 'pit', 'alarm'][(k * 2 + t) % 3], c = cellAt(m, i, j);
+    TRAPS.push({ id: `trap${TRAPS.length}`, floor: m.floor, maze: k, x: c.x, z: c.z, kind });
+  }
+}
+// where each pit lets you down: the first cell of a maze on another floor
+for (const [n, tp] of TRAPS.entries()) {
+  if (tp.kind !== 'pit') continue;
+  const others = MAZES.map((m, k) => k).filter((k) => MAZES[k].floor !== tp.floor), k = others[Math.floor(hash2(n, 3, 4253) * others.length)], c = cellAt(MAZES[k], 1, 1);
+  tp.to = { floor: MAZES[k].floor, x: c.x, z: c.z };
+}
+export const trapAt = (floor, x, z) => TRAPS.find((t) => t.floor === floor && x >= t.x && x <= t.x + 1 && z >= t.z && z <= t.z + 1) || null;
+// the way out of each maze nearest a point: where the floor's watch walks a guest who set off an alarm
+export function mazeExit(k) { const m = MAZES[k], [i, j, side, len] = m.doors[0], c = cellAt(m, i, j); return side === 'N' ? { x: c.x, z: m.z0 - len - 1 } : side === 'S' ? { x: c.x, z: m.z1 + len + 1 } : side === 'W' ? { x: m.x0 - len - 1, z: c.z } : { x: m.x1 + len + 1, z: c.z }; }
 
 // ------------------------------------------------------------------------------------------ the Seventh Floor
 const CAVE7 = { x0: 6, x1: 90, z0: 278, z1: 344, top: BASE + 22 };
@@ -104,7 +197,23 @@ for (let i = 0; i < 600 && DEAD8.length < 34; i++) {
 }
 
 // ------------------------------------------------------------------------------------------ the Treasury
-const TREAS = { entry: R(168, 278, 186, 288, 6, 'the Treasury\'s anteroom', 'entry'), hall: R(168, 289, 186, 320, 10, 'the Treasury', 'gold') };
+const TREAS = {
+  entry: R(168, 278, 186, 288, 6, 'the Treasury\'s anteroom', 'entry'), hall: R(168, 289, 186, 320, 10, 'the Treasury', 'gold'),
+  // beyond the black door (z 321): the Hall of Arms, and through it the Mausoleum
+  arms: R(168, 322, 186, 331, 8, 'the Hall of Arms', 'arms'), maus: R(172, 333, 182, 394, 10, 'the Mausoleum', 'maus'),
+};
+export const TREASURY_DOOR = { x0: 174, x1: 180, z: 321, top: BASE + 7 }; // the black stone that opens to the verse
+const MAUS_DOOR = { x0: 175, x1: 179, z: 332 }; // the way from the Hall of Arms into the Mausoleum
+// The Avatara's alcoves: nineteen down the Mausoleum's west wall and eighteen down its east, thirty-seven in all
+// (one for each of the members who quit the game: forty-one, less the four who were still members at the end, as
+// the story's reference pages count them; that the Mausoleum holds exactly one for each of those is this game's
+// inference); each two blocks long and two deep, the golem at the back of it.
+export const AVATARA = [];
+for (let k = 0; k < 19; k++) AVATARA.push({ x: 169, z: 336 + 3 * k, side: 'W' });
+for (let k = 0; k < 18; k++) AVATARA.push({ x: 185, z: 336 + 3 * k, side: 'E' });
+// the pedestals made for the guild's World Items, in two rows either side of the way down the middle
+export const PEDESTALS = [];
+for (let k = 0; k < 5; k++) for (const x of [174, 180]) PEDESTALS.push({ x, z: 340 + 12 * k });
 const MOUNDS = [[171, 294, 3], [183, 296, 3.5], [171, 305, 3.5], [184, 308, 3], [171, 316, 3], [183, 317, 3]];
 const coinH = (x, z) => { let h = 0; for (const [mx, mz, r] of MOUNDS) h = Math.max(h, Math.round(5 * (1 - Math.hypot(x - mx, z - mz) / r))); return x >= 175 && x <= 179 ? 0 : h; };
 
@@ -162,15 +271,31 @@ function arch(p, x, zw, dir) {
 function catacomb(p, id, F) {
   const s = F.s;
   for (const r of F.rooms) carve(p, r, r.kind === 'capsule' ? B.SWARM : r.kind === 'bonepit' ? B.ASH : r.kind === 'greathall' ? B.MARBLE : B.STONEBRICK);
+  for (const [k, m] of MAZES.entries()) if (m.floor === id) paintMaze(p, m, k);
   for (const r of F.rooms) dress(p, r, s);
   const hall = F.rooms[0], stair = F.rooms[F.rooms.length - 1];
-  if (F.up != null) arch(p, F.up, hall.z0 - 1, -1);
-  else {
-    // the First Floor: the stair up to the surface, behind bars (guests come and go by Gate)
-    for (let k = 0; k < 5; k++) { p.box(29, BASE + 1, 198 - k, 35, BASE + 1 + k, 198 - k, B.STONEBRICK); p.box(29, BASE + 2 + k, 198 - k, 35, BASE + 9, 198 - k, 0); }
-    p.box(29, BASE + 1, 199, 35, BASE + 6, 199, B.CELL_BARS);
-  }
+  // the arch at the head of each floor: on the First Floor it is the foot of the stair up to the surface, to the
+  // mausoleum's door on the grassland; on the others, the stair up to the floor above
+  arch(p, F.up, hall.z0 - 1, -1);
   arch(p, F.down, stair.z1 + 1, 1);
+}
+// A maze of the old passages: built walls of stone brick with the dead in them here and there, two-block passages
+// three high, a lamp in a few of them, and its ways out cut through to the galleries.
+function paintMaze(p, m, k) {
+  if (m.x1 < p.x0 - 3 || m.x0 > p.x1 + 3 || m.z1 < p.z0 - 3 || m.z0 > p.z1 + 3) return;
+  for (let z = m.z0; z <= m.z1; z++) for (let x = m.x0; x <= m.x1; x++) {
+    const o = mazeOpen(x, z);
+    if (o) { p.set(x, BASE, z, B.STONEBRICK); for (let y = BASE + 1; y <= BASE + 3; y++) p.set(x, y, z, 0); p.set(x, BASE + 4, z, B.STONE); continue; }
+    for (let y = BASE + 1; y <= BASE + 3; y++) p.set(x, y, z, y === BASE + 2 && hash2(x, z, 4255) < 0.18 ? B.BONE : B.STONEBRICK);
+  }
+  const cut = new Set();
+  for (const d of m.doors) for (const [x, z] of mazeDoorBlocks(m, d)) { cut.add(x + ',' + z); p.set(x, BASE, z, B.STONEBRICK); for (let y = BASE + 1; y <= BASE + 3; y++) p.set(x, y, z, 0); }
+  // a lamp on the wall of about every third cell
+  for (let j = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++) {
+    if (hash2(k * 11 + i, j, 4257) > 0.34) continue;
+    const c = cellAt(m, i, j);
+    if (!mazeOpen(c.x - 1, c.z) && !cut.has(`${c.x - 1},${c.z}`)) p.set(c.x - 1, BASE + 2, c.z, B.LANTERN);
+  }
 }
 // Each kind of room, furnished. (Who stands where is in the places below; the furniture keeps clear of them.)
 function dress(p, r, s) {
@@ -370,10 +495,37 @@ function paintTreasury(p) {
   p.box(176, BASE, Hh.z0, 178, BASE, Hh.z1, B.CARPET);
   for (let z = Hh.z0 + 2; z <= Hh.z1 - 2; z += 4) { p.set(175, BASE + 1, z, (z >> 2) % 2 ? B.ARMORSTAND : B.RACK); p.set(179, BASE + 1, z, (z >> 2) % 2 ? B.CHEST : B.ARMORSTAND); }
   for (let z = Hh.z0 + 3; z <= Hh.z1; z += 6) for (const x of [172, 182]) p.set(x, Hh.top, z, B.LANTERN);
-  // the door at the end: black, framed in gold, shut
-  const zd = Hh.z1 + 1;
+  // the door at the end: black, framed in gold, shut (game/floor.js opens it to the verse, for the visit)
+  const zd = Hh.z1 + 1, Dr = TREASURY_DOOR;
   p.box(173, BASE + 1, zd, 181, BASE + 8, zd, B.GOLD);
-  p.box(174, BASE + 1, zd, 180, BASE + 7, zd, B.OBSIDIAN);
+  p.box(Dr.x0, BASE + 1, zd, Dr.x1, Dr.top, zd, B.OBSIDIAN);
+  // the Hall of Arms: the guild's arms and armour on racks and stands down both walls, a long table and chairs, a
+  // couch, and lamps overhead
+  const A = TREAS.arms, M = TREAS.maus;
+  carve(p, A, B.MARBLE);
+  p.box(176, BASE, A.z0, 178, BASE, A.z1, B.CARPET);
+  for (let z = A.z0 + 1; z <= A.z1 - 1; z++) for (const x of [A.x0, A.x1]) p.set(x, BASE + 1, z, z % 2 ? B.RACK : B.ARMORSTAND);
+  for (let x = 171; x <= 173; x++) { p.set(x, BASE + 1, 326, B.TABLE); p.set(x, BASE + 1, 325, B.CHAIR); p.set(x, BASE + 1, 327, B.CHAIR); }
+  for (let x = 181; x <= 183; x++) p.set(x, BASE + 1, 329, B.BENCH);
+  for (let z = A.z0 + 2; z <= A.z1; z += 4) for (const x of [172, 182]) p.set(x, A.top, z, B.LANTERN);
+  // the Mausoleum: a long hall of black stone, the way into it from the Hall of Arms, the Avatara in their alcoves,
+  // the pedestals, and the guild's great banner on the far wall
+  carve(p, M, B.DARKSTONE);
+  p.box(M.x0 - 1, BASE + 1, M.z0 - 1, M.x1 + 1, M.top + 1, M.z0 - 1, B.DARKSTONE);
+  p.box(MAUS_DOOR.x0, BASE + 1, MAUS_DOOR.z, MAUS_DOOR.x1, BASE + 5, MAUS_DOOR.z, 0);
+  p.box(MAUS_DOOR.x0, BASE, MAUS_DOOR.z, MAUS_DOOR.x1, BASE, MAUS_DOOR.z, B.MARBLE);
+  for (const x of [MAUS_DOOR.x0 - 1, MAUS_DOOR.x1 + 1]) p.box(x, BASE + 1, MAUS_DOOR.z, x, BASE + 6, MAUS_DOOR.z, B.GOLD);
+  p.box(176, BASE, M.z0, 178, BASE, M.z1, B.CARPET);
+  for (const a of AVATARA) {
+    const xa = a.side === 'W' ? a.x : M.x1 + 1, xb = a.side === 'W' ? M.x0 - 1 : a.x;
+    p.box(xa, BASE + 1, a.z, xb, BASE + 5, a.z + 1, 0);
+    p.box(xa, BASE, a.z, xb, BASE, a.z + 1, B.MARBLE);
+    p.box(xa, BASE + 6, a.z, xb, BASE + 6, a.z + 1, B.GOLD);
+    for (const z of [a.z, a.z + 1]) for (let y = BASE + 1; y <= BASE + 3; y++) p.set(a.x, y, z, B.STATUE);
+  }
+  for (const q of PEDESTALS) { p.set(q.x, BASE + 1, q.z, B.DARKSTONE); p.set(q.x, BASE + 2, q.z, B.GLASS); }
+  p.box(174, BASE + 2, M.z1, 180, BASE + 8, M.z1, B.BANNER_AINZ);
+  for (let z = M.z0 + 3; z <= M.z1; z += 6) p.set(177, M.top, z, B.CRYSTAL);
 }
 
 function paintLibrary(p) {
@@ -397,12 +549,13 @@ function paintLibrary(p) {
 // The way into each floor: where a guest comes out of the Gate (and the Gate stands), where you come out of the
 // stair from the floor above (from) and below (back), and the arches you walk into to leave by the stairs.
 export const DEEP_SPOTS = {
-  f1: { in: { x: 32, z: 205, yaw: FS }, gate: { x: 36, z: 203 }, down: { x: 32, z: 267, to: 'f2' } },
+  f1: { in: { x: 32, z: 205, yaw: FS }, gate: { x: 36, z: 203 }, fromUp: { x: 32, z: 202, yaw: FS }, up: { x: 32, z: 199, to: 'surface' }, down: { x: 32, z: 267, to: 'f2' } },
   f2: { in: { x: 95, z: 205, yaw: FS }, gate: { x: 99, z: 203 }, fromUp: { x: 95, z: 202, yaw: FS }, fromDown: { x: 95, z: 263, yaw: FN }, up: { x: 95, z: 199, to: 'f1' }, down: { x: 95, z: 267, to: 'f3' } },
   f3: { in: { x: 159, z: 205, yaw: FS }, gate: { x: 163, z: 203 }, fromUp: { x: 159, z: 202, yaw: FS }, fromDown: { x: 159, z: 263, yaw: FN }, up: { x: 159, z: 199, to: 'f2' }, down: { x: 159, z: 267, to: 'f4' } },
   f7: { in: { x: 46, z: 284, yaw: FS }, gate: { x: 50, z: 282 }, fromDown: { x: 46, z: 340, yaw: FN }, down: { x: 46, z: 343, to: 'f8' } },
   f8: { in: { x: 104, z: 282, yaw: FS }, gate: { x: 108, z: 281 }, fromUp: { x: 104, z: 280, yaw: FS }, up: { x: 104, z: 277, to: 'f7' } },
-  treasury: { in: { x: 177, z: 282, yaw: FS }, gate: { x: 181, z: 280 } },
+  treasury: { in: { x: 177, z: 282, yaw: FS }, gate: { x: 181, z: 280 }, door: { x: 177, z: 320 }, arms: { x: 177, z: 323, yaw: FS },
+    pandora: { x: 177, z: 328, yaw: FN }, maus: { z: MAUS_DOOR.z + 1 }, mausBack: { x: 177, z: 329, yaw: FN } },
 };
 for (const s of Object.values(DEEP_SPOTS)) s.fromUp ||= s.in;
 export const LIB_DOOR = { x: 91, z: 102 };
@@ -508,25 +661,28 @@ export const F10_PLACES = {
 
 // ------------------------------------------------------------------------------------------ names, and the map
 export function deepRegion(x, z) {
+  for (const m of MAZES) if (inBox(m, x, z)) return `Nazarick: the old passages (${ZONES[m.floor].floor})`;
   for (const [id, F] of Object.entries(CATACOMBS)) if (inBox(ZONES[id], x, z)) {
     const r = [...F.rooms].reverse().find((q) => inBox(q, x, z, q.kind === 'gallery' || q.kind === 'spine' ? 0 : 1));
     return `Nazarick: ${r ? r.name : 'the catacombs'} (${ZONES[id].floor})`;
   }
   if (inBox(ZONES.f7, x, z)) return `Nazarick: ${inBox(TEMPLE7, x, z, 1) ? 'the Temple' : 'the Lava'} (Seventh Floor)`;
   if (inBox(ZONES.f8, x, z)) return `Nazarick: ${inBox(SANCT8, x, z, 1) ? 'the Cherry-Blossom Sanctuary' : Math.hypot(x - TREE8.x, z - TREE8.z) < 12 ? 'the Great Tree' : 'the Wilderness'} (Eighth Floor)`;
-  if (inBox(ZONES.treasury, x, z)) return 'Nazarick: the Treasury';
+  if (inBox(ZONES.treasury, x, z)) return `Nazarick: ${inBox(TREAS.maus, x, z, 3) ? 'the Mausoleum (Treasury)' : inBox(TREAS.arms, x, z) ? 'the Hall of Arms (Treasury)' : 'the Treasury'}`;
   return 'Nazarick: the rock between the floors';
 }
 // the colour of a column on the Tomb's map, or null for rock
 export function deepColour(x, z) {
   for (const [id, F] of Object.entries(CATACOMBS)) if (inBox(ZONES[id], x, z)) {
     const r = F.rooms.find((q) => inBox(q, x, z));
-    if (!r) return null;
+    if (!r) return mazeOpen(x, z) ? [120, 116, 110] : null;
     return r.kind === 'capsule' ? [60, 40, 28] : r.kind === 'greathall' ? (x >= 78 && x <= 80 ? [140, 34, 44] : [200, 196, 190]) : r.kind === 'gallery' || r.kind === 'spine' ? [150, 146, 140] : [176, 170, 162];
   }
   if (inBox(CAVE7, x, z)) return lava7(x, z) && !bridge7(x, z) ? [226, 96, 34] : inBox(TEMPLE7, x, z) ? [120, 40, 44] : (x >= WAY7.x0 && x <= WAY7.x1 && z <= WAY7.z1) || inBox(LANDING7, x, z) ? [140, 136, 132] : [70, 62, 62];
   if (open8(x, z)) return inBox(SANCT8, x, z) ? [226, 170, 190] : Math.hypot(x - TREE8.x, z - TREE8.z) <= 9 ? [54, 110, 50] : ROAD8(x, z) ? [150, 140, 128] : [128, 110, 88];
   for (const r of [TREAS.entry, TREAS.hall]) if (inBox(r, x, z)) return coinH(x, z) > 0 ? [224, 178, 58] : [214, 210, 204];
+  if (inBox(TREAS.arms, x, z)) return [196, 188, 176];
+  if (inBox(TREAS.maus, x, z)) return x >= 176 && x <= 178 ? [140, 34, 44] : [70, 66, 72];
   return null;
 }
 export function libColour(x, z) {
@@ -547,6 +703,7 @@ export const DEEP_LANDMARKS = [
   { id: 'tree8', name: 'the great tree of the Eighth Floor', short: 'Great Tree', x: TREE8.x, z: TREE8.z },
   { id: 'sanct8', name: 'the cherry-blossom sanctuary', short: 'Sanctuary', x: 147, z: 289 },
   { id: 'treasury', name: 'the Treasury', short: 'Treasury', x: 177, z: 300 },
+  { id: 'mausoleum', name: 'the Mausoleum of the Treasury', short: 'Mausoleum', x: 177, z: 360 },
   { id: 'library', name: 'Ashurbanipal, the Great Library', short: 'Great Library', x: 80, z: 102 },
 ];
-export const DEEP_PARTS = { CAVE7, LANDING7, WAY7, CELLA7, SHRINE8, TREAS, LIBWAY, SHELF_ROWS, CAPSULE_BARS, BRAZIERS7 };
+export const DEEP_PARTS = { CAVE7, LANDING7, WAY7, CELLA7, SHRINE8, TREAS, LIBWAY, SHELF_ROWS, CAPSULE_BARS, BRAZIERS7, MAUS_DOOR };

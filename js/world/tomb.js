@@ -23,7 +23,7 @@ import { fbm, hash2, smoothstep, clamp } from '../core/math.js';
 import { DEEP_Z, deepZ, deepColumn, paintDeep, deepRegion, deepColour, libColour, libRegion, DEEP_LANDMARKS } from './deep.js';
 
 const { CS, H } = WORLD;
-export const TOMB = { X: 192, Z: 352, base: 24 }; // the deeper floors lie south of z 194 (world/deep.js)
+export const TOMB = { X: 232, Z: 400, base: 24 }; // the deeper floors lie south of z 194 (world/deep.js)
 const N = TOMB.X, BASE = TOMB.base;
 
 // ------------------------------------------------------------------------------------------ the Fifth Floor
@@ -95,7 +95,7 @@ export const BANNER_COUNT = BANNERS.length + 1;
 // long gallery running south from the Pleiades' station at the foot of the way up to the Tenth Floor, the guild
 // members' doors down its west side, and off its east side the dining hall and its kitchen, the bar, the great bath,
 // and the maids' hall.
-export const NINTH = { x0: 134, x1: 189, z0: 4, z1: 123 };
+export const NINTH = { x0: 134, x1: 229, z0: 4, z1: 123 };
 const GALLERY = { x0: 155, x1: 161, z0: 13, z1: 120, top: BASE + 7 };
 const STATION = { x0: 147, x1: 169, z0: 5, z1: 14, top: BASE + 7 };
 const ROOMS = {
@@ -106,6 +106,20 @@ const ROOMS = {
   maids: { x0: 164, x1: 187, z0: 102, z1: 120, top: BASE + 5, door: 111 },
 };
 const POOL = { x0: 168, x1: 183, z0: 70, z1: 90 };
+// The east wing: a passage east from the gallery between the dining hall and the bar, into an arcade with rooms off
+// both sides. The Guest Room, the Beauty Parlor and Photo Studio Tabula are rooms the story's reference pages name on
+// the Ninth Floor (the Guest Room from the mobile game); the General Store and the Clothier are this game's own. How
+// each is built, and who keeps it, is this game's own.
+const CORR9 = { x0: 162, x1: 204, z0: 40, z1: 42, top: BASE + 4 };
+const ARCADE9 = { x0: 205, x1: 219, z0: 16, z1: 66, top: BASE + 7 };
+export const WING9 = {
+  store: { x0: 196, x1: 203, z0: 18, z1: 30, top: BASE + 5, door: 24, side: 'W', name: 'the General Store', keeper: { x: 197, z: 24, yaw: Math.PI / 2 } },
+  clothier: { x0: 196, x1: 203, z0: 52, z1: 64, top: BASE + 5, door: 58, side: 'W', name: 'the Clothier', keeper: { x: 197, z: 58, yaw: Math.PI / 2 } },
+  parlor: { x0: 221, x1: 228, z0: 18, z1: 30, top: BASE + 5, door: 24, side: 'E', name: 'the Beauty Parlor', keeper: { x: 224, z: 21, yaw: -Math.PI / 2 } },
+  studio: { x0: 221, x1: 228, z0: 34, z1: 46, top: BASE + 6, door: 40, side: 'E', name: 'Photo Studio Tabula', keeper: { x: 223, z: 36, yaw: -Math.PI / 2 } },
+  guest: { x0: 221, x1: 228, z0: 50, z1: 64, top: BASE + 5, door: 57, side: 'E', name: 'the Guest Room', keeper: { x: 223, z: 52, yaw: -Math.PI / 2 }, bed: { x: 227, z: 61 } },
+};
+export const WING9_DOOR = { x: 163, z: 41 }; // where the passage leaves the gallery
 const MEMBER_DOORS = []; // the guild members' rooms, down the gallery's west wall (the master's is the first, wider)
 for (let z = 24; z <= 116; z += 4) MEMBER_DOORS.push(z);
 const MASTER_DOOR = 18;
@@ -270,6 +284,7 @@ export const SPOTS = {
   fifthIn: { x: 46, y: BASE + 1, z: 72, yaw: Math.PI }, // a guest on the Glacier: out of the Gate onto the snow, facing north
   fifthGate: { x: 49, y: BASE + 1, z: 74 },
   lakeGuestGate: { x: 118, y: BASE + 1, z: 74 }, // and by the Underground Lake, beside the arch
+  cocytusHome: { x: DOME5.x - 1, y: BASE + 1, z: DOME5.z, yaw: Math.PI / 2 }, // in Snowball Earth, facing its door
 };
 
 // ------------------------------------------------------------------------------------------ the land
@@ -284,7 +299,8 @@ export function tombRegion(x, z) {
   if (deepZ(z)) return deepRegion(x, z);
   const lib = libRegion(x, z);
   if (lib) return lib;
-  if (fifth(x) && Math.hypot(x - DOME5.x, z - DOME5.z) < 12) return 'Nazarick: the Dome and its crystals (Fifth Floor)';
+  if (fifth(x) && Math.hypot(x - DOME5.x, z - DOME5.z) < DOME5.r) return 'Nazarick: Snowball Earth, Cocytus\'s dome (Fifth Floor)';
+  if (fifth(x) && Math.hypot(x - DOME5.x, z - DOME5.z) < 12) return 'Nazarick: Snowball Earth and its crystals (Fifth Floor)';
   if (fifth(x) && inBox(HOUSE5, x, z, 4)) return 'Nazarick: the Frozen Prison (Fifth Floor)';
   if (sixthZ(z)) {
     if (amphQ(x, z) < 1.02) return 'Nazarick: the Amphitheatre (Sixth Floor)';
@@ -294,6 +310,8 @@ export function tombRegion(x, z) {
   }
   if (x >= NINTH.x0 - 2) {
     for (const [k, r] of Object.entries(ROOMS)) if (inBox(r, x, z)) return `Nazarick: the ${{ dining: 'Dining Hall', kitchen: 'Kitchen', bar: 'Bar', spa: 'Great Bath', maids: 'Maids\' Hall' }[k]} (Ninth Floor)`;
+    for (const r of Object.values(WING9)) if (inBox(r, x, z)) return `Nazarick: ${r.name[0].toUpperCase() + r.name.slice(1)} (Ninth Floor)`;
+    if (inBox(ARCADE9, x, z) || inBox(CORR9, x, z)) return 'Nazarick: the east wing (Ninth Floor)';
     if (inBox(STATION, x, z)) return 'Nazarick: the Pleiades\' Station (Ninth Floor)';
     return 'Nazarick: the Royal Suite (Ninth Floor)';
   }
@@ -367,7 +385,9 @@ export class TombGenerator {
 }
 
 // ------------------------------------------------------------------------------------------ painting
-// The Fifth Floor's dome, its crystals, and the Frozen Prison (this game's own building of what the story names).
+// The Fifth Floor's dome, Snowball Earth, where Cocytus lives: white, in layered bands like a wasp's nest turned over,
+// ringed by six crystals that house the Frost Virgins; and the Frozen Prison. (What they are is the story's; how this
+// game builds them is its own.)
 function paintFifthMore(p) {
   if (p.x0 > 48 || p.z1 < 30 || p.z0 > 104) return;
   const D = DOME5;
@@ -379,7 +399,9 @@ function paintFifthMore(p) {
     else { for (let y = BASE + 1; y < top; y++) p.set(x, y, z, 0); p.set(x, top, z, band(top)); p.set(x, BASE, z, B.ICE); }
   }
   p.box(D.x + 4, BASE + 1, D.z - 1, D.x + 6, BASE + 3, D.z + 1, 0); // its door, facing east
+  // inside, his weapons on racks and his armour on stands round the wall
   p.set(D.x - 3, BASE + 1, D.z - 2, B.ARMORSTAND); p.set(D.x - 3, BASE + 1, D.z + 2, B.RACK); p.set(D.x - 4, BASE + 1, D.z, B.ARMORSTAND);
+  p.set(D.x + 1, BASE + 1, D.z - 3, B.RACK); p.set(D.x + 1, BASE + 1, D.z + 3, B.RACK); p.set(D.x - 1, BASE + 1, D.z - 4, B.RACK); p.set(D.x - 1, BASE + 1, D.z + 4, B.RACK);
   p.set(D.x, BASE + D.h - 1, D.z, B.CRYSTAL);
   for (const c of CRYSTALS5) { p.box(c.x, BASE + 1, c.z, c.x + 1, BASE + 5, c.z + 1, B.ICE); p.box(c.x, BASE + 6, c.z, c.x + 1, BASE + 6, c.z + 1, B.CRYSTAL); p.set(c.x, BASE + 7, c.z, B.CRYSTAL); }
   // the Frozen Prison: a house of two storeys under a pitched roof, ice over its boards, its door frozen shut
@@ -672,6 +694,59 @@ function paintNinth(p) {
   for (let x = 168; x <= 180; x++) { p.set(x, BASE + 1, 108, B.TABLE); if (x % 2) { p.set(x, BASE + 1, 107, B.CHAIR); p.set(x, BASE + 1, 109, B.CHAIR); } }
   p.set(185, BASE + 1, 104, B.DESK); p.set(185, BASE + 1, 105, B.CHAIR); p.set(187, BASE + 1, 104, B.SHELF);
   for (let z = M.z0 + 3; z <= M.z1; z += 6) for (const x of [170, 181]) p.set(x, M.top, z, B.LANTERN);
+  if (p.x1 >= CORR9.x0 - 1) paintWing9(p);
+}
+// The east wing: the passage from the gallery, the arcade, and the rooms off it, each furnished for its use.
+function paintWing9(p) {
+  const Cr = CORR9, Ar = ARCADE9, W = WING9;
+  for (const r of Object.values(W)) room(p, r);
+  room(p, Ar);
+  p.box(Cr.x0, BASE, Cr.z0 - 1, Cr.x1, Cr.top + 1, Cr.z1 + 1, B.MARBLE);
+  p.box(Cr.x0, BASE + 1, Cr.z0, Cr.x1, Cr.top, Cr.z1, 0);
+  p.box(Cr.x0, BASE, Cr.z0, Cr.x1, BASE, Cr.z1, B.CARPET);
+  for (let x = Cr.x0 + 4; x <= Cr.x1; x += 8) p.set(x, Cr.top, 41, B.LANTERN);
+  for (let x = Cr.x0 + 2; x <= Cr.x1; x++) { p.set(x, BASE + 4, Cr.z0 - 1, B.GOLD); p.set(x, BASE + 4, Cr.z1 + 1, B.GOLD); }
+  // the arcade: a carpet down the middle, benches along the walls between the doors, lights overhead
+  p.box(211, BASE, Ar.z0, 213, BASE, Ar.z1, B.CARPET);
+  for (let z = Ar.z0 + 2; z <= Ar.z1; z += 6) for (const x of [208, 216]) p.set(x, Ar.top, z, B.LANTERN);
+  for (const [x, z] of [[205, 34], [205, 48], [219, 32], [219, 48], [219, 66]]) p.set(x, BASE + 1, z, B.BENCH);
+  for (const r of Object.values(W)) {
+    const xa = r.side === 'W' ? r.x1 + 1 : Ar.x1 + 1, xb = r.side === 'W' ? Ar.x0 - 1 : r.x0 - 1;
+    p.box(xa, BASE + 1, r.door - 1, xb, BASE + 4, r.door + 1, 0);
+    p.box(xa, BASE, r.door - 1, xb, BASE, r.door + 1, B.CARPET);
+    p.set(xa, BASE + 5, r.door, B.GOLD);
+  }
+  // the General Store: a counter across the room, shelves of stock behind it, barrels and crates by the walls
+  const St = W.store;
+  for (let z = St.z0 + 2; z <= St.z1 - 2; z++) if (Math.abs(z - St.door) > 0) p.set(199, BASE + 1, z, B.COUNTER);
+  for (let z = St.z0; z <= St.z1; z++) p.set(St.x0, BASE + 1, z, z % 3 ? B.SHELF : B.BARREL);
+  for (const z of [St.z0, St.z1]) for (let x = 200; x <= St.x1; x += 2) p.set(x, BASE + 1, z, B.BARREL);
+  // the Clothier: the counter, garments on stands down the walls, a long mirror
+  const Cl = W.clothier;
+  for (let z = Cl.z0 + 2; z <= Cl.z1 - 2; z++) if (Math.abs(z - Cl.door) > 0) p.set(199, BASE + 1, z, B.COUNTER);
+  for (let z = Cl.z0; z <= Cl.z1; z += 2) p.set(Cl.x0, BASE + 1, z, B.ARMORSTAND);
+  for (let x = 200; x <= Cl.x1; x += 2) { p.set(x, BASE + 1, Cl.z0, B.ARMORSTAND); p.set(x, BASE + 1, Cl.z1, B.ARMORSTAND); }
+  p.box(Cl.x0, BASE + 2, Cl.z0 + 3, Cl.x0, BASE + 3, Cl.z0 + 4, B.GLASS);
+  // the Beauty Parlor: chairs before mirrors down the far wall, a basin, a table of combs and bottles
+  const Pa = W.parlor;
+  for (const z of [20, 23, 26, 29]) { p.set(Pa.x1, BASE + 1, z, B.CHAIR); p.set(Pa.x1, BASE + 2, z, B.GLASS); p.set(Pa.x1, BASE + 3, z, B.GLASS); }
+  p.set(222, BASE + 1, Pa.z1, B.TABLE); p.set(223, BASE + 1, Pa.z1, B.POTS); p.set(Pa.x0, BASE + 1, Pa.z0, B.SHELF);
+  // Photo Studio Tabula: a backdrop of white cloth on the far wall, a stool before it, lamps on stands either side
+  const Sd = W.studio;
+  p.box(Sd.x1, BASE + 1, Sd.z0 + 2, Sd.x1, BASE + 5, Sd.z1 - 2, B.WOOL_WHITE);
+  p.box(Sd.x1 - 2, BASE, Sd.z0 + 3, Sd.x1, BASE, Sd.z1 - 3, B.WOOL_WHITE);
+  p.set(Sd.x1 - 1, BASE + 1, Sd.door, B.CHAIR);
+  for (const z of [Sd.z0 + 2, Sd.z1 - 2]) { p.set(Sd.x1 - 3, BASE + 1, z, B.FENCE); p.set(Sd.x1 - 3, BASE + 2, z, B.LANTERN); }
+  p.set(Sd.x0, BASE + 1, Sd.z1, B.SHELF); p.set(Sd.x0 + 1, BASE + 1, Sd.z1, B.TABLE);
+  // the Guest Room: a bed under a canopy, a wardrobe, a writing desk, a rug, lamps
+  const Gr = W.guest;
+  p.box(Gr.x0 + 1, BASE, Gr.z0 + 3, Gr.x1 - 1, BASE, Gr.z1 - 1, B.WOOL_RED);
+  p.set(Gr.bed.x, BASE + 1, Gr.bed.z, B.BED); p.set(Gr.bed.x, BASE + 1, Gr.bed.z + 1, B.BED);
+  for (const [x, z] of [[Gr.x1, Gr.z1 - 3], [Gr.x1, Gr.z1]]) p.box(x, BASE + 1, z, x, BASE + 3, z, B.DARK_PLANKS);
+  p.box(Gr.x1, BASE + 4, Gr.z1 - 3, Gr.x1, BASE + 4, Gr.z1, B.WOOL_RED);
+  p.set(Gr.x0 + 2, BASE + 1, Gr.z1, B.SHELF); p.set(Gr.x0 + 3, BASE + 1, Gr.z1, B.SHELF);
+  p.set(Gr.x1, BASE + 1, Gr.z0 + 1, B.DESK); p.set(Gr.x1 - 1, BASE + 1, Gr.z0 + 1, B.CHAIR);
+  for (const z of [Gr.z0 + 3, Gr.z1 - 3]) p.set(224, Gr.top, z, B.LANTERN);
 }
 // one of the doors to the guild members' rooms, or the master's, at this block? (game/tomb.js: they stay shut)
 export const memberDoorAt = (x, z) => x === GALLERY.x0 - 1 && (MEMBER_DOORS.includes(z) ? 'member' : Math.abs(z - MASTER_DOOR) <= 1 ? 'master' : null);
@@ -778,7 +853,9 @@ export function tombPlan() {
       { id: 'tree6', name: 'the Giant Tree', short: 'Giant Tree', x: TREE6.x, z: TREE6.z },
       { id: 'pool6', name: 'the pool', short: 'Pool', x: POND.cx, z: POND.cz },
       { id: 'orchard', name: 'the orchard', short: 'Orchard', x: 162, z: 175 },
-      { id: 'dome5', name: 'the dome on the Glacier', short: 'Dome', x: DOME5.x, z: DOME5.z },
+      { id: 'dome5', name: 'Snowball Earth, Cocytus\'s dome', short: 'Snowball Earth', x: DOME5.x, z: DOME5.z },
+      { id: 'wing9', name: 'the Ninth Floor\'s east wing', short: 'East wing', x: 212, z: 41 },
+      { id: 'guest9', name: 'the Guest Room', short: 'Guest Room', x: 225, z: 57 },
       { id: 'house5', name: 'the Frozen Prison', short: 'Frozen Prison', x: 23, z: 44 },
       ...DEEP_LANDMARKS,
     ],
@@ -829,6 +906,8 @@ export function tombMapImage() {
       if (Math.abs(x - 96) <= 1 && z === 13) c = [154, 106, 216];
       if (inBox(GALLERY, x, z) || inBox(STATION, x, z)) c = x >= GALLERY.x0 + 2 && x <= GALLERY.x1 - 2 && z >= GALLERY.z0 ? [140, 34, 44] : [214, 210, 204];
       for (const r of Object.values(ROOMS)) if (inBox(r, x, z)) c = r === ROOMS.bar ? [110, 80, 56] : [204, 200, 194];
+      if (inBox(CORR9, x, z) || inBox(ARCADE9, x, z)) c = (z >= CORR9.z0 && z <= CORR9.z1) || (x >= 211 && x <= 213) ? [140, 34, 44] : [214, 210, 204];
+      for (const r of Object.values(WING9)) if (inBox(r, x, z)) c = [196, 190, 182];
       if (inBox(POOL, x, z)) c = [70, 150, 190];
       c = libColour(x, z) || c;
     }

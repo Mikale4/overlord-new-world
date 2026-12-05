@@ -20,6 +20,7 @@ export const BARBERS = {
   cap_barber: { title: 'Barber', bio: 'Keeps a chair by the stalls on the Central Plaza. Cuts and dyes hair, shaves and trims, and rings ears.' },
   feo_barber: { title: 'Barber', bio: 'Keeps a chair at the south edge of the market in Feo Jera. Braids, trims and dyes beards, cuts hair, rings ears, and holds that a dwarf\'s beard is nobody\'s business but the dwarf\'s and the barber\'s.' },
   cc_barber: { title: 'Barber', bio: 'Keeps a chair at the edge of the market square in the Council City. Cuts hair, manes and beards for every people that has them, dyes, and rings ears, horns and crests.' },
+  naz_parlor: { title: 'Ninth Floor', bio: 'The Beauty Parlor on the Ninth Floor of the Great Tomb of Nazarick, kept by a maid of the household for the household, and for guests.' },
   holy_barber: { title: 'Barber', bio: 'Keeps a chair at the edge of the market square in the Holy City. Cuts and dyes hair, trims beards and rings ears, and prefers the plain styles the priests approve of.' },
 };
 export const isBarber = (id) => !!BARBERS[id];

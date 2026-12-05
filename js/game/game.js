@@ -2142,7 +2142,9 @@ export class Game {
       const x = Math.floor(pos.x + fx * d), y = Math.floor(pos.y + h), z = Math.floor(pos.z + fz * d);
       const b = this.world.getBlock(x, y, z);
       const def = BLOCKS[b];
-      if (!def?.interact) continue;
+      // the black doors of the mausoleum on the grassland (world/structures.js): the way down into the Tomb, for a guest
+      if (!this.tomb && !this.city && b && plan.interact.get(`${x},${y},${z}`)?.type === 'sealed') return { label: 'Try: the doors of the mausoleum', block: { x, y, z, type: 'sealed', info: plan.interact.get(`${x},${y},${z}`) } };
+      if (!def?.interact || this.tomb) continue; // nothing in the Tomb is yours to use: what you can do there, it offers (game/tomb.js)
       const info = plan.interact.get(`${x},${y},${z}`) || {};
       // the Borderland Post's signposts (rpg/coach.js)
       const stop = def.interact === 'sign' && !this.city && Object.keys(CO.STOPS).find((id) => CO.STOPS[id].sign[0] === x && CO.STOPS[id].sign[1] === z);
@@ -2235,6 +2237,7 @@ export class Game {
   useBlock(blk) {
     const S = this.S;
     const t = blk.type, info = blk.info || {};
+    if (t === 'sealed') return this.tombDoor();
     if (t === 'board' && info.guild) { this.ui.openMenu('guild', 'rooms'); return; }
     if (t === 'board' && info.war) { this.ui.openWarOrders(info.war); return; }
     if (t === 'board') { this.ui.openBoard(); return; }
@@ -3219,7 +3222,20 @@ export class Game {
     return true;
   }
   endCourt() { if (this.court) this.court.end(true); this.court = null; }
-  enterTomb(why, first = '') {
+  // The black doors of the mausoleum at the heart of the Tomb's grounds. To a guest of the Tomb (rpg/nazarick.js
+  // guestWhy: an Agent or higher who serves it, or the Ring's bearer, by day, once a day) they open on the stair down
+  // to the First Floor; to anyone else they are a wall of black stone.
+  tombDoor() {
+    const S = this.S, why = NZ.guestWhy(S, S.t);
+    if (why) return this.ui.message('The doors of the mausoleum', `Two leaves of black stone as tall as three men, without a handle or a keyhole, and cold to the touch. They do not move.\n\n${why}`);
+    this.mode = 'scene';
+    const done = () => { this.ui.closeScene(); if (this.mode === 'scene') this.mode = 'explore'; };
+    this.ui.openScene({ title: 'The doors of the mausoleum', text: `Two leaves of black stone as tall as three men, without a handle or a keyhole. As your hand comes near them, they swing inward without a sound, onto the dark inside of the mausoleum and a broad stair going down.${NZ.ringBearer(S) ? '\n\nThe Ring of Ainz Ooal Gown is warm on your finger.' : ''}`, opts: [
+      { label: 'Go down the stair', fn: () => { done(); NZ.guestVisit(S, S.t); this.enterTomb('guest', '', 'surface'); } },
+      { label: 'Not now', fn: done },
+    ] });
+  }
+  enterTomb(why, first = '', via = null) {
     const S = this.S, p = this.player.body.pos;
     this.endCourt();
     if (this.riding) this.dismount(null); // your horse stays where they took you
@@ -3234,7 +3250,7 @@ export class Game {
     this.r.clearChunks();
     this.scenes.active = { id: 'tomb' };
     const v = this.tomb = new TombVisit(this, why);
-    v.firstWords = first;
+    v.firstWords = first; v.via = via;
     const at = why === 'summons' ? TOMB_SPOTS.summoned : why === 'guest' ? TOMB_SPOTS.ninthIn : TOMB_SPOTS.cell;
     p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5; this.player.yaw = at.yaw;
     if (this.camera) this.camera.yaw = at.yaw - Math.PI;
@@ -3256,6 +3272,7 @@ export class Game {
     this.scenes.active = null;
     this.enterWorld(null);
     if (how === 'carne') { const C = PLACES.carne; this.placePlayer({ x: C.x + 3, z: C.z + 26 }, Math.PI); }
+    else if (how === 'surface') { const G = this.world.plan.meta.nazarick?.gate; if (G) this.placePlayer({ x: G.x, y: G.y, z: G.z + 2 }, 0); }
     else if (how === 'push') this.scenes.pushOut();
     this.lastAutosave = 0;
     v.afterword();

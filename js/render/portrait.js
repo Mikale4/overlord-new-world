@@ -46,6 +46,19 @@ export class Portrait {
     this.gl.render(this.scene, this.cam);
     requestAnimationFrame(this.frame);
   }
+  // A still picture of the figure as it stands now, on a plain backdrop of colour bg: a PNG data URL, w by h pixels.
+  snapshot(bg, w = 600, h = 800) {
+    const was = { w: this.canvas.width, h: this.canvas.height, pr: this.gl.getPixelRatio(), aspect: this.cam.aspect };
+    this.gl.setPixelRatio(1); this.gl.setSize(w, h, false);
+    this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.scene.background = new THREE.Color(bg);
+    this.gl.render(this.scene, this.cam);
+    const url = this.canvas.toDataURL('image/png');
+    this.scene.background = null;
+    this.gl.setPixelRatio(was.pr); this.gl.setSize(was.w / was.pr, was.h / was.pr, false);
+    this.cam.aspect = was.aspect; this.cam.updateProjectionMatrix();
+    return url;
+  }
   dispose() {
     this.alive = false;
     if (this.model) { this.scene.remove(this.model); disposeModel(this.model); this.model = null; }

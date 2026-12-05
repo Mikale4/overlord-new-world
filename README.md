@@ -1526,6 +1526,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
   You come out at the Pleiades' station at the north end of the floor. Walk back into the Gate to leave, and you
   come out where you stood.
+  - **Or walk in by the front door.** The black doors of the mausoleum at the heart of the Tomb's grounds (on the
+    grassland, the steps on its south side) can be tried by anyone: **Try: the doors of the mausoleum**. To anyone
+    who is not a guest of the Tomb (by the same rules as above) they are a wall of stone, and say why. To a guest
+    they open on a broad stair down:
+    - a Trusted Agent or higher (or the Ring's bearer) comes out at the foot of the stair on the First Floor, and
+      can walk the catacombs from there (*The rest of the Tomb, as a guest*);
+    - an Agent is met at the foot of the stair by a maid of the Tomb, who opens a Gate to the Ninth Floor, since
+      the catacombs are not open to an Agent.
+    - The arch at the foot of the stair takes you back up and out onto the mausoleum's steps.
   - **What is built:**
     - the Pleiades' station;
     - the long gallery of the guild members' rooms, with 24 of the 41 doors, all shut (see *The Forty-One:
@@ -1567,8 +1576,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - The Sous Chef sells a drink at the bar for 20 copper, which fills your party's SP.
     - Sebas shows you round six places on the floor when he is free.
     - Tuare tells you how she came here.
+  - **The east wing,** down a corridor of marble from the middle of the gallery to an arcade with five rooms off it,
+    each kept by a maid of the household (an unnamed one: the story's 41 General Maids are not all drawn):
+    - **the General Store:** healing and mana potions, antidotes, stamina draughts, holy water, smoke pellets,
+      food, a lantern and a bedroll;
+    - **the Clothier:** clothes, robes, a magician's robe, vestments, a gi, a cloak, boots, gloves, a hood, a
+      wizard's hat, a spider-silk shirt and silk finery;
+      - both at ordinary prices for an Agent, and a tenth less for a Trusted Agent or higher, or the Ring's bearer;
+    - **the Beauty Parlor:** a barber's chair like the cities' (*Barbers and tailors*): hair cut and dyed, beards,
+      ear rings, from 7 in the morning to half past 6 in the evening;
+    - **Photo Studio Tabula:** choose who sits (you or anyone with you), choose a backdrop (ivory, plum, ink, gold,
+      snow), turn the figure to the side you like, and have the picture taken for 2 gold. It is saved to your
+      device as a PNG;
+    - **the Guest Room:** a bed under a canopy. A Trusted Agent or higher, or the Ring's bearer, may stay the night
+      from 8 in the evening: you sleep until 8 in the morning, everyone in your party wakes whole (HP, MP and SP),
+      and the floor's people are about their morning when you come out. At 10 at night, when the floor closes,
+      such a guest is offered the room instead of only the way out.
   - **A bench** at the station lets you wait an hour at a time and watch the floor change.
-  - **At 10 at night** the floor closes to guests and you are shown out.
+  - **At 10 at night** the floor closes to guests and you are shown out (or, if you may, offered the Guest Room).
   - **How closely they are run:**
     - within 48 blocks of you, people walk every step, around the furniture;
     - further away they arrive at once;
@@ -1589,6 +1614,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **The floor's life:** the rooms' layout, the schedules, the meetings, the bows, the bench, the closing hour,
       the guest visits, the drink, the tour and every line.
     - **The maid of the day:** the story has 41 General Maids, but only these four take the door here, in turn.
+    - **The east wing:** that the Ninth Floor has a Beauty Parlor, Photo Studio Tabula and a Guest Room is from the
+      fan wiki's list of its facilities ([Amphitheater](https://overlordmaruyama.fandom.com/wiki/Amphitheater),
+      [Photo Studio Tabula](https://overlordmaruyama.fandom.com/wiki/Photo_Studio_Tabula),
+      [Guest Room](https://overlordmaruyama.fandom.com/wiki/Guest_Room); the Guest Room's page is from the mobile
+      game). The General Store and the Clothier are this game's own. Where the rooms are, how they look, who keeps
+      them, what is sold and for how much, the photograph and the night's rest are all this game's.
+    - **The mausoleum's doors:** that the way into the Tomb is a mausoleum at the centre of its surface grounds is
+      from the story's reference pages ([Great Tomb of Nazarick](https://overlordmaruyama.fandom.com/wiki/Great_Tomb_of_Nazarick)).
+      That a guest may walk in by it, the maid at the foot of the stair and the rules for who may are this game's.
     - **The away dates** follow this game's timeline, not exact dates from the story.
 - **The Sixth Floor, as a guest.** On the Ninth Floor, ask whichever of the Pleiades has the watch at the station
   "Could I see the Sixth Floor?". She opens a Gate down for a Trusted Agent or higher, or for one who wears the Ring
@@ -1657,18 +1691,37 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       and opens a Gate out.
   - **The catacombs, the First, Second and Third Floors.** Each is a hall where you come in, a long gallery running
     south with the dead walled into its sides, rooms off the gallery, and a stair at the far end.
-    - **First Floor:** the broad stair down from the surface, shut behind a grille of iron; a crypt, a guard room
-      with weapon racks, an ossuary, a chapel with an altar and a bench, a room of coffins, and a guard post.
+    - **First Floor:** the broad stair down from the surface, under an arch of black stone in the north wall of
+      the hall; a crypt, a guard room with weapon racks, an ossuary, a chapel with an altar and a bench, a room of
+      coffins, and a guard post.
     - **Second Floor:**
       - the Great Hall: candles, pale figures standing along its walls, a high seat at the north end, a red
         hanging and a coffin;
       - the Brides' Chamber, with three beds;
       - the Black Capsule, a sealed room whose whole floor crawls, behind iron bars.
     - **Third Floor:** a bone pit, a hall of black pillars, a charnel house, sealed vaults and crypts, a guard room.
+    - **The old passages:** ten mazes off the galleries (four on the First Floor, two on the Second, four on the
+      Third): narrow passages of stone brick with the dead walled into them, under a low ceiling, lit by a lantern
+      here and there. Each is laid out once, the same in every game, as a true maze (one way between any two
+      places, and one loop), with two or three ways in from the floor. The map names them.
+    - **Traps:** two plates in the floor of each maze, twenty in all, of three kinds:
+      - a **blade** trap cuts everyone in your party for a quarter of their health;
+      - a **teleport** trap drops you through the dark into a maze on another of the three floors, and costs a
+        little health;
+      - an **alarm** brings the floor's skeleton guards, who walk you out of the passages (−2 favour with the Tomb,
+        once a day).
+      - **Seeing them:** as you come near a trap, whoever in your party has the best eye for it may see it first:
+        15%, plus lockpicking, a thief's training and wisdom, up to 85%. A trap you have seen (or set off) is
+        marked on the floor for the rest of the visit, and you step round it.
   - **The Fourth Floor** is the Underground Lake already built; its arch now leads up to the Third Floor as well as
     down to the Fifth.
   - **The Fifth Floor** now also has:
-    - a dome of snow in layered bands, with a door and stands inside it;
+    - Snowball Earth, Cocytus's home: a dome of snow in layered bands, with a door, and racks of weapons and
+      stands of armour round its wall inside. **Cocytus** is there by his day (*The Floor Guardians' days*): on the
+      snow south of the dome when his day has him at his drill, inside it when his day has him at home, and
+      elsewhere otherwise. Speak to him: about his weapons (the God Slaying Emperor Blade, given him by Warrior
+      Takemikazuchi), about the way of the warrior, or ask for a lesson in arms (an hour, once a day: everyone in
+      your party gains 8% of the way to their next level);
     - six tall crystals of ice in a ring round the dome;
     - the Frozen Prison: a house of two storeys, its boards and windows sheathed in ice and its door frozen shut.
   - **The Seventh Floor:**
@@ -1684,19 +1737,37 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       stone path;
     - a bench under the cherry trees.
   - **The Treasury:** an anteroom of white marble, then a hall heaped with drifts of gold coin either side of a
-    carpeted way, racks of weapons, stands of armour and closed chests, and a door of black and gold at the end,
-    shut.
+    carpeted way, racks of weapons, stands of armour and closed chests, and a door of black and gold at the end.
+    - **The black door** opens to a verse. It offers four; speak the wrong one and it will not hear you again that
+      day. The Tallyman says the verse is kept in the Great Library, and Archivist Mehren there reads it to you;
+      after that the door marks the right one. The verse is the one the story gives: *Ascendit a terra in coelum,
+      iterumque descendit in terram, et recipit vim superiorum et inferiorum.* An opened door stays open for the
+      rest of that visit.
+    - **The Hall of Arms** beyond it: racks and stands down both walls, a table and benches, and **Pandora's
+      Actor**, who keeps it. Speak to him about the hall and himself. If you wear the Ring he warns you, and will
+      hold it for you while you go further.
+    - **The Mausoleum** beyond that: a long hall of black stone with thirty-seven **Avatara** in alcoves down its
+      walls, and ten pedestals under crystal made for the guild's World Items. Walk in wearing the Ring and the
+      Avatara come down out of their alcoves: everyone in your party is left at 5% health, thrown back into the
+      Hall of Arms. Leave the Ring with Pandora's Actor and they let you be. He gives it back as you pass the door
+      on the way out, or when you leave the Tomb.
+    - **The pedestals:** the first is Depiction of Nature and Society's, empty; three more are empty; the rest hold
+      something covered in black silk.
   - **The Tenth Floor:**
     - the Hall of Statues, already built;
     - Ashurbanipal, the Great Library, now open off its west wall through a door framed in gold: rows of shelves,
       carpeted aisles, and reading desks with chairs;
-    - the Throne Room's doors stay shut to a guest, and walking up to them puts you back.
+    - **the Throne Room:** the Death Knights at its doors stand aside for a guest who may be on the Tenth Floor at
+      all (an Honoured Servant, or one who wears the Ring). Walk the hall below the steps: the forty-one banners,
+      the empty crystal throne. **Albedo** is there when her day has her there (*The Floor Guardians' days*:
+      mornings and evenings, and on some of her orders): speak to her about the Throne Room or where you stand with
+      the Tomb. The steps and the throne are not for guests: go up them and you are put back.
   - **Who keeps them:** 48 figures in all, each on its own spot and keeping its own day. All of them are this game's
     own (see below), and 13 of them are the Tomb's own residents (see *The Tomb's own residents*).
 
     | Floor | Who is there |
     | --- | --- |
-    | First | 4 skeleton guards (one at the barred stair, one in the chapel, two walking rounds from room to room) and a ghoul sexton who tends the chapel, the ossuary and the coffins by the hour |
+    | First | 4 skeleton guards (one at the foot of the stair from the surface, one in the chapel, two walking rounds from room to room) and a ghoul sexton who tends the chapel, the ossuary and the coffins by the hour |
     | First | (and Lord Vorlund, walking the galleries from 10 to 11) |
     | Second | **Lord Vorlund** in the high seat and **Mother Husk** at the Black Capsule; 3 vampire brides (on duty in the Great Hall and the galleries, resting in their beds in the Brides' Chamber from 8 to 14), a guard at the Black Capsule and a guard on a round |
     | Third | 2 wraiths (the bone pit, the pillared hall), a guard at the stair down, a guard on a round, and a zombie gravedigger (and Lord Vorlund, from 15 to 16) |
@@ -1720,24 +1791,46 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and its house of ice, the Seventh Floor's lava and temple, the Eighth Floor's wilderness, its great tree and its
     cherry-blossom sanctuary, the Treasury reached only by the Ring, the Great Library's name, its golems, and Elder
     Liches working there, and the Death Knights.
+  - **What is from the story, added with the rest of the Tomb** (sources below):
+    - that the first three floors are catacombs laid out as a labyrinth with traps in them, teleport traps among
+      them ([Great Tomb of Nazarick](https://overlordmaruyama.fandom.com/wiki/Great_Tomb_of_Nazarick),
+      [the floors explained](https://animehunch.com/overlord-the-floors-of-the-great-tomb-of-nazarick/));
+    - Snowball Earth as Cocytus's home on the Fifth Floor, and his weapons: the God Slaying Emperor Blade, made for
+      him by Warrior Takemikazuchi ([Cocytus](https://overlordmaruyama.fandom.com/wiki/Cocytus),
+      [anibase](https://anibase.net/en/character/4n06R/Cocytus));
+    - the Treasury: reached only through the Ring; its door that opens to the Emerald Tablet's verse; Pandora's
+      Actor keeping it; the Mausoleum, where the World Items are kept, and the Avatara, golems of the members, which
+      strike at anyone who brings the Ring among them; Depiction of Nature and Society as one of its World Items
+      ([Treasury](https://overlordmaruyama.fandom.com/wiki/Treasury),
+      [Depiction of Nature and Society](https://overlordmaruyama.fandom.com/wiki/Depiction_of_Nature_and_Society));
+    - that 37 of the 41 members had quit the game by the end, which is where this game's count of 37 Avatara comes
+      from ([character list](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters)). That the
+      Mausoleum holds exactly one for each of them is this game's inference, not a number the sources give;
+    - the Throne Room with its forty-one banners and crystal throne, and Albedo as the Overseer who keeps it.
   - **What is this game's own:**
+    - the mazes' layouts, the traps' places, kinds, damage and the chance to see them; the Hall of Arms; the number
+      and order of the pedestals and which are empty; the verse's three wrong neighbours (other Latin); who tells
+      you the verse; Pandora's Actor holding the Ring; the Avatara's blow (5% health, not death); Cocytus's lesson;
+      that a guest may enter the Throne Room at all; and every line spoken;
     - every layout: the rooms, their sizes and places, the stairs and arches, and the props in them;
     - every figure on these floors: none of them is a named character from the story, and their names, looks,
       days, meetings and lines are all this game's;
     - which rank opens which floor, the benches and the closing hour.
-  - **Not on these floors:** the named characters who live there in the story. This game does not draw new figures
-    of the story's named characters, so they are not there:
+  - **Who of the story is on these floors:** three of them, each with the figure this game already gave them, and
+    each only where and when their day has them: **Cocytus** on the Fifth Floor (on his snow, or at home in
+    Snowball Earth), **Albedo** in the Throne Room, and **Pandora's Actor** in the Treasury's Hall of Arms (always:
+    his post is the Treasury).
+  - **Not on these floors:** the other named characters who live there in the story. This game does not draw new
+    figures of the story's named characters, so they are not there:
     - Shalltear and Kyouhukou on the Second Floor;
     - Gargantua on the Fourth;
     - Nigredo in the Frozen Prison;
     - Demiurge and the Evil Lords on the Seventh;
     - Victim and Rubedo on the Eighth;
-    - Titus Annaeus Secundus in the Great Library;
-    - Pandora's Actor in the Treasury.
+    - Titus Annaeus Secundus in the Great Library.
 
     All of them but Titus have an entry in Lupusregina's pages; Titus is not in the game at all.
 
-    Cocytus, Shalltear, Victim and Pandora's Actor keep the figures this game already gave them in the Throne Room.
     Their posts on these floors are held by characters of this game's own (below).
 - **The Tomb's own residents** (`js/data/deep_folk.js`, marked `own`; what they do in `js/game/floor.js`). Where the
   story gives one of these floors a named keeper, this game puts a character of its own in the post: thirteen
@@ -2328,20 +2421,18 @@ These are honestly missing or only partial. None of them has a button pretending
   taken to (see *The rest of the Tomb, as a guest*). What is still missing:
   - **You cannot walk in by the front door.** You go in only when the Tomb brings you (summoned, taken by its watch,
     or as a guest by Gate), and you cannot fight inside.
-  - **No surface:** the mausoleum and the grounds above the First Floor are not built. The stair up from the First
-    Floor ends at a grille.
   - **The floors are much smaller than the story's,** and each is only part of what the story describes:
-    - the First to Third Floors are one stretch of catacombs each, not the maze they are in the story, and their
-      traps are not built;
+    - the First to Third Floors are one stretch of catacombs each with ten small mazes off them, not the great
+      labyrinth the story's reference pages make of them, and their traps are three kinds only;
     - the Fourth Floor is only its lake shore;
-    - the Fifth Floor has no Snowball Earth beyond the dome;
     - the Seventh Floor is one cavern and one temple;
     - the Eighth Floor is a corner of its wilderness;
-    - the Ninth Floor has only 24 of the 41 doors, and not its shops or its Guest Room;
-    - on the Tenth, the Throne Room's doors stay shut to a guest, and the hall of the Evil Lords' statues
-      (Lemegeton) is this game's Hall of Statues, not a room of its own;
-    - only the Treasury's first hall is built: what lies beyond its black door (the armoury, the hall of the
-      World Items, the Avatara) is not.
+    - the Ninth Floor has only 24 of the 41 doors, and of the facilities the fan wiki lists for it, only the
+      Beauty Parlor, Photo Studio Tabula and the Guest Room (with two shops of this game's own);
+    - on the Tenth, the hall of the Evil Lords' statues (Lemegeton) is this game's Hall of Statues, not a room of
+      its own;
+    - in the Treasury, the Avatara are not drawn one by one in the likeness of each member (they are statues), and
+      the World Items under the silk are not named or taken: only Depiction of Nature and Society is named.
   - **Missing people:**
     - The named characters who live on the floors built in Stage 2 have no figures there (listed under *The rest
       of the Tomb, as a guest*); characters of this game's own hold their posts.

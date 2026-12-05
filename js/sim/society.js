@@ -172,6 +172,8 @@ export const SHOPS = {
   inn_road: { name: 'Waystation Inn', buys: ['food', 'hide'], items: ['ale', 'bread', 'rations', 'roast_meat', 'antidote', 'potion_minor', 'bedroll'] },
   food: { name: 'Food Stall', buys: ['food', 'herb'], items: ['bread', 'rations', 'roast_meat', 'ale', 'herb_stew'] },
   herbs: { name: 'Herb Stall', buys: ['herb'], items: ['enfine_herb', 'mushroom', 'antidote', 'potion_minor'] },
+  naz_store: { name: 'The General Store (Ninth Floor)', buys: ['food', 'herb', 'potion'], items: ['potion_minor', 'potion_healing', 'potion_greater', 'mana_potion', 'antidote', 'stamina_draught', 'holy_water', 'smoke_pellet', 'rations', 'bread', 'roast_meat', 'herb_stew', 'lantern', 'bedroll'] },
+  naz_cloth: { name: 'The Clothier (Ninth Floor)', buys: [], items: ['clothes', 'robe', 'magerobe', 'vestments', 'gi', 'cloak', 'boots', 'leather_gloves', 'hood_mask', 'wizard_hat', 'spidersilk_shirt', 'silk_finery'] },
   cloth: { name: 'Clothier', buys: ['hide'], items: ['clothes', 'robe', 'cloak', 'hood_mask', 'boots', 'leather_gloves', 'gi', 'wizard_hat'] },
   fence: { name: 'The Den', buys: ['weapon', 'armor', 'magic', 'misc', 'potion', 'ore', 'hide'], fence: true, items: ['lockpick', 'smoke_pellet', 'dagger_steel', 'pistol_iron', 'musket_iron', 'cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'hood_mask', 'tome_negative_energy'] },
 };

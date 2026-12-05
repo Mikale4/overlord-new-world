@@ -926,8 +926,8 @@ function nazarickPlan(out) {
       });
     },
   });
-  out.interact.set(`${c.x},${base + 4},${c.z + 8}`, { type: 'sealed', label: 'Sealed gate' });
-  for (let dx = -2; dx <= 2; dx++) for (let y = base + 4; y <= base + 8; y++) out.interact.set(`${c.x + dx},${y},${c.z + 8}`, { type: 'sealed', label: 'Sealed gate' });
+  out.interact.set(`${c.x},${base + 4},${c.z + 8}`, { type: 'sealed', label: 'the doors of the mausoleum' });
+  for (let dx = -2; dx <= 2; dx++) for (let y = base + 4; y <= base + 8; y++) out.interact.set(`${c.x + dx},${y},${c.z + 8}`, { type: 'sealed', label: 'the doors of the mausoleum' });
   out.meta.nazarick = { gate: { x: c.x, y: base + 4, z: c.z + 10 }, center: { x: c.x, y: base + 1, z: c.z + 16 }, outside: { x: c.x, y: base + 1, z: c.z + 34 } };
 }
 

@@ -2395,6 +2395,39 @@ export class UI {
   }
   // The barber's chair (rpg/barber.js): hair cut and dyed, a beard seen to, ears ringed, for whoever is here, on a
   // figure you can turn before you pay.
+  // Photo Studio Tabula on the Ninth Floor of Nazarick (game/ninth.js): choose who sits and the backdrop, turn them
+  // to the side you like, and take the picture: it is saved to your device as a PNG.
+  openStudio(fee) {
+    const g = this.g, S = g.S;
+    if (g.mode === 'explore' || g.mode === 'scene') g.mode = 'dialogue';
+    const st = this.studio ||= { who: 'player', bg: 0 };
+    const folk = g.tailorFolk(), idOf = (c) => g.idOfChar(c);
+    const c = folk.find((x) => idOf(x) === st.who) || S.player;
+    const BGS = [['Ivory', 0xeee6d6], ['Plum', 0x3e2440], ['Ink', 0x1c1a22], ['Gold', 0xc9a227], ['Snow', 0xdfe8f0]];
+    const m = this.open('wide', `<h2>Photo Studio Tabula <small>Ninth Floor</small></h2>
+      <p>Your money: <b>${fmtCoins(S.coin)}</b> · a picture is ${fmtCoins(fee)}. Drag the figure to turn it.</p>
+      <div class="designer"><div class="pv-wrap" data-pv style="background:#${BGS[st.bg][1].toString(16).padStart(6, '0')}"></div>
+      <div><h3>Who sits</h3><div class="row wrap">${folk.map((x) => `<button class="btn ${idOf(x) === idOf(c) ? 'primary' : ''}" data-who="${idOf(x)}">${esc(x === S.player ? 'You' : x.name)}</button>`).join('')}</div>
+      <h3>Backdrop</h3><div class="row wrap">${BGS.map(([nm], i) => `<button class="btn ${i === st.bg ? 'primary' : ''}" data-bg="${i}">${nm}</button>`).join('')}</div>
+      <div class="row"><button class="btn primary" data-snap ${S.coin < fee ? 'disabled' : ''}>Take the picture (${fmtCoins(fee)})</button></div></div></div>
+      <div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { this.studio = null; if (g.mode === 'dialogue') g.mode = 'explore'; } });
+    this.mountPortrait($('[data-pv]', m), c);
+    this.bind(m, '[data-who]', (d) => { st.who = d.who; this.openStudio(fee); });
+    this.bind(m, '[data-bg]', (d) => { st.bg = +d.bg; this.openStudio(fee); });
+    this.bind(m, '[data-snap]', () => {
+      if (S.coin < fee || !this.pv?.alive) return this.toast(this.pv?.alive ? 'Not enough money.' : 'The camera cannot see anything on this device.');
+      let url;
+      try { url = this.pv.snapshot(BGS[st.bg][1]); } catch (e) { console.warn('snapshot', e); return this.toast('The picture did not come out.'); }
+      S.coin -= fee;
+      const a = document.createElement('a');
+      a.href = url; a.download = `nazarick-${(c === S.player ? S.player.name : c.name).replace(/[^\w-]+/g, '_').toLowerCase()}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      g.sfx?.('coin');
+      const N = g.S.naz || {}; if (!N.photo) { N.photo = true; g.journal(`You had ${c === S.player ? 'your' : `${c.name}'s`} picture taken at Photo Studio Tabula, on the Ninth Floor of Nazarick.`); }
+      this.toast('The maid hands you the picture. (Saved to your device.)', 4000);
+      this.openStudio(fee);
+    });
+  }
   openBarber(n, quiet = false) {
     const g = this.g, S = g.S;
     if (g.mode === 'explore') g.mode = 'dialogue';
@@ -2430,7 +2463,7 @@ export class UI {
       st.want = {};
       again();
     });
-    this.bind(m, '[data-back]', () => { this.bb = null; this.openDialogue(g.dialogueFor('npc', { npc: n, ent: g.talkingEnt })); });
+    this.bind(m, '[data-back]', () => { this.bb = null; if (n.back) { this.close(true); if (g.mode === 'dialogue') g.mode = 'explore'; return n.back(); } this.openDialogue(g.dialogueFor('npc', { npc: n, ent: g.talkingEnt })); });
   }
   // The Mirror of Remaking (rpg/barber.js): the appearance designer for someone with you, without the clothes. Used
   // once, then the glass clouds.

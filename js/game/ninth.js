@@ -7,10 +7,10 @@
 // straight to where they are going; and while you are not on the floor nobody is simulated at all: where each of
 // them is comes from their day when something asks (data/ninth_folk.js whereNow).
 import { THREE } from '../render/renderer.js';
-import { playAction } from '../render/models.js';
+import { playAction, humanoid, randomLook } from '../render/models.js';
 import { penguinModel } from '../render/penguin.js';
-import { NINTH_DOORS, NINTH_BENCH, TOMB } from '../world/tomb.js';
-import { NF, NINTH, maidOfDay } from '../data/ninth_folk.js';
+import { NINTH_DOORS, NINTH_BENCH, TOMB, WING9 } from '../world/tomb.js';
+import { NF, NINTH, maidOfDay, LIVERY } from '../data/ninth_folk.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as CH from '../rpg/character.js';
 import { dayOf, HOUR, fmtClock } from '../sim/time.js';
@@ -21,7 +21,26 @@ export { NEAR, lookOf };
 const BASE = TOMB.base;
 export const DRINK = 20;  // a drink at the bar, in copper
 export const SIXTH_RANK = 3; // the Nazarick rank (rpg/nazarick.js RANKS) a guest needs to be taken down to the Sixth Floor
+export const GUEST_ROOM_RANK = 3; // and to be given the Guest Room for the night (or the Ring's bearer)
+export const PHOTO_FEE = 200;     // a picture at Photo Studio Tabula, in copper
+export const mayStay = (S) => NZ.ringBearer(S) || NZ.naz(S).rank >= GUEST_ROOM_RANK;
 
+// The east wing of the floor (world/tomb.js WING9) and the household maid who keeps each room. The rooms' names are
+// the fan wiki's list of the Ninth Floor's facilities, except the General Store and the Clothier, which are this
+// game's own; who keeps them, and what they sell, is this game's own too.
+const WING_MAID = { armor: 'priest', armorCol: LIVERY.ink, trim: LIVERY.plum, apron: LIVERY.ivory, helm: 'maid' };
+export const WING_KEEP = {
+  store: { talk: 'The General Store', shop: 'naz_store', hair: 0x2a1c14,
+    hello: 'A maid of the household behind the counter curtseys. "Welcome. Everything here is the Tomb\'s own make, or was brought in for the household. Guests may buy."' },
+  clothier: { talk: 'The Clothier', shop: 'naz_cloth', hair: 0xd8c27a,
+    hello: 'A maid with pins in her apron looks up from a bolt of black silk. "Welcome. The household is dressed from this room. Guests may buy, if they like what they see."' },
+  parlor: { talk: 'The Beauty Parlor', hair: 0x8a3a2a,
+    hello: 'A maid stands behind the chairs with a comb in one hand. "Welcome to the Beauty Parlor. The Supreme Beings had it built for the household. Please sit."' },
+  studio: { talk: 'Photo Studio Tabula', hair: 0x1a1a1e,
+    hello: 'A maid by the lamps folds her hands. "Photo Studio Tabula. One of the Supreme Beings kept it, and it is kept still. Would you like a picture?"' },
+  guest: { talk: 'The Guest Room', hair: 0x5a3a22,
+    hello: 'A maid is turning down the bed. She straightens, and curtseys. "The Guest Room. Guests the Tomb trusts may stay the night."' },
+};
 // Sebas's round of the floor, if you ask him for one: each stop, and what he says there.
 const TOUR = [
   ['dining', '"The dining hall. The maids eat here, and a great deal: they were made that way. The Head Chef has never let a plate go out cold."'],
@@ -46,6 +65,19 @@ export class NinthFloor extends Household {
     }
     const b = this.v.put(null, { x: NINTH_BENCH.x, y: BASE + 1, z: NINTH_BENCH.z }, { model: new THREE.Group(), talk: 'Sit on the bench and let an hour go by', id: 'bench9', name: 'the bench', reach: 1.8 });
     b.state = 'mark'; b.bench9 = true;
+    this.wing();
+  }
+  // The east wing's rooms, each with a maid who keeps it, and the bed in the Guest Room.
+  wing() {
+    for (const [id, R] of Object.entries(WING9)) {
+      const K = WING_KEEP[id], k = R.keeper;
+      const model = humanoid(randomLook('wing9_' + id, 'human', { ...WING_MAID, sex: 'f', hair: K.hair }));
+      const e = this.v.put(null, { x: k.x, y: BASE + 1, z: k.z, yaw: k.yaw }, { model, talk: K.talk, id: 'wing9_' + id, name: 'a maid of the household', reach: 2.8 });
+      e.wing9 = id;
+    }
+    const bed = WING9.guest.bed;
+    const e = this.v.put(null, { x: bed.x, y: BASE + 1, z: bed.z }, { model: new THREE.Group(), talk: 'The bed', id: 'bed9', name: 'the bed', reach: 2 });
+    e.state = 'mark'; e.bed9 = true;
   }
   model(p) {
     const model = super.model(p);
@@ -64,14 +96,17 @@ export class NinthFloor extends Household {
     return true;
   }
   closingTime() {
-    const g = this.g, who = this.lay.sebas ? 'Sebas Tian' : 'Pestonya';
-    this.v.say(who, `${who === 'Sebas Tian' ? 'Sebas' : 'Pestonya'} finds you. "${who === 'Sebas Tian' ? 'Forgive me. The floor keeps its own hours at night, and guests do not stay for them.' : 'It is very late, and the maids are going to bed. Guests too! Woof.'} Allow me to see you out."\n\nThe Gate over the gold ring is waiting.`,
-      [{ label: 'Step through the Gate', fn: () => g.leaveTomb('back') }]);
+    const g = this.g, who = this.lay.sebas ? 'Sebas Tian' : 'Pestonya', stay = mayStay(this.S);
+    if (this.staying) return;
+    this.v.say(who, `${who === 'Sebas Tian' ? 'Sebas' : 'Pestonya'} finds you. "${who === 'Sebas Tian' ? (stay ? 'Forgive me. The floor keeps its own hours at night. The Guest Room is made up, if you would stay; if not,' : 'Forgive me. The floor keeps its own hours at night, and guests do not stay for them.') : stay ? 'It is very late, and the maids are going to bed! The Guest Room is ready for you, if you want it. If not,' : 'It is very late, and the maids are going to bed. Guests too! Woof.'} Allow me to see you out."${stay ? '' : '\n\nThe Gate over the gold ring is waiting.'}`,
+      [...(stay ? [{ label: 'Stay the night in the Guest Room', fn: () => this.sleep() }] : []), { label: 'Step through the Gate', fn: () => g.leaveTomb('back') }]);
   }
 
   // ------------------------------------------------------------------ talking
   use(e) {
     if (e.bench9) return this.bench();
+    if (e.wing9) return this.keeper(e.wing9, e);
+    if (e.bed9) return this.bed();
     if (e.door9) return this.door(e);
     if (e.ninth) return this.talk(e.ninth, e);
   }
@@ -136,6 +171,45 @@ export class NinthFloor extends Household {
     this.v.say('Shown out', `You take one step. ${guard.id === 'sebas' ? 'Sebas' : 'Sebas, who was not there a moment ago,'} has your arm, very gently, in a grip like a closed door. "I am afraid," he says, "that the visit is over."\n\nHe walks you to the gold ring, and the Gate.`, [
       { label: 'Step through the Gate', fn: () => g.leaveTomb('back') },
     ]);
+  }
+  // The maid who keeps a room in the east wing: the shop, the chair, the camera, the bed.
+  keeper(id, e) {
+    const g = this.g, S = this.S, K = WING_KEEP[id], R = WING9[id];
+    const discount = NZ.ringBearer(S) || NZ.naz(S).rank >= 3 ? 0.1 : 0;
+    const shopNpc = { id: 'wing9_' + id, name: R.name, place: 'nazarick', discount };
+    const opts = [];
+    if (K.shop) opts.push({ label: 'See what there is', fn: () => g.ui.openShop(shopNpc, K.shop) });
+    if (id === 'parlor') opts.push({ label: 'Sit in a chair', fn: () => g.ui.openBarber(this.parlor()) });
+    if (id === 'studio') opts.push({ label: `Have your picture taken (${fmtCoins(PHOTO_FEE)})`, fn: () => g.ui.openStudio(PHOTO_FEE) });
+    if (id === 'guest') opts.push({ label: 'Could I stay the night?', fn: () => this.bed() });
+    opts.push({ label: 'Goodbye', fn: () => null });
+    this.v.say(R.name, `${K.hello}${discount && K.shop ? '\n\n(As one the Tomb trusts, you pay a tenth less here.)' : ''}`, opts);
+  }
+  // The Beauty Parlor, as a barber's chair (rpg/barber.js): open by day like any barber's, at the household's prices.
+  parlor() { return { id: 'naz_parlor', name: 'The Beauty Parlor', title: 'Ninth Floor', alive: true, place: 'nazarick', back: () => this.keeper('parlor') }; }
+  bed() {
+    const S = this.S, h = (S.t % 86400) / HOUR;
+    if (!mayStay(S)) return this.v.say('The Guest Room', `"Forgive me," the maid says. "The room is kept for guests the Tomb trusts."\n\n(Staying the night is for a ${NZ.RANKS[GUEST_ROOM_RANK].name} or higher, or one who wears the Ring of Ainz Ooal Gown.)`);
+    if (h >= 6 && h < 20) return this.v.say('The Guest Room', `"The bed is turned down at eight in the evening," the maid says. "Come back then, if you would stay the night. It is ${fmtClock(S.t)} now."`);
+    this.v.say('The Guest Room', 'A broad bed under a canopy, the sheets turned down, a lamp lit beside it. It is very quiet.', [
+      { label: 'Sleep here until morning', fn: () => this.sleep() },
+      { label: 'Not yet', fn: () => null },
+    ]);
+  }
+  // A night in the Guest Room: to eight in the morning, everyone in your party rested and whole.
+  sleep() {
+    const g = this.g, S = this.S, bed = WING9.guest.bed;
+    this.staying = true;
+    g.placePlayer({ x: bed.x - 1, y: BASE + 1, z: bed.z }, Math.PI / 2);
+    const h = (S.t % 86400) / HOUR, hours = (32 - h) % 24 || 24;
+    for (let i = 0; i < Math.ceil(hours); i++) g.advanceTime(Math.min(1, hours - i) * HOUR, { sleeping: true });
+    for (const c of g.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
+    this.closing = false; this.staying = false;
+    this.refresh(true);
+    const N = NZ.naz(S), first = !N.guestNight;
+    N.guestNight = dayOf(S.t);
+    if (first) g.journal('You spent a night in the Guest Room on the Ninth Floor of the Great Tomb of Nazarick.');
+    this.v.say('Morning', `You sleep better than you have in a long time. In the morning there is a maid at the door with hot water and a towel, and the floor outside is already at its work.\n\n(It is ${fmtClock(S.t)}. Your party is rested: full HP, MP and SP.)`);
   }
   bench() {
     const g = this.g, S = this.S;

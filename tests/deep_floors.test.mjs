@@ -52,7 +52,7 @@ test('the Tomb\'s map holds every floor, and the deeper floors keep to the level
   assert.equal(tombMapImage().length, TOMB.X * TOMB.Z * 4);
   const names = { 'Ossuary (First Floor)': [11, 232], 'Great Hall (Second Floor)': [79, 228], 'Black Capsule (Second Floor)': [111, 238], 'Bone Pit (Third Floor)': [140, 233],
     'Temple (Seventh Floor)': [46, 330], 'Lava (Seventh Floor)': [20, 290], 'Wilderness (Eighth Floor)': [110, 330], 'Sanctuary (Eighth Floor)': [147, 289], 'Treasury': [177, 300],
-    'Great Library (Tenth Floor)': [80, 100], 'Dome and its crystals (Fifth Floor)': [24, 88], 'Frozen Prison (Fifth Floor)': [23, 44] };
+    'Great Library (Tenth Floor)': [80, 100], 'Snowball Earth, Cocytus\'s dome (Fifth Floor)': [24, 88], 'Frozen Prison (Fifth Floor)': [23, 44] };
   for (const [want, [x, z]] of Object.entries(names)) assert.ok(tomb.gen.regionName(x, z).includes(want), `${x},${z}: ${tomb.gen.regionName(x, z)}`);
   // the floors built before are where they were
   assert.match(tomb.gen.regionName(50, 159), /Amphitheatre/);
@@ -85,7 +85,7 @@ test('every floor a guest can come to: they come out on clear ground with room f
       for (let dx = -2; dx <= 2; dx++) assert.ok(!tomb.isSolid(a.at.x + dx, BASE + 1, a.at.z) && !tomb.isSolid(a.at.x + dx, BASE + 2, a.at.z), `${id} arch ${a.id}: open at ${a.at.x + dx},${a.at.z}`);
       const inside = { x: a.at.x, z: a.at.z + (a.wall === 'N' ? 1 : -1) };
       assert.ok(clear(inside.x, inside.z), `${id} arch ${a.id}: you can walk up to it`);
-      for (const to of [a.to].flat()) assert.ok(FLOOR_DEFS[to], `${id} arch ${a.id} leads to ${to}`);
+      for (const to of [a.to].flat()) assert.ok(to === 'surface' || FLOOR_DEFS[to], `${id} arch ${a.id} leads to ${to}`);
     }
     if (d.bench) assert.ok(tomb.getBlock(d.bench.x, BASE + 1, d.bench.z) !== 0 || clear(d.bench.x, d.bench.z), `${id}: its bench`);
   }
@@ -100,9 +100,9 @@ test('every floor a guest can come to: they come out on clear ground with room f
 });
 
 test('the floors are built as the story describes them, in this game\'s own way', () => {
-  // the catacombs: bones in the gallery walls, the barred stair to the surface, the Black Capsule's crawling floor behind bars
+  // the catacombs: bones in the gallery walls, the stair to the surface open under its arch, the Black Capsule's crawling floor behind bars
   assert.equal(tomb.getBlock(20, BASE + 2, 216), B.BONE);
-  assert.equal(tomb.getBlock(32, BASE + 2, 199), B.CELL_BARS);
+  assert.ok(!tomb.isSolid(32, BASE + 1, 199) && !tomb.isSolid(32, BASE + 2, 199), 'the arch of the stair up to the surface');
   assert.equal(tomb.getBlock(110, BASE, 238), B.SWARM);
   assert.equal(tomb.getBlock(101, BASE + 2, 238), B.CELL_BARS);
   assert.equal(tomb.getBlock(79, BASE + 1, 213), B.CHAIR, 'the high seat of the Great Hall');
@@ -259,7 +259,7 @@ test('on each floor: its people on their spots, a Gate back, and every one of th
 test('the stairs: each arch takes you to the next floor, and back, only where you may go', () => {
   const g = guest(3);
   go(g, 'The First Floor');
-  walkInto(g, FLOOR_DEFS.f1.arches[0]);
+  walkInto(g, FLOOR_DEFS.f1.arches.find((a) => a.id === 'down'));
   assert.equal(g.tomb.stage, 'f2');
   pick(g, /Continue/);
   assert.deepEqual([g.player.body.pos.x, g.player.body.pos.z].map(Math.floor), [FLOOR_DEFS.f2.fromUp.x, FLOOR_DEFS.f2.fromUp.z]);
@@ -304,14 +304,23 @@ test('the stairs: each arch takes you to the next floor, and back, only where yo
   assert.equal(h.tomb.stage, 'f7');
 });
 
-test('the Gate on a floor goes back to the Ninth Floor, to another floor, or out; the Throne Room stays shut to guests', () => {
+test('the Gate on a floor goes back to the Ninth Floor, to another floor, or out; the Throne Room opens to a guest, but not its steps', () => {
   const g = guest(4);
   go(g, 'The Tenth Floor');
   const P = g.player.body.pos;
   P.x = 96.5; P.z = 65.5;
   g.tomb.check();
-  assert.match(g.shown.title, /Throne Room/);
-  assert.ok(P.z > 66, 'you are put back from the doors');
+  assert.ok(P.z > 65, 'the doors let you through');
+  P.z = 58.5;
+  g.tomb.check();
+  assert.equal(g.shown.title, 'The Throne Room');
+  assert.ok(NZ.naz(g.S).throneSeen && g.S.journal.some((j) => /Throne Room/.test(j.text || j)), 'in the journal');
+  pick(g, /Continue/);
+  P.z = 40.5; g.tomb.check();
+  assert.equal(g.shown, null, 'walk where you like below the steps');
+  P.z = 25.5; g.tomb.check();
+  assert.equal(g.shown.title, 'The steps');
+  assert.ok(P.z > 30, 'you are put back down off the steps');
   pick(g, /Continue/);
   g.tomb.use(g.tomb.find('gate'));
   pick(g, /To another floor/);

@@ -37,8 +37,8 @@ const tombGuard = (id, name, look, day, post, drawn) => ({
 
 // ------------------------------------------------------------------------------------------ the First Floor
 export const F1_FOLK = [
-  tombGuard('stairguard', 'The Guard at the Barred Stair', guard('plate', 0x6a5030, 'halberd'), ALL('hall1', 'standing at the foot of the barred stair', 'watch'),
-    { hall1: 1, duty: 'the stair from the surface', text: 'It stands where the stair from the surface comes down behind its bars, and faces whoever comes in. It does not tire, and it does not leave.' },
+  tombGuard('stairguard', 'The Guard at the Foot of the Stair', guard('plate', 0x6a5030, 'halberd'), ALL('hall1', 'standing at the foot of the stair from the surface', 'watch'),
+    { hall1: 1, duty: 'the stair from the surface', text: 'It stands where the stair from the mausoleum comes down into the catacombs, and faces whoever comes in. It does not tire, and it does not leave.' },
     'A skeleton in a breastplate of darkened bronze with a halberd: this game\'s own figure for one of the armed undead the story puts in the catacombs.'),
   tombGuard('glaive', 'The Guard with the Spear', guard('chain', 0x7a7e84, 'spear'), ALL(['crypt1', 'guard1', 'ossuary', 'chapel', 'coffins', 'post1', 'stair1'], 'walking the galleries'),
     { duty: 'the galleries, on a round', text: 'It walks the galleries from end to end, room by room, and back again, for ever.' },

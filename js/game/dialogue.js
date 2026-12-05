@@ -1199,7 +1199,8 @@ function darkAltar(g) {
 export const ROMANCE_STAGE = { 1: 'Courting', 2: 'Lovers', 3: 'Engaged to be married', 4: 'Married' };
 const NO_ROMANCE = new Set(['child', 'undead_guard', 'hero']);
 export function canRomance(g, n) {
-  return n && n.alive && !NO_ROMANCE.has(n.role) && (!n.guildNPC || PER.hasTrait(g.S.companions[n.id], 'devoted')) && n.id !== 'player';
+  // not your own family (your children, brothers and sisters, the parent you went on from), nor anyone married to them
+  return n && n.alive && !NO_ROMANCE.has(n.role) && !n.family && !n.parentOf && !n.wed && (!n.guildNPC || PER.hasTrait(g.S.companions[n.id], 'devoted')) && n.id !== 'player';
 }
 function partnerOf(g, except) { return Object.values(g.S.npcs).find((x) => x.romance >= 2 && x.alive && x.id !== except); }
 function heartChance(g, n, base) {
@@ -1315,25 +1316,42 @@ function childTalk(g, n, back) {
   } }];
 }
 // Talking to a child of yours.
+const aOf = (w) => (/^(from|of) /.test(w) ? w : `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w}`); // "an adventurer", "a farmer", "from the town"
 function childMenu(g, n, ent) {
   const S = g.S, day = dayOf(S.t), st = FAM.stageOf(n, day), sp = S.spouse && S.npcs[S.spouse];
-  const parent = S.player.sex === 'f' ? 'Mother' : 'Father', home = () => childMenu(g, n, ent);
+  const parent = n.sibling ? S.player.name.split(' ')[0] : S.player.sex === 'f' ? 'Mother' : 'Father', home = () => childMenu(g, n, ent);
+  const grown = st === 'adult', mate = n.wed && S.npcs[n.wed], suitor = n.suitor && S.npcs[n.suitor];
   const back = { label: 'Back', fn: home };
   n.met = true;
   const first = n.name.split(' ')[0], they = n.sex === 'f' ? 'she' : 'he';
   const opts = [];
-  opts.push({ label: `How is ${first} doing?`, fn: () => ({ who: n.name, sub: titleOf(n), text: `${n.name}: ${RACES[n.race]?.name.toLowerCase() || 'child'}, ${FAM.ageText(n, day)}${n.adopted ? ', taken home from the temple' : ''}. ${FAM.STAGE_NAME[st]}.${st === 'youth' ? ` Level ${n.lvl || 1}; ${they} could train with you, or come along on the road.` : ''} Affection ${Math.round(n.aff)}.`, opts: [back] }) });
-  const [label, hours, gain] = st === 'baby' ? [`Hold ${n.sex === 'f' ? 'her' : 'him'} a while (15 min)`, 0.25, 4] : st === 'child' ? ['Play together (1 hour)', 1, 5] : ['Train together in the yard (2 hours)', 2, 4];
+  opts.push({ label: st === 'baby' || st === 'child' ? `How is ${first} doing?` : '"How are you doing?"', fn: () => ({ who: n.name, sub: titleOf(n), text: `${n.name}: ${RACES[n.race]?.name.toLowerCase() || 'child'}, ${FAM.ageText(n, day)}${n.adopted ? ', taken home from the temple' : ''}. ${FAM.STAGE_NAME[st]}.${st === 'youth' || grown ? ` Level ${n.lvl || 1} ${CLASSES[n.trade]?.name.toLowerCase() || 'fighter'}; ${they} could train with you, or come along on the road.` : ''}${mate ? ` Married to ${mate.name}, in ${g.placeLabel(mate.place)}.` : suitor ? ` Walking out with ${suitor.name}, and waiting for your blessing.` : n.out === 'guild' ? ' Living at the copper inn in E-Rantel, and working from the Adventurers\' Guild.' : ''} Affection ${Math.round(n.aff)}.`, opts: [back] }) });
+  const [label, hours, gain] = st === 'baby' ? [`Hold ${n.sex === 'f' ? 'her' : 'him'} a while (15 min)`, 0.25, 4] : st === 'child' ? ['Play together (1 hour)', 1, 5] : grown ? ['Spend the evening together (2 hours)', 2, 3] : ['Train together in the yard (2 hours)', 2, 4];
   opts.push({ label, off: n.played === day, fn: () => {
     if (n.played === day) return { who: n.name, text: `${first} has had enough of you for one day.`, opts: [back] };
     n.played = day; g.advanceTime(hours * HOUR);
     n.aff = Math.min(100, n.aff + gain); n.trust = Math.min(100, (n.trust || 0) + gain);
     if (sp && sp.home === n.home) sp.aff = Math.min(100, sp.aff + 1);
     let more = '';
-    if (st === 'youth') { n.trained = (n.trained || 0) + 1; if (n.trained % 3 === 0 && (n.lvl || 1) < 10) { n.lvl = (n.lvl || 1) + 1; n.recruit = { cls: n.trade || 'fighter', lvl: n.lvl }; more = ` ${first} is level ${n.lvl} now.`; } }
+    if (st === 'youth' || grown) { n.trained = (n.trained || 0) + 1; if (n.trained % 3 === 0 && (n.lvl || 1) < 10) { n.lvl = (n.lvl || 1) + 1; n.recruit = { cls: n.trade || 'fighter', lvl: n.lvl }; more = ` ${first} is level ${n.lvl} now.`; } }
     return { who: n.name, text: FAM.childSays(n, st, day, 'together', parent, sp?.name) + ` (affection +${gain})` + more, opts: [back] };
   } });
-  opts.push({ label: `Call ${n.sex === 'f' ? 'her' : 'him'} something else.`, fn: () => {
+  // grown: who they marry, and where they live (game.js grownDaily, wedChild, childLeaves, childHome)
+  if (grown && suitor) opts.unshift({ label: `About ${suitor.name}... (${Math.max(1, FAM.ANSWER_DAYS - (day - n.asked))} days to answer)`, fn: () => ({
+    who: n.name, sub: titleOf(n), text: `"${suitor.name}." ${first} says the name as if it settled everything. "${suitor.sex === 'f' ? 'She' : 'He'}'s ${aOf((suitor.title || ROLE_INFO[suitor.role]?.title || 'from the town').toLowerCase().replace(/^the /, ''))}, in ${g.placeLabel(suitor.place)}. We want to marry. Will you give us your blessing?"`,
+    opts: [
+      { label: '"You have my blessing."', fn: () => { const m = g.wedChild(n, true); return { who: n.name, text: m ? `${first} throws both arms around you. There is a wedding at the temple three days later, and ${m.name}'s people and yours drink to them both. ${first} goes to live in ${m.name}'s house in ${g.placeLabel(m.place)}.` : 'Something has changed; there is no wedding.', opts: [bye('Go')] }; } },
+      { label: '"No. Not them."', fn: () => { g.refuseMatch(n); return { who: n.name, text: `${first} stares at you. "...Fine." ${they[0].toUpperCase() + they.slice(1)} walks out, and does not come back until after dark.`, opts: [bye('Leave')] }; } },
+      { label: '"Let me think about it."', fn: home },
+    ],
+  }) });
+  if (grown && !n.wed && !n.suitor && !n.out && !n.inParty) opts.push({ label: '"It\'s time you had a place of your own."', fn: () => ({ who: n.name, text: `"I know." ${first} has been thinking about it too. "The copper inn in E-Rantel, and the Guild. Just for a start."`, opts: [
+    { label: '"Go on, then."', fn: () => { g.childLeaves(n, 'sent'); return { who: n.name, text: `${first} is packed by evening. At the door ${they} hugs you hard, once, and goes.`, opts: [bye('Go')] }; } },
+    { label: '"Not yet."', fn: home },
+  ] }) });
+  if (grown && n.out === 'guild' && !n.inParty) opts.push({ label: '"Come home."', fn: () => { const err = g.childHome(n); return { who: n.name, text: err || `"...All right. I missed the cooking." ${first} goes back to the house.`, opts: [back] }; } });
+  if (grown && mate) opts.push({ label: `How is ${mate.name}?`, fn: () => ({ who: n.name, text: mate.alive ? `"Well. Busy. ${mate.sex === 'f' ? 'She' : 'He'} sends you ${n.aff >= 50 ? 'love' : 'regards'}." ${first} smiles. "You should come to supper."` : `"Dead." ${first} says it flatly. "You know that."`, opts: [back] }) });
+  if (!grown && !n.sibling) opts.push({ label: `Call ${n.sex === 'f' ? 'her' : 'him'} something else.`, fn: () => {
     const taken = g.children().map((k) => k.name.split(' ')[0]);
     const sur = n.name.split(' ').slice(1).join(' ');
     return { who: n.name, text: `${first}... or?`, opts: [
@@ -1342,7 +1360,7 @@ function childMenu(g, n, ent) {
     ] };
   } });
   if (S.inv.some((s) => ['food', 'consumable', 'material'].includes(ITEMS[s.id]?.type) || ITEMS[s.id]?.use?.food || TL.isClothing(s.id))) opts.push({ label: `Give ${n.sex === 'f' ? 'her' : 'him'} something`, fn: () => giftMenu(g, n, ent) });
-  if (st === 'youth' && !n.inParty) opts.push({ label: 'Come with me on the road.', fn: () => {
+  if ((st === 'youth' || grown) && !n.inParty) opts.push({ label: 'Come with me on the road.', fn: () => {
     if (n.aff < 50) return { who: n.name, text: `"With you? You're never even here." (Needs affection 50 — now ${Math.round(n.aff)}.)`, opts: [back] };
     const err = g.recruit(n, 0);
     return { who: n.name, text: err || `"Really? I'll get my things!" ${first} is out of the door before you can change your mind.`, opts: [back] };

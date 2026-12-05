@@ -23,8 +23,38 @@ export const GESTATION = 40;      // days from the night it takes to the birth
 export const CONCEIVE = 0.25;     // each night together at home while you are trying
 export const MAX_CHILDREN = 6;
 export const ADOPT_FEE = 300;     // a donation to the temple
-export const STAGES = [['baby', 0], ['child', 20], ['youth', 120]]; // by age in days
-export const STAGE_NAME = { baby: 'Baby', child: 'Child', youth: 'Youth' };
+export const STAGES = [['baby', 0], ['child', 20], ['youth', 120], ['adult', 200]]; // by age in days
+export const STAGE_NAME = { baby: 'Baby', child: 'Child', youth: 'Youth', adult: 'Grown' };
+export const ADULT = 200;
+
+// Grown children (all invented). Ten days after coming of age a son or daughter of yours may start walking out with
+// someone of the borderlands, and asks your blessing; give it and they marry and move into their spouse's house, refuse
+// and they are hurt by it, and they look again later. Say nothing for fifteen days and they marry without it. An
+// unmarried grown child goes their own way after a while: to the copper inn in E-Rantel, and the Adventurers' Guild.
+export const MATCH_AFTER = 10;    // days after coming of age before anyone catches their eye
+export const MATCH_CHANCE = 0.03; // each day after that, while unmarried and at home
+export const MATCH_WAIT = 30;     // days before they look again, after you refuse
+export const ANSWER_DAYS = 15;    // days they wait for your blessing
+export const LEAVE_AFTER = 60;    // days after coming of age that an unmarried child starts to think of leaving
+export const LEAVE_CHANCE = 0.04; // each day after that
+// Who a grown child of yours may marry: ordinary grown people of the borderlands, of a people close enough to theirs,
+// with nobody already (not the story's people, not anyone who is yours, not soldiers on duty or the Tomb's).
+const MATCH_ROLES = new Set(['farmer', 'villager', 'shopkeeper', 'merchant', 'smith', 'apothecary', 'adventurer', 'mercenary', 'clerk', 'guard', 'innkeeper', 'barmaid', 'priest', 'mage', 'stablemaster', 'laborer', 'traveler']);
+export const MATCH_PLACES = new Set(['erantel', 'carne', 'waystation', 'hollin']);
+export function suitable(m, kid) {
+  if (!m || !m.alive || m.away || m.family || m.canon || m.unique || m.guildNPC || m.inParty || m.romance || m.wed || m.city) return false;
+  if (!MATCH_ROLES.has(m.role) || !MATCH_PLACES.has(m.place)) return false;
+  const a = m.race || 'human', b = kid.race || 'human';
+  return a === b || (KIN.has(a) && KIN.has(b));
+}
+// The heir a death leaves (game.js inherit): your grown children, eldest first.
+export const heirs = (kids, day) => kids.filter((k) => k.alive && stageOf(k, day) === 'adult').sort((a, b) => (a.born ?? 0) - (b.born ?? 0));
+// What an heir is made of: their own people's measure, and something of the parent who raised them
+export function heirAttrs(parent, raceMods = {}) {
+  const out = {};
+  for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha']) out[a] = Math.max(8, Math.min(16, Math.round(((parent?.[a] ?? 10) - (raceMods[a] || 0) + 12) / 2)));
+  return out;
+}
 
 // Can these two have a child together? { carrier: 'a' | 'b', race } or { why } (and you can still adopt).
 export function conceivable(a, b) {
@@ -51,10 +81,12 @@ export const ageText = (kid, day) => { const a = Math.max(0, day - (kid.born ?? 
 export function stageFields(kid, stage, you) {
   const look = { ...(kid.look || {}) };
   delete look.baby; delete look.teen; delete look.scale;
-  if (stage === 'baby') { look.baby = true; look.scale = 0.68; } else if (stage === 'child') look.scale = 0.68; else look.teen = true;
+  if (stage === 'baby') { look.baby = true; look.scale = 0.68; } else if (stage === 'child') look.scale = 0.68; else if (stage === 'youth') look.teen = true;
   const own = kid.parents?.includes('player');
-  const word = kid.sex === 'f' ? 'daughter' : 'son';
-  return { sched: stage, look, title: own ? `Your ${word}` : `${you || 'Your'}'s ${word}`, recruit: stage === 'youth' ? { cls: kid.trade || 'fighter', lvl: Math.max(1, kid.lvl || 1) } : undefined };
+  const word = kid.sibling ? (kid.sex === 'f' ? 'sister' : 'brother') : kid.sex === 'f' ? 'daughter' : 'son';
+  // grown, they keep a grown person's hours: at home, or the adventurer's they chose (kid.out) or their spouse's
+  const sched = stage !== 'adult' ? stage : kid.out === 'guild' ? 'adventurer' : 'villager';
+  return { sched, look, title: own ? `Your ${word}` : `${you || 'Your'}'s ${word}`, recruit: stage === 'youth' || stage === 'adult' ? { cls: kid.trade || 'fighter', lvl: Math.max(1, kid.lvl || 1) } : undefined };
 }
 
 // A child's look: the race's own, with one parent's skin, the other's hair and either one's eyes where the child's race
@@ -87,6 +119,10 @@ const WORDS = {
   child: {
     greet: ['"{p}! You\'re back! Did you fight anything? Was it big?"', '"{p}, look, I can whistle." {n} cannot whistle.', '"Are you staying home tonight? Say you are."', '"I helped. Mostly. Ask {s}."', '"Can I hold your sword? Just hold it."'],
     together: ['You play at adventurers in the street; {n} is the hero and you are, every time, the monster.', 'You teach {n} a song from the road, and {n} sings it for the rest of the day.', 'You walk down to the market together and come back with sticky fingers.', 'You tell {n} about the places you have been, and leave out the worst of it.'],
+  },
+  adult: {
+    greet: ['"{p}. Sit down, I\'ll get you something to eat. You never eat on the road."', '"I heard what you did out there. Everyone has."', '"Don\'t look at me like that. I\'m not a child any more."', '"{s} says you\'re working too hard. I say so too."'],
+    together: ['You share a long supper and an argument you both enjoy.', 'You walk out past the walls together and talk about everything but the road.', 'You go over your accounts together; {n} catches a mistake you made.', 'You spar in the yard, and {n} wins one in three now.'],
   },
   youth: {
     greet: ['"{p}. You look tired. Sit down for once."', '"I\'ve been practising. When are you going to take me with you?"', '"{s} worries when you\'re gone. So do I, a bit."', '"The other kids say you\'re famous. Are you?"'],

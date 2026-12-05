@@ -19,7 +19,7 @@ import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
 import { MONSTERS, rollLoot } from '../data/monsters.js';
-import { buildRoster, remember, scheduleFor, GOODWILL } from '../sim/npcs.js';
+import { buildRoster, remember, scheduleFor, GOODWILL, ROLE_INFO } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME } from '../sim/director.js';
@@ -29,7 +29,7 @@ import { ordersStarting } from '../data/named_days.js';
 import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock } from '../sim/time.js';
 import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt } from '../world/geo.js';
 import { BLOCKS, B } from '../data/blocks.js';
-import { RNG, clamp, fmtCoins, uid } from '../core/math.js';
+import { RNG, clamp, fmtCoins, uid, hashStr } from '../core/math.js';
 import { Scenes } from './scenes.js';
 import { buildDialogue } from './dialogue.js';
 import * as CR from '../rpg/creation.js';
@@ -3582,6 +3582,8 @@ export class Game {
 
   // ------------------------------------------------------------------ children (rpg/family.js)
   children() { return (this.S.family?.children || []).map((id) => this.S.npcs[id]).filter((k) => k && k.alive); }
+  // and the brothers and sisters you have if you went on as an heir (inherit): they grow up the same way
+  kin() { return [...this.children(), ...(this.S.family?.siblings || []).map((id) => this.S.npcs[id]).filter((k) => k && k.alive)]; }
   // Whether you and your spouse can try for a child now: { ok } or { why }.
   familyCan() {
     const S = this.S, sp = S.spouse && S.npcs[S.spouse];
@@ -3616,16 +3618,144 @@ export class Game {
       else if (day === E.due - 10) this.journal(E.carrier === 'player' ? 'The child kicks. Ten days to go, more or less.' : `${other?.name || 'Your spouse'} is heavy with the child now: ten days to go, more or less.`);
     }
     // growing up
-    for (const k of this.children()) {
+    for (const k of this.kin()) {
       const st = FAM.stageOf(k, day);
-      if (st === k.stage) continue;
-      const was = k.stage;
-      k.stage = st;
-      if (st === 'youth' && !k.trade) k.trade = Object.keys(S.player.classes).find((c) => CLASSES[c]?.tier === 'base') || 'fighter';
-      Object.assign(k, FAM.stageFields(k, st, S.player.name));
-      this.entities.respawnNPC(k.id);
-      if (was) this.journal(st === 'child' ? `${k.name} is walking and talking now, and out in the street with the other children by day.` : `${k.name} is nearly grown: old enough to come with you on the road, if you will have them.`, true);
+      if (st !== k.stage) {
+        const was = k.stage;
+        k.stage = st;
+        if ((st === 'youth' || st === 'adult') && !k.trade) k.trade = Object.keys(S.player.classes).find((c) => CLASSES[c]?.tier === 'base') || 'fighter';
+        if (st === 'adult') { k.role = 'villager'; k.grown = day; }
+        Object.assign(k, FAM.stageFields(k, st, S.player.name));
+        this.entities.respawnNPC(k.id);
+        if (was) this.journal(st === 'child' ? `${k.name} is walking and talking now, and out in the street with the other children by day.` : st === 'youth' ? `${k.name} is nearly grown: old enough to come with you on the road, if you will have them.` : `${k.name} has come of age: grown, with a trade (${CLASSES[k.trade]?.name || 'fighter'}) and a mind of ${k.sex === 'f' ? 'her' : 'his'} own.`, true);
+      }
+      if (st === 'adult') this.grownDaily(k, day);
     }
+  }
+  // A grown son or daughter (rpg/family.js): someone catches their eye and they ask your blessing; they wait for an
+  // answer, and marry without it in the end; unmarried, in time they go their own way.
+  grownDaily(k, day) {
+    const S = this.S, since = day - (k.grown ?? day);
+    if (k.inParty || k.wed) return;
+    const m = k.suitor && S.npcs[k.suitor];
+    if (k.suitor && (!m || !FAM.suitable(m, k))) { k.suitor = null; k.asked = null; } // they died, or someone else got there first
+    else if (k.suitor) { if (day - k.asked >= FAM.ANSWER_DAYS) this.wedChild(k, false); return; }
+    if (!k.out && since >= FAM.MATCH_AFTER && day >= (k.lookAgain || 0) && Math.random() < FAM.MATCH_CHANCE) {
+      const c = this.matchFor(k, day);
+      if (c) {
+        k.suitor = c.id; k.asked = day;
+        this.journal(`${k.name} has been walking out with ${c.name}, ${(c.title || ROLE_INFO[c.role]?.title || 'of the town').toLowerCase()} of ${this.placeLabel(c.place)}, and wants your blessing to marry. (Talk to ${k.sex === 'f' ? 'her' : 'him'}: ${FAM.ANSWER_DAYS} days to answer.)`, true);
+        return;
+      }
+    }
+    if (!k.out && since >= FAM.LEAVE_AFTER && Math.random() < FAM.LEAVE_CHANCE) this.childLeaves(k, 'own');
+  }
+  // Someone of the borderlands for them: of their own town first, the same day's choice however often it is asked
+  matchFor(k, day) {
+    const S = this.S, all = Object.values(S.npcs).filter((m) => m.id !== k.id && FAM.suitable(m, k) && !this.kin().some((x) => x.suitor === m.id));
+    if (!all.length) return null;
+    const near = all.filter((m) => m.place === k.place), pool = near.length ? near : all;
+    return pool[hashStr(`${k.id}:${day}`) % pool.length];
+  }
+  // Their wedding: blessed, or (blessed=false) without your word when you never gave an answer. They move into their
+  // spouse's house.
+  wedChild(k, blessed) {
+    const S = this.S, m = S.npcs[k.suitor], day = dayOf(S.t);
+    if (!m) return null;
+    k.wed = m.id; m.wed = k.id; k.suitor = null; k.asked = null;
+    k.home = m.home; k.place = m.place; k.bed = m.bed ?? 0; k.out = 'wed';
+    Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
+    if (blessed) { remember(k, day, 'You gave us your blessing', { aff: 15, trust: 10 }); remember(m, day, `${S.player.name} blessed our marriage`, { aff: 20, trust: 10 }); }
+    else remember(k, day, 'Married without your blessing: you never answered', { aff: -10 });
+    this.journal(blessed ? `${k.name} married ${m.name}, with your blessing, and has gone to live in ${m.sex === 'f' ? 'her' : 'his'} house in ${this.placeLabel(m.place)}.` : `${k.name} married ${m.name} without your blessing: you never gave an answer. They live in ${this.placeLabel(m.place)} now.`, true);
+    this.rumor('kinwed_' + k.id, `${k.name}, ${S.player.name}'s ${k.sex === 'f' ? 'daughter' : 'son'}, married ${m.name}.`, m.place);
+    this.entities.respawnNPC?.(k.id);
+    return m;
+  }
+  refuseMatch(k) {
+    const S = this.S, m = S.npcs[k.suitor], day = dayOf(S.t);
+    if (m) remember(m, day, `${S.player.name} would not have me in the family`, { aff: -15 });
+    remember(k, day, `You forbade me to marry ${m?.name || 'the one I chose'}`, { aff: -20, trust: -10 });
+    this.journal(`You told ${k.name} no. ${k.sex === 'f' ? 'She' : 'He'} did not take it well.`, true);
+    k.suitor = null; k.asked = null; k.lookAgain = day + FAM.MATCH_WAIT;
+  }
+  // A grown child moves out: their own way (to the copper inn in E-Rantel, and the Adventurers' Guild), or comes home.
+  childLeaves(k, why) {
+    const S = this.S;
+    if (k.wed) return;
+    k.out = 'guild'; k.home = 'er_inn_copper'; k.place = 'erantel'; k.work = 'er_inn_copper:spot'; k.bed = undefined; k.role = 'adventurer'; k.plate ||= 'copper';
+    Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
+    this.journal(why === 'sent' ? `${k.name} has packed a bag and gone to make a living: a room at the copper inn in E-Rantel, and the Adventurers' Guild.` : `${k.name} has gone to make ${k.sex === 'f' ? 'her' : 'his'} own way: a room at the copper inn in E-Rantel, and work from the Adventurers' Guild.`, true);
+    this.entities.respawnNPC?.(k.id);
+  }
+  childHome(k) {
+    const S = this.S, H = this.homes(), sp = S.spouse && S.npcs[S.spouse], home = H.find((h) => h.id === sp?.home) || H[0];
+    if (!home || k.wed) return 'There is no home to come back to.';
+    k.out = null; k.home = home.id; k.place = home.place; k.bed = 1; k.work = null; k.role = 'villager'; delete k.plate;
+    Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
+    this.journal(`${k.name} has come home.`);
+    this.entities.respawnNPC?.(k.id);
+    return null;
+  }
+
+  // ------------------------------------------------------------------ going on as your heir
+  // Killed outright, with a grown child living: you can go on as them. They take everything you leave (the purse, the
+  // pack and what you wore, your houses and land, your guild, your horse) but none of what was only yours: your plate
+  // and its rank, your contracts, your bounties, your standing with the Tomb. Your spouse is their mother or father now;
+  // your other children are their brothers and sisters; companions who fell with you were carried home.
+  heirsNow() { return FAM.heirs(this.children(), dayOf(this.S.t)); }
+  inherit(id) {
+    const S = this.S, k = S.npcs[id], P = S.player, day = dayOf(S.t);
+    if (!k || !this.heirsNow().some((h) => h.id === id)) return 'There is no heir.';
+    const F = S.family, word = P.sex === 'f' ? 'mother' : 'father';
+    (S.lineage ||= []).push({ name: P.name, race: P.race, sex: P.sex, lvl: CH.totalLevel(P), died: S.t, heir: k.name });
+    // what the dead carried and wore goes into the pack
+    for (const it of Object.values(P.equip || {})) if (it && ITEMS[it]) CH.invAdd(S.inv, it, 1);
+    let cls = k.trade && CLASSES[k.trade]?.tier === 'base' ? k.trade : 'fighter';
+    const heir = CH.newCharacter({ id: 'player', name: k.name, race: k.race, sex: k.sex, look: Object.fromEntries(Object.entries(k.look || {}).filter(([x]) => !['baby', 'teen', 'scale'].includes(x))),
+      attrs: FAM.heirAttrs(P.attrs, RACES[k.race]?.attr), cls, isPlayer: true, karma: k.karma || 0, bio: `${k.adopted ? 'Taken home from the temple by' : 'The child of'} ${P.name}, who died on ${fmtDate(S.t)}.` });
+    for (let i = 1; i < (k.lvl || 1); i++) { heir.pendingLevels++; CH.addClassLevel(heir, cls); }
+    const kit = startingKit(k.race, cls);
+    for (const [slot, it] of Object.entries(kit.equip)) { CH.invAdd(S.inv, it, 1); CH.equipItem(heir, S.inv, it, slot); }
+    CH.restore(heir);
+    S.player = heir;
+    // the family, one generation on
+    F.children = F.children.filter((x) => x !== id);
+    F.siblings = [...(F.siblings || []), ...F.children];
+    F.children = [];
+    for (const sib of F.siblings.map((x) => S.npcs[x]).filter(Boolean)) { sib.sibling = true; Object.assign(sib, FAM.stageFields(sib, FAM.stageOf(sib, day), heir.name)); }
+    F.trying = false;
+    if (F.expecting) { if (F.expecting.carrier === 'player') F.expecting = null; else F.expecting.posthumous = true; }
+    const widow = S.spouse && S.npcs[S.spouse];
+    if (widow) { widow.romance = 0; widow.parentOf = true; widow.aff = Math.max(widow.aff || 0, 60); widow.warned = false; widow.title = `Your ${widow.sex === 'f' ? 'mother' : 'father'}`; remember(widow, day, `${P.name} died`, { aff: 10 }); }
+    S.spouse = null;
+    const mate = k.wed && S.npcs[k.wed];
+    delete S.npcs[id];
+    if (mate) { mate.wed = null; mate.romance = 4; mate.aff = Math.max(mate.aff || 0, 60); mate.warned = false; S.spouse = mate.id; remember(mate, day, 'We were married before I came into all this', { aff: 10 }); }
+    // what was only theirs
+    S.rank = 'none'; S.rankPts = 0;
+    const dropped = S.quests.filter((q) => q.state === 'active');
+    S.quests = S.quests.filter((q) => q.state !== 'active');
+    S.bounty = {};
+    S.naz = undefined;
+    if (S.teamUp) S.teamUp = null;
+    for (const cid of [...S.party]) { this.dismiss(cid, true); if (S.companions[cid] && S.house) S.companions[cid].waitAt = null; }
+    S.room = null;
+    S.dead = false;
+    this.journal(`${P.name} is dead. ${k.name} buried ${P.sex === 'f' ? 'her' : 'him'}, and goes on.`, true);
+    this.journal(`Everything your ${word} left is yours: ${fmtCoins(S.coin)}${S.house ? ', the house' : ''}${S.estate ? ', the land' : ''}${S.guild ? `, and the guild, "${S.guild.name}"` : ''}. What was only ${P.sex === 'f' ? 'hers' : 'his'} died with ${P.sex === 'f' ? 'her' : 'him'}: the plate and its rank${dropped.length ? `, ${dropped.length} contract${dropped.length > 1 ? 's' : ''}` : ''}, and whatever ${P.sex === 'f' ? 'she' : 'he'} was to the Tomb.`, true);
+    if (mate) this.spouseMoveIn?.(mate, this.homes()[0]?.id);
+    // home, a day later
+    S.lastHomeDay = day + 1;
+    this.advanceTime(DAY);
+    const H = this.homes()[0], b = H && !H.land && this.world.plan.buildings[H.id];
+    const at = b?.door ? { x: Math.floor(b.door.x), z: Math.floor(b.door.z) + 2 } : { x: PLACES.erantel.x, z: PLACES.erantel.z + 4 };
+    this.mode = 'explore';
+    this.enterWorld(at);
+    this.refreshPlayerModel?.();
+    this.ui.showHUD?.();
+    this.autosave?.('heir', true);
+    return null;
   }
   // A child of yours: born at home (or adopted from a temple: o.adopted), living in your house with your spouse.
   addChild(o) {
@@ -3653,6 +3783,12 @@ export class Game {
     const look = FAM.childLook(E.race, sex, S.player.look, sp?.look, seed);
     F.expecting = null;
     const k = this.addChild({ name, sex, race: E.race, look });
+    if (E.posthumous) { // the child of the parent you went on from (inherit): a brother or sister of yours
+      F.children = F.children.filter((x) => x !== k.id); (F.siblings ||= []).push(k.id);
+      k.sibling = true; Object.assign(k, FAM.stageFields(k, k.stage, S.player.name));
+      this.journal(`${sp?.name || 'Your mother'} gives birth to a ${sex === 'f' ? 'daughter' : 'son'}: ${k.name}, your ${sex === 'f' ? 'sister' : 'brother'}, who will never know ${S.lineage?.at(-1)?.name || 'them'}.`, true);
+      return k;
+    }
     if (sp) remember(sp, dayOf(S.t), `Our child ${k.name.split(' ')[0]} was born`, { aff: 15, trust: 10 });
     this.journal(`${E.carrier === 'player' ? 'You give birth' : `${sp?.name || 'Your spouse'} gives birth`} to a ${sex === 'f' ? 'daughter' : 'son'}: ${k.name}. Talk to ${sex === 'f' ? 'her' : 'him'} at home to choose another name.`, true);
     this.rumor('born_' + k.id, `${S.player.name} and ${sp?.name || 'their spouse'} have a new ${sex === 'f' ? 'daughter' : 'son'}.`, k.place);

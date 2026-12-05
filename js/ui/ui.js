@@ -546,12 +546,15 @@ export class UI {
     this.close(true);
     this.hideHUD();
     const autos = Game.listSaves().filter((s) => s.slot.startsWith('auto') && s.meta);
+    const heirs = this.g.heirsNow?.() || []; // a grown child of yours can go on (game.js inherit)
     const sc = el('div', 'screen death');
     sc.innerHTML = `<div class="title-box"><h1>You died</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)}.</p><p class="muted">The New World does not care that you were special somewhere else.</p>
-      <div class="col tmenu">${autos.map((a, i) => `<button class="btn ${i ? '' : 'big'}" data-a="load" data-slot="${a.slot}">${i ? 'An earlier autosave' : 'Load the latest autosave'} <small>${esc(this.saveWhen(a.meta))}</small></button>`).join('')}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
+      ${heirs.length ? `<p>${heirs.length > 1 ? 'Your grown children are' : 'Your grown child is'} still living. Go on as ${heirs.length > 1 ? 'one of them' : heirs[0].sex === 'f' ? 'her' : 'him'}, with everything you leave behind:</p>` : ''}
+      <div class="col tmenu">${heirs.map((k) => `<button class="btn big" data-a="heir" data-id="${esc(k.id)}">Go on as ${esc(k.name)} <small>your ${k.sibling ? (k.sex === 'f' ? 'sister' : 'brother') : k.sex === 'f' ? 'daughter' : 'son'} · Lv ${k.lvl || 1} ${esc(CLASSES[k.trade]?.name || 'Fighter')}</small></button>`).join('')}${autos.map((a, i) => `<button class="btn ${i || heirs.length ? '' : 'big'}" data-a="load" data-slot="${a.slot}">${i ? 'An earlier autosave' : 'Load the latest autosave'} <small>${esc(this.saveWhen(a.meta))}</small></button>`).join('')}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
     this.setScreen(sc);
     this.bind(sc, '[data-a]', (d) => {
       if (d.a === 'load') { this.setScreen(null); this.g.load(d.slot); }
+      if (d.a === 'heir') { this.setScreen(null); const err = this.g.inherit(d.id); if (err) this.toast(err); }
       if (d.a === 'saves') this.openSaves('load', true);
       if (d.a === 'title') { this.setScreen(null); this.g.toTitle(); }
     });

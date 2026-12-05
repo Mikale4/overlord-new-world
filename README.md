@@ -778,6 +778,28 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     spouse's too); call them by another name; give them something. Every third session of training raises a
     youth's level (up to 10), and a youth who likes you enough (50) will come on the road with you as a companion.
   - Nights at home raise your children's affection; a long time away lowers it.
+  - **They grow up.** At 200 days a youth **comes of age**: grown, drawn full size, with a trade (the base class of
+    the parent who raised them) and a grown person's hours. You can still spend an evening with them, give them
+    things, train them or take them on the road.
+  - **Someone catches their eye.** From ten days after coming of age, an unmarried grown child at home may start
+    walking out with someone: an ordinary grown man or woman of E-Rantel, Carne, the waystation or Hollin, of their
+    own people or one close to it, and of their own town first. They are never one of the story's people, anyone
+    already courting or married, or anyone who is yours. The journal tells you, and the question waits in their
+    menu for 15 days. **Bless** it and they marry and move into their spouse's house, glad of you. **Refuse** and
+    they take it badly (and so does the one you refused), and nobody catches their eye for a month. **Leave it** and
+    after 15 days they marry anyway, without your blessing, and hold it against you. You can ask after the one they
+    married.
+  - **They go their own way.** Sixty days after coming of age, an unmarried grown child may pack a bag of their own
+    accord: a room at the copper inn in E-Rantel and copper-plate work from the Adventurers' Guild. You can also tell
+    one it is time they had a place of their own, and ask one who left to come home.
+  - **Your heir.** Killed outright with a grown child living, the death screen offers to **go on as** them, eldest
+    first. They keep their people, look, trade and level, with something of your build in theirs, and start in their
+    own clothes and gear. Everything you leave is theirs: the purse and the pack (with everything you wore), your
+    houses and land, your guild and its people. What was only yours dies with you: your plate and its rank, your
+    contracts, your bounties, and your standing with the Tomb. Your spouse becomes their mother or father; your other
+    children become their brothers and sisters, still growing up; a child on the way is born their brother or
+    sister. A married heir brings their spouse home with them. Your line is remembered in the save.
+  - All of this is invented for the game: the story has no player families, and its time scales are not these.
 - **Tactical combat:** turn-based squad battles on a grid cut from the real terrain under you (height, water, line of
   sight), with initiative, movement, attacks of all your classes' skills and spells, statuses, resistances, flanking,
   fleeing, and an auto-battle option. Each class and monster family has its own battle traits (a fighter holds the
@@ -2517,8 +2539,10 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Your land is yours alone, and its people keep to their cottages.** There is no multiplayer yet: the land lives
   in your save. Its families do not marry, have children or grow old, nobody new comes but with a new cottage, and
   a raid you meet is one band on the road in, not a siege of the settlement.
-- **Children are simple.** They do not marry, leave home, inherit or grow older than a youth. A child is only born
-  at home (nights on the road do not count), and the time scales are short so you can see them grow in one game.
+- **Children's lives are simple.** A grown child marries someone ordinary of the borderlands, goes to the copper
+  inn or stays home; they do not take up other trades, have children of their own, grow old or die of age. An heir
+  starts again at copper (or no) rank. A child is only born at home (nights on the road do not count), and the time
+  scales are short so you can see them grow up and marry in one game.
 - **The Holy Kingdom arc and the story after it are not in the game.** The canon timeline ends with the Sorcerer
   Kingdom's founding and the reformed Adventurers' Guild in E-Rantel. Jaldabaoth's invasion of the Holy Kingdom, the
   Dwarf Kingdom's war with the quagoa, the fall of the Royal Capital and the later volumes are not played out (you can

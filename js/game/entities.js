@@ -468,7 +468,7 @@ export class Entities {
   }
   addPack(o) {
     const pack = { id: 'p' + this.packSeq++, ents: [], state: 'wander', cool: 0, ...o };
-    const shown = pack.members.slice(0, 4);
+    const shown = pack.members.slice(0, pack.show || 4); // a group shows four of its members, unless it says otherwise
     shown.forEach(([mid], i) => {
       const x = pack.home.x + (i % 2) * 1.5 - 0.5, z = pack.home.z + Math.floor(i / 2) * 1.5 - 0.5;
       const y = this.groundY(Math.floor(x), Math.floor(z), pack.home.y) ?? pack.home.y;
@@ -671,7 +671,7 @@ export class Entities {
     pack.cool = Math.max(0, pack.cool - dt);
     const hostile = pack.hostile !== false;
     const aggro = this.aggroOf(pack);
-    if (!pack.loc && !pack.raid && !pack.riot && d > PACK_DROP) { this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck)
+    if (!pack.loc && !pack.raid && !pack.riot && !pack.lone && d > PACK_DROP) { this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck); robbers who stopped a wagon are its to clear (game/lonewagon.js)
     // Noticing you takes a moment (the notice meter over them shows it: game/noticeview.js). How fast depends on
     // what they can see and hear of you (noticeRate): up close, in front of them and running, about half a
     // second; at the edge of their senses, a few seconds; walking up behind them, or keeping a wall between you,
@@ -695,6 +695,9 @@ export class Entities {
       this.g.engagePack(pack, { surprise: this.unaware(pack) });
       return;
     }
+    // held where they stand (robbers in front of a wagon, game/lonewagon.js): someone else moves them, unless they
+    // come for you
+    if (pack.held && pack.state !== 'chase') return;
     pack.ents.forEach((e, i) => {
       const p = e.body.pos;
       let tx, tz, sp;

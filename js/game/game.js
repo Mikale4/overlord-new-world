@@ -9,6 +9,7 @@ import { moveBody, bodyFits } from './physics.js';
 import { Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
+import { BrawlView } from './brawlview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES, isEquip } from '../data/items.js';
@@ -139,6 +140,7 @@ export class Game {
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
     this.noticeView = new NoticeView(this);
+    this.brawlView = new BrawlView(this); // fights you watch (game/brawl.js)
     this.scenes = new Scenes(this);
     this.live = new Live(this); // the story's events played out where they happen (game/live.js)
     this.S = null;
@@ -174,6 +176,7 @@ export class Game {
     this.r.update(dt, performance.now() / 1000, this.r.camera.position);
     this.r.render();
     this.noticeView.update();
+    this.brawlView.update(dt);
     this.ui?.frame?.(dt);
     this.sndAcc = (this.sndAcc || 0) + dt;
     if (this.sound?.ctx && this.sndAcc >= 0.25) { this.sound.update(this.sndAcc, this.soundCtx()); this.sndAcc = 0; }
@@ -1260,6 +1263,7 @@ export class Game {
     return pack.members.map(([mid, lvl], i) => {
       const u = unitFromMonster(mid, 'enemy', { lvl }), e = pack.ents[i];
       if (e) u.ent = e;
+      if (e?.hpLeft != null) u.hp = Math.max(1, Math.min(u.hp, Math.round(e.hpLeft))); // wounded already (a fight you watched: game/brawl.js)
       u.wp = (e || pack.ents[0])?.body.pos; Object.assign(u, o);
       return u;
     });

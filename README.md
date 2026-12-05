@@ -1244,8 +1244,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   paces off. Walk beside it, or press E to climb up and sit by the driver (jump or E to climb down). If robbers were
   rolled for the trip they step out onto the road ahead and the driver reins in; your guards fight beside you, the
   wagon stands on the battle field as cover, and the danger rating counts them. Win and it rolls on. Flee and they
-  loot about a third of the goods (more if no guard is left standing); lose and they take three quarters; walk
-  off and leave it with them and they take half. A guard killed is gone for the rest of the trip. At the far end
+  loot about a third of the goods (more if no guard is left standing); lose and they take three quarters. Walk
+  off and leave it with them (more than 45 paces) and its guards fight them without you, blow by blow in the world,
+  as a lone wagon's do (below): beat them and it rolls on when you come back; cut down, and the robbers take six
+  goods in ten. With no guards they help themselves to half. A guard killed is gone for the rest of the trip. At the far end
   you sell in person, for a tenth more than a wagon gets alone, and are paid on the spot; then ride back with it,
   send it home on its own, or keep it there. "Send it on without you" on the trade screen lets it go on alone from
   wherever it stands. One wagon at a time can be ridden with, and it is still there after a save.
@@ -1300,10 +1302,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   front of it and its guards and escorts stand to fight. Robbers come on the borderlands; on the long roads it is
   that land's own danger (the dead of the Katze Plains, quagoa on the mountain trail and so on). Walk in, and the
   guards and escorts fight beside you, with the wagon as cover: win and it rolls on; run or lose, and they loot
-  it as they would a wagon you ride with. Keep out of it (about twenty seconds), or walk off, and the guards fight
-  it out by the dice, as they always did. Nobody near, and the dice settle it there and then. A wagon held up is
-  due that much later. A guard killed in your fight is gone for the rest of the trip. Trips sent from an older save
-  keep the old roll on arrival.
+  it as they would a wagon you ride with. Keep out of it, and after a few seconds' stand-off they fight it out in
+  front of you, in real time and in the world, with no battle screen: each one runs at the nearest foe and swings
+  (an archer keeps back and shoots), blows land or miss and take what they would in a battle (the same accuracy,
+  evasion, weapon damage, armour and criticals), the damage rises off whoever was hit, a small bar over each head
+  shows what is left of them (green for yours, red for theirs), and whoever runs out falls and lies in the road. It
+  ends when the robbers are all down, or when two thirds of them are down and they are outnumbered and the rest
+  run; or when nobody is left standing for the wagon, and they loot it (six goods in ten; three in four if nobody
+  was with it at all; beasts and the dead spoil and scatter them instead) and make off. A guard who falls is dead;
+  a companion who falls is cut down, left on 1 hit point and injured. Step in at any point (go near enough that the
+  robbers notice you and they turn on you) and it becomes your battle, with everyone exactly as wounded as they
+  are and the fallen gone from it. Walk out of sight before it ends and the rest is played out at once where they
+  stand, with the same numbers. Nobody near when it happens, and the dice settle it there and then, as they always
+  did. A wagon held up is due that much later. A guard killed in a fight is gone for the rest of the trip. Trips
+  sent from an older save keep the old roll on arrival. How fast they swing (about every two and a half seconds
+  for most) and when robbers break are this game's own.
   What is the books' on these roads: the faith in the Four Great Gods (the Kingdom has a
   [Temple of the Four Great Gods](https://overlordmaruyama.fandom.com/wiki/Priest)) and the Theocracy's Six, the
   realms' banners as used elsewhere in the game, and the Katze Plains lying between the Kingdom and the Empire
@@ -2115,8 +2128,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Not every road is walked.** The coach still lets the days on the long road pass. When a wagon's guards
-  stand off against robbers without you, nobody trades blows: they face each other until the dice settle it.
+- **Not every road is walked.** The coach still lets the days on the long road pass. A wagon's guards fight
+  robbers blow by blow only while you are near enough to see; with nobody near, the dice still settle it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
   Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
   Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon

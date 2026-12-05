@@ -501,6 +501,15 @@ body.film::after { content: ''; position: fixed; inset: 0; pointer-events: none;
 .modal > .mtoasts.top { position: sticky; top: -14px; z-index: 3; margin: -14px -16px 8px; background: rgba(14,11,16,0.94); border-bottom: 1px solid rgba(216,180,106,0.2); }
 
 /* Phones */
+/* A fight you only watch (game/brawlview.js): hit points over each one standing in it, and the damage of each blow */
+.brawlbox { position: absolute; inset: 0; pointer-events: none; }
+.brawlhp { position: absolute; left: 0; top: 0; width: 34px; height: 5px; border-radius: 3px; background: rgba(8,6,10,0.78); border: 1px solid rgba(0,0,0,0.9); overflow: hidden; transform-origin: 50% 100%; will-change: transform; }
+.brawlhp i { display: block; height: 100%; width: 100%; transition: width .15s linear; }
+.brawlhp.ours i { background: linear-gradient(90deg, #7fd08a, #3f9a52); }
+.brawlhp.foe i { background: linear-gradient(90deg, #f08a7a, #b8392c); }
+.brawlpop { position: absolute; left: 0; top: 0; font: 800 15px/1 var(--display); color: #fff2d8; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; will-change: transform, opacity; }
+.brawlpop.crit { color: #ffd35a; font-size: 19px; }
+.brawlpop.miss { color: #c9c2b4; font-size: 12px; font-style: italic; }
 /* The notice meter over a monster group you are near (game/noticeview.js) */
 .noticebox { position: absolute; inset: 0; }
 .notice { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 6px 5px; border-radius: 9px; background: rgba(12,9,14,0.62); border: 1px solid rgba(255,255,255,0.13); box-shadow: 0 2px 6px rgba(0,0,0,0.45); transform-origin: 50% 100%; color: #ece4d4; transition: opacity .25s, color .25s, border-color .25s; will-change: transform; }

@@ -41,6 +41,7 @@ import * as TR from '../rpg/travel.js';
 import * as ARN from '../rpg/arena.js';
 import * as GB from '../rpg/guildbase.js';
 import * as EST from '../rpg/estate.js';
+import * as TEN from '../rpg/tenants.js';
 import { lotName } from '../world/estate.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import * as SIO from '../game/saveio.js';
@@ -113,6 +114,9 @@ export function gearSources(id) {
   if (ITEMS[id]?.tier && isEquip(ITEMS[id]) && canTemper(id) && !ITEMS[id].weapon?.unarmed && ITEMS[id].type !== 'acc' && ITEMS[id].type !== 'cloak') out.push(['Upgrade', `${TIER_NAMES[ITEMS[id].tier]} gear: a smith can temper it up to +3`]);
   return out;
 }
+
+// how the people of your land feel about you, in the Land tab (sim/npcs.js attitude)
+const LAND_MOOD = { terrified: 'Afraid of you.', hateful: 'Hates you.', hostile: 'Resents you.', neutral: 'Keeps their own counsel.', friendly: 'Glad of you.', warm: 'Fond of you.', devoted: 'Would follow you anywhere.' };
 
 export class UI {
   constructor(game) {
@@ -1694,7 +1698,7 @@ export class UI {
     }
     const P = EST.SITES[E.site], here = !!g.city?.estate, why = g.landTripProblem(), h = EST.travelHours(S);
     const st = EST.staffing(S), yl = EST.dailyYield(S), working = st.filter((x) => x.ok).reduce((a, x) => a + x.need, 0);
-    const idle = st.filter((x) => !x.ok);
+    const idle = st.filter((x) => !x.ok), folk = TEN.folkOf(S).sort((a, b) => (a.land?.lot ?? -1) - (b.land?.lot ?? -1) || a.id.localeCompare(b.id));
     const conv = st.filter((x) => x.ok && EST.BUILDINGS[x.kind].convert).map((x) => { const C = EST.BUILDINGS[x.kind].convert; return `the ${EST.BUILDINGS[x.kind].name.toLowerCase()} turns up to ${Object.entries(C.from).map(([id, n]) => `${n * C.times} ${ITEMS[id].name.toLowerCase()}`).join(' and ')} into ${Object.entries(C.to).map(([id, n]) => `${n * C.times} ${ITEMS[id].name.toLowerCase()}`).join(' and ')}`; });
     const sel = this.landLot != null && this.landLot >= 0 && this.landLot < EST.LOT_COUNT ? this.landLot : null;
     const lotCard = (i) => {
@@ -1713,7 +1717,9 @@ export class UI {
       <div class="row">${here ? `<button class="btn primary" data-leave>Take the road back to the borderlands (${h} hours)</button>` : `<button class="btn primary" data-go ${why ? 'disabled' : ''}>Travel to your land (${h} hours)</button>`}</div>
       ${!here && why ? `<p class="muted">${esc(why)}</p>` : ''}
       <h4>How it stands</h4>
-      <p>Hands: <b>${working}</b> of ${EST.hands(S)} at work (the manor's household 2, each tenant cottage 4) · Wages ${fmtCoins(EST.wages(S))} a day${E.unpaid ? ' <span class="warn">unpaid: nobody is working</span>' : ''} · Store ${EST.storeUsed(S)} of ${EST.storeCap(S)} · Raid risk ${Math.round(EST.raidChance(S) * 1000) / 10}% a night while you are away${E.raids ? ` (raided ${E.raids} time${E.raids === 1 ? '' : 's'})` : ''}</p>
+      <p>Hands: <b>${working}</b> of ${EST.hands(S)} at work (the manor's household 2, each tenant cottage 4) · Wages ${fmtCoins(EST.wages(S))} a day${E.unpaid ? ' <span class="warn">unpaid: nobody is working</span>' : ''} · Store ${EST.storeUsed(S)} of ${EST.storeCap(S)} · Raid risk ${Math.round(EST.raidChance(S) * 1000) / 10}% a night${E.raids ? ` (raided ${E.raids} time${E.raids === 1 ? '' : 's'})` : ''}${E.raidsBeaten ? ` · beaten off ${E.raidsBeaten} time${E.raidsBeaten === 1 ? '' : 's'}` : ''}</p>
+      <p class="muted">Raiders come in the night. While you are away they take a share of the store; while you are here they come up the road in, and you can go down and meet them with the guild's guards and whoever of your people will stand with you.</p>
+      ${folk.length ? `<h4>Your people</h4><div class="board">${folk.map((n) => `<div class="qcard"><b>${esc(n.name)}</b><small>${esc(TEN.jobTitle(n))}${n.land?.kin ? ` · ${esc(n.land.kin === 'child' ? (n.sex === 'f' ? 'daughter' : 'son') : n.land.kin === 'sibling' ? (n.sex === 'f' ? 'his sister' : 'his brother') : n.land.kin)}` : ''}</small><p>${esc(TEN.jobText(n).replace(/^./, (c) => c.toUpperCase()))}.${n.injuredTill > S.t ? ' Hurt, mending.' : ''} <span class="muted">${esc(LAND_MOOD[attitude(n)] || '')}</span></p></div>`).join('')}</div>` : ''}
       <p>Each day: ${Object.entries(yl).map(([id, n]) => `${n} ${esc(ITEMS[id].name.toLowerCase())}`).join(', ') || 'nothing yet'}${conv.length ? '; ' + conv.join('; ') : ''}${EST.hasBuilt(S, 'market') ? '; the market hall sells the surplus' : ''}.</p>
       ${idle.length ? `<p class="warn">Standing idle for want of hands: ${idle.map((x) => `${EST.BUILDINGS[x.kind].name} (lot ${x.lot + 1}, needs ${x.need})`).join(', ')}. Build tenant cottages.</p>` : ''}
       <p>In the store: ${items.slice(0, 12).map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}`).join(', ') || 'nothing'}${items.length > 12 ? ', …' : ''}. <span class="muted">${here ? 'Open it at the chest in the manor or in a storehouse.' : 'You can take from it when you are there.'}</span></p>

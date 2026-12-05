@@ -136,13 +136,16 @@ test('workshops turn the store\'s ore and herbs into ingots and potions; the sto
   assert.equal(EST.storeCap(S), 300 + 600);
 });
 
-test('raids come only while you are away; towers, a palisade and the guild\'s guards keep them off', () => {
+test('raids: away, they take a share; there, they come that night to be met; towers, a palisade and the guild\'s guards keep them off', () => {
   const g = makeGame(), S = g.S;
   landWith(g, 'forest', { farm: 1 });
   CH.invAdd(S.estate.store.items, 'wood', 100);
   const p0 = EST.raidChance(S);
   assert.equal(p0, 0.06);
-  assert.equal(EST.estateDaily(S, 1, true, () => 0).some((l) => /Raiders/.test(l)), false, 'not while you are there');
+  assert.equal(EST.estateDaily(S, 1, true, () => 0).some((l) => /Raiders/.test(l)), false, 'nothing taken while you are there');
+  assert.equal(S.estate.raidAt.t, 86400 + 21 * 3600, 'they come up the road that night instead (game.js landRaid)');
+  assert.equal(EST.storeCount(S, 'wood'), 100);
+  delete S.estate.raidAt;
   const log = EST.estateDaily(S, 2, false, () => 0);
   assert.ok(log.some((l) => /Raiders/.test(l)));
   assert.equal(EST.storeCount(S, 'wood'), 70, 'they carried off a share');

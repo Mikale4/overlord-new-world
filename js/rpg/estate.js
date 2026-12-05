@@ -149,7 +149,9 @@ export function demolish(S, lot) {
   if (!l) return null;
   const D = BUILDINGS[l.b];
   if (l.b === 'manor' && guildSeated(S)) return 'The guild has its seat in the manor. Move the seat first.';
+  if (l.b === 'manor' && Object.values(S.npcs || {}).some((n) => n.alive && n.home === 'est_lot_' + lot && (n.id === S.spouse || n.family))) return 'Your family lives in the manor. Ask them to move to your house in town first.';
   S.estate.lots[lot] = null;
+  if (l.b === 'cottage' && isDone(l)) (S.estate.fam ||= {})[lot] = (S.estate.fam[lot] || 0) + 1; // its family moves on (rpg/tenants.js): a new one comes to a new cottage
   if (D.guild && guildSeated(S) && !count(S, l.b, true)) delete S.guild.rooms?.[D.guild];
   return '';
 }
@@ -269,17 +271,24 @@ export function estateDaily(S, day, present, rnd = Math.random) {
     if (got) { S.coin += got; E.sold = (E.sold || 0) + got; }
     if (day % 7 === 0 && E.sold) { log.push(`The market hall on your land sold ${E.sold}c of goods this week.`); E.sold = 0; }
   }
-  // raiders, while you are away
-  if (!present && rnd() < raidChance(S)) {
-    if (GB.built(S, 'vault') && guildSeated(S)) log.push('Raiders came at your land in the night, but the guild\'s vault kept them from the store. They burned a field and went.');
-    else {
-      let taken = 0;
-      for (const st of [...items]) { const n = Math.floor(st.n * 0.3); if (n) { CH.invRemove(items, st.id, n); taken += n; } }
-      log.push(`Raiders came at your land in the night and carried off ${taken ? `${taken} goods from the store` : 'what little they found'}.${count(S, 'watchtower', true) || worksDone(S, 'palisade') ? '' : ' A watchtower or a palisade would keep them off.'}`);
-    }
-    E.raids = (E.raids || 0) + 1;
+  // raiders: while you are away they take what they want; while you are there they come up the road in that
+  // night, and you can go out and meet them (game.js landRaid)
+  if (rnd() < raidChance(S)) {
+    if (present) E.raidAt = { t: day * 86400 + Math.floor((21 + rnd() * 4) * 3600), seed: Math.floor(rnd() * 1e9) };
+    else log.push(raidLoot(S));
   }
   return log;
+}
+
+// Raiders who got in: the guild's vault keeps them from the store; otherwise they carry off 30% of each stack.
+// how: what happened, as the start of the line. Returns the journal line.
+export function raidLoot(S, how = 'Raiders came at your land in the night') {
+  const E = S.estate, items = E.store.items;
+  E.raids = (E.raids || 0) + 1;
+  if (GB.built(S, 'vault') && guildSeated(S)) return `${how}, but the guild's vault kept them from the store. They burned a field and went.`;
+  let taken = 0;
+  for (const st of [...items]) { const n = Math.floor(st.n * 0.3); if (n) { CH.invRemove(items, st.id, n); taken += n; } }
+  return `${how} and carried off ${taken ? `${taken} goods from the store` : 'what little they found'}.${count(S, 'watchtower', true) || worksDone(S, 'palisade') ? '' : ' A watchtower or a palisade would keep them off.'}`;
 }
 
 // Hours on the road to your land or back.

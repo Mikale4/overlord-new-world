@@ -61,8 +61,10 @@ export function talkCtx(S, n, env = {}) {
     cls: main, caster: !!cl.caster && (cl.mp || 0) >= 4, fighter: !cl.caster && (cl.bab || 0) >= 0.5, sly: SLY.has(main), lvl: CH.totalLevel(P),
     rank, plate: RANKS[rank].name.toLowerCase(), titled: T ? T.rank : 0, fief: fiefs.includes(n.place),
     wanted: (S.bounty?.[n.place] || 0) > 0, hurt: P.hp / maxHp < 0.4, rich: S.coin >= 20000, poor: S.coin < 30,
-    // for filling in a line
-    _name: P.name, _lord: T ? (S.title.id === 'knight' ? styledName(S) : P.sex === 'f' ? 'my lady' : 'my lord') : P.name,
+    // the people of your land (rpg/tenants.js): their work, their kin, and how the land is doing
+    job: n.job || null, kin: n.land?.kin || null, unpaid: !!S.estate?.unpaid, raided: S.estate?.raids || 0, beaten: S.estate?.raidsBeaten || 0,
+    // for filling in a line (to the people of your land you are their lord or lady, titled or not)
+    _name: P.name, _lord: T ? (S.title.id === 'knight' ? styledName(S) : P.sex === 'f' ? 'my lady' : 'my lord') : n.role === 'tenant' ? (P.sex === 'f' ? 'my lady' : 'my lord') : P.name,
     _race: race.name.toLowerCase(), _npc: n.name, _placeLabel: env.placeLabel ? env.placeLabel(n.place) : n.place,
   };
 }

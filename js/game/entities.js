@@ -670,7 +670,7 @@ export class Entities {
     pack.cool = Math.max(0, pack.cool - dt);
     const hostile = pack.hostile !== false;
     const aggro = this.aggroOf(pack);
-    if (!pack.loc && d > PACK_DROP) { this.removePack(pack); return; }
+    if (!pack.loc && !pack.raid && d > PACK_DROP) { this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck)
     // Noticing you takes a moment (the notice meter over them shows it: game/noticeview.js). How fast depends on
     // what they can see and hear of you (noticeRate): up close, in front of them and running, about half a
     // second; at the edge of their senses, a few seconds; walking up behind them, or keeping a wall between you,

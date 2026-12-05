@@ -627,7 +627,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   of the same sex, nor peoples too far apart: anyone with a home can **adopt** instead. Every temple of the Four with
   a priest at the altar keeps two to four orphans a week; a donation of 3g and a home take one of them home.
   - A child takes one parent's skin, the other's hair and either's eyes, where their people can have them, and your
-    family name. They live in your house: a **baby** (up to 20 days old) stays home and sleeps half the day; a
+    family name. They live in your home (the house in town, or the manor on your land, wherever your spouse lives): a **baby** (up to 20 days old) stays home and sleeps half the day; a
     **child** plays in the streets by day; a **youth** (from 120 days) is about the town and home for supper. Each
     stage is drawn its own size.
   - Talk to them: hold the baby, play with the child or train with the youth once a day (affection, and your
@@ -1747,18 +1747,48 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Hands and wages.** The manor's household is 2 hands and each cottage 4. Working buildings take their hands in
   lot order; one without enough stands idle, and the Land tab says which. Each hand at work costs 3 copper a day.
   If you cannot pay, nobody works until you can.
+- **The land's people** *(invented for this game, as the land is)*. The hands are people, with names, who live
+  there and walk about it:
+  - the manor brings a **steward** and a **housekeeper**, who live in it and keep it;
+  - each finished cottage brings a **family of four** with one surname: a husband and wife, their grown son or
+    daughter, and the husband's brother or sister. They move in the day it is finished (the journal names them), and
+    when you pull a cottage down its family leaves; a new cottage brings a new family;
+  - each morning they go to the building that needs their hands (the farmhands into the fields, the woodcutters to
+    the lumber camp, the quarrymen to the rim of the pit, the smith to the forge...), home at midday, out on the
+    lanes and the square in the evening, and to bed. Anyone with no building to work stays round the cottage;
+  - talk to them: how the work goes, their family (who knows the others as wife, son, sister-in-law, uncle...), and
+    from the steward how the land stands: people, hands, wages, idle buildings, the store, the raids. They greet you
+    as their lord or lady, and what they say follows their work, the season, unpaid wages and the raids;
+  - unpaid wages cost their goodwill day by day; paid, it comes back slowly. The Land tab lists them all, with their
+    work and how they feel about you.
 - **The land's store.** What the land makes goes into its store (300 goods, plus 600 for each storehouse); open it
   at the first chest in the manor or at a storehouse's chest. When it is full, the rest is wasted and the journal
   tells you once.
-- **Raids** come only on nights you are away: 4% to 6% a night by site, less for each watchtower, the palisade and
-  each guild guard living there. Raiders carry off 30% of each stack in the store, unless the guild's vault stands
-  on the land. The Land tab shows the chance as it stands.
+- **Raids** *(the bands are invented)*: 4% to 6% a night by site, less for each watchtower, the palisade and each
+  guild guard living there; the Land tab shows the chance as it stands. Bandits come off the frontier road to the
+  meadows, goblins (archers, a shaman, now and then an ogre) out of the forest, goblins, ogres and bandits down from
+  the hills: three of them at first, up to seven, and tougher, as the land grows.
+  - **While you are away** they carry off 30% of each stack in the store, unless the guild's vault stands on the
+    land.
+  - **While you are there** they come that night (or wake you), shouting from the road in, with their level and
+    danger shown. **Go down to the road and meet them**: you stand on the road inside the gate, the guild's guards
+    who live on the land and up to three of your people (spare hands first, never the household, nobody hurt or who
+    dislikes you) come running to stand either side of you, and the band comes up the road from the west at a run.
+    They fight as themselves in the battle. Beat them off and nothing is taken, and your people remember who stood
+    with them; anyone of theirs who falls is hurt for three days, not killed. Lose, run, or keep clear of the band,
+    and they get into the store. **Bar the doors** and they take their share, and your people think less of you.
+    Leave for the borderlands before they come and they come anyway.
 - **Your people live there.** With the guild seated on your land, its members live in the barracks (the manor
   until it stands) and work in the building for their job by day; a guard with no vault to mind keeps watch at the
   foot of a watchtower, or by the road in. With no house in town, the manor is your home: you can train and
   commission workers, they work there, and what they make goes into the land's store. You sleep in the manor's
   beds (the well-rested bonus at home), and companions you send home while you are on your land wait at the
   manor's door.
+- **Your spouse can live there.** Once the manor stands, ask your spouse to come and live with you at the manor on
+  your land (or back to the house in town: they go where you ask, and your children with them). Married with no
+  house in town, your spouse moves straight to the manor. A spouse at the manor keeps house there: out on the
+  lanes in the morning, home by dark, a meal in the land's store each day, and a child can come of nights you sleep
+  there together. You cannot pull the manor down over your family's heads.
 
 **Sound and look**
 - People are built the way Trap Trick's are (its townsfolk builder, `js/render/people.js` and `vox.js`, ported from
@@ -1848,10 +1878,9 @@ These are honestly missing or only partial. None of them has a button pretending
   - **The canon timeline** (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
   props, plants, people and creatures are built from small voxels.
-- **Your land is yours alone, and its tenants are counted, not met.** There is no multiplayer yet: the land lives
-  in your save. The tenants and hands who work the farms, quarries and workshops are numbers in the Land tab, not
-  people walking about; only your guild's members live there in person. Raids are lines in the journal, not fights
-  on your land. A spouse still lives only in a house in town.
+- **Your land is yours alone, and its people keep to their cottages.** There is no multiplayer yet: the land lives
+  in your save. Its families do not marry, have children or grow old, nobody new comes but with a new cottage, and
+  a raid you meet is one band on the road in, not a siege of the settlement.
 - **Children are simple.** They do not marry, leave home, inherit or grow older than a youth. A child is only born
   at home (nights on the road do not count), and the time scales are short so you can see them grow in one game.
 - **The Holy Kingdom arc and the story after it are not in the game.** The canon timeline ends with the Sorcerer

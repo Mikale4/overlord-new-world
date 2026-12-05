@@ -301,6 +301,14 @@ export const GREET = [
   { at: 'capital', t: ['Guild Clerk', 'Royal Clerk'], l: ['"Petitions to the left, complaints to the fire."', '"The office closes at the sixth bell. It\'s nearly the sixth bell."'] },
   { at: 'capital', t: 'Labourer', l: ['"Hauling for the new houses. There\'s always new houses for somebody."'] },
   { at: 'capital', t: 'Labourer', when: (c) => c.f('capital.fire'), l: ['"Clearing burned beams for a living. The demon was good for business, gods forgive me."'] },
+  // the people of your land (rpg/tenants.js; invented, as the land is)
+  { r: 'tenant', l: ['"{tod}, {lord}."', '"{lord}. Good to see you on the land."', '"Welcome home, {lord}."'] },
+  { r: 'tenant', t: 'Steward', l: ['"{lord}. The accounts are in order. More or less."', '"Welcome back, {lord}. The house is ready for you."'] },
+  { r: 'tenant', t: 'Housekeeper', l: ['"{lord}! Mind the floor, I\'ve only just done it."', '"There\'s a fire laid in your room, {lord}."'] },
+  { r: 'tenant', when: (c) => c.unpaid, s: 4, w: 3, l: ['"{lord}. About our wages..."', '"Nobody\'s worked since the money stopped, {lord}. You know that."'] },
+  { r: 'tenant', when: (c) => c.beaten > 0, s: 3, l: ['"{lord}! We still talk about that night on the road."', '"Nobody\'s come up the road with a torch since you met them there, {lord}. Not yet."'] },
+  { r: 'tenant', when: (c) => c.raided > c.beaten, s: 3, l: ['"They took a third of the store, {lord}. A third."'] },
+  { r: 'tenant', when: (c) => c.dark, l: ['"Late to be about, {lord}. Mind the road in."'] },
 ];
 
 export const TALK = [
@@ -403,6 +411,24 @@ export const TALK = [
   { at: 'capital', t: 'Servant', l: ['"My mistress has six gowns for one dinner. I have one good coat for six years."'] },
   { at: 'capital', r: 'beggar', l: ['"The Eight Fingers take a cut from beggars too. Did you know that? A cut of nothing."'] },
   { at: 'capital', r: 'thug', l: ['"The Fingers have eyes on this street. Now they have eyes on you."'] },
+  // the people of your land (rpg/tenants.js)
+  { r: 'tenant', when: (c) => c.job === 'farm', l: ['"The fields are coming on. Barley mostly, and oats down by the ditch."'] },
+  { r: 'tenant', when: (c) => c.job === 'lumber', l: ['"Timber\'s easy to come by out here. Getting it to the store is what breaks your back."'] },
+  { r: 'tenant', when: (c) => c.job === 'quarry', l: ['"Stone dust in everything. Your bread, your bed, your beard."'] },
+  { r: 'tenant', when: (c) => c.job === 'herbs', l: ['"Herbs want shade and patience. I\'ve got both."'] },
+  { r: 'tenant', when: (c) => c.job === 'smithy', l: ['"Ore in one end, iron out the other. Hot work, and the smoke gets in your eyes."'] },
+  { r: 'tenant', when: (c) => c.job === 'apothecary', l: ['"The still-room smells of a hundred things, and not one of them is supper."'] },
+  { r: 'tenant', when: (c) => c.job === 'bakery', l: ['"Flour in my hair till the day I die, I expect."'] },
+  { r: 'tenant', when: (c) => c.job === 'market', l: ['"Traders come up the road now and then. We sell them what the store can spare."'] },
+  { r: 'tenant', t: 'Tenant', when: (c) => !c.job && !c.unpaid, l: ['"No work for me today, {lord}. Put something up, and there will be."', '"I mend what wants mending round the cottage. Somebody has to."'] },
+  { r: 'tenant', when: (c) => c.kin === 'child', l: ['"My father says this was all grass before you came."'] },
+  { r: 'tenant', when: (c) => c.kin === 'sibling', l: ['"I came out with my brother\'s family. A roof, a bed, work. Better than the city."'] },
+  { r: 'tenant', when: (c) => c.season === 'winter', l: ['"Cold out here, with nothing between us and the wind."'] },
+  { r: 'tenant', when: (c) => c.unpaid, s: 4, w: 3, l: ['"A family can\'t eat promises, {lord}."'] },
+  { r: 'tenant', when: (c) => c.raided > c.beaten, s: 3, l: ['"They came with torches. We lay under the floor till it was over."'] },
+  { r: 'tenant', when: (c) => c.beaten > 0, s: 3, l: ['"The night you went down to the road to meet them... nobody here will forget it."'] },
+  { r: 'tenant', t: 'Steward', l: ['"The wages go out every morning, {lord}, as long as the purse holds."', '"Every building wants its hands. Want more hands, and we\'ll want more cottages."'] },
+  { r: 'tenant', t: 'Housekeeper', l: ['"The steward counts coins. I count sheets."'] },
 ];
 
 // The line that ends small talk for the day.
@@ -415,4 +441,5 @@ export const DONE = [
   { city: true, r: 'child', l: ['"I have to go. Mum\'s calling."'] },
   { city: true, r: 'lizardman', l: ['"Enough words. The fish will not catch themselves."'] },
   { city: true, r: 'goblin_ally', l: ['"Back to work. Ane-san\'s watching."'] },
+  { r: 'tenant', l: ['"Back to it, then."', '"Good day to you, {lord}."'] },
 ];

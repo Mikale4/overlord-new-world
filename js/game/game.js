@@ -63,6 +63,7 @@ import * as H from '../sim/hunting.js';
 import { questTargets } from '../ui/minimap.js';
 import * as ARN from '../rpg/arena.js';
 import * as EST from '../rpg/estate.js';
+import * as TEN from '../rpg/tenants.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -698,16 +699,18 @@ export class Game {
     // the guild's rooms, and the Tomb
     for (const l of GB.guildDaily(S, day)) this.journal(l);
     for (const l of EST.estateDaily(S, day, !!this.city?.estate)) this.journal(l);
+    if (S.estate) { TEN.folkDaily(S, !S.estate.unpaid); this.landFolk(); } // its people, paid or not, to today's work
     this.nazarickDaily(day);
     // rival teams cool off, or go out to wait for you on the road
     const hunt = RV.daily(S, S.t, CH.totalLevel(S.player), Math.random);
     if (hunt) this.rumor('rival_hunt_' + day, `${RV.nameIn(S.teams[hunt])} left town armed to the teeth, asking which road you took.`, 'erantel');
     // a spouse at home keeps the hearth: a meal in the chest and company
     const sp = S.spouse && S.npcs[S.spouse];
-    if (sp && sp.alive && S.house && sp.home === S.house && !S.party.includes(sp.id)) {
-      S.houseChest ||= [];
-      const meal = day % 2 ? 'herb_stew' : 'roast_meat', e = S.houseChest.find((x) => x.id === meal);
-      if (!e || e.n < 10) { if (e) e.n++; else S.houseChest.push({ id: meal, n: 1 }); }
+    if (sp && sp.alive && this.isHome(sp.home) && !S.party.includes(sp.id)) {
+      // in the chest at the house in town, or on your land in its store
+      const box = sp.place === 'estate' ? S.estate.store.items : (S.houseChest ||= []);
+      const meal = day % 2 ? 'herb_stew' : 'roast_meat', e = box.find((x) => x.id === meal);
+      if (!e || e.n < 10) { if (e) e.n++; else box.push({ id: meal, n: 1 }); }
       sp.aff = Math.min(100, sp.aff + (S.lastHomeDay >= day - 3 ? 1 : -2));
       if (sp.aff < 40 && !sp.warned) { sp.warned = true; this.journal(`${sp.name} misses you. Come home more often.`); }
     }
@@ -784,6 +787,7 @@ export class Game {
   // (their places, war camps, the Tomb's watchers) reaches this far.
   cityPeriodic() {
     if (this.landDirty && this.mode === 'explore') this.refreshLand();
+    if (this.city.estate) this.landRaidCheck();
     const S = this.S, pos = this.player.body.pos;
     const rn = this.city.gen.regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
@@ -1331,14 +1335,17 @@ export class Game {
     const coming = heard.join.flatMap((j) => this.packUnits(j.pack, { joins: true }));
     const P = this.player.body.pos;
     for (const q of heard.flee) this.entities.scare(q, P);
-    const cv = this.convoy;
+    const cv = this.convoy, raid = packs.find((p) => p.raid);
+    // raiders on your land: the people who came out stand with you, as they are where they stand
+    const friends = raid ? this.raidFriends().map((f) => { const e = this.entities.npc.get(f.id); if (e) f.unit.ent = e; return f.unit; }) : [];
     this.startBattle({
-      enemies, coming, allies: cv?.guardUnits() || [], from: lead ? { x: lead.x, z: lead.z } : null,
-      title: (L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
+      enemies, coming, allies: [...(cv?.guardUnits() || []), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true } : undefined,
+      title: (raid ? 'Raiders on the road in' : L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
         if (cv && b) cv.afterFight(packs, res, b);
+        if (raid) { for (const p of packs) if (this.entities.packs.includes(p)) this.entities.removePack(p); this.raidOver(res, b); return; }
         for (const q of heard.flee) if (this.entities.packs.includes(q)) this.entities.fleeAhead(q);
         for (const p of packs) {
           if (!this.entities.packs.includes(p)) continue;
@@ -1682,6 +1689,11 @@ export class Game {
       this.journal(`You are carried out of ${ARN.ARENAS[battle.meta.arena]?.name || 'the arena'} on a stretcher, to jeers. You will live.`, true);
       const M = this.world.plan.meta.arena, out = M && (M.id || 'arwintar') === battle.meta.arena && M.out;
       if (out) this.placePlayer(out);
+      return;
+    }
+    if (battle.meta.raid) { // on your own land your people carry you in
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = Math.max(c.injured || 0, 3); }
+      this.journal('You went down on the road. When it was over, your people carried you indoors. You will live.', true);
       return;
     }
     if (battle.meta.tomb != null && !battle.meta.lethal) return; // the Tomb's watch took you alive (scenes.js watchTaken); its enemies it kills
@@ -2146,11 +2158,12 @@ export class Game {
     if (sleeping && !interrupted && hours >= 6) {
       for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
       const p = this.player.body.pos;
-      if ((S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house) || this.atLandHome()) {
+      const here = S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house ? S.house : this.atLandHome() ? this.landManor().id : null;
+      if (here) {
         S.lastHomeDay = dayOf(S.t);
         const sp = S.spouse && S.npcs[S.spouse];
-        if (sp && sp.alive && sp.home === S.house) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); this.tryForChild(sp); }
-        for (const k of this.children()) if (k.home === S.house) k.aff = Math.min(100, k.aff + 1);
+        if (sp && sp.alive && sp.home === here) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); this.tryForChild(sp); }
+        for (const k of this.children()) if (k.home === here) k.aff = Math.min(100, k.aff + 1);
       }
     }
     this.entities.syncT = 0;
@@ -2518,6 +2531,9 @@ export class Game {
     this.landDirty = null;
     this.r.clearChunks();
     this.assignGuildRooms();
+    this.raid = null;
+    for (const n of Object.values(S.npcs)) if (n.muster) delete n.muster; // a raid broken off (a reload) is over
+    this.landFolk();
     const M = this.world.plan.meta.estate, p = this.player.body.pos;
     if (at) { p.x = at.x; p.y = at.y; p.z = at.z; this.player.yaw = at.yaw || 0; }
     else { p.x = M.arrival.x + 0.5; p.y = M.arrival.y; p.z = M.arrival.z + 0.5; this.player.yaw = M.arrivalYaw; if (this.camera) this.camera.yaw = M.arrivalYaw - Math.PI; }
@@ -2559,6 +2575,8 @@ export class Game {
     if (!this.city?.estate) return;
     (S.cityEdits ||= {}).estate = this.world.serializeEdits();
     S.estate.here = false; delete S.estate.pos;
+    this.raid = null; // raiders on the road as you go: they come on in behind you (estateHourly)
+    for (const n of Object.values(S.npcs)) if (n.muster) delete n.muster;
     this.ui.close?.(true);
     this.enterWorld(null); // back where you set out from
     const h = EST.travelHours(S);
@@ -2570,6 +2588,7 @@ export class Game {
   // there (lots: the lots that changed; what you had dug or placed on them is cleared).
   landChanged(lots = []) {
     this.assignGuildRooms();
+    this.landFolk();
     if (!this.city?.estate) return;
     (this.landDirty ||= new Set());
     for (const i of lots) this.landDirty.add(i);
@@ -2590,11 +2609,105 @@ export class Game {
   estateHourly() {
     const S = this.S;
     if (!S.estate) return;
+    // raiders due on a night you meant to be there, and you left before they came
+    if (S.estate.raidAt && S.t >= S.estate.raidAt.t && !this.city?.estate) { delete S.estate.raidAt; this.journal(EST.raidLoot(S, 'The raiders came at your land in the night after you left'), true); }
     const done = EST.finishBuilds(S, S.t);
     if (!done.length) return;
     for (const d of done) this.journal(d.works ? `The ${EST.WORKS[d.works].name.toLowerCase()} round your land is finished.` : `On your land: the ${EST.BUILDINGS[d.kind].name.toLowerCase()} on lot ${d.lot + 1} is finished.`, true);
-    this.assignGuildRooms();
     this.landChanged(done.filter((d) => d.lot != null).map((d) => d.lot));
+  }
+  // ------------------------------------------------------------------ the people of your land (rpg/tenants.js)
+  // Who lives there and who works where, after anything on the land changes: people moving in or out are news.
+  landFolk(quiet = false) {
+    const S = this.S;
+    if (!S.estate) return;
+    const moved = TEN.syncFolk(S);
+    TEN.assignWork(S);
+    if (!quiet) for (const l of TEN.folkNews(moved)) this.journal(l);
+    this.entities.syncT = 0;
+  }
+  // Those who would stand with you against raiders: the guild's guards living on your land, and up to three of your
+  // people. [{ id, n (their record), unit }]
+  raidFriends() {
+    const S = this.S, out = [], ctx = this.battleCtx();
+    if (S.guild?.base === 'estate') for (const id of S.guild.members || []) {
+      const c = S.companions[id], m = S.made?.[id];
+      if (!c || !S.npcs[id] || S.party.includes(id) || m?.job !== 'guard' || m.gone || m.pending || c.injured > 0) continue;
+      const u = unitFromChar(c, 'ally', { controlled: false, ctx, uid: id });
+      u.npcId = id;
+      out.push({ id, n: S.npcs[id], unit: u });
+    }
+    for (const n of TEN.militia(S, 3)) {
+      const u = unitFromMonster('levy', 'ally', { lvl: (n.lvl || 1) + 1, name: n.name, uid: n.id });
+      u.npcRec = n; u.npcId = n.id; u.militia = true; // drawn as themselves (game/battleview.js), with what came to hand
+      out.push({ id: n.id, n, unit: u });
+    }
+    return out;
+  }
+  // A raid on a night you are on your land (rpg/estate.js estateDaily sets E.raidAt): the band comes up the road in.
+  // You go down to meet it, with the guild's guards and the people who will stand with you, or bar the doors.
+  landRaidCheck() {
+    const S = this.S, R = S.estate?.raidAt;
+    if (this.raid) {
+      // the band never reached you (you kept clear of them, or shut yourself in): they got into your land instead
+      if (this.mode === 'explore' && (!this.entities.packs.includes(this.raid) || performance.now() - this.raid.t0 > 120000)) {
+        if (this.entities.packs.includes(this.raid)) this.entities.removePack(this.raid);
+        this.raidOver({ state: 'fled' }, null);
+      }
+      return;
+    }
+    if (!R || S.t < R.t || this.mode !== 'explore' || this.ui.modalOpen() || this.scenes?.active) return;
+    const band = TEN.raidBand(S, R.seed), foes = band.map(([mid, up]) => unitFromMonster(mid, 'enemy', { lvl: MONSTERS[mid].lvl + up }));
+    const friends = this.raidFriends(), th = this.threat(foes, friends.map((f) => f.unit));
+    const who = friends.length ? ` ${TEN.andList(friends.map((f) => f.n.name))} ${friends.length > 1 ? 'come' : 'comes'} running to stand with you.` : '';
+    this.ui.choice(`${S.t - R.t > HOUR ? 'Shouting in the dark wakes you. ' : 'Shouting from the road in. '}Raiders ${TEN.SITE_FROM[S.estate.site] || 'off the road'}: ${countNames(foes)}, with torches, coming for your land and its store.${who}`, [
+      { label: 'Go down to the road and meet them', threat: th, fn: () => this.raidMeet() },
+      { label: 'Bar the doors and let them take what they want', fn: () => this.raidBarred() },
+    ]);
+  }
+  raidMeet() {
+    const S = this.S, M = this.world.plan.meta.estate, y = M.arrival.y, z = M.arrival.z, at = { x: 40, y, z };
+    this.placePlayer(at, -Math.PI / 2); // on the road, inside the gate, facing west down it
+    if (this.camera) this.camera.yaw = -Math.PI / 2 - Math.PI;
+    // your people come running and stand either side of you
+    const OFF = [[0, -2], [0, 2], [1, -3], [1, 3], [1, -1], [1, 1], [2, 0]];
+    this.raidFriends().forEach((f, i) => {
+      const [dx, dz] = OFF[i % OFF.length];
+      f.n.muster = { x: at.x + dx, y, z: z + dz };
+      const e = this.entities.npc.get(f.id);
+      if (e) this.entities.remove(e); // drawn again where they stand now
+    });
+    this.entities.syncT = 0;
+    // and the band, up the road from the west
+    const band = TEN.raidBand(S, S.estate.raidAt.seed);
+    this.raid = this.entities.addPack({ members: band.map(([mid, up]) => [mid, MONSTERS[mid].lvl + up]), home: { x: 6, y, z }, r: 2, wander: false, aggro: 400, raid: true, state: 'chase', t0: performance.now() });
+    this.sfx?.('alert');
+  }
+  raidBarred() {
+    const S = this.S;
+    delete S.estate.raidAt;
+    this.journal(EST.raidLoot(S, 'You barred the doors, and the raiders ran through your land with torches'), true);
+    for (const n of TEN.folkOf(S)) n.aff = Math.max(-100, n.aff - 4); // nobody came out for them
+  }
+  // How a raid you met ended (engagePack's onEnd): beaten off, nothing is taken; otherwise they get into the store.
+  raidOver(res, b) {
+    const S = this.S, E = S.estate;
+    this.raid = null;
+    delete E.raidAt;
+    for (const n of Object.values(S.npcs)) if (n.muster) delete n.muster;
+    const mil = (b?.units || []).filter((u) => u.militia), stood = new Set(mil.map((u) => u.uid));
+    const hurt = mil.filter((u) => !u.alive).map((u) => S.npcs[u.uid]).filter(Boolean);
+    for (const n of hurt) n.injuredTill = S.t + 3 * DAY;
+    const day = dayOf(S.t);
+    if (res.state === 'victory') {
+      E.raidsBeaten = (E.raidsBeaten || 0) + 1;
+      for (const n of TEN.folkOf(S)) remember(n, day, stood.has(n.id) ? 'Stood beside me on the road against the raiders' : 'Drove the raiders off our land', { aff: stood.has(n.id) ? 12 : 6, trust: 6 });
+      this.journal(`You beat the raiders off on the road in. Nothing was taken${hurt.length ? `, but ${TEN.andList(hurt.map((n) => n.name))} ${hurt.length > 1 ? 'were' : 'was'} hurt, and will be some days mending` : ''}.`, true);
+    } else {
+      this.journal(EST.raidLoot(S, res.state === 'fled' ? 'You fell back from the raiders on the road, and they came on into your land' : 'The raiders beat you down on the road in. They came on into your land'), true);
+      for (const n of hurt) remember(n, day, 'Was cut down on the road when the raiders came', { aff: 0 });
+    }
+    this.entities.syncT = 0;
   }
   // the manor house on your land, as the map you are on has it (null: not built, or not on your land)
   landManor() {
@@ -2984,12 +3097,25 @@ export class Game {
     const c = this.S.companions[id];
     if (c) { c.waitAt = null; this.journal(`${c.name} follows you again.`); }
   }
-  spouseMoveIn(n) {
-    const S = this.S;
-    if (!S.house) return;
-    n.home = S.house; n.place = PROPERTIES_PLACE[S.house] || n.place; n.sched = n.sched === 'guild' ? 'guild' : 'home';
-    this.journal(`${n.name} has moved into your home.`, true);
-    for (const k of this.children()) { k.home = S.house; k.place = n.place; }
+  // Your homes, where a spouse and your children can live: the house in town, and the manor on your land once it
+  // stands. [{ id (the building), place, name (as your spouse hears it), land }]
+  homes() {
+    const S = this.S, out = [];
+    if (S.house) out.push({ id: S.house, place: PROPERTIES_PLACE[S.house] || 'erantel', name: 'our home', land: false });
+    const mi = EST.lotsOf(S).findIndex((l) => l && l.b === 'manor' && EST.isDone(l));
+    if (mi >= 0) out.push({ id: 'est_lot_' + mi, place: 'estate', name: 'the manor on my land', land: true });
+    return out;
+  }
+  isHome(id) { return !!id && this.homes().some((h) => h.id === id); }
+  // Your spouse moves into one of your homes (to: its building id; the house in town if you have one, else the
+  // manor), and your children with them.
+  spouseMoveIn(n, to = this.homes()[0]?.id) {
+    const h = this.homes().find((x) => x.id === to);
+    if (!h) return;
+    n.home = h.id; n.place = h.place; n.bed = 0; n.sched = n.sched === 'guild' ? 'guild' : 'home'; n.work = null; delete n.workAt;
+    this.journal(h.land ? `${n.name} has moved into the manor house on your land.` : `${n.name} has moved into your home.`, true);
+    for (const k of this.children()) { k.home = h.id; k.place = h.place; }
+    this.entities.syncT = 0;
   }
 
   // ------------------------------------------------------------------ children (rpg/family.js)
@@ -3000,7 +3126,7 @@ export class Game {
     if (!sp || !sp.alive) return { why: 'You are not married.' };
     const c = FAM.conceivable({ ...S.player, name: S.player.name }, sp);
     if (c.why) return c;
-    if (!S.house || sp.home !== S.house) return { why: `Not until the two of you share a home of your own${S.house ? `: ask ${sp.name} to move in` : ''}.` };
+    if (!this.isHome(sp.home)) return { why: `Not until the two of you share a home of your own${this.homes().length ? `: ask ${sp.name} to move in` : ''}.` };
     if (this.children().length + (S.family?.expecting ? 1 : 0) >= FAM.MAX_CHILDREN) return { why: 'Your house is full of children already.' };
     return { ok: true, ...c };
   }
@@ -3045,10 +3171,11 @@ export class Game {
     const id = `kin_${(F.seq = (F.seq || 0) + 1)}`;
     const sp = S.spouse && S.npcs[S.spouse];
     const sur = S.player.name.split(' ').slice(1).join(' ');
+    const H = this.homes(), home = H.find((h) => h.id === sp?.home) || H[0] || { id: S.house, place: 'erantel' }; // where your spouse lives
     const k = {
       id, name: o.name + (sur ? ' ' + sur : ''), sex: o.sex, race: o.race, role: 'child', alive: true, aff: o.adopted ? 40 : 70, trust: o.adopted ? 30 : 70, fear: 0, met: true, mem: [],
       gold: 0, karma: 0, traits: [], lvl: 1, look: { seed: id, ...o.look }, family: true, born: o.born ?? day, parents: ['player', ...(sp ? [sp.id] : [])], adopted: !!o.adopted,
-      home: S.house, place: PROPERTIES_PLACE[S.house] || 'erantel', bed: 1,
+      home: home.id, place: home.place, bed: 1,
     };
     k.stage = FAM.stageOf(k, day);
     if (k.stage === 'youth') k.trade = 'fighter';
@@ -3073,7 +3200,7 @@ export class Game {
   // Take an orphan home from a temple (rpg/family.js orphans): a donation, and a home to take them to.
   adoptChild(o) {
     const S = this.S;
-    if (!S.house) return 'You need a home to take a child to.';
+    if (!this.homes().length) return 'You need a home to take a child to.';
     if (this.children().length + (S.family?.expecting ? 1 : 0) >= FAM.MAX_CHILDREN) return 'Your house is full of children already.';
     if (S.coin < FAM.ADOPT_FEE) return 'You do not have the donation.';
     S.coin -= FAM.ADOPT_FEE;

@@ -21,11 +21,19 @@ const KIN = [
   ['carne_chief', 'carne_chief_wife', 'wife', 'husband'], ['lizzie', 'nfirea', 'grandson', 'grandmother'], ['momon', 'nabe', 'partner', 'partner'],
   ...['peter', 'lukrut', 'ninya', 'dyne'].flatMap((a, i, l) => l.slice(i + 1).map((b) => [a, b, 'teammate', 'teammate'])),
 ];
+// A family on your land (rpg/tenants.js): a couple, their grown son or daughter, and the husband's brother or sister.
+const LAND_KIN = {
+  husband: { wife: ['wife', 'wife'], child: ['son', 'daughter'], sibling: ['brother', 'sister'] },
+  wife: { husband: ['husband', 'husband'], child: ['son', 'daughter'], sibling: ['brother-in-law', 'sister-in-law'] },
+  child: { husband: ['father', 'father'], wife: ['mother', 'mother'], sibling: ['uncle', 'aunt'] },
+  sibling: { husband: ['brother', 'sister'], wife: ['sister-in-law', 'sister-in-law'], child: ['nephew', 'niece'] },
+};
+const landKin = (n, m) => { const a = n.land, b = m.land; if (!a?.family || a.family !== b?.family) return null; const w = LAND_KIN[a.kin]?.[b.kin]; return w ? w[m.sex === 'f' ? 1 : 0] : null; };
 const kinWord = (a, b) => { for (const [x, y, ab, ba] of KIN) { if (x === a && y === b) return ab; if (x === b && y === a) return ba; } return null; };
 
 // What m is to n: { kind: family | housemate | neighbour | workmate | known, word, d } (d: closeness, lower is closer).
 export function relation(n, m, plan) {
-  const k = kinWord(n.id, m.id);
+  const k = kinWord(n.id, m.id) || landKin(n, m);
   if (k) return { kind: 'family', word: k, d: 0 };
   const B = plan?.buildings || {};
   if (n.home && n.home === m.home) {

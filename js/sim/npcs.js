@@ -39,6 +39,7 @@ export const ROLE_INFO = {
   goblin_ally: { title: 'Goblin of Carne', sched: 'carne_goblin', lvl: [6, 10] },
   undead_guard: { title: 'Death Knight', sched: 'guard', lvl: [35, 35] },
   hero: { title: '', sched: 'special', lvl: [1, 1] },
+  tenant: { title: 'Tenant', sched: 'tenant', lvl: [1, 3] }, // the people of your land (rpg/tenants.js)
 };
 
 // Canon characters and named regulars. place/home/role/look/extras. `appears`/`leaves` reference story flags.
@@ -248,6 +249,7 @@ export function buildRoster(plan, seed = 4127) {
 export function scheduleFor(n, hour, day, story = {}) {
   const h = hour;
   if (n.away) return { act: 'away', anchor: null };
+  if (n.muster) return { act: 'guard', anchor: 'muster' }; // called out to stand with you against raiders (game.js raidMeet)
   switch (n.sched) {
     case 'farmer':
       if (h < 5.5 || h >= 21.5) return { act: 'sleep', anchor: 'bed' };
@@ -341,6 +343,17 @@ export function scheduleFor(n, hour, day, story = {}) {
       if (h < 9.5) return { act: 'home', anchor: 'home' };
       if (h < 17.5) return { act: 'social', anchor: 'seat' };
       if (h < 21.5) return { act: 'tavern', anchor: 'tavern' };
+      return { act: 'home', anchor: 'home' };
+    case 'home': // keeping your home, as your spouse (game.js spouseMoveIn): out for the day's errands, home by dark
+      if (h < 6.5 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
+      if (h >= 10 && h < 12.5) return { act: 'wander', anchor: n.place === 'estate' ? 'center' : 'market' };
+      if (h >= 16 && h < 17.5) return { act: 'social', anchor: 'center' };
+      return { act: 'home', anchor: 'home' };
+    case 'tenant': // the people of your land (rpg/tenants.js): at the building that wants their hands, else round the cottage
+      if (h < 5.5 || h >= 21.5) return { act: 'sleep', anchor: 'bed' };
+      if (h < 6.5 || (h >= 12 && h < 13)) return { act: 'home', anchor: 'home' };
+      if (h < 18) return n.work || n.workAt ? { act: 'work', anchor: 'work' } : Math.floor(h) % 3 ? { act: 'home', anchor: 'home' } : { act: 'wander', anchor: 'center' };
+      if (h < 20.5) return { act: 'social', anchor: 'center' };
       return { act: 'home', anchor: 'home' };
     case 'guild': // with a room for their job under the base (rpg/owned.js), members work there by day
       if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
@@ -451,6 +464,7 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     case 'guild': { const g = B.er_guild; return g ? (g.spots.length ? r.pick(g.spots) : g.inside) : jit(placeCenter()); }
     case 'labor': { const ids = Object.keys(B).filter((k) => B[k].kind === 'warehouse' && B[k].place === n.place); return ids.length ? (B[r.pick(ids)].work || B[r.pick(ids)].inside) : jit(placeCenter()); }
     case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: p.y ?? null, z: p.z + r.int(-2, 2), loose: true }; }
+    case 'muster': return n.muster;
     case 'seat': { const seats = plan.meta.arena?.seats; return seats?.length ? seats[(n.seat || 0) % seats.length] : jit(placeCenter()); }
     case 'alley': { const a = plan.meta.alleys; if (a?.length) return jit(r.pick(a), 2); return { x: 832 + r.int(-4, 4), y: null, z: 745 + r.int(-3, 3), loose: true }; } // a city's back lanes, or E-Rantel's
     case 'hut': { const m = plan.meta[n.place]?.huts ? plan.meta[n.place] : plan.meta.greenclaw, h = m?.huts?.[(n.hut || 0) % (m?.huts?.length || 1)]; return h || jit(placeCenter()); }

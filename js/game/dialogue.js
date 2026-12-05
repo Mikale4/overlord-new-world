@@ -28,6 +28,7 @@ import { hoursAt } from '../ui/minimap.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import * as EST from '../rpg/estate.js';
+import * as TEN from '../rpg/tenants.js';
 import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
 import * as FAM from '../rpg/family.js';
@@ -278,6 +279,8 @@ function npcMenu(g, n, ent, calmed) {
   careerOptions(g, n, ent, opts);
   nazOptions(g, n, ent, opts);
   storyOptions(g, n, ent, opts);
+  // the people of your land (rpg/tenants.js)
+  if (n.role === 'tenant' && n.place === 'estate') landOptions(g, n, ent, opts);
   // Recruitment
   if ((n.recruit || n.guildNPC) && !n.inParty) opts.push(recruitOpt(g, n, ent));
   // Gift
@@ -1116,7 +1119,7 @@ function romanceOpts(g, n, ent, where) {
       return { who: n.name, text: `"Yes. Yes, of course." Find a temple altar and a priest to wed you.`, opts: [back] };
     } });
   }
-  if (st === 4 && S.house && n.home !== S.house) out.push({ label: 'Come live with me in our home.', fn: () => { g.spouseMoveIn(n); return { who: n.name, text: '"I\'ll pack tonight."', opts: [back] }; } });
+  if (st === 4) for (const h of g.homes()) if (n.home !== h.id) out.push({ label: `Come live with me ${h.land ? 'at the manor on my land' : 'in our home'}.`, fn: () => { g.spouseMoveIn(n, h.id); return { who: n.name, text: h.land ? '"Out there? Fields, and a house of our own, and nobody\'s walls but ours. I\'ll pack tonight."' : '"I\'ll pack tonight."', opts: [back] }; } });
   if (st >= 4 && !n.inParty) out.push({ label: 'Come with me on the road.', fn: () => { const err = g.recruit(n, 0); return { who: n.name, text: err || '"Try and stop me."', opts: [back] }; } });
   if (st >= 4 && S.spouse === n.id) out.push(...childTalk(g, n, back));
   out.push({ label: st >= 4 ? 'We should separate.' : 'End things between us', fn: () => ({ who: n.name, text: `Are you sure? ${n.name} will not forget it.`, opts: [
@@ -1212,6 +1215,40 @@ function orphanage(g, temple, back) {
   };
 }
 
+// Your land's people: their work, their family, and (the steward) how the land stands.
+function landOptions(g, n, ent, opts) {
+  const S = g.S, E = S.estate, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (!E) return;
+  const lord = S.player.sex === 'f' ? 'my lady' : 'my lord';
+  opts.push({ label: 'How is the work?', fn: () => {
+    let t;
+    if (E.unpaid) t = `"Nobody works till the wages are paid, ${lord}. That was the bargain."`;
+    else if (n.title === 'Steward') t = `"I ${TEN.jobText(n)}. The rest of them do the real work."`;
+    else if (n.title === 'Housekeeper') t = `"I ${TEN.jobText(n)}. Somebody has to, with all of you tramping in and out."`;
+    else if (!n.job) t = `"There's no work for me just now, ${lord}: every building that wants hands has them. I keep the cottage and help where I can."`;
+    else t = `"I ${TEN.jobText(n)}. Eight hours, and a bowl of something at the end of it."`;
+    if (n.injuredTill > S.t) t += ' "Slower than I was, with this arm. It\'s mending."';
+    return { who: n.name, text: t, opts: [back] };
+  } });
+  const kin = TEN.folkOf(S).filter((m) => m !== n && m.land?.family && m.land.family === n.land?.family);
+  if (kin.length) opts.push({ label: 'Tell me about your family.', fn: () => {
+    const said = kin.map((m) => `${GS.refer(m, GS.relation(n, m, g.world.plan))}, who ${TEN.jobText(m)}`);
+    return { who: n.name, text: `"There's ${TEN.andList(said)}. All under the one roof on ${lotLabel(n.land.lot)}."`, opts: [back] };
+  } });
+  if (n.title === 'Steward') opts.push({ label: 'How does the land stand?', fn: () => {
+    const st = EST.staffing(S), idle = st.filter((x) => !x.ok), folk = TEN.folkOf(S), spare = folk.filter((m) => !m.job && !m.id.startsWith('land_hh_')).length;
+    const lines = [
+      `${folk.length} people live on the land: ${EST.hands(S)} pairs of hands to put to work.`,
+      E.unpaid ? 'Nobody is paid, so nobody works.' : `Wages are ${EST.wages(S)}c a day${spare ? `, and ${spare} ${spare > 1 ? 'have' : 'has'} no work to go to` : ''}.`,
+      idle.length ? `${TEN.andList(idle.map((x) => `the ${EST.BUILDINGS[x.kind].name.toLowerCase()}`))} ${idle.length > 1 ? 'stand' : 'stands'} idle for want of hands: build cottages, and families will come for them.` : 'Every building has its hands.',
+      `The store holds ${EST.storeUsed(S)} of ${EST.storeCap(S)}.`,
+      E.raids || E.raidsBeaten ? `Raiders have taken from us ${E.raids || 0} time${E.raids === 1 ? '' : 's'}${E.raidsBeaten ? `, and you have beaten them off ${E.raidsBeaten} time${E.raidsBeaten === 1 ? '' : 's'}` : ''}.` : 'No raiders yet. Knock on wood.',
+    ];
+    return { who: n.name, text: `"${lines.join(' ')}"`, opts: [back] };
+  } });
+}
+const lotLabel = (i) => `lot ${i + 1}`;
+
 function wedding(g, n) {
   const S = g.S;
   if (S.coin < 500) return { who: 'Priest', text: '"A wedding is not free, I am afraid."', opts: [bye('Leave')] };
@@ -1222,8 +1259,9 @@ function wedding(g, n) {
   jealousy(g, n, dayOf(S.t), 'married');
   g.journal(`You married ${n.name} before the altar of the Four. Friends and strangers drank to you both.`, true);
   g.rumor('wedding_' + n.id, `${pc(g).name} married ${n.name}.`, n.place);
-  if (S.house) g.spouseMoveIn(n);
-  return { who: 'Priest', text: `The priest binds your hands with a ribbon and speaks the old words for Fire, Water, Wind and Earth. ${n.name} is your spouse.${S.house ? ' They will move into your home.' : ' When you have a home, they can move in.'}`, opts: [bye('Leave together')] };
+  const H = g.homes()[0];
+  if (H) g.spouseMoveIn(n, H.id);
+  return { who: 'Priest', text: `The priest binds your hands with a ribbon and speaks the old words for Fire, Water, Wind and Earth. ${n.name} is your spouse.${H ? (H.land ? ' They will move into the manor on your land.' : ' They will move into your home.') : ' When you have a home, they can move in.'}`, opts: [bye('Leave together')] };
 }
 
 function guardConfront(g, ctx) {

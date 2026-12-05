@@ -39,15 +39,25 @@ function makeGame(cfg = {}) {
 const cities = {};
 for (const city of ['arwintar', 'capital']) cities[city] = buildCityRoster(new World({}, cityGenerator(city, {})).plan, city);
 const addCities = (g) => { for (const r of Object.values(cities)) for (const [id, n] of Object.entries(r)) g.S.npcs[id] = structuredClone(n); };
+// land with a manor, cottages and a building for every trade, and its people (rpg/tenants.js)
+const EST = await import('../js/rpg/estate.js');
+const TEN = await import('../js/rpg/tenants.js');
+const addLand = (g) => {
+  const S = g.S;
+  S.estate = EST.newEstate('forest', S.t);
+  ['manor', 'cottage', 'cottage', 'cottage', 'cottage', 'farm', 'lumber', 'quarry', 'herbs', 'smithy', 'apothecary', 'bakery', 'market'].forEach((b, i) => { S.estate.lots[i] = { b, done: 1 }; });
+  S.coin = 1e6;
+  TEN.syncFolk(S); TEN.assignWork(S);
+};
 const env = (o = {}) => ({ weather: { rain: 0, cloud: 0.2, fog: 0 }, acceptance: 'accepted', exposed: 0, ...o });
 const all = [...GREET, ...TALK, ...DONE];
 const arr = (v) => (Array.isArray(v) ? v : [v]);
 
 test('every line names roles, titles, people, homes and places that exist, and someone can say it', () => {
-  const g = makeGame(); addCities(g);
+  const g = makeGame(); addCities(g); addLand(g);
   const people = Object.values(g.S.npcs);
   const homes = new Set([...Object.keys(g.world.plan.buildings), ...people.map((n) => n.home).filter(Boolean)]);
-  const places = new Set([...Object.keys(PLACES), 'arwintar', 'capital']);
+  const places = new Set([...Object.keys(PLACES), 'arwintar', 'capital', 'estate']);
   const titles = new Set(people.map((n) => n.title));
   const ids = new Set(people.map((n) => n.id.replace(/_\d+$/, '')));
   for (const e of all) {
@@ -66,10 +76,13 @@ test('every line names roles, titles, people, homes and places that exist, and s
 });
 
 test('every condition runs for everyone, all through the story, and every greeting is filled in', () => {
-  const g = makeGame(); addCities(g);
+  const g = makeGame(); addCities(g); addLand(g);
   const S = g.S, seen = new Set();
   for (const days of [0, 3, 9, 20, 60, 140, 152, 161, 200]) {
     g.advanceTime(days * DAY - S.t + 13 * HOUR);
+    // the land's ups and downs: wages unpaid, a raid that got in, one beaten off
+    Object.assign(S.estate, { unpaid: days === 9, raids: days >= 20 ? 1 : 0, raidsBeaten: days >= 60 ? 2 : 0 });
+    S.coin = 1e6; TEN.assignWork(S);
     for (const [race, o] of [['human', {}], ['goblin', { acceptance: 'shunned', exposed: 1 }], ['skeleton', { acceptance: 'hostile', exposed: 1 }], ['angel', { acceptance: 'awe', exposed: 1 }]]) {
       S.player.race = race;
       for (const n of Object.values(S.npcs)) {

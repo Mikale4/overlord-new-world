@@ -1,14 +1,16 @@
 // The foreign cities you can walk (rpg/travel.js CITY_MAPS), each its own map with its own generator: Arwintar,
 // the Empire's capital (world/arwintar.js), and Re-Estize, the Kingdom's (world/reestize.js). A generator gives
 // its plan, its districts (regionName), the road out (exitAt, exitLabel) and the picture for the Map tab. The Holy
-// City of the Theocracy (world/holycity.js) is built on what they share (world/citymap.js).
+// City of the Theocracy (world/holycity.js) and the city of the Argland Council State (world/councilcity.js) are built
+// on what they share (world/citymap.js).
 import { CityGenerator } from './arwintar.js';
 import { CapitalGenerator } from './reestize.js';
 import { TombGenerator } from './tomb.js';
 import { HolyCityGenerator } from './holycity.js';
+import { CouncilCityGenerator } from './councilcity.js';
 
 // (and the inside of the Great Tomb of Nazarick, world/tomb.js, a map of its own you are only ever brought into)
-export const CITY_GENERATORS = { arwintar: CityGenerator, capital: CapitalGenerator, theocracy: HolyCityGenerator, nazarick: TombGenerator };
+export const CITY_GENERATORS = { arwintar: CityGenerator, capital: CapitalGenerator, theocracy: HolyCityGenerator, argland: CouncilCityGenerator, nazarick: TombGenerator };
 export function cityGenerator(region, flags = {}) {
   const G = CITY_GENERATORS[region];
   if (!G) throw new Error('No walkable map for ' + region);

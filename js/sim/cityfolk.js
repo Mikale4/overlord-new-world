@@ -24,6 +24,7 @@ const GUARD_LOOK = { armor: 'chain', armorCol: 0x6a6f80, helm: 'helm', weapon: '
 export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
   if (region === 'capital') return buildCapitalRoster(plan, seed);
   if (region === 'theocracy') return buildHolyRoster(plan, seed);
+  if (region === 'argland') return buildCouncilRoster(plan, seed);
   const rng = new RNG(seed ^ hashStr(region));
   const B = plan.buildings, M = plan.meta;
   const npcs = {};
@@ -338,6 +339,113 @@ function buildHolyRoster(plan, seed) {
   }
   // the barber's chair by the market (rpg/barber.js): their own seed, so nobody else in the city changes name
   if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be7), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'holy_barber', name: `${br.pick(sex === 'f' ? HOLY_F : HOLY_M)} ${br.pick(HOLY_MID)} ${br.pick(HOLY_FAM)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0xe8e0d0 } }); }
+  applyTailors(npcs);
+  applyBarbers(npcs);
+  return npcs;
+}
+
+// ------------------------------------------------------------------------------------------ the Council City
+// The people of the city of the Argland Council State (world/councilcity.js). The books make the Council State a
+// nation of many races, humans fewer than one in ten; which peoples live in this city, in what numbers, every name,
+// post and look are this game's. Each house is one family of one people. The Council's envoy hears travellers in the
+// Council Hall, its clerks keep the doors, and by day representatives of the peoples sit between the rings of benches.
+// The city guard is drawn from every people. Kept with `place: 'argland'`.
+const CC_PEOPLES = {
+  human: { w: 0.04, m: ['Aldo', 'Benno', 'Corin', 'Dario', 'Emil', 'Ferris', 'Gil', 'Hugo'], f: ['Ada', 'Brina', 'Cora', 'Della', 'Elsa', 'Fenna', 'Greta', 'Hanne'], fam: ['Marsh', 'Fennick', 'Holloway', 'Brack', 'Tilden', 'Wren'] },
+  elf: { w: 0.13, m: ['Aelthir', 'Caerion', 'Elvarin', 'Faelor', 'Ithrandel', 'Laeroth', 'Saelir', 'Thalion'], f: ['Aerwyn', 'Celessa', 'Elowen', 'Faelith', 'Ilyra', 'Lirael', 'Seraphel', 'Thessaly'], fam: ['Moonwhisper', 'Leafsong', 'Starbrook', 'Dawnmere', 'Silverglade'] },
+  half_elf: { w: 0.06, m: ['Arden', 'Kael', 'Loren', 'Rhys', 'Tavin', 'Corwen'], f: ['Aria', 'Lia', 'Mira', 'Sela', 'Nessa', 'Iriel'], fam: ['Brookfield', 'Ashdown', 'Fairwind', 'Holloway'] },
+  dwarf: { w: 0.12, m: ['Borin', 'Dagnir', 'Gormli', 'Harbek', 'Kildrak', 'Morgran', 'Thorek', 'Ulfgar'], f: ['Brenna', 'Dagna', 'Hilda', 'Kathra', 'Mardred', 'Thora', 'Vistra'], fam: ['Stonehand', 'Ironfoot', 'Coppervein', 'Anvilborn', 'Deepdelver', 'Ashbeard'] },
+  beastman: { w: 0.12, m: ['Rakhar', 'Vesh', 'Tarrak', 'Ghorra', 'Sarrin', 'Khaz'], f: ['Mhazri', 'Shira', 'Nala', 'Ressa', 'Tazhi', 'Ourra'], fam: ['Redmane', 'Duskpaw', 'Tallgrass', 'Sunstripe'] },
+  lizardman: { w: 0.11, m: ['Zasha', 'Kururu', 'Shusu', 'Rokoro', 'Gagu', 'Zezu'], f: ['Rurii', 'Shisa', 'Kiki', 'Nunu', 'Sassa', 'Riru'], fam: ['Rara', 'Shasha', 'Kuku', 'Zuzu', 'Gaga'] },
+  bafolk: { w: 0.12, m: ['Bram', 'Hesk', 'Molk', 'Taggra', 'Durn', 'Gerrek'], f: ['Vessa', 'Orla', 'Hetta', 'Brisa', 'Magga', 'Tilla'], fam: ['Crookhorn', 'Stonehoof', 'Highpasture', 'Greyfleece'] },
+  birdman: { w: 0.1, m: ['Kree', 'Skarr', 'Hessk', 'Rhaa', 'Tirro', 'Ekrik'], f: ['Skarra', 'Tiriel', 'Aquila', 'Kessa', 'Rhiwa', 'Lirri'], fam: ['Highnest', 'Swiftwing', 'Stormcrest', 'Cliffcall'] },
+  naga: { w: 0.09, m: ['Sesshar', 'Nahrith', 'Ossarin', 'Thessk', 'Vahss', 'Ishkar'], f: ['Ilssa', 'Veshka', 'Sythia', 'Nessira', 'Sashka', 'Ysshi'], fam: ['Coilborn', 'Deeppool', 'Greenscale', 'Stillwater'] },
+  minotaur: { w: 0.11, m: ['Haurok', 'Brunn', 'Gorrum', 'Mokra', 'Durgha', 'Torvak'], f: ['Taurga', 'Hilda', 'Marru', 'Bessa', 'Ondra', 'Grenna'], fam: ['Hornbreaker', 'Ironhide', 'Bellowmane', 'Stonebrow'] },
+};
+const CC_LIST = Object.keys(CC_PEOPLES);
+export const COUNCIL_TITLES = {
+  envoy: 'Envoy of the Council', clerk: 'Clerk of the Council', delegate: 'Representative', guard: 'City Guard', captain: 'Captain of the City Guard',
+  arcanist: 'Arcanist', coach: 'Coachmaster', craftsman: 'Craftsman',
+};
+// the peoples who send a representative to sit in the hall by day (this game's list)
+const CC_DELEGATES = ['elf', 'dwarf', 'beastman', 'lizardman', 'bafolk', 'birdman', 'naga', 'minotaur'];
+const PEOPLE_NAME = { human: 'humans', elf: 'elves', half_elf: 'half-elves', dwarf: 'dwarves', beastman: 'beastmen', lizardman: 'lizardmen', bafolk: 'bafolk', birdman: 'birdmen', naga: 'naga', minotaur: 'minotaurs' };
+const CC_GUARD = { armor: 'chain', armorCol: 0x6a7068, weapon: 'spear', metal: 'steel', shield: true, cape: 0x2a5a4a };
+const CC_ROBE = { armor: 'robe', armorCol: 0x2a5a4a, weapon: 'none' };
+
+function buildCouncilRoster(plan, seed) {
+  const rng = new RNG(seed ^ hashStr('argland'));
+  const B = plan.buildings, M = plan.meta, C = M.council;
+  const npcs = {};
+  const peopleOf = () => { let r = rng.float(0, 1); for (const k of CC_LIST) { r -= CC_PEOPLES[k].w; if (r <= 0) return k; } return 'elf'; };
+  const name = (race, sex, fam = rng.pick(CC_PEOPLES[race].fam)) => `${rng.pick(sex === 'f' ? CC_PEOPLES[race].f : CC_PEOPLES[race].m)} ${fam}`;
+  const add = (n) => {
+    const info = ROLE_INFO[n.role] || ROLE_INFO.villager, r = new RNG(hashStr(n.id));
+    const lvl = n.lvl || r.int(info.lvl[0], info.lvl[1]);
+    npcs[n.id] = {
+      alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: Math.round(30 + lvl * lvl * 8 * r.float(0.5, 1.5)),
+      karma: 30, title: info.title, sched: info.sched, traits: [], place: 'argland', city: 'argland', ...n, lvl, look: { seed: n.id, ...(n.look || {}) },
+    };
+  };
+  const houses = Object.keys(B).filter((k) => k.startsWith('cc_house'));
+  const homeFor = (i) => (houses.length ? houses[i % houses.length] : null);
+  const sexOf = (p = 0.5) => (rng.chance(p) ? 'f' : 'm');
+  // The Council Inn: a dwarf keeps it, a beastman serves
+  if (B.cc_inn) {
+    add({ id: 'cc_innkeeper', race: 'dwarf', name: name('dwarf', 'f'), sex: 'f', role: 'innkeeper', home: 'cc_inn', bed: 0, work: 'cc_inn:work', look: { shirt: 0x8a5a3a, apron: true }, lvl: 6,
+      bio: 'Keeps the Council Inn, with beds long and short and a cellar of every people\'s drink. She has heard every tongue in the Council State spoken at her tables.' });
+    add({ id: 'cc_server', race: 'beastman', name: name('beastman', 'm'), sex: 'm', role: 'barmaid', title: 'Server', home: 'cc_inn', bed: 0, work: 'cc_inn:customer', look: { shirt: 0x6a4a2a } });
+  }
+  // The Council Hall: the envoy who hears travellers from the Kingdom (the 'council' venue), two clerks, and by day a
+  // representative of each of the peoples between the benches
+  if (C) {
+    add({ id: 'cc_envoy', race: 'elf', name: name('elf', 'f'), sex: 'f', role: 'clerk', title: COUNCIL_TITLES.envoy, sched: 'official', home: homeFor(0), bed: 0, workAt: C.envoy, venue: 'council', look: { ...CC_ROBE, hair: 0xe8d8a0 }, lvl: 22,
+      bio: 'Speaks for the Council to travellers from the west. Lately she asks them all the same questions: about a white tomb in the Kingdom\'s grasslands, a masked magic caster, and undead that do not rot.' });
+    C.clerks.forEach((at, i) => {
+      const race = ['dwarf', 'naga'][i], sex = sexOf();
+      add({ id: `cc_clerk_${i}`, race, name: name(race, sex), sex, role: 'clerk', title: COUNCIL_TITLES.clerk, sched: 'official', home: homeFor(2 + i), bed: 0, workAt: at, look: { ...CC_ROBE, armorCol: 0x4a4a3a }, lvl: 8 });
+    });
+    CC_DELEGATES.forEach((race, i) => {
+      const sex = sexOf(), at = C.seats[i % C.seats.length];
+      add({ id: `cc_delegate_${race}`, race, name: name(race, sex), sex, role: 'clerk', title: COUNCIL_TITLES.delegate, sched: 'official', home: homeFor(5 + i * 3), bed: 0, workAt: at, look: { armor: 'robe', armorCol: [0x2a5a4a, 0x5a3a2a, 0x3a3a5a, 0x6a5a2a][i % 4] }, lvl: 14,
+        bio: `Sits in the Council Hall for the ${PEOPLE_NAME[race]} of the Council State.` });
+    });
+  }
+  // The arcanists' house (rpg/travel.js CITY_SHOPS.argland.arcana)
+  if (B.cc_arcana) add({ id: 'cc_arcanist', race: 'naga', name: name('naga', 'f'), sex: 'f', role: 'clerk', title: COUNCIL_TITLES.arcanist, sched: 'official', home: 'cc_arcana', bed: 0, work: 'cc_arcana:work', venue: 'arcana', look: { armor: 'robe', armorCol: 0x3a2a5a }, lvl: 16,
+    bio: 'Sells potions, rings and books of magic from the arcanists\' house by the bridge, and buys any magic or potion a traveller brings.' });
+  // The four stalls on the market square
+  const wares = ['silks and cloth from the east', 'spices, and wine from the river farms', 'cloth, and clothes cut for every shape of body', 'gems from the mountains'];
+  const stallRace = ['lizardman', 'bafolk', 'elf', 'dwarf'];
+  (M.market?.stalls || []).forEach((s, i) => {
+    const race = stallRace[i], sex = sexOf();
+    add({ id: `cc_stall_${i}`, race, name: name(race, sex), sex, role: 'merchant', stall: i, venue: 'market', home: null, look: { apron: i % 2 === 0, shirt: [0x3a6a5a, 0x8a6a2a, 0xe0dcd0, 0x6a3a2a][i] },
+      bio: `Sells ${wares[i]} from a stall on the market square.` });
+  });
+  // The coach yard outside the West Gate
+  if (M.coach) add({ id: 'cc_coachmaster', race: 'human', name: name('human', 'm'), sex: 'm', role: 'clerk', title: COUNCIL_TITLES.coach, sched: 'official', home: 'cc_coach', workAt: M.coach.work, venue: 'home',
+    look: { shirt: 0x3a5a4a, hat: true }, lvl: 4, bio: 'Runs the coaches west from the Council City, by the long road through the Empire to the Kingdom and back.' });
+  // The city guard on eight posts, two shifts, drawn from every people; their captain at the gate
+  const posts = M.posts || [], guardRace = ['minotaur', 'beastman', 'lizardman', 'dwarf', 'elf', 'bafolk', 'naga', 'birdman'];
+  for (let i = 0; i < posts.length; i++) {
+    const race = guardRace[i % guardRace.length], sex = rng.chance(0.3) ? 'f' : 'm', cap = i === 0;
+    add({ id: `cc_guard_${i}`, race, name: name(race, sex), sex, role: 'guard', title: cap ? COUNCIL_TITLES.captain : COUNCIL_TITLES.guard, home: 'cc_barracks', bed: i % Math.max(1, B.cc_barracks?.beds.length || 1),
+      post: i, shift: i % 2, look: CC_GUARD, lvl: cap ? 18 : 10 + (i % 3) });
+  }
+  // The houses: one family of one people in each
+  for (const id of houses) {
+    const b = B[id], race = peopleOf(), P = CC_PEOPLES[race], fam = rng.pick(P.fam), beds = Math.max(1, b.beds.filter((x) => x.bed).length);
+    const n = Math.min(3, beds + (rng.chance(0.4) ? 1 : 0));
+    for (let i = 0; i < n; i++) {
+      const sex = i === 0 ? 'm' : i === 1 ? 'f' : sexOf(), child = i >= 2;
+      const role = child ? 'child' : rng.pick(['laborer', 'villager', 'villager', 'merchant']);
+      const r = { id: `${id}_${i}`, race, name: name(race, sex, fam), sex, role, home: id, bed: Math.min(i, b.beds.length - 1), look: child ? { scale: 0.68 } : {} };
+      if (role === 'merchant') { r.title = COUNCIL_TITLES.craftsman; r.sched = 'villager'; }
+      add(r);
+    }
+  }
+  // the barber's chair by the market (rpg/barber.js): their own seed, so nobody else in the city changes name
+  if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be7), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'cc_barber', race: 'half_elf', name: `${br.pick(CC_PEOPLES.half_elf[sex])} ${br.pick(CC_PEOPLES.half_elf.fam)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0x5a6a5a } }); }
   applyTailors(npcs);
   applyBarbers(npcs);
   return npcs;

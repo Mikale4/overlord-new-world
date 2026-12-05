@@ -562,8 +562,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   smithing is good, each metal needs a skill level (steel 10, mithril 30, orichalcum 45, adamantite 60), and you
   must have every ingot. The prices are set so neither melting nor reworking turns a profit when you resell.
 - **Tailors.** The clothier's stall in E-Rantel's market square (Wilma Lind), the silk merchant's stall on Arwintar's
-  plaza, the cloth-and-silk stall on Re-Estize's plaza and the vestment-maker's stall on the Holy City's market
-  square sell clothes and also tailor, in market hours (07:00–18:30).
+  plaza, the cloth-and-silk stall on Re-Estize's plaza, the vestment-maker's stall on the Holy City's market
+  square and the tailor's stall on the Council City's market square sell clothes and also tailor, in market hours (07:00–18:30).
   "I'd like some clothes made, or a fitting" opens their wardrobe:
   - **A fitting** for whoever is there: you, anyone in your party, or one of your own people (followers you made,
     guild members) standing with you. Wolves, golems and other bodies with nothing to wear are left out. Choose what
@@ -588,7 +588,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     keep their uniform, and the famous keep their own look.
 - **The barber's chair.** A barber keeps a chair and a barrel of water at the edge of each market: east of the
   fountain in E-Rantel's market square, south-west of the fountain on Arwintar's Central Plaza, at the east end
-  of the north stalls on the Royal Capital's plaza, and at the south edge of the Holy City's market square. They work market hours (07:00–18:30) and are gone at night.
+  of the north stalls on the Royal Capital's plaza, at the south edge of the Holy City's market square, and at the south edge of the Council City's. They work market hours (07:00–18:30) and are gone at night.
   "A haircut, a shave, or my ears ringed" opens the chair. It works for you, anyone in your party, or one of your own
   people standing with you. You can choose:
   - a new cut (any style your race and sex can wear, 3c);
@@ -1752,6 +1752,32 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   is the books': the Holy City as the Theocracy's capital, the Six Great Gods and their six elements, a city of
   humans only, and the three-part names. Everything you see there is this game's: the walls, the layout, the
   statues and their colours, the Cathedral, every name, every post and every price.
+- **The city of the Argland Council State is a city you walk.** Take the east road past the Empire and the coach
+  sets you down outside the West Gate of a grey-walled city with rounded corners, on its own map. A river runs
+  north to south through it between stone quays, crossed by three bridges, with steps up out of the water and an
+  iron grille where it passes under the walls. West of the river: the Avenue of the Council, the market square
+  with its fountain, four stalls and a barber's chair, the Council Inn, the city guard's house and the arcanists'
+  house by the bridge. East of it: the Councillors' Court with two obelisks banded in gold, and the Council Hall, a
+  round hall under a copper dome with tall windows. Inside are two rings of benches round a floor of sandstone, a
+  speaker's stone, the clerks' desks inside the doors, and along the back five great seats kept for the dragon lords,
+  each under a hanging of its own colour. About 130 people of ten peoples live there: elves, half-elves, dwarves,
+  beastmen, lizardmen, bafolk, birdmen, naga, minotaurs, and a few humans (fewer than one in ten). Each house is one
+  family of one people. The city guard on eight posts in two shifts is drawn from every people. By day a
+  representative of each of eight peoples sits in the hall. The Council's envoy hears travellers from the Kingdom
+  (she pays 600c for what you know of the Tomb, as the menu did; see *Beyond the map*), and two clerks keep the doors.
+  The arcanists' house sells healing and mana potions, a ring of mana, an amulet of health and two spell tomes, and
+  buys only magic goods and potions. The market sells silk, spices, gems, cloth, wine and rations and takes anything.
+  The third stall's keeper tailors (see *Tailors*). Demi-humans and the other living races are welcome there, so a
+  lizardman or a beastman walks openly; only the undead still make its people uneasy. What is the books': the
+  Council State as a nation of many races ruled by a council of their representatives, five dragon lords among
+  them as the Five Dragon Councillors, founded by the Platinum Dragon Lord, Tsaindorcus Vaision, with humans fewer
+  than one in ten
+  ([Overlord Wiki: Argland Council State](https://overlordmaruyama.fandom.com/wiki/Argland_Council_State),
+  [Five Dragon Councillors](https://overlordmaruyama.fandom.com/wiki/Five_Dragon_Councillors),
+  [Tsaindorcus Vaision](https://overlordmaruyama.fandom.com/wiki/Tsaindorcus_Vaision)). The books name no capital
+  and draw no plan of one, so everything you see there is this game's: the city's name, the walls, the river, the
+  Hall and its seats and their colours, which peoples live there and in what numbers, the welcome, every name,
+  every post and every price.
 
 **Audiences at court**
 - **The King and the Emperor receive you in their throne rooms, and you walk in.** Ask at the list: the Royal
@@ -2001,9 +2027,10 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The long road beyond the map is not walked.** Riding with your wagon to another land, the stretch beyond the
   map's edge passes as days on the road (anything waiting on it is fought at the edge). Wagons you send alone
   still travel off-screen, and their road is a roll of the dice.
-- **Only Arwintar, the Royal Capital and the Holy City are walkable.** The Council State and the dwarven tunnels
-  are still menu screens. In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
-  Scriptures), and the Cathedral is a single hall. Ambushes on the road are fought at the edge of the map where the road leaves it. The
+- **Only Arwintar, the Royal Capital, the Holy City and the Council City are walkable.** The dwarven tunnels are
+  still a menu screen. In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
+  Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon
+  people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
   the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the
   burning block are played: the nobles' raid on the Eight Fingers' other houses that night and Evileye's own fight

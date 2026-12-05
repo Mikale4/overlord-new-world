@@ -823,6 +823,8 @@ export class Game {
     const race = RACES[this.S.player.race];
     let a = race.acceptance;
     if (this.S.flags['erantel.sorcerer'] && this.placeAt() === 'erantel' && a === 'hostile') a = 'shunned';
+    // the Council State is a nation of many peoples: only the undead still make its people uneasy (this game's choice)
+    if ((this.city?.region === 'argland' || this.placeAt() === 'argland') && a !== 'accepted') a = race.undead ? 'shunned' : 'accepted';
     return a;
   }
   exposed() {

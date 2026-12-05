@@ -183,6 +183,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Gargantua,** Guardian of the Fourth Floor: a siege golem of grey stone thirty metres tall, a small head sunk
     between boulder shoulders, red eyes, and a red heart of light in its chest with red lines running out over the
     stone.
+- **Gazef Stronoff** as the books describe him: a muscular man of about thirty, with a sun-darkened face lined with
+  creases, short trimmed black hair and sharp black eyes. He wears plain plate armour and carries a sword, as he does
+  when the nobles keep the Kingdom's treasures from him. His short black beard follows his anime design. His red cape,
+  in the Kingdom's colour, is this game's choice.
+- **Named people look the same wherever you meet them.** Before, the presets for Gazef, Momon, Nigun, Khajit,
+  Brain, Sebas and Climb left sex and hair to chance. A battle or a scene could draw any of them as a woman, or with
+  long curls, and nearly half did. Each now has a fixed sex and hair style; `tests/canon_looks.test.mjs` checks this.
+  Brain's messy hair, Sebas's hair swept back and Climb's short hair are this game's choices, not checked against
+  the books.
 - **Blood Frenzy.** At the Death Contract hideout Shalltear walks out in her ball gown. Attack her, and when a
   blow takes her below 60% of her health she sees her own blood and loses herself: the gown tears, she becomes the
   True Vampire mid-fight (her model changes where she stands), and from then on she hits 35% harder, moves a step

@@ -410,6 +410,14 @@ function faceMarks(M, r, sp) {
   if (sp.scar === 'eye') for (let row = 3; row <= 10; row++) put(-3, row, row === 6 || row === 7 ? seam : scar);
   if (sp.scar === 'cheek') for (const [x, row] of [[2, 1], [3, 2], [4, 3], [5, 4], [5, 5]]) put(x, row, scar);
   if (sp.earring && METALS_WORN[sp.earring]) for (const s of [1, -1]) { const c = METALS_WORN[sp.earring]; hd.set(s * (W + 1), B + 4, 0, c); hd.set(s * (W + 1), B + 3, 0, shade(c, 0.8)); }
+  // a weathered face's lines: creases at the outer corners of the eyes, one across the brow and one down each side of
+  // the mouth, painted only on bare skin (never over hair, a beard or the eyes)
+  if (sp.lines) {
+    const crease = shade(r.skin, 0.74), bare = (x, row) => { const c = hd.get(x, B + row, FZ); return c === r.skin || c === r.skin2; };
+    const line = (x, row) => { if (bare(x, row)) hd.set(x, B + row, FZ, crease); };
+    for (const s of [1, -1]) { line(s * 5, 7); line(s * 5, 5); line(s * 2, 3); line(s * 2, 2); }
+    for (let x = -2; x <= 2; x++) line(x, 11);
+  }
 }
 // round spectacles, rimmed
 function spectacles(M, r, col) {

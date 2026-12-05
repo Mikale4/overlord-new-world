@@ -129,7 +129,7 @@ export function randomLook(seed, race = 'human', o = {}) {
   };
 }
 export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
-  'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace'];
+  'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines'];
 // the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
 const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
   insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],
@@ -841,7 +841,9 @@ export function disposeModel(model) { model.traverse((o) => { if (o.material && 
 export const PRESETS = {
   ainz: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'mask', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, gloves: 0x4a4652, scale: 1.08 },
   ainz_unmasked: { race: 'skeleton', armor: 'robe', armorCol: 0x1c1a28, trim: 0xd6b040, helm: 'none', weapon: 'staff', metal: 'guild', cape: 0x1c1a28, skin: 0xe8e4da, regalia: true, scale: 1.08 },
-  momon: { race: 'human', armor: 'darkplate', armorCol: 0x1a1820, helm: 'momon', weapon: 'twin', metal: 'dark', cape: 0x8a1a1a, scale: 1.08 },
+  // Named people always have their own sex and hair: a preset without them would be drawn from the seed, and the same
+  // man could turn up as a woman in one battle and with long curls in the next.
+  momon: { race: 'human', sex: 'm', hairStyle: 0, armor: 'darkplate', armorCol: 0x1a1820, helm: 'momon', weapon: 'twin', metal: 'dark', cape: 0x8a1a1a, scale: 1.08 },
   nabe: { race: 'human', sex: 'f', armor: 'cloth', shirt: 0x5a3a2a, pants: 0x2a2a2a, hair: 0x101010, hairStyle: 3, cape: 0x6a4a2a, skin: 0xf0d0b8 },
   // Albedo in her white gown, and in Hermes Trismegistus; both carry the bardiche 3F
   albedo: { race: 'demon', sex: 'f', canon: 'albedo', weapon: 'halberd', metal: 'bardiche' },
@@ -864,17 +866,20 @@ export const PRESETS = {
   knight_disguised: { race: 'human', armor: 'plate', helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x8a2a2a },
   soldier: { race: 'human', armor: 'chain', helm: 'helm', weapon: 'spear', shield: true },
   guard: { race: 'human', armor: 'chain', helm: 'helm', weapon: 'spear', cape: 0x8a2a2a },
-  gazef: { race: 'human', armor: 'plate', armorCol: 0x9aa0a8, weapon: 'sword', metal: 'steel', hair: 0x1a1a1a, beard: true, cape: 0x8a2a2a, skin: 0xc89878 },
+  // Gazef Stronoff: a muscular man of about thirty, his face sun-darkened and lined, short trimmed black hair, sharp black
+  // eyes (the books); a short black beard (his anime design); plain plate armour and a sword when he is without the
+  // Kingdom's treasures. The red cape is this game's choice, in the Kingdom's colour.
+  gazef: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0x9aa0a8, weapon: 'sword', metal: 'steel', hair: 0x141414, hairStyle: 0, eyes: 0x141414, beard: 'short', lines: true, build: 'stocky', cape: 0x8a2a2a, skin: 0xb07850 },
   scripture: { race: 'human', armor: 'robe', armorCol: 0xd8d4c8, helm: 'hood', weapon: 'wand', metal: 'gold' },
-  nigun: { race: 'human', armor: 'priest', armorCol: 0xe0dcd0, weapon: 'wand', metal: 'gold', hair: 0x2a2a2a },
+  nigun: { race: 'human', sex: 'm', hairStyle: 0, armor: 'priest', armorCol: 0xe0dcd0, weapon: 'wand', metal: 'gold', hair: 0x2a2a2a },
   angel: { race: 'angel', armor: 'plate', armorCol: 0xe8e4d8, helm: 'greathelm', weapon: 'sword', metal: 'flame' },
   clementine: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x2a2a30, weapon: 'twin_dagger', metal: 'orichalcum', hair: 0xd8c070, cape: 0x1a1a1a },
-  khajit: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, weapon: 'staff', metal: 'dark', hairStyle: 0, hair: 0xd0c8b0 },
-  brain: { race: 'human', armor: 'cloth', shirt: 0x4a4a5a, weapon: 'katana', metal: 'steel', hair: 0x4a3a2a },
+  khajit: { race: 'human', sex: 'm', armor: 'robe', armorCol: 0x2a1a2a, weapon: 'staff', metal: 'dark', hairStyle: 0, hair: 0xd0c8b0 },
+  brain: { race: 'human', sex: 'm', hairStyle: 1, armor: 'cloth', shirt: 0x4a4a5a, weapon: 'katana', metal: 'steel', hair: 0x4a3a2a },
   // Sebas Tian, the Tomb's butler, in the capital (a white-haired, white-bearded old man in a black butler's coat;
   // he fights bare-handed), and Climb, Princess Renner's young soldier, in his plain white armour
-  sebas: { race: 'human', armor: 'cloth', shirt: 0x14141a, pants: 0x14141a, weapon: 'none', hair: 0xe0e0e0, beard: true, skin: 0xd8a888 },
-  climb: { race: 'human', armor: 'plate', armorCol: 0xd8d8d0, weapon: 'sword', metal: 'steel', hair: 0xb89a5a },
+  sebas: { race: 'human', sex: 'm', hairStyle: 20, armor: 'cloth', shirt: 0x14141a, pants: 0x14141a, weapon: 'none', hair: 0xe0e0e0, beard: true, skin: 0xd8a888 },
+  climb: { race: 'human', sex: 'm', hairStyle: 0, armor: 'plate', armorCol: 0xd8d8d0, weapon: 'sword', metal: 'steel', hair: 0xb89a5a },
   // Shalltear's three forms: her gown and parasol, her crimson Valkyrie armour with the Spuit Lance, the True Vampire
   shalltear: { race: 'vampire', sex: 'f', canon: 'shalltear', weapon: 'staff', metal: 'parasol', scale: 0.85 },
   shalltear_armor: { race: 'vampire', sex: 'f', canon: 'shalltear_armor', weapon: 'spear', metal: 'spuit', scale: 0.85 },

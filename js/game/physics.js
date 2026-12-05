@@ -7,11 +7,55 @@ function solidAt(world, x, y, z) {
   const b = world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z));
   return BLOCKS[b].solid;
 }
+// How high the block at (x, y, z) stands: 1, or less for a low top of ground (world/gen.js).
+const fillAt = (world, x, y, z) => (world.fill ? world.fill(x, y, z) : 1);
 function boxHits(world, x, y, z, h = HEIGHT) {
   const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
   const y0 = Math.floor(y), y1 = Math.floor(y + h - 0.01);
-  for (let yy = y0; yy <= y1; yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) if (BLOCKS[world.getBlock(xx, yy, zz)].solid) return true;
+  for (let yy = y0; yy <= y1; yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
+    if (!BLOCKS[world.getBlock(xx, yy, zz)].solid) continue;
+    // a low block in the bottom row is only in the way below its top
+    if (yy === y0 && y >= yy + fillAt(world, xx, yy, zz) - 1e-4) continue;
+    return true;
+  }
   return false;
+}
+// The highest top of ground under the body's footprint from `y` down to `y - reach`, or null (none that near).
+function groundUnder(world, x, y, z, reach) {
+  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
+  for (let yy = Math.floor(y - 1e-4); yy >= Math.floor(y - reach); yy--) {
+    let top = null;
+    for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
+      if (!BLOCKS[world.getBlock(xx, yy, zz)].solid) continue;
+      const t = yy + fillAt(world, xx, yy, zz);
+      if (t <= y + 1e-4 && (top == null || t > top)) top = t;
+    }
+    if (top != null) return top >= y - reach ? top : null;
+  }
+  return null;
+}
+// The highest top of what stands in the body's way at (x, z), between its feet and a step's height above them.
+function stepTop(world, x, y, z, rise) {
+  const x0 = Math.floor(x - R), x1 = Math.floor(x + R), z0 = Math.floor(z - R), z1 = Math.floor(z + R);
+  let top = null;
+  for (let yy = Math.floor(y); yy <= Math.floor(y + rise); yy++) for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
+    if (!BLOCKS[world.getBlock(xx, yy, zz)].solid) continue;
+    const t = yy + fillAt(world, xx, yy, zz);
+    if (t > y && (top == null || t > top)) top = t;
+  }
+  return top;
+}
+// Up onto what is in the way, if it is no higher than a step and there is room: by just as much as it stands
+// (a quarter of a block of ground, or a whole stair).
+function stepUp(world, body, nx, nz) {
+  const p = body.pos;
+  if (!body.onGround) return false;
+  const t = stepTop(world, nx, p.y, nz, 1.05);
+  if (t == null || t - p.y > 1.05) return false;
+  const lift = t - p.y + 0.001;
+  if (boxHits(world, nx, p.y + lift, nz) || boxHits(world, p.x, p.y + lift, p.z)) return false;
+  p.y += lift; body.stepped = 0.12 * Math.min(1, lift);
+  return true;
 }
 // Room for a body (a person, or a horse under you) to stand at (x, y, z) without its box inside any block.
 export function bodyFits(world, x, y, z) { return !boxHits(world, x, y, z); }
@@ -63,27 +107,28 @@ export function moveBody(world, body, wish, dt, o = {}) {
   // X
   let nx = p.x + v.x * dt;
   if (boxHits(world, nx, p.y, p.z)) {
-    if (body.onGround && !boxHits(world, nx, p.y + 1.05, p.z) && !boxHits(world, p.x, p.y + 1.05, p.z)) { p.y += 1.05; body.stepped = 0.12; }
+    if (stepUp(world, body, nx, p.z)) { /* up the step */ }
     else if (water && !o.fly && climbOut(world, body, Math.sign(v.x), 0)) nx = p.x;
     else { nx = p.x; v.x = 0; }
   }
   p.x = nx;
   let nz = p.z + v.z * dt;
   if (boxHits(world, p.x, p.y, nz)) {
-    if (body.onGround && !boxHits(world, p.x, p.y + 1.05, nz) && !boxHits(world, p.x, p.y + 1.05, p.z)) { p.y += 1.05; body.stepped = 0.12; }
+    if (stepUp(world, body, p.x, nz)) { /* up the step */ }
     else if (water && !o.fly && climbOut(world, body, 0, Math.sign(v.z))) nz = p.z;
     else { nz = p.z; v.z = 0; }
   }
   p.z = nz;
-  // walking down a one-block step: keep your feet on the ground instead of dropping off it, so stairs go down
-  // as easily as they go up
-  if (body.onGround && v.y <= 0 && !o.fly && !water && !boxHits(world, p.x, p.y - 0.5, p.z, 0.5) && boxHits(world, p.x, p.y - 1.5, p.z, 0.5) && !boxHits(world, p.x, Math.floor(p.y) - 1, p.z)) {
-    p.y = Math.floor(p.y) - 1; v.y = 0; body.stepped = 0.12;
+  // walking down a step (a stair, or a quarter block of ground): keep your feet on the ground instead of dropping
+  // off it, so stairs and slopes go down as easily as they go up
+  if (body.onGround && v.y <= 0 && !o.fly && !water) {
+    const g = groundUnder(world, p.x, p.y, p.z, 1.3);
+    if (g != null && g < p.y - 0.01 && !boxHits(world, p.x, g, p.z)) { body.stepped = 0.12 * Math.min(1, p.y - g); p.y = g; v.y = 0; }
   }
   // Y
   const ny = p.y + v.y * dt;
   if (boxHits(world, p.x, ny, p.z)) {
-    if (v.y < 0) { p.y = Math.floor(ny) + 1; body.onGround = true; }
+    if (v.y < 0) { const g = groundUnder(world, p.x, p.y, p.z, p.y - ny + 1); p.y = g != null && g >= ny - 1e-3 ? g : Math.floor(ny) + 1; body.onGround = true; }
     else p.y = Math.min(p.y, Math.floor(ny + HEIGHT) - HEIGHT - 0.001);
     body.fallSpeed = -v.y;
     v.y = 0;

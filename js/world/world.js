@@ -2,7 +2,7 @@
 // generator (gen.js); a foreign city you can walk (world/arwintar.js) passes its own, with its own size.
 import { B, BLOCKS } from '../data/blocks.js';
 import { WORLD } from './geo.js';
-import { Generator, idx, computeTop } from './gen.js';
+import { Generator, idx, computeTop, fillOf } from './gen.js';
 
 const { CS, H, X, Z } = WORLD;
 
@@ -88,6 +88,14 @@ export class World {
     }
   }
   isSolid(x, y, z) { const b = this.getBlock(x, y, z); return BLOCKS[b].solid; }
+  // How high the block at (x, y, z) stands: 1, or a quarter to three quarters for a low top of ground (gen.js).
+  fill(x, y, z) {
+    if (y < 0 || y >= H || x < 0 || z < 0 || x >= this.X || z >= this.Z) return 1;
+    const c = this.chunks.get((x >> 5) + (z >> 5) * 64);
+    return c && c.part ? fillOf(c, x & 31, y, z & 31) : 1;
+  }
+  // Where the feet of someone standing in cell y (from surfaceY) really are: lower than y over a low top of ground.
+  floorY(x, y, z) { x = Math.floor(x); z = Math.floor(z); return y - 1 + this.fill(x, y - 1, z); }
   isWater(x, y, z) { return this.getBlock(x, y, z) === B.WATER; }
   // A cell an entity can stand in: solid below, two free cells.
   standable(x, y, z) {

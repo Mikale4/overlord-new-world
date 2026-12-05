@@ -72,7 +72,8 @@ export class WagonBody {
     if (i > 0 && s - G.s < R) yaw = lerpA(yaw, head(this.segs[i - 1]), (1 - (s - G.s) / R) * 0.5);
     return { x, z, yaw };
   }
-  ground(x, z, near) { return this.g.entities.groundY(Math.floor(x), Math.floor(z), near) ?? near ?? 30; }
+  // where the ground really is under (x, z) (lower than the standing cell over a low top of ground)
+  ground(x, z, near) { const y = this.g.entities.groundY(Math.floor(x), Math.floor(z), near); return y == null ? near ?? 30 : this.g.world.floorY ? this.g.world.floorY(x, y, z) : y; }
   // the world position of a point in the wagon's frame
   local(dx, dz) { const e = this.ent, c = Math.cos(e.yaw), s = Math.sin(e.yaw); return { x: e.body.pos.x + dz * s + dx * c, z: e.body.pos.z + dz * c - dx * s }; }
 

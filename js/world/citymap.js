@@ -5,7 +5,7 @@
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { Painter } from './structures.js';
-import { idx, computeTop, tree } from './gen.js';
+import { idx, computeTop, tree, quarters, PART_GROUND } from './gen.js';
 import { smoothstep, hash2 } from '../core/math.js';
 
 const { CS, H } = WORLD;
@@ -42,21 +42,25 @@ export class MapCity {
   flagged() { return []; }
 
   generate(cx, cz) {
-    const o = this.o, data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS);
+    const o = this.o, data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS), part = new Uint16Array(CS * CS);
     const x0 = cx * CS, z0 = cz * CS;
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
-      const x = x0 + lx, z = z0 + lz, h = Math.max(1, Math.min(H - 2, Math.floor(o.height(x, z))));
+      const x = x0 + lx, z = z0 + lz, hf = o.height(x, z), h = Math.max(1, Math.min(H - 2, Math.floor(hf)));
       heights[lz * CS + lx] = h;
       biome[lz * CS + lx] = o.inside(x, z) ? BIOME.TOWN : BIOME.PLAINS;
       const top = o.top(x, z, h);
       for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = y === h ? top : o.under ? o.under(x, z, y, h) : y >= h - 3 ? B.DIRT : B.STONE;
-      if (top === B.GRASS && o.wild(x, z) && h + 1 < H) {
+      // the low top of the ground where the land stands between whole blocks (world/gen.js), on natural ground only
+      const q = PART_GROUND[top] && h === Math.floor(hf) && h + 3 < H ? quarters(hf, h) : 0;
+      if (q) { data[idx(lx, h + 1, lz)] = top; part[lz * CS + lx] = ((h + 1) << 2) | q; }
+      const gy = h + 1 + (q ? 1 : 0);
+      if (top === B.GRASS && o.wild(x, z) && gy < H) {
         const r = hash2(x, z, 77 + (o.seed || 0));
         const plant = r < 0.13 ? B.TALLGRASS : r < 0.15 ? B.FLOWER_YELLOW : r < 0.165 ? B.FLOWER_RED : r > 0.998 ? B.BUSH : r > 0.9965 ? B.ROCKS : 0;
-        if (plant) data[idx(lx, h + 1, lz)] = plant;
+        if (plant) data[idx(lx, gy, lz)] = plant;
       }
     }
-    const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
+    const chunk = { cx, cz, data, biome, heights, part, top: new Int16Array(CS * CS), version: 0 };
     const p = new Painter(chunk);
     if (o.treeSpot) this.trees(p, x0, z0);
     const list = this.byChunk.get(cx + cz * 64);

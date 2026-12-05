@@ -3,7 +3,7 @@
 import { BLOCKS, B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { hash3 } from '../core/math.js';
-import { isCross } from './gen.js';
+import { isCross, PART_GROUND, PART_UNDER } from './gen.js';
 import { PROP, PROP_SHADOW, PROP_TINT, PROP_FACES, propShape, propMesh, propSegMesh } from './props.js';
 
 const { CS, H } = WORLD;
@@ -44,6 +44,8 @@ for (const [k, v] of Object.entries({
   STONEBRICK: 'ASHLAR', BLOODSTONE: 'ASHLAR', DARK_PLANKS: 'PLANK', SIGN: 'PLANK', WOOL_WHITE: 'CLOTH', KITCHEN: 'BRICK', BIRCH_LOG: 'LOG', MOSS: 'COBBLE', ICE: 'GRAIN', ALTAR: 'MARBLE', LANTERN: 'LANTERN',
   TALLGRASS: 'BLADES', REEDS: 'BLADES', FLOWER_RED: 'FLOWER', FLOWER_YELLOW: 'FLOWER', HERB: 'FLOWER', MUSHROOM: 'FLOWER', WHEAT: 'WHEAT',
 })) if (B[k] != null) PATS[B[k]] = PAT[v];
+// the sides of a low top of grass: the grass pattern moved down, so its fringe runs along the low top (TERRAIN_FS)
+const GRASS_Q = 28; // + quarters (1 to 3)
 let curPat = 0, curTop = 0; // (crossed plants also mark their top corners, so the shader knows how high up a blade it is)
 
 const FACES = [
@@ -88,6 +90,8 @@ const blk = new Uint8Array(RX * RZ * H);
 const sky = new Uint8Array(RX * RZ * H);
 const bl = new Uint8Array(RX * RZ * H);
 const topR = new Int16Array(RX * RZ);
+const partY = new Int16Array(RX * RZ), partQ = new Uint8Array(RX * RZ); // a column's low top of ground (gen.js), -1 for none
+const fillR = (x, y, z) => { const c = z * RX + x; return partY[c] === y ? partQ[c] / 4 : 1; };
 const queue = new Int32Array(RX * RZ * H);
 
 function floodFill(L, qlen, decay) {
@@ -122,7 +126,16 @@ export function meshChunk(world, cx, cz, opts = {}) {
       const rzz = gz < 0 ? lz - (CS - M) : gz === 0 ? lz + M : lz + M + CS;
       topR[rzz * RX + rxx] = ch ? ch.top[lz * CS + lx] : 0;
       for (let y = 0; y < H; y++) blk[ridx(rxx, y, rzz)] = ch ? ch.data[(y * CS + lz) * CS + lx] : 0;
+      const pt = ch && ch.part ? ch.part[lz * CS + lx] : 0;
+      partY[rzz * RX + rxx] = pt ? pt >> 2 : -1; partQ[rzz * RX + rxx] = pt & 3;
     }
+  }
+  // a low top of ground stays low only while it is still ground and nothing solid stands on it
+  for (let c = 0; c < RX * RZ; c++) {
+    const y = partY[c];
+    if (y < 0) continue;
+    const x = c % RX, z = (c - x) / RX;
+    if (!PART_GROUND[blk[ridx(x, y, z)]] || (y + 1 < H && !PART_UNDER[blk[ridx(x, y + 1, z)]])) partY[c] = -1;
   }
   // 2. sky light: open sky = 15, flood under overhangs
   sky.fill(0); bl.fill(0);
@@ -163,7 +176,8 @@ export function meshChunk(world, cx, cz, opts = {}) {
     let tr = 1, tg = 1, tb = 1;
     if (TINTED.has(b) || PROP_TINT[b]) { const t = TINT[biome[lz * CS + lx]] || TINT[0]; tr = t[0]; tg = t[1]; tb = t[2]; }
     const vr = 1 + (hash3(wx, y, wz, 11) - 0.5) * 2 * C.var;
-    if (PROP[b]) { prop(opaque, b, i, rx, y, rz, lx, lz, hash3(wx, y, wz, 5), vr * tr, vr * tg, vr * tb, far); continue; }
+    const dip = y > 0 ? 1 - fillR(rx, y - 1, rz) : 0; // standing on a low top of ground, it sits that much lower
+    if (PROP[b]) { prop(opaque, b, i, rx, y, rz, lx, lz, hash3(wx, y, wz, 5), vr * tr, vr * tg, vr * tb, far, -dip); continue; }
     if (CROSS[b]) {
       const s = sky[i] * 17, l = bl[i] * 17;
       const c = C.side;
@@ -172,11 +186,11 @@ export function meshChunk(world, cx, cz, opts = {}) {
       const o = (hash3(wx, y, wz, 3) - 0.5) * 0.3;
       for (const [ax, az, bx, bz] of [[0.15, 0.15, 0.85, 0.85], [0.85, 0.15, 0.15, 0.85]]) {
         curTop = 0;
-        const v0 = cross.vert(lx + ax + o, y, lz + az, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
-        cross.vert(lx + bx + o, y, lz + bz, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
+        const v0 = cross.vert(lx + ax + o, y - dip, lz + az, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
+        cross.vert(lx + bx + o, y - dip, lz + bz, 0, 1, 0, r * 0.75, g * 0.75, bb * 0.75, s, l);
         curTop = 1;
-        cross.vert(lx + bx + o, y + hgt, lz + bz, 0, 1, 0, r, g, bb, s, l);
-        cross.vert(lx + ax + o, y + hgt, lz + az, 0, 1, 0, r, g, bb, s, l);
+        cross.vert(lx + bx + o, y - dip + hgt, lz + bz, 0, 1, 0, r, g, bb, s, l);
+        cross.vert(lx + ax + o, y - dip + hgt, lz + az, 0, 1, 0, r, g, bb, s, l);
         curTop = 0;
         cross.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
       }
@@ -186,14 +200,27 @@ export function meshChunk(world, cx, cz, opts = {}) {
     const glassy = !OPAQUE[b] && !liquid; // glass, lantern, crystal
     const buf = liquid || b === B.GLASS ? trans : opaque;
     const waterTop = liquid && blk[i + RX * RZ] !== B.WATER;
+    // a low top of ground: its faces only reach up to fb; grass with one on it shows soil on its sides
+    const col = rz * RX + rx, fb = partY[col] === y ? partQ[col] / 4 : 1;
+    const sidePat = fb < 1 && b === B.GRASS ? GRASS_Q + partQ[col] : b === B.GRASS && partY[col] === y + 1 ? PAT.SOIL : curPat;
+    const topPat = curPat;
     for (let f = 0; f < 6; f++) {
       const F = FACES[f];
       const nx = rx + F.n[0], ny = y + F.n[1], nz = rz + F.n[2];
       if (ny < 0) continue;
       const nb = ny >= H ? 0 : blk[ridx(nx, ny, nz)];
+      // lo..hi: how much of a side the face covers (all of it, or the band above a lower neighbour's low top)
+      let lo = 0, band = false;
       if (liquid) { if (nb === B.WATER || OPAQUE[nb]) continue; if (f !== 2 && nb !== 0 && !CROSS[nb]) continue; }
-      else if (OPAQUE[nb] || (glassy && nb === b)) continue;
+      else if (OPAQUE[nb]) {
+        const fn = f === 2 || f === 3 ? 1 : fillR(nx, ny, nz);
+        if (fn >= fb) continue;
+        lo = fn; band = true;
+      } else if (glassy && nb === b) continue;
       if (!liquid && b === B.GLASS && nb === B.WATER) continue;
+      curPat = f === 2 || f === 3 ? topPat : sidePat;
+      // a band over a neighbour's low top is lit from the open cell above that top
+      const sy = band ? ny + 1 : ny;
       const base = f === 2 ? C.top : f === 3 ? C.bottom : C.side;
       let cr = base[0] * vr, cg = base[1] * vr, cb = base[2] * vr;
       if (C.spots) { const s = hash3(wx, y, wz, 40 + f) < 0.5 ? 0.45 : 0.2; cr += (C.spots[0] - cr) * s; cg += (C.spots[1] - cg) * s; cb += (C.spots[2] - cb) * s; }
@@ -202,7 +229,7 @@ export function meshChunk(world, cx, cz, opts = {}) {
       const ux = F.u[0], uy = F.u[1], uz = F.u[2], vx = F.v[0], vy = F.v[1], vz = F.v[2];
       const pos = F.n[0] + F.n[1] + F.n[2] > 0;
       const bxp = lx + (pos ? F.n[0] : 0), byp = y + (pos ? F.n[1] : 0), bzp = lz + (pos ? F.n[2] : 0);
-      const fi = ny >= H ? -1 : ridx(nx, ny, nz);
+      const fi = sy >= H ? -1 : ridx(nx, sy, nz);
       const vi = [];
       const aos = [];
       for (let k = 0; k < 4; k++) {
@@ -210,9 +237,9 @@ export function meshChunk(world, cx, cz, opts = {}) {
         const su = cu ? 1 : -1, sv = cv ? 1 : -1;
         let s1 = 0, s2 = 0, s3 = 0, a1 = 0, a2 = 0, a3 = 0, ls = 0, lb = 0, cnt = 0;
         if (fi >= 0) {
-          const i1 = ridx(nx + ux * su, ny + uy * su, nz + uz * su);
-          const i2 = ridx(nx + vx * sv, ny + vy * sv, nz + vz * sv);
-          const i3 = ridx(nx + ux * su + vx * sv, ny + uy * su + vy * sv, nz + uz * su + vz * sv);
+          const i1 = ridx(nx + ux * su, sy + uy * su, nz + uz * su);
+          const i2 = ridx(nx + vx * sv, sy + vy * sv, nz + vz * sv);
+          const i3 = ridx(nx + ux * su + vx * sv, sy + uy * su + vy * sv, nz + uz * su + vz * sv);
           const ok = (j) => j >= 0 && j < blk.length;
           s1 = ok(i1) && OPAQUE[blk[i1]] ? 1 : 0; s2 = ok(i2) && OPAQUE[blk[i2]] ? 1 : 0; s3 = ok(i3) && OPAQUE[blk[i3]] ? 1 : 0;
           // bulky props (barrels, beds, shelves) shade the floor and walls round them, though light passes them
@@ -228,28 +255,31 @@ export function meshChunk(world, cx, cz, opts = {}) {
         let r = cr * a, g = cg * a, bb2 = cb * a;
         let py = byp + uy * cu + vy * cv;
         if (waterTop && py > y + 0.5) py = y + 0.88;
+        else if (f === 2) py = y + fb;
+        else if (f !== 3 && (lo > 0 || fb < 1)) py = y + lo + (py - y) * (fb - lo);
         vi.push(buf.vert(bxp + ux * cu + vx * cv, py, bzp + uz * cu + vz * cv, F.n[0], F.n[1], F.n[2], r, g, bb2, Math.round((ls / cnt) * 17), Math.round((lb / cnt) * 17)));
       }
       if (aos[0] + aos[2] < aos[1] + aos[3]) buf.idx.push(vi[1], vi[2], vi[3], vi[1], vi[3], vi[0]);
       else buf.idx.push(vi[0], vi[1], vi[2], vi[0], vi[2], vi[3]);
     }
+    curPat = topPat;
   }
   return { opaque: opaque.out(), trans: trans.out(), cross: cross.out() };
 }
 
 // A prop's small-voxel faces, copied into the chunk at its cell: lit by the cell's sky light (or the open air above
 // it) and block light, burning parts at full block light, faces against a solid neighbour left out.
-function prop(buf, b, i, rx, y, rz, lx, lz, hash, kr, kg, kb, far) {
+function prop(buf, b, i, rx, y, rz, lx, lz, hash, kr, kg, kb, far, yo = 0) {
   const at = (dx, dy, dz) => { const yy = y + dy; return yy < 0 ? B.STONE : yy >= H ? 0 : blk[ridx(rx + dx, yy, rz + dz)]; };
   const { key, ctx } = propShape(b, at, hash, (id) => OPAQUE[id] === 1);
   const sk = Math.round(Math.max(sky[i], y + 1 < H ? sky[i + RX * RZ] : 15) * 17), bk = bl[i] * 17;
   curPat = 0; curTop = 0;
-  propFaces(buf, propMesh(b, key, ctx, far), at, lx, y, lz, 0, kr, kg, kb, sk, bk);
+  propFaces(buf, propMesh(b, key, ctx, far), at, lx, y, lz, 0, kr, kg, kb, sk, bk, yo);
   // a lantern's chain up through the empty blocks to its ceiling, or its post down to the ground (world/props.js)
-  for (let j = 1; j <= (ctx.chain || 0); j++) propFaces(buf, propSegMesh('chain', far), at, lx, y, lz, j, kr, kg, kb, sk, bk);
-  for (let j = 1; j <= (ctx.post || 0); j++) propFaces(buf, propSegMesh(j === ctx.post ? 'foot' : 'post', far), at, lx, y, lz, -j, kr, kg, kb, sk, bk);
+  for (let j = 1; j <= (ctx.chain || 0); j++) propFaces(buf, propSegMesh('chain', far), at, lx, y, lz, j, kr, kg, kb, sk, bk, 0);
+  for (let j = 1; j <= (ctx.post || 0); j++) propFaces(buf, propSegMesh(j === ctx.post ? 'foot' : 'post', far), at, lx, y, lz, -j, kr, kg, kb, sk, bk, 0);
 }
-function propFaces(buf, pm, at, lx, y, lz, dy, kr, kg, kb, sk, bk) {
+function propFaces(buf, pm, at, lx, y, lz, dy, kr, kg, kb, sk, bk, yo = 0) {
   const q = pm.q;
   for (let k = 0, o = 0; k < pm.f.length; k++, o += 29) {
     const F = PROP_FACES[pm.f[k]];
@@ -257,7 +287,7 @@ function propFaces(buf, pm, at, lx, y, lz, dy, kr, kg, kb, sk, bk) {
     const v0 = buf.n;
     for (let c = 0; c < 4; c++) {
       const p = o + c * 7, lit = q[p + 6];
-      buf.vert(lx + q[p], y + dy + q[p + 1], lz + q[p + 2], F.n[0], F.n[1], F.n[2], q[p + 3] * (lit ? 1 : kr), q[p + 4] * (lit ? 1 : kg), q[p + 5] * (lit ? 1 : kb), sk, lit ? 255 : bk);
+      buf.vert(lx + q[p], y + dy + yo + q[p + 1], lz + q[p + 2], F.n[0], F.n[1], F.n[2], q[p + 3] * (lit ? 1 : kr), q[p + 4] * (lit ? 1 : kg), q[p + 5] * (lit ? 1 : kb), sk, lit ? 255 : bk);
     }
     if (q[o + 28]) buf.idx.push(v0 + 1, v0 + 2, v0 + 3, v0 + 1, v0 + 3, v0);
     else buf.idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);

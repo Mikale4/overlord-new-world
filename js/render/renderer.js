@@ -42,7 +42,9 @@ vec3 paint(vec3 c, vec3 n, vec3 w, inout float alpha){
   return c;
   #else
   bool up = n.y > 0.5, side = abs(n.y) < 0.5;
-  vec2 uv = side ? vec2(abs(n.x) > 0.5 ? lp.z : lp.x, lp.y) : lp.xz;
+  // the side of a low top of grass (a quarter to three quarters high): the grass drawn as if moved down to it
+  float sh = 0.0; if (m >= 29 && m <= 31) { sh = 1.0 - float(m - 28) * 0.25; m = 1; }
+  vec2 uv = side ? vec2(abs(n.x) > 0.5 ? lp.z : lp.x, min(lp.y + sh, 0.999)) : lp.xz;
   vec2 t = min(floor(uv * 16.0), 15.0);
   float fs = n.x + n.y * 2.0 + n.z * 4.0;
   float r = hh(vec3(t, fs) + bp * 16.0);

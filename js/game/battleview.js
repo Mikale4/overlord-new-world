@@ -46,7 +46,7 @@ export class BattleView {
   }
   get r() { return this.g.r; }
   get touch() { return this.g.input.touch; }
-  wpos(x, z) { const G = this.b.grid; return new THREE.Vector3(G.ox + x + 0.5, G.height[z * G.w + x], G.oz + z + 0.5); }
+  wpos(x, z) { const G = this.b.grid, i = z * G.w + x; return new THREE.Vector3(G.ox + x + 0.5, G.floor ? G.floor[i] : G.height[i], G.oz + z + 0.5); }
   unit(uid) { return this.b.units.find((v) => v.uid === uid); }
   chest(m) { return m.position.clone().setY(m.position.y + (m.userData.height || 1.8) * 0.58); }
   // play a sound, panned to where the model or point is on screen
@@ -88,7 +88,7 @@ export class BattleView {
     const m4 = new THREE.Matrix4();
     for (let z = 0; z < G.h; z++) for (let x = 0; x < G.w; x++) {
       const i = z * G.w + x;
-      m4.makeTranslation(G.ox + x + 0.5, G.height[i] + 0.035, G.oz + z + 0.5);
+      m4.makeTranslation(G.ox + x + 0.5, (G.floor ? G.floor[i] : G.height[i]) + 0.035, G.oz + z + 0.5);
       this.tileM.push(m4.clone());
       this.tiles.setMatrixAt(i, ZERO);
       this.tiles.setColorAt(i, COL.move);
@@ -100,7 +100,7 @@ export class BattleView {
     for (let z = 0; z < G.h; z++) for (let x = 0; x < G.w; x++) {
       const i = z * G.w + x;
       if (G.blocked[i]) continue;
-      const y = G.height[i] + 0.03, x0 = G.ox + x + 0.04, x1 = G.ox + x + 0.96, z0 = G.oz + z + 0.04, z1 = G.oz + z + 0.96;
+      const y = (G.floor ? G.floor[i] : G.height[i]) + 0.03, x0 = G.ox + x + 0.04, x1 = G.ox + x + 0.96, z0 = G.oz + z + 0.04, z1 = G.oz + z + 0.96;
       lp.push(x0, y, z0, x1, y, z0, x1, y, z0, x1, y, z1, x1, y, z1, x0, y, z1, x0, y, z1, x0, y, z0);
     }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));

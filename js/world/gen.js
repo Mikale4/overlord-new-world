@@ -1,11 +1,30 @@
 // Chunk generator: terrain columns, vegetation, ores, then structures stamped on top.
-import { B } from '../data/blocks.js';
+import { B, BLOCKS } from '../data/blocks.js';
 import { WORLD, SEED, heightAt, biomeAt, BIOME, roadInfo, forestMask, settlementAt } from './geo.js';
 import { buildPlan, Painter } from './structures.js';
 import { hash2, hash3 } from '../core/math.js';
 
 const { CS, H, SEA } = WORLD;
 export const idx = (lx, y, lz) => (y * CS + lz) * CS + lx;
+
+// Quarter-metre ground. The land's true height runs smoothly between whole blocks; where it stands a quarter, a half
+// or three quarters above the last whole block, a block of the surface's own stuff (grass, sand, snow, a road's
+// gravel) sits on top only that high. chunk.part holds it per column: (y << 2) | quarters, 0 for none. It stays
+// that low only while nothing solid stands on it: a tree, a wall or a floor laid over it makes it a whole block
+// again (anything not solid, like grass or a bush, sits down on it instead).
+export const PART_GROUND = new Uint8Array(256), PART_UNDER = new Uint8Array(256);
+for (const k of ['GRASS', 'DIRT', 'SAND', 'SNOW', 'STONE', 'GRAVEL', 'PATH', 'ASH', 'MUD']) PART_GROUND[B[k]] = 1;
+for (const b of BLOCKS) if (b && !b.solid && !b.liquid) PART_UNDER[b.id] = 1;
+PART_UNDER[0] = 1;
+export const quarters = (hf, h) => Math.min(3, Math.floor((hf - h) * 4 + 1e-6));
+// How high the block at (lx, y, lz) of a chunk stands (1, or 0.25 to 0.75 for a low top of ground).
+export function fillOf(chunk, lx, y, lz) {
+  const pt = chunk.part ? chunk.part[lz * CS + lx] : 0;
+  if (!pt || pt >> 2 !== y) return 1;
+  const d = chunk.data;
+  if (!PART_GROUND[d[idx(lx, y, lz)]] || (y + 1 < H && !PART_UNDER[d[idx(lx, y + 1, lz)]])) return 1;
+  return (pt & 3) / 4;
+}
 
 export class Generator {
   constructor(flags = {}) {
@@ -43,10 +62,11 @@ export class Generator {
     const data = new Uint8Array(CS * CS * H);
     const biome = new Uint8Array(CS * CS);
     const heights = new Int16Array(CS * CS);
+    const part = new Uint16Array(CS * CS);
     const x0 = cx * CS, z0 = cz * CS;
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const x = x0 + lx, z = z0 + lz;
-      const h = Math.floor(heightAt(x, z));
+      const hf = heightAt(x, z), h = Math.floor(hf);
       const bi = biomeAt(x, z, h);
       biome[lz * CS + lx] = bi;
       heights[lz * CS + lx] = h;
@@ -69,8 +89,12 @@ export class Generator {
         data[idx(lx, y, lz)] = b;
       }
       for (let y = h + 1; y <= SEA; y++) data[idx(lx, y, lz)] = B.WATER;
+      // the low top of ground, where the land stands between whole blocks (and what grows there grows on it)
+      const q = h >= SEA && h + 3 < H ? quarters(hf, h) : 0;
+      if (q) { data[idx(lx, h + 1, lz)] = top; part[lz * CS + lx] = ((h + 1) << 2) | q; }
+      const gy = h + 1 + (q ? 1 : 0);
       // ground plants
-      if (h >= SEA && h + 1 < H && !settlementAt(x, z, 2) && road.d > road.w + 1) {
+      if (h >= SEA && gy < H && !settlementAt(x, z, 2) && road.d > road.w + 1) {
         const r = hash2(x, z, 77);
         let plant = 0;
         // (and now and then a small-voxel prop: a bush, a stump, a few rocks; bones and stones on the Katze Plains)
@@ -82,10 +106,10 @@ export class Generator {
         else if (top === B.ASH && r < 0.006) plant = B.BONE;
         else if (top === B.ASH && r > 0.995) plant = B.ROCKS;
         else if (top === B.STONE && (bi === BIOME.MOUNTAIN || bi === BIOME.HILLS) && r > 0.993) plant = B.ROCKS;
-        if (plant) data[idx(lx, h + 1, lz)] = plant;
+        if (plant) data[idx(lx, gy, lz)] = plant;
       }
     }
-    const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
+    const chunk = { cx, cz, data, biome, heights, part, top: new Int16Array(CS * CS), version: 0 };
     const p = new Painter(chunk);
     this.trees(p, x0, z0);
     const list = this.byChunk.get(cx + cz * 64);

@@ -1589,17 +1589,18 @@ Object.assign(Battle.prototype, BattleAI);
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {
   const ox = Math.round(cx - w / 2), oz = Math.round(cz - h / 2);
   const height = new Int16Array(w * h), blocked = new Uint8Array(w * h), water = new Uint8Array(w * h), blockH = new Float32Array(w * h);
+  const floor = new Float32Array(w * h); // where feet really stand in each cell (lower over a low top of ground)
   for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
     const i = z * w + x, wx = ox + x, wz = oz + z;
     let y = world.surfaceY(wx, wz, ny, 5, 8);
-    if (y == null) { blocked[i] = 1; height[i] = ny; blockH[i] = ny + 3; continue; }
-    height[i] = y;
+    if (y == null) { blocked[i] = 1; height[i] = ny; floor[i] = ny; blockH[i] = ny + 3; continue; }
+    height[i] = y; floor[i] = world.floorY ? world.floorY(wx, y, wz) : y;
     if (world.isWater(wx, y - 1, wz)) { water[i] = 1; if (world.isWater(wx, y - 2, wz)) { blocked[i] = 1; blockH[i] = y - 1; } }
     if (world.isWater(wx, y, wz)) { water[i] = 1; }
     // a 'roof' directly above (cave ceiling) is fine; trees and walls next to the cell are what matter
     if (Math.abs(y - ny) > 6) { blocked[i] = 1; blockH[i] = Math.max(y, ny) + 1; }
   }
-  return { w, h, ox, oz, height, blocked, water, blockH };
+  return { w, h, ox, oz, height, blocked, water, blockH, floor };
 }
 
 // Keep only the cells connected to (sx, sz) by walkable steps; the rest are blocked. Walls stay walls for

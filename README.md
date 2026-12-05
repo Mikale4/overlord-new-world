@@ -2079,7 +2079,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Wise King of the Forest, silver-white with a serpent's scaled tail. They trot with knees and hocks that fold, open
   their jaws to bite, and fall onto their side when they die. "Detailed models" in Settings switches people and
   animals back to the old blocky models.
-- The world's blocks are still 1 m, but each face is painted at 1/16 m: bricks, dressed stone, cobbles, boards with
+- **The ground follows the land a quarter metre at a time.** Under the blocks the land's height runs smoothly; where
+  it stands a quarter, a half or three quarters above the last whole block, a low block of the ground's own stuff
+  (grass, sand, snow, stone, a road's gravel) sits on top only that high. Slopes and roadsides rise in quarter steps
+  instead of 1 m ledges, in the borderlands, on the long road and round the walkable cities. Grass grows and bushes
+  stand on the low tops; you, everyone walking, wagons and the squares of a battle stand on them too, and walking
+  up or down a quarter step is a step, not a hop. A low top under anything solid (a tree, a wall, a floor laid
+  over it) is a whole block again, so what is built stands level.
+- Walls, roofs and floors are 1 m blocks, but each face is painted at 1/16 m: bricks, dressed stone, cobbles, boards with
   joints and nails, roof tiles, thatch, bark and growth rings, leaves, book spines, barrel staves, window frames,
   lantern frames, furrows. Grass, reeds, flowers and wheat are cut into blades, stems and ears. The paint fades out
   in the distance, where it would only shimmer.
@@ -2144,8 +2151,10 @@ These are honestly missing or only partial. None of them has a button pretending
     - Victim's death, which binds everything round it;
     - the Treasury's pieces as things to pick up there (they come to you as gifts, see *The story's equipment*).
   - **The canon timeline** (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
-- **Terrain is still 1 m blocks.** Ground, walls and roofs are 1 m cubes with fine paint on their faces; only the
-  props, plants, people and creatures are built from small voxels.
+- **Only the ground is finer than 1 m.** The ground's tops come in quarter metres, but walls, roofs and floors are
+  still 1 m cubes with fine paint on their faces (a roof is a stair of blocks, not a slope), and so is the ground
+  beneath the top block, cliffs and banks included. Arwintar, Re-Estize, your land and the Tomb keep whole-block
+  ground. Paths and battles still count heights in whole blocks; only where feet stand is lower.
 - **Your land is yours alone, and its people keep to their cottages.** There is no multiplayer yet: the land lives
   in your save. Its families do not marry, have children or grow old, nobody new comes but with a new cottage, and
   a raid you meet is one band on the road in, not a siege of the settlement.

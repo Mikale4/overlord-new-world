@@ -122,7 +122,7 @@ Built before Stage 2 (`js/world/tomb.js`):
 
 The Fourth, Fifth and Tenth Floors can now also be reached as a guest, through the directory above.
 
-## Stage 3: routines and duties (partial: the Ninth and Sixth Floors)
+## Stage 3: routines and duties (done, at this game's scale)
 
 Done, for the Ninth Floor (`js/data/ninth_folk.js`, `js/game/ninth.js`):
 - **Fourteen people, each with their own day.** Their schedules, hour by hour, say where they are and what they
@@ -155,13 +155,25 @@ Done, for the Sixth Floor (`js/data/sixth_folk.js`, `js/game/sixth.js`), on the 
 - **Away on story business:** Mare is outside raising the hill over the Tomb's walls until day 7.
 - **Levels of detail:** as on the Ninth Floor.
 
+Done, for the other floors (`js/data/deep_folk.js`, `js/data/errands.js`, `js/data/named_days.js`):
+- **The floors' own residents keep days** on the same engine (Stage 2 added them).
+- **Duties across floors:**
+  - Lord Vorlund walks the First and Third Floors;
+  - Old Wick goes up to the Glacier to hear the frost from Halvard (13 to 14);
+  - Magister Orvhal takes a Gate to the Great Library to return books to Mehren (20 to 21).
+
+  Each comes and goes by an arch or a Gate.
+- **Errands for a guest:** nine of them, carried between floors for favour.
+- **The story's people who stand somewhere in the game have days, in words only:**
+  - Cocytus, Neuronist, Gargantua, Albedo, Shalltear, Demiurge, Victim and Pandora's Actor;
+  - the floor residents say where they are, and so do their pages;
+  - Cocytus stands on the Glacier's snow only in his hours.
+
+  None of them is put anywhere new.
+
 Not done:
-- **Routines on the other built floors.** Cocytus, Neuronist, Gargantua and the Throne Room's people still stand
-  in place.
-- **Duties across floors:** only Lord Vorlund's walks so far. Errands for a guest between floors are not built.
-- **The Tomb's named people outside the Ninth and Sixth Floors.** They have no routines yet. Lupusregina in Carne
-  Village, and Narberal and Momon in E-Rantel, keep routines like any townsperson. The keepers of the other floors
-  that Stage 2 added (this game's own figures) already keep days of their own on the same engine.
+- **The story's people as walking figures on the other floors.** That would mean new appearances of the story's
+  characters, which this game does not add (see the standing rules).
 
 ## Stage 4: the timeline (partial)
 

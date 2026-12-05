@@ -20,6 +20,8 @@ const CH = await import('../js/rpg/character.js');
 const { SPOTS, BANNER_COUNT } = await import('../js/world/tomb.js');
 const { B } = await import('../js/data/blocks.js');
 const { Entities } = await import('../js/game/entities.js');
+const { cocytusOnSnow } = await import('../js/data/named_days.js');
+const { hourOf } = await import('../js/sim/time.js');
 
 const HOUR = 3600, DAY = 86400;
 const world = new World({});
@@ -135,7 +137,8 @@ test('beaten by the watch: taken inside alive, and brought before Ainz Ooal Gown
   // inside the Tomb, on its own map: a cell of the Ice Prison, Lupusregina outside the bars
   assert.ok(g.city?.tomb && g.tomb?.why === 'captive', 'carried inside, onto the Tomb\'s own map');
   assert.match(g.placeName(), /Ice Prison/);
-  assert.ok(g.tomb.find('lupus') && g.tomb.find('cocytus5'), 'Lupusregina at the bars, Cocytus out on the snow');
+  assert.ok(g.tomb.find('lupus'), 'Lupusregina at the bars');
+  assert.equal(!!g.tomb.find('cocytus5'), cocytusOnSnow(hourOf(S.t)), 'Cocytus out on the snow, if his day has him there (data/named_days.js)');
   assert.ok(!walkable(g.world, SPOTS.cell, SPOTS.outside), 'locked in');
   pick(g, /Continue/);
   assert.equal(g.mode, 'explore', 'on your feet in the cell');

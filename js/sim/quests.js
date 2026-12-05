@@ -96,6 +96,7 @@ export function questProgressText(q, ctx) {
   if (q.kind === 'watch') return q.progress >= T.n ? `Watched — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} hours watched`;
   if (q.kind === 'scout') return q.progress >= T.n ? `Seen enough — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} night hours watching the tomb`;
   if (q.kind === 'abroad') return `Carry ${ITEMS[T.item]?.name || 'it'} abroad`;
+  if (q.kind === 'errand') return `Take it to ${T.name}, on ${T.floorName} of the Tomb`; // game/floor.js: handed over in person
   return '';
 }
 export function questReady(q, ctx) {

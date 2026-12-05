@@ -1070,7 +1070,7 @@ export class UI {
     const g = this.g, S = g.S, ctx = g.questCtx();
     const where = new Map(questTargets(g).map((t) => [t.q, t]));
     body.innerHTML = `<h3>Adventurer rank: ${esc(Q.rankName(S.rank))}${S.rank !== 'none' ? ` · ${S.rankPts} merit points` : ''}</h3>
-      ${S.quests.length ? S.quests.map((q) => `<div class="qcard ${Q.questReady(q, ctx) ? 'ready' : ''}"><b>${esc(q.title)}</b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
+      ${S.quests.length ? S.quests.map((q) => `<div class="qcard ${Q.questReady(q, ctx) ? 'ready' : ''}"><b>${esc(q.title)}</b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(q.giverName || S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
         <p>${esc(q.desc)}</p><p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
         ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
         <button class="btn danger" data-ab="${q.id}">Abandon</button></div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}

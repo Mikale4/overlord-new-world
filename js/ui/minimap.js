@@ -119,6 +119,7 @@ export function questTargets(g) {
     else if (q.kind === 'clear') { p = PLACES[T.loc] || null; what = `Clear ${PLACES[T.loc]?.name || 'the place'}`; }
     else if (q.kind === 'deliver') { p = at(S.npcs[T.npc]); what = `Deliver to ${nm(T.npc)}`; }
     else if (q.kind === 'collect') { p = at(S.npcs[T.npc]); what = `Collect from ${nm(T.npc)}`; }
+    else if (q.kind === 'errand') what = `Take it to ${T.name}, on ${T.floorName} of the Great Tomb of Nazarick`;
     else if (q.kind === 'watch') { p = PLACES[T.place] || null; what = `Spend ${T.n} hours in ${PLACES[T.place]?.name || 'the place'}`; }
     else if (q.kind === 'scout') { p = PLACES.nazarick; what = 'Watch the tomb at night, from a distance'; }
     else if (q.kind === 'abroad') { // a land beyond the map: point at the road off the map that leads there (rpg/travel.js EDGES)

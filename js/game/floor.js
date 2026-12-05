@@ -17,7 +17,10 @@ import * as NZ from '../rpg/nazarick.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { fmtCoins } from '../core/math.js';
-import { HOUR, fmtClock, dayOf } from '../sim/time.js';
+import { HOUR, DAY, fmtClock, dayOf, hourOf } from '../sim/time.js';
+import { ERRANDS, ERRAND_DAYS } from '../data/errands.js';
+import { namedAt } from '../data/named_days.js';
+import { FOLK } from '../data/nazarick_folk.js';
 import { Household } from './household.js';
 
 const BASE = TOMB.base;
@@ -91,6 +94,22 @@ export function mayVisit(S, id) {
 }
 export const needs = (id) => (FLOOR_DEFS[id].ring ? 'one who wears the Ring of Ainz Ooal Gown' : `a ${NZ.RANKS[FLOOR_DEFS[id].rank].name} or higher, or one who wears the Ring of Ainz Ooal Gown`);
 
+// Who on each floor will tell a guest where its Guardian (or its keeper) is, and what they are asked.
+const ASK_AFTER = {
+  frostdome: ['Where is the master of this floor?', 'cocytus'], frostnorth: ['Where is the master of this floor?', 'cocytus'], frostsouth: ['Where is the master of this floor?', 'cocytus'],
+  halvard: ['Who works inside the Frozen Prison?', 'neuronist'], wick: ['And the Guardian of this floor?', 'gargantua'], vorlund: ['Where is the Guardian of these floors?', 'shalltear'],
+  orvhal: ['Where is the master of this floor?', 'demiurge'], tegmen: ['Where is the Guardian of this floor?', 'victim'], hollis: ['Where is the Guardian of this floor?', 'victim'],
+  tallyman: ['Who keeps the Treasury beyond the door?', 'pandora'], mehren: ['Where is the Overseer?', 'albedo'],
+};
+// What an errand is called, and the quest it goes in your log as (sim/quests.js kind 'errand').
+const errandName = (p) => { const n = p.name.split(',')[0]; return n.startsWith('The ') ? 't' + n.slice(1) : n; };
+function errandQuest(S, x, from, to) {
+  const tn = errandName(to), floorName = FLOOR_DEFS[x.toFloor].name, fn = errandName(from);
+  return { id: `errand_${x.id}_${dayOf(S.t)}`, kind: 'errand', errand: x.id, title: `An errand for ${fn.replace(/^the /, 'The ')}`, giver: 'tomb', giverName: fn,
+    desc: `${fn.replace(/^the /, 'The ')} asked you to ${x.word ? 'take' : 'carry'} ${x.what} to ${tn}, on ${floorName} of the Tomb.`,
+    target: { who: x.to, floor: x.toFloor, name: tn, floorName }, deadline: S.t + ERRAND_DAYS * DAY, reward: { favor: x.favor, coin: x.coin || 0 }, progress: 0, state: 'offered' };
+}
+
 export class TombFloor extends Household {
   constructor(v, d) { super(v, d.H, { prefix: `n${d.id}_`, tag: 'floorFolk' }); this.D = d; }
 
@@ -136,6 +155,42 @@ export class TombFloor extends Household {
       return `Mehren finds you something you can read without anything coming out of it, and sits across the table, and every so often leans over to explain a line. The hour goes quickly.\n\n(${got.join('; ')}.)`;
     });
     if (id === 'tallyman') opts.push({ label: 'Ask it to count your pack', fn: back(this.appraise()) });
+    this.errands(id, e, busy, opts);
+    const m = ASK_AFTER[id];
+    if (m) opts.push({ label: m[0], fn: back(this.whereIs(id, m[1])) });
+  }
+  // Where the story's people are now (data/named_days.js), as the floor's own residents tell a guest. Only in words:
+  // nobody from the story is put on these floors.
+  whereIs(id, who) {
+    const w = namedAt(who, hourOf(this.S.t)), name = FOLK[who]?.name || who, p = this.H.F[id];
+    if (who === 'gargantua') return '"The Guardian of this floor?" Wick looks out at the dark water a long time. "It stands where it stands. Its business is breaking walls, and there are no walls to break. Not mine to talk about to guests. I keep the lamps."';
+    const tail = { cocytus: 'He is not at home to visitors.', demiurge: 'If you need him, you are already in more trouble than I can help you with.', victim: 'You will not meet it. Be glad of that, in the nicest way.', pandora: 'The door stays shut. Logged.' }[who] || '';
+    return `${p.name.split(',')[0].replace(/^The /, 'The ')} answers without having to think about it. "${name} is ${w[2]} just now, ${w[3]}.${tail ? ' ' + tail : ''}"\n\n(${name}'s days are this game's own account, built on what the story says they do in the Tomb.)`;
+  }
+
+  // Errands between the floors (data/errands.js): what someone here would have you carry to another floor, and what
+  // you have brought them from one.
+  errands(id, e, busy, opts) {
+    const g = this.g, S = this.S, N = NZ.naz(S), day = dayOf(S.t), p = this.H.F[id];
+    for (const q of S.quests.filter((x) => x.state === 'active' && x.kind === 'errand' && x.target.who === id && x.target.floor === this.D.id)) {
+      const x = ERRANDS.find((r) => r.id === q.errand);
+      opts.unshift({ label: x.word ? `Give ${errandName(p)} the word from ${q.giverName}` : `Give ${errandName(p)} ${x.what}`, fn: () => {
+        g.completeQuest(q);
+        this.menu(id, e, `${x.give}\n\n(The errand is done: +${x.favor} favour with the Tomb.)`);
+      } });
+    }
+    const carrying = S.quests.some((x) => x.state === 'active' && x.kind === 'errand'), asked = (N.errandAsked ||= {});
+    for (const x of ERRANDS.filter((r) => r.from === id && r.fromFloor === this.D.id && mayVisit(S, r.toFloor))) {
+      const to = FLOOR_DEFS[x.toFloor].H.F[x.to], why = carrying ? 'you are carrying something for someone already' : asked[x.id] === day ? 'not again today' : busy ? 'they are busy' : null;
+      opts.push({ label: `Is there anything I can carry for you?${why ? ` (${why})` : ''}`, off: !!why, fn: () => {
+        if (why) return this.menu(id, e, '"Not now."');
+        asked[x.id] = day;
+        this.chat(e, p.name, x.ask, [
+          { label: x.word ? 'I will tell them.' : 'I will take it.', fn: () => { g.acceptQuest(errandQuest(S, x, p, to)); this.menu(id, e, `"Good." (${x.word ? 'Carry the word' : `Carry ${x.what}`} to ${errandName(to)}, on ${FLOOR_DEFS[x.toFloor].name}, within ${ERRAND_DAYS} days.)`); } },
+          { label: 'Not today.', fn: () => this.menu(id, e, '"Another time, then."') },
+        ]);
+      } });
+    }
   }
   // An hour spent with one of them: time goes by, then what it did, then the floor as it now is.
   hour(fn, text) {

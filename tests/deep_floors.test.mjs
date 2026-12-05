@@ -487,3 +487,96 @@ test('without the Ring, Orvhal tells a guest how far they are from the next stan
   pick(g, /where you stand/);
   assert.match(g.shown.text, /You are a Trusted Agent, with 250 in favour\. Honoured Servant is at 400: you are 150 short\. The floors open to you: First Floor, Second Floor, Third Floor, Fourth Floor, Fifth Floor\./);
 });
+
+// ------------------------------------------------------------------ Stage 3: the floors' business with each other
+const { ERRANDS, ERRAND } = await import('../js/data/errands.js');
+const { NAMED_DAYS, namedNow, cocytusOnSnow } = await import('../js/data/named_days.js');
+
+test('Wick goes up to the Glacier after noon, and Orvhal takes the Gate to the library in the evening', () => {
+  const H = DEEP_HOUSEHOLDS, d = 90;
+  assert.equal(H.f4.planOf(H.f4.F.wick, d, 13.5), null, 'off the lake at half past one');
+  const w = H.f5.layout(at(d, 13.5));
+  assert.equal(w.wick.meeting, 'frostlake5'); assert.equal(w.halvard.meeting, 'frostlake5');
+  assert.equal(w.halvard.kind, 'sit'); assert.equal(w.wick.kind, 'stand', 'Halvard keeps his chair; Wick stands at the foot of the porch');
+  assert.match(deepWhereNow('wick', at(d, 13.5)), /Now: on the Fifth Floor/);
+  assert.match(deepWhereNow('wick', at(d, 15)), /Now: on the Fourth Floor/);
+  assert.equal(H.f7.planOf(H.f7.F.orvhal, d, 20.5), null);
+  assert.equal(H.f10.layout(at(d, 20.5)).orvhal.meeting, 'books10');
+  assert.match(deepWhereNow('orvhal', at(d, 20.5)), /Now: on the Tenth Floor/);
+  assert.match(H.f7.dayPlan(H.f7.F.orvhal, d).join('\n'), /20:00 to 21:00: at the Great Library on the Tenth Floor/);
+  // they come and go by the arch at the head of the lake, the arch on the snow, and the Gates
+  assert.equal(H.f4.F.wick.out[0][3], 'arch4'); assert.equal(H.f5.F.wick.within[0][2], 'arch5');
+  assert.equal(H.f7.F.orvhal.out[0][3], 'gate7'); assert.equal(H.f10.F.orvhal.within[0][2], 'gate10');
+  assert.equal(OWN_RESIDENTS.filter((p) => p.id === 'wick' || p.id === 'orvhal').length, 2, 'each counted once');
+});
+
+test('errands between the floors: asked for, carried, handed over in person, and let lapse', () => {
+  for (const x of ERRANDS) {
+    for (const [who, fl] of [[x.from, x.fromFloor], [x.to, x.toFloor]]) assert.ok(DEEP_HOUSEHOLDS[fl].F[who], `${x.id}: ${who} lives on ${fl}`);
+    assert.notEqual(x.fromFloor, x.toFloor, `${x.id} goes between floors`);
+    for (const who of [x.from, x.to]) assert.ok(!FOLK[DEEP_HOUSEHOLDS[x.fromFloor].F[who]?.folk], `${x.id}: nobody from the story asks or is asked`);
+  }
+  const g = guest(4), S = g.S, N = NZ.naz(S);
+  go(g, 'The Fourth Floor');
+  meet(g, 'f4', 'wick', 10);
+  pick(g, /anything I can carry/);
+  assert.match(g.shown.text, /Old Halvard on the Glacier reads the frost/);
+  pick(g, /I will take it/);
+  const q = S.quests.find((x) => x.kind === 'errand');
+  assert.ok(q && q.target.who === 'halvard' && q.target.floor === 'f5' && q.deadline > S.t, 'it goes in the quest log, due in three days');
+  assert.equal(q.giverName, 'Old Wick');
+  meet(g, 'f4', 'wick', 11);
+  assert.ok(offNow(g, /anything I can carry/), 'one errand at a time');
+  // up to the Glacier: Halvard on his porch takes it
+  const f0 = N.favor;
+  meet(g, 'f5', 'halvard', 15);
+  pick(g, /Give Old Halvard a stoppered jar of lake water/);
+  assert.match(g.shown.text, /Sound asleep/);
+  assert.equal(N.favor, f0 + ERRAND.lakewater.favor);
+  assert.ok(!S.quests.includes(q) && S.questsDone.includes(q.id));
+  assert.ok(S.journal.some((j) => /Quest complete: An errand for Old Wick\. Reward: \+3 favour with the Tomb/.test(j.text || j)));
+  // Halvard has one going the other way, but not twice in a day
+  meet(g, 'f5', 'halvard', 15);
+  pick(g, /anything I can carry/); pick(g, /Not today/);
+  meet(g, 'f5', 'halvard', 16);
+  assert.ok(offNow(g, /anything I can carry/), 'not again today');
+  // one let lapse: Lord Vorlund's count, never taken to the sexton
+  meet(g, 'f2', 'vorlund', 12);
+  pick(g, /anything I can carry/); pick(g, /I will take it/);
+  const f1 = N.favor;
+  S.t += 4 * DAY; g.checkDeadlines();
+  assert.ok(!S.quests.some((x) => x.kind === 'errand'));
+  assert.equal(N.favor, f1 - 2, 'a little favour lost');
+  // nobody asks a guest to go where they may not: Mother Husk's list goes to the Tenth Floor
+  const h = guest(3);
+  go(h, 'The Second Floor');
+  meet(h, 'f2', 'husk', 12);
+  assert.ok(!h.shown.opts.some((o) => /anything I can carry/.test(o.label)), 'not for a guest the Tenth Floor is shut to');
+});
+
+test('where the story\'s people are: in words only, by the hour; Cocytus stands on the snow only in his hours', () => {
+  for (const [id, d] of Object.entries(NAMED_DAYS)) {
+    assert.ok(FOLK[id], `${id} is one of the Tomb's people`);
+    for (let h = 0; h < 24; h += 0.5) assert.ok(d.some(([a, b]) => h >= a && h < b), `${id} somewhere at ${h}`);
+  }
+  assert.match(namedNow('cocytus', 6), /at his drill/); assert.match(namedNow('cocytus', 8.5), /Throne Room/);
+  assert.ok(cocytusOnSnow(12) && !cocytusOnSnow(8.5) && !cocytusOnSnow(2));
+  // nobody from the story is put on any of these floors
+  for (const H of Object.values(DEEP_HOUSEHOLDS)) for (const p of H.folk) assert.ok(!NAMED_DAYS[p.folk] && !NAMED_DAYS[p.id], `${p.id}`);
+  const g = guest(4, true);
+  go(g, 'The Fifth Floor');
+  meet(g, 'f5', 'frostdome', 8.5);
+  pick(g, /Where is the master of this floor/);
+  assert.match(g.shown.text, /Cocytus is up in the Throne Room just now, giving his report to the Overseer\. He is not at home to visitors\./);
+  meet(g, 'f4', 'wick', 10);
+  pick(g, /Guardian of this floor/);
+  assert.match(g.shown.text, /Not mine to talk about to guests/);
+  meet(g, 'treasury', 'tallyman', 10);
+  pick(g, /Who keeps the Treasury/);
+  assert.match(g.shown.text, /Pandora's Actor is in the Treasury, beyond the black door/);
+  // the Ice Prison: he is out on the snow only when his day has him there
+  const at8 = makeGame(); at8.S.t = at(5, 8.5); at8.enterTomb('captive');
+  assert.ok(!at8.tomb.find('cocytus5') && !/insect shape/.test(at8.shown.text), 'at the morning report: not on the snow');
+  const at12 = makeGame(); at12.S.t = at(5, 12); at12.enterTomb('captive');
+  assert.ok(at12.tomb.find('cocytus5'));
+});

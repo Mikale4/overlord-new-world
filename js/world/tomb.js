@@ -45,7 +45,7 @@ const GATE_LAKE = { x: 34, z: 29 }; // the arch at the north end of the snow: th
 export const DOME5 = { x: 24, z: 88, r: 5.5, h: 6 };
 export const CRYSTALS5 = [30, 90, 150, 210, 270, 330].map((a) => ({ x: Math.round(DOME5.x + 9 * Math.cos((a * Math.PI) / 180)), z: Math.round(DOME5.z + 9 * Math.sin((a * Math.PI) / 180)) }));
 export const HOUSE5 = { x0: 18, x1: 28, z0: 40, z1: 48 };
-const FIFTH_WAYS = [[46, 40, 46, 96], [30, 44, 46, 44], [19, 51, 46, 51], [29, 88, 46, 88], [18, 82, 46, 82], [18, 96, 46, 96]];
+const FIFTH_WAYS = [[46, 40, 46, 96], [30, 44, 46, 44], [19, 51, 46, 51], [29, 88, 46, 88], [18, 82, 46, 82], [18, 96, 46, 96], [34, 34, 46, 40]];
 const SPIKES = [];
 for (let i = 0; i < 70; i++) {
   const x = Math.floor(10 + hash2(i, 1, 811) * 50), z = Math.floor(30 + hash2(i, 2, 811) * 74);
@@ -224,7 +224,9 @@ export const FIFTH_PLACES = {
     spots: [sp(26, 97, FW, 'work'), sp(31, 93, FE, 'work', [[31, 96]]), sp(18, 93, FW, 'work', [[18, 96]]), sp(28, 96)] },
   house_e: { name: 'the Frozen Prison', at: { x: 30, z: 44 }, via: v5([46, 44], [31, 44]), spots: [sp(30, 44, FW, 'watch'), sp(30, 41, FW), sp(30, 47, FW)] },
   house_s: { name: 'the door of the Frozen Prison', at: { x: 23, z: 51 }, via: v5([46, 51], [24, 51]), spots: [sp(23, 50, FS, 'watch'), sp(19, 51, FS), sp(27, 51, FS)] },
-  porch: { name: 'the porch of the Frozen Prison', at: { x: 26, z: 51 }, via: v5([46, 51], [27, 51]), spots: [sp(26, 50, FS, 'sit')] },
+  porch: { name: 'the porch of the Frozen Prison', at: { x: 26, z: 51 }, via: v5([46, 51], [27, 51]), spots: [sp(26, 50, FS, 'sit'), sp(26, 53, FN)] },
+  // where someone from the Fourth Floor comes out of the arch at the north end of the snow, and goes back into it
+  arch5: { name: 'the arch to the Fourth Floor', at: { x: 34, z: 32 }, via: v5([46, 40], [34, 34]), spots: [sp(34, 32, FS)] },
   snow: { name: 'the snow', at: { x: 46, z: 72 }, via: [], spots: [sp(46, 70, FN), sp(44, 74, FW), sp(48, 68, FE)] },
 };
 

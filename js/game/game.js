@@ -2817,9 +2817,9 @@ export class Game {
     if (q.giver === 'guild') this.factionRep('guild', 2);
     if (q.race && RV.youWin(S, q, S.t)) { S.rankPts += 2; this.journal(`You beat ${RV.nameIn(S.teams[q.race.team])} to it (+2 guild points). They won't forget it.`); }
     CH.addKarma(S.player, 3);
-    this.journal(`Quest complete: ${q.title}. Reward: ${fmtCoins(R.coin || 0)}${R.pts ? `, ${R.pts} guild points` : ''}.`, true);
+    this.journal(`Quest complete: ${q.title}. Reward: ${[R.coin || !(R.pts || R.favor) ? fmtCoins(R.coin || 0) : null, R.pts ? `${R.pts} guild points` : null, R.favor ? `+${R.favor} favour with the Tomb` : null].filter(Boolean).join(', ')}.`, true);
   }
-  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
+  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
   checkDeadlines() { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active') this.failQuest(q, 'The deadline passed.'); }
   promote(force) {
     const S = this.S;

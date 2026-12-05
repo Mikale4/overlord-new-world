@@ -467,6 +467,7 @@ export const F7_PLACES = {
   cella: { name: 'the temple hall', at: { x: 46, z: 330 }, via: v([46, 322]), spots: [sp(42, 330, FE, 'work'), sp(50, 330, FW, 'work'), sp(46, 333), sp(35, 327, FW, 'work', [[46, 327]])] },
   sanctum: { name: 'the Guardian\'s study', at: { x: 41, z: 337 }, via: v([46, 322], [46, 337]),
     spots: [sp(38, 338, FW, 'sit'), sp(41, 340, FW), sp(52, 340, FE), sp(54, 338, FE, 'sit')] },
+  gate7: { name: 'the Gate on the landing', at: { x: 50, z: 282 }, via: [], spots: [sp(50, 282, FS)] }, // where Orvhal takes a Gate to the Tenth Floor
 };
 // The Fourth Floor's shore (world/tomb.js builds the lake): its head under the arch, the lanterns down both sides,
 // and its foot. The main way runs round the shore from the arch.
@@ -475,6 +476,7 @@ export const F4_PLACES = {
   lamps_w: { name: 'the lanterns on the west shore', at: { x: 105, z: 100 }, via: v([105, 74]), spots: [sp(105, 100, FE, 'work'), sp(105, 90, FE, 'work'), sp(105, 112, FE, 'work')] },
   lamps_e: { name: 'the lanterns on the east shore', at: { x: 123, z: 100 }, via: v([123, 74]), spots: [sp(123, 100, FW, 'work'), sp(123, 90, FW, 'work'), sp(123, 112, FW, 'work')] },
   foot4: { name: 'the foot of the lake', at: { x: 114, z: 120 }, via: v([105, 74], [105, 120]), spots: [sp(114, 120, FN, 'watch'), sp(110, 121, FN)] },
+  arch4: { name: 'the arch at the head of the lake', at: { x: 114, z: 72 }, via: [], spots: [sp(114, 72, FS)] }, // the way up to the Glacier
 };
 // The Eighth Floor: the roots of the great tree, three posts out on the wilderness, and the shrine among the cherry
 // trees. The main way runs east from the arch along the floor's north edge.
@@ -499,6 +501,7 @@ export const F10_PLACES = {
   libdoor: { name: 'the door of the Great Library', at: { x: 91, z: 102 }, via: v([96, 102]), spots: [sp(91, 101, FE, 'watch'), sp(91, 103, FE, 'watch')] },
   shelves_n: { name: 'the Great Library', at: { x: 81, z: 93 }, via: v([96, 102], [81, 102]), spots: [sp(79, 91, FW, 'work'), sp(82, 94, FE, 'work'), sp(80, 87)] },
   shelves_s: { name: 'the Great Library', at: { x: 81, z: 111 }, via: v([96, 102], [81, 102]), spots: [sp(79, 111, FW, 'work'), sp(82, 113, FE, 'work'), sp(80, 117)] },
+  gate10: { name: 'the Gate in the Hall of Statues', at: { x: 96, z: 108 }, via: [], spots: [sp(96, 108, FN)] }, // where a visitor from another floor comes out of a Gate
   tables: { name: 'the Great Library\'s reading tables', at: { x: 81, z: 102 }, via: v([96, 102]),
     spots: [...LIB_DESKS.map(([x, , cz]) => sp(x, cz, cz < 102 ? FN : FS, 'sit', [[x, 102]])), sp(81, 102)] },
 };

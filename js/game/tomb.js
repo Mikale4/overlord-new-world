@@ -32,7 +32,8 @@ import { SPOTS, TOMB } from '../world/tomb.js';
 import { PLACES } from '../world/geo.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
-import { HOUR } from '../sim/time.js';
+import { HOUR, hourOf } from '../sim/time.js';
+import { cocytusOnSnow } from '../data/named_days.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as CH from '../rpg/character.js';
 import { moveBody } from './physics.js';
@@ -106,7 +107,8 @@ export class TombVisit {
   fifthFloor(withNeuronist) {
     if (withNeuronist) this.put('neuronist', SPOTS.neuronist, { talk: 'Speak to Neuronist Painkill', id: 'neuronist', name: 'Neuronist Painkill', state: 'sit', reach: 4.4 });
     else this.put('lupusregina', SPOTS.outside, { talk: 'Speak to Lupusregina Beta', id: 'lupus', name: 'Lupusregina Beta', reach: 4.4 });
-    this.put('cocytus', SPOTS.cocytus, { talk: 'Look at Cocytus', id: 'cocytus5', name: 'Cocytus' });
+    // the Guardian of the floor stands on the snow when his day has him there (data/named_days.js), and not otherwise
+    if (cocytusOnSnow(hourOf(this.S.t))) this.put('cocytus', SPOTS.cocytus, { talk: 'Look at Cocytus', id: 'cocytus5', name: 'Cocytus' });
   }
   tenthFloor() {
     for (const [i, s] of SPOTS.knights.entries()) this.put('death_knight', s, { talk: 'Look at the Death Knight', id: 'knight' + i, name: 'Death Knight', watch: true });
@@ -153,7 +155,7 @@ export class TombVisit {
     this.stage = 'cell';
     if (this.why === 'prison') {
       this.hint = 'Go up to the bars to speak to her.';
-      return this.say('The Ice Prison', `${first ? first + '\n\n' : ''}You wake on a floor of ice, in a cell of ice, behind iron bars furred with frost. The cold is so deep it has stopped hurting. Through the bars you can see a white plain under a white sky, somehow, a long way underground, and far off a great insect shape of pale blue ice standing perfectly still.\n\nSomething is sitting on a stool outside your cell: a swollen, rubbery shape squeezed into black leather, with the pale head of an octopus. It holds a little notebook and a pencil. It is waiting for you to come to the bars.`);
+      return this.say('The Ice Prison', `${first ? first + '\n\n' : ''}You wake on a floor of ice, in a cell of ice, behind iron bars furred with frost. The cold is so deep it has stopped hurting. Through the bars you can see a white plain under a white sky, somehow, a long way underground${this.find('cocytus5') ? ', and far off a great insect shape of pale blue ice standing perfectly still' : ''}.\n\nSomething is sitting on a stool outside your cell: a swollen, rubbery shape squeezed into black leather, with the pale head of an octopus. It holds a little notebook and a pencil. It is waiting for you to come to the bars.`);
     }
     this.hint = 'Go up to the bars to speak to her.';
     return this.say('Taken', `${first ? first + '\n\n' : ''}You wake on cold ice, in a cell of ice, behind iron bars. Somewhere a long way off, someone is screaming, and someone else is humming a tune. Through the bars: a white plain under a white sky, a long way underground.\n\nA maid with red braids is crouching outside the bars, chin in her hands, watching you.`);

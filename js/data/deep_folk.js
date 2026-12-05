@@ -236,7 +236,7 @@ export const F7_FOLK = [
     hair: 0x1a1a1a, hairStyle: 'short', beard: 'short', weapon: 'staff', metal: 'gold', eyes: 0xff8a20, height: 2 },
   [[0, 12, 'sanctum', 'working at his desk in the study behind the temple', 'sit'], [12, 13, 'cella', 'walking the temple hall'], [13, 18, 'sanctum', 'working at his desk in the study behind the temple', 'sit'],
     [18, 19, 'landing', 'looking out over the floor from the landing', 'watch'], [19, 24, 'sanctum', 'working at his desk in the study behind the temple', 'sit']], 4, {
-    speed: 1.7, home: 'sanctum', record: ['Race: demon', 'Where: the Seventh Floor, at the desk in the study behind the temple', 'Duty: master of the Red Temple; keeps the accounts of everyone who serves on the floor'],
+    speed: 1.7, home: 'sanctum', out: [[20, 21, 'at the Great Library on the Tenth Floor, returning the books he borrowed', 'gate7']], record: ['Race: demon', 'Where: the Seventh Floor, at the desk in the study behind the temple', 'Duty: master of the Red Temple; keeps the accounts of everyone who serves on the floor'],
     drawn: 'A tall demon, grey as cold ash, with ram\'s horns, a short black beard and eyes like a forge, in an oxblood robe edged with brass and a black cloak, with a gilded staff: this game\'s own character, made up for it. He is not a figure of anyone in the story, and the story\'s Guardian of this floor is not drawn.',
     lines: { first: 'The demon at the desk is grey as cold ash, with ram\'s horns curling back from his brow and a short black beard. He finishes the line in his ledger and blots it before he looks up. His eyes are the orange of a forge. "Orvhal. I keep this temple, its fires, and the accounts of everyone who serves on this floor, which now include a line for you." He makes a note. "If you have business, say it. If not, the bridge is that way."',
       again: '"Ah. The guest." Orvhal turns a page. "Your line in my ledger grows."',
@@ -345,6 +345,7 @@ export const F4_FOLK = [
     drawn: 'A tall, thin drowned man, blue-grey and always dripping, in a hooded oilskin coat, with a long lamp pole: this game\'s own character, made up for it.',
     day: [[0, 6, 'head4', 'watching the lake from its head', 'watch'], [6, 8, ['lamps_w', 'lamps_e', 'foot4'], 'trimming the lamps along the shore', 'work'],
       [8, 18, 'head4', 'watching the lake', 'watch'], [18, 20, ['lamps_e', 'lamps_w', 'foot4'], 'lighting the lamps along the shore', 'work'], [20, 24, 'foot4', 'watching the lake from its foot', 'watch']],
+    out: [[13, 14, 'up on the Fifth Floor, hearing from Old Halvard what the frost says about the lake', 'arch4']],
     lines: { first: 'A thin figure in a hooded oilskin coat is watching the water. Water runs from its sleeves and pools at its feet, and never seems to run out. "Mind the edge," it says, in a voice like a wet rope. "The lake is deep, and what lives in it is bigger than the lake looks. I am Wick. I keep the lights."',
       again: '"Lights are lit," says Wick. "Lake is still. All\'s well."',
       ring: 'Wick pushes back his sodden hood and holds it to his chest; water runs out of his hair. "Welcome home. Every lamp is burning."' },
@@ -401,10 +402,19 @@ export const TREASURY_FOLK = [
 // ------------------------------------------------------------------------------------------ the households
 // Someone who lives on another floor, here only for an hour of their day: they come in by `door` and walk `rounds`
 // (data/household.js, within). homeH, set below, is their own floor's household, which keeps their whole day.
-const visit = (p, from, to, door, rounds, doing) => ({ ...p, out: undefined, within: [[from, to, door]], elsewhere: 'on the Second Floor', home: rounds[0], day: [[from, to, rounds, doing]] });
+const visit = (p, from, to, door, rounds, doing, elsewhere = 'on the Second Floor') => ({ ...p, out: undefined, within: [[from, to, door]], elsewhere, home: rounds[0], day: [[from, to, rounds, doing]] });
 const VORLUND = F2_FOLK.find((p) => p.id === 'vorlund');
 F1_FOLK.push(visit(VORLUND, 10, 11, 'door_down', ['hall1', 'ossuary', 'chapel', 'crypt1'], 'walking the galleries of the First Floor'));
 F3_FOLK.push(visit(VORLUND, 15, 16, 'door_up', ['pillared', 'bonepit', 'vaults', 'crypts3'], 'walking the galleries of the Third Floor'));
+// Old Wick goes up to the Glacier after noon to hear what the frost says about his lake; Magister Orvhal takes the
+// Gate to the Great Library in the evening, to return what he borrowed and borrow more.
+const WICK = F4_FOLK.find((p) => p.id === 'wick'), ORVHAL = F7_FOLK.find((p) => p.id === 'orvhal');
+F5_FOLK.push(visit(WICK, 13, 14, 'arch5', ['porch'], 'up from the lake to hear what the frost says', 'on the Fourth Floor'));
+F10_FOLK.push(visit(ORVHAL, 20, 21, 'gate10', ['tables'], 'at the Great Library, returning books', 'on the Seventh Floor'));
+MEETINGS5.push({ id: 'frostlake5', from: 13, to: 14, place: 'porch', who: ['halvard', 'wick'], doing: 'telling Wick what the frost says about the lake', act: 'sit', stand: ['wick'],
+  text: 'Old Wick has come up from the lake, dripping on the snow, and stands at the foot of the porch while Halvard reads him the frost on the windows of the frozen house. Wick listens to every word.' });
+const MEETINGS10 = [{ id: 'books10', from: 20, to: 21, place: 'tables', who: ['mehren', 'orvhal'], doing: 'going through the books Orvhal has brought back', act: 'sit',
+  text: 'Magister Orvhal has come up from the Seventh Floor with an armful of books, and sits across the reading table from Mehren while the archivist checks every one of them, page by page, for scorch marks.' }];
 
 const H = (folk, places, meetings, floor, rounds) => household({ folk, places, meetings, floor, rounds });
 export const DEEP_HOUSEHOLDS = {
@@ -415,10 +425,12 @@ export const DEEP_HOUSEHOLDS = {
   f5: H(F5_FOLK, FIFTH_PLACES, MEETINGS5, 'Fifth Floor', 'going about the snow'),
   f7: H(F7_FOLK, F7_PLACES, MEETINGS7, 'Seventh Floor', 'going about the floor'),
   f8: H(F8_FOLK, F8_PLACES, MEETINGS8, 'Eighth Floor', 'going from post to post'),
-  f10: H(F10_FOLK, F10_PLACES, [], 'Tenth Floor', 'going about the library'),
+  f10: H(F10_FOLK, F10_PLACES, MEETINGS10, 'Tenth Floor', 'going about the library'),
   treasury: H(TREASURY_FOLK, TREASURY_PLACES, [], 'Treasury', 'going up and down the hall of gold'),
 };
 for (const f of ['f1', 'f3']) DEEP_HOUSEHOLDS[f].F.vorlund.homeH = DEEP_HOUSEHOLDS.f2;
+DEEP_HOUSEHOLDS.f5.F.wick.homeH = DEEP_HOUSEHOLDS.f4;
+DEEP_HOUSEHOLDS.f10.F.orvhal.homeH = DEEP_HOUSEHOLDS.f7;
 // Each of the Tomb's own residents, once (a visitor's copy is not counted twice).
 export const OWN_RESIDENTS = Object.values(DEEP_HOUSEHOLDS).flatMap((h) => h.folk.filter((p) => p.own && !p.homeH));
 // Where any of them is now, for the folk pages and anyone who asks (null: not one of these): the floor they are on

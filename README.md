@@ -1335,9 +1335,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   | --- | --- | --- |
   | **Lord Vorlund, Warden of the Catacombs**: an old, broad vampire with a white beard, in moss-green plate, with a mace | The high seat of the Second Floor's Great Hall; walks his floor from 8 to 10, the First Floor from 10 to 11 and the Third from 15 to 16 (by the arches of the stairs), and leads the lighting of the hall at 20 | Shows you round the Second Floor, stop by stop (once a day) |
   | **Mother Husk, Keeper of the Black Capsule**: a stooped ghoul woman in brown, with a staff | At the bars of the Black Capsule, feeding what lives behind them; rests her back in the gallery from 13 to 14 | An antidote (once a day) |
-  | **Old Wick, the Lamplighter of the Lake**: a tall, thin drowned man in oilskins, always dripping | The Fourth Floor's shore: trims the lamps 6 to 8, lights them 18 to 20, and watches the water between | An hour sitting by the water: your party's SP back (once a day) |
+  | **Old Wick, the Lamplighter of the Lake**: a tall, thin drowned man in oilskins, always dripping | The Fourth Floor's shore: trims the lamps 6 to 8, lights them 18 to 20, and watches the water between; goes up to the Glacier 13 to 14 (by the arch) to hear from Halvard what the frost says about the lake | An hour sitting by the water: your party's SP back (once a day) |
   | **Old Halvard, the Frost-Reader**: the oldest of the frost spirits, a white-bearded old man in white fur | A chair on the porch of the Frozen Prison, 6 to 22; reads the crystals 12 to 13; sleeps in the drifts behind the house | Reads the frost for the nearest unopened chest in the world, from where you came in (once a day) |
-  | **Magister Orvhal of the Red Temple**: an ash-grey demon with ram's horns and a black beard, in an oxblood robe | His desk in the Seventh Floor's study; the temple hall 12 to 13; the landing 18 to 19; hears the morning's reports | Tells you where you stand with the Tomb: your favour, what the next standing needs, the floors open to you |
+  | **Magister Orvhal of the Red Temple**: an ash-grey demon with ram's horns and a black beard, in an oxblood robe | His desk in the Seventh Floor's study; the temple hall 12 to 13; the landing 18 to 19; hears the morning's reports; takes a Gate to the Great Library 20 to 21 to return books to Mehren | Tells you where you stand with the Tomb: your favour, what the next standing needs, the floors open to you |
   | **Cinder, Slag and Ember, the Coal-Wardens**: a lean red demon in an iron mask with a spear; a huge black one in a leather apron; a small orange one with wings | The landing and the bridge; the braziers; the temple hall. They meet on the landing at 14 | Keep the floor (they talk, but do no favours) |
   | **Brother Tegmen, Keeper of the Great Tree**: a beetle-man the height of a child, green-shelled, in an apron | The roots of the Eighth Floor's great tree, all day | A Leaf of the Great Tree (restores 20 HP and 25 MP; once a day) |
   | **The White Sentinel**: a tall knight in bone-white plate and a closed helm, with a two-handed sword; it does not speak | Walks three posts at the edge of the wilderness, round the clock | Nothing: it keeps watch |
@@ -1347,6 +1347,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
   On the Eighth Floor and in the Treasury, where only the Ring's bearer comes, they greet you as one.
   - **What is this game's own:** all of it: the people, their names, looks, days, meetings, lines and favours.
+- **Errands between the floors** (`js/data/errands.js`, offered and taken in `js/game/floor.js`). Nine of the
+  Tomb's residents will ask a guest to carry something, or a message, to someone on another floor: lake water from
+  Wick to Halvard, and the frost's answer back; Lord Vorlund's count of the dead to the Ghoul Sexton; the Black
+  Capsule's feeding list from Mother Husk, and Orvhal's year of accounts, to Mehren's library; a book from Mehren
+  to Orvhal; cherry blossom from Hollis to the frost maidens; a seed of the Great Tree from Tegmen, and the
+  Tallyman's count to Orvhal.
+  - **How it works:** ask "Is there anything I can carry for you?"; the errand goes in your quest log, due in three
+    days. You hand it over in person, so the person has to be on their floor at that hour. One at a time; each
+    asker at most once a day; nobody sends you to a floor you may not enter.
+  - **What it earns:** 3 to 5 favour with the Tomb. One you let lapse costs 2.
+  - **What is this game's own:** all of it. Only the Tomb's own residents and its unnamed servants ask or are asked.
+- **Where the story's people are** (`js/data/named_days.js`). Cocytus, Neuronist Painkill, Gargantua, Albedo,
+  Shalltear, Demiurge, Victim and Pandora's Actor each have a day, hour by hour.
+  - **What it changes:** the floor residents answer when you ask where their Guardian is (the frost maidens about
+    Cocytus, Vorlund about Shalltear, Orvhal about Demiurge, and so on). Their pages through Lupusregina say where
+    each one is now. In the Ice Prison, Cocytus's figure stands on the snow only in the hours his day puts him there.
+  - **What it does not do:** it puts nobody anywhere new. The story's people stand only where they already stood (the
+    Ice Prison, the lake on the captive's walk, the Throne Room), and get no new figures. As a guest on the Fourth
+    Floor you do not see Gargantua; Wick will not talk about it.
+  - **What is this game's own:** the hours. The story says what each of them does in the Tomb, not when.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
   - after being warned off and coming back an hour or more later, unless you have been sent for;
   - after refusing Ainz in the throne room, or being dropped from his service;

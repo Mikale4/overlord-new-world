@@ -476,6 +476,14 @@ export function rideLeg(dir, from, to, risk, rng = Math.random) {
 // Who waits on the long road beyond the edge, if anyone: rolled once when you cross, with the land's own danger
 // (the way home a little safer). They are met at the edge, where the road leaves the map, with your wagon there.
 export function crossRoll(S, w, dir, rng = Math.random) { const T = w.trip; return rng() < (dir === 'back' ? T.risk * 0.7 : T.risk); }
+// On the long road itself (world/longroad.js, game.js enterRoad), riding with it: the road's own map, the wagon
+// driving it end to end with you beside it. f: where along it (0 to 1) whoever waits on it stands, or null; foes:
+// who they are (rpg/travel.js ambushParty). The road's length is only known on its map (game/convoy.js plan).
+export function rideRoad(S, w, dir, f = null, foes = null) {
+  const T = w.trip;
+  if (dir === 'back') T.stage = 'back';
+  T.ride = { dir, s: 0, len: 0, road: T.to, ambushF: f, ambushAt: null, foes: f == null ? null : foes, robbed: !!T.ride?.robbed };
+}
 // Across: the days on the road pass, then you sell the cargo in person in the land you came to and are paid at
 // once. The wagon waits there (ride.abroad) for your word: ride home with it when you go, or send it alone.
 export function crossArrive(S, w, log) {

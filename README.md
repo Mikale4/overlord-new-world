@@ -1255,14 +1255,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stop where its road leaves the borderlands (West Road for Re-Estize, East Road for Arwintar and the Council
   State, South Road for the Holy City, the foothills for Feo Jera) and asks: ride on, send it on without you,
   or turn back home with the goods unsold (the buying money comes back). The road to the edge is as safe as any
-  road here; the long road beyond carries the land's own danger, and whoever waits on it (robbers on the West
-  Road, the dead of the Katze Plains, monsters in the eastern hills, quagoa on the mountain trail) is met right
-  there at the edge, with your wagon and guards in the fight. Then the days pass on the road, you sell in person
-  where you arrive and are paid at once, and the wagon waits: in Re-Estize and Arwintar it stands on the coach road
-  outside the gate with its guards (E on it to send it home alone instead), elsewhere outside the town. "With your
-  wagon" is then a way home on the Journey home screen, beside the coach and walking: no fare, its own stores, and
-  anything waiting on the road meets you where it comes back onto the borderlands; then it rolls on to the town it
-  set out from.
+  road here. Ride on, and you and the wagon are on the long road itself (below), its own map: the wagon drives it
+  end to end at a horse's walk with its guards beside it, waiting for you as on the borderlands, and you can walk
+  beside it or sit up by the driver. The clock follows your paces as when you walk it, so the whole road is the
+  trip's days. The long road carries the land's own danger: whoever waits on it (robbers on the West Road, the dead
+  of the Katze Plains, monsters in the eastern hills, quagoa on the mountain trail) steps out in front of the wagon
+  somewhere between a quarter and four fifths of the way, and the driver reins in; your guards fight beside you
+  with the wagon as cover, and if you run or lose they loot it. The journey ends when the wagon reaches the far end
+  (going on ahead of it gets you nowhere, and it cannot turn round on the road). You sell in person where you
+  arrive and are paid at once, and the wagon waits: in Re-Estize and Arwintar it stands on the coach road outside
+  the gate with its guards (E on it to send it home alone instead), elsewhere outside the town. "With your wagon"
+  is then a way home on the Journey home screen, beside the coach and walking: no fare, its own stores, and the
+  same long road home with it, whoever waits on it rolled again (a little less likely). At the borderlands' end
+  you come back onto the map beside it, and it rolls on to the town it set out from.
 - **Walk the long road beyond the map.** On foot, the travel screen offers "Walk the road" beside "Let the days
   pass" for every land beyond the borderlands, and the Journey home screen offers "Walk the road home". The road is
   a map of its own, 448 paces from the edge of the borderlands to the gate of the land you are bound for, and the
@@ -1275,8 +1280,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   mountain trail climbs into snow. Whoever waits on the road (the same roll as for days passing) stands on it,
   somewhere between a quarter and four fifths of the way: fight them, or leave the road and try to get past
   unseen. You can save on the road and load there. At the far end you walk on into the city; at the near end you
-  are back where you left the borderlands. Walking home, you start at the far end. Only walking is walked: the
-  coach and your own wagon still let the days pass.
+  are back where you left the borderlands. Walking home, you start at the far end. Walking and riding with your
+  own wagon are walked; the coach still lets the days pass.
 - **Wagons you send alone are on the road.** A wagon sent without you keeps a timetable worked out from its trip.
   It sets out at once at a horse's walking pace (2.4 paces a second at the usual clock), stands at the far town
   until the day its goods are sold, and sets out for home so as to pull in on the day it pays you. Bound for a land
@@ -2106,8 +2111,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Not every road is walked.** Riding with your own wagon to another land, the long road beyond the map's edge
-  still passes as days (anything waiting on it is fought at the edge): you walk that road only on foot. A wagon you
+- **Not every road is walked.** The coach still lets the days on the long road pass. A wagon you
   sent alone is not drawn while it stands in a land beyond the map, nor at home once it is back. When its guards
   stand off against robbers without you, nobody trades blows: they face each other until the dice settle it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and

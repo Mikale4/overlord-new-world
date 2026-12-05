@@ -26,6 +26,7 @@ import * as CH from '../rpg/character.js';
 import { unitFromMonster, countNames } from '../rpg/combat.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RNG, clamp, fmtCoins } from '../core/math.js';
+import { LROAD, roadPoint } from '../world/longroad.js';
 
 const SPEED = 2.4, WAIT = 30, LEAVE = 45, NEAR = 25;
 // where the hired guards walk, in the wagon's frame (x to its right, z ahead): two at the back, two by the
@@ -159,7 +160,7 @@ export class Convoy extends WagonBody {
     this.plan();
     if (this.leg.abroad) this.halt = { parked: true }; // waiting for you in a foreign city
     else if (this.leg.sold) this.halt = { arrived: true }; // traded at the far end before a save: still waiting for your word
-    else if (this.T.off && this.leg.dir === 'out' && this.leg.s >= this.len) this.halt = { edge: true }; // at the edge of the map
+    else if (this.T.off && !this.leg.road && this.leg.dir === 'out' && this.leg.s >= this.len) this.halt = { edge: true }; // at the edge of the map
   }
   get leg() { return this.w.trip?.ride; }
   pos() { return this.leg.s; }
@@ -170,9 +171,15 @@ export class Convoy extends WagonBody {
       const M = this.g.world.plan.meta[L.abroad], A = M.arrival, fx = Math.sin(M.arrivalYaw), fz = Math.cos(M.arrivalYaw);
       const px = A.x + 0.5 - fx * 7 + fz * 2.5, pz = A.z + 0.5 - fz * 7 - fx * 2.5;
       this.route = [[px - fx * 3, pz - fz * 3], [px, pz]];
+    } else if (L.road) { // the long road (world/longroad.js), from the end you came onto it to the other
+      const gen = this.g.world.gen, M = this.g.world.plan.meta.road, pts = [];
+      for (let u = LROAD.END; u <= M.L - 1 - LROAD.END; u += 6) { const q = roadPoint(gen.C, u); pts.push([q.x + 0.5, q.z + 0.5]); }
+      const q = roadPoint(gen.C, M.L - 1 - LROAD.END); pts.push([q.x + 0.5, q.z + 0.5]);
+      this.route = L.dir === 'out' ? pts : pts.reverse();
     } else this.route = CAR.roadRoute(L.dir === 'out' ? T.from : T.to, L.dir === 'out' ? T.to : T.from);
     this.setRoute(this.route);
     if (L.abroad) L.s = this.len; else L.len = this.len;
+    if (L.road && L.ambushF != null && L.ambushAt == null && !L.met) L.ambushAt = this.len * L.ambushF;
   }
   // ---------------------------------------------------------------------------------------- each frame
   update(dt) {
@@ -258,7 +265,7 @@ export class Convoy extends WagonBody {
     CAR.robWagon(this.g.S, this.w, frac, log);
     this.g.journal(why, true);
     for (const l of log) this.g.journal(l, true);
-    this.halt = cross ? { edge: true } : null; if (this.leg) { this.leg.ambushAt = null; this.leg.foes = null; }
+    this.halt = cross ? { edge: true } : null; if (this.leg) { this.leg.ambushAt = null; this.leg.foes = null; this.leg.met = true; }
   }
   // After any fight near the wagon: guards killed in it are gone; robbers beaten let it roll on, and robbers you
   // ran from or lost to loot it.
@@ -271,7 +278,7 @@ export class Convoy extends WagonBody {
     if (!this.halt || !packs.includes(this.halt.pack)) return;
     const cross = this.halt.cross, wild = !!this.leg.foes;
     if (res.state === 'victory') {
-      this.leg.ambushAt = null; this.leg.foes = null;
+      this.leg.ambushAt = null; this.leg.foes = null; this.leg.met = true;
       if (cross) { this.halt = { edge: true }; g.journal(`The road is clear. ${this.w.name} rolls on, out of the borderlands.`, true); setTimeout(() => g.crossOver(this), 0); return; }
       g.journal(`${wild ? 'The road is clear' : 'The robbers are beaten'}. ${this.w.name} rolls on.`, true); this.halt = null; return;
     }
@@ -285,6 +292,7 @@ export class Convoy extends WagonBody {
   arrive() {
     const g = this.g, S = g.S, w = this.w;
     if (g.aboard === this) this.alight();
+    if (this.leg.road) { this.halt = { roadEnd: true }; setTimeout(() => g.roadEnd(this.leg.dir === 'out' ? 'far' : 'near', true), 0); return; }
     if (this.T.off && this.leg.dir === 'out') { this.halt = { edge: true }; g.sfx?.('page'); this.decide(); return; }
     const log = [];
     const r = CAR.rideArrive(S, w, log);

@@ -14,7 +14,7 @@ import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
-import { upcoming } from '../sim/director.js';
+import { upcoming, divergences } from '../sim/director.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
 import { fmtDate, fmtClock, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
@@ -1304,8 +1304,9 @@ export class UI {
       <h3>Adventurer teams of E-Rantel</h3><p>${Object.values(S.teams).filter((t) => !t.hidden).map((t) => `${esc(t.name)} (${t.rank}) — ${t.alive ? ({ quest: t.racing ? 'racing you for a contract' : 'out on a job', absent: 'away', hunting: 'out of town', hurt: 'in town, nursing their wounds' }[t.status] || 'in town') : 'disbanded'}${t.rival && t.alive ? ` <span class="muted">· rivals: ${esc(RV.standing(t))}</span>` : ''}`).join('<br>')}</p>
       <h3>Chronicle <small>${g.settings.spoilers ? '(including events you have not heard of)' : '(what you have seen or heard)'}</small></h3>
       <div class="journal">${chron.slice().reverse().map((c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`).join('') || '<p class="muted">Nothing yet. Talk to people to hear the news.</p>'}</div>
+      ${(() => { const D = divergences(S).filter((d) => g.settings.spoilers || !d.secret); return D.length ? `<h3>Where your world has left the story</h3><div class="journal">${D.map((d) => `<p><small>${fmtDate(d.t)} · ${esc(d.label)}</small> ${esc(d.note)}</p>`).join('')}</div>` : ''; })()}
       <h3>Rumours heard</h3><div class="journal">${S.rumors.filter((r) => S.heard[r.id]).reverse().map((r) => `<p><small>${fmtDate(S.heard[r.id])}</small> ${esc(r.text)}</p>`).join('') || '<p class="muted">None yet.</p>'}</div>
-      ${g.settings.spoilers ? `<h3>Coming events (spoilers)</h3><p class="muted">${upcoming(S.t, 3).map((e) => `${esc(e.id)} — ${fmtDate(e.t)}`).join('<br>')}</p>` : ''}`;
+      ${g.settings.spoilers ? `<h3>Coming events (spoilers)</h3><p class="muted">${upcoming(S.t, 3).map((e) => `${esc(e.label || e.id)} — ${fmtDate(e.t)}${e.hinge ? `<br><small>Turns on: ${esc(e.hinge)}</small>` : ''}`).join('<br>')}</p>` : ''}`;
   }
   // ------------------------------------------------------------------ career: titles and lands, trade, service
   tab_career(body) {

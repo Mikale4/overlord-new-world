@@ -54,7 +54,7 @@ export function talkCtx(S, n, env = {}) {
     h, day, tod: partOfDayId(h), dark: isNight(h), season: seasonOf(S.t),
     wet, storm: w.rain > 0.75, mist: !wet && w.fog > 0.5, cloudy: !wet && w.cloud > 0.6, fine: w.rain < 0.05 && w.cloud < 0.35 && w.fog < 0.3,
     // the story
-    f: (k) => S.flags?.[k], arc: (id) => done[id] != null, ago: (id) => (done[id] != null ? (S.t - done[id]) / DAY : Infinity),
+    f: (k) => S.flags?.[k], arc: (id) => done[id] != null, story: (id) => done[id] != null && (S.outcomes?.[id]?.how ?? 'story') === 'story', out: (id) => (done[id] != null ? S.outcomes?.[id]?.how ?? 'story' : null), ago: (id) => (done[id] != null ? (S.t - done[id]) / DAY : Infinity),
     // you
     race: P.race, cat: race.cat.startsWith('Humanoid') ? 'human' : race.cat.startsWith('Demi') ? 'demi' : 'hetero', undead: !!race.undead,
     acc, shown: acc !== 'accepted' && exposed > 0.4,

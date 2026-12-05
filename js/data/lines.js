@@ -27,9 +27,10 @@ const ultimatum = (c) => c.arc('ultimatum') && !c.arc('massacre');
 const muster = (c) => c.arc('muster') && !c.arc('massacre');
 const massacre = (c) => c.arc('massacre') && !sorc(c);
 const capFire = (c) => c.f('capital.fire') && !c.f('capital.rebuilt');
-const outbreak = (c) => c.arc('dance_of_death') && c.ago('dance_of_death') < 25;
-const vampire = (c) => c.arc('vampire_hunt') && c.ago('vampire_hunt') < 8;
-const momonAdam = (c) => c.arc('adamantite');
+const outbreak = (c) => c.story('dance_of_death') && c.ago('dance_of_death') < 25; // as in the story: thousands of the dead
+const lesser = (c) => c.out('dance_of_death') === 'no_captive' && c.ago('dance_of_death') < 25;
+const vampire = (c) => c.story('vampire_hunt') && c.ago('vampire_hunt') < 8;
+const momonAdam = (c) => c.story('adamantite'); // adamantite in a fortnight, for the vampire
 const shown = (c) => c.shown; // a demi-human or heteromorph whose race shows
 const kingdom = ['carne', 'hollin', 'erantel', 'waystation', 'capital'];
 const SWORDS = ['peter', 'lukrut', 'ninya', 'dyne'];
@@ -147,6 +148,11 @@ export const GREET = [
   { r: 'guard', when: (c) => c.hurt, w: 2, l: ['"You\'re bleeding on my street. The temple\'s that way."'] },
   { r: 'captain', l: ['"Make it quick. I\'ve a city to keep."', '"Something to report? Then report it."'] },
   { r: 'captain', when: (c) => c.wanted, w: 4, l: ['"You\'ve a nerve, walking up to me with a price on your head."'] },
+  { r: 'guard', when: lesser, w: 2, l: ['"A few hundred of the dead came over the cemetery wall. We held it. They say it would have been thousands, if the cult had had what it wanted."', '"Momon finished it before dawn. Walked in, came out, done."'] },
+  { r: 'villager', at: 'erantel', when: lesser, l: ['"The bells rang all night. In the morning the guards were burning bones by the cemetery gate."'] },
+  { r: 'guard', when: (c) => c.out('dance_of_death') === 'khajit_dead', l: ['"Somebody went down under the old mausoleum and killed a whole nest of dead-raisers. Under our cemetery. Under our noses."'] },
+  { r: 'lizardman', when: (c) => c.f('lizardmen.divided') && !c.arc('lizard_second'), w: 2, l: ['"Every tribe held its own marsh, alone. We broke the dead. We buried more of our own than we should have."'] },
+  { r: 'farmer', at: 'carne', when: (c) => c.out('goblins') && c.out('goblins') !== 'story', l: ['"That masked caster left a horn with the Emmots. Nobody has ever blown it."'] },
   { r: 'captain', when: outbreak, l: ['"If you\'ve come about the cemetery, the guild has the bounties. I have the funerals."'] },
   { r: 'captain', when: sorc, l: ['"I take orders from a skeleton now. What do you want?"'] },
   { city: true, r: 'innkeeper', l: ['"Room, drink, or trouble? I only sell the first two."', '"Boots off the table, coin on it. Welcome."', '"Sit anywhere that isn\'t broken."'] },
@@ -329,7 +335,7 @@ export const TALK = [
   // ----------------------------------------------------------------------------------------------- E-Rantel
   { r: 'guard', l: ['"Twelve hours on the wall, twelve off. You stop noticing the cold. You never stop noticing your feet."', '"E-Rantel\'s three walls deep. The Kingdom built it to stop the Empire. Every autumn we find out if it works."'] },
   { r: 'guard', when: (c) => !c.arc('dance_of_death'), l: ['"The cemetery\'s the worst post. The dead don\'t stay down in this city. We put them back down, regular."'] },
-  { r: 'guard', when: (c) => c.arc('dance_of_death') && !sorc(c), l: ['"The cemetery gate held, barely. If Momon hadn\'t come... I don\'t like to think about it."'] },
+  { r: 'guard', when: (c) => c.story('dance_of_death') && !sorc(c), l: ['"The cemetery gate held, barely. If Momon hadn\'t come... I don\'t like to think about it."'] },
   { r: 'guard', when: sorc, l: ['"The Death Knights don\'t talk. You salute, they walk past. I\'ve started saluting lamp-posts by accident."'] },
   { r: 'guard', when: massacre, w: 2, l: ['"Nobody wants to say it. The Kingdom lost. We\'re just waiting to be told who we belong to."'] },
   { r: 'guard', when: (c) => c.dark, l: ['"Nights are quiet. I like quiet. Quiet means nobody\'s dying."'] },
@@ -349,7 +355,7 @@ export const TALK = [
   { r: 'villager', at: 'erantel', when: outbreak, l: ['"Zurrernorn, the guards called them. Dead-raisers. They\'d have turned the whole city into a graveyard."'] },
   { r: 'villager', at: 'erantel', when: sorc, l: ['"The strange part is, nothing\'s changed. Bread\'s bread. Rent\'s rent. Only the guards have no faces."'] },
   { r: 'thug', l: ['"Business is business. You\'ve none with me, so walk on."', '"The Eight Fingers run the capital. Here it\'s small fish. Small fish still bite."'] },
-  { r: 'thug', when: (c) => c.arc('hideout_massacre'), l: ['"Brain Unglaus, the best sword in the Kingdom, they said. Whatever killed his crew, he ran from it."'] },
+  { r: 'thug', when: (c) => c.story('hideout_massacre'), l: ['"Brain Unglaus, the best sword in the Kingdom, they said. Whatever killed his crew, he ran from it."'] },
   { r: 'thug', at: 'erantel', when: sorc, l: ['"Rackets don\'t work when the street\'s watched by something that doesn\'t sleep. I\'m thinking of going honest. Don\'t laugh."'] },
   { r: 'adventurer', l: ['"Copper, iron, silver, gold. Every plate\'s a step closer to dying somewhere interesting."', '"Goblins in the hills, ogres by the river. Same jobs every year. The monsters never learn."', '"Never take an escort job from someone who won\'t say what\'s in the wagon."', '"The guild takes its cut and gives you a plate. Fair trade, until you need help."'] },
   { r: 'adventurer', when: vampire, w: 2, l: ['"A mithril team, gone. Clean gone. The guild\'s raising every reward north of the city."'] },

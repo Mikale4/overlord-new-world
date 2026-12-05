@@ -265,7 +265,11 @@ export class Scenes {
       'Screams echo out of the cave in the hillside: men begging, then silence. A girl in a ball gown, silver hair, a parasol, walks out of the cave mouth, humming. Her mouth and dress are wet with blood.\n\nShe has not noticed you. Yet.',
       [
         { label: 'Stay absolutely still', fn: () => this.say('Shalltear', 'She tilts her head, sniffs the air, then wanders back inside. You do not breathe until you are a mile away.') },
-        { label: 'Attack her', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('shalltear', 'enemy', { morph: BLOOD_FRENZY })], title: 'Shalltear Bloodfallen', canFlee: false, meta: { lethal: true } }, () => this.finish(true)) },
+        { label: 'Attack her', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('shalltear', 'enemy', { morph: BLOOD_FRENZY })], title: 'Shalltear Bloodfallen', canFlee: false, meta: { lethal: true } }, (res) => {
+          if (res.state !== 'victory') return this.finish(true);
+          g.setFlag('shalltear.repelled', 1);
+          this.say('Shalltear Bloodfallen', 'She staggers back, staring at her own blood on her hands, and laughs: a high, delighted, furious laugh. Then she is gone, and the hillside is empty. Something tells you she will not be hunting tonight.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+        }) },
       ]);
   }
 

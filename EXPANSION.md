@@ -183,13 +183,29 @@ Not done:
 
 ## Stage 4: the timeline (partial)
 
-`js/sim/director.js` has 41 dated events, from the arrival on day 0 through the Katze Plains massacre and the
+`js/sim/director.js` has 42 dated events, from the arrival on day 0 through the Katze Plains massacre and the
 Sorcerer Kingdom. They happen on their days whether or not you are there, and change the world (flags, factions,
 people alive or dead, rumours and the chronicle).
 
+Done:
+- **Prerequisites:** each event can say what its story version needs (`needs`). Eighteen events do: the raids,
+  the Sunlight Scripture, Hamsuke, Clementine, the Dance of Death, Momon's night, Enri's goblins, the Bareares'
+  move, the cave, the World Item and what follows it, the lizardmen and Katze.
+- **Participants:** the people an event needs where it happens (`who`). It waits while one of them travels with
+  you, up to a set time, then goes ahead without them.
+- **Start conditions:** an event waits behind the events it follows (`after`). Events run in time order.
+- **Outcomes that diverge:** what happens instead (`alt`), kept per event (`S.outcomes`). The events after it read
+  it, so a change carries down the chain.
+- **What you see:** the World tab lists where your world has left the story; with spoilers on, coming events say
+  what they turn on.
+- **Lasting effects:** flags, people alive or dead, Momon's rank, where the Bareares live, rumours and what people
+  say.
+- **A place to act first:** Khajit's crypt under E-Rantel's cemetery, until the night of the rite.
+
 Not done:
-- Prerequisites, participants, start and end conditions, and outcomes that can diverge.
-- The Holy Kingdom arc and the later story.
+- **End conditions for events that last:** an event is still a moment, not a span with a start and an end.
+- **Branches past the first arcs:** Katze and the Sorcerer Kingdom happen whatever you did.
+- **The Holy Kingdom arc and the later story.**
 
 ## Stage 5: events as in-world scenes (partial)
 
@@ -199,8 +215,9 @@ arrive as rumours, journal entries and the chronicle.
 
 ## Stage 6: taking part, and consequences (partial)
 
-You can take part where an event has a scene or a battle (the war, the Tomb's watch, Carne Village). Elsewhere you
-only hear of events. Outcomes do not yet branch from what you do.
+You can take part where an event has a scene or a battle (the war, the Tomb's watch, Carne Village, the Bareare
+shop, the cave, Khajit's crypt). Elsewhere you only hear of events. What you do now changes how the events after it go
+(Stage 4), in the first arcs of the story.
 
 ## Stage 7: testing across systems (ongoing)
 

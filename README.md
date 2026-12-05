@@ -54,7 +54,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 **Time — not compressed**
 - The clock runs at 20× real time by default (10× or 30× in Settings): one in-game day is about 72 real minutes.
   Sleeping, waiting and travelling advance time honestly; the world simulation runs for every skipped minute.
-- 40 canon events run on their own schedule, starting the day you arrive: the knights' raids on frontier villages,
+- 42 canon events run on their own schedule, starting the day you arrive: the knights' raids on frontier villages,
   Carne and Gazef, the Sunlight Scripture, Momon and Nabe in E-Rantel, Hamsuke, Clementine and the Dance of Death,
   the Shalltear incident, the lizardmen war, the Re-Estize capital troubles, the Katze Plains massacre (around day 160),
   the founding of the Sorcerer Kingdom (around day 170) and the reformed Adventurers' Guild after it.
@@ -62,7 +62,38 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   chronicle). If you are present, several play out as scenes — Hollin and Carne raids, Ainz's arrival at Carne, the
   Sunlight Scripture, Momon at the inn, Hamsuke, the ambush of the Swords of Darkness, the cemetery outbreak,
   the bandit hideout, the god battle, the lizardmen defence, Cocytus, the Katze spectacle — some with battles you can win
-  or lose. Outcomes change canon: e.g. save the Swords of Darkness or Enri's parents and they stay alive afterwards.
+  or lose.
+- **What you do changes what comes after** (`js/sim/director.js`). Each event checks what it needs before it
+  happens as in the story: who must be alive, who must be there, and how the events before it went. When
+  something is missing it goes another way, and the events that follow it go another way too.
+  - **Clementine and the Dance of Death:**
+    - **Kill Clementine at the Bareare shop** (day 6, about 7:30 pm). The Swords of Darkness live and Nfirea is
+      never taken. Khajit works a lesser rite on the Orb of Death alone: hundreds of the dead rise, not thousands.
+      Momon ends it and is made gold, not mithril. Nobody owes Momon for Nfirea, so the Bareares stay in E-Rantel.
+    - **Kill Khajit first** in the **Crypt under the Cemetery** (down the stairs in the old mausoleum in
+      E-Rantel's cemetery; he and his cultists are there until the night of the rite, and a rumour of lights in
+      the cemetery points there from day 2). There is no Dance of Death. Clementine still takes Nfirea, and Momon
+      brings him back from her before dawn.
+    - **Kill both:** a quiet night, and Momon is not promoted.
+    - **Keep Nfirea with you in your party:** Clementine waits up to two days for him to come home. If he does
+      not, she leaves without him, and the rite is the lesser one.
+  - **Brain Unglaus:** if you kill him but not his whole company, Shalltear kills the rest and nobody flees to tell
+    of her. If you break the whole company, she finds the cave empty.
+  - **Shalltear at the cave:** if you could beat her there, she would go home hurt. Then there is no World Item, no
+    vampire hunt (Igvarge lives) and no battle in the sky. Momon is made adamantite after the capital instead.
+  - **The Wise King of the Forest:** kill it before day 5 and Momon finds nothing. With the Wise King dead, or
+    gone with Momon, the forest's southern edge near Carne has one more band of monsters about.
+  - **Others:** Hollin saved; Enri's parents saved at Carne. If Gazef is dead, the Sunlight Scripture finds nobody
+    to kill and nobody duels the Sorcerer King at Katze. If Enri is dead or away with you, nobody blows the goblin
+    horn. If Zaryusu Shasha is dead or away with you, the lizard tribes fight the first army divided and lose more.
+  - **People you take with you:** an event that needs someone travelling with you waits for them to come back,
+    then goes ahead without them.
+  - **What follows changes too:** the chronicle, rumours, what people say, Momon's rank and the Bareares' shop all
+    follow what actually happened.
+  - **Where you see it:** the World tab lists *Where your world has left the story*. With spoilers on, *Coming
+    events* also says what each one turns on.
+  - **What is this game's own:** every outcome that is not the story's (the lesser rite, the rescue, Momon made
+    gold, the Bareares staying, the divided tribes, the hunt that never was), and the crypt's guards.
 - **The Guardians as they look in canon** (render/guardians.js), each a model of its own, not a recoloured person:
   - **Demiurge:** a red pinstriped three-piece suit with peach lapels, white shirt and red tie, a pocket square,
     white cuffs and black gloves; black hair swept back, round spectacles over closed eyes, silver earrings, and a

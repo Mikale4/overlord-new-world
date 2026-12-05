@@ -1341,6 +1341,7 @@ export class Game {
     this.journal(`${Q.LOCATIONS[lid].name} has been cleared.`, true);
     if (lid === 'hideout') { this.setFlag('hideout.cleared', 1); this.rumor('hideout_cleared', 'the mercenary company Death Contract was broken by an adventurer, and Brain Unglaus with it.', 'erantel'); this.factionRep('erantel', 6); }
     if (lid === 'goblincamp') this.factionRep('carne', 5);
+    if (lid === 'cemetery') { this.setFlag('zurrernorn.gone', 1); this.rumor('zurrernorn_broken', 'somebody went down into the old mausoleum in the cemetery and killed the cult hiding there. Zurrernorn, the guards say. Dead-raisers.', 'erantel'); this.factionRep('erantel', 8); }
   }
   startBattle(o) {
     const S = this.S;

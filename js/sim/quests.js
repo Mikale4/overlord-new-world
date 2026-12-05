@@ -12,6 +12,8 @@ export const LOCATIONS = {
   mine: { name: 'Old Iron Mine', anchor: 'mine.deep', entry: 'mine.entrance', groups: [[['ogre', 1], ['goblin', 2]], [['ogre', 2]], [['troll', 1]]], boss: 'troll', respawn: 20 },
   crypt: { name: 'Sunken Crypt', anchor: 'crypt.boss', entry: 'crypt.top', groups: [[['skeleton', 3], ['skeleton_archer', 1]], [['zombie', 2], ['ghoul', 2]], [['elder_lich', 1], ['skeleton_warrior', 2]]], boss: 'elder_lich', respawn: 30 },
   hideout: { name: 'Hillside Cave', anchor: 'hideout.hall', entry: 'hideout.entrance', groups: [[['mercenary', 2], ['bandit', 2]], [['mercenary', 3]], [['merc_captain', 1], ['mercenary', 2]], [['brain', 1]]], boss: 'brain', respawn: 0, flagGone: 'hideout.massacre' },
+  // Zurrernorn's crypt under E-Rantel's cemetery: Khajit and his cultists, until the night of the Dance of Death
+  cemetery: { name: 'Crypt under the Cemetery', anchor: 'cemetery.crypt', entry: 'cemetery.mausoleum', groups: [[['cultist', 2]], [['cultist', 3]], [['khajit', 1], ['cultist', 2]]], boss: 'khajit', respawn: 0, flagGone: 'zurrernorn.gone' },
   wiseking: { name: 'Wise King\'s Hollow', anchor: 'wiseking.den', groups: [[['hamsuke', 1]]], boss: 'hamsuke', respawn: 0, flagGone: 'hamsuke.gone' },
 };
 

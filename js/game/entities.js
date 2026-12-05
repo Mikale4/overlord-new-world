@@ -434,7 +434,10 @@ export class Entities {
     if (settlementAt(P.x, P.z, 30)) return;
     const near = this.packs.filter((p) => !p.loc && Math.hypot(p.home.x - P.x, p.home.z - P.z) < 100).length;
     const key0 = this.regionKey(P.x, P.z);
-    const max = key0 === 'katze' ? 4 : key0.startsWith('forest') ? 3 : 2;
+    // the Wise King of the Forest kept its territory, the forest's southern edge by Carne; with it dead or gone with
+    // Momon, the forest's things come further out (one more pack about)
+    const W = PLACES.wiseking, masterless = (S.flags['hamsuke.dead'] || S.flags['hamsuke.gone']) && Math.hypot(P.x - W.x, P.z - W.z) < 140;
+    const max = (key0 === 'katze' ? 4 : key0.startsWith('forest') ? 3 : 2) + (masterless ? 1 : 0);
     if (near >= max) return;
     const rng = new RNG((Math.random() * 1e9) | 0);
     for (let tries = 0; tries < 6; tries++) {

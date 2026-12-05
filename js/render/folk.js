@@ -66,6 +66,9 @@ export const RACE_HAIR = {
   dragonoid: ['swept', 'short', 'long', 'ponytail', 'topknot', 'braid', 'mane', 'bald'],
   slime: ['long', 'bob', 'ringlets', 'short', 'curls', 'ponytail', 'pigtails', 'bun'],
   dullahan: ['bun', 'short', 'bob', 'long', 'braid', 'crownbraid', 'swept', 'ponytail'],
+  troll: ['wisps', 'messy', 'long', 'scalplock', 'mane', 'bald', 'shaved'],
+  naga: ['long', 'swept', 'braid', 'topknot', 'ponytail', 'bun', 'shaved', 'ringlets'],
+  frost_giant: ['long', 'braid', 'twinbraids', 'messy', 'topknot', 'mane', 'shaved', 'bald'],
 };
 export const RACE_BEARDS = {
   human: ['none', 'stubble', 'moustache', 'goatee', 'short', 'long'],
@@ -75,6 +78,7 @@ export const RACE_BEARDS = {
   vampire: ['none', 'stubble', 'moustache', 'goatee'], zombie: ['none', 'stubble', 'short', 'long'],
   demon: ['none', 'goatee', 'moustache', 'short'], werewolf: ['none', 'stubble', 'short', 'long'],
   dragonoid: ['none', 'moustache', 'goatee', 'short', 'long'], dullahan: ['none', 'stubble', 'moustache', 'short'],
+  troll: ['none', 'stubble', 'goatee', 'long'], naga: ['none', 'moustache', 'goatee', 'long', 'forked'], frost_giant: ['none', 'short', 'long', 'forked', 'braided', 'great'],
 };
 // a race's hair styles as indices into the list for one's sex (what look.hairStyle holds)
 export const raceHair = (race, sex) => { const list = HAIR_STYLES[sex === 'f' ? 'f' : 'm']; return (RACE_HAIR[race] || RACE_HAIR.human).map((n) => list.indexOf(n)).filter((i) => i >= 0); };
@@ -92,6 +96,7 @@ function describe(sp, R) {
   let scale = (sp.scale || R.scale || 1);
   if (race === 'goblin') { L.kid = true; scale = (sp.scale || 1) * 0.95; }
   else if (race === 'dwarf') { L.big = true; scale *= 0.8; }
+  else if (R.stout) { L.big = true; scale *= 0.86; } // a quagoa: broad and low
   else if (race === 'orc' || sp.bulky || R.bulky) { L.big = true; if (race === 'orc') scale = (sp.scale || 1) * 1.04; }
   else if (small) { L.kid = true; scale = (sp.scale || 1) / 0.72; if (race === 'human' || race === 'elf') scale = 1; }
   else if (sp.teen) L.teen = true; // a child of yours nearly grown (rpg/family.js)
@@ -622,6 +627,216 @@ function mushroomHead(M, r, cap, stalk, eye) {
 }
 function furCoat(M, r, skin) { const lo = shade(skin, 0.86); for (const n in M.parts) if (n !== 'head') { const g = M.parts[n].grid; g.each((x, y, z, v) => { if ((v === r.skin || v === r.skin2) && H(x, y * 2, z) < 0.3) g.set(x, y, z, lo); }); } }
 
+// ------------------------------------------------------------------ the mountain, hill and forest peoples
+// (data/races.js). The books give each a few words; every shape below is this game's own drawing of them.
+const frontZ = (g, x, y, from = 16) => { for (let z = from; z > -16; z--) if (g.has(x, y, z)) return z; return null; };
+// fill an ellipsoid only where a grid is empty (a mane round a head, a ruff round a neck)
+function shell(g, cx, cy, cz, rx, ry, rz, c, keep = () => true) {
+  for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z++) {
+    if (((x - cx) / (rx + 0.5)) ** 2 + ((y - cy) / (ry + 0.5)) ** 2 + ((z - cz) / (rz + 0.5)) ** 2 > 1 || g.has(x, y, z) || !keep(x, y, z)) continue;
+    g.set(x, y, z, typeof c === 'function' ? c(x, y, z) : c);
+  }
+}
+// bare skin on every part but the head, repainted (a pattern of scales, feathers, stripes)
+function bodySkin(M, r, fn) { for (const n in M.parts) if (n !== 'head') { const g = M.parts[n].grid; g.each((x, y, z, v) => { if (v === r.skin || v === r.skin2) { const c = fn(x, y, z, v, n); if (c != null) g.set(x, y, z, c); } }); } }
+
+// A troll (Gu the War Troll's people): a long nose (or a hooked or a bulbous one), ears swept back to a point, a mottled
+// hide, and warts if chosen.
+function trollFace(M, r, skin, nose, warts) {
+  const hd = M.parts.head.grid, { B, W, FZ } = r, lo = shade(skin, 0.84), tip = mix(skin, 0x8a5a4a, 0.25);
+  if (nose === 'bulbous') { hd.line(0, B + 7, FZ + 1, 0, B + 5, FZ + 2, skin, 0.7); hd.ell(0, B + 4, FZ + 2.6, 1.7, 1.5, 1.4, (x, y, z) => (z >= FZ + 3 ? tip : skin)); }
+  else if (nose === 'hooked') { hd.line(0, B + 7, FZ + 1, 0, B + 7, FZ + 4, skin, 0.7); hd.line(0, B + 7, FZ + 4, 0, B + 3, FZ + 5, lo, 0.7); hd.set(0, B + 3, FZ + 5, tip); }
+  else { hd.line(0, B + 7, FZ + 1, 0, B + 3, FZ + 6, skin, 0.7); hd.set(0, B + 3, FZ + 6, tip); hd.set(0, B + 2, FZ + 6, tip); }
+  for (const s of [1, -1]) { hd.line(s * W, B + 6, -1, s * (W + 3), B + 9, -4, skin, 0.7); hd.line(s * (W + 2), B + 8, -3, s * (W + 4), B + 10, -5, lo, 0.4); }
+  if (warts) for (const [x, y, z] of [[3, 4, 1], [-2, 3, 1], [4, 9, 0], [-4, 7, 0], [1, 2, 1]]) { const zf = frontZ(hd, x, B + y); if (zf != null) hd.set(x, B + y, zf + z, mix(skin, 0x5a4a2a, 0.45)); }
+}
+function trollHide(M, r) { const sp = mix(r.skin, 0x3a4a2a, 0.3); bodySkin(M, r, (x, y, z) => (H(x * 2, y, z * 2) < 0.16 ? sp : null)); }
+
+// A beastman (the beastmen who raid the Dragon Kingdom, lion- and tiger-headed): a cat's head with a short pale muzzle,
+// slit pupils, round ears and whiskers; a lion's mane (smaller for a woman), a tiger's stripes or a leopard's spots in
+// the marking colour; a long tail.
+function catHead(M, r, fur, eye, kind, mark, fem) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, muz = mix(fur, 0xf4ecdc, 0.6), inner = mix(fur, 0xd89a90, 0.5), cz = (Z0 + FZ) / 2;
+  clearHead(M, r);
+  hd.ell(0, B, cz, W - 1.6, 2.6, W - 2, (x, y, z) => noise(fur, x, y, z, 0.2));
+  hd.ell(0, B + 7, cz, W + 0.3, 5.4, (FZ - Z0) / 2 + 0.3, (x, y, z) => noise(fur, x, y, z, 0.2));
+  hd.ell(0, B + 4, FZ - 0.5, 3.4, 2.4, 2.2, (x, y, z) => (z >= FZ ? muz : fur));                                         // the muzzle
+  hd.ell(0, B + 2.5, FZ - 1, 2.2, 1.4, 1.6, muz);
+  const nz = frontZ(hd, 0, B + 5);
+  hd.box(-1, B + 5, nz + 1, 1, B + 5, nz + 1, 0x3a2224); hd.set(0, B + 4, nz + 1, 0x3a2224); hd.set(0, B + 3, nz, shade(muz, 0.6));
+  for (const s of [1, -1]) {
+    for (let x = 2; x <= 4; x++) for (let y = B + 7; y <= B + 8; y++) { const z = frontZ(hd, s * x, y); hd.set(s * x, y, z, x === 3 ? 0x101010 : glow(eye)); }
+    hd.box(s * 2, B + 9, frontZ(hd, s * 2, B + 9), s * 4, B + 9, frontZ(hd, s * 2, B + 9), shade(fur, 0.7));
+    for (let k = 0; k < 4; k++) hd.box(s * (3 + Math.floor(k / 2)), B + 11 + k, -1, s * (6 - (k === 3 ? 1 : 0)), B + 11 + k, 0, (x, y, z) => (z === 0 && k < 2 ? inner : fur));
+    hd.set(s, B + 2, nz, 0xf8f4ec);                                                                                       // fangs
+    hd.line(s * 3, B + 4, FZ, s * 7, B + 5, FZ - 1, 0xf0ece0); hd.line(s * 3, B + 3, FZ, s * 7, B + 3, FZ - 1, 0xf0ece0);  // whiskers
+  }
+  const fl = new Set([fur, shade(fur, 0.92)]), dark = mark;
+  if (kind === 'tiger') hd.paint((x, y, z, v) => fl.has(v) && z < FZ - 1 && ((y + Math.abs(x) * 0.7 + 40) % 4) < 1.1, dark);
+  else if (kind === 'leopard') hd.paint((x, y, z, v) => fl.has(v) && z < FZ - 1 && H(x * 5, y * 3, z * 7) < 0.16, dark);
+  else shell(hd, 0, B + 6, cz - 1.5, W + (fem ? 1.5 : 3.5), fem ? 6 : 8, (FZ - Z0) / 2 + (fem ? 1 : 2.5), (x, y, z) => noise(H(x, y, z) < 0.3 ? shade(mark, 0.85) : mark, x, y, z, 0.2), (x, y, z) => z <= (y > B + 9 ? -2 : FZ - 2) && y >= B - 3);
+}
+function catBody(M, r, kind, mark) {
+  if (kind === 'tiger') bodySkin(M, r, (x, y) => ((y + Math.abs(x) * 0.5 + 40) % 5 < 1.2 ? mark : null));
+  else if (kind === 'leopard') bodySkin(M, r, (x, y, z) => (H(x * 5, y * 3, z * 7) < 0.14 ? mark : null));
+  else furCoat(M, r, r.skin);
+}
+function catTail(M, r, fur, kind, mark) {
+  const zb = (r.backOf(M.parts.hips.grid, 0, r.Wt - 3) ?? -3) - 0.5, t = M.part('tail', 'hips', [0, r.Wt - 3, zb]);
+  for (let i = 0; i <= 24; i++) {
+    const k = i / 24, y = r.Wt - 3 - k * 18 + (k > 0.7 ? (k - 0.7) * 16 : 0), z = zb - 1 - Math.sin(k * 2) * 4.5;
+    t.ell(Math.sin(k * 3) * 1.2, y, z, 0.9, 0.9, 0.9, kind === 'tiger' ? (i % 4 < 2 && k > 0.4 ? mark : fur) : kind === 'leopard' ? (k > 0.75 && i % 3 === 0 ? mark : fur) : fur);
+  }
+  if (!kind || kind === 'lion') t.ell(Math.sin(3) * 1.2, r.Wt - 3 - 18 + 4.8, zb - 1 - Math.sin(2) * 4.5, 1.6, 2.2, 1.6, (x, y, z) => noise(mark, x, y, z, 0.3));
+}
+
+// A bafolk (the goat-headed people of the Abelion Hills): a goat's long face, eyes on the sides with a bar for a pupil,
+// ears that stick out sideways, horns swept back (or curled like a ram's, or long and twisted), a goatee, a short tail.
+function goatHead(M, r, fur, eye, horn, kind, tuft) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(fur, 0.8), muz = mix(fur, 0x8a7a70, 0.25), hD = shade(horn, 0.7), cz = (Z0 + FZ) / 2 - 0.5;
+  clearHead(M, r);
+  hd.ell(0, B, cz, W - 1.8, 2.6, W - 2.2, (x, y, z) => noise(fur, x, y, z, 0.2));
+  hd.ell(0, B + 8, cz, W - 0.5, 5, (FZ - Z0) / 2, (x, y, z) => noise(fur, x, y, z, 0.2));
+  for (let z = FZ - 3; z <= FZ + 5; z++) { const t = (z - FZ + 3) / 8, hw = 2.6 - t * 0.7, top = B + 8 - t * 3.2; for (let x = -Math.ceil(hw); x <= Math.ceil(hw); x++) for (let y = B + 1; y <= top; y++) if (Math.abs(x) <= hw) hd.set(x, y, z, z >= FZ + 4 ? muz : noise(fur, x, y, z, 0.2)); }
+  hd.box(-1, B + 3, FZ + 6, 1, B + 4, FZ + 6, 0x2a2224); hd.box(-2, B + 1, FZ + 3, 2, B + 1, FZ + 5, shade(muz, 0.7));
+  for (const s of [1, -1]) {
+    for (let z = 1; z <= 3; z++) for (let y = B + 7; y <= B + 9; y++) { const x = sideOf(hd, s, y, z); if (x != null) hd.set(x, y, z, y === B + 8 && z !== 3 ? 0x141010 : glow(eye)); }
+    hd.line(s * (W - 1), B + 10, -1, s * (W + 4), B + 9, -2, fur, 0.8); hd.line(s * (W), B + 9, -1, s * (W + 3), B + 8.6, -1, lo, 0.5);
+    if (kind === 'curled') for (let a = 0; a <= 1; a += 0.02) { const th = a * TAU * 0.85, R2 = 4.4 - a * 2.4; hd.ell(s * (W - 1 + a * 2.5), B + 10 + Math.cos(th) * R2, -2.5 - Math.sin(th) * R2, 1.7 - a * 0.9, 1.7 - a * 0.9, 1.7 - a * 0.9, Math.round(a * 30) % 3 ? horn : hD); }
+    else if (kind === 'long') for (let t = 0; t <= 1; t += 0.025) hd.ell(s * (2 + t * 3 + Math.sin(t * 14) * 0.7), B + 12 + t * 11, 1 - t * 6, 1.5 - t * 1.1, 1.5 - t * 1.1, 1.5 - t * 1.1, Math.round(t * 40) % 4 ? horn : hD);
+    else for (let t = 0; t <= 1; t += 0.025) hd.ell(s * (2.5 + t * 2), B + 12 + Math.sin(t * Math.PI * 0.85) * 5, 1 - t * 10, 1.7 - t * 1.2, 1.7 - t * 1.2, 1.7 - t * 1.2, Math.round(t * 40) % 4 ? horn : hD);
+  }
+  const bd = shade(fur, 0.62);
+  if (tuft === 'long') hd.line(0, B + 1, FZ + 2, 0, B - 6, FZ + 3, (x, y, z) => noise(bd, x, y, z, 0.3), 0.9);
+  else if (tuft !== 'none') hd.ell(0, B - 0.5, FZ + 2.5, 1, 1.8, 1, (x, y, z) => noise(bd, x, y, z, 0.3));
+}
+function shortTail(M, r, fur) { const zb = (r.backOf(M.parts.hips.grid, 0, r.Wt - 3) ?? -3) - 0.5, t = M.part('tail', 'hips', [0, r.Wt - 3, zb]); t.ell(0, r.Wt - 2.5, zb - 1.5, 1.2, 1.8, 1.4, (x, y, z) => noise(fur, x, y, z, 0.3)); }
+
+// A birdman (Peroroncino's people): a raptor's head with a hooked beak and a dark brow over forward eyes, a crest if
+// chosen (a plume swept back, or an owl's tufts), feathers on the body, wings from the shoulders, and scaled talons.
+function birdHead(M, r, fe, eye, beak, crest) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(fe, 0.78), hi = tint(fe, 0.25), bD = shade(beak, 0.55), cz = (Z0 + FZ) / 2;
+  clearHead(M, r);
+  hd.ell(0, B, cz, W - 1.8, 2.8, W - 2.2, (x, y, z) => ((x + y + z) % 3 === 0 ? lo : fe));
+  hd.ell(0, B + 7.5, cz, W, 5.5, (FZ - Z0) / 2 + 0.2, (x, y, z) => ((x + y * 2 + z) % 4 === 0 ? lo : fe));
+  hd.box(-2, B + 6, FZ, 2, B + 8, FZ + 1, tint(beak, 0.3));                                                               // the cere
+  for (let z = FZ + 1; z <= FZ + 6; z++) {
+    const t = (z - FZ - 1) / 5, hw = Math.max(0.4, 2 - t * 1.7), top = B + 8 - t * 2.4, bot = B + 5 - (t > 0.6 ? (t - 0.6) * 7 : 0);
+    for (let x = -Math.ceil(hw); x <= Math.ceil(hw); x++) for (let y = Math.floor(bot); y <= top; y++) if (Math.abs(x) <= hw) hd.set(x, y, z, t > 0.75 && y < B + 5 ? bD : beak);
+  }
+  hd.box(-1, B + 4, FZ + 1, 1, B + 4, FZ + 3, shade(beak, 0.8));                                                         // the lower bill
+  for (const s of [1, -1]) {
+    hd.set(s, B + 7, FZ + 2, 0x2a1a10);                                                                                  // nostrils
+    for (let x = 3; x <= 4; x++) for (let y = B + 7; y <= B + 8; y++) { const z = frontZ(hd, s * x, y); hd.set(s * x, y, z, x === 3 && y === B + 7 ? 0x101010 : glow(eye)); }
+    for (let x = 2; x <= 5; x++) { const z = frontZ(hd, s * x, B + 9); hd.set(s * x, B + 9, z + (x < 5 ? 1 : 0), shade(fe, 0.5)); }
+    if (crest === 'tuft') hd.line(s * 4, B + 11, 0, s * 6, B + 16, -1, hi, 0.6);
+  }
+  if (crest === 'plume') for (const [x, h] of [[0, 1], [1, 0.75], [-1, 0.75]]) hd.line(x, B + 12, 1, x, B + 12 + 5 * h, -5 - 3 * h, (X, Y, Z) => (Z < -4 ? tint(fe, 0.5) : hi), 0.5);
+}
+function feathers(M, r) { const lo = shade(r.skin, 0.8); bodySkin(M, r, (x, y, z) => ((y + ((x + z) & 1)) % 3 === 0 ? lo : null)); }
+function talons(M, r, col) {
+  for (const n of ['shinL', 'shinR']) {
+    const g = M.parts[n]?.grid; if (!g) continue;
+    const cx = (n === 'shinL' ? 1 : -1) * r.b.legX;
+    carve(g, (x, y) => y <= 6);
+    for (let y = 2; y <= 6; y++) g.disc(cx, 0, 1.1, y, y, (x, yy, z) => ((yy + z) % 2 ? col : shade(col, 0.85)));
+    for (const dx of [-1, 0, 1]) { g.line(cx + dx, 2, 0, cx + dx * 2, 0, 4, col); g.set(cx + dx * 2, 0, 5, 0x2a2420); }
+    g.line(cx, 2, 0, cx, 0, -3, col); g.set(cx, 0, -4, 0x2a2420);
+  }
+}
+
+// A naga (Ryraryus's people): a person's body to the waist and a serpent's below it, standing on its own coils with the
+// rest of the tail curving away behind; banded (or plain, or diamond-backed) scales, pale underneath.
+function serpentBody(M, r, col, pattern) {
+  for (const n of ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) if (M.parts[n]) carve(M.parts[n].grid, () => true);
+  const t = M.part('tail', 'hips', [0, r.Hp, 0]), belly = tint(col, 0.45), dark = shade(col, 0.72), R0 = r.b.hipW - 0.4;
+  // the back's pattern at a point u along the body and dx across it
+  const pat = (u, dx) => {
+    if (pattern === 'plain') return (Math.round(dx) + u) % 3 === 0 ? shade(col, 0.9) : col;
+    if (pattern === 'diamond') return Math.abs((((u % 6) + 6) % 6) - 3) + Math.abs(dx) * 0.8 <= 2.2 ? dark : col;
+    return Math.floor(u / 3) % 2 ? dark : col;
+  };
+  // standing: the body tapers from the hips to the ground, the belly scales down its front
+  for (let y = Math.round(r.Hp + 1); y >= 2; y--) {
+    const k = (r.Hp - y) / r.Hp, rad = R0 - k * 0.9, cz = Math.sin(k * 2.4) * 1.2;
+    t.disc(0, cz, rad, y, y, (x, yy, z) => (z - cz > rad * 0.35 && Math.abs(x) < rad * 0.8 ? (yy & 1 ? belly : shade(belly, 0.94)) : pat(yy, x)));
+  }
+  // the rest of it on the ground, curving away behind, belly down
+  for (let i = 0; i <= 60; i++) {
+    const k = i / 60, rad = (R0 - 0.9) * (1 - k * 0.78), x = Math.sin(k * TAU * 0.85) * 6 * (1 - k * 0.3), z = Math.sin(1.2) * 1.2 - 1 - k * 24, y = rad * 0.75 + 0.5;
+    t.ell(x, y, z, rad, rad * 0.75, rad, (X, Y) => (Y <= y - rad * 0.35 ? belly : pat(i, X - x)));
+  }
+}
+
+// A frost giant (the giants of the Azerlisia peaks): pale blue skin, and frost in the hair, the beard and on the
+// shoulders, or icicles hanging from them, or neither.
+function frostRime(M, r, kind) {
+  if (kind === 'none') return;
+  const hd = M.parts.head.grid, ice = 0xeef6ff, ice2 = 0xc8e0f4, k = kind === 'icicles' ? 0.14 : 0.3;
+  hd.paint((x, y, z, v) => v !== r.skin && v !== r.skin2 && y >= r.B + r.HR - 4 && H(x, y, z) < k, ice);
+  const tor = M.parts.torso.grid, top = []; tor.each((x, y, z) => { if (y >= r.topRow - 2 && !tor.has(x, y + 1, z) && H(x, y, z * 3) < k) top.push([x, y + 1, z]); });
+  for (const q of top) tor.set(...q, ice);
+  if (kind === 'icicles') {
+    for (const x of [-5, -4, -3, 3, 4, 5]) {
+      let lowY = 99, lz = 0; hd.each((X, Y, Z) => { if (X === x && Z >= 0 && Y < lowY) { lowY = Y; lz = Z; } });
+      if (lowY > 90) continue;
+      const n = 2 + (Math.abs(x) % 3);
+      for (let j = 1; j <= n; j++) hd.set(x, lowY - j, lz, j === n ? glow(ice) : j & 1 ? ice2 : ice);
+    }
+  }
+}
+
+// A quagoa (the mole-people of Feo Berkana): a mole's pointed snout with a pink tip, beady eyes, two long front teeth,
+// big digging claws, and fur that takes the sheen of the ore eaten in childhood (the books' detail; how it looks is ours).
+function moleHead(M, r, fur, eye) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, pink = 0xe09a98, bare = mix(fur, 0xc89a90, 0.55), face = tint(fur, 0.14), cz = (Z0 + FZ) / 2 - 0.5;
+  clearHead(M, r);
+  hd.ell(0, B, cz, W - 1.2, 2.8, W - 1.6, (x, y, z) => noise(fur, x, y, z, 0.25));
+  hd.ell(0, B + 6, cz + 0.5, W + 0.5, 5, (FZ - Z0) / 2 + 1, (x, y, z) => noise(z >= FZ - 1 ? face : fur, x, y, z, 0.25));
+  // the snout: furred where it leaves the face, bare and pinkish along its length, a broad pink pad at the end
+  for (let z = FZ - 1; z <= FZ + 8; z++) {
+    const t = (z - FZ + 1) / 9, rad = 2.5 - t * 1.4, cy = B + 4.6 - t * 1.4;
+    for (let x = -3; x <= 3; x++) for (let y = Math.floor(cy - rad); y <= Math.ceil(cy + rad); y++) if (x * x + (y - cy) ** 2 <= (rad + 0.3) ** 2) hd.set(x, y, z, z >= FZ + 7 ? pink : z >= FZ + 2 ? ((y + z) % 3 === 0 ? shade(bare, 0.92) : bare) : noise(face, x, y, z, 0.25));
+  }
+  hd.box(-1, B + 3, FZ + 9, 1, B + 4, FZ + 9, pink); hd.set(0, B + 3, FZ + 9, 0x5a2a2a);
+  hd.box(0, B + 1, FZ + 2, 0, B + 2, FZ + 2, 0xf4ecd0);                                                                    // the front teeth
+  for (const s of [1, -1]) { const z = frontZ(hd, s * 3, B + 7); hd.set(s * 3, B + 7, z, glow(eye)); hd.set(s * 3, B + 8, z, shade(fur, 0.6)); hd.set(s * 4, B + 7, frontZ(hd, s * 4, B + 7), shade(fur, 0.6)); }
+}
+function digClaws(M, r, col) {
+  for (const n of ['L', 'R']) {
+    const g = M.parts['fArm' + n].grid, ax = (n === 'L' ? 1 : -1) * r.armX; let lowY = 99; g.each((x, y) => { if (y < lowY && Math.abs(x - ax) <= 1) lowY = y; });
+    for (const dx of [-1, 0, 1]) { g.line(ax + dx, lowY + 1, 1, ax + dx * 1.3, lowY - 2, 3, col); g.set(Math.round(ax + dx * 1.3), lowY - 3, 3, shade(col, 0.8)); }
+  }
+}
+function oreSheen(M, r, ore, fur) {
+  const sheen = (x, y, z) => (H(x * 3, y, z * 3) < 0.34 ? mix(fur, ore, 0.7) : null);
+  bodySkin(M, r, sheen);
+  const fl = new Set([fur, shade(fur, 0.92), shade(fur, 0.86)]);
+  M.parts.head.grid.paint((x, y, z, v) => fl.has(v) && sheen(x, y, z) != null, (x, y, z) => sheen(x, y, z));
+}
+
+// A zern (the hive-folk under the Abelion Hills): a chitin head with great faceted eyes, mandibles, a pale ruff at the
+// neck and feelers ending in clubs (or long, or none); a shell on the body and wing cases folded down the back.
+function zernHead(M, r, sh, eye, ant) {
+  const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, lo = shade(sh, 0.7), hi = tint(sh, 0.25), ruff = mix(sh, 0xf0e4c0, 0.65), cz = (Z0 + FZ) / 2;
+  clearHead(M, r);
+  hd.ell(0, B + 7, cz, W - 0.2, 5.4, (FZ - Z0) / 2, (x, y, z) => ((y - B) % 3 === 0 ? lo : y > B + 10 ? hi : sh));
+  shell(hd, 0, B, cz, W - 0.5, 1.8, W - 1, (x, y, z) => noise(ruff, x, y, z, 0.35));
+  for (const s of [1, -1]) {
+    hd.ell(s * (W - 1.2), B + 7.5, FZ - 2.5, 2.4, 3, 2.4, (x, y, z) => ((x + y + z) & 1 ? glow(eye) : glow(shade(eye, 0.6))));
+    hd.line(s * 2, B + 3, FZ - 1, s * 2.5, B + 2, FZ + 2, lo, 0.6); hd.line(s * 2.5, B + 2, FZ + 2, s * 0.5, B + 1, FZ + 4, lo, 0.5); hd.set(s, B + 1, FZ + 4, 0xe8dcc0);
+    if (ant === 'long') hd.line(s * 2, B + 11, 1, s * 6, B + 19, -5, lo, 0.4);
+    else if (ant !== 'none') { hd.line(s * 2, B + 11, 1, s * 4, B + 16, -1, lo, 0.4); hd.ell(s * 4.3, B + 16.8, -1.3, 1, 1.2, 1, hi); }
+  }
+}
+function wingCases(M, r, col) {
+  const tor = M.parts.torso.grid, hi = tint(col, 0.3), lo = shade(col, 0.75);
+  for (let y = r.Wt; y <= r.topRow - 2; y++) for (const s of [1, -1]) for (let x = 1; x <= r.chestX + 1; x++) {
+    const z = r.backOf(tor, s * x, y); if (z == null) continue;
+    tor.set(s * x, y, z - 1, x === 2 ? hi : x === r.chestX + 1 || y === r.Wt ? lo : col);
+  }
+}
+
 function tail(M, r, skin, tip) {
   const zb = (r.backOf(M.parts.hips.grid, 0, r.Wt - 3) ?? -3) - 0.5, t = M.part('tail', 'hips', [0, r.Wt - 3, zb]);
   for (let i = 0; i <= 22; i++) { const k = i / 22, y = r.Wt - 3 - k * 10 - k * k * 6, z = zb - i * 0.9, rr = 2.2 - k * 1.5; t.ell(Math.sin(k * 3) * 1.5, y, z, rr, rr, rr, (x, yy, zz) => ((x + yy + zz) % 3 === 0 ? shade(skin, 0.85) : skin)); }
@@ -909,6 +1124,14 @@ export function buildFolk(sp, R) {
     if (R.blank) blankFace(M, r, skin, sp.face === 'smooth');
     if (R.tentacles) tentacleHead(M, r, skin, eyes || 0xf4f0e8, sp.feelers);
     if (R.bull) { bullHead(M, r, skin, eyes || 0x3a1a10, sp.feature ?? R.horn, sp.ring); furCoat(M, r, skin); }
+    if (R.troll) { trollFace(M, r, skin, sp.nose, !!sp.warts); trollHide(M, r); }
+    if (R.cat) { catHead(M, r, skin, eyes || 0xe8c020, sp.beast, sp.feature ?? R.mane, sp.sex === 'f'); catBody(M, r, sp.beast, sp.feature ?? R.mane); }
+    if (R.goat) { goatHead(M, r, skin, eyes || 0xd8a020, sp.feature ?? R.horn, sp.horns, sp.tuft); furCoat(M, r, skin); }
+    if (R.bird) { birdHead(M, r, skin, eyes || 0xe8c020, sp.feature ?? R.beak, sp.crest); feathers(M, r); talons(M, r, sp.feature ?? R.beak); }
+    if (R.serpent) serpentBody(M, r, sp.feature ?? R.coil, sp.pattern);
+    if (R.giant) frostRime(M, r, sp.rime);
+    if (R.mole) { moleHead(M, r, skin, eyes || 0x1a1a10); furCoat(M, r, skin); digClaws(M, r, sp.feature ?? R.claw); if (sp.ore != null) oreSheen(M, r, sp.ore, skin); }
+    if (R.zern) { zernHead(M, r, skin, eyes || 0xe04030, sp.antennae); scales(M, r, skin); wingCases(M, r, sp.feature ?? R.shell); }
     if (R.slime) { slimeGel(M, r, skin); if (sp.core) slimeCore(M, r, sp.core); }
     if (sp.headShape === 'dog') dogHead(M, r, skin, eyes || 0x2a1a12);
     if (sp.headShape === 'mushroom') mushroomHead(M, r, sp.feature ?? 0x8a3a2c, skin, eyes || 0x1a1410);
@@ -924,9 +1147,13 @@ export function buildFolk(sp, R) {
     if (R.zombie) { zombieRot(M, r); if (sp.stitches) zombieStitches(M, r); }
     const extras = [];
     if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
-    if (R.wings || sp.wings) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1));
+    if (!R.bird && (R.wings || sp.wings)) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1));
     if (R.wolf) { furTail(M, r, sp.tailCol ?? D.L.hair); extras.push('tail'); }
     if (R.bull) { cowTail(M, r, skin); extras.push('tail'); }
+    if (R.cat) { catTail(M, r, skin, sp.beast, sp.feature ?? R.mane); extras.push('tail'); }
+    if (R.goat) { shortTail(M, r, skin); extras.push('tail'); }
+    if (R.bird) extras.push(...wings(M, r, sp.wings ?? skin, false, 1));
+    if (R.serpent) extras.push('tail');
     if (sp.back === 'lute') { backLute(M, r); extras.push('lute'); }
     // headgear
     if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);

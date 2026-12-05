@@ -153,9 +153,67 @@ export const RACES = {
     resist: {}, immune: [], critDmg: 0.15, hpPct: 0.1, darkvision: true,
     racial: ['minotaur', 'minotaur_lord'],
   },
+  // ---------------- the peoples of the mountains, the hills and the forest's edges ----------------
+  // (each race's place and canon figure is the books'; the numbers, and anything a description marks as this game's, are not)
+  troll: {
+    name: 'Troll', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'A huge, long-nosed brute, like Gu the War Troll who ruled the east of the forest of Tob. Your wounds close as you watch (this game gives trolls regeneration, as old stories do, and the fear of fire that goes with it).',
+    attr: { str: 3, con: 3, dex: -1, int: -2, cha: -2 }, traits: ['Regeneration: regain 3% of max HP each turn in battle', 'Huge: +10% max HP', 'Burns: fire and acid damage +50%', 'Darkvision'],
+    resist: { fire: 1.5, acid: 1.5 }, immune: [], regen: 0.03, hpPct: 0.1, darkvision: true,
+    racial: ['troll_kin', 'war_troll'],
+  },
+  beastman: {
+    name: 'Beastman', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'A demi-human with the head of a great cat, lion or tiger, from the Beastman nation that raids the Dragon Kingdom and eats the people it takes. Fast, strong, and a hunter\'s nose.',
+    attr: { str: 2, dex: 2, con: 1, int: -2, cha: -2 }, traits: ['Claws and fangs: critical hits deal +15% damage', 'Pounce: +1 move in battle', 'Keen nose: +4 accuracy', 'Darkvision'],
+    resist: {}, immune: [], critDmg: 0.15, move: 1, acc: 4, darkvision: true,
+    racial: ['beastman', 'beast_lord'],
+  },
+  bafolk: {
+    name: 'Bafolk', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'A goat-headed demi-human of the Abelion Hills, one of the hill tribes Jaldabaoth drove against the Holy Kingdom. Their lord Buser wore children\'s skulls; most bafolk are only fierce, sure-footed and hard to surprise.',
+    attr: { str: 2, con: 1, dex: 1, int: -1, cha: -2 }, traits: ['Horns: critical hits deal +10% damage', 'Thick fleece: +1 defence, cold damage −25%', 'Wide eyes: +5 evasion'],
+    resist: { cold: 0.75 }, immune: [], critDmg: 0.1, def: 1, eva: 5,
+    racial: ['bafolk', 'bafolk_lord'],
+  },
+  birdman: {
+    name: 'Birdman', cat: 'Heteromorph', acceptance: 'shunned',
+    desc: 'A winged, beaked heteromorph, like Peroroncino, the guild\'s great archer and the maker of Shalltear. Light bones and a hawk\'s eye: you see far and strike from above.',
+    attr: { dex: 3, wis: 1, str: -1, con: -1 }, traits: ['Winged: ignore height when moving in battle', 'Hawk-eyed: +8 accuracy', 'Hollow bones: blunt damage +25%'],
+    resist: { blunt: 1.25 }, immune: [], flying: true, acc: 8,
+    racial: ['birdman', 'sky_lord'],
+  },
+  naga: {
+    name: 'Naga', cat: 'Demi-human', acceptance: 'hostile', noLegs: true,
+    desc: 'A serpent from the waist down, like Ryraryus, the "Demonic Serpent of the West" of the forest of Tob: long-lived, cunning and patient. You swim like a snake and shrug off venom; boots are no use to you.',
+    attr: { int: 2, wis: 1, con: 1, dex: -1, cha: -1 }, traits: ['Serpent body: swims 60% faster, and water costs no extra movement in battle', 'Venom-proof: poison damage halved', 'Old cunning: mind-affecting effects 25% weaker', 'Cold-blooded: cold damage +25%'],
+    resist: { poison: 0.5, mental: 0.75, cold: 1.25 }, immune: [], swim: true,
+    racial: ['naga', 'naga_elder'],
+  },
+  frost_giant: {
+    name: 'Frost Giant', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'A giant of the frozen peaks of the Azerlisia Mountains, where the frost giant tribes hunt everything else. Half again a man\'s height, untroubled by the cold, and too big to miss.',
+    attr: { str: 4, con: 3, dex: -2, int: -1, cha: -2 }, traits: ['Giant: +20% max HP', 'Frost-born: cold damage −75%', 'Thaws: fire damage +25%', 'Too big to miss: −6 evasion'],
+    resist: { cold: 0.25, fire: 1.25 }, immune: [], hpPct: 0.2, eva: -6,
+    racial: ['frost_giant', 'giant_jarl'],
+  },
+  quagoa: {
+    name: 'Quagoa', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'A mole-like burrower of the Azerlisia Mountains, whose people took the dwarven capital Feo Berkana and raise food lizards in the deep. A quagoa\'s fur takes the strength of the ore it ate as a child.',
+    attr: { con: 2, str: 1, dex: 1, int: -1, cha: -2 }, traits: ['Ore-hardened fur: +2 defence', 'Burrower: mining +25%', 'Darkvision'],
+    resist: {}, immune: [], def: 2, darkvision: true, craft: { mining: 1.25 },
+    racial: ['quagoa', 'quagoa_clanlord'],
+  },
+  zern: {
+    name: 'Zern', cat: 'Demi-human', acceptance: 'hostile',
+    desc: 'An insect-like demi-human of the hive-towns under the Abelion Hills, where males are few and a prince is precious. Colour-blind and hard-shelled; the zern were the first of Jaldabaoth\'s slaves to rise against him.',
+    attr: { dex: 2, con: 1, int: 1, cha: -2 }, traits: ['Shell: +2 defence', 'Faceted eyes: +4 accuracy', 'Hive-minded: mind-affecting effects 25% weaker', 'Brittle in fire: fire damage +25%', 'Darkvision'],
+    resist: { mental: 0.75, fire: 1.25 }, immune: [], def: 2, acc: 4, darkvision: true,
+    racial: ['zern', 'hive_lord'],
+  },
 };
 
-export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'lizardman', 'werewolf', 'dragonoid', 'vampire', 'skeleton', 'zombie', 'dullahan', 'demon', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
+export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'vampire', 'skeleton', 'zombie', 'dullahan', 'demon', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
 
 // Where a new character can wake up.
 export const ORIGINS = {

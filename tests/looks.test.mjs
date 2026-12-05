@@ -106,7 +106,8 @@ test('appearances vary by race: each people has its own hair styles, colours, ey
   assert.equal(rows('orc').paint.label, 'War paint'); assert.equal(rows('elf').paint.label, 'Markings');
   assert.ok(!rows('slime', 'f').paint && !rows('slime', 'f').scar && !rows('vampire').freckles);
   // a race's own features
-  for (const [race, key] of [['dullahan', 'head'], ['angel', 'wingPairs'], ['lizardman', 'crest'], ['insectoid', 'antennae'], ['orc', 'tusks'], ['goblin', 'ears'], ['slime', 'core'], ['skeleton', 'wear'], ['zombie', 'stitches'], ['minotaur', 'ring'], ['brain_eater', 'feelers'], ['automaton', 'joints'], ['doppelganger', 'face'], ['dragonoid', 'horns'], ['demon', 'horns']]) {
+  for (const [race, key] of [['dullahan', 'head'], ['angel', 'wingPairs'], ['lizardman', 'crest'], ['insectoid', 'antennae'], ['orc', 'tusks'], ['goblin', 'ears'], ['slime', 'core'], ['skeleton', 'wear'], ['zombie', 'stitches'], ['minotaur', 'ring'], ['brain_eater', 'feelers'], ['automaton', 'joints'], ['doppelganger', 'face'], ['dragonoid', 'horns'], ['demon', 'horns'],
+    ['troll', 'nose'], ['beastman', 'beast'], ['bafolk', 'tuft'], ['birdman', 'crest'], ['naga', 'pattern'], ['frost_giant', 'rime'], ['quagoa', 'ore'], ['zern', 'antennae']]) {
     assert.ok(rows(race)[key], `${race} has ${key}`);
     assert.ok(!rows('human')[key], `a human has no ${key}`);
   }

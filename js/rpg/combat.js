@@ -3,6 +3,7 @@
 import { ABILITIES, STATUS_NAMES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
+import { RACES } from '../data/races.js';
 import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext } from './character.js';
 import { RNG, clamp } from '../core/math.js';
 import { charTraits, monsterTraits, charAI } from './traits.js';
@@ -525,7 +526,7 @@ export class Battle {
         if (!u.flying && this.groundAt(nx, nz)?.type === 'bones') continue; // Wall of Skeleton
         const dh = this.h(nx, nz) - this.h(c.x, c.z);
         if (!u.flying && (dh > 2 || dh < -4)) continue;
-        let cost = c.cost + 1 + (!u.flying && dh === 2 ? 1 : 0) + (!u.flying && this.grid.water[this.idx(nx, nz)] && u.race !== 'lizardman' ? 1 : 0)
+        let cost = c.cost + 1 + (!u.flying && dh === 2 ? 1 : 0) + (!u.flying && this.grid.water[this.idx(nx, nz)] && !RACES[u.race]?.swim ? 1 : 0)
           + (!u.flying && this.groundAt(nx, nz)?.type === 'brambles' ? 1 : 0);
         if (cost > max) continue;
         const k = nx + ',' + nz;

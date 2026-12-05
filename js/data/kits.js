@@ -160,6 +160,71 @@ export const RACE_KITS = {
       add(k, 'roast_meat', 2); add(k, 'ale', 2);
     },
   },
+  troll: {
+    coin: 20, note: 'Troll: a club or a great axe, hides, no hat, a great deal of raw meat, and nothing that burns.',
+    apply(k) {
+      swap(k, 'longsword_crude', 'club'); swap(k, 'mace_crude', 'club'); swap(k, 'battleaxe_crude', 'greataxe_crude');
+      if (k.equip.body === 'leather_armor') k.equip.body = 'hide_armor';
+      delete k.equip.head; k.items = k.items.filter(([id]) => id !== 'alchemist_fire'); add(k, 'raw_meat', 5);
+    },
+  },
+  beastman: {
+    coin: 50, note: 'Beastman: a raider\'s kit, light armour that leaves the claws free, and dried meat from the last raid.',
+    apply(k) {
+      if (k.equip.main === 'wraps') k.equip.main = 'knuckles_iron';
+      if (k.equip.body === 'hide_armor') k.equip.body = 'leather_armor';
+      delete k.equip.hands; add(k, 'roast_meat', 3);
+    },
+  },
+  bafolk: {
+    coin: 40, note: 'Bafolk: a spear for warriors on the hill raids, a cloak against the mountain wind, no hat over the horns.',
+    apply(k, cls) {
+      if (cls === 'warrior') { k.equip.main = 'spear_crude'; delete k.equip.off; }
+      if (k.equip.head === 'leather_cap' || k.equip.head === 'wizard_hat') delete k.equip.head;
+      k.equip.cloak = 'cloak'; add(k, 'raw_meat', 2);
+    },
+  },
+  birdman: {
+    coin: 110, note: 'Birdman: rangers carry a longbow, as Peroroncino did; no cloak over the wings, and light armour only.',
+    apply(k) {
+      swap(k, 'shortbow', 'longbow_crude');
+      delete k.equip.cloak; if (k.equip.body === 'hide_armor') k.equip.body = 'leather_armor';
+      add(k, 'rations', 2);
+    },
+  },
+  naga: {
+    coin: 140, note: 'Naga: no boots for a serpent\'s body, a spear or a mage\'s staff, and an antidote you do not need but others will pay for.',
+    apply(k, cls) {
+      delete k.equip.feet;
+      if (cls === 'warrior') { k.equip.main = 'spear_crude'; delete k.equip.off; }
+      add(k, 'antidote', 2); add(k, 'raw_meat', 2);
+    },
+  },
+  frost_giant: {
+    coin: 40, note: 'Frost Giant: everything bigger. Axes, great axes and clubs, hides, a fur hat, and enough meat for three.',
+    apply(k) {
+      swap(k, 'battleaxe_crude', 'greataxe_crude'); swap(k, 'longsword_crude', 'battleaxe_crude'); swap(k, 'mace_crude', 'club');
+      if (k.equip.body === 'leather_armor') k.equip.body = 'hide_armor';
+      k.equip.head = 'fur_hat'; add(k, 'roast_meat', 5);
+    },
+  },
+  quagoa: {
+    coin: 70, note: 'Quagoa: a pickaxe for the tunnels, and a lump of ore to eat when the clan is not looking.',
+    apply(k) {
+      if (k.equip.main === 'wraps') k.equip.main = 'knuckles_iron';
+      if (k.equip.head === 'leather_cap') delete k.equip.head;
+      add(k, 'pickaxe', 1); add(k, 'iron_ore', 2); add(k, 'raw_meat', 2);
+    },
+  },
+  zern: {
+    coin: 60, note: 'Zern: the shell is your armour, so you wear no mail or helm; a spear for the hive\'s soldiers.',
+    apply(k, cls) {
+      if (['chainmail', 'hide_armor', 'leather_armor'].includes(k.equip.body) && (cls === 'fighter' || cls === 'warrior')) k.equip.body = 'clothes';
+      delete k.equip.head;
+      if (cls === 'warrior') { k.equip.main = 'spear_crude'; delete k.equip.off; }
+      add(k, 'herb_stew', 2);
+    },
+  },
 };
 
 // The full kit for a race and class: { equip: {slot: id}, items: [[id, n]], coin, notes }.

@@ -171,12 +171,12 @@ export const METHODS = {
     make(S, o) { const k = pactKind(S) || 'infernal'; return { race: k === 'divine' ? 'angel' : 'demon', cls: o.type === 'healer' ? 'cleric' : o.type === 'fighter' || o.type === 'guard' ? 'warrior' : 'thief', form: o.type === 'familiar' ? (k === 'divine' ? 'wisp' : 'imp') : k === 'divine' ? 'angel' : null, monster: k === 'divine' && o.type === 'fighter' ? 'archangel_flame' : null }; },
   },
   kin: {
-    name: 'Call your kin', icon: 'people', by: 'Goblin, Orc, Ogre or Lizardman at level 3+, near their homeland',
+    name: 'Call your kin', icon: 'people', by: 'A people with a homeland on the map (goblin, orc, ogre, lizardman, troll, naga, frost giant, quagoa) at level 3+, near it',
     desc: 'Go to your people and prove yourself. Those who follow you want food, a share of the spoils and respect.',
     who(S, w) {
       const out = [];
       const r = race(S), home = KIN_HOME[r];
-      if (!home || L(S) < 3) out.push('Goblin, Orc, Ogre or Lizardman race at level 3+');
+      if (!home || L(S) < 3) out.push('A goblin, orc, ogre, lizardman, troll, naga, frost giant or quagoa at level 3+ (the other peoples\' homelands are off the map)');
       else if (!near(w?.pos, home, 70)) out.push(`At your people's home: ${home.map((h) => PLACES[h].name).join(' or ')}`);
       if ((S.player.deeds?.battles_won || 0) < 5) out.push('5 battles won, to prove your strength');
       return out;
@@ -214,7 +214,10 @@ export const METHODS = {
   },
 };
 
-const KIN_HOME = { goblin: ['goblincamp', 'tob'], orc: ['goblincamp', 'mountains', 'hideout'], ogre: ['mountains', 'tob'], lizardman: ['greenclaw', 'lake'] };
+// where each people lives on the map (the Great Forest of Tob held Gu the War Troll and Ryraryus the naga in the books; the
+// frost giants and the quagoa live in the Azerlisia Mountains, whose foothills are on the map)
+const KIN_HOME = { goblin: ['goblincamp', 'tob'], orc: ['goblincamp', 'mountains', 'hideout'], ogre: ['mountains', 'tob'], lizardman: ['greenclaw', 'lake'],
+  troll: ['tob', 'mountains'], naga: ['tob'], frost_giant: ['mountains'], quagoa: ['mountains'] };
 const APPRENTICE_TYPES = {
   fighter: ['fighter', 'guard', 'laborer', 'smith'],
   warrior: ['fighter', 'guard', 'laborer', 'hunter'],

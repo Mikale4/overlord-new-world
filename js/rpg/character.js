@@ -637,6 +637,7 @@ export function equipProblem(c, id, slot) {
   if (!it) return 'Unknown item';
   if (!slotFor(it, c)) return 'Not equipment';
   if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
+  if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return 'A serpent\'s body has no feet to wear them on';
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
   if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
   return null;
@@ -839,7 +840,8 @@ export function disguiseLevel(c) {
   for (const s of ['head', 'body', 'cloak']) d = Math.max(d, ITEMS[c.equip[s]]?.disguise || 0);
   if (c.equip.cloak && d > 0) d = Math.min(0.95, d + 0.1);
   if (ITEMS[c.equip.body]?.wc === 'heavy' && ITEMS[c.equip.head]?.disguise) d = Math.min(0.95, d + 0.15);
-  if (['lizardman', 'orc'].includes(c.race)) d *= 0.7; // body shape gives you away
+  if (['lizardman', 'orc', 'troll', 'quagoa', 'zern'].includes(c.race)) d *= 0.7; // body shape gives you away
+  if (['frost_giant', 'naga', 'birdman'].includes(c.race)) d *= 0.4; // and no cloak hides a giant, a serpent's tail or wings
   return d;
 }
 

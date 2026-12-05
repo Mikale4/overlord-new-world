@@ -216,25 +216,29 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Face: 10 eye colours, an odd second eye, freckles, a scar over an eye or on the cheek, face paint, spectacles and
     earrings.
   - Race: a demon's horns and tail, an angel's wings and halo, a werewolf's tail, a dragonoid's scales, a dullahan's
-    collar and a minotaur's horns.
+    collar, a minotaur's horns, a beastman's mane and markings, a bafolk's horns, a birdman's beak and wings, a naga's
+    scales, a quagoa's claws and a zern's wing cases.
   - Clothes: 15 colours for the shirt or dress and 8 for trousers or legwear.
   A race without hair or a face (skeletons, insectoids, automatons, minotaurs and the like) gets only the rows that
   fit it. Picking a race rolls a random look that can use every option.
 - **Looks follow the race.** Hair colours, eye colours, skins and face details are each race's own: elves get silver,
   gold and green-tinted hair and leaf-green or violet eyes, dark elves silver, white and lilac hair, dwarves copper
   and iron-grey beards, vampires red eyes and pale skin, demons gold or ember eyes and red, charcoal or mauve skin,
-  and so on; a slime gets no freckles or face paint. 20 races also get a row of their own: a
+  and so on; a slime gets no freckles or face paint. 28 races also get a row of their own: a
   demon's horn shape, an angel's one to three pairs of wings, ear shapes for elves and goblins, tusks for orcs and
   ogres, a lizardman's crest, an insectoid's feelers, a dragonoid's horns, a slime's core, a skeleton's bones
   (clean, cracked, mossy or charred), a zombie's stitches, fangs, a minotaur's nose ring, an automaton's joints, a
-  brain eater's feelers and a doppelganger's face. These rows are this game's own designs, not canon, except where
-  a canon character shows the race's look.
+  brain eater's feelers, a doppelganger's face, a troll's nose and warts, a beastman's kind (lion, tiger or leopard),
+  a bafolk's horn shape and beard, a birdman's crest, a naga's scale pattern, a frost giant's rime, a quagoa's ore
+  sheen and a zern's feelers. These rows are this game's own designs, not canon, except where a canon character
+  shows the race's look.
 - **The Dullahan's head.** In *Overlord* a dullahan is not headless the way the folk-tale rider is: Yuri Alpha, the
   dullahan battle maid, wears her head on her neck, held on by her choker, and can take it off. So a Dullahan's head
   sits on its collar by default, as hers does. The Race row also lets you carry it in your arm or have it float
   above the collar; those two are this game's own.
-- 23 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Lizardman, Werewolf, Dragonoid,
-  Vampire, Skeleton, Zombie, Dullahan, Demon, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
+- 31 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
+  Frost Giant, Naga, Zern, Lizardman, Birdman, Werewolf, Dragonoid, Vampire, Skeleton, Zombie, Dullahan, Demon, Angel,
+  Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
   has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
   and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
   goblins are harder to notice and hit 15% harder from behind or from hiding, and lizardmen swim 60% faster.
@@ -252,8 +256,43 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Every one of them has its own racial class line (two levels of the race, then two job-gated branches), its own
   feature for each class family, its own model, and townsfolk who react to it. Ogres can call their kin near the
   mountains like goblins and orcs; half-elves can be trained as apprentices.
+- **The mountain, hill and forest peoples**, eight more from the books. The peoples and where they live are canon; the
+  numbers, the class lines and how they look are this game's (each look is drawn from the books' few words):
+  - **Troll** (Gu the War Troll's people, who held the east of the Great Forest of Tob): regains 3% of max HP each
+    turn in battle, +10% max HP, darkvision, but fire and acid hurt 50% more. (The regeneration and the weakness to
+    fire and acid are the folklore troll's, used here; the books' war trolls are big, armed fighters, and nothing
+    found says they regenerate.) Drawn tall and heavy, with a long,
+    hooked or bulbous nose, ears swept back to a point, a heavy brow and a mottled hide.
+  - **Beastman** (the beastmen whose nation raids the Dragon Kingdom): critical hits +15% damage, +1 move, +4
+    accuracy, darkvision. A cat's head (a lion's mane, a tiger's stripes or a leopard's spots) and a long tail.
+  - **Bafolk** (the goat-headed tribes of the Abelion Hills, whom Jaldabaoth gathered): critical hits +10% damage,
+    +1 defence, cold −25%, +5 evasion. A goat's head with swept, curled or long horns and a beard.
+  - **Birdman** (Peroroncino of Ainz Ooal Gown was one): ignores height when moving in battle (it flies), +8
+    accuracy, but blunt damage +25%. A raptor's head and hooked beak, feathers, wings at the shoulders, talons.
+  - **Naga** (Ryraryus, who held the west of the Forest of Tob): swims 60% faster and water costs no extra movement
+    in battle, poison halved, mind effects 25% weaker, cold +25%. A person to the waist and a serpent below it, so it
+    cannot wear boots; the rest of the tail lies in coils behind.
+  - **Frost Giant** (the giants of the Azerlisia peaks): +20% max HP, cold −75%, fire +25%, −6 evasion. The
+    biggest figure a player can be (1.4 times a man; the books' giants are bigger still), pale blue, with frost or
+    icicles in the hair and beard. Its lord class, the Giant Jarl, is named with this game's word.
+  - **Quagoa** (the mole-people of the tunnels under the Azerlisia Mountains, at war with the dwarves): +2 defence,
+    mining +25%, darkvision. A mole's snout and digging claws; fur can take the sheen of the ore it was raised on,
+    as the books say quagoa fur does.
+  - **Zern** (the hive-folk of the Abelion Hills, few of them male): +2 defence, +4 accuracy, mind effects 25%
+    weaker, fire +25%, darkvision. A chitin head with great faceted eyes, mandibles and feelers, a pale ruff, and
+    wing cases folded down the back.
+
+  Each has its racial class line (the race, then a lord: War Troll, Beast Lord, Bafolk Lord, Sky Lord, Naga Elder,
+  Giant Jarl, Quagoa Clan Lord, Hive Prince) and two job-gated branches with their own signature skills (Troll
+  Crusher or Troll Hexer, Beast Reaver or Fang Stalker, Hill Raider or Hill Shaman, Sky Archer or Storm Caller, Coil
+  Warden or Naga Sorcerer, Frost Reaver or Rime Priest, Ore Fang or Tunnel Shaman, Hive Lancer or Hive Singer); its
+  own racial skills, each in a form for every calling; a feature for each of the seven class families; and its own
+  starting kit (a naga's has no boots, a quagoa's has a pickaxe). Trolls and naga can call their kin in the Forest of
+  Tob, trolls, frost giants and quagoa in the Azerlisia Foothills; the other four peoples' homelands are off the map.
+  A hood hides a troll, quagoa or zern less well than a human-shaped body, and a giant, a naga or a birdman hardly at
+  all.
 - **The same class plays differently for every race.** Classes fall into seven families (warriors, rangers, rogues,
-  priests, arcane casters, druids, monks), and each of the 23 races has its own feature for each family: 161 racial
+  priests, arcane casters, druids, monks), and each of the 31 races has its own feature for each family: 217 racial
   class features, all different within a family. You pick one up with your first level in that family. They are real
   numbers and battle traits on the character sheet, for example:
   - a Dwarf warrior holds the line (Guard Stance), but a Dwarf mage's armour spoils fewer spells;
@@ -348,18 +387,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (the blood Empowers your prayers) and Bat Swarm for a druid. The form follows your build: put more levels into
     another kind of job and your racial abilities change shape, and the level-up message says so. The character
     sheet shows your calling and what it is made of, and every racial skill's window lists all five forms.
-  - *Branches.* Every racial line splits by job, the way Skeleton Warrior and Skeleton Mage always did. There are 37
+  - *Branches.* Every racial line splits by job, the way Skeleton Warrior and Skeleton Mage always did. There are 56
     branch classes, each needing levels in a kind of job (any mix counts), for example:
     - Vampire → Blood Knight (3 warrior-job levels), Blood Magus or Night Stalker;
     - Goblin → Goblin Cutthroat or Goblin Hexer;
     - Zombie → Grave Brute or Plague Priest;
     - Angel → Dominion or Virtue;
     - Automaton → Gunner Frame or Spellforge Frame;
-    - Werewolf → Moon Hunter or Moon Priest, and Minotaur → Minotaur Axelord or Maze Warden.
+    - Werewolf → Moon Hunter or Moon Priest, and Minotaur → Minotaur Axelord or Maze Warden;
+    - Naga → Coil Warden or Naga Sorcerer, and Birdman → Sky Archer or Storm Caller.
     Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
     screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
     teaches Brimstone Rain.
-- 524 abilities: 161 racial class features; 124 calling forms of racial abilities; and 239 other skills, passives and
+- 811 abilities: 217 racial class features; 164 calling forms of racial abilities; and 430 other skills, passives and
   spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
   base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
   Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
@@ -1796,7 +1836,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   clothes with seams, folds, trims, belts and pouches. `js/render/folk.js` extends it to every race and class here:
   pointed ears, tusks, lizard snouts and tails, horns, feathered wings and halos, skeletons, insect and construct heads,
   a werewolf's ears and brush, a dragonoid's scales, a slime's dripping gel, a dullahan's high collar, a brain eater's
-  feelers, an ogre's brow and a minotaur's bull head;
+  feelers, an ogre's brow, a minotaur's bull head, a troll's nose, a beastman's cat's head, a bafolk's goat's head, a
+  birdman's beak and talons, a naga's serpent body, a frost giant's rime, a quagoa's snout and claws and a zern's
+  chitin;
   mail, plate (pauldrons, couters, greaves, tassets), leather, furs, robes and a maid's uniform; closed helms, hoods,
   cowls, masks and crowns; capes; and weapons and shields at the same scale. They walk with knees and elbows. Weapons
   are held the way they are used: staffs and bows stay upright in the fist, spears and halberds stand upright at rest
@@ -1887,11 +1929,13 @@ These are honestly missing or only partial. None of them has a button pretending
   Kingdom's founding and the reformed Adventurers' Guild in E-Rantel. Jaldabaoth's invasion of the Holy Kingdom, the
   Dwarf Kingdom's war with the quagoa, the fall of the Royal Capital and the later volumes are not played out (you can
   travel to the dwarven tunnels and other lands, but their stories do not happen).
-- **Not every race and class in the books is playable.** These are not in the game yet: trolls, beastmen, bafolk,
-  birdmen, naga, frost giants, quagoa and zern. Most need a body the figure builder can't make yet (wings for arms, a
-  snake's tail, a giant's size).
+- **Not every creature in the books is a playable race.** Dragons, the undead and devils beyond the kinds above, and
+  the books' monsters that are not peoples cannot be chosen. A frost giant is drawn at 1.4 times a man's height, not
+  the books' full size, so it fits through doors.
 - **Some of what was added is this game's own invention, not canon:**
   - the new races' exact traits and their racial class lines;
+  - how the troll, beastman, bafolk, birdman, naga, frost giant, quagoa and zern are drawn (a birdman's wings at the
+    shoulders, a zern's wing cases, a naga's coils), the troll's regeneration and fear of fire, and the Giant Jarl;
   - everything about children: who can have them, how long it takes, how they grow, the temple's orphans;
   - the Samurai's sheath rules and skill names;
   - where guns come from (a YGGDRASIL design copied by a few southern and dwarven smiths);

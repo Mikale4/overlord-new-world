@@ -31,6 +31,14 @@ export const EXTRA_SKINS = {
   brain_eater: [0x9a8ab8, 0xc8a8a0, 0x7a9a9a],
   ogre: [0x7a8a6a, 0xc8a080, 0x6a5a4a],
   minotaur: [0x6a5a50, 0xa87048, 0x3a2a20],
+  troll: [0x4a5a3a, 0x8a7a5a, 0x6a6a6a],
+  beastman: [0xf0e0c0, 0x3a2a1a, 0xb87a3a],
+  bafolk: [0xc8a878, 0x5a4a3a, 0xf4f0e8],
+  birdman: [0x8a2a1a, 0xc8a050, 0x4a5a3a],
+  naga: [0xf0dcc0, 0x8a6a4a, 0x9ab08a],
+  frost_giant: [0xe8f0f4, 0x8aa0b8, 0xc8d8d0],
+  quagoa: [0x2a2420, 0x8a7a6a, 0x6a5a5a],
+  zern: [0x1a1a1a, 0x8a7a2a, 0x4a2a4a],
 };
 export const HAIR_COLOURS = [0x1a1a1a, 0x2a1a10, 0x5a3a1a, 0x84492a, 0x9a3a1a, 0xc8642a, 0x8a6a3a, 0xc8a050, 0xe8d8a0, 0xf0ece0, 0x9c9ca6, 0xe8e6ea, 0x2a3a6a, 0x5a3a7a];
 export const EYE_COLOURS = [0x4568b4, 0x6e4628, 0x3f7c4e, 0x8c6c2c, 0x7a8090, 0xc89a2a, 0xd0102a, 0x7a4ab0, 0x60a0ff, 0x30c0a0];
@@ -54,6 +62,9 @@ export const RACE_HAIR_COLOURS = {
   dragonoid: [0xe8e6ea, 0x9c9ca6, 0x1a1a1a, 0x5a3a1a, 0x8a1a1a, 0x2a4a3a, 0xc8a24a],
   slime: [0xa8e070, 0x80d0e0, 0xf0d870, 0xe098c0, 0xe8d8a0, 0xb890e0, 0xf0f0f8],
   dullahan: [0x1a1a1a, 0x2a1a10, 0xe8e6ea, 0x5a3a1a, 0xc8a050, 0x9c9ca6],
+  troll: [0x2a2a1a, 0x4a4a3a, 0x6a5a3a, 0x1a1a10, 0x5a6a3a, 0x8a8a70],
+  naga: [0x1a1a1a, 0x3a3a2a, 0xe8e6ea, 0x5a6a4a, 0x2a4a3a, 0x9c9ca6, 0x5a3a1a],
+  frost_giant: [0xf0f4f8, 0xc8dcec, 0x9ab0c8, 0xe8e0c0, 0x8a3a1a, 0x5a6a7a],
 };
 const NATURAL_EYES = [0x4568b4, 0x6e4628, 0x3f7c4e, 0x8c6c2c, 0x7a8090, 0xc89a2a];
 export const RACE_EYES = {
@@ -78,6 +89,9 @@ export const RACE_EYES = {
   slime: [0x2a6ab0, 0x1a1a2a, 0xd0102a, 0xe8e8f0, 0x7a4ab0, 0x3f7c4e],
   dullahan: [0x8ab0d0, 0x7a8090, 0x3f7c4e, 0x7a4ab0, 0xd0102a],
   minotaur: [0x3a1a10, 0xd0302a, 0x1a1a10, 0xe8a020],
+  troll: [0xe8c020, 0xd0302a, 0xe87a1a, 0x9ac030], beastman: [0xe8c020, 0x9ac030, 0xe8a020, 0x60a0ff], bafolk: [0xd8a020, 0xc87a1a, 0x8a6a2a, 0x9a3a1a],
+  birdman: [0xe8c020, 0xe87a1a, 0x1a1a10, 0xd0302a], naga: [0xe8c020, 0x9ac030, 0xd0302a, 0x30c0a0], frost_giant: [0x60a0ff, 0xa8d8f0, 0x4568b4, 0xe8f0ff],
+  quagoa: [0x1a1a10, 0xd0302a, 0x8a6a2a, 0x6e4628], zern: [0xe04030, 0xe8c020, 0x30c0a0, 0x9a3ad0],
 };
 export const BEARD_NAME = { none: 'None', stubble: 'Stubble', moustache: 'Moustache', goatee: 'Goatee', short: 'Beard', long: 'Long beard', forked: 'Forked beard', braided: 'Braided beard', great: 'Great beard' };
 export const BUILD_NAME = { slim: 'Slim', average: 'Average', stocky: 'Stocky', heavy: 'Heavy' };
@@ -90,8 +104,9 @@ const FACE_ROWS = {
   dwarf: ['freckles', 'scar', 'glasses', 'earring'], goblin: ['scar', 'paint', 'earring'], orc: ['scar', 'paint', 'earring'], ogre: ['scar', 'paint', 'earring'],
   vampire: ['eye2', 'scar', 'earring'], zombie: ['eye2', 'scar'], demon: ['eye2', 'scar', 'paint', 'glasses', 'earring'], angel: ['eye2', 'paint'],
   werewolf: ['eye2', 'freckles', 'scar', 'earring'], dragonoid: ['eye2', 'scar', 'earring'], slime: ['eye2'], dullahan: ['eye2', 'glasses', 'scar', 'earring'],
+  troll: ['scar', 'paint', 'earring'], naga: ['eye2', 'scar', 'paint', 'earring'], frost_giant: ['eye2', 'scar', 'paint', 'earring'],
 };
-const PAINT_LABEL = { orc: 'War paint', goblin: 'War paint', ogre: 'War paint', elf: 'Markings', dark_elf: 'Markings', demon: 'Markings', angel: 'Sigils' };
+const PAINT_LABEL = { orc: 'War paint', goblin: 'War paint', ogre: 'War paint', troll: 'War paint', frost_giant: 'Woad', naga: 'Markings', elf: 'Markings', dark_elf: 'Markings', demon: 'Markings', angel: 'Sigils' };
 // a race's own features (render/folk.js reads these off the look)
 const DEMON_TAILS = [0x2a2020, 0x8a1a1a, 0xd8d0c0];
 const ANGEL_WINGS = [0xf4f4ff, 0xf0e0a0, 0xa8a8b0, 0x2a2a30];
@@ -101,8 +116,14 @@ export const FEATURE = {
   dragonoid: { label: 'Scales', values: [0x3a6a5a, 0x8a2a1a, 0x2a3a6a, 0xc8a24a, 0x1a1a1e, 0xe8e6ea] },
   dullahan: { label: 'Collar', values: [0x1a1a1e, 0xf4f2ee, 0x8a1a2a, 0x2a3a6a, 0xc8a24a] },
   minotaur: { label: 'Horns', values: [0xe8e0c8, 0x3a3a3a, 0x8a7a5a, 0x6a5a4a] },
+  beastman: { label: 'Mane and markings', values: [0x6a3a1a, 0x2a1a10, 0xc8902a, 0x1a1a1a, 0xe8e0d0] },
+  bafolk: { label: 'Horns', values: [0x8a7a5a, 0x3a3a3a, 0xe8e0c8, 0x6a4a2a] },
+  birdman: { label: 'Beak and talons', values: [0xe8b020, 0x3a3a3a, 0xe8e0c8, 0xd86a2a] },
+  naga: { label: 'Scales', values: [0x4a6a3a, 0x2a3a2a, 0x8a6a2a, 0x3a4a6a, 0x6a2a2a, 0xc8b070] },
+  quagoa: { label: 'Claws', values: [0xe8e0c8, 0x3a3430, 0xc8a050, 0x9aa0a8] },
+  zern: { label: 'Wing cases', values: [0x8a6a2a, 0x2a2a30, 0x6a1a1a, 0x2a5a3a, 0xc8a02a] },
 };
-const featureDefault = (race) => { const R = RACE_LOOK[race] || {}; return R.scaled ?? R.collar ?? R.horn ?? null; };
+const featureDefault = (race) => { const R = RACE_LOOK[race] || {}; return R.scaled ?? R.collar ?? R.horn ?? R.mane ?? R.beak ?? R.coil ?? R.claw ?? R.shell ?? null; };
 
 export const skinsFor = (race) => [...new Set([...(RACE_LOOK[race] || RACE_LOOK.human).skins, ...(EXTRA_SKINS[race] || [])])];
 export const hairsFor = (race) => [...new Set([...((RACE_LOOK[race] || RACE_LOOK.human).hairs || []), ...(RACE_HAIR_COLOURS[race] || NATURAL_HAIR)])];
@@ -132,6 +153,14 @@ const RACE_ROWS = {
   brain_eater: [choice('feelers', 'Feelers', [[null, 'Four'], ['six', 'Six'], ['short', 'Short']], 'Race')],
   automaton: [swatch('joints', 'Joints', [0xc8a24a, 0x70767f, 0xb87333, 0x1a1a1e], 'Race', 'Plating')],
   doppelganger: [choice('face', 'Face', [[null, 'Three holes'], ['smooth', 'Smooth']], 'Race')],
+  troll: [choice('nose', 'Nose', [[null, 'Long'], ['hooked', 'Hooked'], ['bulbous', 'Bulbous']], 'Race'), choice('warts', 'Warts', [[false, 'None'], [true, 'Warty']], 'Race')],
+  beastman: [choice('beast', 'Kind', [[null, 'Lion'], ['tiger', 'Tiger'], ['leopard', 'Leopard']], 'Race')],
+  bafolk: [choice('horns', 'Horn shape', [[null, 'Swept back'], ['curled', 'Curled'], ['long', 'Long']], 'Race'), choice('tuft', 'Beard', [[null, 'Goatee'], ['long', 'Long'], ['none', 'None']], 'Race')],
+  birdman: [choice('crest', 'Crest', [[null, 'Smooth'], ['plume', 'Plume'], ['tuft', 'Ear tufts']], 'Race'), swatch('wings', 'Wings', [0xf4f0e8, 0x1a1a20, 0xb8862a, 0xc84a2a, 0x4a6a9a], 'Race', 'Same')],
+  naga: [choice('pattern', 'Pattern', [[null, 'Banded'], ['plain', 'Plain'], ['diamond', 'Diamonds']], 'Race')],
+  frost_giant: [choice('rime', 'Rime', [[null, 'Frosted'], ['icicles', 'Icicles'], ['none', 'None']], 'Race')],
+  quagoa: [swatch('ore', 'Ore sheen', [0xc0c6cc, 0xd4a82a, 0xb87333, 0x50607a], 'Race', 'None')],
+  zern: [choice('antennae', 'Feelers', [[null, 'Clubbed'], ['long', 'Long'], ['none', 'None']], 'Race')],
 };
 export const RACE_KEYS = [...new Set(Object.values(RACE_ROWS).flat().map((r) => r.key))];
 
@@ -139,7 +168,7 @@ export const RACE_KEYS = [...new Set(Object.values(RACE_ROWS).flat().map((r) => 
 // A choice's values are [value, name]; a swatch's are colours; `none` names the empty choice ('None', 'Same').
 export function lookOptions(race, sex) {
   const R = RACE_LOOK[race] || RACE_LOOK.human, fem = sex === 'f', face = plainFace(race, R), styles = HAIR_STYLES[fem ? 'f' : 'm'];
-  const rows = [swatch('skin', R.bones ? 'Bone' : R.construct ? 'Plating' : R.insect || race === 'lizardman' ? 'Scales' : R.bull ? 'Hide' : R.slime ? 'Gel' : 'Skin', skinsFor(race), 'Body')];
+  const rows = [swatch('skin', R.skinLabel ?? (R.bones ? 'Bone' : R.construct ? 'Plating' : R.insect || race === 'lizardman' ? 'Scales' : R.bull ? 'Hide' : R.slime ? 'Gel' : 'Skin'), skinsFor(race), 'Body')];
   if (!smallFolk(race)) rows.push(choice('height', 'Height', HEIGHTS, 'Body'));
   rows.push(choice('build', 'Build', Object.entries(BUILD_NAME), 'Body'));
   if (!R.noHair && race !== 'skeleton') {

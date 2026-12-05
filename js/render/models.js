@@ -95,6 +95,18 @@ export const RACE_LOOK = {
   ogre: { skins: [0xb8946a, 0x9a8a6a, 0x8a7a5a, 0xa87a5a], hairs: [0x1a1a10, 0x3a2a1a, 0x5a4a3a], tusks: true, brow: true, bulky: true, scale: 1.24, eyes: 0xc8a020 },
   // a minotaur: a bull's head and horns on a huge furred body, and a cow's tail
   minotaur: { skins: [0x5a3a2a, 0x2a2220, 0x8a6a4a, 0xd8d0c0], noHair: true, bull: true, ownHead: true, bulky: true, scale: 1.2, eyes: 0x3a1a10, horn: 0xe8e0c8 },
+  // the mountain, hill and forest peoples (data/races.js). How each is drawn is this game's design from the books' few
+  // words: a troll's long nose and mottled hide; a beastman's cat's head; a bafolk's goat's head and horns; a birdman's
+  // raptor's head, wings and talons; a naga's serpent's body from the waist; a frost giant's blue skin and rime; a
+  // quagoa's mole's snout and digging claws; a zern's chitin, compound eyes and wing cases
+  troll: { skins: [0x6a7a5a, 0x7a8a6a, 0x5a6a5a, 0x8a8a70], hairs: [0x2a2a1a, 0x4a4a3a, 0x6a5a3a, 0x1a1a10], troll: true, brow: true, bulky: true, scale: 1.3, eyes: 0xe8c020 },
+  beastman: { skins: [0xc8903a, 0xd8a050, 0xe8c080, 0x8a5a2a], noHair: true, ownHead: true, cat: true, mane: 0x6a3a1a, scale: 1.08, eyes: 0xe8c020, skinLabel: 'Fur' },
+  bafolk: { skins: [0xe8e2d4, 0x9a948a, 0x7a5a3a, 0x2a2624], noHair: true, ownHead: true, goat: true, scale: 1.04, eyes: 0xd8a020, horn: 0x8a7a5a, skinLabel: 'Fur' },
+  birdman: { skins: [0x6a4a2a, 0xe8e4dc, 0x2a2a30, 0x3a5a8a], noHair: true, ownHead: true, bird: true, beak: 0xe8b020, eyes: 0xe8c020, skinLabel: 'Feathers' },
+  naga: { skins: [0xe0c8a8, 0xc8b08a, 0xa89068, 0xd8d0b0], hairs: [0x1a1a1a, 0x3a3a2a, 0xe8e6ea, 0x5a6a4a], serpent: true, coil: 0x4a6a3a, eyes: 0xe8c020 },
+  frost_giant: { skins: [0xb8d0e0, 0xa0bcd4, 0xd8e4ec, 0x9ab0c8], hairs: [0xf0f4f8, 0xc8dcec, 0x9ab0c8, 0xe8e0c0], beard: true, giant: true, bulky: true, scale: 1.4, eyes: 0x60a0ff },
+  quagoa: { skins: [0x5a4a3a, 0x3a3430, 0x7a6a5a, 0x4a4a52], noHair: true, ownHead: true, mole: true, stout: true, claw: 0xe8e0c8, eyes: 0x1a1a10, skinLabel: 'Fur' },
+  zern: { skins: [0x6a5a2a, 0x3a4a2a, 0x6a2a1a, 0x2a3a4a], noHair: true, ownHead: true, zern: true, shell: 0x8a6a2a, eyes: 0xe04030, skinLabel: 'Shell' },
 };
 
 // Clothing and armour palettes by armour kind.
@@ -129,11 +141,14 @@ export function randomLook(seed, race = 'human', o = {}) {
   };
 }
 export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
-  'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines', 'baby', 'teen'];
+  'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines', 'baby', 'teen',
+  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore'];
 // the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
 const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
   insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],
-  skeleton: ['wear', ['cracked', 'mossy']], zombie: ['stitches', [true]], vampire: ['fangs', ['long']], brain_eater: ['feelers', ['six', 'short']] };
+  skeleton: ['wear', ['cracked', 'mossy']], zombie: ['stitches', [true]], vampire: ['fangs', ['long']], brain_eater: ['feelers', ['six', 'short']],
+  troll: ['nose', ['hooked', 'bulbous']], beastman: ['beast', ['tiger', 'leopard']], bafolk: ['horns', ['curled', 'long']], birdman: ['crest', ['plume', 'tuft']],
+  naga: ['pattern', ['plain', 'diamond']], frost_giant: ['rime', ['icicles', 'none']], quagoa: ['ore', [0xc0c6cc, 0xb87333]], zern: ['antennae', ['long', 'none']] };
 
 // ---------------------------------------------------------------------------------------------
 function legGrid(sp, L, len) {
@@ -298,6 +313,7 @@ function folkHumanoid(sp) {
   if (J.cape) root.userData.cape = J.cape;
   if (J.tail) root.userData.tail = J.tail;
   if (J.tail && TAIL_SWAY[sp.canon] != null) root.userData.tailSway = TAIL_SWAY[sp.canon];
+  if (J.tail && L.serpent) root.userData.tailSway = 0.08; // a naga's body below the waist barely sways as it stands
   if (J.wingL) root.userData.wings = [J.wingL, J.wingR];
   if (J.arm2L) root.userData.arms2 = [J.arm2L, J.arm2R];
   if (J.flames) root.userData.flames = J.flames;

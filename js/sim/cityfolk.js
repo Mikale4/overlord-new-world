@@ -25,6 +25,7 @@ export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
   if (region === 'capital') return buildCapitalRoster(plan, seed);
   if (region === 'theocracy') return buildHolyRoster(plan, seed);
   if (region === 'argland') return buildCouncilRoster(plan, seed);
+  if (region === 'dwarves') return buildFeoRoster(plan, seed);
   const rng = new RNG(seed ^ hashStr(region));
   const B = plan.buildings, M = plan.meta;
   const npcs = {};
@@ -450,3 +451,97 @@ function buildCouncilRoster(plan, seed) {
   applyBarbers(npcs);
   return npcs;
 }
+
+// ------------------------------------------------------------------------------------------ Feo Jera
+// The people of Feo Jera, the dwarves' capital (world/dwarfcity.js): dwarves all, named as the books name dwarves, a
+// given name and a name for the family or a trade (Gondo Firebeard); every name here, every post and every look is
+// this game's. The garrison holds the bridge, the gate and the barricade in the outer tunnels; the warden there pays
+// the Council's bounty on the quagoa; the master smith works every metal; the farmers tend the mushrooms; a clerk
+// keeps the Council Chamber. Kept with `place: 'dwarves'`.
+const DWARF_M = ['Borin', 'Dagnir', 'Gormli', 'Harbek', 'Kildrak', 'Morgran', 'Thorek', 'Ulfgar', 'Bruni', 'Durgin', 'Falgrim', 'Grundi', 'Haldor', 'Korvin', 'Nordri', 'Orsik', 'Rurik', 'Torgga', 'Vondal', 'Baern'];
+const DWARF_F = ['Brenna', 'Dagna', 'Hilda', 'Kathra', 'Mardred', 'Thora', 'Vistra', 'Amber', 'Bardryn', 'Eldeth', 'Finellen', 'Gunnloda', 'Helja', 'Ilde', 'Liftrasa', 'Riswynn', 'Sannl', 'Torbera'];
+const DWARF_FAM = ['Stonehand', 'Ironfoot', 'Coppervein', 'Anvilborn', 'Deepdelver', 'Ashbeard', 'Goldvein', 'Hammerfall', 'Oakenshield', 'Rockseeker', 'Frostbeard', 'Emberforge', 'Granitebrow', 'Tunnelwright', 'Brewmaster', 'Flintlock', 'Strongarm', 'Silvertongue'];
+export const FEO_TITLES = {
+  guard: 'Soldier of the Garrison', captain: 'Captain of the Garrison', master: 'Master Smith', smith: 'Smith', clerk: 'Clerk of the Regency Council',
+  warden: 'Warden of the Outer Tunnels', gate: 'Gatewarden', farmer: 'Mushroom Farmer', craftsman: 'Craftsman', miner: 'Miner',
+};
+const FEO_GUARD = { armor: 'chain', armorCol: 0x7a7e86, helm: 'helm', weapon: 'axe', metal: 'steel', shield: true, cape: 0x8a2a1a, beard: true };
+
+function buildFeoRoster(plan, seed) {
+  const rng = new RNG(seed ^ hashStr('dwarves'));
+  const B = plan.buildings, M = plan.meta;
+  const npcs = {};
+  const name = (sex, fam = rng.pick(DWARF_FAM)) => `${rng.pick(sex === 'f' ? DWARF_F : DWARF_M)} ${fam}`;
+  const add = (n) => {
+    const info = ROLE_INFO[n.role] || ROLE_INFO.villager, r = new RNG(hashStr(n.id));
+    const lvl = n.lvl || r.int(info.lvl[0], info.lvl[1]);
+    npcs[n.id] = {
+      race: 'dwarf', alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: Math.round(30 + lvl * lvl * 8 * r.float(0.5, 1.5)),
+      karma: 30, title: info.title, sched: info.sched, traits: [], place: 'dwarves', city: 'dwarves', ...n, lvl, look: { seed: n.id, ...(n.look || {}) },
+    };
+  };
+  const houses = Object.keys(B).filter((k) => k.startsWith('feo_house'));
+  const homeFor = (i) => (houses.length ? houses[i % houses.length] : null);
+  const sexOf = (p = 0.45) => (rng.chance(p) ? 'f' : 'm');
+  const beard = (sex) => (sex === 'm' ? { beard: true } : {});
+  // The Hammer and Keg
+  if (B.feo_inn) {
+    add({ id: 'feo_innkeeper', name: name('m'), sex: 'm', role: 'innkeeper', home: 'feo_inn', bed: 0, work: 'feo_inn:work', look: { shirt: 0x6a4a2a, apron: true, beard: true }, lvl: 7,
+      bio: 'Keeps the Hammer and Keg, the best ale under the mountain and the only beds for travellers. He has opinions about surface beer.' });
+    add({ id: 'feo_server', name: name('f'), sex: 'f', role: 'barmaid', title: 'Server', home: 'feo_inn', bed: 0, work: 'feo_inn:customer', look: { shirt: 0x8a5a2a } });
+  }
+  // The smiths' row: the master smith sells and works every metal (rpg/smithing.js SMITH_TIER), the other two melt and rework
+  SMITHS_IDS.forEach((id, i) => {
+    if (!B[id]) return;
+    const sex = i === 1 ? 'f' : 'm';
+    add({ id, name: name(sex), sex, role: 'smith', title: i === 0 ? FEO_TITLES.master : FEO_TITLES.smith, home: id, bed: 0, work: id + ':work', ...(i === 0 ? { venue: 'smith' } : {}), look: { apron: true, bulky: true, ...beard(sex) }, lvl: i === 0 ? 24 : 12,
+      bio: i === 0 ? 'The master smith of the smiths\' row. Sells mithril arms and armour, buys arms, armour and ore, and will rework anything, adamantite included, at the forge. There are no new runesmiths, and the master will tell you so.' : 'Works a forge on the smiths\' row: melting down, reworking and tempering, mithril at most.' });
+  });
+  // The Council Chamber's clerk, and the warden of the outer tunnels, who pays the Council's bounty
+  if (M.chamber) add({ id: 'feo_clerk', name: name('f'), sex: 'f', role: 'clerk', title: FEO_TITLES.clerk, sched: 'official', home: homeFor(0), bed: 0, workAt: M.chamber.clerk, look: { armor: 'robe', armorCol: 0x5a3a2a }, lvl: 8,
+    bio: 'Keeps the Council Chamber and its records. The Regency Council governs the kingdom here; she will not say when it next sits.' });
+  if (M.tunnels) add({ id: 'feo_warden', name: name('m'), sex: 'm', role: 'clerk', title: FEO_TITLES.warden, sched: 'official', home: 'feo_barracks', bed: 0, workAt: M.tunnels.warden, venue: 'tunnels', look: { ...FEO_GUARD, cape: 0x3a3a3a }, lvl: 20,
+    bio: 'Holds the barricade in the outer tunnels. The quagoa come up at night; he pays the Council\'s bounty to anyone who drives a band of them back down.' });
+  // The four stalls of the market
+  const wares = ['ale from the Hammer and Keg\'s own cellars', 'ore and ingots from the deep mines', 'cloth, furs and clothes cut for a dwarf or anyone else', 'picks, tools and lamp oil'];
+  (M.market?.stalls || []).forEach((s, i) => {
+    const sex = sexOf();
+    add({ id: `feo_stall_${i}`, name: name(sex), sex, role: 'merchant', stall: i, venue: 'market', home: null, look: { apron: i % 2 === 0, shirt: [0x6a4a2a, 0x5a5a5a, 0x8a2a1a, 0x3a4a3a][i], ...beard(sex) },
+      bio: `Sells ${wares[i]} from a stall in the market.` });
+  });
+  // The farmers in the mushroom farm
+  for (let i = 0; i < 4; i++) {
+    const sex = sexOf();
+    add({ id: `feo_farmer_${i}`, name: name(sex), sex, role: 'laborer', title: FEO_TITLES.farmer, home: homeFor(3 + i * 4), bed: 0, workAt: { x: 152 + i * 8, y: 41, z: 117 + (i % 2) * 3 }, look: { shirt: 0x5a4a2a, ...beard(sex) },
+      bio: 'Tends the mushroom beds. There is never enough food under the mountain.' });
+  }
+  // The gatewarden in the garrison's yard: no coach comes up the mountain, but the way home starts here
+  if (M.coach) add({ id: 'feo_gatewarden', name: name('m'), sex: 'm', role: 'clerk', title: FEO_TITLES.gate, sched: 'official', home: 'feo_barracks', bed: 1, workAt: M.coach.work, venue: 'home',
+    look: { ...FEO_GUARD, weapon: 'none', shield: false }, lvl: 10, bio: 'Keeps the gate of the garrison and sees travellers off down the mountain trail.' });
+  // The garrison on its posts, two shifts; the captain at the bridgehead
+  const posts = M.posts || [];
+  for (let i = 0; i < posts.length; i++) {
+    const sex = rng.chance(0.25) ? 'f' : 'm', cap = i === 0;
+    add({ id: `feo_guard_${i}`, name: name(sex), sex, role: 'guard', title: cap ? FEO_TITLES.captain : FEO_TITLES.guard, home: 'feo_barracks', bed: i % Math.max(1, B.feo_barracks?.beds.length || 1),
+      post: i, shift: i % 2, look: { ...FEO_GUARD, beard: sex === 'm' }, lvl: cap ? 18 : 10 + (i % 3) });
+  }
+  // The houses
+  for (const id of houses) {
+    const b = B[id], fam = rng.pick(DWARF_FAM), beds = Math.max(1, b.beds.filter((x) => x.bed).length);
+    const n = Math.min(3, beds + (rng.chance(0.4) ? 1 : 0));
+    for (let i = 0; i < n; i++) {
+      const sex = i === 0 ? 'm' : i === 1 ? 'f' : sexOf(), child = i >= 2;
+      const role = child ? 'child' : rng.pick(['laborer', 'villager', 'villager', 'merchant']);
+      const r = { id: `${id}_${i}`, name: name(sex, fam), sex, role, home: id, bed: Math.min(i, b.beds.length - 1), look: child ? { scale: 0.6 } : beard(sex) };
+      if (role === 'merchant') { r.title = FEO_TITLES.craftsman; r.sched = 'villager'; }
+      if (role === 'laborer') r.title = FEO_TITLES.miner;
+      add(r);
+    }
+  }
+  // the barber's chair by the market (rpg/barber.js): their own seed, so nobody else in the city changes name
+  if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be7), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'feo_barber', name: `${br.pick(sex === 'f' ? DWARF_F : DWARF_M)} ${br.pick(DWARF_FAM)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0x6a5a4a, ...beard(sex) } }); }
+  applyTailors(npcs);
+  applyBarbers(npcs);
+  return npcs;
+}
+const SMITHS_IDS = ['feo_smith_0', 'feo_smith_1', 'feo_smith_2'];

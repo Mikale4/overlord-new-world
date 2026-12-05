@@ -322,6 +322,16 @@ export class Renderer {
     top.lerp(grey, cloud * 0.75); hor.lerp(grey, cloud * 0.6);
     const mistCol = new THREE.Color(0.52, 0.52, 0.55).multiplyScalar(0.2 + 0.8 * day);
     const fogCol = hor.clone().lerp(mistCol, mist);
+    // under a mountain: the dark beyond the lamps is dark, and neither sun nor sky light the people; the lamps,
+    // crystals and forges light the rock through the blocks' own light (vox.js)
+    const cave = clamp(opts.cave || 0, 0, 1);
+    if (cave) {
+      fogCol.lerp(new THREE.Color(0.035, 0.03, 0.03), cave);
+      sunCol.lerp(new THREE.Color(0.3, 0.22, 0.14), cave); this.U.uSunCol.value.copy(sunCol);
+      amb.lerp(new THREE.Color(0.5, 0.44, 0.38).lerp(new THREE.Color(0.5, 0.54, 0.6), nv), cave); this.U.uAmb.value.copy(amb);
+      top.lerp(new THREE.Color(0.02, 0.02, 0.02), cave); hor.lerp(new THREE.Color(0.035, 0.03, 0.03), cave);
+      this.U.uTorch.value.setRGB(1.0, 0.68, 0.36).multiplyScalar(1.3);
+    }
     if (this.flash > 0) { top.lerp(new THREE.Color(0.9, 0.9, 1), this.flash * 0.6); }
     this.U.uFogCol.value.copy(fogCol);
     this.U.uHaze.value.copy(fogCol).lerp(new THREE.Color(1.0, 0.78, 0.5), clamp(day * (1 - cloud) * 0.5 + dusk * 0.8, 0, 1)).lerp(mistCol, mist * 0.6);

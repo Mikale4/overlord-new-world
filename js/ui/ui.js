@@ -1961,7 +1961,8 @@ export class UI {
     this.bind(m, '[data-arenago]', () => this.openArena(A.region));
     this.bind(m, '[data-tunnel]', () => {
       const t = TR.tunnelFight(CH.totalLevel(S.player)); A.tunnelDay = dayOf(S.t);
-      g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: 'The quagoa tunnels', canFlee: true, meta: { lethal: true } }, (res) => { if (res.state === 'victory') { S.coin += t.bounty; g.factionRep('dwarves', 4); g.journal(`You drove a quagoa band out of the dwarves' tunnels. Bounty: ${fmtCoins(t.bounty)}.`, true); } });
+      const T = g.city && g.world.plan.meta.tunnels; // walking Feo Jera: the fight is at the barricade, the quagoa coming up the tunnel
+      g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: 'The quagoa tunnels', canFlee: true, meta: { lethal: true }, at: T?.fight, atYaw: T?.yaw, from: T?.from }, (res) => { if (res.state === 'victory') { S.coin += t.bounty; g.factionRep('dwarves', 4); g.journal(`You drove a quagoa band out of the dwarves' tunnels. Bounty: ${fmtCoins(t.bounty)}.`, true); } });
     });
     this.bind(m, '[data-home]', (d) => { const err = g.journey(null, d.home, true); if (err) this.toast(err); });
     this.bind(m, '[data-wagonalone]', () => { const w = CAR.wagonWaiting(S, A.region); if (!w) return; CAR.sendHome(S, w, S.t); g.journal(`${w.name} sets off home without you.`, true); g.convoyCheck(); this.openAbroad('home'); });

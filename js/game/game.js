@@ -614,7 +614,10 @@ export class Game {
     const under = this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) > pos.y + 3;
     // indoors or underground the rain falls outside, not round you
     const shelter = !!this.interior() || pos.y + 2 < this.groundHeight(pos.x, pos.z);
-    this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0, shelter });
+    // under a mountain (the dwarves' cavern): the far dark is dark, not the sky's colour, and the sun does not reach
+    const cave = this.world.gen.underground?.(pos.x, pos.z) ? 1 : 0;
+    if (cave) w = this.weather = { ...w, label: 'Under the mountain' };
+    this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0, shelter: shelter || !!cave, cave });
     const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : (S.lightUntil || 0) > S.t ? 11 : 0;
     this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
   }
@@ -2884,6 +2887,7 @@ export class Game {
     // in a city you walk, an arena bout is fought on the arena's sand, in front of whoever is in the stands
     const arena = this.city && o.meta?.arena && this.world.plan.meta.arena;
     if (arena) this.placePlayer(arena.fight, Math.PI / 2);
+    else if (this.city && o.at) this.placePlayer(o.at, o.atYaw ?? 0); // a fight with its own ground in the city (the dwarves' outer tunnels)
     this.startBattle({ ...o, from: arena ? { x: arena.fight.x + 6, z: arena.fight.z } : o.from, onEnd: (res, b) => { if (after) after(res, b); setTimeout(() => { if (this.S.abroad && !this.S.dead && !this.city) { this.mode = 'abroad'; this.ui.openAbroad(); } }, 0); } });
   }
 

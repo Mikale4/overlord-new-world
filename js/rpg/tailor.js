@@ -15,6 +15,7 @@ export const TAILORS = {
   stall_4: { title: 'Clothier and Tailor', bio: 'Sells clothes off a stall in the market square, and cuts and sews to measure from whatever cloth, leather or silk you bring.' },
   arw_stall_0: { title: 'Silk Merchant and Tailor', bio: 'Sells silks and glass from the south from a stall on the Central Plaza, and cuts and sews silk to measure for those who can pay.' },
   cap_stall_2: { title: 'Clothier', bio: 'Sells cloth and silk from a stall on the Central Plaza, and sews to measure from what you bring.' },
+  feo_stall_2: { title: 'Tailor', bio: 'Sells cloth and furs from a stall in the market of Feo Jera, and cuts clothes to measure for a dwarf or anyone else.' },
   cc_stall_2: { title: 'Tailor', bio: 'Sells cloth from a stall on the market square of the Council City, and cuts clothes to measure for every shape of body, wings and tails allowed for.' },
   holy_stall_2: { title: 'Vestment-maker', bio: 'Sells cloth from a stall on the market square of the Holy City, and sews vestments and plain clothes to measure from what you bring.' },
 };

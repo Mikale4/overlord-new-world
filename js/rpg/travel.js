@@ -113,8 +113,9 @@ export const CITIES = {
     inn: 15, innName: 'The Hammer and Keg', shop: ['iron_ingot', 'steel_ingot', 'mithril_ingot', 'dwarf_ale', 'mithril_ore', 'battleaxe_mithril', 'greataxe_mithril', 'mace_mithril', 'chainmail_mithril', 'banded_mithril', 'mithril_shield', 'pickaxe'],
     special: ['tunnels'],
     rumours: [
-      [0, 'The old royal capital, Feoh Raizer, was lost two hundred years ago. A frost dragon nests in the palace now.'],
-      [0, 'The quagoa grow bolder every year. They have taken two of our outer cities.'],
+      [0, 'The old royal capital, Feo Berkana, was lost two hundred years ago. A frost dragon nests in the palace now.'],
+      [0, 'Feo Raizo, the mining city to the south, stands empty. The quagoa grow bolder every year.'],
+      [0, 'The Great Rift keeps Feo Jera safe from the west. Whoever holds the bridge fortress holds the way in.'],
       [0, 'There are no new runesmiths. The old ones die, and the craft dies with them.'],
       [0, 'Food is short. Anyone who brings wheat and meat up the mountain can name their price.'],
     ],
@@ -139,7 +140,7 @@ export function rumoursAt(dest, now, rng) {
 }
 
 // Foreign cities you can walk round (world/cities.js). The others are still a city screen.
-export const CITY_MAPS = { arwintar: true, capital: true, theocracy: true, argland: true };
+export const CITY_MAPS = { arwintar: true, capital: true, theocracy: true, argland: true, dwarves: true };
 // In a city you walk, the market is split between the people who keep it: each venue sells its own goods and
 // buys only what it deals in (buys: null takes anything, at the city's prices).
 export const CITY_SHOPS = {
@@ -154,6 +155,10 @@ export const CITY_SHOPS = {
     books: { name: 'The Magic Guild', sells: ['book_history', 'book_gods', 'tome_charm_person', 'tome_magic_shield', 'tome_sleep', 'scroll_magic_arrow', 'scroll_healing'], buys: ['magic'] },
     apothecary: { name: 'The apothecary on the East Road', sells: ['potion_minor', 'potion_healing', 'antidote', 'mana_potion'], buys: ['potion', 'herb'] },
   },
+};
+CITY_SHOPS.dwarves = {
+  market: { name: 'The market', sells: ['dwarf_ale', 'iron_ingot', 'steel_ingot', 'mithril_ingot', 'mithril_ore', 'pickaxe', 'cloth'], buys: null },
+  smith: { name: 'The master smith\'s forge', sells: ['battleaxe_mithril', 'greataxe_mithril', 'mace_mithril', 'chainmail_mithril', 'banded_mithril', 'mithril_shield'], buys: ['weapon', 'armor', 'ore'] },
 };
 CITY_SHOPS.argland = {
   market: { name: 'The market square', sells: ['fine_silk', 'spices', 'gemstone', 'cloth', 'wine', 'rations'], buys: null },

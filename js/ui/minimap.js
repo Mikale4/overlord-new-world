@@ -184,9 +184,12 @@ export class MiniMap {
     cv.width = cv.height = CS;
     const x = cv.getContext('2d'), img = x.createImageData(CS, CS);
     // inside the Tomb the tops of the columns are the rock over its halls: its own plan of the floors instead
-    const plan = this.g.city?.tomb ? (this.planImg ||= this.g.city.gen.mapImage()) : null;
-    if (plan) { const N = this.g.world.X; for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const s = ((c.cz * CS + lz) * N + c.cx * CS + lx) * 4, d = (lz * CS + lx) * 4; for (let k = 0; k < 4; k++) img.data[d + k] = plan[s + k]; } }
+    // and the same under a mountain (Feo Jera's cavern), where the columns' tops are the snow over it
+    const gen = this.g.city?.gen, under = gen?.underground ? (x, z) => gen.underground(x, z) : null;
+    const plan = this.g.city?.tomb || under ? (this.planImg ||= gen.mapImage()) : null;
+    if (plan && !under) { const N = this.g.world.X; for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const s = ((c.cz * CS + lz) * N + c.cx * CS + lx) * 4, d = (lz * CS + lx) * 4; for (let k = 0; k < 4; k++) img.data[d + k] = plan[s + k]; } }
     else paintChunk(c, img.data, CS, 0, 0);
+    if (plan && under) { const N = this.g.world.X; for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) { const X = c.cx * CS + lx, Z = c.cz * CS + lz; if (!under(X, Z)) continue; const s = (Z * N + X) * 4, d = (lz * CS + lx) * 4; for (let k = 0; k < 4; k++) img.data[d + k] = plan[s + k]; } }
     x.putImageData(img, 0, 0);
     this.tiles.set(k, { c, v: c.version, cv });
     return cv;

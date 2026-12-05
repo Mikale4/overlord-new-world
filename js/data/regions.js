@@ -17,9 +17,9 @@ export const REGIONS = {
     desc: 'The heart of the faith of the Six Great Gods. Non-humans are not tolerated within its walls.',
   },
   dwarves: {
-    name: 'Feoh Berkana', full: 'Feoh Berkana, the Dwarf Kingdom in the Azerlisia Mountains', nation: null, edge: 'mountains', days: 9, danger: 0.4,
+    name: 'Feo Jera', full: 'Feo Jera, the capital of the Dwarf Kingdom in the Azerlisia Mountains', nation: null, edge: 'mountains', days: 9, danger: 0.4,
     wants: { food: 1.7, herb: 1.5, hide: 1.2 }, sells: { iron_ingot: 0.55, steel_ingot: 0.55, dwarf_ale: 0.5, mithril_ore: 0.75 },
-    desc: 'A dwarven city deep in the mountains, short of food and harried by the quagoa of the deep tunnels.',
+    desc: 'The dwarves\' capital, in a great cavern beyond the Great Rift, short of food and harried by the quagoa of the deep tunnels.',
   },
   argland: {
     name: 'the Council State', full: 'the Argland Council State', nation: 'argland', edge: 'edge_e', days: 16, danger: 0.35,

@@ -65,6 +65,7 @@ const STYLES = {
   imperialred: { found: B.MARBLE, floor: B.PLANKS, wall: B.PLASTER, corner: B.STONEBRICK, beam: B.DARK_PLANKS, base: B.STONEBRICK, roof: B.ROOF_RED, gable: B.PLASTER, posts: true },
   // the Holy City (world/holycity.js): white marble under slate, or whitewash on marble under red tile
   holy: { found: B.STONEBRICK, floor: B.MARBLE, wall: B.MARBLE, corner: B.STONEBRICK, beam: B.STONEBRICK, base: B.STONEBRICK, roof: B.ROOF_SLATE, gable: B.MARBLE },
+  dwarf: { found: B.DARKSTONE, floor: B.STONEBRICK, wall: B.STONEBRICK, corner: B.DARKSTONE, beam: B.DARKSTONE, base: B.COBBLE, roof: B.DARKSTONE, gable: B.STONEBRICK },
   whitewash: { found: B.STONEBRICK, floor: B.PLANKS, wall: B.PLASTER, corner: B.MARBLE, beam: B.MARBLE, base: B.MARBLE, roof: B.ROOF_RED, gable: B.PLASTER },
 };
 

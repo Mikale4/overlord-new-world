@@ -557,13 +557,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   mithril, orichalcum, adamantite. A Crude Longsword becomes an Iron Longsword, and gear you are wearing is changed
   where it sits. It takes ingots of the new metal (half the piece's weight). He uses yours first, sells you the rest
   and charges for his labour. Each smith has a limit. Gerd works iron and steel, the smith in the Royal Capital
-  works mithril, and the Imperial Armoury in Arwintar works orichalcum. No smith in human lands works adamantite.
+  works mithril, and the Imperial Armoury in Arwintar works orichalcum. No smith in human lands works adamantite:
+  the master smith on Feo Jera's smiths' row does, and the other two smiths there work mithril.
   You can also melt at a forge and rework at an anvil yourself, with no fee. You get back less metal until your
   smithing is good, each metal needs a skill level (steel 10, mithril 30, orichalcum 45, adamantite 60), and you
   must have every ingot. The prices are set so neither melting nor reworking turns a profit when you resell.
 - **Tailors.** The clothier's stall in E-Rantel's market square (Wilma Lind), the silk merchant's stall on Arwintar's
   plaza, the cloth-and-silk stall on Re-Estize's plaza, the vestment-maker's stall on the Holy City's market
-  square and the tailor's stall on the Council City's market square sell clothes and also tailor, in market hours (07:00–18:30).
+  square, the tailor's stall on the Council City's market square and the cloth-and-furs stall in Feo Jera's market sell
+  clothes and also tailor, in market hours (07:00–18:30).
   "I'd like some clothes made, or a fitting" opens their wardrobe:
   - **A fitting** for whoever is there: you, anyone in your party, or one of your own people (followers you made,
     guild members) standing with you. Wolves, golems and other bodies with nothing to wear are left out. Choose what
@@ -588,7 +590,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     keep their uniform, and the famous keep their own look.
 - **The barber's chair.** A barber keeps a chair and a barrel of water at the edge of each market: east of the
   fountain in E-Rantel's market square, south-west of the fountain on Arwintar's Central Plaza, at the east end
-  of the north stalls on the Royal Capital's plaza, at the south edge of the Holy City's market square, and at the south edge of the Council City's. They work market hours (07:00–18:30) and are gone at night.
+  of the north stalls on the Royal Capital's plaza, at the south edge of the Holy City's market square, at the south edge of the Council City's, and at the south
+  edge of Feo Jera's market under the mountain. They work market hours (07:00–18:30) and are gone at night.
   "A haircut, a shave, or my ears ringed" opens the chair. It works for you, anyone in your party, or one of your own
   people standing with you. You can choose:
   - a new cut (any style your race and sex can wear, 3c);
@@ -1250,7 +1253,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   East or South Gate), a cart track runs from Hollin up the forest's edge to Green Claw's landing, and a trail
   climbs off the mine trail into the Azerlisia foothills. Bound for a land beyond the map, the wagon rolls to the
   stop where its road leaves the borderlands (West Road for Re-Estize, East Road for Arwintar and the Council
-  State, South Road for the Holy City, the foothills for Feoh Berkana) and asks: ride on, send it on without you,
+  State, South Road for the Holy City, the foothills for Feo Jera) and asks: ride on, send it on without you,
   or turn back home with the goods unsold (the buying money comes back). The road to the edge is as safe as any
   road here; the long road beyond carries the land's own danger, and whoever waits on it (robbers on the West
   Road, the dead of the Katze Plains, monsters in the eastern hills, quagoa on the mountain trail) is met right
@@ -1779,6 +1782,40 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Hall and its seats and their colours, which peoples live there and in what numbers, the welcome, every name,
   every post and every price.
 
+- **Feo Jera, the dwarves' capital, is a city you walk.** Take the road to the dwarves and you are set down on a
+  mountain trail between snowy slopes, on its own map. The trail ends at the Great Rift, a chasm cut north to south
+  across the mountain, its floor far below with crystals glinting on it, and a stone parapet along both brinks. A
+  plank bridge on ropes crosses it to the garrison: a wall with a gate and towers, a yard, a barracks, and the
+  gatewarden, who sees you off down the trail again. Behind the garrison the mountain face opens between two carved
+  statues into the gate tunnel, and the tunnel into the great cavern the city is built in. Its roof is rock, with
+  crystals glimmering in it, held up by four pillars; no sky shows, so the far dark is dark and the city is lit only
+  by its lamps, its crystals and its forges (the mini-map shows the cavern's plan, not the snow over it). The gate
+  road runs past stone houses to the market, with a statue of a dwarf of old on a plinth, lamps hung on chains from
+  the roof, four stalls and a barber's chair. The Hammer and Keg (the inn) stands on its north side. Beyond the
+  market are the Council Chamber, with a long table, eight chairs, an empty throne and red hangings. South of the
+  market is the smiths' row, three smithies and a great furnace with lava behind bars. Past it is a mushroom farm.
+  North, a road leads to the outer tunnels, where the garrison keeps a barricade. About 38 people live there, all
+  dwarves: the garrison on ten posts in two shifts, the innkeeper and server, three smiths, a clerk in the Council
+  Chamber, four stall-keepers, mushroom farmers, miners and craftsmen and their families, and a barber. The master
+  smith sells mithril arms and armour, buys arms, armour and ore, and melts and reworks anything up to adamantite
+  (see *Smithing*). The market sells ale, ingots, mithril ore, picks and cloth, and takes anything. The warden of the
+  outer tunnels pays the quagoa bounty, as the menu did. Going down into the tunnels with him is now a fight at the
+  barricade itself, with the quagoa coming up the tunnel from the north. What is the books': Feo Jera as the
+  capital of the Dwarf Kingdom in the Azerlisia Mountains, governed by a Regency Council. The Great Rift, the
+  suspension bridge over it, the garrison between the rift and the city, and the quagoa attacking from the tunnels
+  are the books' too. So are Feo Berkana, the old royal capital lost to the quagoa and the frost dragons, and Feo
+  Raizo, an abandoned dwarf city; you only hear of those two in rumours
+  ([Overlord Wiki: Feo Jera's Garrison](https://overlordmaruyama.fandom.com/wiki/Feo_Jera%27s_Garrison),
+  [Dwarven Army](https://overlordmaruyama.fandom.com/wiki/Dwarven_Army),
+  [Feo Berkana](https://overlordmaruyama.fandom.com/wiki/Feo_Berkana),
+  [Feo Raizo](https://overlordmaruyama.fandom.com/wiki/Feo_Raizo),
+  [Recapture of Feo Berkana](https://overlordmaruyama.fandom.com/wiki/Recapture_of_Feo_Berkana)).
+  The books draw no plan of the city, so the layout is this game's. In the books the garrison is in a cavern and a
+  separate fortress guards the bridge, and the garrison's gates are of mithril alloyed with orichalcum. Here the
+  rift and the garrison lie under the open sky, the bridge fortress and the garrison are one, and the gates are
+  wood. Everything else you see is this game's too: the cavern, its streets and buildings, the inn's name, every
+  name (made the way the books name dwarves, like Gondo Firebeard), every post and every price.
+
 **Audiences at court**
 - **The King and the Emperor receive you in their throne rooms, and you walk in.** Ask at the list: the Royal
   Chamberlain at the foot of Ro-Lente Castle's bridge in Re-Estize, or the Palace Secretary at the palace garden
@@ -2027,10 +2064,12 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The long road beyond the map is not walked.** Riding with your wagon to another land, the stretch beyond the
   map's edge passes as days on the road (anything waiting on it is fought at the edge). Wagons you send alone
   still travel off-screen, and their road is a roll of the dice.
-- **Only Arwintar, the Royal Capital, the Holy City and the Council City are walkable.** The dwarven tunnels are
-  still a menu screen. In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
+- **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
+  Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
   Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon
-  people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. Ambushes on the road are fought at the edge of the map where the road leaves it. The
+  people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. In Feo Jera you meet none of the Dwarf Kingdom's canon
+  people (Gondo Firebeard, the Regency Council's members), the Regency Council never sits, Feo Berkana and Feo Raizo
+  are only rumours, and the quagoa come only as the warden's fight at the barricade, never as a siege. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
   the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the
   burning block are played: the nobles' raid on the Eight Fingers' other houses that night and Evileye's own fight
@@ -2076,7 +2115,7 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The Holy Kingdom arc and the story after it are not in the game.** The canon timeline ends with the Sorcerer
   Kingdom's founding and the reformed Adventurers' Guild in E-Rantel. Jaldabaoth's invasion of the Holy Kingdom, the
   Dwarf Kingdom's war with the quagoa, the fall of the Royal Capital and the later volumes are not played out (you can
-  travel to the dwarven tunnels and other lands, but their stories do not happen).
+  walk Feo Jera and fight the quagoa at its barricade, and travel to other lands, but their stories do not happen).
 - **Not every creature in the books is a playable race.** Dragons, the undead and devils beyond the kinds above, and
   the books' monsters that are not peoples cannot be chosen. A frost giant is drawn at 1.4 times a man's height, not
   the books' full size, so it fits through doors.

@@ -15,8 +15,8 @@ export const INGOT = { crude: 'iron_ingot', iron: 'iron_ingot', steel: 'steel_in
 // Smithing skill you need to melt or work a metal yourself (smelt_mithril in data/items.js asks the same 30).
 export const WORK_SKILL = { crude: 0, iron: 0, steel: 10, mithril: 30, orichalcum: 45, adamantite: 60 };
 // The best metal each smith's forge and skill can handle. A provincial smithy runs iron and steel; mithril wants the
-// capital's furnaces; the Imperial Armoury works orichalcum. Nobody in human lands works adamantite: only the dwarves.
-export const SMITH_TIER = { smith_er: 'steel', cap_smith: 'mithril', arw_armourer: 'orichalcum' };
+// capital's furnaces; the Imperial Armoury works orichalcum. Nobody in human lands works adamantite: only the dwarves, whose master smith in Feo Jera does.
+export const SMITH_TIER = { smith_er: 'steel', cap_smith: 'mithril', arw_armourer: 'orichalcum', feo_smith_0: 'adamantite', feo_smith_1: 'mithril', feo_smith_2: 'mithril' };
 // Gear that is not generated per material but is plainly metal: [metal, units].
 const SPECIAL = {
   iron_shield: ['iron', 5], mithril_shield: ['mithril', 5], tower_shield: ['iron', 4], iron_helm: ['iron', 2], greathelm: ['steel', 3],

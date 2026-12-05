@@ -23,6 +23,7 @@ const GUARD_LOOK = { armor: 'chain', armorCol: 0x6a6f80, helm: 'helm', weapon: '
 // Build a city's people from its plan. Deterministic.
 export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
   if (region === 'capital') return buildCapitalRoster(plan, seed);
+  if (region === 'theocracy') return buildHolyRoster(plan, seed);
   const rng = new RNG(seed ^ hashStr(region));
   const B = plan.buildings, M = plan.meta;
   const npcs = {};
@@ -248,6 +249,96 @@ function buildCapitalRoster(plan, seed) {
   // the barber's chair on the plaza (rpg/barber.js): their own seed, so nobody else in the city changes name
   if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be6), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'cap_barber', name: `${br.pick(sex === 'f' ? CAP_F : CAP_M)} ${br.pick(CAP_FAM)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0xe8e0d0 } }); }
   applyTailors(npcs); // the tailor among the stalls (rpg/tailor.js)
+  applyBarbers(npcs);
+  return npcs;
+}
+
+// ------------------------------------------------------------------------------------------ the Holy City
+// The people of the Holy City of the Slane Theocracy (world/holycity.js): the Temple Guard at the North Gate, the
+// plaza, the cathedral doors and the market; the priests of the Six and the sacristan in the cathedral; pilgrims at
+// prayer by day and asleep at the Pilgrim's Rest by night; the stall-keepers, the barber, the innkeeper, the
+// coachmaster and the families of every house. Humans, all of them: the Theocracy suffers nothing else within its
+// walls. Their names follow the books' Theocracy pattern of a given name, a second name and a family name; the
+// names themselves, every post and every look are this game's. Kept with `place: 'theocracy'`.
+const HOLY_M = ['Adrian', 'Benedek', 'Cassian', 'Dorian', 'Elric', 'Fabian', 'Gideon', 'Hadrian', 'Ignaz', 'Julian', 'Kasimir', 'Lucian', 'Matthias', 'Nikolai', 'Orrin', 'Raphael', 'Severin', 'Tiberius', 'Valerian', 'Anselm', 'Cyprian', 'Emeric', 'Florian', 'Laurent'];
+const HOLY_F = ['Agathe', 'Benedikta', 'Cecilia', 'Dorothea', 'Elena', 'Felicia', 'Gabriela', 'Helena', 'Ines', 'Johanna', 'Klara', 'Lucia', 'Magdalena', 'Natalia', 'Ottilia', 'Regina', 'Serafina', 'Theodora', 'Ursula', 'Veronika', 'Aurelia', 'Celestine'];
+const HOLY_MID = ['Aul', 'Ber', 'Cal', 'Dess', 'Eir', 'Fen', 'Gar', 'Hal', 'Ivo', 'Kel', 'Lor', 'Mer', 'Nal', 'Os', 'Ren', 'Sal', 'Tor', 'Vel'];
+const HOLY_FAM = ['Arnaud', 'Belloc', 'Castellan', 'Delorme', 'Esterhaz', 'Faurel', 'Gallard', 'Haubrecht', 'Lascelles', 'Marchant', 'Noirel', 'Oudin', 'Parrain', 'Quillard', 'Rochefort', 'Sauvel', 'Tessier', 'Vauquelin'];
+export const HOLY_TITLES = {
+  guard: 'Temple Guard', captain: 'Captain of the Temple Guard', priest: 'Priest of the Six', acolyte: 'Acolyte of the Six', sacristan: 'Sacristan of the Cathedral',
+  pilgrim: 'Pilgrim', coach: 'Coachmaster', citizen: 'Citizen of the Holy City', clerk: 'Clerk of the Temple', craftsman: 'Craftsman',
+};
+const TEMPLE_GUARD = { armor: 'plate', armorCol: 0xe4e2da, helm: 'greathelm', weapon: 'spear', metal: 'steel', shield: true, cape: 0xd8c070 };
+const PRIEST_LOOK = { armor: 'priest', armorCol: 0xf0ece0, weapon: 'none' };
+function buildHolyRoster(plan, seed) {
+  const rng = new RNG(seed ^ hashStr('theocracy'));
+  const B = plan.buildings, M = plan.meta, C = M.cathedral;
+  const npcs = {};
+  const name = (sex, fam = rng.pick(HOLY_FAM)) => `${rng.pick(sex === 'f' ? HOLY_F : HOLY_M)} ${rng.pick(HOLY_MID)} ${fam}`;
+  const add = (n) => {
+    const info = ROLE_INFO[n.role] || ROLE_INFO.villager, r = new RNG(hashStr(n.id));
+    const lvl = n.lvl || r.int(info.lvl[0], info.lvl[1]);
+    npcs[n.id] = {
+      race: 'human', alive: true, aff: 0, trust: 0, fear: 0, met: false, mem: [], gold: Math.round(30 + lvl * lvl * 8 * r.float(0.5, 1.5)),
+      karma: 60, title: info.title, sched: info.sched, traits: [], place: 'theocracy', city: 'theocracy', ...n, lvl, look: { seed: n.id, ...(n.look || {}) },
+    };
+  };
+  const houses = Object.keys(B).filter((k) => k.startsWith('holy_house'));
+  const homeFor = (i) => (houses.length ? houses[i % houses.length] : null);
+  const sexOf = (p = 0.5) => (rng.chance(p) ? 'f' : 'm');
+  // The Pilgrim's Rest
+  if (B.holy_inn) {
+    add({ id: 'holy_innkeeper', name: name('f'), sex: 'f', role: 'innkeeper', home: 'holy_inn', bed: 0, work: 'holy_inn:work', look: { shirt: 0xe8e4d8, apron: true, hair: 0x5a3a20 }, lvl: 5,
+      bio: 'Keeps the Pilgrim\'s Rest: plain beds, plain bread, grace before every meal, and no wine after the evening bell.' });
+    add({ id: 'holy_server', name: name('m'), sex: 'm', role: 'barmaid', title: 'Server', home: 'holy_inn', bed: 0, work: 'holy_inn:customer', look: { shirt: 0xd8c070 } });
+  }
+  // The cathedral: the priests of the Six heal (the 'temple' venue), the sacristan sells (rpg/travel.js CITY_SHOPS)
+  if (B.holy_cathedral) {
+    add({ id: 'holy_priest', name: name('m'), sex: 'm', role: 'priest', title: HOLY_TITLES.priest, home: 'holy_cathedral', bed: 0, work: 'holy_cathedral:work', venue: 'temple', look: { ...PRIEST_LOOK, hair: 0x9a9a9a, beard: true }, lvl: 18,
+      bio: 'A priest of the Six Great Gods at the Cathedral. He heals the faithful who bring the offering, and blesses them; he looks a long while at anyone whose deeds have gone before them.' });
+    add({ id: 'holy_acolyte', name: name('f'), sex: 'f', role: 'priest', title: HOLY_TITLES.acolyte, home: 'holy_cathedral', bed: 0, work: 'holy_cathedral:customer', look: { ...PRIEST_LOOK, armorCol: 0xe0dccc }, lvl: 6 });
+    add({ id: 'holy_sacristan', name: name('m'), sex: 'm', role: 'clerk', title: HOLY_TITLES.sacristan, sched: 'official', home: homeFor(1), bed: 0, workAt: C.sacristan, venue: 'relics', look: { armor: 'robe', armorCol: 0x8a7a5a, hair: 0x3a2a1a }, lvl: 9,
+      bio: 'Keeps the Cathedral\'s sacristy: holy water, symbols of the Six, vestments, scrolls and the books of prayer, sold to the faithful at the door. He buys scrolls and books for the Cathedral\'s library.' });
+    // pilgrims, at prayer by day among the pews, asleep at the inn
+    for (let i = 0; i < 6; i++) {
+      const sex = sexOf();
+      add({ id: `holy_pilgrim_${i}`, name: name(sex), sex, role: 'traveler', title: HOLY_TITLES.pilgrim, sched: 'official', home: 'holy_inn', bed: i % 2, workAt: C.pews[i % C.pews.length], look: { armor: 'robe', armorCol: [0x8a7a5a, 0x6a6a5a, 0x7a6a4a][i % 3], hat: i % 3 === 0 },
+        bio: 'Has walked a long way to pray in the Cathedral of the Six.' });
+    }
+  }
+  // The four stalls on the market square
+  const wares = ['spices from the south and incense for the altars', 'wine from the Theocracy\'s own vineyards', 'cloth, and vestments sewn to measure', 'potions and salves blessed at the Cathedral'];
+  (M.market?.stalls || []).forEach((s, i) => {
+    const sex = sexOf();
+    add({ id: `holy_stall_${i}`, name: name(sex), sex, role: 'merchant', stall: i, venue: 'market', home: null, look: { apron: i % 2 === 0, shirt: [0x8a6a2a, 0x6a2a3a, 0xe0dcd0, 0x3a5a6a][i] },
+      bio: `Sells ${wares[i % wares.length]} from a stall on the market square.` });
+  });
+  // The coach yard outside the North Gate
+  if (M.coach) add({ id: 'holy_coachmaster', name: name('m'), sex: 'm', role: 'clerk', title: HOLY_TITLES.coach, sched: 'official', home: 'holy_coach', workAt: M.coach.work, venue: 'home',
+    look: { shirt: 0x6a5a3a, hat: true }, lvl: 4, bio: 'Runs the pilgrim coaches from the North Gate up the long road to the Kingdom and back.' });
+  // The Temple Guard on eight posts, two shifts; their captain at the gate
+  const posts = M.posts || [];
+  for (let i = 0; i < posts.length; i++) {
+    const sex = rng.chance(0.2) ? 'f' : 'm', cap = i === 0;
+    add({ id: `holy_guard_${i}`, name: name(sex), sex, role: 'guard', title: cap ? HOLY_TITLES.captain : HOLY_TITLES.guard, home: 'holy_barracks', bed: i % Math.max(1, B.holy_barracks?.beds.length || 1),
+      post: i, shift: i % 2, look: TEMPLE_GUARD, lvl: cap ? 16 : 9 + (i % 3) });
+  }
+  // The houses
+  for (const id of houses) {
+    const b = B[id], fam = rng.pick(HOLY_FAM), beds = Math.max(1, b.beds.filter((x) => x.bed).length);
+    const n = Math.min(3, beds + (rng.chance(0.4) ? 1 : 0));
+    for (let i = 0; i < n; i++) {
+      const sex = i === 0 ? 'm' : i === 1 ? 'f' : sexOf(), child = i >= 2;
+      const role = child ? 'child' : rng.pick(['laborer', 'villager', 'villager', 'clerk', 'merchant']);
+      const r = { id: `${id}_${i}`, name: name(sex, fam), sex, role, home: id, bed: Math.min(i, b.beds.length - 1), look: child ? { scale: 0.68 } : {} };
+      if (role === 'clerk') { r.title = HOLY_TITLES.clerk; r.sched = 'official'; r.workAt = C?.door ? { x: C.door.x + 3, y: C.door.y, z: C.door.z - 2 } : M.theocracy?.center; }
+      if (role === 'merchant') { r.title = HOLY_TITLES.craftsman; r.sched = 'villager'; }
+      add(r);
+    }
+  }
+  // the barber's chair by the market (rpg/barber.js): their own seed, so nobody else in the city changes name
+  if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be7), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'holy_barber', name: `${br.pick(sex === 'f' ? HOLY_F : HOLY_M)} ${br.pick(HOLY_MID)} ${br.pick(HOLY_FAM)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0xe8e0d0 } }); }
+  applyTailors(npcs);
   applyBarbers(npcs);
   return npcs;
 }

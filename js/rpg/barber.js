@@ -18,6 +18,7 @@ export const BARBERS = {
   barber_er: { title: 'Barber', bio: 'Keeps a chair and a basin at the east side of the market square. Cuts, dyes and shaves, pierces ears, and pulls a tooth if you ask.' },
   arw_barber: { title: 'Barber', bio: 'Keeps a chair under an awning on the Central Plaza. Cuts and dyes hair in the southern fashions, trims beards and rings ears, for anyone with the coin.' },
   cap_barber: { title: 'Barber', bio: 'Keeps a chair by the stalls on the Central Plaza. Cuts and dyes hair, shaves and trims, and rings ears.' },
+  holy_barber: { title: 'Barber', bio: 'Keeps a chair at the edge of the market square in the Holy City. Cuts and dyes hair, trims beards and rings ears, and prefers the plain styles the priests approve of.' },
 };
 export const isBarber = (id) => !!BARBERS[id];
 export function applyBarbers(npcs) {

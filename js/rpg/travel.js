@@ -139,7 +139,7 @@ export function rumoursAt(dest, now, rng) {
 }
 
 // Foreign cities you can walk round (world/cities.js). The others are still a city screen.
-export const CITY_MAPS = { arwintar: true, capital: true };
+export const CITY_MAPS = { arwintar: true, capital: true, theocracy: true };
 // In a city you walk, the market is split between the people who keep it: each venue sells its own goods and
 // buys only what it deals in (buys: null takes anything, at the city's prices).
 export const CITY_SHOPS = {
@@ -154,6 +154,10 @@ export const CITY_SHOPS = {
     books: { name: 'The Magic Guild', sells: ['book_history', 'book_gods', 'tome_charm_person', 'tome_magic_shield', 'tome_sleep', 'scroll_magic_arrow', 'scroll_healing'], buys: ['magic'] },
     apothecary: { name: 'The apothecary on the East Road', sells: ['potion_minor', 'potion_healing', 'antidote', 'mana_potion'], buys: ['potion', 'herb'] },
   },
+};
+CITY_SHOPS.theocracy = {
+  market: { name: 'The market square', sells: ['spices', 'wine', 'cloth', 'potion_healing', 'antidote', 'rations'], buys: null },
+  relics: { name: 'The sacristy of the Cathedral', sells: ['holy_water', 'holy_symbol', 'vestments', 'holy_mace', 'scroll_healing', 'scroll_summon_angel', 'scroll_summon_angel_2', 'scroll_holy_light_spell', 'scroll_holy_ray', 'book_gods', 'tome_summon_angel_2', 'tome_holy_light_spell', 'tome_holy_ray', 'tome_anti_evil_protection'], buys: ['magic'] },
 };
 // The Temple of the Four in the capital heals for an offering, each traveller in the party; it turns away those
 // whose deeds it has heard of.

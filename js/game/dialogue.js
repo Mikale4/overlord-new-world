@@ -308,6 +308,7 @@ const VENUE_LABEL = {
   market: 'Trade', academy: 'Browse the Academy\'s books and scrolls', armoury: 'Trade (the Imperial Armoury)', arena: 'About the arena…', home: 'I need passage home.',
   smith: 'Trade (weapons and armour)', books: 'Browse the Magic Guild\'s books and scrolls', apothecary: 'Trade (potions and herbs)', chapel: 'Ask the priests for healing',
   court: 'I would like a hearing at court.', blackmarket: 'I hear you sell what the law forbids.',
+  relics: 'Browse the sacristy (holy water, scrolls and books)', temple: 'Ask the priests for healing and a blessing',
 };
 function cityNews(g, n, ent) {
   const S = g.S, rng = new RNG(hashStr(n.id) + dayOf(S.t) * 7);

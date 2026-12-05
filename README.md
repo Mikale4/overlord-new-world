@@ -562,7 +562,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   smithing is good, each metal needs a skill level (steel 10, mithril 30, orichalcum 45, adamantite 60), and you
   must have every ingot. The prices are set so neither melting nor reworking turns a profit when you resell.
 - **Tailors.** The clothier's stall in E-Rantel's market square (Wilma Lind), the silk merchant's stall on Arwintar's
-  plaza and the cloth-and-silk stall on Re-Estize's plaza sell clothes and also tailor, in market hours (07:00–18:30).
+  plaza, the cloth-and-silk stall on Re-Estize's plaza and the vestment-maker's stall on the Holy City's market
+  square sell clothes and also tailor, in market hours (07:00–18:30).
   "I'd like some clothes made, or a fitting" opens their wardrobe:
   - **A fitting** for whoever is there: you, anyone in your party, or one of your own people (followers you made,
     guild members) standing with you. Wolves, golems and other bodies with nothing to wear are left out. Choose what
@@ -586,8 +587,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     seen in it from then on: a robe, a gi, silk finery, a cloak or a hood changes their figure. Guards and knights
     keep their uniform, and the famous keep their own look.
 - **The barber's chair.** A barber keeps a chair and a barrel of water at the edge of each market: east of the
-  fountain in E-Rantel's market square, south-west of the fountain on Arwintar's Central Plaza, and at the east end
-  of the north stalls on the Royal Capital's plaza. They work market hours (07:00–18:30) and are gone at night.
+  fountain in E-Rantel's market square, south-west of the fountain on Arwintar's Central Plaza, at the east end
+  of the north stalls on the Royal Capital's plaza, and at the south edge of the Holy City's market square. They work market hours (07:00–18:30) and are gone at night.
   "A haircut, a shave, or my ears ringed" opens the chair. It works for you, anyone in your party, or one of your own
   people standing with you. You can choose:
   - a new cut (any style your race and sex can wear, 3c);
@@ -1733,6 +1734,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   On the night of day 57 the demons come (see *The night of the demons*) and a block of the Merchant District burns
   to the shells. The families who lived there shelter in the temple until day 110, when the street is rebuilt. You
   see both, the map shows the burned houses, and it happens whether you are in the city or not.
+- **The Holy City of the Slane Theocracy is a city you walk.** Take the south road and the coach sets you down in
+  the yard outside the North Gate of a round white-walled city on its own map: an avenue south to the Plaza of the
+  Six, where a statue of each of the Six Great Gods stands round a fountain on a plinth of the god's colour (Fire
+  red, Water blue, Wind green, Earth sandstone, Light gold, Darkness black); the Cathedral of the Six beyond it,
+  with two white spires either side of its doors, pews, an aisle, the altar, and the Six's colours in the wall
+  behind it; the market square to the east with four stalls and a barber's chair; the Pilgrim's Rest to the west;
+  the Temple Guard's barracks by the gate; gardens and streets of houses. About a hundred people live there, all of
+  them human: the Temple Guard on eight posts in two shifts, a priest and an acolyte of the Six in the Cathedral, the
+  sacristan at its door, pilgrims who pray among the pews by day and sleep at the inn, stall-keepers, the
+  coachmaster and families in every house. Each has a given name, a second name and a family name, as the
+  Theocracy's people do in the books. The priest heals and blesses your party for an offering (not if your deeds are
+  dark enough; Theocracy standing +1); the sacristan sells holy water, symbols, vestments, a blessed mace, angel and
+  holy-light scrolls and tomes and books of prayer, and buys only magic goods; the market sells spices, wine,
+  cloth, potions and rations and takes anything; the stall-keeper of the third stall sews vestments to measure (see
+  *Tailors*). Only humans may go: the border posts turn back anyone who is not, and any companion who is not. What
+  is the books': the Holy City as the Theocracy's capital, the Six Great Gods and their six elements, a city of
+  humans only, and the three-part names. Everything you see there is this game's: the walls, the layout, the
+  statues and their colours, the Cathedral, every name, every post and every price.
 
 **Audiences at court**
 - **The King and the Emperor receive you in their throne rooms, and you walk in.** Ask at the list: the Royal
@@ -1982,8 +2001,9 @@ These are honestly missing or only partial. None of them has a button pretending
 - **The long road beyond the map is not walked.** Riding with your wagon to another land, the stretch beyond the
   map's edge passes as days on the road (anything waiting on it is fought at the edge). Wagons you send alone
   still travel off-screen, and their road is a roll of the dice.
-- **Only Arwintar and the Royal Capital are walkable.** The Holy City, the Council State and the dwarven tunnels
-  are still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. The
+- **Only Arwintar, the Royal Capital and the Holy City are walkable.** The Council State and the dwarven tunnels
+  are still menu screens. In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
+  Scriptures), and the Cathedral is a single hall. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
   the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the
   burning block are played: the nobles' raid on the Eight Fingers' other houses that night and Evileye's own fight

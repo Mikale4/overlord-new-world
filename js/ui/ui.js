@@ -1880,7 +1880,7 @@ export class UI {
     if (!walk) g.mode = 'abroad';
     else if (g.mode === 'explore') g.mode = 'dialogue';
     const tab = walk ? venue : this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
-    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: A.region === 'capital' ? 'The royal court' : 'The Imperial court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: 'The Temple of the Four' };
+    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: A.region === 'capital' ? 'The royal court' : 'The Imperial court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'The Cathedral of the Six', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: 'The Temple of the Four' };
     const tabs = ['market', 'inn', 'news', ...C.special, 'home'];
     const deliveries = S.quests.filter((q) => q.state === 'active' && q.kind === 'abroad' && q.target.region === A.region && CH.invCount(S.inv, q.target.item) > 0);
     const shop = walk && TR.CITY_SHOPS[A.region]?.[tab] ? tab : null, V = shop && TR.CITY_SHOPS[A.region][shop];

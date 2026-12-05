@@ -31,7 +31,7 @@ test('the capital is its own map, with its own size', () => {
   assert.match(capDistrictAt(CAP.cx, CAP.cz), /Plaza/);
   assert.match(capDistrictAt(92, 80), /Ro-Lente/);
   assert.ok(wallSD(CAP.cx, CAP.cz) < 0 && wallSD(5, 5) > 0, 'the walls go round the city');
-  assert.throws(() => cityGenerator('theocracy'), /No walkable map/);
+  assert.throws(() => cityGenerator('nowhere'), /No walkable map/);
 });
 
 test('every landmark, door and post the game uses can be walked to from the gate', () => {

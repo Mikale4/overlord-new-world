@@ -18,6 +18,7 @@ const P = {
   hourglass: '<path d="M6 2h12M6 22h12"/><path d="M7 2c0 6 10 6 10 10S7 16 7 22"/><path d="M17 2c0 6-10 6-10 10s10 4 10 10"/>',
   auto: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
   fast: '<path d="M3 5l8 7-8 7z"/><path d="M12 5l8 7-8 7z"/>',
+  next: '<path d="M4 5l9 7-9 7z"/><path d="M18 5v14"/>',
   skull: '<path d="M12 2.5a8 8 0 0 0-8 8c0 3 1.7 4.8 3 5.8V20h10v-3.7c1.3-1 3-2.8 3-5.8a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M10 20v-2M14 20v-2"/>',
   heart: '<path d="M12 21s-8.5-5.2-8.5-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.8C20.5 15.8 12 21 12 21z"/>',
   cross: '<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',

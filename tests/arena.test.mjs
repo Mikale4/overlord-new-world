@@ -148,7 +148,7 @@ test('wagers: a card of four bouts, the house sets odds from its trials, pays at
   assert.equal(res.pay, res.hit ? Math.round(100 * W.payA) : 0);
   const r = ARN.rec(S, 'arwintar');
   assert.equal(r.lastBet.stake, 100); assert.equal(r.lastBet.hit, res.hit);
-  assert.match(ARN.wager(S, 'arwintar', 14, 'w0', 'b', 20), /that bout today/);
+  assert.match(ARN.wager(S, 'arwintar', 14, 'w0', 'b', 20), /fought today/);
   // the other bouts are still open
   const c1 = S.coin, res3 = ARN.wager(S, 'arwintar', 14, 'w3', 'b', 20);
   assert.equal(typeof res3, 'object');
@@ -266,14 +266,53 @@ test('the tournament: fee, draw, three rounds fought by the engine, a prize for 
   assert.equal(ARN.rec(S, 'erantel').cups, 1);
   assert.equal(ARN.cupNext(S, 'erantel'), null);
   assert.match(ARN.cupEnter(S, 'erantel', 8, 'Mira'), /today/);
-  // lose in the first round and the rest is fought to its end without you
+  // lose in the first round and you go up into the stands to watch the rest (and bet on it)
   const S2 = state(d0, 1000); ARN.rec(S2, 'erantel').fame = 12;
   ARN.cupEnter(S2, 'erantel', 8, 'Mira');
   const o2 = ARN.cupAfter(S2, 'erantel', false);
   assert.ok(o2.out && !o2.won && o2.next === null);
+  assert.equal(o2.lines.length, 3 + 1, 'the other quarter-finals, and the rest for the stands');
   const c2 = ARN.cupState(S2, 'erantel');
-  assert.ok(c2.champion != null && !c2.slots[c2.champion].you, 'someone else won it');
-  assert.equal(o2.lines.length, 3 + 2 + 1 + 1, 'every other match, and who won');
+  assert.ok(c2.watching && c2.champion == null);
+  assert.equal(ARN.cupMatches(S2, 'erantel').length, 2, 'both semi-finals are open to bets');
+  ARN.cupWatchRound(S2, 'erantel');
+  const last = ARN.cupWatchRound(S2, 'erantel');
+  assert.ok(last.champion && c2.champion != null && !c2.slots[c2.champion].you, 'someone else won it');
+});
+
+test('watching: a bout you watch settles your bet by what you saw, and cannot be bet on after', () => {
+  const S = state(40, 5000), L = 14;
+  const o = ARN.wagerOpen(S, 'arwintar', L, 'w1', 'b', 100);
+  assert.equal(S.coin, 4900, 'the stake is taken when you sit down');
+  assert.ok(o.W && o.bet.side === 'b');
+  assert.match(ARN.wagerOpen(S, 'arwintar', L, 'w1', 'a', 100), /fought today/, 'one bet, and the bout is fought once');
+  // the side you backed wins in front of you: paid at the house's odds
+  const res = ARN.wagerSettle(S, 'arwintar', o.W, o.bet, 'b', { rounds: 7, decision: false, watched: true });
+  assert.ok(res.hit && res.pay === Math.round(100 * o.W.payB));
+  assert.equal(S.coin, 4900 + res.pay);
+  assert.ok(ARN.rec(S, 'arwintar').betLog.list[0].watched);
+  // watched without a bet: no money moves, and no bet on it afterwards
+  const w = ARN.wagerOpen(S, 'arwintar', L, 'w2', null, 0), c = S.coin;
+  assert.equal(w.bet, null);
+  const r2 = ARN.wagerSettle(S, 'arwintar', w.W, null, 'a', { rounds: 3 });
+  assert.ok(!r2.hit && r2.pay === 0 && S.coin === c);
+  assert.match(ARN.wager(S, 'arwintar', L, 'w2', 'a', 20), /fought today/);
+  assert.equal(ARN.wagerCard(S, 'arwintar', L).find((x) => x.key === 'w2').result.winner, w.W.nameA);
+  // the tournament: a match watched stands for the round, whatever the engine would have made of it unseen
+  const A = ARN.ARENAS.erantel, day = ARN.nextCup(A, 3), S2 = { t: day * 86400 + 9.5 * 3600, coin: 9000, arenas: {} };
+  ARN.cupWatch(S2, 'erantel', 8);
+  const m = ARN.cupMatches(S2, 'erantel')[0];
+  assert.equal(ARN.cupBet(S2, 'erantel', m.key, 'a', 100), null);
+  assert.deepEqual(ARN.cupBetsOpen(S2, 'erantel'), [m.key]);
+  const [fa, fb] = ARN.cupPair(S2, 'erantel', m.key);
+  assert.equal(fa.name, m.a.name);
+  ARN.cupDecide(S2, 'erantel', m.key, { winner: 'a', rounds: 4 });
+  assert.equal(ARN.cupPair(S2, 'erantel', m.key), null);
+  assert.ok(!ARN.cupMatches(S2, 'erantel').some((x) => x.key === m.key), 'no more bets on it');
+  assert.match(ARN.cupBet(S2, 'erantel', m.key, 'b', 100), /has been fought/);
+  const r = ARN.cupWatchRound(S2, 'erantel');
+  assert.ok(r.lines.some((l) => l.includes(`${fa.name} beat ${fb.name}`) && /you watched it/.test(l)));
+  assert.ok(ARN.cupState(S2, 'erantel').bets[m.key].hit, 'the bet went the way you saw');
 });
 
 test('the champion: only for a Veteran, once a week, the prize the first time', () => {

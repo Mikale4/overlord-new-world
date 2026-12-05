@@ -302,7 +302,7 @@ export function championTried(S, id, ok) {
 // ------------------------------------------------------------------------------------------ the tournament
 export const cupDay = (A, d) => d % A.cup.every === A.cup.at;
 export function nextCup(A, d) { let k = d; while (!cupDay(A, k)) k++; return k; }
-const ROUNDS = ['the quarter-final', 'the semi-final', 'the final'];
+export const ROUNDS = ['the quarter-final', 'the semi-final', 'the final'];
 // The field: seven fighters at the arena's level for you (the band caps it), each a real gladiator.
 export function cupField(S, id, L, n = 7) {
   const A = ARENAS[id], d = dayOf(S.t), lvl = levelIn(A, L);
@@ -331,16 +331,15 @@ export function cupNext(S, id) {
   const opp = c.slots[c.alive[k ^ 1]];
   return { opp, round: c.round, name: ROUNDS[c.round] };
 }
-// After the player's match: the rest of the round is fought out by the battle engine, and the next drawn.
-// If you lost, the tournament goes on to its end without you.
-export function cupAfter(S, id, ok) {
+// After the player's match: the rest of the round is fought out by the battle engine (or was already, in front of
+// you: c.decided), and the next drawn. If you lost, you go up into the stands and can watch the rest of it.
+export function cupAfter(S, id, ok, decided = {}) {
   const A = ARENAS[id], r = rec(S, id), c = cupState(S, id);
   if (!c) return null;
   const me = c.slots.findIndex((s) => s.you);
   const lines = [];
-  lines.push(...cupRound(S, id, c, me, ok));
-  if (ok) { r.wins++; r.fame += 6; r.marks += 5; } else { r.losses++; c.out = true; }
-  while (c.out && c.alive.length > 1) lines.push(...cupRound(S, id, c, me, false));
+  lines.push(...cupRound(S, id, c, me, ok, decided));
+  if (ok) { r.wins++; r.fame += 6; r.marks += 5; } else { r.losses++; c.out = true; if (c.alive.length > 1) { c.watching = true; lines.push('The rest of it goes on without you: you can watch it from the stands.'); } }
   let res = null;
   if (c.alive.length === 1) {
     c.champion = c.alive[0];
@@ -358,7 +357,7 @@ export function cupAfter(S, id, ok) {
 export const STAKES = [20, 100, 500, 2000, 10000];
 export const payAt = (p) => Math.round(clamp(0.9 / p, 1.1, 9) * 10) / 10;
 const trialOdds = (a, b, key, N) => { let wa = 0; for (let k = 0; k < N; k++) if (simulate(a, b, hashStr(`${key}:trial${k}`)).winner === 'A') wa++; return clamp((wa + 0.5) / (N + 1), 0.08, 0.92); };
-const sideName = (s) => (s.length === 1 ? s[0].name : s.map((f) => f.name).join(' and '));
+const sideName = (s) => (s.length === 1 ? s[0].name : `${s.slice(0, -1).map((f) => f.name).join(', ')} and ${s.at(-1).name}`);
 function settle(S, r, stake, p, hit) {
   const pay = hit ? Math.round(stake * payAt(p)) : 0;
   S.coin += pay; r.won += pay - stake; r.bets++;
@@ -386,24 +385,39 @@ export function wagerCard(S, id, L) {
 }
 // The first bout of the card (saves and callers from when there was only one).
 export const wagerBout = (S, id, L) => wagerCard(S, id, L)[0];
-// Bet on one bout of today's card: it is fought, and the house pays or keeps the stake.
-export function wager(S, id, L, key, side, stake) {
+// Bet on one bout of today's card (or only watch it: side null, stake 0). Each bout is fought once a day, so a bout
+// you watch without a bet cannot be bet on afterwards. Returns { W, bet } or an error; the bout is then fought
+// (watched in the stands, game.js spectateBout, or fought out unseen, wager) and wagerSettle pays.
+export function wagerOpen(S, id, L, key, side, stake) {
   const r = rec(S, id), W = wagerCard(S, id, L).find((x) => x.key === key);
   if (!W) return 'That bout is not on the card.';
-  if (W.done) return 'You have bet on that bout today.';
-  if (side !== 'a' && side !== 'b') return 'Back one side or the other.';
-  if (!(stake > 0) || S.coin < stake) return 'You don\'t have that much.';
-  S.coin -= stake;
+  if (W.done) return 'That bout has been fought today.';
+  if (side != null || stake) {
+    if (side !== 'a' && side !== 'b') return 'Back one side or the other.';
+    if (!(stake > 0) || S.coin < stake) return 'You don\'t have that much.';
+    S.coin -= stake;
+  }
   r.done[`wager_${key}`] = true;
-  const res = simulate(W.a, W.b, hashStr(`${id}:${dayOf(S.t)}:${key}:bout`));
-  const winSide = res.winner === 'A' ? 'a' : 'b', hit = winSide === side;
-  const pay = settle(S, r, stake, side === 'a' ? W.pA : 1 - W.pA, hit);
-  const out = { ...res, key, title: W.title, winner: winSide === 'a' ? W.nameA : W.nameB, loser: winSide === 'a' ? W.nameB : W.nameA, side, hit, pay, stake };
-  const d = dayOf(S.t);
+  return { W, bet: side ? { side, stake, p: side === 'a' ? W.pA : 1 - W.pA } : null };
+}
+// The bout fought: winSide 'a' or 'b'; res { rounds, decision }.
+export function wagerSettle(S, id, W, bet, winSide, res = {}) {
+  const r = rec(S, id), d = dayOf(S.t), hit = !!bet && winSide === bet.side;
+  const pay = bet ? settle(S, r, bet.stake, bet.p, hit) : 0;
+  const out = { ...res, key: W.key, title: W.title, winner: winSide === 'a' ? W.nameA : W.nameB, loser: winSide === 'a' ? W.nameB : W.nameA, side: bet?.side || null, hit, pay, stake: bet?.stake || 0, watched: !!res.watched };
   if (r.betLog?.day !== d) r.betLog = { day: d, list: [] };
-  r.betLog.list.push({ key, title: W.title, winner: out.winner, loser: out.loser, side, hit, pay, stake, rounds: res.rounds, decision: res.decision });
-  r.lastBet = { day: d, ...r.betLog.list.at(-1) };
+  r.betLog.list.push({ key: W.key, title: W.title, winner: out.winner, loser: out.loser, side: out.side, hit, pay, stake: out.stake, rounds: res.rounds, decision: res.decision, watched: out.watched });
+  if (bet) r.lastBet = { day: d, ...r.betLog.list.at(-1) };
   return out;
+}
+// The seed a bout is fought with, watched or not.
+export const boutSeed = (S, id, key) => hashStr(`${id}:${dayOf(S.t)}:${key}:bout`);
+// Bet on a bout and have it fought out at once, unseen.
+export function wager(S, id, L, key, side, stake) {
+  const o = wagerOpen(S, id, L, key, side, stake);
+  if (typeof o === 'string') return o;
+  const res = simulate(o.W.a, o.W.b, boutSeed(S, id, key));
+  return wagerSettle(S, id, o.W, o.bet, res.winner === 'A' ? 'a' : 'b', res);
 }
 
 // Backing yourself: a stake on your own fight, at the odds the house gives you from sizing you up. edge: the
@@ -432,6 +446,7 @@ export function cupMatches(S, id) {
     const a = c.alive[k], b = c.alive[k + 1];
     if (c.slots[a].you || c.slots[b].you) continue;
     const key = `${c.round}:${k}`;
+    if (c.decided?.[key]) continue; // fought already, in front of you
     if (c.lines[key] == null) c.lines[key] = trialOdds([c.slots[a]], [c.slots[b]], `${id}:${c.day}:cup:${key}`, 3);
     const pA = c.lines[key];
     out.push({ key, a: c.slots[a], b: c.slots[b], pA, payA: payAt(pA), payB: payAt(1 - pA), bet: c.bets[key] || null });
@@ -440,7 +455,7 @@ export function cupMatches(S, id) {
 }
 export function cupBet(S, id, key, side, stake) {
   const c = cupState(S, id), m = cupMatches(S, id).find((x) => x.key === key);
-  if (!c || !m) return 'That match is not being fought now.';
+  if (!c || !m) return c?.decided?.[key] ? 'That match has been fought.' : 'That match is not being fought now.';
   if (m.bet) return 'You have bet on that match.';
   if (side !== 'a' && side !== 'b') return 'Back one side or the other.';
   if (!(stake > 0) || S.coin < stake) return 'You don\'t have that much.';
@@ -458,26 +473,46 @@ export function cupWatch(S, id, L) {
   r.cup = { day: d, slots: rr.shuffle(field), alive: field.map((_, i) => i), round: 0, log: [], out: true, watching: true, champion: null, lines: {}, bets: {} };
   return null;
 }
+// A match of the tournament you watched from the stands (game.js spectateBout): its result stands for the round,
+// and nobody can bet on it now. res { winner: 'a' | 'b', rounds, decision }.
+export function cupDecide(S, id, key, res) {
+  const c = cupState(S, id);
+  if (!c) return;
+  (c.decided ||= {})[key] = { winner: res.winner, rounds: res.rounds, decision: !!res.decision };
+}
+// The fighters of a match of this round (for watching it): [A, B] or null.
+export function cupPair(S, id, key) {
+  const c = cupState(S, id), [rd, k] = key.split(':').map(Number);
+  if (!c || rd !== c.round || c.champion != null || c.decided?.[key]) return null;
+  const a = c.alive[k], b = c.alive[k + 1];
+  if (a == null || b == null || c.slots[a].you || c.slots[b].you) return null;
+  return [c.slots[a], c.slots[b]];
+}
+// The matches of this round you have bet on and not yet watched.
+export const cupBetsOpen = (S, id) => { const c = cupState(S, id); return c ? Object.keys(c.bets || {}).filter((key) => !c.bets[key].settled && cupPair(S, id, key)) : []; };
 // From the stands: the next round fought out.
-export function cupWatchRound(S, id) {
+export function cupWatchRound(S, id, decided = {}) {
   const c = cupState(S, id);
   if (!c || !c.watching || c.champion != null) return null;
-  const lines = cupRound(S, id, c, -1, false);
+  const lines = cupRound(S, id, c, -1, false, decided);
   if (c.alive.length === 1) { c.champion = c.alive[0]; lines.push(`${c.slots[c.champion].name} won ${ARENAS[id].cup.name}.`); }
   c.log.push(...lines);
   return { lines, champion: c.champion != null ? c.slots[c.champion].name : null };
 }
 // One round of the tournament: every pair fights (yours already decided by youWon), bets on the others settled.
-function cupRound(S, id, c, me, youWon) {
+// decided: matches already fought in front of you (game.js spectateBout), { key: { winner: 'a' | 'b', rounds } }.
+export const cupSeed = (c, id, k) => hashStr(`${id}:${c.day}:${c.round}:${k}`);
+function cupRound(S, id, c, me, youWon, decided = {}) {
   const r = rec(S, id), next = [], lines = [];
   for (let k = 0; k < c.alive.length; k += 2) {
     const a = c.alive[k], b = c.alive[k + 1];
     let w;
     if (a === me || b === me) w = youWon ? me : a === me ? b : a;
     else {
-      const res = simulate([c.slots[a]], [c.slots[b]], hashStr(`${id}:${c.day}:${c.round}:${k}`));
+      const seen = decided[`${c.round}:${k}`] || c.decided?.[`${c.round}:${k}`];
+      const res = seen ? { winner: seen.winner === 'a' ? 'A' : 'B', rounds: seen.rounds, decision: seen.decision } : simulate([c.slots[a]], [c.slots[b]], cupSeed(c, id, k));
       w = res.winner === 'A' ? a : b;
-      lines.push(`${cap(ROUNDS[c.round])}: ${c.slots[w].name} beat ${c.slots[w === a ? b : a].name}${res.rounds ? ` in ${res.rounds} round${res.rounds === 1 ? '' : 's'}` : ''}.`);
+      lines.push(`${cap(ROUNDS[c.round])}: ${c.slots[w].name} beat ${c.slots[w === a ? b : a].name}${res.decision ? ' on the judges\' decision' : res.rounds ? ` in ${res.rounds} round${res.rounds === 1 ? '' : 's'}` : ''}${seen ? ' (you watched it)' : ''}.`);
       const bet = c.bets?.[`${c.round}:${k}`];
       if (bet && !bet.settled) {
         const hit = (bet.side === 'a') === (w === a), pay = settle(S, r, bet.stake, bet.p, hit);
@@ -504,12 +539,17 @@ export function buy(S, id, itemId) {
 // ------------------------------------------------------------------------------------------ fought out
 // Two sides that are not you fight to the end with the battle engine on a bare floor, each unit played by the
 // same AI as your foes. winner: 'A' or 'B'; rounds; who was left standing.
+// A bout's rounds, counted in turns of the fighters who walked out (a battle's own counter is its turns): at the bell,
+// the judges decide.
+export const BELL = 80;
+export const boutRounds = (turn, n) => Math.max(1, Math.ceil(turn / Math.max(1, n)));
 export function simulate(A, B, seed = 1) {
   const W = 11, H = 9, grid = { w: W, h: H, ox: 0, oz: 0, height: new Int16Array(W * H).fill(20), blocked: new Uint8Array(W * H), water: new Uint8Array(W * H), blockH: new Float32Array(W * H) };
   const a = foeUnits(A, 'ally', { controlled: false }), b = foeUnits(B, 'enemy');
   a.forEach((u, i) => { u.uid += '_a'; u.hint = { x: 2, z: 3 + i }; }); b.forEach((u, i) => { u.uid += '_b'; u.hint = { x: 8, z: 3 + i }; });
   const bt = new Battle({ grid, allies: a, enemies: b, seed, inv: [], canFlee: false, title: 'Exhibition' });
-  for (let guard = 0; guard < 3000 && bt.state === 'active' && bt.round < 80; guard++) {
+  const n = a.length + b.length;
+  for (let guard = 0; guard < 3000 && bt.state === 'active' && bt.turn < BELL * n; guard++) {
     const u = bt.next(); bt.events.length = 0;
     if (!u) break;
     if (!u.alive || bt.cur !== u) continue;
@@ -518,5 +558,5 @@ export function simulate(A, B, seed = 1) {
   let winner = bt.state === 'victory' ? 'A' : bt.state === 'defeat' ? 'B' : null;
   if (!winner) { const hp = (us) => us.reduce((s, u) => s + (u.alive ? u.hp / u.maxHp : 0), 0); winner = hp(a) >= hp(b) ? 'A' : 'B'; } // the judges' call at the bell
   const standing = [...a, ...b].filter((u) => u.alive).map((u) => ({ name: u.name, hp: u.hp, maxHp: u.maxHp }));
-  return { winner, rounds: Math.max(1, Math.ceil(bt.turn / (a.length + b.length))), standing, decision: bt.state === 'active' };
+  return { winner, rounds: boutRounds(bt.turn, n), standing, decision: bt.state === 'active' };
 }

@@ -13,6 +13,7 @@ import { TRAITS, CLASS_STYLE } from '../rpg/traits.js';
 import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entities.js';
 import { el, esc } from '../ui/dom.js';
 import { icon, abilityIcon } from '../ui/icons.js';
+import { BELL, boutRounds } from '../rpg/arena.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const COL = {
@@ -60,14 +61,18 @@ export class BattleView {
   // ------------------------------------------------------------------ battle clock
   // Battle time runs at the chosen speed, stops during impact freezes and crawls in slow motion; every
   // animation, effect and pause below is measured in it.
-  wait(s) { return new Promise((res) => this.waits.push({ at: this.clock + s, res })); }
-  tween(dur, fn) { return new Promise((res) => { if (dur <= 0) { fn(1); res(); return; } fn(0); this.tweens.push({ t: 0, dur, fn, res }); }); }
+  // (A watched bout skipped to its end runs every pause and animation out at once.)
+  wait(s) { if (this.skip) return Promise.resolve(); return new Promise((res) => this.waits.push({ at: this.clock + s, res })); }
+  tween(dur, fn) { return new Promise((res) => { if (dur <= 0 || this.skip) { fn(1); res(); return; } fn(0); this.tweens.push({ t: 0, dur, fn, res }); }); }
   hitstop(s) { this.freezeT = Math.max(this.freezeT, s); }
   slowmo(k, s) { this.slowK = k; this.slowT = Math.max(this.slowT, s); }
   shake(a) { this.shakeA = Math.max(this.shakeA, a); }
 
   start(battle, opts = {}) {
     this.b = battle; this.opts = opts;
+    // a bout watched from the stands (game.js spectateBout): nobody here is yours to move
+    this.watch = battle.meta?.spectate || null; this.skip = false;
+    this.watchN = battle.units.filter((u) => /_[ab]$/.test(u.uid)).length;
     this.busy = false; this.sel = null; this.pending = null; this.over = false; this.cur = null; this.inspect = null; this.hover = null; this.preview = null; this.disp = null; this.dispSig = null; this.playing = 0;
     this.clock = 0; this.waits = []; this.tweens = []; this.freezeT = 0; this.slowT = 0; this.slowK = 1; this.shakeA = 0; this.punch = 0;
     this.lunged = []; this.actCtx = null; this.shot = null;
@@ -124,7 +129,8 @@ export class BattleView {
     this.syncGround();
     this.renderUI();
     this.log(`<b>${esc(battle.title)}</b>`);
-    this.banner(battle.title, battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle', 'title');
+    if (this.watch) this.banner(battle.title, 'From the stands', 'title');
+    else this.banner(battle.title, battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle', 'title');
     this.sfx('start');
     this.busy = true;
     // opening effects (ambushers vanish, rain soaks) play first
@@ -175,13 +181,14 @@ export class BattleView {
   async advance() {
     const b = this.b;
     while (b && b.state === 'active' && this.b === b) {
+      if (this.watch && b.turn >= BELL * this.watchN) break; // the bell: the judges decide (rpg/arena.js simulate)
       const u = b.next();
       if (b.events.length) await this.play(b.events.splice(0));
       if (!u || this.b !== b) break;
       if (!u.alive || b.cur !== u) continue;
       this.focus(u);
       if (u.controlled && !this.auto) { this.beginPlayerTurn(u); return; }
-      this.renderUI();
+      if (!this.skip) this.renderUI();
       await this.wait(0.2);
       b.runAI(u);
       await this.play(b.events.splice(0));
@@ -194,12 +201,47 @@ export class BattleView {
     this.clearTiles();
     this.fc.classList.add('hidden');
     const st = this.b.state;
+    if (this.watch) { this.watchEnd(); return; }
     this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', '', st);
     this.sfx(st === 'victory' ? 'victory' : st === 'defeat' ? 'defeat' : 'fled');
     if (st === 'victory') for (const u of this.b.units) if (u.alive && u.side === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
     const b = this.b;
     setTimeout(() => { if (this.b === b) this.g.endBattle(b); }, 1700);
+  }
+  // A watched bout is over: who won (on their feet, or on the judges' count of what each side has left at the bell,
+  // as rpg/arena.js simulate), into the battle's meta for game.js endSpectate.
+  watchEnd() {
+    const b = this.b, W = this.watch, st = b.state;
+    if (this.skip) this.snapModels();
+    const mine = (k) => b.units.filter((u) => u.uid.endsWith('_' + k));
+    const hp = (us) => us.reduce((t, u) => t + (u.alive ? u.hp / u.maxHp : 0), 0);
+    W.winner = st === 'victory' ? 'a' : st === 'defeat' ? 'b' : hp(mine('a')) >= hp(mine('b')) ? 'a' : 'b';
+    W.decision = st === 'active';
+    W.rounds = boutRounds(b.turn, this.watchN);
+    const name = W.winner === 'a' ? W.nameA : W.nameB;
+    this.banner(`${name} ${/ and /.test(name) ? 'win' : 'wins'}`, W.decision ? 'At the bell: the judges\' decision' : `In ${W.rounds} round${W.rounds === 1 ? '' : 's'}`, 'victory');
+    const many = / and /.test(name);
+    this.log(`<b>${esc(name)}</b> ${W.decision ? `take${many ? '' : 's'} the judges' decision` : `win${many ? '' : 's'}`}.`);
+    this.sfx('victory');
+    for (const u of b.units) if (u.alive && u.uid.endsWith('_' + W.winner)) { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
+    this.renderUI();
+    setTimeout(() => { if (this.b === b) this.g.endBattle(b); }, 2200);
+  }
+  // After a skip: everyone where the rules left them, the fallen lying where they fell.
+  snapModels() {
+    const b = this.b;
+    for (const u of b.units) {
+      let m = this.models.get(u.uid);
+      if (!m && u.alive) m = this.addModel(u);
+      if (!m) continue;
+      const ud = m.userData;
+      ud.anim = null; ud.act = null; ud.nudge = null;
+      m.position.copy(this.wpos(u.x, u.z));
+      if (!u.alive && !ud.dead) { ud.dead = true; ud.label?.classList.add('dead'); }
+    }
+    for (const uid of [...this.models.keys()]) if (!b.units.some((u) => u.uid === uid)) this.removeModel(uid);
+    this.lunged = []; this.actCtx = null; this.shot = null; this.disp = b.snap();
   }
   focus(u) { this.cur = u; this.camCenter = this.wpos(u.x, u.z); this.pan.set(0, 0, 0); this.shot = null; }
 
@@ -580,11 +622,11 @@ export class BattleView {
     this.playing = (this.playing || 0) + 1;
     try { await this.playEvents(events); } finally { this.playing--; }
     if (this.b && !this.playing) this.disp = this.b.snap(); // caught up: shown = actual
-    if (this.b) this.renderUI();
+    if (this.b && !this.skip) this.renderUI();
   }
   async playEvents(events) {
     for (let i = 0; i < events.length; i++) {
-      if (!this.b) return;
+      if (!this.b || this.skip) return;
       const e = events[i];
       // An area blow (a fireball, a whirlwind, a mass heal) lands on everyone in it at once: each target's own
       // events play in order, all targets together, so every number pops as the blast hits.
@@ -1215,10 +1257,11 @@ export class BattleView {
           </div>`;
       }
     }
-    const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${esc(u.name)} is acting…</div>` : '';
+    const W = this.watch;
+    const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${esc(u.name)} is acting…${W ? ` <small>Round ${Math.min(BELL, boutRounds(b.turn, this.watchN))} of ${BELL}${W.note ? ` · ${esc(W.note)}` : ''}</small>` : ''}</div>` : '';
     this.main.classList.toggle('war', !!b.war);
     this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
-      <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button><button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button><button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
+      <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${W ? (this.over ? '' : `<button class="cmd small" data-cmd="skip" title="Skip to the end of the bout">${icon('next')}<span>Skip</span></button>`) : `<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;
     this.logEl.classList.toggle('hidden', !this.showLog);
     this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
     this.main.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
@@ -1250,8 +1293,17 @@ export class BattleView {
   }
   cmd(c) {
     if (c === 'speed') { this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length]; this.renderUI(); return; }
+    if (c === 'skip') {
+      if (!this.watch || this.over || this.skip) return;
+      this.skip = true;
+      for (const tw of this.tweens.splice(0)) { tw.fn(1); tw.res(); }
+      for (const w of this.waits.splice(0)) w.res();
+      this.renderUI();
+      return;
+    }
     if (c === 'autoall') { this.auto = !this.auto; this.renderUI(); if (this.auto && this.cur?.controlled && !this.busy) this.autoTurn(); return; }
     if (c === 'log') { this.showLog = !this.showLog; this.renderUI(); this.logEl.scrollTop = this.logEl.scrollHeight; return; }
+    if (this.watch) return; // nothing else is yours to command in someone else's bout
     if (this.busy || !this.cur) return;
     if (c === 'items') { this.mode = 'items'; this.renderUI(); }
     else if (c === 'back') this.cancel();

@@ -977,7 +977,8 @@ export class Game {
   // nothing that rebuilds or re-shows a world model (a setting, a model swap, a battle started mid-frame) can
   // put a second copy of anyone on the field.
   keepWorldHidden() {
-    if (this.player.model) this.player.model.visible = false;
+    // watching a bout from the stands, you are in the crowd, not on the field
+    if (this.player.model && !this.battle?.meta?.spectate) this.player.model.visible = false;
     for (const e of this.hidden || []) if (e.model) e.model.visible = false;
   }
   // Walking is slower and quieter than running: monster groups take longer to notice you (game/entities.js).
@@ -1454,6 +1455,7 @@ export class Game {
   }
   endBattle(battle) {
     const S = this.S;
+    if (battle.meta?.spectate) { this.endSpectate(battle); return; }
     this.battleView.end();
     this.battleCut = null;
     this.mode = 'explore';
@@ -2752,6 +2754,63 @@ export class Game {
       setTimeout(() => { if (this.S.abroad && !this.S.dead && !this.city && this.mode === 'explore' && !this.ui.modal) this.ui.openArena(id); }, 950);
     } });
   }
+  // Watching a bout from the stands (the wagers' card and the tournament's other matches, rpg/arena.js): two sides
+  // that are not you fight it out on the arena floor in the battle view, every unit played by the same AI as in a
+  // fight of yours, while you sit in the crowd. What you see is the bout: o.onDone({ winner: 'a' | 'b', rounds,
+  // decision }) settles whatever rides on it. o: { title, nameA, nameB, note, seed, onDone }.
+  spectateBout(id, A, B, o = {}) {
+    const S = this.S, M = this.world.plan.meta.arena;
+    this.ui.close?.(true);
+    this.endTalk();
+    if (this.aboard) this.aboard.alight();
+    this.mode = 'explore';
+    const here = M && (M.id || 'arwintar') === id;
+    const mid = here ? M.fight : { x: this.player.body.pos.x, y: this.player.body.pos.y, z: this.player.body.pos.z };
+    // a seat on your side of the floor, looking down at it
+    let seat = null;
+    if (here && M.seats?.length) {
+      const side = M.from || { x: M.fight.x + 6, z: M.fight.z }, far = { x: mid.x + (side.x - mid.x) * 4, z: mid.z + (side.z - mid.z) * 4 };
+      seat = M.seats.reduce((best, s) => (Math.hypot(s.x - far.x, s.z - far.z) < Math.hypot(best.x - far.x, best.z - far.z) ? s : best), M.seats[0]);
+      this.placePlayer(seat, Math.atan2(mid.x - seat.x, mid.z - seat.z));
+    }
+    const grid = gridFromWorld(this.world, Math.floor(mid.x), Math.floor(mid.z), Math.floor(mid.y), 13, 11);
+    const c = { x: Math.floor(mid.x) - grid.ox, z: Math.floor(mid.z) - grid.oz };
+    connectGrid(grid, c.x, c.z);
+    // the two sides come out at either end of the floor, as in rpg/arena.js simulate
+    const a = ARN.foeUnits(A, 'ally', { controlled: false }), b = ARN.foeUnits(B, 'enemy');
+    a.forEach((u, i) => { u.uid += '_a'; u.hint = { x: c.x - 3, z: c.z - (a.length >> 1) + i }; });
+    b.forEach((u, i) => { u.uid += '_b'; u.hint = { x: c.x + 3, z: c.z - (b.length >> 1) + i }; });
+    const { sun } = this.battleCtx();
+    const battle = new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? ((S.t | 0) ^ 0x5b), inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
+    battle.meta = { arena: id, spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '' } };
+    battle.onEnd = o.onDone;
+    this.battleCut = null;
+    this.battle = battle;
+    this.mode = 'battle';
+    this.input.clearMove();
+    // the floor is cleared for the bout; the crowd in the stands stays to watch it with you
+    this.hidden = [];
+    for (const e of this.entities.list) {
+      if (e.scenery || e.body.pos.y > mid.y + 1.5) continue;
+      const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
+      if (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
+    }
+    this.ui.hideHUD();
+    this.battleView.start(battle);
+    // the camera starts from your side of the floor
+    if (seat) this.battleView.camYaw = this.battleView.camYawT = Math.atan2(seat.x - mid.x, seat.z - mid.z);
+  }
+  endSpectate(battle) {
+    this.battleView.end();
+    this.mode = 'explore';
+    for (const e of this.hidden || []) { e.battleHidden = false; e.model.visible = true; }
+    this.hidden = [];
+    this.player.model.visible = true;
+    if (this.battle === battle) this.battle = null;
+    const sp = battle.meta.spectate;
+    battle.onEnd?.({ winner: sp.winner, rounds: sp.rounds, decision: !!sp.decision, watched: true });
+    if (this.mode !== 'dead' && this.mode !== 'battle') this.ui.showHUD();
+  }
   // What a win paid: coin, marks, fame and any prize, into your purse and the journal.
   arenaPay(id, got, what) {
     const S = this.S, A = ARN.ARENAS[id];
@@ -2808,11 +2867,18 @@ export class Game {
     return null;
   }
   arenaGauntletCash(id, left = false) { const got = ARN.gauntletCash(this.S, id); if (got) this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`); }
-  arenaCup(id, stake = 0) {
+  arenaCup(id, stake = 0, watch = false) {
     const S = this.S, A = ARN.ARENAS[id];
     if (!ARN.cupState(S, id)) { const err = ARN.cupEnter(S, id, this.arenaSide(true).Lsolo, S.player.name); if (err) return err; this.journal(`You paid ${fmtCoins(A.cup.fee)} and put your name down for ${A.cup.name}.`); return null; }
     const nx = ARN.cupNext(S, id);
     if (!nx) return 'You are out of the tournament.';
+    // the matches of this round you have money on are fought before yours, and you watch them from the stands
+    const open = watch ? ARN.cupBetsOpen(S, id) : [];
+    if (open.length) {
+      if (stake > 0 && S.coin < stake) return 'You don\'t have that much.';
+      this.arenaWatchCup(id, open, () => setTimeout(() => { if (this.mode === 'explore') { const err = this.arenaCup(id, stake, false); if (err) this.ui.toast(err); } }, 300));
+      return null;
+    }
     // the arena's priests see to you before every round
     CH.restore(S.player); S.player.injured = 0;
     const { bet, err } = this.arenaBack(id, [nx.opp], true, stake);
@@ -2827,6 +2893,56 @@ export class Game {
       setTimeout(() => { if (this.mode === 'explore') this.ui.openArena(id, null, 'cup'); }, 900);
     });
     return null;
+  }
+  // A bet on a bout of today's card (or none: side null, stake 0), watched from the stands: the bout you see decides
+  // it. With watch off it is fought out unseen at once (rpg/arena.js wager).
+  arenaWager(id, key, side, stake, watch = true) {
+    const S = this.S, A = ARN.ARENAS[id], L = this.arenaSide().L;
+    if (!watch) {
+      const res = ARN.wager(S, id, L, key, side, stake);
+      if (typeof res === 'string') return res;
+      this.wagerJournal(id, res);
+      return null;
+    }
+    const o = ARN.wagerOpen(S, id, L, key, side, stake);
+    if (typeof o === 'string') return o;
+    const { W, bet } = o, backed = bet && (bet.side === 'a' ? W.nameA : W.nameB);
+    this.spectateBout(id, W.a, W.b, { title: `${A.short}: ${W.title}`, nameA: W.nameA, nameB: W.nameB, note: bet ? `your ${fmtCoins(bet.stake)} on ${backed} pays ${ARN.payAt(bet.p)}×` : 'no bet on it', seed: ARN.boutSeed(S, id, key), onDone: (r) => {
+      this.wagerJournal(id, ARN.wagerSettle(S, id, W, bet, r.winner, r));
+      setTimeout(() => { if (this.mode === 'explore' && !this.ui.modal) this.ui.openArena(id, null, 'wager'); }, 900);
+    } });
+    return null;
+  }
+  wagerJournal(id, res) {
+    const A = ARN.ARENAS[id], how = `${res.winner} beat ${res.loser}${res.decision ? ' on the judges\' decision' : ''}`;
+    if (!res.stake) { this.journal(`You watched the ${res.title.toLowerCase()} at ${A.name}: ${how}.`); return; }
+    this.sfx(res.hit ? 'coin' : 'error');
+    this.journal(`You bet ${fmtCoins(res.stake)} on the ${res.title.toLowerCase()} at ${A.name}. ${how}: ${res.hit ? `you won ${fmtCoins(res.pay)}` : 'you lost your stake'}.`, true);
+  }
+  // Matches of the tournament watched from the stands one after another (keys of this round), each one's result
+  // standing for the round (rpg/arena.js cupDecide); then done(). Left part-way (a menu opened), the rest wait.
+  arenaWatchCup(id, keys, done) {
+    const S = this.S, A = ARN.ARENAS[id], c = ARN.cupState(S, id);
+    const key = keys.find((k) => ARN.cupPair(S, id, k));
+    if (!c || !key) { done?.(); return; }
+    const [fa, fb] = ARN.cupPair(S, id, key), bet = c.bets?.[key], rest = keys.filter((x) => x !== key && ARN.cupPair(S, id, x));
+    const rd = ARN.ROUNDS[c.round] || 'the tournament', note = [bet ? `your ${fmtCoins(bet.stake)} on ${bet.name} pays ${ARN.payAt(bet.p)}×` : '', rest.length ? `${rest.length} more match${rest.length === 1 ? '' : 'es'} after this` : ''].filter(Boolean).join(' · ');
+    this.spectateBout(id, [fa], [fb], { title: `${A.short}: ${rd.charAt(0).toUpperCase() + rd.slice(1)}`, nameA: fa.name, nameB: fb.name, note, seed: ARN.cupSeed(c, id, +key.split(':')[1]), onDone: (r) => {
+      ARN.cupDecide(S, id, key, r);
+      this.journal(`You watched ${fa.name} against ${fb.name} in ${rd} of ${A.cup.name}: ${r.winner === 'a' ? fa.name : fb.name} won${r.decision ? ' on the judges\' decision' : ''}.`);
+      setTimeout(() => { if (this.mode === 'explore' && !this.ui.modal) this.arenaWatchCup(id, rest, done); }, 900);
+    } });
+  }
+  // From the stands, a whole round of the tournament: watched match by match, or (watch off) fought out unseen.
+  arenaCupRound(id, watch = true) {
+    const S = this.S;
+    const settleRound = () => {
+      const r2 = ARN.cupWatchRound(S, id);
+      if (r2) { for (const l of r2.lines) this.journal(l, / paid /.test(l)); this.sfx(r2.lines.some((l) => / paid /.test(l)) ? 'coin' : 'click'); }
+      setTimeout(() => { if (this.mode === 'explore' && !this.ui.modal) this.ui.openArena(id, null, 'cup'); }, watch ? 900 : 0);
+    };
+    if (!watch) { settleRound(); return; }
+    this.arenaWatchCup(id, ARN.cupMatches(S, id).map((m) => m.key), settleRound);
   }
   arenaChampion(id, stake = 0) {
     const S = this.S, A = ARN.ARENAS[id], o = ARN.champion(S, id);

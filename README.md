@@ -1114,22 +1114,32 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Take the pot after any fight, or lose it by falling. Walk off the sand too long and you are paid what you have.
   - *Tournament:* eight fighters, single combat, three rounds, with healing between rounds. The Garrison Cup every 10
     days, the King's Tournament every 30, the Emperor's Games every 15. The other matches are fought out by the
-    battle engine, not rolled, and the bracket and results are shown.
+    battle engine, not rolled, and the bracket and results are shown. Lose and the rest of it goes on without you;
+    you can still watch it from the stands and bet on it.
   - *Wagers:* the house takes bets on every fight it puts on. Choose a stake (20c to 10000c), then back a side. The
     house pays 0.9 over the chance it gives, between 1.1× and 9×.
+    - **Watching from the stands:** a bout you bet on is fought in front of you. You take a seat in the stands and
+      the bout is played out on the arena floor in the battle view, both sides moved by the same AI as your foes,
+      with the turn order, the log and your stake on screen. What you see is the result: your bet is settled on it.
+      You can speed it up or skip to the end (the rest is fought out at once and everyone is put where the fight
+      left them). A bout still going at the bell (80 rounds) goes to the judges, on what each side has left. Turn
+      "Just the result" on to have bouts fought out unseen instead.
     - **The day's exhibition card:** four bouts between other fighters (single combat, pairs, a fighter against a
       beast, and three against three), one bet on each. The house sets its odds from its own trials of the two
-      sides, fought by the engine. The bout itself is fought once more when you bet, and is the same bout for anyone
-      who bets on it that day.
+      sides, fought by the engine. Each bout is fought once a day, when you bet on it or sit down to watch it
+      without a bet; a bout you have watched cannot be bet on after.
     - **Backing yourself:** on the Today and Champion tabs and for each of your tournament matches. You can put a stake
       on your own fight before you go out. The house's odds on you come from sizing you up (the same reckoning as the
       danger rating), so an easy fight pays little and a hopeless one pays well. The stake is paid when you win and
       kept when you lose, and it is for one fight only. Your stake on yourself is kept apart from your stake on
       others, so neither is placed by mistake.
     - **The tournament's other matches:** each match of the round you are not in has its own odds (three trials by
-      the engine). A bet on it is settled when the round is fought.
+      the engine). A bet on it is settled when the round is fought. While you are in the tournament, the matches
+      you have bet on are fought before yours and you watch them; you can also watch any other match before yours.
+      A match you watched stands as the round's result.
     - **From the stands:** on a tournament day you can watch instead of fighting. Eight fighters, none of them you,
-      fight round by round when you choose, and you can bet on every match. Watching means you are not in it that
+      fight round by round when you choose, and you can bet on every match. Each round is watched match by match
+      in the battle view (or, with "Just the results", fought out unseen). Watching means you are not in it that
       day.
   - *The champion:* once a week. The first win pays a purse and a prize piece (the Champion's Torc, the Champion's
     Spurs, the Champion's Belt); rematches pay less.

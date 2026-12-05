@@ -1086,8 +1086,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - *Tournament:* eight fighters, single combat, three rounds, with healing between rounds. The Garrison Cup every 10
     days, the King's Tournament every 30, the Emperor's Games every 15. The other matches are fought out by the
     battle engine, not rolled, and the bracket and results are shown.
-  - *Wager:* bet on the day's exhibition bout. The house sets its odds from its own trials of the two sides (fought by
-    the engine) and pays at them; the bout itself is fought once more.
+  - *Wagers:* the house takes bets on every fight it puts on. Choose a stake (20c to 10000c), then back a side. The
+    house pays 0.9 over the chance it gives, between 1.1× and 9×.
+    - **The day's exhibition card:** four bouts between other fighters (single combat, pairs, a fighter against a
+      beast, and three against three), one bet on each. The house sets its odds from its own trials of the two
+      sides, fought by the engine. The bout itself is fought once more when you bet, and is the same bout for anyone
+      who bets on it that day.
+    - **Backing yourself:** on the Today and Champion tabs and for each of your tournament matches. You can put a stake
+      on your own fight before you go out. The house's odds on you come from sizing you up (the same reckoning as the
+      danger rating), so an easy fight pays little and a hopeless one pays well. The stake is paid when you win and
+      kept when you lose, and it is for one fight only. Your stake on yourself is kept apart from your stake on
+      others, so neither is placed by mistake.
+    - **The tournament's other matches:** each match of the round you are not in has its own odds (three trials by
+      the engine). A bet on it is settled when the round is fought.
+    - **From the stands:** on a tournament day you can watch instead of fighting. Eight fighters, none of them you,
+      fight round by round when you choose, and you can bet on every match. Watching means you are not in it that
+      day.
   - *The champion:* once a week. The first win pays a purse and a prize piece (the Champion's Torc, the Champion's
     Spurs, the Champion's Belt); rematches pay less.
 - **Rank and marks:** fame at each arena makes you Unknown, Novice, Contender, Veteran and then Crowd Favourite.
@@ -1819,7 +1833,7 @@ These are honestly missing or only partial. None of them has a button pretending
   different colours. A townsperson you give clothes to has no equipment of their own: the gift changes how they look,
   not how they fight. Nothing changes your race or sex after creation.
 - **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
-  react to the fight beyond being there. Wagers are on one bout a day, not on any match you like.
+  react to the fight beyond being there. There is no betting on the gauntlet.
 - **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
   follow the story and you, but you cannot argue, ask follow-up questions or change their minds by talking; the
   canon characters have one story-aware greeting each, and their own scenes. Ordinary people have no names of

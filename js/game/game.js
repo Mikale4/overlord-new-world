@@ -2758,15 +2758,33 @@ export class Game {
     this.journal(text, true);
     return text;
   }
-  // The fights themselves, from the arena screen (ui.js openArena).
-  arenaOffer(id, key) {
+  // Backing yourself (rpg/arena.js backSelf): a stake on your own fight, at the odds the house gives you from sizing
+  // you up (the danger rating's reckoning). Returns { bet } or { err }.
+  arenaBack(id, foes, solo, stake) {
+    if (!stake) return { bet: null };
+    const t = this.threat(ARN.foeUnits(foes), [], { solo }), bet = ARN.backSelf(this.S, id, stake, t?.edge);
+    if (typeof bet === 'string') return { err: bet };
+    this.journal(`You put ${fmtCoins(stake)} on yourself at ${ARN.ARENAS[id].name}; the house pays ${bet.pays}× if you win.`);
+    return { bet };
+  }
+  arenaBackSettle(id, bet, won) {
+    const r = ARN.backSelfSettle(this.S, id, bet, won);
+    if (!r) return;
+    if (r.hit) { this.sfx('coin'); this.journal(`The house paid you ${fmtCoins(r.pay)} on your stake of ${fmtCoins(r.stake)} on yourself.`); }
+    else this.journal(`Your stake of ${fmtCoins(r.stake)} on yourself is the house's.`);
+  }
+  // The fights themselves, from the arena screen (ui.js openArena). stake: what you put on yourself, if anything.
+  arenaOffer(id, key, stake = 0) {
     const S = this.S, side = this.arenaSide(), o = ARN.offers(S, id, side.L, side.P, side.Lsolo).find((x) => x.key === key);
     if (!o) return 'That bout is not on the card.';
     if (o.done) return 'You have fought that one today.';
     if (o.locked) return o.locked + '.';
+    const { bet, err } = this.arenaBack(id, o.foes, o.solo, stake);
+    if (err) return err;
     this.arenaFight(id, o, (res) => {
       if (res.state === 'victory') this.arenaPay(id, ARN.won(S, id, o), `You won your ${ARN.MODES[o.mode].name.toLowerCase()} (${o.title.replace(/^[^:]*: /, '')})`);
       else ARN.lost(S, id, o);
+      this.arenaBackSettle(id, bet, res.state === 'victory');
     });
     return null;
   }
@@ -2785,14 +2803,17 @@ export class Game {
     return null;
   }
   arenaGauntletCash(id, left = false) { const got = ARN.gauntletCash(this.S, id); if (got) this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`); }
-  arenaCup(id) {
+  arenaCup(id, stake = 0) {
     const S = this.S, A = ARN.ARENAS[id];
-    if (!ARN.cupState(S, id)) { const err = ARN.cupEnter(S, id, this.arenaSide(true).Lsolo, S.player.name); if (err) return err; this.journal(`You paid ${fmtCoins(A.cup.fee)} and put your name down for ${A.cup.name}.`); }
+    if (!ARN.cupState(S, id)) { const err = ARN.cupEnter(S, id, this.arenaSide(true).Lsolo, S.player.name); if (err) return err; this.journal(`You paid ${fmtCoins(A.cup.fee)} and put your name down for ${A.cup.name}.`); return null; }
     const nx = ARN.cupNext(S, id);
     if (!nx) return 'You are out of the tournament.';
     // the arena's priests see to you before every round
     CH.restore(S.player); S.player.injured = 0;
+    const { bet, err } = this.arenaBack(id, [nx.opp], true, stake);
+    if (err) return err;
     this.arenaFight(id, { title: `${A.cup.name}, ${nx.name}: ${nx.opp.name}`, foes: [nx.opp], solo: true }, (res) => {
+      this.arenaBackSettle(id, bet, res.state === 'victory');
       const r = ARN.cupAfter(S, id, res.state === 'victory');
       if (!r) return;
       for (const l of r.lines) this.journal(l);
@@ -2802,12 +2823,15 @@ export class Game {
     });
     return null;
   }
-  arenaChampion(id) {
+  arenaChampion(id, stake = 0) {
     const S = this.S, A = ARN.ARENAS[id], o = ARN.champion(S, id);
     if (o.locked) return o.locked + '.';
     if (o.done) return `The champion fights again in ${o.again - dayOf(S.t)} day${o.again - dayOf(S.t) === 1 ? '' : 's'}.`;
     const first = !ARN.rec(S, id).champ;
+    const { bet, err } = this.arenaBack(id, o.foes, o.solo, stake);
+    if (err) return err;
     this.arenaFight(id, o, (res) => {
+      this.arenaBackSettle(id, bet, res.state === 'victory');
       const got = ARN.championTried(S, id, res.state === 'victory');
       if (!got) return;
       this.arenaPay(id, got, first ? `You beat ${o.foes[0].name}, the champion, and the crowd tore the place apart` : `You beat ${o.foes[0].name} again`);

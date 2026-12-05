@@ -130,23 +130,81 @@ test('bouts between others are fought out by the battle engine, the same way for
   assert.ok(strong >= 3, `${strong} of 4`);
 });
 
-test('wagers: the house sets odds from its trials, pays at them, one bet a day', () => {
-  const S = state(40, 5000), W = ARN.wagerBout(S, 'arwintar', 14);
-  assert.ok(W.pA > 0 && W.pA < 1);
-  assert.ok(W.payA >= 1.1 && W.payB >= 1.1 && W.payA <= 9);
-  assert.ok((W.pA >= 0.5) === (W.payA <= W.payB), 'the favourite pays less');
-  assert.equal(ARN.wager(S, 'arwintar', 14, 'a', 999999), 'You don\'t have that much.');
-  const res = ARN.wager(S, 'arwintar', 14, 'a', 100);
+test('wagers: a card of four bouts, the house sets odds from its trials, pays at them, one bet on each', () => {
+  const S = state(40, 5000), card = ARN.wagerCard(S, 'arwintar', 14);
+  assert.deepEqual(card.map((W) => W.kind), ['single', 'pairs', 'beast', 'team']);
+  assert.equal(card[3].a.length, 3, 'three against three');
+  assert.equal(card[2].b[0].kind, 'beast');
+  for (const W of card) {
+    assert.ok(W.pA > 0 && W.pA < 1);
+    assert.ok(W.payA >= 1.1 && W.payB >= 1.1 && W.payA <= 9);
+    assert.ok((W.pA >= 0.5) === (W.payA <= W.payB), 'the favourite pays less');
+  }
+  const W = card[0];
+  assert.equal(ARN.wager(S, 'arwintar', 14, 'w0', 'a', 999999), 'You don\'t have that much.');
+  const res = ARN.wager(S, 'arwintar', 14, 'w0', 'a', 100);
   assert.equal(typeof res, 'object');
   assert.equal(S.coin, 5000 - 100 + res.pay);
   assert.equal(res.pay, res.hit ? Math.round(100 * W.payA) : 0);
   const r = ARN.rec(S, 'arwintar');
   assert.equal(r.lastBet.stake, 100); assert.equal(r.lastBet.hit, res.hit);
-  assert.match(ARN.wager(S, 'arwintar', 14, 'b', 20), /today/);
-  assert.equal(ARN.wager(S, 'arwintar', 14, 'b', 20).length > 0, true);
+  assert.match(ARN.wager(S, 'arwintar', 14, 'w0', 'b', 20), /that bout today/);
+  // the other bouts are still open
+  const c1 = S.coin, res3 = ARN.wager(S, 'arwintar', 14, 'w3', 'b', 20);
+  assert.equal(typeof res3, 'object');
+  assert.equal(S.coin, c1 - 20 + res3.pay);
+  assert.equal(ARN.wagerCard(S, 'arwintar', 14).filter((x) => x.done).length, 2);
+  assert.equal(r.bets, 2);
   // the same bout for anyone betting on it today: the result does not depend on which side you took
-  const S2 = state(40, 5000), res2 = ARN.wager(S2, 'arwintar', 14, 'b', 100);
+  const S2 = state(40, 5000), res2 = ARN.wager(S2, 'arwintar', 14, 'w0', 'b', 100);
   assert.equal(res2.winner, res.winner);
+});
+
+test('backing yourself: the house\'s odds follow the reckoning, and it pays when you win', () => {
+  const S = state(40, 5000);
+  assert.ok(ARN.selfOdds(0.8) > ARN.selfOdds(0) && ARN.selfOdds(0) > ARN.selfOdds(-0.8));
+  assert.ok(ARN.payAt(ARN.selfOdds(0.9)) < ARN.payAt(ARN.selfOdds(-0.9)), 'an easy fight pays little');
+  assert.equal(ARN.backSelf(S, 'erantel', 0, 0), null, 'no stake, no bet');
+  assert.match(ARN.backSelf(S, 'erantel', 999999, 0), /much/);
+  const bet = ARN.backSelf(S, 'erantel', 100, 0.2);
+  assert.equal(S.coin, 4900);
+  const won = ARN.backSelfSettle(S, 'erantel', bet, true);
+  assert.equal(won.pay, Math.round(100 * bet.pays));
+  assert.equal(S.coin, 4900 + won.pay);
+  const bet2 = ARN.backSelf(S, 'erantel', 100, 0.2), c = S.coin;
+  assert.equal(ARN.backSelfSettle(S, 'erantel', bet2, false).pay, 0);
+  assert.equal(S.coin, c);
+});
+
+test('the tournament: bet on the matches you are not in, or watch it all from the stands', () => {
+  const A = ARN.ARENAS.erantel, day = ARN.nextCup(A, 3);
+  const S = { t: day * 86400 + 9.5 * 3600, coin: 9000, arenas: {} };
+  ARN.rec(S, 'erantel').fame = 500;
+  assert.equal(ARN.cupEnter(S, 'erantel', 8, 'You'), null);
+  const ms = ARN.cupMatches(S, 'erantel');
+  assert.equal(ms.length, 3, 'three quarter-finals besides yours');
+  assert.ok(ms.every((m) => !m.a.you && !m.b.you && m.payA >= 1.1));
+  assert.equal(ARN.cupBet(S, 'erantel', ms[0].key, 'a', 100), null);
+  assert.match(ARN.cupBet(S, 'erantel', ms[0].key, 'b', 100), /bet on that/);
+  const c0 = S.coin, after = ARN.cupAfter(S, 'erantel', true);
+  const bet = ARN.cupState(S, 'erantel').bets[ms[0].key];
+  assert.ok(bet.settled, 'settled as the round is fought');
+  assert.equal(S.coin, c0 + bet.pay);
+  assert.ok(after.lines.some((l) => /Your .* (paid|is the house)/.test(l)));
+  // from the stands: eight fighters, none of them you, a round at a time
+  const S2 = { t: day * 86400 + 9.5 * 3600, coin: 9000, arenas: {} };
+  assert.equal(ARN.cupWatch(S2, 'erantel', 8), null);
+  const c = ARN.cupState(S2, 'erantel');
+  assert.ok(c.watching && c.slots.length === 8 && !c.slots.some((x) => x.you));
+  assert.equal(ARN.cupMatches(S2, 'erantel').length, 4);
+  const m = ARN.cupMatches(S2, 'erantel')[2];
+  assert.equal(ARN.cupBet(S2, 'erantel', m.key, 'b', 500), null);
+  let champ = null;
+  for (let k = 0; k < 3; k++) { const r = ARN.cupWatchRound(S2, 'erantel'); champ = r.champion; }
+  assert.ok(champ, 'the final is fought and someone wins it');
+  assert.ok(c.bets[m.key].settled);
+  assert.equal(ARN.cupWatchRound(S2, 'erantel'), null, 'nothing left to watch');
+  assert.match(ARN.cupEnter(S2, 'erantel', 8, 'You'), /today/, 'watched, not fought');
 });
 
 test('the gauntlet: five fights, the pot grows, falling loses it, walking off pays it', () => {

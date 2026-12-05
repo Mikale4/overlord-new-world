@@ -1974,11 +1974,17 @@ export class UI {
     // the danger of each fight, worked out once a day for the party you have
     const memo = (this.arThreat ||= new Map());
     if (memo.size > 80) memo.clear();
-    const chip = (key, foes, solo) => {
+    const sizeUp = (key, foes, solo) => {
       const kk = `${id}:${d}:${key}:${side.P}:${Math.round(side.L * 10)}`;
       if (!memo.has(kk)) memo.set(kk, g.threat(ARN.foeUnits(foes), [], { solo }));
-      return this.threatChip(memo.get(kk));
+      return memo.get(kk);
     };
+    // backing yourself: the stake chosen above (this.arStake) and what the house would pay on you for this fight
+    // (two stakes: this.arSelf on yourself, this.arStake on others' fights, so neither is placed by mistake)
+    const stake = this.arStake || 0, selfStake = S.coin >= (this.arSelf || 0) ? this.arSelf || 0 : 0;
+    const chip = (key, foes, solo) => { const t = sizeUp(key, foes, solo); return this.threatChip(t) + (selfStake ? ` <small>· ${fmtCoins(selfStake)} on you pays ${ARN.payAt(ARN.selfOdds(t?.edge))}×</small>` : ''); };
+    const stakeRow = (what, self = false) => { const v = self ? selfStake : stake, at = self ? 'data-self' : 'data-stake'; return `<div class="row wrap stakes"><span class="muted">${what}</span><button class="btn mini ${v ? '' : 'on'}" ${at}="0">No bet</button>${ARN.STAKES.map((st) => `<button class="btn mini ${v === st ? 'on' : ''}" ${at}="${st}" ${S.coin < st ? 'disabled' : ''}>${fmtCoins(st)}</button>`).join('')}</div>`; };
+    const betBtn = (attr, name, pay) => `<button class="btn" ${attr} ${stake && S.coin >= stake ? '' : 'disabled'}>Back ${esc(name)} <small>${pay}×</small></button>`;
     const who = (f) => (f.kind === 'beast' ? `${esc(f.name)} <span class="muted">lv ${f.lvl}</span>` : `${esc(f.name)} <span class="muted">${esc(RACES[f.race]?.name || f.race)} ${esc(CLASSES[f.cls]?.name || f.cls)}, lv ${f.lvl}</span>`);
     const foeList = (foes) => `<ul class="reqs">${foes.map((f) => `<li>${who(f)}</li>`).join('')}</ul>`;
     const pays = (o) => [o.prize ? fmtCoins(o.prize) : null, o.marks ? `${o.marks} marks` : null, o.fame ? `+${o.fame} fame` : null, ...(o.items || []).map((it) => ITEMS[it]?.name)].filter(Boolean).join(' · ');
@@ -1987,7 +1993,7 @@ export class UI {
     let body = '';
     if (tab === 'card') {
       const offers = ARN.offers(S, id, side.L, side.P, side.Lsolo);
-      body = `<p class="muted">Bouts are to submission and the arena's priests see to the loser. ${S.party.length ? 'Your companions fight beside you, except in single combat.' : ''}</p><div class="board">${offers.map((o) => `<div class="qcard"><b>${esc(o.title)}</b><small>${pays(o)}</small><p class="muted">${esc(ARN.MODES[o.mode].desc)}</p>${foeList(o.foes)}
+      body = `<p class="muted">Bouts are to submission and the arena's priests see to the loser. ${S.party.length ? 'Your companions fight beside you, except in single combat.' : ''}</p>${stakeRow('Back yourself:', true)}<div class="board">${offers.map((o) => `<div class="qcard"><b>${esc(o.title)}</b><small>${pays(o)}</small><p class="muted">${esc(ARN.MODES[o.mode].desc)}</p>${foeList(o.foes)}
         <button class="btn primary" data-offer="${o.key}" ${o.done || o.locked ? 'disabled' : ''}>${o.done ? 'Fought today' : o.locked ? esc(o.locked) : 'Fight'}${o.done || o.locked ? '' : chip(o.key, o.foes, o.solo)}</button></div>`).join('')}</div>`;
     } else if (tab === 'gauntlet') {
       const gs = ARN.gauntletState(S, id), lock = !ARN.canEnter(r, 'gauntlet');
@@ -2006,27 +2012,31 @@ export class UI {
       const nm = (i) => { const s = c.slots[i]; return s.you ? `<b>${esc(S.player.name)} (you)</b>` : esc(s.name); };
       body = `<p><b>${esc(C.name.charAt(0).toUpperCase() + C.name.slice(1))}</b>: ${esc(ARN.MODES.cup.desc)} Held every ${C.every} days. Entry ${fmtCoins(C.fee)}; open to the rank of ${ARN.RANKS[C.need].name} and up. The winner takes ${pays({ prize: C.prize, items: C.items })}.</p>`;
       if (c) {
-        const nx = ARN.cupNext(S, id);
-        const pairs = []; for (let i = 0; i + 1 < c.alive.length; i += 2) pairs.push(`<li>${nm(c.alive[i])} against ${nm(c.alive[i + 1])}</li>`);
-        body += `${c.champion != null ? `<p class="${c.slots[c.champion].you ? 'good' : ''}">${c.slots[c.champion].you ? '<b>You won it.</b>' : `${esc(c.slots[c.champion].name)} won it.`}</p>` : pairs.length ? `<h3>${esc((['The quarter-finals', 'The semi-finals', 'The final'])[c.round] || '')}</h3><ul class="reqs">${pairs.join('')}</ul>` : ''}
-          ${nx ? `<div class="qcard"><b>Your match, ${esc(nx.name)}: ${esc(nx.opp.name)}</b><small>${esc(RACES[nx.opp.race]?.name || '')} ${esc(CLASSES[nx.opp.cls]?.name || '')}, lv ${nx.opp.lvl}. The priests heal you before you go out.</small><button class="btn primary" data-cup>Fight${chip('cup' + c.round, [nx.opp], true)}</button></div>` : c.out ? '<p class="muted">You are out of it.</p>' : ''}
+        const nx = ARN.cupNext(S, id), ms = ARN.cupMatches(S, id);
+        const pairs = []; for (let i = 0; i + 1 < c.alive.length; i += 2) {
+          const m = ms.find((x) => x.key === `${c.round}:${i}`);
+          pairs.push(`<li>${nm(c.alive[i])} against ${nm(c.alive[i + 1])}${m ? (m.bet ? ` <small class="good">your ${fmtCoins(m.bet.stake)} on ${esc(m.bet.name)} at ${ARN.payAt(m.bet.p)}×</small>` : `<div class="row wrap">${betBtn(`data-cbet="${m.key}:a"`, m.a.name, m.payA)}${betBtn(`data-cbet="${m.key}:b"`, m.b.name, m.payB)}</div>`) : ''}</li>`);
+        }
+        body += `${c.champion != null ? `<p class="${c.slots[c.champion].you ? 'good' : ''}">${c.slots[c.champion].you ? '<b>You won it.</b>' : `${esc(c.slots[c.champion].name)} won it.`}</p>` : pairs.length ? `<h3>${esc((['The quarter-finals', 'The semi-finals', 'The final'])[c.round] || '')}</h3>${nx ? stakeRow('Back yourself:', true) : ''}${ms.length ? stakeRow('Stake on the other matches:') : ''}<ul class="reqs">${pairs.join('')}</ul>` : ''}
+          ${nx ? `<div class="qcard"><b>Your match, ${esc(nx.name)}: ${esc(nx.opp.name)}</b><small>${esc(RACES[nx.opp.race]?.name || '')} ${esc(CLASSES[nx.opp.cls]?.name || '')}, lv ${nx.opp.lvl}. The priests heal you before you go out. The other matches of the round are fought after yours.</small><button class="btn primary" data-cup>Fight${chip('cup' + c.round, [nx.opp], true)}</button></div>`
+            : c.watching && c.champion == null ? '<div class="row"><button class="btn primary" data-cwatch>Watch the round</button></div>' : c.out && !c.watching ? '<p class="muted">You are out of it.</p>' : ''}
           ${c.log.length ? `<h3>The day so far</h3>${c.log.map((l) => `<p class="pre">${esc(l)}</p>`).join('')}` : ''}`;
       } else if (today && !r.done.cup) {
         const field = ARN.cupField(S, id, side.Lsolo), err = ARN.rankOf(r.fame) < C.need ? `Needs the rank of ${ARN.RANKS[C.need].name}` : S.coin < C.fee ? 'You can\'t pay the fee' : null;
-        body += `<p>It is today. The field so far:</p>${foeList(field)}<div class="row"><button class="btn primary" data-cup ${err ? 'disabled' : ''}>${err ? esc(err) : `Put your name down (${fmtCoins(C.fee)})`}</button></div>`;
+        body += `<p>It is today. The field so far:</p>${foeList(field)}<div class="row"><button class="btn primary" data-cup ${err ? 'disabled' : ''}>${err ? esc(err) : `Put your name down (${fmtCoins(C.fee)})`}</button><button class="btn" data-cwatch>Watch from the stands and bet</button></div>`;
       }
       if (!c || c.champion != null || c.out) body += `<p class="muted">${today && !(r.done.cup || c) ? '' : `Next held on ${esc(fmtDate(nd * DAY + 9 * HOUR))}, in ${nd - d} day${nd - d === 1 ? '' : 's'}.`}</p>`;
     } else if (tab === 'wager') {
-      const W = ARN.wagerBout(S, id, side.L), lb = r.lastBet && r.lastBet.day === d ? r.lastBet : null;
-      const sideCard = (k, nmx, foes, pay, p) => `<div class="qcard"><b>${esc(nmx)}</b><small>The house pays ${pay}× · it gives them ${Math.round(p * 100)}%</small>${foeList(foes)}
-        ${W.done ? '' : `<div class="row wrap">${ARN.STAKES.map((st) => `<button class="btn" data-bet="${k}:${st}" ${S.coin < st ? 'disabled' : ''}>${fmtCoins(st)}</button>`).join('')}</div>`}</div>`;
-      body = `<p>${esc(ARN.MODES.wager.desc)} One bet a day. The odds come from the house's own trials of the two sides; the bout itself can go either way.</p>
-        ${lb ? `<p class="${lb.hit ? 'good' : 'warn'}">Today's bout went to <b>${esc(lb.winner)}</b>${lb.decision ? ' on the judges\' decision' : ''} after ${lb.rounds} round${lb.rounds === 1 ? '' : 's'}. ${lb.hit ? `You won ${fmtCoins(lb.pay)} on a stake of ${fmtCoins(lb.stake)}.` : `You lost your stake of ${fmtCoins(lb.stake)}.`}</p>` : ''}
-        <div class="cols2">${sideCard('a', W.nameA, W.a, W.payA, W.pA)}${sideCard('b', W.nameB, W.b, W.payB, 1 - W.pA)}</div>`;
+      const card = ARN.wagerCard(S, id, side.L);
+      const sideCol = (W, k, nmx, foes, pay, p) => `<div><b>${esc(nmx)}</b> <small class="muted">the house gives ${Math.round(p * 100)}%</small>${foeList(foes)}${W.done ? '' : betBtn(`data-bet="${W.key}:${k}"`, nmx.length > 24 ? (k === 'a' ? 'the first' : 'the second') : nmx, pay)}</div>`;
+      const res = (W) => { const x = W.result; return x ? `<p class="${x.hit ? 'good' : 'warn'}">Went to <b>${esc(x.winner)}</b>${x.decision ? ' on the judges\' decision' : ''} after ${x.rounds} round${x.rounds === 1 ? '' : 's'}. ${x.hit ? `You won ${fmtCoins(x.pay)} on a stake of ${fmtCoins(x.stake)}.` : `You lost your stake of ${fmtCoins(x.stake)}.`}</p>` : ''; };
+      body = `<p>${esc(ARN.MODES.wager.desc)} One bet on each bout. The odds come from the house's own trials of the two sides; the bout itself can go either way, and is fought when you bet. You can also back yourself on the Today and Champion tabs and in the tournament, and bet on its other matches.</p>
+        ${stakeRow('Stake:')}
+        <div class="board">${card.map((W) => `<div class="qcard"><b>${esc(W.title)}</b>${res(W)}<div class="cols2">${sideCol(W, 'a', W.nameA, W.a, W.payA, W.pA)}${sideCol(W, 'b', W.nameB, W.b, W.payB, 1 - W.pA)}</div></div>`).join('')}</div>`;
     } else if (tab === 'champion') {
       const o = ARN.champion(S, id), C = A.champion, f = o.foes[0];
       const about = C.kind === 'beast' ? MONSTERS[C.mid]?.desc : C.about;
-      body = `<div class="qcard"><b>${esc(f.name)}</b><small>${C.kind === 'beast' ? `${esc(MONSTERS[C.mid]?.name || '')}, lv ${C.lvl}` : `${esc(RACES[C.race].name)} ${esc(CLASSES[C.cls].name)}, lv ${C.lvl}`}${C.solo ? ' · single combat' : ' · your whole party may face it'}</small><p>${esc(about || '')}</p>
+      body = `${o.locked || o.done ? '' : stakeRow('Back yourself:', true)}<div class="qcard"><b>${esc(f.name)}</b><small>${C.kind === 'beast' ? `${esc(MONSTERS[C.mid]?.name || '')}, lv ${C.lvl}` : `${esc(RACES[C.race].name)} ${esc(CLASSES[C.cls].name)}, lv ${C.lvl}`}${C.solo ? ' · single combat' : ' · your whole party may face it'}</small><p>${esc(about || '')}</p>
         <p>${r.champ ? `You have beaten the champion ${r.champ === 1 ? 'once' : r.champ + ' times'}. A rematch pays ${pays(o)}.` : `The first to beat the champion wins ${pays(o)}.`}</p>
         <button class="btn primary" data-champ ${o.locked || o.done ? 'disabled' : ''}>${o.locked ? esc(o.locked) : o.done ? `The champion fights again in ${o.again - d} day${o.again - d === 1 ? '' : 's'}` : 'Challenge the champion'}${o.locked || o.done ? '' : chip('champ', o.foes, o.solo)}</button></div>`;
     } else if (tab === 'prizes') {
@@ -2050,17 +2060,27 @@ export class UI {
     const re = () => this.openArena(id);
     const go = (err) => { if (err) { this.toast(err); re(); } };
     this.bind(m, '[data-art]', (x) => { this.arTab = x.art; re(); });
-    this.bind(m, '[data-offer]', (x) => go(g.arenaOffer(id, x.offer)));
+    this.bind(m, '[data-stake]', (x) => { this.arStake = +x.stake; re(); });
+    this.bind(m, '[data-self]', (x) => { this.arSelf = +x.self; re(); });
+    const fought = (err) => { if (!err) this.arSelf = 0; go(err); }; // a stake on yourself is for one fight
+    this.bind(m, '[data-offer]', (x) => fought(g.arenaOffer(id, x.offer, selfStake)));
     this.bind(m, '[data-gauntlet]', () => go(g.arenaGauntlet(id)));
     this.bind(m, '[data-gcash]', () => { g.arenaGauntletCash(id); g.sfx('coin'); re(); });
-    this.bind(m, '[data-cup]', () => go(g.arenaCup(id)));
-    this.bind(m, '[data-champ]', () => go(g.arenaChampion(id)));
+    this.bind(m, '[data-cup]', () => { const was = !!ARN.cupState(S, id), err = g.arenaCup(id, was ? selfStake : 0); if (err) go(err); else if (!was) re(); else this.arSelf = 0; });
+    this.bind(m, '[data-cwatch]', () => {
+      if (!ARN.cupState(S, id)) { const err = ARN.cupWatch(S, id, side.Lsolo); if (err) { this.toast(err); return; } g.journal(`You took a seat in the stands at ${A.name} to watch ${A.cup.name}.`); re(); return; }
+      const r2 = ARN.cupWatchRound(S, id);
+      if (r2) { for (const l of r2.lines) g.journal(l); g.sfx(r2.lines.some((l) => / paid /.test(l)) ? 'coin' : 'click'); }
+      re();
+    });
+    this.bind(m, '[data-cbet]', (x) => { const [rd, k, sd] = x.cbet.split(':'), err = ARN.cupBet(S, id, `${rd}:${k}`, sd, stake); if (err) this.toast(err); else g.sfx('coin'); re(); });
+    this.bind(m, '[data-champ]', () => fought(g.arenaChampion(id, selfStake)));
     this.bind(m, '[data-mbuy]', (x) => { const err = ARN.buy(S, id, x.mbuy); if (err) this.toast(err); else { g.sfx('coin'); this.toast(`The quartermaster hands you ${ITEMS[x.mbuy].name}.`); } re(); });
     this.bind(m, '[data-bet]', (x) => {
-      const [sd, st] = x.bet.split(':'), res = ARN.wager(S, id, side.L, sd, +st);
+      const [key, sd] = x.bet.split(':'), res = ARN.wager(S, id, side.L, key, sd, stake);
       if (typeof res === 'string') { this.toast(res); re(); return; }
       g.sfx(res.hit ? 'coin' : 'error');
-      g.journal(`You bet ${fmtCoins(res.stake)} at ${A.name}. ${res.winner} beat ${res.loser}${res.decision ? ' on the judges\' decision' : ''}: ${res.hit ? `you won ${fmtCoins(res.pay)}` : 'you lost your stake'}.`);
+      g.journal(`You bet ${fmtCoins(res.stake)} on the ${res.title.toLowerCase()} at ${A.name}. ${res.winner} beat ${res.loser}${res.decision ? ' on the judges\' decision' : ''}: ${res.hit ? `you won ${fmtCoins(res.pay)}` : 'you lost your stake'}.`);
       re();
     });
   }

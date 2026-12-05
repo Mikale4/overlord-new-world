@@ -337,6 +337,10 @@ ma('slash', 'Slash', { kind: 'melee', sp: 5, cd: 1, range: 1, target: 'enemy', p
   'A cut with everything behind it: 125% damage to an adjacent enemy. Needs a melee weapon.');
 ma('greater_evasion', 'Greater Evasion', { kind: 'buff', sp: 8, cd: 4, target: 'self', selfStatus: [['eva_up', 1, 3, 25]] },
   'The greater Evasion: +25 evasion for 3 turns.');
+ma('nail_clipper', 'Nail Clipper', { kind: 'melee', sp: 16, cd: 4, range: 1, target: 'enemy', power: 2.1, dtype: 'weapon', crit: 40, requires: { melee: true } },
+  'Brain Unglaus\'s answer to every opponent: Field to feel every movement inside his reach, and Instantaneous Flash at the one place it must land. 210% damage to an adjacent enemy, +40% critical chance. Needs a melee weapon.');
+ma('stride_of_wind', 'Stride of Wind', { kind: 'buff', sp: 6, cd: 3, target: 'self', selfStatus: [['haste', 1, 1], ['eva_up', 1, 1, 10]] },
+  'One of Clementine\'s arts: a burst of speed. Hasted (turns come sooner, one more move) and +10 evasion until your next turn ends.');
 
 // ------------------------------------------------------------------ creatures the summons call (generic kinds, existing models)
 export const CANON_SUMMONS = {

@@ -90,6 +90,9 @@ add('staff_deathcult', { name: 'Staff of the Zurrernorn', type: 'weapon', slot: 
 add('holy_mace', { name: 'Blessed Mace', type: 'weapon', slot: 'main', kind: 'mace', weapon: { ...WEAPONS.mace, dtype: 'holy' }, dmg: [5, 9], heal: 3, value: 600, weight: 3, lvl: 4, vis: { weapon: 'holy', metal: 'gold' }, rarity: 'fine' });
 add('katana_brain', { name: 'Brain Unglaus\'s Katana', type: 'weapon', slot: 'main', kind: 'katana', weapon: { ...WEAPONS.katana, crit: 15 }, dmg: [14, 22], value: 9000, weight: 2, lvl: 20, vis: { weapon: 'katana', metal: 'mithril' }, rarity: 'rare', canon: true, holder: 'Brain Unglaus', desc: 'The katana from the southern lands that Brain Unglaus bought at great cost and honed his Domain and Instant Slash with. The story never names it (Razor Edge is the Kingdom\'s sword, which he only held later). +15% critical chance.' });
 add('stiletto_clem', { name: 'Clementine\'s Stiletto', type: 'weapon', slot: 'main', kind: 'dagger', weapon: { ...WEAPONS.dagger, crit: 20 }, dmg: [10, 16], value: 7000, weight: 1, lvl: 18, vis: { weapon: 'dagger', metal: 'orichalcum' }, rarity: 'rare' });
+add('amulet_brain', { name: 'Brain Unglaus\'s Warding Necklace', type: 'acc', slot: 'acc', def: 2, mdef: 3, value: 2600, weight: 0, lvl: 15, rarity: 'rare', canon: true, holder: 'Brain Unglaus' });
+add('clementine_mail', { name: 'Clementine\'s Plated Mail', type: 'armor', slot: 'body', wc: 'light', vis: { armor: 'leather', armorCol: 0x2a2a30 }, def: 7, eva: 4, value: 5200, weight: 6, lvl: 18, rarity: 'rare', canon: true, holder: 'Clementine' });
+add('morningstar_clem', { name: 'Clementine\'s Morning Star', type: 'weapon', slot: 'main', kind: 'mace', weapon: { ...WEAPONS.mace }, dmg: [9, 15], value: 3000, weight: 3, lvl: 16, vis: { weapon: 'mace', metal: 'mithril' }, rarity: 'rare', canon: true, holder: 'Clementine' });
 
 // Armour bodies: def, weight class, eva penalty, mp bonus, matk, disguise.
 const BODY = {
@@ -299,7 +302,10 @@ const DESC = {
   staff_magus: 'A magus\'s staff capped with a mana-stone. It adds to its wielder\'s mana and spell power.',
   staff_deathcult: 'The staff of a high priest of Zurrernorn, the death cult that plotted under E-Rantel\'s cemetery. Black wood, cold to the touch, thick with negative energy.',
   holy_mace: 'A mace blessed at the altar of the Four. It strikes with holy force and strengthens its bearer\'s healing.',
-  stiletto_clem: 'A slim orichalcum stiletto from Clementine\'s collection. Made for finding the heart between the ribs.',
+  stiletto_clem: 'A slim orichalcum-coated mithril stiletto from Clementine\'s collection. Made for finding the heart between the ribs. (In the story its blades hold spells that go off on a hit; this game does not model that.)',
+  amulet_brain: 'A plain necklace with a protective enchantment, the kind Brain Unglaus wore over his chain shirt with a ring of the same kind.',
+  clementine_mail: 'Light scale armour hung all over with the plates of adventurers she has killed: copper, iron, silver, gold, and more. It rattles when she walks. That is the point.',
+  morningstar_clem: 'The spiked mace Clementine carries for the dead: a stiletto is no use against a skeleton.',
   wooden_shield: 'A round shield of planks bound in rawhide. Cheap; it will split, but not today.',
   iron_shield: 'An iron-faced heater shield over a wooden core. A soldier\'s shield.',
   mithril_shield: 'A mithril shield, as light as wood and harder than steel.',

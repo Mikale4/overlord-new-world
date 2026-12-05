@@ -1,0 +1,272 @@
+// Events you see as they happen. Before one of the story's events is due, you are asked (check): go there and see it,
+// carry on with what you were doing, or let the hours pass until it is over. Go, and it is played out where it
+// happens, on the game clock: its people walk in, fight and talk, and its choices come at their moment (the event's
+// scene, game/scenes.js). Walk away before its turning point and it goes on without you, to the end it would have
+// had. Carry on, or let the hours pass, and it resolves by itself (sim/director.js), as it always did.
+//
+// What an event shows is data (sim/live_events.js): ev.live(G, why) gives { at: {x,z}, r, focus, beats }. A beat is
+// due m game minutes after the event's time (negative: before it) and can
+//   put:  [[key, preset, place, o]]      someone appears (place: {x,z}, or [dx,dz] from at); o: { name, scale, face, state }
+//   go:   [[key, place, o]]              they walk there (o.run: they run)
+//   say:  [who, line] or a list of them  a line, as a subtitle
+//   act:  [[key, action]]                an action ('attack', 'cast', 'block'...) or a pose ('dead', 'sit', 'idle')
+//   drop: [key...]                       they leave
+//   pack: [{ members, place, r, aggro }] enemies who will fight you (real ones, on the ground)
+//   watch: { who, near, secs, warn, fight } | null   people who take it badly if you stay too close to them
+//   scene: true                          the turning point: the event's own scene, with its choices
+//   do(G, live)                          anything else
+import { presetModel, playAction } from '../render/models.js';
+import { findPath, moveBody } from './physics.js';
+import { MIN, HOUR, hourOf, dayOf } from '../sim/time.js';
+import { resolveEvent, outcome, dueSoon, EVENT_BY_ID } from '../sim/director.js';
+import { MONSTERS } from '../data/monsters.js';
+import { modelForNPC } from './entities.js';
+
+const PACE = 700; // blocks an hour, on foot and in a hurry: how long it takes to get to an event you go to
+const hm = (t) => { const h = hourOf(t); return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; };
+
+export class Live {
+  constructor(g) { this.g = g; this.run = null; }
+
+  // ------------------------------------------------------------------ the prompt
+  // Called every second or so: the next event worth seeing, an hour before it starts, is put to you once.
+  check() {
+    const g = this.g, S = g.S;
+    if (!S || this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active || g.city || g.tomb || S.abroad || g.convoy || g.aboard) return;
+    this.resume();
+    if (this.run) return;
+    const due = dueSoon(g, S.t);
+    if (!due) return;
+    (S.eventAsked ||= {})[due.ev.id] = S.t;
+    this.ask(due);
+  }
+  // Something you went to see, after a reload: if you are still there, it goes on.
+  resume() {
+    const g = this.g, S = g.S;
+    for (const id of Object.keys(S.eventJoin || {})) {
+      const ev = EVENT_BY_ID[id];
+      if (!ev || outcome(S, id) != null || S.arcsDone?.[id] != null) { delete S.eventJoin[id]; continue; }
+      const def = ev.live?.(g, ev.needs?.(g) || null);
+      if (!def) { delete S.eventJoin[id]; continue; }
+      if (S.t >= ev.t + (def.beats[0]?.m || 0) * MIN && g.playerNear(def.at.x, def.at.z, def.r * 1.5)) { this.start(ev, ev.needs?.(g) || null); return; }
+    }
+  }
+  ask({ ev, why, start, def }) {
+    const g = this.g, S = g.S, p = g.player.body.pos;
+    const d = Math.hypot(def.at.x - p.x, def.at.z - p.z), here = d < def.r * 0.9;
+    const mins = Math.max(0, Math.round((start - S.t) / MIN)), road = Math.max(1, Math.round(d / PACE * 60));
+    const spoil = !!S.settings?.spoilers || !!g.settings?.spoilers;
+    const text = `${ev.tease(g, why)}\n\n${here ? 'It is about to happen right here' : `It will happen ${def.where || 'nearby'}`}, ${mins ? `in about ${mins} minutes (at ${hm(start)})` : 'any moment now'}.${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
+    g.ui.choice(text, [
+      { label: here ? 'Stay and take part' : `Take part (go there: about ${road} minutes on the way)`, fn: () => this.go(ev, why, def, start) },
+      { label: 'Carry on as usual (it happens without you)', fn: () => { (S.eventSkip ||= {})[ev.id] = S.t; } },
+      { label: 'Let the time pass until it is over', fn: () => this.pass(ev) },
+    ]);
+  }
+  // Go and see it: you hurry there (the time it takes passes), and it plays out around you.
+  go(ev, why, def, start) {
+    const g = this.g, S = g.S, p = g.player.body.pos;
+    delete S.eventSkip?.[ev.id];
+    (S.eventJoin ||= {})[ev.id] = S.t;
+    const dx = p.x - def.at.x, dz = p.z - def.at.z, d = Math.hypot(dx, dz);
+    if (d > def.r * 0.9) {
+      const k = Math.min(def.view ?? def.r * 0.45, d) / (d || 1), at = def.stand || { x: Math.round(def.at.x + dx * k), z: Math.round(def.at.z + dz * k) };
+      const travel = Math.min(d / PACE * HOUR, Math.max(0, start - S.t - 2 * MIN));
+      if (travel > 0) g.advanceTime(travel);
+      g.placePlayer(at, Math.atan2(def.at.x - at.x, def.at.z - at.z));
+      g.entities.syncT = 0;
+      g.journal(`You make your way ${def.where || 'there'}.`);
+    }
+    this.start(ev, why);
+  }
+  // Let the hours pass: the clock runs on, ten minutes at a time, until the event is over (or something happens to you).
+  pass(ev) {
+    const g = this.g, S = g.S, t0 = S.t, seen = S.chronicle.length;
+    (S.eventSkip ||= {})[ev.id] = S.t;
+    g.resting = true;
+    for (let i = 0; i < 6 * 24 && outcome(S, ev.id) == null; i++) {
+      if (!g.advanceTime(600, { interruptible: true }) || g.mode !== 'explore') break;
+    }
+    g.resting = false;
+    g.entities.syncT = 0;
+    const news = S.chronicle.slice(seen).filter((c) => !c.spoiler).map((c) => c.text);
+    const how = S.outcomes?.[ev.id]?.note;
+    const hours = Math.max(1, Math.round((S.t - t0) / HOUR));
+    if (g.mode !== 'explore') return;
+    g.ui.choice(`${hours} hour${hours > 1 ? 's' : ''} go by.${news.length ? `\n\nWhat happened while you waited:\n• ${news.slice(-4).join('\n• ')}` : '\n\nWhatever happened, it happened out of your sight. You will hear about it.'}${how ? `\n\n(${how})` : ''}`, [{ label: 'Continue', fn: () => {} }]);
+  }
+
+  // ------------------------------------------------------------------ playing it out
+  start(ev, why) {
+    const g = this.g;
+    if (this.run) { if (this.run.ev.id === ev.id && this.run.why === why) return true; this.stop(); }
+    if (!(why ? ev.altScene?.[why] : ev.scene)) return false; // going a way there is nothing to see
+    const def = ev.live?.(g, why);
+    if (!def) return false;
+    this.run = { ev, why, def, t0: ev.t, i: 0, actors: {}, packs: [], watch: null, close: 0, warned: 0, allowed: false };
+    this.catchUp();
+    return true;
+  }
+  // Whatever happened before you got here is just where it is now: people stand where they walked to, lines unsaid.
+  catchUp() {
+    const R = this.run, S = this.g.S, B = R.def.beats;
+    while (R.i < B.length && S.t >= R.t0 + B[R.i].m * MIN && !B[R.i].scene) this.beat(B[R.i++], true);
+  }
+  // The place it is centred on: the person it follows, if any (a party on the move), or where it happens.
+  focus() {
+    const R = this.run, e = R.def.focus && R.actors[R.def.focus];
+    return e ? e.body.pos : R.def.at;
+  }
+  update(dt) {
+    const R = this.run, g = this.g;
+    if (!R || g.mode === 'battle' || g.mode === 'dead' || g.mode === 'title') return;
+    const S = g.S, P = g.player.body.pos, F = this.focus();
+    if (g.city || g.tomb || S.abroad) return this.leave();
+    if (g.mode === 'explore' && Math.hypot(P.x - F.x, P.z - F.z) > R.def.r * 1.8) return this.leave();
+    if (g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active) return;
+    const B = R.def.beats;
+    while (R.i < B.length && S.t >= R.t0 + B[R.i].m * MIN) {
+      const b = B[R.i];
+      // the turning point waits for the event itself (sim/director.js fires it at its time and calls back here)
+      if (b.scene && S.eventPending?.[R.ev.id] == null && outcome(S, R.ev.id) == null) return;
+      R.i++;
+      this.beat(b, false);
+      if (!this.run || g.mode !== 'explore') return;
+    }
+    if (R.watch && !R.allowed) this.watching(dt);
+    if (R.i >= B.length && S.eventPending?.[R.ev.id] != null) resolveEvent(g, R.ev.id, true);
+    if (R.i >= B.length && outcome(S, R.ev.id) != null) this.end();
+  }
+  watching(dt) {
+    const R = this.run, W = R.watch, e = R.actors[W.who], P = this.g.player.body.pos;
+    if (!e) return;
+    const d = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
+    R.close = d < (R.warned ? W.near * 1.5 : W.near) ? R.close + dt : Math.max(0, R.close - dt * 0.5);
+    if (R.close < W.secs) return;
+    R.close = 0;
+    if (!R.warned++) W.warn(this.g, this); else W.fight(this.g, this);
+  }
+  beat(b, quick) {
+    const g = this.g, R = this.run;
+    for (const [key, preset, place, o = {}] of b.put || []) this.put(key, preset, this.where(place), o);
+    for (const [key, place, o = {}] of b.go || []) {
+      const e = R.actors[key]; if (!e) continue;
+      const p = this.where(place);
+      if (quick) this.stand(e, p);
+      else { e.goal = { x: p.x, z: p.z }; e.run = !!o.run; e.path = null; e.needPath = true; }
+    }
+    for (const key of b.drop || []) { const e = R.actors[key]; if (e) { g.entities.remove(e); delete R.actors[key]; } }
+    for (const [key, a] of b.act || []) {
+      const e = R.actors[key]; if (!e) continue;
+      if (['dead', 'sit', 'idle', 'sleep'].includes(a)) e.state = a, e.pose = a;
+      else if (!quick) playAction(e.model, a, 0.7);
+    }
+    for (const pk of b.pack || []) {
+      const p = this.where(pk.place), y = g.entities.groundY(Math.floor(p.x), Math.floor(p.z), g.player.body.pos.y);
+      const members = pk.members.map(([mid, lvl]) => [mid, lvl || MONSTERS[mid].lvl]);
+      R.packs.push(g.entities.addPack({ members, home: { x: p.x, y: y ?? g.player.body.pos.y, z: p.z }, r: pk.r || 6, wander: false, aggro: pk.aggro || 10, live: R.ev.id }));
+    }
+    if ('watch' in b) { R.watch = b.watch; R.close = 0; }
+    if (!quick) {
+      const lines = !b.say ? [] : Array.isArray(b.say[0]) ? b.say : [b.say];
+      for (const [who, line] of lines) if (who && line) g.ui.subtitle?.(who, line);
+    }
+    if (b.do) b.do(g, this, quick);
+    if (b.scene && !quick) {
+      const ev = R.ev, why = R.why, id = why ? ev.altScene?.[why] : ev.scene;
+      if (!id || !g.scenes.start(id, ev)) resolveEvent(g, ev.id, true);
+    }
+  }
+  where(place) {
+    const A = this.run.def.at;
+    if (Array.isArray(place)) return { x: A.x + place[0], z: A.z + place[1] };
+    return place || A;
+  }
+  put(key, preset, p, o = {}) {
+    const g = this.g, R = this.run;
+    if (R.actors[key]) { this.stand(R.actors[key], p); return R.actors[key]; }
+    const P = g.player.body.pos, y = g.entities.groundY(Math.floor(p.x), Math.floor(p.z), o.y ?? P.y) ?? P.y;
+    const n = preset[0] === '@' ? g.S.npcs[preset.slice(1)] : null;
+    const model = n ? modelForNPC(n) : presetModel(preset, { seed: (o.seed || preset) + key, look: o.look });
+    if (o.scale) model.scale.setScalar(o.scale);
+    const face = o.face ? (R.actors[o.face]?.body.pos || this.where(o.face)) : P;
+    const e = g.entities.makeEnt('scene', model, p.x + 0.5, y, p.z + 0.5, { yaw: Math.atan2(face.x - p.x, face.z - p.z), name: o.name || n?.name || preset, live: true, speed: o.speed || 2.6, preset });
+    e.state = o.state || 'idle'; e.pose = o.state || 'idle';
+    e.update = (ent, dt) => this.step(ent, dt);
+    R.actors[key] = e;
+    return e;
+  }
+  stand(e, p) {
+    e.body.pos.x = p.x + 0.5; e.body.pos.z = p.z + 0.5;
+    e.body.pos.y = this.g.entities.groundY(Math.floor(p.x), Math.floor(p.z), e.body.pos.y) ?? e.body.pos.y;
+    e.goal = null; e.path = null; e.state = e.pose || 'idle';
+  }
+  // Walking where a beat sent them: a path if one can be found, straight on (climbing what is in the way) if not.
+  step(e, dt) {
+    const g = this.g, E = g.entities;
+    if (!e.goal) { if (e.state === 'walk' || e.state === 'run') e.state = e.pose || 'idle'; moveBody(g.world, e.body, { x: 0, z: 0 }, dt, {}); return; }
+    if (g.mode !== 'explore' && g.mode !== 'scene') return;
+    const p = e.body.pos, d = Math.hypot(e.goal.x + 0.5 - p.x, e.goal.z + 0.5 - p.z);
+    if (d < 0.8) { e.goal = null; e.path = null; e.state = e.pose || 'idle'; return; }
+    if (d > 90) { this.stand(e, e.goal); return; }
+    if (e.needPath && E.pathBudget > 0) {
+      E.pathBudget--; e.needPath = false;
+      const ty = E.groundY(e.goal.x, e.goal.z, p.y) ?? p.y;
+      e.path = d < 70 ? findPath(g.world, p.x, p.y, p.z, e.goal.x, ty, e.goal.z, 3000) : null;
+      e.pi = 1;
+      if (e.path && e.path.length < 2) e.path = null;
+    }
+    if (e.path) { if (E.followPath(e, dt, e.run ? 1.7 : 1)) { e.path = null; e.needPath = false; if (d > 1.5) e.straight = true; } return; }
+    if (e.needPath) return;
+    const sp = e.speed * (e.run ? 1.7 : 1), dx = e.goal.x + 0.5 - p.x, dz = e.goal.z + 0.5 - p.z;
+    moveBody(g.world, e.body, { x: (dx / d) * sp, z: (dz / d) * sp }, dt, { jump: e.body.onGround && Math.hypot(e.body.vel.x, e.body.vel.z) < sp * 0.3 });
+    e.yaw = E.lerpYaw(e.yaw, Math.atan2(dx, dz), dt * 8);
+    e.state = e.run ? 'run' : 'walk';
+    e.stuck = (e.stuck || 0) + (Math.hypot(e.body.vel.x, e.body.vel.z) < 0.15 ? dt : -(e.stuck || 0));
+    if (e.stuck > 3) { this.stand(e, e.goal); e.stuck = 0; }
+  }
+  // An actor of the event by the model it wears (a scene that starts in the middle of it uses who is already there).
+  // The scene takes it over (and clears it away with its own when it is done).
+  actorFor(preset) {
+    const R = this.run;
+    const key = R && Object.keys(R.actors).find((k) => R.actors[k].preset === preset);
+    if (!key) return null;
+    const e = R.actors[key];
+    delete R.actors[key];
+    e.update = null; e.goal = null; e.borrowed = key;
+    return e;
+  }
+  // and given back when the scene is over, if the event is still going on (false: the scene clears it away)
+  giveBack(e) {
+    const R = this.run, key = e.borrowed;
+    if (!key) return false;
+    delete e.borrowed;
+    if (!R || R.actors[key]) return false;
+    R.actors[key] = e;
+    e.update = (ent, dt) => this.step(ent, dt);
+    return true;
+  }
+  // You walked away before it was over: it goes on without you.
+  leave() {
+    const g = this.g, R = this.run, S = g.S;
+    if (!R) return;
+    this.stop();
+    delete S.eventJoin?.[R.ev.id];
+    (S.eventSkip ||= {})[R.ev.id] = S.t;
+    if (S.eventPending?.[R.ev.id] != null) resolveEvent(g, R.ev.id, false);
+    else if (outcome(S, R.ev.id) == null) g.journal(`You leave ${R.def.where || 'the place'} before it is over. Whatever happens there will happen without you.`);
+  }
+  end() {
+    const g = this.g, R = this.run;
+    this.stop();
+    delete g.S.eventJoin?.[R.ev.id];
+  }
+  stop() {
+    const g = this.g, R = this.run;
+    if (!R) return;
+    for (const e of Object.values(R.actors)) g.entities.remove(e);
+    for (const p of R.packs) if (g.entities.packs.includes(p)) g.entities.removePack(p);
+    this.run = null;
+  }
+  get dayNow() { return dayOf(this.g.S.t); }
+}

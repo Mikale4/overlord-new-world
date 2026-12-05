@@ -67,9 +67,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   happens as in the story: who must be alive, who must be there, and how the events before it went. When
   something is missing it goes another way, and the events that follow it go another way too.
   - **Clementine and the Dance of Death:**
-    - **Kill Clementine at the Bareare shop** (day 6, about 7:30 pm). The Swords of Darkness live and Nfirea is
-      never taken. Khajit works a lesser rite on the Orb of Death alone: hundreds of the dead rise, not thousands.
-      Momon ends it and is made gold, not mithril. Nobody owes Momon for Nfirea, so the Bareares stay in E-Rantel.
+    - **Where she is before it:** on days 0 to 5 she is out at one of the dead places each day (two spots at the
+      edge of the Katze Plains, and E-Rantel's cemetery). She minds her own business and fights only if you start it.
+    - **Beat her** (there, or at the Bareare shop on day 6 at about 7:30 pm) and you choose: **kill her** (what she
+      carried is yours) or **let her live**. Spared, she gives up her part in the story to hunt you. She comes for you
+      three times over the next few days, never in a town, three levels stronger each time. Drive her off every time
+      and she gives up: if you lead a guild she asks to join it, and comes with her own stiletto, armour, morning
+      star and martial arts; if you do not, she leaves the borderlands. You can kill her at any of those times.
+    - **With her out of the story, Khajit comes for Nfirea himself.** His men take the boy from the shop, and the
+      Swords of Darkness die there all the same, at the hands of his undead. Without the Crown of Wisdom that only
+      Clementine carried, the rite is the lesser one: hundreds of the dead rise, not thousands.
+    - **The only way to keep the Swords of Darkness alive:** hire them away. Talk to Peter Mork in E-Rantel before
+      the herb trip leaves (day 4, 8 am) and pay three times Nfirea's fee (45 gold). They take your job out of town
+      and come back on day 7. If you do not, they die at the shop whoever comes for Nfirea.
     - **Kill Khajit first** in the **Crypt under the Cemetery** (down the stairs in the old mausoleum in
       E-Rantel's cemetery; he and his cultists are there until the night of the rite, and a rumour of lights in
       the cemetery points there from day 2). There is no Dance of Death. Clementine still takes Nfirea, and Momon
@@ -77,12 +87,32 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Kill both:** a quiet night, and Momon is not promoted.
     - **Keep Nfirea with you in your party:** Clementine waits up to two days for him to come home. If he does
       not, she leaves without him, and the rite is the lesser one.
-  - **Brain Unglaus:** if you kill him but not his whole company, Shalltear kills the rest and nobody flees to tell
+  - **Brain Unglaus:** before the Katze Plains he can be beaten but not killed (only after the massacre can he die).
+    Beat him and he asks to join your guild, if you have one. Refuse him (or have no guild) and he goes back to his
+    company and the story goes on as before. In your guild but not your party, his story plays out without you. In
+    your party, he asks you to come with him to his events: back to the Death Contract's cave the night Shalltear
+    comes, the raid on the Eight Fingers in the capital with Climb and Sebas, and the Katze Plains beside Gazef.
+    He joins with his katana, mithril chain shirt, ring and amulet, and his martial arts.
+  - **The cave:** if you kill Brain's company but not all of it, Shalltear kills the rest and nobody flees to tell
     of her. If you break the whole company, she finds the cave empty.
+  - **The Wise King of the Forest:** beat it before Momon comes (day 5, 2 pm) and you choose. With a guild it
+    begs to serve you as "Hamsuke" and joins it; you can also let it go (it flees into the deep forest) or kill it.
+    Once Momon has tamed it, it no longer yields. Either way Momon finds an empty hollow, and with the forest edge
+    left without a master its monsters come out stronger and in greater numbers (two more bands, three levels
+    higher, one more in each).
+  - **Momon's herb trip** is an event you can go and watch as it happens. Stay close to his party for too long and
+    Momon warns you off; do it again and he and Nabe fight you (they knock you down, they do not kill you). If
+    Nfirea or Momon thinks well of you, you can ask to come along instead.
+  - **Shalltear:** beating her counts as killing her. Ainz Ooal Gown raises any of the Tomb's people who die, a day
+    or two later. After he has raised her, and half a day of planning, the Tomb comes for you: Shalltear first, with
+    two vampire brides; survive her and Albedo comes three days later with two Death Knights; then Cocytus.
+  - **Carne's reward:** if you fought the knights beside the Emmots or rode with Gazef against the Sunlight
+    Scripture, Ainz Ooal Gown gives you two of his red healing potions that night (in person if you are at Carne,
+    otherwise he leaves them with the village chief).
   - **Shalltear at the cave:** if you could beat her there, she would go home hurt. Then there is no World Item, no
     vampire hunt (Igvarge lives) and no battle in the sky. Momon is made adamantite after the capital instead.
-  - **The Wise King of the Forest:** kill it before day 5 and Momon finds nothing. With the Wise King dead, or
-    gone with Momon, the forest's southern edge near Carne has one more band of monsters about.
+  - **The Wise King gone with Momon** (tamed as in the story): the forest's southern edge near Carne has one more
+    band of monsters about.
   - **Others:** Hollin saved; Enri's parents saved at Carne. If Gazef is dead, the Sunlight Scripture finds nobody
     to kill and nobody duels the Sorcerer King at Katze. If Enri is dead or away with you, nobody blows the goblin
     horn. If Zaryusu Shasha is dead or away with you, the lizard tribes fight the first army divided and lose more.
@@ -93,7 +123,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Where you see it:** the World tab lists *Where your world has left the story*. With spoilers on, *Coming
     events* also says what each one turns on.
   - **What is this game's own:** every outcome that is not the story's (the lesser rite, the rescue, Momon made
-    gold, the Bareares staying, the divided tribes, the hunt that never was), and the crypt's guards.
+    gold, the Bareares staying, the divided tribes, the hunt that never was), and the crypt's guards. Also all of
+    these, which the story does not have: Clementine's days at the dead places, sparing her, her revenge and her
+    joining; Khajit taking Nfirea himself; hiring the Swords of Darkness (and the fee); Brain, Hamsuke and
+    Clementine joining a guild, and their class levels; Brain unkillable before Katze; Momon warning you off and
+    fighting you (his level here, 45, is a guess); the stronger forest; the Tomb's revenge and its order
+    (Shalltear, Albedo, Cocytus), the day or two before the dead are raised, and the half day of planning; and the
+    two red potions as Ainz's reward. (Ainz raising Shalltear is the story's, volume 3; who else he raises, and
+    when, is this game's.)
+- **Seeing the story's events as they happen.** About an hour before an event you could see (some have a longer
+  lead), the game stops and asks:
+  - **Take part** (or **Stay and take part** if you are already there): you hurry there, the time passing on the
+    way, and it plays out around you on the game clock. Its people walk in and talk (their lines show as subtitles
+    at the bottom of the screen), the fighting is real fighting you can join, and its choices come at its turning
+    point. Walk away before that and it goes on without you, to the end it would have had.
+  - **Carry on as usual:** it happens without you, and you hear of it later.
+  - **Let the time pass until it is over:** the clock runs on until it has happened, and you are told what came of it.
+  - Events you can watch this way: the raids on Hollin and Carne, the Sunlight Scripture, Momon at the inn, Momon
+    and the Wise King of the Forest, the night at the Bareare shop, the Dance of Death, Shalltear at the Death
+    Contract's cave, the god battle in the forest, both lizardmen battles and the Katze Plains.
+  - The staging and every line spoken in them are this game's, written to the story's events; none is quoted.
 - **The Guardians as they look in canon** (render/guardians.js), each a model of its own, not a recoloured person:
   - **Demiurge:** a red pinstriped three-piece suit with peach lapels, white shirt and red tie, a pocket square,
     white cuffs and black gloves; black hair swept back, round spectacles over closed eyes, silver earrings, and a

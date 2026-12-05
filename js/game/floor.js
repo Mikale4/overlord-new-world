@@ -163,6 +163,7 @@ export class TombFloor extends Household {
   // nobody from the story is put on these floors.
   whereIs(id, who) {
     const w = namedAt(who, this.S.t, this.S.arcsDone), name = FOLK[who]?.name || who, p = this.H.F[id];
+    if (NZ.isFallen(this.S, who, this.S.t)) return `${p.name.split(',')[0]} does not answer at once. "${name} is dead," they say at last, very quietly. "Killed, out in the world. The master will raise ${name} again; he has said so. Until then the floor waits."`;
     if (who === 'gargantua') return '"The Guardian of this floor?" Wick looks out at the dark water a long time. "It stands where it stands. Its business is breaking walls, and there are no walls to break. Not mine to talk about to guests. I keep the lamps."';
     const tail = { cocytus: 'He is not at home to visitors.', demiurge: 'If you need him, you are already in more trouble than I can help you with.', victim: 'You will not meet it. Be glad of that, in the nicest way.', pandora: 'The door stays shut. Logged.' }[who] || '';
     return `${p.name.split(',')[0]} answers without having to think about it. "${name} is ${w[0]} just now, ${w[1]}.${tail ? ' ' + tail : ''}"\n\n(${name}'s days and orders are this game's own account, built on what the story says they do in the Tomb.)`;

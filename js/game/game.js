@@ -17,11 +17,13 @@ import { FOLK, BAR_TALK } from '../data/nazarick_folk.js';
 import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
-import { MONSTERS } from '../data/monsters.js';
+import { MONSTERS, rollLoot } from '../data/monsters.js';
 import { buildRoster, remember, scheduleFor, GOODWILL } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
-import { runDirector, resolveEvent } from '../sim/director.js';
+import { runDirector, resolveEvent, outcome, dueSoon, clemInStory } from '../sim/director.js';
+import { Live } from './live.js';
+import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
 import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock } from '../sim/time.js';
 import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt } from '../world/geo.js';
@@ -62,6 +64,8 @@ import * as EST from '../rpg/estate.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
+// what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
+const SWORDS_FEE = 1500;
 const CHEST_LOOT = {
   home: { pool: ['bread', 'ale', 'clothes', 'cloth', 'potion_minor', 'antidote', 'rations'], n: [0, 2], coin: [0, 30] },
   wild: { pool: ['iron_ore', 'potion_minor', 'gemstone', 'scroll_magic_arrow', 'rations'], n: [1, 3], coin: [10, 120] },
@@ -126,6 +130,7 @@ export class Game {
     this.battleView = new BattleView(this);
     this.noticeView = new NoticeView(this);
     this.scenes = new Scenes(this);
+    this.live = new Live(this); // the story's events played out where they happen (game/live.js)
     this.S = null;
     this.simAcc = 0;
     this.last = performance.now();
@@ -446,6 +451,8 @@ export class Game {
     if (this.mode === 'battle') return;
     this.entities.update(dt);
     if (this.mode === 'battle') return;
+    this.live?.update(dt);
+    if (this.mode === 'battle') return;
     this.updateCamera(dt);
     this.envUpdate(dt);
     this.r.updateChunks(this.world, pos.x, pos.z, 5);
@@ -737,6 +744,9 @@ export class Game {
     this.guardCheck();
     // rival teams with a grudge: in the street, or on the road
     if (this.mode === 'explore') this.rivalCheck();
+    // the story's events: asked before one starts (game/live.js); Clementine, spared, comes back for you
+    this.live?.check();
+    this.clementineCheck();
     // stray monsters inside towns don't exist; fine.
     if (S.player.hp <= 0) S.player.hp = 1;
   }
@@ -944,7 +954,8 @@ export class Game {
   playerNear(x, z, r) { if (this.city) return false; const p = this.player.body.pos; return Math.hypot(p.x - x, p.z - z) < r; }
   canWitness() { return this.mode === 'explore' || this.mode === 'menu' || this.mode === 'dialogue'; }
   playerInErantel() { return this.placeAt() === 'erantel'; }
-  scene(id, ev) { return this.scenes.start(id, ev); }
+  // An event's scene: played out around you where it happens, when it has a live version (game/live.js); else told.
+  scene(id, ev, why = null) { if (ev?.live && this.live?.start(ev, why)) return true; return id ? this.scenes.start(id, ev) : false; }
   team(id, props) { const t = this.S.teams[id]; if (t) Object.assign(t, props); }
   nation(id, d) { const n = this.S.nations[id]; for (const k in d) n[k] = clamp((n[k] || 0) + d[k], 0, 100); }
   nationSet(id, props) { Object.assign(this.S.nations[id], props); }
@@ -1315,7 +1326,7 @@ export class Game {
       enemies, coming, allies: cv?.guardUnits() || [], from: lead ? { x: lead.x, z: lead.z } : null,
       title: (L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
-      canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke'),
+      canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
         if (cv && b) cv.afterFight(packs, res, b);
         for (const q of heard.flee) if (this.entities.packs.includes(q)) this.entities.fleeAhead(q);
@@ -1358,6 +1369,9 @@ export class Game {
     // o.center: a battle of the war is fought over its own field (rpg/war.js), not centred on you
     // the story's gear its holders carry (data/treasure.js): a piece that is already yours, they fight without
     for (const u of [...o.enemies, ...(o.coming || [])]) if (u.carries) u.carries = u.carries.filter((id) => !S.canonGot?.[id]);
+    // someone of the story who is beaten, not killed (storyYields), keeps what they carry: their loot is settled
+    // afterwards, by whether you let them go (game/scenes.js yielded)
+    for (const u of [...o.enemies, ...(o.coming || [])]) if (u.mid && MONSTERS[u.mid]?.unique && this.storyYields(u.mid)) u.noLoot = true;
     // and they fight with what that gear grants (Ginnungagap's rift, the Orb of Death's dead, the Staff's elemental)
     for (const u of [...o.enemies, ...(o.coming || [])]) for (const id of u.carries || []) for (const a of ITEMS[id]?.grants || []) if (ABILITIES[a] && ABILITIES[a].kind !== 'passive' && !u.abilities.includes(a)) u.abilities.push(a);
     const mid = o.center || pos;
@@ -1459,6 +1473,7 @@ export class Game {
       if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
     }
     let summary = [];
+    const yields = [];
     if (battle.state === 'victory') {
       S.stats.won++;
       const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
@@ -1472,7 +1487,7 @@ export class Game {
         Q.onKillForQuests(S, u.mid);
         S.slain ||= {}; S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
         S.stats.kills++;
-        if (MONSTERS[u.mid]?.unique) this.uniqueKilled(u.mid);
+        if (MONSTERS[u.mid]?.unique) { if (this.storyYields(u.mid)) yields.push(u.mid); else this.uniqueKilled(u.mid); }
       }
       // people who fought you as characters (rival adventurers): as much as a monster of their level and more,
       // for the classes and gear they fought with
@@ -1507,7 +1522,9 @@ export class Game {
       this.journal(`${h.name} took a wound in the fight and is lame. It will carry you only at a walk for a few days, unless the stablemaster sees to it.`, true);
     }
     this.horseInFight = false;
-    if (battle.onEnd) battle.onEnd(res, battle);
+    // someone of the story beaten (game/scenes.js yielded: spare them, or not) before whatever comes after the fight
+    if (yields.length) this.scenes.yielded(yields, () => battle.onEnd?.(res, battle));
+    else if (battle.onEnd) battle.onEnd(res, battle);
     if (battle.state === 'defeat') this.defeat(battle);
     this.refreshPlayerModel();
     if (this.battle === battle) this.battle = null;
@@ -1522,10 +1539,125 @@ export class Game {
     const map = { hamsuke: 'hamsuke.dead', brain: 'brain.dead', clementine: 'clementine.dead', khajit: 'khajit.dead', nigun: 'nigun.dead' };
     if (map[mid]) this.setFlag(map[mid], 1);
     if (mid === 'hamsuke') { this.chronicle('The Wise King of the Forest is slain by an unknown adventurer. Its territory in the southern Great Forest is left without a master.', 'wiseking', { seen: true }); this.rumor('hamsuke_slain', 'someone killed the Wise King of the Forest. Without it, the monsters of the forest edge grow bold.', 'carne'); }
-    if (mid === 'brain') this.chronicle('Brain Unglaus falls to the player\'s blade in the Death Contract\'s cave.', 'hideout', { seen: true });
-    if (mid === 'clementine') this.chronicle('Clementine is killed before the Dance of Death can begin.', 'erantel', { seen: true });
-    if (mid === 'khajit') this.chronicle('Khajit Dale Badantel is destroyed and the Orb of Death falls silent.', 'erantel', { seen: true });
-    void S;
+    if (mid === 'brain') this.chronicle(`Brain Unglaus dies by ${S.player.name}'s hand.`, 'hideout', { seen: true });
+    if (mid === 'clementine') this.chronicle(`Clementine dies by ${S.player.name}'s hand${outcome(S, 'clementine') == null ? ', before she ever reaches the Bareare shop' : ''}.`, 'erantel', { seen: true });
+    if (mid === 'khajit') {
+      this.chronicle('Khajit Dale Badantel is destroyed and the Orb of Death falls silent.', 'erantel', { seen: true });
+      // the boy he took is down there with him
+      if (S.flags['nfirea.taken'] && S.npcs.nfirea?.alive) {
+        this.setFlag('nfirea.taken', 0); this.setFlag('nfirea.kept', 1); this.npcSet('nfirea', { away: false, taken: false });
+        this.chronicle(`${S.player.name} finds Nfirea Bareare alive in the crypt under the cemetery, and brings him home.`, 'erantel', { seen: true });
+        const n = S.npcs.nfirea; if (n) remember(n, dayOf(S.t), 'Carried me out of the crypt under the cemetery', { aff: 50, trust: 40 });
+        const l = S.npcs.lizzie; if (l) remember(l, dayOf(S.t), 'Brought my grandson home from the crypt', { aff: 50, trust: 40 });
+      }
+    }
+  }
+  // ------------------------------------------------------------------ the story's people, beaten (data/story_recruits.js)
+  // Beaten, not killed, when you win (game/scenes.js yielded: what you do with them): the Wise King of the Forest
+  // until Momon tames it; Brain Unglaus until the Katze Plains (he can only be killed after them); Clementine always
+  // (you decide whether she dies).
+  storyYields(mid) {
+    const S = this.S;
+    if (mid === 'hamsuke') return !S.flags['hamsuke.gone'];
+    if (mid === 'brain') return outcome(S, 'massacre') == null;
+    return mid === 'clementine';
+  }
+  // You killed them after all: what they carried is yours (their kind's loot, and the story's gear they had on).
+  storyLoot(mid) {
+    const S = this.S, l = rollLoot(new RNG(((S.t | 0) ^ 0x5157) >>> 0), mid);
+    const items = [...l.items, ...(MONSTERS[mid].carries || []).filter((id) => !S.canonGot?.[id]).map((id) => [id, 1])];
+    S.coin += l.coin;
+    for (const [id, n] of items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
+    return [l.coin ? fmtCoins(l.coin) : '', ...items.map(([id, n]) => `${ITEMS[id]?.name || id}${n > 1 ? ' ×' + n : ''}`)].filter(Boolean).join(', ');
+  }
+  // Someone of the story joins your guild, as themselves: their classes, their gear, their martial arts and their
+  // temper (data/story_recruits.js). They live at the guild's house like anyone you made for it, and come with you
+  // when asked ("Come with me."). withYou: they fall in beside you now, if the party has room.
+  joinStory(id, withYou = false) {
+    const S = this.S, R = STORY_RECRUITS[id];
+    if (!R || !S.guild || S.npcs[id]?.alive) return null;
+    const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality });
+    for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
+      if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
+      else { c.pendingLevels++; CH.addClassLevel(c, cls); }
+    }
+    for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) { c.equip[slot] = it; this.gotCanon(it); }
+    for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
+    c.traits = PER.cleanTraits(R.traits);
+    if (R.preset) c.preset = R.preset;
+    if (R.monster) c.monster = R.monster;
+    c.story = id; c.tactic = 'manual';
+    CH.restore(c);
+    S.companions[id] = c;
+    // what they carry besides (Clementine's morning star): into the guild's shared pack, as everyone's is
+    const kit = (R.items || []).filter(([it]) => ITEMS[it] && !(ITEMS[it].canon && S.canonGot?.[it]));
+    for (const [it, n] of kit) { CH.invAdd(S.inv, it, n); this.gotCanon(it); }
+    S.made ||= {};
+    S.made[id] = { method: 'guild', job: null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), pending: 0, upkeep: 0, mpReserve: 0, made: S.t, story: true };
+    S.npcs[id] = { id, name: R.name, race: R.race, sex: R.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', ...this.guildHome(), bed: 0, alive: true, aff: 30, trust: 25, fear: 25, met: true,
+      mem: [{ day: dayOf(S.t), text: 'Was beaten by you, and asked to follow you' }], gold: 0, karma: R.karma, lvl: CH.totalLevel(c), look: { sex: R.sex, seed: id },
+      preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, story: id, bio: R.bio, personality: R.personality };
+    S.guild.members.push(id);
+    this.setFlag(`${id}.joined`, 1);
+    if (id === 'hamsuke') this.setFlag('hamsuke.player', 1);
+    this.assignGuildRooms();
+    this.journal(`${R.name} joins your guild, "${S.guild.name}".${kit.length ? ` (${kit.map(([it]) => ITEMS[it].name).join(', ')}: in your pack.)` : ''}`, true);
+    if (withYou && S.party.length < this.maxParty()) this.recruit(S.npcs[id], 0);
+    this.entities.syncCompanions?.();
+    this.ui.updateHUD?.();
+    return c;
+  }
+  // Hiring the Swords of Darkness away from Nfirea's herb trip (this game's rule, the one way to keep them from dying
+  // at the Bareare shop): three times his fee, while they are in town and nobody has hired them yet.
+  swordsHire() {
+    const S = this.S, sw = ['peter', 'lukrut', 'ninya', 'dyne'].map((id) => S.npcs[id]);
+    if (S.flags['swords.hired'] || S.flags['swords.saved'] || outcome(S, 'clementine') != null) return null;
+    if (!sw[0]?.alive || sw[0].away || sw.some((n) => n?.inParty)) return null;
+    return { price: 3 * SWORDS_FEE };
+  }
+  hireSwords() {
+    const S = this.S, h = this.swordsHire();
+    if (!h) return 'They are not free to hire.';
+    if (S.coin < h.price) return `"Three times his fee is ${fmtCoins(h.price)}." Peter looks at your purse. "Come back when you have it."`;
+    S.coin -= h.price;
+    this.setFlag('swords.hired', S.t);
+    for (const id of ['peter', 'lukrut', 'ninya', 'dyne']) this.npcSet(id, { away: true });
+    this.team('swords', { status: 'quest' });
+    this.journal(`You paid the Swords of Darkness ${fmtCoins(h.price)} to take a job of yours out of town until the seventh day. They will not be at the Bareare shop.`, true);
+    return null;
+  }
+  // Ainz Ooal Gown rewards whoever stood with Carne (sim/director.js ainz_reward): two of his red potions, which no
+  // alchemist of this world can make. In person, if you are there when he hears of it; otherwise he leaves them with
+  // the village chief. (The reward is this game's own; the red potion is the story's, volume 1.)
+  ainzReward(present) {
+    const S = this.S;
+    if (S.flags['carne.reward'] !== 1) return '"Something for you? Not that I know of."';
+    const why = S.flags['carne.emmots'] ? 'fought the knights beside us' : 'rode out with the Warrior-Captain against the angels';
+    const give = () => { S.flags['carne.reward'] = 2; CH.invAdd(S.inv, 'potion_red', 2); this.journal('Ainz Ooal Gown\'s reward: two red healing potions.', true); };
+    if (present && this.scenes.ainzGift(why, give)) return null;
+    if (present) return null; // busy: the chief keeps them for you
+    give();
+    return `The chief brings out a small wrapped bundle and puts it in your hands as if it might break. "Lord Ainz Ooal Gown left these for you. He said you ${why}, and that it should not go unrewarded." Inside are two small bottles of something as red as blood.\n\n"I don't know what they are," he says. "He said they heal."`;
+  }
+  // Clementine, beaten and let go, comes back for you (game/scenes.js clementineRevenge): three times over a few days,
+  // a little stronger each time, never in a town. Fend her off every time, and she gives up: she asks to follow you
+  // if you lead a guild, and goes away for good if you do not. (All of this is this game's own.)
+  clementineCheck() {
+    const S = this.S, C = S.clem;
+    if (!C || !S.flags['clementine.spared'] || S.flags['clementine.dead'] || S.flags['clementine.joined'] || S.flags['clementine.gone']) return;
+    if (S.t < C.next || this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || this.city || S.abroad || this.tomb || this.convoy || this.aboard || this.live?.run) return;
+    if (this.placeAt()) return; // she waits for you outside the walls
+    this.scenes.clementineRevenge();
+  }
+  // One of the Tomb's people died by your hand (Shalltear: beating her counts). Its master raises them again in a day
+  // or two, and the Tomb plans its revenge (rpg/nazarick.js fallen).
+  nazarickFallen(who) {
+    const S = this.S, back = NZ.fallen(S, who, S.t);
+    const name = FOLK[who]?.name || MONSTERS[who]?.name || who;
+    if (who === 'shalltear') this.setFlag('shalltear.killed', 1);
+    this.chronicle(`${name} of the Great Tomb of Nazarick dies by ${S.player.name}'s hand.`, 'nazarick', { spoiler: true });
+    this.journal(`${name} is dead. The Tomb will know who did it, and its master can raise the dead.`, true);
+    void back;
   }
   defeat(battle) {
     const S = this.S;
@@ -1995,6 +2127,8 @@ export class Game {
     for (let i = 0; i < steps; i++) {
       if (!this.advanceTime(600, { sleeping, interruptible: true })) { interrupted = true; break; }
       if (this.mode === 'scene') { interrupted = true; break; }
+      // something of the story's is about to happen: you are woken, and asked (game/live.js)
+      if (!this.city && !S.abroad && dueSoon(this, S.t)) { interrupted = true; this.ui.toast('You are woken: something is about to happen.'); break; }
       if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
     }
     this.resting = false;
@@ -2144,8 +2278,15 @@ export class Game {
   }
   nazarickPeriodic() {
     const S = this.S, N = NZ.naz(S);
+    // the fallen raised (rpg/nazarick.js fallen): the Tomb's own business, but you feel it
+    for (const id of NZ.raised(S, S.t)) {
+      const name = FOLK[id]?.name || MONSTERS[id]?.name || id;
+      this.chronicle(`Ainz Ooal Gown raises ${name} from the dead, in the Great Tomb of Nazarick.`, 'nazarick', { spoiler: true });
+      this.journal(`For a moment the air smells of blood and cold stone, and you are sure, without knowing how, that ${name} is walking again.`, true);
+    }
     if (this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || S.abroad) return;
     if (NZ.summonsDue(S, S.t)) return this.scenes.nazarickSummons();
+    if (NZ.revengeDue(S, S.t) && !this.city && !this.tomb && !this.live?.run && !this.convoy && !this.aboard) return this.scenes.nazarickRevenge();
     if (N.huntDue && N.stance === 'enemy' || N.huntDue && NZ.activeOrder(S, 'enemy')?.kind === 'scout') return this.scenes.nazarickHunt();
   }
   nazarickRank(r) {

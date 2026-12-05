@@ -870,6 +870,10 @@ export const PRESETS = {
   clementine: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x2a2a30, weapon: 'dagger', metal: 'steel', hair: 0xd8c070, cape: 0x1a1a1a },
   khajit: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, weapon: 'staff', metal: 'dark', hairStyle: 0, hair: 0xd0c8b0 },
   brain: { race: 'human', armor: 'cloth', shirt: 0x4a4a5a, weapon: 'katana', metal: 'steel', hair: 0x4a3a2a },
+  // Sebas Tian, the Tomb's butler, in the capital (a white-haired, white-bearded old man in a black butler's coat;
+  // he fights bare-handed), and Climb, Princess Renner's young soldier, in his plain white armour
+  sebas: { race: 'human', armor: 'cloth', shirt: 0x14141a, pants: 0x14141a, weapon: 'none', hair: 0xe0e0e0, beard: true, skin: 0xd8a888 },
+  climb: { race: 'human', armor: 'plate', armorCol: 0xd8d8d0, weapon: 'sword', metal: 'steel', hair: 0xb89a5a },
   // Shalltear's three forms: her gown and parasol, her crimson Valkyrie armour with the Spuit Lance, the True Vampire
   shalltear: { race: 'vampire', sex: 'f', canon: 'shalltear', weapon: 'staff', metal: 'parasol', scale: 0.85 },
   shalltear_armor: { race: 'vampire', sex: 'f', canon: 'shalltear_armor', weapon: 'spear', metal: 'spuit', scale: 0.85 },

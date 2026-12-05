@@ -1,7 +1,7 @@
 // Physical story scenes: when the player is close to a canon event as it happens, the event plays out
 // around them with actors and choices instead of resolving off-screen. Choices can change the outcome.
 import { presetModel } from '../render/models.js';
-import { resolveEvent } from '../sim/director.js';
+import { resolveEvent, swordsDie, clemInStory } from '../sim/director.js';
 import { unitFromMonster, makeNeutral } from '../rpg/combat.js';
 import { PLACES } from '../world/geo.js';
 import { RACES } from '../data/races.js';
@@ -12,6 +12,8 @@ import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as WAR from '../rpg/war.js';
 import { MONSTERS } from '../data/monsters.js';
+import { STORY_RECRUITS } from '../data/story_recruits.js';
+import * as Q from '../sim/quests.js';
 
 const BLOOD_FRENZY = {
   at: 0.6, model: 'shalltear_true', label: 'Blood Frenzy', col: 0xd01828, boost: { dmg: 1.35, move: 1, acc: -8, drain: 0.25, cleanse: true },
@@ -34,6 +36,15 @@ export class Scenes {
   // Put an actor model on the ground between the player and a point of interest.
   actor(preset, toward, i = 0, o = {}) {
     const P = this.g.player.body.pos;
+    // someone already standing there in the event as it plays out (game/live.js): the scene uses them where they are
+    const live = !o.fresh && this.g.live?.actorFor?.(preset);
+    if (live) {
+      const q = live.body.pos, lx = q.x - P.x, lz = q.z - P.z;
+      if (i === 0) { this.g.camera.yaw = Math.atan2(-lx, -lz); this.g.camera.pitch = 0.3; this.g.player.yaw = Math.atan2(lx, lz); }
+      live.yaw = Math.atan2(P.x - q.x, P.z - q.z); live.state = o.state || live.pose || 'idle';
+      this.actors.push(live);
+      return live;
+    }
     const dx = toward.x - P.x, dz = toward.z - P.z, d = Math.hypot(dx, dz) || 1;
     if (i === 0) { this.g.camera.yaw = Math.atan2(-dx, -dz); this.g.camera.pitch = 0.3; this.g.player.yaw = Math.atan2(dx, dz); }
     const dist = Math.min(d, (o.dist || 9) + (i % 3) * 1.6);
@@ -46,7 +57,8 @@ export class Scenes {
     this.actors.push(e);
     return e;
   }
-  clearActors() { for (const e of this.actors) this.g.entities.remove(e); this.actors = []; }
+  // the event's own people go back to it when the scene is done (game/live.js giveBack); the scene's own are cleared
+  clearActors() { for (const e of this.actors) if (!this.g.live?.giveBack?.(e)) this.g.entities.remove(e); this.actors = []; }
   say(title, text, opts) {
     opts = opts || [{ label: 'Continue', fn: () => this.finish() }];
     for (const o of opts) if (o.fight && !o.threat) o.threat = this.sizeUp(o);
@@ -213,25 +225,67 @@ export class Scenes {
       [{ label: 'Continue', fn: () => this.finish(true) }]);
   }
 
+  // Momon comes for the Wise King of the Forest, and you beat it first (game/scenes.js yield_hamsuke)
+  s_hamsuke_gone(ev) {
+    const g = this.g, W = PLACES.wiseking, why = ev?.needs?.(g);
+    this.actor('momon', W, 0, { dist: 8 });
+    this.actor('nabe', W, 1, { dist: 9 });
+    const what = { slain: 'Somebody killed the Wise King of the Forest here: you did.', joined: 'The Wise King of the Forest left with somebody: with you, sworn to your guild.', fled: 'Whatever lived here ran deeper into the forest, beaten: you beat it.' }[why] || 'Nothing lives here any more.';
+    this.say('An empty hollow',
+      `Momon's party comes into the Wise King's hollow with weapons out, and finds nobody at home. The ferns are trampled flat, and there is old blood on the roots of the great tree. ${what}\n\nMomon looks around for a long moment, and then, briefly, at you. "It seems someone was here before us," he says. "A pity." For some reason the black warrior sounds genuinely disappointed.`,
+      [{ label: 'Continue', fn: () => this.finish(true) }]);
+  }
+
   // ------------------------------------------------------------------ Bareare shop, day 7 evening
+  // Clementine at the Bareare shop. Beat her and she is yours to kill or let go (yielded); either way her cult's men
+  // take Nfirea out of the back while you fight (this game's rule: beating her does not stop the kidnapping), and the
+  // Swords of Darkness are already dead inside, unless you paid them to be elsewhere.
   s_ambush_bareare() {
-    const g = this.g;
+    const g = this.g, S = g.S;
     const P = g.player.body.pos;
     this.actor('clementine', { x: 692, z: 705 }, 0, { dist: Math.min(8, Math.hypot(692 - P.x, 705 - P.z)) });
+    const swords = ['peter', 'lukrut', 'ninya', 'dyne'].filter((id) => S.npcs[id]?.alive && !S.npcs[id].inParty && !S.npcs[id].away);
     this.say('Something wrong at the apothecary',
-      'The door of the Bareare apothecary stands ajar. Inside, someone is laughing: a light, delighted laugh. A blonde woman in a cloak strung with adventurer plates steps into the street, stiletto in hand. She looks at you and smiles.\n\n"Oh? Did you want to play too?"',
+      `The door of the Bareare apothecary stands ajar. Inside, someone is laughing: a light, delighted laugh. A blonde woman in a cloak strung with adventurer plates steps into the street, stiletto in hand.${swords.length ? ' Behind her, on the shop floor, you can see a boot that is not moving.' : ''} She looks at you and smiles.\n\n"Oh? Did you want to play too?"`,
       [
         { label: 'Fight her', fight: true, fn: () => this.fight({
           enemies: [unitFromMonster('clementine', 'enemy')],
-          allies: ['peter', 'lukrut'].filter((id) => g.npc(id)?.alive).map((id) => { const u = unitFromMonster('soldier', 'ally', { lvl: 9, name: g.npc(id).name }); u.npcRec = g.npc(id); return u; }),
           title: 'Clementine', canFlee: true, meta: { lethal: true },
         }, (res) => {
           if (res.state === 'victory') {
-            g.setFlag('clementine.dead', 1); g.setFlag('swords.saved', 1);
-            this.say('Clementine', 'She falls, still smiling. The Swords of Darkness are alive; Nfirea Bareare is not taken.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+            // what you did with her was settled when she yielded (yield_clementine); the boy is gone all the same
+            g.setFlag('clementine.shop', 1);
+            this.say('The back door', `When you look up from her, the shop's back door is swinging. Two men in dark robes were carrying someone between them down the alley toward the west of the city: a young man with his fringe over his eyes, limp. By the time you reach the corner, they are gone.${swords.length ? '\n\nIn the shop, the Swords of Darkness lie where she left them.' : ''}`, [{ label: 'Continue', fn: () => this.finish(true) }]);
           } else { this.say('Clementine', 'You get away. Behind you, the laughter starts again.', [{ label: 'Continue', fn: () => this.finish(true) }]); }
         }) },
         { label: 'Back away slowly', fn: () => { this.say('Clementine', '"Boring." She skips off into the dark. You will learn what happened inside the shop tomorrow, with everyone else.'); } },
+      ]);
+  }
+  // Clementine out of it (dead, hunting you, in your guild, gone): Khajit comes for Nfirea himself, with his men and
+  // his undead. Beat him here and the boy is not taken; the Swords are dead inside all the same, unless you hired them.
+  s_khajit_bareare() {
+    const g = this.g, S = g.S, P = g.player.body.pos, at = { x: 692, z: 705 };
+    const dist = Math.min(8, Math.hypot(at.x - P.x, at.z - P.z));
+    this.actor('khajit', at, 0, { dist }); this.actor('cultist', at, 1, { dist }); this.actor('cultist', at, 2, { dist });
+    const dead = swordsDie(g, 'khajit');
+    if (dead.length) g.chronicle(`Khajit Dale Badantel's undead kill ${dead.map((id) => S.npcs[id]?.name || id).join(', ')} in the Bareare apothecary.`, 'erantel', { seen: true });
+    this.say('Robed men at the apothecary',
+      `The door of the Bareare apothecary hangs off its hinges. A bald, gaunt man in black robes stands in the street outside, and two of his robed men are carrying someone between them: a young man with his fringe over his eyes, limp, bound hand and foot. Nfirea Bareare.${dead.length ? '\n\nInside, the Swords of Darkness lie dead among the broken shelves, and something that used to be a man is still standing over them.' : ''}\n\nThe bald man sees you. "Kill that one," he says, quite calmly.`,
+      [
+        { label: 'Fight them for the boy', fight: true, fn: () => this.fight({
+          enemies: [unitFromMonster('khajit', 'enemy'), unitFromMonster('cultist', 'enemy'), unitFromMonster('cultist', 'enemy'), unitFromMonster('zombie', 'enemy')],
+          neutrals: [makeNeutral('Nfirea Bareare', { hp: 14, npcId: 'nfirea' })],
+          title: 'Khajit Dale Badantel', canFlee: true, meta: { lethal: true },
+        }, (res) => {
+          if (res.state === 'victory' && S.npcs.nfirea?.alive) {
+            g.setFlag('nfirea.kept', 1);
+            for (const id of ['nfirea', 'lizzie']) { const n = S.npcs[id]; if (n) remember(n, dayOf(S.t), id === 'nfirea' ? 'Cut me loose from Khajit\'s men in the street' : 'Saved my grandson from the cultists at our door', { aff: 45, trust: 35 }); }
+            g.chronicle(`${S.player.name} stops the cult Zurrernorn carrying Nfirea Bareare off from his grandmother's shop, and Khajit Dale Badantel dies in the street.`, 'erantel', { seen: true });
+            this.clearActors();
+            this.say('Nfirea Bareare', 'You cut the ropes. Nfirea sits up in the street, white as chalk, and stares at what is left of the man who took him. "They wanted... me. My talent. He said something about a crown." He looks at the shop, and the light inside, and does not go in.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+          } else this.say('Gone', 'By the time you are on your feet again, the robed men are gone, and the boy with them, toward the west of the city where the cemetery is.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+        }) },
+        { label: 'Stay out of it', fn: () => this.say('Gone', 'You stay where you are. The robed men carry the boy away to the west, toward the cemetery, and nobody stops them.') },
       ]);
   }
 
@@ -259,16 +313,18 @@ export class Scenes {
   // Hurt her and see her own blood, and Shalltear loses herself: the ball gown tears, her face opens into a lamprey's
   // ring of teeth, and she becomes the True Vampire (a new model, harder hits, a longer stride, and every blow feeds her).
   s_shalltear_hideout() {
-    const g = this.g;
+    const g = this.g, brain = !!g.S.npcs.brain?.inParty;
     this.actor('shalltear', PLACES.hideout, 0, { dist: 14 });
     this.say('Screams from the hillside',
-      'Screams echo out of the cave in the hillside: men begging, then silence. A girl in a ball gown, silver hair, a parasol, walks out of the cave mouth, humming. Her mouth and dress are wet with blood.\n\nShe has not noticed you. Yet.',
+      brain ? 'Screams echo out of the cave in the hillside: the men of the Death Contract, Brain\'s old company, begging, then silence. A girl in a ball gown, silver hair, a parasol, walks out of the cave mouth, humming. Her mouth and dress are wet with blood.\n\nBrain Unglaus has gone white. "That," he says, very quietly, "is not a girl." His hand is on his katana, and it is shaking.'
+        : 'Screams echo out of the cave in the hillside: men begging, then silence. A girl in a ball gown, silver hair, a parasol, walks out of the cave mouth, humming. Her mouth and dress are wet with blood.\n\nShe has not noticed you. Yet.',
       [
-        { label: 'Stay absolutely still', fn: () => this.say('Shalltear', 'She tilts her head, sniffs the air, then wanders back inside. You do not breathe until you are a mile away.') },
+        { label: 'Stay absolutely still', fn: () => this.say('Shalltear', brain ? 'Neither of you breathes. She tilts her head, sniffs the air, then wanders back inside. Brain does not let go of his katana until you are a mile away, and he does not say a word the whole way back.' : 'She tilts her head, sniffs the air, then wanders back inside. You do not breathe until you are a mile away.') },
         { label: 'Attack her', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('shalltear', 'enemy', { morph: BLOOD_FRENZY })], title: 'Shalltear Bloodfallen', canFlee: false, meta: { lethal: true } }, (res) => {
           if (res.state !== 'victory') return this.finish(true);
-          g.setFlag('shalltear.repelled', 1);
-          this.say('Shalltear Bloodfallen', 'She staggers back, staring at her own blood on her hands, and laughs: a high, delighted, furious laugh. Then she is gone, and the hillside is empty. Something tells you she will not be hunting tonight.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+          // beating her is killing her (this game's rule): the Tomb raises her, and comes for you (game.js nazarickFallen)
+          g.nazarickFallen('shalltear');
+          this.say('Shalltear Bloodfallen', `Shalltear Bloodfallen goes down on one knee in the bloody grass, staring at her own hands. "Impossible," she says, "impossible, de arinsu, I am a Guardian of the Great Tomb of..." and then she comes apart: into blood, and the blood into red dust, and the night wind takes it.${brain ? '\n\nBrain Unglaus sits down in the grass where he stands, as if his legs have been cut.' : ''}\n\nYou have killed something that should not be killable. Somewhere, something felt it.`, [{ label: 'Continue', fn: () => this.finish(true) }]);
         }) },
       ]);
   }
@@ -290,6 +346,29 @@ export class Scenes {
   s_cocytus() {
     this.actor('cocytus', PLACES.greenclaw, 0, { dist: 14 });
     this.say('Cocytus', 'A towering insectoid warrior of ice-blue chitin leads the second assault in person. The lizardmen\'s greatest warriors challenge him one by one. He honours each of them with death.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+  }
+  // The royal capital, night of day 57 (volume 5): Sebas Tian, Climb and Brain Unglaus break into an Eight Fingers
+  // brothel. With Brain travelling with you, he asks you to come; otherwise you see them go in, and can follow.
+  s_brain_raid(ev) {
+    const g = this.g, S = g.S, withBrain = !!S.npcs.brain?.inParty;
+    const P = g.player.body.pos, ahead = { x: P.x + Math.sin(g.player.yaw) * 8, z: P.z + Math.cos(g.player.yaw) * 8 };
+    if (!withBrain) this.actor('brain', ahead, 0, { dist: 6 });
+    this.actor('climb', ahead, withBrain ? 0 : 1, { dist: 6, name: 'Climb' });
+    this.actor('sebas', ahead, withBrain ? 1 : 2, { dist: 7, name: 'Sebas Tian' });
+    const goIn = { label: withBrain ? 'Go in with them' : 'Follow them in', fight: true, fn: () => this.fight({
+      enemies: [unitFromMonster('merc_captain', 'enemy', { name: 'Brothel Guard Captain' }), unitFromMonster('mercenary', 'enemy', { name: 'Eight Fingers Guard' }), unitFromMonster('mercenary', 'enemy', { name: 'Eight Fingers Guard' }), unitFromMonster('bandit', 'enemy', { name: 'Eight Fingers Thug' })],
+      title: 'The Eight Fingers\' brothel', canFlee: true, meta: { lethal: false },
+    }, (res) => {
+      if (res.state === 'victory') {
+        g.setFlag('raid.joined', 1); CH.addKarma(S.player, 25);
+        for (const c of g.partyChars()) CH.addDeed(c, 'protected', 2);
+        this.say('Downstairs', `The guards are down. Somewhere below, the old butler's footsteps go on, unhurried, through doors that do not stay shut, and then there are women being carried up into the air, thin as sticks, blinking at the lamps. Climb is shaking, and trying not to show it.${withBrain ? ' Brain wipes his katana and says nothing for a long time. "Gazef would have come," he says at last.' : ' Brain Unglaus looks at you over the boy\'s head, and nods once.'}`, [{ label: 'Continue', fn: () => this.finish(true) }]);
+      } else this.say('Out in the street', 'You end up out in the street with your ears ringing. The others go on without you, and by the time you are on your feet it is over.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+    }) };
+    this.say('A door in the capital',
+      withBrain ? 'Brain Unglaus finds you at dusk. "Gazef\'s boy, Climb, and an old butler called Sebas are going into an Eight Fingers brothel tonight. There are women in there they buy and use up and throw away." He touches his katana. "I\'m going. Coming?"\n\nAt the end of the alley a young man in a soldier\'s coat and an old man in a butler\'s black are already waiting at a heavy door.'
+        : 'At the end of an alley in the capital, three men are standing at a heavy door with no sign over it: a young man in a soldier\'s coat, an old man in a butler\'s black with a white beard and very straight shoulders, and a swordsman you know: Brain Unglaus. The old man knocks once, politely. Then the door is not there any more.',
+      [goIn, { label: withBrain ? 'Let him go without you' : 'Keep walking', fn: () => this.finish(true) }]);
   }
   s_katze_spectacle() {
     const g = this.g, S = g.S, s = S.service;
@@ -428,9 +507,15 @@ export class Scenes {
       lupus: '"Ow! Ow, ow, ow." Lupusregina is on her back in the grass, laughing so hard she can barely breathe. "You actually hit me! Oh, the master is going to love this." She is on her feet, and then she is simply gone.',
       0: 'The last of the shadows comes apart like smoke, and the thing with eight blades folds itself back into the dark it came out of, hurt. Nothing else moves on the grass.',
       1: 'Narberal Gamma looks at the blood on her sleeve as if she cannot understand what it is. "Impossible. A lower lifeform..." She says one word, [Greater Teleportation], and she is gone. The shadows go with her.',
-      2: 'Shalltear Bloodfallen laughs, high and delighted, with your blood on her teeth. "How fun, de arinsu! But Ainz-sama said only to look at you, so..." A Gate opens behind her, and she steps back through it, still laughing.',
+      2: 'Shalltear Bloodfallen looks down at what you have done to her, and laughs, and then stops laughing. "Ainz-sama said only to look at you, de arinsu," she says, sounding puzzled, and then she comes apart into red dust, and the wind takes her. Her brides scream, and are gone through a Gate.',
       3: 'Albedo stands looking at a dent in Hermes Trismegistus, the black plate she wears, as if it has insulted her personally. "Ainz-sama will want to hear about this from me, not from Shalltear," she says, quite calmly, and the knights sink back into the ground. A Gate opens behind her. She looks at you once more over her shoulder before she steps through, and you will remember that look for a long time.',
     }[who];
+    // beating Shalltear is killing her (this game's rule): the Tomb raises her, and comes for you (game.js nazarickFallen)
+    if (who === 2) {
+      g.nazarickFallen('shalltear');
+      g.rumor('tomb_watch_' + S.t, 'somebody fought something out on the grassland west of Carne, at the white tomb. Lights, and screaming that was not human.', 'carne');
+      return this.say('Still standing', `${text}\n\nYou have killed a Guardian of the Great Tomb of Nazarick. Its master can raise the dead. He will raise her, and then the Tomb will come for you.`, [{ label: 'Continue', fn: () => this.watchEnd() }]);
+    }
     const after = r.summoned ? '\n\nThen a voice speaks inside your head, deep and calm, as if from very far below: "Interesting. Come no closer today. You will be sent for."'
       : `\n\nThe Tomb will remember this.${who === NZ.WATCH.length - 1 ? ' It will send her again.' : ' Next time it will send something worse.'}`;
     g.journal(`You beat the watch on the Great Tomb of Nazarick${who === 'lupus' ? ' (Lupusregina Beta)' : who ? ` (${NZ.WATCH[who].title})` : ''}. ${r.summoned ? 'Its master has sent word that you will be sent for.' : who === NZ.WATCH.length - 1 ? 'It will send her again.' : 'It will send something worse next time.'}`, true);
@@ -510,5 +595,219 @@ export class Scenes {
     this.active = { id: 'naz_dismissed' };
     g.mode = 'scene';
     this.say('No longer needed', 'Lupusregina is sitting on a fence post you passed a moment ago. "The master says you\'re not needed any more!" She beams. "I asked if I could keep you, and he said no. So you get to live. Bye-bye!"\n\nShe is gone.', [{ label: 'Continue', fn: () => { this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
+  }
+
+  // ------------------------------------------------------------------ the story's people, beaten (game.js storyYields)
+  // You won, and they are down but alive: what you do with them. One at a time; then the fight's own ending goes on
+  // (then). While this is open the scene that held the fight, if any, is still the active one.
+  yielded(list, then) {
+    const g = this.g, mine = !this.active, after = [];
+    if (mine) this.active = { id: 'yield' };
+    g.mode = 'scene';
+    g.input?.clearMove?.();
+    const next = () => {
+      const mid = list.shift();
+      if (mid && this['yield_' + mid]) return this['yield_' + mid](next, after);
+      g.ui.closeScene();
+      if (mine) { this.active = null; g.mode = 'explore'; }
+      then?.();
+      for (const f of after) f();
+      if (g.mode === 'scene' && !this.active) g.mode = 'explore';
+    };
+    next();
+  }
+  // into your guild: with you now (if the party has room), or to the guild's house
+  joinChoice(id, next, title, call = STORY_RECRUITS[id].name) {
+    const g = this.g, S = g.S, room = S.party.length < g.maxParty(), name = STORY_RECRUITS[id].name;
+    const done = (withYou) => { g.joinStory(id, withYou); this.say(title, withYou ? `${name} falls in beside you.` : `${name} will be waiting at the guild's house, "${S.guild.name}". (Ask them to come with you there, as you would anyone of the guild.)`, [{ label: 'Continue', fn: next }]); };
+    return [
+      ...(room ? [{ label: `Welcome ${call} into your guild, and take them with you`, fn: () => done(true) }] : []),
+      { label: `Welcome ${call} into your guild, and send them to the guild's house`, fn: () => done(false) },
+    ];
+  }
+  yield_hamsuke(next) {
+    const g = this.g, S = g.S, guild = !!S.guild, T = 'The Wise King of the Forest';
+    const kill = { label: 'Kill it', fn: () => {
+      g.uniqueKilled('hamsuke');
+      this.say(T, 'It does not try to run. When it is over the forest is very quiet, and the things that live in it have heard.', [{ label: 'Continue', fn: next }]);
+    } };
+    const go = { label: 'Let it go', fn: () => {
+      g.setFlag('hamsuke.fled', 1);
+      g.chronicle(`${S.player.name} beats the Wise King of the Forest in its hollow and lets it go. It flees deep into the Great Forest, and the forest edge is left without a master.`, 'wiseking', { seen: true });
+      g.rumor('hamsuke_fled', 'someone beat the Wise King of the Forest and it ran off into the deep forest. The things at the forest edge are coming out bolder now.', 'carne');
+      this.say(T, '"You are merciful, de gozaru! I will not forget it!" The great silver beast scrambles up and is gone into the trees at a speed you would not believe of something that size. Behind it the hollow is empty, and the forest edge has no master any more.', [{ label: 'Continue', fn: next }]);
+    } };
+    const ask = guild ? '\n\n"I have never been beaten in two hundred years, and you have beaten me fair and square! Let me serve you, de gozaru! I will be the most loyal retainer that ever lived!"' : '\n\n"Spare me, de gozaru, and I will trouble nobody ever again!"';
+    this.say(T, `The great silver beast rolls over onto its back in the trampled ferns, belly up, paws in the air, its scaled tail lying limp.${ask}`,
+      [...(guild ? this.joinChoice('hamsuke', next, T, 'the Wise King, as "Hamsuke",') : []), go, kill]);
+  }
+  // Brain Unglaus can be beaten, not killed, before the Katze Plains (this game's rule): you let him go, or take him in.
+  yield_brain(next, after) {
+    const g = this.g, S = g.S, guild = !!S.guild, T = 'Brain Unglaus';
+    const back = () => after.push(() => { // he goes on as the story has him: back to his company, while it lasts
+      g.setFlag('brain.beaten', S.t);
+      const k = S.locKilled?.hideout, gi = Q.LOCATIONS.hideout.groups.findIndex((x) => x.some(([m]) => m === 'brain'));
+      if (k && !S.cleared?.hideout) S.locKilled.hideout = k.filter((x) => x !== gi);
+    });
+    const intro = 'Brain Unglaus is on one knee, his katana point-down in the dirt, breathing hard. He looks up at you, and there is no anger in his face, only a kind of wonder. "So there is someone. Out here. I thought only Stronoff..." He laughs, short and bitter.';
+    const note = '\n\n(You cannot kill Brain Unglaus before the battle on the Katze Plains: before it, he can only be beaten.)';
+    if (!guild) {
+      back();
+      return this.say(T, `${intro}\n\n"Go on, then. You've won. But I'm not done. I'm not done with any of it."${note}`, [{ label: 'Continue', fn: next }]);
+    }
+    this.say(T, `${intro}\n\n"I want to know how you got that strong. Let me follow you. Your guild, whatever it is: I'll fight for it, and I'll watch you, and maybe I'll learn what I couldn't learn alone."${note}`, [
+      ...this.joinChoice('brain', next, T),
+      { label: 'Refuse him', fn: () => { back(); this.say(T, '"...Fair enough." He gets up and sheathes the katana. "Then I\'ll find out on my own." He walks back into the dark.', [{ label: 'Continue', fn: next }]); } },
+    ]);
+  }
+  // Clementine: kill her, or let her live and have her hunt you (game.js clementineCheck). Beaten when she comes for
+  // you, she can be killed or driven off again; drive her off three times and she gives up.
+  yield_clementine(next) {
+    const g = this.g, S = g.S, T = 'Clementine';
+    const kill = { label: 'Kill her', fn: () => {
+      g.uniqueKilled('clementine');
+      const got = g.storyLoot('clementine');
+      this.say(T, `She dies the way she lived, laughing, as if it is the funniest thing that has ever happened to her.${got ? `\n\n(On her: ${got}.)` : ''}`, [{ label: 'Continue', fn: next }]);
+    } };
+    if (!S.flags['clementine.spared']) {
+      return this.say(T, 'Clementine is on her back in the dirt with your weapon at her throat, the plates on her cloak scattered around her like coins. She is still smiling. "Ahaha... ow. Okay. Okay, you win. So? Go on." She tilts her head back to give you a better angle. "Or don\'t."', [
+        kill,
+        { label: 'Let her live', fn: () => {
+          g.setFlag('clementine.spared', 1);
+          S.clem = { n: 0, next: S.t + (18 + Math.floor(Math.random() * 10)) * HOUR };
+          g.chronicle(`${S.player.name} beats Clementine and lets her live. She gives up whatever she was doing in E-Rantel to hunt them.`, 'erantel', { seen: true });
+          this.say(T, 'You step back. Clementine gets up slowly, picks a plate out of the dirt and hangs it back on her cloak, and looks at you with her head on one side.\n\n"You\'re going to regret that, you know." Her smile goes very wide. "I\'m going to come back, and back, and back, until it\'s me standing over you. Count on it."\n\nShe is gone into the dark.\n\n(She has dropped whatever she came to E-Rantel for, to hunt you. What she was here to do will go on without her.)', [{ label: 'Continue', fn: next }]);
+        } },
+      ]);
+    }
+    const C = (S.clem ||= { n: 0, next: 0 }), n = C.n + 1;
+    const off = { label: 'Drive her off again', fn: () => {
+      C.n = n; C.next = S.t + (16 + Math.floor(Math.random() * 14)) * HOUR;
+      if (n < 3) return this.say(T, n === 1 ? '"Again," she says, getting up, wiping blood off her mouth with the back of her hand. "Again. You\'ll see." And she is gone.' : 'She gets up much more slowly this time. She does not say anything at all. She just looks at you for a long moment, and goes.', [{ label: 'Continue', fn: next }]);
+      if (!S.guild) {
+        g.setFlag('clementine.gone', 1);
+        g.chronicle('Clementine gives up her hunt, and leaves the borderlands.', 'erantel', { seen: true });
+        return this.say(T, '"Three times." She lies in the grass looking at the sky. "Fine. You win. I\'m bored of losing." She gets up, and walks away without looking back, and does not come back.', [{ label: 'Continue', fn: next }]);
+      }
+      this.say(T, 'This time Clementine does not get up. She lies in the grass looking at the sky, and laughs until she coughs. "Three times. Three times!" She turns her head to look at you. "Nobody ever... not the Scripture, not anyone." Something has gone out of her smile, or come into it.\n\n"Hey. That guild of yours. Do you take people like me?"', [
+        ...this.joinChoice('clementine', next, T),
+        { label: 'Send her away', fn: () => {
+          g.setFlag('clementine.gone', 1);
+          g.chronicle('Clementine gives up her hunt, and leaves the borderlands.', 'erantel', { seen: true });
+          this.say(T, '"Mean." She gets up, and walks away without looking back, and does not come back.', [{ label: 'Continue', fn: next }]);
+        } },
+      ]);
+    } };
+    this.say(T, `Clementine is down again${n > 1 ? ', and slower to stop smiling about it' : ''}. "Ow," she says. "Ow, ow."`, [off, kill]);
+  }
+  // She comes back for you: out of the trees, off the road, from behind a wall, always outside the towns.
+  clementineRevenge() {
+    const g = this.g, S = g.S, C = S.clem, n = C.n;
+    this.active = { id: 'clem_revenge' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const P = g.player.body.pos;
+    this.actor('clementine', { x: P.x + Math.sin(g.player.yaw) * 6, z: P.z + Math.cos(g.player.yaw) * 6 }, 0, { dist: 5 });
+    const lvl = 30 + 3 * (n + 1);
+    const text = [
+      'A stiletto goes into the tree beside your head and stays there, humming. Clementine drops out of the branches above you, light as a cat.\n\n"Missed me?"',
+      'You hear her laughing before you see her: on the road ahead, sitting on a milestone, swinging her legs. She has new plates on her cloak.\n\n"Round two! I practised."',
+      'There is nobody on the road, and then there is. She does not laugh this time. "Last time," Clementine says, and draws.',
+    ][Math.min(n, 2)];
+    const end = () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); };
+    this.say('Clementine', `${text}\n\n(She is a little stronger each time she comes. This is her ${['first', 'second', 'third'][Math.min(n, 2)]} try.)`, [
+      { label: 'Fight', fight: true, fn: () => this.fight({ enemies: [unitFromMonster('clementine', 'enemy', { lvl })], title: 'Clementine', canFlee: true, meta: { lethal: true } }, (res) => {
+        if (res.state === 'victory') return end(); // yield_clementine settled it
+        C.next = S.t + 8 * HOUR;
+        this.say('Clementine', 'You get away, somehow. Behind you she is laughing. She will find you again.', [{ label: 'Continue', fn: end }]);
+      }) },
+    ]);
+  }
+  // Ainz Ooal Gown, the night after the Sunlight Scripture, to whoever stood with Carne (game.js ainzReward)
+  ainzGift(why, give) {
+    const g = this.g;
+    if (this.active || g.mode !== 'explore' || g.ui.modalOpen?.()) return false;
+    this.active = { id: 'ainz_gift' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const P = g.player.body.pos;
+    this.actor('ainz', { x: P.x + Math.sin(g.player.yaw) * 5, z: P.z + Math.cos(g.player.yaw) * 5 }, 0, { dist: 4 });
+    this.say('Ainz Ooal Gown', `Night has come down over Carne. The masked caster finds you at the edge of the village, alone; you did not hear him come.\n\n"The village chief tells me you ${why}," he says. "That was well done, and it should not go unrewarded." He holds out two small glass bottles. What is inside them is as red as blood.\n\n"Healing potions. I would not wave them about, if I were you. People here seem to find them... remarkable." And he is gone into the dark.`,
+      [{ label: 'Take them', fn: () => { give(); this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); } }]);
+    return true;
+  }
+  // The Tomb's revenge on whoever killed one of its own (rpg/nazarick.js REVENGE): the one you killed, raised, comes
+  // first; then worse. They come to kill you.
+  nazarickRevenge() {
+    const g = this.g, S = g.S, R = NZ.revengeParty(S);
+    this.active = { id: 'naz_revenge' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const P = g.player.body.pos, at = { x: P.x + Math.sin(g.player.yaw) * 6, z: P.z + Math.cos(g.player.yaw) * 6 };
+    R.units.forEach(([mid, , model], i) => this.actor(model || MONSTERS[mid].model, at, i, { dist: i ? 6 : 4.5 }));
+    const text = {
+      shalltear: 'The air turns cold and smells of blood, and an oval of perfect darkness opens in front of you. Shalltear Bloodfallen steps out of it in armour the colour of fresh blood, her lance on her shoulder, two pale brides at her heels. There is not a mark on her.\n\n"Did you think I would stay dead, de arinsu?" Her smile shows all her teeth. "Ainz-sama brought me back, and he let me plan this myself. I have thought about very little else."',
+      albedo: 'Two knights of black iron rise out of the ground either side of you. Between them a figure in black plate, horned and winged, steps out of a Gate with a bardiche in her hands.\n\n"You killed one of the Floor Guardians," says Albedo, very softly, "and lived through what came for you after. Ainz-sama is patient. I am not."',
+      cocytus: 'Frost spreads over the ground in front of you, and out of a Gate comes a giant of ice-blue chitin with four arms and a weapon in each, two knights of black iron behind him.\n\n"Warrior," says Cocytus. "You Have Made An Enemy Of The Tomb. I Am Sent To End It. I Will End It With Honour."',
+    }[R.who];
+    const units = () => R.units.map(([mid, lvl, model]) => unitFromMonster(mid, 'enemy', { lvl, model }));
+    const end = () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); };
+    this.say(R.title, `${text}\n\n(The Tomb has come to kill you. You can try to get away.)`, [
+      { label: 'Fight for your life', threat: g.threat(units()), fight: true, fn: () => this.fight({ enemies: units(), title: R.title, canFlee: true, meta: { lethal: true, nazarick: true } }, (res) => {
+        if (res.state === 'victory') {
+          NZ.revengeSurvived(S, S.t);
+          g.nazarickFallen(R.who); // dead again: raised again; and the next comes after that
+          return this.say('Still standing', `${MONSTERS[R.who].name} falls, and comes apart, and is gone. The Tomb will raise ${R.who === 'cocytus' ? 'him' : 'her'} again. It will send someone else.`, [{ label: 'Continue', fn: end }]);
+        }
+        NZ.naz(S).revenge.at = S.t + 24 * HOUR;
+        this.say('Away', 'You get away. They do not follow: they do not need to. They know where to find you.', [{ label: 'Continue', fn: end }]);
+      }) },
+    ]);
+  }
+  // Momon's party on the herb trip (sim/live_events.js hamsuke), when you stay too close to them for too long: a
+  // warning, and the second time, a fight. If they know you (Nfirea or Momon thinks well of you) you can join them.
+  momonWarn(L) {
+    const g = this.g, S = g.S;
+    if (this.active || g.mode !== 'explore') return;
+    this.active = { id: 'momon_warn' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const P = g.player.body.pos;
+    this.actor('momon', P, 0, { dist: 3 });
+    this.actor('nabe', P, 1, { dist: 3.5 });
+    const end = () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); };
+    const known = (S.npcs.momon?.aff || 0) >= 20 || (S.npcs.nfirea?.aff || 0) >= 25;
+    this.say('Momon', 'The black warrior stops, and turns, and looks straight at you through the slit of his helm. The others stop too. The dark-haired woman beside him has her hand on her sword.\n\n"You have been following us since Carne," Momon says. His voice is polite, and very level. "This is an escort, and my client\'s safety is my responsibility. I would ask you to keep your distance."', [
+      { label: '"I\'ll keep my distance."', fn: () => { L.run && (L.run.close = 0); this.say('Momon', 'He watches you step back, and only then turns to the road again.', [{ label: 'Continue', fn: end }]); } },
+      { label: '"Let me come along. Another sword can\'t hurt."', fn: () => {
+        if (known && L.run) { L.run.allowed = true; return this.say('Momon', `${(S.npcs.nfirea?.aff || 0) >= 25 ? 'Nfirea says something quietly to him. ' : ''}Momon is silent for a moment. "...Very well. Stay behind us, and do as I say when it matters." The woman says nothing at all, loudly.`, [{ label: 'Continue', fn: end }]); }
+        L.run && (L.run.close = 0);
+        this.say('Momon', '"No." A pause. "Thank you. But no." He turns back to the road. The woman looks at you a moment longer, as if deciding where to put you on a list.', [{ label: 'Continue', fn: end }]);
+      } },
+    ]);
+  }
+  momonFight(L) {
+    const g = this.g, S = g.S;
+    if (this.active || g.mode !== 'explore') return;
+    this.active = { id: 'momon_fight' };
+    g.mode = 'scene';
+    g.input.clearMove();
+    const P = g.player.body.pos;
+    this.actor('momon', P, 0, { dist: 3 });
+    this.actor('nabe', P, 1, { dist: 4 });
+    const end = () => { this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); };
+    const foes = () => [unitFromMonster('momon', 'enemy'), unitFromMonster('narberal', 'enemy', { lvl: 40, name: 'Nabe', model: 'nabe' })];
+    this.say('Momon', 'Momon has stopped again. This time he does not turn around at once. When he does, both greatswords are in his hands.\n\n"I asked you once," he says. "Nabe."\n\nThe woman draws her sword, and lightning crawls up the blade.', [
+      { label: 'Fight', threat: g.threat(foes()), fight: true, fn: () => this.fight({ enemies: foes(), title: 'Momon and Nabe', canFlee: true, meta: { lethal: false, take: 0 } }, (res) => {
+        if (res.state === 'victory') {
+          if (L.run) L.run.allowed = true;
+          NZ.addHeat(S, 25); g.setFlag('momon.fought', S.t);
+          return this.say('Momon', 'Momon lowers his swords. Nabe is breathing hard, and staring at you with something new in her face. "Enough," Momon says. He looks at you for a long moment through the slit of his helm. "...Interesting." Then he turns his back on you, as if you were no danger at all, and walks on into the forest. They do not look back.', [{ label: 'Continue', fn: end }]);
+        }
+        if (res.state === 'fled') return this.say('Away', 'You get clear. Nobody comes after you: they have a job to do.', [{ label: 'Continue', fn: end }]);
+        this.say('Momon', 'The last thing you see is the flat of a greatsword, coming down. "Stay down," says Momon.', [{ label: 'Continue', fn: end }]);
+      }) },
+      { label: 'Back away, hands where he can see them', fn: () => { L.run && (L.run.close = 0); this.say('Momon', 'You back away. Momon watches you go, and does not put his swords away until you are well behind.', [{ label: 'Continue', fn: end }]); } },
+    ]);
   }
 }

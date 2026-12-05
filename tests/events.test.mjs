@@ -49,30 +49,146 @@ test('left alone, every event goes as the story has it, and nothing is listed as
   for (const ev of TIMELINE) for (const a of ev.after || []) assert.ok(g.S.arcsDone[a] <= g.S.arcsDone[ev.id], `${a} before ${ev.id}`);
 });
 
-test('Clementine killed at the shop: the Swords live, the Dance of Death is a lesser rite, Momon is made gold, and the Bareares stay', () => {
+test('Clementine killed before the shop: Khajit takes Nfirea himself and kills the Swords; without her Crown of Wisdom the Dance is a lesser rite, and Momon brings the boy home', () => {
   const g = makeGame();
   until(g, at(6, 12));
-  g.setFlag('clementine.dead', 1); g.setFlag('swords.saved', 1); // as the shop scene leaves it when you win
+  g.setFlag('clementine.dead', 1);
   until(g, at(10));
-  assert.equal(how(g, 'clementine'), 'slain');
-  assert.equal(how(g, 'dance_of_death'), 'no_captive');
+  assert.equal(how(g, 'clementine'), 'khajit');
+  for (const id of ['peter', 'lukrut', 'ninya', 'dyne']) assert.equal(g.S.npcs[id].alive, false, `${id} dies at the shop all the same`);
+  assert.equal(how(g, 'dance_of_death'), 'no_crown');
   assert.equal(how(g, 'momon_ends'), 'lesser');
-  assert.equal(how(g, 'bareare_move'), 'no_debt');
-  for (const id of ['peter', 'lukrut', 'ninya', 'dyne']) assert.ok(g.S.npcs[id].alive, id);
+  assert.equal(how(g, 'bareare_move'), 'story', 'Momon brought Nfirea out: the Bareares owe him, and go to Carne');
   assert.equal(g.S.teams.darkwarrior.rank, 'gold');
-  assert.equal(g.S.npcs.nfirea.place, 'erantel', 'the apothecary stays in E-Rantel');
   assert.ok(g.S.flags['khajit.dead'] && g.S.flags['zurrernorn.gone'], 'Momon destroys Khajit');
-  assert.ok(said(g, /on the Orb of Death alone/) && !said(g, /uses Nfirea/), 'the record says what happened, and nothing it did not');
-  assert.ok(!said(g, /kill Clementine and rescue Nfirea/));
+  assert.ok(said(g, /Crown of Wisdom/) && !said(g, /uses Nfirea/), 'the record says what happened, and nothing it did not');
+  assert.ok(!said(g, /kill Clementine/));
   // what people say follows it
   const n = g.S.npcs[Object.keys(g.S.npcs).find((k) => g.S.npcs[k].role === 'guard')];
   const c = talkCtx(g.S, n);
-  assert.ok(c.arc('dance_of_death') && !c.story('dance_of_death') && c.out('dance_of_death') === 'no_captive');
-  const D = divergences(g.S).map((d) => d.id);
-  assert.deepEqual(D, ['clementine', 'dance_of_death', 'momon_ends', 'bareare_move']);
+  assert.ok(c.arc('dance_of_death') && !c.story('dance_of_death') && c.out('dance_of_death') === 'no_crown');
+  assert.deepEqual(divergences(g.S).map((d) => d.id), ['clementine', 'dance_of_death', 'momon_ends']);
   // Momon still becomes adamantite: the vampire is slain as in the story
   until(g, at(16));
   assert.equal(g.S.teams.darkwarrior.rank, 'adamantite');
+});
+
+test('the Swords of Darkness hired away for three times Nfirea\'s fee: they live, whoever comes for him', () => {
+  for (const kill of [false, true]) {
+    const g = makeGame();
+    until(g, at(2));
+    assert.equal(g.swordsHire().price, 4500);
+    g.S.coin = 4000;
+    assert.match(g.hireSwords(), /Come back when you have it/);
+    g.S.coin = 5000;
+    assert.equal(g.hireSwords(), null);
+    assert.equal(g.S.coin, 500);
+    assert.equal(g.swordsHire(), null, 'once');
+    assert.ok(g.S.npcs.peter.away);
+    if (kill) { until(g, at(6, 12)); g.setFlag('clementine.dead', 1); }
+    until(g, at(8));
+    assert.equal(how(g, 'clementine'), kill ? 'khajit' : 'story');
+    assert.equal(g.S.flags['nfirea.taken'], 0, 'Momon brings him home all the same');
+    for (const id of ['peter', 'lukrut', 'ninya', 'dyne']) assert.ok(g.S.npcs[id].alive, id);
+    assert.equal(g.S.npcs.peter.away, false, 'back in town from the job');
+  }
+});
+
+test('Clementine spared: she drops her part and hunts you; three times driven off, and she asks into your guild with her own gear', () => {
+  const g = makeGame();
+  g.S.guild = { name: 'Test Guild', base: 'er_forsale_a', founded: 0, members: [], npcBudgetUsed: 0 };
+  g.guildHome = () => ({ place: 'erantel', home: 'er_forsale_a' });
+  g.assignGuildRooms = () => {};
+  g.setFlag('clementine.spared', 1);
+  const { clemInStory } = await_resolve;
+  assert.equal(clemInStory(g), false);
+  const c = g.joinStory('clementine', true);
+  assert.equal(c.equip.main, 'stiletto_clem');
+  assert.equal(c.equip.body, 'clementine_mail');
+  assert.ok(['stinger', 'flow_accel', 'greater_evasion', 'stride_of_wind'].every((a) => c.learned.includes(a)));
+  assert.equal(c.classes.assassin, 10);
+  assert.equal(c.preset, 'clementine');
+  assert.ok(g.S.guild.members.includes('clementine') && g.S.npcs.clementine.guildNPC);
+  assert.ok(g.S.party.includes('clementine'), 'she comes with you');
+  assert.ok(g.S.inv.some((x) => x.id === 'morningstar_clem'), 'her morning star is in the pack');
+  until(g, at(8));
+  assert.equal(how(g, 'clementine'), 'khajit');
+  assert.equal(how(g, 'dance_of_death'), 'no_crown');
+});
+
+test('Brain Unglaus: only beaten before the Katze Plains; joins your guild as himself', () => {
+  const g = makeGame();
+  assert.equal(g.storyYields('brain'), true);
+  assert.equal(g.storyYields('hamsuke'), true);
+  assert.equal(g.storyYields('clementine'), true);
+  assert.equal(g.storyYields('khajit'), false);
+  assert.equal(g.joinStory('brain'), null, 'nobody joins a guild you do not have');
+  g.S.guild = { name: 'Test Guild', base: 'er_forsale_a', founded: 0, members: [], npcBudgetUsed: 0 };
+  g.guildHome = () => ({ place: 'erantel', home: 'er_forsale_a' });
+  g.assignGuildRooms = () => {};
+  const c = g.joinStory('brain', false);
+  assert.equal(c.equip.main, 'katana_brain');
+  assert.ok(c.learned.includes('nail_clipper') && c.learned.includes('instantaneous_flash'));
+  assert.equal(Object.values(c.classes).reduce((a, b) => a + b, 0), 30);
+  assert.ok(!g.S.party.includes('brain'), 'sent to the guild house');
+  // in the guild, not in the party: his events go on as the story has them
+  until(g, at(12, 4));
+  assert.equal(how(g, 'hideout_massacre'), 'story');
+  assert.equal(g.S.flags['brain.away'], 'cave');
+  until(g, at(14));
+  assert.equal(g.S.flags['brain.away'], 0);
+  until(g, at(161));
+  assert.equal(g.storyYields('brain'), false, 'after Katze he can die');
+  assert.equal(g.S.flags['brain.away'], 0, 'home from Katze');
+});
+
+test('the Wise King beaten first: it can join your guild; the forest edge has no master', () => {
+  const g = makeGame();
+  g.S.guild = { name: 'Test Guild', base: 'er_forsale_a', founded: 0, members: [], npcBudgetUsed: 0 };
+  g.guildHome = () => ({ place: 'erantel', home: 'er_forsale_a' });
+  g.assignGuildRooms = () => {};
+  g.joinStory('hamsuke', false);
+  assert.equal(g.S.companions.hamsuke.monster, 'hamsuke');
+  assert.ok(g.S.flags['hamsuke.player']);
+  until(g, at(6));
+  assert.equal(how(g, 'hamsuke'), 'joined');
+  assert.equal(g.storyYields('hamsuke'), true, 'never tamed by Momon');
+});
+
+test('Ainz rewards whoever stood with Carne: in person, or the chief keeps it', () => {
+  const g = makeGame();
+  until(g, at(1, 12));
+  g.setFlag('carne.emmots', 1);
+  until(g, at(2));
+  assert.equal(g.S.flags['carne.reward'], 1, 'you were not there: the chief has it');
+  const before = g.S.inv.find((x) => x.id === 'potion_red')?.n || 0;
+  assert.match(g.ainzReward(false), /two small bottles/);
+  assert.equal(g.S.inv.find((x) => x.id === 'potion_red').n, before + 2);
+  assert.equal(g.S.flags['carne.reward'], 2);
+  assert.doesNotMatch(g.ainzReward(false), /two small bottles/, 'once');
+  const h = makeGame();
+  until(h, at(2));
+  assert.equal(h.S.flags['carne.reward'], undefined, 'nobody stood with Carne: nothing');
+});
+
+test('Shalltear killed: the Tomb raises her in a day or two, then hunts you', async () => {
+  const NZ = await import('../js/rpg/nazarick.js');
+  const g = makeGame();
+  until(g, at(5));
+  g.nazarickFallen('shalltear');
+  assert.ok(g.S.flags['shalltear.killed']);
+  assert.ok(NZ.isFallen(g.S, 'shalltear', g.S.t));
+  assert.equal(NZ.naz(g.S).stance, 'enemy');
+  assert.equal(NZ.revengeDue(g.S, g.S.t), false, 'not before she is back and it is planned');
+  const f = NZ.naz(g.S).fallen.shalltear;
+  assert.ok(f.back - f.t >= 24 * HOUR && f.back - f.t <= 48 * HOUR);
+  assert.ok(!NZ.isFallen(g.S, 'shalltear', f.back));
+  assert.deepEqual(NZ.raised(g.S, f.back), ['shalltear']);
+  assert.deepEqual(NZ.raised(g.S, f.back), [], 'told once');
+  assert.ok(NZ.revengeDue(g.S, f.back + 12 * HOUR));
+  assert.equal(NZ.revengeParty(g.S).who, 'shalltear', 'she comes herself');
+  NZ.revengeSurvived(g.S, f.back + 12 * HOUR);
+  assert.equal(NZ.revengeParty(g.S).who, 'albedo', 'then worse');
 });
 
 test('Khajit destroyed in his crypt first: no Dance of Death, and Momon brings Nfirea back from Clementine', () => {
@@ -148,13 +264,13 @@ test('Brain Unglaus killed in his cave: nobody flees from Shalltear to tell of h
   assert.ok(!b.S.flags['hideout.massacre']);
 });
 
-test('Shalltear driven off at the cave: no World Item, no vampire hunt, Igvarge lives, and Momon makes adamantite after the capital instead', () => {
+test('Shalltear killed at the cave: no World Item, no vampire hunt, Igvarge lives, and Momon makes adamantite after the capital instead', () => {
   const g = makeGame();
   until(g, at(11, 22));
-  g.setFlag('shalltear.repelled', 1);
+  g.setFlag('shalltear.killed', 1);
   until(g, at(20));
   assert.equal(how(g, 'hideout_massacre'), 'story');
-  assert.equal(how(g, 'world_item'), 'repelled');
+  assert.equal(how(g, 'world_item'), 'killed');
   for (const id of ['vampire_hunt', 'igvarge', 'god_battle', 'adamantite']) assert.equal(how(g, id), 'no_vampire', id);
   assert.ok(g.S.npcs.igvarge.alive);
   assert.equal(g.S.teams.darkwarrior.rank, 'mithril');
@@ -246,4 +362,32 @@ test('a lead and a place to act before the Dance of Death: lights in the cemeter
   assert.ok(g.S.flags['zurrernorn.gone'] && g.S.rumors.some((r) => r.id === 'zurrernorn_broken'));
   const h = makeGame(); h.setFlag('khajit.dead', 1); until(h, at(3));
   assert.ok(!h.S.rumors.some((r) => r.id === 'cemetery_lights'), 'no lights once he is dead');
+});
+
+test('an event is put to you before it happens: carry on and it goes by without you; let the time pass and you are told how it went', async () => {
+  const { Live } = await import('../js/game/live.js');
+  const { dueSoon } = await_resolve;
+  const { PLACES } = await import('../js/world/geo.js');
+  for (const pick of [1, 2]) {
+    const g = makeGame();
+    let asked = null, scenes = 0;
+    g.ui.choice = (text, opts) => { asked ??= { text, opts }; };
+    g.scenes = { active: null, clearActors() {}, start() { scenes++; return false; } };
+    g.live = new Live(g);
+    g.mode = 'explore';
+    g.player.body.pos.x = PLACES.hollin.x + 20; g.player.body.pos.z = PLACES.hollin.z;
+    until(g, at(0, 13.5));
+    assert.equal(dueSoon(g, g.S.t), null, 'not yet');
+    until(g, at(0, 14));
+    assert.equal(dueSoon(g, g.S.t)?.ev.id, 'hollin_raid');
+    g.live.check();
+    assert.match(asked.text, /Riders in Imperial armour/);
+    assert.deepEqual(asked.opts.map((o) => o.label.split(' (')[0].split(':')[0]), ['Stay and take part', 'Carry on as usual', 'Let the time pass until it is over']);
+    assert.equal(dueSoon(g, g.S.t), null, 'asked once');
+    asked.opts[pick].fn();
+    if (pick === 1) until(g, at(0, 16));
+    assert.equal(how(g, 'hollin_raid'), 'story');
+    assert.equal(scenes, 0, 'turned down: it was not played around you');
+    assert.equal(g.live.run, null);
+  }
 });

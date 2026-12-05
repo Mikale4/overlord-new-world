@@ -145,7 +145,7 @@ const scrollsOf = (lo, hi) => Object.entries(CANON_SPELLS).filter(([, a]) => a.t
 const manuals = (...ids) => ids.filter((id) => CANON_MARTIAL[id]).map((id) => 'manual_' + id);
 export const SPELL_STOCK = {
   magic: [['copper', [...tomesOf(0, 1), ...scrollsOf(1, 1)]], ['iron', [...tomesOf(2, 2), ...scrollsOf(2, 2)]], ['silver', [...tomesOf(3, 3), ...scrollsOf(3, 3)]], ['gold', tomesOf(4, 4)], ['platinum', tomesOf(5, 5)]],
-  armor: [['copper', manuals('slash', 'possibility_sense')], ['iron', manuals('reinforce_hide', 'iron_skin', 'greater_evasion')], ['silver', manuals('heavy_fortress', 'mental_enhancement', 'instant_counter')], ['gold', manuals('greater_ability_boost', 'divine_skill_single_flash')]],
+  armor: [['copper', manuals('slash', 'possibility_sense')], ['iron', manuals('reinforce_hide', 'iron_skin', 'greater_evasion')], ['silver', manuals('heavy_fortress', 'mental_enhancement', 'instant_counter')], ['gold', manuals('greater_ability_boost', 'divine_skill_single_flash', 'stride_of_wind')]],
 };
 // The Tomb's library: [Nazarick rank needed, lowest tier, highest tier] (rank 4 opens the 10th tier and super-tier).
 export const NAZ_BOOKS = [[1, 4, 5], [2, 6, 7], [3, 8, 9], [4, 10, 11]];

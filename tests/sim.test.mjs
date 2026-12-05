@@ -181,13 +181,21 @@ test('heteromorph acceptance changes once E-Rantel becomes the Sorcerer Kingdom'
   assert.ok(g.exposed() < 0.5, 'a mask hides what you are');
 });
 
-test('resting restores, and time advances honestly', () => {
+test('resting restores, and time advances honestly; something of the story about to happen wakes you to ask', () => {
   const g = makeGame();
+  g.S.t = 20 * DAY; // a quiet stretch: nothing of the story for days
   g.S.player.hp = 5;
   const t = g.S.t;
   g.rest(8, true, 'bed');
   assert.equal(Math.round((g.S.t - t) / HOUR), 8);
   assert.equal(g.S.player.hp, CH.derived(g.S.player).maxHp);
+  // the first army at the lake (day 33, 07:00): you are woken an hour or so before it to be asked
+  const h = makeGame(), toasts = [];
+  h.ui.toast = (m) => toasts.push(m);
+  h.S.t = 32 * DAY + 20 * HOUR;
+  h.rest(12, true, 'bed');
+  assert.ok(h.S.t < 33 * DAY + 7 * HOUR, 'woken before it');
+  assert.ok(toasts.some((m) => /You are woken: something is about to happen/.test(m)));
 });
 
 test('companions wait where told and leave battles until called back', () => {

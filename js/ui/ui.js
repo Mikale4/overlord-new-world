@@ -119,6 +119,7 @@ export class UI {
     this.root = document.getElementById('ui');
     this.hud = el('div', 'hud hidden'); this.root.appendChild(this.hud);
     this.toasts = el('div', 'toasts'); this.root.appendChild(this.toasts);
+    this.subs = el('div', 'subtitles'); this.root.appendChild(this.subs);
     this.promptEl = el('div', 'prompt hidden'); this.root.appendChild(this.promptEl);
     this.mini = new MiniMap(this);
     this.modal = null;
@@ -142,6 +143,15 @@ export class UI {
     while (host.children.length > 4) host.firstChild.remove();
     this.g.sfx('toast');
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
+  }
+  // A line said in an event you are watching as it happens (game/live.js): low on the screen, who and what, for a
+  // few seconds (longer lines stay longer). Three at most.
+  subtitle(who, line) {
+    const t = el('div', 'subtitle', `<b>${esc(who)}</b> ${esc(line)}`);
+    this.subs.appendChild(t);
+    while (this.subs.children.length > 3) this.subs.firstChild.remove();
+    const ms = Math.min(9000, 2600 + line.length * 55);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 500); }, ms);
   }
   // Notices sit inside an open window (under its tabs) instead of on top of it, and clear the battle's turn bar.
   toastHost() {

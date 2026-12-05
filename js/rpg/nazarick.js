@@ -358,4 +358,40 @@ export function questioned(S, now, talked) {
   N.heat = Math.max(N.heat, 45); N.huntDue = false; // let go to see where you run: its hunters come later, if at all
   return 'silent';
 }
+// ------------------------------------------------------------------ the fallen, and the Tomb's revenge
+// Whoever of the Tomb's people dies, its master raises again a day or two later (this game's rule: in the story Ainz
+// raises Shalltear with gold from the Treasury, volume 3). Whoever killed them is the Tomb's enemy from then on,
+// and once the fallen is back and the Tomb has planned it, the fallen comes for them; each time after that it sends
+// someone worse. Beating Shalltear counts as killing her.
+export const REVENGE = [
+  { who: 'shalltear', title: 'Shalltear Bloodfallen', units: [['shalltear', 100, 'shalltear_armor'], ['vampire_bride', 40], ['vampire_bride', 40]] },
+  { who: 'albedo', title: 'Albedo', units: [['albedo', 100, 'albedo_armor'], ['death_knight', 35], ['death_knight', 35]] },
+  { who: 'cocytus', title: 'Cocytus', units: [['cocytus', 100], ['death_knight', 35], ['death_knight', 35]] },
+];
+export const PLAN_HOURS = 12; // how long the Tomb plans after the fallen is back, before it comes for you
+// who fell (an id of data/nazarick_folk.js), when, by whom: returns when they will be raised
+export function fallen(S, id, now, rng = Math.random) {
+  const N = naz(S), back = now + (24 + Math.floor(rng() * 25)) * HOUR;
+  (N.fallen ||= {})[id] = { t: now, back };
+  if (N.stance !== 'enemy') N.stance = 'enemy';
+  N.heat = 100;
+  const R = N.revenge;
+  N.revenge = { n: R?.n || 0, at: Math.max(R?.at || 0, back + PLAN_HOURS * HOUR), first: R?.first || id };
+  return back;
+}
+export const isFallen = (S, id, now) => { const f = naz(S).fallen?.[id]; return !!f && now < f.back; };
+// those raised since last asked (each told once)
+export function raised(S, now) {
+  const out = [];
+  for (const [id, f] of Object.entries(naz(S).fallen || {})) if (now >= f.back && !f.told) { f.told = true; out.push(id); }
+  return out;
+}
+export const revengeDue = (S, now) => { const R = naz(S).revenge; return !!R && now >= R.at; };
+// who comes this time: the one you killed first, then worse
+export function revengeParty(S) {
+  const R = naz(S).revenge, first = REVENGE.findIndex((x) => x.who === R.first);
+  return REVENGE[Math.min(REVENGE.length - 1, Math.max(0, first) + R.n)];
+}
+// you lived through it: the next comes in a few days
+export function revengeSurvived(S, now) { const R = naz(S).revenge; R.n++; R.at = now + 3 * DAY; }
 export { HOUR };

@@ -53,6 +53,7 @@ export function lookForChar(c) {
 }
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
 export function modelForChar(c) {
+  if (c.preset) return presetModel(c.preset, { seed: c.id, look: { sex: c.sex } }); // someone of the story, in their own likeness
   if (c.form || c.monster) return presetModel(c.form || MONSTERS[c.monster]?.model || 'bandit', { seed: c.id, look: c.form === 'golem' || c.form === 'homunculus' || c.form === 'imp' || c.form === 'wisp' ? {} : { sex: c.sex } });
   return humanoid(lookForChar(c));
 }
@@ -300,7 +301,7 @@ export class Entities {
       let e = this.comp.get(id);
       if (c.caravan) { if (e) this.remove(e); return; } // away with one of your wagons
       if (c.waitAt && (c.waitAt.city || null) !== city) { if (e) this.remove(e); return; } // waiting on another map
-      const look = JSON.stringify(lookForChar(c)) + (c.form || c.monster || '');
+      const look = JSON.stringify(lookForChar(c)) + (c.preset || c.form || c.monster || "");
       if (e && e.lookKey !== look) { this.remove(e); e = null; }
       if (!e) {
         const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6;
@@ -434,10 +435,14 @@ export class Entities {
     if (settlementAt(P.x, P.z, 30)) return;
     const near = this.packs.filter((p) => !p.loc && Math.hypot(p.home.x - P.x, p.home.z - P.z) < 100).length;
     const key0 = this.regionKey(P.x, P.z);
-    // the Wise King of the Forest kept its territory, the forest's southern edge by Carne; with it dead or gone with
-    // Momon, the forest's things come further out (one more pack about)
-    const W = PLACES.wiseking, masterless = (S.flags['hamsuke.dead'] || S.flags['hamsuke.gone']) && Math.hypot(P.x - W.x, P.z - W.z) < 140;
-    const max = (key0 === 'katze' ? 4 : key0.startsWith('forest') ? 3 : 2) + (masterless ? 1 : 0);
+    // the Wise King of the Forest kept its territory, the forest's southern edge by Carne; with it gone with Momon,
+    // the forest's things come further out (one more pack about). Beaten by you before Momon came for it (dead, sworn
+    // to you, or fled: this game's rule), there is nobody to keep them down at all: two more packs, each bigger and
+    // a few levels stronger.
+    const W = PLACES.wiseking, nearW = Math.hypot(P.x - W.x, P.z - W.z) < 140;
+    const beaten = nearW && (S.flags['hamsuke.dead'] || S.flags['hamsuke.player'] || S.flags['hamsuke.fled']);
+    const masterless = nearW && S.flags['hamsuke.gone'];
+    const max = (key0 === 'katze' ? 4 : key0.startsWith('forest') ? 3 : 2) + (beaten ? 2 : masterless ? 1 : 0);
     if (near >= max) return;
     const rng = new RNG((Math.random() * 1e9) | 0);
     for (let tries = 0; tries < 6; tries++) {
@@ -450,7 +455,8 @@ export class Entities {
       const y = this.g.world.surfaceY(x, z);
       if (y == null || this.g.world.isWater(x, y - 1, z) || y > 70) continue;
       const key = this.regionKey(x, z);
-      const members = this.rollGroup(key, rng);
+      let members = this.rollGroup(key, rng);
+      if (beaten) { members = members.map(([m, l]) => [m, l + 3]); if (members.length < 4) members.push([...members[members.length - 1]]); }
       this.addPack({ members, home: { x, y, z }, r: 14, wander: true, region: key });
       return;
     }
@@ -474,7 +480,8 @@ export class Entities {
     const S = this.g.S, P = this.g.player.body.pos, plan = this.g.world.plan;
     for (const [lid, L] of Object.entries(LOCATIONS)) {
       if (L.flagGone && S.flags[L.flagGone]) { this.dropLoc(lid); continue; }
-      if (lid === 'wiseking' && (S.flags['hamsuke.gone'] || S.flags['hamsuke.dead'] || S.flags['hamsuke.player'])) { this.dropLoc(lid); continue; }
+      if (lid === 'wiseking' && (S.flags['hamsuke.gone'] || S.flags['hamsuke.dead'] || S.flags['hamsuke.player'] || S.flags['hamsuke.fled'])) { this.dropLoc(lid); continue; }
+      if (this.g.live?.run?.hideLoc === lid) { this.dropLoc(lid); continue; } // the event playing there has its own (game/live.js)
       const cl = S.cleared[lid];
       if (cl && (!L.respawn || S.t < cl + L.respawn * 86400)) { this.dropLoc(lid); continue; }
       const [mk, ak] = L.anchor.split('.');
@@ -487,6 +494,8 @@ export class Entities {
       const killed = S.locKilled[lid] || [];
       L.groups.forEach((g, gi) => {
         if (killed.includes(gi)) return;
+        // someone of the story who died somewhere else, or joined your guild, is not at home any more
+        if (g.some(([mid]) => MONSTERS[mid].unique && (S.flags[mid + '.dead'] || S.flags[mid + '.joined']))) return;
         const members = [];
         for (const [mid, n] of g) for (let i = 0; i < n; i++) members.push([mid, MONSTERS[mid].lvl]);
         // spread groups between entry and anchor
@@ -501,6 +510,26 @@ export class Entities {
     }
   }
   dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
+  // Clementine, out in the world before the night she goes to the Bareare shop (days 0 to 5): each day at one of the
+  // dead places, the edge of the Katze Plains, the Sunken Crypt, or E-Rantel's cemetery (where she is each day is this
+  // game's). She minds her own business: she fights only if you start it.
+  syncStory() {
+    const S = this.g.S, P = this.g.player.body.pos, f = S.flags, day = dayOf(S.t);
+    const out = day <= 5 && !f['clementine.dead'] && !f['clementine.spared'] && !f['clementine.joined'] && !f['clementine.gone'];
+    const want = out ? this.clemSpot(day) : null;
+    const have = this.packs.find((p) => p.story === 'clementine');
+    if (have && (!want || Math.hypot(have.home.x - want.x, have.home.z - want.z) > 6)) this.removePack(have);
+    if (!want || this.packs.some((p) => p.story === 'clementine')) return;
+    if (Math.hypot(want.x - P.x, want.z - P.z) > 100 || !this.g.world.hasChunk(want.x >> 5, want.z >> 5)) return;
+    const y = this.g.world.surfaceY(want.x, want.z);
+    if (y == null) return;
+    this.addPack({ members: [['clementine', MONSTERS.clementine.lvl]], home: { x: want.x, y, z: want.z }, r: 8, wander: true, story: 'clementine', hostile: false });
+  }
+  clemSpot(day) {
+    const c = this.g.world.plan.meta.cemetery?.center;
+    const spots = [{ x: 806, z: 884 }, { x: 897, z: 892 }, c ? { x: c.x, z: c.z } : { x: 660, z: 684 }];
+    return spots[(day * 7 + 3) % 3];
+  }
   // Who hears a fight with this group, if it started where you stand now: join (kin, nearest first, with how
   // far each is) and flee (everyone else in earshot who isn't already coming for you). A group with a boss in
   // it does neither.
@@ -705,6 +734,7 @@ export class Entities {
       this.syncNPCs(); this.syncCompanions(); this.syncHorses(); this.syncCoaches();
       if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
         this.syncLocations();
+        this.syncStory();
         this.spawnT -= 0.6;
         if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }
       }

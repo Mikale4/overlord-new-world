@@ -254,6 +254,7 @@ function npcMenu(g, n, ent, calmed) {
   // Titles, trade licences, shop premises, the army
   careerOptions(g, n, ent, opts);
   nazOptions(g, n, ent, opts);
+  storyOptions(g, n, ent, opts);
   // Recruitment
   if ((n.recruit || n.guildNPC) && !n.inParty) opts.push(recruitOpt(g, n, ent));
   // Gift
@@ -481,7 +482,10 @@ function supremeTalk(g, n, ent, page = 0) {
 }
 // The Floor Guardians' orders for the day (data/named_days.js), as Lupusregina hears them at the morning report.
 function guardiansToday(g, n, ent) {
-  const t = g.S.t, A = g.S.arcsDone, line = (id) => { const w = namedAt(id, t, A), here = ninthNow(id, t, A); return `${GUARDIAN_DAYS[id].name}: ${orderWords(id, t, A)}\n   ${here || `Now: ${w[0]}, ${w[1]}.`}`; };
+  const t = g.S.t, A = g.S.arcsDone, line = (id) => {
+    if (NZ.isFallen(g.S, id, t)) return `${GUARDIAN_DAYS[id].name}: dead, until Lord Ainz raises them again.`;
+    const w = namedAt(id, t, A), here = ninthNow(id, t, A); return `${GUARDIAN_DAYS[id].name}: ${orderWords(id, t, A)}\n   ${here || `Now: ${w[0]}, ${w[1]}.`}`;
+  };
   return { who: n.name, text: `"Everybody's busy! Nobody in the Tomb sits about. Well, Gargantua stands about, but that's its job." She counts them off on her fingers.\n\n${GUARDIANS.map(line).join('\n')}\n\n"And out in the world on Lord Ainz's business:"\n${ABROAD.map(line).join('\n')}\n\n(The orders marked "as in the story" are the story's, on this game's dates. The others, and all the hours, are this game's own, in keeping with each one's duties.)`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
 }
 // Where one of the Ninth Floor's household is at this moment (data/ninth_folk.js), for their page; null for others.
@@ -594,6 +598,20 @@ function armyMenu(g, n, ent, army) {
   return { who, sub: `${rank.name} · ${s.merit} merit`, text: `${s.orders?.camp ? `Orders: report to the war camp on the Katze Plains by ${fmtDate(s.orders.by)}.${s.orders.reported ? ' (You have reported.)' : ''}\n\n` : ''}Pay owed: ${fmtCoins(Math.round(s.owed))}. Last report: ${fmtDate(s.lastReport)}.${pq.next ? `\nNext rank: ${pq.next.name}.${probs(pq)}` : ''}`, opts };
 }
 
+// What the story's people can do for you besides: Peter Mork hires out the Swords of Darkness (before Nfirea hires
+// them for his herb trip, for three times his fee: game.js hireSwords); the chief of Carne keeps what Ainz Ooal Gown
+// left for you (game.js ainzReward).
+function storyOptions(g, n, ent, opts) {
+  const S = g.S;
+  if (n.id === 'peter' && g.swordsHire()) {
+    const h = g.swordsHire();
+    opts.push({ label: `Hire the Swords of Darkness away from Nfirea's job (${fmtCoins(h.price)}, three times what he offers them)`, fn: () => {
+      const err = g.hireSwords();
+      return { who: n.name, text: err || `"Three times what the Bareare boy offered? For a job of our own choosing, out of town until the seventh day?" Peter looks at the others. Lukrut is already grinning. "...We'd be fools to say no. Done. We'll tell him to find someone else."`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+    } });
+  }
+  if (n.id === 'carne_chief' && S.flags['carne.reward'] === 1) opts.push({ label: '"I was told you have something for me?"', fn: () => { const t = g.ainzReward(false); return { who: n.name, text: t, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }; } });
+}
 function recruitOpt(g, n, ent) {
   const S = g.S, R = n.recruit || { cls: 'fighter', lvl: 1, aff: -100, wage: 0 };
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };

@@ -11,7 +11,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #boot { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--font); color: var(--gold); background: var(--bg); }
 #ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #ui > * { pointer-events: auto; }
-#ui > .hud, #ui > .toasts, #ui > .prompt, #ui > .regionbanner { pointer-events: none; }
+#ui > .hud, #ui > .toasts, #ui > .prompt, #ui > .regionbanner, #ui > .subtitles { pointer-events: none; }
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
 #battle-ui { position: fixed; inset: 0; pointer-events: none; z-index: 8; display: none; }
 #battle-ui > * { pointer-events: auto; }
@@ -681,3 +681,10 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .arena .pill { display: inline-block; background: rgba(0,0,0,0.3); border: 1px solid #3a3026; border-radius: 10px; padding: 2px 8px; font-size: 0.85em; }
 .arena .qcard ul.reqs { margin: 4px 0; }
 .arena .qcard .btn { margin-top: 4px; }
+
+/* lines said in an event that plays out around you (game/live.js) */
+.subtitles { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(720px, 86vw); display: flex; flex-direction: column; gap: 5px; align-items: center; z-index: 29; }
+.subtitle { background: rgba(10,8,12,0.78); border-radius: 6px; padding: 6px 12px; color: #f0e8dc; font-size: 14px; line-height: 1.4; text-align: center; text-shadow: 0 1px 2px #000; animation: toastin .25s ease-out; transition: opacity 0.5s; }
+.subtitle b { color: var(--gold); font-weight: 600; margin-right: 4px; }
+.subtitle.out { opacity: 0; }
+@media (max-width: 700px) { .subtitles { bottom: 150px; width: 94vw; } .subtitle { font-size: 12.5px; padding: 5px 9px; } }

@@ -115,7 +115,8 @@ export class TombVisit {
     for (const [i, s] of SPOTS.liches.entries()) this.put('elder_lich', s, { talk: 'Look at the Elder Lich', id: 'lich' + i, name: 'Elder Lich', watch: true });
     this.put('ainz', SPOTS.ainz, { talk: 'Speak to Ainz Ooal Gown', id: 'ainz', name: 'Ainz Ooal Gown', state: 'sit', dy: 1.47, reach: 5 });
     this.put('albedo', SPOTS.albedo, { talk: 'Speak to Albedo', id: 'albedo', name: 'Albedo', reach: 3.6 });
-    for (const s of SPOTS.guardians) this.put(s.who, s, { talk: `Speak to ${LINES[s.who][0]}`, id: s.who, name: LINES[s.who][0] });
+    // a Guardian you killed is not at the throne until the master has raised them (rpg/nazarick.js fallen)
+    for (const s of SPOTS.guardians) if (!NZ.isFallen(this.S, s.who, this.S.t)) this.put(s.who, s, { talk: `Speak to ${LINES[s.who][0]}`, id: s.who, name: LINES[s.who][0] });
     NZ.meetFolk(this.S, ['albedo', ...SPOTS.guardians.map((s) => s.who)]); // you have stood before them all (data/nazarick_folk.js)
   }
   openGate(at, label, yaw = 0) {

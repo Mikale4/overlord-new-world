@@ -1,8 +1,9 @@
 // The canon timeline. Events fire on the game clock whether or not the player is there.
 // When the player is nearby, the game may play the event physically (G.scene); otherwise it resolves
 // off-screen. What the player has done before decides whether it happens as the story has it, or otherwise.
-import { DAY, HOUR } from './time.js';
+import { DAY, HOUR, MIN } from './time.js';
 import { PLACES } from '../world/geo.js';
+import { LIVE, TEASE } from './live_events.js';
 
 const at = (d, h = 0) => d * DAY + h * HOUR;
 const P = (id, r) => ({ x: PLACES[id].x, z: PLACES[id].z, r });
@@ -10,6 +11,13 @@ const alive = (G, id) => !!G.S.npcs[id]?.alive;
 const withYou = (G, id) => !!G.S.npcs[id]?.inParty;
 const names = (G, ids) => { const n = ids.map((id) => G.S.npcs[id]?.name || id); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] || ''; };
 const SWORDS = ['peter', 'lukrut', 'ninya', 'dyne'];
+// Clementine is where the story has her (out roaming the dead places, then at the Bareare shop) until you beat her:
+// dead, spared (she has dropped her part in it and is hunting you), with your guild, or gone for good.
+export const clemInStory = (G) => !G.flag('clementine.dead') && !G.flag('clementine.spared') && !G.flag('clementine.joined') && !G.flag('clementine.gone');
+const clemFate = (G) => (G.flag('clementine.dead') ? 'dead' : G.flag('clementine.joined') ? 'in your guild' : G.flag('clementine.gone') ? 'gone' : 'hunting you');
+// The Wise King of the Forest, beaten by you before Momon came: dead, sworn to you, or fled deeper into the forest.
+export const hamsukeBeaten = (G) => (G.flag('hamsuke.dead') ? 'slain' : G.flag('hamsuke.player') ? 'joined' : G.flag('hamsuke.fled') ? 'fled' : null);
+const brainGuild = (G) => !!G.S.npcs.brain?.guildNPC && alive(G, 'brain');
 
 // Event fields:
 //   id, t (when it is due), where {x,z,r} (how near you must be to witness it), scene (the scene a witness sees)
@@ -62,6 +70,14 @@ export const TIMELINE = [
     G.nation('kingdom', { stability: -2 });
     G.relation('kingdom|theocracy', -10);
   } },
+  // Ainz hears from the village chief who fought beside them in the raid, and leaves something for them (this game's:
+  // the story has him give Enri two horns, and nobody else anything). The chief keeps it if you are not there.
+  { id: 'ainz_reward', t: at(1, 22), run(G) {
+    if (!G.flag('carne.emmots') && !G.flag('gazef.friend')) return; // nobody stood with Carne: nothing to reward
+    G.setFlag('carne.reward', 1);
+    G.chronicle('Before he leaves Carne, Ainz Ooal Gown hears from the village chief about the stranger who fought beside the villagers, and leaves a gift for them.', 'carne', { spoiler: true });
+    if (G.playerNear(PLACES.carne.x, PLACES.carne.z, 60)) G.ainzReward?.(true);
+  } },
   { id: 'gazef_leaves', t: at(2, 8), run(G) {
     G.npcSet('gazef', { away: true });
     for (let i = 0; i < 4; i++) G.npcSet('gazef_soldier_' + i, { away: true });
@@ -86,16 +102,20 @@ export const TIMELINE = [
     G.rumor('cemetery_lights', 'there are lights in E-Rantel\'s cemetery at night, down by the old mausoleum. The guards say grave-robbers.', 'erantel');
   } },
   { id: 'herb_trip', t: at(4, 8), run(G) {
-    for (const id of ['momon', 'nabe', 'nfirea', 'peter', 'lukrut', 'ninya', 'dyne']) G.npcSet(id, { away: true });
-    G.team('swords', { status: 'quest' });
-    G.chronicle('Nfirea Bareare hires Momon by name to escort him to Carne for herbs. The Swords of Darkness come along.', 'erantel');
+    const hired = !!G.flag('swords.hired');
+    for (const id of ['momon', 'nabe', 'nfirea', ...(hired ? [] : SWORDS)]) G.npcSet(id, { away: true });
+    if (!hired) G.team('swords', { status: 'quest' });
+    G.chronicle(`Nfirea Bareare hires Momon by name to escort him to Carne for herbs.${hired ? ' The Swords of Darkness, already paid for a job of yours, do not go with them.' : ' The Swords of Darkness come along.'}`, 'erantel');
   } },
-  { id: 'hamsuke', label: 'Momon and the Wise King of the Forest', t: at(5, 14), where: P('wiseking', 70), scene: 'hamsuke_tamed', hinge: 'the Wise King of the Forest alive in its hollow',
-    needs: (G) => (G.flag('hamsuke.dead') ? 'slain' : null),
-    alt(G, present) {
-      G.chronicle('Momon\'s party searches for the Wise King of the Forest, but finds only signs that someone else got there first.', 'wiseking', { seen: present });
-      G.rumor('hamsuke_gone', 'the Wise King of the Forest is gone. Someone defeated it before Momon could.', 'carne');
-      return 'The Wise King of the Forest was dead before Momon came for it: Momon rides no Hamsuke.';
+  { id: 'hamsuke', label: 'Momon and the Wise King of the Forest', t: at(5, 14), where: P('wiseking', 70), scene: 'hamsuke_tamed',
+    altScene: { slain: 'hamsuke_gone', joined: 'hamsuke_gone', fled: 'hamsuke_gone' }, hinge: 'the Wise King of the Forest unbeaten in its hollow',
+    needs: hamsukeBeaten,
+    alt(G, present, why) {
+      G.chronicle('Momon\'s party searches the Great Forest for the Wise King, and finds only old tracks and blood: someone beat it first.', 'wiseking', { seen: present });
+      G.rumor('hamsuke_gone', 'the Wise King of the Forest is gone from its hollow. Someone beat it before Momon could, and the forest\'s things are coming out bolder.', 'carne');
+      return { slain: 'You killed the Wise King of the Forest before Momon came for it: Momon rides no Hamsuke, and the forest edge has no master.',
+        joined: 'The Wise King of the Forest swore itself to you before Momon came: Hamsuke is yours, and the forest edge has no master.',
+        fled: 'You beat the Wise King of the Forest and let it go: it fled deep into the forest before Momon came, and the forest edge has no master.' }[why];
     },
     run(G, present) {
     G.setFlag('hamsuke.gone', 1);
@@ -103,28 +123,49 @@ export const TIMELINE = [
     G.rumor('hamsuke', 'Momon tamed the Wise King of the Forest! He rides into town on the great silver beast.', 'erantel', { delay: 1 });
   } },
   { id: 'trip_return', t: at(6, 17), run(G) {
-    for (const id of ['momon', 'nabe', 'nfirea', 'peter', 'lukrut', 'ninya', 'dyne']) G.npcSet(id, { away: false });
-    G.team('swords', { status: 'town' });
+    const hired = !!G.flag('swords.hired');
+    for (const id of ['momon', 'nabe', 'nfirea', ...(hired ? [] : SWORDS)]) if (!G.S.npcs[id]?.taken) G.npcSet(id, { away: false });
+    if (!hired) G.team('swords', { status: 'town' });
   } },
-  { id: 'clementine', label: 'Clementine at the Bareare shop', t: at(6, 19.5), where: { x: 692, z: 705, r: 30 }, scene: 'ambush_bareare', who: ['nfirea'], wait: 48,
-    hinge: 'Clementine alive, and Nfirea Bareare at home (she waits for him up to two days)',
-    needs: (G) => (G.flag('clementine.dead') ? 'slain' : !alive(G, 'nfirea') || withYou(G, 'nfirea') ? 'no_nfirea' : null),
+  // the Swords of Darkness back from the job you paid them three times Nfirea's fee for (game/game.js hireSwords)
+  { id: 'swords_back', t: at(7, 8), run(G) {
+    if (!G.flag('swords.hired')) return;
+    for (const id of SWORDS) G.npcSet(id, { away: false });
+    G.team('swords', { status: 'town' });
+    G.journal?.('The Swords of Darkness are back in E-Rantel from the job you paid them for. They have heard about the Bareare shop, and they know what it would have meant for them.', true);
+  } },
+  { id: 'clementine', label: 'The kidnapping at the Bareare shop', t: at(6, 19.5), where: { x: 692, z: 705, r: 30 }, scene: 'ambush_bareare', altScene: { khajit: 'khajit_bareare' }, who: ['nfirea'], wait: 48,
+    hinge: 'Nfirea Bareare at home (she waits for him up to two days); Clementine takes him, or Khajit\'s own men if she is out of it; the Swords of Darkness die there unless you hired them away',
+    needs(G) {
+      if (!alive(G, 'nfirea') || withYou(G, 'nfirea')) return 'no_nfirea';
+      if (G.flag('nfirea.kept')) return 'saved';
+      if (clemInStory(G)) return null;
+      return G.flag('khajit.dead') ? 'nobody' : 'khajit';
+    },
     alt(G, present, why) {
-      if (why === 'slain') return 'Clementine was killed before she could take Nfirea: the Swords of Darkness live, and the Dance of Death has no captive.';
-      const dead = swordsDie(G);
-      G.chronicle(`Clementine comes to the Bareare shop for Nfirea, and he is not there.${dead.length ? ` She kills ${names(G, dead)}, who walk in on her.` : ' She leaves with nothing.'}`, 'erantel', { seen: present });
-      return `Clementine came for Nfirea Bareare and did not find him${dead.length ? `; she killed ${names(G, dead)}` : ''}. The Dance of Death has no captive.`;
+      if (why === 'saved') return 'You stopped Khajit\'s men at the Bareare shop: Nfirea Bareare was not taken.';
+      if (why === 'nobody') return `Clementine was ${clemFate(G)} and Khajit destroyed: nobody came for Nfirea Bareare, and the Swords of Darkness live.`;
+      if (why === 'khajit') {
+        const dead = swordsDie(G, 'khajit');
+        takeNfirea(G);
+        G.chronicle(G.flag('clementine.shop') ? 'While Clementine fights in the street outside the Bareare apothecary, robed men of the cult Zurrernorn slip out of its back door with Nfirea Bareare and carry him off toward the cemetery.'
+          : `Robed men of the cult Zurrernorn break into the Bareare apothecary at dusk, led by Khajit Dale Badantel himself. ${dead.length ? `${names(G, dead)} ${dead.length > 1 ? 'are' : 'is'} killed by his undead in the shop. ` : ''}They carry Nfirea off toward the cemetery.`, 'erantel', { seen: present });
+        return `With Clementine ${clemFate(G)}, Khajit came for Nfirea Bareare himself${dead.length ? `, and killed ${names(G, dead)}` : ''}.`;
+      }
+      // no_nfirea: whoever comes finds him away, and the Swords who walk in on them die
+      const dead = clemInStory(G) ? swordsDie(G, 'clementine') : G.flag('khajit.dead') ? [] : swordsDie(G, 'khajit');
+      G.chronicle(`${clemInStory(G) ? 'Clementine' : 'Khajit\'s men'} come to the Bareare shop for Nfirea, and he is not there.${dead.length ? ` ${names(G, dead)} walk in on them, and die.` : ''}`, 'erantel', { seen: present });
+      return `Nfirea Bareare was ${alive(G, 'nfirea') ? 'away with you' : 'dead'}: nobody took him${dead.length ? `; ${names(G, dead)} died at the shop` : ''}. The Dance of Death has no captive.`;
     },
     run(G, present) {
-      const dead = swordsDie(G);
-      G.setFlag('nfirea.taken', 1);
-      G.npcSet('nfirea', { away: true });
+      const dead = swordsDie(G, 'clementine');
+      takeNfirea(G);
       G.chronicle(dead.length === 4 ? 'The former Black Scripture member Clementine murders the Swords of Darkness at the Bareare shop and kidnaps Nfirea for his talent.'
-        : `Clementine attacks the Bareare shop${dead.length ? ` and kills ${names(G, dead)}` : ', but the Swords of Darkness survive'}. She escapes with Nfirea.`, 'erantel', { seen: present });
+        : `Clementine attacks the Bareare shop${dead.length ? ` and kills ${names(G, dead)}` : ''}. She escapes with Nfirea.`, 'erantel', { seen: present });
     } },
-  { id: 'dance_of_death', label: 'The Dance of Death', t: at(6, 21), where: { x: 660, z: 680, r: 160 }, scene: 'cemetery_outbreak', altScene: { no_captive: 'cemetery_outbreak' }, after: ['clementine'],
-    hinge: 'Khajit alive in the crypt under the cemetery, and Nfirea taken by Clementine (without him, a lesser rite)',
-    needs: (G) => (G.flag('khajit.dead') ? 'khajit_dead' : !G.flag('nfirea.taken') ? 'no_captive' : null),
+  { id: 'dance_of_death', label: 'The Dance of Death', t: at(6, 21), where: { x: 660, z: 680, r: 160 }, scene: 'cemetery_outbreak', altScene: { no_captive: 'cemetery_outbreak', no_crown: 'cemetery_outbreak' }, after: ['clementine'],
+    hinge: 'Khajit alive in the crypt under the cemetery, Nfirea his captive, and the Crown of Wisdom (Clementine\'s) on Nfirea\'s head; without either, a lesser rite',
+    needs: (G) => (G.flag('khajit.dead') ? 'khajit_dead' : !G.flag('nfirea.taken') ? 'no_captive' : (!clemInStory(G) || G.S.canonGot?.crown_wisdom) ? 'no_crown' : null),
     alt(G, present, why) {
       G.setFlag('zurrernorn.gone', 1);
       if (why === 'khajit_dead') {
@@ -132,9 +173,12 @@ export const TIMELINE = [
         return 'Khajit was destroyed before the night of his rite: the Dance of Death never happened.';
       }
       G.setFlag('cemetery.outbreak', 1);
-      G.chronicle('Khajit Dale Badantel works the Dance of Death on the Orb of Death alone, without the captive it was meant to have. A few hundred of the dead claw out of E-Rantel\'s cemetery, not thousands, and the city guard holds them at the wall.', 'erantel', { seen: present });
+      const crown = why === 'no_crown';
+      G.chronicle(crown ? 'Khajit Dale Badantel has Nfirea, but not the Crown of Wisdom that Clementine carried: without it the boy cannot cast for him. Khajit works the Dance of Death on the Orb of Death alone. A few hundred of the dead claw out of E-Rantel\'s cemetery, not thousands, and the city guard holds them at the wall.'
+        : 'Khajit Dale Badantel works the Dance of Death on the Orb of Death alone, without the captive it was meant to have. A few hundred of the dead claw out of E-Rantel\'s cemetery, not thousands, and the city guard holds them at the wall.', 'erantel', { seen: present });
       G.rumor('outbreak_small', 'the dead rose in the E-Rantel cemetery. A few hundred of them. The guard held the wall.', 'erantel', { delay: 0 });
-      return 'The Dance of Death was a lesser rite: Khajit had no captive with Nfirea\'s talent. Hundreds of the dead rose, not thousands.';
+      return crown ? 'The Dance of Death was a lesser rite: Khajit had Nfirea, but not the Crown of Wisdom that only Clementine carried. Hundreds of the dead rose, not thousands.'
+        : 'The Dance of Death was a lesser rite: Khajit had no captive with Nfirea\'s talent. Hundreds of the dead rose, not thousands.';
     },
     run(G, present) {
     G.setFlag('zurrernorn.gone', 1);
@@ -146,31 +190,32 @@ export const TIMELINE = [
     needs(G) {
       const d = outcome(G.S, 'dance_of_death');
       if (d === 'story') return null;
-      if (G.flag('nfirea.taken')) return 'rescue';
-      return d === 'no_captive' ? 'lesser' : 'quiet';
+      if (d === 'no_captive' || d === 'no_crown') return 'lesser';
+      return G.flag('nfirea.taken') ? 'rescue' : 'quiet';
     },
     alt(G, present, why) {
       G.setFlag('cemetery.outbreak', 0);
       if (why === 'quiet') return 'There was no outbreak for Momon to end: "Darkness" was not promoted that night.';
-      const clem = !G.flag('clementine.dead');
-      G.setFlag('nfirea.taken', 0); G.npcSet('nfirea', { away: false });
-      G.setFlag('clementine.dead', 1);
+      const clem = clemInStory(G);
+      G.setFlag('nfirea.taken', 0); G.npcSet('nfirea', { away: false, taken: false });
+      if (clem) G.setFlag('clementine.dead', 1);
       G.team('darkwarrior', { rank: 'gold', fame: 150 });
       if (why === 'rescue') {
-        G.chronicle('With no rite to work, Clementine holds Nfirea in the crypt under the cemetery. Momon and Nabe find her there before dawn; Momon kills her and brings Nfirea home. The guild makes "Darkness" gold.', 'erantel', { seen: G.playerInErantel() });
-        G.rumor('momon_rescue', 'Momon of "Darkness" brought the Bareare boy home alive, and killed the woman who took him. Gold plate now.', 'erantel');
+        G.chronicle(`With no rite to work, ${clem ? 'Clementine holds' : 'the last of Zurrernorn hold'} Nfirea in the crypt under the cemetery. Momon and Nabe find ${clem ? 'her' : 'them'} there before dawn, kill ${clem ? 'her' : 'them'} and bring Nfirea home. The guild makes "Darkness" gold.`, 'erantel', { seen: G.playerInErantel() });
+        G.rumor('momon_rescue', `Momon of "Darkness" brought the Bareare boy home alive, and killed ${clem ? 'the woman' : 'the cultists'} who took him. Gold plate now.`, 'erantel');
         return 'Momon rescued Nfirea from Clementine without any Dance of Death, and was made gold, not mithril.';
       }
       G.setFlag('khajit.dead', 1);
-      G.chronicle(`Momon and Nabe walk into the cemetery, destroy Khajit${clem ? ', kill Clementine' : ''} and end the lesser outbreak before dawn. The guild makes "Darkness" gold.`, 'erantel', { seen: G.playerInErantel() });
+      G.chronicle(`Momon and Nabe walk into the cemetery, destroy Khajit${clem ? ', kill Clementine' : ''}${outcome(G.S, 'clementine') !== 'no_nfirea' && outcome(G.S, 'clementine') !== 'saved' ? ', bring Nfirea out alive' : ''} and end the lesser outbreak before dawn. The guild makes "Darkness" gold.`, 'erantel', { seen: G.playerInErantel() });
       G.rumor('momon_hero', 'Momon of "Darkness" put down the dead in the cemetery in a single night. The guild made him gold.', 'erantel');
       return 'Momon ended a lesser outbreak, and was made gold, not mithril.';
     },
     run(G) {
       G.setFlag('cemetery.outbreak', 0);
-      G.chronicle('Momon and Nabe cut through the undead horde, destroy Khajit, kill Clementine and rescue Nfirea. Momon is promoted to mithril.', 'erantel', { seen: G.playerInErantel() });
-      G.setFlag('nfirea.taken', 0); G.setFlag('khajit.dead', 1); G.setFlag('clementine.dead', 1);
-      G.npcSet('nfirea', { away: false });
+      const clem = clemInStory(G);
+      G.chronicle(`Momon and Nabe cut through the undead horde, destroy Khajit, ${clem ? 'kill Clementine ' : ''}and rescue Nfirea. Momon is promoted to mithril.`, 'erantel', { seen: G.playerInErantel() });
+      G.setFlag('nfirea.taken', 0); G.setFlag('khajit.dead', 1); if (clem) G.setFlag('clementine.dead', 1);
+      G.npcSet('nfirea', { away: false, taken: false });
       G.team('darkwarrior', { rank: 'mithril', fame: 300 });
       G.rumor('momon_hero', 'Momon of "Darkness" ended the undead outbreak in a single night. The guild made him mithril rank on the spot.', 'erantel');
     } },
@@ -191,8 +236,10 @@ export const TIMELINE = [
     needs(G) {
       if (!alive(G, 'nfirea') || !alive(G, 'lizzie')) return 'dead';
       if (withYou(G, 'nfirea') || withYou(G, 'lizzie')) return 'with_you';
-      const m = outcome(G.S, 'momon_ends');
-      return m === 'story' || m === 'rescue' ? null : 'no_debt';
+      const m = outcome(G.S, 'momon_ends'), c = outcome(G.S, 'clementine');
+      // Momon brought Nfirea home (from the rite, from his captors, or out of a lesser rite he had been taken for)
+      const saved = m === 'story' || m === 'rescue' || (m === 'lesser' && c !== 'no_nfirea' && c !== 'saved');
+      return saved ? null : 'no_debt';
     },
     alt(G, present, why) {
       G.chronicle('The Bareare apothecary in E-Rantel stays open. Nobody comes to buy Lizzie and Nfirea for a great magic caster\'s potions.', 'erantel', { spoiler: true });
@@ -208,28 +255,43 @@ export const TIMELINE = [
   { id: 'palisade2', t: at(18, 8), run(G) { G.setFlag('carne.palisade', 0.5); } },
   { id: 'palisade3', t: at(24, 8), run(G) { G.setFlag('carne.palisade', 0.75); } },
   { id: 'palisade4', t: at(30, 8), run(G) { G.setFlag('carne.palisade', 1); G.chronicle('Carne Village finishes a wooden palisade around its homes.', 'carne'); } },
-  { id: 'hideout_massacre', label: 'Shalltear at the Death Contract\'s cave', t: at(11, 23), where: P('hideout', 60), scene: 'shalltear_hideout', hinge: 'the Death Contract still in its cave, Brain Unglaus with them',
-    needs: (G) => (G.flag('hideout.cleared') ? 'empty' : G.flag('brain.dead') ? 'no_brain' : null),
+  { id: 'hideout_massacre', label: 'Shalltear at the Death Contract\'s cave', t: at(11, 23), where: P('hideout', 60), scene: 'shalltear_hideout', altScene: { with_you: 'shalltear_hideout' },
+    hinge: 'the Death Contract still in its cave, and Brain Unglaus there with them (he goes back to them even from your guild, unless he is travelling with you)',
+    needs: (G) => (G.flag('brain.dead') ? 'no_brain' : withYou(G, 'brain') ? 'with_you' : G.flag('hideout.cleared') ? 'empty' : null),
     alt(G, present, why) {
       if (why === 'empty') {
         G.chronicle('A vampire visits the hillside cave, but its occupants are already gone.', 'hideout', { spoiler: true });
         return 'Shalltear found the Death Contract\'s cave empty: you had already broken the company.';
       }
       G.setFlag('hideout.massacre', 1);
-      G.chronicle('The vampire Shalltear Bloodfallen walks into the Death Contract\'s cave and kills everyone inside. Their leader, Brain Unglaus, was already dead; nobody gets out.', 'hideout', { seen: present, spoiler: !present });
+      if (why === 'with_you' && present) {
+        G.setFlag('brain.fled', 1); G.setFlag('brain.shaken', 1);
+        G.chronicle('The vampire Shalltear Bloodfallen walks into the Death Contract\'s cave and kills everyone inside. Brain Unglaus, who came back with you to settle with his old company, finds his sword cannot scratch her; you get out of the hills together, alive.', 'hideout', { seen: true });
+        G.rumor('death_contract', 'the mercenary company Death Contract was wiped out in its own cave. They say Brain Unglaus got out, with somebody else.', 'erantel');
+        return 'Brain Unglaus faced Shalltear with you at his old company\'s cave, and you both lived.';
+      }
+      G.chronicle(`The vampire Shalltear Bloodfallen walks into the Death Contract\'s cave and kills everyone inside. ${why === 'with_you' ? 'Their leader, Brain Unglaus, is away with you' : 'Their leader, Brain Unglaus, was already dead'}; nobody gets out.`, 'hideout', { seen: present, spoiler: !present });
       G.rumor('death_contract', 'the mercenary company Death Contract was wiped out in its own cave. Nobody got out to say what did it.', 'erantel');
-      return 'Brain Unglaus was dead before Shalltear came: nobody fled the cave to tell of her.';
+      return why === 'with_you' ? 'Brain Unglaus was travelling with you, not with his company: nobody fled the cave to tell of Shalltear.' : 'Brain Unglaus was dead before Shalltear came: nobody fled the cave to tell of her.';
     },
     run(G, present) {
       G.setFlag('hideout.massacre', 1); G.setFlag('brain.fled', 1);
+      // Brain of your guild went back to his old company tonight, as he would have: he comes home in two days, shaken
+      if (brainGuild(G)) { G.npcSet('brain', { away: true }); G.setFlag('brain.away', 'cave'); }
       G.chronicle('The vampire Shalltear Bloodfallen walks into the Death Contract\'s cave and kills almost everyone inside. Brain Unglaus, whose sword cannot scratch her, flees in terror.', 'hideout', { seen: present, spoiler: !present });
       G.rumor('death_contract', 'the mercenary company Death Contract was wiped out in its own cave. The one survivor babbled about a vampire.', 'erantel');
     } },
-  { id: 'world_item', label: 'The World Item', secret: true, t: at(12, 3), after: ['hideout_massacre'], hinge: 'Shalltear out hunting after the cave, unhurt',
-    needs: (G) => (G.flag('shalltear.repelled') ? 'repelled' : null),
+  { id: 'brain_home', t: at(13, 18), run(G) {
+    if (G.flag('brain.away') !== 'cave') return;
+    G.setFlag('brain.away', 0); G.setFlag('brain.shaken', 1);
+    G.npcSet('brain', { away: false });
+    G.journal?.('Brain Unglaus comes back to the guild after two days gone. He went back to the Death Contract\'s cave, and something there killed all of them. He does not say what. He trains twice as hard now, and sleeps with his katana.', true);
+  } },
+  { id: 'world_item', label: 'The World Item', secret: true, t: at(12, 3), after: ['hideout_massacre'], hinge: 'Shalltear out hunting after the cave, alive',
+    needs: (G) => (G.flag('shalltear.killed') || G.flag('shalltear.repelled') ? 'killed' : null),
     alt(G) {
-      G.chronicle('Hurt by a stranger at the hillside cave, Shalltear Bloodfallen goes back to the Tomb before dawn. The Black Scripture never finds her.', 'tob', { spoiler: true });
-      return 'You drove Shalltear off at the hillside cave: the Black Scripture never found her, and there was no vampire to hunt.';
+      G.chronicle('Shalltear Bloodfallen does not come back from the hills: she was killed at the hillside cave. The Black Scripture finds nothing to find, and the Tomb is very quiet.', 'tob', { spoiler: true });
+      return 'You killed Shalltear at the hillside cave: the Black Scripture never found her, there was no vampire to hunt, and Nazarick knows who did it.';
     },
     run(G) { G.chronicle('Shalltear Bloodfallen falls under mind control from a World Item wielded by the Black Scripture.', 'tob', { spoiler: true }); } },
   { id: 'vampire_hunt', t: at(13, 9), after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G) {
@@ -275,6 +337,25 @@ export const TIMELINE = [
       return why === 'no_zaryusu' ? 'Zaryusu Shasha was already dead: there was no champion for Ainz Ooal Gown to raise.' : 'Zaryusu Shasha was away with you, and did not face Cocytus.';
     },
     run(G, present) { lizardsSubmit(G, present, 'Ainz Ooal Gown resurrects Zaryusu Shasha as a show of mercy.'); } },
+  // Brain, Climb and Sebas break into an Eight Fingers brothel in the royal capital (volume 5). With Brain in your
+  // party he asks you to come: be in the capital that night and you go in with them.
+  { id: 'brain_raid', label: 'The raid on the Eight Fingers\' brothel', t: at(57, 21), abroad: 'capital', scene: 'brain_raid', altScene: { with_you: 'brain_raid' },
+    hinge: 'Brain Unglaus in the capital with Gazef (if he travels with you, only if you go there with him)',
+    needs: (G) => (G.flag('brain.dead') ? 'no_brain' : withYou(G, 'brain') ? 'with_you' : null),
+    alt(G, present, why) {
+      if (why === 'with_you' && present) {
+        const went = G.flag('raid.joined');
+        G.chronicle(`In the royal capital, Sebas Tian, the young soldier Climb${went ? ', Brain Unglaus and you' : ' and Brain Unglaus'} break into one of the Eight Fingers\' brothels and free the women held there.`, 'kingdom', { seen: true });
+        return went ? 'You went into the Eight Fingers\' brothel with Brain, Climb and Sebas.' : 'Brain Unglaus went into the Eight Fingers\' brothel with Climb and Sebas, from your side; you stayed out of it.';
+      }
+      G.chronicle('In the royal capital, Sebas Tian and the young soldier Climb break into one of the Eight Fingers\' brothels by themselves.', 'kingdom', { spoiler: true });
+      return why === 'with_you' ? 'Brain Unglaus was travelling with you, not in the capital: Climb and Sebas raided the brothel without him.' : 'Brain Unglaus was dead: Climb and Sebas raided the brothel without him.';
+    },
+    run(G, present) {
+      if (present && G.flag('raid.joined')) { G.chronicle('In the royal capital, Sebas Tian, the young soldier Climb, Brain Unglaus and you break into one of the Eight Fingers\' brothels and free the women held there.', 'kingdom', { seen: true }); return; }
+      if (brainGuild(G)) G.journal?.('Brain Unglaus sends word from the royal capital: he and a boy called Climb went into an Eight Fingers brothel with an old butler who fought like nothing he has ever seen.', true);
+      G.chronicle('In the royal capital, Sebas Tian, the young soldier Climb and Brain Unglaus break into one of the Eight Fingers\' brothels and free the women held there.', 'kingdom', { spoiler: true });
+    } },
   { id: 'capital_riot', t: at(58, 0), run(G) {
     G.rumor('jaldabaoth', 'fires and riots in the royal capital: a demon emperor called Jaldabaoth attacked, and demons walked the streets behind a wall of flame.', 'erantel', { offmap: true });
     G.chronicle('In the royal capital, "Jaldabaoth" (Demiurge in disguise) stages a demon attack to steal goods and people. Momon and the adamantite team Blue Rose "drive him off".', 'kingdom', { spoiler: true });
@@ -302,6 +383,7 @@ export const TIMELINE = [
   } },
   { id: 'muster', t: at(150, 8), run(G) {
     G.setFlag('katze.camp', 1);
+    if (brainGuild(G) && !withYou(G, 'brain') && alive(G, 'gazef')) { G.npcSet('brain', { away: true }); G.setFlag('brain.away', 'katze'); G.journal?.('Brain Unglaus leaves the guild for the Katze Plains: he means to stand beside Gazef Stronoff. He will be back after the battle, if he lives.', true); }
     G.chronicle('The Kingdom musters some 240,000 conscripts at the Katze Plains.', 'katze');
     G.rumor('muster', 'every village had to send men to the Katze Plains. Two hundred thousand of them, or more.', 'erantel');
     G.careerEvent?.('muster');
@@ -332,14 +414,19 @@ function carneRaid(G, present, parents) {
   G.rumor('carne_raid', 'knights attacked Carne Village, and a masked magic caster named Ainz Ooal Gown saved the survivors with a monstrous undead knight.', 'carne');
   G.npcSet('ainz', { away: false, place: 'carne' });
 }
-// Clementine at the shop: the Swords of Darkness who walk in on her die, unless you saved them (those travelling
-// with you are not there). Who died.
-function swordsDie(G) {
-  if (G.flag('swords.saved')) return [];
+// At the shop the Swords of Darkness, who brought Nfirea home, walk in on whoever came for him, and die: by
+// Clementine's hand, or Khajit's and his undead. Only those not there live: hired away from Nfirea's job (game.js
+// hireSwords, three times his fee), or travelling with you. Who died.
+export function swordsDie(G, by) {
+  if (G.flag('swords.hired') || G.flag('swords.saved')) return [];
   const dead = SWORDS.filter((id) => alive(G, id) && !withYou(G, id));
-  for (const id of dead) G.npcDie(id, 'Murdered by Clementine at the Bareare shop');
+  for (const id of dead) G.npcDie(id, by === 'khajit' ? 'Killed by Khajit\'s undead at the Bareare shop' : 'Murdered by Clementine at the Bareare shop');
   if (SWORDS.every((id) => !alive(G, id))) G.team('swords', { alive: false });
   return dead;
+}
+function takeNfirea(G) {
+  G.setFlag('nfirea.taken', 1);
+  G.npcSet('nfirea', { away: true, taken: true });
 }
 function lizardsSubmit(G, present, zaryusu) {
   G.setFlag('lizardmen.subjugated', 1);
@@ -357,11 +444,19 @@ function katze(G, present, gazef) {
   G.nationSet('sorcerer', { exists: true, military: 100, economy: 30, stability: 60, desc: 'A kingdom ruled by the undead Sorcerer King Ainz Ooal Gown from E-Rantel. Its undead labourers and Death Knight patrols are feared, but its laws are applied with strange fairness.' });
   G.rumor('massacre', 'the Kingdom\'s army was annihilated at Katze. Black monsters the size of towers... my cousin was there. He won\'t talk any more.', 'erantel', { delay: 0.5 });
   G.careerEvent?.('massacre', present);
+  // Brain Unglaus stood beside Gazef (unless he was with you): he lives, as in the story
+  if (G.flag('brain.away') === 'katze') {
+    G.setFlag('brain.away', 0); G.npcSet('brain', { away: false });
+    G.journal?.(`Brain Unglaus comes back to the guild from the Katze Plains${gazef ? '. Gazef Stronoff is dead; Brain was there when it happened, and asked the Sorcerer King for his body' : ''}. He does not want to talk about it.`, true);
+  }
 }
 
 // ------------------------------------------------------------------ running them
+// the events you can see happen (sim/live_events.js), and what the prompt before each says
+for (const e of TIMELINE) if (LIVE[e.id]) { e.live = LIVE[e.id]; e.tease = TEASE[e.id] || (() => 'Something is about to happen nearby.'); }
 const ORDER = [...TIMELINE].sort((a, b) => a.t - b.t);
 const BY_ID = Object.fromEntries(TIMELINE.map((e) => [e.id, e]));
+export const EVENT_BY_ID = BY_ID;
 // How an event went: 'story', or why not (needs()'s key); null if it has not happened. An event of an older save,
 // from before outcomes were kept, went as the story has it.
 export function outcome(S, id) {
@@ -388,10 +483,19 @@ function settle(G, ev, present) {
 // Advance: fire due events in order of their times. present = the player within the event's radius (and awake and
 // free). While a scene of one plays, the rest wait for it. One whose scene was left unfinished (the game was
 // reloaded in the middle of it, or you fell in its fight) fires again: you see it again if you are still there.
+// Whether you are there to see it: near enough (or in the foreign city it happens in), free to look, and you did not
+// turn it down when you were asked (game/live.js); or you went to see it, and it is playing around you.
+function presentAt(G, ev) {
+  const S = G.S;
+  if (G.live?.run?.ev.id === ev.id) return true;
+  if (S.eventSkip?.[ev.id] != null || !G.canWitness()) return false;
+  if (ev.abroad) return S.abroad?.region === ev.abroad;
+  return !!ev.where && G.playerNear(ev.where.x, ev.where.z, ev.where.r);
+}
 export function runDirector(G, t) {
   const S = G.S, done = S.arcsDone;
   for (const id of Object.keys(S.eventPending || {})) {
-    if (G.scenes?.active?.ev?.id === id) return;
+    if (G.scenes?.active?.ev?.id === id || G.live?.run?.ev.id === id) return;
     delete S.eventPending[id];
     delete done[id];
   }
@@ -400,14 +504,35 @@ export function runDirector(G, t) {
     if (done[ev.id] != null || waits(G, ev, t)) continue;
     done[ev.id] = t;
     const why = ev.needs?.(G) || null, scene = why ? ev.altScene?.[why] : ev.scene;
-    const present = !!ev.where && G.playerNear(ev.where.x, ev.where.z, ev.where.r) && G.canWitness();
+    const present = presentAt(G, ev);
     if (present && scene) {
       (S.eventPending ||= {})[ev.id] = t;
-      if (G.scene(scene, ev)) return; // the scene calls resolveEvent when it is over
+      if (G.scene(scene, ev, why)) return; // the scene (or the event played out around you) calls resolveEvent when it is over
       delete S.eventPending[ev.id];
     }
     settle(G, ev, present);
   }
+}
+// The next event worth going to see, an hour (or the event's own lead) before it starts: one you can see (it has a
+// live version for the way it is going), not yet asked about, gone to, turned down or started, and not waiting for
+// someone travelling with you. { ev, why, start, def } or null. (game/live.js asks you.)
+export function dueSoon(G, t) {
+  const S = G.S;
+  for (const ev of ORDER) {
+    if (ev.t - 6 * HOUR > t) break;
+    if (!ev.live || ev.secret || ev.abroad) continue;
+    if (S.arcsDone[ev.id] != null || S.eventAsked?.[ev.id] != null || S.eventSkip?.[ev.id] != null || S.eventJoin?.[ev.id] != null) continue;
+    if (ev.after?.some((id) => S.arcsDone[id] == null && BY_ID[id].t > ev.t)) continue;
+    if (ev.who?.some((id) => alive(G, id) && withYou(G, id))) continue;
+    const why = ev.needs?.(G) || null;
+    if (!(why ? ev.altScene?.[why] : ev.scene)) continue; // going a way there is nothing to see
+    const def = ev.live(G, why);
+    if (!def) continue;
+    const start = ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN;
+    if (t < start - (def.lead ?? 60) * MIN || t > ev.t) continue;
+    return { ev, why, start, def };
+  }
+  return null;
 }
 // A scene of an event is over (game/scenes.js finish): settle it, as it now stands.
 export function resolveEvent(G, id, present = true) {

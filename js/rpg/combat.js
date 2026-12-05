@@ -1237,9 +1237,9 @@ export class Battle {
       t.ours = ours; // game.js endBattle: the experience of a kill the army made is the party's only in part
       if (!t.summoner && t.mid) {
         this.xpPool += (monsterXP(t.mid, t.lvl) || 0) * (ours ? 1 : 0.35);
-        if (ours) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
+        if (ours && !t.noLoot) { const l = rollLoot(this.rng, t.mid); this.coinLoot += l.coin; this.itemLoot.push(...l.items); }
       }
-      if (ours && !t.summoner) for (const id of t.carries || []) this.itemLoot.push([id, 1]); // the story's gear it had on it
+      if (ours && !t.summoner && !t.noLoot) for (const id of t.carries || []) this.itemLoot.push([id, 1]); // the story's gear it had on it
       if (t.carries) t.carries = [];
     }
     if (this.war && t.side !== 'neutral') this.warLoss(t);

@@ -178,14 +178,7 @@ export function tunnelFight(lvl) {
   const L = clamp(Math.round(lvl), 4, 30);
   return { members: [['quagoa', L], ['quagoa', L], ['quagoa', L + 1], ['quagoa_lord', L + 3]], bounty: 120 + 20 * L };
 }
-// The royal court: a titled noble can buy influence. Commoners are not let in.
-export function courtCheck(S) {
-  const problems = [];
-  if (!S.title) problems.push('Only nobles are admitted to court.');
-  if (S.coin < 300) problems.push('Gifts for the right people cost 300c.');
-  if (S.abroad?.court) problems.push('You have already been to court on this visit.');
-  return problems;
-}
+// The royal court, and the Emperor's: audiences in their throne rooms are rpg/court.js and game/court.js.
 export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem', 'kilineiram', 'fel_iron', 'gaze_bane', 'sealing_crystal'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
 
 // ---------------------------------------------------------------- Teleportation (5th tier)

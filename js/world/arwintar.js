@@ -30,6 +30,12 @@ function arenaTop(q) { // the top solid block of the stands at this distance out
 
 const rect = (x0, z0, x1, z1) => ({ x0, z0, x1, z1 });
 const inRect = (r, x, z, m = 0) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m;
+// The throne hall in the middle of the palace's ground floor, three storeys high, with the Emperor's throne on a
+// dais at its north end; walls of marble shut it off from the rest of the floor. The layout is this game's.
+const HALL = { x0: 118, x1: 138, z0: 47, z1: 61, top: BASE + 15 };
+const ADAIS = { x0: 122, x1: 134, z0: 47, z1: 50, top: BASE + 2 }, ASTEP = { x0: 124, x1: 132, z0: 51, z1: 52 };
+const ATHRONE = { x: 128, y: BASE + 3, z: 48 }; // the seat
+const APILLARS = [123, 133].flatMap((x) => [55, 59].map((z) => ({ x, z })));
 const PALACE = rect(94, 42, 162, 78), ACADEMY = rect(114, 158, 154, 190), INN = rect(144, 106, 162, 123);
 const ARMOURY = rect(80, 133, 94, 145), BARRACKS = rect(42, 106, 57, 119), STORES = rect(42, 138, 72, 150);
 const COACH = rect(8, 120, 34, 144); // the coach station outside the West Gate
@@ -126,6 +132,7 @@ export class CityGenerator {
 export function districtAt(x, z) {
   const sd = wallSD(x, z);
   if (sd > 0.5) return rectDist(COACH, x, z) < 6 || (x < GATE_X && Math.abs(z - CZ) < 10) ? 'Arwintar: the coach road' : 'Arwintar: outside the walls';
+  if (inRect(HALL, x, z)) return 'The Imperial Palace: the throne hall';
   if (inRect(PALACE, x, z, 2)) return 'Arwintar: the Imperial Palace';
   if (arenaQ(x, z) < 1.12) return 'Arwintar: the Imperial Arena';
   if (inRect(ACADEMY, x, z, 2)) return 'Arwintar: the Imperial Magic Academy';
@@ -273,6 +280,7 @@ function palacePlan(out) {
               b = y <= BASE + 2 ? B.STONEBRICK : y === BASE + 16 ? B.GOLD : y === BASE + 8 ? B.STONEBRICK : B.MARBLE;
               const along = z === mz0 || z === mz1 ? x - mx0 : z - mz0;
               if ((y === BASE + 4 || y === BASE + 5 || y === BASE + 11 || y === BASE + 12) && along % 3 === 1) b = B.GLASS;
+              if (z === mz1 && Math.abs(x - CX) <= 1 && y <= BASE + 4) b = 0; // the doorway behind the pavilion doors
             } else if (y === BASE + 8) b = B.PLANKS;
             else if ((y === BASE + 3 || y === BASE + 11) && (x - mx0) % 8 === 4 && (z - mz0) % 8 === 4) b = B.LANTERN;
             p.set(x, y, z, b);
@@ -309,12 +317,44 @@ function palacePlan(out) {
           if (!dx && !dz) { p.set(x, BASE + 31, z, B.GOLD); p.set(x, BASE + 32, z, B.GOLD); }
           if (tz === mz1 && z === tz + 3 && dx <= 1) for (let y = BASE + 12; y <= BASE + 20; y++) p.set(x, y, z, B.BANNER_EMPIRE);
         }
+        if (x >= HALL.x0 - 1 && x <= HALL.x1 + 1 && z >= HALL.z0 && z <= HALL.z1) throneHall(p, x, z);
+        if (z === mz1 && Math.abs(x - CX) <= 1) p.set(x, BASE, z, B.WOOL_BLUE); // the carpet through the doorway
       });
       for (const [tx, tz] of gardenTrees) if (tx >= p.x0 - 5 && tx <= p.x1 + 5 && tz >= p.z0 - 5 && tz <= p.z1 + 5) tree(p, tx, BASE + 1, tz, 'oak', hash2(tx, tz, 5));
       // banners on the gate piers, facing the avenue
       for (const s of [-3, 3]) for (let y = BASE + 1; y <= BASE + 4; y++) p.set(CX + s, y, P.z1 + 1, B.BANNER_EMPIRE);
     },
   });
+}
+
+// One column of the throne hall (or of the marble walls either side of it): a marble floor with a border of gold,
+// the Empire's blue carpet from the doors up the dais, the throne of gold and blue velvet with the Imperial banner
+// behind it, pillars with lanterns, banners down the walls, chandeliers and a ceiling of marble and gold.
+function throneHall(p, x, z) {
+  const T = HALL;
+  if (x < T.x0 || x > T.x1) { for (let y = BASE + 1; y <= T.top; y++) p.set(x, y, z, y === BASE + 8 ? B.GOLD : B.MARBLE); return; }
+  const carpet = Math.abs(x - CX) <= 1, border = x === T.x0 + 1 || x === T.x1 - 1 || z === T.z1 - 1;
+  p.set(x, BASE, z, carpet && z > ATHRONE.z ? B.WOOL_BLUE : border ? B.GOLD : B.MARBLE);
+  for (let y = BASE + 1; y <= T.top; y++) p.set(x, y, z, 0);
+  p.set(x, T.top + 1, z, (x - CX) % 4 === 0 && (z - T.z0) % 4 === 2 ? B.GOLD : B.MARBLE);
+  if (inRect(ADAIS, x, z)) {
+    p.set(x, BASE + 1, z, B.MARBLE);
+    p.set(x, ADAIS.top, z, carpet && z > ATHRONE.z ? B.WOOL_BLUE : z === ADAIS.z1 || x === ADAIS.x0 || x === ADAIS.x1 ? B.GOLD : B.MARBLE);
+  }
+  if (inRect(ASTEP, x, z)) p.set(x, BASE + 1, z, carpet ? B.WOOL_BLUE : B.MARBLE);
+  // the throne: a tall back of blue velvet in a frame of gold, gold arms, a blue seat
+  if (z === ATHRONE.z - 1 && Math.abs(x - CX) <= 1) for (let y = ATHRONE.y; y <= ATHRONE.y + 5; y++) p.set(x, y, z, x === CX && y > ATHRONE.y && y < ATHRONE.y + 5 ? B.WOOL_BLUE : B.GOLD);
+  if (z === ATHRONE.z - 1 && x === CX) { p.set(x, ATHRONE.y + 6, z, B.GOLD); p.set(x, ATHRONE.y + 7, z, B.GOLD); }
+  if (z === ATHRONE.z && Math.abs(x - CX) <= 1) p.set(x, ATHRONE.y, z, x === CX ? B.WOOL_BLUE : B.GOLD);
+  if (z === ATHRONE.z && Math.abs(x - CX) === 4) p.set(x, ATHRONE.y, z, B.LANTERN);
+  // the Imperial banner behind the throne, and banners down the side walls, lanterns under them
+  if (z === T.z0 && Math.abs(x - CX) <= 3) { for (let y = BASE + 10; y <= BASE + 14; y++) p.set(x, y, z, B.BANNER_EMPIRE); p.set(x, BASE + 15, z, B.GOLD); }
+  if ((x === T.x0 || x === T.x1) && (z - T.z0) % 4 === 3) { for (let y = BASE + 6; y <= BASE + 11; y++) p.set(x, y, z, B.BANNER_EMPIRE); p.set(x, BASE + 4, z, B.LANTERN); }
+  for (const q of APILLARS) {
+    if (q.x === x && q.z === z) for (let y = BASE + 1; y <= T.top; y++) p.set(x, y, z, y === BASE + 1 || y >= T.top - 1 ? B.GOLD : B.MARBLE);
+    if (q.x + (q.x < CX ? 1 : -1) === x && q.z === z) p.set(x, BASE + 5, z, B.LANTERN);
+  }
+  if (x === CX && (z === 54 || z === 59)) { for (let y = BASE + 12; y <= T.top; y++) p.set(x, y, z, B.GOLD); p.set(x, BASE + 11, z, B.LANTERN); }
 }
 
 // The Imperial Arena. The west tunnel comes up onto the sand; covered stairs on the north and south axes climb
@@ -572,7 +612,29 @@ export function arwintarPlan() {
     { x: AR.x - AR.rx - 3, y: BASE + 1, z: AR.z + 7 }, { x: CX + 6, y: BASE + 1, z: 164 },
   ];
   out.meta.coach = { work: { x: 18, y: BASE + 1, z: 131 } };
+  out.meta.court = courtMeta();
+  out.meta.palaceGate = { x: CX - 3, y: BASE + 1, z: PALACE.z1 + 3 }; // the Palace Secretary, who keeps the Emperor's list
   return out;
+}
+
+// Where an audience happens (game/court.js): the garden gate and the pavilion doors that open for it, the throne,
+// the foot of the dais, where the court stands, the way in, and the palace grounds you are shown out of afterwards.
+function courtMeta() {
+  const gates = [], P = PALACE, mz1 = 62, y = BASE + 1, dy = ADAIS.top + 1;
+  for (let x = CX - 2; x <= CX + 2; x++) for (let k = 1; k <= 4; k++) gates.push({ x, y: BASE + k, z: P.z1, b: B.IRON_BARS });
+  for (let x = CX - 1; x <= CX + 1; x++) for (let k = 1; k <= 4; k++) gates.push({ x, y: BASE + k, z: mz1 + 1, b: B.DARK_PLANKS });
+  return {
+    gates, grounds: { x0: P.x0, z0: P.z0, x1: P.x1, z1: P.z1 }, room: { ...HALL },
+    throne: { ...ATHRONE }, foot: { x: CX, y, z: ASTEP.z1 + 2 }, stepZ: ASTEP.z0,
+    usher: { x: CX + 2, y, z: P.z1 + 2 }, out: { x: CX, y, z: P.z1 + 6 },
+    path: [{ x: CX, z: P.z1 + 1 }, { x: CX, z: P.z1 - 6 }, { x: CX, z: mz1 + 6 }, { x: CX, z: mz1 - 1 }, { x: CX, z: ASTEP.z1 + 6 }, { x: CX + 3, z: ASTEP.z1 + 8 }],
+    spots: {
+      baziwood: { x: ADAIS.x0 + 1, y, z: ADAIS.z1 + 2, yaw: 0.25 }, nimble: { x: ADAIS.x1 - 1, y, z: ADAIS.z1 + 2, yaw: -0.25 },
+      fluder: { x: CX - 4, y: dy, z: ATHRONE.z + 1, yaw: 0.3 },
+      guards: [[CX - 2, 56, Math.PI / 2], [CX + 2, 56, -Math.PI / 2], [CX - 2, 60, Math.PI / 2], [CX + 2, 60, -Math.PI / 2]].map(([x, z, yaw]) => ({ x, y, z, yaw })),
+      nobles: [[120, 54, 1.3], [121, 58, 1.6], [136, 54, -1.3], [135, 58, -1.6]].map(([x, z, yaw]) => ({ x, y, z, yaw })),
+    },
+  };
 }
 
 // ------------------------------------------------------------------------------------------ the map screen

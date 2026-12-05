@@ -38,6 +38,7 @@ import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
+import * as CT from '../rpg/court.js';
 import * as ARN from '../rpg/arena.js';
 import * as GB from '../rpg/guildbase.js';
 import * as EST from '../rpg/estate.js';
@@ -1879,7 +1880,7 @@ export class UI {
     if (!walk) g.mode = 'abroad';
     else if (g.mode === 'explore') g.mode = 'dialogue';
     const tab = walk ? venue : this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
-    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: 'Royal court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: 'The Temple of the Four' };
+    const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: A.region === 'capital' ? 'The royal court' : 'The Imperial court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'Cathedral', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: 'The Temple of the Four' };
     const tabs = ['market', 'inn', 'news', ...C.special, 'home'];
     const deliveries = S.quests.filter((q) => q.state === 'active' && q.kind === 'abroad' && q.target.region === A.region && CH.invCount(S.inv, q.target.item) > 0);
     const shop = walk && TR.CITY_SHOPS[A.region]?.[tab] ? tab : null, V = shop && TR.CITY_SHOPS[A.region][shop];
@@ -1900,8 +1901,9 @@ export class UI {
       const hurt = g.partyChars().filter((c) => { const d = CH.derived(c); return c.hp < d.maxHp || c.mp < d.maxMp || c.injured; }).length;
       body = `<p>The Temple of the Four Great Gods: Fire, Water, Wind and Earth. Its priests heal anyone who brings the offering, ${fmtCoins(T.each)} for each of you.</p>${ok ? '' : '<p class="warn">The priest has heard what you have done. The Four do not bless you.</p>'}<p class="muted">${hurt ? `${hurt} of your party ${hurt === 1 ? 'is' : 'are'} hurt or spent.` : 'Nobody in your party is hurt.'}</p><div class="row"><button class="btn primary" data-heal ${!ok || S.coin < p ? 'disabled' : ''}>Healing for everyone (${fmtCoins(p)})</button></div>`;
     } else if (tab === 'court') {
-      const pr = TR.courtCheck(S);
-      body = `<p>${walk ? 'The Chamberlain keeps the list of petitioners for the palace at Ro-Lente. ' : ''}The royal palace of Ro-Lente. Nobles of the royal faction and the Noble faction circle each other in its halls; the right gifts in the right hands buy you a hearing, and the Crown's goodwill.</p>${pr.length ? `<ul class="reqs">${pr.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn primary" data-court ${pr.length ? 'disabled' : ''}>Attend court (300c in gifts)</button></div>`;
+      const Ct = CT.COURTS[A.region], pr = walk ? CT.audienceCheck(S, A.region, g.careerCtx()) : ['The court is in the city: walk to it.'];
+      const last = S.audiences?.[A.region];
+      body = `<p>${esc(Ct.about)}</p><p class="muted">If ${esc(Ct.style.replace('His', 'his'))} will receive you, the gates are opened and a guard takes you in to ${esc(Ct.hall)}: you walk up to the throne and speak to ${A.region === 'capital' ? 'the King' : 'the Emperor'} yourself.${last != null ? ` You were last received on ${fmtDate(last)}.` : ''}</p>${pr.length ? `<ul class="reqs">${pr.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn primary" data-audience ${pr.length ? 'disabled' : ''}>Ask for an audience${Ct.gifts ? ` (${fmtCoins(Ct.gifts)} in gifts)` : ''}</button></div>`;
     } else if (tab === 'blackmarket') {
       body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.filter((id) => !(TRE.BLACKMARKET_CANON.includes(id) && S.canonGot?.[id])).map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>`;
     } else if (tab === 'arena') {
@@ -1951,7 +1953,7 @@ export class UI {
       g.rest(Math.max(6, hrs), true, 'bed'); g.mode = 'abroad';
       this.toast(`You wake at ${fmtClock(S.t)}, ${fmtDate(S.t)}, rested.`); re();
     });
-    this.bind(m, '[data-court]', () => { if (TR.courtCheck(S).length) return; S.coin -= 300; A.court = true; g.factionRep('crown', 6); g.journal('You attended the royal court in Re-Estize and placed gifts where they would do the most good.', true); re(); });
+    this.bind(m, '[data-audience]', () => { if (CT.audienceCheck(S, A.region, g.careerCtx()).length) return; this.close(true); if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk?.(); if (!g.startAudience(A.region)) re(); });
     this.bind(m, '[data-heal]', () => { const T = TR.TEMPLE_HEAL[A.region], p = T.each * (1 + S.party.length); if (S.coin < p || S.player.karma < T.minKarma) return; S.coin -= p; for (const c of g.partyChars()) { CH.restore(c); c.injured = 0; } g.sfx('levelup'); this.toast('The priests of the Four heal every wound.'); re(); });
     this.bind(m, '[data-bless]', () => { const p = 50 * (1 + S.party.length); if (S.coin < p) return; S.coin -= p; for (const c of g.partyChars()) { CH.restore(c); c.injured = 0; } g.factionRep('theocracy', 1); g.sfx('levelup'); this.toast('The priests heal every wound.'); re(); });
     this.bind(m, '[data-council]', () => { S.flags['argland.told'] = S.t; S.coin += 600; g.factionRep('argland', 10); if (NZ.friendly(S)) { const N2 = NZ.naz(S); N2.favor = Math.max(0, N2.favor - 30); g.factionRep('nazarick', -15); g.journal('You sold the Council State what you know about the Tomb. Somewhere, someone made a note of it.', true); } else g.journal('You told the Council State\'s envoys what you know about the white tomb. They paid well, and asked you to keep your eyes open.', true); re(); });

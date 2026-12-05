@@ -37,6 +37,8 @@ import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
 import { TombVisit } from './tomb.js';
+import { CourtAudience } from './court.js';
+import * as CT from '../rpg/court.js';
 import { SPOTS as TOMB_SPOTS } from '../world/tomb.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as TR from '../rpg/travel.js';
@@ -129,6 +131,7 @@ export class Game {
     this.world = new World({});
     this.city = null; // {region, gen} while you walk a foreign city (enterCity), or the inside of the Tomb (enterTomb: tomb: true)
     this.tomb = null; // what is happening to you inside the Tomb (game/tomb.js TombVisit)
+    this.court = null; // an audience at court in the city you walk (game/court.js CourtAudience)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
     this.noticeView = new NoticeView(this);
@@ -227,6 +230,7 @@ export class Game {
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     this.scenes.clearActors(); this.scenes.active = null;
     if (this.player.model) { this.r.scene.remove(this.player.model); disposeModel(this.player.model); this.player.model = null; }
+    this.endCourt();
     this.S = null;
     this.mode = 'title';
     this.city = null; this.tomb = null;
@@ -268,6 +272,7 @@ export class Game {
   }
   enterWorld(at) {
     const S = this.S;
+    this.endCourt();
     this.city = null; this.tomb = null;
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
@@ -301,6 +306,8 @@ export class Game {
     if (!this.S || this.mode === 'battle') return false;
     // nothing is saved inside the Tomb (game/tomb.js): leave the game there and you are back to before it
     if (this.tomb) { if (!quiet) this.ui?.toast('Nothing can be saved inside the Great Tomb of Nazarick.'); return false; }
+    // nor during an audience at court (game/court.js): its gates are open only while it lasts
+    if (this.court) { if (!quiet) this.ui?.toast('Not while you are at court. Save when the audience is over and you are outside the gates.'); return false; }
     try {
       const data = this.serialize();
       try { store.set(SAVE_PREFIX + slot, data); } catch (e) {
@@ -473,6 +480,7 @@ export class Game {
     this.checkT = (this.checkT || 0) - dt;
     if (this.checkT <= 0 && this.mode === 'explore') { this.checkT = 1; this.periodic(); }
     if (this.tomb && this.mode === 'explore') this.tomb.check(); // inside the Tomb, where you walk matters at once
+    if (this.court && this.mode === 'explore') this.court.check(); // at court: up the carpet to the throne
     this.ui.updatePrompt?.(this.mode === 'explore' ? this.promptText() : null);
   }
   footsteps(dt, spd, jumped, wasGround, fall) {
@@ -1813,6 +1821,7 @@ export class Game {
         return { label: `Attack ${e.name}${more ? ` and ${more} other${more > 1 ? 's' : ''}` : ''}${this.entities.unaware(pack) ? ' (unaware)' : ''}`, ent: e, pack, threat: this.packThreat(pack) };
       }
       if (e.tomb) return { label: e.tomb.label, tomb: e };
+      if (e.court) return { label: e.court.label, court: e };
       if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
@@ -1864,6 +1873,7 @@ export class Game {
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
     if (t.tomb) { this.tomb?.use(t.tomb); return; }
+    if (t.court) { this.court?.use(t.court); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
       if (t.ent.kind === 'horse') { if (t.ent.own) this.mount(); else this.ui.message(HR.HORSES[t.ent.sale].name, `${HR.HORSES[t.ent.sale].desc}\n\n${fmtCoins(HR.HORSES[t.ent.sale].price)} from the stablemaster, ${this.S.npcs.stable_er?.name || 'at the stable'}.`); return; }
@@ -2474,6 +2484,7 @@ export class Game {
   // the borderlands; `at` is where you stood in the city when you saved (S.abroad.pos), else its gate.
   enterCity(region, at = null) {
     const S = this.S;
+    this.endCourt();
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     this.world = new World(S.flags, cityGenerator(region, S.flags));
@@ -2511,6 +2522,7 @@ export class Game {
   leaveCity() {
     const S = this.S;
     if (!this.city) return;
+    this.endCourt(); // the gates shut before the city's edits are kept
     (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits();
     this.enterWorld(null);
     this.autosave('left city', true);
@@ -2520,6 +2532,7 @@ export class Game {
   // you stood on your land when you saved, S.cityEdits.estate what you changed there.
   enterEstate(at = null) {
     const S = this.S;
+    this.endCourt();
     if (!S.estate) return;
     this.entities.clear();
     this.convoy = null; this.aboard = null;
@@ -2776,8 +2789,21 @@ export class Game {
   // Brought into the Tomb (world/tomb.js, game/tomb.js): why is 'prison', 'captive', 'summons' or 'guest'; first is what you
   // last saw outside. S.pos and S.edits keep where you were in the borderlands, to come back to; nothing inside is
   // ever saved, and while you are there nothing else can start a scene (scenes.active).
+  // An audience at court (game/court.js, rpg/court.js): granted at the Royal Chamberlain's list in Re-Estize or the
+  // Palace Secretary's in Arwintar, once the requirements are met.
+  startAudience(region) {
+    const S = this.S;
+    if (this.court || this.tomb || this.city?.region !== region || !this.world.plan.meta.court) return false;
+    if (CT.audienceCheck(S, region, this.careerCtx()).length) return false;
+    CT.grant(S, region);
+    this.court = new CourtAudience(this, region);
+    this.court.start();
+    return true;
+  }
+  endCourt() { if (this.court) this.court.end(true); this.court = null; }
   enterTomb(why, first = '') {
     const S = this.S, p = this.player.body.pos;
+    this.endCourt();
     if (this.riding) this.dismount(null); // your horse stays where they took you
     if (!this.city) { S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
     this.ui.closeScene?.();

@@ -182,9 +182,7 @@ test('travel: city markets, the arena ladder, the tunnels and the court', () => 
   assert.ok(TR.BLACKMARKET.every((id) => ITEMS[id]));
   const S = state(10);
   assert.ok(TR.tunnelFight(10).members.every(([m]) => MONSTERS[m]));
-  assert.ok(TR.courtCheck(S).some((p) => /nobles/.test(p)));
-  S.title = { id: 'knight' }; S.abroad = { region: 'capital', court: false };
-  assert.deepEqual(TR.courtCheck(S), []);
+  // the royal court is an audience you walk into now: tests/court.test.mjs
 });
 
 test('guild base: building rooms, upkeep, training, contracts, the vault', () => {

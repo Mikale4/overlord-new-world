@@ -185,7 +185,7 @@ function npcMenu(g, n, ent, calmed) {
   // Trade: in a foreign city you walk, each keeper's goods are their venue's (rpg/travel.js CITY_SHOPS)
   if (n.city && n.venue && VENUE_LABEL[n.venue]) {
     const h = hourOf(S.t), open = n.venue === 'market' ? h >= 7 && h <= 18.5 : n.venue === 'arena' ? h >= 8 && h < 18 : true; // the arenas fight from eight till six
-    const label = n.venue === 'home' ? `I need passage back to ${n.city === 'capital' ? 'E-Rantel' : 'the Kingdom'}.` : VENUE_LABEL[n.venue];
+    const label = n.venue === 'home' ? `I need passage back to ${n.city === 'capital' ? 'E-Rantel' : 'the Kingdom'}.` : n.venue === 'court' ? `I would like an audience with ${n.city === 'capital' ? 'His Majesty' : 'His Majesty the Emperor'}.` : VENUE_LABEL[n.venue];
     if (attitude(n) === 'hateful') opts.push({ label: `${label} (they refuse to deal with you)`, off: true, fn: () => null });
     else opts.push({ label, off: !open, fn: () => { g.ui.openAbroad(n.venue, n); return null; } });
   }

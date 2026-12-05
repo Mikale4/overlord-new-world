@@ -1703,7 +1703,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   or refuse non-humans.
 - **Arwintar is a city you walk.** Take the east road to the Empire and the coach sets you down in the yard outside
   the West Gate of a walled capital on its own map: avenues to a central plaza and its market stalls, the Imperial
-  Palace behind its railings and barred gate, the Imperial Magic Academy with a tower you can climb, the Imperial Arena with seats
+  Palace behind its railings and barred gate (opened for an audience with the Emperor: see *Audiences at court*),
+  the Imperial Magic Academy with a tower you can climb, the Imperial Arena with seats
   and a sand floor, the Imperial Armoury, the Singing Apple Pavilion, the knights' barracks and their cells, and
   streets of houses. About a hundred people live there on their own routines: Imperial Knights hold eight posts in
   two shifts, merchants keep the stalls by day, the arena crowd fills the stands, families go home at night. Talk
@@ -1726,11 +1727,65 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the Royal Chamberlain, the coachmaster, the Eight Fingers' fence and his ruffians in the Warehouse District,
   beggars, two sellswords for hire at the Rock Dragon's Tail, noble families with their servants, and households
   of craftsmen, clerks and warehouse hands. Each keeper sells their own goods and buys only what they deal in. The
-  priests heal your whole party for an offering (not if your deeds are dark enough), the Chamberlain arranges your
-  hearing at court, the fence sells what the law forbids, and the coachmaster books the journey home.
+  priests heal your whole party for an offering (not if your deeds are dark enough), the Chamberlain takes your
+  petition for an audience with the King (see *Audiences at court*), the fence sells what the law forbids, and
+  the coachmaster books the journey home.
   On day 58 the timeline's demon riot burns a block of the Merchant District to the shells. The families who lived
   there shelter in the temple until day 110, when the street is rebuilt. You see both, the map shows the burned
   houses, and it happens whether you are in the city or not.
+
+**Audiences at court**
+- **The King and the Emperor receive you in their throne rooms, and you walk in.** Ask at the list: the Royal
+  Chamberlain at the foot of Ro-Lente Castle's bridge in Re-Estize, or the Palace Secretary at the palace garden
+  gate in Arwintar. If you are received, the gates open: in Re-Estize the portcullis goes up, the doors behind it
+  and the palace doors swing open; in Arwintar the gilt garden gate and the pavilion doors. A Royal Guard or an
+  Imperial Knight comes out for you and leads you through the grounds to the throne room's doors (he waits if you
+  fall behind). Walk up the carpet: when you reach the foot of the dais, the ruler speaks to you. Climb toward the
+  throne before then and a guard puts you back.
+- **The throne rooms are built.** Re-Estize: the Valencia Palace's whole ground floor, two storeys high, marble with
+  a border of gold, a red carpet from the doors, two rows of gilt pillars with lanterns, the Kingdom's red banners
+  between the windows, chandeliers, a coffered ceiling, and at the north end, under the keep, a dais with King
+  Ramposa III on a throne of gold and red velvet. Arwintar: a hall three storeys high in the middle of the palace,
+  walled in marble, a blue carpet, gilt pillars, the Empire's blue banners, and Emperor Jircniv on a throne of gold
+  and blue velvet.
+- **Who is there follows the story.** At the King's court: Gazef Stronoff beside the throne until he dies (at the
+  Katze Plains on day 160, or before if someone killed him), Princess Renner on the dais with Climb below it, the
+  Royal Guard down the carpet and nobles along the walls. At the Emperor's: two of the Four Imperial Knights,
+  Baziwood Peshmel and Nimble Arc Dale Anoch, at the foot of the dais, Fluder Paradyne beside the throne until the
+  Emperor has been to the Tomb (the ultimatum, day 140), Imperial Knights down the carpet and officials. After the
+  audience you can speak to them all; each has their own words.
+- **Who is received.** Both rulers receive from the 9th hour to the 5th after noon, once a visit, and not the same
+  person twice in seven days. The King receives nobles of the Kingdom, mithril-rank adventurers or better, and
+  anyone with Crown standing of 30; the Chamberlain wants 300c in gifts. The Emperor receives level 20 or better,
+  mithril rank or better, Empire standing of 30, or anyone who has seen the Sorcerer King's Tomb or its master, and
+  his secretary takes no gifts. A title alone is nothing to him. Neither lets in an inhuman the realm knows for
+  one, nor someone it counts an enemy (standing -20 or lower).
+- **What you can ask for, and what comes of it.**
+  - Offer your sword to the King (Crown +8), or your services to the Emperor (Empire +8).
+  - Be made the next noble rank in person, if a merit petition for it would succeed (the same rules as the noble
+    path: level, standing, a deed and the fee). The King knights you with Gazef's sword then and there, with no
+    six days' wait for letters patent. If you have already petitioned for that rank, it is granted here and the
+    fee is not paid twice. Only the King does this, and only while E-Rantel is still the Kingdom's.
+  - Tell what you know of the Tomb, once at each court, if you have seen it or met its master. The King pays
+    300c (Crown +6); before the ultimatum his nobles laugh, and Gazef tells them he has met Ainz Ooal Gown. The
+    Emperor pays 1,200c (Empire +10), or 2,400c once he has been to the Tomb himself. If you serve or trade with the
+    Tomb, it hears of it: favour -30, Nazarick standing -15.
+  - Ask for a reward for your service, with standing of 40 or more, once in 30 days: 200c + 40c per level, more
+    with more standing (standing -2 for asking).
+  - Or ask for nothing (standing +2 with the Crown, +1 with the Empire).
+- **Leaving.** Walk out of the grounds, or ask the guard by the doors to see you out; stay two hours after the
+  audience and you are seen out. The gates shut behind you. Walk off before you are received and the gates shut
+  too, and the gifts stay given. Nothing can be saved during an audience: the gates are opened only while it lasts,
+  and no save ever holds them open.
+- **What is the books' and what is this game's.** From the books: the King's court in the Valencia Palace inside
+  Ro-Lente Castle, Ramposa III's age (about sixty), his thirty-nine years on the throne and how the war broke him;
+  Renner, the Golden Princess, and her golden hair; Jircniv's blond hair and amethyst-purple eyes; Fluder's age
+  (over two hundred) and his white beard nearly half his height; Baziwood as the only commoner of the Four Knights
+  and their acting leader, Nimble as a baron's son the Emperor raised to count; Gazef's meeting with Ainz at Carne.
+  This game's: both throne rooms and their layout, the Palace Secretary, every requirement, hour, price and amount,
+  everything anyone says, the King's white hair and beard and both rulers' crowns and clothes, Renner's blue eyes
+  and gown, how Baziwood and Nimble look, and when Fluder leaves the Emperor's side (in the books he goes over to
+  Ainz; here he is simply gone from court after the ultimatum, which is this game's timing).
 
 **Guild base**
 - Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
@@ -1884,9 +1939,9 @@ These are honestly missing or only partial. None of them has a button pretending
   still travel off-screen, and their road is a roll of the dice.
 - **Only Arwintar and the Royal Capital are walkable.** The Holy City, the Council State and the dwarven tunnels
   are still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. The
-  palaces stay shut: in Arwintar behind its barred gate, in Re-Estize behind the castle's portcullis. There is no
-  audience with the Emperor or the King, and the court is a hearing you buy, not a room you walk into. During the
-  capital's riot the fire is there but the demons are not; you will not meet Jaldabaoth in the streets.
+  palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
+  the King do not hand out errands or commissions. During the capital's riot the fire is there but the demons are
+  not; you will not meet Jaldabaoth in the streets.
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.

@@ -14,7 +14,7 @@ const FAMILY = ['Aschenbach', 'Brandt', 'Dornfeld', 'Eisenhart', 'Falkenrath', '
 
 export const CITY_TITLES = {
   knight: 'Imperial Knight', guardsman: 'Imperial Guard', registrar: 'Academy Registrar', student: 'Academy Student', armourer: 'Imperial Armourer',
-  arena: 'Arena Master', coach: 'Coachmaster', worker: 'Worker', spectator: 'Arena-goer', citizen: 'Citizen', clerk: 'Imperial Clerk', craftsman: 'Craftsman',
+  arena: 'Arena Master', secretary: 'Palace Secretary', coach: 'Coachmaster', worker: 'Worker', spectator: 'Arena-goer', citizen: 'Citizen', clerk: 'Imperial Clerk', craftsman: 'Craftsman',
 };
 
 const KNIGHT_LOOK = { armor: 'plate', armorCol: 0xb89a4a, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x2a2f6a };
@@ -108,6 +108,10 @@ export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
   }
   // the barber's chair on the plaza (rpg/barber.js): their own seed, so nobody else in the city changes name
   if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be5), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'arw_barber', name: `${br.pick(sex === 'f' ? FIRST_F : FIRST_M)} ${br.pick(FAMILY)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0xe8e0d0 } }); }
+  // the Palace Secretary at the garden gate, who keeps the list of those the Emperor will receive (rpg/court.js): their
+  // own seed too. The post is this game's.
+  if (M.palaceGate) { const sr = new RNG(seed ^ 0x5ec2e7), sex = sr.chance(0.5) ? 'm' : 'f'; add({ id: 'arw_secretary', name: `${sr.pick(sex === 'f' ? FIRST_F : FIRST_M)} ${sr.pick(FAMILY)}`, sex, role: 'clerk', title: CITY_TITLES.secretary, sched: 'official', home: houseFor(B, 9), bed: 0, workAt: M.palaceGate, venue: 'court',
+    look: { armor: 'fine', armorCol: 0x26306e, hair: 0x3a3a3a }, lvl: 10, bio: 'Keeps the Emperor\'s list at the palace gate. Takes no gifts, forgets nothing, and has never once been wrong about who is worth an hour of His Majesty\'s time.' }); }
   applyTailors(npcs); // the tailor among the stalls (rpg/tailor.js)
   applyBarbers(npcs);
   return npcs;

@@ -285,6 +285,8 @@ export const GREET = [
   { id: 'cap_acolyte', l: ['"Peace of the Four on you. Are you hurt? The Father will see you."'] },
   { id: 'cap_chamberlain', l: ['"The King hears petitions when he is able. A gift for the court eases the waiting, I find."'] },
   { id: 'cap_chamberlain', when: (c) => c.titled >= 2, w: 3, l: ['"{lord}. The court is always glad of a loyal house. Shall I see if His Majesty is receiving?"'] },
+  { id: 'arw_secretary', l: ['"{tod}. His Majesty receives people of ability. I decide who has it. Please do not offer me money; the last man who did is still explaining himself."', '"The Emperor\'s time is the most valuable thing in the Empire. I keep the list of who may have some."'] },
+  { id: 'arw_secretary', when: (c) => c.arc('ultimatum'), w: 2, l: ['"His Majesty has been... very busy, since he came back from the grasslands. He still receives. He wants to hear everything."'] },
   { id: 'cap_coachmaster', l: ['"The post coach to E-Rantel, by the East Road. Most of a week, if the roads are kind. They seldom are."'] },
   { id: 'cap_fence', l: ['"You\'re lost, friend. Unless you\'re not. Which is it?"'] },
   { id: 'cap_ruffian', l: ['"Move along. This street belongs to someone, and it isn\'t you."', '"The Fingers don\'t like strangers looking at their doors."'] },

@@ -932,6 +932,24 @@ export const PRESETS = {
   imperial_mage: { race: 'human', armor: 'robe', armorCol: 0x26306e, trim: 0xd4a82a, helm: 'none', weapon: 'staff', metal: 'gold', cape: 0x1a2250 },
   imperial_standard: { race: 'human', armor: 'plate', armorCol: 0xc0a040, helm: 'greathelm', weapon: 'banner', metal: 'empire', cape: 0x2a2a6a },
   imperial_captain: { race: 'human', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0x6a1a2a, scale: 1.05 },
+  // The two courts you can walk into (game/court.js). King Ramposa III: about sixty, thirty-nine years on the throne
+  // and worn thin by them (the books); his white hair and beard, the crown and the red of his robes are this game's.
+  ramposa: { race: 'human', sex: 'm', armor: 'fine', armorCol: 0x8a1a24, cape: 0xa32b2b, helm: 'crown', hair: 0xe8e6ea, hairStyle: 2, beard: 'long', lines: true, build: 'slim', weapon: 'none', skin: 0xe0b898 },
+  // Princess Renner, the Golden Princess, his daughter: golden hair (the books); her blue eyes and white gown are this game's
+  renner: { race: 'human', sex: 'f', armor: 'fine', armorCol: 0xf0ece4, hair: 0xe8c860, hairStyle: 0, eyes: 0x3a6ab8, weapon: 'none' },
+  // Emperor Jircniv Rune Farlord El Nix: a young man with blond hair and eyes of clear purple like amethysts (the
+  // books); his clothes of the Empire's blue under a crimson cape, and the crown, are this game's
+  jircniv: { race: 'human', sex: 'm', armor: 'fine', armorCol: 0x26306e, cape: 0x7a1a2a, helm: 'crown', hair: 0xe8d070, hairStyle: 0, eyes: 0x9a5ad8, weapon: 'none' },
+  // Fluder Paradyne, the Empire's Head Court Magic Caster: over two hundred years old, his white beard nearly half as
+  // long as he is tall (the books); the robe in the Academy's blue is this game's
+  fluder: { race: 'human', sex: 'm', armor: 'robe', armorCol: 0x26306e, trim: 0xd4a82a, hair: 0xf0ece0, hairStyle: 2, beard: 'great', lines: true, build: 'slim', weapon: 'staff', metal: 'gold' },
+  // two of the Four Imperial Knights, the Emperor's guards: Baziwood Peshmel, their acting leader and the only commoner
+  // among them, and Nimble Arc Dale Anoch, a baron's second son (the books); how they look is this game's
+  baziwood: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', cape: 0x26306e, hair: 0x2a2018, hairStyle: 1, beard: 'stubble', build: 'stocky' },
+  nimble: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0xd4b050, trim: 0x26306e, weapon: 'sword', metal: 'steel', shield: true, cape: 0x26306e, hair: 0x8a6a3a, hairStyle: 0, build: 'slim' },
+  // the Royal Guard in the throne room, and the nobles who stand about at court
+  royal_guard: { race: 'human', armor: 'plate', armorCol: 0xd0d0d8, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0xa32b2b },
+  courtier: { race: 'human', armor: 'fine', weapon: 'none' },
   // bodies for NPCs the player creates
   golem: { race: 'automaton', armor: 'plate', armorCol: 0x7a7468, skin: 0x8a8478, helm: 'greathelm', weapon: 'club', metal: 'iron', scale: 1.35 },
   homunculus: { race: 'human', armor: 'robe', armorCol: 0x4a3a5a, skin: 0xc8d8b8, hair: 0x2a3a2a, scale: 0.62 },

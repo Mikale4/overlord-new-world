@@ -5,7 +5,9 @@
 // Castle, the merchants' tall houses along the East Road, the Old Town round the Temple of the Four Gods, and the
 // mud lanes, sheds and warehouses of the south, where the Eight Fingers keep a brothel with a back room.
 // Ro-Lente Castle stands in the north-west behind its moat and its curtain wall of twelve towers, the Valencia
-// Palace and its keep inside; the gate stays shut. After the night Jaldabaoth came (sim/director.js
+// Palace and its keep inside. Its gate stays shut, except for someone the King has agreed to receive (game/court.js):
+// then the portcullis goes up and the palace doors open on the throne room, which runs the length of the palace's
+// ground floor to the King's throne under the keep. After the night Jaldabaoth came (sim/director.js
 // capital_riot) a part of the merchant district stands burned until it is rebuilt.
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
@@ -46,6 +48,13 @@ function rectDist(r, x, z) { return Math.max(r.x0 - x, x - r.x1, r.z0 - z, z - r
 const CASTLE = rect(68, 62, 116, 104), MOAT = 4.5; // the curtain wall; the moat runs round it
 const CX0 = 92; // the castle gate and the bridge, on its south side
 const PALACE = rect(76, 70, 108, 90), KEEP = { x: 92, z: 75, r: 5, h: 30 };
+// The throne room: the palace's ground floor, two storeys high, from the doors in its south front to the dais at
+// the north end, under the keep. The layout is this game's; the books put the King's audiences in the Valencia
+// Palace without drawing the room.
+const ROOM = { x0: PALACE.x0 + 1, x1: PALACE.x1 - 1, z0: PALACE.z0 + 1, z1: PALACE.z1 - 1, top: BASE + 13 };
+const RDAIS = { x0: 85, x1: 99, z0: ROOM.z0, z1: 75, top: BASE + 2 }, RSTEP = { x0: 88, x1: 96, z0: 76, z1: 77 };
+const RTHRONE = { x: CX0, y: BASE + 3, z: 72 }; // the seat (whoever sits on it sits a block up)
+const RPILLARS = [86, 98].flatMap((x) => [79, 83, 87].map((z) => ({ x, z })));
 const PLAZA = rect(110, 124, 146, 150), WELL = { x: 128, z: 137 };
 const COACH = rect(226, 116, 250, 147); // the coach station outside the East Gate
 const FIRE = { x: 188, z: 152, r: 24 }; // where the flames went through the merchant district
@@ -126,6 +135,7 @@ function treeSpot(x, z) {
 export function capDistrictAt(x, z) {
   const sd = wallSD(x, z);
   if (sd > 0.5) return rectDist(COACH, x, z) < 6 || (x > GATE.x && Math.abs(z - 132) < 10) ? 'Re-Estize: the East Road' : 'Re-Estize: outside the walls';
+  if (inRect(ROOM, x, z)) return 'Ro-Lente Castle: the throne room';
   if (rectDist(CASTLE, x, z) <= MOAT + 1) return 'Re-Estize: Ro-Lente Castle';
   if (inRect(PLAZA, x, z, 3)) return 'Re-Estize: the Central Plaza';
   if (x > 196 && Math.abs(z - 132) < 14) return 'Re-Estize: the East Gate';
@@ -324,14 +334,15 @@ function castlePlan(out) {
         // the Valencia Palace: white plaster on a stone base, tall windows in two storeys, a slate roof
         if (inRect(P, x, z)) {
           const shell = x === P.x0 || x === P.x1 || z === P.z0 || z === P.z1;
-          p.set(x, BASE, z, B.STONEBRICK);
+          p.set(x, BASE, z, z === P.z1 && Math.abs(x - CX0) <= 1 ? B.CARPET : B.STONEBRICK);
           for (let y = BASE + 1; y <= BASE + 14; y++) {
             let b = 0;
             if (shell) {
               b = y <= BASE + 2 ? B.STONEBRICK : y === BASE + 7 || y === BASE + 14 ? B.STONEBRICK : B.PLASTER;
               const along = z === P.z0 || z === P.z1 ? x - P.x0 : z - P.z0;
               if ((y >= BASE + 4 && y <= BASE + 5 || y >= BASE + 10 && y <= BASE + 11) && along % 4 === 2) b = B.GLASS;
-            } else if (y === BASE + 7) b = B.PLANKS;
+              if (z === P.z1 && Math.abs(x - CX0) <= 1 && y <= BASE + 4) b = 0; // the doorway behind the porch doors
+            }
             p.set(x, y, z, b);
           }
           for (let i = 0; i <= 8; i++) {
@@ -364,6 +375,7 @@ function castlePlan(out) {
           for (let k = 0; k <= K.r + 2; k++) if (kr <= K.r + 0.5 - k * 0.7 && kr > K.r - 0.6 - k * 0.7) p.set(x, BASE + K.h + 2 + k, z, B.ROOF_SLATE);
           if (Math.round(x) === K.x && Math.round(z) === K.z) { for (let y = BASE + K.h + 2; y <= BASE + K.h + 9; y++) p.set(x, y, z, B.ROOF_SLATE); p.set(x, BASE + K.h + 10, z, B.GOLD); p.set(x, BASE + K.h + 11, z, B.BANNER_KING); }
         }
+        if (inRect(ROOM, x, z)) throneRoom(p, x, z); // through the keep's foot: the keep rises from its ceiling
       });
       // the twelve towers, standing out into the moat
       for (const t of CTOWERS) p.cols(t.x - 4, t.z - 4, t.x + 4, t.z + 4, (x, z) => {
@@ -379,6 +391,37 @@ function castlePlan(out) {
     },
   });
   take(x0, z0, x1, z1);
+}
+
+// One column of the throne room: marble floor with a border of gold, the red carpet from the doors to the throne,
+// the dais and its step, the throne of gold and red velvet with the Kingdom's banner behind it, two rows of pillars
+// with lanterns, banners down the walls between the windows, chandeliers, and a coffered ceiling of dark wood.
+function throneRoom(p, x, z) {
+  const T = ROOM, carpet = Math.abs(x - CX0) <= 1, border = x === T.x0 + 1 || x === T.x1 - 1 || z === T.z1 - 1;
+  p.set(x, BASE, z, carpet && z > RTHRONE.z ? B.CARPET : border ? B.GOLD : B.MARBLE);
+  for (let y = BASE + 1; y <= T.top; y++) p.set(x, y, z, 0);
+  p.set(x, T.top + 1, z, (x - CX0) % 4 === 0 && (z - T.z0) % 4 === 1 ? B.GOLD : B.DARK_PLANKS);
+  if (inRect(RDAIS, x, z)) {
+    p.set(x, BASE + 1, z, B.MARBLE);
+    p.set(x, RDAIS.top, z, carpet && z > RTHRONE.z ? B.CARPET : z === RDAIS.z1 || x === RDAIS.x0 || x === RDAIS.x1 ? B.GOLD : B.MARBLE);
+  }
+  if (inRect(RSTEP, x, z)) p.set(x, BASE + 1, z, carpet ? B.CARPET : B.MARBLE);
+  // the throne: a high back of red velvet in a frame of gold, gold arms, a red seat
+  if (z === RTHRONE.z - 1 && Math.abs(x - CX0) <= 1) for (let y = RTHRONE.y; y <= RTHRONE.y + 4; y++) p.set(x, y, z, x === CX0 && y > RTHRONE.y && y < RTHRONE.y + 4 ? B.WOOL_RED : B.GOLD);
+  if (z === RTHRONE.z - 1 && x === CX0) p.set(x, RTHRONE.y + 5, z, B.GOLD);
+  if (z === RTHRONE.z && Math.abs(x - CX0) <= 1) p.set(x, RTHRONE.y, z, x === CX0 ? B.WOOL_RED : B.GOLD);
+  if (z === RTHRONE.z && Math.abs(x - CX0) === 4) p.set(x, RTHRONE.y, z, B.LANTERN); // lanterns either side of it
+  // the Kingdom's banner on the wall behind the throne, on a rod of gold
+  if (z === T.z0 && Math.abs(x - CX0) <= 3) { for (let y = BASE + 9; y <= BASE + 12; y++) p.set(x, y, z, B.BANNER_KING); p.set(x, BASE + 13, z, B.GOLD); }
+  // banners down the side walls between the windows, a lantern under each
+  if ((x === T.x0 || x === T.x1) && (z - PALACE.z0) % 4 === 0) { for (let y = BASE + 6; y <= BASE + 9; y++) p.set(x, y, z, B.BANNER_KING); p.set(x, BASE + 4, z, B.LANTERN); }
+  // the pillars, gilt at foot and head, a lantern on the side toward the carpet
+  for (const q of RPILLARS) {
+    if (q.x === x && q.z === z) { for (let y = BASE + 1; y <= T.top; y++) p.set(x, y, z, y === BASE + 1 || y >= T.top - 1 ? B.GOLD : B.MARBLE); }
+    if (q.x + (q.x < CX0 ? 1 : -1) === x && q.z === z) p.set(x, BASE + 5, z, B.LANTERN);
+  }
+  // two chandeliers over the carpet, on chains of gold
+  if (x === CX0 && (z === 81 || z === 86)) { for (let y = BASE + 11; y <= T.top; y++) p.set(x, y, z, B.GOLD); p.set(x, BASE + 10, z, B.LANTERN); }
 }
 
 // The Central Plaza: a well under a little roof, the market stalls, benches, lamps.
@@ -664,9 +707,32 @@ export function capitalPlan() {
   ];
   M.coach = { work: { x: 236, y: BASE + 1, z: 128 } };
   M.castleGate = { x: CX0 + 2, y: BASE + 1, z: CASTLE.z1 + 7 };
+  M.court = courtMeta();
   M.fire = FIRE;
   PLAN = out;
   return out;
+}
+
+// Where an audience happens (game/court.js): the blocks that open for it (the portcullis and the doors behind it,
+// the palace doors), the throne and the foot of its dais, where the court stands, the way in, and the palace
+// grounds you are shown out of afterwards.
+function courtMeta() {
+  const gates = [], C = CASTLE, P = PALACE;
+  for (let x = CX0 - 2; x <= CX0 + 2; x++) for (let y = BASE + 1; y <= BASE + 6; y++) { gates.push({ x, y, z: C.z1, b: B.IRON_BARS }); gates.push({ x, y, z: C.z1 - 2, b: B.DARK_PLANKS }); }
+  for (let x = CX0 - 1; x <= CX0 + 1; x++) for (let y = BASE + 1; y <= BASE + 4; y++) gates.push({ x, y, z: P.z1 + 1, b: B.DARK_PLANKS });
+  const y = BASE + 1, dy = RDAIS.top + 1;
+  return {
+    gates, grounds: { x0: C.x0, z0: C.z0, x1: C.x1, z1: C.z1 }, room: { ...ROOM },
+    throne: { ...RTHRONE }, foot: { x: CX0, y, z: RSTEP.z1 + 2 }, stepZ: RSTEP.z0, // you may come no nearer than the foot of the step
+    usher: { x: CX0 + 2, y, z: C.z1 + 4 }, out: { x: CX0, y, z: C.z1 + 8 },
+    path: [{ x: CX0, z: C.z1 + 3 }, { x: CX0, z: C.z1 - 6 }, { x: CX0, z: P.z1 + 6 }, { x: CX0, z: P.z1 - 1 }, { x: CX0, z: RSTEP.z1 + 7 }, { x: CX0 - 3, z: RSTEP.z1 + 9 }],
+    spots: {
+      gazef: { x: CX0 + 3, y: dy, z: RTHRONE.z + 2, yaw: -0.3 },
+      renner: { x: CX0 - 4, y: dy, z: RTHRONE.z + 2, yaw: 0.3 }, climb: { x: RDAIS.x0 - 1, y, z: RDAIS.z1 + 1, yaw: 0.6 },
+      guards: [[CX0 - 2, 82, Math.PI / 2], [CX0 + 2, 82, -Math.PI / 2], [CX0 - 2, 86, Math.PI / 2], [CX0 + 2, 86, -Math.PI / 2]].map(([x, z, yaw]) => ({ x, y, z, yaw })),
+      nobles: [[82, 81, 1.2], [83, 85, 1.5], [81, 88, 1.9], [102, 80, -1.3], [101, 84, -1.6], [103, 87, -1.4]].map(([x, z, yaw]) => ({ x, y, z, yaw })),
+    },
+  };
 }
 
 // ------------------------------------------------------------------------------------------ the map screen

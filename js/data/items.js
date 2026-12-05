@@ -7,15 +7,21 @@ import { defineCanonItems } from './canon_items.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
 
 // Tempered gear (rpg/smithing.js temperPlan) has its own id, the plain id with '+1' to '+3' on the end. Those are
-// made the first time anything asks for one, so a save that holds a 'longsword_steel+2' finds it waiting.
+// made the first time anything asks for one, so a save that holds a 'longsword_steel+2' finds it waiting. A piece
+// tempered to +3 can take one thing more, a rune cut into it by a runesmith (rpg/smithing.js runePlan; Gondo
+// Firebeard, once your guild has paid for his research): '+4', a fourth level, written "rune-carved".
 const STORE = {};
 export const MAX_TEMPER = 3;
+export const RUNE_TEMPER = 4;
 const TEMPERABLE = new Set(['weapon', 'armor', 'shield', 'head', 'hands', 'feet']);
-export const temperOf = (id) => +(/\+([1-3])$/.exec(id || '')?.[1] || 0);
-export const baseOf = (id) => (id || '').replace(/\+[1-3]$/, '');
+export const temperOf = (id) => +(/\+([1-4])$/.exec(id || '')?.[1] || 0);
+export const baseOf = (id) => (id || '').replace(/\+[1-4]$/, '');
 export const canTemper = (id) => TEMPERABLE.has(STORE[baseOf(id)]?.type) && !STORE[baseOf(id)]?.canon && temperOf(id) < MAX_TEMPER; // the story's own pieces are as they are
+export const canRune = (id) => TEMPERABLE.has(STORE[baseOf(id)]?.type) && !STORE[baseOf(id)]?.canon && temperOf(id) === MAX_TEMPER;
 function tempered(base, n) {
-  const b = STORE[base], t = { ...b, id: `${base}+${n}`, name: `${b.name} +${n}`, base, temper: n, value: Math.round(b.value * (1 + 0.5 * n)) };
+  const b = STORE[base], rune = n === RUNE_TEMPER;
+  const t = { ...b, id: `${base}+${n}`, name: rune ? `Rune-carved ${b.name} +${MAX_TEMPER}` : `${b.name} +${n}`, base, temper: n, value: Math.round(b.value * (1 + 0.5 * n) * (rune ? 1.5 : 1)) };
+  if (rune) { t.rune = true; t.desc = `${b.desc ? b.desc + ' ' : ''}Tempered three times, and cut with a dwarven rune of strength: as good as a fourth temper.`; }
   if (b.type === 'weapon') {
     t.dmg = [b.dmg[0] + n, Math.max(b.dmg[1] + n, Math.round(b.dmg[1] * (1 + 0.1 * n)))]; // +n and +10% a level at the top
     if (b.matk) t.matk = b.matk + n;
@@ -24,10 +30,10 @@ function tempered(base, n) {
 }
 export const ITEMS = new Proxy(STORE, {
   get(t, k) {
-    if (typeof k === 'string' && !(k in t)) { const m = /^(.+)\+([1-3])$/.exec(k); if (m && TEMPERABLE.has(t[m[1]]?.type)) t[k] = tempered(m[1], +m[2]); }
+    if (typeof k === 'string' && !(k in t)) { const m = /^(.+)\+([1-4])$/.exec(k); if (m && TEMPERABLE.has(t[m[1]]?.type)) t[k] = tempered(m[1], +m[2]); }
     return t[k];
   },
-  has(t, k) { return k in t || (typeof k === 'string' && /\+[1-3]$/.test(k) && TEMPERABLE.has(t[baseOf(k)]?.type)); },
+  has(t, k) { return k in t || (typeof k === 'string' && /\+[1-4]$/.test(k) && TEMPERABLE.has(t[baseOf(k)]?.type)); },
 });
 const add = (id, o) => { STORE[id] = { id, stack: false, weight: 1, value: 1, ...o }; return STORE[id]; };
 

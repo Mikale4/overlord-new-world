@@ -129,14 +129,15 @@ const NAMED = [
   { id: 'shasryu', name: 'Shasryu Shasha', sex: 'm', race: 'lizardman', role: 'lizardman', place: 'greenclaw', look: { armor: 'hide', weapon: 'greatsword', scale: 1.15 }, canon: true, lvl: 16, bio: 'Chieftain of the Green Claw tribe, Zaryusu\'s elder brother.' },
   // The chiefs of the other four tribes of the Great Lake (their villages: world/structures.js lizardVillagePlan).
   // Names, tribes and what is said of them are the story's; their levels, looks past Crusch's white scales and
-  // Zenberu's great right arm, and how they spend their days are this game's.
+  // how they spend their days are this game's. Zenberu's level (18), his monk's fighting and his great right arm (his
+  // epithet, "Rampaging Giant Arm") are the story's.
   { id: 'sukyu', name: 'Sukyu Juju', sex: 'm', race: 'lizardman', role: 'lizardman', title: 'Chief of the Small Fang', place: 'smallfang', hut: 1, look: { armor: 'hide', weapon: 'spear', scale: 1.08 }, canon: true, lvl: 13,
     bio: 'Chieftain of the Small Fang tribe. The Small Fang fought on the winning side, with the Green Claw and the Razor Tail, in the old war over the lake\'s fishing grounds.' },
   { id: 'kyuku', name: 'Kyuku Zuzu', sex: 'm', race: 'lizardman', role: 'lizardman', title: 'Chief of the Razor Tail', place: 'razortail', hut: 2, look: { armor: 'hide', weapon: 'axe', scale: 1.1 }, canon: true, lvl: 13,
     bio: 'Chieftain of the Razor Tail tribe, one of the three tribes that won the old war over the lake\'s fishing grounds.' },
   { id: 'crusch', name: 'Crusch Lulu', sex: 'f', race: 'lizardman', role: 'lizardman', title: 'Acting Chief of the Red Eye', place: 'redeye', hut: 0, look: { armor: 'robe', armorCol: 0x8a2a2a, weapon: 'staff', skin: 0xeee8de, eyes: 0xd02020 }, canon: true, lvl: 12,
     bio: 'An albino lizardman, white-scaled and red-eyed, a druid, and the acting chieftain of the Red Eye tribe. Her white scales set her apart from her own people all her life.' },
-  { id: 'zenberu', name: 'Zenberu Gugu', sex: 'm', race: 'lizardman', role: 'lizardman', title: 'Chief of the Dragon Tusk', place: 'dragontusk', hut: 1, look: { armor: 'hide', weapon: 'none', scale: 1.3, bulky: true }, canon: true, lvl: 17,
+  { id: 'zenberu', name: 'Zenberu Gugu', sex: 'm', race: 'lizardman', role: 'lizardman', title: 'Chief of the Dragon Tusk', place: 'dragontusk', hut: 1, preset: 'zenberu', look: { armor: 'hide', weapon: 'none', scale: 1.3, bulky: true, bigArm: 1.4 }, canon: true, lvl: 18,
     bio: 'Chieftain of the Dragon Tusk, the strongest warrior of the lake, who fights with his bare hands; his right arm is far bigger than his left. The Dragon Tusk took in what was left of the tribes that lost the old war over the fishing grounds, and he rules them by strength.' },
 ];
 

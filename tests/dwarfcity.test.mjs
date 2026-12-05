@@ -112,7 +112,7 @@ test('the people of Feo Jera: dwarves all, the garrison on its posts, and everyo
   for (const role of ['guard', 'innkeeper', 'merchant', 'clerk', 'child', 'laborer', 'smith']) assert.ok(list.some((n) => n.role === role), role);
   for (const n of list) {
     assert.equal(n.race, 'dwarf', `${n.id} is a dwarf`);
-    assert.equal(n.place, 'dwarves'); assert.equal(n.city, 'dwarves'); assert.ok(n.id.startsWith('feo_'), n.id);
+    assert.equal(n.place, 'dwarves'); assert.equal(n.city, 'dwarves'); assert.ok(n.id.startsWith('feo_') || n.canon, n.id); // (Gondo Firebeard keeps his name)
     assert.ok(n.name && n.name.split(' ').length >= 2 && !n.name.includes('undefined'), `${n.id} has a name (${n.name})`);
     for (const h of [3, 8, 12, 15, 19, 23]) {
       const sc = scheduleFor(n, h, 4);

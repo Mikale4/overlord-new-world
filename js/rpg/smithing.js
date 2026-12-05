@@ -8,7 +8,7 @@
 // orichalcum -> adamantite) and makes it that item: an Iron Longsword becomes a Steel Longsword. Half its weight in new
 // ingots goes in. A smith charges for the labour and can supply ingots you lack from his own stock; at your own anvil
 // you need every ingot and the skill to work the metal.
-import { ITEMS, MATERIALS, MAX_TEMPER, temperOf, baseOf, canTemper } from '../data/items.js';
+import { ITEMS, MATERIALS, MAX_TEMPER, RUNE_TEMPER, temperOf, baseOf, canTemper, canRune } from '../data/items.js';
 
 export const METALS = ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
 export const INGOT = { crude: 'iron_ingot', iron: 'iron_ingot', steel: 'steel_ingot', mithril: 'mithril_ingot', orichalcum: 'orichalcum_ingot', adamantite: 'adamantite_ingot' };
@@ -127,4 +127,16 @@ export function temperPlan(id) {
   const metal = TEMPER_METAL[it.tier || 'beginner'];
   const to = `${base}+${n}`;
   return { from: id, to, metal, ingot: INGOT[metal], need: n, labour: Math.max(20, Math.round(it.value * 0.15 * n)), temper: n, max: MAX_TEMPER };
+}
+
+// Runes: a piece already tempered to +3 can take a dwarven rune cut into it (data/items.js canRune), which works as a
+// fourth temper. Only a runesmith can do it, and there are none left but Gondo Firebeard, once your guild has paid for
+// his research (game/game.js runeState). Two ingots of the metal the piece is tempered in, the gold and silver of the
+// inlay, and most of a day. All of it this game's own.
+export const RUNE_DAYS = 14;
+export const RUNE_HOURS = 8;
+export function runePlan(id) {
+  if (!canRune(id)) return null;
+  const base = baseOf(id), it = ITEMS[base], metal = TEMPER_METAL[it.tier || 'beginner'];
+  return { from: id, to: `${base}+${RUNE_TEMPER}`, metal, ingot: INGOT[metal], need: 2, cost: Math.max(100, Math.round(it.value * 0.4)) };
 }

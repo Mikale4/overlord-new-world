@@ -115,10 +115,20 @@ export function buildCityRoster(plan, region = 'arwintar', seed = 7713) {
   // own seed too. The post is this game's.
   if (M.palaceGate) { const sr = new RNG(seed ^ 0x5ec2e7), sex = sr.chance(0.5) ? 'm' : 'f'; add({ id: 'arw_secretary', name: `${sr.pick(sex === 'f' ? FIRST_F : FIRST_M)} ${sr.pick(FAMILY)}`, sex, role: 'clerk', title: CITY_TITLES.secretary, sched: 'official', home: houseFor(B, 9), bed: 0, workAt: M.palaceGate, venue: 'court',
     look: { armor: 'fine', armorCol: 0x26306e, hair: 0x3a3a3a }, lvl: 10, bio: 'Keeps the Emperor\'s list at the palace gate. Takes no gifts, forgets nothing, and has never once been wrong about who is worth an hour of His Majesty\'s time.' }); }
+  // Foresight, the worker team, at the Singing Apple Pavilion between jobs (sim/director.js workers_offer). Their names,
+  // Hekkeran's two blades, Roberdyck's priesthood and Arche's magic and debts are the story's; their levels, looks and
+  // days are this game's. Kept out of the city's seed, so nobody else here changes name.
+  if (B.arw_inn) for (const f of FORESIGHT_FOLK) add({ ...f, role: 'mercenary', title: 'Worker of Foresight', home: 'arw_inn', work: 'arw_inn:spot', canon: true });
   applyTailors(npcs); // the tailor among the stalls (rpg/tailor.js)
   applyBarbers(npcs);
   return npcs;
 }
+const FORESIGHT_FOLK = [
+  { id: 'hekkeran', name: 'Hekkeran Termite', sex: 'm', preset: 'hekkeran', lvl: 16, bio: 'The leader of Foresight, a worker team: an easy-going swordsman who fights with a blade in each hand.' },
+  { id: 'imina', name: 'Imina', sex: 'f', race: 'half_elf', preset: 'imina', lvl: 15, bio: 'Foresight\'s scout and archer, and Hekkeran\'s partner. Sharp-tongued with everyone else.' },
+  { id: 'roberdyck', name: 'Roberdyck Goltron', sex: 'm', preset: 'roberdyck', lvl: 15, karma: 60, bio: 'Foresight\'s cleric. He was a priest of a temple once, and still talks like one.' },
+  { id: 'arche', name: 'Arche Eeb Rile Furt', sex: 'f', preset: 'arche', lvl: 14, bio: 'Foresight\'s magic caster, a girl of a fallen noble house. Her parents\' debts are hers to pay, and she sends everything she earns to her two little sisters.' },
+];
 
 function houseFor(B, i) {
   const ids = Object.keys(B).filter((k) => k.startsWith('arw_house'));
@@ -538,6 +548,11 @@ function buildFeoRoster(plan, seed) {
       add(r);
     }
   }
+  // Gondo Firebeard, who calls himself a rune developer: a smith of the story's volume 11 (data/story_recruits.js).
+  // That he lodges at the Hammer and Keg and works a borrowed corner of the third forge is this game's. Kept out of the
+  // city's seed.
+  if (B.feo_inn) add({ id: 'gondo', name: 'Gondo Firebeard', sex: 'm', role: 'villager', title: 'Self-styled Rune Developer', preset: 'gondo', home: 'feo_inn', work: B[SMITHS_IDS[2]] ? SMITHS_IDS[2] + ':work' : 'feo_inn:customer', lvl: 11, canon: true,
+    bio: 'The son of a master runesmith, who calls himself a "rune developer". His own runes are worse than an apprentice\'s, and he knows it. Nobody under the mountain thinks runecraft has a future, except him.' });
   // the barber's chair by the market (rpg/barber.js): their own seed, so nobody else in the city changes name
   if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be7), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'feo_barber', name: `${br.pick(sex === 'f' ? DWARF_F : DWARF_M)} ${br.pick(DWARF_FAM)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0x6a5a4a, ...beard(sex) } }); }
   applyTailors(npcs);

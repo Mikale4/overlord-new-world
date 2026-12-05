@@ -9,6 +9,8 @@ const at = (d, h = 0) => d * DAY + h * HOUR;
 const P = (id, r) => ({ x: PLACES[id].x, z: PLACES[id].z, r });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
 const withYou = (G, id) => !!G.S.npcs[id]?.inParty;
+// Foresight, the worker team of Arwintar (sim/cityfolk.js; data/story_recruits.js)
+export const FORESIGHT = ['hekkeran', 'imina', 'roberdyck', 'arche'];
 const names = (G, ids) => { const n = ids.map((id) => G.S.npcs[id]?.name || id); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] || ''; };
 const SWORDS = ['peter', 'lukrut', 'ninya', 'dyne'];
 // Clementine is where the story has her (out roaming the dead places, then at the Bareare shop) until you beat her:
@@ -397,6 +399,37 @@ export const TIMELINE = [
       G.chronicle('After the night of the demons in the capital, the guild makes Momon\'s team "Darkness" adamantite.', 'erantel');
     }
   } },
+  // The workers' raid on the Tomb (the story's volume 7): a noble of the Empire hires teams of workers to explore a
+  // tomb newly found in the Kingdom; they go in, and none come out. Foresight are one of the teams, and in the story
+  // they die there with the rest. The days are this game's; so is the one way out of it, hiring them away
+  // (game/game.js hireForesight), and what the four do after.
+  { id: 'workers_offer', t: at(88, 10), run(G) {
+    G.setFlag('workers.offer', 1);
+    G.rumor('workers_offer', 'a noble of the Empire is hiring workers, several teams of them, to explore a tomb nobody has explored in the Kingdom. He pays in gold, up front.', 'waystation', { offmap: true });
+    if (G.S.abroad?.region === 'arwintar' || G.S.npcs.hekkeran?.met) G.journal?.('Word from Arwintar: a noble is hiring worker teams for a tomb in the Kingdom, and Foresight have taken the job. Arche has told the others it is her last.', true);
+  } },
+  { id: 'workers_leave', t: at(95, 6), run(G) {
+    const hired = !!G.flag('foresight.hired');
+    if (!hired) { for (const id of FORESIGHT) G.npcSet(id, { away: true }); G.setFlag('foresight.gone', 1); }
+    G.chronicle(`Several teams of workers ride out of Arwintar for the tomb in the Kingdom${hired ? '. Foresight are not among them: they are on a job of yours' : ', Foresight among them'}.`, 'arwintar');
+  } },
+  { id: 'workers_raid', label: 'The workers in the Tomb', t: at(99, 22), hinge: 'Foresight on the tomb job, unless you hired them away',
+    needs: (G) => (G.flag('foresight.hired') ? 'hired' : null),
+    alt(G) {
+      G.chronicle('The workers the noble hired go down into the Great Tomb of Nazarick. None of them come out. Foresight were not with them.', 'nazarick', { spoiler: true });
+      return 'You hired Foresight away from the job: the other teams went into the Tomb without them.';
+    },
+    run(G) {
+      G.setFlag('foresight.lost', 1);
+      for (const id of FORESIGHT) if (G.S.npcs[id] && !G.S.npcs[id].guildNPC) G.npcDie(id, 'Went into the Great Tomb of Nazarick with the other workers, and never came out');
+      G.chronicle('The workers the noble hired go down into the Great Tomb of Nazarick, Foresight among them. None of them come out.', 'nazarick', { spoiler: true });
+    } },
+  { id: 'workers_back', t: at(101, 12), run(G) {
+    if (!G.flag('foresight.hired')) return;
+    for (const id of FORESIGHT) G.npcSet(id, { away: false });
+    G.setFlag('foresight.saved', 1);
+    G.journal?.(`Foresight are back at the Singing Apple Pavilion in Arwintar from the job you paid them for. They have heard that none of the teams who took the noble's tomb job came back.${G.S.guild ? ' (Any of the four would join your guild now, if you asked.)' : ''}`, true);
+  } },
   { id: 'ultimatum', t: at(140, 0), run(G) {
     G.rumor('ultimatum', 'the Empire will march on the Katze Plains this autumn as always — but this year it claims an ally: a magic caster king named Ainz Ooal Gown, who says E-Rantel is rightfully his.', 'erantel', { offmap: true });
     G.relation('kingdom|empire', -15);
@@ -457,7 +490,7 @@ function lizardsSubmit(G, present, zaryusu) {
   // (the story has him alive afterwards; that he is raised then is this game's reading)
   const sukyu = alive(G, 'sukyu') && !withYou(G, 'sukyu');
   if (sukyu) G.npcDie('sukyu', 'Fell fighting the Floor Guardian Cocytus');
-  const zenberu = alive(G, 'zenberu') && !withYou(G, 'zenberu');
+  const zenberu = alive(G, 'zenberu') && !withYou(G, 'zenberu') && !G.S.npcs.zenberu.guildNPC; // gone from the lake with you
   const chiefs = [shasryu && 'Chief Shasryu Shasha', sukyu && 'Sukyu Juju of the Small Fang', zenberu && 'Zenberu Gugu of the Dragon Tusk'].filter(Boolean);
   G.chronicle(`The Floor Guardian Cocytus defeats the lizardmen's champions alone${chiefs.length ? `, ${chiefs.join(', ')} among them` : ''}. The tribes submit to Ainz Ooal Gown. ${zaryusu}${zenberu ? ' Zenberu Gugu is raised from the dead as well.' : ''}`, 'greenclaw', { seen: present });
   G.rumor('lizard_war2', 'the lizardmen of the great lake now serve some undead king.', 'greenclaw', { slow: 2 });

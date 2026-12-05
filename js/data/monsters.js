@@ -113,6 +113,10 @@ export const MONSTERS = {
   fire_spirit: { name: 'Fire Spirit', lvl: 8, model: 'angel', look: { race: 'demon', armor: 'cloth', shirt: 0xff7a2a, pants: 0xc04010, weapon: 'none', helm: 'none' }, tags: ['summon'], hp: 0.7, atk: 0.9, def: 0.6, move: 5, abilities: ['attack', 'hellflame'], loot: [], coin: [0, 0], dtype: 'fire', resist: { fire: 0, cold: 1.5 }, immune: ['poison', 'bleed'] },
 
   // --- Lizardmen and beyond ---
+  // Zenberu Gugu, chief of the Dragon Tusk (sim/npcs.js), in single combat (game/game.js zenberuDuel). Level 18, a
+  // monk who fights bare-handed and hardens his body with ki, as the story has him; the numbers are this game's.
+  zenberu: { name: 'Zenberu Gugu', lvl: 18, model: 'zenberu', tags: ['humanoid', 'demihuman', 'boss'], hp: 1.9, atk: 1.35, def: 1.2, eva: 10, move: 4, abilities: ['ki_strike', 'flurry', 'iron_skin', 'tail_sweep'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true, resist: { cold: 1.25 },
+    desc: 'Chief of the Dragon Tusk, the "Rampaging Giant Arm": the strongest warrior of the Great Lake, who fights with his bare hands.' },
   lizardman: { name: 'Lizardman Warrior', lvl: 8, model: 'lizardman', tags: ['humanoid', 'demihuman'], hp: 1.1, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'tail_sweep', 'regenerate'], loot: [['raw_meat', 0.4, 1, 2]], coin: [5, 30], dtype: 'pierce', resist: { cold: 1.25 } },
   horror: { name: 'Dark Young', lvl: 90, model: 'horror', tags: ['demon', 'boss'], hp: 5, atk: 3, def: 3, move: 5, abilities: ['tail_lash', 'fear_aura'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true },
 

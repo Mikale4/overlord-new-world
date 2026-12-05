@@ -740,6 +740,24 @@ export class Scenes {
       { label: 'Refuse him', fn: () => { back(); this.say(T, '"...Fair enough." He gets up and sheathes the katana. "Then I\'ll find out on my own." He walks back into the dark.', [{ label: 'Continue', fn: next }]); } },
     ]);
   }
+  // Zenberu Gugu, beaten in single combat (game.js startZenberuDuel). Before the tribes submit to the Tomb he asks to
+  // come with you, if you lead a guild (this game's; in the story his strength goes to Cocytus).
+  yield_zenberu(next) {
+    const g = this.g, S = g.S, T = 'Zenberu Gugu', first = !S.flags['zenberu.beaten'];
+    const intro = `Zenberu sits down hard in the mud, and stays there, and starts to laugh: a huge laugh that shakes his whole chest. The Dragon Tusk around the ring have gone quiet. ${first ? '"Ha! Nobody has put me in the mud since I was a hatchling!"' : '"Again! You did it again!"'} He holds up his great right arm for you to haul him up by.`;
+    if (S.flags['lizardmen.subjugated']) return this.say(T, `${intro}
+
+"My strength belongs to the great one of the Tomb now, and to Cocytus-sama, who beat me worse than you did." He grins. "But come and fight me again. Any time!"`, [{ label: 'Continue', fn: next }]);
+    if (!S.guild) return this.say(T, `${intro}
+
+"You have no tribe of your own? A pity. If you ever lead one, come back. I would like to see what kind of chief you make."`, [{ label: 'Continue', fn: next }]);
+    this.say(T, `${intro}
+
+"You lead a guild, they say. A tribe of your own." He looks at you for a long moment. "The Dragon Tusk can choose a new chief by fighting for it; they will enjoy that. I want to see the world that made someone like you. Take me with you."`, [
+      ...this.joinChoice('zenberu', next, T),
+      { label: 'Leave him his tribe', fn: () => this.say(T, '"Ha! Then come back and fight me again. Next time I will win!"', [{ label: 'Continue', fn: next }]) },
+    ]);
+  }
   // Clementine: kill her, or let her live and have her hunt you (game.js clementineCheck). Beaten when she comes for
   // you, she can be killed or driven off again; drive her off three times and she gives up.
   yield_clementine(next) {

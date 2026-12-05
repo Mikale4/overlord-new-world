@@ -197,6 +197,54 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Succulent in a maid's dress, as the story has him that night, Zero bare-armed with inked beasts, Davernoch as a
     robed lich); and Tuare remembering you. In the books Climb fights Succulent more than once in this arc; here it
     is the one fight in the lane.
+- **More of the story's people who can join your guild** (data/story_recruits.js; tests/recruits.test.mjs). These
+  four already live somewhere in the world; joining moves them to your guild's house, and they keep what they
+  remember of you.
+  - **Zenberu Gugu** (the Dragon Tusk, on the Great Lake). Talk to him and challenge him: single combat, you alone
+    against him, to the first to yield. Nobody dies of it. Lose and he hauls you up laughing; win and he is sore for
+    two days before he will fight you again. If you lead a guild and the tribes have not yet submitted to the Tomb,
+    he asks to come with you (or, beaten before you had a guild, he still will when you ask later). In your guild he
+    is not at the lake when Cocytus comes. After the tribes submit he still fights you, but his strength belongs to
+    the Tomb.
+    - **Canon:** chief of the Dragon Tusk, a bare-handed monk, epithet "Rampaging Giant Arm"; level 18 (lizardman 5;
+      Fighter 1, Monk 10, Single Blow 1, Ki Master 1); Zaryusu beats him in single combat and so brings the Dragon Tusk
+      into the alliance ([anibase](https://anibase.net/en/character/ly08b/Zenberu-Gugu),
+      [MyAnimeList](https://myanimelist.net/character/132825/Zenberu_Gugu)).
+    - **This game's:** that anyone can challenge him, the two days, his joining you, and his classes here (this game
+      has no Single Blow or Ki Master: Monk 10, Fighter 3, Lizardman Warrior 5). His great right arm is drawn 1.4
+      times the size of his left; how big it really is, the sources found do not say.
+  - **Foresight** (the Singing Apple Pavilion, Arwintar): Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb
+    Rile Furt. On day 88 a noble of the Empire hires several worker teams for a tomb nobody has explored in the
+    Kingdom, and Foresight take the job; on day 95 the teams set out; on the night of day 99 they go into the Great
+    Tomb of Nazarick and none of them come out. **The only way to keep Foresight alive:** between days 88 and 95,
+    while all four are in Arwintar, talk to Hekkeran and pay them more than the noble does (150 gold). They go off on
+    your job and come back on day 101, when the other teams are known to be lost. Then any of the four joins your
+    guild if you lead one and ask; each comes with their own gear (Hekkeran with a blade in each hand).
+    - **Canon** (the novels' volume 7): Foresight is a worker team of the Empire, leader Hekkeran (who fights with
+      two blades), Imina (his partner), the cleric Roberdyck and the magic caster Arche; they die in the Tomb with
+      the other workers; Arche's family owes 300 gold coins and she meant to quit after that job and take her little
+      sisters away ([anibase: Hekkeran](https://anibase.net/en/character/mOp5R/Hekkeran-Termite),
+      [Overlord Wiki: Furt Family](https://overlordmaruyama.fandom.com/wiki/Furt_Family),
+      [Overlord Wiki: Workers Invasion](https://overlordmaruyama.fandom.com/wiki/Workers_Invasion)).
+    - **This game's:** the days, the price, hiring them away, their joining you and what they say, their classes,
+      levels and looks (Imina drawn as a half-elf archer, which the sources found did not confirm), Arche knowing
+      Fly, and the noble left unnamed. What happened to each of them inside the Tomb is not told here; the game
+      only says that none came out.
+  - **Gondo Firebeard** (Feo Jera; he lodges at the Hammer and Keg and works a corner of the third forge on the
+    smiths' row). Talk to him about runes; if you lead a guild, offer to back him and he joins it. At the guild,
+    pay for his research (50 gold), and fourteen days later he can **cut a rune** into any weapon or armour you or
+    your party carry or wear that a smith has tempered to +3: two ingots of the metal it was tempered in, the gold and
+    silver for the inlay, and most of a day. A rune works as a fourth temper (+1 damage at the bottom and about 10%
+    at the top of a weapon's range, or +1 Defence on armour), and it is the last: nothing goes past it. The story's
+    own pieces take no rune, as they take no temper.
+    - **Canon** (the novels' volume 11, *The Dwarven Crafter*): a dwarf of Feo Jera, son of a master runesmith, who
+      calls himself a "rune developer" though his own rune-cutting is below an apprentice's; runecraft is dying out;
+      total level 11 (Weapon Smith 4, Armor Smith 3, Item Smith 3, Rune Smith 1)
+      ([Grand Library of Nazarick](https://grand-library-of-nazarick.fandom.com/wiki/Gondo_Firebeard),
+      [anibase](https://anibase.net/fr/character/1DZgk/Gondo-Firebeard)). In the story it is Ainz Ooal Gown who backs
+      him and takes him to the Sorcerer Kingdom; that visit is not in this game.
+    - **This game's:** his joining you, the research and its price and length, what a rune does and costs, and his
+      classes (no smith classes here: Fighter 6 and Warrior 5, with a smithing skill of 40).
 - **The Guardians as they look in canon** (render/guardians.js), each a model of its own, not a recoloured person:
   - **Demiurge:** a red pinstriped three-piece suit with peach lapels, white shirt and red tie, a pocket square,
     white cuffs and black gloves; black hair swept back, round spectacles over closed eyes, silver earrings, and a
@@ -872,7 +920,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   roots and slows), a blow that leaves you at 1 HP once a battle, endless stamina. Every effect works in battle and shows on the item card.
 - **Tempering:** a smith (or your own anvil) works a weapon or armour up from +1 to +3, each step taking more
   ingots of its tier's metal (iron and steel early on, then mithril, orichalcum, adamantite) and more labour. A
-  smith works only the metals he knows: Gerd in E-Rantel cannot work mithril.
+  smith works only the metals he knows: Gerd in E-Rantel cannot work mithril. Past +3 only a rune goes, cut by Gondo
+  Firebeard once your guild has paid for his research (see More of the story's people who can join your guild).
 - **Where gear comes from, beyond the shops:**
   - 19 treasure chests out in the wild, JRPG-style, each with a fixed prize: 13 locked (lockpicks and the Lockpicking
     skill open them), and 6 sealed until you earn them: a guild plate of gold or orichalcum, a boss slain nearby
@@ -2179,13 +2228,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
+- **The workers' raid on the Tomb is not something you can be at.** It happens, and you hear of it; you cannot take
+  part in it or watch it as you can the events in *Seeing the story's events as they happen*, and the inside of the
+  Tomb that night is not staged. Zaryusu's own single combat with Zenberu, and the Sorcerer King's visit to Feo Jera
+  that takes Gondo away in the story, are not in the game either.
 - **Not every road is walked.** The coach still lets the days on the long road pass. A wagon's guards fight
   robbers blow by blow only while you are near enough to see; with nobody near, the dice still settle it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
   Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
   Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon
-  people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. In Feo Jera you meet none of the Dwarf Kingdom's canon
-  people (Gondo Firebeard, the Regency Council's members), the Regency Council never sits, Feo Berkana and Feo Raizo
+  people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. In Feo Jera the only one of the Dwarf Kingdom's canon
+  people you meet is Gondo Firebeard (none of the Regency Council's members), the Regency Council never sits, Feo Berkana and Feo Raizo
   are only rumours, and the quagoa come only as the warden's fight at the barricade, never as a siege. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
   the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the

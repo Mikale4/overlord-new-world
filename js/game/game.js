@@ -12,7 +12,7 @@ import { NoticeView } from './noticeview.js';
 import { BrawlView } from './brawlview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
-import { ITEMS, RECIPES, isEquip } from '../data/items.js';
+import { ITEMS, RECIPES, isEquip, canRune } from '../data/items.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
 import { FOLK, BAR_TALK } from '../data/nazarick_folk.js';
 import { RACES, ORIGINS } from '../data/races.js';
@@ -22,7 +22,7 @@ import { MONSTERS, rollLoot } from '../data/monsters.js';
 import { buildRoster, remember, scheduleFor, GOODWILL } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
-import { runDirector, resolveEvent, outcome, dueSoon, clemInStory } from '../sim/director.js';
+import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT } from '../sim/director.js';
 import { Live } from './live.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
@@ -75,6 +75,10 @@ import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
 const SWORDS_FEE = 1500;
+// What it takes to keep Foresight off the noble's tomb job (more than he pays them), and to pay for Gondo
+// Firebeard's rune research: both this game's numbers
+const FORESIGHT_FEE = 15000;
+const RUNE_FUND = 5000;
 const CHEST_LOOT = {
   home: { pool: ['bread', 'ale', 'clothes', 'cloth', 'potion_minor', 'antidote', 'rations'], n: [0, 2], coin: [0, 30] },
   wild: { pool: ['iron_ore', 'potion_minor', 'gemstone', 'scroll_magic_arrow', 'rations'], n: [1, 3], coin: [10, 120] },
@@ -368,6 +372,9 @@ export class Game {
     // characters added to the world after this save was made
     const fresh = buildRoster(this.city ? buildPlan() : this.world.plan);
     for (const [id, n] of Object.entries(fresh)) if ((n.canon || n.late) && !S.npcs[id]) S.npcs[id] = n;
+    // Zenberu's own body (his great right arm) and the story's level for him, in a save from before them
+    const zb = S.npcs.zenberu;
+    if (zb && !zb.guildNPC && !zb.preset) Object.assign(zb, { preset: 'zenberu', lvl: Math.max(zb.lvl || 0, 18), look: { ...(zb.look || {}), bigArm: 1.4 } });
     RV.ensureRivals(S); // the rival teams, in a save from before they existed
     // Clementine joined before she could hold a stiletto in each hand: her second one, in her off hand
     const clem = S.companions?.clementine;
@@ -1646,11 +1653,12 @@ export class Game {
   // ------------------------------------------------------------------ the story's people, beaten (data/story_recruits.js)
   // Beaten, not killed, when you win (game/scenes.js yielded: what you do with them): the Wise King of the Forest
   // until Momon tames it; Brain Unglaus until the Katze Plains (he can only be killed after them); Clementine always
-  // (you decide whether she dies).
+  // (you decide whether she dies); Zenberu Gugu always, since you only ever fight him in single combat.
   storyYields(mid) {
     const S = this.S;
     if (mid === 'hamsuke') return !S.flags['hamsuke.gone'];
     if (mid === 'brain') return outcome(S, 'massacre') == null;
+    if (mid === 'zenberu') return true; // single combat, to the first to yield (zenberuDuel)
     return mid === 'clementine';
   }
   // You killed them after all: what they carried is yours (their kind's loot, and the story's gear they had on).
@@ -1665,8 +1673,11 @@ export class Game {
   // temper (data/story_recruits.js). They live at the guild's house like anyone you made for it, and come with you
   // when asked ("Come with me."). withYou: they fall in beside you now, if the party has room.
   joinStory(id, withYou = false) {
-    const S = this.S, R = STORY_RECRUITS[id];
-    if (!R || !S.guild || S.npcs[id]?.alive) return null;
+    const S = this.S, R = STORY_RECRUITS[id], was = S.npcs[id];
+    // the story's people who already live in the world (R.world: Zenberu at the lake, Foresight in Arwintar, Gondo in
+    // Feo Jera) leave where they lived and keep what they remember of you; the rest come into being as they join
+    if (!R || !S.guild || was?.guildNPC || S.companions[id]) return null;
+    if (was && (!R.world || !was.alive)) return null;
     const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality });
     for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
       if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
@@ -1674,6 +1685,7 @@ export class Game {
     }
     for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) { c.equip[slot] = it; this.gotCanon(it); }
     for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
+    for (const [k, v] of Object.entries(R.skills || {})) c.skills[k] = Math.max(c.skills[k] || 0, v);
     c.traits = PER.cleanTraits(R.traits);
     if (R.preset) c.preset = R.preset;
     if (R.monster) c.monster = R.monster;
@@ -1685,9 +1697,12 @@ export class Game {
     for (const [it, n] of kit) { CH.invAdd(S.inv, it, n); this.gotCanon(it); }
     S.made ||= {};
     S.made[id] = { method: 'guild', job: null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), pending: 0, upkeep: 0, mpReserve: 0, made: S.t, story: true };
-    S.npcs[id] = { id, name: R.name, race: R.race, sex: R.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', ...this.guildHome(), bed: 0, alive: true, aff: 30, trust: 25, fear: 25, met: true,
-      mem: [{ day: dayOf(S.t), text: 'Was beaten by you, and asked to follow you' }], gold: 0, karma: R.karma, lvl: CH.totalLevel(c), look: { sex: R.sex, seed: id },
+    const why = R.join || (R.world ? 'Joined your guild' : 'Was beaten by you, and asked to follow you');
+    S.npcs[id] = { id, name: R.name, race: R.race, sex: R.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', ...this.guildHome(), bed: 0, alive: true,
+      aff: Math.max(30, was?.aff || 0), trust: Math.max(25, was?.trust || 0), fear: 25, met: true,
+      mem: [...(was?.mem || []), { day: dayOf(S.t), text: why }], gold: was?.gold || 0, karma: R.karma, lvl: CH.totalLevel(c), look: { sex: R.sex, seed: id, ...(was?.look || {}) },
       preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, story: id, bio: R.bio, personality: R.personality };
+    if (was) this.entities.respawnNPC?.(id); // gone from where they lived: drawn again at the guild's house
     S.guild.members.push(id);
     this.setFlag(`${id}.joined`, 1);
     if (id === 'hamsuke') this.setFlag('hamsuke.player', 1);
@@ -1715,6 +1730,100 @@ export class Game {
     for (const id of ['peter', 'lukrut', 'ninya', 'dyne']) this.npcSet(id, { away: true });
     this.team('swords', { status: 'quest' });
     this.journal(`You paid the Swords of Darkness ${fmtCoins(h.price)} to take a job of yours out of town until the seventh day. They will not be at the Bareare shop.`, true);
+    return null;
+  }
+  // Zenberu Gugu fights anyone who asks, one on one and bare-handed, to the first to yield (in the story Zaryusu
+  // challenges him so and wins, and the Dragon Tusk joins the alliance; that you can is this game's). Not while he is
+  // still sore from the last time, and not once he has left the lake with you.
+  zenberuDuel() {
+    const S = this.S, n = S.npcs.zenberu;
+    if (!n?.alive || n.guildNPC || n.inParty || n.away || n.place !== 'dragontusk') return null;
+    return { lvl: n.lvl || MONSTERS.zenberu.lvl, sore: (n.hurtUntil || 0) > S.t };
+  }
+  startZenberuDuel() {
+    const S = this.S, d = this.zenberuDuel();
+    if (!d || d.sore) return 'He is not fit to fight.';
+    this.endTalk?.();
+    this.startBattle({
+      enemies: [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], title: 'Single combat: Zenberu Gugu', solo: true, canFlee: false,
+      meta: { duel: true, solo: true, lethal: false, yieldText: 'You go down in the mud and stay down. Zenberu hauls you up by one arm, laughing fit to shake the huts. "Good! Come again when you are stronger!"' },
+      onEnd: (res) => {
+        const z = S.npcs.zenberu; // (a new record if he has just joined you: game/scenes.js yield_zenberu)
+        if (res.state === 'victory') {
+          if (!z.guildNPC) z.hurtUntil = S.t + 2 * DAY;
+          this.setFlag('zenberu.beaten', (S.flags['zenberu.beaten'] || 0) + 1);
+          remember(z, dayOf(S.t), 'Beat me fist to fist in front of my whole tribe', { aff: 25, trust: 15 });
+          this.factionRep('lizardmen', 3);
+        } else if (res.state === 'defeat') remember(z, dayOf(S.t), 'Fought me and lost, and got up laughing', { aff: 8 });
+      },
+    });
+    return null;
+  }
+  // Hiring Foresight away from the noble's tomb job (sim/director.js workers_offer .. workers_raid; this game's rule,
+  // the one way to keep them alive): from the day they take it until the day they set out, while all four are in
+  // Arwintar. They are away on your job until the other teams have gone in and not come back.
+  foresightHire() {
+    const S = this.S, F = FORESIGHT.map((id) => S.npcs[id]);
+    if (S.flags['foresight.hired'] || !S.flags['workers.offer'] || outcome(S, 'workers_leave') != null) return null;
+    if (F.some((n) => !n?.alive || n.away || n.inParty)) return null;
+    return { price: FORESIGHT_FEE };
+  }
+  hireForesight() {
+    const S = this.S, h = this.foresightHire();
+    if (!h) return 'They are not free to hire.';
+    if (S.coin < h.price) return `"More than the noble pays? That's ${fmtCoins(h.price)}, for the four of us." Hekkeran looks at your purse, not unkindly. "Come back when you have it."`;
+    S.coin -= h.price;
+    this.setFlag('foresight.hired', S.t);
+    for (const id of FORESIGHT) this.npcSet(id, { away: true });
+    this.journal(`You paid Foresight ${fmtCoins(h.price)} to take a job of yours instead of the noble's. They will be out of Arwintar until the other teams are back from the tomb in the Kingdom.`, true);
+    return null;
+  }
+  // Foresight back from your job, the tomb job done without them (sim/director.js workers_back): any of the four
+  // joins your guild if you ask.
+  foresightJoins(id) {
+    const S = this.S, n = S.npcs[id];
+    return !!(FORESIGHT.includes(id) && S.guild && S.flags['foresight.saved'] && n?.alive && !n.guildNPC && !n.away && !n.inParty);
+  }
+  // Gondo Firebeard's runes (rpg/smithing.js runePlan). Once he is of your guild, pay for his research (old rune
+  // books bought from the houses that still keep them, and the metal he will waste) and in RUNE_DAYS he can cut a
+  // rune into a piece tempered to +3. This game's own: in the story Ainz Ooal Gown takes him to the Sorcerer Kingdom to
+  // bring runecraft back, and what comes of it is not this game's to say.
+  runeState() {
+    const S = this.S, n = S.npcs.gondo, R = S.runes || null;
+    if (!n?.guildNPC || !n.alive) return null;
+    return { funded: !!R, ready: !!R && S.t >= R.ready, readyAt: R?.ready ?? null, cost: RUNE_FUND };
+  }
+  fundRunes() {
+    const S = this.S, st = this.runeState();
+    if (!st || st.funded) return 'There is nothing to pay for.';
+    if (S.coin < RUNE_FUND) return `"The books alone cost ${fmtCoins(RUNE_FUND)}," Gondo says. "I've asked. Every house that still has them knows what they're worth."`;
+    S.coin -= RUNE_FUND;
+    S.runes = { paid: S.t, ready: S.t + SM.RUNE_DAYS * DAY };
+    this.journal(`You paid Gondo Firebeard ${fmtCoins(RUNE_FUND)} for his rune research. He says it will take ${SM.RUNE_DAYS} days.`, true);
+    return null;
+  }
+  // Every piece you or your companions carry or wear that a rune could go into
+  runeable() {
+    const S = this.S, out = [];
+    for (const s of S.inv) if (canRune(s.id)) out.push({ id: s.id, where: 'pack' });
+    for (const c of this.partyChars()) for (const [slot, id] of Object.entries(c.equip || {})) if (id && canRune(id)) out.push({ id, where: slot, who: c });
+    return out;
+  }
+  carveRune(pick) {
+    const S = this.S, st = this.runeState();
+    if (!st?.ready) return 'Gondo cannot cut runes yet.';
+    const plan = SM.runePlan(pick.id);
+    if (!plan) return 'No rune will go into that.';
+    if (CH.invCount(S.inv, plan.ingot) < plan.need) return `Gondo needs ${plan.need} ${ITEMS[plan.ingot].name} for that piece.`;
+    if (S.coin < plan.cost) return `The gold and silver for the inlay come to ${fmtCoins(plan.cost)}.`;
+    CH.invRemove(S.inv, plan.ingot, plan.need);
+    S.coin -= plan.cost;
+    if (pick.who) pick.who.equip[pick.where] = plan.to;
+    else { CH.invRemove(S.inv, plan.from, 1); CH.invAdd(S.inv, plan.to, 1); }
+    this.advanceTime(SM.RUNE_HOURS * HOUR);
+    remember(S.npcs.gondo, dayOf(S.t), `Cut a rune into ${ITEMS[plan.from].name} for you`, { aff: 2 });
+    this.journal(`Gondo Firebeard cut a rune into ${ITEMS[plan.from].name}: ${ITEMS[plan.to].name}.`, true);
+    this.refreshPlayerModel();
     return null;
   }
   // Ainz Ooal Gown rewards whoever stood with Carne (sim/director.js ainz_reward): two of his red potions, which no
@@ -2580,6 +2689,13 @@ export class Game {
     this.intKey = null;
     this.r.clearChunks();
     for (const [id, n] of Object.entries(buildCityRoster(this.world.plan, region))) if (!S.npcs[id]) S.npcs[id] = n;
+    // Foresight, met for the first time after the tomb job took them or they set out for it (sim/director.js)
+    if (region === 'arwintar') for (const id of FORESIGHT) {
+      const n = S.npcs[id];
+      if (!n || n.guildNPC) continue;
+      if (S.flags['foresight.lost']) n.alive = false;
+      else if (S.flags['foresight.gone'] || (S.flags['foresight.hired'] && !S.flags['foresight.saved'])) n.away = true;
+    }
     TL.applyTailors(S.npcs);
     BB.applyBarbers(S.npcs);
     this.cityShelter();

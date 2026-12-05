@@ -49,7 +49,7 @@ test('the people of Arwintar: everyone has a routine that leads somewhere they c
   assert.ok(list.length > 60, `a city full of people (${list.length})`);
   for (const role of ['guard', 'innkeeper', 'merchant', 'smith', 'mage', 'mercenary', 'child']) assert.ok(list.some((n) => n.role === role), role);
   for (const n of list) {
-    assert.equal(n.place, 'arwintar'); assert.equal(n.city, 'arwintar'); assert.ok(n.id.startsWith('arw_'), n.id);
+    assert.equal(n.place, 'arwintar'); assert.equal(n.city, 'arwintar'); assert.ok(n.id.startsWith('arw_') || n.canon, n.id); // (the story's own keep their names: Foresight)
     assert.ok(REGIONS[n.place], 'their place is a foreign land, so the borderlands never show them');
     for (const h of [3, 8, 12, 15, 19, 23]) {
       const sc = scheduleFor(n, h, 4);

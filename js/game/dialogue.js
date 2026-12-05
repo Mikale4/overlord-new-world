@@ -31,6 +31,7 @@ import * as EST from '../rpg/estate.js';
 import * as TEN from '../rpg/tenants.js';
 import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
+import * as SM from '../rpg/smithing.js';
 import * as FAM from '../rpg/family.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
@@ -744,6 +745,80 @@ function storyOptions(g, n, ent, opts) {
     } });
   }
   if (n.id === 'carne_chief' && S.flags['carne.reward'] === 1) opts.push({ label: '"I was told you have something for me?"', fn: () => { const t = g.ainzReward(false); return { who: n.name, text: t, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }; } });
+  if (n.id === 'zenberu') zenberuOptions(g, n, ent, opts);
+  if (['hekkeran', 'imina', 'roberdyck', 'arche'].includes(n.id)) foresightOptions(g, n, ent, opts);
+  if (n.id === 'gondo') gondoOptions(g, n, ent, opts);
+}
+// Into your guild from where they live (game.js joinStory): with you now, if the party has room, or to the guild's house
+function joinNow(g, n, said) {
+  const S = g.S, room = S.party.length < g.maxParty();
+  const done = (withYou) => { const c = g.joinStory(n.id, withYou); return { who: n.name, text: c ? (withYou ? `${said}\n\n${n.name} falls in beside you.` : `${said}\n\n${n.name} will be waiting at the guild's house, "${S.guild.name}".`) : '"...Another time."', opts: [bye('Go')] }; };
+  return [...(room ? [{ label: 'Then come with me now', fn: () => done(true) }] : []), { label: 'Go to the guild\'s house', fn: () => done(false) }];
+}
+// Zenberu Gugu: single combat whenever he is fit for it (game.js zenberuDuel); beaten, he asks to come with you if you
+// lead a guild and the tribes have not yet submitted to the Tomb (game/scenes.js yield_zenberu). Beaten before you had
+// a guild, he still will, later.
+function zenberuOptions(g, n, ent, opts) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, d = g.zenberuDuel();
+  if (d) {
+    const foes = () => [unitFromMonster('zenberu', 'enemy', { lvl: d.lvl })], th = g.threat(foes(), [], { solo: true });
+    opts.push({ label: '"I challenge you, chief." (single combat)', threat: d.sore ? null : th, fn: () => {
+      if (d.sore) return { who: n.name, text: 'Zenberu rolls his great right shoulder and winces. "Ha! Not today. You hit hard. Two days, and then again!"', opts: [back] };
+      return { who: n.name, text: `Zenberu's grin shows every tooth he has. "Good! Everyone, back! Make a ring!" The Dragon Tusk crowd in around the mud of the clearing, shouting.\n\nYou against him alone, until one of you yields: your companions stand back with the crowd. Nobody dies of it.\n\n${sizeUp(g, foes(), th, 1)}`,
+        opts: [{ label: 'Fight', threat: th, fn: () => { const err = g.startZenberuDuel(); return err ? { who: n.name, text: err, opts: [back] } : null; } }, { label: 'Not now', fn: () => npcMenu(g, n, ent) }] };
+    } });
+  }
+  if (S.flags['zenberu.beaten'] && S.guild && !S.flags['lizardmen.subjugated'] && !n.guildNPC && !n.inParty && n.alive) {
+    opts.push({ label: '"You said you wanted to see the world. Come with my guild."', fn: () => ({ who: n.name, text: '"Ha! I did say that." He looks around at the huts, the crowd, the lake. "The Dragon Tusk will choose a new chief by fighting for it. They will enjoy that." He cracks his knuckles. "Yes. Let\'s go."', opts: [...joinNow(g, n, '"Lead on, chief of mine!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
+  }
+}
+// Foresight: hired away from the noble's tomb job (game.js hireForesight) while they are in Arwintar with the job taken;
+// back from your job, each will join your guild if asked (game.js foresightJoins).
+function foresightOptions(g, n, ent, opts) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, h = g.foresightHire();
+  if (h && n.id === 'hekkeran') opts.push({ label: `Hire Foresight away from the noble's tomb job (${fmtCoins(h.price)}, more than he pays)`, fn: () => ({
+    who: n.name, text: '"Break a contract with a noble?" Hekkeran scratches his jaw. "It\'s not done. On the other hand..." He looks at the others. Roberdyck shrugs; Imina narrows her eyes at you. Arche says nothing, but she is looking at your purse the way a drowning girl looks at a rope.\n\n"What\'s the job?"',
+    opts: [{ label: `Pay ${fmtCoins(h.price)}`, fn: () => {
+      const err = g.hireForesight();
+      return { who: n.name, text: err || '"Done. His lordship can find another team; there are plenty." He grins. "Whatever this is, I hope it isn\'t a tomb."', opts: [bye('Go')] };
+    } }, back],
+  }) });
+  if (g.foresightJoins(n.id)) {
+    const said = {
+      hekkeran: '"You knew. Somehow you knew, and you paid us to stay out of it." He holds out his hand. "Foresight owes you its life. I\'ll take your colours, if you\'ll have me."',
+      imina: '"Every team that went. Every single one." She is quiet for a long time. "Fine. Your guild. If he goes, I go anyway."',
+      roberdyck: '"The gods work through strange people," Roberdyck says. "I would be glad to work through you."',
+      arche: '"A steady wage. A house my sisters can live in." Arche looks up at you. "I meant to stop being a worker after that job. I think this is what I meant instead."',
+    }[n.id];
+    opts.push({ label: '"Join my guild."', fn: () => ({ who: n.name, text: said, opts: [...joinNow(g, n, `${n.name} takes your hand.`), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
+  }
+}
+// Gondo Firebeard: joins your guild if you lead one and back his runes; once he has, pay for his research, and in
+// time he cuts runes (game.js runeState, carveRune; rpg/smithing.js runePlan).
+function gondoOptions(g, n, ent, opts) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (!n.guildNPC) {
+    opts.push({ label: '"Tell me about runes."', fn: () => ({ who: n.name, text: '"Runes!" Gondo puts his mug down. "My father cut runes that would make a blade sing. His father before him. Now the smiths say a rune costs more than it\'s worth, and the young ones won\'t learn, and the old ones die." He glares into the mug. "I can\'t cut them like he could. Worse than an apprentice. But somebody has to find out how it\'s done again, or it\'s gone forever."', opts: [back] }) });
+    if (S.guild) opts.push({ label: '"My guild would back you. Come and do your research with us."', fn: () => ({ who: n.name, text: '"Back me?" He stares at you as if you had grown a second head. "Nobody backs runes. Runes are dead." Then, slowly: "...You mean it."\n\nHe stands up, not quite steadily. "Then I\'m yours. Pay for the books and the metal, and give me time, and I\'ll cut you a rune my father would have been proud of."', opts: [...joinNow(g, n, '"To the runes!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
+    return;
+  }
+  const st = g.runeState();
+  if (!st) return;
+  if (!st.funded) opts.push({ label: `Pay for the rune research (${fmtCoins(st.cost)})`, off: S.coin < st.cost, fn: () => { const err = g.fundRunes(); return { who: n.name, text: err || '"Ha! I\'ll have the books here inside a week. Give me a fortnight with them."', opts: [back] }; } });
+  else if (!st.ready) opts.push({ label: '"How is the research going?"', fn: () => ({ who: n.name, text: `"Slowly." There is ink on his beard. "${Math.max(1, Math.ceil((st.readyAt - S.t) / DAY))} more days, maybe. The old books leave out everything that matters."`, opts: [back] }) });
+  else opts.push({ label: 'Have Gondo cut a rune (into a piece tempered to +3)', fn: () => runeMenu(g, n, ent) });
+}
+function runeMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, list = g.runeable();
+  if (!list.length) return { who: n.name, text: '"A rune goes into a piece that\'s been tempered as far as a smith can take it, three times. Bring me one." (Any smith tempers, at the forge.)', opts: [back] };
+  return {
+    who: n.name, text: '"Which one?" (Two ingots of the metal it was tempered in, the gold and silver for the inlay, and most of a day.)',
+    opts: [...list.slice(0, 10).map((p) => {
+      const plan = SM.runePlan(p.id), have = CH.invCount(S.inv, plan.ingot);
+      return { label: `${ITEMS[p.id].name}${p.who ? ` (worn by ${p.who === S.player ? 'you' : p.who.name})` : ''}: ${plan.need} ${ITEMS[plan.ingot].name} (have ${have}), ${fmtCoins(plan.cost)}`, off: have < plan.need || S.coin < plan.cost,
+        fn: () => { const err = g.carveRune(p); return { who: n.name, text: err || `It takes him most of the day, muttering, with the old book open beside the anvil. When he is done the rune flares for a moment and settles to a dull red shine.\n\n"There," Gondo says hoarsely. "My father would have done it in an hour. But there."\n\n(${ITEMS[plan.to].name}.)`, opts: [back] }; } };
+    }), back],
+  };
 }
 function recruitOpt(g, n, ent) {
   const S = g.S, R = n.recruit || { cls: 'fighter', lvl: 1, aff: -100, wage: 0 };

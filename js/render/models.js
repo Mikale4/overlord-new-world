@@ -133,7 +133,7 @@ export function randomLook(seed, race = 'human', o = {}) {
     // a few canon characters carry gear of their own
     ...(o.regalia ? { regalia: o.regalia } : {}), ...(o.trim != null ? { trim: o.trim } : {}), ...(o.gloves != null ? { gloves: o.gloves } : {}),
     // and a few details of their own: a demon with no horns, spectacles, a plated tail, a heavy frame
-    ...(o.noHorns ? { noHorns: true } : {}), ...(o.eyes != null ? { eyes: o.eyes } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}),
+    ...(o.noHorns ? { noHorns: true } : {}), ...(o.eyes != null ? { eyes: o.eyes } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}), ...(o.bigArm ? { bigArm: o.bigArm } : {}),
     // the Floor Guardians are built from their own designs (guardians.js)
     ...(o.canon ? { canon: o.canon } : {}),
     // what a look was given at creation (ui.lookRows): eyes, face, height and build, and a race's own features
@@ -317,6 +317,7 @@ function folkHumanoid(sp) {
   if (J.wingL) root.userData.wings = [J.wingL, J.wingR];
   if (J.arm2L) root.userData.arms2 = [J.arm2L, J.arm2R];
   if (J.flames) root.userData.flames = J.flames;
+  if (sp.bigArm) J.uArmR.scale.setScalar(sp.bigArm); // Zenberu's right arm, far bigger than his left
   addShadow(root, 0.4 * sc * (d.r.big ? 1.15 : 1));
   return root;
 }
@@ -400,6 +401,7 @@ export function humanoid(sp) {
     lHand.add(new THREE.Mesh(cached('shield' + sp.shield + sp.metal, () => { const g = new Grid(); const c = big ? 0x2a2630 : 0x6a4a2a; g.box(-2, big ? -10 : -4, -4, -2, big ? 12 : 4, big ? 5 : 3, c).box(-2, big ? -10 : -4, -4, -2, big ? -10 : -4, big ? 5 : 3, 0x8a8a8a); if (big) g.box(-3, 2, -1, -3, 6, 2, 0x8a1a1a); else g.box(-3, -1, -1, -3, 1, 1, 0xa0a0a0); return g.geometry(); }), mat));
   }
   root.userData.rig = { body, hips, torso, head, armL, armR, legL, legR, lHand, rHand, legLen, scale, kind: 'humanoid' };
+  if (sp.bigArm) armR.scale.setScalar(sp.bigArm);
   root.userData.weapon = sp.weapon || 'none';
   root.userData.shield = !!sp.shield;
   root.userData.mat = mat;
@@ -914,6 +916,16 @@ export const PRESETS = {
   shalltear_true: { race: 'vampire', sex: 'f', canon: 'shalltear_true', weapon: 'none', scale: 0.9 },
   cocytus: { race: 'insectoid', sex: 'm', canon: 'cocytus', weapon: 'halberd', metal: 'fang', scale: 1.4 },
   lizardman: { race: 'lizardman', armor: 'hide', weapon: 'spear', metal: 'iron' },
+  // Zenberu Gugu, "Rampaging Giant Arm": a big, bare-handed lizardman whose right arm is far bigger than his left
+  zenberu: { race: 'lizardman', sex: 'm', armor: 'hide', weapon: 'none', scale: 1.3, bulky: true, bigArm: 1.4 },
+  // Foresight, the worker team of Arwintar (sim/cityfolk.js): Hekkeran's two blades and Roberdyck's priest's robe
+  // are the story's; colours and the rest of their looks are this game's
+  hekkeran: { race: 'human', sex: 'm', armor: 'leather', armorCol: 0x5a4a3a, weapon: 'twin', metal: 'steel', hair: 0x3a2a1a, hairStyle: 1 },
+  imina: { race: 'half_elf', sex: 'f', armor: 'leather', armorCol: 0x3a4a2a, weapon: 'bow', metal: 'wood', hair: 0x8a6a3a, hairStyle: 3 },
+  roberdyck: { race: 'human', sex: 'm', armor: 'priest', armorCol: 0x6a6a7a, weapon: 'mace', metal: 'steel', hair: 0x2a2018, beard: true },
+  arche: { race: 'human', sex: 'f', armor: 'robe', armorCol: 0x3a3a5a, weapon: 'staff', metal: 'wood', hair: 0xe8d08a, hairStyle: 'short', build: 'slim' },
+  // Gondo Firebeard of Feo Jera (sim/cityfolk.js): a dwarf smith with a red beard
+  gondo: { race: 'dwarf', sex: 'm', armor: 'cloth', shirt: 0x6a4a2a, pants: 0x3a2a1a, apron: true, weapon: 'mace', metal: 'iron', hair: 0xb8401a, beard: true, bulky: true },
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
   narberal: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', weapon: 'wand', metal: 'mithril', hair: 0x0c0c0e, hairStyle: 3, skin: 0xf0d8c4 },
   vampire_bride: { race: 'vampire', sex: 'f', armor: 'robe', armorCol: 0xe8e4dc, helm: 'none', weapon: 'none', hair: 0x2a1a1a, hairStyle: 1, skin: 0xe8e0e0 },

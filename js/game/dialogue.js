@@ -28,6 +28,7 @@ import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import * as EST from '../rpg/estate.js';
 import * as TL from '../rpg/tailor.js';
+import * as BB from '../rpg/barber.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -202,6 +203,15 @@ function npcMenu(g, n, ent, calmed) {
         return { who: n.name, text: `"Not now. The needles are put away."${hrs ? `\n\n${n.sex === 'f' ? 'She' : 'He'} sews ${hrs}.` : ''}`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
       }
       g.ui.openWardrobe(n);
+      return null;
+    } });
+  }
+  // The barber's chair (rpg/barber.js)
+  if (BB.isBarber(n.id)) {
+    if (attitude(n) === 'hateful') opts.push({ label: 'A haircut or a shave (they refuse to deal with you)', off: true, fn: () => null });
+    else opts.push({ label: 'A haircut, a shave, or my ears ringed.', fn: () => {
+      if (!g.barberOpen(n)) return { who: n.name, text: `"Not now. The razors are put away."\n\n${n.sex === 'f' ? 'She' : 'He'} keeps the chair from seven in the morning to half past six in the evening.`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+      g.ui.openBarber(n);
       return null;
     } });
   }

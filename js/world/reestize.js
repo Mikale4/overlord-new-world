@@ -383,6 +383,7 @@ function castlePlan(out) {
 
 // The Central Plaza: a well under a little roof, the market stalls, benches, lamps.
 const STALLS = [[114, 129, 1], [121, 129, 1], [135, 129, 1], [121, 145, -1], [135, 145, -1], [142, 145, -1]].map(([x, z, dir], i) => ({ x, z, dir, kind: i % 4 }));
+const BARBER = { x: 142, z: 130 }; // the barber's chair
 const WARES = [[B.SHELF, B.CRATE, B.SHELF], [B.BARREL, B.SACKS, B.BARREL], [B.CRATE, B.RACK, B.CRATE], [B.SACKS, B.POTS, B.BARREL]];
 const LAMPS = [[111, 125], [145, 125], [111, 149], [145, 149], [GATE.x - 6, 127], [GATE.x - 6, 137], [CX0 - 4, 113], [CX0 + 4, 113], [63, 135], [63, 147]];
 function plazaPlan(out) {
@@ -406,12 +407,15 @@ function plazaPlan(out) {
         for (let dx = -1; dx <= 1; dx++) { p.set(s.x + dx, BASE + 1, fz, B.TABLE); p.set(s.x + dx, BASE + 1, bz, WARES[s.kind][dx + 1]); }
       }
       for (const [x, z] of [[118, 137], [138, 137]]) for (const dz of [-1, 0, 1]) p.set(x, BASE + 1, z + dz, B.BENCH);
+      // the barber's chair at the east end of the north stalls (rpg/barber.js), with a barrel of water beside it
+      p.set(BARBER.x, BASE + 1, BARBER.z, B.CHAIR); p.set(BARBER.x, BASE + 1, BARBER.z - 1, B.BARREL);
     },
   });
   take(P.x0 - 1, P.z0 - 1, P.x1 + 1, P.z1 + 1);
   out.meta.market = {
     center: { x: WELL.x, y: BASE + 1, z: WELL.z + 4 },
     stalls: STALLS.map((s) => ({ work: { x: s.x, y: BASE + 1, z: s.z }, customer: { x: s.x, y: BASE + 1, z: s.z + 2 * s.dir } })),
+    barber: { work: { x: BARBER.x - 1, y: BASE + 1, z: BARBER.z }, chair: { x: BARBER.x, y: BASE + 1, z: BARBER.z } },
   };
 }
 

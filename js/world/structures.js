@@ -528,11 +528,14 @@ function erantelPlan(out) {
       p.box(mk.x - 2, base + 1, mk.z - 2, mk.x + 2, base + 1, mk.z + 2, B.STONEBRICK);
       p.box(mk.x - 1, base + 1, mk.z - 1, mk.x + 1, base + 1, mk.z + 1, B.WATER);
       p.set(mk.x, base + 1, mk.z, B.STONEBRICK); p.set(mk.x, base + 2, mk.z, B.STONEBRICK); p.set(mk.x, base + 3, mk.z, B.LANTERN);
+      // the barber's chair east of the fountain (rpg/barber.js), with a barrel of water beside it
+      p.set(mk.x + 9, base + 1, mk.z, B.CHAIR); p.set(mk.x + 9, base + 1, mk.z + 1, B.BARREL);
     },
   });
   // The shopfront you can buy (rpg/careers.js er_shop) stands on the strip of street east of the square, facing it.
   out.addBuilding([building({ id: 'er_shopfront', kind: 'shopfront', place: 'erantel', zone: 1, style: 'townslate', x: mk.x + 15, z: mk.z - 7, y: base, w: 9, d: 7, rot: 3 })]);
-  out.meta.market = { stalls: stalls.map((s) => ({ work: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? -1 : 1) }, customer: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? 2 : -2) } })), center: { x: mk.x, y: base + 1, z: mk.z + 3 } };
+  out.meta.market = { stalls: stalls.map((s) => ({ work: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? -1 : 1) }, customer: { x: s.x, y: base + 1, z: s.z + (s.z < mk.z ? 2 : -2) } })), center: { x: mk.x, y: base + 1, z: mk.z + 3 },
+    barber: { work: { x: mk.x + 10, y: base + 1, z: mk.z }, chair: { x: mk.x + 9, y: base + 1, z: mk.z } } };
 
   // Lots.
   const lots = [];

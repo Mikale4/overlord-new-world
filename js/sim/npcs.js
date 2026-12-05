@@ -3,6 +3,7 @@
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { PLACES } from '../world/geo.js';
 import { applyTailors } from '../rpg/tailor.js';
+import { applyBarbers } from '../rpg/barber.js';
 
 const FIRST_M = ['Hans', 'Otto', 'Jorg', 'Bruno', 'Konrad', 'Ernst', 'Gustav', 'Erich', 'Dietrich', 'Tomas', 'Lukas', 'Matthias', 'Rolf', 'Karl', 'Willem', 'Anton', 'Berthold', 'Falk', 'Gerd', 'Heinz', 'Ivo', 'Jost', 'Kaspar', 'Lorenz', 'Moritz', 'Nils', 'Oskar', 'Pieter', 'Ruprecht', 'Sepp', 'Ulf', 'Veit', 'Walther', 'Aldo', 'Brann', 'Cedric', 'Dorn', 'Egon'];
 const FIRST_F = ['Greta', 'Mila', 'Klara', 'Anna', 'Lena', 'Ilse', 'Marta', 'Hilde', 'Rosa', 'Sofie', 'Agnes', 'Berta', 'Frieda', 'Elsa', 'Ida', 'Johanna', 'Liesel', 'Margit', 'Nora', 'Odile', 'Paula', 'Resi', 'Selma', 'Thea', 'Ursel', 'Vera', 'Wilma', 'Adela', 'Britt', 'Cilla', 'Dora', 'Edda', 'Fenna'];
@@ -233,7 +234,11 @@ export function buildRoster(plan, seed = 4127) {
       add({ id: `ring_fan_${i}`, name: nameFor(rr, sex), sex, role: 'villager', title: 'Arena-goer', sched: 'arena', seat: (i * 7) % Math.max(1, ar.seats.length), place: 'erantel', home: houses.length ? houses[(i * 13) % houses.length] : null, bed: 0, late: true });
     }
   }
+  // The barber at the east side of the market square (rpg/barber.js). Their own seed; late, so older saves get them.
+  const bw = plan.meta.market?.barber;
+  if (bw) { const br = new RNG(seed ^ 0xba4be4), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'barber_er', name: nameFor(br, sex), sex, role: 'merchant', place: 'erantel', home: null, workAt: bw.work, late: true, look: { apron: true, shirt: 0xe8e0d0 } }); }
   applyTailors(npcs); // the clothier in the market square tailors too (rpg/tailor.js)
+  applyBarbers(npcs);
   return npcs;
 }
 
@@ -434,7 +439,7 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     case 'field': { const m = plan.meta[n.place]; if (m?.streets) return jit(r.pick(m.streets), 2); const f = m?.fields; return f ? jit(r.pick(f), 6) : jit(placeCenter(), 8); }
     case 'center': { const st = plan.meta[n.place]?.streets; if (st) return jit(r.pick(st), 2); return jit(placeCenter(), n.place === 'erantel' ? 8 : 5); } // a city's people spread along its streets
     case 'market': return plan.meta.market ? jit(plan.meta.market.center, 7) : jit(placeCenter(), 6);
-    case 'stall': { const s = plan.meta.market?.stalls?.[n.stall]; return s ? s.work : jit(placeCenter()); }
+    case 'stall': { if (n.workAt) return n.workAt; const s = plan.meta.market?.stalls?.[n.stall]; return s ? s.work : jit(placeCenter()); } // a barber keeps a chair, not a stall
     case 'tavern': return inn() || jit(placeCenter());
     case 'guild': { const g = B.er_guild; return g ? (g.spots.length ? r.pick(g.spots) : g.inside) : jit(placeCenter()); }
     case 'labor': { const ids = Object.keys(B).filter((k) => B[k].kind === 'warehouse' && B[k].place === n.place); return ids.length ? (B[r.pick(ids)].work || B[r.pick(ids)].inside) : jit(placeCenter()); }

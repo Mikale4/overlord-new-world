@@ -531,6 +531,25 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Clothes as gifts.** "Offer a gift" lists clothes first. Your own people put the garment on. Anyone else is
     seen in it from then on: a robe, a gi, silk finery, a cloak or a hood changes their figure. Guards and knights
     keep their uniform, and the famous keep their own look.
+- **The barber's chair.** A barber keeps a chair and a barrel of water at the edge of each market: east of the
+  fountain in E-Rantel's market square, south-west of the fountain on Arwintar's Central Plaza, and at the east end
+  of the north stalls on the Royal Capital's plaza. They work market hours (07:00–18:30) and are gone at night.
+  "A haircut, a shave, or my ears ringed" opens the chair. It works for you, anyone in your party, or one of your own
+  people standing with you. You can choose:
+  - a new cut (any style your race and sex can wear, 3c);
+  - the hair dyed (8c);
+  - a beard trimmed, grown, shaved or changed (2c, men of races that grow one);
+  - ears pierced and ringed in silver (12c) or gold (40c), or the rings taken out (1c).
+  A figure you can turn shows the result before you pay. Prices follow who you are, as in shops. It takes an hour.
+  Skin, eyes and the face itself are past any barber's skill.
+- **The Mirror of Remaking** (this game's own invention, in the manner of YGGDRASIL's appearance items). The Magician
+  Guild sells it for 6000c, and it can turn up in a crypt's hoard. "Look into it" from its item window, for you or
+  anyone with you, opens the appearance designer from character creation without the clothes. You can change skin,
+  height, build, eyes, an odd eye, freckles, a scar, face paint or markings, spectacles, earrings, hair and the
+  race's own features (an elf's ears, an orc's tusks, a demon's horns and tail, an angel's wings, and so on). Race,
+  sex and clothes stay. The glass clouds after one use.
+- Neither the barber nor the Mirror touches the famous: Clementine, Brain and the other characters from the story
+  keep the look the story gives them. Wolves, golems and other bodies with no hair or face are left out.
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
@@ -1796,10 +1815,9 @@ These are honestly missing or only partial. None of them has a button pretending
   - every named piece of gear not marked as from the story, and every gear number (the story's own pieces, and
     what about them is invented, are listed under *The story's equipment*);
   - the arenas, except as noted under *Arenas*.
-- **A tailor changes clothes, not bodies.** Your own hair, skin and face are set when you create your character and
-  never change after that; only the people you make can be rewritten (Your people). Colours belong to the person, not
-  the garment, so two robes in your pack are not two different colours. A townsperson you give clothes to has no
-  equipment of their own: the gift changes how they look, not how they fight.
+- **Clothes and colours.** Colours belong to the person, not the garment, so two robes in your pack are not two
+  different colours. A townsperson you give clothes to has no equipment of their own: the gift changes how they look,
+  not how they fight. Nothing changes your race or sex after creation.
 - **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
   react to the fight beyond being there. Wagers are on one bout a day, not on any match you like.
 - **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
@@ -1831,8 +1849,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
-                         melting and reworking gear (smithing.js), tailors (tailor.js), horses (horses.js),
-                         the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
+                         melting and reworking gear (smithing.js), tailors (tailor.js), the barber and
+                         the Mirror (barber.js), horses (horses.js), the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),

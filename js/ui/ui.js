@@ -28,6 +28,7 @@ import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
 import * as TL from '../rpg/tailor.js';
+import * as BB from '../rpg/barber.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
@@ -279,8 +280,8 @@ export class UI {
   lookFor(race, sex) { return LK.randomLook(race, sex); }
   // The appearance designer (body, hair, face, the race's own features, clothes) for any look; bindLook wires it.
   // Every row comes from data/looks.js lookOptions, and every choice there is drawn on the figure.
-  lookRows(race, sex, look) {
-    const rows = LK.lookOptions(race, sex), same = (k, v) => JSON.stringify(LK.lookValue(look, k, race, sex)) === JSON.stringify(v);
+  lookRows(race, sex, look, keep = null) {
+    const rows = LK.lookOptions(race, sex).filter((r) => !keep || keep(r)), same = (k, v) => JSON.stringify(LK.lookValue(look, k, race, sex)) === JSON.stringify(v);
     const btn = (r, v, inner, cls, style = '') => `<button class="${cls} ${same(r.key, v) ? 'on' : ''}" ${style} data-lk="${r.key}" data-v="${esc(JSON.stringify(v))}">${inner}</button>`;
     const row = (r) => `<div class="lookrow"><span>${esc(r.label)}</span>${r.none ? btn(r, null, esc(r.none), 'sbtn') : ''}${r.kind === 'swatch'
       ? r.values.map((c) => btn(r, c, '', 'sw', `style="background:${hex(c)}" aria-label="${esc(r.label)} ${hex(c)}"`)).join('')
@@ -1026,6 +1027,7 @@ export class UI {
       // Two-Weapon Fighting: a one-handed weapon can go in the off hand instead
       if (offWhy !== undefined) acts.push(`<button class="btn" data-act="equipoff" ${offWhy ? `disabled title="${esc(offWhy)}"` : ''}>Off hand</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
+      if (it.remake) acts.push(`<button class="btn" data-act="remake">Look into it (${c === S.player ? 'you' : esc(c.name)})</button>`);
       if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
@@ -1047,6 +1049,7 @@ export class UI {
     this.bind(m, '[data-act]', (d) => {
       let err = null;
       if (d.act === 'read' && it.respec) { this.close(true); this.confirmUnmake(c); return; }
+      if (d.act === 'remake') { this.close(true); this.openMirror(c); return; }
       if (d.act === 'unequip' && it.cursed && !d.sure) { this.choice(`Take off the ${it.name}? It will break, and it is gone for good.`, [{ label: 'Break it off', fn: () => { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); g.journal(`The ${it.name} cracks apart as it comes off ${c === S.player ? 'your' : c.name + '\'s'} head.`); back(); } }, { label: 'Leave it on', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }
       if (d.act === 'ringgo') { err = g.guildRingTeleport(c); if (!err) { this.close(true); return; } }
@@ -2354,6 +2357,70 @@ export class UI {
     this.bind(m, '[data-mk]', (d) => make(d.mk, st.who));
     this.bind(m, '[data-mkp]', (d) => make(d.mkp, null));
     this.bind(m, '[data-back]', () => { this.wd = null; this.openDialogue(g.dialogueFor('npc', { npc: n, ent: g.talkingEnt })); });
+  }
+  // The barber's chair (rpg/barber.js): hair cut and dyed, a beard seen to, ears ringed, for whoever is here, on a
+  // figure you can turn before you pay.
+  openBarber(n, quiet = false) {
+    const g = this.g, S = g.S;
+    if (g.mode === 'explore') g.mode = 'dialogue';
+    if (!g.barberOpen(n)) { if (!quiet) this.toast(`${n.name} is putting the razors away for the day.`); this.bb = null; this.close(); g.mode = 'explore'; g.endTalk?.(); return; }
+    const folk = g.tailorFolk(), idOf = (c) => g.idOfChar(c);
+    const st = this.bb?.n === n.id ? this.bb : (this.bb = { n: n.id, who: 'player', want: {} });
+    let c = folk.find((x) => idOf(x) === st.who);
+    if (!c) { c = S.player; st.who = 'player'; st.want = {}; }
+    const you = c === S.player, no = BB.changeable(c);
+    const q = no ? { changes: [], fee: 0 } : BB.barberQuote(c, st.want, g.priceMods(n));
+    const look = BB.applyChanges(c.look, q.changes), shown = { ...c, id: c.id || 'pv_you', look };
+    const rows = no ? '' : this.lookRows(c.race, c.sex, look, (r) => BB.BARBER_KEYS.includes(r.key));
+    const html = `<h2>${esc(n.name)} <small>${esc(n.title || 'Barber')}</small></h2>
+      <p class="muted">Hair cut or dyed, a beard trimmed, grown or shaved, ears pierced and ringed: an hour in the chair. Skin, eyes and the face itself are past any barber's skill.</p>
+      <p>Your money: <b>${fmtCoins(S.coin)}</b></p>
+      <div class="row selrow">${folk.map((x) => `<button class="btn ${x === c ? 'on' : ''}" data-who="${idOf(x)}">${esc(x === S.player ? 'You' : x.name)}</button>`).join('')}</div>
+      <div class="designer"><div class="pv-wrap" data-pv></div><div class="design-rows">
+        ${no ? `<p class="warn">${esc(no)}</p>` : rows || '<p class="muted">Nothing here a barber can cut.</p>'}
+        ${q.changes.length ? `<ul class="reqs">${q.changes.map(([k, , fee]) => `<li>${esc(BB.CHANGE_NAME[k][0].toUpperCase() + BB.CHANGE_NAME[k].slice(1))} <small>${fmtCoins(Math.max(1, Math.round(fee * g.priceMods(n))))}</small></li>`).join('')}</ul>` : '<p class="muted">Choose; the figure shows it before you pay.</p>'}
+        <div class="row"><button class="btn primary" data-cut ${q.changes.length && S.coin >= q.fee ? '' : 'disabled'}>${q.fee ? `In the chair: ${fmtCoins(q.fee)}, an hour` : 'In the chair'}</button>${q.changes.length ? '<button class="btn" data-undo>Start again</button>' : ''}</div>
+        <p class="muted">Drag the figure to turn it.</p></div></div>
+      <div class="row"><button class="btn" data-back>Back</button><button class="btn" data-close>Done</button></div>`;
+    const m = this.open('wide', html, { onClose: () => { this.bb = null; if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; g.endTalk(); } });
+    this.mountPortrait($('[data-pv]', m), shown);
+    const again = () => this.openBarber(n, true);
+    this.bind(m, '[data-who]', (d) => { st.who = d.who; st.want = {}; again(); });
+    this.bind(m, '[data-lk]', (d) => { st.want[d.lk] = JSON.parse(d.v); again(); });
+    this.bind(m, '[data-undo]', () => { st.want = {}; again(); });
+    this.bind(m, '[data-cut]', () => {
+      const r = g.barberCut(n, st.who, st.want);
+      if (typeof r === 'string') { this.toast(r); return; }
+      this.toast(`Done, for ${fmtCoins(r.fee)}.${g.barberOpen(n) ? '' : ` ${n.name} puts the razors away for the day.`}`, 4000);
+      st.want = {};
+      again();
+    });
+    this.bind(m, '[data-back]', () => { this.bb = null; this.openDialogue(g.dialogueFor('npc', { npc: n, ent: g.talkingEnt })); });
+  }
+  // The Mirror of Remaking (rpg/barber.js): the appearance designer for someone with you, without the clothes. Used
+  // once, then the glass clouds.
+  openMirror(c, want = {}) {
+    const g = this.g, S = g.S, you = c === S.player, no = BB.changeable(c) || (!g.canReachFollower(c) ? `${c.name} is not with you.` : null);
+    const ch = no ? [] : BB.mirrorChanges(c, want), look = BB.applyChanges(c.look, ch);
+    const rows = no ? '' : this.lookRows(c.race, c.sex, look, (r) => r.group !== 'Clothes');
+    const html = `<h2>Mirror of Remaking <small>${you ? 'you' : esc(c.name)}</small></h2>
+      <p class="muted">Choose how ${you ? 'you look' : `${esc(c.name)} looks`}, as at ${you ? 'your' : 'their'} making: skin, height, build, eyes, the face, hair and the marks of ${you ? 'your' : 'their'} race. Not race, sex or clothes. The mirror can be used once.</p>
+      <div class="designer"><div class="pv-wrap" data-pv></div><div class="design-rows">
+        ${no ? `<p class="warn">${esc(no)}</p>` : rows}
+        <p class="muted">${ch.length ? `${ch.length} change${ch.length > 1 ? 's' : ''} chosen.` : 'Nothing chosen yet.'} Drag the figure to turn it.</p>
+        <div class="row"><button class="btn primary" data-remake ${ch.length ? '' : 'disabled'}>Look into the mirror</button>${ch.length ? '<button class="btn" data-undo>Start again</button>' : ''}<button class="btn" data-back>Put it away</button></div>
+      </div></div>`;
+    const m = this.open('wide', html, { onClose: () => this.backToMenu() });
+    this.mountPortrait($('[data-pv]', m), { ...c, id: c.id || 'pv_you', look });
+    this.bind(m, '[data-lk]', (d) => this.openMirror(c, { ...want, [d.lk]: JSON.parse(d.v) }));
+    this.bind(m, '[data-undo]', () => this.openMirror(c));
+    this.bind(m, '[data-back]', () => { this.close(true); this.menuTab = 'inv'; this.backToMenu(); });
+    this.bind(m, '[data-remake]', () => {
+      const r = g.remakeLook(c, want);
+      if (typeof r === 'string') { this.toast(r); return; }
+      this.toast(`${you ? 'You are' : `${c.name} is`} remade. The glass clouds over.`, 4500);
+      this.close(true); this.menuTab = 'char'; this.sel = g.idOfChar(c) || 'player'; this.backToMenu();
+    });
   }
   // The stable outside E-Rantel's north gate (rpg/horses.js): horses to buy, and your own horse to sell, have treated
   // or fetched back.

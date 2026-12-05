@@ -160,6 +160,7 @@ for (let k = 0; k < 8; k++) { // round the plaza: a lamp and a bench at each of 
   LAMPS.push({ x: Math.round(CX + Math.cos(a) * 17.5), z: Math.round(CZ + Math.sin(a) * 17.5) });
 }
 const STALLS = [[-10, -10, 0], [10, -10, 1], [-10, 10, 2], [10, 10, 3]].map(([dx, dz, kind]) => ({ x: CX + dx, z: CZ + dz, kind, dir: dz < 0 ? 1 : -1 }));
+const BARBER = { x: CX - 14, z: CZ + 13 }; // the barber's chair, south-west of the fountain
 const WARES = [[B.SHELF, B.CRATE, B.SHELF], [B.BARREL, B.SHELF, B.BARREL], [B.CRATE, B.RACK, B.CRATE], [B.SACKS, B.POTS, B.BARREL]];
 
 function groundPlan(out) {
@@ -229,11 +230,14 @@ function groundPlan(out) {
         for (let dx = -1; dx <= 1; dx++) { p.set(s.x + dx, BASE + 1, fz, B.TABLE); p.set(s.x + dx, BASE + 1, bz, WARES[s.kind][dx + 1]); }
         p.set(s.x + (s.kind % 2 ? -1 : 1), BASE + 3, s.z, B.LANTERN);
       }
+      // the barber's chair west of the stalls (rpg/barber.js), with a barrel of water beside it
+      p.set(BARBER.x, BASE + 1, BARBER.z, B.CHAIR); p.set(BARBER.x, BASE + 1, BARBER.z + 1, B.BARREL);
     },
   });
   out.meta.market = {
     center: { x: CX, y: BASE + 1, z: CZ + 12 },
     stalls: STALLS.map((s) => ({ work: { x: s.x, y: BASE + 1, z: s.z }, customer: { x: s.x, y: BASE + 1, z: s.z + 2 * s.dir } })),
+    barber: { work: { x: BARBER.x + 1, y: BASE + 1, z: BARBER.z }, chair: { x: BARBER.x, y: BASE + 1, z: BARBER.z } },
   };
 }
 

@@ -50,6 +50,7 @@ import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
 import * as TL from '../rpg/tailor.js';
+import * as BB from '../rpg/barber.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
@@ -73,7 +74,7 @@ const CHEST_LOOT = {
   bandit_cache: { pool: ['potion_healing', 'rations', 'ale', 'dagger_steel', 'leather_armor', 'gemstone', 'smoke_pellet'], n: [3, 5], coin: [200, 600] },
   brain_chest: { always: ['katana_brain'], pool: ['potion_healing', 'gemstone', 'potion_greater'], n: [1, 3], coin: [800, 2000] },
   mine_cache: { always: ['pickaxe'], pool: ['iron_ore', 'mithril_ore', 'lantern', 'potion_minor', 'iron_ingot'], n: [3, 6], coin: [30, 150] },
-  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking'], n: [3, 6], coin: [1500, 4000] },
+  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking', 'mirror_remaking'], n: [3, 6], coin: [1500, 4000] },
 };
 // The named gear in the dungeon hoards, the chests left in the wild (tc_<id>), and what burglars find in each kind
 // of building (data/treasure.js).
@@ -353,6 +354,7 @@ export class Game {
     const clem = S.companions?.clementine;
     if (clem?.preset === 'clementine' && clem.equip?.main === 'stiletto_clem' && !clem.equip.off) clem.equip.off = 'stiletto_clem';
     TL.applyTailors(S.npcs); // the tailors, in a save from before they tailored
+    BB.applyBarbers(S.npcs);
     // the guild's members were once on the road to the Tomb; now, as in the story, they are only talked about
     delete S.supreme;
     if (S.rumors) S.rumors = S.rumors.filter((r) => !/^supreme_/.test(r.id));
@@ -2461,6 +2463,7 @@ export class Game {
     this.r.clearChunks();
     for (const [id, n] of Object.entries(buildCityRoster(this.world.plan, region))) if (!S.npcs[id]) S.npcs[id] = n;
     TL.applyTailors(S.npcs);
+    BB.applyBarbers(S.npcs);
     this.cityShelter();
     const M = this.world.plan.meta[region], p = this.player.body.pos;
     if (at) { p.x = at.x; p.y = at.y; p.z = at.z; this.player.yaw = at.yaw || 0; }
@@ -3498,6 +3501,46 @@ export class Game {
       this.journal(`${n.name} ${q.changes.length ? 'fitted' : 'helped dress'} ${you ? 'you' : who.name}${q.changes.length ? ` in new colours (${fmtCoins(q.fee)})` : ''}.`);
     }
     return { fee: q.fee, changed: swaps.length + q.changes.length };
+  }
+  // ------------------------------------------------------------------ the barber and the Mirror (rpg/barber.js)
+  // Is the barber at the chair? In market hours, like the stalls round them.
+  barberOpen(n) { const h = hourOf(this.S.t); return !!n?.alive && h >= 7 && h <= 18.5; }
+  // A haircut, a dye, a beard trimmed or shaved, ears ringed: for whoever is here (tailorFolk) and can be changed.
+  // want = { hairStyle, hair, beard, earring }. Returns an error string, or { fee, changed }.
+  barberCut(n, whoId, want = {}) {
+    const S = this.S, who = whoId === 'player' ? S.player : S.companions[whoId];
+    if (!BB.isBarber(n?.id)) return 'They do not cut hair.';
+    if (!this.barberOpen(n)) return `${n.name} is not at the chair now.`;
+    if (!who || !this.tailorFolk().includes(who)) return 'They need to be here, in the chair.';
+    const no = BB.changeable(who);
+    if (no) return no;
+    const q = BB.barberQuote(who, want, this.priceMods(n));
+    if (!q.changes.length) return 'Nothing to change.';
+    if (S.coin < q.fee) return 'Not enough money.';
+    S.coin -= q.fee;
+    who.look = BB.applyChanges(who.look, q.changes);
+    this.advanceTime(q.hours * HOUR);
+    this.redressed(who);
+    const you = who === S.player;
+    this.journal(`${n.name} saw to ${you ? 'you' : who.name} in the barber's chair: ${q.changes.map(([k]) => BB.CHANGE_NAME[k]).join(', ')} (${fmtCoins(q.fee)}).`);
+    return { fee: q.fee, changed: q.changes.length };
+  }
+  // Look into the Mirror of Remaking: someone with you is remade as chosen (everything but race, sex and clothes).
+  // The mirror clouds and is gone. Returns an error string, or { changed }.
+  remakeLook(who, want = {}, id = 'mirror_remaking') {
+    const S = this.S;
+    if (!CH.invCount(S.inv, id)) return 'You have no Mirror of Remaking.';
+    if (!who || !this.canReachFollower(who)) return `${who?.name || 'They'} ${who ? 'is' : 'are'} not with you.`;
+    const no = BB.changeable(who);
+    if (no) return no;
+    const ch = BB.mirrorChanges(who, want);
+    if (!ch.length) return 'Nothing to change.';
+    CH.invRemove(S.inv, id, 1);
+    who.look = BB.applyChanges(who.look, ch);
+    this.sfx('cast');
+    this.redressed(who);
+    this.journal(`${who === S.player ? 'You looked' : `${who.name} looked`} into the Mirror of Remaking and ${who === S.player ? 'were' : 'was'} remade. The glass clouded over.`, true);
+    return { changed: ch.length };
   }
   // A garment given to someone: one of your people puts it on; anyone else who would wear it is seen in it from
   // then on (rpg/tailor.js lookWithGift). Guards keep their uniform, and the famous keep their own look.

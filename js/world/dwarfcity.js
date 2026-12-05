@@ -1,7 +1,7 @@
 // Feo Jera, the capital of the Dwarf Kingdom: a map of its own that you walk once the mountain trail has brought
 // you there (rpg/travel.js). From the books: the dwarves' capital in the Azerlisia Mountains since their old royal
 // capital, Feo Berkana, was lost two hundred years ago; the Great Rift guards its western side, crossed only by a
-// suspension bridge under the guns of a fortress; the Regency Council governs from a council chamber in the city;
+// suspension bridge watched over by a fortress; the Regency Council governs from a council chamber in the city;
 // the quagoa press on its tunnels. Everything you see is this game's: the trail up the valley, the rift's depth, the
 // bridge's ropes, the garrison's walls and towers, the gate tunnel with its two carved statues, the great cavern
 // with its pillars and the crystals in its roof, the market and its statue, the Hammer and Keg, the smiths' row
@@ -400,7 +400,7 @@ export class FeoJeraGenerator extends MapCity {
       wild: (x, z) => x < RIFT_W - 1 && !onTrail(x, z),
       inside: (x, z) => x > RIFT_E,
       district: districtAt,
-      exit: (x, z) => x < 8 && Math.abs(z - TRAIL_Z) < 7,
+      exit: (x, z) => x < 11 && Math.abs(z - TRAIL_Z) < 7, // the map stops you 8 short of its edge (MapCity.margin)
       exitLabel: 'Travel: the mountain trail back down',
       image: feoMapImage,
     });

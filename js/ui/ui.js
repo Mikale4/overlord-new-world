@@ -1858,14 +1858,15 @@ export class UI {
       const cost = q.fare ? `${fmtCoins(q.fare)} fare` : q.rations || q.short ? `${q.rations + q.short} rations` : 'free';
       return `<div class="qcard"><b>${esc(R.full)}</b><small>${q.days ? `${q.days} days` : ''}${q.risk != null ? ` · ambush risk ${Math.round(q.risk * 100)}%` : ''}${q.fare != null ? ` · ${cost}` : ''}</small><p>${esc(R.desc)}</p>
         ${q.problems.length ? `<ul class="reqs">${q.problems.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}${q.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
-        <button class="btn primary" data-go="${id}" ${q.problems.length ? 'disabled' : ''}>Set out</button></div>`;
+        ${st.mode === 'walk' ? `<div class="row"><button class="btn primary" data-walkroad="${id}" ${q.problems.length ? 'disabled' : ''}>Walk the road</button><button class="btn" data-go="${id}" ${q.problems.length ? 'disabled' : ''}>Let the days pass</button></div>` : `<button class="btn primary" data-go="${id}" ${q.problems.length ? 'disabled' : ''}>Set out</button>`}</div>`;
     });
     const m = this.open('wide', `<h2>${icon('map')} ${esc(PLACES[edge].name)}</h2>
       <p>The road leaves the lands you know here. ${S.party.length ? 'Your party travels with you.' : 'You travel alone.'} Companions told to wait stay where they are. The days pass on the road: your lands, shops, wagons and orders at home go on without you.</p>
-      <div class="row">${Object.entries(TR.MODES).map(([k, M]) => `<button class="btn ${st.mode === k ? 'primary' : ''}" data-mode="${k}">${esc(M.name)}</button>`).join('')}</div><p class="muted">${esc(TR.MODES[st.mode].desc)}</p>
+      <div class="row">${Object.entries(TR.MODES).map(([k, M]) => `<button class="btn ${st.mode === k ? 'primary' : ''}" data-mode="${k}">${esc(M.name)}</button>`).join('')}</div><p class="muted">${esc(TR.MODES[st.mode].desc)}${st.mode === 'walk' ? ' Walk the road and you cross it yourself, every pace of it so many minutes of the journey, with a camp at the end of each day\'s march; whoever waits on it stands on it. Or let the days pass, and meet them here at the edge.' : ''}</p>
       <div class="board">${cards.join('')}</div><div class="row"><button class="btn" data-close>Stay</button></div>`);
     this.bind(m, '[data-mode]', (d) => { st.mode = d.mode; this.openTravel(edge); });
     this.bind(m, '[data-go]', (d) => { const err = g.journey(d.go, st.mode, false); if (err) this.toast(err); });
+    this.bind(m, '[data-walkroad]', (d) => { const err = g.journey(d.walkroad, 'walk', false, true); if (err) this.toast(err); });
   }
   // The city screen while you are abroad. The world map waits at the edge road until you come back.
   // In a city you walk round (rpg/travel.js CITY_MAPS) there is no city screen: each venue opens on its own, from
@@ -1923,7 +1924,7 @@ export class UI {
       const way = walk ? g.world.plan.meta[A.region]?.exitNote : `The way home is by the ${PLACES[back].name}.`;
       body = `<p>You have been in ${esc(R.name)} since ${fmtDate(A.since)}. ${esc(way || '')}${walk ? ' Companions you told to wait here stay in the city.' : ''}</p><div class="board">${Object.entries(TR.MODES).map(([k, M]) => {
         const days = Math.max(1, Math.round(R.days * M.speed)), fare = M.fare * days * (1 + S.party.length), off = (k === 'coach' && A.region === 'dwarves') || fare > S.coin;
-        return `<div class="qcard"><b>${esc(M.name)}</b><small>${days} days · ${fare ? fmtCoins(fare) : `${days * (1 + S.party.length)} rations`} · ambush risk ${Math.round(R.danger * M.risk * 100)}%</small><p>${esc(M.desc)}</p><button class="btn primary" data-home="${k}" ${off ? 'disabled' : ''}>Set out for home</button></div>`;
+        return `<div class="qcard"><b>${esc(M.name)}</b><small>${days} days · ${fare ? fmtCoins(fare) : `${days * (1 + S.party.length)} rations`} · ambush risk ${Math.round(R.danger * M.risk * 100)}%</small><p>${esc(M.desc)}</p>${k === 'walk' ? `<div class="row"><button class="btn primary" data-walkhome ${off ? 'disabled' : ''}>Walk the road home</button><button class="btn" data-home="${k}" ${off ? 'disabled' : ''}>Let the days pass</button></div>` : `<button class="btn primary" data-home="${k}" ${off ? 'disabled' : ''}>Set out for home</button>`}</div>`;
       }).join('')}${(() => {
         const w = CAR.wagonWaiting(S, A.region);
         if (!w) return '';
@@ -1965,6 +1966,7 @@ export class UI {
       g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: 'The quagoa tunnels', canFlee: true, meta: { lethal: true }, at: T?.fight, atYaw: T?.yaw, from: T?.from }, (res) => { if (res.state === 'victory') { S.coin += t.bounty; g.factionRep('dwarves', 4); g.journal(`You drove a quagoa band out of the dwarves' tunnels. Bounty: ${fmtCoins(t.bounty)}.`, true); } });
     });
     this.bind(m, '[data-home]', (d) => { const err = g.journey(null, d.home, true); if (err) this.toast(err); });
+    this.bind(m, '[data-walkhome]', () => { const err = g.journey(null, 'walk', true, true); if (err) this.toast(err); });
     this.bind(m, '[data-wagonalone]', () => { const w = CAR.wagonWaiting(S, A.region); if (!w) return; CAR.sendHome(S, w, S.t); g.journal(`${w.name} sets off home without you.`, true); g.convoyCheck(); this.openAbroad('home'); });
   }
   // An arena (rpg/arena.js): today's card, the gauntlet, the tournament, wagers, the champion, the quartermaster's

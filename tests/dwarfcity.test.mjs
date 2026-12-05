@@ -30,6 +30,7 @@ test('Feo Jera is its own map, entered up the mountain trail', () => {
   assert.equal(REGIONS.dwarves.name, 'Feo Jera');
   assert.ok(world.standable(A.x, A.y, A.z), 'you arrive on your feet on the trail');
   assert.ok(world.gen.exitAt(3, BRIDGE.z) && !world.gen.exitAt(A.x, A.z), 'the way out is back down the trail at the west edge');
+  assert.ok(world.gen.exitAt(world.gen.margin + 0.5, BRIDGE.z), 'and you can reach it: the map stops you short of its very edge');
   assert.equal(world.gen.placeAt(CAVE.cx, CAVE.cz), 'dwarves');
   assert.equal(world.gen.placeAt(A.x, A.z), null, 'the trail is outside the kingdom');
   assert.match(districtAt(RIFT.x, BRIDGE.z), /bridge/);

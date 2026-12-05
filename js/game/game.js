@@ -48,6 +48,7 @@ import * as OWN from '../rpg/owned.js';
 import { BASE_HOUSES, buildPlan } from '../world/structures.js';
 import { REGIONS } from '../data/regions.js';
 import { cityGenerator } from '../world/cities.js';
+import { LongRoadGenerator, roadName, roadSecondsPerPace, roadPoint } from '../world/longroad.js';
 import { buildCityRoster } from '../sim/cityfolk.js';
 import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
@@ -302,6 +303,7 @@ export class Game {
     const p = this.player.body.pos, here = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
     // in a foreign city, where you stand there is kept apart from where you left the borderlands
     if (this.city?.estate) { S.estate.pos = here; (S.cityEdits ||= {}).estate = this.world.serializeEdits(); }
+    else if (this.city?.road && S.road) { S.road.pos = here; (S.cityEdits ||= {})['road_' + S.road.region] = this.world.serializeEdits(); }
     else if (this.city && S.abroad) { S.abroad.pos = here; (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); }
     else { S.pos = here; S.edits = this.world.serializeEdits(); }
     return JSON.stringify(S);
@@ -377,6 +379,7 @@ export class Game {
     this.loading = true; // loading an older save doesn't write over the newest autosave
     try {
       if (S.estate?.here) this.enterEstate(S.estate.pos);
+      else if (S.road) this.enterRoad(S.road.pos);
       else if (S.abroad && TR.CITY_MAPS[S.abroad.region]) this.enterCity(S.abroad.region, S.abroad.pos);
       else this.enterWorld(null);
     } finally { this.loading = false; }
@@ -464,6 +467,7 @@ export class Game {
 
     // Time flows while exploring
     if (this.mode === 'explore' && !this.ui.modalOpen()) this.advanceTime(dt * this.settings.timeScale, { realtime: true });
+    if (this.city?.road) this.roadTick(dt);
     // an event or a pack that caught you can start a battle partway through this frame: the battle owns the
     // camera and the models from then on, so the rest of the explore frame must not run
     if (this.mode === 'battle') return;
@@ -1369,6 +1373,7 @@ export class Game {
           if (res.state === 'victory') {
             this.entities.removePack(p);
             if (p.riot) this.riot?.packBeaten(p.riot); // the demons in the royal capital's streets (game/riot.js)
+            if (p.road && this.S.road?.amb) { this.S.road.amb.done = true; this.journal(`You beat off the ${this.S.road.amb.title.replace(/^./, (c) => c.toLowerCase())} and the road is clear.`, true); }
             if (p.loc) {
               const S = this.S;
               (S.locKilled[p.loc] ||= []).push(p.gi);
@@ -1867,7 +1872,8 @@ export class Game {
       return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
     }
     // where the roads leave the map (in a foreign city: the road home)
-    if (this.city) { if (this.city.gen.exitAt(pos.x, pos.z)) return { label: this.city.gen.exitLabel, travelHome: true }; }
+    if (this.city?.road) { const e = this.city.gen.exitAt(pos.x, pos.z); if (e) return { label: this.city.gen.exitLabelAt(pos.x, pos.z), roadEnd: e }; }
+    else if (this.city) { if (this.city.gen.exitAt(pos.x, pos.z)) return { label: this.city.gen.exitLabel, travelHome: true }; }
     else { const edge = TR.edgeAt(PLACES, pos.x, pos.z); if (edge) return { label: `Travel: ${PLACES[edge].name}`, travel: edge }; }
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
@@ -1906,6 +1912,7 @@ export class Game {
     if (t.gather) return this.gather(t.gather);
     if (t.block) return this.useBlock(t.block);
     if (t.travel) return this.ui.openTravel(t.travel);
+    if (t.roadEnd) return this.roadEnd(t.roadEnd);
     if (t.travelHome && this.city?.estate) return this.ui.choice(`Take the road back to the borderlands? (${EST.travelHours(this.S)} hours)`, [{ label: 'Set out', fn: () => this.leaveEstate() }, { label: 'Stay', fn: () => {} }]);
     if (t.travelHome) return this.ui.openAbroad('home');
   }
@@ -2429,9 +2436,10 @@ export class Game {
   // ------------------------------------------------------------------ journeys beyond the map (rpg/travel.js)
   travelCtx() { const S = this.S; return { party: S.party.length, race: S.player.race, warDanger: 0 }; }
   // Leave by an edge road. Time passes on the road; there may be a fight on the way.
-  journey(dest, mode, home) {
+  journey(dest, mode, home, walk = false) {
     const S = this.S;
     if (home && mode === 'wagon') return this.wagonHome();
+    if (walk && mode !== 'walk') return 'Only on foot can you walk the road yourself.';
     const q = home ? { days: Math.max(1, Math.round(REGIONS[S.abroad.region].days * TR.MODES[mode].speed)), fare: TR.MODES[mode].fare * Math.max(1, Math.round(REGIONS[S.abroad.region].days * TR.MODES[mode].speed)) * (1 + S.party.length), rations: 0, risk: REGIONS[S.abroad.region].danger * TR.MODES[mode].risk, problems: [] } : TR.journeyQuote(S, dest, mode, this.travelCtx());
     if (home && mode === 'walk') { const need = q.days * (1 + S.party.length), have = CH.invCount(S.inv, 'rations'); q.rations = Math.min(need, have); if (have < need) q.days += Math.ceil((need - have) / (1 + S.party.length) / 2); }
     if (home && q.fare > S.coin) q.problems.push('You cannot pay the fare home.');
@@ -2440,9 +2448,19 @@ export class Game {
     const region = home ? S.abroad.region : dest, from = home ? S.abroad : null;
     if (home) S.abroad = null;
     this.ui.close?.(true);
-    if (home && this.city) this.leaveCity(); // back to the borderlands, at the edge road where you set out
+    if (home && this.city && !walk) this.leaveCity(); // back to the borderlands, at the edge road where you set out
+    else if (home && this.city) (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); // straight onto the road home
+    else if (walk && !this.city) { const p = this.player.body.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
     const lvl = this.partyChars().reduce((a, c) => a + CH.totalLevel(c), 0) / this.partyChars().length;
     const r = new RNG((S.t | 0) ^ 0x7a11), at = r.float(0.25, 0.8);
+    if (walk) { // on foot along the road itself (world/longroad.js): whoever waits on it stands on it, somewhere in the middle
+      const ambush = r.float(0, 1) < q.risk, A = ambush ? TR.ambushParty(region, lvl, () => r.float(0, 1)) : null;
+      S.road = { region, home: !!home, days: q.days, since: S.t, amb: A ? { f: at, members: A.members, title: A.title, done: false } : null };
+      if (q.short) for (const c of this.partyChars()) c.hp = Math.max(1, Math.round(c.hp * 0.7));
+      this.journal(home ? `You set out for home on foot along ${roadName(region)}: ${q.days} days on the road.` : `You set out on foot along ${roadName(region)} for ${REGIONS[region].name}: ${q.days} days on the road.`, true);
+      this.enterRoad(null);
+      return null;
+    }
     const finish = () => {
       this.advanceTime(q.days * DAY * (ambush ? 1 - at : 1));
       if (q.short) for (const c of this.partyChars()) c.hp = Math.max(1, Math.round(c.hp * 0.7));
@@ -2537,6 +2555,76 @@ export class Game {
     const burned = new Set(gen.flagged('capital.fire')), out = S.flags['capital.fire'] && !S.flags['capital.rebuilt'], to = this.world.plan.buildings.cap_temple ? 'cap_temple' : null;
     if (!burned.size) return;
     for (const n of Object.values(S.npcs)) if (n.city === this.city.region && burned.has(n.home)) { if (out && to) n.shelter = to; else delete n.shelter; }
+  }
+  // ------------------------------------------------------------------ the long road, walked (world/longroad.js)
+  // A map of its own between the borderlands and the land you are bound for. S.road is the journey (where to, which
+  // way, its days, whatever waits on it); S.pos and S.edits keep where you left the borderlands; S.road.pos where
+  // you stood on the road when you saved.
+  enterRoad(at = null) {
+    const S = this.S, T = S.road;
+    if (!T) return;
+    this.endCourt();
+    this.entities.clear();
+    this.convoy = null; this.aboard = null;
+    if (this.riding) this.riding = false;
+    this.world = new World(S.flags, new LongRoadGenerator(T.region, S.flags));
+    this.city = { region: 'road', gen: this.world.gen, road: true };
+    this.world.loadEdits(S.cityEdits?.['road_' + T.region]);
+    this.intKey = null;
+    this.r.clearChunks();
+    const M = this.world.plan.meta.road, p = this.player.body.pos, A = at || (T.home ? M.far : M.near);
+    p.x = A.x + (at ? 0 : 0.5); p.y = A.y; p.z = A.z + (at ? 0 : 0.5); this.player.yaw = A.yaw || 0; this.camera.yaw = this.player.yaw - Math.PI;
+    this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
+    if (!this.world.standable(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), p.y, 6, 12) ?? this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.roadU = this.world.gen.uOf(p.x, p.z); this.roadPack = null;
+    this.refreshPlayerModel();
+    this.mode = 'explore';
+    this.lastRegion = null;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.ui.close?.(true);
+    this.ui.showHUD();
+    this.autosave('road', true);
+  }
+  // Each frame on the road: the paces you make along it are the journey's hours (the whole of it, end to end, is
+  // its days), and whoever waits on it stands there until you deal with them.
+  roadTick() {
+    const S = this.S, T = S.road, gen = this.world.gen;
+    if (!T || !gen.uOf) return;
+    const p = this.player.body.pos, u = gen.uOf(p.x, p.z), du = Math.abs(u - (this.roadU ?? u));
+    this.roadU = u;
+    if (this.mode === 'explore' && du > 0 && du < 6) this.advanceTime(du * roadSecondsPerPace(T));
+    const A = T.amb;
+    if (!A || A.done || this.mode !== 'explore') return;
+    const M = this.world.plan.meta.road, C = gen.C, au = Math.round((T.home ? 1 - A.f : A.f) * M.L);
+    const at = roadPoint(C, au);
+    const d = Math.hypot(at.x - p.x, at.z - p.z);
+    if ((!this.roadPack || !this.entities.packs.includes(this.roadPack)) && d < 110 && this.world.hasChunk(at.x >> 5, at.z >> 5)) {
+      this.roadPack = this.entities.addPack({ members: A.members, home: { x: at.x, y: this.world.surfaceY(at.x, at.z) ?? at.y, z: at.z }, r: 3, wander: false, aggro: 8, road: true });
+    }
+    if (!A.seen && d < 48) {
+      A.seen = true;
+      const ahead = (au - u) * (T.home ? -1 : 1) > 0 ? 'Up ahead' : 'Behind you';
+      this.journal(`On ${C.name}: ${A.title}! ${ahead}: ${countNames(A.members.map(([id]) => MONSTERS[id].name))}. Fight them, or leave the road and try to get past unseen.`, true);
+      this.ui.toast(`${A.title}! ${ahead} on the road.`, 4000);
+    }
+  }
+  // The ends of the road: back onto the borderlands, or on into the land beyond.
+  roadEnd(which) {
+    const S = this.S, T = S.road;
+    if (!T) return;
+    const R = REGIONS[T.region];
+    (S.cityEdits ||= {})['road_' + T.region] = this.world.serializeEdits();
+    S.road = null;
+    this.roadPack = null;
+    if (which === 'far') {
+      this.journal(T.home ? `You turn back and walk into ${R.name} again.` : `After ${T.days} days on the road you reach ${R.name}.`, true);
+      this.arriveAbroad(T.region, 'walk');
+      return;
+    }
+    this.enterWorld(null); // where you left the borderlands
+    this.journal(T.home ? `After ${T.days} days on the road you are back in the borderlands.` : `You turn back, and are on the borderlands again.`, true);
+    this.autosave('road end', true);
   }
   leaveCity() {
     const S = this.S;

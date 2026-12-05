@@ -74,8 +74,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Beat her** (there, or at the Bareare shop on day 6 at about 7:30 pm) and you choose: **kill her** (what she
       carried is yours) or **let her live**. Spared, she gives up her part in the story to hunt you. She comes for you
       three times over the next few days, never in a town, three levels stronger each time. Drive her off every time
-      and she gives up: if you lead a guild she asks to join it, and comes with her own pair of stilettos (one in
-      each hand, as in the anime; the pair counts as one weapon), armour, a morning star for the undead and her
+      and she gives up: if you lead a guild she asks to join it, and comes with her own two stilettos (one in
+      each hand, as in the anime, each striking on its own: see A weapon in each hand), armour, a morning star for the undead and her
       martial arts; if you do not, she leaves the borderlands. You can kill her at any of those times.
     - **With her out of the story, Khajit comes for Nfirea himself.** His men take the boy from the shop, and the
       Swords of Darkness die there all the same, at the hands of his undead. Without the Crown of Wisdom that only
@@ -393,6 +393,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
+- **A weapon in each hand** (Two-Weapon Fighting; the rules are this game's own). The off-hand slot takes a shield,
+  or for some classes a second weapon:
+  - **Who can:** a Ranger from level 1, a Thief from 2, a Gunner from 6 (a pistol in each hand) and a Samurai from 5.
+    Among the advanced classes: an Assassin, a Ninja or a Berserker from level 1, and a Sword Master from 4.
+  - **What pairs:** one-handed melee weapons go together (a sword and a dagger, two hand axes, two stilettos), and a
+    pistol goes with a pistol. Two-handed weapons, bows, wands and hand wraps never go in the off hand. If the main
+    hand changes to something the off-hand weapon cannot go with, or is emptied, the off-hand weapon goes back to the
+    pack.
+  - **How to equip:** a weapon's item window has an **Off hand** button beside Equip. When the weapon can't go there,
+    the button is greyed out and the window says why. It also shows the off-hand blow before and after.
+  - **In battle:** every plain Attack you choose strikes the same foe again with the off-hand weapon. That blow uses
+    the off-hand weapon's own damage, damage type, critical chance and enchantment, half your damage bonus, and −10
+    Accuracy. Counter-attacks and free strikes are single blows, and so are techniques and spells. The off hand
+    swings from the left in the battle view. The auto-battle AI counts the second blow when it weighs a plain Attack.
+  - **Two-Weapon Mastery** removes the Accuracy penalty and gives the full damage bonus. A Ranger gets it at 9, a Thief
+    at 12, an Assassin at 6 and a Ninja at 7.
+  - The character sheet lists the off-hand blow under the weapon. Your figure, and any companion's, carries the second
+    weapon in the left hand. Tests: `tests/dual_wield.test.mjs`.
+  - **Clementine** joins with a stiletto in each hand, as in the anime. As a Thief and Assassin she has Mastery. If
+    she is killed, both stilettos drop. A save where she had already joined gives her the second one when loaded.
 - Item windows list every stat an item has: for weapons that includes critical chance and damage, accuracy, range,
   hands, training and which attribute drives damage. Beside each stat is the item worn in that slot, with ▲ where the new
   item is better and ▼ where it is worse. They also show what equipping it would change on the character's

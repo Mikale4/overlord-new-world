@@ -362,6 +362,11 @@ export const BattleAI = {
     if (t.s.nullify && u.lvl < t.s.nullify && c.physical) e = 0;
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
     if (c.physical && cheb(u.x, u.z, t.x, t.z) <= 1 && t.s.counter && !t.s.ranged) e -= this.expectedHit(t, u) * t.s.counter * 0.5; // risk of a counter
+    // a plain Attack with a weapon in each hand: the off-hand blow follows (combat.js offhandBlow)
+    if (id === 'attack' && u.s.offhand && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) {
+      const s0 = u.s; u.s = this.offStats(u);
+      try { e += this.expectedDamage(u, t, ab, 'attack_off', false); } finally { u.s = s0; }
+    }
     return Math.max(0, e);
   },
   // MP and SP are worth more as they run out.

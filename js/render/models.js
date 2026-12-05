@@ -289,7 +289,7 @@ function folkHumanoid(sp) {
     body, hips: F.frames.hips, torso: J.torso, head: J.head, armL: J.uArmL, armR: J.uArmR, legL: J.thighL, legR: J.thighR,
     shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR,
     legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
-    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger', cradle: !!d.cradle,
+    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || (!!sp.offWeapon && built.twin), cradle: !!d.cradle,
   };
   root.userData.weapon = sp.weapon || 'none';
   root.userData.shield = !!sp.shield;
@@ -377,6 +377,7 @@ export function humanoid(sp) {
     lHand.add(new THREE.Mesh(cached('w:' + wkey, () => weaponGrid('bow', sp.metal).geometry()), mat));
   } else if (sp.weapon && sp.weapon !== 'none') {
     rHand.add(new THREE.Mesh(cached('w:' + wkey, () => weaponGrid(sp.weapon, sp.metal).geometry()), mat));
+    if (sp.offWeapon) lHand.add(new THREE.Mesh(cached('w:' + sp.offWeapon + sp.offMetal, () => weaponGrid(sp.offWeapon, sp.offMetal || 'iron').geometry()), mat));
   }
   if (sp.shield) {
     const big = sp.shield === 'tower';
@@ -654,6 +655,7 @@ export function animate(model, dt, state, speed = 1) {
   let el = 0, er = 0;
   // (detailed people are built facing the other way round in x: their weapon arm is at -x, so sideways turns flip)
   const mx = R.mirror ? -1 : 1;
+  if (act?.left) { [al, ar] = [ar, al]; [alz, arz] = [-arz, -alz]; } // a blow with the off hand: the arms trade places
   R.armL.rotation.x = al; R.armR.rotation.x = ar; R.armL.rotation.z = alz * mx; R.armR.rotation.z = arz * mx;
   R.torso.rotation.x = state === 'hit' && !act ? -0.25 : tx;
   R.torso.rotation.y = ty * mx;
@@ -692,6 +694,7 @@ export function animate(model, dt, state, speed = 1) {
     }
     if (carry) { er = -1.95; if (wpn === 'twin') el = er; }
     if (R.cradle && !twoGrip && !lying) el = Math.min(el, -0.9);   // a dullahan's carried head, cradled in the left arm
+    if (act?.left) [el, er] = [er, el];
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
   }
   holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt);

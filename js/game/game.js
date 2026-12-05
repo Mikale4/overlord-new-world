@@ -349,6 +349,9 @@ export class Game {
     const fresh = buildRoster(this.city ? buildPlan() : this.world.plan);
     for (const [id, n] of Object.entries(fresh)) if ((n.canon || n.late) && !S.npcs[id]) S.npcs[id] = n;
     RV.ensureRivals(S); // the rival teams, in a save from before they existed
+    // Clementine joined before she could hold a stiletto in each hand: her second one, in her off hand
+    const clem = S.companions?.clementine;
+    if (clem?.preset === 'clementine' && clem.equip?.main === 'stiletto_clem' && !clem.equip.off) clem.equip.off = 'stiletto_clem';
     TL.applyTailors(S.npcs); // the tailors, in a save from before they tailored
     // the guild's members were once on the road to the Tomb; now, as in the story, they are only talked about
     delete S.supreme;

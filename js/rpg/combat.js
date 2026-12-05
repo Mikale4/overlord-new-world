@@ -42,7 +42,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -941,6 +941,8 @@ export class Battle {
         this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
       }
     }
+    // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
+    if (id === 'attack' && u.s.offhand && t.alive && u.alive && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
     if (!u.alive) return;
     // Death, True Death, Grasp Heart: a living foe that lives through the blow may die all the same
     if (ab.slay && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab);
@@ -950,6 +952,27 @@ export class Battle {
     if (anyHit && push && t.alive && cheb(u.x, u.z, t.x, t.z) <= 1) this.push(u, t, push);
     // a monk flows away after landing a blow
     if (anyHit && u === this.cur && u.traits.has('flow') && ab.kind === 'melee') u.extraMove = Math.max(u.extraMove, 2);
+  }
+  // The off-hand weapon's blow: rolled like a plain Attack, with the off-hand weapon's dice, damage type, critical
+  // chance, accuracy and enchantment in place of the main hand's (character.js derived().offhand). No counter-attack
+  // answers it; the main blow already drew one if it was coming.
+  // u's stats with the off-hand weapon in place of the main hand's
+  offStats(u) {
+    const s = u.s, o = s.offhand;
+    return { ...s, dmg: o.dmg, dtype: o.dtype, acc: o.acc, atkFlat: o.atkFlat, crit: o.crit, critMult: o.critMult, range: o.range, ranged: o.ranged, gun: o.gun, pierce: o.pierce, extra: o.extra, onHit: o.onHit, offhand: null };
+  }
+  offhandBlow(u, t) {
+    const o = u.s.offhand, s0 = u.s;
+    u.s = this.offStats(u);
+    try {
+      this.emit({ type: 'act', uid: u.uid, ability: 'attack', tx: t.x, tz: t.z, tuid: t.uid, anim: o.ranged ? 'shoot' : 'attack', offhand: true, text: `${u.name} follows up with ${o.name}.` });
+      const dealt = this.strike(u, t, ABILITIES.attack, 'attack', { physical: true, offhand: true });
+      if (dealt == null) return;
+      if (u.s.drain && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.heal(u, Math.round(dealt * u.s.drain), u, true);
+      if (this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
+      if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
+      if (u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
+    } finally { u.s = s0; }
   }
   // One attack roll and its consequences (deflect, block, combo, fury). Returns damage dealt or null on a miss.
   strike(u, t, ab, id, o = {}) {
@@ -972,7 +995,7 @@ export class Battle {
     let dmg = r.dmg * (o.scale || 1);
     // World Savior (data/canon_items.js): stronger for every blow it has ever landed; its Last Blow spends all of it
     // (by then the charge is spent and the club gone from the hand, so the Last Blow is known by the ability)
-    const savior = physical && u.kind === 'char' && (ab.saviorLast || ITEMS[u.ref?.equip?.main]?.savior);
+    const savior = physical && !o.offhand && u.kind === 'char' && (ab.saviorLast || ITEMS[u.ref?.equip?.main]?.savior);
     if (savior) dmg *= ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
     if (physical && this.blocks(u, t)) {
       dmg /= 3;

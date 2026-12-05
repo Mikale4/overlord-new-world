@@ -7,7 +7,7 @@
 //   Brain: a katana; a chain shirt, with a necklace and a ring of protection; the martial arts Field (here "domain"),
 //     his own Instantaneous Flash, and Nail Clipper, the two together. (The gear: https://myanimelist.net/character/118347
 //     and the Overlord wiki as summarised by a search; the arts' names from the novels, not checked against a source.)
-//   Clementine: orichalcum-coated mithril stilettos (two, one in each hand, in the anime; one item here), a morning
+//   Clementine: orichalcum-coated mithril stilettos (two, one in each hand, as in the anime: main and off hand), a morning
 //     star for skeletons and armour that a point will not go through, armour hung with the adventurer
 //     plates of the people she has killed, and the arts Flow Acceleration, Ability Boost, Greater Ability Boost,
 //     Evasion, Greater Evasion, Fortress and Stride of Wind. She stole the Crown of Wisdom from the Theocracy.
@@ -27,7 +27,7 @@ export const STORY_RECRUITS = {
   clementine: {
     name: 'Clementine', race: 'human', sex: 'f', preset: 'clementine', karma: -260,
     classes: [['thief', 10], ['fighter', 10], ['assassin', 10]],
-    equip: { main: 'stiletto_clem', body: 'clementine_mail' },
+    equip: { main: 'stiletto_clem', off: 'stiletto_clem', body: 'clementine_mail' },
     items: [['morningstar_clem', 1]],
     learned: ['stinger', 'flow_accel', 'ability_boost', 'greater_ability_boost', 'evasion', 'greater_evasion', 'fortress', 'stride_of_wind'],
     traits: ['cruel', 'vengeful', 'hotheaded'],

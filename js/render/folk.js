@@ -945,7 +945,9 @@ export function buildFolk(sp, R) {
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
   const knuckles = sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
-  return { data, weapon, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger', bow: sp.weapon === 'bow' };
+  // a second weapon of its own in the off hand (Two-Weapon Fighting); a pair (Momon's swords) is the same one twice
+  const offGeo = sp.offWeapon ? cachedGeo('w:' + sp.offWeapon + ':' + (sp.offMetal || 'iron'), () => VX.meshGrid(weaponGrid(sp.offWeapon, sp.offMetal || 'iron'), S, {})) : null;
+  return { data, weapon, offGeo, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || !!offGeo, bow: sp.weapon === 'bow' };
 }
 
 // Groups nested like a model's parts, each joint at its pivot, from meshed parts (data: { parts, order, pivots }).
@@ -985,7 +987,7 @@ export function rigFolk(built, mat) {
   const handR = hand('R'), handL = hand('L');
   if (built.weapon) {
     (built.bow ? handL : handR).add(meshOf(built.weapon, mat));
-    if (built.twin) handL.add(meshOf(built.weapon, mat));
+    if (built.twin) handL.add(meshOf(built.offGeo || built.weapon, mat));
   }
   if (built.shield) handL.add(meshOf(built.shield, mat));
   if (built.knuckles) { handR.add(meshOf(built.knuckles, mat)); handL.add(meshOf(built.knuckles, mat)); }

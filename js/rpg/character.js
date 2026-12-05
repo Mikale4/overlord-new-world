@@ -217,6 +217,25 @@ export function weaponOf(c) {
   }
   return { id: null, name: 'Unarmed', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: fistDamage(c), dtype: 'blunt', matk: 0, fist: fistDamage(c) };
 }
+// Two weapons at once (Two-Weapon Fighting, data/abilities.js): what a weapon is to the hands. A one-handed melee
+// weapon pairs with another; a pistol pairs with a pistol. Two-handed weapons, bows, wands and hand wraps never go in
+// the off hand.
+const handKind = (W) => (!W || W.two || W.unarmed || W.magic ? null : W.ranged ? (W.gun ? 'pistol' : null) : 'melee');
+export const canDualWield = (c) => passives(c).some((id) => ABILITIES[id]?.mods?.twoWeapon);
+// Why the weapon id cannot go in c's off hand beside the main-hand weapon (or null if it can)
+export function offHandProblem(c, id, mainId = c.equip.main) {
+  const it = ITEMS[id];
+  if (it?.type !== 'weapon') return null;
+  if (!canDualWield(c)) return 'Only someone trained in Two-Weapon Fighting can hold a weapon in the off hand';
+  const k = handKind(it.weapon);
+  if (!k) return it.weapon.two ? 'It needs both hands' : 'It cannot be held in the off hand';
+  const m = ITEMS[mainId];
+  if (m?.type !== 'weapon' || m.weapon.unarmed) return 'Hold a weapon in your main hand first';
+  if (handKind(m.weapon) !== k) return k === 'pistol' ? 'A second pistol needs a pistol in the main hand' : 'Your main-hand weapon must be a one-handed melee weapon';
+  return null;
+}
+// The weapon in the off hand that is in use (none if it is a shield, or no longer fits beside the main hand)
+export const offWeaponOf = (c) => { const it = ITEMS[c.equip.off]; return it?.type === 'weapon' && !offHandProblem(c, c.equip.off) ? it : null; };
 
 // Conditions a passive can need (ABILITIES[id].mods.when). Each returns null when met, or why it is not.
 export const PASSIVE_WHEN = {
@@ -334,6 +353,22 @@ export function derived(c, ctx = {}) {
     for (const t of m.traits || []) traits.push(t);
   }
   const castFail = over * 0.15 * Math.max(0, 1 + P('castFailPct'));
+  // the off-hand weapon (Two-Weapon Fighting): its own dice, critical chance and damage type; half the damage bonus and
+  // −10 Accuracy, or all of the bonus and no penalty with Two-Weapon Mastery
+  let offhand = null;
+  const offW = offWeaponOf(c);
+  if (offW) {
+    const OW = offW.weapon, master = P('twoWeapon') >= 2, oProf = allowedWeapons(c).has(OW.cls);
+    const oStat = OW.ranged ? mod(A.dex) : OW.finesse ? Math.max(mod(A.str), mod(A.dex)) : mod(A.str);
+    offhand = {
+      id: offW.id, name: offW.name, dmg: offW.dmg, dtype: OW.dtype || 'blunt', vis: OW.vis,
+      acc: acc - (W.acc || 0) + (OW.acc || 0) + (prof ? 0 : 15) - (oProf ? 0 : 15) - (master ? 0 : 10),
+      atkFlat: (oStat + bab * 0.5 + P('atkFlat')) * (master ? 1 : 0.5),
+      crit: crit - (W.crit || 0) + (OW.crit || 0), critMult: (OW.critMult || 1.5) + (race.critDmg || 0),
+      range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, gun: !!OW.gun, pierce: OW.pierce || 0,
+      extra: offW.extra || null, onHit: offW.onHit || null, prof: oProf, master,
+    };
+  }
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
@@ -341,7 +376,7 @@ export function derived(c, ctx = {}) {
     dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
-    castFail, cast, passives: pstate,
+    castFail, cast, passives: pstate, offhand,
   };
 }
 
@@ -349,6 +384,11 @@ export function derived(c, ctx = {}) {
 export function hitDamage(d) {
   const k = 1 + (d.atkPct || 0) - (d.sunWeak ? 0.15 : 0);
   return [Math.max(1, Math.round((d.dmg[0] + d.atkFlat) * k)), Math.max(1, Math.round((d.dmg[1] + d.atkFlat) * k))];
+}
+// The off-hand weapon's blow as the sheet shows it (null with no weapon in the off hand)
+export function offHit(d) {
+  const o = d.offhand;
+  return o ? { name: o.name, dmg: hitDamage({ ...d, dmg: o.dmg, atkFlat: o.atkFlat }), dtype: o.dtype, acc: o.acc, crit: o.crit } : null;
 }
 // The stats the character sheet lists, with how to show a change in each.
 export const SHEET_STATS = [
@@ -591,12 +631,21 @@ export function slotFor(it, c) {
   return it.slot || null;
 }
 // Why an item can't be equipped (or null).
-export function equipProblem(c, id) {
+// slot 'off' with a weapon: for the off hand (Two-Weapon Fighting).
+export function equipProblem(c, id, slot) {
   const it = ITEMS[id];
   if (!it) return 'Unknown item';
   if (!slotFor(it, c)) return 'Not equipment';
   if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
+  if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
+  return null;
+}
+// Can this weapon go in c's off hand now? (what the item screens offer as "Off hand")
+export const offHandOk = (c, id) => ITEMS[id]?.type === 'weapon' && !equipProblem(c, id, 'off');
+// After the main hand changes: a weapon in the off hand that no longer fits beside it goes back to the pack
+function settleOffHand(c, inv) {
+  if (ITEMS[c.equip.off]?.type === 'weapon' && offHandProblem(c, c.equip.off)) { if (inv) invAdd(inv, c.equip.off, 1); const id = c.equip.off; c.equip.off = null; return id; }
   return null;
 }
 // Soft problems: equipping is allowed but penalised.
@@ -609,13 +658,14 @@ export function equipWarnings(c, id) {
 }
 export function equipItem(c, inv, id, slot) {
   const it = ITEMS[id];
-  const prob = equipProblem(c, id);
+  const prob = equipProblem(c, id, slot);
   if (prob) return prob;
   slot = slot || slotFor(it, c);
   if (!invRemove(inv, id, 1)) return 'Not in inventory';
   if (c.equip[slot] && ITEMS[c.equip[slot]]?.cursed !== 'breaks') invAdd(inv, c.equip[slot], 1);
   c.equip[slot] = id;
   if (it.weapon?.two && c.equip.off) { invAdd(inv, c.equip.off, 1); c.equip.off = null; }
+  if (slot === 'main') settleOffHand(c, inv);
   clampVitals(c);
   return null;
 }
@@ -625,6 +675,7 @@ export function unequip(c, inv, slot) {
   // a cursed piece (the Crown of Wisdom) does not come off whole: taking it off breaks it
   if (ITEMS[id]?.cursed !== 'breaks') invAdd(inv, id, 1);
   c.equip[slot] = null;
+  if (slot === 'main') settleOffHand(c, inv);
   clampVitals(c);
   return ITEMS[id]?.cursed === 'breaks' ? 'broken' : null;
 }
@@ -741,6 +792,9 @@ export function sheetDiffs(a, b) {
   const out = [], push = (k, label, from, to, better) => out.push({ k, label, from, to, better });
   const ha = hitDamage(a), hb = hitDamage(b);
   if (ha[0] !== hb[0] || ha[1] !== hb[1] || a.dtype !== b.dtype) push('hit', 'Damage per hit', `${ha[0]}–${ha[1]} ${a.dtype}`, `${hb[0]}–${hb[1]} ${b.dtype}`, hb[0] + hb[1] - ha[0] - ha[1]);
+  // the off-hand weapon's follow-up blow (Two-Weapon Fighting)
+  const oa = offHit(a), ob = offHit(b), ot = (o) => (o ? `${o.dmg[0]}–${o.dmg[1]} ${o.dtype}, ${Math.round(o.acc)} acc` : 'none');
+  if (ot(oa) !== ot(ob)) push('offhand', 'Off-hand blow', ot(oa), ot(ob), (ob ? ob.dmg[0] + ob.dmg[1] : 0) - (oa ? oa.dmg[0] + oa.dmg[1] : 0));
   for (const [k, label, unit, scale] of SHEET_STATS) {
     if (k === 'hit') continue;
     const r = (d) => (scale ? Math.round((d[k] || 0) * scale * 10) / 10 : Math.round(d[k] || 0));
@@ -767,6 +821,7 @@ export function equipPreview(c, id, slot) {
     after.equip[slot] = id;
     if (it.weapon?.two && after.equip.off) { replaced.push(after.equip.off); after.equip.off = null; }
   } else after.equip[slot] = null;
+  if (slot === 'main') { const gone = settleOffHand(after, null); if (gone) replaced.push(gone); }
   const a = derived(c), b = derived(after);
   const was = new Set(a.passives.filter((p) => p.active).map((p) => p.id)), now = new Set(b.passives.filter((p) => p.active).map((p) => p.id));
   return {

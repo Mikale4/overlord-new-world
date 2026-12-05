@@ -726,6 +726,7 @@ export class UI {
           <tr><td title="How well your weapon techniques stun, bleed, knock down and the like: your weapon's attribute and your battle training">Technique</td><td>${Math.round(d.patk)}</td><td title="Resistance to being stunned, poisoned, knocked down or bled: Constitution and level">Fortitude</td><td>${Math.round(d.fort)}</td></tr>
           ${d.regen || d.counter || d.killHeal ? `<tr><td colspan="4">${[d.regen ? `Regenerates ${Math.round(d.regen * 100)}% HP a turn${B('regen')}` : '', d.counter ? `Counter ${Math.round(d.counter * 100)}%${B('counter')}` : '', d.killHeal ? `Heals ${Math.round(d.killHeal * 100)}% HP on a kill${B('killHeal')}` : ''].filter(Boolean).join(' · ')}</td></tr>` : ''}
           <tr><td>Weapon</td><td colspan="3">${esc(d.weapon.name)}${d.ranged ? ` (range ${d.range}${B('range')})` : ''}${d.weapon.fist ? ` <small>fists ${d.weapon.fist[0]}–${d.weapon.fist[1]}${d.weapon.bonus ? ` + ${esc(d.weapon.name)} ${d.weapon.bonus[0]}–${d.weapon.bonus[1]}` : ''}</small>` : ''}</td></tr>
+          ${d.offhand ? (() => { const o = CH.offHit(d); return `<tr><td title="Two-Weapon Fighting: every plain Attack strikes again with this">Off hand</td><td colspan="3">${esc(o.name)}: ${o.dmg[0]}–${o.dmg[1]} ${esc(o.dtype)}, accuracy ${Math.round(o.acc)}, critical ${Math.round(o.crit)}%${d.offhand.master ? '' : ' <small>(half the damage bonus, −10 accuracy)</small>'}</td></tr>`; })() : ''}
           ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<tr><td>Caster lv</td><td colspan="3">${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} ${d.cast[k]} (tier ${CH.maxTier(c, k)})`).join(', ')}</td></tr>` : ''}
         </table>
         ${pb.length ? `<div class="pbox"><b>Passives at work</b> <small>(already included in the stats above, shown in green)</small>${pb.map((x) => `<div class="${x.active ? '' : 'off'}"><span class="pn" data-skill="${x.id}">${esc(x.name)}</span> ${x.active ? esc(CH.passiveEffectText(x) || 'active') : `<span class="poff">off — ${esc(x.why)}</span>`}</div>`).join('')}</div>` : ''}
@@ -973,6 +974,13 @@ export class UI {
     const pas = [...pv.passivesOn.map((n) => `<p class="up">Switches on: ${esc(n)}</p>`), ...pv.passivesOff.map((n) => `<p class="down">Switches off: ${esc(n)}</p>`)].join('');
     return `<h4 class="ipv-h">${head}</h4>${rows ? `<div class="idiff">${rows}</div>` : '<p class="muted">No change to the character sheet.</p>'}${pas}`;
   }
+  // What holding it in the off hand would do (Two-Weapon Fighting): the follow-up blow, before → after
+  offHandPreviewHTML(c, id) {
+    const pv = CH.equipPreview(c, id, 'off'), rep = pv.replaced.map((x) => ITEMS[x]?.name).filter(Boolean);
+    const rows = pv.diffs.map((x) => `<div><span>${esc(x.label)}</span><b>${esc(x.from)} → <i class="${x.better > 0 ? 'up' : x.better < 0 ? 'down' : ''}">${esc(x.to)}</i></b></div>`).join('');
+    return `<h4 class="ipv-h">If held in the off hand${rep.length ? ` <small>(in place of ${esc(rep.join(' and '))})</small>` : ''}</h4>${rows ? `<div class="idiff">${rows}</div>` : '<p class="muted">No change to the character sheet.</p>'}
+      <p class="muted">Every plain Attack then strikes again with it.</p>`;
+  }
   // The story's items with a choice in them (data/canon_items.js, game.js specialUse).
   specialItem(id, c) {
     const g = this.g, S = g.S, it = ITEMS[id], kind = it.use.special;
@@ -1004,6 +1012,8 @@ export class UI {
     const g = this.g, S = g.S, it = ITEMS[id], eq = isEquip(it);
     const prob = eq && !slot ? CH.equipProblem(c, id) : null;
     const warn = eq && !slot ? CH.equipWarnings(c, id) : [];
+    // a weapon for the off hand: offered to anyone trained in Two-Weapon Fighting (undefined: not offered at all)
+    const offWhy = !slot && it.type === 'weapon' && CH.canDualWield(c) ? CH.equipProblem(c, id, 'off') || null : undefined;
     const acts = [];
     if (slot) {
       acts.push(`<button class="btn${it.cursed ? ' danger' : ''}" data-act="unequip">${it.cursed ? 'Take off (it breaks)' : 'Take off'}</button>`);
@@ -1013,6 +1023,8 @@ export class UI {
     }
     else {
       if (eq) acts.push(`<button class="btn primary" data-act="equip" ${prob ? 'disabled' : ''}>Equip on ${esc(c.name)}</button>`);
+      // Two-Weapon Fighting: a one-handed weapon can go in the off hand instead
+      if (offWhy !== undefined) acts.push(`<button class="btn" data-act="equipoff" ${offWhy ? `disabled title="${esc(offWhy)}"` : ''}>Off hand</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
       if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
@@ -1027,6 +1039,7 @@ export class UI {
       ${it.weapon ? `<p class="muted">These are the weapon's own numbers; they add to ${esc(c.name)}'s attributes and training. What ${esc(c.name)} would actually have is below.</p>` : ''}
       ${prob ? `<p class="warn">${esc(prob)}</p>` : ''}${warn.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${eq ? this.equipPreviewHTML(c, id, slot) : ''}
+      ${offWhy === null ? this.offHandPreviewHTML(c, id) : offWhy ? `<p class="muted">Off hand: ${esc(offWhy.toLowerCase())}.</p>` : ''}
       <p class="muted">Value ${fmtCoins(it.value)} · Weight ${it.weight || 0}</p>
       <div class="row">${acts.join('')}<button class="btn" data-back>Back</button></div>`, { onClose: () => this.backToMenu() });
     const back = () => { this.close(true); this.menuTab = 'inv'; this.backToMenu(); };
@@ -1039,6 +1052,7 @@ export class UI {
       if (d.act === 'ringgo') { err = g.guildRingTeleport(c); if (!err) { this.close(true); return; } }
       if (d.act === 'pour') { this.choice('Pour the stored experience into whom?', [...g.partyChars().map((p) => ({ label: p.name, fn: () => { const e = g.pourAvarice(c, p); if (e) this.toast(e); back(); } })), { label: 'Nobody yet', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id); g.refreshPlayerModel(); }
+      if (d.act === 'equipoff') { err = CH.equipItem(c, S.inv, id, 'off'); g.refreshPlayerModel(); }
       if (d.act === 'use' && it.use?.special) { this.close(true); this.specialItem(id, c); return; }
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);

@@ -21,6 +21,10 @@ export const ABILITIES = {
   brawn: { name: 'Brawn', kind: 'passive', school: 'martial', mods: { atkFlat: 2, hpPct: 0.1 }, desc: 'Every weapon hit deals +2 damage (before the skill\'s damage %), and +10% maximum HP.' },
   keen_eye: { name: 'Keen Eye', kind: 'passive', school: 'martial', mods: { when: 'ranged', range: 1, acc: 8 }, desc: 'While you hold a bow (or any ranged weapon): +1 range and +8 Accuracy.' },
   nimble: { name: 'Nimble', kind: 'passive', school: 'martial', mods: { when: 'light', eva: 8, crit: 5 }, desc: 'While you wear light armour or none: +8 Evasion and +5% critical-hit chance.' },
+  // Fighting with a weapon in each hand (this game's rules): the off hand holds a second one-handed weapon instead of a
+  // shield, and each plain Attack follows up with it. Only these two passives allow a weapon in the off hand.
+  two_weapon: { name: 'Two-Weapon Fighting', kind: 'passive', school: 'martial', mods: { twoWeapon: 1 }, desc: 'You can hold a second one-handed weapon in your off hand instead of a shield: two melee weapons, or two pistols. Every plain Attack then strikes the same foe again with the off-hand weapon, using its own damage, half your damage bonus, and −10 Accuracy.' },
+  two_weapon_mastery: { name: 'Two-Weapon Mastery', kind: 'passive', school: 'martial', mods: { twoWeapon: 2 }, desc: 'Your off-hand blow lands as surely as the first: no Accuracy penalty, and your full damage bonus.' },
   devotion: { name: 'Devotion', kind: 'passive', school: 'divine', mods: { healPct: 0.25, mdef: 2 }, desc: 'Healing power +25% (it also powers your holy attack spells), and +2 Magic Defence.' },
   arcane_well: { name: 'Arcane Well', kind: 'passive', school: 'arcane', mods: { mpPct: 0.2, matkPct: 0.1 }, desc: '+20% maximum MP and +10% Spell power.' },
   natures_bond: { name: 'Nature\'s Bond', kind: 'passive', school: 'nature', mods: { regen: 0.03, resist: { poison: 0.75 } }, desc: 'In battle you regain 3% of your maximum HP at the start of each of your turns (not while burning), and poison deals 25% less damage to you.' },

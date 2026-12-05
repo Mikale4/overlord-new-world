@@ -289,7 +289,7 @@ function folkHumanoid(sp) {
     body, hips: F.frames.hips, torso: J.torso, head: J.head, armL: J.uArmL, armR: J.uArmR, legL: J.thighL, legR: J.thighR,
     shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR,
     legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
-    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin', cradle: !!d.cradle,
+    rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger', cradle: !!d.cradle,
   };
   root.userData.weapon = sp.weapon || 'none';
   root.userData.shield = !!sp.shield;
@@ -369,9 +369,10 @@ export function humanoid(sp) {
   const rHand = new THREE.Group(); rHand.position.set(0, -armLen * S + S, 0.5 * S); armR.add(rHand);
   const lHand = new THREE.Group(); lHand.position.set(0, -armLen * S + S, 0.5 * S); armL.add(lHand);
   const wkey = sp.weapon + sp.metal;
-  if (sp.weapon === 'twin') {
-    rHand.add(new THREE.Mesh(cached('w:greatsword' + sp.metal, () => weaponGrid('greatsword', sp.metal).geometry()), mat));
-    lHand.add(new THREE.Mesh(cached('w:greatsword' + sp.metal, () => weaponGrid('greatsword', sp.metal).geometry()), mat));
+  if (sp.weapon === 'twin' || sp.weapon === 'twin_dagger') {
+    const one = sp.weapon === 'twin' ? 'greatsword' : 'dagger';
+    rHand.add(new THREE.Mesh(cached('w:' + one + sp.metal, () => weaponGrid(one, sp.metal).geometry()), mat));
+    lHand.add(new THREE.Mesh(cached('w:' + one + sp.metal, () => weaponGrid(one, sp.metal).geometry()), mat));
   } else if (sp.weapon === 'bow') {
     lHand.add(new THREE.Mesh(cached('w:' + wkey, () => weaponGrid('bow', sp.metal).geometry()), mat));
   } else if (sp.weapon && sp.weapon !== 'none') {
@@ -556,7 +557,7 @@ export function animate(model, dt, state, speed = 1) {
   R.legL.rotation.z = ride ? 0.36 * (R.mirror ? -1 : 1) : 0; R.legR.rotation.z = ride ? -0.36 * (R.mirror ? -1 : 1) : 0;
   R.hips.position.y = R.legLen * S * (seated || ride ? 0.55 : 1) + (moving ? Math.abs(Math.cos(t * f)) * 0.03 : Math.sin(t * 2) * 0.004);
   let al = -sw * 0.8, ar = sw * 0.8, alz = 0.06, arz = -0.06, tx = moving ? 0.06 : 0, ty = 0, dip = 0, lean = 0, headX = 0;
-  const wpn = u.weapon === 'banner' ? 'spear' : u.weapon || 'none'; // a standard is carried and swung like a spear
+  const wpn = u.weapon === 'banner' ? 'spear' : u.weapon === 'twin_dagger' ? 'dagger' : u.weapon || 'none'; // a standard is carried and swung like a spear; a pair of daggers is a dagger in each hand
   const fists = wpn === 'none' || wpn === 'fist';
   if (state === 'swim') { al = -2.6 + Math.sin(t * 4) * 0.5; ar = -2.6 - Math.sin(t * 4) * 0.5; }
   if (state === 'ready' && !moving) {
@@ -570,7 +571,7 @@ export function animate(model, dt, state, speed = 1) {
     else if (wpn === 'staff' || wpn === 'wand') { ar = -0.75 + br * 0.03; al = -0.3; arz = -0.15; }
     else if (fists) { al = -1.2 + br * 0.04; ar = -1.35 - br * 0.04; alz = -0.35; arz = 0.35; }
     else { ar = -0.6 + br * 0.03; al = u.shield ? -1.0 : -0.35; alz = u.shield ? -0.25 : 0.1; }
-    if (wpn === 'twin') { al = ar; alz = -arz; }
+    if (wpn === 'twin' || R.twin) { al = ar; alz = -arz; }
     R.legL.rotation.x = -0.2; R.legR.rotation.x = 0.24;
   } else if (state === 'idle') { al = Math.sin(t * 1.3) * 0.03; ar = -al; }
   else if (ride) { al = ar = -0.55; alz = 0.12; arz = -0.12; tx = 0.1; } // hands forward on the reins
@@ -826,7 +827,7 @@ export function attackAnim(model) {
   const w = model.userData.weapon;
   if (model.userData.rig?.kind !== 'humanoid') return 'attack';
   if (!w || w === 'none' || w === 'fist') return 'punch';
-  if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'rapier') return 'thrust';
+  if (w === 'spear' || w === 'banner' || w === 'dagger' || w === 'twin_dagger' || w === 'rapier') return 'thrust';
   if (w === 'club' || w === 'mace' || w === 'holy' || w === 'hammer' || w === 'greataxe' || w === 'flamberge' || w === 'axe' || w === 'halberd') return 'smash';
   if (w === 'bow') return 'draw';
   if (w === 'gun' || w === 'pistol') return 'shoot';
@@ -867,7 +868,7 @@ export const PRESETS = {
   scripture: { race: 'human', armor: 'robe', armorCol: 0xd8d4c8, helm: 'hood', weapon: 'wand', metal: 'gold' },
   nigun: { race: 'human', armor: 'priest', armorCol: 0xe0dcd0, weapon: 'wand', metal: 'gold', hair: 0x2a2a2a },
   angel: { race: 'angel', armor: 'plate', armorCol: 0xe8e4d8, helm: 'greathelm', weapon: 'sword', metal: 'flame' },
-  clementine: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x2a2a30, weapon: 'dagger', metal: 'steel', hair: 0xd8c070, cape: 0x1a1a1a },
+  clementine: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x2a2a30, weapon: 'twin_dagger', metal: 'orichalcum', hair: 0xd8c070, cape: 0x1a1a1a },
   khajit: { race: 'human', armor: 'robe', armorCol: 0x2a1a2a, weapon: 'staff', metal: 'dark', hairStyle: 0, hair: 0xd0c8b0 },
   brain: { race: 'human', armor: 'cloth', shirt: 0x4a4a5a, weapon: 'katana', metal: 'steel', hair: 0x4a3a2a },
   // Sebas Tian, the Tomb's butler, in the capital (a white-haired, white-bearded old man in a black butler's coat;

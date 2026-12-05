@@ -7,7 +7,8 @@
 //   Brain: a katana; a chain shirt, with a necklace and a ring of protection; the martial arts Field (here "domain"),
 //     his own Instantaneous Flash, and Nail Clipper, the two together. (The gear: https://myanimelist.net/character/118347
 //     and the Overlord wiki as summarised by a search; the arts' names from the novels, not checked against a source.)
-//   Clementine: an orichalcum-coated mithril stiletto, a morning star for the dead, armour hung with the adventurer
+//   Clementine: orichalcum-coated mithril stilettos (two, one in each hand, in the anime; one item here), a morning
+//     star for skeletons and armour that a point will not go through, armour hung with the adventurer
 //     plates of the people she has killed, and the arts Flow Acceleration, Ability Boost, Greater Ability Boost,
 //     Evasion, Greater Evasion, Fortress and Stride of Wind. She stole the Crown of Wisdom from the Theocracy.
 //     (Her weapons: https://myanimelist.net/character/119087; the list of arts is a fan's, not the novels'.)

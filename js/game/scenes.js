@@ -45,17 +45,43 @@ export class Scenes {
       this.actors.push(live);
       return live;
     }
-    const dx = toward.x - P.x, dz = toward.z - P.z, d = Math.hypot(dx, dz) || 1;
-    if (i === 0) { this.g.camera.yaw = Math.atan2(-dx, -dz); this.g.camera.pitch = 0.3; this.g.player.yaw = Math.atan2(dx, dz); }
-    const dist = Math.min(d, (o.dist || 9) + (i % 3) * 1.6);
+    // toward the point of interest, or, when that is where you stand (someone walking up to you), the way you face
+    let dx = toward.x - P.x, dz = toward.z - P.z, d = Math.hypot(dx, dz);
+    const want = (o.dist || 9) + (i % 3) * 1.6;
+    if (d < 0.5) { dx = Math.sin(this.g.player.yaw || 0); dz = Math.cos(this.g.player.yaw || 0); d = want; } else { dx /= d; dz /= d; }
+    const dist = Math.min(d, want);
     const side = ((i % 2) ? 1 : -1) * Math.ceil(i / 2) * 1.8;
-    const x = P.x + (dx / d) * dist + (-dz / d) * side, z = P.z + (dz / d) * dist + (dx / d) * side;
-    const y = this.g.world.surfaceY(Math.floor(x), Math.floor(z), P.y, 6, 10) ?? P.y;
+    const ax = P.x + dx * dist - dz * side, az = P.z + dz * dist + dx * side;
+    // somewhere near that you can see them stand: not down behind a ledge, round a wall or under the water
+    const at = this.spotFor(ax, az) || { x: ax, y: this.g.world.surfaceY(Math.floor(ax), Math.floor(az), P.y, 6, 10) ?? P.y, z: az };
+    const { x, y, z } = at;
+    if (i === 0) { const fx = x - P.x, fz = z - P.z; this.g.camera.yaw = Math.atan2(-fx, -fz); this.g.camera.pitch = 0.3; this.g.player.yaw = Math.atan2(fx, fz); }
     const model = presetModel(preset, { seed: preset + i, look: o.look });
     const e = this.g.entities.makeEnt('scene', model, x, y, z, { yaw: Math.atan2(P.x - x, P.z - z) + (o.away ? Math.PI : 0), name: o.name || preset });
     e.state = o.state || 'idle';
     this.actors.push(e);
     return e;
+  }
+  // Where a scene's actor can stand so that you see them: the spot asked for (x, z) if it will do, else the nearest one
+  // to it, closer to you or a little to either side. It must be ground a body can stand on (not under water), within a
+  // couple of blocks of your own level, clear of anyone already standing there, and in plain sight from your eyes.
+  // Null when there is no such spot (the caller then falls back to the ground under (x, z), wherever it is).
+  spotFor(x0, z0) {
+    const W = this.g.world, P = this.g.player.body.pos, ey = P.y + 1.6;
+    const a0 = Math.atan2(x0 - P.x, z0 - P.z), r0 = Math.hypot(x0 - P.x, z0 - P.z);
+    const seen = (x, y, z) => {
+      const tx = x - P.x, ty = y + 1.1 - ey, tz = z - P.z, L = Math.hypot(tx, ty, tz);
+      return L < 0.8 || !W.raycast(P.x, ey, P.z, tx / L, ty / L, tz / L, L - 0.5);
+    };
+    const taken = (x, z) => Math.hypot(x - P.x, z - P.z) < 1.4 || this.actors.some((e) => Math.hypot(e.body.pos.x - x, e.body.pos.z - z) < 1.2);
+    for (const k of [1, 0.8, 0.62, 0.45, 0.3]) for (const da of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) {
+      const r = Math.max(1.8, r0 * k), a = a0 + da;
+      const bx = Math.floor(P.x + Math.sin(a) * r), bz = Math.floor(P.z + Math.cos(a) * r), x = bx + 0.5, z = bz + 0.5;
+      const y = W.surfaceY(bx, bz, P.y, 2, 3);
+      if (y == null || W.isWater(bx, y, bz) || taken(x, z)) continue;
+      if (seen(x, y, z)) return { x, y, z };
+    }
+    return null;
   }
   // the event's own people go back to it when the scene is done (game/live.js giveBack); the scene's own are cleared
   clearActors() { for (const e of this.actors) if (!this.g.live?.giveBack?.(e)) this.g.entities.remove(e); this.actors = []; }

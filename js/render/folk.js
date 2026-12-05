@@ -933,11 +933,11 @@ export function buildFolk(sp, R) {
     if (off) reseatHead(out, r, off, r.HR);
     return out;
   });
-  const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
+  const weapon = sp.weapon && sp.weapon !== 'none' && sp.weapon !== 'fist' ? cachedGeo('w:' + sp.weapon + ':' + sp.metal, () => VX.meshGrid(weaponGrid(sp.weapon === 'twin' ? 'greatsword' : sp.weapon === 'twin_dagger' ? 'dagger' : sp.weapon, sp.metal || 'iron'), S, {})) : null;
   const shieldKind = sp.shield === 'tower' ? 'tower' : sp.shield ? ((ARMOR_ALIAS[sp.armor] || sp.armor) === 'plate' ? 'heater' : 'round') : null;
   const shield = shieldKind ? cachedGeo('s:' + shieldKind + ':' + (sp.cape ?? 0x2a4a8a), () => VX.meshGrid(shieldGrid(shieldKind, sp.cape ?? 0x2a4a8a), S, {})) : null;
   const knuckles = sp.weapon === 'fist' ? cachedGeo('k:' + (sp.metal || 'iron'), () => VX.meshGrid(knuckleGrid(sp.metal || 'iron'), S, {})) : null;
-  return { data, weapon, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin', bow: sp.weapon === 'bow' };
+  return { data, weapon, shield, knuckles, scale: D.scale, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger', bow: sp.weapon === 'bow' };
 }
 
 // Groups nested like a model's parts, each joint at its pivot, from meshed parts (data: { parts, order, pivots }).

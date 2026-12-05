@@ -62,7 +62,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   chronicle). If you are present, several play out as scenes — Hollin and Carne raids, Ainz's arrival at Carne, the
   Sunlight Scripture, Momon at the inn, Hamsuke, the ambush of the Swords of Darkness, the cemetery outbreak,
   the bandit hideout, the god battle, the lizardmen defence, Cocytus, the Katze spectacle — some with battles you can win
-  or lose.
+  or lose. The people in a scene stand where you can see them. On a slope, by a ledge or near water, each one is placed
+  on the nearest dry ground in your line of sight, and the camera turns to the first of them
+  (`tests/scene_actors.test.mjs` checks this on rough ground across the map).
 - **What you do changes what comes after** (`js/sim/director.js`). Each event checks what it needs before it
   happens as in the story: who must be alive, who must be there, and how the events before it went. When
   something is missing it goes another way, and the events that follow it go another way too.
@@ -72,8 +74,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Beat her** (there, or at the Bareare shop on day 6 at about 7:30 pm) and you choose: **kill her** (what she
       carried is yours) or **let her live**. Spared, she gives up her part in the story to hunt you. She comes for you
       three times over the next few days, never in a town, three levels stronger each time. Drive her off every time
-      and she gives up: if you lead a guild she asks to join it, and comes with her own stiletto, armour, morning
-      star and martial arts; if you do not, she leaves the borderlands. You can kill her at any of those times.
+      and she gives up: if you lead a guild she asks to join it, and comes with her own pair of stilettos (one in
+      each hand, as in the anime; the pair counts as one weapon), armour, a morning star for the undead and her
+      martial arts; if you do not, she leaves the borderlands. You can kill her at any of those times.
     - **With her out of the story, Khajit comes for Nfirea himself.** His men take the boy from the shop, and the
       Swords of Darkness die there all the same, at the hands of his undead. Without the Crown of Wisdom that only
       Clementine carried, the rite is the lesser one: hundreds of the dead rise, not thousands.

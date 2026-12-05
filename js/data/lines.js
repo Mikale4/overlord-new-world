@@ -18,6 +18,8 @@
 // {tod} Morning/Afternoon/Evening, {plate} your adventurer's plate (copper ... adamantite), {race} your race,
 // {place} where you are.
 
+// the five villages of the Great Lake, where a lizardman (or any demi-human) is no stranger
+const LAKE = new Set(['greenclaw', 'smallfang', 'razortail', 'redeye', 'dragontusk']);
 const raidFresh = (c) => c.f('carne.raided') && c.ago('carne_raid') < 14;
 const raidOld = (c) => c.f('carne.raided') && c.ago('carne_raid') >= 14;
 const goblins = (c) => c.f('carne.goblins');
@@ -70,11 +72,11 @@ export const GREET = [
   { when: (c) => c.caster && !c.shown, l: ['"A magic caster? Here?"', '"Is that a spellcaster\'s staff? I\'d heard you lot were rare."'] },
   { when: (c) => ['cleric', 'priest', 'paladin'].includes(c.cls), at: kingdom, l: ['"A cleric of the Four? Blessings on you."'] },
   // your race, when it shows
-  { when: (c) => c.race === 'elf' && c.place !== 'greenclaw', l: ['"An elf! You don\'t see many of your kind about. Not free ones, anyway... sorry. I meant nothing by it."', '"An elf, this far from the deep forests?"'] },
+  { when: (c) => c.race === 'elf' && !LAKE.has(c.place), l: ['"An elf! You don\'t see many of your kind about. Not free ones, anyway... sorry. I meant nothing by it."', '"An elf, this far from the deep forests?"'] },
   { when: (c) => c.race === 'dark_elf', l: ['"A dark elf? I thought they were stories."'] },
   { when: (c) => c.race === 'dwarf', l: ['"A dwarf! You\'re a long way from the mountains."', '"A dwarf, in the lowlands. Is it true you live under the Azerlisia peaks?"'] },
   { when: (c) => c.acc === 'awe' && c.shown, w: 5, s: 4, l: ['{npc} drops to one knee. "A messenger of the gods, here?"', '"An angel... Gods above. What would you have of me?"'] },
-  { when: (c) => c.shown && c.cat === 'demi' && c.place !== 'greenclaw' && !(c.place === 'carne' && c.race === 'goblin' && c.f('carne.goblins')), w: 3, l: ['"A {race}... in town? Does the guard know you\'re here?"', '{npc} takes a step back. "A {race}. Well. Keep your distance, and I\'ll keep mine."', '"I\'ve never spoken to a {race} before. Do you... eat what we eat?"'] },
+  { when: (c) => c.shown && c.cat === 'demi' && !LAKE.has(c.place) && !(c.place === 'carne' && c.race === 'goblin' && c.f('carne.goblins')), w: 3, l: ['"A {race}... in town? Does the guard know you\'re here?"', '{npc} takes a step back. "A {race}. Well. Keep your distance, and I\'ll keep mine."', '"I\'ve never spoken to a {race} before. Do you... eat what we eat?"'] },
   { when: (c) => c.race === 'half_elf', l: ['"Half an elf, are you? You\'ve your mother\'s ears, or your father\'s."', '"A half-elf. Not many of you about, and fewer who stay."'] },
   { when: (c) => c.shown && c.race === 'werewolf', w: 3, l: ['"Are those... ears? And a tail? Is that some festival costume?"', '{npc} stares at your tail, then at your teeth, and decides not to ask.'] },
   { when: (c) => c.race === 'dragonoid', l: ['"Your eyes... they\'re the colour of a cat\'s. Or a snake\'s. Forgive me, I\'m staring."', '"You carry yourself like a nobleman\'s butler. Do you serve some great house?"'] },
@@ -233,7 +235,14 @@ export const GREET = [
   { r: 'lizardman', when: (c) => c.wet, l: ['"Rain. Good. The warm-bloods hate rain. We do not."'] },
   { r: 'lizardman', when: (c) => c.mist, l: ['"Mist on the water. Good hunting, for those who know the paths."'] },
   { r: 'lizardman', when: (c) => c.dark, l: ['"Warm-bloods should not walk the marsh at night."'] },
-  { r: 'lizardman', when: (c) => c.race === 'lizardman', w: 4, l: ['"Kin from another tribe? Welcome to the Green Claw."', '"Your scales are not of this marsh. Which tribe, brother?"'] },
+  { r: 'lizardman', when: (c) => c.race === 'lizardman', w: 4, l: ['"Your scales are not of this marsh. Which tribe, brother?"'] },
+  { r: 'lizardman', when: (c) => c.race === 'lizardman' && c.place === 'greenclaw', w: 2, l: ['"Kin from another tribe? Welcome to the Green Claw."'] },
+  { r: 'lizardman', when: (c) => c.race === 'lizardman' && c.place !== 'greenclaw', w: 2, l: ['"Kin from another tribe? Welcome. Eat with us before you go on."'] },
+  // the other four tribes of the lake, each in its own village (their sayings are this game's)
+  { r: 'lizardman', when: (c) => c.place === 'smallfang', w: 2, l: ['"The Small Fang are few, but we stood on the winning side in the war over the fishing grounds. Remember that."', '"Mind the pens. The fish in there are the tribe\'s, not yours."'] },
+  { r: 'lizardman', when: (c) => c.place === 'razortail', w: 2, l: ['"Razor Tail. Our tails are sharper than your knives, warm-blood."', '"The totem? The tribe\'s dead watch from it. Do not touch it."'] },
+  { r: 'lizardman', when: (c) => c.place === 'redeye', w: 2, l: ['"The Red Eye have gone hungry too long. If you came to trade food, you are welcome."', '"Our chief is white as a heron. Do not stare at her. Everyone stares."'] },
+  { r: 'lizardman', when: (c) => c.place === 'dragontusk', w: 2, l: ['"The Dragon Tusk respect one thing. Can you guess what it is?"', '"Zenberu leads because nobody can beat him. Do you want to try? No? Good."', '"Half of us came from tribes that lost the old war. Now we are all Dragon Tusk."'] },
   { r: 'lizardman', when: (c) => c.arc('lizard_first') && !c.arc('lizard_second'), w: 2, l: ['"The dead came out of the forest, rank on rank. And they will come again."', '"Sharpen your spear, warm-blood. We will need every one."'] },
   { r: 'lizardman', when: (c) => c.f('lizardmen.subjugated'), l: ['"We live under the Great Cocytus now. The fish are plenty. The fear is less."', '"The white lord is cold, but he keeps his word."'] },
 

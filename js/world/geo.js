@@ -18,6 +18,11 @@ export const PLACES = {
   goblincamp: { name: 'Goblin Camp', x: 622, z: 182, r: 14, kind: 'camp', flat: true },
   lake: { name: 'Great Lake', x: 165, z: 185, kind: 'lake' },
   greenclaw: { name: 'Green Claw Village', x: 235, z: 200, kind: 'village' }, // on stilts over the lake: the shore runs 19 paces east
+  // the other four tribes of the Great Lake (world/structures.js lizardVillagePlan; where each stands is this game's)
+  smallfang: { name: 'Small Fang Village', x: 153, z: 247, kind: 'village', tribe: true },
+  razortail: { name: 'Razor Tail Village', x: 84, z: 185, kind: 'village', tribe: true },
+  redeye: { name: 'Red Eye Village', x: 117, z: 133, kind: 'village', tribe: true },
+  dragontusk: { name: 'Dragon Tusk Village', x: 177, z: 123, kind: 'village', tribe: true },
   hideout: { name: 'Hillside Cave', x: 872, z: 318, kind: 'cave', trueName: 'Death Contract Hideout' },
   mine: { name: 'Old Iron Mine', x: 540, z: 96, kind: 'cave' },
   katze: { name: 'Katze Plains', x: 880, z: 930, kind: 'region' },

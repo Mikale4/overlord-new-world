@@ -1092,6 +1092,28 @@ function cryptPlan(out) {
   out.meta.crypt = { top: { x: c.x, y: base + 1, z: c.z + 3 }, hall: { x: c.x, y: fy, z: c.z - 10 }, boss: { x: c.x, y: fy, z: c.z - 21 }, sideL: { x: c.x - 7, y: fy, z: c.z - 11 }, sideR: { x: c.x + 7, y: fy, z: c.z - 11 } };
 }
 
+// A plank walk on the lake villages' deck level, from one point to another in steps you can walk (never corner to
+// corner), round nothing: it goes over open water and under nobody's wall.
+function lakeWalk(p, fy, x0, z0, x1, z1, plan = null) {
+  const lay = plan ? (x, z) => plan.add(x + ',' + z) : (x, z) => { const up = p.get(x, fy + 1, z), at = p.get(x, fy, z); if ((up <= 0 || up === B.WATER) && (at <= 0 || at === B.WATER)) p.set(x, fy, z, B.PLANKS); };
+  const sx = Math.sign(x1 - x0), sz = Math.sign(z1 - z0), ax = Math.abs(x1 - x0), az = Math.abs(z1 - z0);
+  let x = x0, z = z0;
+  lay(x, z);
+  while (x !== x1 || z !== z1) {
+    if (z === z1 || (x !== x1 && Math.abs(x - x0) * az <= Math.abs(z - z0) * ax)) x += sx; else z += sz;
+    lay(x, z);
+  }
+}
+// A corner of a lake village's middle deck that no walkway crosses (for the Sorcerer King's banner).
+function lakeCorner(c, walks) {
+  return [[c.x + 3, c.z - 3], [c.x - 3, c.z + 3], [c.x + 3, c.z + 3], [c.x - 3, c.z - 3], [c.x + 3, c.z], [c.x - 3, c.z], [c.x, c.z + 3], [c.x, c.z - 3]].find(([x, z]) => !walks.has(x + ',' + z)) || [c.x + 3, c.z - 3];
+}
+// The cell just outside a lake hut's door (the door faces the village's middle, on the hut's longer side to it).
+function hutDoor(x, z, hx, hz, r) {
+  const ddx = Math.sign(-hx) || 1, ddz = Math.sign(-hz) || 1;
+  return Math.abs(hx) > Math.abs(hz) ? { x: x + (r + 1) * ddx, z } : { x, z: z + (r + 1) * ddz };
+}
+
 function greenClawPlan(out) {
   const c = PLACES.greenclaw, fy = WORLD.SEA + 2;
   const huts = [[-9, -6], [-2, -10], [6, -8], [-10, 4], [-3, 9], [7, 7]];
@@ -1107,7 +1129,9 @@ function greenClawPlan(out) {
       };
       platform(c.x - 3, c.z - 3, c.x + 3, c.z + 3);
       p.set(c.x, fy + 1, c.z, B.CAMPFIRE);
-      if (nazBanner) for (let y = fy + 1; y <= fy + 5; y++) p.set(c.x + 3, y, c.z - 3, y > fy + 2 ? B.BANNER_AINZ : B.LOG);
+      const walks = new Set();
+      for (const [hx, hz] of huts) { const d = hutDoor(c.x + hx, c.z + hz, hx, hz, 2); lakeWalk(p, fy, c.x, c.z, d.x, d.z, walks); }
+      if (nazBanner) { const [bx, bz] = lakeCorner(c, walks); for (let y = fy + 1; y <= fy + 5; y++) p.set(bx, y, bz, y > fy + 2 ? B.BANNER_AINZ : B.LOG); }
       for (const [hx, hz] of huts) {
         const x = c.x + hx, z = c.z + hz;
         platform(x - 2, z - 2, x + 2, z + 2);
@@ -1119,14 +1143,98 @@ function greenClawPlan(out) {
         if (Math.abs(hx) > Math.abs(hz)) { p.set(x + 2 * ddx, fy + 1, z, 0); p.set(x + 2 * ddx, fy + 2, z, 0); }
         else { p.set(x, fy + 1, z + 2 * ddz, 0); p.set(x, fy + 2, z + 2 * ddz, 0); }
         for (let i = 0; i < 3; i++) p.box(x - 2 + i, fy + 4 + i, z - 2 + i, x + 2 - i, fy + 4 + i, z + 2 - i, B.HAY);
-        // walkway to the centre
-        const n = Math.max(Math.abs(hx), Math.abs(hz));
-        for (let t = 0; t <= n; t++) { const wx = Math.round(c.x + (hx * t) / n), wz = Math.round(c.z + (hz * t) / n); if (p.get(wx, fy + 1, wz) <= 0 || p.get(wx, fy + 1, wz) === B.WATER) p.set(wx, fy, wz, B.PLANKS); }
+        // walkway from the centre to its door
+        const d = hutDoor(x, z, hx, hz, 2);
+        lakeWalk(p, fy, c.x, c.z, d.x, d.z);
       }
       for (let x = c.x + 3; x <= ex + 1; x++) { p.set(x, fy, c.z, B.PLANKS); p.set(x, fy, c.z + 1, B.PLANKS); if (x % 4 === 0) for (let y = fy - 1; y >= 8; y--) { const b = p.get(x, y, c.z); if (b > 0 && b !== B.WATER) break; p.set(x, y, c.z, B.LOG); } }
     },
   });
   out.meta.greenclaw = { center: { x: c.x + 1, y: fy + 1, z: c.z + 1 }, shore: { x: ex + 2, y: Math.floor(heightAt(ex + 2, c.z)) + 1, z: c.z }, huts: huts.map(([hx, hz]) => ({ x: c.x + hx, y: fy + 1, z: c.z + hz })) };
+}
+
+// The other four tribes of the Great Lake, built on stilts over the water as Green Claw is, each with a plank
+// causeway to its own shore. The story names the five tribes and their chiefs; where each village stands, how many
+// huts it has, and what marks it out (Small Fang's fish pens, Razor Tail's totem, Red Eye's shrine, Dragon Tusk's
+// palisade hung with bones) are this game's.
+export const LIZARD_VILLAGES = {
+  smallfang: { huts: [[-8, -5], [0, -9], [8, -4], [-7, 6], [6, 7]], chief: 1, mark: 'pens' },
+  razortail: { huts: [[-9, -6], [-2, -10], [6, -8], [-10, 4], [-3, 9], [7, 7], [10, 0]], chief: 2, mark: 'totem' },
+  redeye: { huts: [[-8, -5], [6, -7], [-6, 7], [8, 5]], chief: 0, mark: 'shrine' },
+  dragontusk: { huts: [[-7, -8], [-10, 0], [7, -8], [-5, 9], [4, 10], [10, 3]], chief: 1, mark: 'palisade' }, // the causeway runs out north, between the first and third
+};
+function lizardVillagePlan(out, id) {
+  const c = PLACES[id], V = LIZARD_VILLAGES[id], fy = WORLD.SEA + 2;
+  // the causeway runs straight out from the lake's middle to the nearest dry ground
+  const ux0 = (c.x - 165) / 1.1, uz0 = c.z - 185, L = Math.hypot(ux0, uz0) || 1, ux = ux0 / L, uz = uz0 / L;
+  let reach = 0;
+  while (heightAt(Math.round(c.x + ux * reach), Math.round(c.z + uz * reach)) < fy - 0.5 && reach < 80) reach++;
+  const end = { x: Math.round(c.x + ux * (reach + 2)), z: Math.round(c.z + uz * (reach + 2)) };
+  const R = V.mark === 'palisade' ? 15 : 13;
+  out.push({
+    id, bbox: [Math.min(c.x - R - 2, end.x - 2), 8, Math.min(c.z - R - 2, end.z - 2), Math.max(c.x + R + 2, end.x + 2), fy + 9, Math.max(c.z + R + 2, end.z + 2)],
+    paint(p, flags) {
+      const post = (x, z) => { for (let y = fy - 1; y >= 8; y--) { const b = p.get(x, y, z); if (b > 0 && b !== B.WATER) break; p.set(x, y, z, B.LOG); } };
+      const platform = (x0, z0, x1, z1) => { p.box(x0, fy, z0, x1, fy, z1, B.PLANKS); for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) post(x, z); };
+      platform(c.x - 3, c.z - 3, c.x + 3, c.z + 3);
+      p.set(c.x, fy + 1, c.z, B.CAMPFIRE);
+      V.huts.forEach(([hx, hz], i) => {
+        const x = c.x + hx, z = c.z + hz, r = i === V.chief ? 3 : 2;
+        platform(x - r, z - r, x + r, z + r);
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+          const e = Math.abs(dx) === r || Math.abs(dz) === r;
+          for (let y = fy + 1; y <= fy + 3; y++) p.set(x + dx, y, z + dz, e ? B.HAY : 0);
+        }
+        const ddx = Math.sign(-hx) || 1, ddz = Math.sign(-hz) || 1;
+        if (Math.abs(hx) > Math.abs(hz)) { p.set(x + r * ddx, fy + 1, z, 0); p.set(x + r * ddx, fy + 2, z, 0); }
+        else { p.set(x, fy + 1, z + r * ddz, 0); p.set(x, fy + 2, z + r * ddz, 0); }
+        for (let k = 0; k <= r; k++) p.box(x - r + k, fy + 4 + k, z - r + k, x + r - k, fy + 4 + k, z + r - k, B.HAY);
+        if (i === V.chief) p.set(x, fy + 1, z - ddz * (r - 1), B.BONE); // a trophy by the chief's sleeping place
+      });
+      // walkways from the middle to every door, once all the huts stand (so none runs under a wall); worked out first,
+      // so that nothing the village puts on its deck stands in one
+      const doors = V.huts.map(([hx, hz], i) => hutDoor(c.x + hx, c.z + hz, hx, hz, i === V.chief ? 3 : 2)), walks = new Set();
+      for (const d of doors) lakeWalk(p, fy, c.x, c.z, d.x, d.z, walks);
+      const put = (x, z, y, b) => { if (!walks.has(x + ',' + z)) p.set(x, y, z, b); };
+      if (flags['lizardmen.subjugated']) { const [bx, bz] = lakeCorner(c, walks); walks.add(bx + ',' + bz); for (let y = fy + 1; y <= fy + 5; y++) p.set(bx, y, bz, y > fy + 2 ? B.BANNER_AINZ : B.LOG); }
+      // the causeway, two planks wide however it runs, on posts every few paces
+      for (let t = 3; t <= reach + 2; t++) {
+        const x = Math.round(c.x + ux * t), z = Math.round(c.z + uz * t);
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (p.get(x + a, fy + 1, z + b) <= 0 || p.get(x + a, fy + 1, z + b) === B.WATER) p.set(x + a, fy, z + b, B.PLANKS);
+        if (t % 4 === 0) post(x, z);
+      }
+      if (V.mark === 'pens') { // fish pens in the shallows beside the village: posts standing out of the water
+        const px = c.x - Math.round(uz * 11), pz = c.z + Math.round(ux * 11);
+        for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+          if ((Math.abs(dx) === 3 || Math.abs(dz) === 3) && (dx + dz) % 2 === 0) { post(px + dx, pz + dz); p.set(px + dx, fy, pz + dz, B.LOG); }
+        }
+      }
+      if (V.mark === 'totem') { const [tx, tz] = [[c.x - 2, c.z + 2], [c.x + 2, c.z + 2], [c.x - 2, c.z - 2], [c.x + 2, c.z - 2]].find(([x, z]) => !walks.has(x + ',' + z)) || [c.x - 2, c.z + 2]; for (let y = fy + 1; y <= fy + 6; y++) put(tx, tz, y, y % 2 ? B.LOG : B.BONE); put(tx, tz, fy + 7, B.BONE); }
+      if (V.mark === 'shrine') { // where the tribe's druids pray for rain and fish
+        // on the middle deck, wherever no walkway runs: the altar, a white cloth, and two lanterns on posts
+        const deck = [];
+        for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if ((Math.abs(dx) >= 2 || Math.abs(dz) >= 2) && !walks.has((c.x + dx) + ',' + (c.z + dz))) deck.push([c.x + dx, c.z + dz]);
+        const take = () => { const k = deck.shift(); if (k) walks.add(k.join(',')); return k; };
+        const [ax, az] = take() || [], [wx, wz] = take() || [];
+        if (ax != null) p.set(ax, fy + 1, az, B.ALTAR);
+        if (wx != null) p.set(wx, fy + 1, wz, B.WOOL_WHITE);
+        for (const k of [deck.pop(), deck.pop()]) if (k) { p.set(k[0], fy + 1, k[1], B.LOG); p.set(k[0], fy + 2, k[1], B.LANTERN); }
+      }
+      if (V.mark === 'palisade') { // a ring of stakes standing in the water, bones on top, open toward the shore
+        for (let a = 0; a < 360; a += 4) {
+          const ar = (a * Math.PI) / 180, dx = Math.cos(ar), dz = Math.sin(ar);
+          if (dx * ux + dz * uz > 0.93) continue; // the gate, where the causeway runs out
+          const x = Math.round(c.x + dx * R), z = Math.round(c.z + dz * R);
+          post(x, z);
+          for (let y = fy; y <= fy + 2; y++) p.set(x, y, z, B.LOG);
+          if (a % 12 === 0) p.set(x, fy + 3, z, B.BONE);
+        }
+      }
+      for (const d of doors) lakeWalk(p, fy, c.x, c.z, d.x, d.z);
+    },
+  });
+  out.meta[id] = { center: { x: c.x + 1, y: fy + 1, z: c.z + 1 }, shore: { x: end.x, y: Math.floor(heightAt(end.x, end.z)) + 1, z: end.z },
+    huts: V.huts.map(([hx, hz]) => ({ x: c.x + hx, y: fy + 1, z: c.z + hz })), chief: { x: c.x + V.huts[V.chief][0], y: fy + 1, z: c.z + V.huts[V.chief][1] } };
 }
 
 // Chests left out in the wild, JRPG fashion (data/treasure.js WORLD_CHESTS): each on the open ground where it lies.
@@ -1330,6 +1438,7 @@ export function buildPlan() {
   minePlan(out);
   cryptPlan(out);
   greenClawPlan(out);
+  for (const id of Object.keys(LIZARD_VILLAGES)) lizardVillagePlan(out, id);
   signsPlan(out);
   treasurePlan(out);
   katzeCampPlan(out);

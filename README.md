@@ -43,7 +43,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 **World**
 - 1024 × 1024 voxel map, built lazily in chunks: E-Rantel (walls, districts, guild, inns, temple, smiths, market,
   cemetery with a crypt), Carne Village, Hollin, a road waystation, the Great Forest of Tob, the Great Lake and the
-  lizardmen villages, the Katze Plains edge, the hills where the Great Tomb of Nazarick appeared, and dungeons
+  five lizardmen villages, the Katze Plains edge, the hills where the Great Tomb of Nazarick appeared, and dungeons
   (Old Iron Mine and Sunken Crypt underground; goblin camp, hillside bandit cave, Wise King's Hollow).
 - Day/night cycle with a sky and sun/moon lighting, weather that changes over the day (clear, cloud, rain, heavy rain,
   morning mist; the Katze Plains are always fogbound; rain does not fall indoors or underground), lanterns in town
@@ -782,7 +782,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Invented placements, for pieces whose owners are not in the game or are never fought:
     - Blue Rose's gear on the black market (Lakyus and Gagaran are not in the game);
     - the Sealing Crystal on the black market (Nigun is never fought);
-    - the lizardmen's hoard (the chiefs who hold those treasures are not in the game);
+    - the lizardmen's hoard (the chiefs are in the game now, but they do not carry those treasures or fight you for
+      them);
     - the Theocracy casket (Kaire is not in the game);
     - the lost Swords of Darkness in chests;
     - Longinus on the Dark Young (nobody in the story is said to hold it);
@@ -1117,6 +1118,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Green Claw stands on the water.** The lizardmen's village had been built into the hillside above the lake,
   its stilt platforms and campfire buried under the bank. It now stands on its stilts over the lake shallows west
   of the old spot, with the plank walkway to the shore it was always meant to have.
+- **The five tribes of the Great Lake.** Green Claw is no longer alone on the lake. Four more villages stand on
+  stilts over the water, each with a plank causeway to its own shore:
+  - **Small Fang** on the south shore: chief **Sukyu Juju**, fish pens staked out in the shallows beside it.
+  - **Razor Tail** on the west shore: chief **Kyuku Zuzu**, a totem of logs and bones on the middle deck.
+  - **Red Eye** to the north-west: its acting chief, the albino druid **Crusch Lulu** (white scales, red eyes), and a
+    shrine with an altar and lanterns.
+  - **Dragon Tusk** under the northern hills: chief **Zenberu Gugu**, who fights bare-handed with his oversized right
+    arm, behind a ring of stakes standing in the water, hung with bones.
+  - Each has its own people, who sleep in its huts, work at its shore and gather round its fire, and things of their
+    own to say. When Cocytus beats the lizardmen's champions, Sukyu Juju dies with Shasryu, as in the story. Zenberu
+    Gugu falls too and is raised again.
+  - **From the story:** the five tribes, their chiefs' names, Crusch's white scales and her role as a druid and
+    acting chief, Zenberu's great arm, the Small Fang's chief dying against Cocytus, and Zenberu alive afterwards
+    (the story has him in later volumes). **This game's own:** where each village stands, its layout and what marks
+    it out, the villagers and their names and sayings, the chiefs' levels, and Zenberu being raised right after the
+    battle.
+- **Every lake hut can be walked into.** Green Claw's walkways ran straight at each hut's middle and missed its door,
+  which opened over open water, too high to climb out onto. Each walkway now leads to the door. The banner the
+  Sorcerer King's people put up after the lizardmen submit, and each village's other features, stand clear of the
+  walkways. The walkability test now checks every hut, the middle and the shore of all five villages.
 - **Your shops stand in the world.** The stall on E-Rantel's market square, the shopfront east of it, the corner of
   the Carne store and the stall in the waystation yard each have a sign while they are to let or for sale (read it to
   learn who to ask). Once they are yours they are fitted out: counters, a striped awning on the stalls, and the

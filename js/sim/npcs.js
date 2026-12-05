@@ -125,6 +125,17 @@ const NAMED = [
   // Lizardmen of Green Claw
   { id: 'zaryusu', name: 'Zaryusu Shasha', sex: 'm', race: 'lizardman', role: 'lizardman', place: 'greenclaw', look: { armor: 'hide', weapon: 'sword', metal: 'cold' }, canon: true, lvl: 14, bio: 'A travelling lizardman warrior who carries the frost-blade Frost Pain. He founded fish farming among his people.' },
   { id: 'shasryu', name: 'Shasryu Shasha', sex: 'm', race: 'lizardman', role: 'lizardman', place: 'greenclaw', look: { armor: 'hide', weapon: 'greatsword', scale: 1.15 }, canon: true, lvl: 16, bio: 'Chieftain of the Green Claw tribe, Zaryusu\'s elder brother.' },
+  // The chiefs of the other four tribes of the Great Lake (their villages: world/structures.js lizardVillagePlan).
+  // Names, tribes and what is said of them are the story's; their levels, looks past Crusch's white scales and
+  // Zenberu's great right arm, and how they spend their days are this game's.
+  { id: 'sukyu', name: 'Sukyu Juju', sex: 'm', race: 'lizardman', role: 'lizardman', title: 'Chief of the Small Fang', place: 'smallfang', hut: 1, look: { armor: 'hide', weapon: 'spear', scale: 1.08 }, canon: true, lvl: 13,
+    bio: 'Chieftain of the Small Fang tribe. The Small Fang fought on the winning side, with the Green Claw and the Razor Tail, in the old war over the lake\'s fishing grounds.' },
+  { id: 'kyuku', name: 'Kyuku Zuzu', sex: 'm', race: 'lizardman', role: 'lizardman', title: 'Chief of the Razor Tail', place: 'razortail', hut: 2, look: { armor: 'hide', weapon: 'axe', scale: 1.1 }, canon: true, lvl: 13,
+    bio: 'Chieftain of the Razor Tail tribe, one of the three tribes that won the old war over the lake\'s fishing grounds.' },
+  { id: 'crusch', name: 'Crusch Lulu', sex: 'f', race: 'lizardman', role: 'lizardman', title: 'Acting Chief of the Red Eye', place: 'redeye', hut: 0, look: { armor: 'robe', armorCol: 0x8a2a2a, weapon: 'staff', skin: 0xeee8de, eyes: 0xd02020 }, canon: true, lvl: 12,
+    bio: 'An albino lizardman, white-scaled and red-eyed, a druid, and the acting chieftain of the Red Eye tribe. Her white scales set her apart from her own people all her life.' },
+  { id: 'zenberu', name: 'Zenberu Gugu', sex: 'm', race: 'lizardman', role: 'lizardman', title: 'Chief of the Dragon Tusk', place: 'dragontusk', hut: 1, look: { armor: 'hide', weapon: 'none', scale: 1.3, bulky: true }, canon: true, lvl: 17,
+    bio: 'Chieftain of the Dragon Tusk, the strongest warrior of the lake, who fights with his bare hands; his right arm is far bigger than his left. The Dragon Tusk took in what was left of the tribes that lost the old war over the fishing grounds, and he rules them by strength.' },
 ];
 
 const SHOP_ROLES = { inn: 'innkeeper', shop: 'shopkeeper', smithy: 'smith', apothecary: 'apothecary', magic: 'mage', temple: 'priest', guild: 'receptionist', hall: 'clerk' };
@@ -198,6 +209,17 @@ export function buildRoster(plan, seed = 4127) {
   // Travellers at the waystation and lizardmen
   for (let i = 0; i < 2; i++) add({ id: `way_trav_${i}`, name: nameFor(rng, i ? 'f' : 'm'), sex: i ? 'f' : 'm', role: 'traveler', place: 'waystation', home: 'way_inn', work: 'way_inn:spot' });
   for (let i = 0; i < 8; i++) add({ id: `lizard_${i}`, name: ['Kesh', 'Ruuss', 'Thalla', 'Zek', 'Ossa', 'Grith', 'Ylsa', 'Morr'][i], sex: i % 3 ? 'm' : 'f', race: 'lizardman', role: 'lizardman', place: 'greenclaw', hut: i, look: { armor: 'hide', weapon: rng.pick(['spear', 'club']) } });
+  // the people of the other four tribes (their names are this game's): their own seed, so nobody else changes name;
+  // late, so older saves get them too
+  const lr = new RNG(seed ^ 0x112a7d);
+  const TRIBE_FOLK = {
+    smallfang: ['Ssiv', 'Okka', 'Tesh', 'Rhuu'],
+    razortail: ['Vazz', 'Kirra', 'Shuk', 'Ezzo', 'Tlaa', 'Grusk'],
+    redeye: ['Hessa', 'Yurr', 'Pelk'],
+    dragontusk: ['Gorrak', 'Zhuss', 'Brakka', 'Uzzek', 'Throgg', 'Sela'],
+  };
+  for (const [place, names] of Object.entries(TRIBE_FOLK)) names.forEach((name, i) => add({ id: `${place}_${i}`, name, sex: i % 3 === 1 ? 'f' : 'm', race: 'lizardman', role: 'lizardman', place, hut: i + 1, late: true,
+    look: { armor: 'hide', weapon: lr.pick(place === 'dragontusk' ? ['axe', 'club', 'greatsword'] : ['spear', 'club']), ...(place === 'dragontusk' ? { scale: 1.1 } : {}) } }));
   // The Proving Ground outside the West Gate (rpg/arena.js): the Master of the Ring at his booth, and a few who
   // never miss a bout. Their own seed, so nobody else changes name; late, so older saves get them too.
   const ar = plan.meta.arena;
@@ -419,8 +441,8 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: p.y ?? null, z: p.z + r.int(-2, 2), loose: true }; }
     case 'seat': { const seats = plan.meta.arena?.seats; return seats?.length ? seats[(n.seat || 0) % seats.length] : jit(placeCenter()); }
     case 'alley': { const a = plan.meta.alleys; if (a?.length) return jit(r.pick(a), 2); return { x: 832 + r.int(-4, 4), y: null, z: 745 + r.int(-3, 3), loose: true }; } // a city's back lanes, or E-Rantel's
-    case 'hut': { const h = plan.meta.greenclaw?.huts?.[(n.hut || 0) % (plan.meta.greenclaw?.huts?.length || 1)]; return h || jit(placeCenter()); }
-    case 'shore': return jit(plan.meta.greenclaw?.shore || placeCenter(), 4);
+    case 'hut': { const m = plan.meta[n.place]?.huts ? plan.meta[n.place] : plan.meta.greenclaw, h = m?.huts?.[(n.hut || 0) % (m?.huts?.length || 1)]; return h || jit(placeCenter()); }
+    case 'shore': return jit((plan.meta[n.place]?.shore ? plan.meta[n.place] : plan.meta.greenclaw)?.shore || placeCenter(), 4);
     default: return jit(placeCenter());
   }
 }

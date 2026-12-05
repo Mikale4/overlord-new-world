@@ -121,7 +121,7 @@ export function randomLook(seed, race = 'human', o = {}) {
     // a few canon characters carry gear of their own
     ...(o.regalia ? { regalia: o.regalia } : {}), ...(o.trim != null ? { trim: o.trim } : {}), ...(o.gloves != null ? { gloves: o.gloves } : {}),
     // and a few details of their own: a demon with no horns, spectacles, a plated tail, a heavy frame
-    ...(o.noHorns ? { noHorns: true } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}),
+    ...(o.noHorns ? { noHorns: true } : {}), ...(o.eyes != null ? { eyes: o.eyes } : {}), ...(o.glasses ? { glasses: o.glasses } : {}), ...(o.tailCol != null ? { tailCol: o.tailCol } : {}), ...(o.bulky ? { bulky: true } : {}),
     // the Floor Guardians are built from their own designs (guardians.js)
     ...(o.canon ? { canon: o.canon } : {}),
     // what a look was given at creation (ui.lookRows): eyes, face, height and build, and a race's own features
@@ -190,7 +190,7 @@ function armGrid(sp, L, len, w = 3) {
 }
 function headGrid(sp, L) {
   const g = new Grid();
-  const skin = sp.skin, hair = sp.hair, eye = L.eyes || 0x1a1a2a;
+  const skin = sp.skin, hair = sp.hair, eye = sp.eyes ?? L.eyes ?? 0x1a1a2a; // Crusch Lulu's red eyes, say
   g.box(0, 0, 0, 5, 5, 5, skin);
   if (L.bones) {
     g.box(1, 0, 5, 4, 0, 5, skin).set(0, 0, 5, null).set(5, 0, 5, null);

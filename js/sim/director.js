@@ -432,7 +432,13 @@ function lizardsSubmit(G, present, zaryusu) {
   G.setFlag('lizardmen.subjugated', 1);
   const shasryu = alive(G, 'shasryu') && !withYou(G, 'shasryu');
   if (shasryu) G.npcDie('shasryu', 'Fell fighting the Floor Guardian Cocytus');
-  G.chronicle(`The Floor Guardian Cocytus defeats the lizardmen's champions alone${shasryu ? ', Chief Shasryu Shasha among them' : ''}. The tribes submit to Ainz Ooal Gown. ${zaryusu}`, 'greenclaw', { seen: present });
+  // the Small Fang's chief dies there too, as in the story; Zenberu Gugu falls, and is raised again with Zaryusu
+  // (the story has him alive afterwards; that he is raised then is this game's reading)
+  const sukyu = alive(G, 'sukyu') && !withYou(G, 'sukyu');
+  if (sukyu) G.npcDie('sukyu', 'Fell fighting the Floor Guardian Cocytus');
+  const zenberu = alive(G, 'zenberu') && !withYou(G, 'zenberu');
+  const chiefs = [shasryu && 'Chief Shasryu Shasha', sukyu && 'Sukyu Juju of the Small Fang', zenberu && 'Zenberu Gugu of the Dragon Tusk'].filter(Boolean);
+  G.chronicle(`The Floor Guardian Cocytus defeats the lizardmen's champions alone${chiefs.length ? `, ${chiefs.join(', ')} among them` : ''}. The tribes submit to Ainz Ooal Gown. ${zaryusu}${zenberu ? ' Zenberu Gugu is raised from the dead as well.' : ''}`, 'greenclaw', { seen: present });
   G.rumor('lizard_war2', 'the lizardmen of the great lake now serve some undead king.', 'greenclaw', { slow: 2 });
   G.factionRep('lizardmen', 0);
 }

@@ -16,9 +16,10 @@ const LEAVES = new Set([B.LEAVES, B.PINE_LEAVES, B.BIRCH_LEAVES]);
 const BOXES = {
   carne: [60, 60], hollin: [45, 45], erantel: [132, 122], nazarick: [60, 60], waystation: [35, 35], wiseking: [40, 40], goblincamp: [35, 35],
   greenclaw: [45, 45], hideout: [45, 45], mine: [45, 45], crypt: [35, 40],
+  smallfang: [40, 40], razortail: [40, 40], redeye: [40, 40], dragontusk: [40, 40],
 };
 
-function audit(W, flags, cx, cz, rx, rz, start = null) {
+function audit(W, flags, cx, cz, rx, rz, start = null, pts = []) {
   const x0 = cx - rx, x1 = cx + rx, z0 = cz - rz, z1 = cz + rz, ZN = z1 - z0 + 1;
   const S = (x, y, z) => W.isSolid(x, y, z), Wt = (x, y, z) => W.isWater(x, y, z);
   const key = (x, y, z) => ((x - x0) * ZN + (z - z0)) * 128 + y;
@@ -93,6 +94,7 @@ function audit(W, flags, cx, cz, rx, rz, start = null) {
     if (unbuilt.some((u) => y < u.floorY && x >= u.box[0] && x <= u.box[2] && z >= u.box[1] && z <= u.box[3])) continue; // a guild undercroft nobody has dug
     if (!near({ x, y, z }, 2, -2, 1)) miss.push(`${v.type}${v.label ? ' (' + v.label + ')' : ''} ${x},${y},${z}`);
   }
+  for (const [k, p] of pts) if (!near(p, 1)) miss.push(`${k} ${p.x},${p.y},${p.z}`); // where the place's own people go
   return { cells: fwd.size, traps: traps.map((c) => c.join(',')), miss };
 }
 
@@ -103,7 +105,9 @@ function auditAll(flags, only) {
   for (const [pid, [rx, rz]] of Object.entries(boxes)) {
     if (only && !only.includes(pid)) continue;
     const c = pid === 'katzecamp' ? W.plan.meta.katzeCamp.center : PLACES[pid];
-    const r = audit(W, flags, c.x, c.z, rx, rz);
+    // the lake villages: their middle, the shore their causeway runs to, and every hut, where their people sleep
+    const M = W.plan.meta[pid], pts = M?.huts ? [['centre', M.center], ['shore', M.shore], ...M.huts.map((h, i) => ['hut' + i, h])] : [];
+    const r = audit(W, flags, c.x, c.z, rx, rz, null, pts);
     assert.ok(r.cells > 2000, `${pid} floods (${r.cells} cells)`);
     if (r.traps.length) bad.push(`${pid}: ${r.traps.length} cells you cannot climb out of, e.g. ${r.traps.slice(0, 4).join(' ')}`);
     for (const m of r.miss) bad.push(`${pid}: cannot reach ${m}`);

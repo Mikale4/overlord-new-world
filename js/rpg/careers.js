@@ -353,17 +353,18 @@ export function sendCaravan(S, w, plan, now, rng = Math.random) {
   w.trip = { from: w.at, to: plan.dest, depart: now, arrive: now + plan.days * DAY, back: now + plan.days * 2 * DAY, days: plan.days, guards: plan.guards, escorts: plan.escorts, budget: plan.budget, risk: plan.risk, stage: 'out' };
   if (plan.off) w.trip.off = true;
   if (plan.ride) { w.trip.mapRisk = plan.mapRisk ?? plan.risk; w.trip.ride = rideLeg('out', w.at, plan.dest, w.trip.mapRisk, rng); }
+  else loneRoll(w.trip, ['out', 'back'], rng);
   for (const id of plan.escorts) { const c = S.companions[id]; if (c) { c.caravan = w.id; c.waitAt = null; } }
   return null;
 }
 // An ambush on the road: guards and escorts against the robbers. Returns what was lost.
-function ambush(S, w, rng, log) {
-  const T = w.trip;
+function ambush(S, w, rng, log, leg = T0(w)) {
+  const T = w.trip, road = leg === 'back' ? `on the road home from ${placeName(T.to)}` : `on the road to ${placeName(T.to)}`;
   const strength = T.guards * 8 + T.escorts.reduce((a, id) => a + (S.companions[id] ? CH.totalLevel(S.companions[id]) * 2 : 0), 0);
   const roll = rng() * 40 + 10;
   if (strength >= roll) {
-    if (T.guards && rng() < 0.35) { T.guards--; log.push(`${w.name} was ambushed on the road to ${placeName(T.to)}. The robbers were beaten off, but one guard died.`); }
-    else log.push(`${w.name} was ambushed on the road to ${placeName(T.to)}, and the attackers were driven off.`);
+    if (T.guards && rng() < 0.35) { T.guards--; log.push(`${w.name} was ambushed ${road}. The robbers were beaten off, but one guard died.`); }
+    else log.push(`${w.name} was ambushed ${road}, and the attackers were driven off.`);
     for (const id of T.escorts) { const c = S.companions[id]; if (c) c.hp = Math.max(1, Math.round(c.hp * 0.7)); }
     return;
   }
@@ -372,8 +373,9 @@ function ambush(S, w, rng, log) {
   w.cargo = w.cargo.filter((c) => c.n > 0);
   T.budget = Math.floor(T.budget * (1 - frac));
   for (const id of T.escorts) { const c = S.companions[id]; if (c) { c.hp = 1; c.injured = true; } }
-  log.push(`${w.name} was robbed on the road to ${placeName(T.to)}: about ${Math.round(frac * 100)}% of the goods were taken.`);
+  log.push(`${w.name} was robbed ${road}: about ${Math.round(frac * 100)}% of the goods were taken.`);
 }
+const T0 = (w) => (w.trip?.stage === 'back' ? 'back' : 'out');
 // Sell the cargo where the wagon stands and spend the budget on return goods.
 export function tradeAtDest(S, w, dest, inPerson, log) {
   let got = 0;
@@ -396,19 +398,23 @@ export function tradeAtDest(S, w, dest, inPerson, log) {
   return { got: got + budget, sale: got, left: budget, bought };
 }
 // Wagons on the road arrive, trade and come home. Money is paid to you when the wagon returns.
-export function caravanTick(S, now, rng) {
+// live: the wagons drawn near you (game/lonewagon.js), whose robbers you may meet in person: left to it.
+export function caravanTick(S, now, rng, live = null) {
   const log = [];
   for (const w of biz(S).wagons) {
     const T = w.trip;
     if (!T || T.ride) continue; // a wagon you ride with moves on the map (game/convoy.js)
+    if (live?.has(w.id)) continue;
+    if (T.halt) loneSettle(S, w, rng, log, now); // stopped by robbers with you there, and you went: the guards fight it out
+    if (T.amb) for (const leg of ['out', 'back']) { const t = loneAmbushT(T, leg); if (t != null && now >= t) { ambush(S, w, rng, log, leg); T.amb[leg].done = true; } }
     if (T.stage === 'out' && now >= T.arrive) {
-      if (rng() < T.risk) ambush(S, w, rng, log);
+      if (!T.amb && rng() < T.risk) ambush(S, w, rng, log); // sent before wagons kept a timetable: rolled as it arrives
       const r = tradeAtDest(S, w, T.to, false, log);
       T.purse = r.got;
       T.stage = 'back';
     }
     if (T.stage === 'back' && now >= T.back) {
-      if (rng() < T.risk * 0.7) ambush(S, w, rng, log);
+      if (!T.amb && rng() < T.risk * 0.7) ambush(S, w, rng, log);
       S.coin += T.purse || 0;
       log.push(`${w.name} is back at ${placeName(T.from)}${T.purse ? ` and pays over ${fmt(T.purse)}` : ''}${w.cargo.length ? `, with ${cargoCount(w)} goods aboard` : ''}.`);
       // escorts wait for you where the wagon stops
@@ -439,8 +445,11 @@ export const isAbroad = (id) => !!REGIONS[id];
 export const canRide = (a, b) => a !== b && !!stopOf(a) && !!stopOf(b) && !(isAbroad(a) && isAbroad(b));
 // The shortest way between two places along the roads, as points [x, z]: a town's road end, or the stop at the
 // edge of the map where the road to a land beyond it leaves.
-export function roadRoute(from, to) {
-  if (!canRide(from, to)) return null;
+export function roadRoute(from, to) { return canRide(from, to) ? stopRoute(from, to) : null; }
+// The same between any two places with a stop, two lands beyond the map included (a wagon sent alone from one
+// to another crosses the borderlands between their roads' edges).
+function stopRoute(from, to) {
+  if (from === to || !stopOf(from) || !stopOf(to)) return null;
   const k = (p) => p[0] + ',' + p[1], adj = new Map(), pt = new Map();
   const edge = (a, b) => { for (const [p, q] of [[a, b], [b, a]]) { pt.set(k(p), p); if (!adj.has(k(p))) adj.set(k(p), []); adj.get(k(p)).push([k(q), Math.hypot(q[0] - p[0], q[1] - p[1])]); } };
   for (const r of ROADS) for (let i = 0; i + 1 < r.pts.length; i++) edge(r.pts[i], r.pts[i + 1]);
@@ -495,11 +504,11 @@ export function turnBack(S, w, rng = Math.random) {
 export const wagonWaiting = (S, region) => biz(S).wagons.find((w) => w.trip?.ride?.abroad === region) || null;
 // The robbers got at the wagon (you fled, or fell): they take frac of the goods, and of the buying money if it
 // has not been spent yet.
-export function robWagon(S, w, frac, log) {
+export function robWagon(S, w, frac, log, out = w.trip?.ride?.dir === 'out') {
   const T = w.trip;
   for (const c of w.cargo) c.n = Math.floor(c.n * (1 - frac));
   w.cargo = w.cargo.filter((c) => c.n > 0);
-  if (T && T.ride?.dir === 'out') T.budget = Math.floor(T.budget * (1 - frac));
+  if (T && out) T.budget = Math.floor(T.budget * (1 - frac));
   if (T?.ride) T.ride.robbed = true;
   log.push(`The robbers looted ${w.name}: about ${Math.round(frac * 100)}% of the goods are gone.`);
 }
@@ -518,17 +527,144 @@ export function rideArrive(S, w, log) {
   return { home: true };
 }
 export function rideBack(S, w, rng = Math.random) { const T = w.trip; T.stage = 'back'; T.ride = rideLeg('back', T.to, T.from, T.risk, rng); }
-export function sendHome(S, w, now) { const T = w.trip; T.ride = null; T.stage = 'back'; T.purse = 0; T.back = now + (T.days || 1) * DAY; }
+export function sendHome(S, w, now, rng = Math.random) { const T = w.trip; T.ride = null; T.stage = 'back'; T.purse = 0; T.back = now + (T.days || 1) * DAY; T.backFrom = now; T.lone = null; T.halt = null; T.amb = { out: null, back: null }; loneRoll(T, ['back'], rng); }
 export function keepAt(S, w) { w.at = w.trip.to; w.trip = null; }
 // You leave a wagon you were riding with to go on alone, from wherever it stands on the road.
-export function sendOn(S, w, now) {
+export function sendOn(S, w, now, rng = Math.random) {
   const T = w.trip, R = T.ride, days = T.days || 1;
-  if (R.sold) { sendHome(S, w, now); return; } // already traded at the far end: it only has to come home
+  if (R.sold) { sendHome(S, w, now, rng); return; } // already traded at the far end: it only has to come home
   // bound beyond the map, the long road is still all ahead of it on the way out; on the way home it is past
   const left = T.off ? (R.dir === 'out' ? 1 : Math.max(0.03, (1 - R.s / Math.max(1, R.len)) * 0.15)) : Math.max(0.1, 1 - R.s / Math.max(1, R.len));
-  T.ride = null;
-  if (R.dir === 'out') { T.arrive = now + days * left * DAY; T.back = T.arrive + days * DAY; }
-  else { T.stage = 'back'; T.purse = 0; T.back = now + days * left * DAY; }
+  T.ride = null; T.halt = null;
+  // it goes on from where it stands: on the road across the borderlands, or at its edge with the long road ahead
+  const leg = R.dir === 'out' ? 'out' : 'back', parts = leg === 'out' ? loneParts(T.from, T.to) : loneParts(T.to, T.from);
+  const mi = parts.findIndex((p) => p.kind === 'map'), edge = T.off && leg === 'out' && R.s >= (R.len || 0) - 0.5;
+  const part = edge ? parts.findIndex((p) => p.kind === 'road' && p.region === T.to) : mi;
+  T.lone = part >= 0 ? { leg, part, s: edge ? 0 : Math.max(0, R.s || 0), t: now } : null;
+  T.amb = { out: null, back: null };
+  if (R.dir === 'out') { T.arrive = now + days * left * DAY; T.back = T.arrive + days * DAY; loneRoll(T, ['out', 'back'], rng); }
+  else { T.stage = 'back'; T.purse = 0; T.back = now + days * left * DAY; T.backFrom = now; loneRoll(T, ['back'], rng); }
+}
+
+// ---------------------------------------------------------------------------- a wagon sent alone, on the road
+// A wagon you do not ride with still keeps to the roads (game/lonewagon.js draws it), on a timetable read off its
+// trip. It sets out at once at a horse's walking pace (HORSE paces a game second: 2.4 a second at the clock's usual
+// twenty times), stands at the far town until its goods are sold (T.arrive), and sets out for home so as to pull
+// in as it pays you (T.back). Bound for a land beyond the map, it rolls to the edge of the borderlands and the
+// long road there takes the rest of the days, out and back. Whoever waits for it was rolled as it set out
+// (loneRoll), at a point on the leg's most dangerous stretch (the long road to a land beyond the map, or the road
+// itself here): met in person if you are near when it gets there (game/lonewagon.js), settled by the dice if not.
+export const HORSE = 0.12;
+// The stretches of one leg, in order: the long road in from a land beyond the map, the road across the
+// borderlands, the long road out to a land beyond it.
+export function loneParts(from, to) {
+  const out = [];
+  if (isAbroad(from)) out.push({ kind: 'road', region: from, dir: 'in' });
+  const route = stopRoute(from, to), len = route ? routeLength(route) : 0;
+  if (len >= 1) out.push({ kind: 'map', from, to, route, len });
+  if (isAbroad(to)) out.push({ kind: 'road', region: to, dir: 'out' });
+  return out;
+}
+const fullOf = (p) => (p.kind === 'map' ? p.len : 1);
+// When each stretch of a leg begins and ends (t0, t1), and where on it the wagon begins (s0: paces along the road
+// across the borderlands, or a fraction of a long road). The road here is driven at a horse's pace and the long
+// roads share the rest of the leg's time. With no long road the time over is spent standing at the far town:
+// before the drive home, or after pulling in when it was sent on from partway (T.lone, sendOn) or held up by
+// robbers.
+export function loneLeg(T, leg) {
+  const parts = leg === 'out' ? loneParts(T.from, T.to) : loneParts(T.to, T.from);
+  const start = leg === 'out' ? T.depart : (T.backFrom ?? T.arrive), end = leg === 'out' ? T.arrive : T.back;
+  const A = T.lone?.leg === leg && parts[T.lone.part] ? T.lone : null, k0 = A ? A.part : 0, sA = A ? A.s : 0;
+  let t = A ? A.t : start;
+  const rest = parts.slice(k0), first = (p, i) => (i === 0 ? Math.min(sA, fullOf(p)) : 0);
+  const drive = rest.reduce((a, p, i) => a + (p.kind === 'map' ? (p.len - first(p, i)) / HORSE : 0), 0);
+  const roads = rest.reduce((a, p, i) => a + (p.kind === 'road' ? 1 - first(p, i) : 0), 0);
+  const slack = Math.max(0, end - t - drive);
+  if (!roads && leg === 'back' && !A) t += slack;
+  const out = parts.map((p, i) => {
+    if (i < k0) return { ...p, s0: fullOf(p), t0: -Infinity, t1: -Infinity }; // behind it already
+    const s0 = first(p, i - k0), dur = p.kind === 'map' ? (p.len - s0) / HORSE : roads ? (slack * (1 - s0)) / roads : 0;
+    const q = { ...p, s0, t0: t, t1: t + dur };
+    t += dur;
+    return q;
+  });
+  return { parts: out, start, end };
+}
+// Where a wagon sent alone is at a moment: its leg and stretch, how far along it (s, as in loneLeg), and whether
+// it is moving. null when it is home, or riding with you.
+export function loneAt(T, now) {
+  if (!T || T.ride) return null;
+  const leg = T.halt?.leg || (T.stage === 'back' || now >= T.arrive ? 'back' : 'out');
+  const { parts } = loneLeg(T, leg);
+  if (!parts.length) return null;
+  if (T.halt && parts[T.halt.part]) return { leg, part: T.halt.part, ...parts[T.halt.part], s: T.halt.s, moving: false, halted: true };
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.t1 === -Infinity) continue;
+    if (now < p.t0) return { leg, part: i, ...p, s: p.s0, moving: false };
+    if (now <= p.t1) { const f = p.t1 > p.t0 ? (now - p.t0) / (p.t1 - p.t0) : 1; return { leg, part: i, ...p, s: p.s0 + (fullOf(p) - p.s0) * f, moving: true }; }
+  }
+  const i = parts.length - 1;
+  return { leg, part: i, ...parts[i], s: fullOf(parts[i]), moving: false };
+}
+// Where it is, in words (the Business screen).
+export function loneWhere(T, now) {
+  const at = loneAt(T, now);
+  if (!at) return '';
+  if (at.halted) return 'stopped on the road by robbers';
+  if (at.kind === 'road') return `on the long road ${at.dir === 'out' ? 'to' : 'from'} ${placeName(at.region)}, ${Math.round(at.s * 100)}% of the way`;
+  const full = at.s >= at.len - 0.5, there = (id) => (isAbroad(id) ? `the edge of the borderlands, where the road to ${placeName(id)} leaves` : placeName(id));
+  if (!at.moving) return full ? `standing at ${there(at.to)}${at.leg === 'out' && !isAbroad(at.to) ? ', selling its goods' : ''}` : `standing at ${there(at.from)}${at.leg === 'back' ? ', ready to set out for home' : ''}`;
+  return `on the road to ${there(at.to)}, ${Math.round((at.s / at.len) * 100)}% of the way`;
+}
+// Who waits for it, and where: rolled as it sets out, for the way out and the way home (a little safer), each a
+// third to four fifths of the way along the leg's most dangerous stretch (the long road to or from the land beyond
+// the map, else the road here). Sent on from partway, the point is on what is still ahead of it.
+export function loneRoll(T, legs, rng = Math.random) {
+  T.amb ||= { out: null, back: null };
+  for (const leg of legs) {
+    const parts = leg === 'out' ? loneParts(T.from, T.to) : loneParts(T.to, T.from);
+    let k = parts.findIndex((p) => p.kind === 'road' && p.region === T.to);
+    if (k < 0) k = parts.findIndex((p) => p.kind === 'road');
+    if (k < 0) k = parts.findIndex((p) => p.kind === 'map');
+    const A = T.lone?.leg === leg ? T.lone : null;
+    if (k < 0 || (A && A.part > k)) { T.amb[leg] = null; continue; }
+    const hit = rng() < (leg === 'back' ? T.risk * 0.7 : T.risk);
+    let f = 0.3 + rng() * 0.45;
+    if (A && A.part === k) { const s = A.s / fullOf(parts[k]); f = s + (1 - s) * f; }
+    T.amb[leg] = hit ? { part: k, f, done: false } : null;
+  }
+}
+// When it comes to where they wait (null if nobody does, or it is past).
+export function loneAmbushT(T, leg) {
+  const a = T.amb?.[leg];
+  if (!a || a.done) return null;
+  const p = loneLeg(T, leg).parts[a.part];
+  if (!p || p.t0 === -Infinity) return null;
+  const full = fullOf(p), at = a.f * full;
+  return at <= p.s0 ? p.t0 : p.t0 + ((p.t1 - p.t0) * (at - p.s0)) / (full - p.s0);
+}
+// Stopped by robbers where it stands (game/lonewagon.js: you are there to see it).
+export function loneHalt(T, at, now) { T.halt = { leg: at.leg, part: at.part, s: at.s, t: now }; if (T.amb?.[at.leg]) T.amb[at.leg].done = true; }
+// It rolls on from where it was stopped. If what is left of the way can no longer be done by when it was due, it
+// is due that much later (out: its sale and its return both).
+export function loneResume(T, now) {
+  const H = T.halt;
+  if (!H) return;
+  T.halt = null;
+  T.lone = { leg: H.leg, part: H.part, s: H.s, t: now };
+  const { parts } = loneLeg(T, H.leg);
+  const need = parts.reduce((a, p, i) => a + (i >= H.part && p.kind === 'map' ? (p.len - (i === H.part ? H.s : 0)) / HORSE : 0), 0);
+  const late = now + need - (H.leg === 'out' ? T.arrive : T.back);
+  if (late > 0) { if (H.leg === 'out') T.arrive += late; T.back += late; }
+}
+// Where they wait, with nobody there to see: the dice, as ever.
+export function loneDice(S, w, leg, rng, log) { ambush(S, w, rng, log, leg); if (w.trip.amb?.[leg]) w.trip.amb[leg].done = true; }
+// You were not there to the end: the guards fight it out (the dice, as for any wagon alone), and it rolls on.
+export function loneSettle(S, w, rng, log, now) {
+  const T = w.trip;
+  ambush(S, w, rng, log, T.halt.leg);
+  loneResume(T, now);
 }
 
 // ============================================================================ military service

@@ -120,7 +120,7 @@ test('caravans sell where they arrive, bring goods back, and can be robbed', () 
   assert.deepEqual(plan.problems, []);
   assert.ok(plan.days >= 7 && plan.wages > 0 && plan.value > 60 * 14 * 0.8);
   const c0 = S.coin;
-  assert.equal(CAR.sendCaravan(S, w, plan, S.t), null);
+  assert.equal(CAR.sendCaravan(S, w, plan, S.t, seq(0.99)), null); // nobody waits on the road
   assert.equal(S.coin, c0 - plan.wages - 1000);
   let log = CAR.caravanTick(S, S.t + 3 * DAY, seq(0.99));
   assert.equal(log.length, 0, 'still on the road');
@@ -136,7 +136,7 @@ test('caravans sell where they arrive, bring goods back, and can be robbed', () 
   const rw = CAR.biz(R).wagons[0]; invAdd(R.inv, 'wolf_pelt', 50); CAR.loadWagon(R, rw, 'wolf_pelt', 50);
   const rp = CAR.caravanPlan(R, rw, 'dwarves', { guards: 0 }, R.t);
   assert.ok(rp.risk > CAR.caravanPlan(S, rw, 'dwarves', { guards: 6 }, R.t).risk, 'guards lower the risk');
-  CAR.sendCaravan(R, rw, rp, R.t);
+  CAR.sendCaravan(R, rw, rp, R.t, seq(0.0, 0.5)); // robbers wait on the way out
   log = CAR.caravanTick(R, rw.trip.arrive + 1, seq(0.0, 0.0, 0.99));
   assert.ok(log.some((l) => /robbed/.test(l)));
 });

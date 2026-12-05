@@ -44,29 +44,19 @@ export function pushOutOf(P, e) {
   return true;
 }
 
-export class Convoy {
-  constructor(g, w) {
-    this.g = g; this.w = w;
-    this.halt = null; this.guards = []; this.ent = null; this.wheelA = 0; this.waitSaid = false;
-    this.plan();
-    if (this.leg.abroad) this.halt = { parked: true }; // waiting for you in a foreign city
-    else if (this.leg.sold) this.halt = { arrived: true }; // traded at the far end before a save: still waiting for your word
-    else if (this.T.off && this.leg.dir === 'out' && this.leg.s >= this.len) this.halt = { edge: true }; // at the edge of the map
-  }
+// A wagon of yours drawn on the road, its hired guards walking beside it: the one you ride with (Convoy, below)
+// and those you sent alone (game/lonewagon.js). pos() is how far along its route it stands.
+export class WagonBody {
+  constructor(g, w) { this.g = g; this.w = w; this.guards = []; this.ent = null; this.wheelA = 0; this.halt = null; }
   get T() { return this.w.trip; }
-  get leg() { return this.w.trip?.ride; }
-  // the road for this leg, and its length
-  plan() {
-    const T = this.T, L = this.leg;
-    if (L.abroad) { // parked on the coach road outside a foreign city's gate, behind where travellers are set down
-      const M = this.g.world.plan.meta[L.abroad], A = M.arrival, fx = Math.sin(M.arrivalYaw), fz = Math.cos(M.arrivalYaw);
-      const px = A.x + 0.5 - fx * 7 + fz * 2.5, pz = A.z + 0.5 - fz * 7 - fx * 2.5;
-      this.route = [[px - fx * 3, pz - fz * 3], [px, pz]];
-    } else this.route = CAR.roadRoute(L.dir === 'out' ? T.from : T.to, L.dir === 'out' ? T.to : T.from);
+  pos() { return 0; }
+  // the road it follows, as points [x, z]
+  setRoute(route) {
+    this.route = route;
     this.segs = []; let s = 0;
-    for (let i = 0; i + 1 < this.route.length; i++) { const [ax, az] = this.route[i], [bx, bz] = this.route[i + 1], l = Math.hypot(bx - ax, bz - az); this.segs.push({ ax, az, bx, bz, l, s }); s += l; }
+    for (let i = 0; i + 1 < route.length; i++) { const [ax, az] = route[i], [bx, bz] = route[i + 1], l = Math.hypot(bx - ax, bz - az); if (l > 0) { this.segs.push({ ax, az, bx, bz, l, s }); s += l; } }
+    if (!this.segs.length) { const [x, z] = route[0]; this.segs.push({ ax: x, az: z - 0.01, bx: x, bz: z, l: 0.01, s: 0 }); }
     this.len = s;
-    if (L.abroad) L.s = s; else L.len = s;
   }
   // the point s paces along the road, and which way the road runs there (turning smoothly through the corners)
   at(s) {
@@ -88,8 +78,8 @@ export class Convoy {
 
   // ---------------------------------------------------------------------------------------- models
   spawned() { return this.ent && this.g.entities.list.includes(this.ent); }
-  spawn() {
-    const E = this.g.entities, p = this.at(this.leg.s), y = this.ground(p.x, p.z);
+  spawn(s = this.pos()) {
+    const E = this.g.entities, p = this.at(s), y = this.ground(p.x, p.z);
     const outer = new THREE.Group(), inner = wagonModel(this.w.id.length + (this.w.id.charCodeAt(1) || 0));
     outer.add(inner); outer.userData.height = 2.0;
     this.ent = E.makeEnt('scene', outer, p.x, y, p.z, { yaw: p.yaw, scenery: true, name: this.w.name, update: () => {} });
@@ -109,6 +99,80 @@ export class Convoy {
     if (this.g.aboard === this) this.g.aboard = null;
   }
 
+  // the wagon on its road: on the ground under its middle, pitched to the slope between its axles; wheels and
+  // horses moving with it
+  place(dt, move) {
+    const e = this.ent, p = this.at(this.pos());
+    const yM = this.ground(p.x, p.z, e.body.pos.y);
+    e.body.pos.x = p.x; e.body.pos.z = p.z; e.body.pos.y += (yM - e.body.pos.y) * Math.min(1, dt * 8); e.yaw = p.yaw;
+    const f = this.local(0, 0.96), r = this.local(0, -0.88), yF = this.ground(f.x, f.z, yM), yR = this.ground(r.x, r.z, yM);
+    this.inner.rotation.x = -Math.atan2(yF - yR, 1.84) * 0.8;
+    const U = this.inner.userData;
+    this.wheelA += move;
+    U.wheels.forEach((w, i) => { w.rotation.x = this.wheelA / U.radii[i]; });
+    const walking = move > 0 && !this.halt;
+    for (const h of U.horses) animate(h, dt, walking ? 'walk' : 'idle', walking ? 0.9 : 1);
+    animate(U.driver, dt, 'sit');
+    this.follow(this.guards, POSTS, dt); // the guards keep their places beside it
+  }
+  // people walking with the wagon (its guards; a lone wagon's escorts) keep their places in its frame
+  follow(list, posts, dt) {
+    const e = this.ent;
+    list.forEach((ge, i) => {
+      const o = posts[i % posts.length], q = this.local(o[0], o[1]), gp = ge.body.pos;
+      const dx = q.x - gp.x, dz = q.z - gp.z, dd = Math.hypot(dx, dz);
+      if (dd > 8) { gp.x = q.x; gp.z = q.z; }
+      else if (dd > 0.25) { const st = Math.min(dd, (dd > 2 ? 4.5 : SPEED + 0.6) * dt); gp.x += dx / dd * st; gp.z += dz / dd * st; ge.yaw = Math.atan2(dx, dz); }
+      else if (this.halt?.pack?.ents[0]) { const r0 = this.halt.pack.ents[0].body.pos; ge.yaw = Math.atan2(r0.x - gp.x, r0.z - gp.z); }
+      else ge.yaw = e.yaw;
+      gp.y = this.ground(gp.x, gp.z, gp.y);
+      ge.state = dd > 0.25 ? (dd > 2 ? 'run' : 'walk') : 'idle';
+    });
+  }
+  // you are not a ghost: walking into the wagon or its team pushes you out to the nearer side
+  pushOut() { pushOutOf(this.g.player.body.pos, this.ent); }
+
+  // Hired guards, as battle units, when the wagon is near enough to the fight for them to join it.
+  guardUnits() {
+    if (!this.spawned()) return [];
+    const P = this.g.player.body.pos, e = this.ent;
+    if (Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z) > NEAR) return [];
+    return this.guards.map((ge, i) => { const u = unitFromMonster('mercenary', 'ally', { lvl: MONSTERS.mercenary.lvl, name: 'Hired guard', uid: 'hguard_' + this.w.id + '_' + i }); u.ent = ge; u.hired = i; u.wagon = this.w.id; return u; });
+  }
+  // The wagon on the battle field: the cells under it and its team are blocked, and it gives cover.
+  blockGrid(grid) {
+    if (!this.spawned()) return;
+    for (let lz = -1.6; lz <= 3.7; lz += 0.4) for (let lx = -0.85; lx <= 0.85; lx += 0.4) {
+      const q = this.local(lx, lz), x = Math.floor(q.x) - grid.ox, z = Math.floor(q.z) - grid.oz;
+      if (x < 0 || z < 0 || x >= grid.w || z >= grid.h) continue;
+      const i = z * grid.w + x;
+      grid.blocked[i] = 1; grid.blockH[i] = Math.max(grid.blockH[i], grid.height[i] + 2.5);
+    }
+  }
+}
+
+export class Convoy extends WagonBody {
+  constructor(g, w) {
+    super(g, w);
+    this.waitSaid = false;
+    this.plan();
+    if (this.leg.abroad) this.halt = { parked: true }; // waiting for you in a foreign city
+    else if (this.leg.sold) this.halt = { arrived: true }; // traded at the far end before a save: still waiting for your word
+    else if (this.T.off && this.leg.dir === 'out' && this.leg.s >= this.len) this.halt = { edge: true }; // at the edge of the map
+  }
+  get leg() { return this.w.trip?.ride; }
+  pos() { return this.leg.s; }
+  // the road for this leg, and its length
+  plan() {
+    const T = this.T, L = this.leg;
+    if (L.abroad) { // parked on the coach road outside a foreign city's gate, behind where travellers are set down
+      const M = this.g.world.plan.meta[L.abroad], A = M.arrival, fx = Math.sin(M.arrivalYaw), fz = Math.cos(M.arrivalYaw);
+      const px = A.x + 0.5 - fx * 7 + fz * 2.5, pz = A.z + 0.5 - fz * 7 - fx * 2.5;
+      this.route = [[px - fx * 3, pz - fz * 3], [px, pz]];
+    } else this.route = CAR.roadRoute(L.dir === 'out' ? T.from : T.to, L.dir === 'out' ? T.to : T.from);
+    this.setRoute(this.route);
+    if (L.abroad) L.s = this.len; else L.len = this.len;
+  }
   // ---------------------------------------------------------------------------------------- each frame
   update(dt) {
     const g = this.g, P = g.player.body.pos, L = this.leg;
@@ -137,35 +201,6 @@ export class Convoy {
     if (g.aboard === this) this.seat();
     else this.pushOut();
   }
-  // the wagon on its road: on the ground under its middle, pitched to the slope between its axles; wheels and
-  // horses moving with it
-  place(dt, move) {
-    const e = this.ent, p = this.at(this.leg.s);
-    const yM = this.ground(p.x, p.z, e.body.pos.y);
-    e.body.pos.x = p.x; e.body.pos.z = p.z; e.body.pos.y += (yM - e.body.pos.y) * Math.min(1, dt * 8); e.yaw = p.yaw;
-    const f = this.local(0, 0.96), r = this.local(0, -0.88), yF = this.ground(f.x, f.z, yM), yR = this.ground(r.x, r.z, yM);
-    this.inner.rotation.x = -Math.atan2(yF - yR, 1.84) * 0.8;
-    const U = this.inner.userData;
-    this.wheelA += move;
-    U.wheels.forEach((w, i) => { w.rotation.x = this.wheelA / U.radii[i]; });
-    const walking = move > 0 && !this.halt;
-    for (const h of U.horses) animate(h, dt, walking ? 'walk' : 'idle', walking ? 0.9 : 1);
-    animate(U.driver, dt, 'sit');
-    // the guards keep their places beside it
-    this.guards.forEach((ge, i) => {
-      const o = POSTS[i % POSTS.length], q = this.local(o[0], o[1]), gp = ge.body.pos;
-      const dx = q.x - gp.x, dz = q.z - gp.z, dd = Math.hypot(dx, dz);
-      if (dd > 8) { gp.x = q.x; gp.z = q.z; }
-      else if (dd > 0.25) { const st = Math.min(dd, (dd > 2 ? 4.5 : SPEED + 0.6) * dt); gp.x += dx / dd * st; gp.z += dz / dd * st; ge.yaw = Math.atan2(dx, dz); }
-      else if (this.halt?.pack?.ents[0]) { const r0 = this.halt.pack.ents[0].body.pos; ge.yaw = Math.atan2(r0.x - gp.x, r0.z - gp.z); }
-      else ge.yaw = e.yaw;
-      gp.y = this.ground(gp.x, gp.z, gp.y);
-      ge.state = dd > 0.25 ? (dd > 2 ? 'run' : 'walk') : 'idle';
-    });
-  }
-  // you are not a ghost: walking into the wagon or its team pushes you out to the nearer side
-  pushOut() { pushOutOf(this.g.player.body.pos, this.ent); }
-
   // ---------------------------------------------------------------------------------------- aboard
   canBoard() { return this.spawned() && !this.halt; }
   board() {
@@ -224,29 +259,12 @@ export class Convoy {
     for (const l of log) this.g.journal(l, true);
     this.halt = cross ? { edge: true } : null; if (this.leg) { this.leg.ambushAt = null; this.leg.foes = null; }
   }
-  // Hired guards, as battle units, when the wagon is near enough to the fight for them to join it.
-  guardUnits() {
-    if (!this.spawned()) return [];
-    const P = this.g.player.body.pos, e = this.ent;
-    if (Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z) > NEAR) return [];
-    return this.guards.map((ge, i) => { const u = unitFromMonster('mercenary', 'ally', { lvl: MONSTERS.mercenary.lvl, name: 'Hired guard', uid: 'hguard' + i }); u.ent = ge; u.hired = i; return u; });
-  }
-  // The wagon on the battle field: the cells under it and its team are blocked, and it gives cover.
-  blockGrid(grid) {
-    if (!this.spawned()) return;
-    for (let lz = -1.6; lz <= 3.7; lz += 0.4) for (let lx = -0.85; lx <= 0.85; lx += 0.4) {
-      const q = this.local(lx, lz), x = Math.floor(q.x) - grid.ox, z = Math.floor(q.z) - grid.oz;
-      if (x < 0 || z < 0 || x >= grid.w || z >= grid.h) continue;
-      const i = z * grid.w + x;
-      grid.blocked[i] = 1; grid.blockH[i] = Math.max(grid.blockH[i], grid.height[i] + 2.5);
-    }
-  }
   // After any fight near the wagon: guards killed in it are gone; robbers beaten let it roll on, and robbers you
   // ran from or lost to loot it.
   afterFight(packs, res, battle) {
     const g = this.g, T = this.T;
     if (!T) return;
-    const dead = battle.units.filter((u) => u.hired != null && !u.alive).map((u) => u.hired).sort((a, b) => b - a);
+    const dead = battle.units.filter((u) => u.wagon === this.w.id && u.hired != null && !u.alive).map((u) => u.hired).sort((a, b) => b - a);
     for (const i of dead) { const ge = this.guards[i]; if (ge) { g.entities.remove(ge); this.guards.splice(i, 1); } T.guards = Math.max(0, (T.guards || 0) - 1); }
     if (dead.length) g.journal(`${dead.length === 1 ? 'One of your hired guards' : `${dead.length} of your hired guards`} fell in the fight.`, true);
     if (!this.halt || !packs.includes(this.halt.pack)) return;

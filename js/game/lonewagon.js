@@ -1,0 +1,173 @@
+// Wagons sent alone (rpg/careers.js, without "Ride with it"), drawn where their timetable puts them (careers.js
+// loneAt): on the roads across the borderlands at a horse's walking pace, standing at the far town until its goods
+// are sold, and on the long road beyond the map when you walk that road yourself (world/longroad.js). A driver and
+// team, the guards you hired walking beside it, and the companions you sent as its escort walking behind.
+//
+// Whoever waits for it on the way (careers.js loneRoll) steps out in front of it when it gets there, if you are
+// near enough to see. Its guards and escorts stand to fight. Walk in and the fight is yours, with them beside you
+// (in any fight near it, in fact) and the wagon on the field as cover: beat them and it rolls on; run, or fall, and
+// they loot it (a third of the goods if guards still stand, more if not). Keep out of it, or walk off, and the
+// guards fight it out as they would with nobody watching (the dice of careers.js). Too far off to see, the dice
+// settle it where it happens.
+import { WagonBody } from './convoy.js';
+import { modelForChar } from './entities.js';
+import * as CAR from '../rpg/careers.js';
+import * as CH from '../rpg/character.js';
+import * as TR from '../rpg/travel.js';
+import { unitFromChar, countNames } from '../rpg/combat.js';
+import { MONSTERS } from '../data/monsters.js';
+import { RNG, clamp } from '../core/math.js';
+import { LROAD, roadV, fromUV } from '../world/longroad.js';
+
+// drawn within SHOW paces of you; robbers met in person within WATCH; how long (seconds) they stand off before the
+// guards settle it without you, and how far you may go before they do; how late (game seconds) a meeting can
+// still be met in person (after a rest the wagon is long past the spot)
+const SHOW = 120, WATCH = 90, STAND = 20, LEAVE = 110, LATE = 240, NEAR = 25;
+// where escorts walk, in the wagon's frame: behind its guards
+const BEHIND = [[-0.9, -6.2], [0.9, -6.2], [-0.9, -7.8], [0.9, -7.8], [0, -9.2]];
+
+export class LoneWagon extends WagonBody {
+  constructor(g, w) { super(g, w); this.s = null; this.key = null; this.escorts = []; }
+  pos() { return this.s ?? 0; }
+  // where it is on the map you are on, or null: on the roads of the borderlands, or on the long road you walk
+  locate() {
+    const g = this.g, S = g.S, at = CAR.loneAt(this.T, S.t);
+    if (!at) return null;
+    if (at.kind === 'map') return g.city || S.abroad || g.tomb ? null : { at, key: `${at.leg}:${at.part}`, route: () => at.route, s: () => at.s };
+    if (!g.city?.road || S.road?.region !== at.region || !g.world.gen.C) return null;
+    return { at, key: `${at.leg}:${at.part}:road`, route: () => this.roadRoute(at.dir), s: () => at.s * this.len };
+  }
+  // the long road as points, from the borderlands' end out to the land beyond it (or back, coming in)
+  roadRoute(dir) {
+    const C = this.g.world.gen.C, { L, END } = LROAD, pts = [];
+    for (let u = END; u <= L - END; u += 4) { const { x, z } = fromUV(C, u, roadV(C, u)); pts.push([x + 0.5, z + 0.5]); }
+    return dir === 'in' ? pts.reverse() : pts;
+  }
+
+  // ---------------------------------------------------------------------------------------- each frame
+  update(dt) {
+    const g = this.g, T = this.T;
+    const here = this.locate();
+    if (!here) { this.gone(); return; }
+    if (here.key !== this.key) { this.gone(); this.setRoute(here.route()); this.key = here.key; this.s = null; }
+    let s = clamp(here.s(), 0, this.len);
+    // standing at a town with others of yours: they wait in a line along the road, one behind the other
+    if (!here.at.moving && !here.at.halted) {
+      const end = s >= this.len - 0.5, q = this.at(s), spot = `${Math.round(q.x)},${Math.round(q.z)}`, k = (g.loneSpots[spot] = (g.loneSpots[spot] ?? -1) + 1);
+      if (k) s = clamp(end ? s - 7 * k : s + 7 * k, 0, this.len);
+    }
+    const P = g.player.body.pos, p = this.at(s), d = Math.hypot(P.x - p.x, P.z - p.z);
+    if (d > SHOW && !this.halt) { this.gone(); this.s = s; return; }
+    if (!g.world.hasChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5)) return; // not built yet: next frame
+    const fresh = !this.spawned();
+    if (fresh) { this.despawn(); this.s = s; this.spawn(s); this.ent.blockGrid = (grid) => this.blockGrid(grid); this.spawnEscorts(); }
+    const move = fresh || this.s == null ? 0 : clamp(s - this.s, 0, 60);
+    this.s = s;
+    if (T.halt && !this.halt) this.settle(); // stopped in a save made in the middle of it: the guards fought it out
+    this.trim();
+    this.place(dt, here.at.moving && !this.halt ? move : 0);
+    this.follow(this.escorts, BEHIND, dt);
+    this.pushOut();
+    this.robbers(dt, here.at, d);
+  }
+  spawnEscorts() {
+    const E = this.g.entities, S = this.g.S;
+    this.escorts = [];
+    (this.T.escorts || []).forEach((id, i) => {
+      const c = S.companions[id];
+      if (!c || c.caravan !== this.w.id) return;
+      const o = BEHIND[i % BEHIND.length], q = this.local(o[0], o[1]);
+      const e = E.makeEnt('scene', modelForChar(c), q.x, this.ground(q.x, q.z, this.ent.body.pos.y), q.z, { yaw: this.ent.yaw, name: c.name, escortOf: this.w.id, compId: id, update: () => {} });
+      this.escorts.push(e);
+    });
+  }
+  despawn() {
+    const E = this.g.entities;
+    for (const e of this.escorts) if (E.list.includes(e)) E.remove(e);
+    this.escorts = [];
+    super.despawn();
+  }
+  // out of sight, or off this map: nothing drawn; robbers it had stopped in front of you are left to the guards
+  gone() { if (this.halt) this.settle(); if (this.ent || this.escorts.length) this.despawn(); }
+  // guards who fell, and escorts no longer with it, are not drawn
+  trim() {
+    const E = this.g.entities, S = this.g.S, T = this.T;
+    while (this.guards.length > (T.guards || 0)) E.remove(this.guards.pop());
+    this.escorts = this.escorts.filter((e) => { const ok = S.companions[e.compId]?.caravan === this.w.id; if (!ok) E.remove(e); return ok; });
+  }
+
+  // ---------------------------------------------------------------------------------------- robbers
+  robbers(dt, at, d) {
+    const g = this.g, S = g.S, T = this.T, busy = g.mode !== 'explore' || g.ui.modalOpen();
+    if (this.halt) {
+      if (!g.entities.packs.includes(this.halt.pack)) { this.halt = null; if (T.halt) CAR.loneResume(T, S.t); return; } // scattered some other way
+      if (busy) return;
+      this.halt.wait += dt;
+      if (this.halt.wait > STAND || d > LEAVE) this.settle();
+      return;
+    }
+    const due = CAR.loneAmbushT(T, at.leg);
+    if (due == null || S.t < due) return;
+    if (d <= WATCH && S.t - due < LATE && !busy && !g.convoy?.halt?.pack) { this.ambush(at); return; }
+    const log = [], r = new RNG((S.t | 0) ^ 0xd1ce);
+    CAR.loneDice(S, this.w, at.leg, () => r.float(0, 1), log);
+    for (const l of log) g.journal(l, true);
+  }
+  ambush(at) {
+    const g = this.g, S = g.S, T = this.T, w = this.w;
+    const chars = g.partyChars(), lvl = chars.reduce((a, c) => a + CH.totalLevel(c), 0) / chars.length;
+    const rng = new RNG(((S.t | 0) ^ 0x10e5) + w.id.length);
+    let members, title = null;
+    if (at.kind === 'road') { const A = TR.ambushParty(at.region, lvl, () => rng.float(0, 1)); members = A.members; title = A.title; }
+    else {
+      const n = clamp(2 + Math.floor((T.guards || 0) / 2) + (T.escorts?.length || 0) + rng.int(0, 1), 2, 7);
+      members = [];
+      for (let i = 0; i < n; i++) members.push([i === n - 1 && n >= 3 ? 'bandit_archer' : 'bandit', clamp(Math.round(lvl + rng.float(-1.5, 1)), 2, 40)]);
+      if (lvl >= 10) members[0] = ['merc_captain', Math.max(MONSTERS.merc_captain.lvl, Math.round(lvl))];
+    }
+    const p = this.at(Math.min(this.len, this.s + 14)), y = this.ground(p.x, p.z, this.ent.body.pos.y);
+    const pk = g.entities.addPack({ members: members.map((m) => [...m]), home: { x: Math.floor(p.x), y, z: Math.floor(p.z) }, r: 1, wander: false, aggro: 9, robbers: true, lone: w.id });
+    for (const e of pk.ents) e.yaw = p.yaw + Math.PI;
+    CAR.loneHalt(T, at, S.t);
+    this.halt = { pack: pk, wait: 0 };
+    g.sfx?.('alert');
+    const who = title ? `${title}: ${countNames(members.map(([id]) => MONSTERS[id].name))} on the road` : 'Robbers step out onto the road';
+    const n = (T.guards || 0) + this.escorts.length, word = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || n;
+    g.journal(`${who} in front of ${w.name}${n ? `, and ${n === 1 ? 'the one with it draws steel' : `the ${word} with it draw steel`}` : ', and nobody with it to stop them'}. Go to its help, or keep out of it and let them have it out.`, true);
+    g.ui.toast(`${w.name} is stopped on the road!`, 4000);
+  }
+  // left to them: the guards fight it out (the dice), and whoever was in the road goes
+  settle() {
+    const g = this.g, S = g.S, pk = this.halt?.pack, log = [], r = new RNG((S.t | 0) ^ 0x5e77);
+    this.halt = null;
+    if (this.T?.halt) CAR.loneSettle(S, this.w, () => r.float(0, 1), log, S.t);
+    if (pk && g.entities.packs.includes(pk)) g.entities.removePack(pk);
+    for (const l of log) g.journal(l, true);
+  }
+  // In a fight near it: its guards (the base class) and escorts fight beside you.
+  allies() {
+    const S = this.g.S, P = this.g.player.body.pos, out = this.guardUnits();
+    if (!this.spawned() || Math.hypot(P.x - this.ent.body.pos.x, P.z - this.ent.body.pos.z) > NEAR) return out;
+    for (const e of this.escorts) { const c = S.companions[e.compId]; if (c && c.hp > 0) { const u = unitFromChar(c, 'ally'); u.ent = e; out.push(u); } }
+    return out;
+  }
+  // After any fight near it: guards killed in it are gone; robbers beaten let it roll on; robbers you ran from or
+  // lost to loot it.
+  afterFight(packs, res, battle) {
+    const g = this.g, T = this.T;
+    if (!T) return;
+    const dead = battle.units.filter((u) => u.wagon === this.w.id && u.hired != null && !u.alive).map((u) => u.hired).sort((a, b) => b - a);
+    for (const i of dead) { const ge = this.guards[i]; if (ge) { g.entities.remove(ge); this.guards.splice(i, 1); } T.guards = Math.max(0, (T.guards || 0) - 1); }
+    if (dead.length) g.journal(`${dead.length === 1 ? 'One of the guards' : `${dead.length} of the guards`} of ${this.w.name} fell in the fight.`, true);
+    if (!this.halt || !packs.includes(this.halt.pack)) return;
+    const pk = this.halt.pack, out = T.halt?.leg === 'out';
+    this.halt = null;
+    if (res.state === 'victory') { CAR.loneResume(T, g.S.t); g.journal(`The road is clear. ${this.w.name} rolls on.`, true); return; }
+    const log = [];
+    CAR.robWagon(g.S, this.w, res.state === 'defeat' ? 0.75 : T.guards > 0 ? 0.35 : 0.6, log, out);
+    for (const l of log) g.journal(l, true);
+    CAR.loneResume(T, g.S.t);
+    if (g.entities.packs.includes(pk)) g.entities.removePack(pk);
+  }
+  end() { this.gone(); }
+}

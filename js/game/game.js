@@ -36,6 +36,7 @@ import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
+import { LoneWagon } from './lonewagon.js';
 import { TombVisit } from './tomb.js';
 import { CourtAudience } from './court.js';
 import { CapitalRiot } from './riot.js';
@@ -459,6 +460,7 @@ export class Game {
     const edge = this.world.gen.margin || 1; // a foreign city's map stops short of its own edge
     pos.x = clamp(pos.x, edge, this.world.X - 1 - edge); pos.z = clamp(pos.z, edge, this.world.Z - 1 - edge);
     if (this.convoy) this.convoy.update(dt); // your wagon on the road, or waiting outside a foreign city (game/convoy.js)
+    this.loneUpdate(dt); // and the wagons you sent alone, where they are on their roads (game/lonewagon.js)
     P.model.position.set(pos.x, pos.y, pos.z);
     // in the saddle: sat on the horse's back, rising and falling with its stride
     if (this.riding) P.model.position.y += HR.SEAT + (this.entities.horse?.model.userData.rig?.body.position.y || 0);
@@ -1247,7 +1249,7 @@ export class Game {
   packThreat(pack) {
     const now = performance.now(), surprise = this.entities.unaware(pack);
     if (!pack.threat || now - pack.threatAt > 1000 || pack.threatSurprise !== surprise) {
-      pack.threat = this.threat([...this.packUnits(pack), ...this.joinersFor(pack)], this.convoy?.guardUnits() || [], { surprise });
+      pack.threat = this.threat([...this.packUnits(pack), ...this.joinersFor(pack)], this.wagonAllies(), { surprise });
       pack.threatAt = now; pack.threatSurprise = surprise;
     }
     return pack.threat;
@@ -1285,6 +1287,22 @@ export class Game {
   }
   // A wagon you ride with is on the map whenever you are (not abroad); one that is no longer riding is not. In a
   // foreign city you walk, a wagon that came with you stands outside its gate.
+  // The wagons you sent alone, drawn where their timetables put them (game/lonewagon.js): one view for each wagon
+  // on the road without you, made as it sets out and dropped when it is home (or a save is loaded).
+  loneUpdate(dt) {
+    const S = this.S, V = (this.loneViews ||= new Map()), wagons = CAR.biz(S).wagons;
+    this.loneSpots = {}; // where wagons stand waiting this frame (lonewagon.js lines them up)
+    for (const w of wagons) if (w.trip && !w.trip.ride && !V.has(w.id)) V.set(w.id, new LoneWagon(this, w));
+    for (const [id, v] of V) {
+      if (!wagons.includes(v.w)) { v.halt = null; v.despawn(); V.delete(id); continue; } // another save was loaded
+      if (!v.w.trip || v.w.trip.ride) { v.end(); V.delete(id); continue; }
+      v.update(dt);
+    }
+  }
+  // the ones drawn near you, whose robbers you could meet in person (careers.js caravanTick leaves them be)
+  loneLive() { return new Set([...(this.loneViews || new Map())].filter(([, v]) => v.spawned()).map(([id]) => id)); }
+  // in a fight: the guards of the wagon you ride with, and the guards and escorts of any wagon of yours near it
+  wagonAllies() { return [...(this.convoy?.guardUnits() || []), ...[...(this.loneViews?.values() || [])].flatMap((v) => v.allies())]; }
   convoyCheck() {
     const S = this.S, B = CAR.biz(S);
     const w = this.city ? B.wagons.find((x) => x.trip?.ride?.abroad === this.city.region) : S.abroad ? null : B.wagons.find((x) => x.trip?.ride && !x.trip.ride.abroad);
@@ -1360,12 +1378,13 @@ export class Game {
     // raiders on your land: the people who came out stand with you, as they are where they stand
     const friends = raid ? this.raidFriends().map((f) => { const e = this.entities.npc.get(f.id); if (e) f.unit.ent = e; return f.unit; }) : [];
     this.startBattle({
-      enemies, coming, allies: [...(cv?.guardUnits() || []), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true } : riot ? { riot: true, lethal: false } : undefined,
+      enemies, coming, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true } : riot ? { riot: true, lethal: false } : undefined,
       title: (raid ? 'Raiders on the road in' : L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
         if (cv && b) cv.afterFight(packs, res, b);
+        if (b) for (const v of this.loneViews?.values() || []) v.afterFight(packs, res, b);
         if (raid) { for (const p of packs) if (this.entities.packs.includes(p)) this.entities.removePack(p); this.raidOver(res, b); return; }
         for (const q of heard.flee) if (this.entities.packs.includes(q)) this.entities.fleeAhead(q);
         for (const p of packs) {
@@ -2243,7 +2262,7 @@ export class Game {
     const S = this.S, r = new RNG((S.t / 3600 | 0) * 7 + 11), rf = () => r.float(0, 1);
     const pet = CAR.resolvePetition(S, S.t, this.careerCtx());
     if (pet) { this.journal(pet, true); this.sfx(S.title && !S.petition ? 'levelup' : 'error'); }
-    for (const l of CAR.caravanTick(S, S.t, rf)) this.journal(l, true);
+    for (const l of CAR.caravanTick(S, S.t, rf, this.loneLive())) this.journal(l, true);
     // escorts back from a caravan wait at the town where the wagon stopped
     if (!this.city) for (const c of Object.values(S.companions)) if (c.waitAt && c.waitAt.x == null && c.waitAt.town) {
       const P = PLACES[c.waitAt.town] || PLACES.erantel, x = P.x + 2.5, z = P.z + 2.5;

@@ -1263,6 +1263,44 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   wagon" is then a way home on the Journey home screen, beside the coach and walking: no fare, its own stores, and
   anything waiting on the road meets you where it comes back onto the borderlands; then it rolls on to the town it
   set out from.
+- **Walk the long road beyond the map.** On foot, the travel screen offers "Walk the road" beside "Let the days
+  pass" for every land beyond the borderlands, and the Journey home screen offers "Walk the road home". The road is
+  a map of its own, 448 paces from the edge of the borderlands to the gate of the land you are bound for, and the
+  clock follows your paces: the whole of it, end to end, is the journey's days (on the nine-day mountain trail a
+  pace is about half an hour). Each day's end has a camp by the road, a ring of stones round a campfire with benches,
+  and milestones count the way. Where the road crosses a border two towers stand either side of an arch, each
+  land's banner hung on the face toward it; the Theocracy's border is marked in white marble, with pillars and a
+  statue. Along the way are a river with a stone bridge on the West Road, wheat fields with fences, a wayside
+  shrine to the Four Great Gods (to the Six on the road to the Holy City) and a ruined watchtower, and the
+  mountain trail climbs into snow. Whoever waits on the road (the same roll as for days passing) stands on it,
+  somewhere between a quarter and four fifths of the way: fight them, or leave the road and try to get past
+  unseen. You can save on the road and load there. At the far end you walk on into the city; at the near end you
+  are back where you left the borderlands. Walking home, you start at the far end. Only walking is walked: the
+  coach and your own wagon still let the days pass.
+- **Wagons you send alone are on the road.** A wagon sent without you keeps a timetable worked out from its trip.
+  It sets out at once at a horse's walking pace (2.4 paces a second at the usual clock), stands at the far town
+  until the day its goods are sold, and sets out for home so as to pull in on the day it pays you. Bound for a land
+  beyond the map, it rolls to the edge of the borderlands, and the long road there takes the rest of the days,
+  out and back. You see it where the timetable puts it: on the roads of the borderlands, and on the long road
+  when you walk that road yourself. It has its driver and team, the guards you hired walking beside it and the
+  companions you sent as its escort walking behind. It is marked on the mini-map, waits in a line with your other
+  wagons at a town, and the Career screen says where it is now ("on the road to Carne Village, 56% of the way",
+  "standing at Carne Village, selling its goods", "on the long road to Arwintar"). Whoever waits for it is rolled
+  as it sets out, with the same odds as before, at a point on the dangerous stretch: the long road for a land
+  beyond the map, the road itself here. If you are within about 90 paces when it gets there, they step out in
+  front of it and its guards and escorts stand to fight. Robbers come on the borderlands; on the long roads it is
+  that land's own danger (the dead of the Katze Plains, quagoa on the mountain trail and so on). Walk in, and the
+  guards and escorts fight beside you, with the wagon as cover: win and it rolls on; run or lose, and they loot
+  it as they would a wagon you ride with. Keep out of it (about twenty seconds), or walk off, and the guards fight
+  it out by the dice, as they always did. Nobody near, and the dice settle it there and then. A wagon held up is
+  due that much later. A guard killed in your fight is gone for the rest of the trip. Trips sent from an older save
+  keep the old roll on arrival.
+  What is the books' on these roads: the faith in the Four Great Gods (the Kingdom has a
+  [Temple of the Four Great Gods](https://overlordmaruyama.fandom.com/wiki/Priest)) and the Theocracy's Six, the
+  realms' banners as used elsewhere in the game, and the Katze Plains lying between the Kingdom and the Empire
+  (the [Massacre at Katze Plains](https://overlordmaruyama.fandom.com/wiki/Massacre_at_Katze_Plains) was fought there).
+  Everything on the roads themselves is invented: the camps, milestones, bridges, shrines, ruins and the border
+  arches.
 - **Green Claw stands on the water.** The lizardmen's village had been built into the hillside above the lake,
   its stilt platforms and campfire buried under the bank. It now stands on its stilts over the lake shallows west
   of the old spot, with the plank walkway to the shore it was always meant to have.
@@ -2061,9 +2099,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **The long road beyond the map is not walked.** Riding with your wagon to another land, the stretch beyond the
-  map's edge passes as days on the road (anything waiting on it is fought at the edge). Wagons you send alone
-  still travel off-screen, and their road is a roll of the dice.
+- **Not every road is walked.** Riding with your own wagon to another land, the long road beyond the map's edge
+  still passes as days (anything waiting on it is fought at the edge): you walk that road only on foot. A wagon you
+  sent alone is not drawn while it stands in a land beyond the map, nor at home once it is back. When its guards
+  stand off against robbers without you, nobody trades blows: they face each other until the dice settle it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
   Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
   Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon

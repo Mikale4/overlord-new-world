@@ -1,6 +1,6 @@
 // The mini-map in the corner of the screen, and the town view on the Map tab. Both are drawn from the blocks of
 // the world itself (the top block of every column, shaded by height), so streets, roofs, walls, water and fields
-// show as they are, edits included. The mini-map marks you, your companions, people, monsters, your wagon, your
+// show as they are, edits included. The mini-map marks you, your companions, people, monsters, your wagons, your
 // house, quest targets (an arrow at the rim when they are further off) and the places that trade or serve:
 // smithy, armoury, the fence, inns, the guild and so on. The town view names them, with what each buys and when
 // someone is there to serve you.
@@ -265,7 +265,7 @@ export class MiniMap {
       if (d < r - 8) { ctx.beginPath(); ctx.moveTo(sx, sz - 5.5); ctx.lineTo(sx + 4.5, sz); ctx.lineTo(sx, sz + 5.5); ctx.lineTo(sx - 4.5, sz); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       else { const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 7), ez = r + Math.sin(a) * (r - 7); ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 5, ez + Math.sin(a) * 5); ctx.lineTo(ex - Math.sin(a) * 4, ez + Math.cos(a) * 4); ctx.lineTo(ex + Math.sin(a) * 4, ez - Math.cos(a) * 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     }
-    if (g.convoy?.ent) { const [sx, sz] = scr(g.convoy.ent.body.pos.x, g.convoy.ent.body.pos.z); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#a07040'; ctx.fillRect(sx - 4, sz - 3, 8, 6); } }
+    for (const v of [g.convoy, ...(g.loneViews?.values() || [])]) if (v?.ent) { const [sx, sz] = scr(v.ent.body.pos.x, v.ent.body.pos.z); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#a07040'; ctx.fillRect(sx - 4, sz - 3, 8, 6); } }
     // quest targets: on the map if near, an arrow at the rim if not
     for (const t of questTargets(g)) {
       if (t.x == null || (t.quarry && t.d < H.CELL)) continue; // nowhere here, or you are on the hunting ground

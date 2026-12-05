@@ -260,9 +260,45 @@ function buildCapitalRoster(plan, seed) {
   }
   // the barber's chair on the plaza (rpg/barber.js): their own seed, so nobody else in the city changes name
   if (M.market?.barber) { const br = new RNG(seed ^ 0xba4be6), sex = br.chance(0.5) ? 'm' : 'f'; add({ id: 'cap_barber', name: `${br.pick(sex === 'f' ? CAP_F : CAP_M)} ${br.pick(CAP_FAM)}`, sex, role: 'merchant', venue: 'market', home: null, workAt: M.market.barber.work, look: { apron: true, shirt: 0xe8e0d0 } }); }
+  addCapitalCanon(B, M, homes, add, npcs);
   applyTailors(npcs); // the tailor among the stalls (rpg/tailor.js)
   applyBarbers(npcs);
   return npcs;
+}
+
+// The capital's people from the books, who are not for hire and are nobody's but their own:
+//   Gazef Stronoff, Warrior-Captain, who has a house in the capital (in the books Brain Unglaus rests there after the
+//     vampire): here one of the Old Town houses nearest the castle bridge, kept for him by the family who live in it,
+//     and he stands at the bridge by day. His record is the one that rode to Carne (sim/npcs.js): `moves` marks it, and
+//     game.js settleCanon copies where he lives here onto it once he is home.
+//   Climb, Princess Renner's guard, in the white full plate she gave him: at the bridge by day too, waiting on her
+//     errands, and in the Royal Army's barracks at night (in the books he lives in the castle, which you cannot walk).
+//   Blue Rose, the Kingdom's adamantite team (Lakyus, Gagaran, Tia, Tina, Evileye), at the Rock Dragon's Tail between
+//     jobs: mornings and evenings at the inn, the day about the plaza. Which inn is this game's; the team is the books'.
+// Their lines are game/dialogue.js capitalOptions; working a job with Blue Rose, sim/teamup.js.
+export const BLUE_ROSE = ['lakyus', 'gagaran', 'tia', 'tina', 'evileye'];
+function addCapitalCanon(B, M, homes, add, npcs) {
+  const G0 = M.castleGate;
+  if (!G0) return;
+  const d = (h) => Math.hypot(B[h].door.x - G0.x, B[h].door.z - G0.z);
+  const house = homes.filter((h) => B[h].zone === 'old' && B[h].beds.length >= 2).sort((a, b) => d(a) - d(b))[0] || homes[0];
+  add({ id: 'gazef', name: 'Gazef Stronoff', sex: 'm', role: 'hero', title: 'Warrior-Captain', preset: 'gazef', sched: 'official', home: house, bed: 0, workAt: { x: G0.x - 3, y: null, z: G0.z + 4, loose: true },
+    lvl: 32, canon: true, moves: true, bio: 'Warrior-Captain of the Re-Estize Kingdom, the strongest warrior in the surrounding nations. A commoner by birth, loyal to the King, and hated for both by half the nobles at court.' });
+  for (const n of Object.values(npcs)) if (n.home === house && n.id !== 'gazef' && n.role !== 'child') n.title = 'Keeps the Warrior-Captain\'s house';
+  if (B.cap_barracks) add({ id: 'climb', name: 'Climb', sex: 'm', role: 'hero', title: 'Princess Renner\'s guard', preset: 'climb', sched: 'official', home: 'cap_barracks', bed: 0, workAt: { x: G0.x + 3, y: null, z: G0.z + 4, loose: true },
+    lvl: 14, canon: true, bio: 'Princess Renner\'s personal guard: a street foundling she took in as a child, in the white full plate she gave him. He has no gift for the sword at all, and trains every night regardless.' });
+  if (!B.cap_inn) return;
+  const BR = { role: 'adventurer', sched: 'tavern', home: 'cap_inn', work: 'cap_inn:spot', plate: 'adamantite', team: 'bluerose', canon: true };
+  add({ ...BR, id: 'lakyus', name: 'Lakyus Alvein Dale Aindra', sex: 'f', title: 'Leader of Blue Rose', preset: 'lakyus', lvl: 31,
+    bio: 'Leader of Blue Rose, the Kingdom\'s adamantite team: a noblewoman of the Aindra house who chose adventuring over a marriage, a cleric and a swordswoman both, and the bearer of the demon sword Kilineiram. Princess Renner has been her friend since they were girls.' });
+  add({ ...BR, id: 'gagaran', name: 'Gagaran', sex: 'f', title: 'Warrior of Blue Rose', preset: 'gagaran', lvl: 30,
+    bio: 'Blue Rose\'s warrior: huge, loud, crude, and a good deal sharper than she lets on. She fights with the war pick Fel Iron, in the armour Gaze Bane.' });
+  add({ ...BR, id: 'tia', name: 'Tia', sex: 'f', title: 'Ninja of Blue Rose', preset: 'tia', lvl: 29,
+    bio: 'One of Blue Rose\'s twin ninjas. She and her sister were assassins of the Ijaniya, sent to kill Lakyus; they failed, and stayed.' });
+  add({ ...BR, id: 'tina', name: 'Tina', sex: 'f', title: 'Ninja of Blue Rose', preset: 'tina', lvl: 29,
+    bio: 'The other of Blue Rose\'s twin ninjas, once of the Ijaniya. She talks less than her sister and watches more.' });
+  add({ ...BR, id: 'evileye', name: 'Evileye', sex: 'f', title: 'Magic caster of Blue Rose', preset: 'evileye', lvl: 45,
+    bio: 'Blue Rose\'s magic caster: child-sized, in a red robe, her face always behind a mask. She is far older than she sounds, and stronger than the rest of the team together. She does not say what she is.' });
 }
 
 // ------------------------------------------------------------------------------------------ the Holy City

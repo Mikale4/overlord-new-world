@@ -22,7 +22,7 @@ import { MONSTERS, rollLoot } from '../data/monsters.js';
 import { buildRoster, remember, scheduleFor, GOODWILL } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
-import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT } from '../sim/director.js';
+import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME } from '../sim/director.js';
 import { Live } from './live.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
@@ -51,7 +51,8 @@ import { BASE_HOUSES, buildPlan } from '../world/structures.js';
 import { REGIONS } from '../data/regions.js';
 import { cityGenerator } from '../world/cities.js';
 import { LongRoadGenerator, roadName, roadSecondsPerPace, roadPoint } from '../world/longroad.js';
-import { buildCityRoster } from '../sim/cityfolk.js';
+import { buildCityRoster, BLUE_ROSE } from '../sim/cityfolk.js';
+import * as TU from '../sim/teamup.js';
 import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
@@ -376,6 +377,10 @@ export class Game {
     const zb = S.npcs.zenberu;
     if (zb && !zb.guildNPC && !zb.preset) Object.assign(zb, { preset: 'zenberu', lvl: Math.max(zb.lvl || 0, 18), look: { ...(zb.look || {}), bigArm: 1.4 } });
     RV.ensureRivals(S); // the rival teams, in a save from before they existed
+    // Blue Rose, and Gazef living in the capital, in a save from before them (sim/teamup.js, sim/cityfolk.js)
+    if (!S.teams.bluerose) S.teams.bluerose = SOC.initTeams().bluerose;
+    const gz = S.npcs.gazef;
+    if (gz && gz.alive !== false && gz.place === 'carne' && S.arcsDone?.gazef_leaves != null) Object.assign(gz, { place: 'capital', away: S.t < GAZEF_HOME || !!S.flags['katze.camp'] });
     // Clementine joined before she could hold a stiletto in each hand: her second one, in her off hand
     const clem = S.companions?.clementine;
     if (clem?.preset === 'clementine' && clem.equip?.main === 'stiletto_clem' && !clem.equip.off) clem.equip.off = 'stiletto_clem';
@@ -690,7 +695,16 @@ export class Game {
     }
     // the other teams come back from their jobs
     for (const tm of Object.values(S.teams)) if (!tm.rival && tm.status === 'quest' && tm.until && S.t >= tm.until) { tm.status = 'town'; tm.until = 0; }
-    if (hour === 6) Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
+    if (hour === 6) {
+      Q.refreshBoard(S, S.t, dayOf(S.t) * 31 + 7);
+      // the teams you know: one may ask you along on a job, or pin one to the board for anyone to share (sim/teamup.js)
+      for (const a of TU.daily(S, S.t, dayOf(S.t) * 53 + 11)) {
+        const tm = S.teams[a.team], who = S.npcs[TU.TEAMUP[a.team].voice];
+        if (a.kind === 'ask') this.journal(a.team === 'bluerose' ? `Word from the capital: ${who?.name || tm.name} of ${tm.name} would like another blade on a job. Find them at their inn in the next few days if you want in.` : `${who?.name || tm.name} of ${tm.name} is looking for you: they have a job and want another blade on it. Find them in the next few days if you want in.`, true);
+        else if (a.kind === 'post') this.journal(`${tm.name} have pinned a job to the guild's board for anyone who wants to share it: ${a.q.title.replace(/^[^:]*: /, '')}.`);
+      }
+    }
+    this.settleCanon();
     this.careersHourly();
     this.nazarickHourly();
     // room rental expiry
@@ -1241,7 +1255,10 @@ export class Game {
   }
   // Your side of a fight: you and the companions with you, as you are now.
   battleAllies(ctx = this.battleCtx()) {
-    return this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx, uid: c.isPlayer ? 'player' : c.id })));
+    const own = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx, uid: c.isPlayer ? 'player' : c.id })));
+    // a team out on a job with you (sim/teamup.js) fights beside you on its own judgement (not in the Tomb)
+    if (!this.tomb) for (const n of TU.withYou(this.S)) own.push(TU.unitFor(this.S, n, 'ally'));
+    return own;
   }
   // Sizing up a fight before you pick it (rpg/threat.js): their level, and the danger to you and your companions.
   // o.surprise: you would catch them unaware (an ambush)
@@ -1581,7 +1598,7 @@ export class Game {
       for (const u of battle.units) if (u.side === 'enemy' && !u.alive && !u.left && u.mid && !u.summoner) {
         const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5), mine = !battle.war || u.ours;
         xp += (MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0);
-        if (!mine || sport) continue; // beasts beaten in the arena are carried off alive; they count for nothing outside it
+        if (!mine || sport || battle.meta?.spar) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
         Q.onKillForQuests(S, u.mid);
         S.slain ||= {}; S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
         S.stats.kills++;
@@ -1593,6 +1610,10 @@ export class Game {
         const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5);
         xp += Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * 1.3 * f);
       }
+      if (battle.meta?.spar) xp = Math.round(xp * 0.3); // a bout in the yard teaches something, not what a real fight would
+      // a team out with you took its part of the fight: and of what it taught
+      const helpers = battle.units.filter((u) => u.side === 'ally' && u.npcRec && !battle.meta?.solo).length;
+      if (helpers) xp = Math.round(xp * chars.length / (chars.length + helpers));
       const share = xpShare(xp, chars.length);
       for (const c of chars) {
         // Avarice and Generosity (data/canon_gear.js): the black gauntlet takes what its wearer earns, to give later
@@ -1603,7 +1624,7 @@ export class Game {
       for (const c of chars) if (CH.feedBone(c)) this.journal(`The White Dragon Bone hardens around ${c.name}. Something is missing from ${c === S.player ? 'your' : 'their'} thoughts (Intelligence ${c.attrs.int}).`);
       res.coin = Math.round(res.coin * PER.coinMul(chars)); // a greedy companion picks every corpse clean
       // Gazef carries the Kingdom's treasures from the muster for the Katze Plains on (data/treasure.js)
-      if (dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
+      if (!battle.meta?.duel && dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
       S.coin += res.coin;
       for (const [id, n] of res.items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
       summary.unshift(`+${share} XP each`);
@@ -1620,6 +1641,13 @@ export class Game {
       this.journal(`${h.name} took a wound in the fight and is lame. It will carry you only at a walk for a few days, unless the stablemaster sees to it.`, true);
     }
     this.horseInFight = false;
+    // those of a team out with you who went down go home to mend (sim/teamup.js drop); the rest go on with you
+    if (S.teamUp) for (const u of battle.units) if (u.side === 'ally' && u.npcRec && !u.alive && S.teamUp?.ids.includes(u.npcRec.id)) {
+      const n = TU.drop(S, u.npcRec.id, S.t);
+      if (n) this.journal(`${n.name} is hurt too badly to go on, and makes for town to mend.${S.teamUp ? '' : ` ${S.teams[n.team]?.name || 'The team'} are out of the job.`}`, true);
+    }
+    if (battle.state === 'defeat' && S.teamUp && !battle.meta?.duel) this.teamUpEnd('beaten');
+    if (!S.teamUp) this.entities.syncCompanions?.();
     // someone of the story beaten (game/scenes.js yielded: spare them, or not) before whatever comes after the fight
     if (yields.length) this.scenes.yielded(yields, () => battle.onEnd?.(res, battle));
     else if (battle.onEnd) battle.onEnd(res, battle);
@@ -1758,6 +1786,99 @@ export class Game {
       },
     });
     return null;
+  }
+  // ------------------------------------------------------------------ the capital's own (sim/cityfolk.js addCapitalCanon)
+  // Someone the world should not also draw at home or at work: they stand in an event being played (game/live.js),
+  // on the riot's line that night (game/riot.js) or in the palace's audience hall (game/court.js).
+  offStage(id) {
+    return !!(this.live?.run?.actors?.[id] || this.riot?.actors?.[id] || this.riot?.hides?.(id) || this.court?.find?.(id));
+  }
+  // Gazef's record is the one from Carne and the borderlands (sim/npcs.js): in the capital he lives in the house the
+  // capital's roster gave him (cityfolk.js), and goes to the palace gate by day. Blue Rose come back from their own
+  // jobs (sim/teamup.js daily) and are away while on one; Gagaran and Tia, raised from the dead after the riot, are
+  // the weaker for it (once). roster: the capital's (enterCity), or rebuilt.
+  settleCanon(roster = null) {
+    const S = this.S, gz = S.npcs.gazef;
+    if (this.city?.region === 'capital' && gz && gz.place === 'capital' && !gz.settled) {
+      const R = (roster || buildCityRoster(this.world.plan, 'capital')).gazef;
+      if (R) { for (const k of ['home', 'bed', 'workAt', 'sched', 'city', 'title']) gz[k] = R[k]; gz.work = null; gz.settled = true; }
+    }
+    const br = S.teams?.bluerose;
+    for (const id of BLUE_ROSE) {
+      const n = S.npcs[id];
+      if (!n || n.inParty) continue;
+      if (br) n.away = br.alive !== false && br.status === 'quest';
+      if ((id === 'gagaran' || id === 'tia') && S.flags['bluerose.raised'] && !n.raised) { n.raised = true; n.lvl = Math.max(1, (n.lvl || 30) - 5); }
+    }
+  }
+  // A bout with Gazef or Climb in the yard by the palace gate, to the first to yield (this game's; in the story
+  // Gazef trains Climb, and the guards there). Once a day each, while they are at their post.
+  sparWith(n) {
+    const S = this.S;
+    if (!n || !['gazef', 'climb'].includes(n.id) || n.alive === false || n.away || n.inParty || n.guildNPC || this.city?.region !== 'capital') return null;
+    const h = hourOf(S.t);
+    if (h < 8 || h >= 18) return { ready: false, why: 'Not now. Come to the yard by the gate in the day, when I am on duty.' };
+    if (n.sparred === dayOf(S.t)) return { ready: false, why: 'Once a day is enough. Come back tomorrow.' };
+    if (S.player.hp < CH.derived(S.player).maxHp * 0.5) return { ready: false, why: 'You are hurt. See to that first.' };
+    return { ready: true };
+  }
+  startSpar(n) {
+    const S = this.S, ok = this.sparWith(n);
+    if (!ok?.ready) return ok?.why || 'Not now.';
+    this.endTalk?.();
+    const lost = n.id === 'gazef' ? '"Enough." Gazef lowers his sword and offers you his hand. "You have the makings. The rest is years."' : 'Climb stands over you, breathing hard, and helps you up at once. "I am sorry! Are you hurt? Thank you for the lesson."';
+    this.startBattle({
+      enemies: [unitFromMonster(n.id, 'enemy', { lvl: n.lvl || MONSTERS[n.id].lvl })], title: `Sparring: ${n.name}`, solo: true, canFlee: false,
+      meta: { duel: true, spar: true, solo: true, lethal: false, yieldText: lost },
+      onEnd: (res) => {
+        const m = S.npcs[n.id];
+        m.sparred = dayOf(S.t);
+        if (res.state === 'victory') {
+          this.setFlag(`${n.id}.spar_won`, (S.flags[`${n.id}.spar_won`] || 0) + 1);
+          remember(m, dayOf(S.t), 'Beat me in the yard, fairly', { aff: 10, trust: 5 });
+          this.journal(n.id === 'gazef' ? 'Gazef Stronoff yields, and laughs for the first time you have heard. "Again tomorrow, if you will."' : 'Climb yields, red to the ears. "Again. Please. I have to be stronger than this."', true);
+        } else remember(m, dayOf(S.t), 'Sparred with me in the yard', { aff: 4 });
+      },
+    });
+    return null;
+  }
+  // ------------------------------------------------------------------ teams that ask you along (sim/teamup.js)
+  // A joint quest: one a team asked you to share, or one it pinned to the board for anyone to join.
+  takeJointQuest(q) {
+    const S = this.S;
+    if (!q?.team || !TU.TEAMUP[q.team]) return 'No such job.';
+    if (S.teamUp) return 'You are already out with a team.';
+    if (!TU.free(S, q.team)) return `${S.teams[q.team]?.name || 'They'} are not here to go with you.`;
+    this.acceptQuest(q);
+    return null;
+  }
+  teamUpBegin(q) {
+    const S = this.S, tm = S.teams[q.team];
+    if (S.teamUp || !TU.free(S, q.team)) { // they went off (or got hurt) before you took it up, or you are out with another team: the job is yours alone, and all its purse
+      q.reward.coin = q.purse || q.reward.coin; q.title = q.title.replace(/^[^:]+: /, ''); delete q.team;
+      this.journal(`${tm?.name || 'The team'} could not come after all. The job is yours alone, and all of its pay.`);
+      return;
+    }
+    TU.begin(S, q.team, q, S.t);
+    for (const id of S.teamUp.ids) { const e = this.entities.npc.get(id); if (e) this.entities.remove(e); }
+    this.entities.syncCompanions?.();
+    this.journal(`${tm.name} fall in beside you: ${TU.withYou(S).map((n) => n.name.split(' ')[0]).join(', ')}. They split the pay with you, half and half.`, true);
+  }
+  // why: 'done' | 'failed' | 'sent' (you sent them home) | 'beaten'
+  teamUpEnd(why) {
+    const S = this.S, T = S.teamUp;
+    if (!T) return;
+    const tm = S.teams[T.team], folk = TU.withYou(S);
+    TU.end(S);
+    const day = dayOf(S.t);
+    if (why === 'done') for (const n of folk) remember(n, day, `Finished a job with us: we split it fairly`, { aff: 8, trust: 6 });
+    if (why === 'failed') for (const n of folk) remember(n, day, 'A job we took with them came to nothing', { aff: -5 });
+    if (why === 'sent') for (const n of folk) remember(n, day, 'Sent us home in the middle of a job', { aff: -3 });
+    if (why === 'beaten') for (const n of folk) remember(n, day, 'Went down beside us on a job', { trust: 4 });
+    const line = { done: `${tm.name} head back to town with their share.`, failed: `${tm.name} go back to town. The job is lost.`, sent: `${tm.name} go back to town without you.`, beaten: `${tm.name} carry their hurt back to town.` }[why];
+    if (line) this.journal(line);
+    this.entities.syncCompanions?.();
+    this.entities.syncT = 0;
   }
   // Hiring Foresight away from the noble's tomb job (sim/director.js workers_offer .. workers_raid; this game's rule,
   // the one way to keep them alive): from the day they take it until the day they set out, while all four are in
@@ -2059,6 +2180,7 @@ export class Game {
     if (t.court) { this.court?.use(t.court); return; }
     if (t.riot) { this.riot?.use(t.riot); return; }
     if (t.ent) {
+      if (t.ent.kind === 'comp' && t.ent.teamUp && this.S.npcs[t.ent.compId]) { this.talkTo(this.S.npcs[t.ent.compId], t.ent); return; } // a team out with you (sim/teamup.js)
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
       if (t.ent.kind === 'horse') { if (t.ent.own) this.mount(); else this.ui.message(HR.HORSES[t.ent.sale].name, `${HR.HORSES[t.ent.sale].desc}\n\n${fmtCoins(HR.HORSES[t.ent.sale].price)} from the stablemaster, ${this.S.npcs.stable_er?.name || 'at the stable'}.`); return; }
       const n = this.S.npcs[t.ent.npcId];
@@ -2688,7 +2810,9 @@ export class Game {
     this.world.loadEdits(S.cityEdits?.[region]);
     this.intKey = null;
     this.r.clearChunks();
-    for (const [id, n] of Object.entries(buildCityRoster(this.world.plan, region))) if (!S.npcs[id]) S.npcs[id] = n;
+    const roster = buildCityRoster(this.world.plan, region);
+    for (const [id, n] of Object.entries(roster)) if (!S.npcs[id]) S.npcs[id] = n;
+    this.settleCanon(roster); // Gazef at home in the capital, Blue Rose in from their jobs
     // Foresight, met for the first time after the tomb job took them or they set out for it (sim/director.js)
     if (region === 'arwintar') for (const id of FORESIGHT) {
       const n = S.npcs[id];
@@ -3622,6 +3746,7 @@ export class Game {
     if (!S.quests.includes(q)) S.quests.push(q);
     for (const [id, n] of q.give || []) CH.invAdd(S.inv, id, n);
     this.journal(`Quest accepted: ${q.title}.`);
+    if (q.team) { this.teamUpBegin(q); if (q.team) return; } // shared with a team (sim/teamup.js): nobody races a team out on it
     // a rival team may go after the same contract: whoever reports first is paid
     const rival = RV.contest(S, q, S.t, Math.random);
     if (rival) this.journal(`${S.teams[rival].name} took the same contract! Whoever reports first is paid.`, true); // when they mean to be back: the quest log and under the clock
@@ -3655,9 +3780,14 @@ export class Game {
     if (q.giver === 'guild') this.factionRep('guild', 2);
     if (q.race && RV.youWin(S, q, S.t)) { S.rankPts += 2; this.journal(`You beat ${RV.nameIn(S.teams[q.race.team])} to it (+2 guild points). They won't forget it.`); }
     CH.addKarma(S.player, 3);
+    if (q.team && S.teams[q.team]) {
+      S.teams[q.team].fame = (S.teams[q.team].fame || 0) + 10;
+      this.journal(`${S.teams[q.team].name} take their share: ${fmtCoins((q.purse || 0) - (R.coin || 0))}.`);
+      if (S.teamUp?.q === q.id) this.teamUpEnd('done');
+    }
     this.journal(`Quest complete: ${q.title}. Reward: ${[R.coin || !(R.pts || R.favor) ? fmtCoins(R.coin || 0) : null, R.pts ? `${R.pts} guild points` : null, R.favor ? `+${R.favor} favour with the Tomb` : null].filter(Boolean).join(', ')}.`, true);
   }
-  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
+  failQuest(q, why) { const S = this.S; q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q); this.journal(`Quest failed: ${q.title}. ${why || ''}`); if (q.team && S.teamUp?.q === q.id) this.teamUpEnd('failed'); if (q.kind === 'errand') { NZ.naz(S).favor = Math.max(0, NZ.naz(S).favor - 2); this.journal(`${q.giverName.replace(/^the /, 'The ')} will hear of it (-2 favour with the Tomb).`); } if (q.naz === 'servant') { if (NZ.orderFailed(S) === 'dismissed') this.scenes.nazarickDismissed?.(); } else if (q.naz === 'enemy') { /* the resistance shrugs: there is always more work */ } else if (q.military) { if (S.service?.army === q.military) S.service.merit = Math.max(0, S.service.merit - 3); } else this.factionRep('guild', -2); }
   checkDeadlines() { const S = this.S; for (const q of [...S.quests]) if (q.deadline && S.t > q.deadline && q.state === 'active') this.failQuest(q, 'The deadline passed.'); }
   promote(force) {
     const S = this.S;

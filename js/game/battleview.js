@@ -138,7 +138,7 @@ export class BattleView {
   }
   addModel(u) {
     let model;
-    if (u.kind === 'char') model = modelForChar(u.ref);
+    if (u.kind === 'char') model = u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
     else if (u.kind === 'npc') model = u.npcRec ? modelForNPC(u.npcRec) : presetModel(u.model || 'bandit', { seed: u.uid, look: u.look });
     else model = u.npcRec ? modelForNPC(u.npcRec) : u.model ? presetModel(u.model, { seed: u.uid, look: u.look }) : modelForMonster(u.mid);
     model.position.copy(this.wpos(u.x, u.z));

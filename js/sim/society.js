@@ -123,6 +123,8 @@ export function initTeams() {
     kralgra: { name: 'Kralgra', rank: 'mithril', members: ['igvarge'], status: 'town', until: 0, fame: 400, alive: true },
     rainbow: { name: 'Rainbow', rank: 'mithril', members: ['moknach'], status: 'town', until: 0, fame: 380, alive: true },
     heavenwolf: { name: 'Heavenly Wolf', rank: 'mithril', members: ['belliba'], status: 'town', until: 0, fame: 370, alive: true },
+    // Blue Rose live in the royal capital (sim/cityfolk.js addCapitalCanon): they take no jobs off E-Rantel's board
+    bluerose: { name: 'Blue Rose', rank: 'adamantite', members: ['lakyus', 'gagaran', 'tia', 'tina', 'evileye'], status: 'town', until: 0, fame: 900, alive: true, region: 'capital' },
     darkwarrior: { name: 'Darkness (Momon & Nabe)', rank: 'copper', members: ['momon', 'nabe'], status: 'absent', until: 0, fame: 0, alive: true, hidden: true },
   };
 }

@@ -107,6 +107,9 @@ export const CANON_HOLDERS = {
 export const CANON_POCKETS = {
   zaryusu: ['frost_pain'],
   momon: ['jarngreipr', 'haste_boots', 'black_belt', 'crown_mental_barriers', 'momon_greatsword'],
+  // Blue Rose, in the royal capital (sim/cityfolk.js addCapitalCanon; they fight as sim/teamup.js BUILDS)
+  lakyus: ['kilineiram'],
+  gagaran: ['fel_iron', 'gaze_bane'],
 };
 // The Treasury of Nazarick, where the guild keeps its YGGDRASIL gear. Once you are its Honoured Servant, every 100
 // favour more earns one of these from the Sorcerer King's hand, in this order (the gifts are invented: in the story
@@ -117,10 +120,10 @@ export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn'
   'takemikazuchi_mk8', 'god_slaying_blade', 'mask_envy',
   // data/canon_items.js
   'mirror_remote_viewing', 'caloric_stone'];
-// For sale behind the brothel in the capital (rpg/travel.js BLACKMARKET), one of each: Blue Rose's gear, and a
-// Theocracy sealing crystal like the one Nigun broke at Carne. Lakyus and Gagaran are not in this game, nor is a
-// fight with Nigun; how the Eight Fingers came by any of it is invented.
-export const BLACKMARKET_CANON = ['kilineiram', 'fel_iron', 'gaze_bane', 'sealing_crystal'];
+// For sale behind the brothel in the capital (rpg/travel.js BLACKMARKET), one only: a Theocracy sealing crystal like
+// the one Nigun broke at Carne. There is no fight with Nigun in this game; how the Eight Fingers came by it is
+// invented. (Blue Rose's gear was sold here too while Lakyus and Gagaran were not in the game; they carry it now.)
+export const BLACKMARKET_CANON = ['sealing_crystal'];
 
 // Shops bring out their better pieces for adventurers of higher rank (guild rank ids, sim/society.js RANKS).
 export const SHOP_RANKS = {

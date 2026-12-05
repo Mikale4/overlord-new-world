@@ -133,7 +133,8 @@ export class Entities {
       const e = this.npc.get(n.id);
       // the people of a foreign city (sim/cityfolk.js) live only on its map, and the borderlands' only on theirs
       const away = (REGIONS[n.place] || n.place === 'estate' ? n.place : null) !== city; // (and your guild's on your land, only there)
-      if (!n.alive || n.away || n.hiddenFromWorld || away) { if (e) this.remove(e); continue; }
+      // (nor someone standing in a scene being played, on the riot's line, or at court: game.js offStage)
+      if (!n.alive || n.away || n.hiddenFromWorld || away || this.g.offStage?.(n.id)) { if (e) this.remove(e); continue; }
       const tg = this.npcTarget(n, hour, day);
       // nobody stays home inside the wall of flame on the night of the demons in the capital (game/riot.js)
       if (!tg || (city === 'capital' && this.g.riot?.keepsOut(tg.x, tg.z))) { if (e) this.remove(e); continue; }
@@ -181,6 +182,7 @@ export class Entities {
     for (const e of this.list) {
       let m = null;
       if (e.kind === 'npc' && S?.npcs[e.npcId]) m = modelForNPC(S.npcs[e.npcId]);
+      else if (e.kind === 'comp' && e.teamUp && S?.npcs[e.compId]) m = modelForNPC(S.npcs[e.compId]);
       else if (e.kind === 'comp' && S?.companions[e.compId]) m = modelForChar(S.companions[e.compId]);
       else if (e.kind === 'monster' && e.mid) m = modelForMonster(e.mid);
       if (!m) continue;
@@ -295,12 +297,27 @@ export class Entities {
   syncCompanions() {
     const S = this.g.S, P = this.g.player.body.pos;
     const along = Object.entries(S.made || {}).filter(([id, m]) => !m.gone && !m.pending && m.withYou !== false && (m.job === 'mount' || m.job === 'familiar') && S.companions[id]).map(([id]) => id);
-    const ids = [...S.party, ...along];
+    // and a team out on a job with you (sim/teamup.js), drawn as themselves
+    const team = S.teamUp ? S.teamUp.ids.filter((id) => S.npcs[id] && S.npcs[id].alive !== false) : [];
+    const ids = [...S.party, ...along, ...team];
     const want = new Set(ids);
     for (const [id, e] of this.comp) if (!want.has(id)) this.remove(e);
     const city = this.g.city?.region || null;
     if (this.g.tomb) { for (const [, e] of this.comp) this.remove(e); return; } // the Tomb brings in only you
     ids.forEach((id, i) => {
+      const n = team.includes(id) ? S.npcs[id] : null;
+      if (n) {
+        let e = this.comp.get(id);
+        const ne = this.npc.get(id); if (ne) this.remove(ne); // not also at home
+        if (!e) {
+          const a = this.g.player.yaw + Math.PI + (i - 1) * 0.6, x = P.x + Math.sin(a) * 2, z = P.z + Math.cos(a) * 2;
+          e = this.makeEnt('comp', modelForNPC(n), x, this.groundY(Math.floor(x), Math.floor(z), P.y) ?? P.y, z, { compId: id, speed: 4.4, talkable: true, name: n.name, slot: i });
+          e.teamUp = true;
+          this.comp.set(id, e);
+        }
+        e.slot = i;
+        return;
+      }
       const c = S.companions[id];
       if (!c) return;
       let e = this.comp.get(id);
@@ -330,7 +347,7 @@ export class Entities {
       e.state = 'idle';
       return;
     }
-    const a = pl.yaw + Math.PI + (e.slot - (this.g.S.party.length - 1) / 2) * 0.7;
+    const a = pl.yaw + Math.PI + (e.slot - (this.comp.size - 1) / 2) * 0.7;
     const tx = P.x + Math.sin(a) * (1.8 + e.slot * 0.3), tz = P.z + Math.cos(a) * (1.8 + e.slot * 0.3);
     const p = e.body.pos;
     const d = Math.hypot(tx - p.x, tz - p.z);

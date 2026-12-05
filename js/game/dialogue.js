@@ -33,6 +33,7 @@ import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
 import * as SM from '../rpg/smithing.js';
 import * as FAM from '../rpg/family.js';
+import * as TU from '../sim/teamup.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -93,7 +94,15 @@ const CANON = {
   nemu: () => '"Big sister says I\'m not supposed to talk to strangers."',
   carne_chief: (g) => g.S.flags['carne.raided'] ? '"We lost so many. Without Lord Ainz Ooal Gown we would all be dead." He looks old and tired.' : '"Welcome to Carne. We don\'t get many travellers."',
   ainz: (g) => g.S.flags['ainz.met'] ? '"We meet again." The mask turns toward you.' : '"A traveller? These are troubled lands to travel." The red lights behind the mask study you.',
-  gazef: (g) => g.S.flags['gazef.friend'] ? '"You rode with my men. I won\'t forget it."' : '"Warrior-Captain Gazef Stronoff, of the Kingdom. Have you seen knights in Imperial armour?"',
+  gazef: (g, n) => n.city === 'capital'
+    ? (g.S.flags['gazef.friend'] ? '"You! You rode with my men at Carne." Gazef grips your forearm, hard. "Welcome to the capital. Mind the nobles; they bite."' : `"${n.mem?.length ? 'You again' : 'A traveller'}." The Warrior-Captain looks you over the way a smith looks over a blade. "Gazef Stronoff. What brings you to the castle bridge?"`)
+    : g.S.flags['gazef.friend'] ? '"You rode with my men. I won\'t forget it."' : '"Warrior-Captain Gazef Stronoff, of the Kingdom. Have you seen knights in Imperial armour?"',
+  climb: () => '"Climb, of Her Highness Princess Renner\'s guard." The young man in white armour bows exactly as deep as he was taught. "Can I help you?"',
+  lakyus: (g) => g.S.teamUp?.team === 'bluerose' ? '"Ready when you are."' : g.S.flags['bluerose.raised'] ? '"Lakyus, of Blue Rose." She looks tired under the courtesy. "Forgive me. It has been a long week."' : '"Lakyus Alvein Dale Aindra, of Blue Rose." A noble\'s smile, a soldier\'s handshake. "What can I do for you?"',
+  gagaran: (g) => g.S.flags['bluerose.raised'] ? '"Died, you know. Jaldabaoth." Gagaran flexes an arm the size of your leg and scowls at it. "Lakyus brought me back. Lost half my edge doing it. I\'ll get it back."' : '"Hah! Look at this one." Gagaran looks you up and down. "Want an arm-wrestle? No? Shame."',
+  tia: () => '"Hm." The ninja looks at you, then past you, then at you again. "Tia. That\'s the other one over there."',
+  tina: () => '"Tina." The ninja does not stop turning a throwing knife over her knuckles. "Not Tia. People get that wrong."',
+  evileye: (g) => g.S.flags['bluerose.raised'] || g.S.arcsDone?.capital_riot != null ? '"Have you seen Momon-sama?" The mask turns sharply toward you. "...No? Then what do you want?"' : 'The small masked figure regards you in silence. "Evileye," she says at last. "Blue Rose\'s caster. If you want Lakyus, she\'s there."',
   momon: () => '"Momon. Can I help you?" The black helm gives away nothing.',
   nabe: () => '"Do not speak to me, lowly mosquito."',
   brita: (g) => g.S.flags['brita.redpotion'] ? '"See this?" She holds up a potion as red as blood. "No alchemist in town has seen anything like it."' : '"What are you staring at? Buy your own drink."',
@@ -143,6 +152,7 @@ function npcRoot(g, n, ent) {
 
 function npcMenu(g, n, ent, calmed) {
   if (n.family) return childMenu(g, n, ent);
+  if (g.S.teamUp?.ids.includes(n.id)) return teamRoadMenu(g, n, ent); // working a job with you (sim/teamup.js)
   const S = g.S;
   const opts = [];
   const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : greeting(g, n), opts };
@@ -748,6 +758,95 @@ function storyOptions(g, n, ent, opts) {
   if (n.id === 'zenberu') zenberuOptions(g, n, ent, opts);
   if (['hekkeran', 'imina', 'roberdyck', 'arche'].includes(n.id)) foresightOptions(g, n, ent, opts);
   if (n.id === 'gondo') gondoOptions(g, n, ent, opts);
+  if (n.city === 'capital' && CAPITAL_TALK[n.id]) capitalOptions(g, n, ent, opts);
+  if (n.team && TU.TEAMUP[n.team]) teamUpOptions(g, n, ent, opts);
+}
+// ------------------------------------------------------------------ the capital's people of the story
+// Gazef Stronoff, Climb and Blue Rose (sim/cityfolk.js addCapitalCanon): what they will talk about, and a practice
+// bout with Gazef or Climb (to the first to yield: nobody is hurt past mending), once a day each. None of them is for
+// hire, and none joins anyone's guild. What they say is this game's, written to what the books have them be.
+const CAPITAL_TALK = {
+  gazef: [
+    ['"What do you make of the court?"', (S) => S.arcsDone?.massacre != null ? null : S.flags['katze.camp'] ? '"His Majesty has called the levies to the Katze Plains. Two hundred thousand farmers with spears." Gazef is quiet a moment. "I will be in front of them. That is what I am for."' : '"Two factions, the King\'s and the nobles\', and the nobles\' half of them in the Eight Fingers\' pocket." He does not lower his voice. "His Majesty is a good man in a bad seat. I serve him. That is all I can do, and I do it."'],
+    ['"About Carne Village..."', (S) => S.flags['gazef.debt'] ? `"I was beaten. Beaten down in the grass, with angels over me, and then that masked caster stepped in front of me as if they were nothing." He shakes his head. "Ainz Ooal Gown. I owe him my life, and my men's. I do not know what he is.${S.flags['gazef.friend'] ? ' I know what you are: you rode out beside us.' : ''}"` : null],
+    ['"You train the princess\'s guard?"', () => '"Climb? When I can." Something like a smile. "No talent at all, that boy. None. And he will not stop. I have known men with all the gifts in the world who were not worth half of him."'],
+  ],
+  climb: [
+    ['"Tell me about the princess."', () => '"Her Highness found me in the gutter when I was a child, and took me in." He says it simply, as a fact about the weather. "Everything I am is hers. If I am not strong enough to protect her, I will become strong enough. That is all."'],
+    ['"Gazef Stronoff trains you?"', () => '"The Warrior-Captain is very kind to me. He did not have to be." Climb flushes. "He says I have no talent. He is right. So I train more."'],
+  ],
+  lakyus: [
+    ['"What is Blue Rose working on?"', (S) => S.arcsDone?.capital_riot != null ? '"Rebuilding, mostly. Burying people." Lakyus\'s hand rests on the black sword\'s hilt without her seeming to notice. "Momon of E-Rantel drove the demon off. We held a street. Remember it that way, if anyone asks you."' : '"The Eight Fingers." She says the name like something she has stepped in. "Their drug comes from fields out in the country. We burn the fields; they plant more. Her Highness and I have a list. It gets shorter, slowly."'],
+    ['"That sword..."', () => '"Kilineiram. One of the four swords of the Black Knight of the Thirteen Heroes." Her smile goes a little fixed. "It is... a perfectly ordinary demon sword. It does not talk to me. Not at all."'],
+  ],
+  gagaran: [
+    ['"How does a team get to adamantite?"', () => '"Hit things. Don\'t die. Let Lakyus do the talking and Evileye do the thinking." Gagaran grins. "And don\'t get eaten by anything you could\'ve run from. That last one\'s harder than it sounds."'],
+  ],
+  tia: [
+    ['"You and your sister were assassins?"', () => '"Ijaniya. We were sent to kill Lakyus." Tia shrugs. "Didn\'t work. She\'s annoying to kill. We stayed."'],
+  ],
+  tina: [
+    ['"Is the Ijaniya still after you?"', () => '"They know where we are." Tina flips the knife, catches it. "They also know who we\'re with. So, no."'],
+  ],
+  evileye: [
+    ['"What are you, under the mask?"', () => '"Old." The mask does not move. "That is all you need to know, and more than most people get."'],
+    ['"Tell me about Momon."', (S) => S.arcsDone?.capital_riot != null ? '"He came up the road through the fire as if it were a summer lane, and he put himself between us and that demon." Her voice goes strange. "I have lived a very long time. I have never seen anyone like him. Never."' : '"The adamantite from E-Rantel? I have heard of him." A sniff. "Everyone is somebody, until they meet something worse."'],
+  ],
+};
+function capitalOptions(g, n, ent, opts) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  for (const [label, say] of CAPITAL_TALK[n.id]) {
+    const text = say(S);
+    if (text) opts.push({ label, fn: () => ({ who: n.name, sub: titleOf(n), text, opts: [back] }) });
+  }
+  const spar = g.sparWith?.(n);
+  if (spar) {
+    const foes = () => [unitFromMonster(n.id, 'enemy', { lvl: n.lvl })], th = g.threat(foes(), [], { solo: true });
+    opts.push({ label: n.id === 'gazef' ? '"Would you cross swords with me? A practice bout."' : '"Would you spar with me?"', threat: spar.ready ? th : null, fn: () => {
+      if (!spar.ready) return { who: n.name, text: spar.why, opts: [back] };
+      const said = n.id === 'gazef' ? '"Gladly." Gazef draws, and a couple of the guardsmen at the bridge drift over to watch. "Until one of us yields. I will not hold back much; neither should you."' : '"Y-yes! Please!" Climb draws, and sets his feet exactly as somebody taught him. "Until one of us yields."';
+      return { who: n.name, text: `${said}\n\nYou alone against ${n.name}, with blunted intent: whoever falls has yielded, and is let up.\n\n${sizeUp(g, foes(), th, 1)}`,
+        opts: [{ label: 'Fight', threat: th, fn: () => { const err = g.startSpar(n); return err ? { who: n.name, text: err, opts: [back] } : null; } }, { label: 'Not now', fn: () => npcMenu(g, n, ent) }] };
+    } });
+  }
+}
+// ------------------------------------------------------------------ working a job with another team (sim/teamup.js)
+// Only when they ask: an ask stands for a few days, and any of them will put it to you. (Their notices on the E-Rantel
+// board are taken at the board.) Nobody can be talked into it the other way round.
+function teamUpOptions(g, n, ent, opts) {
+  const S = g.S, tid = n.team, tm = S.teams[tid], q = TU.askedQuest(S, tid);
+  if (!q || S.teamUp || n.inParty) return;
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const voice = S.npcs[TU.TEAMUP[tid].voice], who = voice && voice.id !== n.id && voice.alive !== false ? `${voice.name.split(' ')[0]} wants it put to you, so: ` : '';
+  opts.unshift({ label: `"I hear ${tm.name} want another blade?"`, fn: () => ({
+    who: n.name, sub: tm.name,
+    text: `"${who}we've taken a job and we'd like one more on it." ${q.desc}\n\n${q.title.replace(/^[^:]+: /, '')} · ${Q.rankName(q.rank)} rank · ${fmtCoins(q.purse)} in all, ${fmtCoins(q.reward.coin)} of it yours · ${q.reward.pts} guild points · until ${fmtDate(q.deadline)}`,
+    opts: [
+      { label: 'Agreed. Let\'s go.', fn: () => {
+        const err = g.takeJointQuest(q);
+        return { who: n.name, text: err || `"Good." ${tm.name} gather their things. They will follow your lead until the job is reported.`, opts: [bye('Go')] };
+      } },
+      { label: 'Not this time.', fn: () => { tm.ask = null; remember(n, dayOf(S.t), 'Turned down a job with us', { aff: -1 }); return { who: n.name, text: '"Fair enough. Another time."', opts: [back] }; } },
+      back,
+    ],
+  }) });
+}
+// Talking to one of them on the road, while they work the job with you
+function teamRoadMenu(g, n, ent) {
+  const S = g.S, tm = S.teams[n.team], q = TU.questOf(S);
+  const lines = {
+    peter: '"Keep your eyes open. Lukrut, that means you."', lukrut: '"Ninya says I talk too much. Ninya\'s wrong."', ninya: '"I am fine. The Talent makes the magic easy; the walking is the hard part."', dyne: '"The forest is quiet. I do not like it quiet."',
+    lakyus: '"Blue Rose fights its own fights; we will not get in your way. But we will not let you fall, either."', gagaran: '"Point me at something big."', tia: '"Quiet out here."', tina: '"I\'ve got your back. Literally."', evileye: '"Hurry up. I want this done before nightfall."',
+  }[n.id] || '"Lead on."';
+  return {
+    who: n.name, sub: `${tm?.name || ''} · working a job with you`,
+    text: `${lines}${q ? `\n\n(${q.title}: ${Q.questProgressText(q, g.questCtx())}.)` : ''}`,
+    opts: [
+      { label: 'Go back to town. I will finish this alone.', fn: () => ({ who: n.name, text: `"If you're sure." ${tm?.name || 'They'} still take their share of the purse when you report it: the job was theirs as much as yours.`,
+        opts: [{ label: 'Yes, go', fn: () => { g.teamUpEnd('sent'); return { who: n.name, text: '"Good luck, then."', opts: [bye('Go')] }; } }, { label: 'No, stay', fn: () => teamRoadMenu(g, n, ent) }] }) },
+      bye('Carry on'),
+    ],
+  };
 }
 // Into your guild from where they live (game.js joinStory): with you now, if the party has room, or to the guild's house
 function joinNow(g, n, said) {
@@ -924,6 +1023,7 @@ function templateFor(n) {
   if (n.id === 'ainz' || n.id === 'momon') return ['ainz', 100];
   if (n.id === 'nabe') return ['shalltear', 63];
   if (n.id === 'gazef') return ['gazef', 32];
+  if (n.id === 'climb') return ['climb', n.lvl || 14];
   if (n.role === 'undead_guard') return ['death_knight', 35];
   if (n.role === 'guard' || n.role === 'captain') return ['guard', n.lvl || 8];
   if (n.role === 'adventurer' || n.role === 'mercenary') return ['mercenary', n.lvl || 5];
@@ -932,8 +1032,9 @@ function templateFor(n) {
   if (n.role === 'mage' || n.role === 'apothecary') return ['cultist', n.lvl || 6];
   return ['bandit', Math.max(1, n.lvl || 1)];
 }
-export function npcEnemy(n, t = 0) {
+export function npcEnemy(n, t = 0, S = null) {
   if (n.build) return rivalUnit(n, t); // someone with a real build fights as a character (rpg/rivals.js)
+  if (TU.BUILDS[n.id]) return TU.unitFor(S || { t, canonGot: {} }, n, 'enemy'); // the teams who work jobs with you (sim/teamup.js)
   const [mid, lvl] = templateFor(n);
   const u = unitFromMonster(mid, 'enemy', { lvl, name: n.name });
   u.npcRec = n; u.npcId = n.id;
@@ -972,9 +1073,9 @@ function attackOpt(g, n, ent) {
 // who had already half-noticed you is alert: an ambush does not catch them off guard.
 export function npcFightEnemies(g, targets) {
   const S = g.S, pos = g.player.body.pos;
-  const enemies = targets.map((n) => npcEnemy(n, S.t));
+  const enemies = targets.map((n) => npcEnemy(n, S.t, S));
   const extra = g.entities.list.filter((e) => e.kind === 'npc' && e.state !== 'sleep' && ['guard', 'captain', 'undead_guard'].includes(S.npcs[e.npcId]?.role) && !targets.some((t) => t.id === e.npcId) && Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z) < 22).slice(0, 3);
-  for (const e of extra) { const u = npcEnemy(S.npcs[e.npcId]); if ((e.notice || 0) >= 0.5) u.alert = true; enemies.push(u); }
+  for (const e of extra) { const u = npcEnemy(S.npcs[e.npcId], S.t, S); if ((e.notice || 0) >= 0.5) u.alert = true; enemies.push(u); }
   return enemies;
 }
 // What you can tell before you start: their levels, who else would join in, and the danger to your side.

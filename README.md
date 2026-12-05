@@ -602,7 +602,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   with leaders, military, economy and stability that drift every few days; relations between them; 11 factions with
   reputation (towns, guild, crown, temple, underworld, lizardmen, Nazarick, the Theocracy…).
 - Town markets with supply and demand: buying out a stock raises prices, events (war, the Sorcerer Kingdom) move them.
-- Five other adventurer teams that go out on jobs and come back — or die where the story kills them.
+- Six other adventurer teams that go out on jobs and come back — or die where the story kills them. Blue Rose work
+  out of the royal capital and take no jobs off E-Rantel's board.
 - **Three rival teams** work the same guild board as you, each with its own temper: the Gravel Jackals (crooked
   copper plates who lean on newcomers), the Crimson Spur (an iron team in a hurry, who take what they want) and
   the Lantern Wardens (a gold team that competes hard and fairly). Their eleven members live in E-Rantel's inns,
@@ -983,8 +984,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - the Chest of the Thirteen: Sfeiz;
     - the black reliquary: Crocdabal and Hyumilis;
     - a Theocracy casket that opens only after you have beaten Shalltear: Downfall of Castle and Country.
-  - **The capital's black market:** Blue Rose's gear (Demon Sword Kilineiram, Fel Iron, Gaze Bane) and a Magic
-    Sealing Crystal, one of each. Break the crystal in battle and a Dominion Authority fights for you for 6 turns.
+  - **Blue Rose, in the capital:** Lakyus carries Demon Sword Kilineiram, Gagaran Fel Iron and Gaze Bane. Pick
+    their pockets, or fight them for it (see *The capital's own*).
+  - **The capital's black market:** a Magic Sealing Crystal, one only. Break it in battle and a Dominion Authority
+    fights for you for 6 turns.
   - **The Treasury of Nazarick:** as its Honoured Servant, every 100 favour more brings one piece from the
     Sorcerer King's hand, in a fixed order:
     - the Ghillie Cloak, the Sure Hit Glasses, the gold and silver acorn necklaces;
@@ -1004,7 +1007,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     armour, 3F, Susanoo, Momon's Relics, CZ's Scarf, the acorn necklaces, the Treasury's cloaks and clothes, and
     Earth Recover. What a wish does here (your whole side healed and cured) is invented too.
   - Invented placements, for pieces whose owners are not in the game or are never fought:
-    - Blue Rose's gear on the black market (Lakyus and Gagaran are not in the game);
     - the Sealing Crystal on the black market (Nigun is never fought);
     - the lizardmen's hoard (the chiefs are in the game now, but they do not carry those treasures or fight you for
       them);
@@ -2074,6 +2076,81 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   [MyAnimeList: Lakyus](https://myanimelist.net/character/133400),
   [Overlord Wiki: Evil Lords](https://overlordmaruyama.fandom.com/wiki/Evil_Lords).
 
+**The capital's own, and working with other teams**
+- **Who lives in Re-Estize now.** Gazef Stronoff, Climb, and all five of Blue Rose (Lakyus, Gagaran, Tia, Tina and
+  Evileye) live in the capital and keep its hours. You can talk to each of them, and each has their own things to say.
+  - **Gazef** goes home to the capital on day 4, after Carne. He lives in a house near the castle bridge; the
+    household already there keeps it for him. By day he stands at the bridge below the palace gate. He leaves again
+    for the muster at the Katze Plains. An old save moves him there when it loads.
+  - **Climb** sleeps in the barracks and stands at the gate by day.
+  - **Blue Rose** stay at the capital's inn. They spend the morning there, the day in the market and the evening at
+    the inn again. Some mornings they go off on a job of their own for two to four days, and then nobody can find
+    them in the city. They never do that in the days of the demons.
+  - On the night of the demons none of them is also at home or at work. They are on the line, or (Gazef) in the
+    palace. Likewise, nobody is drawn twice while they stand in an event or at court.
+  - After the riot, Gagaran and Tia have been raised from the dead and are 5 levels lower, once. They say so.
+- **Sparring with Gazef or Climb.** Ask either of them by day (08:00–18:00) for a practice bout, once a day each,
+  when you are not badly hurt. It is you alone, to the first to yield; nobody dies.
+  - Win, and they remember it (and say so).
+  - A bout teaches 30% of what the same fight would. It counts for no kills, no bounties and no slain count, and
+    Gazef's treasures never drop from one.
+- **Teams ask you; you cannot ask them.** The Swords of Darkness, Kralgra, Rainbow, Heavenly Wolf and Blue Rose may
+  want another blade on a job. There are two ways it happens:
+  - **They ask you.** Some mornings a team that has met you asks you to its face. Your plate must be no more than one
+    rank below theirs. Blue Rose also ask anyone who stood on their line the night of the demons. The journal tells
+    you, and for three days any of them will put the job to you when you talk to them. Turn it down, and they think
+    a little less of you.
+  - **They pin it to the board.** Some mornings a team posts the job on the E-Rantel board for anyone to share. It is
+    marked with the team's name and your half of the purse; press *Join them*. Blue Rose never post there.
+  - Either way it is a real fight from the board's own kinds (a bounty or a place to clear), from the two highest
+    ranks the team takes.
+  - The Swords of Darkness ask nobody until the night at the Bareare shop is behind them. A team that is away, hurt
+    or already out with you asks nobody.
+- **Out on the job together.**
+  - **Who comes:** every member of the team. They follow you as themselves, from city to city, and you can talk to
+    them on the road. One of the things you can say sends them home, and they remember it.
+  - **Fighting:** they stand beside you in every battle, under their own control. Each fights with their own build:
+    Lakyus with Kilineiram, Gagaran with Fel Iron and Gaze Bane, and Evileye as a vampire spellcaster. A story piece
+    that is already yours, they fight without.
+  - **Experience:** they take their part of what a fight teaches.
+  - **Falling:** a member who falls goes home to mend for two days, and the rest go on. If you go down, they carry
+    their hurt home and the job is over.
+  - **Reporting:** they take half the purse, and you keep 60% of the guild points. The team's fame grows, and they
+    remember a job split fairly. A failed job sends them home thinking less of you.
+  - **Racing:** no rival team races you for a job you are on with a team.
+  - **One team at a time.** A joint job taken while you are out with another team is yours alone, with all of its
+    pay.
+- **What is the books' and what is this game's.**
+  - **From the books:**
+    - Blue Rose is the Kingdom's adamantite team, all women, led by Lakyus, who wields Demon Sword Kilineiram.
+    - Evileye is a vampire who was once called "Landfall".
+    - Tia and Tina are twins, once assassins of the Ijaniya.
+    - Gagaran and Tia are killed by Jaldabaoth and raised by Lakyus, and lose strength by it.
+    - Climb is Princess Renner's guard, in the white armour she gave him. He has no talent, and Gazef trains him.
+    - Gazef keeps a house in the capital, where Brain Unglaus stays for a while.
+  - **This game's:**
+    - every level and class build, and every piece of gear the books do not name;
+    - where each of them lives and stands, and their hours;
+    - everything anyone says;
+    - Tia's look and Gagaran's model;
+    - Gazef's going home on day 4;
+    - the 5 levels lost, and Blue Rose's jobs away;
+    - sparring at all, and that it is once a day;
+    - every rule of teams asking and sharing: who asks, how often, the half share, the 60% of points, the fame, two
+      days to mend.
+  - In the books Gazef dies in a duel with the Sorcerer King on the Katze Plains. Here he does too, if he lives that
+    long.
+  - Sources:
+    [Wikipedia: List of Overlord (novel series) characters](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters),
+    [MyAnimeList: Lakyus](https://myanimelist.net/character/133400),
+    [anibase: Lakyus](https://anibase.net/en/character/1qpqw/Lakyus-Alvein-Dale-Aindra),
+    [MyAnimeList: Climb](https://myanimelist.net/character/133398),
+    [anibase: Climb](https://anibase.net/de/character/lNPoR/Climb),
+    [MyAnimeList: Gazef](https://myanimelist.net/character/116317),
+    [anibase: Gazef](https://anibase.net/en/character/ma5Az/Gazef-Stronoff),
+    [MyAnimeList: Brain](https://myanimelist.net/character/118347),
+    [Overlord Wiki: Re-Estize Kingdom](https://overlordmaruyama.fandom.com/wiki/Re-Estize_Kingdom).
+
 **Guild base**
 - Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
   at the base), infirmary, training yard (idle members gain experience), contract office (idle members earn coin and
@@ -2345,6 +2422,7 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
+                         teams that ask you along on a job (teamup.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js), gossip by name (gossip.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
                          the appearance designer's options (looks.js), named gear (gear.js), where gear is found

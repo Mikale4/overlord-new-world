@@ -64,8 +64,8 @@ export function refreshBoard(S, t, rngSeed) {
   S.board = S.board.filter((q) => q.state === 'board' && q.deadline > t + DAY);
   // other teams take quests
   for (const q of [...S.board]) {
-    if (r.chance(0.22)) {
-      const teams = Object.entries(S.teams).filter(([, tm]) => tm.alive && tm.status === 'town' && rankIndex(tm.rank) >= rankIndex(q.rank));
+    if (!q.team && r.chance(0.22)) {
+      const teams = Object.entries(S.teams).filter(([, tm]) => tm.alive && tm.status === 'town' && !tm.region && rankIndex(tm.rank) >= rankIndex(q.rank));
       if (teams.length) {
         const [tid, tm] = r.pick(teams);
         S.board.splice(S.board.indexOf(q), 1);

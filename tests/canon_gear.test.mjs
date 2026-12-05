@@ -93,14 +93,17 @@ test('every piece comes from somewhere, and its holders carry it into battle', a
     assert.ok(new RegExp(`unitFromMonster\\('${m}'|\\['${m}', \\d|return \\['${m}'|R\\('${m}'`).test(code), `${m} is fought somewhere`);
   }
   const roster = readFileSync(new URL('../js/sim/npcs.js', import.meta.url), 'utf8');
+  // (Blue Rose live in the capital's roster, sim/cityfolk.js addCapitalCanon: adventurers, with their shared fields first)
+  const capital = await import('../js/sim/cityfolk.js');
   for (const [id, items] of Object.entries(TRE.CANON_POCKETS)) {
-    const role = new RegExp(`id: '${id}',[^\\n]*?role: '(\\w+)'`).exec(roster)?.[1];
+    const role = new RegExp(`id: '${id}',[^\\n]*?role: '(\\w+)'`).exec(roster)?.[1] || (capital.BLUE_ROSE.includes(id) ? 'adventurer' : undefined);
     assert.ok(role && role !== 'hero', `${id} is someone whose pocket can be picked (role ${role})`);
     for (const item of items) assert.ok(ITEMS[item], item);
   }
   for (const id of TRE.TREASURY_GIFTS) assert.ok(ITEMS[id], id);
   assert.ok(TRE.GAZEF_TREASURES.items.includes('razor_edge') && TRE.GAZEF_TREASURES.items.includes('amulet_immortality'));
-  assert.ok(TR.BLACKMARKET.includes('kilineiram'));
+  // Lakyus's sword and Gagaran's axe and gauntlets are on them in the capital now (Blue Rose), not for sale
+  for (const id of ['kilineiram', 'fel_iron', 'gaze_bane']) { assert.ok(!TR.BLACKMARKET.includes(id), id); assert.ok(Object.values(TRE.CANON_POCKETS).flat().includes(id), id); }
 });
 
 test('Razor Edge cuts through armour, the Amulet of Immortality mends, Houyi\'s Bow ignores protection against shots', () => {

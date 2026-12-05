@@ -24,6 +24,9 @@ import { MIN, fmtClock } from '../sim/time.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v);
 const FIRE_PHASES = ['fire', 'momon', 'duel'];
+// the story's people who are on the line (or, Gazef, in the palace with his king) from the fire until morning: not
+// also at home or at work in the city's streets (game.js offStage)
+const NIGHT_OF = ['lakyus', 'evileye', 'tina', 'tia', 'gagaran', 'climb', 'brain', 'gazef'];
 
 // What the people on the line say if you go up to them: [name, while the fire burns, once Momon is here, after]
 const LINE = {
@@ -49,6 +52,7 @@ export class CapitalRiot {
   get S() { return this.g.S; }
   get M() { return this.g.world.plan.meta.riot; }
   here() { return this.g.city?.region === 'capital' && !!this.g.world?.plan?.meta?.riot && !this.g.court; }
+  hides(id) { const ph = RT.phase(this.S); return ph !== 'before' && ph !== 'done' && NIGHT_OF.includes(id); }
   // during the night, nobody of the city is at home or at work inside the wall (entities.js syncNPCs)
   keepsOut(x, z) {
     if (!this.here() || !FIRE_PHASES.includes(RT.phase(this.S)) || !this.S.riot?.started) return false;

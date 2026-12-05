@@ -195,7 +195,7 @@ export function tunnelFight(lvl) {
   return { members: [['quagoa', L], ['quagoa', L], ['quagoa', L + 1], ['quagoa_lord', L + 3]], bounty: 120 + 20 * L };
 }
 // The royal court, and the Emperor's: audiences in their throne rooms are rpg/court.js and game/court.js.
-export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem', 'kilineiram', 'fel_iron', 'gaze_bane', 'sealing_crystal'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
+export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem', 'sealing_crystal'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
 
 // ---------------------------------------------------------------- Teleportation (5th tier)
 // The spell takes the caster and everyone following them to a place the player has stood in themselves,

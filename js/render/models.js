@@ -982,6 +982,11 @@ export const PRESETS = {
   evileye: { race: 'human', sex: 'f', armor: 'robe', armorCol: 0x8a2a2a, helm: 'hood', faceMask: 'evileye', weapon: 'none', hair: 0xe8d8a0, hairStyle: 0, scale: 0.78 },
   // Tina, one of the twin ninjas: slim, blonde (the books, for her sister); the dark garb is this game's
   tina: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x1c1c26, weapon: 'dagger', metal: 'steel', hair: 0xe8d070, hairStyle: 5, build: 'slim', cape: 0x2a3a6a },
+  // Tia, her twin: the same, told apart here by a red scarf for Tina's blue (this game's)
+  tia: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x1c1c26, weapon: 'dagger', metal: 'steel', hair: 0xe8d070, hairStyle: 5, build: 'slim', cape: 0x7a1e22 },
+  // Gagaran, Blue Rose's warrior: a big, heavily muscled woman with a war pick, Fel Iron, in the armour Gaze Bane (the
+  // books, data/canon_gear.js); a two-handed axe stands in for the pick, and the colours are this game's
+  gagaran: { race: 'human', sex: 'f', armor: 'plate', armorCol: 0x5a5e66, trim: 0x8a6a2a, weapon: 'greataxe', metal: 'dark', hair: 0x8a5a2a, hairStyle: 0, build: 'stocky', scale: 1.12, cape: 0x2a4a9a },
   // the adventurers holding the line beside them: the capital's teams of every rank
   adventurer: { race: 'human', armor: 'chain', weapon: 'sword', metal: 'steel', shield: true },
   // bodies for NPCs the player creates

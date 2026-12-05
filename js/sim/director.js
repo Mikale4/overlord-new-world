@@ -6,6 +6,7 @@ import { PLACES } from '../world/geo.js';
 import { LIVE, TEASE, INVOLVES } from './live_events.js';
 
 const at = (d, h = 0) => d * DAY + h * HOUR;
+export const GAZEF_HOME = at(4, 8); // home in the capital from Carne (gazef_home)
 const P = (id, r) => ({ x: PLACES[id].x, z: PLACES[id].z, r });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
 const withYou = (G, id) => !!G.S.npcs[id]?.inParty;
@@ -80,11 +81,14 @@ export const TIMELINE = [
     G.chronicle('Before he leaves Carne, Ainz Ooal Gown hears from the village chief about the stranger who fought beside the villagers, and leaves a gift for them.', 'carne', { spoiler: true });
     if (G.playerNear(PLACES.carne.x, PLACES.carne.z, 60)) G.ainzReward?.(true);
   } },
+  // Gazef rides home to the royal capital with his men (two days on the road: this game's), and lives there until he
+  // goes to the Katze Plains (sim/cityfolk.js addCapitalCanon: his house, and the castle bridge by day)
   { id: 'gazef_leaves', t: at(2, 8), run(G) {
-    G.npcSet('gazef', { away: true });
+    G.npcSet('gazef', { away: true, place: 'capital' });
     for (let i = 0; i < 4; i++) G.npcSet('gazef_soldier_' + i, { away: true });
     G.npcSet('ainz', { away: true });
   } },
+  { id: 'gazef_home', t: GAZEF_HOME, run(G) { if (alive(G, 'gazef') && !G.flag('katze.camp')) G.npcSet('gazef', { away: false, place: 'capital' }); } },
   { id: 'hill1', t: at(2, 6), run(G) { G.setFlag('nazarick.hill', 0.33); } },
   { id: 'hill2', t: at(4, 6), run(G) { G.setFlag('nazarick.hill', 0.66); } },
   { id: 'hill3', t: at(7, 6), run(G) {
@@ -384,6 +388,12 @@ export const TIMELINE = [
     // in the capital that night you live through it in the streets (game/riot.js); this is for anyone who did not
     if (G.S.abroad?.region === 'capital' && !G.S.riot?.started) G.journal('Fire in the merchant district! Smoke over the rooftops, screaming in the streets, and things with wings in the smoke. By dawn a whole block east of the plaza is burned to the shells.', true);
   } },
+  // Gagaran and Tia of Blue Rose were killed by Jaldabaoth that night and raised by Lakyus, weaker for it (the books;
+  // how much weaker is this game's: game.js settleCanon takes five levels from each, once)
+  { id: 'bluerose_raised', t: at(58, 9), after: ['capital_riot'], run(G) {
+    G.setFlag('bluerose.raised', 1);
+    G.chronicle('Gagaran and Tia of Blue Rose, killed by Jaldabaoth in the night of the demons, are raised from the dead by their leader, Lakyus. They come back weaker than they were.', 'kingdom', { spoiler: true });
+  } },
   { id: 'capital_rebuilt', t: at(110, 0), run(G) {
     G.setFlag('capital.rebuilt', 1);
     G.rumor('capital_rebuilt', 'they\'ve rebuilt the burned streets in the capital, new houses where the demons\' fire went through. The nobles paid for it, and made sure everyone knew.', 'erantel', { offmap: true });
@@ -437,6 +447,7 @@ export const TIMELINE = [
   } },
   { id: 'muster', t: at(150, 8), run(G) {
     G.setFlag('katze.camp', 1);
+    if (alive(G, 'gazef')) G.npcSet('gazef', { away: true }); // to the Katze Plains, at the head of the levies
     if (brainGuild(G) && !withYou(G, 'brain') && alive(G, 'gazef')) { G.npcSet('brain', { away: true }); G.setFlag('brain.away', 'katze'); G.journal?.('Brain Unglaus leaves the guild for the Katze Plains: he means to stand beside Gazef Stronoff. He will be back after the battle, if he lives.', true); }
     G.chronicle('The Kingdom musters some 240,000 conscripts at the Katze Plains.', 'katze');
     G.rumor('muster', 'every village had to send men to the Katze Plains. Two hundred thousand of them, or more.', 'erantel');

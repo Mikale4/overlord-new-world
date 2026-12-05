@@ -23,6 +23,26 @@ import { LROAD, roadV, fromUV } from '../world/longroad.js';
 // guards settle it without you, and how far you may go before they do; how late (game seconds) a meeting can
 // still be met in person (after a rest the wagon is long past the spot)
 const SHOW = 120, WATCH = 90, STAND = 20, LEAVE = 110, LATE = 240, NEAR = 25;
+// Where wagons wait outside a foreign city's gate: on the coach road behind where travellers are set down, across
+// it from where a wagon you rode with stands (game/convoy.js), one behind another.
+function gateRoute(g, region) {
+  const M = g.world.plan.meta[region], A = M.arrival, fx = Math.sin(M.arrivalYaw), fz = Math.cos(M.arrivalYaw);
+  const px = A.x + 0.5 - fx * 7 - fz * 2.5, pz = A.z + 0.5 - fz * 7 + fx * 2.5;
+  return [[px - fx * 40, pz - fz * 40], [px, pz]];
+}
+// A wagon at home (no trip): standing at the end of the road into its town, lined up with the others.
+function homeRoute(at) {
+  const from = at === 'erantel' ? 'carne' : 'erantel', r = CAR.roadRoute(from, at);
+  if (!r || r.length < 2) return null;
+  // the last 40 paces of the way in
+  const out = [r[r.length - 1]];
+  let left = 40;
+  for (let i = r.length - 1; i > 0 && left > 0; i--) {
+    const [ax, az] = r[i], [bx, bz] = r[i - 1], l = Math.hypot(bx - ax, bz - az), f = Math.min(1, left / l);
+    out.unshift([ax + (bx - ax) * f, az + (bz - az) * f]); left -= l;
+  }
+  return out;
+}
 // where escorts walk, in the wagon's frame: behind its guards
 const BEHIND = [[-0.9, -6.2], [0.9, -6.2], [-0.9, -7.8], [0.9, -7.8], [0, -9.2]];
 
@@ -33,6 +53,9 @@ export class LoneWagon extends WagonBody {
   locate() {
     const g = this.g, S = g.S, at = CAR.loneAt(this.T, S.t);
     if (!at) return null;
+    // standing in a land beyond the map: on the coach road outside its gate, when you walk that city
+    const land = CAR.loneInLand(at);
+    if (land) return g.city?.region === land && g.world.plan.meta?.[land]?.arrival ? { at, key: `${at.leg}:land`, route: () => gateRoute(g, land), s: () => this.len } : null;
     if (at.kind === 'map') return g.city || S.abroad || g.tomb ? null : { at, key: `${at.leg}:${at.part}`, route: () => at.route, s: () => at.s };
     if (!g.city?.road || S.road?.region !== at.region || !g.world.gen.C) return null;
     return { at, key: `${at.leg}:${at.part}:road`, route: () => this.roadRoute(at.dir), s: () => at.s * this.len };
@@ -170,4 +193,27 @@ export class LoneWagon extends WagonBody {
     if (g.entities.packs.includes(pk)) g.entities.removePack(pk);
   }
   end() { this.gone(); }
+}
+
+// A wagon of yours with nothing to do, drawn where it waits at home: at the end of the road into its town, with
+// its driver up on the bench and the team in harness, in a line with your other wagons there.
+export class ParkedWagon extends WagonBody {
+  constructor(g, w) { super(g, w); this.s = 0; this.home = null; }
+  pos() { return this.s; }
+  update(dt) {
+    const g = this.g, S = g.S, w = this.w;
+    if (w.trip || !CAR.STOPS[w.at] || g.city || S.abroad || g.tomb) { this.end(); return; }
+    if (this.home !== w.at) { const r = homeRoute(w.at); if (!r) return; this.despawn(); this.setRoute(r); this.home = w.at; }
+    const q0 = this.at(this.len), spot = `${Math.round(q0.x)},${Math.round(q0.z)}`, k = (g.loneSpots[spot] = (g.loneSpots[spot] ?? -1) + 1);
+    this.s = clamp(this.len - 7 * k, 0, this.len);
+    const P = g.player.body.pos, p = this.at(this.s);
+    if (Math.hypot(P.x - p.x, P.z - p.z) > SHOW) { this.end(); return; }
+    if (!g.world.hasChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5)) return;
+    if (!this.spawned()) { this.despawn(); this.spawn(this.s); this.ent.blockGrid = (grid) => this.blockGrid(grid); }
+    this.place(dt, 0);
+    this.pushOut();
+  }
+  allies() { return []; }
+  afterFight() {}
+  end() { if (this.ent) this.despawn(); }
 }

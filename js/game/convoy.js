@@ -87,7 +87,7 @@ export class WagonBody {
     this.ent = E.makeEnt('scene', outer, p.x, y, p.z, { yaw: p.yaw, scenery: true, name: this.w.name, update: () => {} });
     this.inner = inner;
     this.guards = [];
-    for (let i = 0; i < (this.T.guards || 0); i++) this.addGuard(i);
+    for (let i = 0; i < (this.T?.guards || 0); i++) this.addGuard(i);
   }
   addGuard(i) {
     const E = this.g.entities, o = POSTS[i % POSTS.length], q = this.local(o[0], o[1]);

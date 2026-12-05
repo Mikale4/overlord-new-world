@@ -36,7 +36,7 @@ import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
-import { LoneWagon } from './lonewagon.js';
+import { LoneWagon, ParkedWagon } from './lonewagon.js';
 import { TombVisit } from './tomb.js';
 import { CourtAudience } from './court.js';
 import { CapitalRiot } from './riot.js';
@@ -1292,15 +1292,19 @@ export class Game {
   loneUpdate(dt) {
     const S = this.S, V = (this.loneViews ||= new Map()), wagons = CAR.biz(S).wagons;
     this.loneSpots = {}; // where wagons stand waiting this frame (lonewagon.js lines them up)
-    for (const w of wagons) if (w.trip && !w.trip.ride && !V.has(w.id)) V.set(w.id, new LoneWagon(this, w));
+    // on a trip without you: where its timetable puts it; at home with nothing to do: parked at its town's road end
+    for (const w of wagons) {
+      const want = w.trip ? (w.trip.ride ? null : LoneWagon) : ParkedWagon, v = V.get(w.id);
+      if (v && v.constructor !== want) { v.end(); V.delete(w.id); }
+      if (want && !V.has(w.id)) V.set(w.id, new want(this, w));
+    }
     for (const [id, v] of V) {
       if (!wagons.includes(v.w)) { v.halt = null; v.despawn(); V.delete(id); continue; } // another save was loaded
-      if (!v.w.trip || v.w.trip.ride) { v.end(); V.delete(id); continue; }
       v.update(dt);
     }
   }
   // the ones drawn near you, whose robbers you could meet in person (careers.js caravanTick leaves them be)
-  loneLive() { return new Set([...(this.loneViews || new Map())].filter(([, v]) => v.spawned()).map(([id]) => id)); }
+  loneLive() { return new Set([...(this.loneViews || new Map())].filter(([, v]) => v instanceof LoneWagon && v.spawned()).map(([id]) => id)); }
   // in a fight: the guards of the wagon you ride with, and the guards and escorts of any wagon of yours near it
   wagonAllies() { return [...(this.convoy?.guardUnits() || []), ...[...(this.loneViews?.values() || [])].flatMap((v) => v.allies())]; }
   convoyCheck() {

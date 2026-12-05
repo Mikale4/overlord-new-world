@@ -1286,8 +1286,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   It sets out at once at a horse's walking pace (2.4 paces a second at the usual clock), stands at the far town
   until the day its goods are sold, and sets out for home so as to pull in on the day it pays you. Bound for a land
   beyond the map, it rolls to the edge of the borderlands, and the long road there takes the rest of the days,
-  out and back. You see it where the timetable puts it: on the roads of the borderlands, and on the long road
-  when you walk that road yourself. It has its driver and team, the guards you hired walking beside it and the
+  out and back, but for a stay in the land itself: a fifth of that time, up to half a day each side of the day
+  its goods are sold. You see it where the timetable puts it: on the roads of the borderlands, on the long road
+  when you walk that road yourself, and during its stay in a city you can walk, on the coach road outside the gate
+  across from where a wagon you rode with would stand ("standing in Arwintar, selling its goods", then "in
+  Arwintar, ready to set out for home"). A wagon at home with nothing to do stands at the end of the road into its
+  town, driver on the bench, in a line with your other wagons there. It has its driver and team, the guards you hired walking beside it and the
   companions you sent as its escort walking behind. It is marked on the mini-map, waits in a line with your other
   wagons at a town, and the Career screen says where it is now ("on the road to Carne Village, 56% of the way",
   "standing at Carne Village, selling its goods", "on the long road to Arwintar"). Whoever waits for it is rolled
@@ -2111,8 +2115,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Not every road is walked.** The coach still lets the days on the long road pass. A wagon you
-  sent alone is not drawn while it stands in a land beyond the map, nor at home once it is back. When its guards
+- **Not every road is walked.** The coach still lets the days on the long road pass. When a wagon's guards
   stand off against robbers without you, nobody trades blows: they face each other until the dice settle it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
   Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the

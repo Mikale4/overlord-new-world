@@ -587,8 +587,13 @@ export function loneLeg(T, leg) {
   const rest = parts.slice(k0), first = (p, i) => (i === 0 ? Math.min(sA, fullOf(p)) : 0);
   const drive = rest.reduce((a, p, i) => a + (p.kind === 'map' ? (p.len - first(p, i)) / HORSE : 0), 0);
   const roads = rest.reduce((a, p, i) => a + (p.kind === 'road' ? 1 - first(p, i) : 0), 0);
-  const slack = Math.max(0, end - t - drive);
+  let slack = Math.max(0, end - t - drive);
   if (!roads && leg === 'back' && !A) t += slack;
+  // in a land beyond the map it stands a while in the town, selling its goods before the way home (out: the end of
+  // the leg; back: before it sets out), and the long roads have the rest of the time
+  const stay = roads ? landStay(slack) : 0;
+  if (stay && leg === 'out' && parts[parts.length - 1].kind === 'road') slack -= stay;
+  else if (stay && leg === 'back' && parts[0].kind === 'road' && !A) { t += stay; slack -= stay; }
   const out = parts.map((p, i) => {
     if (i < k0) return { ...p, s0: fullOf(p), t0: -Infinity, t1: -Infinity }; // behind it already
     const s0 = first(p, i - k0), dur = p.kind === 'map' ? (p.len - s0) / HORSE : roads ? (slack * (1 - s0)) / roads : 0;
@@ -597,6 +602,14 @@ export function loneLeg(T, leg) {
     return q;
   });
   return { parts: out, start, end };
+}
+// How long a wagon sent alone stands in a land beyond the map on each side of its stay there: a fifth of the time
+// the long roads would have had, up to half a day.
+export const landStay = (slack) => Math.min(DAY / 2, slack * 0.2);
+// Standing in a land beyond the map (at the end of the long road out, or before the long road home)? Its id.
+export function loneInLand(at) {
+  if (!at || at.kind !== 'road' || at.moving || at.halted) return null;
+  return (at.dir === 'out' && at.s >= 1) || (at.dir === 'in' && at.s <= 0) ? at.region : null;
 }
 // Where a wagon sent alone is at a moment: its leg and stretch, how far along it (s, as in loneLeg), and whether
 // it is moving. null when it is home, or riding with you.
@@ -620,6 +633,8 @@ export function loneWhere(T, now) {
   const at = loneAt(T, now);
   if (!at) return '';
   if (at.halted) return 'stopped on the road by robbers';
+  const land = loneInLand(at);
+  if (land) return at.leg === 'out' ? `standing in ${placeName(land)}, selling its goods` : `in ${placeName(land)}, ready to set out for home`;
   if (at.kind === 'road') return `on the long road ${at.dir === 'out' ? 'to' : 'from'} ${placeName(at.region)}, ${Math.round(at.s * 100)}% of the way`;
   const full = at.s >= at.len - 0.5, there = (id) => (isAbroad(id) ? `the edge of the borderlands, where the road to ${placeName(id)} leaves` : placeName(id));
   if (!at.moving) return full ? `standing at ${there(at.to)}${at.leg === 'out' && !isAbroad(at.to) ? ', selling its goods' : ''}` : `standing at ${there(at.from)}${at.leg === 'back' ? ', ready to set out for home' : ''}`;

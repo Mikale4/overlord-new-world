@@ -46,11 +46,21 @@ test('bound beyond the map: to the edge, then the long road takes the days', () 
   assert.deepEqual(parts.map((p) => p.kind), ['map', 'road']);
   const edge = T.depart + parts[0].len / CAR.HORSE;
   assert.equal(CAR.loneAt(T, edge - 10).kind, 'map');
-  let a = CAR.loneAt(T, (edge + T.arrive) / 2);
+  // it stands a while in Arwintar selling its goods, either side of T.arrive; the long road has the rest
+  const stay = CAR.landStay(T.arrive - edge), roadEnd = T.arrive - stay;
+  assert.ok(stay > 3600 && stay <= 43200);
+  let a = CAR.loneAt(T, (edge + roadEnd) / 2);
   assert.equal(a.kind, 'road'); assert.equal(a.dir, 'out'); assert.ok(Math.abs(a.s - 0.5) < 1e-6);
-  assert.match(CAR.loneWhere(T, (edge + T.arrive) / 2), /on the long road to Arwintar, 50%/);
+  assert.match(CAR.loneWhere(T, (edge + roadEnd) / 2), /on the long road to Arwintar, 50%/);
+  a = CAR.loneAt(T, roadEnd + 60);
+  assert.equal(CAR.loneInLand(a), 'arwintar');
+  assert.match(CAR.loneWhere(T, roadEnd + 60), /standing in Arwintar, selling its goods/);
   a = CAR.loneAt(T, T.arrive + 10);
-  assert.equal(a.kind, 'road'); assert.equal(a.dir, 'in'); assert.ok(a.s < 0.01, 'turned for home');
+  assert.equal(a.kind, 'road'); assert.equal(a.dir, 'in'); assert.ok(a.s < 0.01, 'still in the land');
+  assert.equal(CAR.loneInLand(a), 'arwintar');
+  assert.match(CAR.loneWhere(T, T.arrive + 10), /in Arwintar, ready to set out for home/);
+  a = CAR.loneAt(T, T.arrive + 43300);
+  assert.equal(a.kind, 'road'); assert.equal(a.dir, 'in'); assert.ok(a.moving && a.s > 0, 'on the long road home');
   a = CAR.loneAt(T, T.back - 10);
   assert.equal(a.kind, 'map'); assert.ok(a.s > a.len - 2, 'nearly home');
   // a wagon kept abroad comes in along the long road first

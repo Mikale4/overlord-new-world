@@ -442,6 +442,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   little, never past friendly. People who fear or hate you only say what that sounds like, and will not chat.
   Arwintar and the royal capital have their own lines; the borderlands' gossip stays in the borderlands. A
   greeting holds for four hours, so reopening a conversation does not reroll it.
+- **Gossip by name** (`js/sim/gossip.js`). Ordinary people know the people they live with (a husband, a wife, their
+  children, an inn's lodgers, the barracks), their neighbours, their workmates and the town's known faces, and talk
+  about them by name. What they say is true at that moment: who died and how (and when), who fled after a raid and
+  never came back, who went on the road with you, who is courting you, who speaks well or ill of you and the very
+  thing they remember, who has a trouble you could help with (until you take it on), who has money put by, and
+  what each one's days are like, read from that person's own routine. "Any gossip?" gets two people a day, each by
+  the most telling thing about them; "Who are the people round here?" lists the people they know.
+  - **Follow-up questions:** ask where someone would be at this hour (from their routine, with the way there
+    from where you stand) and what they are like.
+  - **Changing minds:** someone who dislikes you over something you did can be asked to clear the air: say sorry
+    (a Persuade chance), pay to make it right (useless where you killed someone of theirs), explain yourself
+    (Intelligence), or frighten them quiet (Intimidate, from your level and Strength over theirs). Each ends
+    differently and is remembered, once every three days. Where your kind is not welcome, you can ask people
+    what they make of you and argue you are people too: someone talked round no longer panics at the sight of you.
 - A temple altar is only as good as who is there. You can pray at it or leave an offering at any hour, but a
   wedding needs a priest of that temple standing near, awake; the altar says who is tending the candles, or that
   nobody is. The cemetery crypt's altar is no temple's: nothing answers a prayer there, unless you are undead.
@@ -1855,10 +1869,10 @@ These are honestly missing or only partial. None of them has a button pretending
   not how they fight. Nothing changes your race or sex after creation.
 - **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
   react to the fight beyond being there. There is no betting on the gauntlet.
-- **Conversations are not branching stories.** Ordinary people have hand-written greetings and small talk that
-  follow the story and you, but you cannot argue, ask follow-up questions or change their minds by talking; the
-  canon characters have one story-aware greeting each, and their own scenes. Ordinary people have no names of
-  their own in what they say about each other (no gossip about a neighbour by name).
+- **Conversations branch only so far.** You can ask after people, clear the air and argue about your kind, but
+  there are no long conversation trees: the canon characters have one story-aware greeting each, and their own
+  scenes. Gossip is about people's lives and how they see you, not about each other's quarrels or love affairs
+  (nobody in town is courting anybody but you).
 - Balance is rough. A level 1 character should not expect to beat the knights raiding the villages.
 
 ## Code layout
@@ -1889,7 +1903,7 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
-                         how fast someone notices you (senses.js), what people say to you (talk.js)
+                         how fast someone notices you (senses.js), what people say to you (talk.js), gossip by name (gossip.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
                          the appearance designer's options (looks.js), named gear (gear.js), where gear is found
                          (treasure.js), personality traits (personality.js), the Tomb's people

@@ -4,7 +4,7 @@ import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
-import { ROLE_INFO, remember, attitude } from '../sim/npcs.js';
+import { ROLE_INFO, remember, attitude, scheduleFor, resolveAnchor } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { unitFromMonster, unitFromChar } from '../rpg/combat.js';
@@ -22,6 +22,7 @@ import { SIXTH_FOLK, whereNow as whereNow6 } from '../data/sixth_folk.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
 import * as TALK from '../sim/talk.js';
+import * as GS from '../sim/gossip.js';
 import * as RV from '../rpg/rivals.js';
 import { hoursAt } from '../ui/minimap.js';
 import * as PER from '../data/personality.js';
@@ -120,13 +121,13 @@ function npcRoot(g, n, ent) {
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
   if (n.family) return childMenu(g, n, ent); // your own children know what you are
   // Heteromorph exposure: ordinary people panic
-  if (g.acceptance() === 'hostile' && g.exposed() > 0.4 && !['guard', 'captain', 'hero', 'undead_guard', 'lizardman', 'goblin_ally'].includes(n.role) && n.aff < 40) {
+  if (g.acceptance() === 'hostile' && g.exposed() > 0.4 && !['guard', 'captain', 'hero', 'undead_guard', 'lizardman', 'goblin_ally'].includes(n.role) && n.aff < 40 && !n.views?.kind) {
     return {
       who: n.name, sub: titleOf(n), text: `${n.name} sees what you are and goes white. "M-monster! Stay back! Someone help!"`,
       opts: [
         { label: `"I mean you no harm." (Persuade ${Math.round(chance(g, 0.15, 'cha', 'persuasion', n) * 100)}%)`, fn: () => {
           CH.raiseSkill(pc(g), 'persuasion', 1);
-          if (roll(chance(g, 0.15, 'cha', 'persuasion', n))) { remember(n, dayOf(S.t), 'Met a monster that spoke kindly', { fear: -10, aff: 5 }); return { who: n.name, text: '"...You talk like a person." They are still shaking, but they do not run.', opts: [{ label: 'Continue', fn: () => npcMenu(g, n, ent, true) }] }; }
+          if (roll(chance(g, 0.15, 'cha', 'persuasion', n))) { remember(n, dayOf(S.t), 'Met a monster that spoke kindly', { fear: -10, aff: 5 }); (n.views ||= {}).kind = true; return { who: n.name, text: '"...You talk like a person." They are still shaking, but they do not run.', opts: [{ label: 'Continue', fn: () => npcMenu(g, n, ent, true) }] }; }
           if (ent) ent.flee = 6; remember(n, dayOf(S.t), 'A monster spoke to me', { fear: 25 }); g.addBounty(n.place, 0, 'Monster sighting'); g.alarm = { place: n.place, t: S.t };
           return null;
         } },
@@ -147,6 +148,15 @@ function npcMenu(g, n, ent, calmed) {
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
   if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
+  // the neighbours, by name (sim/gossip.js), and what to ask after them
+  if (TALK.willChat(n)) {
+    opts.push({ label: 'Any gossip?', fn: () => gossipTalk(g, n, ent) });
+    opts.push({ label: 'Who are the people round here?', fn: () => peopleMenu(g, n, ent) });
+  }
+  // someone who has it in for you: talk it out, pay, or frighten them
+  if (['hostile', 'hateful'].includes(attitude(n)) && n.mem?.length) opts.push({ label: 'Can we clear the air?', fn: () => clearAir(g, n, ent) });
+  // someone who has never met a person like you
+  if (g.acceptance() !== 'accepted' && !n.views?.kind && !['terrified', 'hateful'].includes(attitude(n)) && TALK.willChat(n)) opts.push({ label: 'What do folk here make of people like me?', fn: () => kindTalk(g, n, ent) });
   if (n.rival && S.teams[n.rival]?.alive) opts.push({ label: n.leader ? 'About this rivalry of ours…' : 'About your team', fn: () => rivalTalk(g, n, ent) });
   if (n.city) opts.push({ label: 'Where can I find…?', fn: () => directions(g, n, ent) });
   // Quests: turn-ins first
@@ -342,6 +352,111 @@ function news(g, n, ent) {
   // Teams that took jobs from the board recently (only at E-Rantel)
   if (place === 'erantel' && S.takenLog.length && rng.chance(0.4)) { const tk = S.takenLog[S.takenLog.length - 1]; out.push(`"${tk.team} took the '${tk.title}' job off the board."`); }
   return { who: n.name, text: out.join('\n\n'), opts: [{ label: 'Anything else?', fn: () => news(g, n, ent) }, { label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+}
+
+// ------------------------------------------------------------------ gossip, and asking after people (sim/gossip.js)
+function gossipTalk(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const known = GS.acquaintances(S.npcs, g.world.plan, n);
+  const f = GS.nextGossip(S, g.world.plan, n, dayOf(S.t), known);
+  if (!f) return { who: n.name, text: known.length ? '"That\'s all I know, and more than I should have said. Ask me tomorrow."' : '"I keep to myself. I couldn\'t tell you a thing about anyone."', opts: [back] };
+  const m = S.npcs[f.id];
+  return { who: n.name, text: `"${f.text}"`, opts: [...askAfter(g, n, ent, m, () => gossipTalk(g, n, ent), true), { label: 'Anything else?', fn: () => gossipTalk(g, n, ent) }, back] };
+}
+function peopleMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const known = GS.acquaintances(S.npcs, g.world.plan, n);
+  if (!known.length) return { who: n.name, text: '"I keep to myself."', opts: [back] };
+  const kind = (r) => (r.kind === 'family' ? `my ${r.word}` : r.kind === 'housemate' ? (r.word === 'lodger' ? 'a lodger' : 'lives here') : r.kind === 'workmate' ? 'works with me' : r.kind === 'neighbour' ? 'a neighbour' : 'everyone knows them');
+  return { who: n.name, text: '"Who did you want to know about?"', opts: [
+    ...known.map(({ m, rel }) => ({ label: `${m.name} (${kind(rel)}${m.alive ? '' : ', dead'})`, fn: () => personAbout(g, n, ent, m, rel) })),
+    back,
+  ] };
+}
+function personAbout(g, n, ent, m, rel) {
+  const back = { label: 'Ask about someone else', fn: () => peopleMenu(g, n, ent) };
+  const facts = GS.facts(g.S, g.world.plan, n, [{ m, rel }]).filter((f) => !f.key.endsWith(':habit'));
+  const R = GS.refer(m, rel);
+  const head = !m.alive ? '' : `"${R.charAt(0).toUpperCase() + R.slice(1)}? ${m.sex === 'f' ? 'She' : 'He'} ${GS.habit(m, m.place === 'erantel' || m.city ? 'town' : 'village')}."`;
+  const more = facts.slice(0, 2).map((f) => `"${f.text}"`);
+  return { who: n.name, text: [head, ...more].filter(Boolean).join('\n\n') || `"${m.name}? I don't know much."`, opts: [...askAfter(g, n, ent, m, () => personAbout(g, n, ent, m, rel), false), back, { label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+}
+// The questions you can ask after someone they named: where they are now, and what they are like.
+function askAfter(g, n, ent, m, again, like) {
+  if (!m || !m.alive || m.away || m.id === 'player') return [];
+  const S = g.S, first = m.name.split(' ')[0], out = [];
+  out.push({ label: `Where would I find ${first}?`, fn: () => {
+    if (m.inParty) return { who: n.name, text: `"${first}? With you, last I saw."`, opts: [{ label: 'Back', fn: again }] };
+    const h = hourOf(S.t), day = dayOf(S.t), s = scheduleFor(m, h, day);
+    let way = '';
+    const e = g.entities.npc.get(m.id), at = e ? { x: e.body.pos.x, z: e.body.pos.z } : s.anchor && m.place === n.place && resolveAnchor(g.world.plan, m, s.anchor, day);
+    if (at && (m.city || null) === (g.city?.region || null)) { const P = g.player.body.pos, d = Math.hypot(at.x - P.x, at.z - P.z); way = d < 8 ? ' Right there, look.' : ` ${wayTo(g, at)}`; }
+    return { who: n.name, text: `"${GS.whereabouts(m, h, day, (p) => g.placeLabel(p))}${way}"`, opts: [{ label: 'Back', fn: again }] };
+  } });
+  if (like) out.push({ label: `What's ${first} like?`, fn: () => {
+    const rel = GS.relation(n, m, g.world.plan);
+    return personAbout(g, n, ent, m, rel);
+  } });
+  return out;
+}
+
+// ------------------------------------------------------------------ changing someone's mind
+// Someone who has it in for you, over something you did: say sorry, pay, explain, or frighten them quiet. Each ends
+// differently, and is remembered; once every three days.
+function clearAir(g, n, ent) {
+  const S = g.S, day = dayOf(S.t), back = { label: 'Never mind', fn: () => npcMenu(g, n, ent) }, P = n.sex === 'f' ? 'She' : 'He';
+  if (n.airDay != null && day - n.airDay < 3) return { who: n.name, text: '"We\'ve had this out already. Leave it be a few days."', opts: [back] };
+  const last = n.mem[n.mem.length - 1].text, blood = n.mem.some((x) => /^You killed|murder/i.test(x.text));
+  const pSorry = chance(g, 0.3, 'cha', 'persuasion', n), pExplain = chance(g, 0.22, 'int', 'persuasion', n);
+  const me = pc(g), pThreat = clamp(0.25 + (CH.totalLevel(me) - (n.lvl || 1)) * 0.04 + (CH.effAttrs(me).str - 10) * 0.03, 0.05, 0.9);
+  const fee = Math.max(50, Math.round(-n.aff * 6));
+  const done = (text) => ({ who: n.name, sub: `${titleOf(n)} · ${attitude(n)}`, text, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] });
+  const start = () => { n.airDay = day; CH.raiseSkill(me, 'persuasion', 1); };
+  return { who: n.name, text: `"Clear the air? '${last}.' That's what I remember." ${P} waits.`, opts: [
+    { label: `"I'm sorry. I was wrong." (${Math.round(pSorry * 100)}%)`, fn: () => {
+      start();
+      if (!roll(pSorry)) { remember(n, day, 'Said sorry; I did not believe it', { aff: -3 }); return done(`"Words are cheap." ${P} turns away.`); }
+      remember(n, day, 'Said sorry, and meant it', { aff: blood ? 8 : 20, trust: 6 });
+      return done(blood ? `"It doesn't bring anyone back." A long silence. "But I heard you."` : `"...All right. I heard you. We'll leave it there."`);
+    } },
+    { label: `"Let me make it right." (${fmtCoins(fee)})`, off: S.coin < fee, fn: () => {
+      start();
+      if (blood) { remember(n, day, 'Offered me money for a life', { aff: -8 }); return done('"You think coin pays for that? Get out of my sight."'); }
+      S.coin -= fee; remember(n, day, 'Paid me back for it', { aff: 22, trust: 3 });
+      return done(`${P} weighs the purse, and nods once. "That's fair. More than fair."`);
+    } },
+    { label: `"You've got it wrong. Let me explain." (${Math.round(pExplain * 100)}%)`, fn: () => {
+      start();
+      if (!roll(pExplain)) { remember(n, day, 'Made excuses', { aff: -4, trust: -2 }); return done('"I know what I saw."'); }
+      remember(n, day, 'Explained what really happened', { aff: 12, trust: 10 });
+      return done(`${P} listens, frowning, and then not frowning. "I didn't know that. Maybe I was hasty."`);
+    } },
+    { label: `"Keep out of my way, or else." (Intimidate ${Math.round(pThreat * 100)}%)`, fn: () => {
+      start();
+      if (!roll(pThreat)) { remember(n, day, 'Threatened me; I laughed', { aff: -10 }); return done(`${P} laughs in your face. "Is that meant to scare me?"`); }
+      remember(n, day, 'Threatened me', { aff: -5, fear: 35 });
+      return done(`The colour goes out of ${P === 'She' ? 'her' : 'his'} face. "I... I won't cross you." ${P} won't meet your eyes now.`);
+    } },
+    back,
+  ] };
+}
+// What someone makes of people like you (a demi-human or heteromorph where you are not welcome), and arguing it.
+function kindTalk(g, n, ent) {
+  const S = g.S, day = dayOf(S.t), back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const race = RACES[S.player.race]?.name.toLowerCase() || 'stranger', shown = g.exposed() > 0.4;
+  const hostile = g.acceptance() === 'hostile';
+  const view = hostile ? (shown ? `"Honestly? Monsters. Begging your pardon. You're the first ${race} I've seen that talks."` : `"Monsters, the lot of them. Why? You've not seen one, have you?"`) : `"They're not welcome much. People remember what they did, or what they think they did."`;
+  const p = chance(g, hostile ? 0.18 : 0.3, 'cha', 'persuasion', n);
+  return { who: n.name, text: view, opts: [
+    { label: `"We're people, the same as you." (Persuade ${Math.round(p * 100)}%)`, off: n.argued === day, fn: () => {
+      n.argued = day; CH.raiseSkill(pc(g), 'persuasion', 1.5);
+      if (!roll(p)) { remember(n, day, 'Argued with me about monsters', { aff: -2, ...(shown ? { fear: 4 } : {}) }); return { who: n.name, text: '"Easy for you to say." The argument goes nowhere.', opts: [back] }; }
+      (n.views ||= {}).kind = true;
+      remember(n, day, shown ? 'Showed me a monster can be decent' : 'Talked me round about monsters', { aff: 4, trust: 4 });
+      return { who: n.name, text: shown ? '"...Maybe. You, anyway. I won\'t go screaming at the sight of you, if that\'s what you\'re asking."' : '"Hm. I suppose I\'ve never actually met one. Maybe I\'d keep my head, if I did."', opts: [back] };
+    } },
+    { label: 'Let it go', fn: () => npcMenu(g, n, ent) },
+  ] };
 }
 
 function guildOptions(g, n, ent, opts) {

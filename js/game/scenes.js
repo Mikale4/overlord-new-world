@@ -14,6 +14,8 @@ import * as WAR from '../rpg/war.js';
 import { MONSTERS } from '../data/monsters.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import * as Q from '../sim/quests.js';
+import * as RAID from './raid.js';
+import { fmtCoins } from '../core/math.js';
 
 const BLOOD_FRENZY = {
   at: 0.6, model: 'shalltear_true', label: 'Blood Frenzy', col: 0xd01828, boost: { dmg: 1.35, move: 1, acc: -8, drain: 0.25, cleanse: true },
@@ -449,6 +451,72 @@ export class Scenes {
     this.say('A lane in the Warehouse District',
       `${withBrain ? 'Brain Unglaus stands at your shoulder, his hand on his katana. ' : ''}The old butler has gone into the warehouse alone, as the letter told him to. Out here in the lane, under the one lamp, a girl in a maid's dress comes stumbling toward you crying Climb's name: Tuare, or something wearing her face. Lockmeier, the old thief who came with Climb, has his knives out and is not looking at her face at all.\n\nBehind her a big bare-armed man with beasts inked all over his skin cracks his knuckles and smiles: Zero, the leader of Six Arms.${brainHere ? ' Brain Unglaus steps out to meet him.' : ''}`,
       [goGirl, zeroFoe, goIn]);
+  }
+  // Arwintar, the morning the workers set out (sim/director.js workers_leave): outside the Singing Apple Pavilion,
+  // Foresight among them. Warn them off (a check: what you know of the Tomb helps; a servant of the Tomb who warns
+  // them pays for it in its regard), pay them more than the noble does if you still can, ride out with them, or let
+  // them go. (This game's; the story has them go.)
+  s_workers_leave(ev) {
+    const g = this.g, S = g.S, here = RAID.foresightHere(S), h = g.foresightHire();
+    const done = (title, text) => this.say(title, text, [{ label: 'Continue', fn: () => this.finish(true) }]);
+    if (!here.includes('hekkeran')) return done('Outside the Pavilion', 'The worker teams finish loading their horses, and go.');
+    const N = NZ.naz(S), knows = !!(N.met || N.stance || S.flags['nazarick.seen']);
+    const pc = CH.effAttrs(S.player), hek = S.npcs.hekkeran;
+    const p = Math.max(0.05, Math.min(0.9, 0.12 + (pc.cha - 10) * 0.03 + (S.player.skills?.persuasion || 0) / 200 + (knows ? 0.2 : 0) + (hek?.aff || 0) / 300 + (S.npcs.arche?.met ? 0.05 : 0)));
+    const warned = { label: `Warn them: the tomb is a death trap (${Math.round(p * 100)}%)`, fn: () => {
+      CH.raiseSkill(S.player, 'persuasion', 3);
+      if (Math.random() < p) {
+        g.setFlag('foresight.stopped', S.t);
+        for (const id of RAID.FORESIGHT_IDS) if (S.npcs[id]) remember(S.npcs[id], dayOf(S.t), 'Talked us out of the noble\'s tomb job, the morning we were to ride', { aff: 10, trust: 10 });
+        const tomb = N.stance === 'servant' ? '\n\nSomewhere, you are quite sure, someone heard you say it. (Favour with Nazarick: -10.)' : '';
+        if (N.stance === 'servant') NZ.addFavor(S, -10);
+        return done('Outside the Pavilion', `${knows ? 'You tell them what you know of the white tomb on the grassland: what lives under it, what keeps its door, what happened to the last people who went too near. You do not have to make any of it up.' : 'You tell them it is a trap: a tomb nobody has heard of, a noble paying in advance, more teams than any tomb needs. Somebody wants them to go in, and does not care if they come out.'}\n\nHekkeran listens, and stops grinning. Imina looks at him. Roberdyck looks at the sky. Arche looks at the ground, and her hands are shaking.\n\n"The advance goes back," Hekkeran says at last. "All of it. We'll find another job." He claps you on the shoulder. "If you're wrong, you owe us a drink. A big one."\n\nGringham laughs at them all the way to the gate.${tomb}`);
+      }
+      remember(hek, dayOf(S.t), 'Tried to talk us out of the tomb job', { aff: 2 });
+      this.say('Outside the Pavilion', '"I hear you," Hekkeran says, and you can see that he does. "But the advance is spent, and a worker who breaks a contract with a noble doesn\'t get another one." He glances at Arche. "And some of us need this one more than the rest."\n\nArche does not look up.', [
+        { label: 'Ride out with them', fn: () => ride() },
+        { label: 'Let them go', fn: () => this.finish(true) },
+      ]);
+    } };
+    const ride = () => {
+      g.setFlag('workers.joined', S.t);
+      for (const id of RAID.FORESIGHT_IDS) if (S.npcs[id]) remember(S.npcs[id], dayOf(S.t), 'Rode out with us on the tomb job', { aff: 5, trust: 5 });
+      this.finish(true);
+      g.rideWithWorkers();
+    };
+    const opts = [warned];
+    if (h) opts.push({ label: `Pay them more than the noble does (${fmtCoins(h.price)})`, fn: () => {
+      const err = g.hireForesight();
+      if (err) return this.say('Hekkeran Termite', err, [warned, { label: 'Ride out with them', fn: () => ride() }, { label: 'Let them go', fn: () => this.finish(true) }]);
+      done('Outside the Pavilion', '"Now? Here, in the street?" Hekkeran looks at the purse, and at Gringham, and at Arche, and laughs out loud. "Done. His lordship can have his advance back. There are plenty of teams." He takes the gold. "Whatever this job of yours is, I hope it isn\'t a tomb."');
+    } });
+    opts.push({ label: 'Ride out with them to the tomb', fn: () => ride() }, { label: 'Let them go', fn: () => this.finish(true) });
+    this.say('Outside the Singing Apple Pavilion', `The street outside the Pavilion is full of horses and packs and people who fight for money: the teams the noble hired. Gringham of Heavy Masher, loud and huge in his plate; Erya Uzruth of Tenmu, with his nose in the air; old Parpatra Ogrion of Dragon Hunt, leaning on his spear. And Foresight, checking their straps: Hekkeran, Imina, Roberdyck, and Arche, very quiet.\n\n"Morning!" Hekkeran raises a hand to you. "Come to see us off? We're going to be rich."`, opts);
+  }
+  // The night the workers go into the Tomb (sim/director.js workers_raid), at the mausoleum's doors. Go down with them
+  // (game/raid.js: the Amphitheatre and its master), go down with Lupusregina to watch if you serve the Tomb, or stay
+  // up top with Parpatra's team, who wait for a second way in.
+  s_workers_raid(ev) {
+    const g = this.g, S = g.S, here = RAID.foresightHere(S), servant = NZ.naz(S).stance === 'servant', joined = !!g.flag('workers.joined');
+    const stay = { label: joined ? 'Stay up top with Parpatra\'s team' : 'Keep back, and watch the doors', fn: () => this.say('The doors', 'The torches go down the stair one by one, and the black doors stand open behind them. Parpatra\'s Dragon Hunt spread out across the grass with lanterns, looking for a second way in, and find nothing.\n\nHours go by. Nobody comes back up the stair. Toward dawn, without anyone seeing them move, the doors are shut again.', [{ label: 'Continue', fn: () => this.finish(true) }]) };
+    if (!here.length) return this.say('The doors', 'The workers go down the stair with their torches.', [stay]);
+    const opts = [];
+    if (servant) opts.push({ label: 'Go down with Lupusregina, to watch from the guild\'s box', fn: () => this.intoTomb(ev, 'raidwatch') });
+    opts.push({ label: joined ? 'Go down with Foresight' : 'Follow the workers down the stair', fn: () => this.intoTomb(ev, 'raid') }, stay);
+    const lupus = servant ? '\n\nSomething in the dark by the wall giggles. Lupusregina is sitting on it, swinging her heels. "There you are! The master\'s going to see the brave ones himself, down in the Amphitheatre. Come and watch from the box! Or go down with them, if you want to see it from the sand. Your choice!"' : '';
+    this.say('The doors of the mausoleum', `The black doors of the mausoleum stand open on a broad stair going down into the dark. ${joined ? 'Hekkeran looks back at you from the top step, torch in hand. "Coming? Stay behind Roberdyck. If anything shines, don\'t touch it."' : 'The workers file in two by two with their torches: Heavy Masher, Tenmu, and last of all Foresight, from Arwintar.'} Up on the grass, Parpatra's old team light their lanterns to look for another way in.${lupus}`, opts);
+  }
+  // Into the Tomb, out of the night on the grass: the event is not over (game.js enterTomb keeps it waiting, and
+  // leaveTomb settles it).
+  intoTomb(ev, why) {
+    const g = this.g, S = g.S;
+    g.ui.closeScene();
+    this.clearActors();
+    this.active = null;
+    g.mode = 'explore';
+    if (g.live?.run?.ev.id === ev.id) g.live.stop();
+    delete S.eventJoin?.[ev.id];
+    g.enterTomb(why, '', null, ev);
   }
   s_katze_spectacle() {
     const g = this.g, S = g.S, s = S.service;

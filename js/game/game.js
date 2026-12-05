@@ -22,7 +22,7 @@ import { MONSTERS, rollLoot } from '../data/monsters.js';
 import { buildRoster, remember, scheduleFor, GOODWILL, ROLE_INFO } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
-import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME } from '../sim/director.js';
+import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME, EVENT_BY_ID } from '../sim/director.js';
 import { Live } from './live.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
@@ -106,6 +106,14 @@ export function chestLock(kind, loot, owned, rng) {
   const shut = LOCKED_KINDS.has(kind) ? 0.85 : 0.6;
   if (rng.next() >= shut) return 0;
   return LOCKED_KINDS.has(kind) ? rng.int(1, 3) : rng.int(1, 2);
+}
+// One of Foresight met in Arwintar for the first time after the tomb job (their record made only now): where the story
+// has left them. Lost in the Tomb, dead (but Arche, if you asked its master for her); on the job, or on one of yours,
+// away until they are back (sim/director.js workers_leave, workers_raid, workers_back).
+export function settleForesight(S, id, n) {
+  const F = S.flags;
+  if (F['foresight.lost'] && !(id === 'arche' && F['arche.spared'])) n.alive = false;
+  else if ((F['foresight.gone'] || F['foresight.hired']) && !F['foresight.saved']) n.away = true;
 }
 // Breaking a lock open with main strength instead: no picks needed, but loud.
 export function forceChance(grade, str) { return clamp(0.15 + (str - 10) * 0.04 - (grade - 1) * 0.12, 0.05, 0.9); }
@@ -790,9 +798,10 @@ export class Game {
       if (pid) this.autosave('arrive');
       if (pid) (S.visited ||= {})[pid] ||= S.t; // somewhere you have stood yourself: Teleportation can bring you back
     }
-    // Nazarick's guardians notice intruders
+    // Nazarick's guardians notice intruders (but not the night the Tomb lets the workers in, while you are with them:
+    // sim/live_events.js workers_raid)
     const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
-    if (dn < 48 && !this.scenes.active) this.scenes.nazarickApproach(dn);
+    if (dn < 48 && !this.scenes.active && this.live?.run?.ev.id !== 'workers_raid') this.scenes.nazarickApproach(dn);
     // heteromorph exposure in settlements
     this.exposureCheck();
     this.careersPeriodic();
@@ -1907,6 +1916,22 @@ export class Game {
     this.journal(`You paid Foresight ${fmtCoins(h.price)} to take a job of yours instead of the noble's. They will be out of Arwintar until the other teams are back from the tomb in the Kingdom.`, true);
     return null;
   }
+  // Riding out of Arwintar with the workers (game/scenes.js s_workers_leave): the days on the road with their horses,
+  // into the Kingdom and across the grassland to their camp on the grass south of the Tomb, two hours before they
+  // mean to go in (sim/director.js workers_raid; sim/live_events.js puts their camp there).
+  rideWithWorkers() {
+    const S = this.S, T = PLACES.nazarick, until = EVENT_BY_ID.workers_raid.t - 2 * HOUR;
+    this.ui.close?.(true);
+    S.abroad = null;
+    if (this.city) this.leaveCity();
+    this.mode = 'explore';
+    if (S.t < until) this.advanceTime(until - S.t);
+    this.placePlayer({ x: T.x + 10, z: T.z + 80 }, Math.PI);
+    if (this.camera) this.camera.yaw = 0;
+    this.entities.syncT = 0;
+    this.journal('You rode out of Arwintar with the workers: days on the road into the Kingdom, then across the grassland west of Carne to a camp on the grass south of a white tomb. They mean to go in tonight.', true);
+    this.autosave('workers camp', true);
+  }
   // Foresight back from your job, the tomb job done without them (sim/director.js workers_back): any of the four
   // joins your guild if you ask.
   foresightJoins(id) {
@@ -2015,6 +2040,10 @@ export class Game {
       return;
     }
     if (battle.meta.tomb != null && !battle.meta.lethal) return; // the Tomb's watch took you alive (scenes.js watchTaken); its enemies it kills
+    if (battle.meta.workers) { // the workers' night in the Amphitheatre: beaten, not killed (game/tomb.js raid says what comes of it)
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = Math.max(c.injured || 0, 3); }
+      return;
+    }
     if (battle.meta.war) { // the company carries you off the field: the surgeons' tent, not a grave (warDone moved you)
       if (battle.meta.war === 'escape') return; // the rout at Katze: scenes.js tells what happened to you
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 3); }
@@ -2830,15 +2859,11 @@ export class Game {
     this.intKey = null;
     this.r.clearChunks();
     const roster = buildCityRoster(this.world.plan, region);
-    for (const [id, n] of Object.entries(roster)) if (!S.npcs[id]) S.npcs[id] = n;
+    const fresh = new Set(Object.keys(roster).filter((id) => !S.npcs[id]));
+    for (const id of fresh) S.npcs[id] = roster[id];
     this.settleCanon(roster); // Gazef at home in the capital, Blue Rose in from their jobs
     // Foresight, met for the first time after the tomb job took them or they set out for it (sim/director.js)
-    if (region === 'arwintar') for (const id of FORESIGHT) {
-      const n = S.npcs[id];
-      if (!n || n.guildNPC) continue;
-      if (S.flags['foresight.lost']) n.alive = false;
-      else if (S.flags['foresight.gone'] || (S.flags['foresight.hired'] && !S.flags['foresight.saved'])) n.away = true;
-    }
+    if (region === 'arwintar') for (const id of FORESIGHT) if (fresh.has(id)) settleForesight(S, id, S.npcs[id]);
     TL.applyTailors(S.npcs);
     BB.applyBarbers(S.npcs);
     this.cityShelter();
@@ -3271,7 +3296,9 @@ export class Game {
       { label: 'Not now', fn: done },
     ] });
   }
-  enterTomb(why, first = '', via = null) {
+  // ev: the story's event this visit is part of (the workers' night, game/raid.js): it waits, unresolved, until you
+  // are out again (leaveTomb), and nothing else of the story happens while you are inside.
+  enterTomb(why, first = '', via = null, ev = null) {
     const S = this.S, p = this.player.body.pos;
     this.endCourt();
     if (this.riding) this.dismount(null); // your horse stays where they took you
@@ -3284,10 +3311,10 @@ export class Game {
     this.city = { region: 'nazarick', gen: this.world.gen, tomb: true };
     this.intKey = null;
     this.r.clearChunks();
-    this.scenes.active = { id: 'tomb' };
+    this.scenes.active = { id: 'tomb', ev };
     const v = this.tomb = new TombVisit(this, why);
-    v.firstWords = first; v.via = via;
-    const at = why === 'summons' ? TOMB_SPOTS.summoned : why === 'guest' ? TOMB_SPOTS.ninthIn : TOMB_SPOTS.cell;
+    v.firstWords = first; v.via = via; v.ev = ev;
+    const at = why === 'summons' ? TOMB_SPOTS.summoned : why === 'guest' || why === 'raid' || why === 'raidwatch' ? TOMB_SPOTS.ninthIn : TOMB_SPOTS.cell;
     p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5; this.player.yaw = at.yaw;
     if (this.camera) this.camera.yaw = at.yaw - Math.PI;
     this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
@@ -3311,6 +3338,10 @@ export class Game {
     else if (how === 'surface') { const G = this.world.plan.meta.nazarick?.gate; if (G) this.placePlayer({ x: G.x, y: G.y, z: G.z + 2 }, 0); }
     else if (how === 'push') this.scenes.pushOut();
     this.lastAutosave = 0;
+    // the story's event the visit was part of is settled now, as you left it; carried out to Carne, you wake there
+    // in the morning
+    if (v.ev) resolveEvent(this, v.ev.id, true);
+    if (v.raid && how === 'carne') this.advanceTime(Math.max(HOUR, (Math.ceil((this.S.t - 7 * HOUR) / DAY) * DAY + 7 * HOUR) - this.S.t));
     v.afterword();
   }
   tombPeriodic() {
@@ -3369,17 +3400,21 @@ export class Game {
   // that are not you fight it out on the arena floor in the battle view, every unit played by the same AI as in a
   // fight of yours, while you sit in the crowd. What you see is the bout: o.onDone({ winner: 'a' | 'b', rounds,
   // decision }) settles whatever rides on it. o: { title, nameA, nameB, note, seed, onDone }.
+  // Not only the arenas': o.units { a, b } are the two sides as battle units already (the Tomb's Amphitheatre, the
+  // workers' night: game/tomb.js), fought on the floor round o.mid, watched from o.seat, and with o.bell false to
+  // the end, with no bell and no judges.
   spectateBout(id, A, B, o = {}) {
     const S = this.S, M = this.world.plan.meta.arena;
     this.ui.close?.(true);
     this.endTalk();
     if (this.aboard) this.aboard.alight();
     this.mode = 'explore';
-    const here = M && (M.id || 'arwintar') === id;
-    const mid = here ? M.fight : { x: this.player.body.pos.x, y: this.player.body.pos.y, z: this.player.body.pos.z };
+    const here = !o.mid && M && (M.id || 'arwintar') === id;
+    const mid = o.mid || (here ? M.fight : { x: this.player.body.pos.x, y: this.player.body.pos.y, z: this.player.body.pos.z });
     // a seat on your side of the floor, looking down at it
-    let seat = null;
-    if (here && M.seats?.length) {
+    let seat = o.seat || null;
+    if (seat) this.placePlayer(seat, Math.atan2(mid.x - seat.x, mid.z - seat.z));
+    else if (here && M.seats?.length) {
       const side = M.from || { x: M.fight.x + 6, z: M.fight.z }, far = { x: mid.x + (side.x - mid.x) * 4, z: mid.z + (side.z - mid.z) * 4 };
       seat = M.seats.reduce((best, s) => (Math.hypot(s.x - far.x, s.z - far.z) < Math.hypot(best.x - far.x, best.z - far.z) ? s : best), M.seats[0]);
       this.placePlayer(seat, Math.atan2(mid.x - seat.x, mid.z - seat.z));
@@ -3388,12 +3423,14 @@ export class Game {
     const c = { x: Math.floor(mid.x) - grid.ox, z: Math.floor(mid.z) - grid.oz };
     connectGrid(grid, c.x, c.z);
     // the two sides come out at either end of the floor, as in rpg/arena.js simulate
-    const a = ARN.foeUnits(A, 'ally', { controlled: false }), b = ARN.foeUnits(B, 'enemy');
+    const a = o.units ? o.units.a : ARN.foeUnits(A, 'ally', { controlled: false }), b = o.units ? o.units.b : ARN.foeUnits(B, 'enemy');
+    for (const u of a) { u.side = 'ally'; u.controlled = false; }
+    for (const u of b) u.side = 'enemy';
     a.forEach((u, i) => { u.uid += '_a'; u.hint = { x: c.x - 3, z: c.z - (a.length >> 1) + i }; });
     b.forEach((u, i) => { u.uid += '_b'; u.hint = { x: c.x + 3, z: c.z - (b.length >> 1) + i }; });
     const { sun } = this.battleCtx();
     const battle = new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? ((S.t | 0) ^ 0x5b), inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
-    battle.meta = { arena: id, spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '' } };
+    battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null } };
     battle.onEnd = o.onDone;
     this.battleCut = null;
     this.battle = battle;

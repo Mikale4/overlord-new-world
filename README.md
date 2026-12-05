@@ -147,7 +147,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - you have done what lets you be part of it (you were at Carne when the knights came, for the Sunlight Scripture;
     you know Nfirea, for the herb trip; you heard about the lights in the cemetery; you crossed swords with the
     Death Contract; you went into the brothel with Sebas and Climb, for Six Arms; your guild rank, for Momon at the
-    inn and the battle in the forest; the Green Claw count you a friend).
+    inn and the battle in the forest; the Green Claw count you a friend; you know Hekkeran or Arche of Foresight, or
+    rode out of Arwintar with the workers, or serve the Tomb, for the workers' raid).
 
   When it is not just that you are near, the prompt says why you hear of it. Which reason counts for which event is
   this game's own. The choices are:
@@ -160,8 +161,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Events you can watch this way: the raids on Hollin and Carne, the Sunlight Scripture, Momon at the inn, Momon
     and the Wise King of the Forest, the night at the Bareare shop, the Dance of Death, Shalltear at the Death
     Contract's cave, the god battle in the forest, both lizardmen battles, the Six Arms night in the royal capital
-    and the Katze Plains.
-  - An event in a foreign city (so far only the Six Arms night) is put to you only while you are on that city's
+    and the Katze Plains, and the workers setting out from Arwintar and going into the Tomb.
+  - An event in a foreign city (the Six Arms night, and the workers setting out from Arwintar) is put to you only while you are on that city's
     streets, and one of the borderlands only while you are in the borderlands. An event that comes after another
     is not put to you until that one is over.
   - The staging and every line spoken in them are this game's, written to the story's events; none is quoted.
@@ -216,20 +217,68 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Foresight** (the Singing Apple Pavilion, Arwintar): Hekkeran Termite, Imina, Roberdyck Goltron and Arche Eeb
     Rile Furt. On day 88 a noble of the Empire hires several worker teams for a tomb nobody has explored in the
     Kingdom, and Foresight take the job; on day 95 the teams set out; on the night of day 99 they go into the Great
-    Tomb of Nazarick and none of them come out. **The only way to keep Foresight alive:** between days 88 and 95,
-    while all four are in Arwintar, talk to Hekkeran and pay them more than the noble does (150 gold). They go off on
-    your job and come back on day 101, when the other teams are known to be lost. Then any of the four joins your
-    guild if you lead one and ask; each comes with their own gear (Hekkeran with a blade in each hand).
+    Tomb of Nazarick and none of them come out. Left alone, that is what happens. Every way of changing it is played
+    out in the world, with the teams there as people in the street, at the camp and on the sand:
+    - **Hire them away** (days 88–95, while all four are in Arwintar): talk to Hekkeran and pay them more than the
+      noble does (150 gold). They go off on your job and come back on day 101, when the other teams are known lost.
+    - **The morning they set out** (day 95, 05:30–06:00, outside the Singing Apple Pavilion in Arwintar; put to you
+      if you are near the Pavilion, or anywhere in the city if you know Hekkeran or Arche): Heavy Masher, Tenmu, Dragon Hunt and Foresight gather in
+      the street with their horses. When they are about to leave you can *warn them off* (a chance from your Charisma,
+      Persuasion, whether you have seen the Tomb yourself and how much Hekkeran likes you; a servant of the Tomb who
+      talks them out of it loses 10 of its favour); *pay them* there and then; *ride out with them* (four days on the road to their
+      camp on the grass south of the Tomb, where you arrive on the evening of the raid); or let them go.
+    - **The night they go in** (day 99, 21:00–22:00, at the Tomb's doors; put to you if you rode with them, if you
+      serve the Tomb, or if you know Foresight and are near). At the camp Dragon Hunt stay up top to look for another
+      way in; the rest walk up to the mausoleum, three skeletons come out at them and Gringham breaks the first with
+      one blow; then the doors. At the doors you can **follow them down** (with them if you rode out with them), or
+      **keep back**. Down the stair, on the First Floor, the teams split up and Imina finds a bare room; step in after
+      Hekkeran (or call him out, and the floor takes you all anyway) and the trap drops you all on the sand of the
+      Sixth Floor's Amphitheatre in front of the master of the Tomb, with Aura and Mare. He asks who sent you.
+      - *Let Hekkeran answer:* he lies that the master's old friends sent them, the master flies into a rage, and you
+        either **stand with Foresight** (a real fight: you and the four against the level-100 master) or **step away**
+        and watch them fight him.
+      - *Tell him the truth first* (a noble of the Empire paid for it): you may ask him to let all of you go, or just
+        the girl (chances from your Charisma and Persuasion, and from how the Tomb sees you: a servant, a trader, its
+        enemy, or one who wears the guild's ring), or ask for nothing and stand aside.
+      - *Draw steel beside them* at once.
+      - However it goes, you wake the next morning on the grass outside Carne Village with the night gone from your
+        head. If he let them go, all four wake there too and are home in Arwintar on day 101; if he let only Arche go,
+        she comes home alone; if they fought him and lost, or he refused you, they are dead. Beat him in the fight and
+        he lets all of you go, but the Tomb remembers you (its heat on you rises).
+    - **Serving the Tomb**, Lupusregina finds you at the doors and takes you down by Gate to the guild's box over the
+      Amphitheatre's north stands. You can *watch from the box* (+5 favour), *ask to go down and face them yourself*
+      (a fight against the four of them; win it for +15 favour), or *ask the master to spare the girl* (an Agent or
+      higher may simply ask; below that it is a chance from your favour; granted, it costs 20 favour, refused, 5).
+    - Every fight you watch here is fought out on the battle screen, seen from where you stand (the wall of the sand
+      or the box), not decided off-screen. The master of the Tomb stands still for his first two turns and lets them
+      come at him, then for four turns takes them one at a time, with nothing that strikes many at once and no magic
+      past the third tier, unless they hurt him; nothing of theirs gets through his immunities.
+    Once they are back, any of the four who lived joins your guild if you lead one and ask; each comes with their own
+    gear (Hekkeran with a blade in each hand).
     - **Canon** (the novels' volume 7): Foresight is a worker team of the Empire, leader Hekkeran (who fights with
       two blades), Imina (his partner), the cleric Roberdyck and the magic caster Arche; they die in the Tomb with
       the other workers; Arche's family owes 300 gold coins and she meant to quit after that job and take her little
       sisters away ([anibase: Hekkeran](https://anibase.net/en/character/mOp5R/Hekkeran-Termite),
       [Overlord Wiki: Furt Family](https://overlordmaruyama.fandom.com/wiki/Furt_Family),
       [Overlord Wiki: Workers Invasion](https://overlordmaruyama.fandom.com/wiki/Workers_Invasion)).
-    - **This game's:** the days, the price, hiring them away, their joining you and what they say, their classes,
-      levels and looks (Imina drawn as a half-elf archer, which the sources found did not confirm), Arche knowing
-      Fly, and the noble left unnamed. What happened to each of them inside the Tomb is not told here; the game
-      only says that none came out.
+    - **Canon, the raid:** the other teams are Heavy Masher, led by Gringham, who broke an undead with a single blow
+      at the Tomb ([anibase: Gringham](https://anibase.net/de/character/mQdAe/Gringham)); Tenmu, led by Erya Uzruth;
+      and Dragon Hunt, led by Parpatra Ogrion ("Green Leaf"), who stayed on the surface to look for a second way in
+      ([Overlord Wiki: Dragon Hunt databook](https://overlordmaruyama.fandom.com/wiki/File:Dragon_Hunt_Databook.png),
+      [Wikipedia: characters](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters)); inside, the
+      teams split up, the Tomb's teleport traps carry them off, and Foresight end up in the Sixth Floor's arena in
+      front of Ainz, where Hekkeran lies that Ainz's friends sent them and Ainz flies into a rage
+      ([Overlord Wiki: Workers Invasion](https://overlordmaruyama.fandom.com/wiki/Workers_Invasion)). The noble's
+      name is given differently by different sources, so the game leaves him unnamed.
+    - **This game's:** the days and hours, the price, hiring them away, the morning in the street and everything
+      said there, warning them off and its chances, riding out with them, the camp and where it is, the three
+      skeletons and every line at the doors, the bare room on the First Floor, the guild's box and Lupusregina in
+      it, telling the truth and asking for their lives (and its chances), standing with them or aside, the fight and
+      how the master fights it, his letting anyone go and taking the night from them, waking outside Carne, a
+      servant watching, fighting them or asking for the girl, and every favour and heat number. What happened to
+      Arche in the story after the arena is not shown: the sources found did not settle it. Also this game's: their
+      joining you and what they say, their classes, levels and looks (Imina drawn as a half-elf archer, which the
+      sources found did not confirm), and Arche knowing Fly.
   - **Gondo Firebeard** (Feo Jera; he lodges at the Hammer and Keg and works a corner of the third forge on the
     smiths' row). Talk to him about runes; if you lead a guild, offer to back him and he joins it. At the guild,
     pay for his research (50 gold), and fourteen days later he can **cut a rune** into any weapon or armour you or
@@ -2501,10 +2550,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **The workers' raid on the Tomb is not something you can be at.** It happens, and you hear of it; you cannot take
-  part in it or watch it as you can the events in *Seeing the story's events as they happen*, and the inside of the
-  Tomb that night is not staged. Zaryusu's own single combat with Zenberu, and the Sorcerer King's visit to Feo Jera
-  that takes Gondo away in the story, are not in the game either.
+- **The workers' raid, inside the Tomb, follows Foresight only.** You can be there from the morning in Arwintar to
+  the Amphitheatre (see Foresight, above), but what happens to Heavy Masher and Tenmu once the teams split up on
+  the First Floor is not staged: they are simply never seen again. You go down only on the night itself, and only
+  by the doors. Zaryusu's own single combat with Zenberu, and the Sorcerer King's visit to Feo Jera that takes
+  Gondo away in the story, are not in the game either.
 - **Guards out of sight.** A wagon's or the coach's guards fight robbers blow by blow only while you are near
   enough to see; with nobody near, the dice still settle it. On foot you can still let the days on the long road
   pass instead of walking it.

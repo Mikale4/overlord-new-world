@@ -481,6 +481,15 @@ export const BattleAI = {
     return C;
   },
   runAI(u) {
+    // waiting (u.waits: his own turns of it): he stands and lets them come at him (game/raid.js); then he toys with
+    // them for u.toying more turns (bestPlan)
+    if (u.waits > 0 && u.hp > u.maxHp * 0.75) {
+      u.waits--;
+      this.emit({ type: 'text', uid: u.uid, text: u.waitLine || `${u.name} does nothing. He lets them come.` });
+      return this.endTurn(u);
+    }
+    u.toyTurn = u.toying > 0; // this turn is one of them
+    if (u.toying > 0) u.toying--;
     if (u.ai === 'civilian') return this.aiCivilian(u);
     if (this.war && this.has(u, 'rout')) return this.aiRout(u);
     if (this.war?.escape && u.side === 'ally' && u.controlled) return this.aiLeadOut(u);
@@ -544,7 +553,11 @@ export const BattleAI = {
     let best = null, bs = -Infinity;
     // a monster keeps its super-tier magic back until it is hurt or faces an army, the way the story's mightiest do
     const holdBack = u.kind === 'monster' && u.hp > u.maxHp * 0.6 && this.units.filter((v) => v.alive && this.hostile(u, v)).length < 6;
-    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier));
+    // one who toys with his foes (u.toying: his own turns of it left; game/raid.js) lets them come at him: nothing that
+    // strikes many at once, nothing past the third tier, until the turns run out or he is hurt
+    const toy = u.toyTurn && u.hp > u.maxHp * 0.75;
+    const toyed = (ab) => toy && ab && (ab.aoe || ab.line || ab.superTier || (ab.kind === 'spell' ? (ab.tier ?? 99) > 3 : (ab.power || 0) > 1.5)); // a spell of no stated tier counts as past it
+    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]));
     for (const id of ids) {
       const ab = ABILITIES[id];
       if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind)) continue;

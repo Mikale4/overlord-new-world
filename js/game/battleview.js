@@ -129,7 +129,7 @@ export class BattleView {
     this.syncGround();
     this.renderUI();
     this.log(`<b>${esc(battle.title)}</b>`);
-    if (this.watch) this.banner(battle.title, 'From the stands', 'title');
+    if (this.watch) this.banner(battle.title, this.watch.from || 'From the stands', 'title');
     else this.banner(battle.title, battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle', 'title');
     this.sfx('start');
     this.busy = true;
@@ -181,7 +181,7 @@ export class BattleView {
   async advance() {
     const b = this.b;
     while (b && b.state === 'active' && this.b === b) {
-      if (this.watch && b.turn >= BELL * this.watchN) break; // the bell: the judges decide (rpg/arena.js simulate)
+      if (this.watch && this.watch.bell !== false && b.turn >= BELL * this.watchN) break; // the bell: the judges decide (rpg/arena.js simulate)
       const u = b.next();
       if (b.events.length) await this.play(b.events.splice(0));
       if (!u || this.b !== b) break;
@@ -1258,7 +1258,7 @@ export class BattleView {
       }
     }
     const W = this.watch;
-    const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${esc(u.name)} is acting…${W ? ` <small>Round ${Math.min(BELL, boutRounds(b.turn, this.watchN))} of ${BELL}${W.note ? ` · ${esc(W.note)}` : ''}</small>` : ''}</div>` : '';
+    const acting = !actions && !this.over && b.state === 'active' && u ? `<div class="bt-acting">${esc(u.name)} is acting…${W ? ` <small>${W.bell === false ? `Round ${boutRounds(b.turn, this.watchN)}` : `Round ${Math.min(BELL, boutRounds(b.turn, this.watchN))} of ${BELL}`}${W.note ? ` · ${esc(W.note)}` : ''}</small>` : ''}</div>` : '';
     this.main.classList.toggle('war', !!b.war);
     this.main.innerHTML = `${b.war ? this.warStrip(b) : ''}<div class="bt-order">${order}</div>${card}${actions ? `<div class="bt-bar">${actions}</div>` : acting}
       <div class="bt-side"><button class="cmd small" data-cmd="speed" title="Battle speed">${icon('fast')}<span>×${this.speed}</span></button>${W ? (this.over ? '' : `<button class="cmd small" data-cmd="skip" title="Skip to the end of the bout">${icon('next')}<span>Skip</span></button>`) : `<button class="cmd small ${this.auto ? 'on' : ''}" data-cmd="autoall" title="Let the party fight on its own">${icon('auto')}<span>Auto ${this.auto ? 'on' : 'off'}</span></button>`}<button class="cmd small ${this.showLog ? 'on' : ''}" data-cmd="log" title="Battle log">${icon('book')}</button></div>`;

@@ -11,6 +11,8 @@
 //    to the Throne Room, and walk the carpet to the throne yourself.
 //  - 'summons': sent for (NZ.summonsDue). Lupusregina opens a Gate where you stand, and it brings you out in the Hall
 //    of Statues near the Throne Room's doors.
+//  - 'raid' and 'raidwatch': the night the workers go in (sim/director.js workers_raid): down the stair with them, or
+//    into the guild's box over the Amphitheatre to watch, as the Tomb's servant (game/raid.js).
 //  - 'guest': let in by day as the Tomb's guest (asked of Lupusregina by an Agent or higher, or by one who wears the
 //    Ring of Ainz Ooal Gown: rpg/nazarick.js guestWhy). A Gate brings you out on the Ninth Floor, where the household
 //    keeps its day around you (game/ninth.js), and the Gate over the gold ring takes you back. A guest the Tomb trusts
@@ -40,6 +42,7 @@ import { moveBody } from './physics.js';
 import { NinthFloor } from './ninth.js';
 import { SixthFloor } from './sixth.js';
 import { TombFloor, FLOOR_DEFS, FLOOR_ORDER, TRAP_FLOORS, mayVisit, needs, mayEnterThrone, THRONE_RANK } from './floor.js';
+import { WorkersRaid } from './raid.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const BASE = TOMB.base;
@@ -148,6 +151,7 @@ export class TombVisit {
   start() {
     const g = this.g, S = this.S, first = this.why === 'summons' ? null : (this.firstWords || '');
     if (this.why === 'guest') return this.guest();
+    if (this.why === 'raid' || this.why === 'raidwatch') { this.raid = new WorkersRaid(this); return this.raid.start(); }
     if (this.why === 'summons') {
       this.tenthFloor();
       this.put('lupusregina', { x: SPOTS.summoned.x - 1.6, y: BASE + 1, z: SPOTS.summoned.z - 1.2, yaw: Math.PI }, { talk: 'Speak to Lupusregina Beta', id: 'lupus', name: 'Lupusregina Beta' });
@@ -310,7 +314,7 @@ export class TombVisit {
   // Each half second or so (Game.tombPeriodic): what you have walked into.
   check() {
     const g = this.g, P = g.player.body.pos;
-    if (g.mode !== 'explore') return;
+    if (g.mode !== 'explore' || this.raid) return;
     if (this.stage === 'ninth') return this.ninth.check();
     if (this.stage === 'sixth') return this.sixth.check();
     if (this.floor && this.stage === this.floor.D.id) return this.floorCheck(P);
@@ -331,6 +335,7 @@ export class TombVisit {
   // ------------------------------------------------------------------ talking to someone
   use(e) {
     const id = e.tid, S = this.S;
+    if (this.raid) return this.raid.use(e);
     if (this.ninth && (e.ninth || e.door9 || e.bench9 || e.wing9 || e.bed9)) return this.ninth.use(e);
     if (this.sixth && (e.sixth || e.bench6)) return this.sixth.use(e);
     if (this.floor && (e.floorFolk || e.floorBench || e.floorThing)) return this.floor.use(e);
@@ -519,6 +524,7 @@ export class TombVisit {
   // after the Tomb has let you go: where you wake, what you remember
   afterword() {
     const g = this.g, o = this.out;
+    if (this.raid) return this.raid.afterword();
     if (this.why === 'guest' && this.outBy === 'surface') return this.say('Out', 'You come up out of the dark into the mausoleum, and out through its doors onto the steps. The doors of black stone shut behind you without a sound, and are only a wall again.');
     if (this.why === 'guest') return (this.floor && this.stage === this.floor.D.id ? this.floor : this.stage === 'sixth' ? this.sixth : this.ninth).afterword();
     if (this.why === 'prison' && o) {

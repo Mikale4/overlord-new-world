@@ -50,7 +50,30 @@ export const INVOLVES = {
   lizard_second: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   six_arms: (G) => or(yours(G, ['brain']), G.flag('raid.joined') && 'you went into the Eight Fingers\' brothel with Sebas and Climb'),
   massacre: (G) => or(G.S.service?.army && `you serve in the ${G.S.service.army === 'empire' ? 'Empire\'s' : 'Kingdom\'s'} army`, yours(G, ['brain'])),
+  workers_leave: (G) => or(met(G, 'hekkeran') && 'you know Hekkeran of Foresight, who took the job', met(G, 'arche') && 'you know Arche of Foresight, who said this job would be her last'),
+  workers_raid: (G) => or(G.flag('workers.joined') && 'you rode out of Arwintar with the workers', servant(G) && 'the Tomb you serve is expecting guests tonight',
+    met(G, 'hekkeran') && 'you know Foresight, who took the job'),
 };
+const servant = (G) => G.S.naz?.stance === 'servant';
+const FORESIGHT = ['hekkeran', 'imina', 'roberdyck', 'arche'];
+// Foresight as the actors of an event: as the people of Arwintar they are (and kept off the city's streets while
+// they stand here: game.js offStage), or as themselves if you never met them there
+const FNAME = { hekkeran: 'Hekkeran Termite', imina: 'Imina', roberdyck: 'Roberdyck Goltron', arche: 'Arche Eeb Rile Furt' };
+const foresight = (G) => FORESIGHT.filter((id) => !G.S.npcs[id] || (G.S.npcs[id].alive && !G.S.npcs[id].inParty && !G.S.npcs[id].guildNPC)).map((id) => [id, G.S.npcs[id] ? '@' + id : id, FNAME[id]]);
+// The other teams (the story's: Gringham's Heavy Masher, Erya Uzruth's Tenmu and Parpatra Ogrion's Dragon Hunt, the
+// "Green Leaf"); who of each stands here, and every line, are this game's.
+const TEAMS = [['gringham', 'merc_captain', 'Gringham of Heavy Masher'], ['hm2', 'mercenary', 'A worker of Heavy Masher'], ['erya', 'adventurer', 'Erya Uzruth of Tenmu'], ['tenmu2', 'bandit', 'A worker of Tenmu'],
+  ['parpatra', 'adventurer', 'Parpatra Ogrion of Dragon Hunt'], ['dh2', 'mercenary', 'A worker of Dragon Hunt']];
+// everyone of the expedition, in a crowd round a point: Foresight first, then the other teams
+const crowd = (G, x, z, face) => [...foresight(G), ...TEAMS].map(([k, p, name], i) => [k, p, { x: x + (i % 5) * 1.6 - 3, z: z + Math.floor(i / 5) * 1.5 }, { name, seed: 'workers', face }]);
+// a walking column two abreast behind its head at (x, z), going the way (dx, dz) points
+const column = (keys, x, z, dx, dz) => keys.map((k, i) => [k, { x: Math.round(x - dx * Math.floor(i / 2) * 1.6 + (i % 2) * 1.4 * dz), z: Math.round(z - dz * Math.floor(i / 2) * 1.6 + (i % 2) * 1.4 * dx) }]);
+const fkeys = (G) => foresight(G).map(([k]) => k);
+const HM = ['gringham', 'hm2'], TENMU = ['erya', 'tenmu2'], DH = ['parpatra', 'dh2'];
+const said = (G, id, line) => (fkeys(G).includes(id) ? [FNAME[id], line] : null);
+const lines = (...l) => l.filter(Boolean);
+// the Tomb's mausoleum (world/structures.js meta.nazarick): its doors face south, onto the grass
+const TOMB = () => ({ x: PLACES.nazarick.x, z: PLACES.nazarick.z });
 
 export const TEASE = {
   hollin_raid: () => 'Riders in Imperial armour were seen on the east road this morning, heading for the villages along the forest.',
@@ -70,6 +93,10 @@ export const TEASE = {
     : 'Word in the street: the Eight Fingers took a girl from a house in the capital to get at the old man who keeps it, and told him to come to a warehouse in the south, alone, tonight. He is going. He is not going alone.',
   massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus means to stand beside Gazef Stronoff on the Katze Plains. He asks you to come with him.'
     : 'The Kingdom\'s army and the Empire\'s are drawn up on the Katze Plains. The battle is expected at noon.',
+  workers_leave: () => 'The worker teams the noble hired are gathering outside the Singing Apple Pavilion this morning with their packs and their horses, to ride for the tomb in the Kingdom. Foresight are among them.',
+  workers_raid: (G) => G.flag('workers.joined') ? 'The workers\' camp south of the white tomb is stirring: the teams mean to go in tonight, as soon as it is dark. Hekkeran says Foresight will wait for you.'
+    : G.S.naz?.stance === 'servant' ? 'Lupusregina\'s voice, in your ear and delighted: "Guests tonight! A whole crowd of workers is about to knock on the front door. The master is going to see some of them himself. Want to come and watch?"'
+      : 'Torches on the grassland west of Carne after dark: armed men camped south of the white tomb, packing up to go in.',
 };
 
 export const LIVE = {
@@ -245,6 +272,53 @@ export const LIVE = {
       { m: 14, go: [['sebas', { x: 141, z: 206 }], ['tuare', { x: 142, z: 207 }]], say: ['Sebas Tian', 'Thank you, all of you. Now I must take her somewhere safe.'] },
       { m: 18, drop: ['sebas', 'tuare'] },
       { m: 22, drop: ['peshurian', 'malmvist', 'edstrom', 'davernoch', 'g1', 'g2', 'zero', 'succulent', 'climb', 'lockmeier', 'brain'] },
+    ] };
+  },
+  // The morning the workers set out (sim/director.js workers_leave): the teams gather in the street outside the
+  // Singing Apple Pavilion in Arwintar and walk to the West Gate. Talk Foresight out of it (game/scenes.js
+  // s_workers_leave) and the four go back inside instead.
+  workers_leave: (G) => {
+    const at = { x: 152, z: 128 }, inn = { x: 152, z: 121 };
+    const others = [...HM, ...TENMU, ...DH];
+    return { at, r: 40, view: 9, where: 'outside the Singing Apple Pavilion in Arwintar', beats: [
+      { m: -30, put: crowd(G, at.x, at.z + 2, inn), say: ['Gringham', 'Is this everyone? His lordship paid for an early start, and I mean to give him one.'] },
+      { m: -20, say: lines(said(G, 'hekkeran', 'Last check. Imina, rope and spikes. Roberdyck, the potions.'), said(G, 'roberdyck', 'Counted twice. May the gods count them a third time.')) },
+      { m: -12, say: ['Parpatra Ogrion', 'A tomb nobody has heard of, in the Kingdom, and a noble paying in advance. I have done this fifty years, children. Keep your eyes open.'] },
+      { m: -6, say: lines(said(G, 'arche', '...This is the last one.'), said(G, 'imina', 'You keep saying that. Good. Mean it.')) },
+      { m: 0, scene: true },
+      // to the West Gate, without Foresight if they listened to you (and back inside, the four of them)
+      { m: 2, do: (g, L, quick) => {
+        const stay = !!g.flag('foresight.stopped') || !!g.flag('foresight.hired'), keys = stay ? others : [...fkeys(G), ...others];
+        L.beat({ go: column(keys, 66, 128, -1, 0), say: stay ? ['Gringham', 'Suit yourselves. More for us.'] : ['Gringham', 'Move out!'] }, quick);
+        if (stay) L.beat({ go: fkeys(G).map((k, i) => [k, { x: inn.x - 1 + i, z: inn.z + 1 }]) }, quick);
+      } },
+      { m: 8, do: (g, L, quick) => { if (g.flag('foresight.stopped') || g.flag('foresight.hired')) L.beat({ drop: fkeys(G) }, quick); } },
+      { m: 22, drop: [...fkeys(G), ...others] },
+    ] };
+  },
+  // The night they go in (sim/director.js workers_raid). Their camp is on the grass south of the Tomb's walls;
+  // Parpatra's Dragon Hunt stay up top to look for a second way in (the story's), the rest walk up to the
+  // mausoleum's doors. Low undead come out at them and Gringham breaks the first with one blow (the story's); the
+  // doors stand open, and they go down. (The camp, the times and every line are this game's.)
+  workers_raid: (G) => {
+    const T = TOMB(), door = { x: T.x, z: T.z + 14 }, camp = { x: T.x + 4, z: T.z + 76 };
+    const goers = [...HM, ...TENMU, ...fkeys(G)];
+    return { at: { x: T.x, z: T.z + 40 }, r: 60, view: 24, stand: { x: camp.x + 6, z: camp.z + 4 }, where: 'at the white tomb on the grassland', beats: [
+      { m: -60, put: crowd(G, camp.x, camp.z, door), say: ['Parpatra Ogrion', 'Dragon Hunt stays up here and looks for a second way in, as we agreed. A fair share of what you find, mind.'] },
+      { m: -48, say: lines(said(G, 'hekkeran', 'Torches. Foresight goes in behind Heavy Masher.'), said(G, 'imina', 'No birds. No insects. Nothing. I don\'t like it.')) },
+      { m: -40, go: column(goers, door.x, door.z + 12, 0, -1), say: ['Gringham', 'Heavy Masher, with me!'] },
+      { m: -26, put: [['sk1', 'skeleton', { x: door.x - 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk2', 'skeleton', { x: door.x + 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk3', 'skeleton', { x: door.x, z: door.z + 2 }, { name: 'Skeleton', face: camp }]],
+        // and the front of the column steps up to meet them: Gringham to the first, his man and Erya's to the others
+        go: [['sk1', { x: door.x - 1, z: door.z + 9 }], ['sk2', { x: door.x + 1, z: door.z + 9 }], ['sk3', { x: door.x, z: door.z + 8 }],
+          ['gringham', { x: door.x - 1, z: door.z + 10 }], ['hm2', { x: door.x + 1, z: door.z + 10 }], ['tenmu2', { x: door.x, z: door.z + 9 }]], say: ['Erya Uzruth', 'Skeletons. The dead keep the door. How very traditional.'] },
+      { m: -22, near: ['gringham', 'sk1', 2.5], act: [['gringham', 'smash'], ['sk1', 'dead']], say: ['Gringham', 'Ha! One blow. Is this all the dead have for us?'] },
+      { m: -21, act: [['hm2', 'attack'], ['sk2', 'dead'], ['tenmu2', 'attack'], ['sk3', 'dead']] },
+      { m: -18, say: lines(said(G, 'roberdyck', 'Low undead, and fresh. Something keeps them here.'), ['Gringham', 'Then it keeps gold here too. Doors!']) },
+      { m: -14, drop: ['sk1', 'sk2', 'sk3'], go: column(goers, door.x, door.z + 3, 0, -1) },
+      { m: -6, say: lines(said(G, 'hekkeran', 'The doors are open. Nobody touches anything shiny until Imina has looked at it.'), said(G, 'arche', '...There is a lot of magic down there. A lot.')) },
+      { m: 0, scene: true },
+      { m: 4, drop: goers, say: ['Parpatra Ogrion', 'And down they go. Spread out, Dragon Hunt. Look for a well, a crack, anything.'] },
+      { m: 40, drop: DH },
     ] };
   },
   massacre: (G) => ({ at: { x: 790, z: 878 }, r: 200, view: 60, where: 'on the Katze Plains', beats: [

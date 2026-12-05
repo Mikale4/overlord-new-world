@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 
-const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
+const { Game, DEFAULT_SETTINGS, settleForesight } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
 const { DAY, HOUR } = await import('../js/sim/time.js');
 const { outcome, FORESIGHT } = await import('../js/sim/director.js');
@@ -150,7 +150,7 @@ test('Foresight met for the first time after the tomb took them: they are not wa
   assert.ok(g.S.flags['foresight.lost']);
   // what enterCity does after it adds the city's people
   visit(g, 'arwintar');
-  for (const id of FORESIGHT) { const n = g.S.npcs[id]; if (g.S.flags['foresight.lost']) n.alive = false; }
+  for (const id of FORESIGHT) settleForesight(g.S, id, g.S.npcs[id]);
   assert.ok(FORESIGHT.every((id) => !g.S.npcs[id].alive));
 });
 

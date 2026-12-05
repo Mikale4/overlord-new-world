@@ -34,6 +34,7 @@ import * as BB from '../rpg/barber.js';
 import * as SM from '../rpg/smithing.js';
 import * as FAM from '../rpg/family.js';
 import * as TU from '../sim/teamup.js';
+import * as CV from './convo.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -127,6 +128,13 @@ function about(g, n) {
 }
 
 // ------------------------------------------------------------------ the main NPC conversation
+// The story's people have more to say than a greeting (data/convos.js, game/convo.js): topics that open on what has
+// happened and how they feel about you, several exchanges deep. back: where "Back" goes from the list of topics.
+function talkOpt(g, n, opts, back) {
+  if (!CV.hasTalk(g, n)) return;
+  const fresh = CV.freshCount(g, n);
+  opts.push({ label: `"Let's talk."${fresh ? ` (${fresh} new)` : ''}`, fn: () => CV.topicMenu(g, n, back) });
+}
 function npcRoot(g, n, ent) {
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
@@ -158,6 +166,7 @@ function npcMenu(g, n, ent, calmed) {
   const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : greeting(g, n), opts };
   n.met = true;
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
+  talkOpt(g, n, opts, { label: 'Back', fn: () => npcMenu(g, n, ent) });
   if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
   // the neighbours, by name (sim/gossip.js), and what to ask after them
@@ -758,47 +767,16 @@ function storyOptions(g, n, ent, opts) {
   if (n.id === 'zenberu') zenberuOptions(g, n, ent, opts);
   if (['hekkeran', 'imina', 'roberdyck', 'arche'].includes(n.id)) foresightOptions(g, n, ent, opts);
   if (n.id === 'gondo') gondoOptions(g, n, ent, opts);
-  if (n.city === 'capital' && CAPITAL_TALK[n.id]) capitalOptions(g, n, ent, opts);
+  if (n.city === 'capital' && SPARS.has(n.id)) capitalOptions(g, n, ent, opts);
   if (n.team && TU.TEAMUP[n.team]) teamUpOptions(g, n, ent, opts);
 }
 // ------------------------------------------------------------------ the capital's people of the story
-// Gazef Stronoff, Climb and Blue Rose (sim/cityfolk.js addCapitalCanon): what they will talk about, and a practice
-// bout with Gazef or Climb (to the first to yield: nobody is hurt past mending), once a day each. None of them is for
-// hire, and none joins anyone's guild. What they say is this game's, written to what the books have them be.
-const CAPITAL_TALK = {
-  gazef: [
-    ['"What do you make of the court?"', (S) => S.arcsDone?.massacre != null ? null : S.flags['katze.camp'] ? '"His Majesty has called the levies to the Katze Plains. Two hundred thousand farmers with spears." Gazef is quiet a moment. "I will be in front of them. That is what I am for."' : '"Two factions, the King\'s and the nobles\', and the nobles\' half of them in the Eight Fingers\' pocket." He does not lower his voice. "His Majesty is a good man in a bad seat. I serve him. That is all I can do, and I do it."'],
-    ['"About Carne Village..."', (S) => S.flags['gazef.debt'] ? `"I was beaten. Beaten down in the grass, with angels over me, and then that masked caster stepped in front of me as if they were nothing." He shakes his head. "Ainz Ooal Gown. I owe him my life, and my men's. I do not know what he is.${S.flags['gazef.friend'] ? ' I know what you are: you rode out beside us.' : ''}"` : null],
-    ['"You train the princess\'s guard?"', () => '"Climb? When I can." Something like a smile. "No talent at all, that boy. None. And he will not stop. I have known men with all the gifts in the world who were not worth half of him."'],
-  ],
-  climb: [
-    ['"Tell me about the princess."', () => '"Her Highness found me in the gutter when I was a child, and took me in." He says it simply, as a fact about the weather. "Everything I am is hers. If I am not strong enough to protect her, I will become strong enough. That is all."'],
-    ['"Gazef Stronoff trains you?"', () => '"The Warrior-Captain is very kind to me. He did not have to be." Climb flushes. "He says I have no talent. He is right. So I train more."'],
-  ],
-  lakyus: [
-    ['"What is Blue Rose working on?"', (S) => S.arcsDone?.capital_riot != null ? '"Rebuilding, mostly. Burying people." Lakyus\'s hand rests on the black sword\'s hilt without her seeming to notice. "Momon of E-Rantel drove the demon off. We held a street. Remember it that way, if anyone asks you."' : '"The Eight Fingers." She says the name like something she has stepped in. "Their drug comes from fields out in the country. We burn the fields; they plant more. Her Highness and I have a list. It gets shorter, slowly."'],
-    ['"That sword..."', () => '"Kilineiram. One of the four swords of the Black Knight of the Thirteen Heroes." Her smile goes a little fixed. "It is... a perfectly ordinary demon sword. It does not talk to me. Not at all."'],
-  ],
-  gagaran: [
-    ['"How does a team get to adamantite?"', () => '"Hit things. Don\'t die. Let Lakyus do the talking and Evileye do the thinking." Gagaran grins. "And don\'t get eaten by anything you could\'ve run from. That last one\'s harder than it sounds."'],
-  ],
-  tia: [
-    ['"You and your sister were assassins?"', () => '"Ijaniya. We were sent to kill Lakyus." Tia shrugs. "Didn\'t work. She\'s annoying to kill. We stayed."'],
-  ],
-  tina: [
-    ['"Is the Ijaniya still after you?"', () => '"They know where we are." Tina flips the knife, catches it. "They also know who we\'re with. So, no."'],
-  ],
-  evileye: [
-    ['"What are you, under the mask?"', () => '"Old." The mask does not move. "That is all you need to know, and more than most people get."'],
-    ['"Tell me about Momon."', (S) => S.arcsDone?.capital_riot != null ? '"He came up the road through the fire as if it were a summer lane, and he put himself between us and that demon." Her voice goes strange. "I have lived a very long time. I have never seen anyone like him. Never."' : '"The adamantite from E-Rantel? I have heard of him." A sniff. "Everyone is somebody, until they meet something worse."'],
-  ],
-};
+// Gazef Stronoff and Climb (sim/cityfolk.js addCapitalCanon): a practice bout (to the first to yield: nobody is hurt
+// past mending), once a day each. What they and Blue Rose talk about is in data/convos.js. None of them is for hire,
+// and none joins anyone's guild.
+const SPARS = new Set(['gazef', 'climb']);
 function capitalOptions(g, n, ent, opts) {
-  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
-  for (const [label, say] of CAPITAL_TALK[n.id]) {
-    const text = say(S);
-    if (text) opts.push({ label, fn: () => ({ who: n.name, sub: titleOf(n), text, opts: [back] }) });
-  }
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   const spar = g.sparWith?.(n);
   if (spar) {
     const foes = () => [unitFromMonster(n.id, 'enemy', { lvl: n.lvl })], th = g.threat(foes(), [], { solo: true });
@@ -842,6 +820,7 @@ function teamRoadMenu(g, n, ent) {
     who: n.name, sub: `${tm?.name || ''} · working a job with you`,
     text: `${lines}${q ? `\n\n(${q.title}: ${Q.questProgressText(q, g.questCtx())}.)` : ''}`,
     opts: [
+      ...(() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => teamRoadMenu(g, n, ent) }); return o; })(),
       { label: 'Go back to town. I will finish this alone.', fn: () => ({ who: n.name, text: `"If you're sure." ${tm?.name || 'They'} still take their share of the purse when you report it: the job was theirs as much as yours.`,
         opts: [{ label: 'Yes, go', fn: () => { g.teamUpEnd('sent'); return { who: n.name, text: '"Good luck, then."', opts: [bye('Go')] }; } }, { label: 'No, stay', fn: () => teamRoadMenu(g, n, ent) }] }) },
       bye('Carry on'),
@@ -897,7 +876,6 @@ function foresightOptions(g, n, ent, opts) {
 function gondoOptions(g, n, ent, opts) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   if (!n.guildNPC) {
-    opts.push({ label: '"Tell me about runes."', fn: () => ({ who: n.name, text: '"Runes!" Gondo puts his mug down. "My father cut runes that would make a blade sing. His father before him. Now the smiths say a rune costs more than it\'s worth, and the young ones won\'t learn, and the old ones die." He glares into the mug. "I can\'t cut them like he could. Worse than an apprentice. But somebody has to find out how it\'s done again, or it\'s gone forever."', opts: [back] }) });
     if (S.guild) opts.push({ label: '"My guild would back you. Come and do your research with us."', fn: () => ({ who: n.name, text: '"Back me?" He stares at you as if you had grown a second head. "Nobody backs runes. Runes are dead." Then, slowly: "...You mean it."\n\nHe stands up, not quite steadily. "Then I\'m yours. Pay for the books and the metal, and give me time, and I\'ll cut you a rune my father would have been proud of."', opts: [...joinNow(g, n, '"To the runes!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
     return;
   }
@@ -1161,6 +1139,7 @@ function companion(g, id) {
     who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`,
     text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
     opts: [
+      ...(n && CV.hasTalk(g, n) ? (() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => companion(g, id) }); return o; })() : []),
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
         : [{ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `"I'll be right here." ${c.name} will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } },
           ...(S.house || (g.city?.estate && g.landManor()) ? [{ label: 'Go home and wait for me there.', fn: () => { g.companionWait(id, 'home'); return { who: c.name, text: '"See you at home."', opts: [bye('Go')] }; } }] : [])]),

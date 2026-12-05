@@ -1729,7 +1729,7 @@ export class Game {
     S.npcs[id] = { id, name: R.name, race: R.race, sex: R.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', ...this.guildHome(), bed: 0, alive: true,
       aff: Math.max(30, was?.aff || 0), trust: Math.max(25, was?.trust || 0), fear: 25, met: true,
       mem: [...(was?.mem || []), { day: dayOf(S.t), text: why }], gold: was?.gold || 0, karma: R.karma, lvl: CH.totalLevel(c), look: { sex: R.sex, seed: id, ...(was?.look || {}) },
-      preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, story: id, bio: R.bio, personality: R.personality };
+      preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, story: id, bio: R.bio, personality: R.personality, ...(was?.talk ? { talk: was.talk } : {}) };
     if (was) this.entities.respawnNPC?.(id); // gone from where they lived: drawn again at the guild's house
     S.guild.members.push(id);
     this.setFlag(`${id}.joined`, 1);

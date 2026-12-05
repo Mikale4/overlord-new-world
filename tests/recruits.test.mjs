@@ -176,7 +176,7 @@ test('Gondo Firebeard: in Feo Jera; joins your guild; paid for, his research bri
   visit(g, 'dwarves');
   const n = g.S.npcs.gondo;
   assert.ok(n && n.race === 'dwarf' && n.lvl === 11 && n.place === 'dwarves');
-  assert.ok(optLabels(g, 'gondo').some((l) => /about runes/.test(l)));
+  assert.ok(optLabels(g, 'gondo').some((l) => /^"Let's talk\."/.test(l)), 'his runes are a topic of talk (data/convos.js)');
   assert.ok(!optLabels(g, 'gondo').some((l) => /My guild would back you/.test(l)), 'no guild, nothing to offer him');
   guild(g);
   assert.ok(optLabels(g, 'gondo').some((l) => /My guild would back you/.test(l)));

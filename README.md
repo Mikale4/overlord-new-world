@@ -2171,7 +2171,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 **The capital's own, and working with other teams**
 - **Who lives in Re-Estize now.** Gazef Stronoff, Climb, and all five of Blue Rose (Lakyus, Gagaran, Tia, Tina and
-  Evileye) live in the capital and keep its hours. You can talk to each of them, and each has their own things to say.
+  Evileye) live in the capital and keep its hours. You can talk to each of them (see *Deeper conversations*).
   - **Gazef** goes home to the capital on day 4, after Carne. He lives in a house near the castle bridge; the
     household already there keeps it for him. By day he stands at the bridge below the palace gate. He leaves again
     for the muster at the Katze Plains. An old save moves him there when it loads.
@@ -2243,6 +2243,73 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     [anibase: Gazef](https://anibase.net/en/character/ma5Az/Gazef-Stronoff),
     [MyAnimeList: Brain](https://myanimelist.net/character/118347),
     [Overlord Wiki: Re-Estize Kingdom](https://overlordmaruyama.fandom.com/wiki/Re-Estize_Kingdom).
+
+**Deeper conversations** (`js/data/convos.js`, `js/game/convo.js`)
+- **"Let's talk."** Twenty-eight of the story's people have topics of their own: Enri, Nfirea and Lizzie Bareare, Brita,
+  Pluton Ainzach, Momon and Nabe, Peter and Ninya of the Swords of Darkness, Gazef Stronoff, Climb, all five of Blue
+  Rose, Lupusregina, Zaryusu and Crusch, and, once they are in your guild, Brain Unglaus, Clementine, Hamsuke and
+  Zenberu; Foresight (Hekkeran, Imina, Roberdyck, Arche) and Gondo Firebeard talk both at home and in your guild.
+  The option shows how many topics are new to you. Party members offer it on their own screen, and Blue Rose or the
+  Swords of Darkness offer it on the road while you work a job with them.
+- **Several exchanges deep.** A topic is a small tree: they say something, you answer one of two or three ways, and
+  they answer that. Every character has a topic at least three exchanges long; more than ten have one of four or
+  more. You can change the subject at any point.
+- **Topics open as the story goes.** Enri talks about her family only after the raid on Carne, and about her goblins
+  only once she has blown the horn; Gazef asks about the knights at Carne and talks about the court in the capital;
+  Brain talks about the cave only if he saw Shalltear there. Some topics wait until they like you well enough, and
+  say so, greyed out ("you don't know each other well enough yet").
+- **What you say matters, once.** Kind or blunt answers raise or lower how they feel about you and how far they trust
+  you, and they remember it. Each answer counts once: asking again changes nothing. A persuasion or insight check
+  (Brita and the cave, Climb and his princess, Evileye's mask, arm-wrestling Gagaran) is tried once and stays as it
+  fell.
+- **One conversation opens another.** Tease Enri about Nfirea and he has something to ask you; tell Lakyus you know
+  the Swords of Darkness and Peter gets her message; tell Gazef that Brain is in your guild and Brain gets his. If
+  you met Tuare in the capital, you can tell Ninya their sister is alive. Arche's Talent shows her what you are:
+  nothing, a caster, or something that makes her step back. What was said goes with a person into your guild.
+- **Canon** (what each of them knows and is; every line they say is this game's own):
+  - Ninya's sister was taken by a noble while they were villagers, and the light novels give her as Tuare
+    ([anibase: Ninya](https://anibase.net/en/character/46Mwa/Ninya),
+    [MyAnimeList: Ninya](https://myanimelist.net/character/119081)).
+  - The Swords of Darkness took their name from the four Swords of Darkness of the Black Knight of the Thirteen
+    Heroes, one of which, Kilineiram, Lakyus carries
+    ([Overlord Wiki: Black Knight](https://overlordmaruyama.fandom.com/wiki/Black_Knight),
+    [Overlord Wiki: Kilineiram](https://overlordmaruyama.fandom.com/wiki/Kilineiram)).
+  - Evileye is a vampire, Landfall, once of the Thirteen Heroes; she joined Blue Rose when Rigrit Bers Caurau, who
+    wanted to retire, bet that Blue Rose would beat her, and they did
+    ([anibase: Evileye](https://anibase.net/fr/character/1XOMQ/Evileye),
+    [anibase: Rigrit](https://anibase.net/en/character/1bdXX/Rigrit-Bers-Caurau)). That the Thirteen Heroes
+    gathered strong people of many races comes from a fan encyclopedia
+    ([bilibili](https://www.bilibili.com/opus/660078349630046217)); that "the songs remember the humans" is this
+    game's reading of it.
+  - Tia and Tina were among the leaders of the assassins' guild Ijaniya, sent to kill Lakyus, and joined her; the
+    Overlord Wiki makes them triplets with Tira, which MyAnimeList does not
+    ([Overlord Wiki: Tia](https://overlordmaruyama.fandom.com/wiki/File:Tia_Twitter_B.png),
+    [MyAnimeList: Tina](https://myanimelist.net/character/159249)).
+  - Brain lost to Gazef in the final of the royal tournament
+    ([anibase: Brain](https://anibase.net/fr/character/l9eAn/Brain-Unglaus),
+    [Overlord Wiki: Realm of Heroes](https://overlordmaruyama.fandom.com/wiki/Realm_of_Heroes)).
+  - Brita's scouting party met Shalltear instead of bandits; she threw Momon's red potion, it hurt Shalltear, and
+    Shalltear let her live ([Overlord Wiki: Brita's Adventurer Team](https://overlordmaruyama.fandom.com/wiki/Brita%27s_Adventurer_Team),
+    [anibase: Brita](https://anibase.net/en/character/mRWXM/Brita)).
+  - Clementine was the Ninth Seat of the Black Scripture and stole the Crown of Wisdom
+    ([MyAnimeList: Clementine](https://myanimelist.net/character/119087)); her brother Quaiesse Hazeia Quintia is
+    in the Black Scripture, by fan sources that disagree on his seat
+    ([Overlord Wiki: Miko Princess of Earth](https://overlordmaruyama.fandom.com/wiki/Miko_Princess_of_Earth)).
+  - Hamsuke wants to find another of her kind, for the line to go on
+    ([MyAnimeList: Hamsuke](https://myanimelist.net/character/128570)).
+  - Zaryusu won the right to carry Frost Pain, one of the four treasures of the tribes, from the Sharp Edge's chief
+    in the old war, and brought fish farming home from his travels; his brother Shasryu is the Green Claw's chief
+    ([MyAnimeList: Zaryusu](https://myanimelist.net/character/132824),
+    [anibase: Zaryusu](https://anibase.net/en/character/4kL9X/Zaryusu-Shasha)).
+  - Arche's little sisters are the twins Ureirika and Kuuderika, and her Talent judges the magical strength of
+    those she sees ([Overlord Wiki: Furt Family](https://overlordmaruyama.fandom.com/wiki/Furt_Family),
+    [MyAnimeList: Arche](https://myanimelist.net/character/163987/Arche_Eeb_Rile_Furt)).
+  - The rest (Enri's horns and goblins, Nfirea's Talent and the red potion, the Crown of Wisdom, Gazef at Carne,
+    Climb and Renner, Sebas, Foresight, Gondo's runes) are the canon already cited in the sections above.
+- **This game's:** every line; which topics there are and when they open; how much an answer moves someone; the
+  checks; the cross-topics; Nfirea finding the courage to speak to Enri (a journal line and a flag, not a scene);
+  what Arche sees at which level; Lizzie's "third-tier" (not checked against a source); Zaryusu and Crusch's
+  marriage after the war; and every detail of a past that a source above does not give.
 
 **Guild base**
 - Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
@@ -2479,9 +2546,10 @@ These are honestly missing or only partial. None of them has a button pretending
   not how they fight. Nothing changes your race or sex after creation.
 - **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
   react to the fight beyond being there. There is no betting on the gauntlet.
-- **Conversations branch only so far.** You can ask after people, clear the air and argue about your kind, but
-  there are no long conversation trees: the canon characters have one story-aware greeting each, and their own
-  scenes. Gossip is about people's lives and how they see you, not about each other's quarrels or love affairs
+- **Conversations:** only the story's people in *Deeper conversations* have topics of their own; everyone else has
+  small talk, gossip, asking after people, clearing the air and arguing about your kind. Ainz himself, Renner, Sebas,
+  the Floor Guardians and Nemu have no topics, and what is said opens other talk, a flag or a journal line, never a
+  scene. Gossip is about people's lives and how they see you, not about each other's quarrels or love affairs
   (nobody in town is courting anybody but you).
 - Balance is rough. A level 1 character should not expect to beat the knights raiding the villages.
 

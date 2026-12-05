@@ -57,6 +57,15 @@ export class WagonBody {
   constructor(g, w) { this.g = g; this.w = w; this.guards = []; this.ent = null; this.wheelA = 0; this.halt = null; this.brawl = null; this.fallen = []; this.leaving = []; this.regroup = 0; }
   get T() { return this.w.trip; }
   pos() { return 0; }
+  get speed() { return SPEED; } // paces a second on the road
+  // who walks beside it to keep it: hired guards (a coach's are its own: game/coachride.js)
+  guardKind() { return { model: 'mercenary', name: 'Hired guard', monster: 'mercenary', lvl: MONSTERS.mercenary.lvl }; }
+  guardUnit(i, uid) {
+    const K = this.guardKind(), ge = this.guards[i];
+    const u = unitFromMonster(K.monster, 'ally', { lvl: K.lvl, name: K.name, ...(uid ? { uid } : {}) });
+    if (ge?.hpLeft != null) u.hp = Math.max(1, Math.min(u.hp, Math.round(ge.hpLeft))); // as hurt as a fight without you left them
+    return u;
+  }
   // the road it follows, as points [x, z]
   setRoute(route) {
     this.route = route;
@@ -96,8 +105,8 @@ export class WagonBody {
     for (let i = 0; i < (this.T?.guards || 0); i++) this.addGuard(i);
   }
   addGuard(i) {
-    const E = this.g.entities, o = POSTS[i % POSTS.length], q = this.local(o[0], o[1]);
-    const ge = E.makeEnt('scene', presetModel('mercenary', { seed: this.w.id + 'g' + i }), q.x, this.ground(q.x, q.z, this.ent.body.pos.y), q.z, { yaw: this.ent.yaw, name: 'Hired guard', guardIdx: i, update: () => {} });
+    const E = this.g.entities, o = POSTS[i % POSTS.length], q = this.local(o[0], o[1]), K = this.guardKind();
+    const ge = E.makeEnt('scene', presetModel(K.model, { seed: this.w.id + 'g' + i }), q.x, this.ground(q.x, q.z, this.ent.body.pos.y), q.z, { yaw: this.ent.yaw, name: K.name, guardIdx: i, update: () => {} });
     this.guards.push(ge);
   }
   despawn() {
@@ -135,7 +144,7 @@ export class WagonBody {
       const o = posts[i % posts.length], q = this.local(o[0], o[1]), gp = ge.body.pos;
       const dx = q.x - gp.x, dz = q.z - gp.z, dd = Math.hypot(dx, dz);
       if (dd > (this.regroup > 0 ? 40 : 8)) { gp.x = q.x; gp.z = q.z; } // (walking back to their places after a fight, from farther)
-      else if (dd > 0.25) { const st = Math.min(dd, (dd > 2 ? 4.5 : SPEED + 0.6) * dt); gp.x += dx / dd * st; gp.z += dz / dd * st; ge.yaw = Math.atan2(dx, dz); }
+      else if (dd > 0.25) { const st = Math.min(dd, (dd > 2 ? Math.max(4.5, this.speed + 1.5) : this.speed + 0.6) * dt); gp.x += dx / dd * st; gp.z += dz / dd * st; ge.yaw = Math.atan2(dx, dz); }
       else if (this.halt?.pack?.ents[0]) { const r0 = this.halt.pack.ents[0].body.pos; ge.yaw = Math.atan2(r0.x - gp.x, r0.z - gp.z); }
       else ge.yaw = e.yaw;
       gp.y = this.ground(gp.x, gp.z, gp.y);
@@ -151,8 +160,7 @@ export class WagonBody {
     const P = this.g.player.body.pos, e = this.ent;
     if (Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z) > NEAR) return [];
     return this.guards.map((ge, i) => {
-      const u = unitFromMonster('mercenary', 'ally', { lvl: MONSTERS.mercenary.lvl, name: 'Hired guard', uid: 'hguard_' + this.w.id + '_' + i });
-      if (ge.hpLeft != null) u.hp = Math.max(1, Math.min(u.hp, Math.round(ge.hpLeft))); // as hurt as a fight without you left them
+      const u = this.guardUnit(i, 'hguard_' + this.w.id + '_' + i);
       u.ent = ge; u.hired = i; u.wagon = this.w.id; return u;
     });
   }
@@ -166,8 +174,7 @@ export class WagonBody {
     const g = this.g, S = g.S, pk = this.halt.pack, F = [];
     pk.held = true; // moved by the fight, not by their own wandering (unless they come for you)
     this.guards.forEach((ge, i) => {
-      const u = unitFromMonster('mercenary', 'ally', { lvl: MONSTERS.mercenary.lvl, name: 'Hired guard' });
-      if (ge.hpLeft != null) u.hp = Math.max(1, Math.min(u.hp, ge.hpLeft));
+      const u = this.guardUnit(i);
       F.push(brawler(u, 'a', ge.body.pos, { ent: ge, guard: true, key: `${this.w.id}:g${i}` }));
     });
     for (const e of this.escorts || []) {
@@ -336,14 +343,15 @@ export class Convoy extends WagonBody {
       else if (this.brawl) { if (d > FAR) this.finishBrawl(); else this.brawlStep(dt); }
       else if (d > LEAVE) {
         if (this.guards.length && pk.ents.length) { this.startBrawl(); g.journal(`You are away from ${this.w.name}, and its guards close with the ${this.halt.foes} without you.`, true); }
-        else { this.robbed(0.5, `While you were away, the ${this.halt.foes} ${this.halt.thieves ? 'looted' : 'tore into'} the wagon and made off.`); g.entities.removePack(pk); }
+        else { this.unguarded(); g.entities.removePack(pk); }
       }
     }
+    if (!this.spawned() || !this.leg) return; // gone on without you (game/coachride.js leave)
     let move = 0;
     if (this.halt?.parked) { this.place(dt, 0); this.pushOut(); return; }
     if (!busy && !this.halt && L.s < this.len) {
-      if (d <= WAIT || g.aboard === this) { move = SPEED * dt * Math.min(1, (this.rolled = (this.rolled || 0) + dt) / 1.5); this.waitSaid = false; }
-      else { this.rolled = 0; if (!this.waitSaid) { this.waitSaid = true; g.ui.toast(`${this.w.name} stops to wait for you.`); } }
+      if (d <= WAIT || g.aboard === this) { move = this.speed * dt * Math.min(1, (this.rolled = (this.rolled || 0) + dt) / 1.5); this.waitSaid = false; }
+      else { this.rolled = 0; if (!this.waitSaid) { this.waitSaid = true; g.ui.toast(`${this.w.name.replace(/^./, (c) => c.toUpperCase())} stops to wait for you.`); } }
     } else this.rolled = 0;
     if (move) {
       L.s = Math.min(this.len, L.s + move);
@@ -407,6 +415,8 @@ export class Convoy extends WagonBody {
     const who = foes?.members ? `${foes.title}: ${countNames(members.map(([id]) => MONSTERS[id].name))} on the road` : 'Robbers step out onto the road';
     g.journal(`${who} ahead of ${this.w.name}! The driver reins in the horses.`, true);
   }
+  // robbers at the wagon, you gone and no guards to stop them
+  unguarded() { this.robbed(0.5, `While you were away, the ${this.halt.foes} ${this.halt.thieves ? 'looted' : 'tore into'} the wagon and made off.`); }
   robbed(frac, why, cross = this.halt?.cross) {
     const log = [], thieves = this.halt?.thieves !== false;
     this.loot(frac, log, undefined, thieves);

@@ -1406,8 +1406,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   mountain trail climbs into snow. Whoever waits on the road (the same roll as for days passing) stands on it,
   somewhere between a quarter and four fifths of the way: fight them, or leave the road and try to get past
   unseen. You can save on the road and load there. At the far end you walk on into the city; at the near end you
-  are back where you left the borderlands. Walking home, you start at the far end. Walking and riding with your
-  own wagon are walked; the coach still lets the days pass.
+  are back where you left the borderlands. Walking home, you start at the far end. Walking, the coach and riding
+  with your own wagon all cross the road itself.
+- **The coach drives the long road.** "Coach and escort" on the travel screen (and on the Journey home screen) no
+  longer lets the days pass: you set out on the bench of a merchant company's coach, on the long road's own map,
+  with two of its guards walking beside it. It goes at a trot (3.2 paces a second, against a loaded wagon's 2.4),
+  and as on foot each pace it makes is so many minutes of the journey, which is four fifths of a walker's days.
+  Jump or press E to climb down and walk beside it; it stops to wait if you fall 30 paces behind, and E climbs back
+  up. It does not turn round on the road. Whoever waits on the road (the same roll as before, the guards making it
+  less likely) steps out ahead of it and the driver reins in: you are set down, and the coach's guards fight beside
+  you with the coach standing on the field as cover. Beat them and it rolls on. Run from the fight and they break
+  open the strongbox on the roof and go, and the coach waits for you further on. Lose, or walk off and leave the
+  guards to it (45 paces) and see them beaten, or leave it with no guards left, and the driver whips the team on
+  without you: you walk the rest of the road. A guard killed is gone for the rest of the way. At the far end it
+  sets you down outside the land's gate; coming home, at the edge of the borderlands where you set out. You can
+  save on the coach and load there. (The coach company, its guards and all of this are the game's own.)
 - **Wagons you send alone are on the road.** A wagon sent without you keeps a timetable worked out from its trip.
   It sets out at once at a horse's walking pace (2.4 paces a second at the usual clock), stands at the far town
   until the day its goods are sold, and sets out for home so as to pull in on the day it pays you. Bound for a land
@@ -1973,10 +1986,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 **Beyond the map**
 - Walk to where a road leaves the map (west to the Royal Capital, east to Arwintar and the Council State, south to
   the Holy City of the Theocracy) or into the mountain tunnels to the dwarves, and travel on. Choose coach or foot,
-  pay fares and rations, risk an ambush on the way; the journey takes real in-game days.
-- **Road ambushes** stop you with a choice: who is waiting up ahead, the danger of standing to fight, and the
+  pay fares and rations, risk an ambush on the way; the journey takes real in-game days. The coach and walking
+  both cross the long road itself (above); on foot you can also let the days pass.
+- **Road ambushes**, when you let the days pass on foot, stop you with a choice: who is waiting up ahead, the danger of standing to fight, and the
   danger if you try to slip away and they spot you. Slipping away rolls on your Dexterity, stealth, how many
-  are with you and whether you ride a coach (5% to 90%, shown on the button). It costs six hours and trains
+  are with you (5% to 90%, shown on the button). It costs six hours and trains
   stealth; if they spot you, they strike first and your side starts off guard.
 - Each city has its own market (cheap local goods, high prices for what it lacks), an inn, rumours that follow the
   timeline, and a speciality: the Imperial Arena (see *Arenas*), the Royal Capital's court and black market, the
@@ -2491,8 +2505,9 @@ These are honestly missing or only partial. None of them has a button pretending
   part in it or watch it as you can the events in *Seeing the story's events as they happen*, and the inside of the
   Tomb that night is not staged. Zaryusu's own single combat with Zenberu, and the Sorcerer King's visit to Feo Jera
   that takes Gondo away in the story, are not in the game either.
-- **Not every road is walked.** The coach still lets the days on the long road pass. A wagon's guards fight
-  robbers blow by blow only while you are near enough to see; with nobody near, the dice still settle it.
+- **Guards out of sight.** A wagon's or the coach's guards fight robbers blow by blow only while you are near
+  enough to see; with nobody near, the dice still settle it. On foot you can still let the days on the long road
+  pass instead of walking it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
   Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
   Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon

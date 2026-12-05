@@ -37,6 +37,7 @@ import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
 import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
+import { CoachRide, coachTrip } from './coachride.js';
 import { LoneWagon, ParkedWagon } from './lonewagon.js';
 import { TombVisit } from './tomb.js';
 import { CourtAudience } from './court.js';
@@ -1340,6 +1341,13 @@ export class Game {
   wagonAllies() { return [...(this.convoy?.guardUnits() || []), ...[...(this.loneViews?.values() || [])].flatMap((v) => v.allies())]; }
   convoyCheck() {
     const S = this.S, B = CAR.biz(S);
+    // the coach to another land, on the long road (game/coachride.js)
+    const coach = this.city?.road && S.road?.coach;
+    if (coach) {
+      if (this.convoy && this.convoy.w !== coach) this.convoy.end();
+      if (!this.convoy) this.convoy = new CoachRide(this, coach);
+      return;
+    }
     const w = this.city?.road ? B.wagons.find((x) => x.trip?.ride?.road && x.id === S.road?.wagon)
       : this.city ? B.wagons.find((x) => x.trip?.ride?.abroad === this.city.region)
       : S.abroad ? null : B.wagons.find((x) => x.trip?.ride && !x.trip.ride.abroad && !x.trip.ride.road);
@@ -2732,11 +2740,19 @@ export class Game {
     const region = home ? S.abroad.region : dest, from = home ? S.abroad : null;
     if (home) S.abroad = null;
     this.ui.close?.(true);
-    if (home && this.city && !walk) this.leaveCity(); // back to the borderlands, at the edge road where you set out
+    const coach = mode === 'coach', onRoad = walk || coach; // the coach drives the long road itself (game/coachride.js)
+    if (home && this.city && !onRoad) this.leaveCity(); // back to the borderlands, at the edge road where you set out
     else if (home && this.city) (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); // straight onto the road home
-    else if (walk && !this.city) { const p = this.player.body.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
+    else if (onRoad && !this.city) { const p = this.player.body.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
     const lvl = this.partyChars().reduce((a, c) => a + CH.totalLevel(c), 0) / this.partyChars().length;
     const r = new RNG((S.t | 0) ^ 0x7a11), at = r.float(0.25, 0.8);
+    if (coach) { // on the coach, down the road itself: whoever waits on it steps out ahead of the coach on the way
+      const ambush = r.float(0, 1) < q.risk, A = ambush ? TR.ambushParty(region, lvl, () => r.float(0, 1)) : null;
+      S.road = { region, home: !!home, days: q.days, since: S.t, amb: null, coach: coachTrip(home ? 'back' : 'out', A ? at : null, A) };
+      this.journal(`You take your seat on the coach ${home ? 'home' : `for ${REGIONS[region].name}`}, along ${roadName(region)}: ${q.days} day${q.days === 1 ? '' : 's'} on the road. (Jump or E to climb down and walk beside it.)`, true);
+      this.enterRoad(null);
+      return null;
+    }
     if (walk) { // on foot along the road itself (world/longroad.js): whoever waits on it stands on it, somewhere in the middle
       const ambush = r.float(0, 1) < q.risk, A = ambush ? TR.ambushParty(region, lvl, () => r.float(0, 1)) : null;
       S.road = { region, home: !!home, days: q.days, since: S.t, amb: A ? { f: at, members: A.members, title: A.title, done: false } : null };
@@ -2867,12 +2883,13 @@ export class Game {
     this.r.clearChunks();
     const M = this.world.plan.meta.road, p = this.player.body.pos, A = at || (T.home ? M.far : M.near);
     p.x = A.x + (at ? 0 : 0.5); p.y = A.y; p.z = A.z + (at ? 0 : 0.5); this.player.yaw = A.yaw || 0; this.camera.yaw = this.player.yaw - Math.PI;
-    if (!at && T.wagon) { p.x += Math.cos(this.player.yaw) * 2.6; p.z -= Math.sin(this.player.yaw) * 2.6; } // beside your wagon, not in it
+    if (!at && (T.wagon || T.coach)) { p.x += Math.cos(this.player.yaw) * 2.6; p.z -= Math.sin(this.player.yaw) * 2.6; } // beside your wagon, not in it
     this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
     if (!this.world.standable(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), p.y, 6, 12) ?? this.world.surfaceY(Math.floor(p.x), Math.floor(p.z));
     this.player.body.vel = { x: 0, y: 0, z: 0 };
     this.roadU = this.world.gen.uOf(p.x, p.z); this.roadPack = null;
     this.convoyCheck(); // riding with your wagon: it is on the road with you
+    if (!at && T.coach && this.convoy instanceof CoachRide && this.convoy.leg.s === 0) { this.convoy.spawn(); this.aboard = this.convoy; this.convoy.seat(); } // on the bench as it sets off
     this.refreshPlayerModel();
     this.mode = 'explore';
     this.lastRegion = null;
@@ -2909,6 +2926,25 @@ export class Game {
     const S = this.S, T = S.road;
     if (!T) return;
     const R = REGIONS[T.region];
+    // on the coach: it sets you down at the end it is bound for, and does not turn round
+    if (T.coach) {
+      const C = T.coach, bound = C.trip.ride.dir === 'out' ? 'far' : 'near', cv = this.convoy?.w === C ? this.convoy : null;
+      if (which !== bound) { this.ui.toast(`The coach does not turn round on the road: ride on with it to ${bound === 'far' ? R.name : 'the borderlands'}.`, 4000); return; }
+      if (!byWagon && cv && cv.leg.s < cv.len - 3) { this.ui.toast('The coach is still on the road behind you.', 3000); return; }
+      if (this.aboard) this.aboard = null;
+      (S.cityEdits ||= {})['road_' + T.region] = this.world.serializeEdits();
+      S.road = null; this.roadPack = null;
+      if (cv) cv.end();
+      if (bound === 'far') {
+        this.journal(`After ${T.days} day${T.days === 1 ? '' : 's'} on the road the coach sets you down in ${R.name}.`, true);
+        this.arriveAbroad(T.region, 'coach');
+        return;
+      }
+      this.enterWorld(null); // the edge of the borderlands, where you set out
+      this.journal(`After ${T.days} day${T.days === 1 ? '' : 's'} on the road the coach sets you down at the ${PLACES[R.edge].name.replace(/ \(.*\)/, '')}, back in the borderlands.`, true);
+      this.autosave('road end', true);
+      return;
+    }
     // riding with your wagon: the journey ends when the wagon reaches the end it is bound for
     const B = CAR.biz(S), w = T.wagon && B.wagons.find((x) => x.id === T.wagon && x.trip?.ride?.road);
     if (w) {

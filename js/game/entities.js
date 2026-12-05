@@ -172,6 +172,8 @@ export class Entities {
       budget--;
     }
   }
+  // Someone whose body changed (a child grown a size): rebuilt where they stand at the next sync.
+  respawnNPC(id) { const e = this.npc.get(id); if (e) this.remove(e); this.syncT = 0; }
   // Swap every model for a freshly built one (after the "detailed people" setting changes).
   rebuildModels() {
     const S = this.g.S;

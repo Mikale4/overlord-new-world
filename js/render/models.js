@@ -129,7 +129,7 @@ export function randomLook(seed, race = 'human', o = {}) {
   };
 }
 export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
-  'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines'];
+  'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines', 'baby', 'teen'];
 // the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
 const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
   insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],

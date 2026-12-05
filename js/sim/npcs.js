@@ -269,6 +269,13 @@ export function scheduleFor(n, hour, day, story = {}) {
       if (h < 8) return { act: 'home', anchor: 'home' };
       if (h < 18) return { act: 'play', anchor: 'center' };
       return { act: 'home', anchor: 'home' };
+    case 'baby': // a child of yours too small to go out (rpg/family.js): at home, asleep half the day
+      if (h < 8 || h >= 19 || (h >= 13 && h < 15)) return { act: 'sleep', anchor: 'bed' };
+      return { act: 'home', anchor: 'home' };
+    case 'youth': // and grown into a young person: about the town by day, home for supper
+      if (h < 6.5 || h >= 22) return { act: 'sleep', anchor: 'bed' };
+      if (h < 8 || h >= 18.5) return { act: 'home', anchor: 'home' };
+      return { act: 'wander', anchor: day % 2 ? 'market' : 'center' };
     case 'shop':
       if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
       if (h < 7.5) return { act: 'home', anchor: 'home' };

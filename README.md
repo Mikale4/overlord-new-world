@@ -605,6 +605,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   changes with them.
 - **Companions** follow, wait where you leave them or go home on your order; romance (courting, lovers, engagement,
   marriage) with NPCs and companions who like you enough.
+- **Children.** Married, sharing a home of your own and liked enough (affection 80), you and your spouse can decide
+  to have a child: each night you sleep at home together there is a one-in-four chance, and the child is born 40
+  days later (whichever of you is the woman carries it; your spouse tells you how it is coming along). A man and a
+  woman of one people can have a child together, and so can humans and elves (a half-elf; an elf and a dark elf have
+  a child of the mother's people). The undead, automata, slimes, angels and doppelgangers cannot, nor can two people
+  of the same sex, nor peoples too far apart: anyone with a home can **adopt** instead. Every temple of the Four with
+  a priest at the altar keeps two to four orphans a week; a donation of 3g and a home take one of them home.
+  - A child takes one parent's skin, the other's hair and either's eyes, where their people can have them, and your
+    family name. They live in your house: a **baby** (up to 20 days old) stays home and sleeps half the day; a
+    **child** plays in the streets by day; a **youth** (from 120 days) is about the town and home for supper. Each
+    stage is drawn its own size.
+  - Talk to them: hold the baby, play with the child or train with the youth once a day (affection, and your
+    spouse's too); call them by another name; give them something. Every third session of training raises a
+    youth's level (up to 10), and a youth who likes you enough (50) will come on the road with you as a companion.
+  - Nights at home raise your children's affection; a long time away lowers it.
 - **Tactical combat:** turn-based squad battles on a grid cut from the real terrain under you (height, water, line of
   sight), with initiative, movement, attacks of all your classes' skills and spells, statuses, resistances, flanking,
   fleeing, and an auto-battle option. Each class and monster family has its own battle traits (a fighter holds the
@@ -1813,12 +1828,18 @@ These are honestly missing or only partial. None of them has a button pretending
   in your save. The tenants and hands who work the farms, quarries and workshops are numbers in the Land tab, not
   people walking about; only your guild's members live there in person. Raids are lines in the journal, not fights
   on your land. A spouse still lives only in a house in town.
-- **No children after marriage.**
+- **Children are simple.** They do not marry, leave home, inherit or grow older than a youth. A child is only born
+  at home (nights on the road do not count), and the time scales are short so you can see them grow in one game.
+- **The Holy Kingdom arc and the story after it are not in the game.** The canon timeline ends with the Sorcerer
+  Kingdom's founding and the reformed Adventurers' Guild in E-Rantel. Jaldabaoth's invasion of the Holy Kingdom, the
+  Dwarf Kingdom's war with the quagoa, the fall of the Royal Capital and the later volumes are not played out (you can
+  travel to the dwarven tunnels and other lands, but their stories do not happen).
 - **Not every race and class in the books is playable.** These are not in the game yet: trolls, beastmen, bafolk,
   birdmen, naga, frost giants, quagoa and zern. Most need a body the figure builder can't make yet (wings for arms, a
   snake's tail, a giant's size).
 - **Some of what was added is this game's own invention, not canon:**
   - the new races' exact traits and their racial class lines;
+  - everything about children: who can have them, how long it takes, how they grow, the temple's orphans;
   - the Samurai's sheath rules and skill names;
   - where guns come from (a YGGDRASIL design copied by a few southern and dwarven smiths);
   - the Alchemist's flasks and its counting as Alchemy skill;
@@ -1864,7 +1885,7 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
                          melting and reworking gear (smithing.js), tailors (tailor.js), the barber and
-                         the Mirror (barber.js), horses (horses.js), the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
+                         the Mirror (barber.js), children (family.js), horses (horses.js), the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),

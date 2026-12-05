@@ -51,6 +51,7 @@ import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
 import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
+import * as FAM from '../rpg/family.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
@@ -710,6 +711,9 @@ export class Game {
       sp.aff = Math.min(100, sp.aff + (S.lastHomeDay >= day - 3 ? 1 : -2));
       if (sp.aff < 40 && !sp.warned) { sp.warned = true; this.journal(`${sp.name} misses you. Come home more often.`); }
     }
+    // a child on the way, and children growing up (rpg/family.js); away too long, they miss you
+    this.familyDaily(day);
+    for (const k of this.children()) if (S.lastHomeDay != null && S.lastHomeDay < day - 5) k.aff = Math.max(0, k.aff - 1);
     // companions react to your karma, each by their own lights (data/personality.js)
     for (const id of [...S.party]) {
       const c = S.companions[id], why = c && PER.leavesOver(c, S.player.karma);
@@ -2143,7 +2147,8 @@ export class Game {
       if ((S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house) || this.atLandHome()) {
         S.lastHomeDay = dayOf(S.t);
         const sp = S.spouse && S.npcs[S.spouse];
-        if (sp && sp.alive && sp.home === S.house) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); }
+        if (sp && sp.alive && sp.home === S.house) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); this.tryForChild(sp); }
+        for (const k of this.children()) if (k.home === S.house) k.aff = Math.min(100, k.aff + 1);
       }
     }
     this.entities.syncT = 0;
@@ -2868,6 +2873,100 @@ export class Game {
     if (!S.house) return;
     n.home = S.house; n.place = PROPERTIES_PLACE[S.house] || n.place; n.sched = n.sched === 'guild' ? 'guild' : 'home';
     this.journal(`${n.name} has moved into your home.`, true);
+    for (const k of this.children()) { k.home = S.house; k.place = n.place; }
+  }
+
+  // ------------------------------------------------------------------ children (rpg/family.js)
+  children() { return (this.S.family?.children || []).map((id) => this.S.npcs[id]).filter((k) => k && k.alive); }
+  // Whether you and your spouse can try for a child now: { ok } or { why }.
+  familyCan() {
+    const S = this.S, sp = S.spouse && S.npcs[S.spouse];
+    if (!sp || !sp.alive) return { why: 'You are not married.' };
+    const c = FAM.conceivable({ ...S.player, name: S.player.name }, sp);
+    if (c.why) return c;
+    if (!S.house || sp.home !== S.house) return { why: `Not until the two of you share a home of your own${S.house ? `: ask ${sp.name} to move in` : ''}.` };
+    if (this.children().length + (S.family?.expecting ? 1 : 0) >= FAM.MAX_CHILDREN) return { why: 'Your house is full of children already.' };
+    return { ok: true, ...c };
+  }
+  // A night together at home while you are trying: a chance the child is on the way.
+  tryForChild(sp) {
+    const S = this.S, F = S.family;
+    if (!F?.trying || F.expecting) return false;
+    const c = this.familyCan();
+    if (!c.ok || Math.random() >= FAM.CONCEIVE) return false;
+    const day = dayOf(S.t);
+    F.expecting = { since: day, due: day + FAM.GESTATION, carrier: c.carrier === 'a' ? 'player' : sp.id, race: c.race, other: sp.id };
+    F.trying = false;
+    this.journal(c.carrier === 'a' ? `You are with child. ${sp.name} cannot stop smiling. (Due in ${FAM.GESTATION} days.)` : `${sp.name} is with child. (Due in ${FAM.GESTATION} days.)`, true);
+    this.rumor('expecting_' + day, `${S.player.name} and ${sp.name} are expecting a child.`, sp.place);
+    return true;
+  }
+  familyDaily(day) {
+    const S = this.S, F = S.family;
+    if (!F) return;
+    const E = F.expecting;
+    if (E) {
+      const other = S.npcs[E.other];
+      if (E.carrier !== 'player' && (!S.npcs[E.carrier]?.alive)) { F.expecting = null; this.journal('The child you were expecting will never be born.', true); }
+      else if (day >= E.due) this.childBorn(E);
+      else if (day === E.due - 10) this.journal(E.carrier === 'player' ? 'The child kicks. Ten days to go, more or less.' : `${other?.name || 'Your spouse'} is heavy with the child now: ten days to go, more or less.`);
+    }
+    // growing up
+    for (const k of this.children()) {
+      const st = FAM.stageOf(k, day);
+      if (st === k.stage) continue;
+      const was = k.stage;
+      k.stage = st;
+      if (st === 'youth' && !k.trade) k.trade = Object.keys(S.player.classes).find((c) => CLASSES[c]?.tier === 'base') || 'fighter';
+      Object.assign(k, FAM.stageFields(k, st, S.player.name));
+      this.entities.respawnNPC(k.id);
+      if (was) this.journal(st === 'child' ? `${k.name} is walking and talking now, and out in the street with the other children by day.` : `${k.name} is nearly grown: old enough to come with you on the road, if you will have them.`, true);
+    }
+  }
+  // A child of yours: born at home (or adopted from a temple: o.adopted), living in your house with your spouse.
+  addChild(o) {
+    const S = this.S, F = (S.family ||= { children: [] }), day = dayOf(S.t);
+    const id = `kin_${(F.seq = (F.seq || 0) + 1)}`;
+    const sp = S.spouse && S.npcs[S.spouse];
+    const sur = S.player.name.split(' ').slice(1).join(' ');
+    const k = {
+      id, name: o.name + (sur ? ' ' + sur : ''), sex: o.sex, race: o.race, role: 'child', alive: true, aff: o.adopted ? 40 : 70, trust: o.adopted ? 30 : 70, fear: 0, met: true, mem: [],
+      gold: 0, karma: 0, traits: [], lvl: 1, look: { seed: id, ...o.look }, family: true, born: o.born ?? day, parents: ['player', ...(sp ? [sp.id] : [])], adopted: !!o.adopted,
+      home: S.house, place: PROPERTIES_PLACE[S.house] || 'erantel', bed: 1,
+    };
+    k.stage = FAM.stageOf(k, day);
+    if (k.stage === 'youth') k.trade = 'fighter';
+    Object.assign(k, FAM.stageFields(k, k.stage, S.player.name));
+    S.npcs[id] = k; F.children.push(id);
+    this.entities.syncT = 0;
+    return k;
+  }
+  childBorn(E) {
+    const S = this.S, F = S.family, sp = S.npcs[E.other];
+    const sex = Math.random() < 0.5 ? 'f' : 'm', seed = (Math.random() * 1e9) | 0;
+    const name = FAM.nameChoices(sex, seed, 1, this.children().map((k) => k.name.split(' ')[0]))[0];
+    const look = FAM.childLook(E.race, sex, S.player.look, sp?.look, seed);
+    F.expecting = null;
+    const k = this.addChild({ name, sex, race: E.race, look });
+    if (sp) remember(sp, dayOf(S.t), `Our child ${k.name.split(' ')[0]} was born`, { aff: 15, trust: 10 });
+    this.journal(`${E.carrier === 'player' ? 'You give birth' : `${sp?.name || 'Your spouse'} gives birth`} to a ${sex === 'f' ? 'daughter' : 'son'}: ${k.name}. Talk to ${sex === 'f' ? 'her' : 'him'} at home to choose another name.`, true);
+    this.rumor('born_' + k.id, `${S.player.name} and ${sp?.name || 'their spouse'} have a new ${sex === 'f' ? 'daughter' : 'son'}.`, k.place);
+    this.sfx?.('heart');
+    return k;
+  }
+  // Take an orphan home from a temple (rpg/family.js orphans): a donation, and a home to take them to.
+  adoptChild(o) {
+    const S = this.S;
+    if (!S.house) return 'You need a home to take a child to.';
+    if (this.children().length + (S.family?.expecting ? 1 : 0) >= FAM.MAX_CHILDREN) return 'Your house is full of children already.';
+    if (S.coin < FAM.ADOPT_FEE) return 'You do not have the donation.';
+    S.coin -= FAM.ADOPT_FEE;
+    const day = dayOf(S.t);
+    const k = this.addChild({ name: o.name, sex: o.sex, race: o.race, look: FAM.childLook(o.race, o.sex, null, null, o.seed), born: day - o.age, adopted: true });
+    (S.family.adopted ||= []).push(o.id);
+    CH.addKarma(S.player, 10);
+    this.journal(`You took ${k.name} home from the temple. The priests wrote ${o.sex === 'f' ? 'her' : 'his'} name in their book under yours.`, true);
+    return k;
   }
 
   // ------------------------------------------------------------------ NPCs you create (rpg/creation.js)

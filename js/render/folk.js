@@ -94,6 +94,8 @@ function describe(sp, R) {
   else if (race === 'dwarf') { L.big = true; scale *= 0.8; }
   else if (race === 'orc' || sp.bulky || R.bulky) { L.big = true; if (race === 'orc') scale = (sp.scale || 1) * 1.04; }
   else if (small) { L.kid = true; scale = (sp.scale || 1) / 0.72; if (race === 'human' || race === 'elf') scale = 1; }
+  else if (sp.teen) L.teen = true; // a child of yours nearly grown (rpg/family.js)
+  if (sp.baby) scale *= 0.62;        // and one still too small to go out
   if (race === 'elf' || race === 'dark_elf') L.h = 2;
   if (R.h) L.h = (L.h || 0) + R.h;
   // a look's own height (rows on the frame) and build (girth); children and small folk keep theirs

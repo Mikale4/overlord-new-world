@@ -29,6 +29,7 @@ import * as TRE from '../data/treasure.js';
 import * as EST from '../rpg/estate.js';
 import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
+import * as FAM from '../rpg/family.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -117,6 +118,7 @@ function about(g, n) {
 function npcRoot(g, n, ent) {
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
+  if (n.family) return childMenu(g, n, ent); // your own children know what you are
   // Heteromorph exposure: ordinary people panic
   if (g.acceptance() === 'hostile' && g.exposed() > 0.4 && !['guard', 'captain', 'hero', 'undead_guard', 'lizardman', 'goblin_ally'].includes(n.role) && n.aff < 40) {
     return {
@@ -137,6 +139,7 @@ function npcRoot(g, n, ent) {
 }
 
 function npcMenu(g, n, ent, calmed) {
+  if (n.family) return childMenu(g, n, ent);
   const S = g.S;
   const opts = [];
   const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : greeting(g, n), opts };
@@ -891,6 +894,8 @@ function altar(g, at) {
     if (here) opts.push({ label, off: S.coin < 500, fn: () => wedding(g, fiance) });
     else opts.push({ label: `${label}: there is no priest here to marry you`, off: true, fn: () => null });
   }
+  // the temple's orphans (rpg/family.js), for anyone with a home to give one
+  if (here) opts.push({ label: 'Ask about the orphans the temple keeps', fn: () => orphanage(g, temple, { label: 'Back', fn: () => altar(g, at) }) });
   opts.push({ label: 'Pray for a while (30 min)', fn: () => { g.advanceTime(1800); const c = pc(g); if (RACES[c.race].undead) return { who: 'Altar of the Four', text: 'The holy symbols seem to press against your skin like a hand pushing you away. Nothing answers you.', opts: [bye('Leave')] }; c.mp = Math.min(CH.derived(c).maxMp, c.mp + 5); CH.addKarma(c, 1); return { who: 'Altar of the Four', text: 'You kneel. For a while, the noise of the world falls away.', opts: [bye('Rise')] }; } });
   for (const amt of [50, 500]) opts.push({ label: `Donate ${fmtCoins(amt)} to the temple`, off: S.coin < amt, fn: () => {
     if (S.coin < amt) return null;
@@ -998,6 +1003,7 @@ function romanceOpts(g, n, ent, where) {
   }
   if (st === 4 && S.house && n.home !== S.house) out.push({ label: 'Come live with me in our home.', fn: () => { g.spouseMoveIn(n); return { who: n.name, text: '"I\'ll pack tonight."', opts: [back] }; } });
   if (st >= 4 && !n.inParty) out.push({ label: 'Come with me on the road.', fn: () => { const err = g.recruit(n, 0); return { who: n.name, text: err || '"Try and stop me."', opts: [back] }; } });
+  if (st >= 4 && S.spouse === n.id) out.push(...childTalk(g, n, back));
   out.push({ label: st >= 4 ? 'We should separate.' : 'End things between us', fn: () => ({ who: n.name, text: `Are you sure? ${n.name} will not forget it.`, opts: [
     { label: 'Yes, end it', fn: () => { n.romance = 0; remember(n, day, 'You ended our relationship', { aff: -35, trust: -30 }); if (S.spouse === n.id) S.spouse = null; g.journal(`You and ${n.name} are no longer together.`); return { who: n.name, text: '"...I see."', opts: [bye('Leave')] }; } },
     back] }) });
@@ -1013,6 +1019,84 @@ export function jealousy(g, n, day, what) {
     g.journal(`${c.name} heard that you ${what === 'married' ? 'married' : 'are courting'} ${n.name}, and goes quiet with you. (Jealous: −15 affection)`);
   }
 }
+// ------------------------------------------------------------------ children (rpg/family.js)
+// With your spouse: deciding to try for a child, and how the one on the way is coming along.
+function childTalk(g, n, back) {
+  const S = g.S, F = S.family || {}, E = F.expecting, day = dayOf(S.t);
+  if (E) {
+    const left = Math.max(0, E.due - day), mine = E.carrier === 'player';
+    return [{ label: mine ? 'About the baby...' : 'How are you feeling?', fn: () => ({ who: n.name, text: mine
+      ? `${n.name} puts a hand on yours. "${left > 20 ? 'It\'s early yet. Eat something.' : left > 10 ? 'You\'re showing now. I keep wanting to carry everything for you.' : 'Any day now. I\'ve asked at the temple; someone will come.'}" (${left} day${left === 1 ? '' : 's'} to go)`
+      : `"${left > 20 ? 'Tired. Hungry. Happy, mostly.' : left > 10 ? 'It kicks. Here, feel.' : 'Any day now. Don\'t go far, will you?'}" (${left} day${left === 1 ? '' : 's'} to go)`, opts: [back] }) }];
+  }
+  if (F.trying) return [{ label: 'Let\'s wait on children for now.', fn: () => { F.trying = false; return { who: n.name, text: '"All right. There\'s time."', opts: [back] }; } }];
+  return [{ label: 'Let\'s have a child.', fn: () => {
+    const c = g.familyCan();
+    if (c.why) return { who: n.name, text: `${n.name} is quiet a while. "${c.why}"\n\nAny temple of the Four keeps orphans who need a home: ask at the altar.`, opts: [back] };
+    if (n.aff < 80) return { who: n.name, text: `"Not yet. Ask me again when you are home more." (Needs affection 80 — now ${n.aff}.)`, opts: [back] };
+    S.family ||= { children: [] }; S.family.trying = true;
+    remember(n, day, 'We decided to have a child', { aff: 3 });
+    return { who: n.name, text: `${n.name} laughs, and then does not. "Yes. Let's."\n\nEach night the two of you sleep at home together, there is a chance (${Math.round(FAM.CONCEIVE * 100)}%).`, opts: [back] };
+  } }];
+}
+// Talking to a child of yours.
+function childMenu(g, n, ent) {
+  const S = g.S, day = dayOf(S.t), st = FAM.stageOf(n, day), sp = S.spouse && S.npcs[S.spouse];
+  const parent = S.player.sex === 'f' ? 'Mother' : 'Father', home = () => childMenu(g, n, ent);
+  const back = { label: 'Back', fn: home };
+  n.met = true;
+  const first = n.name.split(' ')[0], they = n.sex === 'f' ? 'she' : 'he';
+  const opts = [];
+  opts.push({ label: `How is ${first} doing?`, fn: () => ({ who: n.name, sub: titleOf(n), text: `${n.name}: ${RACES[n.race]?.name.toLowerCase() || 'child'}, ${FAM.ageText(n, day)}${n.adopted ? ', taken home from the temple' : ''}. ${FAM.STAGE_NAME[st]}.${st === 'youth' ? ` Level ${n.lvl || 1}; ${they} could train with you, or come along on the road.` : ''} Affection ${Math.round(n.aff)}.`, opts: [back] }) });
+  const [label, hours, gain] = st === 'baby' ? [`Hold ${n.sex === 'f' ? 'her' : 'him'} a while (15 min)`, 0.25, 4] : st === 'child' ? ['Play together (1 hour)', 1, 5] : ['Train together in the yard (2 hours)', 2, 4];
+  opts.push({ label, off: n.played === day, fn: () => {
+    if (n.played === day) return { who: n.name, text: `${first} has had enough of you for one day.`, opts: [back] };
+    n.played = day; g.advanceTime(hours * HOUR);
+    n.aff = Math.min(100, n.aff + gain); n.trust = Math.min(100, (n.trust || 0) + gain);
+    if (sp && sp.home === n.home) sp.aff = Math.min(100, sp.aff + 1);
+    let more = '';
+    if (st === 'youth') { n.trained = (n.trained || 0) + 1; if (n.trained % 3 === 0 && (n.lvl || 1) < 10) { n.lvl = (n.lvl || 1) + 1; n.recruit = { cls: n.trade || 'fighter', lvl: n.lvl }; more = ` ${first} is level ${n.lvl} now.`; } }
+    return { who: n.name, text: FAM.childSays(n, st, day, 'together', parent, sp?.name) + ` (affection +${gain})` + more, opts: [back] };
+  } });
+  opts.push({ label: `Call ${n.sex === 'f' ? 'her' : 'him'} something else.`, fn: () => {
+    const taken = g.children().map((k) => k.name.split(' ')[0]);
+    const sur = n.name.split(' ').slice(1).join(' ');
+    return { who: n.name, text: `${first}... or?`, opts: [
+      ...FAM.nameChoices(n.sex, hashStr(n.id) + day, 6, taken).map((nm) => ({ label: nm, fn: () => { n.name = nm + (sur ? ' ' + sur : ''); g.journal(`You call your ${n.sex === 'f' ? 'daughter' : 'son'} ${nm} now.`); return home(); } })),
+      { label: `Keep ${first}`, fn: home },
+    ] };
+  } });
+  if (S.inv.some((s) => ['food', 'consumable', 'material'].includes(ITEMS[s.id]?.type) || ITEMS[s.id]?.use?.food || TL.isClothing(s.id))) opts.push({ label: `Give ${n.sex === 'f' ? 'her' : 'him'} something`, fn: () => giftMenu(g, n, ent) });
+  if (st === 'youth' && !n.inParty) opts.push({ label: 'Come with me on the road.', fn: () => {
+    if (n.aff < 50) return { who: n.name, text: `"With you? You're never even here." (Needs affection 50 — now ${Math.round(n.aff)}.)`, opts: [back] };
+    const err = g.recruit(n, 0);
+    return { who: n.name, text: err || `"Really? I'll get my things!" ${first} is out of the door before you can change your mind.`, opts: [back] };
+  } });
+  opts.push(bye('Leave'));
+  return { who: n.name, sub: `${titleOf(n)} · ${FAM.STAGE_NAME[st]}`, text: FAM.childSays(n, st, day, 'greet', parent, sp?.name), opts };
+}
+// The orphans a temple keeps (at its altar, with a priest in): take one home.
+function orphanage(g, temple, back) {
+  const S = g.S, day = dayOf(S.t);
+  const list = FAM.orphans(temple?.id || 'temple', day, S.family?.adopted || []);
+  if (!list.length) return { who: 'The priest', text: '"Every child we had has found a home this week. Come back another time."', opts: [back] };
+  const note = !S.house ? '\n\nYou have no home to take a child to.' : g.children().length >= FAM.MAX_CHILDREN ? '\n\nYour house is full of children already.' : '';
+  return {
+    who: 'The priest', text: `"The Four see that none of them go hungry, but a child needs more than bread. A donation of ${fmtCoins(FAM.ADOPT_FEE)} to the temple, and a home: that is all we ask."${note}`,
+    opts: [
+      ...list.map((o) => {
+        const st = FAM.stageOf({ born: day - o.age }, day);
+        return { label: `${o.name}, a ${o.sex === 'f' ? 'girl' : 'boy'} of ${o.age} days (${FAM.STAGE_NAME[st].toLowerCase()})`, off: !S.house || S.coin < FAM.ADOPT_FEE, fn: () => {
+          const k = g.adoptChild(o);
+          if (typeof k === 'string') return { who: 'The priest', text: k, opts: [back] };
+          return { who: 'The priest', text: `The priest writes in the temple's book and blows on the ink. "${k.name}. May the Four keep you both." ${o.name} holds your hand all the way to the door.\n\n${k.name} will be waiting at home.`, opts: [bye('Leave')] };
+        } };
+      }),
+      back,
+    ],
+  };
+}
+
 function wedding(g, n) {
   const S = g.S;
   if (S.coin < 500) return { who: 'Priest', text: '"A wedding is not free, I am afraid."', opts: [bye('Leave')] };

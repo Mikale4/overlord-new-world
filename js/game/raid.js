@@ -2,8 +2,16 @@
 // (game/tomb.js TombVisit with why 'raid' or 'raidwatch'). Two ways in:
 //
 //  - 'raid': you went down the mausoleum's stair with the workers (game/scenes.js s_workers_raid). On the First Floor
-//    the teams split up to loot it (the story's); Foresight try a side room, and it is a teleport trap (the story has
-//    traps of the kind; that it is theirs is this game's): it sets you down with them on the sand of the
+//    the teams split up to loot it (the story's), and you choose whom to go with:
+//      Heavy Masher: a trap sets Gringham and his men down in the Black Capsule on the Second Floor, Kyouhukou's room
+//        of cockroaches, and one of them somewhere else (in Neuronist's chamber, the story says); they die there
+//        (the story's). Fight beside them, or put your back to the wall and watch it fought out.
+//      Tenmu: Erya Uzruth and his three elves are set down on the sand of the Amphitheatre, where Aura tests Hamsuke's
+//        training on him; he shrieks at his elves to heal him, they mock him, and Hamsuke crushes his face (the
+//        story's; Hamsuke is Momon's beast by then, and if she is not in the Tomb in your game one of Aura's beasts,
+//        this game's, stands in for her). Stand with him, or watch; then Foresight come down on the same sand.
+//      Foresight: they try a side room, and it is a teleport trap (the story has traps of the kind; that it is
+//    theirs is this game's): it sets you down with them on the sand of the
 //    Amphitheatre on the Sixth Floor, where Ainz Ooal Gown comes out to meet them (the story's). Hekkeran is about to
 //    tell him that his friends sent them (the story's lie, and it enrages him). Let him, and Ainz will kill them all:
 //    stand with them, or stand aside and watch. Speak first and tell him the truth (a noble of the Empire paid for
@@ -11,10 +19,13 @@
 //    turns on how you put it and what the Tomb thinks of you. Fight him (level 100) beside them and lose, and he
 //    takes the night out of your head and leaves you on the grass by Carne; win, and he lets you all go the same way.
 //  - 'raidwatch': you serve the Tomb, and Lupusregina takes you down to watch from the guild's box over the north
-//    stands. Watch (the fight is played out on the sand, and you see it), go down and face the four yourself, or ask
-//    the master to spare the girl, which is a favour asked of him and costs you in his regard.
+//    stands. Watch Hamsuke's test of Erya first, or have her take you to the bars of the Black Capsule to see Heavy
+//    Masher's end; then Foresight: watch (the fight is played out on the sand, and you see it), go down and face the
+//    four yourself, or ask the master to spare the girl, which is a favour asked of him and costs you in his regard.
 //
-// Every line, the trap, the box, the checks and the outcomes are this game's; the story has Foresight killed there.
+// Beat a guardian of the Tomb (its master, Kyouhukou, Hamsuke) and he lets the winners go with the night taken out of
+// their heads: this game's rule, as is every line, the traps, the box, the checks and the outcomes. The story has
+// all of them killed there.
 import { presetModel } from '../render/models.js';
 import { TOMB } from '../world/tomb.js';
 import { FLOOR_DEFS } from './floor.js';
@@ -30,6 +41,7 @@ import { clamp } from '../core/math.js';
 export const FORESIGHT_IDS = ['hekkeran', 'imina', 'roberdyck', 'arche'];
 const BASE = TOMB.base;
 const W = -Math.PI / 2, E = Math.PI / 2;
+const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 // the Amphitheatre's sand (world/tomb.js AMPH: centred on 46, 159), and the guild's box over the north stands
 export const SAND = { x: 46, y: BASE + 1, z: 159 };
 export const BOX = { x: 46, y: BASE + 11, z: 141 };
@@ -40,6 +52,40 @@ const SPOT = {
   lupus: { x: 44, z: 141, yaw: 0 },
 };
 const NAME = { hekkeran: 'Hekkeran Termite', imina: 'Imina', roberdyck: 'Roberdyck Goltron', arche: 'Arche Eeb Rile Furt' };
+// The Black Capsule on the Second Floor (world/deep.js: x 102-120, z 230-246), and the bars of its door you can look
+// in through; Heavy Masher come down at its east end, Kyouhukou is at the west
+export const CAPSULE = { x: 111, y: BASE + 1, z: 238 };
+export const CAPSULE_SEAT = { x: 99, y: BASE + 1, z: 238 };
+const CSPOT = {
+  you: { x: 117, z: 238, yaw: W }, wall: { x: 119, z: 238, yaw: W },
+  gringham: { x: 115, z: 237, yaw: W }, hm2: { x: 115, z: 239, yaw: W }, hm3: { x: 116, z: 236, yaw: W }, hm4: { x: 116, z: 240, yaw: W },
+  kyouhukou: { x: 105, z: 238, yaw: E },
+};
+// four of Heavy Masher come down in the Capsule (the fifth went to Neuronist's chamber), and the three elves of Tenmu
+const HMK = ['gringham', 'hm2', 'hm3', 'hm4'], ELVES = ['elf1', 'elf2', 'elf3'];
+const PRESET = { gringham: 'gringham', hm2: 'mercenary', hm3: 'mercenary', hm4: 'soldier', erya: 'erya', elf1: 'elf_slave', elf2: 'elf_slave', elf3: 'elf_slave' };
+const TNAME = { gringham: 'Gringham', hm2: 'A worker of Heavy Masher', hm3: 'A worker of Heavy Masher', hm4: 'A worker of Heavy Masher', erya: 'Erya Uzruth', elf1: 'One of Erya\'s elves', elf2: 'One of Erya\'s elves', elf3: 'One of Erya\'s elves' };
+// Tenmu on the sand, where Foresight will come down after them; and where they are when it is over
+const TSPOT = {
+  you: { x: 54, z: 163, yaw: W }, erya: { x: 51, z: 159, yaw: W }, elf1: { x: 54, z: 157, yaw: W }, elf2: { x: 55, z: 159, yaw: W }, elf3: { x: 54, z: 161, yaw: W },
+  beast: { x: 40, z: 159, yaw: E }, after: { x: 51, z: 168, yaw: W },
+};
+// A worker of the other teams as a battle unit (data/monsters.js: gringham, erya, worker)
+function teamUnit(k, side) {
+  const id = k === 'gringham' || k === 'erya' ? k : 'worker';
+  const u = unitFromMonster(id, side, { uid: 'tm_' + k, name: TNAME[k], model: PRESET[k] });
+  u.key = k;
+  if (side === 'ally') u.controlled = false;
+  return u;
+}
+// Hamsuke is in the Tomb if Momon took her (sim/director.js hamsuke); otherwise one of Aura's beasts tests Erya
+const hamsukeIn = (S) => !!S.flags['hamsuke.gone'] && !S.flags['hamsuke.dead'] && !S.flags['hamsuke.player'];
+export function beastUnit(S, side = 'enemy') { return unitFromMonster(hamsukeIn(S) ? 'hamsuke_tomb' : 'aura_beast', side, { uid: 'tomb_beast' }); }
+// tie each unit to the actor standing for it in the room, so the fight starts where they stand (game.js)
+function standing(v, units, ids) { units.forEach((u, i) => { const e = ids[i] && v.find(ids[i]); if (e) u.ent = e; }); return units; }
+const CAPSULE_IDS = ['raid_kyou', ...[0, 1, 2, 3, 4, 5].map((i) => 'raid_roach' + i)];
+// Kyouhukou and as many of his kin as can get at you
+export function capsuleFoes(side = 'enemy') { return [unitFromMonster('kyouhukou', side, { uid: 'kyouhukou' }), ...[1, 2, 3, 4, 5, 6].map((i) => unitFromMonster('roach', side, { uid: 'roach' + i }))]; }
 
 // One of Foresight as they fight (data/story_recruits.js: their classes, gear and martial arts), on either side.
 // The master of the Tomb on the sand: he stands and lets them come at him for a turn or two, and then takes his time,
@@ -65,6 +111,8 @@ export function foresightUnit(g, id, side) {
 }
 // Foresight who are here: alive, and not yours already
 export const foresightHere = (S) => FORESIGHT_IDS.filter((id) => !S.npcs[id] || (S.npcs[id].alive && !S.npcs[id].guildNPC && !S.npcs[id].inParty));
+// and of those, the ones at the Tomb that night: none, if you hired them away or talked them out of it
+export const foresightGoing = (S) => (S.flags['foresight.hired'] || S.flags['foresight.stopped'] ? [] : foresightHere(S));
 
 // How likely the master of the Tomb is to grant what you ask him for them: your bearing and your words, and above
 // all what the Tomb thinks of you (its servants by their rank; the Ring's bearer is one of the guild to it).
@@ -79,7 +127,9 @@ export function pleaChance(S, base) {
 }
 
 export class WorkersRaid {
-  constructor(v) { this.v = v; this.g = v.g; this.out = { how: 'lost', fought: false, beaten: false, watched: false }; }
+  // out.how: what came of Foresight ('lost', 'spared', 'arche', 'mine'); out.team: whom you went with ('fs', 'hm',
+  // 'tenmu'); out.hm and out.tenmu: what came of those teams, if you saw it ('saved' or 'lost')
+  constructor(v) { this.v = v; this.g = v.g; this.out = { how: 'lost', fought: false, beaten: false, watched: false, team: 'fs', hm: null, tenmu: null }; }
   get S() { return this.g.S; }
   // Foresight standing where you are: drawn as the people you met in Arwintar, if you did
   putFolk(id, at) {
@@ -88,35 +138,225 @@ export class WorkersRaid {
     e.raid = id;
     return e;
   }
-  here() { return foresightHere(this.S); }
+  here() { return foresightGoing(this.S); }
+  // one of the other teams standing where you are
+  putWorker(k, at) {
+    const e = this.v.put(PRESET[k], { ...at, y: at.y ?? BASE + 1 }, { model: presetModel(PRESET[k], { seed: 'workers' + k }), talk: `Speak to ${TNAME[k]}`, id: 'raid_' + k, name: TNAME[k] });
+    e.raid = k;
+    return e;
+  }
 
   // ------------------------------------------------------------------ in
   start() {
     const v = this.v;
     if (v.why === 'raidwatch') return this.watchStart();
-    const g = this.g, I = FLOOR_DEFS.f1.fromUp;
+    const g = this.g, I = FLOOR_DEFS.f1.fromUp, folk = this.here();
     v.stage = 'raid_f1';
     g.placePlayer({ x: I.x, y: BASE + 1, z: I.z }, I.yaw ?? 0);
     g.camera.yaw = (I.yaw ?? 0) + Math.PI;
-    this.here().forEach((id, i) => this.putFolk(id, { x: I.x - 1.5 + (i % 2) * 3, z: I.z + 1.5 + Math.floor(i / 2) * 1.6, yaw: Math.PI }));
+    folk.forEach((id, i) => this.putFolk(id, { x: I.x - 1.5 + (i % 2) * 3, z: I.z + 1.5 + Math.floor(i / 2) * 1.6, yaw: Math.PI }));
+    // the other two teams at the foot of the stair with you
+    this.putWorker('gringham', { x: I.x - 3, z: I.z + 4, yaw: Math.PI });
+    this.putWorker('erya', { x: I.x + 3, z: I.z + 4, yaw: Math.PI });
     g.journal('You went down into the Great Tomb of Nazarick with the workers.', true);
-    v.say('The First Floor', 'The stair goes down a long way. At the foot of it are catacombs of old grey stone, cold and dry, and much bigger than a tomb on the grassland has any right to be. The teams split up at the first crossing: Gringham\'s Heavy Masher one way, Erya\'s Tenmu another, each after the best of it before the others.\n\nImina finds a side room off a passage nobody else has taken, a small square room with a floor of polished stone and nothing in it at all. "Too clean," she says. Hekkeran grins and steps in anyway.',
+    const opts = [];
+    if (folk.length) opts.push({ label: 'Stay with Foresight', fn: () => this.foresightRoom() });
+    opts.push({ label: 'Go with Gringham and Heavy Masher', fn: () => this.capsuleIn() }, { label: 'Go with Erya Uzruth and his elves', fn: () => this.tenmuIn() });
+    v.say('The First Floor', `The stair goes down a long way. At the foot of it are catacombs of old grey stone, cold and dry, and much bigger than a tomb on the grassland has any right to be. The teams split up at the first crossing, each after the best of it before the others: Gringham's Heavy Masher down the left-hand passage, Erya Uzruth and his three elves down the right${folk.length ? ', Foresight straight on' : ''}.\n\nWhom do you go with?`, opts);
+  }
+  // with Foresight: Imina finds a side room
+  foresightRoom() {
+    this.out.team = 'fs';
+    this.v.say('The First Floor', 'Imina finds a side room off a passage nobody else has taken, a small square room with a floor of polished stone and nothing in it at all. "Too clean," she says. Hekkeran grins and steps in anyway.',
       [{ label: 'Step in after him', fn: () => this.trap() }, { label: 'Hold back and call him out of there', fn: () => this.trap(true) }]);
   }
-  // the room is a teleport trap: a circle of light on the floor, and somewhere else
-  trap(held) {
-    const g = this.g, v = this.v;
+
+  // ------------------------------------------------------------------ Heavy Masher, in the Black Capsule
+  capsuleIn() {
+    const g = this.g, v = this.v, S = this.S;
+    v.clear();
+    v.stage = 'raid_capsule';
+    this.out.team = 'hm';
+    g.placePlayer({ x: CSPOT.you.x, y: BASE + 1, z: CSPOT.you.z }, CSPOT.you.yaw);
+    g.camera.yaw = CSPOT.you.yaw + Math.PI;
+    for (const k of HMK) this.putWorker(k, CSPOT[k]);
+    this.putCapsule();
+    NZ.meetFolk(S, ['kyouhukou']);
+    const foes = capsuleFoes(), friends = HMK.map((k) => teamUnit(k, 'ally'));
+    v.say('The Black Capsule', 'Gringham leads his men down a passage that goes on longer than it should. At the end of it the floor lights up under all of you at once, a circle of white light, and then you are somewhere else: somewhere close and dark and loud with a dry, endless rustling.\n\nSomebody gets a torch going. The walls are moving. The floor is moving. The low ceiling is moving: cockroaches, thousands upon thousands of them, as long as your hand, as long as your arm, pouring over each other. Only four of Heavy Masher came down with you. The fifth man is not here, and nobody saw where he went.\n\nAt the far end of the room something stands up on its hind legs: a cockroach no taller than your knee, with a tiny gold crown, a red cape edged in gold thread and a little sceptre with a white stone. "Welcome," it says, in a voice like dry leaves, "to the Black Capsule. I am Kyouhukou, its lord. My children are so very hungry."\n\n"Formation!" Gringham roars. "Back to back, you dogs!"', [
+      { label: 'Fight beside Gringham', threat: g.threat(foes, friends), fn: () => this.capsuleFight() },
+      { label: 'Get your back to the wall and watch', fn: () => this.capsuleWatch('wall') },
+    ]);
+  }
+  // Kyouhukou and a few of his kin where you can see them (the rest are the walls)
+  putCapsule() {
+    // the one torch Heavy Masher get going is the only light in the room (game.js envUpdate)
+    this.v.torch = { x: CAPSULE.x + 0.5, y: CAPSULE.y, z: CAPSULE.z + 0.5, r: 12 };
+    const v = this.v;
+    this.kyou = v.put('roach_king', { ...CSPOT.kyouhukou, y: BASE + 1 }, { talk: 'Look at Kyouhukou', id: 'raid_kyou', name: 'Kyouhukou', reach: 5 });
+    [[104, 235], [104, 241], [107, 233], [107, 243], [108, 237], [108, 239]].forEach(([x, z], i) => v.put('roach', { x, y: BASE + 1, z, yaw: E }, { id: 'raid_roach' + i, name: 'A roach' }));
+  }
+  capsuleFight() {
+    const g = this.g, S = this.S;
+    this.out.fought = true;
+    g.setFlag('heavymasher.seen', 1);
+    CH.addKarma(S.player, 3);
+    const allies = standing(this.v, HMK.map((k) => teamUnit(k, 'ally')), HMK.map((k) => 'raid_' + k)), enemies = standing(this.v, capsuleFoes(), CAPSULE_IDS);
+    g.ui.closeScene(); g.mode = 'explore';
+    g.startBattle({ enemies, allies, center: CAPSULE, title: 'Kyouhukou, in the Black Capsule', canFlee: false, from: CSPOT.kyouhukou, meta: { workers: true, nazarick: true, lethal: false }, onEnd: (res) => {
+      g.mode = 'scene';
+      this.fallen(allies);
+      if (res.state === 'victory') return this.capsuleWon('fought');
+      this.out.beaten = true;
+      this.out.hm = 'lost';
+      for (const k of HMK) this.down('raid_' + k);
+      this.v.say('The Black Capsule', 'The swarm comes over you like a black tide, over your boots, your knees, your face. The last thing you hear clearly is Gringham bellowing for his men, and then not bellowing.\n\nThen the rustling stops all at once, as if a door had been shut on it, and a bony hand rests on your forehead. "Not this one," says a voice from very far away. "This one touched nothing. Forget." [Control Amnesia].', [{ label: 'Continue', fn: () => this.leave() }]);
+    } });
+  }
+  // watched: from the wall of the Capsule (you came down with them), or from the bars of its door (Lupusregina's Gate)
+  capsuleWatch(how) {
+    const g = this.g, S = this.S;
+    this.out.watched = true;
+    g.setFlag('heavymasher.seen', 1);
+    const a = standing(this.v, HMK.map((k) => teamUnit(k, 'ally')), HMK.map((k) => 'raid_' + k)), b = standing(this.v, capsuleFoes(), CAPSULE_IDS);
+    for (const k of HMK) { const e = this.v.find('raid_' + k); if (e) e.model.visible = false; }
+    if (this.kyou) this.kyou.model.visible = false;
+    g.spectateBout(null, null, null, { units: { a, b }, mid: CAPSULE, seat: how === 'bars' ? CAPSULE_SEAT : { ...CSPOT.wall, y: BASE + 1 }, bell: false, title: 'Heavy Masher against Kyouhukou', nameA: 'Heavy Masher', nameB: 'Kyouhukou and his kin',
+      note: how === 'bars' ? 'through the bars of the door' : 'from the wall of the Capsule', from: how === 'bars' ? 'Through the bars' : 'From the wall', onDone: (r) => {
+        g.mode = 'scene';
+        for (const k of HMK) { const e = this.v.find('raid_' + k); if (e) e.model.visible = true; }
+        if (this.kyou) this.kyou.model.visible = true;
+        this.fallen(a);
+        if (r.winner === 'a') return this.capsuleWon(how);
+        this.out.hm = 'lost';
+        for (const k of HMK) this.down('raid_' + k);
+        if (how === 'bars') return this.boxBack('The roaches cover them. It takes a long time, and none of it is quiet, and then the floor of the Capsule is only moving again.\n\n"Kyouhukou likes to keep them a while, after," Lupusregina says comfortably. "In the walls. Seen enough? Back to the box!"');
+        this.v.say('The Black Capsule', 'The roaches cover them. It takes a long time, and none of it is quiet. Then the floor is only moving again, and the thing in the crown turns its feelers toward you, where you stand with your back to the crawling wall.\n\nA Gate opens in the dark beside you, and a skeleton in a black robe looks out of it. "Not that one, Kyouhukou," he says. "That one touched nothing." A bony hand rests on your forehead. "Forget." [Control Amnesia].', [{ label: 'Continue', fn: () => this.leave() }]);
+      } });
+  }
+  // Heavy Masher beat him: the master lets them go, with the night taken out of their heads
+  capsuleWon(how) {
+    const g = this.g, S = this.S;
+    this.out.hm = 'saved';
+    g.setFlag('heavymasher.saved', 1);
+    NZ.addHeat(S, how === 'fought' ? 10 : 5);
+    if (this.kyou) { this.kyou.state = 'dead'; this.kyou.pose = 'dead'; }
+    const by = how === 'fought' ? 'you and Gringham and his men' : 'Gringham and his men';
+    if (how === 'bars') return this.boxBack(`Against everything Lupusregina expected, Kyouhukou goes down, his crown rolling away across the floor, and the swarm drags him into the walls.\n\n"Oh no," Lupusregina says, delighted. "He'll sulk for a month." She listens to something only she can hear. "The master says the ones who beat a guardian go home. Without tonight in their heads. Back to the box!"`);
+    this.v.say('The Black Capsule', `Kyouhukou goes down, his little crown rolling away across the floor, and the swarm drags him back into the walls with it. For a moment there is nothing in the Capsule but ${by}, breathing hard in the torchlight.\n\nThen a Gate opens in the dark, and a skeleton in a black robe steps out of it and looks at the four of them, and at you, and at the crown on the floor. "Kyouhukou will be unbearable about this for a month," he says. "You beat one of my guardians in his own room. Go home, all of you. You will not remember the way." He lifts a hand. "[Control Amnesia]."`, [{ label: 'Continue', fn: () => this.leave() }]);
+  }
+
+  // ------------------------------------------------------------------ Tenmu, on the sand of the Amphitheatre
+  tenmuIn() {
+    const g = this.g, v = this.v, S = this.S, ham = hamsukeIn(S);
     v.clear();
     v.stage = 'raid';
+    this.out.team = 'tenmu';
+    g.placePlayer({ x: TSPOT.you.x, y: BASE + 1, z: TSPOT.you.z }, TSPOT.you.yaw);
+    g.camera.yaw = TSPOT.you.yaw + Math.PI;
+    for (const k of ['erya', ...ELVES]) this.putWorker(k, TSPOT[k]);
+    this.putBeast();
+    v.put('aura', { ...SPOT.aura, y: BASE + 1 }, { talk: 'Look at Aura', id: 'raid_aura', name: 'Aura Bella Fiora' });
+    NZ.meetFolk(S, ['aura']);
+    const beast = ham ? '"Hamsuke! These ones are yours. The master wants to see what all that training\'s worth." A great silver-furred beast the size of a cart gets up off the sand, its tail swinging like a chain. "At last, de gozaru!" it says. "This one shall show the fruits of her training!"' : '"Fen\'s asleep, so you get this one." She whistles, and a wolf the size of a horse pads out onto the sand, grey and scarred.';
+    v.say('The Amphitheatre', `Erya's passage ends in a plain stone room, and the floor of it lights up under all of you, and then there is sand under your boots and a sky over you that cannot be a sky, a long way under the earth. Tiers of white seats go up all round, full of figures that do not move: golems, row on row.\n\nA dark-elf girl with a whip at her belt hops down off the wall of the arena. "Oh, good, you're here." She looks Erya up and down. "You're the one with the sword." She looks over her shoulder. ${beast}\n\nErya laughs. "They set an animal on me. On me." He draws his sword. "Elves! Bless me, and keep out of my way."`, [
+      { label: 'Stand with Erya', threat: g.threat([beastUnit(S)], [teamUnit('erya', 'ally')]), fn: () => this.tenmuFight() },
+      { label: 'Stand back by the wall with the elves, and watch', fn: () => this.tenmuWatch('wall') },
+    ]);
+  }
+  putBeast() {
+    const ham = hamsukeIn(this.S);
+    this.beast = this.v.put(ham ? 'hamster' : 'dire_wolf', { ...TSPOT.beast, y: BASE + 1 }, { model: presetModel(ham ? 'hamster' : 'dire_wolf', { seed: 'tomb_beast', scale: ham ? 1 : 1.6 }), talk: ham ? 'Look at Hamsuke' : 'Look at the wolf', id: 'raid_beast', name: ham ? 'Hamsuke' : 'One of Aura\'s beasts', reach: 5 });
+  }
+  tenmuFight() {
+    const g = this.g, S = this.S;
+    this.out.fought = true;
+    g.setFlag('tenmu.seen', 1);
+    CH.addKarma(S.player, 2);
+    const allies = standing(this.v, [teamUnit('erya', 'ally')], ['raid_erya']);
+    g.ui.closeScene(); g.mode = 'explore';
+    g.startBattle({ enemies: standing(this.v, [beastUnit(S)], ['raid_beast']), allies, center: SAND, title: hamsukeIn(S) ? 'Hamsuke, on the sand of the Amphitheatre' : 'Aura\'s wolf, on the sand of the Amphitheatre', canFlee: false, from: TSPOT.beast, meta: { workers: true, nazarick: true, lethal: false }, onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') return this.tenmuWon('fought');
+      this.out.beaten = true;
+      this.out.tenmu = 'lost';
+      this.down('raid_erya');
+      this.v.say('The sand', `You go down on the sand and cannot get up. From there you see the rest of it: Erya on one knee, his sword gone, screaming at his elves. "Heal me! Heal me, you animals, that is what I paid for!" The three elves look at each other. Then one of them laughs, and then all three are laughing.\n\nThen ${hamsukeIn(S) ? 'Hamsuke\'s paw' : 'the wolf'} comes down on his face.\n\nA small dark hand pats your cheek. "You're not one of the thieves, the master says," Aura tells you. "Lie still." Then a bony hand on your forehead, and a voice from very far away: "Forget." [Control Amnesia].`, [{ label: 'Continue', fn: () => this.leave() }]);
+    } });
+  }
+  tenmuWatch(how) {
+    const g = this.g, S = this.S, ham = hamsukeIn(S);
+    this.out.watched = true;
+    g.setFlag('tenmu.seen', 1);
+    const e = this.v.find('raid_erya');
+    if (e) e.model.visible = false;
+    if (this.beast) this.beast.model.visible = false;
+    const seat = how === 'box' ? BOX : { x: 58, y: BASE + 1, z: 159 };
+    g.spectateBout(null, null, null, { units: { a: standing(this.v, [teamUnit('erya', 'ally')], ['raid_erya']), b: standing(this.v, [beastUnit(S)], ['raid_beast']) }, mid: SAND, seat, bell: false, title: `Erya Uzruth against ${ham ? 'Hamsuke' : 'Aura\'s wolf'}`, nameA: 'Erya Uzruth', nameB: ham ? 'Hamsuke' : 'Aura\'s wolf',
+      note: how === 'box' ? 'from the guild\'s box' : 'from the wall of the arena', from: how === 'box' ? 'From the guild\'s box' : 'From the wall of the sand', onDone: (r) => {
+        g.mode = 'scene';
+        if (e) e.model.visible = true;
+        if (this.beast) this.beast.model.visible = true;
+        if (r.winner === 'a') return this.tenmuWon(how);
+        this.out.tenmu = 'lost';
+        this.down('raid_erya');
+        const end = `Erya goes down on one knee, his sword gone. "Heal me!" he screams at the elves. "Heal me, you animals, that is what I paid for!" The three of them look at each other. Then one of them laughs, and then all three are laughing.\n\nThen ${ham ? 'Hamsuke\'s paw' : 'the wolf'} comes down on his face. When it is over, the elves walk over to what is left of him, and one of them kicks it.\n\n"Huh," says Aura. "They really didn't like him." She waves the three of them over to her. "You three, come here. I'll find you something to do."`;
+        if (how === 'box') return this.boxBack(`${end}\n\n"Hamsuke's coming along nicely!" says Lupusregina.`, true);
+        this.v.say('The sand', end, [{ label: 'Continue', fn: () => this.foresightArrive() }]);
+      } });
+  }
+  // Erya's side beat the beast: Aura is not pleased, and the master's rule holds
+  tenmuWon(how) {
+    const g = this.g, S = this.S;
+    this.out.tenmu = 'saved';
+    g.setFlag('tenmu.saved', 1);
+    NZ.addHeat(S, how === 'fought' ? 10 : 5);
+    if (this.beast) { this.beast.state = 'sleep'; this.beast.pose = 'sleep'; }
+    const t = `${hamsukeIn(S) ? 'Hamsuke rolls over on the sand with all four paws in the air. "This one yields, de gozaru!"' : 'The wolf backs off across the sand with its ears flat.'}\n\nAura stares. "Huh." She does not sound angry, exactly. "The master says anyone who beats one of us gets to go home. Without remembering any of it." She points at the wall. "Sit there and don't move." Erya sits, very straight, with his sword across his knees. The three elves do not go and sit with him. They go and stand by Aura instead, and after a moment she lets them.`;
+    if (how === 'box') return this.boxBack(`${t}\n\n"Oooh, Hamsuke's going to be sulking," says Lupusregina.`, true);
+    this.v.say('The sand', t, [{ label: 'Continue', fn: () => this.foresightArrive() }]);
+  }
+  // after Tenmu's test, Foresight come down on the same sand (or, without them, the night is over for you)
+  foresightArrive() {
+    const g = this.g, v = this.v;
+    this.moveTenmu();
+    if (!this.here().length) return v.say('The sand', 'Nobody else comes down onto the sand. After a while a skeleton in a black robe walks out across it to where you are, unhurried, and looks at you for a long moment. "You touched nothing," he says. "Forget." [Control Amnesia].', [{ label: 'Continue', fn: () => this.leave() }]);
     g.placePlayer({ x: SPOT.you.x, y: BASE + 1, z: SPOT.you.z }, SPOT.you.yaw);
+    this.trap(false, true);
+  }
+  // Erya, his elves and the beast off the middle of the sand, where they are out of the way of what comes next
+  moveTenmu() {
+    for (const [i, k] of ['erya', ...ELVES].entries()) {
+      const e = this.v.find('raid_' + k);
+      if (!e) continue;
+      const at = k === 'erya' ? TSPOT.after : { x: SPOT.aura.x - 2 + i, z: SPOT.aura.z - 3 };
+      e.body.pos.x = at.x + 0.5; e.body.pos.z = at.z + 0.5;
+    }
+    if (this.beast) { this.beast.body.pos.x = 36.5; this.beast.body.pos.z = 152.5; }
+  }
+  // someone of the other teams who is dead now: lying where they stand
+  down(id) { const e = this.v.find(id); if (e) { e.state = 'dead'; e.pose = 'dead'; } }
+  // those of a team who went down in a fight they won anyway
+  fallen(units) { for (const u of units) if (!u.alive && u.key) this.down('raid_' + u.key); }
+  // the room is a teleport trap: a circle of light on the floor, and somewhere else
+  // already: you are on the sand already (you came down with Tenmu), and Foresight come down in front of you
+  trap(held, already = false) {
+    const g = this.g, v = this.v;
+    if (!already) {
+      v.clear();
+      v.stage = 'raid';
+      g.placePlayer({ x: SPOT.you.x, y: BASE + 1, z: SPOT.you.z }, SPOT.you.yaw);
+    }
     g.camera.yaw = SPOT.you.yaw + Math.PI;
     for (const id of this.here()) this.putFolk(id, SPOT[id]);
     this.ainz = v.put('ainz', { ...SPOT.ainz, y: BASE + 1 }, { talk: 'Look at Ainz Ooal Gown', id: 'raid_ainz', name: 'Ainz Ooal Gown', reach: 5 });
-    v.put('aura', { ...SPOT.aura, y: BASE + 1 }, { talk: 'Look at Aura', id: 'raid_aura', name: 'Aura Bella Fiora' });
+    const aura = v.find('raid_aura');
+    if (aura) { aura.body.pos.x = SPOT.aura.x + 0.5; aura.body.pos.z = SPOT.aura.z + 0.5; } else v.put('aura', { ...SPOT.aura, y: BASE + 1 }, { talk: 'Look at Aura', id: 'raid_aura', name: 'Aura Bella Fiora' });
     v.put('mare', { ...SPOT.mare, y: BASE + 1 }, { talk: 'Look at Mare', id: 'raid_mare', name: 'Mare Bello Fiore' });
     NZ.meetFolk(this.S, ['ainz', 'aura', 'mare']);
-    const first = held ? '"Come out of there," you say, and Hekkeran laughs and turns round to answer you, and the whole floor of the room lights up under his feet, and under yours, a long way outside it. ' : 'A circle of light opens on the floor under all of you at once. ';
-    v.say('The Amphitheatre', `${first}Then there is sand under your boots, and air that smells of grass and summer, and a sky over you that cannot be a sky, a long way under the earth.\n\nYou are standing in an arena. Tiers of white seats go up all round it, full of figures that do not move: golems, row upon row, an audience of stone. Two dark-elf children stand on the sand in front of you, a girl with a whip at her belt and a boy clutching a staff, and between them a skeleton in a robe of black and gold, red lights in the holes of its eyes, comes walking across the sand toward you as if he has all the time in the world.\n\n"Thieves," he says, "in the tomb of my friends." He stops. "Before you die, I will hear who sent you."\n\nBeside you Hekkeran wets his lips. You can see him getting a story ready.`, [
+    const first = already ? 'Then the middle of the sand lights up, and four more workers stumble out of nowhere with their weapons out: Foresight, from Arwintar. Hekkeran sees you and his mouth falls open. Aura goes back across the sand to stand by her brother, who has come out clutching a staff. '
+      : `${held ? '"Come out of there," you say, and Hekkeran laughs and turns round to answer you, and the whole floor of the room lights up under his feet, and under yours, a long way outside it. ' : 'A circle of light opens on the floor under all of you at once. '}Then there is sand under your boots, and air that smells of grass and summer, and a sky over you that cannot be a sky, a long way under the earth.\n\nYou are standing in an arena. Tiers of white seats go up all round it, full of figures that do not move: golems, row upon row, an audience of stone. Two dark-elf children stand on the sand in front of you, a girl with a whip at her belt and a boy clutching a staff. `;
+    v.say('The Amphitheatre', `${first}Between them a skeleton in a robe of black and gold, red lights in the holes of its eyes, comes walking across the sand toward you as if he has all the time in the world.\n\n"Thieves," he says, "in the tomb of my friends." He stops. "Before you die, I will hear who sent you."\n\nBeside you Hekkeran wets his lips. You can see him getting a story ready.`, [
       { label: 'Let Hekkeran answer', fn: () => this.lie() },
       { label: 'Speak first: tell him the truth (a noble of the Empire paid for this)', fn: () => this.truth() },
       { label: 'Draw steel beside Foresight', fight: true, threat: this.threat(), fn: () => this.fightAinz('drawn') },
@@ -232,39 +472,94 @@ export class WorkersRaid {
   afterword() {
     const g = this.g, o = this.out, S = this.S;
     if (this.v.why === 'raidwatch') {
-      const t = { lost: 'You watched from the guild\'s box of the Amphitheatre as the master of the Tomb killed Foresight on the sand.', mine: 'You went down onto the sand of the Amphitheatre and killed Foresight yourself, while the master of the Tomb watched.', arche: 'You asked the master of the Tomb for the girl, Arche of Foresight, and he gave her to you: she went home with the night taken from her head. The other three died on the sand.', spared: 'Foresight beat the master of the Tomb on the sand of the Amphitheatre, and he let them go, their memories taken.' }[o.how];
+      // you remember all of it: Foresight's end (if they were there), and whatever else Lupusregina showed you
+      const beast = hamsukeIn(S) ? 'Hamsuke' : 'one of Aura\'s beasts';
+      const seen = [
+        this.hadForesight ? ({ lost: 'You watched from the guild\'s box of the Amphitheatre as the master of the Tomb killed Foresight on the sand.', mine: 'You went down onto the sand of the Amphitheatre and killed Foresight yourself, while the master of the Tomb watched.', arche: 'You asked the master of the Tomb for the girl, Arche of Foresight, and he gave her to you: she went home with the night taken from her head. The other three died on the sand.', spared: 'Foresight beat the master of the Tomb on the sand of the Amphitheatre, and he let them go, their memories taken.' })[o.how] : null,
+        o.tenmu === 'lost' ? `You watched ${beast} kill Erya Uzruth of Tenmu on the sand; his own elves laughed at him.` : o.tenmu === 'saved' ? `You watched Erya Uzruth of Tenmu beat ${beast} on the sand; the master let him go, his memory taken.` : null,
+        o.hm === 'lost' ? 'Through the bars of the Black Capsule you watched Kyouhukou\'s swarm take Gringham and Heavy Masher.' : o.hm === 'saved' ? 'Through the bars of the Black Capsule you watched Gringham and Heavy Masher beat Kyouhukou; the master let them go, their memories taken.' : null,
+      ].filter(Boolean);
+      const t = seen.join(' ') || 'You watched from the guild\'s box of the Amphitheatre the night the workers came into the Tomb.';
       g.journal(t, true);
       return this.v.say('Back on the grass', `The Gate lets you out on the grass outside the Tomb's walls, under the stars. Somewhere behind you, Lupusregina is humming.\n\n${t}`);
     }
     if (o.beaten) for (const c of g.partyChars()) c.hp = Math.max(1, c.hp);
-    const t = {
-      spared: 'You went into the Great Tomb of Nazarick with the workers. You remember the stair going down, and nothing after it, until you woke on the grass outside Carne Village. Foresight woke beside you, all four of them, with no more idea how they got there than you have.',
-      arche: 'You went into the Great Tomb of Nazarick with the workers. You remember the stair going down, and nothing after it, until you woke on the grass outside Carne Village, alone. Nobody else who went down that stair has been seen since but Arche of Foresight, who walked home to Arwintar knowing as little as you.',
-      lost: 'You went into the Great Tomb of Nazarick with the workers. You remember the stair going down, and nothing after it, until you woke on the grass outside Carne Village. None of the others came out.',
-    }[o.how];
-    g.journal(t, true);
-    return this.v.say('Outside Carne Village', `You wake in wet grass with the sun in your eyes, outside the fence of Carne Village. Your head aches. You remember a stair going down into the dark under a white tomb, and torches, and Hekkeran grinning over his shoulder at you. After that there is nothing at all.${o.beaten ? ' Every bone in your body hurts, and you do not know why.' : ''}${o.how === 'spared' ? '\n\nFour people are sitting up in the grass around you, holding their heads: Hekkeran, Imina, Roberdyck and Arche. None of them knows how they got here either.' : ''}`);
+    // who woke beside you outside Carne: whoever came out of it alive with you
+    const woke = [o.how === 'spared' ? 'Foresight, all four of them' : null, o.hm === 'saved' ? 'Gringham and three of Heavy Masher' : null, o.tenmu === 'saved' ? 'Erya Uzruth' : null].filter(Boolean);
+    let t = 'You went into the Great Tomb of Nazarick with the workers. You remember the stair going down, and nothing after it, until you woke on the grass outside Carne Village.';
+    t += woke.length ? ` ${andList(woke)} woke beside you, with no more idea how they got there than you have.` : '';
+    if (o.how === 'arche') t += ' Of Foresight, only Arche has been seen since: she walked home to Arwintar, knowing as little as you.';
+    t += ' None of the others came out.';
+    g.journal(t.replace(/^./, (c) => c.toUpperCase()), true);
+    const last = o.team === 'hm' ? 'Gringham\'s broad back going down ahead of you' : o.team === 'tenmu' ? 'Erya Uzruth complaining about the damp' : 'Hekkeran grinning over his shoulder at you';
+    const who = [o.how === 'spared' ? 'Hekkeran, Imina, Roberdyck and Arche' : null, o.hm === 'saved' ? 'Gringham and three of his men' : null, o.tenmu === 'saved' ? 'Erya Uzruth, his sword across his knees' : null].filter(Boolean);
+    return this.v.say('Outside Carne Village', `You wake in wet grass with the sun in your eyes, outside the fence of Carne Village. Your head aches. You remember a stair going down into the dark under a white tomb, and torches, and ${last}. After that there is nothing at all.${o.beaten ? ' Every bone in your body hurts, and you do not know why.' : ''}${who.length ? `\n\nOthers are sitting up in the grass around you, holding their heads: ${andList(who)}. None of them knows how they got here either.` : ''}`);
   }
 
   // ------------------------------------------------------------------ watching, as the Tomb's servant
   watchStart() {
-    const g = this.g, v = this.v;
+    const g = this.g, v = this.v, S = this.S, ham = hamsukeIn(S);
     v.stage = 'raidwatch';
+    this.hadForesight = this.here().length > 0;
+    this.seen = { tenmu: false, hm: false };
     g.placePlayer(BOX, Math.PI);
     g.camera.yaw = 0; g.camera.pitch = 0.45;
     v.put('lupusregina', { ...SPOT.lupus, y: BOX.y }, { talk: 'Speak to Lupusregina Beta', id: 'raid_lupus', name: 'Lupusregina Beta' });
-    for (const id of this.here()) this.putFolk(id, { ...SPOT[id], x: SPOT[id].x - 2 });
+    // Tenmu are on the sand first, with the beast that will test them; Foresight are brought down after
+    for (const k of ['erya', ...ELVES]) this.putWorker(k, TSPOT[k]);
+    this.putBeast();
     this.ainz = v.put('ainz', { ...SPOT.ainz, y: BASE + 1 }, { talk: 'Look at Ainz Ooal Gown', id: 'raid_ainz', name: 'Ainz Ooal Gown', reach: 5 });
     v.put('aura', { ...SPOT.aura, y: BASE + 1 }, { talk: 'Look at Aura', id: 'raid_aura', name: 'Aura Bella Fiora' });
     v.put('mare', { ...SPOT.mare, y: BASE + 1 }, { talk: 'Look at Mare', id: 'raid_mare', name: 'Mare Bello Fiore' });
-    NZ.meetFolk(this.S, ['lupusregina', 'ainz', 'aura', 'mare']);
-    const S = this.S, N = NZ.naz(S), ask = N.rank >= 2 ? 1 : clamp(N.favor / 150, 0.05, 0.9);
-    const folk = this.here();
-    v.say('The guild\'s box', `The Gate lets you out under a canopy of gold, on red carpet, at the rail of a box high over the north stands of a great arena: the Amphitheatre of the Sixth Floor. Below you, on the sand, ${folk.length === 4 ? 'four workers' : 'the workers'} stand back to back with their weapons out, staring up at the golems in the stands: Foresight, from Arwintar. The trap in the First Floor brought them straight here.\n\nThe master of the Tomb walks out across the sand to meet them, unhurried, the dark-elf twins at his heels.\n\n"Best seats in the house!" Lupusregina leans on the rail beside you, chin in her hands. "He likes to see the brave ones himself. They never last long. Well. Want to watch? Or..." She grins at you sideways. "...you could go down and do it for him. He'd like that, I bet."`, [
-      { label: 'Watch from the box', fn: () => this.watchFight(folk, 'box') },
-      { label: 'Ask to go down and face them yourself', fight: true, threat: this.g.threat(folk.map((id) => foresightUnit(g, id, 'enemy'))), fn: () => this.faceThem() },
-      ...(folk.includes('arche') ? [{ label: `Ask the master to spare the girl (${N.rank >= 2 ? 'an Agent may ask' : `${Math.round(ask * 100)}%`}; it costs you in his regard)`, fn: () => this.askForArche(ask) }] : []),
-    ]);
+    NZ.meetFolk(S, ['lupusregina', 'ainz', 'aura', 'mare']);
+    v.say('The guild\'s box', `The Gate lets you out under a canopy of gold, on red carpet, at the rail of a box high over the north stands of a great arena: the Amphitheatre of the Sixth Floor. Below you on the sand a swordsman in a fine blue coat stands with three elves behind him, staring up at the golems in the stands: Erya Uzruth of Tenmu. Across the sand from them ${ham ? 'a great silver-furred beast is getting up and stretching: Hamsuke, Momon\'s mount' : 'a wolf the size of a horse is pacing'}.\n\n"Best seats in the house!" Lupusregina leans on the rail beside you, chin in her hands. "That one's ${ham ? 'Hamsuke\'s' : 'Aura\'s'} test. The big loud ones went to Kyouhukou, on the Second Floor; I can take you to see that too, if you like." She grins at you sideways. ${this.hadForesight ? '"And then the brave ones. Foresight. The master wants those himself."' : '"That\'s all of them this time. The best ones didn\'t come."'}`, this.boxOpts());
+  }
+  // what there is left to see from the box
+  boxOpts() {
+    const S = this.S, ham = hamsukeIn(S), opts = [];
+    if (!this.seen.tenmu) opts.push({ label: `Watch Erya Uzruth against ${ham ? 'Hamsuke' : 'the wolf'}`, fn: () => { this.seen.tenmu = true; this.tenmuWatch('box'); } });
+    if (!this.seen.hm) opts.push({ label: 'Ask Lupusregina to take you to the Black Capsule, to see Heavy Masher', fn: () => this.boxCapsule() });
+    if (this.hadForesight) opts.push(...this.foresightOpts());
+    else opts.push({ label: 'Step into the Gate: you have seen enough', fn: () => this.watchOut() });
+    return opts;
+  }
+  // back up in the box after something you watched, and the next thing to see
+  boxBack(text, onSand = false) {
+    const g = this.g;
+    if (!onSand) { this.clearCapsule(); g.placePlayer(BOX, Math.PI); g.camera.yaw = 0; g.camera.pitch = 0.45; }
+    else this.clearTenmu();
+    this.v.say('The guild\'s box', text, this.boxOpts());
+  }
+  // through Lupusregina's Gate to the bars of the Black Capsule's door, to watch Heavy Masher there
+  boxCapsule() {
+    const g = this.g, v = this.v;
+    this.seen.hm = true;
+    for (const k of HMK) this.putWorker(k, CSPOT[k]);
+    this.putCapsule();
+    NZ.meetFolk(this.S, ['kyouhukou']);
+    g.placePlayer(CAPSULE_SEAT, E);
+    g.camera.yaw = E + Math.PI;
+    v.say('The Black Capsule', 'Lupusregina snaps her fingers, and a Gate opens on the carpet. On the other side of it is a dark stone passage on the Second Floor, and a door of iron bars, and beyond the bars a room where everything moves: walls, floor and ceiling, crawling with cockroaches.\n\nFour men of Heavy Masher stand back to back in the middle of it with one torch between them, Gringham roaring at the dark. At the far end of the room a cockroach no taller than a man\'s knee stands on its hind legs, with a tiny gold crown, a red cape and a little sceptre: Kyouhukou.\n\n"There were five of them," Lupusregina says. "One went to Neuronist instead. Lucky him! Or not."', [{ label: 'Watch through the bars', fn: () => this.capsuleWatch('bars') }]);
+  }
+  clearCapsule() { this.v.torch = null; for (const id of [...HMK.map((k) => 'raid_' + k), 'raid_kyou', ...[0, 1, 2, 3, 4, 5].map((i) => 'raid_roach' + i)]) this.v.drop(id); this.kyou = null; }
+  // Tenmu off the sand once their test is over, so Foresight can be brought down onto it
+  clearTenmu() { for (const k of ['erya', ...ELVES]) this.v.drop('raid_' + k); if (this.beast) { this.v.drop('raid_beast'); this.beast = null; } }
+  // Foresight, for the master: watch them, go down and face them, or ask for the girl
+  foresightOpts() {
+    const g = this.g, S = this.S, N = NZ.naz(S), ask = N.rank >= 2 ? 1 : clamp(N.favor / 150, 0.05, 0.9);
+    const folk = this.here(), show = (fn) => () => { this.foresightOnSand(); fn(); };
+    return [
+      { label: 'Watch Foresight face the master, from the box', fn: show(() => this.watchFight(folk, 'box')) },
+      { label: 'Ask to go down and face Foresight yourself', fight: true, threat: g.threat(folk.map((id) => foresightUnit(g, id, 'enemy'))), fn: show(() => this.faceThem()) },
+      ...(folk.includes('arche') ? [{ label: `Ask the master to spare the girl of Foresight (${N.rank >= 2 ? 'an Agent may ask' : `${Math.round(ask * 100)}%`}; it costs you in his regard)`, fn: show(() => this.askForArche(ask)) }] : []),
+    ];
+  }
+  // Foresight brought down onto the sand (Tenmu, if they are still there, are taken off it; their test went as the
+  // story has it, out of your sight)
+  foresightOnSand() {
+    if (!this.seen.tenmu) { this.seen.tenmu = true; this.out.tenmu = null; }
+    this.clearTenmu();
+    for (const id of this.here()) if (!this.v.find('raid_' + id)) this.putFolk(id, { ...SPOT[id], x: SPOT[id].x - 2 });
   }
   // you go down onto the sand and fight the four of them, for the master
   faceThem() {
@@ -317,6 +612,16 @@ export class WorkersRaid {
       raid_aura: ['Aura Bella Fiora', '"Don\'t look at me," the dark-elf girl says. "Look at him. He\'s the one deciding."'],
       raid_mare: ['Mare Bello Fiore', 'The dark-elf boy hugs his staff and will not look at you. "P-please don\'t make him angry. P-please."'],
       raid_lupus: ['Lupusregina Beta', '"Shh! It\'s about to start." She is grinning like a child at a puppet show.'],
+      gringham: ['Gringham', this.v.stage === 'raid_capsule' ? '"Keep your back to mine," Gringham says, not looking round. "If one of those things gets in your mouth, bite it."' : '"Left-hand passage," Gringham says. "Whatever is down there, Heavy Masher gets it first."'],
+      hm2: ['A worker of Heavy Masher', 'He is counting under his breath, over and over, and has lost count every time.'],
+      hm3: ['A worker of Heavy Masher', '"Where\'s Dolf?" he keeps saying. "He was right behind me. Where\'s Dolf?"'],
+      hm4: ['A worker of Heavy Masher', 'He holds the torch higher, as if that would help.'],
+      erya: ['Erya Uzruth', '"Undefeated," Erya says, to nobody in particular. "Never once, in the arena of Arwintar. Remember that."'],
+      elf1: ['One of Erya\'s elves', 'She does not look at you. She does not look at him either.'],
+      elf2: ['One of Erya\'s elves', 'She stands as far from Erya as he lets her, and flinches when he moves.'],
+      elf3: ['One of Erya\'s elves', 'She is watching the dark-elf girl on the sand, and not with fear.'],
+      raid_kyou: ['Kyouhukou', 'The feelers turn your way, slowly. The little crown glints. "A guest," it says. "How rare."'],
+      raid_beast: hamsukeIn(this.S) ? ['Hamsuke', '"This one has trained very hard, de gozaru," the beast tells you seriously. "Every morning, with Lady Aura."'] : ['One of Aura\'s beasts', 'The wolf looks at you, and through you, and yawns.'],
     }[id];
     if (lines) return this.v.say(...lines);
   }

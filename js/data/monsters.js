@@ -135,12 +135,35 @@ export const MONSTERS = {
     desc: 'A battle maid of the Pleiades: a werewolf who looks like a cheerful red-haired nun, and a cleric who swings her holy symbol like a club. Her smile does not change when she hurts people.' },
   vampire_bride: { name: 'Vampire Bride', lvl: 40, model: 'vampire_bride', tags: ['undead'], hp: 1.5, atk: 1.3, def: 1.1, eva: 15, mag: 1.0, move: 6, abilities: ['attack', 'blood_drain', 'charm_gaze'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'],
     desc: 'One of Shalltear Bloodfallen\'s brides: a pale vampire in a white dress, beautiful until she opens her mouth.' },
+  // The workers' night at the Tomb (game/raid.js, sim/live_events.js workers_raid). The teams and the Tomb's things are
+  // the story's; it gives none of them a level, so every number here is this game's.
+  gringham: { name: 'Gringham', lvl: 17, model: 'gringham', tags: ['humanoid', 'human'], hp: 1.5, atk: 1.25, def: 1.3, move: 4, abilities: ['attack', 'power_strike', 'brutal_swing', 'war_cry'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true,
+    desc: 'The loud, huge leader of Heavy Masher, a worker team of Arwintar: fourteen strong, and the biggest of the teams the noble hired.' },
+  erya: { name: 'Erya Uzruth', lvl: 16, model: 'erya', tags: ['humanoid', 'human'], hp: 1.2, atk: 1.25, def: 1.0, eva: 15, move: 5, abilities: ['attack', 'power_strike', 'instant_slash', 'evasion'], loot: [], coin: [0, 0], dtype: 'slash', unique: true,
+    desc: 'The leader of the worker team Tenmu: a swordsman never beaten in the arena of Arwintar, and never lets anyone forget it. His team is himself and three elf slaves.' },
+  elf_slave: { name: 'Elf slave', lvl: 9, model: 'elf_slave', tags: ['humanoid', 'elf'], hp: 0.8, atk: 0.7, def: 0.7, mag: 1.0, move: 4, ranged: 5, abilities: ['light_healing', 'magic_arrow'], loot: [], coin: [0, 0], dtype: 'arcane',
+    desc: 'One of the three elves Erya Uzruth bought in Arwintar to fight and heal for him.' },
+  parpatra: { name: 'Parpatra Ogrion', lvl: 20, model: 'parpatra', tags: ['humanoid', 'human'], hp: 1.4, atk: 1.3, def: 1.3, eva: 10, move: 4, abilities: ['attack', 'power_strike', 'fortress', 'instant_slash'], loot: [], coin: [0, 0], dtype: 'pierce', unique: true,
+    desc: '"Green Leaf": an old worker of about eighty, the leader of Dragon Hunt, named for the green dragon they slew. His armour is made of its scales.' },
+  worker: { name: 'Worker', lvl: 13, model: 'mercenary', tags: ['humanoid', 'human'], hp: 1.1, atk: 1.05, def: 1.05, move: 4, abilities: ['attack', 'power_strike', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash',
+    desc: 'A worker of one of the teams from Arwintar: an adventurer without a guild, who takes the jobs the guild will not.' },
+  old_guarder: { name: 'Nazarick Old Guarder', lvl: 18, model: 'old_guarder', tags: ['undead'], hp: 1.3, atk: 1.15, def: 1.25, move: 4, abilities: ['attack', 'power_strike', 'shield_bash'], loot: [], coin: [0, 0], dtype: 'slash', resist: { pierce: 0.5, blunt: 1.5, holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'],
+    desc: 'A skeleton warrior of the Great Tomb of Nazarick, in old mail with a round shield, one of the guards its servants can call up out of the ground.' },
+  kyouhukou: { name: 'Kyouhukou', lvl: 32, model: 'roach_king', tags: ['beast', 'boss'], hp: 2.6, atk: 1.2, def: 1.2, eva: 10, mag: 1.0, move: 5, abilities: ['bite', 'fear_aura', 'poison_blade', 'charge'], loot: [], coin: [0, 0], dtype: 'pierce', unique: true, immune: ['fear', 'poison'],
+    desc: 'The Area Guardian of the Black Capsule on the Second Floor: a cockroach about a foot tall who stands on his hind legs, with a small gold crown, a red cape edged in gold thread and a little sceptre, lord of a room full of his kin.' },
+  roach: { name: 'Black Capsule roach', lvl: 7, model: 'roach', tags: ['beast'], hp: 0.6, atk: 0.8, def: 0.6, eva: 20, move: 6, abilities: ['bite', 'infectious_bite'], loot: [], coin: [0, 0], dtype: 'pierce', immune: ['fear'],
+    desc: 'One of Kyouhukou\'s kin: a cockroach as long as your arm. There are always more of them.' },
+  aura_beast: { name: 'One of Aura\'s beasts', lvl: 30, model: 'dire_wolf', look: { scale: 1.6 }, tags: ['beast', 'boss'], hp: 2.8, atk: 1.4, def: 1.1, eva: 10, move: 7, abilities: ['bite', 'fear_aura', 'charge'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, immune: ['fear'],
+    desc: 'A huge wolf from Aura Bella Fiora\'s beasts on the Sixth Floor, sent out to test the workers in Hamsuke\'s place.' },
   shalltear: { name: 'Shalltear Bloodfallen', lvl: 100, model: 'shalltear', tags: ['undead', 'boss'], hp: 6, atk: 4, def: 3, eva: 40, move: 7, abilities: ['attack', 'blood_drain', 'fear_aura', 'nullify'], loot: [], coin: [0, 0], dtype: 'pierce', unique: true, resist: { negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
   albedo: { name: 'Albedo', lvl: 100, model: 'albedo_armor', tags: ['demon', 'boss'], hp: 8, atk: 3.4, def: 5, eva: 25, move: 6, abilities: ['attack', 'cleave', 'taunt', 'fortress', 'guard', 'fear_aura', 'nullify'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { holy: 1.2, fire: 0.5, negative: 0.5 }, immune: ['sleep', 'charm', 'fear'],
     desc: 'The Overseer of the Floor Guardians, a succubus with black wings and horns, here in her full plate of black, Hermes Trismegistus, with a bardiche in her hands. Of all the Guardians she is the hardest to hurt.' },
   cocytus: { name: 'Cocytus', lvl: 100, model: 'cocytus', tags: ['boss'], hp: 7, atk: 4, def: 3.5, move: 5, abilities: ['attack', 'cleave', 'sixfold_slash', 'nullify'], loot: [], coin: [0, 0], dtype: 'slash', unique: true, resist: { cold: 0 } },
   ainz: { name: 'Ainz Ooal Gown', lvl: 100, model: 'ainz', tags: ['undead', 'boss'], hp: 6, atk: 2, def: 3, mag: 5, move: 5, abilities: ['grasp_heart', 'reality_slash', 'negative_burst', 'hellflame_spell', 'black_hole', 'body_of_effulgent_beryl', 'explode_mine', 'perfect_warrior', 'fallen_down', 'ia_shub_niggurath', 'create_death_knight', 'fly', 'nullify', 'magic_immunity'], loot: [], coin: [0, 0], dtype: 'arcane', unique: true, resist: { negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'] },
 };
+// Hamsuke in the Tomb, at her training on the Sixth Floor (game/raid.js): the Wise King of the Forest after Momon took
+// her, as strong as ever; beaten there she is not killed (the forest's own beast is MONSTERS.hamsuke)
+MONSTERS.hamsuke_tomb = { ...MONSTERS.hamsuke, name: 'Hamsuke', unique: false, desc: 'The Wise King of the Forest, now Hamsuke, the beast Momon of E-Rantel rides, training on the Sixth Floor of the Tomb under Aura\'s eye.' };
 
 // Stat block for a monster at a given level (defaults to its base level).
 // The creatures the story's summoning spells call that the bestiary above does not have (data/canon_magic.js).

@@ -109,7 +109,7 @@ function describe(sp, R) {
   if (L.kid) delete L.fem, (L.dress = undefined);
   // hair
   const hs = sp.hairStyle ?? 0, styles = fem ? HAIR_STYLES.f : HAIR_STYLES.m;
-  L.style = styles[hs % styles.length];
+  L.style = typeof hs === 'string' ? (styles.includes(hs) ? hs : styles[0]) : styles[hs % styles.length]; // by name, or by its number
   if (R.noHair || race === 'skeleton') L.bald = true;
   // facial hair: a style by name, true for a short beard; dwarf men wear a long one unless they choose otherwise
   const bd = sp.beard === 'none' || sp.beard === false ? null : sp.beard ?? (R.beard && !fem ? 'long' : null);

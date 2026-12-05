@@ -410,7 +410,7 @@ export function humanoid(sp) {
   return root;
 }
 
-// Four-legged creatures. type: wolf | boar | hamster | soul_eater | horse
+// Four-legged creatures (and the six-legged, rigged on four). type: wolf | boar | hamster | soul_eater | horse | roach | roach_king
 export function quadruped(type, o = {}) {
   if (DETAILED && !o.color) {
     try {
@@ -434,6 +434,8 @@ export function quadruped(type, o = {}) {
     hamster: { c: 0xd8c8b0, c2: 0x9a7a58, bw: 22, bh: 18, bl: 26, leg: 4, head: [16, 13, 12], scale: 1.4, hamster: true },
     soul_eater: { c: 0x2a2a30, c2: 0xddd6c3, bw: 8, bh: 9, bl: 20, leg: 14, head: [5, 7, 9], scale: 1.3, bony: true },
     horse: { c: 0x6a4a30, c2: 0x3a2a1a, bw: 8, bh: 9, bl: 20, leg: 13, head: [5, 7, 9], scale: 1.25, tail: 0x2a1a10 },
+    roach: { c: 0x5a3218, c2: 0x8a5a34, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 0.75 },
+    roach_king: { c: 0x2a1a12, c2: 0x4a2a18, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 1.5 },
   }[type] || {};
   const c = o.color || def.c;
   const g = (part, fn, ox, oy, oz) => new THREE.Mesh(cached('q' + type + part + c, () => fn().geometry(ox, oy, oz)), mat);
@@ -924,6 +926,20 @@ export const PRESETS = {
   imina: { race: 'half_elf', sex: 'f', armor: 'leather', armorCol: 0x3a4a2a, weapon: 'bow', metal: 'wood', hair: 0x8a6a3a, hairStyle: 3 },
   roberdyck: { race: 'human', sex: 'm', armor: 'priest', armorCol: 0x6a6a7a, weapon: 'mace', metal: 'steel', hair: 0x2a2018, beard: true },
   arche: { race: 'human', sex: 'f', armor: 'robe', armorCol: 0x3a3a5a, weapon: 'staff', metal: 'wood', hair: 0xe8d08a, hairStyle: 'short', build: 'slim' },
+  // The other teams of the workers' night at the Tomb (sim/live_events.js workers_raid, game/raid.js). Gringham, huge
+  // in his plate; Erya Uzruth, the arena swordsman, and his three elf slaves; old Parpatra Ogrion, "Green Leaf", in
+  // armour of green dragon scales (the books; that it is plate-shaped and the colours are this game's). The rest of
+  // their looks are this game's.
+  gringham: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0x6a6a72, weapon: 'mace', metal: 'steel', hair: 0x2a1a10, hairStyle: 0, beard: 'short', build: 'stocky', scale: 1.12 },
+  erya: { race: 'human', sex: 'm', armor: 'fine', armorCol: 0x2a3a6a, trim: 0xd4a82a, weapon: 'sword', metal: 'steel', hair: 0xd8c070, hairStyle: 1, build: 'slim' },
+  elf_slave: { race: 'elf', sex: 'f', armor: 'cloth', shirt: 0x8a8070, pants: 0x5a5040, weapon: 'staff', metal: 'wood', hairStyle: 'long', build: 'slim' },
+  parpatra: { race: 'human', sex: 'm', armor: 'plate', armorCol: 0x3a7a3a, trim: 0x2a4a2a, weapon: 'spear', metal: 'steel', hair: 0xe8e6ea, hairStyle: 0, beard: 'long', lines: true, build: 'slim' },
+  // The Tomb's Old Guarders (skeleton warriors in old mail with round shields: the look is this game's), and two of the
+  // Pleiades as the Ninth Floor draws them (data/ninth_folk.js): Yuri Alpha, a dullahan with her hair in a bun and
+  // her spectacles, who fights with her fists; Entoma Vasilissa Zeta, an insect in a maid's dress
+  old_guarder: { race: 'skeleton', armor: 'chain', armorCol: 0x5a5a5a, helm: 'helm', weapon: 'sword', metal: 'iron', shield: true },
+  yuri: { race: 'dullahan', sex: 'f', armor: 'priest', armorCol: 0x3e2440, trim: 0xc9a227, apron: 0xeee6d6, helm: 'maid', hair: 0x1a1a1a, hairStyle: 'bun', glasses: 0xc9a227, weapon: 'fist', metal: 'steel' },
+  entoma: { race: 'insectoid', sex: 'f', armor: 'priest', armorCol: 0x3e2440, trim: 0xc9a227, apron: 0xeee6d6, helm: 'maid', skin: 0x5a3a4a, antennae: 'plumed', eyes: 0xe0a030, weapon: 'none', scale: 0.84 },
   // Gondo Firebeard of Feo Jera (sim/cityfolk.js): a dwarf smith with a red beard
   gondo: { race: 'dwarf', sex: 'm', armor: 'cloth', shirt: 0x6a4a2a, pants: 0x3a2a1a, apron: true, weapon: 'mace', metal: 'iron', hair: 0xb8401a, beard: true, bulky: true },
   lupusregina: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x1a1a1a, helm: 'maid', weapon: 'holy', hair: 0xa02020, hairStyle: 3, skin: 0xd8a888 },
@@ -996,7 +1012,7 @@ export const PRESETS = {
   wisp: { race: 'angel', armor: 'robe', armorCol: 0xf0ecd8, skin: 0xf8f0d8, hair: 0xf0e0a0, scale: 0.55 },
 };
 export function presetModel(name, o = {}) {
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse') return quadruped(name, o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
   const p = PRESETS[name] || PRESETS.bandit;
   return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));

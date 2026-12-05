@@ -203,6 +203,7 @@ test('with the workers into the Tomb: tell its master the truth and ask for all 
   assert.equal(g.scenes.active.ev.id, 'workers_raid', 'the event waits on you in the Tomb');
   assert.equal(g.shown.title, 'The First Floor');
   assert.ok(F.every((id) => g.tomb.find('raid_' + id)), 'Foresight beside you');
+  pick(g, /Stay with Foresight/);
   pick(g, /Step in after him/);
   assert.equal(g.tomb.stage, 'raid');
   assert.equal(g.shown.title, 'The Amphitheatre');
@@ -232,7 +233,7 @@ test('with the workers into the Tomb: tell its master the truth and ask for all 
   const C = PLACES.carne;
   assert.ok(Math.hypot(P.x - C.x, P.z - C.z) < 40, 'outside Carne');
   assert.equal(g.shown.title, 'Outside Carne Village');
-  assert.match(g.shown.text, /Four people are sitting up/);
+  assert.match(g.shown.text, /sitting up in the grass around you, holding their heads: Hekkeran, Imina, Roberdyck and Arche/);
   pick(g, /Continue/);
   until(g, at(102));
   assert.ok(S.flags['foresight.saved']);
@@ -246,6 +247,7 @@ test('Hekkeran\'s lie: stand with them against the master of the Tomb and lose, 
   toRaid(g);
   fire(g, 'workers_raid');
   pick(g, /Follow the workers down/);
+  pick(g, /Stay with Foresight/);
   pick(g, /Step in after him/);
   pick(g, /Let Hekkeran answer/);
   assert.match(g.shown.text, /your friends/);
@@ -268,6 +270,7 @@ test('Hekkeran\'s lie: stand with them against the master of the Tomb and lose, 
   toRaid(h);
   fire(h, 'workers_raid');
   pick(h, /Follow the workers down/);
+  pick(h, /Stay with Foresight/);
   pick(h, /Hold back/);
   pick(h, /Draw steel/);
   endFight(h, 'victory');
@@ -294,6 +297,7 @@ test('truth told, the girl asked for: Arche goes home alone; stand aside and see
   toRaid(g);
   fire(g, 'workers_raid');
   pick(g, /Follow the workers down/);
+  pick(g, /Stay with Foresight/);
   pick(g, /Step in after him/);
   pick(g, /tell him the truth/);
   const r = Math.random; Math.random = () => 0;
@@ -321,6 +325,7 @@ test('truth told, the girl asked for: Arche goes home alone; stand aside and see
   toRaid(h);
   fire(h, 'workers_raid');
   pick(h, /Follow the workers down/);
+  pick(h, /Stay with Foresight/);
   pick(h, /Step in after him/);
   pick(h, /tell him the truth/);
   Math.random = () => 0.999;
@@ -359,7 +364,7 @@ test('serving the Tomb: watch from the guild\'s box, face them yourself, or ask 
   assert.equal(g.shown.title, 'The guild\'s box');
   const P = g.player.body.pos;
   assert.ok(Math.abs(P.x - RAID.BOX.x) < 2 && Math.abs(P.z - RAID.BOX.z) < 2 && P.y > RAID.SAND.y + 6, 'up in the box, over the sand');
-  pick(g, /Watch from the box/);
+  pick(g, /Watch Foresight face the master/);
   assert.equal(g.watched.units.a.length, 4);
   assert.match(g.watched.from, /guild's box/);
   endWatch(g, 'b');
@@ -377,7 +382,7 @@ test('serving the Tomb: watch from the guild\'s box, face them yourself, or ask 
   toRaid(h);
   fire(h, 'workers_raid');
   pick(h, /guild's box/);
-  pick(h, /face them yourself/);
+  pick(h, /face Foresight yourself/);
   assert.equal(h.fought.enemies.length, 4);
   assert.ok(h.fought.meta.nazarick, 'no shadow demon of yours to help: this is for the master');
   const karma = h.S.player.karma;
@@ -451,4 +456,263 @@ test('the master of the Tomb on the sand: he lets them come, then takes them one
     assert.ok(turns >= 5, `a fight worth watching (${turns} of his turns)`);
     assert.equal(z.hp, z.maxHp, 'nothing of theirs reaches him (his immunities)');
   }
+});
+
+// ------------------------------------------------------------------ the other teams (game/raid.js, game/dragonhunt.js)
+const HMK = ['gringham', 'hm2', 'hm3', 'hm4'];
+const inTomb = (g) => { toRaid(g); fire(g, 'workers_raid'); pick(g, /Follow the workers down/); };
+
+test('with Heavy Masher into the Black Capsule: win beside Gringham and they wake by Carne with you; lose, or watch, and they do not', () => {
+  const g = makeGame(), S = g.S;
+  inTomb(g);
+  assert.ok(g.tomb.find('raid_gringham') && g.tomb.find('raid_erya'), 'the other teams at the foot of the stair');
+  pick(g, /Heavy Masher/);
+  assert.equal(g.tomb.stage, 'raid_capsule');
+  assert.equal(g.shown.title, 'The Black Capsule');
+  const P = g.player.body.pos;
+  assert.ok(P.x > 102 && P.x < 121 && P.z > 230 && P.z < 246, 'in the Black Capsule (world/deep.js)');
+  assert.ok(HMK.every((k) => g.tomb.find('raid_' + k)) && !g.tomb.find('raid_hm5'), 'four of them: the fifth went somewhere else');
+  assert.ok(g.tomb.find('raid_kyou'));
+  g.tomb.use(g.tomb.find('raid_kyou'));
+  assert.match(g.shown.text, /A guest/);
+  pick(g, /Continue/);
+  g.tomb.raid.capsuleIn();
+  pick(g, /Fight beside Gringham/);
+  assert.equal(g.fought.enemies[0].mid, 'kyouhukou');
+  assert.equal(g.fought.enemies.filter((u) => u.mid === 'roach').length, 6);
+  assert.deepEqual(g.fought.allies.map((u) => u.mid), ['gringham', 'worker', 'worker', 'worker']);
+  assert.ok(g.fought.meta.nazarick && g.fought.meta.lethal === false);
+  assert.equal(g.fought.center, RAID.CAPSULE, 'fought in the Capsule, not round the door');
+  endFight(g, 'victory');
+  assert.ok(S.flags['heavymasher.saved']);
+  assert.match(g.shown.text, /Kyouhukou will be unbearable/);
+  pick(g, /Continue/);
+  assert.ok(!g.tomb);
+  assert.equal(outcome(S, 'workers_raid'), 'story');
+  assert.deepEqual(alive(g), [], 'Foresight went on without you, and died');
+  assert.match(g.shown.text, /Gringham's broad back/);
+  assert.match(g.shown.text, /holding their heads: Gringham and three of his men/);
+  assert.ok(S.chronicle.some((c) => /only Gringham and three of Heavy Masher come out/.test(c.text)), 'the chronicle says who came out');
+  assert.ok(S.journal.some((j) => /Gringham and three of Heavy Masher woke beside you/.test(j.text || j)));
+
+  // beaten down: the swarm has them
+  const h = makeGame();
+  inTomb(h);
+  pick(h, /Heavy Masher/);
+  pick(h, /Fight beside Gringham/);
+  endFight(h, 'defeat');
+  assert.ok(!h.S.flags['heavymasher.saved']);
+  assert.match(h.shown.text, /This one touched nothing/);
+  assert.equal(h.tomb.find('raid_gringham').pose, 'dead');
+  pick(h, /Continue/);
+  assert.ok(!h.S.chronicle.some((c) => /Heavy Masher come out/.test(c.text)));
+  assert.ok(h.S.chronicle.some((c) => /None of them come out/.test(c.text)));
+
+  // watched from the wall: the same fight, without you
+  const k = makeGame();
+  inTomb(k);
+  pick(k, /Heavy Masher/);
+  pick(k, /back to the wall/);
+  assert.equal(k.watched.units.a.length, 4);
+  assert.equal(k.watched.units.b.length, 7);
+  assert.match(k.watched.from, /wall/);
+  endWatch(k, 'b');
+  assert.match(k.shown.text, /Not that one, Kyouhukou/);
+  pick(k, /Continue/);
+  assert.ok(!k.tomb && !k.S.flags['heavymasher.saved']);
+});
+
+test('with Erya Uzruth onto the sand: Hamsuke tests him; watch, and his elves laugh as he dies; then Foresight come down in front of you', () => {
+  const g = makeGame(), S = g.S;
+  inTomb(g);
+  assert.ok(S.flags['hamsuke.gone'], 'Momon took Hamsuke, as the story has it');
+  pick(g, /Erya Uzruth/);
+  assert.equal(g.shown.title, 'The Amphitheatre');
+  assert.match(g.shown.text, /de gozaru/);
+  assert.ok(['erya', 'elf1', 'elf2', 'elf3'].every((k) => g.tomb.find('raid_' + k)) && g.tomb.find('raid_beast') && g.tomb.find('raid_aura'));
+  pick(g, /watch/);
+  assert.equal(g.watched.units.a[0].mid, 'erya');
+  assert.equal(g.watched.units.b[0].mid, 'hamsuke_tomb');
+  endWatch(g, 'b');
+  assert.match(g.shown.text, /all three are laughing/);
+  assert.equal(g.tomb.find('raid_erya').pose, 'dead');
+  assert.ok(!S.flags['hamsuke.dead'], 'Hamsuke is not the forest\'s beast to be slain here');
+  pick(g, /Continue/);
+  assert.equal(g.shown.title, 'The Amphitheatre');
+  assert.match(g.shown.text, /four more workers stumble out of nowhere/);
+  assert.ok(F.every((id) => g.tomb.find('raid_' + id)) && g.tomb.find('raid_ainz') && g.tomb.find('raid_mare'));
+  assert.equal(g.tomb.ents.filter((e) => e.tid === 'raid_aura').length, 1, 'one Aura');
+  pick(g, /tell him the truth/);
+  const r = Math.random; Math.random = () => 0;
+  pick(g, /let all of you go/);
+  Math.random = r;
+  pick(g, /Continue/);
+  assert.equal(outcome(S, 'workers_raid'), 'spared');
+  assert.ok(!S.flags['tenmu.saved']);
+  assert.match(g.shown.text, /Erya Uzruth complaining/);
+  assert.ok(S.journal.some((j) => /Foresight, all four of them woke beside you/.test(j.text || j)));
+});
+
+test('with Erya Uzruth: no Hamsuke in the Tomb, so one of Aura\'s beasts; beat it beside him, and he goes home with the rest', () => {
+  const g = makeGame(), S = g.S;
+  inTomb(g);
+  S.flags['hamsuke.player'] = 1; // she is yours in this game
+  pick(g, /Erya Uzruth/);
+  assert.match(g.shown.text, /Fen's asleep/);
+  pick(g, /Stand with Erya/);
+  assert.equal(g.fought.enemies[0].mid, 'aura_beast');
+  assert.deepEqual(g.fought.allies.map((u) => u.mid), ['erya'], 'his elves do not fight for him');
+  assert.equal(g.fought.center, RAID.SAND);
+  endFight(g, 'victory');
+  assert.ok(S.flags['tenmu.saved']);
+  assert.match(g.shown.text, /anyone who beats one of us gets to go home/);
+  pick(g, /Continue/);
+  pick(g, /Let Hekkeran answer/);
+  pick(g, /Step away from them/);
+  pick(g, /Watch/);
+  endWatch(g, 'b');
+  pick(g, /Continue/);
+  assert.equal(outcome(S, 'workers_raid'), 'story');
+  assert.deepEqual(alive(g), []);
+  assert.match(g.shown.text, /Erya Uzruth, his sword across his knees/);
+  assert.ok(S.chronicle.some((c) => /only Erya Uzruth of Tenmu comes out, and he does not remember how/.test(c.text)));
+});
+
+test('serving the Tomb: from the box, Erya\'s test and Heavy Masher through the bars of the Black Capsule, then Foresight', () => {
+  const g = makeGame(), S = g.S;
+  const N = NZ.naz(S); N.stance = 'servant'; N.favor = 100; N.rank = 2;
+  toRaid(g);
+  fire(g, 'workers_raid');
+  pick(g, /guild's box/);
+  assert.match(g.shown.text, /Erya Uzruth of Tenmu/);
+  assert.ok(!F.some((id) => g.tomb.find('raid_' + id)), 'Foresight are not on the sand yet');
+  pick(g, /Watch Erya Uzruth against Hamsuke/);
+  assert.match(g.watched.from, /guild's box/);
+  endWatch(g, 'b');
+  assert.equal(g.shown.title, 'The guild\'s box');
+  assert.match(g.shown.text, /laughing/);
+  assert.ok(!g.tomb.find('raid_erya'), 'taken off the sand');
+  assert.ok(!g.shown.opts.some((o) => /Watch Erya/.test(o.label)), 'seen once');
+  pick(g, /Black Capsule/);
+  const P = g.player.body.pos;
+  assert.ok(Math.abs(P.x - RAID.CAPSULE_SEAT.x) < 2 && Math.abs(P.z - RAID.CAPSULE_SEAT.z) < 2, 'at the bars of its door');
+  assert.ok(g.tomb.find('raid_kyou') && HMK.every((k) => g.tomb.find('raid_' + k)));
+  pick(g, /Watch through the bars/);
+  assert.equal(g.watched.seat, RAID.CAPSULE_SEAT);
+  endWatch(g, 'a');
+  assert.ok(S.flags['heavymasher.saved']);
+  assert.match(g.shown.text, /sulk for a month/);
+  assert.ok(Math.abs(P.x - RAID.BOX.x) < 2 && Math.abs(P.z - RAID.BOX.z) < 2, 'back in the box');
+  assert.ok(!g.tomb.find('raid_kyou'));
+  pick(g, /Watch Foresight face the master/);
+  assert.ok(F.every((id) => g.tomb.find('raid_' + id)), 'Foresight brought down onto the sand');
+  assert.equal(g.watched.units.a.length, 4);
+  endWatch(g, 'b');
+  pick(g, /Step into the Gate/);
+  assert.equal(outcome(S, 'workers_raid'), 'story');
+  const J = S.journal.map((j) => j.text || j).join('\n');
+  assert.match(J, /his own elves laughed at him/);
+  assert.match(J, /beat Kyouhukou/);
+  assert.match(J, /killed Foresight on the sand/);
+  assert.ok(S.chronicle.some((c) => /only Gringham and three of Heavy Masher come out/.test(c.text)));
+});
+
+test('Foresight kept away: the night goes ahead without them, and you can still go down with the other teams', () => {
+  const g = makeGame(), S = g.S;
+  S.flags['foresight.stopped'] = 1;
+  until(g, EVENT_BY_ID.workers_raid.t - 2 * HOUR);
+  assert.equal(EVENT_BY_ID.workers_raid.needs(g), 'stopped');
+  assert.equal(EVENT_BY_ID.workers_raid.altScene.stopped, 'workers_raid', 'still there to be seen');
+  const def = LIVE.workers_raid(g, 'stopped');
+  assert.ok(!F.some((id) => def.beats[0].put.some(([k]) => k === id)), 'no Foresight at the camp');
+  g.placePlayer({ x: T.x + 6, z: T.z + 40 }, Math.PI);
+  fire(g, 'workers_raid');
+  assert.match(g.shown.text, /Foresight are not with them/);
+  pick(g, /Follow the workers down/);
+  assert.ok(!g.shown.opts.some((o) => /Foresight/.test(o.label)));
+  assert.ok(!F.some((id) => g.tomb.find('raid_' + id)));
+  pick(g, /Erya Uzruth/);
+  pick(g, /Stand with Erya/);
+  endFight(g, 'victory');
+  pick(g, /Continue/);
+  assert.match(g.shown.text, /Nobody else comes down onto the sand/);
+  pick(g, /Continue/);
+  assert.ok(!g.tomb);
+  assert.deepEqual(alive(g), F, 'Foresight stayed at home');
+  assert.ok(S.chronicle.some((c) => /only Erya Uzruth of Tenmu comes out.*Foresight were not with them/.test(c.text)));
+  until(g, at(102));
+  assert.ok(S.journal.some((j) => /Of the other teams, only Erya Uzruth of Tenmu came back/.test(j.text || j)));
+});
+
+test('Dragon Hunt on the grass: two of the Pleiades and eight Old Guarders; stand with them, watch, or keep out of it', async () => {
+  const { Live } = await import('../js/game/live.js');
+  const DHUNT = await import('../js/game/dragonhunt.js');
+  // the night up to the ambush, with you keeping back on the grass
+  const night = () => {
+    const g = makeGame();
+    toRaid(g);
+    const ev = fire(g, 'workers_raid');
+    pick(g, /Keep back/);
+    pick(g, /Continue/);
+    assert.equal(outcome(g.S, 'workers_raid'), 'story');
+    const def = LIVE.workers_raid(g, null), L = new Live(g);
+    g.live = L;
+    L.run = { ev, why: null, def, t0: ev.t, i: 0, actors: {}, packs: [], watch: null };
+    const i = def.beats.findIndex((b) => b.do && /ambush/.test(String(b.do)));
+    for (const b of def.beats.slice(0, i)) if (!b.scene) L.beat(b, true);
+    return { g, def, L, i };
+  };
+  const { g, def, L, i } = night(), S = g.S, A = L.run.actors;
+  assert.ok(DHUNT.DH.every((k) => A[k]) && DHUNT.OG.every((k) => A[k]) && A.yuri && A.entoma, 'five of Dragon Hunt, eight Old Guarders, Yuri and Entoma');
+  assert.ok(!A.gringham && !A.erya, 'the others went down the stair');
+  assert.equal(A.og1.preset, 'old_guarder');
+  def.beats[i].do(g, L, false);
+  assert.match(g.asked.text, /eight skeletons/);
+  g.asked.opts.find((o) => /stand with Dragon Hunt/.test(o.label)).fn();
+  assert.equal(g.fought.enemies.length, 8);
+  assert.ok(g.fought.enemies.every((u) => u.mid === 'old_guarder' && u.ent), 'they fight where they stand');
+  assert.deepEqual(g.fought.allies.map((u) => u.mid), ['parpatra', 'worker', 'worker', 'worker', 'worker']);
+  assert.ok(g.fought.meta.lethal === false);
+  endFight(g, 'victory');
+  assert.ok(S.flags['dragonhunt.saved']);
+  assert.match(g.asked.text, /I will report it/);
+  for (const b of def.beats.slice(i + 1, -1)) if (b.do) b.do(g, L, false);
+  assert.ok(DHUNT.DH.every((k) => A[k].pose !== 'dead'), 'nobody falls after');
+  assert.ok(!A.og1, 'the skeletons gone back into the ground');
+  until(g, at(100, 3));
+  assert.ok(S.chronicle.some((c) => /Dragon Hunt.*come home to Arwintar/.test(c.text)));
+  assert.ok(!S.flags['dragonhunt.lost']);
+
+  // keep out of it: they die as the story has it
+  const n = night();
+  n.def.beats[n.i].do(n.g, n.L, false);
+  n.g.asked.opts.find((o) => /Keep out/.test(o.label)).fn();
+  for (const b of n.def.beats.slice(n.i + 1)) { if (b.m === 28) break; if (b.do) b.do(n.g, n.L, false); }
+  assert.ok(DHUNT.DH.every((k) => n.L.run.actors[k].pose === 'dead'), 'all five of them');
+  assert.ok(n.g.S.flags['dragonhunt.lost']);
+  until(n.g, at(100, 3));
+  assert.ok(n.g.S.chronicle.some((c) => /Dragon Hunt.*never seen again/.test(c.text) && c.seen));
+
+  // watched: the same fight without you; and arriving after it, nothing is put to you
+  const w = night();
+  w.def.beats[w.i].do(w.g, w.L, false);
+  w.g.asked.opts.find((o) => /Watch from the camp/.test(o.label)).fn();
+  assert.equal(w.g.watched.units.a.length, 5);
+  assert.equal(w.g.watched.units.b.length, 8);
+  endWatch(w.g, 'a');
+  assert.ok(w.g.S.flags['dragonhunt.saved']);
+  const q = night();
+  q.g.asked = null;
+  q.def.beats[q.i].do(q.g, q.L, true);
+  assert.equal(q.g.asked, null, 'come on it late: it went as it went');
+
+  // serving the Tomb, you may stand with the Pleiades' summons
+  const v = night();
+  const N = NZ.naz(v.g.S); N.stance = 'servant'; N.favor = 50;
+  v.def.beats[v.i].do(v.g, v.L, false);
+  v.g.asked.opts.find((o) => /Pleiades/.test(o.label)).fn();
+  assert.equal(v.g.fought.enemies[0].mid, 'parpatra');
+  endFight(v.g, 'victory');
+  assert.equal(N.favor, 60);
+  assert.ok(v.g.S.flags['dragonhunt.lost'] && !v.g.S.flags['dragonhunt.saved']);
 });

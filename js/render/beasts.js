@@ -334,6 +334,87 @@ function soulEater(M) {
   for (let i = 0; i < 9; i++) Tl.line(0, L + 15 - i * 2.6, -24 - Math.sin(i / 9 * 1.6) * 6, (H(i, 1, 2) - 0.5) * 4, L + 11 - i * 2.6, -27 - Math.sin(i / 9 * 1.6) * 6, H(i, 2, 4) < 0.25 ? ember : hide);
 }
 
+// the Black Capsule's kin: a cockroach as long as a dog, glossy brown, flat, with a shield over its head, two long
+// feelers and six spiny legs (four of them jointed for the rig, the middle pair fixed to the body)
+function roach(M) {
+  const L = 4, shell = 0x5a3218, rim = 0x7a4824, under = 0x8a5a34;
+  const gloss = (x, y, z) => { const h = H(x, y, z); return y >= L + 6 && h > 0.82 ? tint(shell, 0.28) : h < 0.18 ? shade(shell, 0.8) : shell; };
+  const T = M.part('torso', null, [0, L, 0]);
+  T.ell(0, L + 3.5, -2, 7.5, 3.2, 13, (x, y, z) => (y < L + 2 ? under : gloss(x, y, z)));
+  // the seam down the folded wings, and the rim of the shell
+  for (let z = -14; z <= 8; z++) { const y = topY(T, 0, z); if (y != null) T.set(0, y, z, shade(shell, 0.55)); }
+  for (let z = -13; z <= 9; z += 2) for (const sx of [-1, 1]) { const x = sideX(T, sx, L + 3, z); if (x != null) T.set(x, L + 3, z, rim); }
+  // the shield over the head
+  T.ell(0, L + 4, 10, 6, 2.2, 3.6, (x, y, z) => (H(x, y, z) > 0.75 ? tint(rim, 0.2) : rim));
+  // the middle legs, fixed
+  for (const sx of [-1, 1]) path(T, [[sx * 6, L + 2, 0, 0.9], [sx * 11, L + 1, 1, 0.7], [sx * 13, 0, 3, 0.5]], under);
+  const Hd = M.part('head', 'torso', [0, L + 2, 12]);
+  Hd.ell(0, L + 2, 13, 3.2, 2.4, 2.4, shade(shell, 0.85));
+  eye(Hd, -1, L + 3, 13, 0x1a0e08, 0x080404); eye(Hd, 1, L + 3, 13, 0x1a0e08, 0x080404);
+  for (const sx of [-1, 1]) path(Hd, [[sx * 1.5, L + 3, 15, 0.45], [sx * 5, L + 6, 22, 0.4], [sx * 9, L + 8, 28, 0.35], [sx * 13, L + 7, 33, 0.3]], shade(shell, 0.7));
+  const legC = (x, y, z) => grain(under, x, y, z, 0.15);
+  for (const id of LEGS) {
+    const sx = SIDE[id], f = id[0] === 'F', z0 = f ? 7 : -7, z1 = f ? 12 : -14;
+    const [U, D] = leg(M, id, [[sx * 5, L + 2, z0, 1], [sx * 10, L + 2, (z0 + z1) / 2, 0.8]], [[sx * 10, L + 2, (z0 + z1) / 2, 0.8], [sx * 13, 0, z1, 0.5]], legC, legC);
+    for (let k = 1; k <= 3; k++) D.set(sx * (10 + k), L + 1 - k * 0.8, (z0 + z1) / 2 + (z1 - z0) * k / 8, shade(under, 0.7));
+    void U;
+  }
+  const Tl = M.part('tail', 'torso', [0, L + 3, -15]);
+  for (const sx of [-1, 1]) path(Tl, [[sx * 1.5, L + 3, -15, 0.5], [sx * 3, L + 3, -19, 0.35]], shade(shell, 0.7));
+}
+
+// Kyouhukou, the Black Capsule's Area Guardian, as the story has him: a cockroach about 30 cm tall standing on his
+// hind legs, with a small gold crown, a red cape edged with gold thread and a little sceptre with a white stone. On
+// the rig his hind legs walk (BL, BR) and his front legs are his arms (FL, FR: the right one holds the sceptre); the
+// middle pair are fixed to his sides.
+function roachKing(M) {
+  const shell = 0x2a1a12, under = 0x5a3820, gold = 0xd6b040, red = 0x9a1818;
+  const gloss = (x, y, z) => { const h = H(x, y, z); return z < 0 && h > 0.8 ? tint(shell, 0.3) : h < 0.15 ? shade(shell, 0.75) : shell; };
+  const T = M.part('torso', null, [0, 5, 0]);
+  // the body upright: the folded wings down his back, the belly plates in front
+  T.ell(0, 8, 0, 2.6, 4.2, 1.9, (x, y, z) => (z > 0.6 ? (y % 2 ? under : shade(under, 0.8)) : gloss(x, y, z)));
+  for (let y = 5; y <= 11; y++) { const z = (() => { for (let q = -6; q < 6; q++) if (T.has(0, y, q)) return q; return null; })(); if (z != null) T.set(0, y, z, shade(shell, 0.5)); }
+  // the middle legs, fixed, out to the sides
+  for (const sx of [-1, 1]) path(T, [[sx * 2.2, 8, 0.4, 0.5], [sx * 4.5, 7, 0.6, 0.45], [sx * 5.5, 5, 1.2, 0.35]], under);
+  // the cape, from the shoulders down his back nearly to the floor, gold thread round its edge
+  for (let y = 2; y <= 11; y++) {
+    const w = 2.6 + (11 - y) * 0.12;
+    for (let x = -Math.ceil(w); x <= Math.ceil(w); x++) {
+      if (Math.abs(x) > w) continue;
+      let zb = null; for (let q = -6; q <= 2; q++) if (T.has(x, y, q)) { zb = q; break; }
+      const z = (zb == null ? -1.6 : zb - 1) - (11 - y) * 0.08;
+      const edge = y === 2 || Math.abs(x) >= Math.floor(w);
+      T.set(x, y, z, edge ? gold : H(x, y, 9) < 0.15 ? shade(red, 0.8) : red);
+    }
+  }
+  // the clasp at his throat
+  T.set(0, 11, 1, gold);
+  const Hd = M.part('head', 'torso', [0, 12, 0.4]);
+  Hd.ell(0, 12.6, 0.6, 1.8, 1.4, 1.5, shade(shell, 0.85));
+  eye(Hd, -1, 12.8, 1, 0x1a0e08, 0x080404); eye(Hd, 1, 12.8, 1, 0x1a0e08, 0x080404);
+  // the feelers, long and swept back
+  for (const sx of [-1, 1]) path(Hd, [[sx * 0.6, 13.6, 1.4, 0.3], [sx * 2, 16, 3, 0.25], [sx * 3.5, 18, 2, 0.25], [sx * 5, 18.5, -0.5, 0.2]], shade(shell, 0.7));
+  // the crown: a gold band with points, and a red stone in front
+  for (let a = 0; a < 12; a++) { const q = (a / 12) * Math.PI * 2, x = Math.cos(q) * 1.2, z = 0.6 + Math.sin(q) * 1.2; Hd.set(x, 14, z, gold); if (a % 3 === 1) Hd.set(x, 15, z, gold); }
+  Hd.set(0, 14, 1.8, 0xc02030);
+  const legC = (x, y, z) => grain(under, x, y, z, 0.15);
+  // hind legs: what he stands on
+  for (const id of ['BL', 'BR']) {
+    const sx = SIDE[id];
+    const [, D] = leg(M, id, [[sx * 1.4, 5, -0.4, 0.6], [sx * 2.4, 2.6, 0.2, 0.5]], [[sx * 2.4, 2.6, 0.2, 0.5], [sx * 2.6, 0, 0.8, 0.4]], legC, legC);
+    D.set(sx * 3, 1, 0.6, shade(under, 0.7)); D.set(sx * 2.6, 0, 1.6, shade(under, 0.6));
+  }
+  // front legs: his arms, the right one with the sceptre
+  for (const id of ['FL', 'FR']) {
+    const sx = SIDE[id];
+    const [, D] = leg(M, id, [[sx * 2.2, 10.5, 0.6, 0.5], [sx * 3.6, 9, 1.6, 0.45]], [[sx * 3.6, 9, 1.6, 0.45], [sx * 3.8, 7.6, 3, 0.35]], legC, legC);
+    if (id === 'FR') { for (let y = 6; y <= 12; y++) D.set(3.8, y, 3.2, gold); D.set(3.8, 13, 3.2, 0xf4f4f0); D.set(3.8, 12, 3.2, 0xf4f4f0); }
+  }
+  // the two short cerci, under the cape's hem
+  const Tl = M.part('tail', 'torso', [0, 4.2, -1.4]);
+  for (const sx of [-1, 1]) path(Tl, [[sx * 0.6, 4.2, -1.4, 0.35], [sx * 1.2, 3.4, -2.4, 0.25]], shade(shell, 0.7));
+}
+
 // ------------------------------------------------------------------------------------------ building
 const SPECIES = {
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
@@ -343,6 +424,8 @@ const SPECIES = {
   horse: { k: 1.25, variants: HORSE.length, build: (M, v) => horse(M, HORSE[v], [0x8a2a24, 0x2a4a8a, 0x2a5a3a, 0x6a2a6a][v]) },
   hamster: { k: 2, variants: 1, build: (M) => hamster(M) },
   soul_eater: { k: 1.4, variants: 1, build: (M) => soulEater(M) },
+  roach: { k: 0.75, variants: 1, build: (M) => roach(M) },
+  roach_king: { k: 1.05, variants: 1, build: (M) => roachKing(M) },
 };
 export const BEASTS = Object.keys(SPECIES);
 const seedOf = (sd) => (typeof sd === 'number' ? Math.floor(Math.abs(sd) * 9973) : [...String(sd ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 0);

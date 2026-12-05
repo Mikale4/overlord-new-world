@@ -6,6 +6,17 @@ import { PLACES } from '../world/geo.js';
 import { LIVE, TEASE, INVOLVES } from './live_events.js';
 
 const at = (d, h = 0) => d * DAY + h * HOUR;
+// The other teams who came out of the Tomb alive the night of the workers' raid (game/raid.js sets these when you
+// stood with them, or watched them, and they won): their names, for the chronicle and the journal
+export function teamsOut(G) {
+  const out = [];
+  if (G.flag('heavymasher.saved')) out.push('Gringham and three of Heavy Masher');
+  if (G.flag('tenmu.saved')) out.push('Erya Uzruth of Tenmu');
+  return out;
+}
+const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+// "only X comes out" for one man, "come out" for more
+const comeOut = (a) => `${andList(a)} ${a.length === 1 && !/ and |four|three/.test(a[0]) ? 'comes' : 'come'} out`;
 export const GAZEF_HOME = at(4, 8); // home in the capital from Carne (gazef_home)
 const P = (id, r) => ({ x: PLACES[id].x, z: PLACES[id].z, r });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
@@ -434,38 +445,49 @@ export const TIMELINE = [
       G.chronicle(`Several teams of workers ride out of Arwintar for the tomb in the Kingdom, Foresight among them${G.flag('workers.joined') ? ', and you with them' : ''}.`, 'arwintar');
     } },
   // the night they go in (sim/live_events.js workers_raid): at the mausoleum's doors on the grassland
+  // Without Foresight (hired away, or talked out of it) the night still goes ahead, and you can be there for it.
   { id: 'workers_raid', label: 'The workers in the Tomb', t: at(99, 22), where: { x: 240, z: 640, r: 60 }, scene: 'workers_raid',
+    altScene: { hired: 'workers_raid', stopped: 'workers_raid' },
     hinge: 'Foresight on the tomb job, unless you hired them away, talked them out of it, or got them out of the Tomb alive',
     needs: (G) => (G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : G.flag('workers.spared') ? 'spared' : G.flag('arche.spared') ? 'arche' : null),
     alt(G, present, why) {
+      const others = teamsOut(G);
       if (why === 'hired' || why === 'stopped') {
-        G.chronicle('The workers the noble hired go down into the Great Tomb of Nazarick. None of them come out. Foresight were not with them.', 'nazarick', { spoiler: true });
+        G.chronicle(`The workers the noble hired go down into the Great Tomb of Nazarick. ${others.length ? `Of all of them, only ${comeOut(others)}, and ${others.length === 1 && !/ and /.test(others[0]) ? 'he does' : 'they do'} not remember how.` : 'None of them come out.'} Foresight were not with them.`, 'nazarick', others.length ? { seen: present } : { spoiler: true });
         return why === 'hired' ? 'You hired Foresight away from the job: the other teams went into the Tomb without them.' : 'You talked Foresight out of the job: the other teams went into the Tomb without them.';
       }
       G.setFlag('foresight.lost', why === 'arche' ? 1 : 0);
       if (why === 'arche') for (const id of ['hekkeran', 'imina', 'roberdyck']) if (G.S.npcs[id] && !G.S.npcs[id].guildNPC) G.npcDie(id, 'Went into the Great Tomb of Nazarick with the other workers, and never came out');
-      G.chronicle(why === 'spared'
-        ? 'The workers the noble hired go down into the Great Tomb of Nazarick. Of all of them, only the four of Foresight come out, and they do not remember how.'
-        : 'The workers the noble hired go down into the Great Tomb of Nazarick. None of them come out but Arche Eeb Rile Furt of Foresight, and she remembers nothing of it.', 'nazarick', { seen: present });
+      const fs = why === 'spared' ? 'the four of Foresight' : 'Arche Eeb Rile Furt of Foresight';
+      G.chronicle(`The workers the noble hired go down into the Great Tomb of Nazarick. Of all of them, only ${comeOut([...others, fs])}, and ${others.length || why === 'spared' ? 'they do' : 'she does'} not remember how.`, 'nazarick', { seen: present });
       return why === 'spared' ? 'Foresight came out of the Great Tomb of Nazarick alive: its master let them go, their memories taken.' : 'Arche of Foresight came out of the Great Tomb of Nazarick alive, because you asked its master for her.';
     },
     run(G, present) {
       G.setFlag('foresight.lost', 1);
       for (const id of FORESIGHT) if (G.S.npcs[id] && !G.S.npcs[id].guildNPC) G.npcDie(id, 'Went into the Great Tomb of Nazarick with the other workers, and never came out');
-      G.chronicle('The workers the noble hired go down into the Great Tomb of Nazarick, Foresight among them. None of them come out.', 'nazarick', present && G.flag('workers.seen') ? { seen: true } : { spoiler: true });
+      const others = teamsOut(G);
+      G.chronicle(`The workers the noble hired go down into the Great Tomb of Nazarick, Foresight among them. ${others.length ? `Of all of them, only ${comeOut(others)}, and ${others.length === 1 && !/ and /.test(others[0]) ? 'he does' : 'they do'} not remember how.` : 'None of them come out.'}`, 'nazarick', present && (G.flag('workers.seen') || others.length) ? { seen: true } : { spoiler: true });
     } },
+  // Dragon Hunt, who stayed on the grass (sim/live_events.js workers_raid, game/dragonhunt.js): if nobody saw them
+  // through it, they died there, as in the story
+  { id: 'workers_surface', t: at(100, 2), run(G) {
+    if (G.flag('dragonhunt.saved')) return G.chronicle('Parpatra Ogrion\'s Dragon Hunt, who stayed on the grass outside the Tomb the night the workers went in, come home to Arwintar. Nobody who went down the stair came back with them.', 'arwintar', { seen: true });
+    G.setFlag('dragonhunt.lost', 1);
+    G.chronicle('Parpatra Ogrion\'s Dragon Hunt, who stayed on the grass outside the Tomb the night the workers went in, are never seen again either.', 'nazarick', G.flag('dragonhunt.seen') ? { seen: true } : { spoiler: true });
+  } },
   { id: 'workers_back', t: at(101, 12), run(G) {
     const how = outcome(G.S, 'workers_raid');
     if (!G.flag('foresight.hired') && !G.flag('foresight.stopped') && how !== 'spared' && how !== 'arche') return;
-    const back = how === 'arche' ? ['arche'] : FORESIGHT;
+    const back = how === 'arche' ? ['arche'] : FORESIGHT, others = [...teamsOut(G), ...(G.flag('dragonhunt.saved') ? ['Dragon Hunt, who never went in'] : [])];
+    const rest = others.length ? `Of the other teams, only ${andList(others)} came back.` : null;
     for (const id of back) G.npcSet(id, { away: false });
     G.setFlag('foresight.saved', 1);
     const join = G.S.guild ? (back.length > 1 ? ' (Any of the four would join your guild now, if you asked.)' : ' (She would join your guild now, if you asked.)') : '';
     const text = {
-      hired: 'Foresight are back at the Singing Apple Pavilion in Arwintar from the job you paid them for. They have heard that none of the teams who took the noble\'s tomb job came back.',
-      stopped: 'Foresight are still at the Singing Apple Pavilion in Arwintar. Word has come back from the Kingdom: none of the teams who took the noble\'s tomb job came out of it. Hekkeran has stopped joking about the money they turned down.',
-      spared: 'Foresight are back at the Singing Apple Pavilion in Arwintar. They woke on the grass by a village in the Kingdom with their gear and their lives, and nothing in their heads between the stair down into the tomb and the morning. None of the other teams came back.',
-      arche: 'Arche Eeb Rile Furt is back at the Singing Apple Pavilion in Arwintar, alone. She woke on the grass in the Kingdom and walked home, and does not know where the other three are, or what happened to her. Nobody else who went to the tomb came back.',
+      hired: `Foresight are back at the Singing Apple Pavilion in Arwintar from the job you paid them for. ${rest ? `They have heard about the noble's tomb job. ${rest}` : 'They have heard that none of the teams who took the noble\'s tomb job came back.'}`,
+      stopped: `Foresight are still at the Singing Apple Pavilion in Arwintar. ${rest ? `Word has come back from the Kingdom about the noble's tomb job. ${rest}` : 'Word has come back from the Kingdom: none of the teams who took the noble\'s tomb job came out of it.'} Hekkeran has stopped joking about the money they turned down.`,
+      spared: `Foresight are back at the Singing Apple Pavilion in Arwintar. They woke on the grass by a village in the Kingdom with their gear and their lives, and nothing in their heads between the stair down into the tomb and the morning. ${rest || 'None of the other teams came back.'}`,
+      arche: `Arche Eeb Rile Furt is back at the Singing Apple Pavilion in Arwintar, alone. She woke on the grass in the Kingdom and walked home, and does not know where the other three are, or what happened to her. ${rest || 'Nobody else who went to the tomb came back.'}`,
     }[G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : how];
     G.journal?.(`${text}${join}`, true);
   } },

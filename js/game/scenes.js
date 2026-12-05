@@ -497,12 +497,14 @@ export class Scenes {
   // (game/raid.js: the Amphitheatre and its master), go down with Lupusregina to watch if you serve the Tomb, or stay
   // up top with Parpatra's team, who wait for a second way in.
   s_workers_raid(ev) {
-    const g = this.g, S = g.S, here = RAID.foresightHere(S), servant = NZ.naz(S).stance === 'servant', joined = !!g.flag('workers.joined');
-    const stay = { label: joined ? 'Stay up top with Parpatra\'s team' : 'Keep back, and watch the doors', fn: () => this.say('The doors', 'The torches go down the stair one by one, and the black doors stand open behind them. Parpatra\'s Dragon Hunt spread out across the grass with lanterns, looking for a second way in, and find nothing.\n\nHours go by. Nobody comes back up the stair. Toward dawn, without anyone seeing them move, the doors are shut again.', [{ label: 'Continue', fn: () => this.finish(true) }]) };
-    if (!here.length) return this.say('The doors', 'The workers go down the stair with their torches.', [stay]);
+    const g = this.g, S = g.S, here = RAID.foresightGoing(S), servant = NZ.naz(S).stance === 'servant', joined = !!g.flag('workers.joined') && here.length;
+    // stay up top: Dragon Hunt look for a second way in, and what comes out to them is played out on the grass
+    // (sim/live_events.js workers_raid, game/dragonhunt.js)
+    const stay = { label: joined ? 'Stay up top with Parpatra\'s team' : 'Keep back, and watch the doors', fn: () => this.say('The doors', 'The torches go down the stair one by one, and the black doors stand open behind them. Parpatra\'s Dragon Hunt spread out across the grass with lanterns, looking for a second way in.', [{ label: 'Continue', fn: () => this.finish(true) }]) };
     const opts = [];
     if (servant) opts.push({ label: 'Go down with Lupusregina, to watch from the guild\'s box', fn: () => this.intoTomb(ev, 'raidwatch') });
     opts.push({ label: joined ? 'Go down with Foresight' : 'Follow the workers down the stair', fn: () => this.intoTomb(ev, 'raid') }, stay);
+    if (!here.length) return this.say('The doors of the mausoleum', `The black doors of the mausoleum stand open on a broad stair going down into the dark. The workers file in two by two with their torches: Gringham and Heavy Masher, then Erya Uzruth and his three elves. Foresight are not with them. Up on the grass, Parpatra's old team light their lanterns to look for another way in.${servant ? '\n\nSomething in the dark by the wall giggles. Lupusregina is sitting on it, swinging her heels. "There you are! Come and watch from the box!"' : ''}`, opts);
     const lupus = servant ? '\n\nSomething in the dark by the wall giggles. Lupusregina is sitting on it, swinging her heels. "There you are! The master\'s going to see the brave ones himself, down in the Amphitheatre. Come and watch from the box! Or go down with them, if you want to see it from the sand. Your choice!"' : '';
     this.say('The doors of the mausoleum', `The black doors of the mausoleum stand open on a broad stair going down into the dark. ${joined ? 'Hekkeran looks back at you from the top step, torch in hand. "Coming? Stay behind Roberdyck. If anything shines, don\'t touch it."' : 'The workers file in two by two with their torches: Heavy Masher, Tenmu, and last of all Foresight, from Arwintar.'} Up on the grass, Parpatra's old team light their lanterns to look for another way in.${lupus}`, opts);
   }

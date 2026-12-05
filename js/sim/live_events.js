@@ -6,6 +6,7 @@
 import { PLACES } from '../world/geo.js';
 import { invCount } from '../rpg/character.js';
 import { RANKS } from './society.js';
+import * as DHUNT from '../game/dragonhunt.js';
 
 const P = (id) => ({ x: PLACES[id].x, z: PLACES[id].z });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
@@ -60,16 +61,22 @@ const FORESIGHT = ['hekkeran', 'imina', 'roberdyck', 'arche'];
 // they stand here: game.js offStage), or as themselves if you never met them there
 const FNAME = { hekkeran: 'Hekkeran Termite', imina: 'Imina', roberdyck: 'Roberdyck Goltron', arche: 'Arche Eeb Rile Furt' };
 const foresight = (G) => FORESIGHT.filter((id) => !G.S.npcs[id] || (G.S.npcs[id].alive && !G.S.npcs[id].inParty && !G.S.npcs[id].guildNPC)).map((id) => [id, G.S.npcs[id] ? '@' + id : id, FNAME[id]]);
-// The other teams (the story's: Gringham's Heavy Masher, Erya Uzruth's Tenmu and Parpatra Ogrion's Dragon Hunt, the
-// "Green Leaf"); who of each stands here, and every line, are this game's.
-const TEAMS = [['gringham', 'merc_captain', 'Gringham of Heavy Masher'], ['hm2', 'mercenary', 'A worker of Heavy Masher'], ['erya', 'adventurer', 'Erya Uzruth of Tenmu'], ['tenmu2', 'bandit', 'A worker of Tenmu'],
-  ['parpatra', 'adventurer', 'Parpatra Ogrion of Dragon Hunt'], ['dh2', 'mercenary', 'A worker of Dragon Hunt']];
+// Foresight at the Tomb: not if you hired them away or talked them out of it
+const offJob = (G) => !!G.flag('foresight.hired') || !!G.flag('foresight.stopped');
+// The other teams (the story's: Gringham's Heavy Masher, five of whom go into the Tomb; Erya Uzruth's Tenmu, himself
+// and three elf slaves; Parpatra Ogrion's Dragon Hunt, the "Green Leaf", five of them). Who of Heavy Masher and
+// Dragon Hunt stand here, and every line, are this game's.
+const TEAMS = [['gringham', 'gringham', 'Gringham of Heavy Masher'], ['hm2', 'mercenary', 'A worker of Heavy Masher'], ['hm3', 'mercenary', 'A worker of Heavy Masher'], ['hm4', 'soldier', 'A worker of Heavy Masher'], ['hm5', 'mercenary', 'A worker of Heavy Masher'],
+  ['erya', 'erya', 'Erya Uzruth of Tenmu'], ['elf1', 'elf_slave', 'One of Erya\'s elves'], ['elf2', 'elf_slave', 'One of Erya\'s elves'], ['elf3', 'elf_slave', 'One of Erya\'s elves'],
+  ['parpatra', 'parpatra', 'Parpatra Ogrion of Dragon Hunt'], ['dh2', 'mercenary', 'A worker of Dragon Hunt'], ['dh3', 'kingdom_archer', 'A worker of Dragon Hunt'], ['dh4', 'mercenary', 'A worker of Dragon Hunt'], ['dh5', 'scripture', 'A worker of Dragon Hunt']];
 // everyone of the expedition, in a crowd round a point: Foresight first, then the other teams
-const crowd = (G, x, z, face) => [...foresight(G), ...TEAMS].map(([k, p, name], i) => [k, p, { x: x + (i % 5) * 1.6 - 3, z: z + Math.floor(i / 5) * 1.5 }, { name, seed: 'workers', face }]);
+const crowd = (G, x, z, face, fs = foresight(G)) => [...fs, ...TEAMS].map(([k, p, name], i) => [k, p, { x: x + (i % 5) * 1.6 - 3, z: z + Math.floor(i / 5) * 1.5 }, { name, seed: 'workers', face }]);
+// people standing in a ring round a point
+const ring = (keys, x, z, r) => keys.map((k, i) => [k, { x: Math.round(x + Math.sin(i * 2 * Math.PI / keys.length) * r), z: Math.round(z + Math.cos(i * 2 * Math.PI / keys.length) * r) }]);
 // a walking column two abreast behind its head at (x, z), going the way (dx, dz) points
 const column = (keys, x, z, dx, dz) => keys.map((k, i) => [k, { x: Math.round(x - dx * Math.floor(i / 2) * 1.6 + (i % 2) * 1.4 * dz), z: Math.round(z - dz * Math.floor(i / 2) * 1.6 + (i % 2) * 1.4 * dx) }]);
 const fkeys = (G) => foresight(G).map(([k]) => k);
-const HM = ['gringham', 'hm2'], TENMU = ['erya', 'tenmu2'], DH = ['parpatra', 'dh2'];
+const HM = ['gringham', 'hm2', 'hm3', 'hm4', 'hm5'], TENMU = ['erya', 'elf1', 'elf2', 'elf3'], DH = DHUNT.DH;
 const said = (G, id, line) => (fkeys(G).includes(id) ? [FNAME[id], line] : null);
 const lines = (...l) => l.filter(Boolean);
 // the Tomb's mausoleum (world/structures.js meta.nazarick): its doors face south, onto the grass
@@ -299,26 +306,60 @@ export const LIVE = {
   // The night they go in (sim/director.js workers_raid). Their camp is on the grass south of the Tomb's walls;
   // Parpatra's Dragon Hunt stay up top to look for a second way in (the story's), the rest walk up to the
   // mausoleum's doors. Low undead come out at them and Gringham breaks the first with one blow (the story's); the
-  // doors stand open, and they go down. (The camp, the times and every line are this game's.)
+  // doors stand open, and they go down. Then two of the Pleiades come out to Dragon Hunt, eight Old Guarders climb
+  // out of the grass round them, and the old men die there (the story's; game/dragonhunt.js lets you stand with them
+  // or watch). The camp, the times, which of the Pleiades and every line are this game's.
   workers_raid: (G) => {
-    const T = TOMB(), door = { x: T.x, z: T.z + 14 }, camp = { x: T.x + 4, z: T.z + 76 };
-    const goers = [...HM, ...TENMU, ...fkeys(G)];
-    return { at: { x: T.x, z: T.z + 40 }, r: 60, view: 24, stand: { x: camp.x + 6, z: camp.z + 4 }, where: 'at the white tomb on the grassland', beats: [
-      { m: -60, put: crowd(G, camp.x, camp.z, door), say: ['Parpatra Ogrion', 'Dragon Hunt stays up here and looks for a second way in, as we agreed. A fair share of what you find, mind.'] },
-      { m: -48, say: lines(said(G, 'hekkeran', 'Torches. Foresight goes in behind Heavy Masher.'), said(G, 'imina', 'No birds. No insects. Nothing. I don\'t like it.')) },
+    const T = TOMB(), door = { x: T.x, z: T.z + 14 }, camp = { x: T.x + 4, z: T.z + 76 }, dhAt = { x: camp.x - 6, z: camp.z - 22 };
+    const fs = offJob(G) ? [] : foresight(G), fk = fs.map(([k]) => k);
+    const goers = [...HM, ...TENMU, ...fk];
+    const fsaid = (id, line) => (fk.includes(id) ? [FNAME[id], line] : null);
+    const OG = DHUNT.OG, saved = () => !!G.flag('dragonhunt.saved');
+    // four skeletons in front of the old men and four behind
+    const guards = OG.map((k, i) => [k, 'old_guarder', { x: dhAt.x - 3 + (i % 4) * 2, z: dhAt.z + (i < 4 ? -4 : 4) }, { name: 'Nazarick Old Guarder', face: dhAt }]);
+    return { at: { x: T.x, z: T.z + 40 }, r: 60, view: 24, stand: { x: camp.x + 6, z: camp.z + 4 }, door, where: 'at the white tomb on the grassland', beats: [
+      { m: -60, put: crowd(G, camp.x, camp.z, door, fs), say: ['Parpatra Ogrion', 'Dragon Hunt stays up here and looks for a second way in, as we agreed. A fair share of what you find, mind.'] },
+      { m: -48, say: lines(fsaid('hekkeran', 'Torches. Foresight goes in behind Heavy Masher.'), fsaid('imina', 'No birds. No insects. Nothing. I don\'t like it.'), fk.length ? null : ['Erya Uzruth', 'Elves! My cloak. And stop shivering; it is unbecoming.']) },
       { m: -40, go: column(goers, door.x, door.z + 12, 0, -1), say: ['Gringham', 'Heavy Masher, with me!'] },
       { m: -26, put: [['sk1', 'skeleton', { x: door.x - 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk2', 'skeleton', { x: door.x + 1, z: door.z + 1 }, { name: 'Skeleton', face: camp }], ['sk3', 'skeleton', { x: door.x, z: door.z + 2 }, { name: 'Skeleton', face: camp }]],
-        // and the front of the column steps up to meet them: Gringham to the first, his man and Erya's to the others
+        // and the front of the column steps up to meet them: Gringham to the first, his men to the others
         go: [['sk1', { x: door.x - 1, z: door.z + 9 }], ['sk2', { x: door.x + 1, z: door.z + 9 }], ['sk3', { x: door.x, z: door.z + 8 }],
-          ['gringham', { x: door.x - 1, z: door.z + 10 }], ['hm2', { x: door.x + 1, z: door.z + 10 }], ['tenmu2', { x: door.x, z: door.z + 9 }]], say: ['Erya Uzruth', 'Skeletons. The dead keep the door. How very traditional.'] },
+          ['gringham', { x: door.x - 1, z: door.z + 10 }], ['hm2', { x: door.x + 1, z: door.z + 10 }], ['hm3', { x: door.x, z: door.z + 9 }]], say: ['Erya Uzruth', 'Skeletons. The dead keep the door. How very traditional.'] },
       { m: -22, near: ['gringham', 'sk1', 2.5], act: [['gringham', 'smash'], ['sk1', 'dead']], say: ['Gringham', 'Ha! One blow. Is this all the dead have for us?'] },
-      { m: -21, act: [['hm2', 'attack'], ['sk2', 'dead'], ['tenmu2', 'attack'], ['sk3', 'dead']] },
-      { m: -18, say: lines(said(G, 'roberdyck', 'Low undead, and fresh. Something keeps them here.'), ['Gringham', 'Then it keeps gold here too. Doors!']) },
+      { m: -21, act: [['hm2', 'attack'], ['sk2', 'dead'], ['hm3', 'attack'], ['sk3', 'dead']] },
+      { m: -18, say: lines(fsaid('roberdyck', 'Low undead, and fresh. Something keeps them here.'), ['Gringham', 'Then it keeps gold here too. Doors!']) },
       { m: -14, drop: ['sk1', 'sk2', 'sk3'], go: column(goers, door.x, door.z + 3, 0, -1) },
-      { m: -6, say: lines(said(G, 'hekkeran', 'The doors are open. Nobody touches anything shiny until Imina has looked at it.'), said(G, 'arche', '...There is a lot of magic down there. A lot.')) },
+      { m: -6, say: lines(fsaid('hekkeran', 'The doors are open. Nobody touches anything shiny until Imina has looked at it.'), fsaid('arche', '...There is a lot of magic down there. A lot.'), fk.length ? null : ['Gringham', 'Torches! Erya, try to keep up.']) },
       { m: 0, scene: true },
-      { m: 4, drop: goers, say: ['Parpatra Ogrion', 'And down they go. Spread out, Dragon Hunt. Look for a well, a crack, anything.'] },
-      { m: 40, drop: DH },
+      { m: 4, drop: goers, go: ring(DH, dhAt.x, dhAt.z, 2), say: ['Parpatra Ogrion', 'And down they go. Spread out, Dragon Hunt. Look for a well, a crack, anything.'] },
+      { m: 10, say: ['Parpatra Ogrion', 'Nothing. Not a crack, not a well. Whoever built this did not want a second door.'] },
+      // two maids come out of the doors that nobody came back up through
+      { m: 12, put: [['yuri', 'yuri', { x: door.x - 1, z: door.z + 1 }, { name: 'Yuri Alpha', face: dhAt }], ['entoma', 'entoma', { x: door.x + 1, z: door.z + 1 }, { name: 'Entoma Vasilissa Zeta', face: dhAt }]],
+        go: [['yuri', { x: dhAt.x - 1, z: dhAt.z - 6 }], ['entoma', { x: dhAt.x + 1, z: dhAt.z - 6 }]], say: ['A worker of Dragon Hunt', 'Someone is coming out. Maids? Out of a tomb?'] },
+      { m: 15, near: ['yuri', 'parpatra', 12, 8], say: [['Yuri Alpha', 'Good evening. You must be the ones who stayed outside.'], ['Entoma Vasilissa Zeta', 'Eight should be enough.']] },
+      // the Old Guarders climb out of the grass round them, front and rear
+      { m: 16, put: guards, act: DH.map((k) => [k, 'block']) },
+      { m: 17, do: (g, L, quick) => DHUNT.ambush(g, L, quick) },
+      // the end the story gives them, unless they won
+      // (fought out already, with you in it or watching: they lie where they fell, and only the maid's line is left)
+      { m: 19, do: (g, L, quick) => {
+        if (!saved() && !g.flag('dragonhunt.lost')) L.beat({ act: [['og1', 'attack'], ['og5', 'attack'], ['dh2', 'dead'], ['dh4', 'dead']], say: ['Parpatra Ogrion', 'Three of you? Come on, then! I killed a dragon!'] }, quick);
+      } },
+      { m: 21, do: (g, L, quick) => { if (!saved() && !g.flag('dragonhunt.lost')) L.beat({ act: [['og2', 'attack'], ['og6', 'attack'], ['og7', 'attack'], ['dh3', 'dead'], ['dh5', 'dead']] }, quick); } },
+      { m: 23, do: (g, L, quick) => {
+        if (saved()) return;
+        const fought = !!g.flag('dragonhunt.lost');
+        if (!fought) g.setFlag('dragonhunt.lost', 1);
+        L.beat({ act: fought ? [] : [['og3', 'attack'], ['og4', 'attack'], ['og8', 'attack'], ['parpatra', 'dead']], say: ['Yuri Alpha', 'That is all of them. Entoma, help me carry them in. The master has a use for them.'] }, quick);
+      } },
+      // the skeletons sink back into the ground; the maids go back in, and Dragon Hunt go too, one way or the other
+      { m: 28, do: (g, L, quick) => {
+        L.beat({ drop: OG }, quick);
+        if (saved()) L.beat({ go: DH.map((k, i) => [k, { x: camp.x - 2 + i, z: camp.z + 26 }]) }, quick);
+        else L.beat({ go: [['yuri', { x: door.x - 1, z: door.z + 2 }], ['entoma', { x: door.x + 1, z: door.z + 2 }]] }, quick);
+      } },
+      { m: 36, do: (g, L, quick) => { if (!saved()) L.beat({ drop: DH }, quick); } },
+      { m: 40, drop: [...DH, ...OG, 'yuri', 'entoma'] },
     ] };
   },
   massacre: (G) => ({ at: { x: 790, z: 878 }, r: 200, view: 60, where: 'on the Katze Plains', beats: [

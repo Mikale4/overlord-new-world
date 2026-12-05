@@ -136,7 +136,8 @@ export class Live {
       if (b.near && !this.close(b.near) && S.t < R.t0 + (b.m + (b.near[3] ?? 4)) * MIN) return;
       R.i++;
       this.beat(b, false);
-      if (!this.run || g.mode !== 'explore') return;
+      // a beat that puts a choice to you (or starts a fight or a scene) holds the rest until it is answered
+      if (!this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active) return;
     }
     if (R.watch && !R.allowed) this.watching(dt);
     if (R.i >= B.length && S.eventPending?.[R.ev.id] != null) resolveEvent(g, R.ev.id, true);

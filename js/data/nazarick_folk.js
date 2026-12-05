@@ -101,7 +101,7 @@ export const NAZ_FOLK = [
     desc: 'A brain eater who runs the Tomb\'s torture chamber in the Frozen Prison and thinks of herself as a great beauty. Whoever the Tomb catches talks to her.',
     line: 'She waves at you with too many fingers. "Do drop in. Everyone does, sooner or later."' },
   { id: 'kyouhukou', group: 'area', name: 'Kyouhukou', title: 'Area Guardian of the Black Capsule', rank: 2,
-    desc: 'A cockroach the size of a man, with a crown, who rules the Black Capsule: a room full of his kin, and a punishment the Tomb keeps for its worst offenders.',
+    desc: 'A cockroach about a foot tall who stands on his hind legs, with a small gold crown, a red cape and a sceptre, and rules the Black Capsule: a room full of his kin, and a punishment the Tomb keeps for its worst offenders.',
     line: 'Something with a great many legs bows to you. You would rather it had not.' },
   { id: 'eclair', group: 'area', name: 'Eclair Ecleir Eicler', title: 'Head of the Tomb\'s cleaning', rank: 2,
     desc: 'A penguin in a butler\'s coat who means to rule Nazarick one day, and in the meantime makes sure it is spotless. A servant has to carry him about.',

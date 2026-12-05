@@ -253,6 +253,40 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       or the box), not decided off-screen. The master of the Tomb stands still for his first two turns and lets them
       come at him, then for four turns takes them one at a time, with nothing that strikes many at once and no magic
       past the third tier, unless they hurt him; nothing of theirs gets through his immunities.
+    - **The other teams, below.** At the first crossing on the First Floor the teams split up, and you choose whom to
+      go with: Foresight (above), **Gringham's Heavy Masher**, or **Erya Uzruth's Tenmu**.
+      - *Heavy Masher:* a circle of light under your feet puts you and four of them in the Black Capsule on the
+        Second Floor (the fifth man is gone). It is a low room whose walls, floor and ceiling crawl with
+        cockroaches, lit only by the one torch Heavy Masher get going, and Kyouhukou, its Area Guardian, sets six of
+        his kin on you. You can **fight beside Gringham** (a real fight in that room, with everyone starting where
+        they stand) or **put your back to the wall and watch** it fought out. If they lose, the master of the Tomb
+        takes the night out of your head ("this one touched nothing") and you wake outside Carne. If they win, with
+        or without you, he lets all of you go with the same forgetting, and Gringham and three of his men wake
+        beside you.
+      - *Tenmu:* the floor puts you on the Amphitheatre's sand with Erya and his three elf slaves. Aura sets Hamsuke
+        on him if Hamsuke went to the Tomb with Momon (and is not dead or in your guild); otherwise she sets one of
+        her wolves on him. You can **stand with Erya** or **stand back by the wall with the elves and watch**. If he
+        loses, he screams at the elves to heal him, they laugh, the beast finishes him, and Aura keeps the elves. If
+        he wins, Aura sends him to sit by the wall to be sent home without his memory. Then, if Foresight came down,
+        they drop onto the same sand and their part plays out as above; if not, nobody else comes.
+      - *Serving the Tomb:* from the guild's box you can also watch Erya's fight, and Lupusregina will take you by
+        Gate to the bars of the Capsule's door to watch Heavy Masher, before it is Foresight's turn.
+      - However it goes, you wake the next morning outside Carne. Whoever wakes beside you is named, and on day 101
+        Arwintar hears which of the teams came home.
+    - **Dragon Hunt, on the grass.** If you kept back at the doors (or stayed up top with Parpatra), you see what
+      happens to the fifth team. Parpatra's five search the grass with lanterns for a second door. Then two of the
+      Pleiades, Yuri Alpha and Entoma Vasilissa Zeta, come out of the doors, and eight Nazarick Old Guarders climb
+      out of the ground, four in front of the old men and four behind. You can:
+      - **run to them and fight beside them** (a real fight on the grass, with everyone starting where they stand);
+      - **watch it from the camp** (fought out on the battle screen without you);
+      - **keep out of it** (it plays out as the story has it);
+      - or, if you serve the Tomb, **fight on the skeletons' side**.
+
+      If Dragon Hunt win, the maids go back in and the old men go home; the chronicle has them in Arwintar on day
+      100. Otherwise they die there and the maids carry them in.
+    - **Without Foresight.** If you hire Foresight away or warn them off, the raid still happens without them. The
+      other three teams go in, and you can still be there for all of it.
+
     Once they are back, any of the four who lived joins your guild if you lead one and ask; each comes with their own
     gear (Hekkeran with a blade in each hand).
     - **Canon** (the novels' volume 7): Foresight is a worker team of the Empire, leader Hekkeran (who fights with
@@ -270,6 +304,35 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       front of Ainz, where Hekkeran lies that Ainz's friends sent them and Ainz flies into a rage
       ([Overlord Wiki: Workers Invasion](https://overlordmaruyama.fandom.com/wiki/Workers_Invasion)). The noble's
       name is given differently by different sources, so the game leaves him unnamed.
+    - **Canon, the other teams' fates:**
+      - Gringham and most of Heavy Masher were teleported into Kyouhukou's Black Capsule; one of them went to
+        Neuronist Painkill's chamber instead
+        ([anibase: Gringham](https://anibase.net/en/character/mQdAe/Gringham)).
+      - Kyouhukou is the Black Capsule's Area Guardian on the Second Floor: a cockroach about 30 cm tall that stands
+        on two legs, with a small gold crown, a red cape edged with gold thread and a little sceptre with a white
+        stone. The Black Capsule is a room packed with his kin
+        ([anibase: Kyouhukou](https://anibase.net/en/character/ly0Zb/Kyouhukou),
+        [Wikipedia: characters](https://Www.Wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters)).
+      - Erya Uzruth was an arena swordsman whose team was himself and three elf slaves, set against Hamsuke as a
+        test of her training. He begged the elves to heal him; they mocked him, Hamsuke crushed his face, and the
+        elves kicked his corpse. The elves lived
+        ([anibase: Erya Uzruth](https://anibase.net/en/character/mPoEz/Erya-Uzruth)).
+      - Dragon Hunt were five. Parpatra Ogrion ("Green Leaf"), about 80, wore armour of green dragon scales. The
+        Pleiades summoned eight Nazarick Old Guarders, caught the team front and rear and wiped it out, Parpatra
+        holding off three at once, and the bodies were taken in and put to use
+        ([anibase: Parpatra Ogrion](https://anibase.net/en/character/4nwEg/Parpatra-Ogrion),
+        [Overlord Wiki: Dragon Hunt databook](https://overlordmaruyama.fandom.com/wiki/File:Dragon_Hunt_Databook.png)).
+    - **This game's, for the other teams:**
+      - which of the Pleiades come out (Yuri and Entoma), and that they go back in if the Old Guarders fall;
+      - every level: Kyouhukou 32 and his kin, Gringham, Erya, the elves, Parpatra and his men, the Old Guarders,
+        and Aura's wolf (the sources found give none);
+      - the rule that anyone who beats one of the Tomb's own is sent home without their memory;
+      - the teleport circle that puts Tenmu on the Amphitheatre's sand (where in the Tomb Erya died, the sources
+        found do not say);
+      - Aura's wolf when Hamsuke is not in the Tomb, and the elves staying with Aura;
+      - the torch, the six roaches that fight, and the look of the other members of Heavy Masher, Tenmu and
+        Dragon Hunt;
+      - every line spoken.
     - **This game's:** the days and hours, the price, hiring them away, the morning in the street and everything
       said there, warning them off and its chances, riding out with them, the camp and where it is, the three
       skeletons and every line at the doors, the bare room on the First Floor, the guild's box and Lupusregina in
@@ -2550,11 +2613,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **The workers' raid, inside the Tomb, follows Foresight only.** You can be there from the morning in Arwintar to
-  the Amphitheatre (see Foresight, above), but what happens to Heavy Masher and Tenmu once the teams split up on
-  the First Floor is not staged: they are simply never seen again. You go down only on the night itself, and only
-  by the doors. Zaryusu's own single combat with Zenberu, and the Sorcerer King's visit to Feo Jera that takes
-  Gondo away in the story, are not in the game either.
+- **The workers' raid is entered only on the night itself, and only by the doors.** Heavy Masher's fifth man,
+  who goes to Neuronist Painkill in the story, is only spoken of. Zaryusu's own single combat with Zenberu, and
+  the Sorcerer King's visit to Feo Jera that takes Gondo away in the story, are not in the game.
 - **Guards out of sight.** A wagon's or the coach's guards fight robbers blow by blow only while you are near
   enough to see; with nobody near, the dice still settle it. On foot you can still let the days on the long road
   pass instead of walking it.

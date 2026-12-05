@@ -513,6 +513,9 @@ export class Game {
     // Periodic checks
     this.checkT = (this.checkT || 0) - dt;
     if (this.checkT <= 0 && this.mode === 'explore') { this.checkT = 1; this.periodic(); }
+    // while a scene, a battle or a menu holds you, where you are still shows (no banner): carried down a stair or
+    // through a trap in the middle of a scene, the corner of the screen says where you have been put
+    else if (this.checkT <= 0 && this.S && this.mode !== 'title') { this.checkT = 1; this.quietRegion(); }
     if (this.tomb && this.mode === 'explore') this.tomb.check(); // inside the Tomb, where you walk matters at once
     if (this.court && this.mode === 'explore') this.court.check(); // at court: up the carpet to the throne
     this.ui.updatePrompt?.(this.mode === 'explore' ? this.promptText() : null);
@@ -649,7 +652,10 @@ export class Game {
     if (cave) w = this.weather = { ...w, label: 'Under the mountain' };
     this.r.updateEnv(h, { ...w, storm: w.rain > 0.75 }, { mist: region === 'katze' ? 0.8 : 0, nightVision: race.darkvision ? 0.75 : 0, shelter: shelter || !!cave, cave });
     const lamp = S.lantern && CH.invCount(S.inv, 'lantern') > 0 ? 9 : (S.lightUntil || 0) > S.t ? 11 : 0;
-    this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
+    // a torch somebody else is holding in the dark (game/raid.js: Heavy Masher's in the Black Capsule)
+    const torch = this.tomb?.torch;
+    if (torch && !lamp) this.r.setPlayerLight(torch, torch.r);
+    else this.r.setPlayerLight(pos, lamp || (under && race.darkvision ? 0 : 0));
   }
   toggleLantern() {
     if (!CH.invCount(this.S.inv, 'lantern')) { this.ui.toast('You have no lantern.'); return; }
@@ -858,6 +864,12 @@ export class Game {
     return s || null;
   }
   placeName() { const p = this.player.body.pos; return this.city ? this.city.gen.regionName(p.x, p.z) : regionName(p.x, p.z); }
+  quietRegion() {
+    const rn = this.placeName();
+    if (rn === this.lastRegion) return;
+    this.lastRegion = rn;
+    this.ui.regionName = rn;
+  }
   // A place's name for the player, at home or abroad.
   placeLabel(place) { return PLACES[place]?.name || REGIONS[place]?.name || place; }
   // Which faction a place's law answers to (a foreign city: its nation).
@@ -3426,8 +3438,10 @@ export class Game {
     const a = o.units ? o.units.a : ARN.foeUnits(A, 'ally', { controlled: false }), b = o.units ? o.units.b : ARN.foeUnits(B, 'enemy');
     for (const u of a) { u.side = 'ally'; u.controlled = false; }
     for (const u of b) u.side = 'enemy';
-    a.forEach((u, i) => { u.uid += '_a'; u.hint = { x: c.x - 3, z: c.z - (a.length >> 1) + i }; });
-    b.forEach((u, i) => { u.uid += '_b'; u.hint = { x: c.x + 3, z: c.z - (b.length >> 1) + i }; });
+    // (those who are standing in the world already, u.ent, start where they stand, as in a fight of yours)
+    const hintAt = (e) => ({ x: Math.floor(e.body.pos.x) - grid.ox, z: Math.floor(e.body.pos.z) - grid.oz });
+    a.forEach((u, i) => { u.uid += '_a'; u.hint = u.ent ? hintAt(u.ent) : { x: c.x - 3, z: c.z - (a.length >> 1) + i }; });
+    b.forEach((u, i) => { u.uid += '_b'; u.hint = u.ent ? hintAt(u.ent) : { x: c.x + 3, z: c.z - (b.length >> 1) + i }; });
     const { sun } = this.battleCtx();
     const battle = new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? ((S.t | 0) ^ 0x5b), inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
     battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null } };
@@ -3438,7 +3452,9 @@ export class Game {
     this.input.clearMove();
     // the floor is cleared for the bout; the crowd in the stands stays to watch it with you
     this.hidden = [];
+    const inBout = new Set([...a, ...b].map((u) => u.ent).filter(Boolean));
     for (const e of this.entities.list) {
+      if (inBout.has(e)) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); continue; }
       if (e.scenery || e.body.pos.y > mid.y + 1.5) continue;
       const dx = e.body.pos.x - (grid.ox + grid.w / 2), dz = e.body.pos.z - (grid.oz + grid.h / 2);
       if (Math.abs(dx) < grid.w / 2 + 3 && Math.abs(dz) < grid.h / 2 + 3) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }

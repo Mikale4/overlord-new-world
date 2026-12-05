@@ -13,6 +13,7 @@
 //  - Every line is written for this game.
 import { NINTH_PLACES } from '../world/tomb.js';
 import { household } from './household.js';
+import { awayDays } from './named_days.js';
 
 export const LIVERY = { plum: 0x3e2440, gold: 0xc9a227, ivory: 0xeee6d6, ink: 0x1c1a22 };
 const L = LIVERY;
@@ -37,7 +38,7 @@ export const NINTH_FOLK = [
     look: { armor: 'fine', armorCol: L.plum, trim: L.gold, shirt: L.ivory, pants: L.ink, gloves: L.ivory, hair: 0xc8c6cc, hairStyle: 'swept', beard: 'short', height: 2, eyes: 0xd8a020 },
     drawn: 'A tall, upright man in the household\'s plum tailcoat edged in gold, with ivory gloves, grey hair swept back and a short grey beard; a few dragon\'s scales at his cheekbones and the backs of his hands, and gold eyes.',
     unknown: [],
-    away: [[10, 58, 'in the Royal Capital, keeping a house there for the Tomb with Solution']],
+    away: awayDays('sebas'), // on the roads, then in the Royal Capital (data/named_days.js)
     day: [[0, 5, 'station', 'at the station through the night', 'watch'], [5, 6, ['gallery_s', 'gallery_n'], 'walking the gallery before the floor wakes'],
       [8, 10, ['dining', 'kitchen', 'bar_seat', 'spa', 'maids'], 'looking over every room on the floor'], [10, 12, 'master', 'waiting on the master at his door', 'watch'],
       [13, 18, 'master', 'waiting on the master at his door', 'watch'], [18, 20, ['gallery_n', 'gallery_s'], 'walking the gallery'], [20, 24, 'station', 'at the station', 'watch']],
@@ -68,7 +69,7 @@ export const NINTH_FOLK = [
     look: { ...PLEIADES, skin: 0xe8c850, hair: 0xf0d870, hairStyle: 'long' },
     drawn: 'Golden hair worn long, in the battle maids\' plum and gold, with skin like warm amber glass that has the faintest drip to it when she stands still.',
     unknown: [],
-    away: [[10, 58, 'in the Royal Capital, playing a merchant\'s daughter beside Sebas']],
+    away: awayDays('solution'),
     day: [[0, 6, 'station', 'on watch at the station', 'watch'], [7, 12, 'station', 'at the station', 'watch'], [12, 13, 'dining', 'in the dining hall'],
       [13, 19, ['bar_seat', 'spa', 'maids', 'gallery_s'], 'walking the floor'], [19, 24, 'bar_seat', 'at the bar, listening to everyone', 'sit']],
     lines: { first: 'She looks you up and down, slowly, with a little smile. "Solution Epsilon. How nice that you could visit."', again: '"Still here?" The smile again. "Good."',

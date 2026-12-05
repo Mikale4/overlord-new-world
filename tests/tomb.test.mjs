@@ -138,7 +138,7 @@ test('beaten by the watch: taken inside alive, and brought before Ainz Ooal Gown
   assert.ok(g.city?.tomb && g.tomb?.why === 'captive', 'carried inside, onto the Tomb\'s own map');
   assert.match(g.placeName(), /Ice Prison/);
   assert.ok(g.tomb.find('lupus'), 'Lupusregina at the bars');
-  assert.equal(!!g.tomb.find('cocytus5'), cocytusOnSnow(hourOf(S.t)), 'Cocytus out on the snow, if his day has him there (data/named_days.js)');
+  assert.equal(!!g.tomb.find('cocytus5'), cocytusOnSnow(S.t, S.arcsDone), 'Cocytus out on the snow, if his day has him there (data/named_days.js)');
   assert.ok(!walkable(g.world, SPOTS.cell, SPOTS.outside), 'locked in');
   pick(g, /Continue/);
   assert.equal(g.mode, 'explore', 'on your feet in the cell');

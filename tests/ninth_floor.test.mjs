@@ -107,7 +107,9 @@ test('they are away when the story sends them away, and Tuare only comes after t
   assert.match(whereNow('pestonya', at(20, 15)), /^Now: on the Ninth Floor, in the maids' hall, at her desk/);
   // the timeline agrees: the capital's night of demons is when they come back
   const riot = TIMELINE.find((e) => e.id === 'capital_riot');
-  assert.equal(Math.floor(riot.t / DAY), NF.sebas.away[0][1]);
+  assert.equal(Math.floor(riot.t / DAY), NF.sebas.away.find((a) => /Royal Capital/.test(a[2]))[1]);
+  assert.equal(planOf(NF.sebas, 10, 9), null, 'before the capital, two days on the roads with Shalltear and Solution');
+  assert.match(whereNow('solution', at(11, 9)), /^Away: out on the roads with Shalltear and Sebas/);
 });
 
 test('duties: the watch at the station, the maid of the day at the master\'s door, the Head Chef in his kitchen', () => {

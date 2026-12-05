@@ -17,7 +17,7 @@ import { NAZ_FOLK, FOLK_GROUPS, FAVOURS } from '../data/nazarick_folk.js';
 import { MEMBERS, GUILD_SIZE } from '../data/guild_members.js';
 import { recordLines } from '../data/canon_db.js';
 import { NINTH_FOLK, whereNow } from '../data/ninth_folk.js';
-import { namedNow } from '../data/named_days.js';
+import { namedNow, namedAt, orderWords, GUARDIANS, ABROAD, GUARDIAN_DAYS } from '../data/named_days.js';
 import { SIXTH_FOLK, whereNow as whereNow6 } from '../data/sixth_folk.js';
 import * as TR from '../rpg/travel.js';
 import * as TH from '../rpg/threat.js';
@@ -442,6 +442,7 @@ function nazOptions(g, n, ent, opts) {
     if (NZ.folkKnown(S).length) opts.push({ label: 'Tell me about the Tomb\'s people.', fn: () => folkMenu(g, n, ent) });
     if (N.stance === 'servant') opts.push({ label: 'Could the Tomb do me a favour?', fn: () => favourMenu(g, n, ent) });
     if (NZ.friendly(S)) opts.push({ label: 'Tell me about the Supreme Beings.', fn: () => supremeTalk(g, n, ent) });
+    if (NZ.friendly(S)) opts.push({ label: 'What are the Guardians doing today?', fn: () => guardiansToday(g, n, ent) });
     if (N.stance === 'servant' || NZ.ringBearer(S)) opts.push({ label: 'Could I see inside the Tomb?', fn: () => guestAsk(g, n, ent) });
     if (NZ.canTrade(S)) opts.push({ label: 'Let\'s trade.', fn: () => { g.ui.openNazTrade(n); return null; } });
     if (N.stance === 'trader') opts.push({ label: 'I want to serve the Tomb, not just sell to it.', fn: () => { N.stance = 'servant'; N.favor += 5; NZ.rankUp(S); g.journal('You offered your service to the Great Tomb of Nazarick, and Lupusregina accepted it on its behalf.', true); return { who: n.name, text: '"Ooh, ambitious! I\'ll tell the master." She leans close. "Don\'t disappoint him. I\'d hate to have to visit you."', opts: [back] }; } });
@@ -478,9 +479,14 @@ function supremeTalk(g, n, ent, page = 0) {
     ...((page + 1) * per < MEMBERS.length ? [{ label: 'Others…', fn: () => supremeTalk(g, n, ent, page + 1) }] : []),
     back] };
 }
+// The Floor Guardians' orders for the day (data/named_days.js), as Lupusregina hears them at the morning report.
+function guardiansToday(g, n, ent) {
+  const t = g.S.t, A = g.S.arcsDone, line = (id) => { const w = namedAt(id, t, A), here = ninthNow(id, t, A); return `${GUARDIAN_DAYS[id].name}: ${orderWords(id, t, A)}\n   ${here || `Now: ${w[0]}, ${w[1]}.`}`; };
+  return { who: n.name, text: `"Everybody's busy! Nobody in the Tomb sits about. Well, Gargantua stands about, but that's its job." She counts them off on her fingers.\n\n${GUARDIANS.map(line).join('\n')}\n\n"And out in the world on Lord Ainz's business:"\n${ABROAD.map(line).join('\n')}\n\n(The orders marked "as in the story" are the story's, on this game's dates. The others, and all the hours, are this game's own, in keeping with each one's duties.)`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+}
 // Where one of the Ninth Floor's household is at this moment (data/ninth_folk.js), for their page; null for others.
 // where one of the Tomb's people is now, for those who live on a floor this game has built (the Ninth, the Sixth)
-const ninthNow = (folkId, t) => { const p = NINTH_FOLK.find((x) => x.folk === folkId && !x.maid), q = SIXTH_FOLK.find((x) => x.folk === folkId); return p ? whereNow(p.id, t) : q ? whereNow6(q.id, t) : namedNow(folkId, hourOf(t)); };
+const ninthNow = (folkId, t, arcs) => { const p = NINTH_FOLK.find((x) => x.folk === folkId && !x.maid), q = SIXTH_FOLK.find((x) => x.folk === folkId); return p ? whereNow(p.id, t) : q ? whereNow6(q.id, t) : namedNow(folkId, t, arcs); };
 // The Tomb's people (data/nazarick_folk.js): who Lupusregina will tell you about, by group, then each one.
 function folkMenu(g, n, ent) {
   const S = g.S, known = NZ.folkKnown(S), back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
@@ -493,7 +499,7 @@ function folkGroup(g, n, ent, group) {
   const S = g.S, back = { label: 'Back', fn: () => folkMenu(g, n, ent) };
   const list = NZ.folkKnown(S).filter((f) => f.group === group);
   return { who: n.name, text: FOLK_GROUPS.find(([k]) => k === group)[1] + '.', opts: [
-    ...list.map((f) => ({ label: `${f.name}, ${f.title}`, fn: () => ({ who: f.name, sub: f.title, text: `${f.desc}\n\n${f.line}\n\n${recordLines(f.id).join('\n')}${ninthNow(f.id, S.t) ? `\n${ninthNow(f.id, S.t)}` : ''}${f.favour ? `\n\nFavour (for a ${NZ.RANKS[f.favourRank].name} or higher who serves the Tomb, once a day): ${FAVOURS[f.favour]}` : ''}`, opts: [{ label: 'Back', fn: () => folkGroup(g, n, ent, group) }] }) })), back] };
+    ...list.map((f) => ({ label: `${f.name}, ${f.title}`, fn: () => ({ who: f.name, sub: f.title, text: `${f.desc}\n\n${f.line}\n\n${recordLines(f.id).join('\n')}${ninthNow(f.id, S.t, S.arcsDone) ? `\n${ninthNow(f.id, S.t, S.arcsDone)}` : ''}${orderWords(f.id, S.t, S.arcsDone) ? `\n${orderWords(f.id, S.t, S.arcsDone)}` : ''}${f.favour ? `\n\nFavour (for a ${NZ.RANKS[f.favourRank].name} or higher who serves the Tomb, once a day): ${FAVOURS[f.favour]}` : ''}`, opts: [{ label: 'Back', fn: () => folkGroup(g, n, ent, group) }] }) })), back] };
 }
 function favourMenu(g, n, ent) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };

@@ -17,7 +17,7 @@ import * as NZ from '../rpg/nazarick.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { fmtCoins } from '../core/math.js';
-import { HOUR, DAY, fmtClock, dayOf, hourOf } from '../sim/time.js';
+import { HOUR, DAY, fmtClock, dayOf } from '../sim/time.js';
 import { ERRANDS, ERRAND_DAYS } from '../data/errands.js';
 import { namedAt } from '../data/named_days.js';
 import { FOLK } from '../data/nazarick_folk.js';
@@ -162,10 +162,10 @@ export class TombFloor extends Household {
   // Where the story's people are now (data/named_days.js), as the floor's own residents tell a guest. Only in words:
   // nobody from the story is put on these floors.
   whereIs(id, who) {
-    const w = namedAt(who, hourOf(this.S.t)), name = FOLK[who]?.name || who, p = this.H.F[id];
+    const w = namedAt(who, this.S.t, this.S.arcsDone), name = FOLK[who]?.name || who, p = this.H.F[id];
     if (who === 'gargantua') return '"The Guardian of this floor?" Wick looks out at the dark water a long time. "It stands where it stands. Its business is breaking walls, and there are no walls to break. Not mine to talk about to guests. I keep the lamps."';
     const tail = { cocytus: 'He is not at home to visitors.', demiurge: 'If you need him, you are already in more trouble than I can help you with.', victim: 'You will not meet it. Be glad of that, in the nicest way.', pandora: 'The door stays shut. Logged.' }[who] || '';
-    return `${p.name.split(',')[0].replace(/^The /, 'The ')} answers without having to think about it. "${name} is ${w[2]} just now, ${w[3]}.${tail ? ' ' + tail : ''}"\n\n(${name}'s days are this game's own account, built on what the story says they do in the Tomb.)`;
+    return `${p.name.split(',')[0]} answers without having to think about it. "${name} is ${w[0]} just now, ${w[1]}.${tail ? ' ' + tail : ''}"\n\n(${name}'s days and orders are this game's own account, built on what the story says they do in the Tomb.)`;
   }
 
   // Errands between the floors (data/errands.js): what someone here would have you carry to another floor, and what

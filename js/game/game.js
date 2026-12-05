@@ -22,6 +22,7 @@ import { buildRoster, remember, scheduleFor, GOODWILL } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
 import { runDirector, resolveEvent } from '../sim/director.js';
+import { ordersStarting } from '../data/named_days.js';
 import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock } from '../sim/time.js';
 import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt } from '../world/geo.js';
 import { BLOCKS, B } from '../data/blocks.js';
@@ -662,6 +663,8 @@ export class Game {
   daily(day) {
     const S = this.S;
     SOC.tickMarkets(S);
+    // what the Floor Guardians' orders start in the world today (data/named_days.js): word of it gets about
+    for (const r of ordersStarting(day, S.arcsDone)) this.rumor(r.id, r.text, r.who === 'cocytus' ? 'greenclaw' : r.who === 'albedo' || r.who === 'mare' ? 'erantel' : 'carne', r.offmap ? { offmap: true } : {});
     if (day % 3 === 0) SOC.tickNations(S, new RNG(day * 13 + 5));
     // wages
     for (const [id, h] of Object.entries(S.hires)) {

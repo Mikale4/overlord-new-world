@@ -135,7 +135,8 @@ Done, for the Ninth Floor (`js/data/ninth_folk.js`, `js/game/ninth.js`):
 - **They react to each other:** the lower in rank bows to the higher in passing, and Eclair finds fault with the
   maids at work.
 - **Away on story business,** by this game's timeline:
-  - Sebas and Solution in the Royal Capital, days 10 to 58;
+  - Sebas and Solution on the roads, days 10 and 11, then in the Royal Capital, days 12 to 58, and away when their
+    orders send them;
   - Entoma there on day 58;
   - Tuare arrives on day 59.
 - **Levels of detail:**
@@ -152,7 +153,8 @@ Done, for the Sixth Floor (`js/data/sixth_folk.js`, `js/game/sixth.js`), on the 
   the orchard.
 - **They react to each other:** the twins pass words on the path, Fenrir sniffs at Pinison, and Pinison bows to
   the twins.
-- **Away on story business:** Mare is outside raising the hill over the Tomb's walls until day 7.
+- **Away on story business:** Mare is outside raising the hill over the Tomb's walls until day 7; after that, Aura
+  and Mare are away on the days their orders send them out.
 - **Levels of detail:** as on the Ninth Floor.
 
 Done, for the other floors (`js/data/deep_folk.js`, `js/data/errands.js`, `js/data/named_days.js`):
@@ -164,10 +166,14 @@ Done, for the other floors (`js/data/deep_folk.js`, `js/data/errands.js`, `js/da
 
   Each comes and goes by an arch or a Gate.
 - **Errands for a guest:** nine of them, carried between floors for favour.
-- **The story's people who stand somewhere in the game have days, in words only:**
-  - Cocytus, Neuronist, Gargantua, Albedo, Shalltear, Demiurge, Victim and Pandora's Actor;
-  - the floor residents say where they are, and so do their pages;
-  - Cocytus stands on the Glacier's snow only in his hours.
+- **Every Floor Guardian has an order every day**, and so do the four servants sent out into the world
+  (`js/data/named_days.js`):
+  - the story's own orders on their days (the lizardmen, the ranch, the Royal Capital, the stronghold in Tob,
+    Nabe and Momon, Carne Village, E-Rantel), and invented ones on the other days;
+  - Cocytus trains the lizardmen only after they submit;
+  - Lupusregina tells a servant of the Tomb what each one is doing today, and the floor residents say where they are;
+  - orders that take them away take their existing figures away; Cocytus stands on the Glacier's snow only in his
+    hours, and Gargantua is in the lake unless it is out being tested.
 
   None of them is put anywhere new.
 

@@ -32,8 +32,8 @@ import { SPOTS, TOMB } from '../world/tomb.js';
 import { PLACES } from '../world/geo.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
-import { HOUR, hourOf } from '../sim/time.js';
-import { cocytusOnSnow } from '../data/named_days.js';
+import { HOUR } from '../sim/time.js';
+import { cocytusOnSnow, gargantuaInLake } from '../data/named_days.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as CH from '../rpg/character.js';
 import { moveBody } from './physics.js';
@@ -108,7 +108,7 @@ export class TombVisit {
     if (withNeuronist) this.put('neuronist', SPOTS.neuronist, { talk: 'Speak to Neuronist Painkill', id: 'neuronist', name: 'Neuronist Painkill', state: 'sit', reach: 4.4 });
     else this.put('lupusregina', SPOTS.outside, { talk: 'Speak to Lupusregina Beta', id: 'lupus', name: 'Lupusregina Beta', reach: 4.4 });
     // the Guardian of the floor stands on the snow when his day has him there (data/named_days.js), and not otherwise
-    if (cocytusOnSnow(hourOf(this.S.t))) this.put('cocytus', SPOTS.cocytus, { talk: 'Look at Cocytus', id: 'cocytus5', name: 'Cocytus' });
+    if (cocytusOnSnow(this.S.t, this.S.arcsDone)) this.put('cocytus', SPOTS.cocytus, { talk: 'Look at Cocytus', id: 'cocytus5', name: 'Cocytus' });
   }
   tenthFloor() {
     for (const [i, s] of SPOTS.knights.entries()) this.put('death_knight', s, { talk: 'Look at the Death Knight', id: 'knight' + i, name: 'Death Knight', watch: true });
@@ -361,17 +361,19 @@ export class TombVisit {
     this.stage = 'lake';
     g.placePlayer({ x: I.x, y: I.y, z: I.z }, I.yaw);
     g.camera.yaw = Math.PI;
-    const first = !this.find('gargantua');
+    const first = !this.find('gate_back'), there = gargantuaInLake(this.S.t); // the golem stands in the lake when its orders keep it there (data/named_days.js)
     if (first) {
-      this.put('gargantua', SPOTS.gargantua, { id: 'gargantua_body', name: 'Gargantua' });
-      // he is far out in the water: you speak to him (or look at him) from the shore
-      const sh = SPOTS.lakeShore, mark = this.put(null, { x: sh.x, y: sh.y, z: sh.z + 2.5, yaw: Math.PI }, { model: new THREE.Group(), talk: 'Look at Gargantua', id: 'gargantua', name: 'Gargantua', reach: 6 });
-      mark.state = 'mark';
+      if (there) {
+        this.put('gargantua', SPOTS.gargantua, { id: 'gargantua_body', name: 'Gargantua' });
+        // he is far out in the water: you speak to him (or look at him) from the shore
+        const sh = SPOTS.lakeShore, mark = this.put(null, { x: sh.x, y: sh.y, z: sh.z + 2.5, yaw: Math.PI }, { model: new THREE.Group(), talk: 'Look at Gargantua', id: 'gargantua', name: 'Gargantua', reach: 6 });
+        mark.state = 'mark';
+      }
       this.archDark({ ...SPOTS.lakeGate, z: SPOTS.lakeGate.z - 0.45 }, 'gate_back', 'Step into the arch (back up to the Glacier)');
     }
-    if (!first) return g.ui.toast('The Fourth Floor: the Underground Lake. Gargantua has not moved.', 4000);
-    g.journal('You went down through an arch on the Glacier to the Fourth Floor of Nazarick, the Underground Lake, and saw Gargantua.');
-    this.say('The Fourth Floor', 'The dark in the arch lets you out somewhere else entirely: in a cavern whose roof is lost in the dark overhead, at the end of a long black lake. Lanterns stand on posts along the shore, and their lights lie on the water.\n\nIn the middle of the lake something is standing. At first you take it for a pillar holding up the roof. Then you see the knees, and the hands, each bigger than a house. A golem of grey stone, thirty metres tall, the water about its legs, perfectly still.\n\nBehind you, Lupusregina\'s voice comes faintly through the arch: "Not that way! ...Oh, fine, have a look. Don\'t fall in. He won\'t fish you out."');
+    if (!first) return g.ui.toast(there ? 'The Fourth Floor: the Underground Lake. Gargantua has not moved.' : 'The Fourth Floor: the Underground Lake, empty and still.', 4000);
+    g.journal(`You went down through an arch on the Glacier to the Fourth Floor of Nazarick, the Underground Lake${there ? ', and saw Gargantua' : ''}.`);
+    this.say('The Fourth Floor', `The dark in the arch lets you out somewhere else entirely: in a cavern whose roof is lost in the dark overhead, at the end of a long black lake. Lanterns stand on posts along the shore, and their lights lie on the water.\n\n${there ? 'In the middle of the lake something is standing. At first you take it for a pillar holding up the roof. Then you see the knees, and the hands, each bigger than a house. A golem of grey stone, thirty metres tall, the water about its legs, perfectly still.' : 'The water is still. Out in the middle of the lake the bed has been trodden into two great hollows, as if something enormous usually stands there.'}\n\nBehind you, Lupusregina\'s voice comes faintly through the arch: ${there ? '"Not that way! ...Oh, fine, have a look. Don\'t fall in. He won\'t fish you out."' : '"Not that way! ...Oh, fine, have a look. The big one\'s out today. Lord Ainz wanted something knocked down."'}`);
   }
   fromLake() {
     const g = this.g, F = SPOTS.fromLake;

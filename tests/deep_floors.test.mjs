@@ -22,6 +22,7 @@ const { outAt } = await import('../js/data/household.js');
 const CH = await import('../js/rpg/character.js');
 const { FLOOR_DEFS, FLOOR_ORDER, mayVisit } = await import('../js/game/floor.js');
 const { FOLK } = await import('../js/data/nazarick_folk.js');
+const { buildDialogue } = await import('../js/game/dialogue.js');
 
 const HOUR = 3600, DAY = 86400, BASE = TOMB.base;
 const tomb = new World({}, cityGenerator('nazarick', {}));
@@ -490,7 +491,9 @@ test('without the Ring, Orvhal tells a guest how far they are from the next stan
 
 // ------------------------------------------------------------------ Stage 3: the floors' business with each other
 const { ERRANDS, ERRAND } = await import('../js/data/errands.js');
-const { NAMED_DAYS, namedNow, cocytusOnSnow } = await import('../js/data/named_days.js');
+const ND = await import('../js/data/named_days.js');
+const { GUARDIAN_DAYS, GUARDIANS, ABROAD, orderOn, orderFor, namedAt, namedNow, cocytusOnSnow, gargantuaInLake } = ND;
+const { DEEP_HOUSEHOLDS: _DH } = await import('../js/data/deep_folk.js');
 
 test('Wick goes up to the Glacier after noon, and Orvhal takes the Gate to the library in the evening', () => {
   const H = DEEP_HOUSEHOLDS, d = 90;
@@ -554,29 +557,105 @@ test('errands between the floors: asked for, carried, handed over in person, and
   assert.ok(!h.shown.opts.some((o) => /anything I can carry/.test(o.label)), 'not for a guest the Tenth Floor is shut to');
 });
 
-test('where the story\'s people are: in words only, by the hour; Cocytus stands on the snow only in his hours', () => {
-  for (const [id, d] of Object.entries(NAMED_DAYS)) {
+test('every Floor Guardian has an order every day, from Lord Ainz or the Overseer, and they vary', () => {
+  assert.deepEqual(GUARDIANS, ['albedo', 'shalltear', 'gargantua', 'cocytus', 'aura', 'mare', 'demiurge', 'victim', 'pandora']);
+  for (const id of [...GUARDIANS, ...ABROAD]) {
     assert.ok(FOLK[id], `${id} is one of the Tomb's people`);
-    for (let h = 0; h < 24; h += 0.5) assert.ok(d.some(([a, b]) => h >= a && h < b), `${id} somewhere at ${h}`);
+    const G = GUARDIAN_DAYS[id], seen = new Set();
+    for (let h = 0; h < 24; h += 0.5) assert.ok(G.day.some(([a, b]) => h >= a && h < b), `${id}: somewhere at ${h}`);
+    for (let d = 0; d <= 400; d++) {
+      const o = orderOn(id, d);
+      assert.ok(o && o.start <= d && o.end >= d, `${id} has an order on day ${d}`);
+      assert.ok((o.task.from ?? 0) <= o.start && (o.task.to ?? Infinity) >= o.end, `${id} ${o.task.id} on day ${d}: within its dates`);
+      assert.ok(['Ainz', 'Albedo'].includes(o.task.by));
+      if (d >= 60 && d < 120) seen.add(o.task.id);
+      for (const h of [3, 8.5, 12, 22]) { const w = namedAt(id, at(d, h)); assert.ok(w[0] && w[1], `${id} day ${d} ${h}`); }
+    }
+    if (!['narberal', 'lupusregina'].includes(id)) assert.ok(seen.size >= 2, `${id}: more than one kind of work in two months (${[...seen]})`);
   }
-  assert.match(namedNow('cocytus', 6), /at his drill/); assert.match(namedNow('cocytus', 8.5), /Throne Room/);
-  assert.ok(cocytusOnSnow(12) && !cocytusOnSnow(8.5) && !cocytusOnSnow(2));
-  // nobody from the story is put on any of these floors
-  for (const H of Object.values(DEEP_HOUSEHOLDS)) for (const p of H.folk) assert.ok(!NAMED_DAYS[p.folk] && !NAMED_DAYS[p.id], `${p.id}`);
-  const g = guest(4, true);
+  assert.equal(orderOn('albedo', 5).task, orderOn('albedo', 5).task, 'the same day gives the same order');
+});
+
+test('the story\'s orders on their days: the roads, the Royal Capital, the lizardmen, the ranch, the stronghold in Tob', () => {
+  const on = (id, d) => orderOn(id, d).task.id;
+  for (const d of [10, 11]) for (const id of ['shalltear', 'sebas', 'solution']) assert.match(on(id, d), /out_with_sebas|road/, `${id} on day ${d}: out on the roads together`);
+  for (const d of [12, 13, 14]) assert.equal(on('shalltear', d), 'lost');
+  assert.equal(on('shalltear', 15), 'forgiven');
+  for (const d of [12, 30, 58]) for (const id of ['sebas', 'solution']) assert.equal(on(id, d), 'capital', `${id} in the Royal Capital on day ${d}`);
+  for (let d = 0; d <= 7; d++) assert.equal(on('mare', d), 'hill');
+  for (let d = 30; d <= 36; d++) assert.equal(on('cocytus', d), 'lake_army');
+  for (let d = 40; d <= 59; d++) assert.equal(on('demiurge', d), 'capital');
+  for (let d = 3; d <= 300; d += 7) assert.equal(on('narberal', d), 'nabe');
+  for (let d = 9; d <= 300; d += 7) assert.equal(on('lupusregina', d), 'carne');
+  const range = (id, a, b) => { const out = new Set(); for (let d = a; d <= b; d++) out.add(on(id, d)); return out; };
+  assert.ok(range('demiurge', 60, 200).has('farm') && !range('demiurge', 0, 29).has('farm'), 'the ranch in the Abelion Hills from day 30');
+  assert.ok(range('aura', 8, 40).has('second_base'), 'Aura builds the stronghold in Tob');
+  assert.ok(range('albedo', 170, 260).has('erantel') && !range('albedo', 0, 169).has('erantel'), 'Albedo governs E-Rantel once it is the Sorcerer King\'s');
+  // Cocytus trains the lizardmen only once they have submitted
+  const lake = /lake_govern|lake_ranks/;
+  assert.ok(!lake.test([...range('cocytus', 0, 36)].join(' ')), 'not before the lizardmen submit');
+  assert.ok(range('cocytus', 37, 80).has('lake_ranks') && range('cocytus', 37, 80).has('lake_govern'));
+  const d = [...Array(60).keys()].map((k) => 37 + k).find((k) => on('cocytus', k) === 'lake_ranks');
+  assert.equal(orderFor('cocytus', d, {}).task.id === 'lake_ranks', false, 'if the lizardmen had not submitted, he would keep to his floor');
+  assert.equal(orderFor('cocytus', d, { lizard_second: at(36, 10) }).task.id, 'lake_ranks');
+  assert.match(namedNow('cocytus', at(d, 12), { lizard_second: 1 }), /training the lizardmen's warriors to fight in ranks/);
+});
+
+test('their orders take them off their floors, and their figures with them: the twins, Sebas and Solution, Cocytus, Gargantua', async () => {
+  const { DEEP_HOUSEHOLDS: _x } = await import('../js/data/deep_folk.js');
+  const S6 = await import('../js/data/sixth_folk.js'), S9 = await import('../js/data/ninth_folk.js');
+  const aura = S6.SIXTH_FOLK.find((p) => p.id === 'aura'), sebas = S9.NINTH_FOLK.find((p) => p.id === 'sebas');
+  for (let d = 0; d <= 200; d++) {
+    const o = orderOn('aura', d);
+    assert.equal(S6.present(aura, d), !o.task.away, `Aura on the Sixth Floor on day ${d} unless her orders take her off it (${o.task.id})`);
+    assert.equal(S9.present(sebas, d), !orderOn('sebas', d).task.away, `Sebas on day ${d}`);
+  }
+  assert.match(S9.whereNow('sebas', at(30, 12)), /Royal Capital/);
+  // Cocytus on the snow: at his drill at six, at the report at half past eight, and at nine as his task has it
+  const day = [...Array(80).keys()].find((k) => orderOn('cocytus', k).task.id === 'spar');
+  assert.ok(cocytusOnSnow(at(day, 6)) && !cocytusOnSnow(at(day, 8.5)) && !cocytusOnSnow(at(day, 12)), 'down in the arena that day');
+  const watch = [...Array(80).keys()].find((k) => orderOn('cocytus', k).task.id === 'watch');
+  assert.ok(cocytusOnSnow(at(watch, 12)));
+  const c1 = makeGame(); c1.S.t = at(day, 12); c1.enterTomb('captive');
+  assert.ok(!c1.tomb.find('cocytus5'), 'not on the snow while he spars below');
+  const c2 = makeGame(); c2.S.t = at(watch, 12); c2.enterTomb('captive');
+  assert.ok(c2.tomb.find('cocytus5'));
+  // Gargantua: in the lake, unless it is out being tested
+  const out = [...Array(200).keys()].find((k) => !gargantuaInLake(at(k, 12)));
+  const inn = [...Array(200).keys()].find((k) => gargantuaInLake(at(k, 12)));
+  for (const [k, want] of [[out, false], [inn, true]]) {
+    const g = makeGame(); g.S.t = at(k, 12); g.enterTomb('captive'); pick(g, /Continue/);
+    g.tomb.use(g.tomb.find('lupus')); pick(g, /Follow her/);
+    g.tomb.toLake();
+    assert.equal(!!g.tomb.find('gargantua_body'), want, `day ${k}`);
+    assert.equal(/thirty metres tall/.test(g.shown.text), want);
+  }
+});
+
+test('what the Tomb says of them: the floors\' residents, Lupusregina\'s page of the day\'s orders, and word of their work abroad', () => {
+  const g = guest(4, true), S = g.S;
   go(g, 'The Fifth Floor');
   meet(g, 'f5', 'frostdome', 8.5);
   pick(g, /Where is the master of this floor/);
-  assert.match(g.shown.text, /Cocytus is up in the Throne Room just now, giving his report to the Overseer\. He is not at home to visitors\./);
+  const w = namedAt('cocytus', S.t, S.arcsDone);
+  assert.ok(g.shown.text.includes(`Cocytus is ${w[0]} just now, ${w[1]}.`), g.shown.text);
+  meet(g, 'treasury', 'tallyman', 10);
+  pick(g, /Who keeps the Treasury/);
+  const p = namedAt('pandora', S.t, S.arcsDone);
+  assert.ok(g.shown.text.includes(`Pandora's Actor is ${p[0]} just now, ${p[1]}.`));
   meet(g, 'f4', 'wick', 10);
   pick(g, /Guardian of this floor/);
   assert.match(g.shown.text, /Not mine to talk about to guests/);
-  meet(g, 'treasury', 'tallyman', 10);
-  pick(g, /Who keeps the Treasury/);
-  assert.match(g.shown.text, /Pandora's Actor is in the Treasury, beyond the black door/);
-  // the Ice Prison: he is out on the snow only when his day has him there
-  const at8 = makeGame(); at8.S.t = at(5, 8.5); at8.enterTomb('captive');
-  assert.ok(!at8.tomb.find('cocytus5') && !/insect shape/.test(at8.shown.text), 'at the morning report: not on the snow');
-  const at12 = makeGame(); at12.S.t = at(5, 12); at12.enterTomb('captive');
-  assert.ok(at12.tomb.find('cocytus5'));
+  // Lupusregina's page: every Guardian's order, and the four out in the world
+  const h = makeGame(); NZ.naz(h.S).stance = 'servant';
+  const node = buildDialogue(h, 'npc', { npc: h.S.npcs.lupusregina }).opts.find((o) => /Guardians doing today/.test(o.label)).fn();
+  for (const id of [...GUARDIANS, ...ABROAD]) assert.ok(node.text.includes(`${GUARDIAN_DAYS[id].name}: `), id);
+  assert.match(node.text, /(Lord Ainz's|The Overseer's) order/);
+  const stranger = makeGame();
+  assert.ok(!buildDialogue(stranger, 'npc', { npc: stranger.S.npcs.lupusregina }).opts.some((o) => /Guardians doing today/.test(o.label)), 'nothing for a stranger');
+  // word gets about: the day an order with something to see starts, a rumour starts with it
+  const r = makeGame(), R = r.S;
+  for (let d = 1; d <= 120; d++) { R.t = at(d, 0.1); r.daily(d); }
+  const heard = R.rumors.filter((x) => /^guardian_/.test(x.id)).map((x) => x.id);
+  for (const id of ['guardian_cocytus_lake_govern', 'guardian_aura_second_base', 'guardian_shalltear_tob_hunt']) assert.ok(heard.includes(id), `${id} in ${heard}`);
 });

@@ -1163,7 +1163,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - further away they arrive at once;
     - while you are not on the floor, where each one is comes from their schedule. Lupusregina's page on each of
       them says where they are right now.
-  - **Away by this game's timeline:** Sebas and Solution are in the Royal Capital from day 10 to day 58, Entoma is
+  - **Away by this game's timeline:** Sebas and Solution are out on the roads on days 10 and 11 and in the Royal
+    Capital from day 12 to day 58, and away on other days their orders send them (see *The Guardians' orders*); Entoma is
     there on day 58, the night of the riot, and Tuare is on the floor from day 59.
   - **What is this game's own:**
     - **The figures.** They are not the official artwork. Each is built from what the story establishes about the
@@ -1215,7 +1216,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **At 10 at night** the floor closes to guests.
   - **Run** the same way as the Ninth Floor (within 48 blocks every step, further off at once, off the floor from
     their schedules, and Lupusregina's pages say where they are now).
-  - **Away by this game's timeline:** Mare is outside the Tomb raising the hill over its walls until day 7.
+  - **Away by this game's timeline:** Mare is outside the Tomb raising the hill over its walls until day 7. After
+    that, Aura and Mare (and Fenrir with Aura) are off the floor on the days their orders send them out (see *The
+    Guardians' orders*).
   - **What is this game's own:**
     - **Fenrir and Pinison's figures.** Fenrir is a great black wolf, as the story makes him, drawn with this game's
       dire-wolf body. Pinison is drawn from how fan sources describe her (wood-grained skin, hair of leaves); her
@@ -1358,15 +1361,39 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     asker at most once a day; nobody sends you to a floor you may not enter.
   - **What it earns:** 3 to 5 favour with the Tomb. One you let lapse costs 2.
   - **What is this game's own:** all of it. Only the Tomb's own residents and its unnamed servants ask or are asked.
-- **Where the story's people are** (`js/data/named_days.js`). Cocytus, Neuronist Painkill, Gargantua, Albedo,
-  Shalltear, Demiurge, Victim and Pandora's Actor each have a day, hour by hour.
-  - **What it changes:** the floor residents answer when you ask where their Guardian is (the frost maidens about
-    Cocytus, Vorlund about Shalltear, Orvhal about Demiurge, and so on). Their pages through Lupusregina say where
-    each one is now. In the Ice Prison, Cocytus's figure stands on the snow only in the hours his day puts him there.
-  - **What it does not do:** it puts nobody anywhere new. The story's people stand only where they already stood (the
-    Ice Prison, the lake on the captive's walk, the Throne Room), and get no new figures. As a guest on the Fourth
-    Floor you do not see Gargantua; Wick will not talk about it.
-  - **What is this game's own:** the hours. The story says what each of them does in the Tomb, not when.
+- **The Guardians' orders** (`js/data/named_days.js`). Every Floor Guardian (Albedo, Shalltear, Gargantua, Cocytus,
+  Aura, Mare, Demiurge, Victim, Pandora's Actor), and the four servants the master sends out into the world (Sebas,
+  Solution, Narberal, Lupusregina), has an order every day, from Lord Ainz or from Albedo as Overseer.
+  - **How it works:** each day's order is drawn from that Guardian's list, the same every time for the same day.
+    Some last several days. Each Guardian also has a day, hour by hour (the morning report in the Throne Room at
+    eight, for those who give it), and the order fills the hours their day leaves for it.
+  - **Orders from the story, on their days** (marked "as in the story" in the game):
+    - Mare raises the hill over the Tomb's walls (days 0 to 7);
+    - Sebas, Solution and Shalltear go out on the roads as bait for bandits (days 10 and 11), and Shalltear is lost
+      to the World Item, then forgiven (days 12 to 15);
+    - Sebas and Solution keep a house in the Royal Capital until the night of the demons (days 12 to 58);
+    - Narberal travels as Nabe with Momon (from day 3); Lupusregina watches Carne Village (from day 9);
+    - Aura builds the second stronghold in the Great Forest of Tob;
+    - Cocytus leads the army against the lizardmen (days 30 to 36), and only after they submit (the timeline's
+      second battle) governs the lake and trains their warriors in ranks;
+    - Demiurge runs the ranch in the Abelion Hills (from day 30), and is in the Royal Capital before the night of
+      the demons (days 40 to 59);
+    - Albedo governs E-Rantel once it is the Sorcerer King's (from day 170); Mare sees to its fields.
+  - **Orders that are this game's own:** the rest. Inspecting the floors, drilling, sparring, reports, the
+    catalogue of the Treasury, surveys of the hills and forests, and so on. The story does not say what the Guardians
+    do on most days, so these are invented to give them something to do every day.
+  - **What it changes:**
+    - Lupusregina, once you serve the Tomb, can tell you what the Guardians are doing today: each one's order and
+      where they are at this hour.
+    - The floor residents answer when you ask where their Guardian is.
+    - Some orders start a rumour in the world on their first day (the lizardmen drilled in ranks, a new stronghold in
+      Tob, a vampire hunting in the forest).
+    - Orders that take Aura, Mare, Sebas and Solution off their floors take their figures off it on those days. In
+      the Ice Prison, Cocytus's figure stands on the snow only when his day or his order puts him there. On the
+      captive's walk, Gargantua is in the lake unless the master has it out being tested.
+  - **What it does not do:** it puts nobody anywhere new. The story's people stand only where they already stood,
+    on fewer days, and get no new figures. Their work abroad is told in words. As a guest on the Fourth Floor you
+    do not see Gargantua; Wick will not talk about it.
 - **The watch on the Tomb.** It comes up out of the grass when you come within 32 blocks of the Tomb:
   - after being warned off and coming back an hour or more later, unless you have been sent for;
   - after refusing Ainz in the throne room, or being dropped from his service;

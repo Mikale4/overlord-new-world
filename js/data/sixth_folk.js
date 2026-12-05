@@ -16,6 +16,7 @@
 // seats are part of the building (world/tomb.js), not people.
 import { SIXTH_PLACES } from '../world/tomb.js';
 import { household } from './household.js';
+import { awayDays } from './named_days.js';
 
 export const PINISON_DAY = 75; // the day the dryad comes to the floor (this game's date)
 
@@ -25,6 +26,7 @@ export const PINISON_DAY = 75; // the day the dryad comes to the floor (this gam
 // data/ninth_folk.js.
 export const SIXTH_FOLK = [
   { id: 'aura', folk: 'aura', name: 'Aura Bella Fiora', preset: 'aura', figure: 'dark_elf', sex: 'f', rank: 5, speed: 3, home: 'tree',
+    away: awayDays('aura'), // the days her orders take her off the floor, Fenrir with her (data/named_days.js)
     drawn: 'The figure this game drew for the Throne Room, from what the story establishes: a dark-elf girl with short gold hair, long ears and odd eyes (the right green, the left blue), a white vest edged in gold over sleeves of red dragon scale, white trousers, a whip coiled at her hip and a bow.',
     unknown: [],
     day: [[0, 6, 'tree', 'asleep in the Giant Tree', 'sleep'], [6, 7, 'tree_out', 'feeding Fenrir at the foot of the tree', 'work'],
@@ -40,7 +42,7 @@ export const SIXTH_FOLK = [
   { id: 'mare', folk: 'mare', name: 'Mare Bello Fiore', preset: 'mare', figure: 'dark_elf', sex: 'm', rank: 5, speed: 2.4, home: 'tree',
     drawn: 'The figure this game drew for the Throne Room, from what the story establishes: a dark-elf boy with gold hair in a bob, long ears and odd eyes (the right blue, the left green), the same white and gold vest over blue dragon scale, a short white skirt, a cloak of green leaves, an acorn on a chain, and the staff Shadow of Yggdrasil, taller than he is.',
     unknown: [],
-    away: [[0, 7, 'outside the Tomb, raising a hill of earth and grass over its walls']],
+    away: awayDays('mare'), // the days his orders take him off the floor (data/named_days.js)
     day: [[0, 7, 'tree', 'asleep in the Giant Tree', 'sleep'], [7, 9, 'tree', 'reading at the table in the Giant Tree', 'sit'],
       [9, 11, ['jungle_w', 'jungle_e'], 'tending the forest'], [12, 14, 'pond', 'seeing to the pool and the reeds round it', 'work'],
       [14, 16, 'orchard', 'in the orchard, softening the ground round the young trees', 'work'], [16, 19, 'arena', 'watching his sister train the beasts'],
@@ -50,6 +52,7 @@ export const SIXTH_FOLK = [
       ring: 'He goes pale, then bows so low the staff nearly hits you. "W-welcome home! I\'m sorry! I mean, welcome home! I\'ll, I\'ll get my sister!"' },
     duty: 'I keep the floor with my sister. The trees, the ground, the water. And when Ainz-sama wants the earth moved somewhere, I move it. I-I hid the Tomb\'s walls under a hill, at the start. It took a while.' },
   { id: 'fenrir', folk: 'fenrir', name: 'Fenrir', beast: { type: 'dire_wolf', variant: 0, scale: 1.55 }, figure: null, sex: null, rank: 2, speed: 3, home: 'tree_out', follows: 'aura', reach: 3.6,
+    away: awayDays('aura').map(([a, b]) => [a, b, 'away with Aura']),
     drawn: 'A giant black wolf, bigger than a horse: this game\'s own figure, its great-wolf body drawn in the darkest coat it has.',
     unknown: ['sex', 'level'],
     day: [[0, 6, 'tree_out', 'asleep at the foot of the Giant Tree', 'sleep'], [6, 7, null, 'eating'], [7, 11, null, 'running the arena drills with Aura', 'work'],

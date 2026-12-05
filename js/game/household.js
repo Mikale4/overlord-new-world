@@ -15,6 +15,8 @@ import { recordLines } from '../data/canon_db.js';
 import * as NZ from '../rpg/nazarick.js';
 import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import { moveBody } from './physics.js';
+import { CONVOS } from '../data/convos.js';
+import * as CV from './convo.js';
 
 const BASE = TOMB.base;
 export const NEAR = 48; // within this many blocks of you, people walk every step
@@ -246,6 +248,10 @@ export class Household {
     const f = FOLK[p.folk];
     if (f?.favour && p.folk !== 'maids') opts.push({ label: `Ask a favour: ${FAVOURS[f.favour]}`, off: !!NZ.favourReady(S, p.folk, S.t), fn: () => { const r = g.nazFavour(p.folk); this.menu(id, e, r.err || r.text); } });
     this.extras(id, e, w, opts, back);
+    if (!dumb && CONVOS[p.folk]) {
+      const t = CV.talkOption(g, CV.talkRec(S, p.folk, p.name), (a, b, c) => this.chat(e, a, b, c), { label: 'Back', fn: () => this.menu(id, e, text) });
+      if (t) opts.push(t);
+    }
     opts.push({ label: dumb ? 'Leave it be' : 'Leave them be', fn: () => null });
     this.chat(e, p.name, text, opts);
   }

@@ -43,6 +43,7 @@ import { NinthFloor } from './ninth.js';
 import { SixthFloor } from './sixth.js';
 import { TombFloor, FLOOR_DEFS, FLOOR_ORDER, TRAP_FLOORS, mayVisit, needs, mayEnterThrone, THRONE_RANK } from './floor.js';
 import { WorkersRaid } from './raid.js';
+import * as CV from './convo.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const BASE = TOMB.base;
@@ -354,7 +355,13 @@ export class TombVisit {
       if (this.stage === 'hall') return this.say('Lupusregina Beta', '"Through the doors and up the carpet. Go on! He doesn\'t like waiting. Well, he says he doesn\'t mind. Everyone else minds."');
       return this.say(...LINES.lupus);
     }
-    if (id === 'ainz') return this.stage === 'hall' ? this.atThrone() : this.say(...LINES.ainz);
+    if (id === 'ainz') {
+      if (this.stage === 'hall') return this.atThrone();
+      // after the audience (not for one who defied him): a few words with him before you go
+      const t = this.stage === 'after' && !['enemy', 'hunted'].includes(NZ.naz(S).stance)
+        && CV.talkOption(this.g, CV.talkRec(S, 'ainz', 'Ainz Ooal Gown'), (a, b, c) => this.say(a, b, c), { label: 'Leave him to his thoughts', fn: () => null });
+      return this.say(...LINES.ainz, t ? [t, { label: 'Leave him to his thoughts' }] : undefined);
+    }
     if (/^knight/.test(id)) return this.say(...LINES.knight);
     if (/^lich/.test(id)) return this.say(...LINES.lich);
     if (id === 'cocytus5') return this.say(...LINES.cocytus5);

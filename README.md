@@ -2264,7 +2264,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   capital of the Dwarf Kingdom in the Azerlisia Mountains, governed by a Regency Council. The Great Rift, the
   suspension bridge over it, the garrison between the rift and the city, and the quagoa attacking from the tunnels
   are the books' too. So are Feo Berkana, the old royal capital lost to the quagoa and the frost dragons, and Feo
-  Raizo, an abandoned dwarf city; you only hear of those two in rumours
+  Raizo, an abandoned dwarf city; Feo Raizo you only hear of in rumours, and Feo Berkana you can walk only with the
+  Sorcerer King's expedition (see *Feo Berkana taken back*)
   ([Overlord Wiki: Feo Jera's Garrison](https://overlordmaruyama.fandom.com/wiki/Feo_Jera%27s_Garrison),
   [Dwarven Army](https://overlordmaruyama.fandom.com/wiki/Dwarven_Army),
   [Feo Berkana](https://overlordmaruyama.fandom.com/wiki/Feo_Berkana),
@@ -2307,8 +2308,67 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     [The Cinemaholic: season 4 episode 6](https://thecinemaholic.com/overlord-season-4-episode-6-recap-and-ending-explained)).
   - **This game's:** the days and hours, how many quagoa there are and where everyone stands, every line, that
     you can stand in the line or watch, that the Council's bargain is made out of sight, that Gondo asks you and
-    can be talked out of it, and where he lives afterwards. Feo Berkana's recapture is told in the chronicle, not
-    played.
+    can be talked out of it, and where he lives afterwards.
+- **Feo Berkana taken back** (sim/director.js feo_berkana, sim/live_events.js, game/scenes.js s_feo_berkana,
+  game/berkana.js, world/berkana.js; tests/berkana.test.mjs). On day 179, if you are in Feo Jera, the expedition
+  gathers at the barricade in the outer tunnels before dusk: the Sorcerer King, Aura and Shalltear come up the north
+  road with their guide (Gondo, unless he stayed or is of your guild; then another dwarf of Feo Jera) and talk as they
+  walk to the barricade. **Ask to go** and he takes you if you serve the Tomb, were at the garrison when the quagoa
+  came, have Gondo's word for you (he likes you, 10 or more, or he came to you about the Council's bargain), or are strong enough to make him
+  curious (level 20); an enemy of the Tomb Shalltear turns back at the point of a lance, and anyone else is told it is
+  not an outing. Or **see them off**, and the chronicle has it.
+  - **Feo Berkana is a map of its own**, like the Tomb: nothing there can be saved, your companions wait in Feo Jera,
+    and the story waits until you come back. A road through the rock from Feo Jera ends at a broken gate with one
+    carved king standing and one fallen; past it, under a roof of rock with crystals in it, is a dead city of ruined
+    halls (broken walls, empty doorways, rubble, no roofs), a square with a broken statue on a plinth, an avenue
+    north to the royal palace, and the quagoa's camp in the east quarter, with their fires, bones and heaps of ore.
+    The palace hall has pillars banded with gold, frost and snow drifts under blue banners, a dais and an empty
+    throne on a hoard of gold and coins, and a room of bookshelves beside it.
+  - **Choose what you see.** At the gate you go **with Aura and Shalltear** or **with the Sorcerer King and the
+    guide**, and walk with them (they wait for you if you fall behind).
+    - *The quagoa*: hundreds in the camp, and a band of three to six (more as you grow stronger) with a clan lord
+      comes at you. **Meet it**: a real fight where everyone stands; lose and Aura's beasts pull them off you. Or
+      **watch** Shalltear and two of Aura's beasts go into the band and the clans behind it, on the battle screen,
+      standing beside Aura. Then Pe Riyuro comes out alone and goes down before Aura: you may ask mercy for the
+      ones who have thrown down their claws (+5 karma), say nothing, or tell them to finish it (−10). Then you go to
+      the palace, and find the dragon lord dead on the frost, his three wives on their chins before the Sorcerer
+      King and Hejinmal beside them.
+    - *The palace*: Hejinmal comes waddling down the avenue in his spectacles, yields at the sight of the Sorcerer
+      King, and carries him and the guide back up to the palace on his back while you walk behind. Go into the hall
+      ahead of them and the dragons turn you back. In the hall Olasird'arc Haylilyal will not kneel. **Watch**, and the
+      Sorcerer King closes his hand and the dragon lord falls dead. **Try to talk him onto his knees** (a Charisma
+      roll, its chance shown): win, and he kneels and lives (+5 karma); fail, and the Sorcerer King kills him.
+      **Fight him yourself**, with his danger rating shown: a real fight in the hall (level 36, frost breath, tail
+      lash, a fearful presence); win and you take three gemstones from his hoard and Gondo's respect, lose and the
+      Sorcerer King kills him over you. When he dies, Hejinmal begs for his mother and his father's other wives: ask
+      for them, say nothing, or tell the Sorcerer King to finish them; he spares them whatever you say. Then Aura and
+      Shalltear come in from the quagoa.
+  - Go back with the expedition when you are ready: two days later you come up at Feo Jera's barricade, the
+    chronicle says you went and what came of it (the dragon lord killed by the Sorcerer King, by you, or kneeling),
+    and the runesmiths go to the Sorcerer Kingdom as before.
+  - **Canon** (volume 11, *The Dwarven Crafter*; the anime's fourth season, episode 7, *Frost Dragon Lord*): Feo
+    Berkana, the old royal capital, is held by the quagoa under their king Pe Riyuro and by the frost dragons, whom
+    the quagoa ask for help; Shalltear and Aura exterminate the quagoa in the old capital and the survivors swear to
+    the Sorcerer King; Olasird'arc Haylilyal, a frost dragon who calls himself a dragon lord but is no true one, rules
+    the dragons from the palace; his eldest son Hejinmal, fat by his father's word and wearing glasses, a rare thing
+    in a dragon, is sent because his mother thought him better at talking than fighting, is the first frost dragon
+    the Sorcerer King meets, and submits at once; Olasird'arc tries to fight the Sorcerer King and is quickly killed,
+    and the rest of the frost dragons are made to serve him
+    ([Overlord Wiki: Frost Dragon](https://overlordmaruyama.fandom.com/wiki/Frost_Dragon),
+    [Dragon Lords](https://overlordmaruyama.fandom.com/wiki/Dragon_Lords),
+    [Recapture of Feo Berkana](https://overlordmaruyama.fandom.com/wiki/Recapture_of_Feo_Berkana),
+    [AniBase: Olasird'arc Haylilyal](https://anibase.net/en/character/mjrVP/Olasirdarc-Haylilyal),
+    [AniBase: Hejinmal](https://www.anibase.net/en/character/mEgMb/Hejinmal),
+    [TheTVDB: Frost Dragon Lord](https://thetvdb.com/series/overlord/episodes/9243555),
+    [The Cinemaholic: season 4 episode 7](https://thecinemaholic.com/overlord-season-4-episode-7-recap-and-ending-explained),
+    [Leisurebyte: season 4 episode 7 review](https://leisurebyte.com/overlord-season-4-episode-7-review/)).
+  - **This game's:** the city's layout and everything in it (the books draw no plan of it), the frost dragons' look
+    (pale blue and white, glowing eyes, the lord's second pair of horns and crest, the shape of Hejinmal's
+    spectacles), their levels and abilities and Frost Breath, Pe Riyuro's level, the band that comes at you and the
+    two beasts of Aura's, Pe Riyuro yielding to Aura, Hejinmal carrying the Sorcerer King on his back, the dragon
+    lord's three wives, every line, every choice you are given and what it changes, and that Olasird'arc may kneel or
+    fall to you. A review of the anime says the Sorcerer King kills two dragons and Shalltear 70,000 quagoa; here
+    only Olasird'arc can die, and the quagoa you see are a few hundred.
 
 **Audiences at court**
 - **The King and the Emperor receive you in their throne rooms, and you walk in.** Ask at the list: the Royal
@@ -2484,12 +2544,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     [Overlord Wiki: Re-Estize Kingdom](https://overlordmaruyama.fandom.com/wiki/Re-Estize_Kingdom).
 
 **Deeper conversations** (`js/data/convos.js`, `js/game/convo.js`)
-- **"Let's talk."** Twenty-eight of the story's people have topics of their own: Enri, Nfirea and Lizzie Bareare, Brita,
-  Pluton Ainzach, Momon and Nabe, Peter and Ninya of the Swords of Darkness, Gazef Stronoff, Climb, all five of Blue
-  Rose, Lupusregina, Zaryusu and Crusch, and, once they are in your guild, Brain Unglaus, Clementine, Hamsuke and
-  Zenberu; Foresight (Hekkeran, Imina, Roberdyck, Arche) and Gondo Firebeard talk both at home and in your guild.
-  The option shows how many topics are new to you. Party members offer it on their own screen, and Blue Rose or the
-  Swords of Darkness offer it on the road while you work a job with them.
+- **"Let's talk."** Thirty-seven of the story's people have topics of their own: Enri, her sister Nemu, Nfirea and
+  Lizzie Bareare, Brita, Pluton Ainzach, Momon and Nabe, Peter and Ninya of the Swords of Darkness, Gazef Stronoff,
+  Climb, all five of Blue Rose, Lupusregina, Zaryusu and Crusch, and, once they are in your guild, Brain Unglaus,
+  Clementine, Hamsuke and Zenberu; Foresight (Hekkeran, Imina, Roberdyck, Arche) and Gondo Firebeard talk both at
+  home and in your guild. The option shows how many topics are new to you. Party members offer it on their own
+  screen, and Blue Rose or the Swords of Darkness offer it on the road while you work a job with them.
+- **The ones met only in their own places.** The Sorcerer King talks in the Throne Room once your audience is over
+  (about the forty-one banners, what he wants with this world, and his servants), unless you defied him there; on the
+  road to Feo Berkana he talks about runes and, afterwards, the dragon lord. Princess Renner talks at court once her
+  father has spoken (Climb, the law against slavery and the Eight Fingers, Lakyus, and the night of the fires once it
+  has happened). Sebas talks on the Ninth Floor (Touch Me and Demiurge, humans, and Tuare once she is in the Tomb);
+  Aura and Mare on the Sixth (their maker, her beasts, Shalltear; his hills over the walls and the Ring, his sister);
+  Cocytus on the Fifth, in the clipped way he speaks everywhere in this game (his sword and his maker, the lizardmen
+  once they have submitted, and what makes a warrior); Albedo in the Throne Room (the master, Tabula Smaragdina, and,
+  only to one who serves or whom she likes, the ones who left). Aura and Shalltear talk on the road to Feo Berkana
+  (Shalltear about Peroroncino, about Albedo, and, only to one she likes or who serves, about her fight with the
+  master once it has happened). Their talk comes in the same window as everything else said there, and a small
+  record of each of them is kept in your save, so what was said stays said.
 - **Several exchanges deep.** A topic is a small tree: they say something, you answer one of two or three ways, and
   they answer that. Every character has a topic at least three exchanges long; more than ten have one of four or
   more. You can change the subject at any point.
@@ -2543,12 +2615,53 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Arche's little sisters are the twins Ureirika and Kuuderika, and her Talent judges the magical strength of
     those she sees ([Overlord Wiki: Furt Family](https://overlordmaruyama.fandom.com/wiki/Furt_Family),
     [MyAnimeList: Arche](https://myanimelist.net/character/163987/Arche_Eeb_Rile_Furt)).
+  - Nemu is Enri's younger sister; Ainz Ooal Gown saved the two of them from the Theocracy's knights at Carne, and
+    their parents died in the raid (this game lets you save them); Nfirea loves Enri, who does not notice
+    ([MyAnimeList: Nemu](https://myanimelist.net/character/116307/Nemu_Emmot),
+    [anibase: Nemu](https://anibase.net/en/character/4kL9e/Nemu-Emmot),
+    [TVmaze: Battle of Carne Village](https://www.tvmaze.com/episodes/280768/overlord-1x03-chapter-3-battle-of-carne-village)).
+  - Ainz keeps the name of the guild so that any of his friends who came to this world might hear it; Demiurge reads
+    a deep plan into everything he does; the frost dragons' lord called himself a Dragon Lord without being one, and
+    Ainz wants the runecraft the dwarves have let decline (the canon cited under Feo Jera and Feo Berkana above).
+  - Renner found Climb as a street child and keeps him by her; she proposed the end of slavery in the kingdom, is
+    far cleverer than the court believes, and had made her bargain with Demiurge before the night of the fires
+    ([MyAnimeList: Renner](https://myanimelist.net/character/132826),
+    [Epicstream: Is Renner evil?](https://epicstream.com/article/is-princess-renner-evil-in-overlord),
+    [The Outer Haven: Overlord vol. 8](https://www.theouterhaven.net/2018/11/overlord-vol-8-review)).
+  - Sebas was made by Touch Me, the guild's strongest, whose rule was that helping someone in trouble is only natural;
+    Demiurge was made by Ulbert Alain Odle, who did not get on with Touch Me, and the two servants carry that on; Sebas
+    took in Tuare in the Royal Capital at the risk of the master's trust
+    ([MyAnimeList: Sebas](https://myanimelist.net/character/116279),
+    [anibase: Sebas Tian](https://anibase.net/en/character/4W3jA/Sebas-Tian),
+    [MyAnimeList: Ulbert](https://myanimelist.net/character/128577/Ulbert_Alain_Odle)).
+  - Albedo was written by Tabula Smaragdina, and Ainz changed the last line of her settings to make her love him; she
+    resents the Supreme Beings who left him
+    ([Wikipedia: List of Overlord characters](https://Www.Wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters),
+    [anibase: Albedo](https://anibase.net/en/character/1JQMD/Albedo)).
+  - Cocytus was made by Warrior Takemikazuchi and carries his weapons; he fought Zaryusu at the lake, asked that the
+    lizardmen be ruled rather than wiped out, and daydreams of training the master's heir
+    ([Overlord Wiki: Cocytus](https://overlordmaruyama.fandom.com/wiki/Cocytus),
+    [Overlord Wiki: Warrior Takemikazuchi](https://overlordmaruyama.fandom.com/wiki/Warrior_Takemikazuchi)).
+  - Aura and Mare were made by Bukubukuchagama, Peroroncino's elder sister; Aura is a beast tamer and Fenrir (Fen)
+    is hers; Mare hid the Tomb's walls under earth and was the first given a Ring of Ainz Ooal Gown for it
+    ([Overlord Wiki: Great Tomb of Nazarick](https://overlordmaruyama.fandom.com/wiki/Great_Tomb_of_Nazarick),
+    [Overlord Wiki: Episode 2](https://overlordmaruyama.fandom.com/wiki/Overlord_Episode_02),
+    [anibase: Mare](https://anibase.net/de/character/l82bz/Mare-Bello-Fiore)).
+  - Shalltear was made by Peroroncino, ends her sentences with "de arinsu", calls Albedo a gorilla (they are rivals
+    for the master), and does not remember the fight with him after she was mind-controlled
+    ([anibase: Shalltear](https://anibase.net/en/character/lVV83/Shalltear-Bloodfallen),
+    [MyAnimeList: Albedo](https://myanimelist.net/character/116275)).
   - The rest (Enri's horns and goblins, Nfirea's Talent and the red potion, the Crown of Wisdom, Gazef at Carne,
     Climb and Renner, Sebas, Foresight, Gondo's runes) are the canon already cited in the sections above.
 - **This game's:** every line; which topics there are and when they open; how much an answer moves someone; the
   checks; the cross-topics; Nfirea finding the courage to speak to Enri (a journal line and a flag, not a scene);
   what Arche sees at which level; Lizzie's "third-tier" (not checked against a source); Zaryusu and Crusch's
-  marriage after the war; and every detail of a past that a source above does not give.
+  marriage after the war; and every detail of a past that a source above does not give. Of the newer ones: Nemu's
+  water-carrying and what she says of Enri at night; Ainz's half-admitting that he has not planned everything; Renner
+  letting slip what she is (the story shows it to the reader, not to a stranger at court); Sebas and Tuare's singing;
+  Albedo not saying what the last line was; Cocytus's clipped capitals (this game's way of writing his stiff speech);
+  Bukubukuchagama sitting with the twins; Mare softening the ground under his sister's fights; and Shalltear meaning
+  to be there when her mind's thief is found.
 
 **Guild base**
 - Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
@@ -2705,8 +2818,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
 - **The workers' raid is entered only on the night itself, and only by the doors.**
-- **Feo Berkana's recapture is told, not played.** After the Sorcerer King's visit to Feo Jera, the march on the old
-  capital, its quagoa and its frost dragons are a line in the chronicle.
 - **Guards out of sight.** A wagon's or the coach's guards fight robbers blow by blow only while you are near
   enough to see; with nobody near, the dice still settle it. On foot you can still let the days on the long road
   pass instead of walking it.
@@ -2790,9 +2901,10 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
   react to the fight beyond being there. There is no betting on the gauntlet.
 - **Conversations:** only the story's people in *Deeper conversations* have topics of their own; everyone else has
-  small talk, gossip, asking after people, clearing the air and arguing about your kind. Ainz himself, Renner, Sebas,
-  the Floor Guardians and Nemu have no topics, and what is said opens other talk, a flag or a journal line, never a
-  scene. Gossip is about people's lives and how they see you, not about each other's quarrels or love affairs
+  small talk, gossip, asking after people, clearing the air and arguing about your kind. Demiurge, Gargantua, Victim
+  and Pandora's Actor have no topics (none of them is ever met by a guest except Pandora's Actor, whose lines are
+  fixed), nor do the Pleiades other than Lupusregina; Shalltear talks only on the road to Feo Berkana, since a guest
+  never meets her on her own floors. What is said opens other talk, a flag or a journal line, never a scene. Gossip is about people's lives and how they see you, not about each other's quarrels or love affairs
   (nobody in town is courting anybody but you).
 - Balance is rough. A level 1 character should not expect to beat the knights raiding the villages.
 

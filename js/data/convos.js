@@ -899,4 +899,431 @@ export const CONVOS = {
       ] },
     },
   },
+
+  // ------------------------------------------------------------------ Carne Village: Enri's little sister
+  nemu: {
+    open: (c) => `Nemu looks up at you${c.lvl >= 10 ? ' a long way, very seriously' : ''}. "Hello! Are you an adventurer?"`,
+    topics: [
+      { id: 'day', label: '"The day the knights came..."', to: 'd1', when: (c) => c.f('carne.raided') },
+      { id: 'sister', label: '"Your sister works hard."', to: 's1' },
+      { id: 'nfirea', label: '"Do you know Nfirea?"', to: 'n1', when: (c) => c.alive('nfirea') && c.arc('bareare_move') },
+    ],
+    nodes: {
+      d1: { text: (c) => `Nemu thinks about it with her whole face. "Enri held my hand so hard it hurt. We ran into the trees and a knight came, and then there was a black door in the air and a skeleton came out of it in a big robe." ${c.f('carne.emmots') ? '"Mother and Father hid in the cellar. They came out after."' : 'She stops. "Mother and Father didn\'t come out of the house."'}`, opts: [
+        { label: '"A skeleton? Weren\'t you frightened?"', to: 'd2' },
+        { label: '"I\'m sorry, Nemu."', to: 'd3', when: (c) => !c.f('carne.emmots'), aff: 3 },
+      ] },
+      d2: { text: `"Yes." She says it as if it were obvious. "But then he killed the knights, and he gave Enri a horn, and he talked to us very politely. Skeletons who are polite are all right. Enri says I'm not to tell people that."`, opts: [
+        { label: '"Your sister is wise."', reply: `"She's the wisest," Nemu agrees.` },
+        { label: '"Do you know who he was?"', to: 'd4' },
+      ] },
+      d3: { text: `Nemu nods, and looks at her feet for a while. "Enri cries at night when she thinks I'm asleep. I pretend I'm asleep so she can." She looks up. "Is that a lie? Pretending?"`, opts: [
+        { label: '"No. That\'s kindness."', aff: 4, trust: 2, reply: `Nemu thinks about that, and decides she likes it. "Then I'm kind every night."` },
+        { label: '"A small one. A good one."', aff: 2, reply: `"A good lie." She tries the words out. "All right."` },
+      ] },
+      d4: { text: `"Ainz Ooal Gown." She says it carefully, the way she has practised. "He said it was his name. He said if we ever needed help again, we should..." She frowns. "I forget the rest. Enri remembers."`, opts: [
+        { label: '"Would you like to see him again?"', reply: `Nemu thinks about it for a long time. "Only to say thank you," she says. "And then go home."` },
+      ] },
+      s1: { text: `"She does everything." Nemu counts on her fingers. "The field, and the house, and the goblins, and me." She runs out of fingers. "I help. I carry water. I'm getting stronger. Look."`, opts: [
+        { label: 'Look', to: 's2' },
+        { label: '"You should play, too."', reply: `"I do play," Nemu says, offended. "Carrying water is a game if you count."` },
+      ] },
+      s2: { text: (c) => `She makes a fist and holds up her arm, and there is nothing there at all. "${c.f('carne.goblins') ? 'The goblins say I\'ll be as strong as Enri. They call her big sister. They call me little big sister.' : 'Enri says I\'ll be strong like Father.'}"`, opts: [
+        { label: '"That\'s a very strong arm."', aff: 3, reply: `Nemu beams so hard her eyes go shut.` },
+        { label: '"Keep carrying water, then."', to: 's3' },
+      ] },
+      s3: { text: `"I will." She picks up a bucket that is nearly as big as she is, to show you. "When I'm big I'm going to be the one who does everything, and Enri can sit down."`, opts: [
+        { label: '"She\'d like that."', aff: 2, reply: `"She'd say no," Nemu says, and lugs the bucket off. "But she'd like it."` },
+      ] },
+      n1: { text: `Nemu puts her hands over her mouth and giggles into them. "He likes Enri. He goes red. Everybody knows except Enri."`, opts: [
+        { label: '"Should someone tell her?"', to: 'n2' },
+        { label: '"That\'s their business, Nemu."', reply: `"Everything is everybody's business in Carne," Nemu says wisely. It is the truest thing anyone has told you here.` },
+      ] },
+      n2: { text: `"I tried." She sighs, the way grown-ups sigh. "I said, 'Nfirea likes you,' and Enri said, 'Of course he does, we're friends,' and went to feed the chickens."`, opts: [
+        { label: '"Give it time."', reply: `"I've given it ages," Nemu says.` },
+        { label: '"Maybe he should tell her himself."', to: 'n3' },
+      ] },
+      n3: { text: `Nemu looks at you as if you have said something very clever. "I'll tell him you said so." She runs off before you can stop her.`, opts: [
+        { label: '(Let her go)', reply: `Somewhere across the village you hear a small voice shouting Nfirea's name.` },
+      ] },
+    },
+  },
+
+  // ------------------------------------------------------------------ the master of the Tomb (spoken to in the Throne
+  // Room after your audience, and on the road to Feo Berkana)
+  ainz: {
+    sub: 'Master of the Great Tomb of Nazarick',
+    open: (c) => (c.g.tomb?.berkana ? `The Sorcerer King turns his head. The red lights in the skull settle on you. "Yes?"` : `The red lights in the skull find you from the throne. "You may speak."`),
+    topics: [
+      { id: 'banners', label: '"Forty-one banners..."', to: 'b1', when: (c) => !!c.g.tomb && !c.g.tomb.berkana },
+      { id: 'world', label: '"What do you want with this world?"', to: 'w1', when: (c) => !!c.g.tomb },
+      { id: 'servants', label: '"Your servants worship you."', to: 'v1', when: (c) => !!c.g.tomb && (!c.g.tomb.berkana || c.servant) },
+      { id: 'runes', label: '"Why runes?"', to: 'r1', when: (c) => !!c.g.tomb?.berkana },
+      { id: 'dragon', label: '"The dragon lord..."', to: 'k1', when: (c) => !!c.g.tomb?.berkana && !!c.flags['berkana.lord'] },
+    ],
+    nodes: {
+      b1: { text: `"One for each of us." He does not look at them. "Each of the Forty-One made something of this place. A floor. A servant. A joke nobody else understood." Something in the voice changes, a very little. "They are not here now."`, opts: [
+        { label: '"Where are they?"', to: 'b2' },
+        { label: '"And you stayed."', to: 'b3' },
+      ] },
+      b2: { text: `"Gone." A long pause. "To lives elsewhere. Work. Families. Things that mattered more." He says it with no anger at all, which is worse than anger. "I do not blame them."`, opts: [
+        { label: '"Then why keep their banners?"', to: 'b3' },
+        { label: '"Perhaps some of them came here too."', to: 'b4' },
+      ] },
+      b3: { text: `"Because it is ours." The skull turns to the banners at last. "Someone must keep the house. Someone must still be home, if any of them comes back."`, opts: [
+        { label: '"They would be proud of what you kept."', aff: 3, mem: 'Said my friends would be proud of what I kept', reply: `The red lights dim, and come back. "...Perhaps," he says. "That will do."` },
+        { label: '"That sounds lonely."', to: 'b4' },
+      ] },
+      b4: { text: `He is silent so long you think he will not answer. "If any of them is in this world," he says at last, "they will hear the name Ainz Ooal Gown. I will make certain it is a name that every land knows. That is all I can do for them now."`, opts: [
+        { label: '"Then I hope they hear it."', aff: 2, reply: `"So do I." And then, more briskly, as if he has caught himself: "You may go."` },
+        { label: '"That is why you took the name."', reply: `"Perceptive." He does not say yes. He does not need to.` },
+      ] },
+      w1: { text: (c) => `"To know it." He spreads one hand. "Its magic. Its people. ${c.g.tomb?.berkana ? 'Its runes.' : 'Its strong ones.'} What it has that I do not, and what it has that could hurt what is mine."`, opts: [
+        { label: '"And then?"', to: 'w2' },
+        { label: '(Insight) Watch him, not the hand', check: { name: 'Insight', attr: 'wis', skill: 'insight', base: 0.3, pass: 'w3', fail: 'w4' } },
+      ] },
+      w2: { text: `"And then we shall see." It is said grandly, and with a great deal of confidence. You have the odd feeling it is not an answer he has.`, opts: [
+        { label: '"You don\'t know yet."', to: 'w3' },
+        { label: '"Fair enough."', reply: `"Quite."` },
+      ] },
+      w3: { text: `For a moment, behind the grandeur, something is less sure of itself than it sounds: a pause a breath too long, a hand that does not know where to rest. Then it is gone, and he is the master of the Tomb again. "Nazarick will be safe," he says. "Everything else follows from that."`, opts: [
+        { label: '"That is a good place to start."', aff: 2, trust: 1, reply: `"I think so too." It sounds, very slightly, like relief.` },
+      ] },
+      w4: { text: `There is nothing to read. A skull is a skull, and the lights in it do not change. "You are staring," he observes.`, opts: [
+        { label: '"Forgive me."', reply: `"There is nothing to forgive. Everyone stares."` },
+      ] },
+      v1: { text: `"They do." It is said without pride. "They were made to. Each of them believes I am wiser and greater than I..." He stops. "...than they can imagine. They deserve a master who is all of that."`, opts: [
+        { label: '"Aren\'t you?"', to: 'v2' },
+        { label: '"Then be that master."', aff: 2, reply: `"I intend to." The red lights burn a little brighter. "Every day."` },
+      ] },
+      v2: { text: `"Demiurge believes I planned the whole of the last month from the first day." A pause, a shade too long. "Naturally, I did."`, opts: [
+        { label: '"Your secret is safe with me."', aff: 3, trust: 2, mem: 'Said my secret was safe with them', reply: `"There is no secret," says the Sorcerer King, a little too quickly. Then, more slowly: "...But I will remember that you said so."` },
+        { label: '"Naturally."', reply: `"Quite," says the Sorcerer King, and that is all you will get.` },
+      ] },
+      r1: { text: `"Because nobody else has them." He watches the gate go by. "Magic, every land has, more or less of it. A craft that the world has let die, that only a handful of old dwarves still understand, is a thing that may be found nowhere else. I collect such things."`, opts: [
+        { label: '"Nowhere else in this world?"', to: 'r2' },
+        { label: '"You collect things?"', to: 'r3' },
+      ] },
+      r2: { text: `The skull turns to you. "In this world," he agrees, after a moment, "or in any other." And you have the feeling you have touched something he would rather you had not.`, opts: [
+        { label: '"Gondo will be glad of a patron."', reply: `"Gondo will be very busy," says the Sorcerer King, with something like satisfaction.` },
+        { label: '(Let it go)', aff: 1, reply: `He nods, very slightly, as if to thank you for it.` },
+      ] },
+      r3: { text: `"Rarities. Old things. Things there is only one of." For the first time he sounds almost warm. "My friends and I spent years gathering them. One does not lose the habit."`, opts: [
+        { label: '"I understand that."', aff: 2, reply: `"Do you? Good." The red lights go back to the road.` },
+        { label: '"Even people?"', to: 'r2' },
+      ] },
+      k1: { text: (c) => (c.flags['berkana.lord'] === 'knelt' ? `"He knelt." The Sorcerer King sounds faintly surprised still. "You did that. I had expected to kill him."` : `"He would not listen." It is said without heat. "He called himself a dragon lord. He was not one, and did not know it. Such people are always the last to know."`), opts: [
+        { label: '"Was it necessary?"', to: 'k2' },
+        { label: '"His son is more use to you."', to: 'k3' },
+      ] },
+      k2: { text: `"Necessary." He weighs the word. "He threatened what is mine, in front of his whole house. Had I let it pass, every one of them would have tried me in turn. One death now saves many later." A pause. "That is how I choose to see it."`, opts: [
+        { label: '"It\'s a fair way to see it."', reply: `"I am glad you think so."` },
+        { label: '"Is it how you feel it?"', aff: 1, reply: `The red lights hold on you a long moment. "I find," he says, "that I do not feel very much, about such things. It is a convenience. Mostly."` },
+      ] },
+      k3: { text: `"Hejinmal reads." He says it as if it were the highest praise he knows. "A dragon who reads, in a palace full of dwarven books. I could have done much worse."`, opts: [
+        { label: '"He wants to show someone a treatise on drainage."', aff: 2, reply: `"Then someone will be shown it," says the Sorcerer King gravely. "I have assigned worse duties."` },
+      ] },
+    },
+  },
+
+  // ------------------------------------------------------------------ the King's daughter (at court, after the audience)
+  renner: {
+    sub: 'Third Princess of Re-Estize',
+    open: () => `Princess Renner turns to you with a smile like the sun coming out. "Please. Ask me anything. Nobody ever does."`,
+    topics: [
+      { id: 'climb', label: '"Your guard, Climb..."', to: 'c1' },
+      { id: 'reform', label: '"They say slavery was ended at your word."', to: 'f1' },
+      { id: 'lakyus', label: '"Lady Lakyus..."', to: 'l1', when: (c) => c.alive('lakyus') },
+      { id: 'fires', label: '"The night of the fires..."', to: 'x1', when: (c) => c.arc('capital_riot') },
+    ],
+    nodes: {
+      c1: { text: `Her face lights, and she looks across at the young soldier standing very straight behind her. "Climb has been with me since he was very small. I found him, you know. Nobody else wanted him." She smiles. "Now he is mine."`, opts: [
+        { label: '"He is very devoted to you."', to: 'c2' },
+        { label: '(Insight) Watch her eyes, not her smile', check: { name: 'Insight', attr: 'wis', skill: 'insight', base: 0.2, pass: 'c3', fail: 'c4' } },
+      ] },
+      c2: { text: `"He is." Something in her voice goes soft and pleased, like a cat in the sun. "He would die for me. He tells me so. I tell him not to be silly." She tilts her head. "He would, though."`, opts: [
+        { label: '"Let us hope he never has to."', reply: `"Oh, let us," says the princess warmly.` },
+        { label: '"You are lucky to have him."', aff: 2, reply: `"Yes," she says, and for once it sounds like something she means all the way down.` },
+      ] },
+      c3: { text: `Her smile is perfect. Her eyes, while she says "mine," are not smiling at all: they are perfectly still, and they are looking at Climb the way a collector looks at the best piece in the cabinet. Then she blinks, and they are warm again, and you are not sure you saw it.`, opts: [
+        { label: '(Say nothing)', mem: 'Looked at me a moment too long', reply: `Princess Renner smiles at you, sweetly, and you have the uncomfortable feeling that she knows exactly what you saw.` },
+        { label: '"He is lucky to have you."', reply: `"Isn't he?" says the princess.` },
+      ] },
+      c4: { text: `She looks at Climb as anyone would look at an old friend: fondly, and a little sadly, as if he were a puppy that has grown too big for the house. It is a lovely thing to see.`, opts: [
+        { label: '"You care for him."', aff: 1, reply: `"More than anyone in this castle," she says, and you believe her.` },
+      ] },
+      f1: { text: `"Not at my word. I only wrote it down." She folds her hands. "My father signed it. The nobles let him, because they did not think it would change anything." She looks at you brightly. "They were nearly right."`, opts: [
+        { label: '"Nearly?"', to: 'f2' },
+        { label: '"It was still well done."', aff: 2, reply: `"Thank you." She seems to mean it. "So few people say so."` },
+      ] },
+      f2: { text: `"A law is paper." Her voice does not change at all. "The Eight Fingers still keep their houses, and the nobles who drink in them still sit in my father's council. Climb thinks I weep about it at night." The smile again. "Somebody must."`, opts: [
+        { label: '"What would you do about it?"', to: 'f3' },
+        { label: '"That must be hard."', reply: `"It is very hard," agrees the princess, "to be the only one who sees."` },
+      ] },
+      f3: { text: `"Me?" She laughs, a lovely silver sound. "I am the third princess. I write letters, and I have ideas that the council finds charming. I am the least dangerous person in this room." She does not look away from you as she says it.`, opts: [
+        { label: '"Of course, Highness."', reply: `"Of course," she agrees.` },
+        { label: '"I don\'t believe you."', mem: 'Said they did not believe me', reply: `"Nobody ever does," says Princess Renner, perfectly pleasantly, "until it is too late to matter." And then, brightly: "I mean about my ideas."` },
+      ] },
+      l1: { text: `"Lakyus is my dearest friend." She means that; you can hear it. "She is the only person at court who argues with me. Everybody else agrees with whatever I say and then does as they like."`, opts: [
+        { label: '"She speaks well of you."', aff: 2, reply: `"Does she?" The princess looks genuinely pleased. "She tells me I worry too much about the kingdom. I tell her she worries too little about herself."` },
+        { label: '"Why does she argue?"', to: 'l2' },
+      ] },
+      l2: { text: `"Because she thinks I am too good." Renner smiles. "She keeps trying to protect me from how bad things are. She does not know I already know. It would hurt her to find out."`, opts: [
+        { label: '"Then don\'t tell her."', reply: `"I never do," says the princess.` },
+      ] },
+      x1: { text: `For a moment the princess is quite still. "The demons came out of the fire, and Lakyus and her team fought them in the streets, and the adventurer Momon fought their master. And in the morning the city was still here." She smiles. "Mostly."`, opts: [
+        { label: '"Where were you?"', to: 'x2' },
+        { label: '"Momon saved the city."', reply: `"Momon did." Something in how she says it makes the name sound like a password.` },
+      ] },
+      x2: { text: `"Here. With Climb." She looks out of the high windows at the city. "He wanted to go out and fight. I would not let him. I told him I was afraid." The smile. "I was not afraid at all, as it happens. I knew exactly how it would end."`, opts: [
+        { label: '"How could you know?"', reply: `"Oh, I guess things," says Princess Renner. "It is my only talent." She turns away to speak to someone else.` },
+      ] },
+    },
+  },
+
+  // ------------------------------------------------------------------ the Tomb's butler (on the Ninth Floor)
+  sebas: {
+    sub: 'Butler of Nazarick',
+    open: () => `Sebas Tian inclines his head, exactly as far as courtesy asks. "How may I be of service?"`,
+    topics: [
+      { id: 'maker', label: '"Who made you, Sebas?"', to: 'm1' },
+      { id: 'humans', label: '"What do you think of humans?"', to: 'h1' },
+      { id: 'tuare', label: '"Tuare..."', to: 't1', when: (c) => c.f('tuare.met') && c.arc('six_arms') },
+    ],
+    nodes: {
+      m1: { text: `"The Supreme Being Touch Me." The name is said the way some men speak of their fathers and fewer of their gods. "He was the strongest of the Forty-One, and the most just. He used to say that when someone is in trouble, it is only natural to help them."`, opts: [
+        { label: '"Is that what you believe?"', to: 'm2' },
+        { label: '"And Demiurge?"', to: 'm3' },
+      ] },
+      m2: { text: `"It is what I was made to believe." He considers it with great care. "I find that I would believe it anyway. That is perhaps the best gift a maker can give."`, opts: [
+        { label: '"Not everyone here would agree."', to: 'm3' },
+        { label: '"He chose well."', aff: 3, reply: `Sebas bows, a little lower than before. "Thank you. I will think of that."` },
+      ] },
+      m3: { text: `A very small pause. "Demiurge was made by the Supreme Being Ulbert Alain Odle. Lord Ulbert and Lord Touch Me..." He chooses the next word. "...did not always agree. Demiurge and I do not always agree either. We both serve the master. That is enough."`, opts: [
+        { label: '"Do you dislike him?"', to: 'm4' },
+        { label: '"Spoken like a butler."', reply: `"I hope so," says Sebas, gravely. "It is what I am."` },
+      ] },
+      m4: { text: `"I respect him." It is said without hesitation, and also without warmth. "He is the cleverest of us. He sees a human and sees a use. I see a human and see a human." He straightens a cuff that does not need it. "Perhaps our makers would be pleased that we still argue."`, opts: [
+        { label: '"I prefer your way."', aff: 3, trust: 2, mem: 'Said they preferred how I see people', reply: `"Please do not say so where Demiurge can hear," says Sebas, and there is the very faintest smile under the beard.` },
+        { label: '"There\'s room for both."', aff: 1, reply: `"So the master believes," says Sebas. "So I believe."` },
+      ] },
+      h1: { text: `"Fragile." He says it gently. "Short-lived. Often foolish, often cruel. And now and then, braver than they have any right to be." He looks at you. "The master permits me my... softness. Not everyone in the Tomb shares it."`, opts: [
+        { label: '"I\'m glad someone here has it."', to: 'h2' },
+        { label: '"Is it a weakness?"', to: 'h3' },
+      ] },
+      h2: { text: `"Do not rely on it, I beg you." It is quite sincere. "If the master orders otherwise, I will obey. That is also what I am."`, opts: [
+        { label: '"I understand."', trust: 2, reply: `"Thank you." He seems relieved you do.` },
+      ] },
+      h3: { text: (c) => (c.arc('six_arms') ? `"Demiurge would say so." Sebas folds his hands behind his back. "I once nearly lost the master's trust for the sake of one human girl. I would do it again. Whether that is weakness, the master has not yet told me."` : `"Demiurge would say so." Sebas folds his hands behind his back. "I have not yet been made to choose between it and my duty. I pray to the Supreme Beings that I never am."`), opts: [
+        { label: '"It isn\'t."', aff: 2, reply: `"You are kind." He bows. "It may still be both."` },
+      ] },
+      t1: { text: `Something in the old face eases. "Tuare is well. She is a maid of this floor now, and works harder than she needs to, and is afraid of nothing here except Lady Albedo, which is wise of her."`, opts: [
+        { label: '"You saved her."', to: 't2' },
+        { label: '"Is she happy?"', to: 't3' },
+      ] },
+      t2: { text: `"I picked her up out of the gutter." He says it flatly. "That is not the same thing. The master saved her. He let her stay." A pause. "I am more grateful for that than for anything he has ever given me."`, opts: [
+        { label: '"Then she was lucky twice."', aff: 2, reply: `"Yes," says Sebas, and the very faint smile comes back.` },
+      ] },
+      t3: { text: `"She sings while she works, when she thinks no one is listening." He looks away down the corridor. "I take care to be no one, at those times."`, opts: [
+        { label: '"That\'s kind of you."', aff: 3, reply: `"It is the least I can do," says Sebas. "Most days it is also the most."` },
+      ] },
+    },
+  },
+
+  // ------------------------------------------------------------------ the Overseer (in the Throne Room, on the Tenth Floor)
+  albedo: {
+    sub: 'Overseer of the Floor Guardians',
+    open: () => `Albedo regards you from the top of the steps, black wings folded, smiling exactly as much as is required. "Well?"`,
+    topics: [
+      { id: 'master', label: '"Lord Ainz..."', to: 'a1' },
+      { id: 'maker', label: '"Who made you?"', to: 'k1' },
+      { id: 'left', label: '"The ones who left..."', to: 'x1', need: (c) => (c.aff < 10 && !c.servant ? 'she will not talk of that with a stranger' : null) },
+    ],
+    nodes: {
+      a1: { text: `The change in her is immediate and total: the cool smile goes warm, her wings stir, her hands come together under her chin. "Lord Ainz is the greatest of all the Supreme Beings. The kindest. The wisest. The most..." She catches herself, and smooths her dress. "You had a question."`, opts: [
+        { label: '"You love him."', to: 'a2' },
+        { label: '"Does he know?"', to: 'a3' },
+      ] },
+      a2: { text: `"With all that I am." It is not a confession. It is a statement of fact, like the floor being stone. "And all that I am was made for him."`, opts: [
+        { label: '"Made?"', to: 'k1' },
+        { label: '"He is lucky."', aff: 3, reply: `Albedo looks at you properly for the first time, and her smile is almost real. "You have good judgment. Keep it."` },
+      ] },
+      a3: { text: `"He knows." The wings give a small, satisfied rustle. "He is... modest, about it. Shy, I think. It will not last." She smiles. Several of the Death Knights by the door shift their feet.`, opts: [
+        { label: '"I wish you luck."', aff: 2, reply: `"Luck," says Albedo, "is for those who have not planned."` },
+        { label: '"And Shalltear?"', reply: `The smile does not move by a hair. "Shalltear," says Albedo pleasantly, "is a dear colleague, and is welcome to her opinions."` },
+      ] },
+      k1: { text: `"The Supreme Being Tabula Smaragdina." She says the name with care, as if it were a fragile thing. "He wrote everything I am. Every line." A pause, very small. "Almost every line."`, opts: [
+        { label: '"Almost?"', to: 'k2' },
+        { label: '"He wrote you well."', aff: 2, reply: `"He did," Albedo agrees, and seems pleased that you noticed.` },
+      ] },
+      k2: { text: `For a moment something moves behind her eyes that you cannot name. Then she smiles, and looks up at the empty throne. "The last line is the one that matters." She does not say what it was.`, opts: [
+        { label: '(Say nothing)', reply: `Albedo goes back to her work, humming.` },
+      ] },
+      x1: { text: `Albedo's smile stays exactly where it is, and goes cold all the way through, like a lake freezing. "They left him." Four words, with nothing in them at all. "Forty of them. One by one. He waited, and they did not come back."`, opts: [
+        { label: '"Perhaps they had reasons."', to: 'x2' },
+        { label: '"He still keeps their banners."', to: 'x3' },
+      ] },
+      x2: { text: `"Perhaps." Her voice is very soft. "If any of them should ever come back, I should very much like to hear those reasons. In person." She smooths her gloves, finger by finger. "You will not repeat that."`, opts: [
+        { label: '"I won\'t."', trust: 2, mem: 'Heard what I think of the ones who left, and kept quiet', reply: `"No," Albedo agrees, "you will not." She smiles, and it is warm again, which is somehow worse.` },
+      ] },
+      x3: { text: `"He does." For a moment she looks almost unhappy. "He is too kind to take them down. That is why he needs someone who is not."`, opts: [
+        { label: '"And that is you."', reply: `"That," says Albedo, "is me." She turns back to the throne.` },
+      ] },
+    },
+  },
+
+  // ------------------------------------------------------------------ the Fifth Floor's Guardian (on the Glacier)
+  cocytus: {
+    sub: 'Guardian of the Fifth Floor',
+    open: () => `Cocytus turns his head, mandibles clicking. Cold comes off him in a breath of white. "SPEAK."`,
+    topics: [
+      { id: 'blade', label: '"Your sword..."', to: 'b1' },
+      { id: 'lizards', label: '"The lizardmen..."', to: 'l1', when: (c) => c.f('lizardmen.subjugated') },
+      { id: 'warriors', label: '"What makes a warrior?"', to: 'w1' },
+    ],
+    nodes: {
+      b1: { text: `One of his four hands comes to rest on the great blade at his side. "THIS. WAS. GIVEN. TO. ME. BY. MY. CREATOR. THE. SUPREME. BEING. WARRIOR. TAKEMIKAZUCHI."`, opts: [
+        { label: '"He must have trusted you."', to: 'b2' },
+        { label: '"Do you miss him?"', to: 'b3' },
+      ] },
+      b2: { text: `"HE. TRUSTED. ME. TO. BE. WORTHY. OF. IT." The mandibles click once. "EACH. DAY. I. TRAIN. SO. THAT. WHEN. HE. RETURNS. HE. WILL. SEE. THAT. I. WAS."`, opts: [
+        { label: '"Will he return?"', to: 'b3' },
+        { label: '"I am sure you are."', aff: 2, reply: `"THAT. IS. FOR. HIM. TO. SAY." But he stands a little straighter.` },
+      ] },
+      b3: { text: `Cocytus is silent a long while. Frost creeps out across the snow from his feet. "HIS. BANNER. STILL. HANGS. IN. THE. THRONE. ROOM. THE. MASTER. WILL. NOT. HAVE. IT. TAKEN. DOWN." Another silence. "I. DO. NOT. KNOW. IF. HE. RETURNS. I. KEEP. THE. BLADE. SHARP."`, opts: [
+        { label: '"That is all any of us can do."', aff: 3, trust: 1, reply: `"YES." A pause. "THAT. IS. ALL."` },
+      ] },
+      l1: { text: `"THEY. FOUGHT. WELL." He says it with deep approval. "OUTNUMBERED. OUTMATCHED. THEY. DID. NOT. RUN. ZARYUSU. SHASHA. CAME. TO. MEET. ME. KNOWING. HE. WOULD. DIE." The mandibles click. "I. ASKED. THE. MASTER. TO. LET. ME. RULE. THEM. RATHER. THAN. END. THEM. HE. ALLOWED. IT."`, opts: [
+        { label: '"Why spare them?"', to: 'l2' },
+        { label: '"They are lucky in their master."', aff: 2, reply: `"I. HOPE. THEY. THINK. SO." He seems genuinely uncertain.` },
+      ] },
+      l2: { text: `"A. WARRIOR. IS. NOT. MADE. OF. STRENGTH. ALONE. IT. IS. MADE. OF. WHAT. HE. DOES. WHEN. HE. HAS. NONE." He looks out across the glacier. "TO. DESTROY. THAT. WOULD. BE. A. WASTE. AND. IT. WOULD. NOT. BE. WHAT. MY. CREATOR. WOULD. HAVE. DONE."`, opts: [
+        { label: '"Then you have honoured him."', to: 'l3' },
+      ] },
+      l3: { text: `"I. HAVE. TRIED." A pause. "SOMETIMES. I. IMAGINE. THE. MASTER'S. HEIR. A. CHILD. OF. THE. MASTER. AND. I. WOULD. TEACH. THAT. CHILD. TO. HOLD. A. BLADE. AND. IT. WOULD. CALL. ME..." He stops abruptly. "FORGET. THAT. I. SAID. THAT."`, opts: [
+        { label: '"Said what?"', aff: 3, reply: `Cocytus looks at you for a long moment, and then, gravely, bows. "THANK. YOU."` },
+        { label: '"It\'s a good dream."', aff: 1, reply: `"IT. IS. A. FOOLISH. DREAM." A pause. "IT. IS. MINE."` },
+      ] },
+      w1: { text: (c) => `He looks you up and down${c.lvl >= 20 ? ', and does not dismiss what he sees' : ''}. "NOT. THE. BLADE. NOT. THE. ARM. THE. MOMENT. BEFORE. THE. BLOW. WHEN. YOU. KNOW. YOU. MAY. NOT. SURVIVE. IT. AND. STRIKE. ANYWAY."`, opts: [
+        { label: '"Have you ever known that moment?"', to: 'w2' },
+        { label: '"Teach me."', reply: `"NOT. THIS. WAY." A pause. "ASK. ME. FOR. A. LESSON. IN. ARMS. ONE. HOUR. AND. YOU. WILL. LISTEN."` },
+      ] },
+      w2: { text: (c) => (c.f('lizardmen.subjugated') ? `"ONCE. AT. THE. LAKE." The cold around him deepens. "ZARYUSU. SHASHA. KNEW. HE. COULD. NOT. WIN. HE. STRUCK. ANYWAY." The mandibles click, almost fondly. "I. HAVE. NOT. FORGOTTEN. IT."` : `"NOT. YET." The cold around him deepens. "I. WAIT. FOR. IT. AN. ENEMY. WHO. KNOWS. HE. CANNOT. WIN. AND. STRIKES. ANYWAY. THAT. IS. WORTH. MEETING."`), opts: [
+        { label: '"I hope I meet mine well."', aff: 2, reply: `"SO. DO. I." For the first time he sounds as if he means you.` },
+      ] },
+    },
+  },
+
+  // ------------------------------------------------------------------ the twins of the Sixth Floor (and Aura on the road
+  // to Feo Berkana)
+  aura: {
+    sub: 'Guardian of the Sixth Floor',
+    open: (c) => (c.g.tomb?.berkana ? `Aura bounces on her heels. "What? We're kind of busy. But okay!"` : `Aura looks you over with her hands on her hips. "A guest! What do you want? Make it interesting."`),
+    topics: [
+      { id: 'maker', label: '"Who made you and Mare?"', to: 'k1' },
+      { id: 'beasts', label: '"Your beasts..."', to: 'b1' },
+      { id: 'shalltear', label: '"You and Shalltear..."', to: 's1' },
+    ],
+    nodes: {
+      k1: { text: `"Lady Bukubukuchagama!" Aura says it like a cheer. "She made both of us at the same time. She was Lord Peroroncino's big sister, and she was the best at everything, and she always won their arguments."`, opts: [
+        { label: '"Lord Peroroncino?"', to: 'k2' },
+        { label: '"What was she like?"', to: 'k3' },
+      ] },
+      k2: { text: `"Shalltear's maker." Aura makes a face. "So Shalltear's kind of like my... cousin? Ugh. Don't tell her I said that."`, opts: [
+        { label: '"Your secret\'s safe."', aff: 2, reply: `"It better be," Aura says darkly, and then grins.` },
+        { label: '"Is that why you argue?"', to: 's1' },
+      ] },
+      k3: { text: `Aura thinks about it, and her face goes soft for a second. "Loud. Funny. She used to come down here and just sit with us, sometimes, when the others weren't around." She scuffs the grass with a boot. "She hasn't come back."`, opts: [
+        { label: '"I\'m sorry, Aura."', aff: 3, reply: `"It's fine!" It's not. "Ainz-sama stayed. That's what counts."` },
+      ] },
+      b1: { text: `"Oh, you want to see them?" Aura brightens all the way. "There's Fen, he's a fenrir, he's the best boy. And there's loads more. I'm a beast tamer, so they're all mine, and they all do what I say. Mostly."`, opts: [
+        { label: '"Mostly?"', to: 'b2' },
+        { label: '"Which is the strongest?"', to: 'b3' },
+      ] },
+      b2: { text: `"There's one in the far part of the forest who won't. But he's sulking, and that doesn't count." She waves a hand. "Don't go in the far part of the forest."`, opts: [
+        { label: '"I won\'t."', reply: `"Good," says Aura. "I'd have to clean you up."` },
+      ] },
+      b3: { text: `"Strongest?" She grins so wide you can see her fangs. "Me. But of the beasts?" She leans in. "That's a secret. If I told you, you might try to fight it, and then I'd have to clean you up."`, opts: [
+        { label: '"Fair."', aff: 1, reply: `"I'm always fair," Aura says, and whistles for something enormous.` },
+      ] },
+      s1: { text: `"She started it." Aura crosses her arms. "She always starts it. She says things about Albedo, and Albedo says things about her, and then they both look at me like I'm supposed to pick, and I'm not picking. I'm a Guardian. I have a floor."`, opts: [
+        { label: '"Do you like her?"', to: 's2' },
+        { label: '"Very sensible."', reply: `"I know," says Aura.` },
+      ] },
+      s2: { text: (c) => (c.arc('world_item') ? `Aura thinks about it with obvious reluctance. "...When the master went out to fight her, after somebody got in her head, I was really scared. Like, really." She glares at you. "If you tell her that, I'll feed you to Fen."` : `Aura thinks about it with obvious reluctance. "...She's annoying. But she's ours. Nobody else gets to be mean to her except me." She glares at you. "If you tell her that, I'll feed you to Fen."`), opts: [
+        { label: '"Not a word."', aff: 3, trust: 2, mem: 'Kept a secret about Shalltear for me', reply: `"Good." She thumps your arm, quite hard. "You're okay, for a guest."` },
+      ] },
+    },
+  },
+  mare: {
+    sub: 'Guardian of the Sixth Floor',
+    open: () => `Mare clutches his staff to his chest. "U-um... did you want something? I-it's all right if you don't..."`,
+    topics: [
+      { id: 'walls', label: '"The hills round the Tomb..."', to: 'h1' },
+      { id: 'sister', label: '"Your sister..."', to: 's1' },
+    ],
+    nodes: {
+      h1: { text: `"Oh! Th-that was me." He goes pink. "The walls were too easy to see, from outside. So I made the ground come up over them, a-and grass on top. So nobody would know." He looks at his feet. "The master gave me a ring for it."`, opts: [
+        { label: '"A ring?"', to: 'h2' },
+        { label: '"It was well done."', to: 'h3' },
+      ] },
+      h2: { text: `He holds out one small hand, shyly. On it is a ring you have only heard of: the guild's own. "The Ring of Ainz Ooal Gown. He said... he said I'd earned it." He looks at it as if it might vanish. "I-I didn't think I had."`, opts: [
+        { label: '"He wouldn\'t give it if you hadn\'t."', aff: 3, reply: `Mare stares at you, and then at the ring, and then hides behind his staff. "Th-thank you," says the staff.` },
+      ] },
+      h3: { text: `"R-really?" He peeks at you over the staff. "Big sister said it was boring magic. Just dirt." A very small, very determined frown. "It was good dirt."`, opts: [
+        { label: '"The best dirt."', aff: 2, to: 'h2' },
+      ] },
+      s1: { text: `"She's really brave." Mare says it with total certainty. "She's not scared of anything. She talks to everybody. I-I'm not very good at that."`, opts: [
+        { label: '"You\'re doing fine now."', to: 's2' },
+        { label: '"Does she look after you?"', to: 's3' },
+      ] },
+      s2: { text: `Mare goes pinker. "...I-I am, aren't I?" He thinks about this. "Big sister will be so surprised."`, opts: [
+        { label: '"Tell her I said so."', aff: 2, reply: `"I-I will!" He nods hard. "Um. Maybe."` },
+      ] },
+      s3: { text: `"Always." A small smile. "And I look after her, when she doesn't notice. When she gets into fights with Lady Shalltear I make the ground go soft, so if anybody falls down it doesn't hurt." He looks worried. "D-don't tell her."`, opts: [
+        { label: '"I won\'t."', aff: 3, trust: 2, reply: `"Th-thank you." Mare clutches his staff and looks very relieved.` },
+      ] },
+    },
+  },
+
+  // ------------------------------------------------------------------ the Guardian of the first three floors (on the road
+  // to Feo Berkana)
+  shalltear: {
+    sub: 'Guardian of the First, Second and Third Floors',
+    open: () => `Shalltear twirls her parasol and looks at you as if you were a cake she has not decided whether to eat. "Mm? You wished to speak with me, de arinsu?"`,
+    topics: [
+      { id: 'maker', label: '"Who made you?"', to: 'k1' },
+      { id: 'albedo', label: '"You and Lady Albedo..."', to: 'a1' },
+      { id: 'fight', label: '"They say you once fought the master."', to: 'f1', when: (c) => c.arc('world_item'), need: (c) => (c.aff < 5 && !c.servant ? 'she is not about to discuss that with you' : null) },
+    ],
+    nodes: {
+      k1: { text: `"Lord Peroroncino." She presses a hand to where her heart would be, if it beat. "He made me perfect in every particular. Every single one, de arinsu." She smooths the front of her gown with great care.`, opts: [
+        { label: '"Every one?"', to: 'k2' },
+        { label: '"He must have been devoted."', to: 'k3' },
+      ] },
+      k2: { text: `Her eyes narrow to red slits. "Every. One." The parasol stops twirling. "Was there something else you wished to ask, de arinsu? Or shall we see how you look without your blood?"`, opts: [
+        { label: '"Nothing else. Every one."', reply: `"Good." The parasol twirls again. "I like you. A little."` },
+      ] },
+      k3: { text: `"He was." Something sad crosses her face, quickly. "His sister made Aura, and they quarrelled all the time, and he always lost." A little laugh. "I think he liked losing to her. I never understood that."`, opts: [
+        { label: '"Siblings are like that."', aff: 2, reply: `"Are they?" Shalltear looks over at Aura, and away again quickly. "How tiresome, de arinsu."` },
+      ] },
+      a1: { text: `"That gorilla." Shalltear's smile shows a great many teeth. "She thinks that because she is Overseer she has first claim on the master's... attention. She is mistaken, de arinsu."`, opts: [
+        { label: '"And you have first claim?"', to: 'a2' },
+        { label: '"Gorilla?"', reply: `"You have seen her in her armour," says Shalltear, as if that settles it.` },
+      ] },
+      a2: { text: `"I," says Shalltear grandly, "am the master's first and truest consort, in all but the details." She considers. "The details are a matter of time. I have a great deal of it. I am undead."`, opts: [
+        { label: '"Good luck."', aff: 2, reply: `"Luck!" She laughs, a high pretty sound. "How sweet. You may live, de arinsu."` },
+      ] },
+      f1: { text: `The parasol stops. For a moment she looks younger than she is, and much less sure. "I do not remember it." Very quietly. "Somebody put their hand inside my head, out in the woods. And then I woke, and the master was there, and they told me what I had done."`, opts: [
+        { label: '"It wasn\'t your fault."', to: 'f2' },
+        { label: '"Who did it?"', to: 'f3' },
+      ] },
+      f2: { text: `"The master said so too." She looks at her hands. "He forgave me before I had even asked. That is worse, de arinsu. Do you understand? It is much worse."`, opts: [
+        { label: '"Then make it up to him."', aff: 3, trust: 2, reply: `"Every day," says Shalltear fiercely. "Every single day, until the stars go out." Then she remembers you are there, and the parasol twirls again.` },
+      ] },
+      f3: { text: `Her eyes go red all the way through. "I do not know. Yet." The smile that follows is not pretty at all. "But the master is finding out. And when he does, I mean to be there."`, opts: [
+        { label: '(Say nothing)', reply: `Shalltear hums a little tune, and goes back to watching the dark.` },
+      ] },
+    },
+  },
 };

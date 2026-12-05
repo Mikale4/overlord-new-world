@@ -55,6 +55,8 @@ export const INVOLVES = {
   massacre: (G) => or(G.S.service?.army && `you serve in the ${G.S.service.army === 'empire' ? 'Empire\'s' : 'Kingdom\'s'} army`, yours(G, ['brain'])),
   workers_leave: (G) => or(met(G, 'hekkeran') && 'you know Hekkeran of Foresight, who took the job', met(G, 'arche') && 'you know Arche of Foresight, who said this job would be her last'),
   dwarf_visit: (G) => or(yours(G, ['gondo']), met(G, 'gondo') && 'you know Gondo Firebeard, of Feo Jera'),
+  feo_berkana: (G) => or(yours(G, ['gondo']), met(G, 'gondo') && 'you know Gondo Firebeard, who is to guide them', (G.flag('feojera.fought') || G.flag('feojera.watched')) && 'you were at the garrison when the Sorcerer King came',
+    servant(G) && 'the Tomb you serve is sending its master to Feo Berkana'),
   workers_raid: (G) => or(G.flag('workers.joined') && 'you rode out of Arwintar with the workers', servant(G) && 'the Tomb you serve is expecting guests tonight',
     met(G, 'hekkeran') && 'you know Foresight, who took the job'),
 };
@@ -99,6 +101,7 @@ export const TEASE = {
   god_battle: () => 'Something is going on in the northern forest tonight. Hunters have come out of it white-faced, and the birds have left.',
   zaryusu_duel: () => 'Zaryusu Shasha of the Green Claw is on his way to the Dragon Tusk, to ask their chief Zenberu Gugu to stand with the other tribes against the dead. The Dragon Tusk are said to answer such asks with their fists.',
   dwarf_visit: () => 'The garrison bell is ringing over the Great Rift: the quagoa have come over the bridge in the night, more of them than anyone has seen. And on the trail behind them, the gatewarden swears, a robed figure in a crown is walking up the mountain with two girls and no escort at all.',
+  feo_berkana: () => 'At the barricade in the outer tunnels, the Sorcerer King is gathering an expedition for Feo Berkana, the dwarves\' capital lost these two hundred years, beyond the quagoa\'s tunnels. It leaves at dusk.',
   lizard_first: () => 'An army of the dead is marching through the marshes on the lizardmen\'s villages by the great lake.',
   lizard_second: () => 'A second army has come to the great lake, and a giant in ice-blue armour walks at the head of it.',
   six_arms: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus comes back from the old butler\'s house white in the face. "The Eight Fingers took the girl he saved. Tuare. They left a letter: he is to come to a warehouse in the south, alone, tonight." He checks his katana. "He is not going alone. Neither am I."'
@@ -286,6 +289,24 @@ export const LIVE = {
       { m: 34, do: (g, L, quick) => FJ.gondoChoice(g, L, quick) },
       { m: 40, go: [['gondo', at(24, 0)]] },
       { m: 50, drop: ['gondo', 'd1', 'd2', 'd3', ...FJ.DK, ...FJ.QUAGOA] },
+    ] };
+  },
+  // The expedition to Feo Berkana sets out (sim/director.js feo_berkana, game/scenes.js s_feo_berkana, game/berkana.js):
+  // the Sorcerer King, Aura and Shalltear and their guide (Gondo, if he goes) come up the north road to the barricade
+  // in the outer tunnels, and go out through it into the dark. Who stands where, and every line, are this game's.
+  feo_berkana: (G) => {
+    const n = G.S.npcs.gondo, gondo = !G.flag('gondo.stays') && (n ? !!(n.alive && !n.guildNPC && !n.inParty) : true); // as game/berkana.js gondoGuides
+    const at = (dx, dz) => ({ x: 165 + dx, z: 22 + dz }), out = at(0, -16);
+    return { at: at(0, 0), r: 40, view: 12, stand: at(3, 6), where: 'at the barricade in Feo Jera\'s outer tunnels', beats: [
+      { m: -40, put: [['ainz', 'ainz', at(0, 26), { name: 'Ainz Ooal Gown', face: out }], ['aura', 'aura', at(-2, 27), { name: 'Aura Bella Fiora', face: out }], ['shalltear', 'shalltear', at(2, 27), { name: 'Shalltear Bloodfallen', face: out }],
+        gondo ? ['guide', n ? '@gondo' : 'gondo', at(-1, 29), { name: 'Gondo Firebeard', face: out }] : ['guide', 'dwarf_soldier', at(-1, 29), { name: 'A dwarf of Feo Jera, the guide', face: out }]],
+        go: [['ainz', at(0, 0)], ['aura', at(-2, 1)], ['shalltear', at(2, 1)], ['guide', at(-1, 3)]] },
+      { m: -25, say: gondo ? ['Gondo Firebeard', 'Feo Berkana. My grandfather\'s grandfather was born there. Nobody\'s walked that road in two hundred years and come back.'] : ['A dwarf of Feo Jera, the guide', 'Two hundred years nobody\'s walked that road. Two hundred years.'] },
+      { m: -15, say: [['Aura Bella Fiora', 'Is it far? Ainz-sama, is it far?'], ['Ainz Ooal Gown', 'Far enough. You will have the quagoa to amuse you when we get there.']] },
+      { m: -5, say: ['Shalltear Bloodfallen', 'And the dragons, Ainz-sama? Do say I may have a dragon.'] },
+      { m: 0, scene: true },
+      { m: 2, go: [['ainz', out], ['aura', at(-1, -15)], ['shalltear', at(1, -15)], ['guide', at(0, -14)]] },
+      { m: 9, drop: ['ainz', 'aura', 'shalltear', 'guide'] },
     ] };
   },
   lizard_first: (G) => ({ at: P('greenclaw'), r: 80, view: 22, where: 'at the great lake, by Green Claw Village', beats: [

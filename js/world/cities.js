@@ -9,9 +9,11 @@ import { TombGenerator } from './tomb.js';
 import { HolyCityGenerator } from './holycity.js';
 import { CouncilCityGenerator } from './councilcity.js';
 import { FeoJeraGenerator } from './dwarfcity.js';
+import { FeoBerkanaGenerator } from './berkana.js';
 
-// (and the inside of the Great Tomb of Nazarick, world/tomb.js, a map of its own you are only ever brought into)
-export const CITY_GENERATORS = { arwintar: CityGenerator, capital: CapitalGenerator, theocracy: HolyCityGenerator, argland: CouncilCityGenerator, dwarves: FeoJeraGenerator, nazarick: TombGenerator };
+// (and the inside of the Great Tomb of Nazarick, world/tomb.js, and Feo Berkana, the dwarves' lost capital,
+// world/berkana.js: maps of their own you are only ever brought into)
+export const CITY_GENERATORS = { arwintar: CityGenerator, capital: CapitalGenerator, theocracy: HolyCityGenerator, argland: CouncilCityGenerator, dwarves: FeoJeraGenerator, nazarick: TombGenerator, berkana: FeoBerkanaGenerator };
 export function cityGenerator(region, flags = {}) {
   const G = CITY_GENERATORS[region];
   if (!G) throw new Error('No walkable map for ' + region);

@@ -580,7 +580,7 @@ export class UI {
   // Export a save (a slot, or with slot null the game you are playing) as a file, by sharing, or as text.
   openExport(slot, after) {
     const x = this.g.exportSave(slot);
-    if (!x) { this.toast(slot == null ? (this.g.tomb ? 'Nothing can be saved inside the Great Tomb of Nazarick.' : 'You cannot export in the middle of a battle.') : 'That slot is empty.'); return; }
+    if (!x) { this.toast(slot == null ? (this.g.tomb ? (this.g.tomb.noSave || 'Nothing can be saved inside the Great Tomb of Nazarick.') : 'You cannot export in the middle of a battle.') : 'That slot is empty.'); return; }
     const name = SIO.saveFileName(x.meta), kb = Math.ceil(x.text.length / 1024);
     const file = typeof File === 'function' ? new File([x.text], name, { type: 'application/json' }) : null;
     const canShare = !!(file && navigator.canShare?.({ files: [file] }));
@@ -1308,7 +1308,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    body.appendChild(el('p', 'muted', `${esc(g.city.gen.full || REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^[^:]+: /, ''))}.${g.city.tomb || g.city.estate ? '' : ' Anyone in the street will tell you the way.'} ${esc(M.exitNote || '')}`));
+    body.appendChild(el('p', 'muted', `${esc(g.city.gen.full || REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^[^:]+: /, ''))}.${g.city.tomb || g.city.estate || g.city.visit ? '' : ' Anyone in the street will tell you the way.'} ${esc(M.exitNote || '')}`));
   }
   buildMap() {
     const N = 256, cv = document.createElement('canvas');

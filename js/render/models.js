@@ -410,7 +410,7 @@ export function humanoid(sp) {
   return root;
 }
 
-// Four-legged creatures (and the six-legged, rigged on four). type: wolf | boar | hamster | soul_eater | horse | roach | roach_king
+// Four-legged creatures (and the six-legged, rigged on four). type: wolf | boar | hamster | soul_eater | horse | roach | roach_king | frost_dragon
 export function quadruped(type, o = {}) {
   if (DETAILED && !o.color) {
     try {
@@ -560,6 +560,13 @@ export function animate(model, dt, state, speed = 1) {
       R.body.position.set((R.lieX || 0) * f, (R.lieY ?? 0.15) * f, 0);
       return;
     }
+    // couched on the floor, the head bowed (a dragon that has knelt): forelegs out in front, hind legs folded under
+    if (state === 'kneel') {
+      R.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -1.35 : -1.1; if (R.shins?.[i]) R.shins[i].rotation.x = i < 2 ? 0.2 : 2.2; });
+      R.head.rotation.x = 0.5; if (R.jaw) R.jaw.rotation.x = 0; R.body.rotation.z = 0; R.body.rotation.x = 0;
+      R.body.position.set(0, -(R.legH || 0.3) * 0.72, 0);
+      return;
+    }
     R.body.position.x = 0;
     if (act?.type === 'dodge') R.body.rotation.z = Math.sin(ap * Math.PI) * 0.35 * (act.dir || 1);
     else if (state === 'hit') R.body.rotation.z = Math.sin(t * 30) * 0.05; else R.body.rotation.z = 0;
@@ -671,6 +678,7 @@ export function animate(model, dt, state, speed = 1) {
   // two hands on one weapon: the right arm brings it round to the middle, where the left can take it too
   const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && !calm && !lying && (!ONE_HAND_ACTS.has(act?.type) || (wpn === 'gun' && act.type === 'shoot')) && (wpn !== 'spear' || !act || act.type === 'thrust');
   if (twoGrip && (wpn === 'spear' || wpn === 'halberd')) arz -= 0.25;
+  if (state === 'kneel') { al = ar = -0.25; alz = 0.14; arz = -0.14; tx = 0.85; headX = 0.3; dip = 0.12; } // bowed to the floor before someone (a quagoa lord yielding)
   if (state === 'doze') { al = ar = -0.35; alz = 0.18; arz = -0.18; tx = 0.2; headX = 0.55 + Math.sin(t * 0.7) * 0.04; } // chin on chest, hands in the lap
   let el = 0, er = 0;
   // (detailed people are built facing the other way round in x: their weapon arm is at -x, so sideways turns flip)
@@ -1018,7 +1026,7 @@ export const PRESETS = {
   wisp: { race: 'angel', armor: 'robe', armorCol: 0xf0ecd8, skin: 0xf8f0d8, hair: 0xf0e0a0, scale: 0.55 },
 };
 export function presetModel(name, o = {}) {
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
   const p = PRESETS[name] || PRESETS.bandit;
   return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));

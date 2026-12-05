@@ -23,6 +23,7 @@ import { ERRANDS, ERRAND_DAYS } from '../data/errands.js';
 import { namedAt, cocytusOnSnow } from '../data/named_days.js';
 import { FOLK } from '../data/nazarick_folk.js';
 import { Household } from './household.js';
+import * as CV from './convo.js';
 
 const BASE = TOMB.base;
 const FN = Math.PI, FS = 0;
@@ -315,8 +316,9 @@ export class TombFloor extends Household {
       { label: 'Ask about his weapons', fn: () => this.v.say('Cocytus', `${home ? 'He turns to the racks round the wall' : 'He lifts one of the four weapons he carries'}, and something in the clicking of his mandibles is almost warm. "EACH. WAS. GIVEN. BY. THE. SUPREME. BEING. WHO. MADE. ME. WARRIOR. TAKEMIKAZUCHI." He touches the hilt of a great blade. "THIS. ONE. IS. CALLED. GOD. SLAYING. EMPEROR. BLADE. I. HAVE. NOT. YET. FOUND. A. GOD. TO. TRY. IT. ON."` ) },
       { label: 'Ask about the way of the warrior', fn: () => this.v.say('Cocytus', '"A. WARRIOR. FIGHTS. FOR. HIS. MASTER. NOT. FOR. HIMSELF." A long pause; frost creeps out across the snow from his feet. "...AND. HE. DOES. NOT. KILL. A. BRAVE. ENEMY. WHEN. THE. MASTER. HAS. NO. NEED. OF. IT. THAT. I. LEARNED. AT. THE. LAKE."') },
       { label: `Ask him for a lesson in arms (an hour)${N.cocytusLesson === day ? ' (not again today)' : ''}`, off: N.cocytusLesson === day, fn: () => (N.cocytusLesson === day ? this.v.say('Cocytus', '"TOMORROW."') : lesson()) },
-      { label: 'Leave him be', fn: () => null },
     ];
+    this.talkTo(opts, 'cocytus', 'Cocytus', () => this.cocytus(e));
+    opts.push({ label: 'Leave him be', fn: () => null });
     this.v.say('Cocytus', home
       ? `Snowball Earth is colder inside than out. The light comes down white through the layers of the dome, onto racks of weapons round its wall and armour on stands, and in the middle of it all the insect warrior stands perfectly still, in pale blue armour of his own shell, four arms folded. ${ring ? 'When he sees the Ring he goes down on one knee in the snow, all four hands to the floor.' : 'He turns his head to you.'}\n\n"${ring ? 'ONE. WHO. BEARS. THE. RING. IN. MY. HOUSE. WHAT. IS. YOUR. WILL."' : 'A. GUEST. IN. MY. HOUSE." The cold coming off him makes your eyes water. "SPEAK."'}`
       : `The insect warrior stands on the snow south of his dome, ${ring ? 'and kneels when he sees the Ring on your hand.' : 'and turns his head to you. Frost spreads across the snow from his feet.'}\n\n"${ring ? 'YOUR. WILL."' : 'GUEST. SPEAK."'}`, opts);
@@ -408,11 +410,18 @@ export class TombFloor extends Household {
   albedo(e) {
     const S = this.S, N = NZ.naz(S), ring = NZ.ringBearer(S);
     NZ.meetFolk(S, ['albedo']);
-    this.v.say('Albedo', `${ring ? 'Albedo comes down the steps to meet you and curtseys, deeply; her eyes go to the Ring on your hand and stay there a moment too long.' : 'Albedo watches you come up the carpet from the top of the steps. She does not come down.'} "${ring ? 'You honour the Throne Room. ' : ''}Lord Ainz is not here. He is out in the world on his own business, as he so often is now. What do you want?"`, [
+    const opts = [
       { label: 'Ask about the Throne Room', fn: () => this.v.say('Albedo', '"The Throne Room of the Great Tomb of Nazarick." She says it the way other people say a prayer. "Forty-one banners, one for each of the Supreme Beings who made us. The throne is the master\'s. Nobody else sits on it. Nobody else goes up the steps." A smile. "That includes you."') },
       { label: 'Ask where you stand with the Tomb', fn: () => this.v.say('Albedo', `"Let me see." She does not need to look anything up. "${NZ.RANKS[N.rank].name}, with ${N.favor} in favour.${N.rank >= NZ.RANKS.length - 1 ? ' There is no higher standing for one who is not of Nazarick.' : ` ${NZ.RANKS[N.rank + 1].name} is at ${NZ.RANKS[N.rank + 1].favor}.`}" A pause. "Do not let it go to your head."`) },
-      { label: 'Bow, and leave her to her work', fn: () => null },
-    ]);
+    ];
+    this.talkTo(opts, 'albedo', 'Albedo', () => this.albedo(e));
+    opts.push({ label: 'Bow, and leave her to her work', fn: () => null });
+    this.v.say('Albedo', `${ring ? 'Albedo comes down the steps to meet you and curtseys, deeply; her eyes go to the Ring on your hand and stay there a moment too long.' : 'Albedo watches you come up the carpet from the top of the steps. She does not come down.'} "${ring ? 'You honour the Throne Room. ' : ''}Lord Ainz is not here. He is out in the world on his own business, as he so often is now. What do you want?"`, opts);
+  }
+  // "Let's talk." with one of the Guardians (data/convos.js), when they have anything to talk about; back: their menu
+  talkTo(opts, id, name, back) {
+    const t = CV.talkOption(this.g, CV.talkRec(this.S, id, name), (a, b, c) => this.v.say(a, b, c), { label: 'Back', fn: back });
+    if (t) opts.push(t);
   }
   // Walking in through the doors of the Throne Room (for a guest it opens to).
   enterThrone() {

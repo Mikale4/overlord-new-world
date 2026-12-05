@@ -78,6 +78,29 @@ export function topicsFor(g, n) {
 export const hasTalk = (g, n) => topicsFor(g, n).some((T) => !T.off);
 export const freshCount = (g, n) => topicsFor(g, n).filter((T) => !T.off && T.fresh).length;
 
+// Someone of the story with no record among the world's people (the Tomb's Guardians and its butler, the princess at
+// court): a small record of their own, kept in the save, so what was said stays said and how they feel about you
+// stays as it is. With a record among the world's people (Ainz has one), that is the one used.
+export function talkRec(S, id, name, title) {
+  if (S.npcs?.[id]?.alive) return S.npcs[id];
+  const R = (S.talkRecs ||= {}), n = (R[id] ||= { id, name, alive: true, aff: 0, trust: 0, fear: 0, mem: [] });
+  n.name = name;
+  if (title) n.title = title;
+  return n;
+}
+// A conversation shown through a say(title, text, opts) window (inside the Tomb, at court, in Feo Berkana) instead of
+// the dialogue screen: each option's answer is shown next, and an option that answers nothing has shown its own.
+export function sayConvo(say, node) {
+  if (!node) return;
+  say(node.who, node.text, node.opts.map((o) => ({ label: o.label, off: o.off, fn: () => sayConvo(say, o.fn()) })));
+}
+// "Let's talk." for such a window, or null while they have nothing to talk about. back: how to leave the topics.
+export function talkOption(g, n, say, back) {
+  if (!hasTalk(g, n)) return null;
+  const fresh = freshCount(g, n);
+  return { label: `"Let's talk."${fresh ? ` (${fresh} new)` : ''}`, fn: () => sayConvo(say, topicMenu(g, n, back)) };
+}
+
 // The topic list. back: the option that leaves the conversation (to the person's menu).
 export function topicMenu(g, n, back, line) {
   const C = CONVOS[n.id], list = topicsFor(g, n);

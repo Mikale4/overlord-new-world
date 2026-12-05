@@ -415,8 +415,94 @@ function roachKing(M) {
   for (const sx of [-1, 1]) path(Tl, [[sx * 0.6, 4.2, -1.4, 0.35], [sx * 1.2, 3.4, -2.4, 0.25]], shade(shell, 0.7));
 }
 
+// Frost dragons, as the books have them in Feo Berkana's old palace (volume 11): Olasird'arc Haylilyal, their lord,
+// his wives, and his eldest son Hejinmal, fat (his father's word for him) and spectacled, which the books make a
+// rare thing in a dragon. Four legs, a long neck and tail, wings folded along the flanks, horns swept back. The pale
+// blue and white, the ridges, the glowing ice-blue eyes, the second pair of horns and the crest on the lord, the shape
+// of Hejinmal's spectacles, and every proportion are this game's.
+const DRAGON = [
+  { base: 0x9cbcd4, belly: 0xdde9f0, ridge: 0x5d7f9e, horn: 0xe9eef2, eye: 0x8fe0ff, body: [11.5, 10.5, 22], crown: true }, // Olasird'arc
+  { base: 0xb9d3e3, belly: 0xeef4f7, ridge: 0x7d9cb8, horn: 0xdfe6ea, eye: 0xa8ecff, body: [10, 9.2, 21] }, // a consort
+  { base: 0xaac8dc, belly: 0xe6eff4, ridge: 0x7494b0, horn: 0xd4dde4, eye: 0x9ee6ff, body: [13, 11.8, 21], fat: true, specs: true }, // Hejinmal
+];
+function frostDragon(M, P) {
+  const L = 18, [bx, by, bz] = P.body, cy = L + 12;
+  const scale = (c, x, y, z) => { const h = H(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2)); return h < 0.18 ? shade(c, 0.86) : h > 0.86 ? tint(c, 0.16) : c; };
+  const coat = (x, y, z) => (y < cy - by * 0.45 ? ((Math.floor(z) % 3 === 0) ? shade(P.belly, 0.9) : P.belly) : scale(P.base, x, y, z));
+  const T = M.part('torso', null, [0, L, 0]);
+  T.ell(0, cy, -2, bx, by, bz, coat);
+  T.ell(0, cy, 14, bx * 0.85, by * 0.92, 9, coat);
+  if (P.fat) T.ell(0, cy - 3, 2, bx * 0.96, by * 0.8, bz * 0.75, coat); // a belly that sags
+  // the neck: rising and forward, pale on its throat
+  const neck = (x, y, z) => (z - (18 + (y - (L + 15)) * 0.87) > 2.6 ? P.belly : scale(P.base, x, y, z));
+  path(T, [[0, L + 15, 18, 6.6], [0, L + 22, 25, 5.3], [0, L + 30, 31, 4.4]], neck);
+  // a ridge of spines down the back, from the head to the root of the tail
+  for (let z = 30; z >= -22; z -= 3) {
+    const y = topY(T, 0, z); if (y == null) continue;
+    const n = z > 16 ? 2 : 3;
+    for (let k = 1; k <= n; k++) T.set(0, y + k, z - k * 0.5, k === n ? tint(P.ridge, 0.25) : P.ridge);
+  }
+  // the wings, folded along the flanks: the arm up to the wrist, the fingers back to the tail, the membrane between
+  const mem = (x, y, z) => (H(x, Math.floor(y), Math.floor(z / 2)) < 0.2 ? shade(P.ridge, 0.9) : mix(P.ridge, P.base, 0.4));
+  for (const s of [-1, 1]) {
+    const wx = s * (bx + 0.5), wrist = [s * (bx + 1), L + 22 + by * 0.95, -8];
+    path(T, [[s * (bx - 2), cy + 7, 10, 1.8], [s * (bx + 1.5), cy + by - 0.5, 2, 1.5], [...wrist, 1.3]], (x, y, z) => scale(P.ridge, x, y, z));
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, bz2 = 8 - 36 * t, by2 = cy + 4 - t * 3;
+      for (const dx of [0, s]) T.line(wrist[0] + dx * 0.5, wrist[1], wrist[2], wx + dx, by2, bz2, i % 8 === 0 ? P.ridge : mem);
+    }
+    T.ell(...wrist, 1.4, 1.4, 1.4, P.horn); // the claw at the wrist
+  }
+  // the head: a long skull, a brow over each eye, horns swept back
+  const Hd = M.part('head', 'torso', [0, L + 30, 31]);
+  const hc = (x, y, z) => scale(P.base, x, y, z);
+  Hd.ell(0, L + 33, 34, 4.8, 4.2, 5.5, hc);
+  path(Hd, [[0, L + 32.6, 36, 3.6], [0, L + 31.8, 44, 2.6]], hc);
+  for (const s of [-1, 1]) {
+    Hd.ell(s * 3, L + 35.6, 36.5, 1.6, 1, 2.6, P.ridge);
+    eye(Hd, s, L + 34, 37.5, glow(P.eye), 0x0a1a2a);
+    path(Hd, [[s * 2.6, L + 36, 33, 1.3], [s * 4.2, L + 39, 28, 1.0], [s * 5, L + 40, 22, 0.7], [s * 5, L + 39.5, 18, 0.4]], P.horn);
+    if (P.crown) path(Hd, [[s * 3.8, L + 34, 31, 0.9], [s * 6, L + 35, 27, 0.6], [s * 7, L + 35, 24, 0.35]], P.horn);
+    path(Hd, [[s * 4, L + 32, 32, 0.8], [s * 6.5, L + 31, 29, 0.45]], P.ridge); // the cheek spines
+    const zf = frontZ(Hd, s, L + 32.5); if (zf != null) Hd.set(s, L + 32.5, zf, 0x24384a); // nostrils
+  }
+  if (P.specs) for (const s of [-1, 1]) { // Hejinmal's spectacles: a rim round each eye, an arm back, a bridge over the snout
+    const y = L + 34, z = 37.5, x = sideX(Hd, s, y, z); if (x == null) continue;
+    const fx = x + s, rim = 0x4a3a22;
+    for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if (dy || dz) Hd.set(fx, y + dy, z + dz, rim);
+    Hd.line(fx, y + 1, z - 1, fx, y + 1, z - 5, rim);
+    const ty = topY(Hd, 0, Math.floor(z + 1)); if (ty != null) Hd.line(fx, y + 1, z + 1, s, ty + 1, z + 1, rim);
+  }
+  if (P.crown) for (let z = 28; z <= 34; z += 2) { const y = topY(Hd, 0, z); if (y != null) { Hd.set(0, y + 1, z, P.horn); Hd.set(0, y + 2, z - 1, P.horn); } }
+  const fang = (g, at) => { for (let z = 37; z <= 44; z++) for (const x of [-2, -1, 1, 2]) { const y = at(g, x, z); if (y != null && (z + x) % 2 === 0) g.set(x, y, z, 0xf2f6f8); } };
+  fang(Hd, bottomY);
+  const J = M.part('jaw', 'head', [0, L + 30.6, 33]);
+  path(J, [[0, L + 30.2, 33, 2.6], [0, L + 29.6, 43, 1.9]], (x, y, z) => (y < L + 29.4 ? P.belly : hc(x, y, z)));
+  fang(J, topY);
+  // the legs: heavy, scaled, three black claws to each foot
+  const legC = (x, y, z) => scale(P.base, x, y, z), claw = 0x1a2430;
+  for (const id of LEGS) {
+    const s = SIDE[id], front = id[0] === 'F', x = s * (bx - 3);
+    const up = front ? [[x, L + 9, 12, 3.8], [s * (bx - 2), L - 1, 14, 3.1]] : [[x, L + 10, -14, 5], [s * (bx - 2), L + 1, -9, 4]];
+    const lo = front ? [[s * (bx - 2), L - 1, 14, 3.1], [s * (bx - 2), 4, 13, 2.5], [s * (bx - 2), 2, 15, 2.2]] : [[s * (bx - 2), L + 1, -9, 3.3], [s * (bx - 2), 6, -17, 2.5], [s * (bx - 2), 2, -15, 2.3]];
+    const [U, D] = leg(M, id, up, lo, legC, legC);
+    void U;
+    const fz = front ? 16 : -13, fx = s * (bx - 2);
+    D.ell(fx, 1.5, fz, 2.8, 1.5, 3.2, shade(P.base, 0.85));
+    for (const dx of [-1.5, 0, 1.5]) D.line(fx + dx, 1, fz + 2.6, fx + dx, 0, fz + 4.4, claw);
+  }
+  // the tail: long, swinging a little, spines along it and a fin at its end
+  const Tl = M.part('tail', 'torso', [0, L + 11, -22]);
+  const N = 26, pts = [];
+  for (let i = 0; i <= N; i++) { const t = i / N; pts.push([Math.sin(t * 4) * 4 * t, L + 11 - t * 9 + Math.sin(t * Math.PI) * 3, -22 - t * 52, 6.5 - t * 5.6]); }
+  path(Tl, pts, (x, y, z) => scale(P.base, x, y, z));
+  for (let i = 2; i < N; i += 3) { const [x, y, z, r] = pts[i]; Tl.set(x, y + r + 1, z, P.ridge); Tl.set(x, y + r + 2, z - 0.5, P.ridge); }
+  const e = pts[N]; Tl.ell(e[0], e[1], e[2] - 2, 3, 0.7, 3, P.ridge);
+}
+
 // ------------------------------------------------------------------------------------------ building
 const SPECIES = {
+  frost_dragon: { k: 1.6, variants: DRAGON.length, build: (M, v) => frostDragon(M, DRAGON[v]) },
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
   hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },
@@ -446,7 +532,8 @@ function beastData(type, v) {
 export function buildBeast(type, o, mat) {
   const sp = SPECIES[type];
   if (!sp) return null;
-  const v = o.variant != null ? o.variant % sp.variants : seedOf(o.seed) % sp.variants;
+  const pick = o.variant ?? o.look?.variant;
+  const v = pick != null ? pick % sp.variants : seedOf(o.seed) % sp.variants;
   const d = beastData(type, v);
   const { root, joints } = assemble(d, mat);
   const k = sp.k * (o.scale || 1);
@@ -454,7 +541,7 @@ export function buildBeast(type, o, mat) {
   const rig = {
     body, torso: joints.torso, head: joints.head, jaw: joints.jaw || null, tail: joints.tail || null,
     legs: LEGS.map((id) => joints['leg' + id]), shins: LEGS.map((id) => joints['shin' + id]),
-    kind: 'quad', lieY: d.half * S * k, lieX: d.cy * S * k,
+    kind: 'quad', lieY: d.half * S * k, lieX: d.cy * S * k, legH: (joints.torso?.parent?.position.y || 0) * k,
   };
   return { body, rig, height: d.top * S * k, shadow: Math.max(d.half * 1.6, d.len * 0.55) * S * k };
 }

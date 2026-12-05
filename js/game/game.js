@@ -40,6 +40,7 @@ import { Convoy, pushOutOf } from './convoy.js';
 import { CoachRide, coachTrip } from './coachride.js';
 import { LoneWagon, ParkedWagon } from './lonewagon.js';
 import { TombVisit } from './tomb.js';
+import { BerkanaVisit, SPOT as BERK_SPOT } from './berkana.js';
 import { CourtAudience } from './court.js';
 import { CapitalRiot } from './riot.js';
 import * as CT from '../rpg/court.js';
@@ -329,7 +330,7 @@ export class Game {
   save(slot = 'auto', quiet = false) {
     if (!this.S || this.mode === 'battle') return false;
     // nothing is saved inside the Tomb (game/tomb.js): leave the game there and you are back to before it
-    if (this.tomb) { if (!quiet) this.ui?.toast('Nothing can be saved inside the Great Tomb of Nazarick.'); return false; }
+    if (this.tomb) { if (!quiet) this.ui?.toast(this.tomb.noSave || 'Nothing can be saved inside the Great Tomb of Nazarick.'); return false; }
     // nor during an audience at court (game/court.js): its gates are open only while it lasts
     if (this.court) { if (!quiet) this.ui?.toast('Not while you are at court. Save when the audience is over and you are outside the gates.'); return false; }
     try {
@@ -833,7 +834,7 @@ export class Game {
     this.S.safe = { x, y, z, where: this.city ? this.city.region : 'world' };
   }
   climbOut() {
-    if (this.tomb) { this.ui.toast('There is no climbing out of the Tomb.'); return; }
+    if (this.tomb) { this.ui.toast(this.tomb.berkana ? 'You are with the expedition: the way out is the way you came, with them.' : 'There is no climbing out of the Tomb.'); return; }
     const S = this.S, where = this.city ? this.city.region : 'world', sf = S.safe?.where === where ? S.safe : null;
     let at = sf;
     if (!at) { // nowhere recorded: the city's gate, or the nearest place in the borderlands
@@ -2056,6 +2057,10 @@ export class Game {
     }
     if (battle.meta.tomb != null && !battle.meta.lethal) return; // the Tomb's watch took you alive (scenes.js watchTaken); its enemies it kills
     if (battle.meta.workers) { // the workers' night in the Amphitheatre: beaten, not killed (game/tomb.js raid says what comes of it)
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = Math.max(c.injured || 0, 3); }
+      return;
+    }
+    if (battle.meta.berkana) { // Feo Berkana: knocked down where you stand, with Aura's beasts or the Sorcerer King beside you (game/berkana.js says what comes of it)
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = Math.max(c.injured || 0, 3); }
       return;
     }
@@ -3357,6 +3362,55 @@ export class Game {
     // in the morning
     if (v.ev) resolveEvent(this, v.ev.id, true);
     if (v.raid && how === 'carne') this.advanceTime(Math.max(HOUR, (Math.ceil((this.S.t - 7 * HOUR) / DAY) * DAY + 7 * HOUR) - this.S.t));
+    v.afterword();
+  }
+  // With the Sorcerer King's expedition to Feo Berkana (game/berkana.js), from the outer tunnels of Feo Jera: a map of
+  // its own you are brought into as you are into the Tomb (this.tomb holds the visit; nothing is saved there, your
+  // companions wait in Feo Jera, and the story's event waits until you are out: leaveBerkana settles it). The better
+  // part of a day down the quagoa's tunnels each way.
+  enterBerkana(ev = null) {
+    const S = this.S, p = this.player.body.pos;
+    this.endCourt();
+    if (this.riding) this.dismount(null);
+    if (this.city && S.abroad) { S.abroad.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits(); }
+    this.ui.closeScene?.();
+    this.scenes.clearActors();
+    this.entities.clear();
+    this.convoy = null; this.aboard = null;
+    this.world = new World(S.flags, cityGenerator('berkana', S.flags));
+    this.city = { region: 'berkana', gen: this.world.gen, visit: true };
+    this.intKey = null;
+    this.r.clearChunks();
+    this.scenes.active = { id: 'berkana', ev };
+    const v = this.tomb = new BerkanaVisit(this, ev);
+    this.advanceTime(20 * HOUR); // the story waits (sim/director.js runDirector: its event is the one in hand)
+    const at = BERK_SPOT.you;
+    p.x = at.x + 0.5; p.z = at.z + 0.5;
+    this.world.getChunk(Math.floor(p.x) >> 5, Math.floor(p.z) >> 5);
+    p.y = this.world.surfaceY(Math.floor(p.x), Math.floor(p.z), 41, 4, 8) ?? 41;
+    this.player.yaw = at.yaw;
+    if (this.camera) this.camera.yaw = at.yaw - Math.PI;
+    this.player.body.vel = { x: 0, y: 0, z: 0 };
+    this.refreshPlayerModel();
+    this.mode = 'explore';
+    this.lastRegion = null;
+    this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.ui.showHUD();
+    v.start();
+  }
+  // Back up the tunnels with the expedition, out at Feo Jera's barricade (world/dwarfcity.js meta.tunnels): the
+  // event is settled as you left it.
+  leaveBerkana() {
+    const v = this.tomb;
+    if (!v?.berkana) return;
+    v.clear();
+    this.scenes.active = null;
+    this.tomb = null;
+    this.city = null;
+    this.enterCity('dwarves', { x: 165.5, y: 41, z: 20.5, yaw: Math.PI });
+    if (v.ev) resolveEvent(this, v.ev.id, true);
+    this.advanceTime(20 * HOUR);
+    this.autosave('city', true);
     v.afterword();
   }
   tombPeriodic() {

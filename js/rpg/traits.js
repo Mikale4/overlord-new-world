@@ -82,7 +82,8 @@ const ZOC_MONSTERS = new Set(['soldier', 'guard', 'imperial', 'mercenary', 'merc
 export function monsterTraits(id, m) {
   const t = new Set();
   const tags = m.tags || [];
-  if (tags.includes('beast')) { t.add('pack'); t.add('zoc'); }
+  if (tags.includes('beast')) { if (!tags.includes('dragon')) t.add('pack'); t.add('zoc'); } // a dragon hunts alone
+  if (tags.includes('dragon')) t.add('brute');
   if (!m.ranged && (ZOC_MONSTERS.has(id) || tags.includes('boss'))) t.add('zoc');
   if (['soldier', 'guard', 'imperial', 'knight_disguised', 'mercenary', 'skeleton'].includes(id)) t.add('block');
   if (m.ranged) t.add('skirmish');

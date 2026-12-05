@@ -14,6 +14,7 @@ import * as NZ from '../rpg/nazarick.js';
 import * as CAR from '../rpg/careers.js';
 import { HOUR } from '../sim/time.js';
 import { moveBody } from './physics.js';
+import * as CV from './convo.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const STAY = 2 * HOUR; // how long you may linger at court after the audience
@@ -241,9 +242,13 @@ export class CourtAudience {
     if (id === 'ruler') return this.say(e.name, after
       ? (this.capital ? 'The King is listening to a noble who has come up to the dais with a scroll. The audience is over.' : 'The Emperor is reading a letter a secretary has brought him. Without looking up, he lifts a hand an inch: the audience is over.')
       : (this.capital ? 'Come up the carpet to the foot of the dais. The King will speak to you there.' : 'Come up the carpet to the foot of the dais. The Emperor will speak to you there.'));
-    if (id === 'renner' && after) return this.say('Princess Renner', S.arcsDone?.momon_hero != null
-      ? '"Thank you for coming so far," the princess says, and smiles as if she means it. "You came from the borderlands? Then you must have seen E-Rantel. Is it true what they say about the adventurer Momon? That he drove off a demon emperor?" Her eyes are very bright, and very interested.'
-      : '"Thank you for coming so far," the princess says, and smiles as if she means it. "Is it very hard in the borderlands? The villages, I mean. Nobody here ever tells me." Her eyes are very bright, and very interested.');
+    if (id === 'renner' && after) {
+      const t = CV.talkOption(this.g, CV.talkRec(S, 'renner', 'Princess Renner', 'Third Princess of Re-Estize'), (a, b, c) => this.say(a, b, c), { label: 'Take your leave', fn: () => null });
+      return this.say('Princess Renner', S.arcsDone?.momon_hero != null
+        ? '"Thank you for coming so far," the princess says, and smiles as if she means it. "You came from the borderlands? Then you must have seen E-Rantel. Is it true what they say about the adventurer Momon? That he drove off a demon emperor?" Her eyes are very bright, and very interested.'
+        : '"Thank you for coming so far," the princess says, and smiles as if she means it. "Is it very hard in the borderlands? The villages, I mean. Nobody here ever tells me." Her eyes are very bright, and very interested.',
+      t ? [t, { label: 'Take your leave' }] : undefined);
+    }
     const line = F[e.kind2] || F[id];
     if (!line) return null;
     return this.say(line[0], (after ? line[2] : null) || line[1]);

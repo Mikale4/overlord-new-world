@@ -569,8 +569,11 @@ export const TIMELINE = [
   // Feo Berkana taken back (volume 11): the quagoa's lord and the frost dragons in the old palace become the Sorcerer
   // Kingdom's vassals, and the runesmiths go to it, Gondo Firebeard, the expedition's guide, among them. Where he lives
   // and works in E-Rantel afterwards (the silver-plate inn, the smithy) is this game's. Talked out of going, or of your
-  // guild, he does not go, and another dwarf guides the expedition (this game's).
-  { id: 'feo_berkana', label: 'Gondo goes to the Sorcerer Kingdom', t: at(179, 18), after: ['dwarf_visit'], hinge: 'Gondo Firebeard alive, of Feo Jera, and not talked out of going',
+  // guild, he does not go, and another dwarf guides the expedition (this game's). The expedition leaves from the
+  // barricade in Feo Jera's outer tunnels (this game's): be there, and you can ask to go with it (game/scenes.js
+  // s_feo_berkana) and walk Feo Berkana with them (game/berkana.js); what you did there is in the chronicle.
+  { id: 'feo_berkana', label: 'Feo Berkana taken back', t: at(179, 18), after: ['dwarf_visit'], abroad: 'dwarves', where: { x: 165, z: 22, r: 40 }, scene: 'feo_berkana',
+    altScene: { no_gondo: 'feo_berkana', gondo_yours: 'feo_berkana', stayed: 'feo_berkana' }, hinge: 'Gondo Firebeard alive, of Feo Jera, and not talked out of going',
     needs: (G) => (G.S.npcs.gondo && !alive(G, 'gondo') ? 'no_gondo' : G.S.npcs.gondo?.guildNPC ? 'gondo_yours' : G.flag('gondo.stays') ? 'stayed' : null),
     alt(G, present, why) {
       berkana(G, false);
@@ -608,9 +611,14 @@ function takeNfirea(G) {
   G.npcSet('nfirea', { away: true, taken: true });
 }
 // Feo Berkana taken back, and the runesmiths gone to the Sorcerer Kingdom (with Gondo, or without him)
+// (and what you did there, if you went: game/berkana.js sets the berkana.* flags)
 function berkana(G, gondo) {
   G.setFlag('dwarves.berkana', 1);
-  G.chronicle(`Guided by ${gondo ? 'Gondo Firebeard' : 'a dwarf of Feo Jera'}, the Sorcerer King takes back Feo Berkana, the dwarves' lost capital. The quagoa's lord and the frost dragons who held its palace kneel to him and become vassals of the Sorcerer Kingdom. The runesmiths of Feo Jera go to the Sorcerer Kingdom${gondo ? ', Gondo among them' : ''}.`, 'dwarves', {});
+  const f = (k) => G.flag(k), you = !!f('berkana.went');
+  const lord = f('berkana.lord') === 'knelt' ? 'Their lord Olasird\'arc Haylilyal, talked onto his knees, kneels to him with his wives and his son Hejinmal, and lives'
+    : f('berkana.lord') === 'yours' ? 'Their lord Olasird\'arc Haylilyal will not kneel, and falls in his own hall to one who came with the expedition; his wives and his son Hejinmal kneel, and are spared'
+      : 'Their lord Olasird\'arc Haylilyal will not kneel, and the Sorcerer King kills him with a single spell; his wives and his son Hejinmal kneel, and are spared';
+  G.chronicle(`Guided by ${gondo ? 'Gondo Firebeard' : 'a dwarf of Feo Jera'}, the Sorcerer King takes back Feo Berkana, the dwarves' lost capital${you ? ', and you go with him' : ''}. Shalltear and Aura break the quagoa, and their lord Pe Riyuro yields. The frost dragons hold the old palace: ${lord}. The quagoa and the frost dragons become vassals of the Sorcerer Kingdom. The runesmiths of Feo Jera go to the Sorcerer Kingdom${gondo ? ', Gondo among them' : ''}.`, 'dwarves', { seen: you });
   G.rumor('feo_berkana', `dwarves in E-Rantel! Runesmiths, from under the mountains. The Sorcerer King pays them to cut runes${gondo ? ', and one with a red beard argues with Gerd at the smithy all day' : ''}.`, 'erantel', { delay: 1 });
 }
 // Gondo Firebeard moves to E-Rantel: he lodges at the silver-plate inn and works in the smithy (this game's). If you

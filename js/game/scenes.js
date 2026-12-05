@@ -17,6 +17,7 @@ import * as Q from '../sim/quests.js';
 import * as RAID from './raid.js';
 import * as LD from './lakeduel.js';
 import * as FJ from './feojera.js';
+import * as BK from './berkana.js';
 import { fmtCoins } from '../core/math.js';
 
 const BLOOD_FRENZY = {
@@ -427,6 +428,43 @@ export class Scenes {
       { label: 'Watch from the mouth of the gate tunnel', fn: watch },
       { label: 'Keep back in the gate tunnel', fn: () => this.finish(true) },
     ]);
+  }
+  // Feo Jera, day 179 (sim/director.js feo_berkana, game/berkana.js): the expedition for Feo Berkana goes out through
+  // the barricade in the outer tunnels. Ask to go with it, and the Sorcerer King takes you if he has a reason to (you
+  // were at the garrison when he came, Gondo speaks for you, you serve the Tomb, or you are strong enough to make him
+  // curious); otherwise you see them off. Who he takes, and every line, are this game's.
+  s_feo_berkana(ev) {
+    const g = this.g, S = g.S, T = 'The outer tunnels', lvl = CH.totalLevel(S.player), n = S.npcs.gondo;
+    const gondo = BK.gondoGuides(S), vouch = gondo && n?.met && ((n.aff || 0) >= 10 || g.flag('gondo.asked'));
+    const why = S.naz?.stance === 'enemy' ? null : S.naz?.stance === 'servant' ? 'servant' : (g.flag('feojera.fought') || g.flag('feojera.watched')) ? 'yard' : vouch ? 'gondo' : lvl >= 20 ? 'strong' : null;
+    const yes = {
+      servant: 'The skull turns to you. "Ah. One of ours." That is all he says, and Shalltear smiles at you as if you were a cake.',
+      yard: '"You were at the garrison when the quagoa came over the bridge," the Sorcerer King says. "Yes. Come, if you like. Keep out from under the dragons."',
+      gondo: `Gondo pushes forward before anyone else can answer. "This one's with me. Backed my runes when nobody under the mountain would." The Sorcerer King considers you. "Then come."`,
+      strong: 'The red lights in the skull rest on you a long moment, and you have the feeling of being weighed, and the weights coming out a little higher than he expected. "...I am curious what you are," he says. "Come, then."',
+    }[why];
+    const no = S.naz?.stance === 'enemy' ? 'Shalltear\'s parasol comes down between you and her master before you have finished asking, and the point of something else comes with it. "You," she says sweetly, "are not coming anywhere with us, de arinsu." The Sorcerer King does not even look round.'
+      : 'The Sorcerer King does not slow down. "No," he says. "This is not an outing." Aura grins at you over her shoulder as they go.';
+    const intro = `The barricade across the outer tunnels has been opened, and the soldiers who hold it stand well back from the gap. The Sorcerer King comes up the north road from the city with Aura and Shalltear at his heels and ${gondo ? 'Gondo Firebeard, with a pack on his back and an axe at his belt, stumping along beside them' : 'a dwarf of the Council\'s choosing, pale under his beard, to guide them'}. Beyond the barricade the tunnel goes on north into the dark, toward the quagoa's country, and beyond it, Feo Berkana.`;
+    this.say(T, intro, [
+      { label: 'Ask to go with the expedition', fn: () => (why ? this.say(T, yes, [
+        { label: 'Go with them, down the tunnels to Feo Berkana', fn: () => this.intoBerkana(ev) },
+        { label: 'Stay in Feo Jera after all', fn: () => this.finish(true) },
+      ]) : this.say(T, no, [{ label: 'Continue', fn: () => this.finish(true) }])) },
+      { label: 'See them off', fn: () => this.finish(true) },
+    ]);
+  }
+  // Into Feo Berkana with the expedition: the event is not over (game.js enterBerkana keeps it waiting, and
+  // leaveBerkana settles it).
+  intoBerkana(ev) {
+    const g = this.g, S = g.S;
+    g.ui.closeScene();
+    this.clearActors();
+    this.active = null;
+    g.mode = 'explore';
+    if (g.live?.run?.ev.id === ev.id) g.live.stop();
+    delete S.eventJoin?.[ev.id];
+    g.enterBerkana(ev);
   }
   // The royal capital, night of day 57 (volume 5): Sebas Tian, Climb and Brain Unglaus break into an Eight Fingers
   // brothel. With Brain travelling with you, he asks you to come; otherwise you see them go in, and can follow.

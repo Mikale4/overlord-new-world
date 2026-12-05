@@ -359,6 +359,23 @@ function mask(M, r) {
   }
   hd.box(-1, B + 3, FZ + 1, 1, B + 3, FZ + 1, d); hd.set(-2, B + 2, FZ + 1, d); hd.set(2, B + 2, FZ + 1, d); // a frown
 }
+// A mask worn over the face with whatever is on the head: 'plain', a white half-mask over the eyes (Jaldabaoth's maids
+// in the royal capital); 'evileye', a pale full mask with red-rimmed eyeholes and a crack (Evileye of Blue Rose). The
+// books give both of them masks; how they look is this game's.
+function faceMask(M, r, kind) {
+  const hd = M.parts.head.grid, { B, W, FZ } = r;
+  if (kind === 'evileye') {
+    const m = 0xe4e0d8, mD = 0xb8b2a6, red = 0x9a1a22, d = 0x0c0a0e, cy = B + 6, ry = 5.4, rx = W - 0.3;
+    for (let x = -W; x <= W; x++) for (let y = B + 1; y <= B + 11; y++) { const q = (x / rx) ** 2 + ((y - cy) / ry) ** 2; if (q <= 1) hd.set(x, y, FZ + 1, q > 0.7 ? mD : m); }
+    for (const s of [1, -1]) { hd.box(s * 2, B + 6, FZ + 1, s * 3, B + 7, FZ + 1, d); hd.set(s * 1, B + 7, FZ + 1, red); hd.set(s * 4, B + 6, FZ + 1, red); hd.set(s * 2, B + 5, FZ + 1, red); hd.set(s * 3, B + 8, FZ + 1, red); }
+    for (const [x, y] of [[1, B + 10], [2, B + 9], [2, B + 8], [3, B + 4]]) hd.set(x, y, FZ + 1, mD); // a crack from the brow
+    hd.box(-1, B + 3, FZ + 1, 1, B + 3, FZ + 1, mD);
+    return;
+  }
+  const m = 0xf0ece4, mD = 0xc8c0b0, d = 0x101014;
+  for (let x = -(W - 1); x <= W - 1; x++) for (let y = B + 6; y <= B + 9; y++) hd.set(x, y, FZ + 1, Math.abs(x) >= W - 1 || y === B + 6 ? mD : m);
+  for (const s of [1, -1]) { hd.set(s * 2, B + 7, FZ + 1, d); hd.set(s * 3, B + 7, FZ + 1, d); }
+}
 function reptileHead(M, r, skin, eye = 0xe8c020, crest) {
   const hd = M.parts.head.grid, { B, W, Z0, FZ } = r, sk2 = shade(skin, 0.78), belly = tint(skin, 0.35);
   clearHead(M, r);
@@ -1161,6 +1178,7 @@ export function buildFolk(sp, R) {
     if (sp.helm === 'crown') crown(M, r);
     if (sp.helm === 'maid') maidCap(M, r);
     if (sp.helm === 'mask') mask(M, r);
+    if (sp.faceMask) faceMask(M, r, sp.faceMask);
     if (R.halo && !sp.noHalo) halo(M, r);
     if (sp.regalia) { ainzRegalia(M, r, D.col, sp.helm === 'mask'); extras.push('cape'); }
     else if (sp.cape && !D.L.tabard) { longCape(M, r, sp.cape, D.armor === 'robe' || D.armor === 'priest'); extras.push('cape'); }

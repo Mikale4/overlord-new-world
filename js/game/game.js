@@ -38,6 +38,7 @@ import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
 import { TombVisit } from './tomb.js';
 import { CourtAudience } from './court.js';
+import { CapitalRiot } from './riot.js';
 import * as CT from '../rpg/court.js';
 import { SPOTS as TOMB_SPOTS } from '../world/tomb.js';
 import * as NZ from '../rpg/nazarick.js';
@@ -132,6 +133,7 @@ export class Game {
     this.city = null; // {region, gen} while you walk a foreign city (enterCity), or the inside of the Tomb (enterTomb: tomb: true)
     this.tomb = null; // what is happening to you inside the Tomb (game/tomb.js TombVisit)
     this.court = null; // an audience at court in the city you walk (game/court.js CourtAudience)
+    this.riot = new CapitalRiot(this); // the night Jaldabaoth came to the royal capital, while you are there (game/riot.js)
     this.entities = new Entities(this);
     this.battleView = new BattleView(this);
     this.noticeView = new NoticeView(this);
@@ -166,6 +168,7 @@ export class Game {
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
     else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') this.updateExplore(dt);
+    if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
     this.r.update(dt, performance.now() / 1000, this.r.camera.position);
     this.r.render();
     this.noticeView.update();
@@ -231,6 +234,7 @@ export class Game {
     this.scenes.clearActors(); this.scenes.active = null;
     if (this.player.model) { this.r.scene.remove(this.player.model); disposeModel(this.player.model); this.player.model = null; }
     this.endCourt();
+    this.riot?.reset();
     this.S = null;
     this.mode = 'title';
     this.city = null; this.tomb = null;
@@ -1343,11 +1347,11 @@ export class Game {
     const coming = heard.join.flatMap((j) => this.packUnits(j.pack, { joins: true }));
     const P = this.player.body.pos;
     for (const q of heard.flee) this.entities.scare(q, P);
-    const cv = this.convoy, raid = packs.find((p) => p.raid);
+    const cv = this.convoy, raid = packs.find((p) => p.raid), riot = packs.some((p) => p.riot);
     // raiders on your land: the people who came out stand with you, as they are where they stand
     const friends = raid ? this.raidFriends().map((f) => { const e = this.entities.npc.get(f.id); if (e) f.unit.ent = e; return f.unit; }) : [];
     this.startBattle({
-      enemies, coming, allies: [...(cv?.guardUnits() || []), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true } : undefined,
+      enemies, coming, allies: [...(cv?.guardUnits() || []), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true } : riot ? { riot: true, lethal: false } : undefined,
       title: (raid ? 'Raiders on the road in' : L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
@@ -1359,6 +1363,7 @@ export class Game {
           if (!this.entities.packs.includes(p)) continue;
           if (res.state === 'victory') {
             this.entities.removePack(p);
+            if (p.riot) this.riot?.packBeaten(p.riot); // the demons in the royal capital's streets (game/riot.js)
             if (p.loc) {
               const S = this.S;
               (S.locKilled[p.loc] ||= []).push(p.gi);
@@ -1699,6 +1704,13 @@ export class Game {
       if (out) this.placePlayer(out);
       return;
     }
+    if (battle.meta.riot) { // the night of the demons in the capital: the adventurers on the line drag you back out of the fire
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+      const L = this.world.plan.meta.riot?.line?.stand;
+      if (L) this.placePlayer(L, Math.PI / 2);
+      this.journal(battle.meta.riot === 'jal' ? 'Jaldabaoth threw you back out through the fire. He let you live.' : 'You went down inside the wall of flame. The adventurers on the line dragged you back out. You will live.', true);
+      return;
+    }
     if (battle.meta.raid) { // on your own land your people carry you in
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = Math.max(c.injured || 0, 3); }
       this.journal('You went down on the road. When it was over, your people carried you indoors. You will live.', true);
@@ -1822,6 +1834,7 @@ export class Game {
       }
       if (e.tomb) return { label: e.tomb.label, tomb: e };
       if (e.court) return { label: e.court.label, court: e };
+      if (e.riot) return { label: e.riot.label, riot: e };
       if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
       if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
@@ -1874,6 +1887,7 @@ export class Game {
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
     if (t.tomb) { this.tomb?.use(t.tomb); return; }
     if (t.court) { this.court?.use(t.court); return; }
+    if (t.riot) { this.riot?.use(t.riot); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }
       if (t.ent.kind === 'horse') { if (t.ent.own) this.mount(); else this.ui.message(HR.HORSES[t.ent.sale].name, `${HR.HORSES[t.ent.sale].desc}\n\n${fmtCoins(HR.HORSES[t.ent.sale].price)} from the stablemaster, ${this.S.npcs.stable_er?.name || 'at the stable'}.`); return; }

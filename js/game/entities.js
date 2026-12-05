@@ -135,7 +135,8 @@ export class Entities {
       const away = (REGIONS[n.place] || n.place === 'estate' ? n.place : null) !== city; // (and your guild's on your land, only there)
       if (!n.alive || n.away || n.hiddenFromWorld || away) { if (e) this.remove(e); continue; }
       const tg = this.npcTarget(n, hour, day);
-      if (!tg) { if (e) this.remove(e); continue; }
+      // nobody stays home inside the wall of flame on the night of the demons in the capital (game/riot.js)
+      if (!tg || (city === 'capital' && this.g.riot?.keepsOut(tg.x, tg.z))) { if (e) this.remove(e); continue; }
       const d = Math.hypot(tg.x - P.x, tg.z - P.z);
       if (!e) {
         if (d > NPC_RADIUS) continue;
@@ -670,7 +671,7 @@ export class Entities {
     pack.cool = Math.max(0, pack.cool - dt);
     const hostile = pack.hostile !== false;
     const aggro = this.aggroOf(pack);
-    if (!pack.loc && !pack.raid && d > PACK_DROP) { this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck)
+    if (!pack.loc && !pack.raid && !pack.riot && d > PACK_DROP) { this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck)
     // Noticing you takes a moment (the notice meter over them shows it: game/noticeview.js). How fast depends on
     // what they can see and hear of you (noticeRate): up close, in front of them and running, about half a
     // second; at the edge of their senses, a few seconds; walking up behind them, or keeping a wall between you,

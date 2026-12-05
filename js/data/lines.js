@@ -405,7 +405,8 @@ export const TALK = [
 
   // ----------------------------------------------------------------------------------------------- the royal capital
   { at: 'capital', t: 'Villager', l: ['"The nobles and the King pull the Kingdom like two dogs with one rag."', '"The Eight Fingers own half the warehouses. The other half they rent."', '"The Golden Princess wants the slave trade ended. The nobles hate her for it. We don\'t."'] },
-  { at: 'capital', t: 'Villager', when: capFire, w: 2, l: ['"Jaldabaoth. A demon, out of nowhere, and walls of fire across the city. They say Momon of E-Rantel drove it off."'] },
+  { at: 'capital', t: 'Villager', when: (c) => capFire(c) && !c.f('jaldabaoth.beaten'), w: 2, l: ['"Jaldabaoth. A demon, out of nowhere, and walls of fire across the city. They say Momon of E-Rantel drove it off."'] },
+  { at: 'capital', t: 'Villager', when: (c) => capFire(c) && c.f('jaldabaoth.beaten'), w: 2, l: ['"Jaldabaoth. A demon, out of nowhere, and walls of fire across the city. They say some adventurer walked straight up to it in the road and fought it, and it went away. Nobody believes it."'] },
   { at: 'capital', t: 'Villager', when: (c) => c.f('capital.rebuilt'), l: ['"They\'re building where the fire was. New stone. Old debts."'] },
   { at: 'capital', t: ['Noble', 'Noblewoman'], l: ['"The King is old, the princes are fools, and the princess is too clever by half. The Kingdom is in excellent hands."', '"One does not discuss money. One has it, or one marries it."'] },
   { at: 'capital', t: 'Royal Soldier', l: ['"Pay\'s late again. Third month. It goes through too many noble hands on the way down."'] },

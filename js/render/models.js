@@ -142,7 +142,7 @@ export function randomLook(seed, race = 'human', o = {}) {
 }
 export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
   'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines', 'baby', 'teen',
-  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore'];
+  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore', 'faceMask'];
 // the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
 const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
   insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],
@@ -292,7 +292,7 @@ export function detailedPeople() { return DETAILED; }
 // how a weapon is carried when not fighting (a turn of the fist about x): blades lowered, a spear upright
 const REST_TILT = { sword: 1.0, katana: 1.0, pistol: 1.1, dagger: 1.1, axe: 0.9, mace: 0.9, club: 0.9, holy: 0.8, wand: 0.9, greatsword: 0.55, twin: 0.55, flamberge: 0.55, greataxe: 0.6, spear: -1.45, halberd: -1.45, banner: -1.45 };
 // how far a long tail swings (Cocytus's trails along the floor and barely stirs)
-const TAIL_SWAY = { cocytus: 0.05, demiurge: 0.16, demiurge_demon: 0.18 };
+const TAIL_SWAY = { cocytus: 0.05, demiurge: 0.16, demiurge_demon: 0.18, jaldabaoth: 0.16 };
 function folkHumanoid(sp) {
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
   const built = buildFolk(sp, L), d = built.data, sc = built.scale;
@@ -950,6 +950,19 @@ export const PRESETS = {
   // the Royal Guard in the throne room, and the nobles who stand about at court
   royal_guard: { race: 'human', armor: 'plate', armorCol: 0xd0d0d8, helm: 'greathelm', weapon: 'sword', metal: 'steel', shield: true, cape: 0xa32b2b },
   courtier: { race: 'human', armor: 'fine', weapon: 'none' },
+  // The night of the demons in the royal capital (game/riot.js). "Jaldabaoth": Demiurge in his suit, masked (the books
+  // give him a mask; this one is this game's). His maids wore masks too (the books); theirs are this game's.
+  jaldabaoth: { race: 'demon', sex: 'm', canon: 'jaldabaoth', weapon: 'none', scale: 1.02 },
+  masked_maid: { race: 'human', sex: 'f', armor: 'priest', armorCol: 0x14141a, helm: 'maid', faceMask: 'plain', weapon: 'none', hairStyle: 3, skin: 0xf0d8c4 },
+  // Blue Rose, the Kingdom's adamantite team, on the adventurers' line. Lakyus Alvein Dale Aindra, its leader: golden
+  // hair and green eyes, the black sword Kilineiram (the books); the white armour and the blue are this game's.
+  lakyus: { race: 'human', sex: 'f', armor: 'plate', armorCol: 0xe8e8f0, trim: 0xd4a82a, cape: 0x2a4a9a, weapon: 'sword', metal: 'dark', hair: 0xe8c860, hairStyle: 0, eyes: 0x3a9a5a },
+  // Evileye: child-sized, in a reddish robe, her face behind a mask (the books); the mask's look is this game's
+  evileye: { race: 'human', sex: 'f', armor: 'robe', armorCol: 0x8a2a2a, helm: 'hood', faceMask: 'evileye', weapon: 'none', hair: 0xe8d8a0, hairStyle: 0, scale: 0.78 },
+  // Tina, one of the twin ninjas: slim, blonde (the books, for her sister); the dark garb is this game's
+  tina: { race: 'human', sex: 'f', armor: 'leather', armorCol: 0x1c1c26, weapon: 'dagger', metal: 'steel', hair: 0xe8d070, hairStyle: 5, build: 'slim', cape: 0x2a3a6a },
+  // the adventurers holding the line beside them: the capital's teams of every rank
+  adventurer: { race: 'human', armor: 'chain', weapon: 'sword', metal: 'steel', shield: true },
   // bodies for NPCs the player creates
   golem: { race: 'automaton', armor: 'plate', armorCol: 0x7a7468, skin: 0x8a8478, helm: 'greathelm', weapon: 'club', metal: 'iron', scale: 1.35 },
   homunculus: { race: 'human', armor: 'robe', armorCol: 0x4a3a5a, skin: 0xc8d8b8, hair: 0x2a3a2a, scale: 0.62 },
@@ -957,7 +970,7 @@ export const PRESETS = {
   wisp: { race: 'angel', armor: 'robe', armorCol: 0xf0ecd8, skin: 0xf8f0d8, hair: 0xf0e0a0, scale: 0.55 },
 };
 export function presetModel(name, o = {}) {
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse') return quadruped(name, o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse') return quadruped(name, o);
   if (name === 'horror') return horror(o.scale || 6);
   const p = PRESETS[name] || PRESETS.bandit;
   return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));

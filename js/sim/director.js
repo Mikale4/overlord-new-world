@@ -362,14 +362,18 @@ export const TIMELINE = [
     G.nation('kingdom', { stability: -6, economy: -4 });
     // a block of the merchant district burns to the shells (world/reestize.js FIRE); its families shelter in the temple
     G.setFlag('capital.fire', 1);
-    if (G.S.abroad?.region === 'capital') G.journal('Fire in the merchant district! Smoke over the rooftops, screaming in the streets, and things with wings in the smoke. By dawn a whole block east of the plaza is burned to the shells.', true);
+    // in the capital that night you live through it in the streets (game/riot.js); this is for anyone who did not
+    if (G.S.abroad?.region === 'capital' && !G.S.riot?.started) G.journal('Fire in the merchant district! Smoke over the rooftops, screaming in the streets, and things with wings in the smoke. By dawn a whole block east of the plaza is burned to the shells.', true);
   } },
   { id: 'capital_rebuilt', t: at(110, 0), run(G) {
     G.setFlag('capital.rebuilt', 1);
     G.rumor('capital_rebuilt', 'they\'ve rebuilt the burned streets in the capital, new houses where the demons\' fire went through. The nobles paid for it, and made sure everyone knew.', 'erantel', { offmap: true });
   } },
   { id: 'momon_hero', t: at(60, 0), run(G) {
-    G.rumor('momon_capital', 'Momon of E-Rantel fought the demon Jaldabaoth in the capital and drove him away. He\'s the Kingdom\'s greatest hero now.', 'erantel', { offmap: true });
+    // you fought Jaldabaoth yourself in the capital's streets, and he withdrew from you (game/riot.js): the story still
+    // makes Momon the hero of that night, for the demons he cut down, but the rumour has two names in it
+    if (G.flag('jaldabaoth.beaten')) G.rumor('momon_capital', `the demon Jaldabaoth withdrew from the capital after ${G.S.player.name} fought him in the street, and Momon of E-Rantel cut his demons down. The guild talks of nothing else.`, 'erantel', { offmap: true });
+    else G.rumor('momon_capital', 'Momon of E-Rantel fought the demon Jaldabaoth in the capital and drove him away. He\'s the Kingdom\'s greatest hero now.', 'erantel', { offmap: true });
     // no vampire to slay made him adamantite in a fortnight; the capital does it now
     if (G.S.teams.darkwarrior && G.S.teams.darkwarrior.rank !== 'adamantite') {
       G.team('darkwarrior', { rank: 'adamantite', fame: 900 });

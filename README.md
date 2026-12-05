@@ -1730,9 +1730,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   priests heal your whole party for an offering (not if your deeds are dark enough), the Chamberlain takes your
   petition for an audience with the King (see *Audiences at court*), the fence sells what the law forbids, and
   the coachmaster books the journey home.
-  On day 58 the timeline's demon riot burns a block of the Merchant District to the shells. The families who lived
-  there shelter in the temple until day 110, when the street is rebuilt. You see both, the map shows the burned
-  houses, and it happens whether you are in the city or not.
+  On the night of day 57 the demons come (see *The night of the demons*) and a block of the Merchant District burns
+  to the shells. The families who lived there shelter in the temple until day 110, when the street is rebuilt. You
+  see both, the map shows the burned houses, and it happens whether you are in the city or not.
 
 **Audiences at court**
 - **The King and the Emperor receive you in their throne rooms, and you walk in.** Ask at the list: the Royal
@@ -1786,6 +1786,51 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   everything anyone says, the King's white hair and beard and both rulers' crowns and clothes, Renner's blue eyes
   and gown, how Baziwood and Nimble look, and when Fluder leaves the Emperor's side (in the books he goes over to
   Ainz; here he is simply gone from court after the ultimatum, which is this game's timing).
+
+**The night of the demons**
+- **If you are in the royal capital at ten at night on day 57, you see it happen.** A wall of fire rises in a ring
+  round a block of the Merchant District, taller than the castle's towers, and you are asked what you do: go to
+  the adventurers' line on the East Road below it (you are taken there), stay where you are, or shelter indoors.
+  Come into the city while it is still burning (before 02:45 on day 58) and you are asked the same. Come later and
+  it is over; you hear of it like everyone else.
+- **The wall is only light.** It is a ring 60 blocks across and 46 high, and you can walk through it. Inside, the
+  block burns to the shells (the same burned houses the city keeps afterwards), and none of the city's people are
+  at home or at work there until it is over.
+- **The line.** West of the wall on the East Road: Lakyus, Evileye and Tina of Blue Rose, four adventurers and three
+  soldiers of the Royal Army. Climb, and Brain Unglaus if he is alive, free and not travelling with you, stand with
+  them for the first forty minutes, then go in. Each of them has something to say, and it changes as the night
+  goes on.
+- **The demons.** Ten packs of imps and hell hounds hold the streets inside the wall, worse further in: levels 8 to
+  12 at the edge, 12 to 16 further in, 18 to 24 by the centre. They do not wander and do not leave; you go to them.
+  Four groups of people the demons have taken (12 in all) sit bound in the road, each watched by a pack. Beat the
+  pack, then speak to them, and they run for the line. A pack that beats you does not kill you: you are carried
+  back behind the line, hurt.
+- **Jaldabaoth** stands in the East Road with two masked maids. Walk up to him and he speaks to you; you can back
+  away, ask what he wants, bow (if the Tomb counts you as one of its own: Nazarick standing +3) or attack him. He
+  is level 100. Lose, and you wake behind the line with Lakyus healing you; walk up again and he remembers you.
+  Beat him and the night ends there: he withdraws, his demons with him (Crown +30, karma +40, the Tomb's favour
+  -40), and later the talk of the Kingdom says it was you and Momon.
+- **Momon.** At half past one Momon and Nabe come up the East Road to the line; at two Momon goes in and fights
+  Jaldabaoth in the road (you can watch it). At a quarter to three Jaldabaoth withdraws, his demons with him, taking
+  whoever they still hold, and the flames die. The line stays until dawn.
+- **Pay.** When he withdraws, the Crown pays 40c for each tier of every pack you beat and 60c for every person you
+  brought out (Crown standing +2, +3 or +4 per pack by how far in it was, +2 per person; karma for both). Shelter and you are paid
+  nothing. The journal says how many were saved and how many taken, and the chronicle and the talk of the Kingdom
+  say what you did, if you did anything.
+- **Saving.** You can save during the night. What you have done is kept, and the night is put back as it stands
+  when you load.
+- **What is the books' and what is this game's.** From the books (volume 6): a demon calling himself Jaldabaoth,
+  masked, raises a wall of flame round part of the capital, his demons hold the streets inside it, and masked maids
+  (the Pleiades, as his demon maids) serve him; the capital's adventurers, Blue Rose among them, hold a line; Momon fights him, and he withdraws; the
+  demons carried off goods and people. Jaldabaoth is Demiurge in disguise; Evileye is a small masked spellcaster of
+  Blue Rose in a red robe; Lakyus leads Blue Rose. This game's: the hour and every time in the night, which demons,
+  how many and where, the people held in the road and freeing them, the Crown's pay and every amount, everything
+  anyone says, where everyone stands, the look of both masks (Jaldabaoth's and the maids'), Evileye's mask and
+  Lakyus's and Tina's looks, that Momon comes up the East Road, and being able to fight Jaldabaoth at all. Sources:
+  [Wikipedia: List of Overlord (novel series) characters](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters),
+  [MyAnimeList: Evileye](https://myanimelist.net/character/132931),
+  [MyAnimeList: Lakyus](https://myanimelist.net/character/133400),
+  [Overlord Wiki: Evil Lords](https://overlordmaruyama.fandom.com/wiki/Evil_Lords).
 
 **Guild base**
 - Build rooms in your guild's property: barracks (+1 companion in your party), workshops (+25% from members working
@@ -1940,8 +1985,9 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Only Arwintar and the Royal Capital are walkable.** The Holy City, the Council State and the dwarven tunnels
   are still menu screens. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
-  the King do not hand out errands or commissions. During the capital's riot the fire is there but the demons are
-  not; you will not meet Jaldabaoth in the streets.
+  the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the
+  burning block are played: the nobles' raid on the Eight Fingers' other houses that night and Evileye's own fight
+  are not, and Gagaran and Tia of Blue Rose are not on the line.
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.

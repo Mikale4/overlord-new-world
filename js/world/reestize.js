@@ -709,8 +709,38 @@ export function capitalPlan() {
   M.castleGate = { x: CX0 + 2, y: BASE + 1, z: CASTLE.z1 + 7 };
   M.court = courtMeta();
   M.fire = FIRE;
+  M.riot = riotMeta();
   PLAN = out;
   return out;
+}
+
+// The night Jaldabaoth came (rpg/riot.js, game/riot.js): the wall of flame round the burning block, the adventurers'
+// line on the East Road outside it, where he stands in the road inside it with his maids, the way Momon comes up the
+// road to him, and the streets his demons hold, some with people they have taken. The books put the wall of flame
+// round a district of the capital and the adventurers' line outside it; every place here is this game's.
+function riotMeta() {
+  const y = BASE + 1, at = (x, z) => ({ x, y, z });
+  return {
+    c: { x: FIRE.x, z: FIRE.z }, r: 30, h: 46,
+    line: {
+      lakyus: at(160, 132), evileye: at(159, 130), tina: at(159, 135), climb: at(157, 130), brain: at(157, 134),
+      adventurers: [at(161, 129), at(161, 136), at(158, 128), at(158, 137)], soldiers: [at(156, 129), at(156, 135), at(155, 132)],
+      stand: at(157, 132), // where the line puts you back on your feet
+    },
+    jal: at(188, 133), maids: [at(186, 130), at(186, 136)],
+    momon: { from: at(146, 136), meet: at(161, 133), to: at(185, 133) },
+    // tier: how far in, and how bad (rpg/riot.js TIERS)
+    packs: [
+      { id: 'r1', x: 166, z: 139, tier: 1 }, { id: 'r2', x: 164, z: 161, tier: 1 }, { id: 'r3', x: 176, z: 175, tier: 1 },
+      { id: 'r4', x: 211, z: 164, tier: 1 }, { id: 'r5', x: 212, z: 144, tier: 1 }, { id: 'r6', x: 196, z: 176, tier: 2 },
+      { id: 'r7', x: 174, z: 151, tier: 2 }, { id: 'r8', x: 197, z: 162, tier: 2 }, { id: 'r9', x: 188, z: 152, tier: 3 }, { id: 'r10', x: 195, z: 141, tier: 3 },
+    ].map((p) => ({ ...p, y })),
+    // people the demons have taken, held in the street until they can be carried off, each group watched by a pack
+    captives: [
+      { id: 'c1', x: 178, z: 151, guard: 'r7', n: 3 }, { id: 'c2', x: 201, z: 162, guard: 'r8', n: 3 },
+      { id: 'c3', x: 200, z: 176, guard: 'r6', n: 2 }, { id: 'c4', x: 192, z: 152, guard: 'r9', n: 4 },
+    ].map((c) => ({ ...c, y })),
+  };
 }
 
 // Where an audience happens (game/court.js): the blocks that open for it (the portcullis and the doors behind it,

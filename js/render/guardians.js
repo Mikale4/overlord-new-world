@@ -103,7 +103,7 @@ const demiurgeLook = () => ({ fem: false, h: 2, skin: D.skin, hair: D.hair, styl
 const pinAt = (x, z, ax, az) => (Math.abs(z - az) >= Math.abs(x - ax) * 0.7 ? (x + 60) % 3 === 0 : (z + 60) % 3 === 0);
 const suit = (x, y, z, ax = 0, az = 0) => (pinAt(x, z, ax, az) ? D.pin : H(x, y, z) < 0.1 ? shade(D.suit, 0.93) : D.suit);
 
-function demiurge(M, r, demon) {
+function demiurge(M, r, demon, masked = false) {
   const P = M.parts, tor = P.torso.grid, hips = P.hips.grid, hd = P.head.grid, { B, W, FZ, Z0, HR, Wt, K } = r, top = r.topRow;
   // ---------------------------------------------------------------- the jacket: lapels, shirt, tie, a button
   const cut = top - 8;
@@ -157,7 +157,8 @@ function demiurge(M, r, demon) {
   }
   // silver rings along the rim of the left ear
   for (const k of [0.18, 0.42, 0.66]) { const x = W + 1 + 5 * k, y = B + 5 + 3 * k, z = -3 * k; hd.set(x, y - 1, z, D.silver); hd.set(x, y - 2, z, shade(D.silver, 0.78)); }
-  if (!demon) {
+  if (masked) jaldabaothMask(M, r);
+  else if (!demon) {
     // round silver spectacles; the lenses show only a white glint
     for (const s of [1, -1]) {
       for (let x = 1; x <= 4; x++) for (let y = 5; y <= 7; y++) hd.set(s * x, B + y, FZ, D.skin);
@@ -171,6 +172,26 @@ function demiurge(M, r, demon) {
   const extras = [plateTail(M, r)];
   if (demon) extras.push(...batWings(M, r, 1.15));
   return extras;
+}
+// As "Jaldabaoth", the demon emperor who came to the royal capital (volume 6), he wears a mask over his face. The books
+// give him the mask and no more: this one (bone-white, gold at the brow, slits for eyes and a thin red smile) is this
+// game's design.
+function jaldabaothMask(M, r) {
+  const hd = M.parts.head.grid, { B, W, FZ } = r, m = 0xf2ece0, mD = 0xd8cfbe, gold = 0xc8a040, d = 0x120a0e, red = 0xa01822;
+  const cy = B + 6, ry = 5.2, rx = W - 0.2;
+  for (let x = -W; x <= W; x++) for (let y = B + 1; y <= B + 11; y++) {
+    const q = (x / rx) ** 2 + ((y - cy) / ry) ** 2;
+    if (q > 1) continue;
+    hd.set(x, y, FZ + 1, q > 0.72 ? mD : m);
+  }
+  for (let x = -(W - 2); x <= W - 2; x++) hd.set(x, B + 10, FZ + 2, gold);
+  hd.set(0, B + 11, FZ + 2, gold);
+  for (const s of [1, -1]) {
+    hd.box(s * 2, B + 7, FZ + 2, s * 4, B + 7, FZ + 2, d); hd.set(s * 3, B + 8, FZ + 2, d); // the eye slits, tilted up at the corners
+    hd.set(s * 4, B + 8, FZ + 2, glow(0xffa020));
+    hd.set(s * 3, B + 3, FZ + 2, red); hd.set(s * 2, B + 2, FZ + 2, red); // a smile that goes on too long
+  }
+  hd.box(-1, B + 2, FZ + 2, 1, B + 2, FZ + 2, red);
 }
 // his demon's head: a frog's, green and broad, a grin of sharp teeth from ear to ear over a pale swollen throat,
 // great red eyes with slit pupils bulging at the top, red-brown marks beneath them, pointed ears, a black tuft of
@@ -1189,6 +1210,7 @@ function yggdrasilGrid() {
 export const CANON = {
   demiurge: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, false) },
   demiurge_demon: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, true) },
+  jaldabaoth: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, false, true) },
   cocytus: { look: cocytusLook, dress: cocytus },
   shalltear: { look: shalltearLook, dress: shalltearGown },
   shalltear_armor: { look: armourLook, dress: shalltearArmour },

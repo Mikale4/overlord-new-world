@@ -71,6 +71,12 @@ const DIRE = [
   { back: 0x202028, side: 0x3a3a44, belly: 0x726e78, leg: 0x4c4a54, eye: glow(0xffc040) },
   { back: 0x2c221e, side: 0x4a3a34, belly: 0x82705e, leg: 0x5a4a40, eye: glow(0xff9a30) },
 ];
+// a hell hound: a demon in a great dog's shape, black and ember-red, eyes like coals (which demons came to the royal
+// capital, and how they look, is this game's)
+const HELL = [
+  { back: 0x140e10, side: 0x3a1614, belly: 0x8a2a18, leg: 0x2a1410, eye: glow(0xff6a10) },
+  { back: 0x1c1012, side: 0x4a1a12, belly: 0xa8401a, leg: 0x301612, eye: glow(0xffa020) },
+];
 function canine(M, P, dire) {
   const L = 18;
   const fur = (x, y, z) => {
@@ -332,6 +338,7 @@ function soulEater(M) {
 const SPECIES = {
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
+  hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },
   boar: { k: 1.05, variants: BOAR.length, build: (M, v) => boar(M, BOAR[v]) },
   horse: { k: 1.25, variants: HORSE.length, build: (M, v) => horse(M, HORSE[v], [0x8a2a24, 0x2a4a8a, 0x2a5a3a, 0x6a2a6a][v]) },
   hamster: { k: 2, variants: 1, build: (M) => hamster(M) },

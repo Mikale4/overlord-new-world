@@ -3105,7 +3105,8 @@ These are honestly missing or only partial. None of them has a button pretending
   (you can travel to other lands, but their stories do not happen).
 - **Not every creature in the books is a playable race.** You can be a young frost dragon, a Death Knight, a ghost
   or a succubus, but not the other dragons (a Platinum Dragon Lord's kind, or a grown Dragon Lord's full size), the
-  other undead (an Elder Lich, a Soul Eater, a vampire bride), the other devils (an imp, an Evil Lord), or the books'
+  other undead as a race to start as (a Soul Eater, a vampire bride; an Elder Lich only as a skeleton's racial class
+  at total level 20, never from creation), the other devils (an imp, an Evil Lord), or the books'
   monsters that are not peoples. A frost giant is drawn at 1.4 times a man's height, not the books' full size, so it
   fits through doors; a dragon you play is the size of a large horse at first and at most half again that, and the
   doors and rooms of the world were not made bigger for it. Where a person would sit, a dragon stands; it lies down

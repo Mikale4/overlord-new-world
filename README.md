@@ -458,6 +458,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 **Character**
 - Creation in six steps: identity, race, class, point-buy attributes, appearance, origin.
+- **Attributes** (each 8–16 at creation, 6 points to spend, more for lowering others; every 2 points is a modifier):
+  Strength gives melee damage, forcing locks and facing people down. Dexterity gives bow and gun damage, accuracy,
+  evasion, critical chance and turn speed. Constitution gives HP, stamina, a little defence and fortitude (stun,
+  poison, bleeding, rooting, blinding and slowing land less often). Intelligence gives arcane magic and its MP.
+  Wisdom gives divine and nature magic and their MP, magic defence (spells hit for less, as damage × 22 ÷ (22 + magic
+  defence), and fear, charm and sleep land less often), trap spotting and insight. Charisma gives prices, persuasion,
+  and in battle the force of the fear, charm and taunts you put on foes and a bard's songs. Defence, fortitude and
+  magic defence count only a positive modifier, so 8 gives the same as 10 there. The creation screen says the same.
 - **Appearance** is designed on a live 3D figure you can turn, in five groups. Every choice is drawn, and a test
   builds a figure with and without each one and checks that it changes.
   - Body: skin (bone, plating, scales, hide or gel for the races that have them), five heights and four builds.

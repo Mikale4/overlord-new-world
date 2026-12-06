@@ -1287,7 +1287,7 @@ export class Game {
     const y = E.groundY?.(Math.floor(x), Math.floor(z), near) ?? near;
     const inner = wagonModel(11), outer = new THREE.Group(); outer.add(inner); outer.userData.height = 2.0;
     const U = inner.userData;
-    const e = E.makeEnt('scene', outer, x, y, z, { yaw, scenery: true, name: 'The Borderland Post', coachStop: stop, talkable: !!stop, reach: 3.4, mid: 1.05,
+    const e = E.makeEnt('scene', outer, x, y, z, { yaw, scenery: true, name: 'The Borderland Post', coachStop: stop, talkable: !!stop, reach: 3.4, reachMid: 1.05,
       update: (_, dt) => {
         const P = this.player.body.pos;
         if (Math.hypot(P.x - x, P.z - z) > 40) return;

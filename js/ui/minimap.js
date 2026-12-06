@@ -106,6 +106,23 @@ export function services(g) {
 // nowhere on this map to point (while you walk a foreign city) has x = null; one to a land abroad points at the road
 // off the map that leads there.
 export const QUEST_COLS = ['#ffd24a', '#ff9a4a', '#b8f070', '#f08ad8', '#8ae0e8'];
+// Where a quest marker goes on the Map tab (a 512-unit square; u is one screen pixel in it) so it does not cover one
+// already there (dots: [x, y] of each): its own spot if that is free, else the nearest free one, side by side first
+// (toward the middle of the map), then the rows above and below, up to five markers out. Never an endless search.
+const SPREAD = (() => {
+  const out = [];
+  for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) out.push([i, j]);
+  return out.sort((a, b) => Math.max(Math.abs(a[0]), Math.abs(a[1])) - Math.max(Math.abs(b[0]), Math.abs(b[1])) || Math.abs(a[1]) - Math.abs(b[1]) || Math.abs(a[0]) - Math.abs(b[0]) || a[0] - b[0] || a[1] - b[1]);
+})();
+export function spreadMarker(dots, x, y, u = 1) {
+  const lo = 9 * u, hi = 512 - 9 * u, step = 15 * u, inward = x > 256 ? -1 : 1;
+  const cl = (v) => Math.min(hi, Math.max(lo, v));
+  for (const [i, j] of SPREAD) {
+    const px = cl(x + i * inward * step), py = cl(y + j * step);
+    if (!dots.some(([dx, dy]) => Math.hypot(dx - px, dy - py) < 13 * u)) return [px, py];
+  }
+  return [cl(x), cl(y)]; // a crowd of over a hundred: drawn on top of the others
+}
 export function questTargets(g) {
   const S = g.S, out = [], ctx = g.questCtx(), P = g.player.body.pos;
   const at = (npc) => { if (!npc) return null; const e = g.entities.npc.get(npc.id); return e ? { x: e.body.pos.x, z: e.body.pos.z } : PLACES[npc.place] || null; };

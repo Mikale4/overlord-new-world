@@ -9,7 +9,7 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
 const H = await import('../js/sim/hunting.js');
-const { questTargets, howFar } = await import('../js/ui/minimap.js');
+const { questTargets, howFar, spreadMarker } = await import('../js/ui/minimap.js');
 const { ENCOUNTERS } = await import('../js/data/monsters.js');
 const { settlementAt, biomeAt, heightAt, BIOME, PLACES } = await import('../js/world/geo.js');
 
@@ -89,4 +89,31 @@ test('questTargets gives every active quest a number, a colour, a place and what
   assert.deepEqual([abroad.x, abroad.z], [PLACES.edge_e.x, PLACES.edge_e.z]);
   assert.match(abroad.what, /Take the East Road off the map to the Argland Council State, and deliver Sealed Report/);
   assert.match(howFar(clear), /^about \d+ paces (north|north-west|north-east|west|east)/);
+});
+
+// Quest markers that would sit on top of each other on the Map tab are moved apart (ui.js tab_map). Carne is at 235
+// across the map, just left of its middle (256): the old spacing moved a marker right until it passed the middle and
+// then back left, so a fourth marker at Carne bounced between two taken spots for ever and the map froze.
+test('quest markers on one spot spread out, and the search always ends', () => {
+  const carne = [PLACES.carne.x / 2, PLACES.carne.z / 2];
+  for (const u of [1, 1.5, 3]) {
+    const dots = [];
+    for (let i = 0; i < 12; i++) {
+      const [x, y] = spreadMarker(dots, carne[0], carne[1], u);
+      assert.ok(x >= 9 * u && x <= 512 - 9 * u && y >= 9 * u && y <= 512 - 9 * u, 'on the map');
+      assert.ok(dots.every(([dx, dy]) => Math.hypot(dx - x, dy - y) >= 13 * u), `marker ${i + 1} (u ${u}) covers no other`);
+      assert.ok(Math.hypot(x - carne[0], y - carne[1]) <= 60 * u, `marker ${i + 1} stays by Carne`);
+      dots.push([x, y]);
+    }
+    // the first is on Carne itself; the next ones side by side before any goes above or below
+    assert.deepEqual(dots[0], carne);
+    assert.equal(dots[1][1], carne[1]); assert.equal(dots[2][1], carne[1]);
+  }
+  // at the edge of the map (the road off it to a land abroad), still whole and inside it
+  const [x, y] = spreadMarker([], -40, 600, 1);
+  assert.deepEqual([x, y], [9, 503]);
+  // a spot hemmed in on every side for five markers out gives up and draws on top, rather than searching for ever
+  const full = [];
+  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) full.push([256 + i * 13, 256 + j * 13]);
+  assert.deepEqual(spreadMarker(full, 256, 256, 1), [256, 256]);
 });

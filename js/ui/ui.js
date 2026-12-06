@@ -32,7 +32,7 @@ import * as BB from '../rpg/barber.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
-import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR } from './minimap.js';
+import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
@@ -1191,10 +1191,10 @@ export class UI {
     const dots = []; // two quests pointing at the same spot (goblins and herbs both at the forest edge) sit side by side
     for (const t of qt) {
       if (t.x == null) continue;
-      // a marker at the very edge (the road off the map to a land abroad) is drawn whole, just inside it
-      let x = clamp(t.x * sc, 9 * u, 512 - 9 * u);
-      const y = clamp(t.z * sc, 9 * u, 512 - 9 * u);
-      while (dots.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < 13 * u)) x += x > 256 ? -15 * u : 15 * u;
+      // a marker at the very edge (the road off the map to a land abroad) is drawn whole, just inside it; one on top of
+      // another moves to the nearest free spot beside it (spreadMarker: a bounded search, so four quests at Carne
+      // cannot keep it bouncing between two taken spots for ever)
+      const [x, y] = spreadMarker(dots, t.x * sc, t.z * sc, u);
       dots.push([x, y]);
       ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5 * u;
       ctx.beginPath(); ctx.arc(x, y, 7 * u, 0, 7); ctx.fill(); ctx.stroke();

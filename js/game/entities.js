@@ -799,9 +799,9 @@ export class Entities {
     let best = null, bs = 1e9;
     for (const e of this.list) {
       if (!e.talkable && e.kind !== 'monster') continue;
-      // something long (a coach and its team) is reached from anywhere along it: measured from its middle (e.mid ahead of its origin)
-      const m = e.mid || 0;
-      const dx = e.body.pos.x + Math.sin(e.yaw) * m - P.x, dz = e.body.pos.z + Math.cos(e.yaw) * m - P.z, d = Math.hypot(dx, dz);
+      // something long (a coach and its team) is reached from anywhere along it: measured from its middle (e.reachMid ahead of its origin; not e.mid, which is a monster's id)
+      const m = e.reachMid || 0;
+      const dx = e.body.pos.x + (m && Math.sin(e.yaw) * m) - P.x, dz = e.body.pos.z + (m && Math.cos(e.yaw) * m) - P.z, d = Math.hypot(dx, dz);
       if (d > (e.reach || 3) || Math.abs(e.body.pos.y - P.y) > 2.2) continue;
       const facing = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / (d || 1);
       const s = d - facing * 1.2;

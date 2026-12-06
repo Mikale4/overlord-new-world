@@ -68,11 +68,13 @@ test('undead resist and nullification', () => {
 });
 
 test('Standoff: a Ranger or Gunner with a ranged weapon starts the battle 4 cells clear of the enemy; not with a blade', () => {
-  const start = (cls, equip, grid = flatGrid(), at = { x: 6, z: 5 }) => {
+  const start = (cls, equip, grid = flatGrid(), at = { x: 6, z: 5 }, mates = 0) => {
     const c = hero(cls, equip);
     const u = unitFromChar(c, 'ally', { controlled: false }); u.hint = { ...at };
     const foes = [0, 1].map((i) => { const e = unitFromMonster('bandit', 'enemy', { lvl: 1 }); e.hint = { x: at.x + 1, z: at.z - 1 + i * 2 }; return e; });
-    const b = new Battle({ grid, seed: 7, allies: [u], enemies: foes, inv: [], canFlee: false, ctx: {}, placement: { anchor: at, dir: { x: 1, z: 0 } } });
+    // companions with swords, standing round you
+    const side = [[0, -1], [0, 1], [-1, 0]].slice(0, mates).map(([dx, dz]) => { const m = unitFromChar(hero('fighter', { main: 'longsword_iron' }), 'ally', { controlled: false }); m.hint = { x: at.x + dx, z: at.z + dz }; return m; });
+    const b = new Battle({ grid, seed: 7, allies: [u, ...side], enemies: foes, inv: [], canFlee: false, ctx: {}, placement: { anchor: at, dir: { x: 1, z: 0 } } });
     return { u, gap: Math.min(...b.units.filter((v) => v.side === 'enemy').map((e) => Math.max(Math.abs(e.x - u.x), Math.abs(e.z - u.z)))), b };
   };
   for (const [cls, equip] of [['ranger', { main: 'longbow_iron', body: 'leather_armor' }], ['gunner', { main: 'pistol_iron', body: 'leather_armor' }], ['gunner', { main: 'musket_iron' }]]) {
@@ -86,6 +88,14 @@ test('Standoff: a Ranger or Gunner with a ranged weapon starts the battle 4 cell
     const r = start(cls, equip);
     assert.equal(r.u.s.standoff, 0, `${cls} with ${equip.main}`);
     assert.ok(r.gap <= 2, `${cls} with ${equip.main} starts where it stood (${r.gap} away)`);
+  }
+  // with others on your side to hold the front you hang further back: 5 cells with one or two, 6 with three or more
+  for (const [mates, want] of [[1, 5], [2, 5], [3, 6]]) for (const [cls, equip] of [['ranger', { main: 'longbow_iron' }], ['gunner', { main: 'musket_iron' }]]) {
+    const r = start(cls, equip, flatGrid(), { x: 6, z: 5 }, mates);
+    assert.equal(r.b.units.length, 3 + mates);
+    assert.ok(r.gap >= want, `${cls} with ${mates} companion(s) starts ${r.gap} cells away, wants ${want}`);
+    assert.ok(Math.abs(r.u.x - 6) + Math.abs(r.u.z - 5) <= 8, `${cls} with ${mates} companion(s) only steps back as far as it needs to (${r.u.x},${r.u.z})`);
+    for (const m of r.b.units.filter((v) => v.side === 'ally' && v !== r.u)) assert.ok(Math.abs(m.x - 6) + Math.abs(m.z - 5) <= 1, 'the companions hold where they stood');
   }
   // a cramped room: as far back as there is, nobody pushed off the field
   const room = flatGrid(5, 3);

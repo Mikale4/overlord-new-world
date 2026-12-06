@@ -681,8 +681,10 @@ export const BattleAI = {
   },
   // Which foe u most wants to hit (style decides: brutes the nearest, packs gang up, flankers go for the back line).
   threat(u, t, ox = u.x, oz = u.z) {
-    const d = cheb(ox, oz, t.x, t.z);
-    let s = (1 - t.hp / t.maxHp) * 40 + (t.isPlayer ? 8 : 0) + (t.side === 'neutral' ? 6 : 0) - d * 3 + (t.s.heal > 6 ? 5 : 0);
+    // how far t is from being able to strike u, not how far it stands: an archer that has you in range is as close
+    // as a sword at your side, and keeping the swords at arm's length does nothing about it
+    const d = cheb(ox, oz, t.x, t.z), gap = Math.max(0, d - (t.s.ranged ? t.s.range : t.s.range || 1));
+    let s = (1 - t.hp / t.maxHp) * 40 + (t.isPlayer ? 8 : 0) + (t.side === 'neutral' ? 6 : 0) - gap * 3 + (t.s.heal > 6 ? 5 : 0);
     const st = u.style;
     if (st === 'brute' || st === 'relentless') s -= d * 3;
     if (st === 'coward') s += t.hp < 30 ? 12 : -t.hp / 20;

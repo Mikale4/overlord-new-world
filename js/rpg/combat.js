@@ -281,10 +281,12 @@ export class Battle {
     this.units = this.units.filter((u) => placed.has(u));
     // Standoff (Ranger and Gunner with a ranged weapon in hand): start at least that many cells from every foe,
     // stepping back as little as will do it, on ground this fight can reach; where there is no such room (a small
-    // room, a crowd), as far from them as there is
+    // room, a crowd), as far from them as there is. With others on your side to hold the front you hang further
+    // back: a cell more with one or two of them, two with three or more.
     for (const u of this.units) {
-      const want = u.s?.standoff || 0;
-      if (!want) continue;
+      if (!u.s?.standoff) continue;
+      const mates = this.units.filter((v) => v !== u && v.side === u.side).length;
+      const want = u.s.standoff + (mates >= 3 ? 2 : mates >= 1 ? 1 : 0);
       const foes = this.units.filter((v) => this.hostile(u, v));
       if (!foes.length) continue;
       const near = (x, z) => foes.reduce((m, f) => Math.min(m, cheb(x, z, f.x, f.z)), 1e9);

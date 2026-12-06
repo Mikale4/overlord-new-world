@@ -707,7 +707,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Gunners also start with **Standoff** (this game's own): while they hold a ranged weapon (bow, crossbow, gun) they
   begin every battle at least 4 cells from the nearest enemy, stepping back as little as that takes on ground the
   fight can reach (in a cramped room, as far back as there is); with a blade in hand they start where they stood.
-  Companions with either class get it too. The four casters'
+  With others on their side to hold the front they hang further back: 5 cells with one or two, 6 with three or
+  more. Companions with either class get it too. The four casters'
   (Devotion, Arcane Well, Nature's Bond, Ancestors' Ward) also give back 2% of max MP at the start of each turn in
   battle. Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
@@ -1086,7 +1087,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   line and punishes anyone who walks past, a thief starts hidden and strikes from behind, a cleric's overhealing
   becomes a protective ward…),
   shown in character creation, on the sheet and in battle. Enemies use the same rules. Losing to monsters kills you
-  (load a save); losing to people usually means being robbed and left alive.
+  (load a save); losing to people usually means being robbed and left alive. When the battle AI (enemies, and your
+  side on auto) weighs whom to hit, it counts how far each foe is from being able to strike, not how far away it
+  stands: an archer that has you in range is as pressing as a sword beside you, so a bowman who keeps the swords at
+  bay with his shots kills the enemy's archer first instead of being shot at all fight.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
   had fought it alone, however many of you there are.
 - **You can see a fight in a wood.** Out of doors, the leaves over the battle field are not drawn while you fight:

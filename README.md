@@ -2827,8 +2827,8 @@ These are honestly missing or only partial. None of them has a button pretending
   people: no Dragon Councillor comes to the hall, and the Platinum Dragon Lord's white armour is only a rumour. In Feo Jera the Dwarf Kingdom's canon
   people you meet are Gondo Firebeard and, on the day of his visit, the Sorcerer King with Aura and Shalltear (none of
   the Regency Council's members); the Regency Council never sits, and its bargain is made out of sight; Feo Raizo is
-  only a rumour; and the quagoa come only as the warden's fight at the barricade and the one breach into the
-  garrison's yard, never as a siege. Ambushes on the road are fought at the edge of the map where the road leaves it. The
+  only a rumour; and the quagoa come only as the warden's fight at the barricade, the one breach into the
+  garrison's yard and the camp at Feo Berkana, never as a siege. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
   the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the
   burning block are played: the nobles' raid on the Eight Fingers' other houses that night and Evileye's own fight
@@ -2874,9 +2874,9 @@ These are honestly missing or only partial. None of them has a button pretending
   starts again at copper (or no) rank. A child is only born at home (nights on the road do not count), and the time
   scales are short so you can see them grow up and marry in one game.
 - **The Holy Kingdom arc and the story after it are not in the game.** The canon timeline ends with the Sorcerer
-  Kingdom's founding and the reformed Adventurers' Guild in E-Rantel. Jaldabaoth's invasion of the Holy Kingdom, the
-  Dwarf Kingdom's war with the quagoa, the fall of the Royal Capital and the later volumes are not played out (you can
-  walk Feo Jera and fight the quagoa at its barricade, and travel to other lands, but their stories do not happen).
+  Kingdom's founding, the reformed Adventurers' Guild in E-Rantel and the dwarves' Feo Berkana won back for them.
+  Jaldabaoth's invasion of the Holy Kingdom, the fall of the Royal Capital and the later volumes are not played out
+  (you can travel to other lands, but their stories do not happen).
 - **Not every creature in the books is a playable race.** Dragons, the undead and devils beyond the kinds above, and
   the books' monsters that are not peoples cannot be chosen. A frost giant is drawn at 1.4 times a man's height, not
   the books' full size, so it fits through doors.

@@ -129,7 +129,7 @@ export function standing(tm) {
 export function contest(S, q, t, rng) {
   if (q.giver !== 'guild' || !q.tpl || !RACE_KINDS.has(q.kind) || q.race) return null;
   const left = (q.deadline || t + 6 * DAY) - t;
-  const cands = rivalTeams(S).filter(([id, tm]) => tm.alive && tm.status === 'town' && !tm.truce && (tm.fear || 0) < 50 && rankIndex(tm.rank) >= rankIndex(q.rank) && membersOf(S, id).length >= 2);
+  const cands = rivalTeams(S).filter(([id, tm]) => tm.alive && tm.status === 'town' && !tm.truce && (tm.fear || 0) < 50 && rankIndex(tm.rank) >= rankIndex(q.rank) && membersOf(S, id).length >= 2 && !lent(S, id));
   if (!cands.length) return null;
   // the team that most wants it tries first
   cands.sort((a, b) => b[1].grudge - a[1].grudge);
@@ -168,6 +168,8 @@ export function youWin(S, q, t) {
   return id;
 }
 
+// One of them is working for you on a commission (sim/commission.js): the team takes no job and lays no ambush until it is over.
+const lent = (S, id) => membersOf(S, id).some((n) => n.inParty);
 // Each hour: teams back from their jobs are paid and grow; a team down to one member breaks up; a hunt that found
 // nobody gives up. Members are away from town while their team is out. Returns lines for the journal.
 export function hourly(S, t) {
@@ -190,7 +192,7 @@ export function hourly(S, t) {
     if (tm.status === 'hunting' && t >= tm.hunt) { tm.status = 'town'; tm.hunt = 0; }
     if (tm.status === 'hurt' && t >= tm.until) { tm.status = 'town'; tm.until = 0; }
     const away = tm.status === 'quest' || tm.status === 'hunting';
-    for (const n of membersOf(S, id)) n.away = away;
+    for (const n of membersOf(S, id)) if (!n.inParty) n.away = away; // one of them commissioned by you (sim/commission.js) is with you
   }
   return log;
 }
@@ -215,7 +217,7 @@ export function daily(S, t, playerLvl, rng) {
     tm.grudge = Math.max(0, tm.grudge - 1);
     if (Math.floor(t / DAY) % 2 === 0) tm.fear = Math.max(0, (tm.fear || 0) - 1);
     if (out || !temperOf(tm).ambush || tm.truce || tm.status !== 'town' || tm.grudge < 70 || (tm.fear || 0) >= 40) continue;
-    if (t - (tm.ambushed || -1e12) < 7 * DAY || membersOf(S, id).length < 2) continue;
+    if (t - (tm.ambushed || -1e12) < 7 * DAY || membersOf(S, id).length < 2 || lent(S, id)) continue;
     // they pick fights they think they can win
     if (avgLevel(S, id) + membersOf(S, id).length < playerLvl) continue;
     if (rng() < 0.5) { tm.status = 'hunting'; tm.hunt = t + 2 * DAY; out = id; for (const n of membersOf(S, id)) n.away = true; }

@@ -1116,6 +1116,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   bay with his shots kills the enemy's archer first instead of being shot at all fight.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
   had fought it alone, however many of you there are.
+- **Experience for firsts.** Fighting is the main way up, but some things pay experience once a game, the first time
+  only, so none of it can be farmed. Most are a share of the level each of you is working towards, so they matter as
+  much at level 20 as at level 2, and none is worth a whole level by itself. The journal says what each paid.
+  - **Turning points (25% to 50% of a level):** an outcome the story would not have had without you. Hollin still
+    standing, Enri's parents alive, riding with Gazef's men against the angels, Nfirea kept from the cult, Clementine
+    beaten (spared or killed), Khajit destroyed, Nigun brought down, the Wise King of the Forest beaten, Brain beaten,
+    the Death Contract broken, Zenberu beaten, Gondo talked into staying, workers got out of the Tomb, Foresight and
+    Dragon Hunt alive, Zero or Succulent beaten by you, Gagaran and Tia saved from Jaldabaoth's fire, Jaldabaoth
+    beaten, Shalltear killed. Something that happens without you (Clementine killed by someone else) pays nothing.
+  - **Places (4% to 12% of a level):** the first time you stand somewhere named. Inns and villages pay least, lairs,
+    caves, dungeons and the Tomb most. Your first arrival in each foreign land pays as much as a dungeon. The roads off
+    the map are not places.
+  - **First kills:** the first time you kill each kind of monster, that kill is worth half as much again. Not in the
+    arena or a sparring bout, and not the army's kills in a war battle.
+  - **Crafts and locks (2% to 7% of a level):** the first time you make each recipe (more for the harder ones), and
+    the first lock of each grade you pick.
 - **You can see a fight in a wood.** Out of doors, the leaves over the battle field are not drawn while you fight:
   everything from a block above the field's lowest ground up, over the field and a margin round it, and between the
   field and the camera. The trunks stay where the trees are, and a trunk standing between the camera and the fight is
@@ -2783,8 +2799,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Win, and they remember it (and say so).
   - A bout teaches 30% of what the same fight would. It counts for no kills, no bounties and no slain count, and
     Gazef's treasures never drop from one.
-- **Teams ask you; you cannot ask them.** The Swords of Darkness, Kralgra, Rainbow, Heavenly Wolf and Blue Rose may
-  want another blade on a job. There are two ways it happens:
+- **Teams ask you along on their jobs.** The Swords of Darkness, Kralgra, Rainbow, Heavenly Wolf and Blue Rose may
+  want another blade on a job; you cannot talk a team into one. (For your own fights you can commission one of them:
+  see below.) There are two ways it happens:
   - **They ask you.** Some mornings a team that has met you asks you to its face. Your plate must be no more than one
     rank below theirs. Blue Rose also ask anyone who stood on their line the night of the demons. The journal tells
     you, and for three days any of them will put the job to you when you talk to them. Turn it down, and they think
@@ -2809,6 +2826,41 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Racing:** no rival team races you for a job you are on with a team.
   - **One team at a time.** A joint job taken while you are out with another team is yours alone, with all of its
     pay.
+- **Commissioning an adventurer.** The strongest of the guild will fight beside you for a number of battles you pick
+  (1, 3, 5 or 8), paid up front: Igvarge of Kralgra (level 22), Moknach of Rainbow (21) and Belliba of Heavenly Wolf
+  (21) in E-Rantel, Ilse Morrow of the Lantern Wardens (14), and in the royal capital Lakyus, Gagaran, Tia, Tina and
+  Evileye of Blue Rose. Ask any of them *"Would you fight beside me for a while?"* They lay out their terms, each
+  marked as met or not, and the price; you pay only if they take it.
+  - **What they look at:**
+    - **Your plate.** Igvarge wants gold, unless you have killed a troll, beaten Brain Unglaus or broken the Death
+      Contract. Moknach wants silver, or charges half again. Ilse wants iron. Lakyus wants mithril, or a debt she owes
+      you (her friends saved from Jaldabaoth, or you stood on the line the night of the demons). Gagaran wants gold, or
+      strength (STR 16) or a drinking match won against her, which also takes 40% off.
+    - **Your name.** Most will not work for someone with a dark name (karma) or a bounty. Lakyus wants a good name.
+      Gagaran minds only a lot of blood, or a big bounty. Belliba minds a dark name and the E-Rantel guards being
+      after you, but not a bounty elsewhere. Tia and Tina ask nothing about your name at all.
+    - **What you are.** Nobody fights beside a monster they can see; a disguise works. Lakyus sees the dead through
+      any disguise. Evileye, undead herself, charges the dead a third less.
+    - **Who you are to them.** Anyone who dislikes you refuses; anyone who likes you takes 10% off. Belliba has to
+      get on with you (talk to him, or Charisma 13). Ilse refuses while the Lantern Wardens hold a grudge, and takes a
+      quarter off if they respect you. Evileye works only on Lakyus's word: commission Lakyus first, or save her
+      friends. A sharp mind (INT 14) takes a fifth off her price.
+    - **Your talk.** Charisma and Persuasion bring the price down, more with some than others. Igvarge is not moved
+      by talk at all.
+    - **The gap.** Hiring someone far above you (more than 10 levels) costs more, up to 40%: they will be carrying you.
+  - **On their terms, after you pay:**
+    - They follow you everywhere (not into the Tomb) and fight in every battle you are in, except a duel, under their
+      own control, with their own build and gear.
+    - A fight against a boss counts as two battles, except for Igvarge and Gagaran, who want the glory.
+    - Moknach will not stand in a fight against anything 10 or more levels above his own. He stays out, and it is
+      not counted.
+    - Belliba takes a fifth of the coin from every fight he is in.
+    - One who falls goes home to mend for two days, and the contract ends. What you get back for the battles not
+      fought depends on who: everything (Ilse, Lakyus), 80% (Moknach), half (Belliba), or nothing (Igvarge, Gagaran,
+      Tia, Tina, Evileye). Letting one go early on the road is the same.
+    - A contract ends after its battles, or after 10 days, whichever is first. At most two at once.
+    - **Experience:** they take their part of what a fight teaches, like a team out with you, so you get less.
+    - While Ilse is with you, the Lantern Wardens race nobody for a job and lay no ambush.
 - **What is the books' and what is this game's.**
   - **From the books:**
     - Blue Rose is the Kingdom's adamantite team, all women, led by Lakyus, who wields Demon Sword Kilineiram.
@@ -3296,7 +3348,7 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
-                         teams that ask you along on a job (teamup.js),
+                         teams that ask you along on a job (teamup.js), commissioning an adventurer (commission.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js), gossip by name (gossip.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
                          the appearance designer's options (looks.js), named gear (gear.js), where gear is found

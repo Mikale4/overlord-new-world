@@ -299,8 +299,8 @@ export class Entities {
   syncCompanions() {
     const S = this.g.S, P = this.g.player.body.pos;
     const along = Object.entries(S.made || {}).filter(([id, m]) => !m.gone && !m.pending && m.withYou !== false && (m.job === 'mount' || m.job === 'familiar') && S.companions[id]).map(([id]) => id);
-    // and a team out on a job with you (sim/teamup.js), drawn as themselves
-    const team = S.teamUp ? S.teamUp.ids.filter((id) => S.npcs[id] && S.npcs[id].alive !== false) : [];
+    // and a team out on a job with you (sim/teamup.js), and anyone you commissioned (sim/commission.js), drawn as themselves
+    const team = [...(S.teamUp ? S.teamUp.ids : []), ...Object.keys(S.hired || {})].filter((id, i, a) => a.indexOf(id) === i && S.npcs[id] && S.npcs[id].alive !== false);
     const ids = [...S.party, ...along, ...team];
     const want = new Set(ids);
     for (const [id, e] of this.comp) if (!want.has(id)) this.remove(e);

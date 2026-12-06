@@ -56,6 +56,7 @@ import { cityGenerator } from '../world/cities.js';
 import { LongRoadGenerator, roadName, roadSecondsPerPace, roadPoint } from '../world/longroad.js';
 import { buildCityRoster, BLUE_ROSE } from '../sim/cityfolk.js';
 import * as TU from '../sim/teamup.js';
+import * as CM from '../sim/commission.js';
 import * as TH from '../rpg/threat.js';
 import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
@@ -77,6 +78,7 @@ import * as ARN from '../rpg/arena.js';
 import * as EST from '../rpg/estate.js';
 import * as TEN from '../rpg/tenants.js';
 import * as SAV from '../sim/savior.js';
+import * as MS from '../rpg/milestones.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -761,6 +763,10 @@ export class Game {
       if (S.coin >= h.wage) { S.coin -= h.wage; }
       else { this.journal(`${S.companions[id]?.name} leaves your service: you could not pay their wage.`); this.dismiss(id, true); }
     }
+    // commissions past their days run out (sim/commission.js)
+    const gone = CM.daily(S, S.t);
+    for (const id of gone) this.journal(`${S.npcs[id]?.name || 'Your hire'}'s commission has run its ${CM.COMMISSION_DAYS} days. They go home.`, true);
+    if (gone.length) { this.entities.syncCompanions?.(); this.entities.syncT = 0; }
     // your horse's fodder (rpg/horses.js)
     const fed = HR.daily(S);
     if (fed) this.journal(fed);
@@ -817,6 +823,7 @@ export class Game {
       this.ui.region(rn);
       const pid = Object.keys(PLACES).find((k) => PLACES[k].name === rn || PLACES[k].trueName === rn);
       if (pid && !S.discovered[pid]) { S.discovered[pid] = S.t; this.journal(`Discovered: ${rn}.`); }
+      if (pid && MS.placeW(PLACES[pid]) && !S.visited?.[pid] && MS.claim(S, 'place', pid)) this.firstXP(MS.placeW(PLACES[pid]), `First time at ${rn}`);
       if (pid) this.autosave('arrive');
       if (pid) (S.visited ||= {})[pid] ||= S.t; // somewhere you have stood yourself: Teleportation can bring you back
     }
@@ -1012,6 +1019,9 @@ export class Game {
     const S = this.S;
     if (S.flags[k] === v) return;
     S.flags[k] = v;
+    // an outcome you changed (rpg/milestones.js TURNS): paid once
+    const turn = MS.turnForFlag(k, v);
+    if (turn) this.turningPoint(turn);
     // the borderlands are built afresh, flags and all, when you come back (enterWorld); in a city, only what it
     // paints from this flag (the capital's burned houses) is repainted
     if (this.city) { for (const id of this.city.gen.flagged(k)) this.world.regenerateStructure(id); this.cityShelter(); return; }
@@ -1315,17 +1325,25 @@ export class Game {
     return { sun, forest, night: isNight(hourOf(this.S.t)) };
   }
   // Your side of a fight: you and the companions with you, as you are now.
-  battleAllies(ctx = this.battleCtx()) {
+  battleAllies(ctx = this.battleCtx(), enemies = null) {
     const own = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx, uid: c.isPlayer ? 'player' : c.id })));
     // a team out on a job with you (sim/teamup.js) fights beside you on its own judgement (not in the Tomb)
     if (!this.tomb) for (const n of TU.withYou(this.S)) own.push(TU.unitFor(this.S, n, 'ally'));
+    // and anyone you have commissioned (sim/commission.js), unless they think this one is suicide
+    if (!this.tomb) for (const id of CM.hiredIds(this.S)) {
+      const n = this.S.npcs[id];
+      if (!n || n.alive === false || (enemies && !CM.joins(this.S, id, enemies).ok)) continue;
+      const u = TU.unitFor(this.S, n, 'ally');
+      u.hired = true;
+      own.push(u);
+    }
     return own;
   }
   // Sizing up a fight before you pick it (rpg/threat.js): their level, and the danger to you and your companions.
   // o.surprise: you would catch them unaware (an ambush)
   threat(enemies, extraAllies = [], o = {}) {
     if (!enemies?.length) return null;
-    const r = TH.assess([...(o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies()), ...extraAllies], enemies, this.S.inv, o);
+    const r = TH.assess([...(o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, enemies)), ...extraAllies], enemies, this.S.inv, o);
     const own = enemies.filter((u) => !u.joins); // the level shown is of those you face, not who would join them
     return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, why: r.why, lvl: TH.groupLevelText(own.length ? own : enemies), long: own.length === 1 ? TH.levelText(own[0], true) : null, n: own.length, joiners: enemies.length - own.length };
   }
@@ -1592,8 +1610,10 @@ export class Game {
     const pos = this.player.body.pos;
     const { sun } = this.battleCtx();
     // o.solo: you alone (a duel); your companions stand and watch
-    const allies = o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies();
+    const allies = o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, [...o.enemies, ...(o.coming || [])]);
     for (const a of o.allies || []) allies.push(a);
+    // one you commissioned who will not stand in this fight says so (it is not counted against the contract)
+    if (!o.solo && !this.tomb) for (const id of CM.hiredIds(S)) { const j = CM.joins(S, id, [...o.enemies, ...(o.coming || [])]); if (!j.ok && j.why) this.journal(j.why, true); }
     // an agent of Nazarick is never quite alone (except in a duel, where it keeps to your shadow)
     const guard = !o.meta?.nazarick && !o.solo && NZ.shadowGuard(S, S.t, CH.totalLevel(S.player));
     if (guard) { const u = unitFromMonster(guard.mid, 'ally', { lvl: guard.lvl, name: 'Shadow Demon', uid: 'shadow_guard' }); allies.push(u); this.journal('A shadow demon peels itself out of your shadow to fight beside you.'); }
@@ -1713,15 +1733,20 @@ export class Game {
     if (battle.state === 'victory') {
       S.stats.won++;
       const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
-      let xp = 0;
+      let xp = 0, firstXp = 0;
+      const firsts = [];
       // in a battle of the war (combat.js kill: u.ours) the army's kills teach the party a little, and are not
       // theirs to count; those who ran from the field (u.left) were not killed at all
       for (const u of battle.units) if (u.side === 'enemy' && !u.alive && !u.left && u.mid && !u.summoner) {
         const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5), mine = !battle.war || u.ours;
-        xp += (MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0);
+        const got = MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0;
+        xp += got;
         if (!mine || sport || battle.meta?.spar) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
         Q.onKillForQuests(S, u.mid);
-        S.slain ||= {}; S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
+        S.slain ||= {};
+        // the first of its kind you have ever killed (rpg/milestones.js): half as much again, once
+        if (!S.slain[u.mid] && MONSTERS[u.mid] && !firsts.includes(u.mid)) { firsts.push(u.mid); firstXp += Math.round(got * MS.FIRST_KILL); }
+        S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
         S.stats.kills++;
         if (MONSTERS[u.mid]?.unique) { if (this.storyYields(u.mid)) yields.push(u.mid); else this.uniqueKilled(u.mid); }
       }
@@ -1738,14 +1763,22 @@ export class Game {
       const share = xpShare(xp, chars.length);
       for (const c of chars) {
         // Avarice and Generosity (data/canon_gear.js): the black gauntlet takes what its wearer earns, to give later
-        if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share; summary.push(`Avarice stores ${share} XP`); continue; }
-        const g = CH.gainXP(c, share); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
+        if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + firstXp; summary.push(`Avarice stores ${share + firstXp} XP`); continue; }
+        const g = CH.gainXP(c, share + firstXp); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
+      }
+      if (firstXp) {
+        const names = firsts.map((m) => MONSTERS[m].name);
+        summary.push(`first ${names.join(', ')} slain: +${firstXp} XP`);
+        this.journal(`First time you have killed ${names.length > 1 ? `these: ${names.join(', ')}` : `a ${names[0]}`}. You learn how they fight (+${firstXp} XP${chars.length > 1 ? ' each' : ''}).`);
       }
       // White Dragon Bone feeds on its wearer's mind with every victory
       for (const c of chars) if (CH.feedBone(c)) this.journal(`The White Dragon Bone hardens around ${c.name}. Something is missing from ${c === S.player ? 'your' : 'their'} thoughts (Intelligence ${c.attrs.int}).`);
       res.coin = Math.round(res.coin * PER.coinMul(chars)); // a greedy companion picks every corpse clean
       // Gazef carries the Kingdom's treasures from the muster for the Katze Plains on (data/treasure.js)
       if (!battle.meta?.duel && dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
+      // a commissioned adventurer who takes a cut of the purse (sim/commission.js share) takes it here
+      const cut = Math.round(res.coin * battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec).reduce((s, u) => s + (CM.contract(S, u.npcRec.id)?.share || 0), 0));
+      if (cut > 0) { res.coin -= cut; summary.push(`${fmtCoins(cut)} to your hire`); }
       S.coin += res.coin;
       for (const [id, n] of res.items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
       summary.unshift(`+${share} XP each`);
@@ -1768,6 +1801,17 @@ export class Game {
       if (n) this.journal(`${n.name} is hurt too badly to go on, and makes for town to mend.${S.teamUp ? '' : ` ${S.teams[n.team]?.name || 'The team'} are out of the job.`}`, true);
     }
     if (battle.state === 'defeat' && S.teamUp && !battle.meta?.duel) this.teamUpEnd('beaten');
+    // the commissioned (sim/commission.js): the fight counts against their contract, a boss as two for most of them
+    const took = battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec).map((u) => ({ id: u.npcRec.id, alive: u.alive || !!u.left }));
+    if (took.length) {
+      const boss = battle.units.some((u) => u.side === 'enemy' && (u.boss || MONSTERS[u.mid]?.unique));
+      for (const r of CM.afterBattle(S, took, boss, S.t)) {
+        const n = S.npcs[r.id];
+        if (r.kind === 'fell') this.journal(`${n.name} went down in the fight and goes home to mend. The commission is over${r.refund ? `: ${fmtCoins(r.refund)} back for the battles not fought` : ', and nothing comes back for the battles not fought'}.`, true);
+        else if (r.kind === 'done') { remember(n, dayOf(S.t), 'Paid us to fight beside them, and kept to it', { aff: 5, trust: 3 }); this.journal(`That was the last battle you paid ${n.name} for. ${n.name.split(' ')[0]} heads home.`, true); }
+      }
+      if (took.some((x) => !CM.isHired(S, x.id))) { this.entities.syncCompanions?.(); this.entities.syncT = 0; }
+    }
     if (!S.teamUp) this.entities.syncCompanions?.();
     // someone of the story beaten (game/scenes.js yielded: spare them, or not) before whatever comes after the fight
     if (yields.length) this.scenes.yielded(yields, () => battle.onEnd?.(res, battle));
@@ -1781,10 +1825,34 @@ export class Game {
     if (battle.state !== 'defeat') setTimeout(() => this.autosave('after battle', true), 0); // once the battle has let go of the map
   }
   monsterXP(u) { const m = MONSTERS[u.mid]; const tough = ((m.hp || 1) + (m.atk || 1) + (m.def || 1) + (m.mag || 0) * 0.5) / 3; return Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * tough); }
+  // Experience for a first (rpg/milestones.js): w of a level to each of `who` (the party, unless said), each sized
+  // to their own next level; the Avarice gauntlet keeps it like any other. Returns what the first of them got.
+  firstXP(w, text, who = this.partyChars()) {
+    let first = 0;
+    for (const c of who) {
+      const n = MS.amount(c, w);
+      if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + n; if (!first) first = n; continue; }
+      const g = CH.gainXP(c, n);
+      if (!first) first = g.xp;
+      if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
+    }
+    this.journal(`${text} (+${first} XP${who.length > 1 ? ' each' : ''}).`);
+    return first;
+  }
+  // An outcome you changed (rpg/milestones.js TURNS), paid the first time only.
+  turningPoint(key) {
+    const T = MS.TURNS[key];
+    if (!T || !MS.claim(this.S, 'turn', key)) return 0;
+    const n = this.firstXP(T.w, `Turning point: ${T.text}`);
+    this.ui?.toast?.(`Turning point: +${n} XP`, 4000);
+    return n;
+  }
   uniqueKilled(mid) {
     const S = this.S;
     const map = { hamsuke: 'hamsuke.dead', brain: 'brain.dead', clementine: 'clementine.dead', khajit: 'khajit.dead', nigun: 'nigun.dead' };
     if (map[mid]) this.setFlag(map[mid], 1);
+    const turn = MS.turnForKill(mid);
+    if (turn) this.turningPoint(turn);
     if (mid === 'hamsuke') { this.chronicle('The Wise King of the Forest is slain by an unknown adventurer. Its territory in the southern Great Forest is left without a master.', 'wiseking', { seen: true }); this.rumor('hamsuke_slain', 'someone killed the Wise King of the Forest. Without it, the monsters of the forest edge grow bold.', 'carne'); }
     if (mid === 'brain') this.chronicle(`Brain Unglaus dies by ${S.player.name}'s hand.`, 'hideout', { seen: true });
     if (mid === 'clementine') this.chronicle(`Clementine dies by ${S.player.name}'s hand${outcome(S, 'clementine') == null ? ', before she ever reaches the Bareare shop' : ''}.`, 'erantel', { seen: true });
@@ -2000,6 +2068,34 @@ export class Game {
     if (line) this.journal(line);
     this.entities.syncCompanions?.();
     this.entities.syncT = 0;
+  }
+  // ------------------------------------------------------------------ commissioning an adventurer (sim/commission.js)
+  // What you are now, as they see it: your level, your talk, your name, what you are, and what you are wanted for.
+  commissionCtx() {
+    const S = this.S, P = S.player, race = RACES[P.race] || {}, bountyAt = { ...(S.bounty || {}) };
+    return { lvl: CH.totalLevel(P), attrs: CH.effAttrs(P), persuasion: P.skills?.persuasion || 0, karma: P.karma || 0, exposed: this.exposed(), undead: !!race.undead, heteromorph: race.acceptance !== 'accepted', bounty: Object.values(bountyAt).reduce((s, v) => s + (v || 0), 0), bountyAt };
+  }
+  // Commission them for this many battles, paid now. Returns an error, or null.
+  commission(id, battles) {
+    const S = this.S, n = S.npcs[id];
+    if (S.teamUp?.ids.includes(id)) return 'They are already out on a job with you.';
+    const C = CM.hire(S, id, battles, this.commissionCtx());
+    if (typeof C === 'string') return C;
+    const e = this.entities.npc.get(id); if (e) this.entities.remove(e);
+    this.entities.syncCompanions?.();
+    this.journal(`${n.name} takes your commission: ${battles} battle${battles > 1 ? 's' : ''} at ${fmtCoins(C.per)} each (${fmtCoins(C.paid)} paid), for up to ${CM.COMMISSION_DAYS} days.`, true);
+    return null;
+  }
+  // Letting one go before the battles are fought: what they give back is on their own terms. Returns the coin back.
+  releaseHire(id) {
+    const S = this.S, n = S.npcs[id];
+    if (!CM.isHired(S, id)) return 0;
+    const back = CM.end(S, id, 'released');
+    remember(n, dayOf(S.t), 'Paid us for a commission, and let us go early', { aff: 2 });
+    this.journal(`${n.name} goes home. ${back ? `${fmtCoins(back)} back for the battles not fought.` : 'Nothing comes back for the battles not fought.'}`);
+    this.entities.syncCompanions?.();
+    this.entities.syncT = 0;
+    return back;
   }
   // Hiring Foresight away from the noble's tomb job (sim/director.js workers_offer .. workers_raid; this game's rule,
   // the one way to keep them alive): from the day they take it until the day they set out, while all four are in
@@ -2510,7 +2606,9 @@ export class Game {
       chest.lock = 0;
       const up = CH.raiseSkill(c, 'lockpicking', 1 + grade);
       this.sfx('chest');
-      return { open: true, text: `The lock gives.${up ? ` Lockpicking ${Math.floor(c.skills.lockpicking)}.` : ''}` };
+      // the first lock of its grade you have ever beaten (rpg/milestones.js)
+      const first = grade > 0 && MS.claim(S, 'lock', grade) ? this.firstXP(MS.lockW(grade), `First grade-${grade} lock you have picked`, [c]) : 0;
+      return { open: true, text: `The lock gives.${up ? ` Lockpicking ${Math.floor(c.skills.lockpicking)}.` : ''}${first ? ` (+${first} XP: your first lock this hard)` : ''}` };
     }
     const up = CH.raiseSkill(c, 'lockpicking', 1);
     const snap = Math.random() < (this.thiefish(c) ? 0.35 : 0.5);
@@ -2983,8 +3081,10 @@ export class Game {
   arriveAbroad(region, mode) {
     const S = this.S, R = REGIONS[region];
     S.abroad = { region, since: S.t, mode, court: false };
+    const fresh = !S.discovered['abroad_' + region]; // (a save from before these were paid: been there already)
     S.discovered['abroad_' + region] = S.discovered['abroad_' + region] || S.t;
     this.journal(`You arrive in ${R.full}.`, true);
+    if (fresh && MS.claim(S, 'place', 'abroad_' + region)) this.firstXP(MS.ABROAD_W, `First time in ${R.full}`);
     if (TR.CITY_MAPS[region]) { // a city you can walk: the coach sets you down outside its gate
       const p = this.player.body.pos;
       if (!this.city) { S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
@@ -4404,6 +4504,7 @@ export class Game {
     const race = RACES[S.player.race];
     CH.raiseSkill(S.player, r.skill, 2 * (race.craft?.[r.skill] || 1));
     CH.addDeed(S.player, 'crafted', 1);
+    if (MS.claim(S, 'craft', r.id)) this.firstXP(MS.craftW(r), `First time you have made ${ITEMS[r.out]?.name || r.out}`, [S.player]);
     return null;
   }
 

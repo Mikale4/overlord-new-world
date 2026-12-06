@@ -35,6 +35,7 @@ import * as SM from '../rpg/smithing.js';
 import * as FAM from '../rpg/family.js';
 import * as LIFE from '../rpg/lifespan.js';
 import * as TU from '../sim/teamup.js';
+import * as CM from '../sim/commission.js';
 import * as CV from './convo.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
@@ -162,6 +163,7 @@ function npcRoot(g, n, ent) {
 function npcMenu(g, n, ent, calmed) {
   if (n.family) return childMenu(g, n, ent);
   if (g.S.teamUp?.ids.includes(n.id)) return teamRoadMenu(g, n, ent); // working a job with you (sim/teamup.js)
+  if (CM.isHired(g.S, n.id)) return hiredMenu(g, n, ent); // fighting beside you on a commission (sim/commission.js)
   const S = g.S;
   const opts = [];
   const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : greeting(g, n), opts };
@@ -770,11 +772,12 @@ function storyOptions(g, n, ent, opts) {
   if (n.id === 'gondo') gondoOptions(g, n, ent, opts);
   if (n.city === 'capital' && SPARS.has(n.id)) capitalOptions(g, n, ent, opts);
   if (n.team && TU.TEAMUP[n.team]) teamUpOptions(g, n, ent, opts);
+  if (CM.HIRES[n.id]) commissionOptions(g, n, ent, opts);
 }
 // ------------------------------------------------------------------ the capital's people of the story
 // Gazef Stronoff and Climb (sim/cityfolk.js addCapitalCanon): a practice bout (to the first to yield: nobody is hurt
-// past mending), once a day each. What they and Blue Rose talk about is in data/convos.js. None of them is for hire,
-// and none joins anyone's guild.
+// past mending), once a day each. What they and Blue Rose talk about is in data/convos.js. Gazef and Climb serve the
+// crown and are not for hire (Blue Rose are: commissionOptions); none of them joins anyone's guild.
 const SPARS = new Set(['gazef', 'climb']);
 function capitalOptions(g, n, ent, opts) {
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
@@ -809,6 +812,56 @@ function teamUpOptions(g, n, ent, opts) {
       back,
     ],
   }) });
+}
+// ------------------------------------------------------------------ commissioning an adventurer (sim/commission.js)
+// The guild's strong and Blue Rose will fight beside you for a number of battles you pick, paid up front, each on
+// their own terms. Their terms are laid out (met or not) before you pay anything.
+const REFUND_TEXT = { full: 'Every coin back for battles not fought, if it ends early.', most: 'Most of it (80%) back for battles not fought, if it ends early.', half: 'Half back for battles not fought, if it ends early.', none: 'Nothing back, however it ends.' };
+const HIRE_YES = {
+  igvarge: '"Fine. Point me at it, and stay out of my way when it falls."',
+  moknach: '"Agreed. Terms are terms. I\'ll follow your lead until it gets stupid."',
+  belliba: '"Ha! Good. I\'ll keep you in arrows\' reach."',
+  warden_ilse: '"The Wardens keep their word. So will I."',
+  lakyus: '"Very well. I will fight beside you, and heal you when you need it. Do not make me regret it."',
+  gagaran: '"Now we\'re talking! Something big, I hope?"',
+  tia: '"Paid. Lead on."', tina: '"Paid. I\'ll be behind you."',
+  evileye: '"...Lakyus vouches for you. Don\'t waste my time."',
+};
+function commissionOptions(g, n, ent, opts) {
+  const S = g.S;
+  if (n.alive === false || CM.isHired(S, n.id) || S.teamUp?.ids.includes(n.id)) return;
+  opts.push({ label: '"Would you fight beside me for a while? I\'ll pay."', fn: () => commissionMenu(g, n, ent) });
+}
+function commissionMenu(g, n, ent) {
+  const S = g.S, T = CM.terms(S, n.id, g.commissionCtx()), first = n.name.split(' ')[0];
+  const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  const lines = T.lines.map((l) => `${l.ok ? '✓' : '×'} ${l.text}`).join('\n');
+  const policy = `${fmtCoins(T.per)} a battle, paid now. ${T.boss > 1 ? 'A fight against a boss counts as two.' : 'A fight against a boss counts as one.'} ${REFUND_TEXT[T.refund]}${T.share ? ` Takes ${Math.round(T.share * 100)}% of the coin from every fight.` : ''}${T.caution ? ` Will not fight anything ${T.caution} levels above ${n.sex === 'f' ? 'her' : 'his'} own.` : ''} Up to ${CM.COMMISSION_DAYS} days.`;
+  const opts = [];
+  if (T.ok) for (const k of CM.SIZES) opts.push({ label: `${k} battle${k > 1 ? 's' : ''} (${fmtCoins(T.per * k)})`, off: (S.coin || 0) < T.per * k, fn: () => {
+    const err = g.commission(n.id, k);
+    return { who: n.name, text: err || `${HIRE_YES[n.id] || '"Done. Lead on."'}\n\n${first} will follow you and fight beside you, on ${n.sex === 'f' ? 'her' : 'his'} own judgement, for ${k} battle${k > 1 ? 's' : ''}. Talk to ${n.sex === 'f' ? 'her' : 'him'} on the road to see how many are left, or to let ${n.sex === 'f' ? 'her' : 'him'} go.`, opts: [bye('Go')] };
+  } });
+  opts.push(back);
+  return { who: n.name, sub: `Lv ${n.lvl}${n.plate ? ` · ${n.plate} plate` : ''}`, text: `${CM.HIRES[n.id].temper}\n\n${lines}\n\n${T.ok ? policy : `${first} will not take your commission as things stand.`}`, opts };
+}
+// Talking to one you commissioned, on the road
+function hiredMenu(g, n, ent) {
+  const S = g.S, C = CM.contract(S, n.id), first = n.name.split(' ')[0];
+  const again = () => hiredMenu(g, n, ent);
+  const left = Math.max(0, Math.ceil((C.until - S.t) / DAY));
+  const back = C.left * C.per, refund = { full: 1, most: 0.8, half: 0.5, none: 0 }[C.refund] || 0;
+  const o = [];
+  talkOpt(g, n, o, { label: 'Back', fn: again });
+  return {
+    who: n.name, sub: `Commissioned · ${C.left} of ${C.total} battle${C.total > 1 ? 's' : ''} left`,
+    text: `${first} is with you for ${C.left} more battle${C.left === 1 ? '' : 's'}, or ${left} more day${left === 1 ? '' : 's'}, whichever comes first.${C.share ? ` ${first} takes ${Math.round(C.share * 100)}% of the coin from every fight.` : ''}`,
+    opts: [...o,
+      { label: 'You can go. I won\'t need you after all.', fn: () => ({ who: n.name, text: `${refund ? `"Suit yourself." ${first} counts out ${fmtCoins(Math.round(back * refund))} for the battles not fought.` : `"Suit yourself. The coin stays with me: that was the deal."`}`,
+        opts: [{ label: 'Yes, go', fn: () => { g.releaseHire(n.id); return { who: n.name, text: '"Call on me again some time."', opts: [bye('Go')] }; } }, { label: 'No, stay', fn: again }] }) },
+      bye('Carry on'),
+    ],
+  };
 }
 // Talking to one of them on the road, while they work the job with you
 function teamRoadMenu(g, n, ent) {

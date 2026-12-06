@@ -168,7 +168,8 @@ export const questOf = (S) => (S.teamUp ? S.quests.find((q) => q.id === S.teamUp
 
 // The character a member fights as, beside you (rpg/combat.js unitFromChar): their build, their level, their gear.
 export function fighterFor(n) {
-  const B = BUILDS[n.id] || { classes: [['fighter', Math.max(1, n.lvl || 1)]] };
+  // a rival adventurer (rpg/rivals.js) carries its own class and gear on its record
+  const B = BUILDS[n.id] || (n.build ? { classes: [[n.build.cls || 'fighter', Math.max(1, n.lvl || 1)]], equip: n.build.equip } : { classes: [['fighter', Math.max(1, n.lvl || 1)]] });
   const c = CH.newCharacter({ id: n.id, name: n.name, race: B.race || n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, karma: n.karma || 0 });
   // as many of those levels as they have now (raised from the dead, they lost some: the last classes go first)
   let left = Math.max(1, n.lvl || B.classes.reduce((s, [, k]) => s + k, 0));

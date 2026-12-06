@@ -181,6 +181,30 @@ test('heteromorph acceptance changes once E-Rantel becomes the Sorcerer Kingdom'
   assert.ok(g.exposed() < 0.5, 'a mask hides what you are');
 });
 
+test('a disguised vampire: the hood alone gets you served and hired, hood, cloak and heavy armour hide you outright', () => {
+  const g = makeGame({ race: 'vampire', cls: 'fighter' });
+  const er = g.world.plan.meta.market?.center || { x: 745, z: 700 };
+  g.player.body.pos.x = er.x; g.player.body.pos.z = er.z;
+  assert.equal(g.acceptance(), 'hostile');
+  const wear = (id) => { CH.invAdd(g.S.inv, id, 1); assert.equal(CH.equipItem(g.S.player, g.S.inv, id), null, id); };
+  for (const s of ['head', 'body', 'cloak']) g.S.player.equip[s] = null;
+  wear('hood_mask');
+  assert.equal(g.exposed(), 0.3);
+  assert.ok(!(g.exposed() > 0.3), 'not past the line shops, the guild and hired swords draw ("I don\'t work for monsters")');
+  wear('cloak');
+  assert.equal(g.exposed(), 0.2);
+  wear('banded_iron'); // heavy armour, level 1
+  assert.equal(CH.disguiseLevel(g.S.player), 0.95);
+  assert.equal(g.exposed(), 0.05);
+  // the townsfolk never put it together: no stare builds up however long you stand among them
+  assert.equal(g.placeAt(), 'erantel');
+  g.exposeT = 0;
+  g.entities.witnesses = () => [{ npcId: 'x' }, { npcId: 'y' }, { npcId: 'z' }];
+  for (let i = 0; i < 120; i++) g.exposureCheck();
+  assert.equal(g.exposeT, 0);
+  assert.equal(g.alarm, undefined);
+});
+
 test('resting restores, and time advances honestly; something of the story about to happen wakes you to ask', async () => {
   const g = makeGame();
   g.S.t = 20 * DAY; // a quiet stretch: nothing of the story for days

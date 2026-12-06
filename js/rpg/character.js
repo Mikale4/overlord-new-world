@@ -909,7 +909,10 @@ export function disguiseLevel(c) {
   if (['death_knight', 'succubus'].includes(c.race)) d *= 0.6; // a Death Knight's size and red eyes; a succubus's wings and horns
   if (c.race === 'ghost') d *= 0.3; // you can see through a ghost
   if (RACES[c.race]?.noGear) d = 0; // nothing hides a dragon
-  return d;
+  // to the hundredth, so the lines drawn on it hold as written: 0.7 + 0.1 + 0.15 is 0.95 exactly, and the
+  // Traveller's Hood alone leaves you 0.3 exposed, not 0.30000000000000004 (which read as "a monster" to anyone
+  // checking for more than 0.3)
+  return Math.round(d * 100) / 100;
 }
 
 // Short build summary like "Fighter 3 / Mage 2".

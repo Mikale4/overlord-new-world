@@ -901,7 +901,7 @@ export class Game {
     const a = this.acceptance();
     if (a === 'accepted') return 0;
     const d = CH.disguiseLevel(this.S.player);
-    return 1 - d;
+    return Math.round((1 - d) * 100) / 100; // (character.js disguiseLevel: to the hundredth)
   }
   exposureCheck() {
     const S = this.S;

@@ -479,7 +479,8 @@ export class Battle {
       }
       if (s.id === 'regen') this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
     }
-    if (u.alive && u.s.regen && !u.trollBurned) this.heal(u, Math.round(u.maxHp * u.s.regen), null, true);
+    // at least 1 HP, as MP regeneration gives at least 1 MP (1% of a level-1 vampire's 30 HP would round to nothing)
+    if (u.alive && u.s.regen && !u.trollBurned && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen)), null, true);
     // MP regeneration (the casters' first passives, a Wellspring Ring, a Moonwell Amulet): a share of max MP each turn
     if (u.alive && u.s.mpRegen > 0 && u.maxMp > 0 && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));
     u.trollBurned = false;

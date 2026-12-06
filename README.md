@@ -498,10 +498,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Dullahan, Death Knight, Ghost, Demon, Succubus, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
   has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
   and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
-  goblins are harder to notice and hit 15% harder from behind or from hiding, and lizardmen swim 60% faster.
+  goblins are harder to notice and hit 15% harder from behind or from hiding, lizardmen swim 60% faster, and
+  vampires drink 10% of the damage their weapon hits deal and regenerate 1% of max HP each turn in battle.
 - The eight races added from the books and the battle maids:
   - **Half-Elf:** +1 attribute point at creation, +5% experience, +4 accuracy, mind effects 10% weaker.
-  - **Werewolf** (like Lupusregina Beta): +1 move in battle, +5 accuracy, regenerates 2% of max HP each turn.
+  - **Werewolf** (like Lupusregina Beta): +1 move in battle, +5 accuracy, regenerates 2% of max HP each turn, and
+    its weapon hits heal it for 5% of the damage they deal (gun shots and arrows too; nothing from the undead or
+    constructs). Regeneration always gives back at least 1 HP while you are hurt, so it works from level 1.
   - **Dragonoid** (like Sebas Tian): +2 defence, +10% max HP, fire damage −25%.
   - **Slime** (like Solution Epsilon): piercing halved, slashing −25%, immune to acid, poison, bleeding and
     blindness, but cold hurts 50% more.

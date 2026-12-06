@@ -43,7 +43,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -455,6 +455,8 @@ export class Battle {
       if (s.id === 'regen') this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
     }
     if (u.alive && u.s.regen && !u.trollBurned) this.heal(u, Math.round(u.maxHp * u.s.regen), null, true);
+    // MP regeneration (the casters' first passives, a Wellspring Ring, a Moonwell Amulet): a share of max MP each turn
+    if (u.alive && u.s.mpRegen > 0 && u.maxMp > 0 && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));
     u.trollBurned = false;
     if (!u.alive) return;
     // Cowardly (personality): badly hurt, they may lose their nerve

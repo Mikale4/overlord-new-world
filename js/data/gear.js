@@ -92,6 +92,10 @@ export function defineGear(add, W) {
     desc: 'Gauntlets lined with ogre hide and charged with its strength: +2 Strength.' });
   add('trollblood_ring', { name: 'Troll-blood Ring', type: 'acc', slot: 'acc', mods: { regen: 0.03 }, value: 9000, weight: 0, lvl: 16, rarity: 'rare',
     desc: 'A garnet with troll blood sealed inside, still alive. Wounds close by themselves: regain 3% of your maximum HP each turn.' });
+  add('wellspring_ring', { name: 'Wellspring Ring', type: 'acc', slot: 'acc', mods: { mpRegen: 0.03 }, value: 3200, weight: 0, lvl: 6, rarity: 'fine',
+    desc: 'A band of pale silver with a bead of water in its setting that never dries. Magic seeps back into you: regain 3% of your maximum MP each turn in battle.' });
+  add('moonwell_amulet', { name: 'Moonwell Amulet', type: 'acc', slot: 'acc', mdef: 2, mods: { mpRegen: 0.03, mpPct: 0.1 }, value: 11000, weight: 0, lvl: 18, rarity: 'rare',
+    desc: 'A disc of moonstone that fills with light as you spend your magic, and gives it back. +10% maximum MP, Magic Defence +2, and regain 3% of your maximum MP each turn in battle.' });
   add('spellward_amulet', { name: 'Spellward Amulet', type: 'acc', slot: 'acc', mdef: 5, resist: { mental: 0.5 }, value: 4500, weight: 0, lvl: 12, rarity: 'fine',
     desc: 'A disc of silver graven with warding circles. Magic Defence +5, and mind magic does half as much.' });
   add('feather_cloak', { name: 'Featherweave Cloak', type: 'cloak', slot: 'cloak', eva: 5, mods: { immune: ['root', 'slow'] }, value: 5000, weight: 0, lvl: 12, rarity: 'fine',

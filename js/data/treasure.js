@@ -59,7 +59,7 @@ export const CACHE_GEAR = {
   bandit_cache: { always: [], pool: ['viper_fang', 'brigandine', 'kite_shield', 'archer_bracers'] },
   brain_chest: { always: ['scout_leathers'], pool: ['moonshadow_katana', 'boots_striding'] },
   mine_cache: { always: ['rime_shard'], pool: ['ogre_gauntlets', 'storm_glass', 'steel_sallet', 'spiked_shield'] },
-  crypt_hoard: { always: ['sage_robe'], pool: ['bonebreaker', 'staff_winter', 'spellward_amulet', 'trollblood_ring'] },
+  crypt_hoard: { always: ['sage_robe'], pool: ['bonebreaker', 'staff_winter', 'spellward_amulet', 'trollblood_ring', 'moonwell_amulet'] },
 };
 
 // What a monster can drop, added to its loot ([item, chance, min, max]), and what a thief can lift from it in
@@ -76,7 +76,7 @@ export const BOSS_GEAR = {
   ogre: { loot: [['spiked_shield', 0.06, 1, 1]] },
   troll: { loot: [['trollblood_ring', 0.25, 1, 1]], steal: 'trollblood_ring' },
   wraith: { loot: [['rime_shard', 0.4, 1, 1]], steal: 'rime_shard' },
-  elder_lich: { loot: [['sage_robe', 0.4, 1, 1], ['staff_winter', 0.25, 1, 1]], steal: 'spellward_amulet' },
+  elder_lich: { loot: [['sage_robe', 0.4, 1, 1], ['staff_winter', 0.25, 1, 1], ['moonwell_amulet', 0.15, 1, 1]], steal: 'spellward_amulet' },
   clementine: { loot: [['quicksilver_ring', 0.5, 1, 1]], steal: 'nightveil' },
   brain: { loot: [['moonshadow_katana', 0.5, 1, 1]], steal: 'scout_leathers' },
   death_knight: { loot: [['flamberge', 0.25, 1, 1]], steal: 'spiked_shield' },
@@ -131,7 +131,7 @@ export const SHOP_RANKS = {
   village: [['copper', ['gambeson', 'buckler', 'ash_quarterstaff', 'fur_hat']]],
   smith: [['iron', ['kite_shield', 'steel_sallet', 'spiked_knuckles']], ['silver', ['brigandine', 'spiked_shield', 'ember_blade']], ['gold', ['rimebite_axe', 'tiger_claws']], ['platinum', ['thunderhead_spear', 'bonebreaker']]],
   armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve']], ['silver', ['scout_leathers', 'ranger_cloak']], ['gold', ['lion_helm', 'elven_longbow']], ['mithril', ['dragonscale_mail']]],
-  magic: [['iron', ['ember_core']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale']], ['orichalcum', ['archmage_staff', 'sage_diadem']], ['adamantite', ['staff_sage']]],
+  magic: [['iron', ['ember_core', 'wellspring_ring']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale', 'moonwell_amulet']], ['orichalcum', ['archmage_staff', 'sage_diadem']], ['adamantite', ['staff_sage']]],
   temple: [['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
   cloth: [['iron', ['wolfskin_cloak', 'ranger_cloak']], ['gold', ['feather_cloak']]],
   fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']]],
@@ -169,7 +169,7 @@ export function spellStock(shopId, rankIdx, rankIndex, day) {
 // Locked chests in these kinds of building hold some of the trade's gear: what a burglar finds.
 export const BUILDING_LOOT = {
   smithy: { pool: ['iron_ingot', 'steel_ingot', 'kite_shield', 'steel_sallet', 'brigandine', 'ember_blade', 'spiked_knuckles'], n: [1, 3], coin: [30, 200] },
-  magic: { pool: ['mana_potion', 'scroll_magic_arrow', 'ember_core', 'storm_glass', 'wand_sparks', 'spellward_amulet'], n: [1, 3], coin: [50, 300] },
+  magic: { pool: ['mana_potion', 'scroll_magic_arrow', 'ember_core', 'storm_glass', 'wand_sparks', 'spellward_amulet', 'wellspring_ring'], n: [1, 3], coin: [50, 300] },
   manor: { pool: ['gemstone', 'potion_healing', 'quicksilver_ring', 'spellward_amulet', 'snakestone', 'silk_finery'], n: [1, 3], coin: [200, 900] },
   guild: { pool: ['potion_healing', 'archer_bracers', 'boots_striding', 'snakestone', 'rabbit_foot'], n: [1, 3], coin: [50, 400] },
   barracks: { pool: ['rations', 'gambeson', 'steel_sallet', 'kite_shield', 'brigandine'], n: [1, 3], coin: [20, 150] },
@@ -180,7 +180,7 @@ export const BUILDING_LOOT = {
 // What a pickpocket may lift instead of coin (one in five tries that succeed), by who they rob.
 export const POCKETS = {
   adventurer: ['snakestone', 'rabbit_foot', 'archer_bracers', 'boots_striding', 'viper_fang'],
-  mage: ['ember_core', 'storm_glass', 'spellward_amulet'],
+  mage: ['ember_core', 'storm_glass', 'spellward_amulet', 'wellspring_ring'],
   merchant: ['rabbit_foot', 'snakestone', 'gemstone'],
   priest: ['holy_water', 'snakestone'],
   mercenary: ['viper_fang', 'hunting_knife'],

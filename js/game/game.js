@@ -126,6 +126,8 @@ export function lockChance(grade, skill, dex, thief) {
   return clamp(0.25 + skill * 0.006 + (dex - 10) * 0.03 + (thief ? 0.2 : 0) - (grade - 1) * 0.18, 0.05, 0.95);
 }
 const SETTINGS_KEY = 'overlord_nw_settings';
+// The share of maximum MP each character gets back when a battle ends, won, lost or fled: a breath caught.
+export const MP_AFTER_BATTLE = 0.15;
 export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1 };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
@@ -1632,7 +1634,9 @@ export class Game {
       }
       if (u.kind !== 'char' || u.side !== 'ally') continue; // a rival fighting as a character is rebuilt each fight
       const c = u.ref, down = !u.alive && !u.left; // u.left: got off the field (the rout at Katze)
-      c.hp = down ? 1 : Math.max(1, u.hp); c.mp = Math.max(0, u.mp); c.sp = Math.max(0, u.sp);
+      // catching your breath once it is over: 15% of max MP back, whatever the outcome (MP_AFTER_BATTLE)
+      const maxMp = CH.derived(c).maxMp;
+      c.hp = down ? 1 : Math.max(1, u.hp); c.mp = Math.min(maxMp, Math.max(0, u.mp) + Math.round(maxMp * MP_AFTER_BATTLE)); c.sp = Math.max(0, u.sp);
       if (down) c.injured = Math.max(c.injured, 2);
       for (const [k, v] of Object.entries(u.deeds)) if (k !== 'murders') CH.addDeed(c, k, v);
       if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);

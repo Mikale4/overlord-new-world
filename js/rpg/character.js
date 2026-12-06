@@ -378,7 +378,7 @@ export function derived(c, ctx = {}) {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
-    dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
+    dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
     castFail, cast, passives: pstate, offhand,
@@ -399,7 +399,7 @@ export function offHit(d) {
 export const SHEET_STATS = [
   ['maxHp', 'Max HP'], ['maxMp', 'Max MP'], ['maxSp', 'Max SP'], ['def', 'Defence'], ['mdef', 'Magic defence'], ['acc', 'Accuracy'], ['eva', 'Evasion'],
   ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'],
-  ['pres', 'Presence'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
+  ['pres', 'Presence'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['mpRegen', 'MP regeneration', '% MP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
   ['drain', 'Life drain', '%', 100], ['castFail', 'Spell failure in armour', '%', 100],
 ];
 const PCT_SHOWN = { presPct: ['pres', 'Presence'], matkPct: ['matk', 'Spell power'], natkPct: ['natk', 'Nature power'], healPct: ['heal', 'Healing power'], mpPct: ['maxMp', 'Max MP'], hpPct: ['maxHp', 'Max HP'], atkPct: ['hit', 'Damage per hit'] };
@@ -783,6 +783,7 @@ export function itemStats(it) {
   if (it.onHit) row('On hit', `${Math.round(it.onHit[1] * 100)}% chance: ${STATUS_SHOWN[it.onHit[0]] || it.onHit[0]} (${it.onHit[2]} turn${it.onHit[2] > 1 ? 's' : ''})`, it.onHit[1], true);
   const M = it.mods || {};
   if (M.regen) row('Regeneration', `${Math.round(M.regen * 100)}% HP per turn`, M.regen);
+  if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 100)}% MP per turn`, M.mpRegen);
   if (M.drain) row('Life drain', `${Math.round(M.drain * 100)}% of weapon damage`, M.drain);
   if (M.counter) row('Counter chance', `+${Math.round(M.counter * 100)}%`, M.counter);
   if (M.atkPct) row('Damage', `${M.atkPct > 0 ? '+' : '−'}${Math.round(Math.abs(M.atkPct) * 100)}%`, M.atkPct);

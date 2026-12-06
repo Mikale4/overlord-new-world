@@ -655,7 +655,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Crescendo: you and nearby allies are hasted and hit 20% harder.
     Starts with a dagger, leather and a lute on the back.
   - *Shaman* (light armour, simple weapons, half a caster level of nature magic per level). Talks to spirits and
-    ancestors, from Wisdom. **Ancestors' Ward:** +3 magic defence and 25% less negative-energy damage. Skills:
+    ancestors, from Wisdom. **Ancestors' Ward:** +3 magic defence, 25% less negative-energy damage, and 2% of max MP
+    back each turn in battle. Skills:
     - Spirit Bolt;
     - Hex, which lowers a foe's defence and attack;
     - Spirit Mend, which heals the living and the undead alike;
@@ -696,7 +697,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - 874 abilities: 245 racial class features; 181 calling forms of racial abilities; and 448 other skills, passives and
   spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
   base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
-  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
+  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). The four casters'
+  (Devotion, Arcane Well, Nature's Bond, Ancestors' Ward) also give back 2% of max MP at the start of each turn in
+  battle. Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
   now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;
@@ -705,6 +708,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   character sheet. Teleportation (Archmage) takes you and everyone following you to any named place you have stood in
   yourself, or to your own house or guild base, for 30 MP and 5 minutes; it does not work abroad, and the Great Tomb's
   wards turn it aside. An Archmage casts 5th-tier arcane spells whatever their caster level.
+- **Getting HP, MP and SP back.** What you spend in one battle stays spent into the next.
+  - **Out of battle**, by the hour: awake, 3% of max HP, 5% of max MP and 60% of max SP an hour; asleep, 14% of HP
+    and 16% of MP. An inn, a temple's healing and the like restore everything.
+  - **When a battle ends**, won, lost or fled, everyone catches their breath: 15% of max MP back.
+  - **In battle**, MP comes back only from:
+    - the casters' first passives (Devotion, Arcane Well, Nature's Bond, Ancestors' Ward): 2% of max MP each turn;
+    - a **Wellspring Ring** (3% each turn; level 6, the magic shop from Iron rank, the locked chests of magic shops, a
+      mage's pocket);
+    - a **Moonwell Amulet** (3% each turn, +10% max MP and +2 magic defence; level 18, the magic shop from Mithril
+      rank, the crypt's hoard, the Elder Lich);
+    - a Shaman's Spirit Circle and Mana Potions.
 - Every effect leans on the stat it should:
   - **Spells.** Arcane and necromantic spells (Spell power), plus an arcane caster's MP, come from Intelligence.
     Nature spells (Nature power), divine magic (Healing power), and a druid's or cleric's MP come from Wisdom.
@@ -1159,11 +1173,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stair stopped three blocks short, and a hay bale sat under the doorway of Arwintar's coach house.
 
 **Gear and treasure**
-- **Every piece of equipment has a tier** by the level it asks for. Of the 267 pieces, 87 are Beginner, 39 Early game,
-  48 Mid game, 46 Late game and 47 End game. The item card shows the tier, and every place the piece comes from.
-- **67 named pieces** with real enchantments, from a Hunter's Knife and a Rusty Shortsword to the Staff of the
+- **Every piece of equipment has a tier** by the level it asks for. Of the 281 pieces, 96 are Beginner, 40 Early game,
+  52 Mid game, 46 Late game and 47 End game. The item card shows the tier, and every place the piece comes from.
+- **69 named pieces** with real enchantments, from a Hunter's Knife and a Rusty Shortsword to the Staff of the
   Wandering Sage: added fire, cold, lightning or negative-energy damage, statuses on hit (poison, bleeding, burning,
-  roots, slows, stuns), regeneration, life drain, +1 Move, longer bow range, immunities (fear, blindness, poison,
+  roots, slows, stuns), regeneration, MP regeneration (the Wellspring Ring and the Moonwell Amulet), life drain, +1 Move, longer bow range, immunities (fear, blindness, poison,
   roots and slows), a blow that leaves you at 1 HP once a battle, endless stamina. Every effect works in battle and shows on the item card.
 - **Tempering:** a smith (or your own anvil) works a weapon or armour up from +1 to +3, each step taking more
   ingots of its tier's metal (iron and steel early on, then mithril, orichalcum, adamantite) and more labour. A

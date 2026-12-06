@@ -179,7 +179,13 @@ export const BattleAI = {
     if (inc >= t.hp) urgency += 1.5; // would die without it
     let v = Math.min(missing, amt) * urgency;
     if (f > 0.85) v *= 0.2;
-    if (src.traits?.has('overheal') && amt > missing) v += Math.min(amt - missing, t.maxHp * 0.3) * 0.25;
+    // Divine Ward: half of what spills past full health becomes a ward, 30% of max HP at most all told (combat.js
+    // heal). A ward already full grows no more, and one is worth little while nothing can reach whoever wears it:
+    // valued without either, a cleric on Auto stood topping up a full ward every turn while the foes kept away.
+    if (src.traits?.has('overheal') && amt > missing) {
+      const room = Math.max(0, Math.round(t.maxHp * 0.3) - (this.stat(t, 'shield')?.value || 0));
+      v += Math.min((amt - missing) * 0.5, room) * 0.5 * (inc > 0 ? 1 : 0.25);
+    }
     if (t.isPlayer) v *= 1.15;
     return v;
   },

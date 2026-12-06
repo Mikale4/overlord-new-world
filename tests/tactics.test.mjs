@@ -144,6 +144,23 @@ test('thieves start hidden; monks chain combos; clerics overheal into wards', ()
   assert.ok(f.statuses.some((s) => s.id === 'shield' && s.value > 0), 'overheal became a ward');
 });
 
+test('a cleric on Auto does not stand topping up a full ward while the foes keep away', () => {
+  const c = unitFromChar(hero('cleric', { main: 'mace_iron' }, 5), 'ally', { controlled: false });
+  // goblins are cowards: at full health they keep out of reach of anything that could kill them
+  const gs = [unitFromMonster('goblin', 'enemy', { lvl: 1 }), unitFromMonster('goblin', 'enemy', { lvl: 1 })];
+  const b = setup([c], gs, { at: [[c, 0, 9], [gs[0], 12, 1, 0, 1], [gs[1], 12, 3, 0, 1]] });
+  c.hp = c.maxHp;
+  // with the ward already as big as it gets, healing a whole, unthreatened cleric is worth nothing
+  c.statuses.push({ id: 'shield', turns: 3, value: Math.round(c.maxHp * 0.3) });
+  assert.equal(b.healValue(c, c, 40, b.aiContext(c, null)), 0);
+  c.statuses = c.statuses.filter((s) => s.id !== 'shield');
+  const acts = {};
+  const act0 = b.act.bind(b);
+  b.act = (x, id, ...r) => { if (x === c) acts[id] = (acts[id] || 0) + 1; return act0(x, id, ...r); };
+  for (let i = 0; i < 300 && b.state === 'active'; i++) { const u = b.next(); if (!u) break; b.runAI(u); }
+  assert.equal(b.state, 'victory', `the cleric went after them (${JSON.stringify(acts)})`);
+});
+
 test('monster temperaments: wolves hunt in packs, goblin archers kite, ogres charge', () => {
   const w = unitFromMonster('wolf', 'enemy', { lvl: 2 }), a = unitFromMonster('goblin_archer', 'enemy', { lvl: 2 }), o = unitFromMonster('ogre', 'enemy', { lvl: 8 });
   assert.equal(w.style, 'pack');

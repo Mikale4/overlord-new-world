@@ -341,8 +341,11 @@ export function derived(c, ctx = {}) {
   const speed = 10 + mod(A.dex) * 1.5 + L * 0.3;
   const range = (W.range || 1) + (W.ranged ? P('range') : 0);
   const resist = { ...(race.resist || {}) };
-  for (const m of on) if (m.resist) for (const [k, v] of Object.entries(m.resist)) resist[k] = (resist[k] ?? 1) * v;
-  for (const it of items) if (it.resist) for (const [k, v] of Object.entries(it.resist)) resist[k] = v;
+  // A ward softens what hurts you; it never turns what heals you into harm (negative energy mends the undead, and a
+  // Shaman's Spirit Ward or a Necroplasmic Mantle on a Death Knight must not take that away).
+  const ward = (k, v, next) => { resist[k] = (resist[k] ?? 1) < 0 && v >= 0 ? resist[k] : next; };
+  for (const m of on) if (m.resist) for (const [k, v] of Object.entries(m.resist)) ward(k, v, (resist[k] ?? 1) * v);
+  for (const it of items) if (it.resist) for (const [k, v] of Object.entries(it.resist)) ward(k, v, v);
   const immune = new Set(race.immune || []);
   for (const m of on) if (m.immune) m.immune.forEach((x) => immune.add(x));
   if (resist.mental === 0) { immune.add('charm'); immune.add('fear'); immune.add('sleep'); }

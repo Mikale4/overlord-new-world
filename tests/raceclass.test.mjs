@@ -232,6 +232,23 @@ test('no healing an undead can learn burns it: every class and tome heal has a n
   assert.equal(ABILITIES.spirit_mend.energy, 'spirit');
 });
 
+test('a ward against negative energy never stops it mending the undead', async () => {
+  const { ITEMS } = await import('../js/data/items.js');
+  const dk = CH.newCharacter({ name: 'x', race: 'death_knight', cls: 'shaman', attrs: { str: 12, dex: 10, con: 14, int: 10, wis: 16, cha: 8 } });
+  assert.equal(CH.derived(dk).resist.negative, -1, 'a Death Knight is mended in full by negative energy');
+  for (const id of ['necroplasmic_mantle', 'aegis_dawn']) {
+    const slot = ITEMS[id].slot;
+    assert.ok(slot in dk.equip, slot);
+    const was = dk.equip[slot]; dk.equip[slot] = id;
+    assert.equal(CH.derived(dk).resist.negative, -1, `${id} on a Death Knight`);
+    dk.equip[slot] = was;
+  }
+  assert.ok(CH.knownAbilities(dk).includes('spirit_ward'));
+  assert.equal(CH.derived(dk).resist.negative, -1, 'Spirit Ward on a Death Knight Shaman');
+  const man = CH.newCharacter({ name: 'y', race: 'human', cls: 'shaman', attrs: { str: 12, dex: 10, con: 14, int: 10, wis: 16, cha: 8 } });
+  assert.equal(CH.derived(man).resist.negative, 0.75, 'on the living, Spirit Ward still takes a quarter off');
+});
+
 test('the Necromancer\'s "or be undead" means every undead race', async () => {
   const { RACES } = await import('../js/data/races.js');
   const { CLASSES } = await import('../js/data/classes.js');

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 
-const { Game, DEFAULT_SETTINGS, chestLock, lockChance, forceChance } = await import('../js/game/game.js');
+const { Game, DEFAULT_SETTINGS, chestLock, lockChance, forceChance, breakChance, forceOdds } = await import('../js/game/game.js');
+const { B } = await import('../js/data/blocks.js');
 const { World } = await import('../js/world/world.js');
 const SOC = await import('../js/sim/society.js');
 const CH = await import('../js/rpg/character.js');
@@ -124,6 +125,74 @@ test('forcing a lock: no picks needed, loud, and the lock is broken for good', (
   assert.ok(S.t - t0 >= 120);
   assert.equal(withRandom([0], () => g.forceLock(chest, { owned: true, owner })).open, true);
   assert.equal(chest.lock, 0); assert.equal(chest.broken, true);
+});
+
+test('forcing can split the chest: likelier with a better lock and with every try', () => {
+  assert.ok(breakChance(1, 0) > 0, 'even the first try can split it');
+  assert.ok(breakChance(3, 0) > breakChance(1, 0), 'more iron to tear at');
+  for (let n = 0; n < 12; n++) assert.ok(breakChance(2, n + 1) >= breakChance(2, n) && breakChance(2, n + 1) <= 0.95, `try ${n + 1}`);
+  assert.ok(breakChance(2, 3) > breakChance(2, 0) + 0.2, 'it climbs fast');
+  for (const g of [1, 2, 3]) for (const str of [6, 10, 18, 30]) for (let n = 0; n < 15; n++) {
+    const o = forceOdds(g, str, n);
+    assert.ok(o.open + o.smash <= 1 + 1e-9 && o.open >= 0 && o.open <= forceChance(g, str), `${g}/${str}/${n}`);
+  }
+  const g = makeGame();
+  const S = g.S;
+  const owner = Object.values(S.npcs).find((n) => n.alive && n.home && g.world.plan.buildings[n.home]);
+  const b = g.world.plan.buildings[owner.home];
+  const blk = { x: b.ox + 2, y: b.oy + 1, z: b.oz + 2 };
+  g.openChest(blk, { building: owner.home });
+  const chest = S.chests[`${blk.x},${blk.y},${blk.z}`];
+  chest.lock = 2;
+  const before = g.forceOdds(chest).smash;
+  assert.equal(withRandom([0.999], () => g.forceLock(chest, { owned: true, owner })).open, false);
+  assert.equal(chest.forceTries, 1);
+  assert.ok(g.forceOdds(chest).smash > before, 'the next try is likelier to split it');
+});
+
+test('a split chest takes what is in it, all but World Items; the coin spills out; an empty wreck is gone', () => {
+  const g = makeGame();
+  const S = g.S;
+  const owner = Object.values(S.npcs).find((n) => n.alive && n.home && g.world.plan.buildings[n.home]);
+  const b = g.world.plan.buildings[owner.home];
+  const blk = { x: b.ox + 2, y: b.oy + 1, z: b.oz + 2 }, key = `${blk.x},${blk.y},${blk.z}`;
+  g.world.setBlock(blk.x, blk.y, blk.z, B.CHEST);
+  g.openChest(blk, { building: owner.home });
+  const chest = S.chests[key];
+  chest.lock = 3; chest.forceTries = 4; chest.coin = 120;
+  chest.items = [{ id: 'potion_greater', n: 3 }, { id: 'world_savior', n: 1 }, { id: 'brigandine', n: 1 }];
+  const odds = g.forceOdds(chest);
+  const r = withRandom([odds.open + odds.smash / 2], () => g.forceLock(chest, { owned: true, owner, key }));
+  assert.equal(r.smashed, true); assert.equal(r.open, true, 'something is left to take');
+  assert.deepEqual(chest.items.map((it) => it.id), ['world_savior'], 'only the World Item comes through');
+  assert.deepEqual(r.lost.map((it) => it.id).sort(), ['brigandine', 'potion_greater']);
+  assert.equal(chest.coin, 120, 'the coin spills out');
+  assert.equal(chest.lock, 0); assert.equal(chest.smashed, true);
+  assert.match(r.text, /splits/); assert.match(r.text, /World Savior/);
+  assert.equal(g.world.getBlock(blk.x, blk.y, blk.z), B.CHEST, 'the wreck stays while something is in it');
+  g.opened.length = 0;
+  g.openChest(blk, { building: owner.home });
+  assert.ok(g.opened[0].chest === chest, 'what came through can be taken');
+  chest.items = []; chest.coin = 0;
+  g.opened.length = 0;
+  g.openChest(blk, { building: owner.home });
+  assert.equal(g.opened.length, 0, 'nothing to open');
+  assert.equal(g.world.getBlock(blk.x, blk.y, blk.z), B.AIR, 'the splinters are cleared away');
+  assert.ok(g.world.serializeEdits().some(([, v]) => v === B.AIR), 'and stay gone in the save');
+});
+
+test('a split chest with nothing that survives is gone at once', () => {
+  const g = makeGame();
+  const S = g.S;
+  const blk = { x: 40, y: 30, z: 40 }, key = `${blk.x},${blk.y},${blk.z}`;
+  g.world.setBlock(blk.x, blk.y, blk.z, B.CHEST);
+  S.chests = { [key]: { items: [{ id: 'potion_greater', n: 2 }], coin: 0, lock: 1 } };
+  const chest = S.chests[key];
+  const odds = g.forceOdds(chest);
+  const r = withRandom([odds.open + odds.smash / 2], () => g.forceLock(chest, { owned: false, owner: null, key }));
+  assert.equal(r.smashed, true); assert.equal(r.open, false);
+  assert.equal(chest.items.length, 0);
+  assert.equal(g.world.getBlock(blk.x, blk.y, blk.z), B.AIR);
 });
 
 test('your own chests are never locked', () => {

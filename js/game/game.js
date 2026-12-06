@@ -122,6 +122,11 @@ export function settleForesight(S, id, n) {
 }
 // Breaking a lock open with main strength instead: no picks needed, but loud.
 export function forceChance(grade, str) { return clamp(0.15 + (str - 10) * 0.04 - (grade - 1) * 0.12, 0.05, 0.9); }
+// Every try at forcing it strains the chest itself, and it can split, with what is inside it: likelier round a better
+// lock (more iron to tear at), and likelier with every try (tries: how many came before; the wood is already split).
+export function breakChance(grade, tries) { return clamp(0.08 + (grade - 1) * 0.04 + tries * 0.08, 0, 0.95); }
+// One try, one roll: the hasp tears free (open), or the chest splits (smash), or the lock holds (the rest).
+export function forceOdds(grade, str, tries) { const smash = breakChance(grade, tries); return { open: Math.min(forceChance(grade, str), 1 - smash), smash }; }
 // The chance one try opens a lock of that grade.
 export function lockChance(grade, skill, dex, thief) {
   return clamp(0.25 + skill * 0.006 + (dex - 10) * 0.03 + (thief ? 0.2 : 0) - (grade - 1) * 0.18, 0.05, 0.95);
@@ -2459,6 +2464,8 @@ export class Game {
     }
     const chest = S.chests[key], owner = mine ? null : this.chestOwner(bid);
     const o = { owned: !!owner, owner, bid, mine, key };
+    // one you split forcing it, once you have taken what came through (smashChest)
+    if (chest.smashed && !chest.items.length && !(chest.coin > 0)) { this.dropChest(key); this.ui.toast('Only splinters are left of it.', 3000); return; }
     this.sfx('chest');
     if (chest.lock && !mine) return this.ui.openLock(chest, o);
     this.ui.openChest(chest, o);
@@ -2489,13 +2496,39 @@ export class Game {
   }
   // Or break it: two minutes of prying and hammering that anyone near enough hears (a loud crime when it is
   // someone's), and the lock is ruined for good.
+  // Each try can split the chest instead, likelier every time (breakChance).
+  forceOdds(chest, c = this.S.player) { return forceOdds(chest.lock, CH.effAttrs(c).str, chest.forceTries || 0); }
   forceLock(chest, o) {
-    const S = this.S, ch = forceChance(chest.lock, CH.effAttrs(S.player).str);
+    const S = this.S, odds = this.forceOdds(chest);
     this.advanceTime(120);
     this.sfx('hit');
     if (o.owned && !chest.forced) { chest.forced = true; chest.tried = true; this.crime('theft', this.placeAt() || o.owner.place, o.owner, 'broke open their chest', 25, { loud: true }); }
-    if (Math.random() < ch) { chest.lock = 0; chest.broken = true; return { open: true, text: 'The hasp tears free.' }; }
-    return { open: false, text: 'The lock holds.' };
+    chest.forceTries = (chest.forceTries || 0) + 1;
+    const r = Math.random();
+    if (r < odds.open) { chest.lock = 0; chest.broken = true; return { open: true, text: 'The hasp tears free.' }; }
+    if (r < odds.open + odds.smash) return this.smashChest(chest, o);
+    return { open: false, text: 'The lock holds, but the wood round it has started to split.' };
+  }
+  // The chest splits under the prying and what is in it goes with it: bottles burst, cloth and paper tear, blades
+  // snap. A World Item comes through whole (nothing short of another World Item harms one), and coin spills out
+  // among the splinters. A chest left with nothing in it is gone.
+  smashChest(chest, o) {
+    const lost = chest.items.filter((it) => !ITEMS[it.id]?.worldItem), kept = chest.items.filter((it) => ITEMS[it.id]?.worldItem);
+    chest.items = kept; chest.lock = 0; chest.broken = true; chest.smashed = true;
+    const names = (l) => l.map((it) => `${ITEMS[it.id]?.name || it.id}${it.n > 1 ? ' ×' + it.n : ''}`);
+    const gone = names(lost), left = kept.length > 0 || chest.coin > 0;
+    if (!left) this.dropChest(o.key);
+    const text = `The chest splits apart${gone.length ? ` and takes what was in it: ${gone.slice(0, 3).join(', ')}${gone.length > 3 ? ` and ${gone.length - 3} more` : ''}` : ''}.`
+      + (kept.length ? ` ${names(kept).join(', ')} come${kept.length > 1 ? '' : 's'} through whole.` : '')
+      + (chest.coin > 0 ? ' Coin spills out among the splinters.' : '');
+    return { open: left, smashed: true, lost, text };
+  }
+  // A smashed chest's wreck, once there is nothing in it, is gone from the ground for good in the borderlands (they
+  // keep your changes to the world); a city's streets are drawn afresh, so there the splinters stay.
+  dropChest(key) {
+    if (this.city || !/^\d+,\d+,\d+$/.test(key || '')) return;
+    const [x, y, z] = key.split(',').map(Number);
+    if (this.world.getBlock(x, y, z) === B.CHEST) this.world.setBlock(x, y, z, B.AIR);
   }
   chestOwner(bid) {
     if (!bid) return null;

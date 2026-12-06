@@ -883,6 +883,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Or force it on your Strength: no picks, two minutes a try, and loud. Picking someone's lock is theft in the act,
   seen by whoever notices you at it; forcing it is heard by anyone near, like a fight. Lockpicks sell at the general
   store and the Den, and thieves start with three.
+- Forcing a chest can split it instead (this game's own rule). Each try is one roll: the hasp tears free, or the
+  chest splits, or the lock holds. The chance to split it starts at 8% on a simple lock, 12% on a fair one and 16% on
+  a good one, and every try at that chest adds 8% more (up to 95%), so the lock screen shows both chances before each
+  try and how many tries the chest has taken. A split chest takes everything inside with it; only a World Item comes
+  through whole, and the coin spills out to be picked up. Once nothing is left in the wreck it is gone from the
+  ground for good (in a foreign city's streets the splinters stay, empty). Picking a lock never splits a chest.
 - Melt spare gear down and rework it into a better metal. Ask a smith while his forge is lit (Gerd Brenner in
   E-Rantel, 07:30–19:00) and he melts any plain metal weapon or armour into ingots for a small fee. He recovers about
   two thirds of the metal by weight; crude gear is half slag, and leather, wood, cloth and one-of-a-kind pieces have

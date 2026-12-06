@@ -18,6 +18,7 @@ import * as RAID from './raid.js';
 import * as LD from './lakeduel.js';
 import * as FJ from './feojera.js';
 import * as BK from './berkana.js';
+import * as TU from '../sim/teamup.js';
 import { fmtCoins } from '../core/math.js';
 
 const BLOOD_FRENZY = {
@@ -542,6 +543,143 @@ export class Scenes {
     this.say('A lane in the Warehouse District',
       `${withBrain ? 'Brain Unglaus stands at your shoulder, his hand on his katana. ' : ''}The old butler has gone into the warehouse alone, as the letter told him to. Out here in the lane, under the one lamp, a girl in a maid's dress comes stumbling toward you crying Climb's name: Tuare, or something wearing her face. Lockmeier, the old thief who came with Climb, has his knives out and is not looking at her face at all.\n\nBehind her a big bare-armed man with beasts inked all over his skin cracks his knuckles and smiles: Zero, the leader of Six Arms.${brainHere ? ' Brain Unglaus steps out to meet him.' : ''}`,
       [goGirl, zeroFoe, goIn]);
+  }
+  // The royal capital, the night of the raids (sim/director.js eight_houses): on Princess Renner's list, the Crown's
+  // men and Blue Rose strike eight houses of the Eight Fingers at once. Blue Rose come past and ask for swords. Go with
+  // Gagaran and Tia (and meet what is already in their house: Entoma, then Jaldabaoth, then Momon), with Lakyus and
+  // Tina, or with a noble's household men; or stay out of it. (The raid, its eight houses, Gagaran and Tia meeting
+  // Entoma, Evileye coming to them, Jaldabaoth killing the two, and Momon arriving, are the books'; which houses, the
+  // others' fights, and every way you can change it, are this game's.)
+  s_eight_houses(ev) {
+    const g = this.g, S = g.S;
+    const P = g.player.body.pos, ahead = { x: P.x + Math.sin(g.player.yaw) * 8, z: P.z + Math.cos(g.player.yaw) * 8 };
+    this.actor('lakyus', ahead, 0, { dist: 6, name: 'Lakyus' });
+    this.actor('gagaran', ahead, 1, { dist: 6, name: 'Gagaran' });
+    this.actor('tia', ahead, 2, { dist: 6, name: 'Tia' });
+    this.actor('tina', ahead, 3, { dist: 7, name: 'Tina' });
+    const known = !!(S.npcs.lakyus?.met || S.npcs.lakyus?.mem?.length);
+    this.say('Blue Rose, at a run',
+      `${known ? 'Lakyus' : 'A woman in white armour with a black sword'} pulls up in the street in front of you, with three of her team behind her: a huge woman with a war pick, and two slim women in dark clothes with the same face.\n\n"You can fight? Then listen." ${known ? 'Lakyus' : 'She'} keeps her voice low. "Tonight the Crown strikes eight houses of the Eight Fingers at once, on a list Her Highness drew up: counting-houses, drug stores, the places they keep what they have stolen. The nobles' men take some. Blue Rose takes the rest. Every sword helps, and the Crown pays for what you do." She glances at the twins. "Evileye has gone ahead to hers already."`,
+      [
+        { label: 'Go with Gagaran and Tia', fight: true, fn: () => this.houseGagaran() },
+        { label: 'Go with Lakyus and Tina', fight: true, fn: () => this.houseLakyus() },
+        { label: 'Go with a noble\'s household men', fight: true, fn: () => this.houseSoldiers() },
+        { label: 'Stay out of it', fn: () => this.finish(true) },
+      ]);
+  }
+  // Blue Rose as themselves, whether or not you have met them yet (sim/cityfolk.js makes their records in the capital)
+  brRec(id) {
+    const S = this.g.S, B = TU.BUILDS[id], name = { lakyus: 'Lakyus', gagaran: 'Gagaran', tia: 'Tia', tina: 'Tina', evileye: 'Evileye' }[id];
+    return S.npcs[id] || { id, name, sex: 'f', preset: id, look: {}, lvl: B.classes.reduce((s, [, k]) => s + k, 0) };
+  }
+  brUnits(ids) { return ids.map((id) => TU.unitFor(this.g.S, this.brRec(id), 'ally')); }
+  // Out in front of a house of the capital: a few steps from its door, facing it.
+  goTo(id) {
+    const g = this.g, b = g.world?.plan?.buildings?.[id];
+    if (!b || g.city?.region !== 'capital') return;
+    const dx = Math.sign(b.door.x - b.inside.x), dz = Math.sign(b.door.z - b.inside.z);
+    const x = b.door.x + dx * 3, z = b.door.z + dz * 3;
+    this.clearActors();
+    g.placePlayer({ x, z }, Math.atan2(-dx, -dz));
+    g.camera.yaw = Math.atan2(dx, dz); g.camera.pitch = 0.3;
+  }
+  houseLakyus() {
+    const g = this.g, S = g.S;
+    if (!this.dry) this.goTo('cap_house_20');
+    this.fight({
+      enemies: [unitFromMonster('merc_captain', 'enemy', { name: 'Eight Fingers Captain' }), unitFromMonster('mercenary', 'enemy', { name: 'Eight Fingers Guard' }), unitFromMonster('mercenary', 'enemy', { name: 'Eight Fingers Guard' }), unitFromMonster('bandit', 'enemy', { name: 'Eight Fingers Thug' })],
+      allies: this.brUnits(['lakyus', 'tina']),
+      title: 'An Eight Fingers house', canFlee: true, meta: { lethal: false },
+    }, (res) => {
+      g.setFlag('houses.joined', 'lakyus');
+      if (res.state !== 'victory') return this.say('An Eight Fingers house', 'You end up sitting against the wall outside with your ears ringing. Lakyus and Tina finish it without you, and Lakyus\'s healing light finds you a little later.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+      S.coin = (S.coin || 0) + 150; g.sfx?.('coin');
+      g.factionRep('crown', 6); CH.addKarma(S.player, 10);
+      for (const id of ['lakyus', 'tina']) if (S.npcs[id]) remember(S.npcs[id], dayOf(S.t), 'Took an Eight Fingers house with us, the night of the raids', { aff: 6, trust: 4 });
+      this.say('The strongroom', 'The guards are down. Lakyus kicks in the cellar door and goes down with a light in her hand, and stops on the bottom step.\n\nThe strongroom is empty. The shelves are bare, the chests stand open with their locks torn out, and there are deep scores in the stone floor, like claws, going out through a hole in the far wall that nobody dug with a spade.\n\n"Someone got here first," Tina says. "Something." Lakyus does not answer for a while. "Every house on that list was meant to be full," she says at last. "Every one." She counts coins into your hand without looking at them. (150c, the Crown\'s pay for a house.)', [{ label: 'Continue', fn: () => this.finish(true) }]);
+    });
+  }
+  houseSoldiers() {
+    const g = this.g, S = g.S;
+    if (!this.dry) this.goTo('cap_house_68');
+    this.fight({
+      enemies: [unitFromMonster('imp', 'enemy', { lvl: 10 }), unitFromMonster('imp', 'enemy', { lvl: 10 }), unitFromMonster('imp', 'enemy', { lvl: 12 })],
+      allies: [unitFromMonster('mercenary', 'ally', { name: 'A noble\'s man-at-arms' }), unitFromMonster('mercenary', 'ally', { name: 'A noble\'s man-at-arms' })],
+      title: 'Demons in the counting-house', canFlee: true, meta: { lethal: false },
+    }, (res) => {
+      g.setFlag('houses.joined', 'soldiers');
+      if (res.state !== 'victory') return this.say('The counting-house', 'Claws and fire, and then the street. When you can stand again the soldiers are gone and so are the things with wings, and so is everything that was in the house.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+      g.factionRep('crown', 4); CH.addKarma(S.player, 5);
+      this.say('The counting-house', 'The noble\'s men go in through a door that is already hanging off its hinges. The guards are inside, all of them, and none of them is going to get up. Three small red things with wings and tails are carrying the strongboxes out through the roof, and they turn round, grinning, when the lamps come in. Then it is a fight.\n\nAfterwards the soldiers stand and stare at what is left of them. "Demons," one says. "In the capital." Another is sick in the gutter. Their sergeant tells them to say nothing to anybody until his lordship has heard, which means, you suspect, that everyone will know by morning.', [{ label: 'Continue', fn: () => this.finish(true) }]);
+    });
+  }
+  // The house Gagaran and Tia take: something is in it already. Entoma, with Evileye come to them; then Jaldabaoth.
+  houseGagaran() {
+    const g = this.g, S = g.S;
+    const fightEntoma = () => this.fight({
+      enemies: [unitFromMonster('entoma', 'enemy', {})],
+      allies: this.brUnits(['gagaran', 'tia', 'evileye']),
+      title: 'Entoma, of the Pleiades', canFlee: true, meta: { lethal: false },
+    }, (res) => {
+      g.setFlag('houses.joined', 'gagaran');
+      if (res.state === 'fled') { g.setFlag('hellfire.seen', 1); return this.say('The street', 'You run. Behind you the street lights up, black and red, all at once, and then it is very quiet.', [{ label: 'Continue', fn: () => this.finish(true) }]); }
+      this.hellfire(res.state === 'victory');
+    });
+    if (this.dry) return fightEntoma();
+    this.goTo('cap_house_57');
+    this.actor('gagaran', g.player.body.pos, 0, { dist: 3, name: 'Gagaran', fresh: true });
+    this.actor('tia', g.player.body.pos, 1, { dist: 3, name: 'Tia', fresh: true });
+    this.say('A house in the south lanes', 'The door is open. The lamp inside is still lit. The guards are in the hall, what is left of them, and something small is crouched over one of them making a wet, busy noise.\n\nIt stands up. It is a girl in a maid\'s dress of black and gold, smaller than Tia, with an insect where her face should be. "Ah," says a little girl\'s voice, from somewhere that is not quite her mouth. "More food. And this lot was so stringy."\n\nGagaran hefts her war pick. "Right," she says. Something crackles in the air over your head, and a small figure in a red robe drops into the street beside you: Evileye. "Get back, you two!" she snaps. "That is no maid!"', [
+      { label: 'Fight', fight: true, fn: fightEntoma },
+      { label: 'Get out of there', fn: () => { g.setFlag('houses.joined', 'gagaran'); g.setFlag('hellfire.seen', 1); this.say('The street', 'You back out of the door and run. Behind you, crystal and insects, Gagaran roaring, and then the whole street lights up black and red at once, and then it is very quiet.', [{ label: 'Continue', fn: () => this.finish(true) }]); } },
+    ]);
+  }
+  hellfire(won) {
+    const g = this.g, S = g.S, pc = CH.effAttrs(S.player);
+    const p = Math.max(0.05, Math.min(0.9, 0.15 + (pc.dex - 10) * 0.03 + CH.totalLevel(S.player) / 250));
+    const first = won ? 'Entoma is down on one knee in the hall. The insect over her face has come half away, and under it there is no face at all; when she speaks again it is in a different, buzzing voice, and she sounds angry for the first time.'
+      : 'You are down, but Evileye is not. "Vermin Bane!" The spell rolls down the hall like a wave, and the insects round the maid fall out of the air in a rain, and the one over her face peels away, and she staggers.';
+    const saved = (how) => {
+      g.setFlag('bluerose.saved', how);
+      g.setFlag('hellfire.seen', 1);
+      CH.addKarma(S.player, 30); g.factionRep('crown', 10);
+      for (const c of g.partyChars()) CH.addDeed(c, 'protected', 2);
+      for (const [id, aff] of [['gagaran', 25], ['tia', 25], ['evileye', 10], ['lakyus', 15], ['tina', 12]]) if (S.npcs[id]) remember(S.npcs[id], dayOf(S.t), id === 'gagaran' || id === 'tia' ? 'Pulled me out of Jaldabaoth\'s fire. I\'d be dead.' : 'Saved Gagaran and Tia from Jaldabaoth\'s fire', { aff, trust: 10 });
+      if (NZ.naz(S).stance === 'servant') NZ.addFavor(S, -8);
+    };
+    const died = () => g.setFlag('hellfire.seen', 1);
+    const party = (k) => { for (const c of g.partyChars()) c.hp = Math.max(1, Math.round(c.hp * k)); };
+    this.say('Jaldabaoth', `${first}\n\nThen the hall goes very hot and very still. A man in a red suit and a pale mask is standing in the doorway as if he had always been standing there, a silver tail curling behind him.\n\n"That will do," he says pleasantly, to the maid. He lifts one gloved hand toward Gagaran and Tia, who are nearest her. "Hellfire Wall."\n\nBlack flame comes up out of the floor in a line and runs at them.`, [
+      { label: `Pull them out of its path (${Math.round(p * 100)}%)`, fn: () => {
+        if (Math.random() < p) { saved('pulled'); return this.afterWall(true, 'You have Gagaran by the belt and Tia by the collar before you know you have moved, and you throw all three of you through the window. The black flame goes past behind you with a sound like a door slamming, and where it went the floor is glass.'); }
+        died(); party(0.6);
+        this.afterWall(false, 'You get a hand on Gagaran\'s arm. Then the flame is there, and it throws you across the hall, and you smell your own hair burning. When it sinks, Gagaran and Tia are lying on the floor where they stood, and they are not moving.');
+      } },
+      { label: 'Throw yourself in front of them', fn: () => {
+        saved('shield'); party(0.08);
+        this.afterWall(true, 'You step into the flame. It is the worst thing you have ever felt, and it goes on, and on, and then it stops. You are on your knees on a floor turned to glass, smoking, alive. Behind you Gagaran is swearing in a steady, wondering voice, and Tia has hold of the back of your coat.');
+      } },
+      { label: 'Get clear yourself', fn: () => { died(); this.afterWall(false, 'You throw yourself aside. Gagaran gets her war pick up. Tia does not have time to. When the flame sinks they are lying on the floor where they stood, and they are not moving.'); } },
+    ]);
+  }
+  afterWall(alive, text) {
+    const g = this.g, S = g.S;
+    const momon = (head) => this.say('Momon', `${head}Something black drops out of the night and lands in the street outside so hard the cobbles crack: a warrior in black full plate with a red cloak and a greatsword in each hand.\n\n"Momon," he says, "of E-Rantel." He looks at the demon, and at Evileye, small and furious in the doorway between them. "Are you hurt?"\n\nEvileye stares up at him and does not answer at all.\n\nWhat follows goes down the street and through two walls, and you see very little of it. Then Jaldabaoth is standing on a roof with the maid in his arms. "Momon. I shall remember the name," he says, and is gone.\n\n${alive ? 'Gagaran sits down in the road, hard. "Well," she says. "That was a night." Tia sits down beside her and says nothing at all, and does not let go of her sister\'s sleeve when Tina comes running.' : 'Evileye kneels between Gagaran and Tia. "Help me carry them," she says, and her voice is not steady. "Lakyus can bring them back. She can. She has to."'}`, [{ label: 'Continue', fn: () => this.finish(true) }]);
+    const jal = () => [unitFromMonster('jaldabaoth', 'enemy')];
+    const opts = [
+      { label: 'Stand with Evileye against him', fight: true, fn: () => this.fight({
+        enemies: jal(), allies: this.brUnits(alive ? ['evileye', 'gagaran', 'tia'] : ['evileye']), title: 'Jaldabaoth', canFlee: true, meta: { lethal: false },
+      }, (res) => {
+        if (res.state === 'victory') {
+          g.setFlag('jaldabaoth.house', 'beaten'); CH.addKarma(S.player, 20); g.factionRep('crown', 10);
+          return momon('The mask has a crack across it. Jaldabaoth looks at it, and at you, for a long moment. "Remarkable," he says. "Truly." He does not seem to be in any hurry to leave all the same.\n\n');
+        }
+        momon(res.state === 'fled' ? 'You fall back down the street, and he lets you. ' : 'He puts you down without seeming to try. Evileye stands over you with her hands full of crystal and her small back very straight. ');
+      }) },
+      { label: 'Hold on until help comes', fn: () => momon('Evileye throws everything she has, and you throw everything you have, and none of it matters. He is only playing. ') },
+    ];
+    if (NZ.friendly(S)) opts.push({ label: 'Step back, as he plainly wishes', fn: () => momon('The mask turns to you for a moment. "One of ours, I think," he says, very quietly, so that only you hear. "Then stand aside, and look frightened." You do. ') });
+    this.say('Jaldabaoth', `${text}\n\n"Hm," says Jaldabaoth, looking at you. "${alive ? 'Interesting.' : 'There.'}" Evileye is up, between him and everyone else, with crystal growing in her hands. "${alive ? 'Get them out of here' : 'Get out of here'}," she says over her shoulder. "I will hold him."`, opts);
   }
   // Arwintar, the morning the workers set out (sim/director.js workers_leave): outside the Singing Apple Pavilion,
   // Foresight among them. Warn them off (a check: what you know of the Tomb helps; a servant of the Tomb who warns

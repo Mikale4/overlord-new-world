@@ -10,11 +10,11 @@
 // freeing them; the Crown's pay for those who stood on the line; and what each of these is worth.
 import { DAY, HOUR } from '../sim/time.js';
 
-// When: the wall goes up late on day 57 (after the raid on the brothel), Momon comes up the East Road in the small
-// hours, and before dawn Jaldabaoth is gone. sim/director.js capital_riot (day 58, midnight) is the night as the
-// rest of the world hears of it.
+// When: the wall goes up late on day 57 (after the raid on the eight houses, and Jaldabaoth at one of them: sim/
+// director.js eight_houses, hellfire), Momon comes up the East Road in the small hours, and before dawn Jaldabaoth
+// is gone. sim/director.js capital_riot (day 58, midnight) is the night as the rest of the world hears of it.
 export const RIOT = {
-  start: 57 * DAY + 22 * HOUR,
+  start: 57 * DAY + 23.5 * HOUR,
   momon: 58 * DAY + 1.5 * HOUR, // Momon and Nabe reach the line
   duel: 58 * DAY + 2 * HOUR, // and face Jaldabaoth in the road
   gone: 58 * DAY + 2.75 * HOUR, // he withdraws, his demons with him, and whoever they still hold

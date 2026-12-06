@@ -5,6 +5,8 @@
 // air, taller than the castle's towers. You are asked what you do: go to the adventurers' line on the East Road below
 // it, stay where you are, or shelter indoors until it is over. Either way it goes on around you, on the game clock:
 //   - The line: Lakyus, Evileye and Tina of Blue Rose, the capital's adventurers and the Royal Army, facing the fire.
+//     Gagaran and Tia stand with them if you got them out of Jaldabaoth's fire at the house earlier that night, or sit
+//     behind it, raised from the dead and too weak to fight, if you did not.
 //     Climb (and Brain Unglaus, if he is free to be there) stand with them, and go in to look for people.
 //   - Inside the wall (the flames are only light: you can walk through them) the demons hold the streets in packs,
 //     worse the further in you go, and some are guarding people they have taken. Beat the pack and you can lead those
@@ -36,6 +38,14 @@ const LINE = {
   evileye: ['Evileye', 'The small figure in the red robe turns her mask toward you. "Do not go near the one in the mask," she says. Her voice is a girl\'s and very old at once. "Whatever you are, he is more. I have seen what he does to people who try."',
     '"Momon-sama is here." Evileye says it the way other people pray. "Then it will be all right."',
     '"He did it." The mask is turned toward the road, where the black warrior is walking back. "He really did it."'],
+  // Gagaran and Tia: on the line if you got them out of Jaldabaoth's fire, sitting behind it if Lakyus raised them
+  gagaran: ['Gagaran', '"Still here." Gagaran rolls her shoulders under her plate and grins at the fire like it owes her money. "Thanks to you. Next demon through that wall is mine."',
+    '"So that\'s him. Darkness." Gagaran squints up the road. "Bigger than I thought. Good."',
+    '"Breakfast," Gagaran says. "Then sleep. Then I want a word with that demon."'],
+  tia: ['Tia', '"Hm." Tia looks at you, and for once does not look past you. "I owe you one. I don\'t like owing."', '"He\'s fast," Tia says, watching the black warrior. "Not as fast as he should be, for that size. Odd."', '"Tina owes me breakfast," Tia says. "You can have half."'],
+  gagaran_raised: ['Gagaran', 'The big woman is sitting on a crate behind the line with a blanket round her shoulders, grey in the face. "Died," she says. "Couple of hours ago. Lakyus brought me back." She tries to lift her war pick and puts it down again. "Can\'t hold the thing. Go on. Kill one for me."',
+    '"Momon, is it?" Gagaran does not get up. "Hope he hits harder than I did."', '"Over?" Gagaran has not moved. "Good. Somebody carry me home."'],
+  tia_raised: ['Tia', 'Tia is sitting with her back against the wall, very still, her sister\'s cloak over her knees. "Dead, then not," she says. "Don\'t recommend it." Her hands are shaking. She looks at them as if they belong to someone else.', 'Tia watches the road and says nothing.', '"Still alive," Tia says. "Again."'],
   tina: ['Tina', '"Demons, demons, demons," says the slim woman in dark clothes, turning a throwing knife over her fingers. "Not my favourite. They don\'t pay."',
     '"That one\'s the real thing," Tina says, nodding at the black warrior. "Adamantite. Everyone says so. Let\'s see."',
     '"Breakfast," Tina says. "Somebody owes me breakfast."'],
@@ -138,6 +148,14 @@ export class CapitalRiot {
     this.put('lakyus', 'lakyus', L.lakyus, { name: 'Lakyus', talk: 'Speak to Lakyus of Blue Rose' });
     this.put('evileye', 'evileye', L.evileye, { name: 'Evileye', talk: 'Speak to Evileye' });
     this.put('tina', 'tina', L.tina, { name: 'Tina', talk: 'Speak to Tina' });
+    // Gagaran and Tia: on the line beside her if you got them out of Jaldabaoth's fire (game/scenes.js hellfire);
+    // raised from the dead that night, on crates behind it, too weak to lift a weapon (sim/director.js bluerose_raised)
+    const fl = S.flags || {};
+    if (fl['bluerose.saved']) { this.put('gagaran', 'gagaran', L.gagaran, { name: 'Gagaran', talk: 'Speak to Gagaran' }); this.put('tia', 'tia', L.tia, { name: 'Tia', talk: 'Speak to Tia' }); }
+    else if (fl['bluerose.raised']) {
+      this.put('gagaran', 'gagaran', L.rest[0], { kind: 'gagaran_raised', name: 'Gagaran', talk: 'Speak to Gagaran', state: 'sit', yaw: Math.PI / 2 });
+      this.put('tia', 'tia', L.rest[1], { kind: 'tia_raised', name: 'Tia', talk: 'Speak to Tia', state: 'sit', yaw: Math.PI / 2 });
+    }
     L.adventurers.forEach((s, i) => this.put('adv' + i, 'adventurer', s, { kind: 'adventurer', name: 'Adventurer', talk: 'Speak to the adventurer', look: { sex: i % 2 ? 'f' : 'm', armor: ['chain', 'leather', 'plate', 'chain'][i], weapon: ['sword', 'bow', 'axe', 'spear'][i] } }));
     L.soldiers.forEach((s, i) => this.put('sol' + i, 'soldier', s, { kind: 'soldier', name: 'Royal soldier', talk: 'Speak to the soldier', look: { sex: 'm' } }));
     // Climb (and Brain, if he is free) wait at the line until it is formed, then go in after people

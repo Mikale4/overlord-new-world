@@ -724,6 +724,8 @@ function riotMeta() {
     c: { x: FIRE.x, z: FIRE.z }, r: 30, h: 46,
     line: {
       lakyus: at(160, 132), evileye: at(159, 130), tina: at(159, 135), climb: at(157, 130), brain: at(157, 134),
+      gagaran: at(160, 137), tia: at(159, 138), // on the line beside Tina; raised that night, they sit it out behind it (rest)
+      rest: [at(152, 134), at(152, 136)],
       adventurers: [at(161, 129), at(161, 136), at(158, 128), at(158, 137)], soldiers: [at(156, 129), at(156, 135), at(155, 132)],
       stand: at(157, 132), // where the line puts you back on your feet
     },

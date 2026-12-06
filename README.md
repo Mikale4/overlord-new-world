@@ -2424,7 +2424,30 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Ainz; here he is simply gone from court after the ultimatum, which is this game's timing).
 
 **The night of the demons**
-- **If you are in the royal capital at ten at night on day 57, you see it happen.** A wall of fire rises in a ring
+- **The raid on the eight houses (ten at night, day 57).** If you are in the royal capital, Lakyus of Blue Rose
+  stops you in the street with Gagaran, Tia and Tina: tonight the Crown strikes eight houses of the Eight Fingers
+  at once, on Princess Renner's list. You choose where you go, and you are taken to the house's door:
+  - **With Lakyus and Tina:** a fight with the house's guards (an Eight Fingers captain, two guards and a thug), with
+    the two of them beside you as themselves. Win, and the strongroom is already empty, torn open from below. The
+    Crown pays 150c (Crown standing +6, karma +10).
+  - **With a noble's household men:** the guards are already dead and three imps are carrying the strongboxes out
+    through the roof. Two men-at-arms fight beside you (Crown standing +4).
+  - **With Gagaran and Tia:** something is in their house already: Entoma of the Pleiades, level 51, eating the
+    guards. Evileye drops into the street as it starts, and the three of them fight beside you as themselves (or you
+    can run). Win or lose, Jaldabaoth then stands in the doorway and casts **Hellfire Wall** at Gagaran and Tia.
+    - **Pull them out of its path:** a chance by your Dexterity and level, shown on the button. Miss, and they die
+      and you are burned (to 60% of your health).
+    - **Throw yourself in front of them:** they live, always; your party is left at 8% of its health.
+    - **Get clear yourself:** they die, as in the story.
+    - Saving them: karma +30, Crown standing +10, and the two of them, Lakyus, Tina and Evileye remember it (the
+      Tomb's favour -8 if you serve it). Then you can stand with Evileye against Jaldabaoth (level 100; with Gagaran
+      and Tia too if they live), hold on, or, if the Tomb counts you as its own, step aside when he tells you to.
+      Either way Momon drops into the street, Jaldabaoth withdraws over the rooftops with the maid, and Evileye
+      meets the man she will not stop talking about.
+  - **Stay out of it,** and the night goes on without you.
+  - Wherever you are, the chronicle has the raid, and the house where Gagaran and Tia died. If they died, Lakyus
+    raises them within the hour (they are 5 levels lower, once); if you saved them, nobody needs raising.
+- **If you are in the royal capital at half past eleven at night on day 57, you see the rest.** A wall of fire rises in a ring
   round a block of the Merchant District, taller than the castle's towers, and you are asked what you do: go to
   the adventurers' line on the East Road below it (you are taken there), stay where you are, or shelter indoors.
   Come into the city while it is still burning (before 02:45 on day 58) and you are asked the same. Come later and
@@ -2433,7 +2456,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   block burns to the shells (the same burned houses the city keeps afterwards), and none of the city's people are
   at home or at work there until it is over.
 - **The line.** West of the wall on the East Road: Lakyus, Evileye and Tina of Blue Rose, four adventurers and three
-  soldiers of the Royal Army. Climb, and Brain Unglaus if he is alive, free and not travelling with you, stand with
+  soldiers of the Royal Army. Gagaran and Tia stand with them if you got them out of the fire; if Lakyus raised
+  them, they sit on crates behind the line, too weak to lift a weapon, and say so. Climb, and Brain Unglaus if he is alive, free and not travelling with you, stand with
   them for the first forty minutes, then go in. Each of them has something to say, and it changes as the night
   goes on.
 - **The demons.** Ten packs of imps and hell hounds hold the streets inside the wall, worse further in: levels 8 to
@@ -2455,18 +2479,28 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   say what you did, if you did anything.
 - **Saving.** You can save during the night. What you have done is kept, and the night is put back as it stands
   when you load.
-- **What is the books' and what is this game's.** From the books (volume 6): a demon calling himself Jaldabaoth,
+- **What is the books' and what is this game's.** From the books (volume 6): on Princess Renner's plan the nobles'
+  men and Blue Rose raid eight Eight Fingers houses in one night, and find most of them already emptied; at one,
+  Gagaran and Tia fight Entoma of the Pleiades (a maid with insects, and an insect for a face and voice) and are
+  losing until Evileye comes; Jaldabaoth then appears and kills Gagaran and Tia with one spell; Momon arrives and
+  fights him; Evileye is smitten with Momon from then on; Lakyus raises the two. After that, a demon calling himself
+  Jaldabaoth,
   masked, raises a wall of flame round part of the capital, his demons hold the streets inside it, and masked maids
   (the Pleiades, as his demon maids) serve him; the capital's adventurers, Blue Rose among them, hold a line; Momon fights him, and he withdraws; the
   demons carried off goods and people. Jaldabaoth is Demiurge in disguise; Evileye is a small masked spellcaster of
   Blue Rose in a red robe; Lakyus leads Blue Rose. This game's: the hour and every time in the night, which demons,
   how many and where, the people held in the road and freeing them, the Crown's pay and every amount, everything
   anyone says, where everyone stands, the look of both masks (Jaldabaoth's and the maids'), Evileye's mask and
-  Lakyus's and Tina's looks, that Momon comes up the East Road, and being able to fight Jaldabaoth at all. Sources:
+  Lakyus's and Tina's looks, that Momon comes up the East Road, and being able to fight Jaldabaoth at all; for the
+  raid: which houses, the fights at the other two, the empty strongroom and the imps, the pay, Entoma's insects and
+  what they do, that the spell is called Hellfire Wall here as in the anime's telling, every way you can save
+  Gagaran and Tia, and that the raised two sit behind the line (the books do not say where they were). Sources:
   [Wikipedia: List of Overlord (novel series) characters](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters),
   [MyAnimeList: Evileye](https://myanimelist.net/character/132931),
   [MyAnimeList: Lakyus](https://myanimelist.net/character/133400),
-  [Overlord Wiki: Evil Lords](https://overlordmaruyama.fandom.com/wiki/Evil_Lords).
+  [Overlord Wiki: Evil Lords](https://overlordmaruyama.fandom.com/wiki/Evil_Lords),
+  [Bubbleblabber: Overlord "Jaldabaoth" review](https://www.bubbleblabber.com/?p=124559),
+  [anibase: Gagaran](https://anibase.net/es/character/mPPW7/Gagaran).
 
 **The capital's own, and working with other teams**
 - **Who lives in Re-Estize now.** Gazef Stronoff, Climb, and all five of Blue Rose (Lakyus, Gagaran, Tia, Tina and
@@ -2480,7 +2514,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     them in the city. They never do that in the days of the demons.
   - On the night of the demons none of them is also at home or at work. They are on the line, or (Gazef) in the
     palace. Likewise, nobody is drawn twice while they stand in an event or at court.
-  - After the riot, Gagaran and Tia have been raised from the dead and are 5 levels lower, once. They say so.
+  - After the raid, unless you got them out of Jaldabaoth's fire, Gagaran and Tia have been raised from the dead
+    and are 5 levels lower, once. They say so. If you saved them, they say that instead.
 - **Sparring with Gazef or Climb.** Ask either of them by day (08:00–18:00) for a practice bout, once a day each,
   when you are not badly hurt. It is you alone, to the first to yield; nobody dies.
   - Win, and they remember it (and say so).
@@ -2830,9 +2865,8 @@ These are honestly missing or only partial. None of them has a button pretending
   only a rumour; and the quagoa come only as the warden's fight at the barricade, the one breach into the
   garrison's yard and the camp at Feo Berkana, never as a siege. Ambushes on the road are fought at the edge of the map where the road leaves it. The
   palaces open only for an audience: you see their throne rooms, not the rest of either palace, and the Emperor and
-  the King do not hand out errands or commissions. On the night of the demons only the line, the East Road and the
-  burning block are played: the nobles' raid on the Eight Fingers' other houses that night and Evileye's own fight
-  are not, and Gagaran and Tia of Blue Rose are not on the line.
+  the King do not hand out errands or commissions. On the night of the raids you can go to three of the eight houses; the
+  other five are only told.
 - **The war is not yours to win.** The battles on the Katze Plains are company-sized (10 to 25 a side, on a 25 × 19
   grid), not the clash of hundreds of thousands. Winning or losing them earns you merit and pay, but the war itself
   is still decided by the simulation and the canon timeline: the massacre on day 160 happens whatever you did.

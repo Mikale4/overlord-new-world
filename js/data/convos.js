@@ -483,8 +483,16 @@ export const CONVOS = {
       { id: 'work', label: '"What is Blue Rose working on?"', to: 'w1' },
       { id: 'sword', label: '"That sword..."', to: 's1' },
       { id: 'raise', label: '"You brought Gagaran back."', to: 'r1', when: (c) => c.f('bluerose.raised') },
+      { id: 'fire', label: '"About the house, that night."', to: 'f1', when: (c) => c.f('bluerose.saved') },
     ],
     nodes: {
+      f1: { text: `Lakyus is quiet for a moment. "Evileye told me. The black flame, and what you did." She turns the cup in her hands. "I can raise the dead. I have done it. They come back less than they were, and some of them never forgive you for it." She looks up. "I did not have to find out which kind Gagaran is. Thank you."`, opts: [
+        { label: '"Anyone would have."', aff: 3, reply: `"No," Lakyus says. "They would not. I have watched a great many people not do it."` },
+        { label: '"What was that maid?"', to: 'f2' },
+      ] },
+      f2: { text: `"I do not know." Lakyus frowns. "Evileye says she was not human, nor anything Evileye has a name for, and Evileye has names for nearly everything. She served him. That is all we know." A pause. "The houses were empty before we got there. Every one. Somebody knew."`, opts: [
+        { label: '"Somebody at court?"', reply: `"Somebody." Her mouth goes thin. "Renner will find out who. She always does."` },
+      ] },
       w1: { text: (c) => c.arc('capital_riot') ? `"Rebuilding, mostly. Burying people." Her hand rests on the black sword's hilt without her seeming to notice. "Momon of E-Rantel drove the demon off. We held a street. Remember it that way, if anyone asks you."` : `"The Eight Fingers." She says the name like something she has stepped in. "Their drug comes from fields out in the country. We burn the fields; they plant more. Her Highness and I have a list. It gets shorter, slowly."`, opts: [
         { label: '"Burning fields? Not very adventurer-like."', to: 'w2', when: (c) => !c.arc('capital_riot') },
         { label: '"Her Highness and you?"', to: 'w3' },
@@ -579,9 +587,10 @@ export const CONVOS = {
         { label: '"What\'s the hardest thing you\'ve fought?"', to: 'a2' },
         { label: '"How about that arm-wrestle?"', check: { name: 'Strength', attr: 'str', skill: null, base: 0.1, pass: 'a3', fail: 'a4', win: { aff: 4 }, lose: { aff: 1 } } },
       ] },
-      a2: { text: (c) => c.f('bluerose.raised') ? `"Before or after I died?" She laughs like a landslide. "Jaldabaoth. I didn't so much fight it as stand in front of it for a moment. Moment was shorter than I'd have liked."` : `"A young dragon, once. Little thing. Still nearly had my arm." She flexes it fondly. "Glad it didn't. I like this arm."`, opts: [
+      a2: { text: (c) => c.f('bluerose.saved') ? `"That demon. Jaldabaoth." Gagaran stops grinning. "Black fire, coming at me down a hall, and I knew. You know? You just know." She looks at you. "Then I was going through a window. Never been so glad to land on cobbles."` : c.f('bluerose.raised') ? `"Before or after I died?" She laughs like a landslide. "Jaldabaoth. I didn't so much fight it as stand in front of it for a moment. Moment was shorter than I'd have liked."` : `"A young dragon, once. Little thing. Still nearly had my arm." She flexes it fondly. "Glad it didn't. I like this arm."`, opts: [
         { label: '"Did dying hurt?"', when: (c) => c.f('bluerose.raised'), reply: `"Less than coming back." For once she isn't grinning. Then she is again. "Don't recommend either."` },
-        { label: '"Did you kill it?"', when: (c) => !c.f('bluerose.raised'), reply: `"Nah. Evileye froze it solid. I got the credit at the bar, though. That's what counts."` },
+        { label: '"You\'d have done the same for me."', when: (c) => c.f('bluerose.saved'), aff: 2, reply: `"Course I would. Doesn't mean you had to." She punches your shoulder, gently, for her. It still hurts.` },
+        { label: '"Did you kill it?"', when: (c) => !c.f('bluerose.raised') && !c.f('bluerose.saved'), reply: `"Nah. Evileye froze it solid. I got the credit at the bar, though. That's what counts."` },
       ] },
       a3: { text: `Your elbows go down on the table. The whole inn turns to watch. For a long, long moment nothing moves at all, and then her knuckles touch the wood.\n\n"HAH!" Gagaran slams her other fist down so hard the cups jump. "AGAIN!"`, opts: [
         { label: '"Once was enough."', reply: `"Coward!" She says it with enormous affection, and buys you a drink.` },

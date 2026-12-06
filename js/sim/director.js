@@ -427,6 +427,29 @@ export const TIMELINE = [
       if (!present && brainGuild(G)) G.journal?.('Brain Unglaus sends word from the royal capital: the Eight Fingers took a girl the old butler had saved, and he and Climb went with him to get her back. "I stood in front of their leader and could not see a way to win. The old man walked out with the girl and killed him with one kick."', true);
       sixArmsFall(G, present, true);
     } },
+  // The night of the raids (volume 6): on Princess Renner's plan, the nobles' men and Blue Rose strike eight houses of
+  // the Eight Fingers at once, and find most of them already broken open and emptied (by the Tomb's demons, for
+  // Demiurge's "Gehenna"). In the capital you are asked to come (game/scenes.js s_eight_houses). (The raid is the
+  // books'; that it is at ten, and which houses, are this game's.)
+  { id: 'eight_houses', label: 'The raid on the eight houses', t: at(57, 22), abroad: 'capital', scene: 'eight_houses', after: ['six_arms'],
+    run(G, present) {
+      const went = present && G.flag('houses.joined');
+      G.chronicle(`On Princess Renner's word, the nobles' men and Blue Rose raid eight houses of the Eight Fingers in the royal capital at once${went ? ', and you with them' : ''}. Most are found already broken open and emptied, their guards dead.`, 'kingdom', went ? { seen: true } : { spoiler: true });
+    } },
+  // At one of the houses Gagaran and Tia meet Entoma of the Pleiades; Evileye comes to them; then Jaldabaoth comes for
+  // his maid and kills Gagaran and Tia with one spell, and Momon arrives and fights him off (the books). Go with the
+  // two and you can change that (game/scenes.js hellfire): pull them out of the flame, or take it yourself.
+  { id: 'hellfire', label: 'Jaldabaoth at the house', t: at(57, 22.75), abroad: 'capital', after: ['eight_houses'],
+    hinge: 'Gagaran and Tia killed by Jaldabaoth (unless you get them out of his fire)',
+    needs: (G) => (G.flag('bluerose.saved') ? 'saved' : null),
+    alt(G) {
+      G.chronicle('At an Eight Fingers house in the royal capital, a maid in an insect mask, Evileye of Blue Rose, and then the demon Jaldabaoth himself. You pulled Gagaran and Tia out of his fire, and Momon of E-Rantel came and drove him off.', 'kingdom', { seen: true });
+      return 'You got Gagaran and Tia out of Jaldabaoth\'s Hellfire Wall: they did not die that night.';
+    },
+    run(G) {
+      const seen = !!G.flag('hellfire.seen');
+      G.chronicle('At an Eight Fingers house in the royal capital, Gagaran and Tia of Blue Rose fight a maid in an insect mask (Entoma, of the Pleiades). Evileye comes to their aid; then the demon Jaldabaoth appears, and kills Gagaran and Tia with one spell. Momon of E-Rantel arrives and fights him, and he withdraws.', 'kingdom', seen ? { seen: true } : { spoiler: true });
+    } },
   { id: 'capital_riot', t: at(58, 0), run(G) {
     G.rumor('jaldabaoth', 'fires and riots in the royal capital: a demon emperor called Jaldabaoth attacked, and demons walked the streets behind a wall of flame.', 'erantel', { offmap: true });
     G.chronicle('In the royal capital, "Jaldabaoth" (Demiurge in disguise) stages a demon attack to steal goods and people. Momon and the adamantite team Blue Rose "drive him off".', 'kingdom', { spoiler: true });
@@ -437,11 +460,15 @@ export const TIMELINE = [
     if (G.S.abroad?.region === 'capital' && !G.S.riot?.started) G.journal('Fire in the merchant district! Smoke over the rooftops, screaming in the streets, and things with wings in the smoke. By dawn a whole block east of the plaza is burned to the shells.', true);
   } },
   // Gagaran and Tia of Blue Rose were killed by Jaldabaoth that night and raised by Lakyus, weaker for it (the books;
-  // how much weaker is this game's: game.js settleCanon takes five levels from each, once)
-  { id: 'bluerose_raised', t: at(58, 9), after: ['capital_riot'], run(G) {
-    G.setFlag('bluerose.raised', 1);
-    G.chronicle('Gagaran and Tia of Blue Rose, killed by Jaldabaoth in the night of the demons, are raised from the dead by their leader, Lakyus. They come back weaker than they were.', 'kingdom', { spoiler: true });
-  } },
+  // that it is within the hour, and how much weaker, are this game's: game.js settleCanon takes five levels from each,
+  // once). Raised, they sit out the rest of the night behind the line (game/riot.js); alive, they stand on it.
+  { id: 'bluerose_raised', t: at(57, 23.25), after: ['hellfire'],
+    needs: (G) => (G.flag('bluerose.saved') ? 'saved' : null),
+    alt() { return 'Gagaran and Tia did not die, and Lakyus had nobody to raise.'; },
+    run(G) {
+      G.setFlag('bluerose.raised', 1);
+      G.chronicle('Gagaran and Tia of Blue Rose, killed by Jaldabaoth, are raised from the dead by their leader, Lakyus. They come back weaker than they were.', 'kingdom', { spoiler: true });
+    } },
   { id: 'capital_rebuilt', t: at(110, 0), run(G) {
     G.setFlag('capital.rebuilt', 1);
     G.rumor('capital_rebuilt', 'they\'ve rebuilt the burned streets in the capital, new houses where the demons\' fire went through. The nobles paid for it, and made sure everyone knew.', 'erantel', { offmap: true });

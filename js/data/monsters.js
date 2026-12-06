@@ -102,6 +102,16 @@ export const MONSTERS = {
   // each does here, are this game's.
   entoma: { name: 'Entoma Vasilissa Zeta', lvl: 51, model: 'entoma', tags: ['humanoid', 'boss'], hp: 2.2, atk: 1.25, def: 1.1, eva: 18, mag: 1.2, move: 5, abilities: ['attack', 'call_the_swarm', 'venom_bolt', 'fear'], loot: [], coin: [0, 0], dtype: 'pierce', unique: true, resist: { poison: 0.25, fire: 1.4 }, immune: ['poison', 'fear'],
     desc: 'A small maid in black and gold with an insect for a mask. Her voice is a little girl\'s; it comes from somewhere else. Insects pour out of her sleeves.' },
+  // Victim, Guardian of the Eighth Floor (the books: its level is the Tomb's record, data/canon_db.js, and its death
+  // is itself a weapon). It barely fights; dying, it binds everyone hostile within 6 cells for 4 turns (rpg/combat.js
+  // kill: this game's numbers).
+  victim: { name: 'Victim', lvl: 35, model: 'victim', tags: ['angel', 'boss'], hp: 0.9, atk: 0.5, def: 0.7, eva: 5, mag: 1.0, move: 3, abilities: ['attack', 'holy_light'], loot: [], coin: [0, 0], dtype: 'holy', unique: true, flying: true, deathBind: { r: 6, turns: 4 }, resist: { holy: 0.25, negative: 1.5 }, immune: ['fear', 'sleep', 'charm'],
+    desc: 'A pink thing like an unborn child, with a halo, two bare branches for wings and a long cord trailing behind it. It speaks Enochian, which nobody else here does. Its death binds every enemy round it where they stand.' },
+  // The Avatara of the Treasury's Mausoleum: golems the master made in his old friends' likenesses, holding their
+  // weapons (the books). They come down out of their alcoves for a Ring on a guest's hand, or a hand on what lies under
+  // the silk. Their level and what they can do are this game's.
+  avatara: { name: 'Avatara', lvl: 80, model: 'golem', look: { armorCol: 0x6a5a3a, skin: 0x8a7a5a, metal: 'gold', weapon: 'sword' }, tags: ['construct', 'boss'], hp: 2.6, atk: 1.5, def: 1.8, eva: 0, move: 4, abilities: ['attack', 'power_strike', 'cleave', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', resist: { poison: 0, negative: 0.5 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'],
+    desc: 'A golem in the likeness of one of the Supreme Beings who left, holding that one\'s old weapon. The master made thirty-seven of them. They are weaker than the ones they stand for, and still terrible.' },
   death_knight: { name: 'Death Knight', lvl: 35, model: 'death_knight', tags: ['undead', 'boss'], hp: 2.6, atk: 1.3, def: 1.6, eva: -5, move: 4, abilities: ['attack', 'power_strike', 'taunt', 'undying', 'dread'], loot: [], coin: [0, 0], dtype: 'slash', resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'],
     desc: 'A towering undead knight with a flamberge and tower shield. Anyone it kills rises as a squire zombie. A legend of destruction in the New World.' },
   skeletal_dragon: { name: 'Skeletal Dragon', lvl: 38, model: 'death_knight', look: { scale: 2.4, armor: 'cloth', helm: 'horned', weapon: 'none', shield: false, cape: null }, tags: ['undead', 'boss'], hp: 2.6, atk: 1.3, def: 1.3, move: 5, abilities: ['bite', 'tail_lash', 'magic_immunity'], loot: [['bone', 1, 5, 10], ['gemstone', 1, 1, 3]], coin: [0, 0], dtype: 'blunt', resist: { holy: 1.5, negative: -1, poison: 0, blunt: 1.25 }, immune: ['poison', 'sleep', 'fear', 'charm', 'bleed'], flying: true,

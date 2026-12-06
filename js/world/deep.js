@@ -214,7 +214,7 @@ for (let k = 0; k < 18; k++) AVATARA.push({ x: 185, z: 336 + 3 * k, side: 'E' })
 // the pedestals made for the guild's World Items, in two rows either side of the way down the middle
 export const PEDESTALS = [];
 for (let k = 0; k < 5; k++) for (const x of [174, 180]) PEDESTALS.push({ x, z: 340 + 12 * k });
-const MOUNDS = [[171, 294, 3], [183, 296, 3.5], [171, 305, 3.5], [184, 308, 3], [171, 316, 3], [183, 317, 3]];
+export const MOUNDS = [[171, 294, 3], [183, 296, 3.5], [171, 305, 3.5], [184, 308, 3], [171, 316, 3], [183, 317, 3]];
 const coinH = (x, z) => { let h = 0; for (const [mx, mz, r] of MOUNDS) h = Math.max(h, Math.round(5 * (1 - Math.hypot(x - mx, z - mz) / r))); return x >= 175 && x <= 179 ? 0 : h; };
 
 // ------------------------------------------------------------------------------------------ the Great Library (Tenth Floor)

@@ -40,6 +40,7 @@ import { Convoy, pushOutOf } from './convoy.js';
 import { CoachRide, coachTrip } from './coachride.js';
 import { LoneWagon, ParkedWagon } from './lonewagon.js';
 import { TombVisit } from './tomb.js';
+import { loanDue } from './floor.js';
 import { BerkanaVisit, SPOT as BERK_SPOT } from './berkana.js';
 import { CourtAudience } from './court.js';
 import { CapitalRiot } from './riot.js';
@@ -2056,7 +2057,7 @@ export class Game {
       return;
     }
     if (battle.meta.tomb != null && !battle.meta.lethal) return; // the Tomb's watch took you alive (scenes.js watchTaken); its enemies it kills
-    if (battle.meta.workers) { // the workers' night in the Amphitheatre: beaten, not killed (game/tomb.js raid says what comes of it)
+    if (battle.meta.workers || battle.meta.deep) { // the workers' night in the Amphitheatre, or a fight on the Tomb's deep floors: beaten, not killed (game/tomb.js raid and game/floor.js say what comes of it)
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.15)); c.injured = Math.max(c.injured || 0, 3); }
       return;
     }
@@ -2677,6 +2678,7 @@ export class Game {
   nazarickDaily(day) {
     const S = this.S, r = new RNG(day * 331 + 9);
     if (NZ.heatDaily(S, () => r.float(0, 1), !!S.abroad) === 'hunt') this.journal('For a day now you have had the feeling of being watched, even indoors.');
+    loanDue(this); // a piece borrowed from the Treasury's Hall of Arms, not brought back in time (game/floor.js)
   }
   nazarickPeriodic() {
     const S = this.S, N = NZ.naz(S);

@@ -1955,8 +1955,31 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       Avatara come down out of their alcoves: everyone in your party is left at 5% health, thrown back into the
       Hall of Arms. Leave the Ring with Pandora's Actor and they let you be. He gives it back as you pass the door
       on the way out, or when you leave the Tomb.
-    - **The pedestals:** the first is Depiction of Nature and Society's, empty; three more are empty; the rest hold
-      something covered in black silk.
+    - **The pedestals:** the first is Depiction of Nature and Society's, empty; three more are empty; the other six
+      hold something covered in black silk. **Lift the silk** to see what it is:
+      - **Hygieia's Chalice** (an accessory): once a battle, you and everyone on your side within 6 cells heal 300 +
+        300% of your Healing power;
+      - **Billion Blades** (a longsword, 30 to 50): every fourth turn its copies strike every enemy within 3 cells
+        of you for 160% weapon damage;
+      - and four **unnamed World Items**, each said plainly to have no name in the Tomb's books: a black glass
+        mirror (Magic Defence +8, Evasion +6), an hourglass with no sand (one more move, Evasion +4), a black iron
+        crown (Defence +8, 10% more health) and a folded map (Accuracy +10, 10% more damage).
+      Like every World Item, each one shields its bearer from other World Items' powers.
+    - **Taking one:** lay a hand on it and three **Avatara** (level 80 golems) come down out of their alcoves and
+      fight you there, sized up before you choose.
+      - Win, and it is yours. You are the Tomb's enemy from then on: Pandora's Actor takes the Ring off your hand
+        and keeps it, a Gate puts you out on the grass, and the Tomb's watch comes looking for you.
+      - Lose, and you wake in the Hall of Arms at 5% health. Pandora's Actor takes the Ring, you lose 40 favour, a
+        Gate puts you out, and the Tomb will not have you as a guest for two weeks. You are not its enemy: you took
+        nothing.
+    - **The gold:** each heap by the way down the middle can be looked at. Take a handful (50 gold) and the Tallyman
+      logs it against your name: −20 favour. It logs three handfuls. The fourth, or any handful taken once you have
+      less than 20 favour left, is theft: the Tomb's enemy, the Ring taken, out by a Gate, as above.
+    - **The racks of the Hall of Arms:** Pandora's Actor lends one piece of the guild's gear at a time, signed out in
+      his ledger for 7 days. He offers up to six pieces a day from the Tomb's gifts (*The Treasury of Nazarick*,
+      above), only ones worn or held, never a World Item, never one you have. Give it back to him in time: +3
+      favour. If it is late he comes through a Gate for it wherever you are: −20 favour, or −40 if you no longer
+      have it.
   - **The Tenth Floor:**
     - the Hall of Statues, already built;
     - Ashurbanipal, the Great Library, now open off its west wall through a door framed in gold: rows of shelves,
@@ -1978,7 +2001,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     | Fourth | **Old Wick**, who keeps the lamps along the lake shore |
     | Fifth | **Old Halvard** on the porch of the Frozen Prison; 3 frost maidens (the dome and the two halves of the ring of crystals) and 2 wraiths at the Frozen Prison |
     | Seventh | **Magister Orvhal** at his desk, and the three Coal-Wardens **Cinder**, **Slag** and **Ember**; 2 demon guards on the temple steps, an imp who tends the braziers, an imp with a ledger who carries the reports, a demon scribe at the desk in the study, and a watcher on the bridge |
-    | Eighth | **Brother Tegmen** at the roots of the great tree, **the White Sentinel** walking its three posts, and **Hollis** at the cherry shrine |
+    | Eighth | **Brother Tegmen** at the roots of the great tree, **the White Sentinel** walking its three posts, and **Hollis** at the cherry shrine (and **Victim**, on the days its orders put it by the stair: see below) |
     | Tenth | **Archivist Mehren** at the reading tables; 2 Death Knights at the Throne Room's doors, 2 Elder Liches in the Hall of Statues' alcoves, 2 golems at the library door, and 3 lich librarians (shelving, copying at a desk, cataloguing) |
     | Treasury | **the Tallyman**, counting the gold |
 
@@ -2010,27 +2033,50 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - that 37 of the 41 members had quit the game by the end, which is where this game's count of 37 Avatara comes
       from ([character list](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters)). That the
       Mausoleum holds exactly one for each of them is this game's inference, not a number the sources give;
-    - the Throne Room with its forty-one banners and crystal throne, and Albedo as the Overseer who keeps it.
+    - the Throne Room with its forty-one banners and crystal throne, and Albedo as the Overseer who keeps it;
+    - Hygieia's Chalice and Billion Blades as two of the guild's eleven World Items, and other World Items kept in
+      the Treasury whose names the story does not give
+      ([Ainz Ooal Gown (Guild)](https://overlordmaruyama.fandom.com/wiki/Ainz_Ooal_Gown_(Guild)),
+      [World Item](https://overlordmaruyama.fandom.com/wiki/World_Item)); the gold in the Treasury as YGGDRASIL gold,
+      which the Tomb spends to keep itself and to raise its dead;
+    - Victim as Guardian of the Eighth Floor: a winged angel like an unborn child, level 35, who speaks Enochian, is
+      the weakest of the Guardians in a fight, and is worth most in its death, which holds its enemies where they
+      stand ([anibase](https://anibase.net/en/character/46Nwx/Victim),
+      [character list](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters)).
   - **What is this game's own:**
     - the mazes' layouts, the traps' places, kinds, damage and the chance to see them; the Hall of Arms; the number
       and order of the pedestals and which are empty; the verse's three wrong neighbours (other Latin); who tells
       you the verse; Pandora's Actor holding the Ring; the Avatara's blow (5% health, not death); Cocytus's lesson;
       that a guest may enter the Throne Room at all; and every line spoken;
+    - which pedestal holds which World Item; everything Hygieia's Chalice and Billion Blades do here; the four
+      unnamed ones' looks and powers; the Avatara's level, their number in a fight and that they come down for a
+      hand on the silk; the handfuls of gold, the Tallyman's log and when it becomes theft; Pandora's Actor's
+      lending; the Ring taken from a thief; how far and how long Victim's death holds (6 cells, 4 turns, its own
+      side untouched), the two Death Knights beside it, and the days it keeps watch by the stair;
     - every layout: the rooms, their sizes and places, the stairs and arches, and the props in them;
     - every figure on these floors: none of them is a named character from the story, and their names, looks,
       days, meetings and lines are all this game's;
     - which rank opens which floor, the benches and the closing hour.
-  - **Who of the story is on these floors:** three of them, each with the figure this game already gave them, and
+  - **Who of the story is on these floors:** four of them, each with the figure this game already gave them, and
     each only where and when their day has them: **Cocytus** on the Fifth Floor (on his snow, or at home in
-    Snowball Earth), **Albedo** in the Throne Room, and **Pandora's Actor** in the Treasury's Hall of Arms (always:
-    his post is the Treasury).
+    Snowball Earth), **Albedo** in the Throne Room, **Pandora's Actor** in the Treasury's Hall of Arms (always:
+    his post is the Treasury), and **Victim** on the Eighth Floor a little way from the foot of the stair, on the
+    days its orders say "keeping silent watch on the stair".
+    - **Victim:** look at it, listen to it (Enochian, which nobody you know speaks), or attack it, sized up first.
+      Attacking it makes you the Tomb's enemy. You fight Victim and two Death Knights. When Victim dies, threads of
+      pink light hold everyone on your side within 6 cells: rooted and slowed for 4 turns, which nothing resists
+      every time. The Death Knights fight on.
+      - Win: Victim is dead, and the master raises it a day or two later (as with Shalltear). The Ring is taken,
+        a Gate puts you out, and the Tomb comes for you.
+      - Lose: you are carried out, and the Tomb's watch takes you down to its prison (or, if it has had you there
+        before, kills you).
   - **Not on these floors:** the other named characters who live there in the story. This game does not draw new
     figures of the story's named characters, so they are not there:
     - Shalltear and Kyouhukou on the Second Floor;
     - Gargantua on the Fourth;
     - Nigredo in the Frozen Prison;
     - Demiurge and the Evil Lords on the Seventh;
-    - Victim and Rubedo on the Eighth;
+    - Rubedo on the Eighth (Victim is there on its days by the stair: see above);
     - Titus Annaeus Secundus in the Great Library.
 
     All of them but Titus have an entry in Lupusregina's pages; Titus is not in the game at all.
@@ -2873,7 +2919,8 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Nazarick:** every floor from the First to the Tenth, and the Treasury, has something built that a guest can be
   taken to (see *The rest of the Tomb, as a guest*). What is still missing:
   - **You cannot walk in by the front door.** You go in only when the Tomb brings you (summoned, taken by its watch,
-    or as a guest by Gate), and you cannot fight inside.
+    or as a guest by Gate). The only fights inside are the workers' night, the Avatara over the silk in the
+    Treasury, and Victim by the Eighth Floor's stair.
   - **The floors are much smaller than the story's,** and each is only part of what the story describes:
     - the First to Third Floors are one stretch of catacombs each with ten small mazes off them, not the great
       labyrinth the story's reference pages make of them, and their traps are three kinds only;
@@ -2884,17 +2931,15 @@ These are honestly missing or only partial. None of them has a button pretending
       Beauty Parlor, Photo Studio Tabula and the Guest Room (with two shops of this game's own);
     - on the Tenth, the hall of the Evil Lords' statues (Lemegeton) is this game's Hall of Statues, not a room of
       its own;
-    - in the Treasury, the Avatara are not drawn one by one in the likeness of each member (they are statues), and
-      the World Items under the silk are not named or taken: only Depiction of Nature and Society is named.
+    - in the Treasury, the Avatara are not drawn one by one in the likeness of each member (they are statues in
+      their alcoves, and the three that come down for the silk are one golem figure); four of the six World Items
+      under the silk have no names, because the story gives none.
   - **Missing people:**
     - The named characters who live on the floors built in Stage 2 have no figures there (listed under *The rest
       of the Tomb, as a guest*); characters of this game's own hold their posts.
     - On the Ninth Floor only 4 of the 41 General Maids are there. On the Sixth, only Fenrir of Aura's beasts is
       there.
   - **The Guardians in the Throne Room** stand in place and have a few lines each, not conversations.
-  - **Not in the game:**
-    - Victim's death, which binds everything round it;
-    - the Treasury's pieces as things to pick up there (they come to you as gifts, see *The story's equipment*).
   - **The canon timeline** (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
 - **Only the ground is finer than 1 m.** The ground's tops come in quarter metres, but walls, roofs and floors are
   still 1 m cubes with fine paint on their faces (a roof is a stair of blocks, not a slope), and so is the ground

@@ -1297,6 +1297,18 @@ export class Battle {
       this.add(z);
       this.emit({ type: 'summon', uid: z.uid, unit: z, text: `${t.name} rises again as a squire zombie!` });
     }
+    // Victim, Guardian of the Eighth Floor: its death is itself a weapon. Everyone hostile to it nearby is bound where
+    // they stand (rooted and slowed; a boss throws it off half the time). (That its death binds is the books'; the
+    // reach, how long, and what it does in a fight here, are this game's.)
+    const DB = t.mid && MONSTERS[t.mid]?.deathBind;
+    if (DB) {
+      const bound = [];
+      for (const v of this.units) if (v.alive && this.hostile(t, v) && Math.max(Math.abs(v.x - t.x), Math.abs(v.z - t.z)) <= DB.r) {
+        const ab = { irresistible: true, superTier: true };
+        if (this.applyStatus(t, v, 'root', 1, DB.turns, 0, ab)) { this.applyStatus(t, v, 'slow', 1, DB.turns, 0, ab); bound.push(v.name); }
+      }
+      this.emit({ type: 'text', uid: t.uid, text: bound.length ? `As ${t.name} dies, threads of pink light run out of it into everyone round it: ${bound.join(', ')} ${bound.length === 1 ? 'is' : 'are'} bound where they stand.` : `As ${t.name} dies, threads of pink light run out of it, and find nobody near enough to hold.` });
+    }
     // Summons vanish with their master
     for (const v of this.units) if (v.alive && v.summoner === t.uid && v.summonTurns < 90) { v.alive = false; this.emit({ type: 'vanish', uid: v.uid, text: `${v.name} vanishes.` }); }
   }

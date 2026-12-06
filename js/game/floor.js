@@ -11,7 +11,7 @@
 import { THREE } from '../render/renderer.js';
 import { presetModel } from '../render/models.js';
 import { SPOTS, TOMB } from '../world/tomb.js';
-import { DEEP_SPOTS, TRAPS, trapAt, mazeExit, TREASURY_DOOR, AVATARA, PEDESTALS } from '../world/deep.js';
+import { DEEP_SPOTS, TRAPS, trapAt, mazeExit, TREASURY_DOOR, AVATARA, PEDESTALS, MOUNDS } from '../world/deep.js';
 import { hash2 } from '../core/math.js';
 import { DEEP_HOUSEHOLDS } from '../data/deep_folk.js';
 import * as NZ from '../rpg/nazarick.js';
@@ -24,6 +24,8 @@ import { namedAt, cocytusOnSnow } from '../data/named_days.js';
 import { FOLK } from '../data/nazarick_folk.js';
 import { Household } from './household.js';
 import * as CV from './convo.js';
+import { unitFromMonster } from '../rpg/combat.js';
+import { TREASURY_GIFTS } from '../data/treasure.js';
 
 const BASE = TOMB.base;
 const FN = Math.PI, FS = 0;
@@ -117,6 +119,45 @@ function errandQuest(S, x, from, to) {
 export const TREASURY_VERSE = 'Ascendit a terra in coelum, iterumque descendit in terram, et recipit vim superiorum et inferiorum.';
 const WRONG_VERSES = ['Per aspera ad astra, et per tenebras ad lucem.', 'Sic transit gloria mundi.', 'Fiat lux, et facta est lux.'];
 // The floors with the old passages and their traps (world/deep.js MAZES, TRAPS).
+// ------------------------------------------------------------------ the Treasury: under the silk, the gold, the racks
+// Which of the guild's World Items lies under the black silk on which pedestal of the Mausoleum (PEDESTALS index:
+// two to a row, west then east). The story names Hygieia's Chalice and Billion Blades among the guild's World Items
+// and keeps others in the Treasury without naming them; which pedestal each is on, and the four unnamed ones, are
+// this game's.
+export const UNDER_SILK = { 4: 'hygieia_chalice', 5: 'billion_blades', 6: 'silk_mirror', 7: 'silk_hourglass', 8: 'silk_crown', 9: 'silk_map' };
+export const AVATARA_GUARD = 3; // how many come down out of their alcoves for a hand on the silk (this game's)
+// A handful of the gold, which the Tallyman logs against your name: the first few cost favour; one more than that,
+// or one taken by a guest the Tomb has no favour left for, is theft. (All this game's.)
+export const GOLD_HANDFUL = 5000, GOLD_FAVOR = 20, GOLD_LIMIT = 3;
+// Pandora's Actor signs out one piece of the guild's gear at a time from the Hall of Arms, for a week (this game's).
+export const LOAN_DAYS = 7;
+const VICTIM_AT = { x: 108, z: 286, yaw: Math.PI }; // on the Eighth Floor, a little way from the foot of the stair
+// The guild's gear on the racks that a guest might be lent: the pieces of the Tomb's gifts (data/treasure.js) that
+// are worn or held, and not already yours.
+export function loanable(S) {
+  return TREASURY_GIFTS.filter((id) => ITEMS[id]?.slot && !ITEMS[id].worldItem && !S.canonGot?.[id] && !CH.invCount(S.inv, id) && !Object.values(S.player.equip || {}).includes(id));
+}
+// Take a piece back from whoever of your party has it (worn or carried); true if it was found.
+export function takeBack(g, id) {
+  if (CH.invRemove(g.S.inv, id, 1)) return true;
+  for (const c of g.partyChars()) for (const [k, v] of Object.entries(c.equip || {})) if (v === id) { c.equip[k] = null; g.refreshPlayerModel?.(); return true; }
+  return false;
+}
+// A loan not brought back: Pandora's Actor comes through a Gate for it (game.js nazarickDaily). Returns what was said.
+export function loanDue(g) {
+  const S = g.S, N = NZ.naz(S), L = N.borrowed;
+  if (!L || S.t < L.due) return null;
+  const name = ITEMS[L.id]?.name || L.id, had = takeBack(g, L.id);
+  N.borrowed = null;
+  NZ.addFavor(S, had ? -20 : -40);
+  if (!had) N.loanLost = (N.loanLost || 0) + 1;
+  const text = had
+    ? `A Gate opens beside you, and Pandora's Actor steps out of it with his ledger under one arm. "${name}. Signed out ${LOAN_DAYS} days ago. Due back yesterday." He takes it, bows, and is gone. (−20 favour with the Tomb.)`
+    : `A Gate opens beside you, and Pandora's Actor steps out of it with his ledger under one arm. "${name}," he says, and waits. You do not have it. He writes something in the ledger for a long time, and steps back into the Gate without a bow. (−40 favour with the Tomb.)`;
+  g.journal(text, true);
+  return text;
+}
+
 export const TRAP_FLOORS = ['f1', 'f2', 'f3'];
 // Who may go into the Throne Room as a guest: one who wears the Ring, or the Tomb's Honoured Servant.
 export const THRONE_RANK = 4;
@@ -151,6 +192,11 @@ export class TombFloor extends Household {
       const w = namedAt('cocytus', S.t, S.arcsDone), at = NZ.isFallen(S, 'cocytus', S.t) ? null : cocytusOnSnow(S.t, S.arcsDone) ? SPOTS.cocytus : /dome/.test(w?.[0] || '') ? SPOTS.cocytusHome : null;
       if (at) { const e = this.v.put('cocytus', at, { talk: 'Speak to Cocytus', id: 'cocytus_f5', name: 'Cocytus' }); e.floorThing = { kind: 'cocytus', home: at === SPOTS.cocytusHome }; }
     }
+    if (id === 'f8') {
+      this.v.drop('victim_f8');
+      const w = namedAt('victim', S.t, S.arcsDone);
+      if (w?.[2]?.id === 'stair' && !NZ.isFallen(S, 'victim', S.t)) { const e = this.v.put('victim', { ...VICTIM_AT, y: BASE + 1 }, { talk: 'Look at Victim', id: 'victim_f8', name: 'Victim', reach: 3.6, dy: 1 }); e.floorThing = { kind: 'victim' }; }
+    }
     if (id === 'f10') {
       this.v.drop('albedo_f10');
       const w = namedAt('albedo', S.t, S.arcsDone);
@@ -183,6 +229,9 @@ export class TombFloor extends Household {
     if (t.kind === 'door') return this.blackDoor();
     if (t.kind === 'pandora') return this.pandora(e);
     if (t.kind === 'pedestal') return this.pedestal(t.k);
+    if (t.kind === 'gold') return this.gold();
+    if (t.kind === 'rack') return this.rack();
+    if (t.kind === 'victim') return this.victim();
     if (t.kind === 'avatara') return this.v.say('An Avatara', `A golem standing in its alcove in the likeness of one of the Supreme Beings, holding that one's old weapon, and very still. There are thirty-seven of them down the walls of the Mausoleum. The master made them himself, for his friends who left.${NZ.ringBearer(this.S) ? '\n\nIts head has turned. It is looking at your hand: at the Ring.' : ''}\n\n(What the Avatara are, and that they strike at anyone who wears the Ring here, is from the story's reference pages; how each one looks is not drawn in this game.)`);
   }
   // What the Tomb's own residents (data/deep_folk.js) do for a guest. The gifts and the hours they spend with you are
@@ -220,7 +269,7 @@ export class TombFloor extends Household {
     const w = namedAt(who, this.S.t, this.S.arcsDone), name = FOLK[who]?.name || who, p = this.H.F[id];
     if (NZ.isFallen(this.S, who, this.S.t)) return `${p.name.split(',')[0]} does not answer at once. "${name} is dead," they say at last, very quietly. "Killed, out in the world. The master will raise ${name} again; he has said so. Until then the floor waits."`;
     if (who === 'gargantua') return '"The Guardian of this floor?" Wick looks out at the dark water a long time. "It stands where it stands. Its business is breaking walls, and there are no walls to break. Not mine to talk about to guests. I keep the lamps."';
-    const tail = { cocytus: 'He is not at home to visitors.', demiurge: 'If you need him, you are already in more trouble than I can help you with.', victim: 'You will not meet it. Be glad of that, in the nicest way.', pandora: 'The door stays shut. Logged.' }[who] || '';
+    const tail = { cocytus: 'He is not at home to visitors.', demiurge: 'If you need him, you are already in more trouble than I can help you with.', victim: w?.[2]?.id === 'stair' ? 'It is not to be disturbed. It is not strong; that is not why.' : 'You will not meet it. Be glad of that, in the nicest way.', pandora: 'The door stays shut. Logged.' }[who] || '';
     return `${p.name.split(',')[0]} answers without having to think about it. "${name} is ${w[0]} just now, ${w[1]}.${tail ? ' ' + tail : ''}"\n\n(${name}'s days and orders are this game's own account, built on what the story says they do in the Tomb.)`;
   }
 
@@ -332,6 +381,9 @@ export class TombFloor extends Household {
     pa.floorThing = { kind: 'pandora' };
     for (const [k, q] of PEDESTALS.entries()) this.mark({ x: q.x + (q.x < 177 ? 1 : -1), z: q.z }, 'Look at the pedestal', 'ped' + k, { kind: 'pedestal', k }, { reach: 2.2 });
     for (const [k, a] of AVATARA.entries()) this.mark({ x: a.side === 'W' ? 171 : 183, z: a.z + 0.5, yaw: a.side === 'W' ? Math.PI / 2 : -Math.PI / 2 }, 'Look at the Avatara', 'ava' + k, { kind: 'avatara' }, { reach: 1.8 });
+    // the heaps of gold, by the way down the middle; and the racks down the walls of the Hall of Arms
+    for (const [k, [mx, mz]] of MOUNDS.entries()) this.mark({ x: mx < 177 ? 176 : 178, z: mz }, 'Look at the gold', 'gold' + k, { kind: 'gold' }, { reach: 2.4 });
+    for (const [k, at] of [{ x: 169, z: 324 }, { x: 169, z: 329 }, { x: 185, z: 324 }, { x: 185, z: 328 }].entries()) this.mark(at, 'Look at the racks', 'rack' + k, { kind: 'rack' }, { reach: 2.2 });
   }
   blackDoor() {
     const g = this.g, S = this.S, N = NZ.naz(S), day = dayOf(S.t);
@@ -361,6 +413,8 @@ export class TombFloor extends Household {
     ];
     if (ring) opts.push({ label: 'Give him the Ring to hold', fn: () => this.holdRing() });
     if (held) opts.push({ label: 'Ask for the Ring back', fn: () => { this.giveRingBack(); this.v.say('Pandora\'s Actor', '"Of course!" He returns it on the palm of his glove, with a bow. "Mind you take it off again before you go in there."'); } });
+    const L = NZ.naz(S).borrowed;
+    if (L) opts.push({ label: `Give back ${ITEMS[L.id].name}`, fn: () => this.giveBack() });
     opts.push({ label: 'Leave him to his accounts', fn: () => null });
     this.v.say('Pandora\'s Actor', `The figure in the uniform of dull yellow-brown bows very deep, with a flourish of his cap. His face is a smooth egg with three dark holes in it.${ring ? ' "One who wears the Ring! Welcome, welcome, to the Hall of Arms." Then, quite seriously: "A word, if I may. The Avatara in there strike at anyone who walks among them wearing the Ring. Anyone at all. Leave it with me, and take it back on the way out."' : held ? ' "Your Ring is quite safe with me," he says, patting his breast pocket.' : ' "A guest! How wonderful. Do look round."'}`, opts);
   }
@@ -390,11 +444,116 @@ export class TombFloor extends Household {
     this.v.say('The Avatara', 'Thirty-seven heads turn at once. The golems step down out of their alcoves, all of them, without a sound, holding the weapons of the Supreme Beings in their likeness; and then you are on the floor of the Hall of Arms with no memory of how you got there, and every part of you hurts.\n\nPandora\'s Actor is standing over you, wringing his gloves. "I did say! I did say. The Ring. They strike at anyone who wears it in there. Anyone at all!"\n\n(Everyone with you is close to death.)');
   }
   pedestal(k) {
+    if (UNDER_SILK[k]) return this.silk(k);
     const text = k === 0
       ? 'A pedestal of black stone under a dome of crystal, a plate of gold on its front: Depiction of Nature and Society. It is empty. The story\'s reference pages say this World Item was meant to be kept here, until the master armed his Guardians with the guild\'s World Items after one of them was turned against the Tomb.'
       : k < 4 ? 'A pedestal of black stone under a dome of crystal, made for one of the guild\'s World Items. It is empty: what stood here went out with one of the Guardians.'
-        : 'A pedestal of black stone under a dome of crystal. Inside it, something lies wrapped in black silk. When you lean closer, the nearest Avatara turns its head.';
-    this.v.say('A pedestal', `${text}\n\n(Which World Items the guild kept here the story's reference pages do not list in full: this game names only the one they do, and shows the rest covered or gone.)`);
+        : 'A pedestal of black stone under a dome of crystal, made for one of the guild\'s World Items. It is empty.';
+    this.v.say('A pedestal', `${text}\n\n(Which World Items the guild kept here the story's reference pages do not list in full: the empty ones went out with the Guardians; what lies under the silk on the others is named where the story names it, and this game's where it does not.)`);
+  }
+  // One of the six under the black silk: lift it and see what it is; lay a hand on it and the Avatara come down.
+  silk(k) {
+    const g = this.g, S = this.S, N = NZ.naz(S), it = ITEMS[UNDER_SILK[k]], seen = (N.silkSeen ||= {});
+    if (N.silkTaken?.[k]) return this.v.say('A pedestal', 'A pedestal of black stone under a dome of crystal, and nothing under the dome but a fold of black silk. You took what lay in it.');
+    const opts = [];
+    if (!seen[k]) opts.push({ label: 'Lift the silk', fn: () => { seen[k] = true; this.silk(k); } });
+    opts.push({ label: `Take ${seen[k] ? it.name : 'what is under the silk'}`, fight: true, threat: g.threat(this.avatara()), fn: () => this.silkFight(k) });
+    opts.push({ label: 'Leave it', fn: () => null });
+    const named = /^Unnamed/.test(it.name) ? `${it.name.replace(/^Unnamed World Item \((.*)\)$/, (m, l) => l[0].toUpperCase() + l.slice(1))}. Nothing in the Tomb's books gives it a name.` : `${it.name}.`;
+    this.v.say('A pedestal', `A pedestal of black stone under a dome of crystal. ${seen[k] ? `You lift the black silk, a little, and look. ${named}\n\n${it.desc}` : 'Inside it, something lies wrapped in black silk.'} When you lean closer, the nearest Avatara turns its head.\n\n(It is one of the guild's World Items, and it is not yours. Lay a hand on it and the Avatara come down for you: ${AVATARA_GUARD} of them, golems in the likeness of the Supreme Beings who left. Win, and it is yours, and the Tomb is your enemy from then on.)`, opts);
+  }
+  avatara() { return Array.from({ length: AVATARA_GUARD }, (_, i) => unitFromMonster('avatara', 'enemy', { uid: 'avatara' + i })); }
+  silkFight(k) {
+    const g = this.g, q = PEDESTALS[k];
+    g.startBattle({ enemies: this.avatara(), allies: [], center: { x: 177, z: q.z }, title: 'The Avatara, in the Mausoleum', canFlee: false, from: { x: q.x < 177 ? 171 : 183, z: q.z }, meta: { deep: true, nazarick: true, lethal: false }, onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') return this.silkWon(k);
+      this.silkLost();
+    } });
+  }
+  silkWon(k) {
+    const g = this.g, S = this.S, id = UNDER_SILK[k], it = ITEMS[id];
+    CH.invAdd(S.inv, id, 1); g.gotCanon?.(id);
+    (NZ.naz(S).silkTaken ||= {})[k] = S.t;
+    g.sfx?.('levelup');
+    g.chronicle?.(`${S.player.name} robs the Treasury of the Great Tomb of Nazarick of ${it.name}.`, 'nazarick', { spoiler: true });
+    this.thief(`The last of the Avatara goes down across the pedestal's step, and does not get up. You take the black silk off ${it.name}, and it is yours. (You received: ${it.name}.)`, `You took ${it.name} from under the black silk in the Mausoleum of the Treasury of Nazarick.`);
+  }
+  // Beaten by the Avatara with your hand on the silk: put out of the Tomb with the Ring taken, and not let back in for
+  // two weeks, but not yet its enemy.
+  silkLost() {
+    const g = this.g, S = this.S, N = NZ.naz(S);
+    for (const c of g.partyChars()) c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.05));
+    NZ.addFavor(S, -40);
+    N.visitBan = dayOf(S.t) + 14;
+    this.forfeitRing();
+    g.journal('You laid a hand on what lies under the black silk in the Mausoleum of the Treasury of Nazarick, and the Avatara came down for you. Pandora\'s Actor took the Ring from you, and the Tomb put you out (−40 favour; no visits for two weeks).', true);
+    this.thrown = 'The Gate puts you down on the grassland, a long way from the white walls, aching in every bone. Your hand is bare.';
+    this.v.say('The Avatara', 'They are terrible. You come to on the floor of the Hall of Arms, every part of you hurting, and Pandora\'s Actor standing over you. He does not salute. He does not say "I did say". He holds out his glove, and waits, and you put the Ring of Ainz Ooal Gown in it.\n\n"The master has been told," he says. A Gate opens behind you.\n\n(Everyone with you is close to death. −40 favour with the Tomb; it will not have you as a guest for two weeks. The Ring is gone.)', [{ label: 'Step through the Gate', fn: () => g.leaveTomb('push') }]);
+  }
+  // The Ring off your hand, for good (or out of Pandora's Actor's pocket, where it stays).
+  forfeitRing() {
+    const g = this.g, S = this.S, N = NZ.naz(S);
+    for (const k of ['acc1', 'acc2']) if (S.player.equip[k] === 'ring_aog') S.player.equip[k] = null;
+    while (CH.invRemove(S.inv, 'ring_aog', 1));
+    this.ringHeld = null; N.ringWithPandora = null; N.ringTaken = S.t;
+    g.refreshPlayerModel?.();
+  }
+  // Taken what the Tomb did not give you: its enemy from now on, the Ring taken off your hand, and out of the Tomb by
+  // a Gate onto the grass. Its watch comes looking for you after (game.js nazarickPeriodic).
+  thief(lead, log) {
+    const g = this.g, S = this.S, N = NZ.naz(S);
+    this.forfeitRing();
+    N.stance = 'enemy'; N.heat = 100; N.huntDue = true; N.treasuryThief = S.t;
+    S.factions.nazarick = -100;
+    g.journal(`${log} The Tomb of Nazarick counts you its enemy now, and the Ring is gone from your hand.`, true);
+    this.thrown = 'The Gate puts you down on the grassland, a long way from the white walls, with the wind in your face. Behind you there is nothing but grass. For now.';
+    this.v.say('A thief in the Treasury', `${lead}\n\nThe clicking in the heaps has stopped. Pandora's Actor is standing at the doorway of the Hall of Arms, quite still, his cap under his arm. Then he is not Pandora's Actor any more: for a moment he is a tall figure in robes you have never seen, and then another, and another, the forms of the Forty-One going over him one after another, as if he cannot choose which of them should see this.\n\nHe settles back into himself. "The Ring," he says, and you give it to him, because there is no question of not giving it to him. "The master will want to speak to you himself. Not today." A Gate opens behind you.\n\n(The Tomb of Nazarick is your enemy from now on: its watch will come looking for you. The Ring of Ainz Ooal Gown is gone.)`, [{ label: 'Step through the Gate', fn: () => g.leaveTomb('push') }]);
+  }
+  // A heap of the Treasury's gold: a handful logged against your name, then a frown, then theft.
+  gold() {
+    const g = this.g, S = this.S, N = NZ.naz(S), took = N.goldTaken || 0, last = took >= GOLD_LIMIT || N.favor < GOLD_FAVOR;
+    const take = () => {
+      N.goldTaken = took + 1;
+      S.coin += GOLD_HANDFUL;
+      g.sfx?.('coin');
+      if (last) return this.thief(`You fill your hands with gold. Somewhere in the heaps the clicking stops, and does not start again. (+${fmtCoins(GOLD_HANDFUL)}.)`, 'You took gold from the heaps of the Treasury of Nazarick after the Tallyman had stopped logging it.');
+      NZ.addFavor(S, -GOLD_FAVOR);
+      const left = GOLD_LIMIT - N.goldTaken;
+      g.journal(`You took a handful of gold from the heaps of the Treasury of Nazarick, and the Tallyman logged it against your name (−${GOLD_FAVOR} favour).`);
+      this.v.say('The gold', `You fill your hands. The coins are heavier than they look, and warm. Somewhere in the heaps the clicking stops, and the Tallyman says, without looking up: "One handful. ${fmtCoins(GOLD_HANDFUL)}. Logged against your name." The clicking starts again.\n\n(+${fmtCoins(GOLD_HANDFUL)}. −${GOLD_FAVOR} favour with the Tomb. ${left > 0 ? `It will log ${left === 1 ? 'one more handful' : `${left} more handfuls`}; after that, it is theft.` : 'It will not log another: the next handful is theft.'})`);
+    };
+    this.v.say('The gold', `A heap of gold coin higher than your head, sliding a little at its edges. Every coin of it is YGGDRASIL gold: the gold the Tomb spends to keep itself as it is, and its master spends to raise its dead.${took ? `\n\n(The Tallyman has logged ${took} handful${took === 1 ? '' : 's'} against your name.)` : ''}`, [
+      { label: last ? `Take a handful (${fmtCoins(GOLD_HANDFUL)}): it will not be logged now; it is theft` : `Take a handful (${fmtCoins(GOLD_HANDFUL)}; the Tallyman logs it: −${GOLD_FAVOR} favour)`, fn: take },
+      { label: 'Leave it', fn: () => null },
+    ]);
+  }
+  // The racks of the Hall of Arms: Pandora's Actor lends one piece at a time, for a week, and writes it in his ledger.
+  rack() {
+    const S = this.S, N = NZ.naz(S), L = N.borrowed, day = dayOf(S.t);
+    if (L) {
+      const left = Math.max(0, Math.ceil((L.due - S.t) / DAY));
+      return this.v.say('The racks', `The arms and armour of the Supreme Beings, every piece polished. Pandora's Actor is at your elbow at once. "One at a time! You have ${ITEMS[L.id].name} out already: back in ${left} day${left === 1 ? '' : 's'}, if you please."`);
+    }
+    const can = loanable(S).sort((a, b) => hash2(day, a.length + a.charCodeAt(0), 4271) - hash2(day, b.length + b.charCodeAt(0), 4271)).slice(0, 6);
+    const opts = can.map((id) => ({ label: `Ask to borrow ${ITEMS[id].name}`, fn: () => this.lend(id) }));
+    opts.push({ label: 'Just look', fn: () => null });
+    this.v.say('The racks', `The arms and armour of the Supreme Beings' collection, on racks and stands all down the wall, every piece polished. ${can.length ? 'Pandora\'s Actor is at your elbow at once, ledger open. "One may borrow, of course! One piece at a time, signed out, back within the week."' : 'Pandora\'s Actor is at your elbow at once. "Everything here that I may lend you, you have already! How wonderful."'}\n\n(A piece borrowed is yours to use for ${LOAN_DAYS} days. Bring it back to him in time; if you do not, he will come for it, and the Tomb will remember.)`, opts);
+  }
+  lend(id) {
+    const g = this.g, S = this.S, it = ITEMS[id];
+    CH.invAdd(S.inv, id, 1);
+    NZ.naz(S).borrowed = { id, due: S.t + LOAN_DAYS * DAY };
+    g.journal(`Pandora's Actor lent you ${it.name} from the Hall of Arms of the Treasury of Nazarick, to be brought back within ${LOAN_DAYS} days.`, true);
+    this.v.say('Pandora\'s Actor', `He lifts ${it.name} down himself, turns it once in the lamplight as if to say goodbye to it, and puts it in your hands. Then he writes in his ledger with a great flourish. "Signed out. ${LOAN_DAYS} days!"\n\n(You received: ${it.name}, on loan.)`);
+  }
+  giveBack() {
+    const g = this.g, S = this.S, N = NZ.naz(S), L = N.borrowed, it = ITEMS[L.id];
+    if (!takeBack(g, L.id)) return this.v.say('Pandora\'s Actor', `"${it.name}?" He looks at your empty hands, and then at you. "I shall wait, then. Until the day it is due."`);
+    N.borrowed = null;
+    NZ.addFavor(S, 3);
+    g.journal(`You gave ${it.name} back to Pandora's Actor in the Treasury of Nazarick, in time.`);
+    this.v.say('Pandora\'s Actor', `He takes ${it.name} back with both gloves, polishes it on his sleeve though it does not need it, and hangs it in its place. "Returned! In good order, and in good time." A line through the ledger. "You may borrow again."\n\n(+3 favour with the Tomb.)`);
   }
   // Each half second in the Treasury: the Mausoleum, with or without the Ring; and the Ring back from Pandora on the
   // way out.
@@ -404,6 +563,51 @@ export class TombFloor extends Household {
     if (P.z >= T.maus.z - 3 && P.z < T.maus.z && NZ.ringBearer(this.S) && !this.warned) { this.warned = true; this.g.ui.toast('"The Ring!" Pandora\'s Actor calls after you. "Not in there with the Ring on!"', 5000); }
     if (P.z < TREASURY_DOOR.z && this.ringHeld) this.giveRingBack(false);
     return false;
+  }
+
+  // ------------------------------------------------------------------ the Eighth Floor: Victim
+  // Victim keeps its watch by the foot of the stair on the days its orders put it there (data/named_days.js). It is
+  // the weakest of the Guardians, and made to be: when it dies, it binds everyone round it where they stand (rpg/
+  // combat.js kill, monsters.js deathBind), and its floor's other defenders do the rest.
+  victimUnits() {
+    const dk = (i) => unitFromMonster('death_knight', 'enemy', { uid: 'victim_dk' + i });
+    return [unitFromMonster('victim', 'enemy', { uid: 'victim' }), dk(0), dk(1)];
+  }
+  victim() {
+    const g = this.g, S = this.S;
+    NZ.meetFolk(S, ['victim']);
+    this.v.say('Victim', `Something hangs in the air a little way from the foot of the stair, a head higher than you: small, pink, curled up like a child not yet born, with a ring of pale light over its head and two bare branches for wings, a cord trailing below it. It does not need the branches to stay where it is. It turns slowly in the wind, and looks at you with great dark eyes.\n\nIt speaks. The words are not in any language you know, but they are beautiful, and they are certainly words.${NZ.ringBearer(S) ? ' It dips in the air when it sees the Ring, like a bow.' : ''}\n\n(Victim, Guardian of the Eighth Floor. The story makes it the weakest of the Guardians in a fight, and says its worth is in its death: dying, it holds every enemy round it where they stand. How long, and how far, are this game's.)`, [
+      { label: 'Listen to it', fn: () => this.v.say('Victim', 'You stand and listen. It goes on for a long time, rising and falling, patient, like someone explaining something important to a child. You understand none of it. The Tomb\'s people say it speaks the tongue of angels, Enochian, and that the master understands it, a little.\n\nWhen it stops, it waits, as if for an answer. Then it turns back to the stair.') },
+      { label: 'Attack it', fight: true, threat: g.threat(this.victimUnits()), fn: () => this.victimFight() },
+      { label: 'Leave it to its watch', fn: () => null },
+    ]);
+  }
+  victimFight() {
+    const g = this.g, S = this.S, N = NZ.naz(S);
+    N.stance = 'enemy'; N.heat = 100;
+    S.factions.nazarick = Math.min(S.factions.nazarick || 0, -60);
+    g.journal('You attacked Victim, Guardian of the Eighth Floor of the Great Tomb of Nazarick. The Tomb counts you its enemy now.', true);
+    g.startBattle({ enemies: this.victimUnits(), allies: [], center: { x: VICTIM_AT.x, z: VICTIM_AT.z }, title: 'Victim, on the Eighth Floor', canFlee: false, from: VICTIM_AT, meta: { deep: true, nazarick: true, lethal: false }, onEnd: (res) => {
+      g.mode = 'scene';
+      if (res.state === 'victory') return this.victimWon();
+      this.victimLost();
+    } });
+  }
+  victimWon() {
+    const g = this.g, S = this.S;
+    this.v.drop('victim_f8');
+    g.nazarickFallen('victim');
+    this.forfeitRing();
+    NZ.naz(S).huntDue = true;
+    this.thrown = 'The Gate puts you down on the grassland, a long way from the white walls. The pink light is still in your eyes when you shut them.';
+    this.v.say('The Eighth Floor', 'Victim is dead, and the last of its knights is down, and the wind goes on blowing across the wilderness as if nothing had happened.\n\nThen the whole floor is looking at you. The knight in white at the edge of the wilderness has stopped walking. Something under the great tree has stopped being busy. A Gate opens at your back, and a voice inside your head, deep and calm and very cold, says: "Out." The Ring is gone from your hand before you have stepped through.\n\n(You have killed a Guardian of the Great Tomb of Nazarick. Its master can raise the dead: he will raise Victim, and then the Tomb will come for you. The Ring of Ainz Ooal Gown is gone.)', [{ label: 'Step through the Gate', fn: () => g.leaveTomb('push') }]);
+  }
+  // Beaten on its floor: carried out, and its watch takes you (scenes.js watchTaken: its prison, or worse).
+  victimLost() {
+    const g = this.g;
+    this.forfeitRing();
+    this.silent = true; // no word on the way out: its watch has you (scenes.js watchTaken)
+    this.v.say('The Eighth Floor', 'The pink light holds you where you stand, and the knights in black come on, and there is nothing you can do about any of it.\n\n(The Ring of Ainz Ooal Gown is gone.)', [{ label: 'Continue', fn: () => { g.leaveTomb('push'); g.scenes.watchTaken(true); } }]);
   }
 
   // ------------------------------------------------------------------ the Tenth Floor: the Throne Room
@@ -476,6 +680,8 @@ export class TombFloor extends Household {
   }
   despawn() { this.giveRingBack(false); super.despawn(); }
   afterword() {
+    if (this.silent) { this.silent = false; return null; }
+    if (this.thrown) { const t = this.thrown; this.thrown = null; return this.v.say('Out', t); }
     return this.v.say('Back', `The Gate lets you out where you stood. For a while afterwards you can still feel ${{ f5: 'the cold of the Glacier', f7: 'the heat of the lava', f8: 'that wind', treasury: 'the weight of all that gold' }[this.D.id] || 'the dark of the catacombs'} on your skin.`);
   }
 }

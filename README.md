@@ -1424,7 +1424,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   invented:
   - **Sealed chests in the wild:**
     - Seeds of the World Tree: the Great Forest, opens for an adamantite plate;
-    - World Savior: the Katze Plains, after a Soul Eater is beaten;
+    - World Savior: the heart of the Katze Plains, in the bone-chained coffer (below);
     - Ouroboros: the north, after Shalltear is beaten;
     - Two-Worlds Mandala: the east, opens for an orichalcum plate.
   - **The Treasury of Nazarick:** the Mirror and the Caloric Stone, as the last two gifts.
@@ -1439,6 +1439,35 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     part of Ainz.
   - The Ring of Sustenance: nobody in this game needs food or sleep, so it would do nothing.
   - World Savior and Ouroboros are named in the story, but most of what they do here is this game's own reading.
+- **The bone-chained coffer** (`js/sim/savior.js`). The story names World Savior as one of the Twenty and says
+  nothing of where it lies. Everything here is this game's invention: the coffer, its chains, the guardians, the
+  last bearer and their pages. It was a chest that opened once one Soul Eater (level 34) was beaten, which put the
+  strongest club in the game within reach of a low-level party. Now:
+  1. Touch the coffer at the heart of the Plains and you see three chains of bone running out of it into the fog,
+     west, south and east. A quest starts, and the three chain sites appear on the map.
+  2. Each site has two fights: a guard, then the chain's holder. Beat both and the chain breaks, and you find a
+     page of the club's last bearer on the holder.
+     - **The Drowned Muster** (west): four Fog Knights (level 74), then **the Hollow Marshal** (80, flamberge
+       and tower shield) with three more.
+     - **The Bone Wallow** (south): three Soul Eaters raised to level 76 and a Chain Wraith (80), then **the
+       Elder Soul Eater** (84) with two more Soul Eaters (78).
+     - **The Tally Stones** (east): two Grave Liches (78) and a Fog Knight, then **the Tallykeeper** (87), a lich
+       with Blasphemy, Greater Word of Curse and Soul Siphon, a Grave Lich and a Chain Wraith.
+  3. When all three chains are broken, the ground under the coffer heaves and **the Chain-Warden** (90) rises,
+     with two Chain Wraiths and a Fog Knight (82). Beat it for the last page, and the seal is gone.
+  4. The coffer's lock (grade 3) is still to be picked or forced. Once the club is out, the quest is done.
+  - The sites hold their ground until you challenge them, and none comes back once beaten. There is no fleeing
+    from a holder or the Warden, nor from the Soul Eaters; you can rest between fights.
+  - What it takes, in the game's own auto battles, for five people (three fighters and two clerics in the best
+    gear the shops sell, four potions), from a few runs of each fight:
+    - level 70 loses every fight;
+    - level 80 loses to the Hollow Marshal, the Tallykeeper and the Warden every time, and beats the Elder Soul
+      Eater three times in four;
+    - level 90 beats the Marshal and the Elder Soul Eater, but the Tallykeeper and the Warden each win five times
+      in six;
+    - level 100 beats the Tallykeeper every time and the Warden five times in six.
+  - A save that opened the coffer before this change, with the club still inside, finds it chained.
+  - The holders' stakes and chains are built in the world, and go when their chain breaks.
 
 **The story's fighters and their kits** (`js/data/monsters.js`, `js/data/treasure.js`)
 - **Ainz Ooal Gown** fights with the magic the story shows him using:

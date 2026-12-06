@@ -103,7 +103,10 @@ export function callingSwap(c, id, calling = callingOf(c)) { return FORM_OF[id]?
 
 // The form a spell takes in this character's hands: an undead cleric's Light Healing is Dark Mending,
 // a demon's Holy Smite is Hellfire Smite (data/raceclass.js).
-export function raceSwap(c, id) { return ENERGY[RACE_ENERGY[c.race]]?.swap[id] || id; }
+// Every undead race channels negative energy, listed in RACE_ENERGY or not: a Death Knight's or a ghost's Light Healing
+// would otherwise burn it.
+const energyKey = (race) => RACE_ENERGY[race] || (RACES[race]?.undead ? 'death' : null);
+export function raceSwap(c, id) { return ENERGY[energyKey(c.race)]?.swap[id] || id; }
 // The racial class features this character has: one per class family they have a level in.
 export function raceFeatures(c) {
   const fams = new Set(Object.keys(c.classes || {}).map((k) => FAMILY[k]).filter(Boolean));
@@ -111,7 +114,7 @@ export function raceFeatures(c) {
 }
 // The feature a race gets from a class (its family's), and the race's kind of divine energy.
 export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f && RACE_CLASS[race]?.[f] ? rcId(race, f) : null; }
-export function energyOf(race) { return ENERGY[RACE_ENERGY[race]] || null; }
+export function energyOf(race) { return ENERGY[energyKey(race)] || null; }
 // Every ability the character can use (active and passive).
 export function knownAbilities(c) {
   const set = new Set(['attack']), formed = new Set();

@@ -23,7 +23,7 @@ export const FAMILY = {
 export const FAMILY_NAME = { martial: 'Warriors', hunter: 'Rangers', shadow: 'Rogues', divine: 'Priests', arcane: 'Arcane casters', nature: 'Druids', monk: 'Monks' };
 
 // Which spells change for each kind of energy.
-export const RACE_ENERGY = { vampire: 'death', skeleton: 'death', zombie: 'death', dullahan: 'death', demon: 'infernal' };
+export const RACE_ENERGY = { vampire: 'death', skeleton: 'death', zombie: 'death', dullahan: 'death', death_knight: 'death', ghost: 'death', demon: 'infernal' };
 export const ENERGY = {
   death: {
     name: 'Negative energy',

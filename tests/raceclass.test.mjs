@@ -190,3 +190,26 @@ test('race traits that were only words now work', () => {
   const mg = b.attackCalc(gob, t, ABILITIES.attack, true).mult, mh = b.attackCalc(man, t, ABILITIES.attack, true).mult;
   assert.ok(mg - mh >= 0.15 - 1e-9, `goblin sneak attacks +15% (${mg} vs ${mh})`);
 });
+
+// Every undead race channels negative energy, not only the ones first listed: a Death Knight or Ghost Cleric's
+// own healing used to be life energy and burn it (Light Healing took 42 HP off a level-10 Death Knight).
+test('every undead race heals with negative energy, and its healing mends it', async () => {
+  const { RACES } = await import('../js/data/races.js');
+  const flat = () => ({ w: 13, h: 11, ox: 0, oz: 0, height: new Int16Array(143).fill(20), blocked: new Uint8Array(143), water: new Uint8Array(143), blockH: new Float32Array(143) });
+  const undead = Object.keys(RACES).filter((r) => RACES[r].undead);
+  assert.ok(undead.includes('death_knight') && undead.includes('ghost'));
+  for (const race of undead) {
+    assert.equal(CH.energyOf(race)?.name, 'Negative energy', race);
+    const c = CH.newCharacter({ name: 'x', race, cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 } });
+    for (let i = 0; i < 9; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'cleric'); }
+    const k = CH.knownAbilities(c);
+    assert.ok(k.includes('dark_mending') && !k.includes('light_healing'), `${race}: ${k.join(',')}`);
+    const u = unitFromChar(c, 'ally'); u.x = 3; u.z = 5;
+    const e = unitFromMonster('goblin', 'enemy'); e.x = 10; e.z = 5;
+    const b = new Battle({ grid: flat(), seed: 3, allies: [u], enemies: [e], inv: [] });
+    u.hp = Math.round(u.maxHp / 2); const h0 = u.hp;
+    b.cur = u; b.startTurn(u); u.acted = false; u.mp = u.maxMp;
+    b.act(u, 'dark_mending', u.x, u.z);
+    assert.ok(u.hp > h0, `${race}: its own healing mends it (${h0} -> ${u.hp})`);
+  }
+});

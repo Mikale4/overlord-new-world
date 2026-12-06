@@ -594,8 +594,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - a Skeleton warrior blocks with a shield, and a Demon mage's fire burns 15% hotter;
   - an Angel soldier hits the undead and demons 15% harder.
   Creation shows your race's feature for every family, and the class step and class cards say what yours will be.
-- **Undead and demons pray to other powers.** A Human Cleric heals with life. A Zombie, Skeleton or Vampire Cleric (or
-  Druid) channels negative energy instead:
+- **Undead and demons pray to other powers.** A Human Cleric heals with life. Every undead Cleric (or Druid) channels
+  negative energy instead, whatever the race: Zombie, Skeleton, Vampire, Dullahan, Death Knight or Ghost:
   - Dark Mending, Dark Cure Wounds and Mass Dark Cure mend the undead, the caster included, and wither the living;
     the battle preview warns before you aim one at a living friend.
   - Unholy Smite replaces Holy Smite, and Desecrate (defiled ground that heals your undead and withers living foes)

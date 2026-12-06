@@ -719,6 +719,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - a **Moonwell Amulet** (3% each turn, +10% max MP and +2 magic defence; level 18, the magic shop from Mithril
       rank, the crypt's hoard, the Elder Lich);
     - a Shaman's Spirit Circle and Mana Potions.
+- **Counter-attacks.** When an adjacent foe lands a weapon blow on you, you may strike back with a plain Attack. Spells
+  are never answered, nor are blows while you hold a bow or gun or cannot act. Each hit of a multi-hit strike can be
+  answered. The chances add up, and past 100% every blow is answered:
+  - **Race, by the kind of job** (data/raceclass.js):
+    - Insectoid with a warrior's job, 15% (and Deflect Missiles); Insectoid monk, 15%.
+    - Lizardman with a warrior's job, 15%; Lizardman monk, 10%.
+    - Dark Elf with a warrior's job, 10%.
+    - Slime with a warrior's job, 10%.
+    - Skeleton on the Steel calling (Bone Spurs), 10%.
+    - A character with levels in both a warrior's job and Monk gets both of their race's features.
+  - **Sword Master**'s Martial Art: Field (Sword Master level 4, with a sword or katana in hand): 35%.
+  - **Shields**: a Spiked Shield, 10%; a Tourney Shield, 8%.
+  - **On Guard**, +50% until your next turn:
+    - Guard Stance: a Fighter, Knight, Sword Master or Sword Saint who ends a turn without acting.
+    - Mind's Eye: Samurai level 5.
+    - Martial Art: Instant Counter, 2 turns. Its manual is sold at the Armoury from Silver rank, and anyone whose
+      job teaches martial arts can learn it.
+  - A Samurai's counter is drawn from the sheath when the blade is sheathed, with the Drawn Blade bonus.
 - Every effect leans on the stat it should:
   - **Spells.** Arcane and necromantic spells (Spell power), plus an arcane caster's MP, come from Intelligence.
     Nature spells (Nature power), divine magic (Healing power), and a druid's or cleric's MP come from Wisdom.

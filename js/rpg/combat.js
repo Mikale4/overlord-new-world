@@ -471,8 +471,8 @@ export class Battle {
     u.sp = u.s.endless ? u.maxSp : Math.min(u.maxSp, u.sp + Math.max(1, Math.round(u.maxSp * 0.06))); // the Gauntlets of Endurance: no fatigue
     const dis = u.statuses.find((s) => DISABLING.has(s.id));
     if (dis) { this.emit({ type: 'skip', uid: u.uid, text: `${u.name} is ${STATUS_NAMES[dis.id].toLowerCase()} and cannot act.` }); this.skipTurn = true; }
-    // stances from the previous round end
-    u.statuses = u.statuses.filter((s) => !STANCES.has(s.id));
+    // stances from the previous round end; one held longer (Heavy Fortress, Instant Counter: 2 turns) counts a turn off
+    u.statuses = u.statuses.filter((s) => !STANCES.has(s.id) || --s.turns > 0);
   }
   endTurn(u, forced = false) {
     if (!forced && !u.acted && !u.moved) u.statuses.push({ id: 'defend', turns: 1 });

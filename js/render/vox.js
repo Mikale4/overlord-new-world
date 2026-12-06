@@ -1,7 +1,7 @@
 // The voxel kit from Trap Trick (Mikale4/trap-trick, js/voxel.js), ported to an ES module for this game:
 // a sparse paintable grid, a face-culled mesher with baked ambient occlusion, fine face paint and
 // per-voxel colour jitter, and jointed models built from parts painted in one shared model space.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 /* ============================================================================
    voxel.js -- the voxel kit for Trap Trick.
 

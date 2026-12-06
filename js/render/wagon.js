@@ -3,7 +3,7 @@
 // iron, spoked wheels with iron tyres that turn as it rolls, canvas over five bent hoops, cargo you can see
 // through the open back, a driver's bench and footboard, the tongue and traces out to two harnessed horses, and
 // the driver himself. Facing +z; the origin is on the ground under the middle of the bed.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { presetModel, humanoid, randomLook } from './models.js';
 

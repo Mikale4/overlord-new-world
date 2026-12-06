@@ -4,23 +4,21 @@ An unofficial, noncommercial fan-game prototype inspired by *Overlord*. You are 
 Nazarick: you are someone else who woke up in the New World around the same time as Momonga, at level 1, with basic
 gear and no special treatment. The world, Nazarick and the canon timeline carry on whether you are there or not.
 
-It is a browser game: voxel world rendered with three.js (vendored in `../vendor/three`), plain ES modules, no build step.
+It is a browser game: voxel world rendered with three.js (vendored in `vendor/three`), plain ES modules, no build step.
 
 ## Running it
 
-ES modules need a web server (opening the file directly will not work). Serve the **repository root** (the game imports
-`../vendor/three`) and open `/overlord/`:
+ES modules need a web server (opening the file directly will not work). Serve the repository root and open it:
 
 ```sh
-cd phone            # repository root
-python3 -m http.server 8000
-# then open http://localhost:8000/overlord/
+npm start           # Node 20+, no dependencies to install; serves http://localhost:8080/
+# or: python3 -m http.server 8000, then open http://localhost:8000/
 ```
 
-Any static server works. Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves), and
+Any static server works (set `PORT` to change the port `npm start` uses). Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves), and
 any of them can be exported to a file and imported on another browser or device.
 
-Tests (Node 20+): `cd overlord && node --test tests/*.test.mjs`
+Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 
 ## Controls
 

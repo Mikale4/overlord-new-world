@@ -2,7 +2,7 @@
 // at the foe, long two-handers ride on the shoulder at rest and take both hands in a fight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from '../../vendor/three/three.module.min.js';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { humanoid, animate, playAction } from '../js/render/models.js';
 import { FOLK_S } from '../js/render/folk.js';
 

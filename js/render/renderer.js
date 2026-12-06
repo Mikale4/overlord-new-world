@@ -1,5 +1,5 @@
 // three.js scene: terrain chunks with a custom light model, sky, clouds, weather and model lighting.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { meshChunk } from '../world/mesher.js';
 import { WORLD } from '../world/geo.js';
 import { clamp, lerp, smoothstep, hash2 } from '../core/math.js';

@@ -3,7 +3,7 @@
 // with lipped mouths full of teeth opening in the trunk and dripping green, and a crown of tentacles that writhe.
 // Built at the people's 2.4 cm voxels and scaled up (about 6.7 m tall). Every tentacle is a chain of joints, so it
 // moves: the crown sways, the hanging arms lash when it attacks, the great mouth opens and the legs stamp.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { assemble, meshModel, cachedGeo, BEAST_OPTS } from './folk.js';
 

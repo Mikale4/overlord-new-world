@@ -1,7 +1,7 @@
 // A small live 3D view of one character, for screens over the game (designing the people you make): its own
 // little renderer, scene, lights and camera on a canvas in the window. Drag to turn the figure. It stops and frees
 // itself when its canvas leaves the page.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { animate, disposeModel } from './models.js';
 
 export class Portrait {

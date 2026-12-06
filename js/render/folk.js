@@ -3,7 +3,7 @@
 // ears, tusks, snouts, horns, wings, halos, bones, chitin, metal), armour (mail, plate, leather, hide, robes),
 // closed helms, hoods and masks, capes, shields and weapons. The result is wired to the same rig contract as
 // the old blocky models, so models.js animates it unchanged (plus knees and elbows).
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { PEOPLE } from './people.js';
 import { ainzRegalia, guildStaff } from './ainz.js';

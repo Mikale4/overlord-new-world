@@ -1,5 +1,5 @@
 // Voxel character and monster models built from small voxel grids, with simple procedural animation.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, FOLK_S, raceHair } from './folk.js';
 import { buildBeast, buildDragon } from './beasts.js';

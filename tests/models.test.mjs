@@ -1,7 +1,7 @@
 // The detailed models build for every animal and a spread of people, with the joints models.js animates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from '../../vendor/three/three.module.min.js';
+import * as THREE from '../vendor/three/three.module.min.js';
 import { buildBeast, BEASTS } from '../js/render/beasts.js';
 import { buildFolk, rigFolk } from '../js/render/folk.js';
 import { buildHorror } from '../js/render/horror.js';

@@ -2,7 +2,7 @@
 // at the same 2.4 cm voxels as the people (folk.js): fur that darkens along the back and pales under the belly,
 // eyes, ears, teeth, claws, hooves and tack, with jointed knees, jaw and tail. Wired to the quad rig contract
 // that models.js animates ({ body, torso, head, legs: [FL, FR, BL, BR], tail, kind: 'quad' }) plus shins and jaw.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 import { assemble, meshModel, cachedGeo, BEAST_OPTS } from './folk.js';
 

@@ -2,7 +2,7 @@
 // about by a manservant. This is this game's own drawing of him: a small penguin, black back and white front, an
 // orange beak and feet, a gold bow tie, held up in front of his bearer's chest (game/ninth.js puts him there).
 // Built from 2.5 cm voxels, facing +z, the origin under his feet.
-import * as THREE from '../../../vendor/three/three.module.min.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { VX } from './vox.js';
 
 const S = 0.025;

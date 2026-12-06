@@ -18,7 +18,7 @@
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { newPlan, Painter } from './structures.js';
-import { idx, computeTop, tree, blob } from './gen.js';
+import { idx, computeTop, tree, blob, quarters } from './gen.js';
 import { fbm, hash2, smoothstep, clamp } from '../core/math.js';
 import { DEEP_Z, deepZ, deepColumn, paintDeep, deepRegion, deepColour, libColour, libRegion, DEEP_LANDMARKS } from './deep.js';
 
@@ -287,6 +287,20 @@ export const SPOTS = {
   cocytusHome: { x: DOME5.x - 1, y: BASE + 1, z: DOME5.z, yaw: Math.PI / 2 }, // in Snowball Earth, facing its door
 };
 
+// The low ground of the Fifth and Sixth Floors (TombGenerator.generate) stays off every way and spot their people walk
+// and stand on, and off where a guest comes out and the arches: those are set at the floor's own height.
+const KEEP_FLAT = new Set();
+const flatAt = (x, z, r = 1) => { for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) KEEP_FLAT.add((Math.floor(x) + dx) * 4096 + Math.floor(z) + dz); };
+const flatLine = (a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * 2)); for (let j = 0; j <= n; j++) flatAt(a.x + ((b.x - a.x) * j) / n + 0.5, a.z + ((b.z - a.z) * j) / n + 0.5); };
+for (const [places, start] of [[FIFTH_PLACES, () => SPOTS.fifthIn], [SIXTH_PLACES, (P) => ({ x: P.via[0]?.x ?? P.at.x, z: PATH6.z })]]) {
+  for (const P of Object.values(places)) {
+    const way = [start(P), ...P.via, P.at];
+    for (let k = 1; k < way.length; k++) flatLine(way[k - 1], way[k]);
+    for (const s of P.spots) { const pts = [P.at, ...(s.via || []), s]; for (let k = 1; k < pts.length; k++) flatLine(pts[k - 1], pts[k]); if (s.bed) flatAt(s.bed.x, s.bed.z); }
+  }
+}
+for (const s of Object.values(SPOTS)) for (const p of [s].flat()) if (p.x != null && (p.x < 70 || sixthZ(p.z))) flatAt(p.x, p.z, 3);
+
 // ------------------------------------------------------------------------------------------ the land
 // The top of the ground in a column outside the rooms: the cliffs of ice round the snowfield, rock elsewhere.
 function cliff(x, z) {
@@ -341,9 +355,11 @@ export class TombGenerator {
   mapImage() { return tombMapImage(); }
 
   generate(cx, cz) {
-    const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS);
+    const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS), part = new Uint16Array(CS * CS);
     const x0 = cx * CS, z0 = cz * CS;
-    const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
+    const chunk = { cx, cz, data, biome, heights, part, top: new Int16Array(CS * CS), version: 0 };
+    // the low top of the ground (world/gen.js): `lift` metres of the surface's own stuff on the floor at BASE
+    const low = (lx, lz, lift, blk) => { const q = lift > 0 && !KEEP_FLAT.has((x0 + lx) * 4096 + z0 + lz) ? quarters(BASE + Math.min(0.99, lift), BASE) : 0; if (q) { data[idx(lx, BASE + 1, lz)] = blk; part[lz * CS + lx] = ((BASE + 1) << 2) | q; } return q ? 1 : 0; };
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const x = x0 + lx, z = z0 + lz;
       biome[lz * CS + lx] = sixthZ(z) ? BIOME.FOREST : deepZ(z) ? BIOME.PLAINS : fifth(x) ? BIOME.SNOW : BIOME.PLAINS;
@@ -356,8 +372,10 @@ export class TombGenerator {
         for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = e < 0 ? (y > h - 2 ? B.DARKSTONE : B.STONE) : y < BASE - 3 ? B.STONE : y < h ? (h > BASE ? B.STONE : B.DIRT) : h > BASE ? B.MOSS : B.GRASS;
         if (e >= 0 && h > BASE && hash2(x, z, 6075) < 0.55) data[idx(lx, h + 1, lz)] = B.LEAVES; // green hanging over the top of the walls
         if (e >= 3 && !onPath6(x, z) && amphQ(x, z) >= 1.02 && !inBox(ORCHARD, x, z)) {
+          // the jungle floor rises and falls in low mounds, a quarter to three quarters of a metre, away from the paths
+          const up = h === BASE ? low(lx, lz, (fbm(x / 9, z / 9, 6081, 2) - 0.47) * 2.4 * smoothstep(3, 6, e) * (onPath6(x - 1, z) || onPath6(x + 1, z) || onPath6(x, z - 1) || onPath6(x, z + 1) ? 0 : 1), B.GRASS) : 0;
           const r = hash2(x, z, 6077);
-          if (r < 0.16) data[idx(lx, BASE + 1, lz)] = r < 0.012 ? B.FLOWER_RED : r < 0.022 ? B.FLOWER_YELLOW : r < 0.03 ? B.MUSHROOM : B.TALLGRASS;
+          if (r < 0.16) data[idx(lx, BASE + 1 + up, lz)] = r < 0.012 ? B.FLOWER_RED : r < 0.022 ? B.FLOWER_YELLOW : r < 0.03 ? B.MUSHROOM : B.TALLGRASS;
         }
       } else if (fifth(x)) {
         // the Glacier: snow over ice over rock, cliffs of ice round it; a frozen pool or two in the snow
@@ -365,6 +383,8 @@ export class TombGenerator {
         heights[lz * CS + lx] = h;
         for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = y < BASE - 4 ? B.STONE : y === h ? (d >= 1 && h > BASE + 3 && hash2(x, z, 51) < 0.35 ? B.ICE : B.SNOW) : y > BASE - 2 ? B.ICE : B.STONE;
         if (d < 1 && fbm(x / 7, z / 7, 991, 2) > 0.68 && !inBox(YARD, x, z, 2) && !inBox(PRISON, x, z, 2)) data[idx(lx, BASE, lz)] = B.ICE;
+        // drifts of snow on the field, a quarter to three quarters of a metre deep, clear of the prison, the house and the dome
+        else if (d < 1 && !inBox(YARD, x, z, 3) && !inBox(PRISON, x, z, 3) && !inBox(HOUSE5, x, z, 3) && Math.hypot(x - DOME5.x, z - DOME5.z) > DOME5.r + 12) low(lx, lz, (fbm(x / 6, z / 11, 5521, 2) - 0.5) * 2.6, B.SNOW);
       } else {
         // the Tenth Floor: solid rock, the rooms cut out of it below (and, higher over the cavern, the Fourth Floor)
         const top = inBox(LAKE, x, z, 2) ? LAKE.top + 2 : BASE + 20;

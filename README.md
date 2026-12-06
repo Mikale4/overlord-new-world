@@ -485,9 +485,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   dullahan battle maid, wears her head on her neck, held on by her choker, and can take it off. So a Dullahan's head
   sits on its collar by default, as hers does. The Race row also lets you carry it in your arm or have it float
   above the collar; those two are this game's own.
-- 31 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
-  Frost Giant, Naga, Zern, Lizardman, Birdman, Werewolf, Dragonoid, Vampire, Skeleton, Zombie, Dullahan, Demon, Angel,
-  Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
+- 35 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
+  Frost Giant, Naga, Zern, Lizardman, Birdman, Werewolf, Dragonoid, Frost Dragon, Vampire, Skeleton, Zombie,
+  Dullahan, Death Knight, Ghost, Demon, Succubus, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
   has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
   and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
   goblins are harder to notice and hit 15% harder from behind or from hiding, and lizardmen swim 60% faster.
@@ -540,8 +540,53 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Tob, trolls, frost giants and quagoa in the Azerlisia Foothills; the other four peoples' homelands are off the map.
   A hood hides a troll, quagoa or zern less well than a human-shaped body, and a giant, a naga or a birdman hardly at
   all.
+- **A dragon, two of the dead and a devil**, four more. What each is in the books is canon; the numbers, the class
+  lines and the rules marked below are this game's:
+  - **Frost Dragon** (the frost dragons of the Azerlisia Mountains: Olasird'arc and his son Hejinmal held the
+    dwarves' old capital, Feo Berkana): you play a young one. +3 Strength and Constitution, +20% max HP, +3 defence,
+    cold 75% weaker, fire +50%, flies, darkvision, but −4 evasion. It is drawn as the dragon it is, on four legs
+    (scales, underside, eyes and horns are yours to choose), and grows as it gains levels, to half again its starting
+    size by level 25. A dragon wears nothing but two rings or amulets and holds nothing: it fights with its own claws
+    and teeth (slashing, growing with its level, and monk training adds to them as to a fist). It cannot be a Ranger,
+    Gunner, Samurai, Alchemist, Thief or Bard (no hands for a bow, a gun, a sheath, flasks, lockpicks or a lute); the
+    creation screen does not offer them and the level-up screen never shows them. A Fighter's Shield Bash is a blow of
+    the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
+    Dragon (Rime Breath, a line of frost; Wing Buffet), then Dragon Lord at level 40 (Dragon Fear; Fortress), with
+    branches Wyrm Ravager (Wyrm Rake) and Frostwyrm Sorcerer (Glacial Storm). A frost dragon lives about 1,500 years
+    in this game's reckoning.
+  - **Death Knight** (the undead knight Ainz makes with Create Undead: a tower shield, a flamberge, red points of
+    light for eyes): +3 Strength, +2 Constitution, +10% max HP, undead (holy +50%, negative energy heals it, immune to
+    poison, sleep, fear and bleeding). Two rules are the books' own: once a battle it survives a killing blow at 1 HP,
+    and anyone humanoid and living it kills rises as a squire zombie on its side. It is drawn a head taller than a man,
+    bulky, grey-skinned, with glowing veins if you want them. Its kit has an iron helm and an iron shield. Its line:
+    Death Knight (Taunt; Undead Fortitude), then Dread Knight at level 25 (Raise Squires; Dread), with branches
+    Flamberge Knight (Flamberge Sweep) and Grave Chaplain (Funeral Rite).
+  - **Ghost** (one of the books' kinds of undead; where they come from in this game, the restless dead, is this
+    game's): +2 Dexterity, +1 Wisdom, slashing,
+    piercing and blunt damage halved, holy +50%, undead, flies, sneaks 20% more quietly, darkvision. No feet (it can
+    wear no boots); below the waist it trails away into a wisp (long, short, or bound in chains) and its whole body is
+    drawn half see-through, so a hood hides it hardly at all. Its kit is clothes, not armour. Its line: Ghost
+    (Chilling Touch; Evasion), then Wraith at level 22 (Wail of the Dead; Mist Form), with branches Poltergeist (Hurl)
+    and Phantom Caster (Soul Siphon).
+  - **Succubus** (Albedo, Overseer of the Floor Guardians, is one: black wings at her hips, horns at her temples):
+    +3 Charisma, +1 Dexterity and Intelligence, mind effects halved, holy +50%, flies, darkvision, and the Charm and
+    Sleep she casts on a foe last a turn longer. Drawn with wings at the hips (black or a colour of your own) and
+    curled, straight or small horns. A devil does not age. Its line: Succubus (Enthralling Kiss; Charm Gaze), then
+    Queen of the Night at level 30 (Dream Feast; Fear Aura), with branches Dusk Knight (Wing Strike) and Tempter
+    (Honeyed Lies).
+
+  Each of the four has its racial skills in a form for every calling, a feature for each of the seven class families,
+  a starting kit of its own, and its own lines from townsfolk who see it. None of the four can call kin: the frost
+  dragons of the mountains do not follow a hatchling, and the dead and the devils have no homeland on the map.
+  Sources for what is canon: [Overlord Wiki: Frost Dragon](https://overlordmaruyama.fandom.com/wiki/Frost_Dragon),
+  [Dragon](https://overlordmaruyama.fandom.com/wiki/Dragon),
+  [Dragon Lords](https://overlordmaruyama.fandom.com/wiki/Dragon_Lords),
+  [Wild Death Knight](https://overlordmaruyama.fandom.com/wiki/Wild_Death_Knight),
+  [Ghost](https://overlordmaruyama.fandom.com/wiki/Ghost), [Demon](https://overlordmaruyama.fandom.com/wiki/Demon),
+  [anibase: Albedo](https://anibase.net/en/character/1JQMD/Albedo) and the
+  [Wikipedia list of characters](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters).
 - **The same class plays differently for every race.** Classes fall into seven families (warriors, rangers, rogues,
-  priests, arcane casters, druids, monks), and each of the 31 races has its own feature for each family: 217 racial
+  priests, arcane casters, druids, monks), and each of the 35 races has its own feature for each family: 245 racial
   class features, all different within a family. You pick one up with your first level in that family. They are real
   numbers and battle traits on the character sheet, for example:
   - a Dwarf warrior holds the line (Guard Stance), but a Dwarf mage's armour spoils fewer spells;
@@ -648,7 +693,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
     screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
     teaches Brimstone Rain.
-- 811 abilities: 217 racial class features; 164 calling forms of racial abilities; and 430 other skills, passives and
+- 874 abilities: 245 racial class features; 181 calling forms of racial abilities; and 448 other skills, passives and
   spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
   base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
   Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
@@ -2964,11 +3009,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **The ground follows the land a quarter metre at a time.** Under the blocks the land's height runs smoothly; where
   it stands a quarter, a half or three quarters above the last whole block, a low block of the ground's own stuff
   (grass, sand, snow, stone, a road's gravel) sits on top only that high. Slopes and roadsides rise in quarter steps
-  instead of 1 m ledges, in the borderlands, on the long road and round the walkable cities. Grass grows and bushes
-  stand on the low tops; you, everyone walking, wagons and the squares of a battle stand on them too, and walking
-  up or down a quarter step is a step, not a hop. A low top under anything solid (a tree, a wall, a floor laid
-  over it) is a whole block again, so what is built stands level.
-- Walls, roofs and floors are 1 m blocks, but each face is painted at 1/16 m: bricks, dressed stone, cobbles, boards with
+  instead of 1 m ledges, in the borderlands, on the long road, in the country round Arwintar, Re-Estize and every
+  walkable city, on your land outside the settlement, in the mounds of the Sixth Floor's jungle and the snowdrifts
+  of the Fifth Floor's glacier (kept off the paths and the places where the Tomb's people stand, sit and sleep, and
+  off where a guest comes out of the Gate). Grass grows and bushes stand on the low tops; you, everyone walking, wagons and the
+  squares of a battle stand on them too, and walking up or down a quarter step is a step, not a hop. A low top under
+  anything solid (a tree, a wall, a floor laid over it) is a whole block again, so what is built stands level.
+- **Roofs are pitched.** A roof is still built as a stair of tile, slate, copper or thatch blocks, but each step is
+  drawn as a slope down to the step below, and the eaves slope too, so a house's roof reads as a pitched roof, not a
+  staircase. A ridge one block wide stays a flat ridge cap. Only the drawing changes: anyone who climbs onto a roof
+  stands on its steps.
+- Walls and floors are 1 m blocks, but each face is painted at 1/16 m: bricks, dressed stone, cobbles, boards with
   joints and nails, roof tiles, thatch, bark and growth rings, leaves, book spines, barrel staves, window frames,
   lantern frames, furrows. Grass, reeds, flowers and wheat are cut into blades, stems and ears. The paint fades out
   in the distance, where it would only shimmer.
@@ -3033,10 +3084,11 @@ These are honestly missing or only partial. None of them has a button pretending
       there.
   - **The Guardians in the Throne Room** stand in place and have a few lines each, not conversations.
   - **The canon timeline** (the Sorcerer Kingdom and so on) still runs its course whatever side you take.
-- **Only the ground is finer than 1 m.** The ground's tops come in quarter metres, but walls, roofs and floors are
-  still 1 m cubes with fine paint on their faces (a roof is a stair of blocks, not a slope), and so is the ground
-  beneath the top block, cliffs and banks included. Arwintar, Re-Estize, your land and the Tomb keep whole-block
-  ground. Paths and battles still count heights in whole blocks; only where feet stand is lower.
+- **Only the ground's top and the look of roofs are finer than 1 m.** The ground's tops come in quarter metres and
+  roofs are drawn as slopes, but walls and floors are still 1 m cubes with fine paint on their faces, a roof is a
+  stair of whole blocks to stand on, and the ground beneath the top block is whole blocks, cliffs and banks
+  included. Paved streets, the inside of town walls, your land's settlement and the Tomb's built floors are level
+  and whole. Paths and battles still count heights in whole blocks; only where feet stand is lower.
 - **Your land is yours alone, and its people stay on it.** There is no multiplayer yet: the land lives in your save.
   Its people marry only each other, and only a man and a woman of two families; nobody leaves the land, and nobody
   new comes but a new family for an empty or new cottage. Raiders burn workplaces, never homes or the manor, and
@@ -3051,13 +3103,21 @@ These are honestly missing or only partial. None of them has a button pretending
   Kingdom's founding, the reformed Adventurers' Guild in E-Rantel and the dwarves' Feo Berkana won back for them.
   Jaldabaoth's invasion of the Holy Kingdom, the fall of the Royal Capital and the later volumes are not played out
   (you can travel to other lands, but their stories do not happen).
-- **Not every creature in the books is a playable race.** Dragons, the undead and devils beyond the kinds above, and
-  the books' monsters that are not peoples cannot be chosen. A frost giant is drawn at 1.4 times a man's height, not
-  the books' full size, so it fits through doors.
+- **Not every creature in the books is a playable race.** You can be a young frost dragon, a Death Knight, a ghost
+  or a succubus, but not the other dragons (a Platinum Dragon Lord's kind, or a grown Dragon Lord's full size), the
+  other undead (an Elder Lich, a Soul Eater, a vampire bride), the other devils (an imp, an Evil Lord), or the books'
+  monsters that are not peoples. A frost giant is drawn at 1.4 times a man's height, not the books' full size, so it
+  fits through doors; a dragon you play is the size of a large horse at first and at most half again that, and the
+  doors and rooms of the world were not made bigger for it. Where a person would sit, a dragon stands; it lies down
+  to sleep in the same places a person would.
 - **Some of what was added is this game's own invention, not canon:**
   - the new races' exact traits and their racial class lines;
   - how the troll, beastman, bafolk, birdman, naga, frost giant, quagoa and zern are drawn (a birdman's wings at the
     shoulders, a zern's wing cases, a naga's coils), the troll's regeneration and fear of fire, and the Giant Jarl;
+  - a frost dragon you play: its claws as a weapon, wearing only rings and amulets, the classes it cannot take, its
+    wing in a Shield Bash, how it grows, and its span of life; the ghost's halved weapon damage, see-through body and
+    wisp; the succubus's longer charms and her horn and wing choices; the Death Knight's veins; every line and branch
+    of the four, and their names (Dread Knight, Wraith, Queen of the Night and the branches);
   - everything about children: who can have them, how long it takes, how they grow, the temple's orphans, their
     trades and masters, and grandchildren;
   - every people's span of life and the age they go grey (the books say only that elves live very long: Aura and Mare

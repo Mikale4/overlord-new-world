@@ -322,6 +322,42 @@ export const RACE_CLASS = {
     nature: { name: 'Hive Keeper', flavour: 'The hive grows what it eats, and you tend it.', mods: { natkPct: 0.06, def: 1, acc: 1 } },
     monk: { name: 'Mantis Style', flavour: 'Forelimbs folded, waiting, then struck out faster than eyes follow.', mods: { when: 'unarmed', atkFlat: 2, crit: 3 } },
   },
+  frost_dragon: {
+    martial: { name: 'Tooth and Claw', flavour: 'A dragon needs no weapon: claws, teeth and a tail are better than anything a smith makes.', mods: { atkFlat: 3, crit: 2 } },
+    hunter: { name: 'Sky Hunter', flavour: 'You hunt from the air, as dragons do, and nothing on the ground sees you first.', mods: { acc: 5, eva: 3 } },
+    shadow: { name: 'Snowblind', flavour: 'White scales on white snow: you are on them before they know the drift has moved.', mods: { crit: 5, eva: 1, traits: ['ambush'] } },
+    divine: { name: 'Old Worship', flavour: 'Men once prayed to dragons; something of the habit answers you.', mods: { healPct: 0.06, def: 2, mdef: 2 } },
+    arcane: { name: 'Draconic Tier Magic', flavour: 'Frost dragons learn tier magic; their great lord reached the third tier.', mods: { matkPct: 0.08, resist: { cold: 0.9 } } },
+    nature: { name: 'Glacier-Born', flavour: 'The ice of the peaks is your kin, and it answers.', mods: { natkPct: 0.06, dmgType: { cold: 0.1 } } },
+    monk: { name: 'Wyrm Style', flavour: 'Claws, wings and tail turned to a discipline.', mods: { when: 'unarmed', atkFlat: 3, eva: 2 } },
+  },
+  death_knight: {
+    martial: { name: 'Flamberge and Tower Shield', flavour: 'The Death Knight\'s two tools since it first rose.', mods: { def: 2, atkFlat: 2, fort: 2 } },
+    hunter: { name: 'Corpse-Eyed', flavour: 'Dead eyes do not blink, or water, or look away.', mods: { acc: 4, fort: 3 } },
+    shadow: { name: 'Silent Rot', flavour: 'Nothing that big should move so quietly; but the dead do not breathe.', mods: { crit: 4, fort: 2 } },
+    divine: { name: 'Knight of the Grave', flavour: 'You serve the god of death as you once served a lord.', mods: { healPct: 0.1, def: 1, fort: 1 } },
+    arcane: { name: 'Dead Knight\'s Hex', flavour: 'Your spells come out of the grave with you.', mods: { dmgType: { negative: 0.12 }, def: 1 } },
+    nature: { name: 'Grave Mould', flavour: 'What grows on the dead grows for you.', mods: { natkPct: 0.05, dmgType: { negative: 0.05 } } },
+    monk: { name: 'Gauntlets of the Dead', flavour: 'Dead fists do not feel the bones they break.', mods: { when: 'unarmed', atkFlat: 3, fort: 2 } },
+  },
+  ghost: {
+    martial: { name: 'Phantom Blade', flavour: 'A sword in a hand that is not quite there is hard to parry.', mods: { acc: 3, eva: 3, crit: 1 } },
+    hunter: { name: 'Drifting Archer', flavour: 'You shoot from where nobody stands.', mods: { when: 'ranged', acc: 4, eva: 3 } },
+    shadow: { name: 'Through the Wall', flavour: 'Locks were for the living.', mods: { eva: 5, crit: 3, acc: 1 } },
+    divine: { name: 'Restless Prayer', flavour: 'You prayed when you died, and you never finished.', mods: { healPct: 0.07, eva: 3 } },
+    arcane: { name: 'Ectoplasm', flavour: 'Your spells come out of you like mist.', mods: { matkPct: 0.07, eva: 2, dmgType: { negative: 0.05 } } },
+    nature: { name: 'Will-o\'-the-Wisp', flavour: 'Marsh lights follow you, and lead others astray.', mods: { natkPct: 0.05, eva: 4 } },
+    monk: { name: 'Cold Hands', flavour: 'A blow from a dead hand goes deeper than flesh.', mods: { when: 'unarmed', atkFlat: 1, eva: 5 } },
+  },
+  succubus: {
+    martial: { name: 'Black Wings', flavour: 'Your wings are a second guard, and a second blow.', mods: { atkPct: 0.04, eva: 3 } },
+    hunter: { name: 'Heart-Seeker', flavour: 'You always know where the heart is.', mods: { when: 'ranged', crit: 5, acc: 2 } },
+    shadow: { name: 'Sweet Poison', flavour: 'A smile first, then the knife.', mods: { crit: 6, mdef: 2 } },
+    divine: { name: 'Fallen Choir', flavour: 'Devils pray too, to powers that like being asked.', mods: { healPct: 0.06, mdef: 3 } },
+    arcane: { name: 'Allure', flavour: 'Minds open for you before your spells reach them.', mods: { matkPct: 0.1, mdef: 1 } },
+    nature: { name: 'Night Garden', flavour: 'Night-flowers open as you pass.', mods: { natkPct: 0.07, mdef: 2 } },
+    monk: { name: 'Dancer\'s Kick', flavour: 'Every blow looks like a step in a dance.', mods: { when: 'unarmed', atkFlat: 1, crit: 4 } },
+  },
 };
 
 // Plain words for the numbers, so the text can never disagree with the effect.

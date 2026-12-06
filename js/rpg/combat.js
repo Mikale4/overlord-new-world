@@ -52,6 +52,10 @@ export function unitFromChar(c, side, o = {}) {
     traits: new Set([...charTraits(c.classes), ...d.traits]), style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
   if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
+  const R = RACES[c.race];
+  if (R?.squires) u.squires = true; // a Death Knight's kills rise as its squires
+  if (R?.beguile) u.beguile = R.beguile;
+  if (R?.noGear) u.wingShield = true; // a dragon holds no shield: its wing serves for a Shield Bash
   return u;
 }
 
@@ -650,7 +654,7 @@ export class Battle {
     if (this.has(u, 'silence') && isSpellAb(ab)) return 'Silenced';
     if (ab.superTier && u.kind === 'char' && totalLevel(u.ref) < 70) return 'Needs level 70';
     if (ab.xpCost && u.kind === 'char' && (u.ref.xp || 0) < xpCostOf(u.ref, ab)) return 'Not enough experience';
-    if (ab.requires?.shield && !u.shield) return 'Needs a shield';
+    if (ab.requires?.shield && !u.shield && !u.wingShield) return 'Needs a shield';
     if ((ab.charge || ab.still) && u.moved) return 'Already moved';
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
     const need = u.kind === 'char' && this.gearNeeds(u, ab.requires);
@@ -1291,7 +1295,7 @@ export class Battle {
       this.emit({ type: 'callout', uid: a.uid, label: 'Vengeance', text: `${a.name} swears vengeance for ${t.name}! (+${Math.round(a.s.avenge * 100)}% damage, 3 turns)` });
     }
     // A Death Knight's victims rise as squire zombies.
-    if (src && src.mid === 'death_knight' && t.tags.includes('humanoid') && !t.tags.includes('undead')) {
+    if (src && (src.mid === 'death_knight' || src.squires) && t.tags.includes('humanoid') && !t.tags.includes('undead')) {
       const z = unitFromMonster('squire_zombie', src.side, { lvl: Math.max(5, t.lvl), summoner: src.uid, summonTurns: 99 });
       z.x = t.x; z.z = t.z; z.ct = 0;
       this.add(z);
@@ -1366,6 +1370,7 @@ export class Battle {
     // a virtuoso's songs ring on a turn longer; a spirit-bound shaman's curses cling a turn longer
     if (ab?.school === 'song' && src.traits?.has('virtuoso') && !BAD.has(id)) turns += 1;
     if (ab?.school === 'spirit' && src.traits?.has('spiritbound') && BAD.has(id)) turns += 1;
+    if ((id === 'charm' || id === 'sleep') && src.beguile && this.hostile(src, t)) turns += src.beguile; // a succubus's charms hold longer
     if ((id === 'poison' || id === 'burn' || id === 'bleed') && value) value = Math.round(value + src.lvl * 0.4);
     const ex = this.stat(t, id);
     const fresh = t === this.cur;

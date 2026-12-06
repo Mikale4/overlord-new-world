@@ -35,7 +35,7 @@ const B = () => (bench ||= new Battle({ grid: flat(), allies: [], enemies: [], s
 function evOf(b, u, t, id) {
   const ab = ABILITIES[id];
   if (!ab) return 0;
-  if (ab.requires?.shield && !u.shield) return 0;
+  if (ab.requires?.shield && !u.shield && !u.wingShield) return 0;
   if (u.kind === 'char' && b.gearNeeds(u, ab.requires)) return 0;
   const save = [t.x, t.z, t.fx, t.fz];
   t.x = 6; t.z = 6; t.fx = 0; t.fz = -1;

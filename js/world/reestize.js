@@ -12,7 +12,7 @@
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { building, newPlan, Painter, frame } from './structures.js';
-import { idx, computeTop, tree } from './gen.js';
+import { idx, computeTop, tree, quarters, PART_GROUND } from './gen.js';
 import { fbm, smoothstep, lerp, hash2, segDist } from '../core/math.js';
 
 const { CS, H } = WORLD;
@@ -177,22 +177,26 @@ export class CapitalGenerator {
   mapImage() { return capitalMapImage(this.plan, this.flags); }
 
   generate(cx, cz) {
-    const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS);
+    const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS), part = new Uint16Array(CS * CS);
     const x0 = cx * CS, z0 = cz * CS;
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
-      const x = x0 + lx, z = z0 + lz, h = Math.floor(capHeight(x, z)), sd = wallSD(x, z);
+      const x = x0 + lx, z = z0 + lz, hf = capHeight(x, z), h = Math.floor(hf), sd = wallSD(x, z);
       heights[lz * CS + lx] = h;
       biome[lz * CS + lx] = sd < 4 ? BIOME.TOWN : BIOME.PLAINS;
       const road = onEastRoad(x, z) || (x >= GATE.x && Math.abs(z - 132) <= 3.6 && hash2(x, z, 9) < 0.5);
       const top = road ? B.PATH : B.GRASS;
       for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = y === h ? top : y >= h - 3 ? B.DIRT : B.STONE;
-      if (!road && sd > 3 && h + 1 < H && rectDist(COACH, x, z) > 0) {
+      // the low top of the ground where the land stands between whole blocks (world/gen.js), on natural ground only
+      const q = PART_GROUND[top] && h + 3 < H ? quarters(hf, h) : 0;
+      if (q) { data[idx(lx, h + 1, lz)] = top; part[lz * CS + lx] = ((h + 1) << 2) | q; }
+      const gy = h + 1 + (q ? 1 : 0);
+      if (!road && sd > 3 && gy < H && rectDist(COACH, x, z) > 0) {
         const r = hash2(x, z, 77);
         const plant = r < 0.14 ? B.TALLGRASS : r < 0.155 ? B.FLOWER_YELLOW : r < 0.17 ? B.FLOWER_RED : r > 0.998 ? B.BUSH : r > 0.9965 ? B.ROCKS : 0;
-        if (plant) data[idx(lx, h + 1, lz)] = plant;
+        if (plant) data[idx(lx, gy, lz)] = plant;
       }
     }
-    const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
+    const chunk = { cx, cz, data, biome, heights, part, top: new Int16Array(CS * CS), version: 0 };
     const p = new Painter(chunk);
     this.trees(p, x0, z0);
     const list = this.byChunk.get(cx + cz * 64);

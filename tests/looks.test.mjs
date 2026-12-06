@@ -3,13 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFolk, raceHair } from '../js/render/folk.js';
+import { dragonData } from '../js/render/beasts.js';
 import { RACE_LOOK, randomLook as modelLook, LOOK_EXTRAS, humanoid } from '../js/render/models.js';
 import { RACE_ORDER } from '../js/data/races.js';
 import * as LK from '../js/data/looks.js';
 
 // a hash of every vertex and colour of the meshed figure
+// (a dragon you play is drawn as a beast, not a figure: render/beasts.js dragonData)
 const sig = (sp) => {
-  const b = buildFolk(sp, RACE_LOOK[sp.race] || RACE_LOOK.human);
+  const b = RACE_LOOK[sp.race]?.beast ? { data: dragonData(sp), scale: 1 } : buildFolk(sp, RACE_LOOK[sp.race] || RACE_LOOK.human);
   let h = 7;
   for (const n of Object.keys(b.data.parts).sort()) for (const g of [b.data.parts[n].lit, b.data.parts[n].glow]) if (g) for (const k of ['position', 'color']) { const a = g.attributes[k]?.array || []; h = (h * 31 + a.length) >>> 0; for (let i = 0; i < a.length; i++) h = (h * 31 + Math.round(a[i] * 4096)) >>> 0; }
   return `${h}:${b.scale}`;

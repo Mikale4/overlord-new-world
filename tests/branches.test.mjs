@@ -29,7 +29,7 @@ function qualified(k) {
 test('every racial line branches by job, and the branches cover different callings', () => {
   const lines = {};
   for (const [k] of branches) (lines[raceOf(k)] ||= []).push(k);
-  for (const race of ['goblin', 'orc', 'lizardman', 'vampire', 'skeleton', 'zombie', 'demon', 'angel', 'insectoid', 'doppelganger', 'automaton', 'werewolf', 'dragonoid', 'slime', 'dullahan', 'brain_eater', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'birdman', 'naga', 'frost_giant', 'quagoa', 'zern']) {
+  for (const race of ['goblin', 'orc', 'lizardman', 'vampire', 'skeleton', 'zombie', 'demon', 'angel', 'insectoid', 'doppelganger', 'automaton', 'werewolf', 'dragonoid', 'slime', 'dullahan', 'brain_eater', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'birdman', 'naga', 'frost_giant', 'quagoa', 'zern', 'frost_dragon', 'death_knight', 'ghost', 'succubus']) {
     const ks = lines[race] || [];
     assert.ok(ks.length >= 2, `${race} has job-gated branches (${ks})`);
     const callings = new Set(ks.flatMap((k) => CLASSES[k].req.flatMap((r) => r.family ? [].concat(r.family) : r.cls && !CLASSES[r.cls].racial ? [FAMILY[r.cls]] : []).map((f) => CALLING_OF_FAMILY[f])));

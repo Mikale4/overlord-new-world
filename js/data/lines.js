@@ -84,6 +84,10 @@ export const GREET = [
   { when: (c) => c.shown && c.race === 'brain_eater', w: 3, l: ['{npc} goes white at the sight of your feelers and backs into a wall.', '"Don\'t— don\'t come any closer with those... things."'] },
   { when: (c) => c.shown && c.race === 'dullahan', w: 3, l: ['"Is your collar always that high? Only, your head looks... loose."', '{npc} glances at your neck and swallows.'] },
   { when: (c) => c.shown && c.race === 'automaton', w: 3, l: ['"Is that... armour, walking about by itself?"', '"What are you? A golem? Who made you?"'] },
+  { when: (c) => c.race === 'frost_dragon', w: 6, l: ['{npc} has gone grey. "Y-you can talk? Please. I have children."', '"A d-dragon, in the street... I didn\'t see anything. I\'m only going home."', '{npc} stares up at you and does not move or breathe.'] },
+  { when: (c) => c.shown && c.race === 'death_knight', w: 3, l: ['{npc} looks up, and up, at the red points of your eyes, and says nothing at all.', '"Th-the Katze... you came out of the Katze Plains, didn\'t you?"'] },
+  { when: (c) => c.shown && c.race === 'ghost', w: 3, l: ['"Is it cold here, or—" {npc} sees you, and through you, and screams.', '"A ghost! Gods of the Four, I\'ve paid my tithe, leave me be!"'] },
+  { when: (c) => c.shown && c.race === 'succubus', w: 3, l: ['{npc} stares at your horns and your wings, and blushes for no reason they could name.', '"You\'re... ah. I\'ve forgotten what I was going to say."'] },
   { when: (c) => c.shown && c.undead && c.place === 'erantel' && sorc(c), w: 4, s: 4, l: ['"One of His Majesty\'s... I\'ll not keep you." They step well aside.', '"Good {tod}, sir. Madam. Ah, I\'m sorry, I don\'t know how to address—" They stop and bow instead.'] },
 
   // ----------------------------------------------------------------------------------------------- Carne Village

@@ -6,7 +6,7 @@
 import { B } from '../data/blocks.js';
 import { WORLD, BIOME } from './geo.js';
 import { building, newPlan, Painter, frame } from './structures.js';
-import { idx, computeTop, tree } from './gen.js';
+import { idx, computeTop, tree, quarters, PART_GROUND } from './gen.js';
 import { fbm, smoothstep, lerp, hash2 } from '../core/math.js';
 import { BUILDINGS, SITES, LOT_COUNT, isDone } from '../rpg/estate.js';
 
@@ -103,27 +103,31 @@ export class EstateGenerator {
   flagged() { return []; }
 
   generate(cx, cz) {
-    const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS);
+    const data = new Uint8Array(CS * CS * H), biome = new Uint8Array(CS * CS), heights = new Int16Array(CS * CS), part = new Uint16Array(CS * CS);
     const x0 = cx * CS, z0 = cz * CS, site = this.site;
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
-      const x = x0 + lx, z = z0 + lz, h = Math.floor(estateHeight(site, x, z)), town = inRect(TOWN, x, z);
+      const x = x0 + lx, z = z0 + lz, hf = estateHeight(site, x, z), h = Math.floor(hf), town = inRect(TOWN, x, z);
       heights[lz * CS + lx] = h;
       biome[lz * CS + lx] = town ? BIOME.TOWN : site === 'forest' ? BIOME.FOREST : BIOME.PLAINS;
       const road = town ? roadAt(x, z) || inRect(PLAZA, x, z) : x < TOWN.x0 && Math.abs(z - ROAD_Z) <= 2;
       const rocky = site === 'hills' && !town && h - BASE > 7 && hash2(x, z, 31) < 0.5;
       const top = inRect(PLAZA, x, z) ? B.COBBLE : road ? B.PATH : rocky ? (hash2(x, z, 33) < 0.3 ? B.GRAVEL : B.STONE) : B.GRASS;
       for (let y = 0; y <= h; y++) data[idx(lx, y, lz)] = y === h ? top : y >= h - 3 ? B.DIRT : B.STONE;
-      if (!road && h + 1 < H && top === B.GRASS && lotAt(x, z) < 0) {
+      // the low top of the ground where the land stands between whole blocks (world/gen.js), on natural ground only
+      const q = PART_GROUND[top] && h + 3 < H ? quarters(hf, h) : 0;
+      if (q) { data[idx(lx, h + 1, lz)] = top; part[lz * CS + lx] = ((h + 1) << 2) | q; }
+      const gy = h + 1 + (q ? 1 : 0);
+      if (!road && gy < H && top === B.GRASS && lotAt(x, z) < 0) {
         const r = hash2(x, z, 77);
         let plant = 0;
         if (site === 'forest' && !town) plant = r < 0.12 ? B.TALLGRASS : r < 0.135 ? B.MUSHROOM : r < 0.142 ? B.HERB : r > 0.995 ? B.BUSH : r > 0.992 ? B.STUMP : 0;
         else if (site === 'hills') plant = r < 0.08 ? B.TALLGRASS : r > 0.985 ? B.ROCKS : r > 0.982 ? B.BUSH : 0;
         else plant = r < 0.16 ? B.TALLGRASS : r < 0.18 ? B.FLOWER_YELLOW : r < 0.195 ? B.FLOWER_RED : r > 0.998 ? B.BUSH : 0;
         if (town && plant !== B.TALLGRASS && plant !== B.FLOWER_RED && plant !== B.FLOWER_YELLOW) plant = 0;
-        if (plant) data[idx(lx, h + 1, lz)] = plant;
+        if (plant) data[idx(lx, gy, lz)] = plant;
       }
     }
-    const chunk = { cx, cz, data, biome, heights, top: new Int16Array(CS * CS), version: 0 };
+    const chunk = { cx, cz, data, biome, heights, part, top: new Int16Array(CS * CS), version: 0 };
     const p = new Painter(chunk);
     this.trees(p, x0, z0);
     const list = this.byChunk.get(cx + cz * 64);

@@ -359,7 +359,7 @@ export class UI {
       ${CH.energyOf(st.race) ? `<p><b>${esc(CH.energyOf(st.race).name)}:</b> ${esc(CH.energyOf(st.race).text)}</p>` : ''}
       <p><b>Your race in each class</b> <small>(tap one)</small><br>${Object.keys(FAMILY_NAME).map((f) => { const id = rcId(st.race, f); return ABILITIES[id] ? `<button class="chip skillchip pas" data-skill="${id}">${esc(FAMILY_NAME[f])}: ${esc(ABILITIES[id].name)}</button>` : ''; }).join(' ')}</p>
       <p><b>Racial gear:</b> ${esc(RACE_KITS[st.race]?.note || '')} <span class="muted">Starting purse: ${fmtCoins(startingKit(st.race, st.cls).coin)}.</span></p></div>`;
-    if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
+    if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.filter((id) => CH.classAllowed(st.race, id)).map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
       <div class="info"><h3>${esc(cls.name)}</h3><p>${esc(cls.desc || '')}</p>
       <p><b>Armour:</b> ${cls.armor} · <b>Weapons:</b> ${cls.weapons}${cls.caster ? ` · <b>Magic:</b> ${cls.caster}` : ''} · <b>HP/level:</b> ${cls.hp}</p>
       ${CLASS_STYLE[st.cls] ? `<div class="style-box"><div class="role">${icon('target')} ${esc(CLASS_STYLE[st.cls].role)}</div><p>${esc(CLASS_STYLE[st.cls].style)}</p>
@@ -385,7 +385,7 @@ export class UI {
     const re = () => { this.renderCreate(); };
     this.bind(sc, '[data-step]', (d) => { st.step = +d.step; re(); });
     this.bind(sc, '[data-sex]', (d) => { st.sex = d.sex; if (d.sex === 'f') st.look.beard = undefined; re(); });
-    this.bind(sc, '[data-race]', (d) => { st.race = d.race; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
+    this.bind(sc, '[data-race]', (d) => { st.race = d.race; if (!CH.classAllowed(st.race, st.cls)) st.cls = 'fighter'; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
     this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
     this.bind(sc, '[data-skill]', (d) => this.skillPop(d.skill));
     this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
@@ -1669,7 +1669,7 @@ export class UI {
         <label>Name <input id="gnn" maxlength="30" value="${esc(st.name)}"></label>
         <label>Race <select id="gnr">${RACE_ORDER.map((r) => `<option value="${r}" ${st.race === r ? 'selected' : ''}>${RACES[r].name}</option>`).join('')}</select></label>
         <label>Sex <select id="gns"><option value="f" ${st.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${st.sex === 'm' ? 'selected' : ''}>Male</option></select></label>
-        <label>Class <select id="gnc">${BASE_CLASSES.map((c) => `<option value="${c}" ${st.cls === c ? 'selected' : ''}>${CLASSES[c].name}</option>`).join('')}</select></label>
+        <label>Class <select id="gnc">${BASE_CLASSES.filter((c) => CH.classAllowed(st.race, c)).map((c) => `<option value="${c}" ${st.cls === c ? 'selected' : ''}>${CLASSES[c].name}</option>`).join('')}</select></label>
         <label>Level <input id="gnl" type="number" min="1" max="${B.maxLevel}" value="${st.lvl}"></label>
         <label>Karma <select id="gnk">${[[-500, 'Extremely evil'], [-200, 'Evil'], [0, 'Neutral'], [200, 'Good'], [500, 'Extremely good']].map(([v, n]) => `<option value="${v}" ${st.karma === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="full">Backstory <textarea id="gnb" maxlength="300">${esc(st.bio)}</textarea></label>

@@ -46,6 +46,7 @@ test('every starting kit can use the skills its class teaches in the first five 
   const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
   const grid = (w = 9, h = 7) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
   for (const race of RACE_ORDER) for (const cls of BASE_CLASSES) {
+    if (!CH.classAllowed(race, cls)) continue; // a class the people cannot take (a dragon's bow)
     const k = startingKit(race, cls), c = newCharacter({ name: 'x', race, cls, isPlayer: true });
     Object.assign(c.equip, k.equip);
     for (let i = 1; i < 5; i++) { c.pendingLevels = 1; CH.addClassLevel(c, cls); }

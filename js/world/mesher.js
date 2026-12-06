@@ -11,9 +11,13 @@ const M = 7; // light margin
 const RX = CS + 2 * M, RZ = CS + 2 * M;
 const ridx = (x, y, z) => (y * RZ + z) * RX + x;
 
-const OPAQUE = new Uint8Array(256), SOLIDISH = new Uint8Array(256), EMIT = new Uint8Array(256), CROSS = new Uint8Array(256);
+const OPAQUE = new Uint8Array(256), SOLIDISH = new Uint8Array(256), EMIT = new Uint8Array(256), CROSS = new Uint8Array(256), ROOF = new Uint8Array(256);
 for (const b of BLOCKS) if (b) { OPAQUE[b.id] = b.opaque ? 1 : 0; SOLIDISH[b.id] = b.solid && !b.liquid ? 1 : 0; EMIT[b.id] = b.light; CROSS[b.id] = isCross(b.id) ? 1 : 0; }
 OPAQUE[0] = 0;
+// Roofs are built as stairs of whole blocks (world/structures.js); each step is drawn as a slope down to the step
+// below it, so a roof reads as pitched. Only the drawing changes: a body still stands on the steps.
+for (const k of ['ROOF_RED', 'ROOF_SLATE', 'ROOF_COPPER', 'HAY']) if (B[k] != null) ROOF[B[k]] = 1;
+const DOWN_FACES = [0, 1, 4, 5];
 
 function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 const COL = BLOCKS.map((b) => b && { top: hexRGB(b.top), side: hexRGB(b.side), bottom: hexRGB(b.bottom), spots: b.spots ? hexRGB(b.spots) : null, var: b.var });
@@ -204,8 +208,22 @@ export function meshChunk(world, cx, cz, opts = {}) {
     const col = rz * RX + rx, fb = partY[col] === y ? partQ[col] / 4 : 1;
     const sidePat = fb < 1 && b === B.GRASS ? GRASS_Q + partQ[col] : b === B.GRASS && partY[col] === y + 1 ? PAT.SOIL : curPat;
     const topPat = curPat;
+    // a roof step with open air above it slopes down toward each side where the roof steps down (or that steps up
+    // behind it); a ridge, stepping down both ways, stays whole
+    let dn = 0;
+    if (ROOF[b] && y + 1 < H && !OPAQUE[blk[i + RX * RZ]]) {
+      for (const f of DOWN_FACES) {
+        const ax = FACES[f].n[0], az = FACES[f].n[2];
+        if (OPAQUE[blk[ridx(rx + ax, y, rz + az)]]) continue;
+        if ((y > 0 && ROOF[blk[ridx(rx + ax, y - 1, rz + az)]]) || ROOF[blk[ridx(rx - ax, y + 1, rz - az)]]) dn |= 1 << f;
+      }
+      if ((dn & 3) === 3) dn &= ~3;
+      if ((dn & 48) === 48) dn &= ~48;
+    }
+    const sx = dn ? (dn & 1 ? 1 : 0) - (dn & 2 ? 1 : 0) : 0, sz = dn ? (dn & 16 ? 1 : 0) - (dn & 32 ? 1 : 0) : 0, sl = Math.hypot(sx, 1, sz);
     for (let f = 0; f < 6; f++) {
       const F = FACES[f];
+      if (dn & (1 << f)) continue; // the face on a side the roof slopes down to is gone into the slope
       const nx = rx + F.n[0], ny = y + F.n[1], nz = rz + F.n[2];
       if (ny < 0) continue;
       const nb = ny >= H ? 0 : blk[ridx(nx, ny, nz)];
@@ -254,10 +272,14 @@ export function meshChunk(world, cx, cz, opts = {}) {
         const a = AO[ao] * shade;
         let r = cr * a, g = cg * a, bb2 = cb * a;
         let py = byp + uy * cu + vy * cv;
+        const px = bxp + ux * cu + vx * cv, pz = bzp + uz * cu + vz * cv;
         if (waterTop && py > y + 0.5) py = y + 0.88;
         else if (f === 2) py = y + fb;
         else if (f !== 3 && (lo > 0 || fb < 1)) py = y + lo + (py - y) * (fb - lo);
-        vi.push(buf.vert(bxp + ux * cu + vx * cv, py, bzp + uz * cu + vz * cv, F.n[0], F.n[1], F.n[2], r, g, bb2, Math.round((ls / cnt) * 17), Math.round((lb / cnt) * 17)));
+        // a sloped roof step: its top corners on a downhill side come down to the step's foot
+        if (dn && py > y + 0.5 && ((dn & 1 && px - lx > 0.5) || (dn & 2 && px - lx < 0.5) || (dn & 16 && pz - lz > 0.5) || (dn & 32 && pz - lz < 0.5))) py = y;
+        if (dn && f === 2) vi.push(buf.vert(px, py, pz, sx / sl, 1 / sl, sz / sl, r, g, bb2, Math.round((ls / cnt) * 17), Math.round((lb / cnt) * 17)));
+        else vi.push(buf.vert(px, py, pz, F.n[0], F.n[1], F.n[2], r, g, bb2, Math.round((ls / cnt) * 17), Math.round((lb / cnt) * 17)));
       }
       if (aos[0] + aos[2] < aos[1] + aos[3]) buf.idx.push(vi[1], vi[2], vi[3], vi[1], vi[3], vi[0]);
       else buf.idx.push(vi[0], vi[1], vi[2], vi[0], vi[2], vi[3]);

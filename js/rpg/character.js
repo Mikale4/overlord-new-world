@@ -41,7 +41,7 @@ export function newCharacter(o) {
     bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
   };
   if (race.craft) for (const [k, v] of Object.entries(race.craft)) c.skills[k] = Math.round((v - 1) * 40);
-  if (o.cls) addClassLevel(c, o.cls, true);
+  if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true);
   for (const [s, id] of Object.entries(o.equip || {})) if (id) c.equip[s] = id;
   restore(c);
   return c;
@@ -215,6 +215,11 @@ export function weaponOf(c) {
     if (it.weapon?.unarmed) { const f = fistDamage(c); return { ...it, dmg: [f[0] + it.dmg[0], f[1] + it.dmg[1]], fist: f, bonus: it.dmg }; }
     return it;
   }
+  if (RACES[c.race]?.natural) {
+    // a dragon's own claws and teeth: they grow with its level, and monk training adds to them as it does to a fist
+    const f = fistDamage(c), L = totalLevel(c), d = [f[0] + 3 + Math.floor(L * 0.3), f[1] + 6 + Math.floor(L * 0.6)];
+    return { id: null, name: 'Claws and teeth', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: d, dtype: 'slash', matk: 0, fist: d, natural: true };
+  }
   return { id: null, name: 'Unarmed', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: fistDamage(c), dtype: 'blunt', matk: 0, fist: fistDamage(c) };
 }
 // Two weapons at once (Two-Weapon Fighting, data/abilities.js): what a weapon is to the hands. A one-handed melee
@@ -373,7 +378,7 @@ export function derived(c, ctx = {}) {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8), speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
     atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
-    dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
+    dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
     castFail, cast, passives: pstate, offhand,
@@ -474,10 +479,13 @@ export function checkReq(c, r, ctx = {}) {
   return { ok: true, text: '?' };
 }
 
+// Classes a people cannot take at all (a dragon has no hands for a bow, a gun or a lute)
+export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id);
 export function classStatus(c, id, ctx = {}) {
   const cl = CLASSES[id];
   const cur = c.classes[id] || 0;
   if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
+  if (!cur && !classAllowed(c.race, id)) return { id, ok: false, barred: true, reqs: [{ ok: false, text: `Not open to a ${RACES[c.race].name}` }], cur };
   if (cur > 0) return { id, ok: true, reqs: [], cur };
   if (cl.tier === 'base') return { id, ok: true, reqs: [], cur };
   const reqs = (cl.req || []).map((r) => checkReq(c, r, ctx));
@@ -490,6 +498,7 @@ export function levelChoices(c, ctx = {}) {
   for (const id of Object.keys(CLASSES)) {
     const cl = CLASSES[id];
     const st = classStatus(c, id, ctx);
+    if (st.barred) continue;
     if (cl.racial) {
       const raceReq = (cl.req || []).find((r) => r.race);
       const chain = (cl.req || []).find((r) => r.cls);
@@ -681,7 +690,8 @@ export function equipProblem(c, id, slot) {
   if (!it) return 'Unknown item';
   if (!slotFor(it, c)) return 'Not equipment';
   if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
-  if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return 'A serpent\'s body has no feet to wear them on';
+  if (RACES[c.race]?.noGear && !['acc1', 'acc2'].includes(slotFor(it, c))) return 'A dragon wears nothing but rings and an amulet';
+  if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
   if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
   return null;
@@ -889,6 +899,9 @@ export function disguiseLevel(c) {
   if (ITEMS[c.equip.body]?.wc === 'heavy' && ITEMS[c.equip.head]?.disguise) d = Math.min(0.95, d + 0.15);
   if (['lizardman', 'orc', 'troll', 'quagoa', 'zern'].includes(c.race)) d *= 0.7; // body shape gives you away
   if (['frost_giant', 'naga', 'birdman'].includes(c.race)) d *= 0.4; // and no cloak hides a giant, a serpent's tail or wings
+  if (['death_knight', 'succubus'].includes(c.race)) d *= 0.6; // a Death Knight's size and red eyes; a succubus's wings and horns
+  if (c.race === 'ghost') d *= 0.3; // you can see through a ghost
+  if (RACES[c.race]?.noGear) d = 0; // nothing hides a dragon
   return d;
 }
 

@@ -69,6 +69,8 @@ export const RACE_HAIR = {
   troll: ['wisps', 'messy', 'long', 'scalplock', 'mane', 'bald', 'shaved'],
   naga: ['long', 'swept', 'braid', 'topknot', 'ponytail', 'bun', 'shaved', 'ringlets'],
   frost_giant: ['long', 'braid', 'twinbraids', 'messy', 'topknot', 'mane', 'shaved', 'bald'],
+  ghost: ['long', 'wisps', 'messy', 'bob', 'braid', 'ringlets', 'short', 'bun'],
+  succubus: ['long', 'swept', 'ringlets', 'ponytail', 'bob', 'bun', 'curls', 'braid'],
 };
 export const RACE_BEARDS = {
   human: ['none', 'stubble', 'moustache', 'goatee', 'short', 'long'],
@@ -79,6 +81,7 @@ export const RACE_BEARDS = {
   demon: ['none', 'goatee', 'moustache', 'short'], werewolf: ['none', 'stubble', 'short', 'long'],
   dragonoid: ['none', 'moustache', 'goatee', 'short', 'long'], dullahan: ['none', 'stubble', 'moustache', 'short'],
   troll: ['none', 'stubble', 'goatee', 'long'], naga: ['none', 'moustache', 'goatee', 'long', 'forked'], frost_giant: ['none', 'short', 'long', 'forked', 'braided', 'great'],
+  ghost: ['none', 'stubble', 'moustache', 'short', 'long'], succubus: ['none', 'stubble', 'goatee', 'moustache'],
 };
 // a race's hair styles as indices into the list for one's sex (what look.hairStyle holds)
 export const raceHair = (race, sex) => { const list = HAIR_STYLES[sex === 'f' ? 'f' : 'm']; return (RACE_HAIR[race] || RACE_HAIR.human).map((n) => list.indexOf(n)).filter((i) => i >= 0); };
@@ -123,6 +126,7 @@ function describe(sp, R) {
   if (R.ears === 'half') L.ears = 'half';
   if (R.wolf) L.ears = sp.ears === 'fold' ? 'fold' : 'fox'; // a werewolf's ears stand on top of the head, in the hair's colour
   if (race === 'demon' && !sp.noHorns) L.horns = ['ram', 'straight', 'small'].includes(sp.horns) ? sp.horns : true;
+  if (race === 'succubus') L.horns = ['straight', 'small'].includes(sp.horns) ? sp.horns : 'ram'; // Albedo's, curling from the temples
   if (bd === 'braided') L.beardRing = METALS_WORN[sp.earring] || BRASS;
   // a dullahan's head off its shoulders (carried, or floating over them): its hair hangs from it, not down the back
   if (R.collar && headOff(sp)) L.loose = true;
@@ -861,8 +865,10 @@ function tail(M, r, skin, tip) {
 }
 // wings from the shoulder blades; a higher angel may have two or three pairs (this game's choice): the second pair below
 // and smaller, the third above, swept up. Each extra pair hangs from the first, so they beat together.
-function wings(M, r, col, dark, pairs = 1) {
-  const zb = (r.backOf(M.parts.torso.grid, 0, r.topRow - 4) ?? -3) - 1, hi = tint(col, 0.2), lo = shade(col, 0.82), out = [];
+function wings(M, r, col, dark, pairs = 1, hip = false) {
+  // at the hips instead of the shoulders, and smaller (a succubus's, as Albedo's are)
+  const y0 = hip ? r.Wt + 1 : r.topRow - 4;
+  const zb = (r.backOf(M.parts.torso.grid, 0, y0) ?? -3) - 1, hi = tint(col, 0.2), lo = shade(col, 0.82), out = [];
   const draw = (w, s, y0, z, span, lenK, lift) => {
     // the arm of the wing rises out and up, the feathers hang from it in rows, longest at the tip
     for (let i = 0; i <= span; i++) {
@@ -872,13 +878,37 @@ function wings(M, r, col, dark, pairs = 1) {
     }
   };
   for (const n of ['L', 'R']) {
-    const s = n === 'L' ? 1 : -1, w = M.part('wing' + n, 'torso', [s * 2, r.topRow - 4, zb]);
+    const s = n === 'L' ? 1 : -1, w = M.part('wing' + n, 'torso', [s * 2, y0, zb]);
+    if (hip) { draw(w, s, y0, zb, 17, 0.62, 7); out.push('wing' + n); continue; }
     draw(w, s, r.topRow - 4, zb, 26, 1, 9);
     out.push('wing' + n);
     if (pairs >= 2) { const w2 = M.part('wing2' + n, 'wing' + n, [s * 2, r.topRow - 10, zb - 1]); draw(w2, s, r.topRow - 10, zb - 1, 18, 0.62, 4); out.push('wing2' + n); }
     if (pairs >= 3) { const w3 = M.part('wing3' + n, 'wing' + n, [s * 2, r.topRow - 1, zb - 2]); draw(w3, s, r.topRow + 1, zb - 2, 15, 0.5, 13); out.push('wing3' + n); }
   }
   return out;
+}
+// A ghost's lower body (this game's design): the legs gone, and a wisp that tapers from the hips and trails behind,
+// or fades out short, or trails with the chains it was buried in.
+function ghostWisp(M, r, col, kind) {
+  for (const n of ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) if (M.parts[n]) carve(M.parts[n].grid, () => true);
+  const t = M.part('tail', 'hips', [0, r.Hp, 0]), R0 = r.b.hipW - 0.4, pale = tint(col, 0.35), len = kind === 'short' ? 0.45 : 1;
+  const n = Math.round(30 * len);
+  for (let i = 0; i <= n; i++) {
+    const k = i / 30, rad = R0 * (1 - k * 0.85), y = r.Hp + 1 - k * (r.Hp - 3), z = -Math.pow(k, 1.6) * 12, x = Math.sin(k * 5) * 1.5 * k;
+    t.ell(x, y, z, rad, 1.2, rad, (X, Y, Z) => (H(X, Y, Z) < 0.3 + k * 0.4 ? pale : col));
+  }
+  if (kind === 'chains') for (let i = 0; i < 7; i++) { const y = r.Hp - 1 - i * 2.2, z = -i * 1.6 - 1; for (const s of [-1, 1]) { const x = s * (R0 * (1 - i / 10) + 0.5); t.set(Math.round(x), Math.round(y), Math.round(z), i % 2 ? 0x5a5e66 : 0x8a8e96); t.set(Math.round(x), Math.round(y) - 1, Math.round(z), 0x5a5e66); } }
+}
+// A Death Knight's veins of light (this game's): glowing lines running through the dead flesh of the arms, the chest
+// and the face.
+function deathVeins(M, r, col) {
+  const lit = glow(col);
+  for (const n of ['torso', 'uArmL', 'uArmR', 'fArmL', 'fArmR', 'head']) {
+    const g = M.parts[n]?.grid; if (!g) continue;
+    const out = [];
+    g.each((x, y, z, v) => { if (outer(g, x, y, z) && H(Math.floor(x / 2) + Math.floor(y / 3), y, z) < 0.09) out.push([x, y, z]); });
+    for (const q of out) g.set(...q, lit);
+  }
 }
 // a dragonoid's horns (this game's choice, not Sebas's): swept back along the head, or a crown of short spikes
 function dragonHorns(M, r, kind, scale) {
@@ -1162,6 +1192,8 @@ export function buildFolk(sp, R) {
     const collarW = R.collar && !CLOSED_HELMS.includes(sp.helm) ? dullahanCollar(M, r, sp.feature ?? R.collar) : 0;
     if (R.brow) ogreBrow(M, r, skin);
     if (R.zombie) { zombieRot(M, r); if (sp.stitches) zombieStitches(M, r); }
+    if (sp.veins != null) deathVeins(M, r, sp.veins);
+    if (R.ghost) ghostWisp(M, r, sp.skin ?? skin, sp.wisp);
     const extras = [];
     if (R.tail) { tail(M, r, sp.tailCol ?? skin, race === 'demon' && sp.tailCol == null ? 0x2a2020 : null); extras.push('tail'); }
     if (!R.bird && (R.wings || sp.wings)) extras.push(...wings(M, r, sp.wings || R.wings, race === 'demon', R.halo ? Math.max(1, Math.min(3, sp.wingPairs || 1)) : 1));
@@ -1170,6 +1202,8 @@ export function buildFolk(sp, R) {
     if (R.cat) { catTail(M, r, skin, sp.beast, sp.feature ?? R.mane); extras.push('tail'); }
     if (R.goat) { shortTail(M, r, skin); extras.push('tail'); }
     if (R.bird) extras.push(...wings(M, r, sp.wings ?? skin, false, 1));
+    if (R.hipWings) extras.push(...wings(M, r, sp.wings ?? R.hipWings, false, 1, true));
+    if (R.ghost) extras.push('tail');
     if (R.serpent) extras.push('tail');
     if (sp.back === 'lute') { backLute(M, r); extras.push('lute'); }
     // headgear

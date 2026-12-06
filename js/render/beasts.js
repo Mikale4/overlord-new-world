@@ -460,8 +460,9 @@ function frostDragon(M, P) {
   path(Hd, [[0, L + 32.6, 36, 3.6], [0, L + 31.8, 44, 2.6]], hc);
   for (const s of [-1, 1]) {
     Hd.ell(s * 3, L + 35.6, 36.5, 1.6, 1, 2.6, P.ridge);
-    eye(Hd, s, L + 34, 37.5, glow(P.eye), 0x0a1a2a);
-    path(Hd, [[s * 2.6, L + 36, 33, 1.3], [s * 4.2, L + 39, 28, 1.0], [s * 5, L + 40, 22, 0.7], [s * 5, L + 39.5, 18, 0.4]], P.horn);
+    eye(Hd, s, L + 34, 37, glow(P.eye), 0x0a1a2a);
+    if (P.horns === 'straight') path(Hd, [[s * 2.6, L + 36, 33, 1.3], [s * 3.2, L + 40, 32, 1.0], [s * 3.6, L + 44, 30.5, 0.65], [s * 3.8, L + 47, 29, 0.35]], P.horn); // upright (a dragon you play)
+    else path(Hd, [[s * 2.6, L + 36, 33, 1.3], [s * 4.2, L + 39, 28, 1.0], [s * 5, L + 40, 22, 0.7], [s * 5, L + 39.5, 18, 0.4]], P.horn);
     if (P.crown) path(Hd, [[s * 3.8, L + 34, 31, 0.9], [s * 6, L + 35, 27, 0.6], [s * 7, L + 35, 24, 0.35]], P.horn);
     path(Hd, [[s * 4, L + 32, 32, 0.8], [s * 6.5, L + 31, 29, 0.45]], P.ridge); // the cheek spines
     const zf = frontZ(Hd, s, L + 32.5); if (zf != null) Hd.set(s, L + 32.5, zf, 0x24384a); // nostrils
@@ -519,9 +520,12 @@ const seedOf = (sd) => (typeof sd === 'number' ? Math.floor(Math.abs(sd) * 9973)
 // The meshed parts (cached), and a few measurements for the rig.
 function beastData(type, v) {
   const sp = SPECIES[type];
-  return cachedGeo('b:' + type + ':' + v + (BEAST_OPTS.merge ? ':m' : ''), () => {
+  return measured('b:' + type + ':' + v, (M) => sp.build(M, v));
+}
+function measured(key, build) {
+  return cachedGeo(key + (BEAST_OPTS.merge ? ':m' : ''), () => {
     const M = new VX.Model(S);
-    sp.build(M, v);
+    build(M);
     let top = 0, half = 0, cy = 0, n = 0, len = 0;
     for (const name of M.order) M.parts[name].grid.each((x, y, z) => { if (y > top) top = y; if (Math.abs(z) > len) len = Math.abs(z); if (name === 'torso') { if (Math.abs(x) > half) half = Math.abs(x); cy += y; n++; } });
     return { ...meshModel(M), top: top + 1, half: half + 1, cy: n ? cy / n : 0, len };
@@ -534,9 +538,18 @@ export function buildBeast(type, o, mat) {
   if (!sp) return null;
   const pick = o.variant ?? o.look?.variant;
   const v = pick != null ? pick % sp.variants : seedOf(o.seed) % sp.variants;
-  const d = beastData(type, v);
+  return rigBeast(beastData(type, v), sp.k * (o.scale || 1), mat);
+}
+// A frost dragon in the colours a look gives it (a dragon you play, data/races.js frost_dragon): look.skin the scales,
+// look.feature the underside, look.eyes, look.horns (null: swept back; 'crown': a second pair and a crest; 'straight').
+export function dragonPalette(look = {}) {
+  const base = look.skin ?? DRAGON[1].base;
+  return { base, belly: look.feature ?? DRAGON[1].belly, ridge: mix(shade(base, 0.62), 0x3a4a6a, 0.25), horn: tint(mix(base, 0xd8d0c0, 0.6), 0.3), eye: look.eyes ?? DRAGON[1].eye, body: [10, 9.2, 21], crown: look.horns === 'crown', horns: look.horns };
+}
+export const dragonData = (look) => { const P = dragonPalette(look); return measured('d:' + JSON.stringify(P), (M) => frostDragon(M, P)); };
+export function buildDragon(look, o, mat) { return rigBeast(dragonData(look), SPECIES.frost_dragon.k * (o.scale || 1), mat); }
+function rigBeast(d, k, mat) {
   const { root, joints } = assemble(d, mat);
-  const k = sp.k * (o.scale || 1);
   const body = new THREE.Group(); body.add(root); body.scale.setScalar(k);
   const rig = {
     body, torso: joints.torso, head: joints.head, jaw: joints.jaw || null, tail: joints.tail || null,

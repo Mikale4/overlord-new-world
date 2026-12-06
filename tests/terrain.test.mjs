@@ -127,3 +127,57 @@ test('paths still run over low tops, and the battle grid knows where feet stand'
   assert.equal(G.floor[i], t.y + 0.5);
   assert.ok(WORLD.CS === 32);
 });
+
+test('Arwintar, Re-Estize, your land and the Tomb have low ground too, and nothing built stands sunk in it', async () => {
+  const { CityGenerator } = await import('../js/world/arwintar.js');
+  const { CapitalGenerator } = await import('../js/world/reestize.js').then((m) => ({ CapitalGenerator: Object.values(m).find((v) => typeof v === 'function' && /Generator/.test(v.name)) }));
+  const { EstateGenerator } = await import('../js/world/estate.js').then((m) => ({ EstateGenerator: Object.values(m).find((v) => typeof v === 'function' && /Generator/.test(v.name)) }));
+  const { TombGenerator } = await import('../js/world/tomb.js');
+  const places = { arwintar: new CityGenerator({}), reestize: new CapitalGenerator({}), land: new EstateGenerator({}, { site: 'hills' }), tomb: new TombGenerator({}) };
+  for (const [name, gen] of Object.entries(places)) {
+    const W = new World({}, gen);
+    let low = 0, q = new Set();
+    for (let cx = 0; cx < Math.ceil(W.X / 32); cx++) for (let cz = 0; cz < Math.ceil(W.Z / 32); cz++) {
+      const c = W.getChunk(cx, cz);
+      for (let i = 0; i < 1024; i++) {
+        const pt = c.part[i];
+        if (!pt) continue;
+        const x = cx * 32 + (i & 31), z = cz * 32 + (i >> 5), y = pt >> 2, f = W.fill(x, y, z);
+        if (f < 1) { low++; q.add(pt & 3); assert.equal(W.floorY(x, y + 1, z), y + f, `${name}: feet stand on the low top at ${x},${z}`); }
+        // a wall, a floor or a tree trunk set over it makes it whole again
+        if (W.isSolid?.(x, y + 1, z)) assert.equal(f, 1, `${name}: nothing solid stands on a low top at ${x},${z}`);
+      }
+    }
+    assert.ok(low > 500, `${name}: ${low} low tops`);
+    assert.deepEqual([...q].sort(), [1, 2, 3], `${name}: a quarter, a half and three quarters`);
+  }
+});
+
+test('a stepped roof is drawn as slopes down to the eaves; the ridge stays whole; nothing else changes', () => {
+  const CS = 32, H = WORLD.H;
+  const mk = () => ({ cx: 0, cz: 0, data: new Uint8Array(CS * CS * H), biome: new Uint8Array(CS * CS), heights: new Int16Array(CS * CS), part: new Uint16Array(CS * CS), top: new Int16Array(CS * CS).fill(12), version: 0 });
+  const c = mk(), set = (x, y, z, b) => { c.data[(y * CS + z) * CS + x] = b; };
+  // a gable roof running along x: eaves at z 5 and 9 (y 10), a step at z 6 and 8 (y 11), the ridge at z 7 (y 12)
+  for (let x = 5; x <= 10; x++) for (const [z, y] of [[5, 10], [6, 11], [7, 12], [8, 11], [9, 10]]) set(x, y, z, B.ROOF_RED);
+  // and a plain stone wall beside it, two blocks high, which must stay square
+  for (let x = 14; x <= 16; x++) { set(x, 10, 7, B.STONE); set(x, 11, 7, B.STONE); }
+  const m = meshChunk({ X: CS, Z: CS, getChunk: () => c }, 0, 0).opaque;
+  const verts = [];
+  for (let i = 0; i < m.pos.length / 3; i++) verts.push({ x: m.pos[i * 3], y: m.pos[i * 3 + 1], z: m.pos[i * 3 + 2], nx: m.nrm[i * 3] / 127, ny: m.nrm[i * 3 + 1] / 127, nz: m.nrm[i * 3 + 2] / 127 });
+  const near = (a, b) => Math.abs(a - b) < 0.02;
+  // the step at z 6 slopes down toward -z: its top runs from y 12 at z 7 to y 11 at z 6, and faces up and out
+  const s6 = verts.filter((v) => v.x >= 5 && v.x <= 11 && v.z >= 6 && v.z <= 7 && near(v.ny, Math.SQRT1_2) && near(v.nz, -Math.SQRT1_2));
+  assert.ok(s6.length >= 4, 'the near slope');
+  assert.ok(s6.some((v) => near(v.z, 6) && near(v.y, 11)) && s6.some((v) => near(v.z, 7) && near(v.y, 12)));
+  const s8 = verts.filter((v) => v.z >= 8 && v.z <= 9 && near(v.ny, Math.SQRT1_2) && near(v.nz, Math.SQRT1_2));
+  assert.ok(s8.length >= 4, 'and the far one, toward +z');
+  // the eaves slope too, from y 11 down to y 10
+  assert.ok(verts.some((v) => near(v.z, 5) && near(v.y, 10) && near(v.ny, Math.SQRT1_2)), 'the eave');
+  // no upright face is left on a downhill side of a step (the slope replaces it)
+  assert.ok(!verts.some((v) => near(v.nz, -1) && v.z > 5.5 && v.z < 6.5 && v.x > 5 && v.x < 11 && v.y > 11.5), 'no riser at the step');
+  // the ridge keeps its flat top at y 13
+  assert.ok(verts.some((v) => near(v.z, 7) && near(v.y, 13) && near(v.ny, 1)) && verts.some((v) => near(v.z, 8) && near(v.y, 13) && near(v.ny, 1)), 'the ridge');
+  // the stone wall is untouched: a flat top and square sides
+  const wall = verts.filter((v) => v.x >= 14 && v.x <= 17);
+  assert.ok(wall.length && wall.every((v) => near(Math.abs(v.nx) + Math.abs(v.ny) + Math.abs(v.nz), 1)), 'a wall is still square');
+});

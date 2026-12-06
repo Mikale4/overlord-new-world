@@ -65,7 +65,7 @@ test('ages: years go by eighteen to a child\'s 200 days; the dead, the made and 
   assert.equal(LIFE.lifespan('human'), 70);
   assert.ok(LIFE.lifespan('elf') > 4 * LIFE.lifespan('human'), 'elves live very long, as in the story');
   for (const r of ['skeleton', 'vampire', 'automaton', 'angel', 'demon']) assert.equal(LIFE.lifespan(r), null, r);
-  for (const r of Object.keys(RACES)) if (FAM.canBear(r) && !['angel', 'demon'].includes(r)) assert.ok(LIFE.lifespan(r) > 20, `${r} has a span`);
+  for (const r of Object.keys(RACES)) if (FAM.canBear(r) && !['angel', 'demon', 'succubus'].includes(r)) assert.ok(LIFE.lifespan(r) > 20, `${r} has a span`);
   const n = (y) => ({ race: 'human', born: LIFE.bornFor(y, 1000) });
   assert.equal(LIFE.deathChance(n(40), 1000), 0);
   assert.equal(LIFE.deathChance(n(59), 1000), 0, 'nothing before 85% of the span');

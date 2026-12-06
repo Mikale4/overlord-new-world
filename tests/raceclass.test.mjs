@@ -37,6 +37,7 @@ test('every job class belongs to a family, and every race has its own feature fo
 
 test('a character picks up the feature with their first level in a family, and it really changes them', () => {
   for (const race of RACE_ORDER) for (const cls of BASE_CLASSES) {
+    if (!CH.classAllowed(race, cls)) continue;
     const c = make(race, cls);
     const id = rcId(race, FAMILY[cls]);
     assert.ok(CH.knownAbilities(c).includes(id), `${race} ${cls} has ${id}`);

@@ -1081,7 +1081,7 @@ export class Game {
     if (L && Math.hypot(pos.x - L.x, pos.z - L.z) > 6) { this.dismount(null); return; } // carried off without it
     const deep = this.world.getBlock(Math.floor(pos.x), Math.floor(pos.y + HR.DEEP), Math.floor(pos.z)) === B.WATER;
     if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); } // you can't creep along on a horse (mount() ends it too)
-    const why = this.aboard ? 'aboard' : deep ? 'water' : this.interior() ? 'indoors' : null;
+    const why = RACES[S.player.race]?.noGear ? 'dragon' : this.aboard ? 'aboard' : deep ? 'water' : this.interior() ? 'indoors' : null;
     if (why) { this.dismount(why); return; }
     this.riding = true;
     this.lastRide = { x: pos.x, y: pos.y, z: pos.z };
@@ -1092,7 +1092,8 @@ export class Game {
     h.wait = why === 'walk' || why === 'aboard' ? this.besideYou(p) : { x: p.x, y: p.y, z: p.z };
     this.riding = false; this.lastRide = null;
     const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (Use it to ride again; Z again to walk quietly.)`,
-      water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.` }[why];
+      water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.`,
+      dragon: `${h.name} will not carry a dragon. It shies away and waits.` }[why];
     if (msg) this.ui.toast(msg, 2800);
   }
   // A step to your side (or behind you) where a horse can stand, so you don't get down inside it. The whole of its

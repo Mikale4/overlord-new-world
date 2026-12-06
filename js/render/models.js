@@ -2,7 +2,7 @@
 import * as THREE from '../../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, FOLK_S, raceHair } from './folk.js';
-import { buildBeast } from './beasts.js';
+import { buildBeast, buildDragon } from './beasts.js';
 import { buildHorror } from './horror.js';
 
 const S = 0.0625; // voxel size in metres
@@ -107,6 +107,14 @@ export const RACE_LOOK = {
   frost_giant: { skins: [0xb8d0e0, 0xa0bcd4, 0xd8e4ec, 0x9ab0c8], hairs: [0xf0f4f8, 0xc8dcec, 0x9ab0c8, 0xe8e0c0], beard: true, giant: true, bulky: true, scale: 1.4, eyes: 0x60a0ff },
   quagoa: { skins: [0x5a4a3a, 0x3a3430, 0x7a6a5a, 0x4a4a52], noHair: true, ownHead: true, mole: true, stout: true, claw: 0xe8e0c8, eyes: 0x1a1a10, skinLabel: 'Fur' },
   zern: { skins: [0x6a5a2a, 0x3a4a2a, 0x6a2a1a, 0x2a3a4a], noHair: true, ownHead: true, zern: true, shell: 0x8a6a2a, eyes: 0xe04030, skinLabel: 'Shell' },
+  // a frost dragon you play is drawn as a dragon, by render/beasts.js (dragonModel below), in the colours chosen
+  frost_dragon: { skins: [0xb9d3e3, 0xe8eef2, 0x9cbcd4], noHair: true, beast: 'frost_dragon', belly: 0xeef4f7, eyes: 0xa8ecff },
+  // a Death Knight: huge and rotting with red eye-lights (the books'); the veins of light are this game's
+  death_knight: { skins: [0x6a6e5e, 0x5e5a52, 0x7a746a], noHair: true, zombie: true, bulky: true, scale: 1.3, eyes: 0xff2a1a },
+  // a ghost: pale and half seen through, drifting on a wisp where the legs were (this game's design)
+  ghost: { skins: [0xd8e4ec, 0xc8d8e4, 0xe8eef4], hairs: [0xe8ecf0, 0xa8b4c0, 0x3a3a44, 0x8a9aaa], ghost: true, eyes: 0x9ad8ff },
+  // a succubus or incubus (Albedo's race): horns at the temples, black wings at the hips, gold eyes
+  succubus: { skins: [0xf6e8e0, 0xecd4c8, 0xd8b8a8], hairs: [0x141418, 0x2a1a2a, 0xe8e0d0, 0x8a1a2a], hipWings: 0x16161c, eyes: 0xe8c020 },
 };
 
 // Clothing and armour palettes by armour kind.
@@ -142,7 +150,7 @@ export function randomLook(seed, race = 'human', o = {}) {
 }
 export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
   'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines', 'baby', 'teen',
-  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore', 'faceMask'];
+  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore', 'faceMask', 'wisp', 'veins'];
 // the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
 const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
   insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],
@@ -297,6 +305,7 @@ function folkHumanoid(sp) {
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
   const built = buildFolk(sp, L), d = built.data, sc = built.scale;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; } // a ghost is half seen through
   const F = rigFolk(built, mat), J = F.joints;
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body); body.add(F.root); body.scale.setScalar(sc);
@@ -324,6 +333,7 @@ function folkHumanoid(sp) {
 
 // Build a humanoid. Returns a Group with userData.rig for animation.
 export function humanoid(sp) {
+  if (RACE_LOOK[sp.race]?.beast) return dragonModel(sp, { scale: 0.42 * (sp.scale || 1) }); // a dragon you play is drawn as the dragon it is
   if (DETAILED) {
     try { return folkHumanoid(sp); } catch (e) { if (!folkFailed) console.warn('A detailed model failed; that one is drawn the classic way.', sp, e); folkFailed = true; }
   }
@@ -410,6 +420,16 @@ export function humanoid(sp) {
   return root;
 }
 
+// A dragon you play, or one of your people who is one (data/races.js frost_dragon): the frost dragons' own body
+// (render/beasts.js) in the colours and horns chosen at creation, a young one's size growing with its racial levels.
+export function dragonModel(look = {}, o = {}) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const B = buildDragon(look, { scale: o.scale || 0.42 }, mat);
+  const root = new THREE.Group(); root.add(B.body);
+  root.userData.rig = B.rig; root.userData.mat = mat; root.userData.height = B.height; root.userData.weapon = 'none';
+  addShadow(root, B.shadow);
+  return root;
+}
 // Four-legged creatures (and the six-legged, rigged on four). type: wolf | boar | hamster | soul_eater | horse | roach | roach_king | frost_dragon
 export function quadruped(type, o = {}) {
   if (DETAILED && !o.color) {

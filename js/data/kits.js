@@ -216,6 +216,22 @@ export const RACE_KITS = {
       add(k, 'pickaxe', 1); add(k, 'iron_ore', 2); add(k, 'raw_meat', 2);
     },
   },
+  frost_dragon: {
+    coin: 260, note: 'Frost dragon: nothing to wear and nothing to hold (your claws, teeth and breath are your weapons), only a ring or a sacred token if your calling gives one, a little of the brood\'s hoard, and raw meat.',
+    apply(k) { for (const s of Object.keys(k.equip)) if (s !== 'acc1' && s !== 'acc2') delete k.equip[s]; add(k, 'raw_meat', 6); },
+  },
+  death_knight: {
+    coin: 80, undead: true, note: 'Undead: grave salve instead of potions, no food. An iron helm and an iron shield in place of the cap and the wooden one: a knight\'s kit, even dead.',
+    apply(k) { swap(k, 'leather_cap', 'iron_helm'); swap(k, 'wooden_shield', 'iron_shield'); },
+  },
+  ghost: {
+    coin: 30, undead: true, note: 'Undead: grave salve instead of potions, no food. A ghost wears what it was buried in: plain clothes instead of leather or hides, and no boots for feet you do not have.',
+    apply(k) { delete k.equip.feet; if (['leather_armor', 'hide_armor'].includes(k.equip.body)) k.equip.body = 'clothes'; },
+  },
+  succubus: {
+    coin: 200, note: 'Succubus: fine silk instead of leather, and more coin than most start with, because people give you things.',
+    apply(k) { swap(k, 'leather_armor', 'silk_finery'); add(k, 'ale', 1); },
+  },
   zern: {
     coin: 60, note: 'Zern: the shell is your armour, so you wear no mail or helm; a spear for the hive\'s soldiers.',
     apply(k, cls) {

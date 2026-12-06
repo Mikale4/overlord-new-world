@@ -51,6 +51,8 @@ export function lookForChar(c) {
     cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
     // an instrument slung on the back (a bard's lute)
     back: [c.equip.acc1, c.equip.acc2].map((id) => ITEMS[id]?.vis?.back).find(Boolean) || null,
+    // a dragon you play grows as it gains levels, to half again its hatchling size by level 25 (this game's)
+    ...(c.race === 'frost_dragon' ? { scale: 1 + Math.min(0.5, 0.02 * Object.values(c.classes || {}).reduce((a, b) => a + b, 0)) } : {}),
   };
 }
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.

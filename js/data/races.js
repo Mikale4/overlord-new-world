@@ -211,9 +211,44 @@ export const RACES = {
     resist: { mental: 0.75, fire: 1.25 }, immune: [], def: 2, acc: 4, darkvision: true,
     racial: ['zern', 'hive_lord'],
   },
+  // ---------------- a dragon, two more of the dead, and another of the devils' kind ----------------
+  // (each race and its canon figures are the books'; the numbers, and anything a description marks as this game's, are not)
+  frost_dragon: {
+    name: 'Frost Dragon', cat: 'Dragon', acceptance: 'hostile', beast: 'frost_dragon', noGear: true, natural: true,
+    noClass: ['ranger', 'gunner', 'samurai', 'alchemist', 'thief', 'bard'],
+    desc: 'A young dragon of the frozen peaks of the Azerlisia Mountains, of the brood of Olasird\'arc Haylilyal, who took the dwarves\' old capital Feo Berkana. Dragons are the strongest race of the New World and masters of the sky; frost dragons can learn tier magic, and fear fire. You fight with claws, teeth and breath, wear nothing but rings and an amulet, and cannot take up a calling that needs hands (no bows, guns, blades, lockpicks, flasks or lutes).',
+    attr: { str: 3, con: 3, int: 1, dex: -2, cha: -2 },
+    traits: ['Dragon: +3 defence and +20% max HP', 'Claws and teeth: you always fight with them, and they hit harder as you grow', 'Winged: ignore height when moving in battle', 'Frost-born: cold damage −75%', 'Fire weakness: fire damage +50%', 'No hands: only rings and an amulet; no bows, guns, blades, flasks or lutes', 'Big: −4 evasion', 'Darkvision'],
+    resist: { cold: 0.25, fire: 1.5 }, immune: [], def: 3, hpPct: 0.2, eva: -4, flying: true, darkvision: true,
+    racial: ['young_dragon', 'dragon_lord'],
+  },
+  death_knight: {
+    name: 'Death Knight', cat: 'Heteromorph (Undead)', acceptance: 'hostile', undead: true, undying: true, squires: true,
+    desc: 'A towering undead knight of the kind the Sorcerer King raises from corpses, risen on its own in the New World and, unlike his, able to grow. Rotting and red-eyed: the first killing blow of each fight leaves you standing, and the people you cut down rise again as your squire zombies, as the books\' Death Knights do.',
+    attr: { str: 3, con: 2, dex: -1, int: -1, cha: -2 },
+    traits: ['Undead: immune to poison, sleep, fear and bleeding; negative energy heals', 'Undying: once a battle, a killing blow leaves you at 1 HP', 'Squires: the people you kill rise as squire zombies on your side', 'Huge: +10% max HP', 'Holy damage +50%', 'Darkvision'],
+    resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'bleed'], hpPct: 0.1, darkvision: true,
+    racial: ['death_knight', 'dread_knight'],
+  },
+  ghost: {
+    name: 'Ghost', cat: 'Heteromorph (Undead)', acceptance: 'hostile', undead: true, noLegs: true, ghost: true,
+    desc: 'The pale, drifting shade of someone dead, one of the ethereal undead of YGGDRASIL. Blades, arrows and clubs pass half through you; holy light does not. You float on a wisp where your legs were, so boots are no use, and in poor light you are hard to see at all.',
+    attr: { dex: 2, wis: 1, str: -2, con: -1 },
+    traits: ['Undead: immune to poison, sleep, fear and bleeding; negative energy heals', 'Ethereal: slashing, piercing and blunt damage halved', 'Floating: ignore height when moving in battle', 'Faint: 20% harder to notice', 'Holy damage +50%', 'No feet: no boots', 'Darkvision'],
+    resist: { slash: 0.5, pierce: 0.5, blunt: 0.5, holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'bleed'], flying: true, stealth: 0.8, darkvision: true,
+    racial: ['ghost', 'wraith'],
+  },
+  succubus: {
+    name: 'Succubus', cat: 'Heteromorph', acceptance: 'hostile',
+    desc: 'A devil of desire, the race of Albedo, Overseer of the Floor Guardians: horns at the temples, black wings at the hips and gold eyes. (A man of this race is an incubus.) Your beauty is a weapon and your mind is hard to touch; holy light burns you.',
+    attr: { cha: 3, dex: 1, int: 1, str: -1, con: -1 },
+    traits: ['Beguiling: Charm and Sleep you cause last a turn longer', 'Devil\'s mind: mind-affecting effects halved', 'Winged: ignore height when moving in battle', 'Unholy: holy damage +50%', 'Darkvision'],
+    resist: { mental: 0.5, holy: 1.5 }, immune: [], flying: true, darkvision: true, beguile: 1,
+    racial: ['succubus', 'night_queen'],
+  },
 };
 
-export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'vampire', 'skeleton', 'zombie', 'dullahan', 'demon', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
+export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'frost_dragon', 'vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost', 'demon', 'succubus', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
 
 // Where a new character can wake up.
 export const ORIGINS = {

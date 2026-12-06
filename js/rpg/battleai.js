@@ -243,9 +243,8 @@ export const BattleAI = {
     try {
       if (ab.kind === 'summon') {
         const mine = this.units.filter((v) => v.alive && v.summoner === u.uid).length;
-        if (mine >= 2 || (ab.target === 'corpse' && !this.corpses.length)) return 0;
-        const turns = ab.summon?.turns || 5;
-        return (14 + Math.min(turns, 6) * 4) * (mine ? 0.5 : 1) * (C.foes.length >= 2 ? 1.2 : 0.8) - this.resourceCost(u, ab);
+        if (mine >= 3 || (ab.target === 'corpse' && !this.corpses.length)) return 0;
+        return this.summonWorth(u, ab, C) * (mine ? 0.6 : 1) * (C.foes.length >= 2 ? 1.2 : 0.8) - this.resourceCost(u, ab);
       }
       if (ab.kind === 'heal') {
         if (ab.revive) return 0;
@@ -371,6 +370,22 @@ export const BattleAI = {
     return Math.max(0, e);
   },
   // MP and SP are worth more as they run out.
+  // A summon is worth, for every body it brings, what that body will hit for over the next few turns plus the
+  // blows it draws away from the party. (A flat guess rated a Death Knight like a 1st-tier skeleton and below any
+  // damage spell, so a necromancer on Auto never raised anything.)
+  summonWorth(u, ab, C) {
+    // weighed once a turn (it is asked for every cell the summon could land on, from every cell u could stand on)
+    if (this._swTurn !== this.turn) { this._sw = new Map(); this._swTurn = this.turn; }
+    const key = `${u.uid}|${ab.name}|${this.corpses.length}|${C.foes.length}`;
+    if (this._sw.has(key)) return this._sw.get(key);
+    const sm = ab.summon || {};
+    const bodies = this.summonPreview(u, ab);
+    const turns = Math.min((sm.turns || 5) + 2 * traitN(u, 'wild'), 4);
+    const pressure = C.foes.reduce((s, f) => s + this.dps(f), 0);
+    const v = bodies.length ? bodies.reduce((s, z) => s + this.dps(z) * turns * 0.6 + Math.min(z.maxHp, pressure * 2) * 0.25, 8) : 14 + Math.min(sm.turns || 5, 6) * 4;
+    this._sw.set(key, v);
+    return v;
+  },
   resourceCost(u, ab) {
     const mp = ab.mp || 0, sp = ab.sp || 0;
     const mpw = mp ? 0.3 * (1 + 2 * (1 - u.mp / Math.max(1, u.maxMp))) : 0;

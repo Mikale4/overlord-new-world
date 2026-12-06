@@ -1442,7 +1442,7 @@ export class Battle {
     }
     const spots = [[tx, tz], ...DIRS8.map(([dx, dz]) => [tx + dx, tz + dz])].filter(([x, z]) => this.free(x, z));
     for (let i = 0; i < sm.n && i < spots.length; i++) {
-      const lvl = (sm.lvl ?? MONSTERS[sm.id].lvl) + (u.kind === 'char' ? Math.floor(u.lvl * 0.25) : 0);
+      const lvl = this.summonLevel(u, sm);
       const z = unitFromMonster(sm.id, u.side, { lvl, summoner: u.uid, summonTurns: sm.turns + 2 * traitN(u, 'wild'), controlled: u.controlled, ...(sm.name ? { name: sm.name } : {}) });
       if (u.kind === 'char' && u.ref?.race === 'dark_elf' && MONSTERS[sm.id].tags.includes('beast')) { z.maxHp = Math.round(z.maxHp * 1.2); z.hp = z.maxHp; z.s.dmg = z.s.dmg.map((v) => v * 1.2); }
       z.x = spots[i][0]; z.z = spots[i][1]; z.ct = 40;
@@ -1450,6 +1450,17 @@ export class Battle {
       this.add(z);
       this.emit({ type: 'summon', uid: z.uid, unit: z, text: `${u.name} summons ${z.name}!` });
     }
+  }
+  // A summoned creature's level: its own, raised by a quarter of a character summoner's level.
+  summonLevel(u, sm) { return (sm.lvl ?? MONSTERS[sm.id].lvl) + (u.kind === 'char' ? Math.floor(u.lvl * 0.25) : 0); }
+  // What a summon would bring, without putting it on the field (the AI weighs a summon by this).
+  summonPreview(u, ab) {
+    const sm = ab.summon;
+    if (!sm) return [];
+    if (sm.fromCorpse) { const c = this.corpses[0]; return c ? [unitFromMonster('zombie', u.side, { lvl: Math.max(3, Math.round(c.lvl * 0.8)) })] : []; }
+    if (!MONSTERS[sm.id]) return [];
+    const z = unitFromMonster(sm.id, u.side, { lvl: this.summonLevel(u, sm) });
+    return Array(sm.n || 1).fill(z);
   }
 
   // ---------------------------------------------------------------- the story's equipment (data/canon_gear.js)

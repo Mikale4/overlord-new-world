@@ -1391,7 +1391,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Metamagic** (Maximize, Widen, Penetrate, Silent, Twin, Triplet Maximize) is part of the casting: it has its
     own MP cost and cooldown, and you still cast your spell in the same turn. In the story it raises the spell's
     own cost instead.
-  - The battle AI uses all of this, metamagic included.
+  - The battle AI uses all of this, metamagic included. It weighs a summon by what it brings: for each creature
+    called, the damage it will deal over the next few turns plus the blows it draws away from the party. So a
+    necromancer on Auto raises its Death Knight before it starts throwing spells, and two skeletal dragons count
+    for more than one skeleton. (It used to give every summon the same small score, so a caster with any damage
+    spell never summoned at all.) A caster keeps at most three of its summons on the field.
 - **Where the books come from.** Every spell has a tome, every martial art has a manual, and every battle spell
   from the 1st to the 5th tier has a scroll anyone can read in battle.
   - **E-Rantel's Magician Guild:** the 0th to 5th tiers, opening up as your guild rank rises.

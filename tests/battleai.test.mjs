@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Battle, unitFromChar, unitFromMonster, cheb } from '../js/rpg/combat.js';
-import { newCharacter, addClassLevel, gainXP } from '../js/rpg/character.js';
+import { newCharacter, addClassLevel, gainXP, spendAttr } from '../js/rpg/character.js';
 import { startingKit } from '../js/data/kits.js';
 
 function flatGrid(w = 13, h = 11, hgt = 20) {
@@ -111,4 +111,47 @@ test('auto-run parties win fair fights and rarely lose anyone', () => {
   }
   assert.ok(won >= 5, `won ${won}/${n}`);
   assert.ok(deaths <= 3, `party members lost: ${deaths}`);
+});
+
+// A summon is weighed by what it brings. A flat guess rated a Death Knight like a 1st-tier skeleton and below any
+// damage spell, so a necromancer on Auto never raised anything and lost to the bandits it should beat.
+const necro30 = () => {
+  const order = ['mage', 'mage', 'skeleton', 'skeleton', 'skeleton', 'skeleton_mage', 'cleric', 'mage', 'necromancer', 'druid', 'shaman',
+    ...Array(4).fill('skeleton_mage'), ...Array(5).fill('necromancer'), ...Array(10).fill('elder_lich')];
+  const c = newCharacter({ name: 'Lich', race: 'skeleton', cls: 'mage', attrs: { str: 8, dex: 10, con: 12, int: 16, wis: 12, cha: 8 } });
+  for (const id of order.slice(1)) { gainXP(c, 1e6); addClassLevel(c, id); while (c.attrPoints > 0) spendAttr(c, 'int'); }
+  c.pendingLevels = 0; c.hp = 9999; c.mp = 9999; c.sp = 9999;
+  for (const k of Object.keys(c.equip)) c.equip[k] = null;
+  Object.assign(c.equip, { main: 'archmage_staff', body: 'archmage_robe' });
+  return c;
+};
+const bandits = (n, lvl) => Array.from({ length: n }, (_, i) => { const m = unitFromMonster('bandit', 'enemy', { lvl }); m.hint = { x: 10 + (i % 3), z: 2 + i }; return m; });
+
+test('the AI weighs a summon by what it brings: a Death Knight is worth far more than a 1st-tier skeleton', () => {
+  const u = unitFromChar(necro30(), 'ally', { controlled: false });
+  const b = new Battle({ grid: flatGrid(15, 11), seed: 1, allies: [u], enemies: bandits(5, 30), inv: [] });
+  const C = { foes: b.units.filter((v) => v.side === 'enemy') };
+  const dk = b.summonWorth(u, { name: 'dk', summon: { id: 'death_knight', n: 1, turns: 99 } }, C);
+  const bones = b.summonWorth(u, { name: 'bones', summon: { id: 'skeleton', n: 1, turns: 6 } }, C);
+  const pair = b.summonWorth(u, { name: 'pair', summon: { id: 'skeleton', n: 2, turns: 6 } }, C);
+  assert.ok(dk > bones * 2, `Death Knight ${Math.round(dk)} vs skeleton ${Math.round(bones)}`);
+  assert.ok(pair > bones * 1.5, 'two bodies are worth about twice one');
+});
+
+test('a necromancer on Auto raises its Death Knight first and wins a fight it lost before', () => {
+  let won = 0, raisedFirst = 0;
+  for (const seed of [1, 2, 3]) {
+    const u = unitFromChar(necro30(), 'ally', { controlled: false }); u.hint = { x: 2, z: 5 };
+    const es = bandits(5, 30);
+    const b = new Battle({ grid: flatGrid(15, 11), seed, allies: [u], enemies: es, inv: [] });
+    let first = true;
+    for (let g = 0; g < 400 && b.state === 'active'; g++) {
+      const cur = b.next(); if (!cur) break;
+      b.runAI(cur);
+      if (cur === u && first) { first = false; if (b.units.some((v) => v.alive && v.summoner === u.uid)) raisedFirst++; }
+    }
+    if (b.state === 'victory' || (es.every((e) => !e.alive) && u.alive)) won++;
+  }
+  assert.equal(raisedFirst, 3, 'raises an undead on its first turn');
+  assert.ok(won >= 2, `won ${won}/3`);
 });

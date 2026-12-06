@@ -76,6 +76,7 @@ import { questTargets } from '../ui/minimap.js';
 import * as ARN from '../rpg/arena.js';
 import * as EST from '../rpg/estate.js';
 import * as TEN from '../rpg/tenants.js';
+import * as SAV from '../sim/savior.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -140,7 +141,7 @@ const store = {
 
 const AUTOSAVE_EVERY = 3 * 60000, AUTOSAVE_KEEP = 5 * 60000; // real milliseconds
 
-const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [235, 200, 50], katze: [790, 878, 50], cemetery: [660, 680, 40] };
+const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [235, 200, 50], katze: [790, 878, 50], savior: [858, 978, 72], cemetery: [660, 680, 40] };
 
 export class Game {
   constructor(canvas) {
@@ -801,6 +802,7 @@ export class Game {
     this.markSafe();
     if (this.city) { this.convoyCheck(); return this.cityPeriodic(); }
     this.syncOwned();
+    this.syncSavior();
     const rn = regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) {
       this.lastRegion = rn;
@@ -1516,7 +1518,44 @@ export class Game {
     this.journal(`${Q.LOCATIONS[lid].name} has been cleared.`, true);
     if (lid === 'hideout') { this.setFlag('hideout.cleared', 1); this.rumor('hideout_cleared', 'the mercenary company Death Contract was broken by an adventurer, and Brain Unglaus with it.', 'erantel'); this.factionRep('erantel', 6); }
     if (lid === 'goblincamp') this.factionRep('carne', 5);
+    if (lid.startsWith('savior_')) this.saviorCleared(lid);
     if (lid === 'cemetery') { this.setFlag('zurrernorn.gone', 1); this.rumor('zurrernorn_broken', 'somebody went down into the old mausoleum in the cemetery and killed the cult hiding there. Zurrernorn, the guards say. Dead-raisers.', 'erantel'); this.factionRep('erantel', 8); }
+  }
+  // World Savior's bone-chained coffer (sim/savior.js). Touched while its chains hold: the first time, you find them
+  // and the quest begins; after that, how far you have got.
+  saviorCoffer() {
+    const S = this.S, first = !S.flags['savior.found'];
+    if (first) { this.setFlag('savior.found', 1); this.journal(`${SAV.TITLE}: three chains of bone hold a coffer shut at the heart of the Katze Plains. Whatever holds their far ends must be beaten first.`, true); }
+    this.syncSavior();
+    const st = SAV.stage(S);
+    const text = first ? SAV.INTRO : st === 'warden' ? 'The chains are gone, and the ground around the coffer is torn open. The thing that came up out of it stands between you and the lid.'
+      : `The coffer is still held shut. ${SAV.progressText(S)}.`;
+    this.ui.choice(text, [{ label: first ? 'Note it in your journal' : 'Leave it', fn: () => {} }]);
+  }
+  // One of the coffer's places beaten (locationCleared): its chain breaks, or the warden falls.
+  saviorCleared(lid) {
+    const r = SAV.onCleared(this.S, lid);
+    if (!r) return;
+    for (const f of r.flags) this.setFlag(f, 1);
+    for (const l of r.lines) this.journal(l, true);
+    this.ui.toast(lid === 'savior_warden' ? 'The coffer is free. (Its last page is in your quests.)' : 'A chain breaks. (A page of the last bearer\'s is in your quests.)', 6000);
+    this.syncSavior();
+  }
+  // Keep the coffer's quest card in step with its chains (and put it back if it was lost), and close it once the
+  // club is out of the opened coffer.
+  syncSavior() {
+    const S = this.S, st = SAV.stage(S);
+    if (st === 'none' || st === 'taken') return;
+    let q = S.quests.find((x) => x.saga === 'savior');
+    const key = `${SAV.COFFER.x},${Math.floor(heightAt(SAV.COFFER.x, SAV.COFFER.z)) + 1},${SAV.COFFER.z}`, ch = S.chests?.[key];
+    if (st === 'free' && ch && !ch.lock && !ch.items.some((it) => it.id === 'world_savior')) {
+      this.setFlag('savior.taken', 1);
+      if (q) this.completeQuest(q);
+      this.journal('World Savior, one of the Twenty, is yours: a plain club that hums when it lands. It starts again from nothing in your hands, and grows with every blow you land with it.', true);
+      return;
+    }
+    if (!q) S.quests.push(q = SAV.makeQuest(S));
+    q.desc = SAV.questDesc(S); q.note = SAV.progressText(S);
   }
   startBattle(o) {
     const S = this.S;
@@ -2396,9 +2435,11 @@ export class Game {
     if (info.store && S.estate) { this.sfx('chest'); return this.ui.openChest(S.estate.store, { owned: false, owner: null, bid, mine: true, key: EST.STORE_KEY, store: true }); } // the land's store
     // a sealed chest in the wild (data/treasure.js) stays shut until its seal breaks
     const seal = WORLD_CHEST[info.loot]?.seal;
-    if (seal && !S.chests[key]) {
+    // World Savior's coffer stays shut while the club is in it, even in a save that opened it under the old rules
+    const coffer = WORLD_CHEST[info.loot]?.id === 'katze_coffer' && !!S.chests[key]?.items?.some((it) => it.id === 'world_savior');
+    if (seal && (!S.chests[key] || coffer)) {
       const st = TRE.sealState(S, seal, SOC.rankIndex);
-      if (!st.open) { this.ui.toast(`Sealed. ${st.hint || ''}`, 5000); return; }
+      if (!st.open) { if (WORLD_CHEST[info.loot].id === 'katze_coffer') return this.saviorCoffer(); this.ui.toast(`Sealed. ${st.hint || ''}`, 5000); return; }
     }
     if (!S.chests[key]) {
       // fill with a little loot once

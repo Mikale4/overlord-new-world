@@ -48,7 +48,9 @@ export const WORLD_CHESTS = [
   { id: 'scripture_casket', x: 470, z: 985, label: 'Theocracy reliquary casket', always: ['downfall_castle'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'Silver chains and the Six Gods\' seals. The casket was made to carry a power that bound a vampire; it opens only for someone who has beaten that vampire.' } },
   // the World Items in data/canon_items.js. The story does not say where any of these are: the places and seals are invented
   { id: 'tob_heartwood', x: 560, z: 180, label: 'Root-bound chest', always: ['seeds_world_tree'], coin: [0, 0], lock: 3, seal: { rank: 'adamantite', hint: 'The roots of an old tree have grown round it and will not let go. They part, the woodsmen say, only for an adamantite plate.' } },
-  { id: 'katze_coffer', x: 860, z: 960, label: 'Iron-bound coffer', always: ['world_savior'], coin: [0, 0], lock: 3, seal: { slain: 'soul_eater', hint: 'Bone chains bind it, and the bones are still warm. A Soul Eater of the Katze Plains is bound to the other end.' } },
+  // World Savior: its coffer's three chains and the warden under it are a story of their own (sim/savior.js): touch the
+  // coffer to find them; it opens only once all three holders (levels 80-87) and the Chain-Warden (90) are beaten
+  { id: 'katze_coffer', x: 860, z: 960, label: 'Bone-chained coffer', always: ['world_savior'], coin: [0, 0], lock: 3, seal: { flag: 'savior.free', hint: 'Three chains of bone hold it shut, running out into the fog. Whatever holds their far ends has not let go.' } },
   { id: 'serpent_cairn', x: 300, z: 80, label: 'Serpent-carved casket', always: ['ouroboros'], coin: [0, 0], lock: 3, seal: { slain: 'shalltear', hint: 'A carved serpent eats its own tail around the lid. It opens for no one who has not faced a guardian of the Tomb in the grassland and won.' } },
   { id: 'mandala_shrine', x: 930, z: 520, label: 'Two-faced shrine chest', always: ['two_worlds_mandala'], coin: [0, 0], lock: 3, seal: { rank: 'orichalcum', hint: 'Two painted circles, one inside the other, cover the lid. A note in a priest\'s hand says it opens for an orichalcum plate or better.' } },
 ];

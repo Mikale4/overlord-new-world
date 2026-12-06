@@ -87,6 +87,7 @@ export function gearSources(id) {
   if (shops.length) out.push(['Sold at', [...new Set(shops)].join(', ')]);
   const chests = TRE.WORLD_CHESTS.filter((c) => c.always.includes(id)).map((c) => `${c.label}, out in the wild near ${nearestPlace(c.x, c.z)}${c.lock ? ' (locked)' : ''}${c.seal ? ' (sealed)' : ''}`);
   if (chests.length) out.push(['Found in', chests.join('; ')]);
+  if (id === 'world_savior') out.push(['Guarded by', 'three chain-holders at the heart of the Katze Plains (levels 80 to 87, with escorts in their 70s and 80s), then the Chain-Warden (level 90) that rises at the coffer']);
   const hoards = Object.entries(TRE.CACHE_GEAR).filter(([, g]) => g.always.includes(id) || g.pool.includes(id)).map(([k, g]) => `${CACHE_PLACE[k] || k}${g.always.includes(id) ? '' : ' (sometimes)'}`);
   if (hoards.length) out.push(['Hoarded in', hoards.join(', ')]);
   const steal = Object.values(MONSTERS).filter((m) => m.steal === id).map((m) => m.name);
@@ -1116,7 +1117,7 @@ export class UI {
       ${S.quests.length ? S.quests.map((q) => `<div class="qcard ${Q.questReady(q, ctx) ? 'ready' : ''}"><b>${esc(q.title)}</b><small>${q.giver === 'guild' ? 'Adventurers\' Guild' : esc(q.giverName || S.npcs[q.giver]?.name || '')}${q.deadline ? ` · due ${fmtDate(q.deadline)}` : ''}</small>
         <p>${esc(q.desc)}</p><p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
         ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
-        <button class="btn danger" data-ab="${q.id}">Abandon</button></div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
+        ${q.kind === 'saga' ? '' : `<button class="btn danger" data-ab="${q.id}">Abandon</button>`}</div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
       <p class="muted">Completed: ${S.questsDone.length}</p>`;
     this.bind(body, '[data-ab]', (d) => { const q = S.quests.find((x) => x.id === d.ab); if (q) g.failQuest(q, 'Abandoned.'); this.renderTab(); });
   }

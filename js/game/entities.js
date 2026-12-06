@@ -504,6 +504,7 @@ export class Entities {
     const S = this.g.S, P = this.g.player.body.pos, plan = this.g.world.plan;
     for (const [lid, L] of Object.entries(LOCATIONS)) {
       if (L.flagGone && S.flags[L.flagGone]) { this.dropLoc(lid); continue; }
+      if (L.flagNeed && !S.flags[L.flagNeed]) { this.dropLoc(lid); continue; } // not there yet (the coffer's chains: sim/savior.js)
       if (lid === 'wiseking' && (S.flags['hamsuke.gone'] || S.flags['hamsuke.dead'] || S.flags['hamsuke.player'] || S.flags['hamsuke.fled'])) { this.dropLoc(lid); continue; }
       if (this.g.live?.run?.hideLoc === lid) { this.dropLoc(lid); continue; } // the event playing there has its own (game/live.js)
       const cl = S.cleared[lid];
@@ -521,7 +522,7 @@ export class Entities {
         // someone of the story who died somewhere else, or joined your guild, is not at home any more
         if (g.some(([mid]) => MONSTERS[mid].unique && (S.flags[mid + '.dead'] || S.flags[mid + '.joined']))) return;
         const members = [];
-        for (const [mid, n] of g) for (let i = 0; i < n; i++) members.push([mid, MONSTERS[mid].lvl]);
+        for (const [mid, n, lv] of g) for (let i = 0; i < n; i++) members.push([mid, lv || MONSTERS[mid].lvl]);
         // spread groups between entry and anchor
         const t = L.groups.length > 1 ? gi / (L.groups.length - 1) : 1;
         const [ek, ekk] = (L.entry || L.anchor).split('.');
@@ -529,7 +530,7 @@ export class Entities {
         const hx = Math.round(en.x + (a.x - en.x) * (0.35 + 0.65 * t)), hz = Math.round(en.z + (a.z - en.z) * (0.35 + 0.65 * t));
         const hy = a.y ?? this.g.world.surfaceY(hx, hz);
         const yy = this.g.world.surfaceY(hx, hz, hy, 4, 8) ?? hy;
-        this.addPack({ members, home: { x: hx, y: yy, z: hz }, r: 4, wander: false, loc: lid, gi, aggro: mk === 'wiseking' ? 14 : 9 });
+        this.addPack({ members, home: { x: hx, y: yy, z: hz }, r: 4, wander: false, loc: lid, gi, aggro: mk === 'wiseking' ? 14 : 9, ...(L.hostile === false ? { hostile: false } : {}) });
       });
     }
   }

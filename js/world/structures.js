@@ -6,6 +6,7 @@ import { WORLD, PLACES, heightAt, roadInfo } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
+import * as SAV from '../sim/savior.js';
 
 const CS = WORLD.CS, H = WORLD.H;
 
@@ -1252,6 +1253,51 @@ function treasurePlan(out) {
     out.interact.set(`${c.x},${y},${c.z}`, { type: 'chest', owner: 'none', loot: 'tc_' + c.id, label: c.label });
   }
 }
+// World Savior's bone-chained coffer on the Katze Plains (sim/savior.js, this game's own): at the far end of each of
+// its three chains a ring of bone posts round the iron-barred stake the chain is made fast to, and the chain itself, a
+// line of bone set into the ground from the stake to the coffer, so the chains lead you to what holds them. A broken
+// chain (flags savior.west / .south / .east) leaves stumps and a cold stake; while the warden is up (savior.chains,
+// not yet savior.free) the ground round the coffer is torn open. Where the holders and the warden stand: meta.savior
+// (sim/quests.js LOCATIONS savior_*).
+function saviorPlan(out) {
+  const yAt = (x, z) => Math.floor(heightAt(x, z)) + 1, at = (q) => ({ x: q.x, y: yAt(q.x, q.z), z: q.z });
+  const C = SAV.COFFER;
+  out.meta.savior = { warden: at(SAV.WARDEN) };
+  for (const s of Object.values(SAV.SITES)) {
+    out.meta.savior[s.key] = at(s);
+    out.meta.savior[s.key + 'Gate'] = at(s.gate);
+    const flag = 'savior.' + s.key, y0 = yAt(s.x, s.z);
+    const dx = C.x - s.x, dz = C.z - s.z, len = Math.hypot(dx, dz), line = [];
+    for (let i = 2; i <= Math.floor(len) - 2; i++) line.push([Math.round(s.x + (dx * i) / len), Math.round(s.z + (dz * i) / len)]);
+    const xs = [s.x, C.x], zs = [s.z, C.z];
+    out.push({
+      id: 'savior_' + s.key, bbox: [Math.min(...xs) - 6, y0 - 6, Math.min(...zs) - 6, Math.max(...xs) + 6, y0 + 8, Math.max(...zs) + 6],
+      paint(p, flags) {
+        const done = !!flags[flag];
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + 0.3, px = Math.round(s.x + Math.cos(a) * 5), pz = Math.round(s.z + Math.sin(a) * 5), y = yAt(px, pz);
+          const h = done ? 1 : 3 + Math.floor(hash2(px, pz) * 2);
+          for (let k = 0; k < h; k++) p.set(px, y + k, pz, B.BONE);
+        }
+        p.set(s.x, y0, s.z, B.DARKSTONE);
+        if (!done) { p.set(s.x, y0 + 1, s.z, B.DARKSTONE); p.set(s.x, y0 + 2, s.z, B.IRON_BARS); }
+        else for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p.set(s.x + ox, yAt(s.x + ox, s.z + oz) - 1, s.z + oz, B.ASH);
+        if (!done) for (const [x, z] of line) p.set(x, yAt(x, z) - 1, z, B.BONE);
+      },
+    });
+  }
+  out.push({
+    id: 'savior_coffer', bbox: [C.x - 4, yAt(C.x, C.z) - 3, C.z - 4, C.x + 4, yAt(C.x, C.z) + 2, C.z + 4],
+    paint(p, flags) {
+      if (!flags['savior.chains'] || flags['savior.free']) return;
+      for (let x = C.x - 3; x <= C.x + 3; x++) for (let z = C.z - 3; z <= C.z + 3; z++) {
+        const d = Math.hypot(x - C.x, z - C.z);
+        if (d < 1.5 || d > 3.4 || hash2(x * 7, z * 3) < 0.33) continue;
+        p.set(x, yAt(x, z) - 1, z, d > 2.6 ? B.MUD : B.DARKSTONE);
+      }
+    },
+  });
+}
 function signsPlan(out) {
   const signs = [
     { x: 476, z: 478, text: 'Carne Village. E-Rantel lies along the road to the south-east.' },
@@ -1447,6 +1493,7 @@ export function buildPlan() {
   greenClawPlan(out);
   for (const id of Object.keys(LIZARD_VILLAGES)) lizardVillagePlan(out, id);
   signsPlan(out);
+  saviorPlan(out);
   treasurePlan(out);
   katzeCampPlan(out);
   ownedPlan(out); // last, so it paints over what stands there

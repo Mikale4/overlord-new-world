@@ -12,6 +12,7 @@ import { scheduleFor } from '../sim/npcs.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as Q from '../sim/quests.js';
 import * as H from '../sim/hunting.js';
+import * as SAV from '../sim/savior.js';
 import { ITEMS } from '../data/items.js';
 import { plural } from '../rpg/combat.js';
 import * as WAR from '../rpg/war.js';
@@ -122,6 +123,7 @@ export function questTargets(g) {
     else if (q.kind === 'errand') what = `Take it to ${T.name}, on ${T.floorName} of the Great Tomb of Nazarick`;
     else if (q.kind === 'watch') { p = PLACES[T.place] || null; what = `Spend ${T.n} hours in ${PLACES[T.place]?.name || 'the place'}`; }
     else if (q.kind === 'scout') { p = PLACES.nazarick; what = 'Watch the tomb at night, from a distance'; }
+    else if (q.kind === 'saga' && q.saga === 'savior') { const t = SAV.targets(S, P.x, P.z)[0]; if (t) { p = t; what = t.what; } } // the coffer's next chain, its warden, or its lid
     else if (q.kind === 'abroad') { // a land beyond the map: point at the road off the map that leads there (rpg/travel.js EDGES)
       const edge = REGIONS[T.region]?.edge || TR.edgeOf(T.region), land = REGIONS[T.region]?.full || T.region;
       if (edge) { p = PLACES[edge]; what = `Take the ${PLACES[edge].name.replace(/ \(.*\)$/, '')} off the map to ${land}, and deliver ${ITEMS[T.item]?.name || 'it'} there`; }

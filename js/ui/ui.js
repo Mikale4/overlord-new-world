@@ -932,9 +932,10 @@ export class UI {
     const groups = {};
     for (const s of S.inv) { const it = ITEMS[s.id]; if (!it) continue; (groups[it.type] ||= []).push(s); }
     const order = ['weapon', 'armor', 'shield', 'head', 'hands', 'feet', 'cloak', 'acc', 'consumable', 'scroll', 'book', 'tool', 'material', 'quest'];
-    list.innerHTML = order.filter((t) => groups[t]).map((t) => `<h4>${t}</h4>${groups[t].map((s) => { const it = ITEMS[s.id]; return `<button class="item" data-item="${s.id}"><b style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(it.value)}</small></button>`; }).join('')}`).join('') || '<p class="muted">Your pack is empty.</p>';
+    // a garment shows its own colours (rpg/character.js GARMENT_COLS), so two robes can be told apart
+    list.innerHTML = order.filter((t) => groups[t]).map((t) => `<h4>${t}</h4>${groups[t].map((s) => { const it = ITEMS[s.id]; return `<button class="item" data-item="${s.id}" data-ix="${S.inv.indexOf(s)}"><b style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(TL.isClothing(s.id) ? TL.garmentLabel(s.id, s.col) : it.name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(it.value)}</small></button>`; }).join('')}`).join('') || '<p class="muted">Your pack is empty.</p>';
     body.appendChild(list);
-    this.bind(list, '[data-item]', (d) => this.itemDetail(d.item, c));
+    this.bind(list, '[data-item]', (d) => this.itemDetail(d.item, c, undefined, S.inv[+d.ix]?.id === d.item ? S.inv[+d.ix] : null));
   }
   // One line for shop lists: every stat the item has (CH.itemStats), then what using it does; for goods with no
   // stats (materials, books, trade goods), what they are.
@@ -999,10 +1000,14 @@ export class UI {
       else { this.menuTab = 'inv'; this.backToMenu(); }
     };
     const notNow = { label: 'Not now', fn: () => this.itemDetail(id, c) };
-    if (kind === 'seeds') {
+    if (kind === 'seeds' || kind === 'rebirth') {
       const races = RACE_ORDER.filter((r) => RACES[r] && r !== c.race);
-      return this.choice(`Plant the Seeds of the World Tree in ${c.name}? Choose the race ${c.name} will become. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again. The seeds are used up.`,
+      return this.choice(`${kind === 'seeds' ? `Plant the Seeds of the World Tree in ${c.name}?` : `Burn the Incense of Rebirth for ${c.name}?`} Choose the race ${c.name} will become. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again. ${kind === 'seeds' ? 'The seeds are used up.' : 'It burns once.'}`,
         [...races.map((r) => ({ label: RACES[r].name, fn: () => done(g.specialUse(id, c, r)) })), notNow]);
+    }
+    if (kind === 'othersex') {
+      return this.choice(`Give ${c === S.player ? 'yourself' : c.name} the Draught of the Other Self? ${c === S.player ? 'You' : c.name} will be ${c.sex === 'f' ? 'a man' : 'a woman'} from now on, the same in every other way. It cannot be undone except by another draught.`,
+        [{ label: 'Drink it', fn: () => done(g.specialUse(id, c)) }, notNow]);
     }
     if (kind === 'caloric') {
       return this.choice('What will you ask the Caloric Stone for? It is used up either way.',
@@ -1017,8 +1022,10 @@ export class UI {
     return done(g.specialUse(id, c));
   }
   // slot: the item is worn there (tapped in the equipment slots), so the window offers to take it off.
-  itemDetail(id, c, slot) {
+  // entry: the particular one in the pack (a garment in its own colours), to put on or drop that one.
+  itemDetail(id, c, slot, entry = null) {
     const g = this.g, S = g.S, it = ITEMS[id], eq = isEquip(it);
+    const gname = TL.isClothing(id) ? TL.garmentLabel(id, slot ? CH.garmentCol(c, slot) : entry?.col) : it.name;
     const prob = eq && !slot ? CH.equipProblem(c, id) : null;
     const warn = eq && !slot ? CH.equipWarnings(c, id) : [];
     // a weapon for the off hand: offered to anyone trained in Two-Weapon Fighting (undefined: not offered at all)
@@ -1040,7 +1047,7 @@ export class UI {
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
     const src = this.itemSources(it);
-    const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
+    const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(gname)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
       ${it.grade ? `<p class="canon-tag">${it.canon ? 'From the story' : 'Invented'} · ${esc(it.grade)}${it.holder ? ` · held by ${esc(it.holder)}` : ''}${it.charges ? ` · ${CH.chargesLeft(c, id)} of ${it.charges} charges left` : ''}</p>` : ''}
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
       ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}
@@ -1062,12 +1069,12 @@ export class UI {
       if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }
       if (d.act === 'ringgo') { err = g.guildRingTeleport(c); if (!err) { this.close(true); return; } }
       if (d.act === 'pour') { this.choice('Pour the stored experience into whom?', [...g.partyChars().map((p) => ({ label: p.name, fn: () => { const e = g.pourAvarice(c, p); if (e) this.toast(e); back(); } })), { label: 'Nobody yet', fn: () => this.itemDetail(id, c, slot) }]); return; }
-      if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id); g.refreshPlayerModel(); }
+      if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id, undefined, entry); if (!err) g.redressed?.(c); g.refreshPlayerModel(); }
       if (d.act === 'equipoff') { err = CH.equipItem(c, S.inv, id, 'off'); g.refreshPlayerModel(); }
       if (d.act === 'use' && it.use?.special) { this.close(true); this.specialItem(id, c); return; }
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);
-      if (d.act === 'drop') CH.invRemove(S.inv, id, 1);
+      if (d.act === 'drop') CH.invTake(S.inv, id, entry);
       if (err) this.toast(err); else if (d.act !== 'read' || ITEMS[id].teaches) back();
     });
   }
@@ -2123,30 +2130,46 @@ export class UI {
       const here = stacks.filter((s) => SOC.storeSection(s.id) === k);
       if (!here.length) return '';
       const n = here.reduce((a, s) => a + s.n, 0);
-      return `<div class="csec"><div class="csec-h"><b>${name}</b> <small>${n}</small><button class="btn mini" data-${attr}sec="${k}">${verb} all</button></div>${here.map((s) => `<div class="item"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><span class="row">${s.n > 1 ? `<button class="btn mini" data-${attr}1="${s.id}">${verb} 1</button>` : ''}<button class="btn mini" data-${attr}="${s.id}">${s.n > 1 ? verb + ' all' : verb}</button></span></div>`).join('')}</div>`;
+      return `<div class="csec"><div class="csec-h"><b>${name}</b> <small>${n}</small><button class="btn mini" data-${attr}sec="${k}">${verb} all</button></div>${here.map((s) => { const key = s.col ? `${s.id}#${s.at}` : s.id; return `<div class="item"><b>${esc(s.col ? TL.garmentLabel(s.id, s.col) : ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><span class="row">${s.n > 1 ? `<button class="btn mini" data-${attr}1="${key}">${verb} 1</button>` : ''}<button class="btn mini" data-${attr}="${key}">${s.n > 1 ? verb + ' all' : verb}</button></span></div>`; }).join('')}</div>`;
     }).join('');
-    // the pack's stacks, one line a kind (unstackable things you carry several of are counted together)
-    const pack = [];
-    for (const s of S.inv) { if (ITEMS[s.id]?.type === 'quest') continue; const e = pack.find((x) => x.id === s.id); if (e) e.n += s.n; else pack.push({ id: s.id, n: s.n }); }
-    const box = [];
-    for (const s of chest.items) { const e = box.find((x) => x.id === s.id); if (e) e.n += s.n; else box.push({ id: s.id, n: s.n }); }
-    chest.items = box; // (stored one at a time, unstackable things used to sit in a line of their own each)
+    // the pack's stacks, one line a kind (unstackable things you carry several of are counted together); a garment in
+    // colours of its own has a line of its own, and keeps them in the chest (rpg/character.js GARMENT_COLS)
+    const lines = (from) => {
+      const out = [];
+      from.forEach((s, at) => { if (ITEMS[s.id]?.type === 'quest' && from === S.inv) return; if (s.col) { out.push({ id: s.id, n: 1, col: s.col, at }); return; } const e = out.find((x) => x.id === s.id && !x.col); if (e) e.n += s.n; else out.push({ id: s.id, n: s.n }); });
+      return out;
+    };
+    const pack = lines(S.inv);
+    chest.items = lines(chest.items).map(({ id, n, col }) => (col ? { id, n, col } : { id, n })); // (stored one at a time, unstackable things used to sit in a line of their own each)
+    const box = lines(chest.items);
     const m = this.open('wide', `<h2>${o.store ? `The land's store <small>${EST.storeUsed(S)} of ${EST.storeCap(S)} places taken · what your people make comes here, and building takes its timber, stone and iron from here</small>` : `Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}`}</h2>
       ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
       <div class="chest-panes"><div><h3>In the chest</h3>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
       ${o.mine ? `<div><h3>Your pack</h3>${sects(pack, 'Store', 'put') || '<p class="muted">Nothing to store.</p>'}</div>` : ''}</div>
       <div class="row"><button class="btn" data-close>Close</button></div>`);
     const steal = (val) => { if (o.owned) { CH.addKarma(S.player, -3); CH.addDeed(S.player, 'thefts', 1); g.crime('theft', g.placeAt() || o.owner.place, o.owner, 'stole from their chest', Math.max(20, Math.round(val))); } };
-    const take = (id, n) => { const s = chest.items.find((x) => x.id === id); if (!s) return 0; n = Math.min(n, s.n); s.n -= n; if (s.n <= 0) chest.items.splice(chest.items.indexOf(s), 1); CH.invAdd(S.inv, id, n); return ITEMS[id].value * n; };
-    const put = (id, n) => { n = Math.min(n, CH.invCount(S.inv, id)); if (n <= 0) return; CH.invRemove(S.inv, id, n); const s = chest.items.find((x) => x.id === id); if (s) s.n += n; else chest.items.push({ id, n }); };
+    // key: an item id (plain ones of that kind), or 'id#n' for one garment in its own colours at place n
+    const pick = (from, key) => { const [id, at] = String(key).split('#'); return { id, entry: at != null && from[+at]?.id === id ? from[+at] : null }; };
+    const stow = (to, id, n, col) => { if (col) { to.push({ id, n: 1, col: { ...col } }); return; } const s = to.find((x) => x.id === id && !x.col); if (s) s.n += n; else to.push({ id, n }); };
+    const take = (key, n) => {
+      const { id, entry } = pick(chest.items, key);
+      if (entry) { chest.items.splice(chest.items.indexOf(entry), 1); CH.invAdd(S.inv, id, 1, entry.col); return ITEMS[id].value; }
+      const s = chest.items.find((x) => x.id === id && !x.col); if (!s) return 0; n = Math.min(n, s.n); s.n -= n; if (s.n <= 0) chest.items.splice(chest.items.indexOf(s), 1); CH.invAdd(S.inv, id, n); return ITEMS[id].value * n;
+    };
+    const put = (key, n) => {
+      const { id, entry } = pick(S.inv, key);
+      if (entry) { CH.invTake(S.inv, id, entry); stow(chest.items, id, 1, entry.col); return; }
+      n = Math.min(n, S.inv.reduce((a, x) => a + (x.id === id && !x.col ? x.n : 0), 0));
+      if (n > 0 && CH.invRemove(S.inv, id, n)) stow(chest.items, id, n);
+    };
     const again = () => this.openChest(chest, o);
     this.bind(m, '[data-coin]', () => { S.coin += chest.coin; steal(chest.coin); chest.coin = 0; again(); });
     this.bind(m, '[data-take1]', (d) => { steal(take(d.take1, 1)); again(); });
     this.bind(m, '[data-take]', (d) => { steal(take(d.take, Infinity)); again(); });
-    this.bind(m, '[data-takesec]', (d) => { let v = 0; for (const s of [...chest.items]) if (SOC.storeSection(s.id) === d.takesec) v += take(s.id, Infinity); steal(v); again(); });
+    this.bind(m, '[data-takesec]', (d) => { let v = 0; for (const s of [...chest.items]) if (SOC.storeSection(s.id) === d.takesec) v += s.col ? take(`${s.id}#${chest.items.indexOf(s)}`, 1) : take(s.id, Infinity); steal(v); again(); });
     this.bind(m, '[data-put1]', (d) => { put(d.put1, 1); again(); });
     this.bind(m, '[data-put]', (d) => { put(d.put, Infinity); again(); });
-    this.bind(m, '[data-putsec]', (d) => { for (const s of pack) if (SOC.storeSection(s.id) === d.putsec) put(s.id, Infinity); again(); });
+    this.bind(m, '[data-putsec]', (d) => { for (const s of [...S.inv]) if (ITEMS[s.id]?.type !== 'quest' && SOC.storeSection(s.id) === d.putsec && S.inv.includes(s)) put(s.col ? `${s.id}#${S.inv.indexOf(s)}` : s.id, Infinity); again(); });
   }
   // A locked chest that is not yours: pick the lock (rpg/lockpicking via Game.pickLock), or leave it.
   openLock(chest, o) {
@@ -2307,23 +2330,30 @@ export class UI {
     if (!c) { c = S.player; st.who = 'player'; st.want = { wear: {} }; }
     const you = c === S.player, W = st.want, mods = g.priceMods(n);
     const have = (id) => CH.invCount(S.inv, id);
-    // what they would wear and look like with the changes picked so far
-    const equip = { ...c.equip };
-    for (const [slot, id] of Object.entries(W.wear)) equip[slot] = id || null;
-    const fit = TL.fittingQuote({ look: c.look, equip }, W, mods);
-    const swaps = Object.entries(W.wear).filter(([slot, id]) => (c.equip[slot] || null) !== (id || null));
-    const look = { ...c.look };
+    // what they would wear and look like with the changes picked so far (Game.fittingPlan: a garment brings its own
+    // colours)
+    let plan = g.fittingPlan(c, W, mods);
+    if (typeof plan === 'string') { this.toast(plan); st.want = { wear: {} }; plan = g.fittingPlan(c, st.want, mods); }
+    const { equip, q: fit, swaps } = plan, W2 = st.want;
+    const look = { ...plan.look };
     for (const [f, v] of fit.changes) look[f] = v;
     const shown = { ...c, id: c.id || 'pv_you', look, equip };
-    const cur = (f, dflt) => (W[f] ?? (f === 'cape' ? c.look.capeCol : c.look[f]) ?? dflt);
+    const cur = (f, dflt) => (W2[f] ?? (f === 'cape' ? plan.look.capeCol : plan.look[f]) ?? dflt);
     const sw = (name, list, val) => list.map((col) => `<button class="sw ${val === col ? 'on' : ''}" style="background:${hex(col)}" data-${name}="${col}"></button>`).join('');
-    // what can be worn in each slot: clothing in your pack, what they have on, or nothing
+    // what can be worn in each slot: what they have on, clothing in your pack (each garment in colours of its own on a
+    // line of its own, the new ones of a kind on one line), or nothing
     const wearRow = (slot) => {
-      const on = equip[slot] || null, mine = new Set(S.inv.filter((s) => TL.isClothing(s.id) && CH.slotFor(ITEMS[s.id], c) === slot).map((s) => s.id));
-      if (on) mine.add(on);
-      const opts = [`<option value="" ${on ? '' : 'selected'}>Nothing</option>`, ...[...mine].map((id) => {
-        const it = ITEMS[id], why = id !== c.equip[slot] && CH.equipProblem(c, id);
-        return `<option value="${id}" ${on === id ? 'selected' : ''} ${why ? 'disabled' : ''}>${esc(it.name)}${id === c.equip[slot] ? ' (wearing)' : ''}${!TL.isClothing(id) ? ' (armour)' : ''}${why ? ` (${esc(why.toLowerCase())})` : ''}</option>`;
+      const picked = W2.wear[slot], keys = [];
+      if (c.equip[slot]) keys.push([c.equip[slot], `${TL.garmentLabel(c.equip[slot], CH.garmentCol(c, slot))} (wearing)`]);
+      S.inv.forEach((s, at) => {
+        if (!TL.isClothing(s.id) || CH.slotFor(ITEMS[s.id], c) !== slot) return;
+        const key = s.col ? `${s.id}#${at}` : s.id;
+        if (!keys.some(([k]) => k === key) || s.col) keys.push([key, TL.garmentLabel(s.id, s.col)]);
+      });
+      const sel = picked === undefined ? c.equip[slot] || '' : picked || '';
+      const opts = [`<option value="" ${sel ? '' : 'selected'}>Nothing</option>`, ...keys.map(([key, label]) => {
+        const id = key.split('#')[0], why = key !== c.equip[slot] && CH.equipProblem(c, id);
+        return `<option value="${esc(key)}" ${sel === key ? 'selected' : ''} ${why ? 'disabled' : ''}>${esc(label)}${!TL.isClothing(id) ? ' (armour)' : ''}${why ? ` (${esc(why.toLowerCase())})` : ''}</option>`;
       })];
       return `<label class="inline">${TL.SLOT_NAME[slot]} <select data-wear="${slot}">${opts.join('')}</select></label>`;
     };
@@ -2333,7 +2363,7 @@ export class UI {
       ${show.cape ? `<div class="lookrow"><span>Cloak</span>${sw('cape', TL.PALETTE, cur('cape', 0x4a3a2a))}</div>` : ''}
       ${show.dye ? `<div class="lookrow"><span>${TL.DYE_NAME[ITEMS[equip.body].vis.armor]}</span>${sw('dye', TL.PALETTE, cur('dye'))}</div>` : ''}
       ${show.shirt && show.pants ? '' : `<p class="muted">${esc(ITEMS[equip.body].name)} covers the ${show.shirt ? 'trousers' : show.pants ? 'shirt' : 'shirt and trousers'}: their colours show again in other clothes.</p>`}`;
-    const changes = [...swaps.map(([slot, id]) => `${id ? `Put on ${esc(ITEMS[id].name)}` : `Take off ${esc(ITEMS[c.equip[slot]].name)}`} <small>free</small>`),
+    const changes = [...swaps.map(([slot, id, entry]) => `${id ? `Put on ${esc(TL.garmentLabel(id, entry?.col))}` : `Take off ${esc(ITEMS[c.equip[slot]].name)}`} <small>free</small>`),
       ...fit.changes.map(([f]) => `${{ shirt: 'A new shirt', pants: 'New trousers', capeCol: 'The cloak dyed', dye: `The ${ITEMS[equip.body]?.silk ? 'silk' : 'cloth'} dyed` }[f]}`)];
     // made to measure
     const whoName = you ? 'you' : esc(c.name);
@@ -2354,7 +2384,7 @@ export class UI {
     }).join('');
     const mats = ['cloth', 'leather', 'wolf_pelt', 'boar_hide', 'silk', 'fine_silk'].filter((m) => have(m)).map((m) => `${have(m)} ${esc(ITEMS[m].name)}`).join(', ');
     const html = `<h2>${esc(n.name)} <small>${esc(n.title || 'Tailor')}</small></h2>
-      <p class="muted">A fitting changes what someone wears and the colours of their clothes: new colours cost a little and take an hour; putting on clothes from your pack is free. Colours belong to the person: whatever they wear next is shown in them. Garments are made while you wait from the cloth, leather, pelts and silk you bring.</p>
+      <p class="muted">A fitting changes what someone wears and the colours of their clothes: new colours cost a little and take an hour; putting on clothes from your pack is free. Colours belong to the garment: dyed, it keeps them when it comes off, and whoever puts it on is seen in them; a new garment is first worn in the wearer's present colours. Garments are made while you wait from the cloth, leather, pelts and silk you bring.</p>
       <p>Your money: <b>${fmtCoins(S.coin)}</b>${mats ? ` · ${mats}` : ''}</p>
       <div class="row selrow">${folk.map((x) => `<button class="btn ${x === c ? 'on' : ''}" data-who="${idOf(x)}">${esc(x === S.player ? 'You' : x.name)}</button>`).join('')}</div>
       ${folk.length < 2 ? '<p class="muted">Your companions and your own people can be fitted too, when they are here with you.</p>' : ''}
@@ -2375,11 +2405,11 @@ export class UI {
     const again = () => this.openWardrobe(n, true);
     const shut = () => (g.tailorOpen(n) ? '' : ` ${n.name} puts the needles away for the day.`);
     this.bind(m, '[data-who]', (d) => { st.who = d.who; st.want = { wear: {} }; again(); });
-    m.querySelectorAll('[data-wear]').forEach((sel) => sel.addEventListener('change', () => { W.wear[sel.dataset.wear] = sel.value || null; again(); }));
-    for (const f of ['shirt', 'pants', 'cape', 'dye']) this.bind(m, `[data-${f}]`, (d) => { W[f] = +d[f]; again(); });
+    m.querySelectorAll('[data-wear]').forEach((sel) => sel.addEventListener('change', () => { st.want.wear[sel.dataset.wear] = sel.value || null; again(); }));
+    for (const f of ['shirt', 'pants', 'cape', 'dye']) this.bind(m, `[data-${f}]`, (d) => { st.want[f] = +d[f]; again(); });
     this.bind(m, '[data-undo]', () => { st.want = { wear: {} }; again(); });
     this.bind(m, '[data-fit]', () => {
-      const r = g.tailorRedress(n, st.who, W);
+      const r = g.tailorRedress(n, st.who, st.want);
       if (typeof r === 'string') { this.toast(r); return; }
       this.toast(`${r.fee ? `Fitted, for ${fmtCoins(r.fee)}.` : 'Dressed.'}${shut()}`, 4000);
       st.want = { wear: {} };

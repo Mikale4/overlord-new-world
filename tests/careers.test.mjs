@@ -138,7 +138,7 @@ test('caravans sell where they arrive, bring goods back, and can be robbed', () 
   assert.ok(rp.risk > CAR.caravanPlan(S, rw, 'dwarves', { guards: 6 }, R.t).risk, 'guards lower the risk');
   CAR.sendCaravan(R, rw, rp, R.t, seq(0.0, 0.5)); // robbers wait on the way out
   log = CAR.caravanTick(R, rw.trip.arrive + 1, seq(0.0, 0.0, 0.99));
-  assert.ok(log.some((l) => /robbed/.test(l)));
+  assert.ok(log.some((l) => /robbed|overrun/.test(l)));
 });
 
 test('soldiering: enlist, pay, missions, promotion and desertion', () => {

@@ -510,7 +510,9 @@ export const TIMELINE = [
     } },
   // the night they go in (sim/live_events.js workers_raid): at the mausoleum's doors on the grassland
   // Without Foresight (hired away, or talked out of it) the night still goes ahead, and you can be there for it.
-  { id: 'workers_raid', label: 'The workers in the Tomb', t: at(99, 22), where: { x: 240, z: 640, r: 60 }, scene: 'workers_raid',
+  // The doors stand open until half past one (late): come up to them before then and you can still follow the workers
+  // down, or, as the Tomb's guest that night, watch from the box (game/tomb.js raidInvite). (This game's.)
+  { id: 'workers_raid', label: 'The workers in the Tomb', t: at(99, 22), late: 3.5, where: { x: 240, z: 640, r: 60 }, scene: 'workers_raid',
     altScene: { hired: 'workers_raid', stopped: 'workers_raid' },
     hinge: 'Foresight on the tomb job, unless you hired them away, talked them out of it, or got them out of the Tomb alive',
     needs: (G) => (G.flag('foresight.hired') ? 'hired' : G.flag('foresight.stopped') ? 'stopped' : G.flag('workers.spared') ? 'spared' : G.flag('arche.spared') ? 'arche' : null),
@@ -753,9 +755,11 @@ export function runDirector(G, t) {
   for (const ev of ORDER) {
     if (ev.t > t) break;
     if (done[ev.id] != null || waits(G, ev, t)) continue;
+    const present = presentAt(G, ev);
+    // one that goes on a while (ev.late, hours): it waits for you to come, until then, unless you turned it down
+    if (!present && ev.late && t < ev.t + ev.late * HOUR && S.eventSkip?.[ev.id] == null) continue;
     done[ev.id] = t;
     const why = ev.needs?.(G) || null, scene = why ? ev.altScene?.[why] : ev.scene;
-    const present = presentAt(G, ev);
     if (present && scene) {
       (S.eventPending ||= {})[ev.id] = t;
       if (G.scene(scene, ev, why)) return; // the scene (or the event played out around you) calls resolveEvent when it is over

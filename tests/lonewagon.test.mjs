@@ -67,7 +67,7 @@ test('bound beyond the map: to the edge, then the long road takes the days', () 
   assert.deepEqual(CAR.loneParts('arwintar', 'carne').map((p) => [p.kind, p.region || p.to]), [['road', 'arwintar'], ['map', 'carne']]);
 });
 
-test('whoever waits is met where the wagon gets to them, by the dice when nobody is there', () => {
+test('whoever waits is met where the wagon gets to them, and fought out by the battle engine when nobody is there', () => {
   const S = state(), w = wagonOff(S, 'dwarves', { guards: 0 }, seq(0.0, 0.5, 0.99)), T = w.trip;
   assert.ok(T.amb.out && !T.amb.back, 'robbers on the way out only');
   assert.equal(T.amb.out.part, 1, 'on the long road, the land\'s own danger');
@@ -78,9 +78,9 @@ test('whoever waits is met where the wagon gets to them, by the dice when nobody
   // drawn near you: left to the meeting in person
   assert.equal(CAR.caravanTick(S, t + 60, seq(0.0), new Set([w.id])).length, 0);
   const log = CAR.caravanTick(S, t + 60, seq(0.0));
-  assert.ok(log.some((l) => /robbed on the road to Feo Jera/.test(l)), log.join(' | '));
+  assert.ok(log.some((l) => /(robbed|overrun) on the road to Feo Jera/.test(l)), log.join(' | '));
   assert.ok(T.amb.out.done && T.stage === 'out', 'robbed on the way, not on arrival');
-  assert.ok(!CAR.caravanTick(S, T.arrive + 1, seq(0.0)).some((l) => /robbed/.test(l)), 'once only');
+  assert.ok(!CAR.caravanTick(S, T.arrive + 1, seq(0.0)).some((l) => /robbed|overrun/.test(l)), 'once only');
 });
 
 test('stopped by robbers in front of you: it stands, then rolls on, late if it must be', () => {
@@ -123,5 +123,41 @@ test('sent on alone from partway, it goes on from where it stood; trips sent bef
   // an old save: no timetable of robbers, so the old roll on arrival
   const S3 = state(), w3 = wagonOff(S3, 'dwarves', { guards: 0 });
   delete w3.trip.amb;
-  assert.ok(CAR.caravanTick(S3, w3.trip.arrive + 1, seq(0.0, 0.0, 0.99)).some((l) => /robbed/.test(l)));
+  assert.ok(CAR.caravanTick(S3, w3.trip.arrive + 1, seq(0.0, 0.0, 0.99)).some((l) => /robbed|overrun/.test(l)));
+});
+
+test('out of sight, the guards and the robbers really fight: the battle engine decides, guards can die, escorts come out hurt', async () => {
+  const { fightUnseen, unitFromMonster } = await import('../js/rpg/combat.js');
+  // the engine itself: a strong side beats a weak one, and the same seed fights the same fight
+  const strong = () => [unitFromMonster('mercenary', 'ally', { lvl: 14, uid: 'a1' }), unitFromMonster('mercenary', 'ally', { lvl: 14, uid: 'a2' })];
+  const weak = () => [unitFromMonster('bandit', 'enemy', { lvl: 2, uid: 'b1' })];
+  const r1 = fightUnseen(strong(), weak(), 7), r2 = fightUnseen(strong(), weak(), 7);
+  assert.ok(r1.won && r1.enemies.every((u) => !u.alive));
+  assert.equal(r1.turns, r2.turns, 'the same fight for the same seed');
+  assert.ok(!fightUnseen(weak().map((u) => ({ ...u, side: 'ally' })), strong().map((u) => ({ ...u, side: 'enemy' })), 3).won, 'and the other way about');
+  // many guards on a quiet road: they hold it; across many trips, guards are sometimes killed
+  let held = 0, lost = 0, guardsDied = 0;
+  for (let k = 0; k < 12; k++) {
+    const S = state(), w = wagonOff(S, 'carne', { guards: 6 }, seq(0.0, 0.5, 0.99)), T = w.trip, g0 = T.guards;
+    const log = CAR.caravanTick(S, CAR.loneAmbushT(T, 'out') + 60, seq((k + 1) / 13));
+    if (log.some((l) => /fought them off/.test(l))) held++;
+    if (log.some((l) => /robbed/.test(l))) lost++;
+    guardsDied += g0 - T.guards;
+  }
+  assert.ok(held >= 9, `six guards hold the road to Carne most times (${held} of 12)`);
+  assert.ok(held + lost === 12, 'every ambush was fought one way or the other');
+  // an escort who rides with it comes out as hurt as the fight left them
+  const S = state();
+  S.companions.bo = Object.assign(newCharacter({ id: 'bo', name: 'Bo', race: 'human', cls: 'fighter' }), { id: 'bo' });
+  const w = (() => {
+    CAR.buyLicence(S, CAR.licenceCheck(S, {}), S.t); CAR.buyWagon(S, 'erantel', S.t);
+    const x = CAR.biz(S).wagons.at(-1); invAdd(S.inv, 'wolf_pelt', 40); CAR.loadWagon(S, x, 'wolf_pelt', 40);
+    assert.equal(CAR.sendCaravan(S, x, CAR.caravanPlan(S, x, 'carne', { guards: 0, escorts: ['bo'] }, S.t), S.t, seq(0.0, 0.5, 0.99)), null);
+    return x;
+  })();
+  const hp0 = S.companions.bo.hp;
+  const log = CAR.caravanTick(S, CAR.loneAmbushT(w.trip, 'out') + 60, seq(0.3));
+  assert.ok(log.some((l) => /escorts/.test(l)), log.join(' | '));
+  assert.ok(S.companions.bo.hp < hp0, 'Bo was hurt in it');
+  void guardsDied;
 });

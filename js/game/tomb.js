@@ -44,6 +44,7 @@ import { SixthFloor } from './sixth.js';
 import { TombFloor, FLOOR_DEFS, FLOOR_ORDER, TRAP_FLOORS, mayVisit, needs, mayEnterThrone, THRONE_RANK } from './floor.js';
 import { WorkersRaid } from './raid.js';
 import * as CV from './convo.js';
+import { EVENT_BY_ID } from '../sim/director.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const BASE = TOMB.base;
@@ -529,6 +530,24 @@ export class TombVisit {
     ]);
   }
   // after the Tomb has let you go: where you wake, what you remember
+  // The night the workers come (sim/director.js workers_raid): a guest still in the Tomb when it closes to guests is
+  // asked down to the box to watch, instead of being sent out. The event while it is still waiting for you, or null.
+  raidTonight() {
+    const S = this.S, ev = EVENT_BY_ID.workers_raid;
+    if (this.why !== 'guest' || !ev || S.arcsDone?.[ev.id] != null || S.eventSkip?.[ev.id] != null || S.t < ev.t || S.t >= ev.t + (ev.late || 0) * HOUR) return null;
+    return ev;
+  }
+  raidInvite(ev) {
+    const g = this.g, S = this.S;
+    this.say('A Message', 'A voice speaks inside your head, bright and much too pleased with itself: Lupusregina Beta. "The Tomb has more guests tonight! Workers, come to rob it, the silly things. The master is going to see the brave ones himself, down in the Amphitheatre. You can watch from the guild\'s box, if you like. Or go home, I suppose."\n\nThe dark of a Gate is standing beside you.', [
+      { label: 'Go down to the box', fn: () => {
+        S.arcsDone[ev.id] = S.t; (S.eventPending ||= {})[ev.id] = S.t; // the night is yours to see now (game.js leaveTomb settles it)
+        this.clear();
+        g.enterTomb('raidwatch', '', null, ev);
+      } },
+      { label: 'Step through the Gate, and go home', fn: () => g.leaveTomb('back') },
+    ]);
+  }
   afterword() {
     const g = this.g, o = this.out;
     if (this.raid) return this.raid.afterword();

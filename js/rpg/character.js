@@ -603,22 +603,66 @@ export function raiseSkill(c, k, amt = 1) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Inventory: [{id, n}]
+// Inventory: [{id, n}], and {id, n: 1, col} for a garment that keeps its own colours (below).
 export function invCount(inv, id) { let n = 0; for (const s of inv) if (s.id === id) n += s.n; return n; }
-export function invAdd(inv, id, n = 1) {
+export function invAdd(inv, id, n = 1, col = null) {
   const it = ITEMS[id];
   if (!it || n <= 0) return;
   if (it.stack) { const s = inv.find((x) => x.id === id); if (s) { s.n += n; return; } inv.push({ id, n }); return; }
-  for (let i = 0; i < n; i++) inv.push({ id, n: 1 });
+  for (let i = 0; i < n; i++) inv.push(col ? { id, n: 1, col: { ...col } } : { id, n: 1 });
 }
+// Removing by kind takes plain ones first, so a garment in colours of its own is the last to go unless it is the
+// one asked for (invTake).
 export function invRemove(inv, id, n = 1) {
-  for (let i = inv.length - 1; i >= 0 && n > 0; i--) {
-    if (inv[i].id !== id) continue;
+  for (const pass of [0, 1]) for (let i = inv.length - 1; i >= 0 && n > 0; i--) {
+    if (inv[i].id !== id || (!pass && inv[i].col)) continue;
     const take = Math.min(n, inv[i].n);
     inv[i].n -= take; n -= take;
     if (inv[i].n <= 0) inv.splice(i, 1);
   }
   return n === 0;
+}
+// Take one particular thing out of the pack: that entry if it is there and of this kind, else one of the kind (a
+// plain one first). Returns what was taken ({ id, n: 1, col? }) or null.
+export function invTake(inv, id, entry = null) {
+  let i = entry && entry.id === id ? inv.indexOf(entry) : -1;
+  if (i < 0) for (const pass of [0, 1]) { for (let k = inv.length - 1; k >= 0; k--) if (inv[k].id === id && (pass || !inv[k].col)) { i = k; break; } if (i >= 0) break; }
+  if (i < 0) return null;
+  const s = inv[i];
+  if (s.n > 1) { s.n--; return { id, n: 1 }; }
+  inv.splice(i, 1);
+  return s;
+}
+// Move things of a kind from one store to another ([{id, n, col?}] both), keeping a garment's colours with it.
+// entry: one particular entry to move. Returns how many moved.
+export function invMove(from, to, id, n = 1, entry = null) {
+  let moved = 0;
+  while (moved < n) {
+    const s = invTake(from, id, moved ? null : entry);
+    if (!s) break;
+    invAdd(to, id, 1, s.col || null);
+    moved++;
+  }
+  return moved;
+}
+
+// Clothes keep their own colours (this game's own rule, not the books'): the colours someone wears belong to what
+// they have on. A garment taken off carries away the colours it was worn in; put on again, by anyone, it shows them.
+// One never worn has none of its own yet and is first worn in the wearer's present colours. The body slot carries the
+// shirt, trousers and dye (render: entities.js charSpec); the cloak, the cloak's colour.
+export const GARMENT_COLS = { body: ['shirt', 'pants', 'dye'], cloak: ['capeCol'] };
+export function garmentCol(c, slot) {
+  const f = GARMENT_COLS[slot], L = c?.look;
+  if (!f || !L || c.monster || c.beast) return null;
+  const o = {};
+  for (const k of f) if (L[k] != null) o[k] = L[k];
+  return Object.keys(o).length ? o : null;
+}
+// Put a garment's own colours on whoever now wears it.
+function wearCol(c, slot, col) {
+  if (!col || !GARMENT_COLS[slot] || !c.look) return;
+  c.look = { ...c.look };
+  for (const k of GARMENT_COLS[slot]) if (col[k] != null) c.look[k] = col[k];
 }
 export function invWeight(inv) { return inv.reduce((s, x) => s + (ITEMS[x.id]?.weight || 0) * x.n, 0); }
 
@@ -657,14 +701,17 @@ export function equipWarnings(c, id) {
   if (it?.wc && ARMOR_RANK[it.wc] > allowedArmor(c)) out.push(`Untrained in ${it.wc} armour: accuracy, evasion and spellcasting suffer`);
   return out;
 }
-export function equipItem(c, inv, id, slot) {
+// entry: the particular one in the pack (a garment in colours of its own); otherwise a plain one is taken first.
+export function equipItem(c, inv, id, slot, entry = null) {
   const it = ITEMS[id];
   const prob = equipProblem(c, id, slot);
   if (prob) return prob;
   slot = slot || slotFor(it, c);
-  if (!invRemove(inv, id, 1)) return 'Not in inventory';
-  if (c.equip[slot] && ITEMS[c.equip[slot]]?.cursed !== 'breaks') invAdd(inv, c.equip[slot], 1);
+  const got = invTake(inv, id, entry);
+  if (!got) return 'Not in inventory';
+  if (c.equip[slot] && ITEMS[c.equip[slot]]?.cursed !== 'breaks') invAdd(inv, c.equip[slot], 1, garmentCol(c, slot));
   c.equip[slot] = id;
+  wearCol(c, slot, got.col);
   if (it.weapon?.two && c.equip.off) { invAdd(inv, c.equip.off, 1); c.equip.off = null; }
   if (slot === 'main') settleOffHand(c, inv);
   clampVitals(c);
@@ -674,7 +721,7 @@ export function unequip(c, inv, slot) {
   const id = c.equip[slot];
   if (!id) return;
   // a cursed piece (the Crown of Wisdom) does not come off whole: taking it off breaks it
-  if (ITEMS[id]?.cursed !== 'breaks') invAdd(inv, id, 1);
+  if (ITEMS[id]?.cursed !== 'breaks') invAdd(inv, id, 1, garmentCol(c, slot));
   c.equip[slot] = null;
   if (slot === 'main') settleOffHand(c, inv);
   clampVitals(c);

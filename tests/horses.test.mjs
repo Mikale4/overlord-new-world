@@ -214,7 +214,7 @@ test('riding the coach: you wait for it, pay, and are set down at the stop; robb
   // too poor
   S.coin = 1;
   assert.match(g.coachRide('carne', 'hollin', false), /fare/);
-  // robbers: keep your head down, and either the driver gets through or they take a share of your purse
+  // robbers: keep your head down, and the guard fights them out of sight (fightUnseen): he wins, or they take a share of your purse
   S.coin = 400;
   g.choices = [];
   assert.equal(g.coachRide('carne', 'erantel', true), null);

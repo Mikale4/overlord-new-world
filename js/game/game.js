@@ -10,7 +10,7 @@ import { Entities, lookForChar, GUARD_ROLES, GUARD_RANGE } from './entities.js';
 import { BattleView } from './battleview.js';
 import { NoticeView } from './noticeview.js';
 import { BrawlView } from './brawlview.js';
-import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames } from '../rpg/combat.js';
+import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames, fightUnseen } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES, isEquip, canRune } from '../data/items.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
@@ -1224,12 +1224,14 @@ export class Game {
       { label: 'Fight beside the guard', threat: this.threat(foes(), [guard()]), fn: fight },
       { label: 'Keep your head down inside', fn: () => {
         unCoach();
-        if (r.float(0, 1) < CO.DRIVE_THROUGH) { finish('The driver lashes the team straight at them and the coach crashes through, an arrow quivering in the panelling.'); return; }
+        // the guard fights them without you, out of your sight (rpg/combat.js fightUnseen): the battle engine, not dice
+        const fought = fightUnseen([guard()], foes(), (r.float(0, 1) * 1e9 | 0) + 1, { title: 'The coach\'s guard on the road' });
+        if (fought.won) { finish(`You keep your head down. Outside there is shouting, the ring of steel, a scream; then quiet, and the guard climbs back up beside the driver, breathing hard${fought.allies[0].hp < fought.allies[0].maxHp / 3 ? ' and bleeding' : ''}. ${fought.enemies.filter((u) => !u.alive).length} of them lie in the road. The coach rolls on.`); return; }
         const took = Math.floor(S.coin * CO.ROB_TAKE);
         S.coin -= took;
         const lost = horse && S.horse === h && r.float(0, 1) < 0.5;
         if (lost) S.horse = null;
-        finish(`The robbers drag the passengers out and go through their purses${took ? `. They take ${fmtCoins(took)} from you` : ''}${lost ? `, and lead ${h.name} away` : ''}.`);
+        finish(`You keep your head down. Outside there is shouting and the ring of steel, and then the guard is down in the road. The robbers drag the passengers out and go through their purses${took ? `. They take ${fmtCoins(took)} from you` : ''}${lost ? `, and lead ${h.name} away` : ''}.`);
       } },
     ]);
     return null;
@@ -4409,15 +4411,32 @@ export class Game {
     this.lastUseMsg = null;
     if (!kind) return 'Nothing to do with it.';
     if (!CH.invCount(S.inv, id)) return 'You have none.';
-    if (kind === 'seeds') {
+    if (kind === 'seeds' || kind === 'rebirth') {
       if (!RACES[pick]) return 'Choose a race.';
       if (pick === who.race) return `${who.name} is already ${RACES[pick].name.toLowerCase()}.`;
       if (!this.canReachFollower(who)) return `${who.name} is not with you.`;
-      const was = RACES[who.race].name;
+      if (who.preset || who.canon) return `${who.name} stays as the story made them.`;
+      if (who.form || who.monster || who.beast) return `${who.name} is not one of the peoples.`;
+      const was = RACES[who.race].name, fromRace = who.race;
       CH.invRemove(S.inv, id, 1);
       const n = CH.changeRace(who, pick);
-      if (who === S.player) this.refreshPlayerModel();
-      this.journal(`${who.name} took the Seeds of the World Tree: once ${was.toLowerCase()}, now ${RACES[pick].name.toLowerCase()}.${n ? ` ${n} racial level${n > 1 ? 's' : ''} the new body cannot hold wait to be chosen again.` : ''}`, true);
+      who.look = BB.tidyLook(who.look, fromRace, who.sex, pick, who.sex);
+      this.redressed(who);
+      this.journal(`${who.name} ${kind === 'seeds' ? 'took the Seeds of the World Tree' : 'breathed the smoke of the Incense of Rebirth'}: once ${was.toLowerCase()}, now ${RACES[pick].name.toLowerCase()}.${n ? ` ${n} racial level${n > 1 ? 's' : ''} the new body cannot hold wait to be chosen again.` : ''}`, true);
+      return null;
+    }
+    // the Draught of the Other Self (this game's own): remade as the other sex, all else kept
+    if (kind === 'othersex') {
+      if (!this.canReachFollower(who)) return `${who.name} is not with you.`;
+      const no = BB.changeable(who);
+      if (no) return no;
+      const sex = who.sex === 'f' ? 'm' : 'f';
+      CH.invRemove(S.inv, id, 1);
+      who.look = BB.tidyLook(who.look, who.race, who.sex, who.race, sex);
+      who.sex = sex;
+      this.redressed(who);
+      this.lastUseMsg = `${who === S.player ? 'You drink' : `${who.name} drinks`} the Draught of the Other Self. A shiver, a giddy moment, and ${who === S.player ? 'you are' : `${who.name} is`} a ${sex === 'f' ? 'woman' : 'man'}, and still ${who === S.player ? 'yourself' : 'the same person'} in every other way.`;
+      this.journal(this.lastUseMsg, true);
       return null;
     }
     if (kind === 'caloric') {
@@ -4585,6 +4604,29 @@ export class Game {
     this.journal(`${n.name} made ${ITEMS[pid].name}${who ? ` for ${you ? 'you' : who.name}` : ''} from ${used} (${fmtCoins(q.fee)}, ${q.hours} hour${q.hours > 1 ? 's' : ''}).${note}`);
     return { note, q };
   }
+  // What a fitting would do, checked before anything changes (the colours on offer depend on what they will wear).
+  // want.wear: { slot: key }, a key being an item id (a plain one from the pack, or what they have on), 'id#n' for
+  // the pack's nth entry (a garment in colours of its own: rpg/character.js GARMENT_COLS), or '' / null for nothing.
+  // Returns an error string, or { equip, look, swaps: [[slot, id, entry]], q } with look as they would be seen.
+  fittingPlan(who, want = {}, mods = 1) {
+    const S = this.S, equip = { ...who.equip }, swaps = [], look = { ...who.look };
+    for (const [slot, key] of Object.entries(want.wear || {})) {
+      if (!TL.WEAR_SLOTS.includes(slot)) continue;
+      const [kid, ix] = String(key || '').split('#'), id = kid || null;
+      const entry = id && ix != null && S.inv[+ix]?.id === id ? S.inv[+ix] : null;
+      if ((equip[slot] || null) === id && !entry) continue;
+      if (id) {
+        if (!TL.isClothing(id) || CH.slotFor(ITEMS[id], who) !== slot) return `${ITEMS[id]?.name || id} is not worn there.`;
+        if (CH.invCount(S.inv, id) < 1) return `There is no ${ITEMS[id].name} in your pack.`;
+        const err = CH.equipProblem(who, id);
+        if (err) return `${ITEMS[id].name}: ${err}.`;
+        for (const f of CH.GARMENT_COLS[slot] || []) if (entry?.col?.[f] != null) look[f] = entry.col[f];
+      }
+      equip[slot] = id;
+      swaps.push([slot, id, entry]);
+    }
+    return { equip, look, swaps, q: TL.fittingQuote({ look, equip, sex: who.sex, race: who.race }, want, mods) };
+  }
   // A fitting: change what someone here wears (clothing from your pack) and the colours of their clothes.
   // want = { shirt, pants, cape, dye, wear: { slot: itemId | null } }. Putting clothes on and taking them off is free;
   // new colours cost the fitting's fee and an hour. Returns an error string, or { fee, changed }.
@@ -4593,22 +4635,11 @@ export class Game {
     if (!TL.isTailor(n?.id)) return 'They do not tailor.';
     if (!this.tailorOpen(n)) return `${n.name} is not at work now.`;
     if (!who || !this.tailorFolk().includes(who)) return 'They need to be here for a fitting.';
-    // what they will wear, checked before anything changes (the colours on offer depend on it)
-    const equip = { ...who.equip }, swaps = [];
-    for (const [slot, id] of Object.entries(want.wear || {})) {
-      if (!TL.WEAR_SLOTS.includes(slot) || (equip[slot] || null) === (id || null)) continue;
-      if (id) {
-        if (!TL.isClothing(id) || CH.slotFor(ITEMS[id], who) !== slot) return `${ITEMS[id]?.name || id} is not worn there.`;
-        if (CH.invCount(S.inv, id) < 1) return `There is no ${ITEMS[id].name} in your pack.`;
-        const err = CH.equipProblem(who, id);
-        if (err) return `${ITEMS[id].name}: ${err}.`;
-      }
-      equip[slot] = id || null;
-      swaps.push([slot, id || null]);
-    }
-    const q = TL.fittingQuote({ look: who.look, equip }, want, this.priceMods(n));
+    const plan = this.fittingPlan(who, want, this.priceMods(n));
+    if (typeof plan === 'string') return plan;
+    const { swaps, q } = plan;
     if (S.coin < q.fee) return 'Not enough money.';
-    for (const [slot, id] of swaps) { if (id) CH.equipItem(who, S.inv, id, slot); else CH.unequip(who, S.inv, slot); }
+    for (const [slot, id, entry] of swaps) { if (id) CH.equipItem(who, S.inv, id, slot, entry); else CH.unequip(who, S.inv, slot); }
     who.look = { ...who.look };
     for (const [field, v] of q.changes) who.look[field] = v;
     S.coin -= q.fee;
@@ -4663,16 +4694,17 @@ export class Game {
   // A garment given to someone: one of your people puts it on; anyone else who would wear it is seen in it from
   // then on (rpg/tailor.js lookWithGift). Guards keep their uniform, and the famous keep their own look.
   // Returns 'worn' or null (kept, not worn). The item has already left your pack, or (for your people) is taken now.
-  giftClothes(n, id) {
+  // entry: the particular garment in your pack (it keeps its own colours on them).
+  giftClothes(n, id, entry = null) {
     const S = this.S, c = S.companions[n.id];
     if (c && !c.form && !c.monster && !c.beast && TL.isClothing(id) && !CH.equipProblem(c, id) && (S.made?.[n.id] || S.guild?.members?.includes(n.id) || S.party.includes(n.id))) {
-      if (CH.equipItem(c, S.inv, id)) return null;
+      if (CH.equipItem(c, S.inv, id, null, entry)) return null;
       this.redressed(c);
       return 'worn';
     }
-    CH.invRemove(S.inv, id, 1);
+    const got = CH.invTake(S.inv, id, entry);
     if (n.canon || n.preset || GUARD_ROLES.has(n.role) || n.role === 'knight') return null;
-    const look = TL.lookWithGift(n.look || {}, id);
+    const look = TL.lookWithGift(n.look || {}, id, got?.col);
     if (!look) return null;
     n.look = look;
     this.entities.rebuildModels?.();

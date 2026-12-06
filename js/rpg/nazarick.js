@@ -218,6 +218,9 @@ export const STOCK = [
   { id: 'infinite_backpack', mul: 1.3, trade: 6000 },
   { id: 'exchange_box', mul: 1.3, trade: 10000 },
   { id: 'hourglass_cash', mul: 1.5, trade: 20000 },
+  // this game's own appearance and rebirth goods (data/items.js)
+  { id: 'draught_other_self', mul: 1.2, trade: 4000 },
+  { id: 'incense_rebirth', mul: 1.3, trade: 15000 },
 ];
 export function nazStock(S) {
   const N = naz(S);

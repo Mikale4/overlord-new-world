@@ -21,7 +21,6 @@ export const ORDER = ['erantel', 'waystation', 'carne', 'hollin'];
 export const DEPARTS = [7, 9, 11, 13, 15, 17]; // from each end of the line
 export const SPEED = 1100; // blocks an hour on the road, about a running pace: the coach never stops to rest
 export const PER_BLOCK = 1 / 25; // copper a pace, a head
-export const DRIVE_THROUGH = 0.45; // keep your head down: the chance the driver gets the coach through
 export const ROB_TAKE = 0.25; // otherwise the robbers take this share of your purse
 export const GUARD = 'guard', GUARD_LVL = 7; // the coach's guard, a hired man-at-arms on the bench beside the driver
 export const HORSE_REACH = 40; // your horse comes along, tied behind, if you ride it to the stop or it is tied up this near

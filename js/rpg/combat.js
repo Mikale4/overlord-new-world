@@ -1645,3 +1645,26 @@ export function connectGrid(grid, sx, sz) {
 // Party XP share.
 // Experience is not divided: every member of the party gets the whole of it, as if they had fought alone.
 export function xpShare(total, n) { return Math.round(total); } // eslint-disable-line no-unused-vars
+
+// A fight nobody is there to see (robbers and a wagon's guards on a road out of sight, the coach's guard while you keep
+// your head down inside): the two sides fight it out on a bare floor with the battle engine itself, every unit played
+// by the battle AI, as a fight you watch would be. allies against enemies; returns { won, turns, allies, enemies } with
+// each side's units as the fight left them (alive, hp).
+export function fightUnseen(allies, enemies, seed = 1, o = {}) {
+  const W = o.w || 13, H = o.h || 9, grid = { w: W, h: H, ox: 0, oz: 0, height: new Int16Array(W * H).fill(20), blocked: new Uint8Array(W * H), water: new Uint8Array(W * H), blockH: new Float32Array(W * H) };
+  allies.forEach((u, i) => { u.controlled = false; u.hint = { x: 2 + Math.floor(i / H), z: 1 + (i % (H - 2)) }; });
+  enemies.forEach((u, i) => { u.hint = { x: W - 3 - Math.floor(i / H), z: 1 + (i % (H - 2)) }; });
+  const bt = new Battle({ grid, allies, enemies, seed, inv: [], canFlee: false, title: o.title || 'Out of sight' });
+  const n = allies.length + enemies.length, cap = (o.rounds || 60) * n;
+  for (let guard = 0; guard < 4000 && bt.state === 'active' && bt.turn < cap; guard++) {
+    const u = bt.next(); bt.events.length = 0;
+    if (!u) break;
+    if (!u.alive || bt.cur !== u) continue;
+    bt.runAI(u); bt.events.length = 0;
+  }
+  // still standing at the end: whichever side has more of its health left holds the road
+  const hp = (us) => us.reduce((a, u) => a + (u.alive ? u.hp / u.maxHp : 0), 0);
+  const side = (k) => bt.units.filter((u) => u.side === k);
+  const won = bt.state === 'victory' || (bt.state === 'active' && hp(side('ally')) >= hp(side('enemy')));
+  return { won, turns: bt.turn, allies: side('ally'), enemies: side('enemy') };
+}

@@ -247,7 +247,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
         head. If he let them go, all four wake there too and are home in Arwintar on day 101; if he let only Arche go,
         she comes home alone; if they fought him and lost, or he refused you, they are dead. Beat him in the fight and
         he lets all of you go, but the Tomb remembers you (its heat on you rises).
-    - **Serving the Tomb**, Lupusregina finds you at the doors and takes you down by Gate to the guild's box over the
+    - **Late:** the doors stand open until half past one. Come up to them after the workers have gone down and you
+      find the broken skeletons on the steps and Dragon Hunt's lanterns lying on the grass with nobody beside them.
+      You can still *follow them down*: they have spent the time arguing at the first crossing, so you catch them up
+      there and every way on is open. Nobody near the Tomb by half past one, and the night goes as the story has it.
+    - **The Tomb's guest that night:** if you are still inside as its guest when it closes at ten, Lupusregina asks
+      you down to the box by Message instead of sending you home (or you can go home).
+    - **Serving the Tomb** (or wearing the Ring), Lupusregina finds you at the doors and takes you down by Gate to the guild's box over the
       Amphitheatre's north stands. You can *watch from the box* (+5 favour), *ask to go down and face them yourself*
       (a fight against the four of them; win it for +15 favour), or *ask the master to spare the girl* (an Agent or
       higher may simply ask; below that it is a chance from your favour; granted, it costs 20 favour, refused, 5).
@@ -365,7 +371,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       skeletons and every line at the doors, the bare room on the First Floor, the guild's box and Lupusregina in
       it, telling the truth and asking for their lives (and its chances), standing with them or aside, the fight and
       how the master fights it, his letting anyone go and taking the night from them, waking outside Carne, a
-      servant watching, fighting them or asking for the girl, and every favour and heat number. What happened to
+      servant watching, fighting them or asking for the girl, the doors standing open until half past one for anyone
+      late, the guest asked down to the box at closing time, and every favour and heat number. What happened to
       Arche in the story after the arena is not shown: the sources found did not settle it. Also this game's: their
       joining you and what they say, their classes, levels and looks (Imina drawn as a half-elf archer, which the
       sources found did not confirm), and Arche knowing Fly.
@@ -817,7 +824,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     over it), trousers, cloak, and the dye of a robe, vestments, a gi or silk. A shirt under a robe or trousers
     under a gown is not offered, because nobody would see it. A figure you can turn shows the result before you pay.
     Putting clothes on is free and takes no time. New colours cost 2–12c each and take an hour. Colours belong to
-    the person, not the garment: whatever they wear next is shown in their colours, and armour keeps its own.
+    the garment (this game's own rule): the clothes carry the shirt, trousers and dye, a cloak its own colour, and
+    armour keeps its own. Taken off, a garment keeps the colours it was worn in, and whoever puts it on next is seen
+    in them, so two robes in your pack can be two colours. Your pack, chests, the land's store, this list and
+    "Offer a gift" name each one by its colours ("Apprentice Robe, crimson"). A garment never worn ("new") is first
+    worn in the wearer's present colours.
   - **Made to measure** while you wait, from what you carry: Traveller's Clothes, a Monk's Gi, an Apprentice Robe,
     a Wool Cloak, a Hood & Mask (cloth); a Leather Cap, Gloves and Boots (leather); and three garments only a tailor
     makes. The **Spider-silk Shirt** (8 spider silk) has defence 3, still counts as cloth for Unarmoured Discipline
@@ -829,8 +840,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     someone who is there is put on them. One made for your pack is yours to give, or to put on one of your people
     at home through Equipment.
   - **Clothes as gifts.** "Offer a gift" lists clothes first. Your own people put the garment on. Anyone else is
-    seen in it from then on: a robe, a gi, silk finery, a cloak or a hood changes their figure. Guards and knights
-    keep their uniform, and the famous keep their own look.
+    seen in it from then on, in the garment's own colours: a robe, a gi, silk finery, a cloak or a hood changes their
+    figure. Guards and knights keep their uniform, and the famous keep their own look.
 - **The barber's chair.** A barber keeps a chair and a barrel of water at the edge of each market: east of the
   fountain in E-Rantel's market square, south-west of the fountain on Arwintar's Central Plaza, at the east end
   of the north stalls on the Royal Capital's plaza, at the south edge of the Holy City's market square, at the south edge of the Council City's, and at the south
@@ -849,8 +860,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   height, build, eyes, an odd eye, freckles, a scar, face paint or markings, spectacles, earrings, hair and the
   race's own features (an elf's ears, an orc's tusks, a demon's horns and tail, an angel's wings, and so on). Race,
   sex and clothes stay. The glass clouds after one use.
-- Neither the barber nor the Mirror touches the famous: Clementine, Brain and the other characters from the story
-  keep the look the story gives them. Wolves, golems and other bodies with no hair or face are left out.
+- **Changing race or sex** (this game's own, in the manner of YGGDRASIL's items). The **Draught of the Other
+  Self** (the Magician Guild, 2500c; the Tomb's buyer, once you have traded 4000c with it) remakes whoever drinks it
+  as the other sex: race, levels, name and everything learned stay, and what the new body cannot have (a beard on
+  a woman) is gone. The **Incense of Rebirth** (only from the Tomb's buyer, once you have traded 15000c with it)
+  does what the Seeds of the World Tree do, as often as you can buy it: the race of your choice, job levels kept,
+  racial levels the new race cannot hold unmade to be chosen again. After either, features the new race does not
+  have (a demon's horns on a dwarf, a hair colour it does not grow) fall back to the new race's usual. Both are used
+  from the item window, outside battle, on you or anyone with you.
+- Neither the barber, the Mirror, the Draught nor the Incense touches the famous: Clementine, Brain and the other
+  characters from the story keep the look and body the story gives them. Wolves, golems and other bodies with no
+  hair or face are left out.
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
@@ -1500,9 +1520,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stop is), and the driver's boy hands you its reins where you get off; one left further off stays where it is,
   and the coach's booking screen says which. Between 3% and 5% of trips, depending on distance, robbers block the
   road. The coach pulls up beside you, as cover, your horse tied at its tail. Either fight them beside the coach's
-  guard, or keep your head down. If you keep your head down, the driver gets through about half the time;
-  otherwise the robbers take a quarter of your purse, and perhaps the horse behind. If they beat you in the fight,
-  they lead the horse off.
+  guard, or keep your head down. If you keep your head down, the guard fights them alone, out of your sight, and
+  the battle engine plays that fight out turn by turn with the same rules and tactics as any battle (only you do
+  not watch it): if he wins, the coach rolls on; if he falls, the robbers take a quarter of your purse, and
+  perhaps the horse behind. If they beat you in the fight, they lead the horse off.
 - **Ride with your caravan, on every road.** To any town on the map and to every land beyond it, the
   trade screen offers "Ride with it" beside "Send the wagon", with its robbery risk (lower, since you and your
   companions count among its defenders). The wagon is then a real cart on the road: a covered wagon with spoked
@@ -1593,8 +1614,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   a companion who falls is cut down, left on 1 hit point and injured. Step in at any point (go near enough that the
   robbers notice you and they turn on you) and it becomes your battle, with everyone exactly as wounded as they
   are and the fallen gone from it. Walk out of sight before it ends and the rest is played out at once where they
-  stand, with the same numbers. Nobody near when it happens, and the dice settle it there and then, as they always
-  did. A wagon held up is due that much later. A guard killed in a fight is gone for the rest of the trip. Trips
+  stand, with the same numbers. Nobody near when it happens, and the battle engine fights it out there and then,
+  unseen: the guards and escorts against the robbers (a band of bandits sized by the guards and escorts, with an
+  archer, and a captain once they are level 10 or more; the road's own beasts or dead on a foreign road), each
+  side choosing its moves as in any battle. The guards who die are gone, the escorts who fall come home on 1 hit
+  point and injured, and if the robbers win they take a third of the goods, or three quarters if nobody was left
+  standing (beasts and the dead scatter rather than carry off, so less is lost to them); a wagon sent with nobody
+  at all has nobody to fight for it, and loses three quarters. A wagon held up is due that much later. A guard killed in a fight is gone for the rest of the trip. Trips
   sent from an older save keep the old roll on arrival. How fast they swing (about every two and a half seconds
   for most) and when robbers break are this game's own.
   What is the books' on these roads: the faith in the Four Great Gods (the Kingdom has a
@@ -2898,10 +2924,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **The workers' raid is entered only on the night itself, and only by the doors.**
-- **Guards out of sight.** A wagon's or the coach's guards fight robbers blow by blow only while you are near
-  enough to see; with nobody near, the dice still settle it. On foot you can still let the days on the long road
-  pass instead of walking it.
+- **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
+  Gate from inside the Tomb as its guest, but not on another night: the story fixes it. Dragon Hunt's second way in
+  is never found, as in the story.
+- **Guards out of sight.** With nobody near, a wagon's or the coach's guards fight the robbers in the battle
+  engine without a picture: you hear the outcome, not each blow. On foot you can still let the days on the long
+  road pass instead of walking it.
 - **Every city beyond the borderlands is walkable: Arwintar, the Royal Capital, the Holy City, the Council City and
   Feo Jera.** In the Holy City you meet none of the Theocracy's canon people (its cardinals, the
   Scriptures), and the Cathedral is a single hall. In the Council City you meet none of the Council State's canon
@@ -2973,10 +3001,10 @@ These are honestly missing or only partial. None of them has a button pretending
   - the twelve newer personality traits;
   - every named piece of gear not marked as from the story, and every gear number (the story's own pieces, and
     what about them is invented, are listed under *The story's equipment*);
-  - the arenas, except as noted under *Arenas*.
-- **Clothes and colours.** Colours belong to the person, not the garment, so two robes in your pack are not two
-  different colours. A townsperson you give clothes to has no equipment of their own: the gift changes how they look,
-  not how they fight. Nothing changes your race or sex after creation.
+  - the arenas, except as noted under *Arenas*;
+  - garments keeping their own colours, the Draught of the Other Self and the Incense of Rebirth.
+- **Clothes and colours.** A townsperson you give clothes to has no equipment of their own: the gift changes how
+  they look, not how they fight. Hats, gloves and footwear have no colours of their own to choose.
 - **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
   react to the fight beyond being there. There is no betting on the gauntlet.
 - **Conversations:** only the story's people in *Deeper conversations* have topics of their own; everyone else has

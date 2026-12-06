@@ -5,6 +5,9 @@ import { REGIONS, LOCAL_GOODS, TOWN_NAMES } from '../data/regions.js';
 import { categoryOf, priceFactor, travelDays, tradeImpact } from '../sim/society.js';
 import * as CH from './character.js';
 import { ROADS } from '../world/geo.js';
+import { unitFromMonster, unitFromChar, fightUnseen } from './combat.js';
+import { MONSTERS } from '../data/monsters.js';
+import { ambushParty } from './travel.js';
 import { fmtCoins } from '../core/math.js';
 
 export const DAY = 86400;
@@ -350,30 +353,52 @@ export function caravanPlan(S, w, dest, o = {}, now = S.t) {
 export function sendCaravan(S, w, plan, now, rng = Math.random) {
   if (plan.problems.length) return plan.problems[0];
   S.coin -= plan.wages + plan.budget;
-  w.trip = { from: w.at, to: plan.dest, depart: now, arrive: now + plan.days * DAY, back: now + plan.days * 2 * DAY, days: plan.days, guards: plan.guards, escorts: plan.escorts, budget: plan.budget, risk: plan.risk, stage: 'out' };
+  w.trip = { from: w.at, to: plan.dest, depart: now, arrive: now + plan.days * DAY, back: now + plan.days * 2 * DAY, days: plan.days, guards: plan.guards, escorts: plan.escorts, budget: plan.budget, risk: plan.risk, danger: plan.danger, stage: 'out' };
   if (plan.off) w.trip.off = true;
   if (plan.ride) { w.trip.mapRisk = plan.mapRisk ?? plan.risk; w.trip.ride = rideLeg('out', w.at, plan.dest, w.trip.mapRisk, rng); }
   else loneRoll(w.trip, ['out', 'back'], rng);
   for (const id of plan.escorts) { const c = S.companions[id]; if (c) { c.caravan = w.id; c.waitAt = null; } }
   return null;
 }
-// An ambush on the road: guards and escorts against the robbers. Returns what was lost.
+// Who waits for a wagon on the road where nobody sees it: as game/lonewagon.js draws them when you are there.
+// Robbers of the borderlands on the map, more of them the more guards it has; beyond it, the land's own ambush
+// (rpg/travel.js ambushParty). Their level: its escorts', or the road's danger with no escorts.
+export function robbersFor(S, w, leg, rng) {
+  const T = w.trip, esc = (T.escorts || []).map((id) => S.companions[id]).filter(Boolean);
+  const lvl = esc.length ? esc.reduce((a, c) => a + CH.totalLevel(c), 0) / esc.length : Math.max(3, Math.min(12, Math.round(3 + (T.danger ?? REGIONS[T.to]?.danger ?? 0.25) * 20)));
+  const a = T.amb?.[leg], p = a ? loneLeg(T, leg).parts[a.part] : null;
+  if (p?.kind === 'road') return ambushParty(p.region, lvl, rng).members;
+  const n = Math.max(2, Math.min(7, 2 + Math.floor((T.guards || 0) / 2) + esc.length + Math.floor(rng() * 2))), out = [];
+  for (let i = 0; i < n; i++) out.push([i === n - 1 && n >= 3 ? 'bandit_archer' : 'bandit', Math.max(2, Math.min(40, Math.round(lvl + rng() * 2.5 - 1.5)))]);
+  if (lvl >= 10) out[0] = ['merc_captain', Math.max(MONSTERS.merc_captain.lvl, Math.round(lvl))];
+  return out;
+}
+// An ambush on the road with nobody there to see it: the wagon's guards and escorts fight the robbers with the
+// battle engine (rpg/combat.js fightUnseen), blow by blow, as they would in front of you. Guards killed in it are
+// gone; escorts come out of it as hurt as it left them; if the robbers win, they loot it.
 function ambush(S, w, rng, log, leg = T0(w)) {
   const T = w.trip, road = leg === 'back' ? `on the road home from ${placeName(T.to)}` : `on the road to ${placeName(T.to)}`;
-  const strength = T.guards * 8 + T.escorts.reduce((a, id) => a + (S.companions[id] ? CH.totalLevel(S.companions[id]) * 2 : 0), 0);
-  const roll = rng() * 40 + 10;
-  if (strength >= roll) {
-    if (T.guards && rng() < 0.35) { T.guards--; log.push(`${w.name} was ambushed ${road}. The robbers were beaten off, but one guard died.`); }
-    else log.push(`${w.name} was ambushed ${road}, and the attackers were driven off.`);
-    for (const id of T.escorts) { const c = S.companions[id]; if (c) c.hp = Math.max(1, Math.round(c.hp * 0.7)); }
+  const members = robbersFor(S, w, leg, rng), thieves = members.every(([m]) => /bandit|merc/.test(m));
+  const foes = thieves ? 'robbers' : 'attackers';
+  const guards = Array.from({ length: T.guards || 0 }, (_, i) => Object.assign(unitFromMonster('mercenary', 'ally', { lvl: MONSTERS.mercenary.lvl, name: 'Hired guard', uid: `wguard_${i}` }), { hired: i }));
+  const escorts = (T.escorts || []).map((id) => S.companions[id] && S.companions[id].hp > 0 ? Object.assign(unitFromChar(S.companions[id], 'ally', { uid: `wesc_${id}` }), { comp: id }) : null).filter(Boolean);
+  const defenders = [...guards, ...escorts];
+  const frac = (n) => (thieves ? n : n * 0.6); // the dead and the wild wreck and scatter; robbers carry off
+  if (!defenders.length) {
+    robWagon(S, w, frac(0.75), [], leg === 'out');
+    log.push(`${w.name} was ${thieves ? 'robbed' : 'overrun'} ${road}: ${foes} stopped it with nobody there to fight them, and about ${Math.round(frac(0.75) * 100)}% of the goods are gone.`);
     return;
   }
-  const frac = strength > roll * 0.5 ? 0.35 : 0.75;
-  for (const c of w.cargo) c.n = Math.floor(c.n * (1 - frac));
-  w.cargo = w.cargo.filter((c) => c.n > 0);
-  T.budget = Math.floor(T.budget * (1 - frac));
-  for (const id of T.escorts) { const c = S.companions[id]; if (c) { c.hp = 1; c.injured = true; } }
-  log.push(`${w.name} was robbed ${road}: about ${Math.round(frac * 100)}% of the goods were taken.`);
+  const r = fightUnseen(defenders, members.map(([m, l], i) => unitFromMonster(m, 'enemy', { lvl: l, uid: `wfoe_${i}` })), Math.floor(rng() * 1e9) + 1, { title: `${w.name}, ${road}` });
+  const dead = r.allies.filter((u) => u.hired != null && !u.alive).length;
+  T.guards = Math.max(0, (T.guards || 0) - dead);
+  for (const u of r.allies) if (u.comp) { const c = S.companions[u.comp]; if (!c) continue; if (u.alive) c.hp = Math.max(1, Math.round(u.hp)); else { c.hp = 1; c.injured = true; } }
+  const fell = dead ? ` ${dead === 1 ? 'One guard' : `${dead} guards`} died in the fight.` : '';
+  const down = r.enemies.filter((u) => !u.alive).length;
+  if (r.won) { log.push(`${w.name} was ambushed ${road} by ${members.length} ${foes}. ${guards.length ? 'Its guards' : 'Its escorts'} fought them off (${down} of them down).${fell}`); return; }
+  const f = frac(r.allies.some((u) => u.alive) ? 0.35 : 0.75);
+  robWagon(S, w, f, [], leg === 'out');
+  log.push(`${w.name} was ${thieves ? 'robbed' : 'overrun'} ${road}: ${members.length} ${foes} won the fight with ${guards.length ? 'its guards' : 'its escorts'}, and about ${Math.round(f * 100)}% of the goods are gone.${fell}`);
 }
 const T0 = (w) => (w.trip?.stage === 'back' ? 'back' : 'out');
 // Sell the cargo where the wagon stands and spend the budget on return goods.

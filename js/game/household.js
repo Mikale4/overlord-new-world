@@ -175,7 +175,7 @@ export class Household {
   check() {
     const S = this.S, P = this.g.player.body.pos, h = hourOf(S.t), day = dayOf(S.t);
     this.refresh();
-    if (!this.closing && (h >= 22 || h < 6)) { this.closing = true; return this.closingTime(); }
+    if (!this.closing && (h >= 22 || h < 6)) { this.closing = true; const ev = this.v.raidTonight?.(); return ev ? this.v.raidInvite(ev) : this.closingTime(); }
     this.meetings(P, day, h);
     this.greetings(P);
   }

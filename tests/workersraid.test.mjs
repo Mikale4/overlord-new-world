@@ -873,3 +873,53 @@ test('Dragon Hunt on the grass: two of the Pleiades and eight Old Guarders; stan
   assert.equal(N.favor, 60);
   assert.ok(v.g.S.flags['dragonhunt.lost'] && !v.g.S.flags['dragonhunt.saved']);
 });
+
+test('late to the doors: they wait open until half past one, and you can still follow the workers down', () => {
+  const g = makeGame(), S = g.S, ev = EVENT_BY_ID.workers_raid;
+  g.placePlayer({ x: 1000, z: 20 }, 0);
+  (S.eventSkip ||= {}); delete S.eventSkip.workers_raid;
+  until(g, ev.t + HOUR);
+  assert.equal(outcome(S, 'workers_raid'), null, 'not settled while the doors stand open');
+  assert.equal(S.arcsDone.workers_raid, undefined);
+  // walk up to the doors an hour late: the director puts the night to you
+  g.placePlayer({ x: T.x + 6, z: T.z + 40 }, Math.PI);
+  g.mode = 'explore';
+  until(g, ev.t + HOUR + 60);
+  assert.equal(g.shown?.title, 'The doors of the mausoleum');
+  assert.match(g.shown.text, /You come up to the white tomb late/);
+  assert.match(g.shown.text, /an hour ago/);
+  pick(g, /Follow the workers down/);
+  assert.equal(g.tomb?.why, 'raid');
+  assert.ok(S.flags['workers.late']);
+  assert.match(g.shown.text, /only now splitting up/);
+  assert.ok(g.shown.opts.some((o) => /Stay with Foresight/.test(o.label)), 'Foresight are still there to go with');
+});
+
+test('never came: after half past one the night is settled as the story has it', () => {
+  const g = makeGame(), S = g.S, ev = EVENT_BY_ID.workers_raid;
+  delete S.eventSkip.workers_raid;
+  until(g, ev.t + 3 * HOUR);
+  assert.equal(outcome(S, 'workers_raid'), null);
+  until(g, ev.t + 3.6 * HOUR);
+  assert.equal(outcome(S, 'workers_raid'), 'story');
+  assert.deepEqual(alive(g), []);
+});
+
+test('the Tomb\'s guest that night: at closing time Lupusregina asks you down to the box instead of sending you home', () => {
+  const g = makeGame(), S = g.S, ev = EVENT_BY_ID.workers_raid, N = NZ.naz(S);
+  delete S.eventSkip.workers_raid;
+  N.stance = 'servant'; N.rank = 3; N.favor = NZ.RANKS[3].favor;
+  until(g, ev.t - 3 * HOUR);
+  NZ.guestVisit(S, S.t);
+  g.enterTomb('guest');
+  pick(g, /Continue/);
+  until(g, ev.t + 60);
+  g.mode = 'explore';
+  g.tomb.check();
+  assert.equal(g.shown?.title, 'A Message');
+  assert.match(g.shown.text, /More guests tonight|more guests tonight/i);
+  pick(g, /Go down to the box/);
+  assert.equal(g.tomb.why, 'raidwatch');
+  assert.equal(g.tomb.ev?.id, 'workers_raid');
+  assert.ok(S.eventPending?.workers_raid != null, 'the night waits for you to come out');
+});

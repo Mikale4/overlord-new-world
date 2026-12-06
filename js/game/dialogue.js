@@ -929,8 +929,8 @@ function giftMenu(g, n, ent) {
   return {
     who: n.name, text: 'What will you give?',
     opts: [
-      ...items.map((s) => ({ label: `${ITEMS[s.id].name} (${fmtCoins(ITEMS[s.id].value)})`, fn: () => {
-        const worn = TL.isClothing(s.id) ? g.giftClothes(n, s.id) : (CH.invRemove(S.inv, s.id, 1), null);
+      ...items.map((s) => ({ label: `${TL.isClothing(s.id) ? TL.garmentLabel(s.id, s.col) : ITEMS[s.id].name} (${fmtCoins(ITEMS[s.id].value)})`, fn: () => {
+        const worn = TL.isClothing(s.id) ? g.giftClothes(n, s.id, s) : (CH.invRemove(S.inv, s.id, 1), null);
         const v = ITEMS[s.id].value;
         const gain = Math.min(15, Math.round(2 + Math.sqrt(v) / 2) - (n.gifts || 0));
         n.gifts = (n.gifts || 0) + 1;

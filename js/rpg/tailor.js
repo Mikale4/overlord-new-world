@@ -7,8 +7,9 @@
 // garment. Whoever is fitted must be there: you, your party, or one of your people standing with you. A garment
 // made for someone who is not there goes into your pack, to put on them later (Equipment) or to give away.
 //
-// Colours belong to the person, not the garment: a shirt, a pair of trousers, a cloak and the dye of a robe, gi or
-// silk gown. Whatever they put on next is shown in their colours.
+// Colours belong to the garment (this game's own rule; rpg/character.js GARMENT_COLS): the clothes carry the shirt,
+// trousers and the dye of a robe, gi or silk gown; a cloak carries its own colour. A fitting dyes what someone has on,
+// and it keeps those colours when it comes off; one never worn is first worn in the wearer's present colours.
 import { ITEMS } from '../data/items.js';
 
 export const TAILORS = {
@@ -54,6 +55,34 @@ export const TAN_FEE = 2;
 export const PALETTE = [0x7a5a3a, 0x5a6a7a, 0x8a3a2a, 0x4a6a3a, 0x9a8a6a, 0x6a4a6a, 0x3a4a6a, 0x2a2a2a,
   0xe8e0d0, 0x8a1a2a, 0x2a3a7a, 0x2a4a2a, 0xb08a3a, 0x1a1a1e, 0x4a2a5a];
 export const PANTS = [0x4a3a2a, 0x3a3a4a, 0x5a4a3a, 0x2a2a2a, 0x6a5a48, 0x1a1a1e, 0x3a4a3a, 0x5a2a2a];
+
+// The dyes' names, for telling garments apart in lists ("Robe, crimson"). A colour not on either list is named by
+// the nearest one.
+const COLOUR_NAMES = [[0x7a5a3a, 'brown'], [0x5a6a7a, 'slate'], [0x8a3a2a, 'rust'], [0x4a6a3a, 'moss green'], [0x9a8a6a, 'sand'],
+  [0x6a4a6a, 'plum'], [0x3a4a6a, 'dusk blue'], [0x2a2a2a, 'charcoal'], [0xe8e0d0, 'white'], [0x8a1a2a, 'crimson'], [0x2a3a7a, 'royal blue'],
+  [0x2a4a2a, 'forest green'], [0xb08a3a, 'ochre'], [0x1a1a1e, 'black'], [0x4a2a5a, 'violet'], [0x4a3a2a, 'dark brown'], [0x3a3a4a, 'grey'],
+  [0x5a4a3a, 'dun'], [0x6a5a48, 'fawn'], [0x3a4a3a, 'olive'], [0x5a2a2a, 'maroon']];
+export function colourName(v) {
+  if (v == null) return '';
+  let best = null, bd = Infinity;
+  for (const [c, name] of COLOUR_NAMES) {
+    const d = Math.abs((c >> 16) - (v >> 16)) + Math.abs(((c >> 8) & 255) - ((v >> 8) & 255)) + Math.abs((c & 255) - (v & 255));
+    if (d < bd) { bd = d; best = name; }
+  }
+  return best;
+}
+// A garment and its own colours, for lists: "Robe, crimson"; "Clothes, rust and grey"; "Cloak, navy"; and "new" for
+// one never worn (it takes the wearer's colours).
+export function garmentLabel(id, col) {
+  const it = ITEMS[id];
+  if (!it) return id;
+  if (!isClothing(id) || !(it.type === 'armor' || it.type === 'cloak')) return it.name;
+  if (!col) return `${it.name}, new`;
+  if (it.type === 'cloak') return col.capeCol != null ? `${it.name}, ${colourName(col.capeCol)}` : it.name;
+  if (DYED.has(it.vis?.armor) && col.dye != null) return `${it.name}, ${colourName(col.dye)}`;
+  const a = colourName(col.shirt), b = colourName(col.pants);
+  return a || b ? `${it.name}, ${[a, b].filter(Boolean).join(' and ')}` : it.name;
+}
 
 // What a fitting charges for each piece changed (copper, before price adjustments), and how long it takes.
 export const FITTING = { shirt: 3, pants: 2, cape: 3, dye: 5, silk: 12 };
@@ -131,17 +160,21 @@ export function fittingQuote(c, want, mods = 1) {
 }
 
 // What someone given a garment wears from then on, for townsfolk who have no equipment of their own: their look,
-// changed. null when the garment is not something they would wear.
-export function lookWithGift(look, id) {
+// changed. null when the garment is not something they would wear. col: the garment's own colours, which they are
+// seen in (a garment never worn keeps theirs).
+export function lookWithGift(look, id, col = null) {
   const it = ITEMS[id];
   if (!it || !isClothing(id)) return null;
   if (it.type === 'armor') {
     const armor = it.vis?.armor || 'cloth';
     const out = { ...look, armor };
     if (armor === 'cloth') delete out.armorCol;
+    if (col?.shirt != null) out.shirt = col.shirt;
+    if (col?.pants != null) out.pants = col.pants;
+    if (col?.dye != null && DYED.has(armor)) out.armorCol = col.dye;
     return out;
   }
-  if (it.type === 'cloak') return { ...look, cape: look.cape || 0x4a3a2a };
+  if (it.type === 'cloak') return { ...look, cape: col?.capeCol ?? (look.cape || 0x4a3a2a) };
   if (it.type === 'head' && it.vis?.helm) return { ...look, helm: it.vis.helm };
   return null;
 }

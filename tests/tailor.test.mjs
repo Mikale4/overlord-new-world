@@ -211,3 +211,104 @@ test('the tailor offers clothes and fittings while at work, and says when that i
   assert.match(opt(node).fn().text, /needles are put away/);
   assert.ok(!g.dialogueFor('npc', { npc: S.npcs.smith_er, ent: null }).opts.some((o) => /fitting/.test(o.label)), 'the smith does not sew');
 });
+
+test('a garment keeps its own colours: off and on again, between people, through a fitting and a gift', () => {
+  const g = makeGame(), S = g.S, n = S.npcs.stall_4, P = S.player;
+  atHour(g, 10);
+  S.coin = 500;
+  CH.invAdd(S.inv, 'robe', 2);
+  // the first robe, put on new, then dyed crimson
+  assert.equal(typeof g.tailorRedress(n, 'player', { wear: { body: 'robe' }, dye: 0x8a1a2a }), 'object');
+  assert.equal(P.look.dye, 0x8a1a2a);
+  // taken off, it carries its colours into the pack, named by them
+  CH.unequip(P, S.inv, 'body');
+  const red = S.inv.find((s) => s.id === 'robe' && s.col);
+  assert.equal(red.col.dye, 0x8a1a2a);
+  assert.equal(TL.garmentLabel('robe', red.col), `${ITEMS.robe.name}, crimson`);
+  assert.equal(TL.garmentLabel('robe', null), `${ITEMS.robe.name}, new`);
+  // the new one is put on (in the colours worn last) and dyed royal blue; off again, both robes keep their own
+  assert.equal(CH.equipItem(P, S.inv, 'robe'), null, 'a plain one is taken first');
+  assert.ok(S.inv.includes(red), 'the crimson robe stays in the pack');
+  assert.equal(typeof g.tailorRedress(n, 'player', { dye: 0x2a3a7a, wear: {} }), 'object');
+  CH.unequip(P, S.inv, 'body');
+  const blue = S.inv.find((s) => s.id === 'robe' && s !== red);
+  assert.equal(blue.col.dye, 0x2a3a7a);
+  assert.equal(red.col.dye, 0x8a1a2a, 'the dye went into the one being worn, not the one in the pack');
+  // put the crimson one on: crimson again
+  assert.equal(CH.equipItem(P, S.inv, 'robe', null, red), null);
+  assert.equal(P.look.dye, 0x8a1a2a);
+  assert.equal(lookForChar(P).armorCol, 0x8a1a2a);
+  // a fitting that swaps to the blue robe shows blue before you pay, and charges nothing for colours it brings
+  const ix = S.inv.indexOf(blue), plan = g.fittingPlan(P, { wear: { body: `robe#${ix}` } });
+  assert.equal(plan.look.dye, 0x2a3a7a);
+  assert.equal(plan.q.fee, 0);
+  const coin = S.coin;
+  assert.equal(typeof g.tailorRedress(n, 'player', { wear: { body: `robe#${ix}` } }), 'object');
+  assert.equal(P.look.dye, 0x2a3a7a); assert.equal(S.coin, coin);
+  assert.equal(S.inv.find((s) => s.id === 'robe').col.dye, 0x8a1a2a, 'the crimson one came off into the pack');
+  // a companion who puts the crimson robe on is seen in crimson
+  const h = CH.newCharacter({ name: 'Ilse', race: 'human', cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 14, cha: 10 } });
+  S.companions[h.id] = h; S.party.push(h.id);
+  assert.equal(CH.equipItem(h, S.inv, 'robe', null, S.inv.find((s) => s.id === 'robe')), null);
+  assert.equal(h.look.dye, 0x8a1a2a);
+  // a dyed cloak given to someone in town: they are seen in its colour
+  CH.invAdd(S.inv, 'cloak', 1, { capeCol: 0x2a4a2a });
+  const towns = Object.values(S.npcs).find((x) => x.role === 'laborer' && !x.canon && !x.preset);
+  assert.equal(g.giftClothes(towns, 'cloak', S.inv.find((s) => s.id === 'cloak')), 'worn');
+  assert.equal(towns.look.cape, 0x2a4a2a);
+  // removing by kind (selling, giving away by name) takes plain ones before a dyed one
+  CH.invAdd(S.inv, 'cloak', 1, { capeCol: 0x8a1a2a }); CH.invAdd(S.inv, 'cloak', 1);
+  CH.invRemove(S.inv, 'cloak', 1);
+  assert.deepEqual(S.inv.filter((s) => s.id === 'cloak').map((s) => s.col?.capeCol), [0x8a1a2a]);
+  // moving between stores keeps them
+  const box = [];
+  assert.equal(CH.invMove(S.inv, box, 'cloak', 1), 1);
+  assert.equal(box[0].col.capeCol, 0x8a1a2a);
+});
+
+test('the Draught of the Other Self changes sex and the Incense of Rebirth race; the look keeps only what the new body can have', async () => {
+  const g = makeGame(), S = g.S, P = S.player;
+  const BB = await import('../js/rpg/barber.js');
+  const { RACES } = await import('../js/data/races.js');
+  const SOC = await import('../js/sim/society.js');
+  const NZ = await import('../js/rpg/nazarick.js');
+  // where they come from: the Magician Guild sells the draught; the Tomb's buyer both, to those it trusts
+  assert.ok(SOC.SHOPS.magic.items.includes('draught_other_self'));
+  NZ.naz(S).traded = 20000;
+  const stock = NZ.nazStock(S).map((x) => x.id);
+  assert.ok(stock.includes('draught_other_self') && stock.includes('incense_rebirth'));
+  // a man with a beard drinks it: a woman, beardless, the rest kept
+  P.sex = 'm'; P.look = { ...P.look, beard: 'short', hair: P.look.hair, shirt: 0x8a1a2a };
+  const lv = CH.totalLevel(P), name = P.name;
+  CH.invAdd(S.inv, 'draught_other_self', 1);
+  assert.equal(g.specialUse('draught_other_self', P), null);
+  assert.equal(P.sex, 'f');
+  assert.equal(P.look.beard, undefined, 'no beard on the new body');
+  assert.equal(P.look.shirt, 0x8a1a2a, 'clothes and their colours stay');
+  assert.equal(CH.totalLevel(P), lv); assert.equal(P.name, name);
+  assert.match(g.lastUseMsg, /a woman/);
+  assert.equal(CH.invCount(S.inv, 'draught_other_self'), 0, 'one draught');
+  assert.match(g.specialUse('draught_other_self', P), /none/i);
+  // the famous stay as the story made them
+  const canon = CH.newCharacter({ name: 'Brain', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 10 } });
+  canon.canon = true; S.companions[canon.id] = canon; S.party.push(canon.id);
+  CH.invAdd(S.inv, 'draught_other_self', 1);
+  assert.match(g.specialUse('draught_other_self', canon), /story/);
+  assert.equal(CH.invCount(S.inv, 'draught_other_self'), 1, 'not used up');
+  // the incense: a demon reborn as a dwarf loses the horns' setting, keeps job levels
+  P.race = 'human';
+  CH.invAdd(S.inv, 'incense_rebirth', 1);
+  assert.match(g.specialUse('incense_rebirth', P), /Choose/);
+  assert.equal(g.specialUse('incense_rebirth', P, 'demon'), null);
+  assert.equal(P.race, 'demon');
+  P.look = { ...P.look, noHorns: true, tailCol: P.look.tailCol };
+  CH.invAdd(S.inv, 'incense_rebirth', 1);
+  assert.equal(g.specialUse('incense_rebirth', P, 'dwarf'), null);
+  assert.equal(P.race, 'dwarf');
+  assert.equal(P.look.noHorns, undefined, 'a dwarf has no horns to hide');
+  assert.ok(S.journal.some((j) => /Incense of Rebirth: once demon, now dwarf/.test(j.text)));
+  // tidyLook on its own: a hair colour the new race does not grow is dropped
+  const L = BB.tidyLook({ hair: 0x123456, shirt: 1 }, 'human', 'm', 'skeleton', 'm');
+  assert.equal(L.hair, undefined); assert.equal(L.shirt, 1);
+  assert.ok(RACES.dwarf);
+});

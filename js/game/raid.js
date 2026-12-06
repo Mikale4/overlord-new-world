@@ -173,7 +173,7 @@ export class WorkersRaid {
   start() {
     const v = this.v;
     if (v.why === 'raidwatch') return this.watchStart();
-    const g = this.g, I = FLOOR_DEFS.f1.fromUp, folk = this.here();
+    const g = this.g, S = this.S, I = FLOOR_DEFS.f1.fromUp, folk = this.here();
     v.stage = 'raid_f1';
     g.placePlayer({ x: I.x, y: BASE + 1, z: I.z }, I.yaw ?? 0);
     g.camera.yaw = (I.yaw ?? 0) + Math.PI;
@@ -181,11 +181,12 @@ export class WorkersRaid {
     // the other two teams at the foot of the stair with you
     this.putWorker('gringham', { x: I.x - 3, z: I.z + 4, yaw: Math.PI });
     this.putWorker('erya', { x: I.x + 3, z: I.z + 4, yaw: Math.PI });
-    g.journal('You went down into the Great Tomb of Nazarick with the workers.', true);
+    const late = S.flags['workers.late'] != null;
+    g.journal(late ? 'You followed the workers down into the Great Tomb of Nazarick, late.' : 'You went down into the Great Tomb of Nazarick with the workers.', true);
     const opts = [];
     if (folk.length) opts.push({ label: 'Stay with Foresight', fn: () => this.foresightRoom() });
     opts.push({ label: 'Go with Gringham and Heavy Masher', fn: () => this.hmIn() }, { label: 'Go with Erya Uzruth and his elves', fn: () => this.tenmuIn() });
-    v.say('The First Floor', `The stair goes down a long way. At the foot of it are catacombs of old grey stone, cold and dry, and much bigger than a tomb on the grassland has any right to be. The teams split up at the first crossing, each after the best of it before the others: Gringham's Heavy Masher down the left-hand passage, Erya Uzruth and his three elves down the right${folk.length ? ', Foresight straight on' : ''}.\n\nWhom do you go with?`, opts);
+    v.say('The First Floor', late ? `The stair goes down a long way, past torch stubs burnt down to nothing. At the foot of it are catacombs of old grey stone, cold and dry, and much bigger than a tomb on the grassland has any right to be; and at the first crossing, to your surprise, the workers. They have been arguing over who goes where all this time, and are only now splitting up: Gringham's Heavy Masher down the left-hand passage, Erya Uzruth and his three elves down the right${folk.length ? ', Foresight straight on' : ''}. ${folk.length ? 'Hekkeran sees you and grins. "Late! Never mind."' : 'Gringham sees you and laughs. "Another one! Keep up."'}\n\nWhom do you go with?` : `The stair goes down a long way. At the foot of it are catacombs of old grey stone, cold and dry, and much bigger than a tomb on the grassland has any right to be. The teams split up at the first crossing, each after the best of it before the others: Gringham's Heavy Masher down the left-hand passage, Erya Uzruth and his three elves down the right${folk.length ? ', Foresight straight on' : ''}.\n\nWhom do you go with?`, opts);
   }
   // with Foresight: Imina finds a side room
   foresightRoom() {

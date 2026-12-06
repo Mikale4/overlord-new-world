@@ -10,7 +10,8 @@
 // appearance items): whoever looks into it is remade as they choose, as at their creation. Skin, height, build, eyes,
 // the face's marks and the race's own features, and hair too. The glass clouds after one use.
 //
-// Neither changes race, sex or clothes (a tailor does clothes), and neither touches the famous: a character from the
+// Neither changes race, sex or clothes (a tailor does clothes; the Seeds of the World Tree and the Incense of Rebirth
+// race; the Draught of the Other Self sex: game.js specialUse), and neither touches the famous: a character from the
 // story keeps the look the story gives them.
 import { lookOptions, lookValue } from '../data/looks.js';
 
@@ -77,6 +78,21 @@ export function barberQuote(c, want, mods = 1) {
 }
 // The Mirror's changes: [[key, value]] among everything but clothes.
 export const mirrorChanges = (c, want) => diffLook(c.look, want, mirrorRows(c.race, c.sex), c.race, c.sex);
+
+// After a change of race or sex (the Seeds of the World Tree, the Incense of Rebirth, the Draught of the Other Self):
+// a copy of the look without what the new body cannot have (a beard on a woman, a demon's horns on a dwarf, a hair
+// colour the race does not grow), so the figure is drawn with the new race's usual there. Clothes and their colours
+// stay.
+export function tidyLook(look, fromRace, fromSex, race, sex) {
+  const out = { ...(look || {}) }, rows = lookOptions(race, sex);
+  for (const r of lookOptions(fromRace, fromSex)) {
+    if (r.group === 'Clothes' || out[r.key] == null) continue;
+    const now = rows.find((x) => x.key === r.key && x.group !== 'Clothes'), v = out[r.key];
+    const ok = now && (now.kind === 'swatch' ? now.values.includes(v) : now.values.some(([x]) => same(x, v)));
+    if (!ok) delete out[r.key];
+  }
+  return out;
+}
 
 // Apply changes to a look (a copy): null or false removes the field, so the figure is drawn with the race's usual.
 export function applyChanges(look, changes) {

@@ -45,7 +45,7 @@ export const RACES = {
   vampire: {
     name: 'Vampire', cat: 'Heteromorph (Undead)', acceptance: 'hostile', undead: true,
     desc: 'An undead predator who can pass for human at a distance. Drinks life, fears the sun and holy light.',
-    attr: { str: 2, dex: 1, cha: 1 }, traits: ['Undead: immune to poison, sleep and fear; negative energy heals', 'Life drain: melee hits heal 10%', 'Sunlight weakness: -15% stats outdoors by day unless hooded', 'Darkvision'],
+    attr: { str: 2, dex: 1, cha: 1 }, traits: ['Undead: immune to poison, sleep and fear; negative energy heals', 'Life drain: weapon hits heal 10% of the damage dealt', 'Sunlight weakness: -15% stats outdoors by day unless hooded', 'Darkvision'],
     resist: { holy: 1.5, fire: 1.25, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'bleed'], darkvision: true, drain: 0.1, sunWeak: true,
     racial: ['vampire', 'true_vampire'],
   },

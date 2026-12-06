@@ -363,7 +363,7 @@ export const RACE_CLASS = {
 
 // Plain words for the numbers, so the text can never disagree with the effect.
 const WHEN_TEXT = { ranged: 'With a ranged weapon in hand', sword: 'With a sword in hand', shield: 'With a shield', unarmed: 'Fighting with bare fists (wraps and knuckles count)', armoured: 'In medium or heavy armour', light: 'In light armour or none', unarmoured: 'Wearing nothing heavier than cloth' };
-const pct = (v) => Math.round(v * 100);
+const pct = (v) => Math.round(v * 1000) / 10; // 1.5% stays 1.5%, not 2%
 const sgn = (v) => (v > 0 ? '+' : '−') + Math.abs(v);
 const DTYPE = { fire: 'Fire', cold: 'Cold', lightning: 'Lightning', holy: 'Holy', negative: 'Negative-energy', acid: 'Acid', arcane: 'Arcane' };
 export function modsText(m, TRAITS = {}) {

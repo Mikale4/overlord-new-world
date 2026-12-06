@@ -788,8 +788,8 @@ export function itemStats(it) {
   if (it.extra) row('Added damage', `+${it.extra[1]} ${it.extra[0]} per hit`, it.extra[1]);
   if (it.onHit) row('On hit', `${Math.round(it.onHit[1] * 100)}% chance: ${STATUS_SHOWN[it.onHit[0]] || it.onHit[0]} (${it.onHit[2]} turn${it.onHit[2] > 1 ? 's' : ''})`, it.onHit[1], true);
   const M = it.mods || {};
-  if (M.regen) row('Regeneration', `${Math.round(M.regen * 100)}% HP per turn`, M.regen);
-  if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 100)}% MP per turn`, M.mpRegen);
+  if (M.regen) row('Regeneration', `${Math.round(M.regen * 1000) / 10}% HP per turn`, M.regen);
+  if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 1000) / 10}% MP per turn`, M.mpRegen);
   if (M.drain) row('Life drain', `${Math.round(M.drain * 100)}% of weapon damage`, M.drain);
   if (M.counter) row('Counter chance', `+${Math.round(M.counter * 100)}%`, M.counter);
   if (M.atkPct) row('Damage', `${M.atkPct > 0 ? '+' : '−'}${Math.round(Math.abs(M.atkPct) * 100)}%`, M.atkPct);

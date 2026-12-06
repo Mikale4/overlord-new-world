@@ -191,8 +191,8 @@ export const ABILITIES = {
 
   // --- Racial ---
   blood_drain: { name: 'Blood Drain', kind: 'melee', school: 'racial', sp: 5, cd: 2, range: 1, power: 1.1, dtype: 'pierce', lifesteal: 0.6, target: 'enemy', desc: 'Vampire. Bite an adjacent enemy for 110% weapon damage as piercing damage; 60% of the damage dealt heals you.' },
-  charm_gaze: { name: 'Charming Gaze', kind: 'debuff', school: 'racial', mp: 6, cd: 4, range: 3, target: 'enemy', status: [['charm', 0.5, 2]], desc: 'Vampire. Lock eyes with an enemy within 3 cells: 50% chance to Charm them for 2 turns (they lose their turns; damage breaks it).' },
-  mist_form: { name: 'Mist Form', kind: 'buff', school: 'racial', mp: 8, cd: 5, target: 'self', selfStatus: [['eva_up', 1, 2, 50]], desc: 'Vampire. Partly dissolve into mist: +50 evasion for 2 turns.' },
+  charm_gaze: { name: 'Charming Gaze', kind: 'debuff', school: 'racial', mp: 6, cd: 4, range: 3, target: 'enemy', status: [['charm', 0.5, 2]], desc: 'Vampire or Succubus. Lock eyes with an enemy within 3 cells: 50% chance to Charm them for 2 turns (they lose their turns; damage breaks it).' },
+  mist_form: { name: 'Mist Form', kind: 'buff', school: 'racial', mp: 8, cd: 5, target: 'self', selfStatus: [['eva_up', 1, 2, 50]], desc: 'Vampire or Ghost. Partly dissolve into mist: +50 evasion for 2 turns.' },
   bone_armor: { name: 'Bone Carapace', kind: 'passive', school: 'racial', mods: { def: 2 }, desc: 'Skeleton. Hardened bones: +2 defence.' },
   undead_fortitude: { name: 'Undead Fortitude', kind: 'passive', school: 'racial', mods: { hpPct: 0.1 }, desc: 'A body that will not stop: +10% maximum HP.' },
   infectious_bite: { name: 'Infectious Bite', kind: 'melee', school: 'racial', sp: 4, cd: 2, range: 1, power: 0.9, dtype: 'pierce', target: 'enemy', status: [['poison', 0.75, 3, 3]], desc: 'Zombie. A filthy bite at an adjacent enemy: 90% weapon damage (piercing) and a 75% chance to Poison them for 3 turns.' },
@@ -421,7 +421,7 @@ const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smok
 // Which power a spell works with, as the skill window names it.
 const powerName = (A) => (A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
 const powerLabel = (A) => (powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
-const pct = (v) => Math.round(v * 100) + '%';
+const pct = (v) => Math.round(v * 1000) / 10 + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;
 function statusTxt(sid, val) {
   if (sid === 'atk_up') return `+${pct(val || 0.2)} damage`;

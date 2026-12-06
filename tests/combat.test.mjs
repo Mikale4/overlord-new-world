@@ -66,3 +66,30 @@ test('undead resist and nullification', () => {
   sk.hp = 5; b.damage(sk, 10, 'negative', me);
   assert.ok(sk.hp > 5, 'negative energy heals undead');
 });
+
+test('Standoff: a Ranger or Gunner with a ranged weapon starts the battle 4 cells clear of the enemy; not with a blade', () => {
+  const start = (cls, equip, grid = flatGrid(), at = { x: 6, z: 5 }) => {
+    const c = hero(cls, equip);
+    const u = unitFromChar(c, 'ally', { controlled: false }); u.hint = { ...at };
+    const foes = [0, 1].map((i) => { const e = unitFromMonster('bandit', 'enemy', { lvl: 1 }); e.hint = { x: at.x + 1, z: at.z - 1 + i * 2 }; return e; });
+    const b = new Battle({ grid, seed: 7, allies: [u], enemies: foes, inv: [], canFlee: false, ctx: {}, placement: { anchor: at, dir: { x: 1, z: 0 } } });
+    return { u, gap: Math.min(...b.units.filter((v) => v.side === 'enemy').map((e) => Math.max(Math.abs(e.x - u.x), Math.abs(e.z - u.z)))), b };
+  };
+  for (const [cls, equip] of [['ranger', { main: 'longbow_iron', body: 'leather_armor' }], ['gunner', { main: 'pistol_iron', body: 'leather_armor' }], ['gunner', { main: 'musket_iron' }]]) {
+    const r = start(cls, equip);
+    assert.equal(r.u.s.standoff, 4, cls);
+    assert.ok(r.gap >= 4, `${cls} with ${equip.main} starts ${r.gap} cells away`);
+    assert.ok(Math.abs(r.u.x - 6) + Math.abs(r.u.z - 5) <= 6, `${cls} only steps back as far as it needs to (${r.u.x},${r.u.z})`);
+  }
+  // a blade in hand, or a class without it: where you stood
+  for (const [cls, equip] of [['ranger', { main: 'longsword_iron' }], ['fighter', { main: 'longbow_iron' }]]) {
+    const r = start(cls, equip);
+    assert.equal(r.u.s.standoff, 0, `${cls} with ${equip.main}`);
+    assert.ok(r.gap <= 2, `${cls} with ${equip.main} starts where it stood (${r.gap} away)`);
+  }
+  // a cramped room: as far back as there is, nobody pushed off the field
+  const room = flatGrid(5, 3);
+  const r = start('gunner', { main: 'pistol_iron' }, room, { x: 2, z: 1 });
+  assert.equal(r.b.units.length, 3);
+  assert.ok(r.gap >= 2, `in a 5x3 room the gunner still backs off (${r.gap})`);
+});

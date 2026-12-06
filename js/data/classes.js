@@ -13,7 +13,7 @@ export const CLASSES = {
     grants: { 1: ['cleave', 'charge', 'brawn'], 3: ['war_cry'], 5: ['whirlwind'], 8: ['ability_boost'], 11: ['fortress'] },
     desc: 'Raw strength and aggression with big weapons. Hits several foes at once.' },
   ranger: { name: 'Ranger', tier: 'base', max: 15, hp: 7, mp: 0, sp: 2, bab: 0.5, growth: { dex: 0.55, wis: 0.2, con: 0.2 }, armor: 'medium', weapons: 'martial',
-    grants: { 1: ['aimed_shot', 'keen_eye', 'two_weapon'], 2: ['hunters_mark'], 4: ['pinning_shot'], 7: ['volley'], 9: ['two_weapon_mastery'], 10: ['evasion'] },
+    grants: { 1: ['aimed_shot', 'keen_eye', 'two_weapon', 'standoff'], 2: ['hunters_mark'], 4: ['pinning_shot'], 7: ['volley'], 9: ['two_weapon_mastery'], 10: ['evasion'] },
     desc: 'Bow and blade in the wilds. Tracks game and herbs; deadly at range.' },
   thief: { name: 'Thief', tier: 'base', max: 15, hp: 6, mp: 0, sp: 2, bab: 0.45, growth: { dex: 0.55, cha: 0.2, int: 0.15 }, armor: 'light', weapons: 'simple',
     grants: { 1: ['backstab', 'nimble'], 2: ['steal', 'two_weapon'], 3: ['poison_blade'], 5: ['smoke_bomb'], 8: ['evasion'], 12: ['two_weapon_mastery'] },
@@ -36,7 +36,7 @@ export const CLASSES = {
     desc: 'A swordsman of the katana. Fights from the sheath: the first cut after a breath, or of a battle, is the deadliest. The warrior\'s code steadies the mind against fear.' },
   // A late YGGDRASIL job (CZ2128 Delta of Nazarick is one): guns, and the steadiness to aim them.
   gunner: { name: 'Gunner', tier: 'base', max: 15, hp: 6, mp: 0, sp: 2, bab: 0.5, growth: { dex: 0.6, wis: 0.2, con: 0.15 }, armor: 'light', weapons: 'gun',
-    grants: { 1: ['snipe', 'firearms'], 2: ['piercing_round'], 4: ['crippling_shot'], 6: ['quick_draw', 'two_weapon'], 9: ['ability_boost'], 10: ['evasion'], 12: ['deadeye'] },
+    grants: { 1: ['snipe', 'firearms', 'standoff'], 2: ['piercing_round'], 4: ['crippling_shot'], 6: ['quick_draw', 'two_weapon'], 9: ['ability_boost'], 10: ['evasion'], 12: ['deadeye'] },
     desc: 'A marksman with black-powder guns: a musket or a pistol. Bullets go through armour and cannot be knocked aside; shots taken before moving are steadier still. Guns are very rare in the New World.' },
   // The craft of the Bareare apothecary: flasks, draughts and the alchemy bench.
   alchemist: { name: 'Alchemist', tier: 'base', max: 15, hp: 5, mp: 2, sp: 2, bab: 0.35, growth: { int: 0.55, dex: 0.2, wis: 0.15 }, armor: 'light', weapons: 'simple', caster: 'arcane', casterMult: 0.5,

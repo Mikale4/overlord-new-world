@@ -386,7 +386,7 @@ export function derived(c, ctx = {}) {
     atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
-    nullify: P('nullify'), spellImmune: P('spellImmune'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
+    nullify: P('nullify'), spellImmune: P('spellImmune'), standoff: P('standoff'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
     castFail, cast, passives: pstate, offhand,
   };
 }

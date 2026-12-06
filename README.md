@@ -700,10 +700,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
     screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
     teaches Brimstone Rain.
-- 874 abilities: 245 racial class features; 181 calling forms of racial abilities; and 448 other skills, passives and
+- 877 abilities: 245 racial class features; 181 calling forms of racial abilities; and 451 other skills, passives and
   spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
   base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
-  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). The four casters'
+  Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). Rangers and
+  Gunners also start with **Standoff** (this game's own): while they hold a ranged weapon (bow, crossbow, gun) they
+  begin every battle at least 4 cells from the nearest enemy, stepping back as little as that takes on ground the
+  fight can reach (in a cramped room, as far back as there is); with a blade in hand they start where they stood.
+  Companions with either class get it too. The four casters'
   (Devotion, Arcane Well, Nature's Bond, Ancestors' Ward) also give back 2% of max MP at the start of each turn in
   battle. Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.

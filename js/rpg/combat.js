@@ -43,7 +43,7 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying ? 1 : 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
@@ -279,6 +279,27 @@ export class Battle {
     sides.neutral.forEach((u) => { if (put(u, (x, z) => (u.hint ? dist(x, z, u.hint) * 2 : dist(x, z, { x: (A.x + F.x) / 2, z: (A.z + F.z) / 2 }) + this.rng.float() * 4))) placed.add(u); });
     // anyone who cannot fit into the reachable space stays out of this fight
     this.units = this.units.filter((u) => placed.has(u));
+    // Standoff (Ranger and Gunner with a ranged weapon in hand): start at least that many cells from every foe,
+    // stepping back as little as will do it, on ground this fight can reach; where there is no such room (a small
+    // room, a crowd), as far from them as there is
+    for (const u of this.units) {
+      const want = u.s?.standoff || 0;
+      if (!want) continue;
+      const foes = this.units.filter((v) => this.hostile(u, v));
+      if (!foes.length) continue;
+      const near = (x, z) => foes.reduce((m, f) => Math.min(m, cheb(x, z, f.x, f.z)), 1e9);
+      if (near(u.x, u.z) >= want) continue;
+      let best = null, bc = 1e9;
+      for (let z = 0; z < g.h; z++) for (let x = 0; x < g.w; x++) {
+        const here = x === u.x && z === u.z;
+        if (!here && (used.has(x + ',' + z) || g.blocked[this.idx(x, z)] || (g.water[this.idx(x, z)] && !u.flying))) continue;
+        const c = Math.max(0, want - near(x, z)) * 10 + Math.hypot(x - u.x, z - u.z) + this.rng.float() * 0.1;
+        if (c < bc) { bc = c; best = [x, z]; }
+      }
+      if (!best || (best[0] === u.x && best[1] === u.z)) continue;
+      used.delete(u.x + ',' + u.z);
+      u.x = best[0]; u.z = best[1]; used.add(best.join(','));
+    }
     for (const u of this.units) {
       const t = this.units.filter((v) => this.hostile(u, v)).sort((a, b) => cheb(u.x, u.z, a.x, a.z) - cheb(u.x, u.z, b.x, b.z))[0];
       if (t) { u.fx = Math.sign(t.x - u.x); u.fz = Math.sign(t.z - u.z); if (!u.fx && !u.fz) u.fz = 1; } else { u.fx = 0; u.fz = u.side === 'enemy' ? -1 : 1; }

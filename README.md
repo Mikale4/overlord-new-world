@@ -6,7 +6,9 @@ gear and no special treatment. The world, Nazarick and the canon timeline carry 
 
 It is a browser game: voxel world rendered with three.js (vendored in `vendor/three`), plain ES modules, no build step.
 
-## Running it
+**Play it in your browser:** https://mikale4.github.io/overlord-new-world/ (desktop or phone; nothing to install).
+
+## Running it locally
 
 ES modules need a web server (opening the file directly will not work). Serve the repository root and open it:
 

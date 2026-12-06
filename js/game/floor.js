@@ -25,7 +25,7 @@ import { FOLK } from '../data/nazarick_folk.js';
 import { Household } from './household.js';
 import * as CV from './convo.js';
 import { unitFromMonster } from '../rpg/combat.js';
-import { TREASURY_GIFTS } from '../data/treasure.js';
+import { TREASURY_GIFTS, UNDER_SILK } from '../data/treasure.js';
 
 const BASE = TOMB.base;
 const FN = Math.PI, FS = 0;
@@ -120,11 +120,9 @@ export const TREASURY_VERSE = 'Ascendit a terra in coelum, iterumque descendit i
 const WRONG_VERSES = ['Per aspera ad astra, et per tenebras ad lucem.', 'Sic transit gloria mundi.', 'Fiat lux, et facta est lux.'];
 // The floors with the old passages and their traps (world/deep.js MAZES, TRAPS).
 // ------------------------------------------------------------------ the Treasury: under the silk, the gold, the racks
-// Which of the guild's World Items lies under the black silk on which pedestal of the Mausoleum (PEDESTALS index:
-// two to a row, west then east). The story names Hygieia's Chalice and Billion Blades among the guild's World Items
-// and keeps others in the Treasury without naming them; which pedestal each is on, and the four unnamed ones, are
-// this game's.
-export const UNDER_SILK = { 4: 'hygieia_chalice', 5: 'billion_blades', 6: 'silk_mirror', 7: 'silk_hourglass', 8: 'silk_crown', 9: 'silk_map' };
+// Which of the guild's World Items lies under the black silk on which pedestal of the Mausoleum: data/treasure.js
+// UNDER_SILK, where the item cards can read it too.
+export { UNDER_SILK };
 export const AVATARA_GUARD = 3; // how many come down out of their alcoves for a hand on the silk (this game's)
 // A handful of the gold, which the Tallyman logs against your name: the first few cost favour; one more than that,
 // or one taken by a guest the Tomb has no favour left for, is theft. (All this game's.)

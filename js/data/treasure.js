@@ -120,6 +120,11 @@ export const TREASURY_GIFTS = ['ghillie_cloak', 'sure_hit_glasses', 'gold_acorn'
   'takemikazuchi_mk8', 'god_slaying_blade', 'mask_envy',
   // data/canon_items.js
   'mirror_remote_viewing', 'caloric_stone'];
+// Which of the guild's World Items lies under the black silk on which pedestal of the Treasury's Mausoleum
+// (world/deep.js PEDESTALS index: two to a row, west then east). The story names Hygieia's Chalice and Billion Blades
+// among the guild's World Items and keeps others in the Treasury without naming them; which pedestal each is on, and
+// the four unnamed ones, are this game's. game/floor.js stages the taking; the item cards (ui.js gearSources) say so.
+export const UNDER_SILK = { 4: 'hygieia_chalice', 5: 'billion_blades', 6: 'silk_mirror', 7: 'silk_hourglass', 8: 'silk_crown', 9: 'silk_map' };
 // For sale behind the brothel in the capital (rpg/travel.js BLACKMARKET), one only: a Theocracy sealing crystal like
 // the one Nigun broke at Carne. There is no fight with Nigun in this game; how the Eight Fingers came by it is
 // invented. (Blue Rose's gear was sold here too while Lakyus and Gagaran were not in the game; they carry it now.)

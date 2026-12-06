@@ -15,6 +15,7 @@ const { TIMELINE } = await import('../js/sim/director.js');
 const DEEP = await import('../js/world/deep.js');
 const CH = await import('../js/rpg/character.js');
 const FL = await import('../js/game/floor.js');
+const { gearSources } = await import('../js/ui/ui.js');
 const { ITEMS } = await import('../js/data/items.js');
 const { ABILITIES } = await import('../js/data/abilities.js');
 const { MONSTERS } = await import('../js/data/monsters.js');
@@ -94,6 +95,8 @@ test('the Treasury\'s World Items, their powers, the Avatara and Victim are real
   assert.ok(ITEMS.hygieia_chalice.grants.includes('hygieia_draught') && ITEMS.billion_blades.grants.includes('billion_blades_storm'));
   assert.equal(ITEMS.billion_blades.kind, 'longsword');
   for (const id of ['silk_mirror', 'silk_hourglass', 'silk_crown', 'silk_map']) assert.match(ITEMS[id].desc, /never gives/, `${id} says the story does not name it`);
+  // and each one's item card says where it lies and what taking it costs
+  for (const id of ids) assert.ok(gearSources(id).some(([k, v]) => k === 'Under the black silk' && /Mausoleum/.test(v) && /Avatara/.test(v)), `${id}: the card names the pedestal`);
   for (const id of ['avatara', 'victim']) {
     const m = MONSTERS[id];
     assert.ok(m && PRESETS[m.model], `${id} has a body to draw`);

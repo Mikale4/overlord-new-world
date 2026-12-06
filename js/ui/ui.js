@@ -111,6 +111,7 @@ export function gearSources(id) {
   if (people.length) out.push(['On the person of', `${people.join(', ')}: pick their pocket, or take it from them in a fight`]);
   const tg = TRE.TREASURY_GIFTS.indexOf(id);
   if (tg >= 0) out.push(['From the Treasury of Nazarick', `a gift once you are the Tomb's Honoured Servant and earn ${100 * (tg + 1)} favour more`]);
+  if (Object.values(TRE.UNDER_SILK).includes(id)) out.push(['Under the black silk', 'on a pedestal in the Mausoleum of the Treasury of Nazarick. Lay a hand on it and three Avatara come down for you: beat them and it is yours, and the Tomb is your enemy from then on']);
   if (TRE.BLACKMARKET_CANON.includes(id)) out.push(['Sold by', 'the Eight Fingers\' black market in the Royal Capital, one only']);
   if (ITEMS[id]?.tier && isEquip(ITEMS[id]) && canTemper(id) && !ITEMS[id].weapon?.unarmed && ITEMS[id].type !== 'acc' && ITEMS[id].type !== 'cloak') out.push(['Upgrade', `${TIER_NAMES[ITEMS[id].tier]} gear: a smith can temper it up to +3`]);
   return out;

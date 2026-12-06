@@ -7,6 +7,8 @@ import { ITEMS } from '../data/items.js';
 import * as CH from './character.js';
 import * as GB from './guildbase.js';
 import { DAY } from '../sim/time.js';
+import { yearsOld } from './lifespan.js';
+import { raidKind, burnTarget, burn } from './tenants.js'; // (each imports the other; used only inside functions)
 
 export const LOT_COUNT = 24;
 export const STORE_KEY = 'estate:store';
@@ -80,7 +82,14 @@ export const worksDone = (S, id) => !!(S.estate?.works?.[id] && !S.estate.works[
 // the guild's seat is the land (S.guild.base === 'estate')
 export const guildSeated = (S) => !!(S.guild && S.estate && S.guild.base === 'estate');
 
-export function hands(S) { return (manor(S) ? 2 : 0) + count(S, 'cottage', true) * 4; }
+// The hands the land has. Before anyone lives there: the household (2) and four for each cottage. Once its people
+// live there (rpg/tenants.js): the household, and everyone of the cottages old enough to work and not too old.
+export function hands(S) {
+  const folk = Object.values(S.npcs || {}).filter((n) => n.role === 'tenant' && n.place === 'estate' && n.alive && !n.inParty);
+  if (!folk.length) return (manor(S) ? 2 : 0) + count(S, 'cottage', true) * 4;
+  const day = Math.floor((S.t || 0) / DAY);
+  return folk.filter((n) => n.id.startsWith('land_hh_') || n.born == null || (yearsOld(n, day) >= 16 && !n.old)).length;
+}
 export function storeCap(S) { return BASE_STORE + count(S, 'storehouse', true) * (BUILDINGS.storehouse.store); }
 export function storeUsed(S) { return (S.estate?.store?.items || []).reduce((a, x) => a + x.n, 0); }
 export function storeCount(S, id) { return CH.invCount(S.estate?.store?.items || [], id); }
@@ -163,7 +172,8 @@ export function finishBuilds(S, now) {
   S.estate.lots.forEach((l, i) => {
     if (!l || !l.building || now < l.done) return;
     delete l.building;
-    out.push({ lot: i, kind: l.b });
+    out.push({ lot: i, kind: l.b, ...(l.burnt ? { rebuilt: true } : {}) });
+    delete l.burnt;
     const D = BUILDINGS[l.b];
     if (D.guild && guildSeated(S)) (S.guild.rooms ||= {})[D.guild] = l.done;
   });
@@ -274,8 +284,13 @@ export function estateDaily(S, day, present, rnd = Math.random) {
   // raiders: while you are away they take what they want; while you are there they come up the road in that
   // night, and you can go out and meet them (game.js landRaid)
   if (rnd() < raidChance(S)) {
-    if (present) E.raidAt = { t: day * 86400 + Math.floor((21 + rnd() * 4) * 3600), seed: Math.floor(rnd() * 1e9) };
-    else log.push(raidLoot(S));
+    const seed = Math.floor(rnd() * 1e9), kind = raidKind(S, seed);
+    if (present) E.raidAt = { t: day * 86400 + Math.floor((21 + rnd() * 4) * 3600), seed, kind };
+    else {
+      log.push(raidLoot(S, kind === 'siege' ? 'Two bands of raiders came at your land in the night, from the road and over the fields,' : undefined));
+      const lot = kind === 'siege' ? burnTarget(S, seed) : null;
+      if (lot != null) log.push(burn(S, lot, day * 86400 + 86400));
+    }
   }
   return log;
 }

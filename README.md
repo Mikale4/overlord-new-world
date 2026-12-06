@@ -955,6 +955,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **They go their own way.** Sixty days after coming of age, an unmarried grown child may pack a bag of their own
     accord: a room at the copper inn in E-Rantel and copper-plate work from the Adventurers' Guild. You can also tell
     one it is time they had a place of their own, and ask one who left to come home.
+  - **They learn a trade.** From eight days after coming of age, a grown child who lives in a town or village (at
+    home, or married into it) may be taken on as an apprentice by an ordinary master of that place whose work suits
+    their class: a fighter with the guard, at the smithy or as a labourer, a ranger on a farm or at the stables, a
+    thief with a merchant, a shopkeeper or a clerk, a bard at the inn, a cleric with the priest or the apothecary, a
+    mage with a mage or a clerk, and so on. The journal names the master. After 25 days they are a journeyman of that
+    trade, and they go to work there each day with the hours of it; their menu says what they do. A child who moves
+    to another place (married away, or gone to the copper inn) leaves the trade behind and may take up another there.
+  - **Grandchildren.** Twenty days after they wed, a married grown child may have children of their own (up to three),
+    born 40 days later in their spouse's house with their spouse's surname. The journal tells you, and you can visit
+    them as their grandmother or grandfather: they grow up the same way, and learn a trade as their parents do, but do
+    not marry or have children of their own.
+  - **They grow old.** Your children and grandchildren age a year for every 11 days (a child is grown at 18). Each
+    people has its own span: a human about 70 years, a half-elf 140, a dwarf 200, an elf 400, a goblin 35; undead,
+    automata, slimes, angels, demons and doppelgangers do not age. At three-quarters of the span their hair goes grey
+    and they give up their trade; from 85% of it they may die of age, likelier each year. The journal and the rumours
+    tell of it, and a husband or wife is widowed. You and your spouse do not age, nor does anyone else in the world.
   - **Your heir.** Killed outright with a grown child living, the death screen offers to **go on as** them, eldest
     first. They keep their people, look, trade and level, with something of your build in theirs, and start in their
     own clothes and gear. Everything you leave is theirs: the purse and the pack (with everything you wore), your
@@ -2870,6 +2886,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     as their lord or lady, and what they say follows their work, the season, unpaid wages and the raids;
   - unpaid wages cost their goodwill day by day; paid, it comes back slowly. The Land tab lists them all, with their
     work and how they feel about you.
+  - **They live their lives.** Each has an age (a family's couple in their thirties or forties, their grown child
+    about twenty, the youngest about eighteen; the steward about sixty). Everyone of sixteen and over works, until
+    they grow old (a human at about 52: grey, and works no more; the household keep the house whatever their age).
+    From 85% of their span they may die of age, and their husband or wife is widowed. An unmarried man and woman of two
+    families may marry, and one moves into the other's cottage if it has room (six to a cottage). A married couple may
+    have children (until the wife is 44), born in their cottage and growing up there (baby, child, youth) the way your
+    own do; at sixteen they work, and once grown they are tenants of the land in their own right. When a cottage's
+    family have all died or moved away, a new family comes to it. The journal tells you of each wedding, birth, death
+    and new family, and the Land tab counts hands by who is of an age to work.
 - **The land's store.** What the land makes goes into its store (300 goods, plus 600 for each storehouse); open it
   at the first chest in the manor or at a storehouse's chest. When it is full, the rest is wasted and the journal
   tells you once.
@@ -2887,6 +2912,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     with them; anyone of theirs who falls is hurt for three days, not killed. Lose, run, or keep clear of the band,
     and they get into the store. **Bar the doors** and they take their share, and your people think less of you.
     Leave for the borderlands before they come and they come anyway.
+  - **Sieges.** Once ten buildings stand, half the raids are sieges: two bands, one up the road and another over the
+    fields from the east, a little behind it. The warning says so. **Hold the square** and you stand by the statue
+    with up to five of your people and the guild's guards; the first band comes in from the road at once and the
+    second arrives over the fields a few turns later. The household, the old and the young (not babies) are in the
+    square with you, and the raiders cut down anyone they reach: whoever falls is dead, their husband or wife widowed.
+    Beat both bands off and nothing is taken. Lose, or bar the doors, or be away, and the store is looted and they set
+    a workplace alight (a farm, the smithy, the market...): it stands burnt and is built again on its own, without
+    cost, in half the days it took to build. The journal tells you when it is rebuilt.
 - **Your people live there.** With the guild seated on your land, its members live in the barracks (the manor
   until it stands) and work in the building for their job by day; a guard with no vault to mind keeps watch at the
   foot of a watchtower, or by the road in. With no house in town, the manor is your home: you can train and
@@ -3004,13 +3037,16 @@ These are honestly missing or only partial. None of them has a button pretending
   still 1 m cubes with fine paint on their faces (a roof is a stair of blocks, not a slope), and so is the ground
   beneath the top block, cliffs and banks included. Arwintar, Re-Estize, your land and the Tomb keep whole-block
   ground. Paths and battles still count heights in whole blocks; only where feet stand is lower.
-- **Your land is yours alone, and its people keep to their cottages.** There is no multiplayer yet: the land lives
-  in your save. Its families do not marry, have children or grow old, nobody new comes but with a new cottage, and
-  a raid you meet is one band on the road in, not a siege of the settlement.
+- **Your land is yours alone, and its people stay on it.** There is no multiplayer yet: the land lives in your save.
+  Its people marry only each other, and only a man and a woman of two families; nobody leaves the land, and nobody
+  new comes but a new family for an empty or new cottage. Raiders burn workplaces, never homes or the manor, and
+  bystanders in a siege only stand and run; they do not fight.
 - **Children's lives are simple.** A grown child marries someone ordinary of the borderlands, goes to the copper
-  inn or stays home; they do not take up other trades, have children of their own, grow old or die of age. An heir
-  starts again at copper (or no) rank. A child is only born at home (nights on the road do not count), and the time
-  scales are short so you can see them grow up and marry in one game.
+  inn or stays home, and learns an ordinary trade of the place they live; they do not become adventurers of rank of
+  their own or found houses. Grandchildren do not marry or have children, and great-grandchildren are not born. You
+  and your spouse do not age, nor does anyone outside your family and your land. An heir starts again at copper (or
+  no) rank. A child is only born at home (nights on the road do not count), and the time scales are short so you
+  can see them grow up, marry, grow old and die in one game.
 - **The Holy Kingdom arc and the story after it are not in the game.** The canon timeline ends with the Sorcerer
   Kingdom's founding, the reformed Adventurers' Guild in E-Rantel and the dwarves' Feo Berkana won back for them.
   Jaldabaoth's invasion of the Holy Kingdom, the fall of the Royal Capital and the later volumes are not played out
@@ -3022,7 +3058,12 @@ These are honestly missing or only partial. None of them has a button pretending
   - the new races' exact traits and their racial class lines;
   - how the troll, beastman, bafolk, birdman, naga, frost giant, quagoa and zern are drawn (a birdman's wings at the
     shoulders, a zern's wing cases, a naga's coils), the troll's regeneration and fear of fire, and the Giant Jarl;
-  - everything about children: who can have them, how long it takes, how they grow, the temple's orphans;
+  - everything about children: who can have them, how long it takes, how they grow, the temple's orphans, their
+    trades and masters, and grandchildren;
+  - every people's span of life and the age they go grey (the books say only that elves live very long: Aura and Mare
+    are 76 and still children), and dying of age;
+  - the land's families' lives (ages, weddings, births, old age, new families) and sieges of the land, with the
+    burning and rebuilding of its buildings;
   - the Samurai's sheath rules and skill names;
   - where guns come from (a YGGDRASIL design copied by a few southern and dwarven smiths);
   - the Alchemist's flasks and its counting as Alchemy skill;

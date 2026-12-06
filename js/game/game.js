@@ -63,6 +63,7 @@ import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
 import * as CRW from '../rpg/crowd.js';
 import * as FAM from '../rpg/family.js';
+import * as LIFE from '../rpg/lifespan.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
@@ -762,7 +763,7 @@ export class Game {
     // the guild's rooms, and the Tomb
     for (const l of GB.guildDaily(S, day)) this.journal(l);
     for (const l of EST.estateDaily(S, day, !!this.city?.estate)) this.journal(l);
-    if (S.estate) { TEN.folkDaily(S, !S.estate.unpaid); this.landFolk(); } // its people, paid or not, to today's work
+    if (S.estate) { TEN.folkDaily(S, !S.estate.unpaid); this.landLives(day); this.landFolk(); } // its people, paid or not, to today's work
     this.nazarickDaily(day);
     // rival teams cool off, or go out to wait for you on the road
     const hunt = RV.daily(S, S.t, CH.totalLevel(S.player), Math.random);
@@ -1466,9 +1467,21 @@ export class Game {
     const cv = this.convoy, raid = packs.find((p) => p.raid), riot = packs.some((p) => p.riot);
     // raiders on your land: the people who came out stand with you, as they are where they stand
     const friends = raid ? this.raidFriends().map((f) => { const e = this.entities.npc.get(f.id); if (e) f.unit.ent = e; return f.unit; }) : [];
+    // a siege (rpg/tenants.js): the second band comes over the fields from the far side some turns in, and your people
+    // who cannot fight are in the square too
+    const siege = raid?.siege, neutrals = [];
+    if (siege) {
+      const wave = TEN.siegeWave(this.S, siege.seed).map(([mid, up], i) => { const u = unitFromMonster(mid, 'enemy', { lvl: MONSTERS[mid].lvl + up }); u.wp = { x: siege.from.x, z: siege.from.z + (i - 1) * 2 }; u.at = 30; if (!i) u.waveText = 'More torches come over the fields from the far side: the second band.'; return u; });
+      coming.push(...wave);
+      for (const n of TEN.bystanders(this.S, new Set(friends.map((u) => u.uid)))) {
+        const u = makeNeutral(n.name, { hp: 14 + 2 * (n.lvl || 1), npcId: n.id, uid: n.id, look: n.look });
+        u.npcRec = n; const e = this.entities.npc.get(n.id); if (e) u.ent = e;
+        neutrals.push(u);
+      }
+    }
     this.startBattle({
-      enemies, coming, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true } : riot ? { riot: true, lethal: false } : undefined,
-      title: (raid ? 'Raiders on the road in' : L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
+      enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : undefined,
+      title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
@@ -3142,7 +3155,7 @@ export class Game {
     if (S.estate.raidAt && S.t >= S.estate.raidAt.t && !this.city?.estate) { delete S.estate.raidAt; this.journal(EST.raidLoot(S, 'The raiders came at your land in the night after you left'), true); }
     const done = EST.finishBuilds(S, S.t);
     if (!done.length) return;
-    for (const d of done) this.journal(d.works ? `The ${EST.WORKS[d.works].name.toLowerCase()} round your land is finished.` : `On your land: the ${EST.BUILDINGS[d.kind].name.toLowerCase()} on lot ${d.lot + 1} is finished.`, true);
+    for (const d of done) this.journal(d.works ? `The ${EST.WORKS[d.works].name.toLowerCase()} round your land is finished.` : d.rebuilt ? `On your land: the ${EST.BUILDINGS[d.kind].name.toLowerCase()} on lot ${d.lot + 1} that the raiders burned stands again.` : `On your land: the ${EST.BUILDINGS[d.kind].name.toLowerCase()} on lot ${d.lot + 1} is finished.`, true);
     this.landChanged(done.filter((d) => d.lot != null).map((d) => d.lot));
   }
   // ------------------------------------------------------------------ the people of your land (rpg/tenants.js)
@@ -3155,8 +3168,17 @@ export class Game {
     if (!quiet) for (const l of TEN.folkNews(moved)) this.journal(l);
     this.entities.syncT = 0;
   }
+  // The land's families live their lives (rpg/tenants.js folkLife): weddings, births, old age and death, and a new
+  // family for a cottage left empty.
+  landLives(day) {
+    const S = this.S, r = TEN.folkLife(S, day, Math.random);
+    for (const n of r.died) { const e = this.entities.npc.get(n.id); if (e) this.entities.remove(e); }
+    for (const n of r.changed) if (n.alive) this.entities.respawnNPC?.(n.id);
+    for (const l of r.lines) this.journal(l);
+    if (r.died.length || r.changed.length) this.entities.syncT = 0;
+  }
   // Those who would stand with you against raiders: the guild's guards living on your land, and up to three of your
-  // people. [{ id, n (their record), unit }]
+  // people (five when it is a siege: they are defending their own doors). [{ id, n (their record), unit }]
   raidFriends() {
     const S = this.S, out = [], ctx = this.battleCtx();
     if (S.guild?.base === 'estate') for (const id of S.guild.members || []) {
@@ -3166,7 +3188,7 @@ export class Game {
       u.npcId = id;
       out.push({ id, n: S.npcs[id], unit: u });
     }
-    for (const n of TEN.militia(S, 3)) {
+    for (const n of TEN.militia(S, S.estate?.raidAt?.kind === 'siege' ? 5 : 3)) {
       const u = unitFromMonster('levy', 'ally', { lvl: (n.lvl || 1) + 1, name: n.name, uid: n.id });
       u.npcRec = n; u.npcId = n.id; u.militia = true; // drawn as themselves (game/battleview.js), with what came to hand
       out.push({ id: n.id, n, unit: u });
@@ -3187,16 +3209,23 @@ export class Game {
     }
     if (!R || S.t < R.t || this.mode !== 'explore' || this.ui.modalOpen() || this.scenes?.active) return;
     const band = TEN.raidBand(S, R.seed), foes = band.map(([mid, up]) => unitFromMonster(mid, 'enemy', { lvl: MONSTERS[mid].lvl + up }));
-    const friends = this.raidFriends(), th = this.threat(foes, friends.map((f) => f.unit));
+    const siege = R.kind === 'siege', more = siege ? TEN.siegeWave(S, R.seed).map(([mid, up]) => unitFromMonster(mid, 'enemy', { lvl: MONSTERS[mid].lvl + up })) : [];
+    const friends = this.raidFriends(), th = this.threat([...foes, ...more], friends.map((f) => f.unit));
     const who = friends.length ? ` ${TEN.andList(friends.map((f) => f.n.name))} ${friends.length > 1 ? 'come' : 'comes'} running to stand with you.` : '';
-    this.ui.choice(`${S.t - R.t > HOUR ? 'Shouting in the dark wakes you. ' : 'Shouting from the road in. '}Raiders ${TEN.SITE_FROM[S.estate.site] || 'off the road'}: ${countNames(foes)}, with torches, coming for your land and its store.${who}`, [
+    const wake = S.t - R.t > HOUR ? 'Shouting in the dark wakes you. ' : 'Shouting from the road in. ';
+    if (siege) return this.ui.choice(`${wake}This is no band after the store: raiders ${TEN.SITE_FROM[S.estate.site] || 'off the road'}, ${countNames(foes)}, are coming up the road, and torches are moving over the fields on the far side too: ${countNames(more)}. They have come to burn.${who}`, [
+      { label: 'Hold the square with your people', threat: th, fn: () => this.raidMeet(true) },
+      { label: 'Bar the doors and let them do what they will', fn: () => this.raidBarred() },
+    ]);
+    this.ui.choice(`${wake}Raiders ${TEN.SITE_FROM[S.estate.site] || 'off the road'}: ${countNames(foes)}, with torches, coming for your land and its store.${who}`, [
       { label: 'Go down to the road and meet them', threat: th, fn: () => this.raidMeet() },
       { label: 'Bar the doors and let them take what they want', fn: () => this.raidBarred() },
     ]);
   }
-  raidMeet() {
-    const S = this.S, M = this.world.plan.meta.estate, y = M.arrival.y, z = M.arrival.z, at = { x: 40, y, z };
-    this.placePlayer(at, -Math.PI / 2); // on the road, inside the gate, facing west down it
+  // siege: you hold the square among the cottages instead, and the band comes all the way in to you there
+  raidMeet(siege = false) {
+    const S = this.S, M = this.world.plan.meta.estate, y = M.arrival.y, z = siege ? M.center.z : M.arrival.z, at = { x: siege ? M.center.x : 40, y, z };
+    this.placePlayer(at, -Math.PI / 2); // on the road, inside the gate (or in the square), facing west down it
     if (this.camera) this.camera.yaw = -Math.PI / 2 - Math.PI;
     // your people come running and stand either side of you
     const OFF = [[0, -2], [0, 2], [1, -3], [1, 3], [1, -1], [1, 1], [2, 0]];
@@ -3209,32 +3238,39 @@ export class Game {
     this.entities.syncT = 0;
     // and the band, up the road from the west
     const band = TEN.raidBand(S, S.estate.raidAt.seed);
-    this.raid = this.entities.addPack({ members: band.map(([mid, up]) => [mid, MONSTERS[mid].lvl + up]), home: { x: 6, y, z }, r: 2, wander: false, aggro: 400, raid: true, state: 'chase', t0: performance.now() });
+    this.raid = this.entities.addPack({ members: band.map(([mid, up]) => [mid, MONSTERS[mid].lvl + up]), home: siege ? { x: at.x - 22, y, z: M.arrival.z } : { x: 6, y, z }, r: 2, wander: false, aggro: 400, raid: true, state: 'chase', t0: performance.now(),
+      ...(siege ? { siege: { seed: S.estate.raidAt.seed, from: { x: at.x + 30, z: at.z } } } : {}) });
     this.sfx?.('alert');
   }
   raidBarred() {
-    const S = this.S;
+    const S = this.S, R0 = S.estate.raidAt || {};
     delete S.estate.raidAt;
     this.journal(EST.raidLoot(S, 'You barred the doors, and the raiders ran through your land with torches'), true);
+    if (R0.kind === 'siege') { const lot = TEN.burnTarget(S, R0.seed ?? (S.t | 0)); if (lot != null) { this.journal(TEN.burn(S, lot, S.t), true); this.landChanged([lot]); } }
     for (const n of TEN.folkOf(S)) n.aff = Math.max(-100, n.aff - 4); // nobody came out for them
   }
   // How a raid you met ended (engagePack's onEnd): beaten off, nothing is taken; otherwise they get into the store.
   raidOver(res, b) {
-    const S = this.S, E = S.estate;
+    const S = this.S, E = S.estate, R0 = E.raidAt || {};
     this.raid = null;
     delete E.raidAt;
     for (const n of Object.values(S.npcs)) if (n.muster) delete n.muster;
     const mil = (b?.units || []).filter((u) => u.militia), stood = new Set(mil.map((u) => u.uid));
     const hurt = mil.filter((u) => !u.alive).map((u) => S.npcs[u.uid]).filter(Boolean);
     for (const n of hurt) n.injuredTill = S.t + 3 * DAY;
-    const day = dayOf(S.t);
+    const day = dayOf(S.t), siege = !!b?.meta?.siege || R0.kind === 'siege';
+    // in a siege the raiders cut down whoever was in the square: they are dead
+    const killed = (b?.units || []).filter((u) => u.side === 'neutral' && !u.alive && S.npcs[u.npcId]).map((u) => S.npcs[u.npcId]);
+    for (const n of killed) { this.npcDie(n.id, 'raid'); const sp = S.npcs[n.land?.wed]; if (sp?.land) sp.land.wed = null; }
+    if (killed.length) this.journal(`${TEN.andList(killed.map((n) => n.name))} ${killed.length > 1 ? 'were' : 'was'} cut down in the square, and buried behind the ${EST.hasBuilt(S, 'chapel') ? 'chapel' : 'cottages'} the next morning.`, true);
     if (res.state === 'victory') {
       E.raidsBeaten = (E.raidsBeaten || 0) + 1;
       for (const n of TEN.folkOf(S)) remember(n, day, stood.has(n.id) ? 'Stood beside me on the road against the raiders' : 'Drove the raiders off our land', { aff: stood.has(n.id) ? 12 : 6, trust: 6 });
       this.journal(`You beat the raiders off on the road in. Nothing was taken${hurt.length ? `, but ${TEN.andList(hurt.map((n) => n.name))} ${hurt.length > 1 ? 'were' : 'was'} hurt, and will be some days mending` : ''}.`, true);
     } else {
-      this.journal(EST.raidLoot(S, res.state === 'fled' ? 'You fell back from the raiders on the road, and they came on into your land' : 'The raiders beat you down on the road in. They came on into your land'), true);
+      this.journal(EST.raidLoot(S, siege ? (res.state === 'fled' ? 'You fell back from the square, and the raiders had the run of your land' : 'The raiders beat you down in the square and had the run of your land') : res.state === 'fled' ? 'You fell back from the raiders on the road, and they came on into your land' : 'The raiders beat you down on the road in. They came on into your land'), true);
       for (const n of hurt) remember(n, day, 'Was cut down on the road when the raiders came', { aff: 0 });
+      if (siege) { const lot = TEN.burnTarget(S, R0.seed ?? (S.t | 0)); if (lot != null) { this.journal(TEN.burn(S, lot, S.t), true); this.landChanged([lot]); } }
     }
     this.entities.syncT = 0;
   }
@@ -3780,6 +3816,8 @@ export class Game {
 
   // ------------------------------------------------------------------ children (rpg/family.js)
   children() { return (this.S.family?.children || []).map((id) => this.S.npcs[id]).filter((k) => k && k.alive); }
+  // the children of your married sons and daughters (rpg/family.js): they grow up at their parents' house
+  grandkids() { return (this.S.family?.grand || []).map((id) => this.S.npcs[id]).filter((k) => k && k.alive); }
   // and the brothers and sisters you have if you went on as an heir (inherit): they grow up the same way
   kin() { return [...this.children(), ...(this.S.family?.siblings || []).map((id) => this.S.npcs[id]).filter((k) => k && k.alive)]; }
   // Whether you and your spouse can try for a child now: { ok } or { why }.
@@ -3815,26 +3853,121 @@ export class Game {
       else if (day >= E.due) this.childBorn(E);
       else if (day === E.due - 10) this.journal(E.carrier === 'player' ? 'The child kicks. Ten days to go, more or less.' : `${other?.name || 'Your spouse'} is heavy with the child now: ten days to go, more or less.`);
     }
-    // growing up
-    for (const k of this.kin()) {
+    // growing up, and (rpg/lifespan.js) growing old
+    for (const k of [...this.kin(), ...this.grandkids()]) {
       const st = FAM.stageOf(k, day);
       if (st !== k.stage) {
         const was = k.stage;
         k.stage = st;
-        if ((st === 'youth' || st === 'adult') && !k.trade) k.trade = Object.keys(S.player.classes).find((c) => CLASSES[c]?.tier === 'base') || 'fighter';
+        if ((st === 'youth' || st === 'adult') && !k.trade) k.trade = k.grand ? (S.npcs[k.parents?.[0]]?.trade || 'fighter') : Object.keys(S.player.classes).find((c) => CLASSES[c]?.tier === 'base') || 'fighter';
         if (st === 'adult') { k.role = 'villager'; k.grown = day; }
         Object.assign(k, FAM.stageFields(k, st, S.player.name));
         this.entities.respawnNPC(k.id);
-        if (was) this.journal(st === 'child' ? `${k.name} is walking and talking now, and out in the street with the other children by day.` : st === 'youth' ? `${k.name} is nearly grown: old enough to come with you on the road, if you will have them.` : `${k.name} has come of age: grown, with a trade (${CLASSES[k.trade]?.name || 'fighter'}) and a mind of ${k.sex === 'f' ? 'her' : 'his'} own.`, true);
+        if (was) this.journal(st === 'child' ? `${k.name} is walking and talking now, and out in the street with the other children by day.` : st === 'youth' ? `${k.name} is nearly grown${k.grand ? '' : ': old enough to come with you on the road, if you will have them'}.` : `${k.name} has come of age: grown, with a trade (${CLASSES[k.trade]?.name || 'fighter'}) and a mind of ${k.sex === 'f' ? 'her' : 'his'} own.`, true);
       }
-      if (st === 'adult') this.grownDaily(k, day);
+      if (st === 'adult') { this.grownDaily(k, day); if (k.alive) this.ageDaily(k, day); }
     }
+  }
+  // Old age (rpg/lifespan.js): grey hair and their trade given up, then, in time, death. Not while they are on the
+  // road with you.
+  ageDaily(k, day) {
+    const S = this.S;
+    if (k.inParty) return;
+    if (!k.old && LIFE.isOld(k, day)) {
+      k.old = true; k.oldSince = day;
+      k.look = LIFE.greyed(k.look);
+      if (k.craft) k.craft.retired = true;
+      Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
+      this.entities.respawnNPC?.(k.id);
+      this.journal(`${k.name} is ${LIFE.ageLabel(k, day)} now, and grey${k.craft ? `, and has given up ${k.sex === 'f' ? 'her' : 'his'} work` : ''}.`);
+    }
+    if (k.old && Math.random() < LIFE.deathChance(k, day)) this.kinDiesOld(k, day);
+  }
+  kinDiesOld(k, day) {
+    const S = this.S, m = k.wed && S.npcs[k.wed];
+    this.npcDie(k.id, 'age');
+    if (k.alive) return;
+    if (m) { m.wed = null; remember(m, day, `${k.name.split(' ')[0]} died, old, in our bed`, { aff: 0 }); }
+    if (S.spouse && S.npcs[S.spouse]?.alive) remember(S.npcs[S.spouse], day, `${k.name.split(' ')[0]} died of old age`, { aff: 0 });
+    this.journal(`${k.name} has died of old age, ${LIFE.ageLabel(k, day)} years old, at home in ${this.placeLabel(k.place)}.`, true);
+    this.rumor('kindied_' + k.id, `${k.name}, of ${S.player.name}'s family, has died of old age.`, k.place);
+  }
+  // A trade (rpg/family.js masterFor): taken on by someone of it in the town where they live.
+  childTrade(k, day) {
+    const S = this.S, m = FAM.masterFor(k, S.npcs, day);
+    if (!m) return false;
+    const R = ROLE_INFO[m.role] || {};
+    k.craft = { role: m.role, master: m.id, since: day, title: `Apprentice ${(R.title || m.role).toLowerCase()}`, trade: R.title || m.role, sched: m.sched || R.sched || 'villager', work: m.work || null, workAt: m.workAt ? { ...m.workAt } : null, place: k.place,
+      post: m.post, shift: m.shift }; // a guard keeps the post and the watch of the one who took them on
+    this.craftSet(k);
+    remember(m, day, `Took ${k.name.split(' ')[0]}, of ${S.player.name}'s family, as an apprentice`, { aff: 3 });
+    this.journal(`${m.name}, ${(m.title || R.title || m.role).toLowerCase()} of ${this.placeLabel(m.place)}, has taken ${k.name} on as an apprentice.`, true);
+    return true;
+  }
+  // where their trade has them work by day (and the title that goes with it)
+  craftSet(k) {
+    const C = k.craft;
+    if (C && !C.retired) { k.work = C.work; if (C.workAt) k.workAt = { ...C.workAt }; else delete k.workAt; k.job = C.role; if (C.post != null) k.post = C.post; if (C.shift != null) k.shift = C.shift; }
+    else if (k.out !== 'guild') { k.work = null; delete k.workAt; k.job = null; delete k.post; delete k.shift; }
+    Object.assign(k, FAM.stageFields(k, 'adult', this.S.player.name));
+    this.entities.respawnNPC?.(k.id);
+  }
+  // they move to another town: the trade stays behind
+  craftLapse(k) {
+    if (!k.craft || k.craft.place === k.place) return;
+    this.journal(`${k.name} has left ${k.sex === 'f' ? 'her' : 'his'} work as ${k.craft.title.toLowerCase()} behind in ${this.placeLabel(k.craft.place)}.`);
+    k.craft = null;
+    this.craftSet(k);
+  }
+  // A married son or daughter of yours, and their spouse: a child of their own now and then (rpg/family.js).
+  grandDaily(k, day) {
+    const S = this.S, m = S.npcs[k.wed];
+    if (!m?.alive || k.old) return;
+    if (k.expecting) { if (day >= k.expecting.due) this.grandBorn(k, m, day); return; }
+    const theirs = this.grandkids().filter((g) => g.parents?.includes(k.id)).length;
+    if (theirs >= FAM.MAX_GRAND || day - (k.wedDay ?? k.grown ?? day) < FAM.GRAND_AFTER || m.old) return;
+    const c = FAM.conceivable(k, m);
+    if (c.why || Math.random() >= FAM.GRAND_CHANCE) return;
+    k.expecting = { since: day, due: day + FAM.GESTATION, race: c.race, carrier: c.carrier === 'a' ? k.id : m.id };
+    this.journal(`${k.name} and ${m.name} are expecting a child. (In about ${FAM.GESTATION} days.)`);
+  }
+  grandBorn(k, m, day) {
+    const S = this.S, F = S.family, E = k.expecting;
+    k.expecting = null;
+    if (!S.npcs[E.carrier]?.alive) return null;
+    const sex = Math.random() < 0.5 ? 'f' : 'm', seed = (Math.random() * 1e9) | 0;
+    const father = k.sex === 'm' ? k : m, sur = father.name.split(' ').slice(1).join(' ');
+    const name = FAM.nameChoices(sex, seed, 1, this.grandkids().map((g) => g.name.split(' ')[0]))[0];
+    const id = `kin_${(F.seq = (F.seq || 0) + 1)}`;
+    const g = {
+      id, name: name + (sur ? ' ' + sur : ''), sex, race: E.race, role: 'child', alive: true, aff: 40, trust: 30, fear: 0, met: false, mem: [],
+      gold: 0, karma: 0, traits: [], lvl: 1, look: { seed: id, ...FAM.childLook(E.race, sex, k.look, m.look, seed) }, family: true, grand: true, born: day, parents: [k.id, m.id],
+      home: k.home, place: k.place, bed: 2,
+    };
+    g.stage = FAM.stageOf(g, day);
+    Object.assign(g, FAM.stageFields(g, g.stage, S.player.name));
+    S.npcs[id] = g; (F.grand ||= []).push(id);
+    this.entities.syncT = 0;
+    remember(k, day, `Our ${sex === 'f' ? 'daughter' : 'son'} ${name} was born`, { aff: 5 });
+    const first = F.grand.length === 1;
+    this.journal(`${k.name} has a ${sex === 'f' ? 'daughter' : 'son'}: ${g.name}, ${first ? 'your first grandchild' : 'another grandchild'}, born at home in ${this.placeLabel(k.place)}.`, true);
+    this.rumor('grandborn_' + id, `${S.player.name} is a grandparent${first ? '' : ' again'}: ${k.name} has a new ${sex === 'f' ? 'daughter' : 'son'}.`, k.place);
+    return g;
   }
   // A grown son or daughter (rpg/family.js): someone catches their eye and they ask your blessing; they wait for an
   // answer, and marry without it in the end; unmarried, in time they go their own way.
   grownDaily(k, day) {
     const S = this.S, since = day - (k.grown ?? day);
-    if (k.inParty || k.wed) return;
+    if (k.inParty) return;
+    // an apprentice becomes one of the trade
+    if (k.craft && !k.craft.done && !k.craft.retired && day - k.craft.since >= FAM.APPRENTICE_DAYS) {
+      k.craft.done = true; k.craft.title = k.craft.trade;
+      Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
+      this.journal(`${k.name} is a ${k.craft.trade.toLowerCase()} now, ${k.sex === 'f' ? 'her' : 'his'} apprenticeship done.`);
+    }
+    const trade = () => { if (!k.craft && !k.old && k.out !== 'guild' && since >= FAM.TRADE_AFTER && Math.random() < FAM.TRADE_CHANCE) this.childTrade(k, day); };
+    if (k.wed) { this.grandDaily(k, day); trade(); return; }
+    if (k.grand) { trade(); return; } // grandchildren stay at their parents' grown; they do not marry
     const m = k.suitor && S.npcs[k.suitor];
     if (k.suitor && (!m || !FAM.suitable(m, k))) { k.suitor = null; k.asked = null; } // they died, or someone else got there first
     else if (k.suitor) { if (day - k.asked >= FAM.ANSWER_DAYS) this.wedChild(k, false); return; }
@@ -3846,7 +3979,8 @@ export class Game {
         return;
       }
     }
-    if (!k.out && since >= FAM.LEAVE_AFTER && Math.random() < FAM.LEAVE_CHANCE) this.childLeaves(k, 'own');
+    if (!k.out && !k.craft && since >= FAM.LEAVE_AFTER && Math.random() < FAM.LEAVE_CHANCE) { this.childLeaves(k, 'own'); return; }
+    trade();
   }
   // Someone of the borderlands for them: of their own town first, the same day's choice however often it is asked
   matchFor(k, day) {
@@ -3860,9 +3994,10 @@ export class Game {
   wedChild(k, blessed) {
     const S = this.S, m = S.npcs[k.suitor], day = dayOf(S.t);
     if (!m) return null;
-    k.wed = m.id; m.wed = k.id; k.suitor = null; k.asked = null;
+    k.wed = m.id; m.wed = k.id; k.suitor = null; k.asked = null; k.wedDay = day;
     k.home = m.home; k.place = m.place; k.bed = m.bed ?? 0; k.out = 'wed';
     Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
+    this.craftLapse(k);
     if (blessed) { remember(k, day, 'You gave us your blessing', { aff: 15, trust: 10 }); remember(m, day, `${S.player.name} blessed our marriage`, { aff: 20, trust: 10 }); }
     else remember(k, day, 'Married without your blessing: you never answered', { aff: -10 });
     this.journal(blessed ? `${k.name} married ${m.name}, with your blessing, and has gone to live in ${m.sex === 'f' ? 'her' : 'his'} house in ${this.placeLabel(m.place)}.` : `${k.name} married ${m.name} without your blessing: you never gave an answer. They live in ${this.placeLabel(m.place)} now.`, true);
@@ -3881,6 +4016,7 @@ export class Game {
   childLeaves(k, why) {
     const S = this.S;
     if (k.wed) return;
+    if (k.craft) { k.craft = null; delete k.workAt; k.job = null; }
     k.out = 'guild'; k.home = 'er_inn_copper'; k.place = 'erantel'; k.work = 'er_inn_copper:spot'; k.bed = undefined; k.role = 'adventurer'; k.plate ||= 'copper';
     Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
     this.journal(why === 'sent' ? `${k.name} has packed a bag and gone to make a living: a room at the copper inn in E-Rantel, and the Adventurers' Guild.` : `${k.name} has gone to make ${k.sex === 'f' ? 'her' : 'his'} own way: a room at the copper inn in E-Rantel, and work from the Adventurers' Guild.`, true);
@@ -3891,6 +4027,7 @@ export class Game {
     if (!home || k.wed) return 'There is no home to come back to.';
     k.out = null; k.home = home.id; k.place = home.place; k.bed = 1; k.work = null; k.role = 'villager'; delete k.plate;
     Object.assign(k, FAM.stageFields(k, 'adult', S.player.name));
+    if (k.craft) { this.craftLapse(k); if (k.craft) this.craftSet(k); }
     this.journal(`${k.name} has come home.`);
     this.entities.respawnNPC?.(k.id);
     return null;

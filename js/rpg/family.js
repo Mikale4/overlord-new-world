@@ -41,6 +41,41 @@ export const LEAVE_CHANCE = 0.04; // each day after that
 // with nobody already (not the story's people, not anyone who is yours, not soldiers on duty or the Tomb's).
 const MATCH_ROLES = new Set(['farmer', 'villager', 'shopkeeper', 'merchant', 'smith', 'apothecary', 'adventurer', 'mercenary', 'clerk', 'guard', 'innkeeper', 'barmaid', 'priest', 'mage', 'stablemaster', 'laborer', 'traveler']);
 export const MATCH_PLACES = new Set(['erantel', 'carne', 'waystation', 'hollin']);
+
+// A trade (invented). Some days after coming of age, a grown child or grandchild who is not out adventuring may be
+// taken on as an apprentice by someone of the trade in the town where they live, and work at that person's place by
+// day. The trade follows what they learned growing up (their class), and after a while they are that trade
+// themselves. A trade is left behind if they move to another town, and given up when they grow old.
+export const TRADE_AFTER = 8;      // days after coming of age
+export const TRADE_CHANCE = 0.05;  // each day after that, while they have none
+export const APPRENTICE_DAYS = 25; // days as an apprentice before they are one of the trade
+const TRADE_BY_CLASS = {
+  fighter: ['guard', 'smith', 'laborer'], warrior: ['guard', 'smith', 'laborer'], samurai: ['guard', 'smith'], gunner: ['guard', 'smith'],
+  ranger: ['farmer', 'stablemaster', 'laborer'], druid: ['farmer', 'apothecary'], shaman: ['apothecary', 'farmer'],
+  thief: ['merchant', 'shopkeeper', 'clerk'], bard: ['innkeeper', 'barmaid', 'merchant'], monk: ['laborer', 'priest'],
+  cleric: ['priest', 'apothecary'], mage: ['mage', 'clerk'], alchemist: ['apothecary', 'mage'],
+};
+export const TRADE_ROLES = new Set(Object.values(TRADE_BY_CLASS).flat());
+// Who might take them on: someone ordinary of a trade that suits them, working in the place where they live, with a
+// place of work to show them. The same choice on a given day however often it is asked. Null if nobody fits.
+export function masterFor(kid, npcs, day) {
+  const want = TRADE_BY_CLASS[kid.trade] || TRADE_BY_CLASS.fighter;
+  const ok = (m) => m && m.alive && !m.away && !m.canon && !m.unique && !m.family && !m.inParty && !m.guildNPC && m.id !== kid.id
+    && m.place === kid.place && TRADE_ROLES.has(m.role) && (m.work || m.workAt || m.role === 'farmer' || m.role === 'laborer');
+  const all = Object.values(npcs).filter(ok);
+  for (const role of want) {
+    const list = all.filter((m) => m.role === role);
+    if (list.length) return list[hashStr(`${kid.id}:${day}:${role}`) % list.length];
+  }
+  return null;
+}
+
+// Grandchildren (invented). A married son or daughter of yours, of a people who can have children with their
+// spouse, may have up to three children of their own, the first some weeks after the wedding. They are born at
+// their parents' house, grow up the way your own children do and stay there grown; they do not marry.
+export const GRAND_AFTER = 20;    // days after the wedding
+export const GRAND_CHANCE = 0.02; // each day after that, while not already expecting
+export const MAX_GRAND = 3;       // per couple
 export function suitable(m, kid) {
   if (!m || !m.alive || m.away || m.family || m.canon || m.unique || m.guildNPC || m.inParty || m.romance || m.wed || m.city) return false;
   if (!MATCH_ROLES.has(m.role) || !MATCH_PLACES.has(m.place)) return false;
@@ -82,11 +117,15 @@ export function stageFields(kid, stage, you) {
   const look = { ...(kid.look || {}) };
   delete look.baby; delete look.teen; delete look.scale;
   if (stage === 'baby') { look.baby = true; look.scale = 0.68; } else if (stage === 'child') look.scale = 0.68; else if (stage === 'youth') look.teen = true;
-  const own = kid.parents?.includes('player');
-  const word = kid.sibling ? (kid.sex === 'f' ? 'sister' : 'brother') : kid.sex === 'f' ? 'daughter' : 'son';
-  // grown, they keep a grown person's hours: at home, or the adventurer's they chose (kid.out) or their spouse's
-  const sched = stage !== 'adult' ? stage : kid.out === 'guild' ? 'adventurer' : 'villager';
-  return { sched, look, title: own ? `Your ${word}` : `${you || 'Your'}'s ${word}`, recruit: stage === 'youth' || stage === 'adult' ? { cls: kid.trade || 'fighter', lvl: Math.max(1, kid.lvl || 1) } : undefined };
+  const own = kid.parents?.includes('player') || kid.grand;
+  const word = kid.sibling ? (kid.sex === 'f' ? 'sister' : 'brother') : kid.grand ? (kid.sex === 'f' ? 'granddaughter' : 'grandson') : kid.sex === 'f' ? 'daughter' : 'son';
+  // grown, they keep a grown person's hours: at home, or the adventurer's they chose (kid.out), or their trade's
+  // (kid.craft), until they are old
+  const working = stage === 'adult' && kid.craft && !kid.craft.retired;
+  const sched = stage !== 'adult' ? stage : kid.out === 'guild' ? 'adventurer' : working ? kid.craft.sched : 'villager';
+  const craft = kid.craft ? (kid.craft.retired ? `once ${kid.craft.title.toLowerCase()}` : kid.craft.title.toLowerCase()) : null;
+  const title = (own ? `Your ${word}` : `${you || 'Your'}'s ${word}`) + (stage === 'adult' && craft ? `, ${craft}` : '');
+  return { sched, look, title, recruit: stage === 'youth' || stage === 'adult' ? { cls: kid.trade || 'fighter', lvl: Math.max(1, kid.lvl || 1) } : undefined };
 }
 
 // A child's look: the race's own, with one parent's skin, the other's hair and either one's eyes where the child's race

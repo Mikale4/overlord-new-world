@@ -409,3 +409,92 @@ test('a fight on the sand: the prize and nothing else; a loss is not the end', (
   assert.ok(Math.hypot(g.player.body.pos.x - M.out.x, g.player.body.pos.z - M.out.z) < 3, 'carried out of the gate');
   assert.equal(ARN.rec(S, 'erantel').losses, 1);
 });
+
+test('backing yourself through the gauntlet: priced on every fight to come, paid when you win that one, lost if you fall or cash out first', () => {
+  const S = state(60), r = ARN.rec(S, 'capital');
+  r.fame = 15;
+  assert.match(ARN.gauntletBack(S, 'capital', 3, 100, [0, 0, 0]), /not begun/);
+  assert.equal(ARN.gauntletStart(S, 'capital'), null);
+  // the odds multiply: three even fights are about one in nine, and pay accordingly (capped at 25×)
+  const p3 = ARN.gauntletOdds([0, 0, 0]), p5 = ARN.gauntletOdds([0, 0, 0, 0, 0]);
+  assert.ok(Math.abs(p3 - 0.125) < 1e-9 && p5 < p3);
+  assert.ok(ARN.gauntletPays(p3) > ARN.gauntletPays(ARN.gauntletOdds([0.8, 0.8, 0.8])), 'a strong fighter is paid less');
+  assert.equal(ARN.gauntletPays(0.001), 25);
+  assert.match(ARN.gauntletBack(S, 'capital', 4, 100, [0, 0, 0, 0]), /third fight or the fifth/);
+  const coin = S.coin;
+  const b = ARN.gauntletBack(S, 'capital', 3, 100, [0, 0, 0, 0, 0]);
+  assert.equal(b.target, 3); assert.equal(S.coin, coin - 100);
+  assert.match(ARN.gauntletBack(S, 'capital', 5, 100, [0, 0, 0, 0, 0]), /before the first fight/, 'one bet');
+  // win the first two: nothing yet; the third: paid at once
+  for (let w = 1; w <= 2; w++) assert.equal(ARN.gauntletResult(S, 'capital', ARN.gauntletWave(S, 'capital', 10, 2, w), true).bet, undefined);
+  const c3 = S.coin, got = ARN.gauntletResult(S, 'capital', ARN.gauntletWave(S, 'capital', 10, 2, 3), true);
+  assert.ok(got.bet.hit); assert.equal(got.bet.pay, Math.round(100 * b.pays)); assert.equal(S.coin, c3 + got.bet.pay);
+  // falling after it costs the pot, not the bet already paid
+  const fell = ARN.gauntletResult(S, 'capital', ARN.gauntletWave(S, 'capital', 10, 2, 4), false);
+  assert.equal(fell.bet, undefined);
+  // the next day: backed to the end, and the pot taken after two: the stake is the house's
+  S.t += DAY;
+  ARN.gauntletStart(S, 'capital');
+  ARN.gauntletBack(S, 'capital', 5, 200, [0, 0, 0, 0, 0]);
+  for (let w = 1; w <= 2; w++) ARN.gauntletResult(S, 'capital', ARN.gauntletWave(S, 'capital', 10, 2, w), true);
+  const cash = ARN.gauntletCash(S, 'capital');
+  assert.equal(cash.lostBet.hit, false); assert.equal(cash.lostBet.stake, 200);
+  assert.equal(r.bets, 2);
+});
+
+test('the crowd answers the fight: roars for blows, kills and a turned fight, boos running, and pays for a show', async () => {
+  const CR = await import('../js/rpg/crowd.js');
+  const u = (uid, side, hp, maxHp = 100) => ({ uid, side, hp, maxHp, alive: hp > 0 });
+  const C = CR.newCrowd(), units = [u('a', 'ally', 100), u('b', 'enemy', 100)];
+  // a scratch: a little louder, no roar
+  assert.equal(CR.crowdHear(C, { type: 'damage', uid: 'b', src: 'a', amount: 5 }, units), null);
+  const ex0 = C.ex;
+  // a heavy blow and a critical: a roar
+  units[1].hp = 60;
+  assert.equal(CR.crowdHear(C, { type: 'damage', uid: 'b', src: 'a', amount: 30 }, units).kind, 'roar');
+  assert.equal(CR.crowdHear(C, { type: 'damage', uid: 'b', src: 'a', amount: 10, crit: true }, units).size, 2);
+  assert.ok(C.ex > ex0);
+  // the losing side behind: the crowd takes its part
+  units[0].hp = 20;
+  CR.crowdHear(C, { type: 'damage', uid: 'a', src: 'b', amount: 5 }, units);
+  assert.equal(C.fav, 'ally');
+  // the side that was losing lands a big one: a turned fight, the loudest roar
+  const before = C.ex, turn = CR.crowdHear(C, { type: 'damage', uid: 'b', src: 'a', amount: 30 }, units);
+  assert.equal(turn.size, 3); assert.ok(C.ex - before >= 15);
+  // running from it, three misses in a row, a long heal: boos and groans
+  assert.equal(CR.crowdHear(C, { type: 'flee', uid: 'b' }, units).kind, 'boo');
+  CR.crowdHear(C, { type: 'miss', uid: 'b', src: 'a' }, units); CR.crowdHear(C, { type: 'miss', uid: 'b', src: 'a' }, units);
+  assert.equal(CR.crowdHear(C, { type: 'miss', uid: 'b', src: 'a' }, units).kind, 'groan');
+  assert.equal(CR.crowdHear(C, { type: 'heal', uid: 'a', amount: 40 }, units).kind, 'boo');
+  // a fight that drags lets it sink
+  const ex1 = C.ex;
+  for (let i = 0; i < 10; i++) CR.crowdHear(C, { type: 'act' }, units);
+  assert.ok(C.ex < ex1);
+  // the purse: a roused crowd throws coins for a win, applauds a good loss; a dull fight gets nothing
+  assert.deepEqual(CR.crowdPurse(CR.newCrowd(), 400, true), { coin: 0, fame: 0, text: '' });
+  const hot = { ...CR.newCrowd(), ex: 90, peak: 95 };
+  const p = CR.crowdPurse(hot, 400, true);
+  assert.ok(p.coin > 0 && p.coin <= 200 && p.fame === 3 && /on its feet/.test(p.text));
+  assert.equal(CR.crowdPurse(hot, 400, false).fame, 1);
+  assert.equal(CR.moodOf(85), 'on its feet');
+});
+
+test('an arena fight carries its crowd; the stands are the arena-goers near the sand, and a show pays at the end', () => {
+  const g = makeGame(), S = g.S;
+  S.npcs.cg = { id: 'cg', name: 'Lists-goer', sched: 'arena', alive: true };
+  g.entities.list.push({ kind: 'npc', npcId: 'cg', body: { pos: { x: 605, y: 45, z: 700 } }, model: {} }, { kind: 'npc', npcId: 'cg', body: { pos: { x: 900, y: 45, z: 700 } }, model: {} });
+  assert.equal(g.crowdNear({ x: 600, z: 700 }).length, 1, 'only those in the stands round the sand');
+  let started = null;
+  g.startBattle = (o) => { started = o; };
+  ARN.rec(S, 'capital').fame = 0;
+  const o = { title: 'A bout', foes: [ARN.gladiator('capital', 'x', 5)], prize: 400, solo: true };
+  g.arenaFight('capital', o, () => {});
+  assert.ok(started.meta.crowd && started.meta.arena === 'capital');
+  // the fight was a show: coins and fame when it ends in a win
+  Object.assign(started.meta.crowd, { ex: 90, peak: 95 });
+  const coin = S.coin;
+  started.onEnd({ state: 'victory' });
+  assert.ok(S.coin > coin);
+  assert.equal(ARN.rec(S, 'capital').fame, 3);
+  assert.ok(S.journal.some((j) => /coins rain onto the sand/.test(j.text)));
+});

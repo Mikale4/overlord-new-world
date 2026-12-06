@@ -783,7 +783,7 @@ export class Entities {
     if (this.g.mode === 'battle') return; // a pack caught the player just now: startBattle has hidden who fights
     for (const e of this.list) {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
-      e.model.visible = dist < 110 && !e.battleHidden;
+      e.model.visible = dist < 110 && !e.battleHidden && !e.sceneHidden;
       if (!e.model.visible) continue;
       e.model.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
       e.model.rotation.y = e.yaw;

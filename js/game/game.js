@@ -61,6 +61,7 @@ import * as RV from '../rpg/rivals.js';
 import * as SM from '../rpg/smithing.js';
 import * as TL from '../rpg/tailor.js';
 import * as BB from '../rpg/barber.js';
+import * as CRW from '../rpg/crowd.js';
 import * as FAM from '../rpg/family.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
@@ -2266,6 +2267,15 @@ export class Game {
     this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
   }
   endTalk() { if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
+  // A conversation that turns into something done together (game/convo.js option `scene`, game/scenes.js s_talk_*):
+  // the talk window closes and the scene plays where you stand. Returns why it cannot happen now, or null.
+  talkScene(id, n) {
+    const why = this.scenes?.talkWhy(id, n);
+    if (why) return `Not now: ${why}.`;
+    this.ui.close(true); this.endTalk();
+    if (this.mode === 'dialogue') this.mode = 'explore';
+    return this.scenes.startTalk(id, n) ? null : 'Not now.';
+  }
   gather(g) {
     const S = this.S;
     const b = g.b;
@@ -3455,6 +3465,12 @@ export class Game {
   }
   // A fight on the arena's own floor: you walk out onto the sand and your foes come in from the far side. after(res)
   // runs once it is over (the battle's own end has already copied back your wounds and taught you what it taught).
+  // Who is in the stands round a fight on the sand (the arena's crowd, sched 'arena': sim/cityfolk.js): the battle
+  // view makes them answer it (rpg/crowd.js).
+  crowdNear(at, r = 45) {
+    const S = this.S;
+    return this.entities.list.filter((e) => e.kind === 'npc' && S.npcs[e.npcId]?.sched === 'arena' && S.npcs[e.npcId]?.alive !== false && !e.battleHidden && Math.hypot(e.body.pos.x - at.x, e.body.pos.z - at.z) < r);
+  }
   arenaFight(id, o, after) {
     const A = ARN.ARENAS[id], M = this.world.plan.meta.arena;
     this.ui.close?.(true);
@@ -3463,8 +3479,17 @@ export class Game {
     const here = M && (M.id || 'arwintar') === id;
     if (here) this.placePlayer(M.fight, Math.PI / 2);
     const from = here ? (M.from || { x: M.fight.x + 6, z: M.fight.z }) : undefined;
-    this.startBattle({ enemies: ARN.foeUnits(o.foes), title: `${A.short}: ${o.title}`, solo: !!o.solo, canFlee: false, from, meta: { arena: id, solo: !!o.solo, lethal: false }, onEnd: (res) => {
+    const meta = { arena: id, solo: !!o.solo, lethal: false, crowd: CRW.newCrowd() };
+    this.startBattle({ enemies: ARN.foeUnits(o.foes), title: `${A.short}: ${o.title}`, solo: !!o.solo, canFlee: false, from, meta, onEnd: (res) => {
       after?.(res);
+      // what the stands made of it (rpg/crowd.js): coins thrown onto the sand, and fame, for a show
+      const got = CRW.crowdPurse(meta.crowd, o.prize, res.state === 'victory');
+      if (got.text) {
+        this.S.coin += got.coin;
+        if (got.fame) ARN.rec(this.S, id).fame += got.fame;
+        if (got.coin) this.sfx('coin');
+        this.journal(`${got.text} at ${A.name}${got.coin || got.fame ? `: ${[got.coin ? fmtCoins(got.coin) : null, got.fame ? `${got.fame} fame` : null].filter(Boolean).join(', ')}` : ''}.`, true);
+      }
       // abroad without a city to walk (an old save), the arena screen is where you stand: back to it
       setTimeout(() => { if (this.S.abroad && !this.S.dead && !this.city && this.mode === 'explore' && !this.ui.modal) this.ui.openArena(id); }, 950);
     } });
@@ -3577,21 +3602,44 @@ export class Game {
     });
     return null;
   }
-  arenaGauntlet(id) {
-    const S = this.S, st = ARN.gauntletState(S, id);
+  // The house's price for backing yourself through the gauntlet to fight `target` (rpg/arena.js gauntletOdds): you
+  // and your side sized up against each of the fights to come. Returns { p, pays }.
+  gauntletPrice(id, target) {
+    const S = this.S, side = this.arenaSide(), edges = [];
+    for (let k = 1; k <= target; k++) { const w = ARN.gauntletWave(S, id, side.L, side.P, k); edges.push(this.threat(ARN.foeUnits(w.foes), [], {})?.edge || 0); }
+    const p = ARN.gauntletOdds(edges);
+    return { p, pays: ARN.gauntletPays(p), edges };
+  }
+  // back: { stake, target } to back yourself through it, before the first fight (rpg/arena.js gauntletBack).
+  arenaGauntlet(id, back = null) {
+    const S = this.S, st = ARN.gauntletState(S, id), A = ARN.ARENAS[id];
     if (ARN.gauntletLeft(S, id)) { this.arenaGauntletCash(id, true); return 'You left the sand too long: the master paid you the pot and closed your gauntlet.'; }
+    if (back?.stake && st?.wave) return 'Bets on the gauntlet are taken before the first fight.';
+    if (back?.stake && S.coin < back.stake) return 'You don\'t have that much.';
     if (!st) { const err = ARN.gauntletStart(S, id); if (err) return err; }
+    if (back?.stake) {
+      const b = ARN.gauntletBack(S, id, back.target, back.stake, this.gauntletPrice(id, back.target).edges);
+      if (typeof b === 'string') return b;
+      this.journal(`You put ${fmtCoins(b.stake)} on yourself to win through to fight ${b.target} of the gauntlet at ${A.name}; the house pays ${b.pays}×.`);
+    }
     const g = ARN.gauntletState(S, id), side = this.arenaSide(), wave = ARN.gauntletWave(S, id, side.L, side.P, g.wave + 1);
     this.arenaFight(id, wave, (res) => {
       const r = ARN.gauntletResult(S, id, wave, res.state === 'victory');
       if (!r) return;
-      if (r.lost != null) { this.journal(`You fell in the gauntlet at ${ARN.ARENAS[id].name}, fight ${wave.wave} of ${ARN.GAUNTLET_WAVES}, and lost the pot of ${fmtCoins(r.lost)}.`, true); return; }
+      const bet = r.bet || r.lostBet;
+      if (bet) { if (bet.hit) { this.sfx('coin'); this.journal(`You won through to fight ${bet.target} of the gauntlet: the house paid you ${fmtCoins(bet.pay)} on your stake of ${fmtCoins(bet.stake)}.`, true); } else this.journal(`Your stake of ${fmtCoins(bet.stake)} on reaching fight ${bet.target} of the gauntlet is the house's.`); }
+      if (r.lost != null) { this.journal(`You fell in the gauntlet at ${A.name}, fight ${wave.wave} of ${ARN.GAUNTLET_WAVES}, and lost the pot of ${fmtCoins(r.lost)}.`, true); return; }
       if (r.done) { this.arenaPay(id, r, `You ran the whole gauntlet`); return; }
       setTimeout(() => { if (this.mode === 'explore') this.ui.openArena(id, null, 'gauntlet'); }, 900); // the next fight, or the pot
     });
     return null;
   }
-  arenaGauntletCash(id, left = false) { const got = ARN.gauntletCash(this.S, id); if (got) this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`); }
+  arenaGauntletCash(id, left = false) {
+    const got = ARN.gauntletCash(this.S, id);
+    if (!got) return;
+    this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`);
+    if (got.lostBet) this.journal(`Your stake of ${fmtCoins(got.lostBet.stake)} on reaching fight ${got.lostBet.target} of the gauntlet is the house's.`);
+  }
   arenaCup(id, stake = 0, watch = false) {
     const S = this.S, A = ARN.ARENAS[id];
     if (!ARN.cupState(S, id)) { const err = ARN.cupEnter(S, id, this.arenaSide(true).Lsolo, S.player.name); if (err) return err; this.journal(`You paid ${fmtCoins(A.cup.fee)} and put your name down for ${A.cup.name}.`); return null; }

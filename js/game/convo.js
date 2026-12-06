@@ -7,6 +7,7 @@
 //   said:   options you chose whose effects have been applied (each applies once, ever)
 //   open:   topics opened by something said earlier (a topic with `locked` needs this)
 //   checks: the outcome of each persuasion or insight check you tried: tried once, it stays as it fell
+// An option with `scene` opens something done together there and then (game/scenes.js talkWhy / startTalk).
 import { CONVOS } from '../data/convos.js';
 import { remember, attitude } from '../sim/npcs.js';
 import { dayOf } from '../sim/time.js';
@@ -161,6 +162,18 @@ export function nodeOf(g, n, id, back) {
           return nodeOf(g, n, ok ? k.pass : k.fail, back);
         },
       });
+      return;
+    }
+    // something done together, there and then (game/scenes.js s_<scene>): the talk closes and the scene plays out
+    if (o.scene) {
+      if (!g.scenes?.talkWhy) return;
+      const why = g.scenes.talkWhy(o.scene, n);
+      opts.push({ label: `${o.label}${why ? ` (${why})` : ''}`, off: !!why, fn: () => {
+        const err = g.talkScene(o.scene, n);
+        if (err) return topicMenu(g, n, back, err);
+        apply(g, n, o, key, c);
+        return null;
+      } });
       return;
     }
     opts.push({ label: o.label, fn: () => { apply(g, n, o, key, c); return o.to ? nodeOf(g, n, o.to, back) : topicMenu(g, n, back, o.reply ? textOf(o.reply, ctxOf(g, n)) : null); } });

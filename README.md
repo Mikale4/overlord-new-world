@@ -1443,6 +1443,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - *Team match:* your party against a team of the same size.
   - *Gauntlet:* five fights in a row, beasts and gladiators by turns, harder each time, with no rest between them.
     Take the pot after any fight, or lose it by falling. Walk off the sand too long and you are paid what you have.
+    **Backing yourself through it:** before the first fight you can put a stake on winning through to the third
+    fight or to the end. The house sizes you up against each fight on the way (the danger rating's reckoning, fight
+    by fight) and multiplies the chances, so the price can run up to 25×. It pays the moment you win that fight;
+    fall, or take the pot, before it and the house keeps the stake.
   - *Tournament:* eight fighters, single combat, three rounds, with healing between rounds. The Garrison Cup every 10
     days, the King's Tournament every 30, the Emperor's Games every 15. The other matches are fought out by the
     battle engine, not rolled, and the bracket and results are shown. Lose and the rest of it goes on without you;
@@ -1474,6 +1478,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       day.
   - *The champion:* once a week. The first win pays a purse and a prize piece (the Champion's Torc, the Champion's
     Spurs, the Champion's Belt); rematches pay less.
+  - **The crowd** (this game's own) watches every fight on the sand, yours and the bouts you watch, and answers it.
+    How roused it is rises with heavy blows, criticals, a fighter cut down and above all a turned fight (the losing
+    side landing something real); it gasps at a block or a parry, and it groans at three misses in a row, boos a
+    long heal or anyone running, and sinks as a fight drags. It takes the part of whoever is losing. In the battle
+    view the people in the stands jump up and cheer or throw up their arms, one of them shouts something you can
+    read over their head ("Blood on the sand!", "Get up! Get up!"), the roar is heard, and the log says when the
+    crowd is roaring or on its feet and whom it is behind. Win a fight of yours that was a show and coins are
+    thrown onto the sand (up to half the purse) with fame on top (+1, or +3 if the arena was on its feet); lose
+    one it loved and it applauds you off (+1 fame).
 - **Rank and marks:** fame at each arena makes you Unknown, Novice, Contender, Veteran and then Crowd Favourite.
   Single combat, team matches, the gauntlet and the tournaments need Novice (the King's Tournament and the Emperor's
   Games need Contender); the champion needs Veteran. Wins also pay **arena marks**, which the quartermaster takes for
@@ -2684,6 +2697,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the Swords of Darkness and Peter gets her message; tell Gazef that Brain is in your guild and Brain gets his. If
   you met Tuare in the capital, you can tell Ninya their sister is alive. Arche's Talent shows her what you are:
   nothing, a caster, or something that makes her step back. What was said goes with a person into your guild.
+- **Talk that turns into doing.** A few answers close the conversation and start a scene right where you stand
+  (`js/game/scenes.js` `s_talk_*`). These scenes are this game's own; none of them happens in the books.
+  - **Enri's goblins at their drill.** At Carne in the daytime, Enri takes you to watch Jugem drill the troop, and
+    Jugem offers you a bout with wooden blades, first to yield. It is a real spar against his level and leaves
+    nobody dead. Beating him in front of the troop is remembered by both of them.
+  - **Nfirea's workbench.** In the daytime, Nfirea lets you brew. The chance rests on your Alchemy and Intelligence
+    and is shown on the option. Success gives you two minor healing potions, or one healing potion at Alchemy 15+.
+    Failure burns your hand. Either way it takes an hour and teaches you some Alchemy. If you carry one of the red
+    potions, he asks to keep it to study.
+  - **A drinking match with Gagaran.** In the evening, mug for mug, for the price of the drinks or a stake of 5s or
+    2g. Each round shows your chance to keep the mug down, which falls each round and rises with your Constitution.
+    Gagaran's chance falls more slowly. Whoever goes under first pays. Going under costs you four hours on the floor.
+    The undead cannot drink.
+  - **A bout with Brain.** Once he is in your guild, Brain will cross swords with you: live blades stopped short,
+    against his full level.
+
+  Each scene happens at most once a day. A bout is not offered while you are below half health. If a scene cannot
+  happen yet, its option is greyed out with the reason.
 - **Canon** (what each of them knows and is; every line they say is this game's own):
   - Ninya's sister was taken by a noble while they were villagers, and the light novels give her as Tuare
     ([anibase: Ninya](https://anibase.net/en/character/46Mwa/Ninya),
@@ -3002,16 +3033,20 @@ These are honestly missing or only partial. None of them has a button pretending
   - every named piece of gear not marked as from the story, and every gear number (the story's own pieces, and
     what about them is invented, are listed under *The story's equipment*);
   - the arenas, except as noted under *Arenas*;
-  - garments keeping their own colours, the Draught of the Other Self and the Incense of Rebirth.
+  - garments keeping their own colours, the Draught of the Other Self and the Incense of Rebirth;
+  - the arena crowd's behaviour and the gauntlet bet;
+  - the scenes a conversation can open (Enri's goblin drill, Nfirea's workbench, Gagaran's drinking match, Brain's
+    bout).
 - **Clothes and colours.** A townsperson you give clothes to has no equipment of their own: the gift changes how
   they look, not how they fight. Hats, gloves and footwear have no colours of their own to choose.
-- **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot), and the crowd does not
-  react to the fight beyond being there. There is no betting on the gauntlet.
+- **Arenas:** there is no mounted jousting at the Royal Lists (everyone fights on foot). Nobody else runs the
+  gauntlet, so the only bet on it is on yourself. The crowd's reactions are drawn on the people in the stands near
+  the sand: an arena abroad with no city to walk has nobody in its stands to see.
 - **Conversations:** only the story's people in *Deeper conversations* have topics of their own; everyone else has
   small talk, gossip, asking after people, clearing the air and arguing about your kind. Demiurge, Gargantua, Victim
   and Pandora's Actor have no topics (none of them is ever met by a guest except Pandora's Actor, whose lines are
   fixed), nor do the Pleiades other than Lupusregina; Shalltear talks only on the road to Feo Berkana, since a guest
-  never meets her on her own floors. What is said opens other talk, a flag or a journal line, never a scene. Gossip is about people's lives and how they see you, not about each other's quarrels or love affairs
+  never meets her on her own floors. What is said opens other talk, a flag or a journal line, or one of the four scenes above (the drill, the workbench, the drinking match, Brain's bout); no other talk leads to one. Gossip is about people's lives and how they see you, not about each other's quarrels or love affairs
   (nobody in town is courting anybody but you).
 - Balance is rough. A level 1 character should not expect to beat the knights raiding the villages.
 

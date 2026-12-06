@@ -67,6 +67,7 @@ export const CONVOS = {
       gob2: { text: `"They work harder than anyone. Jugem keeps the night watch, and the archers bring back rabbits for everyone. The village was terrified of them at first." A small smile. "Now the children follow them about."`, opts: [
         { label: '"And you lead them."', to: 'gob_lead' },
         { label: '"Will they stay?"', reply: `"They say they're mine for as long as I live. I asked them not to put it like that."` },
+        { label: '"Could I watch them drill?"', scene: 'talk_drill' },
       ] },
       gob_lead: { text: `"I don't lead anything! I just... tell them what needs doing, and they do it." She frowns at you. "Is that leading?"`, opts: [
         { label: '"That\'s exactly what leading is."', aff: 3, reply: `"Oh no," Enri says. But she is standing a little straighter.` },
@@ -125,6 +126,7 @@ export const CONVOS = {
       ] },
       t3: { text: `"Grandmother says that too." He smiles. "I mostly make potions. There's no Talent for that, just work. I'm trying to make a better one — a potion that doesn't go blue."`, opts: [
         { label: '"Don\'t they all go blue?"', open: 'potion', to: 'p1' },
+        { label: '"Could I try making one?"', scene: 'talk_brew' },
       ] },
       p1: { text: `"Every healing potion in the world is blue. It's the herbs, and the magic binding them; and blue ones lose their strength as they age." His eyes go bright. "But there's a red one in town. A real one. Grandmother has seen it. A potion that is simply finished when it's made, the way the old stories say the gods' blood was."`, opts: [
         { label: '"The gods\' blood?"', to: 'p2' },
@@ -141,7 +143,9 @@ export const CONVOS = {
       p3b: { text: `"That's what frightens Grandmother. Not the potion: whoever made it." He looks along the shelves of blue bottles. "...I'd still like to meet them."`, opts: [
         { label: '"Maybe you\'ll make one yourself, first."', aff: 2, to: 'p4' },
       ] },
-      p4: { text: `"I would give anything for that." He says it quietly, and you believe him. "Anything at all."`, opts: [] },
+      p4: { text: `"I would give anything for that." He says it quietly, and you believe him. "Anything at all."`, opts: [
+        { label: '"Show me how you work."', scene: 'talk_brew' },
+      ] },
       e1: { text: `"Enri? About me?" He goes very still. "What did she say?"`, opts: [
         { label: '"That you stay a day longer than the herbs need."', to: 'e2' },
         { label: '"Nothing. I\'m teasing."', aff: -2, reply: `"Oh." He looks so disappointed that you almost feel bad.` },
@@ -586,6 +590,7 @@ export const CONVOS = {
       a1: { text: `"Hit things. Don't die. Let Lakyus do the talking and Evileye do the thinking." Gagaran grins. "And don't get eaten by anything you could've run from. That last one's harder than it sounds."`, opts: [
         { label: '"What\'s the hardest thing you\'ve fought?"', to: 'a2' },
         { label: '"How about that arm-wrestle?"', check: { name: 'Strength', attr: 'str', skill: null, base: 0.1, pass: 'a3', fail: 'a4', win: { aff: 4 }, lose: { aff: 1 } } },
+        { label: '"Drink with me. Loser pays."', scene: 'talk_drink' },
       ] },
       a2: { text: (c) => c.f('bluerose.saved') ? `"That demon. Jaldabaoth." Gagaran stops grinning. "Black fire, coming at me down a hall, and I knew. You know? You just know." She looks at you. "Then I was going through a window. Never been so glad to land on cobbles."` : c.f('bluerose.raised') ? `"Before or after I died?" She laughs like a landslide. "Jaldabaoth. I didn't so much fight it as stand in front of it for a moment. Moment was shorter than I'd have liked."` : `"A young dragon, once. Little thing. Still nearly had my arm." She flexes it fondly. "Glad it didn't. I like this arm."`, opts: [
         { label: '"Did dying hurt?"', when: (c) => c.f('bluerose.raised'), reply: `"Less than coming back." For once she isn't grinning. Then she is again. "Don't recommend either."` },
@@ -594,9 +599,11 @@ export const CONVOS = {
       ] },
       a3: { text: `Your elbows go down on the table. The whole inn turns to watch. For a long, long moment nothing moves at all, and then her knuckles touch the wood.\n\n"HAH!" Gagaran slams her other fist down so hard the cups jump. "AGAIN!"`, opts: [
         { label: '"Once was enough."', reply: `"Coward!" She says it with enormous affection, and buys you a drink.` },
+        { label: '"Drink instead? Mug for mug."', scene: 'talk_drink' },
       ] },
       a4: { text: `Your elbows go down on the table. It is like trying to push over a wall. Gagaran waits politely for you to finish trying, and then puts your hand down very gently.\n\n"Come back when you've eaten something."`, opts: [
         { label: '"I\'ll be back."', reply: `"Good! Bring a bigger arm."` },
+        { label: '"Then let me win it back at the table."', scene: 'talk_drink' },
       ] },
     },
   },
@@ -715,6 +722,7 @@ export const CONVOS = {
       { id: 'msg', label: '"Gazef has a message for you."', to: 'm1', guild: true, locked: true },
       { id: 'cave', label: '"What happened at the cave?"', to: 's1', guild: true, when: (c) => c.f('brain.shaken') },
       { id: 'katze', label: '"Gazef died at Katze."', to: 'k1', guild: true, when: (c) => c.arc('massacre') && !c.alive('gazef') },
+      { id: 'spar', label: '"Cross swords with me."', to: 'b1', guild: true },
     ],
     nodes: {
       q1: { text: `"One question. How strong can a man get with a sword?" He runs the stone along the edge, once. "Everything else is noise."`, opts: [
@@ -747,6 +755,10 @@ export const CONVOS = {
       ] },
       k1: { text: `"I know." He does not look up. "He went out to meet that thing alone, and it killed him in one stroke. I was there. I carried him back."`, opts: [
         { label: '"I\'m sorry."', aff: 2, to: 'k2' },
+      ] },
+      b1: { text: `Brain stops sharpening. He looks at you the way he looks at a blade he hasn't decided about yet. "With me." It isn't a question. Then, slowly, he grins. "Fine. Don't expect me to go easy."`, opts: [
+        { label: '"I don\'t."', scene: 'talk_brain' },
+        { label: '"Another time."', reply: `"Whenever you're ready." He goes back to the stone. "I'll still be here."` },
       ] },
       k2: { text: `"Don't be. He chose it." The stone stops. "He got there before me. He always did. Even that."`, opts: [
         { label: '"You\'re still here."', reply: `"I am." He gets up. "So I'd better be worth it." He goes out to the yard, and you hear the sword for an hour.` },

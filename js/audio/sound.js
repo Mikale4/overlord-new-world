@@ -438,6 +438,18 @@ const SFX = {
   },
   summon(o) { this.tone({ f: 200, f2: 800, type: 'sine', a: 0.3, d: 0.3, g: 0.06, pan: o.pan, verb: 0.5, vib: [6, 10] }); this.noise({ filter: 'bandpass', f: 400, f2: 3000, q: 2, a: 0.3, d: 0.2, g: 0.05, pan: o.pan }); },
   vanish(o) { this.noise({ filter: 'bandpass', f: 2500, f2: 500, q: 1, a: 0.02, d: 0.3, g: 0.06, pan: o.pan }); },
+  // the arena's stands (rpg/crowd.js): a roar that swells with the size of what happened, a gasp, a groan, boos
+  crowd(o) {
+    if (!this.gate('crowd', 0.3)) return;
+    const k = o.size || 1;
+    if (o.kind === 'roar') {
+      this.noise({ filter: 'bandpass', f: 700, f2: 1100, q: 0.6, a: 0.12, hold: 0.15 * k, d: 0.7 + 0.35 * k, g: 0.04 + 0.025 * k, verb: 0.5 });
+      this.noise({ filter: 'bandpass', f: 2200, f2: 1600, q: 1.2, a: 0.08, hold: 0.1 * k, d: 0.5 + 0.3 * k, g: 0.015 + 0.01 * k, verb: 0.4 });
+      for (let i = 0; i < 2 + k; i++) this.tone({ at: 0.05 + i * 0.07, f: rand(260, 420), f2: rand(380, 560), type: 'sawtooth', a: 0.06, d: 0.45, g: 0.008, filter: 'lowpass', ff: 1400, vib: [5, 8], verb: 0.5 });
+    } else if (o.kind === 'gasp') this.noise({ filter: 'bandpass', f: 1500, f2: 900, q: 0.9, a: 0.05, d: 0.45, g: 0.035, verb: 0.4 });
+    else if (o.kind === 'groan') { this.noise({ filter: 'lowpass', f: 600, f2: 350, q: 0.7, a: 0.1, d: 0.6, g: 0.035, verb: 0.4 }); this.tone({ f: 180, f2: 130, type: 'sawtooth', a: 0.1, d: 0.6, g: 0.008, filter: 'lowpass', ff: 700, verb: 0.4 }); }
+    else if (o.kind === 'boo') for (let i = 0; i < 3; i++) this.tone({ at: i * 0.05, f: rand(140, 190), f2: rand(110, 140), type: 'sawtooth', a: 0.08, hold: 0.25 * k, d: 0.5, g: 0.012, filter: 'lowpass', ff: 600, vib: [4, 6], verb: 0.4 });
+  },
   victory() { this.duck(4); [[0, 523], [0.14, 659], [0.28, 784], [0.42, 1047]].forEach(([at, f]) => { this.tone({ at, f, type: 'triangle', d: at > 0.4 ? 1.3 : 0.25, g: 0.08, verb: 0.4 }); this.tone({ at, f: f / 2, type: 'sine', d: at > 0.4 ? 1.3 : 0.25, g: 0.05 }); }); },
   defeat() { this.duck(5); [[0, 392], [0.3, 349], [0.6, 311], [0.9, 262]].forEach(([at, f]) => this.tone({ at, f, type: 'triangle', a: 0.03, d: at > 0.8 ? 1.8 : 0.4, g: 0.07, verb: 0.5, filter: 'lowpass', ff: 1500 })); },
   fled() { this.noise({ filter: 'bandpass', f: 800, f2: 2400, q: 1, a: 0.05, d: 0.3, g: 0.06 }); for (let i = 0; i < 4; i++) this.noise({ at: 0.1 + i * 0.13, filter: 'bandpass', f: rand(450, 700), d: 0.07, g: 0.07 * (1 - i * 0.2) }); },

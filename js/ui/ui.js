@@ -2027,8 +2027,16 @@ export class UI {
         body = `<p>${esc(ARN.MODES.gauntlet.desc)} You fight on with the wounds and the spent mana you have: no rest, and no leaving the sand for long.</p>
           ${gs ? `<p>Fights won: <b>${gs.wave} of ${ARN.GAUNTLET_WAVES}</b> · the pot: <b>${fmtCoins(gs.pot)}</b>, ${gs.marks} marks, +${gs.fame} fame${gs.wave >= ARN.GAUNTLET_WAVES - 1 ? '' : ''}</p>` : ''}
           ${vitals()}
+          ${gs?.bet ? `<p>Your stake: <b>${fmtCoins(gs.bet.stake)}</b> on winning through to fight ${gs.bet.target}, at ${gs.bet.pays}×${gs.bet.settled ? ' (paid)' : ''}.</p>` : ''}
+          ${!gs && !lock ? (() => {
+            // backing yourself through it (rpg/arena.js gauntletBack): before the first fight, to the third or the fifth
+            const tgt = ARN.GAUNTLET_MARKS.includes(this.arGT) ? this.arGT : ARN.GAUNTLET_WAVES, kk = `${id}:${d}:gt:${side.P}:${Math.round(side.L * 10)}`;
+            const price = (t) => { if (!memo.has(kk + t)) memo.set(kk + t, g.gauntletPrice(id, t)); return memo.get(kk + t); };
+            return `${stakeRow('Back yourself through it:', true)}<div class="row wrap stakes"><span class="muted">To win through to:</span>${ARN.GAUNTLET_MARKS.map((t) => `<button class="btn mini ${t === tgt ? 'on' : ''}" data-gt="${t}">${t === ARN.GAUNTLET_WAVES ? 'the end' : `fight ${t}`} <small>${price(t).pays}×</small></button>`).join('')}</div>
+              ${selfStake ? `<p class="muted">${fmtCoins(selfStake)} on reaching ${tgt === ARN.GAUNTLET_WAVES ? 'the end' : `fight ${tgt}`} pays ${fmtCoins(Math.round(selfStake * price(tgt).pays))} the moment you win it; fall or take the pot before it, and the house keeps it. The house sized you up against every fight on the way.</p>` : ''}`;
+          })() : ''}
           <div class="qcard"><b>${esc(w.title)}</b><small>adds ${pays(w)} to the pot${w.wave === ARN.GAUNTLET_WAVES ? ', and a bonus of 5 marks and 10 fame for running it all' : ''}</small>${foeList(w.foes)}
-          <div class="row"><button class="btn primary" data-gauntlet ${lock ? 'disabled' : ''}>${lock ? `Needs the rank of ${ARN.RANKS[ARN.MODES.gauntlet.need].name}` : gs ? 'Fight on' : 'Start the gauntlet'}${lock ? '' : chip('g' + w.wave, w.foes)}</button>
+          <div class="row"><button class="btn primary" data-gauntlet ${lock ? 'disabled' : ''}>${lock ? `Needs the rank of ${ARN.RANKS[ARN.MODES.gauntlet.need].name}` : gs ? 'Fight on' : 'Start the gauntlet'}${lock ? '' : this.threatChip(sizeUp('g' + w.wave, w.foes))}</button>
           ${gs && gs.wave ? `<button class="btn" data-gcash>Take the pot (${fmtCoins(gs.pot)})</button>` : ''}</div></div>`;
       }
     } else if (tab === 'cup') {
@@ -2089,7 +2097,8 @@ export class UI {
     this.bind(m, '[data-self]', (x) => { this.arSelf = +x.self; re(); });
     const fought = (err) => { if (!err) this.arSelf = 0; go(err); }; // a stake on yourself is for one fight
     this.bind(m, '[data-offer]', (x) => fought(g.arenaOffer(id, x.offer, selfStake)));
-    this.bind(m, '[data-gauntlet]', () => go(g.arenaGauntlet(id)));
+    this.bind(m, '[data-gt]', (x) => { this.arGT = +x.gt; re(); });
+    this.bind(m, '[data-gauntlet]', () => { const st = ARN.gauntletState(S, id), back = !st && selfStake ? { stake: selfStake, target: ARN.GAUNTLET_MARKS.includes(this.arGT) ? this.arGT : ARN.GAUNTLET_WAVES } : null; fought(g.arenaGauntlet(id, back)); });
     this.bind(m, '[data-gcash]', () => { g.arenaGauntletCash(id); g.sfx('coin'); re(); });
     this.bind(m, '[data-awatch]', (x) => { this.arWatch = x.awatch === '1'; re(); });
     this.bind(m, '[data-cup]', () => { const was = !!ARN.cupState(S, id), err = g.arenaCup(id, was ? selfStake : 0, watch); if (err) go(err); else if (!was) re(); else this.arSelf = 0; });

@@ -425,6 +425,7 @@ details summary { cursor: pointer; color: var(--gold); margin: 8px 0; }
 .floater.crit.el-fire, .floater.crit { text-shadow: 0 2px 3px #000, 0 0 14px rgba(255,180,40,0.6); }
 .callout { position: absolute; left: 0; top: 0; pointer-events: none; font-family: var(--font); font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: #fff; white-space: nowrap;
   text-shadow: 0 2px 4px #000, 0 0 10px rgba(0,0,0,0.9); }
+.callout.crowd { color: #f2e8cc; font-size: 12px; letter-spacing: 0; text-transform: none; font-style: italic; text-shadow: 0 1px 3px #000; }
 .callout.gold { color: #ffd870; } .callout.crit { color: #ff8a4a; font-size: 18px; } .callout.react { color: #9ad0ff; } .callout.muted { color: #d8d0c0; font-size: 12px; }
 
 /* ---------------------------------------------------------------- Visual pass: type, panels, notices, HUD */

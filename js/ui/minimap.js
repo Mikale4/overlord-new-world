@@ -250,7 +250,7 @@ export class MiniMap {
     // who is about: people, monsters (gold-ringed if a quest wants them dead), your companions, your wagon
     const hunted = new Set(S.quests.filter((q) => q.kind === 'kill' && q.state === 'active').flatMap((q) => q.target.monster || []));
     for (const e of g.entities.list) {
-      if (e.battleHidden) continue;
+      if (e.battleHidden || e.sceneHidden) continue;
       const p = e.body.pos;
       if (e.kind === 'npc') { const n = S.npcs[e.npcId]; dot(p.x, p.z, 2, n?.rival ? '#ff9a7a' : 'rgba(240,232,210,0.85)'); }
       else if (e.kind === 'monster') dot(p.x, p.z, MONSTERS[e.mid]?.tags?.includes('boss') ? 4 : 3, '#e04040', hunted.has(e.mid) ? '#ffd24a' : '#000');

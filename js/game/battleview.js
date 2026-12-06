@@ -14,6 +14,7 @@ import { lookForChar, modelForNPC, modelForMonster, modelForChar } from './entit
 import { el, esc } from '../ui/dom.js';
 import { icon, abilityIcon } from '../ui/icons.js';
 import { BELL, boutRounds } from '../rpg/arena.js';
+import { newCrowd, crowdHear, moodOf } from '../rpg/crowd.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const COL = {
@@ -127,6 +128,10 @@ export class BattleView {
     this.main = this.root.querySelector('.bt-main'); this.fc = this.root.querySelector('.bt-fc'); this.bannerEl = this.root.querySelector('.bt-banner'); this.logEl = this.root.querySelector('.bt-log');
     this.root.style.display = 'block';
     this.syncGround();
+    // the arena's crowd (rpg/crowd.js): the people in the stands round the sand watch and answer every blow
+    this.crowd = battle.meta?.arena ? (battle.meta.crowd ||= newCrowd()) : null;
+    this.crowdEnts = this.crowd ? this.g.crowdNear?.(this.center) || [] : [];
+    this.crowdMood = null;
     this.renderUI();
     this.log(`<b>${esc(battle.title)}</b>`);
     if (this.watch) this.banner(battle.title, this.watch.from || 'From the stands', 'title');
@@ -172,6 +177,7 @@ export class BattleView {
     this.vfx?.dispose(); this.vfx = null;
     for (const f of this.floaters) f.el.remove();
     this.floaters = []; this.waits = []; this.tweens = [];
+    this.crowd = null; this.crowdEnts = [];
     this.root.style.display = 'none';
     this.root.innerHTML = '';
     this.b = null;
@@ -703,6 +709,7 @@ export class BattleView {
       case 'end': await this.settle(); break;
       default: break;
     }
+    if (this.crowd && !this.skip) this.crowdHears(e);
   }
   sigOf(snap) { return Object.entries(snap).map(([k, v]) => `${k}:${Math.round(v.hp)},${Math.round(v.mp || 0)},${Math.round(v.sp || 0)},${v.fury | 0},${v.combo?.n || 0},${v.alive ? 1 : 0},${v.statuses.map((x) => x.id + x.turns).join('.')}`).join('|'); }
   // attackers that lunged in step back to their cell
@@ -1045,6 +1052,22 @@ export class BattleView {
     const n = this.floaters.filter((x) => x.model === model && x.callout && x.t < 0.4).length;
     this.floaters.push({ el: f, model, t: 0, callout: true, life: 1.1, oy: 0.55 + n * 0.32 });
   }
+  // The stands answer an event (rpg/crowd.js): a share of the crowd jumps up and cheers or throws up its arms, the
+  // noise of it, and now and then one of them shouts something you can read over their head.
+  crowdHears(e) {
+    const r = crowdHear(this.crowd, e, this.b.units);
+    if (!r) return;
+    const ents = this.crowdEnts, C = this.crowd;
+    if (ents.length) {
+      const share = r.kind === 'roar' ? 0.25 + 0.2 * r.size : r.kind === 'gasp' ? 0.3 : 0.15;
+      ents.forEach((x, i) => { if (x.model && ((i * 7 + C.n * 3) % 20) < share * 20) playAction(x.model, r.kind === 'roar' ? 'cheer' : r.kind === 'gasp' ? 'raise' : 'wave', 0.7 + 0.3 * r.size); });
+      if (r.shout) { const who = ents[(C.n * 5) % ents.length]; if (who.model) this.callout(who.model, `"${r.shout}"`, 'crowd'); }
+    }
+    this.sfx('crowd', { kind: r.kind, size: r.size });
+    if (r.shout && r.size >= 2) this.log(`<i>From the stands: "${esc(r.shout)}"</i>`);
+    const mood = moodOf(C.ex);
+    if (mood !== this.crowdMood && (C.ex >= 60 || this.crowdMood)) { this.crowdMood = mood; if (C.ex >= 60) this.log(`<i>The crowd is ${mood}${C.fav ? `, and behind ${C.fav === 'ally' ? (this.watch ? esc(this.watch.nameA) : 'you') : (this.watch ? esc(this.watch.nameB) : 'your foe')}` : ''}.</i>`); }
+  }
   banner(title, sub, cls = '') {
     if (!this.bannerEl) return;
     this.bannerEl.className = 'bt-banner show ' + cls;
@@ -1079,6 +1102,8 @@ export class BattleView {
     }
     for (let i = this.waits.length - 1; i >= 0; i--) if (this.clock >= this.waits[i].at) { const w = this.waits[i]; this.waits.splice(i, 1); w.res(); }
     if (!this.b) return;
+    // the stands move while the fight goes on (the world's own figures stand still in a battle otherwise)
+    for (const x of this.crowdEnts || []) if (x.model?.visible) animate(x.model, dt, x.state);
     if (!this.g.ui.modalOpen()) {
       this.camYawT -= inp.look.dx * 0.006;
       this.camPitch = Math.min(1.35, Math.max(this.cut ? 0.8 : 0.45, this.camPitch + inp.look.dy * 0.004));

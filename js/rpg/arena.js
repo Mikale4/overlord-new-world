@@ -257,15 +257,44 @@ export function gauntletStart(S, id) {
   r.done.gauntlet = true;
   return null;
 }
-// after each fight: won adds the wave to the pot; lost loses it all
+// Backing yourself through the gauntlet (this game's own): before the first fight, a stake that you will win your way
+// through to a fight of your choosing (GAUNTLET_MARKS: the third, or all five). The house prices it by sizing you up
+// against each of those fights in turn (the danger rating's reckoning, as for backing yourself in one fight: edges,
+// one a fight), and pays up to 25 times. It is paid the moment you win that fight, and lost if you fall or take the
+// pot before it.
+export const GAUNTLET_MARKS = [3, 5];
+export const gauntletOdds = (edges) => clamp(edges.reduce((p, e) => p * selfOdds(e), 1), 0.03, 0.94);
+export const gauntletPays = (p) => Math.round(clamp(0.9 / p, 1.1, 25) * 10) / 10;
+export function gauntletBack(S, id, target, stake, edges) {
+  const g = gauntletState(S, id);
+  if (!g) return 'The gauntlet has not begun.';
+  if (g.wave > 0 || g.bet) return 'Bets on the gauntlet are taken before the first fight.';
+  if (!GAUNTLET_MARKS.includes(target)) return 'Back yourself to the third fight or the fifth.';
+  if (!(stake > 0) || S.coin < stake) return 'You don\'t have that much.';
+  S.coin -= stake;
+  const p = gauntletOdds(edges.slice(0, target));
+  g.bet = { target, stake, p, pays: gauntletPays(p) };
+  return g.bet;
+}
+// The bet settled (hit: you won the fight it was on), once.
+function gauntletBetSettle(S, r, g, hit) {
+  const b = g?.bet;
+  if (!b || b.settled) return null;
+  b.settled = true;
+  const pay = hit ? Math.round(b.stake * b.pays) : 0;
+  S.coin += pay; r.won += pay - b.stake; r.bets++;
+  return { pay, stake: b.stake, hit, target: b.target };
+}
+// after each fight: won adds the wave to the pot; lost loses it all (and a bet on a fight not yet won)
 export function gauntletResult(S, id, wave, ok) {
   const r = rec(S, id), g = gauntletState(S, id);
   if (!g) return null;
-  if (!ok) { r.losses++; r.fame = Math.max(0, r.fame - 1); r.gauntlet = null; return { lost: g.pot }; }
+  if (!ok) { r.losses++; r.fame = Math.max(0, r.fame - 1); r.gauntlet = null; const bet = gauntletBetSettle(S, r, g, false); return bet ? { lost: g.pot, bet } : { lost: g.pot }; }
   r.wins++;
   g.wave = wave.wave; g.pot += wave.prize; g.marks += wave.marks; g.fame += wave.fame; g.at = S.t;
-  if (g.wave >= GAUNTLET_WAVES) return { done: true, ...gauntletCash(S, id) };
-  return { next: g.wave + 1 };
+  const bet = g.bet && g.wave >= g.bet.target ? gauntletBetSettle(S, r, g, true) : null;
+  if (g.wave >= GAUNTLET_WAVES) return { done: true, ...gauntletCash(S, id), ...(bet ? { bet } : {}) };
+  return bet ? { next: g.wave + 1, bet } : { next: g.wave + 1 };
 }
 // No rest between the fights: walk off the sand for long (to sleep, or to a temple) and the master pays you the pot
 // as it stands and closes your gauntlet.
@@ -274,9 +303,10 @@ export function gauntletCash(S, id) {
   const r = rec(S, id), g = r.gauntlet;
   if (!g) return null;
   r.gauntlet = null;
+  const lostBet = g.bet && !g.bet.settled ? gauntletBetSettle(S, r, g, false) : null;
   r.fame += g.fame; r.marks += g.marks;
   if (g.wave >= GAUNTLET_WAVES) { r.fame += 10; r.marks += 5; }
-  return { coin: g.pot, marks: g.marks + (g.wave >= GAUNTLET_WAVES ? 5 : 0), fame: g.fame + (g.wave >= GAUNTLET_WAVES ? 10 : 0), waves: g.wave };
+  return { coin: g.pot, marks: g.marks + (g.wave >= GAUNTLET_WAVES ? 5 : 0), fame: g.fame + (g.wave >= GAUNTLET_WAVES ? 10 : 0), waves: g.wave, ...(lostBet ? { lostBet } : {}) };
 }
 
 // ------------------------------------------------------------------------------------------ the champion

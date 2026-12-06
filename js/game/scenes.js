@@ -7,7 +7,7 @@ import { PLACES } from '../world/geo.js';
 import { RACES } from '../data/races.js';
 import * as CH from '../rpg/character.js';
 import { remember } from '../sim/npcs.js';
-import { dayOf, HOUR } from '../sim/time.js';
+import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
 import * as WAR from '../rpg/war.js';
@@ -107,6 +107,7 @@ export class Scenes {
   finish(present = true) {
     const a = this.active;
     this.clearActors();
+    this.unhide();
     this.active = null;
     if (this.g.mode === 'scene') this.g.mode = 'explore';
     this.g.ui.closeScene();
@@ -1216,6 +1217,230 @@ export class Scenes {
         this.say('Momon', 'The last thing you see is the flat of a greatsword, coming down. "Stay down," says Momon.', [{ label: 'Continue', fn: end }]);
       }) },
       { label: 'Back away, hands where he can see them', fn: () => { L.run && (L.run.close = 0); this.say('Momon', 'You back away. Momon watches you go, and does not put his swords away until you are well behind.', [{ label: 'Continue', fn: end }]); } },
+    ]);
+  }
+
+  // ------------------------------------------------------------------ scenes a conversation opens (this game's own)
+  // A talk that turns into something done together, there and then: Enri's goblins at their drill, Nfirea at his
+  // workbench, a drinking match with Gagaran, a bout with Brain once he is in your guild. There is no canon event
+  // behind them, so nothing resolves when they end: what happened stays with the person (their memory of you), in
+  // flags and in your pack. A conversation option names one with `scene` (game/convo.js); talkWhy says why it cannot
+  // happen now (shown on the option, greyed), startTalk plays it where you stand.
+  talkWhy(id, n) {
+    if (!this['s_' + id]) return 'not now';
+    if (this.active || this.g.mode === 'battle') return 'not now';
+    const w = this['w_' + id];
+    return w ? w.call(this, n) : null;
+  }
+  startTalk(id, n) {
+    const fn = this['s_' + id];
+    if (!fn || this.active || this.g.mode === 'battle') return false;
+    this.active = { id, talk: n.id };
+    this.g.mode = 'scene';
+    this.g.input.clearMove();
+    fn.call(this, n);
+    return true;
+  }
+  // the world's own body of someone a scene puts on the ground as an actor, hidden while the scene lasts
+  hideNpc(id) {
+    const e = this.g.entities.npc?.get?.(id);
+    if (!e || e.sceneHidden) return;
+    e.sceneHidden = true; if (e.model) e.model.visible = false;
+    (this.hiddenNpcs ||= []).push(e);
+  }
+  unhide() { for (const e of this.hiddenNpcs || []) { e.sceneHidden = false; if (e.model) e.model.visible = true; } this.hiddenNpcs = []; }
+  hurtFrac() { const P = this.g.S.player; return (P.hp || 0) / Math.max(1, CH.derived(P).maxHp); }
+
+  // Enri takes you to watch Jugem drill the goblins, and Jugem offers a bout with wooden blades.
+  w_talk_drill(n) {
+    const S = this.g.S, j = S.npcs.carne_goblin_0, P = this.g.player.body.pos, C = PLACES.carne, h = hourOf(S.t);
+    if (!S.flags['carne.goblins'] || !j?.alive || j.away) return 'the goblins are not here';
+    if (Math.hypot(P.x - C.x, P.z - C.z) > C.r + 50) return 'only at Carne';
+    if (h < 7 || h >= 18) return 'in the day';
+    if (n.drilled === dayOf(S.t)) return 'once a day';
+    return null;
+  }
+  s_talk_drill(n) {
+    const g = this.g, S = g.S, day = dayOf(S.t), j = S.npcs.carne_goblin_0;
+    n.drilled = day;
+    const C = PLACES.carne;
+    const crew = [['carne_goblin_0', 'hobgoblin', 'Jugem'], ['carne_goblin_1', 'goblin_shaman', 'Kaijali'], ['carne_goblin_2', 'goblin_archer', 'Goblin Archer'], ['carne_goblin_3', 'hobgoblin', 'Goblin Warrior']];
+    crew.forEach(([id, preset, name], i) => { this.hideNpc(id); this.actor(preset, C, i, { fresh: true, name, state: i === 0 ? 'ready' : 'idle', dist: 6 }); });
+    const watched = () => {
+      remember(n, day, 'Came to watch the goblins drill with me', { aff: 2 });
+      g.journal('You spent the morning watching Jugem drill Enri\'s goblins behind the barns at Carne.');
+      this.say('The drill', '"Shields up! Up, I said, Kaijali\'s got a baby rabbit with a better guard!" Jugem walks the line, cuffing heads. The archers put arrow after arrow into the straw sacks on the fence.\n\nEnri stands beside you with her arms folded, the way her mother must have stood watching the harvest. "They do this every day," she says. "Every single day. I asked Jugem why, when nothing has come, and he said: so that nothing does."', [{ label: 'Go back', fn: () => this.finish() }]);
+    };
+    const spar = () => this.fight({
+      enemies: [unitFromMonster('hobgoblin', 'enemy', { lvl: j.lvl || 10, name: 'Jugem' })], title: 'Sparring: Jugem', solo: true, canFlee: false,
+      meta: { duel: true, spar: true, solo: true, lethal: false, yieldText: 'Jugem\'s wooden axe stops a finger from your throat. "Yield?" He grins with all his teeth, and helps you up.' },
+    }, (res) => {
+      const jr = S.npcs.carne_goblin_0;
+      if (res.state === 'victory') {
+        g.setFlag('carne.jugem_beaten', (S.flags['carne.jugem_beaten'] || 0) + 1);
+        if (jr?.mem) remember(jr, day, 'Put me on my back in front of the lads, fair and square', { aff: 8, trust: 4 });
+        remember(n, day, 'Beat Jugem at the drill, and helped him up', { aff: 3 });
+        g.journal('You beat Jugem in a bout with wooden blades behind the barns at Carne, in front of the whole troop.', true);
+        return this.say('The drill', 'Jugem sits in the dirt for a moment, then laughs and slaps the ground. "Ha! Lads, you saw that? That\'s what I keep telling you!" He gets up and bows to you, properly, the way he bows to Enri. "Come again. Any day. They need to see someone put me down now and then, or they start thinking I can\'t be."\n\nEnri claps, then looks embarrassed to have clapped.', [{ label: 'Go back', fn: () => this.finish() }]);
+      }
+      if (jr?.mem) remember(jr, day, 'Took a bout with me in the yard and didn\'t whine about losing', { aff: 4 });
+      remember(n, day, 'Sparred with Jugem at the drill', { aff: 1 });
+      this.say('The drill', '"Not bad. Not bad at all." Jugem hauls you up by the wrist. "You telegraph the big ones. Watch: shoulder first, then the blade. Anyone who knows that has you." He turns to the troop. "And that goes for all of you!"', [{ label: 'Go back', fn: () => this.finish() }]);
+    });
+    const opts = [];
+    if (this.hurtFrac() >= 0.5) opts.push({ label: 'Take Jugem up on it: wooden blades, first to yield', fight: true, fn: spar });
+    opts.push({ label: 'Just watch', fn: watched });
+    this.say('Behind the barns', `Enri takes you out past the last houses, to the trodden field where the goblins drill. Jugem has them at it already: a line of goblins with clubs and wooden shields, the archers loosing at straw sacks on the fence, Kaijali sitting on a barrel calling out who is too slow.\n\nThey all stop and bow when they see her, and she goes red to the ears. "Please don't stop for me," she says. "This is the friend I told you about."\n\nJugem looks you up and down. "A friend of Ane-san's." He tosses you a wooden blade. "Care to show the lads how it's done? First to yield."${this.hurtFrac() < 0.5 ? '\n\nThen he sees how you are standing. "...Another day, maybe. You\'re hurt."' : ''}`, opts);
+  }
+
+  // Nfirea lets you try your hand at a potion on his workbench; if you carry one of the red potions, he asks to see it.
+  w_talk_brew(n) {
+    const S = this.g.S, h = hourOf(S.t);
+    if (h < 8 || h >= 20) return 'in the day';
+    if (n.brewed === dayOf(S.t)) return 'once a day';
+    return null;
+  }
+  brewChance() {
+    const P = this.g.S.player, A = CH.effAttrs(P);
+    return Math.max(0.1, Math.min(0.95, 0.3 + (P.skills?.alchemy || 0) / 100 + ((A.int || 10) - 10) * 0.03));
+  }
+  s_talk_brew(n) {
+    const g = this.g, S = g.S, P = S.player, day = dayOf(S.t);
+    n.brewed = day;
+    const p = this.brewChance(), skilled = (P.skills?.alchemy || 0) >= 15;
+    const back = () => this.finish();
+    const brew = () => {
+      g.advanceTime(HOUR);
+      CH.raiseSkill(P, 'alchemy', 1);
+      if (Math.random() < p) {
+        CH.raiseSkill(P, 'alchemy', 1);
+        const id = skilled ? 'potion_healing' : 'potion_minor', k = skilled ? 1 : 2;
+        CH.invAdd(S.inv, id, k);
+        remember(n, day, 'Brewed a good potion at my bench, first try', { aff: 3, trust: 1 });
+        g.journal(`You brewed ${k > 1 ? 'two minor healing potions' : 'a healing potion'} at Nfirea Bareare's workbench. Blue, like every potion here.`);
+        return this.say('The workbench', `The mixture goes clear, then blue, the deep even blue of a good batch, and stays that way when it cools. Nfirea holds the flask up to the window and turns it.\n\n"That's good. That's actually good." He corks it and puts it in your hands${k > 1 ? ', and the second one too' : ''}. "Keep them. You made them. ...Blue, though." He looks at the flask a little sadly. "Always blue."`, [{ label: 'Thank him', fn: back }]);
+      }
+      const burn = Math.max(1, Math.round(CH.derived(P).maxHp * 0.08));
+      P.hp = Math.max(1, (P.hp || 1) - burn);
+      remember(n, day, 'Tried brewing at my bench. It did not go well', { aff: 1 });
+      g.journal('You tried brewing at Nfirea Bareare\'s workbench. The flask cracked and spat at you.');
+      this.say('The workbench', `You are a breath too slow taking it off the heat. The mixture goes brown, then black, and the flask cracks with a sound like a knuckle and spits boiling sludge across the back of your hand. (${burn} damage)\n\nNfirea already has a wet cloth on it. "Everybody does that. Everybody. Grandmother did it in front of the Guildmaster once." He looks at the black sludge with real interest. "Too hot too long. Next time, take it off when it starts to smell of bread."`, [{ label: 'Nurse your hand', fn: back }]);
+    };
+    const red = () => {
+      const give = () => {
+        CH.invRemove(S.inv, 'potion_red', 1);
+        g.setFlag('nfirea.red_given', S.t);
+        remember(n, day, 'Gave me a red potion to study. Gave it, just like that', { aff: 12, trust: 6 });
+        g.journal('You gave a red potion to Nfirea Bareare, to study.', true);
+        this.say('The workbench', '"You\'re giving it to me?" For a moment he cannot say anything at all. Then: "Grandmother! GRANDMOTHER!"\n\nLizzie comes in wiping her hands, sees what he is holding, and sits down on the nearest stool rather suddenly.', [{ label: 'Leave them to it', fn: back }]);
+      };
+      remember(n, day, 'Showed me a red potion', { aff: 3 });
+      this.say('The workbench', 'You set the red potion on the bench. Nfirea does not touch it. He bends over it with his nose almost on the glass, as if it might bite.\n\n"It doesn\'t settle," he whispers. "Look. Ours settle in a day, the herb sinks. This hasn\'t moved since you put it down. It\'s finished. It was finished when it was made." He looks up at you. "Where did you... no. Don\'t tell me. Could I keep it? Just to study? I would pay. Anything."', [
+        { label: 'Let him keep it', fn: give },
+        { label: 'Take it back', fn: () => this.say('The workbench', '"Of course. Of course, it\'s yours." He watches it all the way back into your pack.', [{ label: 'Go', fn: back }]) },
+      ]);
+    };
+    const opts = [{ label: `Grind, steep and heat it as he tells you (an hour; Alchemy ${Math.round(p * 100)}%)`, fn: brew }];
+    if (CH.invCount(S.inv, 'potion_red') > 0) opts.push({ label: 'Show him the red potion', fn: red });
+    opts.push({ label: 'Watch, and leave him to it', fn: () => { CH.raiseSkill(P, 'alchemy', 0.5); remember(n, day, 'Watched me brew, and asked good questions', { aff: 1 }); this.say('The workbench', 'You watch him work for a while. He talks the whole time without noticing he is doing it: Enfine herb ground to the size of sand, not dust; water that has been boiled and let cool; the spell said over it while it is still warm, not hot. You learn more in an hour than a book would teach you.', [{ label: 'Go', fn: back }]); } });
+    this.say('The workbench', `Nfirea sweeps half the workbench clear with his forearm, blue flasks clinking, and puts a pestle in your hand. "Enfine herb. Ground fine, but not too fine. Then into the water, then the heat, then the spell. The spell's the easy part." He pushes his fringe out of his eyes. "The heat is where everyone goes wrong."${skilled ? '\n\nHe watches your hands for a moment. "Oh, you\'ve done this before. Let\'s try a proper one, then."' : ''}`, opts);
+  }
+
+  // A drinking match with Gagaran: mug for mug, the first to put their head on the table pays for the lot.
+  static DRINK_STAKES = [0, 50, 200];
+  w_talk_drink(n) {
+    const S = this.g.S, h = hourOf(S.t), race = RACES[S.player.race] || {};
+    if (race.undead) return 'you cannot drink';
+    if (h >= 2 && h < 17) return 'in the evening';
+    if (n.drank === dayOf(S.t)) return 'once a day';
+    if ((S.coin || 0) < 30) return `you need ${fmtCoins(30)} for the drinks`;
+    return null;
+  }
+  // your chance to keep the r-th mug down, and hers
+  drinkOdds(r) {
+    const A = CH.effAttrs(this.g.S.player);
+    return { you: Math.max(0.05, Math.min(0.97, 0.97 - 0.1 * r + ((A.con || 10) - 10) * 0.025)), her: Math.max(0.05, Math.min(0.97, 1.0 - 0.07 * r)) };
+  }
+  s_talk_drink(n) {
+    const g = this.g, S = g.S, day = dayOf(S.t), MUG = 3;
+    n.drank = day;
+    const done = () => this.finish();
+    const play = (stake) => {
+      const bill = (r) => r * 2 * MUG;
+      const lose = (r, out) => {
+        const pay = Math.min(S.coin || 0, stake + bill(r));
+        S.coin -= pay;
+        g.setFlag('gagaran.drink_lost', (S.flags['gagaran.drink_lost'] || 0) + 1);
+        remember(n, day, out ? 'Drank with me till they fell over. Good company' : 'Drank with me, and knew when to stop', { aff: out ? 4 : 2 });
+        if (out) {
+          g.advanceTime(4 * HOUR);
+          g.journal(`You lost a drinking match to Gagaran of the Blue Rose after ${r} mugs, and woke four hours later under the table. It cost ${fmtCoins(pay)}.`);
+          return this.say('Under the table', `The room tilts gently to one side and keeps going. The last thing you hear is Gagaran's laugh, a long way up.\n\nYou wake up four hours later with your cheek on the floorboards and someone's cloak over you. Gagaran has gone; the innkeeper says she paid nothing and you owe ${fmtCoins(pay)}. He also says she carried you there herself, and put the cloak on you, and told him to leave you be.`, [{ label: 'Get up, slowly', fn: done }]);
+        }
+        g.journal(`You gave up a drinking match to Gagaran after ${r} mugs. It cost ${fmtCoins(pay)}.`);
+        this.say('The match', `You push the mug away. "Hah! Knows when to quit. That's more than I can say for most." Gagaran drains yours as well as hers, and you pay ${fmtCoins(pay)}.`, [{ label: 'Go', fn: done }]);
+      };
+      const win = (r) => {
+        S.coin = (S.coin || 0) + stake;
+        g.setFlag('gagaran.drink_won', (S.flags['gagaran.drink_won'] || 0) + 1);
+        remember(n, day, 'Drank me under the table. Me!', { aff: 8, trust: 3 });
+        g.journal(`You drank Gagaran of the Blue Rose under the table after ${r} mugs${stake ? `, and won ${fmtCoins(stake)}` : ''}. The inn will talk about it for a week.`, true);
+        const nth = r % 100 >= 11 && r % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][r % 10] || 'th';
+        this.say('The match', `Gagaran lifts the ${r}${nth} mug, looks at it with great dignity, and puts her forehead down on the table beside it with a sound like a dropped anvil. The whole inn roars.\n\nA moment later one eye opens. "...Again tomorrow," she says into the wood. "I wasn't ready."${stake ? ` The innkeeper counts ${fmtCoins(stake)} from her purse into your hand, and puts the drinks on her slate.` : ' The drinks go on her slate.'}`, [{ label: 'Go, while you can still walk', fn: done }]);
+      };
+      const round = (r) => {
+        const o = this.drinkOdds(r), lines = ['The first mug goes down like water.', 'The second. Gagaran wipes her mouth with the back of her hand.', 'The third. Somebody at the next table starts keeping count out loud.', 'The fourth. The room is warmer than it was.', 'The fifth. Half the inn is watching now.', 'The sixth. The floor has opinions about which way is down.', 'The seventh. Gagaran is singing something about a goat.', 'The eighth. You can no longer feel your face, and Gagaran\'s grin has gone slightly crooked.'];
+        this.say('The match', `${lines[Math.min(r - 1, lines.length - 1)]}${r > lines.length ? ` (Mug ${r}.)` : ''}`, [
+          { label: `Drink (Constitution ${Math.round(o.you * 100)}%)`, fn: () => {
+            if (Math.random() >= o.you) return lose(r, true);
+            if (Math.random() >= o.her) return win(r);
+            round(r + 1);
+          } },
+          { label: 'Push the mug away', fn: () => lose(r - 1, false) },
+        ]);
+      };
+      round(1);
+    };
+    const stakes = Scenes.DRINK_STAKES.filter((v) => v === 0 || (S.coin || 0) >= v + 30);
+    this.say('The match', `"Innkeeper! Two." Gagaran pulls out the stool across from her with her foot. "Mug for mug. First one to put their head on the table pays for the lot." She cracks her knuckles. "And a little something on top, if you're brave."`, [
+      ...stakes.map((v) => ({ label: v ? `"${fmtCoins(v)} says I outlast you."` : '"Just the drinks."', fn: () => play(v) })),
+      { label: '"On second thought..."', fn: () => { remember(n, day, 'Backed out of a drink', { aff: -1 }); this.say('The match', '"Coward!" She drinks both mugs.', [{ label: 'Go', fn: done }]); } },
+    ]);
+  }
+
+  // A bout with Brain in your guild, after he shows you how fast fast is.
+  w_talk_brain(n) {
+    const S = this.g.S;
+    if (!S.companions?.[n.id] && !n.guildNPC) return 'only once he is yours';
+    if (n.away) return 'he is away';
+    if (n.sparred === dayOf(S.t)) return 'once a day';
+    if (this.hurtFrac() < 0.5) return 'you are hurt';
+    return null;
+  }
+  s_talk_brain(n) {
+    const g = this.g, S = g.S, day = dayOf(S.t);
+    const bout = () => this.fight({
+      enemies: [unitFromMonster('brain', 'enemy', { lvl: n.lvl || MONSTERS.brain.lvl })], title: 'Sparring: Brain Unglaus', solo: true, canFlee: false,
+      meta: { duel: true, spar: true, solo: true, lethal: false, yieldText: 'The edge of Brain\'s katana rests on your collarbone, light as a feather. "Dead," he says, and takes it away.' },
+    }, (res) => {
+      n.sparred = day;
+      if (res.state === 'victory') {
+        g.setFlag('brain.spar_won', (S.flags['brain.spar_won'] || 0) + 1);
+        remember(n, day, 'Beat me with the sword. Fairly', { aff: 10, trust: 4 });
+        g.journal('You beat Brain Unglaus in a bout with live blades, stopped short. He did not take it well, and then he did.', true);
+        return this.say('Brain', 'Brain stares at the point of your blade for a long moment. Then he laughs, short and surprised. "There it is. Someone stronger." He sheathes the katana. "Again tomorrow. I want to see that again, slower."', [{ label: 'Go', fn: () => this.finish() }]);
+      }
+      remember(n, day, 'Sparred with me', { aff: 3 });
+      this.say('Brain', '"You watch my hands. Don\'t. Watch the shoulders; the hands lie." He offers you his. "Again tomorrow, if you want."', [{ label: 'Go', fn: () => this.finish() }]);
+    });
+    const show = () => this.say('Brain', 'Brain flips a copper coin into the air with his thumb. You do not see the sword leave the scabbard. You hear it go back in.\n\nTwo halves of the coin land in the dirt, a hand apart.\n\n"That\'s all it is," he says. "Seeing where it will be, and being there first. I spent ten years on that." He draws again, slowly this time, and waits. "Your turn."', [
+      { label: 'Face him', fight: true, fn: bout },
+      { label: '"Another day."', fn: () => this.finish() },
+    ]);
+    this.say('Brain', '"Live blades, stopped short. First to yield." Brain walks out to a clear patch of ground and turns. "Want to see something first?"', [
+      { label: 'Face him now', fight: true, fn: bout },
+      { label: '"Show me."', fn: show },
+      { label: '"Another day."', fn: () => this.finish() },
     ]);
   }
 }

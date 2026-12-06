@@ -1246,7 +1246,7 @@ export class BattleView {
       card = `<div class="bt-card ${show.side}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}
-        ${show.traits?.has('fury') ? bar('fury', Math.round(sh.fury || 0), 100, `Fury +${Math.round((sh.fury || 0) * 0.4)}%`) : ''}
+        ${show.traits?.has('fury') ? bar('fury', Math.round(sh.fury || 0), 100 * (show.traitN?.fury || 1), `Fury +${Math.round((sh.fury || 0) * 0.4)}%`) : ''}
         ${show.traits?.has('combo') ? `<div class="pips">Combo ${[1, 2, 3, 4].map((k) => `<i class="${(sh.combo?.n || 0) >= k ? 'on' : ''}"></i>`).join('')}</div>` : ''}
         ${sts ? `<div class="sts">${sts}</div>` : ''}${traits || pas ? `<div class="traits">${pas}${traits}</div>` : ''}</div>`;
     }

@@ -226,7 +226,7 @@ export const RACES = {
     name: 'Death Knight', cat: 'Heteromorph (Undead)', acceptance: 'hostile', undead: true, undying: true, squires: true,
     desc: 'A towering undead knight of the kind the Sorcerer King raises from corpses, risen on its own in the New World and, unlike his, able to grow. Rotting and red-eyed: the first killing blow of each fight leaves you standing, and the people you cut down rise again as your squire zombies, as the books\' Death Knights do.',
     attr: { str: 3, con: 2, dex: -1, int: -1, cha: -2 },
-    traits: ['Undead: immune to poison, sleep, fear and bleeding; negative energy heals', 'Undying: once a battle, a killing blow leaves you at 1 HP', 'Squires: the people you kill rise as squire zombies on your side', 'Huge: +10% max HP', 'Holy damage +50%', 'Darkvision'],
+    traits: ['Undead: immune to poison, sleep, fear and bleeding; negative energy heals', 'Undying: once a battle, a killing blow leaves you at 1 HP (stacks with other last stands, such as a Shaman\'s Ancestors\' Watch)', 'Squires: the people you kill rise as squire zombies on your side', 'Huge: +10% max HP', 'Holy damage +50%', 'Darkvision'],
     resist: { holy: 1.5, negative: -1, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'bleed'], hpPct: 0.1, darkvision: true,
     racial: ['death_knight', 'dread_knight'],
   },

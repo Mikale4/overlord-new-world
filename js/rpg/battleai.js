@@ -16,6 +16,7 @@
 // fight is lost.
 import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
+import { traitN, stackChance } from './traits.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -210,7 +211,7 @@ export const BattleAI = {
     if (g?.type === 'smoke' && R.ranged) p += 3;
     if (R.ranged && C.foes.length) p += clamp(this.h(n.x, n.z) - Math.max(...C.foes.map((f) => this.h(f.x, f.z))), 0, 4) * (u.traits.has('highground') ? 1.6 : 0.6);
     // walking out of a foe's zone of control costs a free strike
-    if (!u.traits.has('slippery') && !this.has(u, 'hidden') && (n.x !== u.x || n.z !== u.z)) for (const f of C.foes) if (f.traits.has('zoc') && !f.reacted && !f.s.ranged && cheb(f.x, f.z, u.x, u.z) <= 1 && cheb(f.x, f.z, n.x, n.z) > 1) p -= this.expectedHit(f, u) * 0.75 + 2;
+    if (!u.traits.has('slippery') && !this.has(u, 'hidden') && (n.x !== u.x || n.z !== u.z)) for (const f of C.foes) if ((f.reacted || 0) < traitN(f, 'zoc') && !f.s.ranged && cheb(f.x, f.z, u.x, u.z) <= 1 && cheb(f.x, f.z, n.x, n.z) > 1) p -= this.expectedHit(f, u) * 0.75 + 2;
     // defenders stand between the foe and the soft back line
     if (u.style === 'defender') {
       const soft = C.friends.filter((f) => f !== u && (f.s.ranged || f.s.heal > 6 || f.style === 'caster' || f.style === 'support' || f.hp / f.maxHp < 0.5));
@@ -357,8 +358,8 @@ export const BattleAI = {
     if (this.has(t, 'wet')) { if (c.dtype === 'lightning') e *= 1.5; else if (c.dtype === 'fire') e *= 0.6; else if (c.dtype === 'cold') e += 12; }
     if (this.has(t, 'fortress')) e *= 0.5;
     const sh = this.stat(t, 'shield'); if (sh) e = Math.max(0, e - (sh.value || 0) * 0.7);
-    if (c.physical && t.shield && t.traits.has('block')) { const fx = Math.sign(u.x - t.x), fz = Math.sign(u.z - t.z); if (fx * t.fx + fz * t.fz > 0) e *= 1 - (this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25) * 0.67; }
-    if (isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect')) e *= 0.7; // bullets are too fast to knock aside
+    if (c.physical && t.shield && t.traits.has('block')) { const fx = Math.sign(u.x - t.x), fz = Math.sign(u.z - t.z); if (fx * t.fx + fz * t.fz > 0) e *= 1 - stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')) * 0.67; }
+    if (isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect')) e *= 1 - stackChance(0.3, traitN(t, 'deflect')); // bullets are too fast to knock aside
     if (t.s.nullify && u.lvl < t.s.nullify && c.physical) e = 0;
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
     if (c.physical && cheb(u.x, u.z, t.x, t.z) <= 1 && t.s.counter && !t.s.ranged) e -= this.expectedHit(t, u) * t.s.counter * 0.5; // risk of a counter

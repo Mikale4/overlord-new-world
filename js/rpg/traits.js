@@ -3,10 +3,10 @@
 // character sheet and in battle.
 
 export const TRAITS = {
-  zoc: { name: 'Zone of Control', desc: 'Enemies that walk away from you get a free strike in the back (one per round).' },
-  guardstance: { name: 'Guard Stance', desc: 'Ending your turn without acting raises your guard: +50% counter-attack chance and full-strength strikes against anyone slipping past.' },
-  block: { name: 'Shield Block', desc: 'With a shield, 25% chance (40% while guarding) to block a frontal blow, taking only a third of it.' },
-  fury: { name: 'Fury', desc: 'Every blow you give or take builds Fury (+0.4% damage per point, up to +40%). It cools each turn, so keep fighting.' },
+  zoc: { name: 'Zone of Control', desc: 'Enemies that walk away from you get a free strike in the back (one per round). Each extra copy of this trait (from a racial passive or a personality) gives one more free strike a round.' },
+  guardstance: { name: 'Guard Stance', desc: 'Ending your turn without acting raises your guard: +50% counter-attack chance and full-strength strikes against anyone slipping past. Each extra copy adds another +50% counter chance.' },
+  block: { name: 'Shield Block', desc: 'With a shield, 25% chance (40% while guarding) to block a frontal blow, taking only a third of it. Each extra copy rolls again (two copies: 44%, or 64% while guarding).' },
+  fury: { name: 'Fury', desc: 'Every blow you give or take builds Fury (+0.4% damage per point, up to +40%). It cools each turn, so keep fighting. Each extra copy raises the ceiling by another +40%.' },
   overwatch: { name: 'Overwatch', desc: 'End your turn with Overwatch to shoot the first enemy that moves into range.' },
   highground: { name: 'High Ground', desc: 'Shooting downhill adds 1 range per 2 blocks of height and 15% damage.' },
   ambush: { name: 'Ambush', desc: 'You begin every battle hidden unless an enemy starts right next to you. Your first strike is a sneak attack.' },
@@ -16,8 +16,8 @@ export const TRAITS = {
   focus: { name: 'Spell Focus', desc: 'Casting without moving first adds 20% spell damage and makes your spells harder to resist.' },
   combo: { name: 'Combo Chain', desc: 'Each consecutive hit on the same foe adds 12% damage (up to 4 stacks). Switching targets resets the chain.' },
   flow: { name: 'Flowing Step', desc: 'After a melee hit you can always take 2 more steps, even if you already moved.' },
-  deflect: { name: 'Deflect Missiles', desc: '30% chance to knock arrows and thrown weapons aside.' },
-  wild: { name: 'Wild Bond', desc: 'Your summoned beasts stay 2 turns longer and the brambles you grow last longer.' },
+  deflect: { name: 'Deflect Missiles', desc: '30% chance to knock arrows and thrown weapons aside. Each extra copy rolls again (two copies: 51%).' },
+  wild: { name: 'Wild Bond', desc: 'Your summoned beasts stay 2 turns longer and the brambles you grow last longer. Each extra copy adds 2 more turns.' },
   pack: { name: 'Pack Hunter', desc: 'Circles to strike from the side and behind, and gangs up on one target.' },
   skirmish: { name: 'Skirmisher', desc: 'Shoots and then falls back to keep its distance.' },
   brute: { name: 'Brute', desc: 'Charges the nearest foe and smashes them aside.' },
@@ -94,6 +94,20 @@ export function monsterTraits(id, m) {
   if (id === 'brain' || id === 'gazef') t.add('guardstance');
   if (['scripture', 'nigun', 'khajit', 'elder_lich', 'goblin_shaman', 'cultist'].includes(id)) t.add('focus');
   return t;
+}
+
+// How many copies of a trait a unit carries. A class gives each of its traits once; every passive that grants the
+// same trait again adds a copy, and copies stack: Block and Deflect roll once per copy, Fury's ceiling rises +40% per
+// copy, Zone of Control strikes once per copy each round, Guard Stance adds +50% counter chance per copy, and Wild
+// Bond keeps summons and brambles 2 turns longer per copy. (Ambush, Slippery and Opportunist are on or off.)
+export const traitN = (u, t) => u.traitN?.[t] ?? (u.traits?.has(t) ? 1 : 0);
+// chance that at least one of n independent rolls at p succeeds: two 25% blocks are 44%, never 100%
+export const stackChance = (p, n) => 1 - (1 - p) ** Math.max(0, n);
+export function traitCounts(classTraits, passiveTraits) {
+  const n = {};
+  for (const t of classTraits) n[t] = 1;
+  for (const t of passiveTraits) n[t] = (n[t] || 0) + 1;
+  return n;
 }
 
 export function charTraits(classes) {

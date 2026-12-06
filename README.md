@@ -602,6 +602,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - a Skeleton warrior blocks with a shield, and a Demon mage's fire burns 15% hotter;
   - an Angel soldier hits the undead and demons 15% harder.
   Creation shows your race's feature for every family, and the class step and class cards say what yours will be.
+- **Passives stack.** Every passive adds to the others: stats, regeneration, life drain, resistances (multiplied), and
+  last stands (a Death Knight with Shaman 9 has Undying and Ancestors' Watch, so it survives two killing blows a
+  battle). A battle trait you get twice, from your class and from your race's feature (a Troll thief's Ambush, an Orc
+  warrior's Fury, a Dwarf fighter's Guard Stance), counts twice where it has a number: Block and Deflect roll again,
+  Fury's ceiling rises another +40%, Zone of Control strikes once more a round, Guard Stance adds another +50% counter
+  chance, and Wild Bond keeps summons 2 more turns. Ambush, Slippery and Opportunist are on or off, so a second copy
+  adds nothing to them. The same skill from two classes (Two-Weapon Fighting from Thief and Gunner) is one skill.
 - **Undead and demons pray to other powers.** A Human Cleric heals with life. Every undead Cleric (or Druid) channels
   negative energy instead, whatever the race: Zombie, Skeleton, Vampire, Dullahan, Death Knight or Ghost:
   - Dark Mending, Dark Cure Wounds and Mass Dark Cure mend the undead, the caster included, and wither the living;
@@ -676,7 +683,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Spirit Mend, which heals the living and the undead alike;
     - Call Ancestor, a spirit that fights for you for 5 turns;
     - Spirit Circle, which cleanses allies who stand in it;
-    - Ancestors' Watch, which leaves you at 1 HP once a battle instead of falling;
+    - Ancestors' Watch, which leaves you at 1 HP once a battle instead of falling (it stacks with a Death Knight's
+      Undying: one save from each);
     - Spirit Storm, cold damage to an area.
   The battle AI plays both. Their kits, skills and numbers are this game's own (see *Not finished yet*).
 - **The Codex of Unmaking** (200 gold at the Magicians' Guild; sometimes in a crypt hoard) unwrites every racial and

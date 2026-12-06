@@ -6,7 +6,7 @@ import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js
 import { RACES } from '../data/races.js';
 import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext } from './character.js';
 import { RNG, clamp } from '../core/math.js';
-import { charTraits, monsterTraits, charAI, traitN, stackChance, traitCounts } from './traits.js';
+import { charTraits, monsterTraits, charAI, traitN, stackChance } from './traits.js';
 import { BattleAI } from './battleai.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 
@@ -49,7 +49,7 @@ export function unitFromChar(c, side, o = {}) {
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
     worldItem: d.worldItem, thrall: d.thrall, // a World Item worn; the Crown of Wisdom's hold on its wearer (no orders reach them)
     controlled: d.thrall ? false : o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
-    traits: new Set([...charTraits(c.classes), ...d.traits]), traitN: traitCounts(charTraits(c.classes), d.traits), style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
+    traits: new Set([...charTraits(c.classes), ...d.traits]), traitN: d.traitN, style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
   if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
   const R = RACES[c.race];
@@ -152,9 +152,11 @@ export class Battle {
     }
     for (const u of this.units) {
       if ((this.rain || this.grid.water[this.idx(u.x, u.z)]) && !u.flying) this.soak(u, true);
-      if (u.traits.has('ambush') && !this.units.some((v) => v.alive && this.hostile(u, v) && cheb(u.x, u.z, v.x, v.z) <= 2)) {
+      // Ambush: hidden unless a foe starts within two squares; with two copies or more, hidden all the same
+      const close = this.units.some((v) => v.alive && this.hostile(u, v) && cheb(u.x, u.z, v.x, v.z) <= 2);
+      if (u.traits.has('ambush') && (!close || traitN(u, 'ambush') >= 2)) {
         u.statuses.push({ id: 'hidden', turns: 2 });
-        this.emit({ type: 'status', uid: u.uid, status: 'hidden', text: `${u.name} starts the fight unseen. (Ambush)` });
+        this.emit({ type: 'status', uid: u.uid, status: 'hidden', text: close ? `${u.name} melts into the fight unseen, right under the enemy's nose. (Ambush ×${traitN(u, 'ambush')})` : `${u.name} starts the fight unseen. (Ambush)` });
       }
     }
   }
@@ -461,7 +463,7 @@ export class Battle {
   }
 
   startTurn(u) {
-    u.reacted = 0; u.extraMove = 0; u.drew = false;
+    u.reacted = 0; u.extraMove = 0; u.drew = false; u.oppActs = 0;
     u.statuses = u.statuses.filter((s) => s.id !== 'offguard'); // they have their wits about them now
     if (u.fury) u.fury = Math.max(0, u.fury - 12);
     this.tickGround();
@@ -498,20 +500,22 @@ export class Battle {
     u.statuses = u.statuses.filter((s) => !STANCES.has(s.id) || --s.turns > 0);
   }
   endTurn(u, forced = false) {
-    if (!forced && !u.acted && !u.moved) u.statuses.push({ id: 'defend', turns: 1 });
+    // an action Opportunist gave back and left unused is still a turn in which you acted: no guard, no early turn
+    const acted = u.acted || u.oppActs > 0;
+    if (!forced && !acted && !u.moved) u.statuses.push({ id: 'defend', turns: 1 });
     // Drawn Blade: a samurai who made no melee blow this turn puts the blade back in its sheath
     if (u.traits.has('iaido') && u.alive && !u.drew && !this.has(u, 'sheathed')) {
       u.statuses.push({ id: 'sheathed', turns: 99 });
       this.emit({ type: 'status', uid: u.uid, status: 'sheathed', text: `${u.name} sheathes their blade.` });
     }
-    if (!forced && !u.acted && u.traits.has('guardstance') && u.alive) {
+    if (!forced && !acted && u.traits.has('guardstance') && u.alive) {
       u.statuses.push({ id: 'guard', turns: 1, value: 0.5 * traitN(u, 'guardstance') });
       this.emit({ type: 'status', uid: u.uid, status: 'guard', text: `${u.name} raises their guard.` });
     }
     // a status put on a unit during its own turn starts counting from its next turn, so "3 turns" means three turns of benefit
     for (const s of u.statuses) if (!STANCES.has(s.id)) { if (s.fresh) s.fresh = false; else s.turns--; }
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
-    u.ct += (u.moved ? 0 : 20) + (u.acted ? 0 : 20); // waiting brings your next turn sooner
+    u.ct += (u.moved ? 0 : 20) + (acted ? 0 : 20); // waiting brings your next turn sooner
     this.cur = null;
     if (this.war?.escape && u.alive && u.side === 'ally' && !this.edgeDist('ally', u.x, u.z)) this.leave(u); // off the field
     this.checkEnd();
@@ -543,6 +547,7 @@ export class Battle {
     out.set(u.x + ',' + u.z, start);
     if (!this.canMove(u)) return out;
     const max = u.moved ? u.extraMove : this.moveRange(u);
+    const through = traitN(u, 'slippery') >= 2; // Slippery twice over: through the enemy's squares (never stopping on one)
     const q = [start];
     while (q.length) {
       q.sort((a, b) => a.cost - b.cost);
@@ -551,7 +556,7 @@ export class Battle {
         const nx = c.x + dx, nz = c.z + dz;
         if (!this.inside(nx, nz) || this.grid.blocked[this.idx(nx, nz)]) continue;
         const occ = this.unitAt(nx, nz);
-        if (occ && this.hostile(u, occ)) continue;
+        if (occ && this.hostile(u, occ) && !through) continue;
         if (!u.flying && this.groundAt(nx, nz)?.type === 'bones') continue; // Wall of Skeleton
         const dh = this.h(nx, nz) - this.h(c.x, c.z);
         if (!u.flying && (dh > 2 || dh < -4)) continue;
@@ -1100,6 +1105,9 @@ export class Battle {
     mult += u.s.dtypePct?.[dtype] || 0;
     if (physical) for (const [tag, v] of Object.entries(u.s.bane || {})) if (t.tags.includes(tag)) mult += v;
     if (flank === 2 && u.s.sneakDmg) mult += u.s.sneakDmg;
+    // Ambush: every copy past the first makes a sneak attack from hiding +25% harder
+    const ambushPct = sneak ? 0.25 * Math.max(0, traitN(u, 'ambush') - 1) : 0;
+    mult += ambushPct;
     if (flank === 1) mult += 0.1;
     if (flank === 2) mult += 0.25 + (ab.backBonus || 0) * 0.5;
     if (dh >= 2 && physical) mult += 0.1;
@@ -1114,7 +1122,7 @@ export class Battle {
     if (drawn) mult += 0.25;
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
     const critChance = physical || ab.critBonus ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) : 0;
-    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, pierce: shot && u.s.pierce ? u.s.pierce : 0 };
+    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0 };
   }
   attackRoll(u, t, ab, sneak) {
     const c = this.attackCalc(u, t, ab, sneak);
@@ -1150,7 +1158,7 @@ export class Battle {
       if (this.has(t, 'wet') && c.dtype === 'fire') { k *= 0.6; notes.push('Soaked: fire dulled'); }
       if (this.has(t, 'wet') && c.dtype === 'cold') notes.push('Soaked: will freeze');
       if (this.has(t, 'fortress')) k *= 0.5;
-      if (sneak) notes.push('Sneak attack');
+      if (sneak) notes.push(c.ambushPct ? `Sneak attack, Ambush ×${traitN(u, 'ambush')} +${Math.round(c.ambushPct * 100)}%` : 'Sneak attack');
       else if (this.has(t, 'offguard')) notes.push('Off guard: like a sneak attack');
       else if (c.flank === 2) notes.push('From behind +25%');
       else if (c.flank === 1) notes.push('Flank +10%');
@@ -1312,7 +1320,10 @@ export class Battle {
     if (src) src.lastSneak = false;
     if (src && src === this.cur && src.alive && src.traits.has('opportunist') && t.side !== 'neutral') {
       src.extraMove = Math.max(src.extraMove || 0, this.moveRange(src));
-      this.emit({ type: 'callout', uid: src.uid, label: 'Opportunist', text: `${src.name} can move again. (Opportunist)` });
+      // each copy past the first gives the action back after a kill, once more a turn (u.oppActs: used this turn)
+      const again = src.acted && (src.oppActs || 0) < traitN(src, 'opportunist') - 1;
+      if (again) { src.oppActs = (src.oppActs || 0) + 1; src.acted = false; }
+      this.emit({ type: 'callout', uid: src.uid, label: 'Opportunist', text: again ? `${src.name} can move and act again. (Opportunist ×${traitN(src, 'opportunist')})` : `${src.name} can move again. (Opportunist)` });
     }
     if (src && src.s.killHeal) this.heal(src, Math.round(src.maxHp * src.s.killHeal), src);
     // Vengeful (personality): the fall of anyone on their side drives them on

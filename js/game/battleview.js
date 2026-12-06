@@ -1269,7 +1269,8 @@ export class BattleView {
           const cost = [A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.tier ? `T${A.tier}` : ''].filter(Boolean).join(' · ');
           return `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}" data-ab="${id}" ${why ? 'disabled' : ''} title="${esc((A.desc || '') + (why ? ' — ' + why : ''))}">${icon(abilityIcon(A))}<b>${esc(A.name)}</b><small>${esc(why || cost || 'free')}</small>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
         }).join('');
-        const guardLabel = !u.acted && u.traits.has('guardstance') ? 'Guard' : !u.acted && !u.moved ? 'Defend' : 'End turn';
+        const idle = !u.acted && !(u.oppActs > 0); // an action Opportunist gave back does not make the turn an idle one
+        const guardLabel = idle && u.traits.has('guardstance') ? 'Guard' : idle && !u.moved ? 'Defend' : 'End turn';
         const hint = [b.canMove(u) ? 'blue: move' : '', !u.acted ? `red: attack (enemies you can reach are lit too — ${this.touch ? 'tap' : 'click'} one to move in and strike)` : ''].filter(Boolean).join(' · ');
         actions = `<div class="bt-hint">${hint || 'Turn done.'}</div>
           ${skills ? `<div class="bt-skills">${skills}</div>` : ''}

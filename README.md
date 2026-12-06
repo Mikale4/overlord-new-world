@@ -605,10 +605,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Passives stack.** Every passive adds to the others: stats, regeneration, life drain, resistances (multiplied), and
   last stands (a Death Knight with Shaman 9 has Undying and Ancestors' Watch, so it survives two killing blows a
   battle). A battle trait you get twice, from your class and from your race's feature (a Troll thief's Ambush, an Orc
-  warrior's Fury, a Dwarf fighter's Guard Stance), counts twice where it has a number: Block and Deflect roll again,
-  Fury's ceiling rises another +40%, Zone of Control strikes once more a round, Guard Stance adds another +50% counter
-  chance, and Wild Bond keeps summons 2 more turns. Ambush, Slippery and Opportunist are on or off, so a second copy
-  adds nothing to them. The same skill from two classes (Two-Weapon Fighting from Thief and Gunner) is one skill.
+  warrior's Fury, a Dwarf fighter's Guard Stance), counts twice: Block and Deflect roll again, Fury's ceiling rises
+  another +40%, Zone of Control strikes once more a round, Guard Stance adds another +50% counter chance, and Wild Bond
+  keeps summons 2 more turns. Each copy of Ambush past the first adds +25% to your sneak attacks, and with two you start
+  hidden even beside an enemy (a Troll thief). Each copy of Slippery past the first is +1 movement, and with two you
+  walk through enemies' squares, never stopping on one (a Werewolf thief). Each copy of Opportunist past the first
+  gives you your action back after a kill, once more a turn (a Werewolf ranger 2 / thief 1: kill, strike again, and
+  move on). The battle AI takes the action back too. The same skill from two classes (Two-Weapon Fighting from Thief
+  and Gunner) is one skill.
 - **Undead and demons pray to other powers.** A Human Cleric heals with life. Every undead Cleric (or Druid) channels
   negative energy instead, whatever the race: Zombie, Skeleton, Vampire, Dullahan, Death Knight or Ghost:
   - Dark Mending, Dark Cure Wounds and Mass Dark Cure mend the undead, the caster included, and wither the living;

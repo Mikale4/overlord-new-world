@@ -2073,7 +2073,9 @@ export class Game {
   // What you are now, as they see it: your level, your talk, your name, what you are, and what you are wanted for.
   commissionCtx() {
     const S = this.S, P = S.player, race = RACES[P.race] || {}, bountyAt = { ...(S.bounty || {}) };
-    return { lvl: CH.totalLevel(P), attrs: CH.effAttrs(P), persuasion: P.skills?.persuasion || 0, karma: P.karma || 0, exposed: this.exposed(), undead: !!race.undead, heteromorph: race.acceptance !== 'accepted', bounty: Object.values(bountyAt).reduce((s, v) => s + (v || 0), 0), bountyAt };
+    // the best disguise there is (a closed helm, heavy armour and a cloak) on you, for whether any could do
+    const best = CH.disguiseLevel({ race: P.race, equip: { head: 'greathelm', body: 'banded_iron', cloak: 'cloak' } });
+    return { lvl: CH.totalLevel(P), attrs: CH.effAttrs(P), persuasion: P.skills?.persuasion || 0, karma: P.karma || 0, exposed: this.exposed(), undead: !!race.undead, heteromorph: race.acceptance !== 'accepted', unhideable: 1 - best > 0.3, bounty: Object.values(bountyAt).reduce((s, v) => s + (v || 0), 0), bountyAt };
   }
   // Commission them for this many battles, paid now. Returns an error, or null.
   commission(id, battles) {

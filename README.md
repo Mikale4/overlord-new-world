@@ -2839,8 +2839,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Your name.** Most will not work for someone with a dark name (karma) or a bounty. Lakyus wants a good name.
       Gagaran minds only a lot of blood, or a big bounty. Belliba minds a dark name and the E-Rantel guards being
       after you, but not a bounty elsewhere. Tia and Tina ask nothing about your name at all.
-    - **What you are.** Nobody fights beside a monster they can see; a disguise works. Lakyus sees the dead through
-      any disguise. Evileye, undead herself, charges the dead a third less.
+    - **What you are.** Nobody fights beside a monster they can see (more than 30% showing); a disguise works. For
+      some races no disguise is ever enough: a ghost (you can see through it), a Death Knight or a succubus, a naga,
+      birdman or frost giant, a dragon, and just barely an orc, lizardman, troll, quagoa or zern. Lakyus sees the dead
+      through any disguise. Evileye, undead herself, charges the dead a third less.
     - **Who you are to them.** Anyone who dislikes you refuses; anyone who likes you takes 10% off. Belliba has to
       get on with you (talk to him, or Charisma 13). Ilse refuses while the Lantern Wardens hold a grudge, and takes a
       quarter off if they respect you. Evileye works only on Lakyus's word: commission Lakyus first, or save her

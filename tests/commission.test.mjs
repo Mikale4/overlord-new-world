@@ -177,6 +177,14 @@ test('a monster is refused, unless disguised; Lakyus is never fooled about the d
   const e = T(g, 'evileye');
   assert.ok(e.ok, why(e));
   assert.ok(e.lines.some((l) => /a third off/.test(l.text)));
+  g.exposed = () => 1;
+  assert.match(why(T(g, 'moknach')), /a disguise would help/, 'a skeleton can be hidden');
+  // you can see through a ghost: no disguise is ever enough, and they do not pretend otherwise
+  const gh = makeGame({ race: 'ghost' });
+  assert.ok(gh.commissionCtx().unhideable);
+  assert.ok(!g.commissionCtx().unhideable);
+  gh.exposed = () => 0.72;
+  assert.match(why(T(gh, 'moknach')), /no disguise hides it well enough/);
 });
 
 test('hired: paid up front, they follow you and fight; each fight counts, and they go home when it is done', () => {

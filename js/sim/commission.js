@@ -20,7 +20,8 @@
 // of the fight's lessons, like any helper (game/game.js: fewer XP for you), and the hunter takes a cut of the purse.
 //
 // Pure rules on the save state S. ctx (built by the game layer, game/game.js commissionCtx) says what you are now:
-// { lvl, attrs, persuasion, karma, exposed, undead, heteromorph, bounty }.
+// { lvl, attrs, persuasion, karma, exposed, undead, heteromorph, unhideable, bounty, bountyAt }. unhideable: even the best
+// disguise leaves too much of you showing (a ghost, a naga: character.js disguiseLevel).
 import { rankIndex } from './society.js';
 import { fmtCoins } from '../core/math.js';
 
@@ -110,7 +111,7 @@ export function terms(S, id, ctx) {
   // what you are
   if (ctx.heteromorph && H.monster !== 'kin') {
     if (H.seesDead && ctx.undead) add(false, `${n.name.split(' ')[0]} sees the dead in you through any disguise, and will not fight beside you.`);
-    else if (ctx.exposed > 0.3) add(false, 'They can see what you are. Nobody here will fight beside a monster (a disguise would help).');
+    else if (ctx.exposed > 0.3) add(false, ctx.unhideable ? 'They can see what you are, and no disguise hides it well enough. Nobody here will fight beside a monster.' : 'They can see what you are. Nobody here will fight beside a monster (a disguise would help).');
   }
   if (H.monster === 'kin' && ctx.undead) { mult *= 2 / 3; add(true, 'She knows what you are, and minds less than the living would (a third off).'); }
   // your plate

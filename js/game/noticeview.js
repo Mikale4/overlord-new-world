@@ -6,6 +6,9 @@
 //                       look ("?"), and when the bar is full they have seen you ("!"): monsters come for you,
 //                       guards come to arrest you
 //   grey "?"            a monster group lost you and is going back
+// And the stare (violet), in a town that takes you for a monster: over the people who can see you, filling while
+// they work out what you are under your disguise (Game.exposureCheck), "?" past half way, "!" when they cry out.
+// Out of everyone's sight it shows over your own head, eye shut, while it fades.
 // Drawn in the #labels layer, only while you explore.
 import { THREE } from '../render/renderer.js';
 import { GUARD_ROLES, GUARD_RANGE } from './entities.js';
@@ -58,6 +61,18 @@ export class NoticeView {
       const key = 'g:' + e.npcId;
       if (this.draw(host, cam, key, e, d, n, state, n >= 1 ? '!' : n >= 0.5 ? '?' : '')) keep.add(key);
     }
+    // the stare: townsfolk working out what you are (not over a guard already showing his own meter)
+    const st = g.stareView?.();
+    if (st) {
+      let shown = false;
+      for (const e of st.who) {
+        if (!e?.body || keep.has('g:' + e.npcId) || !g.entities.list.includes(e)) continue;
+        const p = e.body.pos, d = Math.hypot(p.x - P.x, p.z - P.z), key = 's:' + e.npcId;
+        const state = st.cried ? 'stare seen' : st.fill >= 0.5 ? 'stare look' : 'stare';
+        if (this.draw(host, cam, key, e, d, st.fill, state, st.cried ? '!' : st.fill >= 0.5 ? '?' : '')) { keep.add(key); shown = true; }
+      }
+      if (!shown && !st.cried && g.player.model && this.draw(host, cam, 's:me', g.player, 0, st.fill, 'stare fade', '')) keep.add('s:me');
+    }
     for (const [id, el] of this.els) if (!keep.has(id)) { el.remove(); this.els.delete(id); }
   }
   draw(host, cam, key, e, d, fill, state, mark) {
@@ -76,7 +91,7 @@ export class NoticeView {
     }
     if (el.dataset.s !== state || el.dataset.m !== mark) {
       el.dataset.s = state; el.dataset.m = mark; el.className = `notice ${state}`;
-      el.querySelector('.eye').innerHTML = state === 'far' ? EYE_SHUT : EYE_OPEN;
+      el.querySelector('.eye').innerHTML = state === 'far' || state === 'stare fade' ? EYE_SHUT : EYE_OPEN;
       el.querySelector('.mk').textContent = mark;
     }
     el.querySelector('.bar i').style.width = `${Math.round(Math.min(1, fill) * 100)}%`;

@@ -82,6 +82,9 @@ import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
 const SWORDS_FEE = 1500;
+// How people in town come to see what you are (Game.exposureCheck): the stare that sets them shouting, and how
+// much of it fades each second
+const STARE_AT = 2.5, STARE_FADE = 0.1;
 // What it takes to keep Foresight off the noble's tomb job (more than he pays them), and to pay for Gondo
 // Firebeard's rune research: both this game's numbers
 const FORESIGHT_FEE = 15000;
@@ -906,16 +909,27 @@ export class Game {
   exposureCheck() {
     const S = this.S;
     const place = this.placeAt();
-    if (!place || place === 'greenclaw') { this.exposeT = 0; return; }
+    if (!place || place === 'greenclaw') { this.exposeT = 0; this.starers = []; return; }
     const a = this.acceptance();
-    if (a === 'accepted') return;
-    const ex = this.exposed();
-    if (ex <= 0.05) return;
-    const pos = this.player.body.pos;
-    const w = this.entities.witnesses(pos.x, pos.y, pos.z, 9).filter((e) => !S.npcs[e.npcId]?.inParty);
-    if (!w.length) return;
-    this.exposeT = (this.exposeT || 0) + ex * (isNight(hourOf(S.t)) ? 0.4 : 1) * Math.min(3, w.length);
-    if (this.exposeT < 2.5) return;
+    if (a === 'accepted') { this.starers = []; return; }
+    // The stare (called once a second): people who can see you build it up, by how much of you shows (squared, so
+    // a good disguise takes a long look and a bare monster none), how many are looking (up to three) and the light;
+    // and it eases off by STARE_FADE a second whether or not anyone is looking, so glimpses are forgotten. With three
+    // onlookers by day: undisguised, under a second; the Traveller's Hood alone, about 15 seconds; hood or helm and a
+    // cloak, about two minutes; and with heavy armour as well (95%), never. Two onlookers can't see through a hood
+    // and cloak at all, nor can anyone at night.
+    const ex = this.exposed(), pos = this.player.body.pos;
+    const w = ex > 0.05 ? this.entities.witnesses(pos.x, pos.y, pos.z, 9).filter((e) => !S.npcs[e.npcId]?.inParty) : [];
+    const gain = ex * ex * (isNight(hourOf(S.t)) ? 0.4 : 1) * Math.min(3, w.length);
+    const was = this.exposeT || 0;
+    this.exposeT = Math.max(0, was + gain - STARE_FADE);
+    // the three nearest who can see you: the stare meter goes over their heads (game/noticeview.js)
+    this.starers = w.map((e) => [e, Math.hypot(e.body.pos.x - pos.x, e.body.pos.z - pos.z)]).sort((p, q) => p[1] - q[1]).slice(0, 3).map(([e]) => e);
+    if (this.exposeT < STARE_AT) {
+      // halfway: a warning, so you can step out of sight or move on before it comes to shouting
+      if (a === 'hostile' && was < STARE_AT / 2 && this.exposeT >= STARE_AT / 2) this.ui.toast('People are giving you second looks. Keep moving, or get out of sight.');
+      return;
+    }
     this.exposeT = 0;
     if (a === 'hostile') {
       for (const e of w) { e.flee = 6; const n = S.npcs[e.npcId]; if (n) remember(n, dayOf(S.t), 'Saw a monster walking in town', { fear: 30, aff: -15 }); }
@@ -923,6 +937,7 @@ export class Game {
       this.ui.toast(`"A ${RACES[S.player.race].name.toLowerCase()}! Monster! Guards!"`);
       this.addBounty(place, 0, 'Monster sighting');
       this.alarm = { place, t: S.t };
+      this.stareCry = { who: this.starers, until: performance.now() + 2500 }; // "!" over the ones who cried out
     } else if (a === 'shunned' && !S.flags['shunned.warned.' + place]) {
       S.flags['shunned.warned.' + place] = 1;
       this.ui.toast('People stare at you and pull their children away. Merchants will charge you more here.');
@@ -930,6 +945,14 @@ export class Game {
       S.flags['awe.' + place] = 1;
       this.ui.toast('People stop and stare at your wings. Some make the sign of the gods; others look afraid.');
     }
+  }
+  // The stare meter (game/noticeview.js), where people take you for a monster when they see what you are: how full
+  // it is (1 = they cry out), who is looking, and for a moment after, the ones who cried out.
+  stareView() {
+    if (this.acceptance() !== 'hostile') return null;
+    if (this.stareCry && performance.now() < this.stareCry.until) return { fill: 1, who: this.stareCry.who, cried: true };
+    const fill = (this.exposeT || 0) / STARE_AT;
+    return fill > 0.001 ? { fill, who: this.starers || [], cried: false } : null;
   }
   // Whether the guards here are after you: a bounty in this place, or a monster (you, undisguised) seen in town.
   wantedHere() {

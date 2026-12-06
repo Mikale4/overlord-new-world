@@ -531,6 +531,14 @@ body.film::after { content: ''; position: fixed; inset: 0; pointer-events: none;
 .notice.seen .mk { animation: noticePop .35s ease-out; }
 .notice.lost { color: #a8a6a0; opacity: 0.8; }
 .notice.lost .bar { visibility: hidden; }
+/* the stare (townsfolk seeing through your disguise): violet, so it never reads as a guard or a monster noticing you */
+.notice.stare { color: #c9a8ff; border-color: rgba(185,150,255,0.35); }
+.notice.stare .bar i { background: linear-gradient(90deg, #d8c4ff, #9a62f0); }
+.notice.stare.look { color: #b07cff; border-color: rgba(176,124,255,0.6); }
+.notice.stare.look .eye { animation: noticeLook 0.9s ease-in-out infinite; }
+.notice.stare.fade { opacity: 0.7; }
+.notice.stare.seen { color: #ff5a3c; border-color: rgba(255,90,60,0.6); }
+.notice.stare.seen .bar i { background: linear-gradient(90deg, #ff8a5a, #e0301c); }
 @keyframes noticeLook { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-2px); } 70% { transform: translateX(2px); } }
 @keyframes noticePop { from { transform: translateX(-50%) scale(1.9); opacity: 0.3; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 

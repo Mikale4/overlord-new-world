@@ -198,11 +198,42 @@ test('a disguised vampire: the hood alone gets you served and hired, hood, cloak
   assert.equal(g.exposed(), 0.05);
   // the townsfolk never put it together: no stare builds up however long you stand among them
   assert.equal(g.placeAt(), 'erantel');
-  g.exposeT = 0;
-  g.entities.witnesses = () => [{ npcId: 'x' }, { npcId: 'y' }, { npcId: 'z' }];
-  for (let i = 0; i < 120; i++) g.exposureCheck();
+  g.S.t = 2 * DAY + 12 * 3600; // midday
+  const P = g.player.body.pos, folk = ['w', 'x', 'y', 'z'].map((id, i) => ({ npcId: id, body: { pos: { x: P.x + 8 - i * 2, y: P.y, z: P.z } } }));
+  let crowd = folk.slice(1); // x, y and z: 6, 4 and 2 paces off
+  g.entities.witnesses = () => crowd;
+  const toasts = []; g.ui.toast = (t) => toasts.push(t);
+  const secs = (n) => { for (let i = 0; i < n && !g.alarm; i++) g.exposureCheck(); };
+  // the townsfolk never put it together: no stare builds up however long you stand among them
+  g.exposeT = 0; secs(600);
   assert.equal(g.exposeT, 0);
   assert.equal(g.alarm, undefined);
+  // hood and cloak, no heavy armour: three people need a couple of minutes' good look by day; two never see through it
+  g.S.player.equip.body = 'leather_armor';
+  assert.equal(g.exposed(), 0.2);
+  crowd = folk.slice(1, 3); secs(600);
+  assert.equal(g.alarm, undefined, 'two onlookers never see through a hood and cloak');
+  assert.equal(g.stareView(), null, 'and no stare meter shows');
+  crowd = folk; secs(75); // four now: the three nearest count, and wear the meter
+  assert.equal(g.alarm, undefined, 'not inside a minute and more');
+  assert.ok(toasts.some((t) => /second looks/.test(t)), 'a warning before it comes to shouting');
+  let sv = g.stareView();
+  assert.ok(sv.fill > 0.5 && sv.fill < 1 && !sv.cried, `the stare meter, past half: ${sv.fill}`);
+  assert.deepEqual(sv.who.map((e) => e.npcId), ['z', 'y', 'x'], 'over the three nearest who can see you');
+  // step out of sight and the stare fades
+  const half = g.exposeT; crowd = []; secs(5);
+  assert.ok(g.exposeT < half, 'glimpses are forgotten');
+  assert.deepEqual(g.stareView().who, [], 'nobody looking: the fading meter goes over your own head');
+  crowd = folk.slice(1); secs(300);
+  assert.ok(g.alarm, 'but linger in a crowd and they see what you are');
+  sv = g.stareView();
+  assert.ok(sv.cried && sv.fill === 1 && sv.who.length === 3, '"!" over the ones who cried out');
+  g.stareCry = null;
+  // with nothing hiding you, they see it at once
+  g.alarm = undefined; g.exposeT = 0;
+  for (const s of ['head', 'cloak']) g.S.player.equip[s] = null;
+  let n = 0; while (!g.alarm && n < 10) { g.exposureCheck(); n++; }
+  assert.ok(g.alarm && n <= 2, `undisguised: seen in ${n} s`);
 });
 
 test('resting restores, and time advances honestly; something of the story about to happen wakes you to ask', async () => {

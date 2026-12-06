@@ -979,7 +979,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Hire mercenaries for a daily wage, befriend NPCs into companions (a good-hearted one leaves if your karma falls
   below −300).
 - Heteromorphic races are feared or attacked in human towns until you hide your face — or until E-Rantel becomes
-  the Sorcerer Kingdom, after which they are tolerated.
+  the Sorcerer Kingdom, after which they are tolerated. How well you are hidden shows as Disguise on the inventory
+  screen: a Traveller's Hood & Mask 70%, a closed helm 80%, a cloak over either +10%, and heavy body armour with
+  them +15% (95% at most). The hood alone is enough for shops, the Guild and hired swords to deal with you, but
+  people who can see you slowly work out what you are, faster in a crowd and slower at night, and the stare fades
+  when you step out of sight. A violet stare meter, drawn like the notice meter, shows it over the (up to three)
+  people looking, "?" past halfway (with a warning) and "!" when they cry out; out of sight it shows over your own
+  head, eye shut, while it drains. With three people looking by day: undisguised, under a
+  second; the hood, about 15 seconds; hood or helm and a cloak, about two minutes (two people never see through
+  that, nor anyone at night); 95%, never.
 - Found your own guild (needs level 10, a property (a house, or the manor on your land), Iron rank or 5 quest deeds, 200c), then create custom guild NPCs
   Nazarick-style from a level budget that grows with your level: race, class, level, karma, looks, personality,
   setting, backstory.

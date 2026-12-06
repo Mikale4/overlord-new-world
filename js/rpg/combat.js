@@ -670,6 +670,7 @@ export class Battle {
   healEffect(ab, t) {
     const undead = t.tags.includes('undead');
     if (ab.energy === 'spirit') return t.tags.includes('construct') ? 'none' : 'heal'; // spirits mend the living and the dead
+    if (ab.energy === 'none') return 'heal'; // no energy at all (Clean): it does the same for anyone
     if (ab.energy === 'negative') return undead ? 'heal' : ab.harmLiving && !t.tags.includes('construct') ? 'harm' : 'none';
     return undead ? 'harm' : 'heal';
   }

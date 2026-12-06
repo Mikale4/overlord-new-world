@@ -598,6 +598,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   negative energy instead, whatever the race: Zombie, Skeleton, Vampire, Dullahan, Death Knight or Ghost:
   - Dark Mending, Dark Cure Wounds and Mass Dark Cure mend the undead, the caster included, and wither the living;
     the battle preview warns before you aim one at a living friend.
+  - Every other healing spell an undead can learn turns too: Heavy Recover from a tome becomes Heavy Dark Recover,
+    Cure Disease becomes Purge, a Paladin's Lay on Hands becomes Touch of the Grave, and so on (a test checks that
+    none is left that would burn its caster). A Shaman's Spirit Mend needs no change: spirits mend the living and
+    the dead alike, in battle and out of it. A Scroll of Light Healing is still life written down, and burns an
+    undead reader's target.
+  - Any undead race can become a Necromancer without the tome of negative energy (after 3 Mage levels).
   - Unholy Smite replaces Holy Smite, and Desecrate (defiled ground that heals your undead and withers living foes)
     replaces Consecrate.
   - Rebuke Life (living enemies only) replaces Turn Undead, and the summon calls a wraith instead of an angel.

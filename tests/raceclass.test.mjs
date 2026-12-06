@@ -213,3 +213,28 @@ test('every undead race heals with negative energy, and its healing mends it', a
     assert.ok(u.hp > h0, `${race}: its own healing mends it (${h0} -> ${u.hp})`);
   }
 });
+
+test('no healing an undead can learn burns it: every class and tome heal has a negative-energy form', async () => {
+  const { ABILITIES } = await import('../js/data/abilities.js');
+  const { CLASSES } = await import('../js/data/classes.js');
+  // what a job grants, and every tiered spell (tomes and scrolls teach those); racial classes of living races and
+  // items keep their own light, and say so
+  const learnable = new Set(Object.values(ABILITIES).length ? Object.keys(ABILITIES).filter((id) => ABILITIES[id].tier) : []);
+  for (const cl of Object.values(CLASSES)) if (!cl.racial) for (const ids of Object.values(cl.grants || {})) ids.forEach((id) => learnable.add(id));
+  const heals = [...learnable].filter((id) => ABILITIES[id]?.kind === 'heal' && !ABILITIES[id].revive && !['negative', 'spirit', 'none'].includes(ABILITIES[id].energy));
+  assert.ok(heals.includes('light_healing') && heals.includes('heavy_recover') && heals.includes('lay_on_hands'));
+  for (const id of heals) {
+    const f = CH.raceSwap({ race: 'death_knight' }, id);
+    assert.equal(ABILITIES[f]?.energy, 'negative', `${id} becomes ${f}, which must be negative energy`);
+    if (ABILITIES[id].school === 'divine' && f !== 'purge') assert.ok(ABILITIES[f].power >= ABILITIES[id].power * 0.9, `${f} is no weaker than ${id}`);
+  }
+  // a Shaman's Spirit Mend is neither: spirits mend the living and the dead, in battle and out of it
+  assert.equal(ABILITIES.spirit_mend.energy, 'spirit');
+});
+
+test('the Necromancer\'s "or be undead" means every undead race', async () => {
+  const { RACES } = await import('../js/data/races.js');
+  const { CLASSES } = await import('../js/data/classes.js');
+  const alt = CLASSES.necromancer.req.find((r) => r.anyOf).anyOf.find((r) => r.race).race;
+  for (const r of Object.keys(RACES)) assert.equal(alt.includes(r), !!RACES[r].undead, r);
+});

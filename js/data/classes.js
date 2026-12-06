@@ -76,7 +76,7 @@ export const CLASSES = {
     req: [{ cls: 'cleric', lvl: 5 }, { flag: 'temple_ordained', text: 'Be ordained at the Temple of the Four Gods' }, { deed: 'healed', n: 400, text: 'Heal 400 HP in total' }],
     grants: { 1: ['middle_cure'], 3: ['turn_undead'], 9: ['mass_cure'], 10: ['raise_dead'] }, desc: 'An ordained servant of the gods. Raise Dead is a 5th-tier spell: it needs a divine caster level of 20 (cleric 10 and priest 10, say), so a priest who wants it keeps up their cleric levels.' },
   necromancer: { name: 'Necromancer', tier: 'advanced', max: 15, hp: 5, mp: 5, sp: 0, bab: 0.25, growth: { int: 0.6, wis: 0.2 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
-    req: [{ cls: 'mage', lvl: 3 }, { anyOf: [{ item: 'tome_negative_energy' }, { race: ['skeleton', 'zombie', 'vampire'] }], text: 'Study a tome of negative energy (or be undead)' }],
+    req: [{ cls: 'mage', lvl: 3 }, { anyOf: [{ item: 'tome_negative_energy' }, { race: ['skeleton', 'zombie', 'vampire', 'dullahan', 'death_knight', 'ghost'] }], text: 'Study a tome of negative energy (or be undead)' }],
     grants: { 1: ['touch_of_undeath'], 2: ['fear'], 3: ['summon_skeleton'], 5: ['animate_dead'], 11: ['negative_burst'] }, desc: 'Magic of death. Ainz Ooal Gown\'s own specialty, many levels beyond.' },
   summoner: { name: 'Summoner', tier: 'advanced', max: 10, hp: 5, mp: 5, sp: 0, bab: 0.25, growth: { int: 0.45, cha: 0.35 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     req: [{ cls: 'mage', lvl: 5 }, { attr: 'int', n: 16 }, { deed: 'spells', n: 60, text: 'Cast 60 spells' }],

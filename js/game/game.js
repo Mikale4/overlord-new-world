@@ -4480,7 +4480,8 @@ export class Game {
       const parts = [];
       for (const x of who) {
         const undead = !!RACES[x.race]?.undead;
-        if (A.energy === 'negative' ? !undead : undead) { parts.push(A.energy === 'negative' ? `${x.name} is alive and ${A.harmLiving ? 'would be withered' : 'cannot be mended by it'}` : `${x.name} is undead and would be burned`); continue; }
+        // spirits mend the living and the dead alike, as in battle (rpg/combat.js healEffect)
+        if (A.energy !== 'spirit' && A.energy !== 'none' && (A.energy === 'negative' ? !undead : undead)) { parts.push(A.energy === 'negative' ? `${x.name} is alive and ${A.harmLiving ? 'would be withered' : 'cannot be mended by it'}` : `${x.name} is undead and would be burned`); continue; }
         const max = CH.derived(x).maxHp, before = x.hp;
         x.hp = Math.min(max, x.hp + amt);
         const got = Math.round(x.hp - before);

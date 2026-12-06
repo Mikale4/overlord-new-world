@@ -50,7 +50,7 @@ sp('rabbit_foot', 'Rabbit Foot', 1, 'arcane', 'buff', { range: 4, target: 'ally'
   'Quick feet for an ally within 4 cells: Hasted for 2 turns.');
 sp('camouflage', 'Camouflage', 1, 'nature', 'buff', { target: 'self', selfStatus: [['hidden', 1, 2]], field: false },
   'Blend into your surroundings: Hidden for 2 turns.');
-sp('clean', 'Clean', 1, 'arcane', 'heal', { range: 5, target: 'ally', base: 0, power: 0, stat: 'heal', cleanse: ['wet', 'blind'] },
+sp('clean', 'Clean', 1, 'arcane', 'heal', { range: 5, target: 'ally', base: 0, power: 0, stat: 'heal', energy: 'none', cleanse: ['wet', 'blind'] },
   'Scour an ally within 5 cells clean: dries them and clears grime from their eyes (ends Soaked and Blinded).');
 sp('compass', 'Compass', 1, 'arcane', 'utility', { target: 'self', field: true, fieldOnly: true, fieldFx: 'compass' },
   'Outside battle: tells you the way and the distance to the nearest town or village.');

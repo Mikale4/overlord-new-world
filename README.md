@@ -59,7 +59,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Times are on the 12-hour clock with am and pm ("7:30 pm", "12:00 am" for midnight), on the HUD and everywhere
   else: shop hours, the coach board, war marches, the Tomb's daily rounds, the time an event will come. Under the
   clock the HUD shows the day you are on, counted from the day you arrived (**Day 1**, **Day 2**...), beside the
-  calendar date; the journal dates every entry the same way (tests/clock.test.mjs).
+  calendar date; the journal dates every entry the same way (tests/clock.test.mjs). The dates in this README count
+  the day you arrive as day 0, so "day 5" here is **Day 6** on the HUD.
 - 42 canon events run on their own schedule, starting the day you arrive: the knights' raids on frontier villages,
   Carne and Gazef, the Sunlight Scripture, Momon and Nabe in E-Rantel, Hamsuke, Clementine and the Dance of Death,
   the Shalltear incident, the lizardmen war, the Re-Estize capital troubles, the Katze Plains massacre (around day 160),
@@ -109,6 +110,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Once Momon has tamed it, it no longer yields. Either way Momon finds an empty hollow, and with the forest edge
     left without a master its monsters come out stronger and in greater numbers (two more bands, three levels
     higher, one more in each).
+  - **Hamsuke in your guild** is a magical beast, not one of the peoples, and fights as itself: Bite, Tail Lash
+    and its Aura of Despair, with the Wise King's own stats at its level. Its sheet says so ("Magical Beast · Wise
+    King of the Forest") and shows the stats it fights with. The attribute points it earns count in battle as they
+    would for anyone of its level: Constitution its HP, SP, defence and fortitude; Strength (or Dexterity, the
+    higher) its damage and technique; Dexterity its accuracy, evasion and speed; Wisdom its magic defence; Charisma
+    the hold of its fear. Its personality counts too (Loyal to a fault's defence, a glutton's HP). It wears no
+    person's gear (no weapon, armour or ring will go on it), and anything a beast had on from an older save goes back
+    into your pack when you load. Every beast or undead you make for your guild works the same way, and its sheet
+    names its kind (Beast, Undead, Demon...) (rpg/character.js attrGain, equipProblem; tests/monster_companion.test.mjs).
   - **Momon's herb trip** is an event you can go and watch as it happens. Stay close to his party for too long and
     Momon warns you off; do it again and he and Nabe fight you (they knock you down, they do not kill you). If
     Nfirea or Momon thinks well of you, you can ask to come along instead.

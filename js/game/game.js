@@ -456,6 +456,12 @@ export class Game {
     // Clementine joined before she could hold a stiletto in each hand: her second one, in her off hand
     const clem = S.companions?.clementine;
     if (clem?.preset === 'clementine' && clem.equip?.main === 'stiletto_clem' && !clem.equip.off) clem.equip.off = 'stiletto_clem';
+    // a beast in your service was once let put on a person's gear, which it never fought with: back into the pack
+    for (const c of Object.values(S.companions || {})) if (c.monster || c.beast) for (const [slot, id] of Object.entries(c.equip || {})) {
+      if (!id) continue;
+      CH.invAdd(S.inv, id, 1, CH.garmentCol(c, slot)); c.equip[slot] = null;
+      S.journal?.push({ t: S.t, text: `${c.name} cannot use ${ITEMS[id]?.name || id}: it is back in your pack.`, important: false });
+    }
     TL.applyTailors(S.npcs); // the tailors, in a save from before they tailored
     BB.applyBarbers(S.npcs);
     // the guild's members were once on the road to the Tomb; now, as in the story, they are only talked about
@@ -4494,6 +4500,13 @@ export class Game {
   // ------------------------------------------------------------------ NPCs you create (rpg/creation.js)
   monsterAlly(c) {
     const u = unitFromMonster(c.monster, 'ally', { lvl: CH.totalLevel(c), name: c.name, uid: c.id, controlled: c.tactic !== 'auto' });
+    // the attribute points spent on it (character.js attrGain): on top of what its kind has at its level
+    const G = CH.attrGain(c);
+    if (G) {
+      u.maxHp = Math.max(1, u.maxHp + G.maxHp); u.maxSp = u.sp = Math.max(0, u.maxSp + G.maxSp);
+      u.s.dmg = u.s.dmg.map((x) => Math.max(1, x + G.hit));
+      for (const k of ['def', 'mdef', 'acc', 'eva', 'crit', 'fort', 'patk', 'pres', 'speed']) u.s[k] = Math.max(0, u.s[k] + G[k]);
+    }
     const d = CH.derived(c);
     u.hp = Math.max(1, Math.round(u.maxHp * Math.min(1, c.hp / d.maxHp)));
     u.ref = c; u.madeRef = true;

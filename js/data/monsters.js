@@ -9,7 +9,7 @@ export const MONSTERS = {
   wolf: { name: 'Grey Wolf', lvl: 2, model: 'wolf', tags: ['beast'], hp: 0.8, atk: 0.85, def: 0.6, eva: 8, move: 6, abilities: ['bite', 'howl'], loot: [['wolf_pelt', 0.8, 1, 1], ['raw_meat', 0.7, 1, 2]], coin: [0, 0], dtype: 'pierce' },
   dire_wolf: { name: 'Dire Wolf', lvl: 7, model: 'dire_wolf', tags: ['beast'], hp: 1.1, atk: 1.05, def: 0.8, eva: 6, move: 6, abilities: ['bite', 'howl'], loot: [['wolf_pelt', 1, 1, 2], ['raw_meat', 0.8, 1, 3]], coin: [0, 0], dtype: 'pierce' },
   boar: { name: 'Wild Boar', lvl: 3, model: 'boar', tags: ['beast'], hp: 1.1, atk: 0.9, def: 1, move: 5, abilities: ['bite'], loot: [['boar_hide', 0.85, 1, 1], ['raw_meat', 0.9, 1, 3]], coin: [0, 0], dtype: 'pierce' },
-  hamsuke: { name: 'Wise King of the Forest', lvl: 30, model: 'hamster', tags: ['beast', 'boss'], hp: 3.2, atk: 1.4, def: 1.2, eva: 10, move: 5, abilities: ['bite', 'tail_lash', 'fear_aura'], loot: [], coin: [0, 0], dtype: 'slash', unique: true,
+  hamsuke: { name: 'Wise King of the Forest', kind: 'Magical Beast', lvl: 30, model: 'hamster', tags: ['beast', 'boss'], hp: 3.2, atk: 1.4, def: 1.2, eva: 10, move: 5, abilities: ['bite', 'tail_lash', 'fear_aura'], loot: [], coin: [0, 0], dtype: 'slash', unique: true,
     desc: 'A giant silver-furred beast that has ruled the southern Great Forest for two centuries. Its tail is like a steel whip.' },
   soul_eater: { name: 'Soul Eater', lvl: 34, model: 'soul_eater', tags: ['undead', 'beast', 'boss'], hp: 2.6, atk: 1.4, def: 1.1, move: 6, abilities: ['bite', 'fear_aura', 'drain_strike'], loot: [['ectoplasm', 1, 2, 4], ['bone_dust', 1, 2, 5]], coin: [0, 0], resist: { negative: -1, holy: 1.5, poison: 0 }, immune: ['poison', 'sleep', 'fear', 'charm'] },
 
@@ -226,6 +226,12 @@ MONSTERS.hamsuke_tomb = { ...MONSTERS.hamsuke, name: 'Hamsuke', unique: false, d
 // The creatures the story's summoning spells call that the bestiary above does not have (data/canon_magic.js).
 for (const [id, m] of Object.entries(CANON_SUMMONS)) if (!MONSTERS[id]) MONSTERS[id] = m;
 
+// What a monster is, in a word, for a sheet: its own (kind: Hamsuke is a magical beast, not one of the peoples), else by its tags.
+const KINDS = [['undead', 'Undead'], ['demon', 'Demon'], ['angel', 'Angel'], ['dragon', 'Dragon'], ['construct', 'Construct'], ['spirit', 'Spirit'], ['beast', 'Beast'], ['demihuman', 'Demi-human'], ['human', 'Human']];
+export function monsterKind(m) {
+  if (!m) return 'Monster';
+  return m.kind || KINDS.find(([t]) => (m.tags || []).includes(t))?.[1] || 'Monster';
+}
 export function monsterStats(id, lvl) {
   const m = MONSTERS[id];
   const L = lvl || m.lvl;

@@ -607,8 +607,22 @@ export function changeRace(c, race) {
 
 export function spendAttr(c, a) {
   if (c.attrPoints <= 0 || !ATTRS.includes(a)) return false;
+  if (c.monster && !c.baseAttrs) c.baseAttrs = { ...c.attrs }; // what it had before the first point (attrGain)
   c.attrPoints--; c.attrs[a]++;
   return true;
+}
+// A monster in your service (c.monster: Hamsuke, a beast or undead you made) fights in its own body, with its own
+// attacks (game.js monsterAlly): its level sets its strength, and the attribute points you have spent on it and its
+// personality (Loyal to a fault's defence, a glutton's HP) add what they would add to anyone else of its level.
+// null: neither adds anything.
+export function attrGain(c) {
+  if (!c.monster) return null;
+  const d = derived(c), d0 = derived({ ...c, attrs: c.baseAttrs || c.attrs, traits: [] });
+  const h = hitDamage(d), h0 = hitDamage(d0), r = (x) => Math.round(x * 10) / 10;
+  const g = { maxHp: d.maxHp - d0.maxHp, maxSp: d.maxSp - d0.maxSp, hit: Math.round((h[0] + h[1] - h0[0] - h0[1]) / 2),
+    def: r(d.def - d0.def), mdef: r(d.mdef - d0.mdef), acc: r(d.acc - d0.acc), eva: r(d.eva - d0.eva), crit: r(d.crit - d0.crit),
+    fort: r(d.fort - d0.fort), patk: r(d.patk - d0.patk), pres: r(d.pres - d0.pres), speed: r(d.speed - d0.speed) };
+  return Object.values(g).some((v) => v) ? g : null;
 }
 
 export function addDeed(c, k, n = 1) { c.deeds[k] = (c.deeds[k] || 0) + n; }
@@ -698,6 +712,9 @@ export function equipProblem(c, id, slot) {
   const it = ITEMS[id];
   if (!it) return 'Unknown item';
   if (!slotFor(it, c)) return 'Not equipment';
+  // a beast in your service (Hamsuke, a wolf you raised, a horse) fights in its own body (game.js monsterAlly), not
+  // with a person's weapons, armour or rings
+  if (c.monster || c.beast) return `${c.name || 'A beast'} fights in its own body, with tooth and claw: it has no use for a person's gear`;
   if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
   if (RACES[c.race]?.noGear && !['acc1', 'acc2'].includes(slotFor(it, c))) return 'A dragon wears nothing but rings and an amulet';
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';

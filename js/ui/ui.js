@@ -9,7 +9,7 @@ import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
 import { ITEMS, RECIPES, RARITY_COLOR, isEquip, canTemper } from '../data/items.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
-import { MONSTERS } from '../data/monsters.js';
+import { MONSTERS, monsterKind } from '../data/monsters.js';
 import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
@@ -22,7 +22,7 @@ import { startingKit, RACE_KITS } from '../data/kits.js';
 import { lookForChar, modelForChar } from '../game/entities.js';
 import { Portrait } from '../render/portrait.js';
 import * as PER from '../data/personality.js';
-import { CLASS_STYLE, CLASS_TRAITS, TRAITS } from '../rpg/traits.js';
+import { CLASS_STYLE, CLASS_TRAITS, TRAITS, monsterTraits } from '../rpg/traits.js';
 import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
@@ -776,6 +776,9 @@ export class UI {
   tab_char(body) {
     this.selector(body, true);
     const g = this.g, c = this.charSel(), d = CH.derived(c), A = CH.effAttrs(c), L = CH.totalLevel(c);
+    // a monster in your service (Hamsuke, a beast you made) fights in its own body (game.js monsterAlly): its sheet
+    // shows what it is, the stats it fights with and its kind's own attacks
+    const M = c.monster && MONSTERS[c.monster], mu = M ? g.monsterAlly(c) : null;
     const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0 };
     const nextXP = CH.xpToNext(L + c.pendingLevels);
     const pb = CH.passiveBreakdown(c), hit = CH.hitDamage(d);
@@ -786,12 +789,13 @@ export class UI {
     const box = el('div', 'charsheet');
     box.innerHTML = `
       <div class="cols2"><div>
-        <h2>${esc(c.name)} <small>${esc(RACES[c.race].name)} · Level ${L}${(c.peak || 0) > L ? ` of ${L + c.pendingLevels}: ${c.pendingLevels} to choose` : ''}</small></h2>
-        <p>${esc(CH.buildLabel(c))}<br><span class="muted">Racial levels ${CH.racialLevel(c)} · Job levels ${CH.jobLevel(c)} · Karma ${c.karma} (${CH.karmaLabel(c.karma)})</span></p>
+        <h2>${esc(c.name)} <small>${esc(M ? `${monsterKind(M)} · ${M.name}` : RACES[c.race].name)} · Level ${L}${(c.peak || 0) > L ? ` of ${L + c.pendingLevels}: ${c.pendingLevels} to choose` : ''}</small></h2>
+        ${M ? `<p>Karma ${c.karma} (${CH.karmaLabel(c.karma)})<br><span class="muted">Fights in its own body with its kind's own attacks (below), not a weapon or a class's skills. Every level makes it stronger, and so does every attribute point you spend on it; its personality counts too (shown in green beside its stats).</span></p>`
+          : `<p>${esc(CH.buildLabel(c))}<br><span class="muted">Racial levels ${CH.racialLevel(c)} · Job levels ${CH.jobLevel(c)} · Karma ${c.karma} (${CH.karmaLabel(c.karma)})</span></p>`}
         <div class="bar xp"><i style="width:${pct(c.xp, nextXP)}"></i><span>XP ${c.xp}/${nextXP}</span></div>
         <table class="stats">${CH.ATTRS.map((a) => `<tr><td>${CH.ATTR_NAMES[a]}</td><td class="num">${A[a]}</td><td class="muted">${CH.mod(A[a]) >= 0 ? '+' : ''}${CH.mod(A[a])}</td><td>${c.attrPoints ? `<button class="sbtn" data-attr="${a}">+</button>` : ''}</td></tr>`).join('')}</table>
         ${c.attrPoints ? `<p class="hl">${c.attrPoints} attribute point(s) to spend.</p>` : ''}
-      </div><div>
+      </div><div>${M ? this.monsterStats(c, M, mu) : `
         <table class="stats pairs">
           <tr><td>HP</td><td>${Math.round(c.hp)}/${d.maxHp}${B('maxHp')}</td><td>MP</td><td>${Math.round(c.mp)}/${d.maxMp}${B('maxMp')}</td></tr>
           <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}${B('maxSp')}</td><td>Damage</td><td>${hit[0]}–${hit[1]} ${d.dtype}${B('hit')}</td></tr>
@@ -809,7 +813,7 @@ export class UI {
         ${pb.length ? `<div class="pbox"><b>Passives at work</b> <small>(already included in the stats above, shown in green)</small>${pb.map((x) => `<div class="${x.active ? '' : 'off'}"><span class="pn" data-skill="${x.id}">${esc(x.name)}</span> ${x.active ? esc(CH.passiveEffectText(x) || 'active') : `<span class="poff">off — ${esc(x.why)}</span>`}</div>`).join('')}</div>` : ''}
         ${resist.length ? `<p><b>Resistances:</b> ${esc(resist.join(', '))}</p>` : ''}
         ${(d.immune || []).length ? `<p><b>Immune:</b> ${esc(d.immune.join(', '))}</p>` : ''}
-        ${d.sunWeak ? '<p class="warn">Weakened in sunlight.</p>' : ''}${d.armorOver ? '<p class="warn">Wearing armour beyond your training.</p>' : ''}
+        ${d.sunWeak ? '<p class="warn">Weakened in sunlight.</p>' : ''}${d.armorOver ? '<p class="warn">Wearing armour beyond your training.</p>' : ''}`}
       </div></div>`;
     body.appendChild(box);
     this.bind(box, '[data-attr]', (dd) => { CH.spendAttr(c, dd.attr); this.renderTab(); });
@@ -846,12 +850,12 @@ export class UI {
     const ab = el('div');
     const act = CH.actives(c).filter((id) => id !== 'attack'), pas = CH.passives(c);
     const waits = CH.pendingSpells(c);
-    ab.innerHTML = `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">None yet.</p>'}</div>
+    ab.innerHTML = `${M ? this.monsterKit(c, M) : `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">None yet.</p>'}</div>
       ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
       <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
       <h3>Classes</h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
       ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
-      <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>
+      <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`}
       ${c.traits?.length || c.personality ? `<h3>Personality</h3>${(c.traits || []).map((t) => `<p><b>${esc(PER.PERSONA[t]?.name || t)}.</b> ${esc(PER.PERSONA[t]?.desc || '')}</p>`).join('')}${c.personality ? `<p class="muted">${esc(c.personality)}</p>` : ''}` : ''}
       <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
       <h3>Crafts &amp; skills</h3><p>${Object.entries(CH.SKILLS).map(([k, n]) => `${n} ${Math.floor(c.skills[k] || 0)}`).join(' · ')}</p>
@@ -927,6 +931,37 @@ export class UI {
     const cast = c && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} Cast${cost ? ` (${cost})` : ''}</button>` : '';
     return `<div class="abcard ${b && !b.active ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small><em>${esc(A.desc || '')}</em>
       <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>${state}${cast}</div>`;
+  }
+  // The stats a monster in your service fights with (game.js monsterAlly), and what the points spent on it added.
+  monsterStats(c, M, mu) {
+    const G = CH.attrGain(c) || {};
+    const gv = (k, unit = '') => (G[k] ? ` <span class="pbonus" title="From the attribute points you have spent on it, and its personality">(${G[k] > 0 ? '+' : ''}${G[k]}${unit})</span>` : '');
+    const dm = mu.s.dmg.map((x) => Math.round(x));
+    // (its MP is its kind's: what its spells and auras cost, and they cost the same whatever its attributes)
+    return `<table class="stats pairs">
+          <tr><td>HP</td><td>${Math.round(mu.hp)}/${mu.maxHp}${gv('maxHp')}</td><td>SP</td><td>${mu.maxSp}${gv('maxSp')}</td></tr>
+          ${mu.maxMp ? `<tr><td>MP</td><td>${mu.maxMp}</td><td colspan="2"></td></tr>` : ''}
+          <tr><td>Damage</td><td>${dm[0]}–${dm[1]} ${esc(M.dtype || 'blunt')}${gv('hit')}</td><td>Magic def.</td><td>${Math.round(mu.s.mdef)}${gv('mdef')}</td></tr>
+          <tr><td>Defence</td><td>${Math.round(mu.s.def)}${gv('def')}</td><td>Critical</td><td>${Math.round(mu.s.crit)}%${gv('crit', '%')}</td></tr>
+          <tr><td>Accuracy</td><td>${Math.round(mu.s.acc)}${gv('acc')}</td><td>Evasion</td><td>${Math.round(mu.s.eva)}${gv('eva')}</td></tr>
+          <tr><td title="How well its attacks stun, bleed and knock down">Technique</td><td>${Math.round(mu.s.patk)}${gv('patk')}</td><td title="Resistance to being stunned, poisoned, knocked down or bled">Fortitude</td><td>${Math.round(mu.s.fort)}${gv('fort')}</td></tr>
+          <tr><td title="Terror and taunts: how hard its fear takes hold">Presence</td><td>${Math.round(mu.s.pres)}${gv('pres')}</td><td>Move / Speed</td><td>${mu.s.move} / ${Math.round(mu.s.speed)}${gv('speed')}</td></tr>
+        </table>
+        <div class="pbox"><b>What an attribute point adds</b> <small>(each attribute counts in steps of two: its modifier, beside it on the left)</small>
+          <div><b>Strength</b> damage and technique (or Dexterity, if that is the higher)</div>
+          <div><b>Constitution</b> HP (one a point, and ${CH.totalLevel(c)} more each step: one per level), SP, defence, fortitude</div>
+          <div><b>Dexterity</b> accuracy, evasion, critical chance, speed and SP</div>
+          <div><b>Wisdom</b> magic defence</div>
+          <div><b>Charisma</b> presence: the hold of its fear</div>
+          <div><b>Intelligence</b> nothing it uses</div></div>`;
+  }
+  // What a monster in your service fights with: its kind's own attacks and battle traits. Its levels count only as levels.
+  monsterKit(c, M) {
+    const tr = [...monsterTraits(c.monster, M)].filter((t) => TRAITS[t]);
+    return `<h3>How it fights</h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div class="ablist">${(M.abilities || []).filter((id) => ABILITIES[id]).map((id) => this.abCard(id, null)).join('') || '<p class="muted">Tooth and claw.</p>'}</div>
+      ${tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''}
+      <h3>Levels</h3><p class="muted">Its levels are counted under these names, but what they teach a person (a weapon's skills, a class's passives) it does not use: each level makes its own attacks stronger.</p>
+      <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
   }
   // Out-of-battle casting: pick who receives it when it targets one ally.
   castFromSheet(c, id) {
@@ -1583,7 +1618,7 @@ export class UI {
     const jobName = (j) => (j ? CR.NPC_TYPES[j].name : 'Waiting at home');
     const cards = mine.map(([id, m]) => {
       const c = S.companions[id], T = m.job && CR.NPC_TYPES[m.job];
-      const body = c.monster || c.form ? (c.form || c.monster).replace('_', ' ') : `${RACES[c.race].name} ${CH.buildLabel(c)}`;
+      const body = c.form ? c.form.replace('_', ' ') : c.monster ? `${MONSTERS[c.monster] ? `${monsterKind(MONSTERS[c.monster])}: ${MONSTERS[c.monster].name}` : c.monster} ${CH.totalLevel(c)}` : `${RACES[c.race].name} ${CH.buildLabel(c)}`;
       const state = m.pending ? `<span class="warn">Ready ${fmtDate(m.pending)} ${fmtClock(m.pending)}</span>` : T ? `${esc(T.name)}${S.party.includes(id) ? ' · in your party' : T.where === 'with' ? (m.withYou !== false ? ' · with you' : ' · at home') : T.where === 'away' ? ' · out working' : ' · at home'}` : 'Waiting at home';
       return `<div class="pcard mk"><div class="mk-ic">${icon(T?.icon || 'home')}</div><div class="mk-main"><b>${esc(c.name)}</b> <small>${esc(body)} · Lv ${CH.totalLevel(c)} · ${esc(CR.METHODS[m.method]?.name || '')}${m.upkeep ? ` · upkeep ${m.upkeep}c/day` : ''}${m.mpReserve ? ` · binds ${m.mpReserve} MP` : ''}</small>
         <div class="muted">${state}</div>

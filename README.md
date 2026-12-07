@@ -1082,6 +1082,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   through any disguise, so a ghost or other undead cleric needs karma 150 and standing 50 as well, and any monster
   seen for one needs that standing. Father Anselm is wary of a monster, never violent, so the dead can ask him. The
   Priest class then wants its other conditions (Cleric 5, 400 HP healed in all).
+- **Gifts at a temple's altar buy back a bad name, up to a point.** Give 50c, 5, 25, 50, 100 or 250 gold, each at the
+  same rate: a point of karma for every 25c (5 gold is +20, 100 gold +400), and the temple's standing a point for
+  every 50c. Each gift shows what it will buy before you give it, the altar shows your karma and your purse, and
+  after a gift you can give again straight away. One more choice gives just what it takes to reach the next mark
+  in one go: from Evil, enough to be counted Neutral (−149); from there, enough to reach 100. **No gold buys karma
+  past 100.** A gift that would take you past it buys only up to 100; at 100 or more a gift buys none (the temple
+  still thanks you, and its standing still rises) until your karma falls below 100 again. Karma earned past 100 by
+  deeds is never taken back by giving. So a name the Four count Good (150), and the karma 150 an undead cleric needs
+  to be ordained, have to be earned. The undead can give, though the altar will not hear them pray.
 - How well you are hidden shows as Disguise on the inventory
   screen: a Traveller's Hood & Mask 70%, a closed helm 80%, a cloak over either +10%, and heavy body armour with
   them +15% (95% at most). The hood alone is enough for shops, the Guild and hired swords to deal with you, but

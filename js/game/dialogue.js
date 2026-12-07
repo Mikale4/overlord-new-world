@@ -1380,6 +1380,14 @@ function companion(g, id) {
   };
 }
 
+// What the temple's offering box takes: copper for each point of karma, and the gifts offered (50c up to 250 gold).
+// Gold buys a name back up only so far: no gift lifts your karma past DONATION_CAP, and at or past it a gift buys none
+// (the temple's standing still rises); a good name beyond that is earned. The marks a single gift can bring you up to:
+// Neutral's lowest (rpg/character.js karmaLabel), then the cap.
+export const DONATION_RATE = 25;
+export const DONATION_CAP = 100;
+export const DONATIONS = [50, 500, 2500, 5000, 10000, 25000];
+const KARMA_MARKS = [-149, DONATION_CAP];
 // An altar: the temple's, where the priest who keeps it may or may not be in at the moment, or the old one in the
 // crypt under E-Rantel's cemetery, which belongs to nobody the temple would own.
 function altar(g, at) {
@@ -1401,16 +1409,30 @@ function altar(g, at) {
   // the temple's orphans (rpg/family.js), for anyone with a home to give one
   if (here) opts.push({ label: 'Ask about the orphans the temple keeps', fn: () => orphanage(g, temple, { label: 'Back', fn: () => altar(g, at) }) });
   opts.push({ label: 'Pray for a while (30 min)', fn: () => { g.advanceTime(1800); const c = pc(g); if (RACES[c.race].undead) return { who: 'Altar of the Four', text: 'The holy symbols seem to press against your skin like a hand pushing you away. Nothing answers you.', opts: [bye('Leave')] }; c.mp = Math.min(CH.derived(c).maxMp, c.mp + 5); CH.addKarma(c, 1); return { who: 'Altar of the Four', text: 'You kneel. For a while, the noise of the world falls away.', opts: [bye('Rise')] }; } });
-  for (const amt of [50, 500]) opts.push({ label: `Donate ${fmtCoins(amt)} to the temple`, off: S.coin < amt, fn: () => {
+  // Gifts to the temple, from a few coppers to a fortune, all at the one rate (DONATION_RATE copper a point of karma) but
+  // never past DONATION_CAP, and the gift that would bring your name up to the next mark in one go.
+  const c = pc(g), gain = (amt) => Math.max(0, Math.min(Math.floor(amt / DONATION_RATE), Math.floor(DONATION_CAP - c.karma)));
+  const give = (amt) => () => {
     if (S.coin < amt) return null;
-    S.coin -= amt; CH.addKarma(pc(g), amt / 25); g.factionRep('temple', amt / 50);
-    if (here && !here.stub) remember(here, dayOf(S.t), 'Gave to the temple', { aff: amt >= 500 ? 4 : 1 });
-    const text = here ? `${here.name} murmurs a blessing as the coins drop into the offering box.` : 'The coins drop into the offering box. Nobody is here to see it but the Four.';
-    return { who: 'Altar of the Four', text, opts: [bye('Leave')] };
-  } });
+    const before = CH.karmaLabel(c.karma), got = gain(amt);
+    S.coin -= amt; CH.addKarma(c, got); g.factionRep('temple', amt / 50);
+    if (here && !here.stub) remember(here, dayOf(S.t), 'Gave to the temple', { aff: amt >= 5000 ? 10 : amt >= 500 ? 4 : 1 });
+    const after = CH.karmaLabel(c.karma);
+    const text = (here ? `${here.name} murmurs a blessing as the coins drop into the offering box.` : 'The coins drop into the offering box. Nobody is here to see it but the Four.')
+      + (got ? `\n\nKarma ${Math.round(c.karma)} (${after})${after !== before ? `: you are counted ${after} now, no longer ${before}.` : '.'}${c.karma >= DONATION_CAP ? ` That is as far as gold will take your name; past ${DONATION_CAP} it is earned.` : ''}`
+        : `\n\nThe temple thanks you, but no gold buys a name past karma ${DONATION_CAP}: yours is ${Math.round(c.karma)}, and only deeds will raise it now.`);
+    return { who: 'Altar of the Four', text, opts: [{ label: 'Give more', fn: () => altar(g, at) }, bye('Leave')] };
+  };
+  const mark = KARMA_MARKS.find((k) => k > c.karma);
+  if (mark != null) {
+    const amt = Math.ceil((mark - c.karma) * DONATION_RATE);
+    const what = mark === DONATION_CAP ? `reach karma ${DONATION_CAP}, the most gold can buy` : `be counted ${CH.karmaLabel(mark)}`;
+    opts.push({ label: `Give what it takes to ${what}: ${fmtCoins(amt)} (+${gain(amt)} karma)`, off: S.coin < amt, fn: give(amt) });
+  }
+  for (const amt of DONATIONS) { const k = gain(amt); opts.push({ label: `Donate ${fmtCoins(amt)} to the temple (${k ? `+${k} karma` : `no karma past ${DONATION_CAP}`})`, off: S.coin < amt, fn: give(amt) }); }
   opts.push(bye('Leave'));
   const who = here ? `${here.name} tends the candles nearby.` : priests.length ? 'The priest is not here just now.' : '';
-  return { who: 'Altar of the Four Great Gods', text: `Candles burn before the symbols of the Four: Fire, Water, Wind and Earth.${who ? ' ' + who : ''}`, opts };
+  return { who: 'Altar of the Four Great Gods', text: `Candles burn before the symbols of the Four: Fire, Water, Wind and Earth.${who ? ' ' + who : ''}\n\nYour karma: ${Math.round(c.karma)} (${CH.karmaLabel(c.karma)}). You have ${fmtCoins(S.coin)}. Gifts raise karma up to ${DONATION_CAP}, no further; a better name than that is earned.`, opts };
 }
 function darkAltar(g) {
   const c = pc(g), undead = RACES[c.race].undead;

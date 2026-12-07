@@ -23,6 +23,22 @@
   "auto2": {
    "meta": {
     "name": "Mihe",
+    "lvl": 4,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
+    "time": "12:46",
+    "day": 1,
+    "real": 1796653132576,
+    "place": "Great Forest of Tob",
+    "ver": "mxdcvxggb72b89"
+   },
+   "ver": "mxdcvxggb72b89",
+   "real": 1796653132576,
+   "dsha": "b02e29e5492d0f62d72dccaef1939806babe37c0"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
     "lvl": 1,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
@@ -35,22 +51,6 @@
    "ver": "mxdahln1f381cd",
    "real": 1796649104845,
    "dsha": "224d095e3b38672d375536981463480965e6d50d"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Nice",
-    "lvl": 1,
-    "race": "Orc",
-    "date": "1st of the Lower Fire Month",
-    "time": "07:55",
-    "day": 1,
-    "real": 1796593571920,
-    "place": "E-Rantel",
-    "ver": "mxd9rqfa6e4968"
-   },
-   "ver": "mxd9rqfa6e4968",
-   "real": 1796593571920,
-   "dsha": "1646d8a0d61f95af70a9f991d5c3bad6c78dd5e8"
   }
  }
 }

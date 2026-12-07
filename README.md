@@ -3352,6 +3352,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   follows weather, place and time of day, and generative music whose mood follows what you are doing.
 - Filmic tone mapping, sun-tinted haze, water with reflections and sun glints, and a soft vignette ("Film look" in
   Settings turns these off). Notices dock inside open windows; the HUD shows your title, and the quest due soonest.
+- **Graphics: Quality or Fast** (Settings; Quality unless you choose otherwise, and the game never switches it for
+  you). Quality draws everything as it was made. Fast is for phones and slow graphics chips, where frames are lost
+  to pixels and draw calls more than to the game's own work. Fast:
+  - holds the render scale to 1× and the view to 3 chunks at most;
+  - draws people and monsters past 30 m as one merged mesh each. A person becomes the classic blocky body in the
+    same looks, about a quarter of the triangles. They still lie down in bed, and the full model comes back as you
+    near. Their limbs stop moving at that distance;
+  - stops drawing land wholly lost in the fog, which in mist or rain is most of it;
+  - draws fewer clouds;
+  - leaves out the vignette and the blur behind panels. The browser redoes both over the whole screen, at full
+    resolution, every frame.
+
+  On a phone-sized screen in E-Rantel, Fast takes frame time down by about 40%. Draw calls fall from about 200 to
+  under 50, and triangles by a third. Settings suggests Fast on a phone that is still on Quality. Both settings also
+  skip the block patterns' work where a pattern is too small to see, keep hidden models' and the terrain's positions
+  from being worked out again every frame, and let go of chunks half a chunk past the view, none of which changes
+  the picture.
 
 ## Not finished yet
 
@@ -3483,7 +3500,7 @@ js/world/                terrain generation, structures, chunked voxel storage, 
 js/render/               three.js renderer (sky, light, weather, tone mapping, block paint), people (vox.js,
                          people.js, folk.js, ainz.js), animals (beasts.js), the Dark Young (horror.js), the old
                          blocky models and how everyone moves and holds things (models.js), Eclair (penguin.js),
-                         effects
+                         effects, the Graphics setting (quality.js) and the far stand-ins it draws (lod.js)
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view, the notice meter (noticeview.js), save files

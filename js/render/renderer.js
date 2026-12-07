@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { meshChunk } from '../world/mesher.js';
 import { WORLD } from '../world/geo.js';
 import { clamp, lerp, smoothstep, hash2 } from '../core/math.js';
+import { profileOf, renderScale, viewChunks } from './quality.js';
 
 const TERRAIN_VS = `
 attribute vec3 acol; attribute vec2 lit; attribute float apat;
@@ -42,6 +43,8 @@ vec3 paint(vec3 c, vec3 n, vec3 w, inout float alpha){
   return c;
   #else
   bool up = n.y > 0.5, side = abs(n.y) < 0.5;
+  // too far for the pattern to show: the plain colour, without working it out (grass keeps its fringe, below)
+  if (f <= 0.0 && m != 1 && m < 29) return c;
   // the side of a low top of grass (a quarter to three quarters high): the grass drawn as if moved down to it
   float sh = 0.0; if (m >= 29 && m <= 31) { sh = 1.0 - float(m - 28) * 0.25; m = 1; }
   vec2 uv = side ? vec2(abs(n.x) > 0.5 ? lp.z : lp.x, min(lp.y + sh, 0.999)) : lp.xz;
@@ -187,7 +190,7 @@ void main(){
 }`;
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`;
 const SKY_FS = `
-uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight; uniform vec3 uFogCol; uniform float uMist;
+uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight; uniform vec3 uFogCol; uniform float uMist; uniform float uLandFog;
 varying vec3 vDir;
 float h(vec3 p){ p = fract(p * 0.3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main(){
@@ -200,6 +203,7 @@ void main(){
   c += vec3(0.8, 0.85, 1.0) * smoothstep(0.9990, 0.9993, md) * uNight * 1.2;
   if (uNight > 0.01 && d.y > 0.0) { vec3 q = floor(d * 220.0); float st = step(0.9965, h(q)); c += vec3(st) * uNight * (0.6 + 0.4 * h(q + 3.0)); }
   if (d.y < 0.0) c = mix(c, uHor * 0.6, clamp(-d.y * 4.0, 0.0, 1.0));
+  if (d.y < 0.0 && uLandFog > 0.5) c = mix(c, uFogCol, clamp(-d.y * 8.0, 0.0, 1.0)); // Fast: the land not drawn past the fog
   c = mix(c, uFogCol, uMist);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -211,11 +215,12 @@ export class Renderer {
     this.settings = settings;
     this.canvas = canvas;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.pixelRatio || 1.5));
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderScale(settings)));
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.08, 900);
     this.scene.fog = new THREE.Fog(0x8899aa, 50, 160);
+    this.fwd = new THREE.Vector3();
     this.U = {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.5, 0.5, 0.5) },
       uTorch: { value: new THREE.Color(1, 0.7, 0.4) }, uFogCol: { value: new THREE.Color(0.6, 0.7, 0.8) }, uFogNear: { value: 50 }, uFogFar: { value: 160 },
@@ -257,12 +262,17 @@ export class Renderer {
     this.gl.toneMappingExposure = on ? 1.12 : 1;
     if (this.U) this.U.uGrade.value = on ? 1 : 0;
     for (const m of [this.matOpaque, this.matTrans, this.matCross, this.sky?.material]) if (m) m.needsUpdate = true;
-    document.body.classList.toggle('film', on);
+    // the vignette is a page layer the browser blends over the whole screen every frame: not on the Fast setting
+    const Q = profileOf(this.settings);
+    document.body.classList.toggle('film', on && Q.fx);
+    document.body.classList.toggle('lowfx', !Q.fx);
+    if (this.clouds) this.clouds.count = Math.min(Q.clouds, this.cloudData.length);
+    if (this.skyU) this.skyU.uLandFog.value = Q.fogCull ? 1 : 0;
   }
-  setPixelRatio(r) { this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, r)); this.resize(); }
+  setPixelRatio() { this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderScale(this.settings))); this.resize(); }
 
   buildSky() {
-    this.skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunDir: this.U.uSunDir, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uFogCol: this.U.uFogCol, uMist: { value: 0 } };
+    this.skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunDir: this.U.uSunDir, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uFogCol: this.U.uFogCol, uMist: { value: 0 }, uLandFog: { value: 0 } };
     const geo = new THREE.SphereGeometry(700, 24, 16);
     this.sky = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false }));
     this.sky.renderOrder = -10;
@@ -357,10 +367,21 @@ export class Renderer {
     this.dayFactor = day;
     this.storm = !!weather.storm;
   }
-  viewDist() { return (this.settings.viewDistance || 4) * WORLD.CS + 8; }
+  viewDist() { return viewChunks(this.settings) * WORLD.CS + 8; }
 
   update(dt, time, camPos) {
     this.U.uTime.value = time;
+    // Fast: a chunk wholly past the end of the fog would be drawn as nothing but fog colour: it is not drawn at all (in
+    // mist or rain the fog closes in to a third of the view, and most of the land is past it). The fog is measured
+    // along the line of sight, so this is too: the nearest corner of the chunk's box, ahead of the camera.
+    const lim = this.U.uFogFar.value + 1, CS = WORLD.CS, f = this.camera.getWorldDirection(this.fwd);
+    const cull = profileOf(this.settings).fogCull; // the Fast setting only (render/quality.js)
+    for (const g of this.chunkMeshes.values()) {
+      if (!cull) { g.visible = true; continue; }
+      const x0 = g.position.x - camPos.x, z0 = g.position.z - camPos.z, y0 = (g.userData.y0 ?? 0) - camPos.y, y1 = (g.userData.y1 ?? 128) - camPos.y;
+      const near = f.x * (f.x > 0 ? x0 : x0 + CS) + f.z * (f.z > 0 ? z0 : z0 + CS) + f.y * (f.y > 0 ? y0 : y1);
+      g.visible = near < lim;
+    }
     this.sky.position.copy(camPos);
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 3);
     if (this.storm && Math.random() < dt * 0.06) this.flash = 1;
@@ -413,7 +434,7 @@ export class Renderer {
 
   // Build, rebuild and drop chunk meshes around a point within a time budget.
   updateChunks(world, px, pz, budgetMs = 6) {
-    const R = this.settings.viewDistance || 4;
+    const R = viewChunks(this.settings);
     const pcx = Math.floor(px / WORLD.CS), pcz = Math.floor(pz / WORLD.CS);
     const need = [];
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
@@ -437,8 +458,8 @@ export class Renderer {
       built++;
     }
     for (const [k, g] of this.chunkMeshes) {
-      const cx = k % 64, cz = Math.floor(k / 64);
-      if (Math.abs(cx - pcx) > R + 1 || Math.abs(cz - pcz) > R + 1) this.dropChunk(k, g);
+      const dx = k % 64 - pcx, dz = Math.floor(k / 64) - pcz;
+      if (dx * dx + dz * dz > (R + 1) * (R + 1)) this.dropChunk(k, g); // half a chunk past where they are built
     }
     return need.length - built;
   }
@@ -459,11 +480,14 @@ export class Renderer {
       geo.setAttribute('lit', new THREE.BufferAttribute(d.lit, 2, true));
       geo.setAttribute('apat', new THREE.BufferAttribute(d.pat, 1));
       geo.setIndex(new THREE.BufferAttribute(d.idx, 1));
-      geo.computeBoundingSphere();
+      geo.computeBoundingSphere(); geo.computeBoundingBox();
+      g.userData.y0 = Math.min(g.userData.y0 ?? Infinity, geo.boundingBox.min.y); g.userData.y1 = Math.max(g.userData.y1 ?? -Infinity, geo.boundingBox.max.y);
       const mesh = new THREE.Mesh(geo, mat);
       if (part === 'trans') mesh.renderOrder = 2;
+      mesh.matrixAutoUpdate = false; // terrain never moves: its matrices are worked out once
       g.add(mesh);
     }
+    g.matrixAutoUpdate = false; g.updateMatrix();
     if (old) this.dropChunk(k, old);
     this.terrain.add(g);
     this.chunkMeshes.set(k, g);

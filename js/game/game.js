@@ -142,7 +142,7 @@ export function lockChance(grade, skill, dex, thief) {
 const SETTINGS_KEY = 'overlord_nw_settings';
 // The share of maximum MP each character gets back when a battle ends, won, lost or fled: a breath caught.
 export const MP_AFTER_BATTLE = 0.15;
-export const DEFAULT_SETTINGS = { viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1 };
+export const DEFAULT_SETTINGS = { graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1 };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
 const store = {

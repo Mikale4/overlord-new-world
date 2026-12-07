@@ -335,8 +335,12 @@ function folkHumanoid(sp) {
 export function humanoid(sp) {
   if (RACE_LOOK[sp.race]?.beast) return dragonModel(sp, { scale: 0.42 * (sp.scale || 1) }); // a dragon you play is drawn as the dragon it is
   if (DETAILED) {
-    try { return folkHumanoid(sp); } catch (e) { if (!folkFailed) console.warn('A detailed model failed; that one is drawn the classic way.', sp, e); folkFailed = true; }
+    try { const m = folkHumanoid(sp); m.userData.spec = sp; return m; } catch (e) { if (!folkFailed) console.warn('A detailed model failed; that one is drawn the classic way.', sp, e); folkFailed = true; }
   }
+  return classicHumanoid(sp);
+}
+// The classic blocky body (also the far stand-in for a detailed one on the Fast setting: render/lod.js).
+export function classicHumanoid(sp) {
   const L = RACE_LOOK[sp.race] || RACE_LOOK.human;
   const scale = (sp.scale || L.scale || 1) * (L.short ? 0.78 : 1);
   const legLen = L.short ? 9 : 12, torsoH = 11, torsoW = L.bulky || L.short ? 10 : L.slim ? 7 : 8;
@@ -886,7 +890,7 @@ export function attackAnim(model) {
 }
 export function flash(model) { model.userData.flash = 0.25; }
 export function setGlow(model, r, g, b) { model.userData.glow = [r, g, b]; model.userData.mat.emissive.setRGB(r, g, b); }
-export function disposeModel(model) { model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); if (model.userData.mat) model.userData.mat.dispose(); }
+export function disposeModel(model) { model.traverse((o) => { if (o.material && o.material !== shadowMat && o.material.dispose && !o.geometry?.isSharedVoxel) { /* geometries are cached and shared */ } }); if (model.userData.mat) model.userData.mat.dispose(); for (const g of model.userData.farGeos || []) g.dispose(); for (const m of model.userData.farMats || []) m.dispose(); }
 
 // Presets for named and generic characters. Returns a model.
 export const PRESETS = {

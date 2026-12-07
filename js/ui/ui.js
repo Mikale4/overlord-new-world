@@ -50,6 +50,7 @@ import { REGIONS } from '../data/regions.js';
 import * as TRE from '../data/treasure.js';
 import { TIER_NAMES, baseOf, temperOf } from '../data/items.js';
 import * as LR from '../rpg/lair.js';
+import * as QL from '../render/quality.js';
 
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
@@ -707,6 +708,8 @@ export class UI {
   openSettings(back) {
     const s = this.g.settings;
     const m = this.open('small', `<h2>Settings</h2>
+      <label>Graphics <select id="gfx">${[['quality', 'Quality: everything in full'], ['fast', 'Fast: for phones and slow graphics']].map(([v, n]) => `<option ${QL.graphicsOf(s) === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
+      <p class="muted" style="font-size:12px;margin:2px 0 8px">Fast keeps the render scale at 1× and the view at 3 chunks at most, draws people past 30 m as one simple body, skips land lost in fog, and leaves out the vignette and the blur behind panels.${QL.isPhone() && QL.graphicsOf(s) !== 'fast' ? ' <b>If the game is slow on this phone, try Fast.</b>' : ''}</p>
       <label>View distance <select id="vd">${[3, 4, 5, 6, 7].map((v) => `<option ${s.viewDistance === v ? 'selected' : ''} value="${v}">${v} chunks (${v * 32} blocks)</option>`).join('')}</select></label>
       <label>Render scale <select id="pr">${[0.75, 1, 1.25, 1.5, 2].map((v) => `<option ${s.pixelRatio === v ? 'selected' : ''} value="${v}">${v}×</option>`).join('')}</select></label>
       <label>Time flow <select id="ts">${[10, 20, 30].map((v) => `<option ${s.timeScale === v ? 'selected' : ''} value="${v}">${v}× (a day lasts ${Math.round(1440 / v)} real minutes)</option>`).join('')}</select></label>
@@ -723,7 +726,7 @@ export class UI {
       <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: () => { this.g.sound?.set(this.g.settings); if (back) this.backToMenu(); } });
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
     m.querySelector('[data-apply]').onclick = () => {
-      s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
+      s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
       s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();

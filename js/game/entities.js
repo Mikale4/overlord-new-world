@@ -17,6 +17,8 @@ import { senseRate, RUN } from '../sim/senses.js';
 import { HORSES } from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import { STABLE } from '../world/structures.js';
+import { profileOf } from '../render/quality.js';
+import { setFar, lodBudget } from '../render/lod.js';
 // how long a quiet crime (lifting a purse, opening someone's chest) leaves you in view, in seconds
 const CRIME_SECONDS = 8;
 export const GUARD_ROLES = new Set(['guard', 'captain', 'undead_guard']);
@@ -785,13 +787,20 @@ export class Entities {
     for (const pack of [...this.packs]) this.updatePack(pack, dt, P);
     this.watchGuards(dt, P);
     if (this.g.mode === 'battle') return; // a pack caught the player just now: startBattle has hidden who fights
+    // what is drawn, and how (render/quality.js): on the Fast setting the far are drawn as one merged body each
+    // (render/lod.js) and stop moving their limbs sooner; nothing out of sight has its matrices worked out at all
+    const Q = profileOf(this.g.settings);
+    lodBudget(2);
     for (const e of this.list) {
-      const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
-      e.model.visible = dist < 110 && !e.battleHidden && !e.sceneHidden;
-      if (!e.model.visible) continue;
-      e.model.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
-      e.model.rotation.y = e.yaw;
-      if (dist < 50) animate(e.model, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state);
+      const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z), m = e.model;
+      const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden;
+      m.visible = show; m.matrixWorldAutoUpdate = show;
+      if (!show) continue;
+      m.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
+      m.rotation.y = e.yaw;
+      if (m.userData.shadow) m.userData.shadow.visible = dist < Q.shadows;
+      const far = setFar(m, dist > Q.lod && e.kind !== 'comp');
+      if (!far && dist < Q.animPeople) animate(m, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state);
     }
   }
 

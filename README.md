@@ -18,7 +18,8 @@ npm start           # Node 20+, no dependencies to install; serves http://localh
 ```
 
 Any static server works (set `PORT` to change the port `npm start` uses). Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves), and
-any of them can be exported to a file and imported on another browser or device.
+any of them can be exported to a file and imported on another browser or device. On claude.ai the game also has
+**accounts** (below), which keep your saves online so they are on every device you sign in from.
 
 Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 
@@ -1304,6 +1305,29 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the text, see whose save it is (name, level, race, day, place), pick the slot it goes into, and load it. A file
   that is not a save from this game, a damaged or cut-short one, or one from a newer version is refused with the
   reason, and nothing is overwritten.
+- **Accounts** (`js/game/account.js`). Sign in on the title screen with a name and a password, and your saves are
+  kept online: make an account on your PC, sign in on your phone, and Continue picks up where the PC left off.
+  - Each name belongs to one account. Names ignore case and extra spaces ("Mira", "mira" and " MIRA " are the same
+    name), and a name is claimed under a short lease, so two people taking it at the same moment can't both get it.
+  - Passwords are basic: 4 characters or more. Only a salted PBKDF2 hash is kept, never the password itself.
+  - The device you sign in on remembers you until you sign out. If the password changes on another device, the
+    others sign out.
+  - A new account takes in the saves already on the device.
+  - Every save is written on the device first and then uploaded, so nothing waits on the network and nothing is lost
+    offline. Large saves are gzipped (a fresh game is about 87 KB, 18 KB packed) and split into parts that fit the
+    store. A slot only points at its parts once they are all written, so a save cut off halfway never breaks the
+    last good one.
+  - The autosaves roll over online by sharing parts, and parts no slot points at are cleared.
+  - Signing in, and any save made on another device (seen live), brings the newer copy of each slot down. A save
+    newer here, such as one made offline, goes up. A slot deleted on one device goes on the others.
+  - The Load screen marks a save made on another device. If it hasn't been brought down yet, it is fetched when you
+    load or export it.
+  - Accounts need the page's online store, which only claude.ai gives (the `db` capability). Elsewhere (GitHub Pages,
+    a copy saved to disk) the title says saves stay on the device, as before.
+  - On claude.ai, a person can make an account or save to one only with edit access to the page. Someone with view
+    access can sign in and load, but their saves stay on their device, and the game tells them why.
+  - The protection is basic, as asked: anyone who can read the page's data could read the hashes and the saves.
+    Don't use a password you use anywhere else.
 - **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
   in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
 - **Climbing out of water.** Swimming up never lifts you over an edge as high as the water's surface, so pushing

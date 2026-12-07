@@ -706,3 +706,10 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .subtitle b { color: var(--gold); font-weight: 600; margin-right: 4px; }
 .subtitle.out { opacity: 0; }
 @media (max-width: 700px) { .subtitles { bottom: 150px; width: 94vw; } .subtitle { font-size: 12.5px; padding: 5px 9px; } }
+/* the account line on the title screen, and the sign-in form */
+.acct { margin: 6px auto 0; max-width: 340px; }
+.acct .row { justify-content: center; }
+.acct .acctname { margin: 0; }
+.acct p { margin: 4px 0; }
+.acctform label { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.acctform input { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: rgba(0,0,0,0.35); color: inherit; }

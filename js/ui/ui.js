@@ -225,10 +225,11 @@ export class UI {
   showTitle() {
     this.hideHUD();
     this.g.mode = 'title';
-    const saves = Game.listSaves();
+    const saves = this.g.listSaves();
     const any = saves.some((s) => s.meta);
     const auto = saves.find((s) => s.slot === 'auto' && s.meta);
     const sc = el('div', 'screen title');
+    sc.dataset.title = '1';
     sc.innerHTML = `
       <div class="title-box">
         <div class="logo"><span>OVERLORD</span><small>THE NEW WORLD</small></div>
@@ -240,6 +241,7 @@ export class UI {
           <button class="btn" data-a="settings">Settings</button>
           <button class="btn" data-a="help">How to Play</button>
         </div>
+        <div class="acct">${this.accountLine()}</div>
         <p class="fine">An unofficial, noncommercial fan prototype inspired by the light novel series <i>Overlord</i> by Kugane Maruyama. Not affiliated with or endorsed by the rights holders.</p>
       </div>`;
     this.setScreen(sc);
@@ -249,6 +251,64 @@ export class UI {
       if (d.a === 'load') this.openSaves('load', true);
       if (d.a === 'settings') this.openSettings();
       if (d.a === 'help') this.openHelp();
+      if (d.a === 'signin' || d.a === 'create') this.openAccount(d.a);
+      if (d.a === 'signout') {
+        const name = this.g.cloud.account?.name;
+        this.g.cloud.signOut();
+        this.showTitle();
+        this.toast(`Signed out of ${name}. Its saves stay in the account; this device shows its own saves again.`, 5000);
+      }
+    });
+  }
+  // The line under the title menu: who you are signed in as, and whether your saves are up to date online.
+  accountLine() {
+    const c = this.g.cloud;
+    if (!c || c.status === 'off') return '<p class="muted"><small>Saves are kept on this device. Accounts, which carry your saves to your other devices, work when the game is opened on claude.ai while you are signed in there.</small></p>';
+    if (c.status === 'checking') return '<p class="muted"><small>Looking for accounts…</small></p>';
+    if (!c.account) {
+      return `<p class="muted"><small>${c.problem ? esc(c.problem) + ' ' : ''}Not signed in: saves are kept on this device only. Sign in to have them on any device.</small></p>
+        <div class="row"><button class="btn" data-a="signin">Sign in</button><button class="btn" data-a="create">Create account</button></div>`;
+    }
+    const note = { syncing: 'Syncing your saves…', synced: 'Your saves are online: sign in on any device to play them.' }[c.status] || c.problem || '';
+    return `<p class="acctname">Signed in as <b>${esc(c.account.name)}</b></p><p class="muted"><small>${esc(note)}</small></p>
+      <div class="row"><button class="btn" data-a="signout">Sign out</button></div>`;
+  }
+  // The account changed (signed in or out, a save arrived from another device, sync finished): show it on the title.
+  accountChanged() {
+    if (this.g.mode !== 'title' || !this.screen?.dataset.title || this.modal) return;
+    this.showTitle();
+  }
+  // Sign in to an account, or make one: a name only one account can have, and a password.
+  openAccount(mode) {
+    const make = mode === 'create';
+    const m = this.open('small', `<h2>${make ? 'Create an account' : 'Sign in'}</h2>
+      <form class="col acctform" autocomplete="on">
+        <label>Name<input id="acn" name="username" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false"></label>
+        <label>Password<input id="acp" name="password" type="password" autocomplete="${make ? 'new-password' : 'current-password'}" maxlength="100"></label>
+        <p class="bad" data-err hidden></p>
+        <button class="btn primary" type="submit">${make ? 'Create account' : 'Sign in'}</button>
+      </form>
+      <p class="muted"><small>${make ? 'Each name belongs to one account only: if yours is taken, pick another. A password needs 4 characters or more. Keep it simple, but don\'t reuse one you use elsewhere. Saves already on this device go into the new account.' : 'Your saves come with you: whatever you saved on another device is here once you sign in.'}</small></p>
+      <div class="row"><button class="btn" data-x="${make ? 'signin' : 'create'}">${make ? 'I have an account' : 'Make a new account'}</button><button class="btn" data-close>Back</button></div>`);
+    const form = m.querySelector('form'), err = m.querySelector('[data-err]'), go = form.querySelector('[type=submit]');
+    setTimeout(() => m.querySelector('#acn')?.focus(), 30);
+    this.bind(m, '[data-x]', (d) => this.openAccount(d.x));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = m.querySelector('#acn').value, pw = m.querySelector('#acp').value;
+      err.hidden = true; go.disabled = true; go.textContent = make ? 'Creating…' : 'Signing in…';
+      try {
+        const r = make ? await this.g.cloud.create(name, pw) : await this.g.cloud.signIn(name, pw);
+        if (this.modal !== m) return;
+        this.close(true);
+        this.showTitle();
+        const who = this.g.cloud.account?.name || name.trim();
+        this.toast(make ? `Account ${who} made.${r?.moved ? ` The ${r.moved === 1 ? 'save' : r.moved + ' saves'} on this device went into it.` : ''}` : `Signed in as ${who}.`, 5000);
+      } catch (x) {
+        if (this.modal !== m) return;
+        err.textContent = x?.message || String(x); err.hidden = false;
+        go.disabled = false; go.textContent = make ? 'Create account' : 'Sign in';
+      }
     });
   }
   setScreen(sc) {
@@ -548,7 +608,7 @@ export class UI {
   showDeath(by) {
     this.close(true);
     this.hideHUD();
-    const autos = Game.listSaves().filter((s) => s.slot.startsWith('auto') && s.meta);
+    const autos = this.g.listSaves().filter((s) => s.slot.startsWith('auto') && s.meta);
     const heirs = this.g.heirsNow?.() || []; // a grown child of yours can go on (game.js inherit)
     const sc = el('div', 'screen death');
     sc.innerHTML = `<div class="title-box"><h1>You died</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)}.</p><p class="muted">The New World does not care that you were special somewhere else.</p>
@@ -565,13 +625,13 @@ export class UI {
 
   // ------------------------------------------------------------------ saves & settings
   openSaves(mode, fromTitle, back) {
-    const saves = Game.listSaves();
+    const saves = this.g.listSaves();
     const AUTO = { auto: 'Autosave (latest)', auto2: 'Autosave (earlier)', auto3: 'Autosave (earliest)' };
     const m = this.open('small', `<h2>${mode === 'save' ? 'Save game' : 'Load game'}</h2><div class="col">${saves.filter((s) => (mode === 'load' ? !AUTO[s.slot] || s.slot === 'auto' || s.meta : !AUTO[s.slot])).map((s) => `
-      <div class="saverow"><div><b>${AUTO[s.slot] || 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}${AUTO[s.slot] && s.meta.real ? ` · ${esc(this.ago(s.meta.real))}` : ''}` : 'Empty'}</small></div>
+      <div class="saverow"><div><b>${AUTO[s.slot] || 'Slot ' + s.slot}</b><br><small>${s.meta ? `${esc(s.meta.name)} · Lv ${s.meta.lvl} ${esc(s.meta.race)} · ${esc(s.meta.date)} ${esc(s.meta.time)} · ${esc(s.meta.place || '')}${AUTO[s.slot] && s.meta.real ? ` · ${esc(this.ago(s.meta.real))}` : ''}${s.meta.remote ? ' · saved on another device' : ''}` : 'Empty'}</small></div>
       <div>${mode === 'save' ? `<button class="btn" data-save="${s.slot}">Save</button>` : `<button class="btn" data-load="${s.slot}" ${s.meta ? '' : 'disabled'}>Load</button>`}${s.meta ? `<button class="btn" data-exp="${s.slot}" title="Export to a file">⤓</button>` : ''}${s.meta && !AUTO[s.slot] ? `<button class="btn danger" data-del="${s.slot}">✕</button>` : ''}</div></div>`).join('')}</div>
       ${mode === 'load' ? '<p class="muted">The game autosaves every few minutes, before and after every battle, when you arrive somewhere and after you sleep. The two earlier autosaves are kept at least five minutes apart.</p>' : ''}
-      <p class="muted">⤓ exports a save to a file you can keep or take to another device; Import brings one back.</p>
+      <p class="muted">${this.g.cloud?.account ? `These are the saves of your account <b>${esc(this.g.cloud.account.name)}</b>: sign in on another device and they are there.${this.g.cloud.problem ? ' ' + esc(this.g.cloud.problem) : ''}` : 'These saves are on this device only.'} ⤓ exports a save to a file you can keep; Import brings one back.</p>
       <div class="row"><button class="btn" data-import>Import a save…</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: back ? () => this.backToMenu() : null });
     const again = () => this.openSaves(mode, fromTitle, back);
     this.bind(m, '[data-exp]', (d) => this.openExport(d.exp, again));
@@ -581,8 +641,9 @@ export class UI {
     this.bind(m, '[data-del]', (d) => { this.g.deleteSave(d.del); this.openSaves(mode, fromTitle, back); });
   }
   // Export a save (a slot, or with slot null the game you are playing) as a file, by sharing, or as text.
-  openExport(slot, after) {
-    const x = this.g.exportSave(slot);
+  async openExport(slot, after) {
+    let x;
+    try { x = await this.g.exportSave(slot); } catch (e) { this.toast('Could not fetch that save: ' + (e?.message || e)); return; }
     if (!x) { this.toast(slot == null ? (this.g.tomb ? (this.g.tomb.noSave || 'Nothing can be saved inside the Great Tomb of Nazarick.') : 'You cannot export in the middle of a battle.') : 'That slot is empty.'); return; }
     const name = SIO.saveFileName(x.meta), kb = Math.ceil(x.text.length / 1024);
     const file = typeof File === 'function' ? new File([x.text], name, { type: 'application/json' }) : null;
@@ -626,7 +687,7 @@ export class UI {
       <div class="row"><button class="btn" data-close>Back</button></div>`, { onClose: after || null });
     const res = m.querySelector('.impres');
     const show = (r) => {
-      const slots = Game.listSaves().filter((s) => !s.slot.startsWith('auto'));
+      const slots = this.g.listSaves().filter((s) => !s.slot.startsWith('auto'));
       res.innerHTML = `<div class="saverow"><div><b>${esc(r.meta.name)}</b> · Lv ${r.meta.lvl} ${esc(r.meta.race)}<br><small>${esc(this.saveWhen({ ...r.meta, real: null }))}</small></div></div>
         <p>Put it in:</p><div class="col">${slots.map((s) => `<button class="btn" data-into="${s.slot}">Slot ${s.slot} <small>${s.meta ? `replaces ${esc(s.meta.name)}, Lv ${s.meta.lvl}, day ${s.meta.day}` : 'empty'}</small></button>`).join('')}</div>`;
       this.bind(res, '[data-into]', (d) => {

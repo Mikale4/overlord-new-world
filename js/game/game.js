@@ -70,6 +70,7 @@ import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
 import { wagonModel } from '../render/wagon.js';
 import { packSave, metaFor } from './saveio.js';
+import { Cloud, SLOTS, newVer } from './account.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import * as H from '../sim/hunting.js';
@@ -182,7 +183,10 @@ export class Game {
     this.notices = [];
     this.sound = new Sound(this.settings);
     if (typeof window !== 'undefined') this.sound.attach(window);
+    this.cloud = new Cloud(store, { devicePrefix: SAVE_PREFIX }); // your account, when you sign in to one (game/account.js)
   }
+  // Where this device keeps the saves you see: your account's (a copy of what is online), or the device's own.
+  savePrefix() { return this.cloud?.prefix() || SAVE_PREFIX; }
   sfx(name, o) { this.sound?.play(name, o); }
   setUI(ui) { this.ui = ui; }
   saveSettings() { try { store.set(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { this.ui?.toast('Settings apply now but cannot be stored in this browser.'); } this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
@@ -351,13 +355,23 @@ export class Game {
     // nor during an audience at court (game/court.js): its gates are open only while it lasts
     if (this.court) { if (!quiet) this.ui?.toast('Not while you are at court. Save when the audience is over and you are outside the gates.'); return false; }
     try {
-      const data = this.serialize();
-      try { store.set(SAVE_PREFIX + slot, data); } catch (e) {
-        // storage full: the older autosaves give way before a save you asked for fails
-        for (const k of ['auto3', 'auto2']) { if (k === slot) continue; store.del(SAVE_PREFIX + k); store.del(SAVE_PREFIX + k + '_meta'); }
-        store.set(SAVE_PREFIX + slot, data);
+      const data = this.serialize(), P = this.savePrefix();
+      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer() };
+      try {
+        try { store.set(P + slot, data); } catch (e) {
+          // storage full: the older autosaves give way before a save you asked for fails (signed in, they are online)
+          for (const k of ['auto3', 'auto2']) { if (k === slot) continue; store.del(P + k); store.del(P + k + '_meta'); }
+          store.set(P + slot, data);
+        }
+        store.set(P + slot + '_meta', JSON.stringify(meta));
+      } catch (e) {
+        // no room on this device at all: signed in, the save still goes up to your account
+        if (!this.cloud?.account) throw e;
+        store.del(P + slot); store.del(P + slot + '_meta');
+        this.cloud.saved(slot, data, meta);
+        return true;
       }
-      store.set(SAVE_PREFIX + slot + '_meta', JSON.stringify({ name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName() }));
+      this.cloud?.saved(slot);
       return true;
     } catch (e) { console.error(e); if (!quiet || !this.saveWarned) { this.saveWarned = true; this.ui?.toast('Save failed: ' + e.message); } return false; }
   }
@@ -369,29 +383,46 @@ export class Game {
     if (!this.S || this.S.dead || this.loading || ['battle', 'dead', 'scene', 'title'].includes(this.mode) || this.scenes?.active) return false;
     const now = Date.now();
     if (!force && now - (this.lastAutosave || 0) < 45000) return false;
-    const meta = store.json(SAVE_PREFIX + 'auto_meta');
+    const meta = this.slotMeta('auto'), P = this.savePrefix();
     if (meta?.real && now - meta.real > AUTOSAVE_KEEP) {
       try {
         for (const [from, to] of [['auto2', 'auto3'], ['auto', 'auto2']]) {
-          const d = store.get(SAVE_PREFIX + from), m = store.get(SAVE_PREFIX + from + '_meta');
-          if (d && m) { store.set(SAVE_PREFIX + to, d); store.set(SAVE_PREFIX + to + '_meta', m); }
+          const d = store.get(P + from), m = store.get(P + from + '_meta');
+          if (d && m) { store.set(P + to, d); store.set(P + to + '_meta', m); }
         }
-      } catch { store.del(SAVE_PREFIX + 'auto3'); store.del(SAVE_PREFIX + 'auto3_meta'); } // full: keep fewer
+      } catch { store.del(P + 'auto3'); store.del(P + 'auto3_meta'); } // full: keep fewer
+      // and the same online, where the autosaves roll over by pointing at the same saved parts
+      this.cloud?.copied('auto2', 'auto3'); this.cloud?.copied('auto', 'auto2');
     }
     const ok = this.save('auto', true);
     if (ok) { this.lastAutosave = now; this.lastAutosaveWhy = why; this.ui?.autosaved?.(); }
     return ok;
   }
-  static listSaves() {
-    const out = [];
-    for (const slot of ['auto', 'auto2', 'auto3', '1', '2', '3']) {
-      out.push({ slot, meta: store.json(SAVE_PREFIX + slot + '_meta') });
-    }
-    return out;
+  // Every slot and what is in it (meta null: empty). Signed in, a slot saved more recently on another device shows
+  // that save (remote: true until it is brought down to this one).
+  listSaves() {
+    return SLOTS.map((slot) => {
+      const m = this.cloud ? this.cloud.slotMeta(slot) : null;
+      return { slot, meta: this.cloud ? (m ? { ...m.meta, remote: m.remote } : null) : store.json(SAVE_PREFIX + slot + '_meta') };
+    });
   }
+  slotMeta(slot) { return this.listSaves().find((s) => s.slot === slot)?.meta || null; }
   load(slot) {
-    const S = store.json(SAVE_PREFIX + slot);
+    if (this.slotMeta(slot)?.remote) {
+      // newer online than on this device: fetch it first
+      this.ui?.toast('Fetching your save…');
+      this.cloud.fetch(slot).then((r) => {
+        if (!r) throw new Error('that slot is empty now');
+        try { store.set(this.savePrefix() + slot, r.data); store.set(this.savePrefix() + slot + '_meta', JSON.stringify(r.meta)); } catch { /* no room: it stays online */ }
+        this.loadState(JSON.parse(r.data));
+      }).catch((e) => { this.ui?.toast('Could not fetch that save: ' + (e?.message || e)); if (!this.S || this.mode === 'title' || this.mode === 'dead') this.ui?.showTitle(); });
+      return true;
+    }
+    const S = store.json(this.savePrefix() + slot);
     if (!S) { this.ui?.toast('That save could not be read.'); return false; }
+    return this.loadState(S);
+  }
+  loadState(S) {
     S.settings = this.settings;
     S.made ||= {};
     // saves from before places you stood in were recorded: count the places marked on your map
@@ -431,26 +462,39 @@ export class Game {
     if (S.abroad && !this.city) this.ui.openAbroad();
     return true;
   }
-  deleteSave(slot) { store.del(SAVE_PREFIX + slot); store.del(SAVE_PREFIX + slot + '_meta'); }
+  deleteSave(slot) { const P = this.savePrefix(); store.del(P + slot); store.del(P + slot + '_meta'); this.cloud?.deleted(slot); }
   // A save as a file (game/saveio.js): a slot's save, or (slot null) the game you are playing right now.
-  exportSave(slot = null) {
+  // Resolves null when there is nothing to export.
+  async exportSave(slot = null) {
     if (slot == null) {
       if (!this.S || this.mode === 'battle' || this.tomb) return null;
       const meta = metaFor(this.S, this.placeName());
       return { text: packSave(this.serialize(), meta), meta };
     }
-    const data = store.get(SAVE_PREFIX + slot), meta = store.json(SAVE_PREFIX + slot + '_meta');
+    if (this.slotMeta(slot)?.remote) {
+      const r = await this.cloud.fetch(slot);
+      return r ? { text: packSave(r.data, r.meta), meta: r.meta } : null;
+    }
+    const P = this.savePrefix(), data = store.get(P + slot), meta = store.json(P + slot + '_meta');
     if (!data || !meta) return null;
     return { text: packSave(data, meta), meta };
   }
   // A save read from a file goes into a slot; it is loaded from there like any other.
   importSave(slot, S, meta) {
-    const data = JSON.stringify(S);
-    try { store.set(SAVE_PREFIX + slot, data); } catch {
-      for (const k of ['auto3', 'auto2']) { store.del(SAVE_PREFIX + k); store.del(SAVE_PREFIX + k + '_meta'); }
-      try { store.set(SAVE_PREFIX + slot, data); } catch { throw new Error('There is no room left in this browser\'s storage. Delete a save first.'); }
+    const data = JSON.stringify(S), P = this.savePrefix(), m = { ...meta, real: Date.now(), imported: true, ver: newVer() };
+    try {
+      try { store.set(P + slot, data); } catch {
+        for (const k of ['auto3', 'auto2']) { store.del(P + k); store.del(P + k + '_meta'); }
+        store.set(P + slot, data);
+      }
+      store.set(P + slot + '_meta', JSON.stringify(m));
+    } catch {
+      if (!this.cloud?.account) throw new Error('There is no room left in this browser\'s storage. Delete a save first.');
+      store.del(P + slot); store.del(P + slot + '_meta');
+      this.cloud.saved(slot, data, m);
+      return true;
     }
-    store.set(SAVE_PREFIX + slot + '_meta', JSON.stringify({ ...meta, real: Date.now(), imported: true }));
+    this.cloud?.saved(slot);
     return true;
   }
 

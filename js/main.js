@@ -10,6 +10,9 @@ try {
   game.setUI(ui);
   ui.showTitle();
   game.start();
+  // accounts (game/account.js): found only where the page runs on claude.ai; the title shows what it finds
+  game.cloud.on(() => ui.accountChanged());
+  game.cloud.init().catch((e) => console.error(e));
   window.__game = game; // for debugging from the console
 } catch (e) {
   console.error(e);

@@ -53,13 +53,15 @@ export const BattleAI = {
   // Expected damage of one plain attack (or its best ready damaging skill) by a on t.
   expectedHit(a, t) {
     const [lo, hi] = a.s.dmg;
-    const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * 20 / (20 + Math.max(0, t.s.def));
+    // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
+    const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
+    const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * 20 / (20 + Math.max(0, t.s.def)) * takes(a.s.dtype);
     const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
     let best = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
     for (const id of a.abilities || []) {
       const ab = ABILITIES[id];
-      if (!ab?.power || !ab.stat || (ab.mp || 0) > a.mp) continue;
-      const v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * (ab.hits === 'missiles' ? clamp(1 + Math.floor(((a.castL ?? a.lvl) - 1) / 4), 1, 5) : 1);
+      if (!ab?.power || !ab.stat || (ab.mp || 0) > a.mp || ab.kind === 'heal') continue;
+      const v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * (ab.hits === 'missiles' ? clamp(1 + Math.floor(((a.castL ?? a.lvl) - 1) / 4), 1, 5) : 1) * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
       if (v > best) best = v;
     }
     if (t.s.nullify && a.lvl < t.s.nullify) best *= 0.1;
@@ -177,16 +179,24 @@ export const BattleAI = {
     const inc = this.threatTo(t);
     let urgency = 1 + 2 * Math.max(0, 0.5 - f) + Math.min(1.5, inc / Math.max(1, t.hp));
     if (inc >= t.hp) urgency += 1.5; // would die without it
-    let v = Math.min(missing, amt) * urgency;
-    if (f > 0.85) v *= 0.2;
+    // Healing waits for need: below half health, or where the foes could leave them under a third before their next
+    // turn. Above about two thirds, with the foes unable to bring them low, a turn spent mending is a turn not spent
+    // fighting (a ghost cleric on Auto mended itself at 70-80% every turn against a lich and never struck a blow).
+    // Above 85% nobody is topped up at all, unless the foes could knock them under a quarter.
+    const after = (t.hp - inc) / t.maxHp;
+    const need = f >= 0.85 ? (after < 0.25 ? 0.45 : 0) : f < 0.5 || after < 0.3 ? 1 : f < 0.65 || after < 0.45 ? 0.45 : 0.12;
+    let v = Math.min(missing, amt) * urgency * need;
     // Divine Ward: half of what spills past full health becomes a ward, 30% of max HP at most all told (combat.js
     // heal). A ward already full grows no more, and one is worth little while nothing can reach whoever wears it:
     // valued without either, a cleric on Auto stood topping up a full ward every turn while the foes kept away.
     if (src.traits?.has('overheal') && amt > missing) {
       const room = Math.max(0, Math.round(t.maxHp * 0.3) - (this.stat(t, 'shield')?.value || 0));
-      v += Math.min((amt - missing) * 0.5, room) * 0.5 * (inc > 0 ? 1 : 0.25);
+      v += Math.min((amt - missing) * 0.5, room) * 0.5 * (inc > 0 ? 1 : 0.25) * Math.max(0.3, need);
     }
     if (t.isPlayer) v *= 1.15;
+    // a summoned thing that fades in a turn or two is not worth a party member's turn to mend (the cleric on Auto
+    // spent its MP on wraiths with three turns left)
+    if (t.summoner && t.summonTurns && t.summonTurns < 90) v *= clamp((t.summonTurns - 1) / 5, 0, 1) * 0.6;
     return v;
   },
 
@@ -319,6 +329,9 @@ export const BattleAI = {
         let exp = 0;
         if (ab.power) exp = this.expectedDamage(u, t, ab, id, sneak);
         if (!foe) { s -= exp * (t === u ? 2 : 1.6) + 6; continue; } // friendly fire
+        // a blow the foe drinks in (negative energy on the undead) mends it: a loss, whatever it might also do
+        const fed = ab.power ? this.fedBy(u, t, ab, sneak) : 0;
+        if (fed > 0) { s -= Math.min(fed, t.maxHp - t.hp) * 1.5 + 6; continue; }
         let v = Math.min(exp, t.hp);
         if (ab.execute && !t.boss && t.hp - exp < t.maxHp * ab.execute) v = t.hp;
         if (ab.slay && !t.boss && !t.tags.includes('undead') && !t.tags.includes('construct') && exp < t.hp) v += (t.hp - exp) * ab.slay[0] * 0.6;
@@ -375,6 +388,24 @@ export const BattleAI = {
     }
     return Math.max(0, e);
   },
+  // What one use of ab by u would give back to t instead of taking from it: a blow of a kind t drinks in (a resistance
+  // below 0, as negative energy is to the undead; combat.js damage heals it).
+  fedBy(u, t, ab, sneak) {
+    const c = this.attackCalc(u, t, ab, sneak), r = t.resist?.[c.dtype];
+    if (r == null || r >= 0) return 0;
+    const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
+    return (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * hits * -r;
+  },
+  // How much of what z can do lands on these foes, 0 to 1.5: the best of its kinds of harm against each, averaged. A
+  // wraith, all negative energy, is worth nothing as a fighter among the undead, who drink it in.
+  harmShare(z, foes) {
+    if (!foes?.length) return 1;
+    const kinds = new Set([z.s.dtype]);
+    for (const id of z.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && ab.kind !== 'heal') kinds.add(!ab.dtype || ab.dtype === 'weapon' ? z.s.dtype : ab.dtype); }
+    let s = 0;
+    for (const f of foes) s += Math.min(1.5, Math.max(...[...kinds].map((k) => Math.max(0, f.resist?.[k] ?? 1))));
+    return s / foes.length;
+  },
   // MP and SP are worth more as they run out.
   // A summon is worth, for every body it brings, what that body will hit for over the next few turns plus the
   // blows it draws away from the party. (A flat guess rated a Death Knight like a 1st-tier skeleton and below any
@@ -388,7 +419,15 @@ export const BattleAI = {
     const bodies = this.summonPreview(u, ab);
     const turns = Math.min((sm.turns || 5) + 2 * traitN(u, 'wild'), 4);
     const pressure = C.foes.reduce((s, f) => s + this.dps(f), 0);
-    const v = bodies.length ? bodies.reduce((s, z) => s + this.dps(z) * turns * 0.6 + Math.min(z.maxHp, pressure * 2) * 0.25, 8) : 14 + Math.min(sm.turns || 5, 6) * 4;
+    // and, for one that can mend (a wraith's Touch of the Grave), the friends of its kind it can keep standing
+    const mends = (z) => {
+      const hs = (z.abilities || []).map((id) => ABILITIES[id]).filter((ab) => ab?.kind === 'heal' && !ab.revive);
+      if (!hs.length) return 0;
+      const kin = (C.friends || [u]).filter((f) => f.alive && hs.some((ab) => this.healEffect(ab, f) === 'heal'));
+      return kin.length ? Math.min(kin.reduce((s, f) => s + f.maxHp, 0) * 0.15, 6 + turns * 3) : 0;
+    };
+    const share = this.harmShare(bodies[0] || { s: {}, abilities: [] }, C.foes);
+    const v = bodies.length ? bodies.reduce((s, z) => s + this.dps(z) * turns * 0.6 * share + Math.min(z.maxHp, pressure * 2) * 0.25 + mends(z), 8) : 14 + Math.min(sm.turns || 5, 6) * 4;
     this._sw.set(key, v);
     return v;
   },

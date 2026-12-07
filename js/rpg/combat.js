@@ -597,7 +597,7 @@ export class Battle {
       u.fx = Math.sign(x - px); u.fz = Math.sign(z - pz);
       if (!u.traits.has('slippery') && !this.has(u, 'hidden')) {
         const strikers = this.units.filter((h) => h.alive && h !== u && this.hostile(h, u) && (h.reacted || 0) < traitN(h, 'zoc') && !h.s.ranged && !this.disabled(h)
-          && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && Math.abs(this.h(h.x, h.z) - this.h(px, pz)) <= 2);
+          && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && Math.abs(this.h(h.x, h.z) - this.h(px, pz)) <= 2 && !this.feeds(h, u));
         if (strikers.length) {
           flush();
           for (const h of strikers) if (u.alive) this.freeStrike(h, u, 'zoc');
@@ -610,7 +610,7 @@ export class Battle {
       const hurt = g && (g.type === 'fire' || (g.type === 'brambles' && !u.flying));
       const soak = this.grid.water[this.idx(x, z)] && !u.flying && !this.has(u, 'wet');
       const watchers = this.has(u, 'hidden') || g?.type === 'smoke' ? [] : this.units.filter((w) => w.alive && this.hostile(w, u) && this.has(w, 'overwatch') && !this.disabled(w)
-        && cheb(w.x, w.z, x, z) <= this.shotRange(w, w.x, w.z, x, z) && cheb(w.x, w.z, x, z) >= (w.s.minRange || 0) && this.los(w.x, w.z, x, z));
+        && cheb(w.x, w.z, x, z) <= this.shotRange(w, w.x, w.z, x, z) && cheb(w.x, w.z, x, z) >= (w.s.minRange || 0) && this.los(w.x, w.z, x, z) && !this.feeds(w, u));
       if (hurt || soak || watchers.length) {
         flush();
         if (soak) this.soak(u);
@@ -621,6 +621,9 @@ export class Battle {
     }
     flush();
   }
+  // Whether h's own blows would mend t instead of hurting it (a wraith's negative touch on a lich): then h holds back
+  // from the blows it does not choose, free strikes, overwatch shots and counters.
+  feeds(h, t) { const r = t.resist?.[h.s.dtype]; return r != null && r < 0; }
   // A reaction attack outside the attacker's turn.
   freeStrike(h, u, kind) {
     if (kind === 'zoc') h.reacted = (h.reacted || 0) + 1;
@@ -973,7 +976,7 @@ export class Battle {
       if (ab.execute && t.alive && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
       // counter attack (much likelier against a guarding fighter)
       const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
-      if (physical && t.alive && u.alive && cc && cheb(u.x, u.z, t.x, t.z) <= 1 && !t.s.ranged && this.rng.chance(cc) && !this.disabled(t)) {
+      if (physical && t.alive && u.alive && cc && cheb(u.x, u.z, t.x, t.z) <= 1 && !t.s.ranged && !this.feeds(t, u) && this.rng.chance(cc) && !this.disabled(t)) {
         this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: `${t.name} counters!` });
         this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
       }

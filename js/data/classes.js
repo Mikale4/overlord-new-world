@@ -19,8 +19,10 @@ export const CLASSES = {
     grants: { 1: ['backstab', 'nimble'], 2: ['steal', 'two_weapon'], 3: ['poison_blade'], 5: ['smoke_bomb'], 8: ['evasion'], 12: ['two_weapon_mastery'] },
     desc: 'Locks, pockets and knives in the dark. Strikes hardest from behind.' },
   cleric: { name: 'Cleric', tier: 'base', max: 15, hp: 7, mp: 4, sp: 1, bab: 0.35, growth: { wis: 0.55, con: 0.2, cha: 0.2 }, armor: 'medium', weapons: 'simple', caster: 'divine',
-    grants: { 1: ['light_healing', 'holy_smite', 'devotion'], 2: ['bless'], 4: ['consecrate', 'cure_toxin', 'middle_cure'], 6: ['protection'], 9: ['summon_angel', 'turn_undead'], 14: ['mass_cure'] },
-    desc: 'Divine magic of the Four Great Gods: healing, protection and holy fire. Feared by the undead.' },
+    // 10 and 13: a little of the other energy, only once a cleric is well along its path, and learned badly (data/abilities.js faint_*), so a living cleric can mend an
+    // undead friend and an undead cleric (who gets the life versions: raceclass.js ENERGY.death) a living one
+    grants: { 1: ['light_healing', 'holy_smite', 'devotion'], 2: ['bless'], 4: ['consecrate', 'cure_toxin', 'middle_cure'], 6: ['protection'], 9: ['summon_angel', 'turn_undead'], 10: ['faint_dark_mending'], 13: ['faint_dark_cure'], 14: ['mass_cure'] },
+    desc: 'Divine magic of the Four Great Gods: healing, protection and holy fire. Feared by the undead. In time a cleric learns a little of the other energy too, enough to mend a friend of the other kind, poorly.' },
   mage: { name: 'Arcane Magic Caster', tier: 'base', max: 15, hp: 4, mp: 5, sp: 0, bab: 0.25, growth: { int: 0.65, wis: 0.2 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     grants: { 1: ['magic_arrow', 'light', 'arcane_well'], 2: ['magic_shield'], 3: ['sleep'], 4: ['frost_ray'], 5: ['acid_arrow'], 8: ['fireball'], 10: ['lightning'], 12: ['haste'] },
     desc: 'Tiered arcane magic. Most casters in the New World never pass the 3rd tier. More spells can be learned from tomes.' },

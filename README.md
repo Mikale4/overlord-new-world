@@ -630,7 +630,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Any undead race can become a Necromancer without the tome of negative energy (after 3 Mage levels).
   - Unholy Smite replaces Holy Smite, and Desecrate (defiled ground that heals your undead and withers living foes)
     replaces Consecrate.
-  - Rebuke Life (living enemies only) replaces Turn Undead, and the summon calls a wraith instead of an angel.
+  - Rebuke Life (living enemies only) replaces Turn Undead, and the summon calls a wraith instead of an angel. A
+    wraith strikes only with negative energy, so among the undead it cannot hurt anything. It never lays that touch
+    on a foe it would mend (nor a free strike, overwatch shot or counter), and it has Touch of the Grave to mend an
+    undead friend, the caster included, once they are hurt enough to need it. The AI weighs a summon by what it can do
+    against the foes in front of it, so a wraith among the Sunken Crypt's dead is worth only its body and its mending.
+  - **A little of the other energy, learned badly.** Every Cleric learns two heals of the energy it does not channel,
+    at Cleric 10 and 13, once it is well along its path. A living cleric gets Faint Dark Mending and Faint Dark
+    Cure, to mend an undead friend. An undead cleric gets Faint Light Healing and Faint Cure Wounds, to mend a living
+    one, like Brain beside a Ghost Cleric. Each mends about half what the true spell does, costs more MP and reaches 4 cells instead of 5. Life
+    energy still burns the undead, the caster included, so the AI never aims one at its own kind.
   - Undead and demon clerics start with a Death's-Head Fetish and Unholy Water in place of the holy symbol and holy
     water. Both are sold at the fence and the black market.
   A Demon priest calls hellfire instead: Hellfire Smite, Hellfire Burst and fire spirits. Life magic still mends a
@@ -1571,7 +1580,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     called, the damage it will deal over the next few turns plus the blows it draws away from the party. So a
     necromancer on Auto raises its Death Knight before it starts throwing spells, and two skeletal dragons count
     for more than one skeleton. (It used to give every summon the same small score, so a caster with any damage
-    spell never summoned at all.) A caster keeps at most three of its summons on the field.
+    spell never summoned at all.) A caster keeps at most three of its summons on the field. The damage counts only
+    what lands on the foes actually there: a wraith's negative energy against the undead counts as nothing.
+  - **Healing on Auto waits for need.** A healer mends someone below half health, or someone the foes could knock
+    under about a third before their next turn. Above two thirds a heal is worth little, and above 85% nobody is topped
+    up at all unless they could be dropped under a quarter. A summon that fades in a turn or two is barely worth a
+    heal. (A Ghost Cleric on Auto used to mend itself at 70-80% every turn against the Sunken Crypt's lich, until both
+    ran out of MP.) And no unit on Auto strikes a foe with a kind of harm that foe drinks in.
 - **Where the books come from.** Every spell has a tome, every martial art has a manual, and every battle spell
   from the 1st to the 5th tier has a scroll anyone can read in battle.
   - **E-Rantel's Magician Guild:** the 0th to 5th tiers, opening up as your guild rank rises.

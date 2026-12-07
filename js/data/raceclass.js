@@ -32,6 +32,8 @@ export const ENERGY = {
       light_healing: 'dark_mending', middle_cure: 'dark_cure', mass_cure: 'mass_dark_cure', heal: 'dark_heal', cure_toxin: 'purge',
       heavy_recover: 'dark_recover', cure_disease: 'purge', lay_on_hands: 'grave_touch',
       regrowth: 'rot_mend', healing_draught: 'embalming_draught', holy_smite: 'unholy_smite', consecrate: 'desecrate', turn_undead: 'rebuke_life', summon_angel: 'summon_wraith', smite_evil: 'grave_smite',
+      // the other way about: what a living cleric learns faintly of negative energy, an undead one learns of life
+      faint_dark_mending: 'faint_light', faint_dark_cure: 'faint_cure',
     },
   },
   infernal: {

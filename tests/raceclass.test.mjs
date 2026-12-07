@@ -221,7 +221,11 @@ test('no healing an undead can learn burns it: every class and tome heal has a n
   // items keep their own light, and say so
   const learnable = new Set(Object.values(ABILITIES).length ? Object.keys(ABILITIES).filter((id) => ABILITIES[id].tier) : []);
   for (const cl of Object.values(CLASSES)) if (!cl.racial) for (const ids of Object.values(cl.grants || {})) ids.forEach((id) => learnable.add(id));
-  const heals = [...learnable].filter((id) => ABILITIES[id]?.kind === 'heal' && !ABILITIES[id].revive && !['negative', 'spirit', 'none'].includes(ABILITIES[id].energy));
+  // (a cleric's faint spells of the other energy are that on purpose: tests/energy_ai.test.mjs)
+  const heals = [...learnable].filter((id) => ABILITIES[id]?.kind === 'heal' && !ABILITIES[id].revive && !ABILITIES[id].otherEnergy && !['negative', 'spirit', 'none'].includes(ABILITIES[id].energy));
+  const other = Object.keys(ABILITIES).filter((id) => ABILITIES[id].otherEnergy);
+  assert.deepEqual(other.sort(), ['faint_cure', 'faint_dark_cure', 'faint_dark_mending', 'faint_light'], 'only the faint heals are of the other energy');
+  for (const id of ['faint_dark_mending', 'faint_dark_cure']) assert.ok(!ABILITIES[CH.raceSwap({ race: 'death_knight' }, id)].energy, `an undead cleric's ${id} is life energy, for its living friends`);
   assert.ok(heals.includes('light_healing') && heals.includes('heavy_recover') && heals.includes('lay_on_hands'));
   for (const id of heals) {
     const f = CH.raceSwap({ race: 'death_knight' }, id);

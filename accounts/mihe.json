@@ -6,19 +6,19 @@
  "slots": {
   "auto": {
    "meta": {
-    "name": "Nice",
+    "name": "Mihe",
     "lvl": 1,
-    "race": "Orc",
+    "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "07:55",
+    "time": "07:00",
     "day": 1,
-    "real": 1796593571920,
-    "place": "E-Rantel",
-    "ver": "mxd9rqfa6e4968"
+    "real": 1796648808324,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxdab8ucdc8356"
    },
-   "ver": "mxd9rqfa6e4968",
-   "real": 1796593571920,
-   "dsha": "1646d8a0d61f95af70a9f991d5c3bad6c78dd5e8"
+   "ver": "mxdab8ucdc8356",
+   "real": 1796648808324,
+   "dsha": "f074061a2dbb5f2f764139a7bb41f66ad6e20ed4"
   },
   "auto2": {
    "meta": {

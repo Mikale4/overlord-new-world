@@ -61,6 +61,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   clock the HUD shows the day you are on, counted from the day you arrived (**Day 1**, **Day 2**...), beside the
   calendar date; the journal dates every entry the same way (tests/clock.test.mjs). The dates in this README count
   the day you arrive as day 0, so "day 5" here is **Day 6** on the HUD.
+
+**Menus keep your place**
+- Every menu tab, window and page remembers where you were in it, and which sections you had unfolded. Spending a
+  point, equipping, buying or picking a race no longer throws you back to the top; switching tabs and back, closing
+  an item's window, pressing Back, or closing the menu and opening it again all return you to the same spot. A tab
+  remembers each page in it on its own (each character's sheet, each creation form, each plot of land); a window is
+  known by its heading (a shop, the Settings, a venue's room); each step of character creation keeps its own place.
+  A new message always opens at its start.
 - 42 canon events run on their own schedule, starting the day you arrive: the knights' raids on frontier villages,
   Carne and Gazef, the Sunlight Scripture, Momon and Nabe in E-Rantel, Hamsuke, Clementine and the Dance of Death,
   the Shalltear incident, the lizardmen war, the Re-Estize capital troubles, the Katze Plains massacre (around day 160),

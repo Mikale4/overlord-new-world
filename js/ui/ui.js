@@ -135,6 +135,7 @@ export class UI {
     this.modal = null;
     this.menuTab = 'char';
     this.sel = 'player';
+    this.scrollMem = new Map(); // where you were in each window, tab and page (keepScroll)
     this.hudT = 0;
     this.buildTouch();
     // a soft click for anything pressed in the interface
@@ -193,10 +194,15 @@ export class UI {
     if (live.length) { const h = this.toastHost(); for (const t of live) h.appendChild(t); }
     this.g.input.clearMove();
     m.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => this.close());
+    // back where you were in it (after whoever opened it has filled it in)
+    m.skey = 'scrollKey' in o ? o.scrollKey : this.windowKey(m, cls);
+    const was = m.skey && this.scrollMem.get(m.skey);
+    if (was) queueMicrotask(() => { if (this.modal === m) this.putScroll(m, was); });
     return m;
   }
   close(silent) {
     if (!this.modal) return;
+    this.keepScroll(this.modal);
     for (const t of this.liveToasts()) this.toasts.appendChild(t);
     this.modal.remove(); this.modal = null;
     const f = this.onClose; this.onClose = null;
@@ -210,11 +216,41 @@ export class UI {
     if (this.modal || this.screen) return;
     if (g.mode === 'menu' || g.mode === 'dialogue') { g.endTalk?.(); g.mode = 'explore'; }
   }
+  // Where you were. Every window, menu tab and page keeps its place: drawn again after something you did there, or
+  // come back to from another window, another tab or the game, it opens where you left it, with the same sections
+  // unfolded, not back at the top. A window is known by its kind and its heading (the small print aside: a time, a
+  // count); a menu tab by the tab and the page in it (whose sheet, which form; the pack is one for everyone); a creation step by its number.
+  windowKey(m, cls) {
+    if (/\b(menu|dlg)\b/.test(cls)) return null;
+    const h = m.querySelector('h2');
+    if (!h) return null;
+    const c = h.cloneNode(true);
+    c.querySelectorAll('small').forEach((s) => s.remove());
+    const t = c.textContent.trim();
+    return t ? `${cls}|${t}` : null;
+  }
+  tabKey() {
+    const t = this.menuTab, sub = { char: [this.sel], followers: [this.mk, this.editMade], land: [this.landLot], map: [this.mapView] }[t] || [];
+    return ['tab', t, ...sub.map((x) => x ?? '')].join('|');
+  }
+  snapScroll(el) { return { y: el.scrollTop, open: [...el.querySelectorAll('details')].flatMap((d, i) => (d.open ? [i] : [])) }; }
+  putScroll(el, v) {
+    if (!v) { el.scrollTop = 0; return; }
+    const ds = el.querySelectorAll('details');
+    for (const i of v.open) if (ds[i]) ds[i].open = true;
+    el.scrollTop = v.y;
+  }
+  keepScroll(m) {
+    if (m.classList.contains('menu')) {
+      const b = m.querySelector('.tabbody');
+      if (b && this.tabNow && b.childElementCount) this.scrollMem.set(this.tabNow, this.snapScroll(b));
+    } else if (m.skey) this.scrollMem.set(m.skey, this.snapScroll(m));
+  }
   // Sub-windows opened from the menu go back to it when closed.
   backToMenu() { const g = this.g; if (this.modal || !g.S) return; if (g.mode === 'menu') g.mode = 'explore'; this.openMenu(this.menuTab); }
   bind(root, sel, fn) { root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b.dataset, b); })); }
   message(title, text, after) {
-    const m = this.open('small', `<h2>${esc(title)}</h2><p class="pre">${esc(text)}</p><div class="row"><button class="btn" data-ok>OK</button></div>`);
+    const m = this.open('small', `<h2>${esc(title)}</h2><p class="pre">${esc(text)}</p><div class="row"><button class="btn" data-ok>OK</button></div>`, { scrollKey: null }); // a new message is read from its start
     m.querySelector('[data-ok]').onclick = () => { this.close(); after?.(); };
   }
   choice(text, opts) {
@@ -439,12 +475,17 @@ export class UI {
       ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
     if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
+    // each step keeps where you were in it (picking a race lower down the list does not throw you back to the top)
+    const was = $('.create-body', sc);
+    if (was && this.csNow != null) this.scrollMem.set(`create|${this.csNow}`, this.snapScroll(was));
     sc.innerHTML = `<div class="create-panel">
       <div class="steps">${steps.map((s, i) => `<button class="step ${i === st.step ? 'on' : ''}" data-step="${i}">${i + 1}. ${s}</button>`).join('')}</div>
       <div class="create-body">${body}</div>
       <div class="row nav"><button class="btn" data-back>${st.step ? 'Back' : 'Title'}</button>
       <span class="summary">${esc(st.name || 'Unnamed')} · ${esc(race.name)} ${esc(cls.name)}</span>
       ${st.step < 5 ? '<button class="btn primary" data-next>Next</button>' : '<button class="btn primary" data-start>Begin</button>'}</div></div>`;
+    this.csNow = st.step;
+    this.putScroll($('.create-body', sc), this.scrollMem.get(`create|${st.step}`));
     const name = $('#cname', sc); if (name) name.oninput = () => { st.name = name.value; };
     const re = () => { this.renderCreate(); };
     this.bind(sc, '[data-step]', (d) => { st.step = +d.step; re(); });
@@ -751,10 +792,14 @@ export class UI {
   renderTab() {
     const body = this.modal?.querySelector('.tabbody');
     if (!body) return;
+    // the page you leave (or that is drawn again) keeps where you were in it; the page you come to opens where you left it
+    const key = this.tabKey();
+    if (this.tabNow && body.childElementCount) this.scrollMem.set(this.tabNow, this.snapScroll(body));
     const fn = this['tab_' + this.menuTab];
     body.innerHTML = '';
     try { fn.call(this, body); } catch (e) { console.error(e); body.innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
-    body.scrollTop = 0;
+    this.tabNow = key;
+    this.putScroll(body, this.scrollMem.get(key));
     const f = this.menuFocus && body.querySelector(`[data-focus="${this.menuFocus}"]`);
     this.menuFocus = null;
     if (f) { body.scrollTop = f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.classList.add('focus'); }

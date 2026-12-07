@@ -136,6 +136,9 @@ export function forceChance(grade, str) { return clamp(0.15 + (str - 10) * 0.04 
 export function breakChance(grade, tries) { return clamp(0.08 + (grade - 1) * 0.04 + tries * 0.08, 0, 0.95); }
 // One try, one roll: the hasp tears free (open), or the chest splits (smash), or the lock holds (the rest).
 export function forceOdds(grade, str, tries) { const smash = breakChance(grade, tries); return { open: Math.min(forceChance(grade, str), 1 - smash), smash }; }
+// Teammates take a turn at a lock too, picking or forcing on their own hands and strength: each gets this many tries
+// at a chest (chest.tries, by companion) and then gives up on it for good. You never give up on one.
+export const CHEST_TRIES = 3;
 // The chance one try opens a lock of that grade.
 export function lockChance(grade, skill, dex, thief) {
   return clamp(0.25 + skill * 0.006 + (dex - 10) * 0.03 + (thief ? 0.2 : 0) - (grade - 1) * 0.18, 0.05, 0.95);
@@ -2709,45 +2712,64 @@ export class Game {
     this.ui.openChest(chest, o);
   }
   // Your hands at a lock: the Lockpicking skill, Dexterity, and the thieving classes.
-  thiefish(c = this.S.player) { return ['thief', 'assassin', 'ninja'].some((k) => (c.classes[k] || 0) > 0); }
-  lockChance(grade, c = this.S.player) { return lockChance(grade, c.skills.lockpicking || 0, CH.effAttrs(c).dex, this.thiefish(c)); }
+  thiefish(c = this.S.player) { return ['thief', 'assassin', 'ninja'].some((k) => (c.classes?.[k] || 0) > 0); }
+  lockChance(grade, c = this.S.player) { return lockChance(grade, c.skills?.lockpicking || 0, CH.effAttrs(c).dex, this.thiefish(c)); }
   forceChance(grade, c = this.S.player) { return forceChance(grade, CH.effAttrs(c).str); }
+  // Who in the party is at the lock (c): you, or a teammate. A teammate gets CHEST_TRIES tries at a chest, picking and
+  // forcing together, and then gives up on it; you never do. A beast, a monster or a made thing has no hands for a
+  // pick, but it can still put its weight to the chest.
+  lockTriesLeft(chest, c = this.S.player) { return c.isPlayer ? Infinity : Math.max(0, CHEST_TRIES - (chest.tries?.[c.id] || 0)); }
+  canPick(c = this.S.player) { return !!c.isPlayer || !(c.form || c.monster || c.beast); }
+  // One try spent: a teammate's tries are counted on the chest (so they stay spent in the save); the note when the
+  // last one goes.
+  spendLockTry(chest, c) {
+    if (c.isPlayer) return '';
+    chest.tries = { ...(chest.tries || {}), [c.id]: (chest.tries?.[c.id] || 0) + 1 };
+    return this.lockTriesLeft(chest, c) ? '' : ` That was ${c.name.split(' ')[0]}'s last try: they give up on it.`;
+  }
   // One try at a locked chest with a lockpick: a minute's work. It opens, or the pick slips (and may snap).
   // Picking someone's lock is theft in the act: anyone who notices you at it (the crime senses) raises the cry.
-  pickLock(chest, o) {
-    const S = this.S, c = S.player;
+  pickLock(chest, o, c = this.S.player) {
+    const S = this.S, you = !!c.isPlayer, who = you ? 'Your' : `${c.name}'s`;
+    if (!this.lockTriesLeft(chest, c)) return { open: false, text: `${c.name} has given up on this lock.` };
+    if (!this.canPick(c)) return { open: false, text: `${c.name} has no hands for a pick.` };
     if (!CH.invCount(S.inv, 'lockpick')) return { open: false, text: 'You have no lockpicks.' };
-    const ch = this.lockChance(chest.lock);
+    const ch = this.lockChance(chest.lock, c);
     this.advanceTime(60);
     if (o.owned && !chest.tried) { chest.tried = true; this.crime('theft', this.placeAt() || o.owner.place, o.owner, 'picked the lock on their chest', 10, { quiet: true }); }
+    const quit = this.spendLockTry(chest, c);
+    // what was learned: after your own line, or in brackets on a teammate's
+    const said = (line, up) => (you ? `${line}.${up ? ` Lockpicking ${Math.floor(c.skills.lockpicking)}.` : ''}` : `${line}${up ? ` (Lockpicking ${Math.floor(c.skills.lockpicking)})` : ''}.`);
     if (Math.random() < ch) {
       const grade = chest.lock;
       chest.lock = 0;
       const up = CH.raiseSkill(c, 'lockpicking', 1 + grade);
       this.sfx('chest');
-      // the first lock of its grade you have ever beaten (rpg/milestones.js)
-      const first = grade > 0 && MS.claim(S, 'lock', grade) ? this.firstXP(MS.lockW(grade), `First grade-${grade} lock you have picked`, [c]) : 0;
-      return { open: true, text: `The lock gives.${up ? ` Lockpicking ${Math.floor(c.skills.lockpicking)}.` : ''}${first ? ` (+${first} XP: your first lock this hard)` : ''}` };
+      // the party's first lock of its grade (rpg/milestones.js): the XP to whoever beat it
+      const first = grade > 0 && MS.claim(S, 'lock', grade) ? this.firstXP(MS.lockW(grade), `First grade-${grade} lock ${you ? 'you have' : `${c.name} has`} picked`, [c]) : 0;
+      return { open: true, text: `${said(you ? 'The lock gives' : `${c.name} gets the lock open`, up)}${first ? ` (+${first} XP${you ? '' : ` to ${c.name}`}: the first lock this hard)` : ''}` };
     }
     const up = CH.raiseSkill(c, 'lockpicking', 1);
     const snap = Math.random() < (this.thiefish(c) ? 0.35 : 0.5);
     if (snap) CH.invRemove(S.inv, 'lockpick', 1);
-    return { open: false, text: `${snap ? 'Your pick snaps in the lock.' : 'The pick slips.'}${up ? ` Lockpicking ${Math.floor(c.skills.lockpicking)}.` : ''}` };
+    return { open: false, text: `${said(`${who} pick ${snap ? 'snaps in the lock' : 'slips'}`, up)}${quit}` };
   }
   // Or break it: two minutes of prying and hammering that anyone near enough hears (a loud crime when it is
   // someone's), and the lock is ruined for good.
-  // Each try can split the chest instead, likelier every time (breakChance).
+  // Each try can split the chest instead, likelier every time (breakChance), whoever's hands it was in.
   forceOdds(chest, c = this.S.player) { return forceOdds(chest.lock, CH.effAttrs(c).str, chest.forceTries || 0); }
-  forceLock(chest, o) {
-    const S = this.S, odds = this.forceOdds(chest);
+  forceLock(chest, o, c = this.S.player) {
+    if (!this.lockTriesLeft(chest, c)) return { open: false, text: `${c.name} has given up on this lock.` };
+    const odds = this.forceOdds(chest, c);
     this.advanceTime(120);
     this.sfx('hit');
     if (o.owned && !chest.forced) { chest.forced = true; chest.tried = true; this.crime('theft', this.placeAt() || o.owner.place, o.owner, 'broke open their chest', 25, { loud: true }); }
     chest.forceTries = (chest.forceTries || 0) + 1;
+    const quit = this.spendLockTry(chest, c);
     const r = Math.random();
-    if (r < odds.open) { chest.lock = 0; chest.broken = true; return { open: true, text: 'The hasp tears free.' }; }
+    if (r < odds.open) { chest.lock = 0; chest.broken = true; return { open: true, text: c.isPlayer ? 'The hasp tears free.' : `${c.name} tears the hasp free.` }; }
     if (r < odds.open + odds.smash) return this.smashChest(chest, o);
-    return { open: false, text: 'The lock holds, but the wood round it has started to split.' };
+    return { open: false, text: `The lock holds, but the wood round it has started to split.${quit}` };
   }
   // The chest splits under the prying and what is in it goes with it: bottles burst, cloth and paper tear, blades
   // snap. A World Item comes through whole (nothing short of another World Item harms one), and coin spills out

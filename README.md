@@ -928,6 +928,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   try and how many tries the chest has taken. A split chest takes everything inside with it; only a World Item comes
   through whole, and the coin spills out to be picked up. Once nothing is left in the wreck it is gone from the
   ground for good (in a foreign city's streets the splinters stay, empty). Picking a lock never splits a chest.
+- **Teammates take a turn at a lock too.** The lock screen lists you and every companion with you, each with their own
+  chance to pick it (their Lockpicking, Dexterity and thief's training) and to force it (their Strength). Whoever is
+  at the lock learns from it, and the party's first lock of a grade gives its XP to whoever opened it. A companion
+  gets three tries at a chest, picking and forcing together, and then gives up on that chest for good; the screen
+  shows how many each has left. You never give up. The count is kept on the chest, so it holds across saves, and the
+  next chest gives everyone three fresh tries. A beast, a monster or a made thing in the party has no hands for a
+  pick, but can still put its weight to forcing it. Forcing strains the chest the same whoever does it, so the
+  chance to split it climbs with every try, yours or theirs.
 - Melt spare gear down and rework it into a better metal. Ask a smith while his forge is lit (Gerd Brenner in
   E-Rantel, 07:30–19:00) and he melts any plain metal weapon or armour into ingots for a small fee. He recovers about
   two thirds of the metal by weight; crude gear is half slag, and leather, wood, cloth and one-of-a-kind pieces have

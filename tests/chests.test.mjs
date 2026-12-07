@@ -195,6 +195,72 @@ test('a split chest with nothing that survives is gone at once', () => {
   assert.equal(g.world.getBlock(blk.x, blk.y, blk.z), B.AIR);
 });
 
+test('a teammate takes a turn at the lock on their own hands, gets three tries at a chest, then gives up on it; you never do', () => {
+  const g = makeGame();
+  const S = g.S;
+  const thief = CH.newCharacter({ name: 'Nell', race: 'human', cls: 'thief', attrs: { str: 8, dex: 18, con: 10, int: 10, wis: 10, cha: 10 } });
+  const brute = CH.newCharacter({ name: 'Ox', race: 'human', cls: 'fighter', attrs: { str: 18, dex: 8, con: 14, int: 8, wis: 8, cha: 8 } });
+  thief.skills.lockpicking = 30;
+  for (const c of [thief, brute]) { S.companions[c.id] = c; S.party.push(c.id); }
+  const blk = { x: 40, y: 30, z: 40 }, key = `${blk.x},${blk.y},${blk.z}`;
+  S.chests = { [key]: { items: [{ id: 'potion_greater', n: 1 }], coin: 10, lock: 2 } };
+  const chest = S.chests[key], o = { owned: false, owner: null, key };
+  // their own odds: the thief's hands at a pick, the fighter's back at forcing it
+  assert.ok(g.lockChance(2, thief) > g.lockChance(2, S.player) && g.lockChance(2, thief) > g.lockChance(2, brute));
+  assert.ok(g.forceOdds(chest, brute).open > g.forceOdds(chest, thief).open);
+  assert.equal(g.lockTriesLeft(chest, S.player), Infinity);
+  assert.equal(g.lockTriesLeft(chest, thief), 3);
+  CH.invAdd(S.inv, 'lockpick', 10);
+  const sk = thief.skills.lockpicking;
+  // three misses, picking and forcing together, and the thief is done with it
+  let r = withRandom([0.99, 0.99], () => g.pickLock(chest, o, thief));
+  assert.equal(r.open, false); assert.match(r.text, /Nell's pick slips/);
+  assert.ok(thief.skills.lockpicking > sk, 'the one at the lock learns from it');
+  assert.equal(g.lockTriesLeft(chest, thief), 2);
+  withRandom([0.99, 0.99], () => g.forceLock(chest, o, thief));
+  assert.equal(chest.forceTries, 1, 'the wood splits whoever pried at it');
+  r = withRandom([0.99, 0.99], () => g.pickLock(chest, o, thief));
+  assert.match(r.text, /Nell's last try: they give up on it/);
+  assert.equal(g.lockTriesLeft(chest, thief), 0);
+  const t0 = S.t, picks = CH.invCount(S.inv, 'lockpick');
+  assert.match(g.pickLock(chest, o, thief).text, /given up/);
+  assert.match(g.forceLock(chest, o, thief).text, /given up/);
+  assert.equal(S.t, t0, 'no time spent on a try that is not made'); assert.equal(CH.invCount(S.inv, 'lockpick'), picks);
+  assert.equal(chest.forceTries, 1);
+  // the others still have theirs, and you have as many as you like
+  assert.equal(g.lockTriesLeft(chest, brute), 3);
+  for (let i = 0; i < 5; i++) withRandom([0.99, 0.99], () => g.pickLock(chest, o, S.player));
+  assert.equal(g.lockTriesLeft(chest, S.player), Infinity);
+  assert.equal(chest.lock, 2);
+  // the fighter tears it open
+  r = withRandom([0], () => g.forceLock(chest, o, brute));
+  assert.equal(r.open, true); assert.match(r.text, /Ox tears the hasp free/);
+  assert.equal(chest.lock, 0); assert.equal(chest.broken, true);
+  // the count is kept on that chest, in the save: another chest, three fresh tries
+  assert.deepEqual(JSON.parse(JSON.stringify(chest.tries)), { [thief.id]: 3, [brute.id]: 1 });
+  const other = { items: [], coin: 5, lock: 1 };
+  assert.equal(g.lockTriesLeft(other, thief), 3);
+  const win = withRandom([0], () => g.pickLock(other, o, thief));
+  assert.equal(win.open, true); assert.match(win.text, /Nell gets the lock open/);
+});
+
+test('a beast in the party has no hands for a pick but can still force a chest', () => {
+  const g = makeGame();
+  const S = g.S;
+  const beast = CH.newCharacter({ name: 'Fang', race: 'human', cls: 'fighter', attrs: { str: 16, dex: 12, con: 14, int: 4, wis: 10, cha: 6 } });
+  beast.beast = true;
+  S.companions[beast.id] = beast; S.party.push(beast.id);
+  assert.ok(g.partyChars().includes(beast));
+  const chest = { items: [], coin: 5, lock: 1 }, o = { owned: false, owner: null };
+  CH.invAdd(S.inv, 'lockpick', 3);
+  assert.equal(g.canPick(beast), false); assert.equal(g.canPick(S.player), true);
+  const t0 = S.t;
+  assert.match(g.pickLock(chest, o, beast).text, /no hands/);
+  assert.equal(S.t, t0); assert.equal(g.lockTriesLeft(chest, beast), 3, 'not a try');
+  withRandom([0.99], () => g.forceLock(chest, o, beast));
+  assert.equal(g.lockTriesLeft(chest, beast), 2);
+});
+
 test('your own chests are never locked', () => {
   const g = makeGame();
   const S = g.S;

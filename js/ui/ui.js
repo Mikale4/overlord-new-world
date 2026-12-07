@@ -2312,20 +2312,28 @@ export class UI {
     this.bind(m, '[data-put]', (d) => { put(d.put, Infinity); again(); });
     this.bind(m, '[data-putsec]', (d) => { for (const s of [...S.inv]) if (ITEMS[s.id]?.type !== 'quest' && SOC.storeSection(s.id) === d.putsec && S.inv.includes(s)) put(s.col ? `${s.id}#${S.inv.indexOf(s)}` : s.id, Infinity); again(); });
   }
-  // A locked chest that is not yours: pick the lock (rpg/lockpicking via Game.pickLock), or leave it.
+  // A locked chest that is not yours: pick the lock or force it (Game.pickLock / forceLock), you or any teammate with
+  // you, each on their own hands and strength. A teammate gives up on a chest after three tries (Game.lockTriesLeft).
   openLock(chest, o) {
-    const g = this.g, S = g.S, picks = CH.invCount(S.inv, 'lockpick'), ch = g.lockChance(chest.lock), odds = g.forceOdds(chest);
+    const g = this.g, S = g.S, picks = CH.invCount(S.inv, 'lockpick'), smash = g.forceOdds(chest).smash, who = g.partyChars();
+    const row = (c, i) => {
+      const left = g.lockTriesLeft(chest, c), a = CH.effAttrs(c), hands = g.canPick(c), f = g.forceOdds(chest, c);
+      const pick = hands ? `Lockpicking ${Math.floor(c.skills?.lockpicking || 0)} · Dexterity ${a.dex}${g.thiefish(c) ? ' · a thief\'s hands' : ''} · ` : 'No hands for a pick · ';
+      const tries = c.isPlayer ? '' : left ? ` · <b>${left}</b> ${left > 1 ? 'tries' : 'try'} left` : ' · <span class="warn">gave up on it</span>';
+      return `<div class="qcard"><b>${c.isPlayer ? 'You' : esc(c.name)}</b><small>${pick}Strength ${a.str}${tries}</small>
+        <div class="row"><button class="btn${c.isPlayer ? ' primary' : ''}" data-pick="${i}" ${hands && picks && left ? '' : 'disabled'}>${hands ? `Pick: ${Math.round(g.lockChance(chest.lock, c) * 100)}%` : 'Pick: no hands'}</button><button class="btn" data-force="${i}" ${left ? '' : 'disabled'}>Force: ${Math.round(f.open * 100)}%</button></div></div>`;
+    };
     const m = this.open('small', `<h2>Chest <small>locked</small></h2>
       <p>${o.owner ? `It belongs to ${esc(o.owner.name)}. ` : ''}It has ${['', 'a simple', 'a fair', 'a good'][chest.lock] || 'a good'} lock.</p>
-      <p>Lockpicking ${Math.floor(S.player.skills.lockpicking || 0)} · Dexterity ${CH.effAttrs(S.player).dex}${g.thiefish() ? ' · a thief\'s hands' : ''}. <b>Chance to open it: ${Math.round(ch * 100)}%.</b></p>
-      <p class="muted">Lockpicks: ${picks}. A pick can break when you fail. Every try takes a minute, and teaches you a little.</p>
+      <p class="muted">Lockpicks: ${picks}. Picking takes a minute a try, can break a pick when it fails, and teaches a little. Forcing needs no pick, takes two minutes a try, and is loud${o.owner ? ': anyone near enough hears it' : ''}.</p>
       ${o.owner ? '<p class="warn">Picking someone\'s lock is a crime if anyone sees you at it.</p>' : ''}
-      <p class="muted">Or force it on your Strength (${CH.effAttrs(S.player).str}): two minutes a try, and loud${o.owner ? ': anyone near enough hears you' : ''}.</p>
-      <p>Forcing: <b>${Math.round(odds.open * 100)}%</b> the hasp tears free · <b class="${odds.smash >= 0.25 ? 'warn' : ''}">${Math.round(odds.smash * 100)}%</b> the chest splits, and everything in it is lost but a World Item and the coin.${chest.forceTries ? ` You have tried ${chest.forceTries} time${chest.forceTries > 1 ? 's' : ''}; the wood is splitting.` : ''} Every try makes the next likelier to split it.</p>
-      <div class="row"><button class="btn primary" data-pick ${picks ? '' : 'disabled'}>${picks ? 'Pick the lock' : 'You have no lockpicks'}</button><button class="btn" data-force>Force it</button><button class="btn" data-close>Leave it</button></div>`);
+      <p>Each try at forcing it: <b class="${smash >= 0.25 ? 'warn' : ''}">${Math.round(smash * 100)}%</b> the chest splits, and everything in it is lost but a World Item and the coin.${chest.forceTries ? ` It has been forced ${chest.forceTries} time${chest.forceTries > 1 ? 's' : ''}; the wood is splitting.` : ''} Every try makes the next likelier to split it.</p>
+      ${who.length > 1 ? '<p class="muted">A teammate gives up on a chest after three tries, picking and forcing together.</p>' : ''}
+      ${who.map(row).join('')}
+      <div class="row"><button class="btn" data-close>Leave it</button></div>`);
     const after = (r) => { this.toast(r.text, r.smashed ? 6000 : 3500); if (r.open) this.openChest(chest, o); else if (r.smashed) this.close(); else if (this.modalOpen()) this.openLock(chest, o); };
-    this.bind(m, '[data-pick]', () => after(g.pickLock(chest, o)));
-    this.bind(m, '[data-force]', () => after(g.forceLock(chest, o)));
+    this.bind(m, '[data-pick]', (d) => after(g.pickLock(chest, o, who[+d.pick] || S.player)));
+    this.bind(m, '[data-force]', (d) => after(g.forceLock(chest, o, who[+d.force] || S.player)));
   }
   openCraft(station) {
     const g = this.g, S = g.S, c = S.player;

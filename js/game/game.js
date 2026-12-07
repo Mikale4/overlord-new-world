@@ -1567,7 +1567,7 @@ export class Game {
     S.cleared[lid] = S.t; S.locKilled[lid] = [];
     for (const q of S.quests) if (q.state === 'active' && q.kind === 'clear' && q.target.loc === lid) q.progress = 1;
     this.journal(`${Q.LOCATIONS[lid].name} has been cleared.`, true);
-    if (lid === 'hideout') { this.setFlag('hideout.cleared', 1); this.rumor('hideout_cleared', 'the mercenary company Death Contract was broken by an adventurer, and Brain Unglaus with it.', 'erantel'); this.factionRep('erantel', 6); }
+    if (lid === 'hideout') { this.setFlag('hideout.cleared', 1); if (S.lair?.id !== 'hideout') { this.rumor('hideout_cleared', 'the mercenary company Death Contract was broken by an adventurer, and Brain Unglaus with it.', 'erantel'); this.factionRep('erantel', 6); } } // taken for a lair instead: claimLair says so
     if (lid === 'goblincamp') this.factionRep('carne', 5);
     if (lid.startsWith('savior_')) this.saviorCleared(lid);
     if (lid === 'cemetery') { this.setFlag('zurrernorn.gone', 1); this.rumor('zurrernorn_broken', 'somebody went down into the old mausoleum in the cemetery and killed the cult hiding there. Zurrernorn, the guards say. Dead-raisers.', 'erantel'); this.factionRep('erantel', 8); }
@@ -4367,7 +4367,7 @@ export class Game {
     u.ref = c; u.madeRef = true;
     return u;
   }
-  creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!this.placeAt(p.x, p.z), night: isNight(hourOf(this.S.t)), abroad: !!this.city }; }
+  creationWhere() { const p = this.player.body.pos; return { pos: { x: p.x, z: p.z }, town: !!this.placeAt(p.x, p.z), night: isNight(hourOf(this.S.t)), abroad: !!this.city, atLair: this.atLair(40) }; }
   createNPC(method, o) {
     const S = this.S;
     S.made ||= {};
@@ -4389,6 +4389,7 @@ export class Game {
       S.made[id].types = Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar');
       S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', ...this.guildHome(), bed: 0, alive: true, aff: 80, trust: 80, fear: 0, met: true, mem: [{ day: dayOf(S.t), text: 'Was created by you' }], gold: 0, karma: c.karma, lvl: o.lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, bio: o.bio || '', personality: o.personality || '' };
     }
+    if (method === 'lair') return this.lairRaised(id, c, o);
     this.personaFloor(id);
     const T = CR.NPC_TYPES[o.type];
     this.journal(`${M.name}: ${c.name} (${CR.NPC_TYPES[o.type].name}, level ${o.lvl})${q.days ? ` will be ready in ${q.days} days` : ' is ready'}.`, true);
@@ -4422,6 +4423,7 @@ export class Game {
   releaseMade(id) {
     const S = this.S, m = S.made[id], c = S.companions[id];
     if (!m) return;
+    if (m.method === 'lair') { this.lairGone(id, 'Sent away from your lair'); this.journal(`You sent ${c?.name || 'them'} away from your lair.`); return; }
     S.party = S.party.filter((x) => x !== id);
     if (m.mpReserve) S.player.mpReserve = Math.max(0, (S.player.mpReserve || 0) - m.mpReserve);
     m.gone = 'released';
@@ -5160,6 +5162,24 @@ export class Game {
     this.entities.syncT = 0;
     return id;
   }
+  // One you raised yourself at the lair (rpg/creation.js METHODS.lair): a member of it like any other, with a rank,
+  // a bed and a job there, who obeys whoever ranks above them. How much they want to climb is in their personality.
+  lairRaised(id, c, o) {
+    const S = this.S, D = LR.LAIRS[S.lair.id];
+    Object.assign(S.made[id], { types: Object.keys(LR.JOBS), job: 'guard' });
+    S.npcs[id] = { id, name: c.name, race: c.race, sex: c.sex, role: 'lair_member', title: D.name, sched: 'lair', ...this.lairPlace(), bed: 0, alive: true, aff: 70, trust: 70, fear: 20, met: true,
+      mem: [{ day: dayOf(S.t), text: 'Was raised in your lair by you' }], gold: 0, karma: c.karma, lvl: o.lvl, look: { ...(o.look || {}), seed: id }, guildNPC: true, lairNPC: true, bio: o.bio || '', personality: o.personality || '' };
+    if (o.bio) c.bio = o.bio;
+    LR.addMember(S, id, { kind: 'made', traits: c.traits || [] });
+    LR.note(S, S.t, `${c.name} was raised to serve in the lair.`);
+    this.personaFloor(id);
+    this.journal(`${D.name}: you raised ${c.name} (${RACES[c.race]?.name || c.race}, level ${o.lvl}) to serve in your lair.`, true);
+    if (o.type && o.type !== 'guard') { const err = this.setJob(id, o.type); if (err) this.ui.toast?.(err); }
+    this.entities.syncT = 0;
+    this.entities.syncCompanions?.();
+    this.ui.updateHUD?.();
+    return { err: null, id };
+  }
   // The old master's followers still standing in the lair when you beat it: they submit.
   lairSurvivors(lid) {
     const S = this.S, L = Q.LOCATIONS[lid], killed = S.locKilled[lid] || [], out = [];
@@ -5175,7 +5195,9 @@ export class Game {
   // story who yielded to you in it, taken in as your second.
   claimLair(lid, o = {}) {
     const S = this.S, D = LR.LAIRS[lid], back = S.lair?.lost && S.lair.id === lid;
-    const left = back ? [] : this.lairSurvivors(lid);
+    // as many as there are beds for stay (the strongest); the rest scatter
+    const all = back ? [] : this.lairSurvivors(lid), room = Math.max(0, D.beds - (o.story ? 1 : 0));
+    const left = [...all].sort((a, b) => b[1] - a[1]).slice(0, room), scattered = all.length - left.length;
     if (!LR.canClaim(S, lid).ok && !back) return null;
     LR.claim(S, lid, S.t);
     if (!S.cleared[lid] || S.cleared[lid] < S.t) this.locationCleared(lid);
@@ -5186,9 +5208,9 @@ export class Game {
     this.setFlag(`lair_${lid}.held`, 1);
     if (!back) {
       this.chronicle(`${S.player.name} takes ${D.name} for a lair. What served its old master serves them now.`, PLACES[lid] ? lid : 'katze');
-      if (!D.late) this.rumor('lair_' + lid + '_' + dayOf(S.t), `something has taken ${D.name} for its lair. The monsters there answer to it now.`, lid === 'mine' ? 'carne' : lid === 'crypt' ? 'erantel' : 'carne');
+      if (!D.late) this.rumor('lair_' + lid + '_' + dayOf(S.t), lid === 'hideout' ? 'Brain Unglaus was beaten in the Death Contract\'s own cave, and something holds the cave now: the company answers to it.' : `something has taken ${D.name} for its lair. The monsters there answer to it now.`, lid === 'mine' ? 'carne' : lid === 'crypt' || lid === 'hideout' ? 'erantel' : 'carne');
     }
-    this.journal(back ? `${D.name} is yours again.` : `You take ${D.name} for your lair.${left.length ? ` ${left.length} of its old master's followers submit to you.` : ' Nobody is left in it to serve you yet.'}`, true);
+    this.journal(back ? `${D.name} is yours again.` : `You take ${D.name} for your lair.${left.length ? ` ${left.length} of its old master's followers submit to you.` : ' Nobody is left in it to serve you yet.'}${scattered ? ` ${scattered} more scatter: there is no room in it for them.` : ''}`, true);
     this.ui.updateHUD?.();
     return S.lair;
   }
@@ -5322,7 +5344,10 @@ export class Game {
     const S = this.S;
     for (const p of packs) {
       const D = p.loc && LR.LAIRS[p.loc];
-      if (D && p.members.some(([m]) => m === D.boss) && LR.canClaim(S, p.loc).ok) { this.scenes.lairClaim(p.loc); return; }
+      // someone of the story yields instead (Hamsuke, Brain): their own scene offers the lair; it is asked here only
+      // once they are dead or fled, never with them still in it
+      const story = D && MONSTERS[D.boss]?.unique && !S.flags[`${D.boss}.dead`] && !S.flags[`${D.boss}.fled`];
+      if (D && !story && p.members.some(([m]) => m === D.boss) && LR.canClaim(S, p.loc).ok) { this.scenes.lairClaim(p.loc); return; }
     }
     if (packs.some((p) => p.loc || p.raid || p.riot || p.story || p.road)) return;
     const mem = packs.flatMap((p) => p.members), mid = LR.submits(S, mem.map(([m]) => m));
@@ -5375,6 +5400,28 @@ export class Game {
     this.claimLair(L.id);
     this.entities.syncCompanions?.();
     return by;
+  }
+  // The night Shalltear comes to the Death Contract's cave (sim/director.js hideout_massacre) and it is a lair: she
+  // came for the men of the company, and the men of the company die, whoever holds the cave now. The rest of the
+  // lair is nothing to her. Brain, if he is there, finds his sword cannot scratch her, and runs.
+  lairMassacre(present) {
+    const S = this.S, L = S.lair, D = LR.LAIRS.hideout, COMPANY = ['mercenary', 'merc_captain', 'bandit'];
+    const dead = LR.members(S).filter((id) => COMPANY.includes(S.companions[id]?.monster) && this.lairHere(id));
+    for (const id of dead) this.lairGone(id, 'Killed by a vampire in a ball gown, the night she came for the Death Contract', true);
+    const brain = this.lairHere('brain') && L.ranks.brain;
+    this.setFlag('hideout.massacre', 1);
+    if (brain) {
+      this.setFlag('brain.fled', 1); this.setFlag('brain.shaken', 1); this.setFlag('brain.away', 'cave'); this.setFlag('brain.away_lair', 1);
+      this.npcSet('brain', { away: true });
+    }
+    const who = dead.length ? `${dead.length === 1 ? 'the one man' : `all ${dead.length} of the men`} of the company still serving there` : 'nobody: none of the company was left in it';
+    const text = `The vampire Shalltear Bloodfallen walks into ${D.name}, ${L.lost ? 'the lair held against you' : 'your lair'}, looking for the Death Contract, and kills ${who}. The rest of the lair she passes by as if it were furniture.${brain ? ' Brain Unglaus draws on her, finds his sword cannot scratch her, and flees into the hills.' : ''}`;
+    LR.note(S, S.t, `A vampire came for the men of the Death Contract and killed ${dead.length || 'none'} of them.${brain ? ' Brain fled into the hills.' : ''}`);
+    this.chronicle(text, 'hideout', { seen: present, spoiler: !present });
+    this.rumor('death_contract', 'the men of the Death Contract were killed in their old cave, though whatever holds the cave now is still there. They say a girl in a ball gown did it.', 'erantel');
+    if (!present && dead.length) this.journal(`${D.name}: ${dead.length} of your people who were once the Death Contract's men were killed in the night. Nobody else was touched.${brain ? ' Brain Unglaus is gone into the hills.' : ''}`, true);
+    this.entities.syncT = 0;
+    return `Shalltear came to the Death Contract's cave and found it a lair: she killed the company's men in it${brain ? ', and Brain fled' : ''}, and left the rest.`;
   }
   guildRequirements() {
     const S = this.S;

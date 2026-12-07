@@ -55,7 +55,8 @@ test('only the peoples the cities hate or shun hold lairs, and never with a guil
   assert.ok(!LR.canHold(T).ok);
   assert.match(LR.canClaim(T, 'mine').why, /guild/);
   assert.ok(!LR.canClaim(G, 'cemetery').ok, 'nothing inside a city is a lair');
-  assert.ok(!LR.LAIRS.cemetery && !LR.LAIRS.hideout);
+  assert.ok(!LR.LAIRS.cemetery, 'the crypt under the cemetery is in a city');
+  assert.ok(LR.LAIRS.hideout, 'the Death Contract\'s cave can be a monster\'s den');
   for (const [id, D] of Object.entries(LR.LAIRS)) {
     assert.ok(Q.LOCATIONS[id], id + ' is a real location');
     assert.equal(Q.LOCATIONS[id].boss, D.boss, id + ': its boss is its master');
@@ -316,4 +317,88 @@ test('your lair is a home for what you make: their goods go into the hoard', () 
   S.companions.w1 = CH.newCharacter({ id: 'w1', name: 'W', race: 'troll', cls: 'warrior' });
   CR.dailyWork(S, { rng: () => 0.9, day: 1 });
   assert.ok(LR.hoardN(S, 'wood') > 0 && LR.hoardN(S, 'stone') > 0);
+});
+
+test('raising your own in a lair: only your own people and the peoples already in it', async () => {
+  const g = makeGame({ race: 'ghost' }), S = g.S;
+  for (let i = 0; i < 4; i++) { S.player.pendingLevels++; CH.addClassLevel(S.player, 'fighter'); }
+  const gi = Q.LOCATIONS.crypt.groups.findIndex((x) => x.some(([m]) => m === 'elder_lich'));
+  S.locKilled.crypt = [gi];
+  g.claimLair('crypt');
+  g.joinStory('clementine');
+  const R = LR.lairRaces(S);
+  for (const r of ['ghost', 'skeleton', 'human']) assert.ok(R.includes(r), r);
+  assert.ok(R.every((r) => ['ghost', 'skeleton', 'zombie', 'human'].includes(r)), R.join());
+  const w = { atLair: true };
+  g.creationWhere = () => w;
+  assert.deepEqual(CR.status(S, 'lair', w).opts.races, R);
+  assert.deepEqual(CR.status(S, 'lair', w).opts.types, Object.keys(LR.JOBS), 'only the lair\'s jobs');
+  assert.ok(CR.status(S, 'lair', { atLair: false }).why.some((x) => /at your lair/i.test(x)));
+  assert.ok(CR.status(S, 'lair', w).why.some((x) => /bed/.test(x)), 'the crypt is full');
+  while (LR.bedsUsed(S) >= LR.beds(S)) g.lairGone(LR.ofRank(S, 'member').find((id) => id !== 'clementine'), 'test');
+  assert.ok(CR.status(S, 'lair', w).ok);
+  const o = { name: 'Vex', sex: 'f', lvl: 3, type: 'hunter', race: 'elf', cls: 'ranger', traits: ['loyal'] };
+  assert.ok(CR.quote(S, 'lair', o, w).problems.some((p) => /race/.test(p)), 'no elves in this lair');
+  o.race = 'skeleton';
+  assert.ok(CR.quote(S, 'lair', o, w).problems.some((p) => /Bone/.test(p)), 'the dead are raised with bone');
+  assert.ok(!CR.quote(S, 'lair', o, w).coin, 'never coin');
+  CH.invAdd(S.inv, 'bone', 20);
+  const r = g.createNPC('lair', o);
+  assert.ok(r.id, r.err);
+  assert.equal(S.lair.ranks[r.id], 'member');
+  assert.equal(S.lair.m[r.id].amb, 0, 'loyal to a fault');
+  assert.equal(S.made[r.id].method, 'lair');
+  assert.equal(S.made[r.id].job, 'hunter');
+  assert.ok(S.npcs[r.id].lairNPC && S.npcs[r.id].sched === 'lair');
+  assert.equal(S.lair.npcBudgetUsed, 3);
+  assert.equal(S.inv.find((x) => x.id === 'bone').n, 20 - 8);
+  assert.equal(CR.capacity(S).used, 0, 'not counted among your creations');
+  // the budget: twice your level
+  assert.ok(CR.quote(S, 'lair', { ...o, name: 'Wren', lvl: 5 }, w).problems.some((p) => /budget|bed/.test(p)));
+  // sent away, they leave the lair
+  g.releaseMade(r.id);
+  assert.ok(!LR.members(S).includes(r.id));
+  // how much someone you raised wants to climb is in their nature
+  assert.equal(LR.madeAmbition([]), 0.15);
+  assert.equal(LR.madeAmbition(['cruel']), 0.45);
+  assert.equal(LR.madeAmbition(['devoted', 'cruel']), 0);
+});
+
+test('a beast in the lair stands for the beastmen', () => {
+  const g = makeGame(), S = g.S;
+  g.claimLair('wiseking', { story: 'hamsuke' });
+  assert.deepEqual(LR.lairRaces(S), ['troll', 'beastman']);
+  g.makeLairMember('wolf', { lvl: 2 });
+  assert.deepEqual(LR.lairRaces(S), ['troll', 'beastman'], 'a wolf is no human');
+});
+
+test('the Hillside Cave: beat Brain in it and it can be your lair, with what is left of his company', async () => {
+  const { TIMELINE } = await import('../js/sim/director.js');
+  assert.equal(LR.LAIRS.hideout.boss, Q.LOCATIONS.hideout.boss);
+  const g = makeGame(), S = g.S;
+  g.lairAfterFight([{ loc: 'hideout', members: [['brain', 30]] }]);
+  assert.ok(!g.log.includes('claim:hideout'), 'his own scene asks; nothing else does while he is in it');
+  const gi = Q.LOCATIONS.hideout.groups.findIndex((x) => x.some(([m]) => m === 'brain'));
+  S.locKilled.hideout = [gi];
+  g.claimLair('hideout', { story: 'brain' });
+  assert.equal(S.lair.ranks.brain, 'second');
+  assert.equal(S.made.brain.method, 'lair');
+  const men = LR.members(S).filter((id) => id !== 'brain');
+  assert.equal(men.length, LR.LAIRS.hideout.beds - 1, 'as many as there are beds stay');
+  assert.ok(g.log.some((t) => /scatter/.test(t)), 'the rest scatter');
+  assert.ok(men.every((id) => !/Mercenary|Bandit|Lieutenant/.test(S.companions[id].name)), 'men have names');
+  assert.ok(LR.lairRaces(S).includes('human'));
+  assert.ok(!S.lair.log.some((e) => /broken by an adventurer/.test(e.text)));
+  // the night Shalltear comes for the Death Contract: its men at the cave die, Brain runs, the rest are left alone
+  const ev = TIMELINE.find((e) => e.id === 'hideout_massacre');
+  assert.equal(ev.needs(g), 'lair');
+  const wolf = g.makeLairMember('dire_wolf', { lvl: 7 });
+  const spared = men[0];
+  assert.equal(g.setJob(spared, 'fighter'), null);
+  const line = ev.alt(g, false, 'lair');
+  assert.match(line, /Shalltear/);
+  assert.ok(S.flags['hideout.massacre'] && S.flags['brain.fled']);
+  assert.ok(S.npcs.brain.away && S.npcs.brain.alive, 'Brain runs, and lives');
+  assert.ok(LR.members(S).includes('brain') && LR.members(S).includes(wolf) && LR.members(S).includes(spared));
+  for (const id of men.slice(1)) assert.equal(S.made[id].gone, 'dead');
 });

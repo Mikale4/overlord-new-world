@@ -1053,6 +1053,16 @@ export class Scenes {
     });
     const intro = 'Brain Unglaus is on one knee, his katana point-down in the dirt, breathing hard. He looks up at you, and there is no anger in his face, only a kind of wonder. "So there is someone. Out here. I thought only Stronoff..." He laughs, short and bitter.';
     const note = '\n\n(You cannot kill Brain Unglaus before the battle on the Katze Plains: before it, he can only be beaten.)';
+    // beaten in the Death Contract's own cave: the cave is yours to take for a lair, with him as your second
+    const C = g.lairSpot('hideout'), cave = !!C && Math.hypot(C.x - g.player.body.pos.x, C.z - g.player.body.pos.z) < 40;
+    const take = cave ? this.takeLairWith('brain', 'hideout', next, T) : [];
+    if (take.length) {
+      const company = g.lairSurvivors('hideout').length;
+      return this.say(T, `${intro}\n\n${company ? 'Around the cave what is left of his company has stopped fighting, and is watching the two of you.' : 'Nobody else is left standing in the cave.'} "This is yours now, isn't it," Brain says. "The cave.${company ? ' Them.' : ''} Me, if you want me. I'll fight for whoever beat me, and I'll watch you, and maybe I'll learn what I couldn't learn alone."${note}`, [
+        ...take,
+        { label: 'Leave the cave to him', fn: () => { back(); this.say(T, '"...Fair enough." He gets up and sheathes the katana. "Then I\'ll find out on my own." He walks back into the dark of the cave.', [{ label: 'Continue', fn: next }]); } },
+      ]);
+    }
     if (!guild) {
       back();
       return this.say(T, `${intro}\n\n"Go on, then. You've won. But I'm not done. I'm not done with any of it."${note}`, [{ label: 'Continue', fn: next }]);

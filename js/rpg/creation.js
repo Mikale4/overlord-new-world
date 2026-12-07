@@ -12,7 +12,7 @@ import * as CH from './character.js';
 import { PLACES } from '../world/geo.js';
 import * as PER from '../data/personality.js';
 import { manor as landManor, storeCap, storeUsed } from './estate.js';
-import { holds as holdsLair } from './lair.js';
+import { holds as holdsLair, lairRaces, lairBudget, beds as lairBeds, bedsUsed as lairBedsUsed, JOBS as LAIR_JOBS } from './lair.js';
 
 // Your home: the house you bought in town or, failing that, the manor house on your land (rpg/estate.js), or failing
 // both, your lair (rpg/lair.js). Workers live and work there; with no town house their goods go to the land's store,
@@ -215,6 +215,28 @@ export const METHODS = {
     },
     make(S, o) { return { race: o.race, cls: o.cls || 'fighter', form: null }; },
   },
+  // A lair's own (rpg/lair.js): narrower than a guild's. Only your own people, or a people already in the lair (the
+  // beasts in it stand for the beastmen), and only its jobs; a rank in it and a bed; paid in food (bone for the dead)
+  // and your own hours breaking them in, never coin.
+  lair: {
+    name: 'Raise a member of your lair', icon: 'paw', by: 'Lord of a lair',
+    desc: 'Take in one of your own people, or of a people already in your lair, and break them in yourself. They hold a rank in it and obey whoever ranks above them. Limited by the lair\'s level budget and its beds.',
+    who(S, w) {
+      const out = [];
+      if (!holdsLair(S)) return ['Hold a lair (beat its master in it, and take it)'];
+      if (!w?.atLair) out.push('Be at your lair');
+      if (lairBedsUsed(S) >= lairBeds(S)) out.push('A free bed in the lair (dig out sleeping dens)');
+      return out;
+    },
+    options(S) { return { types: Object.keys(LAIR_JOBS), races: holdsLair(S) ? lairRaces(S) : [race(S)], classes: BASE_CLASSES, maxLevel: Math.max(1, L(S)) }; },
+    quote(S, o) {
+      const B = lairBudget(S), left = B.total - B.used, dead = RACES[o.race]?.undead;
+      return { items: [[dead ? 'bone' : 'raw_meat', 2 + o.lvl * 2]], hours: Math.min(24, 2 + o.lvl), lairBudget: o.lvl, upkeep: 0,
+        notes: [`Lair level budget left: ${left}`, dead ? 'Bone to raise them; the dead eat nothing after' : 'Food to win them over; after that they eat from the hoard like everyone else in the lair'],
+        problems: o.lvl > left ? ['Not enough lair level budget'] : [] };
+    },
+    make(S, o) { return { race: o.race, cls: o.cls || 'fighter', form: null }; },
+  },
 };
 
 // where each people lives on the map (the Great Forest of Tob held Gu the War Troll and Ryraryus the naga in the books; the
@@ -283,7 +305,7 @@ export function quote(S, id, o, w) {
   if (q.mp && S.player.mp < q.mp) q.problems.push(`Need ${q.mp} MP (you have ${Math.floor(S.player.mp)})`);
   if (q.xp && S.player.xp < q.xp) q.problems.push(`Need ${q.xp} experience saved toward your next level (you have ${Math.floor(S.player.xp)})`);
   const cap = capacity(S);
-  if (id !== 'guild' && cap.used >= cap.max) q.problems.push(`You can keep only ${cap.max} creation${cap.max === 1 ? '' : 's'} at your level and holdings (more with levels, a home and a guild)`);
+  if (id !== 'guild' && id !== 'lair' && cap.used >= cap.max) q.problems.push(`You can keep only ${cap.max} creation${cap.max === 1 ? '' : 's'} at your level and holdings (more with levels, a home and a guild)`);
   if (!o.name || !o.name.trim()) q.problems.push('Give them a name');
   q.problems.push(...own);
   return q;
@@ -300,6 +322,7 @@ export function pay(S, q, roll = Math.random()) {
   if (q.karma) S.player.karma += q.karma;
   if (q.mpReserve) S.player.mpReserve = (S.player.mpReserve || 0) + q.mpReserve;
   if (q.budget && S.guild) S.guild.npcBudgetUsed = (S.guild.npcBudgetUsed || 0) + q.budget;
+  if (q.lairBudget && S.lair) S.lair.npcBudgetUsed = (S.lair.npcBudgetUsed || 0) + q.lairBudget;
   return q.chance == null || roll < q.chance;
 }
 

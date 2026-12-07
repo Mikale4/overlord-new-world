@@ -1,5 +1,6 @@
 // Lairs (this game's own). A lair is a place a monster holds by strength, not by deed or charter: the Goblin Camp, the
-// Old Iron Mine, the Sunken Crypt, the Wise King's Hollow and the strongholds at the ends of World Savior's chains.
+// Old Iron Mine, the Sunken Crypt, the Wise King's Hollow, the strongholds at the ends of World Savior's chains, and
+// the Hillside Cave once Brain Unglaus is beaten in it.
 // Nobody builds one. Its master is beaten in it, and whoever beat them may take it: the old master's followers who are
 // still standing submit to the new one, and from then on the lair is governed by its lord alone. No city taxes it and
 // no watch defends it: the Adventurers' Guild posts requests to clear it, the old master's own kind come to take it
@@ -31,6 +32,9 @@ export const LAIRS = {
     raiders: { name: 'Another elder lich out of the Katze fog, come for the crypt', units: [['elder_lich', 1], ['skeleton_warrior', 2], ['ghoul', 2]] } },
   wiseking: { name: 'Wise King\'s Hollow', boss: 'hamsuke', beds: 4, size: 3, kin: ['wolf', 'wolf', 'dire_wolf'], gather: [['wood', 3], ['enfine_herb', 1]],
     raiders: { name: 'The War Troll\'s band out of the east of the forest, come for the Wise King\'s ground', units: [['troll', 1], ['ogre', 2]] } },
+  // the Death Contract's cave: a company's hideout until you beat Brain Unglaus in it, a monster's den after
+  hideout: { name: 'Hillside Cave', boss: 'brain', beds: 8, size: 4, kin: ['bandit', 'bandit', 'mercenary'], gather: [['stone', 3], ['wood', 2]],
+    raiders: { name: 'A free company out of the Kingdom, come for the Death Contract\'s old cave', units: [['merc_captain', 1], ['mercenary', 2], ['bandit', 2]] } },
   savior_west: { name: 'The Drowned Muster', boss: 'hollow_marshal', beds: 6, size: 4, undead: true, late: true, kin: ['fog_knight'], gather: [['bone', 3]],
     raiders: { name: 'Chain wraiths out of the fog, sent to bind the muster again', units: [['chain_wraith', 2], ['fog_knight', 2]] } },
   savior_south: { name: 'The Bone Wallow', boss: 'elder_soul_eater', beds: 6, size: 4, undead: true, late: true, kin: ['soul_eater'], gather: [['bone', 4]],
@@ -109,10 +113,12 @@ const NAMES = {
   goblin: ['Grub', 'Snikk', 'Rikka', 'Nagz', 'Bort', 'Ziggit', 'Kreeb', 'Muk', 'Taz', 'Vrik', 'Skrag', 'Pell', 'Gnasha', 'Dribb'],
   ogre: ['Gromm', 'Hulda', 'Brakka', 'Durg', 'Mog', 'Ungo', 'Barra'], troll: ['Gu-Rakh', 'Vorg', 'Hessk', 'Throg', 'Ulka'],
   wolf: ['Greyfang', 'Ash', 'Scar', 'Howl', 'Moss', 'Thorn', 'Sleet'], lich: ['Vel Anoth', 'Morcant', 'Ishvar', 'Quill', 'Sabeth'],
+  person: ['Garret', 'Holt', 'Wenn', 'Dallis', 'Rook', 'Marten', 'Sev', 'Corin', 'Edda', 'Brannoc', 'Ilse', 'Teague', 'Hask', 'Orla'],
 };
 // A name for a new member: their own, if they have the wits for one; the mindless dead are counted.
 export function nameFor(mid, taken = [], rng = Math.random) {
-  const m = MONSTERS[mid], pool = /goblin/.test(mid) ? NAMES.goblin : mid === 'ogre' ? NAMES.ogre : mid === 'troll' ? NAMES.troll : /wolf/.test(mid) ? NAMES.wolf : /lich/.test(mid) ? NAMES.lich : null;
+  const m = MONSTERS[mid], pool = /goblin/.test(mid) ? NAMES.goblin : mid === 'ogre' ? NAMES.ogre : mid === 'troll' ? NAMES.troll : /wolf/.test(mid) ? NAMES.wolf : /lich/.test(mid) ? NAMES.lich
+    : m?.tags.includes('human') ? NAMES.person : null;
   const used = new Set(taken);
   if (pool) {
     const free = pool.filter((n) => !used.has(n));
@@ -149,16 +155,17 @@ export function claim(S, lid, t) {
   S.lair = {
     id: lid, since: t, ranks: lost?.ranks || {}, m: lost?.m || {}, rooms: lost?.rooms || {}, dig: lost?.dig || null, hoard: lost?.hoard || [],
     notoriety: lost?.notoriety || 0, raid: null, nextRaid: t + RAID.first * DAY, challenge: null, calm: t + CHALLENGE.first * DAY,
-    lost: null, hungry: 0, log: [...(lost?.log || [])], took: (lost?.took || 0) + 1,
+    lost: null, hungry: 0, log: [...(lost?.log || [])], took: (lost?.took || 0) + 1, npcBudgetUsed: lost?.npcBudgetUsed || 0,
   };
   note(S, t, lost ? `You won ${LAIRS[lid].name} back.` : `You took ${LAIRS[lid].name} for your lair.`);
   return S.lair;
 }
 // A new member: o.kind 'follower' (a follower of the old master, a submitted monster, or kin who came to serve),
-// 'story' (someone of the story), or 'thrall' (a captive). o.mid is the monster kind they are (for ambition).
+// 'story' (someone of the story), 'thrall' (a captive), or 'made' (one you raised yourself: o.traits, their
+// personality, decide how much they want to climb). o.mid is the monster kind they are (for ambition).
 export function addMember(S, id, o, rng = Math.random) {
   const L = S.lair;
-  const amb = o.kind === 'thrall' ? 0.1 : o.kind === 'story' ? STORY_AMBITION[o.story] ?? 0.3 : mindless(o.mid) ? 0 : AMBITION[o.mid] ?? 0.3;
+  const amb = o.kind === 'thrall' ? 0.1 : o.kind === 'story' ? STORY_AMBITION[o.story] ?? 0.3 : o.kind === 'made' ? madeAmbition(o.traits) : mindless(o.mid) ? 0 : AMBITION[o.mid] ?? 0.3;
   // grit: how many times they will try you before they give up; the proudest few never do
   const grit = amb >= 0.6 && rng() < 0.2 ? 99 : 2 + Math.floor(rng() * 3);
   L.m[id] = { kind: o.kind, mid: o.mid || null, story: o.story || null, amb, grit, tries: 0, accepted: amb === 0, next: 0, joined: S.t };
@@ -166,6 +173,26 @@ export function addMember(S, id, o, rng = Math.random) {
   return L.m[id];
 }
 export const members = (S) => (S.lair ? Object.keys(S.lair.ranks).filter((id) => S.companions[id] && S.npcs[id]?.alive !== false) : []);
+
+// ------------------------------------------------------------------ raising your own (rpg/creation.js METHODS.lair)
+// Who you can raise in a lair: your own people, and the peoples already in it. Anything of the beasts (Hamsuke, the
+// wolves) stands for the beastmen. Captives count: they are in the lair too.
+export function lairRaces(S) {
+  const have = new Set([S.player.race]);
+  for (const id of members(S)) {
+    const c = S.companions[id];
+    have.add(c.beast || MONSTERS[c.monster]?.tags.includes('beast') ? 'beastman' : c.race);
+  }
+  return Object.keys(RACES).filter((r) => have.has(r));
+}
+// One you raised yourself wants as much as their nature makes them: none if they love you or are loyal to a fault,
+// a good deal if they are hot-headed, cruel, greedy or jealous, a little otherwise.
+export function madeAmbition(traits = []) {
+  if (traits.includes('devoted') || traits.includes('loyal')) return 0;
+  return ['hotheaded', 'cruel', 'greedy', 'jealous'].some((t) => traits.includes(t)) ? 0.45 : 0.15;
+}
+// the lair's level budget for those you raise: twice your level, as a guild's
+export const lairBudget = (S) => ({ total: CH.totalLevel(S.player) * 2, used: S.lair?.npcBudgetUsed || 0 });
 export const rankOf = (S, id) => S.lair?.ranks[id] || null;
 export const ofRank = (S, r) => members(S).filter((id) => S.lair.ranks[id] === r);
 export const lvlOf = (S, id) => CH.totalLevel(S.companions[id]);

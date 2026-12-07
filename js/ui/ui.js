@@ -1583,7 +1583,7 @@ export class UI {
     const g = this.g, S = g.S, id = this.mk, M = CR.METHODS[id];
     const w = g.creationWhere();
     const opts = CR.status(S, id, w).opts;
-    const st = this.mkst ||= { name: '', sex: 'f', lvl: 1, type: opts.types[0], race: opts.races?.[0], body: opts.bodies?.[0], cls: 'fighter', personality: '', bio: '', traits: [] };
+    const st = this.mkst ||= { name: '', sex: 'f', lvl: 1, type: opts.types[0], race: opts.races?.includes(S.player.race) ? S.player.race : opts.races?.[0], body: opts.bodies?.[0], cls: 'fighter', personality: '', bio: '', traits: [] };
     if (!opts.types.includes(st.type)) st.type = opts.types[0];
     st.lvl = Math.max(1, Math.min(st.lvl, opts.maxLevel));
     // what it will be (race, body), and its looks: chosen as you chose your own, on a figure you can turn
@@ -1601,6 +1601,7 @@ export class UI {
       q.xp ? `<li class="${S.player.xp >= q.xp ? 'ok' : 'no'}">${q.xp} experience <small>(you have ${Math.floor(S.player.xp)} saved)</small></li>` : '',
       q.karma ? `<li>Karma ${q.karma > 0 ? '+' : ''}${q.karma}</li>` : '',
       q.budget ? `<li>${q.budget} guild level budget</li>` : '',
+      q.lairBudget ? `<li>${q.lairBudget} lair level budget</li>` : '',
       q.hours ? `<li>${q.hours} hours of work, now</li>` : '',
       q.days ? `<li>Ready in ${q.days} days</li>` : '',
       q.upkeep ? `<li>Upkeep ${q.upkeep} copper a day</li>` : '<li>No upkeep</li>',
@@ -1623,16 +1624,22 @@ export class UI {
       <div class="designer"><div class="pv-wrap" data-pv></div><div class="design-rows">${human ? `${this.lookRows(race, st.sex, st.look)}<div class="row"><button class="btn mini" data-rand>Randomise</button></div><p class="muted">Drag the figure to turn it.</p>` : `<p class="muted">A ${esc((made.form || made.monster || '').replace('_', ' '))} has its own kind's body. You choose what it is like inside.</p>`}</div></div>
       ${this.personaHTML(st)}
       <div class="price"><h4>Price</h4><ul class="reqs">${price}</ul>${q.notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('')}
-      ${q.problems.length ? `<ul class="reqs">${q.problems.map((p) => `<li class="no">${esc(p)}</li>`).join('')}</ul>` : ''}</div>
+      <ul class="reqs" data-mkprob>${q.problems.map((p) => `<li class="no">${esc(p)}</li>`).join('')}</ul></div>
       <div class="row"><button class="btn primary" data-domk ${q.problems.length ? 'disabled' : ''}>${icon('check')} Create</button></div>`;
     const read = () => { st.name = $('#mkn', body).value; const sx = $('#mks', body).value; if (sx !== st.sex) { st.sex = sx; if (sx === 'f') st.look.beard = undefined; } st.lvl = Math.round(+$('#mkl', body).value || 1); };
-    $('#mkn', body).addEventListener('input', () => { st.name = $('#mkn', body).value; });
+    // typing a name updates what is still missing in place: redrawing the form as the box loses focus would swallow
+    // the tap that took the focus away (on a chip, or Create)
+    $('#mkn', body).addEventListener('input', () => {
+      st.name = $('#mkn', body).value;
+      const pr = CR.quote(S, id, st, w).problems;
+      $('[data-mkprob]', body).innerHTML = pr.map((p) => `<li class="no">${esc(p)}</li>`).join('');
+      $('[data-domk]', body).disabled = !!pr.length;
+    });
     for (const sel of ['#mks', '#mkl']) $(sel, body)?.addEventListener('change', () => { read(); this.renderTab(); });
     const re = () => { read(); this.renderTab(); };
     this.bindLook(body, st.look, re, () => { st.look = this.lookFor(race, st.sex); });
     this.bindPersona(body, st, re);
     this.mountPortrait($('[data-pv]', body), { id: 'pv_made', race, sex: st.sex, look: { ...st.look, ...(made.look || {}), sex: st.sex }, equip: {}, form: made.form || null, monster: made.monster || null });
-    $('#mkn', body).addEventListener('change', () => { read(); this.renderTab(); });
     for (const k of ['type', 'body', 'race', 'cls']) this.bind(body, `[data-${k}]`, (d) => { read(); st[k] = d[k]; this.renderTab(); });
     this.bind(body, '[data-backmk]', () => { this.mk = null; this.renderTab(); });
     this.bind(body, '[data-domk]', () => {
@@ -1716,7 +1723,7 @@ export class UI {
     const mouths = ids.filter((id) => g.lairHere(id) && LR.eats(S, id)).length;
     const raid = L.raid ? (L.raid.kind === 'adventurers' ? `<p class="warn">The Adventurers' Guild has sent ${esc(LR.advParty(L.raid.rank, L.raid.seed).team)} (${L.raid.rank}) to clear it: they arrive about ${fmtDate(L.raid.at)}.</p>` : '') : '';
     const ch = L.challenge ? `<p class="warn">${name(L.challenge.id)} means to challenge you for the lair. They will come for you when you are out of the towns.</p>` : '';
-    const used = Object.values(L.rooms).reduce((a, b) => a + b, 0) + (L.dig ? 1 : 0);
+    const used = Object.values(L.rooms).reduce((a, b) => a + b, 0) + (L.dig ? 1 : 0), LB = LR.lairBudget(S);
     const kind = (id) => { const c = S.companions[id]; return S.npcs[id]?.story ? 'of the story' : c?.monster ? MONSTERS[c.monster]?.name || '' : RACES[c?.race]?.name || ''; };
     const temper = (id) => { const m = L.m[id]; if (!m) return ''; if (m.amb <= 0) return 'no will to climb'; if (m.accepted) return m.tries ? `tried you ${m.tries}×, has accepted their place` : 'content with their place'; return m.tries ? `tried you ${m.tries}×, not done yet` : m.amb >= 0.6 ? 'ambitious' : m.amb >= 0.35 ? 'restless' : 'mostly content'; };
     const jobs = (id) => (S.made?.[id]?.types || []).map((j) => `<button class="btn mini ${S.made[id].job === j ? 'on' : ''}" data-ljob="${id}:${j}" title="${esc(LR.JOBS[j] || '')}">${{ fighter: 'With me', guard: 'Guard', hunter: 'Hunt', laborer: 'Dig' }[j] || j}</button>`).join('');
@@ -1725,6 +1732,8 @@ export class UI {
       <p class="muted">Those who command keep members in line: you keep ${LR.COMMAND.lord}, your second ${LR.COMMAND.second}, each lieutenant ${LR.COMMAND.lieutenant}. Kept in line: ${Math.min(cmd.n, cmd.cap)}/${cmd.n}${cmd.unruly ? ` · <span class="warn">${cmd.unruly} unruly, working at half</span>` : ''}.${LR.ofRank(S, 'second').length ? '' : ' With no second, orders to dig can only be given at the lair itself.'}</p>
       ${raid}${ch}
       <h4>The ranks</h4>
+      <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Lair level budget ${LB.used}/${LB.total} (twice your level).</p>
+      <div class="row"><button class="btn" data-lraise>${icon('people')} Raise a member…</button></div>
       ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ` · hurt (${c.injured} days)` : ''} · ${esc(temper(id))}</small>
         <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button></div></div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
       <h4>Rooms <small>${used}/${D.size} dug</small></h4>
@@ -1736,6 +1745,7 @@ export class UI {
       <div class="row"><button class="btn" data-lstep>Step down</button></div>
       ${this.lairLog(L)}`;
     this.bind(body, '[data-ljob]', (d) => { const [id, j] = d.ljob.split(':'); const err = g.setJob(id, S.made[id].job === j ? (j === 'fighter' ? 'guard' : null) : j); if (err) this.toast(err); this.renderTab(); });
+    this.bind(body, '[data-lraise]', () => { this.menuTab = 'followers'; this.mk = 'lair'; this.mkst = null; this.renderTab(); this.markTab(); });
     this.bind(body, '[data-lup]', (d) => { const err = LR.promote(S, d.lup); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
     this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });

@@ -275,8 +275,10 @@ export const TIMELINE = [
   { id: 'palisade4', t: at(30, 8), run(G) { G.setFlag('carne.palisade', 1); G.chronicle('Carne Village finishes a wooden palisade around its homes.', 'carne'); } },
   { id: 'hideout_massacre', label: 'Shalltear at the Death Contract\'s cave', t: at(11, 23), where: P('hideout', 60), scene: 'shalltear_hideout', altScene: { with_you: 'shalltear_hideout' },
     hinge: 'the Death Contract still in its cave, and Brain Unglaus there with them (he goes back to them even from your guild, unless he is travelling with you)',
-    needs: (G) => (G.flag('brain.dead') ? 'no_brain' : withYou(G, 'brain') ? 'with_you' : G.flag('hideout.cleared') ? 'empty' : null),
+    needs: (G) => (G.S.lair?.id === 'hideout' ? 'lair' : G.flag('brain.dead') ? 'no_brain' : withYou(G, 'brain') ? 'with_you' : G.flag('hideout.cleared') ? 'empty' : null),
     alt(G, present, why) {
+      // the cave is a lair now (rpg/lair.js; you took it from Brain): she comes for the men of the company all the same
+      if (why === 'lair') return G.lairMassacre(present);
       if (why === 'empty') {
         G.chronicle('A vampire visits the hillside cave, but its occupants are already gone.', 'hideout', { spoiler: true });
         return 'Shalltear found the Death Contract\'s cave empty: you had already broken the company.';
@@ -303,7 +305,8 @@ export const TIMELINE = [
     if (G.flag('brain.away') !== 'cave') return;
     G.setFlag('brain.away', 0); G.setFlag('brain.shaken', 1);
     G.npcSet('brain', { away: false });
-    G.journal?.('Brain Unglaus comes back to the guild after two days gone. He went back to the Death Contract\'s cave, and something there killed all of them. He does not say what. He trains twice as hard now, and sleeps with his katana.', true);
+    G.journal?.(G.flag('brain.away_lair') ? 'Brain Unglaus comes back to the cave after two days in the hills. He does not talk about the girl in the ball gown, or what she did to the men he used to lead. He trains twice as hard now, and sleeps with his katana.'
+      : 'Brain Unglaus comes back to the guild after two days gone. He went back to the Death Contract\'s cave, and something there killed all of them. He does not say what. He trains twice as hard now, and sleeps with his katana.', true);
   } },
   { id: 'world_item', label: 'The World Item', secret: true, t: at(12, 3), after: ['hideout_massacre'], hinge: 'Shalltear out hunting after the cave, alive',
     needs: (G) => (G.flag('shalltear.killed') || G.flag('shalltear.repelled') ? 'killed' : null),

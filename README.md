@@ -1022,10 +1022,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **Lairs** (rpg/lair.js; tests/lair.test.mjs): what the cities' hated and shunned peoples hold instead of a guild
   (never both). Nobody builds one: beat its master in it and you are asked whether to make it yours.
   - **The lairs:** the Goblin Camp (its new Goblin Chieftain), the Old Iron Mine (the troll), the Sunken Crypt (the
-    elder lich), the Wise King's Hollow (beat Hamsuke there and it can be your second), and, late, the three
-    strongholds of World Savior's chains. The Hillside Cave is not one: it is a bandit hideout, not a monster's den.
-  - **Taking one:** the old master's followers still standing submit and are ranked by strength. The lair counts as
-    cleared for quests, and you lead a party of four.
+    elder lich), the Wise King's Hollow (beat Hamsuke there and it can be your second), the Hillside Cave (beat
+    Brain Unglaus in the Death Contract's own cave and it can be yours, with him as your second), and, late, the
+    three strongholds of World Savior's chains.
+  - **Taking one:** the old master's followers still standing submit, as many as there are beds (the rest scatter),
+    and are ranked by strength. The lair counts as cleared for quests, and you lead a party of four.
+  - **The Hillside Cave and Shalltear:** if the cave is a lair on the night Shalltear comes for the Death Contract
+    (day 11), she kills the company's men there and leaves the rest of the lair alone. Brain, if he is there,
+    finds his sword cannot scratch her and runs; he comes back two days later, shaken.
   - **Ranks:** you are its lord; under you, one second, up to three lieutenants, members, and thralls (captives who
     work but never fight or rise). Everyone obeys whoever ranks above them, and each who commands keeps a few in line:
     you two, a second or lieutenant four. Raise or lower anyone. Pass over someone stronger and ambitious, or put
@@ -1063,7 +1067,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       guild; Gondo and Foresight only join guilds);
     - wild monsters you beat that submit (now and then, if there is a bed; the dead only to an undead lord);
     - captives from the cells;
-    - and kin who drift in to serve whoever holds it.
+    - kin who drift in to serve whoever holds it;
+    - and those you raise yourself (below).
+  - **Raising your own** (Lair tab → Raise a member, or Followers): narrower than a guild's commissions.
+    - Only at the lair, and only your own people or a people already in it. A ghost holding the Sunken Crypt with
+      Clementine can raise ghosts, skeletons (and zombies, if any are left) and humans. Anything of the beasts in the
+      lair (Hamsuke, its wolves) stands for the beastmen.
+    - Only the lair's jobs: with you, guard, hunt or dig. They take a rank (member) and a bed, and obey whoever ranks
+      above them.
+    - Paid in food (bone for the dead) and hours of your time breaking them in, never coin, out of a lair level
+      budget of twice your level.
+    - Their personality decides their ambition: none if in love with you or loyal to a fault, more if hot-headed,
+      cruel, greedy or jealous.
   - **A home for what you make:** NPCs you make use the lair as a home (and +2 to how many you can keep). Their
     goods go into its hoard, but they stand outside its ranks.
 - **Making NPCs of your own:** every race and class has its own costly way to make followers (necromancers raise the

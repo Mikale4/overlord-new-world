@@ -2,7 +2,7 @@
 // that writes blocks into one chunk through a clipping Painter, so chunks can be generated lazily and
 // regenerated when a world flag changes (a village burns, a wall is raised, banners change).
 import { B } from '../data/blocks.js';
-import { WORLD, PLACES, heightAt, roadInfo } from './geo.js';
+import { WORLD, PLACES, heightAt, roadInfo, restY } from './geo.js';
 import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
@@ -1248,8 +1248,13 @@ function lizardVillagePlan(out, id) {
 // Chests left out in the wild, JRPG fashion (data/treasure.js WORLD_CHESTS): each on the open ground where it lies.
 function treasurePlan(out) {
   for (const c of WORLD_CHESTS) {
-    const y = Math.floor(heightAt(c.x, c.z)) + 1;
-    out.push({ id: 'chest_' + c.id, bbox: [c.x - 1, y - 1, c.z - 1, c.x + 1, y + 1, c.z + 1], paint(p) { p.set(c.x, y, c.z, B.CHEST); } });
+    const y = restY(c.x, c.z), h = Math.floor(heightAt(c.x, c.z));
+    out.push({ id: 'chest_' + c.id, bbox: [c.x - 1, h, c.z - 1, c.x + 1, y + 1, c.z + 1], paint(p) {
+      // ground under it where it stands above its own column (a low top under it is drawn whole once it bears it)
+      for (let k = h + 1; k < y; k++) { const b = p.get(c.x, k, c.z); if (b === 0 || PLANT_BLOCKS.has(b)) p.set(c.x, k, c.z, k === y - 1 ? B.GRASS : B.DIRT); }
+      p.set(c.x, y, c.z, B.CHEST);
+      if (PLANT_BLOCKS.has(p.get(c.x, y + 1, c.z))) p.set(c.x, y + 1, c.z, 0); // no flower growing out of the lid
+    } });
     out.interact.set(`${c.x},${y},${c.z}`, { type: 'chest', owner: 'none', loot: 'tc_' + c.id, label: c.label });
   }
 }

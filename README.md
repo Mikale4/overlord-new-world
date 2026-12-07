@@ -924,6 +924,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Talk, ask about people and news, accept or ignore requests (8 personal quests plus a rotating guild board).
 - Adventurers' Guild: register, take board jobs, earn promotion points, rank from Copper to Adamantite, with
   promotion exams at Silver, Platinum and Orichalcum.
+  - **Done before you took it on.** Clear a place first (the goblin camp, the Old Iron Mine, the Hillside Cave, the
+    Sunken Crypt) and take its contract afterwards, while its people are not back yet: the contract is done already,
+    and you report it to be paid. A clearing is paid for once: after that the board offers no contract for the place
+    until it fills up again (12 days for the camp, 20 for the mine, 30 for the crypt), and never while it is your
+    lair. A half-cleared place says how many of its groups are still there ("2 of 3 groups left"), and a group whose
+    leader is gone for good (Brain with you, say) is not waited for. An exam's beast killed before you sat the exam
+    counts too (the mine's troll for Platinum, the crypt's Elder Lich for Orichalcum); a board bounty on wolves or
+    bandits counts only the ones killed after you took it. Saves with such a contract stuck open count it on load
+    (tests/clear_quests.test.mjs).
 - Trade, haggle, sell loot; rent inn rooms (and sleep in the bed you paid for), eat, rest.
 - Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty). It is marked on both maps
   with a blue house sign labelled "Your home", and the town map's legend lists it first, with its name and door.
@@ -1479,7 +1488,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - 19 treasure chests out in the wild, JRPG-style, each with a fixed prize: 13 locked (lockpicks and the Lockpicking
     skill open them), and 6 sealed until you earn them: a guild plate of gold or orichalcum, a boss slain nearby
     (the Elder Lich of the Sunken Crypt, the Soul Eater on the Katze Plains), Shalltear Bloodfallen beaten, or a
-    day in the story;
+    day in the story. Each stands on the ground as it is drawn round about (the part-height tops of ground counted),
+    not sunk a block into it, and you are offered to open it from any side you stand on (tests/wild_chests.test.mjs);
   - hoards in dungeons and bandit and goblin caches;
   - boss drops (Brain Unglaus, Clementine, the Elder Lich, Death Knights, Soul Eaters and others);
   - stealing in battle: a thief can lift one piece from a boss once a battle;

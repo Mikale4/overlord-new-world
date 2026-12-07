@@ -7,7 +7,7 @@ import { ITEMS } from '../data/items.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
 import { regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
-import { LOCATIONS } from '../sim/quests.js';
+import { LOCATIONS, groupGone } from '../sim/quests.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
@@ -526,7 +526,7 @@ export class Entities {
       L.groups.forEach((g, gi) => {
         if (killed.includes(gi)) return;
         // someone of the story who died somewhere else, or joined your guild, is not at home any more
-        if (g.some(([mid]) => MONSTERS[mid].unique && (S.flags[mid + '.dead'] || S.flags[mid + '.joined']))) return;
+        if (groupGone(S, g)) return;
         const members = [];
         for (const [mid, n, lv] of g) for (let i = 0; i < n; i++) members.push([mid, lv || MONSTERS[mid].lvl]);
         // spread groups between entry and anchor

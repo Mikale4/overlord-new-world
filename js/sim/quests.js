@@ -33,12 +33,12 @@ export const BOARD_TEMPLATES = [
   { k: 'deliver_carne', rank: 'copper', w: 2, make: () => ({ kind: 'deliver', title: 'Deliver supplies to Carne', desc: 'Carry a package of tools and salt to the chief of Carne Village.', target: { npc: 'carne_chief', item: 'package' }, give: [['package', 1]], reward: { coin: 90, pts: 4, rep: { carne: 3 } }, days: 4 }) },
   { k: 'deliver_way', rank: 'copper', w: 1, make: () => ({ kind: 'deliver', title: 'Letter to the waystation', desc: 'Deliver a sealed letter to the keeper of the roadside waystation inn.', target: { npc: 'way_keeper', item: 'letter_carne' }, give: [['letter_carne', 1]], reward: { coin: 50, pts: 2 }, days: 3 }) },
   { k: 'bandits', rank: 'iron', w: 3, make: (r) => { const n = r.int(4, 7); return { kind: 'kill', title: `Road bandits (${n})`, desc: `Bandits prey on travellers on the roads around E-Rantel. Bring them to justice.`, target: { monster: ['bandit', 'bandit_archer'], n }, reward: { coin: 80 * n, pts: 6 + n, rep: { erantel: 4 } } }; } },
-  { k: 'goblin_camp', rank: 'iron', w: 2, make: () => ({ kind: 'clear', title: 'Destroy the goblin camp', desc: 'A goblin warband has made camp in the northern forest. Scatter it.', target: { loc: 'goblincamp' }, reward: { coin: 650, pts: 14, rep: { carne: 6 }, items: [['buckler', 1], ['hunting_knife', 1]] }, days: 8 }) },
-  { k: 'hideout', rank: 'iron', w: 2, once: true, make: () => ({ kind: 'clear', title: 'Investigate the hillside cave', desc: 'Merchants report armed men near a cave in the eastern hills. Find out who they are. (Danger: possibly a mercenary company.)', target: { loc: 'hideout' }, reward: { coin: 1600, pts: 30, rep: { erantel: 8 }, items: [['viper_fang', 1]] }, days: 10 }) },
+  { k: 'goblin_camp', loc: 'goblincamp', rank: 'iron', w: 2, make: () => ({ kind: 'clear', title: 'Destroy the goblin camp', desc: 'A goblin warband has made camp in the northern forest. Scatter it.', target: { loc: 'goblincamp' }, reward: { coin: 650, pts: 14, rep: { carne: 6 }, items: [['buckler', 1], ['hunting_knife', 1]] }, days: 8 }) },
+  { k: 'hideout', loc: 'hideout', rank: 'iron', w: 2, once: true, make: () => ({ kind: 'clear', title: 'Investigate the hillside cave', desc: 'Merchants report armed men near a cave in the eastern hills. Find out who they are. (Danger: possibly a mercenary company.)', target: { loc: 'hideout' }, reward: { coin: 1600, pts: 30, rep: { erantel: 8 }, items: [['viper_fang', 1]] }, days: 10 }) },
   { k: 'ogres', rank: 'silver', w: 2, make: (r) => { const n = r.int(1, 3); return { kind: 'kill', title: `Ogre hunt (${n})`, desc: `Ogres have been seen in the deep Great Forest. Kill ${n}.`, target: { monster: ['ogre'], n }, reward: { coin: 420 * n, pts: 12 * n } }; } },
   { k: 'katze_patrol', rank: 'silver', w: 2, make: (r) => { const n = r.int(8, 14); return { kind: 'kill', title: `Katze Plains patrol (${n} undead)`, desc: `The undead of the Katze Plains grow restless. Thin their numbers.`, target: { monster: ['skeleton', 'skeleton_archer', 'zombie', 'ghoul', 'skeleton_warrior', 'wraith'], n }, reward: { coin: 60 * n, pts: n * 2, rep: { temple: 4 } } }; } },
-  { k: 'mine', rank: 'gold', w: 1, make: () => ({ kind: 'clear', title: 'Reclaim the Old Iron Mine', desc: 'The northern iron mine was abandoned when something moved into its deep tunnels. Clear it so the miners can return.', target: { loc: 'mine' }, reward: { coin: 3200, pts: 45, rep: { erantel: 10 }, items: [['ogre_gauntlets', 1]] }, days: 12 }) },
-  { k: 'crypt', rank: 'platinum', w: 1, make: () => ({ kind: 'clear', title: 'The Sunken Crypt', desc: 'An old crypt at the edge of the Katze Plains spews undead. Something intelligent commands them. Destroy it.', target: { loc: 'crypt' }, reward: { coin: 9000, pts: 90, rep: { temple: 15, erantel: 10 }, items: [['saint_vestments', 1]] }, days: 15 }) },
+  { k: 'mine', loc: 'mine', rank: 'gold', w: 1, make: () => ({ kind: 'clear', title: 'Reclaim the Old Iron Mine', desc: 'The northern iron mine was abandoned when something moved into its deep tunnels. Clear it so the miners can return.', target: { loc: 'mine' }, reward: { coin: 3200, pts: 45, rep: { erantel: 10 }, items: [['ogre_gauntlets', 1]] }, days: 12 }) },
+  { k: 'crypt', loc: 'crypt', rank: 'platinum', w: 1, make: () => ({ kind: 'clear', title: 'The Sunken Crypt', desc: 'An old crypt at the edge of the Katze Plains spews undead. Something intelligent commands them. Destroy it.', target: { loc: 'crypt' }, reward: { coin: 9000, pts: 90, rep: { temple: 15, erantel: 10 }, items: [['saint_vestments', 1]] }, days: 15 }) },
 ];
 
 export const EXAMS = {
@@ -69,7 +69,7 @@ export function makeQuestFromTemplate(tpl, r, t, extra = {}) {
 export function refreshBoard(S, t, rngSeed) {
   const r = new RNG(rngSeed);
   const day = Math.floor(t / DAY);
-  S.board = S.board.filter((q) => q.state === 'board' && q.deadline > t + DAY);
+  S.board = S.board.filter((q) => q.state === 'board' && q.deadline > t + DAY && !(q.kind === 'clear' && clearPaidFor(S, q.target.loc, t)));
   // other teams take quests
   for (const q of [...S.board]) {
     if (!q.team && r.chance(0.22)) {
@@ -90,10 +90,39 @@ export function refreshBoard(S, t, rngSeed) {
     const tpl = r.weighted(BOARD_TEMPLATES, (x) => x.w);
     if (tpl.once && (S.questsDone.includes(tpl.k) || S.board.some((q) => q.tpl === tpl.k) || S.quests.some((q) => q.tpl === tpl.k))) continue;
     if (tpl.k === 'hideout' && S.flags['hideout.massacre']) continue;
-    if (tpl.k === 'goblin_camp' && S.cleared.goblincamp && S.cleared.goblincamp > t - 10 * DAY) continue;
+    if (tpl.loc && (clearPaidFor(S, tpl.loc, t) || [...S.board, ...S.quests].some((q) => q.kind === 'clear' && q.target.loc === tpl.loc && q.state !== 'done'))) continue;
     S.board.push(makeQuestFromTemplate(tpl, r, t));
   }
   void day;
+}
+
+// A place stands empty: cleared, and its people not back yet (they come back `respawn` days after; 0: never), or
+// held by you as your lair (rpg/lair.js), which they do not come back to while you hold it.
+export function locEmpty(S, lid, t) {
+  const L = LOCATIONS[lid], cl = S.cleared?.[lid];
+  if (!L || !cl) return false;
+  if (S.lair?.id === lid && !S.lair.lost) return true;
+  return !L.respawn || t < cl + L.respawn * DAY;
+}
+// Someone of the story who is not at home any more (dead somewhere else, or joined you): their group is not there
+// to be fought (game/entities.js), and does not stand between you and a place cleared.
+export function groupGone(S, g) { return g.some(([mid]) => MONSTERS[mid]?.unique && (S.flags[mid + '.dead'] || S.flags[mid + '.joined'])); }
+// The groups still holding a place.
+export function locGroupsLeft(S, lid) {
+  const L = LOCATIONS[lid], killed = S.locKilled?.[lid] || [];
+  return L ? L.groups.filter((g, gi) => !killed.includes(gi) && !groupGone(S, g)).length : 0;
+}
+// A clearing is paid for once. A contract to clear a place you had already cleared (before its people came back) is
+// done already: you report it like any other. Once one is paid for, the board offers none for that place until
+// they are back and it can be cleared again.
+export function clearPaidFor(S, lid, t) { return locEmpty(S, lid, t) && S.clearPaid?.[lid] === S.cleared[lid]; }
+export function syncClearQuests(S, t) {
+  for (const q of S.quests) if (q.state === 'active' && q.kind === 'clear' && !q.progress && locEmpty(S, q.target.loc, t) && S.clearPaid?.[q.target.loc] !== S.cleared[q.target.loc]) q.progress = 1;
+}
+// An exam is a proof of strength: the beast it names, killed before you sat it, counts (sim/society.js RANKS; the
+// troll of the mine and the crypt's lich do not come back for weeks once beaten).
+export function syncExamKills(S) {
+  for (const q of S.quests) if (q.state === 'active' && q.pid && EXAMS[q.pid]?.kind === 'kill') q.progress = Math.max(q.progress || 0, Math.min(q.target.n, q.target.monster.reduce((a, m) => a + (S.slain?.[m] || 0), 0)));
 }
 
 export function questProgressText(q, ctx) {
@@ -101,7 +130,11 @@ export function questProgressText(q, ctx) {
   if (q.kind === 'bring') return `${Math.min(ctx.count(T.item), T.n)}/${T.n} ${ITEMS[T.item]?.name}`;
   if (q.kind === 'kill') return `${q.progress}/${T.n} slain (${T.monster.map((m) => MONSTERS[m]?.name).join(', ')})`;
   if (q.kind === 'deliver') return `Deliver to ${ctx.npcName(T.npc)}`;
-  if (q.kind === 'clear') return q.progress ? 'Cleared — report to the guild' : `Clear the ${LOCATIONS[T.loc]?.name}`;
+  if (q.kind === 'clear') {
+    if (q.progress) return 'Cleared — report to the guild';
+    const all = LOCATIONS[T.loc]?.groups.length, left = ctx.groupsLeft?.(T.loc);
+    return `Clear the ${LOCATIONS[T.loc]?.name}${left != null && left < all ? ` (${left} of ${all} groups left)` : ''}`;
+  }
   if (q.kind === 'collect') return q.progress ? 'Collected — return to the innkeeper' : `Collect ${T.coin}c from ${ctx.npcName(T.npc)}`;
   if (q.kind === 'watch') return q.progress >= T.n ? `Watched — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} hours watched`;
   if (q.kind === 'scout') return q.progress >= T.n ? `Seen enough — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} night hours watching the tomb`;

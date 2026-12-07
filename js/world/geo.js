@@ -118,6 +118,17 @@ export function settlementAt(x, z, margin = 0) {
   return null;
 }
 
+// The cell a thing set down on the open ground at (x, z) stands in (a chest left in the wild): on the ground as it is
+// drawn round about, the low tops of ground counted (world/gen.js quarters: up to three quarters of a block above the
+// last whole one), so it is neither sunk in a hole a block deep nor perched up on a step. A block of ground is put
+// under it where it stands above its own column (world/structures.js treasurePlan).
+export function restY(x, z) {
+  const h = Math.floor(heightAt(x, z));
+  if (h < WORLD.SEA) return h + 1;
+  const surf = (a, b) => { const hf = heightAt(a, b), k = Math.floor(hf); return k < WORLD.SEA ? k + 1 : k + 1 + Math.min(3, Math.floor((hf - k) * 4 + 1e-6)) / 4; };
+  const avg = (surf(x, z) + surf(x + 1, z) + surf(x - 1, z) + surf(x, z + 1) + surf(x, z - 1)) / 5;
+  return Math.min(h + 2, Math.max(h + 1, Math.round(avg)));
+}
 export function heightAt(x, z) {
   let h = rawHeight(x, z);
   const r = roadInfo(x, z);

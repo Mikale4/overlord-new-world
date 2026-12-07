@@ -27,7 +27,7 @@ import { Live } from './live.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
 import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock, fmtDay } from '../sim/time.js';
-import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt } from '../world/geo.js';
+import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt, restY } from '../world/geo.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { RNG, clamp, fmtCoins, uid, hashStr } from '../core/math.js';
 import { Scenes } from './scenes.js';
@@ -109,6 +109,8 @@ const CHEST_LOOT = {
 for (const [k, g] of Object.entries(TRE.CACHE_GEAR)) { const L = CHEST_LOOT[k]; L.always = [...(L.always || []), ...g.always]; L.pool = [...L.pool, ...g.pool]; }
 for (const c of TRE.WORLD_CHESTS) CHEST_LOOT['tc_' + c.id] = { always: c.always, pool: [], n: [0, 0], coin: c.coin };
 const WORLD_CHEST = Object.fromEntries(TRE.WORLD_CHESTS.map((c) => ['tc_' + c.id, c]));
+// where a chest left in the wild stands (world/geo.js restY), the key its state is kept under (S.chests)
+const wildChestKey = (c) => `${c.x},${restY(c.x, c.z)},${c.z}`;
 // Which chests are locked, and how well (1 simple, 2 fair, 3 good). kind: the building's kind, null for your own or
 // one in the wild; loot: a cache's loot table; owned: someone lives there.
 const LOCKED_KINDS = new Set(['shop', 'shopfront', 'inn', 'guild', 'hall', 'magic', 'smithy', 'apothecary', 'temple', 'den', 'manor', 'barracks', 'warehouse']);
@@ -463,6 +465,12 @@ export class Game {
       S.journal?.push({ t: S.t, text: `${c.name} cannot use ${ITEMS[id]?.name || id}: it is back in your pack.`, important: false });
     }
     TL.applyTailors(S.npcs); // the tailors, in a save from before they tailored
+    Q.syncClearQuests(S, S.t); Q.syncExamKills(S); // a save from before a clearing or a kill done first counted
+    // a chest in the wild that was sunk a block into the ground now stands on it: what you did to it goes with it
+    for (const c of TRE.WORLD_CHESTS) {
+      const was = `${c.x},${Math.floor(heightAt(c.x, c.z)) + 1},${c.z}`, now = wildChestKey(c);
+      if (was !== now && S.chests?.[was] && !S.chests[now]) { S.chests[now] = S.chests[was]; delete S.chests[was]; }
+    }
     BB.applyBarbers(S.npcs);
     // the guild's members were once on the road to the Tomb; now, as in the story, they are only talked about
     delete S.supreme;
@@ -1670,8 +1678,7 @@ export class Game {
             if (p.loc) {
               const S = this.S;
               (S.locKilled[p.loc] ||= []).push(p.gi);
-              const total = Q.LOCATIONS[p.loc].groups.length;
-              if (S.locKilled[p.loc].length >= total) this.locationCleared(p.loc);
+              if (!Q.locGroupsLeft(S, p.loc)) this.locationCleared(p.loc); // (a group whose leader is gone for good is not waiting there)
             }
           } else if (res.state === 'fled') { p.cool = 12; p.state = 'return'; }
         }
@@ -1715,7 +1722,7 @@ export class Game {
     const S = this.S, st = SAV.stage(S);
     if (st === 'none' || st === 'taken') return;
     let q = S.quests.find((x) => x.saga === 'savior');
-    const key = `${SAV.COFFER.x},${Math.floor(heightAt(SAV.COFFER.x, SAV.COFFER.z)) + 1},${SAV.COFFER.z}`, ch = S.chests?.[key];
+    const key = wildChestKey(SAV.COFFER), ch = S.chests?.[key];
     if (st === 'free' && ch && !ch.lock && !ch.items.some((it) => it.id === 'world_savior')) {
       this.setFlag('savior.taken', 1);
       if (q) this.completeQuest(q);
@@ -2508,7 +2515,9 @@ export class Game {
     // blocks in front of the player
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
     const plan = this.world.plan;
-    for (const h of [1.2, 0.4, 1.8]) for (const d of [1, 1.6, 2.2]) {
+    // (and the block at your feet: standing on a low top of ground you are up to three quarters of a block above the
+    // block a chest beside you stands in)
+    for (const h of [1.2, 0.4, -0.3, 1.8]) for (const d of [0.6, 1, 1.6, 2.2]) {
       const x = Math.floor(pos.x + fx * d), y = Math.floor(pos.y + h), z = Math.floor(pos.z + fz * d);
       const b = this.world.getBlock(x, y, z);
       const def = BLOCKS[b];
@@ -3081,7 +3090,7 @@ export class Game {
   // you are in a city or the Tomb), in words: what it is, how far and which way, and what holds it shut (null: none left).
   chestHint() {
     const S = this.S, P = this.tomb || this.city ? S.pos : this.player.body.pos;
-    const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[`${ch.x},${Math.floor(heightAt(ch.x, ch.z)) + 1},${ch.z}`]);
+    const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[wildChestKey(ch)]);
     if (!left.length || !P) return null;
     const n = left.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
     const d = Math.hypot(n.x - P.x, n.z - P.z);
@@ -4590,7 +4599,7 @@ export class Game {
   // ------------------------------------------------------------------ quests
   questCtx() {
     const S = this.S;
-    return { count: (id) => CH.invCount(S.inv, id), npcName: (id) => S.npcs[id]?.name || id };
+    return { count: (id) => CH.invCount(S.inv, id), npcName: (id) => S.npcs[id]?.name || id, groupsLeft: (lid) => Q.locGroupsLeft(S, lid) };
   }
   acceptQuest(q) {
     const S = this.S;
@@ -4599,6 +4608,9 @@ export class Game {
     if (!S.quests.includes(q)) S.quests.push(q);
     for (const [id, n] of q.give || []) CH.invAdd(S.inv, id, n);
     this.journal(`Quest accepted: ${q.title}.`);
+    // done before you took it on: a place you had already cleared, the beast an exam names already killed (sim/quests.js)
+    Q.syncClearQuests(S, S.t); Q.syncExamKills(S);
+    if (Q.questReady(q, this.questCtx()) && (q.kind === 'clear' || q.pid)) this.journal(`${q.kind === 'clear' ? `You had already cleared the ${Q.LOCATIONS[q.target.loc]?.name}` : 'You have already done what it asks'}: "${q.title}" can be reported to the guild now.`, true);
     if (q.team) { this.teamUpBegin(q); if (q.team) return; } // shared with a team (sim/teamup.js): nobody races a team out on it
     // a rival team may go after the same contract: whoever reports first is paid
     const rival = RV.contest(S, q, S.t, Math.random);
@@ -4610,6 +4622,11 @@ export class Game {
     const R = q.reward || {};
     if (q.kind === 'bring') CH.invRemove(S.inv, q.target.item, q.target.n);
     if (q.kind === 'deliver') CH.invRemove(S.inv, q.target.item, q.target.n || 1);
+    if (q.kind === 'clear') { // that clearing is paid for: no second contract for it until the place fills again
+      const lid = q.target.loc;
+      (S.clearPaid ||= {})[lid] = S.cleared[lid];
+      S.board = S.board.filter((x) => !(x.kind === 'clear' && x.target.loc === lid));
+    }
     S.coin += R.coin || 0;
     if (R.pts) S.rankPts += R.pts;
     for (const [f, v] of Object.entries(R.rep || {})) this.factionRep(f, v);
@@ -4905,7 +4922,7 @@ export class Game {
       }
       case 'locate': {
         if (!wild) return no('Locate Object finds nothing from here: you are not in the borderlands.');
-        const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[`${ch.x},${Math.floor(heightAt(ch.x, ch.z)) + 1},${ch.z}`]);
+        const left = TRE.WORLD_CHESTS.filter((ch) => !S.chests?.[wildChestKey(ch)]);
         if (!left.length) return no('Every chest left in the wild has been opened.');
         const n = left.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b));
         return ok(`The spell tugs at you: a ${n.label.toLowerCase()} lies ${way(n.x, n.z)}.`);

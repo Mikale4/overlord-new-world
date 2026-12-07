@@ -12,7 +12,7 @@ const { Entities } = await import('../js/game/entities.js');
 const { LOCATIONS } = await import('../js/sim/quests.js');
 const { MONSTERS } = await import('../js/data/monsters.js');
 const { WORLD_CHESTS, sealState } = await import('../js/data/treasure.js');
-const { heightAt } = await import('../js/world/geo.js');
+const { heightAt, restY } = await import('../js/world/geo.js');
 const { B } = await import('../js/data/blocks.js');
 const { questTargets } = await import('../js/ui/minimap.js');
 const SAV = await import('../js/sim/savior.js');
@@ -37,7 +37,7 @@ function makeGame() {
   g.newGame({ name: 'Test', sex: 'f', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 12 }, look: {}, origin: 'road' });
   return g;
 }
-const C = SAV.COFFER, Y = Math.floor(heightAt(C.x, C.z)) + 1, KEY = `${C.x},${Y},${C.z}`;
+const C = SAV.COFFER, Y = restY(C.x, C.z), KEY = `${C.x},${Y},${C.z}`; // where the coffer stands (world/geo.js restY)
 const coffer = WORLD_CHESTS.find((c) => c.id === 'katze_coffer');
 const touch = (g) => g.openChest({ x: C.x, y: Y, z: C.z }, { loot: 'tc_katze_coffer' });
 

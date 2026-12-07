@@ -42,6 +42,22 @@
     "lvl": 10,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
+    "time": "19:10",
+    "day": 1,
+    "real": 1796657946029,
+    "place": "E-Rantel",
+    "ver": "mxdfr3jh57c98f"
+   },
+   "ver": "mxdfr3jh57c98f",
+   "real": 1796657946029,
+   "dsha": "886fdc7cfa78ecb150da67bdf283415ab14221ab"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
+    "lvl": 10,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
     "time": "18:50",
     "day": 1,
     "real": 1796657011876,
@@ -51,22 +67,6 @@
    "ver": "mxdf72qs16d73b",
    "real": 1796657011876,
    "dsha": "ff0b573b4e5e501931957b064ef6febdfa918210"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 4,
-    "race": "Ghost",
-    "date": "1st of the Lower Fire Month",
-    "time": "12:46",
-    "day": 1,
-    "real": 1796653132576,
-    "place": "Great Forest of Tob",
-    "ver": "mxdcvxggb72b89"
-   },
-   "ver": "mxdcvxggb72b89",
-   "real": 1796653132576,
-   "dsha": "b02e29e5492d0f62d72dccaef1939806babe37c0"
   }
  }
 }

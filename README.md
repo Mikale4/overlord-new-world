@@ -1014,6 +1014,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   when one has, they and the guards near them confront you. A guard who sees the crime, or catches your hand in
   their own pocket, knows you at once. Any other guard who hears the cry turns to look and is already half way to
   noticing you. If you run or talk your way out, they leave you alone for a while.
+- **Any guard takes your fine** (game/dialogue.js fineOpt; tests/fines.test.mjs): when they stop you, when they
+  square up to you or surround you for a monster, or when you simply walk up and talk to one. Paying clears that
+  town's bounty. It does not make a monster welcome: the guard still stands in your way, and you still have to talk,
+  show your plate, fight or walk away.
 - Hire mercenaries for a daily wage, befriend NPCs into companions (a good-hearted one leaves if your karma falls
   below −300).
 - Heteromorphic races are feared in human towns until you hide your face (or are shunned, and charged more), until

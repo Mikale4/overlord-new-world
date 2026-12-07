@@ -172,9 +172,23 @@ function monsterPanic(g, n, ent) {
     ],
   };
 }
+// The watch takes a wanted person's fine for its own town (S.bounty) from anyone who has the coin, monster or not:
+// whether they are stopping you, squaring up to you, or just being talked to. Paying settles the crime; it does not
+// make a monster welcome.
+const WATCH = new Set(['guard', 'captain', 'undead_guard']);
+function fineOpt(g, place, after) {
+  const S = g.S, b = S.bounty?.[place] || 0;
+  if (!(b > 0)) return null;
+  return { label: `Pay your fine (${fmtCoins(b)})`, off: S.coin < b, fn: () => {
+    if (S.coin < b) return null;
+    S.coin -= b; S.bounty[place] = 0;
+    g.journal(`Paid a fine of ${fmtCoins(b)} in ${g.placeLabel(place)}.`);
+    return after(b);
+  } };
+}
 // Someone who would rather fight a monster than run from one squares up to you (sim/monsterview.js 'fight'): talk
-// them down, show them your plate or a ruler's writ, fight them, or walk away. They started it: fighting back is no
-// assault, though killing them is still murder.
+// them down, show them your plate or a ruler's writ, pay a guard what you owe the town, fight them, or walk away.
+// They started it: fighting back is no assault, though killing them is still murder.
 function monsterChallenge(g, ctx) {
   const S = g.S, n = ctx.npc, ent = ctx.ent, place = ctx.place || n.place, day = dayOf(S.t);
   const st = g.standing(place), r = g.monsterReaction(n, st);
@@ -200,8 +214,14 @@ function monsterChallenge(g, ctx) {
     return { who: n.name, sub: titleOf(n), text: '"Plates can be stolen. Or bought."', opts: [fightOpt, leaveOpt] };
   } });
   if (writ) opts.push({ label: `Show them ${writ === 'empire' ? 'the Emperor\'s writ' : 'the King\'s writ'}`, fn: () => stood(`They read the seal twice. Then they step back. "Under ${writ === 'empire' ? 'the Emperor' : 'the Crown'}'s protection... Fine. Go on."`, 0) });
+  const finePlace = WATCH.has(n.role) && [place, g.placeAt?.()].find((p) => p && S.bounty?.[p] > 0);
+  const fine = finePlace && fineOpt(g, finePlace, (b) => { remember(n, day, 'A monster paid its fine to me', { aff: 2 }); return monsterChallenge(g, { ...ctx, paid: b, paidAt: finePlace }); });
+  if (fine) opts.push(fine);
   opts.push(fightOpt, leaveOpt);
-  return { who: n.name, sub: titleOf(n), text: `${ctx.cried ? 'People are running and shouting for the guards. ' : ''}${n.name} steps into your path. ${line}`, opts };
+  const text = ctx.paid
+    ? `${n.name} counts the coin and pockets it. "That settles what you owe ${g.placeLabel(ctx.paidAt || place)}. It doesn't make you welcome." They don't step aside.`
+    : `${ctx.cried ? 'People are running and shouting for the guards. ' : ''}${n.name} steps into your path. ${line}`;
+  return { who: n.name, sub: titleOf(n), text, opts };
 }
 // Someone drawn to monsters (sim/monsterview.js 'drawn') would come with you: for nothing if they like you, or for
 // a day's wage. Ordinary people only: not a shopkeeper with a shop to mind, and not the story's people.
@@ -239,6 +259,9 @@ function npcMenu(g, n, ent, calmed) {
   talkOpt(g, n, opts, { label: 'Back', fn: () => npcMenu(g, n, ent) });
   if (TALK.willChat(n)) opts.push({ label: 'How are things?', fn: () => smallTalk(g, n, ent) });
   opts.push({ label: 'Heard any news?', fn: () => (n.city ? cityNews(g, n, ent) : news(g, n, ent)) });
+  // a guard takes what you owe their town, without waiting to arrest you for it
+  const finePlace = WATCH.has(n.role) && [n.place, g.placeAt?.()].find((p) => p && S.bounty?.[p] > 0);
+  if (finePlace) opts.push(fineOpt(g, finePlace, () => ({ who: n.name, sub: titleOf(n), text: '"Paid in full. Keep your nose clean."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] })));
   // the neighbours, by name (sim/gossip.js), and what to ask after them
   if (TALK.willChat(n)) {
     opts.push({ label: 'Any gossip?', fn: () => gossipTalk(g, n, ent) });
@@ -1662,11 +1685,17 @@ function guardConfront(g, ctx) {
       ...(writ ? [{ label: `Show them ${writ === 'empire' ? 'the Emperor\'s writ' : 'the King\'s writ'}`, fn: () => stood(`The sergeant reads the seal, then reads it again, and swallows. "...Under ${writ === 'empire' ? 'His Majesty the Emperor' : 'the Crown'}'s protection. Stand down, all of you. Our apologies."`) }] : []),
       ...(ri >= 1 ? [{ label: `Show them your ${SOC.RANKS[ri].name.toLowerCase()} plate (${Math.round(pp * 100)}%)`, fn: () => { if (roll(pp)) return stood('"...A guild plate. The guild answers for you, then." The spears come up. "Keep that face covered in town. People scare easy."'); release(); return { who: leader.name, text: '"Plates can be stolen." The spears do not move.', opts: [{ label: 'Fight', threat: th, fn: fight }, { label: 'Run', fn: () => { g.guardCool = S.t + HOUR; return null; } }] }; } }] : []),
     ];
+    // wanted as well: the fine can be paid here too, though it does not lower a single spear
+    const fine = fineOpt(g, place, (b) => guardConfront(g, { ...ctx, paid: b }));
+    const race = RACES[S.player.race].name.toLowerCase();
     return {
-      who: leader.name, sub: leader.city ? titleOf(leader) : 'City Guard', text: `"A ${RACES[S.player.race].name.toLowerCase()} inside the walls! Surround it!" ${leader.city ? 'Imperial steel comes out all round you.' : 'Spears come down to point at you.'}`,
+      who: leader.name, sub: leader.city ? titleOf(leader) : 'City Guard',
+      text: ctx.paid ? `${leader.name} weighs the purse and tucks it away. "That's your fine paid." The ${leader.city ? 'steel stays' : 'spears stay'} where ${leader.city ? 'it is' : 'they are'}. "You're still a ${race} inside the walls."`
+        : `"A ${race} inside the walls! Surround it!" ${leader.city ? 'Imperial steel comes out all round you.' : 'Spears come down to point at you.'}`,
       opts: [
         { label: `"I'm no threat. I'll leave peacefully." (${Math.round(p * 100)}%)`, fn: () => { release(); if (roll(p)) { g.guardCool = S.t + 3 * HOUR; return { who: leader.name, text: '"...Out. Through the nearest gate, right now. If we see you again, we won\'t talk."', opts: [bye('Leave')] }; } return fight(); } },
         ...extra,
+        ...(fine ? [fine] : []),
         { label: 'Fight', threat: th, fn: fight },
         { label: 'Run', fn: () => { release(); g.guardCool = S.t + HOUR; return null; } },
       ],

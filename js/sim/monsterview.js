@@ -31,6 +31,7 @@ export const NEEDS = {
   kingdomArmy: 40, // the Royal Army, for a monster that has proved itself
   arwintar: 35, // the Emperor's audience (he wants to know useful people, whatever they are)
   capital: 50, // the King's audience
+  ordain: 50, // ordination at a temple of the Four (rpg/careers.js): every undead, and any monster seen for one
   title: 60, // a title from the Crown
 };
 
@@ -94,6 +95,11 @@ export const CANON = {
   brita: { temper: 'afraid' },
   panasolei: { temper: 'wary', line: () => '"Pheh. A monster in my city. Keep the peace, pay your taxes, and I don\'t care what you are."' },
   theo: { temper: 'drawn' },
+  // Father Anselm of E-Rantel's temple (this game's): the temple hunts the dead, but he hears out whatever stands in it
+  // before he judges it, and he is the one who ordains (rpg/careers.js ordinationCheck)
+  priest_er: { temper: 'wary', line: (c) => (c.undead
+    ? (c.karma >= 150 ? 'Father Anselm\'s hand goes to the holy symbol at his throat, and stays there. "I can feel what you are from here. And yet the Four have not struck you down on their own floor." He lets the symbol go. "Speak, then."' : '"A dead thing, in the house of the Four." Father Anselm does not raise his voice. "Say what you came to say, and then go."')
+    : '"The Four made every living thing, I am told, even ones that look like you. What does the temple owe you?"') },
   guard_captain: { temper: 'hostile' },
   den_boss: { temper: 'drawn', line: () => '"Something like you could be worth a lot to the right people. Interested in work?"' },
   carne_chief: { temper: 'wary' },

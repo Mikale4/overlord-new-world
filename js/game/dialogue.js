@@ -546,7 +546,7 @@ function kindTalk(g, n, ent) {
   const view = temperView || (hostile ? (shown ? `"Honestly? Monsters. Begging your pardon. You're the first ${race} I've seen that talks."` : `"Monsters, the lot of them. Why? You've not seen one, have you?"`) : `"They're not welcome much. People remember what they did, or what they think they did."`);
   // what you are known for here (sim/monsterview.js): what makes people fear a monster less, and opens doors
   const known = SO.parts.filter(([, v]) => v).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(', ');
-  const note = `\n\n(Your standing here: ${SO.score} of 100${known ? `: ${known}` : ''}. Standing and karma make people less afraid of a monster, and someone far above your level is not afraid of you at all. A monster is received by the King at 50 and by the Emperor at 35, can be ennobled at 60, and the armies take one at 40 (the Kingdom) or 25 (the Empire).)`;
+  const note = `\n\n(Your standing here: ${SO.score} of 100${known ? `: ${known}` : ''}. Standing and karma make people less afraid of a monster, and someone far above your level is not afraid of you at all. A monster is received by the King at 50 and by the Emperor at 35, can be ennobled at 60, is ordained by the temple at 50, and the armies take one at 40 (the Kingdom) or 25 (the Empire).)`;
   const p = chance(g, (hostile ? 0.18 : 0.3) + SO.score / 400, 'cha', 'persuasion', n);
   return { who: n.name, text: view + note, opts: [
     { label: `"We're people, the same as you." (Persuade ${Math.round(p * 100)}%)`, off: n.argued === day, fn: () => {
@@ -650,6 +650,8 @@ function careerOptions(g, n, ent, opts) {
     if (!B.licence) opts.push({ label: 'I want a licence to trade.', fn: () => licenceMenu(g, n, ent) });
     else opts.push({ label: 'Where in the city could I open a shop?', fn: () => premisesMenu(g, n, ent, ['er_stall', 'er_shop']) });
   }
+  // ordination (rpg/careers.js): what the Priest class asks for. Father Anselm in E-Rantel, the chapel priest in the capital.
+  if ((n.id === 'priest_er' || n.id === 'cap_priest') && ((pc(g).classes.cleric || 0) > 0 || S.flags.temple_ordained)) opts.push({ label: S.flags.temple_ordained ? 'About my vows...' : 'I want to be ordained a priest of the Four.', fn: () => ordainMenu(g, n, ent) });
   if (n.id === 'carne_chief' && B.licence) opts.push({ label: 'Could I sell goods from a corner of your store?', fn: () => premisesMenu(g, n, ent, ['carne_corner']) });
   if (n.id === 'way_keeper') {
     if (B.licence) opts.push({ label: 'Could I keep a stall in your yard?', fn: () => premisesMenu(g, n, ent, ['way_stall']) });
@@ -774,6 +776,29 @@ function titleMenu(g, n, ent) {
   return { who: n.name, sub: 'Mayor of E-Rantel', text, opts: [
     { label: `Petition (${fmtCoins(T.fee)})`, off: qm.problems.length > 0, fn: go(qm) },
     ...(realm === 'kingdom' && T.bribe ? [{ label: `Buy a patent (${fmtCoins(T.bribe)})`, off: qb.problems.length > 0, fn: go(qb) }] : []),
+    back,
+  ] };
+}
+// Asking to be ordained: the vows, the anointing and the blessing, an hour at the altar. Opens the Priest class.
+function ordainMenu(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
+  if (S.flags.temple_ordained) return { who: n.name, text: '"You took the vows. Keep them: heal whoever comes to you, and keep the lamps lit."\n\n(You are a priest of the Four. The Priest class opens once you meet its other conditions: see the class list.)', opts: [back] };
+  const q = CAR.ordinationCheck(S, g.careerCtx());
+  const intro = q.undead
+    ? `${n.name} is quiet for a long while. "You know what the rite is. Holy water on the brow, in front of the whole temple. Whatever you wear, they will all see what is under it. And still you ask to serve the Four." He breathes out. "Then we shall see whether they will have you. The gift to the temple is ${fmtCoins(q.fee)}, and the rite takes an hour."`
+    : `"Ordination is not a thing the temple sells. We ordain those who have already done the work: healed the sick, buried the dead, and kept their hearts clean. If that is you, the rite takes an hour: the vows, the anointing, the blessing. We ask a gift of ${fmtCoins(q.fee)} to keep the lamps lit."`;
+  return { who: n.name, text: intro + probs(q), opts: [
+    { label: `Take the vows (${fmtCoins(q.fee)}, an hour)`, off: q.problems.length > 0, fn: () => {
+      const q2 = CAR.ordinationCheck(S, g.careerCtx());
+      if (!CAR.ordain(S, q2)) return { who: n.name, text: q2.problems[0], opts: [back] };
+      g.advanceTime(3600); g.factionRep('temple', 5);
+      remember(n, dayOf(S.t), 'Ordained me a priest of the Four', { aff: 10, trust: 5 });
+      g.sfx('levelup');
+      g.journal(`You were ordained a priest of the Four Great Gods by ${n.name}. The Priest class opens once you meet its other conditions.`, true);
+      return { who: n.name, text: q2.undead
+        ? 'The holy water hisses where it touches you, and somebody at the back of the hall gasps. But the candles do not go out, and the blessing does not stop in his mouth. When it is done he looks at you for a long moment. "The Four have not refused you. I will not be the one to do it either. Go and heal people."'
+        : 'You kneel. The vows are old and plain; the holy water is cold on your brow; every priest in the temple says the blessing over you, one after another. When you rise, the robe they put on your shoulders is heavier than it looks. "Go and heal people," he says. "That is the whole of it."', opts: [bye('Rise')] };
+    } },
     back,
   ] };
 }

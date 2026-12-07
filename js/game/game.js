@@ -2917,7 +2917,7 @@ export class Game {
   }
   maxParty() { return (this.S.guild || LR.holds(this.S) ? 4 : 3) + GB.partyBonus(this.S); } // a guild, or a lair (rpg/lair.js), leads one more
   // ------------------------------------------------------------------ careers: titles, trade and service
-  careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t, standing: this.standing() }; }
+  careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t, standing: this.standing(), undead: !!RACES[this.S.player.race]?.undead }; }
   careersHourly() {
     const S = this.S, r = new RNG((S.t / 3600 | 0) * 7 + 11), rf = () => r.float(0, 1);
     const pet = CAR.resolvePetition(S, S.t, this.careerCtx());

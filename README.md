@@ -1043,11 +1043,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   lizardmen don't care; Brain goes white at a vampire.
 - **A monster can prove its worth.** Standing opens the doors that were shut to monsters seen for what they are:
   the Emperor's audience at 35 and the King's at 50; the Empire's army at 25 and the Royal Army at 40; a trading
-  licence at 15; a title from the Crown at 60. Kneel before the King (karma 0 or better) or the Emperor seen for
+  licence at 15; ordination at 50; a title from the Crown at 60. Kneel before the King (karma 0 or better) or the Emperor seen for
   what you are and offer your service, and he gives you a writ under his seal: you are under his protection in his
   realm (standing +20 there; guards who stop you stand down). The adventurers for hire take a monster with a name:
   Belliba and Gagaran at standing 30, Moknach at 40, Ilse Morrow at 50, Lakyus only at 70 with karma 150 (she sees
   the dead through any disguise), Tia and Tina whatever you are; Igvarge never.
+- **Ordination opens the Priest class.** Ask Father Anselm at E-Rantel's temple (or the chapel priest in the
+  capital) to be ordained a priest of the Four. The temple ordains a cleric who has served (Cleric 5), whom it
+  knows (standing with the temple 10: a 500c gift at the altar is +10, and so is
+  Father Anselm's errand with holy water to Carne), whose heart is not
+  dark (karma 50), for a gift of 1,000c; the rite takes an hour. Its holy water shows an undead for what it is
+  through any disguise, so a ghost or other undead cleric needs karma 150 and standing 50 as well, and any monster
+  seen for one needs that standing. Father Anselm is wary of a monster, never violent, so the dead can ask him. The
+  Priest class then wants its other conditions (Cleric 5, 400 HP healed in all).
 - How well you are hidden shows as Disguise on the inventory
   screen: a Traveller's Hood & Mask 70%, a closed helm 80%, a cloak over either +10%, and heavy body armour with
   them +15% (95% at most). The hood alone is enough for shops, the Guild and hired swords to deal with you, but

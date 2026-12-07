@@ -73,7 +73,7 @@ export const CLASSES = {
     req: [{ cls: 'thief', lvl: 6 }, { cls: 'monk', lvl: 3 }, { level: 14 }],
     grants: { 1: ['shadow_step', 'smoke_bomb', 'two_weapon'], 4: ['flurry'], 7: ['flow_accel', 'two_weapon_mastery'] }, desc: 'Shadow arts, as practised by the twins of Blue Rose.' },
   priest: { name: 'Priest', tier: 'advanced', max: 10, hp: 6, mp: 5, sp: 0, bab: 0.3, growth: { wis: 0.6, cha: 0.3 }, armor: 'medium', weapons: 'simple', caster: 'divine',
-    req: [{ cls: 'cleric', lvl: 5 }, { flag: 'temple_ordained', text: 'Be ordained at the Temple of the Four Gods' }, { deed: 'healed', n: 400, text: 'Heal 400 HP in total' }],
+    req: [{ cls: 'cleric', lvl: 5 }, { flag: 'temple_ordained', text: 'Be ordained by a temple of the Four Gods (Father Anselm in E-Rantel, or the capital\'s chapel priest)' }, { deed: 'healed', n: 400, text: 'Heal 400 HP in total' }],
     grants: { 1: ['middle_cure'], 3: ['turn_undead'], 9: ['mass_cure'], 10: ['raise_dead'] }, desc: 'An ordained servant of the gods. Raise Dead is a 5th-tier spell: it needs a divine caster level of 20 (cleric 10 and priest 10, say), so a priest who wants it keeps up their cleric levels.' },
   necromancer: { name: 'Necromancer', tier: 'advanced', max: 15, hp: 5, mp: 5, sp: 0, bab: 0.25, growth: { int: 0.6, wis: 0.2 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     req: [{ cls: 'mage', lvl: 3 }, { anyOf: [{ item: 'tome_negative_energy' }, { race: ['skeleton', 'zombie', 'vampire', 'dullahan', 'death_knight', 'ghost'] }], text: 'Study a tome of negative energy (or be undead)' }],

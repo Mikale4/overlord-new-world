@@ -176,6 +176,28 @@ export function licenceCheck(S, ctx = {}) {
   return { fee, problems };
 }
 export function buyLicence(S, q, now) { if (q.problems.length) return false; S.coin -= q.fee; biz(S).licence = { since: now, realm: realmNow(S) }; return true; }
+
+// ------------------------------------------------------------------ the priesthood
+// Ordination by a temple of the Four Great Gods (Father Anselm in E-Rantel, or the chapel priest in the capital):
+// the flag the Priest class asks for (data/classes.js). The temple ordains a cleric who has served (Cleric 5), whom it
+// knows (standing with the temple 10: gifts at the altar or work for it), whose heart is not dark (karma 50), and who
+// gives a thousand copper to keep the lamps lit. The rite anoints you with holy water, so no disguise hides an undead:
+// one is ordained only with a name the town will vouch for (standing 50) and a heart the gods could not mistake
+// (karma 150). A monster seen for one needs that standing too.
+export const ORDAIN_FEE = 1000, ORDAIN_CLERIC = 5, ORDAIN_KARMA = 50, ORDAIN_TEMPLE = 10, ORDAIN_UNDEAD_KARMA = 150;
+export function ordinationCheck(S, ctx = {}) {
+  const c = S.player, problems = [], karma = c.karma || 0, temple = S.factions?.temple || 0, cleric = c.classes?.cleric || 0;
+  if (S.flags.temple_ordained) problems.push('You are already a priest of the Four.');
+  if (cleric < ORDAIN_CLERIC) problems.push(`The temple ordains clerics who have served, not beginners (Cleric level ${ORDAIN_CLERIC}; yours: ${cleric}).`);
+  if (temple < ORDAIN_TEMPLE) problems.push(`The temple hardly knows you (standing with the temple ${ORDAIN_TEMPLE}; yours: ${Math.round(temple)}). Gifts at the altar and work for the temple earn it.`);
+  const need = ctx.undead ? ORDAIN_UNDEAD_KARMA : ORDAIN_KARMA;
+  if (karma < need) problems.push(ctx.undead ? `The Four do not answer a dead thing whose heart is anything less than plainly good (karma ${need}; yours: ${Math.round(karma)}).` : `The Four do not take a servant whose heart is dark (karma ${need}; yours: ${Math.round(karma)}).`);
+  const seen = ctx.undead || (ctx.exposed > 0.3 && (ctx.acceptance === 'hostile' || ctx.acceptance === 'shunned'));
+  if (seen && (ctx.standing ?? 0) < NEEDS.ordain) problems.push(`${ctx.undead ? 'The holy water will show what you are, whatever you wear. ' : ''}The temple will not ordain a monster until the town will vouch for it (standing ${NEEDS.ordain}; yours: ${Math.round(ctx.standing ?? 0)}).`);
+  if (S.coin < ORDAIN_FEE) problems.push(`The gift to the temple is ${fmt(ORDAIN_FEE)}.`);
+  return { fee: ORDAIN_FEE, problems, undead: !!ctx.undead };
+}
+export function ordain(S, q) { if (q.problems.length) return false; S.coin -= q.fee; S.flags.temple_ordained = true; return true; }
 export function premisesCheck(S, pid) {
   const P = PREMISES[pid], B = biz(S), problems = [];
   if (!B.licence) problems.push('You need a trading licence first.');

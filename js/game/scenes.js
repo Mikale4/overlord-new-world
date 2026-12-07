@@ -20,6 +20,7 @@ import * as FJ from './feojera.js';
 import * as BK from './berkana.js';
 import * as TU from '../sim/teamup.js';
 import { fmtCoins } from '../core/math.js';
+import * as LR from '../rpg/lair.js';
 
 const BLOOD_FRENZY = {
   at: 0.6, model: 'shalltear_true', label: 'Blood Frenzy', col: 0xd01828, boost: { dmg: 1.35, move: 1, acc: -8, drain: 0.25, cleanse: true },
@@ -1008,16 +1009,25 @@ export class Scenes {
     next();
   }
   // into your guild: with you now (if the party has room), or to the guild's house
+  // ...or into your lair (rpg/lair.js), if that is what you hold
   joinChoice(id, next, title, call = STORY_RECRUITS[id].name) {
-    const g = this.g, S = g.S, room = S.party.length < g.maxParty(), name = STORY_RECRUITS[id].name;
-    const done = (withYou) => { g.joinStory(id, withYou); this.say(title, withYou ? `${name} falls in beside you.` : `${name} will be waiting at the guild's house, "${S.guild.name}". (Ask them to come with you there, as you would anyone of the guild.)`, [{ label: 'Continue', fn: next }]); };
+    const g = this.g, S = g.S, room = S.party.length < g.maxParty(), name = STORY_RECRUITS[id].name, lair = !S.guild && LR.holds(S);
+    const where = lair ? 'lair' : 'guild', home = lair ? LR.LAIRS[S.lair.id].name : `the guild's house, "${S.guild?.name}"`;
+    const done = (withYou) => { g.joinStory(id, withYou); this.say(title, withYou ? `${name} falls in beside you.` : `${name} will be waiting at ${home}. (Ask them to come with you there, as you would anyone of the ${where}.)`, [{ label: 'Continue', fn: next }]); };
     return [
-      ...(room ? [{ label: `Welcome ${call} into your guild, and take them with you`, fn: () => done(true) }] : []),
-      { label: `Welcome ${call} into your guild, and send them to the guild's house`, fn: () => done(false) },
+      ...(room ? [{ label: `Welcome ${call} into your ${where}, and take them with you`, fn: () => done(true) }] : []),
+      { label: `Welcome ${call} into your ${where}, and send them to ${lair ? 'the lair' : 'the guild\'s house'}`, fn: () => done(false) },
     ];
   }
+  // the lair the yielded one was beaten in is free to take, with them as your second (rpg/lair.js)
+  takeLairWith(id, lid, next, title) {
+    const g = this.g, S = g.S, D = LR.LAIRS[lid];
+    if (!D || !LR.canClaim(S, lid).ok) return [];
+    return [{ label: `Take ${D.name} for your lair, with ${STORY_RECRUITS[id].name.split(' ')[0]} as your second`, fn: () => { g.claimLair(lid, { story: id }); this.say(title, g.lairClaimText(lid), [{ label: 'Continue', fn: next }]); } }];
+  }
   yield_hamsuke(next) {
-    const g = this.g, S = g.S, guild = !!S.guild, T = 'The Wise King of the Forest';
+    const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S), T = 'The Wise King of the Forest';
+    const W = g.lairSpot('wiseking'), hollow = !!W && Math.hypot(W.x - g.player.body.pos.x, W.z - g.player.body.pos.z) < 40; // beaten in its own hollow
     const kill = { label: 'Kill it', fn: () => {
       g.uniqueKilled('hamsuke');
       this.say(T, 'It does not try to run. When it is over the forest is very quiet, and the things that live in it have heard.', [{ label: 'Continue', fn: next }]);
@@ -1028,13 +1038,14 @@ export class Scenes {
       g.rumor('hamsuke_fled', 'someone beat the Wise King of the Forest and it ran off into the deep forest. The things at the forest edge are coming out bolder now.', 'carne');
       this.say(T, '"You are merciful, de gozaru! I will not forget it!" The great silver beast scrambles up and is gone into the trees at a speed you would not believe of something that size. Behind it the hollow is empty, and the forest edge has no master any more.', [{ label: 'Continue', fn: next }]);
     } };
-    const ask = guild ? '\n\n"I have never been beaten in two hundred years, and you have beaten me fair and square! Let me serve you, de gozaru! I will be the most loyal retainer that ever lived!"' : '\n\n"Spare me, de gozaru, and I will trouble nobody ever again!"';
+    const take = hollow ? this.takeLairWith('hamsuke', 'wiseking', next, T) : [];
+    const ask = guild || take.length ? '\n\n"I have never been beaten in two hundred years, and you have beaten me fair and square! Let me serve you, de gozaru! I will be the most loyal retainer that ever lived!"' : '\n\n"Spare me, de gozaru, and I will trouble nobody ever again!"';
     this.say(T, `The great silver beast rolls over onto its back in the trampled ferns, belly up, paws in the air, its scaled tail lying limp.${ask}`,
-      [...(guild ? this.joinChoice('hamsuke', next, T, 'the Wise King, as "Hamsuke",') : []), go, kill]);
+      [...take, ...(guild ? this.joinChoice('hamsuke', next, T, 'the Wise King, as "Hamsuke",') : []), go, kill]);
   }
   // Brain Unglaus can be beaten, not killed, before the Katze Plains (this game's rule): you let him go, or take him in.
   yield_brain(next, after) {
-    const g = this.g, S = g.S, guild = !!S.guild, T = 'Brain Unglaus';
+    const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S), T = 'Brain Unglaus';
     const back = () => after.push(() => { // he goes on as the story has him: back to his company, while it lasts
       g.setFlag('brain.beaten', S.t);
       const k = S.locKilled?.hideout, gi = Q.LOCATIONS.hideout.groups.findIndex((x) => x.some(([m]) => m === 'brain'));
@@ -1046,7 +1057,7 @@ export class Scenes {
       back();
       return this.say(T, `${intro}\n\n"Go on, then. You've won. But I'm not done. I'm not done with any of it."${note}`, [{ label: 'Continue', fn: next }]);
     }
-    this.say(T, `${intro}\n\n"I want to know how you got that strong. Let me follow you. Your guild, whatever it is: I'll fight for it, and I'll watch you, and maybe I'll learn what I couldn't learn alone."${note}`, [
+    this.say(T, `${intro}\n\n"I want to know how you got that strong. Let me follow you. Your ${S.guild ? 'guild' : 'lair'}, whatever it is: I'll fight for it, and I'll watch you, and maybe I'll learn what I couldn't learn alone."${note}`, [
       ...this.joinChoice('brain', next, T),
       { label: 'Refuse him', fn: () => { back(); this.say(T, '"...Fair enough." He gets up and sheathes the katana. "Then I\'ll find out on my own." He walks back into the dark.', [{ label: 'Continue', fn: next }]); } },
     ]);
@@ -1059,12 +1070,12 @@ export class Scenes {
     if (S.flags['lizardmen.subjugated']) return this.say(T, `${intro}
 
 "My strength belongs to the great one of the Tomb now, and to Cocytus-sama, who beat me worse than you did." He grins. "But come and fight me again. Any time!"`, [{ label: 'Continue', fn: next }]);
-    if (!S.guild) return this.say(T, `${intro}
+    if (!S.guild && !LR.holds(S)) return this.say(T, `${intro}
 
 "You have no tribe of your own? A pity. If you ever lead one, come back. I would like to see what kind of chief you make."`, [{ label: 'Continue', fn: next }]);
     this.say(T, `${intro}
 
-"You lead a guild, they say. A tribe of your own." He looks at you for a long moment. "The Dragon Tusk can choose a new chief by fighting for it; they will enjoy that. I want to see the world that made someone like you. Take me with you."`, [
+"You ${S.guild ? 'lead a guild' : 'hold a lair'}, they say. A tribe of your own." He looks at you for a long moment. "The Dragon Tusk can choose a new chief by fighting for it; they will enjoy that. I want to see the world that made someone like you. Take me with you."`, [
       ...this.joinChoice('zenberu', next, T),
       { label: 'Leave him his tribe', fn: () => this.say(T, '"Ha! Then come back and fight me again. Next time I will win!"', [{ label: 'Continue', fn: next }]) },
     ]);
@@ -1093,12 +1104,12 @@ export class Scenes {
     const off = { label: 'Drive her off again', fn: () => {
       C.n = n; C.next = S.t + (16 + Math.floor(Math.random() * 14)) * HOUR;
       if (n < 3) return this.say(T, n === 1 ? '"Again," she says, getting up, wiping blood off her mouth with the back of her hand. "Again. You\'ll see." And she is gone.' : 'She gets up much more slowly this time. She does not say anything at all. She just looks at you for a long moment, and goes.', [{ label: 'Continue', fn: next }]);
-      if (!S.guild) {
+      if (!S.guild && !LR.holds(S)) {
         g.setFlag('clementine.gone', 1);
         g.chronicle('Clementine gives up her hunt, and leaves the borderlands.', 'erantel', { seen: true });
         return this.say(T, '"Three times." She lies in the grass looking at the sky. "Fine. You win. I\'m bored of losing." She gets up, and walks away without looking back, and does not come back.', [{ label: 'Continue', fn: next }]);
       }
-      this.say(T, 'This time Clementine does not get up. She lies in the grass looking at the sky, and laughs until she coughs. "Three times. Three times!" She turns her head to look at you. "Nobody ever... not the Scripture, not anyone." Something has gone out of her smile, or come into it.\n\n"Hey. That guild of yours. Do you take people like me?"', [
+      this.say(T, `This time Clementine does not get up. She lies in the grass looking at the sky, and laughs until she coughs. "Three times. Three times!" She turns her head to look at you. "Nobody ever... not the Scripture, not anyone." Something has gone out of her smile, or come into it.\n\n"Hey. That ${S.guild ? 'guild' : 'lair'} of yours. Do you take people like me?"`, [
         ...this.joinChoice('clementine', next, T),
         { label: 'Send her away', fn: () => {
           g.setFlag('clementine.gone', 1);
@@ -1132,6 +1143,108 @@ export class Scenes {
       }) },
     ]);
   }
+  // ------------------------------------------------------------------ lairs (rpg/lair.js, game.js claimLair)
+  lairStart(id) { const g = this.g; this.active = { id }; g.mode = 'scene'; g.input.clearMove(); }
+  lairEnd() { const g = this.g; this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); }
+  // The master of a lair beaten in it: take the place?
+  lairClaim(lid) {
+    const g = this.g, S = g.S, D = LR.LAIRS[lid], left = g.lairSurvivors(lid);
+    this.lairStart('lair_claim');
+    const kinds = [...new Set(left.map(([m]) => MONSTERS[m].name.toLowerCase() + 's'))];
+    const who = left.length ? `What is left of its followers (${left.length}: ${kinds.join(', ')}) has seen it happen, and holds back, watching you, waiting to learn what you are.` : 'Nobody is left in it to argue.';
+    this.say(D.name, `${LR.masterName(lid)} is beaten, in its own lair. ${who}\n\nYou could make this place yours: a lair, governed by you alone. No city will tax it, and no watch will defend it. The Adventurers' Guild will post requests to clear it, its old master's kind will come to take it back, and whoever serves in it will obey you, until one of them thinks they can beat you.\n\n(One lair at a time, and no guild while you hold it.)`, [
+      { label: `Make ${D.name} your lair`, fn: () => { g.claimLair(lid); this.say(D.name, g.lairClaimText(lid), [{ label: 'Continue', fn: () => this.lairEnd() }]); } },
+      { label: 'Leave it', fn: () => this.lairEnd() },
+    ]);
+  }
+  // A beaten monster crawls to your feet instead of dying.
+  lairSubmit(mid, lvl) {
+    const g = this.g, S = g.S, D = LR.LAIRS[S.lair.id], name = MONSTERS[mid].name.toLowerCase();
+    this.lairStart('lair_submit');
+    this.say(`A ${name} yields`, `One of them is not dead. The ${name} you beat down last drags itself to your feet and lies there, belly to the dirt, the way its kind shows the strongest one it has met who it belongs to now.\n\nIt will serve, in ${D.name}, if you let it. (Your lair has beds for ${LR.beds(S) - LR.bedsUsed(S)} more.)`, [
+      { label: `Take it into ${D.name}`, fn: () => {
+        const id = g.makeLairMember(mid, { lvl, why: 'Beaten by you in the wild, and submitted' });
+        g.journal(`${S.companions[id].name}, a ${name}, submits to you and goes to ${D.name} to serve.`, true);
+        this.lairEnd();
+      } },
+      { label: 'Finish it', fn: () => this.lairEnd() },
+    ]);
+  }
+  // A challenger comes for you (wherever you are outside the towns, as Clementine does): one on one, for the lair.
+  lairChallenge(id) {
+    const g = this.g, S = g.S, L = S.lair, c = S.companions[id], m = L.m[id], n = m.tries, D = LR.LAIRS[L.id];
+    this.lairStart('lair_challenge');
+    if (S.party.includes(id)) { g.dismiss(id, true); if (S.made?.[id]) S.made[id].job = 'guard'; } // they step out of your line to face you
+    const lvl = CH.totalLevel(c), kind = c.monster ? MONSTERS[c.monster]?.name.toLowerCase() : RACES[c.race]?.name.toLowerCase();
+    const text = n === 0 ? `${c.name} is waiting for you on the path, alone, and does not get out of your way. "${D.name} should be mine," the ${kind} says. "I am stronger than anyone in it. Maybe stronger than you. Let us find out."`
+      : n === 1 ? `${c.name} again. They have been training: you can see it in how they stand. "Again," they say. "I was not ready last time. I am now."`
+        : `${c.name} is there on the path in front of you once more, scarred from the last time and the time before. They do not say anything. They do not need to.`;
+    const R = LR.RANKS[L.ranks[id]]?.name.toLowerCase() || 'member';
+    const battle = () => { const u = g.lairUnit(id, 'enemy', { uid: 'ch_' + id }); u.lairMate = true; u.noLoot = true; return u; };
+    this.say(`${c.name} challenges you`, `${text}\n\n(${c.name}, your ${R}, level ${lvl}${n ? `: stronger than when you beat them before` : ''}. A fight for the lair, one on one, to the first to yield. Win, and they stay under you, or not, as you choose. Lose, and the lair is theirs, and everyone in it answers to them.)`, [
+      { label: 'Fight them for it', fight: true, fn: () => this.fight({ enemies: [battle()], title: `For ${D.name}: ${c.name}`, solo: true, canFlee: false,
+        meta: { duel: true, solo: true, lethal: false, yieldText: `You go down and stay down. ${c.name} stands over you, and then turns away: ${D.name} is theirs now.` } }, (res) => {
+        if (res.state === 'victory') return this.lairBeaten(id);
+        g.lairLose(id);
+        this.say(D.name, `${c.name} has beaten you. When you can stand again they are gone back to ${D.name}, and you know without asking that everyone in it answers to them now.\n\n(Come back and take it from them, if you can: they will be waiting.)`, [{ label: 'Continue', fn: () => this.lairEnd() }]);
+      }) },
+      { label: `Give them the lair without a fight`, fn: () => { g.lairLose(id, true); this.say(D.name, `You step aside. ${c.name} looks at you a long moment, then goes back to ${D.name} to rule it.`, [{ label: 'Continue', fn: () => this.lairEnd() }]); } },
+    ]);
+  }
+  // You beat a challenger (or the one who took the lair from you): what becomes of them.
+  lairBeaten(id, retake = false) {
+    const g = this.g, S = g.S, c = S.companions[id], m = S.lair.m[id], D = LR.LAIRS[S.lair.id];
+    const after = (choice) => {
+      const r = g.lairChallengeWon(id, choice);
+      const text = choice === 'kill' ? `You finish it. The rest of ${D.name} sees.`
+        : choice === 'exile' ? `${c.name} goes, and does not look back. Nobody in ${D.name} says the name again.`
+          : r.gaveUp ? `${c.name} kneels, and stays kneeling. "You are stronger," they say. "I see that now." They will not try you again.`
+            : `${c.name} gets up, slowly. "Next time," they say, and goes off to train. (They will be stronger when they come again.)`;
+      this.say(D.name, text, [{ label: 'Continue', fn: () => this.lairEnd() }]);
+    };
+    this.say(retake ? `${D.name} is yours again` : `${c.name} yields`, `${c.name} is down, and does not get up.${retake ? ` Everyone in ${D.name} has seen it: they answer to you again.` : ''} ${m && m.tries + 1 >= m.grit ? 'Something has gone out of them.' : 'They are still looking at you the way they did before.'}`, [
+      { label: `Let them keep their place (${LR.RANKS[S.lair.ranks[id]]?.name.toLowerCase() || 'member'})`, fn: () => after('keep') },
+      ...(S.lair.ranks[id] !== 'thrall' ? [{ label: 'Put them down a rank', fn: () => after('demote') }] : []),
+      { label: 'Drive them out of the lair', fn: () => after('exile') },
+      ...(S.npcs[id]?.story ? [] : [{ label: 'Kill them', fn: () => after('kill') }]),
+    ]);
+  }
+  // The lair held against you: its people stop you as you come near.
+  lairRetake() {
+    const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], by = L.lost.by, c = S.companions[by];
+    if (!c || !LR.rankOf(S, by)) { g.lairAbandon(); return; }
+    this.lairStart('lair_retake');
+    const ids = LR.holders(S);
+    const foes = () => ids.map((id) => { const u = g.lairUnit(id, 'enemy', { uid: 'hold_' + id }); u.lairMate = true; u.noLoot = true; return u; });
+    const leave = () => { L.retakeNext = S.t + 3 * HOUR; this.lairEnd(); };
+    this.say(D.name, `${c.name} holds ${D.name} now, and knows you are here. ${ids.length > 1 ? `${ids.slice(1).map((id) => S.companions[id].name).join(', ')} stand${ids.length === 2 ? 's' : ''} with them.` : 'They come out to meet you alone.'}\n\n"It is mine," ${c.name} says. "Take it back, if you can."`, [
+      { label: 'Take it back', fight: true, fn: () => this.fight({ enemies: foes(), title: `${D.name}, held against you`, canFlee: true,
+        meta: { duel: true, lethal: false, yieldText: `They throw you out of ${D.name}. You will live.` } }, (res) => {
+        if (res.state === 'victory') { g.lairRetaken(); return this.lairBeaten(by, true); }
+        L.retakeNext = S.t + 12 * HOUR;
+        this.say(D.name, res.state === 'fled' ? 'You get away.' : `They have beaten you off. ${c.name} still holds ${D.name}.`, [{ label: 'Continue', fn: () => this.lairEnd() }]);
+      }) },
+      { label: 'Give up your claim to it for good', fn: () => { const name = c.name; g.lairAbandon(); this.say(D.name, `You turn your back on ${D.name}. With nobody left to hold it against, ${name}'s hold on the rest does not last: within days they have scattered, ${name} with them, and the place is the wild's again.`, [{ label: 'Continue', fn: () => this.lairEnd() }]); } },
+      { label: 'Not now', fn: leave },
+    ]);
+  }
+  // Raiders at the lair while you are there.
+  lairRaid() {
+    const g = this.g, S = g.S, L = S.lair, raid = L.raid, D = LR.LAIRS[L.id];
+    const R = g.lairRaiders(raid), ids = g.lairGarrison();
+    this.lairStart('lair_raid');
+    // fresh fighters each time the choice is weighed (scenes.sizeUp runs it dry first), the traps and armoury on them
+    const forces = () => { const F = g.lairRaiders(raid), a = ids.map((id) => g.lairUnit(id, 'ally')); g.lairRaidMods(F.units, a); return { F, a }; };
+    this.say(`Raiders at ${D.name}`, `${R.name} ${raid.kind === 'adventurers' ? 'come up the path with their weapons out: the guild\'s request to clear the lair, in person' : 'come for the lair'}. ${ids.length ? `${ids.length} of your people are here to meet them.` : 'Nobody of yours is here but you.'}`, [
+      { label: 'Defend the lair', fight: true, fn: () => { const { F, a } = forces(); this.fight({ enemies: F.units, allies: a, title: `Raid on ${D.name}`, canFlee: true, meta: { lethal: true } }, (res, b) => {
+        const won = res.state === 'victory', fallen = b ? b.units.filter((u) => u.side === 'ally' && ids.includes(u.uid) && !u.alive).map((u) => u.uid) : [];
+        g.lairRaidAfter(raid, F, won, fallen, true);
+        this.say(D.name, won ? 'The lair is held.' : 'They broke through, took what they could carry, and are gone. The lair is still yours.', [{ label: 'Continue', fn: () => this.lairEnd() }]);
+      }); } },
+      { label: 'Let your people meet them without you', fn: () => { this.lairEnd(); g.lairRaidUnseen(); } },
+    ]);
+  }
+
   // Ainz Ooal Gown, the night after the Sunlight Scripture, to whoever stood with Carne (game.js ainzReward)
   ainzGift(why, give) {
     const g = this.g;

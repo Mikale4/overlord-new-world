@@ -356,6 +356,9 @@ export function scheduleFor(n, hour, day, story = {}) {
       if (h < 18) return n.work || n.workAt ? { act: 'work', anchor: 'work' } : Math.floor(h) % 3 ? { act: 'home', anchor: 'home' } : { act: 'wander', anchor: 'center' };
       if (h < 20.5) return { act: 'social', anchor: 'center' };
       return { act: 'home', anchor: 'home' };
+    case 'lair': // the members of your lair (rpg/lair.js): about the place, sleeping where they drop at night
+      if (h < 5 || h >= 23) return { act: 'home', anchor: 'lair' };
+      return { act: h % 4 < 2 ? 'wander' : 'home', anchor: 'lair' };
     case 'guild': // with a room for their job under the base (rpg/owned.js), members work there by day
       if (h < 6 || h >= 22.5) return { act: 'sleep', anchor: 'bed' };
       if ((n.work || n.workAt) && h >= 8 && h < 18) return { act: 'work', anchor: 'work' }; // workAt: a guard's post on your land
@@ -466,6 +469,13 @@ export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
     case 'labor': { const ids = Object.keys(B).filter((k) => B[k].kind === 'warehouse' && B[k].place === n.place); return ids.length ? (B[r.pick(ids)].work || B[r.pick(ids)].inside) : jit(placeCenter()); }
     case 'post': { const posts = guardPosts(plan); const p = posts[(n.post || 0) % posts.length]; return { x: p.x + r.int(-2, 2), y: p.y ?? null, z: p.z + r.int(-2, 2), loose: true }; }
     case 'muster': return n.muster;
+    case 'lair': { // between the lair's mouth and its heart (rpg/lair.js; the location's anchors, sim/quests.js)
+      const at = (k) => { const [a, b] = (k || '').split('.'); return plan.meta[a]?.[b] || null; };
+      const A = at(n.lairAt), E = at(n.lairFrom) || A;
+      if (!A) return jit(placeCenter(), 6);
+      const t = r.float(0, 1);
+      return { x: Math.round(E.x + (A.x - E.x) * (0.4 + 0.6 * t)) + r.int(-3, 3), y: A.y ?? null, z: Math.round(E.z + (A.z - E.z) * (0.4 + 0.6 * t)) + r.int(-3, 3), loose: true };
+    }
     case 'seat': { const seats = plan.meta.arena?.seats; return seats?.length ? seats[(n.seat || 0) % seats.length] : jit(placeCenter()); }
     case 'alley': { const a = plan.meta.alleys; if (a?.length) return jit(r.pick(a), 2); return { x: 832 + r.int(-4, 4), y: null, z: 745 + r.int(-3, 3), loose: true }; } // a city's back lanes, or E-Rantel's
     case 'hut': { const m = plan.meta[n.place]?.huts ? plan.meta[n.place] : plan.meta.greenclaw, h = m?.huts?.[(n.hut || 0) % (m?.huts?.length || 1)]; return h || jit(placeCenter()); }

@@ -49,6 +49,7 @@ import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
 import * as TRE from '../data/treasure.js';
 import { TIER_NAMES, baseOf, temperOf } from '../data/items.js';
+import * as LR from '../rpg/lair.js';
 
 
 const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
@@ -677,7 +678,7 @@ export class UI {
     if (tab) this.menuTab = tab;
     this.menuFocus = focus || null;
     this.g.mode = 'menu';
-    const m = this.open('menu', `<div class="tabs">${TABS.map(([id, n]) => `<button class="tab ${this.menuTab === id ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('')}<button class="tab x" data-close>✕</button></div><div class="tabbody"></div>`, { onClose: () => { if (this.g.mode === 'menu') this.g.mode = 'explore'; } });
+    const m = this.open('menu', `<div class="tabs">${TABS.map(([id, n]) => `<button class="tab ${this.menuTab === id ? 'on' : ''}" data-tab="${id}">${id === 'guild' && this.g.S.lair ? 'Lair' : n}</button>`).join('')}<button class="tab x" data-close>✕</button></div><div class="tabbody"></div>`, { onClose: () => { if (this.g.mode === 'menu') this.g.mode = 'explore'; } });
     this.bind(m, '[data-tab]', (d) => { this.menuTab = d.tab; m.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === d.tab)); this.renderTab(); });
     this.renderTab();
   }
@@ -1645,9 +1646,11 @@ export class UI {
   }
   tab_guild(body) {
     const g = this.g, S = g.S;
+    if (S.lair) return this.tab_lair(body);
     if (!S.guild) {
       const req = g.guildRequirements();
-      body.innerHTML = `<h3>Found a guild</h3><p>A guild is a home and a banner. With one, you can create your own guild NPCs — loyal companions designed by you — and lead a larger party.</p>
+      const lair = LR.canHold(S).ok ? `<h3>Take a lair</h3><p>Your people can hold a lair instead: a place a monster holds by strength (${Object.values(LR.LAIRS).filter((D) => !D.late).map((D) => esc(D.name)).join(', ')}, and late on the strongholds of the Katze fog). Beat its master in it, and you may take it: its followers submit, and you rule it alone, with no city to tax it or defend it. A lair or a guild, never both.</p>` : '';
+      body.innerHTML = `${lair}<h3>Found a guild</h3><p>A guild is a home and a banner. With one, you can create your own guild NPCs — loyal companions designed by you — and lead a larger party.</p>
         <ul class="reqs">${req.map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}</li>`).join('')}</ul>
         <label>Guild name <input id="gname" maxlength="40" placeholder="Name your guild"></label>
         <div class="row"><button class="btn primary" data-found ${req.every((r) => r.ok) ? '' : 'disabled'}>Found guild</button></div>`;
@@ -1694,6 +1697,58 @@ export class UI {
     this.bind(body, '[data-landroom]', () => { this.menuTab = 'land'; this.landLot = EST.lotsOf(S).findIndex((l) => !l); this.renderTab(); this.markTab(); });
     this.bind(body, '[data-gofollow]', () => { this.menuTab = 'followers'; this.mk = 'guild'; this.mkst = null; this.renderTab(); this.markTab(); });
   }
+  // Your lair (rpg/lair.js): its people and their ranks, what they do, the rooms dug out of it, and its hoard.
+  tab_lair(body) {
+    const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], at = g.atLair(40);
+    const name = (id) => esc(S.companions[id]?.name || id);
+    if (L.lost) {
+      const by = L.lost.by;
+      body.innerHTML = `<h3>${esc(D.name)} <small>held against you</small></h3>
+        <p class="warn">${name(by)} has held ${esc(D.name)} since ${fmtDate(L.lost.t)}${L.lost.stepped ? ', since you stepped down' : ', since they beat you for it'}. Everyone in it answers to them now.</p>
+        <p>Go there to take it back: ${name(by)} and those who stand with them will fight you for it. Win, and it is yours again, with everything dug out of it and everyone in it.</p>
+        <div class="row"><button class="btn" data-lgive>Give up your claim for good</button></div>
+        ${this.lairLog(L)}`;
+      this.bind(body, '[data-lgive]', () => { if (confirm(`Give up ${D.name} for good? Its people scatter, and it is the wild's again.`)) { g.lairAbandon(); this.renderTab(); this.markTab(); } });
+      return;
+    }
+    const ids = LR.members(S).sort((a, b) => LR.rankN(L.ranks[b]) - LR.rankN(L.ranks[a]) || LR.lvlOf(S, b) - LR.lvlOf(S, a));
+    const cmd = LR.command(S), food = ['raw_meat', 'roast_meat', 'bread', 'rations', 'mushroom', 'wheat'].reduce((a, it) => a + LR.hoardN(S, it), 0);
+    const mouths = ids.filter((id) => g.lairHere(id) && LR.eats(S, id)).length;
+    const raid = L.raid ? (L.raid.kind === 'adventurers' ? `<p class="warn">The Adventurers' Guild has sent ${esc(LR.advParty(L.raid.rank, L.raid.seed).team)} (${L.raid.rank}) to clear it: they arrive about ${fmtDate(L.raid.at)}.</p>` : '') : '';
+    const ch = L.challenge ? `<p class="warn">${name(L.challenge.id)} means to challenge you for the lair. They will come for you when you are out of the towns.</p>` : '';
+    const used = Object.values(L.rooms).reduce((a, b) => a + b, 0) + (L.dig ? 1 : 0);
+    const kind = (id) => { const c = S.companions[id]; return S.npcs[id]?.story ? 'of the story' : c?.monster ? MONSTERS[c.monster]?.name || '' : RACES[c?.race]?.name || ''; };
+    const temper = (id) => { const m = L.m[id]; if (!m) return ''; if (m.amb <= 0) return 'no will to climb'; if (m.accepted) return m.tries ? `tried you ${m.tries}×, has accepted their place` : 'content with their place'; return m.tries ? `tried you ${m.tries}×, not done yet` : m.amb >= 0.6 ? 'ambitious' : m.amb >= 0.35 ? 'restless' : 'mostly content'; };
+    const jobs = (id) => (S.made?.[id]?.types || []).map((j) => `<button class="btn mini ${S.made[id].job === j ? 'on' : ''}" data-ljob="${id}:${j}" title="${esc(LR.JOBS[j] || '')}">${{ fighter: 'With me', guard: 'Guard', hunter: 'Hunt', laborer: 'Dig' }[j] || j}</button>`).join('');
+    body.innerHTML = `<h3>${esc(D.name)} <small>your lair since ${fmtDate(L.since)}</small></h3>
+      <p>Governed by you alone: no city taxes it, and no watch defends it. Party size ${g.maxParty() + 1} · beds ${LR.bedsUsed(S)}/${LR.beds(S)} · food in the hoard ${food} (${Math.ceil(mouths / 2)} a day for ${mouths} who eat)${L.hungry ? ' · <span class="warn">going hungry</span>' : ''} · talked about: ${L.notoriety >= LR.RAID.notoriety ? '<span class="warn">widely</span>' : L.notoriety > 5 ? 'a little' : 'hardly'}</p>
+      <p class="muted">Those who command keep members in line: you keep ${LR.COMMAND.lord}, your second ${LR.COMMAND.second}, each lieutenant ${LR.COMMAND.lieutenant}. Kept in line: ${Math.min(cmd.n, cmd.cap)}/${cmd.n}${cmd.unruly ? ` · <span class="warn">${cmd.unruly} unruly, working at half</span>` : ''}.${LR.ofRank(S, 'second').length ? '' : ' With no second, orders to dig can only be given at the lair itself.'}</p>
+      ${raid}${ch}
+      <h4>The ranks</h4>
+      ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ` · hurt (${c.injured} days)` : ''} · ${esc(temper(id))}</small>
+        <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button></div></div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
+      <h4>Rooms <small>${used}/${D.size} dug</small></h4>
+      ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig).</p>` : ''}
+      <div class="board">${LR.ROOM_ORDER.map((id) => { const R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at); return `<div class="qcard"><b>${esc(R.name)}</b> <small>${lv}/${R.max} · ${R.mat.map(([it, n]) => `${n} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small><p>${esc(R.desc)}</p>${lv < R.max ? `<button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button>${pr.length ? `<p class="muted"><small>${esc(pr.join(' '))}</small></p>` : ''}` : ''}</div>`; }).join('')}</div>
+      <h4>The hoard <small>${at ? 'you are here' : 'only to hand when you are at the lair'}</small></h4>
+      ${L.hoard.length ? `<p>${L.hoard.map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}${at ? ` <button class="btn mini" data-ltake="${x.id}">Take</button>` : ''}`).join(' · ')}</p>` : '<p class="muted">Empty.</p>'}
+      ${at ? `<div class="row"><button class="btn mini" data-lput>Put your food and building stuff in the hoard</button></div>` : ''}
+      <div class="row"><button class="btn" data-lstep>Step down</button></div>
+      ${this.lairLog(L)}`;
+    this.bind(body, '[data-ljob]', (d) => { const [id, j] = d.ljob.split(':'); const err = g.setJob(id, S.made[id].job === j ? (j === 'fighter' ? 'guard' : null) : j); if (err) this.toast(err); this.renderTab(); });
+    this.bind(body, '[data-lup]', (d) => { const err = LR.promote(S, d.lup); if (err) this.toast(err); this.renderTab(); });
+    this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
+    this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
+    this.bind(body, '[data-ldig]', (d) => { const err = LR.orderDig(S, d.ldig, at); if (err) this.toast(err); else g.journal(`You ordered the ${LR.ROOMS[d.ldig].name.toLowerCase()} dug out of ${D.name}.`); this.renderTab(); });
+    this.bind(body, '[data-ltake]', (d) => { const n = LR.hoardTake(S, d.ltake, LR.hoardN(S, d.ltake)); if (n) CH.invAdd(S.inv, d.ltake, n); this.renderTab(); });
+    this.bind(body, '[data-lput]', () => {
+      let k = 0;
+      for (const it of ['raw_meat', 'roast_meat', 'bread', 'rations', 'mushroom', 'wheat', 'stone', 'wood', 'iron_ore']) { const have = S.inv.find((x) => x.id === it)?.n || 0; const n = have && LR.hoardAdd(S, it, have); if (n) { CH.invRemove(S.inv, it, n); k += n; } }
+      this.toast(k ? `${k} put in the hoard.` : 'You carry nothing the hoard takes.'); this.renderTab();
+    });
+    this.bind(body, '[data-lstep]', () => { const sec = LR.ofRank(S, 'second')[0]; if (confirm(sec ? `Step down? ${S.companions[sec].name} takes the lair, and everyone in it answers to them.` : `Step down? With no second to take it, ${D.name} is abandoned and its people scatter.`)) { const err = g.lairStepDown(); if (err) this.toast(err); this.renderTab(); this.markTab(); } });
+  }
+  lairLog(L) { const log = (L.log || []).slice(-8).reverse(); return log.length ? `<h4>What has happened there</h4>${log.map((e) => `<p class="muted"><small>${fmtDate(e.t)}</small> ${esc(e.text)}</p>`).join('')}` : ''; }
   // Your land (rpg/estate.js): travel there and back, how it stands, and what to build on each of its 24 lots.
   openLand(lot = null) { this.landLot = lot; if (this.g.mode === 'explore') this.openMenu('land'); else { this.menuTab = 'land'; this.renderTab(); this.markTab(); } }
   landCost(q) {

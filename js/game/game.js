@@ -79,6 +79,7 @@ import * as EST from '../rpg/estate.js';
 import * as TEN from '../rpg/tenants.js';
 import * as SAV from '../sim/savior.js';
 import * as MS from '../rpg/milestones.js';
+import * as LR from '../rpg/lair.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -738,6 +739,7 @@ export class Game {
     }
     this.settleCanon();
     this.careersHourly();
+    this.lairHourly();
     this.nazarickHourly();
     // room rental expiry
     if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
@@ -779,6 +781,7 @@ export class Game {
     this.careersDaily(day);
     // the guild's rooms, and the Tomb
     for (const l of GB.guildDaily(S, day)) this.journal(l);
+    this.lairDaily(day);
     for (const l of EST.estateDaily(S, day, !!this.city?.estate)) this.journal(l);
     if (S.estate) { TEN.folkDaily(S, !S.estate.unpaid); this.landLives(day); this.landFolk(); } // its people, paid or not, to today's work
     this.nazarickDaily(day);
@@ -843,6 +846,7 @@ export class Game {
     // the story's events: asked before one starts (game/live.js); Clementine, spared, comes back for you
     this.live?.check();
     this.clementineCheck();
+    this.lairCheck();
     // stray monsters inside towns don't exist; fine.
     if (S.player.hp <= 0) S.player.hp = 1;
   }
@@ -1554,6 +1558,7 @@ export class Game {
             }
           } else if (res.state === 'fled') { p.cool = 12; p.state = 'return'; }
         }
+        if (res.state === 'victory') this.lairAfterFight(packs);
       },
     });
   }
@@ -1741,6 +1746,7 @@ export class Game {
         const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5), mine = !battle.war || u.ours;
         const got = MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0;
         xp += got;
+        if (u.lairMate) continue; // one of your own lair, beaten for their place in it (rpg/lair.js): not a kill of its kind
         if (!mine || sport || battle.meta?.spar) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
         Q.onKillForQuests(S, u.mid);
         S.slain ||= {};
@@ -1889,11 +1895,13 @@ export class Game {
   // Someone of the story joins your guild, as themselves: their classes, their gear, their martial arts and their
   // temper (data/story_recruits.js). They live at the guild's house like anyone you made for it, and come with you
   // when asked ("Come with me."). withYou: they fall in beside you now, if the party has room.
-  joinStory(id, withYou = false) {
+  joinStory(id, withYou = false, rank = null) {
     const S = this.S, R = STORY_RECRUITS[id], was = S.npcs[id];
+    // ...or your lair (rpg/lair.js), if you hold one: they live there, in its ranks
+    const lair = !S.guild && LR.holds(S);
     // the story's people who already live in the world (R.world: Zenberu at the lake, Foresight in Arwintar, Gondo in
     // Feo Jera) leave where they lived and keep what they remember of you; the rest come into being as they join
-    if (!R || !S.guild || was?.guildNPC || S.companions[id]) return null;
+    if (!R || (!S.guild && !lair) || was?.guildNPC || S.companions[id]) return null;
     if (was && (!R.world || !was.alive)) return null;
     const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality });
     for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
@@ -1913,18 +1921,19 @@ export class Game {
     const kit = (R.items || []).filter(([it]) => ITEMS[it] && !(ITEMS[it].canon && S.canonGot?.[it]));
     for (const [it, n] of kit) { CH.invAdd(S.inv, it, n); this.gotCanon(it); }
     S.made ||= {};
-    S.made[id] = { method: 'guild', job: null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), pending: 0, upkeep: 0, mpReserve: 0, made: S.t, story: true };
-    const why = R.join || (R.world ? 'Joined your guild' : 'Was beaten by you, and asked to follow you');
-    S.npcs[id] = { id, name: R.name, race: R.race, sex: R.sex, role: 'guild_npc', title: S.guild.name, sched: 'guild', ...this.guildHome(), bed: 0, alive: true,
+    S.made[id] = { method: lair ? 'lair' : 'guild', job: lair ? 'guard' : null, types: lair ? Object.keys(LR.JOBS) : Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), pending: 0, upkeep: 0, mpReserve: 0, made: S.t, story: true };
+    const why = R.join || (R.world ? (lair ? 'Came to serve in your lair' : 'Joined your guild') : 'Was beaten by you, and asked to follow you');
+    S.npcs[id] = { id, name: R.name, race: R.race, sex: R.sex, role: lair ? 'lair_member' : 'guild_npc', title: lair ? LR.LAIRS[S.lair.id].name : S.guild.name, sched: lair ? 'lair' : 'guild', ...(lair ? this.lairPlace() : this.guildHome()), bed: 0, alive: true,
       aff: Math.max(30, was?.aff || 0), trust: Math.max(25, was?.trust || 0), fear: 25, met: true,
       mem: [...(was?.mem || []), { day: dayOf(S.t), text: why }], gold: was?.gold || 0, karma: R.karma, lvl: CH.totalLevel(c), look: { sex: R.sex, seed: id, ...(was?.look || {}) },
-      preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, story: id, bio: R.bio, personality: R.personality, ...(was?.talk ? { talk: was.talk } : {}) };
+      preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, ...(lair ? { lairNPC: true } : {}), story: id, bio: R.bio, personality: R.personality, ...(was?.talk ? { talk: was.talk } : {}) };
     if (was) this.entities.respawnNPC?.(id); // gone from where they lived: drawn again at the guild's house
-    S.guild.members.push(id);
+    if (lair) LR.addMember(S, id, { kind: 'story', story: id, rank: rank || 'member' });
+    else S.guild.members.push(id);
     this.setFlag(`${id}.joined`, 1);
     if (id === 'hamsuke') this.setFlag('hamsuke.player', 1);
-    this.assignGuildRooms();
-    this.journal(`${R.name} joins your guild, "${S.guild.name}".${kit.length ? ` (${kit.map(([it]) => ITEMS[it].name).join(', ')}: in your pack.)` : ''}`, true);
+    if (!lair) this.assignGuildRooms();
+    this.journal(`${R.name} joins ${lair ? `your lair, ${LR.LAIRS[S.lair.id].name}${rank === 'second' ? ', as your second' : ''}` : `your guild, "${S.guild.name}"`}.${kit.length ? ` (${kit.map(([it]) => ITEMS[it].name).join(', ')}: in your pack.)` : ''}`, true);
     if (withYou && S.party.length < this.maxParty()) this.recruit(S.npcs[id], 0);
     this.entities.syncCompanions?.();
     this.ui.updateHUD?.();
@@ -2779,6 +2788,7 @@ export class Game {
   // ------------------------------------------------------------------ party
   recruit(n, wage = 0) {
     const S = this.S;
+    if (n.lairNPC && S.lair?.lost) return `"I answer to ${S.companions[S.lair.lost.by]?.name || 'someone else'} now."`;
     if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
     const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'alchemist', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
     let c = S.companions[n.id];
@@ -2805,7 +2815,7 @@ export class Game {
     if (n) { n.inParty = false; }
     if (!quiet) this.journal(`${S.companions[id]?.name || id} leaves your party.`);
   }
-  maxParty() { return (this.S.guild ? 4 : 3) + GB.partyBonus(this.S); }
+  maxParty() { return (this.S.guild || LR.holds(this.S) ? 4 : 3) + GB.partyBonus(this.S); } // a guild, or a lair (rpg/lair.js), leads one more
   // ------------------------------------------------------------------ careers: titles, trade and service
   careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t }; }
   careersHourly() {
@@ -4394,12 +4404,16 @@ export class Game {
     if (!m || m.gone) return 'Gone.';
     if (m.pending) return 'Not ready yet.';
     if (job && !(m.types || []).includes(job)) return 'They cannot do that work.';
-    if (job && CR.NPC_TYPES[job].where === 'base' && !S.house && !EST.manor(S)) return 'You need a home for them to work at.';
+    if (job && CR.NPC_TYPES[job].where === 'base' && !CR.hasHome(S)) return 'You need a home for them to work at.';
+    if (m.method === 'lair' && S.lair?.lost) return `They answer to ${S.companions[S.lair.lost.by]?.name || 'someone else'} now.`;
+    if (m.method === 'lair' && job === 'fighter' && S.lair?.ranks[id] === 'thrall') return 'A thrall works; a thrall does not fight beside you.';
+    const n = S.npcs[id];
     if (job === 'fighter' && !S.party.includes(id)) {
       if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
       S.party.push(id);
+      if (n) { n.inParty = true; const e = this.entities.npc.get(id); if (e) this.entities.remove(e); } // with you now, not at home as well
     }
-    if (job !== 'fighter' && S.party.includes(id)) S.party = S.party.filter((x) => x !== id);
+    if (job !== 'fighter' && S.party.includes(id)) { S.party = S.party.filter((x) => x !== id); if (n) n.inParty = false; }
     m.job = job || null;
     if (job && CR.NPC_TYPES[job].where === 'with') m.withYou = true;
     this.entities.syncCompanions?.();
@@ -5103,6 +5117,265 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ the player's own guild
+  // ------------------------------------------------------------------ your lair (rpg/lair.js)
+  // Where a lair stands in the world: its location's anchor, and what its members' records say of where they live.
+  lairSpot(lid = this.S.lair?.id) {
+    const L = Q.LOCATIONS[lid];
+    if (!L || this.city || this.tomb) return null;
+    const [a, b] = L.anchor.split('.');
+    return this.world.plan.meta[a]?.[b] || null;
+  }
+  lairPlace(lid = this.S.lair.id) { const L = Q.LOCATIONS[lid]; return { place: PLACES[lid] ? lid : 'katze', lairAt: L.anchor, lairFrom: L.entry || null }; }
+  atLair(r = 40) {
+    const S = this.S;
+    if (!S.lair || this.city || this.tomb || S.abroad) return false;
+    const a = this.lairSpot(), p = this.player.body.pos;
+    return !!a && Math.hypot(a.x - p.x, a.z - p.z) < r;
+  }
+  // a member is at the lair: not with you, not away on something of the story's, not gone
+  lairHere(id) { const S = this.S, n = S.npcs[id], m = S.made?.[id]; return !!n && n.alive !== false && !n.away && !n.inParty && !S.party.includes(id) && !(m?.gone && m.gone !== 'lair'); }
+  // A follower of a monster kind, made a member: a character of its people who fights as its kind (monsterAlly), with
+  // a record in the world so it stands about the lair and can be talked to (unless it has no words: the mindless dead
+  // and beasts).
+  makeLairMember(mid, o = {}) {
+    const S = this.S, L = S.lair, cf = LR.charFor(mid);
+    S.made ||= {};
+    const id = 'lair_' + Math.random().toString(36).slice(2, 8);
+    const name = o.name || LR.nameFor(mid, LR.members(S).map((x) => S.companions[x].name));
+    const sex = o.sex || (Math.random() < 0.5 ? 'm' : 'f'), lvl = Math.max(1, o.lvl || cf.lvl);
+    const c = CH.newCharacter({ id, name, race: cf.race, sex, look: { sex }, cls: o.cls || cf.cls, karma: RACES[cf.race]?.undead ? -100 : -20 });
+    for (let i = 1; i < lvl; i++) { c.pendingLevels++; CH.addClassLevel(c, o.cls || cf.cls); }
+    CH.restore(c);
+    c.tactic = 'manual';
+    if (!o.person) c.monster = mid;
+    if (cf.beast && !o.person) c.beast = true;
+    S.companions[id] = c;
+    const thrall = o.kind === 'thrall';
+    S.made[id] = { method: 'lair', job: thrall ? 'laborer' : 'guard', types: thrall ? ['laborer'] : cf.beast ? ['fighter', 'guard', 'hunter'] : Object.keys(LR.JOBS), pending: 0, upkeep: 0, mpReserve: 0, made: S.t };
+    const mute = !o.person && LR.mindless(mid);
+    S.npcs[id] = { id, name, race: c.race, sex, role: 'lair_member', title: LR.LAIRS[L.id].name, sched: 'lair', ...this.lairPlace(), bed: 0, alive: true, aff: 20, trust: 10, fear: thrall ? 70 : 45, met: true,
+      mem: [{ day: dayOf(S.t), text: o.why || 'Serves you in your lair' }], gold: 0, karma: c.karma, lvl, look: { sex, seed: id, ...(o.look || {}) },
+      ...(o.person ? {} : { preset: MONSTERS[mid]?.model, look: { ...(MONSTERS[mid]?.look || {}), sex, seed: id } }), guildNPC: true, lairNPC: true, ...(mute ? { silent: true } : {}) };
+    LR.addMember(S, id, { kind: o.kind || 'follower', mid: o.person ? null : mid, rank: o.rank });
+    this.entities.syncT = 0;
+    return id;
+  }
+  // The old master's followers still standing in the lair when you beat it: they submit.
+  lairSurvivors(lid) {
+    const S = this.S, L = Q.LOCATIONS[lid], killed = S.locKilled[lid] || [], out = [];
+    L.groups.forEach((g, gi) => {
+      if (killed.includes(gi)) return;
+      if (g.some(([mid]) => MONSTERS[mid].unique)) return; // someone of the story stands or falls on their own
+      for (const [mid, n, lv] of g) for (let i = 0; i < n; i++) out.push([mid, lv || MONSTERS[mid].lvl]);
+    });
+    return out;
+  }
+  // Take it: the old master's followers become yours (the strongest your second and lieutenants), the place counts as
+  // cleared for whoever wanted it cleared, and the world hears that something holds it now. o.story: someone of the
+  // story who yielded to you in it, taken in as your second.
+  claimLair(lid, o = {}) {
+    const S = this.S, D = LR.LAIRS[lid], back = S.lair?.lost && S.lair.id === lid;
+    const left = back ? [] : this.lairSurvivors(lid);
+    if (!LR.canClaim(S, lid).ok && !back) return null;
+    LR.claim(S, lid, S.t);
+    if (!S.cleared[lid] || S.cleared[lid] < S.t) this.locationCleared(lid);
+    for (const [mid, lvl] of left) this.makeLairMember(mid, { lvl, why: `Served ${LR.masterName(lid).replace(/^The /, 'the ')} in ${D.name}, and submitted to you when you beat it` });
+    if (o.story) this.joinStory(o.story, false, 'second');
+    if (!back) LR.rankByStrength(S, o.story ? [o.story] : []);
+    this.entities.dropLoc(lid);
+    this.setFlag(`lair_${lid}.held`, 1);
+    if (!back) {
+      this.chronicle(`${S.player.name} takes ${D.name} for a lair. What served its old master serves them now.`, PLACES[lid] ? lid : 'katze');
+      if (!D.late) this.rumor('lair_' + lid + '_' + dayOf(S.t), `something has taken ${D.name} for its lair. The monsters there answer to it now.`, lid === 'mine' ? 'carne' : lid === 'crypt' ? 'erantel' : 'carne');
+    }
+    this.journal(back ? `${D.name} is yours again.` : `You take ${D.name} for your lair.${left.length ? ` ${left.length} of its old master's followers submit to you.` : ' Nobody is left in it to serve you yet.'}`, true);
+    this.ui.updateHUD?.();
+    return S.lair;
+  }
+  // What you say about the lair just taken: who your second is, and what to do next.
+  lairClaimText(lid) {
+    const S = this.S, D = LR.LAIRS[lid], sec = LR.ofRank(S, 'second')[0], n = LR.members(S).length;
+    return `${D.name} is your lair.${n ? ` ${n} serve${n === 1 ? 's' : ''} in it${sec ? `; the strongest, ${S.companions[sec].name}, is your second, and passes your orders down when you are away` : ''}.` : ' It is empty: its old master\'s kind will come to serve whoever holds it, in time, and beasts and monsters you beat may submit.'}\n\nFrom the Lair tab you rank your people, set them to guard, hunt or dig, and order rooms dug out. They will need feeding.`;
+  }
+  // a member dies (in a raid; the story's are hurt instead), or deserts, or is driven out
+  lairGone(id, why, dead = false) {
+    const S = this.S, n = S.npcs[id], m = S.made?.[id];
+    LR.drop(S, id);
+    if (S.party.includes(id)) this.dismiss(id, true);
+    if (m) m.gone = dead ? 'dead' : 'left';
+    if (n) { n.alive = false; n.deathCause = why; n.deathT = S.t; const e = this.entities.npc.get(id); if (e) this.entities.remove(e); }
+    if (dead && n?.story) this.setFlag(`${n.story}.dead`, 1);
+    this.entities.syncCompanions?.();
+  }
+  lairDaily(day) {
+    const S = this.S, L = S.lair;
+    if (!L || L.lost) return;
+    const ev = LR.daily(S, { rng: Math.random, t: S.t, lord: CH.totalLevel(S.player), here: (id) => this.lairHere(id) });
+    const D = LR.LAIRS[L.id];
+    for (const l of ev.log) this.journal(`${D.name}: ${l}`);
+    if (ev.built) this.setFlag(`lair_${L.id}.${ev.built}`, L.rooms[ev.built]);
+    for (const mid of ev.arrive) { const id = this.makeLairMember(mid, { why: `Came to ${D.name} to serve whoever holds it` }); this.journal(`${D.name}: ${S.companions[id].name}, a ${MONSTERS[mid].name.toLowerCase()}, has come to serve in your lair.`, true); }
+    for (const id of ev.desert) { const name = S.companions[id]?.name; this.lairGone(id, 'Went hungry in your lair, and left'); this.journal(`${D.name}: ${name} went hungry once too often and has left the lair.`, true); }
+    for (const id of ev.escaped) { const name = S.companions[id]?.name; this.lairGone(id, 'Slipped out of your holding cells'); this.journal(`${D.name}: ${name}, a thrall, slipped away in the night.`, true); }
+    if (ev.challenge) this.journal(`${D.name}: ${S.companions[ev.challenge].name} has been looking at you the way a ${S.companions[ev.challenge].monster ? MONSTERS[S.companions[ev.challenge].monster]?.name.toLowerCase() || 'monster' : 'rival'} looks at a lord it means to replace. Expect a challenge.`, true);
+    if (ev.raid?.kind === 'adventurers') {
+      const P = LR.advParty(ev.raid.rank, ev.raid.seed);
+      this.journal(`Word reaches ${D.name}: the Adventurers' Guild has posted a request to clear it, and ${P.team}, a ${P.rank} team, have taken it. They will be there in about ${LR.RAID.warn} days.`, true);
+      this.rumor('lair_req_' + day, `the Adventurers' Guild has posted a request to clear ${D.name}: something has made it a lair. ${P.team.replace(/^the /, 'The ')} took it.`, 'erantel');
+    }
+    // the larder: those resting at the lair are whole again each day
+    if (L.rooms.larder) for (const id of LR.members(S)) if (this.lairHere(id)) { const c = S.companions[id]; CH.restore(c); c.injured = 0; }
+  }
+  lairHourly() {
+    const S = this.S, L = S.lair;
+    // a raid that comes while you are away is fought without you
+    if (L && !L.lost && L.raid && S.t >= L.raid.at && !this.atLair(60)) this.lairRaidUnseen();
+  }
+  // Something at the lair wants you now: raiders at the gate while you are there, a challenger come to find you
+  // (never in a town), or the people of a lair held against you, as you come near it.
+  lairCheck() {
+    const S = this.S, L = S.lair;
+    if (!L || this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || this.city || S.abroad || this.tomb || this.convoy || this.aboard || this.live?.run || this.battle) return;
+    if (!L.lost && L.raid && S.t >= L.raid.at && this.atLair(60)) return this.scenes.lairRaid();
+    if (!L.lost && L.challenge && S.t >= L.challenge.since + 4 * HOUR && !this.placeAt()) {
+      const id = L.challenge.id;
+      if (!S.companions[id] || !LR.rankOf(S, id)) { L.challenge = null; return; }
+      return this.scenes.lairChallenge(id);
+    }
+    if (L.lost && this.atLair(30) && S.t >= (L.retakeNext || 0)) return this.scenes.lairRetake();
+  }
+  // How a member fights: as its kind (monsterAlly) or as the character it is.
+  lairUnit(id, side, o = {}) {
+    const c = this.S.companions[id];
+    const u = c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, side, { uid: id, controlled: false });
+    u.side = side; u.controlled = side === 'ally' && !!o.controlled; u.fz = side === 'enemy' ? -1 : 1;
+    if (o.uid) u.uid = o.uid;
+    return u;
+  }
+  // The raiders as fighters: the team the guild sent (characters of their classes, levels and the gear of their rank),
+  // or the old master's kind.
+  lairRaiders(raid) {
+    const S = this.S;
+    if (raid.kind === 'adventurers') {
+      const P = LR.advParty(raid.rank, raid.seed), tier = Math.min(2, Math.floor(['copper', 'iron', 'silver', 'gold', 'platinum', 'mithril', 'orichalcum', 'adamantite'].indexOf(raid.rank) / 3));
+      const GEAR = { fighter: [['longsword_iron', 'chainshirt_iron', 'iron_shield'], ['longsword_steel', 'chainmail_iron', 'iron_shield'], ['longsword_steel', 'chainmail_steel', 'iron_shield']],
+        cleric: [['mace_iron', 'chainshirt_iron'], ['mace_steel', 'chainmail_iron'], ['holy_mace', 'chainmail_steel']], mage: [['staff_oak', 'robe'], ['staff_magus', 'magerobe'], ['staff_magus', 'magerobe']], ranger: [['shortbow', 'leather_armor'], ['shortbow', 'studded_armor'], ['shortbow', 'studded_armor']] };
+      const chars = P.members.map((m, i) => {
+        const c = CH.newCharacter({ id: `raider_${i}`, name: m.name, race: 'human', sex: m.sex, look: { sex: m.sex }, cls: m.cls });
+        for (let k = 1; k < m.lvl; k++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, m.cls); }
+        const [w, b, off] = GEAR[m.cls][tier];
+        if (ITEMS[w]) c.equip.main = w; if (ITEMS[b]) c.equip.body = b; if (off && ITEMS[off]) c.equip.off = off;
+        c.tactic = 'balanced'; CH.restore(c);
+        return c;
+      });
+      return { name: `${P.team.replace(/^the /, 'The ')}, a ${P.rank} team`, chars, units: chars.map((c) => unitFromChar(c, 'enemy', { uid: c.id })) };
+    }
+    const K = LR.kinParty(S, CH.totalLevel(S.player));
+    return { name: K.name, chars: [], units: K.units.map(([mid, lvl]) => unitFromMonster(mid, 'enemy', { lvl })) };
+  }
+  // the garrison: everyone at the lair who fights (not thralls)
+  lairGarrison() { const S = this.S; return LR.members(S).filter((id) => this.lairHere(id) && S.lair.ranks[id] !== 'thrall'); }
+  // traps before the garrison; an armoury; nobody on guard and the raiders catch them unready
+  lairRaidMods(enemies, allies) {
+    const S = this.S, M = LR.raidMods(S), guards = this.lairGarrison().some((id) => S.made?.[id]?.job === 'guard');
+    for (const u of enemies) if (M.traps) u.hp = Math.max(1, Math.round(u.hp * (1 - M.traps)));
+    for (const u of allies) { if (M.armoury) u.s.def = Math.round(u.s.def * (1 + M.armoury)); if (!guards) u.hp = Math.max(1, Math.round(u.hp * 0.8)); }
+  }
+  // fought without you: the battle engine, not dice (rpg/combat.js fightUnseen)
+  lairRaidUnseen() {
+    const S = this.S, L = S.lair, raid = L.raid, D = LR.LAIRS[L.id];
+    const R = this.lairRaiders(raid), ids = this.lairGarrison();
+    const allies = ids.map((id) => this.lairUnit(id, 'ally'));
+    this.lairRaidMods(R.units, allies);
+    const r = allies.length ? fightUnseen(allies, R.units, (raid.seed % 1e9) + 1, { title: `Raid on ${D.name}` }) : { won: false, allies: [], enemies: R.units };
+    for (const u of r.allies) { const c = S.companions[u.uid]; if (c) c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * Math.max(0.1, u.hp / u.maxHp))); }
+    const fallen = r.allies.filter((u) => !u.alive).map((u) => u.uid);
+    this.lairRaidAfter(raid, R, r.won, fallen, false);
+  }
+  // How a raid ended, seen or not: the dead, the fled, the plunder, captives for the cells.
+  lairRaidAfter(raid, R, won, fallen, seen) {
+    const S = this.S, L = S.lair, D = LR.LAIRS[L.id];
+    const out = LR.raidOver(S, raid, won, fallen, S.t);
+    const lines = [`${D.name}: ${R.name} came for the lair. ${out.text}`];
+    for (const id of out.dead) {
+      const c = S.companions[id], n = S.npcs[id];
+      if (n?.story) { c.hp = 1; c.injured = Math.max(c.injured || 0, 5); lines.push(`${c.name} was cut down and left for dead, but lives.`); continue; }
+      lines.push(`${c.name} was killed.`);
+      this.lairGone(id, `Killed defending your lair against ${R.name.toLowerCase()}`, true);
+    }
+    for (const id of out.fled) { const c = S.companions[id]; if (c) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 3); } }
+    if (out.plunder.length) lines.push(`They carried off ${out.plunder.map(([it, n]) => `${n} ${ITEMS[it].name.toLowerCase()}`).join(', ')}.`);
+    // the cells: some of the beaten team dragged off alive
+    for (let i = 0; i < out.taken && i < R.chars.length; i++) {
+      const rc = R.chars[i], cls = Object.keys(rc.classes)[0] || 'fighter';
+      const id = this.makeLairMember('bandit', { person: true, kind: 'thrall', name: rc.name, sex: rc.sex, lvl: CH.totalLevel(rc), cls, why: `Came to clear your lair with ${R.name}, and was taken alive` });
+      S.companions[id].race = 'human'; S.npcs[id].race = 'human';
+      lines.push(`${rc.name} was dragged off alive to the cells: a thrall of the lair now.`);
+    }
+    this.journal(lines.join(' '), true);
+    if (!seen && raid.kind === 'adventurers') this.rumor('lair_raid_' + dayOf(S.t), won ? `${R.name.toLowerCase()} went to clear ${D.name} and never came back.` : `${R.name.toLowerCase()} broke into ${D.name} and came back with loot, though not with the head of whatever holds it.`, 'erantel');
+    this.entities.syncT = 0;
+  }
+  // after a fight in the wild or at a location: a lair's master beaten in it (take the lair?), or a beaten monster
+  // that crawls to your feet
+  lairAfterFight(packs) {
+    const S = this.S;
+    for (const p of packs) {
+      const D = p.loc && LR.LAIRS[p.loc];
+      if (D && p.members.some(([m]) => m === D.boss) && LR.canClaim(S, p.loc).ok) { this.scenes.lairClaim(p.loc); return; }
+    }
+    if (packs.some((p) => p.loc || p.raid || p.riot || p.story || p.road)) return;
+    const mem = packs.flatMap((p) => p.members), mid = LR.submits(S, mem.map(([m]) => m));
+    if (mid) this.scenes.lairSubmit(mid, mem.find(([m]) => m === mid)?.[1] || MONSTERS[mid].lvl);
+  }
+  // You beat a challenger. They train between tries: a few real levels each time.
+  lairChallengeWon(id, choice) {
+    const S = this.S, c = S.companions[id], r = LR.challengeBeaten(S, id, S.t, choice);
+    if (r.grow && c) { const cls = Object.keys(c.classes)[0] || 'warrior'; for (let i = 0; i < r.grow; i++) { c.pendingLevels++; CH.addClassLevel(c, cls); } if (S.npcs[id]) S.npcs[id].lvl = CH.totalLevel(c); }
+    if (choice === 'kill') this.lairGone(id, 'Challenged you for your lair, and you killed them for it', true);
+    else if (choice === 'exile') this.lairGone(id, 'Challenged you for your lair, lost, and was driven out');
+    if (c) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.3)); c.injured = Math.max(c.injured || 0, 2); }
+    return r;
+  }
+  // You lost it (beaten by a challenger, or stepped down): everyone in it answers to the new master now; those of
+  // it with you go back to it. Your own creations are yours, not the lair's, and stay with you.
+  lairLose(by, stepped = false) {
+    const S = this.S, L = S.lair;
+    if (!by || !S.companions[by]) { this.lairAbandon(); return; }
+    LR.usurped(S, by, S.t, stepped);
+    for (const id of LR.members(S)) { if (S.party.includes(id)) this.dismiss(id, true); if (S.made?.[id]) S.made[id].gone = 'lair'; }
+    L.retakeNext = S.t + 6 * HOUR;
+    this.entities.syncCompanions?.(); this.entities.syncT = 0;
+    this.journal(stepped ? `You step down from ${LR.LAIRS[L.id].name}. ${S.companions[by].name} rules it now.` : `${S.companions[by].name} beat you, and ${LR.LAIRS[L.id].name} is theirs now. Everyone in it answers to them. You can come back and take it from them, if you can.`, true);
+    this.ui.updateHUD?.();
+  }
+  // Nobody left to hold it, or you let it go for good: it is the wild's again (its old kind come back in time).
+  lairAbandon() {
+    const S = this.S, L = S.lair;
+    if (!L) return;
+    for (const id of LR.members(S)) { if (S.party.includes(id)) this.dismiss(id, true); this.lairGone(id, `Scattered when ${LR.LAIRS[L.id].name} was abandoned`); }
+    this.setFlag(`lair_${L.id}.held`, 0);
+    this.journal(`You give up ${LR.LAIRS[L.id].name}. Whatever served you there scatters into the wild.`, true);
+    S.lair = null;
+    this.entities.syncCompanions?.(); this.entities.syncT = 0;
+    this.ui.updateHUD?.();
+  }
+  // Step down: your second takes it, or, with nobody to take it, it is abandoned.
+  lairStepDown() {
+    const S = this.S;
+    if (!LR.holds(S)) return 'You hold no lair.';
+    const sec = LR.ofRank(S, 'second')[0];
+    if (sec) this.lairLose(sec, true); else this.lairAbandon();
+    return null;
+  }
+  // You won it back from whoever held it: they are beaten, everyone in it answers to you again.
+  lairRetaken() {
+    const S = this.S, L = S.lair, by = L.lost?.by;
+    for (const id of Object.keys(L.ranks)) if (S.made?.[id]?.gone === 'lair') delete S.made[id].gone;
+    this.claimLair(L.id);
+    this.entities.syncCompanions?.();
+    return by;
+  }
   guildRequirements() {
     const S = this.S;
     return [
@@ -5110,6 +5383,7 @@ export class Game {
       { text: 'Own property to serve as a base (a house, or a manor on your land)', ok: !!S.house || EST.manor(S) },
       { text: 'Iron rank or higher with the Adventurers\' Guild, or 5 deeds of renown (quests)', ok: SOC.rankIndex(S.rank) >= 2 || (S.player.deeds.quests || 0) >= 5 },
       { text: 'Registration fee: 2 gold (200 copper)', ok: S.coin >= 200 },
+      ...(S.lair ? [{ text: `No lair of your own (you hold ${LR.LAIRS[S.lair.id].name}: step down from it first)`, ok: false }] : []),
     ];
   }
   foundGuild(name) {

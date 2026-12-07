@@ -1019,6 +1019,53 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Found your own guild (needs level 10, a property (a house, or the manor on your land), Iron rank or 5 quest deeds, 200c), then create custom guild NPCs
   Nazarick-style from a level budget that grows with your level: race, class, level, karma, looks, personality,
   setting, backstory.
+- **Lairs** (rpg/lair.js; tests/lair.test.mjs): what the cities' hated and shunned peoples hold instead of a guild
+  (never both). Nobody builds one: beat its master in it and you are asked whether to make it yours.
+  - **The lairs:** the Goblin Camp (its new Goblin Chieftain), the Old Iron Mine (the troll), the Sunken Crypt (the
+    elder lich), the Wise King's Hollow (beat Hamsuke there and it can be your second), and, late, the three
+    strongholds of World Savior's chains. The Hillside Cave is not one: it is a bandit hideout, not a monster's den.
+  - **Taking one:** the old master's followers still standing submit and are ranked by strength. The lair counts as
+    cleared for quests, and you lead a party of four.
+  - **Ranks:** you are its lord; under you, one second, up to three lieutenants, members, and thralls (captives who
+    work but never fight or rise). Everyone obeys whoever ranks above them, and each who commands keeps a few in line:
+    you two, a second or lieutenant four. Raise or lower anyone. Pass over someone stronger and ambitious, or put
+    someone down, and they resent it.
+  - **Governing:** no city helps: no taxes, no watch. Members are fighters (with you), guards, hunters (meat and
+    hides into the hoard) or labourers. Labourers dig the room you order, or else gather what the lair has round it
+    (wood and mushrooms, ore and stone, bone…).
+  - **Food:** members eat from the hoard, one share for every two mouths (the dead do not eat). After three hungry
+    days the weakest leaves.
+  - **Rooms, not buildings,** paid in materials and days of labour, up to the lair's size:
+    - sleeping dens (4 more beds each);
+    - a larder (more from hunting, full rest);
+    - an armoury (+20% defence in raids);
+    - a hoard chamber (holds three times as much);
+    - traps and pits (raiders lose a tenth of their health per level);
+    - walls (raids come a third less often per level);
+    - holding cells (beaten adventurers become thralls);
+    - a back tunnel (when a raid is lost, those at the lair escape instead of dying).
+
+    Ordering a dig away from the lair needs a second to carry it out.
+  - **Raids:** you are warned two days ahead. They come from the old master's kind or, once the lair is talked about,
+    from adventurers the Guild sends, a team fit for you and a rank higher after each team that fails. Be there and
+    fight alongside the garrison, or let them meet it without you. A lost raid plunders half of everything in the
+    hoard and kills those who fell. Raiders never take the lair itself, and those of the story come through hurt.
+  - **Challenges:** rare (never in the first eight days, then at least twelve days apart), and only from your
+    second and lieutenants who have not accepted their place. It is a one-on-one fight with no running.
+    - Beat them and choose: keep them, lower them, drive them out, or kill them (not those of the story).
+    - Kept, they go off and train and come back three levels stronger. After two to four tries most give up and
+      accept their place for good; now and then the proudest never do.
+    - Lose, or step down, and the challenger (or your second) rules. Your people are theirs until you come back
+      and beat whoever holds it, or give up your claim for good.
+  - **Who serves in a lair:**
+    - the old master's followers;
+    - those of the story who yield to you (Hamsuke, Brain, Clementine and Zenberu join a lair as they would a
+      guild; Gondo and Foresight only join guilds);
+    - wild monsters you beat that submit (now and then, if there is a bed; the dead only to an undead lord);
+    - captives from the cells;
+    - and kin who drift in to serve whoever holds it.
+  - **A home for what you make:** NPCs you make use the lair as a home (and +2 to how many you can keep). Their
+    goods go into its hoard, but they stand outside its ranks.
 - **Making NPCs of your own:** every race and class has its own costly way to make followers (necromancers raise the
   dead, vampires make thralls, dwarves and automatons build golems, mages grow homunculi, rangers and druids tame
   beasts, summoners bind demons, clerics bind angels, insectoids lay broods, veterans train apprentices…). Followers

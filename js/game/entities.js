@@ -507,6 +507,7 @@ export class Entities {
       if (L.flagNeed && !S.flags[L.flagNeed]) { this.dropLoc(lid); continue; } // not there yet (the coffer's chains: sim/savior.js)
       if (lid === 'wiseking' && (S.flags['hamsuke.gone'] || S.flags['hamsuke.dead'] || S.flags['hamsuke.player'] || S.flags['hamsuke.fled'])) { this.dropLoc(lid); continue; }
       if (this.g.live?.run?.hideLoc === lid) { this.dropLoc(lid); continue; } // the event playing there has its own (game/live.js)
+      if (S.lair?.id === lid) { this.dropLoc(lid); continue; } // your lair, or held against you: its own people are there (rpg/lair.js)
       const cl = S.cleared[lid];
       if (cl && (!L.respawn || S.t < cl + L.respawn * 86400)) { this.dropLoc(lid); continue; }
       const [mk, ak] = L.anchor.split('.');

@@ -8,7 +8,7 @@ export const DAY = 86400;
 
 // Fixed locations that hold enemies. groups are spawned as wandering packs that guard the place.
 export const LOCATIONS = {
-  goblincamp: { name: 'Goblin Camp', anchor: 'goblincamp.center', groups: [[['goblin', 3], ['goblin_archer', 1]], [['goblin', 2], ['goblin_shaman', 1]], [['hobgoblin', 1], ['goblin', 3]]], respawn: 12 },
+  goblincamp: { name: 'Goblin Camp', anchor: 'goblincamp.center', groups: [[['goblin', 3], ['goblin_archer', 1]], [['goblin', 2], ['goblin_shaman', 1]], [['hobgoblin', 1], ['goblin', 3]], [['goblin_chief', 1], ['hobgoblin', 1]]], boss: 'goblin_chief', respawn: 12 },
   mine: { name: 'Old Iron Mine', anchor: 'mine.deep', entry: 'mine.entrance', groups: [[['ogre', 1], ['goblin', 2]], [['ogre', 2]], [['troll', 1]]], boss: 'troll', respawn: 20 },
   crypt: { name: 'Sunken Crypt', anchor: 'crypt.boss', entry: 'crypt.top', groups: [[['skeleton', 3], ['skeleton_archer', 1]], [['zombie', 2], ['ghoul', 2]], [['elder_lich', 1], ['skeleton_warrior', 2]]], boss: 'elder_lich', respawn: 30 },
   hideout: { name: 'Hillside Cave', anchor: 'hideout.hall', entry: 'hideout.entrance', groups: [[['mercenary', 2], ['bandit', 2]], [['mercenary', 3]], [['merc_captain', 1], ['mercenary', 2]], [['brain', 1]]], boss: 'brain', respawn: 0, flagGone: 'hideout.massacre' },

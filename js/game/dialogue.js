@@ -37,6 +37,7 @@ import * as LIFE from '../rpg/lifespan.js';
 import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
 import * as CV from './convo.js';
+import * as LR from '../rpg/lair.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -900,8 +901,8 @@ function zenberuOptions(g, n, ent, opts) {
         opts: [{ label: 'Fight', threat: th, fn: () => { const err = g.startZenberuDuel(); return err ? { who: n.name, text: err, opts: [back] } : null; } }, { label: 'Not now', fn: () => npcMenu(g, n, ent) }] };
     } });
   }
-  if (S.flags['zenberu.beaten'] && S.guild && !S.flags['lizardmen.subjugated'] && !n.guildNPC && !n.inParty && n.alive) {
-    opts.push({ label: '"You said you wanted to see the world. Come with my guild."', fn: () => ({ who: n.name, text: '"Ha! I did say that." He looks around at the huts, the crowd, the lake. "The Dragon Tusk will choose a new chief by fighting for it. They will enjoy that." He cracks his knuckles. "Yes. Let\'s go."', opts: [...joinNow(g, n, '"Lead on, chief of mine!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
+  if (S.flags['zenberu.beaten'] && (S.guild || LR.holds(S)) && !S.flags['lizardmen.subjugated'] && !n.guildNPC && !n.inParty && n.alive) {
+    opts.push({ label: `"You said you wanted to see the world. Come with my ${S.guild ? 'guild' : 'lair'}."`, fn: () => ({ who: n.name, text: '"Ha! I did say that." He looks around at the huts, the crowd, the lake. "The Dragon Tusk will choose a new chief by fighting for it. They will enjoy that." He cracks his knuckles. "Yes. Let\'s go."', opts: [...joinNow(g, n, '"Lead on, chief of mine!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
   }
 }
 // Foresight: hired away from the noble's tomb job (game.js hireForesight) while they are in Arwintar with the job taken;

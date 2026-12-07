@@ -12,11 +12,14 @@ import * as CH from './character.js';
 import { PLACES } from '../world/geo.js';
 import * as PER from '../data/personality.js';
 import { manor as landManor, storeCap, storeUsed } from './estate.js';
+import { holds as holdsLair } from './lair.js';
 
-// Your home: the house you bought in town or, failing that, the manor house on your land (rpg/estate.js). Workers live
-// and work there; with no town house their goods go to the land's store, which has only so much room.
-export const hasHome = (S) => !!S.house || landManor(S);
-const homeChest = (S) => (S.house || !landManor(S) ? (S.houseChest ||= []) : S.estate.store.items);
+// Your home: the house you bought in town or, failing that, the manor house on your land (rpg/estate.js), or failing
+// both, your lair (rpg/lair.js). Workers live and work there; with no town house their goods go to the land's store,
+// which has only so much room, or into the lair's hoard.
+export const hasHome = (S) => !!S.house || landManor(S) || holdsLair(S);
+const lairOnly = (S) => !S.house && !landManor(S) && holdsLair(S);
+const homeChest = (S) => (lairOnly(S) ? S.lair.hoard : S.house || !landManor(S) ? (S.houseChest ||= []) : S.estate.store.items);
 const roomLeft = (S) => (S.house || !landManor(S) ? Infinity : Math.max(0, storeCap(S) - storeUsed(S)));
 
 // ------------------------------------------------------------------ what made NPCs can do
@@ -248,8 +251,8 @@ function pactKind(S) {
 
 // ------------------------------------------------------------------ limits
 export function capacity(S) {
-  const max = 1 + Math.floor(L(S) / 5) + (S.house ? 2 : 0) + (landManor(S) ? 2 : 0) + (S.guild ? 3 : 0); // a manor on your land (rpg/estate.js) houses two more
-  const used = Object.values(S.made || {}).filter((m) => !m.gone && m.method !== 'guild').length;
+  const max = 1 + Math.floor(L(S) / 5) + (S.house ? 2 : 0) + (landManor(S) ? 2 : 0) + (S.guild ? 3 : 0) + (holdsLair(S) ? 2 : 0); // a manor on your land (rpg/estate.js) houses two more, and so does a lair
+  const used = Object.values(S.made || {}).filter((m) => !m.gone && m.method !== 'guild' && m.method !== 'lair').length;
   return { max, used };
 }
 
@@ -345,7 +348,8 @@ export function dailyWork(S, ctx) {
   const rng = ctx.rng || Math.random, day = ctx.day || 0;
   const log = [];
   S.houseChest ||= [];
-  const workers = Object.entries(S.made || {}).filter(([, m]) => !m.gone && !m.pending && m.job).map(([id, m]) => ({ id, m, c: S.companions[id] })).filter((w) => w.c);
+  // (the members of a lair work for the lair, not here: rpg/lair.js daily)
+  const workers = Object.entries(S.made || {}).filter(([, m]) => !m.gone && !m.pending && m.job && m.method !== 'lair').map(([id, m]) => ({ id, m, c: S.companions[id] })).filter((w) => w.c);
   const atBase = workers.filter((w) => NPC_TYPES[w.m.job]?.where === 'base');
   const cook = atBase.some((w) => w.m.job === 'cook');
   let coin = 0;

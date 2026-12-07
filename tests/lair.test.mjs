@@ -1,0 +1,319 @@
+// Lairs (rpg/lair.js): taken by beating their master in them, held by the peoples the cities hate or shun, governed
+// by rank, dug out with materials and labour, raided, and challenged from within.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+
+const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
+const { World } = await import('../js/world/world.js');
+const { DAY } = await import('../js/sim/time.js');
+const LR = await import('../js/rpg/lair.js');
+const CR = await import('../js/rpg/creation.js');
+const CH = await import('../js/rpg/character.js');
+const Q = await import('../js/sim/quests.js');
+const { MONSTERS } = await import('../js/data/monsters.js');
+
+function makeGame(o = {}) {
+  const g = Object.create(Game.prototype);
+  g.settings = { ...DEFAULT_SETTINGS };
+  g.world = new World({});
+  g.camera = { yaw: 0, pitch: 0.3, dist: 5 };
+  g.player = { body: { pos: { x: 1000, y: 30, z: 20 }, vel: { x: 0, y: 0, z: 0 } }, yaw: 0, model: { visible: false } };
+  g.toasts = []; g.log = [];
+  g.ui = new Proxy({ toast: (t) => g.toasts.push(t), modalOpen: () => false }, { get: (ob, k) => (k in ob ? ob[k] : () => {}) });
+  g.entities = { list: [], npc: new Map(), clear() {}, remove() {}, witnesses: () => [], syncCompanions() {}, removePack() {}, respawnNPC() {}, dropLoc() {} };
+  g.scenes = { start: () => false, active: null, clearActors() {}, yielded: (_, f) => f(), lairClaim: (lid) => g.log.push('claim:' + lid), lairSubmit: (mid) => g.log.push('submit:' + mid) };
+  g.r = { clearChunks() {}, updateChunks() {}, scene: { add() {}, remove() {} } };
+  g.input = { clearMove() {} };
+  g.battleView = { end() {} };
+  g.simAcc = 0;
+  g.refreshPlayerModel = () => {};
+  g.newGame({ name: 'Test', sex: 'f', race: o.race || 'troll', cls: 'fighter', attrs: { str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 12 }, look: {}, origin: 'road' });
+  g.autosave = () => {};
+  const j = g.journal.bind(g);
+  g.journal = (t, imp) => { g.log.push(t); return j(t, imp); };
+  return g;
+}
+// the troll in the Old Iron Mine beaten (its group killed); the rest of the mine still standing
+function takeMine(g) {
+  const gi = Q.LOCATIONS.mine.groups.findIndex((x) => x.some(([m]) => m === 'troll'));
+  g.S.locKilled.mine = [gi];
+  return g.claimLair('mine');
+}
+const seq = (...v) => { let i = 0; return () => v[Math.min(i++, v.length - 1)]; };
+
+test('only the peoples the cities hate or shun hold lairs, and never with a guild', () => {
+  const S = makeGame({ race: 'human' }).S;
+  assert.ok(!LR.canHold(S).ok);
+  assert.match(LR.canHold(S).why, /found guilds/);
+  const T = makeGame({ race: 'troll' }).S, G = makeGame({ race: 'goblin' }).S;
+  assert.ok(LR.canHold(T).ok, 'trolls are hated');
+  assert.ok(LR.canHold(G).ok, 'goblins are shunned');
+  T.guild = { name: 'X', members: [] };
+  assert.ok(!LR.canHold(T).ok);
+  assert.match(LR.canClaim(T, 'mine').why, /guild/);
+  assert.ok(!LR.canClaim(G, 'cemetery').ok, 'nothing inside a city is a lair');
+  assert.ok(!LR.LAIRS.cemetery && !LR.LAIRS.hideout);
+  for (const [id, D] of Object.entries(LR.LAIRS)) {
+    assert.ok(Q.LOCATIONS[id], id + ' is a real location');
+    assert.equal(Q.LOCATIONS[id].boss, D.boss, id + ': its boss is its master');
+    for (const k of D.kin) assert.ok(MONSTERS[k], k);
+    for (const [m] of D.raiders.units) assert.ok(MONSTERS[m], m);
+  }
+});
+
+test('the Goblin Camp has a chieftain to beat', () => {
+  const L = Q.LOCATIONS.goblincamp;
+  assert.equal(L.boss, 'goblin_chief');
+  assert.ok(L.groups.some((g) => g.some(([m]) => m === 'goblin_chief')));
+  assert.ok(MONSTERS.goblin_chief.lvl > MONSTERS.hobgoblin.lvl);
+  assert.ok(!MONSTERS.goblin_chief.tags.includes('boss'), 'you can still run from him');
+});
+
+test('beating a lair\'s master in it offers the lair; a human is never asked', () => {
+  for (const [race, want] of [['troll', true], ['human', false]]) {
+    const g = makeGame({ race });
+    g.lairAfterFight([{ loc: 'mine', members: [['troll', 18]] }]);
+    assert.equal(g.log.includes('claim:mine'), want, race);
+  }
+  const g = makeGame();
+  g.lairAfterFight([{ loc: 'mine', members: [['ogre', 9], ['goblin', 1]] }]);
+  assert.ok(!g.log.includes('claim:mine'), 'not without its master');
+});
+
+test('taking the Old Iron Mine: its followers submit, the strongest rank highest, and you lead one more', () => {
+  const g = makeGame(), S = g.S;
+  assert.equal(g.maxParty(), 3);
+  takeMine(g);
+  assert.ok(LR.holds(S));
+  assert.equal(g.maxParty(), 4);
+  const ids = LR.members(S);
+  assert.equal(ids.length, 5, '3 ogres and 2 goblins were still standing');
+  const sec = LR.ofRank(S, 'second');
+  assert.equal(sec.length, 1);
+  assert.equal(S.companions[sec[0]].monster, 'ogre', 'the strongest is second');
+  assert.equal(LR.ofRank(S, 'lieutenant').length, 3);
+  for (const id of ids) {
+    assert.equal(S.made[id].method, 'lair');
+    assert.ok(S.npcs[id].lairNPC && S.npcs[id].guildNPC && S.npcs[id].sched === 'lair');
+    assert.equal(CH.totalLevel(S.companions[id]), MONSTERS[S.companions[id].monster].lvl);
+  }
+  assert.ok(S.cleared.mine, 'the mine counts as cleared');
+  assert.ok(!g.guildRequirements().every((r) => r.ok), 'no guild while you hold a lair');
+  assert.ok(!LR.canClaim(S, 'crypt').ok, 'one lair at a time');
+  // the members fight as their kind, at their level
+  const u = g.lairUnit(sec[0], 'ally');
+  assert.equal(u.mid, 'ogre');
+});
+
+test('ranks: raise and lower, one second, three lieutenants, thralls never rise', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const gob = LR.members(S).filter((id) => S.companions[id].monster === 'goblin');
+  const lt = LR.ofRank(S, 'lieutenant');
+  assert.match(LR.promote(S, lt[0]), /already have a second/);
+  const mem = gob.find((id) => S.lair.ranks[id] === 'member');
+  assert.match(LR.promote(S, mem), /lieutenants already/);
+  assert.equal(LR.demote(S, lt[0]), null);
+  assert.equal(S.lair.ranks[lt[0]], 'member');
+  assert.ok(S.lair.m[lt[0]].amb > 0.4, 'put down, and resents it');
+  assert.equal(LR.promote(S, mem), null);
+  assert.equal(S.lair.ranks[mem], 'lieutenant');
+  LR.demote(S, mem); LR.demote(S, mem);
+  assert.equal(S.lair.ranks[mem], 'thrall');
+  assert.match(LR.promote(S, mem), /captive/);
+  assert.match(g.setJob(mem, 'fighter'), /thrall/);
+  // command: those who command keep members in line
+  const c = LR.command(S);
+  assert.ok(c.cap >= c.n);
+});
+
+test('digging out a room takes materials and days of the members\' labour', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const ids = LR.members(S);
+  assert.ok(LR.digCheck(S, 'dens', true).some((w) => /stone/.test(w)));
+  CH.invAdd(S.inv, 'stone', 12); CH.invAdd(S.inv, 'wood', 8);
+  assert.ok(LR.digCheck(S, 'dens', false).some((w) => /hoard/.test(w)), 'away, only the hoard counts');
+  assert.equal(LR.orderDig(S, 'dens', true), null);
+  assert.equal(S.inv.find((x) => x.id === 'stone')?.n || 0, 0);
+  for (const id of ids) S.made[id].job = 'laborer';
+  LR.hoardAdd(S, 'raw_meat', 40);
+  const here = () => true;
+  let built = null;
+  for (let d = 0; d < 5 && !built; d++) built = LR.daily(S, { rng: () => 0.99, t: S.t + d * DAY, lord: 10, here }).built;
+  assert.equal(built, 'dens');
+  assert.equal(S.lair.rooms.dens, 1);
+  assert.equal(LR.beds(S), LR.LAIRS.mine.beds + 4);
+  // with nothing to dig, labourers gather what the mine has round it
+  LR.daily(S, { rng: () => 0.99, t: S.t + 6 * DAY, lord: 10, here });
+  assert.ok(LR.hoardN(S, 'iron_ore') > 0);
+  // the lair's size caps what can be dug
+  S.lair.rooms = { dens: 3, larder: 1, armoury: 1, hoard: 1 };
+  assert.ok(LR.digCheck(S, 'walls', true).some((w) => /no more room/.test(w)));
+});
+
+test('they eat: a hungry lair loses its weakest', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  S.lair.hoard = [];
+  const n = LR.members(S).length;
+  let out = [];
+  for (let d = 0; d < 3; d++) out = out.concat(LR.daily(S, { rng: () => 0.99, t: S.t + d * DAY, lord: 10, here: () => true }).desert);
+  assert.equal(out.length, 1);
+  assert.equal(S.companions[out[0]].monster, 'goblin', 'the weakest goes');
+  g.lairGone(out[0], 'hungry');
+  assert.equal(LR.members(S).length, n - 1);
+  assert.equal(S.made[out[0]].gone, 'left');
+});
+
+test('a challenge: rare, from the top ranks; beaten, they train and come back stronger, then give up', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const L = S.lair, sec = LR.ofRank(S, 'second')[0];
+  LR.hoardAdd(S, 'raw_meat', 60);
+  assert.equal(LR.daily(S, { rng: () => 0, t: S.t, lord: 10, here: () => true }).challenge, null, 'not in the first days');
+  L.calm = 0; L.m[sec].amb = 0.8; L.m[sec].accepted = false; L.m[sec].grit = 2;
+  for (const id of LR.ofRank(S, 'lieutenant')) L.m[id].amb = 0;
+  const ev = LR.daily(S, { rng: () => 0, t: S.t + 9 * DAY, lord: 10, here: () => true });
+  assert.equal(ev.challenge, sec);
+  const lv = CH.totalLevel(S.companions[sec]);
+  let r = g.lairChallengeWon(sec, 'keep');
+  assert.ok(!r.gaveUp);
+  assert.equal(CH.totalLevel(S.companions[sec]), lv + LR.CHALLENGE.grow, 'they trained');
+  assert.ok(L.calm > S.t + 10 * DAY, 'not again soon');
+  assert.ok(L.m[sec].next > S.t);
+  r = g.lairChallengeWon(sec, 'keep');
+  assert.ok(r.gaveUp, 'two tries and done');
+  assert.ok(L.m[sec].accepted);
+  assert.equal(CH.totalLevel(S.companions[sec]), lv + LR.CHALLENGE.grow, 'no more training once they give up');
+  for (let d = 0; d < 30; d++) {
+    L.calm = 0; L.challenge = null;
+    assert.notEqual(LR.daily(S, { rng: () => 0, t: S.t + (60 + d) * DAY, lord: 10, here: () => true }).challenge, sec, 'accepted, they never try again');
+  }
+});
+
+test('losing a challenge loses the lair to the challenger; beating them takes it back', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const sec = LR.ofRank(S, 'second')[0], lt = LR.ofRank(S, 'lieutenant')[0];
+  g.setJob(lt, 'fighter');
+  assert.ok(S.party.includes(lt));
+  g.lairLose(sec);
+  assert.ok(!LR.holds(S) && S.lair.lost.by === sec);
+  assert.ok(!S.party.includes(lt), 'those of the lair go back to it');
+  assert.equal(S.made[lt].gone, 'lair');
+  assert.equal(g.maxParty(), 3);
+  assert.match(g.recruit(S.npcs[lt]), /answer to/);
+  const H = LR.holders(S);
+  assert.equal(H[0], sec);
+  assert.ok(H.length > 1 && H.length <= 4);
+  g.lairRetaken();
+  assert.ok(LR.holds(S));
+  assert.ok(!S.made[lt].gone);
+  assert.equal(S.lair.ranks[sec], 'second', 'the ranks are as they were');
+});
+
+test('stepping down: your second takes it; with no second it is abandoned', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const sec = LR.ofRank(S, 'second')[0];
+  g.lairStepDown();
+  assert.equal(S.lair.lost.by, sec);
+  assert.ok(S.lair.lost.stepped);
+  g.lairAbandon();
+  assert.equal(S.lair, null);
+  assert.ok(g.guildRequirements().every((r) => r.ok || !/lair/.test(r.text)));
+});
+
+test('raids: fought out of your sight; lost, the hoard is plundered and those who fell die, unless there is a back tunnel', () => {
+  const g = makeGame(), S = g.S;
+  S.player.classes = { fighter: 1 };
+  takeMine(g);
+  const L = S.lair;
+  LR.hoardAdd(S, 'iron_ore', 20);
+  // a troll and two ogres at full strength against a lair of goblins: they lose
+  for (const id of LR.members(S)) if (S.companions[id].monster === 'ogre') g.lairGone(id, 'test');
+  const before = LR.members(S).length;
+  L.raid = { kind: 'kin', at: S.t, seed: 7 };
+  g.lairRaidUnseen();
+  assert.ok(LR.hoardN(S, 'iron_ore') <= 10, 'half the hoard taken');
+  assert.ok(LR.members(S).length < before, 'the fallen died');
+  assert.ok(L.nextRaid > S.t + 10 * DAY && !L.raid);
+  // with a back tunnel nobody dies
+  const g2 = makeGame(), S2 = g2.S;
+  takeMine(g2);
+  for (const id of LR.members(S2)) if (S2.companions[id].monster === 'ogre') g2.lairGone(id, 'test');
+  S2.lair.rooms.tunnel = 1;
+  const n2 = LR.members(S2).length;
+  S2.lair.raid = { kind: 'kin', at: S2.t, seed: 7 };
+  g2.lairRaidUnseen();
+  assert.equal(LR.members(S2).length, n2);
+});
+
+test('the guild sends a team fit for you, a rank higher after each that fails; the cells keep some alive', () => {
+  assert.equal(LR.advRank(3), 'copper');
+  assert.equal(LR.advRank(10), 'silver');
+  assert.equal(LR.advRank(10, 1), 'gold');
+  const P = LR.advParty('silver', 42);
+  assert.deepEqual(P, LR.advParty('silver', 42), 'the same team each time it is looked at');
+  assert.equal(P.members.length, 4);
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  S.lair.rooms.cells = 1;
+  const R = g.lairRaiders({ kind: 'adventurers', rank: 'copper', seed: 3 });
+  assert.equal(R.units.length, 4);
+  assert.ok(R.units.every((u) => u.kind === 'char'));
+  g.lairRaidAfter({ kind: 'adventurers', rank: 'copper', seed: 3 }, R, true, [], false);
+  const th = LR.ofRank(S, 'thrall');
+  assert.ok(th.length >= 1, 'taken alive');
+  assert.equal(S.companions[th[0]].race, 'human');
+  assert.deepEqual(S.made[th[0]].types, ['laborer']);
+  assert.equal(S.lair.failed, 1);
+});
+
+test('a beaten wild monster may submit, if there is a bed; an undead lord can bind the dead', () => {
+  const g = makeGame(), S = g.S;
+  assert.equal(LR.submits(S, ['ogre'], () => 0), null, 'no lair, nowhere to go');
+  takeMine(g);
+  assert.equal(LR.submits(S, ['goblin', 'ogre'], () => 0), 'ogre', 'the strongest');
+  assert.equal(LR.submits(S, ['ogre'], () => 0.5), null, 'not often');
+  assert.equal(LR.submits(S, ['skeleton'], () => 0), null, 'the dead do not yield to a troll');
+  assert.equal(LR.submits(S, ['hamsuke', 'brain'], () => 0), null, 'nor the story\'s');
+  g.lairAfterFight([{ members: [['dire_wolf', 7]] }]);
+  // (the roll decides whether it is offered; when it is, the scene takes it in)
+  const id = g.makeLairMember('dire_wolf', { lvl: 7 });
+  assert.ok(S.companions[id].beast);
+  assert.ok(S.npcs[id].silent, 'a wolf has nothing to say');
+  assert.deepEqual(S.made[id].types, ['fighter', 'guard', 'hunter']);
+});
+
+test('someone of the story joins your lair, as your second if they yielded in it', () => {
+  const g = makeGame(), S = g.S;
+  g.claimLair('wiseking', { story: 'hamsuke' });
+  assert.ok(LR.holds(S));
+  assert.equal(S.lair.ranks.hamsuke, 'second');
+  assert.ok(S.npcs.hamsuke.lairNPC && S.flags['hamsuke.joined']);
+  assert.equal(S.made.hamsuke.method, 'lair');
+  assert.equal(S.lair.m.hamsuke.amb, 0, 'the most loyal retainer that ever lived');
+  // and someone else of the story, later, joins as a member
+  g.joinStory('clementine');
+  assert.equal(S.lair.ranks.clementine, 'member');
+  assert.ok(S.lair.m.clementine.amb > 0, 'she may want more, one day');
+});
+
+test('your lair is a home for what you make: their goods go into the hoard', () => {
+  const g = makeGame(), S = g.S;
+  assert.ok(!CR.hasHome(S));
+  const cap0 = CR.capacity(S).max;
+  takeMine(g);
+  assert.ok(CR.hasHome(S));
+  assert.equal(CR.capacity(S).max, cap0 + 2);
+  assert.equal(CR.capacity(S).used, 0, 'the lair\'s members are not your creations');
+  S.made.w1 = { method: 'kin', job: 'laborer', pending: 0, upkeep: 0 };
+  S.companions.w1 = CH.newCharacter({ id: 'w1', name: 'W', race: 'troll', cls: 'warrior' });
+  CR.dailyWork(S, { rng: () => 0.9, day: 1 });
+  assert.ok(LR.hoardN(S, 'wood') > 0 && LR.hoardN(S, 'stone') > 0);
+});

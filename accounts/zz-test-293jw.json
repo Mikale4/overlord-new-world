@@ -5,16 +5,8 @@
  "created": 1796645310862,
  "slots": {
   "1": {
-   "meta": {
-    "name": "Ren",
-    "lvl": 3,
-    "race": "Human",
-    "real": 1796645312313,
-    "ver": "mxd88bax0dc218"
-   },
-   "ver": "mxd88bax0dc218",
-   "real": 1796645312313,
-   "dsha": "1f09b532ce87fb7ec209a73d9fb3e26b6f4cbfcc"
+   "deleted": true,
+   "real": 1796645323832
   },
   "auto": {
    "meta": {

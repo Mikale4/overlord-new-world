@@ -734,8 +734,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   home or guild base). They keep their character level: every level waits to be chosen again, one at a time, on the
   character sheet (which lists your followers and guild members as well as your party). Attributes, attribute points,
   experience, crafts and spells studied from tomes stay; the attribute growth the old classes gave goes, and the new
-  ones give their own. Levels chosen again do not pay attribute points twice. The book crumbles once read, and it
-  asks first.
+  ones give their own. Levels chosen again do not pay attribute points twice. No class has to be earned twice: the
+  deeds an old class asked for (Sword Master's forty critical hits with a sword, Assassin's eight sneak kills) stay
+  counted, and a story recruit such as Brain or Clementine joins with the deeds of the classes they came with, so
+  either can take those classes back. The rest is asked again when a class is chosen again: character level,
+  attributes (Brain's Dexterity grows back to 14 as he takes Fighter and Samurai again), karma, the armour worn. The
+  book crumbles once read, and it asks first.
 - **Racial classes change with your jobs**, in two ways:
   - *Your calling.* Your calling is the kind of job you have the most levels in. Racial levels don't count, and ties
     go to the job you took first. The callings are Steel (warriors and monks), Shadow (rogues and rangers), Arcane,
@@ -770,6 +774,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   (Devotion, Arcane Well, Nature's Bond, Ancestors' Ward) also give back 2% of max MP at the start of each turn in
   battle. Each skill says in plain words what it does, followed by its exact numbers (cost, cooldown, reach,
   area, formula, statuses with their chance and duration). Tap a skill in character creation or in battle for a popup.
+- **Hold a class to see every level of it.** Hold a finger (or the mouse button) on a class for half a second, or
+  right-click it: at character creation, on the level-up list, among the classes someone has, or under All classes
+  and requirements. A list opens with each level of the class and the skills and passives it teaches there (in the
+  form your race and calling give them, with your race's own skill from that family at level 1), the levels already
+  taken ticked, the next one marked, skills already known ticked, and what every level adds (HP, MP, SP, combat,
+  attribute growth, casting). Tap a skill in it to see what it does. A tap is still a tap: holding the Take button
+  shows the list and takes no level, and a scroll that starts on a class opens nothing.
 - The character sheet shows how much of each stat comes from passives, and lists what each passive is doing right
   now, including when a conditional one is switched off and why (e.g. Unarmoured Discipline while wearing body armour;
   cloth such as a monk's gi does not count as armour).

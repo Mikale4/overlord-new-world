@@ -203,6 +203,16 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .ccard .pn, .calling .pn, .sp-forms .pn { color: var(--gold2); cursor: pointer; text-decoration: underline dotted; }
 .sp-forms { font-size: 13px; line-height: 1.7; }
 .sp-forms .pn.on { font-weight: 700; text-decoration: underline; }
+.hold-hint { font-size: 12px; margin: 2px 0 6px; }
+[data-hold], .pick[data-cls] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cl-levels { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.cl-levels li { display: flex; gap: 8px; align-items: baseline; padding: 3px 6px; border: 1px solid transparent; border-radius: 5px; font-size: 13px; line-height: 1.35; }
+.cl-levels li b { flex: none; min-width: 30px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cl-levels li i { color: var(--muted); }
+.cl-levels li.done { opacity: 0.62; } .cl-levels li.done b::before { content: '\2713 '; color: #7ac070; }
+.cl-levels li.next { background: rgba(212,170,90,0.12); border-color: rgba(212,170,90,0.4); }
+.sp-card .pn { color: var(--gold2); cursor: pointer; text-decoration: underline dotted; }
+.sp-card .pn.known::after { content: ' \2713'; color: #7ac070; }
 .calling { margin: 4px 0 10px; line-height: 1.5; }
 /* item window: the item's full stats, then what equipping it changes */
 .istats, .idiff { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; margin: 8px 0; font-size: 14px; }

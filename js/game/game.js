@@ -2032,6 +2032,7 @@ export class Game {
       if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
       else { c.pendingLevels++; CH.addClassLevel(c, cls); }
     }
+    CH.creditClassDeeds(c); // what their classes asked of them, done before they met you
     for (const [slot, it] of Object.entries(R.equip || {})) if (ITEMS[it]) { c.equip[slot] = it; this.gotCanon(it); }
     for (const a of R.learned || []) if (ABILITIES[a] && !c.learned.includes(a)) c.learned.push(a);
     for (const [k, v] of Object.entries(R.skills || {})) c.skills[k] = Math.max(c.skills[k] || 0, v);

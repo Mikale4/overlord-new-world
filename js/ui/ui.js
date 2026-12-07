@@ -249,6 +249,35 @@ export class UI {
   // Sub-windows opened from the menu go back to it when closed.
   backToMenu() { const g = this.g; if (this.modal || !g.S) return; if (g.mode === 'menu') g.mode = 'explore'; this.openMenu(this.menuTab); }
   bind(root, sel, fn) { root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b.dataset, b); })); }
+  // Hold something down (a finger or the mouse, half a second, without moving) or right-click it, to ask more of it.
+  // A tap or click is as it was; the click that ends a hold does nothing else (a held Take button takes no level).
+  // Asked again of the same element and selector (a screen drawn again), it only takes the new fn.
+  hold(root, sel, fn, ms = 450) {
+    const H = (root._holds ||= new Map()), had = H.has(sel);
+    H.set(sel, fn);
+    if (had) return;
+    fn = (...a) => H.get(sel)(...a);
+    let t = null, x0 = 0, y0 = 0, fired = false;
+    const stop = () => { clearTimeout(t); t = null; };
+    const at = (e) => { const n = e.target.closest?.(sel); return n && root.contains(n) ? n : null; };
+    root.addEventListener('pointerdown', (e) => {
+      fired = false; stop();
+      const n = at(e);
+      if (!n || e.button > 0) return;
+      x0 = e.clientX; y0 = e.clientY;
+      t = setTimeout(() => { t = null; fired = true; navigator.vibrate?.(15); fn(n.dataset, n); }, ms);
+    });
+    root.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) root.addEventListener(ev, stop);
+    root.addEventListener('scroll', stop, true);
+    root.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    root.addEventListener('contextmenu', (e) => {
+      const n = at(e);
+      if (!n) return;
+      e.preventDefault();
+      if (!fired && !this.popEl) { stop(); fn(n.dataset, n); }
+    });
+  }
   message(title, text, after) {
     const m = this.open('small', `<h2>${esc(title)}</h2><p class="pre">${esc(text)}</p><div class="row"><button class="btn" data-ok>OK</button></div>`, { scrollKey: null }); // a new message is read from its start
     m.querySelector('[data-ok]').onclick = () => { this.close(); after?.(); };
@@ -465,6 +494,7 @@ export class UI {
       ${CLASS_STYLE[st.cls] ? `<div class="style-box"><div class="role">${icon('target')} ${esc(CLASS_STYLE[st.cls].role)}</div><p>${esc(CLASS_STYLE[st.cls].style)}</p>
         <div class="traitlist">${(CLASS_TRAITS[st.cls] || []).map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div></div>` : ''}
       ${this.raceClassHTML(st.race, st.cls)}
+      <p class="muted hold-hint">Hold a class above (or right-click it) to see what every level of it teaches.</p>
       <p><b>Starting skills</b> <small>(tap one to see what it does)</small><br>${[...(cls.grants?.[1] || []).map((a) => CH.raceSwap({ race: st.race }, a)), CH.raceFeatureFor(st.race, st.cls)].filter((a) => a && ABILITIES[a]).map((a) => `<button class="chip skillchip ${ABILITIES[a].kind === 'passive' ? 'pas' : ''}" data-skill="${a}">${icon(abilityIcon(ABILITIES[a]))}${esc(ABILITIES[a].name)}${ABILITIES[a].kind === 'passive' ? ' <small>passive</small>' : ''}</button>`).join(' ') || '—'}</p>
       ${this.kitHTML(st.race, st.cls)}
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
@@ -492,6 +522,7 @@ export class UI {
     this.bind(sc, '[data-sex]', (d) => { st.sex = d.sex; if (d.sex === 'f') st.look.beard = undefined; re(); });
     this.bind(sc, '[data-race]', (d) => { st.race = d.race; if (!CH.classAllowed(st.race, st.cls)) st.cls = 'fighter'; for (const a of CH.ATTRS) st.attrs[a] = CH.ATTR_BASE; this.randomLook(); re(); });
     this.bind(sc, '[data-cls]', (d) => { st.cls = d.cls; re(); });
+    this.hold(sc, '[data-cls]', (d) => this.classLevelsPop(d.cls, { race: this.cs.race, classes: {}, learned: [], traits: [] }));
     this.bind(sc, '[data-skill]', (d) => this.skillPop(d.skill));
     this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
     this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > 8) { st.attrs[d.dec]--; re(); } });
@@ -868,9 +899,11 @@ export class UI {
       const lv = el('div', 'levelup');
       const ch = CH.levelChoices(c, ctx);
       lv.innerHTML = `<h3>${(c.peak || 0) > L ? `Choose level ${L + 1} again <small>(${c.pendingLevels} to choose: the Codex of Unmaking unwrote them) — choose a class</small>` : `Advance to level ${L + 1} <small>(${c.pendingLevels} pending) — choose a class</small>`}</h3>
+        <p class="muted hold-hint">Hold a class (or right-click it) to see what every level of it teaches.</p>
         <div class="classlist">${ch.map((s) => this.classCard(c, s)).join('')}</div>`;
       body.appendChild(lv);
       this.bind(lv, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
+      this.hold(lv, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
       this.bind(lv, '[data-lvl]', (dd) => {
         const r = CH.addClassLevel(c, dd.lvl);
         if (r) {
@@ -898,9 +931,9 @@ export class UI {
     ab.innerHTML = `${M ? this.monsterKit(c, M) : `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">None yet.</p>'}</div>
       ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
       <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
-      <h3>Classes</h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
+      <h3>Classes <small class="muted">(hold one to see every level)</small></h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
       ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
-      <details><summary>All classes and requirements</summary><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`}
+      <details><summary>All classes and requirements</summary><p class="muted hold-hint">Hold a class (or right-click it) to see what every level of it teaches.</p><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`}
       ${c.traits?.length || c.personality ? `<h3>Personality</h3>${(c.traits || []).map((t) => `<p><b>${esc(PER.PERSONA[t]?.name || t)}.</b> ${esc(PER.PERSONA[t]?.desc || '')}</p>`).join('')}${c.personality ? `<p class="muted">${esc(c.personality)}</p>` : ''}` : ''}
       <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
       <h3>Crafts &amp; skills</h3><p>${Object.entries(CH.SKILLS).map(([k, n]) => `${n} ${Math.floor(c.skills[k] || 0)}`).join(' · ')}</p>
@@ -908,6 +941,7 @@ export class UI {
     body.appendChild(ab);
     this.bind(ab, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
     this.bind(ab, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
+    this.hold(ab, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
   }
   // Ask before the Codex of Unmaking is read to someone, then show their sheet to choose the levels again.
   confirmUnmake(c) {
@@ -964,6 +998,44 @@ export class UI {
       e.stopPropagation();
       const sk = e.target.closest('.sp-forms [data-skill]');
       if (sk && sk.dataset.skill !== id) { this.skillPop(sk.dataset.skill, c); return; }
+      if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; }
+    });
+    this.root.appendChild(p);
+    this.popEl = p;
+  }
+  // A class held down (rpg sheet, level-up, creation): what each of its levels teaches, marked where this character
+  // stands, and what every level of it adds. c may be a character still being made ({ race, classes: {} }).
+  classLevelsPop(id, c) {
+    const cl = CLASSES[id];
+    if (!cl) return;
+    this.popEl?.remove();
+    const real = !!c.name, have = c.classes?.[id] || 0, known = new Set(real ? CH.knownAbilities(c) : []);
+    const form = (a) => CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a);
+    const sk = (f) => (ABILITIES[f] ? `<span class="pn${known.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
+    const feat = CH.raceFeatureFor(c.race, id);
+    const AB = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
+    const per = [`+${cl.hp || 6} HP`, cl.mp ? `+${cl.mp} MP` : '', `+${cl.sp ?? 1} SP`, `combat +${cl.bab ?? 0.4}`,
+      ...Object.entries(cl.growth || {}).map(([a, v]) => `${AB[a]} +${v}`), cl.caster ? `${cl.caster} casting +${cl.casterMult || 1}` : ''].filter(Boolean);
+    const rows = [];
+    for (let lv = 1; lv <= cl.max; lv++) {
+      const got = (cl.grants?.[lv] || []).map((a) => sk(form(a))).filter(Boolean);
+      if (lv === 1 && feat && ABILITIES[feat]) got.push(`${sk(feat)} <i>(as a ${esc(RACES[c.race].name)})</i>`);
+      rows.push(`<li class="${lv <= have ? 'done' : lv === have + 1 ? 'next' : ''}"><b>${lv}</b><span>${got.join(', ') || '<i>no new skill</i>'}</span></li>`);
+    }
+    const cal = cl.racial && CH.callingOf(c), formed = cal && Object.values(cl.grants || {}).flat().some((a) => FORM_OF[a]);
+    const p = el('div', 'skillpop');
+    p.innerHTML = `<div class="sp-card"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
+      <h3>${icon('star')} ${esc(cl.name)}: level by level</h3>
+      <div class="sp-kind">${cl.racial ? 'racial' : cl.tier} class · ${cl.max} levels${real ? ` · ${esc(c.name)} has ${have}${have >= cl.max ? ' (maxed)' : ''}` : ''}</div>
+      <ol class="cl-levels">${rows.join('')}</ol>
+      <p class="muted">Every level: ${per.join(', ')}. <small>(Combat: accuracy and weapon damage. Attributes rise a whole point each time their share adds up to one.)</small></p>
+      ${formed ? `<p class="muted">Racial skills shown in their ${esc(CALLING_NAME[cal])} form.</p>` : ''}
+      ${real && known.size ? '<p class="muted"><span class="pn known">Ticked</span>: already known.</p>' : ''}
+      <p class="muted">Tap a skill to see what it does.</p></div>`;
+    p.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const s = e.target.closest('[data-skill]');
+      if (s) { this.skillPop(s.dataset.skill, real ? c : undefined); return; }
       if (e.target === p || e.target.closest('[data-x]')) { p.remove(); this.popEl = null; }
     });
     this.root.appendChild(p);
@@ -1060,7 +1132,7 @@ export class UI {
     if (s.hidden) return `<div class="ccard locked"><b>??? <small>${cl.tier}</small></b><small>A ${cl.tier} class whose path you have not begun.</small></div>`;
     const reqs = (s.reqs || []).map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}${r.need ? ` (${r.have}/${r.need})` : ''}</li>`).join('');
     const can = s.ok && !s.maxed && !view;
-    return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
+    return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}" data-hold="${s.id}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
       <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
       ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => { const f = CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a); return ABILITIES[f] ? `<span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : ''; }).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
       ${(() => { const f = CH.raceFeatureFor(c.race, s.id); return f && !CH.knownAbilities(c).includes(f) ? `<small>As a ${esc(RACES[c.race].name)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span></small>` : ''; })()}

@@ -546,13 +546,25 @@ export function addClassLevel(c, id, initial = false) {
   return { newAbilities, waiting, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
 }
 
+// What the classes a character holds asked of them, counted as done in their deeds: a story recruit comes with classes
+// earned before they met you (Brain's Sword Master, Clementine's Assassin) and a record that starts on the day they
+// joined, and the Codex of Unmaking must not make anyone earn a class twice. Only deeds: level, attributes, karma and
+// the rest are asked again when the class is chosen again. A higher count is kept.
+export function creditClassDeeds(c) {
+  for (const id of Object.keys(c.classes || {})) for (const r of CLASSES[id]?.req || []) {
+    if (r.deed) c.deeds[r.deed] = Math.max(c.deeds[r.deed] || 0, r.n);
+  }
+}
+
 // Unmake every class level, racial and job alike, and hand them all back to be chosen again (the Codex of
 // Unmaking). The character keeps its level (the levels wait as pending), its experience, its attributes and the
 // points it has spent or saved, its crafts and skills, and the spells it studied from tomes. The growth its classes
-// gave its attributes goes with them, and comes back with whatever it chooses now. Returns the levels unmade.
+// gave its attributes goes with them, and comes back with whatever it chooses now; the deeds the old classes asked for
+// stay counted (creditClassDeeds), so any of them can be chosen again. Returns the levels unmade.
 export function unmakeLevels(c) {
   const n = totalLevel(c);
   if (!n) return 0;
+  creditClassDeeds(c);
   c.peak = Math.max(c.peak || 0, n);
   const b = derived(c);
   const part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);

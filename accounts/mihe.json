@@ -4,6 +4,22 @@
  "hash": "ac9fc2bdc48a745bb92dc926658c02aea97b98118a1ce527ee8a335e7ae45043",
  "created": 1796647896934,
  "slots": {
+  "1": {
+   "meta": {
+    "name": "Mihe",
+    "lvl": 7,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
+    "time": "15:18",
+    "day": 1,
+    "real": 1796655886295,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxdeiy8n9c382d"
+   },
+   "ver": "mxdeiy8n9c382d",
+   "real": 1796655886295,
+   "dsha": "722bfef034fb065ba3fe19be546fe51b5758ca4e"
+  },
   "auto": {
    "meta": {
     "name": "Mihe",

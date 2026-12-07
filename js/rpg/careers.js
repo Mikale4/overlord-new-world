@@ -9,6 +9,7 @@ import { unitFromMonster, unitFromChar, fightUnseen } from './combat.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ambushParty } from './travel.js';
 import { fmtCoins } from '../core/math.js';
+import { NEEDS } from '../sim/monsterview.js';
 
 export const DAY = 86400;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -61,7 +62,7 @@ export function titleCheck(S, id, route, ctx = {}) {
   if (realm === 'sorcerer' && route === 'buy') problems.push('The Sorcerer King\'s titles are not for sale.');
   if (route === 'buy' && T.bribe == null) problems.push(`No noble will sell a ${T.name[0].toLowerCase()}'s patent. It must be earned.`);
   const cost = route === 'buy' ? T.bribe : T.fee;
-  if (realm === 'kingdom' && ctx.exposed > 0.3 && (ctx.acceptance === 'hostile' || ctx.acceptance === 'shunned')) problems.push('The Crown will not ennoble what you are.');
+  if (realm === 'kingdom' && ctx.exposed > 0.3 && (ctx.acceptance === 'hostile' || ctx.acceptance === 'shunned') && (ctx.standing ?? 0) < NEEDS.title) problems.push(`The Crown will not ennoble what you are, not until you have proved yourself beyond doubt (standing ${NEEDS.title}; yours: ${Math.round(ctx.standing ?? 0)}).`);
   if (L < T.lvl) problems.push(`Level ${T.lvl} needed (you are ${L}).`);
   const needRep = route === 'buy' ? T.repBought : T.rep;
   if (rep < needRep) problems.push(`Standing with ${realm === 'kingdom' ? 'the Crown' : 'the Great Tomb of Nazarick'} of ${needRep} needed (yours: ${Math.round(rep)}).`);
@@ -168,7 +169,7 @@ export function biz(S) { return (S.biz ||= { licence: null, shops: {}, wagons: [
 export function licenceCheck(S, ctx = {}) {
   const problems = [];
   if (biz(S).licence) problems.push('You already hold a trading licence.');
-  if (ctx.exposed > 0.3 && ctx.acceptance === 'hostile') problems.push('No guild will register what you are.');
+  if (ctx.exposed > 0.3 && ctx.acceptance === 'hostile' && (ctx.standing ?? 0) < NEEDS.licence) problems.push(`The merchants' guild will not register what you are until you have made some kind of name (standing ${NEEDS.licence}; yours: ${Math.round(ctx.standing ?? 0)}).`);
   const fee = Math.round(LICENCE_FEE * (ctx.exposed > 0.3 && ctx.acceptance === 'shunned' ? 2 : 1));
   if (S.coin < fee) problems.push(`The fee is ${fmt(fee)}.`);
   if ((S.factions.erantel || 0) < -20) problems.push('The city council will not register someone with your reputation in E-Rantel.');
@@ -736,12 +737,12 @@ export function enlistCheck(S, army, ctx = {}) {
   if (army === 'kingdom') {
     if (S.flags['erantel.sorcerer']) problems.push('The Royal Army has left E-Rantel. It belongs to the Sorcerer King now.');
     if (S.flags['kingdom.army.broken']) problems.push('The Royal Army was destroyed at Katze. There is nothing left to join.');
-    if (ctx.exposed > 0.3 && ctx.acceptance !== 'accepted') problems.push('The Royal Army only takes humans.');
+    if (ctx.exposed > 0.3 && ctx.acceptance !== 'accepted' && (ctx.standing ?? 0) < NEEDS.kingdomArmy) problems.push(`The Royal Army only takes humans, or a monster that has proved itself (standing ${NEEDS.kingdomArmy}; yours: ${Math.round(ctx.standing ?? 0)}).`);
   }
   if (army === 'empire') {
     if (!S.arcsDone?.ultimatum) problems.push('The Empire is not hiring here yet.');
     if (d > 163) problems.push('The war is over. The Imperial officer has gone home.');
-    if (ctx.exposed > 0.3 && ctx.acceptance === 'hostile') problems.push('"We hire swords, not monsters."');
+    if (ctx.exposed > 0.3 && ctx.acceptance === 'hostile' && (ctx.standing ?? 0) < NEEDS.empireArmy) problems.push(`"We hire swords, not monsters. Not unless you've made a name for yourself." (standing ${NEEDS.empireArmy}; yours: ${Math.round(ctx.standing ?? 0)})`);
   }
   if (CH.totalLevel(S.player) < A.ranks[0].lvl) problems.push(`Level ${A.ranks[0].lvl} needed.`);
   return { problems };

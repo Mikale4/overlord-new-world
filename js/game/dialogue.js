@@ -38,6 +38,7 @@ import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
 import * as CV from './convo.js';
 import * as LR from '../rpg/lair.js';
+import * as MV from '../sim/monsterview.js';
 
 const INN_PRICE = { er_inn_copper: 12, er_inn_silver: 110, way_inn: 25, arw_inn: 30, cap_inn: 25 };
 export const PROPERTIES = {
@@ -53,6 +54,7 @@ export function buildDialogue(g, kind, ctx) {
   if (kind === 'companion') return companion(g, ctx.id);
   if (kind === 'altar') return altar(g, ctx.at);
   if (kind === 'guard_confront') return guardConfront(g, ctx);
+  if (kind === 'monster_challenge') return monsterChallenge(g, ctx);
   if (kind === 'rival_confront') return rivalConfront(g, ctx);
   if (kind === 'rival_ambush') return rivalAmbush(g, ctx);
   return { who: '...', text: '...', opts: [{ label: 'Leave', fn: () => null }] };
@@ -126,6 +128,8 @@ function about(g, n) {
   if (n.plate) parts.push(`Wears a ${n.plate} adventurer's plate.`);
   const att = attitude(n);
   parts.push(`They seem ${att} towards you.`);
+  const MR = g.monsterReaction(n);
+  if (MR.why !== 'unseen') parts.push(`Towards monsters: ${MV.TEMPERS[MR.temper].toLowerCase()}.`);
   if (n.mem.length) parts.push(`They remember: ${n.mem.slice(-3).map((m) => m.text.toLowerCase()).join('; ')}.`);
   return parts.join(' ');
 }
@@ -142,23 +146,81 @@ function npcRoot(g, n, ent) {
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
   if (n.family) return childMenu(g, n, ent); // your own children know what you are
-  // Heteromorph exposure: ordinary people panic
-  if (g.acceptance() === 'hostile' && g.exposed() > 0.4 && !['guard', 'captain', 'hero', 'undead_guard', 'lizardman', 'goblin_ally'].includes(n.role) && n.aff < 40 && !n.views?.kind) {
-    return {
-      who: n.name, sub: titleOf(n), text: `${n.name} sees what you are and goes white. "M-monster! Stay back! Someone help!"`,
-      opts: [
-        { label: `"I mean you no harm." (Persuade ${Math.round(chance(g, 0.15, 'cha', 'persuasion', n) * 100)}%)`, fn: () => {
-          CH.raiseSkill(pc(g), 'persuasion', 1);
-          if (roll(chance(g, 0.15, 'cha', 'persuasion', n))) { remember(n, dayOf(S.t), 'Met a monster that spoke kindly', { fear: -10, aff: 5 }); (n.views ||= {}).kind = true; return { who: n.name, text: '"...You talk like a person." They are still shaking, but they do not run.', opts: [{ label: 'Continue', fn: () => npcMenu(g, n, ent, true) }] }; }
-          if (ent) ent.flee = 6; remember(n, dayOf(S.t), 'A monster spoke to me', { fear: 25 }); g.addBounty(n.place, 0, 'Monster sighting'); g.alarm = { place: n.place, t: S.t };
-          return null;
-        } },
-        { label: 'Leave them be', fn: () => { if (ent) ent.flee = 4; return null; } },
-        attackOpt(g, n, ent),
-      ],
-    };
-  }
+  // Seen for a monster (sim/monsterview.js): not everyone runs. The frightened panic, someone spoiling for a fight
+  // squares up to you, and everyone else talks to you in their own way (npcMenu). A friend does neither.
+  const MR = g.monsterReaction(n);
+  if ((n.aff || 0) < 40 && MR.react === 'panic') return monsterPanic(g, n, ent);
+  if ((n.aff || 0) < 40 && MR.react === 'fight') return monsterChallenge(g, { npc: n, ent, place: n.place });
   return npcMenu(g, n, ent, false);
+}
+
+// Someone who sees a monster and is afraid of it: they go white and cry out. Your standing makes them likelier to
+// listen (sim/monsterview.js).
+function monsterPanic(g, n, ent) {
+  const S = g.S, p = chance(g, 0.15 + g.standing(n.place) / 300, 'cha', 'persuasion', n);
+  return {
+    who: n.name, sub: titleOf(n), text: `${n.name} sees what you are and goes white. "M-monster! Stay back! Someone help!"`,
+    opts: [
+      { label: `"I mean you no harm." (Persuade ${Math.round(p * 100)}%)`, fn: () => {
+        CH.raiseSkill(pc(g), 'persuasion', 1);
+        if (roll(p)) { remember(n, dayOf(S.t), 'Met a monster that spoke kindly', { fear: -10, aff: 5 }); (n.views ||= {}).kind = true; return { who: n.name, text: '"...You talk like a person." They are still shaking, but they do not run.', opts: [{ label: 'Continue', fn: () => npcMenu(g, n, ent, true) }] }; }
+        if (ent) ent.flee = 6; remember(n, dayOf(S.t), 'A monster spoke to me', { fear: 25 }); g.addBounty(n.place, 0, 'Monster sighting'); g.alarm = { place: n.place, t: S.t };
+        return null;
+      } },
+      { label: 'Leave them be', fn: () => { if (ent) ent.flee = 4; return null; } },
+      attackOpt(g, n, ent),
+    ],
+  };
+}
+// Someone who would rather fight a monster than run from one squares up to you (sim/monsterview.js 'fight'): talk
+// them down, show them your plate or a ruler's writ, fight them, or walk away. They started it: fighting back is no
+// assault, though killing them is still murder.
+function monsterChallenge(g, ctx) {
+  const S = g.S, n = ctx.npc, ent = ctx.ent, place = ctx.place || n.place, day = dayOf(S.t);
+  const st = g.standing(place), r = g.monsterReaction(n, st);
+  const line = MV.lineFor(n, { ...r, react: 'fight' }, g.monsterCtx(n, st), day) || '"Monster."';
+  const foes = npcFightEnemies(g, [n]), th = g.threat(foes);
+  const fightOpt = { label: 'Fight', threat: th, fn: () => { startNPCFight(g, [n], place, null); return null; } };
+  const leaveOpt = { label: 'Walk away', fn: () => { remember(n, day, 'A monster backed down from me', { aff: -3 }); g.endTalk(); return null; } };
+  const stood = (text, aff) => { (n.views ||= {}).kind = true; remember(n, day, 'Squared up to a monster, and let it be', { aff, fear: -5 }); return { who: n.name, text, opts: [{ label: 'Continue', fn: () => npcMenu(g, n, ent, true) }] }; };
+  const p = chance(g, 0.15 + st / 250, 'cha', 'persuasion', n);
+  const ri = Math.max(0, SOC.rankIndex(S.rank || 'none')), pp = clamp(0.2 + ri * 0.08 + st / 200, 0.05, 0.95);
+  const writ = g.writRealm(place);
+  const opts = [
+    { label: `"I'm no threat to you or anyone here." (Persuade ${Math.round(p * 100)}%)`, off: n.argued === day, fn: () => {
+      n.argued = day; CH.raiseSkill(pc(g), 'persuasion', 1.5);
+      if (roll(p)) return stood('They look at you for a long moment, then lower their guard. "...Fine. Words are cheap, monster, but you picked the right ones."', 3);
+      remember(n, day, 'A monster tried to talk its way past me', { aff: -5 });
+      return { who: n.name, sub: titleOf(n), text: '"Nice try." They do not move out of your way.', opts: [fightOpt, leaveOpt] };
+    } },
+  ];
+  if (ri >= 1) opts.push({ label: `Show them your ${SOC.RANKS[ri].name.toLowerCase()} plate (${Math.round(pp * 100)}%)`, off: n.plateShown === day, fn: () => {
+    n.plateShown = day;
+    if (roll(pp)) return stood(`They look from the plate to your face and back. "...The guild answers for you, then." They step aside.`, 2);
+    return { who: n.name, sub: titleOf(n), text: '"Plates can be stolen. Or bought."', opts: [fightOpt, leaveOpt] };
+  } });
+  if (writ) opts.push({ label: `Show them ${writ === 'empire' ? 'the Emperor\'s writ' : 'the King\'s writ'}`, fn: () => stood(`They read the seal twice. Then they step back. "Under ${writ === 'empire' ? 'the Emperor' : 'the Crown'}'s protection... Fine. Go on."`, 0) });
+  opts.push(fightOpt, leaveOpt);
+  return { who: n.name, sub: titleOf(n), text: `${ctx.cried ? 'People are running and shouting for the guards. ' : ''}${n.name} steps into your path. ${line}`, opts };
+}
+// Someone drawn to monsters (sim/monsterview.js 'drawn') would come with you: for nothing if they like you, or for
+// a day's wage. Ordinary people only: not a shopkeeper with a shop to mind, and not the story's people.
+const DRAWN_JOIN = new Set(['adventurer', 'mercenary', 'thug', 'traveler', 'laborer', 'villager', 'farmer', 'beggar', 'barmaid']);
+function drawnJoinOpt(g, n, ent) {
+  const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) }, wage = Math.max(3, (n.lvl || 1) * 3);
+  return { label: `"Come with me." (${n.name} would follow a monster)`, fn: () => {
+    if ((n.aff || 0) >= 10) { const err = g.recruit(n, 0); return { who: n.name, text: err || '"I hoped you\'d ask." They are already reaching for their things.', opts: [err ? back : bye('Let\'s go')] }; }
+    return { who: n.name, text: `"With you? Gladly. I can't eat on gladly, though: ${fmtCoins(wage)} a day, and I'm yours." (They would come for nothing if they liked you more: ${n.aff || 0}/10)`, opts: [
+      { label: `Hire them (${fmtCoins(wage)} a day)`, off: S.coin < wage, fn: () => {
+        if (S.coin < wage) return { who: n.name, text: '"First day up front."', opts: [back] };
+        const err = g.recruit(n, wage);
+        if (err) return { who: n.name, text: err, opts: [back] };
+        S.coin -= wage;
+        return { who: n.name, text: '"Done. Where are we going?"', opts: [bye('Let\'s go')] };
+      } },
+      back,
+    ] };
+  } };
 }
 
 function npcMenu(g, n, ent, calmed) {
@@ -167,7 +229,11 @@ function npcMenu(g, n, ent, calmed) {
   if (CM.isHired(g.S, n.id)) return hiredMenu(g, n, ent); // fighting beside you on a commission (sim/commission.js)
   const S = g.S;
   const opts = [];
-  const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : greeting(g, n), opts };
+  // seen for a monster: what they say to it, the first time each day (sim/monsterview.js); then their usual greeting
+  const MR = g.monsterReaction(n), day = dayOf(S.t);
+  const mline = MR.why !== 'unseen' && n.monsterDay !== day ? MV.lineFor(n, MR, g.monsterCtx(n), day) : null;
+  if (mline) n.monsterDay = day;
+  const node = { who: n.name, sub: titleOf(n) + (n.plate ? ` · ${n.plate} plate` : ''), text: calmed ? `${n.name} watches you warily.` : mline || greeting(g, n), opts };
   n.met = true;
   opts.push({ label: 'Tell me about yourself.', fn: () => ({ who: n.name, sub: titleOf(n), text: about(g, n), opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }) });
   talkOpt(g, n, opts, { label: 'Back', fn: () => npcMenu(g, n, ent) });
@@ -285,7 +351,7 @@ function npcMenu(g, n, ent, calmed) {
     opts.push({ label: has ? 'About my room...' : `Rent a room for the night (${fmtCoins(price)})`, fn: () => {
       if (has) return { who: n.name, text: `"Your room's paid until ${fmtDate(S.room.until)} morning. Room ${S.room.room + 1}, up the back."`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
       if (S.coin < price) return { who: n.name, text: '"No coin, no room."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
-      if (g.acceptance() === 'hostile' && g.exposed() > 0.3) return { who: n.name, text: '"Not to your kind. Out."', opts: [bye('Leave')] };
+      if (MV.refuses(g.monsterReaction(n).react)) return { who: n.name, text: '"Not to your kind. Out."', opts: [bye('Leave')] };
       S.coin -= price;
       const rooms = g.world.plan.buildings[innB]?.rooms || [];
       const ri = rooms.length ? hashStr(String(dayOf(S.t))) % rooms.length : null;
@@ -307,6 +373,7 @@ function npcMenu(g, n, ent, calmed) {
   if (n.role === 'tenant' && n.place === 'estate') landOptions(g, n, ent, opts);
   // Recruitment
   if ((n.recruit || n.guildNPC) && !n.inParty) opts.push(recruitOpt(g, n, ent));
+  else if (MR.react === 'drawn' && !n.inParty && DRAWN_JOIN.has(n.role) && !n.shop && !n.unique && !n.canon && !n.family && !n.lairNPC && !n.city && !n.rival) opts.push(drawnJoinOpt(g, n, ent));
   // Gift
   if (S.inv.some((s) => ['food', 'consumable', 'material'].includes(ITEMS[s.id]?.type) || ITEMS[s.id]?.use?.food || TL.isClothing(s.id))) opts.push({ label: 'Offer a gift', fn: () => giftMenu(g, n, ent) });
   // Courtship, love and marriage
@@ -474,9 +541,14 @@ function kindTalk(g, n, ent) {
   const S = g.S, day = dayOf(S.t), back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   const race = RACES[S.player.race]?.name.toLowerCase() || 'stranger', shown = g.exposed() > 0.4;
   const hostile = g.acceptance() === 'hostile';
-  const view = hostile ? (shown ? `"Honestly? Monsters. Begging your pardon. You're the first ${race} I've seen that talks."` : `"Monsters, the lot of them. Why? You've not seen one, have you?"`) : `"They're not welcome much. People remember what they did, or what they think they did."`;
-  const p = chance(g, hostile ? 0.18 : 0.3, 'cha', 'persuasion', n);
-  return { who: n.name, text: view, opts: [
+  const MR = g.monsterReaction(n, undefined, true), SO = g.standingOf();
+  const temperView = { kind: '"Honestly? I think people treat them worse than they deserve. I\'ve seen a lizardman beaten in the street for less than nothing."', drawn: '"I don\'t mind them. Some of them are more honest than anyone in this town."', indifferent: '"Monster, man, I don\'t care much. Pay what you owe and don\'t start trouble."' }[MR.temper];
+  const view = temperView || (hostile ? (shown ? `"Honestly? Monsters. Begging your pardon. You're the first ${race} I've seen that talks."` : `"Monsters, the lot of them. Why? You've not seen one, have you?"`) : `"They're not welcome much. People remember what they did, or what they think they did."`);
+  // what you are known for here (sim/monsterview.js): what makes people fear a monster less, and opens doors
+  const known = SO.parts.filter(([, v]) => v).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(', ');
+  const note = `\n\n(Your standing here: ${SO.score} of 100${known ? `: ${known}` : ''}. Standing and karma make people less afraid of a monster, and someone far above your level is not afraid of you at all. A monster is received by the King at 50 and by the Emperor at 35, can be ennobled at 60, and the armies take one at 40 (the Kingdom) or 25 (the Empire).)`;
+  const p = chance(g, (hostile ? 0.18 : 0.3) + SO.score / 400, 'cha', 'persuasion', n);
+  return { who: n.name, text: view + note, opts: [
     { label: `"We're people, the same as you." (Persuade ${Math.round(p * 100)}%)`, off: n.argued === day, fn: () => {
       n.argued = day; CH.raiseSkill(pc(g), 'persuasion', 1.5);
       if (!roll(p)) { remember(n, day, 'Argued with me about monsters', { aff: -2, ...(shown ? { fear: 4 } : {}) }); return { who: n.name, text: '"Easy for you to say." The argument goes nowhere.', opts: [back] }; }
@@ -493,11 +565,13 @@ function guildOptions(g, n, ent, opts) {
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   if (S.rank === 'none') {
     opts.push({ label: 'I want to register as an adventurer.', fn: () => {
-      if (g.acceptance() === 'hostile' && g.exposed() > 0.3) return { who: n.name, text: '"The guild does not register monsters." Her hand is already reaching for the bell to call the guards.', opts: [bye('Leave')] };
+      // The guild registers anyone who can hold a plate, of any race (this game's choice): what the one behind the
+      // counter thinks of it is another matter (sim/monsterview.js)
+      const r = g.monsterReaction(n), she = n.sex === 'f' ? 'She' : 'He', her = n.sex === 'f' ? 'Her' : 'His';
       S.rank = 'copper'; S.rankPts = 0;
       g.journal('Registered with the Adventurers\' Guild of E-Rantel as a copper-plate adventurer.', true);
       g.factionRep('guild', 5);
-      const shun = g.acceptance() === 'shunned' && g.exposed() > 0.3 ? ' She looks at you for a long moment before she writes your name down.' : '';
+      const shun = r.why === 'unseen' ? '' : r.react === 'kind' ? ` ${she} gives you a small, real smile as ${she.toLowerCase()} writes your name down.` : r.react === 'calm' || r.react === 'drawn' ? '' : g.acceptance() === 'hostile' ? ` ${her} pen shakes, but ${she.toLowerCase()} writes your name down. "The guild registers anyone who can do the work. Those are the rules."` : ` ${she} looks at you for a long moment before ${she.toLowerCase()} writes your name down.`;
       return { who: n.name, text: `"Name... ${S.player.name}. Copper plate." She slides a copper plate across the counter.${shun} "Copper adventurers take copper jobs. Work from the board. Raise your rank by completing requests. Don\'t die."`, opts: [back] };
     } });
     return;
@@ -529,9 +603,9 @@ function propertyOptions(g, n, ent, opts) {
     text: S.house ? `"You already own ${PROPERTIES[S.house]?.name || 'a house'}. One is enough for anyone."` : '"There is, for the right price."',
     opts: [
       ...(S.house ? [] : list.map(([bid, p]) => {
-        const price = Math.round(p.price * (g.acceptance() === 'shunned' && g.exposed() > 0.3 ? 1.5 : 1));
+        const price = Math.round(p.price * Math.max(1, MV.priceFactor(g.monsterReaction(n).react, g.acceptance()))); // the city's price: the wary ask more, nobody less
         return { label: `Buy: ${p.name} — ${fmtCoins(price)}`, off: S.coin < price, fn: () => {
-          if (g.acceptance() === 'hostile' && g.exposed() > 0.3) return { who: n.name, text: '"I will not sell to... to whatever you are."', opts: [bye('Leave')] };
+          if (MV.refuses(g.monsterReaction(n).react)) return { who: n.name, text: '"I will not sell to... to whatever you are."', opts: [bye('Leave')] };
           if (S.coin < price) return { who: n.name, text: '"You don\'t have the money."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
           S.coin -= price; S.house = bid;
           g.journal(`You bought property: ${p.name}. The beds and chests inside are yours.`, true);
@@ -547,7 +621,7 @@ function propertyOptions(g, n, ent, opts) {
 function landMenu(g, n, ent) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   if (S.estate) return { who: n.name, text: `"You hold a charter already: ${EST.SITES[S.estate.site].name.replace(/^./, (c) => c.toLowerCase())}. The city grants one to a person."`, opts: [back] };
-  const mark = g.acceptance() === 'shunned' && g.exposed() > 0.3 ? 1.5 : 1;
+  const mark = Math.max(1, MV.priceFactor(g.monsterReaction(n).react, g.acceptance()));
   return {
     who: n.name,
     text: `"There is. The city sells charters for tracts beyond the borderlands where nobody has built yet: the land is yours to build up as you please, and whatever you raise on it is yours. Three are open."\n\n${EST.SITE_ORDER.map((k) => `${EST.SITES[k].name}: ${EST.SITES[k].desc}`).join('\n\n')}`,
@@ -555,7 +629,7 @@ function landMenu(g, n, ent) {
       ...EST.SITE_ORDER.map((k) => {
         const P = EST.SITES[k], price = Math.round(P.price * mark);
         return { label: `Buy the charter: ${P.short} — ${fmtCoins(price)}`, off: S.coin < price, fn: () => {
-          if (g.acceptance() === 'hostile' && g.exposed() > 0.3) return { who: n.name, text: '"I will not sell to... to whatever you are."', opts: [bye('Leave')] };
+          if (MV.refuses(g.monsterReaction(n).react)) return { who: n.name, text: '"I will not sell to... to whatever you are."', opts: [bye('Leave')] };
           const err = g.buyLand(k, price);
           if (err) return { who: n.name, text: `"${err}"`, opts: [back] };
           return { who: n.name, text: '"Here is the charter, sealed. The road out to it is marked on the back. Build what you like: it is yours."\n\n(Open the Land tab of the menu to travel there and to build.)', opts: [back] };
@@ -957,20 +1031,29 @@ function runeMenu(g, n, ent) {
     }), back],
   };
 }
+// Seen for a monster: who will not work for one. The frightened and the hostile never; the wary only once your
+// standing (30) or their liking for you (20) has won them over.
+function monsterNo(g, n) {
+  const r = g.monsterReaction(n);
+  return MV.refuses(r.react) || (r.react === 'wary' && g.standing(n.place) < 30 && (n.aff || 0) < 20);
+}
 function recruitOpt(g, n, ent) {
   const S = g.S, R = n.recruit || { cls: 'fighter', lvl: 1, aff: -100, wage: 0 };
   const back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   if (n.guildNPC) return { label: 'Come with me.', fn: () => { const err = g.recruit(n, 0); return { who: n.name, text: err || '"At once."', opts: [back] }; } };
   if (R.wage) return { label: `Hire ${n.name} (${fmtCoins(R.wage)} per day)`, fn: () => {
     if (S.coin < R.wage) return { who: n.name, text: '"Pay up front, at least the first day."', opts: [back] };
-    if (g.acceptance() === 'hostile' && g.exposed() > 0.3) return { who: n.name, text: '"I don\'t work for monsters."', opts: [back] };
+    if (monsterNo(g, n)) return { who: n.name, text: '"I don\'t work for monsters."', opts: [back] };
     const err = g.recruit(n, R.wage);
     if (err) return { who: n.name, text: err, opts: [back] };
     S.coin -= R.wage;
     return { who: n.name, text: '"Done. I\'ll take my pay each morning. Miss a day and I walk."', opts: [bye('Let\'s go')] };
   } };
   return { label: `Ask ${n.name} to join you`, fn: () => {
-    if ((n.aff || 0) < R.aff) return { who: n.name, text: `"Join you? I barely know you." (They need to like you more: ${n.aff}/${R.aff})`, opts: [back] };
+    if (monsterNo(g, n)) return { who: n.name, text: '"Go with a monster? No."', opts: [back] };
+    // seen for a monster: those drawn to one need less persuading, the kind a little less, the wary more
+    const need = R.aff + ({ drawn: -15, kind: -8, wary: 10 }[g.monsterReaction(n).react] || 0);
+    if ((n.aff || 0) < need) return { who: n.name, text: `"Join you? I barely know you." (They need to like you more: ${n.aff}/${need})`, opts: [back] };
     const err = g.recruit(n, 0);
     return { who: n.name, text: err || '"Why not. It beats sitting in this inn."', opts: [back] };
   } };
@@ -1053,7 +1136,45 @@ function pickpocket(g, n, ent, asleep, unseen = false) {
   if (ent) { ent.talking = false; if (unseen) ent.yaw = Math.atan2(g.player.body.pos.x - ent.body.pos.x, g.player.body.pos.z - ent.body.pos.z); } // they spin round
   const woke = !asleep || roll(0.5); // they felt your hand: now they know your face
   g.crime('theft', n.place, n, 'tried to pick their pocket', 40, { victimSaw: woke });
+  // Caught: some only shout for the guards; others go for you there and then (sim/monsterview.js catchFightChance),
+  // the story's strongest above all.
+  if (woke && n.alive && roll(caughtChance(g, n))) return caught(g, n, ent);
   return { who: n.name, text: !asleep ? '"Hey! Thief! THIEF!"' : woke ? `${n.name} wakes and grabs at your wrist. "Thief! THIEF!"` : `${n.name} stirs and mutters in their sleep. You freeze, then back away with nothing.`, opts: [bye(woke ? 'Run' : 'Leave')] };
+}
+function caughtChance(g, n) {
+  return MV.catchFightChance(n, { npcLvl: n.lvl || 1, lvl: CH.totalLevel(pc(g)), react: g.monsterReaction(n).react });
+}
+// What the story's people do to a thief they catch (this game's lines); everyone else grabs you and swings.
+const CAUGHT_LINES = {
+  ainz: 'A bony hand closes round your wrist, cold as a grave. "You would steal from me?" The red lights behind the mask flare.',
+  momon: 'A gauntleted hand clamps round your wrist like a vice. "That was a mistake." The black helm turns towards you, slowly.',
+  nabe: 'Narberal catches your wrist without even looking round. "A louse, crawling into my pocket." Lightning crackles along her fingers.',
+  lupusregina: '"Oho! A little thief!" Lupusregina\'s grin goes very wide. "Do you know how long it\'s been since I got to play?"',
+  clementine: 'Clementine catches your hand and laughs. "Oh, you\'re brave. I like brave. Brave ones scream the longest."',
+  gazef: 'Gazef catches your wrist and twists, not unkindly but very firmly. "Not from me, and not from anyone. You will answer for this."',
+  brain: 'Brain\'s hand is on his sword before you have finished reaching. "Bad choice."',
+  igvarge: '"A thief, on Kralgra\'s purse?" Igvarge drags you round by the collar. "I\'ve wanted an excuse all week."',
+};
+function caught(g, n, ent) {
+  const S = g.S, c = pc(g), L = CH.totalLevel(c);
+  if (ent) ent.flee = 0;
+  const foes = npcFightEnemies(g, [n]), th = g.threat(foes);
+  const pf = MV.breakFreeChance(CH.mod(CH.effAttrs(c).dex), c.skills.stealth || 0, n.lvl || 1, L);
+  remember(n, dayOf(S.t), 'Caught a thief with a hand in my purse', { aff: -20, trust: -30 });
+  // a fight you brought on yourself: no assault on your record for defending yourself, but no mercy either; beaten,
+  // they take back what is theirs and more (game.js battle loss), and the guards will hear of it
+  const fight = () => { startNPCFight(g, [n], n.place, null, { caught: true }); return null; };
+  return {
+    who: n.name, sub: titleOf(n), text: `${CAUGHT_LINES[n.id] || `${n.name} grabs your wrist before you can pull away. "Thief! You'll pay for that!" They come at you.`}\n\n${sizeUp(g, foes, th)}`,
+    opts: [
+      { label: 'Fight', threat: th, fn: fight },
+      { label: `Twist free and run (${Math.round(pf * 100)}%)`, fn: () => {
+        CH.raiseSkill(c, 'stealth', 1);
+        if (roll(pf)) { g.endTalk(); return { who: n.name, text: 'You wrench your arm free and are gone before they can grab you again. They are shouting for the guards behind you.', opts: [bye('Run')] }; }
+        return { who: n.name, sub: titleOf(n), text: 'Their grip only tightens. There is no getting away now.', opts: [{ label: 'Fight', threat: th, fn: fight }] };
+      } },
+    ],
+  };
 }
 
 // ------------------------------------------------------------------ violence
@@ -1139,7 +1260,7 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
   g.startBattle({
     enemies, title: (enemies.length > 1 ? `${enemies[0].name} and others` : enemies[0].name) + (o.surprise ? ' (caught unaware)' : ''), canFlee: !heroes,
     surprise: o.surprise ? 'ally' : null,
-    meta: { lethal: heroes, npcFight: true },
+    meta: { lethal: heroes && !o.caught, npcFight: true, ...(o.caught ? { take: 0.6, caught: true } : {}) },
     onEnd: (res, battle) => {
       for (const u of battle.units) {
         if (!u.npcId) continue;
@@ -1159,7 +1280,7 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
           if (n.rival && S.teams[n.rival]) { S.teams[n.rival].truce = false; RV.note(S, n.rival, `You attacked ${n.name} in the street`, [40, 0, 10]); }
         }
       }
-      if (res.state === 'defeat' && !heroes) {
+      if (res.state === 'defeat' && (!heroes || o.caught)) {
         // the guards drag you to the cells
         g.jail(Math.max(1, Math.ceil((S.bounty[place] || 100) / 150)), place);
       }
@@ -1268,8 +1389,8 @@ function heartChance(g, n, base) {
   let p = base + CH.mod(CH.effAttrs(pc(g)).cha) * 0.06 + (n.aff - 50) * 0.008 + (n.trust - 40) * 0.005;
   const gap = Math.abs((pc(g).karma || 0) - (n.karma || 0));
   if (gap > 300) p -= 0.2; // a saint and a monster rarely fall in love
-  if (g.acceptance() === 'hostile' && g.exposed() > 0.3 && n.race !== pc(g).race) p -= 0.25;
-  if (g.acceptance() === 'shunned' && g.exposed() > 0.3 && (n.race || 'human') === 'human') p -= 0.1;
+  // seen for a monster (sim/monsterview.js): the kind and the drawn are easier to win, the wary harder, the afraid hardest
+  if (n.race !== pc(g).race) p += { kind: 0.08, drawn: 0.05, wary: g.acceptance() === 'shunned' ? -0.1 : -0.18, panic: -0.3, fight: -0.3 }[g.monsterReaction(n).react] || 0;
   if (PER.hasTrait(S.companions[n.id], 'devoted')) p = 0.95; // written to love you
   return clamp(p, 0.03, 0.95);
 }
@@ -1508,11 +1629,19 @@ function guardConfront(g, ctx) {
   const fight = () => { release(); startNPCFight(g, ctx.guards.map((e) => S.npcs[e.npcId]).filter(Boolean), place, null); return null; };
   const foes = npcFightEnemies(g, ctx.guards.map((e) => S.npcs[e.npcId]).filter(Boolean)), th = g.threat(foes);
   if (ctx.monster) {
-    const p = chance(g, 0.05, 'cha', 'persuasion', leader);
+    // your standing makes them likelier to listen; your plate or a ruler's writ may do it for you (sim/monsterview.js)
+    const st = g.standing(place), p = chance(g, 0.05 + st / 200, 'cha', 'persuasion', leader);
+    const ri = Math.max(0, SOC.rankIndex(S.rank || 'none')), pp = clamp(0.1 + ri * 0.07 + st / 250, 0.05, 0.9), writ = g.writRealm(place);
+    const stood = (text) => { release(); g.guardCool = S.t + 6 * HOUR; g.alarm = null; return { who: leader.name, text, opts: [bye('Go on')] }; };
+    const extra = [
+      ...(writ ? [{ label: `Show them ${writ === 'empire' ? 'the Emperor\'s writ' : 'the King\'s writ'}`, fn: () => stood(`The sergeant reads the seal, then reads it again, and swallows. "...Under ${writ === 'empire' ? 'His Majesty the Emperor' : 'the Crown'}'s protection. Stand down, all of you. Our apologies."`) }] : []),
+      ...(ri >= 1 ? [{ label: `Show them your ${SOC.RANKS[ri].name.toLowerCase()} plate (${Math.round(pp * 100)}%)`, fn: () => { if (roll(pp)) return stood('"...A guild plate. The guild answers for you, then." The spears come up. "Keep that face covered in town. People scare easy."'); release(); return { who: leader.name, text: '"Plates can be stolen." The spears do not move.', opts: [{ label: 'Fight', threat: th, fn: fight }, { label: 'Run', fn: () => { g.guardCool = S.t + HOUR; return null; } }] }; } }] : []),
+    ];
     return {
       who: leader.name, sub: leader.city ? titleOf(leader) : 'City Guard', text: `"A ${RACES[S.player.race].name.toLowerCase()} inside the walls! Surround it!" ${leader.city ? 'Imperial steel comes out all round you.' : 'Spears come down to point at you.'}`,
       opts: [
         { label: `"I'm no threat. I'll leave peacefully." (${Math.round(p * 100)}%)`, fn: () => { release(); if (roll(p)) { g.guardCool = S.t + 3 * HOUR; return { who: leader.name, text: '"...Out. Through the nearest gate, right now. If we see you again, we won\'t talk."', opts: [bye('Leave')] }; } return fight(); } },
+        ...extra,
         { label: 'Fight', threat: th, fn: fight },
         { label: 'Run', fn: () => { release(); g.guardCool = S.t + HOUR; return null; } },
       ],

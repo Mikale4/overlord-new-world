@@ -81,6 +81,7 @@ import * as TEN from '../rpg/tenants.js';
 import * as SAV from '../sim/savior.js';
 import * as MS from '../rpg/milestones.js';
 import * as LR from '../rpg/lair.js';
+import * as MV from '../sim/monsterview.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
@@ -962,6 +963,36 @@ export class Game {
     const d = CH.disguiseLevel(this.S.player);
     return Math.round((1 - d) * 100) / 100; // (character.js disguiseLevel: to the hundredth)
   }
+  // Your standing where you are (sim/monsterview.js): what you are known for, 0 to 100. It is what lets a monster in
+  // where monsters are turned away.
+  standing(place = this.placeAt()) { return this.standingOf(place).score; }
+  standingOf(place = this.placeAt()) {
+    const S = this.S;
+    return MV.standing(S, { faction: this.factionOf(place || 'erantel'), lvl: CH.totalLevel(S.player), writ: !!this.writRealm(place) });
+  }
+  // A ruler's writ of protection you hold that holds here (game/court.js grants them): the King's in his Kingdom (not
+  // in E-Rantel once it is the Sorcerer King's), the Emperor's in his Empire. 'crown', 'empire' or null.
+  writRealm(place = this.placeAt()) {
+    const S = this.S;
+    if (!place) return null;
+    const kingdom = place === 'capital' || (['erantel', 'carne', 'hollin', 'waystation'].includes(place) && !(place === 'erantel' && S.flags['erantel.sorcerer']));
+    const realm = place === 'arwintar' || this.factionOf(place) === 'empire' ? 'empire' : kingdom ? 'crown' : null;
+    return realm && S.flags['writ.' + realm] ? realm : null;
+  }
+
+  // What someone makes of you if they can see you for a monster (sim/monsterview.js): { temper, react, fear, why }.
+  // st: your standing, when the caller already has it.
+  monsterCtx(n, st, asSeen = false) {
+    const S = this.S, P = S.player;
+    return { acc: this.acceptance(), ex: asSeen ? 1 : this.exposed(), lvl: CH.totalLevel(P), npcLvl: n?.lvl || 1, karma: P.karma || 0, standing: st ?? this.standing(n?.place || this.placeAt()), undead: !!RACES[P.race]?.undead, race: P.race, kind: !!n?.views?.kind, role: n?.role };
+  }
+  // asSeen: what they would make of you once they see through your disguise (the stare: exposureCheck)
+  monsterReaction(n, st, asSeen = false) {
+    if (!n) return { temper: 'afraid', react: 'calm', fear: 0, why: 'unseen' };
+    const a = this.acceptance();
+    if (a !== 'hostile' && a !== 'shunned') return { temper: MV.temperOf(n), react: 'calm', fear: 0, why: 'unseen' };
+    return MV.reaction(this.monsterCtx(n, st, asSeen), MV.temperOf(n));
+  }
   exposureCheck() {
     const S = this.S;
     const place = this.placeAt();
@@ -975,8 +1006,17 @@ export class Game {
     // cloak, about two minutes; and with heavy armour as well (95%), never. Two onlookers can't see through a hood
     // and cloak at all, nor can anyone at night.
     const ex = this.exposed(), pos = this.player.body.pos;
-    const w = ex > 0.05 ? this.entities.witnesses(pos.x, pos.y, pos.z, 9).filter((e) => !S.npcs[e.npcId]?.inParty) : [];
-    const gain = ex * ex * (isNight(hourOf(S.t)) ? 0.4 : 1) * Math.min(3, w.length);
+    const near = ex > 0.05 ? this.entities.witnesses(pos.x, pos.y, pos.z, 9).filter((e) => !S.npcs[e.npcId]?.inParty) : [];
+    // Not everyone who sees you is afraid of you (sim/monsterview.js): those who would cry out, or want a fight, build
+    // the stare; the wary watch you, half as hard; the kind, the curious and the unbothered pay you no mind. Each is
+    // judged by what they would make of you once they saw through the disguise (your level beside theirs, your karma
+    // and your standing here).
+    const st = near.length ? this.standing(place) : 0;
+    const rx = new Map(near.map((e) => [e, S.npcs[e.npcId] ? this.monsterReaction(S.npcs[e.npcId], st, true) : { react: 'panic' }]));
+    const weight = (e) => { const r = rx.get(e).react; return r === 'panic' || r === 'fight' ? 1 : r === 'wary' ? 0.5 : 0; };
+    const w = near.filter((e) => weight(e) > 0);
+    const looking = w.reduce((s, e) => s + weight(e), 0);
+    const gain = ex * ex * (isNight(hourOf(S.t)) ? 0.4 : 1) * Math.min(3, looking);
     const was = this.exposeT || 0;
     this.exposeT = Math.max(0, was + gain - STARE_FADE);
     // the three nearest who can see you: the stare meter goes over their heads (game/noticeview.js)
@@ -988,12 +1028,25 @@ export class Game {
     }
     this.exposeT = 0;
     if (a === 'hostile') {
-      for (const e of w) { e.flee = 6; const n = S.npcs[e.npcId]; if (n) remember(n, dayOf(S.t), 'Saw a monster walking in town', { fear: 30, aff: -15 }); }
-      S.flags['exposed.' + place] = S.t;
-      this.ui.toast(`"A ${RACES[S.player.race].name.toLowerCase()}! Monster! Guards!"`);
-      this.addBounty(place, 0, 'Monster sighting');
-      this.alarm = { place, t: S.t };
-      this.stareCry = { who: this.starers, until: performance.now() + 2500 }; // "!" over the ones who cried out
+      // the frightened run and cry out for the guards; one who wants a fight squares up to you; the wary only watch
+      const panicked = w.filter((e) => rx.get(e).react === 'panic'), fighters = w.filter((e) => rx.get(e).react === 'fight');
+      for (const e of w) {
+        const n = S.npcs[e.npcId], r = rx.get(e).react;
+        if (r === 'panic') e.flee = 6;
+        if (n) remember(n, dayOf(S.t), 'Saw a monster walking in town', r === 'panic' ? { fear: 30, aff: -15 } : r === 'fight' ? { aff: -15 } : { fear: 8, aff: -4 });
+      }
+      if (panicked.length) {
+        S.flags['exposed.' + place] = S.t;
+        this.ui.toast(`"A ${RACES[S.player.race].name.toLowerCase()}! Monster! Guards!"`);
+        this.addBounty(place, 0, 'Monster sighting');
+        this.alarm = { place, t: S.t };
+        this.stareCry = { who: panicked, until: performance.now() + 2500 }; // "!" over the ones who cried out
+      } else if (!fighters.length) this.ui.toast('People have seen what you are. They keep their distance and watch you, but nobody runs.');
+      const f = fighters.sort((p, q) => (S.npcs[q.npcId]?.lvl || 0) - (S.npcs[p.npcId]?.lvl || 0))[0];
+      if (f && this.mode === 'explore' && S.npcs[f.npcId]) {
+        f.talking = true; this.talkingEnt = f;
+        this.ui.openDialogue(this.dialogueFor('monster_challenge', { npc: S.npcs[f.npcId], ent: f, place, cried: panicked.length > 0 }));
+      }
     } else if (a === 'shunned' && !S.flags['shunned.warned.' + place]) {
       S.flags['shunned.warned.' + place] = 1;
       this.ui.toast('People stare at you and pull their children away. Merchants will charge you more here.');
@@ -2129,7 +2182,7 @@ export class Game {
     const S = this.S, P = S.player, race = RACES[P.race] || {}, bountyAt = { ...(S.bounty || {}) };
     // the best disguise there is (a closed helm, heavy armour and a cloak) on you, for whether any could do
     const best = CH.disguiseLevel({ race: P.race, equip: { head: 'greathelm', body: 'banded_iron', cloak: 'cloak' } });
-    return { lvl: CH.totalLevel(P), attrs: CH.effAttrs(P), persuasion: P.skills?.persuasion || 0, karma: P.karma || 0, exposed: this.exposed(), undead: !!race.undead, heteromorph: race.acceptance !== 'accepted', unhideable: 1 - best > 0.3, bounty: Object.values(bountyAt).reduce((s, v) => s + (v || 0), 0), bountyAt };
+    return { lvl: CH.totalLevel(P), attrs: CH.effAttrs(P), persuasion: P.skills?.persuasion || 0, karma: P.karma || 0, standing: this.standing(), exposed: this.exposed(), undead: !!race.undead, heteromorph: race.acceptance !== 'accepted', unhideable: 1 - best > 0.3, bounty: Object.values(bountyAt).reduce((s, v) => s + (v || 0), 0), bountyAt };
   }
   // Commission them for this many battles, paid now. Returns an error, or null.
   commission(id, battles) {
@@ -2750,7 +2803,9 @@ export class Game {
     const cha = CH.effAttrs(S.player).cha;
     m -= (cha - 10) * 0.015;
     if (npc) m -= (npc.aff || 0) * 0.002;
-    if (this.acceptance() === 'shunned' && this.exposed() > 0.3) m += 0.5;
+    // seen for a monster: the wary charge more, and the few who are kind to monsters charge less (sim/monsterview.js)
+    if (npc) m += MV.priceFactor(this.monsterReaction(npc).react, this.acceptance()) - 1;
+    else if (this.acceptance() === 'shunned' && this.exposed() > 0.3) m += 0.5;
     if (npc?.discount) m -= npc.discount;
     m -= PER.haggle(this.partyChars()); // a thrifty companion haggles for you
     // a title earns respect (and better prices) in its own realm
@@ -2862,7 +2917,7 @@ export class Game {
   }
   maxParty() { return (this.S.guild || LR.holds(this.S) ? 4 : 3) + GB.partyBonus(this.S); } // a guild, or a lair (rpg/lair.js), leads one more
   // ------------------------------------------------------------------ careers: titles, trade and service
-  careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t }; }
+  careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t, standing: this.standing() }; }
   careersHourly() {
     const S = this.S, r = new RNG((S.t / 3600 | 0) * 7 + 11), rf = () => r.float(0, 1);
     const pet = CAR.resolvePetition(S, S.t, this.careerCtx());

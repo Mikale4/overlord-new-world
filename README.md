@@ -993,6 +993,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Crime with consequences: theft, pickpocketing, trespass, assault, murder. Witnesses remember you, bounties are set
   per region, guards confront you; pay, talk, go to jail (time passes) or resist. A pickpocketing victim who
   catches you (awake, or woken by a fumble) is a witness, even when nobody else is around.
+- **Caught with your hand in their purse** (sim/monsterview.js catchFightChance; tests/monsters.test.mjs), they may
+  go for you there and then instead of only shouting: a farmer or a shopkeeper seldom (10-15%), a guard or a thug
+  often (65-75%), more often if they are five levels above you and half as often if five below; a child never.
+  The story's strongest nearly always do: the Sorcerer King every time, Narberal 90%, Lupusregina 85%, Momon 60%.
+  Fight them, or try to twist free and run (your Dexterity and Stealth against how far above you they are: next to
+  no chance against Narberal at a low level). Losing that fight doesn't kill you; they beat you, take back more than
+  you tried to lift (60% of your coin), and the guards drag you to the cells. Fighting back is no assault on your
+  record, but killing them is still murder.
 - **Witnesses have to see it.** Bystanders use the same senses as monsters and guards (below): out to 11 paces for
   quiet crimes (theft, pickpocketing, trespass), each one rolls whether they saw it, from where they face, the
   walls between you, the light, your stealth and whether you were running. A crime in front of someone is nearly
@@ -1008,8 +1016,39 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   noticing you. If you run or talk your way out, they leave you alone for a while.
 - Hire mercenaries for a daily wage, befriend NPCs into companions (a good-hearted one leaves if your karma falls
   below −300).
-- Heteromorphic races are feared or attacked in human towns until you hide your face — or until E-Rantel becomes
-  the Sorcerer Kingdom, after which they are tolerated. How well you are hidden shows as Disguise on the inventory
+- Heteromorphic races are feared in human towns until you hide your face (or are shunned, and charged more), until
+  E-Rantel becomes the Sorcerer Kingdom, after which they are tolerated. But **not everyone is afraid of a monster**
+  (sim/monsterview.js; tests/monsters.test.mjs). Each person has a temper towards monsters, always the same for the
+  same person: afraid; wary whatever you do; would rather fight one than run; kinder to monsters than to their own
+  kind, because they have seen how monsters are treated (they charge 15% less and are easier to befriend and court);
+  drawn to one (they would come with you: free if they like you, for a day's wage if not); or not bothered at all.
+  Farmers and townsfolk are mostly afraid, guards and adventurers mostly spoiling for a fight, priests hunt the dead,
+  merchants are mostly wary or only care about coin, and people who are not human themselves are seldom afraid.
+  How strongly they feel it turns on three things:
+  - **level:** someone twelve levels above you is not afraid of you at all, and someone below you is more afraid;
+  - **karma:** a good name makes people less afraid (karma 300: the afraid hold their ground), an evil one more;
+  - **standing** (0-100): what you are known for where you are: karma/10 (−50 to +40), your plate (4 a rank),
+    quests (up to 15), kills (one per 8, up to 15), level/2 (up to 20), how this place's people stand towards you
+    (/4), and a ruler's writ (+20). "What do folk here make of people like me?" shows yours, part by part.
+  So the frightened panic and cry for the guards, someone strong enough who wants a fight squares up to you (talk
+  them down, show your plate or a writ, fight, or walk away; they started it), the wary deal with you at 35% more,
+  and the rest talk to you as anyone would. Only those who would run or fight build the stare (below; the wary half
+  as fast); if only the wary saw you, they keep their distance and nobody shouts. The guards who stop a monster
+  listen better to a name, and stand down for a guild plate (sometimes) or a ruler's writ (always). **Every
+  Adventurers' Guild receptionist registers every race**: uneasy, perhaps, but the guild's people never run.
+  The story's people take you as they would in the books: Enri, Nemu, Nfirea, Sebas, Tuare, Evileye, Dyne and
+  Imina are kind; Ainz and Narberal and Lupusregina are kinder to a heteromorph than to humans; Renner, Fluder and
+  Clementine are drawn; Gazef judges by deeds, and Climb, Ainzach and Panasolei stay wary; Lakyus will put an evil
+  undead back in the ground; Igvarge would hang you on Kralgra's wall; Momon, Lizzie, the twins, Gondo and the
+  lizardmen don't care; Brain goes white at a vampire.
+- **A monster can prove its worth.** Standing opens the doors that were shut to monsters seen for what they are:
+  the Emperor's audience at 35 and the King's at 50; the Empire's army at 25 and the Royal Army at 40; a trading
+  licence at 15; a title from the Crown at 60. Kneel before the King (karma 0 or better) or the Emperor seen for
+  what you are and offer your service, and he gives you a writ under his seal: you are under his protection in his
+  realm (standing +20 there; guards who stop you stand down). The adventurers for hire take a monster with a name:
+  Belliba and Gagaran at standing 30, Moknach at 40, Ilse Morrow at 50, Lakyus only at 70 with karma 150 (she sees
+  the dead through any disguise), Tia and Tina whatever you are; Igvarge never.
+- How well you are hidden shows as Disguise on the inventory
   screen: a Traveller's Hood & Mask 70%, a closed helm 80%, a cloak over either +10%, and heavy body armour with
   them +15% (95% at most). The hood alone is enough for shops, the Guild and hired swords to deal with you, but
   people who can see you slowly work out what you are, faster in a crowd and slower at night, and the stare fades
@@ -3452,7 +3491,8 @@ js/sim/                  time and weather, the canon timeline director, NPC sche
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          teams that ask you along on a job (teamup.js), commissioning an adventurer (commission.js),
-                         how fast someone notices you (senses.js), what people say to you (talk.js), gossip by name (gossip.js)
+                         how fast someone notices you (senses.js), what people say to you (talk.js), gossip by name (gossip.js),
+                         how people take a monster, your standing, and thieves caught in the act (monsterview.js)
 js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
                          the appearance designer's options (looks.js), named gear (gear.js), where gear is found
                          (treasure.js), personality traits (personality.js), the Tomb's people

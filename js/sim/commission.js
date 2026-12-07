@@ -6,8 +6,10 @@
 //     moved by talk at all), more if you are far below them (they will be carrying you), less if they like you
 //   - your plate: the proud will not work under an upstart's (a deed they respect can stand for it)
 //   - your name: a bounty on your head, or a black heart (karma), and the careful and the holy will not be seen with you
-//   - what you are: a monster (a heteromorph seen for one) is refused; the Blue Rose's leader sees the dead through any
-//     hood; their caster, herself undead, minds rather less
+//   - what you are: a monster (a heteromorph seen for one) is refused, unless you have made a name they respect (your
+//     standing, sim/monsterview.js: monster is the standing each asks; Igvarge never; the twins do not care); the Blue
+//     Rose's leader sees the dead through any hood, and fights beside them only for a proven name (standing 70) and a
+//     good heart (karma 150); their caster, herself undead, minds rather less
 //   - who you are to them: how much they like you; for the Lantern Wardens, how their team stands toward you
 //     (rpg/rivals.js); for Gagaran, whether you can hold your drink or swing a heavy blade; for Evileye, whether her
 //     leader trusts you
@@ -20,7 +22,7 @@
 // of the fight's lessons, like any helper (game/game.js: fewer XP for you), and the hunter takes a cut of the purse.
 //
 // Pure rules on the save state S. ctx (built by the game layer, game/game.js commissionCtx) says what you are now:
-// { lvl, attrs, persuasion, karma, exposed, undead, heteromorph, unhideable, bounty, bountyAt }. unhideable: even the best
+// { lvl, attrs, persuasion, karma, standing, exposed, undead, heteromorph, unhideable, bounty, bountyAt }. unhideable: even the best
 // disguise leaves too much of you showing (a ghost, a naga: character.js disguiseLevel).
 import { rankIndex } from './society.js';
 import { fmtCoins } from '../core/math.js';
@@ -44,36 +46,36 @@ export const HIRES = {
   moknach: {
     team: 'rainbow', home: 'erantel', fee: 800, chaW: 1, refund: 'most', boss: 2, caution: 10,
     temper: 'Businesslike. A silver plate or better, or he charges half again for the risk; nothing to do with anyone the guards are after. He will not stand in a fight against anything ten levels above his own, and gives back most of what you paid for battles not fought.',
-    rank: 'silver', underRank: 1.5, karma: -40, bounty: 0, monster: 'refuse',
+    rank: 'silver', underRank: 1.5, karma: -40, bounty: 0, monster: 40,
   },
   belliba: {
     team: 'heavenwolf', home: 'erantel', fee: 600, chaW: 1.2, refund: 'half', boss: 2, share: 0.2,
     temper: 'A hunter. He has to like you, or you have to talk well: he works only with people he gets on with. Cheaper than the others, but he takes a fifth of the coin from every fight he is in, and gives back half of what you paid for battles not fought.',
-    likes: 10, likesCha: 13, karma: -40, bountyAt: 'erantel', monster: 'refuse',
+    likes: 10, likesCha: 13, karma: -40, bountyAt: 'erantel', monster: 30,
   },
   warden_ilse: {
     team: 'wardens', home: 'erantel', fee: 250, chaW: 0.8, refund: 'full', boss: 2,
     temper: 'Honourable. Iron plate or better, and only if the Lantern Wardens have no grudge against you; if they respect you she takes a quarter off. Nothing to do with a wanted man or a cruel one. If the contract ends early she gives back every coin for the battles not fought.',
-    rank: 'iron', rival: true, karma: -20, bounty: 0, monster: 'refuse',
+    rank: 'iron', rival: true, karma: -20, bounty: 0, monster: 50,
   },
   lakyus: {
     team: 'bluerose', home: 'capital', fee: 2500, chaW: 0.6, refund: 'full', boss: 2,
     temper: 'A priestess of the Water God and a noblewoman. Mithril plate, or a debt she owes you; a good name (karma 20 or better) and no bounty. She can tell the dead through any disguise, and will not fight beside them. Gives back every coin for battles not fought.',
     rank: 'mithril', debt: (S) => (S.flags?.['bluerose.saved'] && 'you got Gagaran and Tia out of Jaldabaoth\'s fire') || (S.riot?.choice === 'line' && 'you stood on the line the night the demons came') || null,
-    karma: 20, bounty: 0, monster: 'refuse', seesDead: true,
+    karma: 20, bounty: 0, monster: 70, seesDead: true,
   },
   gagaran: {
     team: 'bluerose', home: 'capital', fee: 1800, chaW: 0.5, refund: 'none', boss: 1,
     temper: 'A brawler. Gold plate, or show her you are worth it: strength (STR 16) or a drinking match won against her takes 40% off and will do instead of the plate. A little blood on your hands does not bother her; a lot does. No refunds, and a boss is just a bigger fight.',
-    rank: 'gold', brawl: true, karma: -60, bounty: 300, monster: 'refuse',
+    rank: 'gold', brawl: true, karma: -60, bounty: 300, monster: 30,
   },
   tia: {
     team: 'bluerose', home: 'capital', fee: 1500, chaW: 0.7, refund: 'none', boss: 2,
-    temper: 'A former assassin. Coin, paid up front, and no refunds; she asks nothing about your name or your past, and a bounty is your business.', monster: 'refuse',
+    temper: 'A former assassin. Coin, paid up front, and no refunds; she asks nothing about your name, your past or what you are, and a bounty is your business.', monster: 0,
   },
   tina: {
     team: 'bluerose', home: 'capital', fee: 1500, chaW: 0.7, refund: 'none', boss: 2,
-    temper: 'Tia\'s twin, and the same terms: coin up front, no refunds, no questions.', monster: 'refuse',
+    temper: 'Tia\'s twin, and the same terms: coin up front, no refunds, no questions.', monster: 0,
   },
   evileye: {
     team: 'bluerose', home: 'capital', fee: 5000, chaW: 0.4, refund: 'none', boss: 2,
@@ -110,8 +112,14 @@ export function terms(S, id, ctx) {
   else if (hiredIds(S).length >= MAX_HIRED) add(false, `You already have ${MAX_HIRED} commissioned: let one go first.`);
   // what you are
   if (ctx.heteromorph && H.monster !== 'kin') {
-    if (H.seesDead && ctx.undead) add(false, `${n.name.split(' ')[0]} sees the dead in you through any disguise, and will not fight beside you.`);
-    else if (ctx.exposed > 0.3) add(false, ctx.unhideable ? 'They can see what you are, and no disguise hides it well enough. Nobody here will fight beside a monster.' : 'They can see what you are. Nobody here will fight beside a monster (a disguise would help).');
+    const need = typeof H.monster === 'number' ? H.monster : null, st = Math.round(ctx.standing ?? 0), first = n.name.split(' ')[0];
+    if (H.seesDead && ctx.undead) {
+      if (need != null && st >= need && (ctx.karma || 0) >= 150) add(true, `${first} sees the dead in you, and has heard what you have done. She will fight beside you.`);
+      else add(false, `${first} sees the dead in you through any disguise, and will not fight beside you${need != null ? ` unless you have proved yourself beyond doubt (standing ${need} and karma 150; yours: ${st} and ${ctx.karma || 0})` : ''}.`);
+    } else if (ctx.exposed > 0.3) {
+      if (need != null && st >= need) add(true, need ? `They can see what you are, but they have heard what you have done (standing ${need}).` : 'They can see what you are, and do not care.');
+      else add(false, (ctx.unhideable ? 'They can see what you are, and no disguise hides it well enough. Nobody here will fight beside a monster' : 'They can see what you are. Nobody here will fight beside a monster (a disguise would help)') + (need != null ? `, until you have made a name for yourself (standing ${need}; yours: ${st}).` : '.'));
+    }
   }
   if (H.monster === 'kin' && ctx.undead) { mult *= 2 / 3; add(true, 'She knows what you are, and minds less than the living would (a third off).'); }
   // your plate

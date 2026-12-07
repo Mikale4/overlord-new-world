@@ -14,6 +14,7 @@
 import * as CAR from './careers.js';
 import { totalLevel } from './character.js';
 import { DAY, hourOf } from '../sim/time.js';
+import { NEEDS } from '../sim/monsterview.js';
 
 export const COURTS = {
   capital: {
@@ -38,7 +39,9 @@ export const gazefAlive = (S) => S.npcs?.gazef?.alive !== false && !past(S, 'mas
 export const fluderAtCourt = (S) => !past(S, 'ultimatum');
 export const knowsTomb = (S) => !!(S.flags?.['nazarick.seen'] || S.flags?.['ainz.met']);
 
-// Why you can't have an audience now ([] if you can). ctx: { rank (adventurer rank index), exposed, acceptance }
+// Why you can't have an audience now ([] if you can). ctx: { rank (adventurer rank index), exposed, acceptance, standing }
+// A monster seen for one is let in once it has proved itself: standing (sim/monsterview.js) 50 for the King, 35 for the
+// Emperor, who wants to know useful people whatever they are.
 export function audienceCheck(S, region, ctx = {}) {
   const C = COURTS[region], problems = [];
   if (!C) return ['There is no court here.'];
@@ -48,7 +51,7 @@ export function audienceCheck(S, region, ctx = {}) {
   const last = S.audiences?.[region];
   if (last != null && S.t - last < AGAIN_DAYS * DAY) problems.push(`${C.style} will not receive you again so soon (${Math.ceil((last + AGAIN_DAYS * DAY - S.t) / DAY)} more days).`);
   if (rep <= -20) problems.push(`${region === 'capital' ? 'The Crown' : 'The Empire'} counts you an enemy.`);
-  if (ctx.exposed > 0.3 && (ctx.acceptance === 'hostile' || ctx.acceptance === 'shunned')) problems.push(`The guards will not let what you are into ${C.style.replace('His', 'his')}'s presence.`);
+  if (monsterSeen(ctx) && (ctx.standing ?? 0) < NEEDS[region]) problems.push(`The guards will not let what you are into ${C.style.replace('His', 'his')}'s presence: not until you have made a name that ${C.style.replace('His', 'his')} will want to hear (standing ${NEEDS[region]}; yours: ${Math.round(ctx.standing ?? 0)}).`);
   if (region === 'capital') {
     const noble = S.title && S.title.realm === 'kingdom';
     if (!noble && (ctx.rank ?? 0) < MITHRIL && rep < 30) problems.push('Only nobles of the Kingdom, adventurers of mithril rank or better, and those the Crown thinks well of (standing 30) are received.');
@@ -59,6 +62,12 @@ export function audienceCheck(S, region, ctx = {}) {
   return problems;
 }
 const levelOf = (S) => (S.player ? totalLevel(S.player) : 0);
+const monsterSeen = (ctx) => ctx.exposed > 0.3 && (ctx.acceptance === 'hostile' || ctx.acceptance === 'shunned');
+// What the ruler says as the writ is sealed (answer: res.writ).
+export const WRIT_TEXT = {
+  capital: 'The King looks at you for a long moment: at what you are, and at what you have done. Then he beckons to the Chamberlain. "Write it," he says. "Under our seal. Whoever this is, whatever this is, they are under the protection of the Crown, and any man of ours who raises a hand to them answers to us." The court murmurs. The writ is in your hand before you leave the dais.',
+  arwintar: '"Something like you, offering to serve me." The Emperor smiles. "Yes. I collect useful things." A secretary is already writing. "A writ under my seal: in my Empire you are my servant, and nobody else\'s business. Do not make me regret it."',
+};
 
 // Granted: the gifts go, and the visit and the day are remembered.
 export function grant(S, region) {
@@ -99,6 +108,14 @@ export function answer(S, region, id, o = {}) {
   const res = { rep: {}, coin: 0 };
   if (id === 'swear') { res.rep.crown = 8; res.journal = 'You knelt in the throne room of the Valencia Palace and offered your sword to King Ramposa III.'; }
   if (id === 'serve') { res.rep.empire = 8; res.journal = 'You offered your services to Emperor Jircniv in the throne hall of the Imperial Palace. He will remember the offer; he remembers everything.'; }
+  // A monster who has proved itself and kneels before the throne seen for what it is: the ruler takes it under his
+  // protection, by writ (the King only for a good name, karma 0 or better; the Emperor asks only that you be useful).
+  // In that realm your standing rises by the writ's weight (sim/monsterview.js WRIT), and guards who stop you stand down.
+  const realm = region === 'capital' ? 'crown' : 'empire';
+  if ((id === 'swear' || id === 'serve') && monsterSeen(o.ctx || {}) && !S.flags?.['writ.' + realm] && (region !== 'capital' || (S.player?.karma || 0) >= 0)) {
+    res.flag = 'writ.' + realm; res.writ = true;
+    res.journal += ` ${region === 'capital' ? 'The King' : 'The Emperor'} gave you a writ under his seal: in his ${region === 'capital' ? 'Kingdom' : 'Empire'} you are under his protection, whatever you are.`;
+  }
   if (id === 'tomb') {
     res.flag = `court.told.${region}`;
     res.coin = tombPrice(S, region);

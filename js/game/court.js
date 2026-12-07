@@ -174,7 +174,7 @@ export class CourtAudience {
       if (res.title) g.journal(`King Ramposa III made you ${CAR.titleName(S)} in the throne room of the Valencia Palace. You are now ${CAR.styledName(S)}.`, true);
       g.sfx?.(res.title || res.coin > 0 ? 'levelup' : 'coin');
       this.stage = 'after'; this.doneAt = S.t;
-      this.say(this.rulerName(), this.reply(id, res), [{ label: 'Bow, and step back', fn: () => this.dismissed() }]);
+      this.say(this.rulerName(), this.reply(id, res) + (res.writ ? `\n\n${CT.WRIT_TEXT[region]}` : ''), [{ label: 'Bow, and step back', fn: () => this.dismissed() }]);
     };
     this.say(this.rulerName(), `${this.roomText()}\n\n${this.greeting()}`, asks.map((a) => ({ label: a.id === 'reward' ? `${a.label} (${a.coin}c)` : a.label, fn: () => done(a.id) })));
   }

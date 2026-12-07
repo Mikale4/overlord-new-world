@@ -55,18 +55,18 @@
   "auto3": {
    "meta": {
     "name": "Mihe",
-    "lvl": 19,
+    "lvl": 20,
     "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "10:35 pm",
-    "day": 2,
-    "real": 1796676909347,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxdr1jqb81a32e"
+    "date": "3rd of the Lower Fire Month",
+    "time": "12:53 pm",
+    "day": 3,
+    "real": 1796679272590,
+    "place": "E-Rantel",
+    "ver": "mxdsg77yb69f65"
    },
-   "ver": "mxdr1jqb81a32e",
-   "real": 1796676909347,
-   "dsha": "ba17f5c182fd8ffc7a8abb9fabb96f0b0a5e517f"
+   "ver": "mxdsg77yb69f65",
+   "real": 1796679272590,
+   "dsha": "32c83c197fe57297d3f821cd9b8fd022c72ede05"
   }
  }
 }

@@ -424,6 +424,12 @@ export class Game {
     if (!S) { this.ui?.toast('That save could not be read.'); return false; }
     return this.loadState(S);
   }
+  // A fight's autosave stands you beside the enemy: once per load, say there is a moment to get away.
+  loadGraceNote() {
+    if (this.loadNoted === this.loadedAt) return;
+    this.loadNoted = this.loadedAt;
+    this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
+  }
   loadState(S) {
     S.settings = this.settings;
     S.made ||= {};
@@ -460,6 +466,7 @@ export class Game {
       else this.enterWorld(null);
     } finally { this.loading = false; }
     this.lastAutosave = Date.now();
+    this.loadedAt = performance.now(); // enemies right beside you stand off for a moment (game/entities.js updatePack)
     this.ui.toast('Loaded.');
     if (S.abroad && !this.city) this.ui.openAbroad();
     return true;

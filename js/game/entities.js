@@ -25,6 +25,9 @@ export const GUARD_ROLES = new Set(['guard', 'captain', 'undead_guard']);
 export const GUARD_RANGE = 14;
 
 const NPC_RADIUS = 70, NPC_DROP = 90, PACK_DROP = 120;
+// After a load: groups met within the first LOAD_WINDOW ms stand off for LOAD_GRACE seconds (no fight from walking
+// into them for the first 11 of those: see updatePack, where contact starts a fight once cool is 9 or less)
+export const LOAD_WINDOW = 10000, LOAD_GRACE = 20;
 
 // A fight is loud. Other groups that hear one (out to EARSHOT paces from you in the open, half that with a wall
 // or a hill in the way) come to it if they are kin of those you fight, and keep clear of it if not. Kin: the
@@ -695,6 +698,17 @@ export class Entities {
     const hostile = pack.hostile !== false;
     const aggro = this.aggroOf(pack);
     if (!pack.loc && !pack.raid && !pack.riot && !pack.lone && d > PACK_DROP) { this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck); robbers who stopped a wagon are its to clear (game/lonewagon.js)
+    // Just after a save is loaded, a group that is upon you (a fight's own autosave stands you right beside them)
+    // gives you what getting away from them would: they go back to their places, walking into them starts nothing
+    // for a while, and they only start looking for you again once you have had time to get clear.
+    const L = this.g.loadedAt;
+    if (L && pack.loadSeen !== L) {
+      pack.loadSeen = L;
+      if (hostile && performance.now() - L < LOAD_WINDOW && d < aggro + 6) {
+        pack.cool = Math.max(pack.cool, LOAD_GRACE); pack.state = 'return'; pack.notice = 0;
+        this.g.loadGraceNote?.();
+      }
+    }
     // Noticing you takes a moment (the notice meter over them shows it: game/noticeview.js). How fast depends on
     // what they can see and hear of you (noticeRate): up close, in front of them and running, about half a
     // second; at the edge of their senses, a few seconds; walking up behind them, or keeping a wall between you,

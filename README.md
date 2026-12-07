@@ -1014,6 +1014,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   when one has, they and the guards near them confront you. A guard who sees the crime, or catches your hand in
   their own pocket, knows you at once. Any other guard who hears the cry turns to look and is already half way to
   noticing you. If you run or talk your way out, they leave you alone for a while.
+- **Loading a save never throws you straight back into a fight** (game/entities.js updatePack; tests/loadgrace.test.mjs).
+  Every fight autosaves first, so losing one puts you back beside the enemy. Loading then gives you what getting
+  away from them would: groups close by go back to their places, a note says you have a few seconds, walking into
+  them starts nothing for about ten seconds, and they only start looking for you again after twenty. Stay where
+  you are and they come for you; groups you meet once the load is behind you get no such grace.
 - **Any guard takes your fine** (game/dialogue.js fineOpt; tests/fines.test.mjs): when they stop you, when they
   square up to you or surround you for a monster, or when you simply walk up and talk to one. Paying clears that
   town's bounty. It does not make a monster welcome: the guard still stands in your way, and you still have to talk,

@@ -42,15 +42,15 @@
     "lvl": 21,
     "race": "Ghost",
     "date": "3rd of the Lower Fire Month",
-    "time": "12:53 pm",
+    "time": "12:54 pm",
     "day": 3,
-    "real": 1796681352269,
+    "real": 1796686826799,
     "place": "E-Rantel",
-    "ver": "mxdtorwt299620"
+    "ver": "mxdwy4342b3f33"
    },
-   "ver": "mxdtorwt299620",
-   "real": 1796681352269,
-   "dsha": "7f702989cb3afae6ea8092f0d917fff36615bb5e"
+   "ver": "mxdwy4342b3f33",
+   "real": 1796686826799,
+   "dsha": "5c12a1cf4729ca30e4a674e6d410efb6b99b19ec"
   },
   "auto3": {
    "meta": {
@@ -60,12 +60,12 @@
     "date": "3rd of the Lower Fire Month",
     "time": "12:53 pm",
     "day": 3,
-    "real": 1796680126924,
+    "real": 1796681352269,
     "place": "E-Rantel",
-    "ver": "mxdsyifg9b1dfc"
+    "ver": "mxdtorwt299620"
    },
-   "ver": "mxdsyifg9b1dfc",
-   "real": 1796680126924,
+   "ver": "mxdtorwt299620",
+   "real": 1796681352269,
    "dsha": "7f702989cb3afae6ea8092f0d917fff36615bb5e"
   }
  }

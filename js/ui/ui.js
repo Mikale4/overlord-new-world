@@ -709,7 +709,7 @@ export class UI {
     const s = this.g.settings;
     const m = this.open('small', `<h2>Settings</h2>
       <label>Graphics <select id="gfx">${[['quality', 'Quality: everything in full'], ['fast', 'Fast: for phones and slow graphics']].map(([v, n]) => `<option ${QL.graphicsOf(s) === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
-      <p class="muted" style="font-size:12px;margin:2px 0 8px">Fast keeps the render scale at 1× and the view at 3 chunks at most, draws people past 30 m as one simple body, skips land lost in fog, and leaves out the vignette and the blur behind panels.${QL.isPhone() && QL.graphicsOf(s) !== 'fast' ? ' <b>If the game is slow on this phone, try Fast.</b>' : ''}</p>
+      <p class="muted" style="font-size:12px;margin:2px 0 8px">Fast keeps the render scale at 1× and the view at 3 chunks at most, draws people past 30 m as one simple body and past 35 m (horses and the coach too) as a few plain blocks, skips land lost in fog, redraws the mini-map 15 times a second, and leaves out the vignette and the blur behind panels.${QL.isPhone() && QL.graphicsOf(s) !== 'fast' ? ' <b>If the game is slow on this phone, try Fast.</b>' : ''}</p>
       <label>View distance <select id="vd">${[3, 4, 5, 6, 7].map((v) => `<option ${s.viewDistance === v ? 'selected' : ''} value="${v}">${v} chunks (${v * 32} blocks)</option>`).join('')}</select></label>
       <label>Render scale <select id="pr">${[0.75, 1, 1.25, 1.5, 2].map((v) => `<option ${s.pixelRatio === v ? 'selected' : ''} value="${v}">${v}×</option>`).join('')}</select></label>
       <label>Time flow <select id="ts">${[10, 20, 30].map((v) => `<option ${s.timeScale === v ? 'selected' : ''} value="${v}">${v}× (a day lasts ${Math.round(1440 / v)} real minutes)</option>`).join('')}</select></label>
@@ -717,6 +717,7 @@ export class UI {
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
       <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>
       <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
+      <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
@@ -727,7 +728,7 @@ export class UI {
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
     m.querySelector('[data-apply]').onclick = () => {
       s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
-      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value;
+      s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
       this.g.saveSettings(); this.g.applySettings();
       this.toast('Settings applied.');

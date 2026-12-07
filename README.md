@@ -3383,6 +3383,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   skip the block patterns' work where a pattern is too small to see, keep hidden models' and the terrain's positions
   from being worked out again every frame, and let go of chunks half a chunk past the view, none of which changes
   the picture.
+- **Show frame rate** (Settings; off unless you turn it on): a small box at the top of the screen, between the HUD
+  panels, over everything, in every mode. Every half second it shows the frames a second (green at 50 and over,
+  yellow from 30, red under 30), the game's own work per frame (the rest of a slow frame is the graphics chip's), the
+  slowest frame in that half second (a stutter), and the graphics setting and render scale in use.
 
 ## Not finished yet
 

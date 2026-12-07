@@ -101,8 +101,65 @@ function buildFar(model) {
 // neck still rises at the front and the coach's canvas is pale over its brown bed: a couple of hundred triangles
 // for a beast of twenty thousand, a few hundred for the coach's hundred and twenty thousand.
 const PARTS = ['head', 'armL', 'armR', 'legL', 'legR', 'torso', 'hips'];
-const VA = new THREE.Vector3(), VB = new THREE.Vector3(), VC = new THREE.Vector3(), TB = new THREE.Box3(), EB = new THREE.Box3();
-const MAX_BLOCKS = 48, AX = ['x', 'y', 'z'];
+const VA = new THREE.Vector3(), VB = new THREE.Vector3(), VC = new THREE.Vector3();
+const MAX_BLOCKS = 48;
+// The cells of one geometry in its own space, cut by its size at scale k: [{ min, max, r, g, b, w }]. Worked out once
+// per geometry (a horse's parts are shared by every horse of its colouring), in plain arrays: a part can be tens of
+// thousands of faces, and this runs while the game is being played.
+const CELLS = new WeakMap();
+function cellsOf(g, k, mc) {
+  const key = Math.round(k * 100) + (g.attributes.color ? '' : ':' + (mc ? mc.getHex() : 'w'));
+  let byKey = CELLS.get(g);
+  if (!byKey) CELLS.set(g, (byKey = new Map()));
+  if (byKey.has(key)) return byKey.get(key);
+  if (!g.boundingBox) g.computeBoundingBox();
+  const bb = g.boundingBox, mn = [bb.min.x, bb.min.y, bb.min.z], sz = [bb.max.x - mn[0], bb.max.y - mn[1], bb.max.z - mn[2]];
+  const long = sz[0] >= sz[1] && sz[0] >= sz[2] ? 0 : sz[1] >= sz[2] ? 1 : 2, n = [1, 1, 1], st = [1, 1, 1];
+  // cells about 45 cm across, in a part more than 90 cm that way: four at most along its length, three across
+  for (let a = 0; a < 3; a++) { const len = sz[a] * k; n[a] = len <= 0.9 ? 1 : Math.min(a === long ? 4 : 3, Math.max(2, Math.round(len / 0.45))); st[a] = sz[a] / n[a] || 1; }
+  const box = new Float64Array(64 * 6), col = new Float64Array(64 * 4);
+  for (let c = 0; c < 64; c++) { box.fill(Infinity, c * 6, c * 6 + 3); box.fill(-Infinity, c * 6 + 3, c * 6 + 6); }
+  const P = g.attributes.position, Cl = g.attributes.color, I = g.index, N = I ? I.count : P.count;
+  const v = new Float64Array(9), vi = [0, 0, 0], lo = [0, 0, 0], hi = [0, 0, 0], s0 = [0, 0, 0], s1 = [0, 0, 0];
+  const ex0 = [new Float64Array(4), new Float64Array(4), new Float64Array(4)], ex1 = [new Float64Array(4), new Float64Array(4), new Float64Array(4)], fr = [new Float64Array(4), new Float64Array(4), new Float64Array(4)];
+  const mr = mc?.r ?? 1, mg = mc?.g ?? 1, mb = mc?.b ?? 1;
+  for (let t = 0; t + 2 < N; t += 3) {
+    for (let c = 0; c < 3; c++) { const i = I ? I.getX(t + c) : t + c; vi[c] = i; v[c * 3] = P.getX(i); v[c * 3 + 1] = P.getY(i); v[c * 3 + 2] = P.getZ(i); }
+    const ax = v[3] - v[0], ay = v[4] - v[1], az = v[5] - v[2], bx = v[6] - v[0], by = v[7] - v[1], bz = v[8] - v[2];
+    const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx, w = Math.sqrt(cx * cx + cy * cy + cz * cz);
+    if (!(w > 0)) continue;
+    const cr = Cl ? (Cl.getX(vi[0]) + Cl.getX(vi[1]) + Cl.getX(vi[2])) / 3 : mr, cg = Cl ? (Cl.getY(vi[0]) + Cl.getY(vi[1]) + Cl.getY(vi[2])) / 3 : mg, cb = Cl ? (Cl.getZ(vi[0]) + Cl.getZ(vi[1]) + Cl.getZ(vi[2])) / 3 : mb;
+    // the face's extent cut to each cell it crosses (the faces are the model's flat sides, so this is exact), and its
+    // colour shared out by how much of it is in each
+    for (let a = 0; a < 3; a++) {
+      const l = Math.min(v[a], v[a + 3], v[a + 6]), h = Math.max(v[a], v[a + 3], v[a + 6]), top = n[a] - 1, d = h - l;
+      let a0 = Math.floor((l - mn[a]) / st[a] + 1e-6), a1 = Math.ceil((h - mn[a]) / st[a] - 1e-6) - 1;
+      a0 = a0 < 0 ? 0 : a0 > top ? top : a0; a1 = a1 < a0 ? a0 : a1 > top ? top : a1;
+      lo[a] = l; hi[a] = h; s0[a] = a0; s1[a] = a1;
+      for (let s = a0; s <= a1; s++) {
+        const e0 = Math.max(l, mn[a] + s * st[a]), e1 = Math.min(h, mn[a] + (s + 1) * st[a]);
+        ex0[a][s] = e0; ex1[a][s] = e1; fr[a][s] = d > 1e-9 ? Math.max(0, e1 - e0) / d : 1;
+      }
+    }
+    for (let i = s0[0]; i <= s1[0]; i++) for (let j = s0[1]; j <= s1[1]; j++) for (let l = s0[2]; l <= s1[2]; l++) {
+      const id = (i * 4 + j) * 4 + l, b = id * 6, f = w * fr[0][i] * fr[1][j] * fr[2][l];
+      if (ex0[0][i] < box[b]) box[b] = ex0[0][i];
+      if (ex0[1][j] < box[b + 1]) box[b + 1] = ex0[1][j];
+      if (ex0[2][l] < box[b + 2]) box[b + 2] = ex0[2][l];
+      if (ex1[0][i] > box[b + 3]) box[b + 3] = ex1[0][i];
+      if (ex1[1][j] > box[b + 4]) box[b + 4] = ex1[1][j];
+      if (ex1[2][l] > box[b + 5]) box[b + 5] = ex1[2][l];
+      col[id * 4] += f * cr; col[id * 4 + 1] += f * cg; col[id * 4 + 2] += f * cb; col[id * 4 + 3] += f;
+    }
+  }
+  const out = [];
+  for (let c = 0; c < 64; c++) {
+    const b = c * 6, w = col[c * 4 + 3];
+    if (w > 0 && box[b] <= box[b + 3] && box[b + 1] <= box[b + 4] && box[b + 2] <= box[b + 5]) out.push({ min: [box[b], box[b + 1], box[b + 2]], max: [box[b + 3], box[b + 4], box[b + 5]], r: col[c * 4], g: col[c * 4 + 1], b: col[c * 4 + 2], w });
+  }
+  byKey.set(key, out);
+  return out;
+}
 // Each part of a model that is not a person, as it stands: [{ box (in the part's own space), T (to the model's), r, g, b, w }]
 function partBlocks(model) {
   const U = model.userData, skip = new Set([U.shadow, U.far, U.far2].filter(Boolean)), out = [];
@@ -111,38 +168,10 @@ function partBlocks(model) {
   model.traverseVisible((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
     for (let p = o; p && p !== model; p = p.parent) if (skip.has(p)) return;
-    const g = o.geometry, P = g.attributes.position;
-    if (!P || !P.count) return;
-    if (!g.boundingBox) g.computeBoundingBox();
-    const T = new THREE.Matrix4().multiplyMatrices(INV, o.matrixWorld), bb = g.boundingBox, sz = bb.getSize(new THREE.Vector3()), k = T.getMaxScaleOnAxis();
-    const long = sz.x >= sz.y && sz.x >= sz.z ? 'x' : sz.y >= sz.z ? 'y' : 'z', n = {}, step = {};
-    // cells about 45 cm across, in a part more than 90 cm that way: four at most along its length, three across
-    for (const a of AX) { const len = sz[a] * k; n[a] = len <= 0.9 ? 1 : Math.min(a === long ? 4 : 3, Math.max(2, Math.round(len / 0.45))); step[a] = sz[a] / n[a] || 1; }
-    const cells = new Map(), cellAt = (i, j, l) => { const id = (i * 4 + j) * 4 + l; let c = cells.get(id); if (!c) cells.set(id, (c = { box: new THREE.Box3(), T, r: 0, g: 0, b: 0, w: 0 })); return c; };
-    const span = (a) => { const top = n[a] - 1, f = (v) => Math.min(top, Math.max(0, v)), s0 = f(Math.floor((TB.min[a] - bb.min[a]) / step[a] + 1e-6)); return [s0, Math.max(s0, f(Math.ceil((TB.max[a] - bb.min[a]) / step[a] - 1e-6) - 1))]; };
-    const Cl = g.attributes.color, mc = o.material?.color, N = g.index ? g.index.count : P.count, at = (i) => (g.index ? g.index.getX(i) : i);
-    for (let t = 0; t + 2 < N; t += 3) {
-      const i0 = at(t), i1 = at(t + 1), i2 = at(t + 2);
-      VA.fromBufferAttribute(P, i0); VB.fromBufferAttribute(P, i1); VC.fromBufferAttribute(P, i2);
-      TB.makeEmpty().expandByPoint(VA).expandByPoint(VB).expandByPoint(VC);
-      const w = VB.sub(VA).cross(VC.sub(VA)).length();
-      const cr = Cl ? (Cl.getX(i0) + Cl.getX(i1) + Cl.getX(i2)) / 3 : mc?.r ?? 1, cg = Cl ? (Cl.getY(i0) + Cl.getY(i1) + Cl.getY(i2)) / 3 : mc?.g ?? 1, cb = Cl ? (Cl.getZ(i0) + Cl.getZ(i1) + Cl.getZ(i2)) / 3 : mc?.b ?? 1;
-      // the face's extent cut to each cell it crosses (the faces are the model's flat sides, so this is exact), and its
-      // colour shared out by how much of it is in each
-      const [x0, x1] = span('x'), [y0, y1] = span('y'), [z0, z1] = span('z');
-      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) for (let l = z0; l <= z1; l++) {
-        EB.copy(TB);
-        let frac = 1;
-        for (const [a, s] of [['x', i], ['y', j], ['z', l]]) {
-          EB.min[a] = Math.max(TB.min[a], bb.min[a] + s * step[a]); EB.max[a] = Math.min(TB.max[a], bb.min[a] + (s + 1) * step[a]);
-          const d = TB.max[a] - TB.min[a];
-          if (d > 1e-9) frac *= Math.max(0, EB.max[a] - EB.min[a]) / d;
-        }
-        const c = cellAt(i, j, l);
-        c.box.union(EB); c.r += w * frac * cr; c.g += w * frac * cg; c.b += w * frac * cb; c.w += w * frac;
-      }
-    }
-    for (const c of cells.values()) if (!c.box.isEmpty() && c.w > 0) out.push(c);
+    const g = o.geometry;
+    if (!g.attributes.position?.count) return;
+    const T = new THREE.Matrix4().multiplyMatrices(INV, o.matrixWorld);
+    for (const c of cellsOf(g, T.getMaxScaleOnAxis(), o.material?.color)) out.push({ box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)), T, r: c.r, g: c.g, b: c.b, w: c.w });
   });
   return out;
 }

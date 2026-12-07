@@ -83,6 +83,7 @@ import * as MS from '../rpg/milestones.js';
 import * as LR from '../rpg/lair.js';
 import * as MV from '../sim/monsterview.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
+import { FpsMeter } from '../ui/fps.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
@@ -142,7 +143,7 @@ export function lockChance(grade, skill, dex, thief) {
 const SETTINGS_KEY = 'overlord_nw_settings';
 // The share of maximum MP each character gets back when a battle ends, won, lost or fled: a breath caught.
 export const MP_AFTER_BATTLE = 0.15;
-export const DEFAULT_SETTINGS = { graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1 };
+export const DEFAULT_SETTINGS = { graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
 const store = {
@@ -197,8 +198,10 @@ export class Game {
     const loop = (ts) => {
       const dt = Math.min(0.05, (ts - this.last) / 1000);
       this.last = ts;
+      const t0 = performance.now();
       try { this.update(dt); } catch (e) { console.error(e); this.ui?.error?.(e); }
       this.input.endFrame();
+      try { (this.fps ||= new FpsMeter(() => this.settings)).frame(ts, performance.now() - t0); } catch (e) { console.error(e); }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

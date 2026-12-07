@@ -715,3 +715,11 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .acct p { margin: 4px 0; }
 .acctform label { display: flex; flex-direction: column; gap: 4px; text-align: left; }
 .acctform input { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: rgba(0,0,0,0.35); color: inherit; }
+
+/* the frame rate (Settings > Show frame rate, ui/fps.js): small, at the top between the HUD panels, over everything */
+.fpsmeter { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 3px 5px; border-radius: 6px; background: rgba(8,6,10,0.78); color: #d8cfba; font: 600 9px/1.25 system-ui, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fpsmeter[hidden] { display: none; }
+.fpsmeter b { font-size: 12px; line-height: 1.2; }
+.fpsmeter.good b { color: #86e08a; }
+.fpsmeter.fair b { color: #f2d266; }
+.fpsmeter.poor b { color: #ff8070; }

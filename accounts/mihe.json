@@ -3,5 +3,22 @@
  "salt": "1476abb72f7030d4c587d9f766795eb9",
  "hash": "ac9fc2bdc48a745bb92dc926658c02aea97b98118a1ce527ee8a335e7ae45043",
  "created": 1796647896934,
- "slots": {}
+ "slots": {
+  "auto": {
+   "meta": {
+    "name": "Nice",
+    "lvl": 1,
+    "race": "Orc",
+    "date": "1st of the Lower Fire Month",
+    "time": "07:55",
+    "day": 1,
+    "real": 1796593571920,
+    "place": "E-Rantel",
+    "ver": "mxd9rqfa6e4968"
+   },
+   "ver": "mxd9rqfa6e4968",
+   "real": 1796593571920,
+   "dsha": "1646d8a0d61f95af70a9f991d5c3bad6c78dd5e8"
+  }
+ }
 }

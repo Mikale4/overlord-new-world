@@ -813,7 +813,7 @@ export class Entities {
       m.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
       m.rotation.y = e.yaw;
       if (m.userData.shadow) m.userData.shadow.visible = dist < Q.shadows;
-      const far = setFar(m, dist > Q.lod && e.kind !== 'comp');
+      const far = setFar(m, dist > Q.lod && e.kind !== 'comp' && (dist > Q.lod2 ? 2 : true));
       if (!far && dist < Q.animPeople) animate(m, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state);
     }
   }

@@ -3368,8 +3368,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - draws people and monsters past 30 m as one merged mesh each. A person becomes the classic blocky body in the
     same looks, about a quarter of the triangles. They still lie down in bed, and the full model comes back as you
     near. Their limbs stop moving at that distance;
+  - past 35 m, draws everyone as a few plain blocks in their own colours. A person is seven blocks: head, trunk,
+    hips, two arms and two legs, about 70 triangles. A horse, a wolf or the coach is a block for each part, with a
+    big part cut into a few so a horse's neck still rises and the coach's canvas stays pale over its bed. In
+    E-Rantel's market this takes the crowd and the coach at its stop from about 410,000 triangles to 70,000;
   - stops drawing land wholly lost in the fog, which in mist or rain is most of it;
   - draws fewer clouds;
+  - redraws the mini-map 15 times a second rather than every frame;
   - leaves out the vignette and the blur behind panels. The browser redoes both over the whole screen, at full
     resolution, every frame.
 

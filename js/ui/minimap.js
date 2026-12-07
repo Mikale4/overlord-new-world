@@ -18,6 +18,7 @@ import { plural } from '../rpg/combat.js';
 import * as WAR from '../rpg/war.js';
 import * as TR from '../rpg/travel.js';
 import { REGIONS } from '../data/regions.js';
+import { profileOf } from '../render/quality.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -225,6 +226,11 @@ export class MiniMap {
     const g = this.g, W = g.world;
     if (this.world !== W) { this.world = W; this.tiles.clear(); this.svc = null; this.planImg = null; }
     if (!this.svc || performance.now() - this.svcAt > 5000) { this.svc = services(g); this.svcAt = performance.now(); }
+    // Fast (render/quality.js): drawn a set number of times a second, not every frame; a phone spends a few
+    // milliseconds a frame on it, and the marks on it move slowly
+    const hz = profileOf(g.settings).mapHz, now = performance.now();
+    if (hz && now - (this.drawnAt || 0) < 1000 / hz) return;
+    this.drawnAt = now;
     // sit under the clock panel, however tall the quest lines make it
     const hr = this.ui.hud.querySelector('.hud-r');
     if (hr) { const b = hr.getBoundingClientRect().bottom; if (b > 0 && Math.abs(b - (this.top || 0)) > 1) { this.top = b; this.el.style.top = `${Math.round(b + 8)}px`; } }

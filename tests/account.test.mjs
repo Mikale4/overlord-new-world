@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+// No network here: the real save program (RELAY_URL) is never asked, so these tests use the page's store, as claude.ai
+// does when the save program can't be reached. (The save program itself is tested in relay.test.mjs.)
+globalThis.fetch = async () => { throw new TypeError('no network in these tests'); };
 
 const A = await import('../js/game/account.js');
 const { Cloud, keyFor, nameProblem, passwordProblem, acctPrefix, READ_ONLY, REMEMBER } = A;
@@ -79,12 +82,22 @@ test('names: one account per name, whatever its case or spacing; basic passwords
   assert.ok(passwordProblem('123'));
 });
 
-test('no store (GitHub Pages, a saved copy): no accounts, saves stay on the device', async () => {
+test('no store and no save program: no accounts, saves stay on the device', async () => {
   const d = device(null);
-  await d.cloud.init(undefined);
+  await d.cloud.init(undefined, { relay: '' });
   assert.equal(d.cloud.status, 'off');
   assert.equal(d.cloud.account, null);
   assert.equal(d.cloud.prefix(), 'overlord_nw_save_');
+});
+
+test('the save program can\'t be reached and there is no store: signed out, told why, saves on the device', async () => {
+  const d = device(null);
+  await d.cloud.init(undefined);
+  assert.equal(d.cloud.backend.kind, 'relay');
+  assert.equal(d.cloud.status, 'out');
+  assert.match(d.cloud.problem, /can't be reached/);
+  assert.equal(d.cloud.prefix(), 'overlord_nw_save_');
+  await assert.rejects(d.cloud.signIn('Mira', 'cat5'), /can't be reached/);
 });
 
 test('creating an account claims its name: nobody else can take it, and only a hash of the password is kept', async () => {
@@ -174,14 +187,14 @@ test('big saves are split into parts; autosaves roll over by sharing parts, and 
   await e.cloud.init(e.claude); await e.cloud.signIn('Mira', 'cat5'); await settle(e.cloud);
   assert.equal((await e.cloud.fetch('auto')).data, data);
   // roll over: auto -> auto2 points at the same parts, then a new auto
-  d.cloud.copied('auto', 'auto2');
+  d.cloud.rotated();
   saveOn(d, 'auto', '{"n":2}', 2000);
   await settle(d.cloud);
   assert.equal(db.docs.get('accounts/mira/slots/auto2').ver, bigVer, 'auto2 points at the big save');
   assert.equal(parts().length, first + 1, 'the big save is still there, as auto2');
   // roll again twice: the big save falls off the end and its parts go
-  d.cloud.copied('auto2', 'auto3'); d.cloud.copied('auto', 'auto2'); saveOn(d, 'auto', '{"n":3}', 3000); await settle(d.cloud);
-  d.cloud.copied('auto2', 'auto3'); d.cloud.copied('auto', 'auto2'); saveOn(d, 'auto', '{"n":4}', 4000); await settle(d.cloud);
+  d.cloud.rotated(); saveOn(d, 'auto', '{"n":3}', 3000); await settle(d.cloud);
+  d.cloud.rotated(); saveOn(d, 'auto', '{"n":4}', 4000); await settle(d.cloud);
   assert.equal(parts().length, 3, 'one part for each of the three small saves left');
   assert.deepEqual(JSON.parse((await e.cloud.fetch('auto3')).data), { n: 2 });
 });

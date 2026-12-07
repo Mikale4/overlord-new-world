@@ -348,7 +348,8 @@ export class Game {
     else { S.pos = here; S.edits = this.world.serializeEdits(); }
     return JSON.stringify(S);
   }
-  save(slot = 'auto', quiet = false) {
+  // urgent: the page is being hidden or closed, so an account's upload isn't held back (game/account.js)
+  save(slot = 'auto', quiet = false, urgent = false) {
     if (!this.S || this.mode === 'battle') return false;
     // nothing is saved inside the Tomb (game/tomb.js): leave the game there and you are back to before it
     if (this.tomb) { if (!quiet) this.ui?.toast(this.tomb.noSave || 'Nothing can be saved inside the Great Tomb of Nazarick.'); return false; }
@@ -368,10 +369,10 @@ export class Game {
         // no room on this device at all: signed in, the save still goes up to your account
         if (!this.cloud?.account) throw e;
         store.del(P + slot); store.del(P + slot + '_meta');
-        this.cloud.saved(slot, data, meta);
+        this.cloud.saved(slot, { data, meta, urgent });
         return true;
       }
-      this.cloud?.saved(slot);
+      this.cloud?.saved(slot, { urgent });
       return true;
     } catch (e) { console.error(e); if (!quiet || !this.saveWarned) { this.saveWarned = true; this.ui?.toast('Save failed: ' + e.message); } return false; }
   }
@@ -392,9 +393,9 @@ export class Game {
         }
       } catch { store.del(P + 'auto3'); store.del(P + 'auto3_meta'); } // full: keep fewer
       // and the same online, where the autosaves roll over by pointing at the same saved parts
-      this.cloud?.copied('auto2', 'auto3'); this.cloud?.copied('auto', 'auto2');
+      this.cloud?.rotated();
     }
-    const ok = this.save('auto', true);
+    const ok = this.save('auto', true, ['hidden', 'closed', 'quit'].includes(why));
     if (ok) { this.lastAutosave = now; this.lastAutosaveWhy = why; this.ui?.autosaved?.(); }
     return ok;
   }
@@ -491,7 +492,7 @@ export class Game {
     } catch {
       if (!this.cloud?.account) throw new Error('There is no room left in this browser\'s storage. Delete a save first.');
       store.del(P + slot); store.del(P + slot + '_meta');
-      this.cloud.saved(slot, data, m);
+      this.cloud.saved(slot, { data, meta: m });
       return true;
     }
     this.cloud?.saved(slot);

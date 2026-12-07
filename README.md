@@ -18,8 +18,9 @@ npm start           # Node 20+, no dependencies to install; serves http://localh
 ```
 
 Any static server works (set `PORT` to change the port `npm start` uses). Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves), and
-any of them can be exported to a file and imported on another browser or device. On claude.ai the game also has
-**accounts** (below), which keep your saves online so they are on every device you sign in from.
+any of them can be exported to a file and imported on another browser or device. The game also has **accounts**
+(below), which keep your saves online, in this repository's `saves` branch, so they are on every device you sign in
+from.
 
 Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 
@@ -1305,28 +1306,42 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the text, see whose save it is (name, level, race, day, place), pick the slot it goes into, and load it. A file
   that is not a save from this game, a damaged or cut-short one, or one from a newer version is refused with the
   reason, and nothing is overwritten.
-- **Accounts** (`js/game/account.js`). Sign in on the title screen with a name and a password, and your saves are
-  kept online: make an account on your PC, sign in on your phone, and Continue picks up where the PC left off.
+- **Accounts** (`js/game/account.js`, `server/worker.js`). Sign in on the title screen with a name and a password,
+  and your saves are kept online: make an account on your PC, sign in on your phone, and Continue picks up where the
+  PC left off. It works from the GitHub Pages site, so anyone you send the link to can make an account and play on
+  any device.
+  - **Where they are kept:** in this repository, on its `saves` branch (the site is built from `main`, so saving
+    never changes the game). `accounts/<name>.json` holds an account and what is in each of its slots;
+    `data/<name>/<version>.txt` holds each save, gzipped (a fresh game is about 20 KB). Each save is a commit.
+  - **The save program** (`server/worker.js`) is a small Cloudflare Worker that writes there for the game. The page
+    can't hold a key to the repository, since anyone could read it out of the page and rewrite the game with it, so
+    the Worker holds the key (a GitHub token that can change only this repository's files) and does only what
+    accounts need: make one, sign in, and list, read, write, roll over and delete that account's saves. Setting it
+    up: deploy `server/worker.js` as a Worker, add the secrets `GITHUB_TOKEN` (a fine-grained token with Contents:
+    read and write on this repository) and `SESSION_SECRET` (any long random text), and put the Worker's address in
+    `RELAY_URL` at the top of `js/game/account.js`.
   - Each name belongs to one account. Names ignore case and extra spaces ("Mira", "mira" and " MIRA " are the same
-    name), and a name is claimed under a short lease, so two people taking it at the same moment can't both get it.
-  - Passwords are basic: 4 characters or more. Only a salted PBKDF2 hash is kept, never the password itself.
-  - The device you sign in on remembers you until you sign out. If the password changes on another device, the
-    others sign out.
+    name). A new account's file can't be written over one that is already there, so if two people take a name at
+    the same moment, only the first gets it.
+  - Passwords are basic: 4 characters or more. The game sends a slow PBKDF2 hash of the password, never the
+    password, and the Worker keeps only a salted SHA-256 of that. Signing in gives the device a session key (signed
+    with `SESSION_SECRET`) that it keeps until you sign out.
   - A new account takes in the saves already on the device.
   - Every save is written on the device first and then uploaded, so nothing waits on the network and nothing is lost
-    offline. Large saves are gzipped (a fresh game is about 87 KB, 18 KB packed) and split into parts that fit the
-    store. A slot only points at its parts once they are all written, so a save cut off halfway never breaks the
-    last good one.
-  - The autosaves roll over online by sharing parts, and parts no slot points at are cleared.
-  - Signing in, and any save made on another device (seen live), brings the newer copy of each slot down. A save
-    newer here, such as one made offline, goes up. A slot deleted on one device goes on the others.
+    offline. A slot only points at its save file once the file is written, so a save cut off halfway never breaks
+    the last good one.
+  - The autosave goes up at most every three minutes, since each is a commit and GitHub limits how fast they come.
+    It goes up at once when you leave or hide the page, and a save to a numbered slot is never held back.
+  - The autosaves roll over online by pointing at the same save files, and files no slot points at are deleted.
+  - Signing in, and any save made on another device (checked every 45 seconds while the game is open), brings the
+    newer copy of each slot down. A save newer here, such as one made offline, goes up. A slot deleted on one device
+    goes on the others.
   - The Load screen marks a save made on another device. If it hasn't been brought down yet, it is fetched when you
     load or export it.
-  - Accounts need the page's online store, which only claude.ai gives (the `db` capability). Elsewhere (GitHub Pages,
-    a copy saved to disk) the title says saves stay on the device, as before.
-  - On claude.ai, a person can make an account or save to one only with edit access to the page. Someone with view
-    access can sign in and load, but their saves stay on their device, and the game tells them why.
-  - The protection is basic, as asked: anyone who can read the page's data could read the hashes and the saves.
+  - If the save program can't be reached, signed-in devices keep saving locally and upload when it is back. On
+    claude.ai, if the save program can't be reached when the page opens, the page's own online store (the `db`
+    capability) is used instead, as before; those accounts are separate from the repository's.
+  - The protection is basic, as asked: the repository is public, so anyone could read the saves and the hashes.
     Don't use a password you use anywhere else.
 - **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
   in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
@@ -3425,7 +3440,7 @@ js/render/               three.js renderer (sky, light, weather, tone mapping, b
 js/audio/                synthesised sound and music
 js/game/                 Game (modes, exploration, interaction, saves), entities, physics, input,
                          dialogue, story scenes, battle view, the notice meter (noticeview.js), save files
-                         (saveio.js), inside the Tomb (tomb.js), a floor's people at their days
+                         (saveio.js), accounts (account.js), inside the Tomb (tomb.js), a floor's people at their days
                          (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js), the other
                          floors a guest is taken to, their arches and who may enter (floor.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
@@ -3445,6 +3460,7 @@ js/data/                 races, classes, abilities, items, monsters, blocks, ord
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
+server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch
 tests/                   headless tests (node --test)
 ```
 

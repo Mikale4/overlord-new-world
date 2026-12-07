@@ -263,13 +263,13 @@ export class UI {
   // The line under the title menu: who you are signed in as, and whether your saves are up to date online.
   accountLine() {
     const c = this.g.cloud;
-    if (!c || c.status === 'off') return '<p class="muted"><small>Saves are kept on this device. Accounts, which carry your saves to your other devices, work when the game is opened on claude.ai while you are signed in there.</small></p>';
+    if (!c || c.status === 'off') return '<p class="muted"><small>Accounts aren\'t available here, so saves are kept on this device. (Export a save to take it to another device.)</small></p>';
     if (c.status === 'checking') return '<p class="muted"><small>Looking for accounts…</small></p>';
     if (!c.account) {
       return `<p class="muted"><small>${c.problem ? esc(c.problem) + ' ' : ''}Not signed in: saves are kept on this device only. Sign in to have them on any device.</small></p>
         <div class="row"><button class="btn" data-a="signin">Sign in</button><button class="btn" data-a="create">Create account</button></div>`;
     }
-    const note = { syncing: 'Syncing your saves…', synced: 'Your saves are online: sign in on any device to play them.' }[c.status] || c.problem || '';
+    const note = { syncing: 'Syncing your saves…', synced: 'Your saves are online: sign in on any device to play them.', waiting: 'Saved on this device. Your latest autosave goes up to your account within a few minutes.' }[c.status] || c.problem || '';
     return `<p class="acctname">Signed in as <b>${esc(c.account.name)}</b></p><p class="muted"><small>${esc(note)}</small></p>
       <div class="row"><button class="btn" data-a="signout">Sign out</button></div>`;
   }

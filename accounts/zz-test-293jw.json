@@ -11,12 +11,18 @@
   "auto": {
    "meta": {
     "name": "Ren",
-    "real": 1796645319758,
-    "ver": "mxd88h1q367358"
+    "lvl": 1,
+    "race": "Human",
+    "date": "1st of the Lower Fire Month",
+    "time": "07:00",
+    "day": 1,
+    "real": 1796645435910,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxd8ayo6eb1386"
    },
-   "ver": "mxd88h1q367358",
-   "real": 1796645319758,
-   "dsha": "8306fb5198abbf758e72de955d37929f5192bf69"
+   "ver": "mxd8ayo6eb1386",
+   "real": 1796645435910,
+   "dsha": "0968f81a5e54dd16dc91f8189c3d2c4436f6b55b"
   },
   "auto2": {
    "meta": {

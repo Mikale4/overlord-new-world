@@ -22,6 +22,22 @@
   },
   "auto2": {
    "meta": {
+    "name": "Nice",
+    "lvl": 1,
+    "race": "Orc",
+    "date": "1st of the Lower Fire Month",
+    "time": "07:55",
+    "day": 1,
+    "real": 1796593571920,
+    "place": "E-Rantel",
+    "ver": "mxd9rqfa6e4968"
+   },
+   "ver": "mxd9rqfa6e4968",
+   "real": 1796593571920,
+   "dsha": "1646d8a0d61f95af70a9f991d5c3bad6c78dd5e8"
+  },
+  "auto3": {
+   "meta": {
     "name": "Hime",
     "lvl": 14,
     "race": "Werewolf",
@@ -35,22 +51,6 @@
    "ver": "mxd9rqffec05c6",
    "real": 1796584633029,
    "dsha": "17959c50362f3305b5db6646938c47e8b3a7e0d8"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Hime",
-    "lvl": 7,
-    "race": "Werewolf",
-    "date": "1st of the Lower Fire Month",
-    "time": "11:56",
-    "day": 1,
-    "real": 1796579023144,
-    "place": "Great Forest of Tob",
-    "ver": "mxd9rqfhb8c15a"
-   },
-   "ver": "mxd9rqfhb8c15a",
-   "real": 1796579023144,
-   "dsha": "9b4a75f6ece906a9247a275184838f3d8f4da3bb"
   }
  }
 }

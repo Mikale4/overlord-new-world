@@ -35,8 +35,8 @@ test('the places that buy weapons are on the map, with their doors, what they bu
   assert.deepEqual([den.x, den.z], [825, 733]);
   for (const s of [smith, arm, den]) assert.ok(s.buys.includes('Weapons'), s.name);
   assert.equal(smith.keeper, 'Gerd Brenner');
-  assert.equal(smith.hours, '06:00–19:00, 21:00–22:30');
-  assert.equal(den.hours, '12:00–22:00');
+  assert.equal(smith.hours, '6:00 am–7:00 pm, 9:00 pm–10:30 pm');
+  assert.equal(den.hours, '12:00 pm–10:00 pm');
   // every door is a real door, inside the town it belongs to
   for (const s of svc) {
     const b = g.world.plan.buildings[s.id];
@@ -53,8 +53,8 @@ test('the places that buy weapons are on the map, with their doors, what they bu
 
 test('hours follow each person\'s day', () => {
   const g = makeGame();
-  assert.equal(hoursAt(g.S.npcs.smith_er, 'er_smithy'), '06:00–19:00, 21:00–22:30');
-  assert.equal(hoursAt({ ...g.S.npcs.smith_er, home: 'elsewhere' }, 'er_smithy'), '07:30–19:00');
+  assert.equal(hoursAt(g.S.npcs.smith_er, 'er_smithy'), '6:00 am–7:00 pm, 9:00 pm–10:30 pm');
+  assert.equal(hoursAt({ ...g.S.npcs.smith_er, home: 'elsewhere' }, 'er_smithy'), '7:30 am–7:00 pm');
 });
 
 test('quest targets point at the person or place the quest needs', () => {

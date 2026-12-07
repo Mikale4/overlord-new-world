@@ -18,13 +18,13 @@
 //   do(G, live)                          anything else
 import { presetModel, playAction } from '../render/models.js';
 import { findPath, moveBody } from './physics.js';
-import { MIN, HOUR, hourOf, dayOf } from '../sim/time.js';
+import { MIN, HOUR, hourOf, dayOf, fmtClock } from '../sim/time.js';
 import { resolveEvent, outcome, dueSoon, EVENT_BY_ID } from '../sim/director.js';
 import { MONSTERS } from '../data/monsters.js';
 import { modelForNPC } from './entities.js';
 
 const PACE = 700; // blocks an hour, on foot and in a hurry: how long it takes to get to an event you go to
-const hm = (t) => { const h = hourOf(t); return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; };
+const hm = fmtClock;
 
 export class Live {
   constructor(g) { this.g = g; this.run = null; }

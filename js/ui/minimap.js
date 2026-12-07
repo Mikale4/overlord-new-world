@@ -19,6 +19,7 @@ import * as WAR from '../rpg/war.js';
 import * as TR from '../rpg/travel.js';
 import { REGIONS } from '../data/regions.js';
 import { profileOf } from '../render/quality.js';
+import { fmtHour } from '../sim/time.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -61,7 +62,7 @@ export function hoursAt(n, b, flags = {}) {
     at.push(s.act !== 'sleep' && (s.anchor === 'work' || (s.anchor === 'home' && n.home === b)));
   }
   if (at.every(Boolean)) return 'day and night';
-  const f = (k) => { const h = (k % 48) / 2; return `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`; };
+  const f = (k) => fmtHour((k % 48) / 2);
   const out = [];
   for (let k = 0; k < 48; k++) {
     if (!at[k] || at[(k + 47) % 48]) continue; // the start of a stretch

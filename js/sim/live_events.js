@@ -136,7 +136,8 @@ export const LIVE = {
     { m: -20, say: ['Gazef Stronoff', 'They are here for me, not for the village. We ride out and break their circle.'], go: [['gazef', [-30, 0], { run: true }], ['s1', [-29, 2], { run: true }], ['s2', [-29, -2], { run: true }]] },
     { m: -10, act: [['gazef', 'slash'], ['a1', 'cast']], say: ['Gazef Stronoff', 'Is that all the Theocracy has?'] },
     { m: 0, scene: true },
-    { m: 15, drop: ['w1', 'w2', 'w3', 'a1', 'a2', 's1', 's2', 'gazef'] },
+    // over as soon as the fight is: the angels erased, the casters taken, Gazef carried off (sunlightEnd tells it)
+    { m: 0, drop: ['w1', 'w2', 'w3', 'a1', 'a2', 's1', 's2', 'gazef'] },
   ] }),
   momon_registers: () => ({ at: { x: 706, z: 664 }, r: 14, view: 5, where: 'at the adventurers\' inn in E-Rantel', beats: [
     { m: -4, put: [['momon', 'momon', [-10, 0]], ['nabe', 'nabe', [-11, 1]]], go: [['momon', [-2, 0]], ['nabe', [-3, 1]]], say: ['Someone at a table', 'Look at that armour. Copper plate, though.'] },

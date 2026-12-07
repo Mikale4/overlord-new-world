@@ -16,7 +16,7 @@ import * as Q from '../sim/quests.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
 import { upcoming, divergences } from '../sim/director.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
-import { fmtDate, fmtClock, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
+import { fmtDate, fmtClock, fmtHour, fmtDay, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
 import { startingKit, RACE_KITS } from '../data/kits.js';
 import { lookForChar, modelForChar } from '../game/entities.js';
@@ -515,7 +515,7 @@ export class UI {
       </div>
       <div class="hud-r">
         <div class="clock">${fmtClock(S.t)} <small>${partOfDay(h)}</small></div>
-        <div class="date">${fmtDate(S.t)}</div>
+        <div class="date"><b>${fmtDay(S.t)}</b> · ${fmtDate(S.t)}</div>
         <div class="wx">${esc(w.label)}${S.lantern ? ' · Lantern' : ''}</div>
         <div class="reg">${esc(this.regionName || '')}</div>
         ${quest ? `<div class="hquest"><b>${esc(quest.title)}</b><span>${esc(Q.questProgressText(quest, qctx))}${Q.questReady(quest, qctx) ? ' — ready' : ''}</span>${quest.race ? `<span class="race">${esc(S.teams[quest.race.team]?.short || S.teams[quest.race.team]?.name || 'A rival team')} report back ${fmtClock(quest.race.until)}, ${fmtDate(quest.race.until)}</span>` : ''}</div>` : ''}
@@ -612,7 +612,7 @@ export class UI {
     const autos = this.g.listSaves().filter((s) => s.slot.startsWith('auto') && s.meta);
     const heirs = this.g.heirsNow?.() || []; // a grown child of yours can go on (game.js inherit)
     const sc = el('div', 'screen death');
-    sc.innerHTML = `<div class="title-box"><h1>You died</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)}.</p><p class="muted">The New World does not care that you were special somewhere else.</p>
+    sc.innerHTML = `<div class="title-box"><h1>You died</h1><p>Killed by ${esc(by)} on ${fmtDate(this.g.S.t)} (${fmtDay(this.g.S.t).toLowerCase()} in the New World).</p><p class="muted">The New World does not care that you were special somewhere else.</p>
       ${heirs.length ? `<p>${heirs.length > 1 ? 'Your grown children are' : 'Your grown child is'} still living. Go on as ${heirs.length > 1 ? 'one of them' : heirs[0].sex === 'f' ? 'her' : 'him'}, with everything you leave behind:</p>` : ''}
       <div class="col tmenu">${heirs.map((k) => `<button class="btn big" data-a="heir" data-id="${esc(k.id)}">Go on as ${esc(k.name)} <small>your ${k.sibling ? (k.sex === 'f' ? 'sister' : 'brother') : k.sex === 'f' ? 'daughter' : 'son'} · Lv ${k.lvl || 1} ${esc(CLASSES[k.trade]?.name || 'Fighter')}</small></button>`).join('')}${autos.map((a, i) => `<button class="btn ${i || heirs.length ? '' : 'big'}" data-a="load" data-slot="${a.slot}">${i ? 'An earlier autosave' : 'Load the latest autosave'} <small>${esc(this.saveWhen(a.meta))}</small></button>`).join('')}<button class="btn" data-a="saves">Load another save</button><button class="btn" data-a="title">Title screen</button></div></div>`;
     this.setScreen(sc);
@@ -1189,7 +1189,7 @@ export class UI {
   }
   tab_journal(body) {
     const S = this.g.S;
-    body.innerHTML = `<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDate(j.t)} ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
+    body.innerHTML = `<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDay(j.t)} · ${fmtDate(j.t)}, ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
   }
 
   tab_map(body) {
@@ -1953,7 +1953,7 @@ export class UI {
       const th = mine && !why ? g.warThreat(id) : null;
       const waves = (b.waves || []).length;
       return `<div class="qcard war"><b>${esc(b.title)}</b>
-        <small>${esc(goal[b.objective])}${b.night ? ' · at night' : ''} · marches ${march != null ? when(march) : `${String(b.hours[0] % 24).padStart(2, '0')}:00 to ${String(b.hours[1] % 24).padStart(2, '0')}:00`} · ${count(b.ally)} of ours against ${count(b.enemy)}${waves ? `, more of them coming in ${waves} wave${waves > 1 ? 's' : ''}` : ''}</small>
+        <small>${esc(goal[b.objective])}${b.night ? ' · at night' : ''} · marches ${march != null ? when(march) : `${fmtHour(b.hours[0])} to ${fmtHour(b.hours[1])}`} · ${count(b.ally)} of ours against ${count(b.enemy)}${waves ? `, more of them coming in ${waves} wave${waves > 1 ? 's' : ''}` : ''}</small>
         <p>${esc(b.brief)}</p>
         <small class="muted">Won: ${b.reward.merit} merit, ${fmtCoins(b.reward.coin)} pay${b.karma ? ' · the men you will kill are farmers' : ''}</small>
         ${why ? `<p class="muted">${esc(why)}</p>` : `<div class="row">${th ? this.threatChip(th) : ''}<button class="btn primary" data-march="${id}">${march > S.t ? 'Wait and march with them' : 'March with them'}</button></div>`}</div>`;
@@ -2713,7 +2713,7 @@ export class UI {
     const g = this.g, S = g.S, from = opts.stop, n = opts.n || null;
     if (g.mode === 'explore') g.mode = n ? 'dialogue' : 'menu';
     const heads = 1 + S.party.length;
-    const clock = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+    const clock = (h) => fmtHour(h, true);
     const when = (t) => { const d = dayOf(t) - dayOf(S.t); return `${fmtClock(t)}${d === 1 ? ' tomorrow' : d > 1 ? ` in ${d} days` : ''}`; };
     let html = `<h2>The Borderland Post</h2>
       <p class="muted">A covered coach with a driver and a hired guard on the bench, running along the road from E-Rantel's north gate to Hollin Hamlet and back, calling at the Roadside Waystation and Carne Village. It leaves each end of the line every two hours from ${clock(CO.DEPARTS[0])} to ${clock(CO.DEPARTS[CO.DEPARTS.length - 1])}. A coach stands waiting at each stop from half an hour before the first call of the day until half an hour after the last; your horse goes tied behind it. Fares are by distance, per head. Robbers sometimes try it.${n ? ' It stops at the signpost on the road just below the stable.' : ''}</p>

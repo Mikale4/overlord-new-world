@@ -20,7 +20,7 @@
 // elsewhere in the Tomb, and the door they leave and come back by); within: [[from hour, to hour, door]] (someone who
 // lives on another floor and is only here for those hours, coming and going by that door), with elsewhere: where
 // they are the rest of the time. A door is a place of the floor's (game/household.js walks them to and from it).
-import { dayOf, hourOf } from '../sim/time.js';
+import { dayOf, hourOf, fmtHour } from '../sim/time.js';
 
 const KIND = (act) => (act === 'sit' || act === 'sleep' ? act : 'stand');
 
@@ -97,7 +97,7 @@ export function household({ folk, places, meetings, floor, rounds = 'going from 
       const key = pl ? `${pl.doing}|${!p.follows && Array.isArray(p.day.find(([a, b]) => h >= a && h < b)?.[2]) ? 'round' : pl.place}` : `away|${where}`;
       if (!cur || cur.key !== key) { cur = { key, from: h, to: h + 0.25, pl, where }; out.push(cur); } else cur.to = h + 0.25;
     }
-    const hh = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+    const hh = (h) => fmtHour(h, true);
     return out.map((c) => `${hh(c.from)} to ${hh(c.to % 24)}: ${!c.pl ? c.where : c.key.endsWith('|round') ? `${c.pl.doing}, ${rounds}` : c.pl.doing.includes(placeName(c.pl.place)) ? c.pl.doing : `${c.pl.doing}, ${placeName(c.pl.place)}`}`);
   }
   return { folk, F, places, meetings, floor, planOf, spotsOf, layout, placeName, whereNow, dayPlan };

@@ -292,7 +292,7 @@ test('talking to them: who they are and what they are doing, the favour of being
   assert.equal(N.favor, f0 + 2, 'received by her: a little favour with the Tomb');
   assert.ok(person(g, 'pestonya').talking, 'she stops to talk');
   pick(g, /work/);
-  assert.match(g.shown.text, /day on the floor:\n00:00 to /);
+  assert.match(g.shown.text, /day on the floor:\n12:00 am to /);
   pick(g, /record/);
   assert.match(g.shown.text, /Race: not established/);
   assert.match(g.shown.text, /this game draws them/);

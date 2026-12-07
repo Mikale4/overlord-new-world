@@ -56,6 +56,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 **Time — not compressed**
 - The clock runs at 20× real time by default (10× or 30× in Settings): one in-game day is about 72 real minutes.
   Sleeping, waiting and travelling advance time honestly; the world simulation runs for every skipped minute.
+- Times are on the 12-hour clock with am and pm ("7:30 pm", "12:00 am" for midnight), on the HUD and everywhere
+  else: shop hours, the coach board, war marches, the Tomb's daily rounds, the time an event will come. Under the
+  clock the HUD shows the day you are on, counted from the day you arrived (**Day 1**, **Day 2**...), beside the
+  calendar date; the journal dates every entry the same way (tests/clock.test.mjs).
 - 42 canon events run on their own schedule, starting the day you arrive: the knights' raids on frontier villages,
   Carne and Gazef, the Sunlight Scripture, Momon and Nabe in E-Rantel, Hamsuke, Clementine and the Dance of Death,
   the Shalltear incident, the lizardmen war, the Re-Estize capital troubles, the Katze Plains massacre (around day 160),
@@ -157,7 +161,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Take part** (or **Stay and take part** if you are already there): you hurry there, the time passing on the
     way, and it plays out around you on the game clock. Its people walk in and talk (their lines show as subtitles
     at the bottom of the screen), the fighting is real fighting you can join, and its choices come at its turning
-    point. Walk away before that and it goes on without you, to the end it would have had.
+    point. Walk away before that and it goes on without you, to the end it would have had. Once it is over, its
+    people leave as the story has them: after the Sunlight Scripture, the angels, the casters, Gazef and his men are
+    gone from the field the moment the scene closes, not left standing about.
   - **Carry on as usual:** it happens without you, and you hear of it later.
   - **Let the time pass until it is over:** the clock runs on until it has happened, and you are told what came of it.
   - Events you can watch this way: the raids on Hollin and Carne, the Sunlight Scripture, Momon at the inn, Momon
@@ -1902,7 +1908,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   big and loud, so monsters notice them from a quarter further off. Battles are fought on foot; you are back in
   the saddle when one ends.
 - **The Borderland Post.** A coach runs along the road from E-Rantel's north gate to Hollin Hamlet, calling at the
-  Roadside Waystation and Carne Village. It leaves each end of the line every two hours from 07:00 to 17:00 and
+  Roadside Waystation and Carne Village. It leaves each end of the line every two hours from 7 am to 5 pm and
   takes about 26 minutes end to end. Each stop is a signpost with a lantern and a bench by the road, and through
   the day a coach stands waiting on the road beside it, its team in harness and the driver on the bench: from half
   an hour before the first call there until half an hour after the last (about 06:30 to 18:00). After that the
@@ -2044,7 +2050,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     it out, the villagers and their names and sayings, the chiefs' levels, and Zenberu being raised right after the
     battle.
 - **Zaryusu's single combat with Zenberu** (sim/director.js zaryusu_duel, game/lakeduel.js; tests/lakeduel.test.mjs).
-  On day 31 at 15:00, two days before the first army comes, Zaryusu Shasha walks out along the Dragon Tusk's
+  On day 31 at 3 pm, two days before the first army comes, Zaryusu Shasha walks out along the Dragon Tusk's
   causeway, with Crusch Lulu if she is free, to ask the tribe into the alliance against the dead. You are asked
   about it if it concerns you (you are of the lake, you stand well with the lizardmen, you have met Zaryusu, or one of
   the tribes is with you) or if you are within 60 blocks of the Dragon Tusk. On its deck Zenberu stands in a ring of
@@ -2744,7 +2750,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   wood. Everything else you see is this game's too: the cavern, its streets and buildings, the inn's name, every
   name (made the way the books name dwarves, like Gondo Firebeard), every post and every price.
 - **The Sorcerer King at Feo Jera** (sim/director.js dwarf_visit and feo_berkana, game/feojera.js;
-  tests/feojera.test.mjs). On day 176, if you are in Feo Jera, the garrison bell rings at 10:00: the quagoa, six
+  tests/feojera.test.mjs). On day 176, if you are in Feo Jera, the garrison bell rings at 10 am: the quagoa, six
   and their clan lord, have come over the bridge into the garrison's yard, and the captain and three soldiers fall
   back to the gate tunnel. Behind them a robed figure in a crown walks over the bridge with two girls, the dark elf
   Aura and the vampire Shalltear, raises a hand, and two Death Knights stand up in the wall's gateway. Then:

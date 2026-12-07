@@ -26,7 +26,7 @@ import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GA
 import { Live } from './live.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
-import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock } from '../sim/time.js';
+import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock, fmtDay } from '../sim/time.js';
 import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt } from '../world/geo.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { RNG, clamp, fmtCoins, uid, hashStr } from '../core/math.js';
@@ -319,7 +319,7 @@ export class Game {
     this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
     Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
-    this.ui.toast(`${fmtDate(S.t)}, ${fmtClock(S.t)}`);
+    this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);
     this.autosave('start', true);
   }
   enterWorld(at) {

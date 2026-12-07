@@ -16,11 +16,16 @@ export function calendar(t) {
   const year = Math.floor((START_MONTH + Math.floor(d / DAYS_PER_MONTH)) / 12);
   return { day: d, month: m, monthName: MONTHS[m], dom: dm, year, hour: hourOf(t) };
 }
-export function fmtClock(t) {
-  const h = hourOf(t);
-  const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+// A time of day on the 12-hour clock: "7:05 am", "12:00 pm" for noon, "12:30 am" for half past midnight. h in hours
+// (any number: 25 is 1:00 am); round: to the nearest minute, else the minute it is in.
+export function fmtHour(h, round = false) {
+  const m = ((round ? Math.round(h * 60) : Math.floor(h * 60 + 1e-6)) % 1440 + 1440) % 1440;
+  const hh = Math.floor(m / 60), mm = m % 60;
+  return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`;
 }
+export function fmtClock(t) { return fmtHour(hourOf(t)); }
+// The day you are on, counting from the day you arrived: "Day 1", "Day 2"...
+export const fmtDay = (t) => `Day ${dayOf(t) + 1}`;
 export function fmtDate(t) {
   const c = calendar(t);
   const suf = (n) => (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');

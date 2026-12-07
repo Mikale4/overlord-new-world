@@ -389,7 +389,7 @@ test('Lord Vorlund walks the First Floor each morning and the Third each afterno
   assert.match(deepWhereNow('vorlund', at(d, 15.5)), /Now: on the Third Floor/);
   assert.match(deepWhereNow('vorlund', at(d, 12)), /Now: on the Second Floor, in the Great Hall, sitting in the high seat/);
   assert.match(H.f2.whereNow('vorlund', at(d, 10.5)), /Away: on the First Floor/);
-  assert.match(H.f2.dayPlan(H.f2.F.vorlund, d).join('\n'), /10:00 to 11:00: on the First Floor.*\n.*\n15:00 to 16:00: on the Third Floor/);
+  assert.match(H.f2.dayPlan(H.f2.F.vorlund, d).join('\n'), /10:00 am to 11:00 am: on the First Floor.*\n.*\n3:00 pm to 4:00 pm: on the Third Floor/);
   // on the First Floor: he comes in by the arch of the stair down at ten, walks the galleries, and leaves by it at eleven
   const g = guest(3), S = g.S, P = g.player.body.pos;
   go(g, 'The First Floor');
@@ -414,7 +414,7 @@ test('Lord Vorlund walks the First Floor each morning and the Third each afterno
   g.tomb.use(e);
   assert.equal(g.shown.title, 'Lord Vorlund, Warden of the Catacombs');
   pick(g, /Ask about their work/);
-  assert.match(g.shown.text, /00:00 to 08:00: sitting in the high seat/);
+  assert.match(g.shown.text, /12:00 am to 8:00 am: sitting in the high seat/);
 });
 
 // talk to one of them at an hour of the day; what they say
@@ -515,7 +515,7 @@ test('Wick goes up to the Glacier after noon, and Orvhal takes the Gate to the l
   assert.equal(H.f7.planOf(H.f7.F.orvhal, d, 20.5), null);
   assert.equal(H.f10.layout(at(d, 20.5)).orvhal.meeting, 'books10');
   assert.match(deepWhereNow('orvhal', at(d, 20.5)), /Now: on the Tenth Floor/);
-  assert.match(H.f7.dayPlan(H.f7.F.orvhal, d).join('\n'), /20:00 to 21:00: at the Great Library on the Tenth Floor/);
+  assert.match(H.f7.dayPlan(H.f7.F.orvhal, d).join('\n'), /8:00 pm to 9:00 pm: at the Great Library on the Tenth Floor/);
   // they come and go by the arch at the head of the lake, the arch on the snow, and the Gates
   assert.equal(H.f4.F.wick.out[0][3], 'arch4'); assert.equal(H.f5.F.wick.within[0][2], 'arch5');
   assert.equal(H.f7.F.orvhal.out[0][3], 'gate7'); assert.equal(H.f10.F.orvhal.within[0][2], 'gate10');

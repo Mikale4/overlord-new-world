@@ -195,7 +195,7 @@ test('Gerd offers the work in conversation, but only while his forge is lit', ()
   node = g.dialogueFor('npc', { npc: gerd });
   const r = opt().fn();
   assert.match(r.text, /forge is banked/);
-  assert.match(r.text, /works the forge \d\d:\d\d–/);
+  assert.match(r.text, /works the forge \d{1,2}:\d\d [ap]m–\d{1,2}:\d\d [ap]m/);
   // nobody else offers it
   const falk = g.dialogueFor('npc', { npc: S.npcs.armory_er });
   assert.ok(!falk.opts.some((o) => /melt down/.test(o.label)));

@@ -44,6 +44,22 @@
     "date": "2nd of the Lower Fire Month",
     "time": "10:35 pm",
     "day": 2,
+    "real": 1796676909347,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxdr1jqb81a32e"
+   },
+   "ver": "mxdr1jqb81a32e",
+   "real": 1796676909347,
+   "dsha": "ba17f5c182fd8ffc7a8abb9fabb96f0b0a5e517f"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
+    "lvl": 19,
+    "race": "Ghost",
+    "date": "2nd of the Lower Fire Month",
+    "time": "10:35 pm",
+    "day": 2,
     "real": 1796676603086,
     "place": "Re-Estize Borderlands",
     "ver": "mxdquzf28760d1"
@@ -51,22 +67,6 @@
    "ver": "mxdquzf28760d1",
    "real": 1796676603086,
    "dsha": "53adb523286da7e24f6a52907e615575c9c543ac"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 17,
-    "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "20:00",
-    "day": 2,
-    "real": 1796673474254,
-    "place": "Carne Village",
-    "ver": "mxdozx72b59a80"
-   },
-   "ver": "mxdozx72b59a80",
-   "real": 1796673474254,
-   "dsha": "b519bf8de731a9c0f19c921ddb4d5d84375e1e04"
   }
  }
 }

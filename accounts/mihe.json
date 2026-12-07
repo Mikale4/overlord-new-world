@@ -39,6 +39,22 @@
   "auto2": {
    "meta": {
     "name": "Mihe",
+    "lvl": 17,
+    "race": "Ghost",
+    "date": "2nd of the Lower Fire Month",
+    "time": "13:21",
+    "day": 2,
+    "real": 1796667008999,
+    "place": "Katze Plains",
+    "ver": "mxdl5cknf49a63"
+   },
+   "ver": "mxdl5cknf49a63",
+   "real": 1796667008999,
+   "dsha": "9d87127b6edfd024a72c3d9147a0105188fce732"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
     "lvl": 15,
     "race": "Ghost",
     "date": "2nd of the Lower Fire Month",
@@ -51,22 +67,6 @@
    "ver": "mxdkch4xf0f824",
    "real": 1796665661889,
    "dsha": "488825eeab61a233aae6320a0a78d8e21881d5dc"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 15,
-    "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "12:07",
-    "day": 2,
-    "real": 1796664216546,
-    "place": "Eastern Hills",
-    "ver": "mxdjhhwi43715b"
-   },
-   "ver": "mxdjhhwi43715b",
-   "real": 1796664216546,
-   "dsha": "19bb020ad9f9c09bcdccea4059e6ebe6a070c58f"
   }
  }
 }

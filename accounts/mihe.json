@@ -25,16 +25,16 @@
     "name": "Mihe",
     "lvl": 21,
     "race": "Ghost",
-    "date": "4th of the Lower Fire Month",
-    "time": "12:07 pm",
-    "day": 4,
-    "real": 1796696096765,
+    "date": "5th of the Lower Fire Month",
+    "time": "12:00 am",
+    "day": 5,
+    "real": 1796696269377,
     "place": "E-Rantel",
-    "ver": "mxe2gsu5652ea1"
+    "ver": "mxe2ki0x6b5f05"
    },
-   "ver": "mxe2gsu5652ea1",
-   "real": 1796696096765,
-   "dsha": "f6c47f8a92f638a0f805987b3e81cd6cc0841bf1"
+   "ver": "mxe2ki0x6b5f05",
+   "real": 1796696269377,
+   "dsha": "b54adaed49631fac0ac9f733b48aa711016240fa"
   },
   "auto2": {
    "meta": {

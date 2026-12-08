@@ -245,6 +245,7 @@ export class BattleView {
       ud.anim = null; ud.act = null; ud.nudge = null;
       m.position.copy(this.wpos(u.x, u.z));
       if (!u.alive && !ud.dead) { ud.dead = true; ud.label?.classList.add('dead'); }
+      else if (u.alive && ud.dead) { ud.dead = false; ud.label?.classList.remove('dead'); } // raised (Raise Dead)
     }
     for (const uid of [...this.models.keys()]) if (!b.units.some((u) => u.uid === uid)) this.removeModel(uid);
     this.lunged = []; this.actCtx = null; this.shot = null; this.disp = b.snap();
@@ -421,6 +422,11 @@ export class BattleView {
   }
   forecastFor(cell, id, item, ap) {
     const u = this.cur, b = this.b;
+    if (!item && ABILITIES[id]?.revive) { // Raise Dead: who lies there, and what they get up with
+      const A = ABILITIES[id], v = b.fallenAt(u, cell[0], cell[1]);
+      this.showFc(`<div class="fc-head">${icon(abilityIcon(A))} ${esc(A.name)}</div>${v ? `<div class="fc-row friend"><b>${esc(v.name)}</b><span class="fc-heal">back up with ${b.reviveHp(v, A)}/${v.maxHp} HP</span></div>` : '<div class="fc-row"><small>No one fallen here.</small></div>'}`, this.wpos(cell[0], cell[1]));
+      return;
+    }
     const area = this.sel ? this.areaOf(cell[0], cell[1]) : [cell];
     const A = item ? null : ABILITIES[id];
     const name = item ? ITEMS[item].name : A.name;
@@ -681,6 +687,7 @@ export class BattleView {
       case 'resist': if (m) this.float(m, 'Resisted', 'miss'); await this.wait(0.08); break;
       case 'status': if (m) this.onStatus(e, m); await this.wait(0.06); break;
       case 'death': await this.onDeath(e, m, u); break;
+      case 'revive': await this.settle(); if (m) await this.onRevive(e, m); break;
       case 'morph': if (m && u) await this.onMorph(e, m, u); break;
       case 'wave': this.sfx('alert'); this.banner(e.side === 'enemy' ? 'More of them' : 'Help is here', 'Reinforcements', 'turn'); await this.wait(0.4); break;
       case 'rout': {
@@ -985,6 +992,20 @@ export class BattleView {
     const lastFoe = u && u.side === 'enemy' && !this.b.units.some((v) => v.alive && v.side === 'enemy');
     if (lastFoe || u?.boss) { this.slowmo(0.25, 0.9); this.frameShot(m.position, m.position, 1.4); this.shot.dist = 6.5; }
     await this.wait(lastFoe ? 0.5 : 0.25);
+  }
+  // Raise Dead, Resurrection: the fallen stand up where they lay (or beside it), in a column of light.
+  async onRevive(e, m) {
+    const ud = m.userData;
+    ud.dead = false; ud.anim = null; ud.act = null;
+    ud.label?.classList.remove('dead');
+    m.position.copy(this.wpos(e.x, e.z));
+    this.sfx('heal', {}, m);
+    this.vfx.heal(m.position);
+    this.vfx.glow(this.chest(m), 2.2, 0xfff0a0, 0.6);
+    this.float(m, `+${e.amount}`, 'heal');
+    this.callout(m, 'Raised', 'gold');
+    this.frameShot(m.position, m.position, 1.2);
+    await this.wait(0.6);
   }
   // A unit changes form mid-fight: a burst of colour, the old body swapped for the new one where it stood.
   async onMorph(e, m, u) {

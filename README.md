@@ -817,6 +817,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Martial Art: Instant Counter, 2 turns. Its manual is sold at the Armoury from Silver rank, and anyone whose
       job teaches martial arts can learn it.
   - A Samurai's counter is drawn from the sheath when the blade is sheathed, with the Drawn Blade bonus.
+- **How the auto battle plays these combinations** (your companions on Auto, and every enemy):
+  - **Counters, on both sides.** On Guard and Mind's Eye are weighed by the counters they will draw: the foes in
+    reach, and nearly all of those taunted to you. A sword master surrounded by foes he taunted closes his eyes. Taunt
+    is worth more when Mind's Eye will be ready next turn. An attacker counts the counter it risks on every blow that
+    lands, so a foe with Sixfold Slash goes for the fighter who can't answer, not the one On Guard.
+  - **Damage buffs** (Ability Boost, Rage, Bless, Flame Blade and the like) are weighed by the best strike they
+    make bigger, weapon arts and every cut of a multi-hit art included.
+  - **Flame Blade and a draining weapon** count on every blow that lands. Draining is worth nothing against the
+    undead and constructs.
+  - **A three-turn look ahead.** It compares a plain attack now with what each choice leaves for its next turns,
+    counting cooldowns, SP and MP. A fighter whose Sixfold Slash is back next turn boosts himself first, then cuts.
+    Against a foe one blow from death, it just strikes.
+  - Tests: `tests/ai_combos.test.mjs`.
 - Every effect leans on the stat it should:
   - **Spells.** Arcane and necromantic spells (Spell power), plus an arcane caster's MP, come from Intelligence.
     Nature spells (Nature power), divine magic (Healing power), and a druid's or cleric's MP come from Wisdom.
@@ -836,6 +849,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - A class teaches each spell at the level where a character who has just met that class's prerequisites can cast
   it. The one exception is the Priest's Raise Dead (5th tier, divine caster level 20). The sheet lists such spells
   as waiting, with the caster level they need, and a level-up names every spell it makes castable.
+- **Raise Dead** (Priest level 10) and **Resurrection** (7th tier, from its tome) work in and out of battle:
+  - **In battle:** an ally who has fallen in this fight and lies next to the caster gets back up, with 30% of their
+    HP (Resurrection: all of it). Their ailments and spells are gone and they go to the back of the turn order. They
+    rise where they fell, or beside it if someone is standing there. Summoned creatures leave no body, and a body
+    Animate Dead has taken can't be raised. One raised and alive when the fight ends is not injured.
+  - A foe raised by its own priest and cut down again gives no experience or loot the second time.
+  - **Outside battle**, from the character sheet: heals a companion's battle wound (Injured) and brings them up to
+    at least 30% HP (Resurrection: full).
+  - The auto battle raises a fallen friend when there is still fight left. It weighs the raise by what the friend
+    will deal for the rest of the fight, and by less if foes would cut them down again where they lie.
+  - Tests: `tests/revive.test.mjs`.
 - Equipment slots with level requirements; class training decides which weapons and armour ranks you can use
   without penalty (others are allowed but cost accuracy, evasion and spellcasting). 231 items, materials from iron to
   adamantite. Hand wraps and knuckles add to bare-fist damage.
@@ -1627,7 +1651,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Locate Object points to the nearest unopened chest in the wild.
   - Clairvoyance and Crystal Monitor show every band of monsters near you.
   - Create Fortress gives you a safe night's rest anywhere in the wild.
-  - Resurrection brings a fallen companion back whole.
+  - Resurrection mends a companion's battle wound and brings them back to full health. In battle it raises a fallen
+    ally whole (see Raise Dead).
   - Greater Teleportation takes no time.
   - Gate also brings through companions you left waiting.
 - **New rules:**

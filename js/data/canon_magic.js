@@ -188,8 +188,8 @@ sp('napalm', 'Napalm', 7, 'arcane', 'spell', { cd: 2, range: 8, aoe: 1, target: 
   (a) => `A pillar of clinging fire on a 3×3 area within 8 cells: ${D(a)} to everyone in it, allies included, and an 80% chance to keep Burning. The ground burns for 3 turns.`);
 sp('phoenix_flame', 'Phoenix Flame', 7, 'divine', 'spell', { cd: 3, range: 7, aoe: 1, target: 'cell', dtype: 'fire', ...roll(7, 0.9, 'heal'), vs: { undead: 1.5 } },
   (a) => `A firebird stoops on a 3×3 area within 7 cells: ${D(a)} to everyone in it, ×1.5 against the undead.`);
-sp('resurrection', 'Resurrection', 7, 'divine', 'heal', { range: 1, target: 'ally', revive: 1, field: true, fieldOnly: true },
-  'Outside battle: bring a fallen companion back whole. Their battle wounds are gone and they stand at full health.');
+sp('resurrection', 'Resurrection', 7, 'divine', 'heal', { cd: 6, range: 1, target: 'ally', revive: 1, field: true },
+  'In battle: an ally who has fallen in this fight, lying next to you, gets back up at full health, at the back of the turn order. Outside battle: heals a companion\'s battle wound (Injured) and restores them to full health.');
 sp('shining_burst', 'Shining Burst', 7, 'divine', 'spell', { cd: 2, range: 8, aoe: 2, target: 'cell', dtype: 'holy', ...roll(7, 0.9, 'heal'), vs: { undead: 1.5, demon: 1.5 }, status: [['blind', 0.4, 2]] },
   (a) => `A blast of light on a 5×5 area within 8 cells: ${D(a)} to every enemy in it (×1.5 against undead and demons) and a 40% chance to Blind.`);
 sp('summon_angel_7', 'Summon Angel (7th Tier)', 7, 'divine', 'summon', { cd: 6, target: 'cell', range: 3, summon: { id: 'dominion_authority', n: 1, turns: 6 } },

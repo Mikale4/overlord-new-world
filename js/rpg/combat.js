@@ -694,6 +694,7 @@ export class Battle {
     const need = u.kind === 'char' && this.gearNeeds(u, ab.requires);
     if (need) return need;
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
+    if (ab.revive && !this.corpses.some((c) => this.fallenAt(u, c.x, c.z))) return 'No one has fallen';
     if (ab.kind === 'summon' && this.units.filter((v) => v.alive && v.summoner === u.uid).length >= 3) return 'Too many summons';
     return null;
   }
@@ -747,6 +748,7 @@ export class Battle {
     const out = [];
     if (ab.target === 'self') return [[fx, fz]];
     if (ab.charge) return this.chargeTargets(u, ab, fx, fz);
+    if (ab.revive) return this.reviveCells(u, ab, fx, fz);
     const hg = u.traits.has('highground') && isWeaponShot(u, ab, id);
     const ext = hg ? 4 : 0;
     for (let z = fz - mx - ext; z <= fz + mx + ext; z++) for (let x = fx - mx - ext; x <= fx + mx + ext; x++) {
@@ -858,6 +860,7 @@ export class Battle {
     // the story's equipment (data/canon_gear.js): a charge of a worn item spent (a wish)
     if (ab.itemCharges && u.ref) this.spendItemCharge(u, ab.itemCharges);
     if (ab.kind === 'summon') return this.doSummon(u, ab, tx, tz), true;
+    if (ab.revive) return this.revive(u, ab, tx, tz), true;
     if (ab.blink) { // Dimensional Move: step through space to a free cell
       if (this.free(tx, tz)) { u.x = tx; u.z = tz; this.emit({ type: 'teleport', uid: u.uid, x: u.x, z: u.z, text: `${u.name} steps through space.` }); }
       return true;
@@ -1292,10 +1295,48 @@ export class Battle {
     }
     return got;
   }
+  // Raise Dead, Resurrection: an ally of u who fell in this fight and lies at (x,z). Not a summoned thing (it is gone
+  // when it falls), and not one whose body is no longer there (Animate Dead took it for the other side).
+  fallenAt(u, x, z) {
+    for (let i = this.corpses.length - 1; i >= 0; i--) {
+      const c = this.corpses[i];
+      if (c.x !== x || c.z !== z || !c.uid || c.side !== u.side) continue;
+      const v = this.units.find((w) => w.uid === c.uid && !w.alive && !w.summoner && !w.left && w.side === u.side);
+      if (v && this.revivePlace(x, z)) return v;
+    }
+    return null;
+  }
+  // where one raised at (x,z) stands: where they fell, or beside it if someone stands there now
+  revivePlace(x, z) {
+    if (this.free(x, z)) return [x, z];
+    for (const [dx, dz] of DIRS8) if (this.free(x + dx, z + dz)) return [x + dx, z + dz];
+    return null;
+  }
+  reviveCells(u, ab, fx, fz) {
+    const [, mx] = this.abilityRange(u, ab), out = [];
+    for (const c of this.corpses) if (cheb(fx, fz, c.x, c.z) <= mx && !out.some(([x, z]) => x === c.x && z === c.z) && this.fallenAt(u, c.x, c.z)) out.push([c.x, c.z]);
+    return out;
+  }
+  reviveHp(v, ab) { return Math.max(1, Math.round(v.maxHp * Math.min(1, ab.revive))); }
+  // Back on their feet where they fell, with a share of their health (all of it from Resurrection), their spells and
+  // ailments gone, and at the back of the turn order. Out of battle the same spells mend a fall's wound (game.js).
+  revive(u, ab, x, z) {
+    const v = this.fallenAt(u, x, z), at = v && this.revivePlace(x, z);
+    if (!v || !at) return false;
+    const ci = this.corpses.findLastIndex((c) => c.uid === v.uid && c.x === x && c.z === z);
+    if (ci >= 0) this.corpses.splice(ci, 1);
+    v.alive = true; v.x = at[0]; v.z = at[1];
+    v.hp = this.reviveHp(v, ab);
+    v.statuses = []; v.combo = null; v.ct = 0; v.acted = false; v.moved = false; v.extraMove = 0;
+    this.emit({ type: 'revive', uid: v.uid, src: u.uid, x: v.x, z: v.z, amount: v.hp, text: ab.revive >= 1 ? `${v.name} rises again, whole.` : `${v.name} rises again, weak but standing.` });
+    return true;
+  }
   kill(t, src) {
     t.alive = false; t.hp = 0;
     this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
-    if (t.side === 'enemy') {
+    // one raised (Raise Dead) and cut down again is not worth its experience, loot or a loss to its army twice
+    const first = !t.fellOnce; t.fellOnce = true;
+    if (t.side === 'enemy' && first) {
       // a person fighting as a character (a rival adventurer) has no monster's loot table: what they carry is
       // settled by whoever started the fight (game/dialogue.js). In a battle of the war only what the party kills
       // is theirs to strip; the army has the rest, and the party learns a little from watching it fall.
@@ -1308,8 +1349,8 @@ export class Battle {
       if (ours && !t.summoner && !t.noLoot) for (const id of t.carries || []) this.itemLoot.push([id, 1]); // the story's gear it had on it
       if (t.carries) t.carries = [];
     }
-    if (this.war && t.side !== 'neutral') this.warLoss(t);
-    if (!t.summoner) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side });
+    if (this.war && t.side !== 'neutral' && first) this.warLoss(t);
+    if (!t.summoner) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side, uid: t.uid });
     if (src && src.kind === 'char') {
       const d = src.deeds;
       d.kills = (d.kills || 0) + 1;

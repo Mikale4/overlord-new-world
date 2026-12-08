@@ -21,6 +21,9 @@ import { traitN, stackChance } from './traits.js';
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
+// damage buffs a unit puts on itself: weighed by its look at its next turns (lookahead), not by statusValue
+const LOOK = new Set(['atk_up', 'rage', 'bless', 'acc_up', 'flameblade']);
+const LOOK_TURNS = 3, LOOK_KEEP = 0.88; // how many of its next turns, and how much each turn further off counts
 const isWeaponShot = (u, ab, id) => ab.kind === 'ranged' || (ab.range === 'weapon' && u.s.ranged) || (id === 'attack' && u.s.ranged);
 
 // keep: how far from the nearest foe it likes to end a turn; fear: how much it weighs danger; after:
@@ -50,21 +53,97 @@ export const BattleAI = {
   smart(u) { return u.side === 'ally' || u.boss || u.traits.has('focus') || u.kind === 'char'; },
 
   // ------------------------------------------------------------ estimates
-  // Expected damage of one plain attack (or its best ready damaging skill) by a on t.
-  expectedHit(a, t) {
+  // Expected damage of one plain Attack by a on t: what a counter-attack deals (combat.js resolveOn answers with a plain
+  // blow, main hand only).
+  plainHit(a, t) {
     const [lo, hi] = a.s.dmg;
+    const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * 20 / (20 + Math.max(0, t.s.def)) * Math.max(0, t.resist?.[a.s.dtype] ?? 1);
+    const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
+    const v = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
+    return t.s.nullify && a.lvl < t.s.nullify ? v * 0.1 : v;
+  },
+  // Expected damage of one plain attack (or its best ready damaging skill) by a on t. The skills count every blow they
+  // strike: Sixfold Slash is six cuts at 55%, not one (a fighter whose damage is all in its weapon arts was rated by its
+  // plain swing, so a buff on it, or a stun on it, was worth a third of what it is).
+  expectedHit(a, t) {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
-    const phys = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * (1 + (a.s.atkPct || 0)) * 20 / (20 + Math.max(0, t.s.def)) * takes(a.s.dtype);
-    const hit = clamp(a.s.acc - t.s.eva, 5, 98) / 100;
-    let best = phys * hit * (1 + (a.s.crit || 0) / 100 * ((a.s.critMult || 1.5) - 1));
+    let best = this.plainHit(a, t);
+    const [lo, hi] = a.s.dmg;
+    const crit = (bonus) => 1 + ((a.s.crit || 0) + bonus) / 100 * ((a.s.critMult || 1.5) - 1);
     for (const id of a.abilities || []) {
       const ab = ABILITIES[id];
-      if (!ab?.power || !ab.stat || (ab.mp || 0) > a.mp || ab.kind === 'heal') continue;
-      const v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * (ab.hits === 'missiles' ? clamp(1 + Math.floor(((a.castL ?? a.lvl) - 1) / 4), 1, 5) : 1) * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
+      if (!ab?.power || (ab.mp || 0) > a.mp || ab.kind === 'heal' || ab.kind === 'summon') continue;
+      const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((a.castL ?? a.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
+      let v;
+      if (ab.stat) v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
+      else if (ab.kind === 'melee' || ab.kind === 'ranged') {
+        // a weapon art: only one it could use now (SP, cooldown, a once-a-battle art not yet spent, the right weapon)
+        if ((ab.sp || 0) > a.sp || a.cds?.[id] > 0 || (ab.uses && (a.uses?.[id] || 0) >= ab.uses) || ab.superTier) continue;
+        if (a.kind === 'char' && this.gearNeeds?.(a, ab.requires)) continue;
+        const def = Math.max(0, t.s.def) * (1 - Math.min(1, (ab.ignoreDef || 0) + (a.s.ignoreDef || 0)));
+        const hit = clamp(a.s.acc + (ab.acc || 0) - t.s.eva, 5, 98) / 100;
+        v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
+        if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
+      } else continue;
       if (v > best) best = v;
     }
-    if (t.s.nullify && a.lvl < t.s.nullify) best *= 0.1;
+    return best;
+  },
+  // The chance t answers a blow that lands on it from next to it with a counter-attack (combat.js resolveOn): its own
+  // (a sword master's domain, a trait) plus On Guard's, all of it on every blow that lands.
+  counterChance(t) {
+    if (t.s.ranged || this.disabled(t)) return 0;
+    const g = this.stat(t, 'guard');
+    return clamp((t.s.counter || 0) + (g ? g.value || 0.5 : 0), 0, 1);
+  },
+  // How many blows f's attack on t is likely to land: a plain Attack and its off-hand follow-up, or a many-cut art it
+  // has ready (it might well use it).
+  blowsAt(f, t) {
+    const hit = clamp(f.s.acc - t.s.eva - (this.stat(t, 'eva_up')?.value || 0), 5, 98) / 100;
+    let n = 1 + (f.s.offhand ? 0.8 : 0);
+    for (const id of f.abilities || []) {
+      const ab = ABILITIES[id];
+      if (ab?.kind === 'melee' && typeof ab.hits === 'number' && ab.hits > 1 && (ab.sp || 0) <= f.sp && !(f.cds?.[id] > 0)) n = Math.max(n, ab.hits * 0.6);
+    }
+    return n * hit;
+  },
+  // What being On Guard (or more so: Mind's Eye, Instant Counter) is worth to t until its next turn: every blow that lands
+  // on it from an adjacent foe can be answered, so it is worth the counters it can expect from the foes that will come
+  // at it: surely the ones it has taunted, otherwise a share of each one in reach. A flat 2 HP before, so a sword
+  // master never closed his eyes to wait for the blows.
+  guardValue(t, gv, turns, C) {
+    if (t.s.ranged) return 0;
+    const g = this.stat(t, 'guard'), had = g ? g.value || 0.5 : 0, base = t.s.counter || 0;
+    const gain = clamp(base + Math.max(had, gv || 0.5), 0, 1) - clamp(base + had, 0, 1);
+    if (gain <= 0) return 0;
+    let s = 0;
+    for (const f of C.foes) {
+      if (!f.alive || f.s.ranged || this.disabled(f) || this.feeds(t, f)) continue;
+      const reach = this.moveRange(f) + 1, d = cheb(f.x, f.z, t.x, t.z);
+      if (d > reach) continue;
+      const tn = this.stat(f, 'taunt');
+      let p;
+      if (tn) p = tn.src === t.uid ? 0.95 : 0.05;
+      else {
+        let n = 0;
+        for (const v of C.friends) if (v.alive && cheb(f.x, f.z, v.x, v.z) <= reach) n++;
+        p = Math.min(1, (d <= 1 ? 1.3 : 1) / Math.max(1, n));
+      }
+      s += p * this.blowsAt(f, t) * gain * this.plainHit(t, f);
+    }
+    return s * Math.min(turns || 1, 2) * 0.9;
+  },
+  // The most On Guard t could have on its next turn: a guard art ready by then that it could still pay for after spending
+  // `spent` SP now (Taunt now, Mind's Eye next turn).
+  plannedGuard(t, spent = 0) {
+    let best = 0;
+    const sp = t.sp - spent + Math.max(1, Math.round((t.maxSp || 0) * 0.06));
+    for (const id of t.abilities || []) {
+      const ab = ABILITIES[id];
+      if (!ab || ab.target !== 'self' || (t.cds?.[id] || 0) > 1 || (ab.sp || 0) > sp || (ab.mp || 0) > t.mp) continue;
+      for (const [sid, , , val] of ab.selfStatus || []) if (sid === 'guard') best = Math.max(best, val || 0.5);
+    }
     return best;
   },
   // Rough damage a unit deals in a turn against a typical target.
@@ -140,12 +219,25 @@ export const BattleAI = {
       else if (sid === 'def_down') v = C.partyDps * (val || 0.3) * 0.5 * Math.min(turns, 2);
       else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns;
       else if (sid === 'silence') v = t.abilities.some((id) => isSpellAb(ABILITIES[id])) ? d * 0.6 * Math.min(turns, 2) : 0;
-      else if (sid === 'taunt') v = src.style === 'defender' || src.hp / src.maxHp > 0.6 ? d * 0.6 * (C.friends.some((f) => f !== src && cheb(f.x, f.z, t.x, t.z) <= 2 && (f.s.ranged || f.maxHp < src.maxHp)) ? 1.5 : 0.5) : 0;
+      else if (sid === 'taunt') {
+        v = src.style === 'defender' || src.hp / src.maxHp > 0.6 ? d * 0.6 * (C.friends.some((f) => f !== src && cheb(f.x, f.z, t.x, t.z) <= 2 && (f.s.ranged || f.maxHp < src.maxHp)) ? 1.5 : 0.5) : 0;
+        // a taunted foe has to come at you: one who answers blows walks it into its counters, this turn's at what it has
+        // now and next turn's at the On Guard it can raise then (Taunt, then Mind's Eye)
+        if (!src.s.ranged && !t.s.ranged && !this.disabled(t) && src.hp / src.maxHp > 0.4 && !this.feeds(src, t)) {
+          const now = this.counterChance(src), g = this.stat(src, 'guard');
+          const next = clamp((src.s.counter || 0) + Math.max(g && g.turns > 1 ? g.value || 0.5 : 0, this.plannedGuard(src, ab?.sp || 0)), 0, 1);
+          if (now || next) v += this.blowsAt(t, src) * this.plainHit(src, t) * (now + (turns >= 2 ? next : 0)) * 0.7;
+        }
+      }
       return v * p;
     }
     // on a friend
+    // Damage buffs u puts on itself are weighed by the look at its next turns (bestPlan, lookahead): what they add to the
+    // blows it will strike, its big arts among them, and not twice. Rage's cost in defence is still counted here.
+    if (C.look && t === src && LOOK.has(sid) && ab?.selfStatus?.some(([x]) => x === sid)) return sid === 'rage' ? -(C.danger ? C.danger[this.idx(t.x, t.z)] : this.threatTo(t)) * 0.25 * turns : 0;
     const inc = t === src && C.danger ? C.danger[this.idx(t.x, t.z)] : this.threatTo(t);
     const d = this.dps(t), busy = C.foes.some((f) => cheb(f.x, f.z, t.x, t.z) <= 6) ? 1 : 0.3;
+    if (sid === 'guard') return this.guardValue(t, val, turns, C);
     if (sid === 'atk_up') return d * (val || 0.2) * Math.min(turns, 3) * busy;
     if (sid === 'bless') return d * 0.18 * turns * busy;
     if (sid === 'acc_up') return d * (val || 10) / 100 * turns * busy;
@@ -153,12 +245,14 @@ export const BattleAI = {
     if (sid === 'def_up') return inc * ((val || 0.3) / (1 + (val || 0.3))) * 0.7 * turns;
     if (sid === 'mdef_up') return inc * 0.15 * turns;
     if (sid === 'eva_up') return inc * Math.min(0.6, (val || 20) / 100) * turns;
-    if (sid === 'fortress') return inc * 0.5;
+    // halved blows that would still fell it twice over save little: what it is spared counts up to half again its HP
+    if (sid === 'fortress') return Math.min(inc, t.hp * 1.5) * 0.5;
     if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 + (t.hp / t.maxHp < 0.5 ? 4 : 0);
     if (sid === 'regen') return Math.min(t.maxHp - t.hp + inc * 0.5, t.maxHp * (val || 0.05) * turns) * 0.8;
     if (sid === 'hidden') return d * 0.35 + inc * 0.4;
     if (sid === 'rage') return d * 0.5 * turns * busy - inc * 0.25 * turns;
-    if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + src.lvl * 0.6) * turns * 0.8 * busy;
+    // Flame Blade burns with every blow that lands, so a six-cut art carries six of them
+    if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + t.lvl * 0.6) * turns * 0.8 * busy * this.blowsAt(t, { s: { eva: 12 }, statuses: [] });
     if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? d * (val || 0.2) * Math.min(turns, 3) * busy : 0;
     if (sid === 'guarded') return t !== src && t.hp < src.hp ? this.threatTo(t) * 0.6 : 0;
     // the story's magic (data/canon_magic.js): wards, a guarded mind, metamagic, and the silence a Perfect Warrior keeps
@@ -263,7 +357,21 @@ export const BattleAI = {
         return this.summonWorth(u, ab, C) * (mine ? 0.6 : 1) * (C.foes.length >= 2 ? 1.2 : 0.8) - this.resourceCost(u, ab);
       }
       if (ab.kind === 'heal') {
-        if (ab.revive) return 0;
+        // Raise Dead, Resurrection: a fallen friend back on their feet is worth what they will do in what is left of the
+        // fight, and the blows their body draws away from the rest; less if they would only be cut down again where they
+        // lie, and nothing once the fight is as good as won
+        if (ab.revive) {
+          const v = this.fallenAt(u, tx, tz);
+          if (!v) return 0;
+          const hp = this.reviveHp(v, ab), left = C.foes.reduce((s, f) => s + f.hp, 0);
+          if (!left) return 0;
+          // one raised stays for the rest of the fight, where a summons is gone in a few turns
+          const turns = clamp(left / Math.max(1, C.partyDps), 1, 6);
+          const pressure = C.foes.reduce((s, f) => s + this.dps(f), 0);
+          let w = 12 + this.dps(v) * turns * 0.7 + Math.min(hp, pressure * 2) * 0.3 + (v.isPlayer ? 25 : 0);
+          if (this.threatTo(v) >= hp) w *= 0.4;
+          return w - this.resourceCost(u, ab);
+        }
         const amt = (ab.base || 0) + (ab.power || 0) * u.s.heal;
         const area = ab.allies ? this.healArea(u, ab) : [this.unitAt(tx, tz)].filter(Boolean);
         let s = 0;
@@ -327,7 +435,8 @@ export const BattleAI = {
         const foe = this.hostile(u, t);
         if (!foe && !(ab.target === 'cell' && ab.power && (ab.aoe || ab.line))) continue;
         let exp = 0;
-        if (ab.power) exp = this.expectedDamage(u, t, ab, id, sneak);
+        const out = {};
+        if (ab.power) exp = this.expectedDamage(u, t, ab, id, sneak, out);
         if (!foe) { s -= exp * (t === u ? 2 : 1.6) + 6; continue; } // friendly fire
         // a blow the foe drinks in (negative energy on the undead) mends it: a loss, whatever it might also do
         const fed = ab.power ? this.fedBy(u, t, ab, sneak) : 0;
@@ -337,13 +446,19 @@ export const BattleAI = {
         if (ab.slay && !t.boss && !t.tags.includes('undead') && !t.tags.includes('construct') && exp < t.hp) v += (t.hp - exp) * ab.slay[0] * 0.6;
         if (exp >= t.hp * 0.95 || v >= t.hp) v += 12 + this.dps(t) * 2 + (t.boss ? 30 : 0) + (u.traits.has('opportunist') ? 6 : 0);
         for (const [sid, ch, turns, val] of ab.status || []) s += this.statusValue(u, t, sid, ch, turns, val, C, ab) * (exp >= t.hp ? 0 : 1);
-        if (ab.lifesteal && exp > 0 && !t.tags.includes('undead')) v += Math.min(u.maxHp - u.hp, exp * ab.lifesteal) * 0.8;
+        // life drunk back with every blow: the art's own lifesteal, and a draining weapon's (Bloodthirst) on weapon blows,
+        // as combat.js resolveOn gives it; nothing from the undead or constructs
+        const ls = (ab.lifesteal || 0) + (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat) ? u.s.drain || 0 : 0);
+        if (ls && exp > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) v += Math.min(u.maxHp - u.hp, (out.strike ?? exp) * ls) * 0.8;
         if (ab.push) v += 3 * ab.push * (u.style === 'brute' || u.style === 'defender' ? 1.5 : 1);
         if (ab.steal) v += t.kind === 'monster' ? 5 : 0;
         if (ab.ground && ab.ground[0] !== 'smoke') v += 3;
         if (ab.dtype === 'fire' && this.groundAt(x, z)?.type === 'brambles') v += 8;
         if (C.taunter && t !== C.taunter) v *= 0.3;
         v *= clamp(1 + this.threat(u, t, ox, oz) / 80, 0.5, 2);
+        // the counters it walks into: fewer if the blow kills; weighed more the more it is hurt, and heavily if they could
+        // kill it
+        if (out.risk) v -= out.risk * (exp >= t.hp ? 0.35 : 1) * clamp(0.45 + (1 - C.hpF) * 0.8, 0.45, 1.25) + (out.risk >= u.hp ? 15 : 0);
         s += v;
       }
       // what an attack also does for you or your friends (an offered-up bite, a sermon that rallies)
@@ -366,25 +481,45 @@ export const BattleAI = {
     if (v === undefined) { v = this.actionValue(u, id, ab, n, tx, tz, C); C.vcache.set(key, v); }
     return v;
   },
-  // Expected damage of one use of ab by u on t, with every modifier the rules apply.
-  expectedDamage(u, t, ab, id, sneak) {
+  // Expected damage of one use of ab by u on t, with every modifier the rules apply. With `out`, it also says what the
+  // blows themselves deal (out.strike: what drains life back) and what t's counter-attacks are expected to cost u
+  // (out.risk; actionValue weighs it).
+  expectedDamage(u, t, ab, id, sneak, out) {
     const c = this.attackCalc(u, t, ab, sneak);
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
+    const physical = ab.kind === 'melee' || ab.kind === 'ranged' || !!(ab.power && !ab.stat); // as combat.js resolveOn counts a weapon blow
+    const land = hits * c.chance / 100; // blows expected to land
     let e = (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * (1 + c.critChance / 100 * (c.critMult - 1)) * hits;
     const r = t.resist?.[c.dtype];
     if (r != null) e *= Math.max(0, r);
     if (this.has(t, 'wet')) { if (c.dtype === 'lightning') e *= 1.5; else if (c.dtype === 'fire') e *= 0.6; else if (c.dtype === 'cold') e += 12; }
+    const strike = e;
+    // what burns or bites with every blow that lands (combat.js resolveOn): Flame Blade, an enchanted weapon's added harm
+    let rider = 0;
+    if (physical && ab.power) {
+      if (this.has(u, 'flameblade')) rider += (4 + u.lvl * 0.6) * Math.max(0, t.resist?.fire ?? 1) * (this.has(t, 'wet') ? 0.6 : 1);
+      if (u.s.extra) rider += u.s.extra[1] * Math.max(0, t.resist?.[u.s.extra[0]] ?? 1);
+    }
+    e += rider * land;
+    const keep = e > 0 ? strike / e : 1; // the blows' own share of what follows
     if (this.has(t, 'fortress')) e *= 0.5;
     const sh = this.stat(t, 'shield'); if (sh) e = Math.max(0, e - (sh.value || 0) * 0.7);
     if (c.physical && t.shield && t.traits.has('block')) { const fx = Math.sign(u.x - t.x), fz = Math.sign(u.z - t.z); if (fx * t.fx + fz * t.fz > 0) e *= 1 - stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')) * 0.67; }
     if (isWeaponShot(u, ab, id) && !u.s.gun && t.traits.has('deflect')) e *= 1 - stackChance(0.3, traitN(t, 'deflect')); // bullets are too fast to knock aside
     if (t.s.nullify && u.lvl < t.s.nullify && c.physical) e = 0;
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
-    if (c.physical && cheb(u.x, u.z, t.x, t.z) <= 1 && t.s.counter && !t.s.ranged) e -= this.expectedHit(t, u) * t.s.counter * 0.5; // risk of a counter
-    // a plain Attack with a weapon in each hand: the off-hand blow follows (combat.js offhandBlow)
+    if (out) {
+      out.strike = Math.max(0, e * keep);
+      // Every blow that lands on a foe next to you can be answered (its own counter chance, and more On Guard): six
+      // cuts at a guarding sword master draw six chances at a counter, not one. (The target's guard was missed, and
+      // every art counted as a single blow.)
+      const cc = physical && cheb(u.x, u.z, t.x, t.z) <= 1 && this.hostile(u, t) && !this.feeds(t, u) ? this.counterChance(t) : 0;
+      out.risk = cc ? land * cc * this.plainHit(t, u) : 0;
+    }
+    // a plain Attack with a weapon in each hand: the off-hand blow follows (combat.js offhandBlow; no counter answers it)
     if (id === 'attack' && u.s.offhand && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) {
       const s0 = u.s; u.s = this.offStats(u);
-      try { e += this.expectedDamage(u, t, ab, 'attack_off', false); } finally { u.s = s0; }
+      try { const o = this.expectedDamage(u, t, ab, 'attack_off', false); e += o; if (out) out.strike += o; } finally { u.s = s0; }
     }
     return Math.max(0, e);
   },
@@ -430,6 +565,104 @@ export const BattleAI = {
     const v = bodies.length ? bodies.reduce((s, z) => s + this.dps(z) * turns * 0.6 * share + Math.min(z.maxHp, pressure * 2) * 0.25 + mends(z), 8) : 14 + Math.min(sm.turns || 5, 6) * 4;
     this._sw.set(key, v);
     return v;
+  },
+  // ------------------------------------------------------------ the next few turns
+  // A short look at u's own next turns (LOOK_TURNS) against the foe it is likeliest to fight, the nearest: what a choice
+  // now leaves it able to strike then. Its arts wait on their cooldowns and its SP and MP; a damage buff now (Ability
+  // Boost, Rage, Bless, Flame Blade) makes every blow of the turns it lasts harder, a many-cut art's most of all; a big
+  // art spent now is not there next turn. A choice is worth what its next turns deal, less what they would deal after a
+  // plain Attack now (so Attack itself adds nothing), each turn further off counting a little less, and nothing past
+  // what the foes have left to lose, the rest of the party wearing them down too. Without it a buff was weighed by the
+  // plain swing, and "Sixfold now, plain blows after" always beat "Ability Boost now, a boosted Sixfold next turn".
+  // Returns id => worth, or null for a unit that does not plan ahead.
+  lookahead(u, C) {
+    if (C.look !== undefined) return C.look;
+    C.look = null;
+    if (!this.smart(u) || !C.foes.length) return null;
+    let T = null, td = 1e9;
+    for (const f of C.foes) { const d = cheb(u.x, u.z, f.x, f.z); if (d < td) { td = d; T = f; } }
+    const opts = [];
+    for (const id of new Set(['attack', ...u.abilities])) {
+      const ab = ABILITIES[id];
+      if (!ab?.power || !['melee', 'ranged', 'spell'].includes(ab.kind) || ab.fieldOnly || ab.superTier || ab.slay || ab.quick) continue;
+      if (ab.uses || ab.itemCharges || ab.xpCost || ab.copies) continue; // once-a-battle and paid-for things are not planned around
+      if (u.kind === 'char' && this.gearNeeds(u, ab.requires)) continue;
+      if (ab.requires?.shield && !u.shield && !u.wingShield) continue;
+      if (isSpellAb(ab) && this.has(u, 'silence')) continue;
+      if (ab.tier && T.s.spellImmune >= ab.tier) continue;
+      const c = this.attackCalc(u, T, ab, false);
+      if (c.physical && T.s.nullify && u.lvl < T.s.nullify) continue;
+      const hits = (ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1) + (id === 'attack' && u.s.offhand ? 0.8 : 0);
+      const per = (c.lo + c.hi) / 2 * (1 + c.critChance / 100 * (c.critMult - 1)) * Math.max(0, T.resist?.[c.dtype] ?? 1);
+      const phys = c.physical || !ab.stat; // a weapon blow, as combat.js resolveOn counts one
+      const extra = phys && u.s.extra ? u.s.extra[1] * Math.max(0, T.resist?.[u.s.extra[0]] ?? 1) : 0;
+      opts.push({ id, c, hits, per, phys, extra, sp: ab.sp || 0, mp: ab.mp || 0, cd: ab.cd || 0 });
+    }
+    if (!opts.length) return null;
+    const flameHit = (4 + u.lvl * 0.6) * Math.max(0, T.resist?.fire ?? 1);
+    // the damage buffs u has on it now (already in attackCalc's numbers), and how many of its next turns each lasts
+    const val = (sid, v) => (sid === 'atk_up' ? v || 0.2 : sid === 'acc_up' ? v || 0 : 1);
+    const held = u.statuses.filter((s) => LOOK.has(s.id)).map((s) => ({ sid: s.id, val: val(s.id, s.value), until: s.fresh ? s.turns : s.turns - 1 }));
+    const at = (list, j) => {
+      const B = { atk_up: 0, rage: 0, bless: 0, acc_up: 0, flameblade: 0 };
+      for (const b of list) if (j <= b.until) B[b.sid] = Math.max(B[b.sid], b.val);
+      return B;
+    };
+    const now = at(held.map((b) => ({ ...b, until: 0 })), 0);
+    const dmg = (o, B) => {
+      const ch = o.c.physical ? clamp(o.c.chance + (B.acc_up - now.acc_up) + 10 * (B.bless - now.bless), 5, 98) / 100 : o.c.chance / 100;
+      const mult = Math.max(0.1, o.c.mult + (B.atk_up - now.atk_up) + 0.5 * (B.rage - now.rage) + 0.1 * (B.bless - now.bless));
+      const land = o.hits * ch;
+      return o.per * mult * land + land * (o.extra + (o.phys && B.flameblade ? flameHit : 0));
+    };
+    const pool0 = C.foes.reduce((s, f) => s + f.hp, 0);
+    const others = C.friends.reduce((s, f) => s + (f === u ? 0 : this.dps(f)), 0) * 0.6;
+    const reachR = u.s.ranged ? u.s.range || 1 : 1, mv = Math.max(1, this.moveRange(u));
+    const wait = Math.max(0, Math.ceil((td - reachR - mv) / (mv * 1.5))); // turns still spent closing in
+    const keep = LOOK_KEEP * (C.hpF < 0.35 ? 0.7 : 1);
+    const sim = (first) => {
+      const fa = ABILITIES[first];
+      const cds = {};
+      for (const o of opts) cds[o.id] = u.cds[o.id] || 0;
+      let sp = u.sp - (fa.sp || 0), mp = u.mp - (fa.mp || 0);
+      if (fa.cd) cds[first] = fa.cd + 1;
+      const list = held.slice();
+      for (const [sid, , turns, v] of fa.selfStatus || []) if (LOOK.has(sid)) list.push({ sid, val: val(sid, v), until: turns + (fa.school === 'song' && u.traits.has('virtuoso') ? 1 : 0) });
+      const o0 = opts.find((o) => o.id === first);
+      let pool = pool0 - (o0 ? dmg(o0, now) : 0) - others, total = 0;
+      for (let j = 1; j <= LOOK_TURNS; j++) {
+        for (const k in cds) if (cds[k] > 0) cds[k]--;
+        sp = u.s.endless ? u.maxSp : Math.min(u.maxSp, sp + Math.max(1, Math.round(u.maxSp * 0.06)));
+        if (u.s.mpRegen > 0 && u.maxMp) mp = Math.min(u.maxMp, mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));
+        if (j <= wait || pool <= 0) continue;
+        const B = at(list, j);
+        let best = 0, bo = null;
+        for (const o of opts) {
+          if (cds[o.id] > 0 || o.sp > sp || o.mp > mp) continue;
+          const d = dmg(o, B);
+          if (d > best) { best = d; bo = o; }
+        }
+        if (bo) { if (bo.cd) cds[bo.id] = bo.cd + 1; sp -= bo.sp; mp -= bo.mp; }
+        const got = Math.min(best, pool);
+        total += got * keep ** j;
+        pool -= got + others;
+      }
+      return total;
+    };
+    const base = sim('attack'), memo = new Map();
+    // in the same coin as a blow struck now, which actionValue weighs by how much the target matters (threat)
+    const tf = clamp(1 + this.threat(u, T) / 80, 0.5, 2);
+    C.look = (id) => {
+      if (id === 'attack') return 0;
+      let v = memo.get(id);
+      if (v === undefined) {
+        const ab = ABILITIES[id];
+        v = ab && (opts.some((o) => o.id === id) || (ab.selfStatus || []).some(([sid]) => LOOK.has(sid))) ? (sim(id) - base) * tf : 0;
+        memo.set(id, v);
+      }
+      return v;
+    };
+    return C.look;
   },
   resourceCost(u, ab) {
     const mp = ab.mp || 0, sp = ab.sp || 0;
@@ -627,14 +860,17 @@ export const BattleAI = {
     const toy = u.toyTurn && u.hp > u.maxHp * 0.75;
     const toyed = (ab) => toy && ab && (ab.aoe || ab.line || ab.superTier || (ab.kind === 'spell' ? (ab.tier ?? 99) > 3 : (ab.power || 0) > 1.5)); // a spell of no stated tier counts as past it
     const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]));
+    // what each choice leaves for its next turns: a buff before the big art, a big art not wasted (lookahead)
+    const look = this.lookahead(u, C);
     for (const id of ids) {
       const ab = ABILITIES[id];
       if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind)) continue;
       const selfOnly = ab.target === 'self' && !ab.power && !ab.aoe;
+      const later = look ? look(id) : 0;
       for (const n of selfOnly ? [start] : reach) {
         if ((ab.charge || ab.still) && n !== start) continue; // a charge is the move; an aimed shot needs you not to have moved
         for (const [tx, tz] of this.targetCells(u, id, n.x, n.z)) {
-          const v = this.planValue(u, id, ab, n, tx, tz, C, start);
+          const v = this.planValue(u, id, ab, n, tx, tz, C, start) + later;
           if (v <= 0.5) continue;
           // a charge ends next to its target: value that cell, not the start
           let p = posOf(n);

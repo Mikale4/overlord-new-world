@@ -163,7 +163,7 @@ export const ABILITIES = {
   summon_angel: { name: 'Summon Angel (3rd Tier)', kind: 'summon', school: 'divine', tier: 3, mp: 18, cd: 5, target: 'cell', range: 3, summon: { id: 'archangel_flame', n: 1, turns: 5 }, desc: '3rd tier. Call an Archangel Flame onto a free cell within 3 cells. It fights for you for 5 turns.' },
   turn_undead: { name: 'Turn Undead', kind: 'spell', school: 'divine', tier: 3, mp: 14, cd: 3, target: 'self', aoe: 3, power: 1.0, base: 18, stat: 'heal', dtype: 'holy', onlyTag: 'undead', status: [['fear', 0.6, 2]], desc: '3rd tier. Holy power bursts from you: every undead enemy within 3 cells takes 18 + 100% of your Healing power and has a 60% chance to flee in fear for 2 turns. The living are untouched.' },
   mass_cure: { name: 'Mass Cure Wounds', kind: 'heal', school: 'divine', tier: 4, mp: 20, cd: 3, target: 'self', aoe: 3, allies: true, power: 1.0, base: 20, stat: 'heal', field: true, desc: '4th tier. Heal yourself and every ally within 3 cells for 20 + 100% of your Healing power. Works outside battle too.' },
-  raise_dead: { name: 'Raise Dead', kind: 'heal', school: 'divine', tier: 5, mp: 40, cd: 6, range: 1, target: 'ally', revive: 0.3, field: true, fieldOnly: true, desc: '5th tier. Return a fallen companion to life after a battle, at the cost of some of their vitality. Outside battle only.' },
+  raise_dead: { name: 'Raise Dead', kind: 'heal', school: 'divine', tier: 5, mp: 40, cd: 6, range: 1, target: 'ally', revive: 0.3, field: true, desc: '5th tier. In battle: an ally who has fallen in this fight, lying next to you, gets back up with 30% of their HP, at the back of the turn order. Outside battle: heals a companion\'s battle wound (Injured) and brings them up to at least 30% HP.' },
   heal: { name: 'Heal', kind: 'heal', school: 'divine', tier: 6, mp: 45, cd: 2, range: 5, power: 3, base: 120, stat: 'heal', target: 'ally', field: true, desc: '6th tier. Heal an ally within 5 cells for 120 + 300% of your Healing power.' },
 
   // --- Nature ---
@@ -463,6 +463,7 @@ export function abilityFacts(id) {
   else f.push((A.range ?? 1) <= 1 ? 'Adjacent' : `Range ${A.range}`);
   if (A.aoe && A.target !== 'self') f.push(`Area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);
   if (A.line) f.push(`Line of ${A.line}`);
+  if (A.revive) f.push(`Raises a fallen ally with ${A.revive >= 1 ? 'full' : pct(A.revive)} HP`, 'Also mends a fall\'s wound outside battle');
   if (A.kind === 'heal' && A.power != null && !A.revive) f.push(`Heals ${A.base || 0} + ${pct(A.power)} of ${A.stat === 'matk' ? 'Spell' : 'Healing'} power${A.energy === 'spirit' ? ' (living and undead)' : ''}`);
   else if (A.power && A.stat) f.push(`${A.base || 0} + ${pct(A.power)} of ${powerLabel(A)}${A.hits === 'missiles' ? ' per bolt' : ''}`);
   else if (A.power) f.push(`${pct(A.power)} weapon damage${A.hits > 1 ? ` × ${A.hits} hits` : ''}`);

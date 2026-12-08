@@ -7,18 +7,18 @@
   "1": {
    "meta": {
     "name": "Mihe",
-    "lvl": 21,
+    "lvl": 31,
     "race": "Ghost",
-    "date": "6th of the Lower Fire Month",
-    "time": "9:40 am",
-    "day": 6,
-    "real": 1796700067855,
-    "place": "Proving Ground",
-    "ver": "mxe4twy84f1f52"
+    "date": "10th of the Lower Fire Month",
+    "time": "2:58 pm",
+    "day": 10,
+    "real": 1796749022193,
+    "place": "E-Rantel",
+    "ver": "mxexz6cx49f93c"
    },
-   "ver": "mxe4twy84f1f52",
-   "real": 1796700067855,
-   "dsha": "77ec8fa52cced58b0b17ac1df1818230e5f65010"
+   "ver": "mxexz6cx49f93c",
+   "real": 1796749022193,
+   "dsha": "7a3bf7b34d46cee06460acd8f1104346e59c48fa"
   },
   "auto": {
    "meta": {

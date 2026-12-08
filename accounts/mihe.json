@@ -41,6 +41,22 @@
     "name": "Mihe",
     "lvl": 21,
     "race": "Ghost",
+    "date": "8th of the Lower Fire Month",
+    "time": "3:40 pm",
+    "day": 8,
+    "real": 1796744747603,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxevfk2b785b15"
+   },
+   "ver": "mxevfk2b785b15",
+   "real": 1796744747603,
+   "dsha": "b28bbcaed9ba7c282b80726bede692bf3ae931cf"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
+    "lvl": 21,
+    "race": "Ghost",
     "date": "6th of the Lower Fire Month",
     "time": "10:02 am",
     "day": 6,
@@ -51,22 +67,6 @@
    "ver": "mxesmd4pa3678f",
    "real": 1796740026361,
    "dsha": "1088a913c32aafbbd734ceccb9d6bac9695c4b07"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 21,
-    "race": "Ghost",
-    "date": "6th of the Lower Fire Month",
-    "time": "10:01 am",
-    "day": 6,
-    "real": 1796739510421,
-    "place": "Proving Ground",
-    "ver": "mxesbb113212f5"
-   },
-   "ver": "mxesbb113212f5",
-   "real": 1796739510421,
-   "dsha": "0cd3e30883223f6e057cf54520d6400eb09a714e"
   }
  }
 }

@@ -39,6 +39,22 @@
   "auto2": {
    "meta": {
     "name": "Mihe",
+    "lvl": 31,
+    "race": "Ghost",
+    "date": "10th of the Lower Fire Month",
+    "time": "9:05 am",
+    "day": 10,
+    "real": 1796748538887,
+    "place": "E-Rantel",
+    "ver": "mxexotfr802d21"
+   },
+   "ver": "mxexotfr802d21",
+   "real": 1796748538887,
+   "dsha": "df9ddf7ecf705fec0bdb7cd6f149ac1f498bd687"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
     "lvl": 21,
     "race": "Ghost",
     "date": "9th of the Lower Fire Month",
@@ -51,22 +67,6 @@
    "ver": "mxexavdafd2feb",
    "real": 1796747888206,
    "dsha": "6fc0f8e39044f1641c5f9d2684e0e4e088ddf7f7"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 21,
-    "race": "Ghost",
-    "date": "8th of the Lower Fire Month",
-    "time": "3:40 pm",
-    "day": 8,
-    "real": 1796744747603,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxevfk2b785b15"
-   },
-   "ver": "mxevfk2b785b15",
-   "real": 1796744747603,
-   "dsha": "b28bbcaed9ba7c282b80726bede692bf3ae931cf"
   }
  }
 }

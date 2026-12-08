@@ -2,6 +2,7 @@
 // Pure rules on the save state S. The upgrades feed into the jobs your people already do (rpg/creation.js).
 import * as CH from './character.js';
 import * as PER from '../data/personality.js';
+import { jobNow } from './needs.js';
 
 export const UPGRADES = {
   barracks: { name: 'Barracks', cost: 1500, upkeep: 5, lvl: 10, desc: 'Bunks and a mess for the guild: one more companion can travel with you.' },
@@ -39,7 +40,7 @@ export function idleAtBase(S) {
   const ids = new Set([...(g.members || []), ...Object.keys(S.made || {})]);
   return [...ids].filter((id) => {
     const c = S.companions[id], m = S.made?.[id];
-    return c && !S.party.includes(id) && !c.caravan && !(m && (m.job || m.gone || m.pending));
+    return c && !S.party.includes(id) && !c.caravan && !(m && (jobNow(m) || m.gone || m.pending));
   }).map((id) => S.companions[id]);
 }
 

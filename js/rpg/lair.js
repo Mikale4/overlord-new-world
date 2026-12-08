@@ -17,6 +17,7 @@ import { MONSTERS } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
 import * as CH from './character.js';
+import { jobNow, canNeed, share } from './needs.js';
 
 const DAY = 86400;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -80,6 +81,8 @@ export const JOBS = {
   hunter: 'Hunts the country round the lair: meat and hides into the hoard (seen out there, the lair gets talked about)',
   laborer: 'Digs whatever room you ordered; with nothing ordered, gathers what the lair has round it',
 };
+// Necessary is not one of the kinds of work (so it is never in a member's types): anyone with two or more can take it.
+export const NEED_JOB = 'Necessary: whatever the lair needs most that day (guards when raiders come, hunts when food runs short, digs what you ordered, gathers what the rooms want)';
 
 // Challenges to your rule: rare, from those who rank just under you; each time you beat one they go off and train,
 // and come back stronger; after a few tries most of them give up and accept their place.
@@ -305,7 +308,9 @@ export function daily(S, ctx) {
   if (!L || L.lost) return out;
   const rng = ctx.rng || Math.random, t = ctx.t ?? S.t, D = LAIRS[L.id];
   const ids = members(S), here = ids.filter((id) => ctx.here(id));
-  const job = (id) => S.made?.[id]?.job || null;
+  const job = (id) => jobNow(S.made?.[id]);
+  // those set to Necessary choose their work for the day first
+  out.log.push(...assignNeeds(S, ctx));
   const { cap, unruly } = command(S);
   // who works at half: the last to join beyond what those in command can keep in line
   const plain = ids.filter((id) => !['second', 'lieutenant'].includes(L.ranks[id])).sort((a, b) => (L.m[a].joined || 0) - (L.m[b].joined || 0));
@@ -369,9 +374,59 @@ export function daily(S, ctx) {
     L.raid = adv ? { kind: 'adventurers', at: t + RAID.warn * DAY, posted: t, seed: Math.floor(rng() * 1e9), rank: advRank(ctx.lord, L.failed || 0) }
       : { kind: 'kin', at: t + Math.round(rng() * 0.5 * DAY), seed: Math.floor(rng() * 1e9) };
     out.raid = L.raid;
+    // raiders on the way: those set to Necessary stand to arms now, not tomorrow
+    out.log.push(...assignNeeds(S, ctx));
   }
   return out;
 }
+
+// ------------------------------------------------------------------ Necessary (rpg/needs.js)
+// What a member brings in a day at a job (the same sums as daily, without who is unruly): meat for a hunter.
+const meatOf = (S, id) => Math.max(1, Math.round(2 * (1 + lvlOf(S, id) * 0.04) * (S.lair.rooms.larder ? 1.5 : 1)));
+// What the lair needs, most pressing first, for those at the lair set to Necessary: everyone to arms when raiders are
+// coming; hunters when the food will not last two days (enough to fill the hoard again), then enough to feed
+// everyone while it will not last five; a guard on the cells while thralls are kept and nobody watches them; diggers
+// for the room you ordered; gatherers for what the rooms not yet dug still want (that the country round gives); a
+// hunter laying in food while it will not last a week; and with nothing pressing, a watch on the lair (hunting gets
+// it talked about). Those already set to a job count towards what it wants. Sets each one's now and why, and
+// returns lines for the ones whose work changed.
+export function assignNeeds(S, ctx = {}) {
+  const L = S.lair, out = [];
+  if (!L || L.lost) return out;
+  const here = ctx.here || (() => true), ids = members(S).filter((id) => here(id) && !S.party.includes(id));
+  const flex = ids.filter((id) => S.made?.[id]?.job === 'need');
+  if (!flex.length) return out;
+  const D = LAIRS[L.id], fixed = ids.filter((id) => S.made?.[id]?.job !== 'need'), on = (j) => fixed.filter((id) => S.made?.[id]?.job === j);
+  const can = (id, j) => (S.made[id].types || []).includes(j);
+  const strong = (xs) => xs.sort((a, b) => lvlOf(S, b) - lvlOf(S, a));
+  const mouths = ids.filter((id) => eats(S, id)).length, need = Math.ceil(mouths / 2);
+  const food = FOOD.reduce((a, it) => a + hoardN(S, it), 0), days = need ? food / need : Infinity;
+  const meat = on('hunter').reduce((a, id) => a + meatOf(S, id), 0), each = (id) => meatOf(S, id);
+  const needs = [];
+  if (L.raid) needs.push({ job: 'guard', want: Infinity, why: L.raid.kind === 'adventurers' ? 'adventurers are coming to clear the lair' : 'raiders are coming for the lair', pick: strong });
+  if (need && days < 2) needs.push({ job: 'hunter', want: need * 1.5 - meat, each, why: `the hoard is nearly out of food (${food} left, ${need} eaten a day)` });
+  else if (need && days < 5) needs.push({ job: 'hunter', want: need - meat, each, why: `the food will not last the week (${food} left, ${need} eaten a day)` });
+  if (ofRank(S, 'thrall').some((id) => here(id)) && !on('guard').length) needs.push({ job: 'guard', want: 1, why: 'thralls in the cells want watching', pick: strong });
+  if (L.dig) needs.push({ job: 'laborer', want: Infinity, why: `the ${ROOMS[L.dig.room].name.toLowerCase()} is being dug out (${Math.ceil(L.dig.left)} days' labour left)` });
+  else {
+    // what the rooms still to dig want, that labourers can gather here
+    // (only while there is room left in it to dig: its size caps the rooms it takes)
+    const gives = new Set(D.gather.map(([it]) => it)), short = {}, full = Object.values(L.rooms).reduce((a, b) => a + b, 0) >= D.size;
+    if (!full) for (const r of ROOM_ORDER) if ((L.rooms[r] || 0) < ROOMS[r].max) for (const [it, n] of ROOMS[r].mat) if (gives.has(it) && hoardN(S, it) < n && hoardN(S, it) < hoardCap(S)) short[it] = Math.max(short[it] || 0, n - hoardN(S, it));
+    const list = Object.entries(short).sort((a, b) => b[1] - a[1]);
+    if (list.length) needs.push({ job: 'laborer', want: Math.max(1, Math.min(3, list.length + 1)) - on('laborer').length, why: `the rooms still to dig want ${list.slice(0, 2).map(([it, n]) => `${n} more ${ITEMS[it].name.toLowerCase()}`).join(' and ')}` });
+  }
+  if (need && days >= 5 && days < 7) needs.push({ job: 'hunter', want: 1 - on('hunter').length, why: 'laying in food' });
+  const got = share(needs, strong(flex), can, (id) => (can(id, 'guard') ? { now: 'guard', why: 'nothing pressing: keeping watch' } : { now: (S.made[id].types || []).find((t) => t !== 'fighter') || null, why: 'nothing pressing' }));
+  const verb = { guard: 'standing guard', hunter: 'hunting', laborer: L.dig ? 'digging' : 'gathering' };
+  for (const [id, g] of Object.entries(got)) {
+    const m = S.made[id];
+    if (m.now !== g.now) out.push(`${S.companions[id].name} turned to ${verb[g.now] || g.now || 'rest'}: ${g.why}.`);
+    m.now = g.now; m.why = g.why;
+  }
+  return out;
+}
+export { canNeed };
 // The next raid after one: 12 to 20 days on, a third longer for each level of walls.
 export function scheduleRaid(S, t, rng = Math.random) {
   const L = S.lair, [a, b] = RAID.gap;

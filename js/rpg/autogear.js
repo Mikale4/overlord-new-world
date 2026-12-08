@@ -72,7 +72,7 @@ export function statVector(c, d) {
 }
 
 // ---------------------------------------------------------------------------------------------- settings
-export const EQUIP_DEFAULTS = { minGain: 0.5, untrainedWeapons: false, untrainedArmour: false, keepDisguise: true, noCursed: true, share: false };
+export const EQUIP_DEFAULTS = { minGain: 0.5, untrainedWeapons: false, untrainedArmour: false, keepDisguise: true, noCursed: true, share: false, shareFollowers: true, shareLair: true };
 export const SELL_DEFAULTS = {
   cats: { weapon: true, armour: true, trinket: true, essence: false, material: false, consumable: false, scroll: false, book: false, tool: false, trade: false },
   maxRarity: 'fine', keepUpgrades: true, upgradeGain: 1, keepSpares: 0, keepFold: false, keepConsumables: 5, keepCrafting: true,
@@ -199,18 +199,19 @@ function bestFor(c, pool, A) {
 }
 // The best gear for each character (in order: who chooses first), from the pack and what each has on.
 // Returns { rows: [{ c, from, to, before, after, gain, changes: [{ slot, from, to }] }] }.
-export function planEquip(chars, inv, A) {
+// share: pool what those listed wear (the setting for the party unless given: the Followers and Lair tabs give their own).
+export function planEquip(chars, inv, A, share = A.equip.share) {
   const pool = new Map();
   for (const s of inv) if (isEquip(ITEMS[s.id])) pool.set(s.id, (pool.get(s.id) || 0) + s.n);
-  const who = chars.filter((c) => !c.monster && !c.beast && !charCfg(A, c).skip);
+  const who = chars.filter((c) => !c.monster && !c.beast && !c.form && !charCfg(A, c).skip);
   // Share: everything the party wears (but locked slots and cursed pieces) goes in the pool first, and the first in line
   // takes the best of it. Otherwise each keeps what they have on unless the pack holds better.
   const fixed = (c, s) => charCfg(A, c).locked[s] || ITEMS[c.equip[s]]?.cursed;
-  if (A.equip.share) for (const c of who) for (const s of ORDER) if (!fixed(c, s)) give(pool, c.equip[s]);
+  if (share) for (const c of who) for (const s of ORDER) if (!fixed(c, s)) give(pool, c.equip[s]);
   const rows = [];
   for (const c of who) {
     // (bestFor takes what it puts on from the pool and gives back what it takes off, for those after)
-    const start = A.equip.share ? { ...c, equip: Object.fromEntries(ORDER.map((s) => [s, fixed(c, s) ? c.equip[s] : null])) } : c;
+    const start = share ? { ...c, equip: Object.fromEntries(ORDER.map((s) => [s, fixed(c, s) ? c.equip[s] : null])) } : c;
     const r = bestFor(start, pool, A);
     const { w } = weightsFor(A, c), before = score(c, w), after = score(c, w, r.equip);
     const changes = ORDER.filter((s) => (r.equip[s] || null) !== (c.equip[s] || null)).map((s) => ({ slot: s, from: c.equip[s] || null, to: r.equip[s] || null }));
@@ -249,7 +250,7 @@ export function sellCat(it) {
 export function upgradesIn(chars, inv, A, minGain = 1) {
   const out = new Map();
   for (const c of chars) {
-    if (c.monster || c.beast || charCfg(A, c).skip) continue;
+    if (c.monster || c.beast || c.form || charCfg(A, c).skip) continue;
     const { w } = weightsFor(A, c), base = score(c, w);
     for (const id of new Set(inv.map((s) => s.id))) {
       const it = ITEMS[id];
@@ -260,6 +261,27 @@ export function upgradesIn(chars, inv, A, minGain = 1) {
         if (gainPct(base, score(c, w, e)) >= minGain) { out.set(id, c); break; }
       }
     }
+  }
+  return out;
+}
+// For the pack: each piece of gear in it, whether this character could put it on at all, and how much better it would
+// make them (in its best slot, by their profile; 0 or less is no better). id -> { ok, gain }
+export function gearFor(c, inv, A) {
+  const out = new Map();
+  if (!c || c.monster || c.beast || c.form) return out;
+  const { w } = weightsFor(A, c), base = score(c, w);
+  for (const id of new Set(inv.map((s) => s.id))) {
+    const it = ITEMS[id];
+    if (!isEquip(it)) continue;
+    let ok = false, gain = -Infinity;
+    const slots = it.type === 'acc' ? ['acc1', 'acc2'] : it.type === 'weapon' ? ['main', 'off'] : [CH.slotFor(it, c)];
+    for (const slot of slots) {
+      if (!slot || !fitsSlot(it, slot, c) || CH.equipProblem(c, id, slot)) continue;
+      ok = true;
+      const [e] = put(c, c.equip, slot, id);
+      gain = Math.max(gain, gainPct(base, score(c, w, e)));
+    }
+    out.set(id, { ok, gain: ok ? gain : 0 });
   }
   return out;
 }

@@ -1040,6 +1040,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - A chest's screen sorts what is in it, and what is in your pack beside it when the chest is yours, into sections:
   weapons, armour and clothing, potions, food and drink (raw meat too), herbs, hides, ore and stone, magic and books,
   tools, other goods. Each stack takes or stores one at a time or all at once, and each section all at once.
+- **Your pack in compartments** (Inventory tab). A row of kinds, each with how many pieces: weapons, armour, shields,
+  headgear, gloves, boots, cloaks, trinkets, potions and food, scrolls, books, tools, materials, quest items. All
+  shows every kind folded shut with its count and the first few names; a kind opens split into groups that each fold
+  away and stay as you left them: weapons by sort (daggers, swords, greatswords, katanas, axes, greataxes, maces and
+  clubs, spears and halberds, bows, staves, wands, fist weapons, firearms), armour by weight (clothing and robes,
+  light, medium, heavy), books into manuals and tomes by tier, potions and food apart, essence shards, materials and
+  trade goods apart.
+  - Pieces alike are one line (Iron Dagger ×6), set out in a grid that becomes one column on a phone.
+  - Search by name; sort by rarity, value, level, name or newest; show only what the character on show can wear,
+    only what is better for them (▲ and by how much, by their profile), only locked or only unlocked pieces. ✕
+    marks what they cannot put on now. Fold all and Open all.
 - Other people's chests are usually locked: shops, inns, halls, temples, smithies and the Den nearly always (a simple,
   fair or good lock), homes more often than not (simple or fair); bandit caches (fair) and crypt hoards (good) too.
   Your own never are. A locked chest asks before it opens. Pick the lock with a lockpick: a minute a try, a chance on
@@ -1108,7 +1119,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and its window shows every affix, grade and resonance. **Lock** a piece in its window: combining will not use it
     up and auto-sell will not sell it.
 - **Auto gear** (rpg/autogear.js; tests/autogear.test.mjs), three buttons with their own settings, kept in your save:
-  - **Auto-equip** (in the pack: you, the selected companion, or the whole party; also at shops). Each character is
+  - **Auto-equip** (in the pack: you, the selected companion, or the whole party; also at shops; and on the Party,
+    Followers and Lair tabs, for each one or the whole group). Each character is
     rated on their own character sheet by a **profile**: Striker, Defender, Archer, Skirmisher, Arcane caster,
     Healer, Nature caster, Bard or Balanced, chosen from their classes, picked by you, or your own weights on 17
     measures (weapon damage with accuracy and criticals, defence, magic defence, evasion, HP, MP, spell, nature and
@@ -1118,7 +1130,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     preview lists every change before anything moves; untick anyone to leave them alone. Settings: the least gain
     worth a swap, untrained weapons and armour allowed or not, keep a disguise, never cursed pieces, locked slots and
     "leave alone" for each character, the order they choose in, and **sharing**: everything the party wears goes in
-    one pool and the first in line takes the best.
+    one pool and the first in line takes the best. Sharing is set apart for the party, your people and the lair.
+  - **Your people and the lair** draw only on what is loose in your pack and what the others in that group wear:
+    nothing the party has on is ever taken for them. Golems and other made bodies, and beasts, wear nothing, so they
+    are left out. The settings' Characters page lists whichever group you opened it from.
   - **Auto-sell** (at any shop, and the markets abroad). Lists what this shop buys that the rules say can go, each
     ticked, with the total; what is kept back is listed with the reason. Settings: which kinds (weapons, armour,
     trinkets, essence shards, materials, potions and food, scrolls, books, tools, trade goods), nothing rarer than a
@@ -1308,6 +1323,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Governing:** no city helps: no taxes, no watch. Members are fighters (with you), guards, hunters (meat and
     hides into the hoard) or labourers. Labourers dig the room you order, or else gather what the lair has round it
     (wood and mushrooms, ore and stone, bone…).
+  - **Necessary** (rpg/needs.js; tests/needs.test.mjs): a member set to it does whatever the lair needs most that
+    morning, and again when raiders are on the way; their card says what and why. In order: everyone guards when a
+    raid is coming (the strongest first); hunters when food is short (enough to cover a day's eating, more when it is
+    nearly gone); a guard when thralls are held and nobody watches them; everyone digs a room you ordered; gather
+    what the rooms not yet dug still want (not once the lair is full); one lays in food when there are under a week's
+    stores; otherwise they keep watch. Thralls, and anyone with only one kind of work, cannot take it.
   - **Food:** members eat from the hoard, one share for every two mouths (the dead do not eat). After three hungry
     days the weakest leaves.
   - **Rooms, not buildings,** paid in materials and days of labour, up to the lair's size:
@@ -1365,6 +1386,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   beasts, summoners bind demons, clerics bind angels, insectoids lay broods, veterans train apprentices…). Followers
   are not only fighters: guards, labourers, farmers, hunters, smiths, alchemists, cooks, healers, researchers,
   merchants, couriers, scouts, spies, mounts and familiars each do a real job that shows up in your stores, coin or news.
+  - **Necessary:** anyone with two or more kinds of work can be set to it (Followers tab, and guild members). Each
+    morning they take whatever your home and guild need most, and their card says what and why: everyone in the
+    guild guards when raiders come for your land tonight; guards when the house chest holds goods and there is no
+    vault (enough to keep it safe as the days go on); one guards the land when the guild is seated there; a healer
+    when anyone is hurt; a smith, alchemist or cook when ore, herbs, or meat and wheat are waiting; a labourer,
+    farmer or hunter when wood and stone, ore, herbs or food run low (only while the store has room); a merchant
+    or courier when the purse is short of a week's upkeep; a scout while places are still unfound. With nothing
+    pressing they train or take contracts at the guild, or else trade. Members away in your party are left alone.
 - **Designing them:** when you commission someone (Followers → Commission…), you choose their looks the way you chose
   your own at the start (every appearance row above, with a Randomise button) on a live 3D figure you can turn. Golems, beasts,
   the risen dead and the like keep their kind's own body. You also give them up to two **personality** traits, and a
@@ -3834,7 +3863,7 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
                          melting and reworking gear (smithing.js), combining gear: infuse, distil, purge, weld,
-                         fold (forge.js), auto-equip, auto-sell and auto-buy (autogear.js), tailors (tailor.js), the barber and
+                         fold (forge.js), auto-equip, auto-sell and auto-buy (autogear.js), the Necessary job (needs.js), tailors (tailor.js), the barber and
                          the Mirror (barber.js), children (family.js), horses (horses.js), the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),

@@ -85,6 +85,8 @@ import * as TEN from '../rpg/tenants.js';
 import * as SAV from '../sim/savior.js';
 import * as MS from '../rpg/milestones.js';
 import * as LR from '../rpg/lair.js';
+import * as NEED from '../rpg/needs.js';
+import { jobNow } from '../rpg/needs.js';
 import * as MV from '../sim/monsterview.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 import { FpsMeter } from '../ui/fps.js';
@@ -882,7 +884,7 @@ export class Game {
     const fed = HR.daily(S);
     if (fed) this.journal(fed);
     // healing of injuries over days (twice as fast with a healer at home)
-    const healer = CR.hasHome(S) && Object.entries(S.made || {}).some(([id, m]) => m.job === 'healer' && !m.gone && !m.pending && S.companions[id]);
+    const healer = CR.hasHome(S) && Object.entries(S.made || {}).some(([id, m]) => jobNow(m) === 'healer' && !m.gone && !m.pending && S.companions[id]);
     for (const ch of [S.player, ...Object.values(S.companions)]) if (ch.injured > 0) ch.injured = Math.max(0, ch.injured - (healer ? 2 : 1) - GB.healBonus(S));
     // the people you made work, earn and cost upkeep
     this.creationsDaily(day, healer);
@@ -892,6 +894,7 @@ export class Game {
     for (const l of GB.guildDaily(S, day)) this.journal(l);
     this.lairDaily(day);
     for (const l of EST.estateDaily(S, day, !!this.city?.estate)) this.journal(l);
+    this.needsNow(day); // (raiders set on your land tonight: those set to Necessary stand guard)
     if (S.estate) { TEN.folkDaily(S, !S.estate.unpaid); this.landLives(day); this.landFolk(); } // its people, paid or not, to today's work
     this.nazarickDaily(day);
     // rival teams cool off, or go out to wait for you on the road
@@ -3664,7 +3667,7 @@ export class Game {
     const S = this.S, out = [], ctx = this.battleCtx();
     if (S.guild?.base === 'estate') for (const id of S.guild.members || []) {
       const c = S.companions[id], m = S.made?.[id];
-      if (!c || !S.npcs[id] || S.party.includes(id) || m?.job !== 'guard' || m.gone || m.pending || c.injured > 0) continue;
+      if (!c || !S.npcs[id] || S.party.includes(id) || jobNow(m) !== 'guard' || m.gone || m.pending || c.injured > 0) continue;
       const u = unitFromChar(c, 'ally', { controlled: false, ctx, uid: id });
       u.npcId = id;
       out.push({ id, n: S.npcs[id], unit: u });
@@ -3793,7 +3796,7 @@ export class Game {
     for (const id of S.guild?.members || []) {
       const n = S.npcs[id];
       if (!n) continue;
-      const post = land && S.made?.[id]?.job === 'guard' && !n.work ? posts[k++ % posts.length] : null;
+      const post = land && jobNow(S.made?.[id]) === 'guard' && !n.work ? posts[k++ % posts.length] : null;
       if (post) n.workAt = { ...post }; else if (n.workAt) delete n.workAt;
     }
   }
@@ -4718,8 +4721,8 @@ export class Game {
     const S = this.S, m = S.made[id];
     if (!m || m.gone) return 'Gone.';
     if (m.pending) return 'Not ready yet.';
-    if (job && !(m.types || []).includes(job)) return 'They cannot do that work.';
-    if (job && CR.NPC_TYPES[job].where === 'base' && !CR.hasHome(S)) return 'You need a home for them to work at.';
+    if (job === 'need' ? !NEED.canNeed(m) : job && !(m.types || []).includes(job)) return job === 'need' ? 'They know only the one kind of work.' : 'They cannot do that work.';
+    if (job && CR.NPC_TYPES[job]?.where === 'base' && !CR.hasHome(S)) return 'You need a home for them to work at.';
     if (m.method === 'lair' && S.lair?.lost) return `They answer to ${S.companions[S.lair.lost.by]?.name || 'someone else'} now.`;
     if (m.method === 'lair' && job === 'fighter' && S.lair?.ranks[id] === 'thrall') return 'A thrall works; a thrall does not fight beside you.';
     const n = S.npcs[id];
@@ -4730,9 +4733,22 @@ export class Game {
     }
     if (job !== 'fighter' && S.party.includes(id)) { S.party = S.party.filter((x) => x !== id); if (n) n.inParty = false; }
     m.job = job || null;
-    if (job && CR.NPC_TYPES[job].where === 'with') m.withYou = true;
+    if (job && CR.NPC_TYPES[job]?.where === 'with') m.withYou = true;
+    if (job === 'need') this.needsNow(null, false); else { delete m.now; delete m.why; }
     this.entities.syncCompanions?.();
     return null;
+  }
+  // Necessary (rpg/needs.js): those set to it choose their work again now (each morning, when raiders are set on your
+  // land, and when someone is set to it), the lair's for the lair and the rest for your home and guild.
+  needsCtx(day = dayOf(this.S.t)) {
+    const S = this.S;
+    return { day, vault: GB.chestSafe(S), upkeep: GB.upkeep(S), idleUseful: GB.built(S, 'yard') || GB.built(S, 'office'), undiscovered: Object.keys(PLACES).filter((k) => !S.discovered[k] && PLACES[k].kind !== 'edge') };
+  }
+  needsNow(day = null, log = true) {
+    const S = this.S, L = S.lair;
+    const lines = [...(L && !L.lost ? LR.assignNeeds(S, { here: (id) => this.lairHere(id) }).map((l) => `${LR.LAIRS[L.id].name}: ${l}`) : []), ...CR.assignNeeds(S, this.needsCtx(day ?? dayOf(S.t)))];
+    if (log) for (const l of lines) this.journal(l);
+    return lines;
   }
   releaseMade(id) {
     const S = this.S, m = S.made[id], c = S.companions[id];
@@ -4748,9 +4764,8 @@ export class Game {
   creationsDaily(day, healer) {
     const S = this.S;
     if (!S.made || !Object.keys(S.made).length) return;
-    const undisc = Object.keys(PLACES).filter((k) => !S.discovered[k] && PLACES[k].kind !== 'edge');
     const warn = () => { const e = upcoming(S.t, 3).find((x) => x.t - S.t < 12 * DAY && SCOUT_WARN[x.id]); return e ? SCOUT_WARN[e.id] : null; };
-    const log = CR.dailyWork(S, { rng: Math.random, day, undiscovered: undisc, warn, workMul: GB.workMul(S), vault: GB.chestSafe(S), sell: (id) => Math.round((ITEMS[id]?.value || 1) * (S.markets?.erantel?.mult || 1)) });
+    const log = CR.dailyWork(S, { ...this.needsCtx(day), rng: Math.random, warn, workMul: GB.workMul(S), sell: (id) => Math.round((ITEMS[id]?.value || 1) * (S.markets?.erantel?.mult || 1)) });
     if (healer) for (const [id, m] of Object.entries(S.made)) if (!m.gone && !S.party.includes(id) && S.companions[id]) CH.restore(S.companions[id]);
     for (const [id, m] of Object.entries(S.made)) if (m.gone === 'caught' && !m.noted) { m.noted = true; S.party = S.party.filter((x) => x !== id); if (m.mpReserve) S.player.mpReserve = Math.max(0, (S.player.mpReserve || 0) - m.mpReserve); }
     for (const l of log) this.journal(l);
@@ -5090,13 +5105,31 @@ export class Game {
 
   // ------------------------------------------------------------------ auto gear (rpg/autogear.js)
   autoCfg() { return AG.autoCfg(this.S); }
-  // Who auto-equip dresses: the party with you, in the order set in the settings (first in line chooses first).
-  autoChars() {
-    const A = this.autoCfg(), list = this.partyChars().filter((c) => !c.monster && !c.beast);
-    const order = A.order || [];
-    const ix = (c) => { const i = order.indexOf(AG.charKey(c)); return i < 0 ? 99 + list.indexOf(c) : i; };
-    return list.sort((a, b) => ix(a) - ix(b));
+  // Who can wear gear at all: not a beast, a monster in its own body, or a made form (a golem, an imp, a wisp).
+  dressable(c) { return !!c && !c.monster && !c.beast && !c.form; }
+  // In the order set in the settings (first in line chooses first); anyone not placed yet comes after, as listed.
+  autoSort(list) {
+    const order = this.autoCfg().order || [];
+    const ix = (c) => { const i = order.indexOf(AG.charKey(c)); return i < 0 ? order.length + list.indexOf(c) : i; };
+    return [...list].sort((a, b) => ix(a) - ix(b));
   }
+  // Who auto-equip dresses from the pack: the party with you.
+  autoChars() { return this.autoSort(this.partyChars().filter((c) => this.dressable(c))); }
+  // Whom the Party, Followers or Lair tab dresses (those who can wear gear): the whole party (those waiting somewhere
+  // too); your people at home, at the guild or out working (not those in your party, and not the lair's, which have
+  // their own); or the lair's members at the lair. The party's gear never goes to the other two: they dress from what
+  // is in your pack and, passed between them, what they wear themselves.
+  autoGroup(kind) {
+    const S = this.S, comp = (id) => S.companions[id], alive = (id) => S.npcs[id]?.alive !== false;
+    let list;
+    if (kind === 'party') list = [S.player, ...S.party.map(comp)];
+    else if (kind === 'followers') list = Object.entries(S.made || {}).filter(([id, m]) => !m.gone && !m.pending && m.method !== 'lair' && !S.party.includes(id) && alive(id)).map(([id]) => comp(id));
+    else if (kind === 'lair') list = S.lair && !S.lair.lost ? LR.members(S).filter((id) => this.lairHere(id)).map(comp) : [];
+    else list = this.partyChars();
+    return this.autoSort(list.filter((c) => this.dressable(c)));
+  }
+  // Whether gear passes between those dressed together: the party's setting, or the Followers' or the Lair's own.
+  autoShare(kind) { const E = this.autoCfg().equip; return kind === 'followers' ? E.shareFollowers : kind === 'lair' ? E.shareLair : E.share; }
   // A shop at home as auto-sell and auto-buy see it.
   shopMarket(npc, shopId) {
     const shop = SOC.SHOPS[shopId];
@@ -5119,7 +5152,7 @@ export class Game {
       sell: (id, n) => { const p = TR.citySellPrice(R, id, shop); if (!p) return 'They don\'t buy that.'; if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.'; S.coin += p * n; this.sfx('coin'); return null; },
     };
   }
-  autoEquipPlan(chars = this.autoChars()) { return AG.planEquip(chars, this.S.inv, this.autoCfg()); }
+  autoEquipPlan(chars = this.autoChars(), kind = 'party') { return AG.planEquip(chars, this.S.inv, this.autoCfg(), this.autoShare(kind)); }
   // Carry out the plan for the rows chosen (all of them unless a list of characters is given).
   autoEquipApply(plan, only = null) {
     const rows = only ? plan.rows.filter((r) => only.includes(r.c)) : plan.rows;
@@ -5849,7 +5882,7 @@ export class Game {
   lairGarrison() { const S = this.S; return LR.members(S).filter((id) => this.lairHere(id) && S.lair.ranks[id] !== 'thrall'); }
   // traps before the garrison; an armoury; nobody on guard and the raiders catch them unready
   lairRaidMods(enemies, allies) {
-    const S = this.S, M = LR.raidMods(S), guards = this.lairGarrison().some((id) => S.made?.[id]?.job === 'guard');
+    const S = this.S, M = LR.raidMods(S), guards = this.lairGarrison().some((id) => jobNow(S.made?.[id]) === 'guard');
     for (const u of enemies) if (M.traps) u.hp = Math.max(1, Math.round(u.hp * (1 - M.traps)));
     for (const u of allies) { if (M.armoury) u.s.def = Math.round(u.s.def * (1 + M.armoury)); if (!guards) u.hp = Math.max(1, Math.round(u.hp * 0.8)); }
   }

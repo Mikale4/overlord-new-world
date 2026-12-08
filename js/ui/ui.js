@@ -55,6 +55,7 @@ import * as TRE from '../data/treasure.js';
 import { completion } from '../game/completion.js';
 import { TIER_NAMES, baseOf, temperOf } from '../data/items.js';
 import * as LR from '../rpg/lair.js';
+import * as NEED from '../rpg/needs.js';
 import * as QL from '../render/quality.js';
 
 
@@ -127,6 +128,24 @@ export function gearSources(id) {
 
 // how the people of your land feel about you, in the Land tab (sim/npcs.js attitude)
 const LAND_MOOD = { terrified: 'Afraid of you.', hateful: 'Hates you.', hostile: 'Resents you.', neutral: 'Keeps their own counsel.', friendly: 'Glad of you.', warm: 'Fond of you.', devoted: 'Would follow you anywhere.' };
+
+// The pack's kinds (UI.packList), and the groups each splits into.
+const PACK_CATS = [['weapon', 'Weapons'], ['armor', 'Armour'], ['shield', 'Shields'], ['head', 'Headgear'], ['hands', 'Gloves'], ['feet', 'Boots'], ['cloak', 'Cloaks'],
+  ['acc', 'Trinkets'], ['consumable', 'Potions and food'], ['scroll', 'Scrolls'], ['book', 'Books'], ['tool', 'Tools'], ['material', 'Materials'], ['quest', 'Quest']];
+const WEAPON_GROUP = { dagger: 'Daggers', shortsword: 'Swords', longsword: 'Swords', greatsword: 'Greatswords', katana: 'Katanas', handaxe: 'Axes', battleaxe: 'Axes', greataxe: 'Greataxes',
+  mace: 'Maces and clubs', club: 'Maces and clubs', spear: 'Spears and halberds', halberd: 'Spears and halberds', shortbow: 'Bows', longbow: 'Bows', staff: 'Staves', wand: 'Wands',
+  wraps: 'Fist weapons', knuckles: 'Fist weapons', musket: 'Firearms', pistol: 'Firearms' };
+const ARMOUR_GROUP = { cloth: 'Clothing and robes', light: 'Light armour', medium: 'Medium armour', heavy: 'Heavy armour' };
+function packSub(it) {
+  if (it.type === 'weapon') return WEAPON_GROUP[it.kind] || 'Other weapons';
+  if (it.type === 'armor') return ARMOUR_GROUP[it.wc] || 'Other armour';
+  if (it.type === 'book') { if (/^Manual/.test(it.name)) return 'Manuals'; const A = ABILITIES[it.teaches]; return A ? (A.tier ? `Tomes, tier ${A.tier}` : 'Tomes, cantrips') : 'Other books'; }
+  if (it.type === 'material') return it.essence ? 'Essence shards' : it.trade ? 'Trade goods' : 'Materials';
+  if (it.type === 'consumable') return it.use?.food ? 'Food' : it.use?.battle ? 'Potions' : 'Remedies and others';
+  return '';
+}
+const SUB_ORDER = [...new Set(Object.values(WEAPON_GROUP)), 'Other weapons', ...Object.values(ARMOUR_GROUP), 'Manuals', 'Tomes, cantrips', ...Array.from({ length: 10 }, (_, i) => `Tomes, tier ${i + 1}`), 'Other books', 'Potions', 'Food', 'Remedies and others', 'Essence shards', 'Materials', 'Trade goods'];
+const packSubOrder = (t, k) => { const i = SUB_ORDER.indexOf(k); return i < 0 ? 999 : i; };
 
 export class UI {
   constructor(game) {
@@ -1150,20 +1169,99 @@ export class UI {
     const eq = el('div', 'equip');
     eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>
       <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / ${g.weightLimit()} (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>
-      <div class="row"><button class="btn" data-autoeq="one" ${c.monster || c.beast ? 'disabled' : ''}>Auto-equip ${esc(c.isPlayer ? 'yourself' : c.name)}</button><button class="btn" data-autoeq="all">Auto-equip the party</button><button class="btn" data-autoset>Auto settings…</button></div>`;
+      <div class="row"><button class="btn" data-autoeq="one" ${g.dressable(c) ? '' : 'disabled'}>Auto-equip ${esc(c.isPlayer ? 'yourself' : c.name)}</button><button class="btn" data-autoeq="all">Auto-equip the party</button><button class="btn" data-autoset>Auto settings…</button></div>`;
     body.appendChild(eq);
     this.bind(eq, '[data-autoeq]', (d) => this.openAutoEquip(d.autoeq === 'one' ? [c] : g.autoChars()));
     this.bind(eq, '[data-autoset]', () => this.openAutoSettings('equip'));
     // tapping something worn shows its stats first (with Take off), rather than pulling it off at once
     this.bind(eq, '[data-slot]', (d) => { if (c.equip[d.slot]) this.itemDetail(c.equip[d.slot], c, d.slot); });
-    const list = el('div', 'invlist');
-    const groups = {};
-    for (const s of S.inv) { const it = ITEMS[s.id]; if (!it) continue; (groups[it.type] ||= []).push(s); }
-    const order = ['weapon', 'armor', 'shield', 'head', 'hands', 'feet', 'cloak', 'acc', 'consumable', 'scroll', 'book', 'tool', 'material', 'quest'];
-    // a garment shows its own colours (rpg/character.js GARMENT_COLS), so two robes can be told apart
-    list.innerHTML = order.filter((t) => groups[t]).map((t) => `<h4>${t}</h4>${groups[t].map((s) => { const it = ITEMS[s.id]; return `<button class="item" data-item="${s.id}" data-ix="${S.inv.indexOf(s)}"><b style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(TL.isClothing(s.id) ? TL.garmentLabel(s.id, s.col) : it.name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${g.isLocked(s.id) ? 'locked · ' : ''}${fmtCoins(it.value)}</small></button>`; }).join('')}`).join('') || '<p class="muted">Your pack is empty.</p>';
-    body.appendChild(list);
-    this.bind(list, '[data-item]', (d) => this.itemDetail(d.item, c, undefined, S.inv[+d.ix]?.id === d.item ? S.inv[+d.ix] : null));
+    this.packList(body, c);
+  }
+  // The pack in compartments: a tab for each kind of thing (with how many), the kind chosen split into its own groups
+  // (swords, axes, bows…; clothing, light, medium and heavy armour; tomes by tier…), each folding shut; a search, a
+  // sort, and filters for whoever's gear is shown (what they can put on, what would make them better: rpg/autogear.js
+  // gearFor). Identical pieces are one line with how many. What you chose is kept while the game runs.
+  packList(body, c) {
+    const g = this.g, S = g.S, P = this.pack ||= { cat: 'all', q: '', sort: 'rarity', only: '', open: {} };
+    const A = g.autoCfg(), gear = g.dressable(c) ? AG.gearFor(c, S.inv, A) : new Map(), upAt = Math.max(0.5, A.equip.minGain);
+    const who = c.isPlayer ? 'you' : c.name;
+    const wrap = el('div', 'invlist');
+    wrap.innerHTML = `<div class="row packbar"><input type="search" data-pq placeholder="Search the pack" value="${esc(P.q)}">
+      <select data-psort>${[['rarity', 'Rarest first'], ['value', 'Most valuable first'], ['level', 'Highest level first'], ['name', 'By name'], ['newest', 'Newest first']].map(([k, n]) => `<option value="${k}" ${P.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select data-ponly>${[['', 'Everything'], ['usable', `What ${who === 'you' ? 'you' : who} can wear`], ['upgrades', `Better for ${who}`], ['locked', 'Locked'], ['unlocked', 'Not locked']].map(([k, n]) => `<option value="${k}" ${P.only === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <button class="btn mini" data-pfold="1">Fold all</button><button class="btn mini" data-pfold="0">Open all</button></div>
+      <div data-pcats class="row packcats"></div><div data-pbody></div>`;
+    body.appendChild(wrap);
+    const RANK = { common: 0, fine: 1, rare: 2, legend: 3, divine: 4, world: 5 };
+    // one line for each kind of piece (a garment in colours of its own is its own line)
+    const lines = new Map();
+    S.inv.forEach((s, ix) => {
+      const it = ITEMS[s.id];
+      if (!it) return;
+      const k = s.col ? `${s.id}|${JSON.stringify(s.col)}` : s.id, L = lines.get(k);
+      if (L) { L.n += s.n; L.last = ix; } else lines.set(k, { id: s.id, it, n: s.n, ix, last: ix, col: s.col, name: TL.isClothing(s.id) ? TL.garmentLabel(s.id, s.col) : it.name });
+    });
+    const keep = (L) => {
+      if (P.q && !L.name.toLowerCase().includes(P.q.toLowerCase())) return false;
+      const gf = gear.get(L.id);
+      if (P.only === 'usable') return !!gf?.ok;
+      if (P.only === 'upgrades') return !!gf?.ok && gf.gain >= upAt;
+      if (P.only === 'locked') return g.isLocked(L.id);
+      if (P.only === 'unlocked') return !g.isLocked(L.id);
+      return true;
+    };
+    const sorter = {
+      rarity: (a, b) => (RANK[b.it.rarity] || 0) - (RANK[a.it.rarity] || 0) || b.it.value - a.it.value,
+      value: (a, b) => b.it.value - a.it.value, level: (a, b) => (b.it.lvl || 0) - (a.it.lvl || 0) || b.it.value - a.it.value,
+      name: (a, b) => a.name.localeCompare(b.name), newest: (a, b) => b.last - a.last,
+    };
+    const line = (L) => {
+      const gf = gear.get(L.id), up = gf?.ok && gf.gain >= upAt;
+      return `<button class="item" data-item="${esc(L.id)}" data-ix="${L.ix}"><b style="color:${RARITY_COLOR[L.it.rarity || 'common']}">${esc(L.name)}${L.n > 1 ? ` ×${L.n}` : ''}</b><small>${up ? `<span class="up" title="Better for ${esc(who)}, by their profile">▲ +${gf.gain.toFixed(1)}%</span> · ` : gf && !gf.ok ? '<span title="Cannot be put on now">✕</span> · ' : ''}${g.isLocked(L.id) ? 'locked · ' : ''}${L.it.lvl > 1 ? `lv ${L.it.lvl} · ` : ''}${fmtCoins(L.it.value)}</small></button>`;
+    };
+    const draw = () => {
+      const all = [...lines.values()].filter(keep).sort(sorter[P.sort] || sorter.rarity);
+      const by = {};
+      for (const L of all) (by[L.it.type] ||= []).push(L);
+      const cats = PACK_CATS.filter(([t]) => by[t]);
+      const pieces = (xs) => xs.reduce((a, L) => a + L.n, 0);
+      if (P.cat !== 'all' && !by[P.cat] && !P.q && !P.only) P.cat = 'all';
+      $('[data-pcats]', wrap).innerHTML = [`<button class="chip ${P.cat === 'all' ? 'on' : ''}" data-pcat="all">All <small>${pieces(all)}</small></button>`,
+        ...cats.map(([t, n]) => `<button class="chip ${P.cat === t ? 'on' : ''}" data-pcat="${t}">${esc(n)} <small>${pieces(by[t])}</small></button>`)].join('');
+      const grid = (xs) => `<div class="packgrid">${xs.map(line).join('')}</div>`;
+      // a kind split into its groups, each folding shut (open unless you folded it)
+      const groups = (t, xs) => {
+        const sub = {};
+        for (const L of xs) (sub[packSub(L.it)] ||= []).push(L);
+        const keys = Object.keys(sub);
+        if (keys.length < 2) return grid(xs);
+        return keys.sort((a, b) => packSubOrder(t, a) - packSubOrder(t, b) || a.localeCompare(b)).map((k) => {
+          const key = `${t}/${k}`, open = P.q || P.only || P.open[key] !== false;
+          return `<details class="packsub" data-pkey="${esc(key)}" ${open ? 'open' : ''}><summary>${esc(k)} <small>${pieces(sub[k])}</small></summary>${grid(sub[k])}</details>`;
+        }).join('');
+      };
+      let html;
+      if (!all.length) html = `<p class="muted">${lines.size ? 'Nothing here matches.' : 'Your pack is empty.'}</p>`;
+      else if (P.cat !== 'all') html = by[P.cat] ? groups(P.cat, by[P.cat]) : '<p class="muted">Nothing of this kind matches.</p>';
+      else {
+        // everything: each kind folds shut (shut unless you opened it, or you are searching or filtering)
+        html = cats.map(([t, n]) => {
+          const key = t, open = P.q || P.only || P.open[key] === true;
+          const peek = by[t].slice(0, 4).map((L) => L.name).join('; ') + (by[t].length > 4 ? '…' : '');
+          return `<details class="packsec" data-pkey="${t}" ${open ? 'open' : ''}><summary><b>${esc(n)}</b> <small>${pieces(by[t])} · ${esc(peek)}</small></summary>${groups(t, by[t])}</details>`;
+        }).join('');
+      }
+      const pb = $('[data-pbody]', wrap);
+      pb.innerHTML = html;
+      pb.querySelectorAll('details[data-pkey]').forEach((d) => d.addEventListener('toggle', () => { P.open[d.dataset.pkey] = d.open; }));
+      this.bind(pb, '[data-item]', (d) => this.itemDetail(d.item, c, undefined, S.inv[+d.ix]?.id === d.item ? S.inv[+d.ix] : null));
+      this.bind($('[data-pcats]', wrap), '[data-pcat]', (d) => { P.cat = d.pcat; draw(); });
+    };
+    $('[data-pq]', wrap).addEventListener('input', (e) => { P.q = e.target.value; draw(); });
+    $('[data-psort]', wrap).addEventListener('change', (e) => { P.sort = e.target.value; draw(); });
+    $('[data-ponly]', wrap).addEventListener('change', (e) => { P.only = e.target.value; draw(); });
+    this.bind(wrap, '[data-pfold]', (d) => { const shut = d.pfold === '1'; wrap.querySelectorAll('[data-pbody] details[data-pkey]').forEach((x) => { P.open[x.dataset.pkey] = !shut; }); draw(); });
+    draw();
   }
   // One line for shop lists: every stat the item has (CH.itemStats), then what using it does; for goods with no
   // stats (materials, books, trade goods), what they are.
@@ -1312,14 +1410,14 @@ export class UI {
   tab_party(body) {
     const g = this.g, S = g.S;
     const ids = ['player', ...S.party];
-    body.innerHTML = `<h3>Party (${ids.length}/${g.maxParty() + 1})</h3>`;
+    body.innerHTML = `<h3>Party (${ids.length}/${g.maxParty() + 1})</h3>${this.autoBtns('party', 'the party')}`;
     const list = el('div', 'partylist');
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];
       const d = CH.derived(c);
       return `<div class="pcard"><b>${esc(c.name)}</b> <small>${esc(RACES[c.race].name)} · ${esc(CH.buildLabel(c))} · Lv ${CH.totalLevel(c)}${c.pendingLevels ? ' · ★ level up' : ''}</small>
         <div class="bar hp"><i style="width:${pct(c.hp, d.maxHp)}"></i><span>${Math.round(c.hp)}/${d.maxHp}</span></div>
-        ${id === 'player' ? '' : `<div class="row"><button class="btn" data-view="${id}">Character</button><button class="btn" data-eq="${id}">Equipment</button>
+        ${id === 'player' ? (g.dressable(c) ? '<div class="row"><button class="btn" data-aeone="player">Auto-equip</button></div>' : '') : `<div class="row"><button class="btn" data-view="${id}">Character</button><button class="btn" data-eq="${id}">Equipment</button>${g.dressable(c) ? `<button class="btn" data-aeone="${id}">Auto-equip</button>` : ''}
         <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>
         ${c.waitAt ? `<span class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</span>${this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : ''}` : `<button class="btn" data-wait="${id}">Wait here</button>${S.house || (g.city?.estate && g.landManor()) ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
         ${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}${S.npcs[id]?.romance ? `<small class="hl">${esc(ROMANCE_STAGE[S.npcs[id].romance])}</small>` : ''}<button class="btn danger" data-dis="${id}">Dismiss</button></div>`}</div>`;
@@ -1332,6 +1430,7 @@ export class UI {
     this.bind(list, '[data-wait]', (d) => { g.companionWait(d.wait, 'here'); this.renderTab(); });
     this.bind(list, '[data-home]', (d) => { g.companionWait(d.home, 'home'); this.renderTab(); });
     this.bind(list, '[data-follow]', (d) => { g.companionFollow(d.follow); this.renderTab(); });
+    this.bindAuto(body, 'party', 'the party');
     const guildNPCs = (S.guild?.members || []).filter((id) => !S.party.includes(id) && S.npcs[id]?.alive);
     if (guildNPCs.length) body.appendChild(el('p', 'muted', `Guild members waiting at your base: ${guildNPCs.map((id) => esc(S.companions[id].name)).join(', ')}. Talk to them there to bring them along.`));
     body.appendChild(el('p', 'muted', 'Hire sellswords at the inns of E-Rantel, or earn the friendship of adventurers. Companions share experience and fight under your command in battle.'));
@@ -1749,14 +1848,14 @@ export class UI {
     const mine = Object.entries(S.made).filter(([id, m]) => !m.gone && S.companions[id]);
     const jobName = (j) => (j ? CR.NPC_TYPES[j].name : 'Waiting at home');
     const cards = mine.map(([id, m]) => {
-      const c = S.companions[id], T = m.job && CR.NPC_TYPES[m.job];
+      const c = S.companions[id], need = m.job === 'need', T = m.job && CR.NPC_TYPES[need ? m.now : m.job];
       const body = c.form ? c.form.replace('_', ' ') : c.monster ? `${MONSTERS[c.monster] ? `${monsterKind(MONSTERS[c.monster])}: ${MONSTERS[c.monster].name}` : c.monster} ${CH.totalLevel(c)}` : `${RACES[c.race].name} ${CH.buildLabel(c)}`;
-      const state = m.pending ? `<span class="warn">Ready ${fmtDate(m.pending)} ${fmtClock(m.pending)}</span>` : T ? `${esc(T.name)}${S.party.includes(id) ? ' · in your party' : T.where === 'with' ? (m.withYou !== false ? ' · with you' : ' · at home') : T.where === 'away' ? ' · out working' : ' · at home'}` : 'Waiting at home';
+      const state = m.pending ? `<span class="warn">Ready ${fmtDate(m.pending)} ${fmtClock(m.pending)}</span>` : need ? `${NEED.NEED_NAME}${m.method === 'lair' ? ' (for the lair)' : ''} · now ${esc(m.method === 'lair' ? ({ guard: 'standing guard', hunter: 'hunting', laborer: 'labouring' }[m.now] || m.now || 'resting') : CR.needVerb(m.now))}${m.why ? ` <small>— ${esc(m.why)}</small>` : ''}` : T ? `${esc(T.name)}${S.party.includes(id) ? ' · in your party' : T.where === 'with' ? (m.withYou !== false ? ' · with you' : ' · at home') : T.where === 'away' ? ' · out working' : ' · at home'}` : 'Waiting at home';
       return `<div class="pcard mk"><div class="mk-ic">${icon(T?.icon || 'home')}</div><div class="mk-main"><b>${esc(c.name)}</b> <small>${esc(body)} · Lv ${CH.totalLevel(c)} · ${esc(CR.METHODS[m.method]?.name || '')}${m.upkeep ? ` · upkeep ${m.upkeep}c/day` : ''}${m.mpReserve ? ` · binds ${m.mpReserve} MP` : ''}</small>
         <div class="muted">${state}</div>
-        ${m.pending ? '' : `<div class="row"><label class="inline">Job <select data-job="${id}"><option value="">Wait at home</option>${(m.types || []).map((t) => `<option value="${t}" ${m.job === t ? 'selected' : ''}>${esc(CR.NPC_TYPES[t].name)}</option>`).join('')}</select></label>
+        ${m.pending ? '' : `<div class="row"><label class="inline">Job <select data-job="${id}"><option value="">Wait at home</option>${NEED.canNeed(m) ? `<option value="need" ${need ? 'selected' : ''}>${NEED.NEED_NAME}: whatever is needed</option>` : ''}${(m.types || []).filter((t) => CR.NPC_TYPES[t]).map((t) => `<option value="${t}" ${m.job === t ? 'selected' : ''}>${esc(CR.NPC_TYPES[t].name)}</option>`).join('')}</select></label>
         ${T?.where === 'with' ? `<button class="btn" data-along="${id}">${m.withYou !== false ? 'Leave at home' : 'Bring along'}</button>` : ''}
-        ${!c.beast && !c.form && !c.monster ? `<button class="btn" data-eqm="${id}">Equipment</button>` : ''}
+        ${g.dressable(c) ? `<button class="btn" data-eqm="${id}">Equipment</button><button class="btn" data-aeone="${id}">Auto-equip</button>` : ''}
         <button class="btn" data-edm="${id}">${c.form || c.monster ? 'Personality' : 'Looks & personality'}</button>
         <button class="btn danger" data-rel="${id}">Release</button></div>`}
         ${c.traits?.length || c.personality ? `<div class="muted">${(c.traits || []).map((t) => `<b>${esc(PER.PERSONA[t]?.name || t)}</b>`).join(' · ')}${c.personality ? `${c.traits?.length ? ' — ' : ''}${esc(c.personality)}` : ''}</div>` : ''}</div></div>`;
@@ -1764,11 +1863,12 @@ export class UI {
     const methods = Object.entries(CR.METHODS).map(([id, M]) => {
       const st = CR.status(S, id, w);
       return `<div class="mcard ${st.ok ? 'open' : 'locked'}"><div class="mk-ic">${icon(M.icon)}</div><div class="mk-main"><b>${esc(M.name)}</b><small>${esc(M.by)}</small><p>${esc(M.desc)}</p>
-        <p class="muted">Makes: ${st.opts.types.map((t) => esc(CR.NPC_TYPES[t].name)).join(', ')}</p>
+        <p class="muted">Makes: ${st.opts.types.map((t) => esc(CR.NPC_TYPES[t]?.name || t)).join(', ')}</p>
         ${st.ok ? `<button class="btn primary" data-mk="${id}">${icon('spark')} Create…</button>` : `<ul class="reqs">${st.why.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>`}</div></div>`;
     }).join('');
     body.innerHTML = `<h3>Your people <small>${cap.used}/${cap.max} creations</small></h3>
       <p class="muted">You can keep 1 creation, +1 per 5 levels, +2 with a home of your own and +3 as a guild leader. Guild members do not count. Workers live at your home and fill its storage chest each morning; merchants, couriers, scouts and spies work out in the world; mounts and familiars travel with you.</p>
+      ${g.autoGroup('followers').length ? this.autoBtns('followers', 'your people') : ''}
       ${cards || '<p class="muted">No one yet.</p>'}
       <h3>Ways to create</h3><p class="muted">Each race and class has its own way, with its own price. Requirements you do not meet are listed.</p>
       <div class="mgrid">${methods}</div>
@@ -1776,6 +1876,7 @@ export class UI {
     body.querySelectorAll('[data-job]').forEach((sel) => sel.addEventListener('change', () => { const err = g.setJob(sel.dataset.job, sel.value || null); if (err) this.toast(err); this.renderTab(); }));
     this.bind(body, '[data-along]', (d) => { const m = S.made[d.along]; m.withYou = m.withYou === false; g.entities.syncCompanions?.(); this.renderTab(); });
     this.bind(body, '[data-eqm]', (d) => { this.sel = d.eqm; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
+    this.bindAuto(body, 'followers', 'your people');
     this.bind(body, '[data-rel]', (d) => { if (confirm(`Release ${S.companions[d.rel].name} for good?`)) { g.releaseMade(d.rel); this.renderTab(); } });
     this.bind(body, '[data-edm]', (d) => { this.editMade = d.edm; this.ed = null; this.renderTab(); });
     this.bind(body, '[data-mk]', (d) => { this.mk = d.mk; this.mkst = null; this.renderTab(); });
@@ -1958,7 +2059,8 @@ export class UI {
     const used = Object.values(L.rooms).reduce((a, b) => a + b, 0) + (L.dig ? 1 : 0), LB = LR.lairBudget(S);
     const kind = (id) => { const c = S.companions[id]; return S.npcs[id]?.story ? 'of the story' : c?.monster ? MONSTERS[c.monster]?.name || '' : RACES[c?.race]?.name || ''; };
     const temper = (id) => { const m = L.m[id]; if (!m) return ''; if (m.amb <= 0) return 'no will to climb'; if (m.accepted) return m.tries ? `tried you ${m.tries}×, has accepted their place` : 'content with their place'; return m.tries ? `tried you ${m.tries}×, not done yet` : m.amb >= 0.6 ? 'ambitious' : m.amb >= 0.35 ? 'restless' : 'mostly content'; };
-    const jobs = (id) => (S.made?.[id]?.types || []).map((j) => `<button class="btn mini ${S.made[id].job === j ? 'on' : ''}" data-ljob="${id}:${j}" title="${esc(LR.JOBS[j] || '')}">${{ fighter: 'With me', guard: 'Guard', hunter: 'Hunt', laborer: 'Dig' }[j] || j}</button>`).join('');
+    const jobs = (id) => [...(S.made?.[id]?.types || []).filter((j) => j !== 'need'), ...(LR.canNeed(S.made?.[id]) ? ['need'] : [])].map((j) => `<button class="btn mini ${S.made[id].job === j ? 'on' : ''}" data-ljob="${id}:${j}" title="${esc(j === 'need' ? LR.NEED_JOB : LR.JOBS[j] || '')}">${{ fighter: 'With me', guard: 'Guard', hunter: 'Hunt', laborer: 'Dig', need: NEED.NEED_NAME }[j] || j}</button>`).join('');
+    const doing = (id) => { const m = S.made?.[id]; return m?.job === 'need' ? `<p class="muted"><small>${NEED.NEED_NAME}: ${g.lairHere(id) ? `now ${esc({ guard: 'standing guard', hunter: 'hunting', laborer: L.dig ? 'digging' : 'gathering' }[m.now] || 'resting')}${m.why ? ` — ${esc(m.why)}` : ''}` : 'chooses their work once they are back at the lair'}</small></p>` : ''; };
     body.innerHTML = `<h3>${esc(D.name)} <small>your lair since ${fmtDate(L.since)}</small></h3>
       <p>Governed by you alone: no city taxes it, and no watch defends it. Party size ${g.maxParty() + 1} · beds ${LR.bedsUsed(S)}/${LR.beds(S)} · food in the hoard ${food} (${Math.ceil(mouths / 2)} a day for ${mouths} who eat)${L.hungry ? ' · <span class="warn">going hungry</span>' : ''} · talked about: ${L.notoriety >= LR.RAID.notoriety ? '<span class="warn">widely</span>' : L.notoriety > 5 ? 'a little' : 'hardly'}</p>
       <p class="muted">Those who command keep members in line: you keep ${LR.COMMAND.lord}, your second ${LR.COMMAND.second}, each lieutenant ${LR.COMMAND.lieutenant}. Kept in line: ${Math.min(cmd.n, cmd.cap)}/${cmd.n}${cmd.unruly ? ` · <span class="warn">${cmd.unruly} unruly, working at half</span>` : ''}.${LR.ofRank(S, 'second').length ? '' : ' With no second, orders to dig can only be given at the lair itself.'}</p>
@@ -1966,8 +2068,9 @@ export class UI {
       <h4>The ranks</h4>
       <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Lair level budget ${LB.used}/${LB.total} (twice your level).</p>
       <div class="row"><button class="btn" data-lraise>${icon('people')} Raise a member…</button></div>
+      ${g.autoGroup('lair').length ? this.autoBtns('lair', 'the lair') : ''}
       ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ` · hurt (${c.injured} days)` : ''} · ${esc(temper(id))}</small>
-        <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button></div></div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
+        <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button>${g.dressable(c) ? ` <button class="btn mini" data-leq="${id}">Equipment</button> <button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}</div>${doing(id)}</div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
       <h4>Rooms <small>${used}/${D.size} dug</small></h4>
       ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig).</p>` : ''}
       <div class="board">${LR.ROOM_ORDER.map((id) => { const R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at); return `<div class="qcard"><b>${esc(R.name)}</b> <small>${lv}/${R.max} · ${R.mat.map(([it, n]) => `${n} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small><p>${esc(R.desc)}</p>${lv < R.max ? `<button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button>${pr.length ? `<p class="muted"><small>${esc(pr.join(' '))}</small></p>` : ''}` : ''}</div>`; }).join('')}</div>
@@ -1978,11 +2081,13 @@ export class UI {
       <p class="muted"><small>Tired of ${esc(D.name)}? Beat another lair's master in its own lair, and you can take that one instead: your people and the hoard come with you; what you dug here stays here. Step down and your second rules here; abandon it and everyone in it scatters.</small></p>
       ${this.lairLog(L)}`;
     this.bind(body, '[data-ljob]', (d) => { const [id, j] = d.ljob.split(':'); const err = g.setJob(id, S.made[id].job === j ? (j === 'fighter' ? 'guard' : null) : j); if (err) this.toast(err); this.renderTab(); });
+    this.bind(body, '[data-leq]', (d) => { this.sel = d.leq; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
+    this.bindAuto(body, 'lair', 'the lair');
     this.bind(body, '[data-lraise]', () => { this.menuTab = 'followers'; this.mk = 'lair'; this.mkst = null; this.renderTab(); this.markTab(); });
     this.bind(body, '[data-lup]', (d) => { const err = LR.promote(S, d.lup); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
     this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
-    this.bind(body, '[data-ldig]', (d) => { const err = LR.orderDig(S, d.ldig, at); if (err) this.toast(err); else g.journal(`You ordered the ${LR.ROOMS[d.ldig].name.toLowerCase()} dug out of ${D.name}.`); this.renderTab(); });
+    this.bind(body, '[data-ldig]', (d) => { const err = LR.orderDig(S, d.ldig, at); if (err) this.toast(err); else { g.journal(`You ordered the ${LR.ROOMS[d.ldig].name.toLowerCase()} dug out of ${D.name}.`); g.needsNow(); } this.renderTab(); });
     this.bind(body, '[data-ltake]', (d) => { const n = LR.hoardTake(S, d.ltake, LR.hoardN(S, d.ltake)); if (n) CH.invAdd(S.inv, d.ltake, n); this.renderTab(); });
     this.bind(body, '[data-lput]', () => {
       let k = 0;
@@ -2822,28 +2927,41 @@ export class UI {
   // ------------------------------------------------------------------ auto gear (rpg/autogear.js)
   // ret: where each auto window goes back to (the pack in the menu unless a shop or market says otherwise).
   autoRet(ret) { return ret || (() => { this.menuTab = 'inv'; this.backToMenu(); }); }
+  // The auto-equip buttons on the Party, Followers and Lair tabs: everyone the tab lists (game.js autoGroup), one of
+  // them (data-aeone on their card), and the settings, whose Characters tab then lists the same people. Each window
+  // comes back to the tab it was opened from.
+  autoBtns(kind, label) { return `<div class="row"><button class="btn" data-aeall="${kind}">${icon('bag')} Auto-equip ${esc(label)}</button><button class="btn" data-aeopts="${kind}">Auto settings…</button></div>`; }
+  bindAuto(body, kind, label) {
+    const g = this.g, S = g.S, ret = () => { this.menuTab = kind; this.backToMenu(); };
+    this.bind(body, '[data-aeall]', () => this.openAutoEquip(g.autoGroup(kind), ret, label, kind));
+    this.bind(body, '[data-aeopts]', () => this.openAutoSettings('equip', ret, g.autoGroup(kind)));
+    this.bind(body, '[data-aeone]', (d) => { const c = d.aeone === 'player' ? S.player : S.companions[d.aeone]; if (c) this.openAutoEquip([c], ret); });
+  }
   profileLabel(A, c) {
     const cc = AG.charCfg(A, c), wf = AG.weightsFor(A, c);
     return cc.profile === 'auto' ? `${AG.PROFILES[wf.id].name} (from ${c.isPlayer ? 'your' : 'their'} classes)` : wf.id === 'custom' ? 'Your own weights' : AG.PROFILES[wf.id].name;
   }
   // Auto-equip: what each character would put on, to tick and apply.
-  openAutoEquip(chars, ret) {
+  // kind: whose gear passes between them when shared ('party', or the Followers' or Lair's people: game.js autoGroup).
+  openAutoEquip(chars, ret, label = '', kind = 'party') {
     const g = this.g, A = g.autoCfg(), back = this.autoRet(ret);
-    const plan = g.autoEquipPlan(chars);
+    chars = g.autoSort(chars); // (the order may have changed in the settings)
+    const share = chars.length > 1 && g.autoShare(kind);
+    const plan = g.autoEquipPlan(chars, kind);
     const nm = (id) => (id ? `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>` : '<span class="muted">nothing</span>');
     const rows = plan.rows.map((r) => {
       const k = AG.charKey(r.c);
       return `<div class="qcard">${r.changes.length ? `<label class="chk"><input type="checkbox" data-aep="${esc(k)}" checked> <b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b></label>` : `<b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b>`}
         <small>${esc(this.profileLabel(A, r.c))} · rating ${Math.round(r.before)} → <span class="${r.gain > 0 ? 'up' : ''}">${Math.round(r.after)}</span>${r.gain > 0 ? ` (+${r.gain.toFixed(1)}%)` : ''}</small>
         ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}</td></tr>`).join('')}</table>` : '<p class="muted">Already wearing the best of what the party has, by these settings.</p>'}</div>`;
-    }).join('') || '<p class="muted">Nobody to dress: beasts fight in their own bodies, and anyone set to be skipped is left as they are.</p>';
+    }).join('') || '<p class="muted">Nobody to dress: beasts, monsters and made forms fight in their own bodies, and anyone set to be left alone is left as they are.</p>';
     const any = plan.rows.some((r) => r.changes.length);
-    const m = this.open('wide autogear', `<h2>${icon('bag')} Auto-equip <small>${plan.rows.length} ${plan.rows.length === 1 ? 'character' : 'characters'}</small></h2>
-      <p class="muted">The best gear each can put on from the pack, by what makes them better at what they do (their profile, in the settings). ${A.equip.share ? 'Gear passes between the party: the first in line takes the best.' : 'Nobody takes what another of the party has on.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
+    const m = this.open('wide autogear', `<h2>${icon('bag')} Auto-equip <small>${label ? `${esc(label)} · ` : ''}${plan.rows.length} ${plan.rows.length === 1 ? 'character' : 'characters'}</small></h2>
+      <p class="muted">The best gear each can put on from the pack, by what makes them better at what they do (their profile, in the settings). ${share ? 'Gear passes between everyone here: the first in line takes the best.' : chars.length > 1 ? 'Nobody takes what another has on.' : 'Only what is in the pack.'}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
       <div class="board">${rows}</div>
       <div class="row"><button class="btn primary" data-aeapply ${any ? '' : 'disabled'}>Put it on</button><button class="btn" data-aeset>Settings…</button><button class="btn" data-aeback>Back</button></div>`, { onClose: back });
     this.bind(m, '[data-aeback]', () => { this.close(); });
-    this.bind(m, '[data-aeset]', () => this.openAutoSettings('equip', () => this.openAutoEquip(chars, ret)));
+    this.bind(m, '[data-aeset]', () => this.openAutoSettings('equip', () => this.openAutoEquip(chars, ret, label, kind), chars));
     this.bind(m, '[data-aeapply]', () => {
       const on = new Set([...m.querySelectorAll('[data-aep]')].filter((x) => x.checked).map((x) => x.dataset.aep));
       const res = g.autoEquipApply(plan, plan.rows.filter((r) => on.has(AG.charKey(r.c))).map((r) => r.c));
@@ -2901,19 +3019,23 @@ export class UI {
     });
   }
   // The settings for all three, kept in the save.
-  openAutoSettings(tab = 'equip', ret) {
+  // chars: whom the Characters tab lists (those being dressed; the party with you if not given).
+  openAutoSettings(tab = 'equip', ret, chars = null) {
     const g = this.g, S = g.S, A = g.autoCfg(), back = this.autoRet(ret);
-    const again = (t = tab) => this.openAutoSettings(t, ret);
+    const again = (t = tab) => this.openAutoSettings(t, ret, chars);
+    const list = chars ? g.autoSort(chars) : g.autoChars();
     const chk = (path, v, label, note = '') => `<label class="chk"><input type="checkbox" data-aset="${path}" ${v ? 'checked' : ''}> ${esc(label)}${note ? ` <small class="muted">${esc(note)}</small>` : ''}</label>`;
     const num = (path, v, label, min, max, step = 1, note = '') => `<label class="inline">${esc(label)} <input type="number" data-aset="${path}" data-num min="${min}" max="${max}" step="${step}" value="${v}" style="width:84px">${note ? ` <small class="muted">${esc(note)}</small>` : ''}</label>`;
     const sel = (path, v, opts, label) => `<label class="inline">${esc(label)} <select data-aset="${path}">${opts.map(([k, n]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
-    const tabs = { equip: 'Auto-equip', sell: 'Auto-sell', buy: 'Auto-buy', party: 'Party' };
+    const tabs = { equip: 'Auto-equip', sell: 'Auto-sell', buy: 'Auto-buy', party: 'Characters' };
     let body = '';
     if (tab === 'equip') {
       const E = A.equip;
-      body = `<p class="muted">How Auto-equip chooses. Each character is rated by their profile (on the Party tab): the gear that raises that rating most is what goes on.</p>
+      body = `<p class="muted">How Auto-equip chooses. Each character is rated by their profile (on the Characters tab): the gear that raises that rating most is what goes on.</p>
         <div class="col">${num('equip.minGain', E.minGain, 'Least gain worth a swap (%)', 0, 50, 0.5, 'smaller changes are left alone')}
-        ${chk('equip.share', E.share, 'Pass gear between the party', 'everything worn goes in one pool, and whoever is first in line (Party tab) takes the best')}
+        ${chk('equip.share', E.share, 'Pass gear between the party', 'everything the party wears goes in one pool, and whoever is first in line (Characters tab) takes the best')}
+        ${chk('equip.shareFollowers', E.shareFollowers, 'Pass gear between your people (the Followers tab\'s Auto-equip)', 'those at home, at the guild and out working; never what your party wears')}
+        ${chk('equip.shareLair', E.shareLair, 'Pass gear between the lair\'s members (the Lair tab\'s Auto-equip)', 'those at the lair; never what your party wears')}
         ${chk('equip.untrainedWeapons', E.untrainedWeapons, 'Allow weapons they are not trained in', '−15 accuracy')}
         ${chk('equip.untrainedArmour', E.untrainedArmour, 'Allow armour heavier than they are trained for', 'accuracy, evasion and spells suffer')}
         ${chk('equip.keepDisguise', E.keepDisguise, 'Never swap away a disguise for one that hides less', 'a heteromorph\'s mask or hood')}
@@ -2950,9 +3072,9 @@ export class UI {
         ${Object.entries(B.stock).filter(([id]) => ITEMS[id]).map(([id, n]) => `<div class="row"><label class="inline">${esc(ITEMS[id].name)} <input type="number" min="0" max="99" value="${n}" data-astock="${esc(id)}" style="width:64px"></label><button class="btn" data-asdel="${esc(id)}">Remove</button></div>`).join('')}
         ${restockable.length ? `<div class="row"><select data-asnew>${restockable.map((id) => `<option value="${esc(id)}">${esc(ITEMS[id].name)}</option>`).join('')}</select><button class="btn" data-asadd>Add</button></div>` : ''}</div>`;
     } else {
-      const list = g.autoChars();
       const opts = [['auto', 'Auto (from classes)'], ...Object.entries(AG.PROFILES).map(([k, P]) => [k, P.name]), ['custom', 'My own weights']];
-      body = `<p class="muted">Each character's profile says what makes them better: a Defender values armour and HP, an Arcane caster spell power and MP. The order is who chooses first when gear is shared and when there is one good piece for two people.</p>
+      body = `<p class="muted">Each character's profile says what makes them better: a Defender values armour and HP, an Arcane caster spell power and MP. The order is who chooses first when gear is shared and when there is one good piece for two people.${chars ? '' : ' (These are the party with you: the Followers and Lair tabs have their own Auto settings for the people there.)'}</p>
+        ${list.length ? '' : '<p class="muted">Nobody here wears gear.</p>'}
         ${list.map((c, i) => {
           const k = AG.charKey(c), cc = AG.charCfg(A, c), P = AG.PROFILES[AG.weightsFor(A, c).id];
           return `<div class="qcard"><b>${i + 1}. ${esc(c.isPlayer ? `${c.name} (you)` : c.name)}</b><small>${esc(this.profileLabel(A, c))}${P ? ` · ${esc(P.desc)}` : ''}</small>
@@ -2977,12 +3099,19 @@ export class UI {
     m.querySelectorAll('[data-astock]').forEach((x) => x.addEventListener('change', () => { A.buy.stock[x.dataset.astock] = Math.max(0, Math.min(99, Math.round(+x.value || 0))); }));
     this.bind(m, '[data-asdel]', (d) => { delete A.buy.stock[d.asdel]; again(); });
     this.bind(m, '[data-asadd]', () => { const id = m.querySelector('[data-asnew]')?.value; if (id && ITEMS[id]) A.buy.stock[id] = 3; again(); });
-    const move = (k, by) => { const keys = g.autoChars().map(AG.charKey), i = keys.indexOf(k), j = i + by; if (i < 0 || j < 0 || j >= keys.length) return; [keys[i], keys[j]] = [keys[j], keys[i]]; A.order = keys; again(); };
+    // one order for everyone: those listed swap places in it, and anyone not placed yet is placed after the rest
+    const move = (k, by) => {
+      const vis = list.map(AG.charKey), i = vis.indexOf(k), j = i + by;
+      if (i < 0 || j < 0 || j >= vis.length) return;
+      const keys = [...new Set([...(A.order || []), ...vis])], a = keys.indexOf(vis[i]), b = keys.indexOf(vis[j]);
+      [keys[a], keys[b]] = [keys[b], keys[a]];
+      A.order = keys; again();
+    };
     this.bind(m, '[data-aup]', (d) => move(d.aup, -1));
     this.bind(m, '[data-adown]', (d) => move(d.adown, 1));
     this.bind(m, '[data-atab]', (d) => again(d.atab));
     this.bind(m, '[data-areset]', () => {
-      if (tab === 'party') { A.chars = {}; delete A.order; } else delete A[tab];
+      if (tab === 'party') { const ks = list.map(AG.charKey); for (const k of ks) delete A.chars[k]; A.order = (A.order || []).filter((k) => !ks.includes(k)); } else delete A[tab];
       g.autoCfg();
       this.toast('Back to the defaults.');
       again();

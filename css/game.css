@@ -748,3 +748,22 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .autoset h3 { margin-top: 14px; }
 .autoset label.inline input[type="number"] { padding: 4px 6px; }
 .autogear .up { color: var(--green); }
+
+/* the pack in compartments (ui.js packList) */
+.packbar { flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
+.packbar input[type=search] { flex: 2 1 200px; width: auto; min-width: 0; padding: 6px 9px; margin: 0; }
+.packbar select { flex: 1 1 150px; width: auto; min-width: 0; max-width: 100%; margin: 0; }
+.packbar .btn.mini { flex: 0 0 auto; }
+.packcats { flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
+.packcats .chip { cursor: pointer; font: inherit; font-size: 12px; color: var(--text); padding: 4px 10px; }
+.packcats .chip.on { background: rgba(216,180,106,0.22); border-color: rgba(216,180,106,0.55); color: var(--gold2, #e8c98a); }
+.packgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 6px; }
+.packgrid .item { margin: 3px 0; padding: 6px 9px; }
+.packgrid .item small .up { color: var(--green); }
+.invlist details.packsec { border: 1px solid #332a22; border-radius: 6px; margin: 5px 0; padding: 0 8px; background: rgba(0,0,0,0.18); }
+.invlist details.packsec > summary { cursor: pointer; padding: 8px 2px; list-style-position: inside; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invlist details.packsec > summary small { color: var(--muted); margin-left: 6px; }
+.invlist details.packsub { margin: 2px 0 4px; }
+.invlist details.packsub > summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 5px 2px 3px; }
+.invlist details.packsub > summary small { margin-left: 4px; }
+@media (max-width: 520px) { .packgrid { grid-template-columns: 1fr; } .packcats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; } .packcats .chip { flex: 0 0 auto; } }

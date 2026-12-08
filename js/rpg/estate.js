@@ -6,6 +6,7 @@
 import { ITEMS } from '../data/items.js';
 import * as CH from './character.js';
 import * as GB from './guildbase.js';
+import { jobNow } from './needs.js';
 import { DAY } from '../sim/time.js';
 import { yearsOld } from './lifespan.js';
 import { raidKind, burnTarget, burn } from './tenants.js'; // (each imports the other; used only inside functions)
@@ -232,7 +233,7 @@ export function raidChance(S) {
 // your guild's guards, living on your land
 export function guardsAtLand(S) {
   if (!guildSeated(S)) return 0;
-  return (S.guild.members || []).filter((id) => S.made?.[id]?.job === 'guard' && !S.made[id].gone && !S.made[id].pending && !S.party.includes(id)).length;
+  return (S.guild.members || []).filter((id) => jobNow(S.made?.[id]) === 'guard' && !S.made[id].gone && !S.made[id].pending && !S.party.includes(id)).length;
 }
 const mulOf = (S, id) => (SITES[S.estate.site].mul[id] || 1) * (hasBuilt(S, 'chapel') ? 1.1 : 1);
 // What the land would make in a day, as it stands (for the Land tab): {id: n}

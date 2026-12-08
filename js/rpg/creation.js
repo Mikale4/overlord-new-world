@@ -12,6 +12,7 @@ import * as CH from './character.js';
 import { PLACES } from '../world/geo.js';
 import * as PER from '../data/personality.js';
 import { manor as landManor, storeCap, storeUsed } from './estate.js';
+import { jobNow, share, SWITCHES } from './needs.js';
 import { holds as holdsLair, lairRaces, lairBudget, beds as lairBeds, bedsUsed as lairBedsUsed, JOBS as LAIR_JOBS } from './lair.js';
 
 // Your home: the house you bought in town or, failing that, the manor house on your land (rpg/estate.js), or failing
@@ -365,21 +366,84 @@ function chestTake(S, id, n) {
 const chestN = (S, id) => homeChest(S).find((x) => x.id === id)?.n || 0;
 const JUNK = ['goblin_ear', 'ogre_tusk', 'troll_hide', 'bone', 'wolf_pelt', 'boar_hide', 'lich_dust', 'ectoplasm'];
 
+// ------------------------------------------------------------------ Necessary (rpg/needs.js)
+const FOODS = ['roast_meat', 'bread', 'rations', 'raw_meat', 'herb_stew'];
+const VERB = { guard: 'standing guard', laborer: 'labouring', farmer: 'farming', hunter: 'hunting', smith: 'smithing', alchemist: 'brewing', cook: 'cooking', healer: 'tending the hurt', researcher: 'studying', merchant: 'trading', courier: 'running errands', scout: 'scouting', spy: 'spying' };
+export const needVerb = (j) => VERB[j] || (j ? NPC_TYPES[j]?.name.toLowerCase() : 'resting');
+// What your home and guild need, most pressing first, for your people set to Necessary (the lair's members have the
+// lair's needs: rpg/lair.js). Every guild guard on your land when raiders come at it tonight; guards enough that no
+// thief gets past them while the storage chest holds anything and no vault keeps it; a guild guard on your land while
+// the guild sits on it (each makes raids rarer); a healer while anyone you lead is hurt; a smith, alchemist or cook
+// while ore, herbs or raw food wait in the chest; a labourer while the stores are short of wood and stone (or ore for a
+// smith), a farmer of herbs for an alchemist, a hunter (or farmer) while food runs short; a merchant (or courier) while
+// your money will not cover a week of upkeep; a scout while places are unmapped. With nothing pressing: training or
+// contracts at the guild if it has a yard or an office, otherwise trade, then labour. Work at home only with a home.
+// ctx: { day, vault: the chest cannot be robbed, upkeep: the guild's rooms a day, idleUseful, undiscovered: [placeId] }
+// Sets each one's now and why; returns lines for the ones whose work changed.
+export function assignNeeds(S, ctx = {}) {
+  const out = [], made = Object.entries(S.made || {}), mine = ([id, m]) => m.method !== 'lair' && !m.gone && !m.pending && S.companions[id] && !S.party.includes(id) && S.npcs?.[id]?.alive !== false;
+  const flex = made.filter(([id, m]) => m.job === 'need' && mine([id, m])).map(([id]) => id);
+  if (!flex.length) return out;
+  const home = hasHome(S), day = ctx.day ?? Math.floor((S.t || 0) / 86400), n = (it) => chestN(S, it);
+  const on = (j) => made.filter(([id, m]) => m.job === j && mine([id, m])).map(([id]) => id);
+  const can = (id, j) => (S.made[id].types || []).includes(j) && SWITCHES(j) && (NPC_TYPES[j]?.where !== 'base' || home);
+  const lvl = (id) => CH.totalLevel(S.companions[id]);
+  const strong = (xs) => xs.sort((a, b) => lvl(b) - lvl(a));
+  const guild = (id) => (S.guild?.members || []).includes(id), guildStrong = (xs) => strong(xs.filter(guild));
+  const onLand = S.guild?.base === 'estate' && !!S.estate, room = roomLeft(S) > 0;
+  const needs = [];
+  if (onLand && S.estate.raidAt) needs.push({ job: 'guard', want: Infinity, why: 'raiders are coming at your land tonight', pick: guildStrong });
+  if (S.house && (S.houseChest || []).length && !ctx.vault) {
+    const def = on('guard').reduce((a, id) => a + 4 + lvl(id) * 2, 0), threat = 8 + Math.floor(day / 30);
+    if (def < threat) needs.push({ job: 'guard', want: threat - def, each: (id) => 4 + lvl(id) * 2, why: 'thieves have their eye on the storage chest', pick: strong });
+  }
+  if (onLand && !on('guard').some(guild)) needs.push({ job: 'guard', want: 1, why: 'raiders come at your land, and a guard there makes them rarer', pick: guildStrong });
+  const hurt = [S.player, ...Object.values(S.companions || {})].filter((c) => c?.injured > 0);
+  if (hurt.length && !on('healer').length) needs.push({ job: 'healer', want: 1, why: `${hurt[0].name}${hurt.length > 1 ? ` and ${hurt.length - 1} more are` : ' is'} hurt` });
+  if (n('iron_ore') >= 2 && !on('smith').length) needs.push({ job: 'smith', want: 1, why: `${n('iron_ore')} iron ore wait to be smelted` });
+  if (n('enfine_herb') >= 2 && !on('alchemist').length) needs.push({ job: 'alchemist', want: 1, why: `${n('enfine_herb')} herbs wait to be brewed` });
+  if ((n('raw_meat') >= 2 || n('wheat') >= 3) && !on('cook').length) needs.push({ job: 'cook', want: 1, why: 'raw food waits to be cooked' });
+  if (room) {
+    const short = ['wood', 'stone'].filter((it) => n(it) < 10);
+    if (short.length) needs.push({ job: 'laborer', want: 1 - on('laborer').length, why: `the stores are short of ${short.join(' and ')}` });
+    else if (n('iron_ore') < 4 && on('smith').length) needs.push({ job: 'laborer', want: 1 - on('laborer').length, why: 'the smith wants ore' });
+    if (n('enfine_herb') < 4 && on('alchemist').length) needs.push({ job: 'farmer', want: 1 - on('farmer').length, why: 'the alchemist wants herbs' });
+    const food = FOODS.reduce((a, it) => a + n(it), 0) + Math.floor(n('wheat') / 3);
+    if (food < 6) { const j = flex.some((id) => can(id, 'hunter')) ? 'hunter' : 'farmer'; needs.push({ job: j, want: 1 - on(j).length, why: `the stores are short of food (${food})` }); }
+  }
+  const upkeep = made.reduce((a, [id, m]) => a + (mine([id, m]) ? m.upkeep || 0 : 0), 0) + (ctx.upkeep || 0);
+  if (S.coin < Math.max(100, upkeep * 7)) { const j = flex.some((id) => can(id, 'merchant')) ? 'merchant' : 'courier'; needs.push({ job: j, want: 1 - on(j).length, why: upkeep ? `your money will not cover a week of upkeep (${upkeep * 7}c)` : 'your purse is nearly empty' }); }
+  if (ctx.undiscovered?.length && !on('scout').length) needs.push({ job: 'scout', want: 1, why: `${ctx.undiscovered.length} places are still not on your map` });
+  const rest = (id) => {
+    if (ctx.idleUseful && S.guild && home) return { now: null, why: 'nothing pressing: training and taking contracts at the guild' };
+    const j = ['merchant', 'courier', 'laborer', 'farmer', 'hunter', 'guard'].find((t) => can(id, t)) || (S.made[id].types || []).find((t) => can(id, t));
+    return { now: j || null, why: 'nothing pressing' };
+  };
+  const got = share(needs, strong(flex), can, rest);
+  for (const [id, g] of Object.entries(got)) {
+    const m = S.made[id];
+    if (m.now !== g.now) out.push(`${S.companions[id].name} turned to ${needVerb(g.now)}: ${g.why}.`);
+    m.now = g.now; m.why = g.why;
+  }
+  return out;
+}
+
 // Every made NPC (and guild member) with a job works once a day. Returns lines for the journal.
-// ctx: { rng, day, undiscovered: [placeId], warn: () => text|null, sell: (itemId) => copper }
+// ctx: { rng, day, undiscovered: [placeId], warn: () => text|null, sell: (itemId) => copper, vault, upkeep, idleUseful }
 export function dailyWork(S, ctx) {
   const rng = ctx.rng || Math.random, day = ctx.day || 0;
-  const log = [];
   S.houseChest ||= [];
+  // those set to Necessary choose their work for the day first
+  const log = assignNeeds(S, ctx);
   // (the members of a lair work for the lair, not here: rpg/lair.js daily)
-  const workers = Object.entries(S.made || {}).filter(([, m]) => !m.gone && !m.pending && m.job && m.method !== 'lair').map(([id, m]) => ({ id, m, c: S.companions[id] })).filter((w) => w.c);
-  const atBase = workers.filter((w) => NPC_TYPES[w.m.job]?.where === 'base');
-  const cook = atBase.some((w) => w.m.job === 'cook');
+  const workers = Object.entries(S.made || {}).filter(([, m]) => !m.gone && !m.pending && jobNow(m) && m.method !== 'lair').map(([id, m]) => ({ id, m, job: jobNow(m), c: S.companions[id] })).filter((w) => w.c);
+  const atBase = workers.filter((w) => NPC_TYPES[w.job]?.where === 'base');
+  const cook = atBase.some((w) => w.job === 'cook');
   let coin = 0;
   const got = {};
   const put = (id, n) => { const k = chestAdd(S, id, n); if (k) got[id] = (got[id] || 0) + k; };
   for (const w of workers) {
-    const lv = CH.totalLevel(w.c), job = w.m.job;
+    const lv = CH.totalLevel(w.c), job = w.job;
     const out = (n) => Math.max(1, Math.round(n * (1 + lv * 0.08) * (cook && job !== 'cook' && NPC_TYPES[job].where === 'base' ? 1.2 : 1) * (NPC_TYPES[job].where === 'base' ? ctx.workMul || 1 : 1) * PER.workMul(w.c)));
     if (NPC_TYPES[job]?.where === 'base' && !hasHome(S)) continue; // homeless workers do nothing
     if (job === 'merchant' && w.m.shop) continue; // minding one of your shops instead (see careers.js)
@@ -440,7 +504,7 @@ export function dailyWork(S, ctx) {
   // upkeep: wages, food, herbs
   let upkeep = 0;
   for (const w of workers) upkeep += w.m.upkeep || 0;
-  for (const [id, m] of Object.entries(S.made || {})) if (!m.gone && !m.job && !m.pending && S.companions[id]) upkeep += m.upkeep || 0;
+  for (const [id, m] of Object.entries(S.made || {})) if (!m.gone && !jobNow(m) && !m.pending && S.companions[id]) upkeep += m.upkeep || 0;
   coin -= upkeep;
   S.coin = Math.max(0, S.coin + coin);
   const goods = Object.entries(got).map(([id, n]) => `${n} ${ITEMS[id].name}`);
@@ -449,7 +513,7 @@ export function dailyWork(S, ctx) {
   else if (upkeep) log.push(`Upkeep for your people: ${upkeep} copper.`);
   // break-ins
   if (S.house && S.houseChest.length && rng() < 0.1) {
-    const guards = atBase.filter((w) => w.m.job === 'guard');
+    const guards = atBase.filter((w) => w.job === 'guard');
     const def = guards.reduce((s, w) => s + 4 + CH.totalLevel(w.c) * 2, 0);
     const threat = 3 + Math.floor(rng() * 6) + Math.floor(day / 30);
     if (def >= threat && guards.length) { const b = 20 + threat * 5; S.coin += b; log.push(`A thief broke into your home in the night. ${guards[0].c.name} caught them; the watch paid a ${b} copper bounty.`); }

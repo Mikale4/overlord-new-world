@@ -5,6 +5,7 @@ import { categoryOf } from '../sim/society.js';
 import { PREMISES, biz } from './careers.js';
 import { ORDER, built } from './guildbase.js';
 import { roomLot, lotsOf, isDone } from './estate.js';
+import { jobNow } from './needs.js';
 
 // goods by kind, as the world draws them: w weapons (a rack), a armour (a stand), p potions (a stocked shelf),
 // f food (a barrel), h herbs (sacks), o ore (crates), d hides (a crate), m books and magic (a bookcase), x the rest
@@ -58,7 +59,7 @@ export function assignRooms(S) {
   for (const id of g.members || []) {
     const n = S.npcs[id];
     if (!n) continue;
-    const room = roomFor(S, S.made?.[id]?.job);
+    const room = roomFor(S, jobNow(S.made?.[id]));
     let work = null, bunk = null;
     if (land) {
       const lot = room && built(S, room) ? roomLot(S, room) : -1;

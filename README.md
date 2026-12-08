@@ -3573,7 +3573,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   yellow from 30, red under 30), the game's own work per frame (the rest of a slow frame is the graphics chip's), the
   slowest frame in that half second (a stutter), and the graphics setting and render scale in use.
 
-## 100% and the Demo
+## 100%
 
 **100%** is defined in `js/game/completion.js` and shown in the Journal. It covers:
 
@@ -3590,60 +3590,6 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   end, the Garrison Cup, a wager won, the champion beaten, and the crowd's favourite.
 
 Levels are not on the list: you need what the things above need, and no more.
-
-**Demo** on the title screen plays the game by itself, as far as it goes:
-
-- It plays in a save of its own. Your saves are never touched and nothing goes to your account. A demo can be continued
-  later from the same button.
-- It does what a player does, through the game's own controls: it walks with the stick, presses E, and works the real
-  windows (dialogue, the stable, the coach timetable, chests, the Adventurers' Guild, the Proving Ground's card,
-  property and guild screens, the travel signs). Fights are left to the game's own **Auto**.
-- **The story first.** Each event comes at its time and place, and is put to you only if you are near. So the demo keeps
-  the next event in view, sets out in time (abroad by the coach down the long road), waits there, takes part, and stays
-  out of the way while it plays out.
-- **In the days between,** it does whatever 100% still asks for, nearest first, if it can be back in time for the next
-  event:
-  - it explores places, opens chests, and reads every coach stop's timetable;
-  - it buys a horse, then better ones up to the best;
-  - it takes the coach when waiting for it and riding beats walking;
-  - it takes requests at the Adventurers' Guild and fights at the Proving Ground (the Garrison Cup on its days),
-    taking only the bouts the game rates well into Fair or better;
-  - it buys a house, founds a guild in it, builds its rooms, and sends members to the base so the guild pays.
-- **It goes along when the story takes you somewhere of its own.** On the expedition to Feo Berkana it walks with the
-  Sorcerer King's party stage by stage (the quagoa's camp, the palace hall) and comes back to Feo Jera with them.
-- **It levels only as far as what is left needs.** That is a chest sealed for a rank or for a monster slain, a place
-  whose danger rating is above it, or the guild's office. For that it:
-  - hunts the strongest ground it can survive (the Katze Plains, the mountains, the crypt, the mine, the goblin camp),
-    passing over packs too weak to be worth the time. A ground counts as survivable only when the game rates every
-    kind of group that roams it, by day and by night, as a fight the party would win, with plenty in hand against the
-    great ones (no Katze Plains while a Soul Eater could find it there). It goes after an elder lich's group, or any
-    other with one of the great ones in it, only when it has plenty in hand too;
-  - for a guild request's quarry, sees off the other groups on that ground that it can beat (the ground only holds so
-    many) and works across it until the quarry turns up;
-  - asks the guild's clerk for the promotion exam once it has the points and the level, and takes the exam's request;
-  - hunts the monster a sealed chest asks for once the game rates it beatable;
-  - with a guild of its own, takes its strongest recruit along in its party ("Come with me").
-- **The story's recruits:**
-  - It pays Foresight more than the noble does if it has the coin, or warns them off the tomb job. Told no, it rides out
-    with them, and so is at the raid.
-  - It asks each of the four to join once they are back.
-  - It goes to Feo Jera for Gondo, and challenges Zenberu if the game rates the duel a fight it can win.
-- **It fights only what the game's danger rating says it can beat.** A fight that turns Deadly or worse, it runs from
-  (the battle's Flee), as a player would, and it comes back stronger. Hurt, it rests first.
-- A pill at the top shows what it is doing and the 100% so far. `` ` `` (backtick) cycles the speed from 1x to 64x.
-  **Stop** (or Q, or Esc) hands you its save where it stands; **Start** hands it back.
-- It stops when the story is over and nothing left on the list is something it can still do.
-- **What it cannot do:**
-  - Clementine and Hamsuke need beating in the first five days, far beyond a new character.
-  - Brain has to be beaten before the battle on the Katze Plains, at level 30.
-  - Zenberu has to be beaten before the tribes submit (day 36).
-  - Warning Foresight off is a roll of the dice.
-  - A demo shows these as missed, as the Journal does for you.
-
-Developer runs: `index.html?demo=new&speed=64` starts a demo at once (`&blind=1` skips drawing, for headless runs),
-`demo=continue` resumes one, and `Demo.report()` in the console sums up a run: the percent and each part of it, what is
-still missing and what was missed for good, the day, level and coin, fights, losses, deaths, the times it was stuck,
-what it gave up on, and its log.
 
 ## Not finished yet
 
@@ -3800,8 +3746,6 @@ js/data/                 races, classes, abilities, items, monsters, blocks, ord
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
-js/demo/                 the Demo: the game playing itself (demo.js), what it does next (plan.js), its errands
-                         (errands.js), and finding its way on foot (nav.js)
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch
 tests/                   headless tests (node --test)
 ```

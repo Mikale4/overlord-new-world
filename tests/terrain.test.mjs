@@ -184,7 +184,7 @@ test('a stepped roof is drawn as slopes down to the eaves; the ridge stays whole
 
 test('wedged inside a tree\'s needles (built round you after you walked in): the player gets out; nobody else is moved', async () => {
   const { unwedge, bodyFits } = await import('../js/game/physics.js');
-  // the low pines by the mine, where the Demo found itself shut in: needles a block and a quarter over the ground
+  // the low pines by the mine, where a walker can find itself shut in: needles a block and a quarter over the ground
   w.getBlock(512, 30, 120);
   const at = () => ({ pos: { x: 512.5, y: 31.5, z: 120.5 }, vel: { x: 0, y: 0, z: 0 }, onGround: true });
   assert.ok(!bodyFits(w, 512.5, 31.5, 120.5), 'shut in there');

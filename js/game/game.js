@@ -86,7 +86,6 @@ import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 import { FpsMeter } from '../ui/fps.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
-const DEMO_PREFIX = 'overlord_nw_demo_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
 const SWORDS_FEE = 1500;
 // How people in town come to see what you are (Game.exposureCheck): the stare that sets them shouting, and how
@@ -172,6 +171,8 @@ const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [74
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
+    // saves an earlier version's self-playing demo left on this device: never shown now, so let them go
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('overlord_nw_demo_')) localStorage.removeItem(k); } catch { /* no storage */ }
     this.settings = { ...DEFAULT_SETTINGS, ...(store.json(SETTINGS_KEY) || {}) };
     setDetailedPeople(this.settings.detailed !== false);
     this.r = new Renderer(canvas, this.settings);
@@ -200,36 +201,28 @@ export class Game {
     this.cloud = new Cloud(store, { devicePrefix: SAVE_PREFIX }); // your account, when you sign in to one (game/account.js)
   }
   // Where this device keeps the saves you see: your account's (a copy of what is online), or the device's own.
-  // The Demo (demo/demo.js) plays in a save of its own, on this device only: never yours, never your account's.
-  savePrefix() { return this.demo?.active ? DEMO_PREFIX : this.cloud?.prefix() || SAVE_PREFIX; }
-  get cloudSync() { return this.demo?.active ? null : this.cloud; }
+  savePrefix() { return this.cloud?.prefix() || SAVE_PREFIX; }
+  get cloudSync() { return this.cloud; }
   sfx(name, o) { this.sound?.play(name, o); }
   setUI(ui) { this.ui = ui; }
   saveSettings() { try { store.set(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { this.ui?.toast('Settings apply now but cannot be stored in this browser.'); } this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
 
   // ------------------------------------------------------------------ lifecycle
   start() {
-    const loop = async (ts) => {
+    const loop = (ts) => {
       // (never below 0: a frame's time stamp can come before the moment the game was made, and a step back in time
       // runs the physics backwards, through the floor)
       const dt = Math.max(0, Math.min(0.05, (ts - this.last) / 1000));
       this.last = ts;
       const t0 = performance.now();
-      // the Demo (demo/demo.js) at more than 1x runs the game that many steps a frame, drawn once (blind: never); what
-      // it does (wait on a step, then press a key) goes on between the steps, as a player's would between frames
-      const D = this.demo?.on ? this.demo : null, n = D ? D.steps() : 1;
-      for (let i = 0; i < n; i++) {
-        if (D) { try { D.frame(dt); } catch (e) { console.error(e); D.note?.('ERROR ' + (e?.message || e)); } await D.settle(); }
-        try { this.update(dt, i === n - 1 && !D?.blind); } catch (e) { console.error(e); this.ui?.error?.(e); D?.note?.('ERROR ' + (e?.message || e)); }
-        this.input.endFrame();
-        if (D && D.slow?.(performance.now() - t0)) break; // a frame that is taking too long is cut short
-      }
+      try { this.update(dt); } catch (e) { console.error(e); this.ui?.error?.(e); }
+      this.input.endFrame();
       try { (this.fps ||= new FpsMeter(() => this.settings)).frame(ts, performance.now() - t0); } catch (e) { console.error(e); }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
-  update(dt, draw = true) {
+  update(dt) {
     if (this.S) GOODWILL.mul = PER.warmth(this.partyChars()); // a charming companion warms people to you (sim/npcs.remember)
     this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
@@ -240,7 +233,7 @@ export class Game {
       if (this.world?.felled?.size) this.world.settleFelled(1); // trees cut before a chop felled them whole (world.js)
     }
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
-    if (draw) { this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render(); }
+    this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
     this.noticeView.update();
     this.brawlView.update(dt);
     this.ui?.frame?.(dt);
@@ -5789,5 +5782,5 @@ const SCOUT_WARN = {
   massacre: 'both armies are marching on the Katze Plains.',
 };
 const PROPERTIES_PLACE = { er_forsale_a: 'erantel', er_forsale_b: 'erantel', carne_h7: 'carne' };
-export { SAVE_PREFIX, DEMO_PREFIX };
+export { SAVE_PREFIX };
 void uid; void ABILITIES; void CLASSES; void resolveEvent; void makeNeutral;

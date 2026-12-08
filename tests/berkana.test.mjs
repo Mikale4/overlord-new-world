@@ -118,13 +118,13 @@ test('the map: a city of its own, every spot standable, every quarter named', ()
 });
 
 test('the palace: walked into on foot, in under the great door from the avenue (and from the gate and the square)', async () => {
-  const { groundPath } = await import('../js/demo/nav.js');
+  const { findPath } = await import('../js/game/physics.js');
   const S = BK.SPOT, to = S.hallYou;
   for (let cx = 0; cx < 8; cx++) for (let cz = 0; cz < 8; cz++) map.getChunk(cx, cz);
   for (const [k, q] of Object.entries({ door: S.hallDoor, square: { x: 96, z: 104 }, gate: S.you })) {
-    const p = groundPath(map, q.x + 0.5, standY(map, q), q.z + 0.5, to.x + 0.5, null, to.z + 0.5, 300000);
+    const p = findPath(map, q.x + 0.5, standY(map, q), q.z + 0.5, to.x + 0.5, standY(map, to), to.z + 0.5, 300000);
     const e = p?.[p.length - 1];
-    assert.ok(e && Math.floor(e.x) === to.x && Math.floor(e.z) === to.z, `from the ${k}: got only to ${e && [e.x, e.y, e.z]}`);
+    assert.ok(p?.complete && Math.floor(e.x) === to.x && Math.floor(e.z) === to.z, `from the ${k}: got only to ${e && [e.x, e.y, e.z]}`);
   }
   // the facade itself is still a wall either side of the door
   assert.ok(map.isSolid(WB.HALL.x0 + 2, WB.BERK.base + 2, WB.HALL.z1) && map.isSolid(WB.HALL.x1 - 2, WB.BERK.base + 2, WB.HALL.z1));

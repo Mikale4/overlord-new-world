@@ -1,5 +1,5 @@
 // 100%: what a thorough player does in a whole game of the New World, and how far this save has come. Shown in the
-// Journal (ui.js tab_journal), and what the Demo plays for (demo/demo.js).
+// Journal (ui.js tab_journal).
 //
 // It is the user's list, made exact:
 //   the story: every event of it you can be at (sim/director.js TIMELINE, those with a scene), and the story to its
@@ -159,5 +159,5 @@ export function completion(S, ctx = {}) {
   const pct = Math.floor((100 * parts.reduce((a, p) => a + (p.need ? p.have / p.need : 1), 0)) / parts.length);
   return { pct: parts.every((p) => p.have === p.need) ? 100 : Math.min(99, pct), parts };
 }
-// What is left, as a list of { part, item } (the Demo plans from it).
+// What is left, as a list of { part, item }.
 export const missing = (C) => C.parts.flatMap((p) => p.items.filter((i) => !i.done && !i.missed).map((i) => ({ part: p.id, item: i })));

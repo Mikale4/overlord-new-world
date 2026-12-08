@@ -1910,6 +1910,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the final, and became Warrior Captain). Its champion, Sir Roland Ashworth, the King's Lance, is invented.
   - **the Proving Ground**, outside E-Rantel's West Gate: an old garrison amphitheatre (invented; there is no arena at
     E-Rantel in the story) for copper and iron plates. Its champion is Hilde Brandt, the Anvil.
+    **It grows stronger over time** (this game's own; the other two arenas keep their bands). It starts at levels 1
+    to 18 with Hilde at 18, and every one of its activities follows the band as it stands that day: bouts, beast
+    hunts, single combat, team matches, the gauntlet, the Garrison Cup, the wager card and the champion. Three things
+    raise it:
+    - *By the day:* one level every 6 days, up to 60 levels.
+    - *By the story:* each turn of the story adds levels: the night of the dead (+2), Momon's adamantite plate (+2),
+      Momon's fight with the vampire (+2), Jaldabaoth's riot in the capital (+3), the Katze Plains (+4), E-Rantel
+      becoming the Sorcerer King's (+4), the dwarves' visit (+1), Feo Berkana (+2) and the new Adventurers' Guild (+2).
+      Some beasts only come once their part of the story has happened: quagoa after the dwarves' visit, frost dragons
+      after Feo Berkana, and the Sorcerer King's undead (an elder lich, soul eaters, death knights, a skeletal dragon,
+      and later the Tomb's fog knights, grave liches and elder soul eaters) once the city is his.
+    - *By you:* the house always finds fighters up to two levels above you, and Hilde fights at least that strong.
+      Each time you beat her (up to five) she trains harder and the band rises by 2.
+
+    The weakest fights rise too, by a third of what has been added, so a ring that has grown is no place for a
+    beginner. Hilde's gear is tempered to her level like a gladiator's. The arena's *Record* tab shows the band
+    today, the champion's level and each thing that raised them.
 - **Every fighter is real:** gladiators are characters with a race, a class, every level of it and gear worked up and
   tempered for their level; the beasts are the game's monsters. Each arena has its own level band, purse, races,
   classes and beasts. You fight on the arena's own sand, with the crowd in the stands round you.

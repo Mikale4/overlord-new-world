@@ -31,8 +31,22 @@ export const ARENAS = {
     about: 'An old stone amphitheatre outside E-Rantel\'s West Gate, built for the garrison\'s drills when the city was young. The council lets it out now: most days there are bouts for copper and iron plates, sellswords and anyone else with nerve, and beasts brought down from the hills. Fights are to submission; the garrison\'s surgeon and a priest from the temple keep the losers alive.',
     races: ['human', 'human', 'human', 'human', 'dwarf', 'half_elf', 'elf'],
     classes: ['fighter', 'warrior', 'warrior', 'thief', 'ranger', 'monk', 'cleric', 'mage', 'bard', 'shaman'],
-    beasts: [['goblin', 1], ['wolf', 2], ['boar', 3], ['hobgoblin', 5], ['dire_wolf', 7], ['ogre', 9], ['troll', 16]],
+    beasts: [['goblin', 1], ['wolf', 2], ['boar', 3], ['hobgoblin', 5], ['dire_wolf', 7], ['ogre', 9], ['wraith', 12], ['quagoa_lord', 12, 'dwarf_visit'], ['troll', 16],
+      ['elder_lich', 22, 'erantel.sorcerer'], ['frost_dragon', 28, 'feo_berkana'], ['soul_eater', 34, 'erantel.sorcerer'], ['death_knight', 35, 'erantel.sorcerer'],
+      ['skeletal_dragon', 38, 'erantel.sorcerer'], ['fog_knight', 74, 'erantel.sorcerer'], ['grave_lich', 78, 'erantel.sorcerer'], ['elder_soul_eater', 84, 'erantel.sorcerer']],
     names: 'kingdom',
+    // it grows (growth below): what each turn of the story adds to the levels of its fighters, and why
+    grows: [
+      ['dance_of_death', 2, 'Since the night the dead rose in the cemetery, the garrison drills here in earnest.'],
+      ['adamantite', 2, 'Momon\'s adamantite plate has drawn sellswords from all over the Kingdom to E-Rantel, and they come here to be seen.'],
+      ['god_battle', 2, 'Every fighter in the city wants to try their arm since the tale of Momon\'s fight with the vampire got about.'],
+      ['capital_riot', 3, 'Fighters who held the line against Jaldabaoth\'s demons in the capital have come here looking for work.'],
+      ['massacre', 4, 'The few who lived through the Katze Plains fight like people with nothing left to fear.'],
+      ['erantel.sorcerer', 4, 'The city is the Sorcerer King\'s now: his undead fill the beast pens, and only the hardest fighters stayed.'],
+      ['dwarf_visit', 1, 'Dwarves from the Azerlisia Mountains come down to fight here, and quagoa are brought down in chains.'],
+      ['feo_berkana', 2, 'Since Feo Berkana fell, frost dragons are brought down from the mountains for the beast hunts.'],
+      ['guild_reform', 2, 'The new Adventurers\' Guild sends its trainees here to be tested against the best.'],
+    ],
     champion: { kind: 'char', id: 'champ_erantel', name: 'Hilde Brandt', epithet: 'the Anvil', race: 'human', sex: 'f', cls: 'warrior', lvl: 18, solo: true,
       equip: { main: 'flamberge', body: 'brigandine', head: 'steel_sallet', hands: 'ogre_gauntlets' }, look: { hair: 0x8a5a2a, hairStyle: 1, armor: 'plate', armorCol: 0x8a8a90 },
       about: 'A sergeant of the E-Rantel garrison who has held the Proving Ground for six years. She fights for the joy of it and gives her purses to the garrison widows.' },
@@ -126,15 +140,16 @@ const ATTRS = {
 };
 // A class's kit, worked up to what a fighter of this level would carry: a better metal once they can wield it, and
 // tempered (+1 from level 7, +2 from 15, +3 from 26), the way the smith would do it for you (rpg/smithing.js).
+export function workUp(id0, lvl) {
+  let id = String(id0).replace(/\+\d+$/, ''), had = +(String(id0).match(/\+(\d+)$/)?.[1] || 0);
+  for (let k = 0; k < 4; k++) { const p = reworkPlan(id); if (!p || (ITEMS[p.to]?.lvl || 1) > lvl) break; id = p.to; }
+  const n = Math.max(had, lvl >= 26 ? 3 : lvl >= 15 ? 2 : lvl >= 7 ? 1 : 0);
+  if (n && canTemper(id)) id = `${id}+${n}`;
+  return ITEMS[id] ? id : ITEMS[id0] ? id0 : null;
+}
 export function gearFor(race, cls, lvl) {
   const out = {};
-  for (const [slot, id0] of Object.entries(startingKit(race, cls).equip)) {
-    let id = id0;
-    for (let k = 0; k < 4; k++) { const p = reworkPlan(id); if (!p || (ITEMS[p.to]?.lvl || 1) > lvl) break; id = p.to; }
-    const n = lvl >= 26 ? 3 : lvl >= 15 ? 2 : lvl >= 7 ? 1 : 0;
-    if (n && canTemper(id)) id = `${id}+${n}`;
-    if (ITEMS[id]) out[slot] = id;
-  }
+  for (const [slot, id0] of Object.entries(startingKit(race, cls).equip)) { const id = workUp(id0, lvl); if (id) out[slot] = id; }
   return out;
 }
 // One gladiator, the same every time for the same key.
@@ -159,8 +174,8 @@ export function fighterChar(f) {
 }
 const beast = (mid, lvl, i, tag) => ({ kind: 'beast', id: `beast_${tag}_${i}`, mid, lvl, name: MONSTERS[mid].name });
 // The beasts an arena can put in at this level: the strongest few it has that are not far above it.
-function beastsFor(A, L) {
-  const ok = A.beasts.filter(([mid, from]) => from <= L + 2 && MONSTERS[mid]);
+function beastsFor(A, L, S = null) {
+  const ok = A.beasts.filter(([mid, from, need]) => from <= L + 2 && MONSTERS[mid] && (!need || happened(S, need)));
   return (ok.length ? ok : [A.beasts[0]]).slice(-3).map(([mid]) => mid);
 }
 // The battle units for a list of foes (each fight builds them fresh).
@@ -171,9 +186,40 @@ export function foeUnits(foes, side = 'enemy', o = {}) {
     return u;
   });
 }
-export const levelIn = (A, L) => clamp(Math.round(L), A.band[0], A.band[1]);
+// The level of a fight for you here: your level, within the arena's band as it is today (growth). Without S, the
+// band as it was built.
+export const levelIn = (A, L, S = null) => { const [lo, hi] = S ? bandOf(S, A) : A.band; return clamp(Math.round(L), lo, hi); };
 export const prizeFor = (A, L, mul) => Math.max(5, Math.round(((20 + L * 12 + L * L * 2.2) * A.purse * mul) / 5) * 5);
 export const foeNames = (foes) => foes.map((f) => (f.kind === 'beast' ? f.name : f.name)).join(', ');
+
+// ------------------------------------------------------------------------------------------ an arena that grows
+// (this game's own) The Proving Ground does not stay a ring for copper plates. It grows stronger three ways:
+//   by the day: every GROW.perDays days the Master of the Ring has a little more money to bring better fighters in;
+//   by the story: each turn of it in A.grows brings harder people to E-Rantel (and, once the city is the Sorcerer
+//     King's, his undead to the beast pens: the beasts with a third entry come only once that has happened);
+//   by you: the house always finds someone a little better than you (GROW.follow levels), however strong you get,
+//     and every time you beat its champion she trains harder and the house raises its stakes.
+// Its weakest fights climb too (a third of what was added), so a ring that has grown is no place for a beginner.
+// growth(S, id): { add, days, story, wins, floor, top, champ, why[] }; bandOf: [floor, top].
+export const GROW = { perDays: 6, dayCap: 60, follow: 2, champWins: 2, champWinsCap: 5, floorShare: 1 / 3, cap: CH.MAX_LEVEL };
+export const happened = (S, k) => !!S && (S.arcsDone?.[k] != null || !!S.flags?.[k]);
+export function growth(S, idOrA) {
+  const A = typeof idOrA === 'string' ? ARENAS[idOrA] : idOrA, id = typeof idOrA === 'string' ? idOrA : ARENA_IDS.find((k) => ARENAS[k] === A);
+  const C = A.champion;
+  if (!A.grows || !S) return { add: 0, days: 0, story: 0, wins: 0, floor: A.band[0], top: A.band[1], champ: C.lvl, why: [], you: 0 };
+  const days = Math.min(GROW.dayCap, Math.floor(Math.max(0, dayOf(S.t || 0)) / GROW.perDays));
+  const why = [];
+  let story = 0;
+  for (const [k, w, line] of A.grows) if (happened(S, k)) { story += w; why.push(line); }
+  const wins = Math.min(GROW.champWinsCap, S.arenas?.[id]?.champ || 0) * GROW.champWins;
+  const add = days + story + wins, grown = A.band[1] + add;
+  const you = S.player ? CH.totalLevel(S.player) : 1;
+  const top = Math.min(GROW.cap, Math.max(grown, you + GROW.follow));
+  const floor = Math.max(1, Math.min(top - 8, A.band[0] + Math.floor(add * GROW.floorShare)));
+  const champ = Math.min(GROW.cap, Math.max(C.lvl + add, you + GROW.follow));
+  return { add, days, story, wins, floor, top, champ, why, you: Math.max(0, top - grown) };
+}
+export const bandOf = (S, idOrA) => { const g = growth(S, idOrA); return [g.floor, g.top]; };
 
 // ------------------------------------------------------------------------------------------ what is on today
 // L: your party's level (the player's alone for single combat); P: how many of you fight.
@@ -182,7 +228,7 @@ export function offers(S, id, L, P, Lsolo = L) {
   const tag = (k) => `${d}_${k}`;
   // the card: three bouts
   ['easy', 'even', 'hard'].forEach((diff, i) => {
-    const D = DIFF[diff], lvl = Math.max(1, levelIn(A, L) + D.off), n = clamp(P + D.more, 1, 6);
+    const D = DIFF[diff], lvl = Math.max(1, levelIn(A, L, S) + D.off), n = clamp(P + D.more, 1, 6);
     const foes = Array.from({ length: n }, (_, k) => gladiator(id, tag(`b${i}_${k}`), lvl));
     const name = n === 1 ? foes[0].name : new RNG(hashStr(id + tag('t' + i))).pick(TEAMS);
     out.push({ key: `bout${i}`, mode: 'bout', diff, title: `${diff[0].toUpperCase() + diff.slice(1)} bout: ${n === 1 ? foes[0].name : `${cap(name)} (${n})`}`, foes, solo: false,
@@ -190,18 +236,18 @@ export function offers(S, id, L, P, Lsolo = L) {
   });
   // beasts
   {
-    const lvl = Math.max(1, levelIn(A, L) - 1), pool = beastsFor(A, lvl), rr = new RNG(hashStr(id + tag('beasts')));
+    const lvl = Math.max(1, levelIn(A, L, S) - 1), pool = beastsFor(A, lvl, S), rr = new RNG(hashStr(id + tag('beasts')));
     const foes = Array.from({ length: clamp(P + 1, 2, 6) }, (_, k) => beast(rr.pick(pool), lvl, k, `${id}_${d}`));
     out.push({ key: 'beasts', mode: 'beasts', title: `Beast hunt: ${countOf(foes)}`, foes, solo: false, prize: prizeFor(A, lvl, 0.9), marks: 4, fame: 5 });
   }
   // single combat
   {
-    const lvl = levelIn(A, Lsolo + 1), foes = [gladiator(id, tag('duel'), lvl)];
+    const lvl = levelIn(A, Lsolo + 1, S), foes = [gladiator(id, tag('duel'), lvl)];
     out.push({ key: 'duel', mode: 'duel', title: `Single combat: ${foes[0].name}`, foes, solo: true, prize: prizeFor(A, lvl, 1.3), marks: 6, fame: 9 });
   }
   // a team match
   {
-    const lvl = levelIn(A, L), foes = Array.from({ length: P }, (_, k) => gladiator(id, tag(`team_${k}`), lvl));
+    const lvl = levelIn(A, L, S), foes = Array.from({ length: P }, (_, k) => gladiator(id, tag(`team_${k}`), lvl));
     const name = new RNG(hashStr(id + tag('team'))).pick(TEAMS);
     out.push({ key: 'team', mode: 'team', title: `Team match: ${cap(name)}`, team: name, foes, solo: false, prize: prizeFor(A, lvl, 1.2), marks: 6, fame: 8 });
   }
@@ -234,13 +280,13 @@ export function lost(S, id, o) {
 // have left after one is what you start the next with (the game copies it back after every battle). Each fight
 // won adds to the pot; take it after any of them. Fall, and the pot is lost.
 export function gauntletWave(S, id, L, P, wave) {
-  const A = ARENAS[id], d = dayOf(S.t), lvl = Math.max(1, levelIn(A, L) - 3 + wave), tag = `${id}_${d}_g${wave}`;
+  const A = ARENAS[id], d = dayOf(S.t), lvl = Math.max(1, levelIn(A, L, S) - 3 + wave), tag = `${id}_${d}_g${wave}`;
   let foes;
   if (wave === GAUNTLET_WAVES) { // the last: the biggest beast the arena has for you, and its keepers
-    const pool = beastsFor(A, lvl);
+    const pool = beastsFor(A, lvl, S);
     foes = [beast(pool[pool.length - 1], lvl + 1, 0, tag), ...Array.from({ length: Math.max(0, P - 1) }, (_, k) => gladiator(id, `${d}_g${wave}_${k}`, lvl - 1))];
   } else if (wave % 2) {
-    const pool = beastsFor(A, lvl), rr = new RNG(hashStr(tag));
+    const pool = beastsFor(A, lvl, S), rr = new RNG(hashStr(tag));
     foes = Array.from({ length: clamp(P + (wave >= 3 ? 1 : 0), 1, 6) }, (_, k) => beast(rr.pick(pool), lvl, k, tag));
   } else foes = Array.from({ length: clamp(P + (wave >= 4 ? 1 : 0), 1, 6) }, (_, k) => gladiator(id, `${d}_g${wave}_${k}`, lvl));
   return { key: null, mode: 'gauntlet', wave, title: `Gauntlet, fight ${wave} of ${GAUNTLET_WAVES}: ${countOf(foes)}`, foes, solo: false, prize: prizeFor(A, lvl, 0.45 + 0.2 * wave), marks: 2 + wave, fame: 3 + wave, lvl };
@@ -312,10 +358,12 @@ export function gauntletCash(S, id) {
 // ------------------------------------------------------------------------------------------ the champion
 export function champion(S, id) {
   const A = ARENAS[id], r = rec(S, id), d = dayOf(S.t);
-  const C = A.champion, foes = [C.kind === 'beast' ? { ...C } : { ...C, name: `${C.name} ${C.epithet}` }];
+  const C = A.champion, lvl = growth(S, id).champ;
+  const grown = lvl > C.lvl && C.equip ? { equip: Object.fromEntries(Object.entries(C.equip).map(([slot, it]) => [slot, workUp(it, lvl) || it])) } : {};
+  const foes = [C.kind === 'beast' ? { ...C, lvl } : { ...C, lvl, ...grown, name: `${C.name} ${C.epithet}` }];
   const first = !r.champ;
   return {
-    key: 'champion', mode: 'champion', title: `The champion: ${foes[0].name}`, foes, solo: !!C.solo, lvl: C.lvl,
+    key: 'champion', mode: 'champion', title: `The champion: ${foes[0].name}`, foes, solo: !!C.solo, lvl,
     prize: first ? A.championPrize.coin : Math.round(A.championPrize.coin / 5), marks: first ? 30 : 8, fame: first ? 50 : 12, items: first ? A.championPrize.items : [],
     done: d - r.champTry < CHAMP_DAYS, again: r.champTry > -99 ? r.champTry + CHAMP_DAYS : null,
     locked: canEnter(r, 'champion') ? null : `The champion only fights a challenger the crowd knows: the rank of ${RANKS[MODES.champion.need].name} here`,
@@ -335,8 +383,8 @@ export function nextCup(A, d) { let k = d; while (!cupDay(A, k)) k++; return k; 
 export const ROUNDS = ['the quarter-final', 'the semi-final', 'the final'];
 // The field: seven fighters at the arena's level for you (the band caps it), each a real gladiator.
 export function cupField(S, id, L, n = 7) {
-  const A = ARENAS[id], d = dayOf(S.t), lvl = levelIn(A, L);
-  return [-3, -2, -1, 0, 0, 1, 2, 1].slice(0, n).map((off, i) => gladiator(id, `${d}_cup${i}`, clamp(lvl + off, Math.max(1, A.band[0] - 2), A.band[1] + 2)));
+  const A = ARENAS[id], d = dayOf(S.t), lvl = levelIn(A, L, S), [lo, hi] = bandOf(S, A);
+  return [-3, -2, -1, 0, 0, 1, 2, 1].slice(0, n).map((off, i) => gladiator(id, `${d}_cup${i}`, clamp(lvl + off, Math.max(1, lo - 2), hi + 2)));
 }
 export function cupState(S, id) { const c = rec(S, id).cup; return c && c.day === dayOf(S.t) ? c : null; }
 // Enter: pays the fee and draws the bracket (eight slots, you in one of them).
@@ -396,18 +444,18 @@ function settle(S, r, stake, p, hit) {
 // Today's card of exhibition bouts between fighters who are not you: single combat, pairs, a fighter against a
 // beast, and three against three. One bet on each.
 export const WAGER_KINDS = { single: 'Single combat', pairs: 'Pairs', beast: 'Fighter against beast', team: 'Three against three' };
-function wagerSides(A, id, d, lvl, kind, rr) {
+function wagerSides(A, id, d, lvl, kind, rr, S = null) {
   const gl = (k, l) => gladiator(id, `${d}_${k}`, l);
   if (kind === 'single') return [[gl('wa', lvl + rr.int(-1, 1))], [gl('wb', lvl + rr.int(-1, 1))]];
   if (kind === 'pairs') return [[gl('wa0', lvl), gl('wa1', lvl - 1)], [gl('wb0', lvl), gl('wb1', lvl - 1)]];
-  if (kind === 'beast') return [[gl('wx', lvl + 2)], [beast(rr.pick(beastsFor(A, lvl)), lvl, 0, `${id}_${d}_w`)]];
+  if (kind === 'beast') return [[gl('wx', lvl + 2)], [beast(rr.pick(beastsFor(A, lvl, S)), lvl, 0, `${id}_${d}_w`)]];
   return [[gl('wt0', lvl - 1), gl('wt1', lvl - 1), gl('wt2', lvl - 2)], [gl('wu0', lvl - 1), gl('wu1', lvl - 1), gl('wu2', lvl - 2)]];
 }
 export function wagerCard(S, id, L) {
-  const A = ARENAS[id], d = dayOf(S.t), r = rec(S, id), lvl = levelIn(A, L);
+  const A = ARENAS[id], d = dayOf(S.t), r = rec(S, id), lvl = levelIn(A, L, S);
   if (!r.lines || r.lines.day !== d || r.lines.lvl !== lvl) r.lines = { day: d, lvl, p: {} };
   return Object.entries(WAGER_KINDS).map(([kind, title], i) => {
-    const key = `w${i}`, rr = new RNG(hashStr(`${id}:${d}:wager:${kind}`)), [a, b] = wagerSides(A, id, d, lvl, kind, rr);
+    const key = `w${i}`, rr = new RNG(hashStr(`${id}:${d}:wager:${kind}`)), [a, b] = wagerSides(A, id, d, lvl, kind, rr, S);
     if (r.lines.p[key] == null) r.lines.p[key] = trialOdds(a, b, `${id}:${d}:${key}`, kind === 'team' ? 3 : 4);
     const pA = r.lines.p[key];
     return { key, kind, title, a, b, nameA: sideName(a), nameB: sideName(b), pA, payA: payAt(pA), payB: payAt(1 - pA), done: !!r.done[`wager_${key}`], result: (r.betLog?.day === d && r.betLog.list.find((x) => x.key === key)) || null };

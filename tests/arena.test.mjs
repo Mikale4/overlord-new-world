@@ -83,8 +83,10 @@ test('the card: the same fighters all day, real characters in real gear, new one
   assert.equal(a.find((o) => o.key === 'bout2').foes.length, 4, 'the hard bout puts one more against you');
   assert.ok(a.find((o) => o.key === 'duel').solo && !a.find((o) => o.key === 'team').solo);
   assert.ok(a[0].prize < a[1].prize && a[1].prize < a[2].prize, 'harder pays more');
-  // levels stay in the arena's band: the Proving Ground has nobody above 18
-  for (const o of ARN.offers(S, 'erantel', 40, 1)) assert.ok(o.lvl <= 19, `${o.key} lv ${o.lvl}`);
+  // levels stay in the arena's band as it stands today (it grows: rpg/arena.js growth): a hard bout is one over it
+  const top = ARN.bandOf(S, 'erantel')[1];
+  assert.ok(top < 40);
+  for (const o of ARN.offers(S, 'erantel', 40, 1)) assert.ok(o.lvl <= top + 1, `${o.key} lv ${o.lvl}`);
   S.t += DAY;
   assert.notDeepEqual(ARN.offers(S, 'capital', 12, 3).map((o) => o.title), a.map((o) => o.title), 'a new card tomorrow');
   // the gladiator fights as what they are: every level of their class, their gear on
@@ -497,4 +499,58 @@ test('an arena fight carries its crowd; the stands are the arena-goers near the 
   assert.ok(S.coin > coin);
   assert.equal(ARN.rec(S, 'capital').fame, 3);
   assert.ok(S.journal.some((j) => /coins rain onto the sand/.test(j.text)));
+});
+
+test('the Proving Ground grows stronger by the day, with the story and with you; the other arenas keep their bands', () => {
+  const g = makeGame(), S = g.S, t0 = S.t;
+  // the first day, a level 1 fighter: as it was built
+  let G = ARN.growth(S, 'erantel');
+  assert.deepEqual([G.add, G.floor, G.top, G.champ], [0, 1, 18, 18]);
+  assert.deepEqual(ARN.champion(S, 'erantel').foes[0].equip, ARN.ARENAS.erantel.champion.equip, 'Hilde as she was');
+  assert.ok(ARN.offers(S, 'erantel', 40, 1).every((o) => o.lvl <= 19));
+  // by the day: a level every six days, the weakest fights climbing a third as fast
+  S.t = t0 + 60 * DAY;
+  G = ARN.growth(S, 'erantel');
+  assert.deepEqual([G.days, G.floor, G.top, G.champ], [10, 4, 28, 28]);
+  const late = ARN.offers(S, 'erantel', 40, 1);
+  assert.ok(late.some((o) => o.lvl > 19) && late.every((o) => o.lvl <= 29), late.map((o) => o.lvl).join(' '));
+  assert.equal(ARN.offers(S, 'erantel', 1, 1).find((o) => o.key === 'bout1').lvl, 4, 'an even bout is no longer level 1');
+  const hilde = ARN.champion(S, 'erantel');
+  assert.equal(hilde.foes[0].lvl, 28);
+  assert.equal(hilde.foes[0].equip.main, 'flamberge+3', 'her gear worked up to her level');
+  assert.ok(ARN.gauntletWave(S, 'erantel', 40, 1, 5).lvl > 18 + 2);
+  assert.ok(ARN.cupField(S, 'erantel', 40).every((f) => f.lvl <= 30) && ARN.cupField(S, 'erantel', 40).some((f) => f.lvl > 20));
+  assert.ok(ARN.wagerCard(S, 'erantel', 40).every((W) => [...W.a, ...W.b].every((f) => f.lvl >= 1)));
+  // the days stop adding after a year or so
+  S.t = t0 + 5000 * DAY;
+  assert.equal(ARN.growth(S, 'erantel').days, ARN.GROW.dayCap);
+  S.t = t0;
+  // by the story: each turn of it adds, and says why; its beasts come only once it has happened
+  const beastsAt = () => new Set(ARN.offers(S, 'erantel', 99, 3).find((o) => o.key === 'beasts').foes.map((f) => f.mid));
+  const pens = () => { const all = new Set(); for (let k = 0; k < 12; k++) { S.t = t0 + k * DAY; for (const m of beastsAt()) all.add(m); } S.t = t0; return all; };
+  for (let i = 1; i < 60; i++) { CH.gainXP(S.player, CH.xpToNext(CH.totalLevel(S.player))); CH.addClassLevel(S.player, 'fighter'); }
+  assert.equal(CH.totalLevel(S.player), 60);
+  assert.ok(![...pens()].some((m) => MONSTERS[m].tags?.includes('undead') && m !== 'wraith'), 'no undead from the Tomb before the city is his');
+  S.arcsDone.dance_of_death = S.t; S.arcsDone.massacre = S.t; S.flags['erantel.sorcerer'] = 1;
+  G = ARN.growth(S, 'erantel');
+  assert.equal(G.story, 2 + 4 + 4);
+  assert.equal(G.why.length, 3);
+  assert.ok(G.why.some((w) => /Sorcerer King/.test(w)) && G.why.some((w) => /Katze/.test(w)));
+  const undead = pens();
+  assert.ok([...undead].some((m) => ['death_knight', 'soul_eater', 'skeletal_dragon'].includes(m)), [...undead].join(' '));
+  // by you: a level 60 fighter finds fighters a little better than them, and a champion to match
+  assert.equal(G.top, 62); assert.equal(G.champ, 62);
+  assert.equal(ARN.offers(S, 'erantel', 60, 1, 60).find((o) => o.key === 'duel').lvl, 61);
+  for (const o of ARN.offers(S, 'erantel', 60, 3, 60)) assert.ok(ARN.foeUnits(o.foes).every((u) => u.hp > 0), `${o.key} can be fought`);
+  assert.ok(ARN.foeUnits(ARN.champion(S, 'erantel').foes)[0].lvl >= 62);
+  // beating the champion: she trains harder
+  const before = ARN.growth(S, 'erantel').add;
+  ARN.rec(S, 'erantel').champ = 2;
+  assert.equal(ARN.growth(S, 'erantel').add, before + 2 * ARN.GROW.champWins);
+  // the Royal Lists and the Imperial Arena are what they are
+  S.t = t0 + 300 * DAY;
+  for (const id of ['capital', 'arwintar']) {
+    assert.deepEqual(ARN.bandOf(S, id), ARN.ARENAS[id].band);
+    assert.equal(ARN.champion(S, id).lvl, ARN.ARENAS[id].champion.lvl);
+  }
 });

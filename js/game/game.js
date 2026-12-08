@@ -86,6 +86,7 @@ import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 import { FpsMeter } from '../ui/fps.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
+const DEMO_PREFIX = 'overlord_nw_demo_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
 const SWORDS_FEE = 1500;
 // How people in town come to see what you are (Game.exposureCheck): the stare that sets them shouting, and how
@@ -199,25 +200,36 @@ export class Game {
     this.cloud = new Cloud(store, { devicePrefix: SAVE_PREFIX }); // your account, when you sign in to one (game/account.js)
   }
   // Where this device keeps the saves you see: your account's (a copy of what is online), or the device's own.
-  savePrefix() { return this.cloud?.prefix() || SAVE_PREFIX; }
+  // The Demo (demo/demo.js) plays in a save of its own, on this device only: never yours, never your account's.
+  savePrefix() { return this.demo?.active ? DEMO_PREFIX : this.cloud?.prefix() || SAVE_PREFIX; }
+  get cloudSync() { return this.demo?.active ? null : this.cloud; }
   sfx(name, o) { this.sound?.play(name, o); }
   setUI(ui) { this.ui = ui; }
   saveSettings() { try { store.set(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { this.ui?.toast('Settings apply now but cannot be stored in this browser.'); } this.r.settings = this.settings; if (this.S) this.S.settings = this.settings; }
 
   // ------------------------------------------------------------------ lifecycle
   start() {
-    const loop = (ts) => {
-      const dt = Math.min(0.05, (ts - this.last) / 1000);
+    const loop = async (ts) => {
+      // (never below 0: a frame's time stamp can come before the moment the game was made, and a step back in time
+      // runs the physics backwards, through the floor)
+      const dt = Math.max(0, Math.min(0.05, (ts - this.last) / 1000));
       this.last = ts;
       const t0 = performance.now();
-      try { this.update(dt); } catch (e) { console.error(e); this.ui?.error?.(e); }
-      this.input.endFrame();
+      // the Demo (demo/demo.js) at more than 1x runs the game that many steps a frame, drawn once (blind: never); what
+      // it does (wait on a step, then press a key) goes on between the steps, as a player's would between frames
+      const D = this.demo?.on ? this.demo : null, n = D ? D.steps() : 1;
+      for (let i = 0; i < n; i++) {
+        if (D) { try { D.frame(dt); } catch (e) { console.error(e); D.note?.('ERROR ' + (e?.message || e)); } await D.settle(); }
+        try { this.update(dt, i === n - 1 && !D?.blind); } catch (e) { console.error(e); this.ui?.error?.(e); D?.note?.('ERROR ' + (e?.message || e)); }
+        this.input.endFrame();
+        if (D && D.slow?.(performance.now() - t0)) break; // a frame that is taking too long is cut short
+      }
       try { (this.fps ||= new FpsMeter(() => this.settings)).frame(ts, performance.now() - t0); } catch (e) { console.error(e); }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
-  update(dt) {
+  update(dt, draw = true) {
     if (this.S) GOODWILL.mul = PER.warmth(this.partyChars()); // a charming companion warms people to you (sim/npcs.remember)
     this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
@@ -228,8 +240,7 @@ export class Game {
       if (this.world?.felled?.size) this.world.settleFelled(1); // trees cut before a chop felled them whole (world.js)
     }
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
-    this.r.update(dt, performance.now() / 1000, this.r.camera.position);
-    this.r.render();
+    if (draw) { this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render(); }
     this.noticeView.update();
     this.brawlView.update(dt);
     this.ui?.frame?.(dt);
@@ -387,12 +398,12 @@ export class Game {
         store.set(P + slot + '_meta', JSON.stringify(meta));
       } catch (e) {
         // no room on this device at all: signed in, the save still goes up to your account
-        if (!this.cloud?.account) throw e;
+        if (!this.cloudSync?.account) throw e;
         store.del(P + slot); store.del(P + slot + '_meta');
-        this.cloud.saved(slot, { data, meta, urgent });
+        this.cloudSync.saved(slot, { data, meta, urgent });
         return true;
       }
-      this.cloud?.saved(slot, { urgent });
+      this.cloudSync?.saved(slot, { urgent });
       return true;
     } catch (e) { console.error(e); if (!quiet || !this.saveWarned) { this.saveWarned = true; this.ui?.toast('Save failed: ' + e.message); } return false; }
   }
@@ -413,7 +424,7 @@ export class Game {
         }
       } catch { store.del(P + 'auto3'); store.del(P + 'auto3_meta'); } // full: keep fewer
       // and the same online, where the autosaves roll over by pointing at the same saved parts
-      this.cloud?.rotated();
+      this.cloudSync?.rotated();
     }
     const ok = this.save('auto', true, ['hidden', 'closed', 'quit'].includes(why));
     if (ok) { this.lastAutosave = now; this.lastAutosaveWhy = why; this.ui?.autosaved?.(); }
@@ -422,9 +433,10 @@ export class Game {
   // Every slot and what is in it (meta null: empty). Signed in, a slot saved more recently on another device shows
   // that save (remote: true until it is brought down to this one).
   listSaves() {
+    const C = this.cloudSync;
     return SLOTS.map((slot) => {
-      const m = this.cloud ? this.cloud.slotMeta(slot) : null;
-      return { slot, meta: this.cloud ? (m ? { ...m.meta, remote: m.remote } : null) : store.json(SAVE_PREFIX + slot + '_meta') };
+      const m = C ? C.slotMeta(slot) : null;
+      return { slot, meta: C ? (m ? { ...m.meta, remote: m.remote } : null) : store.json(this.savePrefix() + slot + '_meta') };
     });
   }
   slotMeta(slot) { return this.listSaves().find((s) => s.slot === slot)?.meta || null; }
@@ -502,7 +514,7 @@ export class Game {
     if (S.abroad && !this.city) this.ui.openAbroad();
     return true;
   }
-  deleteSave(slot) { const P = this.savePrefix(); store.del(P + slot); store.del(P + slot + '_meta'); this.cloud?.deleted(slot); }
+  deleteSave(slot) { const P = this.savePrefix(); store.del(P + slot); store.del(P + slot + '_meta'); this.cloudSync?.deleted(slot); }
   // A save as a file (game/saveio.js): a slot's save, or (slot null) the game you are playing right now.
   // Resolves null when there is nothing to export.
   async exportSave(slot = null) {
@@ -1311,6 +1323,23 @@ export class Game {
     }
     return { x: p.x, y: p.y, z: p.z };
   }
+  // The nearest spot within a few blocks of (x, y, z), on ground you can stand on, with no roof over it and room for a
+  // body; null if there is none.
+  openGroundNear(x, y, z, reach = 8) {
+    const W = this.world, x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z);
+    const open = (cx, cy, cz) => { for (let dy = 2; dy <= 16; dy++) if (W.isSolid(cx, cy + dy, cz)) return false; return true; };
+    let best = null, bd = 1e9;
+    for (let dz = -reach; dz <= reach; dz++) for (let dx = -reach; dx <= reach; dx++) {
+      const d = Math.hypot(dx, dz);
+      if (d > reach || d >= bd) continue;
+      for (const dy of [0, -1, 1, -2, 2]) {
+        const cx = x0 + dx, cy = y0 + dy, cz = z0 + dz;
+        if (!W.standable(cx, cy, cz) || !open(cx, cy, cz) || !bodyFits(W, cx + 0.5, cy, cz + 0.5)) continue;
+        best = { x: cx + 0.5, y: cy, z: cz + 0.5 }; bd = d; break;
+      }
+    }
+    return best;
+  }
   // Somewhere clear for you and the horse under you, as near (x, y, z) as can be found: the spot itself if it is clear.
   clearSpot(x, y, z) {
     const W = this.world;
@@ -1327,6 +1356,10 @@ export class Game {
     if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); }
     const p = this.player.body.pos, at = this.clearSpot(e.body.pos.x, e.body.pos.y, e.body.pos.z); // never up into a post
     p.x = at.x; p.y = at.y; p.z = at.z;
+    // a horse left under a roof (ridden at a gallop into a doorway, where you got down): you lead it out into the open
+    // before you get up, or you would be down again at once ("you leave it tied up outside")
+    this.intKey = null;
+    if (this.interior()) { const o = this.openGroundNear(p.x, p.y, p.z); if (o) { p.x = o.x; p.y = o.y; p.z = o.z; } }
     this.player.body.vel = { x: 0, y: 0, z: 0 };
     this.player.yaw = e.yaw;
     h.wait = null;
@@ -5748,5 +5781,5 @@ const SCOUT_WARN = {
   massacre: 'both armies are marching on the Katze Plains.',
 };
 const PROPERTIES_PLACE = { er_forsale_a: 'erantel', er_forsale_b: 'erantel', carne_h7: 'carne' };
-export { SAVE_PREFIX };
+export { SAVE_PREFIX, DEMO_PREFIX };
 void uid; void ABILITIES; void CLASSES; void resolveEvent; void makeNeutral;

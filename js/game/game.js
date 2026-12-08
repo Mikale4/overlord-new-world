@@ -13,6 +13,9 @@ import { BrawlView } from './brawlview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames, fightUnseen } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS, RECIPES, isEquip, canRune } from '../data/items.js';
+import * as FG from '../rpg/forge.js';
+import * as AG from '../rpg/autogear.js';
+import * as AF from '../data/affixes.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
 import { FOLK, BAR_TALK } from '../data/nazarick_folk.js';
 import { RACES, ORIGINS } from '../data/races.js';
@@ -4942,6 +4945,221 @@ export class Game {
     if (ref.temper) { this.journal(`${smith ? `${smith.name} tempered` : 'Tempered'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name}: it is now ${toIt.name}${paid}.${note}`); return { to: plan.to, note }; }
     this.journal(`${smith ? `${smith.name} reworked` : 'Reworked'} ${c && c !== S.player ? c.name + '\'s ' : 'your '}${ITEMS[ref.id].name} into ${/^[AEIOU]/.test(toIt.name) ? 'an' : 'a'} ${toIt.name}${paid}.${note}`);
     return { to: plan.to, note };
+  }
+
+  // ------------------------------------------------------------------ combining gear (rpg/forge.js, data/affixes.js)
+  // A thing in the pack you have locked is kept from auto-sell, combining and folding until you unlock it.
+  isLocked(id) { return !!this.S.locked?.[id]; }
+  toggleLock(id) { const S = this.S; S.locked ||= {}; if (S.locked[id]) delete S.locked[id]; else S.locked[id] = true; return !!S.locked[id]; }
+  forgeWho(smith) { return { smith: smith || null, skill: this.selfSmithing() }; }
+  // Every piece that affixes can be worked into, in your pack or on your party: [{ id, who, slot }]
+  forgeHosts() {
+    const S = this.S, out = [], seen = new Set();
+    for (const s of S.inv) if (!seen.has(s.id) && FG.forgeable(s.id)) { seen.add(s.id); out.push({ id: s.id, who: null, slot: null }); }
+    for (const c of this.partyChars()) for (const [slot, id] of Object.entries(c.equip || {})) if (id && FG.forgeable(id)) out.push({ id, who: c.isPlayer ? 'player' : c.id, slot });
+    return out;
+  }
+  forgeOwner(ref) { return ref?.who ? this.partyChars().find((x) => (x.isPlayer ? 'player' : x.id) === ref.who) || null : null; }
+  // Is the piece still where ref says? Returns an error or { c } (c: who wears it, or null for the pack).
+  forgeCheckRef(ref) {
+    const c = this.forgeOwner(ref);
+    if (ref.who && (!c || c.equip[ref.slot] !== ref.id)) return 'That is no longer equipped.';
+    if (!ref.who && CH.invCount(this.S.inv, ref.id) < 1) return 'Not in your pack.';
+    return { c };
+  }
+  // Put what a piece became where it was: on its wearer, or in the pack (also when the wearer is below its level).
+  forgeSetRef(ref, c, to) {
+    const S = this.S;
+    if (!c) { CH.invRemove(S.inv, ref.id, 1); CH.invAdd(S.inv, to, 1); return ''; }
+    let note = '';
+    if ((ITEMS[to].lvl || 1) > CH.totalLevel(c)) { c.equip[ref.slot] = null; CH.invAdd(S.inv, to, 1); note = ` It needs level ${ITEMS[to].lvl}, so it went into your pack.`; }
+    else c.equip[ref.slot] = to;
+    CH.clampVitals(c);
+    if (c === S.player) this.refreshPlayerModel();
+    return note;
+  }
+  forgeFee(plan, smith) { return smith ? Math.max(1, Math.round(FG.labourOf(plan) * this.priceMods(smith))) : 0; }
+  forgeAfter(op, smith, skill) {
+    const S = this.S;
+    this.advanceTime(FG.FORGE_MINS[op][smith ? 'smith' : 'self'] * 60);
+    if (!smith) { CH.raiseSkill(S.player, 'smithing', skill * (RACES[S.player.race].craft?.smithing || 1)); CH.addDeed(S.player, 'crafted', 1); }
+  }
+  whose(c) { return c && c !== this.S.player ? `${c.name}'s` : 'your'; }
+  // Pour essence k from feederId into the piece at ref. o: { drop, cats: { gemstone, ectoplasm, lich_dust } }.
+  // Returns an error string, or { ok, flawless, to, fee, chance, kept, note }.
+  forgeInfuse(ref, feederId, k, o = {}, smith = null, roll = Math.random) {
+    const S = this.S, cats = Object.fromEntries(Object.entries(o.cats || {}).filter(([x, v]) => v && FG.CATALYSTS[x]));
+    const chk = this.forgeCheckRef(ref);
+    if (typeof chk === 'string') return chk;
+    const plan = FG.infusePlan(ref.id, feederId, k, { drop: o.drop });
+    if (plan.why) return plan.why;
+    if (plan.full) return 'It has no room for another affix: choose one to burn away.';
+    if (CH.invCount(S.inv, feederId) - (!ref.who && feederId === ref.id ? 1 : 0) < 1) return 'What you would pour in is not in your pack.';
+    if (this.isLocked(feederId)) return `${ITEMS[feederId].name} is locked. Unlock it in your pack first.`;
+    const who = this.forgeWho(smith), why = FG.cannotWork(plan.metal, plan.grade, who);
+    if (why) return why[0].toUpperCase() + why.slice(1) + '.';
+    for (const x of Object.keys(cats)) if (CH.invCount(S.inv, x) < 1 + (x === feederId ? 1 : 0)) return `You have no ${ITEMS[x].name} to spare.`;
+    const fee = this.forgeFee(plan, smith);
+    if (S.coin < fee) return 'Not enough money.';
+    S.coin -= fee;
+    for (const x of Object.keys(cats)) CH.invRemove(S.inv, x, 1);
+    const chance = FG.forgeChance(plan.grade, who, cats), ok = roll() < chance, flawless = ok && roll() < FG.flawlessChance(who, cats);
+    const kept = !ok && !!cats.ectoplasm;
+    if (!kept) CH.invRemove(S.inv, feederId, 1);
+    const was = ITEMS[ref.id].name, from = ITEMS[feederId].name;
+    let to = null, note = '';
+    if (ok) { to = flawless ? plan.flawless : plan.to; note = this.forgeSetRef(ref, chk.c, to); }
+    this.forgeAfter('infuse', smith, ok ? 2 : 1);
+    const hand = smith ? `${smith.name} poured` : 'You poured';
+    this.journal(ok ? `${hand} the essence of ${from} into ${this.whose(chk.c)} ${was}${flawless ? ', flawlessly' : ''}: it is now ${ITEMS[to].name}${fee ? ` (${fmtCoins(fee)})` : ''}.${note}`
+      : `${hand} the essence of ${from} into ${this.whose(chk.c)} ${was}, but it would not take${kept ? '; the ectoplasm held it, and you have it back' : ` and ${from} was spent`}${fee ? ` (${fmtCoins(fee)})` : ''}.`);
+    return { ok, flawless, to, fee, chance, kept, note };
+  }
+  // Draw essence k out of a piece in the pack into a shard. Returns an error, or { to, p, fee }.
+  forgeDistil(id, k, smith = null) {
+    const S = this.S;
+    if (CH.invCount(S.inv, id) < 1) return 'Not in your pack.';
+    if (this.isLocked(id)) return `${ITEMS[id].name} is locked. Unlock it first.`;
+    const who = this.forgeWho(smith), plan = FG.distilPlan(id, k, who);
+    if (plan.why) return plan.why;
+    const why = FG.cannotWork(plan.metal, 0, who);
+    if (why) return why[0].toUpperCase() + why.slice(1) + '.';
+    const fee = this.forgeFee(plan, smith);
+    if (S.coin < fee) return 'Not enough money.';
+    S.coin -= fee;
+    const name = ITEMS[id].name;
+    CH.invRemove(S.inv, id, 1);
+    CH.invAdd(S.inv, plan.to, 1);
+    this.forgeAfter('distil', smith, 0.8);
+    this.journal(`${smith ? `${smith.name} drew` : 'You drew'} the ${AF.AFFIXES[k].name.toLowerCase()} essence out of ${name}: ${ITEMS[plan.to].name}${fee ? ` (${fmtCoins(fee)})` : ''}.`);
+    return { to: plan.to, p: plan.p, fee };
+  }
+  // Draw affix k back out of the piece at ref, as a shard at half its points. Returns an error, or { to, shard, fee }.
+  forgePurge(ref, k, smith = null) {
+    const S = this.S, chk = this.forgeCheckRef(ref);
+    if (typeof chk === 'string') return chk;
+    const plan = FG.purgePlan(ref.id, k), who = this.forgeWho(smith);
+    if (plan.why) return plan.why;
+    const why = FG.cannotWork(plan.metal, 0, who);
+    if (why) return why[0].toUpperCase() + why.slice(1) + '.';
+    const fee = this.forgeFee(plan, smith);
+    if (S.coin < fee) return 'Not enough money.';
+    S.coin -= fee;
+    const was = ITEMS[ref.id].name, note = this.forgeSetRef(ref, chk.c, plan.to);
+    if (plan.shard) CH.invAdd(S.inv, plan.shard, 1);
+    this.forgeAfter('purge', smith, 1);
+    this.journal(`${smith ? `${smith.name} drew` : 'You drew'} ${AF.AFFIXES[k].name} back out of ${this.whose(chk.c)} ${was}${plan.shard ? `, into ${ITEMS[plan.shard].name}` : ''}${fee ? ` (${fmtCoins(fee)})` : ''}.${note}`);
+    return { to: plan.to, shard: plan.shard, fee, note };
+  }
+  // Weld two pieces from the pack into a greater kind. Returns an error, or { to, fee, lost }.
+  forgeWeld(aId, bId, smith = null) {
+    const S = this.S;
+    if (CH.invCount(S.inv, aId) < 1 || CH.invCount(S.inv, bId) < (aId === bId ? 2 : 1)) return 'Both pieces must be in your pack (take them off first).';
+    for (const x of [aId, bId]) if (this.isLocked(x)) return `${ITEMS[x].name} is locked. Unlock it first.`;
+    const plan = FG.weldPlan(aId, bId), who = this.forgeWho(smith);
+    if (plan.why) return plan.why;
+    const why = FG.cannotWork(plan.metal, plan.grade, who);
+    if (why) return why[0].toUpperCase() + why.slice(1) + '.';
+    const fee = this.forgeFee(plan, smith);
+    if (S.coin < fee) return 'Not enough money.';
+    S.coin -= fee;
+    const an = ITEMS[aId].name, bn = ITEMS[bId].name;
+    CH.invRemove(S.inv, aId, 1); CH.invRemove(S.inv, bId, 1);
+    CH.invAdd(S.inv, plan.to, 1);
+    this.forgeAfter('weld', smith, 3);
+    this.journal(`${smith ? `${smith.name} welded` : 'You welded'} ${an} and ${bn} into ${/^[AEIOU]/.test(ITEMS[plan.to].name) ? 'an' : 'a'} ${ITEMS[plan.to].name}${fee ? ` (${fmtCoins(fee)})` : ''}.`);
+    return { to: plan.to, fee, lost: plan.lost };
+  }
+  // Fold three of one piece (the host and the two plainest copies in the pack) into one of the next metal.
+  forgeFold(hostId, smith = null) {
+    const S = this.S;
+    const plan = FG.foldPlan(hostId, S.inv, S.locked || {}), who = this.forgeWho(smith);
+    if (plan.why) return plan.why;
+    if (plan.short) return `You need ${plan.short} more ${ITEMS[FG.plainOf(hostId)].name}${plan.short > 1 ? 's' : ''} (unlocked, in your pack).`;
+    const why = FG.cannotWork(plan.metal, plan.grade, who);
+    if (why) return why[0].toUpperCase() + why.slice(1) + '.';
+    const fee = this.forgeFee(plan, smith);
+    if (S.coin < fee) return 'Not enough money.';
+    S.coin -= fee;
+    for (const x of [hostId, ...plan.with]) CH.invRemove(S.inv, x, 1);
+    CH.invAdd(S.inv, plan.to, 1);
+    this.forgeAfter('fold', smith, 3);
+    this.journal(`${smith ? `${smith.name} folded` : 'You folded'} three ${ITEMS[FG.plainOf(hostId)].name}s into ${/^[AEIOU]/.test(ITEMS[plan.to].name) ? 'an' : 'a'} ${ITEMS[plan.to].name}${fee ? ` (${fmtCoins(fee)})` : ''}.`);
+    return { to: plan.to, fee, lost: plan.lost };
+  }
+
+  // ------------------------------------------------------------------ auto gear (rpg/autogear.js)
+  autoCfg() { return AG.autoCfg(this.S); }
+  // Who auto-equip dresses: the party with you, in the order set in the settings (first in line chooses first).
+  autoChars() {
+    const A = this.autoCfg(), list = this.partyChars().filter((c) => !c.monster && !c.beast);
+    const order = A.order || [];
+    const ix = (c) => { const i = order.indexOf(AG.charKey(c)); return i < 0 ? 99 + list.indexOf(c) : i; };
+    return list.sort((a, b) => ix(a) - ix(b));
+  }
+  // A shop at home as auto-sell and auto-buy see it.
+  shopMarket(npc, shopId) {
+    const shop = SOC.SHOPS[shopId];
+    return {
+      name: shop.name,
+      stock: this.shopItems(shopId).map((id) => ({ id, price: this.buyPrice(id, npc) })),
+      sellPrice: (id) => { const it = ITEMS[id]; return it && it.type !== 'quest' && (shop.buys.includes(SOC.categoryOf(it)) || shop.fence) ? this.sellPrice(id, npc, null, shop) : 0; },
+      buy: (id, n) => this.buy(id, n, npc, shopId),
+      sell: (id, n) => this.sell(id, n, npc, shop),
+    };
+  }
+  // A market abroad (the city market, or one of a walkable city's shops).
+  abroadMarket(shop = null) {
+    const S = this.S, R = S.abroad?.region;
+    return {
+      name: shop ? TR.CITY_SHOPS[R]?.[shop]?.name || 'the market' : 'the market',
+      stock: TR.cityStock(R, shop),
+      sellPrice: (id) => TR.citySellPrice(R, id, shop),
+      buy: (id, n) => { const x = TR.cityStock(R, shop).find((y) => y.id === id); if (!x) return 'Not for sale here.'; if (S.coin < x.price * n) return 'Not enough money.'; S.coin -= x.price * n; CH.invAdd(S.inv, id, n); this.sfx('coin'); return null; },
+      sell: (id, n) => { const p = TR.citySellPrice(R, id, shop); if (!p) return 'They don\'t buy that.'; if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.'; S.coin += p * n; this.sfx('coin'); return null; },
+    };
+  }
+  autoEquipPlan(chars = this.autoChars()) { return AG.planEquip(chars, this.S.inv, this.autoCfg()); }
+  // Carry out the plan for the rows chosen (all of them unless a list of characters is given).
+  autoEquipApply(plan, only = null) {
+    const rows = only ? plan.rows.filter((r) => only.includes(r.c)) : plan.rows;
+    const errs = AG.applyEquip({ rows }, this.S.inv);
+    const n = rows.reduce((s, r) => s + r.changes.length, 0);
+    if (n) { for (const r of rows) if (r.changes.length) this.redressed?.(r.c); this.refreshPlayerModel(); }
+    return { n, errs };
+  }
+  autoSellPlan(market) { return AG.planSell(this.autoChars(), this.S.inv, this.autoCfg(), market, this.S.locked || {}); }
+  // Sell the rows chosen: { n: pieces sold, got: coin, errs }
+  autoSellApply(market, rows) {
+    const S = this.S, errs = [];
+    let n = 0, got = 0;
+    for (const r of rows) {
+      if (this.isLocked(r.id)) { errs.push(`${ITEMS[r.id].name} is locked.`); continue; }
+      const had = S.coin, err = market.sell(r.id, r.n);
+      if (err) errs.push(`${ITEMS[r.id].name}: ${err}`);
+      else { n += r.n; got += S.coin - had; }
+    }
+    if (n) this.journal(`You sold ${n} piece${n === 1 ? '' : 's'} at ${market.name || 'the shop'} for ${fmtCoins(got)}.`);
+    return { n, got, errs };
+  }
+  autoBuyPlan(market) { return AG.planBuy(this.autoChars(), this.S.inv, this.autoCfg(), market, this.S.coin); }
+  // Buy the rows chosen; gear bought for someone goes straight on them if the settings say so (and the rest of the
+  // party's gear is then settled again, so what they took off can go to someone else).
+  autoBuyApply(market, rows) {
+    const S = this.S, A = this.autoCfg(), errs = [];
+    let n = 0, spent = 0, worn = 0;
+    for (const r of rows) {
+      const had = S.coin, err = market.buy(r.id, r.n);
+      if (err) { errs.push(`${ITEMS[r.id].name}: ${err}`); continue; }
+      n += r.n; spent += had - S.coin;
+      if (r.kind === 'equip' && A.buy.equipNow && r.who) {
+        const e = CH.equipItem(r.who, S.inv, r.id, r.slot);
+        if (e) errs.push(`${r.who.name}: ${e}`); else { worn++; this.redressed?.(r.who); }
+      }
+    }
+    if (worn) { this.autoEquipApply(this.autoEquipPlan()); this.refreshPlayerModel(); }
+    if (n) this.journal(`You bought ${n} piece${n === 1 ? '' : 's'} at ${market.name || 'the shop'} for ${fmtCoins(spent)}.`);
+    return { n, spent, worn, errs };
   }
 
   // ------------------------------------------------------------------ dialogue

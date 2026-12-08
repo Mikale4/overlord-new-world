@@ -1074,6 +1074,62 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   You can also melt at a forge and rework at an anvil yourself, with no fee. You get back less metal until your
   smithing is good, each metal needs a skill level (steel 10, mithril 30, orichalcum 45, adamantite 60), and you
   must have every ingot. The prices are set so neither melting nor reworking turns a profit when you resell.
+- **Combining gear** (this game's own rules: data/affixes.js, rpg/forge.js; tests/forge.test.mjs). Spare equipment is
+  worth more than its sale price. "Combine gear…" at a smith (while the forge is lit) or at an anvil of your own opens
+  six tabs:
+  - **Infuse:** pour the essence of one thing into a piece, where it stays as an **affix**. Every weapon, armour and
+    trinket has an essence of its own, read off what it does (a dagger is Keen, a greataxe Brutal, a mace Stunning,
+    armour Guarding, a ring that raises Strength Mighty, a robe that raises spell power Arcane), and so do many
+    materials (an Ember Core is Flaming, a Rime Shard Frost, Storm Glass Shocking, Troll Hide Mending, a Dragon Scale
+    Guarding or Emberward, Holy Water Hallowed, Lich Dust Accursed or Vampiric). Better and rarer gear gives more points. The same affix poured in
+    again adds up: grade I at 1 point, II at 2, III at 4, IV at 8, V at 16. There are 34 affixes: edge (Keen, Cruel,
+    True, Brutal, Sundering), elements (Flaming, Frost, Shocking, Hallowed, Accursed: one at a time), effects on a
+    hit (Venomous, Serrated, Stunning: one at a time), Vampiric, magic (Arcane, Blessed, Sage, Flowing, Commanding),
+    body (Guarding, Warded, Nimble, Vital, Mending, Countering, Striding), four wards against an element, and six
+    attributes. A piece has room for 2 affixes (common), 3 (fine, rare) or 4 (legendary, divine); a full piece asks
+    which one to burn away. The story's own gear, cursed pieces and World Items take none.
+  - **Resonances:** 22 pairs of affixes that ring together into something more, and name the piece: Flaming and
+    Cruel make it Volcanic (more fire), Keen and Cruel Executioner's, Guarding and Warded Bulwark, Vital and
+    Mending Phoenix, and so on. The Codex tab lists them all, with what each affix does on a weapon, armour and a
+    trinket.
+  - **The work can fail.** Grades I–II always take; III, IV and V are harder (92%, 80%, 62%). A smith adds 15%, your
+    own smithing up to 30%. What you pour in is spent either way. Catalysts: a Gemstone adds 20% to the chance,
+    Ectoplasm gives the essence back if it fails, Lich Dust adds 15% to the chance of a flawless result (double
+    points; 5% without it, 10% at a smith's). A smith's forge reaches grade III (Gerd), IV (the Royal Capital's and
+    Feo Jera's mithril smiths) or V (Arwintar's Armoury, Feo Jera's master smith); by your
+    own hand you need smithing 10, 25 and 40 for grades III, IV and V, and every piece of work trains it.
+  - **Distil:** draw one essence out of a spare piece into an Essence Shard to keep, sell or pour in later (the piece
+    is used up). **Purge:** draw an affix back out of a piece as a shard at half its points. **Weld:** two pieces into
+    a greater kind (two daggers make a shortsword, a longsword and a dagger a katana, a spear and a battleaxe a
+    halberd, two chain shirts a chainmail, two iron shields a tower shield; 26 recipes, in the better metal of the
+    two, keeping the best of both pieces' affixes that fit). **Fold:** three alike into one of the next metal,
+    keeping the host's affixes.
+  - A combined piece is an ordinary item: it can be tempered, runed and reworked to a better metal (its affixes stay),
+    and its window shows every affix, grade and resonance. **Lock** a piece in its window: combining will not use it
+    up and auto-sell will not sell it.
+- **Auto gear** (rpg/autogear.js; tests/autogear.test.mjs), three buttons with their own settings, kept in your save:
+  - **Auto-equip** (in the pack: you, the selected companion, or the whole party; also at shops). Each character is
+    rated on their own character sheet by a **profile**: Striker, Defender, Archer, Skirmisher, Arcane caster,
+    Healer, Nature caster, Bard or Balanced, chosen from their classes, picked by you, or your own weights on 17
+    measures (weapon damage with accuracy and criticals, defence, magic defence, evasion, HP, MP, spell, nature and
+    healing power, presence, fortitude, move, range, regeneration and drain, resistances, disguise, spell failure in
+    armour). It tries every piece in the pack in every slot, pairs a one-handed weapon with the best shield or
+    off-hand weapon, puts a shield away for a two-handed weapon, and goes round until nothing better is left. A
+    preview lists every change before anything moves; untick anyone to leave them alone. Settings: the least gain
+    worth a swap, untrained weapons and armour allowed or not, keep a disguise, never cursed pieces, locked slots and
+    "leave alone" for each character, the order they choose in, and **sharing**: everything the party wears goes in
+    one pool and the first in line takes the best.
+  - **Auto-sell** (at any shop, and the markets abroad). Lists what this shop buys that the rules say can go, each
+    ticked, with the total; what is kept back is listed with the reason. Settings: which kinds (weapons, armour,
+    trinkets, essence shards, materials, potions and food, scrolls, books, tools, trade goods), nothing rarer than a
+    rarity you choose, keep upgrades for anyone in the party (and by how much), so many spares of each kind of gear,
+    three of anything that can be folded, so many of each potion and scroll, crafting materials and shards, combined,
+    tempered and the story's own pieces, and a lowest and highest value. Locked pieces are never sold.
+  - **Auto-buy** (at any shop, and the markets abroad). Finds what in the shop beats what each character could put on
+    from the pack by enough, within a budget, and tops up the stores you keep (potions, rations, antidotes: your
+    list, your counts). Settings: the share of your money to spend, a reserve it never touches, the most for one
+    piece, the least gain, biggest gain or best value first, so many pieces for each character, trained gear only,
+    and whether what is bought goes straight on (the party's gear is then settled again).
 - **Tailors.** The clothier's stall in E-Rantel's market square (Wilma Lind), the silk merchant's stall on Arwintar's
   plaza, the cloth-and-silk stall on Re-Estize's plaza, the vestment-maker's stall on the Holy City's market
   square, the tailor's stall on the Council City's market square and the cloth-and-furs stall in Feo Jera's market sell
@@ -3777,7 +3833,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
-                         melting and reworking gear (smithing.js), tailors (tailor.js), the barber and
+                         melting and reworking gear (smithing.js), combining gear: infuse, distil, purge, weld,
+                         fold (forge.js), auto-equip, auto-sell and auto-buy (autogear.js), tailors (tailor.js), the barber and
                          the Mirror (barber.js), children (family.js), horses (horses.js), the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
 js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
@@ -3785,7 +3842,7 @@ js/sim/                  time and weather, the canon timeline director, NPC sche
                          teams that ask you along on a job (teamup.js), commissioning an adventurer (commission.js),
                          how fast someone notices you (senses.js), what people say to you (talk.js), gossip by name (gossip.js),
                          how people take a monster, your standing, and thieves caught in the act (monsterview.js)
-js/data/                 races, classes, abilities, items, monsters, blocks, ordinary people's lines (lines.js),
+js/data/                 races, classes, abilities, items, monsters, blocks, the affixes and resonances that combined gear carries (affixes.js), ordinary people's lines (lines.js),
                          the appearance designer's options (looks.js), named gear (gear.js), where gear is found
                          (treasure.js), personality traits (personality.js), the Tomb's people
                          (nazarick_folk.js, their records in canon_db.js), how a floor's days are kept

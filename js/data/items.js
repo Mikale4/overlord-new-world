@@ -5,21 +5,27 @@ import { defineGear, GEAR_MATS } from './gear.js';
 import { defineCanonGear } from './canon_gear.js';
 import { defineCanonItems } from './canon_items.js';
 import { CANON_SPELLS, CANON_MARTIAL, scrollable } from './canon_magic.js';
+import { AFFIXES, FORGE_SLOTS, FORGED_RE, ESSENCE_RE, groupOf, parseCode, forgeId, essenceId, forgedItem, essenceItem } from './affixes.js';
 
 // Tempered gear (rpg/smithing.js temperPlan) has its own id, the plain id with '+1' to '+3' on the end. Those are
 // made the first time anything asks for one, so a save that holds a 'longsword_steel+2' finds it waiting. A piece
 // tempered to +3 can take one thing more, a rune cut into it by a runesmith (rpg/smithing.js runePlan; Gondo
 // Firebeard, once your guild has paid for his research): '+4', a fourth level, written "rune-carved".
+// Combined gear (data/affixes.js, rpg/forge.js) is made the same way: 'longsword_steel~flaming4.keen2' is the steel
+// longsword with those affixes worked into it, and 'longsword_steel~flaming4.keen2+1' that, tempered once. Essence
+// shards drawn out of gear are 'essence_keen_5'.
 const STORE = {};
 export const MAX_TEMPER = 3;
 export const RUNE_TEMPER = 4;
 const TEMPERABLE = new Set(['weapon', 'armor', 'shield', 'head', 'hands', 'feet']);
 export const temperOf = (id) => +(/\+([1-4])$/.exec(id || '')?.[1] || 0);
 export const baseOf = (id) => (id || '').replace(/\+[1-4]$/, '');
-export const canTemper = (id) => TEMPERABLE.has(STORE[baseOf(id)]?.type) && !STORE[baseOf(id)]?.canon && temperOf(id) < MAX_TEMPER; // the story's own pieces are as they are
-export const canRune = (id) => TEMPERABLE.has(STORE[baseOf(id)]?.type) && !STORE[baseOf(id)]?.canon && temperOf(id) === MAX_TEMPER;
-function tempered(base, n) {
-  const b = STORE[base], rune = n === RUNE_TEMPER;
+export const canTemper = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && temperOf(id) < MAX_TEMPER; // the story's own pieces are as they are
+export const canRune = (id) => TEMPERABLE.has(resolve(baseOf(id))?.type) && !resolve(baseOf(id))?.canon && temperOf(id) === MAX_TEMPER;
+// A plain piece that affixes can be worked into: equipment that is not the story's own, nor cursed, nor a World Item.
+export const forgeableBase = (p) => !!p && !!groupOf(p) && !p.canon && !p.worldItem && !p.cursed && !p.forged && !p.temper && !p.essence && (FORGE_SLOTS[p.rarity || 'common'] || 0) > 0;
+function tempered(b, n) {
+  const base = b.id, rune = n === RUNE_TEMPER;
   const t = { ...b, id: `${base}+${n}`, name: rune ? `Rune-carved ${b.name} +${MAX_TEMPER}` : `${b.name} +${n}`, base, temper: n, value: Math.round(b.value * (1 + 0.5 * n) * (rune ? 1.5 : 1)) };
   if (rune) { t.rune = true; t.desc = `${b.desc ? b.desc + ' ' : ''}Tempered three times, and cut with a dwarven rune of strength: as good as a fourth temper.`; }
   if (b.type === 'weapon') {
@@ -28,12 +34,26 @@ function tempered(base, n) {
   } else t.def = (b.def || 0) + n;
   return t;
 }
+// Look an id up, making a tempered, combined or essence id the first time it is asked for. Only the one canonical
+// spelling of each is made (affixes in order, points within bounds), so every copy of the same piece is one id.
+function resolve(k) {
+  if (typeof k !== 'string') return undefined;
+  if (Object.prototype.hasOwnProperty.call(STORE, k)) return STORE[k];
+  let m = /^(.+)\+([1-4])$/.exec(k);
+  if (m) { const b = resolve(m[1]); if (b && TEMPERABLE.has(b.type) && !b.temper) return (STORE[k] = tempered(b, +m[2])); return undefined; }
+  m = FORGED_RE.exec(k);
+  if (m) {
+    const p = Object.prototype.hasOwnProperty.call(STORE, m[1]) ? STORE[m[1]] : null, aff = parseCode(m[2]);
+    if (forgeableBase(p) && Object.keys(aff).length && forgeId(m[1], aff) === k) return (STORE[k] = forgedItem(p, aff, k));
+    return undefined;
+  }
+  m = ESSENCE_RE.exec(k);
+  if (m && AFFIXES[m[1]] && essenceId(m[1], +m[2]) === k) return (STORE[k] = essenceItem(m[1], +m[2], k));
+  return undefined;
+}
 export const ITEMS = new Proxy(STORE, {
-  get(t, k) {
-    if (typeof k === 'string' && !(k in t)) { const m = /^(.+)\+([1-4])$/.exec(k); if (m && TEMPERABLE.has(t[m[1]]?.type)) t[k] = tempered(m[1], +m[2]); }
-    return t[k];
-  },
-  has(t, k) { return k in t || (typeof k === 'string' && /\+[1-4]$/.test(k) && TEMPERABLE.has(t[baseOf(k)]?.type)); },
+  get(t, k) { return typeof k === 'string' ? resolve(k) ?? t[k] : t[k]; },
+  has(t, k) { return k in t || resolve(k) !== undefined; },
 });
 const add = (id, o) => { STORE[id] = { id, stack: false, weight: 1, value: 1, ...o }; return STORE[id]; };
 

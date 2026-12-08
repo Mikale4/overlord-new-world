@@ -1,0 +1,364 @@
+// Auto-equip, auto-sell and auto-buy, each with its own settings kept in the save (S.auto). All of it this game's own.
+//
+// Everything is judged on the character's own sheet (character.js derived): a piece is better if it makes that
+// character better at what they do, with their training, their passives (a sword for Sword Mastery, no armour for
+// Unarmoured Discipline), a two-handed weapon putting the shield away, and so on. What "better at what they do" means
+// is a profile: weights on a handful of measures (STATS). Each character has one: worked out from their classes
+// ('auto'), one of the presets, or weights you set yourself ('custom').
+//
+//   planEquip  the best gear each character can put on from the pack and what they wear, never taking what another
+//              of the party has on. Slots can be locked, characters skipped, and there are rules (untrained weapons
+//              and armour, disguise, cursed pieces, the least gain worth a swap).
+//   planSell   what to sell to a shop, by rules: kinds of thing, rarity, value, pieces that would be an upgrade for
+//              someone, spares to keep for each slot, consumables to keep, crafting materials, combined, tempered,
+//              story and locked pieces.
+//   planBuy    what to buy from a shop for whom: upgrades that beat what they could put on from the pack by enough,
+//              within a budget, best gain or best value first, and consumables topped up to the counts you set.
+import * as CH from './character.js';
+import { ITEMS, RECIPES, isEquip } from '../data/items.js';
+import { groupOf } from '../data/affixes.js';
+import { charAI } from './traits.js';
+import { foldPlan, forgeable } from './forge.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const RARITY = ['common', 'fine', 'rare', 'legend', 'divine', 'world'];
+export const RARITY_NAMES = { common: 'Common', fine: 'Fine', rare: 'Rare', legend: 'Legendary', divine: 'Divine', world: 'World' };
+
+// ---------------------------------------------------------------------------------------------- scoring
+export const STATS = {
+  atk: 'Weapon damage (a blow, with accuracy and criticals)', def: 'Defence', mdef: 'Magic defence', eva: 'Evasion', hp: 'Max HP', mp: 'Max MP',
+  matk: 'Spell power', natk: 'Nature power', heal: 'Healing power', pres: 'Presence', fort: 'Fortitude', move: 'Move', range: 'Range (bows, guns)',
+  sustain: 'Regeneration, life drain and counters', resist: 'Resistances and immunities', disguise: 'Disguise', fail: 'Spell failure in armour (a penalty)',
+};
+const W = (o) => ({ atk: 0, def: 0, mdef: 0, eva: 0, hp: 0, mp: 0, matk: 0, natk: 0, heal: 0, pres: 0, fort: 0, move: 0, range: 0, sustain: 0, resist: 0, disguise: 0, fail: 0, ...o });
+export const PROFILES = {
+  striker: { name: 'Striker', desc: 'Hits hard up close; keeps enough armour to stay standing.', w: W({ atk: 3, def: 0.8, mdef: 0.4, eva: 0.6, hp: 1, mp: 0.1, move: 1, sustain: 1, resist: 0.3, fort: 0.3 }) },
+  tank: { name: 'Defender', desc: 'Holds the line: armour, HP and magic defence first.', w: W({ atk: 1, def: 2, mdef: 1, eva: 0.8, hp: 2, sustain: 1, resist: 0.6, fort: 0.6, move: 0.5, pres: 0.3 }) },
+  archer: { name: 'Archer', desc: 'Damage at range, and keeping out of reach.', w: W({ atk: 3, range: 1.5, eva: 1, def: 0.5, hp: 0.8, move: 1, sustain: 0.6, resist: 0.3 }) },
+  rogue: { name: 'Skirmisher', desc: 'Quick and evasive: criticals, Evasion and Move.', w: W({ atk: 2.5, eva: 1.5, move: 1.2, def: 0.4, hp: 0.7, sustain: 0.8, disguise: 0.3, resist: 0.3 }) },
+  arcanist: { name: 'Arcane caster', desc: 'Spell power and MP; no armour that spoils casting.', w: W({ matk: 3, mp: 1.5, mdef: 0.8, hp: 0.8, def: 0.4, eva: 0.4, sustain: 1, fail: 2, resist: 0.4 }) },
+  healer: { name: 'Healer', desc: 'Healing power and MP, and lasting the fight.', w: W({ heal: 3, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.6, eva: 0.4, sustain: 1, pres: 0.3, fail: 2, resist: 0.4 }) },
+  druid: { name: 'Nature caster', desc: 'Nature power and healing, MP to cast them.', w: W({ natk: 2.5, heal: 1, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.5, eva: 0.4, sustain: 1, fail: 2, resist: 0.4 }) },
+  bard: { name: 'Bard', desc: 'Presence for songs and words, then staying alive.', w: W({ pres: 3, mp: 1, hp: 0.8, def: 0.5, eva: 0.6, atk: 0.5, mdef: 0.5, sustain: 0.6, fail: 1 }) },
+  balanced: { name: 'Balanced', desc: 'A little of everything.', w: W({ atk: 1.5, def: 1, mdef: 0.7, eva: 0.7, hp: 1, mp: 0.5, matk: 0.7, natk: 0.4, heal: 0.4, pres: 0.3, move: 0.8, sustain: 0.8, resist: 0.5, fort: 0.4, fail: 0.5 }) },
+};
+// The profile a character's classes call for.
+export function autoProfile(c, d = CH.derived(c)) {
+  const top = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+  // a ranger or gunner fights at range whatever is in hand now; anyone else holding a bow fights as an archer too
+  const st = charAI(c.classes, d.ranged || top === 'ranger' || top === 'gunner');
+  if (st === 'skirmish') return 'archer';
+  if (st === 'support') return top === 'bard' ? 'bard' : top === 'shaman' ? 'druid' : 'healer';
+  if (st === 'caster') return (d.cast?.nature || 0) > (d.cast?.arcane || 0) ? 'druid' : 'arcanist';
+  if (st === 'flanker') return 'rogue';
+  if (st === 'defender') return 'tank';
+  return 'striker';
+}
+// The measures a profile weighs, read off a derived sheet.
+export function statVector(c, d) {
+  const h = CH.hitDamage(d), avg = (h[0] + h[1]) / 2 + (d.extra ? d.extra[1] : 0);
+  const hitP = clamp((d.acc - 20) / 100, 0.25, 0.97), critF = 1 + clamp(d.crit, 0, 100) / 100 * Math.max(0, d.critMult - 1);
+  let atk = avg * hitP * critF * (1 + 0.5 * ((d.pierce || 0) + (d.ignoreDef || 0)));
+  if (d.onHit) atk += d.onHit[1] * 10;
+  const o = CH.offHit(d);
+  if (o) atk += ((o.dmg[0] + o.dmg[1]) / 2) * clamp((o.acc - 20) / 100, 0.25, 0.97);
+  // each kind of damage taken: 1 is normal, 0.5 half, 0 none, below 0 healed by it
+  const resist = Object.values(d.resist || {}).reduce((s, v) => s + clamp(1 - v, -1, 1.5), 0) * 4 + (d.immune?.length || 0) * 1.5;
+  return {
+    atk, def: d.def, mdef: d.mdef, eva: d.eva, hp: d.maxHp / 8, mp: d.maxMp / 8, matk: d.matk, natk: d.natk, heal: d.heal, pres: d.pres, fort: d.fort,
+    move: d.move * 2, range: d.ranged ? 4 + d.range : 0, sustain: ((d.regen || 0) + (d.mpRegen || 0) + (d.drain || 0) * 0.5 + (d.counter || 0) * 0.5) * 100,
+    resist, disguise: CH.disguiseLevel(c) * 10, fail: -(d.castFail || 0) * 100,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------- settings
+export const EQUIP_DEFAULTS = { minGain: 0.5, untrainedWeapons: false, untrainedArmour: false, keepDisguise: true, noCursed: true, share: false };
+export const SELL_DEFAULTS = {
+  cats: { weapon: true, armour: true, trinket: true, essence: false, material: false, consumable: false, scroll: false, book: false, tool: false, trade: false },
+  maxRarity: 'fine', keepUpgrades: true, upgradeGain: 1, keepSpares: 0, keepFold: false, keepConsumables: 5, keepCrafting: true,
+  keepCombined: true, keepTempered: true, keepStory: true, minValue: 0, maxValue: 0,
+};
+export const BUY_DEFAULTS = {
+  equip: true, restock: true, budgetPct: 50, reserve: 1000, maxEach: 0, minGain: 3, rank: 'gain', maxPerChar: 3, equipNow: true, trainedOnly: true,
+  stock: { potion_minor: 5, potion_healing: 3, mana_potion: 3, antidote: 2, rations: 5 },
+};
+export const CHAR_DEFAULTS = { profile: 'auto', w: null, skip: false };
+// The settings in the save, filled in with defaults (and kept there, so changes stick).
+export function autoCfg(S) {
+  const A = S.auto ||= {};
+  A.equip = { ...EQUIP_DEFAULTS, ...(A.equip || {}) };
+  A.sell = { ...SELL_DEFAULTS, ...(A.sell || {}), cats: { ...SELL_DEFAULTS.cats, ...(A.sell?.cats || {}) } };
+  A.buy = { ...BUY_DEFAULTS, ...(A.buy || {}), stock: { ...(A.buy?.stock || BUY_DEFAULTS.stock) } };
+  A.chars ||= {};
+  return A;
+}
+export const charKey = (c) => (c.isPlayer ? 'player' : c.id);
+export function charCfg(A, c) {
+  const k = charKey(c);
+  // each its own object (a shared default would lock one slot for everyone)
+  const was = A.chars[k];
+  if (!was || was.profile === undefined) A.chars[k] = { ...CHAR_DEFAULTS, ...(was || {}), locked: { ...(was?.locked || {}) } };
+  else was.locked ||= {};
+  return A.chars[k];
+}
+// The weights a character is judged by, and the profile they come from.
+export function weightsFor(A, c) {
+  const cc = charCfg(A, c);
+  if (cc.profile === 'custom') return { id: 'custom', w: W(cc.w || PROFILES.balanced.w) };
+  const id = cc.profile === 'auto' || !PROFILES[cc.profile] ? autoProfile(c) : cc.profile;
+  return { id, w: PROFILES[id].w };
+}
+export function score(c, w, equip = c.equip) {
+  const sim = equip === c.equip ? c : { ...c, equip };
+  const v = statVector(sim, CH.derived(sim));
+  let s = 0;
+  for (const k in w) s += (w[k] || 0) * (v[k] || 0);
+  return s;
+}
+const gainPct = (a, b) => ((b - a) / Math.max(1, Math.abs(a))) * 100;
+
+// ---------------------------------------------------------------------------------------------- auto-equip
+const ORDER = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];
+// Could the item go in this slot at all (before the character's own problems)?
+function fitsSlot(it, slot, c) {
+  if (!isEquip(it)) return false;
+  if (slot === 'main') return it.type === 'weapon';
+  if (slot === 'off') return it.type === 'shield' || (it.type === 'weapon' && CH.canDualWield(c));
+  if (slot === 'acc1' || slot === 'acc2') return it.type === 'acc';
+  return CH.slotFor(it, c) === slot;
+}
+// Would the rules let this character wear it here?
+function allowed(c, id, slot, cfg, cur) {
+  const it = ITEMS[id];
+  if (CH.equipProblem(c, id, slot)) return false;
+  if (cfg.noCursed && it.cursed) return false;
+  const warn = CH.equipWarnings(c, id);
+  if (!cfg.untrainedWeapons && warn.some((x) => x.startsWith('Not proficient'))) return false;
+  if (!cfg.untrainedArmour && warn.some((x) => x.startsWith('Untrained'))) return false;
+  const was = ITEMS[cur];
+  if (cfg.keepDisguise && was?.disguise && !((it.disguise || 0) >= was.disguise)) return false;
+  return true;
+}
+// Put id in slot on a copy of equip; returns [equip, ids freed]
+function put(c, equip, slot, id) {
+  const e = { ...equip }, freed = [];
+  if (e[slot]) freed.push(e[slot]);
+  e[slot] = id;
+  if (slot === 'main' && ITEMS[id]?.weapon?.two && e.off) { freed.push(e.off); e.off = null; }
+  if (slot === 'main' && ITEMS[e.off]?.type === 'weapon' && CH.offHandProblem({ ...c, equip: e }, e.off, id)) { freed.push(e.off); e.off = null; }
+  return [e, freed];
+}
+const take = (pool, id) => { pool.set(id, (pool.get(id) || 0) - 1); };
+const give = (pool, id) => { if (id) pool.set(id, (pool.get(id) || 0) + 1); };
+// Improve one character's gear from the pool (a Map id -> count, shared and changed as they take and give back).
+// Returns { equip, before, after }.
+function bestFor(c, pool, A) {
+  const cfg = A.equip, cc = charCfg(A, c), { w } = weightsFor(A, c);
+  let equip = { ...c.equip };
+  const memo = new Map(), sc = (e) => { const k = ORDER.map((s) => e[s] || '').join('|'); if (!memo.has(k)) memo.set(k, score(c, w, e)); return memo.get(k); };
+  const before = sc(equip);
+  const lockedSlot = (s) => cc.locked[s] || ITEMS[equip[s]]?.cursed;
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    for (const slot of ORDER) {
+      if (lockedSlot(slot)) continue;
+      const sim = { ...c, equip };
+      const cur = sc(equip);
+      let best = null;
+      for (const [id, n] of pool) {
+        if (n <= 0 || id === equip[slot]) continue;
+        const it = ITEMS[id];
+        if (!it || !fitsSlot(it, slot, sim) || !allowed(sim, id, slot, cfg, equip[slot])) continue;
+        if (slot === 'main' && it.weapon?.two && lockedSlot('off') && equip.off) continue;
+        let [e, freed] = put(sim, equip, slot, id), s = sc(e), extra = null;
+        // a one-handed weapon with the off hand empty: try it with the best shield or off-hand weapon there is
+        if (slot === 'main' && !e.off && !lockedSlot('off')) {
+          for (const [oid, on] of pool) {
+            const avail = on - (oid === id ? 1 : 0) + (freed.includes(oid) ? 1 : 0);
+            if (avail <= 0) continue;
+            const sim2 = { ...c, equip: e };
+            if (!fitsSlot(ITEMS[oid], 'off', sim2) || !allowed(sim2, oid, 'off', cfg, null)) continue;
+            const e2 = { ...e, off: oid }, s2 = sc(e2);
+            if (s2 > s) { s = s2; extra = oid; }
+          }
+          if (extra) e = { ...e, off: extra };
+        }
+        if (!best || s > best.s) best = { id, s, e, freed, extra };
+      }
+      if (best && best.s > cur && gainPct(cur, best.s) >= cfg.minGain) {
+        take(pool, best.id);
+        if (best.extra) take(pool, best.extra);
+        for (const f of best.freed) give(pool, f);
+        equip = best.e;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return { equip, before, after: sc(equip) };
+}
+// The best gear for each character (in order: who chooses first), from the pack and what each has on.
+// Returns { rows: [{ c, from, to, before, after, gain, changes: [{ slot, from, to }] }] }.
+export function planEquip(chars, inv, A) {
+  const pool = new Map();
+  for (const s of inv) if (isEquip(ITEMS[s.id])) pool.set(s.id, (pool.get(s.id) || 0) + s.n);
+  const who = chars.filter((c) => !c.monster && !c.beast && !charCfg(A, c).skip);
+  // Share: everything the party wears (but locked slots and cursed pieces) goes in the pool first, and the first in line
+  // takes the best of it. Otherwise each keeps what they have on unless the pack holds better.
+  const fixed = (c, s) => charCfg(A, c).locked[s] || ITEMS[c.equip[s]]?.cursed;
+  if (A.equip.share) for (const c of who) for (const s of ORDER) if (!fixed(c, s)) give(pool, c.equip[s]);
+  const rows = [];
+  for (const c of who) {
+    // (bestFor takes what it puts on from the pool and gives back what it takes off, for those after)
+    const start = A.equip.share ? { ...c, equip: Object.fromEntries(ORDER.map((s) => [s, fixed(c, s) ? c.equip[s] : null])) } : c;
+    const r = bestFor(start, pool, A);
+    const { w } = weightsFor(A, c), before = score(c, w), after = score(c, w, r.equip);
+    const changes = ORDER.filter((s) => (r.equip[s] || null) !== (c.equip[s] || null)).map((s) => ({ slot: s, from: c.equip[s] || null, to: r.equip[s] || null }));
+    rows.push({ c, from: { ...c.equip }, to: { ...c.equip, ...r.equip }, before, after, gain: gainPct(before, after), changes });
+  }
+  return { rows };
+}
+// Carry out a plan: everything that changes comes off into the pack first, then the new goes on (so a piece can pass
+// from one character to another). Returns the problems met (normally none).
+export function applyEquip(plan, inv) {
+  const errs = [];
+  for (const r of plan.rows) for (const ch of r.changes) if (r.c.equip[ch.slot] && ITEMS[r.c.equip[ch.slot]]?.cursed !== 'breaks') CH.unequip(r.c, inv, ch.slot);
+  for (const r of plan.rows) {
+    for (const s of ORDER) {
+      const id = r.to[s];
+      if (!id || r.c.equip[s] === id) continue;
+      const e = CH.equipItem(r.c, inv, id, s);
+      if (e) errs.push(`${r.c.name}: ${ITEMS[id].name}: ${e}`);
+    }
+  }
+  return errs;
+}
+
+// ---------------------------------------------------------------------------------------------- auto-sell
+export const SELL_CATS = { weapon: 'Weapons', armour: 'Armour and clothing', trinket: 'Rings, amulets and trinkets', essence: 'Essence shards', material: 'Materials', consumable: 'Potions, food and remedies', scroll: 'Scrolls', book: 'Books and tomes', tool: 'Tools', trade: 'Trade goods' };
+export function sellCat(it) {
+  const g = groupOf(it);
+  if (g) return g;
+  if (it.essence) return 'essence';
+  if (it.trade) return 'trade';
+  if (it.type === 'material') return 'material';
+  if (it.type === 'consumable') return 'consumable';
+  return ['scroll', 'book', 'tool'].includes(it.type) ? it.type : null;
+}
+// Pack pieces that would make a character better if they put them on (each in its best slot): id -> who.
+export function upgradesIn(chars, inv, A, minGain = 1) {
+  const out = new Map();
+  for (const c of chars) {
+    if (c.monster || c.beast || charCfg(A, c).skip) continue;
+    const { w } = weightsFor(A, c), base = score(c, w);
+    for (const id of new Set(inv.map((s) => s.id))) {
+      const it = ITEMS[id];
+      if (!isEquip(it) || out.has(id)) continue;
+      for (const slot of it.type === 'acc' ? ['acc1', 'acc2'] : [CH.slotFor(it, c)]) {
+        if (!slot || charCfg(A, c).locked[slot] || !fitsSlot(it, slot, c) || !allowed(c, id, slot, A.equip, c.equip[slot])) continue;
+        const [e] = put(c, c.equip, slot, id);
+        if (gainPct(base, score(c, w, e)) >= minGain) { out.set(id, c); break; }
+      }
+    }
+  }
+  return out;
+}
+// What to sell. market.sellPrice(id): what this shop pays for one (0: it won't buy it).
+// Returns { rows: [{ id, n, price, why }], kept: [{ id, n, why }] }.
+export function planSell(chars, inv, A, market, locked = {}) {
+  const cfg = A.sell, rows = [], kept = [];
+  const counts = new Map();
+  for (const s of inv) counts.set(s.id, (counts.get(s.id) || 0) + s.n);
+  const upg = cfg.keepUpgrades ? upgradesIn(chars, inv, A, cfg.upgradeGain) : new Map();
+  const crafted = new Set(RECIPES.flatMap((r) => Object.keys(r.in)));
+  const maxR = RARITY.indexOf(cfg.maxRarity);
+  for (const [id, n] of counts) {
+    const it = ITEMS[id];
+    if (!it || it.type === 'quest') continue;
+    const keep = (why) => kept.push({ id, n, why });
+    const cat = sellCat(it), price = market.sellPrice(id);
+    if (!cat || !cfg.cats[cat]) continue;
+    if (price <= 0) { keep('this shop doesn\'t buy it'); continue; }
+    if (locked[id]) { keep('locked'); continue; }
+    if (RARITY.indexOf(it.rarity || 'common') > maxR) { keep(`${RARITY_NAMES[it.rarity]}: rarer than you sell`); continue; }
+    if (cfg.keepStory && (it.canon || it.worldItem)) { keep('from the story'); continue; }
+    if (cfg.keepCombined && it.affixes) { keep('combined'); continue; }
+    if (cfg.keepTempered && it.temper) { keep('tempered'); continue; }
+    if (cfg.minValue && it.value < cfg.minValue) { keep('worth too little to bother'); continue; }
+    if (cfg.maxValue && it.value > cfg.maxValue) { keep('worth more than you sell without asking'); continue; }
+    let sellN = n, why = '';
+    if (cat === 'consumable' || cat === 'scroll') { sellN = Math.max(0, n - cfg.keepConsumables); if (!sellN) { keep(`keeping ${cfg.keepConsumables}`); continue; } why = `keeping ${Math.min(n, cfg.keepConsumables)}`; }
+    if ((cat === 'material' || cat === 'essence') && cfg.keepCrafting && (crafted.has(id) || it.essence)) { keep(it.essence ? 'for combining' : 'used in crafting'); continue; }
+    if (groupOf(it)) {
+      if (upg.has(id)) { keep(`an upgrade for ${upg.get(id).isPlayer ? 'you' : upg.get(id).name}`); continue; }
+      if (cfg.keepFold && forgeable(id) && !foldPlan(id, [{ id, n: 3 }]).why) { const k = Math.min(sellN, 3); sellN -= k; if (!sellN) { keep('three to fold'); continue; } why = 'keeping three to fold'; }
+    }
+    if (sellN > 0) rows.push({ id, n: sellN, price, why });
+  }
+  // spares: of what would be sold, the best of each kind of gear (by value) stay back
+  if (cfg.keepSpares > 0) {
+    const byKind = {};
+    for (const r of rows) { const it = ITEMS[r.id]; if (isEquip(it)) for (let i = 0; i < r.n; i++) (byKind[it.type] ||= []).push(r); }
+    for (const list of Object.values(byKind)) {
+      for (const r of list.sort((a, b) => ITEMS[b.id].value - ITEMS[a.id].value).slice(0, cfg.keepSpares)) {
+        r.n--; r.spare = (r.spare || 0) + 1;
+      }
+    }
+    for (const r of rows) if (r.spare) { kept.push({ id: r.id, n: r.spare, why: r.spare > 1 ? `${r.spare} spares` : 'a spare' }); if (r.n) r.why = [r.why, `keeping ${r.spare} spare`].filter(Boolean).join(', '); delete r.spare; }
+    for (let i = rows.length - 1; i >= 0; i--) if (rows[i].n <= 0) rows.splice(i, 1);
+  }
+  rows.sort((a, b) => b.price * b.n - a.price * a.n);
+  return { rows, kept };
+}
+
+// ---------------------------------------------------------------------------------------------- auto-buy
+// What to buy from a shop. market.stock: [{ id, price }]. coin: money now. Returns { rows: [{ id, n, price, who,
+// slot, gain, kind }], budget, spent }.
+export function planBuy(chars, inv, A, market, coin) {
+  const cfg = A.buy, rows = [];
+  const budget = Math.max(0, Math.min(coin - cfg.reserve, Math.floor(coin * cfg.budgetPct / 100)));
+  let left = budget;
+  if (cfg.equip) {
+    // first what they could put on from the pack, so a purchase has to beat that
+    const base = planEquip(chars, inv, A);
+    const sims = new Map(base.rows.map((r) => [r.c, { ...r.c, equip: r.to }]));
+    const bought = new Map();
+    const eq = market.stock.filter((x) => isEquip(ITEMS[x.id]) && (!cfg.maxEach || x.price <= cfg.maxEach));
+    const cands = [];
+    const best = (c, x) => {
+      const sim = sims.get(c), { w } = weightsFor(A, c), cc = charCfg(A, c), it = ITEMS[x.id];
+      const cfgE = { ...A.equip, untrainedWeapons: !cfg.trainedOnly && A.equip.untrainedWeapons, untrainedArmour: !cfg.trainedOnly && A.equip.untrainedArmour };
+      const cur = score(sim, w);
+      let b = null;
+      for (const slot of it.type === 'acc' ? ['acc1', 'acc2'] : it.type === 'weapon' ? ['main', ...(CH.canDualWield(sim) ? ['off'] : [])] : [CH.slotFor(it, sim)]) {
+        if (!slot || cc.locked[slot] || ITEMS[sim.equip[slot]]?.cursed || !fitsSlot(it, slot, sim) || !allowed(sim, x.id, slot, cfgE, sim.equip[slot])) continue;
+        const [e] = put(sim, sim.equip, slot, x.id), s = score(sim, w, e), gn = gainPct(cur, s);
+        if (!b || gn > b.gain) b = { c, id: x.id, price: x.price, slot, gain: gn, e };
+      }
+      return b;
+    };
+    for (const r of base.rows) for (const x of eq) { const b = best(r.c, x); if (b && b.gain >= cfg.minGain) cands.push(b); }
+    const key = (b) => (cfg.rank === 'value' ? b.gain / Math.max(1, b.price) : b.gain);
+    while (cands.length) {
+      cands.sort((a, b) => key(b) - key(a));
+      const b0 = cands.shift();
+      const n = bought.get(b0.c) || { count: 0, slots: new Set() };
+      if (n.count >= cfg.maxPerChar || n.slots.has(b0.slot) || b0.price > left) continue;
+      const b = best(b0.c, b0);   // against what they have now (an earlier purchase may have changed it)
+      if (!b || b.gain < cfg.minGain || b.slot !== b0.slot) { if (b && b.gain >= cfg.minGain) cands.push(b); continue; }
+      rows.push({ kind: 'equip', id: b.id, n: 1, price: b.price, who: b.c, slot: b.slot, gain: b.gain });
+      left -= b.price;
+      sims.set(b.c, { ...sims.get(b.c), equip: b.e });
+      n.count++; n.slots.add(b.slot); bought.set(b.c, n);
+    }
+  }
+  if (cfg.restock) {
+    for (const [id, want] of Object.entries(cfg.stock || {})) {
+      const x = market.stock.find((y) => y.id === id);
+      if (!x || !want) continue;
+      const have = inv.filter((s) => s.id === id).reduce((a, s) => a + s.n, 0), n = Math.min(want - have, Math.floor(left / Math.max(1, x.price)));
+      if (n > 0) { rows.push({ kind: 'stock', id, n, price: x.price, have, want }); left -= n * x.price; }
+    }
+  }
+  return { rows, budget, spent: budget - left };
+}

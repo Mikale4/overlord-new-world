@@ -7,7 +7,10 @@ import { CLASSES, BASE_CLASSES, DEED_NAMES } from '../data/classes.js';
 import { ABILITIES, abilityFacts, STATUS_NAMES } from '../data/abilities.js';
 import { FAMILY_NAME, rcId } from '../data/raceclass.js';
 import { FORM_OF, CALLING_NAME, CALLING_WHO, CALLING_ORDER } from '../data/callings.js';
-import { ITEMS, RECIPES, RARITY_COLOR, isEquip, canTemper } from '../data/items.js';
+import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../data/items.js';
+import * as FG from '../rpg/forge.js';
+import * as AG from '../rpg/autogear.js';
+import * as AF from '../data/affixes.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
 import { MONSTERS, monsterKind } from '../data/monsters.js';
 import * as LK from '../data/looks.js';
@@ -1146,8 +1149,11 @@ export class UI {
     const g = this.g, S = g.S, c = this.charSel();
     const eq = el('div', 'equip');
     eq.innerHTML = `<h3>${esc(c.name)}'s equipment</h3><div class="slots">${CH.SLOTS.map((s) => { const it = ITEMS[c.equip[s]]; return `<button class="slot ${it ? '' : 'empty'}" data-slot="${s}"><small>${CH.SLOT_NAMES[s]}</small><b style="color:${it ? RARITY_COLOR[it.rarity || 'common'] : ''}">${it ? esc(it.name) : '—'}</b></button>`; }).join('')}</div>
-      <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / ${g.weightLimit()} (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>`;
+      <p class="muted">Carrying ${CH.invWeight(S.inv).toFixed(1)} / ${g.weightLimit()} (heavier slows you) · ${fmtCoins(S.coin)} · Disguise ${Math.round(CH.disguiseLevel(c) * 100)}%</p>
+      <div class="row"><button class="btn" data-autoeq="one" ${c.monster || c.beast ? 'disabled' : ''}>Auto-equip ${esc(c.isPlayer ? 'yourself' : c.name)}</button><button class="btn" data-autoeq="all">Auto-equip the party</button><button class="btn" data-autoset>Auto settings…</button></div>`;
     body.appendChild(eq);
+    this.bind(eq, '[data-autoeq]', (d) => this.openAutoEquip(d.autoeq === 'one' ? [c] : g.autoChars()));
+    this.bind(eq, '[data-autoset]', () => this.openAutoSettings('equip'));
     // tapping something worn shows its stats first (with Take off), rather than pulling it off at once
     this.bind(eq, '[data-slot]', (d) => { if (c.equip[d.slot]) this.itemDetail(c.equip[d.slot], c, d.slot); });
     const list = el('div', 'invlist');
@@ -1155,7 +1161,7 @@ export class UI {
     for (const s of S.inv) { const it = ITEMS[s.id]; if (!it) continue; (groups[it.type] ||= []).push(s); }
     const order = ['weapon', 'armor', 'shield', 'head', 'hands', 'feet', 'cloak', 'acc', 'consumable', 'scroll', 'book', 'tool', 'material', 'quest'];
     // a garment shows its own colours (rpg/character.js GARMENT_COLS), so two robes can be told apart
-    list.innerHTML = order.filter((t) => groups[t]).map((t) => `<h4>${t}</h4>${groups[t].map((s) => { const it = ITEMS[s.id]; return `<button class="item" data-item="${s.id}" data-ix="${S.inv.indexOf(s)}"><b style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(TL.isClothing(s.id) ? TL.garmentLabel(s.id, s.col) : it.name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(it.value)}</small></button>`; }).join('')}`).join('') || '<p class="muted">Your pack is empty.</p>';
+    list.innerHTML = order.filter((t) => groups[t]).map((t) => `<h4>${t}</h4>${groups[t].map((s) => { const it = ITEMS[s.id]; return `<button class="item" data-item="${s.id}" data-ix="${S.inv.indexOf(s)}"><b style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(TL.isClothing(s.id) ? TL.garmentLabel(s.id, s.col) : it.name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${g.isLocked(s.id) ? 'locked · ' : ''}${fmtCoins(it.value)}</small></button>`; }).join('')}`).join('') || '<p class="muted">Your pack is empty.</p>';
     body.appendChild(list);
     this.bind(list, '[data-item]', (d) => this.itemDetail(d.item, c, undefined, S.inv[+d.ix]?.id === d.item ? S.inv[+d.ix] : null));
   }
@@ -1266,6 +1272,7 @@ export class UI {
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
       if (it.remake) acts.push(`<button class="btn" data-act="remake">Look into it (${c === S.player ? 'you' : esc(c.name)})</button>`);
       if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
+      if (it.type !== 'quest') acts.push(`<button class="btn" data-act="lock">${g.isLocked(id) ? 'Unlock' : 'Lock'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
     const src = this.itemSources(it);
@@ -1297,6 +1304,7 @@ export class UI {
       if (d.act === 'use') err = g.useItem(id, c);
       if (d.act === 'read') err = g.readBook(id, c);
       if (d.act === 'drop') CH.invTake(S.inv, id, entry);
+      if (d.act === 'lock') { this.toast(g.toggleLock(id) ? `${it.name} is locked: auto-sell, combining and folding leave it alone.` : `${it.name} is unlocked.`); this.itemDetail(id, c, slot, entry); return; }
       if (err) this.toast(err); else if (d.act !== 'read' || ITEMS[id].teaches) back();
     });
   }
@@ -2159,7 +2167,11 @@ export class UI {
     const m = this.open('wide shop', `<h2>${esc(shop.name)} <small>${esc(npc.name)}</small></h2><p>Your money: <b>${fmtCoins(S.coin)}</b>${npc.discount ? ' · discount active' : ''}${g.acceptance() === 'shunned' && g.exposed() > 0.3 ? ' · <span class="warn">they charge your kind more</span>' : ''}</p>
       <div class="cols2"><div><h3>Buy</h3>${g.shopItems(shopId).map((id) => { const p = g.buyPrice(id, npc); return `<button class="item" data-buy="${id}" ${S.coin < p ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[id].rarity || 'common']}">${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>
       <div><h3>Sell</h3>${sellable.map((s) => `<button class="item" data-sell="${s.id}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(g.sellPrice(s.id, npc, null, shop))}</small></button>`).join('') || `<p class="muted">Nothing they want. They buy: ${shop.buys.map((c) => SOC.CATEGORIES[c]).join(', ') || 'nothing'}.</p>`}</div></div>
-      <div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
+      <div class="row"><button class="btn" data-autosell>Auto-sell…</button><button class="btn" data-autobuy>Auto-buy…</button><button class="btn" data-autoeq>Auto-equip the party…</button><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
+    const here = () => this.openShop(npc, shopId);
+    this.bind(m, '[data-autosell]', () => this.openAutoSell(g.shopMarket(npc, shopId), here));
+    this.bind(m, '[data-autobuy]', () => this.openAutoBuy(g.shopMarket(npc, shopId), here));
+    this.bind(m, '[data-autoeq]', () => this.openAutoEquip(g.autoChars(), here));
     this.bind(m, '[data-buy]', (d) => { const err = g.buy(d.buy, 1, npc, shopId); if (err) this.toast(err); else { this.toast(`Bought ${ITEMS[d.buy].name}.`); this.openShop(npc, shopId); } });
     this.bind(m, '[data-sell]', (d) => { const err = g.sell(d.sell, 1, npc, shop); if (err) this.toast(err); else this.openShop(npc, shopId); });
   }
@@ -2207,7 +2219,8 @@ export class UI {
       const note = V?.buys ? `They buy only ${V.buys.map((c) => esc(SOC.CATEGORIES[c])).join(' and ').toLowerCase()}, at the city's prices.` : `Cheap here: ${Object.keys(R.sells).filter((id) => ITEMS[id]).map((id) => esc(ITEMS[id].name)).join(', ')}. Sells high here: ${Object.entries(R.wants).map(([c, v]) => `${esc(SOC.CATEGORIES[c])} (×${v})`).join(', ')}.`;
       body = `<p class="muted">${note}</p>
         <div class="cols2"><div><h3>Buy</h3>${stock.map((x) => `<button class="item" data-buy="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em></button>`).join('')}</div>
-        <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-sell="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}</b><small>${fmtCoins(TR.citySellPrice(A.region, x.id, shop))}</small></button>`).join('') || '<p class="muted">Nothing they want.</p>'}</div></div>`;
+        <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-sell="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}</b><small>${fmtCoins(TR.citySellPrice(A.region, x.id, shop))}</small></button>`).join('') || '<p class="muted">Nothing they want.</p>'}</div></div>
+        <div class="row"><button class="btn" data-autosell>Auto-sell…</button><button class="btn" data-autobuy>Auto-buy…</button><button class="btn" data-autoeq>Auto-equip the party…</button></div>`;
     } else if (tab === 'inn') {
       body = `<p>${esc(C.innName)}. A room for the night costs ${fmtCoins(C.inn * (1 + S.party.length))} for your party. A good night's sleep restores everyone and helps injuries heal.</p><div class="row"><button class="btn primary" data-inn ${S.coin < C.inn * (1 + S.party.length) ? 'disabled' : ''}>Take rooms until morning</button></div>`;
     } else if (tab === 'news') {
@@ -2263,6 +2276,9 @@ export class UI {
     this.bind(m, '[data-save]', () => { this.toast(g.autosave('abroad', true) ? 'Saved (autosave slot).' : 'Could not save.'); });
     this.bind(m, '[data-buy]', (d) => { const x = TR.cityStock(A.region, shop).find((y) => y.id === d.buy); if (x && S.coin >= x.price) { S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); } re(); });
     this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell, shop); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
+    this.bind(m, '[data-autosell]', () => this.openAutoSell(g.abroadMarket(shop), re));
+    this.bind(m, '[data-autobuy]', () => this.openAutoBuy(g.abroadMarket(shop), re));
+    this.bind(m, '[data-autoeq]', () => this.openAutoEquip(g.autoChars(), re));
     this.bind(m, '[data-bm]', (d) => { const p = Math.round(ITEMS[d.bm].value * 1.4); if (S.coin >= p && !(TRE.BLACKMARKET_CANON.includes(d.bm) && S.canonGot?.[d.bm])) { S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.gotCanon(d.bm); g.sfx('coin'); } re(); });
     this.bind(m, '[data-inn]', () => {
       const p = C.inn * (1 + S.party.length); if (S.coin < p) return;
@@ -2522,8 +2538,9 @@ export class UI {
     }).join('') || '<p class="muted">Nothing can be made here.</p>'}</div><div class="row"><button class="btn" data-close>Close</button></div>`);
     this.bind(m, '[data-r]', (d) => { const err = g.craft(d.r, station === 'campfire' ? 'kitchen' : station); if (err) this.toast(err); else this.toast('Made ' + ITEMS[RECIPES.find((x) => x.id === d.r).out].name + '.'); this.openCraft(station); });
     if (station === 'forge' || station === 'anvil') {
-      m.querySelector('.row').insertAdjacentHTML('afterbegin', `<button class="btn primary" data-smithy>${station === 'forge' ? 'Melt down gear…' : 'Rework or temper gear…'}</button>`);
+      m.lastElementChild.insertAdjacentHTML('afterbegin', `<button class="btn primary" data-smithy>${station === 'forge' ? 'Melt down gear…' : 'Rework or temper gear…'}</button>${station === 'anvil' ? '<button class="btn primary" data-combine>Combine gear…</button>' : ''}`);
       this.bind(m, '[data-smithy]', () => this.openSmithy({ station }));
+      this.bind(m, '[data-combine]', () => this.openForge({}));
     }
   }
   // Melting gear down into ingots and reworking it a metal up (rpg/smithing.js). opts.n: a smith who does it for a fee;
@@ -2642,6 +2659,336 @@ export class UI {
       again();
     });
     this.bind(m, '[data-back]', () => this.openDialogue(g.dialogueFor('npc', { npc: smith, ent: g.talkingEnt })));
+    if (showRework) {
+      m.lastElementChild.insertAdjacentHTML('afterbegin', '<button class="btn primary" data-combine>Combine gear…</button>');
+      this.bind(m, '[data-combine]', () => this.openForge({ n: smith }));
+    }
+  }
+  // ------------------------------------------------------------------ combining gear (rpg/forge.js, data/affixes.js)
+  // The affixes of a piece as chips: name, grade, points, and what it rings with.
+  affixChips(id) {
+    const it = ITEMS[id], A = it?.affixes || {};
+    const out = Object.entries(A).sort((a, b) => b[1] - a[1]).map(([k, p]) => `<span class="chip affix">${esc(AF.AFFIXES[k].name)} ${AF.ROMAN[AF.gradeOf(p)]}<small>${p} pt</small></span>`);
+    for (const r of it?.resonances || []) out.push(`<span class="chip eq">${esc(AF.RESONANCES.find((x) => x.id === r.id)?.name || r.id)}</span>`);
+    return out.join('');
+  }
+  // What a piece would become, stat by stat: only the rows that change.
+  forgeCompareHTML(fromId, toId) {
+    const rows = CH.compareItems(ITEMS[toId], ITEMS[fromId]).filter((r) => r.value !== r.was && !/^Affix|^Resonance/.test(r.label));
+    const mark = (x) => (x === 1 ? ' ▲' : x === -1 ? ' ▼' : ''), cls = (x) => (x === 1 ? 'up' : x === -1 ? 'down' : '');
+    return rows.length ? `<table class="icmp"><tr><th></th><th>After</th><th>Now</th></tr>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="${cls(r.cmp)}">${esc(r.value)}${mark(r.cmp)}</td><td>${esc(r.was)}</td></tr>`).join('')}</table>` : '<p class="muted">No change to its numbers.</p>';
+  }
+  // Combining (rpg/forge.js). opts.n: a smith who does the work for a fee; otherwise you, at an anvil.
+  openForge(opts = {}) {
+    const g = this.g, S = g.S, smith = opts.n || null, who = g.forgeWho(smith);
+    if (g.mode === 'explore') g.mode = smith ? 'dialogue' : 'menu';
+    const fx = this.fx ||= { tab: 'infuse', cats: {} };
+    const again = () => this.openForge(opts);
+    const R = AF.ROMAN, Afx = AF.AFFIXES;
+    const nm = (id) => `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>`;
+    const lock = (id) => (g.isLocked(id) ? ' <span class="chip">locked</span>' : '');
+    const key = (r) => `${r.who || ''}|${r.slot || ''}|${r.id}`;
+    const hosts = g.forgeHosts();
+    const host = hosts.find((r) => key(r) === fx.host) || null;
+    const where = (r) => { if (!r.who) return 'in your pack'; const c = g.forgeOwner(r); return `worn by ${c?.isPlayer ? 'you' : esc(c?.name || '?')}`; };
+    const cap = (s) => s[0].toUpperCase() + s.slice(1) + '.';
+    const maxG = smith ? FG.smithGrade(smith.id) : Math.max(...[1, 2, 3, 4, 5].filter((x) => who.skill >= FG.SELF_GRADE_SKILL[x]));
+    const packGear = [...new Set(S.inv.map((s) => s.id))].filter((id) => AF.groupOf(ITEMS[id]) && !ITEMS[id].canon && !ITEMS[id].worldItem);
+    const tabs = { infuse: 'Infuse', distil: 'Distil', purge: 'Purge', weld: 'Weld', fold: 'Fold', codex: 'Codex' };
+    const hand = smith ? `${esc(smith.name)}` : 'You';
+    let body = '';
+    if (fx.tab === 'infuse') {
+      body += '<p class="muted">Pour the essence of one thing into a piece of equipment, where it stays as an affix. What you pour in is used up, even when the work fails (unless ectoplasm holds it). The same essence poured in again adds its points: grade I at 1 point, II at 2, III at 4, IV at 8, V at 16.</p>';
+      if (!host) {
+        body += `<h3>The piece to work</h3><div class="board">${hosts.map((r) => `<div class="qcard"><button class="item" data-host="${esc(key(r))}">${nm(r.id)}<small>${where(r)} · affixes ${Object.keys(FG.affixesOf(r.id)).length} of ${FG.slotsOf(r.id)}</small></button>${this.affixChips(r.id)}</div>`).join('') || '<p class="muted">Nothing you carry or wear can take an affix. The story\'s own gear, cursed pieces and World Items are as they are.</p>'}</div>`;
+      } else {
+        body += `<h3>The piece</h3><div class="qcard">${nm(host.id)}<small>${where(host)} · affixes ${Object.keys(FG.affixesOf(host.id)).length} of ${FG.slotsOf(host.id)} · worked in ${FG.workMetal(host.id)}</small>${this.affixChips(host.id)}<div class="row"><button class="btn" data-unhost>Choose another piece</button></div></div>`;
+        if (!fx.feeder) {
+          const feeds = FG.feedersFor(host.id, S.inv, !host.who);
+          body += `<h3>What to pour in</h3><div class="board">${feeds.map((e) => `<div class="qcard">${nm(e.id)}${e.n > 1 ? ` ×${e.n}` : ''}${lock(e.id)}<small>${ITEMS[e.id].essence ? 'essence shard' : ITEMS[e.id].type === 'material' || ITEMS[e.id].type === 'consumable' ? 'material' : 'equipment'}</small>
+            <div class="row">${e.opts.map((o) => `<button class="btn" data-feed="${esc(e.id)}" data-k="${o.k}" ${g.isLocked(e.id) ? 'disabled title="Locked"' : ''}>${esc(Afx[o.k].name)} +${o.p} pt${o.p > 1 ? 's' : ''}${o.from === 'affix' ? ' (its affix)' : ''}</button>`).join('')}</div></div>`).join('') || '<p class="muted">Nothing in your pack has an essence this piece can take. Spare gear, essence shards, and materials such as Ember Cores, Rime Shards, Storm Glass, Troll Hide and Dragon Scales all do.</p>'}</div>`;
+        } else {
+          const plan = FG.infusePlan(host.id, fx.feeder, fx.k, { drop: fx.drop }), A = Afx[fx.k], grp = AF.groupOf(ITEMS[host.id]);
+          body += `<h3>Pour in ${nm(fx.feeder)}</h3>`;
+          if (plan.why) body += `<p class="warn">${esc(plan.why)}</p>`;
+          else if (plan.full) body += `<p>${nm(host.id)} has room for ${plan.slots} affixes and holds ${plan.slots}. Burn one away to make room for ${esc(A.name)} (it is lost; to keep it as a shard, Purge it first):</p><div class="row">${plan.choices.map((k) => `<button class="btn danger" data-drop="${k}">Burn away ${esc(Afx[k].name)} ${R[AF.gradeOf(FG.affixesOf(host.id)[k])]}</button>`).join('')}</div>`;
+          else {
+            const why = FG.cannotWork(plan.metal, plan.grade, who), ch = FG.forgeChance(plan.grade, who, fx.cats), fl = FG.flawlessChance(who, fx.cats), fee = g.forgeFee(plan, smith);
+            const cats = Object.entries(FG.CATALYSTS).map(([id, C]) => { const have = CH.invCount(S.inv, id) - (id === fx.feeder ? 1 : 0); if (have < 1) fx.cats[id] = false; return `<button class="btn ${fx.cats[id] ? 'primary' : ''}" data-cat="${id}" ${have < 1 ? 'disabled' : ''}>${esc(C.name)} (${Math.max(0, have)}): ${esc(C.text)}</button>`; }).join('');
+            body += `<p><b>${esc(A.name)} ${A.of}</b>: ${plan.before} → ${plan.after} points, grade ${plan.gradeBefore ? R[plan.gradeBefore] : 'none'} → <b>${R[plan.grade]}</b> (${esc(A.text(plan.grade, grp))}).${plan.after >= AF.MAX_POINTS ? ' That is as high as it goes.' : ''}</p>
+              ${plan.replaced.length ? `<p class="warn">Burns away: ${plan.replaced.map((k) => esc(Afx[k].name)).join(', ')}${A.x ? ` (${esc(AF.EXCLUSIVE[A.x])}: one at a time)` : ''}.</p>` : ''}
+              ${plan.rings.map((Rs) => `<p class="up">Rings with ${esc(Rs.needs.map((k) => Afx[k].name).join(' + '))}: <b>${esc(Rs.name)}</b>.</p>`).join('')}
+              <p>Becomes ${nm(plan.to)}</p>${this.forgeCompareHTML(host.id, plan.to)}
+              <p>Chance it takes: <b class="${ch < 0.75 ? 'warn' : ''}">${Math.round(ch * 100)}%</b> · flawless (${plan.best} points instead): ${Math.round(fl * 100)}%${fee ? ` · ${hand} charges ${fmtCoins(fee)}` : ''} · about ${FG.FORGE_MINS.infuse[smith ? 'smith' : 'self']} minutes</p>
+              <p class="muted">Catalysts (one of each at most, used up either way):</p><div class="row">${cats}</div>
+              ${why ? `<p class="warn">${esc(cap(why))}</p>` : ''}${g.isLocked(fx.feeder) ? '<p class="warn">What you would pour in is locked.</p>' : ''}
+              <div class="row"><button class="btn primary" data-infuse ${why || S.coin < fee || g.isLocked(fx.feeder) ? 'disabled' : ''}>Combine</button></div>`;
+          }
+          body += '<div class="row"><button class="btn" data-unfeed>Choose something else to pour in</button></div>';
+        }
+      }
+    } else if (fx.tab === 'distil') {
+      const y = FG.distilYield(who);
+      body += `<p class="muted">Draw one essence out of a piece of equipment in your pack into an essence shard, to pour into something later or sell. The piece is used up. ${smith ? `${hand} gets about ${Math.round(y * 100)}% of it out` : `You get about ${Math.round(y * 100)}% of it out (a smith gets 90%; you reach that at smithing 60)`}. About ${FG.FORGE_MINS.distil[smith ? 'smith' : 'self']} minutes.</p>`;
+      body += `<div class="board">${packGear.map((id) => {
+        const es = FG.essencesOf(id), why = FG.cannotWork(FG.workMetal(id), 0, who);
+        if (!es.length) return '';
+        return `<div class="qcard">${nm(id)}${CH.invCount(S.inv, id) > 1 ? ` ×${CH.invCount(S.inv, id)}` : ''}${lock(id)}<small>sells for ${fmtCoins(Math.floor(ITEMS[id].value * 0.4))}${why ? ` · <span class="warn">${esc(why)}</span>` : ''}</small><div class="row">${es.map((e) => { const p = FG.distilPlan(id, e.k, who); return `<button class="btn" data-dist="${esc(id)}" data-k="${e.k}" ${why || g.isLocked(id) || S.coin < g.forgeFee(p, smith) ? 'disabled' : ''}>${esc(Afx[e.k].name)}: ${e.p} → ${p.p} pt${p.p > 1 ? 's' : ''}${smith ? ` (${fmtCoins(g.forgeFee(p, smith))})` : ''}</button>`; }).join('')}</div></div>`;
+      }).join('') || '<p class="muted">No equipment in your pack. Worn gear isn\'t listed: take it off first.</p>'}</div>`;
+    } else if (fx.tab === 'purge') {
+      const list = hosts.filter((r) => Object.keys(FG.affixesOf(r.id)).length);
+      body += `<p class="muted">Draw an affix back out of a piece, to make room for another or to move it. It comes out as an essence shard at half its points (a 1-point affix is lost). About ${FG.FORGE_MINS.purge[smith ? 'smith' : 'self']} minutes.</p><div class="board">${list.map((r) => `<div class="qcard">${nm(r.id)}<small>${where(r)}</small><div class="row">${Object.entries(FG.affixesOf(r.id)).map(([k, p]) => { const pl = FG.purgePlan(r.id, k), fee = g.forgeFee(pl, smith), why = FG.cannotWork(pl.metal, 0, who); return `<button class="btn" data-purge="${esc(key(r))}" data-k="${k}" ${why || S.coin < fee ? 'disabled' : ''}>${esc(Afx[k].name)} ${R[AF.gradeOf(p)]} → ${pl.shard ? `shard of ${pl.p}` : 'lost'}${fee ? ` (${fmtCoins(fee)})` : ''}</button>`; }).join('')}</div></div>`).join('') || '<p class="muted">Nothing you carry or wear has an affix yet.</p>'}</div>`;
+    } else if (fx.tab === 'weld') {
+      body += `<p class="muted">Weld two lesser pieces into a greater kind. It comes out in the lower of the two metals, with both pieces' affixes (points add up; what no longer fits is lost). Tempering is lost in the fire. Both must be in your pack. About ${FG.FORGE_MINS.weld[smith ? 'smith' : 'self']} minutes.</p>`;
+      if (!fx.wa || !CH.invCount(S.inv, fx.wa)) {
+        fx.wa = null;
+        const firsts = packGear.filter((id) => FG.forgeable(id) && FG.weldPartners(id, S.inv).length);
+        body += `<div class="board">${firsts.map((id) => `<div class="qcard"><button class="item" data-wa="${esc(id)}">${nm(id)}${lock(id)}<small>welds with ${FG.weldPartners(id, S.inv).map((p) => esc(ITEMS[p.id].name)).slice(0, 4).join(', ')}</small></button>${this.affixChips(id)}</div>`).join('') || '<p class="muted">Nothing in your pack welds with anything else in it. The recipes are in the Codex.</p>'}</div>`;
+      } else {
+        body += `<h3>Weld ${nm(fx.wa)} with…</h3><div class="board">${FG.weldPartners(fx.wa, S.inv).map(({ id, plan }) => {
+          const why = FG.cannotWork(plan.metal, plan.grade, who), fee = g.forgeFee(plan, smith), lk = g.isLocked(id) || g.isLocked(fx.wa);
+          return `<div class="qcard">${nm(id)}${lock(id)}${this.affixChips(id)}<p>→ ${nm(plan.to)}</p>${plan.lost.length ? `<p class="warn">Lost: ${plan.lost.map((k) => esc(Afx[k].name)).join(', ')}</p>` : ''}${plan.tempers ? '<p class="warn">The tempering is lost.</p>' : ''}${why ? `<p class="warn">${esc(cap(why))}</p>` : ''}<button class="btn primary" data-weld="${esc(id)}" ${why || lk || S.coin < fee ? 'disabled' : ''}>Weld${fee ? ` (${fmtCoins(fee)})` : ''}</button></div>`;
+        }).join('')}</div><div class="row"><button class="btn" data-unwa>Choose another piece</button></div>`;
+      }
+    } else if (fx.tab === 'fold') {
+      body += `<p class="muted">Fold three of the same piece into one of the next metal: crude, iron, steel, mithril, orichalcum, adamantite. The piece you choose is kept with every affix the three held; the other two are the plainest copies in your pack (locked ones are left alone). About ${FG.FORGE_MINS.fold[smith ? 'smith' : 'self']} minutes.</p>`;
+      const cand = packGear.filter((id) => FG.forgeable(id) && !FG.foldPlan(id, S.inv, S.locked || {}).why);
+      const byPlain = {};
+      for (const id of cand) (byPlain[FG.plainOf(id)] ||= []).push(id);
+      body += `<div class="board">${Object.entries(byPlain).map(([plain, ids]) => {
+        const n = S.inv.filter((s) => FG.plainOf(s.id) === plain && !g.isLocked(s.id)).reduce((a, s) => a + s.n, 0);
+        return `<div class="qcard">${nm(plain)}<small>you have ${n} (unlocked) · three are needed</small>${ids.map((id) => {
+          const plan = FG.foldPlan(id, S.inv, S.locked || {}), why = plan.short ? `${plan.short} more needed` : FG.cannotWork(plan.metal, plan.grade, who), fee = g.forgeFee(plan, smith);
+          return `<div class="row"><span>${nm(id)} → ${nm(plan.to)}${plan.lost.length ? ` <span class="warn">(loses ${plan.lost.map((k) => esc(Afx[k].name)).join(', ')})</span>` : ''}</span><button class="btn primary" data-fold="${esc(id)}" ${why || S.coin < fee ? `disabled title="${esc(why || 'Not enough money')}"` : ''}>Fold${fee ? ` (${fmtCoins(fee)})` : ''}</button></div>${why ? `<p class="muted">${esc(cap(why))}</p>` : ''}`;
+        }).join('')}</div>`;
+      }).join('') || '<p class="muted">Nothing in your pack can be folded: it takes plain metal gear (an iron longsword, a steel chain shirt), three of a kind.</p>'}</div>`;
+    } else {
+      const grpName = (a) => a.on.map((x) => AF.GROUPS[x].toLowerCase()).join(', ') + (a.slots ? ' (boots only)' : '');
+      body += `<h3>Affixes</h3><table class="icmp codex"><tr><th>Affix</th><th>Goes on</th><th>I</th><th>III</th><th>V</th></tr>${Object.values(Afx).map((a) => `<tr><td><b>${esc(a.name)}</b> <small>${esc(a.of)}</small>${a.x ? ' <small>(one of a kind)</small>' : ''}</td><td>${esc(grpName(a))}</td><td>${esc(a.text(1, a.on[0]))}</td><td>${esc(a.text(3, a.on[0]))}</td><td>${esc(a.text(5, a.on[0]))}</td></tr>`).join('')}</table>
+        <h3>Resonances</h3><p class="muted">A piece that holds all the affixes of a resonance rings with it: something more, as strong as the weakest of them (shown at grade III), and its name.</p><div class="board">${AF.RESONANCES.map((r) => `<div class="qcard"><b>${esc(r.name)}</b><small>${r.needs.map((k) => esc(Afx[k].name)).join(' + ')}</small><p>${esc(r.text(3))}</p></div>`).join('')}</div>
+        <h3>Where essence comes from</h3><p class="muted">Every piece of gear holds its own: a dagger keen, a greataxe brutal, a fur hat frostproof. Points by its tier: beginner 1, early 2, mid 4, late 8, end 16 (rare pieces half again, legendary twice), +1 for each temper. Materials:</p>
+        <div class="isrc">${Object.entries(FG.MATERIAL_ESSENCE).map(([id, es]) => `<div><span>${esc(ITEMS[id].name)}</span><b>${es.map(([k, p]) => `${esc(Afx[k].name)} ${p} pt${p > 1 ? 's' : ''}`).join(' or ')}</b></div>`).join('')}</div>
+        <h3>Catalysts</h3><div class="isrc">${Object.entries(FG.CATALYSTS).map(([id, C]) => `<div><span>${esc(C.name)}</span><b>${esc(C.text)}</b></div>`).join('')}</div>
+        <h3>The work</h3><p class="muted">Chance an affix takes, by the grade it reaches: I–II always, III 92%, IV 80%, V 62%; a smith adds 15%, your own smithing up to 30% (at 75), a gemstone 20%. Reaching grade III yourself takes smithing ${FG.SELF_GRADE_SKILL[3]}, IV ${FG.SELF_GRADE_SKILL[4]}, V ${FG.SELF_GRADE_SKILL[5]}, besides the skill to work the piece's metal. A smith's forge reaches the grade its metals allow: a provincial smithy III, the capital's IV, the Imperial Armoury and the dwarves V. Room for affixes: common pieces 2, fine and rare 3, legendary 4.</p>
+        <h3>Welds</h3><div class="isrc">${FG.WELDS.map(([a, b, c]) => `<div><span>${esc(this.kindName(a))} + ${esc(this.kindName(b))}</span><b>${esc(this.kindName(c))}</b></div>`).join('')}</div>`;
+    }
+    const intro = smith ? `${esc(smith.name)} combines gear for a fee, and can bring an affix to grade ${R[maxG]}.` : `Your smithing is ${Math.floor(who.skill)}: you can bring an affix to grade ${R[maxG]} yourself, and each piece of work trains it.`;
+    const m = this.open('wide forge', `<h2>${icon('anvil')} Combining <small>${smith ? `at ${esc(smith.name)}'s forge` : 'at your anvil'}</small></h2><p class="muted">${intro} Your money: <b>${fmtCoins(S.coin)}</b></p>
+      <div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button class="tab ${fx.tab === k ? 'on' : ''}" data-ftab="${k}">${v}</button>`).join('')}</div>${body}
+      <div class="row">${smith ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; if (smith) g.endTalk(); } });
+    const reset = () => { fx.host = null; fx.feeder = null; fx.k = null; fx.drop = null; fx.wa = null; };
+    this.bind(m, '[data-ftab]', (d) => { fx.tab = d.ftab; again(); });
+    this.bind(m, '[data-host]', (d) => { fx.host = d.host; fx.feeder = null; fx.k = null; fx.drop = null; again(); });
+    this.bind(m, '[data-unhost]', () => { reset(); again(); });
+    this.bind(m, '[data-feed]', (d) => { fx.feeder = d.feed; fx.k = d.k; fx.drop = null; again(); });
+    this.bind(m, '[data-unfeed]', () => { fx.feeder = null; fx.k = null; fx.drop = null; again(); });
+    this.bind(m, '[data-drop]', (d) => { fx.drop = d.drop; again(); });
+    this.bind(m, '[data-cat]', (d) => { fx.cats[d.cat] = !fx.cats[d.cat]; again(); });
+    this.bind(m, '[data-infuse]', () => {
+      const res = g.forgeInfuse(host, fx.feeder, fx.k, { drop: fx.drop, cats: fx.cats }, smith);
+      if (typeof res === 'string') { this.toast(res); again(); return; }
+      if (res.ok) {
+        const c = g.forgeOwner(host), still = host.who && c?.equip[host.slot] === res.to;
+        fx.host = still ? key({ ...host, id: res.to }) : key({ id: res.to });
+        this.toast(`${res.flawless ? 'Flawless! ' : ''}It took: ${ITEMS[res.to].name}.${res.note}`, 4500);
+        g.sfx('levelup');
+      } else this.toast(res.kept ? 'It would not take. The ectoplasm held the essence: you have it back.' : `It would not take, and ${ITEMS[fx.feeder].name} was spent.`, 4500);
+      fx.drop = null;
+      if (CH.invCount(S.inv, fx.feeder) < 1) { fx.feeder = null; fx.k = null; }
+      again();
+    });
+    this.bind(m, '[data-dist]', (d) => {
+      const plan = FG.distilPlan(d.dist, d.k, who);
+      this.choice(`Distil ${ITEMS[d.dist].name}? It is used up, and ${plan.p} point${plan.p > 1 ? 's' : ''} of ${Afx[d.k].name.toLowerCase()} essence come out of it as a shard.`, [
+        { label: 'Distil it', fn: () => { const r = g.forgeDistil(d.dist, d.k, smith); this.toast(typeof r === 'string' ? r : `You have ${ITEMS[r.to].name}.`); again(); } },
+        { label: 'Not that one', fn: again }]);
+    });
+    this.bind(m, '[data-purge]', (d) => {
+      const r = hosts.find((x) => key(x) === d.purge), pl = r && FG.purgePlan(r.id, d.k);
+      if (!r) return again();
+      this.choice(`Draw ${Afx[d.k].name} out of ${ITEMS[r.id].name}? ${pl.shard ? `It comes out as ${ITEMS[pl.shard].name}.` : 'At 1 point it is simply lost.'}`, [
+        { label: 'Draw it out', fn: () => { const res = g.forgePurge(r, d.k, smith); this.toast(typeof res === 'string' ? res : `It is now ${ITEMS[res.to].name}.${res.note || ''}`); if (fx.host === d.purge && typeof res !== 'string') fx.host = null; again(); } },
+        { label: 'Leave it', fn: again }]);
+    });
+    this.bind(m, '[data-wa]', (d) => { fx.wa = d.wa; again(); });
+    this.bind(m, '[data-unwa]', () => { fx.wa = null; again(); });
+    this.bind(m, '[data-weld]', (d) => { const r = g.forgeWeld(fx.wa, d.weld, smith); if (typeof r === 'string') this.toast(r); else { this.toast(`Welded: ${ITEMS[r.to].name}.`, 4000); g.sfx('levelup'); fx.wa = null; } again(); });
+    this.bind(m, '[data-fold]', (d) => { const r = g.forgeFold(d.fold, smith); if (typeof r === 'string') this.toast(r); else { this.toast(`Folded: ${ITEMS[r.to].name}.`, 4000); g.sfx('levelup'); } again(); });
+    this.bind(m, '[data-back]', () => this.openDialogue(g.dialogueFor('npc', { npc: smith, ent: g.talkingEnt })));
+  }
+  // A kind as the windows name it (a weapon kind or a piece's own name)
+  kindName(k) { return WEAPONS[k]?.name || ITEMS[k]?.name || ITEMS[`${k}_iron`]?.name.replace(/^Iron /, '') || k; }
+
+  // ------------------------------------------------------------------ auto gear (rpg/autogear.js)
+  // ret: where each auto window goes back to (the pack in the menu unless a shop or market says otherwise).
+  autoRet(ret) { return ret || (() => { this.menuTab = 'inv'; this.backToMenu(); }); }
+  profileLabel(A, c) {
+    const cc = AG.charCfg(A, c), wf = AG.weightsFor(A, c);
+    return cc.profile === 'auto' ? `${AG.PROFILES[wf.id].name} (from ${c.isPlayer ? 'your' : 'their'} classes)` : wf.id === 'custom' ? 'Your own weights' : AG.PROFILES[wf.id].name;
+  }
+  // Auto-equip: what each character would put on, to tick and apply.
+  openAutoEquip(chars, ret) {
+    const g = this.g, A = g.autoCfg(), back = this.autoRet(ret);
+    const plan = g.autoEquipPlan(chars);
+    const nm = (id) => (id ? `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>` : '<span class="muted">nothing</span>');
+    const rows = plan.rows.map((r) => {
+      const k = AG.charKey(r.c);
+      return `<div class="qcard">${r.changes.length ? `<label class="chk"><input type="checkbox" data-aep="${esc(k)}" checked> <b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b></label>` : `<b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b>`}
+        <small>${esc(this.profileLabel(A, r.c))} · rating ${Math.round(r.before)} → <span class="${r.gain > 0 ? 'up' : ''}">${Math.round(r.after)}</span>${r.gain > 0 ? ` (+${r.gain.toFixed(1)}%)` : ''}</small>
+        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}</td></tr>`).join('')}</table>` : '<p class="muted">Already wearing the best of what the party has, by these settings.</p>'}</div>`;
+    }).join('') || '<p class="muted">Nobody to dress: beasts fight in their own bodies, and anyone set to be skipped is left as they are.</p>';
+    const any = plan.rows.some((r) => r.changes.length);
+    const m = this.open('wide autogear', `<h2>${icon('bag')} Auto-equip <small>${plan.rows.length} ${plan.rows.length === 1 ? 'character' : 'characters'}</small></h2>
+      <p class="muted">The best gear each can put on from the pack, by what makes them better at what they do (their profile, in the settings). ${A.equip.share ? 'Gear passes between the party: the first in line takes the best.' : 'Nobody takes what another of the party has on.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
+      <div class="board">${rows}</div>
+      <div class="row"><button class="btn primary" data-aeapply ${any ? '' : 'disabled'}>Put it on</button><button class="btn" data-aeset>Settings…</button><button class="btn" data-aeback>Back</button></div>`, { onClose: back });
+    this.bind(m, '[data-aeback]', () => { this.close(); });
+    this.bind(m, '[data-aeset]', () => this.openAutoSettings('equip', () => this.openAutoEquip(chars, ret)));
+    this.bind(m, '[data-aeapply]', () => {
+      const on = new Set([...m.querySelectorAll('[data-aep]')].filter((x) => x.checked).map((x) => x.dataset.aep));
+      const res = g.autoEquipApply(plan, plan.rows.filter((r) => on.has(AG.charKey(r.c))).map((r) => r.c));
+      if (res.errs.length) this.toast(res.errs.join(' '), 6000);
+      else this.toast(res.n ? `${res.n} piece${res.n === 1 ? '' : 's'} changed.` : 'Nothing changed.');
+      this.close();
+    });
+  }
+  // Auto-sell at a shop (market: game.js shopMarket or abroadMarket).
+  openAutoSell(market, ret) {
+    const g = this.g, S = g.S, A = g.autoCfg();
+    const plan = g.autoSellPlan(market);
+    const nm = (id) => `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>`;
+    const total = plan.rows.reduce((s, r) => s + r.price * r.n, 0);
+    const cats = Object.entries(A.sell.cats).filter(([, v]) => v).map(([k]) => AG.SELL_CATS[k].toLowerCase());
+    const m = this.open('wide autogear', `<h2>${icon('coin')} Auto-sell <small>${esc(market.name || '')}</small></h2>
+      <p class="muted">Selling: ${esc(cats.join(', ') || 'nothing (choose kinds in the settings)')}, up to ${esc(AG.RARITY_NAMES[A.sell.maxRarity])}. Kept back by the settings: ${[A.sell.keepUpgrades && 'upgrades for the party', A.sell.keepSpares && `${A.sell.keepSpares} spare a slot`, A.sell.keepCombined && 'combined pieces', A.sell.keepTempered && 'tempered pieces', A.sell.keepStory && 'the story\'s own', 'anything locked'].filter(Boolean).join(', ')}.</p>
+      <p>Your money: <b>${fmtCoins(S.coin)}</b> · ticked: <b data-astotal>${fmtCoins(total)}</b></p>
+      ${plan.rows.length ? `<table class="icmp autoq"><tr><th></th><th>Item</th><th>Each</th><th>Sells</th></tr>${plan.rows.map((r, i) => `<tr><td><input type="checkbox" data-asp="${i}" checked></td><td>${nm(r.id)}${r.why ? ` <small class="muted">${esc(r.why)}</small>` : ''}</td><td>${fmtCoins(r.price)}</td><td>×${r.n} = ${fmtCoins(r.price * r.n)}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing to sell here by these settings.</p>'}
+      ${plan.kept.length ? `<details><summary>Kept back (${plan.kept.length})</summary><table class="icmp autoq">${plan.kept.map((r) => `<tr><td>${nm(r.id)}${r.n > 1 ? ` ×${r.n}` : ''}</td><td>${esc(r.why)}</td></tr>`).join('')}</table></details>` : ''}
+      <div class="row"><button class="btn primary" data-asgo ${plan.rows.length ? '' : 'disabled'}>Sell what is ticked</button><button class="btn" data-asall>Tick all</button><button class="btn" data-asnone>Untick all</button><button class="btn" data-asset>Settings…</button><button class="btn" data-asback>Back</button></div>`, { onClose: ret });
+    const ticked = () => plan.rows.filter((r, i) => m.querySelector(`[data-asp="${i}"]`)?.checked);
+    const sum = () => { const t = m.querySelector('[data-astotal]'); if (t) t.textContent = fmtCoins(ticked().reduce((s, r) => s + r.price * r.n, 0)); };
+    m.querySelectorAll('[data-asp]').forEach((x) => x.addEventListener('change', sum));
+    this.bind(m, '[data-asall]', () => { m.querySelectorAll('[data-asp]').forEach((x) => { x.checked = true; }); sum(); });
+    this.bind(m, '[data-asnone]', () => { m.querySelectorAll('[data-asp]').forEach((x) => { x.checked = false; }); sum(); });
+    this.bind(m, '[data-asback]', () => this.close());
+    this.bind(m, '[data-asset]', () => this.openAutoSettings('sell', () => this.openAutoSell(market, ret)));
+    this.bind(m, '[data-asgo]', () => {
+      const res = g.autoSellApply(market, ticked());
+      this.toast(res.n ? `Sold ${res.n} piece${res.n === 1 ? '' : 's'} for ${fmtCoins(res.got)}.${res.errs.length ? ' ' + res.errs.join(' ') : ''}` : res.errs.join(' ') || 'Nothing sold.', 5000);
+      this.close();
+    });
+  }
+  // Auto-buy at a shop: upgrades for the party, and the stores topped up.
+  openAutoBuy(market, ret) {
+    const g = this.g, S = g.S, A = g.autoCfg();
+    const plan = g.autoBuyPlan(market);
+    const nm = (id) => `<b style="color:${RARITY_COLOR[ITEMS[id]?.rarity || 'common']}">${esc(ITEMS[id]?.name || id)}</b>`;
+    const who = (c) => (c.isPlayer ? 'you' : esc(c.name));
+    const m = this.open('wide autogear', `<h2>${icon('coin')} Auto-buy <small>${esc(market.name || '')}</small></h2>
+      <p class="muted">Budget: ${A.buy.budgetPct}% of your money, keeping ${fmtCoins(A.buy.reserve)} back${A.buy.maxEach ? `, at most ${fmtCoins(A.buy.maxEach)} a piece` : ''}. Gear only if it beats what ${A.buy.equip ? 'they could put on from the pack' : '—'} by ${A.buy.minGain}% or more, ${A.buy.rank === 'value' ? 'most gain for the money first' : 'biggest gain first'}, at most ${A.buy.maxPerChar} a character.${A.buy.restock ? ' Then the stores are topped up to the counts you set.' : ''}</p>
+      <p>Your money: <b>${fmtCoins(S.coin)}</b> · budget <b>${fmtCoins(plan.budget)}</b> · ticked: <b data-abtotal>${fmtCoins(plan.spent)}</b></p>
+      ${plan.rows.length ? `<table class="icmp autoq"><tr><th></th><th>Item</th><th>For</th><th>Cost</th></tr>${plan.rows.map((r, i) => `<tr><td><input type="checkbox" data-abp="${i}" checked></td><td>${nm(r.id)}${r.n > 1 ? ` ×${r.n}` : ''}</td><td>${r.kind === 'equip' ? `${who(r.who)}: ${esc(CH.SLOT_NAMES[r.slot])}, <span class="up">+${r.gain.toFixed(1)}%</span>` : `stores: ${r.have} → ${r.have + r.n} of ${r.want}`}</td><td>${fmtCoins(r.price * r.n)}</td></tr>`).join('')}</table>` : `<p class="muted">Nothing worth buying here by these settings${plan.budget <= 0 ? ` (the budget is nothing: you keep ${fmtCoins(A.buy.reserve)} back)` : ''}.</p>`}
+      <p class="muted">${A.buy.equipNow ? 'Gear bought goes straight on whoever it is for, and the party\'s gear is settled again after.' : 'Gear bought goes in your pack.'}</p>
+      <div class="row"><button class="btn primary" data-abgo ${plan.rows.length ? '' : 'disabled'}>Buy what is ticked</button><button class="btn" data-abset>Settings…</button><button class="btn" data-abback>Back</button></div>`, { onClose: ret });
+    const ticked = () => plan.rows.filter((r, i) => m.querySelector(`[data-abp="${i}"]`)?.checked);
+    m.querySelectorAll('[data-abp]').forEach((x) => x.addEventListener('change', () => { const t = m.querySelector('[data-abtotal]'); if (t) t.textContent = fmtCoins(ticked().reduce((s, r) => s + r.price * r.n, 0)); }));
+    this.bind(m, '[data-abback]', () => this.close());
+    this.bind(m, '[data-abset]', () => this.openAutoSettings('buy', () => this.openAutoBuy(market, ret)));
+    this.bind(m, '[data-abgo]', () => {
+      const res = g.autoBuyApply(market, ticked());
+      this.toast(res.n ? `Bought ${res.n} piece${res.n === 1 ? '' : 's'} for ${fmtCoins(res.spent)}${res.worn ? `; ${res.worn} put on at once` : ''}.${res.errs.length ? ' ' + res.errs.join(' ') : ''}` : res.errs.join(' ') || 'Nothing bought.', 5000);
+      this.close();
+    });
+  }
+  // The settings for all three, kept in the save.
+  openAutoSettings(tab = 'equip', ret) {
+    const g = this.g, S = g.S, A = g.autoCfg(), back = this.autoRet(ret);
+    const again = (t = tab) => this.openAutoSettings(t, ret);
+    const chk = (path, v, label, note = '') => `<label class="chk"><input type="checkbox" data-aset="${path}" ${v ? 'checked' : ''}> ${esc(label)}${note ? ` <small class="muted">${esc(note)}</small>` : ''}</label>`;
+    const num = (path, v, label, min, max, step = 1, note = '') => `<label class="inline">${esc(label)} <input type="number" data-aset="${path}" data-num min="${min}" max="${max}" step="${step}" value="${v}" style="width:84px">${note ? ` <small class="muted">${esc(note)}</small>` : ''}</label>`;
+    const sel = (path, v, opts, label) => `<label class="inline">${esc(label)} <select data-aset="${path}">${opts.map(([k, n]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    const tabs = { equip: 'Auto-equip', sell: 'Auto-sell', buy: 'Auto-buy', party: 'Party' };
+    let body = '';
+    if (tab === 'equip') {
+      const E = A.equip;
+      body = `<p class="muted">How Auto-equip chooses. Each character is rated by their profile (on the Party tab): the gear that raises that rating most is what goes on.</p>
+        <div class="col">${num('equip.minGain', E.minGain, 'Least gain worth a swap (%)', 0, 50, 0.5, 'smaller changes are left alone')}
+        ${chk('equip.share', E.share, 'Pass gear between the party', 'everything worn goes in one pool, and whoever is first in line (Party tab) takes the best')}
+        ${chk('equip.untrainedWeapons', E.untrainedWeapons, 'Allow weapons they are not trained in', '−15 accuracy')}
+        ${chk('equip.untrainedArmour', E.untrainedArmour, 'Allow armour heavier than they are trained for', 'accuracy, evasion and spells suffer')}
+        ${chk('equip.keepDisguise', E.keepDisguise, 'Never swap away a disguise for one that hides less', 'a heteromorph\'s mask or hood')}
+        ${chk('equip.noCursed', E.noCursed, 'Never put on cursed pieces')}</div>`;
+    } else if (tab === 'sell') {
+      const L = A.sell;
+      body = `<p class="muted">What Auto-sell offers a shop. Only what that shop buys is ever listed, and you tick what goes before anything is sold. Locked pieces are never sold.</p>
+        <h3>Kinds of thing to sell</h3><div class="col">${Object.entries(AG.SELL_CATS).map(([k, n]) => chk(`sell.cats.${k}`, L.cats[k], n)).join('')}</div>
+        <h3>Rules</h3><div class="col">${sel('sell.maxRarity', L.maxRarity, Object.entries(AG.RARITY_NAMES).slice(0, 5), 'Sell nothing rarer than')}
+        ${chk('sell.keepUpgrades', L.keepUpgrades, 'Keep anything that would be an upgrade for someone in the party')} ${num('sell.upgradeGain', L.upgradeGain, '…by at least (%)', 0, 50, 0.5)}
+        ${num('sell.keepSpares', L.keepSpares, 'Spares to keep of each kind of gear', 0, 5, 1, 'the best by value: a spare sword, a spare helmet…')}
+        ${chk('sell.keepFold', L.keepFold, 'Keep three of any piece that can be folded', 'three alike fold into a better one')}
+        ${num('sell.keepConsumables', L.keepConsumables, 'Potions, food and scrolls to keep of each', 0, 99)}
+        ${chk('sell.keepCrafting', L.keepCrafting, 'Keep materials used in crafting, and essence shards')}
+        ${chk('sell.keepCombined', L.keepCombined, 'Keep combined pieces (with affixes)')}
+        ${chk('sell.keepTempered', L.keepTempered, 'Keep tempered pieces')}
+        ${chk('sell.keepStory', L.keepStory, 'Keep the story\'s own gear and World Items')}
+        ${num('sell.minValue', L.minValue, 'Skip anything worth less than', 0, 1e7, 1, '0: no limit')}
+        ${num('sell.maxValue', L.maxValue, 'Skip anything worth more than', 0, 1e7, 1, '0: no limit')}</div>`;
+    } else if (tab === 'buy') {
+      const B = A.buy;
+      const restockable = Object.keys(ITEMS).filter((id) => ['consumable', 'scroll'].includes(ITEMS[id].type) && ITEMS[id].value <= 2000 && !ITEMS[id].canon && !(id in B.stock)).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name));
+      body = `<p class="muted">What Auto-buy picks from a shop. Nothing is bought until you tick it.</p>
+        <h3>Money</h3><div class="col">${num('buy.budgetPct', B.budgetPct, 'Spend at most (% of your money)', 0, 100)}
+        ${num('buy.reserve', B.reserve, 'Always keep back', 0, 1e8)}
+        ${num('buy.maxEach', B.maxEach, 'Most for any one piece', 0, 1e8, 1, '0: no limit')}</div>
+        <h3>Gear for the party</h3><div class="col">${chk('buy.equip', B.equip, 'Buy upgrades for the party')}
+        ${num('buy.minGain', B.minGain, 'Only if it raises their rating by (%)', 0, 100, 0.5, 'against the best they could put on from the pack')}
+        ${sel('buy.rank', B.rank, [['gain', 'Biggest gain first'], ['value', 'Most gain for the money first']], 'Choose')}
+        ${num('buy.maxPerChar', B.maxPerChar, 'Pieces for any one character', 1, 9)}
+        ${chk('buy.trainedOnly', B.trainedOnly, 'Only what they are trained to use')}
+        ${chk('buy.equipNow', B.equipNow, 'Put it on them as soon as it is bought')}</div>
+        <h3>Stores to keep topped up</h3><div class="col">${chk('buy.restock', B.restock, 'Top up the stores')}
+        ${Object.entries(B.stock).filter(([id]) => ITEMS[id]).map(([id, n]) => `<div class="row"><label class="inline">${esc(ITEMS[id].name)} <input type="number" min="0" max="99" value="${n}" data-astock="${esc(id)}" style="width:64px"></label><button class="btn" data-asdel="${esc(id)}">Remove</button></div>`).join('')}
+        ${restockable.length ? `<div class="row"><select data-asnew>${restockable.map((id) => `<option value="${esc(id)}">${esc(ITEMS[id].name)}</option>`).join('')}</select><button class="btn" data-asadd>Add</button></div>` : ''}</div>`;
+    } else {
+      const list = g.autoChars();
+      const opts = [['auto', 'Auto (from classes)'], ...Object.entries(AG.PROFILES).map(([k, P]) => [k, P.name]), ['custom', 'My own weights']];
+      body = `<p class="muted">Each character's profile says what makes them better: a Defender values armour and HP, an Arcane caster spell power and MP. The order is who chooses first when gear is shared and when there is one good piece for two people.</p>
+        ${list.map((c, i) => {
+          const k = AG.charKey(c), cc = AG.charCfg(A, c), P = AG.PROFILES[AG.weightsFor(A, c).id];
+          return `<div class="qcard"><b>${i + 1}. ${esc(c.isPlayer ? `${c.name} (you)` : c.name)}</b><small>${esc(this.profileLabel(A, c))}${P ? ` · ${esc(P.desc)}` : ''}</small>
+            <div class="row">${sel(`chars.${k}.profile`, cc.profile, opts, 'Profile')}<label class="chk"><input type="checkbox" data-aset="chars.${k}.skip" ${cc.skip ? 'checked' : ''}> Leave alone</label>
+              <button class="btn" data-aup="${esc(k)}" ${i ? '' : 'disabled'}>Earlier</button><button class="btn" data-adown="${esc(k)}" ${i < list.length - 1 ? '' : 'disabled'}>Later</button></div>
+            <p class="muted">Locked slots (never changed):</p><div class="row">${CH.SLOTS.map((s) => `<label class="chk"><input type="checkbox" data-aset="chars.${k}.locked.${s}" ${cc.locked[s] ? 'checked' : ''}> ${esc(CH.SLOT_NAMES[s])}${s === 'acc2' ? ' 2' : ''}</label>`).join('')}</div>
+            ${cc.profile === 'custom' ? `<p class="muted">Weights (0 ignores it; higher matters more):</p><div class="row">${Object.entries(AG.STATS).map(([sk, sn]) => `<label class="inline">${esc(sn)} <input type="number" min="0" max="10" step="0.1" value="${(cc.w || AG.PROFILES.balanced.w)[sk] ?? 0}" data-aw="${esc(k)}" data-sk="${sk}" style="width:64px"></label>`).join('')}</div>` : ''}</div>`;
+        }).join('')}`;
+    }
+    const m = this.open('wide autogear', `<h2>${icon('gear')} Auto gear settings</h2>
+      <div class="tabs">${Object.entries(tabs).map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-atab="${k}">${esc(n)}</button>`).join('')}</div>
+      <div class="autoset">${body}</div>
+      <div class="row"><button class="btn" data-areset>Reset this tab</button><button class="btn primary" data-adone>Done</button></div>`, { onClose: back });
+    // a path like 'sell.cats.weapon' or 'chars.player.locked.main' into the settings
+    const put = (path, v) => { const ks = path.split('.'); let o = A; for (const x of ks.slice(0, -1)) o = o[x] ||= {}; o[ks.at(-1)] = v; };
+    m.querySelectorAll('[data-aset]').forEach((x) => x.addEventListener('change', () => {
+      const v = x.type === 'checkbox' ? x.checked : 'num' in x.dataset ? Math.max(+x.min || 0, Math.min(+x.max || 1e9, +x.value || 0)) : x.value;
+      put(x.dataset.aset, v);
+      if (/^chars\.[^.]+\.profile$/.test(x.dataset.aset)) again();
+    }));
+    m.querySelectorAll('[data-aw]').forEach((x) => x.addEventListener('change', () => { const cc = A.chars[x.dataset.aw]; cc.w = { ...(cc.w || AG.PROFILES.balanced.w), [x.dataset.sk]: Math.max(0, Math.min(10, +x.value || 0)) }; }));
+    m.querySelectorAll('[data-astock]').forEach((x) => x.addEventListener('change', () => { A.buy.stock[x.dataset.astock] = Math.max(0, Math.min(99, Math.round(+x.value || 0))); }));
+    this.bind(m, '[data-asdel]', (d) => { delete A.buy.stock[d.asdel]; again(); });
+    this.bind(m, '[data-asadd]', () => { const id = m.querySelector('[data-asnew]')?.value; if (id && ITEMS[id]) A.buy.stock[id] = 3; again(); });
+    const move = (k, by) => { const keys = g.autoChars().map(AG.charKey), i = keys.indexOf(k), j = i + by; if (i < 0 || j < 0 || j >= keys.length) return; [keys[i], keys[j]] = [keys[j], keys[i]]; A.order = keys; again(); };
+    this.bind(m, '[data-aup]', (d) => move(d.aup, -1));
+    this.bind(m, '[data-adown]', (d) => move(d.adown, 1));
+    this.bind(m, '[data-atab]', (d) => again(d.atab));
+    this.bind(m, '[data-areset]', () => {
+      if (tab === 'party') { A.chars = {}; delete A.order; } else delete A[tab];
+      g.autoCfg();
+      this.toast('Back to the defaults.');
+      again();
+    });
+    this.bind(m, '[data-adone]', () => this.close());
+    void S;
   }
   // A tailor (rpg/tailor.js): a fitting for whoever is here (what they wear from your pack, and the colours of their
   // clothes) on a figure you can turn, and garments made to measure from the cloth, leather, pelts and silk you carry.

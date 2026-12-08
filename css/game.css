@@ -736,3 +736,15 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .fpsmeter.good b { color: #86e08a; }
 .fpsmeter.fair b { color: #f2d266; }
 .fpsmeter.poor b { color: #ff8070; }
+/* combining gear (ui.js openForge) */
+.chip.affix { background: rgba(110,150,255,0.12); border-color: rgba(110,150,255,0.32); }
+.icmp.codex th, .icmp.codex td { text-align: left; font-size: 12.5px; }
+.icmp.codex td:nth-child(2) { font-weight: 400; }
+/* auto gear (ui.js openAutoEquip, openAutoSell, openAutoBuy, openAutoSettings) */
+.icmp.autoq th, .icmp.autoq td { text-align: left; }
+.icmp.autoq td:first-child { color: var(--text); }
+.icmp.autoq input[type="checkbox"] { width: 20px; height: 20px; }
+.autoset .col { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.autoset h3 { margin-top: 14px; }
+.autoset label.inline input[type="number"] { padding: 4px 6px; }
+.autogear .up { color: var(--green); }

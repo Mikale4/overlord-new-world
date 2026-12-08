@@ -7,6 +7,7 @@ import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId } from '../data/raceclass
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
+import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
 
@@ -867,6 +868,15 @@ export function itemStats(it) {
   }
   if ((it.lvl || 1) > 1) row('Requires', `level ${it.lvl}`);
   if (it.tier) row('Tier', TIER_NAMES[it.tier] + (it.temper ? ` (tempered +${it.temper})` : ''));
+  // what was combined into it (data/affixes.js): already counted in the rows above; these say where it came from
+  const grp = AF.groupOf(it);
+  for (const [k, p] of Object.entries(it.affixes || {}).sort((a, b) => b[1] - a[1])) {
+    const A = AF.AFFIXES[k], g = AF.gradeOf(p), nx = AF.toNextGrade(p);
+    if (A) row(`Affix: ${A.name} ${AF.ROMAN[g]}`, `${A.text(g, grp)} · ${p} pt${p === 1 ? '' : 's'}${nx ? `, ${nx} more to ${AF.ROMAN[g + 1]}` : ', the most it holds'}`, undefined, true);
+  }
+  for (const r of it.resonances || []) { const R = AF.RESONANCES.find((x) => x.id === r.id); if (R) row(`Resonance: ${R.name}`, `${R.needs.map((k) => AF.AFFIXES[k].name).join(' + ')}: ${R.text(r.m)}`, undefined, true); }
+  if (it.affixes) row('Affix room', `${Object.keys(it.affixes).length} of ${AF.FORGE_SLOTS[ITEMS[it.plain]?.rarity || 'common']}`);
+  if (it.essence) { const A = AF.AFFIXES[it.essence.k], g = AF.gradeOf(it.essence.p); row('Essence', `${A.name} ${AF.ROMAN[g]} (${it.essence.p} pts): ${A.text(g, A.on[0])}`, undefined, true); }
   return out;
 }
 // An item's stats against the one worn in the slot it would go to, row by row: cmp 1 if this item is better

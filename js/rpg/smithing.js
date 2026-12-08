@@ -9,6 +9,7 @@
 // ingots goes in. A smith charges for the labour and can supply ingots you lack from his own stock; at your own anvil
 // you need every ingot and the skill to work the metal.
 import { ITEMS, MATERIALS, MAX_TEMPER, RUNE_TEMPER, temperOf, baseOf, canTemper, canRune } from '../data/items.js';
+import { forgeParts, forgeId } from '../data/affixes.js';
 
 export const METALS = ['crude', 'iron', 'steel', 'mithril', 'orichalcum', 'adamantite'];
 export const INGOT = { crude: 'iron_ingot', iron: 'iron_ingot', steel: 'steel_ingot', mithril: 'mithril_ingot', orichalcum: 'orichalcum_ingot', adamantite: 'adamantite_ingot' };
@@ -32,11 +33,15 @@ const tierIdx = (m) => METALS.indexOf(m);
 
 // The metal in an item: { metal, units } or null. Generated metal gear has an id ending in its material; leather,
 // cloth, wood and the one-of-a-kind named weapons have none.
+// A combined piece (data/affixes.js) is the metal of the piece it was made as; a tempered one is not melted or reworked.
 export function metalOf(id) {
-  const it = ITEMS[id];
+  if (!ITEMS[id]) return null;
+  const P = forgeParts(id);
+  if (P.temper) return null;
+  const plain = P.plain, it = ITEMS[plain];
   if (!it) return null;
-  if (SPECIAL[id]) return { metal: SPECIAL[id][0], units: SPECIAL[id][1] };
-  if (!it.mat || !MATERIALS[it.mat] || !id.endsWith('_' + it.mat)) return null;
+  if (SPECIAL[plain]) return { metal: SPECIAL[plain][0], units: SPECIAL[plain][1] };
+  if (!it.mat || !MATERIALS[it.mat] || !plain.endsWith('_' + it.mat)) return null;
   const units = it.type === 'weapon' ? it.weapon.weight : it.weight;
   if (!units) return null;
   return { metal: it.mat, units };
@@ -61,13 +66,17 @@ export function meltFee(id) {
 }
 
 // The id this item becomes when reworked one metal up, or null (no metal, already adamantite, or no such item).
+// A combined piece keeps its affixes through the fire.
 export function nextMetalId(id) {
   const m = metalOf(id);
-  if (!m || SPECIAL[id]) return null;
-  const it = ITEMS[id];
+  const P = forgeParts(id);
+  if (!m || SPECIAL[P.plain]) return null;
+  const it = ITEMS[P.plain];
   const next = METALS[tierIdx(it.mat) + 1];
   if (!next) return null;
-  const to = id.slice(0, -(it.mat.length + 1)) + '_' + next;
+  const plain = P.plain.slice(0, -(it.mat.length + 1)) + '_' + next;
+  if (!ITEMS[plain]) return null;
+  const to = forgeId(plain, P.aff);
   return ITEMS[to] ? to : null;
 }
 

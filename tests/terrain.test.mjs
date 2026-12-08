@@ -181,3 +181,21 @@ test('a stepped roof is drawn as slopes down to the eaves; the ridge stays whole
   const wall = verts.filter((v) => v.x >= 14 && v.x <= 17);
   assert.ok(wall.length && wall.every((v) => near(Math.abs(v.nx) + Math.abs(v.ny) + Math.abs(v.nz), 1)), 'a wall is still square');
 });
+
+test('wedged inside a tree\'s needles (built round you after you walked in): the player gets out; nobody else is moved', async () => {
+  const { unwedge, bodyFits } = await import('../js/game/physics.js');
+  // the low pines by the mine, where the Demo found itself shut in: needles a block and a quarter over the ground
+  w.getBlock(512, 30, 120);
+  const at = () => ({ pos: { x: 512.5, y: 31.5, z: 120.5 }, vel: { x: 0, y: 0, z: 0 }, onGround: true });
+  assert.ok(!bodyFits(w, 512.5, 31.5, 120.5), 'shut in there');
+  const npc = at();
+  for (let i = 0; i < 60; i++) moveBody(w, npc, { x: 6, z: 6 }, 1 / 30, {});
+  assert.deepEqual([npc.pos.x, npc.pos.z], [512.5, 120.5], 'without it every way is refused');
+  const you = at();
+  for (let i = 0; i < 60; i++) moveBody(w, you, { x: 6, z: 6 }, 1 / 30, { unwedge: true });
+  assert.ok(bodyFits(w, you.pos.x, you.pos.y, you.pos.z) && Math.hypot(you.pos.x - 512.5, you.pos.z - 120.5) > 2, `out and walking (${you.pos.x.toFixed(1)}, ${you.pos.z.toFixed(1)})`);
+  // standing free, nothing happens
+  const free = { pos: { ...you.pos }, vel: { x: 0, y: 0, z: 0 }, onGround: true };
+  assert.equal(unwedge(w, free), false);
+  assert.deepEqual(free.pos, you.pos);
+});

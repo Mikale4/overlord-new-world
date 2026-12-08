@@ -307,6 +307,7 @@ export class UI {
           <button class="btn" data-a="load" ${any ? '' : 'disabled'}>Load Game</button>
           <button class="btn" data-a="settings">Settings</button>
           <button class="btn" data-a="help">How to Play</button>
+          ${this.g.demo ? `<button class="btn" data-a="demo">Demo <small>the game plays itself${this.g.demo.savedMeta() ? ` · its save: day ${this.g.demo.savedMeta().day}` : ''}</small></button>` : ''}
         </div>
         <div class="acct">${this.accountLine()}</div>
         <p class="fine">An unofficial, noncommercial fan prototype inspired by the light novel series <i>Overlord</i> by Kugane Maruyama. Not affiliated with or endorsed by the rights holders.</p>
@@ -318,6 +319,7 @@ export class UI {
       if (d.a === 'load') this.openSaves('load', true);
       if (d.a === 'settings') this.openSettings();
       if (d.a === 'help') this.openHelp();
+      if (d.a === 'demo') this.openDemo();
       if (d.a === 'signin' || d.a === 'create') this.openAccount(d.a);
       if (d.a === 'signout') {
         const name = this.g.cloud.account?.name;
@@ -326,6 +328,17 @@ export class UI {
         this.toast(`Signed out of ${name}. Its saves stay in the account; this device shows its own saves again.`, 5000);
       }
     });
+  }
+  // The Demo (demo/demo.js): the game plays itself in a save of its own, from a new game or from where it was left.
+  openDemo() {
+    const D = this.g.demo, M = D.savedMeta();
+    const go = (fresh) => { this.close(true); D.start({ fresh }); };
+    const text = `The game plays itself, as far as it goes: the story's events in time and in their places, and everything else the Journal's 100% asks for in between (places, chests, a horse, the coach, the Proving Ground, a house of its own, the story's recruits), fighting on Auto.\n\nIt plays in a save of its own: yours are never touched, and nothing goes to your account.\n\nWhile it runs: \` (backtick) cycles the speed, 1x to 64x. Q, or Stop, hands you its save where it stands; Start hands it back.`;
+    this.choice(text, [
+      ...(M ? [{ label: `Continue the demo (${M.name}, day ${M.day}, level ${M.lvl})`, fn: () => go(false) }] : []),
+      { label: M ? 'Start a new demo (its old save is written over)' : 'Start the demo', fn: () => go(true) },
+      { label: 'Back', fn: () => {} },
+    ]);
   }
   // The line under the title menu: who you are signed in as, and whether your saves are up to date online.
   accountLine() {

@@ -829,8 +829,12 @@ export class Entities {
       const dx = e.body.pos.x + (m && Math.sin(e.yaw) * m) - P.x, dz = e.body.pos.z + (m && Math.cos(e.yaw) * m) - P.z, d = Math.hypot(dx, dz);
       if (d > (e.reach || 3) || Math.abs(e.body.pos.y - P.y) > 2.2) continue;
       const facing = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / (d || 1);
-      const s = d - facing * 1.2;
-      if ((facing > 0.2 || d < 1.6) && s < bs) { bs = s; best = e; }
+      // one of your own party, at your heels wherever you go: only when you turn to them, and after anyone (or
+      // anything) else in front of you, so they never stand between you and a door, a chest or a fight
+      const comp = e.kind === 'comp';
+      if (comp ? facing < 0.7 || d > 2.4 : !(facing > 0.2 || d < 1.6)) continue;
+      const s = d - facing * 1.2 + (comp ? 1.5 : 0);
+      if (s < bs) { bs = s; best = e; }
     }
     return best;
   }

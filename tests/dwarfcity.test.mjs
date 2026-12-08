@@ -75,6 +75,17 @@ test('the Great Rift: a chasm far below, a bridge across it, parapets on both br
   for (const x of [W, E]) assert.ok(world.standable(x, SY + 1, BRIDGE.z), 'the bridge comes in through a gap in the parapet');
 });
 
+test('the Great Rift: whoever falls in can climb out, up the crystal-cutters\' stairs on either wall', () => {
+  const floorY = (x, z) => { for (let y = RIFT.floor + 1; y < SY + 4; y++) if (world.standable(x, y, z)) return y; return null; };
+  // from the rift floor north and south of the bridge, on both sides of the chasm, back up to the trail
+  for (const [x, z] of [[RIFT.x - 4, 30], [RIFT.x + 4, 30], [RIFT.x - 4, 130], [RIFT.x + 4, 130], [RIFT.x, BRIDGE.z + 20]]) {
+    const y = floorY(x, z);
+    assert.ok(y != null && y < RIFT.floor + 4, `down on the rift floor at ${x},${z}`);
+    const p = findPath(world, x, y, z, A.x, A.y, A.z, 120000);
+    assert.ok(p?.complete, `a way up out of the rift from ${x},${z}`);
+  }
+});
+
 test('the cavern: hollowed out of the mountain, roofed, held up by pillars and lit by its own lamps', () => {
   const y = SY + 1;
   assert.equal(world.getBlock(CAVE.cx, y, CAVE.cz), 0, 'open floor in the cavern');

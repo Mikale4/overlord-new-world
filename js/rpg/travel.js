@@ -26,7 +26,7 @@ export const MODES = {
   coach: { name: 'Coach and escort', speed: 0.8, risk: 0.45, fare: 7, desc: 'Paid passage on a merchant company\'s coach, driven down the road itself with you on the bench: faster than walking, and its two guards make an ambush less likely and fight beside you if one comes.' },
   walk: { name: 'On foot', speed: 1, risk: 1, fare: 0, desc: 'Free, but slow, and you eat your own rations: one a day for each traveller.' },
 };
-const NO_COACH = { dwarves: 'No coach goes up the mountain trails.' };
+export const NO_COACH = { dwarves: 'No coach goes up the mountain trails.' };
 
 // What a journey costs and what stands in the way.
 export function journeyQuote(S, dest, mode, ctx = {}) {

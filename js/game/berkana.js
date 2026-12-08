@@ -172,7 +172,9 @@ export class BerkanaVisit {
     if (g.mode !== 'explore') return;
     if (this.stage === 'east' && P.x > CAMP_C.x - 18 && Math.abs(P.z - CAMP_C.z) < 14) return this.campScene();
     if ((this.stage === 'toHall' || this.stage === 'hall') && inHall(P)) return this.stage === 'toHall' ? this.hallAfter() : this.throneScene();
-    if (['north', 'square', 'ride'].includes(this.stage) && inHall(P) && !this.out.warned) return this.tooSoon();
+    // in ahead of the others (not after Hejinmal, at his heels, as he carries the Sorcerer King in)
+    const h = this.stage === 'ride' && this.find('hejinmal');
+    if (['north', 'square', 'ride'].includes(this.stage) && inHall(P) && !(h && inHall(h.body.pos)) && !this.out.warned) return this.tooSoon();
   }
   campScene() {
     const g = this.g, T = 'The quagoa\'s camp';

@@ -24,6 +24,27 @@ const RIFT_W = RIFT.x - RIFT.w - 1, RIFT_E = RIFT.x + RIFT.w + 1; // the columns
 // the suspension bridge: a deck five wide, railings on its outer rows
 export const BRIDGE = { z: TRAIL_Z, h: 2 };
 const onBridge = (x, z) => inRift(x) && Math.abs(z - BRIDGE.z) <= BRIDGE.h;
+// the crystal-cutters' stairs: one up each wall of the rift from its floor to the brink beside the bridge (the
+// dwarves go down for the crystals; and whoever falls in has a way out), a step a block, landing at the brink through
+// a gap in the parapet. West: up the west wall going south to the brink north of the bridge; east: up the east wall
+// going north to the brink south of it.
+const STAIRS = [
+  { x: RIFT_W + 1, brink: RIFT_W, top: BRIDGE.z - BRIDGE.h - 1, dir: -1 }, // landing z 75..77, foot at z 45
+  { x: RIFT_E - 1, brink: RIFT_E, top: BRIDGE.z + BRIDGE.h + 1, dir: 1 }, // landing z 83..85, foot at z 115
+];
+const STAIR_RISE = SY - RIFT.floor, LANDING = 3;
+// the top of the stair (or its landing) in this column, or null: counted from the landing beside the bridge (level
+// with the brink, three long) down the stair away from it
+function stairTop(x, z) {
+  for (const S of STAIRS) {
+    if (x !== S.x) continue;
+    const i = (z - S.top) * S.dir;
+    if (i >= 0 && i < LANDING) return SY;
+    if (i >= LANDING && i < LANDING + STAIR_RISE - 1) return SY - (i - LANDING + 1);
+  }
+  return null;
+}
+const stairGap = (x, z) => STAIRS.some((S) => x === S.brink && (z - S.top) * S.dir >= 0 && (z - S.top) * S.dir < LANDING);
 // the garrison: a wall with its gate facing the bridge, the yard behind it, the mountain face beyond
 const WALL = { x0: 79, x1: 81 }, GARR = rect(76, 54, 95, 106), YARD = rect(82, 57, 95, 103), FACE_X = 96;
 const BARRACKS = rect(84, 60, 94, 68);
@@ -106,7 +127,10 @@ function groundPlan(out) {
       p.cols(p.x0, p.z0, p.x1, p.z1, (x, z) => {
         const h = Math.floor(feoHeight(x, z));
         // the parapets along the brink of the rift, save where the bridge comes in
-        if ((x === RIFT_W || x === RIFT_E) && Math.abs(z - BRIDGE.z) > BRIDGE.h - 1) for (let y = h + 1; y <= h + 2; y++) p.set(x, y, z, y === h + 2 ? B.STONEBRICK : B.COBBLE);
+        if ((x === RIFT_W || x === RIFT_E) && Math.abs(z - BRIDGE.z) > BRIDGE.h - 1 && !stairGap(x, z)) for (let y = h + 1; y <= h + 2; y++) p.set(x, y, z, y === h + 2 ? B.STONEBRICK : B.COBBLE);
+        // the crystal-cutters' stairs up the rift's walls
+        const st = stairTop(x, z);
+        if (st != null) for (let y = RIFT.floor + 1; y <= st; y++) p.set(x, y, z, y === st ? B.STONEBRICK : B.STONE);
         // crystals glimmer at the bottom of the rift
         if (inRift(x) && hash2(x, z, 3141) < 0.02) p.set(x, RIFT.floor + 1, z, B.CRYSTAL);
         if (inRect(GARR, x, z) && x > RIFT_E) p.set(x, SY, z, (x * 3 + z) % 7 === 0 ? B.GRAVEL : B.COBBLE);

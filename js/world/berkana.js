@@ -87,7 +87,8 @@ function groundPlan(out) {
           p.set(x, SY, z, g);
         }
         // the hall: its walls of dressed stone, its floor furred with frost where the dragons lie
-        if (inRect(HALL, x, z, 1)) {
+        // (not the row in front of it: the facade with its great door is the hall's south wall, on the avenue)
+        if (inRect(HALL, x, z, 1) && z <= HALL.z1) {
           const wall = !inHall(x, z) || x === HALL.x0 || x === HALL.x1 || z === HALL.z0;
           if (wall) { for (let y = SY; y <= HALL_TOP + 1; y++) p.set(x, y, z, y % 5 === 0 ? B.DARKSTONE : B.STONEBRICK); }
           else {

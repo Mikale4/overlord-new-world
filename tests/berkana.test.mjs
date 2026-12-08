@@ -88,7 +88,8 @@ function walk(g, follow, done, steps = 6000) {
   for (let i = 0; i < steps && !done(); i++) {
     if (g.mode !== 'explore') break;
     const e = v.find(follow);
-    if (e) { P.x = e.body.pos.x; P.z = e.body.pos.z - 2; }
+    // two paces behind them (not ahead: in under the palace door before the dragon is warned off)
+    if (e) { P.x = e.body.pos.x - Math.sin(e.yaw || 0) * 2; P.z = e.body.pos.z - Math.cos(e.yaw || 0) * 2; }
     for (const e of [...g.entities.list]) e.update?.(e, 0.1);
     if (done()) break;
     v.check();
@@ -114,6 +115,20 @@ test('the map: a city of its own, every spot standable, every quarter named', ()
   let roof = null; map.getChunk(96 >> 5, 104 >> 5);
   for (let y = 44; y < 120; y++) if (map.isSolid(96, y, 104)) { roof = y; break; }
   assert.ok(roof != null, 'the cavern has a roof');
+});
+
+test('the palace: walked into on foot, in under the great door from the avenue (and from the gate and the square)', async () => {
+  const { groundPath } = await import('../js/demo/nav.js');
+  const S = BK.SPOT, to = S.hallYou;
+  for (let cx = 0; cx < 8; cx++) for (let cz = 0; cz < 8; cz++) map.getChunk(cx, cz);
+  for (const [k, q] of Object.entries({ door: S.hallDoor, square: { x: 96, z: 104 }, gate: S.you })) {
+    const p = groundPath(map, q.x + 0.5, standY(map, q), q.z + 0.5, to.x + 0.5, null, to.z + 0.5, 300000);
+    const e = p?.[p.length - 1];
+    assert.ok(e && Math.floor(e.x) === to.x && Math.floor(e.z) === to.z, `from the ${k}: got only to ${e && [e.x, e.y, e.z]}`);
+  }
+  // the facade itself is still a wall either side of the door
+  assert.ok(map.isSolid(WB.HALL.x0 + 2, WB.BERK.base + 2, WB.HALL.z1) && map.isSolid(WB.HALL.x1 - 2, WB.BERK.base + 2, WB.HALL.z1));
+  assert.ok(!map.isSolid(96, WB.BERK.base + 2, WB.HALL.z1) && !map.isSolid(96, WB.BERK.base + 2, WB.HALL.z1 + 1), 'the door and the way up to it are open');
 });
 
 test('the frost dragons, Pe Riyuro, and Frost Breath: records and models', () => {

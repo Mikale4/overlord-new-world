@@ -587,7 +587,7 @@ export class Game {
     if (fly) this.flyTime -= dt;
     const wasGround = P.body.onGround;
     if (aboard && jump) aboard.alight();
-    if (!aboard) moveBody(this.world, P.body, wish, dt, { jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
+    if (!aboard) moveBody(this.world, P.body, wish, dt, { unwedge: true, jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
     const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
     P.state = aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
     this.rideState = spd > 4 ? 'run' : spd > 0.4 ? 'walk' : 'idle'; // the horse's gait under you
@@ -1713,6 +1713,7 @@ export class Game {
   // everyone else in earshot keeps clear of it (entities.whoHears).
   engagePack(pack, { surprise = false } = {}) {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
+    if (pack.noReach > performance.now()) return; // out of reach a moment ago (startBattle): not tried again at once
     const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
     const heard = this.entities.whoHears(pack), packs = [pack, ...heard.join.map((j) => j.pack)];
     const boss = pack.members.some(([m]) => MONSTERS[m].tags.includes('boss'));
@@ -1736,7 +1737,7 @@ export class Game {
         neutrals.push(u);
       }
     }
-    this.startBattle({
+    const fight = this.startBattle({
       enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : undefined,
       title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
@@ -1762,6 +1763,7 @@ export class Game {
         if (res.state === 'victory') this.lairAfterFight(packs);
       },
     });
+    if (!fight) pack.noReach = performance.now() + 8000; // they cannot be got at from here (startBattle)
   }
   locationCleared(lid) {
     const S = this.S;
@@ -1864,6 +1866,9 @@ export class Game {
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
     const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
+    // none of them on ground your side can get to (across deep water, beyond a wall or a drop): there is no fight to
+    // be had from here (a battle with nobody in it would never end)
+    if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }
     // indoors, the walls over head height are cut away so the camera can look down into the room: the room you are
     // in, or one the caller names (o.cut: a room of the Tomb, game/raid.js, which is no building of the world's plan)
     this.battleCut = o.cut || indoors;
@@ -1901,6 +1906,7 @@ export class Game {
     this.ui.hideHUD();
     S.stats.battles++;
     this.battleView.start(battle);
+    return battle;
   }
   endBattle(battle) {
     const S = this.S;
@@ -2569,8 +2575,10 @@ export class Game {
     const wagonT = cv && dW < 3.4 ? (cv.halt?.arrived || cv.halt?.edge || cv.halt?.parked ? { label: `Decide what to do with ${cv.w.name}`, wagon: 'decide' } : cv.halt?.pack ? null : { label: `Climb aboard ${cv.w.name}`, wagon: 'up' }) : null;
     if (wagonT && dW < 2.2) return wagonT;
     const e = this.entities.nearestTalkable(pos, P.yaw);
-    if (!e && wagonT) return wagonT;
-    if (e) {
+    // one of your party, turned to: after a door, a chest or the way out in front of you (entities.js nearestTalkable)
+    const compT = e?.kind === 'comp' ? { label: `Talk to ${e.name}`, ent: e } : null;
+    if ((!e || compT) && wagonT) return wagonT;
+    if (e && !compT) {
       if (e.kind === 'monster') { // a monster group in reach: you can start the fight (by surprise, if they have not seen you)
         const pack = this.entities.packs.find((p) => p.id === e.packId);
         if (!pack) return null;
@@ -2581,7 +2589,6 @@ export class Game {
       if (e.court) return { label: e.court.label, court: e };
       if (e.riot) return { label: e.riot.label, riot: e };
       if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
-      if (e.kind === 'comp') return { label: `Talk to ${e.name}`, ent: e };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
       const n = this.S.npcs[e.npcId];
       if (!n) return null;
@@ -2614,6 +2621,7 @@ export class Game {
     if (this.city?.road) { const e = this.city.gen.exitAt(pos.x, pos.z); if (e) return { label: this.city.gen.exitLabelAt(pos.x, pos.z), roadEnd: e }; }
     else if (this.city) { if (this.city.gen.exitAt(pos.x, pos.z)) return { label: this.city.gen.exitLabel, travelHome: true }; }
     else { const edge = TR.edgeAt(PLACES, pos.x, pos.z); if (edge) return { label: `Travel: ${PLACES[edge].name}`, travel: edge }; }
+    if (compT) return compT;
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
       const x = Math.floor(pos.x + fx * d), z = Math.floor(pos.z + fz * d);

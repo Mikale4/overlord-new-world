@@ -1635,7 +1635,7 @@ function undercroftPlan(out, m) {
   for (const r of rooms) for (const [u, v, dy, b, what] of FURN[r.id]) {
     const q = pt(r, u, v, dy), key = pkey(q);
     if (b === B.BED) out.interact.set(key, { type: 'bed', building: m.id, label: r.id === 'infirmary' ? 'Cot' : 'Bunk' });
-    else if (b === B.CHEST) out.interact.set(key, { type: 'chest', building: m.id, label: LABEL[what] });
+    else if (b === B.CHEST) out.interact.set(key, { type: 'chest', building: m.id, label: LABEL[what], undercroft: true });
     else if (what === 'cboard') out.interact.set(key, { type: 'board', building: m.id, guild: true, label: LABEL[what] });
     else if (what) out.interact.set(key, { type: what, building: m.id, label: LABEL[what] });
   }

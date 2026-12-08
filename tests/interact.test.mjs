@@ -28,3 +28,19 @@ test('a long thing is reached along its length, measured from its middle', () =>
   assert.equal(near([coach], P, Math.PI), coach);
   assert.equal(near([{ ...coach, reachMid: 0 }], P, Math.PI), null);
 });
+
+test('one of your party, at your heels: only when you turn to them, and after anything else in front of you', () => {
+  const P = { x: 10, y: 20, z: 10 };
+  // beside you, a step off to your right, while you face north (yaw 0 faces +z)
+  const imina = ent({ kind: 'comp', talkable: true, name: 'Imina', body: { pos: { x: 11.2, y: 20, z: 10.2 } } });
+  assert.equal(near([imina], P, 0), null, 'at your side: not what E would use');
+  // turned to her, she is
+  assert.equal(near([imina], P, Math.atan2(1.2, 0.2)), imina);
+  // a monster in front of you and her just beside it: the monster
+  const ogre = ent({ kind: 'monster', mid: 'ogre', name: 'Ogre', packId: 2, body: { pos: { x: 10.3, y: 20, z: 12 } } });
+  const at = ent({ kind: 'comp', talkable: true, name: 'Hekkeran', body: { pos: { x: 10, y: 20, z: 11.4 } } });
+  assert.equal(near([at, ogre], P, 0), ogre);
+  // a townsperson just as near: them, not her
+  const man = ent({ kind: 'npc', talkable: true, npcId: 'x', body: { pos: { x: 10.1, y: 20, z: 11.5 } } });
+  assert.equal(near([at, man], P, 0), man);
+});

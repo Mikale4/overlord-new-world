@@ -52,10 +52,22 @@ function eventItem(S, e) {
 export const RECRUITS = ['brain', 'clementine', 'hamsuke', 'zenberu', 'hekkeran', 'imina', 'roberdyck', 'arche', 'gondo'];
 const NAMES = { hekkeran: 'Hekkeran Termite', imina: 'Imina', roberdyck: 'Roberdyck Goltron', arche: 'Arche Eeb Rile Furt' };
 const recruitName = (id) => STORY_RECRUITS[id]?.name || NAMES[id] || id;
+// Too late: the story has gone past the chance to win them over (each one's own rule, data/story_recruits.js).
+const FORESIGHT_IDS = ['hekkeran', 'imina', 'roberdyck', 'arche'];
+const foresightLost = (S) => S.arcsDone?.workers_back != null && !S.flags?.['foresight.saved'];
+const LATE = {
+  hamsuke: (S) => S.arcsDone?.hamsuke != null && 'Momon came for it first', // beaten before that, or not at all
+  brain: (S) => S.arcsDone?.massacre != null && 'The Katze Plains have come and gone',
+  clementine: (S) => !!S.flags?.['clementine.gone'] && 'Gone',
+  zenberu: (S) => !!S.flags?.['lizardmen.subjugated'] && 'The tribes have submitted to the Tomb',
+  gondo: (S) => !!S.flags?.['gondo.sorcerer'] && 'Gone with the Sorcerer King\'s people',
+  ...Object.fromEntries(FORESIGHT_IDS.map((id) => [id, (S) => foresightLost(S) && 'Lost in the Tomb with the other workers'])),
+};
 function recruitItem(S, id) {
   const done = !!S.flags?.[`${id}.joined`];
   const dead = S.npcs?.[id]?.alive === false || S.flags?.[`${id}.dead`];
-  return { id, name: recruitName(id), done, missed: !done && !!dead, why: done ? '' : dead ? 'Dead' : '' };
+  const late = !done && !dead && (LATE[id]?.(S) || null);
+  return { id, name: recruitName(id), done, missed: !done && !!(dead || late), why: done ? '' : dead ? 'Dead' : late || '' };
 }
 
 // ------------------------------------------------------------------ chests
@@ -67,6 +79,7 @@ export function chestList(plan, npcs) {
   const out = [];
   for (const [key, v] of plan.interact) {
     if (v.type !== 'chest' || v.store) continue;
+    if (v.undercroft) continue; // the guild's own, in the rooms dug under a house (only there once you build them)
     if (v.owner === 'inn') continue; // a room's chest at an inn: yours to keep things in while you rent it
     let kind = null, name = v.label || 'Chest';
     if (v.owner === 'none') kind = String(v.loot || '').startsWith('tc_') ? 'wild' : 'hoard';

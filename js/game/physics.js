@@ -91,9 +91,33 @@ function climbOut(world, body, dx, dz) {
   return false;
 }
 
+// Wedged inside blocks, where every way you turn is refused: a tree's needles built round you after you walked in
+// (a tree on the next chunk reaches over into this one when that chunk is made). Out to the nearest place close by
+// with room for you, on its ground, the way you were heading first. Returns true when it moved you.
+export function unwedge(world, body, wish = { x: 0, z: 0 }) {
+  const p = body.pos;
+  if (!boxHits(world, p.x, p.y, p.z)) return false;
+  const a0 = Math.hypot(wish.x, wish.z) > 0.1 ? Math.atan2(wish.z, wish.x) : 0;
+  for (const r of [0.5, 1, 1.5, 2, 3, 4]) {
+    for (let i = 0; i < 16; i++) {
+      const a = a0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 8);
+      const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      for (const up of [0.5, 1.5]) {
+        const gy = groundUnder(world, x, p.y + up, z, up + 2);
+        if (gy == null || boxHits(world, x, gy, z)) continue;
+        p.x = x; p.z = z; p.y = gy; body.vel.x = body.vel.z = body.vel.y = 0; body.onGround = true;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // body: {pos:{x,y,z}, vel:{x,y,z}, onGround}. wish: desired horizontal velocity {x,z}. Returns body.
+// o.unwedge: out of blocks you are wedged in first (the player: unwedge above).
 export function moveBody(world, body, wish, dt, o = {}) {
   const p = body.pos, v = body.vel;
+  if (o.unwedge && !o.fly && unwedge(world, body, wish)) return body;
   const water = inWater(world, p);
   body.inWater = water;
   const accel = body.onGround ? 14 : water ? 5 : 3;

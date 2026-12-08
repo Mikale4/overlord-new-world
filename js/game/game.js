@@ -215,6 +215,7 @@ export class Game {
     if (this.S) GOODWILL.mul = PER.warmth(this.partyChars()); // a charming companion warms people to you (sim/npcs.remember)
     this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
+    else if (this.mode === 'cutscene') this.updateCutscene(dt);
     else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') {
       this.updateExplore(dt);
@@ -241,7 +242,7 @@ export class Game {
     if (!ins) for (let dy = 2; dy < 14 && !under; dy++) { const b = this.world.getBlock(x, y + dy, z); if (b === B.STONE || b === B.DIRT || b === B.GRASS || b === B.DARKSTONE || b === B.MARBLE || b === B.COBBLE) under = true; }
     const dn = this.city ? 1e9 : Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
     const battle = this.mode === 'battle';
-    return { scene: 'world', outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!this.placeAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
+    return { scene: 'world', mood: this.cine?.mood, outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!this.placeAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
   }
   updateTitle(dt) {
     if (this.mode === 'create' && this.preview) {
@@ -613,6 +614,22 @@ export class Game {
     if (this.tomb && this.mode === 'explore') this.tomb.check(); // inside the Tomb, where you walk matters at once
     if (this.court && this.mode === 'explore') this.court.check(); // at court: up the carpet to the throne
     this.ui.updatePrompt?.(this.mode === 'explore' ? this.promptText() : null);
+  }
+  // A cutscene (game/cutscene.js) has the camera: you, and the people about you, go on moving as it says, and the
+  // world goes on being drawn round where the camera is.
+  updateCutscene(dt) {
+    const cs = this.cine, P = this.player;
+    if (!cs) { this.mode = 'explore'; return; }
+    cs.update(dt, this.r.camera);
+    P.model.position.set(P.body.pos.x, P.body.pos.y, P.body.pos.z);
+    P.model.rotation.y = P.yaw; P.model.visible = true;
+    animate(P.model, dt, P.state);
+    this.entities.update(dt);
+    this.envUpdate(dt);
+    // the lights go down when it says so (the master of the Tomb rising), and come back up
+    this.r.hemi.intensity *= cs.light ?? 1; this.r.sun.intensity *= cs.light ?? 1;
+    this.r.setCutaway(null);
+    this.r.updateChunks(this.world, cs.eye.x, cs.eye.z, 5);
   }
   footsteps(dt, spd, jumped, wasGround, fall) {
     const b = this.player.body, pos = b.pos;

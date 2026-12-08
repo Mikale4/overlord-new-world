@@ -805,8 +805,9 @@ export class Entities {
     // (render/lod.js) and stop moving their limbs sooner; nothing out of sight has its matrices worked out at all
     const Q = profileOf(this.g.settings);
     lodBudget(2);
+    const V = this.g.cine?.eye || P; // in a cutscene, near and far are from where the camera is
     for (const e of this.list) {
-      const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z), m = e.model;
+      const dist = Math.hypot(e.body.pos.x - V.x, e.body.pos.z - V.z), m = e.model;
       const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden;
       m.visible = show; m.matrixWorldAutoUpdate = show;
       if (!show) continue;

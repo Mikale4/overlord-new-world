@@ -31,6 +31,7 @@
 import { THREE } from '../render/renderer.js';
 import { presetModel } from '../render/models.js';
 import { SPOTS, TOMB } from '../world/tomb.js';
+import { throneScene, FOOT } from './thronescene.js';
 import { PLACES } from '../world/geo.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
@@ -325,6 +326,8 @@ export class TombVisit {
     // the arch at the north end of the Glacier: down to the Fourth Floor; and the one there that brings you back
     if (this.stage === 'escort' && Math.abs(P.x - C(SPOTS.gateLake.x)) < 1.6 && P.z < SPOTS.gateLake.z + 0.9) return this.toLake();
     if (this.stage === 'lake' && Math.abs(P.x - C(SPOTS.lakeGate.x)) < 1.6 && P.z < SPOTS.lakeGate.z + 0.9) return this.fromLake();
+    // through the doors of the Throne Room the first time: the hall, the Guardians, and its master (game/thronescene.js)
+    if (this.stage === 'hall' && !this.heard && P.x < 112 && P.z < 61.6 && this.firstSight()) return this.throneCutscene();
     // up the carpet to the foot of the dais: the master speaks
     if (this.stage === 'hall' && P.x < 112 && P.z <= SPOTS.footOfDais.z + 1) return this.atThrone();
     // after it, up the steps toward the throne: Albedo
@@ -429,6 +432,24 @@ export class TombVisit {
   }
 
   // ------------------------------------------------------------------ the audience
+  // the first time you are brought before him (not if you have stood here before, in this save or before it had this)
+  firstSight() { return !this.S.flags['naz.throneScene'] && !NZ.naz(this.S).met; }
+  throneCutscene() {
+    const g = this.g;
+    this.S.flags['naz.throneScene'] = this.S.t || 1;
+    g.input?.clearMove?.();
+    g.ui.hideHUD();
+    g.mode = 'cutscene';
+    g.cine = throneScene(this, () => {
+      g.cine = null;
+      if (g.mode === 'cutscene') g.mode = 'explore';
+      g.ui.showHUD();
+      g.placePlayer({ x: FOOT.x - 0.5, y: TOMB.base + 1, z: FOOT.z - 0.5 }, Math.PI);
+      g.camera.yaw = 0; g.camera.pitch = 0.3;
+      this.sawScene = true;
+      this.atThrone();
+    });
+  }
   // At the foot of the dais: an audience, or for the Tomb's enemy, judgment.
   atThrone() { return this.why === 'prison' ? this.judgment() : this.audience(); }
   throneRoom() {
@@ -448,7 +469,7 @@ export class TombVisit {
       this.say('The Throne Room', `${text}\n\nBehind you, on the carpet, the air folds into an oval of perfect darkness: a Gate. It is open for you.`);
     };
     this.say('The Throne Room',
-      `${this.throneRoom()}\n\n"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
+      `${this.sawScene ? '' : this.throneRoom() + '\n\n'}"${hetero ? 'One of the heteromorphic races, alone among humans. Curious.' : 'You are the one who wished to see me.'} I am Ainz Ooal Gown," the skeleton says. "Speak. What do you want from Nazarick?"`,
       [
         { label: '"I want to serve you."', fn: () => done('serve', '"Good." A long pause, as if he is thinking of something else entirely. "Albedo."\n\nThe woman in white smiles without warmth. "You will receive orders through Lupusregina, in Carne Village. Carry them out. Do not fail more than you must. Do not ever lie to us."') },
         { label: '"I want to trade. You need things from this world."', fn: () => done('trade', '"Hm." The skeleton taps one finger on the arm of the throne. "Nazarick does have an interest in the goods and knowledge of this world. Very well. Lupusregina will buy from you in Carne Village. Do not cheat us."\n\nAlbedo\'s smile says that she would very much like you to try.') },
@@ -525,7 +546,7 @@ export class TombVisit {
     const spoken = o.talked
       ? `"So this is the spy." The skeleton's voice is quiet, and fills the whole hall. "Neuronist tells me you gave her everything. A priest in E-Rantel. Friends in the Holy City."\n\n"The temple in E-Rantel will be attended to, Ainz-sama," says the man in the red suit, smiling pleasantly, "and the Theocracy will learn only what we wish it to learn. As for this one, it has nothing left that is of any use to us."\n\n"Shall I kill it?" asks the woman in white, as if asking whether to open a window.\n\n"No." The red lights rest on you a moment longer. "Killing it would be a waste, and it will not trouble us again. But it does not need to remember this place." The skeleton rises from the throne, and lifts one bony hand toward you.`
       : `"So this is the spy who would not speak." The skeleton's voice is quiet, and fills the whole hall. "${days[0].toUpperCase() + days.slice(1)} days, Neuronist tells me. Not one word."\n\n"Ainz-sama," says the girl in the purple gown, "if it is of no use to you, may I have it, de arinsu?"\n\n"If I may," says the man in the red suit, adjusting his spectacles. "A mouse that says nothing will still run home, and it will show us which hole it lives in. Let it run, and watch where it goes. Surely that is what Ainz-sama intended from the start."\n\nThe skeleton is silent for a moment. "...Exactly. Just as I intended. Well seen, Demiurge." It rises from the throne, and lifts one bony hand toward you. "Run, then. You will not remember why."`;
-    this.say('Judged', `${this.throneRoom()}\n\n${spoken}`, [
+    this.say('Judged', `${this.sawScene ? '' : this.throneRoom() + '\n\n'}${spoken}`, [
       { label: '"[Control Amnesia]."', fn: () => g.leaveTomb('carne') },
     ]);
   }

@@ -89,7 +89,8 @@ function walkable(w, a, b) {
   return false;
 }
 // walk somewhere in the Tomb (the walk itself is checked with walkable), and see what happens there
-const walkTo = (g, at) => { g.placePlayer(at); g.tombPeriodic(); };
+// (through the doors of the Throne Room the first time, the cutscene (game/thronescene.js) plays to its end first)
+const walkTo = (g, at) => { g.placePlayer(at); g.tombPeriodic(); g.lastCine = g.cine || g.lastCine; for (let n = 0; g.cine && n < 2000; n++) g.cine.update(0.25); };
 
 test('the Tomb\'s guards are real units with their own looks, at their canon levels', () => {
   assert.ok(PRESETS[MONSTERS.death_knight.model], 'Albedo\'s Death Knights have bodies of their own');
@@ -154,8 +155,8 @@ test('beaten by the watch: taken inside alive, and brought before Ainz Ooal Gown
   pick(g, /Continue/);
   assert.ok(walkable(g.world, SPOTS.hallIn, SPOTS.footOfDais), 'up the hall, through the doors and up the carpet, on foot');
   for (const id of ['ainz', 'albedo', 'cocytus', 'demiurge', 'aura', 'mare', 'shalltear']) assert.ok(g.tomb.find(id), `${id} is in the Throne Room`);
-  walkTo(g, { x: 96, y: SPOTS.footOfDais.y, z: 45 });
-  assert.equal(g.shown, null, 'nothing yet halfway up the carpet');
+  walkTo(g, { x: 96, y: SPOTS.footOfDais.y, z: 66 });
+  assert.equal(g.shown, null, 'nothing yet outside the doors');
   walkTo(g, SPOTS.footOfDais);
   assert.equal(g.shown.title, 'The Throne Room');
   assert.match(g.placeName(), /Throne Room/);
@@ -224,8 +225,11 @@ test('the Throne Room: Victim and Pandora\'s Actor stand with the other Guardian
   assert.match(g.shown.text, /bows/, 'before the master has spoken, they keep quiet');
   pick(g, /Continue/);
   walkTo(g, SPOTS.footOfDais);
-  assert.match(g.shown.text, /unborn child/);
-  assert.match(g.shown.text, /smooth egg/);
+  // seen as you come up the carpet the first time (the cutscene), and told in words after it
+  assert.match(g.lastCine.shots.find((s) => s.name === 'left').text, /unborn child/);
+  assert.match(g.lastCine.shots.find((s) => s.name === 'right').text, /smooth egg/);
+  assert.match(g.tomb.throneRoom(), /unborn child/);
+  assert.match(g.tomb.throneRoom(), /smooth egg/);
   pick(g, /Nothing/);
   pick(g, /Continue/);
   g.tomb.use(g.tomb.find('victim'));
@@ -263,6 +267,96 @@ test('sent for: a Gate opens where you stand, and brings you out in the hall bef
   assert.ok(!g.tomb && !g.city);
   assert.ok(Math.hypot(g.player.body.pos.x - was.x, g.player.body.pos.z - was.z) < 2, 'back where you were');
   assert.equal(g.shown.title, 'Back');
+});
+
+// sent for, out of the Gate in the hall, to the doors of the Throne Room (not yet through them)
+function toTheDoors(before) {
+  const g = makeGame(), S = g.S;
+  S.flags['nazarick.audience'] = S.t - DAY; S.flags['nazarick.warned'] = S.t - DAY;
+  g.placePlayer({ x: PLACES.carne.x + 40, z: PLACES.carne.z + 10 }, 0);
+  g.scenes.nazarickSummons();
+  pick(g, /Go with her/);
+  before?.(g);
+  pick(g, /Continue/);
+  walkTo(g, { x: 96, y: SPOTS.footOfDais.y, z: 64 });
+  assert.equal(g.shown, null); assert.ok(!g.cine);
+  return g;
+}
+const through = (g) => { g.placePlayer({ x: 96, y: SPOTS.footOfDais.y, z: 60 }); g.tombPeriodic(); return g.cine; };
+const until = (cs, name, t = 0) => { for (let n = 0; n < 4000 && !cs.done && !(cs.shots[cs.i].name === name && cs.t >= t); n++) cs.update(0.05); assert.equal(cs.shots[cs.i]?.name, name); };
+
+test('through the doors of the Throne Room the first time: the hall, the Guardians kneeling, its master rising; then the audience', () => {
+  const g = toTheDoors(), S = g.S, v = g.tomb;
+  const cs = through(g);
+  assert.ok(cs && g.mode === 'cutscene', 'a cutscene, as you step through the doors');
+  assert.ok(S.flags['naz.throneScene'], 'and it is noted, so it is played once');
+  assert.deepEqual(cs.shots.map((s) => s.name), ['doors', 'banners', 'hall', 'left', 'right', 'albedo', 'kneel', 'rise', 'welcome', 'heads', 'aside']);
+  for (const s of cs.shots) if (s.text) assert.ok(s.dur >= s.text.split(/\s+/).length / 4, `${s.name}: long enough to read`);
+  assert.match(cs.shots.find((s) => s.name === 'left').text, /Cocytus/);
+  assert.match(cs.shots.find((s) => s.name === 'right').text, /Shalltear/);
+  g.tombPeriodic(); assert.equal(g.shown, null, 'nothing else starts while it plays');
+  // you walk up the carpet while the camera looks about, and are at the foot of the dais when Albedo speaks
+  until(cs, 'hall', 1);
+  const mid = g.player.body.pos.z;
+  assert.ok(mid < 59 && mid > 32, `walking up the carpet (${mid.toFixed(1)})`);
+  until(cs, 'albedo', 0.1);
+  assert.ok(Math.abs(g.player.body.pos.z - 30.5) < 0.6 && Math.abs(g.player.body.pos.x - 96) < 0.2, 'at the foot of the dais');
+  assert.match(cs.shots[cs.i].who, /Albedo/); assert.match(cs.shots[cs.i].text, /Kneel/);
+  until(cs, 'kneel', 0.1);
+  for (const id of ['cocytus', 'demiurge', 'aura', 'mare', 'shalltear', 'pandora']) assert.equal(v.find(id).state, 'kneel', `${id} on one knee`);
+  assert.ok(Math.abs(v.find('cocytus').yaw - Math.PI) < 1e-6, 'toward the throne');
+  const ainz = v.find('ainz');
+  assert.equal(ainz.state, 'sit');
+  until(cs, 'rise', 3);
+  assert.equal(ainz.state, 'idle', 'Ainz on his feet');
+  assert.ok(ainz.body.pos.z > SPOTS.ainz.z + 1, 'in front of the throne');
+  assert.equal(ainz.model.userData.act?.type, 'raise', 'arms raised');
+  assert.ok(cs.lightWant < 0.5, 'the hall goes dark');
+  until(cs, 'welcome');
+  assert.match(cs.shots[cs.i].text, /Welcome to the Great Tomb of Nazarick/);
+  for (let n = 0; n < 4000 && g.cine; n++) g.cine.update(0.05);
+  assert.ok(!g.cine && g.mode === 'scene', 'over');
+  assert.equal(ainz.state, 'sit', 'back on the throne');
+  for (const s of SPOTS.guardians.filter((q) => q.who !== 'victim')) assert.equal(v.find(s.who).state, 'idle', `${s.who} back on their feet`);
+  assert.equal(g.shown.title, 'The Throne Room');
+  assert.match(g.shown.text, /I am Ainz Ooal Gown/);
+  assert.doesNotMatch(g.shown.text, /Forty-one banners/, 'the hall is not described again: you have just seen it');
+  pick(g, /serve you/);
+  assert.equal(NZ.naz(S).stance, 'servant');
+});
+
+test('the Throne Room cutscene: Space moves on, Esc skips it all; once seen it is not played again', () => {
+  let g = toTheDoors(), v = g.tomb;
+  let cs = through(g);
+  until(cs, 'banners', 0.8);
+  cs.advance();
+  assert.equal(cs.shots[cs.i].name, 'hall', 'on to the next shot');
+  until(cs, 'albedo', 0.8);
+  cs.advance();
+  assert.equal(v.find('demiurge').state, 'kneel', 'what the shot it moved on to does at its start is done');
+  cs.skip();
+  assert.ok(!g.cine && g.shown?.title === 'The Throne Room', 'skipped: straight to the audience');
+  assert.equal(v.find('ainz').state, 'sit');
+  assert.equal(v.find('demiurge').state, 'idle');
+  assert.ok(Math.abs(g.player.body.pos.z - 30.5) < 0.6, 'at the foot of the dais');
+  // seen once (or an audience had before there was a cutscene): straight to the audience at the foot of the dais
+  g = toTheDoors((g) => { g.S.flags['naz.throneScene'] = 1; });
+  assert.ok(!through(g) && g.mode === 'explore', 'not again');
+  walkTo(g, SPOTS.footOfDais);
+  assert.equal(g.shown.title, 'The Throne Room');
+  assert.match(g.shown.text, /Forty-one banners/, 'the hall described in words, as before');
+  g = toTheDoors((g) => { NZ.naz(g.S).met = g.S.t - DAY; });
+  assert.ok(!through(g), 'an audience had before');
+});
+
+test('the Throne Room cutscene names only the Guardians who are there', () => {
+  const g = toTheDoors((g) => g.tomb.drop('shalltear'));
+  const cs = through(g);
+  assert.ok(cs);
+  assert.doesNotMatch(cs.shots.find((s) => s.name === 'right').text, /Shalltear/);
+  assert.doesNotMatch(cs.shots.find((s) => s.name === 'kneel').text, /Shalltear/);
+  cs.skip();
+  assert.equal(g.shown.title, 'The Throne Room');
 });
 
 test('the Tomb inside: forty-one banners, and the Guardians and its torturer in bodies of their own', () => {
@@ -416,6 +510,7 @@ test('the Tomb\'s enemy, caught the first time: down to the Ice Prison, not kill
   pick(g, /Continue/);
   assert.ok(walkable(g.world, SPOTS.hallIn, SPOTS.footOfDais), 'up the hall and the carpet, on foot');
   walkTo(g, SPOTS.footOfDais);
+  assert.match(g.lastCine?.shots.find((s) => s.name === 'albedo').text, /thief/, 'brought before him through the doors, as a thief');
   assert.equal(g.shown.title, 'Judged');
   assert.match(g.shown.text, /Six days/);
   assert.match(g.shown.text, /would not speak/);

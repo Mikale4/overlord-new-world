@@ -626,7 +626,7 @@ export class UI {
     this.syncMode();
     // Outside a battle or the death screen the HUD is always up: on a phone its buttons are the only way to the
     // menu, so a path that forgets to show it again must not strand the player (it once stayed hidden after battles).
-    if (g.mode !== 'battle' && g.mode !== 'dead' && this.hud.classList.contains('hidden')) this.showHUD();
+    if (g.mode !== 'battle' && g.mode !== 'dead' && g.mode !== 'cutscene' && this.hud.classList.contains('hidden')) this.showHUD();
     if (g.mode === 'abroad' && !this.modal && !this.screen && g.S.abroad) this.openAbroad();
     this.hudT -= dt;
     if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }

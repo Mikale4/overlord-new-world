@@ -17,6 +17,8 @@ export const MOODS = {
   battle: { bpm: 128, root: 40, scale: AEOLIAN, prog: [0, 5, 6, 0], bars: 1, pad: 0.03, bass: [0, 1, 2, 3, 4, 5, 6, 7], lead: 'lead', leadP: 0.28, leadOct: 64, perc: 'battle' },
   boss: { bpm: 112, root: 37, scale: PHRYGIAN, prog: [0, 1, 0, 6], bars: 1, pad: 0.04, bass: [0, 2, 3, 4, 6, 7], lead: 'choir', leadP: 0.2, leadOct: 61, perc: 'heavy' },
   nazarick: { bpm: 50, root: 37, scale: PHRYGIAN, prog: [0, 1], bars: 4, pad: 0.04, bass: [0], lead: 'bell', leadP: 0.12, leadOct: 61, drone: true },
+  // the Throne Room the first time (game/thronescene.js): slow, vast, a choir over a deep drone
+  throne: { bpm: 42, root: 38, scale: PHRYGIAN, prog: [0, 5, 1, 0], bars: 2, pad: 0.07, bass: [0], lead: 'choir', leadP: 0.3, leadOct: 62, drone: true },
 };
 
 // what the ground under a footstep sounds like, by block id
@@ -219,7 +221,7 @@ export class Sound {
     if (!title && ctx.storm && E.thunder <= 0) { E.thunder = rand(14, 40); this.play('thunder', { dist: rand(0.3, 1), muffled: !out }); }
     if (!title && (ctx.under || ctx.nazarick) && E.drip <= 0) { E.drip = rand(2, 7); this.play('drip'); }
     // music follows the mood
-    const mood = ctx.battle ? (ctx.boss ? 'boss' : 'battle') : title ? 'title' : ctx.nazarick ? 'nazarick' : ctx.town && !night ? 'town' : night || ctx.under ? 'night' : 'day';
+    const mood = ctx.mood ? ctx.mood : ctx.battle ? (ctx.boss ? 'boss' : 'battle') : title ? 'title' : ctx.nazarick ? 'nazarick' : ctx.town && !night ? 'town' : night || ctx.under ? 'night' : 'day';
     if (mood !== this.want) this.setMood(mood);
   }
 
@@ -452,5 +454,14 @@ const SFX = {
   },
   victory() { this.duck(4); [[0, 523], [0.14, 659], [0.28, 784], [0.42, 1047]].forEach(([at, f]) => { this.tone({ at, f, type: 'triangle', d: at > 0.4 ? 1.3 : 0.25, g: 0.08, verb: 0.4 }); this.tone({ at, f: f / 2, type: 'sine', d: at > 0.4 ? 1.3 : 0.25, g: 0.05 }); }); },
   defeat() { this.duck(5); [[0, 392], [0.3, 349], [0.6, 311], [0.9, 262]].forEach(([at, f]) => this.tone({ at, f, type: 'triangle', a: 0.03, d: at > 0.8 ? 1.8 : 0.4, g: 0.07, verb: 0.5, filter: 'lowpass', ff: 1500 })); },
+  // the doors of the Throne Room: a deep boom that rolls away down the hall
+  throne_doors() { this.duck(1.2); this.tone({ f: 62, f2: 38, type: 'sine', a: 0.01, d: 2.2, g: 0.26, verb: 0.9 }); this.noise({ filter: 'lowpass', f: 220, a: 0.01, d: 1.4, g: 0.2, verb: 0.9 }); this.tone({ at: 0.05, f: 124, f2: 70, type: 'triangle', d: 0.9, g: 0.06, verb: 0.8 }); },
+  // Ainz rising from the throne: a boom, and a dissonant swell under it that does not resolve
+  aura() {
+    this.tone({ f: 55, f2: 31, type: 'sawtooth', a: 0.02, d: 3, g: 0.15, filter: 'lowpass', ff: 320, verb: 0.7 });
+    this.tone({ f: 58.3, f2: 32, type: 'sawtooth', a: 0.05, d: 2.8, g: 0.1, filter: 'lowpass', ff: 280, verb: 0.7 });
+    this.noise({ filter: 'lowpass', f: 160, a: 0.01, d: 1.8, g: 0.24, verb: 0.6 });
+    for (const [f, at] of [[146.8, 0.1], [155.6, 0.35], [207.7, 0.6], [220, 0.85]]) this.tone({ at, f, type: 'triangle', a: 0.7, d: 2.8, g: 0.032, verb: 0.9, vib: [5, 4] });
+  },
   fled() { this.noise({ filter: 'bandpass', f: 800, f2: 2400, q: 1, a: 0.05, d: 0.3, g: 0.06 }); for (let i = 0; i < 4; i++) this.noise({ at: 0.1 + i * 0.13, filter: 'bandpass', f: rand(450, 700), d: 0.07, g: 0.07 * (1 - i * 0.2) }); },
 };

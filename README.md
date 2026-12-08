@@ -432,7 +432,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     shell, and the halberd Decapitation Fang.
   - **Shalltear,** in her three forms. Her **ball gown** is dark purple, with a white and pink petticoat, frills at
     the cuffs and capelet, a crimson sash with a bow at the hip, a bonnet with a great striped bow over a silver
-    ponytail, and a black parasol with red ties. Her **Valkyrie armour** is crimson plate with round pauldrons,
+    ponytail, and a black parasol, carried open over her shoulder: black and dark purple panels on black ribs,
+    a crimson frill round the edge, gold tips and a crook handle. Her **Valkyrie armour** is crimson plate with round pauldrons,
     an owl-like helm with little white wings, clawed gauntlets, a long open-fronted pleated skirt, spiked greaves,
     great white feathered wings and the Spuit Lance (a violet orb in a cage, a long jagged blade). Her **True
     Vampire** form is gaunt and hunched in purple rags, with a lamprey's mouth (rings of teeth round a long red
@@ -2206,7 +2207,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     walks ahead and waits for you if you fall behind.
   - **The Throne Room:** the 41 banners of the Supreme Beings, pillars, chandeliers, steps up to a dais and the
     crystal throne. Ainz sits on it, Albedo stands beside it, and the Guardians (Cocytus, Demiurge, Aura, Mare,
-    Shalltear, Victim floating a little above the floor, and Pandora's Actor) stand at the foot of the dais. Walk up the carpet and the audience starts: serve the Tomb, trade with
+    Shalltear, Victim floating a little above the floor, and Pandora's Actor) stand at the foot of the dais.
+    - **The first time you step through its doors, a cutscene plays** (between black bars, with music of its
+      own): the doors and the length of the hall; the camera rising up the forty-one banners; a crane shot
+      round you as you walk the carpet; each line of Guardians from the foot of the steps; Albedo ordering you
+      to kneel; the Guardians going down on one knee as one while you alone stand; then Ainz rises from the
+      throne and spreads his arms. A dark aura rolls out across the floor in violet rings, a pillar of it
+      climbs round him, his eyes flare red, the camera shakes and the hall goes dark. He welcomes you to the
+      Great Tomb of Nazarick, bids the Guardians raise their heads and sits back down. Space, Enter or a tap
+      on the words moves on a shot; Esc or the Skip button ends it, with everything it does done. It plays
+      once (not for saves that have had an audience already). If you were caught and brought up from the Ice
+      Prison, Albedo calls you a thief, and Ainz says you wanted so very much to see the place. Guardians the
+      Tomb has lost are not there, and the words do not name them. The audience follows straight after, without
+      describing the hall again.
+    - Walk up the carpet and the audience starts: serve the Tomb, trade with
     it, refuse, or defy it. That answer is a dialogue choice. Before and after it you can speak to each Guardian,
     to Ainz, to the knights and the liches, and each has their own lines. Defy him and Demiurge stops pretending:
     he stands there for the rest of the audience in his true form, a frog-headed demon with leathery wings. Try to climb the dais and Albedo stops
@@ -3429,7 +3443,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   mail, plate (pauldrons, couters, greaves, tassets), leather, furs, robes and a maid's uniform; closed helms, hoods,
   cowls, masks and crowns; capes; and weapons and shields at the same scale. They walk with knees and elbows. Weapons
   are held the way they are used: staffs and bows stay upright in the fist, spears and halberds stand upright at rest
-  and are levelled at the foe in a fight, and greatswords and greataxes ride on the shoulder when walking. In a fight
+  (out in front of the shoulder, the butt on the floor, the hand on the shaft) and are levelled at the foe in a fight, and greatswords and greataxes ride on the shoulder when walking. In a fight
   both hands go on a two-hander's grip or a pole's shaft, and a shield hand stays on its shield. Monks' fist weapons
   show as knuckle wraps. A katana has a silk-bound hilt, a round guard and a curved blade, and takes both hands
   without a shield. A musket (walnut stock, brass bands, lock and ramrod) is carried muzzle-up and shouldered to

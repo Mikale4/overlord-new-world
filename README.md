@@ -979,6 +979,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   smallest houses, the Silver inn), the room below goes up to the roof instead of a sealed floor nobody can reach.
 - Gather herbs, mushrooms and wheat; mine ore with a pickaxe; chop wood with an axe; cook, brew, smith and craft
   (23 recipes at stations that exist in the world). Open chests (looting someone else's is theft).
+- **Chopping a tree fells all of it**, from where you strike up. That includes a pine's whole height, and a giant oak's
+  four trunk columns and roots. The leaves it bore come down with it. Where two crowns meet, each leaf goes with the
+  nearer trunk, so the tree left standing keeps its own.
+  - **Wood:** one for every six blocks of trunk, up to 12, and ten minutes for each. A small oak gives 1, a pine 2,
+    a big oak 6 or 7 and a giant 10 to 12.
+  - **What isn't a tree:** a building's posts, or wood with no leaves on it, loses only the column you strike, as
+    before.
+  - **Old saves:** trees cut before this, when a chop took six blocks of one trunk column, left crowns and trunk tops
+    in the air. They are cleared as you come near them. A giant oak still standing on its other columns is left until
+    you chop it again.
+  - Tests: `tests/felling.test.mjs`.
 - A chest's screen sorts what is in it, and what is in your pack beside it when the chest is yours, into sections:
   weapons, armour and clothing, potions, food and drink (raw meat too), herbs, hides, ore and stone, magic and books,
   tools, other goods. Each stack takes or stores one at a time or all at once, and each section all at once.

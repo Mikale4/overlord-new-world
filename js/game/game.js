@@ -216,7 +216,10 @@ export class Game {
     this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
     else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
-    else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') this.updateExplore(dt);
+    else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') {
+      this.updateExplore(dt);
+      if (this.world?.felled?.size) this.world.settleFelled(1); // trees cut before a chop felled them whole (world.js)
+    }
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
     this.r.update(dt, performance.now() / 1000, this.r.camera.position);
     this.r.render();
@@ -2605,11 +2608,14 @@ export class Game {
       // stealing crops
       if (!this.crime('theft', place, null, 'took crops from a field', 5)) { /* not seen */ }
     }
-    const mins = isOre ? 20 : isWood ? 10 : 2;
+    // a tree comes down whole, crown and all (world.js fellTree): a wood for every six blocks of it, ten minutes each
+    const logs = isWood ? this.world.fellTree(g.x, g.y, g.z) : 0;
+    const base = isWood ? Math.max(1, Math.min(12, Math.ceil(logs / 6))) : 1;
+    const mins = isOre ? 20 : isWood ? 10 * base : 2;
     this.advanceTime(mins * 60);
     playAction(this.player.model, 'work', 0.8);
     const drop = BLOCKS[b].drop;
-    let n = 1;
+    let n = base;
     const skill = isOre ? 'mining' : isWood ? 'woodcutting' : 'herbalism';
     const race = RACES[S.player.race];
     const lvl = (S.player.skills[skill] || 0) * (race.craft?.[skill] || 1);
@@ -2618,8 +2624,7 @@ export class Game {
     CH.invAdd(S.inv, drop, n);
     CH.raiseSkill(S.player, skill, isOre ? 2 : 1);
     CH.addDeed(S.player, isOre ? 'ore' : 'herbs', n);
-    this.world.setBlock(g.x, g.y, g.z, isOre ? B.STONE : 0);
-    if (isWood) { for (let dy = 1; dy < 6; dy++) { const bb = this.world.getBlock(g.x, g.y + dy, g.z); if (bb === b) this.world.setBlock(g.x, g.y + dy, g.z, 0); else break; } }
+    if (!isWood) this.world.setBlock(g.x, g.y, g.z, isOre ? B.STONE : 0);
     this.sfx(isOre ? 'mine' : isWood ? 'chop' : 'gather');
     this.ui.toast(`+${n} ${ITEMS[drop]?.name}`);
   }

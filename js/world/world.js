@@ -5,6 +5,11 @@ import { WORLD } from './geo.js';
 import { Generator, idx, computeTop, fillOf } from './gen.js';
 
 const { CS, H, X, Z } = WORLD;
+// A tree's wood and the leaves it bears (gen.js tree): oaks and pines bear green leaves on plain logs, birches their
+// own, and a dead tree none.
+const WOOD = new Set([B.LOG, B.BIRCH_LOG, B.DEAD_WOOD]);
+const LEAVES_OF = { [B.LOG]: [B.LEAVES, B.PINE_LEAVES], [B.BIRCH_LOG]: [B.BIRCH_LEAVES], [B.DEAD_WOOD]: [] };
+const TREE_MAX = 120; // more wood than the biggest tree (a giant oak, about 80 blocks): a building's timbers
 
 export class World {
   constructor(flags, gen = null) {
@@ -15,6 +20,8 @@ export class World {
     this.edits = new Map(); // global index -> block
     this.dirty = new Set(); // chunk keys needing a remesh
     this.onChunkChanged = null;
+    // trees cut before chopping felled the whole tree: where wood was taken, to clear what was left hanging (settleFelled)
+    this.felled = new Map(); this.settled = new Set();
   }
   set flags(f) { this.gen.flags = f; }
   static key(cx, cz) { return cx + cz * 64; }
@@ -35,7 +42,11 @@ export class World {
     let any = false;
     for (const [gi, b] of this.edits) {
       const x = gi % this.X, z = Math.floor(gi / this.X) % this.Z, y = Math.floor(gi / (this.X * this.Z));
-      if (x >= x0 && x < x0 + CS && z >= z0 && z < z0 + CS) { c.data[idx(x - x0, y, z - z0)] = b; any = true; }
+      if (x >= x0 && x < x0 + CS && z >= z0 && z < z0 + CS) {
+        const i = idx(x - x0, y, z - z0);
+        if (!b && WOOD.has(c.data[i]) && !this.settled.has(gi)) this.felled.set(gi, [x, y, z, c.data[i]]);
+        c.data[i] = b; any = true;
+      }
     }
     if (any) computeTop(c);
   }
@@ -60,6 +71,115 @@ export class World {
     if (record) this.edits.set(x + z * this.X + y * this.X * this.Z, b);
     computeTop(c);
     this.markDirty(x, z);
+  }
+  // Set many blocks at once, working out each touched chunk's heights once (a felled tree's hundreds of leaves).
+  setMany(cells, b) {
+    const touched = new Set();
+    for (const [x, y, z] of cells) {
+      if (y < 0 || y >= H || x < 0 || z < 0 || x >= this.X || z >= this.Z) continue;
+      const c = this.getChunk(x >> 5, z >> 5);
+      c.data[idx(x & 31, y, z & 31)] = b;
+      this.edits.set(x + z * this.X + y * this.X * this.Z, b);
+      touched.add(c);
+      this.markDirty(x, z);
+    }
+    for (const c of touched) { c.version++; computeTop(c); }
+  }
+  // ------------------------------------------------------------ felling trees
+  // The wood of one tree: every block of its kind joined to the seeds, corner to corner, within 3 cells of the trunk
+  // (a giant oak's roots, a dead tree's branches) and 26 above. null when there is more than any tree has: a building.
+  woodFrom(seeds, wood, ox, oy, oz) {
+    const key = (x, y, z) => x + z * this.X + y * this.X * this.Z;
+    const seen = new Set(), out = [], q = [];
+    for (const [x, y, z] of seeds) if (this.getBlock(x, y, z) === wood && !seen.has(key(x, y, z))) { seen.add(key(x, y, z)); q.push([x, y, z]); }
+    while (q.length) {
+      const [x, y, z] = q.pop();
+      out.push([x, y, z]);
+      if (out.length > TREE_MAX) return null;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const nx = x + dx, ny = y + dy, nz = z + dz;
+        if (Math.abs(nx - ox) > 3 || Math.abs(nz - oz) > 3 || ny < oy - 2 || ny > oy + 26) continue;
+        const k = key(nx, ny, nz);
+        if (seen.has(k) || this.getBlock(nx, ny, nz) !== wood) continue;
+        seen.add(k); q.push([nx, ny, nz]);
+      }
+    }
+    return out;
+  }
+  // whether any of these cells has a leaf of the given kinds beside it (corner to corner)
+  leafy(cells, kinds) {
+    for (const [x, y, z] of cells) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (kinds.includes(this.getBlock(x + dx, y + dy, z + dz))) return true;
+    return false;
+  }
+  // The leaves a tree bore, once it is down: every leaf of its kind within 9 cells of its wood that is nearer to it than
+  // to the trunk of any tree still standing (where crowns meet, each keeps its own). Returns how many fell.
+  dropLeaves(tree, wood) {
+    const kinds = LEAVES_OF[wood];
+    if (!kinds?.length || !tree.length) return 0;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, y, z] of tree) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const mine = new Set(tree.map(([x, y, z]) => x + z * this.X + y * this.X * this.Z));
+    // the trunks around that could hold some of these leaves
+    const others = [];
+    for (let x = x0 - 16; x <= x1 + 16; x++) for (let z = z0 - 16; z <= z1 + 16; z++) for (let y = Math.max(0, y0 - 4); y <= Math.min(H - 1, y1 + 10); y++) {
+      if (this.getBlock(x, y, z) === wood && !mine.has(x + z * this.X + y * this.X * this.Z)) others.push([x, y, z]);
+    }
+    const near = (list, x, y, z, lim) => { let best = lim; for (const [a, b, c] of list) { const d = (a - x) ** 2 + (b - y) ** 2 + (c - z) ** 2; if (d < best) best = d; } return best; };
+    const drop = [];
+    for (let x = x0 - 8; x <= x1 + 8; x++) for (let z = z0 - 8; z <= z1 + 8; z++) for (let y = Math.max(0, y0 - 1); y <= Math.min(H - 1, y1 + 8); y++) {
+      if (!kinds.includes(this.getBlock(x, y, z))) continue;
+      const dt = near(tree, x, y, z, 82);
+      if (dt > 81) continue;
+      if (near(others, x, y, z, dt + 1) > dt) drop.push([x, y, z]);
+    }
+    if (drop.length) this.setMany(drop, 0);
+    return drop.length;
+  }
+  // Chop the tree whose wood is at (x, y, z): all of it from there up comes down (a stump below stays), and the leaves
+  // it bore with it. What is not a tree (a building's posts, too much timber, wood with no leaves on it) loses only the
+  // column struck, as before. Returns the blocks of wood taken.
+  fellTree(x, y, z) {
+    const wood = this.getBlock(x, y, z);
+    if (!WOOD.has(wood)) return 0;
+    const tree = this.woodFrom([[x, y, z]], wood, x, y, z);
+    if (!tree || (wood !== B.DEAD_WOOD && !this.leafy(tree, LEAVES_OF[wood]))) {
+      let n = 0;
+      for (let dy = 0; dy < 6 && this.getBlock(x, y + dy, z) === wood; dy++) { this.setBlock(x, y + dy, z, 0); n++; }
+      return n;
+    }
+    const cut = tree.filter(([, b]) => b >= y);
+    this.dropLeaves(tree, wood);
+    this.setMany(cut, 0);
+    return cut.length;
+  }
+  // Trees cut before a chop felled the whole tree took only six blocks of trunk: the crown, and the top of a tall
+  // trunk, were left in the air. Where wood was taken (applyEdits notes it as each chunk loads), whatever of that tree
+  // no longer stands on anything comes down, with its leaves. A tree with a column of its trunk still standing (one of
+  // a giant oak's four) is left as it is. Does at most `max` trees a call.
+  settleFelled(max = 2) {
+    let done = 0;
+    for (const [gi, [x, y, z, wood]] of this.felled) {
+      if (done >= max) break;
+      this.felled.delete(gi);
+      if (this.settled.has(gi)) continue;
+      // the rest of what was cut from that tree: the spots beside it, so a tree is settled once
+      const cut = [[x, y, z]];
+      this.settled.add(gi);
+      for (const [g2, s] of this.felled) if (s[3] === wood && Math.abs(s[0] - x) <= 3 && Math.abs(s[2] - z) <= 3 && Math.abs(s[1] - y) <= 26) { cut.push(s); this.settled.add(g2); this.felled.delete(g2); }
+      done++;
+      let lo = Infinity; for (const s of cut) lo = Math.min(lo, s[1]);
+      const seeds = [];
+      for (const [cx, , cz] of cut) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let yy = lo; yy <= lo + 24; yy++) if (this.getBlock(cx + dx, yy, cz + dz) === wood) seeds.push([cx + dx, yy, cz + dz]);
+      const rest = this.woodFrom(seeds, wood, x, lo, z);
+      if (!rest) continue; // a building's timbers
+      const stands = rest.some(([a, b, c]) => { const u = this.getBlock(a, b - 1, c); return u !== wood && BLOCKS[u]?.solid && !LEAVES_OF[B.LOG].includes(u) && u !== B.BIRCH_LEAVES; });
+      if (stands) continue;
+      const tree = [...rest, ...cut.map(([a, b, c]) => [a, b, c])];
+      if (wood !== B.DEAD_WOOD && !this.leafy(tree, LEAVES_OF[wood])) continue;
+      this.dropLeaves(tree, wood);
+      if (rest.length) this.setMany(rest, 0);
+    }
+    return done;
   }
   markDirty(x, z) {
     const cx = x >> 5, cz = z >> 5;

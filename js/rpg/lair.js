@@ -138,26 +138,31 @@ export function canHold(S) {
   if (S.guild) return { ok: false, why: 'You lead a guild. Nobody holds a lair and leads a guild both.' };
   return { ok: true, why: '' };
 }
-// May this lair be taken now (its boss just beaten in it)?
+// May this lair be taken now (its boss just beaten in it)? { ok, why, swap, lost }. One lair at a time: if you hold
+// another (swap), taking this one gives that one up, and your people and your hoard come with you (what you dug there
+// stays dug there, for whoever comes next); if another is held against you (lost), taking this one lets it go for good.
 export function canClaim(S, lid) {
   if (!LAIRS[lid]) return { ok: false, why: 'Not a lair.' };
   const h = canHold(S);
   if (!h.ok) return h;
-  if (S.lair && !S.lair.lost && S.lair.id !== lid) return { ok: false, why: `You already hold ${LAIRS[S.lair.id].name}. One lair at a time.` };
-  if (S.lair?.lost && S.lair.id !== lid) return { ok: false, why: `${LAIRS[S.lair.id].name} is held against you. Win it back, or let it go, before you take another.` };
   if (S.lair && !S.lair.lost && S.lair.id === lid) return { ok: false, why: 'It is yours already.' };
+  if (S.lair && S.lair.id !== lid) return { ok: true, why: '', swap: S.lair.id, lost: !!S.lair.lost };
   return { ok: true, why: '' };
 }
 
 // ------------------------------------------------------------------ taking it
 export function claim(S, lid, t) {
   const lost = S.lair?.lost && S.lair.id === lid ? S.lair : null; // won back from whoever took it: what was dug stays dug
+  // moving from the lair you hold to this one: your people, their ranks and the hoard come with you; the rooms do not,
+  // and word of the new place takes a while to get round (half the notoriety)
+  const from = S.lair && !S.lair.lost && S.lair.id !== lid ? S.lair : null, keep = lost || from;
   S.lair = {
-    id: lid, since: t, ranks: lost?.ranks || {}, m: lost?.m || {}, rooms: lost?.rooms || {}, dig: lost?.dig || null, hoard: lost?.hoard || [],
-    notoriety: lost?.notoriety || 0, raid: null, nextRaid: t + RAID.first * DAY, challenge: null, calm: t + CHALLENGE.first * DAY,
-    lost: null, hungry: 0, log: [...(lost?.log || [])], took: (lost?.took || 0) + 1, npcBudgetUsed: lost?.npcBudgetUsed || 0,
+    id: lid, since: t, ranks: keep?.ranks || {}, m: keep?.m || {}, rooms: lost?.rooms || {}, dig: lost?.dig || null, hoard: keep?.hoard || [],
+    notoriety: lost?.notoriety || Math.round((from?.notoriety || 0) / 2), raid: null, nextRaid: t + RAID.first * DAY, challenge: null, calm: t + CHALLENGE.first * DAY,
+    lost: null, hungry: 0, log: [...(keep?.log || [])], took: (keep?.took || 0) + 1, npcBudgetUsed: keep?.npcBudgetUsed || 0,
+    ...(from ? { left: [...(from.left || []), from.id] } : {}),
   };
-  note(S, t, lost ? `You won ${LAIRS[lid].name} back.` : `You took ${LAIRS[lid].name} for your lair.`);
+  note(S, t, lost ? `You won ${LAIRS[lid].name} back.` : from ? `You gave up ${LAIRS[from.id].name} and took ${LAIRS[lid].name} for your lair; your people came with you.` : `You took ${LAIRS[lid].name} for your lair.`);
   return S.lair;
 }
 // A new member: o.kind 'follower' (a follower of the old master, a submitted monster, or kin who came to serve),

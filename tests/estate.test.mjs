@@ -275,3 +275,34 @@ test('with no house in town, the manor on your land is your home: workers live t
   CR.dailyWork(S, { rng: () => 0.9, day: 2 });
   assert.equal(EST.storeUsed(S), EST.storeCap(S), 'a full store takes nothing more');
 });
+
+test('a feared or shunned monster is sold no charter until the city will vouch for it: karma 150, standing 40, silver plate, no bounty', () => {
+  for (const race of ['goblin', 'vampire']) { // shunned, feared
+    const g = makeGame(), S = g.S;
+    S.player.race = race;
+    S.coin = 1e6;
+    const bars = g.charterBars();
+    assert.equal(bars.length, 3, `${race}: karma, standing and a plate (${bars.join('; ')})`);
+    assert.match(g.buyLand('meadow'), /karma 150 or more/);
+    assert.ok(!S.estate, 'no land');
+    assert.equal(S.coin, 1e6, 'no money taken');
+    // a disguise does not get a charter: the office seals land to what you are
+    S.player.equip = { ...S.player.equip, head: 'mask_disguise' };
+    assert.ok(g.charterBars().length > 0);
+    // the city has heard only good of you, and you have made a name
+    S.player.karma = 150;
+    S.rank = 'silver';
+    S.player.deeds = { ...(S.player.deeds || {}), quests: 15 };
+    assert.ok(g.standing('erantel') >= EST.MONSTER_CHARTER.standing, `standing ${g.standing('erantel')}`);
+    assert.deepEqual(g.charterBars(), []);
+    // but not while the watch is after you
+    S.bounty = { erantel: 50 };
+    assert.match(g.buyLand('meadow'), /no bounty/);
+    S.bounty = {};
+    assert.equal(g.buyLand('meadow'), null);
+    assert.equal(S.estate.site, 'meadow');
+  }
+  // people (and an angel) are sold one as before
+  for (const race of ['human', 'elf', 'angel']) assert.deepEqual(EST.charterBars({ acceptance: race === 'angel' ? 'awe' : 'accepted', karma: -500 }), []);
+  assert.equal(EST.charterBars({ acceptance: 'shunned', karma: 149, standing: 40, rank: 3 }).length, 1, 'karma 149 is not enough');
+});

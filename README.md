@@ -1230,6 +1230,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       accept their place for good; now and then the proudest never do.
     - Lose, or step down, and the challenger (or your second) rules. Your people are theirs until you come back
       and beat whoever holds it, or give up your claim for good.
+  - **Moving to another lair.** One lair at a time, but you can change it. Beat another lair's master in its own
+    lair and the offer to take it says what you give up ("Give up Old Iron Mine and make Sunken Crypt your lair").
+    Take it and your people come with you, ranks and all, carrying the hoard. The old master's followers in the new lair
+    stay only while there are beds left over. What you dug out of the old lair (dens, cells, traps...) stays behind,
+    and word of the new place takes a while to get round (half the notoriety). If your old lair is held against you
+    (you lost a challenge or stepped down), taking another lets it go for good: whoever holds it keeps it and those
+    who answer to them, while those you raised yourself and those of the story leave it to follow you. The Lair tab
+    also has "Abandon it" beside "Step down", and says how to move.
   - **Who serves in a lair:**
     - the old master's followers;
     - those of the story who yield to you (Hamsuke, Brain, Clementine and Zenberu join a lair as they would a
@@ -2006,6 +2014,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   the battle engine plays that fight out turn by turn with the same rules and tactics as any battle (only you do
   not watch it): if he wins, the coach rolls on; if he falls, the robbers take a quarter of your purse, and
   perhaps the horse behind. If they beat you in the fight, they lead the horse off.
+  - **Branch coaches, further as you explore.** The Post also runs branch coaches every three hours (8 am to 5
+    pm, from each end) out along the trails: from E-Rantel to the Proving Ground (through the city and out by the
+    West Gate), to the Sunken Crypt at the end of the Katze track (out by the South Gate), and up the Hillside
+    trail to the mouth of the cave in the Eastern Hills; from Carne to the Old Iron Mine and to the Azerlisia
+    Foothills; from Hollin to the Great Lake by Green Claw. Each end has its own signpost and bench, and a coach
+    stands waiting there through the day as at the Post's own stops. A new game can book only the Post's own line:
+    a branch stop is served once you have been to the place yourself (walked, ridden or teleported there) or stood
+    at its signpost. The booking screen lists the stops you know, and says how many more there are. Where no one
+    coach runs all the way, the screen plans the quickest journey and you change coaches where the lines meet (Hollin to
+    the Proving Ground changes at E-Rantel; the mine to the crypt changes at Carne and then at E-Rantel). You pay all the fares at
+    once, and your horse is led from one coach's tail to the next. Robbers are likelier on the wilder trails (the
+    Katze track twice the Carne road's rate, the hills and the foothills half as much again), never inside
+    E-Rantel's walls, and never on the short run outside the West Gate. Caves now count as places you have been
+    when you stand near their mouths, so Teleportation can take you back to the Old Iron Mine and the Hillside Cave too.
 - **Ride with your caravan, on every road.** To any town on the map and to every land beyond it, the
   trade screen offers "Ride with it" beside "Send the wagon", with its robbery risk (lower, since you and your
   companions count among its defenders). The wagon is then a real cart on the road: a covered wagon with spoked
@@ -3342,8 +3364,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   sites, one to a person: meadowland on the Kingdom's frontier (80 gold; wheat does half again as well, timber,
   stone and iron worse), a clearing on the edge of the Great Forest of Tob (70 gold; timber, herbs and mushrooms
   do far better, raids come more often), and hill country under the Azerlisia Mountains (100 gold; stone and iron
-  do far better, farms poorly). Shunned races pay half again if the clerk has seen what you are; hostile ones are
-  refused.
+  do far better, farms poorly). Shunned races pay half again if the clerk has seen what you are.
+  - **Monsters need a good name first.** A player of a feared or shunned race (a goblin, an orc, a lizardman, a
+    vampire, a skeleton...) is sold no charter, disguised or not, since the charter names what you are. The office
+    sells one only when the city will vouch for you: karma 150 or more, standing 40 or more in E-Rantel, a silver plate
+    or better from the Adventurers' Guild, and no bounty on you there. The clerk lists what is still missing, and the
+    charters stay greyed out until then. People and angels are sold one as before.
 - **It is a map of its own, off the borderlands map.** The Land tab of the menu has "Take the road to your land"
   (six hours, or four with a horse of your own once stables stand there), and on the land, "Take the road back to
   the borderlands". You can also walk out along the road west. Time passes on

@@ -142,6 +142,46 @@ test('riding: you mount at the yard, ride in the open, and get down indoors, to 
   assert.deepEqual(S.horse.wait, last);
 });
 
+test('your horse goes where the game takes you (an event you hurry to, a scene), except when you are carried off', () => {
+  const g = makeGame(), S = g.S;
+  S.coin = 300; g.buyHorse('cob');
+  horseEnt(g); g.mount(); g.updateRiding();
+  at(g, 700, 540); g.lastRide = { ...g.player.body.pos }; g.updateRiding();
+  assert.equal(g.riding, true);
+  // "Take part (go there)": the event's prompt puts you where it happens (game/live.js go): still in the saddle
+  g.placePlayer({ x: 650, z: 520 }); g.updateRiding();
+  assert.equal(g.riding, true, 'riding when you get there');
+  assert.equal(S.horse.wait, null);
+  assert.ok(Math.hypot(g.player.body.pos.x - 650.5, g.player.body.pos.z - 520.5) < 0.01);
+  // tied up where you stood: led along, and tied up a step from you
+  g.toggleWalk(); g.updateRiding();
+  assert.ok(S.horse.wait);
+  g.placePlayer({ x: 610, z: 500 }); g.updateRiding();
+  assert.ok(Math.hypot(S.horse.wait.x - g.player.body.pos.x, S.horse.wait.z - g.player.body.pos.z) < 3, 'beside you where you were put');
+  // put indoors (into the stable): it waits outside its walls, not in the stalls with you
+  horseEnt(g); g.mount(); g.updateRiding();
+  const st = g.world.plan.buildings.er_stable;
+  g.placePlayer({ x: Math.floor(st.work.x), y: st.work.y, z: Math.floor(st.work.z) }); g.updateRiding();
+  assert.ok(g.interior(), 'you are inside');
+  assert.ok(S.horse.wait && !g.riding);
+  const w = S.horse.wait, bb = st.bbox;
+  assert.ok(!(w.x > bb[0] && w.x < bb[3] + 1 && w.z > bb[2] && w.z < bb[5] + 1), 'it waits outside the stable');
+  assert.ok(Math.hypot(w.x - g.player.body.pos.x, w.z - g.player.body.pos.z) < 12, 'just outside');
+  // a horse left in another place altogether stays there
+  S.horse.wait = { x: 300, y: 30, z: 300 };
+  g.placePlayer({ x: 700, z: 540 });
+  assert.deepEqual(S.horse.wait, { x: 300, y: 30, z: 300 });
+  // carried off without it: a move that says so, onto another map, or a teleport (which moves you directly)
+  at(g, 700, 540); S.horse.wait = g.besideYou(g.player.body.pos); horseEnt(g); g.mount(); g.updateRiding();
+  const last = { ...g.lastRide };
+  g.placePlayer({ x: 650, z: 520 }, 0, { leaveHorse: true }); g.updateRiding();
+  assert.equal(g.riding, false); assert.deepEqual(S.horse.wait, last, 'left where you last rode it');
+  horseEnt(g); g.mount(); g.updateRiding();
+  const last2 = { ...g.lastRide };
+  g.mapSwap = true; g.placePlayer({ x: 610, z: 500 }); g.updateRiding();
+  assert.deepEqual(S.horse.wait, last2, 'not onto another map');
+});
+
 test('robbers who beat you take your horse; the stable treats a wound and fetches a horse left far away', () => {
   const g = makeGame(), S = g.S;
   S.coin = 1000; g.buyHorse('cob');
@@ -173,8 +213,8 @@ test('the coach: its stops are on the road in order, each with a signpost; timet
   assert.ok(CO.AT.erantel < CO.AT.waystation && CO.AT.waystation < CO.AT.carne && CO.AT.carne < CO.AT.hollin);
   const roadPts = ROADS.filter((r) => ['carne_erantel', 'hollin_carne'].includes(r.id)).flatMap((r) => r.pts);
   for (const [id, s] of Object.entries(CO.STOPS)) {
-    const p = CO.pointAt(CO.AT[id]);
-    assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 6, `${id} is on the route`);
+    const L = CO.homeLine(id), p = CO.linePoint(L, L.at[id]);
+    assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 6, `${id} is on its line's route`);
     let sign = null;
     for (let y = 60; y > 5 && !sign; y--) if (W.getBlock(s.sign[0], y, s.sign[1]) === B.SIGN) sign = y;
     assert.ok(sign, `${id} has its signpost`);
@@ -195,10 +235,10 @@ test('the coach: its stops are on the road in order, each with a signpost; timet
   const late = CO.nextCoach('erantel', 'hollin', day0 + 20 * HOUR);
   assert.equal(late.depart, day0 + DAY + 7 * HOUR);
   // the timetable at Carne agrees
-  const tt = CO.timetable('carne');
+  const tt = CO.timetable('carne').filter((t) => t.line === 'post');
   assert.equal(tt.length, 2);
   assert.ok(Math.abs(tt[0].times[0] - (7 + CO.hours('erantel', 'carne'))) < 1e-9);
-  assert.equal(CO.timetable('hollin').length, 1, 'only eastbound from the end of the line');
+  assert.equal(CO.timetable('hollin').filter((t) => t.line === 'post').length, 1, 'only eastbound from the end of the line');
 });
 
 test('riding the coach: you wait for it, pay, and are set down at the stop; robbers can stop it', () => {
@@ -238,9 +278,9 @@ test('a coach stands waiting at each stop through the day, clear of the houses, 
   const { pushOutOf } = await import('../js/game/convoy.js');
   const { Entities } = await import('../js/game/entities.js');
   const day0 = 10 * DAY;
-  for (const id of CO.ORDER) {
+  for (const id of Object.keys(CO.STOPS)) {
     const c = CO.calls(id);
-    assert.equal(c.length, CO.DEPARTS.length * 2, `${id}: a call each way for every departure (an arrival at an end counts)`);
+    assert.equal(c.length, CO.linesAt(id).reduce((a, L) => a + L.departs.length * 2, 0), `${id}: a call each way for every departure on every line through it (an arrival at an end counts)`);
     assert.equal(CO.standing(id, day0 + (c[0] - 0.6) * HOUR), false, `${id}: nothing there before dawn`);
     assert.equal(CO.standing(id, day0 + c[0] * HOUR), true);
     assert.equal(CO.standing(id, day0 + (c[c.length - 1] + 0.4) * HOUR), true, `${id}: the last coach in still waits there`);
@@ -320,4 +360,67 @@ test('your horse comes with you on the coach, tied behind, and is handed back to
   assert.ok(Math.hypot(h.wait.x - coach.body.pos.x, h.wait.z - coach.body.pos.z) < 3.5, 'tied at the tail of the stopped coach');
   g.choices[0].opts[0].fn();
   assert.ok(started && g.horseInFight, 'it is there to be taken');
+});
+
+test('the coach goes further as you know more of the borderlands: branch lines to places you have been, changing where lines meet', () => {
+  const g = makeGame(), S = g.S;
+  S.t = 10 * DAY + 6 * HOUR; S.coin = 1000; S.party = [];
+  const branch = Object.keys(CO.STOPS).filter((id) => CO.STOPS[id].places);
+  assert.deepEqual(branch.sort(), ['crypt', 'foothills', 'hideout', 'lake', 'mine', 'proving']);
+  // a new game knows the Post's own line and nothing beyond it
+  for (const id of CO.ORDER) assert.ok(CO.served(S, id));
+  for (const id of branch) assert.equal(CO.served(S, id), false, `${id} is not served yet`);
+  at(g, CO.STOPS.hollin.x, CO.STOPS.hollin.z);
+  assert.match(g.coachRide('hollin', 'proving', false), /never been/);
+  assert.equal(S.coin, 1000, 'no fare taken');
+  // once you have been to the Proving Ground, the coach takes you there, changing at E-Rantel
+  S.visited.proving = S.t;
+  assert.ok(CO.served(S, 'proving'));
+  const c = CO.nextCoach('hollin', 'proving', S.t);
+  assert.deepEqual(c.change, ['erantel']);
+  assert.deepEqual(c.legs.map((l) => l.line), ['post', 'west']);
+  assert.equal(c.fare, c.legs.reduce((a, l) => a + l.fare, 0));
+  assert.ok(c.legs[1].depart >= c.legs[0].arrive - 60, 'the second coach leaves after the first gets in');
+  assert.ok(c.legs[1].risk === 0 && Math.abs(c.risk - c.legs[0].risk) < 1e-12, 'nobody robs the West Gate coach in sight of the towers');
+  assert.equal(g.coachRide('hollin', 'proving', false), null);
+  assert.equal(S.coin, 1000 - c.fare);
+  assert.ok(S.t >= c.arrive - 1);
+  const p = g.player.body.pos;
+  assert.ok(Math.hypot(p.x - CO.STOPS.proving.x, p.z - CO.STOPS.proving.z) < 2, 'set down at the Proving Ground');
+  assert.ok(S.journal.some((j) => /change coaches at E-Rantel/.test(j.text) && /the Proving Ground/.test(j.text)));
+  // standing at a stop's sign is knowing it, too (the timetable there marks it)
+  const S2 = { visited: {}, coachKnown: { lake: 1 } };
+  assert.ok(CO.served(S2, 'lake') && !CO.served(S2, 'mine'));
+  // the mine to the crypt: three coaches, changing at Carne and at E-Rantel
+  S.visited.mine = S.t; S.visited.crypt = S.t;
+  assert.deepEqual(CO.nextCoach('mine', 'crypt', S.t).change, ['carne', 'erantel']);
+  // the Katze track is riskier than the Carne road; one coach all the way never means a change
+  assert.ok(CO.nextCoach('erantel', 'crypt', S.t).risk > CO.nextCoach('erantel', 'carne', S.t).risk);
+  assert.equal(CO.nextCoach('erantel', 'hollin', S.t).legs.length, 1);
+  // the timetable at Carne has its branch coaches to the mine and the foothills
+  assert.deepEqual(CO.timetable('carne').map((t) => t.toward).sort(), ['erantel', 'foothills', 'hollin', 'mine']);
+  // caves are not regions: standing near the mine's mouth is having been there (game.js periodic)
+  const g2 = makeGame();
+  g2.periodic = Game.prototype.periodic;
+  assert.ok(!g2.S.visited.mine);
+  at(g2, CO.STOPS.mine.x, CO.STOPS.mine.z);
+  try { g2.periodic(); } catch { /* the rest of the checks need more of the game than this test builds */ }
+  assert.ok(g2.S.visited.mine, 'the mine is known');
+});
+
+test('robbers on a branch line stop the coach on the open road, never inside E-Rantel\'s walls', async () => {
+  const { erZone } = await import('../js/world/structures.js');
+  for (const day of [10, 11, 12]) {
+    const g = makeGame(), S = g.S;
+    S.t = day * DAY + 7 * HOUR + day * 977; S.coin = 400; S.party = [];
+    S.visited.crypt = S.t;
+    at(g, CO.STOPS.erantel.x, CO.STOPS.erantel.z);
+    g.choices = [];
+    assert.equal(g.coachRide('erantel', 'crypt', true), null);
+    assert.equal(g.choices.length, 1);
+    const p = g.player.body.pos;
+    assert.ok(erZone(p.x, p.z) < 0, `outside the walls (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`);
+    g.choices[0].opts[1].fn(); // keep your head down
+    assert.ok(Math.hypot(p.x - CO.STOPS.crypt.x, p.z - CO.STOPS.crypt.z) < 2, 'the coach still gets you to the crypt');
+  }
 });

@@ -1929,7 +1929,7 @@ export class UI {
       const by = L.lost.by;
       body.innerHTML = `<h3>${esc(D.name)} <small>held against you</small></h3>
         <p class="warn">${name(by)} has held ${esc(D.name)} since ${fmtDate(L.lost.t)}${L.lost.stepped ? ', since you stepped down' : ', since they beat you for it'}. Everyone in it answers to them now.</p>
-        <p>Go there to take it back: ${name(by)} and those who stand with them will fight you for it. Win, and it is yours again, with everything dug out of it and everyone in it.</p>
+        <p>Go there to take it back: ${name(by)} and those who stand with them will fight you for it. Win, and it is yours again, with everything dug out of it and everyone in it. Or take another lair (beat its master in it): ${esc(D.name)} is let go for good, and those you raised yourself and those of the story come to you there.</p>
         <div class="row"><button class="btn" data-lgive>Give up your claim for good</button></div>
         ${this.lairLog(L)}`;
       this.bind(body, '[data-lgive]', () => { if (confirm(`Give up ${D.name} for good? Its people scatter, and it is the wild's again.`)) { g.lairAbandon(); this.renderTab(); this.markTab(); } });
@@ -1959,7 +1959,8 @@ export class UI {
       <h4>The hoard <small>${at ? 'you are here' : 'only to hand when you are at the lair'}</small></h4>
       ${L.hoard.length ? `<p>${L.hoard.map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}${at ? ` <button class="btn mini" data-ltake="${x.id}">Take</button>` : ''}`).join(' · ')}</p>` : '<p class="muted">Empty.</p>'}
       ${at ? `<div class="row"><button class="btn mini" data-lput>Put your food and building stuff in the hoard</button></div>` : ''}
-      <div class="row"><button class="btn" data-lstep>Step down</button></div>
+      <div class="row"><button class="btn" data-lstep>Step down</button><button class="btn" data-labandon>Abandon it</button></div>
+      <p class="muted"><small>Tired of ${esc(D.name)}? Beat another lair's master in its own lair, and you can take that one instead: your people and the hoard come with you; what you dug here stays here. Step down and your second rules here; abandon it and everyone in it scatters.</small></p>
       ${this.lairLog(L)}`;
     this.bind(body, '[data-ljob]', (d) => { const [id, j] = d.ljob.split(':'); const err = g.setJob(id, S.made[id].job === j ? (j === 'fighter' ? 'guard' : null) : j); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-lraise]', () => { this.menuTab = 'followers'; this.mk = 'lair'; this.mkst = null; this.renderTab(); this.markTab(); });
@@ -1973,6 +1974,7 @@ export class UI {
       for (const it of ['raw_meat', 'roast_meat', 'bread', 'rations', 'mushroom', 'wheat', 'stone', 'wood', 'iron_ore']) { const have = S.inv.find((x) => x.id === it)?.n || 0; const n = have && LR.hoardAdd(S, it, have); if (n) { CH.invRemove(S.inv, it, n); k += n; } }
       this.toast(k ? `${k} put in the hoard.` : 'You carry nothing the hoard takes.'); this.renderTab();
     });
+    this.bind(body, '[data-labandon]', () => { if (confirm(`Abandon ${D.name}? Everyone in it scatters into the wild, and it is the wild's again.`)) { g.lairAbandon(); this.renderTab(); this.markTab(); } });
     this.bind(body, '[data-lstep]', () => { const sec = LR.ofRank(S, 'second')[0]; if (confirm(sec ? `Step down? ${S.companions[sec].name} takes the lair, and everyone in it answers to them.` : `Step down? With no second to take it, ${D.name} is abandoned and its people scatter.`)) { const err = g.lairStepDown(); if (err) this.toast(err); this.renderTab(); this.markTab(); } });
   }
   lairLog(L) { const log = (L.log || []).slice(-8).reverse(); return log.length ? `<h4>What has happened there</h4>${log.map((e) => `<p class="muted"><small>${fmtDate(e.t)}</small> ${esc(e.text)}</p>`).join('')}` : ''; }
@@ -2860,25 +2862,32 @@ export class UI {
     this.bind(m, '[data-coach]', () => this.openCoach({ stop: 'erantel', n }));
     this.bind(m, '[data-back]', () => this.openDialogue(g.dialogueFor('npc', { npc: n, ent: g.talkingEnt })));
   }
-  // The Borderland Post's timetable at a stop (rpg/coach.js), and a seat to any other stop on the line.
+  // The Borderland Post's timetable at a stop (rpg/coach.js), and a seat to any other stop it serves for you: its own line,
+  // and the branch lines' ends you have been to (CO.served), changing coaches where the lines meet.
   openCoach(opts) {
     const g = this.g, S = g.S, from = opts.stop, n = opts.n || null;
     if (g.mode === 'explore') g.mode = n ? 'dialogue' : 'menu';
+    (S.coachKnown ||= {})[from] ||= S.t; // you have stood at this stop: the coach will bring you back to it
     const heads = 1 + S.party.length;
     const clock = (h) => fmtHour(h, true);
     const when = (t) => { const d = dayOf(t) - dayOf(S.t); return `${fmtClock(t)}${d === 1 ? ' tomorrow' : d > 1 ? ` in ${d} days` : ''}`; };
+    const short = (id) => esc(CO.STOPS[id].name.replace(/^the /, ''));
+    const dests = Object.keys(CO.STOPS).filter((id) => id !== from && CO.served(S, id));
+    const unknown = Object.keys(CO.STOPS).filter((id) => id !== from && !CO.served(S, id)).length;
     let html = `<h2>The Borderland Post</h2>
-      <p class="muted">A covered coach with a driver and a hired guard on the bench, running along the road from E-Rantel's north gate to Hollin Hamlet and back, calling at the Roadside Waystation and Carne Village. It leaves each end of the line every two hours from ${clock(CO.DEPARTS[0])} to ${clock(CO.DEPARTS[CO.DEPARTS.length - 1])}. A coach stands waiting at each stop from half an hour before the first call of the day until half an hour after the last; your horse goes tied behind it. Fares are by distance, per head. Robbers sometimes try it.${n ? ' It stops at the signpost on the road just below the stable.' : ''}</p>
+      <p class="muted">A covered coach with a driver and a hired guard on the bench, running along the road from E-Rantel's north gate to Hollin Hamlet and back, calling at the Roadside Waystation and Carne Village. It leaves each end of the line every two hours from ${clock(CO.DEPARTS[0])} to ${clock(CO.DEPARTS[CO.DEPARTS.length - 1])}. Branch coaches run every three hours out along the trails, from E-Rantel, Carne and Hollin, to places you have been to yourself; where no one coach goes all the way you change where the lines meet. A coach stands waiting at each stop from half an hour before the first call of the day until half an hour after the last; your horse goes tied behind it. Fares are by distance, per head. Robbers sometimes try it, more often on the wilder trails.${n ? ' It stops at the signpost on the road just below the stable.' : ''}</p>
       <p>You are at <b>${esc(CO.STOPS[from].name)}</b>. It is ${fmtClock(S.t)}. Your money: <b>${fmtCoins(S.coin)}</b>${heads > 1 ? ` · ${heads} of you` : ''}${S.horse ? (g.horseComes(from) ? ` · ${esc(S.horse.name)} goes tied behind the coach` : ` · ${esc(S.horse.name)} is tied up too far from the stop to come along`) : ''}</p>
-      <div class="board">${CO.ORDER.filter((id) => id !== from).map((to) => {
+      <div class="board">${dests.map((to) => {
         const c = CO.nextCoach(from, to, S.t, heads);
         const mins = Math.max(1, Math.round((c.arrive - c.depart) / 60));
-        return `<div class="qcard"><b>To ${esc(CO.STOPS[to].name)}</b><small>next coach ${when(c.depart)} · ${mins} minutes on the road · arrives ${fmtClock(c.arrive)} · robbers ${Math.round(c.risk * 100)}% of the time</small>
+        return `<div class="qcard"><b>To ${esc(CO.STOPS[to].name)}</b><small>next coach ${when(c.depart)} · ${mins} minutes${c.change.length ? `, changing at ${c.change.map(short).join(' and ')}` : ' on the road'} · arrives ${fmtClock(c.arrive)} · ${c.risk > 0 ? `robbers ${Math.max(1, Math.round(c.risk * 100))}% of the time` : 'no robbers on this road'}</small>
           <button class="btn primary" data-go="${to}" ${S.coin < c.fare ? 'disabled' : ''}>${c.depart - S.t > 60 ? 'Wait for it and ride' : 'Ride'} (${fmtCoins(c.fare)})</button></div>`;
       }).join('')}</div>
-      <h3>Timetable</h3>${[true, false].map((west) => {
-        const order = west ? CO.ORDER : [...CO.ORDER].reverse(), start = order[0];
-        return `<p><b>${west ? 'Westbound, to Hollin' : 'Eastbound, to E-Rantel'}</b><br><small>${CO.DEPARTS.map((h) => order.map((id) => clock(h + CO.hours(start, id))).join(' → ')).join('<br>')}</small><br><small class="muted">${order.map((id) => esc(CO.STOPS[id].name.replace(/^the /, ''))).join(' → ')}</small></p>`;
+      ${unknown ? `<p class="muted">The Post's branch coaches run to ${unknown} more place${unknown === 1 ? '' : 's'} you have not been to. Go there once, on foot or on horseback, and the coach will take you there after.</p>` : ''}
+      <h3>Departures from here</h3>${CO.timetable(from).filter((t) => CO.served(S, t.toward)).map((t) => {
+        const L = CO.LINES[t.line], via = t.line === 'post' ? (t.toward === 'hollin' ? CO.ORDER : [...CO.ORDER].reverse()) : null;
+        const calls = via ? via.slice(via.indexOf(from) + 1) : [t.toward];
+        return `<p><b>To ${short(t.toward)}</b> <small class="muted">(${esc(L.name)}${calls.length > 1 ? `, calling at ${calls.slice(0, -1).map(short).join(', ')}` : ''})</small><br><small>${t.times.map(clock).join(' · ')}</small></p>`;
       }).join('')}
       <div class="row">${n ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn" data-close>Done</button></div>`;
     const m = this.open('wide', html, { onClose: () => { if (g.mode === 'dialogue' || g.mode === 'menu') g.mode = 'explore'; if (n) g.endTalk(); } });

@@ -399,7 +399,7 @@ export class Entities {
   syncCoaches() {
     const g = this.g, P = g.player.body.pos;
     this.coaches ||= {};
-    for (const id of CO.ORDER) {
+    for (const id of Object.keys(CO.STOPS)) {
       const at = CO.standAt(id), e = this.coaches[id];
       const want = !g.city && CO.standing(id, g.S.t) && Math.hypot(P.x - at.x, P.z - at.z) < 90 && g.world.hasChunk(Math.floor(at.x) >> 5, Math.floor(at.z) >> 5);
       if (e && (!want || !this.list.includes(e))) { if (this.list.includes(e)) this.remove(e); this.coaches[id] = null; }

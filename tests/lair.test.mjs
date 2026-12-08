@@ -103,7 +103,8 @@ test('taking the Old Iron Mine: its followers submit, the strongest rank highest
   }
   assert.ok(S.cleared.mine, 'the mine counts as cleared');
   assert.ok(!g.guildRequirements().every((r) => r.ok), 'no guild while you hold a lair');
-  assert.ok(!LR.canClaim(S, 'crypt').ok, 'one lair at a time');
+  const c = LR.canClaim(S, 'crypt');
+  assert.ok(c.ok && c.swap === 'mine' && !c.lost, 'one lair at a time: taking another gives the mine up');
   // the members fight as their kind, at their level
   const u = g.lairUnit(sec[0], 'ally');
   assert.equal(u.mid, 'ogre');
@@ -401,4 +402,56 @@ test('the Hillside Cave: beat Brain in it and it can be your lair, with what is 
   assert.ok(S.npcs.brain.away && S.npcs.brain.alive, 'Brain runs, and lives');
   assert.ok(LR.members(S).includes('brain') && LR.members(S).includes(wolf) && LR.members(S).includes(spared));
   for (const id of men.slice(1)) assert.equal(S.made[id].gone, 'dead');
+});
+
+// the elder lich in the Sunken Crypt beaten (its group killed)
+function beatCryptLich(g) {
+  const gi = Q.LOCATIONS.crypt.groups.findIndex((x) => x.some(([m]) => m === 'elder_lich'));
+  g.S.locKilled.crypt = [gi];
+}
+
+test('tired of your lair: take another, and your people and the hoard come with you; what you dug stays', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const mine = LR.members(S), sec = LR.ofRank(S, 'second')[0];
+  LR.hoardAdd(S, 'iron_ore', 12);
+  S.lair.rooms.dens = 1;
+  S.lair.notoriety = 20;
+  beatCryptLich(g);
+  const c = LR.canClaim(S, 'crypt');
+  assert.ok(c.ok && c.swap === 'mine');
+  assert.ok(g.claimLair('crypt'));
+  assert.equal(S.lair.id, 'crypt');
+  assert.ok(LR.holds(S));
+  for (const id of mine) assert.ok(LR.members(S).includes(id), `${S.companions[id].name} came along`);
+  assert.ok(LR.members(S).length <= LR.LAIRS.crypt.beds, 'the crypt\'s old followers stay only while there are beds');
+  assert.equal(LR.hoardN(S, 'iron_ore'), 12, 'the hoard is carried');
+  assert.deepEqual(S.lair.rooms, {}, 'what was dug stays in the mine');
+  assert.equal(S.lair.notoriety, 10, 'word of the new place takes a while to get round');
+  assert.deepEqual(S.lair.left, ['mine']);
+  assert.ok(!S.flags['lair_mine.held'] && S.flags['lair_crypt.held']);
+  for (const id of mine) assert.equal(S.npcs[id].place, 'crypt', 'they live at the crypt now');
+  assert.equal(S.npcs[sec].title, LR.LAIRS.crypt.name);
+  assert.ok(g.log.some((t) => /You leave Old Iron Mine for Sunken Crypt/.test(t)));
+  assert.ok(!LR.canClaim(S, 'crypt').ok, 'it is yours already');
+});
+
+test('a lair held against you is let go for good when you take another: those you raised yourself come with you', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const raised = g.makeLairMember('goblin', { kind: 'made', why: 'Raised by you' });
+  const sec = LR.ofRank(S, 'second')[0], follower = LR.members(S).find((id) => id !== sec && id !== raised);
+  g.lairLose(sec);
+  assert.ok(S.lair.lost);
+  const c = LR.canClaim(S, 'crypt');
+  assert.ok(c.ok && c.swap === 'mine' && c.lost, 'no longer stuck: you may take another');
+  beatCryptLich(g);
+  g.claimLair('crypt');
+  assert.equal(S.lair.id, 'crypt');
+  assert.ok(LR.holds(S));
+  assert.ok(LR.members(S).includes(raised), 'the one you raised follows you to the crypt');
+  assert.ok(!S.made[raised].gone);
+  assert.ok(!LR.members(S).includes(sec) && S.npcs[sec].alive === false, 'the one who beat you keeps the mine');
+  assert.ok(!LR.members(S).includes(follower), 'and the mine\'s followers stay with them');
+  assert.ok(g.log.some((t) => /let Old Iron Mine go for good/.test(t)));
 });

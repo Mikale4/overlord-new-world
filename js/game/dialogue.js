@@ -645,13 +645,16 @@ function landMenu(g, n, ent) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   if (S.estate) return { who: n.name, text: `"You hold a charter already: ${EST.SITES[S.estate.site].name.replace(/^./, (c) => c.toLowerCase())}. The city grants one to a person."`, opts: [back] };
   const mark = Math.max(1, MV.priceFactor(g.monsterReaction(n).react, g.acceptance()));
+  // a feared or shunned monster needs a good name before the office will seal land to it (rpg/estate.js charterBars)
+  const bars = g.charterBars();
+  const barred = bars.length ? `\n\n"For... for one of your kind, the office asks more before it seals land: ${bars.join('; ')}. Come back when the city will vouch for you."\n\n` + bars.map((b) => '✕ ' + b.replace(/^./, (c) => c.toUpperCase())).join('\n') : '';
   return {
     who: n.name,
-    text: `"There is. The city sells charters for tracts beyond the borderlands where nobody has built yet: the land is yours to build up as you please, and whatever you raise on it is yours. Three are open."\n\n${EST.SITE_ORDER.map((k) => `${EST.SITES[k].name}: ${EST.SITES[k].desc}`).join('\n\n')}`,
+    text: `"There is. The city sells charters for tracts beyond the borderlands where nobody has built yet: the land is yours to build up as you please, and whatever you raise on it is yours. Three are open."${barred}\n\n${EST.SITE_ORDER.map((k) => `${EST.SITES[k].name}: ${EST.SITES[k].desc}`).join('\n\n')}`,
     opts: [
       ...EST.SITE_ORDER.map((k) => {
         const P = EST.SITES[k], price = Math.round(P.price * mark);
-        return { label: `Buy the charter: ${P.short} — ${fmtCoins(price)}`, off: S.coin < price, fn: () => {
+        return { label: `Buy the charter: ${P.short} — ${fmtCoins(price)}`, off: S.coin < price || bars.length > 0, fn: () => {
           if (MV.refuses(g.monsterReaction(n).react)) return { who: n.name, text: '"I will not sell to... to whatever you are."', opts: [bye('Leave')] };
           const err = g.buyLand(k, price);
           if (err) return { who: n.name, text: `"${err}"`, opts: [back] };

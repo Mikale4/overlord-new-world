@@ -31,6 +31,21 @@ export const SITES = {
   },
 };
 export const SITE_ORDER = Object.keys(SITES);
+// A feared or shunned monster (data/races.js acceptance) is not sold a charter: the city's land office seals land to a
+// name it will vouch for, and it looks at who stands at the counter, disguise or none (the charter names what you are).
+// Unless the city has heard nothing but good of you and you have made a name: karma 150 or more, standing 40 or more in
+// E-Rantel (sim/monsterview.js standing), a silver plate or better, and no bounty on you there. (This game's rule.)
+export const MONSTER_CHARTER = { karma: 150, standing: 40, rank: 3, rankName: 'silver' };
+// What bars you from a charter: [] when nothing does. c: { acceptance, karma, standing, rank (sim/society.js rankIndex), bounty }
+export function charterBars(c) {
+  if (c.acceptance !== 'hostile' && c.acceptance !== 'shunned') return []; // (an angel, held in awe, is sold one gladly)
+  const M = MONSTER_CHARTER, out = [];
+  if ((c.karma || 0) < M.karma) out.push(`karma ${M.karma} or more (yours is ${c.karma || 0})`);
+  if ((c.standing || 0) < M.standing) out.push(`standing ${M.standing} or more in E-Rantel (yours is ${c.standing || 0})`);
+  if ((c.rank || 0) < M.rank) out.push(`a ${M.rankName} plate or better from the Adventurers' Guild`);
+  if ((c.bounty || 0) > 0) out.push('no bounty on you in E-Rantel');
+  return out;
+}
 
 // What you can build. cost: copper; mat: materials taken from the land's store (the builders buy in any shortfall
 // at three times its worth); days: to build; hands: tenant workers it needs to run; max: how many may stand.

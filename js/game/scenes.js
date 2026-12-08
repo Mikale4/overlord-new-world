@@ -1022,8 +1022,9 @@ export class Scenes {
   // the lair the yielded one was beaten in is free to take, with them as your second (rpg/lair.js)
   takeLairWith(id, lid, next, title) {
     const g = this.g, S = g.S, D = LR.LAIRS[lid];
-    if (!D || !LR.canClaim(S, lid).ok) return [];
-    return [{ label: `Take ${D.name} for your lair, with ${STORY_RECRUITS[id].name.split(' ')[0]} as your second`, fn: () => { g.claimLair(lid, { story: id }); this.say(title, g.lairClaimText(lid), [{ label: 'Continue', fn: next }]); } }];
+    const can = LR.canClaim(S, lid);
+    if (!D || !can.ok) return [];
+    return [{ label: `Take ${D.name} for your lair${can.swap ? ` (giving up ${LR.LAIRS[can.swap].name})` : ''}, with ${STORY_RECRUITS[id].name.split(' ')[0]} as your second`, fn: () => { g.claimLair(lid, { story: id }); this.say(title, g.lairClaimText(lid), [{ label: 'Continue', fn: next }]); } }];
   }
   yield_hamsuke(next) {
     const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S), T = 'The Wise King of the Forest';
@@ -1158,12 +1159,14 @@ export class Scenes {
   lairEnd() { const g = this.g; this.clearActors(); this.active = null; g.mode = 'explore'; g.ui.closeScene(); }
   // The master of a lair beaten in it: take the place?
   lairClaim(lid) {
-    const g = this.g, S = g.S, D = LR.LAIRS[lid], left = g.lairSurvivors(lid);
+    const g = this.g, S = g.S, D = LR.LAIRS[lid], left = g.lairSurvivors(lid), can = LR.canClaim(S, lid), swap = can.swap ? can : null;
     this.lairStart('lair_claim');
+    const old = swap && LR.LAIRS[swap.swap].name;
+    const move = !swap ? '' : swap.lost ? `\n\n${old} is held against you. Take this one and you let ${old} go for good: whoever holds it keeps it, and those who answer to them. Those you raised yourself, and those of the story, leave it to follow you here.` : `\n\nYou hold ${old}. Take this one and you give ${old} up: your people come with you, carrying the hoard, but what you dug out of ${old} stays there.`;
     const kinds = [...new Set(left.map(([m]) => MONSTERS[m].name.toLowerCase() + 's'))];
     const who = left.length ? `What is left of its followers (${left.length}: ${kinds.join(', ')}) has seen it happen, and holds back, watching you, waiting to learn what you are.` : 'Nobody is left in it to argue.';
-    this.say(D.name, `${LR.masterName(lid)} is beaten, in its own lair. ${who}\n\nYou could make this place yours: a lair, governed by you alone. No city will tax it, and no watch will defend it. The Adventurers' Guild will post requests to clear it, its old master's kind will come to take it back, and whoever serves in it will obey you, until one of them thinks they can beat you.\n\n(One lair at a time, and no guild while you hold it.)`, [
-      { label: `Make ${D.name} your lair`, fn: () => { g.claimLair(lid); this.say(D.name, g.lairClaimText(lid), [{ label: 'Continue', fn: () => this.lairEnd() }]); } },
+    this.say(D.name, `${LR.masterName(lid)} is beaten, in its own lair. ${who}\n\nYou could make this place yours: a lair, governed by you alone. No city will tax it, and no watch will defend it. The Adventurers' Guild will post requests to clear it, its old master's kind will come to take it back, and whoever serves in it will obey you, until one of them thinks they can beat you.\n\n(One lair at a time, and no guild while you hold it.)${move}`, [
+      { label: swap ? `Give up ${LR.LAIRS[swap.swap].name} and make ${D.name} your lair` : `Make ${D.name} your lair`, fn: () => { g.claimLair(lid); this.say(D.name, g.lairClaimText(lid), [{ label: 'Continue', fn: () => this.lairEnd() }]); } },
       { label: 'Leave it', fn: () => this.lairEnd() },
     ]);
   }

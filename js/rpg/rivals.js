@@ -59,7 +59,7 @@ const TEMPER = {
   honourable: { race: 0.25, raceDays: [1.5, 3], beat: [6, 10], lost: [-3, 0], backed: [-10, -8], faced: [-5, 10, 0], paid: [-20, -15], duelWon: [-40, 25, 5], duelLost: [-15, 0], spared: [-30, 20, 10], ambush: false },
 };
 export const temperOf = (tm) => TEMPER[tm.temper] || TEMPER.ruthless;
-const RACE_KINDS = new Set(['kill', 'clear', 'bring']);
+const RACE_KINDS = new Set(['kill', 'clear', 'bring', 'hunt']);
 
 // Add the rival teams and their people to a game: a new one, or a save from before they existed.
 export function ensureRivals(S) {

@@ -3,6 +3,7 @@ import { RNG } from '../core/math.js';
 import { RANKS, rankIndex } from './society.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
+import { CONTRACT_TEMPLATES, SEALED, sealedOpen, tierIndex, progressText as contractText } from './contracts.js';
 
 export const DAY = 86400;
 
@@ -30,8 +31,8 @@ export const BOARD_TEMPLATES = [
   { k: 'wolf_cull', rank: 'copper', w: 3, make: (r) => { const n = r.int(3, 6); return { kind: 'kill', title: `Cull the wolves (${n})`, desc: `Wolves are taking livestock along the Carne road. Kill ${n} of them.`, target: { monster: ['wolf', 'dire_wolf'], n }, reward: { coin: 35 * n, pts: 3 + n } }; } },
   { k: 'herbs', rank: 'copper', w: 3, make: (r) => { const n = r.int(5, 10); return { kind: 'bring', title: `Gather Enfine herbs (${n})`, desc: `The apothecaries need Enfine herbs from the edge of the Great Forest of Tob.`, target: { item: 'enfine_herb', n }, reward: { coin: 28 * n, pts: 3 + Math.floor(n / 3) } }; } },
   { k: 'boar_meat', rank: 'copper', w: 2, make: (r) => { const n = r.int(3, 5); return { kind: 'bring', title: `Boar hides (${n})`, desc: `A tanner on the east side wants boar hides.`, target: { item: 'boar_hide', n }, reward: { coin: 30 * n + 20, pts: 3 } }; } },
-  { k: 'deliver_carne', rank: 'copper', w: 2, make: () => ({ kind: 'deliver', title: 'Deliver supplies to Carne', desc: 'Carry a package of tools and salt to the chief of Carne Village.', target: { npc: 'carne_chief', item: 'package' }, give: [['package', 1]], reward: { coin: 90, pts: 4, rep: { carne: 3 } }, days: 4 }) },
-  { k: 'deliver_way', rank: 'copper', w: 1, make: () => ({ kind: 'deliver', title: 'Letter to the waystation', desc: 'Deliver a sealed letter to the keeper of the roadside waystation inn.', target: { npc: 'way_keeper', item: 'letter_carne' }, give: [['letter_carne', 1]], reward: { coin: 50, pts: 2 }, days: 3 }) },
+  { k: 'deliver_carne', rank: 'copper', w: 2, npc: 'carne_chief', make: () => ({ kind: 'deliver', title: 'Deliver supplies to Carne', desc: 'Carry a package of tools and salt to the chief of Carne Village.', target: { npc: 'carne_chief', item: 'package' }, give: [['package', 1]], reward: { coin: 90, pts: 4, rep: { carne: 3 } }, days: 4 }) },
+  { k: 'deliver_way', rank: 'copper', w: 1, npc: 'way_keeper', make: () => ({ kind: 'deliver', title: 'Letter to the waystation', desc: 'Deliver a sealed letter to the keeper of the roadside waystation inn.', target: { npc: 'way_keeper', item: 'letter_carne' }, give: [['letter_carne', 1]], reward: { coin: 50, pts: 2 }, days: 3 }) },
   { k: 'bandits', rank: 'iron', w: 3, make: (r) => { const n = r.int(4, 7); return { kind: 'kill', title: `Road bandits (${n})`, desc: `Bandits prey on travellers on the roads around E-Rantel. Bring them to justice.`, target: { monster: ['bandit', 'bandit_archer'], n }, reward: { coin: 80 * n, pts: 6 + n, rep: { erantel: 4 } } }; } },
   { k: 'goblin_camp', loc: 'goblincamp', rank: 'iron', w: 2, make: () => ({ kind: 'clear', title: 'Destroy the goblin camp', desc: 'A goblin warband has made camp in the northern forest. Scatter it.', target: { loc: 'goblincamp' }, reward: { coin: 650, pts: 14, rep: { carne: 6 }, items: [['buckler', 1], ['hunting_knife', 1]] }, days: 8 }) },
   { k: 'hideout', loc: 'hideout', rank: 'iron', w: 2, once: true, make: () => ({ kind: 'clear', title: 'Investigate the hillside cave', desc: 'Merchants report armed men near a cave in the eastern hills. Find out who they are. (Danger: possibly a mercenary company.)', target: { loc: 'hideout' }, reward: { coin: 1600, pts: 30, rep: { erantel: 8 }, items: [['viper_fang', 1]] }, days: 10 }) },
@@ -47,6 +48,10 @@ export const BOARD_TEMPLATES = [
   { k: 'soul_eater', rank: 'mithril', w: 1, sighted: true, make: () => ({ kind: 'kill', title: 'A Soul Eater on the plains', desc: 'A Soul Eater has been seen in the Katze fog: a beast of bones that feeds on souls, and whose very presence breaks the courage of soldiers. Few teams would take this. Kill it.', target: { monster: ['soul_eater'], n: 1 }, reward: { coin: 16000, pts: 150, rep: { temple: 12, erantel: 8 } }, sighted: true, days: 12 }) },
   { k: 'crypt', loc: 'crypt', rank: 'platinum', w: 1, make: () => ({ kind: 'clear', title: 'The Sunken Crypt', desc: 'An old crypt at the edge of the Katze Plains spews undead. Something intelligent commands them. Destroy it.', target: { loc: 'crypt' }, reward: { coin: 9000, pts: 90, rep: { temple: 15, erantel: 10 }, items: [['saint_vestments', 1]] }, days: 15 }) },
 ];
+
+// The structured contracts (sim/contracts.js): hunts at real spots, chains of stages, scaling and fixed levels, wanted
+// posters, and the sealed tiers above Adamantite.
+BOARD_TEMPLATES.push(...CONTRACT_TEMPLATES);
 
 export const EXAMS = {
   exam_silver: { kind: 'bring', title: 'Promotion exam: Silver', desc: 'Show the guild you can handle real danger: slay an ogre in the Great Forest and bring back its tusk.', target: { item: 'ogre_tusk', n: 1 }, reward: { coin: 200, pts: 0, promote: true , items: [['kite_shield', 1]] }, giver: 'guild' },
@@ -69,7 +74,8 @@ export const PERSONAL = {
 let qid = 1;
 export function makeQuestFromTemplate(tpl, r, t, extra = {}) {
   const q = tpl.make(r);
-  return { id: `q${Date.now() % 100000}_${qid++}`, tpl: tpl.k, rank: tpl.rank, giver: 'guild', place: 'erantel', state: 'board', posted: t, deadline: t + (q.days || 6) * DAY, progress: 0, ...q, ...extra };
+  if (!q) return null; // a contract with nowhere on the map to send you (sim/hunting.js pickSite)
+  return { id: `q${Date.now() % 100000}_${qid++}`, tpl: tpl.k, rank: tpl.rank, ...(tpl.tier ? { tier: tpl.tier } : {}), giver: 'guild', place: 'erantel', state: 'board', posted: t, deadline: t + (q.days || 6) * DAY, progress: 0, ...q, ...extra };
 }
 
 // Regenerate the E-Rantel board each morning: remove expired and NPC-taken quests, add new ones.
@@ -91,20 +97,26 @@ export function refreshBoard(S, t, rngSeed) {
       }
     }
   }
-  const want = 7;
+  // seven requests, and up to three wanted posters beside them
+  const want = 7, posters = 3;
+  const count = (p) => S.board.filter((q) => !q.team && !!q.poster === p).length;
   let guard = 0;
-  while (S.board.length < want && guard++ < 40) {
-    const tpl = r.weighted(BOARD_TEMPLATES, (x) => boardWeight(x, S.rank));
+  while ((count(false) < want || count(true) < posters) && guard++ < 60) {
+    const wantPoster = count(false) >= want;
+    const tpl = r.weighted(BOARD_TEMPLATES, (x) => (!!x.poster === wantPoster ? boardWeight(x, S.rank, S) : 0));
+    if (!tpl || !!tpl.poster !== wantPoster || !(boardWeight(tpl, S.rank, S) > 0)) continue;
     // one sighting of a kind at a time: on the board, or out with you
     if (tpl.sighted && [...S.board, ...S.quests].some((q) => q.tpl === tpl.k && q.state !== 'done')) continue;
     if (tpl.once && (S.questsDone.includes(tpl.k) || S.board.some((q) => q.tpl === tpl.k) || S.quests.some((q) => q.tpl === tpl.k))) continue;
     if (tpl.k === 'hideout' && S.flags['hideout.massacre']) continue;
     if (tpl.loc && (clearPaidFor(S, tpl.loc, t) || [...S.board, ...S.quests].some((q) => q.kind === 'clear' && q.target.loc === tpl.loc && q.state !== 'done'))) continue;
+    if (tpl.contract && S.quests.some((q) => q.tpl === tpl.k && q.state === 'active')) continue; // one of it out with you already
+    if (tpl.npc && S.npcs?.[tpl.npc] && !S.npcs[tpl.npc].alive) continue; // nobody left to deliver to
     // never the same request twice over, and no more than two of a kind at once
     const same = S.board.filter((q) => q.tpl === tpl.k);
-    if (same.length >= 2) continue;
+    if (same.length >= (tpl.contract ? 1 : 2)) continue;
     const q = makeQuestFromTemplate(tpl, r, t);
-    if (same.some((o) => o.title === q.title)) continue;
+    if (!q || same.some((o) => o.title === q.title)) continue;
     S.board.push(q);
   }
   void day;
@@ -112,9 +124,21 @@ export function refreshBoard(S, t, rngSeed) {
 
 // How likely a request is to be posted: the board leans to work at your rank (the guild posts for every rank, but
 // most of all for what its best are there for), and only now and then something more than one rank beyond you.
-export function boardWeight(tpl, rank) {
-  const d = rankIndex(tpl.rank) - Math.max(1, rankIndex(rank)); // above you +, below you -
-  return tpl.w * (d > 1 ? 0.15 : d === 1 ? 0.5 : d === 0 ? 2.5 : d === -1 ? 1.5 : d === -2 ? 0.8 : 0.15);
+// Sealed requests (above Adamantite) go up only where the plates who may see them will: none below Orichalcum, now and
+// then for an Orichalcum (what Adamantite leads to), and for an Adamantite as their own work once that tier is open
+// to them (the next one up as often as a rank above you).
+export function boardWeight(tpl, rank, S = null) {
+  const ri = Math.max(1, rankIndex(rank));
+  if (tpl.tier && SEALED[tpl.tier]) {
+    if (ri < rankIndex('orichalcum')) return 0;
+    if (rank !== 'adamantite') return tpl.tier === 'calamity' ? tpl.w * 0.1 : 0;
+    const open = S ? sealedOpen(S, tpl.tier) : tpl.tier === 'calamity';
+    if (open) return tpl.w * 2.5;
+    const below = Object.keys(SEALED).find((k) => SEALED[k].i === SEALED[tpl.tier].i - 1);
+    return !below || (S && sealedOpen(S, below)) ? tpl.w * 0.5 : 0;
+  }
+  const d = tierIndex(tpl.rank) - ri; // above you +, below you -
+  return tpl.w * (d > 1 ? 0.15 : d === 1 ? 0.5 : d === 0 ? 2.5 : d === -1 ? 1.5 : d === -2 ? 0.6 : d === -3 ? 0.15 : 0.05);
 }
 // The monsters of the sightings you hold: likelier to be met where they were seen (game/entities.js rollGroup).
 export function soughtMonsters(S) {
@@ -166,6 +190,7 @@ export function questProgressText(q, ctx) {
   if (q.kind === 'abroad') return `Carry ${ITEMS[T.item]?.name || 'it'} abroad`;
   if (q.kind === 'errand') return `Take it to ${T.name}, on ${T.floorName} of the Tomb`; // game/floor.js: handed over in person
   if (q.kind === 'saga') return q.note || ''; // a story of its own (sim/savior.js): game.js keeps the line up to date
+  if (q.kind === 'hunt') return contractText(q); // a guild contract (sim/contracts.js)
   return '';
 }
 export function questReady(q, ctx) {
@@ -175,6 +200,7 @@ export function questReady(q, ctx) {
   if (q.kind === 'clear') return q.progress > 0;
   if (q.kind === 'collect') return q.progress > 0;
   if (q.kind === 'watch' || q.kind === 'scout') return q.progress >= T.n;
+  if (q.kind === 'hunt') return q.progress > 0; // a felon you never said what to do with is brought in alive (game.js completeQuest)
   return false;
 }
 export function onKillForQuests(S, mid) {

@@ -22,6 +22,7 @@ import { MONSTERS, rollLoot } from '../data/monsters.js';
 import { buildRoster, remember, scheduleFor, GOODWILL, ROLE_INFO } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
+import * as KT from '../sim/contracts.js';
 import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME, EVENT_BY_ID } from '../sim/director.js';
 import { Live } from './live.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
@@ -1565,8 +1566,8 @@ export class Game {
   // Battle units for a group's members, each tied to its model in the world (a group shows at most four; the
   // rest stand with the leader).
   packUnits(pack, o = {}) {
-    return pack.members.map(([mid, lvl], i) => {
-      const u = unitFromMonster(mid, 'enemy', { lvl }), e = pack.ents[i];
+    return pack.members.map(([mid, lvl, name], i) => {
+      const u = unitFromMonster(mid, 'enemy', { lvl, name }), e = pack.ents[i];
       if (e) u.ent = e;
       if (e?.hpLeft != null) u.hp = Math.max(1, Math.min(u.hp, Math.round(e.hpLeft))); // wounded already (a fight you watched: game/brawl.js)
       u.wp = (e || pack.ents[0])?.body.pos; Object.assign(u, o);
@@ -1732,7 +1733,7 @@ export class Game {
     }
     const fight = this.startBattle({
       enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : undefined,
-      title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
+      title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${pack.members[0][2] || MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
@@ -1751,6 +1752,7 @@ export class Game {
               (S.locKilled[p.loc] ||= []).push(p.gi);
               if (!Q.locGroupsLeft(S, p.loc)) this.locationCleared(p.loc); // (a group whose leader is gone for good is not waiting there)
             }
+            if (p.contract) this.contractGroupBeaten(p); // a guild contract's (sim/contracts.js)
           } else if (res.state === 'fled') { p.cool = 12; p.state = 'return'; }
         }
         if (res.state === 'victory') this.lairAfterFight(packs);
@@ -1767,6 +1769,40 @@ export class Game {
     if (lid === 'goblincamp') this.factionRep('carne', 5);
     if (lid.startsWith('savior_')) this.saviorCleared(lid);
     if (lid === 'cemetery') { this.setFlag('zurrernorn.gone', 1); this.rumor('zurrernorn_broken', 'somebody went down into the old mausoleum in the cemetery and killed the cult hiding there. Zurrernorn, the guards say. Dead-raisers.', 'erantel'); this.factionRep('erantel', 8); }
+  }
+  // ------------------------------------------------------------------ guild contracts (sim/contracts.js)
+  // A visit stage's spot reached: what is there, and where the trail goes next.
+  contractFound(q, text) {
+    const st = KT.curStage(q), next = st ? ` Next: ${st.note.replace(/^./, (c) => c.toLowerCase())}, in ${st.site.where}.` : '';
+    this.journal(`${q.title}: ${text}${next}`, true);
+    if (this.mode === 'explore' && !this.ui.modalOpen()) this.ui.choice(`${q.title}\n\n${text}${next}`, [{ label: 'Note it in your journal', fn: () => {} }]);
+  }
+  // One of a contract's groups beaten.
+  contractGroupBeaten(p) {
+    const S = this.S, q = S.quests.find((x) => x.id === p.qid && x.state === 'active');
+    if (!q || p.contract !== `${q.id}:${q.stage}`) return;
+    const r = KT.groupBeaten(q, p.gi);
+    if (!r) { const n = KT.groupsLeft(q); this.journal(`${q.title}: ${n} group${n === 1 ? '' : 's'} left here.`); return; }
+    if (r === 'stage') { const st = KT.curStage(q); this.journal(`${q.title}: done here. Next: ${st.note.replace(/^./, (c) => c.toLowerCase())}, in ${st.site.where}.`, true); return; }
+    if (q.bounty && !q.bounty.beast) { setTimeout(() => this.bountyChoice(q), 0); return; }
+    this.journal(`${q.title}: done. Report to the Adventurers' Guild in E-Rantel.`, true);
+  }
+  // A wanted felon beaten and at your feet: bring them in alive (more pay, and what the law is for), finish them (the
+  // poster allows it, or halves the pay if it wants them alive), or take what they offer to be let go (the contract is
+  // given up, the guild hears of it, and the underworld remembers you kindly).
+  bountyChoice(q) {
+    const S = this.S, B = q.bounty, br = KT.bribe(q);
+    if (!S.quests.includes(q) || B.took) return;
+    const pay = (took) => fmtCoins(KT.bountyPay({ ...q, bounty: { ...B, took } }).coin || 0);
+    this.ui.choice(`${B.name} is down, beaten and bleeding, and out of fight. ${B.alive === 'only' ? 'The poster wants them alive.' : 'The poster says dead or alive.'}\n\n"${br > 0 ? `I have ${fmtCoins(br)} buried where nobody will find it. It's yours. Just let me walk away.` : 'Let me go. Please.'}"`, [
+      { label: `Bind them and bring them in alive (${pay('alive')})`, fn: () => { B.took = 'alive'; this.journal(`You bind ${B.name} and march them back towards E-Rantel. Report to the guild for the bounty.`, true); } },
+      { label: `Finish them (${pay('dead')})`, fn: () => { B.took = 'dead'; this.journal(`${B.name} will not hurt anyone again. Report to the guild with proof.`, true); } },
+      { label: `Take the ${fmtCoins(br)} and let them go`, fn: () => {
+        S.coin += br; CH.addKarma(S.player, -10); this.factionRep('underworld', 4); this.factionRep('guild', -3);
+        q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q);
+        this.journal(`You let ${B.name} go for ${fmtCoins(br)}. The guild will not hear it from you, but it hears things.`, true);
+      } },
+    ]);
   }
   // World Savior's bone-chained coffer (sim/savior.js). Touched while its chains hold: the first time, you find them
   // and the quest begins; after that, how far you have got.
@@ -4722,8 +4758,11 @@ export class Game {
     const S = this.S;
     return { count: (id) => CH.invCount(S.inv, id), npcName: (id) => S.npcs[id]?.name || id, groupsLeft: (lid) => Q.locGroupsLeft(S, lid) };
   }
+  // The party's level, for a contract that scales to it (sim/contracts.js): the average of everyone with you.
+  partyLevel() { const cs = this.partyChars(); return cs.reduce((s, c) => s + CH.totalLevel(c), 0) / Math.max(1, cs.length); }
   acceptQuest(q) {
     const S = this.S;
+    if (q.scale && !q.scaled) { KT.fixLevel(q, this.partyLevel()); this.journal(`"${q.title}" is set to your party: level ${q.lvl}, for ${fmtCoins(q.reward.coin || 0)} and ${q.reward.pts || 0} guild points.`); }
     q.state = 'active'; q.accepted = S.t;
     S.board = S.board.filter((x) => x !== q);
     if (!S.quests.includes(q)) S.quests.push(q);
@@ -4740,6 +4779,10 @@ export class Game {
   completeQuest(q) {
     const S = this.S;
     this.sfx('quest');
+    // a wanted felon: brought in alive, or dead (sim/contracts.js bountyPay); a choice never made (the game was left
+    // while it was asked) counts as alive, since they were beaten and bound
+    if (q.bounty && !q.bounty.beast) { q.bounty.took ||= 'alive'; q.reward = KT.bountyPay(q); CH.addKarma(S.player, q.bounty.took === 'alive' ? 3 : -2); }
+    KT.noteSealedDone(S, q);
     const R = q.reward || {};
     if (q.kind === 'bring') CH.invRemove(S.inv, q.target.item, q.target.n);
     if (q.kind === 'deliver') CH.invRemove(S.inv, q.target.item, q.target.n || 1);

@@ -8,6 +8,7 @@ import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
 import { regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
 import { LOCATIONS, groupGone, soughtMonsters } from '../sim/quests.js';
+import * as CT from '../sim/contracts.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
@@ -496,11 +497,11 @@ export class Entities {
   addPack(o) {
     const pack = { id: 'p' + this.packSeq++, ents: [], state: 'wander', cool: 0, ...o };
     const shown = pack.members.slice(0, pack.show || 4); // a group shows four of its members, unless it says otherwise
-    shown.forEach(([mid], i) => {
+    shown.forEach(([mid, , named], i) => {
       const x = pack.home.x + (i % 2) * 1.5 - 0.5, z = pack.home.z + Math.floor(i / 2) * 1.5 - 0.5;
       const y = this.groundY(Math.floor(x), Math.floor(z), pack.home.y) ?? pack.home.y;
       const m = MONSTERS[mid];
-      const ent = this.makeEnt('monster', modelForMonster(mid), x + 0.5, y, z + 0.5, { packId: pack.id, mid, speed: (m.move || 4) * 0.75 + (m.tags.includes('beast') ? 1.2 : 0), name: m.name, leader: i === 0, idx: i });
+      const ent = this.makeEnt('monster', modelForMonster(mid), x + 0.5, y, z + 0.5, { packId: pack.id, mid, speed: (m.move || 4) * 0.75 + (m.tags.includes('beast') ? 1.2 : 0), name: named || m.name, leader: i === 0, idx: i });
       pack.ents.push(ent);
     });
     this.packs.push(pack);
@@ -544,6 +545,35 @@ export class Entities {
     }
   }
   dropLoc(lid) { for (const p of this.packs.filter((q) => q.loc === lid)) this.removePack(p); }
+  // The guild contracts you hold (sim/contracts.js): the groups of the stage you are on stand at its spot while you
+  // are near (each a little apart from the next, out of earshot of each other's fight), and stay beaten once beaten; a
+  // visit stage is done when you reach its spot. A contract given up, done or failed takes its groups with it.
+  syncContracts() {
+    const S = this.g.S, P = this.g.player.body.pos, w = this.g.world, live = new Set();
+    for (const q of S.quests) {
+      if (q.state !== 'active' || q.kind !== 'hunt' || q.progress) continue;
+      const st = CT.curStage(q);
+      if (!st) continue;
+      if (st.visit) { const found = CT.visitAt(q, P.x, P.z); if (found) this.g.contractFound?.(q, found); continue; }
+      const key = `${q.id}:${q.stage}`;
+      if (Math.hypot(st.site.x - P.x, st.site.z - P.z) > 110) continue;
+      live.add(key);
+      if (!w.hasChunk(st.site.x >> 5, st.site.z >> 5)) continue;
+      st.groups.forEach((g, gi) => {
+        if (q.killed.includes(gi) || this.packs.some((p) => p.contract === key && p.gi === gi)) return;
+        const ring = st.groups.length > 1 ? 13 : 0;
+        for (let k = 0; k < 6; k++) { // a dry, standable spot on the ring (or near the middle)
+          const a = (gi / st.groups.length) * Math.PI * 2 + 0.6 + k * 0.35, rr = Math.max(0, ring - (k >> 1) * 3);
+          const hx = Math.round(st.site.x + Math.sin(a) * rr), hz = Math.round(st.site.z + Math.cos(a) * rr);
+          const y = w.surfaceY(hx, hz);
+          if (y == null || w.isWater(hx, y - 1, hz)) continue;
+          this.addPack({ members: CT.packMembers(q, g), home: { x: hx, y, z: hz }, r: 5, wander: false, contract: key, qid: q.id, gi, aggro: 9 });
+          break;
+        }
+      });
+    }
+    for (const p of [...this.packs]) if (p.contract && !live.has(p.contract)) this.removePack(p);
+  }
   // Clementine, out in the world before the night she goes to the Bareare shop (days 0 to 5): each day at one of the
   // dead places, the edge of the Katze Plains, the Sunken Crypt, or E-Rantel's cemetery (where she is each day is this
   // game's). She minds her own business: she fights only if you start it.
@@ -782,6 +812,7 @@ export class Entities {
       this.syncNPCs(); this.syncCompanions(); this.syncHorses(); this.syncCoaches();
       if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
         this.syncLocations();
+        this.syncContracts();
         this.syncStory();
         this.spawnT -= 0.6;
         if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }

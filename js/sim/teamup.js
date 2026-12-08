@@ -78,9 +78,9 @@ export function jobsFor(S, tid, t = S.t) {
   if (!tm) return [];
   const ri = rankIndex(tm.rank);
   const ok = BOARD_TEMPLATES.filter((tpl) => {
-    if (tpl.once || rankIndex(tpl.rank) > ri) return false;
+    if (tpl.once || tpl.contract || rankIndex(tpl.rank) > ri) return false; // the guild's contracts (sim/contracts.js) are not team work
     const probe = tpl.make(new RNG(1));
-    if (probe.kind !== 'kill' && probe.kind !== 'clear') return false;
+    if (!probe || (probe.kind !== 'kill' && probe.kind !== 'clear')) return false;
     if (S.quests?.some((q) => q.tpl === tpl.k && q.state === 'active')) return false;
     if (probe.kind === 'clear') { const L = LOCATIONS[probe.target.loc]; if (L?.flagGone && S.flags?.[L.flagGone]) return false; }
     if (tpl.k === 'goblin_camp' && S.cleared?.goblincamp && S.cleared.goblincamp > t - 10 * DAY) return false;

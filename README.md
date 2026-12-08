@@ -969,6 +969,52 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     counts too (the mine's troll for Platinum, the crypt's Elder Lich for Orichalcum); a board bounty on wolves or
     bandits counts only the ones killed after you took it. Saves with such a contract stuck open count it on load
     (tests/clear_quests.test.mjs).
+  - **The board's contracts** (sim/contracts.js). Each morning the board posts **seven requests and three wanted
+    posters**. They lean to your plate: about half are your own rank, most of the rest one rank either side, and now
+    and then something far below or above. You may take up to one rank above your own.
+    - **54 contracts and 21 wanted posters**, from Copper to the sealed tiers, on top of the 20 older bounties and
+      clearings. Copper has
+      goblin scouts, a wolf den, mushrooms, timber and medicine for Hollin. Iron has a bandit camp, the risen dead of
+      a farm and a boar brood. Silver has a lost patrol, deserters and a quagoa raid. Gold has a hobgoblin warband,
+      hell hounds and grave-robbers. Platinum has the quagoa below, false knights burning villages and a barrow
+      guard. Mithril has a frost dragon called Rimescale, a demon gate, shadow demons and a Theocracy team. Orichalcum
+      has a Death Knight, Soul Eaters, a botched summoning and a renegade Imperial general. Adamantite has a Skeletal
+      Dragon, the Black Procession, a shadow court and a mated pair of frost dragons.
+    - **Hunts at real places.** A hunt sends you to a spot on the map, picked from ground where its quarry lives (the
+      mountains for dragons, the Katze Plains for the dead) and away from the dungeons and camps that have guards of
+      their own. The board says where ("the eastern hills, about 80 paces south-west of the Hillside Cave"). The map,
+      the mini-map and the tracker point there. When you come near, its groups are on the ground, and a group beaten
+      stays beaten.
+    - **Chains.** Some contracts come in stages. You find a place first (a burned village, an opened barrow, a frozen
+      hamlet), and a pop-up says what you found there and where the trail goes. Then you fight your way along it, up
+      to the one in charge. The quest log shows "Stage 2 of 3" and how many groups are left.
+    - **Scaling and fixed.** A scaling contract has a level band (the grave-robbers, level 14 to 20). When you take
+      it, it is set to your party's average level within that band, for good. Its pay rises with the level (the board
+      shows "about" what it would pay you now). A fixed contract is the same for everyone: the hell hounds are level 15
+      whoever goes, and the Death Knight is 35.
+    - **Who posts it.** Every contract names a patron: E-Rantel's citizens, Carne, Hollin, the temples, the Crown, the
+      dwarves or the Theocracy. That patron's standing with you rises when it is done, more for higher work. Higher
+      work also pays items: scrolls, and a piece of equipment of the right tier from Platinum up.
+    - **Wanted posters.** Felons with a price on their head: a bandit, a deserter, a death-cultist, a renegade mage, a
+      mercenary captain, an assassin, a rogue Scripture caster, and a necromancer above Adamantite. Each poster rolls a
+      name ("Sigrun 'Red Hand' Dunkel"), a crime and where they were last seen. Some say dead or alive, and some want
+      them alive for trial. Beaten, a felon is at your feet and you choose:
+      - bring them in alive: half as much again, or the full bounty on an alive-only poster;
+      - finish them: the full bounty, or half if the poster wanted them alive;
+      - take their bribe and let them go: 60% of the bounty in coin. You lose karma and guild standing, the
+        underworld thinks better of you, and the contract is gone.
+
+      Beasts with names are posted too: Old Scar the dire wolf, Grey Mother the troll, Cinder the hell hound, the
+      Lantern Lich, Whitewing the frost dragon, the Black Knight of the Katze, the Bone Wyrm.
+    - **Sealed: above Adamantite.** The guildmaster seals three tiers of work beyond Adamantite. Only an Adamantite
+      plate may take them, and each tier opens once you have done two of the one below.
+      - **Calamity**, a threat to a city: two Skeletal Dragons together, an army of the dead.
+      - **Cataclysm**, a threat to a nation: the Ice-Throne dragon and its brood, a fallen order of Death Knights.
+      - **Legend**, out of the old stories: the Grave-King of the deep fog (level 78 to 92).
+
+      An Orichalcum plate glimpses a Calamity request now and then, and an Adamantite plate sees the next tier up
+      before it opens; the card says what it takes. Rival teams may race you for a contract, as for any other job
+      (tests/contracts.test.mjs).
 - Trade, haggle, sell loot; rent inn rooms (and sleep in the bed you paid for), eat, rest.
 - Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty). It is marked on both maps
   with a blue house sign labelled "Your home", and the town map's legend lists it first, with its name and door.

@@ -95,6 +95,36 @@ export function nearestGround(quarry, x, z) {
   return { x: best.x, z: best.z, d: Math.hypot(best.x - x, best.z - z), night: best.night, area: AREA_NAME[best.key] || 'the wilds' };
 }
 
+// Ground a guild contract can send you to (sim/contracts.js): a cell where packs roam by day, in one of these
+// encounter areas, and well clear of the places that keep their own guards (the dungeons, the camp, the Tomb, the
+// bone-chained coffer and the armies' camps on the Katze Plains), so a contract's quarry never stands among another
+// fight's. near/dist: within that many paces of an earlier stage's spot. Returns { x, z, key, area, where } or null.
+const KEEP_CLEAR = [
+  ...['nazarick', 'goblincamp', 'hideout', 'mine', 'crypt', 'wiseking', 'proving'].map((k) => [PLACES[k].x, PLACES[k].z, 60]),
+  [860, 960, 75], [790, 878, 40], [968, 846, 40], // the coffer and its chains (sim/savior.js); the war camps (rpg/war.js)
+];
+export function pickSite(rng, regions, near = null, dist = [60, 120]) {
+  const ok = grid().filter((c) => c?.day && regions.includes(c.day) && c.x > 48 && c.z > 48 && c.x < WORLD.X - 48 && c.z < WORLD.Z - 48
+    && !KEEP_CLEAR.some(([x, z, r]) => Math.hypot(c.x - x, c.z - z) < r));
+  let pool = ok;
+  if (near) {
+    const inRing = ok.filter((c) => { const d = Math.hypot(c.x - near.x, c.z - near.z); return d >= dist[0] && d <= dist[1]; });
+    pool = inRing.length ? inRing : [...ok].sort((a, b) => Math.hypot(a.x - near.x, a.z - near.z) - Math.hypot(b.x - near.x, b.z - near.z)).slice(0, 6);
+  }
+  if (!pool.length) return null;
+  const c = rng.pick(pool);
+  return { x: c.x, z: c.z, key: c.day, area: AREA_NAME[c.day] || 'the wilds', where: whereIs(c.x, c.z, c.day) };
+}
+// "the eastern hills, north-east of the Hillside Cave": the area, and the bearing from the nearest place you know.
+const LANDMARKS = ['carne', 'hollin', 'erantel', 'waystation', 'goblincamp', 'hideout', 'mine', 'crypt', 'greenclaw', 'wiseking', 'proving'];
+export function whereIs(x, z, key) {
+  let best = null, bd = 1e9;
+  for (const k of LANDMARKS) { const P = PLACES[k], d = Math.hypot(P.x - x, P.z - z); if (d < bd) { bd = d; best = P; } }
+  const area = AREA_NAME[key] || 'the wilds';
+  const name = /^(Sunken|Old|Goblin|Roadside|Proving|Hillside|Great)/.test(best?.name || '') ? 'the ' + best.name : best?.name;
+  return best ? `${area}, ${bd < 70 ? 'near' : `about ${Math.round(bd / 10) * 10} paces ${bearing(best.x, best.z, x, z)} of`} ${name}` : area;
+}
+
 // Compass words for a bearing from (x, z) to (tx, tz); north is -z.
 export function bearing(x, z, tx, tz) {
   const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];

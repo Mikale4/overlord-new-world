@@ -39,6 +39,7 @@ const text = (g, q) => Q.questProgressText(q, g.questCtx());
 
 test('the mine cleared before you took the contract: report it and be paid, once', () => {
   const g = makeGame(), S = g.S;
+  S.rank = 'gold'; // the mine is gold-plate work: the board offers it most to gold plates
   g.locationCleared('mine'); // the troll and the ogres, beaten on your own account
   S.t += 2 * DAY;
   const q = contract(g, 'mine');

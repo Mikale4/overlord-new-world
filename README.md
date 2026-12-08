@@ -1102,7 +1102,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   quiet crimes (theft, pickpocketing, trespass), each one rolls whether they saw it, from where they face, the
   walls between you, the light, your stealth and whether you were running. A crime in front of someone is nearly
   always seen; one behind their back often isn't. A fight or a killing is loud: everyone within 20 paces knows.
-  Killing someone in their sleep is quiet.
+- **Attacking someone in their sleep** is a fight like any other, with a sneak attack's advantage: it opens as an
+  ambush (below), so your side gets a full round before they move and they wake off guard, every blow landing
+  like a sneak attack until their own first turn. The prompt shows their level and the danger to you first.
+  Someone stronger than you is not made weaker by being asleep, and guards close by join in. Momon and Nabe never
+  go to bed: at night they are in their room at the inn, awake (Nabe keeps watch, and there is no one under
+  Momon's armour who needs sleep).
 - **Sneaking up on people.** Walk (don't run) up behind someone awake who hasn't noticed you and the prompt reads
   "Sneak up on … (unseen)". From there you can pick their pocket with a better chance (+25%), attack from behind
   (the fight opens as an ambush, below), speak to them, or leave them be. A failed pick makes them spin round.

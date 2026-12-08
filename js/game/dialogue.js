@@ -1306,7 +1306,7 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
   if (verb) for (const t of victims) g.crime('assault', place, t, `${verb} ${t.name}`, 60);
   const heroes = enemies.some((u) => ['ainz', 'shalltear', 'gazef', 'death_knight'].includes(u.mid));
   g.startBattle({
-    enemies, title: (enemies.length > 1 ? `${enemies[0].name} and others` : enemies[0].name) + (o.surprise ? ' (caught unaware)' : ''), canFlee: !heroes,
+    enemies, title: (enemies.length > 1 ? `${enemies[0].name} and others` : enemies[0].name) + (o.asleep ? ' (caught asleep)' : o.surprise ? ' (caught unaware)' : ''), canFlee: !heroes,
     surprise: o.surprise ? 'ally' : null,
     meta: { lethal: heroes && !o.caught, npcFight: true, ...(o.caught ? { take: 0.6, caught: true } : {}) },
     onEnd: (res, battle) => {
@@ -1337,23 +1337,27 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
 }
 
 // ------------------------------------------------------------------ other conversations
+// Attacking someone in their bed: a fight like any other, but you strike first. It is an ambush (rpg/combat.js
+// opening): your side gets a full round before they move, and they wake off guard, so until their own first turn
+// every blow against them lands like a sneak attack. Someone stronger than you is still stronger than you.
+function sleepAttack(g, n, ent) {
+  const foes = npcFightEnemies(g, [n]), th = g.threat(foes, [], { surprise: true });
+  return {
+    who: n.name,
+    text: `Attack ${n.name} while they sleep? You get the first blows, and they wake off guard, but after that it is a fight like any other: if they are stronger than you, being asleep will not save them. This is a crime, and people will remember it.\n\n${sizeUp(g, foes, th)}`,
+    opts: [
+      { label: 'Yes, attack', threat: th, fn: () => { ent.state = 'idle'; ent.lying = false; ent.doze = false; startNPCFight(g, [n], n.place, 'attacked', { surprise: true, asleep: true }); return null; } },
+      { label: 'No', fn: () => sleeping(g, n, ent) },
+    ],
+  };
+}
 function sleeping(g, n, ent) {
   return {
     who: n.name, sub: 'Asleep', text: `${n.name} is asleep.`,
     opts: [
       { label: 'Wake them', fn: () => { remember(n, dayOf(g.S.t), 'Woke me up in the night', { aff: -6 }); ent.state = 'idle'; ent.lying = false; ent.woke = 30; return npcMenu(g, n, ent); } },
       { label: `Search their pockets (${Math.round(pickChance(g, n, true) * 100)}%)`, fn: () => pickpocket(g, n, ent, true) },
-      { label: 'Kill them in their sleep', fn: () => ({
-        who: n.name, text: 'Murder a sleeping person? Your karma will suffer, and if anyone sees, you will be hunted.',
-        opts: [{ label: 'Do it', fn: () => {
-          g.npcDie(n.id, `Murdered in their sleep by ${g.S.player.name}`);
-          CH.addKarma(pc(g), -80); CH.addDeed(pc(g), 'murders', 1);
-          const seen = g.crime('murder', n.place, null, `murdered ${n.name} in their sleep`, 500, { quiet: true });
-          g.chronicle(`${n.name} was found murdered in bed${seen ? `; witnesses name ${g.S.player.name}` : '. No one saw the killer'}.`, n.place, { seen: true });
-          if (!n.city) g.rumor('murder_' + n.id, `${n.name} was murdered in bed${seen ? ` by a stranger called ${g.S.player.name}` : ''}.`, n.place in g.S.markets ? n.place : 'erantel');
-          return null;
-        } }, { label: 'No', fn: () => null }],
-      }) },
+      { label: 'Attack them in their sleep', threat: g.threat(npcFightEnemies(g, [n]), [], { surprise: true }), fn: () => sleepAttack(g, n, ent) },
       bye('Leave them'),
     ],
   };

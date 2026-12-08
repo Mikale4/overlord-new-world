@@ -245,9 +245,17 @@ export function buildRoster(plan, seed = 4127) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// People who never go to bed: Momon (there is no one under the armour who needs sleep) and Nabe (who keeps watch
+// over him). At night they are in their room at the inn, awake, where others would be asleep.
+export const SLEEPLESS = new Set(['momon', 'nabe']);
+export const sleepsNot = (n) => !!n.sleepless || SLEEPLESS.has(n.id);
 // Daily routines. Returns {act, anchor} where anchor is resolved to world coordinates by resolveAnchor.
 // act: sleep | home | work | field | social | tavern | patrol | guard | pray | wander | play | away
 export function scheduleFor(n, hour, day, story = {}) {
+  const s = routine(n, hour, day, story);
+  return s.act === 'sleep' && sleepsNot(n) ? { act: 'home', anchor: s.anchor === 'bed' ? 'bed' : 'home' } : s;
+}
+function routine(n, hour, day, story) {
   const h = hour;
   if (n.away) return { act: 'away', anchor: null };
   if (n.muster) return { act: 'guard', anchor: 'muster' }; // called out to stand with you against raiders (game.js raidMeet)

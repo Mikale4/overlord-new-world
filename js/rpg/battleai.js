@@ -309,6 +309,12 @@ export const BattleAI = {
       v += Math.min((amt - missing) * 0.5, room) * 0.5 * (inc > 0 ? 1 : 0.25) * Math.max(0.3, need);
     }
     if (t.isPlayer) v *= 1.15;
+    // A healer (a cleric, priest, bard or shaman: the support style) is the party's mender before it is anything else:
+    // once a friend is under half, mending them comes first, ahead of a blow of a little more. (A ghost cleric's faint
+    // life heals are half her dark ones; weighed HP for HP against Dark Cure on a foe, they never won, and she
+    // watched Clementine sink to a third.) Wounds carry out of the fight, and from wave to wave of a gauntlet. Under a
+    // third, a friend is a bad turn from falling: no wraith conjured then while they wait.
+    if (src.style === 'support' && f < 0.5) v *= f < 0.35 ? 2.6 : 2.1;
     // a summoned thing that fades in a turn or two is not worth a party member's turn to mend (the cleric on Auto
     // spent its MP on wraiths with three turns left)
     if (t.summoner && t.summonTurns && t.summonTurns < 90) v *= clamp((t.summonTurns - 1) / 5, 0, 1) * 0.6;
@@ -351,10 +357,18 @@ export const BattleAI = {
         for (const f of C.foes) if (cheb(f.x, f.z, n.x, n.z) <= 1 && soft.some((s) => cheb(s.x, s.z, f.x, f.z) <= 3)) p += 2.5;
       }
     }
-    // healers stay within reach of whoever will need them
+    // Healers stay within reach of whoever will need them: the worst hurt of the friends their own heals mend, at
+    // those heals' reach, and closer the worse they are. (Counting everyone, a ghost cleric kept by her own wraith,
+    // which her life-energy heals cannot touch, while Clementine bled at the far end; a summons about to fade is not
+    // worth the walk either.)
     if (u.style === 'support') {
-      const hurt = C.friends.filter((f) => f !== u).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-      if (hurt) p -= Math.max(0, cheb(n.x, n.z, hurt.x, hurt.z) - 4) * 1.5;
+      const heals = u.abilities.map((id) => ABILITIES[id]).filter((ab) => ab?.kind === 'heal' && !ab.revive && !ab.allies && (ab.base || ab.power));
+      const mine = C.friends.filter((f) => f !== u && f.alive && !(f.summoner && f.summonTurns && f.summonTurns < 90) && heals.some((ab) => this.healEffect(ab, f) === 'heal'));
+      const hurt = mine.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (hurt) {
+        const F = hurt.hp / hurt.maxHp, range = Math.max(...heals.filter((ab) => this.healEffect(ab, hurt) === 'heal').map((ab) => ab.range || 1));
+        p -= Math.max(0, cheb(n.x, n.z, hurt.x, hurt.z) - range) * (F < 0.5 ? 3 : F < 0.75 ? 1.5 : 0.75);
+      }
     }
     // badly hurt units without a way to heal drift toward whoever can heal them
     if (C.hpF < 0.35) {

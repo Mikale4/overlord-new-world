@@ -7,7 +7,7 @@ import { ITEMS } from '../data/items.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
 import { regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
-import { LOCATIONS, groupGone } from '../sim/quests.js';
+import { LOCATIONS, groupGone, soughtMonsters } from '../sim/quests.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
@@ -448,7 +448,10 @@ export class Entities {
   // Pick a group from an encounter table, trimmed to what the party can survive.
   rollGroup(key, rng) {
     const table = ENCOUNTERS[key] || ENCOUNTERS.plains_day;
-    const pick = rng.weighted(table, (e) => e[0]);
+    // a guild request for something seen hereabouts (sim/quests.js sighted): its group turns up at least a quarter of
+    // the time where it roams, so a Soul Eater is a hunt and not a month of luck
+    const sought = soughtMonsters(this.g.S), total = table.reduce((s, e) => s + e[0], 0);
+    const pick = rng.weighted(table, (e) => (sought.size && e[1].some(([m]) => sought.has(m)) ? Math.max(e[0], total / 3) : e[0]));
     const power = this.partyPower();
     const budget = power * 2.0 + 2.5;
     const members = [];

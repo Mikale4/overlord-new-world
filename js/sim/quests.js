@@ -38,6 +38,13 @@ export const BOARD_TEMPLATES = [
   { k: 'ogres', rank: 'silver', w: 2, make: (r) => { const n = r.int(1, 3); return { kind: 'kill', title: `Ogre hunt (${n})`, desc: `Ogres have been seen in the deep Great Forest. Kill ${n}.`, target: { monster: ['ogre'], n }, reward: { coin: 420 * n, pts: 12 * n } }; } },
   { k: 'katze_patrol', rank: 'silver', w: 2, make: (r) => { const n = r.int(8, 14); return { kind: 'kill', title: `Katze Plains patrol (${n} undead)`, desc: `The undead of the Katze Plains grow restless. Thin their numbers.`, target: { monster: ['skeleton', 'skeleton_archer', 'zombie', 'ghoul', 'skeleton_warrior', 'wraith'], n }, reward: { coin: 60 * n, pts: n * 2, rep: { temple: 4 } } }; } },
   { k: 'mine', loc: 'mine', rank: 'gold', w: 1, make: () => ({ kind: 'clear', title: 'Reclaim the Old Iron Mine', desc: 'The northern iron mine was abandoned when something moved into its deep tunnels. Clear it so the miners can return.', target: { loc: 'mine' }, reward: { coin: 3200, pts: 45, rep: { erantel: 10 }, items: [['ogre_gauntlets', 1]] }, days: 12 }) },
+  // Work for the higher ranks: the strongest things that roam the borderlands, each request a sighting (sighted: while
+  // you hold it, the quarry is likelier to cross your path where it was seen; game/entities.js rollGroup). Without
+  // these a Platinum's board, once the mine and the crypt were cleared, was all copper herbs and wolves.
+  { k: 'troll_hunt', rank: 'gold', w: 2, sighted: true, make: (r) => { const n = r.int(1, 2); return { kind: 'kill', title: `Troll hunt (${n})`, desc: `${n > 1 ? 'Trolls have' : 'A troll has'} come down out of the mountains to the north and taken a shepherd's flock. Trolls mend their own wounds as fast as you can give them. Kill ${n > 1 ? n : 'it'}.`, target: { monster: ['troll'], n }, reward: { coin: 1100 * n, pts: 22 * n, rep: { erantel: 4 } }, sighted: true, days: 8 }; } },
+  { k: 'wraith_purge', rank: 'gold', w: 2, sighted: true, make: (r) => { const n = r.int(3, 5); return { kind: 'kill', title: `Wraiths on the Katze Plains (${n})`, desc: `Wraiths have been drifting out of the Katze fog after dark and draining the life from travellers on the road. Destroy ${n} of them.`, target: { monster: ['wraith'], n }, reward: { coin: 300 * n, pts: 7 * n, rep: { temple: 5 } }, sighted: true, days: 8 }; } },
+  { k: 'lich_hunt', rank: 'platinum', w: 2, sighted: true, make: () => ({ kind: 'kill', title: 'An elder lich abroad', desc: 'A patrol of the Imperial army saw an elder lich walking the Katze Plains in the open, a guard of armoured skeletons about it. It casts the third tier. Destroy it before it finds a village.', target: { monster: ['elder_lich'], n: 1 }, reward: { coin: 6000, pts: 70, rep: { temple: 10, erantel: 6 } }, sighted: true, days: 10 }) },
+  { k: 'soul_eater', rank: 'mithril', w: 1, sighted: true, make: () => ({ kind: 'kill', title: 'A Soul Eater on the plains', desc: 'A Soul Eater has been seen in the Katze fog: a beast of bones that feeds on souls, and whose very presence breaks the courage of soldiers. Few teams would take this. Kill it.', target: { monster: ['soul_eater'], n: 1 }, reward: { coin: 16000, pts: 150, rep: { temple: 12, erantel: 8 } }, sighted: true, days: 12 }) },
   { k: 'crypt', loc: 'crypt', rank: 'platinum', w: 1, make: () => ({ kind: 'clear', title: 'The Sunken Crypt', desc: 'An old crypt at the edge of the Katze Plains spews undead. Something intelligent commands them. Destroy it.', target: { loc: 'crypt' }, reward: { coin: 9000, pts: 90, rep: { temple: 15, erantel: 10 }, items: [['saint_vestments', 1]] }, days: 15 }) },
 ];
 
@@ -87,13 +94,31 @@ export function refreshBoard(S, t, rngSeed) {
   const want = 7;
   let guard = 0;
   while (S.board.length < want && guard++ < 40) {
-    const tpl = r.weighted(BOARD_TEMPLATES, (x) => x.w);
+    const tpl = r.weighted(BOARD_TEMPLATES, (x) => boardWeight(x, S.rank));
+    // one sighting of a kind at a time: on the board, or out with you
+    if (tpl.sighted && [...S.board, ...S.quests].some((q) => q.tpl === tpl.k && q.state !== 'done')) continue;
     if (tpl.once && (S.questsDone.includes(tpl.k) || S.board.some((q) => q.tpl === tpl.k) || S.quests.some((q) => q.tpl === tpl.k))) continue;
     if (tpl.k === 'hideout' && S.flags['hideout.massacre']) continue;
     if (tpl.loc && (clearPaidFor(S, tpl.loc, t) || [...S.board, ...S.quests].some((q) => q.kind === 'clear' && q.target.loc === tpl.loc && q.state !== 'done'))) continue;
-    S.board.push(makeQuestFromTemplate(tpl, r, t));
+    // never the same request twice over, and no more than two of a kind at once
+    const same = S.board.filter((q) => q.tpl === tpl.k);
+    if (same.length >= 2) continue;
+    const q = makeQuestFromTemplate(tpl, r, t);
+    if (same.some((o) => o.title === q.title)) continue;
+    S.board.push(q);
   }
   void day;
+}
+
+// How likely a request is to be posted: the board leans to work at your rank (the guild posts for every rank, but
+// most of all for what its best are there for), and only now and then something more than one rank beyond you.
+export function boardWeight(tpl, rank) {
+  const d = rankIndex(tpl.rank) - Math.max(1, rankIndex(rank)); // above you +, below you -
+  return tpl.w * (d > 1 ? 0.15 : d === 1 ? 0.5 : d === 0 ? 2.5 : d === -1 ? 1.5 : d === -2 ? 0.8 : 0.15);
+}
+// The monsters of the sightings you hold: likelier to be met where they were seen (game/entities.js rollGroup).
+export function soughtMonsters(S) {
+  return new Set(S.quests.filter((q) => q.state === 'active' && q.sighted && q.kind === 'kill' && (q.progress || 0) < q.target.n).flatMap((q) => q.target.monster));
 }
 
 // A place stands empty: cleared, and its people not back yet (they come back `respawn` days after; 0: never), or

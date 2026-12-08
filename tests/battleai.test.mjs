@@ -79,6 +79,28 @@ test('a cleric heals the ally in most danger rather than attacking or topping up
   assert.ok(m.hp > Math.round(m.maxHp * 0.3), 'the mage got the heal');
 });
 
+test('a ghost cleric on Auto mends a living friend under a third with her faint life heals rather than conjuring a wraith', () => {
+  // Undead clerics heal the living only with Faint Light Healing and Faint Cure Wounds, half their dark heals. Weighed HP
+  // for HP against a wraith or Dark Cure on a foe, they never won, and a ghost cleric watched her party bleed.
+  const gc = newCharacter({ name: 'ghost', race: 'ghost', cls: 'cleric', equip: startingKit('ghost', 'cleric').equip, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 16, cha: 10 } });
+  for (let i = 1; i < 15; i++) { gainXP(gc, 1e6); addClassLevel(gc, 'cleric'); }
+  gc.pendingLevels = 0; gc.hp = 9999; gc.mp = 9999;
+  const c = unitFromChar(gc, 'ally', { controlled: false });
+  const f = ally('fighter', 15), r = ally('ranger', 15);
+  const gs = [0, 1].map(() => unitFromMonster('goblin', 'enemy', { lvl: 15 }));
+  for (const g of gs) g.hp = g.maxHp = 300;
+  const b = setup([c, f, r], gs, [[c, 1, 2], [r, 2, 3], [f, 6, 6], [gs[0], 2, 1], [gs[1], 7, 6]]);
+  assert.equal(c.style, 'support');
+  assert.ok(c.abilities.includes('faint_cure'), 'has the faint life heals');
+  f.hp = Math.round(f.maxHp * 0.3);
+  turnOf(b, c);
+  b.runAI(c);
+  const a = acts(b, c);
+  assert.ok(a.length, 'acted');
+  assert.ok(['faint_light', 'faint_cure'].includes(a[0].ability), 'mended the fighter: ' + a[0].ability);
+  assert.ok(f.hp > Math.round(f.maxHp * 0.3), 'the fighter got the heal');
+});
+
 test('area spells are aimed so they do not catch allies', () => {
   const m = ally('mage', 9), f = ally('fighter', 9);
   const gs = [0, 1, 2, 3].map(() => unitFromMonster('goblin', 'enemy', { lvl: 8 }));

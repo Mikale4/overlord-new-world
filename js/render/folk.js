@@ -1266,13 +1266,15 @@ export function rigFolk(built, mat) {
   // the hands: where the fist closes, at the bottom of each forearm
   const hand = (n) => { const g = new THREE.Group(); g.position.set(0, (data.hand - data.r.E) * S, 0.4 * S); joints['fArm' + n].add(g); return g; };
   const handR = hand('R'), handL = hand('L');
+  let weapon = null;
   if (built.weapon) {
-    (built.bow ? handL : handR).add(meshOf(built.weapon, mat));
+    weapon = meshOf(built.weapon, mat);
+    (built.bow ? handL : handR).add(weapon);
     if (built.twin) handL.add(meshOf(built.offGeo || built.weapon, mat));
   }
   if (built.shield) handL.add(meshOf(built.shield, mat));
   if (built.knuckles) { handR.add(meshOf(built.knuckles, mat)); handL.add(meshOf(built.knuckles, mat)); }
-  return { root, frames, joints, handR, handL };
+  return { root, frames, joints, handR, handL, weapon: built.bow ? null : weapon };
 }
 
 export const FOLK_S = S;

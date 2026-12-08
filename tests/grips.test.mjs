@@ -69,3 +69,35 @@ test('a two-hander with a shield keeps the shield hand on the shield; twin blade
   const T = pose('twin', 'walk').userData.rig;
   for (const h of [T.rHand, T.lHand]) assert.ok(axis(h, 0, 0, 1).y > 0.5, 'both blades shouldered');
 });
+
+// A pole at rest: the fist out in front of the shoulder, the shaft standing on its butt by the foot and clear of
+// the arm (it used to run up inside the arm from a hand hanging at the side, and through Cocytus's shoulder plate).
+test('a spear or halberd at rest stands on the floor in front of the shoulder, clear of the arm', async () => {
+  const { presetModel } = await import('../js/render/models.js');
+  const cases = [['spear', () => humanoid({ race: 'human', armor: 'leather', weapon: 'spear', metal: 'steel', helm: 'none' })], ['halberd', () => humanoid({ race: 'human', armor: 'chain', weapon: 'halberd', metal: 'steel', helm: 'none' })], ['cocytus', () => presetModel('cocytus', { seed: 'tomb_cocytus' })], ['albedo', () => presetModel('albedo', { seed: 'tomb_albedo' })]];
+  for (const [name, make] of cases) for (const state of ['idle', 'walk']) {
+    const m = make(), R = m.userData.rig;
+    for (let k = 0; k < 60; k++) animate(m, 0.05, state);
+    m.updateMatrixWorld(true);
+    const w = R.rWeapon, g = w.children[0].geometry;
+    g.computeBoundingBox();
+    const vox = FOLK_S * R.scale, butt = at(w, 0, 0, g.boundingBox.min.z), up = axis(R.rHand, 0, 0, 1);
+    assert.ok(up.y > 0.95, `${name} ${state}: upright (${up.y.toFixed(2)})`);
+    if (state === 'idle') assert.ok(Math.abs(butt.y) < 2.5 * vox, `${name}: the butt on the floor (${(butt.y / vox).toFixed(1)} voxels)`);
+    // where the shaft passes the shoulder: in front of it, not through it
+    const sh = at(R.armR), line = new THREE.Line3(at(w, 0, 0, g.boundingBox.min.z), at(w, 0, 0, g.boundingBox.max.z)), cp = new THREE.Vector3();
+    line.closestPointToPoint(sh, true, cp);
+    const fwd = axis(R.body, 0, 0, 1), ahead = cp.clone().sub(sh).dot(fwd) / vox;
+    assert.ok(ahead > (name === 'cocytus' ? 6 : 3), `${name} ${state}: the shaft passes ${ahead.toFixed(1)} voxels in front of the shoulder`);
+  }
+});
+
+test('Shalltear carries her parasol open over her shoulder, the canopy above her head', async () => {
+  const { presetModel } = await import('../js/render/models.js');
+  const m = presetModel('shalltear', { seed: 'tomb_shalltear' }), R = m.userData.rig;
+  for (let k = 0; k < 60; k++) animate(m, 0.05, 'idle');
+  m.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(R.rWeapon), head = at(R.head);
+  assert.ok(box.max.y > head.y + 0.3, `the canopy up over her head (${box.max.y.toFixed(2)} against ${head.y.toFixed(2)})`);
+  assert.ok(box.max.x - box.min.x > 0.4, `and open (${(box.max.x - box.min.x).toFixed(2)} wide)`);
+});

@@ -18,7 +18,7 @@
 //     white and pink ruffles, a crimson sash tied in a great bow on her left hip; a corseted bodice under a short
 //     capelet edged in pink frills, a red ribbon at the throat, pink frilled cuffs; a bonnet edged in pink under an
 //     enormous striped bow; silver hair in one long ponytail on her left; red eyes and a fang. She carries a black
-//     parasol, closed, tied with red ribbons, tipped in gold.
+//     parasol, open over her shoulder, edged with a crimson frill.
 //   - her Valkyrie armour: crimson plate from crown to heel, a helm whose brow comes to a point over her nose with
 //     small white wings at its sides, round layered pauldrons, segmented arms and clawed gauntlets, a long dome of
 //     a skirt pleated in dark red and open at the front over pointed greaves, great white feathered wings, a teal
@@ -547,20 +547,32 @@ function shalltearGown(M, r) {
   for (const s of [1, -1]) for (const p of path([[s * (W + 1), B + 4, 2], [s * (W + 1.5), B - 2, 4], [s * (W + 0.3), B - 8, 7]])) hd.ell(p.x, p.y, p.z, 0.7, 0.7, 0.7, SG.hair);
   return [];
 }
-// her parasol: black, closed, tied with red ribbons, tipped in gold; held by the crook, hanging point down
+// her parasol, open: a black canopy of eight scalloped panels on black ribs, edged with a crimson frill, a gold
+// finial and gold rib tips; a black shaft with a crook below the fist. Held like a staff (the fist kept upright), it
+// runs up, back and out from her right hand so the canopy rides over her shoulder behind her head.
+export const PARASOL = { lean: [-0.3, 1, -0.42], shaft: 33, radius: 13 };
 function parasolGrid() {
   const g = new VX.Grid(); g.jit = 0.02;
-  const BLACK = 0x18121c, BLACK2 = 0x2c2032, RED = 0xb01830, GOLD = 0xd4a82a, a = -0.42, ca = Math.cos(a), sa = Math.sin(a);
-  const put = (x, y, z, c) => g.set(x, y * ca - z * sa, y * sa + z * ca, c);
-  for (let y = -30; y <= 4; y += 0.5) put(0, y, 0, BLACK);
-  for (const [y, z] of [[5, 0], [6, 1], [7, 2], [6, 3], [5, 3]]) put(0, y, z, y === 5 && z === 0 ? GOLD : BLACK);
-  for (let y = -29; y <= -5; y += 0.5) {
-    const rr = y > -12 ? 1 + (-5 - y) * 0.23 : 2.6 - ((-12 - y) / 17) * 2;
-    for (let k = 0; k < 28; k++) { const th = (k / 28) * TAU + y * 0.08; put(Math.sin(th) * rr, y, Math.cos(th) * rr, (k >> 1) & 1 ? BLACK : BLACK2); }
+  const BLACK = 0x18121c, BLACK2 = 0x2a1e30, RIB = 0x0a070c, RED = 0xb01830, REDL = 0xd8406a, GOLD = 0xd4a82a, GOLDL = 0xf8e070;
+  const d = norm(PARASOL.lean), [u, v] = basis(d), L = PARASOL.shaft, Rc = PARASOL.radius;
+  const at = (t, a = 0, b = 0) => [0, 1, 2].map((m) => d[m] * t + u[m] * a + v[m] * b);
+  for (let t = -4; t <= L; t += 0.4) g.set(...at(t), BLACK);
+  for (let k = 0; k <= 10; k++) { const th = (k / 10) * Math.PI; g.set(...at(-4 - Math.sin(th) * 2.2, (1 - Math.cos(th)) * 1.5), k === 10 ? GOLD : BLACK); }
+  // the canopy: a shallow dome, the panels sagging a little between the ribs
+  const drop = (rho, th) => 4.2 * (rho / Rc) ** 1.6 + (1 - Math.abs(Math.cos(4 * th))) * 0.9 * (rho / Rc);
+  for (let rho = 0; rho <= Rc + 0.9; rho += 0.33) {
+    const n = Math.max(8, Math.ceil((TAU * rho) / 0.33));
+    for (let k = 0; k < n; k++) {
+      const th = (k / n) * TAU, edge = Rc * (0.92 + 0.08 * Math.abs(Math.cos(4 * th)));
+      if (rho > edge + 0.9) continue;
+      const frill = rho > edge - 1.1, ruf = frill ? 0.5 * Math.sin(th * 46) : 0;
+      const p = at(L - drop(Math.min(rho, edge), th) - ruf, rho * Math.cos(th), rho * Math.sin(th));
+      g.set(...p, frill ? (Math.sin(th * 46) > 0 ? REDL : RED) : Math.abs(Math.sin(4 * th)) < 0.07 * (Rc / Math.max(rho, 1)) ? RIB : Math.floor((th * 8) / TAU + 0.5) & 1 ? BLACK : BLACK2);
+    }
   }
-  for (const y of [-11, -22]) for (let k = 0; k < 20; k++) { const th = (k / 20) * TAU, rr = (y > -12 ? 2.6 : 1.7) + 0.5; put(Math.sin(th) * rr, y, Math.cos(th) * rr, RED); }
-  for (const [x, y, z] of [[1, -10, 3], [-1, -10, 3], [0, -12, 3.2], [0, -13, 3.4], [0, -14, 3.6], [1, -15, 3.6]]) put(x, y, z, RED);
-  for (let y = -34; y <= -30; y += 0.5) put(0, y, 0, y < -33.5 ? 0xf8e070 : GOLD);
+  // a gold tip at each rib's end, a gold finial on top
+  for (let k = 0; k < 8; k++) { const th = (k / 8) * TAU, p = at(L - drop(Rc, th) - 0.6, (Rc + 0.6) * Math.cos(th), (Rc + 0.6) * Math.sin(th)); g.set(...p, GOLD); }
+  for (let t = L; t <= L + 3; t += 0.4) g.set(...at(t), t > L + 2.4 ? GOLDL : GOLD);
   return g;
 }
 

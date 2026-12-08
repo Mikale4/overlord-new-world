@@ -311,7 +311,7 @@ function folkHumanoid(sp) {
   root.add(body); body.add(F.root); body.scale.setScalar(sc);
   root.userData.rig = {
     body, hips: F.frames.hips, torso: J.torso, head: J.head, armL: J.uArmL, armR: J.uArmR, legL: J.thighL, legR: J.thighR,
-    shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR,
+    shinL: J.shinL, shinR: J.shinR, foreL: J.fArmL, foreR: J.fArmR, lHand: F.handL, rHand: F.handR, rWeapon: F.weapon, frame: F.root, parasol: sp.metal === 'parasol',
     legLen: d.r.Hp * FOLK_S / S, scale: sc, kind: 'humanoid', mirror: true, lieY: (d.r.dC + 1.5) * FOLK_S * sc,
     rest: REST_TILT[sp.weapon] || 0, twin: sp.weapon === 'twin' || sp.weapon === 'twin_dagger' || (!!sp.offWeapon && built.twin), cradle: !!d.cradle,
   };
@@ -699,6 +699,14 @@ export function animate(model, dt, state, speed = 1) {
   const calm = !act && state !== 'ready' && state !== 'hit' && state !== 'swim' && !lying;
   const carry = calm && TWO && !!R.shinL;
   if (carry) { ar = -0.32; arz = -0.24; if (wpn === 'twin') { al = ar; alz = -arz; } }
+  // A spear, halberd or standard at rest stands on its butt by the foot, the fist out in front of the shoulder,
+  // so the shaft clears the arm. (Hanging straight down from a dropped hand it ran up inside the arm, and up
+  // through a shoulder plate as broad as Cocytus's.) Shalltear's parasol is carried open over her shoulder.
+  const upright = !seated && !ride && state !== 'kneel' && !!R.shinL;
+  const poleRest = calm && upright && (wpn === 'spear' || wpn === 'halberd');
+  const brolly = calm && upright && R.parasol;
+  if (poleRest) { ar = -0.2 + sw * 0.08; arz = -0.1; }
+  if (brolly) { ar = -0.32 + sw * 0.06; arz = 0.08; }
   // two hands on one weapon: the right arm brings it round to the middle, where the left can take it too
   const twoGrip = !!R.foreL && !R.twin && !u.shield && GRIP2[wpn] != null && !calm && !lying && (!ONE_HAND_ACTS.has(act?.type) || (wpn === 'gun' && act.type === 'shoot')) && (wpn !== 'spear' || !act || act.type === 'thrust');
   if (twoGrip && (wpn === 'spear' || wpn === 'halberd')) arz -= 0.25;
@@ -745,11 +753,14 @@ export function animate(model, dt, state, speed = 1) {
       }
     }
     if (carry) { er = -1.95; if (wpn === 'twin') el = er; }
+    if (poleRest) er = -1.1;
+    if (brolly) er = -1.75;
     if (R.cradle && !twoGrip && !lying) el = Math.min(el, -0.9);   // a dullahan's carried head, cradled in the left arm
     if (act?.left) [el, er] = [er, el];
     R.shinL.rotation.x = kl; R.shinR.rotation.x = kr; R.foreL.rotation.x = el; R.foreR.rotation.x = er;
   }
-  holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt);
+  holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest);
+  if (R.rWeapon && (poleRest || R.rWeapon.position.z)) restPole(R, poleRest, dt);
   // both hands on a two-handed weapon in a fight: the left fist closes on the grip below the right
   // (a spear or halberd held at the ready keeps its butt at the right hip; everything else is swung from the middle)
   if (twoGrip) { const pole = wpn === 'spear' || wpn === 'halberd'; gripWithBoth(model, R, GRIP2[wpn], !(pole && !act), wpn === 'gun' || (pole && (!act || act.type === 'thrust'))); }
@@ -805,14 +816,14 @@ function animateHorror(R, t, dt, state, act) {
 // and torso, so a turn of -tot undoes it). Staffs and bows stay upright; a spear stands upright at rest and
 // is levelled at the foe in a fight; a wand points at what it casts on; a dagger thrusts point first;
 // shouldered two-handers lie back over the shoulder; other weapons hang point down at rest.
-function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt) {
+function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt, poleRest) {
   if (!R.rHand) return;
   const tor = R.torso.rotation.x, totR = ar + er + tor, totL = al + el + tor;
   const type = act?.type, swing = type === 'attack' || type === 'slash' || type === 'smash';
   let wr = calm ? REST_TILT[wpn] || 0 : 0, wl = null;
   if (wpn === 'staff') wr = swing ? 0 : -totR;
   else if (wpn === 'bow') { wr = 0; wl = -totL; }
-  else if (wpn === 'spear' || wpn === 'halberd') wr = calm ? -totR - Math.PI / 2 + 0.12 : swing ? 0 : -totR + 0.1;
+  else if (wpn === 'spear' || wpn === 'halberd') wr = calm ? -totR - Math.PI / 2 + (poleRest ? 0.03 : 0.12) : swing ? 0 : -totR + 0.1;
   else if (wpn === 'gun') wr = calm ? -totR - Math.PI / 2 + 0.2 : -totR; // carried muzzle-up; levelled at the foe in a fight
   else if (wpn === 'pistol' && !calm) wr = -totR; // aimed straight ahead
   else if (wpn === 'wand' && (type === 'cast' || type === 'channel' || type === 'raise')) wr = -totR;
@@ -823,6 +834,24 @@ function holdWeapon(R, wpn, act, calm, carry, ar, er, al, el, dt) {
   R.rHand.rotation.y = R.rHand.rotation.z = 0; // (a levelled spear turns the fist fully; only the pitch carries over)
   R.rHand.rotation.x += (wr - R.rHand.rotation.x) * k;
   if (wl != null) R.lHand.rotation.x += (wl - R.lHand.rotation.x) * k;
+}
+// A pole at rest slides through the fist until its butt is on the floor (the fist is raised out in front, and a
+// long shaft would otherwise hang in the air or sink into the ground); in a fight it is held where it was made to be.
+const _pp = new THREE.Vector3(), _pd = new THREE.Vector3();
+function restPole(R, on, dt) {
+  const w = R.rWeapon;
+  let want = 0;
+  const g = w.children[0]?.geometry; // (the weapon is a group: its lit voxels, and any that glow)
+  if (on && g) {
+    if (!g.boundingBox) g.computeBoundingBox();
+    const lo = g.boundingBox.min.z, hi = g.boundingBox.max.z;
+    R.rHand.updateWorldMatrix(true, false);
+    R.frame.worldToLocal(_pp.setFromMatrixPosition(R.rHand.matrixWorld));          // the fist, feet at 0
+    R.frame.worldToLocal(_pd.set(0, 0, 1).applyMatrix4(R.rHand.matrixWorld)).sub(_pp); // the shaft's way up
+    if (_pd.y > 0.5) want = Math.max(-(hi - lo) * 0.4, Math.min(-lo - 2 * FOLK_S, (0.3 * FOLK_S - _pp.y) / _pd.y - lo));
+  }
+  w.position.z += (want - w.position.z) * Math.min(1, dt * 12);
+  if (!on && Math.abs(w.position.z) < 1e-4) w.position.z = 0;
 }
 // where the left fist closes on a two-handed weapon, in the weapon's voxels along it from the right fist
 const GRIP2 = { greatsword: -7, flamberge: -7, greataxe: -11, spear: 14, halberd: 12, katana: -6, gun: 16 };

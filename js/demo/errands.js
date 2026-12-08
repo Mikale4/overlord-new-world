@@ -11,8 +11,8 @@ import { chestList } from '../game/completion.js';
 import { WORLD_CHESTS, sealState } from '../data/treasure.js';
 import { rankIndex, RANKS } from '../sim/society.js';
 import * as Q from '../sim/quests.js';
-import { questQuarry, nearestGround } from '../sim/hunting.js';
-import { MONSTERS } from '../data/monsters.js';
+import { questQuarry, nearestGround, regionKeyAt } from '../sim/hunting.js';
+import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
 import { hourOf } from '../sim/time.js';
 import { groundPath } from './nav.js';
 import { CLASSES } from '../data/classes.js';
@@ -54,7 +54,10 @@ export class Errands {
     if (this.hpFrac() < 0.5 && slack > 2 * HOUR && !g.live.run) jobs.push({ key: 'heal', name: 'Resting to heal', w: -5, run: () => (slack > 9 * HOUR ? this.rest(8, true) : this.rest(Math.min(3, Math.floor(slack / HOUR) - 1))) });
     // abroad: the story's recruits to be had in that land first; then, with nothing more to do there before its event, home
     if (S.abroad && g.city?.region === S.abroad.region && !g.live.run && slack > HOUR) this.abroadJobs(S.abroad.region, jobs);
-    if ((S.abroad || g.city) && !(E && E.region && E.region === S.abroad?.region)) jobs.push({ key: 'home', name: 'Going home', w: 1, run: () => this.home() });
+    // (a way home that keeps failing: the hours let pass first, as anyone would wait for the next coach)
+    if ((S.abroad || g.city) && !(E && E.region && E.region === S.abroad?.region)) {
+      jobs.push(p.failed('home', 4) ? { key: 'home-wait', name: 'Waiting for a way home', w: 1, run: () => this.rest(3) } : { key: 'home', name: 'Going home', w: 1, run: () => this.home() });
+    }
     if (!S.abroad && !g.city) {
       const P = g.player.body.pos;
       for (const id of MAP_PLACES) {
@@ -387,7 +390,11 @@ export class Errands {
       // the road's end (a travel sign): the coach
       const coach = q('[data-mode="coach"]'); if (coach && !coach.classList.contains('primary')) await d.click(coach);
       const go = q('[data-go="coach"]:not([disabled])') || q('[data-go]:not([disabled])');
-      if (!go) { d.note(`no way home in the window (${S.coin} coin)`); await d.closeAll(); return false; }
+      if (!go) {
+        const M = g.ui.modal, btns = [...(M?.querySelectorAll('button') || [])].map((b) => `${b.textContent.trim().slice(0, 24)}${b.disabled ? ' (off)' : ''}`).join(', ');
+        d.note(`no way home in the window (${S.coin} coin; in ${g.city?.region || g.city?.gen?.id || (g.city ? 'a map' : 'the borderlands')}, abroad ${S.abroad?.region || '-'}, road ${S.road?.region || '-'}; ${M?.className || 'no window'}: ${btns.slice(0, 200)})`);
+        await d.closeAll(); return false;
+      }
       await d.click(go, 1);
       return true;
     });
@@ -506,8 +513,14 @@ export class Errands {
     // from the nearest spot beside it, else the next (a bed or a person in the way of the first)
     let why = '';
     for (const spot of spots) {
-      await d.go(spot.x + 0.5, spot.z + 0.5, { reach: 0.45, y: spot.y, label: c.name });
-      await d.idle(60);
+      const there = () => { const Q = g.player.body.pos; return Math.hypot(spot.x + 0.5 - Q.x, spot.z + 0.5 - Q.z) <= 1.2 && Math.abs(Q.y - spot.y) <= 1.5; };
+      // a fight on the way (the crypt's dead come at you) cuts the walk short: on again after it, a few times
+      for (let k = 0; k < 4; k++) {
+        const f0 = d.fights;
+        await d.go(spot.x + 0.5, spot.z + 0.5, { reach: 0.45, y: spot.y, label: c.name });
+        await d.idle(60);
+        if (there() || d.fights === f0) break;
+      }
       const P = g.player.body.pos;
       if (Math.hypot(spot.x + 0.5 - P.x, spot.z + 0.5 - P.z) > 1.2 || Math.abs(P.y - spot.y) > 1.5) {
         why = Math.abs(P.y - spot.y) > 1.5 && Math.hypot(x - P.x, z - P.z) < 3 ? `could not get ${P.y < spot.y ? 'up' : 'down'} to it` : `could not get to it (${Math.round(Math.hypot(x - P.x, z - P.z))} away)`;
@@ -600,7 +613,7 @@ export class Errands {
   }
 
   // ------------------------------------------------------------------ the Proving Ground
-  // A fight on the card it can win (the game's own danger rating: fair or better), when the ring is open.
+  // A fight on the card it can win (the game's own danger rating: well into fair, or better), when the ring is open.
   arenaOffers() {
     const g = this.g, S = this.S, side = g.arenaSide();
     return ARN.offers(S, 'erantel', side.L, side.P, side.Lsolo).filter((o) => !o.done && !o.locked).map((o) => ({ o, t: g.threat(ARN.foeUnits(o.foes), [], { solo: o.solo }) }));
@@ -615,7 +628,7 @@ export class Errands {
     if (this.p.failed(key, 2)) return null;
     // a kind of fight not yet won first (each counts), then the one the crowd pays most fame for
     const r = ARN.rec(S, 'erantel'), won = (o) => ((r.kinds?.[o.mode] || 0) > 0 ? 1 : 0);
-    const ok = this.arenaOffers().filter((x) => (x.t?.edge ?? -1) >= 0.1).sort((a, b) => won(a.o) - won(b.o) || (b.o.fame || 0) - (a.o.fame || 0));
+    const ok = this.arenaOffers().filter((x) => (x.t?.edge ?? -1) >= 0.3).sort((a, b) => won(a.o) - won(b.o) || (b.o.fame || 0) - (a.o.fame || 0));
     if (!ok.length) return null;
     const P = g.player.body.pos, A = PLACES.proving;
     // weaker than what is coming (low in level for the story's fights): the ring first, it is where it grows
@@ -890,11 +903,13 @@ export class Errands {
   async huntFor(mons, G, key) {
     const P = this.g.player.body.pos;
     if (Math.hypot(G.x - P.x, G.z - P.z) > 25) await this.travel(G.x, G.z, { reach: 10, label: G.area });
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       if (await this.hunt(mons, 70, 0.1)) return true;
-      // none in sight: a little further on over the same ground
-      const a = Math.random() * Math.PI * 2;
-      await this.d.go(G.x + Math.sin(a) * 30, G.z + Math.cos(a) * 30, { reach: 4, direct: true, limit: 40, label: 'looking for them' });
+      // none in sight: the groups about here that are not them, seen off when it can beat them (the ground only holds
+      // so many: there is room for others then), and on over the same ground, to the far side of it from here
+      if (i % 2 === 0) await this.hunt(null, 40, 0.25);
+      const b = Math.atan2(P.x - G.x, P.z - G.z) + Math.PI + (Math.random() - 0.5) * 2, r = 35 + Math.random() * 25;
+      await this.d.go(G.x + Math.sin(b) * r, G.z + Math.cos(b) * r, { reach: 4, direct: true, limit: 50, label: 'looking for them' });
     }
     this.p.fail(key, 'found none it could fight');
     return false;
@@ -1164,7 +1179,7 @@ export class Errands {
   huntJob(slack) {
     const g = this.g, p = this.p, lvl = p.lvl();
     const key = 'hunt:' + Math.floor(this.S.t / DAY);
-    if (lvl >= this.wantLevel() || slack < 3 * HOUR || p.failed(key, 6) || this.hpFrac() < 0.6) return null;
+    if (this.S.abroad || g.city || lvl >= this.wantLevel() || slack < 3 * HOUR || p.failed(key, 6) || this.hpFrac() < 0.6) return null;
     const P = g.player.body.pos;
     // groups worth the time: none far below it (wolves are next to nothing to a gold plate)
     const minL = Math.max(0, lvl - 8);
@@ -1172,7 +1187,7 @@ export class Errands {
     if (pk) { const e = pk.ents[0].body.pos; return { key, name: 'Hunting', sub: pk.ents.map((x) => x.name).join(', '), w: Math.hypot(e.x - P.x, e.z - P.z) * 0.4, run: () => this.hunt(null, 90, 0.25, minL) }; }
     // none in sight: to the hardest ground it is strong enough for (the Katze Plains, the mountains...), if it is not
     // there already, else out into open country from here (groups form away from the towns and villages)
-    const G = Object.entries(PLACE_LVL).filter(([id, L]) => HUNT_GROUNDS.includes(id) && L <= lvl && L >= lvl - 12).sort((a, b) => b[1] - a[1])[0];
+    const G = Object.entries(PLACE_LVL).filter(([id, L]) => HUNT_GROUNDS.includes(id) && L <= lvl && L >= lvl - 12 && PLACES[id] && this.safeAt(PLACES[id].x, PLACES[id].z)).sort((a, b) => b[1] - a[1])[0];
     if (G) {
       const Q = PLACES[G[0]], R = PLACE_REACH[G[0]] || 30;
       if (Math.hypot(Q.x - P.x, Q.z - P.z) > R * 1.6) return { key, name: 'Hunting', sub: `to ${Q.name}`, w: 300, run: () => this.travel(Q.x, Q.z, { reach: R, label: 'hunting ground' }) };
@@ -1180,11 +1195,27 @@ export class Errands {
     const W = g.world, towns = Object.values(PLACES).filter((Q) => ['city', 'town', 'village', 'inn'].includes(Q.kind));
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 60;
-      const x = Math.max(24, Math.min(W.X - 24, P.x + Math.sin(a) * r)), z = Math.max(24, Math.min(W.Z - 24, P.z + Math.cos(a) * r));
-      if (lvl < this.dangerAt(x, z) || towns.some((Q) => Math.hypot(Q.x - x, Q.z - z) < 70)) continue;
+      // (well in from the map's edges: the roads out of the borderlands leave from them)
+      const x = Math.max(70, Math.min(W.X - 70, P.x + Math.sin(a) * r)), z = Math.max(70, Math.min(W.Z - 70, P.z + Math.cos(a) * r));
+      if (lvl < this.dangerAt(x, z) || towns.some((Q) => Math.hypot(Q.x - x, Q.z - z) < 70) || !this.safeAt(x, z)) continue;
       return { key, name: 'Hunting', sub: 'out looking', w: 400, run: () => this.d.go(x, z, { reach: 8, label: 'hunting ground', limit: 100 }) };
     }
     return null;
+  }
+  // Whether every kind of group that roams the ground here, by day and by night, at its biggest, is one the party
+  // would beat (the game's own rating, even or better; well better for the great ones, which are worse than they
+  // read): no hunting the Katze Plains while a Soul Eater could find you there. Worked out again as the party grows.
+  safeAt(x, z) {
+    const g = this.g, keys = [regionKeyAt(x, z, false), regionKeyAt(x, z, true)];
+    const tag = `${this.p.lvl()}:${g.partyChars().map((c) => CH.totalLevel(c)).join(',')}`;
+    if (this.safeTag !== tag) { this.safeTag = tag; this.safeKeys = new Map(); }
+    return keys.every((k) => {
+      if (!this.safeKeys.has(k)) this.safeKeys.set(k, (ENCOUNTERS[k] || []).every(([, grp]) => {
+        const units = grp.flatMap(([mid, , hi]) => Array.from({ length: Math.max(1, hi) }, () => unitFromMonster(mid, 'enemy', { lvl: MONSTERS[mid].lvl })));
+        return (g.threat(units)?.edge ?? -1) >= (grp.some(([mid]) => MONSTERS[mid]?.tags?.includes('boss')) ? 0.5 : 0);
+      }));
+      return this.safeKeys.get(k);
+    });
   }
   // A hostile group within r that it would not beat (the game's rating below even), nearest first; else null.
   danger(r) {
@@ -1215,7 +1246,9 @@ export class Errands {
       if (minL && Math.max(...pk.members.map(([m, l]) => l || MONSTERS[m]?.lvl || 0)) < minL) continue;
       const dd = Math.hypot(e0.body.pos.x - P.x, e0.body.pos.z - P.z);
       if (dd > r || dd >= bd) continue;
-      if ((g.packThreat(pk)?.edge ?? -1) < edge) continue;
+      // the great ones (an elder lich, a soul eater) are worse than they read: only with plenty in hand
+      const boss = pk.members.some(([m]) => MONSTERS[m]?.tags?.includes('boss'));
+      if ((g.packThreat(pk)?.edge ?? -1) < (boss ? Math.max(edge, 0.5) : edge)) continue;
       best = pk; bd = dd;
     }
     return best;

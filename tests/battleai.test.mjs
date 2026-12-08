@@ -155,3 +155,22 @@ test('a necromancer on Auto raises its Death Knight first and wins a fight it lo
   assert.equal(raisedFirst, 3, 'raises an undead on its first turn');
   assert.ok(won >= 2, `won ${won}/3`);
 });
+
+test('dodging is weighed against the blows coming in, not the spells: no Evasion against an elder lich\'s Magic Arrows', () => {
+  // two liches cast at a thief from range: their Magic Arrows never miss and their fire barely cares how quick it is,
+  // so raising its evasion is worth next to nothing (thieves and rangers on Auto once spent a turn in five on it)
+  const th = ally('thief', 20), liches = [0, 1].map(() => unitFromMonster('elder_lich', 'enemy', { lvl: 20 }));
+  const b = setup([th], liches, [[th, 6, 2], [liches[0], 6, 7, 0, -1], [liches[1], 7, 7, 0, -1]]);
+  const spells = b.harmSplit(th);
+  assert.ok(spells.blows < 0.05, `blows ${spells.blows}`);
+  const C = { foes: liches, look: false };
+  const vsSpells = b.statusValue(th, th, 'eva_up', 1, 2, 30, C, null);
+  // against wolves at its throat, all of it is blows, and evasion is worth a good deal
+  const wolves = [0, 1].map(() => unitFromMonster('dire_wolf', 'enemy', { lvl: 20 }));
+  const b2 = setup([ally('thief', 20)], wolves, []);
+  const t2 = b2.units.find((u) => u.side === 'ally');
+  t2.x = 6; t2.z = 5; wolves[0].x = 6; wolves[0].z = 6; wolves[1].x = 7; wolves[1].z = 5;
+  assert.equal(b2.harmSplit(t2).blows, 1);
+  const vsBlows = b2.statusValue(t2, t2, 'eva_up', 1, 2, 30, { foes: wolves, look: false }, null);
+  assert.ok(vsBlows > 0 && vsSpells < vsBlows * 0.25, `against spells ${vsSpells.toFixed(1)}, against blows ${vsBlows.toFixed(1)}`);
+});

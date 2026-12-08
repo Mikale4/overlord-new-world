@@ -178,6 +178,29 @@ function beastsFor(A, L, S = null) {
   const ok = A.beasts.filter(([mid, from, need]) => from <= L + 2 && MONSTERS[mid] && (!need || happened(S, need)));
   return (ok.length ? ok : [A.beasts[0]]).slice(-3).map(([mid]) => mid);
 }
+// How many fighters' worth a beast is: a wolf or a goblin is one, a troll about two, a frost dragon nearly three
+// (its hit points and blows against a gladiator's of the same level), and half as much again for the great ones
+// (an elder lich's fire, a soul eater's dread).
+export const beastWorth = (mid) => {
+  const m = MONSTERS[mid];
+  return Math.max(1, ((m?.hp || 1) * Math.max(m?.atk || 1, m?.mag || 0)) ** 0.8) * (m?.tags?.includes('boss') ? 1.5 : 1);
+};
+// A pen's worth of beasts from the pool, `want` fighters' worth of them (one at least, six at most): many wolves,
+// or a few dragons; the great ones only where there is room for them (else the lightest the pens have).
+function beastPack(pool, lvl, want, rr, tag) {
+  const out = [];
+  let room = want + 0.4;
+  for (let k = 0; k < 6; k++) {
+    const fit = pool.filter((mid) => beastWorth(mid) <= room);
+    if (!fit.length) {
+      if (!out.length) out.push(beast([...pool].sort((a, b) => beastWorth(a) - beastWorth(b))[0], lvl, k, tag));
+      break;
+    }
+    const mid = rr.pick(fit);
+    out.push(beast(mid, lvl, k, tag)); room -= beastWorth(mid);
+  }
+  return out;
+}
 // The battle units for a list of foes (each fight builds them fresh).
 export function foeUnits(foes, side = 'enemy', o = {}) {
   return foes.map((f, i) => {
@@ -237,7 +260,7 @@ export function offers(S, id, L, P, Lsolo = L) {
   // beasts
   {
     const lvl = Math.max(1, levelIn(A, L, S) - 1), pool = beastsFor(A, lvl, S), rr = new RNG(hashStr(id + tag('beasts')));
-    const foes = Array.from({ length: clamp(P + 1, 2, 6) }, (_, k) => beast(rr.pick(pool), lvl, k, `${id}_${d}`));
+    const foes = beastPack(pool, lvl, clamp(P + 1, 2, 6), rr, `${id}_${d}`);
     out.push({ key: 'beasts', mode: 'beasts', title: `Beast hunt: ${countOf(foes)}`, foes, solo: false, prize: prizeFor(A, lvl, 0.9), marks: 4, fame: 5 });
   }
   // single combat
@@ -288,7 +311,7 @@ export function gauntletWave(S, id, L, P, wave) {
     foes = [beast(pool[pool.length - 1], lvl + 1, 0, tag), ...Array.from({ length: Math.max(0, P - 1) }, (_, k) => gladiator(id, `${d}_g${wave}_${k}`, lvl - 1))];
   } else if (wave % 2) {
     const pool = beastsFor(A, lvl, S), rr = new RNG(hashStr(tag));
-    foes = Array.from({ length: clamp(P + (wave >= 3 ? 1 : 0), 1, 6) }, (_, k) => beast(rr.pick(pool), lvl, k, tag));
+    foes = beastPack(pool, lvl, clamp(P + (wave >= 3 ? 1 : 0), 1, 6), rr, tag);
   } else foes = Array.from({ length: clamp(P + (wave >= 4 ? 1 : 0), 1, 6) }, (_, k) => gladiator(id, `${d}_g${wave}_${k}`, lvl));
   return { key: null, mode: 'gauntlet', wave, title: `Gauntlet, fight ${wave} of ${GAUNTLET_WAVES}: ${countOf(foes)}`, foes, solo: false, prize: prizeFor(A, lvl, 0.45 + 0.2 * wave), marks: 2 + wave, fame: 3 + wave, lvl };
 }

@@ -102,6 +102,7 @@ function healing(b, u, L) {
   }
   return total / L;
 }
+const KITE = 0.5;
 const spd = (u) => Math.max(3, u.s.speed || 10) / 100; // turns per round of the charge clock
 
 // The paper fight. allies, enemies: battle units (combat.js); inv: the potions your side can drink.
@@ -129,7 +130,8 @@ function offGuard(b, u, foes, L) {
 function fight(b, A, E, inv, L, o = {}) {
   const mk = (us, foes, many) => us.map((u) => ({
     u, hp: u.hp, max: u.maxHp, sp: spd(u), melee: !u.s.ranged, heal: healing(b, u, L), dealt: 0, at: u.at || 0,
-    dpt: foes.map((t) => sustained(b, u, t, foes.length, L)),
+    // a fighter who must close in on one that shoots and steps back spends half its turns walking
+    dpt: foes.map((t) => sustained(b, u, t, foes.length, L) * (!u.s.ranged && t.s.ranged ? KITE : 1)),
     // what each foe's counter-attacks cost this unit when it strikes them in melee
     ctr: foes.map((t) => (!u.s.ranged && !t.s.ranged && t.s.counter ? t.s.counter * evOf(b, t, u, 'attack') : 0)),
     healable: b.healEffect({ kind: 'heal' }, u) === 'heal',

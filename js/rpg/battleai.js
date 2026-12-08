@@ -65,10 +65,11 @@ export const BattleAI = {
   // Expected damage of one plain attack (or its best ready damaging skill) by a on t. The skills count every blow they
   // strike: Sixfold Slash is six cuts at 55%, not one (a fighter whose damage is all in its weapon arts was rated by its
   // plain swing, so a buff on it, or a stun on it, was worth a third of what it is).
-  expectedHit(a, t) {
+  expectedHit(a, t, out = null) {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
     let best = this.plainHit(a, t);
+    if (out) out.spell = false;
     const [lo, hi] = a.s.dmg;
     const crit = (bonus) => 1 + ((a.s.crit || 0) + bonus) / 100 * ((a.s.critMult || 1.5) - 1);
     for (const id of a.abilities || []) {
@@ -76,7 +77,8 @@ export const BattleAI = {
       if (!ab?.power || (ab.mp || 0) > a.mp || ab.kind === 'heal' || ab.kind === 'summon') continue;
       const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((a.castL ?? a.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
       let v;
-      if (ab.stat) v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
+      let spell = false;
+      if (ab.stat) { v = ((ab.base || 0) + ab.power * (a.s[ab.stat] || 0)) * 22 / (22 + t.s.mdef) * 0.9 * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype); spell = ab.sure ? 'sure' : true; }
       else if (ab.kind === 'melee' || ab.kind === 'ranged') {
         // a weapon art: only one it could use now (SP, cooldown, a once-a-battle art not yet spent, the right weapon)
         if ((ab.sp || 0) > a.sp || a.cds?.[id] > 0 || (ab.uses && (a.uses?.[id] || 0) >= ab.uses) || ab.superTier) continue;
@@ -86,9 +88,24 @@ export const BattleAI = {
         v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
         if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
       } else continue;
-      if (v > best) best = v;
+      if (v > best) { best = v; if (out) out.spell = spell; }
     }
     return best;
+  },
+  // Of the harm coming at t before its next turn, the share that is blows (a weapon's, or an art's) rather than spells,
+  // and of the spells, the share that can miss at all: dodging and armour are worth that much (Evasion against an elder
+  // lich's Magic Arrows, which never miss, is a turn thrown away).
+  harmSplit(t) {
+    let all = 0, blows = 0, sure = 0;
+    for (const f of this.units) {
+      if (!f.alive || !this.hostile(f, t) || this.disabled(f)) continue;
+      const reach = (f.s.ranged ? f.s.range : 1) + this.moveRange(f);
+      if (cheb(f.x, f.z, t.x, t.z) > reach) continue;
+      const o = { spell: false }, e = this.expectedHit(f, t, o);
+      all += e;
+      if (!o.spell) blows += e; else if (o.spell === 'sure') sure += e;
+    }
+    return all > 0 ? { blows: blows / all, sure: sure / all } : { blows: 1, sure: 0 };
   },
   // The chance t answers a blow that lands on it from next to it with a counter-attack (combat.js resolveOn): its own
   // (a sword master's domain, a trait) plus On Guard's, all of it on every blow that lands.
@@ -242,9 +259,13 @@ export const BattleAI = {
     if (sid === 'bless') return d * 0.18 * turns * busy;
     if (sid === 'acc_up') return d * (val || 10) / 100 * turns * busy;
     if (sid === 'haste') return d * 0.5 * turns * busy;
-    if (sid === 'def_up') return inc * ((val || 0.3) / (1 + (val || 0.3))) * 0.7 * turns;
-    if (sid === 'mdef_up') return inc * 0.15 * turns;
-    if (sid === 'eva_up') return inc * Math.min(0.6, (val || 20) / 100) * turns;
+    // armour turns blows, a ward turns spells, and dodging turns blows (and a little of the spells that can miss)
+    if (sid === 'def_up' || sid === 'mdef_up' || sid === 'eva_up') {
+      const h = this.harmSplit(t);
+      if (sid === 'def_up') return inc * h.blows * ((val || 0.3) / (1 + (val || 0.3))) * 0.7 * turns;
+      if (sid === 'mdef_up') return inc * (1 - h.blows) * 0.15 * turns;
+      return inc * (h.blows * Math.min(0.6, (val || 20) / 100) + (1 - h.blows - h.sure) * (val || 20) / 400) * turns;
+    }
     // halved blows that would still fell it twice over save little: what it is spared counts up to half again its HP
     if (sid === 'fortress') return Math.min(inc, t.hp * 1.5) * 0.5;
     if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 + (t.hp / t.maxHp < 0.5 ? 4 : 0);

@@ -554,3 +554,29 @@ test('the Proving Ground grows stronger by the day, with the story and with you;
     assert.equal(ARN.champion(S, id).lvl, ARN.ARENAS[id].champion.lvl);
   }
 });
+
+test('a beast hunt is your party\'s worth of beasts: many wolves, or a few dragons, never six of the great ones', () => {
+  // the pens once filled with one beast more than there are of you whatever the beast, so six frost dragons and elder
+  // liches stood against a party of five at its own level: a fight no party could win
+  assert.equal(ARN.beastWorth('wolf'), 1);
+  assert.ok(ARN.beastWorth('troll') > 1.8 && ARN.beastWorth('troll') < 2.4, ARN.beastWorth('troll'));
+  assert.ok(ARN.beastWorth('frost_dragon') > 2.4 && ARN.beastWorth('frost_dragon') < 3, ARN.beastWorth('frost_dragon'));
+  assert.ok(ARN.beastWorth('elder_lich') > ARN.beastWorth('troll') * 1.3, 'the great ones count half as much again');
+  const late = { t: 268 * DAY + HOUR, arcsDone: { feo_berkana: 1, dance_of_death: 1 }, flags: { 'erantel.sorcerer': 1 }, arenas: {}, player: null };
+  for (let k = 0; k < 10; k++) {
+    late.t = (268 + k) * DAY + HOUR;
+    for (const P of [1, 3, 6]) {
+      const o = ARN.offers(late, 'erantel', 31, P, 31).find((x) => x.key === 'beasts');
+      const worth = o.foes.reduce((s, f) => s + ARN.beastWorth(f.mid), 0);
+      assert.ok(o.foes.length >= 1 && o.foes.length <= 6);
+      assert.ok(worth <= Math.min(6, Math.max(2, P + 1)) + 0.4 || o.foes.length === 1, `${P}: ${o.title} is worth ${worth.toFixed(1)}`);
+    }
+  }
+  // early on, the pens' small beasts: one more than there are of you, as ever
+  const early = { t: 5 * DAY + HOUR, arcsDone: {}, flags: {}, arenas: {}, player: null };
+  const o = ARN.offers(early, 'erantel', 3, 3, 3).find((x) => x.key === 'beasts');
+  assert.equal(o.foes.length, 4, o.title);
+  // and the gauntlet's beast waves the same
+  const w = ARN.gauntletWave(late, 'erantel', 31, 6, 3);
+  assert.ok(w.foes.reduce((s, f) => s + ARN.beastWorth(f.mid), 0) <= 7.4, w.title);
+});

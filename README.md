@@ -1386,7 +1386,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   hide theirs, "Lv ??") and a danger rating from Trivial to Hopeless. The confirmation also names any guards who
   would join in. The rating comes from fighting the battle out on paper with the real combat rules, for you and
   your companions as you are now: hit chances, damage and criticals, blocks and deflects, statuses, healing,
-  potions, mana and stamina, and when monsters flee. The bands were measured against about 1,000 real battles
+  potions, mana and stamina, when monsters flee, and the turns a fighter loses closing in on a foe that shoots and
+  steps back. The bands were measured against about 1,000 real battles
   fought on auto-battle, some of them ambushes:
   - Trivial: you win every time.
   - Easy: about 19 times in 20.
@@ -1699,6 +1700,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     up at all unless they could be dropped under a quarter. A summon that fades in a turn or two is barely worth a
     heal. (A Ghost Cleric on Auto used to mend itself at 70-80% every turn against the Sunken Crypt's lich, until both
     ran out of MP.) And no unit on Auto strikes a foe with a kind of harm that foe drinks in.
+  - **Dodging and armour only against what they stop.** On Auto, Evasion and the other dodging buffs are weighed
+    against the blows coming in, not the spells (a spell's aim barely cares how quick you are, and a Magic Arrow never
+    misses), armour against blows, and magic defence against spells. (Against two elder liches, thieves and rangers
+    on Auto used to spend a turn in five raising their evasion while the liches' Magic Arrows and fireballs burned
+    them down.)
 - **Where the books come from.** Every spell has a tome, every martial art has a manual, and every battle spell
   from the 1st to the 5th tier has a scroll anyone can read in battle.
   - **E-Rantel's Magician Guild:** the 0th to 5th tiers, opening up as your guild rank rises.
@@ -1932,7 +1938,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   classes and beasts. You fight on the arena's own sand, with the crowd in the stands round you.
 - **Modes:**
   - *Bouts:* today's card of three, easy, even and hard (the hard one puts one more against you).
-  - *Beast hunt:* beasts from the hills and beyond.
+  - *Beast hunt:* beasts from the hills and beyond, as many as your party's worth: one more wolf than there are
+    of you, but fewer of the great ones (a troll counts as about two fighters, a frost dragon nearly three, and an
+    elder lich or a soul eater half as much again).
   - *Single combat:* you alone; your companions watch.
   - *Team match:* your party against a team of the same size.
   - *Gauntlet:* five fights in a row, beasts and gladiators by turns, harder each time, with no rest between them.
@@ -3598,14 +3606,20 @@ Levels are not on the list: you need what the things above need, and no more.
   - it explores places, opens chests, and reads every coach stop's timetable;
   - it buys a horse, then better ones up to the best;
   - it takes the coach when waiting for it and riding beats walking;
-  - it takes requests at the Adventurers' Guild and fights at the Proving Ground (the Garrison Cup on its days);
+  - it takes requests at the Adventurers' Guild and fights at the Proving Ground (the Garrison Cup on its days),
+    taking only the bouts the game rates well into Fair or better;
   - it buys a house, founds a guild in it, builds its rooms, and sends members to the base so the guild pays.
 - **It goes along when the story takes you somewhere of its own.** On the expedition to Feo Berkana it walks with the
   Sorcerer King's party stage by stage (the quagoa's camp, the palace hall) and comes back to Feo Jera with them.
 - **It levels only as far as what is left needs.** That is a chest sealed for a rank or for a monster slain, a place
   whose danger rating is above it, or the guild's office. For that it:
   - hunts the strongest ground it can survive (the Katze Plains, the mountains, the crypt, the mine, the goblin camp),
-    passing over packs too weak to be worth the time;
+    passing over packs too weak to be worth the time. A ground counts as survivable only when the game rates every
+    kind of group that roams it, by day and by night, as a fight the party would win, with plenty in hand against the
+    great ones (no Katze Plains while a Soul Eater could find it there). It goes after an elder lich's group, or any
+    other with one of the great ones in it, only when it has plenty in hand too;
+  - for a guild request's quarry, sees off the other groups on that ground that it can beat (the ground only holds so
+    many) and works across it until the quarry turns up;
   - asks the guild's clerk for the promotion exam once it has the points and the level, and takes the exam's request;
   - hunts the monster a sealed chest asks for once the game rates it beatable;
   - with a guild of its own, takes its strongest recruit along in its party ("Come with me").

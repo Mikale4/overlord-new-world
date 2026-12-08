@@ -48,6 +48,7 @@ import { unitFromMonster } from '../rpg/combat.js';
 import * as SIO from '../game/saveio.js';
 import { REGIONS } from '../data/regions.js';
 import * as TRE from '../data/treasure.js';
+import { completion } from '../game/completion.js';
 import { TIER_NAMES, baseOf, temperOf } from '../data/items.js';
 import * as LR from '../rpg/lair.js';
 import * as QL from '../render/quality.js';
@@ -1341,7 +1342,12 @@ export class UI {
   }
   tab_journal(body) {
     const S = this.g.S;
-    body.innerHTML = `<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDay(j.t)} · ${fmtDate(j.t)}, ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
+    // how far this game has come (game/completion.js): each part opens to what is done, left and missed
+    const C = completion(S, { plan: this.g.city ? null : this.g.world.plan });
+    const comp = `<details class="completion"><summary><b>Completion: ${C.pct}%</b> <small class="muted">${C.parts.map((p) => `${esc(p.name)} ${p.have}/${p.need}`).join(' · ')}</small></summary>
+      ${C.parts.map((p) => `<details><summary>${esc(p.name)} <small>${p.have} of ${p.need}</small></summary><ul class="reqs">${p.items.map((i) => `<li class="${i.done ? 'ok' : i.missed ? 'no' : ''}">${esc(i.name)}${i.why ? ` <small class="muted">${esc(i.why)}</small>` : ''}${i.missed ? ' <small>(missed)</small>' : ''}</li>`).join('')}</ul></details>`).join('')}
+      <p class="muted">100% is every event of the story you could be at, everyone in it who can join you, every chest not in an ordinary person's home, every place, the best horse and the coach, a guild or lair of your own that turns a profit, and everything the Proving Ground has to win. Missed: gone for good in this game.</p></details>`;
+    body.innerHTML = `${comp}<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDay(j.t)} · ${fmtDate(j.t)}, ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
   }
 
   tab_map(body) {

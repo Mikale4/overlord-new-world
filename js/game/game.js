@@ -151,7 +151,9 @@ export const MP_AFTER_BATTLE = 0.15;
 // how near where you stood your tied-up horse has to be to count as with you (game.js horseAlong): outside the house
 // or shop you went into, not back in another village
 const HORSE_WITH_YOU = 40;
-const CAVES = Object.keys(PLACES).filter((k) => PLACES[k].kind === 'cave');
+// places with no name of their own on the HUD (world/geo.js regionName): stood near enough, you have been there
+const CAVES = [...Object.keys(PLACES).filter((k) => PLACES[k].kind === 'cave'), 'nazarick', 'lake'];
+const NEAR = { nazarick: 60, lake: 75 }; // the mound, and the Great Lake's shore (its middle is deep water)
 export const DEFAULT_SETTINGS = { graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
@@ -930,7 +932,7 @@ export class Game {
     }
     // a cave is no region of its own (world/geo.js regionName): stand near its mouth and you have been there (the coach
     // and Teleportation can take you back: rpg/coach.js served, rpg/travel.js teleportPlaces)
-    for (const id of CAVES) if (!S.visited?.[id] && Math.hypot(pos.x - PLACES[id].x, pos.z - PLACES[id].z) < 30) (S.visited ||= {})[id] = S.t;
+    for (const id of CAVES) if (!S.visited?.[id] && Math.hypot(pos.x - PLACES[id].x, pos.z - PLACES[id].z) < (NEAR[id] || 30)) (S.visited ||= {})[id] = S.t;
     // Nazarick's guardians notice intruders (but not the night the Tomb lets the workers in, while you are with them:
     // sim/live_events.js workers_raid)
     const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
@@ -1397,6 +1399,7 @@ export class Game {
       if (c.arrive - S.t > 0) this.advanceTime(c.arrive - S.t);
       place(T.x, T.z);
       (S.coachKnown ||= {})[to] ||= S.t;
+      S.coachRides = (S.coachRides || 0) + 1; // (game/completion.js)
       // you get down behind the coach (it stands at the stop: rpg/coach.js standAt), and your horse is led round to you
       const st = CO.standAt(to), p = this.player.body.pos;
       this.player.yaw = Math.atan2(st.x - p.x, st.z - p.z);

@@ -729,7 +729,7 @@ function waits(G, ev, t) {
 function settle(G, ev, present) {
   const S = G.S, why = ev.needs?.(G) || null;
   if (S.eventPending) delete S.eventPending[ev.id];
-  (S.outcomes ||= {})[ev.id] = { how: why || 'story', t: S.t, note: null };
+  (S.outcomes ||= {})[ev.id] = { how: why || 'story', t: S.t, note: null, seen: !!present }; // seen: you were there (game/completion.js)
   if (!why) return ev.run(G, present);
   const note = ev.alt ? ev.alt(G, present, why) : null;
   S.outcomes[ev.id].note = note || null;

@@ -265,6 +265,7 @@ export function won(S, id, o) {
   const r = rec(S, id);
   if (o.key) r.done[o.key] = true;
   r.wins++;
+  if (o.mode) (r.kinds ||= {})[o.mode] = (r.kinds[o.mode] || 0) + 1; // wins of each kind (game/completion.js)
   r.fame += o.fame || 0; r.marks += o.marks || 0;
   return { coin: o.prize || 0, marks: o.marks || 0, fame: o.fame || 0, items: o.items || [] };
 }
@@ -351,7 +352,7 @@ export function gauntletCash(S, id) {
   r.gauntlet = null;
   const lostBet = g.bet && !g.bet.settled ? gauntletBetSettle(S, r, g, false) : null;
   r.fame += g.fame; r.marks += g.marks;
-  if (g.wave >= GAUNTLET_WAVES) { r.fame += 10; r.marks += 5; }
+  if (g.wave >= GAUNTLET_WAVES) { r.fame += 10; r.marks += 5; r.runs = (r.runs || 0) + 1; }
   return { coin: g.pot, marks: g.marks + (g.wave >= GAUNTLET_WAVES ? 5 : 0), fame: g.fame + (g.wave >= GAUNTLET_WAVES ? 10 : 0), waves: g.wave, ...(lostBet ? { lostBet } : {}) };
 }
 
@@ -439,6 +440,7 @@ const sideName = (s) => (s.length === 1 ? s[0].name : `${s.slice(0, -1).map((f) 
 function settle(S, r, stake, p, hit) {
   const pay = hit ? Math.round(stake * payAt(p)) : 0;
   S.coin += pay; r.won += pay - stake; r.bets++;
+  if (hit && stake > 0) r.hits = (r.hits || 0) + 1; // wagers won (game/completion.js)
   return pay;
 }
 // Today's card of exhibition bouts between fighters who are not you: single combat, pairs, a fighter against a

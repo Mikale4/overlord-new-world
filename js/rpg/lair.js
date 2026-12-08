@@ -329,8 +329,12 @@ export function daily(S, ctx) {
   if (goods.length) out.log.push(`Into the hoard: ${goods.join(', ')}.`);
   // they eat: one share of food for every two mouths among the living at the lair
   const mouths = here.filter((id) => eats(S, id)).length, need = Math.ceil(mouths / 2);
-  let fed = 0;
-  for (const it of FOOD) { if (fed >= need) break; fed += hoardTake(S, it, need - fed); }
+  let fed = 0, eaten = 0;
+  for (const it of FOOD) { if (fed >= need) break; const k = hoardTake(S, it, need - fed); fed += k; eaten += k * (ITEMS[it]?.value || 1); }
+  // the lair's books: the worth of what went into the hoard against what was eaten, a line a day (game/completion.js)
+  const gain = Object.entries(got).reduce((a, [it, n]) => a + n * (ITEMS[it]?.value || 1), 0);
+  (L.books ||= []).push({ day: Math.floor(t / 86400), gain, cost: eaten });
+  if (L.books.length > 14) L.books.splice(0, L.books.length - 14);
   if (fed < need) {
     L.hungry = (L.hungry || 0) + 1;
     for (const id of ofRank(S, 'lieutenant').concat(ofRank(S, 'second'))) if (L.m[id].amb > 0 && !L.m[id].accepted) L.m[id].amb = Math.min(1, L.m[id].amb + 0.03);

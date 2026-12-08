@@ -43,6 +43,10 @@ export function idleAtBase(S) {
   }).map((id) => S.companions[id]);
 }
 
+// The guild's books: what it brought in and what it cost, a line a day, the last BOOK_DAYS kept (game/completion.js
+// reads its last week).
+export const BOOK_DAYS = 14;
+const book = (g, day, gain, cost) => { (g.books ||= []).push({ day, gain, cost }); if (g.books.length > BOOK_DAYS) g.books.splice(0, g.books.length - BOOK_DAYS); };
 // Once a day: upkeep, then what the rooms do.
 export function guildDaily(S, day) {
   const g = S.guild, log = [];
@@ -51,21 +55,24 @@ export function guildDaily(S, day) {
   if (S.coin < cost) {
     if (!g.unpaid) log.push(`You could not pay the ${cost}c upkeep on the guild's rooms. They stand empty until you can.`);
     g.unpaid = true;
+    book(g, day, 0, 0);
     return log;
   }
   S.coin -= cost;
+  let gain = 0;
   if (g.unpaid) log.push('The guild\'s rooms are staffed again.');
   g.unpaid = false;
   const idle = idleAtBase(S);
   if (built(S, 'yard')) for (const c of idle) { const r = CH.gainXP(c, (15 + 6 * CH.totalLevel(c)) * PER.workMul(c)); if (r.levels) log.push(`${c.name} has trained hard enough to reach a new level.`); }
   if (built(S, 'office') && idle.length) {
     const earned = idle.reduce((a, c) => a + Math.round(3 * CH.totalLevel(c) * PER.workMul(c)), 0);
-    S.coin += earned; g.contracts = (g.contracts || 0) + earned;
+    S.coin += earned; g.contracts = (g.contracts || 0) + earned; gain += earned;
     S.factions.guild = Math.min(100, (S.factions.guild || 0) + 0.1 * idle.length);
     if (day % 7 === 0) log.push(`The guild's contracts brought in ${g.contracts}c this week.`), (g.contracts = 0);
   }
-  if (built(S, 'vault') && day % 7 === 0 && g.treasury > 0) { const i = Math.floor(g.treasury * 0.01); g.treasury += i; if (i) log.push(`The guild treasury earned ${i}c in interest.`); }
+  if (built(S, 'vault') && day % 7 === 0 && g.treasury > 0) { const i = Math.floor(g.treasury * 0.01); g.treasury += i; gain += i; if (i) log.push(`The guild treasury earned ${i}c in interest.`); }
   if (built(S, 'infirmary')) for (const c of idle) { const d = CH.derived(c); c.hp = d.maxHp; c.mp = d.maxMp; }
+  book(g, day, gain, cost);
   return log;
 }
 export function deposit(S, n) { n = Math.min(n, S.coin); if (n <= 0 || !built(S, 'vault')) return 0; S.coin -= n; S.guild.treasury = (S.guild.treasury || 0) + n; return n; }

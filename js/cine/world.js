@@ -53,8 +53,8 @@ export function condCtx(S, vars = null) {
 // The verdict for you: { v: 'watch'|'blocked'|'hostile'|'denied', why }
 export function verdict(ev, X, key = null) {
   const A = ev.access || {};
-  if (key && X.S?.cine?.beaten?.[key]) return { v: 'watch', why: 'You fought your way past the guards.' };
   if (A.minLevel && (X.level ?? 0) < A.minLevel) return { v: A.belowLevel || 'denied', why: A.levelWhy || `It is no place for anyone under level ${A.minLevel}.` };
+  if (key && X.S?.cine?.beaten?.[key]) return { v: 'watch', why: 'You fought your way past the guards.' };
   for (const r of A.rules || []) if (test(r.if, X)) return { v: r.verdict, why: r.why || null };
   return { v: A.default || 'watch', why: A.defaultWhy || null };
 }
@@ -162,7 +162,7 @@ export class CineWorld {
   }
   near(ev, r = DEFAULTS.near) { const p = this.g.player?.body.pos; return !!p && Math.hypot(p.x - ev.where.x, p.z - ev.where.z) < (ev.near || r); }
   // ---------------------------------------------------------------------------------------- the frame (exploring)
-  frame(dt) {
+  frame(dt, previous) {
     const g = this.g, S = this.S;
     if (!S || g.city || g.stage) { this.clearPosts(); return; }
     if (this.cur?.how === 'live') this.liveFrame(dt);
@@ -176,12 +176,24 @@ export class CineWorld {
     for (const o of now) {
       const { ev, key } = o;
       const d = dist(here, ev.where);
-      if (d < 170) { keep.add(key); this.raisePosts(o); }
+      if (d < 170 && this.cur?.key !== key) { keep.add(key); this.raisePosts(o); }
       this.animatePosts(key, dt, here);
       if (this.cur || g.mode !== 'explore' || g.ui?.modalOpen?.()) continue;
       const v = o.verdict.v, ring = ev.guards?.ring || DEFAULTS.ring;
       // the guards' line
-      if (ev.guards && !S.cine.beaten[key] && d < ring - 1 && v !== 'watch' && this.cool <= 0) { this.stopped(o, here); continue; }
+      if (ev.guards && d < ring && v !== 'watch') {
+        if (ev.guards.barEntry && previous) {
+          // Reject an inward step at the line, while leaving the player free to retreat.
+          if (d < dist(previous, ev.where)) {
+            p.x = previous.x; p.z = previous.z;
+            g.player.body.vel.x = g.player.body.vel.z = 0;
+            g.player.model.position.x = p.x; g.player.model.position.z = p.z;
+          }
+          if (this.cool <= 0) this.stopped(o, here, false);
+          continue;
+        }
+        if (d < ring - 1 && this.cool <= 0) { this.stopped(o, here); continue; }
+      }
       if (o.phase !== 'playing') continue;
       // a place to watch from
       const spot = spotsOf(ev).find((s) => dist(here, s) < s.r && s.need.includes(v));
@@ -226,17 +238,17 @@ export class CineWorld {
     this.cool = 1.5;
   }
   guardName(ev) { return ev.guards?.name || 'The guards'; }
-  stopped(o, here) {
+  stopped(o, here, move = true) {
     const { ev, key } = o, g = this.g, G = ev.guards, v = o.verdict.v, say = G.say || {};
     const who = this.guardName(ev);
-    if (v === 'denied') { this.pushBack(ev, here); g.ui.toast(fill(say.denied || `${who} turn you aside. This is not for you.`, {}), 4500); return; }
+    if (v === 'denied') { if (move) this.pushBack(ev, here); else this.cool = 4; g.ui.toast(fill(say.denied || `${who} turn you aside. This is not for you.`, {}), 4500); return; }
     if (v === 'hostile') { g.ui.toast(fill(say.hostile || `${who} draw their weapons: you are not welcome here.`, {}), 4500); this.fightGuards(o); return; }
     // blocked: turn back, or fight your way in
     const far = spotsOf(ev).filter((s) => s.need.includes('blocked'));
-    this.pushBack(ev, here, 1);
+    if (move) this.pushBack(ev, here, 1);
     this.cool = 6;
     const opts = [{ label: 'Turn back', fn: () => {} }];
-    if (G.fight !== false) opts.push({ label: `Force your way past (${Object.keys(G.actors).length} to fight${G.cost ? ', and it will be remembered' : ''})`, fn: () => this.fightGuards(o) });
+    if (G.fight !== false) opts.push({ label: G.challengeLabel || `Force your way past (${Object.keys(G.actors).length} to fight${G.cost ? ', and it will be remembered' : ''})`, fn: () => this.fightGuards(o) });
     const hint = far.length ? `\n\nYou could watch from ${far.map((s) => s.label).join(' or ')}.` : '';
     g.ui.choice(`${fill(say.blocked || `${who} bar the way. "No closer."`, {})}${o.verdict.why ? `\n\n${o.verdict.why}` : ''}${hint}`, opts);
   }
@@ -246,7 +258,11 @@ export class CineWorld {
     for (const p of list) {
       const u = unitFromSpec(p.spec.unit, 'enemy', { uid: `cine_${p.k}`, name: p.spec.name });
       if (!u) continue;
-      u.whint = { x: p.x, z: p.z };
+      if (ev.guards.useActorModels) {
+        u.model = p.spec.model;
+        u.look = p.spec.look;
+        u.noLoot = true;
+      } else u.whint = { x: p.x, z: p.z };
       enemies.push(u);
     }
     if (!enemies.length) return;
@@ -260,7 +276,8 @@ export class CineWorld {
         this.dropPosts(key);
         g.journal(fill(ev.guards.beatenText || `You fought your way past ${this.guardName(ev).replace(/^The /, 'the ')}. Nobody stops you watching now.`, {}), true);
       } });
-    if (!b) this.cool = 4;
+    if (b) this.dropPosts(key);
+    this.cool = b ? 2 : 4;
   }
   // after a lost fight with the guards (game.js defeat): beaten, thrown out, alive
   thrownOut(key) {
@@ -289,8 +306,10 @@ export class CineWorld {
     const p = g.player.body.pos;
     const observer = spot ? { x: spot.x, y: g.world.surfaceY(Math.floor(spot.x), Math.floor(spot.z)) ?? p.y, z: spot.z } : { x: p.x, y: p.y, z: p.z };
     const t0 = late > 2 ? late : 0, real0 = g.S.t;
+    this.dropPosts(key);
     this.cur = { ev, key, start, how, t0 };
     this.cur.P = g.playCinema(c, { live: how === 'live', persist: true, observer, seek: t0, label: ev.title,
+      eventId: ev.id,
       onEnd: ({ skipped, vars }) => {
         const watched = Math.max(0, c.length - t0);
         this.cur = null;

@@ -1,45 +1,89 @@
-// The night the northern forest lit up (sim/director.js god_battle): the dome you can watch but not walk into, its
-// hour of lights (game/skyshow.js), and the burnt clearing it leaves (world/structures.js tobScarPlan).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCAR, WARD, SHOW_FROM, SHOW_TO, domeUp, outsideWard, intensity } from '../js/sim/tobscar.js';
+import { SCAR, DUEL_EVENT } from '../js/sim/tobscar.js';
+import { SHALLTEAR_DUEL, SHALLTEAR_EVENT } from '../js/cine/scenes/shalltear.js';
+import { checkAll } from '../js/cine/registry.js';
+import { compileScene } from '../js/cine/compile.js';
+import { occurrences, test as condition } from '../js/cine/format.js';
+import { CineWorld, condCtx, verdict } from '../js/cine/world.js';
+import { DAY, HOUR, MONTHS } from '../js/sim/time.js';
 import { LIVE } from '../js/sim/live_events.js';
 import { EVENT_BY_ID } from '../js/sim/director.js';
 import { World } from '../js/world/world.js';
 import { B } from '../js/data/blocks.js';
 
-test('the dome stands for the hour before the fight is over, and nobody gets inside it while it does', () => {
-  assert.ok(domeUp(SHOW_FROM) && domeUp(-1) && !domeUp(SHOW_TO) && !domeUp(SHOW_FROM - 1));
-  const inside = { x: SCAR.x + 10, z: SCAR.z + 20 };
-  const out = outsideWard(inside, -30);
-  assert.ok(out, 'turned back');
-  assert.ok(Math.hypot(out.x - SCAR.x, out.z - SCAR.z) > WARD, 'put outside it');
-  // on the side you came from
-  assert.ok(out.x > SCAR.x && out.z > SCAR.z);
-  assert.equal(outsideWard({ x: SCAR.x + WARD + 5, z: SCAR.z }, -30), null, 'outside it, you stand where you are');
-  assert.equal(outsideWard(inside, 0), null, 'once it is over, the ground is open');
-  // the lights start a while after the dome goes up, and come faster to the end
-  assert.equal(intensity(SHOW_FROM + 2), 0);
-  assert.ok(intensity(-5) > intensity(-40) && intensity(-40) > 0);
+const start = 14 * DAY + 21 * HOUR;
+const end = start + HOUR;
+const state = () => ({
+  t: start - 60, arcsDone: { world_item: 1 }, outcomes: { world_item: { how: 'story' } },
+  flags: {}, player: { classes: { fighter: 40 } },
 });
 
-test('going to see it: you stand outside the dome, and the show starts with the first beat', () => {
-  const def = LIVE.god_battle();
-  assert.deepEqual(def.at, { x: SCAR.x, z: SCAR.z });
-  assert.ok(def.view > WARD + 10, 'where you are put to watch is outside the dome');
-  assert.equal(def.beats[0].m, SHOW_FROM);
-  let made = 0;
-  const L = { run: {} };
-  def.beats[0].do({ skyShow: () => ({ made: ++made }) }, L);
-  def.beats[0].do({ skyShow: () => ({ made: ++made }) }, L);
-  assert.equal(made, 1, 'one show, however often the beat is caught up');
-  assert.ok(def.beats.at(-1).scene, 'its end is the scene');
-  assert.deepEqual([EVENT_BY_ID.god_battle.where.x, EVENT_BY_ID.god_battle.where.z], [SCAR.x, SCAR.z]);
+test('the playable duel replaces the dome and fits the original forest event at every clock speed', () => {
+  assert.equal(LIVE[DUEL_EVENT], undefined);
+  assert.equal(EVENT_BY_ID[DUEL_EVENT].scene, undefined);
+  assert.equal(EVENT_BY_ID[DUEL_EVENT].t, end);
+  assert.deepEqual(SHALLTEAR_EVENT.where, { x: SCAR.x, z: SCAR.z, label: 'the northern forest clearing' });
+  assert.deepEqual(occurrences(SHALLTEAR_EVENT.when, start - DAY, start + DAY, MONTHS), [start]);
+  for (const result of checkAll()) assert.deepEqual([...result.errors, ...result.warnings], []);
+  const c = compileScene(SHALLTEAR_DUEL);
+  assert.ok(c.length * 30 <= HOUR);
+  assert.deepEqual(c.problems, []);
+  assert.ok(c.steps.some((s) => s.do === 'cast' && s.spell === 'fallen_down'));
+  assert.ok(c.steps.some((s) => s.do === 'transform' && s.into === 'shalltear_true'));
+  assert.ok(c.steps.some((s) => s.do === 'revive'));
+  assert.equal(c.vars.outcome, 'resurrected');
+});
+
+test('the forest gate checks level, service rank, hostility and whether you won the challenge', () => {
+  const S = state();
+  const x = { ...condCtx(S), level: 40, stance: 'neutral' };
+  const gate = (ctx) => verdict(SHALLTEAR_EVENT, ctx, 'key').v;
+  assert.equal(gate(x), 'blocked');
+  S.naz = { rank: 2 };
+  assert.equal(gate({ ...x, stance: 'servant' }), 'blocked');
+  S.naz.rank = 3;
+  assert.equal(gate({ ...x, stance: 'servant' }), 'watch');
+  assert.equal(gate({ ...x, stance: 'enemy' }), 'hostile');
+  S.cine = { beaten: { key: true } };
+  assert.equal(gate(x), 'watch');
+  assert.equal(gate({ ...x, level: 39 }), 'denied');
+});
+
+test('losing the World Item story branch or loading a completed duel does not replay it', () => {
+  const S = state();
+  const eligible = () => condition(SHALLTEAR_EVENT.requires, condCtx(S));
+  assert.ok(eligible());
+  S.outcomes.world_item.how = 'killed';
+  assert.ok(!eligible());
+  S.outcomes.world_item.how = 'story';
+  S.arcsDone.god_battle = end;
+  assert.ok(!eligible());
+});
+
+test('the scheduler records a missed duel, and the director preserves the same story result for a witness', () => {
+  for (const seen of [false, true]) {
+    const S = state(), log = [];
+    const G = { S, settings: { timeScale: 20 }, journal() {}, chronicle(...args) { log.push(args); },
+      rumor() {}, setFlag(k, v) { S.flags[k] = v; } };
+    const world = new CineWorld(G);
+    world.tick();
+    S.t = end - 60;
+    if (seen) world.finish(SHALLTEAR_EVENT, start, world.compiled(SHALLTEAR_EVENT, start).vars, 'cinematic');
+    else world.tick();
+    assert.equal(S.cine.vars[DUEL_EVENT].outcome, 'resurrected');
+    assert.equal(S.cine.vars[DUEL_EVENT].seen, seen);
+    S.outcomes[DUEL_EVENT] = { how: 'story' };
+    EVENT_BY_ID[DUEL_EVENT].run(G, !seen);
+    assert.equal(S.flags['tob.scar'], 1);
+    assert.equal(S.outcomes[DUEL_EVENT].seen, seen);
+    assert.equal(log[0][2].seen, seen);
+  }
 });
 
 test('the fight leaves a burnt clearing in the forest: stumps and ash where the trees were', () => {
   const flags = {};
-  const G = { setFlag: (k, v) => { flags[k] = v; }, chronicle() {}, rumor() {} };
+  const G = { S: {}, setFlag: (k, v) => { flags[k] = v; }, chronicle() {}, rumor() {} };
   EVENT_BY_ID.god_battle.run(G, false);
   assert.equal(flags['tob.scar'], 1);
   const count = (fl) => {

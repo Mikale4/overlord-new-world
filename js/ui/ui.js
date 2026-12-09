@@ -1,5 +1,6 @@
 // All screens: title, character creation, HUD, menus, dialogue, shops, crafting, chests, rest, death.
 import { el, esc, $ } from './dom.js';
+import { openSoundtrack } from './soundtrack.js';
 import { Game } from '../game/game.js';
 import * as CH from '../rpg/character.js';
 import { RACES, RACE_ORDER, ORIGINS } from '../data/races.js';
@@ -672,7 +673,7 @@ export class UI {
     this.syncMode();
     // Outside a battle or the death screen the HUD is always up: on a phone its buttons are the only way to the
     // menu, so a path that forgets to show it again must not strand the player (it once stayed hidden after battles).
-    if (g.mode !== 'battle' && g.mode !== 'dead' && g.mode !== 'cutscene' && this.hud.classList.contains('hidden')) this.showHUD();
+    if (g.mode !== 'battle' && g.mode !== 'dead' && g.mode !== 'cutscene' && g.mode !== 'cinema' && g.mode !== 'stage' && this.hud.classList.contains('hidden')) this.showHUD();
     if (g.mode === 'abroad' && !this.modal && !this.screen && g.S.abroad) this.openAbroad();
     this.hudT -= dt;
     if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }
@@ -838,6 +839,7 @@ export class UI {
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
+      <div class="row"><button class="btn" data-soundtrack>Manage soundtrack</button></div>
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
       <label>Before a fight, show <select id="thr">${[['both', 'their level and the danger to you'], ['level', 'their level only'], ['danger', 'the danger to you only']].map(([v, n]) => `<option ${(s.threatInfo || 'both') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label>Mini-map <select id="mm">${[['rotate', 'turns with the camera'], ['north', 'north always up'], ['off', 'hidden']].map(([v, n]) => `<option ${(s.minimap || 'rotate') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
@@ -845,6 +847,10 @@ export class UI {
       ${this.g.S ? `<h3>Developer</h3><p class="small">The cinematic stage: preview, edit and step through the game's scenes (js/cine) on a test map of their own. Your game is left as it was.</p><div class="row"><button class="btn" data-stage>Open the cinematic stage</button></div>` : ''}
       <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: () => { this.g.sound?.set(this.g.settings); if (back) this.backToMenu(); } });
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
+    m.querySelector('[data-soundtrack]').onclick = () => {
+      this.g.sound?.set(s);
+      openSoundtrack(this, back);
+    };
     const st = m.querySelector('[data-stage]');
     if (st) st.onclick = () => { this.close(true); this.g.mode = 'explore'; const why = this.g.openStage(); if (why) this.toast(why); };
     m.querySelector('[data-apply]').onclick = () => {

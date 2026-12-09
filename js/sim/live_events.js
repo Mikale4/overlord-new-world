@@ -8,7 +8,6 @@ import { invCount } from '../rpg/character.js';
 import { RANKS } from './society.js';
 import * as DHUNT from '../game/dragonhunt.js';
 import * as FJ from '../game/feojera.js';
-import { SCAR } from './tobscar.js';
 
 const P = (id) => ({ x: PLACES[id].x, z: PLACES[id].z });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
@@ -48,7 +47,6 @@ export const INVOLVES = {
   dance_of_death: (G) => or(yours(G, ['nfirea', 'lizzie']), carries(G, 'crown_wisdom') && 'you carry the Crown of Wisdom', G.S.heard?.cemetery_lights && 'you heard about the lights in the cemetery',
     G.flag('nfirea.taken') && met(G, 'nfirea') && 'Nfirea Bareare, whom you know, was taken toward the cemetery'),
   hideout_massacre: (G) => or(yours(G, ['brain']), G.flag('brain.beaten') && 'you have crossed swords with the Death Contract'),
-  god_battle: (G) => rankAt(G, 'mithril') && 'the guild has called on its mithril and adamantite teams',
   zaryusu_duel: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend', met(G, 'zaryusu') && 'you know Zaryusu Shasha'),
   lizard_first: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
   lizard_second: (G) => or(yours(G, LAKE), G.S.origin === 'lake' && 'you have been living on the shore of the great lake', (G.S.factions?.lizardmen || 0) >= 20 && 'the Green Claw count you a friend'),
@@ -99,7 +97,6 @@ export const TEASE = {
   dance_of_death: () => 'The cemetery guards in E-Rantel have seen lights among the graves every night this week. Tonight there are a great many of them.',
   hideout_massacre: (G) => G.S.npcs.brain?.inParty ? 'Brain Unglaus wants to go back to the Death Contract\'s cave in the eastern hills tonight, to settle things with his old company. He asks you to come.'
     : 'A girl in a ball gown was seen walking the east road at dusk, alone, toward the hills where the mercenaries keep their cave.',
-  god_battle: () => 'Something is going on in the northern forest tonight. Hunters have come out of it white-faced, and the birds have left.',
   zaryusu_duel: () => 'Zaryusu Shasha of the Green Claw is on his way to the Dragon Tusk, to ask their chief Zenberu Gugu to stand with the other tribes against the dead. The Dragon Tusk are said to answer such asks with their fists.',
   dwarf_visit: () => 'The garrison bell is ringing over the Great Rift: the quagoa have come over the bridge in the night, more of them than anyone has seen. And on the trail behind them, the gatewarden swears, a robed figure in a crown is walking up the mountain with two girls and no escort at all.',
   feo_berkana: () => 'At the barricade in the outer tunnels, the Sorcerer King is gathering an expedition for Feo Berkana, the dwarves\' capital lost these two hundred years, beyond the quagoa\'s tunnels. It leaves at dusk.',
@@ -223,18 +220,6 @@ export const LIVE = {
     { m: -10, drop: ['shalltear'], say: G.S.npcs.brain?.inParty ? ['Brain Unglaus', 'She walked straight past him and in. Into my company\'s cave.'] : ['(From the cave)', 'Shouting. Steel. Then screaming, a great deal of it.'] },
     { m: 0, scene: true },
     { m: 20, drop: ['sentry'] },
-  ] }),
-  // The fight in the northern forest (sim/director.js god_battle): nobody was to see it, and nobody does. A dome of
-  // black comes down over the trees, and for an hour the light breaks out of it, the ground shakes and the night
-  // lights up; then it is gone, and the clearing it leaves (world/structures.js tobScarPlan) is there to find. What
-  // you see of it is game/skyshow.js.
-  god_battle: () => ({ at: { x: SCAR.x, z: SCAR.z }, r: 220, view: 78, where: 'at the edge of the northern forest', beats: [
-    { m: -60, say: ['(The forest)', 'Every bird in the trees goes up at once and flies south. Then nothing: no insects, no frogs, no wind.'], do: (g, L) => { L.run.fx ||= g.skyShow?.(); } },
-    { m: -56, say: ['(The forest)', 'Ahead, the dark among the trees is darker than the night. Something like a bowl of black glass, as tall as a keep, has been set down over the forest.'] },
-    { m: -46, say: ['(The dome)', 'A light inside it, red as a forge, and the ground shivers under your feet.'] },
-    { m: -30, say: ['(The dome)', 'Pillars of fire, rings of white light across the sky, a sound like iron tearing. Whoever is in there is not holding back.'] },
-    { m: -12, say: ['(The dome)', 'It goes on and on. Some of those lights look like the end of the world.'] },
-    { m: 0, scene: true },
   ] }),
   // Zaryusu at the Dragon Tusk (sim/director.js zaryusu_duel, game/lakeduel.js): he comes in along the causeway from the
   // north, with Crusch if she can, to the deck round the fire where Zenberu waits with his warriors; the challenge; the

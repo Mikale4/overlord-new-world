@@ -140,7 +140,7 @@ export const FOLK = Object.fromEntries(NAZ_FOLK.map((f) => [f.id, f]));
 // Events not here are told the way a scout tells them (game.js SCOUT_WARN).
 export const BAR_TALK = {
   world_item: 'one of the Guardians has gone out on an errand in the north, and the maids are worried about it',
-  god_battle: 'the master means to settle something in the northern forest himself, and nobody is allowed to watch',
+  god_battle: 'the master will settle something in the northern forest himself. Aura and Mare are keeping the clearing secure',
   adamantite: 'the master\'s adventurer, Momon, is about to be given the guild\'s highest plate',
   momon_hero: 'Momon of Darkness will be the hero of the Royal Capital before long, and Demiurge is very pleased about it',
   muster: 'the Kingdom is calling up every man it has for the Katze Plains',

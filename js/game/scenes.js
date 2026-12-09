@@ -363,14 +363,6 @@ export class Scenes {
       ]);
   }
 
-  // The fight in the northern forest (sim/director.js god_battle): there (game/live.js, game/skyshow.js), you have
-  // watched the dome for an hour, and this is its end; anywhere else, it is lights on the horizon.
-  s_god_battle() {
-    const there = this.g.live?.run?.ev.id === 'god_battle';
-    this.say(there ? 'The dome in the forest' : 'Lights in the north', there
-      ? 'One last light, white, so bright that for a moment you see every leaf in the forest with no colour at all. When you can see again, the dome is gone, and with it every sound but the rain.\n\nWhere it stood, smoke goes up out of the trees. Nobody comes out of the forest past you. Whatever fought in there, it is over, and one of them won.\n\nThe burnt ground will still be there in the morning, if you want to see it.'
-      : 'Far to the north, over the Great Forest, the night sky lights up again and again: pillars of fire, rings of light, things you have no names for. The ground trembles. Then, abruptly, darkness.', [{ label: 'Continue', fn: () => this.finish(true) }]);
-  }
   s_lizard_defense() {
     const g = this.g;
     this.actor('skeleton', PLACES.greenclaw, 0, { dist: 12 }); this.actor('zombie', PLACES.greenclaw, 1, { dist: 12 });

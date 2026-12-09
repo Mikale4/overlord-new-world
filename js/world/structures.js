@@ -1390,8 +1390,7 @@ function cookfire(p, x, z) {
   p.set(x, y, z, B.COBBLE);
 }
 // The clearing the fight in the northern forest burned into the trees (sim/director.js god_battle sets 'tob.scar';
-// game/skyshow.js is the night itself): the trees within it burned to stumps, the ground grey ash and scorched
-// earth, and at its heart a shallow pit of fused stone. All this game's.
+// the trees burn to stumps and leave ash and fused stone. Before the duel, the clearing is unburnt.
 const TREE = new Set([B.LOG, B.LEAVES, B.PINE_LEAVES, B.BIRCH_LOG, B.BIRCH_LEAVES, B.BUSH, B.TALLGRASS, B.FLOWER_RED, B.FLOWER_YELLOW, B.MUSHROOM, B.HERB]);
 const TRUNK = new Set([B.LOG, B.BIRCH_LOG]);
 function tobScarPlan(out) {
@@ -1399,7 +1398,8 @@ function tobScarPlan(out) {
   out.push({
     id: 'tob_scar', bbox: [cx - r - 2, y0 - 8, cz - r - 2, cx + r + 2, y0 + 30, cz + r + 2],
     paint(p, flags) {
-      if (!flags['tob.scar']) return;
+      const burnt = flags['tob.scar'];
+      if (!burnt && !flags['tob.clearing']) return;
       p.cols(cx - r - 2, cz - r - 2, cx + r + 2, cz + r + 2, (x, z) => {
         const d = Math.hypot(x - cx, z - cz), n = hash2(x * 7 + 3, z * 13 + 1);
         const edge = r + (n - 0.5) * 4; // a ragged edge, not a circle
@@ -1411,6 +1411,7 @@ function tobScarPlan(out) {
         // everything that grew here burned: a trunk leaves a charred stump, the rest is gone
         const trunk = TRUNK.has(p.get(x, y + 1, z));
         for (let k = 1; k <= 26; k++) { const b = p.get(x, y + k, z); if (b === 0 || TREE.has(b)) p.set(x, y + k, z, 0); }
+        if (!burnt) return;
         if (trunk && d > 6) for (let k = 1, h = 1 + Math.floor(n * 3); k <= h; k++) p.set(x, y + k, z, B.CHARRED);
         // the ground: fused stone at the heart, a step down; grey ash round it; scorched earth to the edge
         if (d < 5) { p.set(x, y, z, 0); p.set(x, y - 1, z, n < 0.6 ? B.STONE : B.COBBLE); }

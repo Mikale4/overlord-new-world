@@ -2,6 +2,7 @@
 // When the player is nearby, the game may play the event physically (G.scene); otherwise it resolves
 // off-screen. What the player has done before decides whether it happens as the story has it, or otherwise.
 import { DAY, HOUR, MIN } from './time.js';
+import { SCAR, DUEL_EVENT } from './tobscar.js';
 import { PLACES } from '../world/geo.js';
 import { LIVE, TEASE, INVOLVES } from './live_events.js';
 
@@ -314,7 +315,7 @@ export const TIMELINE = [
       G.chronicle('Shalltear Bloodfallen does not come back from the hills: she was killed at the hillside cave. The Black Scripture finds nothing to find, and the Tomb is very quiet.', 'tob', { spoiler: true });
       return 'You killed Shalltear at the hillside cave: the Black Scripture never found her, there was no vampire to hunt, and Nazarick knows who did it.';
     },
-    run(G) { G.chronicle('Shalltear Bloodfallen falls under mind control from a World Item wielded by the Black Scripture.', 'tob', { spoiler: true }); } },
+    run(G) { G.setFlag('tob.clearing', 1); G.chronicle('Shalltear Bloodfallen falls under mind control from a World Item wielded by the Black Scripture.', 'tob', { spoiler: true }); } },
   { id: 'vampire_hunt', t: at(13, 9), after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G) {
     G.rumor('vampire_hunt', 'the guild is sending Kralgra, Rainbow and Heavenly Wolf with Momon to hunt a vampire in the northern forest.', 'erantel', { delay: 0 });
     for (const t of ['kralgra', 'rainbow', 'heavenwolf', 'darkwarrior']) G.team(t, { status: 'quest' });
@@ -325,9 +326,11 @@ export const TIMELINE = [
     G.team('kralgra', { alive: false });
     G.chronicle('Igvarge of Kralgra rushes ahead to claim glory and is killed by Shalltear.', 'tob');
   } },
-  { id: 'god_battle', t: at(14, 22), where: { x: 585, z: 128, r: 220 }, scene: 'god_battle', after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G, present) {
+  { id: DUEL_EVENT, label: 'Ainz versus Shalltear', cinematic: 'shalltear_duel', t: at(14, 22), where: { ...SCAR, r: 220 }, after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G) {
     G.setFlag('tob.scar', 1); // the clearing it burned into the forest (world/structures.js tobScarPlan)
-    G.chronicle('Ainz Ooal Gown fights his mind-controlled Floor Guardian Shalltear in the northern forest. The sky flashes with super-tier magic for hours. Ainz wins, and resurrects her.', 'tob', { seen: present, spoiler: !present });
+    const seen = !!G.S.cine?.vars?.[DUEL_EVENT]?.seen;
+    if (G.S.outcomes?.[DUEL_EVENT]) G.S.outcomes[DUEL_EVENT].seen = seen;
+    G.chronicle('Ainz Ooal Gown defeats his mind-controlled Floor Guardian Shalltear in the northern forest and resurrects her.', 'tob', { seen, spoiler: !seen });
     G.rumor('lights', 'people on the north road saw the sky over the forest light up like day, again and again, all night.', 'carne');
   } },
   { id: 'adamantite', t: at(15, 12), after: ['god_battle'], needs: (G) => (outcome(G.S, 'god_battle') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G) {

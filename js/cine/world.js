@@ -95,7 +95,7 @@ export class CineWorld {
   get S() { return this.g.S; }
   // a game loaded: nothing of the last one's events stays (their guards, a scene being watched live)
   reset() {
-    this.clearPosts(); this.cache.clear(); this.asked.clear(); this.stat = null;
+    this.clearPosts(); this.cache.clear(); this.asked.clear(); this.stat = null; this.cool = 0;
     const P = this.cur?.P || this.g.cinema;
     if (P && !P.done) { P.done = true; P.dispose(true); }
     if (P && this.g.cinema === P) this.g.cinema = null;

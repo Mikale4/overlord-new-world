@@ -1,7 +1,8 @@
-// Sound. Everything is synthesised at run time with WebAudio: no audio files are loaded.
-// Effects (interface, footsteps, combat, spells), ambience that follows weather, time and place,
-// and soft generative music whose mood follows what the player is doing.
+// Web Audio effects, weather ambience, and music that follows what the player is doing.
+// The local soundtrack shares the music volume bus with the default generative score.
 // Browsers only allow audio after a user gesture, so nothing plays until the first tap or key press.
+
+import { Soundtrack, fadeGain } from './soundtrack.js';
 
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], IONIAN = [0, 2, 4, 5, 7, 9, 11], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -23,8 +24,6 @@ export const MOODS = {
 
 // what the ground under a footstep sounds like, by block id
 const SURFACE = { 1: 'grass', 16: 'grass', 18: 'grass', 7: 'grass', 34: 'grass', 36: 'mud', 2: 'dirt', 27: 'dirt', 29: 'dirt', 4: 'sand', 23: 'gravel', 22: 'snow', 6: 'wood', 8: 'wood', 35: 'wood', 30: 'soft', 31: 'soft', 28: 'bone' };
-
-import { Soundtrack, fadeGain } from './soundtrack.js';
 
 export class Sound {
   constructor(settings = {}) {

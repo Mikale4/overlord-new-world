@@ -93,7 +93,7 @@ export class Soundtrack {
     this.tracks.set(track.id, track);
   }
 
-  async assign({ kind, target, trackId, start, volume, fade, loop }) {
+  async assign({ kind, target, trackId, start, volume, fade, loop }, previousKey = null) {
     const track = this.tracks.get(trackId);
     const key = soundtrackKey(kind, target);
     if (!target.trim() || !track || !(start >= 0 && start < track.duration) ||
@@ -101,7 +101,12 @@ export class Soundtrack {
       throw new Error('Choose a target and track, with a start time within the track.');
     }
     const rule = { key, kind, target: target.trim(), trackId, start, volume, fade, loop };
-    await this.request('assignments', 'readwrite', (s) => s.put(rule));
+    const moved = previousKey && previousKey !== key;
+    await this.request('assignments', 'readwrite', (s) => {
+      if (moved) s.delete(previousKey);
+      return s.put(rule);
+    });
+    if (moved) this.assignments.delete(previousKey);
     this.assignments.set(key, rule);
   }
 

@@ -53,6 +53,7 @@ export function openSoundtrack(ui, back) {
   fields.kind.onchange = targets;
   targets();
 
+  let editing = null;
   const refresh = () => {
     const selected = fields.trackId.value;
     const tracks = [...library.tracks.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -71,6 +72,7 @@ export function openSoundtrack(ui, back) {
     ui.bind(panel, '[data-delete]', (d) => act(() => library.unassign(rules[d.delete].key), 'Assignment removed.'));
     ui.bind(panel, '[data-edit]', (d) => {
       const rule = rules[d.edit];
+      editing = rule.key;
       for (const key of ['kind', 'target', 'trackId', 'start', 'fade']) fields[key].value = rule[key];
       fields.volume.value = rule.volume * 100;
       fields.loop.checked = rule.loop;
@@ -99,10 +101,13 @@ export function openSoundtrack(ui, back) {
   };
   form.onsubmit = (e) => {
     e.preventDefault();
-    act(() => library.assign({
-      kind: fields.kind.value, target: fields.target.value, trackId: fields.trackId.value,
-      start: +fields.start.value, fade: +fields.fade.value, volume: +fields.volume.value / 100, loop: fields.loop.checked,
-    }), 'Assignment saved.');
+    act(async () => {
+      await library.assign({
+        kind: fields.kind.value, target: fields.target.value, trackId: fields.trackId.value,
+        start: +fields.start.value, fade: +fields.fade.value, volume: +fields.volume.value / 100, loop: fields.loop.checked,
+      }, editing);
+      editing = null;
+    }, 'Assignment saved.');
   };
   library.load().then(() => {
     files.disabled = false;

@@ -377,7 +377,7 @@ const DESC = {
   book_history: 'A worn history of the Re-Estize Kingdom, from its founding to the quarrels of its nobles. Read it.',
   book_gods: 'A primer on the Six Great Gods, as the Slane Theocracy teaches them. Read it.',
   wood: 'Split logs. Chop them from trees outside towns with a woodcutter\'s axe; builders always need them.',
-  stone: 'Rough-cut building stone, quarried by labourers.',
+  stone: 'Rough-cut building stone. Quarry it with a pickaxe from bare grey rock (the Azerlisia foothills, stony hills), pick up loose stones lying in the grass, or set labourers to gather it.',
   iron_ore: 'Rust-red rock threaded with iron. Mine it from ore veins with a pickaxe; a forge smelts two into an ingot.',
   iron_ingot: 'A bar of smelted iron, ready for the anvil.',
   steel_ingot: 'Iron worked twice through the forge into steel.',

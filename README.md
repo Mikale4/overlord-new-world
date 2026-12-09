@@ -130,6 +130,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Its class cards speak of its own kind too: they say "As a Magical Beast" (a wolf or other beast's say "as a
     beast"), never "As a Human", and the Magical Beast feature for each class family it has levels in counts in
     battle, as a race's does for a person (tests/magical_beast.test.mjs).
+    **It learns its classes as anyone does** (game.js monsterAlly; tests/beast_classes.test.mjs). Every skill its
+    classes teach is its to use in battle beside its own attacks: Ki Strike and Martial Art: Evasion (from Monk, at
+    level 8), Cleave and War Cry (from Warrior), Backstab (from Thief), Light Healing (from Cleric), Shield Bash (from
+    Fighter), and so on. Their passives count (Brawn, from Warrior: +2 attack and +10% HP), and so do their battle
+    traits. Its class cards show what is **Next** at the coming level, as anyone's do, with "(no hands for it)" by
+    anything it could not do. Only what needs something held is beyond it: Aimed Shot (from Ranger) needs a bow,
+    Iaijutsu (from Samurai) a sheathed blade, Acid Flask (from Alchemist) a flask, and Snipe (from Gunner) a gun; in
+    battle these are greyed out with the reason. Its claws serve for a blade or a fist. **It can take the Magical
+    Beast racial line:** Magical Beast (Tail Swipe), then Elder Beast at level 25 (Sovereign Roar), with the branches
+    Warbeast (Savage Maul) and Sage Beast (Mana Flare), the same line a Magical Beast player has (character.classRace).
+    Its sheet lists what it fights with: its own attacks, what its classes taught it, its passives and its traits.
   - **Momon's herb trip** is an event you can go and watch as it happens. Stay close to his party for too long and
     Momon warns you off; do it again and he and Nabe fight you (they knock you down, they do not kill you). If
     Nfirea or Momon thinks well of you, you can ask to come along instead.
@@ -588,10 +599,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     cold 75% weaker, fire +50%, flies, darkvision, but −4 evasion. It is drawn as the dragon it is, on four legs
     (scales, underside, eyes and horns are yours to choose), and grows as it gains levels, to half again its starting
     size by level 25. A dragon wears nothing but two rings or amulets and holds nothing: it fights with its own claws
-    and teeth (slashing, growing with its level, and monk training adds to them as to a fist). It cannot be a Ranger,
-    Gunner, Samurai, Alchemist, Thief or Bard (no hands for a bow, a gun, a sheath, flasks, lockpicks or a lute); the
-    creation screen does not offer them and the level-up screen never shows them. A Fighter's Shield Bash is a blow of
-    the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
+    and teeth (slashing, growing with its level, and monk training adds to them as to a fist). It can take up any
+    calling, and every skill, passive and trait it teaches works, except what needs something held (character.handsNeed):
+    a bow (Aimed Shot, from Ranger), a gun (Snipe, from Gunner), a sheathed blade (Iaijutsu, from Samurai), a flask
+    (Acid Flask and the other flasks, from Alchemist), two weapons, or a lockpick. Those show "(no hands for it)" on
+    the class cards and are greyed out in battle with the reason. Its claws serve where a blade is wanted (Backstab,
+    from Thief; Kesa Giri, from Samurai). A Fighter's Shield Bash is a blow of the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
     Dragon (Rime Breath, a line of frost; Wing Buffet), then Dragon Lord at level 40 (Dragon Fear; Fortress), with
     branches Wyrm Ravager (Wyrm Rake) and Frostwyrm Sorcerer (Glacial Storm). A frost dragon lives about 1,500 years
     in this game's reckoning.
@@ -630,8 +643,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   grown big, long-lived and able to speak; Hamsuke is the only one of her shape, so you are not drawn as her):
   +2 Strength and Constitution, +1 Wisdom, −2 Intelligence, −1 Charisma; shunned in towns; +10% max HP, +1 defence,
   +1 move, +5 accuracy, −3 evasion; mind effects 25% weaker; darkvision. It always fights with claws and fangs,
-  which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet, and cannot be a
-  Ranger, Gunner, Samurai, Alchemist, Thief or Bard; it cannot ride a horse or wear a disguise. A Fighter's Shield
+  which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet. It can take up
+  any calling, as a frost dragon can; only the skills done with something held (a bow, a gun, a sheathed blade, a
+  flask, two weapons, a lockpick) are beyond it, and it can sing (Bard) because it can speak. It cannot ride a horse
+  or wear a disguise. A Fighter's Shield
   Bash it makes with its armoured brow, as a frost dragon makes it with a wing. It lives some 300
   years. Its line: Magical Beast (Tail Swipe; Guard at 3), then Elder Beast at level 25 (Sovereign Roar; Fortress),
   with branches Warbeast (Savage Maul; Whirlwind) and Sage Beast (Mana Flare; Magic Shield). Like the races above it
@@ -1056,6 +1071,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Upstairs, a home has a bedroom (bed, chest, table, shelves) and other buildings a store room. The stair keeps clear of
   beds, counters and chests, and of the way down a guild's undercroft. Where no stair fits (the Magicians' Guilds, the
   smallest houses, the Silver inn), the room below goes up to the roof instead of a sealed floor nobody can reach.
+- **Stone** (tests/quarry.test.mjs): pick up loose grey stones lying in the grass by hand (1 stone, 2 minutes), or
+  quarry bare grey rock with a pickaxe (2 stone a block, a quarter of an hour; it trains Mining), as in the Azerlisia
+  foothills and the stony hills. A pickaxe is sold at General Goods. Nothing is quarried in a town or city, from a
+  building's walls, or inside the Tomb. Labourers bring it in too: at a lair that has stone round it, and hired
+  labourers at your home.
 - Gather herbs, mushrooms and wheat; mine ore with a pickaxe; chop wood with an axe; cook, brew, smith and craft
   (23 recipes at stations that exist in the world). Open chests (looting someone else's is theft).
 - **Chopping a tree fells all of it**, from where you strike up. That includes a pine's whole height, and a giant oak's

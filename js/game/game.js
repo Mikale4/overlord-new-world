@@ -12,6 +12,7 @@ import { NoticeView } from './noticeview.js';
 import { BrawlView } from './brawlview.js';
 import { Battle, unitFromChar, unitFromMonster, makeNeutral, gridFromWorld, connectGrid, xpShare, countNames, fightUnseen } from '../rpg/combat.js';
 import * as CH from '../rpg/character.js';
+import { charTraits, HAND_TRAITS } from '../rpg/traits.js';
 import { ITEMS, RECIPES, isEquip, canRune } from '../data/items.js';
 import * as FG from '../rpg/forge.js';
 import * as AG from '../rpg/autogear.js';
@@ -2731,6 +2732,8 @@ export class Game {
       for (const y of [Math.floor(pos.y), Math.floor(pos.y) + 1]) {
         const b = this.world.getBlock(x, y, z);
         if ((b === B.IRON_ORE || b === B.MITHRIL_ORE) && CH.invCount(this.S.inv, 'pickaxe')) return { label: `Mine ${BLOCKS[b].name}`, gather: { x, y, z, b } };
+        if (b === B.STONE && CH.invCount(this.S.inv, 'pickaxe') && this.canQuarry(x, z)) return { label: 'Quarry stone', gather: { x, y, z, b } };
+        if (b === B.ROCKS && this.canQuarry(x, z)) return { label: 'Pick up loose stones', gather: { x, y, z, b } };
         if ((b === B.LOG || b === B.BIRCH_LOG || b === B.DEAD_WOOD) && CH.invCount(this.S.inv, 'woodaxe') && !this.placeAt(x, z)) return { label: 'Chop wood', gather: { x, y, z, b } };
       }
     }
@@ -2781,10 +2784,13 @@ export class Game {
     if (this.mode === 'dialogue') this.mode = 'explore';
     return this.scenes.startTalk(id, n) ? null : 'Not now.';
   }
+  // Bare rock (a cliff face, a cave wall) can be quarried for building stone with a pickaxe, out in the wild: not
+  // in a town or a city, not from a building's walls, never inside the Tomb.
+  canQuarry(x, z) { return !this.tomb && !this.city && !this.placeAt(x, z) && !this.buildingAt(x, z); }
   gather(g) {
     const S = this.S;
     const b = g.b;
-    const isOre = b === B.IRON_ORE || b === B.MITHRIL_ORE;
+    const isOre = b === B.IRON_ORE || b === B.MITHRIL_ORE, isRock = b === B.STONE || b === B.ROCKS;
     const isWood = b === B.LOG || b === B.BIRCH_LOG || b === B.DEAD_WOOD;
     const place = this.placeAt(g.x, g.z);
     if (b === B.WHEAT && place) {
@@ -2794,23 +2800,24 @@ export class Game {
     // a tree comes down whole, crown and all (world.js fellTree): a wood for every six blocks of it, ten minutes each.
     // It grows back an hour after it is down (not an hour after the first stroke).
     const logs = isWood ? this.world.fellTree(g.x, g.y, g.z, S.t) : 0;
-    const base = isWood ? Math.max(1, Math.min(12, Math.ceil(logs / 6))) : 1;
-    const mins = isOre ? 20 : isWood ? 10 * base : 2;
+    // quarried rock: two stone a block, a quarter of an hour; loose stones on the ground: one, picked up by hand
+    const base = isWood ? Math.max(1, Math.min(12, Math.ceil(logs / 6))) : b === B.STONE ? 2 : 1;
+    const mins = isOre ? 20 : b === B.STONE ? 15 : isWood ? 10 * base : 2;
     if (logs) this.world.regrow[this.world.regrow.length - 1].t += mins * 60;
     this.advanceTime(mins * 60);
     playAction(this.player.model, 'work', 0.8);
     const drop = BLOCKS[b].drop;
     let n = base;
-    const skill = isOre ? 'mining' : isWood ? 'woodcutting' : 'herbalism';
+    const skill = isOre || isRock ? 'mining' : isWood ? 'woodcutting' : 'herbalism';
     const race = RACES[S.player.race];
     const lvl = (S.player.skills[skill] || 0) * (race.craft?.[skill] || 1);
     if (Math.random() < lvl / 120) n++;
     if (b === B.HERB && (S.player.classes.ranger || S.player.classes.druid)) n++;
     CH.invAdd(S.inv, drop, n);
     CH.raiseSkill(S.player, skill, isOre ? 2 : 1);
-    CH.addDeed(S.player, isOre ? 'ore' : 'herbs', n);
+    if (!isRock) CH.addDeed(S.player, isOre ? 'ore' : 'herbs', n);
     if (!isWood) this.world.setBlock(g.x, g.y, g.z, isOre ? B.STONE : 0);
-    this.sfx(isOre ? 'mine' : isWood ? 'chop' : 'gather');
+    this.sfx(isOre || isRock ? 'mine' : isWood ? 'chop' : 'gather');
     this.ui.toast(`+${n} ${ITEMS[drop]?.name}`);
   }
   // Felled trees whose hour is up grow back (world.js growBack), once a second, but not onto anyone: you, your
@@ -2937,7 +2944,7 @@ export class Game {
   // forcing together, and then gives up on it; you never do. A beast, a monster or a made thing has no hands for a
   // pick, but it can still put its weight to the chest.
   lockTriesLeft(chest, c = this.S.player) { return c.isPlayer ? Infinity : Math.max(0, CHEST_TRIES - (chest.tries?.[c.id] || 0)); }
-  canPick(c = this.S.player) { return !!c.isPlayer || !(c.form || c.monster || c.beast); }
+  canPick(c = this.S.player) { return !CH.noHands(c) && (!!c.isPlayer || !(c.form || c.monster || c.beast)); } // a dragon or a magical beast has no hands for one
   // One try spent: a teammate's tries are counted on the chest (so they stay spent in the save); the note when the
   // last one goes.
   spendLockTry(chest, c) {
@@ -4761,20 +4768,32 @@ export class Game {
       for (const k of ['def', 'mdef', 'acc', 'eva', 'crit', 'fort', 'patk', 'pres', 'speed']) u.s[k] = Math.max(0, u.s[k] + G[k]);
     }
     // what its kind makes of each kind of training it has levels in (character.js kindMods, data/raceclass.js): Hamsuke's
-    // own, a beast's, a goblin's or a skeleton's, in its own body
-    const K = CH.kindMods(c);
-    if (K) {
+    // own, a beast's, a goblin's or a skeleton's, in its own body; and the passives its classes taught it, switched on as
+    // they would be for anyone (character.js classMods)
+    for (const K of [CH.kindMods(c), CH.classMods(c)]) {
+      if (!K) continue;
       u.maxHp = Math.max(1, Math.round(u.maxHp * (1 + (K.hpPct || 0))));
       if (K.mpPct) u.maxMp = u.mp = Math.round(u.maxMp * (1 + K.mpPct));
       u.s.atkPct = (u.s.atkPct || 0) + (K.atkPct || 0);
       u.s.atkFlat = (u.s.atkFlat || 0) + (K.atkFlat || 0);
-      for (const [k, p] of [['matk', 'matkPct'], ['natk', 'natkPct'], ['heal', 'healPct']]) if (K[p]) u.s[k] *= 1 + K[p];
-      for (const k of ['acc', 'eva', 'def', 'mdef', 'crit', 'fort', 'regen', 'counter', 'drain', 'killHeal', 'speed', 'pres', 'patk']) if (K[k]) u.s[k] = Math.max(0, (u.s[k] || 0) + K[k]);
+      for (const [k, p] of [['matk', 'matkPct'], ['natk', 'natkPct'], ['heal', 'healPct'], ['pres', 'presPct']]) if (K[p]) u.s[k] *= 1 + K[p];
+      for (const k of ['acc', 'eva', 'def', 'mdef', 'crit', 'fort', 'regen', 'mpRegen', 'counter', 'drain', 'killHeal', 'speed', 'pres', 'patk']) if (K[k]) u.s[k] = Math.max(0, (u.s[k] || 0) + K[k]);
       if (K.move) u.s.move = Math.max(2, Math.min(8, u.s.move + K.move));
       if (K.range && u.s.ranged) u.s.range += K.range;
+      if (K.undying) u.undying = (u.undying || 0) + K.undying;
       if (K.traits.length) { u.traits = new Set([...u.traits, ...K.traits]); if (K.traits.includes('block')) u.shield = true; }
       if (Object.keys(K.resist).length) { u.resist = { ...u.resist }; for (const [t, r] of Object.entries(K.resist)) { const a = u.resist[t] ?? 1; u.resist[t] = a > 0 ? a * r : a; } }
+      if (K.immune?.length) u.immune = [...new Set([...(u.immune || []), ...K.immune])];
     }
+    // what its classes teach, as they teach anyone (character.js knownAbilities): every skill and spell, beside its kind's
+    // own attacks. The battle greys out what its body cannot do (character.js handsNeed): a beast has claws and teeth for
+    // fists and blades and its bulk for a shield, but no hands for a bow, a gun, a sword, a staff or a flask
+    for (const id of CH.actives(c)) if (id !== 'attack' && !u.abilities.includes(id)) u.abilities.push(id);
+    u.handsCheck = true;
+    if (CH.noHands(c)) { u.noHands = true; u.unarmed = true; u.claws = true; u.wingShield = true; if (c.beast) u.noVoice = true; }
+    // and the battle habits its classes teach (rpg/traits.js), but for those done with something held
+    for (const t of charTraits(c.classes)) if (!(u.noHands && HAND_TRAITS.has(t))) u.traits.add(t);
+    if (u.traits.has('iaido') && !u.statuses.some((x) => x.id === 'sheathed')) u.statuses.push({ id: 'sheathed', turns: 99 });
     // the gear it has on, if it has a person's shape (character.js gearGain): what those pieces add to anyone of its level
     const E = CH.gearGain(c);
     if (E) {
@@ -4795,6 +4814,8 @@ export class Game {
       if (E.immune.length) u.immune = [...new Set([...(u.immune || []), ...E.immune])];
       u.gear = true;
     }
+    // what is in its hand, for the skills that need one (combat.js gearNeeds)
+    if (!u.noHands) { const w = ITEMS[c.equip?.main]?.weapon; u.weaponKind = w?.vis; u.unarmed = !w || !!w.unarmed; }
     const d = CH.derived(c);
     u.hp = Math.max(1, Math.round(u.maxHp * Math.min(1, c.hp / d.maxHp)));
     u.ref = c; u.madeRef = true;

@@ -43,7 +43,8 @@ test('Hamsuke is a magical beast: it fights as the Wise King of the Forest, with
   const u = g.monsterAlly(c);
   assert.equal(u.kind, 'monster');
   assert.deepEqual(u.abilities.filter((a) => ['bite', 'tail_lash', 'fear_aura'].includes(a)).sort(), ['bite', 'fear_aura', 'tail_lash']);
-  assert.ok(!u.abilities.includes('cleave'), 'not a Warrior\'s skills: it has no weapon to swing');
+  // and what her classes teach, as anyone's do (tests/beast_classes.test.mjs): Cleave from Warrior, Power Strike from Fighter
+  assert.ok(u.abilities.includes('cleave') && u.abilities.includes('power_strike'), 'her classes\' skills too: ' + u.abilities.join(' '));
   // no points spent: its kind's stats at its level, and what its temper adds (Loyal to a fault, Glutton)
   assert.deepEqual(c.traits.sort(), ['glutton', 'loyal']);
   const G = CH.attrGain(c);

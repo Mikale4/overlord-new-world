@@ -112,6 +112,9 @@ export function traitCounts(classTraits, passiveTraits) {
   return n;
 }
 
+// Class traits done with something held: a blade drawn from its sheath, a weapon's aimed shot, a shot from
+// overwatch. A body with no hands (character.js noHands) does without them.
+export const HAND_TRAITS = new Set(['iaido', 'steadyaim', 'overwatch']);
 export function charTraits(classes) {
   const t = new Set();
   for (const k of Object.keys(classes || {})) for (const tr of CLASS_TRAITS[k] || []) t.add(tr);

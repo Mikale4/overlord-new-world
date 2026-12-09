@@ -4,9 +4,9 @@ import { ABILITIES, STATUS_NAMES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js';
 import { RACES } from '../data/races.js';
-import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext } from './character.js';
+import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext, noHands, heldText } from './character.js';
 import { RNG, clamp } from '../core/math.js';
-import { charTraits, monsterTraits, charAI, traitN, stackChance } from './traits.js';
+import { charTraits, monsterTraits, charAI, traitN, stackChance, HAND_TRAITS } from './traits.js';
 import { BattleAI } from './battleai.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 
@@ -51,6 +51,7 @@ export function unitFromChar(c, side, o = {}) {
     controlled: d.thrall ? false : o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
     traits: new Set([...charTraits(c.classes), ...d.traits]), traitN: d.traitN, style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
+  if (noHands(c)) { u.noHands = true; u.claws = true; for (const t of HAND_TRAITS) u.traits.delete(t); } // (character.js handsNeed) no bow, gun, sword, staff or flask; claws serve for a blade
   if (u.traits.has('iaido')) u.statuses.push({ id: 'sheathed', turns: 99 }); // Drawn Blade: every battle starts with the blade in its sheath
   const R = RACES[c.race];
   if (R?.squires) u.squires = true; // a Death Knight's kills rise as its squires
@@ -691,7 +692,10 @@ export class Battle {
     if (ab.requires?.shield && !u.shield && !u.wingShield) return 'Needs a shield';
     if ((ab.charge || ab.still) && u.moved) return 'Already moved';
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
-    const need = u.kind === 'char' && this.gearNeeds(u, ab.requires);
+    if (u.noHands && ab.school === 'alchemy') return 'No hands to throw or pour a flask';
+    if (u.noVoice && ab.school === 'song') return 'No voice to sing with';
+    // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
+    const need = (u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires);
     if (need) return need;
     if (ab.target === 'corpse' && !this.corpses.length) return 'No corpses';
     if (ab.revive && !this.corpses.some((c) => this.fallenAt(u, c.x, c.z))) return 'No one has fallen';
@@ -725,9 +729,9 @@ export class Battle {
     if (!R) return null;
     if (R.unarmed && u.unarmed) return null; // bare fists, wraps or knuckles
     if (R.weapon && R.weapon.includes(u.weaponKind)) return null;
-    if (R.unarmed || R.weapon) return `Needs: ${[R.unarmed && 'bare fists', ...(R.weapon || [])].filter(Boolean).join('/')}`;
+    if (R.unarmed || R.weapon) return u.noHands && R.weapon ? `No hands to hold ${heldText(R.weapon)}` : `Needs: ${[R.unarmed && 'bare fists', ...(R.weapon || [])].filter(Boolean).join('/')}`;
     if (R.melee && u.s.ranged) return 'Needs a melee weapon';
-    if (R.edged && !(u.s.dtype === 'slash' || u.s.dtype === 'pierce')) return 'Needs a blade or point';
+    if (R.edged && !u.claws && !(u.s.dtype === 'slash' || u.s.dtype === 'pierce')) return 'Needs a blade or point'; // claws and fangs serve
     return null;
   }
   // Cells the ability can be aimed at from (fx,fz).

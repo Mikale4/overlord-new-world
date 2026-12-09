@@ -49,8 +49,11 @@ test('it fights with claws and fangs, wears only barding, rings and an amulet, a
   assert.match(CH.equipProblem(c, 'dagger_iron') || '', /magical beast has no hands/);
   assert.equal(CH.equipProblem(c, 'leather_armor'), null, 'armour, made into barding');
   assert.equal(CH.equipProblem(c, 'ring_protection'), null, 'a ring');
-  for (const cls of RACES.magical_beast.noClass) assert.equal(CH.classAllowed('magical_beast', cls), false, cls);
-  assert.ok(CH.newCharacter({ name: 'n', race: 'magical_beast', cls: 'ranger' }).classes.fighter, 'a ranger beast is made a fighter instead');
+  // any calling is open to it; only what is done with something held is not (character.handsNeed)
+  for (const cls of Object.keys(CLASSES).filter((k) => CLASSES[k].tier === 'base')) assert.equal(CH.classAllowed('magical_beast', cls), true, cls);
+  const r = CH.newCharacter({ name: 'n', race: 'magical_beast', cls: 'ranger' });
+  assert.ok(r.classes.ranger, 'a ranger beast is a ranger');
+  assert.match(CH.handsNeed(r, 'aimed_shot') || '', /No hands to hold a bow/);
   assert.equal(CH.disguiseLevel(c), 0, 'nothing hides a beast on four legs');
   assert.equal(CH.derived(c).move, CH.derived(CH.newCharacter({ name: 'h', race: 'human', cls: 'fighter' })).move + 1, 'four legs: a cell further in battle');
   assert.ok(RACES.magical_beast.darkvision);

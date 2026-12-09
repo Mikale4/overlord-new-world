@@ -26,7 +26,7 @@ import { startingKit, RACE_KITS } from '../data/kits.js';
 import { lookForChar, modelForChar } from '../game/entities.js';
 import { Portrait } from '../render/portrait.js';
 import * as PER from '../data/personality.js';
-import { CLASS_STYLE, CLASS_TRAITS, TRAITS, monsterTraits } from '../rpg/traits.js';
+import { CLASS_STYLE, CLASS_TRAITS, TRAITS, monsterTraits, HAND_TRAITS } from '../rpg/traits.js';
 import { icon, abilityIcon } from './icons.js';
 import * as CR from '../rpg/creation.js';
 import * as RV from '../rpg/rivals.js';
@@ -890,7 +890,7 @@ export class UI {
     box.innerHTML = `
       <div class="cols2"><div>
         <h2>${esc(c.name)} <small>${esc(M ? `${monsterKind(M)} · ${M.name}` : RACES[c.race].name)} · Level ${L}${(c.peak || 0) > L ? ` of ${L + c.pendingLevels}: ${c.pendingLevels} to choose` : ''}</small></h2>
-        ${M ? `<p>Karma ${c.karma} (${CH.karmaLabel(c.karma)})<br><span class="muted">Fights in its own body with its kind's own attacks (below), not a weapon or a class's skills. Every level makes it stronger, and so does every attribute point you spend on it; its personality counts too (shown in green beside its stats). What its kind makes of each kind of training does count: one feature for each kind of class it has levels in (on its class cards).</span></p>`
+        ${M ? `<p>Karma ${c.karma} (${CH.karmaLabel(c.karma)})<br><span class="muted">Fights in its own body: its kind's own attacks, and the skills and passives its classes have taught it, as they teach anyone (below). Every level makes it stronger, and so does every attribute point you spend on it; its personality counts too (shown in green beside its stats). What its kind makes of each kind of training does count: one feature for each kind of class it has levels in (on its class cards).</span></p>`
           : `<p>${esc(CH.buildLabel(c))}<br><span class="muted">Racial levels ${CH.racialLevel(c)} · Job levels ${CH.jobLevel(c)} · Karma ${c.karma} (${CH.karmaLabel(c.karma)})</span></p>`}
         <div class="bar xp"><i style="width:${pct(c.xp, nextXP)}"></i><span>XP ${c.xp}/${nextXP}</span></div>
         <table class="stats">${CH.ATTRS.map((a) => `<tr><td>${CH.ATTR_NAMES[a]}</td><td class="num">${A[a]}</td><td class="muted">${CH.mod(A[a]) >= 0 ? '+' : ''}${CH.mod(A[a])}</td><td>${c.attrPoints ? `<button class="sbtn" data-attr="${a}">+</button>` : ''}</td></tr>`).join('')}</table>
@@ -956,7 +956,7 @@ export class UI {
       ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
       <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
       <h3>Classes <small class="muted">(hold one to see every level)</small></h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
-      ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))]; return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
+      ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))].filter((t) => !(CH.noHands(c) && HAND_TRAITS.has(t))); return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
       <details><summary>All classes and requirements</summary><p class="muted hold-hint">Hold a class (or right-click it) to see what every level of it teaches.</p><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`}
       ${c.traits?.length || c.personality ? `<h3>Personality</h3>${(c.traits || []).map((t) => `<p><b>${esc(PER.PERSONA[t]?.name || t)}.</b> ${esc(PER.PERSONA[t]?.desc || '')}</p>`).join('')}${c.personality ? `<p class="muted">${esc(c.personality)}</p>` : ''}` : ''}
       <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
@@ -1015,7 +1015,7 @@ export class UI {
       <p>${esc(A.desc || '')}</p>
       ${when ? `<p class="sp-when">Works only with ${esc(when)}.</p>` : ''}
       <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
-      ${b ? (b.active ? `<p class="pnow">For ${esc(c.name)} right now: ${esc(CH.passiveEffectText(b) || 'active')}</p>` : `<p class="poff">Off for ${esc(c.name)} right now: ${esc(b.why)}.</p>`) : ''}
+      ${c && CH.handsNeed(c, id) ? `<p class="poff">${esc(c.name)} cannot use it: ${esc(CH.handsNeed(c, id).replace(/^N/, 'n'))}.</p>` : b ? (b.active ? `<p class="pnow">For ${esc(c.name)} right now: ${esc(CH.passiveEffectText(b) || 'active')}</p>` : `<p class="poff">Off for ${esc(c.name)} right now: ${esc(b.why)}.</p>`) : ''}
       ${this.formsHTML(id, c)}
       ${A.unfinished ? '<p class="warn">Not usable yet.</p>' : ''}</div>`;
     p.addEventListener('click', (e) => {
@@ -1035,7 +1035,7 @@ export class UI {
     this.popEl?.remove();
     const real = !!c.name, have = c.classes?.[id] || 0, known = new Set(real ? CH.knownAbilities(c) : []);
     const form = (a) => CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a);
-    const sk = (f) => (ABILITIES[f] ? `<span class="pn${known.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
+    const sk = (f) => (ABILITIES[f] ? `<span class="pn${known.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${CH.handsNeed(c, f) ? ' <i class="muted">(no hands for it)</i>' : ''}` : '');
     const feat = CH.raceFeatureFor(real ? CH.featureRace(c) : c.race, id);
     const AB = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
     const per = [`+${cl.hp || 6} HP`, cl.mp ? `+${cl.mp} MP` : '', `+${cl.sp ?? 1} SP`, `combat +${cl.bab ?? 0.4}`,
@@ -1068,9 +1068,10 @@ export class UI {
   abCard(id, c, b) {
     const A = ABILITIES[id];
     const cost = [A.mp ? A.mp + ' MP' : '', A.sp ? A.sp + ' SP' : ''].filter(Boolean).join(' · ');
-    const state = b ? (b.active ? `<div class="pnow">Now: ${esc(CH.passiveEffectText(b) || 'active')}</div>` : `<div class="poff">Off — ${esc(b.why)}</div>`) : '';
-    const cast = c && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} Cast${cost ? ` (${cost})` : ''}</button>` : '';
-    return `<div class="abcard ${b && !b.active ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small><em>${esc(A.desc || '')}</em>
+    const hands = c && CH.handsNeed(c, id); // a body with no hands (character.js handsNeed)
+    const state = hands ? `<div class="poff">Cannot use — ${esc(hands)}</div>` : b ? (b.active ? `<div class="pnow">Now: ${esc(CH.passiveEffectText(b) || 'active')}</div>` : `<div class="poff">Off — ${esc(b.why)}</div>`) : '';
+    const cast = c && !hands && this.g.fieldCastable(c, id) ? `<button class="btn mini" data-cast="${id}">${icon('spark')} Cast${cost ? ` (${cost})` : ''}</button>` : '';
+    return `<div class="abcard ${hands || (b && !b.active) ? 'off' : ''}" data-skill="${id}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(this.abilityKind(A))}</small><em>${esc(A.desc || '')}</em>
       <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>${state}${cast}</div>`;
   }
   // The stats a monster in your service fights with (game.js monsterAlly), and what the points spent on it added.
@@ -1096,13 +1097,18 @@ export class UI {
           <div><b>Charisma</b> presence: the hold of its fear</div>
           <div><b>Intelligence</b> nothing it uses</div></div>`;
   }
-  // What a monster in your service fights with: its kind's own attacks and battle traits. Its levels count only as levels.
+  // What a monster in your service fights with (game.js monsterAlly): its kind's own attacks and battle traits, and what
+  // its classes have taught it, as they teach anyone; a body with no hands cannot use what is done with something held.
   monsterKit(c, M) {
-    const tr = [...monsterTraits(c.monster, M)].filter((t) => TRAITS[t]);
-    return `<h3>How it fights</h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div class="ablist">${(M.abilities || []).filter((id) => ABILITIES[id]).map((id) => this.abCard(id, null)).join('') || '<p class="muted">Tooth and claw.</p>'}</div>
+    const own = new Set(M.abilities || []), pb = CH.passiveBreakdown(c);
+    const tr = [...new Set([...monsterTraits(c.monster, M), ...Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || [])])].filter((t) => TRAITS[t] && !(CH.noHands(c) && HAND_TRAITS.has(t)));
+    const act = CH.actives(c).filter((id) => id !== 'attack' && !own.has(id)), pas = CH.passives(c);
+    return `<h3>How it fights</h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div class="ablist">${[...own].filter((id) => ABILITIES[id]).map((id) => this.abCard(id, null)).join('') || '<p class="muted">Tooth and claw.</p>'}</div>
+      <h3>What its classes taught it</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">Nothing yet.</p>'}</div>
+      <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
       ${tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''}
-      <h3>Levels</h3><p class="muted">Its levels are counted under these names, but what they teach a person (a weapon's skills, a class's passives) it does not use: each level makes its own attacks stronger. What its kind makes of each kind of training does count in battle: ${CH.raceFeatures(c).map((f) => esc(ABILITIES[f].name)).join(', ') || 'nothing yet'}.</p>
-      <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
+      <h3>Classes <small class="muted">(hold one to see every level)</small></h3><p class="muted">Every level makes its own attacks stronger, and each class teaches it what it teaches anyone${CH.noHands(c) ? ': what is done with something held (a bow, a gun, a sword, a staff, a flask) its body cannot use, and is marked so' : ''}. What its kind makes of each kind of training counts too: ${CH.raceFeatures(c).map((f) => esc(ABILITIES[f].name)).join(', ') || 'nothing yet'}.</p>
+      <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
   }
   // Out-of-battle casting: pick who receives it when it targets one ally.
   castFromSheet(c, id) {
@@ -1158,7 +1164,7 @@ export class UI {
     const can = s.ok && !s.maxed && !view;
     return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}" data-hold="${s.id}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
       <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
-      ${c.monster ? '<small class="muted">Its own body takes the level, not the class\'s skills; what its kind makes of the training is below.</small>' : (cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => { const f = CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a); return ABILITIES[f] ? `<span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : ''; }).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
+      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => { const f = CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a), h = CH.handsNeed(c, f); return ABILITIES[f] ? `<span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${h ? ` <i class="muted" title="${esc(h)}">(no hands for it)</i>` : ''}` : ''; }).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
       ${(() => { const f = CH.raceFeatureFor(CH.featureRace(c), s.id); const as = CH.featureAs(c); const has = f && CH.knownAbilities(c).includes(f); return f && (!has || c.monster) ? `<small>As ${esc(as)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${has ? ' (has it)' : ''}</small>` : ''; })()}
       ${can ? `<button class="btn primary" data-lvl="${s.id}">Take ${esc(cl.name)} ${s.cur + 1}</button>` : s.maxed ? '<small>Maxed</small>' : ''}</div>`;
   }

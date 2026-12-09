@@ -41,12 +41,13 @@ test('a dragon wears only rings and an amulet, fights with claws and teeth, and 
   assert.ok(w.dmg[1] > fist[1], 'claws hit harder than an untrained fist');
   d.classes.fighter = 20;
   assert.ok(CH.weaponOf(d).dmg[1] > w.dmg[1], 'and grow with the dragon');
-  for (const cls of RACES.frost_dragon.noClass) {
-    assert.equal(CH.classAllowed('frost_dragon', cls), false);
-    assert.equal(CH.levelChoices(make('frost_dragon')).some((x) => x.id === cls), false, `${cls} is never offered`);
-    assert.ok(CH.newCharacter({ name: 'n', race: 'frost_dragon', cls }).classes.fighter, `a ${cls} dragon is made a fighter instead`);
-  }
-  assert.ok(BASE_CLASSES.filter((c) => CH.classAllowed('frost_dragon', c)).length >= 6, 'but most classes are open to it');
+  // every calling is open to a dragon; what it cannot do is what needs something held (character.handsNeed)
+  for (const cls of BASE_CLASSES) assert.equal(CH.classAllowed('frost_dragon', cls), true, cls);
+  const gun = CH.newCharacter({ name: 'n', race: 'frost_dragon', cls: 'gunner' });
+  assert.ok(gun.classes.gunner, 'a gunner dragon is a gunner');
+  const barred = CH.actives(gun).filter((id) => CH.handsNeed(gun, id));
+  assert.ok(barred.length, 'but what it does with a gun is beyond it: ' + CH.actives(gun).join(' '));
+  for (const id of barred) assert.match(CH.handsNeed(gun, id), /No hands/);
   assert.equal(CH.disguiseLevel(d), 0, 'nothing hides a dragon');
 });
 

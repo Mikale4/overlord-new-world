@@ -128,10 +128,9 @@ export function raceFeatures(c) {
   const r = featureRace(c), fams = new Set(Object.keys(c.classes || {}).map((k) => FAMILY[k]).filter(Boolean));
   return [...fams].filter((f) => RACE_CLASS[r]?.[f]).map((f) => rcId(r, f));
 }
-// What a monster in your service takes from its classes (game.js monsterAlly): not their skills, which are for a
-// person's hands, but its kind's feature for each kind of training, switched on as derived() switches them on.
-export function kindMods(c) {
-  const ids = new Set(raceFeatures(c));
+// What a monster in your service takes from passives (game.js monsterAlly), switched on as derived() switches them
+// on: kindMods, its kind's feature for each kind of training; classMods, what its classes and training taught it.
+function passiveMods(c, ids) {
   if (!ids.size) return null;
   const on = derived(c).passives.filter((p) => p.active && ids.has(p.id)).map((p) => p.mods);
   if (!on.length) return null;
@@ -139,9 +138,45 @@ export function kindMods(c) {
   for (const m of on) for (const [k, v] of Object.entries(m)) {
     if (k === 'traits') out.traits.push(...v);
     else if (k === 'resist') for (const [t, r] of Object.entries(v)) out.resist[t] = (out.resist[t] ?? 1) * r;
+    else if (k === 'immune') out.immune = [...(out.immune || []), ...v];
     else if (typeof v === 'number') out[k] = (out[k] || 0) + v;
   }
   return out;
+}
+export const kindMods = (c) => passiveMods(c, new Set(raceFeatures(c)));
+// (its personality's passives count through attrGain, and what its gear grants through gearGain)
+export function classMods(c) {
+  const skip = new Set([...raceFeatures(c), ...itemGrants(c)]);
+  return passiveMods(c, new Set(passives(c).filter((id) => !skip.has(id) && !id.startsWith('pt_'))));
+}
+
+// The people whose classes a character can take: its race's, or for a monster in your service whose kind is one of
+// the peoples (Hamsuke is a magical beast), that kind's: so the Wise King can grow into an Elder Beast.
+export function classRace(c) { const k = c?.monster && MONSTER_KIND[c.monster]; return k && RACES[k] ? k : c.race; }
+
+// Hands. A body with none (a dragon, a magical beast, a beast in your service) can take any class and learns all it
+// teaches, but cannot use what is done with something held: a bow, a gun, a sword or katana, a staff, two weapons at
+// once, a flask thrown or poured, or a lockpick. Its claws and teeth serve for bare fists and for a blade or point,
+// and its bulk for a shield. A beast that cannot speak has no voice for a song.
+export function noHands(c) {
+  if (!c) return false;
+  if (c.monster) return !wearsGear(c);
+  const R = RACES[c.race];
+  return !!R?.gearSlots && !R.gearSlots.includes('main');
+}
+const HELD = { bow: 'a bow', gun: 'a gun', pistol: 'a pistol', katana: 'a katana', sword: 'a sword', greatsword: 'a greatsword', dagger: 'a dagger', staff: 'a staff' };
+export const heldText = (ws) => ws.map((w) => HELD[w] || `a ${w}`).join(' or ');
+// Why this body cannot use the ability, or null.
+export function handsNeed(c, id) {
+  const A = ABILITIES[id];
+  if (!A || !noHands(c)) return null;
+  const R = A.requires, m = A.mods || {};
+  if (R?.weapon && !R.unarmed) return `No hands to hold ${heldText(R.weapon)}`;
+  if (A.school === 'alchemy') return 'No hands to throw or pour a flask';
+  if (m.twoWeapon) return 'No hands to hold two weapons';
+  if (m.when === 'ranged' || m.when === 'sword' || m.when === 'gun') return `Works only with ${m.when === 'ranged' ? 'a bow or other ranged weapon' : heldText([m.when])} in hand: no hands to hold one`;
+  if (A.school === 'song' && c.beast) return 'No voice to sing with';
+  return null;
 }
 // The feature a race gets from a class (its family's), and the race's kind of divine energy.
 export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f && RACE_CLASS[race]?.[f] ? rcId(race, f) : null; }
@@ -519,7 +554,7 @@ export function checkReq(c, r, ctx = {}) {
   if (r.karmaMin != null) return { ok: c.karma >= r.karmaMin, text: `Karma ${r.karmaMin} or higher (${karmaLabel(r.karmaMin)})`, have: c.karma };
   if (r.karmaMax != null) return { ok: c.karma <= r.karmaMax, text: `Karma ${r.karmaMax} or lower`, have: c.karma };
   if (r.deed) return { ok: (c.deeds[r.deed] || 0) >= r.n, text: r.text, have: c.deeds[r.deed] || 0, need: r.n };
-  if (r.race) return { ok: r.race.includes(c.race), text: `Race: ${r.race.map((x) => RACES[x]?.name).join(' or ')}` };
+  if (r.race) return { ok: r.race.includes(classRace(c)), text: `Race: ${r.race.map((x) => RACES[x]?.name).join(' or ')}` };
   if (r.flag) return { ok: !!ctx.flags?.[r.flag], text: r.text };
   if (r.item) return { ok: !!ctx.hasItem?.(r.item), text: r.text || `Possess ${ITEMS[r.item]?.name}` };
   if (r.equipTag) {
@@ -530,13 +565,14 @@ export function checkReq(c, r, ctx = {}) {
   return { ok: true, text: '?' };
 }
 
-// Classes a people cannot take at all (a dragon has no hands for a bow, a gun or a lute)
+// Classes a people cannot take at all (noClass). None is barred now: a body with no hands takes any class and greys out
+// only the skills done with something held (handsNeed).
 export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id);
 export function classStatus(c, id, ctx = {}) {
   const cl = CLASSES[id];
   const cur = c.classes[id] || 0;
   if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
-  if (!cur && !classAllowed(c.race, id)) return { id, ok: false, barred: true, reqs: [{ ok: false, text: `Not open to a ${RACES[c.race].name}` }], cur };
+  if (!cur && !classAllowed(classRace(c), id)) return { id, ok: false, barred: true, reqs: [{ ok: false, text: `Not open to a ${RACES[classRace(c)].name}` }], cur };
   if (cur > 0) return { id, ok: true, reqs: [], cur };
   if (cl.tier === 'base') return { id, ok: true, reqs: [], cur };
   const reqs = (cl.req || []).map((r) => checkReq(c, r, ctx));
@@ -553,7 +589,7 @@ export function levelChoices(c, ctx = {}) {
     if (cl.racial) {
       const raceReq = (cl.req || []).find((r) => r.race);
       const chain = (cl.req || []).find((r) => r.cls);
-      const relevant = raceReq ? raceReq.race.includes(c.race) : chain && (c.classes[chain.cls] || 0) > 0;
+      const relevant = raceReq ? raceReq.race.includes(classRace(c)) : chain && (c.classes[chain.cls] || 0) > 0;
       if (!relevant && !st.cur) continue;
     } else if (cl.tier === 'world' && !st.ok) continue;
     else if (cl.tier !== 'base' && !st.ok && !st.cur) {

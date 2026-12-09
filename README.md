@@ -1350,6 +1350,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - a back tunnel (when a raid is lost, those at the lair escape instead of dying).
 
     Ordering a dig away from the lair needs a second to carry it out.
+
+    **Hire hands** (the button beside Dig it out) to speed a dig. Each hand asks a fee to come out, then a wage for
+    every day's labour they actually do, paid from your purse at the end of each day. Your own diggers' work comes
+    first and costs nothing. The wage depends on the work: timbering (dens, larder), cutting rock (hoard chamber,
+    walls, back tunnel), or iron work (armoury, traps, cells). Danger money is added on top: half again in a bandits'
+    cave, double among monsters, triple among the dead. Up to 8 hands can work at once. The choice shows how many
+    days each crew would take and about what it costs. On a room nobody is digging yet, hiring orders the dig too.
+    The hands go home when the room is dug, when you send them home, when you can't pay a day's wage, or when the
+    lair stops being yours.
   - **Raids:** you are warned two days ahead. They come from the old master's kind or, once the lair is talked about,
     from adventurers the Guild sends, a team fit for you and a rank higher after each team that fails. Be there and
     fight alongside the garrison, or let them meet it without you. A lost raid plunders half of everything in the

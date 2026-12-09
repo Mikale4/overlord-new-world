@@ -2039,7 +2039,7 @@ export class UI {
   }
   // Your lair (rpg/lair.js): its people and their ranks, what they do, the rooms dug out of it, and its hoard.
   tab_lair(body) {
-    const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], at = g.atLair(40);
+    const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], at = g.atLair(40), hands = L.dig?.hands || null;
     const name = (id) => esc(S.companions[id]?.name || id);
     if (L.lost) {
       const by = L.lost.by;
@@ -2072,8 +2072,14 @@ export class UI {
       ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ` · hurt (${c.injured} days)` : ''} · ${esc(temper(id))}</small>
         <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button>${g.dressable(c) ? ` <button class="btn mini" data-leq="${id}">Equipment</button> <button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}</div>${doing(id)}</div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
       <h4>Rooms <small>${used}/${D.size} dug</small></h4>
-      ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig).</p>` : ''}
-      <div class="board">${LR.ROOM_ORDER.map((id) => { const R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at); return `<div class="qcard"><b>${esc(R.name)}</b> <small>${lv}/${R.max} · ${R.mat.map(([it, n]) => `${n} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small><p>${esc(R.desc)}</p>${lv < R.max ? `<button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button>${pr.length ? `<p class="muted"><small>${esc(pr.join(' '))}</small></p>` : ''}` : ''}</div>`; }).join('')}</div>
+      ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig, or hire hands).${hands ? ` ${hands.n} hired hand${hands.n > 1 ? 's' : ''} at work: ${fmtCoins(hands.wage)} for each day's labour, ${fmtCoins(hands.paid)} paid so far. <button class="btn mini" data-lhome>Send them home</button>` : ''}</p>` : ''}
+      <div class="board">${LR.ROOM_ORDER.map((id) => {
+        const R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at), hr = LR.hireCheck(S, id, at), digging = L.dig?.room === id;
+        // what stands in the way: for the room being dug, only what stops more hands; for the rest, what stops ordering it
+        const why = digging ? hr : L.dig ? pr : [...new Set([...pr, ...hr])];
+        const pay = `${LR.WORK[R.work].name}: each hand asks ${fmtCoins(LR.handFee(S, id))} to come out, then ${fmtCoins(LR.handWage(S, id))} for each day's labour (${LR.handsDanger(D).why})`;
+        return `<div class="qcard"><b>${esc(R.name)}</b> <small>${lv}/${R.max} · ${R.mat.map(([it, n]) => `${n} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small><p>${esc(R.desc)}</p>${lv < R.max ? `<div class="row"><button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button> <button class="btn mini" data-lhire="${id}" ${hr.length ? 'disabled' : ''} title="${esc(pay)}">Hire hands</button></div>${digging ? `<p class="muted"><small>Being dug now${hands ? `, with ${hands.n} hired hand${hands.n > 1 ? 's' : ''}` : ''}.</small></p>` : ''}${why.length ? `<p class="muted"><small>${esc(why.join(' '))}</small></p>` : ''}` : ''}</div>`;
+      }).join('')}</div>
       <h4>The hoard <small>${at ? 'you are here' : 'only to hand when you are at the lair'}</small></h4>
       ${L.hoard.length ? `<p>${L.hoard.map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}${at ? ` <button class="btn mini" data-ltake="${x.id}">Take</button>` : ''}`).join(' · ')}</p>` : '<p class="muted">Empty.</p>'}
       ${at ? `<div class="row"><button class="btn mini" data-lput>Put your food and building stuff in the hoard</button></div>` : ''}
@@ -2087,6 +2093,8 @@ export class UI {
     this.bind(body, '[data-lup]', (d) => { const err = LR.promote(S, d.lup); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
     this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
+    this.bind(body, '[data-lhire]', (d) => this.lairHire(d.lhire, at));
+    this.bind(body, '[data-lhome]', () => { const n = hands?.n || 0, err = LR.sendHandsHome(S); if (err) this.toast(err); else g.journal(`You sent the ${n} hired hand${n > 1 ? 's' : ''} at ${D.name} home.`); this.renderTab(); });
     this.bind(body, '[data-ldig]', (d) => { const err = LR.orderDig(S, d.ldig, at); if (err) this.toast(err); else { g.journal(`You ordered the ${LR.ROOMS[d.ldig].name.toLowerCase()} dug out of ${D.name}.`); g.needsNow(); } this.renderTab(); });
     this.bind(body, '[data-ltake]', (d) => { const n = LR.hoardTake(S, d.ltake, LR.hoardN(S, d.ltake)); if (n) CH.invAdd(S.inv, d.ltake, n); this.renderTab(); });
     this.bind(body, '[data-lput]', () => {
@@ -2096,6 +2104,25 @@ export class UI {
     });
     this.bind(body, '[data-labandon]', () => { if (confirm(`Abandon ${D.name}? Everyone in it scatters into the wild, and it is the wild's again.`)) { g.lairAbandon(); this.renderTab(); this.markTab(); } });
     this.bind(body, '[data-lstep]', () => { const sec = LR.ofRank(S, 'second')[0]; if (confirm(sec ? `Step down? ${S.companions[sec].name} takes the lair, and everyone in it answers to them.` : `Step down? With no second to take it, ${D.name} is abandoned and its people scatter.`)) { const err = g.lairStepDown(); if (err) this.toast(err); this.renderTab(); this.markTab(); } });
+  }
+  // Hire hands for a room (rpg/lair.js hireHands): how many, with a guess at how long the dig takes and what it costs.
+  lairHire(room, at) {
+    const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], R = LR.ROOMS[room];
+    const dug = L.dig?.room === room, left = dug ? L.dig.left : R.labour, have = dug ? L.dig.hands?.n || 0 : 0;
+    const pace = LR.digPace(S, (id) => g.lairHere(id)), fee = LR.handFee(S, room), wage = LR.handWage(S, room);
+    // day by day as lair.js daily does it: your diggers first, then the hands, who are paid for what they do
+    const guess = (hands) => { let rem = left, cost = 0, days = 0; while (rem > 1e-9 && days < 365) { rem -= pace; const w = Math.min(hands, Math.max(0, rem)); cost += w * wage; rem -= w; days++; } return { days, cost }; };
+    const now = pace > 0 ? guess(have) : null;
+    const crews = LR.hireCrews(S, room);
+    const text = `Hire hands to dig the ${R.name.toLowerCase()} at ${D.name}?${dug ? '' : ` That orders it dug now: ${R.mat.map(([it, n]) => `${n} ${ITEMS[it].name.toLowerCase()}`).join(', ')} from the hoard${at ? '' : ', and what it lacks from your pack'}.`} `
+      + `It is ${LR.WORK[R.work].name}: each hand asks ${fmtCoins(fee)} to come out, then ${fmtCoins(wage)} for every day's labour they do (${LR.handsDanger(D).why}), paid from your purse at the end of each day. They are paid only for what they do, and go home when it is done. `
+      + `${Math.ceil(left)} days' labour ${dug ? 'left' : 'in all'}${have ? `; ${have} hired already` : ''}; ${pace ? `your own diggers put in about ${Math.round(pace * 10) / 10} a day${now ? ` (about ${now.days} day${now.days > 1 ? 's' : ''} as things stand)` : ''}` : 'none of your own are digging it'}. You have ${fmtCoins(S.coin)}.`;
+    this.choice(text, [...crews.map((n) => { const e = guess(have + n); return { label: `${n} hand${n > 1 ? 's' : ''}: done in about ${e.days} day${e.days > 1 ? 's' : ''}, about ${fmtCoins(fee * n + e.cost)} to pay`, fn: () => {
+      const err = LR.hireHands(S, room, n, at);
+      if (err) this.toast(err);
+      else { g.sfx('coin'); g.journal(`You hired ${n} hand${n > 1 ? 's' : ''} to dig the ${R.name.toLowerCase()} at ${D.name}.`); if (!dug) g.needsNow(); }
+      this.menuTab = 'lair'; this.backToMenu();
+    } }; }), { label: 'Not now', fn: () => { this.menuTab = 'lair'; this.backToMenu(); } }]);
   }
   lairLog(L) { const log = (L.log || []).slice(-8).reverse(); return log.length ? `<h4>What has happened there</h4>${log.map((e) => `<p class="muted"><small>${fmtDate(e.t)}</small> ${esc(e.text)}</p>`).join('')}` : ''; }
   // Your land (rpg/estate.js): travel there and back, how it stands, and what to build on each of its 24 lots.

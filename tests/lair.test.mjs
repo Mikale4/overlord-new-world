@@ -161,6 +161,73 @@ test('digging out a room takes materials and days of the members\' labour', () =
   assert.ok(LR.digCheck(S, 'walls', true).some((w) => /no more room/.test(w)));
 });
 
+// Hired hands (the Lair tab's Hire hands): a fee to come out, then a wage for each day's labour they do, after what
+// your own diggers do; they go home when the room is dug, when sent home, or when you cannot pay them.
+test('hired hands speed a dig: a fee to come, a wage for the labour they do, and home when it is done', () => {
+  const g = makeGame(), S = g.S;
+  takeMine(g);
+  const ids = LR.members(S), here = () => true;
+  for (const id of ids) S.made[id].job = 'guard'; // nobody of the lair digs: only the hands will
+  LR.hoardAdd(S, 'raw_meat', 60);
+  CH.invAdd(S.inv, 'stone', 10);
+  // the work and the danger set the wage: cutting rock among monsters (the mine), and less in a bandits' cave
+  assert.equal(LR.handWage(S, 'tunnel'), Math.round(LR.WORK.rock.wage * 2));
+  assert.equal(LR.handWage(S, 'armoury'), Math.round(LR.WORK.iron.wage * 2));
+  assert.equal(LR.handsDanger(LR.LAIRS.hideout).x, 1.5);
+  assert.equal(LR.handsDanger(LR.LAIRS.crypt).x, 3);
+  const wage = LR.handWage(S, 'tunnel'), fee = LR.handFee(S, 'tunnel');
+  S.coin = fee * 2 - 1;
+  assert.ok(LR.hireCheck(S, 'tunnel', true, 2).some((w) => /to come out/.test(w)), 'you need their fee to hire them');
+  S.coin = 100000;
+  // away with no second, nobody is there to take them on
+  for (const id of ids) if (S.lair.ranks[id] === 'second') S.lair.ranks[id] = 'member';
+  assert.ok(LR.hireCheck(S, 'tunnel', false, 2).some((w) => /be at the lair, or name a second/.test(w)));
+  // with nothing being dug, hiring orders the room dug and takes them on for it in one go
+  assert.equal(LR.hireHands(S, 'tunnel', 4, true), null);
+  assert.equal(S.lair.dig.room, 'tunnel');
+  assert.equal(S.inv.find((x) => x.id === 'stone')?.n || 0, 0, 'its materials went into it');
+  assert.equal(S.coin, 100000 - fee * 4, 'their fee, paid to come out');
+  assert.deepEqual(LR.hireCrews(S, 'tunnel'), [2, 4]);
+  assert.ok(LR.hireCheck(S, 'dens', true).some((w) => /being dug/.test(w)), 'hands only for the room being dug');
+  assert.ok(LR.hireCheck(S, 'tunnel', true, 5).some((w) => /Only 4 more/.test(w)), 'eight at most');
+  // a day: four days' labour of the ten, paid for what they did
+  let c0 = S.coin, ev = LR.daily(S, { rng: () => 0.99, t: S.t + DAY, lord: 10, here });
+  assert.equal(S.lair.dig.left, 6);
+  assert.equal(c0 - S.coin, 4 * wage);
+  assert.ok(ev.log.some((l) => /4 hired hands put in 4 days' labour/.test(l)));
+  // your own diggers do what they can first, and the hands are paid only for the rest
+  const digger = ids.find((id) => { S.made[id].job = 'laborer'; if (LR.digPace(S, here) === 1) return true; S.made[id].job = 'guard'; return false; });
+  assert.ok(digger, 'one member who digs a day\'s labour a day');
+  const pace = LR.digPace(S, here);
+  c0 = S.coin; LR.daily(S, { rng: () => 0.99, t: S.t + 2 * DAY, lord: 10, here });
+  assert.ok(Math.abs((c0 - S.coin) - 4 * wage) <= 1, 'still four days of theirs (there was more than enough left)');
+  assert.ok(Math.abs(S.lair.dig.left - (2 - pace)) < 1e-9);
+  // the last day: they do only what is left, are paid for that, and go home with the room dug
+  const left = S.lair.dig.left - pace;
+  c0 = S.coin; ev = LR.daily(S, { rng: () => 0.99, t: S.t + 3 * DAY, lord: 10, here });
+  assert.equal(ev.built, 'tunnel');
+  assert.equal(S.lair.dig, null);
+  assert.equal(c0 - S.coin, Math.round(Math.max(0, left) * wage));
+  assert.ok(ev.log.some((l) => /paid off .* and went home/.test(l)));
+  // hands you cannot pay go home, and do only what you could pay for
+  S.made[digger].job = 'guard';
+  CH.invAdd(S.inv, 'stone', 16);
+  assert.equal(LR.hireHands(S, 'hoard', 4, true), null);
+  S.coin = Math.round(wage * 1.5);
+  ev = LR.daily(S, { rng: () => 0.99, t: S.t + 4 * DAY, lord: 10, here });
+  assert.equal(S.coin, 0);
+  assert.ok(Math.abs(S.lair.dig.left - (5 - 1.5)) < 0.01);
+  assert.equal(S.lair.dig.hands, null);
+  assert.ok(ev.unpaid);
+  // and sent home, they go: the dig waits for your own diggers
+  S.coin = 100000;
+  assert.equal(LR.hireHands(S, 'hoard', 2, true), null);
+  assert.equal(LR.sendHandsHome(S), null);
+  assert.equal(S.lair.dig.hands, null);
+  assert.equal(S.lair.dig.room, 'hoard');
+  assert.match(LR.sendHandsHome(S), /No hired hands/);
+});
+
 test('they eat: a hungry lair loses its weakest', () => {
   const g = makeGame(), S = g.S;
   takeMine(g);

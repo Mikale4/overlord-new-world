@@ -257,8 +257,9 @@ export function demote(S, id) {
 export function drop(S, id) { if (!S.lair) return; delete S.lair.ranks[id]; delete S.lair.m[id]; if (S.lair.challenge?.id === id) S.lair.challenge = null; }
 
 // ------------------------------------------------------------------ digging out rooms
-// Can you order this room dug now? atLair: you are there (your pack's materials can go in too); otherwise the order
-// has to pass down the chain, through your second.
+// Can you order this room dug now? The materials come from the hoard and then your pack: at the lair you hand them
+// over; away, the order passes down the chain through your second (atLair false), and what it needs of your pack is
+// sent along with it.
 export function digCheck(S, room, atLair) {
   const L = S.lair, R = ROOMS[room], D = lairDef(S), out = [];
   if (!holds(S)) return ['You hold no lair.'];
@@ -268,15 +269,15 @@ export function digCheck(S, room, atLair) {
   if (used >= D.size) out.push(`${D.name} has no more room to dig (${D.size} in all).`);
   if (L.dig) out.push(`The ${ROOMS[L.dig.room].name.toLowerCase()} is still being dug.`);
   if (!atLair && !ofRank(S, 'second').length) out.push('Nobody is there to pass the order on: be at the lair, or name a second.');
-  for (const [it, n] of R.mat) { const have = hoardN(S, it) + (atLair ? invN(S, it) : 0); if (have < n) out.push(`Need ${n} ${ITEMS[it].name.toLowerCase()} (${have} ${atLair ? 'in the hoard and your pack' : 'in the hoard'}).`); }
+  for (const [it, n] of R.mat) { const h = hoardN(S, it), p = invN(S, it); if (h + p < n) out.push(`Need ${n} ${ITEMS[it].name.toLowerCase()} (${h} in the hoard, ${p} in your pack).`); }
   return out;
 }
 export function orderDig(S, room, atLair) {
   const why = digCheck(S, room, atLair);
   if (why.length) return why[0];
-  for (const [it, n] of ROOMS[room].mat) { const h = Math.min(hoardN(S, it), n); hoardTake(S, it, h); if (n - h > 0) CH.invRemove(S.inv, it, n - h); }
+  for (const [it, n] of ROOMS[room].mat) { const h = Math.min(hoardN(S, it), n); hoardTake(S, it, h); if (n - h > 0) CH.invRemove(S.inv, it, n - h); } // the hoard first, then your pack
   S.lair.dig = { room, left: ROOMS[room].labour, need: ROOMS[room].labour, since: S.t };
-  note(S, S.t, `You ordered the ${ROOMS[room].name.toLowerCase()} dug.`);
+  note(S, S.t, `You ordered the ${ROOMS[room].name.toLowerCase()} dug${atLair ? '' : ', and sent what it needed from your pack'}.`);
   return null;
 }
 

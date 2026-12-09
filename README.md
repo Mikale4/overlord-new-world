@@ -1337,7 +1337,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     stores; otherwise they keep watch. Thralls, and anyone with only one kind of work, cannot take it.
   - **Food:** members eat from the hoard, one share for every two mouths (the dead do not eat). After three hungry
     days the weakest leaves.
-  - **Rooms, not buildings,** paid in materials and days of labour, up to the lair's size:
+  - **Rooms, not buildings,** paid in materials and days of labour, up to the lair's size. The materials come out of
+    the hoard first and then your pack, wherever you are: away from the lair the order goes through your second and
+    what it needs from your pack is sent along ("Need 12 stone (1 in the hoard, 4 in your pack)"):
     - sleeping dens (4 more beds each);
     - a larder (more from hunting, full rest);
     - an armoury (+20% defence in raids);

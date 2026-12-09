@@ -138,9 +138,13 @@ test('digging out a room takes materials and days of the members\' labour', () =
   const ids = LR.members(S);
   assert.ok(LR.digCheck(S, 'dens', true).some((w) => /stone/.test(w)));
   CH.invAdd(S.inv, 'stone', 12); CH.invAdd(S.inv, 'wood', 8);
-  assert.ok(LR.digCheck(S, 'dens', false).some((w) => /hoard/.test(w)), 'away, only the hoard counts');
-  assert.equal(LR.orderDig(S, 'dens', true), null);
-  assert.equal(S.inv.find((x) => x.id === 'stone')?.n || 0, 0);
+  LR.hoardAdd(S, 'stone', 4);
+  assert.deepEqual(LR.digCheck(S, 'dens', false), [], 'away too, the hoard and your pack both count (the order goes through your second)');
+  assert.equal(LR.orderDig(S, 'dens', false), null);
+  assert.equal(LR.hoardN(S, 'stone'), 0, 'the hoard is spent first');
+  assert.equal(S.inv.find((x) => x.id === 'stone')?.n || 0, 4, 'then only what is still needed from your pack');
+  assert.equal(S.inv.find((x) => x.id === 'wood')?.n || 0, 0);
+  CH.invRemove(S.inv, 'stone', 4);
   for (const id of ids) S.made[id].job = 'laborer';
   LR.hoardAdd(S, 'raw_meat', 40);
   const here = () => true;

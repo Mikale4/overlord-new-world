@@ -246,7 +246,7 @@ for (const [id, a] of Object.entries(CANON_MARTIAL)) {
     desc: `The martial art ${name}, written down by someone who had mastered it, drills and all. Two hours of practice teach it to anyone who fights by trade.` });
 }
 add('tome_negative_energy', { name: 'Tome of Negative Energy', type: 'book', value: 2400, weight: 1, desc: 'Forbidden study of death magic. A requirement for the Necromancer class.', rarity: 'fine' });
-add('codex_unmaking', { name: 'Codex of Unmaking', type: 'book', value: 20000, weight: 1, respec: true, rarity: 'rare', desc: 'Read aloud to someone, it unwrites every racial and job level they have taken, but not the experience behind them. They keep their character level and choose their classes again, one level at a time. Attributes, attribute points, crafts and spells learned from tomes stay. The book crumbles once read.' });
+add('codex_unmaking', { name: 'Codex of Unmaking', type: 'book', value: 20000, weight: 1, respec: true, rarity: 'rare', desc: 'Read aloud to someone, it unwrites every racial and job level they have taken, but not the experience behind them. They keep their character level and choose their classes again, one level at a time. Every attribute point they spent comes back to be spent again; crafts and spells learned from tomes stay. The book crumbles once read.' });
 // This game's own invention, in the manner of YGGDRASIL's appearance items (rpg/barber.js).
 // This game's own inventions, in the manner of YGGDRASIL's appearance and race-change items (rpg/barber.js): the
 // Draught of the Other Self (the Magician Guild, the Tomb's buyer) and the Incense of Rebirth (the Tomb's buyer only).

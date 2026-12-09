@@ -93,8 +93,9 @@ test('attribute points come with the level: spend them while levels still wait t
   assert.equal(c.attrPoints, pts + 3, 'level 16, still waiting to be chosen');
   CH.unmakeLevels(c);
   assert.equal(c.pendingLevels, 16);
+  assert.equal(c.attrPoints, pts + 4, 'and the point spent on Strength comes back to be spent again');
   while (c.pendingLevels) assert.ok(CH.addClassLevel(c, 'fighter'));
-  assert.equal(c.attrPoints, pts + 3);
+  assert.equal(c.attrPoints, pts + 4);
   // an older save, paid as classes were chosen: its waiting levels pay theirs when it is loaded (game.js loadState)
   const old = { ...c, classes: { fighter: 2 }, pendingLevels: 3, peak: 2, attrPoints: 0 };
   delete old.paid;
@@ -103,6 +104,49 @@ test('attribute points come with the level: spend them while levels still wait t
   assert.equal(old.paid, 5);
   CH.payAttrPoints(old);
   assert.equal(old.attrPoints, 1, 'once only');
+});
+
+// The Codex gives back every attribute point spent: the attributes go back to what the character began with, and the
+// points wait to be spent again. An older save kept no record of that: for the player it is worked out.
+test('the Codex gives back spent attribute points, to be spent again', () => {
+  const g = makeGame(), c = g.S.player, born = { ...c.born };
+  assert.deepEqual(born, c.attrs, 'what it began with is kept');
+  levelTo(c, 12, ['thief', 'fighter']);
+  assert.equal(c.attrPoints, 3);
+  CH.spendAttr(c, 'dex'); CH.spendAttr(c, 'dex'); CH.spendAttr(c, 'con');
+  assert.equal(c.attrs.dex, born.dex + 2);
+  CH.invAdd(g.S.inv, 'codex_unmaking', 1);
+  assert.equal(g.unmake(c), null);
+  assert.deepEqual(c.attrs, born, 'back to what it began with');
+  assert.equal(c.attrPoints, 3, 'every point to spend again');
+  assert.ok(g.S.journal.some((j) => /3 attribute points to spend again/.test(j.text)));
+  // spent again and the levels chosen again: nothing is paid twice
+  CH.spendAttr(c, 'str'); CH.spendAttr(c, 'str'); CH.spendAttr(c, 'str');
+  while (c.pendingLevels) CH.addClassLevel(c, 'fighter');
+  assert.equal(c.attrPoints, 0);
+  assert.equal(c.attrs.str, born.str + 3);
+  // a new race moves what it began with too: the points spent are still the points spent
+  CH.changeRace(c, 'human');
+  assert.equal(CH.refundAttrs(c), 3);
+  assert.deepEqual(c.attrs, c.born);
+  // an older save: the player's level 51, 12 points spent (11 in Wisdom, 1 in Constitution), nothing recorded
+  const old = CH.newCharacter({ race: 'human', cls: 'cleric', attrs: { str: 8, dex: 10, con: 12, int: 8, wis: 16, cha: 12 } });
+  const start = { ...old.attrs };
+  delete old.born;
+  old.attrs.wis += 11; old.attrs.con += 1; old.peak = 51; old.paid = 51; old.attrPoints = 0;
+  assert.equal(CH.refundAttrs(old, true), 12);
+  assert.equal(old.attrPoints, 12);
+  // what creation could not have given (above 16) comes back first, all 11 from Wisdom; the last is a guess, from
+  // whatever is highest then (Wisdom again), so all twelve come off and no more
+  assert.equal(old.attrs.wis, start.wis - 1);
+  assert.equal(old.attrs.con, start.con + 1);
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  assert.equal(sum(old.attrs), sum(start));
+  // a follower from an older save: nothing recorded and nothing to go on, so nothing is guessed
+  const f = CH.newCharacter({ race: 'human', cls: 'fighter' });
+  delete f.born; f.attrs.str += 2;
+  assert.equal(CH.refundAttrs(f, false), 0);
+  assert.equal(f.attrs.str, CH.newCharacter({ race: 'human', cls: 'fighter' }).attrs.str + 2);
 });
 
 test('the Codex of Unmaking: sold by the Magicians\' Guild, read to yourself or your party, used up', () => {

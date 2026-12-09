@@ -465,6 +465,9 @@ export class Game {
     S.made ||= {};
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
+    // the Codex of Unmaking gives spent attribute points back now: a player who read it before that, and is still choosing
+    // the levels again, gets theirs back once (character.js refundAttrs; c.born is kept from then on)
+    const P = S.player, refund = P?.classes && !P.born && (P.peak || 0) > CH.totalLevel(P) ? CH.refundAttrs(P, !S.lineage?.length) : 0;
     // saves from before places you stood in were recorded: count the places marked on your map
     S.visited ||= Object.fromEntries(Object.keys(S.discovered || {}).filter((k) => PLACES[k]).map((k) => [k, S.discovered[k]]));
     for (const id of S.guild?.members || []) if (S.companions[id] && !S.made[id]) S.made[id] = { method: 'guild', job: S.party.includes(id) ? 'fighter' : null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), upkeep: 0 };
@@ -512,6 +515,7 @@ export class Game {
     this.lastAutosave = Date.now();
     this.loadedAt = performance.now(); // enemies right beside you stand off for a moment (game/entities.js updatePack)
     this.ui.toast('Loaded.');
+    if (refund) this.journal(`The Codex of Unmaking you read gives back the ${refund} attribute point${refund > 1 ? 's' : ''} you had spent: spend them again on your character sheet.`, true);
     if (S.abroad && !this.city) this.ui.openAbroad();
     return true;
   }
@@ -5532,10 +5536,12 @@ export class Game {
     if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
     CH.invRemove(S.inv, id, 1);
     const was = CH.buildLabel(who);
-    CH.unmakeLevels(who);
+    const pts = who.attrPoints || 0;
+    CH.unmakeLevels(who, { guess: who === S.player && !S.lineage?.length }); // an heir did not begin at creation: no guessing
     this.advanceTime(HOUR);
     this.sfx('cast');
-    this.journal(`${who === S.player ? 'You' : who.name} read the Codex of Unmaking: ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again.`, true);
+    const back = (who.attrPoints || 0) - pts;
+    this.journal(`${who === S.player ? 'You' : who.name} read the Codex of Unmaking: ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again${back > 0 ? `, and ${back} attribute point${back > 1 ? 's' : ''} to spend again` : ''}.`, true);
     if (who === S.player) this.refreshPlayerModel();
     return null;
   }

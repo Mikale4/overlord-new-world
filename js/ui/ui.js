@@ -549,7 +549,7 @@ export class UI {
     this.hold(sc, '[data-cls]', (d) => this.classLevelsPop(d.cls, { race: this.cs.race, classes: {}, learned: [], traits: [] }));
     this.bind(sc, '[data-skill]', (d) => this.skillPop(d.skill));
     this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
-    this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > 8) { st.attrs[d.dec]--; re(); } });
+    this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > CH.ATTR_MIN_CREATION) { st.attrs[d.dec]--; re(); } });
     this.bindLook(sc, st.look, re, () => this.randomLook());
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
     this.bind(sc, '[data-back]', () => { if (st.step) { st.step--; re(); } else { this.g.clearPreview(); this.showTitle(); } });
@@ -972,7 +972,7 @@ export class UI {
     const g = this.g, L = CH.totalLevel(c), you = c === g.S.player;
     const back = () => { this.menuTab = 'char'; this.backToMenu(); };
     if (!L) { this.toast(`${c.name} has no levels to unmake.`); return back(); }
-    this.choice(`Unmake all ${L} of ${you ? 'your' : c.name + "'s"} class levels (${CH.buildLabel(c)})? ${you ? 'You keep' : 'They keep'} the character level and choose every level again, racial and job alike. Attributes and attribute points, crafts and spells studied from tomes stay. The Codex crumbles.`, [
+    this.choice(`Unmake all ${L} of ${you ? 'your' : c.name + "'s"} class levels (${CH.buildLabel(c)})? ${you ? 'You keep' : 'They keep'} the character level and choose every level again, racial and job alike. Every attribute point ${you ? 'you' : 'they'} spent comes back to be spent again; crafts and spells studied from tomes stay. The Codex crumbles.`, [
       { label: 'Read it', fn: () => { const err = g.unmake(c); if (err) this.toast(err, 4000); else this.sel = you ? 'player' : Object.keys(g.S.companions).find((id) => g.S.companions[id] === c) || 'player'; back(); } },
       { label: 'Not now', fn: back },
     ]);

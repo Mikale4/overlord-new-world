@@ -19,7 +19,7 @@ export const SLOTS = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', '
 export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
 export const SKILLS = { smithing: 'Smithing', alchemy: 'Alchemy', cooking: 'Cooking', mining: 'Mining', herbalism: 'Herbalism', woodcutting: 'Woodcutting', persuasion: 'Persuasion', stealth: 'Stealth', lockpicking: 'Lockpicking' };
 export const MAX_LEVEL = 100;
-export const ATTR_BASE = 10, ATTR_POINTS = 6, ATTR_MAX_CREATION = 16;
+export const ATTR_BASE = 10, ATTR_POINTS = 6, ATTR_MAX_CREATION = 16, ATTR_MIN_CREATION = 8;
 
 export const mod = (v) => Math.floor((v - 10) / 2);
 export const xpToNext = (L) => Math.round(60 + 40 * Math.pow(L, 1.5));
@@ -43,6 +43,7 @@ export function newCharacter(o) {
     skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])), hp: 1, mp: 0, sp: 0, isPlayer: !!o.isPlayer,
     bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
   };
+  c.born = { ...attrs }; // the attributes it began with: what is above them was spent from attribute points (refundAttrs)
   if (race.craft) for (const [k, v] of Object.entries(race.craft)) c.skills[k] = Math.round((v - 1) * 40);
   if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true);
   for (const [s, id] of Object.entries(o.equip || {})) if (id) c.equip[s] = id;
@@ -568,17 +569,18 @@ export function creditClassDeeds(c) {
 }
 
 // Unmake every class level, racial and job alike, and hand them all back to be chosen again (the Codex of
-// Unmaking). The character keeps its level (the levels wait as pending), its experience, its attributes and the
-// points it has spent or saved, its crafts and skills, and the spells it studied from tomes. The growth its classes
+// Unmaking). The character keeps its level (the levels wait as pending) and its experience; the attribute points it
+// spent come back to be spent again (refundAttrs); its crafts and skills, and the spells it studied from tomes, stay. The growth its classes
 // gave its attributes goes with them, and comes back with whatever it chooses now; the deeds the old classes asked for
 // stay counted (creditClassDeeds), so any of them can be chosen again. Returns the levels unmade.
-export function unmakeLevels(c) {
+export function unmakeLevels(c, o = {}) {
   const n = totalLevel(c);
   if (!n) return 0;
   payAttrPoints(c); // what was earned is paid for before the levels go back to be chosen again
   creditClassDeeds(c);
   c.peak = Math.max(c.peak || 0, n);
   const b = derived(c);
+  refundAttrs(c, o.guess);
   const part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
   const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
   c.classes = {};
@@ -611,6 +613,7 @@ export function changeRace(c, race) {
   const part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
   const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
   for (const a of ATTRS) c.attrs[a] = Math.max(1, c.attrs[a] + (to.attr?.[a] || 0) - (from?.attr?.[a] || 0));
+  if (c.born) for (const a of ATTRS) c.born[a] = Math.max(1, c.born[a] + (to.attr?.[a] || 0) - (from?.attr?.[a] || 0));
   let n = 0;
   for (const [id, lv] of Object.entries(c.classes)) {
     const cl = CLASSES[id];
@@ -630,6 +633,32 @@ export function changeRace(c, race) {
   return n;
 }
 
+// Give back every attribute point spent on c: the attributes go back to what it began with (c.born, kept from
+// newCharacter on, or a monster's c.baseAttrs) and the points wait to be spent again. Returns the points given back.
+// An older save never kept c.born: with guess (the player, who began at creation), what it began with is worked out
+// from the points it has earned and not saved, taken first from what creation could not have given (above 16 before
+// the race's own) and then from the highest attributes. Anyone else from an older save gets nothing back.
+export function refundAttrs(c, guess = false) {
+  payAttrPoints(c);
+  const base = c.born || c.baseAttrs || (guess ? guessBorn(c) : null);
+  if (!base) return 0;
+  let back = 0;
+  for (const a of ATTRS) { const k = Math.max(0, c.attrs[a] - (base[a] ?? c.attrs[a])); c.attrs[a] -= k; back += k; }
+  c.born = { ...c.attrs };
+  c.attrPoints = (c.attrPoints || 0) + back;
+  return back;
+}
+export function guessBorn(c) {
+  const R = RACES[c.race], b = { ...c.attrs }, raw = (a) => b[a] - (R?.attr?.[a] || 0);
+  let left = Math.floor((c.paid || 0) / 4) - (c.attrPoints || 0); // earned (a point every fourth level) and not saved
+  for (const a of ATTRS) { const k = Math.max(0, Math.min(left, raw(a) - ATTR_MAX_CREATION)); b[a] -= k; left -= k; }
+  while (left > 0) {
+    const a = ATTRS.filter((x) => raw(x) > ATTR_MIN_CREATION).sort((x, y) => raw(y) - raw(x))[0];
+    if (!a) break;
+    b[a]--; left--;
+  }
+  return b;
+}
 export function spendAttr(c, a) {
   if (c.attrPoints <= 0 || !ATTRS.includes(a)) return false;
   if (c.monster && !c.baseAttrs) c.baseAttrs = { ...c.attrs }; // what it had before the first point (attrGain)

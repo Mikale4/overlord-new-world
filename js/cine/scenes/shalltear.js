@@ -108,7 +108,8 @@ export const SHALLTEAR_DUEL = {
           "who": "ainz",
           "spells": [
             "magic_shield",
-            "haste"
+            "haste",
+            "body_of_effulgent_beryl"
           ],
           "each": 3
         },
@@ -131,6 +132,31 @@ export const SHALLTEAR_DUEL = {
           "do": "pose",
           "who": "shalltear",
           "state": "ready"
+        },
+        {
+          "do": "camera",
+          "shot": "wide",
+          "on": [
+            "ainz",
+            "shalltear"
+          ]
+        },
+        {
+          "do": "cast",
+          "who": "ainz",
+          "spell": "fallen_down",
+          "target": "shalltear",
+          "charge": 5,
+          "hit": "hit"
+        },
+        {
+          "do": "shake",
+          "amount": 1,
+          "dur": 2
+        },
+        {
+          "do": "wait",
+          "secs": 3
         }
       ]
     },
@@ -255,6 +281,73 @@ export const SHALLTEAR_DUEL = {
           ],
           "fx": "smoke",
           "face": "shalltear"
+        },
+        {
+          "do": "cast",
+          "who": "ainz",
+          "spell": "hellflame_spell",
+          "target": "shalltear",
+          "hit": "hit"
+        },
+        {
+          "do": "cast",
+          "who": "ainz",
+          "spell": "perfect_warrior",
+          "target": "ainz"
+        },
+        {
+          "do": "equip",
+          "who": "ainz",
+          "look": {
+            "weapon": "greatsword"
+          }
+        },
+        {
+          "do": "move",
+          "who": "ainz",
+          "to": {
+            "near": "shalltear",
+            "d": 2
+          },
+          "run": true
+        },
+        {
+          "do": "melee",
+          "who": "ainz",
+          "target": "shalltear",
+          "anim": "slash",
+          "hit": "block"
+        },
+        {
+          "do": "melee",
+          "who": "shalltear",
+          "target": "ainz",
+          "anim": "thrust",
+          "hit": "hit"
+        },
+        {
+          "do": "melee",
+          "who": "ainz",
+          "target": "shalltear",
+          "anim": "smash",
+          "hit": "hit"
+        },
+        {
+          "do": "teleport",
+          "who": "ainz",
+          "to": [
+            -10,
+            0
+          ],
+          "fx": "smoke",
+          "face": "shalltear"
+        },
+        {
+          "do": "equip",
+          "who": "ainz",
+          "look": {
+            "weapon": "staff"
+          }
         }
       ]
     },
@@ -295,7 +388,7 @@ export const SHALLTEAR_DUEL = {
         {
           "do": "cast",
           "who": "ainz",
-          "spell": "reality_slash",
+          "spell": "fallen_down",
           "target": "shalltear",
           "charge": 3,
           "hit": "hit"
@@ -345,6 +438,41 @@ export const SHALLTEAR_DUEL = {
         {
           "do": "wait",
           "secs": 5
+        },
+        {
+          "do": "fade",
+          "to": "black",
+          "dur": 2
+        },
+        {
+          "do": "title",
+          "text": "Later, in Nazarick",
+          "dur": 3
+        },
+        {
+          "do": "transform",
+          "who": "shalltear",
+          "into": "shalltear",
+          "fx": "none"
+        },
+        {
+          "do": "revive",
+          "who": "shalltear",
+          "color": "#ffe8ae"
+        },
+        {
+          "do": "pose",
+          "who": "shalltear",
+          "state": "kneel"
+        },
+        {
+          "do": "fade",
+          "to": "clear",
+          "dur": 2
+        },
+        {
+          "do": "wait",
+          "secs": 4
         }
       ]
     }

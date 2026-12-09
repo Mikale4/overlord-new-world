@@ -1619,7 +1619,26 @@ export class Game {
     return { sun, forest, night: isNight(hourOf(this.S.t)) };
   }
   // Your side of a fight: you and the companions with you, as you are now.
+  // World Savior's growth is the club's own (data/canon_items.js), kept on the save (S.saviorBlows): whoever holds it
+  // swings it with every blow it has ever landed, in anyone's hands. Lent to its holder for a fight (the battle counts
+  // on the holder, combat.js strikeRoll) and taken back after (saviorReturn). A save from before this keeps the most
+  // any one person had landed with it.
+  saviorLend() {
+    const S = this.S, all = [S.player, ...Object.values(S.companions || {})].filter(Boolean);
+    if (S.saviorBlows == null) S.saviorBlows = Math.max(0, ...all.map((c) => c.saviorBlows || 0));
+    const held = all.filter((c) => ITEMS[c.equip?.main]?.savior || ITEMS[c.equip?.off]?.savior);
+    for (const c of held) c.saviorBlows = Math.max(c.saviorBlows || 0, S.saviorBlows); // never less than a fight still under way has made it
+    return held;
+  }
+  saviorReturn(held) {
+    const S = this.S;
+    for (const c of held || []) {
+      if (ITEMS[c.equip?.main]?.savior || ITEMS[c.equip?.off]?.savior) S.saviorBlows = Math.max(S.saviorBlows || 0, c.saviorBlows || 0);
+      else if (CH.chargesLeft(c, 'world_savior') <= 0) S.saviorBlows = 0; // its Last Blow is struck: the club is gone
+    }
+  }
   battleAllies(ctx = this.battleCtx(), enemies = null) {
+    this.saviorLent = this.saviorLend();
     const own = this.partyChars().map((c) => (c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx, uid: c.isPlayer ? 'player' : c.id })));
     // a team out on a job with you (sim/teamup.js) fights beside you on its own judgement (not in the Tomb)
     if (!this.tomb) for (const n of TU.withYou(this.S)) own.push(TU.unitFor(this.S, n, 'ally'));
@@ -2082,6 +2101,7 @@ export class Game {
     // in the arena what the beasts carried and the gladiators' purses belong to the house: the prize is what you get
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
+    this.saviorReturn(this.saviorLent); // what World Savior grew in the fight is the club's
     // copy vitals and deeds back to characters (a duel was yours alone: so is what it teaches)
     const chars = battle.meta?.solo ? [S.player] : this.partyChars();
     for (const u of battle.units) {

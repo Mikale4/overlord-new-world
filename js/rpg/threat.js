@@ -72,6 +72,7 @@ function sustained(b, u, t, nFoes, L) {
     if (id === 'attack') continue;
     const ab = ABILITIES[id];
     if (!ab || ab.kind === 'passive' || ab.kind === 'summon') continue;
+    if (ab.saviorLast) continue; // World Savior's Last Blow: never Auto's to spend (battleai.js bestPlan), so not counted on
     const gain = evOf(b, u, t, id) * area(ab, nFoes) - basic;
     if (gain > 0) opts.push({ ab, gain });
   }
@@ -83,6 +84,7 @@ function sustained(b, u, t, nFoes, L) {
     if (ab.mp) n = Math.min(n, Math.floor(mp / ab.mp));
     if (ab.sp) n = Math.min(n, Math.floor(sp / ab.sp));
     if (ab.uses) n = Math.min(n, ab.uses);
+    if (ab.itemCharges) n = Math.min(n, 1); // a worn item's charge (once ever, or a few): not every turn
     n = Math.max(0, Math.min(n, turns));
     total += n * gain; turns -= n; mp -= n * (ab.mp || 0); sp -= n * (ab.sp || 0);
   }

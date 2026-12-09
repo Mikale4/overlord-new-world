@@ -2024,7 +2024,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Country, Longinus), there are now:
   - **World Savior** (one of the Twenty), a feeble club:
     - every blow it lands, in any battle, makes it 4% stronger for good, up to 250 blows;
-    - once ever, its Last Blow hits for 20% more per blow it has landed, and then the club is gone.
+    - it works in either hand. In the off hand it swings on a plain Attack, as the off-hand follow-up, and grows
+      the same way;
+    - what it has grown into is the club's, kept on the save: hand it to someone else and they swing it with every
+      blow it has ever landed. Its item window shows the count, and the numbers you aim by include it;
+    - once ever, its Last Blow hits for 20% more per blow it has landed, and then the club is gone. From the off
+      hand it is struck with the club itself;
+    - Auto never spends the Last Blow, for anyone, and the danger rating does not count on it. Only you spend it,
+      on a fighter you control. Auto weighs the club by what it has become: early on, a sword master keeps to his
+      arts, and as the club grows he swings it more.
   - **Ouroboros** (one of the Twenty), a ring. In the story its user could ask for changes to the game itself, and
     it can copy another World Item's power. Here it does the copying:
     - once ever, it copies Downfall, Ginnungagap's rift or Longinus;

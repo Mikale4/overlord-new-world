@@ -862,6 +862,7 @@ export class Battle {
     if (isSpell && u.s.castFail && this.rng.chance(u.s.castFail)) { this.emit({ type: 'text', text: `${u.name}'s armour disrupts the spell. It fizzles.` }); return true; }
 
     // the story's equipment (data/canon_gear.js): a charge of a worn item spent (a wish)
+    if (ab.saviorLast && u.ref) u.saviorHand = ITEMS[u.ref.equip?.main]?.savior ? 'main' : ITEMS[u.ref.equip?.off]?.savior ? 'off' : u.saviorHand;
     if (ab.itemCharges && u.ref) this.spendItemCharge(u, ab.itemCharges);
     if (ab.kind === 'summon') return this.doSummon(u, ab, tx, tz), true;
     if (ab.revive) return this.revive(u, ab, tx, tz), true;
@@ -1025,7 +1026,15 @@ export class Battle {
   strike(u, t, ab, id, o = {}) {
     const outer = this.blow;
     this.blow = { id: (this.blowSeq = (this.blowSeq || 0) + 1), src: u.uid };
-    try { return this.strikeRoll(u, t, ab, id, o); } finally { this.blow = outer; }
+    const club = ab.saviorLast && u.saviorHand === 'off' && u.s.offhand, s0 = u.s;
+    if (club) u.s = this.offStats(u); // a Last Blow from the off hand is the club's blow, with its own dice
+    try { return this.strikeRoll(u, t, ab, id, o); } finally { this.blow = outer; u.s = s0; }
+  }
+  // Whether a blow by u with ab is World Savior's (data/canon_items.js): a person's, struck with the club in that hand,
+  // or its Last Blow (not an off-hand follow-up).
+  saviorIn(u, ab, hand = 'main') {
+    if (u.kind !== 'char') return false;
+    return ab.saviorLast ? hand === 'main' : !!ITEMS[u.ref?.equip?.[hand]]?.savior;
   }
   strikeRoll(u, t, ab, id, o) {
     const physical = o.physical ?? (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat));
@@ -1040,9 +1049,10 @@ export class Battle {
       return null;
     }
     let dmg = r.dmg * (o.scale || 1);
-    // World Savior (data/canon_items.js): stronger for every blow it has ever landed; its Last Blow spends all of it
-    // (by then the charge is spent and the club gone from the hand, so the Last Blow is known by the ability)
-    const savior = physical && !o.offhand && u.kind === 'char' && (ab.saviorLast || ITEMS[u.ref?.equip?.main]?.savior);
+    // World Savior (data/canon_items.js): stronger for every blow it has ever landed, in either hand (an off-hand blow
+    // is the off hand's weapon); its Last Blow spends all of it (by then the charge is spent and the club gone from
+    // the hand, so the Last Blow is known by the ability)
+    const savior = physical && this.saviorIn(u, ab, o.offhand ? 'off' : 'main');
     if (savior) dmg *= ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
     if (physical && this.blocks(u, t)) {
       dmg /= 3;
@@ -1160,9 +1170,18 @@ export class Battle {
       }
       if (!ab.power) return { status: (ab.status || []).map(([sid, ch]) => `${STATUS_NAMES[sid] || sid} ${Math.round(ch * 100)}%`), notes: [] };
       const sneak = this.has(u, 'hidden');
-      const c = this.attackCalc(u, t, ab, sneak);
+      // World Savior's Last Blow from the off hand is struck with the club's own dice (strike)
+      const offClub = ab.saviorLast && u.kind === 'char' && u.s.offhand && !ITEMS[u.ref?.equip?.main]?.savior && ITEMS[u.ref?.equip?.off]?.savior, s0 = u.s;
+      if (offClub) u.s = this.offStats(u);
+      let c;
+      try { c = this.attackCalc(u, t, ab, sneak); } finally { u.s = s0; }
       const notes = [];
       let k = c.mult;
+      // World Savior: what its blows have made it (strikeRoll)
+      if (c.physical && this.saviorIn(u, ab)) {
+        const m = ab.saviorLast ? saviorLastMul(u.ref) : saviorMul(u.ref);
+        if (m !== 1) { k *= m; notes.push(`${ab.saviorLast ? 'Last Blow' : 'World Savior'} ×${+m.toFixed(2)} (${Math.min(SAVIOR.cap, u.ref.saviorBlows || 0)} blows)`); }
+      }
       const r = t.resist?.[c.dtype];
       if (r != null) { k *= Math.max(0, r); notes.push(r === 0 ? 'Immune' : r < 0 ? 'Heals it' : r < 1 ? 'Resists' : r > 1 ? 'Weak to it' : ''); }
       if (this.has(t, 'wet') && c.dtype === 'lightning') { k *= 1.5; notes.push('Soaked: arcs and may stun'); }

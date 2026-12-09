@@ -980,7 +980,7 @@ export function itemStats(it) {
   for (const id of it.grants || []) row('Grants', `${ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, undefined, true);
   if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
   if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);
-  if (it.savior) row('Grows', '+4% damage for good with every blow it lands (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)
+  if (it.savior) row('Grows', '+4% damage for good with every blow it lands, in either hand (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)
   if (it.boneArmour) row('Feeds on the mind', `each battle won in it: −1 Intelligence for good, +${BONE.perWin} Defence (up to +${BONE.max})`, undefined, true);
   if (it.avarice) row('Avarice and Generosity', 'stores the XP you earn; pour it into anyone (Use)', undefined, true);
   if (it.cursed) row('Cursed', 'taking it off destroys it', -1, true);

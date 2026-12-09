@@ -12,7 +12,7 @@ import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../da
 import * as FG from '../rpg/forge.js';
 import * as AG from '../rpg/autogear.js';
 import * as AF from '../data/affixes.js';
-import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
+import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE, SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { MONSTERS, monsterKind } from '../data/monsters.js';
 import * as LK from '../data/looks.js';
 import * as SOC from '../sim/society.js';
@@ -1419,6 +1419,11 @@ export class UI {
     return out;
   }
   teachesText(it) { return it.teaches ? `Teaches ${ABILITIES[it.teaches]?.name} (tier ${ABILITIES[it.teaches]?.tier || '?'})` : ''; }
+  // What World Savior has grown into (data/canon_items.js): its blows are the club's, kept on the save (game.js saviorLend).
+  saviorHTML(c) {
+    const blows = this.g.S.saviorBlows ?? c?.saviorBlows ?? 0, n = Math.min(SAVIOR.cap, blows), k = { saviorBlows: blows };
+    return `<p class="muted">It has landed <b>${n}</b> of ${SAVIOR.cap} blows, in whoever's hands: every blow now deals <b>×${+saviorMul(k).toFixed(2)}</b>, and its Last Blow would deal <b>×${+saviorLastMul(k).toFixed(2)}</b>.</p>`;
+  }
   // The item's full stats as a grid.
   itemStatsHTML(it) {
     const rows = CH.itemStats(it);
@@ -1510,6 +1515,7 @@ export class UI {
     const m = this.open('small', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(gname)}${slot ? ` <small>worn by ${esc(c.name)}</small>` : ''}</h2>
       ${it.grade ? `<p class="canon-tag">${it.canon ? 'From the story' : 'Invented'} · ${esc(it.grade)}${it.holder ? ` · held by ${esc(it.holder)}` : ''}${it.charges ? ` · ${CH.chargesLeft(c, id)} of ${it.charges} charges left` : ''}</p>` : ''}
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
+      ${it.savior ? this.saviorHTML(c) : ''}
       ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}
       ${src.length ? `<div class="isrc">${src.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       ${it.wc === 'cloth' ? '<p class="muted">Cloth does not count as armour for Unarmoured Discipline.</p>' : ''}

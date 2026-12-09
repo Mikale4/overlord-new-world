@@ -16,6 +16,7 @@
 // fight is lost.
 import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
+import { saviorMul } from '../data/canon_items.js';
 import { traitN, stackChance } from './traits.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -713,6 +714,9 @@ export const BattleAI = {
     const r = t.resist?.[c.dtype];
     if (r != null) e *= Math.max(0, r);
     if (this.has(t, 'wet')) { if (c.dtype === 'lightning') e *= 1.5; else if (c.dtype === 'fire') e *= 0.6; else if (c.dtype === 'cold') e += 12; }
+    // World Savior: what its blows have made it, in the hand that swings it (combat.js strikeRoll). Its Last Blow is
+    // never weighed: Auto does not spend it (bestPlan).
+    if (physical && !ab.saviorLast && this.saviorIn(u, ab, id === 'attack_off' ? 'off' : 'main')) e *= saviorMul(u.ref);
     const strike = e;
     // what burns or bites with every blow that lands (combat.js resolveOn): Flame Blade, an enchanted weapon's added harm
     let rider = 0;
@@ -1083,7 +1087,9 @@ export const BattleAI = {
     // strikes many at once, nothing past the third tier, until the turns run out or he is hurt
     const toy = u.toyTurn && u.hp > u.maxHp * 0.75;
     const toyed = (ab) => toy && ab && (ab.aoe || ab.line || ab.superTier || (ab.kind === 'spell' ? (ab.tier ?? 99) > 3 : (ab.power || 0) > 1.5)); // a spell of no stated tier counts as past it
-    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]));
+    // World Savior's Last Blow is never Auto's to spend: the club is worth more for what every blow adds to it than
+    // for one blow that ends it. Only the player spends it, on a fighter they control.
+    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && !ABILITIES[id]?.saviorLast);
     // what each choice leaves for its next turns: a buff before the big art, a big art not wasted (lookahead)
     const look = this.lookahead(u, C);
     for (const id of ids) {

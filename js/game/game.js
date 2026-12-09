@@ -98,6 +98,7 @@ import { CineWorld } from '../cine/world.js';
 import { CinemaPlayer } from '../cine/player.js';
 import { Stage, installDevAPI } from '../cine/stage.js';
 import '../cine/scenes/demo.js';
+import '../cine/scenes/shalltear.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)

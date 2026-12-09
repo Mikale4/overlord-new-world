@@ -3333,7 +3333,7 @@ export class UI {
     if (g.mode === 'explore') g.mode = 'dialogue';
     const pct = (k) => `${Math.round((HR.HORSES[k].speed - 1) * 100)}%`;
     let html = `<h2>${esc(n.name)}'s stable</h2>
-      <p class="muted">A horse carries you faster than you can run over open country; in a town's streets every horse keeps to a canter (${Math.round((HR.TOWN_PACE - 1) * 100)}% faster than running). Fodder is ${fmtCoins(HR.FODDER)} a day, paid each dawn: a horse you can't feed slows. You get down when you press Z (or the footprints button), go indoors, ride into deep water or climb onto a wagon, and it waits for you there: use it to ride again. It is a big, loud animal, so monsters notice a rider from further off.</p>
+      <p class="muted">A horse carries you faster than you can run over open country; in a town's streets every horse keeps to a canter (${Math.round((HR.TOWN_PACE - 1) * 100)}% faster than running). Fodder is ${fmtCoins(HR.FODDER)} a day, paid each dawn: a horse you can't feed slows. You get down when you press E (as you got on) or Z (the footprints button), go indoors, ride into deep water or climb onto a wagon, and it waits for you there: use it to ride again. It is a big, loud animal, so monsters notice a rider from further off.</p>
       <p>Your money: <b>${fmtCoins(S.coin)}</b></p>`;
     if (h) {
       const w = h.wait, d = w ? Math.hypot(w.x - HR.YARD.x, w.z - HR.YARD.z) : 0;

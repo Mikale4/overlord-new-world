@@ -1,8 +1,9 @@
 // Horses: bought at the stable outside E-Rantel's north gate, ridden in the open, fed every day.
 //
 // S.horse = { kind, name, variant, bought, hungry, lame, wait: null | { x, y, z } } — at most one. wait null: you are
-// riding it. You get down (and it waits where you got down) when you go indoors, wade into deep water, press Z (or
-// the footprints button: on horseback it means get down, and you go on at your own running pace), climb onto a wagon, or are carried off some other way; E beside it to ride again. Fodder costs a little each day;
+// riding it. You get down (and it waits where you got down) when you go indoors, wade into deep water, press E (as
+// you got on; nothing else in front of you on horseback but a fight, your wagon, the coach or the road off the map is
+// taken from the saddle) or Z (the footprints button: on horseback it means get down, and you go on at a run), climb onto a wagon, or are carried off some other way; E beside it to ride again. Fodder costs a little each day;
 // a horse you cannot feed tires and slows until you can. It can be wounded in a fight (lame for a few days) and
 // robbers who beat you take it.
 export const HORSES = {

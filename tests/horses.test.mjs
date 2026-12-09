@@ -142,6 +142,37 @@ test('riding: you mount at the yard, ride in the open, and get down indoors, to 
   assert.deepEqual(S.horse.wait, last);
 });
 
+test('E gets you down from your horse as it got you up; talk, chests and the rest wait until you are on your feet', () => {
+  const g = makeGame(), S = g.S;
+  S.coin = 300; g.buyHorse('cob');
+  at(g, 700, 540);
+  S.horse.wait = g.besideYou(g.player.body.pos); horseEnt(g); g.mount(); g.updateRiding();
+  assert.equal(g.riding, true);
+  const id = Object.keys(S.npcs)[0], n = S.npcs[id];
+  let ahead = null;
+  g.entities.nearestTalkable = () => ahead;
+  g.entities.unseenBy = () => false;
+  // nothing in front of you: the prompt (and E, or the prompt button on a phone) is to get down
+  let t = g.lookTarget();
+  assert.equal(t?.label, `Get down from ${S.horse.name}`);
+  // someone in front of you: still get down first; you talk to them on foot
+  ahead = { kind: 'npc', npcId: id, body: { pos: { ...g.player.body.pos } } };
+  t = g.lookTarget();
+  assert.equal(t?.label, `Get down from ${S.horse.name}`);
+  g.interact();
+  assert.equal(g.riding, false);
+  const w = S.horse.wait, p = g.player.body.pos;
+  assert.ok(w && Math.hypot(w.x - p.x, w.z - p.z) > 1 && Math.hypot(w.x - p.x, w.z - p.z) < 2.5, 'it is tied up a step to your side');
+  g.updateRiding();
+  assert.equal(g.riding, false, 'and stays down');
+  assert.equal(g.lookTarget()?.label, `Talk to ${n.name}`, 'on foot, E talks to them');
+  // the edge of the map you can ride off from in the saddle
+  ahead = null;
+  horseEnt(g); g.mount(); g.updateRiding();
+  g.lookAhead = () => ({ label: 'Travel: somewhere', travel: 'erantel' });
+  assert.equal(g.lookTarget()?.label, 'Travel: somewhere');
+});
+
 test('your horse goes where the game takes you (an event you hurry to, a scene), except when you are carried off', () => {
   const g = makeGame(), S = g.S;
   S.coin = 300; g.buyHorse('cob');

@@ -171,6 +171,28 @@ export const BattleAI = {
     }
     return a._dps;
   },
+  // What a can do in a turn to the foes actually in this fight, at best (what a buff on it is worth): not against a
+  // soft practice target, since a ghost cleric's negative energy mends the walking dead it is aimed at.
+  dpsVs(a, foes) {
+    if (!foes?.length) return this.dps(a);
+    if (a._dpsV == null || a._dpsVTurn !== this.turn) {
+      let m = 0;
+      for (const f of foes) if (f.alive) m = Math.max(m, this.expectedHit(a, f));
+      a._dpsV = m; a._dpsVTurn = this.turn;
+    }
+    return a._dpsV;
+  },
+  // How many more rounds the foes are likely to last against everyone on this side: a damage buff pays only while there
+  // is something left to hit (a haste cast on the last half-dead zombie wins nothing).
+  fightLeft(C) {
+    if (C.left == null) {
+      if (!C.foes?.length || !C.friends?.length) return (C.left = 9);
+      const pool = C.foes.reduce((s, f) => s + Math.max(0, f.hp), 0);
+      const dmg = C.friends.reduce((s, f) => s + (this.disabled(f) ? 0 : this.dpsVs(f, C.foes)), 0);
+      C.left = dmg > 0 ? pool / dmg : 9;
+    }
+    return C.left;
+  },
   // Damage foes could do to t next turn if it stays near where it is (for heals and buffs on allies).
   threatTo(t) {
     let s = 0;
@@ -219,8 +241,14 @@ export const BattleAI = {
   // What putting status sid on t is worth, in HP.
   statusValue(src, t, sid, ch, turns, val, C, ab) {
     if (t.immune?.includes(sid) || (sid === 'fear' && (t.traits.has('relentless') || this.has(t, 'rage')))) return 0;
+    // a status already on them: only the turns put on top of what is left count. One on yourself, not put on this turn,
+    // loses a turn when this one ends.
     const had = this.stat(t, sid);
-    if (had && had.turns >= turns) return 0;
+    if (had) {
+      const left = Math.max(0, had.turns - (t === src && !had.fresh ? 1 : 0));
+      if (left >= turns) return 0;
+      turns -= left;
+    }
     turns = Math.min(turns, 3);
     if (this.hostile(src, t)) {
       const p = this.landChance(src, t, ch, sid, ab), d = this.dps(t);
@@ -253,12 +281,17 @@ export const BattleAI = {
     // blows it will strike, its big arts among them, and not twice. Rage's cost in defence is still counted here.
     if (C.look && t === src && LOOK.has(sid) && ab?.selfStatus?.some(([x]) => x === sid)) return sid === 'rage' ? -(C.danger ? C.danger[this.idx(t.x, t.z)] : this.threatTo(t)) * 0.25 * turns : 0;
     const inc = t === src && C.danger ? C.danger[this.idx(t.x, t.z)] : this.threatTo(t);
-    const d = this.dps(t), busy = C.foes.some((f) => cheb(f.x, f.z, t.x, t.z) <= 6) ? 1 : 0.3;
+    const busy = C.foes.some((f) => cheb(f.x, f.z, t.x, t.z) <= 6) ? 1 : 0.3;
     if (sid === 'guard') return this.guardValue(t, val, turns, C);
-    if (sid === 'atk_up') return d * (val || 0.2) * Math.min(turns, 3) * busy;
-    if (sid === 'bless') return d * 0.18 * turns * busy;
-    if (sid === 'acc_up') return d * (val || 10) / 100 * turns * busy;
-    if (sid === 'haste') return d * 0.5 * turns * busy;
+    // what t can do to these foes in a turn, for the turns they are likely to last
+    const d = this.dpsVs(t, C.foes), dt = d * Math.min(turns, this.fightLeft(C));
+    if (sid === 'atk_up') return dt * (val || 0.2) * busy;
+    if (sid === 'bless') return dt * 0.18 * busy;
+    if (sid === 'acc_up') return dt * (val || 10) / 100 * busy;
+    // Haste is half again the speed: over its turns it gives a third of a turn each (two hasted turns pass in the time
+    // of one and a third), so casting it on yourself spends a whole turn to win back two thirds of one (a ghost cleric
+    // on Auto once hasted herself and her wraith turn after turn and never struck the skeletons).
+    if (sid === 'haste') return dt / 3 * busy;
     // armour turns blows, a ward turns spells, and dodging turns blows (and a little of the spells that can miss)
     if (sid === 'def_up' || sid === 'mdef_up' || sid === 'eva_up') {
       const h = this.harmSplit(t);
@@ -271,10 +304,10 @@ export const BattleAI = {
     if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 + (t.hp / t.maxHp < 0.5 ? 4 : 0);
     if (sid === 'regen') return Math.min(t.maxHp - t.hp + inc * 0.5, t.maxHp * (val || 0.05) * turns) * 0.8;
     if (sid === 'hidden') return d * 0.35 + inc * 0.4;
-    if (sid === 'rage') return d * 0.5 * turns * busy - inc * 0.25 * turns;
+    if (sid === 'rage') return dt * 0.5 * busy - inc * 0.25 * turns;
     // Flame Blade burns with every blow that lands, so a six-cut art carries six of them
-    if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + t.lvl * 0.6) * turns * 0.8 * busy * this.blowsAt(t, { s: { eva: 12 }, statuses: [] });
-    if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? d * (val || 0.2) * Math.min(turns, 3) * busy : 0;
+    if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + t.lvl * 0.6) * Math.min(turns, this.fightLeft(C)) * 0.8 * busy * this.blowsAt(t, { s: { eva: 12 }, statuses: [] });
+    if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? dt * (val || 0.2) * busy : 0;
     if (sid === 'guarded') return t !== src && t.hp < src.hp ? this.threatTo(t) * 0.6 : 0;
     // the story's magic (data/canon_magic.js): wards, a guarded mind, metamagic, and the silence a Perfect Warrior keeps
     if (sid.startsWith('ward_')) return inc * 0.2 * turns;

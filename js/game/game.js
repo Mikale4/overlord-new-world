@@ -1303,9 +1303,10 @@ export class Game {
   dismount(why) {
     const h = this.S.horse, p = this.lastRide || this.player.body.pos;
     if (!h) return;
-    h.wait = why === 'walk' || why === 'aboard' ? this.besideYou(p) : { x: p.x, y: p.y, z: p.z };
+    h.wait = why === 'walk' || why === 'down' || why === 'aboard' ? this.besideYou(p) : { x: p.x, y: p.y, z: p.z };
     this.riding = false; this.lastRide = null;
-    const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (Use it to ride again; Z again to walk quietly.)`,
+    const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (E beside it to ride again; Z again to walk quietly.)`,
+      down: `You get down and tie ${h.name} up here. (E beside it to ride again.)`,
       water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.`,
       dragon: `${h.name} will not carry a dragon. It shies away and waits.` }[why];
     if (msg) this.ui.toast(msg, 2800);
@@ -2601,7 +2602,15 @@ export class Game {
     if (!t) return null;
     return t.threat ? { label: t.label, threat: t.threat } : t.label;
   }
+  // What E (or the prompt button) does now. On horseback it gets you down, as it got you up, unless what is in front of
+  // you is a fight to start, your wagon, the coach or the road off the map: those you can take in the saddle.
   lookTarget() {
+    const t = this.lookAhead(), h = this.S?.horse;
+    if (!this.riding || !h || h.wait) return t;
+    if (t && (t.pack || t.wagon || t.coach || t.travel || t.roadEnd || t.travelHome)) return t;
+    return { label: `Get down from ${h.name}`, dismount: true };
+  }
+  lookAhead() {
     const P = this.player, pos = P.body.pos;
     // your wagon: climb aboard, climb down, or (pulled in at the far end) decide what it does next
     const cv = this.convoy?.spawned() ? this.convoy : null;
@@ -2675,6 +2684,7 @@ export class Game {
   interact() {
     const t = this.lookTarget();
     if (!t) return;
+    if (t.dismount) { this.dismount('down'); return; }
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }

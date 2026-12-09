@@ -148,3 +148,61 @@ test('a ghost cleric mends its living friend with Faint Light Healing, and never
   assert.equal(b.healEffect(ABILITIES.faint_dark_mending, f), 'none', 'and a living cleric\'s faint dark mending does nothing to the living');
   assert.ok(derived(gc).heal > 0);
 });
+
+// A ghost cleric on Auto with Rabbit Foot (a tome's spell, through a level of Mage) hasted herself and her wraith turn
+// after turn against skeletons and never struck: haste was worth a whole turn of her best spell against a practice
+// target, and her best spell is negative energy, which mends the walking dead.
+const ghostCleric = () => {
+  const c = cleric('ghost', 15);
+  for (let i = 0; i < 10; i++) { gainXP(c, 1e6); addClassLevel(c, 'priest'); }
+  gainXP(c, 1e6); addClassLevel(c, 'mage');
+  c.pendingLevels = 0; c.learned = [...(c.learned || []), 'rabbit_foot'];
+  return c;
+};
+test('a ghost cleric on Auto fights the walking dead instead of hasting herself over and over', () => {
+  for (const kind of ['skeleton', 'zombie']) {
+    const me = unit(ghostCleric());
+    assert.ok(me.abilities.includes('rabbit_foot'));
+    const wr = wraithOf(me);
+    const foes = Array.from({ length: 4 }, () => unitFromMonster(kind, 'enemy', { lvl: 8 }));
+    for (const f of foes) f.hp = f.maxHp = 400;
+    const b = setup([me, wr], foes, [[me, 6, 3], [wr, 6, 5], ...foes.map((f, i) => [f, 4 + i, 6, 0, -1])]);
+    const used = [];
+    for (let r = 0; r < 4; r++) { const n = b.events.length; turnOf(b, me); b.runAI(me); used.push(...b.events.slice(n).filter((e) => e.type === 'act' && e.uid === me.uid && !e.react).map((e) => e.ability)); }
+    assert.ok(used.filter((id) => id === 'rabbit_foot').length <= 1, `${kind}: ${used.join(', ')}`);
+    assert.ok(used.filter((id) => id === 'magic_arrow' || id === 'attack' || id === 'desecrate' || id === 'faint_light').length >= 2, `${kind}: ${used.join(', ')}`);
+  }
+});
+
+test('a ghost cleric who has learned the holy spells burns the walking dead with them, and hastes no one at the end', () => {
+  for (const kind of ['skeleton', 'zombie']) {
+    const c = ghostCleric();
+    c.learned.push('holy_light_spell', 'holy_ray', 'sunlight');
+    const me = unit(c);
+    const wr = wraithOf(me);
+    const foes = [unitFromMonster('ghoul', 'enemy', { lvl: 10 }), ...Array.from({ length: 3 }, () => unitFromMonster(kind, 'enemy', { lvl: 8 }))];
+    const b = setup([me, wr], foes, [[me, 7, 3], [wr, 7, 6], ...foes.map((f, i) => [f, 4 + i, i < 3 ? 4 : 7, 0, -1])]);
+    const used = [];
+    for (let r = 0; r < 4 && foes.some((f) => f.alive); r++) { const n = b.events.length; turnOf(b, me); b.runAI(me); used.push(...b.events.slice(n).filter((e) => e.type === 'act' && e.uid === me.uid && !e.react).map((e) => e.ability)); }
+    assert.ok(['holy_light_spell', 'holy_ray', 'sunlight'].includes(used[0]), `${kind}: ${used.join(', ')}`);
+    assert.ok(!used.includes('rabbit_foot'), `${kind}: ${used.join(', ')}`);
+    assert.ok(used.filter((id) => ['holy_light_spell', 'holy_ray', 'sunlight'].includes(id)).length >= 2, `${kind}: ${used.join(', ')}`);
+  }
+});
+
+test('haste still goes on a heavy hitter when the caster has little better to do, and not again while it holds', () => {
+  const mage = newCharacter({ name: 'mage', race: 'human', cls: 'mage', equip: startingKit('human', 'mage').equip, attrs: { str: 8, dex: 12, con: 10, int: 16, wis: 10, cha: 10 } });
+  mage.hp = mage.mp = mage.sp = 9999; mage.learned = ['rabbit_foot'];
+  const m = unit(mage), f = unit(fighter(14));
+  const gob = unitFromMonster('ogre', 'enemy', { lvl: 8 });
+  gob.hp = gob.maxHp = 900;
+  const b = setup([m, f], [gob], [[m, 6, 2], [f, 6, 5], [gob, 6, 6, 0, -1]]);
+  turnOf(b, m);
+  b.runAI(m);
+  const a = acts(b, m);
+  assert.equal(a[0]?.ability, 'rabbit_foot', a.map((e) => e.ability).join(', '));
+  assert.ok(f.statuses.some((s) => s.id === 'haste'));
+  // with its two turns still to run, another is worth nothing
+  const C = { foes: [gob], friends: [m, f] };
+  assert.equal(b.statusValue(m, f, 'haste', 1, 2, undefined, C), 0);
+});

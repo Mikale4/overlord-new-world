@@ -31,7 +31,7 @@ Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 | Move | WASD / arrows (hold Shift, or press Z, to walk quietly) | left-side joystick (footprints button to walk quietly) |
 | Camera | drag with the mouse, wheel to zoom | drag on the right side |
 | Jump | Space | ⤒ |
-| Talk / use / gather | E or Enter | ✋ |
+| Talk / use / gather; get on and off your horse | E or Enter | ✋ |
 | Dialogue options | click or 1–9 | tap |
 | Menu (character, inventory, party, quests, journal, map, world, people, guild, system) | Tab or Esc (Backspace closes a window too) | ☰ |
 | Character / Inventory / Quests / Map | C / I / J / M | from ☰ |
@@ -1842,6 +1842,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     misses), armour against blows, and magic defence against spells. (Against two elder liches, thieves and rangers
     on Auto used to spend a turn in five raising their evasion while the liches' Magic Arrows and fireballs burned
     them down.)
+  - **A buff is worth what its target can do to these foes** (rpg/battleai.js dpsVs), not to a soft practice
+    target, for as many turns as the foes are likely to last (fightLeft: what they have left against what your side
+    deals in a turn), and casting it again counts only the turns it adds to what is left. Haste is half again the speed, so two
+    hasted turns give two thirds of a turn: never worth your own turn to cast on yourself, worth it on a heavy hitter
+    when you have little better to do. (A Ghost Cleric on Auto with Rabbit Foot used to haste herself and her wraith
+    turn after turn against skeletons and zombies, valuing it by her negative-energy spells, which mend the walking
+    dead, and never struck a blow; and with Holy Light and Holy Ray learned she still stopped to haste herself with
+    the last two zombies half dead, where one more ray finished them.)
 - **Where the books come from.** Every spell has a tome, every martial art has a manual, and every battle spell
   from the 1st to the 5th tier has a scroll anyone can read in battle.
   - **E-Rantel's Magician Guild:** the 0th to 5th tiers, opening up as your guild rank rises.
@@ -2149,8 +2157,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   back at forty in the hundred, treats a wound (3s) and has a horse you left far away fetched back to the yard
   (2s 5c). The stable is open while Hedda is up, 06:00–19:00 and 21:00–22:30 (the map lists every keeper's hours). A new horse waits in the yard: walk up to it and use it to climb on.
   You ride it at those speeds in open country and keep to a canter (40% faster than running) in a town's streets,
-  sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you press Z (or the
-  footprints button), go through a door, ride into water too deep to wade or climb onto your wagon (getting down
+  sitting in the saddle with the reins in your hands while it trots or gallops under you. You get down when you press E (the same key that got you up; the prompt
+  button on a phone), or Z (the footprints button), go through a door, ride into water too deep to wade or climb onto your wagon (getting down
   leaves you at your own running pace; Z again to walk quietly), and it stands tied up where you got down, a step to your side, on a spot where the whole horse fits (clear of signposts, fences and walls, so climbing back on never puts you inside one). If something carries you away without
   it (a teleport, a beating, a journey abroad), it waits at the last place you rode it. A
   brown diamond on the mini-map and the map shows where. Fodder is 4c a day, paid at dawn; a horse you can't feed

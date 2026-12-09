@@ -842,8 +842,11 @@ export class UI {
       <label>Before a fight, show <select id="thr">${[['both', 'their level and the danger to you'], ['level', 'their level only'], ['danger', 'the danger to you only']].map(([v, n]) => `<option ${(s.threatInfo || 'both') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label>Mini-map <select id="mm">${[['rotate', 'turns with the camera'], ['north', 'north always up'], ['off', 'hidden']].map(([v, n]) => `<option ${(s.minimap || 'rotate') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the Chronicle (spoilers)</label>
+      ${this.g.S ? `<h3>Developer</h3><p class="small">The cinematic stage: preview, edit and step through the game's scenes (js/cine) on a test map of their own. Your game is left as it was.</p><div class="row"><button class="btn" data-stage>Open the cinematic stage</button></div>` : ''}
       <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: () => { this.g.sound?.set(this.g.settings); if (back) this.backToMenu(); } });
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
+    const st = m.querySelector('[data-stage]');
+    if (st) st.onclick = () => { this.close(true); this.g.mode = 'explore'; const why = this.g.openStage(); if (why) this.toast(why); };
     m.querySelector('[data-apply]').onclick = () => {
       s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
       s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked;

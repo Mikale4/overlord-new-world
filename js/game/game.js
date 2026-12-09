@@ -93,6 +93,11 @@ import { jobNow } from '../rpg/needs.js';
 import * as MV from '../sim/monsterview.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 import { FpsMeter } from '../ui/fps.js';
+// the data-driven cinematic and world-event engine (js/cine; docs/CINEMATICS.md) and the scenes it ships with
+import { CineWorld } from '../cine/world.js';
+import { CinemaPlayer } from '../cine/player.js';
+import { Stage, installDevAPI } from '../cine/stage.js';
+import '../cine/scenes/demo.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
@@ -200,6 +205,9 @@ export class Game {
     this.brawlView = new BrawlView(this); // fights you watch (game/brawl.js)
     this.scenes = new Scenes(this);
     this.live = new Live(this); // the story's events played out where they happen (game/live.js)
+    this.cineWorld = new CineWorld(this); // world events on the calendar (js/cine/world.js)
+    this.stageView = new Stage(this); // the cinematic test stage (js/cine/stage.js), while it is open also this.stage
+    installDevAPI(this); // window.OverlordCine
     this.S = null;
     this.simAcc = 0;
     this.last = performance.now();
@@ -236,6 +244,8 @@ export class Game {
     this.input.moveEnabled = this.mode !== 'battle'; // in battle every tap picks a tile, so no walking joystick
     if (this.mode === 'title' || this.mode === 'create') this.updateTitle(dt);
     else if (this.mode === 'cutscene') this.updateCutscene(dt);
+    else if (this.mode === 'cinema') this.updateCinema(dt);
+    else if (this.mode === 'stage') this.stage?.update(dt);
     else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') {
       this.updateExplore(dt);
@@ -253,6 +263,7 @@ export class Game {
   soundCtx() {
     const S = this.S;
     if (!S || this.mode === 'title' || this.mode === 'create') return { scene: 'title', hour: 12, rain: 0 };
+    if (this.mode === 'stage') return { scene: 'world', mood: this.stage?.P?.mood, outdoors: true, under: false, hour: 12, rain: 0, town: false, alt: 30 };
     const pos = this.player.body.pos, w = this.weather || {};
     const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
     const ins = this.interior();
@@ -261,7 +272,7 @@ export class Game {
     if (!ins) for (let dy = 2; dy < 14 && !under; dy++) { const b = this.world.getBlock(x, y + dy, z); if (b === B.STONE || b === B.DIRT || b === B.GRASS || b === B.DARKSTONE || b === B.MARBLE || b === B.COBBLE) under = true; }
     const dn = this.city ? 1e9 : Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
     const battle = this.mode === 'battle';
-    return { scene: 'world', mood: this.cine?.mood, outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!this.placeAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
+    return { scene: 'world', mood: this.cine?.mood || this.cinema?.mood, outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!this.placeAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
   }
   updateTitle(dt) {
     if (this.mode === 'create' && this.preview) {
@@ -384,6 +395,8 @@ export class Game {
   // urgent: the page is being hidden or closed, so an account's upload isn't held back (game/account.js)
   save(slot = 'auto', quiet = false, urgent = false) {
     if (!this.S || this.mode === 'battle') return false;
+    // the cinematic stage stands in for the borderlands while it is open (js/cine/stage.js): leave it first
+    if (this.stage) { if (!quiet) this.ui?.toast('Not on the cinematic stage. Leave it first.'); return false; }
     // nothing is saved inside the Tomb (game/tomb.js): leave the game there and you are back to before it
     if (this.tomb) { if (!quiet) this.ui?.toast(this.tomb.noSave || 'Nothing can be saved inside the Great Tomb of Nazarick.'); return false; }
     // nor during an audience at court (game/court.js): its gates are open only while it lasts
@@ -414,7 +427,7 @@ export class Game {
   // hole you can't climb out of) never costs you the only way back. Called every few real minutes of play, before
   // and after every battle, on arriving somewhere, after sleeping, and when the tab is hidden or closed.
   autosave(why = 'timer', force = false) {
-    if (!this.S || this.S.dead || this.loading || ['battle', 'dead', 'scene', 'title'].includes(this.mode) || this.scenes?.active) return false;
+    if (!this.S || this.S.dead || this.loading || ['battle', 'dead', 'scene', 'title', 'cinema', 'stage'].includes(this.mode) || this.scenes?.active) return false;
     const now = Date.now();
     if (!force && now - (this.lastAutosave || 0) < 45000) return false;
     const meta = this.slotMeta('auto'), P = this.savePrefix();
@@ -464,6 +477,7 @@ export class Game {
     this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
   }
   loadState(S) {
+    this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
     S.made ||= {};
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
@@ -628,6 +642,8 @@ export class Game {
     if (this.mode === 'battle') return;
     this.live?.update(dt);
     if (this.mode === 'battle') return;
+    this.cineWorld?.frame(dt); // world events: their guards, places to watch from, one you watch live (js/cine/world.js)
+    if (this.mode === 'battle' || this.mode === 'cinema') return;
     this.updateCamera(dt);
     this.envUpdate(dt);
     this.r.updateChunks(this.world, pos.x, pos.z, 5);
@@ -663,6 +679,45 @@ export class Game {
     this.r.setCutaway(null);
     this.r.updateChunks(this.world, cs.eye.x, cs.eye.z, 5);
   }
+  // A cinematic (js/cine): c is a compiled scene (compile.js compileScene). o: { live (you keep your feet and your
+  // camera, the world goes on), persist (blocks it changes are kept and saved), observer {x, y, z}, seek (seconds
+  // in), preview, onEnd({ skipped, vars }), onStep }. Returns the CinemaPlayer.
+  playCinema(c, o = {}) {
+    if (this.cinema) this.cinema.finish(true);
+    const live = !!o.live, fov = this.r.camera.fov;
+    const P = new CinemaPlayer(this, c, { world: this.world, live, preview: !!o.preview, persist: !!o.persist, observer: o.observer, onStep: o.onStep,
+      onEnd: (r) => {
+        if (this.cinema === P) this.cinema = null;
+        if (!live) {
+          this.r.camera.fov = fov; this.r.camera.updateProjectionMatrix(); this.r.flash = 0;
+          if (this.mode === 'cinema') this.mode = 'explore';
+          this.ui?.showHUD?.();
+          if (this.camera) this.camera.yaw = Math.atan2(this.r.camera.position.x - this.player.body.pos.x, this.r.camera.position.z - this.player.body.pos.z);
+        }
+        o.onEnd?.(r);
+      } });
+    if (o.seek) P.seek(o.seek);
+    this.cinema = P;
+    if (!live) { this.ui?.close?.(true); this.mode = 'cinema'; this.ui?.hideHUD?.(); this.input.clearMove(); }
+    return P;
+  }
+  // a cinematic has the camera: the world goes on round it (the clock waits: world.js moves it on afterwards)
+  updateCinema(dt) {
+    const P = this.cinema, me = this.player;
+    if (!P) { this.mode = 'explore'; this.ui?.showHUD?.(); return; }
+    P.update(dt);
+    if (this.mode !== 'cinema') return;
+    // the menu that started it may close after it began, and bring the HUD back with it
+    if (this.ui?.hud && !this.ui.hud.classList.contains('hidden')) this.ui.hideHUD();
+    me.model.position.set(me.body.pos.x, me.body.pos.y, me.body.pos.z);
+    me.model.rotation.y = me.yaw; animate(me.model, dt, 'idle');
+    this.entities.update(dt);
+    this.envUpdate(dt);
+    this.r.hemi.intensity *= P.light ?? 1; this.r.sun.intensity *= P.light ?? 1;
+    this.r.setCutaway(null);
+    this.r.updateChunks(this.world, P.eye.x, P.eye.z, 5);
+  }
+  openStage(scene) { return (this.stage || this.stageView).enter(scene); }
   footsteps(dt, spd, jumped, wasGround, fall) {
     const b = this.player.body, pos = b.pos;
     if (jumped) this.sfx('jump');
@@ -838,6 +893,7 @@ export class Game {
   simTick() {
     const S = this.S;
     runDirector(this, S.t);
+    this.cineWorld?.tick(); // world events: announced, begun, and played out unseen when nobody watched
     const day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
     if (hour !== S.lastHour) { S.lastHour = hour; this.hourly(hour); }
     if (day !== S.lastDay) { S.lastDay = day; this.daily(day); }
@@ -2528,6 +2584,11 @@ export class Game {
   }
   defeat(battle) {
     const S = this.S;
+    if (battle.meta.cine) { // a world event's guards (js/cine/world.js): beaten down and thrown out, alive
+      for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+      this.cineWorld.thrownOut(battle.meta.cine);
+      return;
+    }
     if (battle.meta.duel) { // a duel between adventurers ends when one side yields
       for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
       this.journal(battle.meta.yieldText || 'You yield. They let you up and walk off laughing.', true);

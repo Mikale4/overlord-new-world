@@ -3850,6 +3850,27 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   yellow from 30, red under 30), the game's own work per frame (the rest of a slow frame is the graphics chip's), the
   slowest frame in that half second (a stutter), and the graphics setting and render scale in use.
 
+- **Cinematics and world events** (`js/cine/`, documented in full in [docs/CINEMATICS.md](docs/CINEMATICS.md)): a
+  data-driven engine for scenes and world events, separate from any one encounter. A scene is plain data (JSON or a
+  JavaScript object): actors loaded by model id, with looks and the units they fight as; sequences of steps (moves,
+  teleports, melee, spells from the spell list with the battle view's looks, chanted preparation spells, projectiles,
+  summons, transformations, equipment changes, deaths and revivals, words, titles, camera shots and blends, light,
+  sound, music, fades, broken and raised ground); timing; conditions; and branches. A `fight` step is a real fight
+  between the scene's actors, fought by the battle engine and its AI, and the scene can branch on who won. Buffs the
+  actors chanted beforehand are on them when it starts. A world event puts a scene on the calendar at a place:
+  - word of it goes round beforehand, and it is marked on the map;
+  - its guards stand round it;
+  - your standing, rank, level, karma, flags or bounty decide whether you may go in, must watch from a place further
+    off, are attacked, or never hear of it;
+  - near it you can watch it as a cinematic or from where you stand, and you can fight past its guards;
+  - whether you watch or not, it comes out the same way. The ground it changed stays, and its consequences are
+    kept in the save (old saves load as they were).
+
+  **Settings → Developer → Open the cinematic stage** opens a test map with a scene player you can scrub, step,
+  edit as JSON with a validator that names mistakes, free-camera, re-light, re-weather and re-roll the fights of.
+  The demonstration uses original characters only: the Trial of Ash, held at the Standing Stones east of Carne on
+  the 1st, 11th and 21st of each month at 8 pm, and a skirmish at a barrow.
+
 ## 100%
 
 **100%** is defined in `js/game/completion.js` and shown in the Journal. It covers:
@@ -4024,6 +4045,10 @@ js/data/                 races, classes, abilities, items, monsters, blocks, the
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
+js/cine/                 the cinematic and world-event engine: scene format and validator (format.js), compiler
+                         (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world
+                         events (world.js), the developer stage (stage.js), demonstration scenes (scenes/)
+docs/CINEMATICS.md       the scene-definition format and the engine's API
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch
 tests/                   headless tests (node --test)
 ```

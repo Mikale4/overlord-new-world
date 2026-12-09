@@ -21,6 +21,7 @@ import * as TR from '../rpg/travel.js';
 import { REGIONS } from '../data/regions.js';
 import { profileOf } from '../render/quality.js';
 import { fmtHour } from '../sim/time.js';
+import { cineTargets } from '../cine/world.js';
 
 const CS = 32;
 const rgb = (hex) => { const v = parseInt(String(hex || '#000').slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
@@ -172,6 +173,8 @@ export function questTargets(g) {
     out.push({ q: { id: 'war' }, n: ++n, col: QUEST_COLS[(n - 1) % QUEST_COLS.length], x: p.x, z: p.z, title: report ? 'Report at the war camp' : 'Battle orders',
       what: report ? `Report at ${C.name} on the Katze Plains` : `Orders posted in ${C.name}'s command pavilion`, quarry: null, night: false, d: Math.hypot(p.x - P.x, p.z - P.z), dir: H.bearing(P.x, P.z, p.x, p.z) });
   }
+  // world events you have heard of and may still see (js/cine/world.js)
+  for (const t of cineTargets(g)) out.push({ q: { id: 'cine_' + t.ev.id }, n: ++n, col: QUEST_COLS[(n - 1) % QUEST_COLS.length], x: t.x, z: t.z, title: t.title, what: t.what, quarry: null, night: false, d: t.d, dir: H.bearing(P.x, P.z, t.x, t.z) });
   return out;
 }
 // "about 140 paces south" (or "here").

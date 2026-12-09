@@ -1153,7 +1153,7 @@ export class UI {
   }
   classCard(c, s, view) {
     const cl = CLASSES[s.id];
-    if (s.hidden) return `<div class="ccard locked"><b>??? <small>${cl.tier}</small></b><small>A ${cl.tier} class whose path you have not begun.</small></div>`;
+    if (s.hidden) return `<div class="ccard locked"><b>??? <small>${cl.tier}</small></b><small>${/^[aeiou]/.test(cl.tier) ? 'An' : 'A'} ${cl.tier} class whose path you have not begun.</small></div>`;
     const reqs = (s.reqs || []).map((r) => `<li class="${r.ok ? 'ok' : 'no'}">${esc(r.text)}${r.need ? ` (${r.have}/${r.need})` : ''}</li>`).join('');
     const can = s.ok && !s.maxed && !view;
     return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}" data-hold="${s.id}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>

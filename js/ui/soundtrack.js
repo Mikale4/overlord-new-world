@@ -1,3 +1,4 @@
+import { publishSoundtrack, SOUNDTRACK_REPOSITORY } from '../audio/publish-soundtrack.js';
 import { esc } from './dom.js';
 import { SCENES, EVENTS } from '../cine/registry.js';
 import { MONSTERS } from '../data/monsters.js';
@@ -12,7 +13,7 @@ const TYPES = {
 export function openSoundtrack(ui, back) {
   const game = ui.g, library = game.sound.soundtrack;
   const panel = ui.open('wide', `<h2>Soundtrack</h2>
-    <p>Import MP3, OGG or WAV tracks. Your music stays in this browser.</p>
+    <p>Import MP3, OGG or WAV tracks and assign them to a game context. Publish an assignment to make it available to all players.</p>
     <label>Import tracks <input type="file" accept=".mp3,.ogg,.wav" multiple disabled></label>
     <p role="status" aria-live="polite" data-status>Loading soundtrack…</p>
     <section data-library></section>
@@ -30,10 +31,24 @@ export function openSoundtrack(ui, back) {
       <button type="submit" class="btn primary">Save assignment</button>
     </form>
     <section data-assignments></section>
+    <form data-publication hidden>
+      <h3>Publish to the game</h3>
+      <p data-publication-label></p>
+      <label>GitHub token <input type="password" name="githubToken" autocomplete="off" required></label>
+      <p class="muted">Use a fine-grained token with Contents write access to ${SOUNDTRACK_REPOSITORY}. Publishing commits the audio and assignment to main. GitHub Pages serves them after its next deployment.</p>
+      <div class="row"><button class="btn primary" type="submit">Publish to main</button><button class="btn" type="button" data-cancel>Cancel</button></div>
+      <p role="status" aria-live="polite" data-publication-status></p>
+    </form>
+    <section data-shared></section>
     <div class="row"><button class="btn" data-close>Back to Settings</button></div>`,
   { onClose: () => ui.openSettings(back) });
   const find = (selector) => panel.querySelector(selector);
   const files = find('input[type=file]'), form = find('form'), fields = form.elements;
+  const publication = find('[data-publication]'), publishStatus = find('[data-publication-status]');
+  const tokenField = publication.elements.githubToken;
+  let publishing = null;
+  const closePublication = () => { publication.hidden = true; tokenField.value = ''; publishing = null; };
+  find('[data-cancel]').onclick = closePublication;
   const status = find('[data-status]');
   const scenes = [...SCENES.values()], events = [...EVENTS.values()];
   const choices = {
@@ -67,7 +82,17 @@ export function openSoundtrack(ui, back) {
     find('[data-assignments]').innerHTML = rules.length ? `<h3>Assignments</h3>${rules.map((r, i) => `
       <div class="saverow"><div><b>${TYPES[r.kind]} · ${esc(r.target)}</b>
       <br><small>${esc(library.tracks.get(r.trackId)?.name || '')} · ${r.start}s start · ${r.fade}s fade · ${Math.round(r.volume * 100)}%${r.loop ? ' · Loop' : ''}</small></div>
-      <div class="row"><button class="btn" data-edit="${i}">Edit</button><button class="btn" data-delete="${i}">Remove assignment</button></div></div>`).join('')}` : '';
+      <div class="row"><button class="btn" data-publish="${i}">Publish to game</button><button class="btn" data-edit="${i}">Edit</button><button class="btn" data-delete="${i}">Remove assignment</button></div></div>`).join('')}` : '';
+    const shared = [...library.sharedAssignments.values()];
+    find('[data-shared]').innerHTML = shared.length ? `<h3>Shared soundtrack</h3>${shared.map((r) =>
+      `<div class="saverow"><div><b>${esc(TYPES[r.kind] || r.kind)} · ${esc(r.target)}</b><br><small>${esc(library.sharedTracks.get(r.trackId)?.name || '')}</small></div></div>`).join('')}` : '';
+    ui.bind(panel, '[data-publish]', (d) => {
+      publishing = rules[d.publish];
+      publication.hidden = false;
+      publishStatus.textContent = '';
+      find('[data-publication-label]').textContent = `${library.tracks.get(publishing.trackId).name} · ${publishing.target}`;
+      tokenField.focus();
+    });
     ui.bind(panel, '[data-remove]', (d) => act(() => library.remove(d.remove), 'Track and its assignments removed.'));
     ui.bind(panel, '[data-delete]', (d) => act(() => library.unassign(rules[d.delete].key), 'Assignment removed.'));
     ui.bind(panel, '[data-edit]', (d) => {
@@ -109,6 +134,26 @@ export function openSoundtrack(ui, back) {
       editing = null;
     }, 'Assignment saved.');
   };
+  publication.onsubmit = async (event) => {
+    event.preventDefault();
+    if (!publishing || busy) return;
+    const assignment = publishing, token = tokenField.value;
+    tokenField.value = '';
+    busy = files.disabled = true;
+    const button = publication.querySelector('button[type=submit]');
+    button.disabled = true;
+    publishStatus.textContent = 'Publishing to GitHub…';
+    try {
+      const sha = await publishSoundtrack({ token, assignment, track: library.tracks.get(assignment.trackId) });
+      closePublication();
+      status.textContent = `Published in ${sha.slice(0, 7)}. The track will be shared after GitHub Pages deploys.`;
+    } catch (error) {
+      publishStatus.textContent = error.message;
+    } finally {
+      button.disabled = busy = files.disabled = false;
+    }
+  };
+  library.loadShared().then(refresh).catch(() => {});
   library.load().then(() => {
     files.disabled = false;
     status.textContent = '';

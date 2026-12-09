@@ -1,3 +1,5 @@
+import { SOUNDTRACK_MANIFEST } from './publish-soundtrack.js';
+
 // Local music data lives in its own IndexedDB database, outside game saves and account sync.
 export const soundtrackKey = (kind, target) => `${kind}:${String(target).trim().toLowerCase()}`;
 const AUDIO_TYPES = { mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav' };
@@ -29,6 +31,29 @@ export function soundtrackKeys({ event, cinematic, phase, battleTitle, battle, b
 export class Soundtrack {
   tracks = new Map();
   assignments = new Map();
+  sharedTracks = new Map();
+  sharedAssignments = new Map();
+
+  async loadShared() {
+    const catalog = new URL('../../' + SOUNDTRACK_MANIFEST, import.meta.url);
+    const response = await fetch(catalog, { cache: 'no-cache' });
+    if (!response.ok) throw new Error('Could not load the shared soundtrack.');
+    const data = await response.json();
+    const tracks = new Map();
+    for (const [id, track] of Object.entries(data.tracks || {})) {
+      if (!/^[a-f0-9-]{32,36}$/.test(id) || !/^soundtrack\/[a-f0-9-]{32,36}\.(mp3|ogg|wav)$/.test(track?.path)) continue;
+      tracks.set(id, { ...track, id, url: new URL(track.path.slice('soundtrack/'.length), catalog).href });
+    }
+    const assignments = new Map();
+    for (const rule of Object.values(data.assignments || {})) {
+      const track = tracks.get(rule?.trackId);
+      if (!track || typeof rule.target !== 'string' || !(rule.start >= 0 && rule.start < track.duration) ||
+          !(rule.fade >= 0 && rule.fade <= 10) || !(rule.volume >= 0 && rule.volume <= 1)) continue;
+      assignments.set(soundtrackKey(rule.kind, rule.target), { ...rule, url: track.url });
+    }
+    this.sharedTracks = tracks;
+    this.sharedAssignments = assignments;
+  }
 
   async load() {
     if (this.loading) return this.loading;
@@ -138,6 +163,8 @@ export class Soundtrack {
     for (const key of soundtrackKeys(ctx)) {
       const rule = this.assignments.get(key);
       if (this.tracks.has(rule?.trackId)) return rule;
+      const shared = this.sharedAssignments.get(key);
+      if (shared) return shared;
     }
     return null;
   }
@@ -157,7 +184,7 @@ export class Soundtrack {
     oldPending?.dispose();
     if (!rule) { this.fadeOut(); return; }
     const audio = new Audio();
-    const url = URL.createObjectURL(this.tracks.get(rule.trackId).blob);
+    const url = rule.url || URL.createObjectURL(this.tracks.get(rule.trackId).blob);
     const node = sound.ctx.createMediaElementSource(audio);
     const gain = sound.ctx.createGain();
     node.connect(gain);
@@ -170,7 +197,7 @@ export class Soundtrack {
       audio.load();
       node.disconnect();
       gain.disconnect();
-      URL.revokeObjectURL(url);
+      if (!rule.url) URL.revokeObjectURL(url);
     } };
     this.pending = track;
     const failed = () => {

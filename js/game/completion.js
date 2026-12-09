@@ -34,11 +34,11 @@ import { buildPlan } from '../world/structures.js';
 
 const DAY = 86400;
 // ------------------------------------------------------------------ the story
-const SCENE_NAMES = { momon_registers: 'Momon at the inn', god_battle: 'Momon against the vampire' };
-export const STORY_EVENTS = TIMELINE.filter((e) => e.scene && !e.secret).map((e) => ({ id: e.id, name: e.label || SCENE_NAMES[e.id] || e.id, t: e.t, abroad: e.abroad || null }));
+const SCENE_NAMES = { momon_registers: 'Momon at the inn' };
+export const STORY_EVENTS = TIMELINE.filter((e) => (e.scene || e.cinematic) && !e.secret).map((e) => ({ id: e.id, name: e.label || SCENE_NAMES[e.id] || e.id, t: e.t, abroad: e.abroad || null }));
 export const STORY_END = 'guild_reform';
 // Was there for it: the outcome says so (kept since this was), or you took part when asked (older saves).
-export const sawEvent = (S, id) => !!(S.outcomes?.[id]?.seen || S.eventJoin?.[id] != null);
+export const sawEvent = (S, id) => !!(S.cine?.vars?.[id]?.seen || S.outcomes?.[id]?.seen || S.eventJoin?.[id] != null);
 function eventItem(S, e) {
   const how = outcome(S, e.id), ev = TIMELINE.find((x) => x.id === e.id);
   if (sawEvent(S, e.id)) return { id: e.id, name: e.name, done: true };

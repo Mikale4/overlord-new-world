@@ -424,7 +424,7 @@ The validator knows all of these, so a typo is reported with a suggestion.
 
 **`destroy`** and **`build`**: see [§11](#11-breaking-and-raising-the-ground).
 
-**`light`**: the light goes down or up. `dim` runs from 0 to 1 (1 is full light). `flash?` and `color?` add a flash.
+**`light`** adjusts model lighting. `dim` runs from 0 (ordinary lighting) to 1 (dark). Use `level` for a direct multiplier, such as 1.6 to bring out faces in a night scene. `flash` and `color` add a flash.
 
 ```js
 { "do": "light", "dim": 0.35, "dur": 2 }
@@ -785,6 +785,30 @@ consequences: [
 | `bounty` | add to a town's price on your head |
 
 ---
+
+### Ainz versus Shalltear
+
+The playable `god_battle` uses the existing director event's forest site at (585, 128).
+Arrive before 21:00 on Day 15. Aura and Mare guard the line from 20:30, and the
+duel runs from 21:00 through its final phase at the current clock speed. The
+director resolves the story and paints the burnt clearing at 22:00.
+
+At level 40, Nazarick's Trusted Agents and Honoured Servants can watch.
+The twins challenge neutral entrants and attack enemies. A neutral player
+who wins the guard battle can enter during the remaining window.
+
+### Custom soundtrack
+
+Open **Settings → Manage soundtrack**. Select a target from the suggestions,
+or enter the exact in-game name for a location, character or battle title.
+For cinematics, use the event or scene ID. For phases, use `scene_id/sequence_id`,
+such as `shalltear_duel/preparation`.
+
+Playback checks the phase, event, cinematic, named battle, character, general
+battle category and location in that order. The regular music resumes when the
+assignment ends or the context changes. The start offset is used on entry and
+loops repeat the full track. Imported media and assignments are stored in a
+separate browser-local IndexedDB database.
 
 ## 13. Saves
 

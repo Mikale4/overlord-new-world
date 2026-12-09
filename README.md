@@ -200,19 +200,21 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Let the time pass until it is over:** the clock runs on until it has happened, and you are told what came of it.
   - Events you can watch this way: the raids on Hollin and Carne, the Sunlight Scripture, Momon at the inn, Momon
     and the Wise King of the Forest, the night at the Bareare shop, the Dance of Death, Shalltear at the Death
-    Contract's cave, the god battle in the forest, both lizardmen battles, the Six Arms night in the royal capital
+    Contract's cave, both lizardmen battles, the Six Arms night in the royal capital
     and the Katze Plains, and the workers setting out from Arwintar and going into the Tomb.
   - An event in a foreign city (the Six Arms night, and the workers setting out from Arwintar) is put to you only while you are on that city's
     streets, and one of the borderlands only while you are in the borderlands. An event that comes after another
     is not put to you until that one is over.
   - The staging and every line spoken in them are this game's, written to the story's events; none is quoted.
-  - **The fight in the northern forest** (day 15, 21:00 to 22:00, around 585, 128 in the Great Forest of Tob, west
-    of the goblin camp; sim/director.js god_battle, game/skyshow.js). Nobody is meant to see it, and nobody does: go,
-    and you stand at the treeline while a dome of black, as tall as a keep, sits over the forest. For an hour the
-    light breaks out of it: pillars of fire, bursts above it, rings across the sky, the night lit up and the ground
-    shaking, faster and faster to the end. Walk at the dome and it turns you round. At 22:00, one last white light,
-    and it is gone. Where it stood there is a burnt clearing from then on: ash, charred stumps, and a pit of fused
-    stone at its heart (world/structures.js tobScarPlan). A save from after that night has the clearing too.
+- **Ainz versus Shalltear** starts at 9 PM on Day 15 in the northern Great Forest of Tob (585, 128).
+  Travel there on foot or horseback. Level 40 is required. Aura and Mare admit Trusted Agents and
+  Honoured Servants of Nazarick. Other visitors may turn back or challenge the twins, who attack
+  enemies of Nazarick on approach. The story resolves at 10 PM and leaves a burnt clearing even if
+  you missed the duel.
+- **Custom music** lives under Settings → Manage soundtrack. Import MP3, OGG or WAV and assign the
+  tracks to a location, character, battle, cinematic or cinematic phase. Each assignment has its own
+  loop, start time, volume and crossfade. The game stores the audio and assignments in IndexedDB in
+  the current browser profile.
 - **The Six Arms night** (the royal capital, day 57, from about 21:20; sim/director.js six_arms, game/scenes.js
   s_six_arms). In the capital that night, once the brothel raid is over, you hear that the Eight Fingers have taken
   a girl to get at the old man who keeps her, and told him to come to a warehouse in the Warehouse District alone.

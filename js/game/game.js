@@ -29,7 +29,6 @@ import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
 import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME, EVENT_BY_ID } from '../sim/director.js';
 import { Live } from './live.js';
-import { SkyShow } from './skyshow.js';
 import { SCAR as TOB_SCAR } from '../sim/tobscar.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
@@ -98,6 +97,7 @@ import { CineWorld } from '../cine/world.js';
 import { CinemaPlayer } from '../cine/player.js';
 import { Stage, installDevAPI } from '../cine/stage.js';
 import '../cine/scenes/demo.js';
+import '../cine/scenes/shalltear.js';
 
 const SAVE_PREFIX = 'overlord_nw_save_';
 // what Nfirea Bareare pays the Swords of Darkness for his herb trip (this game's figure; the story gives none here)
@@ -263,7 +263,11 @@ export class Game {
   soundCtx() {
     const S = this.S;
     if (!S || this.mode === 'title' || this.mode === 'create') return { scene: 'title', hour: 12, rain: 0 };
-    if (this.mode === 'stage') return { scene: 'world', mood: this.stage?.P?.mood, outdoors: true, under: false, hour: 12, rain: 0, town: false, alt: 30 };
+    const clip = this.mode === 'stage' ? this.stage?.P : this.cinema;
+    const cinematic = clip?.c.id, event = clip?.o.eventId;
+    const phase = clip?.c.seqs.findLast((q) => q.t0 <= clip.T)?.id;
+    const starring = clip ? [].concat(clip.shot?.on || []).map((key) => clip.actors[key]?.name).filter(Boolean) : [];
+    if (this.mode === 'stage') return { scene: 'world', mood: clip?.mood, cinematic, phase, characters: starring, outdoors: true, under: false, hour: 12, rain: 0, town: false, alt: 30 };
     const pos = this.player.body.pos, w = this.weather || {};
     const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
     const ins = this.interior();
@@ -272,7 +276,14 @@ export class Game {
     if (!ins) for (let dy = 2; dy < 14 && !under; dy++) { const b = this.world.getBlock(x, y + dy, z); if (b === B.STONE || b === B.DIRT || b === B.GRASS || b === B.DARKSTONE || b === B.MARBLE || b === B.COBBLE) under = true; }
     const dn = this.city ? 1e9 : Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
     const battle = this.mode === 'battle';
-    return { scene: 'world', mood: this.cine?.mood || this.cinema?.mood, outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!this.placeAt(pos.x, pos.z), nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
+    const foeNames = battle ? this.battle?.units.filter((u) => u.side === 'enemy' && u.alive).flatMap((u) => [u.name, u.mid].filter(Boolean)) || [] : [];
+    const talking = this.mode === 'dialogue' && this.talkingEnt?.npcId;
+    const place = this.placeAt(x, z);
+    const characters = [...starring, ...foeNames];
+    if (talking) characters.unshift(talking, S.npcs[talking]?.name || talking);
+    const locations = [place, this.city?.region, this.placeName()].filter(Boolean);
+    return { cinematic, event, phase, characters, locations, battleTitle: battle ? this.battle?.title : null,
+      scene: 'world', mood: this.cine?.mood || this.cinema?.mood, outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!place, nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
   }
   updateTitle(dt) {
     if (this.mode === 'create' && this.preview) {
@@ -313,6 +324,7 @@ export class Game {
     if (det !== detailedPeople()) { setDetailedPeople(det); if (this.S && this.player.model) { this.entities.rebuildModels(); this.refreshPlayerModel(); } }
   }
   toTitle() {
+    this.cineWorld?.reset();
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     this.scenes.clearActors(); this.scenes.active = null;
@@ -501,8 +513,9 @@ export class Game {
     if (!S.teams.bluerose) S.teams.bluerose = SOC.initTeams().bluerose;
     const gz = S.npcs.gazef;
     if (gz && gz.alive !== false && gz.place === 'carne' && S.arcsDone?.gazef_leaves != null) Object.assign(gz, { place: 'capital', away: S.t < GAZEF_HOME || !!S.flags['katze.camp'] });
-    // the fight in the northern forest was over before it left a clearing (world/structures.js tobScarPlan): it leaves one now
-    if (S.outcomes?.god_battle?.how === 'story' && !S.flags['tob.scar']) S.flags['tob.scar'] = 1;
+    // Backfill the forest clearing for older saves, including saves from before outcomes were recorded.
+    if (outcome(S, 'world_item') === 'story' && S.arcsDone?.god_battle == null) S.flags['tob.clearing'] = 1;
+    if (outcome(S, 'god_battle') === 'story' && !S.flags['tob.scar']) S.flags['tob.scar'] = 1;
     // Clementine joined before she could hold a stiletto in each hand: her second one, in her off hand
     const clem = S.companions?.clementine;
     if (clem?.preset === 'clementine' && clem.equip?.main === 'stiletto_clem' && !clem.equip.off) clem.equip.off = 'stiletto_clem';
@@ -612,6 +625,7 @@ export class Game {
     const jump = free && (inp.was(' ') || this.ui.consumeJump?.());
     const fly = this.flyTime > 0;
     if (fly) this.flyTime -= dt;
+    const previous = { x: pos.x, z: pos.z };
     const wasGround = P.body.onGround;
     if (aboard && jump) aboard.alight();
     if (!aboard) moveBody(this.world, P.body, wish, dt, { unwedge: true, jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
@@ -642,7 +656,7 @@ export class Game {
     if (this.mode === 'battle') return;
     this.live?.update(dt);
     if (this.mode === 'battle') return;
-    this.cineWorld?.frame(dt); // world events: their guards, places to watch from, one you watch live (js/cine/world.js)
+    this.cineWorld?.frame(dt, previous); // world events: their guards, places to watch from, one you watch live (js/cine/world.js)
     if (this.mode === 'battle' || this.mode === 'cinema') return;
     this.updateCamera(dt);
     this.envUpdate(dt);
@@ -685,7 +699,7 @@ export class Game {
   playCinema(c, o = {}) {
     if (this.cinema) this.cinema.finish(true);
     const live = !!o.live, fov = this.r.camera.fov;
-    const P = new CinemaPlayer(this, c, { world: this.world, live, preview: !!o.preview, persist: !!o.persist, observer: o.observer, onStep: o.onStep,
+    const P = new CinemaPlayer(this, c, { world: this.world, live, preview: !!o.preview, persist: !!o.persist, eventId: o.eventId, observer: o.observer, onStep: o.onStep,
       onEnd: (r) => {
         if (this.cinema === P) this.cinema = null;
         if (!live) {
@@ -1329,8 +1343,6 @@ export class Game {
   canWitness() { return this.mode === 'explore' || this.mode === 'menu' || this.mode === 'dialogue'; }
   playerInErantel() { return this.placeAt() === 'erantel'; }
   // An event's scene: played out around you where it happens, when it has a live version (game/live.js); else told.
-  // the dome and the lights over the northern forest, the night of the fight there (game/skyshow.js)
-  skyShow() { return new SkyShow(this); }
   scene(id, ev, why = null) { if (ev?.live && this.live?.start(ev, why)) return true; return id ? this.scenes.start(id, ev) : false; }
   team(id, props) { const t = this.S.teams[id]; if (t) Object.assign(t, props); }
   nation(id, d) { const n = this.S.nations[id]; for (const k in d) n[k] = clamp((n[k] || 0) + d[k], 0, 100); }

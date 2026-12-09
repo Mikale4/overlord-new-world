@@ -69,7 +69,10 @@ export class CinemaPlayer {
   //   end), persist (blocks it changes are kept and saved), observer: { x, y, z } (where you watch from),
   //   onEnd({ skipped, vars }), onStep(s) }
   constructor(g, c, o = {}) {
-    this.g = g; this.c = c; this.o = o;
+    this.g = g;
+    // Runtime steps keep progress flags. The compiled scene can be reused by the stage or a later observer.
+    this.c = { ...c, steps: c.steps.map((step) => ({ ...step })) };
+    this.o = o;
     this.world = o.world || g.world;
     this.origin = c.origin || { x: 0, z: 0 };
     this.persist = !!o.persist; this.live = !!o.live; this.preview = !!o.preview;
@@ -181,6 +184,7 @@ export class CinemaPlayer {
     if (this.T >= this.c.length) { if (this.preview) this.paused = true; else this.finish(false); }
   }
   process(T, quick) {
+    this.T = T;
     const S = this.c.steps;
     while (this.first < S.length && this.st[this.first] === 2) this.first++;
     for (let i = this.first; i < S.length; i++) {
@@ -200,7 +204,6 @@ export class CinemaPlayer {
     t = Math.max(0, Math.min(this.c.length, t));
     if (t < this.T) this.reset();
     this.process(t, true);
-    this.T = t;
     for (const a of Object.values(this.actors)) this.place(a);
     this.cameraNow(0, true);
     this.overlay(0);
@@ -210,9 +213,9 @@ export class CinemaPlayer {
     const S = this.c.steps;
     let end = null;
     for (let i = this.first; i < S.length && S[i].t0 <= this.T; i++) if (this.st[i] === 1 && (S[i].do === 'say' || S[i].do === 'narrate' || S[i].do === 'title')) end = Math.max(end ?? 0, S[i].t0 + S[i].dur);
-    if (end != null && end - this.T > 0.3) { this.process(end, true); this.T = end; }
+    if (end != null && end - this.T > 0.3) this.process(end, true);
   }
-  skip() { if (this.done) return; this.process(this.c.length, true); this.T = this.c.length; this.finish(true); }
+  skip() { if (this.done) return; this.process(this.c.length, true); this.finish(true); }
   finish(skipped) {
     if (this.done) return;
     this.done = true;
@@ -239,7 +242,7 @@ export class CinemaPlayer {
       }
       this.place(a);
       if (a.lunge) { const f = a.lunge; a.model.position.x += Math.sin(a.yaw) * f; a.model.position.z += Math.cos(a.yaw) * f; }
-      animate(a.model, dt, a.moving ? (a.run ? 'run' : 'walk') : a.state);
+      animate(a.model, dt, a.moving && a.dy <= 0.05 ? (a.run ? 'run' : 'walk') : a.state);
       // an aura: sparks rising round them in its colours, and a ring on the ground now and then
       const cols = a.aura ? [a.aura.color, ...a.auraCols] : a.auraCols;
       if (cols.length && dt > 0) {
@@ -709,7 +712,10 @@ R('build', {
 });
 R('light', {
   start(P, s, quick) { s.from = P.light; if (s.flash && !quick) { P.flash = s.flash; P.flashCol = '#' + toColor(s.color, 0xffffff).toString(16).padStart(6, '0'); P.g.r.flash = Math.max(P.g.r.flash || 0, Math.min(1, s.flash)); } },
-  tick(P, s, k) { if (s.dim != null) P.light = s.from + (1 - s.dim - s.from) * ease(k); },
+  tick(P, s, k) {
+    const level = s.level ?? (s.dim == null ? null : 1 - s.dim);
+    if (level != null) P.light = s.from + (Math.max(0, level) - s.from) * ease(k);
+  },
 });
 R('shake', { start(P, s, quick) { if (!quick) P.shake = Math.max(P.shake, s.amount ?? 0.6); } });
 R('sound', { start(P, s, quick) { if (!quick) P.sfx(s.name, { dtype: s.dtype }); } });

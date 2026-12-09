@@ -1,7 +1,8 @@
-// Sound. Everything is synthesised at run time with WebAudio: no audio files are loaded.
-// Effects (interface, footsteps, combat, spells), ambience that follows weather, time and place,
-// and soft generative music whose mood follows what the player is doing.
+// Web Audio effects, weather ambience, and music that follows what the player is doing.
+// The local soundtrack shares the music volume bus with the default generative score.
 // Browsers only allow audio after a user gesture, so nothing plays until the first tap or key press.
+
+import { Soundtrack, fadeGain } from './soundtrack.js';
 
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], IONIAN = [0, 2, 4, 5, 7, 9, 11], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -27,6 +28,7 @@ const SURFACE = { 1: 'grass', 16: 'grass', 18: 'grass', 7: 'grass', 34: 'grass',
 export class Sound {
   constructor(settings = {}) {
     this.ctx = null;
+    this.soundtrack = new Soundtrack();
     this.last = {};
     this.amb = null;
     this.mood = null; this.moodName = null; this.want = null;
@@ -70,6 +72,7 @@ export class Sound {
     this.noiseBuf = this.makeNoise(2);
     this.applyVol();
     this.buildAmbient();
+    this.soundtrack.load().catch(() => {});
     this.timer = setInterval(() => { try { this.tick(); } catch (e) { console.warn(e); } }, 50);
   }
   applyVol() {
@@ -222,19 +225,25 @@ export class Sound {
     if (!title && (ctx.under || ctx.nazarick) && E.drip <= 0) { E.drip = rand(2, 7); this.play('drip'); }
     // music follows the mood
     const mood = ctx.mood ? ctx.mood : ctx.battle ? (ctx.boss ? 'boss' : 'battle') : title ? 'title' : ctx.nazarick ? 'nazarick' : ctx.town && !night ? 'town' : night || ctx.under ? 'night' : 'day';
-    if (mood !== this.want) this.setMood(mood);
+    const custom = this.soundtrack.update(this, ctx);
+    const wanted = custom ? null : mood;
+    if (wanted !== this.want) this.setMood(wanted, this.soundtrack.wanted?.fade);
   }
 
   // ---------------------------------------------------------------- music
-  setMood(name) {
+  setMood(name, fade) {
     this.want = name;
     if (!this.ok()) return;
     const c = this.ctx, t = c.currentTime;
-    if (this.moodGain) { const g = this.moodGain; g.gain.setTargetAtTime(0, t, 0.5); setTimeout(() => g.disconnect(), 3000); }
+    if (this.moodGain) {
+      const g = this.moodGain, seconds = fade ?? 1.5;
+      fadeGain(g.gain, 0, t, seconds);
+      setTimeout(() => g.disconnect(), seconds * 1000 + 100);
+    }
     this.moodName = name;
     this.mood = MOODS[name] || null;
     if (!this.mood) { this.moodGain = null; return; }
-    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (name === 'battle' || name === 'boss' ? 0.6 : 2.5));
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (fade ?? (name === 'battle' || name === 'boss' ? 0.6 : 2.5)));
     g.connect(this.bus.music);
     const s = c.createGain(); s.gain.value = 0.35; g.connect(s); s.connect(this.verbIn);
     this.moodGain = g;

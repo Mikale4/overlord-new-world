@@ -404,6 +404,43 @@ test('the Hillside Cave: beat Brain in it and it can be your lair, with what is 
   for (const id of men.slice(1)) assert.equal(S.made[id].gone, 'dead');
 });
 
+test('an empty lair is yours for the walking in: Brain serving in your Goblin Camp, his company gone, the cave is free', () => {
+  const g = makeGame({ race: 'goblin' }), S = g.S;
+  const chief = Q.LOCATIONS.goblincamp.groups.findIndex((x) => x.some(([m]) => m === 'goblin_chief'));
+  S.locKilled.goblincamp = [chief];
+  assert.ok(g.claimLair('goblincamp'));
+  const goblins = LR.members(S);
+  g.joinStory('brain', false);
+  assert.ok(LR.members(S).includes('brain'), 'Brain serves in the camp');
+  g.entities.nearestTalkable = () => null;
+  const hall = g.world.plan.meta.hideout.hall, p = g.player.body.pos;
+  Object.assign(p, { x: hall.x + 0.5, y: hall.y, z: hall.z + 0.5 });
+  // his company still holds the cave: nothing to take without a fight
+  assert.equal(g.lairEmpty('hideout'), null);
+  assert.ok(!g.lookTarget()?.lairEmpty);
+  // the company beaten: nobody holds it, and its heart offers it
+  S.locKilled.hideout = Q.LOCATIONS.hideout.groups.map((x, i) => i).filter((i) => !Q.LOCATIONS.hideout.groups[i].some(([m]) => m === 'brain'));
+  assert.equal(g.lairEmpty('hideout'), 'yours');
+  const t = g.lookTarget();
+  assert.equal(t?.label, 'Make Hillside Cave your lair');
+  g.interact();
+  assert.ok(g.log.includes('claim:hideout'), 'the scene asks first');
+  // taken: your people come with you, Brain among them
+  assert.ok(g.claimLair('hideout', { empty: true }));
+  assert.equal(S.lair.id, 'hideout');
+  for (const id of [...goblins, 'brain']) assert.ok(LR.members(S).includes(id), `${S.companions[id].name} came along`);
+  assert.ok(!S.rumors?.some?.((r) => /beaten in the Death Contract/.test(r.text || '')), 'nobody says Brain was beaten in it');
+  assert.equal(g.lairEmpty('hideout'), null, 'it is yours now');
+  assert.equal(g.lairEmpty('goblincamp'), 'dead', 'and the camp you left stands empty for whoever walks in');
+  // a lair whose master is still in it is never empty, whoever else is gone; nor is a human ever offered one
+  assert.equal(g.lairEmpty('mine'), null);
+  const h = makeGame({ race: 'human' });
+  h.S.locKilled.hideout = [0, 1, 2]; h.S.flags['brain.dead'] = 1; h.entities.nearestTalkable = () => null;
+  assert.equal(h.lairEmpty('hideout'), 'dead');
+  Object.assign(h.player.body.pos, { x: hall.x + 0.5, y: hall.y, z: hall.z + 0.5 });
+  assert.ok(!h.lookTarget()?.lairEmpty, 'the peoples who found guilds are not offered it');
+});
+
 // the elder lich in the Sunken Crypt beaten (its group killed)
 function beatCryptLich(g) {
   const gi = Q.LOCATIONS.crypt.groups.findIndex((x) => x.some(([m]) => m === 'elder_lich'));

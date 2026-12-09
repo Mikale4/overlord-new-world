@@ -1361,6 +1361,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       and beat whoever holds it, or give up your claim for good.
   - **Moving to another lair.** One lair at a time, but you can change it. Beat another lair's master in its own
     lair and the offer to take it says what you give up ("Give up Old Iron Mine and make Sunken Crypt your lair").
+    A lair that stands empty needs no fight: when its master is gone from it (dead, fled, or serving you, as Brain
+    does once he joins your lair) and nobody of theirs is left in it, or the place was cleared and has not filled up
+    again, walk in to its heart (the cave's hall, the camp's fire, the mine's deep end...) and the prompt is "Make
+    Hillside Cave your lair" (game.js lairEmpty). Do not step down from your old lair first: that hands it and your
+    people to your second.
     Take it and your people come with you, ranks and all, carrying the hoard. The old master's followers in the new lair
     stay only while there are beds left over. What you dug out of the old lair (dens, cells, traps...) stays behind,
     and word of the new place takes a while to get round (half the notoriety). If your old lair is held against you

@@ -2665,6 +2665,12 @@ export class Game {
     if (this.city?.road) { const e = this.city.gen.exitAt(pos.x, pos.z); if (e) return { label: this.city.gen.exitLabelAt(pos.x, pos.z), roadEnd: e }; }
     else if (this.city) { if (this.city.gen.exitAt(pos.x, pos.z)) return { label: this.city.gen.exitLabel, travelHome: true }; }
     else { const edge = TR.edgeAt(PLACES, pos.x, pos.z); if (edge) return { label: `Travel: ${PLACES[edge].name}`, travel: edge }; }
+    // the heart of a lair nobody holds (lairEmpty): yours for the walking in, if you are of those who may hold one
+    if (!this.city && !this.tomb) for (const lid of Object.keys(LR.LAIRS)) {
+      const a = this.lairSpot(lid);
+      if (!a || Math.hypot(a.x - pos.x, a.z - pos.z) > 12 || Math.abs(a.y - pos.y) > 6 || !this.lairEmpty(lid) || !LR.canClaim(this.S, lid).ok) continue;
+      return { label: `Make ${LR.LAIRS[lid].name} your lair`, lairEmpty: lid };
+    }
     if (compT) return compT;
     // gatherable plants underfoot / ahead
     for (const d of [0.8, 1.5]) {
@@ -2685,6 +2691,7 @@ export class Game {
     const t = this.lookTarget();
     if (!t) return;
     if (t.dismount) { this.dismount('down'); return; }
+    if (t.lairEmpty) { this.scenes.lairClaim(t.lairEmpty, this.lairEmpty(t.lairEmpty)); return; }
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
     if (t.coach) { this.ui.openCoach({ stop: t.coach }); return; }
@@ -5742,6 +5749,21 @@ export class Game {
     const [a, b] = L.anchor.split('.');
     return this.world.plan.meta[a]?.[b] || null;
   }
+  // A lair nobody holds: its master gone from it (dead, fled, or serving you) and none of its followers left standing in
+  // it. Nobody has to be beaten for it: walk in to its heart and it is yours for the taking (lookAhead, scenes.lairClaim).
+  // Returns why its master is gone ('yours', 'dead', 'fled', 'gone'), or null.
+  lairEmpty(lid) {
+    const S = this.S, D = LR.LAIRS[lid], L = Q.LOCATIONS[lid];
+    if (!D || !L || S.lair?.id === lid || (L.flagNeed && !S.flags[L.flagNeed])) return null;
+    const boss = D.boss, gi = L.groups.findIndex((g) => g.some(([m]) => m === boss));
+    // cleared and not filled up again (quests.js locEmpty), or emptied by the story: nobody is there at all
+    const cleared = Q.locEmpty(S, lid, S.t) || !!(L.flagGone && S.flags[L.flagGone]);
+    const f = (k) => S.flags[`${boss}.${k}`];
+    const why = MONSTERS[boss]?.unique ? (S.companions[boss] || f('joined') || f('player') ? 'yours' : f('dead') ? 'dead' : f('fled') || f('gone') ? 'fled' : null)
+      : (S.locKilled[lid] || []).includes(gi) ? 'dead' : null;
+    if (cleared) return why || (MONSTERS[boss]?.unique ? 'gone' : 'dead');
+    return why && !this.lairSurvivors(lid).length ? why : null;
+  }
   lairPlace(lid = this.S.lair.id) { const L = Q.LOCATIONS[lid]; return { place: PLACES[lid] ? lid : 'katze', lairAt: L.anchor, lairFrom: L.entry || null }; }
   atLair(r = 40) {
     const S = this.S;
@@ -5827,8 +5849,10 @@ export class Game {
     this.entities.dropLoc(lid);
     this.setFlag(`lair_${lid}.held`, 1);
     if (!back) {
-      this.chronicle(`${S.player.name} takes ${D.name} for a lair. What served its old master serves them now.`, PLACES[lid] ? lid : 'katze');
-      if (!D.late) this.rumor('lair_' + lid + '_' + dayOf(S.t), lid === 'hideout' ? 'Brain Unglaus was beaten in the Death Contract\'s own cave, and something holds the cave now: the company answers to it.' : `something has taken ${D.name} for its lair. The monsters there answer to it now.`, lid === 'mine' ? 'carne' : lid === 'crypt' || lid === 'hideout' ? 'erantel' : 'carne');
+      this.chronicle(o.empty ? `${S.player.name} moves into ${D.name}, which stood empty, and takes it for a lair.` : `${S.player.name} takes ${D.name} for a lair. What served its old master serves them now.`, PLACES[lid] ? lid : 'katze');
+      const heard = o.empty ? `something has moved into ${lid === 'hideout' ? 'the Death Contract\'s old cave' : D.name}, empty since its old master was gone, and holds it for a lair.`
+        : lid === 'hideout' ? 'Brain Unglaus was beaten in the Death Contract\'s own cave, and something holds the cave now: the company answers to it.' : `something has taken ${D.name} for its lair. The monsters there answer to it now.`;
+      if (!D.late) this.rumor('lair_' + lid + '_' + dayOf(S.t), heard, lid === 'mine' ? 'carne' : lid === 'crypt' || lid === 'hideout' ? 'erantel' : 'carne');
     }
     if (from) this.journal(`You leave ${from.name} for ${D.name}.${brought ? ` ${brought} of your people come with you, carrying the hoard.` : ''} What you dug out of ${from.name} stays there.`, true);
     this.journal(back ? `${D.name} is yours again.` : `You take ${D.name} for your lair.${left.length ? ` ${left.length} of its old master's followers submit to you.` : ' Nobody is left in it to serve you yet.'}${scattered ? ` ${scattered} more scatter: there is no room in it for them.` : ''}`, true);

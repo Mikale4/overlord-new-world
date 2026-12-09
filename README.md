@@ -738,10 +738,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   character sheet (which lists your followers and guild members as well as your party). Every attribute point spent on
   them comes back to be spent again: the attributes return to what they were at creation. Experience, crafts and
   spells studied from tomes stay. The attribute growth from the old classes goes, and the new classes give their own.
-  Levels chosen again do not pay attribute points twice. Older saves never recorded where points went, so for your
-  own character the game works it out: first the points above what character creation allows (16 before race), then
-  from the highest attributes. Followers from older saves get back only points spent after this update. A save
-  already partway through choosing levels again after a Codex gets its points back once, when it is loaded. No class has to be earned twice: the
+  Levels chosen again do not pay attribute points twice. This holds for anyone who reads it, not only you. Older saves
+  never recorded where points went, so the game works it out, never giving back more than were earned and not saved:
+  for your own character (or an heir), first the points above what character creation allows (16 before race), then
+  from the highest attributes; for a follower, guild or lair member, everything above 10 plus their race's own (what
+  every follower begins with), highest first. Anyone already partway through choosing levels again after a Codex (you
+  or a follower) gets their points back once, when the save is loaded, with a line in the journal. No class has to be earned twice: the
   deeds an old class asked for (Sword Master's forty critical hits with a sword, Assassin's eight sneak kills) stay
   counted, and a story recruit such as Brain or Clementine joins with the deeds of the classes they came with, so
   either can take those classes back. The rest is asked again when a class is chosen again: character level,

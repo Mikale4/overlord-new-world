@@ -130,7 +130,7 @@ test('the Codex gives back spent attribute points, to be spent again', () => {
   assert.equal(CH.refundAttrs(c), 3);
   assert.deepEqual(c.attrs, c.born);
   // an older save: the player's level 51, 12 points spent (11 in Wisdom, 1 in Constitution), nothing recorded
-  const old = CH.newCharacter({ race: 'human', cls: 'cleric', attrs: { str: 8, dex: 10, con: 12, int: 8, wis: 16, cha: 12 } });
+  const old = CH.newCharacter({ race: 'human', cls: 'cleric', isPlayer: true, attrs: { str: 8, dex: 10, con: 12, int: 8, wis: 16, cha: 12 } });
   const start = { ...old.attrs };
   delete old.born;
   old.attrs.wis += 11; old.attrs.con += 1; old.peak = 51; old.paid = 51; old.attrPoints = 0;
@@ -142,11 +142,56 @@ test('the Codex gives back spent attribute points, to be spent again', () => {
   assert.equal(old.attrs.con, start.con + 1);
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   assert.equal(sum(old.attrs), sum(start));
-  // a follower from an older save: nothing recorded and nothing to go on, so nothing is guessed
+  // without guess, nothing recorded means nothing back
   const f = CH.newCharacter({ race: 'human', cls: 'fighter' });
   delete f.born; f.attrs.str += 2;
   assert.equal(CH.refundAttrs(f, false), 0);
   assert.equal(f.attrs.str, CH.newCharacter({ race: 'human', cls: 'fighter' }).attrs.str + 2);
+});
+
+// Anyone who reads the Codex gets their points back, not only the player: a follower from an older save (Clementine,
+// level 54, all 13 of her points in Dexterity) began at 10 in everything plus her race's own, so what is above that
+// was spent.
+test('the Codex gives followers their spent attribute points back too, even from an older save', () => {
+  const g = makeGame(), S = g.S;
+  const clem = CH.newCharacter({ id: 'clem', name: 'Clementine', race: 'human', sex: 'f', cls: 'thief' });
+  const start = { ...clem.attrs };
+  delete clem.born; // joined before what anyone began with was kept
+  while (CH.totalLevel(clem) + clem.pendingLevels < 54) CH.gainXP(clem, CH.xpToNext(CH.totalLevel(clem) + clem.pendingLevels));
+  while (clem.pendingLevels) CH.addClassLevel(clem, 'fighter');
+  const pts = clem.attrPoints; // a point every fourth level: 13 or so (experience can carry a level past 54)
+  assert.equal(pts, Math.floor((CH.totalLevel(clem)) / 4));
+  while (clem.attrPoints) CH.spendAttr(clem, 'dex');
+  assert.equal(clem.attrs.dex, start.dex + pts);
+  S.companions.clem = clem; S.party.push('clem');
+  CH.invAdd(S.inv, 'codex_unmaking', 1);
+  assert.equal(g.unmake(clem), null);
+  assert.deepEqual(clem.attrs, start, 'back to what she began with');
+  assert.equal(clem.attrPoints, pts);
+  assert.ok(S.journal.some((j) => new RegExp(`Clementine read the Codex.*${pts} attribute points to spend again`).test(j.text)));
+  // a follower who never spent any gets none, and keeps what she has
+  const f = CH.newCharacter({ race: 'elf', cls: 'ranger' });
+  delete f.born; f.peak = f.paid = 12; f.attrPoints = 3;
+  const was = { ...f.attrs };
+  assert.equal(CH.refundAttrs(f, true), 0);
+  assert.deepEqual(f.attrs, was);
+  // one who read it before this (still choosing her levels again, her points still spent) gets them back on loading
+  const old = CH.newCharacter({ id: 'old', name: 'Old Hand', race: 'human', sex: 'f', cls: 'fighter' });
+  delete old.born;
+  while (CH.totalLevel(old) + old.pendingLevels < 20) CH.gainXP(old, CH.xpToNext(CH.totalLevel(old) + old.pendingLevels));
+  while (old.pendingLevels) CH.addClassLevel(old, 'fighter');
+  const opts = old.attrPoints;
+  assert.ok(opts >= 5);
+  for (let i = 0; old.attrPoints; i++) CH.spendAttr(old, i % 2 ? 'con' : 'str');
+  CH.unmakeLevels(old); // as the Codex was before: nothing back
+  assert.equal(old.attrPoints, 0);
+  delete old.born;
+  S.companions.old = old;
+  g.loadState(S);
+  assert.equal(old.attrPoints, opts, 'given back once, on loading');
+  assert.ok(S.journal.some((j) => new RegExp(`Old Hand read gives back the ${opts} attribute points`).test(j.text)));
+  g.loadState(S);
+  assert.equal(old.attrPoints, opts, 'and only once');
 });
 
 test('the Codex of Unmaking: sold by the Magicians\' Guild, read to yourself or your party, used up', () => {

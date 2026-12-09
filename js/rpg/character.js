@@ -635,9 +635,8 @@ export function changeRace(c, race) {
 
 // Give back every attribute point spent on c: the attributes go back to what it began with (c.born, kept from
 // newCharacter on, or a monster's c.baseAttrs) and the points wait to be spent again. Returns the points given back.
-// An older save never kept c.born: with guess (the player, who began at creation), what it began with is worked out
-// from the points it has earned and not saved, taken first from what creation could not have given (above 16 before
-// the race's own) and then from the highest attributes. Anyone else from an older save gets nothing back.
+// An older save never kept c.born: with guess, what it began with is worked out from the points it has earned and not
+// saved (guessBorn). Without guess it gets nothing back.
 export function refundAttrs(c, guess = false) {
   payAttrPoints(c);
   const base = c.born || c.baseAttrs || (guess ? guessBorn(c) : null);
@@ -648,9 +647,17 @@ export function refundAttrs(c, guess = false) {
   c.attrPoints = (c.attrPoints || 0) + back;
   return back;
 }
+// The player began at creation (or, an heir, with a parent's gifts): points are taken first from what creation could
+// not have given (above 16 before the race's own) and then from the highest attributes. Anyone else began at 10 in
+// everything, plus their race's own (newCharacter): what is above that was spent, highest first. Never more than were
+// earned and not saved, so the count is always right, even where which attribute they came off is a guess.
 export function guessBorn(c) {
   const R = RACES[c.race], b = { ...c.attrs }, raw = (a) => b[a] - (R?.attr?.[a] || 0);
-  let left = Math.floor((c.paid || 0) / 4) - (c.attrPoints || 0); // earned (a point every fourth level) and not saved
+  let left = Math.max(0, Math.floor((c.paid || 0) / 4) - (c.attrPoints || 0)); // earned (a point every fourth level) and not saved
+  if (!c.isPlayer) {
+    for (const a of [...ATTRS].sort((x, y) => raw(y) - raw(x))) { const k = Math.max(0, Math.min(left, raw(a) - ATTR_BASE)); b[a] -= k; left -= k; }
+    return b;
+  }
   for (const a of ATTRS) { const k = Math.max(0, Math.min(left, raw(a) - ATTR_MAX_CREATION)); b[a] -= k; left -= k; }
   while (left > 0) {
     const a = ATTRS.filter((x) => raw(x) > ATTR_MIN_CREATION).sort((x, y) => raw(y) - raw(x))[0];

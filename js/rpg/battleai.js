@@ -422,7 +422,9 @@ export const BattleAI = {
       if (ab.kind === 'summon') {
         const mine = this.units.filter((v) => v.alive && v.summoner === u.uid).length;
         if (mine >= 3 || (ab.target === 'corpse' && !this.corpses.length)) return 0;
-        return this.summonWorth(u, ab, C) * (mine ? 0.6 : 1) * (C.foes.length >= 2 ? 1.2 : 0.8) - this.resourceCost(u, ab);
+        // a fallen friend's body is for raising, not for Animate Dead to make a zombie of
+        if (ab.summon?.fromCorpse) { const c = this.corpses.findLast((k) => k.x === tx && k.z === tz); if (!c || (c.uid && c.side === u.side)) return 0; }
+        return this.summonWorth(u, ab, C, tx, tz) * (mine ? 0.6 : 1) * (C.foes.length >= 2 ? 1.2 : 0.8) - this.resourceCost(u, ab);
       }
       if (ab.kind === 'heal') {
         // Raise Dead, Resurrection: a fallen friend back on their feet is worth what they will do in what is left of the
@@ -436,8 +438,12 @@ export const BattleAI = {
           // one raised stays for the rest of the fight, where a summons is gone in a few turns
           const turns = clamp(left / Math.max(1, C.partyDps), 1, 6);
           const pressure = C.foes.reduce((s, f) => s + this.dps(f), 0);
-          let w = 12 + this.dps(v) * turns * 0.7 + Math.min(hp, pressure * 2) * 0.3 + (v.isPlayer ? 25 : 0);
-          if (this.threatTo(v) >= hp) w *= 0.4;
+          // what they will do to these foes (not to a practice dummy), and the blows their body draws off the rest
+          let w = 12 + Math.max(this.dps(v), this.dpsVs(v, C.foes)) * turns * 0.7 + Math.min(hp, pressure * 2) * 0.3 + (v.isPlayer ? 25 : 0);
+          // back on their feet with a share of their health: worth much less if one foe's blow would fell them again at
+          // once, a little less if all the foes round them together could; not nothing, since they draw those blows
+          const blow = Math.max(0, ...C.foes.filter((f) => !this.disabled(f)).map((f) => this.expectedHit(f, v)));
+          if (blow >= hp) w *= 0.35; else if (this.threatTo(v) >= hp) w *= 0.75;
           return w - this.resourceCost(u, ab);
         }
         const amt = (ab.base || 0) + (ab.power || 0) * u.s.heal;
@@ -599,29 +605,29 @@ export const BattleAI = {
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
     return (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * hits * -r;
   },
-  // How much of what z can do lands on these foes, 0 to 1.5: the best of its kinds of harm against each, averaged. A
-  // wraith, all negative energy, is worth nothing as a fighter among the undead, who drink it in.
-  harmShare(z, foes) {
-    if (!foes?.length) return 1;
-    const kinds = new Set([z.s.dtype]);
-    for (const id of z.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && ab.kind !== 'heal') kinds.add(!ab.dtype || ab.dtype === 'weapon' ? z.s.dtype : ab.dtype); }
-    let s = 0;
-    for (const f of foes) s += Math.min(1.5, Math.max(...[...kinds].map((k) => Math.max(0, f.resist?.[k] ?? 1))));
-    return s / foes.length;
-  },
   // MP and SP are worth more as they run out.
-  // A summon is worth, for every body it brings, what that body will hit for over the next few turns plus the
-  // blows it draws away from the party. (A flat guess rated a Death Knight like a 1st-tier skeleton and below any
-  // damage spell, so a necromancer on Auto never raised anything.)
-  summonWorth(u, ab, C) {
+  // A summon is worth, for every body it brings, what that body will hit these foes for over the turns it lasts, plus
+  // the blows it draws away from the party. (A flat guess rated a Death Knight like a 1st-tier skeleton and below any
+  // damage spell, so a necromancer on Auto never raised anything. Then the body was weighed against a practice
+  // dummy and as if it lived four turns, so a level-64 caster raised level-24 skeletons for level-78 liches to cut
+  // down at a blow, turn after turn, instead of casting.) How long it lasts: its HP against the hardest blow any one
+  // of these foes lands on it; one felled at a blow gets next to nothing done before it is gone.
+  summonWorth(u, ab, C, tx, tz) {
     // weighed once a turn (it is asked for every cell the summon could land on, from every cell u could stand on)
     if (this._swTurn !== this.turn) { this._sw = new Map(); this._swTurn = this.turn; }
-    const key = `${u.uid}|${ab.name}|${this.corpses.length}|${C.foes.length}`;
-    if (this._sw.has(key)) return this._sw.get(key);
     const sm = ab.summon || {};
-    const bodies = this.summonPreview(u, ab);
+    const corpse = sm.fromCorpse ? this.corpses.findLast((k) => k.x === tx && k.z === tz) || this.corpses[0] : null;
+    const key = `${u.uid}|${ab.name}|${corpse ? corpse.lvl : ''}|${C.foes.length}`;
+    if (this._sw.has(key)) return this._sw.get(key);
+    const bodies = this.summonPreview(u, ab, corpse);
     const turns = Math.min((sm.turns || 5) + 2 * traitN(u, 'wild'), 4);
     const pressure = C.foes.reduce((s, f) => s + this.dps(f), 0);
+    const foes = C.foes.filter((f) => f.alive);
+    const hurts = (z) => (foes.length ? foes.reduce((s, f) => s + this.expectedHit(z, f), 0) / foes.length : this.dps(z));
+    const lasts = (z) => {
+      const blow = Math.max(0, ...foes.filter((f) => !this.disabled(f)).map((f) => this.expectedHit(f, z)));
+      return blow > 0 ? clamp(z.maxHp / blow - 0.5, 0.2, turns) : turns;
+    };
     // and, for one that can mend (a wraith's Touch of the Grave), the friends of its kind it can keep standing
     const mends = (z) => {
       const hs = (z.abilities || []).map((id) => ABILITIES[id]).filter((ab) => ab?.kind === 'heal' && !ab.revive);
@@ -629,8 +635,7 @@ export const BattleAI = {
       const kin = (C.friends || [u]).filter((f) => f.alive && hs.some((ab) => this.healEffect(ab, f) === 'heal'));
       return kin.length ? Math.min(kin.reduce((s, f) => s + f.maxHp, 0) * 0.15, 6 + turns * 3) : 0;
     };
-    const share = this.harmShare(bodies[0] || { s: {}, abilities: [] }, C.foes);
-    const v = bodies.length ? bodies.reduce((s, z) => s + this.dps(z) * turns * 0.6 * share + Math.min(z.maxHp, pressure * 2) * 0.25 + mends(z), 8) : 14 + Math.min(sm.turns || 5, 6) * 4;
+    const v = bodies.length ? bodies.reduce((s, z) => s + hurts(z) * lasts(z) * 0.6 + Math.min(z.maxHp, pressure * 2) * 0.25 + mends(z), 8) : 14 + Math.min(sm.turns || 5, 6) * 4;
     this._sw.set(key, v);
     return v;
   },

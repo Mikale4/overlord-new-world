@@ -1903,6 +1903,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     for more than one skeleton. (It used to give every summon the same small score, so a caster with any damage
     spell never summoned at all.) A caster keeps at most three of its summons on the field. The damage counts only
     what lands on the foes actually there: a wraith's negative energy against the undead counts as nothing.
+    **And only for as long as it lasts against them** (rpg/battleai.js summonWorth; tests/ai_summon.test.mjs): its HP
+    against the hardest blow any one of the foes lands on it. One felled at a blow does next to nothing before it is
+    gone, so it scores below a spell. (A level-64 caster on Auto used to raise level-24 skeletons that the World
+    Savior's level-78 Grave Liches and Fog Knights cut down at a blow, turn after turn, instead of casting: each was
+    weighed against a practice dummy and as if it lived four turns.) Against goblins the same skeleton is still worth
+    raising.
+  - **Raising the fallen on Auto** (Raise Dead and Resurrection, from Priest): a fallen friend is worth what they
+    will do to these foes for the rest of the fight, and the blows their body draws off the others. It is worth much
+    less if one foe's blow would fell them again at once (Raise Dead brings them back with 30% of their health), and a
+    little less if only all the foes round them together could. Auto never makes a zombie of a fallen friend with
+    Animate Dead (from Necromancer); that would take the body nobody could then raise. (A caster with both used to
+    animate a fallen teammate's body rather than raise them.)
   - **Healing on Auto waits for need.** A healer mends someone below half health, or someone the foes could knock
     under about a third before their next turn. Above two thirds a heal is worth little, and above 85% nobody is topped
     up at all unless they could be dropped under a quarter. A summon that fades in a turn or two is barely worth a

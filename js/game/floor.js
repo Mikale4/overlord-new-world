@@ -159,7 +159,7 @@ export function loanDue(g) {
 export const TRAP_FLOORS = ['f1', 'f2', 'f3'];
 // Who may go into the Throne Room as a guest: one who wears the Ring, or the Tomb's Honoured Servant.
 export const THRONE_RANK = 4;
-export const mayEnterThrone = (S) => NZ.ringBearer(S) || NZ.naz(S).rank >= THRONE_RANK;
+export const mayEnterThrone = (S) => !NZ.intruder(S) && (NZ.ringBearer(S) || NZ.naz(S).rank >= THRONE_RANK);
 // A guest's chance to see a trap before stepping on it: whoever in the party has the best eye for it (lockpicking,
 // a thief's training, wisdom).
 export function trapEye(g) {

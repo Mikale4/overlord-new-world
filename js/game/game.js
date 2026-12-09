@@ -46,7 +46,7 @@ import { Convoy, pushOutOf } from './convoy.js';
 import { CoachRide, coachTrip } from './coachride.js';
 import { LoneWagon, ParkedWagon } from './lonewagon.js';
 import { TombVisit } from './tomb.js';
-import { loanDue } from './floor.js';
+import { loanDue, FLOOR_DEFS, FLOOR_ORDER, mayVisit } from './floor.js';
 import { BerkanaVisit, SPOT as BERK_SPOT } from './berkana.js';
 import { CourtAudience } from './court.js';
 import { CapitalRiot } from './riot.js';
@@ -3423,22 +3423,69 @@ export class Game {
   }
   // Ring of Ainz Ooal Gown: the Tomb's wards let its bearer through, so it carries you to the Tomb from anywhere
   // in the borderlands (data/canon_gear.js). The party follows, as with Teleportation.
-  guildRingTeleport(c = this.S.player) {
-    const S = this.S;
+  // The Ring of Ainz Ooal Gown (data/canon_gear.js): the Tomb's wards open to it. Outside, it takes you onto any floor
+  // of the Tomb as a guest (game/tomb.js guest, via 'ring'), or to the grass at the mausoleum's doors; inside, to
+  // another floor or out again, back where you were. The Tomb's enemy gets in on it too, and is met by its defenders
+  // (TombVisit.alarm). ringCheck: why it can't be used now, or null.
+  ringCheck(c = this.S.player) {
+    const S = this.S, v = this.tomb;
     if (!CH.wears(c, 'ring_aog')) return 'You must wear the ring.';
     if (S.abroad) return 'The ring reaches only the Tomb, and the Tomb is far from here.';
-    if (this.mode === 'battle' || this.scenes.active || this.tomb) return 'Not now.';
-    const T = PLACES.nazarick, at = TR.landingSpot(this.world, T.x, T.z, heightAt, null);
-    if (!at) return 'There is no open ground at the Tomb to arrive on.';
-    const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
-    p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
-    this.player.body.vel = { x: 0, y: 0, z: 0 };
-    this.intKey = null; this.lastRegion = null; this.flyTime = 0;
-    this.r.updateChunks(this.world, p.x, p.z, 400);
-    this.horseAlong(from); // your horse comes too, as with Teleportation
+    if (this.mode === 'battle') return 'Not now.';
+    if (v) return v.why === 'guest' && !v.raid ? null : 'Not now.';
+    if (this.scenes.active || this.court) return 'Not now.';
+    if (this.city) return 'Leave the city first: the ring reaches only the Tomb.';
+    return null;
+  }
+  // Where to: a choice (after whatever menu asked has closed)
+  ringChoose(c = this.S.player) {
+    const err = this.ringCheck(c);
+    if (err) return this.ui.toast(err, 4000);
+    const S = this.S, v = this.tomb, here = v?.stage;
+    const go = (dest) => () => { const e = this.guildRingTeleport(c, dest); if (e) this.ui.toast(e, 4500); };
+    const floors = [['ninth', 'The Ninth Floor (the household)'], ...FLOOR_ORDER.map((id) => [id, FLOOR_DEFS[id].title])]
+      .filter(([id]) => id !== here && (id === 'ninth' || mayVisit(S, id)));
+    const shut = !v && NZ.guestWhy(S, S.t);
+    const opts = [
+      ...(v ? [{ label: 'Out of the Tomb (back where you were)', fn: go('out') }] : []),
+      ...(shut ? [] : floors.map(([id, label]) => ({ label, fn: go(id) }))),
+      ...(v ? [] : [{ label: 'The grass outside the mausoleum doors', fn: go('outside') }]),
+      { label: 'Not now', fn: () => null },
+    ];
+    const warn = NZ.intruder(S) ? '\n\n(You are the Tomb\'s enemy. The ring will carry you through its wards, but nobody inside will let you be: its defenders come for you wherever you arrive, and again whenever you lay a hand on anything or speak to anyone.)' : '';
+    this.ui.choice(v ? `The ring is warm on your finger. Where to?${warn}` : shut ? `The ring is warm on your finger, but the Tomb's wards will not open to you today: ${shut}\n\nIt can still set you down outside its doors.` : `The ring is warm on your finger. Where in the Tomb?${warn}`, opts);
+  }
+  // dest: 'ninth' or a floor (game/floor.js FLOOR_DEFS), 'outside' (the grass at the doors), or from inside 'out'
+  guildRingTeleport(c = this.S.player, dest = 'ninth') {
+    const err = this.ringCheck(c);
+    if (err) return err;
+    const S = this.S, v = this.tomb;
+    if (v) {
+      if (dest === 'out') { v.outBy = 'ring'; this.journal('The guild ring carries you out of the Tomb, back where you were.'); this.leaveTomb('back'); return null; }
+      return v.ringTo(dest);
+    }
+    if (dest === 'outside') {
+      const T = PLACES.nazarick, at = TR.landingSpot(this.world, T.x, T.z, heightAt, null);
+      if (!at) return 'There is no open ground at the Tomb to arrive on.';
+      const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
+      p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
+      this.player.body.vel = { x: 0, y: 0, z: 0 };
+      this.intKey = null; this.lastRegion = null; this.flyTime = 0;
+      this.r.updateChunks(this.world, p.x, p.z, 400);
+      this.horseAlong(from); // your horse comes too, as with Teleportation
+      this.advanceTime(60);
+      S.visited ||= {}; S.visited.nazarick = true;
+      this.journal('The guild ring carries you through the Tomb\'s wards to its doors.');
+      return null;
+    }
+    const shut = NZ.guestWhy(S, S.t);
+    if (shut) return shut;
+    if (dest !== 'ninth' && !(FLOOR_DEFS[dest] && mayVisit(S, dest))) return `${FLOOR_DEFS[dest]?.name || 'That place'} is not open to you.`;
     this.advanceTime(60);
+    NZ.guestVisit(S, S.t);
     S.visited ||= {}; S.visited.nazarick = true;
-    this.journal('The guild ring carries you through the Tomb\'s wards to its doors.');
+    this.journal(`The guild ring carries you through the Tomb's wards to ${dest === 'ninth' ? 'the Ninth Floor' : FLOOR_DEFS[dest].name}.`);
+    this.enterTomb('guest', '', 'ring', null, dest);
     return null;
   }
   // Generosity: pour the experience Avarice stored into someone in the party
@@ -4014,8 +4061,9 @@ export class Game {
   }
   endCourt() { if (this.court) this.court.end(true); this.court = null; }
   // The black doors of the mausoleum at the heart of the Tomb's grounds. To a guest of the Tomb (rpg/nazarick.js
-  // guestWhy: an Agent or higher who serves it, or the Ring's bearer, by day, once a day) they open on the stair down
-  // to the First Floor; to anyone else they are a wall of black stone.
+  // guestWhy: an Agent or higher who serves it, by day, once a day; the Ring's bearer at any hour) they open on the stair
+  // down to the First Floor; to anyone else they are a wall of black stone. The Tomb's enemy wearing the Ring gets in,
+  // and is met by its defenders (game/tomb.js alarm).
   tombDoor() {
     const S = this.S, why = NZ.guestWhy(S, S.t);
     if (why) return this.ui.message('The doors of the mausoleum', `Two leaves of black stone as tall as three men, without a handle or a keyhole, and cold to the touch. They do not move.\n\n${why}`);
@@ -4028,7 +4076,8 @@ export class Game {
   }
   // ev: the story's event this visit is part of (the workers' night, game/raid.js): it waits, unresolved, until you
   // are out again (leaveTomb), and nothing else of the story happens while you are inside.
-  enterTomb(why, first = '', via = null, ev = null) {
+  // dest: where a guest the ring brought arrives ('ninth', or a floor of game/floor.js)
+  enterTomb(why, first = '', via = null, ev = null, dest = null) {
     const S = this.S, p = this.player.body.pos;
     this.endCourt();
     if (this.riding) this.dismount(null); // your horse stays where they took you
@@ -4043,7 +4092,7 @@ export class Game {
     this.r.clearChunks();
     this.scenes.active = { id: 'tomb', ev };
     const v = this.tomb = new TombVisit(this, why);
-    v.firstWords = first; v.via = via; v.ev = ev;
+    v.firstWords = first; v.via = via; v.ev = ev; v.dest = dest;
     const at = why === 'summons' ? TOMB_SPOTS.summoned : why === 'guest' || why === 'raid' || why === 'raidwatch' ? TOMB_SPOTS.ninthIn : TOMB_SPOTS.cell;
     p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5; this.player.yaw = at.yaw;
     if (this.camera) this.camera.yaw = at.yaw - Math.PI;

@@ -44,6 +44,7 @@ import { NinthFloor } from './ninth.js';
 import { SixthFloor } from './sixth.js';
 import { TombFloor, FLOOR_DEFS, FLOOR_ORDER, TRAP_FLOORS, mayVisit, needs, mayEnterThrone, THRONE_RANK } from './floor.js';
 import { WorkersRaid } from './raid.js';
+import { unitFromMonster } from '../rpg/combat.js';
 import * as CV from './convo.js';
 import { EVENT_BY_ID } from '../sim/director.js';
 
@@ -175,12 +176,19 @@ export class TombVisit {
   // The Ninth Floor, as a guest: its people about their day, and a Gate over the gold ring to go home by. Come in by
   // the mausoleum's doors on the grassland instead (via 'surface', Game.tombDoor), and you walk down the stair onto
   // the First Floor, if that floor is open to you; if not, a maid at the foot of the stair takes you up by Gate.
+  // By the Ring of Ainz Ooal Gown (via 'ring', Game.guildRingTeleport): onto the floor it was asked for (this.dest).
+  // The Tomb's enemy (NZ.intruder) gets in by either way, and is met by its defenders wherever it arrives (alarm).
   guest() {
     this.stage = 'ninth';
     this.ninth = new NinthFloor(this);
+    this.hostile = NZ.intruder(this.S);
+    if (this.hostile) { const N = NZ.naz(this.S); N.intrusions = (N.intrusions || 0) + 1; N.heat = Math.min(100, (N.heat || 0) + 10); }
     if (this.via === 'surface' && mayVisit(this.S, 'f1')) return this.toFloor('f1', 'surface');
+    if (this.via === 'ring' && this.dest && this.dest !== 'ninth' && FLOOR_DEFS[this.dest]) return this.toFloor(this.dest, 'ring');
     this.ninth.spawn();
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
+    if (this.hostile) return this.alarm(this.via === 'ring' ? 'The ring sets you down on the Ninth Floor, on a carpet of red and gold between walls of white marble.' : 'You come down the stair into a hall of grey stone, and through a Gate that opens for the ring onto the Ninth Floor.');
+    if (this.via === 'ring') return this.say('The Ninth Floor', `The ring's magic lets go of you on the Ninth Floor, among the gold and the marble.\n\n${this.ninth.welcome()}`);
     const pre = this.via === 'surface' ? `You go down a broad stair from the mausoleum, a long way, into a hall of grey stone. At the foot of it a maid of the Tomb is waiting for you, hands folded. "Guests of your standing are received on the Ninth Floor," she says, and the air beside her folds into a Gate.\n\n(The catacombs are for ${needs('f1')}.)\n\n` : '';
     return this.say('The Ninth Floor', pre + this.ninth.welcome());
   }
@@ -198,7 +206,7 @@ export class TombVisit {
     this.openGate(SPOTS.sixthGate, 'Step into the Gate', Math.PI / 2);
     return this.say('The Sixth Floor', this.sixth.welcome());
   }
-  toNinth() {
+  toNinth(how = 'gate') {
     const g = this.g, I = SPOTS.ninthIn;
     this.sixth?.despawn(); this.floor?.despawn(); this.floor = null;
     this.clear();
@@ -206,7 +214,16 @@ export class TombVisit {
     g.placePlayer({ x: I.x, y: I.y, z: I.z }, I.yaw);
     this.ninth.spawn();
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
-    g.ui.toast('The Gate lets you out on the Ninth Floor again, among the gold and the marble.', 4000);
+    if (this.hostile) return this.alarm('The ring sets you down on the Ninth Floor, among the gold and the marble.');
+    g.ui.toast(how === 'ring' ? 'The ring sets you down on the Ninth Floor, among the gold and the marble.' : 'The Gate lets you out on the Ninth Floor again, among the gold and the marble.', 4000);
+  }
+  // The ring, used inside: on to another floor (Game.guildRingTeleport). Returns why not, or null.
+  ringTo(dest) {
+    if (dest === this.stage) return 'You are there already.';
+    if (dest === 'ninth') { this.ninth ||= new NinthFloor(this); this.toNinth('ring'); return null; }
+    if (!FLOOR_DEFS[dest] || !mayVisit(this.S, dest)) return `${FLOOR_DEFS[dest]?.name || 'That place'} is not open to you.`;
+    this.toFloor(dest, 'ring');
+    return null;
   }
 
   // To one of the Tomb's other floors (game/floor.js): by the Gate (how 'gate'), or by its stair from the floor
@@ -227,6 +244,9 @@ export class TombVisit {
     for (const a of d.arches) this.floorArch(a);
     this.archNear = null;
     const N = NZ.naz(this.S);
+    if (this.hostile) return this.alarm(how === 'surface' ? 'The black doors of the mausoleum open for the ring, and shut behind you. A broad stair goes down from them into the dark, a long way, and at the foot of it you come out into the catacombs of the First Floor.'
+      : how === 'ring' ? `The ring sets you down on ${d.name}.` : `You come out on ${d.name}.`);
+    if (how === 'ring') return this.say(d.title, `The ring's magic lets go of you on ${d.name}.\n\n${this.floor.welcome()}`);
     if (how === 'surface') return this.say(d.title, `The black doors of the mausoleum open at your touch, and shut behind you. A broad stair goes down from them into the dark, a long way, and at the foot of it, out of the dark of an arch of black stone, you come into the catacombs.\n\n${this.floor.welcome()}`);
     if (typeof how === 'object') { if (!N.floorsSeen?.[id]) this.floor.welcome(); return g.ui.toast(`Somewhere in the old passages of ${d.name}.`, 3500); }
     if (how === 'gate' || !N.floorsSeen?.[id]) return this.say(d.title, this.floor.welcome());
@@ -280,6 +300,7 @@ export class TombVisit {
     if (this.stage === 'treasury' && this.floor.treasuryCheck(P)) return;
     if (this.stage === 'f10' && P.z < 66.2 && P.x > 93 && P.x < 100 && !mayEnterThrone(this.S)) {
       g.placePlayer({ x: 96, y: BASE + 1, z: 69 }, 0);
+      if (this.hostile) return this.alarm('The Death Knights at the doors of the Throne Room bring their swords down across the doorway, and turn on you.');
       return this.say('The doors of the Throne Room', `The Death Knights' swords come down across the doorway together, and stop a hand's breadth from you. The doors of the Throne Room are not opened to guests of your standing.\n\n(They open to one who wears the Ring of Ainz Ooal Gown, or to the Tomb's ${NZ.RANKS[THRONE_RANK].name}.)`);
     }
     if (this.stage === 'f10' && this.floor.throneCheck(P)) return;
@@ -341,6 +362,7 @@ export class TombVisit {
   use(e) {
     const id = e.tid, S = this.S;
     if (this.raid) return this.raid.use(e);
+    if (this.hostile && !(e.arch && this.floor)) return this.alarm(id === 'gate' ? 'The Gate is the Tomb\'s own magic, and it knows you: it folds shut in your face.' : 'Nobody here will deal with the Tomb\'s enemy. The moment you come near, the alarm goes up again.');
     if (this.ninth && (e.ninth || e.door9 || e.bench9 || e.wing9 || e.bed9)) return this.ninth.use(e);
     if (this.sixth && (e.sixth || e.bench6)) return this.sixth.use(e);
     if (this.floor && (e.floorFolk || e.floorBench || e.floorThing)) return this.floor.use(e);
@@ -498,6 +520,63 @@ export class TombVisit {
     if (this.stage === 'after') return g.leaveTomb(this.why === 'captive' ? 'push' : 'back');
   }
 
+  // ------------------------------------------------------------------ the enemy inside, on the ring
+  // Wherever the Tomb's enemy arrives, and whenever it lays a hand on anything or speaks to anyone, the Tomb's
+  // defenders come: more of them each time, and stronger, the more often it has broken in (NZ.naz intrusions). The
+  // ring can take it out before they reach it. Beaten, it is taken as the Tomb's watch takes it (NZ.caught): down to
+  // the Ice Prison the first time, killed the second.
+  defenders() {
+    const S = this.S, N = NZ.naz(S), n = this.alarms || 1, L = CH.totalLevel(S.player);
+    const deep = FLOOR_DEFS[this.stage]?.n || (this.stage === 'ninth' ? 9 : 10);
+    const kinds = deep <= 3 ? ['death_knight', 'elder_lich', 'vampire_bride', 'soul_eater', 'death_knight', 'elder_lich']
+      : deep <= 5 ? ['death_knight', 'soul_eater', 'elder_lich', 'death_knight', 'soul_eater', 'shadow_demon']
+        : ['eight_edge', 'shadow_demon', 'death_knight', 'eight_edge', 'shadow_demon', 'soul_eater'];
+    const base = Math.max(30, Math.min(100, L - 3 + 3 * Math.min(6, n - 1) + 2 * Math.min(5, (N.intrusions || 1) - 1)));
+    let count = Math.min(6, 2 + n);
+    const make = (lvl) => kinds.slice(0, count).map((m, i) => unitFromMonster(m, 'enemy', { lvl: Math.max(1, lvl - (i % 2) * 2) }));
+    // Sized against the party that actually came, not the bearer's level alone: a party that has killed Floor
+    // Guardians walks through monsters of its own level. The first time they are a fair fight at least, the second
+    // a hard one, and from the third (or on any alarm, once it has broken in three times) a deadly one: the lowest
+    // level that does it, found by halving the range; at level 100 and still short of it, more of them, up to six.
+    const tier = Math.min(2, n - 1 + ((N.intrusions || 1) >= 3 ? 1 : 0)), cap = [0.6, 0.1, -0.25][tier];
+    const edge = (lvl) => this.g.threat?.(make(lvl))?.edge;
+    const e0 = edge(base);
+    if (e0 == null || e0 < cap) return make(base);
+    while (count < 6 && edge(100) >= cap) count++;
+    let lo = base, hi = 100;
+    if (edge(hi) < cap) while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (edge(mid) < cap) hi = mid; else lo = mid; }
+    return make(hi);
+  }
+  alarm(text) {
+    const g = this.g, n = this.alarms = (this.alarms || 0) + 1, foes = this.defenders();
+    const come = n === 1 ? 'Every lamp around you gutters at once, and somewhere far off a bell begins to toll. The Tomb knows whose hand the ring is on: its enemy\'s. Before the bell has rung three times its defenders are coming down the passage for you.'
+      : 'The bell takes up its tolling again, and more of the Tomb\'s defenders come for you, more of them than last time.';
+    const ring = NZ.ringBearer(this.S) ? [{ label: 'Use the ring and get out before they reach you', fn: () => { this.outBy = 'ring'; g.journal('You broke into the Great Tomb of Nazarick on its own ring, and got out again before its defenders reached you.'); g.leaveTomb('back'); } }] : [];
+    this.say('The Tomb knows you', `${text ? text + '\n\n' : ''}${come}\n\n(${foes.length} of them: ${[...new Set(foes.map((u) => u.name))].join(', ')}, level ${Math.max(...foes.map((u) => u.lvl || 0))}.)`, [
+      { label: 'Fight', fight: true, threat: g.threat?.(foes), fn: () => this.defend(foes) },
+      ...ring,
+    ]);
+  }
+  defend(foes) {
+    const g = this.g;
+    g.startBattle({ enemies: foes, allies: [], title: 'The Tomb\'s defenders', canFlee: false, meta: { deep: true, nazarick: true, lethal: false, tomb: 'intruder' }, onEnd: (res) => {
+      if (res.state === 'victory') { g.journal('You fought off the Great Tomb of Nazarick\'s defenders inside its own walls.', true); return this.say('For now', 'The last of them goes down, and nothing else comes, not yet. The bell is still tolling somewhere. Nobody here will deal with you: lay a hand on anything, or speak to anyone, and they will call the guard again. The ring will take you out whenever you want.'); }
+      return this.taken();
+    } });
+  }
+  taken() {
+    const g = this.g, S = this.S, out = NZ.caught(S, S.t);
+    for (const c of g.partyChars()) c.hp = Math.max(c.hp, Math.round(CH.derived(c).maxHp * 0.4));
+    if (out === 'death') return g.scenes.nazarickDeath('The Tomb took you alive once. It does not do it twice.');
+    this.ninth?.despawn(); this.sixth?.despawn(); this.floor?.despawn();
+    this.clear();
+    if (out === 'prison') { g.journal('The Tomb\'s defenders took you alive inside its own walls, and carried you down into its prison.', true); return g.enterTomb('prison', 'The last thing you see is the floor coming up to meet you.'); }
+    if (out === 'audience') { S.flags['nazarick.audience'] = S.t; return g.enterTomb('captive', 'The last thing you see is the floor coming up to meet you.'); }
+    this.outBy = 'thrown';
+    g.journal('The Tomb\'s defenders took you inside its own walls, and put you out of it.', true);
+    return g.leaveTomb('push');
+  }
+
   // ------------------------------------------------------------------ the enemy: questioned, and let go
   question() {
     const S = this.S;
@@ -572,6 +651,7 @@ export class TombVisit {
   afterword() {
     const g = this.g, o = this.out;
     if (this.raid) return this.raid.afterword();
+    if (this.why === 'guest' && this.outBy === 'ring') return this.say('Out', this.hostile ? 'The ring\'s magic takes hold, and the Tomb lets go of you, its bell still tolling somewhere far below. You are back where you were.' : 'The ring\'s magic takes hold, and the Tomb lets go of you. You are back where you were.');
     if (this.why === 'guest' && this.outBy === 'surface') return this.say('Out', 'You come up out of the dark into the mausoleum, and out through its doors onto the steps. The doors of black stone shut behind you without a sound, and are only a wall again.');
     if (this.why === 'guest') return (this.floor && this.stage === this.floor.D.id ? this.floor : this.stage === 'sixth' ? this.sixth : this.ninth).afterword();
     if (this.why === 'prison' && o) {

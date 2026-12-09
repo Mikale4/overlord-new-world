@@ -26,6 +26,9 @@ export const rankName = (S) => RANKS[naz(S).rank].name;
 export const friendly = (S) => ['servant', 'trader'].includes(naz(S).stance);
 // Wearing the Ring of Ainz Ooal Gown (data/canon_gear.js): the Tomb takes its bearer for one of the guild.
 export const ringBearer = (S) => ['acc1', 'acc2'].some((s) => S.player?.equip?.[s] === 'ring_aog');
+// The Tomb's enemy, inside it on the ring's say-so (game/tomb.js alarm): the wards let the ring through, and nobody
+// behind them lets its wearer be.
+export const intruder = (S) => ['enemy', 'hunted'].includes(naz(S).stance);
 
 // ------------------------------------------------------------------ getting noticed
 // Does the master still have to see you himself? Yes if the Tomb has no view of you yet, and yes if all it knows of
@@ -101,13 +104,15 @@ export function favourReady(S, id, now) {
 }
 export function spendFavour(S, id, now) { (naz(S).favoursUsed ||= {})[id] = day(now); }
 // Being let into the Tomb as its guest (game/tomb.js 'guest', the Ninth Floor): for an Agent or higher who serves it,
-// or anyone wearing the Ring of Ainz Ooal Gown; by day, once a day, and not for a week after pushing past to the
-// master's door (game/ninth.js). Returns why not, or null.
+// by day, once a day, and not for a week after pushing past to the master's door (game/ninth.js); or for anyone
+// wearing the Ring of Ainz Ooal Gown, whose wards open to it at any hour, as often as its wearer likes (the ban
+// still holds). Returns why not, or null. The ring lets the Tomb's enemy in too: see intruder.
 export const GUEST_RANK = 2;
 export function guestWhy(S, now) {
-  const N = naz(S), d = day(now), h = (now % DAY) / HOUR;
-  if (!ringBearer(S) && (N.stance !== 'servant' || N.rank < GUEST_RANK)) return `The Tomb lets in only those who serve it as ${RANKS[GUEST_RANK].name} or higher.`;
+  const N = naz(S), d = day(now), h = (now % DAY) / HOUR, ring = ringBearer(S);
+  if (!ring && (N.stance !== 'servant' || N.rank < GUEST_RANK)) return `The Tomb lets in only those who serve it as ${RANKS[GUEST_RANK].name} or higher.`;
   if ((N.visitBan ?? -1) >= d) return 'Not this week, after what you did at the master\'s door.';
+  if (ring) return null;
   if ((N.visited ?? -1) >= d) return 'You have been in once today already.';
   if (h < 8 || h >= 20) return 'The Tomb receives guests by day, between eight in the morning and eight at night.';
   return null;

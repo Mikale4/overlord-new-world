@@ -1814,7 +1814,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - The White Dragon Bone takes 1 Intelligence for each victory and hardens as it does.
   - Avarice and Generosity stores the experience you earn and can pour it into anyone in your party.
   - The Great Wine Pot never empties.
-  - The Ring of Ainz Ooal Gown teleports you to the Tomb, and its watch lets you be.
+  - The Ring of Ainz Ooal Gown teleports you into the Tomb (see *Into the Tomb on the Ring*), and its watch lets
+    you be.
   - World Items (Downfall of Castle and Country, Longinus, Ginnungagap, Avarice and Generosity) cannot touch
     someone who bears a World Item.
   - The story's pieces cannot be tempered.
@@ -2571,6 +2572,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - it is between 8 in the morning and 8 at night;
   - you have not been in already today, and are not barred (below).
 
+  The Ring's bearer is held to neither the hours nor the once a day, only to a ban.
+
   You come out at the Pleiades' station at the north end of the floor. Walk back into the Gate to leave, and you
   come out where you stood.
   - **Or walk in by the front door.** The black doors of the mausoleum at the heart of the Tomb's grounds (on the
@@ -2722,6 +2725,27 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - **Not on the floor:** Quadracile, whom the story names among Aura's beasts. What kind of creature it is and
       how it looks are not something this game could confirm, so it is not drawn; Aura mentions it when you ask
       about her beasts. Her other beasts are not drawn either, for the same reason.
+- **Into the Tomb on the Ring.** Wear the Ring of Ainz Ooal Gown and tap it in your equipment (outside battle,
+  not abroad, not in a city): **Teleport to the Tomb**.
+  - **Where it takes you:** a list of the Ninth Floor, every floor the Ring opens, and the grass outside the
+    mausoleum's doors. Pick one and an hour later you are there.
+  - **When:** at any hour, and as often as you like. It is not held to a guest's 8-to-8 or once-a-day rules, but
+    a ban from the Tomb still holds; while banned, only the grass outside is offered.
+  - **Inside:** the same button reads **Use the ring (another floor, or out)**. It takes you to another floor, or
+    out of the Tomb to where you were.
+  - **As the Tomb's enemy** (you killed one of its own, or it hunts you), the Ring still works, but the Tomb
+    knows whose hand it is on:
+    - wherever you arrive its lamps gutter, a bell tolls, and its defenders come for you;
+    - they come again whenever you touch anything or speak to anyone, and the Gate will not carry you;
+    - the defenders are generic: Death Knights, Elder Liches, Vampire Brides, Soul Eaters, Shadow Demons and
+      Eight Edge Assassins, by floor;
+    - each alarm sends more of them (three, then four, up to six). Their level is set against the party you
+      brought: a fair fight at least the first time, a hard one the second, a deadly one from the third. After
+      three break-ins, every alarm is already hard;
+    - you can fight, or use the Ring to get out before they reach you;
+    - beaten, you are taken as the Tomb's watch takes you: down to the Ice Prison the first time, killed the
+      second;
+    - the Throne Room stays shut to you, Ring or no Ring.
 - **The rest of the Tomb, as a guest.** The same Pleiad at the Ninth Floor's station also answers "Could I see
   another floor?" with a list of every floor, each open or not open to you:
   - **Who may go where:**

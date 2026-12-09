@@ -1493,7 +1493,7 @@ export class UI {
     if (slot) {
       acts.push(`<button class="btn${it.cursed ? ' danger' : ''}" data-act="unequip">${it.cursed ? 'Take off (it breaks)' : 'Take off'}</button>`);
       // worn powers you use outside battle (data/canon_gear.js)
-      if (id === 'ring_aog' && c === S.player) acts.push('<button class="btn primary" data-act="ringgo">Teleport to the Tomb</button>');
+      if (id === 'ring_aog' && c === S.player) acts.push(`<button class="btn primary" data-act="ringgo">${this.g.tomb ? 'Use the ring (another floor, or out)' : 'Teleport to the Tomb'}</button>`);
       if (it.avarice) acts.push(`<button class="btn primary" data-act="pour" ${c.avarice ? '' : 'disabled'}>Generosity: give ${c.avarice || 0} stored XP</button>`);
     }
     else {
@@ -1527,7 +1527,7 @@ export class UI {
       if (d.act === 'remake') { this.close(true); this.openMirror(c); return; }
       if (d.act === 'unequip' && it.cursed && !d.sure) { this.choice(`Take off the ${it.name}? It will break, and it is gone for good.`, [{ label: 'Break it off', fn: () => { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); g.journal(`The ${it.name} cracks apart as it comes off ${c === S.player ? 'your' : c.name + '\'s'} head.`); back(); } }, { label: 'Leave it on', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }
-      if (d.act === 'ringgo') { err = g.guildRingTeleport(c); if (!err) { this.close(true); return; } }
+      if (d.act === 'ringgo') { err = g.ringCheck(c); if (!err) { this.close(true); g.ringChoose(c); return; } }
       if (d.act === 'pour') { this.choice('Pour the stored experience into whom?', [...g.partyChars().map((p) => ({ label: p.name, fn: () => { const e = g.pourAvarice(c, p); if (e) this.toast(e); back(); } })), { label: 'Nobody yet', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'equip') { err = CH.equipItem(c, S.inv, id, undefined, entry); if (!err) g.redressed?.(c); g.refreshPlayerModel(); }
       if (d.act === 'equipoff') { err = CH.equipItem(c, S.inv, id, 'off'); g.refreshPlayerModel(); }

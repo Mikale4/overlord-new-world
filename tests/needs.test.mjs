@@ -182,3 +182,44 @@ test('auto-equip for your people and the lair never touches the party\'s gear, a
   assert.ok(!g.autoGroup('followers').some((c) => c.id === 'gol'));
   assert.equal(AG.planEquip([S.companions.gol], S.inv, A).rows.length, 0);
 });
+
+test('goblins and their like in the lair wear gear, and it counts in battle; a beast is left out and told why', () => {
+  const g = makeGame('goblin'), S = g.S;
+  const gi = Q.LOCATIONS.goblincamp.groups.findIndex((x) => x.some(([m]) => m === 'goblin_chief'));
+  S.locKilled.goblincamp = [gi];
+  g.claimLair('goblincamp');
+  const hob = g.makeLairMember('hobgoblin', { lvl: 5 }), wolf = g.makeLairMember('wolf', { lvl: 4 });
+  const hc = S.companions[hob], wc = S.companions[wolf];
+  assert.ok(CH.wearsGear(hc) && !CH.wearsGear(wc));
+  assert.equal(CH.equipProblem(hc, 'longsword_iron', 'main'), null, 'a hobgoblin can take a sword');
+  assert.ok(CH.equipProblem(wc, 'longsword_iron', 'main'), 'a wolf cannot');
+  assert.ok(CH.wearsGear({ monster: 'skeleton', equip: {} }) && !CH.wearsGear({ monster: 'hamsuke', beast: true, equip: {} }));
+  // the lair's auto-equip: the hobgoblin is in it, the wolf is named as left out
+  const grp = g.autoGroup('lair');
+  assert.ok(grp.includes(hc) && !grp.includes(wc));
+  assert.ok(g.autoLeftOut('lair').some((x) => x.name === wc.name && /beast/.test(x.why)));
+  // gear it wears adds to the body it fights in
+  const bare = g.monsterAlly(hc);
+  hc.equip.main = 'longsword_steel'; hc.equip.body = 'chainmail_iron';
+  const armed = g.monsterAlly(hc);
+  assert.ok(armed.s.dmg[0] > bare.s.dmg[0] && armed.s.def > bare.s.def, 'harder blows and better armour');
+  assert.equal(armed.s.dtype, 'slash');
+  // a bow gives it a bow's reach
+  hc.equip.main = 'longbow_iron'; hc.equip.body = null;
+  const bow = g.monsterAlly(hc);
+  assert.ok(bow.s.ranged && bow.s.range > 1);
+  // auto-equip puts the pack's gear on it
+  hc.equip.main = null;
+  CH.invAdd(S.inv, 'longsword_steel', 1);
+  const all = g.autoEquipPlan(g.autoGroup('lair'), 'lair');
+  assert.ok(all.rows.some((r) => r.changes.some((x) => x.to === 'longsword_steel')), 'the sword goes to one of the goblins');
+  const p = g.autoEquipPlan([hc], 'lair');
+  assert.ok(p.rows[0].changes.some((x) => x.slot === 'main' && x.to), 'something for its hand');
+  // loading keeps a goblin's gear, and still takes a beast's back into the pack
+  hc.equip.main = 'longsword_steel'; wc.equip.main = 'dagger_iron';
+  assert.ok(g.save('1'));
+  assert.ok(g.load('1'));
+  assert.equal(g.S.companions[hob].equip.main, 'longsword_steel', 'the hobgoblin keeps its sword');
+  assert.equal(g.S.companions[wolf].equip.main, null, 'the wolf\'s dagger is back in the pack');
+  assert.ok(CH.invCount(g.S.inv, 'dagger_iron') >= 1);
+});

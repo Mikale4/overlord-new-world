@@ -1132,8 +1132,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     "leave alone" for each character, the order they choose in, and **sharing**: everything the party wears goes in
     one pool and the first in line takes the best. Sharing is set apart for the party, your people and the lair.
   - **Your people and the lair** draw only on what is loose in your pack and what the others in that group wear:
-    nothing the party has on is ever taken for them. Golems and other made bodies, and beasts, wear nothing, so they
-    are left out. The settings' Characters page lists whichever group you opened it from.
+    nothing the party has on is ever taken for them. Golems and other made bodies, and beasts (Hamsuke, wolves),
+    wear nothing, so they are left out, and the window names them. The settings' Characters page lists whichever
+    group you opened it from.
+  - **Monsters of a person's shape wear gear too** (character.js wearsGear, gearGain): goblins, hobgoblins, goblin
+    archers and shamans, ogres, trolls, lizardmen and the walking dead in your lair or service. They still fight in
+    their own bodies, and what the gear adds is what the same pieces add to anyone of their level against wearing
+    nothing: harder blows, defence, evasion, health, resistances, and the weapon's reach and kind of blow (a goblin
+    with a longbow shoots from range). Their gear is not drawn on them.
   - **Auto-sell** (at any shop, and the markets abroad). Lists what this shop buys that the rules say can go, each
     ticked, with the total; what is kept back is listed with the reason. Settings: which kinds (weapons, armour,
     trinkets, essence shards, materials, potions and food, scrolls, books, tools, trade goods), nothing rarer than a

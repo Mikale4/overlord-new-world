@@ -7,6 +7,7 @@ import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId } from '../data/raceclass
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
+import { MONSTERS } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
@@ -638,6 +639,23 @@ export function attrGain(c) {
   return Object.values(g).some((v) => v) ? g : null;
 }
 
+// What the gear a monster of a person's shape has on adds to how it fights in its own body (game.js monsterAlly): what
+// the same pieces add to anyone of its level, measured against them wearing nothing. Its weapon's reach, kind of blow
+// and what it does on a hit replace its own. null: it wears nothing, or cannot wear gear at all.
+const GEAR_NUM = ['def', 'mdef', 'acc', 'eva', 'crit', 'critMult', 'fort', 'patk', 'pres', 'speed', 'matk', 'natk', 'heal', 'regen', 'mpRegen', 'drain', 'counter', 'killHeal', 'pierce', 'ignoreDef', 'move', 'castFail'];
+export function gearGain(c) {
+  if (!c?.monster || !wearsGear(c) || !Object.values(c.equip || {}).some(Boolean)) return null;
+  const d = derived(c), d0 = derived({ ...c, equip: Object.fromEntries(Object.keys(c.equip).map((k) => [k, null])) });
+  const h = hitDamage(d), h0 = hitDamage(d0), r = (x) => Math.round(x * 100) / 100;
+  const g = { maxHp: d.maxHp - d0.maxHp, maxMp: d.maxMp - d0.maxMp, maxSp: d.maxSp - d0.maxSp, hit: Math.round((h[0] + h[1] - h0[0] - h0[1]) / 2), num: {}, resist: {}, immune: [] };
+  for (const k of GEAR_NUM) { const v = r((d[k] || 0) - (d0[k] || 0)); if (v) g.num[k] = v; }
+  for (const [k, b] of Object.entries(d.resist || {})) { const a = d0.resist?.[k] ?? 1; if (b !== a) g.resist[k] = a > 0 && b > 0 ? { mul: b / a } : { set: b }; }
+  g.immune = (d.immune || []).filter((x) => !(d0.immune || []).includes(x));
+  if (c.equip.main && !d.weapon?.weapon?.unarmed) g.weapon = { dtype: d.dtype, range: d.range, minRange: d.minRange, ranged: d.ranged, gun: d.gun, extra: d.extra, onHit: d.onHit };
+  g.shield = d.shield; g.worldItem = d.worldItem; g.offhand = d.offhand || null;
+  return g;
+}
+
 export function addDeed(c, k, n = 1) { c.deeds[k] = (c.deeds[k] || 0) + n; }
 export function addKarma(c, n) { c.karma = clamp(c.karma + n, -1000, 1000); }
 export function raiseSkill(c, k, amt = 1) {
@@ -719,6 +737,15 @@ export function slotFor(it, c) {
   if (it.type === 'acc') return c && c.equip.acc1 && !c.equip.acc2 ? 'acc2' : 'acc1';
   return it.slot || null;
 }
+// Who can wear a person's gear. Golems and other made bodies (c.form) are a separate matter (game.js dressable). A
+// monster in your service can if it has a person's shape: goblins, hobgoblins, ogres, trolls, lizardmen, the walking
+// dead. Beasts (Hamsuke, wolves, horses) cannot.
+export function wearsGear(c) {
+  if (!c || c.beast) return false;
+  if (!c.monster) return true;
+  const t = MONSTERS[c.monster]?.tags || [];
+  return !t.includes('beast') && (t.includes('humanoid') || t.includes('undead'));
+}
 // Why an item can't be equipped (or null).
 // slot 'off' with a weapon: for the off hand (Two-Weapon Fighting).
 export function equipProblem(c, id, slot) {
@@ -727,7 +754,7 @@ export function equipProblem(c, id, slot) {
   if (!slotFor(it, c)) return 'Not equipment';
   // a beast in your service (Hamsuke, a wolf you raised, a horse) fights in its own body (game.js monsterAlly), not
   // with a person's weapons, armour or rings
-  if (c.monster || c.beast) return `${c.name || 'A beast'} fights in its own body, with tooth and claw: it has no use for a person's gear`;
+  if (!wearsGear(c)) return `${c.name || 'A beast'} fights in its own body, with tooth and claw: it has no use for a person's gear`;
   if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
   if (RACES[c.race]?.noGear && !['acc1', 'acc2'].includes(slotFor(it, c))) return 'A dragon wears nothing but rings and an amulet';
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';

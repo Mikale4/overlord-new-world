@@ -2953,11 +2953,13 @@ export class UI {
       const k = AG.charKey(r.c);
       return `<div class="qcard">${r.changes.length ? `<label class="chk"><input type="checkbox" data-aep="${esc(k)}" checked> <b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b></label>` : `<b>${esc(r.c.isPlayer ? `${r.c.name} (you)` : r.c.name)}</b>`}
         <small>${esc(this.profileLabel(A, r.c))} · rating ${Math.round(r.before)} → <span class="${r.gain > 0 ? 'up' : ''}">${Math.round(r.after)}</span>${r.gain > 0 ? ` (+${r.gain.toFixed(1)}%)` : ''}</small>
-        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}</td></tr>`).join('')}</table>` : '<p class="muted">Already wearing the best of what the party has, by these settings.</p>'}</div>`;
-    }).join('') || '<p class="muted">Nobody to dress: beasts, monsters and made forms fight in their own bodies, and anyone set to be left alone is left as they are.</p>';
+        ${r.changes.length ? `<table class="icmp autoq"><tr><th>Slot</th><th>Now</th><th>Puts on</th></tr>${r.changes.map((x) => `<tr><td>${esc(CH.SLOT_NAMES[x.slot])}</td><td>${nm(x.from)}</td><td>${nm(x.to)}</td></tr>`).join('')}</table>` : `<p class="muted">Already wearing the best of ${kind === 'party' ? 'what the party has' : 'what is in your pack and on the others here'}, by these settings.</p>`}</div>`;
+    }).join('') || '<p class="muted">Nobody to dress: beasts and made forms fight in their own bodies, and anyone set to be left alone is left as they are.</p>';
+    const out = label ? g.autoLeftOut(kind) : [];
     const any = plan.rows.some((r) => r.changes.length);
     const m = this.open('wide autogear', `<h2>${icon('bag')} Auto-equip <small>${label ? `${esc(label)} · ` : ''}${plan.rows.length} ${plan.rows.length === 1 ? 'character' : 'characters'}</small></h2>
       <p class="muted">The best gear each can put on from the pack, by what makes them better at what they do (their profile, in the settings). ${share ? 'Gear passes between everyone here: the first in line takes the best.' : chars.length > 1 ? 'Nobody takes what another has on.' : 'Only what is in the pack.'}${kind === 'party' ? '' : ' Nothing your party wears is touched.'} Locked slots, cursed pieces and anyone skipped are left as they are. Untick anyone you want left alone.</p>
+      ${out.length ? `<p class="muted">Not here: ${out.map((x) => `${esc(x.name)} (${esc(x.why)})`).join(', ')}.</p>` : ''}
       <div class="board">${rows}</div>
       <div class="row"><button class="btn primary" data-aeapply ${any ? '' : 'disabled'}>Put it on</button><button class="btn" data-aeset>Settings…</button><button class="btn" data-aeback>Back</button></div>`, { onClose: back });
     this.bind(m, '[data-aeback]', () => { this.close(); });

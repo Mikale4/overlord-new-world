@@ -481,7 +481,7 @@ export class Game {
     const clem = S.companions?.clementine;
     if (clem?.preset === 'clementine' && clem.equip?.main === 'stiletto_clem' && !clem.equip.off) clem.equip.off = 'stiletto_clem';
     // a beast in your service was once let put on a person's gear, which it never fought with: back into the pack
-    for (const c of Object.values(S.companions || {})) if (c.monster || c.beast) for (const [slot, id] of Object.entries(c.equip || {})) {
+    for (const c of Object.values(S.companions || {})) if ((c.monster || c.beast) && !CH.wearsGear(c)) for (const [slot, id] of Object.entries(c.equip || {})) {
       if (!id) continue;
       CH.invAdd(S.inv, id, 1, CH.garmentCol(c, slot)); c.equip[slot] = null;
       S.journal?.push({ t: S.t, text: `${c.name} cannot use ${ITEMS[id]?.name || id}: it is back in your pack.`, important: false });
@@ -4679,6 +4679,26 @@ export class Game {
       u.s.dmg = u.s.dmg.map((x) => Math.max(1, x + G.hit));
       for (const k of ['def', 'mdef', 'acc', 'eva', 'crit', 'fort', 'patk', 'pres', 'speed']) u.s[k] = Math.max(0, u.s[k] + G[k]);
     }
+    // the gear it has on, if it has a person's shape (character.js gearGain): what those pieces add to anyone of its level
+    const E = CH.gearGain(c);
+    if (E) {
+      u.maxHp = Math.max(1, u.maxHp + E.maxHp);
+      u.maxMp = u.mp = Math.max(0, u.maxMp + E.maxMp); u.maxSp = u.sp = Math.max(0, u.maxSp + E.maxSp);
+      u.s.dmg = u.s.dmg.map((x) => Math.max(1, x + E.hit));
+      for (const [k, v] of Object.entries(E.num)) u.s[k] = Math.max(k === 'critMult' ? 1 : 0, (u.s[k] || 0) + v);
+      u.s.move = Math.max(2, Math.min(8, u.s.move));
+      if (E.weapon) {
+        Object.assign(u.s, E.weapon);
+        if (E.weapon.ranged && u.ai === 'balanced') u.ai = 'ranged';
+      }
+      if (E.offhand) u.s.offhand = E.offhand;
+      if (E.shield) u.shield = true;
+      if (E.worldItem) u.worldItem = true;
+      u.resist = { ...u.resist };
+      for (const [k, r] of Object.entries(E.resist)) { const a = u.resist[k] ?? 1; u.resist[k] = r.set != null ? r.set : a > 0 ? a * r.mul : a; }
+      if (E.immune.length) u.immune = [...new Set([...(u.immune || []), ...E.immune])];
+      u.gear = true;
+    }
     const d = CH.derived(c);
     u.hp = Math.max(1, Math.round(u.maxHp * Math.min(1, c.hp / d.maxHp)));
     u.ref = c; u.madeRef = true;
@@ -5106,7 +5126,9 @@ export class Game {
   // ------------------------------------------------------------------ auto gear (rpg/autogear.js)
   autoCfg() { return AG.autoCfg(this.S); }
   // Who can wear gear at all: not a beast, a monster in its own body, or a made form (a golem, an imp, a wisp).
-  dressable(c) { return !!c && !c.monster && !c.beast && !c.form; }
+  // who auto-equip and the gear buttons are for: anyone who can wear a person's gear (character.js wearsGear: goblins,
+  // hobgoblins and the like too), but not a golem or other made body
+  dressable(c) { return !!c && !c.form && CH.wearsGear(c); }
   // In the order set in the settings (first in line chooses first); anyone not placed yet comes after, as listed.
   autoSort(list) {
     const order = this.autoCfg().order || [];
@@ -5119,14 +5141,20 @@ export class Game {
   // too); your people at home, at the guild or out working (not those in your party, and not the lair's, which have
   // their own); or the lair's members at the lair. The party's gear never goes to the other two: they dress from what
   // is in your pack and, passed between them, what they wear themselves.
-  autoGroup(kind) {
+  autoGroup(kind) { return this.autoSort(this.autoMembers(kind).filter((c) => this.dressable(c))); }
+  // Everyone in a group, gear or not.
+  autoMembers(kind) {
     const S = this.S, comp = (id) => S.companions[id], alive = (id) => S.npcs[id]?.alive !== false;
     let list;
     if (kind === 'party') list = [S.player, ...S.party.map(comp)];
     else if (kind === 'followers') list = Object.entries(S.made || {}).filter(([id, m]) => !m.gone && !m.pending && m.method !== 'lair' && !S.party.includes(id) && alive(id)).map(([id]) => comp(id));
     else if (kind === 'lair') list = S.lair && !S.lair.lost ? LR.members(S).filter((id) => this.lairHere(id)).map(comp) : [];
     else list = this.partyChars();
-    return this.autoSort(list.filter((c) => this.dressable(c)));
+    return list.filter(Boolean);
+  }
+  // Those of a group auto-equip leaves out because they wear no gear, and why.
+  autoLeftOut(kind) {
+    return this.autoMembers(kind).filter((c) => !this.dressable(c)).map((c) => ({ name: c.name, why: c.form ? 'a made body, it wears nothing' : 'a beast, it fights with tooth and claw' }));
   }
   // Whether gear passes between those dressed together: the party's setting, or the Followers' or the Lair's own.
   autoShare(kind) { const E = this.autoCfg().equip; return kind === 'followers' ? E.shareFollowers : kind === 'lair' ? E.shareLair : E.share; }

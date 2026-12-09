@@ -203,7 +203,7 @@ function bestFor(c, pool, A) {
 export function planEquip(chars, inv, A, share = A.equip.share) {
   const pool = new Map();
   for (const s of inv) if (isEquip(ITEMS[s.id])) pool.set(s.id, (pool.get(s.id) || 0) + s.n);
-  const who = chars.filter((c) => !c.monster && !c.beast && !c.form && !charCfg(A, c).skip);
+  const who = chars.filter((c) => !c.form && CH.wearsGear(c) && !charCfg(A, c).skip);
   // Share: everything the party wears (but locked slots and cursed pieces) goes in the pool first, and the first in line
   // takes the best of it. Otherwise each keeps what they have on unless the pack holds better.
   const fixed = (c, s) => charCfg(A, c).locked[s] || ITEMS[c.equip[s]]?.cursed;
@@ -250,7 +250,7 @@ export function sellCat(it) {
 export function upgradesIn(chars, inv, A, minGain = 1) {
   const out = new Map();
   for (const c of chars) {
-    if (c.monster || c.beast || c.form || charCfg(A, c).skip) continue;
+    if (c.form || !CH.wearsGear(c) || charCfg(A, c).skip) continue;
     const { w } = weightsFor(A, c), base = score(c, w);
     for (const id of new Set(inv.map((s) => s.id))) {
       const it = ITEMS[id];
@@ -268,7 +268,7 @@ export function upgradesIn(chars, inv, A, minGain = 1) {
 // make them (in its best slot, by their profile; 0 or less is no better). id -> { ok, gain }
 export function gearFor(c, inv, A) {
   const out = new Map();
-  if (!c || c.monster || c.beast || c.form) return out;
+  if (!c || c.form || !CH.wearsGear(c)) return out;
   const { w } = weightsFor(A, c), base = score(c, w);
   for (const id of new Set(inv.map((s) => s.id))) {
     const it = ITEMS[id];

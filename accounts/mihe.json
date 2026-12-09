@@ -44,13 +44,13 @@
     "date": "15th of the Lower Fire Month",
     "time": "10:23 pm",
     "day": 15,
-    "real": 1796819900779,
+    "real": 1796820355396,
     "place": "Re-Estize Borderlands",
-    "ver": "mxg46cmj452bed"
+    "ver": "mxg4g3es418e85"
    },
-   "ver": "mxg46cmj452bed",
-   "real": 1796819900779,
-   "dsha": "bba4c15c08f370c0c7c06a4c40a97d0f603ff64a"
+   "ver": "mxg4g3es418e85",
+   "real": 1796820355396,
+   "dsha": "5bc21531ffd0efbb35bc9048ee1e075b080e078d"
   },
   "auto3": {
    "meta": {
@@ -58,15 +58,15 @@
     "lvl": 66,
     "race": "Ghost",
     "date": "15th of the Lower Fire Month",
-    "time": "8:54 am",
+    "time": "10:23 pm",
     "day": 15,
-    "real": 1796818763860,
-    "place": "Katze Plains",
-    "ver": "mxg3hzdg95cf7b"
+    "real": 1796819900779,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxg46cmj452bed"
    },
-   "ver": "mxg3hzdg95cf7b",
-   "real": 1796818763860,
-   "dsha": "7f6f15accf02fd3128b1b2c4227053897b39742b"
+   "ver": "mxg46cmj452bed",
+   "real": 1796819900779,
+   "dsha": "bba4c15c08f370c0c7c06a4c40a97d0f603ff64a"
   }
  }
 }

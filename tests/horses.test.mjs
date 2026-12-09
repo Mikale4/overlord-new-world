@@ -134,7 +134,7 @@ test('riding: you mount at the yard, ride in the open, and get down indoors, to 
   g.lastRide = outside; g.updateRiding();
   assert.equal(g.riding, false);
   assert.deepEqual(S.horse.wait, outside);
-  // carried off without it (a teleport, say): it waits at the last place you rode it
+  // carried off without it (dragged off to jail, say): it waits at the last place you rode it
   horseEnt(g); g.mount(); g.updateRiding();
   const last = { ...g.lastRide };
   at(g, 300, 300); g.updateRiding();
@@ -202,7 +202,7 @@ test('your horse goes where the game takes you (an event you hurry to, a scene),
   S.horse.wait = { x: 300, y: 30, z: 300 };
   g.placePlayer({ x: 700, z: 540 });
   assert.deepEqual(S.horse.wait, { x: 300, y: 30, z: 300 });
-  // carried off without it: a move that says so, onto another map, or a teleport (which moves you directly)
+  // carried off without it: a move that says so, or onto another map
   at(g, 700, 540); S.horse.wait = g.besideYou(g.player.body.pos); horseEnt(g); g.mount(); g.updateRiding();
   const last = { ...g.lastRide };
   g.placePlayer({ x: 650, z: 520 }, 0, { leaveHorse: true }); g.updateRiding();
@@ -454,4 +454,40 @@ test('robbers on a branch line stop the coach on the open road, never inside E-R
     g.choices[0].opts[1].fn(); // keep your head down
     assert.ok(Math.hypot(p.x - CO.STOPS.crypt.x, p.z - CO.STOPS.crypt.z) < 2, 'the coach still gets you to the crypt');
   }
+});
+
+test('Teleportation takes your horse along: ridden you arrive in the saddle, tied beside you it arrives beside you, left far away it stays', () => {
+  const g = makeGame(), S = g.S, c = S.player;
+  S.coin = 2000; g.buyHorse('cob');
+  c.classes = { mage: 15, archmage: 4 }; c.mp = 999;
+  S.visited = { ...(S.visited || {}), carne: 1, hollin: 1, erantel: 1 };
+  g.mode = 'explore';
+  const cast = () => {
+    const dest = g.teleportDestinations()[0];
+    assert.ok(dest, 'somewhere to go');
+    c.mp = 999;
+    const msg = g.castField(c, 'teleportation', c, { dest: dest.id });
+    assert.ok(!/cannot|Choose|Not now/.test(msg), msg);
+    return { dest, msg };
+  };
+  // ridden
+  at(g, 700, 540); S.horse.wait = g.besideYou(g.player.body.pos); horseEnt(g); g.mount(); g.updateRiding();
+  assert.ok(g.riding);
+  const r1 = cast();
+  assert.match(r1.msg, new RegExp(`${S.horse.name} comes through with you`));
+  g.updateRiding();
+  assert.ok(g.riding && !S.horse.wait, 'still in the saddle at ' + r1.dest.name);
+  // tied up beside you
+  g.dismount(); g.updateRiding();
+  assert.ok(S.horse.wait);
+  const before = { ...g.player.body.pos };
+  cast();
+  const p = g.player.body.pos;
+  assert.ok(Math.hypot(p.x - before.x, p.z - before.z) > 40, 'you went somewhere');
+  assert.ok(S.horse.wait && Math.hypot(S.horse.wait.x - p.x, S.horse.wait.z - p.z) < 12, 'it waits beside you where you landed');
+  // left in another place altogether: it stays there
+  S.horse.wait = { x: 300, y: 30, z: 300 };
+  const r3 = cast();
+  assert.deepEqual(S.horse.wait, { x: 300, y: 30, z: 300 });
+  assert.doesNotMatch(r3.msg, /comes through/);
 });

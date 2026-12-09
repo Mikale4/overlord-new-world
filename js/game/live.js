@@ -15,7 +15,8 @@
 //   watch: { who, near, secs, warn, fight } | null   people who take it badly if you stay too close to them
 //   near: [a, b, d, wait]                 the beat waits (up to wait game minutes, default 4) for a and b to be within d
 //   scene: true                          the turning point: the event's own scene, with its choices
-//   do(G, live)                          anything else
+//   do(G, live)                          anything else (live.run.fx: something with update(dt, minute), ward(pos,
+//                                        minute) and dispose(), run every frame until it is over: game/skyshow.js)
 import { presetModel, playAction } from '../render/models.js';
 import { findPath, moveBody } from './physics.js';
 import { MIN, HOUR, hourOf, dayOf, fmtClock } from '../sim/time.js';
@@ -126,6 +127,13 @@ export class Live {
     // gone from where it happens: out of the city it is in, or (one of the borderlands) into a city, the Tomb or abroad
     if (R.ev.abroad ? g.city?.region !== R.ev.abroad || g.tomb : g.city || g.tomb || S.abroad) return this.leave();
     if (g.mode === 'explore' && Math.hypot(P.x - F.x, P.z - F.z) > R.def.r * 1.8) return this.leave();
+    // what it shows that is not people (a beat's do sets R.fx: game/skyshow.js), every frame, choices open or not;
+    // and where you may not go while it lasts
+    if (R.fx) {
+      const m = (S.t - R.t0) / MIN;
+      R.fx.update(dt, m);
+      if (g.mode === 'explore' && R.fx.ward?.(P, m) && S.t - (R.turned || -1e9) > 20 * MIN) { R.turned = S.t; R.fx.turnedText && g.ui.toast?.(R.fx.turnedText); }
+    }
     if (g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active) return;
     const B = R.def.beats;
     while (R.i < B.length && S.t >= R.t0 + B[R.i].m * MIN) {
@@ -280,6 +288,7 @@ export class Live {
     if (!R) return;
     for (const e of Object.values(R.actors)) g.entities.remove(e);
     for (const p of R.packs) if (g.entities.packs.includes(p)) g.entities.removePack(p);
+    R.fx?.dispose();
     this.run = null;
   }
   get dayNow() { return dayOf(this.g.S.t); }

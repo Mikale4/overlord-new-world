@@ -325,7 +325,8 @@ export const TIMELINE = [
     G.team('kralgra', { alive: false });
     G.chronicle('Igvarge of Kralgra rushes ahead to claim glory and is killed by Shalltear.', 'tob');
   } },
-  { id: 'god_battle', t: at(14, 22), where: { x: 600, z: 150, r: 220 }, scene: 'god_battle', after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G, present) {
+  { id: 'god_battle', t: at(14, 22), where: { x: 585, z: 128, r: 220 }, scene: 'god_battle', after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G, present) {
+    G.setFlag('tob.scar', 1); // the clearing it burned into the forest (world/structures.js tobScarPlan)
     G.chronicle('Ainz Ooal Gown fights his mind-controlled Floor Guardian Shalltear in the northern forest. The sky flashes with super-tier magic for hours. Ainz wins, and resurrects her.', 'tob', { seen: present, spoiler: !present });
     G.rumor('lights', 'people on the north road saw the sky over the forest light up like day, again and again, all night.', 'carne');
   } },

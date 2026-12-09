@@ -29,6 +29,8 @@ import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
 import { runDirector, resolveEvent, outcome, dueSoon, clemInStory, FORESIGHT, GAZEF_HOME, EVENT_BY_ID } from '../sim/director.js';
 import { Live } from './live.js';
+import { SkyShow } from './skyshow.js';
+import { SCAR as TOB_SCAR } from '../sim/tobscar.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
 import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock, fmtDay } from '../sim/time.js';
@@ -173,7 +175,7 @@ const store = {
 
 const AUTOSAVE_EVERY = 3 * 60000, AUTOSAVE_KEEP = 5 * 60000; // real milliseconds
 
-const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [235, 200, 50], katze: [790, 878, 50], savior: [858, 978, 72], cemetery: [660, 680, 40] };
+const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [235, 200, 50], katze: [790, 878, 50], savior: [858, 978, 72], cemetery: [660, 680, 40], tob: [TOB_SCAR.x, TOB_SCAR.z, TOB_SCAR.r + 8] };
 
 export class Game {
   constructor(canvas) {
@@ -485,6 +487,8 @@ export class Game {
     if (!S.teams.bluerose) S.teams.bluerose = SOC.initTeams().bluerose;
     const gz = S.npcs.gazef;
     if (gz && gz.alive !== false && gz.place === 'carne' && S.arcsDone?.gazef_leaves != null) Object.assign(gz, { place: 'capital', away: S.t < GAZEF_HOME || !!S.flags['katze.camp'] });
+    // the fight in the northern forest was over before it left a clearing (world/structures.js tobScarPlan): it leaves one now
+    if (S.outcomes?.god_battle?.how === 'story' && !S.flags['tob.scar']) S.flags['tob.scar'] = 1;
     // Clementine joined before she could hold a stiletto in each hand: her second one, in her off hand
     const clem = S.companions?.clementine;
     if (clem?.preset === 'clementine' && clem.equip?.main === 'stiletto_clem' && !clem.equip.off) clem.equip.off = 'stiletto_clem';
@@ -1269,6 +1273,8 @@ export class Game {
   canWitness() { return this.mode === 'explore' || this.mode === 'menu' || this.mode === 'dialogue'; }
   playerInErantel() { return this.placeAt() === 'erantel'; }
   // An event's scene: played out around you where it happens, when it has a live version (game/live.js); else told.
+  // the dome and the lights over the northern forest, the night of the fight there (game/skyshow.js)
+  skyShow() { return new SkyShow(this); }
   scene(id, ev, why = null) { if (ev?.live && this.live?.start(ev, why)) return true; return id ? this.scenes.start(id, ev) : false; }
   team(id, props) { const t = this.S.teams[id]; if (t) Object.assign(t, props); }
   nation(id, d) { const n = this.S.nations[id]; for (const k in d) n[k] = clamp((n[k] || 0) + d[k], 0, 100); }
@@ -1297,7 +1303,8 @@ export class Game {
   // ------------------------------------------------------------------ your horse (rpg/horses.js)
   // You ride whenever your horse is under you (S.horse.wait null). You get down where you are when you go indoors,
   // wade into deep water, walk quietly, or climb onto a wagon, and it waits there; if something carries you off
-  // without it (a teleport, a beating, a journey abroad) it waits at the last place you rode it.
+  // without it (a beating, jail, a journey abroad) it waits at the last place you rode it. Teleportation and the guild
+  // ring take it along (horseAlong).
   updateRiding() {
     const S = this.S, h = S?.horse, pos = this.player.body.pos;
     this.mapSwap = false;
@@ -3350,11 +3357,12 @@ export class Game {
     if (this.mode === 'battle' || this.scenes.active || this.tomb) return 'Not now.';
     const T = PLACES.nazarick, at = TR.landingSpot(this.world, T.x, T.z, heightAt, null);
     if (!at) return 'There is no open ground at the Tomb to arrive on.';
-    const p = this.player.body.pos;
+    const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
     p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
     this.player.body.vel = { x: 0, y: 0, z: 0 };
     this.intKey = null; this.lastRegion = null; this.flyTime = 0;
     this.r.updateChunks(this.world, p.x, p.z, 400);
+    this.horseAlong(from); // your horse comes too, as with Teleportation
     this.advanceTime(60);
     S.visited ||= {}; S.visited.nazarick = true;
     this.journal('The guild ring carries you through the Tomb\'s wards to its doors.');
@@ -4063,9 +4071,16 @@ export class Game {
   }
   // Your horse goes where you go: to an event you hurry off to, a fight you are put into, wherever a scene moves you
   // on. Ridden, you stay in the saddle; tied up near where you stood, it is led along and tied up beside you; and if
-  // where you are put is indoors, it waits just outside. It is left behind only when you are carried off without it:
-  // jailed, beaten and dragged away, or teleported (those move you without placePlayer, or say o.leaveHorse), and it
-  // does not follow you onto another map (a foreign city's streets, the Tomb: it waits at the edge, as before).
+  // where you are put is indoors, it waits just outside. Teleportation and the guild ring take it along the same way.
+  // It is left behind only when you are carried off without it: jailed, or beaten and dragged away (those move you
+  // without placePlayer, or say o.leaveHorse), and it does not follow you onto another map (a foreign city's streets,
+  // the Tomb: it waits at the edge, as before).
+  // Is your horse with you at this spot: under you, or tied up near where you stand (horseAlong takes it along)?
+  horseWithYou(from) {
+    const S = this.S, h = S?.horse;
+    if (!h || this.city || this.mapSwap || S.abroad) return false;
+    return !h.wait || Math.hypot(h.wait.x - from.x, h.wait.z - from.z) <= HORSE_WITH_YOU;
+  }
   horseAlong(from, o = {}) {
     const S = this.S, h = S?.horse, p = this.player.body.pos;
     if (!h || o.leaveHorse || this.city || this.mapSwap || S.abroad) return;
@@ -5394,17 +5409,22 @@ export class Game {
       if (!D) return opt.dest ? 'You are already there.' : 'Choose a place you have been to.';
       const at = TR.landingSpot(this.world, D.x, D.z, heightAt, D.near ?? null);
       if (!at) return `There is no open ground at ${D.name} to arrive on.`;
-      const p = this.player.body.pos;
+      const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z };
       p.x = at.x + 0.5; p.y = at.y; p.z = at.z + 0.5;
       this.player.body.vel = { x: 0, y: 0, z: 0 };
       this.intKey = null; this.lastRegion = null; this.flyTime = 0;
       this.r.updateChunks(this.world, p.x, p.z, 400);
+      // the spell carries the party, and the horse with it: ridden, you arrive in the saddle; tied up beside you, it
+      // arrives beside you (or just outside, if you land indoors). A horse left elsewhere stays where it was.
+      const hadHorse = this.horseWithYou(from);
+      this.horseAlong(from);
       if (!A.instant) this.advanceTime(TR.TELEPORT.minutes * 60); // Greater Teleportation and Gate take no time to cast
       // Gate: the portal reaches the companions you left waiting in the borderlands too, and they step through
       const pulled = A.gate ? S.party.filter((pid) => { const x = S.companions[pid]; if (!x?.waitAt || x.waitAt.city || x.caravan) return false; x.waitAt = null; return true; }).map((pid) => S.companions[pid].name) : [];
       const left = S.party.filter((pid) => S.companions[pid]?.waitAt).map((pid) => S.companions[pid].name);
       msg = A.gate ? `${c === S.player ? 'You open' : c.name + ' opens'} a Gate: a disc of darkness, and the party walks out of it at ${D.name}.${pulled.length ? ` ${pulled.join(' and ')} step${pulled.length > 1 ? '' : 's'} through from where you left them.` : ''}`
         : `${c === S.player ? 'You speak' : c.name + ' speaks'} the words of ${A.name}; the world folds, and the party stands at ${D.name}.`;
+      if (hadHorse) msg += ` ${S.horse.name} comes through with you.`;
       if (left.length) msg += ` ${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still waiting where you left them.`;
       this.journal(`Teleported to ${D.name}.`);
     } else if (A.revive) {

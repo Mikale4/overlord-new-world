@@ -7,6 +7,7 @@ import { hash2, hash3 } from '../core/math.js';
 import { STOPS as COACH_STOPS } from '../rpg/coach.js';
 import { WORLD_CHESTS } from '../data/treasure.js';
 import * as SAV from '../sim/savior.js';
+import { SCAR as TOB_SCAR } from '../sim/tobscar.js';
 
 const CS = WORLD.CS, H = WORLD.H;
 
@@ -1388,6 +1389,37 @@ function cookfire(p, x, z) {
   for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2]]) p.set(x + dx, y + 1, z + dz, B.BENCH);
   p.set(x, y, z, B.COBBLE);
 }
+// The clearing the fight in the northern forest burned into the trees (sim/director.js god_battle sets 'tob.scar';
+// game/skyshow.js is the night itself): the trees within it burned to stumps, the ground grey ash and scorched
+// earth, and at its heart a shallow pit of fused stone. All this game's.
+const TREE = new Set([B.LOG, B.LEAVES, B.PINE_LEAVES, B.BIRCH_LOG, B.BIRCH_LEAVES, B.BUSH, B.TALLGRASS, B.FLOWER_RED, B.FLOWER_YELLOW, B.MUSHROOM, B.HERB]);
+const TRUNK = new Set([B.LOG, B.BIRCH_LOG]);
+function tobScarPlan(out) {
+  const { x: cx, z: cz, r } = TOB_SCAR, y0 = gy(cx, cz);
+  out.push({
+    id: 'tob_scar', bbox: [cx - r - 2, y0 - 8, cz - r - 2, cx + r + 2, y0 + 30, cz + r + 2],
+    paint(p, flags) {
+      if (!flags['tob.scar']) return;
+      p.cols(cx - r - 2, cz - r - 2, cx + r + 2, cz + r + 2, (x, z) => {
+        const d = Math.hypot(x - cx, z - cz), n = hash2(x * 7 + 3, z * 13 + 1);
+        const edge = r + (n - 0.5) * 4; // a ragged edge, not a circle
+        if (d > edge) return;
+        // the top of the ground here (under whatever grew on it)
+        let y = gy(x, z) + 3;
+        while (y > 1 && (p.get(x, y, z) === 0 || TREE.has(p.get(x, y, z)))) y--;
+        if (p.get(x, y, z) < 0) return;
+        // everything that grew here burned: a trunk leaves a charred stump, the rest is gone
+        const trunk = TRUNK.has(p.get(x, y + 1, z));
+        for (let k = 1; k <= 26; k++) { const b = p.get(x, y + k, z); if (b === 0 || TREE.has(b)) p.set(x, y + k, z, 0); }
+        if (trunk && d > 6) for (let k = 1, h = 1 + Math.floor(n * 3); k <= h; k++) p.set(x, y + k, z, B.CHARRED);
+        // the ground: fused stone at the heart, a step down; grey ash round it; scorched earth to the edge
+        if (d < 5) { p.set(x, y, z, 0); p.set(x, y - 1, z, n < 0.6 ? B.STONE : B.COBBLE); }
+        else if (d < edge * 0.7) p.set(x, y, z, n < 0.15 ? B.GRAVEL : B.ASH);
+        else p.set(x, y, z, n < 0.55 ? B.ASH : B.DIRT);
+      });
+    },
+  });
+}
 function katzeCampPlan(out) {
   // --- the Royal Army: a sprawl of red-and-white tents round lanes, the stake line before it to the east
   const cx = 790, cz = 878;
@@ -1501,6 +1533,7 @@ export function buildPlan() {
   saviorPlan(out);
   treasurePlan(out);
   katzeCampPlan(out);
+  tobScarPlan(out);
   ownedPlan(out); // last, so it paints over what stands there
   return out;
 }

@@ -8,6 +8,7 @@ import { invCount } from '../rpg/character.js';
 import { RANKS } from './society.js';
 import * as DHUNT from '../game/dragonhunt.js';
 import * as FJ from '../game/feojera.js';
+import { SCAR } from './tobscar.js';
 
 const P = (id) => ({ x: PLACES[id].x, z: PLACES[id].z });
 const alive = (G, id) => !!G.S.npcs[id]?.alive;
@@ -223,7 +224,18 @@ export const LIVE = {
     { m: 0, scene: true },
     { m: 20, drop: ['sentry'] },
   ] }),
-  god_battle: () => ({ at: { x: 600, z: 150 }, r: 220, view: 120, where: 'at the edge of the northern forest', beats: [{ m: 0, scene: true }] }),
+  // The fight in the northern forest (sim/director.js god_battle): nobody was to see it, and nobody does. A dome of
+  // black comes down over the trees, and for an hour the light breaks out of it, the ground shakes and the night
+  // lights up; then it is gone, and the clearing it leaves (world/structures.js tobScarPlan) is there to find. What
+  // you see of it is game/skyshow.js.
+  god_battle: () => ({ at: { x: SCAR.x, z: SCAR.z }, r: 220, view: 78, where: 'at the edge of the northern forest', beats: [
+    { m: -60, say: ['(The forest)', 'Every bird in the trees goes up at once and flies south. Then nothing: no insects, no frogs, no wind.'], do: (g, L) => { L.run.fx ||= g.skyShow?.(); } },
+    { m: -56, say: ['(The forest)', 'Ahead, the dark among the trees is darker than the night. Something like a bowl of black glass, as tall as a keep, has been set down over the forest.'] },
+    { m: -46, say: ['(The dome)', 'A light inside it, red as a forge, and the ground shivers under your feet.'] },
+    { m: -30, say: ['(The dome)', 'Pillars of fire, rings of white light across the sky, a sound like iron tearing. Whoever is in there is not holding back.'] },
+    { m: -12, say: ['(The dome)', 'It goes on and on. Some of those lights look like the end of the world.'] },
+    { m: 0, scene: true },
+  ] }),
   // Zaryusu at the Dragon Tusk (sim/director.js zaryusu_duel, game/lakeduel.js): he comes in along the causeway from the
   // north, with Crusch if she can, to the deck round the fire where Zenberu waits with his warriors; the challenge; the
   // fight (the scene: watch it as a real one, or keep back and see it go as the story has it). Who stands where, and

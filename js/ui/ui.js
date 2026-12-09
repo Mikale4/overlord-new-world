@@ -147,6 +147,28 @@ function packSub(it) {
 const SUB_ORDER = [...new Set(Object.values(WEAPON_GROUP)), 'Other weapons', ...Object.values(ARMOUR_GROUP), 'Manuals', 'Tomes, cantrips', ...Array.from({ length: 10 }, (_, i) => `Tomes, tier ${i + 1}`), 'Other books', 'Potions', 'Food', 'Remedies and others', 'Essence shards', 'Materials', 'Trade goods'];
 const packSubOrder = (t, k) => { const i = SUB_ORDER.indexOf(k); return i < 0 ? 999 : i; };
 
+// The spells and skills on a character sheet in compartments, as the pack is (UI.abShelf): a tab for what each does,
+// split into where it came from (the class that taught it, a tome or manual, the race, the gear) or its school and tier.
+const AB_ROLES = [['attack', 'Attacks'], ['heal', 'Healing'], ['support', 'Support'], ['control', 'Hexes and control'], ['summon', 'Summoning'], ['utility', 'Utility'], ['passive', 'Passives']];
+function abRole(A) {
+  if (A.kind === 'passive') return 'passive';
+  if (A.kind === 'heal') return 'heal';
+  if (A.kind === 'buff') return 'support';
+  if (A.kind === 'summon') return 'summon';
+  if (A.kind === 'debuff') return 'control';
+  if (A.kind === 'melee' || A.kind === 'ranged') return 'attack';
+  if (A.kind === 'spell') return A.power || A.base || A.dtype ? 'attack' : 'control';
+  return 'utility';
+}
+const AB_SCHOOL = { arcane: 'Arcane magic', necro: 'Necromancy', divine: 'Divine magic', nature: 'Nature magic', spirit: 'Spirit magic', song: 'Songs', alchemy: 'Alchemy', ki: 'Ki', racial: 'Racial', monster: 'Its kind\'s own' };
+function abSchool(A) {
+  const s = AB_SCHOOL[A.school];
+  if (s) return A.tier && A.kind !== 'passive' ? `${s}, tier ${A.tier}` : s;
+  if (/^Martial Art:/.test(A.name)) return 'Martial arts';
+  return A.kind === 'passive' ? 'Training' : 'Weapon and body skills';
+}
+const AB_SHORT = { melee: 'Melee', ranged: 'Ranged', spell: 'Spell', heal: 'Heal', buff: 'Support', debuff: 'Hex', summon: 'Summon', utility: 'Utility' };
+
 export class UI {
   constructor(game) {
     this.g = game;
@@ -952,9 +974,8 @@ export class UI {
     const ab = el('div');
     const act = CH.actives(c).filter((id) => id !== 'attack'), pas = CH.passives(c);
     const waits = CH.pendingSpells(c);
-    ab.innerHTML = `${M ? this.monsterKit(c, M) : `<h3>Skills &amp; spells</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">None yet.</p>'}</div>
+    ab.innerHTML = `${M ? this.monsterKit(c, M) : `<h3>Skills, spells &amp; passives <small class="muted">(tap one for all of it)</small></h3><div data-abshelf></div>
       ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
-      <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
       <h3>Classes <small class="muted">(hold one to see every level)</small></h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
       ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))].filter((t) => !(CH.noHands(c) && HAND_TRAITS.has(t))); return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
       <details><summary>All classes and requirements</summary><p class="muted hold-hint">Hold a class (or right-click it) to see what every level of it teaches.</p><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`}
@@ -966,6 +987,12 @@ export class UI {
     this.bind(ab, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
     this.bind(ab, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
     this.hold(ab, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
+    // the spells, skills and passives, in compartments (drawn after the binds above: the shelf binds its own)
+    const shelf = $('[data-abshelf]', ab);
+    if (shelf) {
+      const own = M ? [...new Set(M.abilities || [])].filter((id) => ABILITIES[id]) : [], ownSet = new Set(own);
+      this.abShelf(shelf, c, [...own.map((id) => ({ id, own: true })), ...act.filter((id) => !ownSet.has(id)).map((id) => ({ id })), ...pas.map((id) => ({ id, b: pb.find((x) => x.id === id) }))], { ownName: M ? `Its own (${M.name})` : null });
+    }
   }
   // Ask before the Codex of Unmaking is read to someone, then show their sheet to choose the levels again.
   confirmUnmake(c) {
@@ -1100,12 +1127,9 @@ export class UI {
   // What a monster in your service fights with (game.js monsterAlly): its kind's own attacks and battle traits, and what
   // its classes have taught it, as they teach anyone; a body with no hands cannot use what is done with something held.
   monsterKit(c, M) {
-    const own = new Set(M.abilities || []), pb = CH.passiveBreakdown(c);
     const tr = [...new Set([...monsterTraits(c.monster, M), ...Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || [])])].filter((t) => TRAITS[t] && !(CH.noHands(c) && HAND_TRAITS.has(t)));
-    const act = CH.actives(c).filter((id) => id !== 'attack' && !own.has(id)), pas = CH.passives(c);
-    return `<h3>How it fights</h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div class="ablist">${[...own].filter((id) => ABILITIES[id]).map((id) => this.abCard(id, null)).join('') || '<p class="muted">Tooth and claw.</p>'}</div>
-      <h3>What its classes taught it</h3><div class="ablist">${act.map((id) => this.abCard(id, c)).join('') || '<p class="muted">Nothing yet.</p>'}</div>
-      <h3>Passives</h3><div class="ablist">${pas.map((id) => this.abCard(id, c, pb.find((x) => x.id === id))).join('') || '<p class="muted">None.</p>'}</div>
+    // its kind's own attacks, what its classes taught it and its passives: in compartments (abShelf, drawn by the sheet)
+    return `<h3>How it fights <small class="muted">(tap one for all of it)</small></h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div data-abshelf></div>
       ${tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''}
       <h3>Classes <small class="muted">(hold one to see every level)</small></h3><p class="muted">Every level makes its own attacks stronger, and each class teaches it what it teaches anyone${CH.noHands(c) ? ': what is done with something held (a bow, a gun, a sword, a staff, a flask) its body cannot use, and is marked so' : ''}. What its kind makes of each kind of training counts too: ${CH.raceFeatures(c).map((f) => esc(ABILITIES[f].name)).join(', ') || 'nothing yet'}.</p>
       <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
@@ -1268,6 +1292,100 @@ export class UI {
     $('[data-ponly]', wrap).addEventListener('change', (e) => { P.only = e.target.value; draw(); });
     this.bind(wrap, '[data-pfold]', (d) => { const shut = d.pfold === '1'; wrap.querySelectorAll('[data-pbody] details[data-pkey]').forEach((x) => { P.open[x.dataset.pkey] = !shut; }); draw(); });
     draw();
+  }
+  // Where each of a character's abilities came from, most levels first: the classes that taught it (racial ones in the
+  // form of their calling), a tome or manual studied, the race, the gear worn, the personality.
+  abSources(c) {
+    const m = new Map(), add = (id, k) => { const L = m.get(id) || []; if (!L.includes(k)) L.push(k); m.set(id, L); };
+    for (const [k, l] of Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])) {
+      const cl = CLASSES[k];
+      for (const [lv, ids] of Object.entries(cl?.grants || {})) if (l >= +lv) for (const i of ids) add(CH.raceSwap(c, cl.racial ? CH.callingSwap(c, i) : i), cl.name);
+    }
+    for (const id of c.learned || []) add(CH.raceSwap(c, id), 'Tomes and manuals');
+    for (const id of CH.raceFeatures(c)) add(id, `As ${CH.featureAs(c)}`);
+    for (const id of CH.itemGrants(c)) add(id, 'From gear');
+    for (const t of c.traits || []) add('pt_' + t, 'Personality');
+    return m;
+  }
+  // A character's spells, skills and passives in compartments, as the pack is (packList): a tab for what each does (with
+  // how many), the tab chosen split into groups by the class that taught it or by school and tier, each folding shut;
+  // a search, a sort, and short lines (tap one for all of it) or the full cards. What you chose is kept while the game
+  // runs. entries: [{ id, b: a passive's breakdown, own: its kind's own attack (a monster in your service) }].
+  abShelf(host, c, entries, o = {}) {
+    const P = this.shelf ||= { cat: 'all', q: '', by: 'class', sort: 'tier', view: 'list', open: {} };
+    const src = this.abSources(c), ownName = o.ownName || 'Its own';
+    const order = new Map([...Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([k], i) => [CLASSES[k]?.name, i])]);
+    const E = entries.filter((x) => ABILITIES[x.id]).map((x) => {
+      const A = ABILITIES[x.id], from = x.own ? [ownName] : src.get(x.id) || ['Other'];
+      return { ...x, A, role: abRole(A), school: abSchool(A), from, hands: !x.own && CH.handsNeed(c, x.id) };
+    });
+    const wrap = el('div', 'invlist abshelf');
+    wrap.innerHTML = `<div class="row packbar"><input type="search" data-aq placeholder="Search spells and skills" value="${esc(P.q)}">
+      <select data-aby>${[['class', 'Group by class'], ['school', 'Group by school']].map(([k, n]) => `<option value="${k}" ${P.by === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select data-asort>${[['tier', 'Highest tier first'], ['name', 'By name'], ['cost', 'Cheapest first']].map(([k, n]) => `<option value="${k}" ${P.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select data-aview>${[['list', 'Short lines'], ['cards', 'Full cards']].map(([k, n]) => `<option value="${k}" ${P.view === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <button class="btn mini" data-afold="1">Fold all</button><button class="btn mini" data-afold="0">Open all</button></div>
+      <div data-acats class="row packcats"></div><div data-abody></div>`;
+    host.appendChild(wrap);
+    const cost = (A) => (A.mp || 0) + (A.sp || 0);
+    const sorter = { tier: (a, b) => (b.A.tier || 0) - (a.A.tier || 0) || a.A.name.localeCompare(b.A.name), name: (a, b) => a.A.name.localeCompare(b.A.name), cost: (a, b) => cost(a.A) - cost(b.A) || a.A.name.localeCompare(b.A.name) };
+    const keep = (x) => !P.q || [x.A.name, x.A.desc || '', ...x.from, x.school].join(' ').toLowerCase().includes(P.q.toLowerCase());
+    const subOf = (x) => (P.by === 'school' ? x.school : x.from[0]);
+    const subRank = (k) => (P.by === 'school' ? 0 : order.has(k) ? order.get(k) : k === ownName ? -1 : 100 + ['Tomes and manuals', 'From gear', 'Personality', 'Other'].indexOf(k));
+    const line = (x) => {
+      const A = x.A, bits = [];
+      if (A.kind === 'passive') bits.push(x.hands ? 'Cannot use' : x.b ? (x.b.active ? 'On' : 'Off') : 'Passive');
+      else { bits.push(A.tier ? `Tier ${A.tier}` : AB_SHORT[A.kind] || 'Skill'); if (A.mp) bits.push(`${A.mp} MP`); if (A.sp) bits.push(`${A.sp} SP`); if (A.cd) bits.push(`cooldown ${A.cd}`); }
+      if (x.hands && A.kind !== 'passive') bits.push('no hands for it');
+      const other = P.by === 'school' ? x.from : x.from.slice(1);
+      if (other.length) bits.push((P.by === 'school' ? '' : 'also ') + other.join(', '));
+      const cast = !x.own && !x.hands && this.g.fieldCastable(c, x.id) ? `<button class="btn mini" data-cast="${x.id}">${icon('spark')} Cast</button>` : '';
+      return `<div class="item abline ${x.hands || (x.b && !x.b.active) ? 'off' : ''}" data-skill="${x.id}" title="${esc(x.b && !x.b.active ? 'Off: ' + x.b.why : A.desc || '')}"><b>${icon(abilityIcon(A))} ${esc(A.name)}</b><small>${esc(bits.join(' · '))}</small>${cast}</div>`;
+    };
+    const grid = (xs) => (P.view === 'cards' ? `<div class="ablist">${xs.map((x) => this.abCard(x.id, x.own ? null : c, x.b)).join('')}</div>` : `<div class="packgrid">${xs.map(line).join('')}</div>`);
+    const groups = (r, xs) => {
+      const sub = {};
+      for (const x of xs) (sub[subOf(x)] ||= []).push(x);
+      const keys = Object.keys(sub);
+      if (keys.length < 2) return grid(xs);
+      return keys.sort((a, b) => subRank(a) - subRank(b) || a.localeCompare(b, undefined, { numeric: true })).map((k) => {
+        const key = `${r}/${P.by}/${k}`, open = P.q || P.open[key] !== false;
+        return `<details class="packsub" data-akey="${esc(key)}" ${open ? 'open' : ''}><summary>${esc(k)} <small>${sub[k].length}</small></summary>${grid(sub[k])}</details>`;
+      }).join('');
+    };
+    const draw = () => {
+      const all = E.filter(keep).sort(sorter[P.sort] || sorter.tier), by = {};
+      for (const x of all) (by[x.role] ||= []).push(x);
+      const cats = AB_ROLES.filter(([r]) => by[r]);
+      if (P.cat !== 'all' && !by[P.cat] && !P.q) P.cat = 'all';
+      // a search that finds nothing of the chosen kind shows what it does find, in every kind; clearing it goes back
+      const cat = by[P.cat] ? P.cat : 'all';
+      $('[data-acats]', wrap).innerHTML = [`<button class="chip ${cat === 'all' ? 'on' : ''}" data-acat="all">All <small>${all.length}</small></button>`,
+        ...cats.map(([r, n]) => `<button class="chip ${cat === r ? 'on' : ''}" data-acat="${r}">${esc(n)} <small>${by[r].length}</small></button>`)].join('');
+      let html;
+      if (!all.length) html = `<p class="muted">${E.length ? 'Nothing here matches.' : 'None yet.'}</p>`;
+      else if (cat !== 'all') html = groups(cat, by[cat]);
+      else {
+        html = cats.map(([r, n]) => {
+          const open = P.q || P.open[r] === true;
+          const peek = by[r].slice(0, 4).map((x) => x.A.name).join('; ') + (by[r].length > 4 ? '…' : '');
+          return `<details class="packsec" data-akey="${r}" ${open ? 'open' : ''}><summary><b>${esc(n)}</b> <small>${by[r].length} · ${esc(peek)}</small></summary>${groups(r, by[r])}</details>`;
+        }).join('');
+      }
+      const pb = $('[data-abody]', wrap);
+      pb.innerHTML = html;
+      pb.querySelectorAll('details[data-akey]').forEach((d) => d.addEventListener('toggle', () => { P.open[d.dataset.akey] = d.open; }));
+      this.bind(pb, '[data-cast]', (dd) => this.castFromSheet(c, dd.cast));
+      this.bind(pb, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
+      this.bind($('[data-acats]', wrap), '[data-acat]', (dd) => { P.cat = dd.acat; draw(); });
+    };
+    $('[data-aq]', wrap).addEventListener('input', (e) => { P.q = e.target.value; draw(); });
+    $('[data-aby]', wrap).addEventListener('change', (e) => { P.by = e.target.value; draw(); });
+    $('[data-asort]', wrap).addEventListener('change', (e) => { P.sort = e.target.value; draw(); });
+    $('[data-aview]', wrap).addEventListener('change', (e) => { P.view = e.target.value; draw(); });
+    this.bind(wrap, '[data-afold]', (dd) => { const shut = dd.afold === '1'; wrap.querySelectorAll('[data-abody] details[data-akey]').forEach((x) => { P.open[x.dataset.akey] = !shut; }); draw(); });
+    draw();
+    return wrap;
   }
   // One line for shop lists: every stat the item has (CH.itemStats), then what using it does; for goods with no
   // stats (materials, books, trade goods), what they are.

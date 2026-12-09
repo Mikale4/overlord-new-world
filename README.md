@@ -206,6 +206,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     streets, and one of the borderlands only while you are in the borderlands. An event that comes after another
     is not put to you until that one is over.
   - The staging and every line spoken in them are this game's, written to the story's events; none is quoted.
+  - **The fight in the northern forest** (day 15, 21:00 to 22:00, around 585, 128 in the Great Forest of Tob, west
+    of the goblin camp; sim/director.js god_battle, game/skyshow.js). Nobody is meant to see it, and nobody does: go,
+    and you stand at the treeline while a dome of black, as tall as a keep, sits over the forest. For an hour the
+    light breaks out of it: pillars of fire, bursts above it, rings across the sky, the night lit up and the ground
+    shaking, faster and faster to the end. Walk at the dome and it turns you round. At 22:00, one last white light,
+    and it is gone. Where it stood there is a burnt clearing from then on: ash, charred stumps, and a pit of fused
+    stone at its heart (world/structures.js tobScarPlan). A save from after that night has the clearing too.
 - **The Six Arms night** (the royal capital, day 57, from about 21:20; sim/director.js six_arms, game/scenes.js
   s_six_arms). In the capital that night, once the brothel raid is over, you hear that the Eight Fingers have taken
   a girl to get at the old man who keeps her, and told him to come to a warehouse in the Warehouse District alone.
@@ -828,7 +835,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Spells that work outside battle (heals, Continual Light, Fly, Raise Dead, Teleportation) can be cast from the
   character sheet. Teleportation (Archmage) takes you and everyone following you to any named place you have stood in
   yourself, or to your own house or guild base, for 30 MP and 5 minutes; it does not work abroad, and the Great Tomb's
-  wards turn it aside. An Archmage casts 5th-tier arcane spells whatever their caster level.
+  wards turn it aside. An Archmage casts 5th-tier arcane spells whatever their caster level. Your horse comes through
+  with you: ridden, you arrive in the saddle; tied up within 40 blocks of you, it arrives beside you. A horse left
+  further off stays where it is (the Guild's ring of recall works the same way).
+- **Spells and skills in compartments** (Character tab, and a companion's or a beast's sheet). One list of everything
+  they can do, with a row of kinds and how many of each: attacks, healing, support, hexes and control, summoning,
+  utility, passives. All shows each kind folded shut with its count and the first few names. Inside a kind, the
+  spells fall into groups that each fold away and stay as you left them: by the class that grants them, highest
+  levels first (then tomes and manuals, your race, your gear and your personality), or by school and tier (Arcane,
+  Divine, Nature, Spirit, Necromancy, Songs, Ki, Martial arts, weapon and body skills, a beast's own). Each is one
+  short line (tier, MP, SP, cooldown, and the other classes that grant it too), with Cast on the ones that work
+  outside battle; tap one for everything about it. A search box finds a spell by name, words of its text, class or
+  school, and shows what it finds in every kind; sort by tier, by name or cheapest first; Full cards shows the old
+  cards instead of lines.
 - **Getting HP, MP and SP back.** What you spend in one battle stays spent into the next.
   - **Out of battle**, by the hour: awake, 3% of max HP, 5% of max MP and 60% of max SP an hour; asleep, 14% of HP
     and 16% of MP. An inn, a temple's healing and the like restore everything.

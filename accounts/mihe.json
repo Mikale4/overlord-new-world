@@ -71,6 +71,22 @@
   "auto2": {
    "meta": {
     "name": "Mihe",
+    "lvl": 86,
+    "race": "Ghost",
+    "date": "17th of the Lower Fire Month",
+    "time": "8:55 am",
+    "day": 17,
+    "real": 1796838381580,
+    "place": "Katze Plains",
+    "ver": "mxgf6gi4eee2b4"
+   },
+   "ver": "mxgf6gi4eee2b4",
+   "real": 1796838381580,
+   "dsha": "e1f101f563cf5322875e8ef1dad654cff7163460"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
     "lvl": 71,
     "race": "Ghost",
     "date": "17th of the Lower Fire Month",
@@ -83,22 +99,6 @@
    "ver": "mxgea4iub36a22",
    "real": 1796836873062,
    "dsha": "d9e27ef6ca85faa1186935ec2cd08089314cef1d"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 71,
-    "race": "Ghost",
-    "date": "17th of the Lower Fire Month",
-    "time": "6:08 am",
-    "day": 17,
-    "real": 1796835906274,
-    "place": "Grassland (an eerie mound)",
-    "ver": "mxgdpejm95c6e4"
-   },
-   "ver": "mxgdpejm95c6e4",
-   "real": 1796835906274,
-   "dsha": "5734d375f0d8b001a5e1fec50a2a0dba240bf60e"
   }
  }
 }

@@ -73,6 +73,7 @@ export class Sound {
     this.applyVol();
     this.buildAmbient();
     this.soundtrack.load().catch(() => {});
+    this.soundtrack.loadShared().catch(() => {});
     this.timer = setInterval(() => { try { this.tick(); } catch (e) { console.warn(e); } }, 50);
   }
   applyVol() {

@@ -807,8 +807,12 @@ such as `shalltear_duel/preparation`.
 Playback checks the phase, event, cinematic, named battle, character, general
 battle category and location in that order. The regular music resumes when the
 assignment ends or the context changes. The start offset is used on entry and
-loops repeat the full track. Imported media and assignments are stored in a
-separate browser-local IndexedDB database.
+loops repeat the full track. Imports are stored in IndexedDB. On an assignment, **Publish to game** commits its audio
+and settings to the repository's `main` branch. Use a fine-grained GitHub token for
+`Mikale4/overlord-new-world` with Contents write permission. The form uses your token
+for that operation. GitHub Pages serves the new shared soundtrack on deployment.
+If you have a local assignment for the same target, it overrides the shared assignment.
+Publishing another assignment for the same target updates what all players hear there.
 
 ## 13. Saves
 

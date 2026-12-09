@@ -213,8 +213,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   you missed the duel.
 - **Custom music** lives under Settings → Manage soundtrack. Import MP3, OGG or WAV and assign the
   tracks to a location, character, battle, cinematic or cinematic phase. Each assignment has its own
-  loop, start time, volume and crossfade. The game stores the audio and assignments in IndexedDB in
-  the current browser profile.
+  loop, start time, volume and crossfade. Select **Publish to game** on an assignment to commit the
+  track and its settings to the repository. Players receive shared tracks after GitHub Pages deploys.
+  Local imports and unpublished edits stay in the current browser profile.
 - **The Six Arms night** (the royal capital, day 57, from about 21:20; sim/director.js six_arms, game/scenes.js
   s_six_arms). In the capital that night, once the brothel raid is over, you hear that the Eight Fingers have taken
   a girl to get at the old man who keeps her, and told him to come to a warehouse in the Warehouse District alone.

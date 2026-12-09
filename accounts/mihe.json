@@ -74,6 +74,22 @@
     "lvl": 71,
     "race": "Ghost",
     "date": "16th of the Lower Fire Month",
+    "time": "10:19 pm",
+    "day": 16,
+    "real": 1796834145165,
+    "place": "Grassland (an eerie mound)",
+    "ver": "mxgcnnny2cefdd"
+   },
+   "ver": "mxgcnnny2cefdd",
+   "real": 1796834145165,
+   "dsha": "79ad6796391524ce3ebcb0e0c00c1f6aaa2f7735"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
+    "lvl": 71,
+    "race": "Ghost",
+    "date": "16th of the Lower Fire Month",
     "time": "10:13 pm",
     "day": 16,
     "real": 1796833456555,
@@ -83,22 +99,6 @@
    "ver": "mxgc8wbv46f8a7",
    "real": 1796833456555,
    "dsha": "4f429b997b48d5be7b6023088d42586697c272d7"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 69,
-    "race": "Ghost",
-    "date": "16th of the Lower Fire Month",
-    "time": "2:05 pm",
-    "day": 16,
-    "real": 1796832838082,
-    "place": "Grassland (an eerie mound)",
-    "ver": "mxgbvn426d1de9"
-   },
-   "ver": "mxgbvn426d1de9",
-   "real": 1796832838082,
-   "dsha": "fed2d4ad22bfe1a112b79a45a1e1bf0ec2de749c"
   }
  }
 }

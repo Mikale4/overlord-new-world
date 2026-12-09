@@ -1933,6 +1933,33 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     turn after turn against skeletons and zombies, valuing it by her negative-energy spells, which mend the walking
     dead, and never struck a blow; and with Holy Light and Holy Ray learned she still stopped to haste herself with
     the last two zombies half dead, where one more ray finished them.)
+  - **Defence is weighed against what the foes will really do** (rpg/battleai.js aimOf, harmOn, foeOutput;
+    tests/ai_defense.test.mjs). Each foe strikes one of you a turn, so what a friend can expect is each foe's blow on
+    them by how likely they are the one it goes for. That is the way its own turn picks: what it can do to each of you
+    and how much it wants you down. A taunted foe still strikes someone else at a third of the want, and nobody it
+    cannot hurt is wanted at all.
+    - **Before**, every buff, ward and guard was weighed as if the whole enemy line struck that one friend every turn.
+      Every hold on a foe was weighed by what it would do to a practice dummy with no armour.
+    - **What went wrong:** against the World Savior's level-74 Fog Knights and level-78 Grave Liches, whose armour leaves
+      a swordsman's blows at a seventh of their weight, the party on Auto spent most turns on Guard, Fortress, Smoke
+      Bomb, Taunt, Entangle and songs. Brain struck in about one turn in five.
+    - **Now:** played out with a real level-64 party (a ghost cleric, Brain, Clementine and Hamsuke), the same fight
+      takes about 28 rounds instead of 66, and the party takes about 4,400 damage instead of 10,500. Against a
+      level-55-60 band it takes about 13 rounds instead of 17, with a third less damage taken.
+    - **Dodging and armour by what they turn:** armour, magic defence and evasion count what they really take off,
+      as combat.js works it out. +30 evasion (Martial Art: Evasion, from Fighter, Thief and others) is worth little
+      against a foe whose accuracy is so far past yours that the blow still lands nine times in ten.
+    - **Weighed by need:** blows turned from someone who would still be at three quarters after them count half,
+      as a heal waits for need. Those turned from someone they would bring near falling count in full.
+    - **Smoke and Hidden** (Smoke Bomb, from Thief) count only the attacks aimed at one person from further than the
+      next cell. A lich's Negative Burst, which strikes everyone round it, is not stopped by smoke.
+    - **Guard** (from Knight) is worth what is aimed at the friend less what it does to the guard. A ghost standing
+      over a living friend takes a lich's negative energy for nothing. A guard who takes the same blows saves
+      nothing, and keeps beside the friend after acting.
+    - **Taunt** (from Knight) is worth the blows it draws to you instead, less what they do to you. It is worth
+      nothing on a foe that hits you as hard as the friend it was going for.
+    - **Where to stand:** a cell next to a foe is only as dangerous as that foe's share of blows on whoever stands
+      there, so Auto steps up to strike instead of buffing at the back.
 - **Where the books come from.** Every spell has a tome, every martial art has a manual, and every battle spell
   from the 1st to the 5th tier has a scroll anyone can read in battle.
   - **E-Rantel's Magician Guild:** the 0th to 5th tiers, opening up as your guild rank rises.

@@ -69,7 +69,7 @@ export const BattleAI = {
     // what t takes from a kind of harm: nothing from what it drinks in (a wraith's touch on a lich)
     const takes = (dtype) => Math.max(0, t.resist?.[dtype] ?? 1);
     let best = this.plainHit(a, t);
-    if (out) out.spell = false;
+    if (out) { out.spell = false; out.id = 'attack'; }
     const [lo, hi] = a.s.dmg;
     const crit = (bonus) => 1 + ((a.s.crit || 0) + bonus) / 100 * ((a.s.critMult || 1.5) - 1);
     for (const id of a.abilities || []) {
@@ -88,7 +88,7 @@ export const BattleAI = {
         v = ((lo + hi) / 2 + (a.s.atkFlat || 0)) * ab.power * (1 + (a.s.atkPct || 0)) * 20 / (20 + def) * hit * crit(ab.critBonus || 0) * hits * takes(!ab.dtype || ab.dtype === 'weapon' ? a.s.dtype : ab.dtype);
         if (t.s.nullify && a.lvl < t.s.nullify) v *= 0.1;
       } else continue;
-      if (v > best) { best = v; if (out) out.spell = spell; }
+      if (v > best) { best = v; if (out) { out.spell = spell; out.id = id; } }
     }
     return best;
   },
@@ -203,13 +203,101 @@ export const BattleAI = {
     }
     return s;
   },
-  // For every cell: how much damage the foes could put into u there before its next turn.
-  dangerMap(u, foes) {
+  // How much foe f wants to strike each of C.friends it could reach before its next turn, as its own turn weighs them
+  // (actionValue): what it can do to them and how much it wants them down (threat). Nobody it cannot hurt is wanted at
+  // all (a lich's negative energy on a ghost); one it would have to walk up to (hidden, or in smoke, from a caster or a
+  // bow) is wanted much less; a taunted foe still goes for others, at a third of the want (actionValue).
+  aimWants(f, C) {
+    C.wants ||= new Map();
+    let w = C.wants.get(f);
+    if (w) return w;
+    w = [];
+    C.wants.set(f, w);
+    if (!f.alive || this.disabled(f)) return w;
+    let R = f.s.ranged ? f.s.range : f.s.range || 1, far = !!f.s.ranged;
+    for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && (ab.mp || 0) <= f.mp) { R = Math.max(R, ab.range); if (ab.range > 1) far = true; } }
+    const reach = R + (this.has(f, 'root') ? 0 : this.moveRange(f));
+    const tn = this.stat(f, 'taunt'), taunter = tn && this.units.find((v) => v.uid === tn.src && v.alive);
+    for (const v of C.friends || this.units) {
+      if (!v.alive || !this.hostile(f, v)) continue;
+      const d = cheb(f.x, f.z, v.x, v.z);
+      if (d > reach) continue;
+      const e = this.expectedHit(f, v);
+      if (e <= 0) continue;
+      let x = (Math.min(e, v.hp) + (e >= v.hp ? 12 + this.dps(v) : 0)) * clamp(1 + this.threat(f, v) / 80, 0.5, 2);
+      if (far && d > 1 && (this.has(v, 'hidden') || this.groundAt(v.x, v.z)?.type === 'smoke')) x *= 0.3;
+      if (taunter && v !== taunter) x *= 0.3;
+      w.push([v, x]);
+    }
+    return w;
+  },
+  // Who foe f is likely to strike on its next turn, and how likely: one of them a turn, not all of them. (Every buff and
+  // ward on a friend was weighed against every foe's blow on them at once, as if the whole enemy line struck each of
+  // them every turn, so against foes that hit hard and could hardly be hurt, Auto spent turn after turn on Guard,
+  // Fortress, Smoke Bomb and songs instead of fighting.) A foe with a spell or art that strikes many at once is likelier
+  // to catch any one of them.
+  aimOf(f, C) {
+    C.aim ||= new Map();
+    let m = C.aim.get(f);
+    if (m) return m;
+    m = new Map();
+    C.aim.set(f, m);
+    const w = this.aimWants(f, C), tot = w.reduce((s, [, x]) => s + x, 0);
+    if (!tot) return m;
+    const splash = (f.abilities || []).some((id) => { const ab = ABILITIES[id]; return ab?.power && (ab.aoe || ab.line) && (ab.mp || 0) <= f.mp && (ab.sp || 0) <= f.sp && !(f.cds?.[id] > 0); });
+    for (const [v, x] of w) m.set(v, Math.min(1, x / tot * (splash && w.length > 1 ? 1.3 : 1)));
+    return m;
+  },
+  // What the foes are likely to land on t before its next turn, foe by foe: { f, e: that foe's share of its blow on t,
+  // spell: whether the blow is a spell (and 'sure' if it cannot miss), single: whether it is aimed at t alone (Guard
+  // takes it), far: aimed at t alone from further than the next cell (smoke and Hidden stop it; a burst of negative
+  // energy round a lich that has walked up to you, they do not) }.
+  harmOn(t, C) {
+    const out = [];
+    for (const f of C.foes) {
+      const p = this.aimOf(f, C).get(t) || 0;
+      if (!p) continue;
+      const o = { spell: false }, e = this.expectedHit(f, t, o);
+      if (e <= 0) continue;
+      const ab = ABILITIES[o.id], single = o.id === 'attack' || !(ab?.aoe || ab?.line);
+      let far = single && (o.id === 'attack' ? !!f.s.ranged : ab?.target !== 'self' && (typeof ab?.range === 'number' ? ab.range > 1 : !!f.s.ranged)) ? 1 : 0;
+      // its best is a burst it must walk up for, on a cooldown: on the turns between, it shoots or casts from where it is
+      if (!far && (f.s.ranged || (f.abilities || []).some((id) => { const x = ABILITIES[id]; return x?.power && x.target === 'enemy' && !x.aoe && typeof x.range === 'number' && x.range > 1 && (x.mp || 0) <= f.mp; }))) far = 0.5;
+      out.push({ f, e: e * p, spell: o.spell, single: single ? 1 : far, far });
+    }
+    return out;
+  },
+  incoming(t, C) { return this.harmOn(t, C).reduce((s, h) => s + h.e, 0); },
+  // What foe f is likely to do to this side on its next turn: what a stun, a sleep, a root or a fear on it saves. (It
+  // was what f would do to a practice dummy with almost no armour, so a level-78 lich's spells were weighed as if they
+  // struck a peasant, and every Entangle, song and taunt aimed at it looked worth ten blows.)
+  foeOutput(f, C) {
+    const m = this.aimOf(f, C);
+    let s = 0;
+    for (const [v, p] of m) s += p * this.expectedHit(f, v);
+    if (m.size) return s;
+    // nobody in its reach this turn: what it will do once it gets there
+    let best = 0;
+    for (const v of C.friends || this.units) if (v.alive && this.hostile(f, v)) best = Math.max(best, this.expectedHit(f, v));
+    return best * 0.5;
+  },
+  // For every cell: how much damage the foes could put into u there before its next turn. A foe strikes one of those
+  // it can reach, so u's share of its blow is how much it wants u against how much it wants the others in its reach
+  // (aimWants); one fighting hand to hand goes for the nearest, so those standing between it and the cell share more.
+  // (Each foe's whole blow, shared only with those standing closer to it, had every cell next to a foe looking twice
+  // as deadly as it was: Clementine on Auto buffed herself at the back rather than step up and strike.)
+  dangerMap(u, foes, C = null) {
     const g = this.grid, map = new Float32Array(g.w * g.h);
     for (const f of foes) {
       if (!f.alive || this.disabled(f)) continue; // stunned, asleep or charmed: no threat next turn
       const est = this.expectedHit(f, u);
       if (est <= 0) continue;
+      let wu = 1, near = [];
+      if (C) {
+        const tn = this.stat(f, 'taunt');
+        wu = (Math.min(est, u.hp) + (est >= u.hp ? 12 + this.dps(u) : 0)) * clamp(1 + this.threat(f, u) / 80, 0.5, 2) * (tn && tn.src !== u.uid && this.units.some((v) => v.uid === tn.src && v.alive) ? 0.3 : 1);
+        near = this.aimWants(f, C).filter(([v]) => v !== u).map(([v, x]) => [cheb(v.x, v.z, f.x, f.z), x]);
+      }
       const sm = f.moved, se = f.extraMove;
       f.moved = false; f.extraMove = 0;
       const reach = this.has(f, 'root') ? [{ x: f.x, z: f.z }] : [...this.reachable(f).values()];
@@ -221,9 +309,16 @@ export const BattleAI = {
         for (let z = Math.max(0, n.z - R); z <= Math.min(g.h - 1, n.z + R); z++) for (let x = Math.max(0, n.x - R); x <= Math.min(g.w - 1, n.x + R); x++) hit[z * g.w + x] = 1;
       }
       // a foe goes for whoever is nearest: friends standing between it and a cell share the blows
-      const fd = this.units.filter((v) => v.alive && v !== u && v.side === u.side && !v.summoner).map((v) => cheb(v.x, v.z, f.x, f.z));
+      const fd = C ? null : this.units.filter((v) => v.alive && v !== u && v.side === u.side && !v.summoner).map((v) => cheb(v.x, v.z, f.x, f.z));
+      const melee = !f.s.ranged && !(f.abilities || []).some((id) => { const x = ABILITIES[id]; return x?.power && typeof x.range === 'number' && x.range > 1 && (x.mp || 0) <= f.mp; });
       for (let i = 0; i < hit.length; i++) if (hit[i]) {
         const d = cheb(i % g.w, (i / g.w) | 0, f.x, f.z);
+        if (C) {
+          let others = 0;
+          for (const [e, x] of near) others += melee && e > d ? x * 0.5 : x;
+          map[i] += est * wu / (wu + others);
+          continue;
+        }
         let closer = 0; for (const e of fd) if (e < d) closer++;
         map[i] += est / (1 + closer * 0.6);
       }
@@ -251,7 +346,7 @@ export const BattleAI = {
     }
     turns = Math.min(turns, 3);
     if (this.hostile(src, t)) {
-      const p = this.landChance(src, t, ch, sid, ab), d = this.dps(t);
+      const p = this.landChance(src, t, ch, sid, ab), d = this.foeOutput(t, C);
       let v = 0;
       if (sid === 'stun' || sid === 'frozen') v = d * 1.2;
       else if (sid === 'sleep' || sid === 'charm') v = d * Math.min(turns, 2) * 0.7;
@@ -265,7 +360,14 @@ export const BattleAI = {
       else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns;
       else if (sid === 'silence') v = t.abilities.some((id) => isSpellAb(ABILITIES[id])) ? d * 0.6 * Math.min(turns, 2) : 0;
       else if (sid === 'taunt') {
-        v = src.style === 'defender' || src.hp / src.maxHp > 0.6 ? d * 0.6 * (C.friends.some((f) => f !== src && cheb(f.x, f.z, t.x, t.z) <= 2 && (f.s.ranged || f.maxHp < src.maxHp)) ? 1.5 : 0.5) : 0;
+        // A taunted foe goes for you first: worth what its blows would have done to whoever it was going for, less what
+        // they will do to you (a ghost that a lich's negative energy cannot touch draws it off for nothing; a swordsman who
+        // takes the same blows as the friend beside him gains nothing by it, and taunting what hurts you most is a loss).
+        // It was weighed by what the foe does to a practice dummy, so taunting level-78 liches looked worth ten blows.
+        const w = this.aimWants(t, C), hurt = (v) => { const e = this.expectedHit(t, v); return Math.min(e, v.hp) + (e >= v.hp ? 12 + this.dps(v) * 0.5 : 0); };
+        let tot = 0, tot2 = 0, before = 0, after = 0;
+        for (const [f, x] of w) { const y = f === src ? x : x * 0.3, h = hurt(f); tot += x; tot2 += y; before += x * h; after += y * h; }
+        v = tot > 0 && tot2 > 0 ? Math.max(0, before / tot - after / tot2) * Math.min(turns, 2) : 0;
         // a taunted foe has to come at you: one who answers blows walks it into its counters, this turn's at what it has
         // now and next turn's at the On Guard it can raise then (Taunt, then Mind's Eye)
         if (!src.s.ranged && !t.s.ranged && !this.disabled(t) && src.hp / src.maxHp > 0.4 && !this.feeds(src, t)) {
@@ -280,7 +382,13 @@ export const BattleAI = {
     // Damage buffs u puts on itself are weighed by the look at its next turns (bestPlan, lookahead): what they add to the
     // blows it will strike, its big arts among them, and not twice. Rage's cost in defence is still counted here.
     if (C.look && t === src && LOOK.has(sid) && ab?.selfStatus?.some(([x]) => x === sid)) return sid === 'rage' ? -(C.danger ? C.danger[this.idx(t.x, t.z)] : this.threatTo(t)) * 0.25 * turns : 0;
-    const inc = t === src && C.danger ? C.danger[this.idx(t.x, t.z)] : this.threatTo(t);
+    // what the foes are likely to land on t before its next turn: each foe's blow on t by how likely t is the one it
+    // goes for (harmOn), not every foe's at once
+    const harm = this.harmOn(t, C), inc = harm.reduce((s, h) => s + h.e, 0);
+    // and how much t needs sparing it: blows turned aside from one who would still stand at three quarters after them
+    // are worth half (healing what they did later is a heal that waits for need, healValue); from one they would bring
+    // near falling, all of it
+    const keep = (n) => { const a = (t.hp - inc * n) / t.maxHp; return a < 0.3 ? 1 : a < 0.5 ? 0.8 : a < 0.7 ? 0.7 : 0.5; };
     const busy = C.foes.some((f) => cheb(f.x, f.z, t.x, t.z) <= 6) ? 1 : 0.3;
     if (sid === 'guard') return this.guardValue(t, val, turns, C);
     // what t can do to these foes in a turn, for the turns they are likely to last
@@ -292,25 +400,58 @@ export const BattleAI = {
     // of one and a third), so casting it on yourself spends a whole turn to win back two thirds of one (a ghost cleric
     // on Auto once hasted herself and her wraith turn after turn and never struck the skeletons).
     if (sid === 'haste') return dt / 3 * busy;
-    // armour turns blows, a ward turns spells, and dodging turns blows (and a little of the spells that can miss)
+    // Armour turns blows, a ward turns spells, and dodging turns blows (and a little of the spells that can miss): each by
+    // what it really takes off them, as combat.js attackCalc works it out. (A flat guess had +30 evasion turning a third
+    // of every blow, but a level-78 lich or knight hits a level-60 swordsman 98 times in 100 whatever he does: its
+    // accuracy is that far past his evasion, and +30 of it still leaves the blow landing nine times in ten.)
     if (sid === 'def_up' || sid === 'mdef_up' || sid === 'eva_up') {
-      const h = this.harmSplit(t);
-      if (sid === 'def_up') return inc * h.blows * ((val || 0.3) / (1 + (val || 0.3))) * 0.7 * turns;
-      if (sid === 'mdef_up') return inc * (1 - h.blows) * 0.15 * turns;
-      return inc * (h.blows * Math.min(0.6, (val || 20) / 100) + (1 - h.blows - h.sure) * (val || 20) / 400) * turns;
+      const v0 = val || (sid === 'eva_up' ? 20 : 0.3);
+      let s = 0;
+      for (const h of harm) {
+        if (sid === 'def_up' && !h.spell) { const D = Math.max(0, t.s.def); s += h.e * (1 - (20 + D) / (20 + D * (1 + v0))); }
+        else if (sid === 'mdef_up' && h.spell) { const M = Math.max(0, t.s.mdef); s += h.e * (1 - (22 + M) / (22 + M * (1 + v0))); }
+        else if (sid === 'eva_up' && h.spell !== 'sure') {
+          const E = t.s.eva, f = h.f;
+          const ch = (e) => (h.spell ? clamp(92 - e * 0.25 + ((f.s.matk || 0) - t.s.mdef) * 0.3, 55, 99) : clamp(f.s.acc - e, 5, 98));
+          const a = ch(E), b = ch(E + v0);
+          s += h.e * (a - b) / a;
+        }
+      }
+      return s * turns * keep(turns);
     }
     // halved blows that would still fell it twice over save little: what it is spared counts up to half again its HP
-    if (sid === 'fortress') return Math.min(inc, t.hp * 1.5) * 0.5;
-    if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 + (t.hp / t.maxHp < 0.5 ? 4 : 0);
-    if (sid === 'regen') return Math.min(t.maxHp - t.hp + inc * 0.5, t.maxHp * (val || 0.05) * turns) * 0.8;
-    if (sid === 'hidden') return d * 0.35 + inc * 0.4;
+    if (sid === 'fortress') return Math.min(inc, t.hp * 1.5) * 0.5 * keep(1);
+    if (sid === 'shield') return Math.min(this.statusAmount(src, val) || 0, inc * turns) * 0.9 * keep(turns) + (t.hp / t.maxHp < 0.5 ? 4 : 0);
+    // Mending over the turns ahead: what it will have lost by then, up to what the mending gives, and worth that only
+    // as much as it will need it (a song that tops up four friends who will still be at three quarters after the foes'
+    // next blows is not worth four turns of blows)
+    if (sid === 'regen') {
+      const gets = Math.min(t.maxHp - t.hp + inc * turns, t.maxHp * (val || 0.05) * turns);
+      const after = (t.hp - inc * turns) / t.maxHp;
+      return gets * (after < 0.3 ? 0.9 : after < 0.5 ? 0.6 : after < 0.7 ? 0.35 : 0.15);
+    }
+    // Hidden: the next blow is a sneak attack (+15 accuracy, +25% damage, +10% critical chance), and nobody can single
+    // it out from further than the next cell until it strikes: the casters' and archers' share of what is coming at it
+    if (sid === 'hidden') return d * 0.3 + harm.reduce((s, h) => s + h.e * h.far, 0) * 0.6 * keep(1);
     if (sid === 'rage') return dt * 0.5 * busy - inc * 0.25 * turns;
     // Flame Blade burns with every blow that lands, so a six-cut art carries six of them
     if (sid === 'flameblade') return t.s.ranged ? 0 : (4 + t.lvl * 0.6) * Math.min(turns, this.fightLeft(C)) * 0.8 * busy * this.blowsAt(t, { s: { eva: 12 }, statuses: [] });
     if (sid === 'empower') return t.abilities?.some((id) => ABILITIES[id]?.stat && ABILITIES[id].power) ? dt * (val || 0.2) * busy : 0;
-    if (sid === 'guarded') return t !== src && t.hp < src.hp ? this.threatTo(t) * 0.6 : 0;
+    // Guard: what is aimed at t alone strikes src instead while src stays beside it. Worth what it would have done to t
+    // less what it will do to src (with Guard's +30% defence): a ghost that the liches' negative energy cannot touch
+    // standing over the swordsman they are casting at saves all of it; one who takes the same blows saves nothing.
+    if (sid === 'guarded') {
+      if (t === src) return 0;
+      let s = 0;
+      for (const h of harm) {
+        if (!h.single) continue; // a burst or a line strikes them both anyway
+        const p = h.e / Math.max(1e-9, this.expectedHit(h.f, t)), a = this.expectedHit(h.f, t), b = this.expectedHit(h.f, src) * (h.spell ? 1 : 0.85);
+        s += h.single * p * (Math.min(a, t.hp) + (a >= t.hp ? 12 + this.dps(t) * 0.5 : 0) - Math.min(b, src.hp) - (b >= src.hp ? 30 : 0));
+      }
+      return Math.max(0, s) * 0.9 * keep(1);
+    }
     // the story's magic (data/canon_magic.js): wards, a guarded mind, metamagic, and the silence a Perfect Warrior keeps
-    if (sid.startsWith('ward_')) return inc * 0.2 * turns;
+    if (sid.startsWith('ward_')) return inc * 0.2 * turns * keep(turns);
     if (sid === 'mindward') return C.foes.some((f) => f.abilities.some((id) => (ABILITIES[id]?.status || []).some(([x]) => x === 'charm' || x === 'fear' || x === 'sleep'))) ? 3 + d * 0.3 : 0.5;
     const nuke = t.abilities?.some((id) => ABILITIES[id]?.kind === 'spell' && ABILITIES[id].power && !this.canUse(t, id));
     if (sid === 'twin' || sid === 'triplet' || sid === 'widen') return nuke ? d * (sid === 'triplet' ? 1.6 : sid === 'twin' ? 0.8 : 0.35) : 0;
@@ -403,6 +544,8 @@ export const BattleAI = {
         p -= Math.max(0, cheb(n.x, n.z, hurt.x, hurt.z) - range) * (F < 0.5 ? 3 : F < 0.75 ? 1.5 : 0.75);
       }
     }
+    // one standing over a friend (Guard) stays beside them: the blows aimed at them only strike it while it does
+    for (const f of C.friends) { const g = f !== u && this.stat(f, 'guarded'); if (g && g.src === u.uid && cheb(n.x, n.z, f.x, f.z) > 1) p -= 20; }
     // badly hurt units without a way to heal drift toward whoever can heal them
     if (C.hpF < 0.35) {
       const medic = C.friends.find((f) => f !== u && f.abilities.some((id) => ABILITIES[id]?.kind === 'heal' && !ABILITIES[id].revive && this.healEffect(ABILITIES[id], u) === 'heal'));
@@ -493,7 +636,10 @@ export const BattleAI = {
           for (const [sid, ch, turns, val] of sts) s += this.statusValue(u, t, sid, ch, turns, val, C, ab);
         }
         if (ab.status && ab.selfStatus) { const t = this.unitAt(tx, tz); if (t && !this.hostile(u, t)) for (const [sid, ch, turns, val] of ab.status) s += this.statusValue(u, t, sid, ch, turns, val, C, ab); }
-        if (ab.ground?.[0] === 'smoke') s += C.danger[this.idx(u.x, u.z)] * 0.5;
+        // smoke: for its turns nobody in it can be singled out from further than the next cell, so the casters' and
+        // archers' share of what is coming at the friends in it (yours counted already, for the first turn, as Hidden);
+        // a foe can still walk up, or strike someone else
+        if (ab.ground?.[0] === 'smoke') for (const f of C.friends) if (cheb(f.x, f.z, u.x, u.z) <= (ab.aoe || 1)) s += this.harmOn(f, C).reduce((a, h) => a + h.e * h.far, 0) * (f === u ? 0.4 : 0.75);
         if (ab.teleportBehind) s += 2;
         return s - this.resourceCost(u, ab);
       }
@@ -689,7 +835,7 @@ export const BattleAI = {
       return o.per * mult * land + land * (o.extra + (o.phys && B.flameblade ? flameHit : 0));
     };
     const pool0 = C.foes.reduce((s, f) => s + f.hp, 0);
-    const others = C.friends.reduce((s, f) => s + (f === u ? 0 : this.dps(f)), 0) * 0.6;
+    const others = C.friends.reduce((s, f) => s + (f === u ? 0 : this.dpsVs(f, C.foes)), 0) * 0.6;
     const reachR = u.s.ranged ? u.s.range || 1 : 1, mv = Math.max(1, this.moveRange(u));
     const wait = Math.max(0, Math.ceil((td - reachR - mv) / (mv * 1.5))); // turns still spent closing in
     const keep = LOOK_KEEP * (C.hpF < 0.35 ? 0.7 : 1);
@@ -841,10 +987,15 @@ export const BattleAI = {
     const foes = this.foesOf(u);
     const friends = this.units.filter((v) => v.alive && v.side === u.side);
     const C = { foes, friends, taunter, role: this.role(u), hpF: u.hp / u.maxHp };
-    C.danger = this.dangerMap(u, foes);
+    C.danger = this.dangerMap(u, foes, C);
     C.units = this.units.filter((v) => v.alive);
     C.vcache = new Map();
-    C.partyDps = friends.reduce((s, f) => s + this.dps(f), 0) * 0.6;
+    // what this side does to these foes in a turn (not to a practice dummy: against armour like a Fog Knight's it is a
+    // seventh of that)
+    C.partyDps = friends.reduce((s, f) => s + this.dpsVs(f, foes), 0) * 0.6;
+    // whom each foe is likely to go for next, worked out once from where everyone stands now (aimOf)
+    C.aim = new Map();
+    for (const f of foes) this.aimOf(f, C);
     return C;
   },
   runAI(u) {

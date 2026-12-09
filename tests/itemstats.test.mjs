@@ -111,3 +111,22 @@ test('every item has a description, and every recipe and drop names a real item'
   for (const r of RECIPES) { assert.ok(ITEMS[r.out], r.id); for (const k of Object.keys(r.in)) assert.ok(ITEMS[k], `${r.id}: ${k}`); }
   for (const [id, m] of Object.entries(MONSTERS)) for (const [k] of m.loot || []) assert.ok(ITEMS[k], `${id} drops ${k}`);
 });
+
+// An item used outside battle for its own odd power says what that power is on its card, not just where it can be used.
+test('the Draught of the Other Self and the other special items say what they do on their cards', () => {
+  const card = (id) => CH.itemStats(ITEMS[id]);
+  const effect = (id) => card(id).find((r) => r.label === 'Effect')?.value || '';
+  assert.match(effect('draught_other_self'), /other sex/);
+  assert.match(effect('draught_other_self'), /levels, name, skills and memories stay/);
+  assert.match(card('draught_other_self').find((r) => r.label === 'Who can drink it').value, /another draught turns it back/);
+  assert.match(effect('incense_rebirth'), /race of your choosing/);
+  assert.match(effect('seeds_world_tree'), /race of your choosing/);
+  assert.match(effect('caloric_stone'), /metal for arms and armour/);
+  assert.match(effect('exchange_box'), /60% of its value in coin/);
+  assert.match(effect('mirror_remote_viewing'), /300 paces/);
+  assert.match(effect('horn_goblin'), /6 × Goblin of the Troop/);
+  assert.match(effect('hourglass_cash'), /super-tier/);
+  // every item with a use says more than where it is used
+  const bare = Object.values(ITEMS).filter((it) => it.use && CH.itemStats(it).every((r) => /^(Usable|Requires|Tier|Never runs out|World Item)$/.test(r.label))).map((it) => it.id);
+  assert.deepEqual(bare, []);
+});

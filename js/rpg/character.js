@@ -7,6 +7,7 @@ import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId } from '../data/raceclass
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
+import { CALORIC_ASKS, EXCHANGE_RATE } from '../data/canon_items.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
@@ -890,6 +891,18 @@ export function itemStats(it) {
     if (U.cure) row('Cures', U.cure.join(', '));
     if (U.cast) row('Casts', `${ABILITIES[U.cast]?.name || U.cast} (at tier strength or better)`, undefined, true);
     if (U.flee) row('Effect', 'your whole party escapes the battle', undefined, true);
+    if (U.summon) row('Effect', `${U.summon.n} × ${U.summon.name} (level ${U.summon.lvl}) answer and fight for you to the end of the battle`, undefined, true);
+    if (U.hourglass) row('Effect', 'every super-tier spell already cast this battle can be cast again; turning it costs no turn', undefined, true);
+    // the story's items with a choice in them (game.js specialUse): what each one does, on its card
+    const SPECIAL = {
+      othersex: ['the drinker becomes the other sex: body, face and voice. Race, levels, name, skills and memories stay', 'Who can drink it', 'you, or anyone with you, but not the story\'s own people or monsters; another draught turns it back'],
+      rebirth: ['the one it is burned for becomes a race of your choosing. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again', 'Who', 'you, or anyone with you of the peoples (not the story\'s own); it burns once'],
+      seeds: ['the one who takes them becomes a race of your choosing. Job levels stay; racial levels the new race cannot hold are unmade, to be chosen again', 'Who', 'you, or anyone with you of the peoples (not the story\'s own); used up'],
+      caloric: [`ask it for one of: ${CALORIC_ASKS.map((a) => a.label.toLowerCase()).join('; ')}`, 'Used up', 'either way'],
+      exchange: [`turns one thing you carry that was never alive (metal, stone, gems, glass, potions) into ${Math.round(EXCHANGE_RATE * 100)}% of its value in coin, anywhere`],
+      mirror: ['out in the wild, shows every monster band within 300 paces'],
+    }[U.special];
+    if (SPECIAL) { row('Effect', SPECIAL[0], undefined, true); if (SPECIAL[1]) row(SPECIAL[1], SPECIAL[2], undefined, true); }
     if (U.keep) row('Never runs out', 'using it does not use it up', undefined, true);
     row('Usable', [U.battle && 'in battle', U.field && 'outside battle'].filter(Boolean).join(' and ') || '—');
   }

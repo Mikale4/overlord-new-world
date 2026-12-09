@@ -55,7 +55,7 @@ export function unitFromChar(c, side, o = {}) {
   const R = RACES[c.race];
   if (R?.squires) u.squires = true; // a Death Knight's kills rise as its squires
   if (R?.beguile) u.beguile = R.beguile;
-  if (R?.noGear) u.wingShield = true; // a dragon holds no shield: its wing serves for a Shield Bash
+  if (R?.noGear || R?.beast) u.wingShield = true; // no shield to hold: a dragon's wing, or a magical beast's brow, serves for a Shield Bash
   return u;
 }
 

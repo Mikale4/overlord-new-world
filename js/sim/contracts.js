@@ -428,6 +428,29 @@ export function bountyPay(q) {
 }
 // The bribe a beaten felon offers to be let go.
 export const bribe = (q) => Math.round((q.reward?.coin || 0) * 0.6);
+// The felon's own level (their group's lead, as packMembers makes it).
+export function felonLevel(q) {
+  const B = q.bounty;
+  for (const st of q.stages || []) for (const g of st.groups || []) for (const m of g) if (m[3] === B?.name) return packMembers(q, [m])[0][1];
+  return q.lvl ?? q.scale?.lo ?? 1;
+}
+// Brought in alive, a felon is still dangerous. Bound and marched back, they wait for their chance, slip the rope and
+// go for you while the others are not looking: you alone, caught off guard (game.js felonBreaksFree). How likely:
+// about one in three for a felon near your own strength, less the more you outmatch them (never under one in eight),
+// more for quick hands: a cutpurse's, a hired knife's, a deserter's.
+const QUICK_HANDS = { bandit: 0.08, worker: 0.1, mercenary: 0.04, merc_captain: 0.04 };
+export function escapeChance(q, plvl) {
+  const B = q.bounty;
+  if (!B || B.beast) return 0;
+  const p = 0.33 - (plvl - felonLevel(q)) * 0.006;
+  return Math.round(Math.min(0.6, Math.max(0.12, p) + (QUICK_HANDS[B.mid] || 0)) * 100) / 100;
+}
+// When they try it, if they will: some way back towards E-Rantel, 15 to 45 minutes after they were bound (or at the
+// guild's door, if you are quicker). rnd: a number in [0, 1) for the chance, and one for the time.
+export function escapePlan(q, plvl, t, rnd = Math.random) {
+  if (rnd() >= escapeChance(q, plvl)) return null;
+  return { at: t + Math.round((15 + rnd() * 30) * 60) };
+}
 export function progressText(q) {
   const st = curStage(q);
   if (q.progress) return q.bounty && !q.bounty.beast ? `${q.bounty.name} ${q.bounty.took === 'dead' ? 'is dead' : 'taken alive'}. Report to the guild` : 'Done. Report to the guild';

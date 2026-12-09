@@ -600,7 +600,11 @@ function guildOptions(g, n, ent, opts) {
     return;
   }
   const ready = S.quests.filter((q) => q.giver === 'guild' && Q.questReady(q, g.questCtx()));
-  for (const q of ready) opts.push({ label: `Report: ${q.title}`, fn: () => { g.completeQuest(q); return { who: n.name, text: '"Request completed. Here is your reward, and the points are recorded."', opts: [back] }; } });
+  for (const q of ready) opts.push({ label: `Report: ${q.title}`, fn: () => {
+    // a bound felon who has been waiting for their chance takes it at the guild's door (game.js felonBreaksFree)
+    if (q.bounty?.escape) { q.bounty.escape.at = Math.min(q.bounty.escape.at, S.t); return { who: n.name, text: `"Bring ${q.bounty.name} up to the counter, then." You turn to fetch them, and the rope is hanging loose.`, opts: [{ label: 'Go for them', fn: () => null }] }; }
+    g.completeQuest(q); return { who: n.name, text: '"Request completed. Here is your reward, and the points are recorded."', opts: [back] };
+  } });
   opts.push({ label: 'Show me the request board.', fn: () => { g.ui.openBoard(); return null; } });
   const i = SOC.rankIndex(S.rank), next = SOC.RANKS[i + 1];
   if (next) opts.push({ label: `Ask about promotion to ${next.name}`, fn: () => {

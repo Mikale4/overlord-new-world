@@ -236,7 +236,7 @@ export class Game {
     else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') {
       this.updateExplore(dt);
-      if (this.world?.felled?.size) this.world.settleFelled(1); // trees cut before a chop felled them whole (world.js)
+      if (this.world?.regrow?.length) this.growTrees(dt); // felled trees growing back (world.js growBack)
     }
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
     this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
@@ -938,6 +938,8 @@ export class Game {
     if (Date.now() - (this.lastAutosave || 0) > AUTOSAVE_EVERY) this.autosave('timer');
     if (this.tomb) return this.tombPeriodic();
     this.markSafe();
+    // a bound felon whose moment has come (felonBreaksFree)
+    for (const q of S.quests) if (q.bounty?.escape && S.t >= q.bounty.escape.at && this.felonBreaksFree(q)) break;
     if (this.city) { this.convoyCheck(); return this.cityPeriodic(); }
     this.syncOwned();
     this.syncSavior();
@@ -1304,7 +1306,7 @@ export class Game {
     if (L && Math.hypot(pos.x - L.x, pos.z - L.z) > 6) { this.dismount(null); return; } // carried off without it
     const deep = this.world.getBlock(Math.floor(pos.x), Math.floor(pos.y + HR.DEEP), Math.floor(pos.z)) === B.WATER;
     if (this.walkMode) { this.walkMode = false; this.ui.walkBtn?.classList?.remove('on'); } // you can't creep along on a horse (mount() ends it too)
-    const why = RACES[S.player.race]?.noGear ? 'dragon' : this.aboard ? 'aboard' : deep ? 'water' : this.interior() ? 'indoors' : null;
+    const why = RACES[S.player.race]?.beast ? 'beast' : this.aboard ? 'aboard' : deep ? 'water' : this.interior() ? 'indoors' : null;
     if (why) { this.dismount(why); return; }
     this.riding = true;
     this.lastRide = { x: pos.x, y: pos.y, z: pos.z };
@@ -1317,7 +1319,7 @@ export class Game {
     const msg = { indoors: `You get down and leave ${h.name} tied up outside.`, walk: `You get down and tie ${h.name} up here. (E beside it to ride again; Z again to walk quietly.)`,
       down: `You get down and tie ${h.name} up here. (E beside it to ride again.)`,
       water: `${h.name} won't go into deep water. It waits on the bank.`, aboard: `${h.name} waits where you climbed aboard.`,
-      dragon: `${h.name} will not carry a dragon. It shies away and waits.` }[why];
+      beast: `${h.name} will not carry a ${RACES[this.S.player.race].name.toLowerCase()}. It shies away and waits.` }[why];
     if (msg) this.ui.toast(msg, 2800);
   }
   // A step to your side (or behind you) where a horse can stand, so you don't get down inside it. The whole of its
@@ -1806,12 +1808,18 @@ export class Game {
   // A wanted felon beaten and at your feet: bring them in alive (more pay, and what the law is for), finish them (the
   // poster allows it, or halves the pay if it wants them alive), or take what they offer to be let go (the contract is
   // given up, the guild hears of it, and the underworld remembers you kindly).
+  // Alive pays best, but a bound felon may slip the rope on the way back and come at you alone (felonBreaksFree);
+  // dead is sure; the bribe is coin in hand at once, for the guild's and your own good name.
   bountyChoice(q) {
     const S = this.S, B = q.bounty, br = KT.bribe(q);
     if (!S.quests.includes(q) || B.took) return;
     const pay = (took) => fmtCoins(KT.bountyPay({ ...q, bounty: { ...B, took } }).coin || 0);
-    this.ui.choice(`${B.name} is down, beaten and bleeding, and out of fight. ${B.alive === 'only' ? 'The poster wants them alive.' : 'The poster says dead or alive.'}\n\n"${br > 0 ? `I have ${fmtCoins(br)} buried where nobody will find it. It's yours. Just let me walk away.` : 'Let me go. Please.'}"`, [
-      { label: `Bind them and bring them in alive (${pay('alive')})`, fn: () => { B.took = 'alive'; this.journal(`You bind ${B.name} and march them back towards E-Rantel. Report to the guild for the bounty.`, true); } },
+    const esc = Math.round(KT.escapeChance(q, CH.totalLevel(S.player)) * 100);
+    this.ui.choice(`${B.name} is down, beaten and bleeding, and out of fight. ${B.alive === 'only' ? 'The poster wants them alive.' : 'The poster says dead or alive.'}\n\n"${br > 0 ? `I have ${fmtCoins(br)} buried where nobody will find it. It's yours. Just let me walk away.` : 'Let me go. Please.'}"\n\nBound, they will be watching for their chance all the way back: about ${esc}% they slip the rope and come at you when the others are not looking.`, [
+      { label: `Bind them and bring them in alive (${pay('alive')}, ${esc}% they break free)`, fn: () => {
+        B.took = 'alive'; B.escape = KT.escapePlan(q, CH.totalLevel(S.player), S.t);
+        this.journal(`You bind ${B.name} and march them back towards E-Rantel. Report to the guild for the bounty, and keep an eye on them.`, true);
+      } },
       { label: `Finish them (${pay('dead')})`, fn: () => { B.took = 'dead'; this.journal(`${B.name} will not hurt anyone again. Report to the guild with proof.`, true); } },
       { label: `Take the ${fmtCoins(br)} and let them go`, fn: () => {
         S.coin += br; CH.addKarma(S.player, -10); this.factionRep('underworld', 4); this.factionRep('guild', -3);
@@ -1819,6 +1827,38 @@ export class Game {
         this.journal(`You let ${B.name} go for ${fmtCoins(br)}. The guild will not hear it from you, but it hears things.`, true);
       } },
     ]);
+  }
+  // A felon you bound slips the rope (sim/contracts.js escapePlan) while your companions are looking the other way, and
+  // goes for you: you alone, caught off guard, against them still bleeding from the first fight. Beat them again and
+  // they are yours to bind tighter (they will not get loose twice) or finish. Go down or run, and they are gone, and
+  // the contract with them. Returns whether it happened now (it waits for a moment when a fight can start).
+  felonBreaksFree(q) {
+    const S = this.S, B = q?.bounty;
+    if (!B?.escape || !S.quests.includes(q)) return false;
+    if (this.mode !== 'explore' || this.ui.modalOpen() || this.scenes?.active || this.aboard || this.tomb) return false;
+    B.escape = null;
+    const u = unitFromMonster(B.mid, 'enemy', { lvl: KT.felonLevel(q), name: B.name });
+    u.hp = Math.max(1, Math.round(u.maxHp * 0.6)); u.noLoot = true; // what they had on them you took the first time
+    const others = this.partyChars().length > 1;
+    const gone = (how) => {
+      q.state = 'failed'; S.quests = S.quests.filter((x) => x !== q);
+      this.factionRep('guild', -2);
+      this.journal(`${B.name} ${how}, and is gone. The contract is lost: the guild will put the poster up again for someone who can keep hold of a prisoner.`, true);
+    };
+    this.journal(`${B.name} has worked the rope loose. ${others ? 'While the others are looking the other way, they' : 'They'} snatch up a blade and go for you.`, true);
+    this.startBattle({
+      enemies: [u], title: `${B.name} breaks free (caught off guard)`, solo: true, surprise: 'enemy', canFlee: true,
+      meta: { duel: true, solo: true, lethal: false, felon: true, yieldText: `${B.name} leaves you in the dirt${others ? ', and is into the trees before the others reach you' : ''}.` },
+      onEnd: (res) => {
+        if (res.state === 'victory') {
+          setTimeout(() => this.ui.choice(`${B.name} is down again, and this time you make sure of the knots.`, [
+            { label: `Bind them tighter (${fmtCoins(KT.bountyPay({ ...q, bounty: { ...B, took: 'alive' } }).coin || 0)})`, fn: () => { B.took = 'alive'; this.journal(`You bind ${B.name} hand and foot, and they do not get loose again. Report to the guild for the bounty.`, true); } },
+            { label: `Finish them (${fmtCoins(KT.bountyPay({ ...q, bounty: { ...B, took: 'dead' } }).coin || 0)})`, fn: () => { B.took = 'dead'; this.journal(`${B.name} will not try that again. Report to the guild with proof.`, true); } },
+          ]), 0);
+        } else gone(res.state === 'fled' ? 'gets away while you fall back' : 'beat you down');
+      },
+    });
+    return true;
   }
   // World Savior's bone-chained coffer (sim/savior.js). Touched while its chains hold: the first time, you find them
   // and the quest begins; after that, how far you have got.
@@ -2751,10 +2791,12 @@ export class Game {
       // stealing crops
       if (!this.crime('theft', place, null, 'took crops from a field', 5)) { /* not seen */ }
     }
-    // a tree comes down whole, crown and all (world.js fellTree): a wood for every six blocks of it, ten minutes each
-    const logs = isWood ? this.world.fellTree(g.x, g.y, g.z) : 0;
+    // a tree comes down whole, crown and all (world.js fellTree): a wood for every six blocks of it, ten minutes each.
+    // It grows back an hour after it is down (not an hour after the first stroke).
+    const logs = isWood ? this.world.fellTree(g.x, g.y, g.z, S.t) : 0;
     const base = isWood ? Math.max(1, Math.min(12, Math.ceil(logs / 6))) : 1;
     const mins = isOre ? 20 : isWood ? 10 * base : 2;
+    if (logs) this.world.regrow[this.world.regrow.length - 1].t += mins * 60;
     this.advanceTime(mins * 60);
     playAction(this.player.model, 'work', 0.8);
     const drop = BLOCKS[b].drop;
@@ -2770,6 +2812,18 @@ export class Game {
     if (!isWood) this.world.setBlock(g.x, g.y, g.z, isOre ? B.STONE : 0);
     this.sfx(isOre ? 'mine' : isWood ? 'chop' : 'gather');
     this.ui.toast(`+${n} ${ITEMS[drop]?.name}`);
+  }
+  // Felled trees whose hour is up grow back (world.js growBack), once a second, but not onto anyone: you, your
+  // companions, people, monsters, horses.
+  growTrees(dt) {
+    if ((this.growT = (this.growT ?? 1) - dt) > 0 || !this.S) return;
+    this.growT = 1;
+    const W = this.world, busy = new Set();
+    for (const p of [this.player.body.pos, ...this.entities.list.map((e) => e.body.pos)]) {
+      const x = Math.floor(p.x), z = Math.floor(p.z);
+      for (let y = Math.floor(p.y); y <= Math.floor(p.y + 1.9); y++) busy.add(x + z * W.X + y * W.X * W.Z);
+    }
+    W.growBack(this.S.t, (gi) => busy.has(gi));
   }
   useBlock(blk) {
     const S = this.S;
@@ -3156,7 +3210,8 @@ export class Game {
       const x = q.spawn.x | 0, z = q.spawn.z | 0;
       this.world.getChunk?.(x >> 5, z >> 5);
       const members = q.spawn.members.slice(0, q.target.n - q.progress);
-      this.entities.addPack({ members, home: { x, y: this.world.surfaceY(x, z), z }, r: 4, wander: false, questId: q.id });
+      const g = this.world.groundNear(x, z) || { x, y: this.world.surfaceY(x, z), z };
+      this.entities.addPack({ members, home: g, r: 4, wander: false, questId: q.id });
       this.journal(`You find them: ${q.title.toLowerCase()}.`);
     }
   }
@@ -4704,6 +4759,21 @@ export class Game {
       u.maxHp = Math.max(1, u.maxHp + G.maxHp); u.maxSp = u.sp = Math.max(0, u.maxSp + G.maxSp);
       u.s.dmg = u.s.dmg.map((x) => Math.max(1, x + G.hit));
       for (const k of ['def', 'mdef', 'acc', 'eva', 'crit', 'fort', 'patk', 'pres', 'speed']) u.s[k] = Math.max(0, u.s[k] + G[k]);
+    }
+    // what its kind makes of each kind of training it has levels in (character.js kindMods, data/raceclass.js): Hamsuke's
+    // own, a beast's, a goblin's or a skeleton's, in its own body
+    const K = CH.kindMods(c);
+    if (K) {
+      u.maxHp = Math.max(1, Math.round(u.maxHp * (1 + (K.hpPct || 0))));
+      if (K.mpPct) u.maxMp = u.mp = Math.round(u.maxMp * (1 + K.mpPct));
+      u.s.atkPct = (u.s.atkPct || 0) + (K.atkPct || 0);
+      u.s.atkFlat = (u.s.atkFlat || 0) + (K.atkFlat || 0);
+      for (const [k, p] of [['matk', 'matkPct'], ['natk', 'natkPct'], ['heal', 'healPct']]) if (K[p]) u.s[k] *= 1 + K[p];
+      for (const k of ['acc', 'eva', 'def', 'mdef', 'crit', 'fort', 'regen', 'counter', 'drain', 'killHeal', 'speed', 'pres', 'patk']) if (K[k]) u.s[k] = Math.max(0, (u.s[k] || 0) + K[k]);
+      if (K.move) u.s.move = Math.max(2, Math.min(8, u.s.move + K.move));
+      if (K.range && u.s.ranged) u.s.range += K.range;
+      if (K.traits.length) { u.traits = new Set([...u.traits, ...K.traits]); if (K.traits.includes('block')) u.shield = true; }
+      if (Object.keys(K.resist).length) { u.resist = { ...u.resist }; for (const [t, r] of Object.entries(K.resist)) { const a = u.resist[t] ?? 1; u.resist[t] = a > 0 ? a * r : a; } }
     }
     // the gear it has on, if it has a person's shape (character.js gearGain): what those pieces add to anyone of its level
     const E = CH.gearGain(c);

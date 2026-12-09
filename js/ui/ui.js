@@ -487,7 +487,7 @@ export class UI {
     const all = Object.values(CLASSES[cls].grants || {}).flat();
     const swaps = en ? all.filter((a) => en.swap[a]).map((a) => `${ABILITIES[a].name} → <span class="pn" data-skill="${en.swap[a]}">${esc(ABILITIES[en.swap[a]].name)}</span>`) : [];
     if (!f && !swaps.length) return '';
-    return `<div class="style-box"><div class="role">${icon('star')} As a ${esc(RACES[race].name)} ${esc(CLASSES[cls].name)}</div>
+    return `<div class="style-box"><div class="role">${icon('star')} As ${esc(CH.featureAs({ race }))} ${esc(CLASSES[cls].name)}</div>
       ${f ? `<p><b>${esc(ABILITIES[f].name)}.</b> ${esc(ABILITIES[f].desc)}</p>` : ''}
       ${swaps.length ? `<p><b>${esc(en.name)}.</b> ${esc(en.text)}<br>${swaps.join(' · ')}</p>` : ''}</div>`;
   }
@@ -890,7 +890,7 @@ export class UI {
     box.innerHTML = `
       <div class="cols2"><div>
         <h2>${esc(c.name)} <small>${esc(M ? `${monsterKind(M)} · ${M.name}` : RACES[c.race].name)} · Level ${L}${(c.peak || 0) > L ? ` of ${L + c.pendingLevels}: ${c.pendingLevels} to choose` : ''}</small></h2>
-        ${M ? `<p>Karma ${c.karma} (${CH.karmaLabel(c.karma)})<br><span class="muted">Fights in its own body with its kind's own attacks (below), not a weapon or a class's skills. Every level makes it stronger, and so does every attribute point you spend on it; its personality counts too (shown in green beside its stats).</span></p>`
+        ${M ? `<p>Karma ${c.karma} (${CH.karmaLabel(c.karma)})<br><span class="muted">Fights in its own body with its kind's own attacks (below), not a weapon or a class's skills. Every level makes it stronger, and so does every attribute point you spend on it; its personality counts too (shown in green beside its stats). What its kind makes of each kind of training does count: one feature for each kind of class it has levels in (on its class cards).</span></p>`
           : `<p>${esc(CH.buildLabel(c))}<br><span class="muted">Racial levels ${CH.racialLevel(c)} · Job levels ${CH.jobLevel(c)} · Karma ${c.karma} (${CH.karmaLabel(c.karma)})</span></p>`}
         <div class="bar xp"><i style="width:${pct(c.xp, nextXP)}"></i><span>XP ${c.xp}/${nextXP}</span></div>
         <table class="stats">${CH.ATTRS.map((a) => `<tr><td>${CH.ATTR_NAMES[a]}</td><td class="num">${A[a]}</td><td class="muted">${CH.mod(A[a]) >= 0 ? '+' : ''}${CH.mod(A[a])}</td><td>${c.attrPoints ? `<button class="sbtn" data-attr="${a}">+</button>` : ''}</td></tr>`).join('')}</table>
@@ -1036,14 +1036,14 @@ export class UI {
     const real = !!c.name, have = c.classes?.[id] || 0, known = new Set(real ? CH.knownAbilities(c) : []);
     const form = (a) => CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a);
     const sk = (f) => (ABILITIES[f] ? `<span class="pn${known.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
-    const feat = CH.raceFeatureFor(c.race, id);
+    const feat = CH.raceFeatureFor(real ? CH.featureRace(c) : c.race, id);
     const AB = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
     const per = [`+${cl.hp || 6} HP`, cl.mp ? `+${cl.mp} MP` : '', `+${cl.sp ?? 1} SP`, `combat +${cl.bab ?? 0.4}`,
       ...Object.entries(cl.growth || {}).map(([a, v]) => `${AB[a]} +${v}`), cl.caster ? `${cl.caster} casting +${cl.casterMult || 1}` : ''].filter(Boolean);
     const rows = [];
     for (let lv = 1; lv <= cl.max; lv++) {
       const got = (cl.grants?.[lv] || []).map((a) => sk(form(a))).filter(Boolean);
-      if (lv === 1 && feat && ABILITIES[feat]) got.push(`${sk(feat)} <i>(as a ${esc(RACES[c.race].name)})</i>`);
+      if (lv === 1 && feat && ABILITIES[feat]) got.push(`${sk(feat)} <i>(as ${esc(real ? CH.featureAs(c) : CH.featureAs({ race: c.race }))})</i>`);
       rows.push(`<li class="${lv <= have ? 'done' : lv === have + 1 ? 'next' : ''}"><b>${lv}</b><span>${got.join(', ') || '<i>no new skill</i>'}</span></li>`);
     }
     const cal = cl.racial && CH.callingOf(c), formed = cal && Object.values(cl.grants || {}).flat().some((a) => FORM_OF[a]);
@@ -1101,7 +1101,7 @@ export class UI {
     const tr = [...monsterTraits(c.monster, M)].filter((t) => TRAITS[t]);
     return `<h3>How it fights</h3>${M.desc ? `<p class="muted">${esc(M.desc)}</p>` : ''}<div class="ablist">${(M.abilities || []).filter((id) => ABILITIES[id]).map((id) => this.abCard(id, null)).join('') || '<p class="muted">Tooth and claw.</p>'}</div>
       ${tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''}
-      <h3>Levels</h3><p class="muted">Its levels are counted under these names, but what they teach a person (a weapon's skills, a class's passives) it does not use: each level makes its own attacks stronger.</p>
+      <h3>Levels</h3><p class="muted">Its levels are counted under these names, but what they teach a person (a weapon's skills, a class's passives) it does not use: each level makes its own attacks stronger. What its kind makes of each kind of training does count in battle: ${CH.raceFeatures(c).map((f) => esc(ABILITIES[f].name)).join(', ') || 'nothing yet'}.</p>
       <div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b></div>`).join('')}</div>`;
   }
   // Out-of-battle casting: pick who receives it when it targets one ally.
@@ -1158,8 +1158,8 @@ export class UI {
     const can = s.ok && !s.maxed && !view;
     return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}" data-hold="${s.id}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
       <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
-      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => { const f = CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a); return ABILITIES[f] ? `<span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : ''; }).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
-      ${(() => { const f = CH.raceFeatureFor(c.race, s.id); return f && !CH.knownAbilities(c).includes(f) ? `<small>As a ${esc(RACES[c.race].name)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span></small>` : ''; })()}
+      ${c.monster ? '<small class="muted">Its own body takes the level, not the class\'s skills; what its kind makes of the training is below.</small>' : (cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => { const f = CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a); return ABILITIES[f] ? `<span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : ''; }).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
+      ${(() => { const f = CH.raceFeatureFor(CH.featureRace(c), s.id); const as = CH.featureAs(c); const has = f && CH.knownAbilities(c).includes(f); return f && (!has || c.monster) ? `<small>As ${esc(as)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${has ? ' (has it)' : ''}</small>` : ''; })()}
       ${can ? `<button class="btn primary" data-lvl="${s.id}">Take ${esc(cl.name)} ${s.cur + 1}</button>` : s.maxed ? '<small>Maxed</small>' : ''}</div>`;
   }
 
@@ -2039,7 +2039,7 @@ export class UI {
   }
   // Your lair (rpg/lair.js): its people and their ranks, what they do, the rooms dug out of it, and its hoard.
   tab_lair(body) {
-    const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], at = g.atLair(40), hands = L.dig?.hands || null;
+    const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], at = g.atLair(40);
     const name = (id) => esc(S.companions[id]?.name || id);
     if (L.lost) {
       const by = L.lost.by;
@@ -2072,13 +2072,13 @@ export class UI {
       ${ids.length ? ids.map((id) => { const c = S.companions[id], r = L.ranks[id], here = g.lairHere(id), wy = S.party.includes(id); return `<div class="qcard"><b>${name(id)}</b> <small>${esc(LR.RANKS[r].name)} · ${esc(kind(id))} · level ${CH.totalLevel(c)} · ${wy ? 'with you' : here ? 'at the lair' : 'away'}${c.injured ? ` · hurt (${c.injured} days)` : ''} · ${esc(temper(id))}</small>
         <div class="row">${jobs(id)} <button class="btn mini" data-lup="${id}" ${r === 'second' || r === 'thrall' ? 'disabled' : ''}>Raise</button> <button class="btn mini" data-ldown="${id}" ${r === 'thrall' ? 'disabled' : ''}>Lower</button> <button class="btn mini" data-lout="${id}">Drive out</button>${g.dressable(c) ? ` <button class="btn mini" data-leq="${id}">Equipment</button> <button class="btn mini" data-aeone="${id}">Auto-equip</button>` : ''}</div>${doing(id)}</div>`; }).join('') : '<p class="muted">Nobody serves in it yet. Its old master\'s kind will come in time, while there are beds; monsters you beat in the wild may submit; and those of the story you beat may ask to follow you.</p>'}
       <h4>Rooms <small>${used}/${D.size} dug</small></h4>
-      ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig, or hire hands).${hands ? ` ${hands.n} hired hand${hands.n > 1 ? 's' : ''} at work: ${fmtCoins(hands.wage)} for each day's labour, ${fmtCoins(hands.paid)} paid so far. <button class="btn mini" data-lhome>Send them home</button>` : ''}</p>` : ''}
+      ${L.dig ? `<p>Digging: <b>${esc(LR.ROOMS[L.dig.room].name)}</b>, ${Math.ceil(L.dig.left)} of ${L.dig.need} days' labour left (set members to Dig, or hire a crew to finish it at once).</p>` : ''}
       <div class="board">${LR.ROOM_ORDER.map((id) => {
         const R = LR.ROOMS[id], lv = L.rooms[id] || 0, pr = LR.digCheck(S, id, at), hr = LR.hireCheck(S, id, at), digging = L.dig?.room === id;
-        // what stands in the way: for the room being dug, only what stops more hands; for the rest, what stops ordering it
+        // what stands in the way: for the room being dug, only what stops a crew finishing it; for the rest, what stops ordering it
         const why = digging ? hr : L.dig ? pr : [...new Set([...pr, ...hr])];
-        const pay = `${LR.WORK[R.work].name}: each hand asks ${fmtCoins(LR.handFee(S, id))} to come out, then ${fmtCoins(LR.handWage(S, id))} for each day's labour (${LR.handsDanger(D).why})`;
-        return `<div class="qcard"><b>${esc(R.name)}</b> <small>${lv}/${R.max} · ${R.mat.map(([it, n]) => `${n} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small><p>${esc(R.desc)}</p>${lv < R.max ? `<div class="row"><button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button> <button class="btn mini" data-lhire="${id}" ${hr.length ? 'disabled' : ''} title="${esc(pay)}">Hire hands</button></div>${digging ? `<p class="muted"><small>Being dug now${hands ? `, with ${hands.n} hired hand${hands.n > 1 ? 's' : ''}` : ''}.</small></p>` : ''}${why.length ? `<p class="muted"><small>${esc(why.join(' '))}</small></p>` : ''}` : ''}</div>`;
+        const price = LR.hirePrice(S, id), pay = `A crew digs it out at once: ${LR.WORK[R.work].name}, with ${LR.handsDanger(D).why}`;
+        return `<div class="qcard"><b>${esc(R.name)}</b> <small>${lv}/${R.max} · ${R.mat.map(([it, n]) => `${n} ${esc(ITEMS[it].name.toLowerCase())}`).join(', ')} · ${R.labour} days' labour</small><p>${esc(R.desc)}</p>${lv < R.max ? `<div class="row"><button class="btn mini" data-ldig="${id}" ${pr.length ? 'disabled' : ''}>Dig it out</button> <button class="btn mini" data-lhire="${id}" ${hr.length ? 'disabled' : ''} title="${esc(pay)}">Hire hands: done at once (${fmtCoins(price)})</button></div>${digging ? '<p class="muted"><small>Being dug now.</small></p>' : ''}${why.length ? `<p class="muted"><small>${esc(why.join(' '))}</small></p>` : ''}` : ''}</div>`;
       }).join('')}</div>
       <h4>The hoard <small>${at ? 'you are here' : 'only to hand when you are at the lair'}</small></h4>
       ${L.hoard.length ? `<p>${L.hoard.map((x) => `${esc(ITEMS[x.id]?.name || x.id)} ×${x.n}${at ? ` <button class="btn mini" data-ltake="${x.id}">Take</button>` : ''}`).join(' · ')}</p>` : '<p class="muted">Empty.</p>'}
@@ -2094,7 +2094,6 @@ export class UI {
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
     this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
     this.bind(body, '[data-lhire]', (d) => this.lairHire(d.lhire, at));
-    this.bind(body, '[data-lhome]', () => { const n = hands?.n || 0, err = LR.sendHandsHome(S); if (err) this.toast(err); else g.journal(`You sent the ${n} hired hand${n > 1 ? 's' : ''} at ${D.name} home.`); this.renderTab(); });
     this.bind(body, '[data-ldig]', (d) => { const err = LR.orderDig(S, d.ldig, at); if (err) this.toast(err); else { g.journal(`You ordered the ${LR.ROOMS[d.ldig].name.toLowerCase()} dug out of ${D.name}.`); g.needsNow(); } this.renderTab(); });
     this.bind(body, '[data-ltake]', (d) => { const n = LR.hoardTake(S, d.ltake, LR.hoardN(S, d.ltake)); if (n) CH.invAdd(S.inv, d.ltake, n); this.renderTab(); });
     this.bind(body, '[data-lput]', () => {
@@ -2105,24 +2104,20 @@ export class UI {
     this.bind(body, '[data-labandon]', () => { if (confirm(`Abandon ${D.name}? Everyone in it scatters into the wild, and it is the wild's again.`)) { g.lairAbandon(); this.renderTab(); this.markTab(); } });
     this.bind(body, '[data-lstep]', () => { const sec = LR.ofRank(S, 'second')[0]; if (confirm(sec ? `Step down? ${S.companions[sec].name} takes the lair, and everyone in it answers to them.` : `Step down? With no second to take it, ${D.name} is abandoned and its people scatter.`)) { const err = g.lairStepDown(); if (err) this.toast(err); this.renderTab(); this.markTab(); } });
   }
-  // Hire hands for a room (rpg/lair.js hireHands): how many, with a guess at how long the dig takes and what it costs.
+  // Hire a crew to dig a room out at once (rpg/lair.js hireHands): what it costs, and what your own would take.
   lairHire(room, at) {
     const g = this.g, S = g.S, L = S.lair, D = LR.LAIRS[L.id], R = LR.ROOMS[room];
-    const dug = L.dig?.room === room, left = dug ? L.dig.left : R.labour, have = dug ? L.dig.hands?.n || 0 : 0;
-    const pace = LR.digPace(S, (id) => g.lairHere(id)), fee = LR.handFee(S, room), wage = LR.handWage(S, room);
-    // day by day as lair.js daily does it: your diggers first, then the hands, who are paid for what they do
-    const guess = (hands) => { let rem = left, cost = 0, days = 0; while (rem > 1e-9 && days < 365) { rem -= pace; const w = Math.min(hands, Math.max(0, rem)); cost += w * wage; rem -= w; days++; } return { days, cost }; };
-    const now = pace > 0 ? guess(have) : null;
-    const crews = LR.hireCrews(S, room);
-    const text = `Hire hands to dig the ${R.name.toLowerCase()} at ${D.name}?${dug ? '' : ` That orders it dug now: ${R.mat.map(([it, n]) => `${n} ${ITEMS[it].name.toLowerCase()}`).join(', ')} from the hoard${at ? '' : ', and what it lacks from your pack'}.`} `
-      + `It is ${LR.WORK[R.work].name}: each hand asks ${fmtCoins(fee)} to come out, then ${fmtCoins(wage)} for every day's labour they do (${LR.handsDanger(D).why}), paid from your purse at the end of each day. They are paid only for what they do, and go home when it is done. `
-      + `${Math.ceil(left)} days' labour ${dug ? 'left' : 'in all'}${have ? `; ${have} hired already` : ''}; ${pace ? `your own diggers put in about ${Math.round(pace * 10) / 10} a day${now ? ` (about ${now.days} day${now.days > 1 ? 's' : ''} as things stand)` : ''}` : 'none of your own are digging it'}. You have ${fmtCoins(S.coin)}.`;
-    this.choice(text, [...crews.map((n) => { const e = guess(have + n); return { label: `${n} hand${n > 1 ? 's' : ''}: done in about ${e.days} day${e.days > 1 ? 's' : ''}, about ${fmtCoins(fee * n + e.cost)} to pay`, fn: () => {
-      const err = LR.hireHands(S, room, n, at);
+    const dug = L.dig?.room === room, left = LR.hireLabour(S, room), price = LR.hirePrice(S, room);
+    const pace = LR.digPace(S, (id) => g.lairHere(id));
+    const text = `Hire a crew to dig the ${R.name.toLowerCase()} at ${D.name} out at once?${dug ? '' : ` That orders it dug now: ${R.mat.map(([it, n]) => `${n} ${ITEMS[it].name.toLowerCase()}`).join(', ')} from the hoard${at ? '' : ', and what it lacks from your pack'}.`} `
+      + `They bring as many hands as it takes and work day and night: ${Math.ceil(left)} days' labour of ${LR.WORK[R.work].name} ${dug ? 'left' : 'in all'}, at a rush price with ${LR.handsDanger(D).why}${Object.keys(L.rooms).length ? ', and dearer for every room the lair has already (deeper, further from the mouth)' : ''}. `
+      + `${pace ? `Your own diggers would take about ${Math.ceil(left / pace)} day${Math.ceil(left / pace) > 1 ? 's' : ''} for nothing.` : 'None of your own are set to dig.'} You have ${fmtCoins(S.coin)}.`;
+    this.choice(text, [{ label: `Pay ${fmtCoins(price)}: dug out now`, fn: () => {
+      const err = LR.hireHands(S, room, at);
       if (err) this.toast(err);
-      else { g.sfx('coin'); g.journal(`You hired ${n} hand${n > 1 ? 's' : ''} to dig the ${R.name.toLowerCase()} at ${D.name}.`); if (!dug) g.needsNow(); }
+      else { g.sfx('coin'); g.setFlag(`lair_${L.id}.${room}`, L.rooms[room]); g.journal(`You paid a crew ${fmtCoins(price)}, and the ${R.name.toLowerCase()} at ${D.name} ${R.name.endsWith('s') ? 'are' : 'is'} dug out.`, true); }
       this.menuTab = 'lair'; this.backToMenu();
-    } }; }), { label: 'Not now', fn: () => { this.menuTab = 'lair'; this.backToMenu(); } }]);
+    } }, { label: 'Not now', fn: () => { this.menuTab = 'lair'; this.backToMenu(); } }]);
   }
   lairLog(L) { const log = (L.log || []).slice(-8).reverse(); return log.length ? `<h4>What has happened there</h4>${log.map((e) => `<p class="muted"><small>${fmtDate(e.t)}</small> ${esc(e.text)}</p>`).join('')}` : ''; }
   // Your land (rpg/estate.js): travel there and back, how it stands, and what to build on each of its 24 lots.

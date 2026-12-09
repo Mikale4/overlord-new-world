@@ -44,6 +44,8 @@ export const EXTRA_SKINS = {
   death_knight: [0x8a8676, 0x4a4a44, 0x6a5a52],
   ghost: [0xb8c8d8, 0xd0e0d8, 0xc8c0d8],
   succubus: [0xc89a84, 0x8a5a4a, 0xf0d8e0],
+  // a magical beast's fur (this game's)
+  magical_beast: [0x1e1c20, 0xa83a22, 0x5a6a4a],
 };
 export const HAIR_COLOURS = [0x1a1a1a, 0x2a1a10, 0x5a3a1a, 0x84492a, 0x9a3a1a, 0xc8642a, 0x8a6a3a, 0xc8a050, 0xe8d8a0, 0xf0ece0, 0x9c9ca6, 0xe8e6ea, 0x2a3a6a, 0x5a3a7a];
 export const EYE_COLOURS = [0x4568b4, 0x6e4628, 0x3f7c4e, 0x8c6c2c, 0x7a8090, 0xc89a2a, 0xd0102a, 0x7a4ab0, 0x60a0ff, 0x30c0a0];
@@ -101,6 +103,7 @@ export const RACE_EYES = {
   quagoa: [0x1a1a10, 0xd0302a, 0x8a6a2a, 0x6e4628], zern: [0xe04030, 0xe8c020, 0x30c0a0, 0x9a3ad0],
   frost_dragon: [0xa8ecff, 0xe8c040, 0xd04040, 0x80f0b0], death_knight: [0xff2a1a, 0xff8a1a, 0x9a3aff, 0x40e0ff],
   ghost: [0x9ad8ff, 0xc8f0ff, 0x80ffc0, 0xe8e8f8, 0xc080ff], succubus: [0xe8c020, 0xd0102a, 0x9a3ad0, 0x30c0a0, 0xf0a0c0],
+  magical_beast: [0x8af0ff, 0xffd84a, 0x9aff7a, 0xff7a5a, 0xd8a0ff],
 };
 export const BEARD_NAME = { none: 'None', stubble: 'Stubble', moustache: 'Moustache', goatee: 'Goatee', short: 'Beard', long: 'Long beard', forked: 'Forked beard', braided: 'Braided beard', great: 'Great beard' };
 export const BUILD_NAME = { slim: 'Slim', average: 'Average', stocky: 'Stocky', heavy: 'Heavy' };
@@ -133,8 +136,9 @@ export const FEATURE = {
   quagoa: { label: 'Claws', values: [0xe8e0c8, 0x3a3430, 0xc8a050, 0x9aa0a8] },
   zern: { label: 'Wing cases', values: [0x8a6a2a, 0x2a2a30, 0x6a1a1a, 0x2a5a3a, 0xc8a02a] },
   frost_dragon: { label: 'Underside', values: [0xeef4f7, 0xd8dce4, 0xc8b89a, 0x9ab0c0] },
+  magical_beast: { label: 'Mana markings', values: [0x5ad8ff, 0xffc84a, 0x7aff8a, 0xff5a8a, 0xb07aff, 0xf4f4ff] },
 };
-const featureDefault = (race) => { const R = RACE_LOOK[race] || {}; return R.belly ?? R.scaled ?? R.collar ?? R.horn ?? R.mane ?? R.beak ?? R.coil ?? R.claw ?? R.shell ?? null; };
+const featureDefault = (race) => { const R = RACE_LOOK[race] || {}; return R.belly ?? R.mark ?? R.scaled ?? R.collar ?? R.horn ?? R.mane ?? R.beak ?? R.coil ?? R.claw ?? R.shell ?? null; };
 
 export const skinsFor = (race) => [...new Set([...(RACE_LOOK[race] || RACE_LOOK.human).skins, ...(EXTRA_SKINS[race] || [])])];
 export const hairsFor = (race) => [...new Set([...((RACE_LOOK[race] || RACE_LOOK.human).hairs || []), ...(RACE_HAIR_COLOURS[race] || NATURAL_HAIR)])];
@@ -173,6 +177,8 @@ const RACE_ROWS = {
   quagoa: [swatch('ore', 'Ore sheen', [0xc0c6cc, 0xd4a82a, 0xb87333, 0x50607a], 'Race', 'None')],
   zern: [choice('antennae', 'Feelers', [[null, 'Clubbed'], ['long', 'Long'], ['none', 'None']], 'Race')],
   frost_dragon: [choice('horns', 'Horns', [[null, 'Swept back'], ['crown', 'Crowned'], ['straight', 'Upright']], 'Race')],
+  magical_beast: [choice('horns', 'Horns', [[null, 'None'], ['antlers', 'Antlers'], ['crystal', 'Mana crystal'], ['ram', 'Ram']], 'Race'), choice('ears', 'Ears', [[null, 'Tall'], ['tufted', 'Tufted'], ['round', 'Round']], 'Race'),
+    choice('mane', 'Mane', [[null, 'Ruff'], ['long', 'Long'], ['none', 'Sleek']], 'Race'), choice('tailShape', 'Tail', [[null, 'Plume'], ['twin', 'Twin tails'], ['club', 'Scaled club']], 'Race')],
   death_knight: [swatch('veins', 'Veins of light', [0xff3a1a, 0x8a4aff, 0x3affa0], 'Race', 'None')],
   ghost: [choice('wisp', 'Below the waist', [[null, 'A trailing wisp'], ['short', 'Fading out'], ['chains', 'Chained']], 'Race')],
   succubus: [choice('horns', 'Horn shape', [[null, 'Curled'], ['straight', 'Straight'], ['small', 'Small']], 'Race'), swatch('wings', 'Wings', [0xf4f0e8, 0x6a1a2a, 0x3a2a5a, 0x8a8a90], 'Race', 'Black')],
@@ -183,8 +189,9 @@ export const RACE_KEYS = [...new Set(Object.values(RACE_ROWS).flat().map((r) => 
 // A choice's values are [value, name]; a swatch's are colours; `none` names the empty choice ('None', 'Same').
 export function lookOptions(race, sex) {
   const R = RACE_LOOK[race] || RACE_LOOK.human, fem = sex === 'f', face = plainFace(race, R), styles = HAIR_STYLES[fem ? 'f' : 'm'];
-  // a dragon is drawn as a dragon (render/beasts.js): scales, eyes, underside and horns, and nothing to wear
-  if (R.beast) return [swatch('skin', 'Scales', skinsFor(race), 'Body'), swatch('eyes', 'Eyes', eyesFor(race), 'Face'), swatch('feature', FEATURE[race].label, FEATURE[race].values, 'Race'), ...(RACE_ROWS[race] || [])];
+  // a dragon is drawn as a dragon (render/beasts.js): scales, eyes, underside and horns, and nothing to wear; a
+  // magical beast likewise: fur, eyes, its mana markings, horns, ears, mane and tail
+  if (R.beast) return [swatch('skin', R.skinLabel ?? 'Scales', skinsFor(race), 'Body'), swatch('eyes', 'Eyes', eyesFor(race), 'Face'), swatch('feature', FEATURE[race].label, FEATURE[race].values, 'Race'), ...(RACE_ROWS[race] || [])];
   const rows = [swatch('skin', R.skinLabel ?? (R.bones ? 'Bone' : R.construct ? 'Plating' : R.insect || race === 'lizardman' ? 'Scales' : R.bull ? 'Hide' : R.slime ? 'Gel' : 'Skin'), skinsFor(race), 'Body')];
   if (!smallFolk(race)) rows.push(choice('height', 'Height', HEIGHTS, 'Body'));
   rows.push(choice('build', 'Build', Object.entries(BUILD_NAME), 'Body'));

@@ -15,6 +15,7 @@ const SPAN = {
   human: 70, half_elf: 140, elf: 400, dark_elf: 400, dwarf: 200, goblin: 35, orc: 50, ogre: 60, minotaur: 60, troll: 90,
   beastman: 50, bafolk: 50, birdman: 45, naga: 120, frost_giant: 150, quagoa: 40, zern: 50, lizardman: 55, insectoid: 30,
   werewolf: 80, dragonoid: 500, brain_eater: 150, frost_dragon: 1500,
+  magical_beast: 300, // the Wise King of the Forest had held her wood for some two hundred years and was nowhere near old
 };
 const AGELESS = new Set(['automaton', 'slime', 'doppelganger', 'angel', 'demon', 'succubus']);
 export function lifespan(race) {

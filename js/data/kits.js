@@ -220,6 +220,10 @@ export const RACE_KITS = {
     coin: 260, note: 'Frost dragon: nothing to wear and nothing to hold (your claws, teeth and breath are your weapons), only a ring or a sacred token if your calling gives one, a little of the brood\'s hoard, and raw meat.',
     apply(k) { for (const s of Object.keys(k.equip)) if (s !== 'acc1' && s !== 'acc2') delete k.equip[s]; add(k, 'raw_meat', 6); },
   },
+  magical_beast: {
+    coin: 60, note: 'Magical beast: nothing to hold (claws, fangs and tail are your weapons) and nothing for a head or feet like yours. Whatever armour your calling gives is cut and laced into barding for your back; a ring or a sacred token you keep. Raw meat from your last kill.',
+    apply(k) { for (const s of Object.keys(k.equip)) if (!['body', 'acc1', 'acc2'].includes(s)) delete k.equip[s]; add(k, 'raw_meat', 4); },
+  },
   death_knight: {
     coin: 80, undead: true, note: 'Undead: grave salve instead of potions, no food. An iron helm and an iron shield in place of the cap and the wooden one: a knight\'s kit, even dead.',
     apply(k) { swap(k, 'leather_cap', 'iron_helm'); swap(k, 'wooden_shield', 'iron_shield'); },

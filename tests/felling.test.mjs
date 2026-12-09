@@ -1,6 +1,6 @@
 // Chopping a tree fells all of it, crown and all (world.js fellTree): no trunk top or leaves left hanging in the air.
-// Trees cut in saves from before, when a chop took only six blocks of one trunk column, are cleared as their ground
-// loads (settleFelled).
+// A felled tree grows back an hour after it came down (growBack), not onto anyone; trees cut in saves from before
+// trees grew back stand again as their ground loads.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../js/world/world.js';
@@ -85,33 +85,85 @@ test('a building\'s timbers are not a tree: only the column struck goes, as befo
   assert.equal(w2.getBlock(71, G + 1, 70), B.LOG);
 });
 
-test('trees cut in an old save (six blocks of one column) are cleared when their ground loads', () => {
+test('trees cut in an old save stand again, whole, as their ground loads', () => {
   const trees = [[40, 40, 'pine', 0.95], [60, 40, 'oak', 0.9], [80, 40, 'giant', 0.5]];
+  const fresh = new World({}, new FlatGen(trees));
+  const all = () => [count(fresh, [B.LOG], 30, 90, 30, 50), count(fresh, [B.LEAVES, B.PINE_LEAVES], 30, 90, 30, 50)];
+  const want = all();
   const old = new World({}, new FlatGen(trees));
-  // what the old chop did: the column struck and up to five more above it
+  // what the old chop did (six blocks of one column), and what a whole-tree chop with no regrowing did
   const chop = (x, z) => { for (let y = G + 1; y < G + 7 && old.getBlock(x, y, z) === old.getBlock(x, G + 1, z); y++) old.setBlock(x, y, z, 0); };
-  const pineLogs = count(old, [B.LOG], 40, 40, 40, 40);
-  chop(40, 40); chop(60, 40); chop(80, 40); // the giant: one of its four columns
-  assert.ok(count(old, [B.LOG], 40, 40, 40, 40, G + 7) === pineLogs - 6, 'the pine\'s top left hanging');
-  assert.ok(around(old, GREEN, 60, 40) > 30, 'the oak\'s crown in the air');
-  const giantWood = count(old, [B.LOG], 78, 83, 38, 43), giantLeaves = around(old, GREEN, 81, 41, 10);
-  // load the save
+  chop(40, 40); chop(80, 40); old.fellTree(60, G + 1, 40);
+  assert.equal(count(old, [B.LOG], 60, 60, 40, 40), 0);
   const w = new World({}, new FlatGen(trees));
   w.loadEdits(old.serializeEdits());
-  w.getBlock(40, G, 40); w.getBlock(80, G, 40);
-  assert.ok(w.felled.size > 0, 'the cut places are noted as their chunks load');
-  while (w.felled.size) w.settleFelled(2);
-  assert.equal(around(w, [B.LOG, B.PINE_LEAVES], 40, 40), 0, 'the pine\'s top and crown are down');
-  assert.equal(around(w, [B.LOG, B.LEAVES], 60, 40), 0, 'the oak\'s crown is down');
-  assert.equal(count(w, [B.LOG], 78, 83, 38, 43), giantWood, 'the giant still stands on its other three columns');
-  assert.equal(around(w, GREEN, 81, 41, 10), giantLeaves, 'with its crown');
-  // a chop of the giant now brings the rest of it down
-  assert.ok(w.fellTree(81, G + 1, 40) > 30);
-  assert.equal(count(w, [B.LOG], 76, 85, 36, 45, G + 1), 0);
-  // the clearing is in the save: loaded again, nothing is left to do
+  assert.deepEqual([count(w, [B.LOG], 30, 90, 30, 50), count(w, [B.LEAVES, B.PINE_LEAVES], 30, 90, 30, 50)], want, 'every tree standing, crown and all');
+  assert.equal(w.edits.size, 0, 'and the cuts gone from the save');
+  // the other edits of the old save are kept
+  const o2 = new World({}, new FlatGen(trees));
+  o2.setBlock(50, G, 50, 0); o2.fellTree(60, G + 1, 40);
+  const w2 = new World({}, new FlatGen(trees));
+  w2.loadEdits(o2.serializeEdits());
+  assert.equal(w2.getBlock(50, G, 50), 0, 'a hole dug is still there');
+  assert.equal(w2.getBlock(60, G + 1, 40), B.LOG);
+});
+
+test('a felled tree grows back an hour after it came down, as it was', () => {
+  const w = new World({}, new FlatGen([[40, 40, 'oak', 0.9], [46, 40, 'pine', 0.95]]));
+  const snap = () => { const o = []; for (let x = 30; x <= 56; x++) for (let z = 30; z <= 50; z++) for (let y = G; y <= G + 30; y++) o.push(w.getBlock(x, y, z)); return o.join(','); };
+  const before = snap();
+  assert.ok(w.fellTree(40, G + 1, 40, 1000) > 0 && w.fellTree(46, G + 1, 40, 1200) > 0);
+  assert.equal(around(w, [B.LOG], 43, 40, 9), 0);
+  assert.equal(w.growBack(1000 + 3599), 0, 'not before the hour');
+  assert.equal(w.growBack(1000 + 3600), 1, 'the first one, an hour on');
+  assert.ok(count(w, [B.LOG], 40, 40, 40, 40) > 4 && count(w, [B.LOG], 46, 46, 40, 40) === 0);
+  assert.equal(w.growBack(1200 + 3600), 1);
+  assert.equal(snap(), before, 'both standing again, every leaf of each its own kind');
+  assert.equal(w.edits.size, 0, 'nothing of them left in the save');
+});
+
+test('a tree does not grow back onto someone standing there, nor over what was put in its place', () => {
+  const w = new World({}, new FlatGen([[40, 40, 'oak', 0.9]]));
+  const logs = count(w, [B.LOG], 40, 40, 40, 40);
+  w.fellTree(40, G + 1, 40, 0);
+  const at = 40 + 40 * w.X + (G + 1) * w.X * w.Z;
+  assert.equal(w.growBack(5000, (gi) => gi === at), 0, 'someone stands on the stump');
+  assert.equal(count(w, [B.LOG], 40, 40, 40, 40), 0);
+  w.setBlock(40, G + 3, 40, B.STONE); // something in the way
+  assert.equal(w.growBack(5000, () => false), 1, 'they stepped away');
+  assert.equal(w.getBlock(40, G + 3, 40), B.STONE, 'what is there now stays');
+  assert.equal(count(w, [B.LOG], 40, 40, 40, 40), logs - 1);
+});
+
+test('a tree growing back stays cut through a save and a load, and grows back after it', () => {
+  const trees = [[40, 40, 'oak', 0.9]];
+  const w = new World({}, new FlatGen(trees));
+  const logs = count(w, [B.LOG], 40, 40, 40, 40);
+  w.fellTree(40, G + 1, 40, 100);
+  const saved = JSON.parse(JSON.stringify(w.serializeEdits()));
   const again = new World({}, new FlatGen(trees));
-  again.loadEdits(w.serializeEdits());
-  assert.equal(around(again, [B.LOG, B.PINE_LEAVES], 40, 40), 0);
-  while (again.felled.size) again.settleFelled(2);
-  assert.equal(JSON.stringify(again.serializeEdits()), JSON.stringify(w.serializeEdits()));
+  again.loadEdits(saved);
+  assert.equal(count(again, [B.LOG], 40, 40, 40, 40), 0, 'still down after the load');
+  assert.equal(around(again, GREEN, 40, 40), 0);
+  assert.ok(!again.edits.has('regrow'));
+  // its ground unloaded when the hour comes: it stands when the ground loads again
+  again.chunks.clear();
+  assert.equal(again.growBack(100 + 3600), 1);
+  assert.equal(count(again, [B.LOG], 40, 40, 40, 40), logs);
+  assert.ok(around(again, GREEN, 40, 40) > 30);
+  assert.equal(again.serializeEdits().length, 0);
+});
+
+test('monsters and people are put on the ground under a tree, not on its crown', () => {
+  const w = new World({}, new FlatGen([[40, 40, 'oak', 0.9]]));
+  let canopy = null;
+  for (let x = 37; x <= 43 && !canopy; x++) for (let z = 37; z <= 43; z++) if (x !== 40 || z !== 40) { const t = w.topY(x, z); if (t > G + 2) { canopy = [x, z]; break; } }
+  assert.ok(canopy, 'a spot under the crown');
+  assert.equal(w.surfaceY(canopy[0], canopy[1]), G + 1, 'the ground under it');
+  assert.equal(w.groundY(canopy[0], canopy[1]), G + 1);
+  assert.equal(w.groundY(40, 40), null, 'no ground in the trunk');
+  const g = w.groundNear(40, 40);
+  assert.equal(g.y, G + 1);
+  assert.ok(g.x !== 40 || g.z !== 40, 'beside the trunk');
+  assert.equal(w.groundY(10, 10), G + 1, 'open ground as it was');
 });

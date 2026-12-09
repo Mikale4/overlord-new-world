@@ -18,6 +18,7 @@ test('every animal and colour variant builds a quad rig with knees, a head and a
     for (const j of [...R.legs, ...R.shins, R.head, R.torso, R.tail]) assert.ok(j && j.isObject3D, type + ' joint');
     // a roach is as long as your arm, and low; Kyouhukou stands about 30 cm tall (the story's)
     if (type === 'roach_king') assert.ok(B.height > 0.3 && B.height < 0.6, type + ' height ' + B.height);
+    else if (type === 'skeletal_dragon') assert.ok(B.height > 3 && B.height < 6, type + ' height ' + B.height); // a dragon's bones tower over a man
     else assert.ok(B.height > (type === 'roach' ? 0.15 : 0.5) && B.height < 3.2, type + ' height ' + B.height);
     const n = tris(B.body);
     assert.ok(n > (type === 'roach_king' ? 800 : 2000) && n < 40000, type + ' triangles ' + n); // Kyouhukou is a foot tall

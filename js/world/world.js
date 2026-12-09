@@ -9,6 +9,8 @@ const { CS, H, X, Z } = WORLD;
 // own, and a dead tree none.
 const WOOD = new Set([B.LOG, B.BIRCH_LOG, B.DEAD_WOOD]);
 const LEAVES_OF = { [B.LOG]: [B.LEAVES, B.PINE_LEAVES], [B.BIRCH_LOG]: [B.BIRCH_LEAVES], [B.DEAD_WOOD]: [] };
+const TREE = new Set([...WOOD, B.LEAVES, B.PINE_LEAVES, B.BIRCH_LEAVES]); // what someone put on a tree would stand on
+const GROW_BACK = 3600; // a felled tree stands again an hour (game time) after it came down
 const TREE_MAX = 120; // more wood than the biggest tree (a giant oak, about 80 blocks): a building's timbers
 
 export class World {
@@ -20,8 +22,9 @@ export class World {
     this.edits = new Map(); // global index -> block
     this.dirty = new Set(); // chunk keys needing a remesh
     this.onChunkChanged = null;
-    // trees cut before chopping felled the whole tree: where wood was taken, to clear what was left hanging (settleFelled)
-    this.felled = new Map(); this.settled = new Set();
+    // Trees felled and growing back (growBack): { t: when it came down (game seconds), cells: [index, block, ...] },
+    // and their cells, which stay cut until then. Saved with the edits (serializeEdits).
+    this.regrow = []; this.growing = new Set();
   }
   set flags(f) { this.gen.flags = f; }
   static key(cx, cz) { return cx + cz * 64; }
@@ -44,7 +47,8 @@ export class World {
       const x = gi % this.X, z = Math.floor(gi / this.X) % this.Z, y = Math.floor(gi / (this.X * this.Z));
       if (x >= x0 && x < x0 + CS && z >= z0 && z < z0 + CS) {
         const i = idx(x - x0, y, z - z0);
-        if (!b && WOOD.has(c.data[i]) && !this.settled.has(gi)) this.felled.set(gi, [x, y, z, c.data[i]]);
+        // a tree cut down before trees grew back (or a regrowing one's record lost) is standing again
+        if (!b && TREE.has(c.data[i]) && !this.growing.has(gi)) { this.edits.delete(gi); continue; }
         c.data[i] = b; any = true;
       }
     }
@@ -112,10 +116,10 @@ export class World {
     return false;
   }
   // The leaves a tree bore, once it is down: every leaf of its kind within 9 cells of its wood that is nearer to it than
-  // to the trunk of any tree still standing (where crowns meet, each keeps its own). Returns how many fell.
+  // to the trunk of any tree still standing (where crowns meet, each keeps its own). Returns the cells that fell.
   dropLeaves(tree, wood) {
     const kinds = LEAVES_OF[wood];
-    if (!kinds?.length || !tree.length) return 0;
+    if (!kinds?.length || !tree.length) return [];
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, y, z] of tree) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const mine = new Set(tree.map(([x, y, z]) => x + z * this.X + y * this.X * this.Z));
@@ -130,56 +134,63 @@ export class World {
       if (!kinds.includes(this.getBlock(x, y, z))) continue;
       const dt = near(tree, x, y, z, 82);
       if (dt > 81) continue;
-      if (near(others, x, y, z, dt + 1) > dt) drop.push([x, y, z]);
+      if (near(others, x, y, z, dt + 1) > dt) drop.push([x, y, z, this.getBlock(x, y, z)]);
     }
     if (drop.length) this.setMany(drop, 0);
-    return drop.length;
+    return drop;
   }
   // Chop the tree whose wood is at (x, y, z): all of it from there up comes down (a stump below stays), and the leaves
   // it bore with it. What is not a tree (a building's posts, too much timber, wood with no leaves on it) loses only the
-  // column struck, as before. Returns the blocks of wood taken.
-  fellTree(x, y, z) {
+  // column struck, as before. Returns the blocks of wood taken. With t (game seconds), what was cut grows back an hour
+  // after t (growBack).
+  fellTree(x, y, z, t = null) {
     const wood = this.getBlock(x, y, z);
     if (!WOOD.has(wood)) return 0;
     const tree = this.woodFrom([[x, y, z]], wood, x, y, z);
+    let cut, leaves = [];
     if (!tree || (wood !== B.DEAD_WOOD && !this.leafy(tree, LEAVES_OF[wood]))) {
-      let n = 0;
-      for (let dy = 0; dy < 6 && this.getBlock(x, y + dy, z) === wood; dy++) { this.setBlock(x, y + dy, z, 0); n++; }
-      return n;
+      cut = [];
+      for (let dy = 0; dy < 6 && this.getBlock(x, y + dy, z) === wood; dy++) cut.push([x, y + dy, z]);
+    } else {
+      cut = tree.filter(([, b]) => b >= y);
+      leaves = this.dropLeaves(tree, wood);
     }
-    const cut = tree.filter(([, b]) => b >= y);
-    this.dropLeaves(tree, wood);
+    if (t != null && cut.length) {
+      // what grows back: the wood, and each leaf as it was
+      const cells = [];
+      for (const [a, b, c] of cut) cells.push(a + c * this.X + b * this.X * this.Z, wood);
+      for (const [a, b, c, k] of leaves) cells.push(a + c * this.X + b * this.X * this.Z, k);
+      this.regrow.push({ t, cells });
+      for (let i = 0; i < cells.length; i += 2) this.growing.add(cells[i]);
+    }
     this.setMany(cut, 0);
     return cut.length;
   }
-  // Trees cut before a chop felled the whole tree took only six blocks of trunk: the crown, and the top of a tall
-  // trunk, were left in the air. Where wood was taken (applyEdits notes it as each chunk loads), whatever of that tree
-  // no longer stands on anything comes down, with its leaves. A tree with a column of its trunk still standing (one of
-  // a giant oak's four) is left as it is. Does at most `max` trees a call.
-  settleFelled(max = 2) {
-    let done = 0;
-    for (const [gi, [x, y, z, wood]] of this.felled) {
-      if (done >= max) break;
-      this.felled.delete(gi);
-      if (this.settled.has(gi)) continue;
-      // the rest of what was cut from that tree: the spots beside it, so a tree is settled once
-      const cut = [[x, y, z]];
-      this.settled.add(gi);
-      for (const [g2, s] of this.felled) if (s[3] === wood && Math.abs(s[0] - x) <= 3 && Math.abs(s[2] - z) <= 3 && Math.abs(s[1] - y) <= 26) { cut.push(s); this.settled.add(g2); this.felled.delete(g2); }
-      done++;
-      let lo = Infinity; for (const s of cut) lo = Math.min(lo, s[1]);
-      const seeds = [];
-      for (const [cx, , cz] of cut) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let yy = lo; yy <= lo + 24; yy++) if (this.getBlock(cx + dx, yy, cz + dz) === wood) seeds.push([cx + dx, yy, cz + dz]);
-      const rest = this.woodFrom(seeds, wood, x, lo, z);
-      if (!rest) continue; // a building's timbers
-      const stands = rest.some(([a, b, c]) => { const u = this.getBlock(a, b - 1, c); return u !== wood && BLOCKS[u]?.solid && !LEAVES_OF[B.LOG].includes(u) && u !== B.BIRCH_LEAVES; });
-      if (stands) continue;
-      const tree = [...rest, ...cut.map(([a, b, c]) => [a, b, c])];
-      if (wood !== B.DEAD_WOOD && !this.leafy(tree, LEAVES_OF[wood])) continue;
-      this.dropLeaves(tree, wood);
-      if (rest.length) this.setMany(rest, 0);
-    }
-    return done;
+  // A felled tree grows back an hour (game time) after it came down, unless someone stands where it would grow
+  // (busy(index) is true there): then as soon as they step away. Each block comes back as it was. Returns how many
+  // trees grew back.
+  growBack(now, busy = null) {
+    let n = 0;
+    this.regrow = this.regrow.filter((r) => {
+      if (now - r.t < GROW_BACK) return true;
+      if (busy) for (let i = 0; i < r.cells.length; i += 2) if (busy(r.cells[i])) return true;
+      const touched = new Set();
+      for (let i = 0; i < r.cells.length; i += 2) {
+        const gi = r.cells[i];
+        this.growing.delete(gi);
+        if (this.edits.get(gi) !== 0) continue; // something else is there now
+        this.edits.delete(gi);
+        const x = gi % this.X, z = Math.floor(gi / this.X) % this.Z, y = Math.floor(gi / (this.X * this.Z));
+        const c = this.chunks.get((x >> 5) + (z >> 5) * 64);
+        if (!c) continue; // not loaded: its ground makes it again when it loads
+        c.data[idx(x & 31, y, z & 31)] = r.cells[i + 1];
+        touched.add(c); this.markDirty(x, z);
+      }
+      for (const c of touched) { c.version++; computeTop(c); }
+      n++;
+      return false;
+    });
+    return n;
   }
   markDirty(x, z) {
     const cx = x >> 5, cz = z >> 5;
@@ -221,10 +232,33 @@ export class World {
   standable(x, y, z) {
     return this.isSolid(x, y - 1, z) && !this.isSolid(x, y, z) && !this.isSolid(x, y + 1, z);
   }
-  // Highest standable cell at (x,z), or the nearest one to `near` within a vertical window.
+  // Where someone on foot would stand at (x, z): on the ground beneath a tree's crown, not on top of its leaves.
+  // null where there is no ground to stand on in that column (a tree's trunk, water, a roof with no room above).
+  groundY(x, z) {
+    x = Math.floor(x); z = Math.floor(z);
+    const c = this.getChunk(x >> 5, z >> 5);
+    let y = c.top[(z & 31) * CS + (x & 31)], b;
+    // down through leaves, wood, the air between and the tall grass and flowers on the ground (but not into water)
+    while (y > 0 && (TREE.has(b = this.getBlock(x, y, z)) || (!BLOCKS[b].solid && !BLOCKS[b].liquid))) y--;
+    return this.standable(x, y + 1, z) ? y + 1 : null;
+  }
+  // The nearest column to (x, z), within r, with ground to stand on (groundY): { x, y, z }, or null.
+  groundNear(x, z, r = 2) {
+    x = Math.floor(x); z = Math.floor(z);
+    for (let d = 0; d <= r; d++) for (let dx = -d; dx <= d; dx++) for (let dz = -d; dz <= d; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== d) continue;
+      const y = this.groundY(x + dx, z + dz);
+      if (y != null) return { x: x + dx, y, z: z + dz };
+    }
+    return null;
+  }
+  // Highest standable cell at (x,z) (under a tree, the ground below its crown), or the nearest one to `near` within
+  // a vertical window.
   surfaceY(x, z, near = null, up = 4, down = 10) {
     x = Math.floor(x); z = Math.floor(z);
     if (near == null) {
+      const g = this.groundY(x, z);
+      if (g != null) return g;
       const c = this.getChunk(x >> 5, z >> 5);
       let y = c.top[(z & 31) * CS + (x & 31)] + 1;
       while (y < H - 2 && !this.standable(x, y, z)) y++;
@@ -257,9 +291,19 @@ export class World {
     }
     return null;
   }
-  serializeEdits() { return Array.from(this.edits.entries()); }
+  // The edits, and the trees growing back after them (one last entry, ['regrow', [...]], when there are any).
+  serializeEdits() {
+    const out = Array.from(this.edits.entries());
+    if (this.regrow.length) out.push(['regrow', this.regrow.map((r) => ({ t: r.t, cells: r.cells.slice() }))]);
+    return out;
+  }
   loadEdits(arr) {
-    this.edits = new Map(arr || []);
+    const list = arr || [], last = list[list.length - 1];
+    const grow = last?.[0] === 'regrow' ? last[1] : [];
+    this.edits = new Map(last?.[0] === 'regrow' ? list.slice(0, -1) : list);
+    this.regrow = grow.map((r) => ({ t: r.t, cells: r.cells.slice() }));
+    this.growing = new Set();
+    for (const r of this.regrow) for (let i = 0; i < r.cells.length; i += 2) this.growing.add(r.cells[i]);
     this.chunks.clear();
   }
 }

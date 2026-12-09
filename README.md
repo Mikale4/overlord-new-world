@@ -127,6 +127,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     person's gear (no weapon, armour or ring will go on it), and anything a beast had on from an older save goes back
     into your pack when you load. Every beast or undead you make for your guild works the same way, and its sheet
     names its kind (Beast, Undead, Demon...) (rpg/character.js attrGain, equipProblem; tests/monster_companion.test.mjs).
+    Its class cards speak of its own kind too: they say "As a Magical Beast" (a wolf or other beast's say "as a
+    beast"), never "As a Human", and the Magical Beast feature for each class family it has levels in counts in
+    battle, as a race's does for a person (tests/magical_beast.test.mjs).
   - **Momon's herb trip** is an event you can go and watch as it happens. Stay close to his party for too long and
     Momon warns you off; do it again and he and Nabe fight you (they knock you down, they do not kill you). If
     Nfirea or Momon thinks well of you, you can ask to come along instead.
@@ -520,8 +523,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   dullahan battle maid, wears her head on her neck, held on by her choker, and can take it off. So a Dullahan's head
   sits on its collar by default, as hers does. The Race row also lets you carry it in your arm or have it float
   above the collar; those two are this game's own.
-- 35 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
-  Frost Giant, Naga, Zern, Lizardman, Birdman, Werewolf, Dragonoid, Frost Dragon, Vampire, Skeleton, Zombie,
+- 36 races (Human, Half-Elf, Elf, Dark Elf, Dwarf, Goblin, Orc, Ogre, Minotaur, Troll, Beastman, Bafolk, Quagoa,
+  Frost Giant, Naga, Zern, Lizardman, Birdman, Werewolf, Dragonoid, Frost Dragon, Magical Beast, Vampire, Skeleton, Zombie,
   Dullahan, Death Knight, Ghost, Demon, Succubus, Angel, Insectoid, Slime, Brain Eater, Doppelganger, Automaton). Each
   has its own stats, resistances, immunities, weaknesses (e.g. undead and sunlight, holy damage, poison immunity)
   and how society treats it. Race traits are all real rules: elves get +10 evasion in battles fought in the forest,
@@ -623,8 +626,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   [Ghost](https://overlordmaruyama.fandom.com/wiki/Ghost), [Demon](https://overlordmaruyama.fandom.com/wiki/Demon),
   [anibase: Albedo](https://anibase.net/en/character/1JQMD/Albedo) and the
   [Wikipedia list of characters](https://en.wikipedia.org/wiki/List_of_Overlord_(novel_series)_characters).
+- **Magical Beast** (the kind the Wise King of the Forest is: an animal in which mana has pooled over a long life,
+  grown big, long-lived and able to speak; Hamsuke is the only one of her shape, so you are not drawn as her):
+  +2 Strength and Constitution, +1 Wisdom, −2 Intelligence, −1 Charisma; shunned in towns; +10% max HP, +1 defence,
+  +1 move, +5 accuracy, −3 evasion; mind effects 25% weaker; darkvision. It always fights with claws and fangs,
+  which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet, and cannot be a
+  Ranger, Gunner, Samurai, Alchemist, Thief or Bard; it cannot ride a horse or wear a disguise. A Fighter's Shield
+  Bash it makes with its armoured brow, as a frost dragon makes it with a wing. It lives some 300
+  years. Its line: Magical Beast (Tail Swipe; Guard at 3), then Elder Beast at level 25 (Sovereign Roar; Fortress),
+  with branches Warbeast (Savage Maul; Whirlwind) and Sage Beast (Mana Flare; Magic Shield). Like the races above it
+  has a feature for each class family, racial skills in a form for every calling, a starting kit and townsfolk's
+  lines of its own. **Its look** (this game's own): a four-legged body with a fur colour, glowing mana markings,
+  horns, ear and mane shapes and a tail of your choosing; it grows bigger with level, and barding you put on is drawn
+  on it (render/beasts.js; tests/magical_beast.test.mjs).
 - **The same class plays differently for every race.** Classes fall into seven families (warriors, rangers, rogues,
-  priests, arcane casters, druids, monks), and each of the 35 races has its own feature for each family: 245 racial
+  priests, arcane casters, druids, monks), and each of the 36 races (and the beasts that serve you) has its own
+  feature for each family: 259 racial
   class features, all different within a family. You pick one up with your first level in that family. They are real
   numbers and battle traits on the character sheet, for example:
   - a Dwarf warrior holds the line (Guard Stance), but a Dwarf mage's armour spoils fewer spells;
@@ -771,7 +788,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Each branch has its own signature skill. Caster branches add half caster levels to their tradition. The level-up
     screen shows your race's branches with what each still needs. The Arch Devil, which used to give nothing, now
     teaches Brimstone Rain.
-- 877 abilities: 245 racial class features; 181 calling forms of racial abilities; and 451 other skills, passives and
+- 906 abilities: 259 racial class features; 188 calling forms of racial abilities; and 459 other skills, passives and
   spells, including the racial and branch classes' own. Spells of tiers 1–7 and 10 are gated by caster level. Every
   base class starts with a passive (Combat Training, Brawn, Keen Eye, Nimble, Devotion, Arcane Well, Nature's Bond,
   Unarmoured Discipline, Bushido, Firearms Training, Alchemical Lore, Bardic Lore, Ancestors' Ward). Rangers and
@@ -1007,7 +1024,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       mercenary captain, an assassin, a rogue Scripture caster, and a necromancer above Adamantite. Each poster rolls a
       name ("Sigrun 'Red Hand' Dunkel"), a crime and where they were last seen. Some say dead or alive, and some want
       them alive for trial. Beaten, a felon is at your feet and you choose:
-      - bring them in alive: half as much again, or the full bounty on an alive-only poster;
+      - bring them in alive: half as much again, or the full bounty on an alive-only poster. This can go wrong. The
+        choice shows the chance (from 12% up to 60%: lower the more levels you have over them, higher for quick
+        hands like bandits and workers) that they work the rope loose. If they do, some 15 to 45 minutes later,
+        while the others are looking the other way, they come at you: a fight you take alone and caught off guard,
+        with them at 60% of their health. Win and you choose again: bind them tighter (the alive pay) or finish
+        them (the dead pay). Lose or flee and they are gone, the contract fails, and the guild thinks less of you.
+        Walking them up to the guild's counter before then does not save you: the clerk sees the rope hanging
+        loose and you fight there (tests/felon_escape.test.mjs);
       - finish them: the full bounty, or half if the poster wanted them alive;
       - take their bribe and let them go: 60% of the bounty in coin. You lose karma and guild standing, the
         underworld thinks better of you, and the contract is gone.
@@ -1041,9 +1065,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     a big oak 6 or 7 and a giant 10 to 12.
   - **What isn't a tree:** a building's posts, or wood with no leaves on it, loses only the column you strike, as
     before.
-  - **Old saves:** trees cut before this, when a chop took six blocks of one trunk column, left crowns and trunk tops
-    in the air. They are cleared as you come near them. A giant oak still standing on its other columns is left until
-    you chop it again.
+  - **Trees grow back** an in-game hour after you fell them (about three real minutes), block for block as they
+    were, even if you have gone away or saved and loaded since. They wait while you or anyone else stands where they
+    would grow, and leave alone anything you have built in their place.
+  - **Old saves:** every tree chopped in an older save is standing again, whole, when you load it.
+  - **Not on the treetops:** monsters, wanted felons, contract packs and Clementine are put on the ground, under the
+    canopy, never on top of the leaves; so are you when you start deep in the Great Forest, even where tall grass
+    or flowers grow under the trees.
   - Tests: `tests/felling.test.mjs`.
 - A chest's screen sorts what is in it, and what is in your pack beside it when the chest is yours, into sections:
   weapons, armour and clothing, potions, food and drink (raw meat too), herbs, hides, ore and stone, magic and books,
@@ -1359,14 +1387,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
     Ordering a dig away from the lair needs a second to carry it out.
 
-    **Hire hands** (the button beside Dig it out) to speed a dig. Each hand asks a fee to come out, then a wage for
-    every day's labour they actually do, paid from your purse at the end of each day. Your own diggers' work comes
-    first and costs nothing. The wage depends on the work: timbering (dens, larder), cutting rock (hoard chamber,
-    walls, back tunnel), or iron work (armoury, traps, cells). Danger money is added on top: half again in a bandits'
-    cave, double among monsters, triple among the dead. Up to 8 hands can work at once. The choice shows how many
-    days each crew would take and about what it costs. On a room nobody is digging yet, hiring orders the dig too.
-    The hands go home when the room is dug, when you send them home, when you can't pay a day's wage, or when the
-    lair stops being yours.
+    **Hire hands** (the button beside Dig it out): for a steep price, a crew digs the room out at once. The price is
+    the room's days of labour (or what is left of the one being dug) times the day's wage for the work (timbering
+    for dens and larder, cutting rock for the hoard chamber, walls and back tunnel, iron work for the armoury, traps
+    and cells), with danger money (half again in a bandits' cave, double among monsters, triple among the dead), times
+    40 for doing it all at once and keeping quiet, and a quarter more for every room the lair already has. A back
+    tunnel at a monster lair with nothing dug yet costs 320 gold. The materials are still the lair's to find, and
+    ordering the dig from away needs a second, as for any dig.
   - **Raids:** you are warned two days ahead. They come from the old master's kind or, once the lair is talked about,
     from adventurers the Guild sends, a team fit for you and a rank higher after each team that fails. Be there and
     fight alongside the garrison, or let them meet it without you. A lost raid plunders half of everything in the
@@ -3683,8 +3710,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   gapes, its legs stamp and it topples when it dies.
 - Animals are built at the same scale (`js/render/beasts.js`): grey, brown and dark wolves with pale bellies and
   amber eyes; shaggy dire wolves with raised hackles; bristle-backed boars with tusks; bay, chestnut, dapple-grey and
-  black horses with blazes, socks, bridles and saddles; the soul eater's bones, tattered hide and caged soul; and the
-  Wise King of the Forest, silver-white with a serpent's scaled tail. They trot with knees and hocks that fold, open
+  black horses with blazes, socks, bridles and saddles; the soul eater's bones, tattered hide and caged soul; the
+  Wise King of the Forest, silver-white with a serpent's scaled tail; and the skeletal dragon, a dragon's bare bones
+  on four legs, with a long neck and tail of vertebrae, an open ribcage with violet negative energy burning in it,
+  wing-bones half spread with rags of membrane, and a horned skull with cold lights in its sockets (the colours and
+  proportions are this game's). They trot with knees and hocks that fold, open
   their jaws to bite, and fall onto their side when they die. "Detailed models" in Settings switches people and
   animals back to the old blocky models.
 - **The ground follows the land a quarter metre at a time.** Under the blocks the land's height runs smoothly; where

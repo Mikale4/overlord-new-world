@@ -46,7 +46,7 @@ const levelTo = (g, n) => { while (CH.totalLevel(g.S.player) < n) { g.S.player.p
 const TPL = (k) => Q.BOARD_TEMPLATES.find((t) => t.k === k);
 const post = (g, k, seed = 5) => { const q = Q.makeQuestFromTemplate(TPL(k), new RNG(seed), g.S.t); assert.ok(q, `${k} made a quest`); g.S.board.push(q); return q; };
 // a world the entities can stand packs on without loading chunks
-const flat = { hasChunk: () => true, surfaceY: () => 30, isWater: () => false, plan: world.plan };
+const flat = { hasChunk: () => true, surfaceY: () => 30, groundNear: (x, z) => ({ x, y: 30, z }), isWater: () => false, plan: world.plan };
 const KEEP = [...['nazarick', 'goblincamp', 'hideout', 'mine', 'crypt', 'wiseking', 'proving'].map((k) => [PLACES[k].x, PLACES[k].z, 60]), [860, 960, 75]];
 
 test('every contract and poster makes a quest at a real spot, with real monsters, items and patrons', () => {

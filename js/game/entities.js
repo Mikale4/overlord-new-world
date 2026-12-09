@@ -4,6 +4,7 @@ import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } 
 import { moveBody, findPath } from './physics.js';
 import { scheduleFor, resolveAnchor, sleepPlaces, seatAt } from '../sim/npcs.js';
 import { ITEMS } from '../data/items.js';
+import { RACES } from '../data/races.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
 import { regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
@@ -57,8 +58,10 @@ export function lookForChar(c) {
     cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
     // an instrument slung on the back (a bard's lute)
     back: [c.equip.acc1, c.equip.acc2].map((id) => ITEMS[id]?.vis?.back).find(Boolean) || null,
-    // a dragon you play grows as it gains levels, to half again its hatchling size by level 25 (this game's)
-    ...(c.race === 'frost_dragon' ? { scale: 1 + Math.min(0.5, 0.02 * Object.values(c.classes || {}).reduce((a, b) => a + b, 0)) } : {}),
+    // a dragon or a magical beast you play grows as it gains levels, to half again its starting size by level 25
+    // (this game's); a magical beast's armour is drawn as barding over its back
+    ...(RACES[c.race]?.beast ? { scale: 1 + Math.min(0.5, 0.02 * Object.values(c.classes || {}).reduce((a, b) => a + b, 0)) } : {}),
+    ...(RACES[c.race]?.beast === 'magical_beast' ? { barding: body ? body.vis?.armor || 'leather' : null } : {}),
   };
 }
 // Party members you made can have their own bodies: golems, beasts, homunculi, imps, the dead.
@@ -480,13 +483,15 @@ export class Entities {
     const rng = new RNG((Math.random() * 1e9) | 0);
     for (let tries = 0; tries < 6; tries++) {
       const a = rng.float(0, Math.PI * 2), d = rng.float(42, 68);
-      const x = Math.floor(P.x + Math.sin(a) * d), z = Math.floor(P.z + Math.cos(a) * d);
+      let x = Math.floor(P.x + Math.sin(a) * d), z = Math.floor(P.z + Math.cos(a) * d);
       if (x < 4 || z < 4 || x > 1019 || z > 1019) continue;
       if (settlementAt(x, z, SPAWN_CLEAR)) continue;
       if (Math.hypot(x - PLACES.nazarick.x, z - PLACES.nazarick.z) < 80) continue; // sim/hunting.js skips the same ground
       if (!this.g.world.hasChunk(x >> 5, z >> 5)) continue;
-      const y = this.g.world.surfaceY(x, z);
-      if (y == null || this.g.world.isWater(x, y - 1, z) || y > 70) continue;
+      // on the ground (in a wood, under the trees, never up on their crowns)
+      const at = this.g.world.groundNear(x, z), y = at?.y;
+      if (!at || this.g.world.isWater(at.x, y - 1, at.z) || y > 70) continue;
+      x = at.x; z = at.z;
       const key = this.regionKey(x, z);
       let members = this.rollGroup(key, rng);
       if (beaten) { members = members.map(([m, l]) => [m, l + 3]); if (members.length < 4) members.push([...members[members.length - 1]]); }
@@ -498,8 +503,10 @@ export class Entities {
     const pack = { id: 'p' + this.packSeq++, ents: [], state: 'wander', cool: 0, ...o };
     const shown = pack.members.slice(0, pack.show || 4); // a group shows four of its members, unless it says otherwise
     shown.forEach(([mid, , named], i) => {
-      const x = pack.home.x + (i % 2) * 1.5 - 0.5, z = pack.home.z + Math.floor(i / 2) * 1.5 - 0.5;
-      const y = this.groundY(Math.floor(x), Math.floor(z), pack.home.y) ?? pack.home.y;
+      let x = pack.home.x + (i % 2) * 1.5 - 0.5, z = pack.home.z + Math.floor(i / 2) * 1.5 - 0.5;
+      let y = this.groundY(Math.floor(x), Math.floor(z), pack.home.y) ?? pack.home.y;
+      // beside a tree's trunk there is no ground to stand on but up in its crown: stand at the group's spot instead
+      if (y > pack.home.y + 2) { x = pack.home.x - 0.5; z = pack.home.z - 0.5; y = pack.home.y; }
       const m = MONSTERS[mid];
       const ent = this.makeEnt('monster', modelForMonster(mid), x + 0.5, y, z + 0.5, { packId: pack.id, mid, speed: (m.move || 4) * 0.75 + (m.tags.includes('beast') ? 1.2 : 0), name: named || m.name, leader: i === 0, idx: i });
       pack.ents.push(ent);
@@ -538,7 +545,7 @@ export class Entities {
         const [ek, ekk] = (L.entry || L.anchor).split('.');
         const en = plan.meta[ek]?.[ekk] || a;
         const hx = Math.round(en.x + (a.x - en.x) * (0.35 + 0.65 * t)), hz = Math.round(en.z + (a.z - en.z) * (0.35 + 0.65 * t));
-        const hy = a.y ?? this.g.world.surfaceY(hx, hz);
+        const hy = a.y ?? this.g.world.groundNear(hx, hz)?.y ?? this.g.world.surfaceY(hx, hz);
         const yy = this.g.world.surfaceY(hx, hz, hy, 4, 8) ?? hy;
         this.addPack({ members, home: { x: hx, y: yy, z: hz }, r: 4, wander: false, loc: lid, gi, aggro: mk === 'wiseking' ? 14 : 9, ...(L.hostile === false ? { hostile: false } : {}) });
       });
@@ -564,9 +571,9 @@ export class Entities {
         const ring = st.groups.length > 1 ? 13 : 0;
         for (let k = 0; k < 6; k++) { // a dry, standable spot on the ring (or near the middle)
           const a = (gi / st.groups.length) * Math.PI * 2 + 0.6 + k * 0.35, rr = Math.max(0, ring - (k >> 1) * 3);
-          const hx = Math.round(st.site.x + Math.sin(a) * rr), hz = Math.round(st.site.z + Math.cos(a) * rr);
-          const y = w.surfaceY(hx, hz);
-          if (y == null || w.isWater(hx, y - 1, hz)) continue;
+          const at = w.groundNear(Math.round(st.site.x + Math.sin(a) * rr), Math.round(st.site.z + Math.cos(a) * rr));
+          if (!at || w.isWater(at.x, at.y - 1, at.z)) continue;
+          const hx = at.x, hz = at.z, y = at.y;
           this.addPack({ members: CT.packMembers(q, g), home: { x: hx, y, z: hz }, r: 5, wander: false, contract: key, qid: q.id, gi, aggro: 9 });
           break;
         }
@@ -585,7 +592,7 @@ export class Entities {
     if (have && (!want || Math.hypot(have.home.x - want.x, have.home.z - want.z) > 6)) this.removePack(have);
     if (!want || this.packs.some((p) => p.story === 'clementine')) return;
     if (Math.hypot(want.x - P.x, want.z - P.z) > 100 || !this.g.world.hasChunk(want.x >> 5, want.z >> 5)) return;
-    const y = this.g.world.surfaceY(want.x, want.z);
+    const y = this.g.world.groundNear(want.x, want.z)?.y ?? this.g.world.surfaceY(want.x, want.z);
     if (y == null) return;
     this.addPack({ members: [['clementine', MONSTERS.clementine.lvl]], home: { x: want.x, y, z: want.z }, r: 8, wander: true, story: 'clementine', hostile: false });
   }

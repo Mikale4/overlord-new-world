@@ -215,6 +215,7 @@ export const RACES = {
   // (each race and its canon figures are the books'; the numbers, and anything a description marks as this game's, are not)
   frost_dragon: {
     name: 'Frost Dragon', cat: 'Dragon', acceptance: 'hostile', beast: 'frost_dragon', noGear: true, natural: true,
+    gearSlots: ['acc1', 'acc2'], gearWhy: 'A dragon wears nothing but rings and an amulet',
     noClass: ['ranger', 'gunner', 'samurai', 'alchemist', 'thief', 'bard'],
     desc: 'A young dragon of the frozen peaks of the Azerlisia Mountains, of the brood of Olasird\'arc Haylilyal, who took the dwarves\' old capital Feo Berkana. Dragons are the strongest race of the New World and masters of the sky; frost dragons can learn tier magic, and fear fire. You fight with claws, teeth and breath, wear nothing but rings and an amulet, and cannot take up a calling that needs hands (no bows, guns, blades, lockpicks, flasks or lutes).',
     attr: { str: 3, con: 3, int: 1, dex: -2, cha: -2 },
@@ -246,9 +247,22 @@ export const RACES = {
     resist: { mental: 0.5, holy: 1.5 }, immune: [], flying: true, darkvision: true, beguile: 1,
     racial: ['succubus', 'night_queen'],
   },
+  // ---------------- a magical beast ----------------
+  // (the kind is the books': the Wise King of the Forest is one, and she had to be registered at the Adventurers' Guild
+  // before E-Rantel would let her in; how one you play looks, what it can wear, and the numbers, are this game's)
+  magical_beast: {
+    name: 'Magical Beast', cat: 'Magical Beast', acceptance: 'shunned', beast: 'magical_beast', natural: 'Claws and fangs',
+    gearSlots: ['body', 'acc1', 'acc2'], gearWhy: 'A magical beast has no hands: only armour made into barding, rings and an amulet',
+    noClass: ['ranger', 'gunner', 'samurai', 'alchemist', 'thief', 'bard'],
+    desc: 'An animal in which mana has pooled over a long life, the kind the Wise King of the Forest is: grown big, long-lived, able to speak and, the cleverest, to cast. (She is the only one of her shape; you are your own.) You walk on four legs, fight with claws, fangs and tail, and grow as you gain levels. Towns are wary of a beast that walks in alone, but most people only stare. You can wear armour made into barding, rings and an amulet, and cannot take up a calling that needs hands (no bows, guns, blades, lockpicks, flasks or lutes).',
+    attr: { str: 2, con: 2, wis: 1, int: -2, cha: -1 },
+    traits: ['Magical beast: +10% max HP and +1 defence', 'Claws and fangs: you always fight with them, and they hit harder as you grow', 'Four legs: +1 move in battle', 'Beast senses: +5 accuracy', 'Mana-steeped: mind-affecting effects 25% weaker', 'No hands: barding, rings and an amulet only; no bows, guns, blades, flasks or lutes', 'Big: −3 evasion', 'Darkvision'],
+    resist: { mental: 0.75 }, immune: [], hpPct: 0.1, def: 1, move: 1, acc: 5, eva: -3, darkvision: true,
+    racial: ['magical_beast', 'elder_beast'],
+  },
 };
 
-export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'frost_dragon', 'vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost', 'demon', 'succubus', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
+export const RACE_ORDER = ['human', 'half_elf', 'elf', 'dark_elf', 'dwarf', 'goblin', 'orc', 'ogre', 'minotaur', 'troll', 'beastman', 'bafolk', 'quagoa', 'frost_giant', 'naga', 'zern', 'lizardman', 'birdman', 'werewolf', 'dragonoid', 'frost_dragon', 'magical_beast', 'vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost', 'demon', 'succubus', 'angel', 'insectoid', 'slime', 'brain_eater', 'doppelganger', 'automaton'];
 
 // Where a new character can wake up.
 export const ORIGINS = {

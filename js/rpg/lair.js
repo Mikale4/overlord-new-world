@@ -8,8 +8,9 @@
 //
 // Only the peoples the cities hate or shun may hold one (the others found guilds), and nobody holds a lair and leads
 // a guild both. A lair can be dug out and walled (ROOMS), never built up with houses; it is paid for in materials and
-// the members' labour, not coin; and it has no hired hands: members are the old master's followers, those of the
-// story who yield to you, wild monsters you beat who submit, captives, and their kin who come to serve.
+// the members' labour (or a crew's, hired at a steep price to dig a room out at once); and nobody is hired to serve
+// in it: members are the old master's followers, those of the story who yield to you, wild monsters you beat who
+// submit, captives, and their kin who come to serve.
 //
 // Pure rules on the save state S (S.lair). The game layer (game/game.js) makes the members as characters, plays the
 // fights, and shows what happens; this file decides what does.
@@ -283,58 +284,48 @@ export function orderDig(S, room, atLair) {
   return null;
 }
 
-// Hired hands (the Lair tab's Hire hands): labourers from outside who come for a while to speed a dig. Each asks a fee
-// to come out, then a wage for every day's labour they do (a part of a day for a part), paid from your purse at the
-// end of each day; what your own diggers do first costs nothing. They go home when the room is dug, when you send them
-// home, when you cannot pay them, or when the lair is no longer yours. The wage is the work's (timbering, cutting rock,
-// or iron work, a smith's) times the danger money working there is worth: a bandits' cave, monsters, or the dead.
+// Hired hands (the Lair tab's Hire hands): a crew from outside, as many as the job takes, who dig the whole room out at
+// once, working day and night, for a price to match. It is what the labour (what is left of it, on a room being dug)
+// would come to at the work's day rate (timbering, cutting rock, or iron work, a smith's), times the danger money
+// working there is worth (a bandits' cave, monsters, or the dead), times RUSH for all of it at once and nothing said
+// afterwards; and each room the lair has already makes the next dearer (deeper, further from the mouth). The
+// materials are still the lair's to find, as for any dig.
 export const WORK = { dig: { name: 'digging and timbering', wage: 30 }, rock: { name: 'cutting rock', wage: 40 }, iron: { name: 'iron work', wage: 60 } };
-export const HANDS = { max: 8, crews: [2, 4, 8] };
+export const RUSH = 40;
 export const handsDanger = (D) => (D?.undead ? { x: 3, why: 'danger money for working among the dead' }
   : D?.outlaw ? { x: 1.5, why: 'a little more for keeping quiet about a bandits\' cave' } : { x: 2, why: 'danger money for working among monsters' });
 export const handWage = (S, room) => Math.round(WORK[ROOMS[room].work].wage * handsDanger(lairDef(S)).x);
-export const handFee = (S, room) => Math.round(handWage(S, room) / 2);
-// Can n more hands be hired for this room now? For the room being dug, they join that dig; with nothing being dug, the
-// room is ordered dug and they are hired for it in one go (so it needs what ordering it needs).
-export function hireCheck(S, room, atLair, n = 1) {
+// the days of labour a crew would take on: the room's, or what is left of the one being dug
+export const hireLabour = (S, room) => (S.lair?.dig?.room === room ? S.lair.dig.left : ROOMS[room]?.labour || 0);
+export function hirePrice(S, room) {
+  const dug = Object.values(S.lair?.rooms || {}).reduce((a, b) => a + b, 0);
+  return Math.round(Math.ceil(hireLabour(S, room) * 10) / 10 * handWage(S, room) * RUSH * (1 + 0.25 * dug));
+}
+// Can a crew be hired to dig this room out now? The room being dug, they finish; with nothing being dug, the room is
+// ordered dug and they do all of it (so it needs what ordering it needs).
+export function hireCheck(S, room, atLair) {
   const L = S.lair, R = ROOMS[room], out = [];
   if (!holds(S)) return ['You hold no lair.'];
   if (!R) return ['No such room.'];
-  if (L.dig && L.dig.room !== room) return [`The ${ROOMS[L.dig.room].name.toLowerCase()} is being dug: hands can only be hired for that.`];
+  if (L.dig && L.dig.room !== room) return [`The ${ROOMS[L.dig.room].name.toLowerCase()} is being dug: a crew can only be hired to finish that.`];
   if (!L.dig) out.push(...digCheck(S, room, atLair));
   else if (!atLair && !ofRank(S, 'second').length) out.push('Nobody is there to take them on: be at the lair, or name a second.');
-  const have = L.dig?.hands?.n || 0;
-  if (have + n > HANDS.max) out.push(have >= HANDS.max ? `${HANDS.max} hired hands are as many as can work there at once.` : `Only ${HANDS.max - have} more can work there at once.`);
-  const fee = handFee(S, room) * n;
-  if ((S.coin || 0) < fee) out.push(`${n} hand${n > 1 ? 's ask' : ' asks'} ${fmtCoins(fee)} to come out; you have ${fmtCoins(S.coin || 0)}.`);
+  const price = hirePrice(S, room);
+  if ((S.coin || 0) < price) out.push(`A crew asks ${fmtCoins(price)} to dig it out at once; you have ${fmtCoins(S.coin || 0)}.`);
   return out;
 }
-// The crews worth offering: more than the labour left would only stand about (they cost their fee all the same).
-export function hireCrews(S, room) {
-  const L = S.lair, left = L?.dig?.room === room ? L.dig.left : ROOMS[room]?.labour || 0, space = HANDS.max - (L?.dig?.hands?.n || 0);
-  return [...new Set(HANDS.crews.map((n) => Math.min(n, space, Math.max(1, Math.ceil(left)))))].filter((n) => n > 0);
-}
-export function hireHands(S, room, n, atLair) {
-  const why = hireCheck(S, room, atLair, n);
+export function hireHands(S, room, atLair) {
+  const why = hireCheck(S, room, atLair);
   if (why.length) return why[0];
-  const L = S.lair;
+  const L = S.lair, price = hirePrice(S, room);
   if (!L.dig) { const err = orderDig(S, room, atLair); if (err) return err; }
-  const wage = handWage(S, room), fee = handFee(S, room) * n;
-  S.coin -= fee;
-  const H = (L.dig.hands ||= { n: 0, wage, paid: 0, done: 0 });
-  H.n += n; H.wage = wage; H.paid += fee;
-  note(S, S.t, `You hired ${n} hand${n > 1 ? 's' : ''} to dig the ${ROOMS[room].name.toLowerCase()} (${fmtCoins(fee)} to come out, then ${fmtCoins(wage)} for each day's labour).`);
+  S.coin -= price;
+  L.rooms[room] = (L.rooms[room] || 0) + 1; L.dig = null;
+  note(S, S.t, `You paid a crew ${fmtCoins(price)} to dig the ${ROOMS[room].name.toLowerCase()} out at once, and it is done.`);
   return null;
 }
-export function sendHandsHome(S) {
-  const H = S.lair?.dig?.hands;
-  if (!H) return 'No hired hands are at work.';
-  note(S, S.t, `You sent the ${H.n} hired hand${H.n > 1 ? 's' : ''} home (${fmtCoins(H.paid)} paid them in all).`);
-  S.lair.dig.hands = null;
-  return null;
-}
-// Days of labour the members set to dig put in each day on a dig, as things stand (not counting hired hands): for the
-// Lair tab's guess at how long one takes.
+// Days of labour the members set to dig put in each day on a dig, as things stand: for the Lair tab's guess at how
+// long one takes.
 export function digPace(S, here) {
   const L = S.lair;
   if (!L) return 0;
@@ -392,18 +383,11 @@ export function daily(S, ctx) {
       else for (const [it, n] of D.gather) put(it, Math.max(1, Math.round(n * f)));
     }
   }
-  // the hired hands do what the members leave, as far as you can pay them (hireHands)
-  const H = L.dig?.hands;
-  if (H?.n > 0) {
-    const want = Math.max(0, Math.min(H.n, L.dig.left - labour)), cost = Math.round(want * H.wage), pay = Math.min(cost, Math.max(0, S.coin || 0));
-    const done = cost ? want * pay / cost : 0, days = Math.round(done * 10) / 10;
-    S.coin -= pay; H.paid += pay; H.done += done; labour += done;
-    if (days > 0) out.log.push(`${H.n} hired hand${H.n > 1 ? 's' : ''} put in ${days} day${days === 1 ? '' : 's'}' labour on the ${ROOMS[L.dig.room].name.toLowerCase()}, for ${fmtCoins(pay)}.`);
-    if (pay < cost) { out.log.push('You could not pay the hired hands in full, and they went home.'); note(S, t, 'The hired hands went home unpaid.'); L.dig.hands = null; out.unpaid = true; }
-  }
+  // hands hired by the day (before a crew dug a room out at once: hireHands) were paid as they went: they go home
+  if (L.dig?.hands) delete L.dig.hands;
   if (L.dig && labour > 0) {
     L.dig.left = Math.max(0, L.dig.left - labour);
-    if (L.dig.left <= 0) { const r = L.dig.room; if (L.dig.hands) out.log.push(`The hired hands were paid off (${fmtCoins(L.dig.hands.paid)} in all) and went home.`); L.rooms[r] = (L.rooms[r] || 0) + 1; out.built = r; L.dig = null; out.log.push(`The ${ROOMS[r].name.toLowerCase()} ${ROOMS[r].name.endsWith('s') ? 'are' : 'is'} dug out.`); note(S, t, `The ${ROOMS[r].name.toLowerCase()} finished.`); }
+    if (L.dig.left <= 0) { const r = L.dig.room; L.rooms[r] = (L.rooms[r] || 0) + 1; out.built = r; L.dig = null; out.log.push(`The ${ROOMS[r].name.toLowerCase()} ${ROOMS[r].name.endsWith('s') ? 'are' : 'is'} dug out.`); note(S, t, `The ${ROOMS[r].name.toLowerCase()} finished.`); }
   }
   const goods = Object.entries(got).map(([it, n]) => `${n} ${ITEMS[it].name.toLowerCase()}`);
   if (goods.length) out.log.push(`Into the hoard: ${goods.join(', ')}.`);
@@ -556,7 +540,6 @@ export function usurped(S, id, t, stepped = false) {
   L.challenge = null;
   L.lost = { by: id, t, stepped };
   L.raid = null;
-  if (L.dig) L.dig.hands = null; // hired hands do not stay to work for whoever has it now
   if (id && L.m[id]) L.m[id].accepted = false;
   note(S, t, stepped ? `You stepped down. ${S.companions[id]?.name || 'Your second'} rules ${LAIRS[L.id].name} now.` : `${S.companions[id]?.name || 'A challenger'} beat you and took ${LAIRS[L.id].name}.`);
 }

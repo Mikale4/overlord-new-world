@@ -3,7 +3,7 @@
 import { CLASSES, ARMOR_RANK } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
-import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId } from '../data/raceclass.js';
+import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } from '../data/raceclass.js';
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
@@ -111,10 +111,37 @@ export function callingSwap(c, id, calling = callingOf(c)) { return FORM_OF[id]?
 // would otherwise burn it.
 const energyKey = (race) => RACE_ENERGY[race] || (RACES[race]?.undead ? 'death' : null);
 export function raceSwap(c, id) { return ENERGY[energyKey(c.race)]?.swap[id] || id; }
+// Whose class features a character gets: its race's, or, for a monster in your service (kept as a person of no race
+// in particular), its own kind's: Hamsuke's, or a beast's (data/raceclass.js KINDS).
+export function featureRace(c) {
+  if (c.monster && MONSTER_KIND[c.monster]) return MONSTER_KIND[c.monster];
+  if (c.beast) return 'beast';
+  return c.race;
+}
+// "As a Human", "As an Elf", "As the Wise King of the Forest": who a class card says the feature is for
+export function featureAs(c) {
+  const k = featureRace(c), name = KINDS[k] ? null : RACES[k]?.name || k;
+  return KINDS[k]?.as || `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
+}
 // The racial class features this character has: one per class family they have a level in.
 export function raceFeatures(c) {
-  const fams = new Set(Object.keys(c.classes || {}).map((k) => FAMILY[k]).filter(Boolean));
-  return [...fams].filter((f) => RACE_CLASS[c.race]?.[f]).map((f) => rcId(c.race, f));
+  const r = featureRace(c), fams = new Set(Object.keys(c.classes || {}).map((k) => FAMILY[k]).filter(Boolean));
+  return [...fams].filter((f) => RACE_CLASS[r]?.[f]).map((f) => rcId(r, f));
+}
+// What a monster in your service takes from its classes (game.js monsterAlly): not their skills, which are for a
+// person's hands, but its kind's feature for each kind of training, switched on as derived() switches them on.
+export function kindMods(c) {
+  const ids = new Set(raceFeatures(c));
+  if (!ids.size) return null;
+  const on = derived(c).passives.filter((p) => p.active && ids.has(p.id)).map((p) => p.mods);
+  if (!on.length) return null;
+  const out = { traits: [], resist: {} };
+  for (const m of on) for (const [k, v] of Object.entries(m)) {
+    if (k === 'traits') out.traits.push(...v);
+    else if (k === 'resist') for (const [t, r] of Object.entries(v)) out.resist[t] = (out.resist[t] ?? 1) * r;
+    else if (typeof v === 'number') out[k] = (out[k] || 0) + v;
+  }
+  return out;
 }
 // The feature a race gets from a class (its family's), and the race's kind of divine energy.
 export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f && RACE_CLASS[race]?.[f] ? rcId(race, f) : null; }
@@ -223,9 +250,10 @@ export function weaponOf(c) {
     return it;
   }
   if (RACES[c.race]?.natural) {
-    // a dragon's own claws and teeth: they grow with its level, and monk training adds to them as it does to a fist
-    const f = fistDamage(c), L = totalLevel(c), d = [f[0] + 3 + Math.floor(L * 0.3), f[1] + 6 + Math.floor(L * 0.6)];
-    return { id: null, name: 'Claws and teeth', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: d, dtype: 'slash', matk: 0, fist: d, natural: true };
+    // a dragon's (or a magical beast's) own claws and teeth: they grow with its level, and monk training adds to them
+    // as it does to a fist
+    const f = fistDamage(c), L = totalLevel(c), d = [f[0] + 3 + Math.floor(L * 0.3), f[1] + 6 + Math.floor(L * 0.6)], nat = RACES[c.race].natural;
+    return { id: null, name: typeof nat === 'string' ? nat : 'Claws and teeth', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: d, dtype: 'slash', matk: 0, fist: d, natural: true };
   }
   return { id: null, name: 'Unarmed', weapon: { ...WEAPONS.wraps, unarmed: true, vis: 'none' }, dmg: fistDamage(c), dtype: 'blunt', matk: 0, fist: fistDamage(c) };
 }
@@ -803,7 +831,8 @@ export function equipProblem(c, id, slot) {
   // with a person's weapons, armour or rings
   if (!wearsGear(c)) return `${c.name || 'A beast'} fights in its own body, with tooth and claw: it has no use for a person's gear`;
   if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
-  if (RACES[c.race]?.noGear && !['acc1', 'acc2'].includes(slotFor(it, c))) return 'A dragon wears nothing but rings and an amulet';
+  // a body with no hands (a dragon, a magical beast) wears only what its race allows
+  if (RACES[c.race]?.gearSlots && !RACES[c.race].gearSlots.includes(slotFor(it, c))) return RACES[c.race].gearWhy;
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
   if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
@@ -1036,7 +1065,7 @@ export function disguiseLevel(c) {
   if (['frost_giant', 'naga', 'birdman'].includes(c.race)) d *= 0.4; // and no cloak hides a giant, a serpent's tail or wings
   if (['death_knight', 'succubus'].includes(c.race)) d *= 0.6; // a Death Knight's size and red eyes; a succubus's wings and horns
   if (c.race === 'ghost') d *= 0.3; // you can see through a ghost
-  if (RACES[c.race]?.noGear) d = 0; // nothing hides a dragon
+  if (RACES[c.race]?.beast) d = 0; // nothing hides a dragon, or a beast on four legs
   // to the hundredth, so the lines drawn on it hold as written: 0.7 + 0.1 + 0.15 is 0.95 exactly, and the
   // Traveller's Hood alone leaves you 0.3 exposed, not 0.30000000000000004 (which read as "a monster" to anyone
   // checking for more than 0.3)

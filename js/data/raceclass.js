@@ -361,7 +361,34 @@ export const RACE_CLASS = {
     nature: { name: 'Night Garden', flavour: 'Night-flowers open as you pass.', mods: { natkPct: 0.07, mdef: 2 } },
     monk: { name: 'Dancer\'s Kick', flavour: 'Every blow looks like a step in a dance.', mods: { when: 'unarmed', atkFlat: 1, crit: 4 } },
   },
+  // a magical beast: one you play (data/races.js), and the Wise King of the Forest, who is one too (her class cards
+  // read these through character.featureRace, and in battle they count through game.js monsterAlly)
+  magical_beast: {
+    martial: { name: 'Beast of Legend', flavour: 'Mana pooled over a long life makes a magical beast big, tough and hard to shift; the Wise King held the south of the forest for two hundred years by strength alone.', mods: { hpPct: 0.1, def: 2, fort: 2 } },
+    hunter: { name: 'Twitching Whiskers', flavour: 'Whiskers, ears and a nose that feel the air move before any eye sees what moved it.', mods: { acc: 6, eva: 2 } },
+    shadow: { name: 'Den and Pounce', flavour: 'A beast that digs its own den knows every fold of the ground to hide in, and how to come out of it fast.', mods: { eva: 5, crit: 4 } },
+    divine: { name: 'Blessing of the Old Wood', flavour: 'The spirits of the wild places favour the old beasts that rule them, and their favour mends you slowly.', mods: { regen: 0.02, mdef: 2 } },
+    arcane: { name: 'Mana-Steeped', flavour: 'Mana has pooled in your body for years: spells slide off what is already full of it, and your own come stronger.', mods: { mdef: 3, matkPct: 0.06 } },
+    nature: { name: 'Ruler of the Wood', flavour: 'The wood a magical beast rules answers it: its roots and herbs keep you strong.', mods: { hpPct: 0.05, regen: 0.02 } },
+    monk: { name: 'Lashing Tail', flavour: 'Your tail is a weapon of its own, and lashes at anyone who comes close.', mods: { when: 'unarmed', counter: 0.15, atkFlat: 2 } },
+  },
+  beast: { // a tamed or lair beast: wolves, boars and the like
+    martial: { name: 'Thick Hide', flavour: 'Trained to fight beside soldiers, it learns to take a blow and keep coming.', mods: { hpPct: 0.1, def: 1 } },
+    hunter: { name: 'Hunting Instinct', flavour: 'It knows how to run prey down and where to bite.', mods: { acc: 5, crit: 4 } },
+    shadow: { name: 'Stalker', flavour: 'Low to the ground and silent until it strikes.', mods: { eva: 4, crit: 5 } },
+    divine: { name: 'Temple Beast', flavour: 'Raised near a shrine, it stands steadier than a wild animal against what is not natural.', mods: { mdef: 3, fort: 2 } },
+    arcane: { name: 'Familiar\'s Sense', flavour: 'Kept close to magic, it has learned to shake spells off.', mods: { mdef: 4 } },
+    nature: { name: 'Wild Heart', flavour: 'Still close to the wild it came from: its wounds close fast.', mods: { regen: 0.02, hpPct: 0.05 } },
+    monk: { name: 'Fang and Claw', flavour: 'Every part of it is a weapon.', mods: { atkFlat: 2, counter: 0.1 } },
+  },
 };
+// The kinds above that are not races (data/races.js): their names, and how a class card says "as one of them".
+// (A tamed or lair beast is kept as a person of no race in particular: it fights in its own body, game.js monsterAlly.)
+export const KINDS = {
+  beast: { name: 'Beast', as: 'a beast' },
+};
+// A monster in your service whose class features are a race's (character.featureRace): Hamsuke is a magical beast.
+export const MONSTER_KIND = { hamsuke: 'magical_beast' };
 
 // Plain words for the numbers, so the text can never disagree with the effect.
 const WHEN_TEXT = { ranged: 'With a ranged weapon in hand', sword: 'With a sword in hand', shield: 'With a shield', unarmed: 'Fighting with bare fists (wraps and knuckles count)', armoured: 'In medium or heavy armour', light: 'In light armour or none', unarmoured: 'Wearing nothing heavier than cloth' };

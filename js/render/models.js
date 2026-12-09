@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { RNG, hashStr } from '../core/math.js';
 import { buildFolk, rigFolk, FOLK_S, raceHair } from './folk.js';
-import { buildBeast, buildDragon } from './beasts.js';
+import { buildBeast, buildBeastRace } from './beasts.js';
 import { buildHorror } from './horror.js';
 
 const S = 0.0625; // voxel size in metres
@@ -109,6 +109,8 @@ export const RACE_LOOK = {
   zern: { skins: [0x6a5a2a, 0x3a4a2a, 0x6a2a1a, 0x2a3a4a], noHair: true, ownHead: true, zern: true, shell: 0x8a6a2a, eyes: 0xe04030, skinLabel: 'Shell' },
   // a frost dragon you play is drawn as a dragon, by render/beasts.js (dragonModel below), in the colours chosen
   frost_dragon: { skins: [0xb9d3e3, 0xe8eef2, 0x9cbcd4], noHair: true, beast: 'frost_dragon', belly: 0xeef4f7, eyes: 0xa8ecff },
+  // a magical beast you play is drawn on four legs too (render/beasts.js magicalBeast), its own shape, not the Wise King's
+  magical_beast: { skins: [0x9a7a52, 0x6a6a72, 0xe8e2d4, 0x4a3426, 0xc8843a], noHair: true, beast: 'magical_beast', mark: 0x5ad8ff, eyes: 0x8af0ff, skinLabel: 'Fur' },
   // a Death Knight: huge and rotting with red eye-lights (the books'); the veins of light are this game's
   death_knight: { skins: [0x6a6e5e, 0x5e5a52, 0x7a746a], noHair: true, zombie: true, bulky: true, scale: 1.3, eyes: 0xff2a1a },
   // a ghost: pale and half seen through, drifting on a wisp where the legs were (this game's design)
@@ -150,7 +152,7 @@ export function randomLook(seed, race = 'human', o = {}) {
 }
 export const LOOK_EXTRAS = ['back', 'eyes', 'eye2', 'freckles', 'scar', 'paint', 'earring', 'height', 'build', 'wings', 'noHalo', 'horns', 'tailCol', 'ears', 'feature',
   'head', 'wingPairs', 'tusks', 'crest', 'antennae', 'core', 'wear', 'stitches', 'fangs', 'ring', 'feelers', 'joints', 'face', 'headShape', 'shadowFace', 'lines', 'baby', 'teen',
-  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore', 'faceMask', 'wisp', 'veins'];
+  'nose', 'warts', 'beast', 'tuft', 'pattern', 'rime', 'ore', 'faceMask', 'wisp', 'veins', 'mane', 'tailShape'];
 // the race features townsfolk are sometimes drawn with (looks.js offers them all at creation)
 const VARIETY = { lizardman: ['crest', ['frill', 'spines', 'none']], goblin: ['ears', ['torn', 'low']], orc: ['tusks', ['long', 'broken']], ogre: ['tusks', ['long', 'broken']],
   insectoid: ['antennae', ['short', 'plumed']], demon: ['horns', ['ram', 'straight', 'small']], elf: ['ears', ['swept', 'low']], dark_elf: ['ears', ['swept', 'low']],
@@ -333,7 +335,7 @@ function folkHumanoid(sp) {
 
 // Build a humanoid. Returns a Group with userData.rig for animation.
 export function humanoid(sp) {
-  if (RACE_LOOK[sp.race]?.beast) return dragonModel(sp, { scale: 0.42 * (sp.scale || 1) }); // a dragon you play is drawn as the dragon it is
+  if (RACE_LOOK[sp.race]?.beast) return dragonModel(sp, { scale: 0.42 * (sp.scale || 1) }); // a dragon or a magical beast you play is drawn as what it is
   if (DETAILED) {
     try { const m = folkHumanoid(sp); m.userData.spec = sp; return m; } catch (e) { if (!folkFailed) console.warn('A detailed model failed; that one is drawn the classic way.', sp, e); folkFailed = true; }
   }
@@ -425,16 +427,18 @@ export function classicHumanoid(sp) {
 }
 
 // A dragon you play, or one of your people who is one (data/races.js frost_dragon): the frost dragons' own body
-// (render/beasts.js) in the colours and horns chosen at creation, a young one's size growing with its racial levels.
+// (render/beasts.js) in the colours and horns chosen at creation, a young one's size growing with its levels. A
+// magical beast likewise, in its own body, with the armour it wears drawn as barding in that armour's colours.
 export function dragonModel(look = {}, o = {}) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const B = buildDragon(look, { scale: o.scale || 0.42 }, mat);
+  const A = look.barding ? ARMOR[look.barding] || ARMOR.leather : null;
+  const B = buildBeastRace(A ? { ...look, barding: { body: look.armorCol ?? A.body, trim: A.trim } } : { ...look, barding: null }, { scale: o.scale || 0.42 }, mat);
   const root = new THREE.Group(); root.add(B.body);
   root.userData.rig = B.rig; root.userData.mat = mat; root.userData.height = B.height; root.userData.weapon = 'none';
   addShadow(root, B.shadow);
   return root;
 }
-// Four-legged creatures (and the six-legged, rigged on four). type: wolf | boar | hamster | soul_eater | horse | roach | roach_king | frost_dragon
+// Four-legged creatures (and the six-legged, rigged on four). type: wolf | boar | hamster | soul_eater | horse | roach | roach_king | frost_dragon | skeletal_dragon
 export function quadruped(type, o = {}) {
   if (DETAILED && !o.color) {
     try {
@@ -460,6 +464,7 @@ export function quadruped(type, o = {}) {
     horse: { c: 0x6a4a30, c2: 0x3a2a1a, bw: 8, bh: 9, bl: 20, leg: 13, head: [5, 7, 9], scale: 1.25, tail: 0x2a1a10 },
     roach: { c: 0x5a3218, c2: 0x8a5a34, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 0.75 },
     roach_king: { c: 0x2a1a12, c2: 0x4a2a18, bw: 7, bh: 3, bl: 14, leg: 2, head: [4, 3, 3], scale: 1.5 },
+    skeletal_dragon: { c: 0xdcd4c0, c2: 0x8a826e, bw: 10, bh: 9, bl: 26, leg: 12, head: [6, 6, 11], scale: 2, bony: true },
   }[type] || {};
   const c = o.color || def.c;
   const g = (part, fn, ox, oy, oz) => new THREE.Mesh(cached('q' + type + part + c, () => fn().geometry(ox, oy, oz)), mat);
@@ -1079,7 +1084,7 @@ export const PRESETS = {
   wisp: { race: 'angel', armor: 'robe', armorCol: 0xf0ecd8, skin: 0xf8f0d8, hair: 0xf0e0a0, scale: 0.55 },
 };
 export function presetModel(name, o = {}) {
-  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
+  if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
   const p = PRESETS[name] || PRESETS.bandit;
   return humanoid(randomLook(o.seed || name, p.race, { ...p, ...o.look }));

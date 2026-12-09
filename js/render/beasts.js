@@ -501,9 +501,192 @@ function frostDragon(M, P) {
   const e = pts[N]; Tl.ell(e[0], e[1], e[2] - 2, 3, 0.7, 3, P.ridge);
 }
 
+// a Skeletal Dragon: a dragon's bones raised by necromancy, the books' undead that no spell of the sixth tier or lower
+// touches (Khajit raised two in E-Rantel's cemetery). Four legs, a long neck and tail of bare vertebrae, an open ribcage
+// with the negative energy that moves it burning inside, wing-bones half spread with rags of membrane on them, and a
+// horned skull with cold lights in its sockets. The colours and every proportion are this game's.
+function skeletalDragon(M) {
+  const L = 18, cy = L + 13, bone = 0xdcd4c0, boneD = 0xaaa08a, old = 0x8a826e, rag = 0x2c2832, horn = 0x4a443c;
+  const eyeC = glow(0x9ab8ff), soul = glow(0x7a5aff), core = glow(0xc8b8ff);
+  const boneC = (x, y, z) => { const h = H(x, y, z); return h < 0.2 ? boneD : h > 0.93 ? old : bone; };
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const T = M.part('torso', null, [0, L, 0]);
+  // the spine: a chain of vertebrae from the root of the tail to the shoulders, each with a spine on top
+  const spineY = (z) => cy + 8 + Math.sin(((z + 22) / 40) * Math.PI) * 1.5;
+  path(T, [[0, spineY(-22), -22, 0.8], [0, spineY(0), 0, 0.8], [0, spineY(17), 17, 0.8]], boneC);
+  for (let z = -22; z <= 17; z += 2) { const y = spineY(z); T.ell(0, y, z, 1.6, 1.3, 0.8, boneC); T.line(0, y + 1, z, 0, y + 3 + (z > -8 && z < 10 ? 1 : 0), z - 1, boneD); }
+  // the ribs: arches down each side to a breastbone, with the dark power that moves it burning in the cage
+  T.ell(0, cy, 2, 4.5, 5, 7, (x, y, z) => (H(x, y, z) < 0.45 ? soul : null));
+  T.ell(0, cy, 2, 2, 2.4, 3, core);
+  for (let z = -10; z <= 13; z += 3) for (let q = 0.2; q <= 2.85; q += 0.05) for (const s of [-1, 1]) {
+    const rx = 10 - Math.abs(z - 2) * 0.16;
+    T.set(s * Math.sin(q) * rx, cy + Math.cos(q) * 8.5, z - q * 0.6, (q * 10) % 3 < 1 ? boneD : bone);
+  }
+  path(T, [[0, cy - 8.5, -9, 1], [0, cy - 8, 13, 1.3]], boneC);
+  // the pelvis and the shoulder blades
+  T.ell(0, cy + 5, -19, 7, 4, 5, boneC).cut(-3, cy + 2, -22, 3, cy + 5, -16);
+  for (const s of [-1, 1]) T.ell(s * 8.5, cy + 4, 12, 1.2, 5, 3.5, boneC);
+  // the neck: a long S of vertebrae rising forward to the skull
+  const HP = [0, L + 36, 37], neck = [];
+  for (let i = 0; i <= 14; i++) { const t = i / 14; neck.push([0, spineY(17) + (HP[1] - spineY(17)) * Math.sin((t * Math.PI) / 2) - Math.sin(t * Math.PI) * 1.5, 17 + (HP[2] - 17) * t]); }
+  path(T, neck.map((p) => [...p, 0.9]), boneC);
+  neck.forEach(([x, y, z], i) => { T.ell(x, y, z, 1.9 - i * 0.05, 1.2, 0.8, boneC); if (i % 2 === 0) T.line(x, y + 1, z, x, y + 2.5, z - 1, boneD); });
+  // the wings: arm-bones raised high, long finger-bones fanning back and down, rags of the old membrane between them
+  for (const s of [-1, 1]) {
+    const sh = [s * 9, cy + 5, 11], el = [s * 17, cy + 19, 8], wr = [s * 24, cy + 27, 0];
+    path(T, [[...sh, 1.5], [...el, 1.2]], boneC); path(T, [[...el, 1.1], [...wr, 0.9]], boneC);
+    T.ell(...el, 1.7, 1.7, 1.7, boneD); T.ell(...wr, 1.5, 1.5, 1.5, boneD);
+    path(T, [[...wr, 0.7], [s * 25, cy + 31, 3, 0.3]], horn); // the claw at the wrist
+    const tips = [[s * 39, cy + 17, -9], [s * 38, cy + 5, -19], [s * 31, cy - 3, -26], [s * 20, cy + 1, -28]];
+    for (const tip of tips) { const mid = lerp(wr, tip, 0.55); path(T, [[...wr, 0.85], [mid[0], mid[1] + 1.5, mid[2], 0.6], [...tip, 0.3]], boneC); T.ell(...mid.map((v, k) => (k === 1 ? v + 1.5 : v)), 0.9, 0.9, 0.9, boneD); }
+    for (let i = 0; i + 1 < tips.length; i++) for (let k = 2; k <= 19; k++) {
+      const t = k / 20, a = lerp(wr, tips[i], t), b = lerp(wr, tips[i + 1], t), n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+      const sag = Math.sin(t * Math.PI) * 1.5;
+      for (let j = 1; j < n; j++) { const p = lerp(a, b, j / n), h = H(Math.round(p[0]), Math.round(p[1] - sag), Math.round(p[2])); if (h < 0.12 + (1 - t) * 0.45) T.set(p[0], p[1] - sag * Math.sin((j / n) * Math.PI), p[2], h < 0.05 ? 0x3e3842 : rag); }
+    }
+  }
+  // the skull: long and flat, with sockets lit from inside, horns swept back, every tooth bare
+  const hy = L + 6, hz = 6; // the skull sits this far above and ahead of where a living frost dragon's would
+  const Hd = M.part('head', 'torso', HP);
+  Hd.ell(0, hy + 33, hz + 34, 5, 4.2, 5.6, boneC);
+  path(Hd, [[0, hy + 32.4, hz + 37, 3.6], [0, hy + 31.6, hz + 47, 2.4]], boneC);
+  for (const s of [-1, 1]) {
+    Hd.ell(s * 3.2, hy + 35.6, hz + 37, 1.7, 1, 2.8, boneD);
+    const x = sideX(Hd, s, hy + 34, hz + 37);
+    if (x != null) { Hd.cut(x - (s > 0 ? 1 : 0), hy + 33, hz + 36, x + (s < 0 ? 1 : 0), hy + 35, hz + 38); Hd.set(x - 2 * s, hy + 34, hz + 37, eyeC).set(x - 2 * s, hy + 34, hz + 38, eyeC); }
+    const xt = sideX(Hd, s, hy + 33, hz + 32); if (xt != null) Hd.cut(xt, hy + 32, hz + 31, xt, hy + 33, hz + 33); // the hole behind the eye
+    path(Hd, [[s * 2.8, hy + 36, hz + 33, 1.5], [s * 4.6, hy + 39.5, hz + 28, 1.1], [s * 5.6, hy + 41, hz + 21, 0.8], [s * 5.6, hy + 40, hz + 15, 0.4]], (xx, y, z) => (z < hz + 24 ? horn : boneD));
+    path(Hd, [[s * 4.2, hy + 32, hz + 32, 0.9], [s * 7, hy + 31, hz + 27, 0.5]], boneD);
+    const zf = frontZ(Hd, s, hy + 32); if (zf != null) Hd.set(s, hy + 32, zf, 0x1a161c);
+  }
+  const teeth = (g, at, dy) => { for (let z = hz + 37; z <= hz + 47; z++) for (const x of [-2, -1, 1, 2]) { const y = at(g, x, z); if (y == null) continue; g.set(x, y, z, (x + z) & 1 ? 0xf2eee2 : 0x2a2428); if (z % 3 === 0 && Math.abs(x) === 2) g.set(x, y + dy, z, 0xf2eee2); } };
+  teeth(Hd, bottomY, -1);
+  const J = M.part('jaw', 'head', [0, hy + 30.6, hz + 33]);
+  path(J, [[0, hy + 30.2, hz + 33, 2.4], [0, hy + 29.6, hz + 46, 1.7]], boneC);
+  teeth(J, topY, 1);
+  // the legs: long bones knobbed at the joints and bent out at the elbow like a lizard's, two bones in each forearm,
+  // black claws on long bony toes
+  for (const id of LEGS) {
+    const s = SIDE[id], front = id[0] === 'F', x = s * 8, ex = s * 11.5, lx = s * 9.5;
+    const up = front ? [[x, cy - 1, 13, 1.7], [ex, L + 3, 11, 1.1]] : [[x, cy + 2, -17, 2], [ex, L + 3, -11, 1.2]];
+    const lo = front ? [[ex, L + 3, 11, 1.0], [lx, 3, 14, 0.9], [lx, 1.5, 15.5, 0.9]] : [[ex, L + 3, -11, 1.0], [lx, 6, -18, 0.9], [lx, 1.5, -16, 0.9]];
+    const [U, D] = leg(M, id, up, lo, boneC, boneC);
+    U.ell(...up[0].slice(0, 3), 2.4, 2.4, 2.4, boneD); U.ell(...up[1].slice(0, 3), 1.7, 1.7, 1.7, boneD);
+    D.ell(...lo[1].slice(0, 3), 1.3, 1.3, 1.3, boneD);
+    path(D, [[ex - s * 0.4, lo[0][1] - 1.5, lo[0][2] + 1, 0.5], [lx + s * 0.6, lo[1][1] + 1.5, lo[1][2] + 0.5, 0.45]], boneD);
+    const fz = front ? 15.5 : -16;
+    for (const dx of [-1.8, 0, 1.8]) { D.line(lx + dx * 0.6, 1.5, fz, lx + dx, 1, fz + 3, bone); D.line(lx + dx, 1, fz + 3, lx + dx, 0, fz + 4.6, 0x2a2622); }
+    D.line(lx - s * 1.2, 1.5, fz - 0.5, lx - s * 2.2, 0.5, fz - 2.5, bone); // the dewclaw behind
+  }
+  // the tail: vertebrae getting smaller, each with its spine, and a spike of bone at the end
+  const Tl = M.part('tail', 'torso', [0, spineY(-22), -23]);
+  const N = 26, pts = [];
+  for (let i = 0; i <= N; i++) { const t = i / N; pts.push([Math.sin(t * 4) * 4 * t, spineY(-22) - t * 13 + Math.sin(t * Math.PI) * 3, -23 - t * 50]); }
+  path(Tl, pts.map((p, i) => [...p, Math.max(0.4, 0.8 - (i / N) * 0.4)]), boneC);
+  pts.forEach(([x, y, z], i) => { const r = Math.max(0.5, 1.5 - (i / N) * 1.1); Tl.ell(x, y, z, r, r * 0.85, 0.7, boneC); if (i % 2 === 0 && i < N - 2) Tl.line(x, y + r, z, x, y + r + 1.5, z - 0.5, boneD); });
+  const e = pts[N]; path(Tl, [[...e, 0.6], [e[0], e[1] - 0.5, e[2] - 4, 0.15]], horn);
+}
+
+// ------------------------------------------------------------------------------------------ a magical beast you play
+// A magical beast (data/races.js magical_beast): an animal in which mana has pooled over a long life. The kind is the
+// books' (the Wise King of the Forest is one), but she is the only one of her shape, so this body is this game's own:
+// long and heavy on cat's paws, a fox's long head, fur lit along the spine, the back and the face by the mana in it,
+// and a choice of horns, ears, mane and tail. Armour made into barding lies over its back.
+const MB = { fur: 0x9a7a52, mark: 0x5ad8ff, eye: 0x8af0ff };
+function magicalBeast(M, P) {
+  const L = 19, mk = glow(P.mark), mkSoft = glow(mix(P.mark, 0xffffff, 0.35));
+  const fur = (x, y, z) => grain(y > L + 16 ? P.back : y < L + 5 && Math.abs(x) < 5 ? P.belly : P.fur, x, y, z, 0.14);
+  const T = M.part('torso', null, [0, L, 0]);
+  T.ell(0, L + 10.5, 10, 8.8, 10.2, 9, fur); // chest, with a hump of muscle over the shoulders
+  T.ell(0, L + 17, 9, 6, 3.5, 6, fur);
+  T.ell(0, L + 10, -2, 8.2, 8.6, 11, fur); // barrel
+  T.ell(0, L + 11, -14, 8.4, 9, 7.2, fur); // haunches
+  // the mana in it: a lit line down the spine, and stripes from it down the flanks like a great cat's
+  const stripe = (x, y, z) => Math.abs((((z + (L + 19 - y) * 0.55 + Math.abs(x) * 0.25) % 7) + 7) % 7 - 3.5) < 0.55;
+  T.paint((x, y, z) => z > -19 && z < 14 && y > L + 6 && ((Math.abs(x) < 0.6 && y > L + 18) || (stripe(x, y, z) && H(x >> 1, y >> 1, z) > 0.15)), mk);
+  if (P.bard) { // barding: armour cut and laced to lie over the back and flanks, trimmed at its edges
+    T.ell(0, L + 10.4, -1.5, 8.7, 9.6, 13.2, (x, y, z) => (y < L + 7 ? null : y < L + 8.5 || Math.abs(z + 1.5) > 12 ? P.bard.trim : grain(P.bard.body, x, y, z, 0.08)));
+    for (const s of [-1, 1]) T.line(s * 8.6, L + 7, 6, s * 8.2, L + 4, 9, P.bard.trim); // a strap round the chest
+  }
+  // the neck, and the ruff or mane over it
+  path(T, [[0, L + 14, 15, 6], [0, L + 19, 21, 5.2], [0, L + 22, 24, 4.6]], fur);
+  const shag = (x, y, z) => (H(x, y, z) < 0.12 ? null : grain(mix(P.fur, P.belly, 0.4), x, y, z, 0.3));
+  if (P.mane !== 'none') T.ell(0, L + 16, 16, P.mane === 'long' ? 10.5 : 9.5, P.mane === 'long' ? 11 : 10, P.mane === 'long' ? 7.5 : 6, shag);
+  if (P.mane === 'long') path(T, [[0, L + 24, 22, 3], [0, L + 22, 15, 3.6], [0, L + 20, 6, 3]], shag); // down the crest of the neck
+  // the head: a broad skull, fluffed cheeks, a fox's long muzzle
+  const face = (x, y, z) => grain(y < L + 22.5 || (Math.abs(x) >= 2 && y < L + 24 && z > 30) ? P.belly : y > L + 27 ? P.back : P.fur, x, y, z, 0.1);
+  const Hd = M.part('head', 'torso', [0, L + 22, 24]);
+  Hd.ell(0, L + 25, 27, 5.5, 5, 5.5, face);
+  for (const s of [-1, 1]) Hd.ell(s * 3.8, L + 23.5, 28.5, 2.8, 2.6, 3, (x, y, z) => grain(P.belly, x, y, z, 0.2));
+  path(Hd, [[0, L + 23.5, 30, 3], [0, L + 23, 36, 2.1]], face);
+  Hd.ell(0, L + 23.4, 37.6, 1.1, 0.9, 0.8, 0x141214);
+  Hd.paint((x, y, z) => y <= L + 21.5 && z >= 31 && Math.abs(x) <= 1, 0x5a2228);
+  Hd.line(-2, L + 27, 31, 2, L + 27, 31, shade(P.back, 0.85)); // brow
+  for (const s of [-1, 1]) eye(Hd, s, L + 26, 31, glow(P.eye), 0x101018, shade(P.back, 0.8));
+  // the mana on its face: a mark on the brow and a line from each eye down the muzzle
+  for (const [x, y] of [[0, L + 28], [0, L + 29], [-1, L + 28], [1, L + 28]]) { const z = frontZ(Hd, x, y); if (z != null) Hd.set(x, y, z, mkSoft); }
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const y = Math.round(L + 24.5 - k * 0.5), z = Math.round(31.5 + k * 1.2), x = sideX(Hd, s, y, z); if (x != null) Hd.set(x, y, z, mk); }
+  // ears
+  for (const s of [-1, 1]) {
+    if (P.ears === 'round') { Hd.ell(s * 4.4, L + 29.5, 25, 2.1, 2.1, 1, P.back); Hd.ell(s * 4.4, L + 29.4, 25.8, 1.2, 1.2, 0.4, shade(P.belly, 0.85)); continue; }
+    path(Hd, [[s * 3.2, L + 29, 25.5, 1.6], [s * 3.8, L + 33, 25, 1.0], [s * 4.1, L + 36, 24.6, 0.4]], P.back);
+    Hd.line(s * 3.2, L + 29.5, 26.7, s * 3.8, L + 33.5, 26, shade(P.belly, 0.85));
+    if (P.ears === 'tufted') Hd.line(s * 4.1, L + 36, 24.6, s * 4.7, L + 39.5, 24.1, shade(P.back, 0.55));
+  }
+  // horns
+  if (P.horns === 'antlers') for (const s of [-1, 1]) {
+    const ant = (x, y, z) => grain(0xd8c8a8, x, y, z, 0.15);
+    path(Hd, [[s * 2.6, L + 29, 27, 0.9], [s * 4.5, L + 33, 25, 0.75], [s * 6, L + 37, 22, 0.6], [s * 6.5, L + 40, 19.5, 0.45]], ant);
+    path(Hd, [[s * 4.5, L + 33, 25, 0.6], [s * 4.6, L + 36.5, 27.5, 0.4]], ant);
+    path(Hd, [[s * 6, L + 37, 22, 0.5], [s * 8, L + 39, 23, 0.35]], ant);
+  } else if (P.horns === 'crystal') {
+    path(Hd, [[0, L + 28.5, 30, 1.3], [0, L + 32, 31.5, 0.9], [0, L + 35, 32, 0.4]], (x, y, z) => (H(x, y, z) < 0.3 ? mk : mkSoft));
+  } else if (P.horns === 'ram') for (const s of [-1, 1]) {
+    path(Hd, [[s * 3, L + 28.5, 27, 1.2], [s * 5.5, L + 29.5, 24, 1.1], [s * 7, L + 27, 22.5, 1.0], [s * 7, L + 24, 24.5, 0.8], [s * 6, L + 23, 27, 0.6]], (x, y, z) => (Math.floor(y + z) % 2 ? 0x8a7a5a : 0x6e6046));
+  }
+  // the jaw, to bite with
+  const J = M.part('jaw', 'head', [0, L + 21.5, 29]);
+  path(J, [[0, L + 21.6, 29.5, 1.8], [0, L + 21.6, 35, 1.3]], (x, y, z) => grain(P.belly, x, y, z, 0.1));
+  J.box(0, L + 22.4, 31, 0, L + 22.4, 34, 0xb04450);
+  for (const s of [-1, 1]) J.set(s * 1.5, L + 23, 35, 0xf4f0e4).set(s * 1.5, L + 22.5, 35.5, 0xf4f0e4);
+  // legs: heavy, on wide cat's paws with dark claws, a ring of light above each paw
+  const legC = (x, y, z) => (y >= 5 && y <= 6 ? mk : grain(y < L - 5 ? P.leg : y > L + 2 ? P.fur : mix(P.fur, P.leg, 0.5), x, y, z, 0.12));
+  for (const id of LEGS) {
+    const s = SIDE[id];
+    if (id[0] === 'F') {
+      const x = s * 5;
+      const [, D] = leg(M, id, [[x, L + 6, 12, 3.3], [x, L - 3, 13, 2.6], [x, 10, 13, 2.2]], [[x, 10, 13, 2.2], [x, 4, 13.5, 1.9], [x, 2, 14, 1.9]], legC, legC);
+      D.ell(x, 1.3, 15, 2.4, 1.3, 2.8, P.leg); for (const dx of [-1, 0, 1]) D.line(x + dx, 1, 17.4, x + dx, 0, 18.6, 0x1e1a18);
+    } else {
+      const x = s * 5.2;
+      const [U, D] = leg(M, id, [[x, L + 9, -14, 4], [x, 16, -11, 3], [x, 8, -16.5, 2]], [[x, 8, -16.5, 2], [x, 3, -15.5, 1.8], [x, 2, -14.8, 1.8]], legC, legC);
+      U.ell(x, L + 4, -13, 3.6, 6.5, 5, fur);
+      D.ell(x, 1.3, -13.5, 2.3, 1.3, 2.6, P.leg); for (const dx of [-1, 0, 1]) D.line(x + dx, 1, -11.2, x + dx, 0, -10.2, 0x1e1a18);
+    }
+  }
+  // the tail: a great plume with a pale tip, two of them, or scaled with a spiked club at the end
+  const Tl = M.part('tail', 'torso', [0, L + 13, -20]);
+  const plume = (dx) => {
+    const N = 18, pts = [];
+    for (let i = 0; i <= N; i++) { const t = i / N; pts.push([dx * t, L + 13 + Math.sin(t * Math.PI) * 7 - t * 2, -20 - t * 22, 1.8 + Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85) * 3.2]); }
+    path(Tl, pts, (x, y, z) => (z < -37 ? grain(P.belly, x, y, z, 0.15) : grain(y > L + 18 ? P.back : P.fur, x, y, z, 0.25)));
+    for (let i = 4; i < N - 2; i += 3) { const [x, y, z, r] = pts[i]; Tl.set(x, y + r + 0.5, z, mk); }
+  };
+  if (P.tail === 'twin') { plume(-4); plume(4); }
+  else if (P.tail === 'club') {
+    const N = 22, pts = [];
+    for (let i = 0; i <= N; i++) { const t = i / N; pts.push([0, L + 13 - t * 4 + Math.sin(t * Math.PI) * 4, -20 - t * 26, 2.6 - t * 1.2]); }
+    path(Tl, pts, (x, y, z) => ((Math.floor(-z / 1.5) + (x > 0 ? 1 : 0)) & 1 ? shade(P.back, 0.85) : P.back));
+    const e = pts[N]; Tl.ell(e[0], e[1], e[2] - 2, 3.2, 2.6, 3.6, (x, y, z) => grain(shade(P.back, 0.7), x, y, z, 0.2));
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0.7, 0.7, -0.4], [-0.7, 0.7, -0.4], [0, 0.4, -1]]) Tl.line(e[0] + dx * 3, e[1] + dy * 2.6, e[2] - 2 + dz * 3.6, e[0] + dx * 5, e[1] + dy * 4.4, e[2] - 2 + dz * 6, 0xd8d0c0);
+    Tl.set(e[0], e[1] + 2.7, e[2] - 2, mk);
+  } else plume(0);
+}
+
 // ------------------------------------------------------------------------------------------ building
 const SPECIES = {
   frost_dragon: { k: 1.6, variants: DRAGON.length, build: (M, v) => frostDragon(M, DRAGON[v]) },
+  skeletal_dragon: { k: 2.2, variants: 1, build: (M) => skeletalDragon(M) },
   wolf: { k: 1, variants: WOLF.length, build: (M, v) => canine(M, WOLF[v], false) },
   dire_wolf: { k: 1.4, variants: DIRE.length, build: (M, v) => canine(M, DIRE[v], true) },
   hell_hound: { k: 1.3, variants: HELL.length, build: (M, v) => canine(M, HELL[v], true) },
@@ -548,6 +731,19 @@ export function dragonPalette(look = {}) {
 }
 export const dragonData = (look) => { const P = dragonPalette(look); return measured('d:' + JSON.stringify(P), (M) => frostDragon(M, P)); };
 export function buildDragon(look, o, mat) { return rigBeast(dragonData(look), SPECIES.frost_dragon.k * (o.scale || 1), mat); }
+// A magical beast in the colours and shape a look gives it: look.skin the fur, look.feature the mana markings,
+// look.eyes, look.horns, look.ears, look.mane, look.tailShape; look.barding { body, trim } when it wears armour.
+export function magicalBeastPalette(look = {}) {
+  const f = look.skin ?? MB.fur;
+  return { fur: f, back: shade(f, 0.78), belly: mix(tint(f, 0.5), 0xf0e8d8, 0.4), leg: shade(f, 0.9), mark: look.feature ?? MB.mark, eye: look.eyes ?? MB.eye,
+    horns: look.horns ?? null, ears: look.ears ?? null, mane: look.mane ?? null, tail: look.tailShape ?? null, bard: look.barding ?? null };
+}
+const MB_K = 1.9;
+export const magicalBeastData = (look) => { const P = magicalBeastPalette(look); return measured('mb:' + JSON.stringify(P), (M) => magicalBeast(M, P)); };
+export function buildMagicalBeast(look, o, mat) { return rigBeast(magicalBeastData(look), MB_K * (o.scale || 1), mat); }
+// the body of a race you play that is drawn as a beast (data/races.js beast), by race
+export const beastRaceData = (look) => (look.race === 'magical_beast' ? magicalBeastData(look) : dragonData(look));
+export const buildBeastRace = (look, o, mat) => (look.race === 'magical_beast' ? buildMagicalBeast : buildDragon)(look, o, mat);
 function rigBeast(d, k, mat) {
   const { root, joints } = assemble(d, mat);
   const body = new THREE.Group(); body.add(root); body.scale.setScalar(k);

@@ -463,6 +463,8 @@ export class Game {
   loadState(S) {
     S.settings = this.settings;
     S.made ||= {};
+    // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
+    for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
     // saves from before places you stood in were recorded: count the places marked on your map
     S.visited ||= Object.fromEntries(Object.keys(S.discovered || {}).filter((k) => PLACES[k]).map((k) => [k, S.discovered[k]]));
     for (const id of S.guild?.members || []) if (S.companions[id] && !S.made[id]) S.made[id] = { method: 'guild', job: S.party.includes(id) ? 'fighter' : null, types: Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), upkeep: 0 };

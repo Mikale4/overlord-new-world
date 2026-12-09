@@ -674,7 +674,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - Overlord-style levels: a total level split between **racial** classes (79, e.g. Skeleton → Skeleton Mage → Elder Lich
   → Overlord) and **job** classes (28: 13 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
-  normal: every level up you choose which class gets the level.
+  normal: every level up you choose which class gets the level. You get an attribute point every fourth level as soon
+  as you earn that level, so you can spend points while levels are still waiting for a class, and in either order. A
+  point you spend first can meet a class's attribute requirement.
 - **Samurai, Gunner and Alchemist** are base classes from the books, open at creation and at every level up:
   - *Samurai* (heavy armour, martial weapons). **Drawn Blade:** you start a battle with the blade sheathed, and
     sheathe it again after any turn without a melee blow. The next blow from the sheath does +25% damage with +20%

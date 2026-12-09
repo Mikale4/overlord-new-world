@@ -74,6 +74,37 @@ test('unmaking: every class level goes, the character level waits to be chosen a
   assert.equal(c.attrPoints, before + 1);
 });
 
+// Attribute points come with the level when it is earned, not when its class is chosen: they can be spent while
+// levels still wait (after a long fight, or the Codex of Unmaking), and choosing the classes later pays nothing more.
+test('attribute points come with the level: spend them while levels still wait to be chosen', () => {
+  const g = makeGame(), c = g.S.player;
+  assert.equal(CH.totalLevel(c), 1);
+  const pts = c.attrPoints;
+  while (CH.totalLevel(c) + c.pendingLevels < 12) CH.gainXP(c, CH.xpToNext(CH.totalLevel(c) + c.pendingLevels));
+  assert.equal(c.pendingLevels, 11, 'no class chosen yet');
+  assert.equal(c.attrPoints, pts + 3, 'levels 4, 8 and 12 have paid already');
+  const str = c.attrs.str;
+  assert.ok(CH.spendAttr(c, 'str'));
+  assert.equal(c.attrs.str, str + 1);
+  while (c.pendingLevels) assert.ok(CH.addClassLevel(c, 'fighter'));
+  assert.equal(c.attrPoints, pts + 2, 'choosing the classes pays nothing more');
+  // the Codex: levels earned and not yet chosen when it was read are paid for, and choosing them all again pays nothing
+  CH.gainXP(c, CH.xpToNext(12) + CH.xpToNext(13) + CH.xpToNext(14) + CH.xpToNext(15));
+  assert.equal(c.attrPoints, pts + 3, 'level 16, still waiting to be chosen');
+  CH.unmakeLevels(c);
+  assert.equal(c.pendingLevels, 16);
+  while (c.pendingLevels) assert.ok(CH.addClassLevel(c, 'fighter'));
+  assert.equal(c.attrPoints, pts + 3);
+  // an older save, paid as classes were chosen: its waiting levels pay theirs when it is loaded (game.js loadState)
+  const old = { ...c, classes: { fighter: 2 }, pendingLevels: 3, peak: 2, attrPoints: 0 };
+  delete old.paid;
+  CH.payAttrPoints(old);
+  assert.equal(old.attrPoints, 1, 'level 4');
+  assert.equal(old.paid, 5);
+  CH.payAttrPoints(old);
+  assert.equal(old.attrPoints, 1, 'once only');
+});
+
 test('the Codex of Unmaking: sold by the Magicians\' Guild, read to yourself or your party, used up', () => {
   assert.ok(ITEMS.codex_unmaking?.respec && ITEMS.codex_unmaking.type === 'book');
   assert.ok(SOC.SHOPS.magic.items.includes('codex_unmaking'));

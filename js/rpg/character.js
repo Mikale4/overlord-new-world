@@ -462,7 +462,17 @@ export function gainXP(c, n) {
     c.xp -= xpToNext(totalLevel(c) + c.pendingLevels);
     c.pendingLevels++; gained++;
   }
+  if (gained) payAttrPoints(c);
   return { xp: n, levels: gained };
+}
+// An attribute point for every fourth level, as soon as the level is earned, not when its class is chosen: they can be
+// spent while levels still wait to be chosen. Once only: levels chosen again after unmakeLevels or changeRace do not
+// pay twice. c.paid: the highest level paid for (an older save paid as classes were chosen, up to its highest level).
+export function payAttrPoints(c) {
+  const top = totalLevel(c) + (c.pendingLevels || 0);
+  c.paid ??= Math.max(c.peak || 0, totalLevel(c));
+  for (let L = c.paid + 1; L <= top; L++) if (L % 4 === 0) c.attrPoints = (c.attrPoints || 0) + 1;
+  c.paid = Math.max(c.paid, top);
 }
 
 const FAMILY_JOB = { martial: 'warrior', hunter: 'ranger', shadow: 'rogue', divine: 'priest', arcane: 'arcane', nature: 'druid', monk: 'monk' };
@@ -529,14 +539,12 @@ export function levelChoices(c, ctx = {}) {
 export function addClassLevel(c, id, initial = false) {
   const cl = CLASSES[id];
   if (!cl) return false;
-  if (!initial) { if (c.pendingLevels <= 0) return false; c.pendingLevels--; }
+  if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; } // the level's point, if not paid when it was earned
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);
   c.classes[id] = (c.classes[id] || 0) + 1;
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
-  // an attribute point every fourth level, once: levels chosen again after unmakeLevels do not pay twice
-  if (!initial && L % 4 === 0 && L > peak) c.attrPoints++;
   c.peak = Math.max(peak, L);
   const after = derived(c);
   c.hp += after.maxHp - before.maxHp; c.mp += after.maxMp - before.maxMp; c.sp += after.maxSp - before.maxSp;
@@ -567,6 +575,7 @@ export function creditClassDeeds(c) {
 export function unmakeLevels(c) {
   const n = totalLevel(c);
   if (!n) return 0;
+  payAttrPoints(c); // what was earned is paid for before the levels go back to be chosen again
   creditClassDeeds(c);
   c.peak = Math.max(c.peak || 0, n);
   const b = derived(c);
@@ -597,6 +606,7 @@ export function racialRoot(id, seen = new Set()) {
 export function changeRace(c, race) {
   const from = RACES[c.race], to = RACES[race];
   if (!to || race === c.race) return 0;
+  payAttrPoints(c);
   const b = derived(c);
   const part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
   const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };

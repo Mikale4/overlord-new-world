@@ -1118,7 +1118,7 @@ function giftMenu(g, n, ent) {
   const S = g.S;
   // clothes first: given to someone, they are worn (Game.giftClothes)
   const items = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && it.value > 0; })
-    .sort((a, b) => TL.isClothing(b.id) - TL.isClothing(a.id)).slice(0, 12);
+    .sort((a, b) => Number(TL.isClothing(b.id)) - Number(TL.isClothing(a.id))).slice(0, 12);
   return {
     who: n.name, text: 'What will you give?',
     opts: [

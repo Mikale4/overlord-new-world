@@ -101,14 +101,20 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **Offline characters are placed like story characters, not walked.** They are simply at the place their activity
   needs them, the way Momon is at the inn one hour and at Carne the next: no pathfinding through grass and buildings.
   A character hunting wolves stands where wolves are found; when the job is done it appears at the guild board,
-  without walking back. **(suggested)** Its fights are settled unseen; its NPCs are shown with it; online players
-  can walk up to it to talk, hire it or attack it.
+  without walking back. **(suggested)** Its NPCs are shown with it; online players can walk up to it to talk, hire it
+  or attack it.
+- **Their fights can be seen.** Not a cutscene: a normal battle where the character stands, fought on Auto. Online
+  players nearby can **spectate** it (as wagered arena bouts can already be watched) **but cannot join it**.
+  **(suggested)** When nobody is near, the same fight is worked out the same way, just not drawn.
 - **(suggested)** Choices: train (slow XP), work a job (money), take guild board missions (only ones the danger rating
   calls Easy or Fair for the party; fought on Auto, or unseen when nobody is near), guard your guild or lair,
   available for hire (other players can commission the character at the price its owner set, paid up front; it fights
   on Auto in their party), or away.
 - **(suggested)** Offline gains run at about half the rate of playing, so playing is always better.
-- **(suggested)** An offline character that loses a fight is sent back to where it last slept, with no loss.
+- An offline character that loses a fight is sent back to where it last slept and never dies, but it **forfeits a
+  small fraction of its money**, and a pickpocket can only take a small fraction from it. **(suggested)** 5% of the
+  gold it carries when knocked out, to whoever beat it; up to 2% to a successful pickpocket. Each player can take
+  money from a given offline character this way at most once a day, so nobody can farm someone who is away.
 - **(suggested)** While active, the character lives normally: its NPCs stay with it, wages and upkeep are paid, it
   ages, and income comes in. On "away" it leaves the world with its party and recruits, and all of that pauses (raids
   on its lair or land too).
@@ -121,8 +127,8 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **In the Proving Ground and in any town**, a player who loses is knocked out, not killed: sent to the inn.
 - **Outside towns** (the forest, the roads, the wilds, anywhere with no inn or place to recover), a player who loses
   **dies** (see Death).
-- **Offline characters** can be attacked anywhere, but they lose no money or anything else and never die: they are
-  sent back to the last place they slept.
+- **Offline characters** can be attacked anywhere. They never die: they are sent back to the last place they slept and
+  forfeit a small fraction of their money (see Offline activities).
 - **(suggested)** In towns, guards treat an attack on a player as a crime, as on anyone else.
 - **Players on the wanted posters.** Killing civilians, or very negative karma, puts a player on the wanted posters,
   and other players can take the poster, hunt them and attack them.
@@ -130,7 +136,14 @@ Solo worlds keep their clock exactly as now. In co-op:
     the posters. Defending yourself costs nothing.
   - **(suggested)** The bounty is paid by the town, as for NPC felons. The poster comes down when a hunter brings the
     player in or kills them, or when they pay their fine at a guard post (as monster players already can).
-  - **(suggested)** A wanted player can only be claimed while online, since offline characters lose nothing.
+  - **Going offline does not escape a poster.** A wanted player stays wanted and can be caught while offline.
+  - **The hunt is cat and mouse, like a multi-stage quest.** For an offline player the poster marks where they were
+    when they were last online. When a hunter reaches that spot, the marker moves to where the character is now (its
+    offline activity may have taken it elsewhere), on the map too, and so on until the hunter catches up.
+    **(suggested)** For a wanted player who is online, the marker shows where they were last seen and moves the same
+    way each time a hunter reaches it.
+  - **(suggested)** A wanted player who is caught pays their fine from their money, the poster comes down, and the
+    town pays the hunter. A player caught while offline finds it in their summary on return.
 
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.

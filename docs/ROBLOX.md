@@ -112,8 +112,8 @@ Solo worlds keep their clock exactly as now. In co-op:
   on Auto in their party), or away.
 - **(suggested)** Offline gains run at about half the rate of playing, so playing is always better.
 - An offline character that loses a fight is sent back to where it last slept and never dies, but it **forfeits a
-  small fraction of its money**, and a pickpocket can only take a small fraction from it. **(suggested)** 5% of the
-  gold it carries when knocked out, to whoever beat it; up to 2% to a successful pickpocket. Each player can take
+  small fraction of its money**, and a pickpocket can only take a small fraction from it: 5% of the gold it carries
+  when knocked out, to whoever beat it; up to 2% to a successful pickpocket. Each player can take
   money from a given offline character this way at most once a day, so nobody can farm someone who is away.
 - **(suggested)** While active, the character lives normally: its NPCs stay with it, wages and upkeep are paid, it
   ages, and income comes in. On "away" it leaves the world with its party and recruits, and all of that pauses (raids

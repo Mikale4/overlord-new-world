@@ -14,8 +14,8 @@ were proposed and stand unless changed; **(open)** ones still need an answer.
   pressed. A cheater can only press buttons, not change results. Walking stays on the device so it stays smooth.
   This is required for co-op (devices on Roblox can only reach each other through the server) and for anything
   shared (trading, the Proving Ground).
-- **Saves** live in Roblox's DataStore under the player's Roblox account (solo worlds) or the company (co-op worlds),
-  so they follow the player to any device.
+- **Saves** live in Roblox's DataStore: a solo world under its player's Roblox account, a co-op world under the
+  world itself, so they follow players to any device.
 - **What is rebuilt for Roblox by hand:** drawing the world and the figures, the camera, controls, menus, the battle
   screen, cinematics, and sound (the soundtrack has to be uploaded from the owner's Roblox account through Studio's
   Asset Manager; Roblox only plays sounds uploaded there).
@@ -25,20 +25,20 @@ were proposed and stand unless changed; **(open)** ones still need an answer.
 
 1. Translate the rules into Luau; run the translated tests.
 2. Solo worlds on Roblox, with the brain on the server from the start.
-3. Co-op worlds: companies, joining, the player menu, guilds and lairs, commissions, votes.
+3. Co-op worlds: the Roblox party, joining, the player menu, guilds and lairs, commissions, offline activities, votes.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
 ## The main menu: worlds
 
 - Like Terraria, the main menu lists your worlds and lets you make new ones.
 - **Solo worlds are private.** Nobody can join them. They play exactly as the game does now.
-- **Co-op worlds are separate.** They are made by a company (below) and only its members can enter them.
+- **Co-op worlds are separate.** They are made by a Roblox party (below), and only its members can enter them.
 
 ## Co-op worlds
 
-### The company
-- On the Roblox side, players first form a **company** of up to **10** people ("company", so it is not confused with
-  the adventuring party inside the world).
+### The Roblox party
+- Before the game, on the Roblox side, players form a **party** of up to **10** people in the game's opening menu
+  (invite friends, then the host creates the world). This is not the adventuring party inside the world.
 - The host creates the world. Everyone then makes a **new starting character for that world**; characters from solo
   worlds do not come in.
 - **Any member can open the world**, with or without the host. If two members open it at the same time they land in
@@ -59,33 +59,60 @@ were proposed and stand unless changed; **(open)** ones still need an answer.
     move the whole party, with a notice to the other players. Anyone can leave the party at any time.
   - Each party member gets full XP (no splitting), as now. In battle each player controls their own character and
     their own NPCs; the leader cannot control another player's character.
-- **Guilds and lairs.** Players can join each other's guilds. A player is in at most one guild at a time, and a player
-  in a guild cannot be part of anyone's lair: a guild and a lair are separate sides, never both.
-  - **(open)** Assumed: this means guilds players run; registering at the Adventurers' Guild does not count, since
-    everyone needs it for the request board.
+- **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
+  Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
+  part of anyone's lair: a guild and a lair are separate sides, never both.
 - **Hiring a player** is a commission, never a recruit (players are not NPCs). It is posted on the Adventurers' Guild
   request board or asked of the player directly. **The player being hired sets the price, and it is paid up front.**
-  - **(suggested)** The Guild holds the payment and pays the hired player as the job is done; the hired player sets
-    the length (a number of battles or days); if they quit or log off early, the unearned part goes back.
+  - The Guild holds the payment and pays the hired player as the job is done. The hired player sets the length (a
+    number of battles or days). If they quit or log off early, the unearned part goes back to the one who hired them.
 
-### Time and battles
-- **(suggested)** One clock for everyone; nobody skips time alone. Night skips when at least half the players online
-  are in bed. Long trips are ridden in real time, as the coach ride already is. "Let time pass" on events is gone.
-  Battles do not stop the clock.
+### Time
+In solo the clock is yours: it stops for menus, conversations and battles, and jumps when you sleep, stand a watch,
+pray, craft, wait for a coach or travel. In a shared world one player's jump would jump everyone.
+- **(suggested)** One clock that always runs at the normal speed (a game day is 72 real minutes) and never stops for
+  menus, conversations or battles. The speed is a world setting, changed by vote.
+- **(suggested)** Sleeping: you get up rested whenever you sleep. The night only jumps to morning when at least half
+  the players online are in bed at once.
+- **(suggested)** Things that take hours (a watch, prayer, crafting, waiting for a coach) give their result at once;
+  the hours become a cooldown: no other hours-long thing until the clock has caught up.
+- **(suggested)** Trips: the long road is ridden as now, but the clock runs at its normal speed instead of jumping, so
+  the ride takes real minutes and only a few game hours pass. Trips that now jump straight to arrival arrive at once,
+  followed by the cooldown above.
+- **(suggested)** "Let time pass" on events is gone; a missed event can be seen again by a rewind vote.
+
+### Battles
 - **(suggested)** A fight belongs to the party that started it; other parties nearby get a "join the fight" choice.
-  Back-to-back player turns happen at the same time; a 60-second turn timer, then Auto plays the turn. Enemies grow
-  with the number of players, the way the Tomb's defenders already size to the party.
+- **(suggested)** When several players' turns come back to back, they act at the same time; a 60-second turn timer,
+  then Auto plays the turn. Enemies grow with the number of players, the way the Tomb's defenders already size to the
+  party.
 
-### Players who are away
-- **(suggested)** Your character, party and recruits leave the world with you. Your guild, lair and land stay.
-- **(suggested)** Whatever costs you or happens to you pauses while you are away: NPC wages, upkeep, aging, children
-  growing up, raids on your lair or land. Income from them pauses too.
-- **(suggested)** If you leave the company for good, your recruits go back to where they were found.
+### Offline activities
+- Each player sets what their character does while they are offline. Online players see the character doing it.
+- **(suggested)** Choices: train (slow XP), work a job (money), take guild board missions (only ones the danger rating
+  calls Easy or Fair for the party; fought on Auto, or unseen when nobody is near), guard your guild or lair,
+  available for hire (other players can commission the character at the price its owner set, paid up front; it fights
+  on Auto in their party), or away.
+- **(suggested)** Offline gains run at about half the rate of playing, so playing is always better.
+- **(suggested)** An offline character that loses a fight is sent back to where it last slept, with no loss.
+- **(suggested)** While active, the character lives normally: its NPCs stay with it, wages and upkeep are paid, it
+  ages, and income comes in. On "away" it leaves the world with its party and recruits, and all of that pauses (raids
+  on its lair or land too).
+- It only happens while someone is playing the world; when nobody is on, the world is not running and nobody falls
+  behind. On return the player gets a summary of what the character did.
+- **(suggested)** If you leave the world's party for good, your recruits go back to where they were found.
 
-### Attacking players
-- **(suggested)** A world setting, changed only by vote: no attacking players, duels only (both agree), or open.
-  When open, attacking a player is a crime like attacking an NPC (guards, wanted posters). The loser is knocked out,
-  wakes at the nearest inn or temple, and loses some gold, not items.
+### Fighting players
+- PvP is part of the point. **The Proving Ground is where PvP happens.**
+- **Outside the Proving Ground each player chooses to have PvP on or off for themselves.**
+- **Offline characters can be attacked outside the Proving Ground, but they lose no money or anything else and do not
+  die: they are sent back to the last place they slept.**
+  - **(open)** Only if their owner left PvP on, or always?
+- **(open)** What an online player loses when beaten outside the Proving Ground.
+- **(suggested)** PvP can only be switched while resting at an inn or your home, and it stays on for 10 minutes after
+  you attack anyone, so nobody can switch it on to strike and off before the other hits back.
+- **(suggested)** In towns, guards still treat an attack as a crime (wanted posters included); on the roads and in the
+  wild it is free.
 
 ### The host and votes
 - The host can ask for **world-level** changes only, and every one needs a **majority vote of the other players, who
@@ -105,10 +132,11 @@ were proposed and stand unless changed; **(open)** ones still need an answer.
   - One-time rewards pay once per player: first-kill and story XP, and a story foe's drops, are not paid again when
     an event is replayed. A one-of-a-kind item drops once per world.
 - **(suggested)** The world keeps a snapshot at each dawn for the last 7 days, so a rewind can go back up to 7 days.
-- **(suggested)** Other host requests, all by vote: the attacking-players setting; handing the host role to another
-  member. **(open)** Removing a member from the company (their character leaves with them, it is not deleted).
+- **(suggested)** Other host requests, all by vote: the clock speed; handing the host role to another member.
+  **(open)** Removing a member from the world (their character leaves with them, it is not deleted).
 
 ## The Proving Ground expansion (option A)
 
-What players share across worlds goes through the Proving Ground: fights against other players' saved parties
-(played by Auto), rankings, and a trading post. To be designed in detail when the build reaches it.
+The Proving Ground is where PvP happens inside a world, and where players share across worlds: fights against other
+players' saved parties (played by Auto), rankings, and a trading post. To be designed in detail when the build
+reaches it.

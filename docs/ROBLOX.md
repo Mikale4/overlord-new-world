@@ -70,15 +70,22 @@ were proposed and stand unless changed; **(open)** ones still need an answer.
 ### Time
 In solo the clock is yours: it stops for menus, conversations and battles, and jumps when you sleep, stand a watch,
 pray, craft, wait for a coach or travel. In a shared world one player's jump would jump everyone.
-- **(suggested)** One clock that always runs at the normal speed (a game day is 72 real minutes) and never stops for
-  menus, conversations or battles. The speed is a world setting, changed by vote.
-- **(suggested)** Sleeping: you get up rested whenever you sleep. The night only jumps to morning when at least half
-  the players online are in bed at once.
-- **(suggested)** Things that take hours (a watch, prayer, crafting, waiting for a coach) give their result at once;
-  the hours become a cooldown: no other hours-long thing until the clock has caught up.
-- **(suggested)** Trips: the long road is ridden as now, but the clock runs at its normal speed instead of jumping, so
-  the ride takes real minutes and only a few game hours pass. Trips that now jump straight to arrival arrive at once,
-  followed by the cooldown above.
+Solo worlds keep their clock exactly as now. In co-op:
+- **The clock never jumps, for anyone.** It always runs at the normal speed (a game day is 72 real minutes) and never
+  stops for menus, conversations or battles. **(suggested)** The speed is a world setting, changed by vote.
+- **Nothing takes time any more.** Sleeping, a watch, prayer, crafting, waiting for a coach and trips happen at once;
+  trips arrive at once. **(suggested)** The long road can still be ridden by choice, for what happens on it.
+- **Sleeping.** A **full rest** (HP, MP and SP back, for you and your party) happens at once, but only:
+  - in an inn room you paid for;
+  - in one of your houses or anything else that belongs to you (**(suggested)** a guild's base counts for all its
+    members, a lair for its members);
+  - in your own bedroll, which has to be bought (sold at general stores and inns). **(suggested)** In the wild it
+    keeps its risk: monsters may find you as you lie down.
+  - Anywhere else (someone else's bed, the bare ground) you just sleep in real time: get up whenever you like, but you
+    recover nothing from it. The slow recovery that happens over time anyway keeps working.
+- **(suggested)** Where time was the only price (praying for karma, working a paid shift, volunteering for
+  reputation), the thing gets a once-a-day limit instead, so it cannot be repeated endlessly for free. Things already
+  limited (the watch on the walls is once a day) stay as they are.
 - **(suggested)** "Let time pass" on events is gone; a missed event can be seen again by a rewind vote.
 
 ### Battles

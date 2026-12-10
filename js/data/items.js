@@ -1,4 +1,4 @@
-// Item templates. Prices are in copper (1 gold = 10 silver = 100 copper).
+// Item templates. Prices are in copper (1 platinum = 100 gold; 1 gold = 10 silver = 100 copper).
 // Weapons and armour are generated per material: iron, steel, mithril, orichalcum, adamantite (the New World's metals).
 
 import { defineGear, GEAR_MATS } from './gear.js';

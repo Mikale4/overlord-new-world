@@ -92,9 +92,11 @@ export function segDist(px, pz, ax, az, bx, bz) {
 
 export function fmtCoins(copper) {
   copper = Math.max(0, Math.round(copper));
-  // 1 gold = 10 silver = 100 copper.
-  const g = Math.floor(copper / 100), s = Math.floor((copper % 100) / 10), c = copper % 10;
+  // 1 platinum = 100 gold; 1 gold = 10 silver = 100 copper. Platinum is for the large sums of a rich adventurer or a
+  // landholder (60p 2s 7c, not 6000g 2s 7c).
+  const p = Math.floor(copper / 10000), g = Math.floor((copper % 10000) / 100), s = Math.floor((copper % 100) / 10), c = copper % 10;
   const parts = [];
+  if (p) parts.push(p + 'p');
   if (g) parts.push(g + 'g');
   if (s) parts.push(s + 's');
   if (c || !parts.length) parts.push(c + 'c');

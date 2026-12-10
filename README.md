@@ -42,6 +42,11 @@ Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 
 Everything listed here is playable and was exercised in a real browser (Playwright) and/or by the headless tests.
 
+**Money**
+- Four coins: copper, silver, gold and platinum. 10 copper make a silver, 10 silver a gold, and 100 gold a platinum,
+  so a fortune reads 60p 2s 7c instead of 6000g 2s 7c. Prices and purses are kept in copper underneath; only how
+  amounts are written changed.
+
 **World**
 - 1024 × 1024 voxel map, built lazily in chunks: E-Rantel (walls, districts, guild, inns, temple, smiths, market,
   cemetery with a crypt), Carne Village, Hollin, a road waystation, the Great Forest of Tob, the Great Lake and the

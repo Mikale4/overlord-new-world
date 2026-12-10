@@ -39,10 +39,10 @@ test('gifts from 50c to 250 gold, each at 25c a point of karma, the gain shown b
   assert.match(node.text, /Your karma: -375 \(Evil\)/);
   const gifts = node.opts.filter((o) => /^Donate/.test(o.label));
   assert.equal(gifts.length, DONATIONS.length);
-  assert.match(gifts.at(-1).label, /250g .*\+475 karma/, 'only as far as 100: -375 up to 100');
+  assert.match(gifts.at(-1).label, /2p 50g .*\+475 karma/, 'only as far as 100: -375 up to 100');
   assert.match(opt(node, /Donate 5g/).label, /\+20 karma/);
   // 100 gold: +400 at once, Evil to Neutral, the temple's standing to its height
-  const r = opt(node, /Donate 100g/).fn();
+  const r = opt(node, /Donate 1p /).fn();
   assert.equal(P.karma, -375 + 10000 / DONATION_RATE);
   assert.equal(S.coin, 20000);
   assert.equal(S.factions.temple, 100);
@@ -81,8 +81,8 @@ test('gold buys no karma past 100: a big gift stops at 100, and at 100 or more a
   P.karma = 0; S.coin = 100000;
   let node = buildDialogue(g, 'altar', {});
   assert.match(node.text, /up to 100, no further/);
-  assert.match(opt(node, /Donate 250g/).label, /\+100 karma/);
-  opt(node, /Donate 250g/).fn();
+  assert.match(opt(node, /Donate 2p 50g/).label, /\+100 karma/);
+  opt(node, /Donate 2p 50g/).fn();
   assert.equal(P.karma, 100);
   // at 100: no mark to reach, every gift says it buys no karma, and giving still pleases the temple
   node = buildDialogue(g, 'altar', {});
@@ -94,7 +94,7 @@ test('gold buys no karma past 100: a big gift stops at 100, and at 100 or more a
   assert.match(r.text, /no gold buys a name past karma 100/);
   // earned past it by deeds: a gift never takes it back down, and buys nothing
   P.karma = 300;
-  opt(buildDialogue(g, 'altar', {}), /Donate 100g/).fn();
+  opt(buildDialogue(g, 'altar', {}), /Donate 1p /).fn();
   assert.equal(P.karma, 300);
   // fallen below 100 again (a crime, say): gifts buy it back up to 100, no further
   P.karma = 60;

@@ -150,8 +150,9 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
 - You fall where you died and stay down for 3 minutes. A party member or any other player can bring you back with
   Raise Dead, Resurrection or an item that revives (all already in the game), with no other loss.
 - If nobody does, you wake at the nearest temple, Injured, and pay the priests' fee.
-- The gold you were carrying drops where you died, in a pouch anyone can take: your killer, a passer-by, or you if you
-  get back first. Gold kept in your chests or guild vault is safe.
+- **A fraction of the gold you were carrying drops where you died**, in a pouch anyone can take: your killer, a
+  passer-by, or you if you get back first. The rest stays with you, and gold kept in your chests or guild vault is
+  safe. **(suggested)** A quarter (25%).
 - **Dying never costs XP or levels.**
 - The NPCs who fell with you wake with you.
 - **Your equipment can be looted, by chance, and the better the piece the harder it is to take.** Fairness matters:

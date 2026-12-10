@@ -147,17 +147,24 @@ Solo worlds keep their clock exactly as now. In co-op:
 
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.
-- **(open)** What happens when a player dies. Suggested:
-  - You fall where you died and stay down for 3 minutes. A party member or any other player can bring you back with
-    Raise Dead, Resurrection or an item that revives (all already in the game), with no other loss.
-  - If nobody does, you wake at the nearest temple, Injured, and pay the priests' fee.
-  - The gold you were carrying drops where you died, in a pouch anyone can take: your killer, a passer-by, or you if
-    you get back first. Gold kept in your chests or guild vault is safe.
-  - You never lose equipment, items, levels or XP.
-  - The NPCs who fell with you wake with you.
-  - Optional harder edge: a death also costs XP toward your next level (never a whole level), as resurrection costs
-    life in the story.
-  - Not suggested: permadeath. With PvP always on, it would let anyone delete a weaker player's character.
+- You fall where you died and stay down for 3 minutes. A party member or any other player can bring you back with
+  Raise Dead, Resurrection or an item that revives (all already in the game), with no other loss.
+- If nobody does, you wake at the nearest temple, Injured, and pay the priests' fee.
+- The gold you were carrying drops where you died, in a pouch anyone can take: your killer, a passer-by, or you if you
+  get back first. Gold kept in your chests or guild vault is safe.
+- **Dying never costs XP or levels.**
+- The NPCs who fell with you wake with you.
+- **Your equipment can be looted, by chance, and the better the piece the harder it is to take.** Fairness matters:
+  nobody should be able to farm another player for their gear. **(suggested)** How:
+  - **One try per death.** While you are down, whoever dealt the killing blow (or, if a monster killed you, the first
+    player to reach you) picks one piece you are wearing and gets one roll at it. Success, they take it; failure,
+    nothing. No second roll.
+  - Chance by grade: Common 60%, Fine 40%, Rare 20%, Legendary 8%, Divine 3%, World 1%.
+  - Only what you are wearing is at risk; what is in your bag is safe. The NPCs who fell with you cannot be looted.
+  - After a death, your gear cannot be rolled for again for one real hour, so being killed over and over does not
+    strip you.
+  - The 3 minutes you are down are when it happens, so friends who reach you first can guard you and revive you.
+- Not done: permadeath. With PvP always on, it would let anyone delete a weaker player's character.
 
 ### The host and votes
 - The host can ask for **world-level** changes only, and every one needs a **majority vote of the other players, who

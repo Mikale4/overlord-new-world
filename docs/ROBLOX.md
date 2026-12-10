@@ -81,11 +81,12 @@ Solo worlds keep their clock exactly as now. In co-op:
     members, a lair for its members);
   - in your own bedroll, which has to be bought (sold at general stores and inns). **(suggested)** In the wild it
     keeps its risk: monsters may find you as you lie down.
-  - Anywhere else (someone else's bed, the bare ground) you just sleep in real time: get up whenever you like, but you
-    recover nothing from it. The slow recovery that happens over time anyway keeps working.
-- **(suggested)** Where time was the only price (praying for karma, working a paid shift, volunteering for
-  reputation), the thing gets a once-a-day limit instead, so it cannot be repeated endlessly for free. Things already
-  limited (the watch on the walls is once a day) stay as they are.
+  - Anywhere else (someone else's bed, the bare ground) you sleep in real time and get up whenever you like, with a
+    slow recovery while you sleep: a little more than walking around. **(suggested)** 5% of HP and 7% of MP per game
+    hour asleep there, against 3% and 5% awake (a game hour is 3 real minutes).
+- Where time was the only price (praying for karma, working a paid shift, volunteering for reputation), the thing gets
+  a once-a-day limit instead, so it cannot be repeated endlessly for free. Things already limited (the watch on the
+  walls is once a day) stay as they are.
 - **(suggested)** "Let time pass" on events is gone; a missed event can be seen again by a rewind vote.
 
 ### Battles

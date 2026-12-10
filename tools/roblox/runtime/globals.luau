@@ -331,9 +331,25 @@ ArrayBuffer.prototype.slice = function(ab, s, e)
 	return out
 end
 
+-- Typed arrays come in three forms, all with the same behaviour:
+--   direct  (new Int32Array(n), from a list...): the elements are the table's own entries 0..n-1, so reading one is a
+--           plain table read, as fast as a list; every typed array of whole numbers, and Float64Array
+--   view    over an ArrayBuffer (new Uint8Array(buf), Float32Array, Uint8ClampedArray, or once .buffer has been
+--           asked for): the bytes live in a Luau buffer and each element is read and written through it
+--   subview a.subarray() of a direct array: reads and writes go to its parent
+-- A direct array coerces what is written to it (a Uint8Array keeps 0..255) when the write goes through the runtime:
+-- a new element, fill(), set(), map(), from(). A plain `a[i] = v` over an element already there is a table write and
+-- stores v as it is; the game only writes values in range, and the tests hold it to that.
+local band = bit32.band
+local function u32(v)
+	if type(v) ~= "number" then v = NUM(v) end
+	if v ~= v or v == huge or v == -huge then return 0 end
+	return band(v)
+end
+local function toNum(v) if type(v) ~= "number" then return NUM(v) end return v end
 local TA_KINDS = {
-	{ "Int8Array", 1, buffer.readi8, buffer.writei8 },
-	{ "Uint8Array", 1, buffer.readu8, buffer.writeu8 },
+	{ "Int8Array", 1, buffer.readi8, buffer.writei8, function(v) local u = band(u32(v), 255) return if u >= 128 then u - 256 else u end },
+	{ "Uint8Array", 1, buffer.readu8, buffer.writeu8, function(v) return band(u32(v), 255) end },
 	{ "Uint8ClampedArray", 1, buffer.readu8, function(b, o, v)
 		if v ~= v or v <= 0 then v = 0 elseif v >= 255 then v = 255 else
 			local f = floor(v); local d = v - f
@@ -341,12 +357,12 @@ local TA_KINDS = {
 		end
 		buffer.writeu8(b, o, v)
 	end },
-	{ "Int16Array", 2, buffer.readi16, buffer.writei16 },
-	{ "Uint16Array", 2, buffer.readu16, buffer.writeu16 },
-	{ "Int32Array", 4, buffer.readi32, buffer.writei32 },
-	{ "Uint32Array", 4, buffer.readu32, buffer.writeu32 },
+	{ "Int16Array", 2, buffer.readi16, buffer.writei16, function(v) local u = band(u32(v), 65535) return if u >= 32768 then u - 65536 else u end },
+	{ "Uint16Array", 2, buffer.readu16, buffer.writeu16, function(v) return band(u32(v), 65535) end },
+	{ "Int32Array", 4, buffer.readi32, buffer.writei32, function(v) local u = u32(v) return if u >= 2147483648 then u - 4294967296 else u end },
+	{ "Uint32Array", 4, buffer.readu32, buffer.writeu32, function(v) return u32(v) end },
 	{ "Float32Array", 4, buffer.readf32, buffer.writef32 },
-	{ "Float64Array", 8, buffer.readf64, buffer.writef64 },
+	{ "Float64Array", 8, buffer.readf64, buffer.writef64, toNum },
 }
 local TAProto = setmetatable({}, { __index = R.ObjectProto })
 R.TAProto = TAProto
@@ -356,20 +372,45 @@ ArrayBuffer.isView = function(_, x) return isTA(x) end
 local function taKind(t) return rawget(getmetatable(t), "__ta") end
 local function newTA(C, len, ab, off)
 	local kind = C.__kind
+	if ab == nil and kind.direct then
+		local t = if len > 1 then table.create(len - 1, 0) else {}
+		if len > 0 then t[0] = 0 end
+		rawset(t, "_n", len)
+		return setmetatable(t, kind.dmt)
+	end
 	if ab == nil then ab = newAB(len * kind.size) end
 	local t = setmetatable({}, C.__imt)
 	rawset(t, "_b", rawget(ab, "_b")); rawset(t, "_ab", ab); rawset(t, "_o", off or 0); rawset(t, "_n", len)
 	return t
 end
+-- Turns a direct array or a subview into a view over an ArrayBuffer (when its bytes are wanted), in place.
+local function toView(t)
+	if rawget(t, "_b") then return t end
+	local kind = taKind(t)
+	local n, size = rawget(t, "_n"), kind.size
+	local p = rawget(t, "_p")
+	if p then
+		toView(p)
+		rawset(t, "_b", rawget(p, "_b")); rawset(t, "_ab", rawget(p, "_ab")); rawset(t, "_o", rawget(p, "_o") + rawget(t, "_e") * size)
+		rawset(t, "_p", nil); rawset(t, "_e", nil)
+		return setmetatable(t, kind.C.__imt)
+	end
+	local ab = newAB(n * size)
+	local b, write = rawget(ab, "_b"), kind.write
+	for i = 0, n - 1 do write(b, i * size, rawget(t, i)); rawset(t, i, nil) end
+	rawset(t, "_b", b); rawset(t, "_ab", ab); rawset(t, "_o", 0)
+	return setmetatable(t, kind.C.__imt)
+end
+R.taView = toView
 local function writeNum(v) if type(v) == "number" then return v end return NUM(v) end
 for _, k in TA_KINDS do
-	local nm, size, read, write = k[1], k[2], k[3], k[4]
+	local nm, size, read, write, coerce = k[1], k[2], k[3], k[4], k[5]
 	local C = CLASS(nm)
 	local proto = setmetatable({}, { __index = TAProto })
 	proto.constructor = C
 	proto[R.CLASSOF] = C
 	C.prototype = proto
-	local kind = { size = size, read = read, write = write, C = C, isFloat = sfind(nm, "Float") ~= nil }
+	local kind = { size = size, read = read, write = write, C = C, isFloat = sfind(nm, "Float") ~= nil, direct = coerce ~= nil, coerce = coerce or toNum }
 	C.__kind = kind
 	C.BYTES_PER_ELEMENT = size
 	proto.BYTES_PER_ELEMENT = size
@@ -399,6 +440,58 @@ for _, k in TA_KINDS do
 		end
 		rawset(t, i, v)
 	end
+	if coerce then
+		-- direct: only reads of what is not there (out of range, a name) come here
+		local dmt = { __class = C, __ta = kind }
+		kind.dmt = dmt
+		dmt.__index = function(t, i)
+			if type(i) == "number" then return nil end
+			if i == "length" then return rawget(t, "_n") end
+			if type(i) == "string" then
+				local n = canon(i)
+				if type(n) == "number" then return rawget(t, n) end
+				if i == "buffer" then return rawget(toView(t), "_ab") end
+				if i == "byteOffset" then return 0 end
+				if i == "byteLength" then return rawget(t, "_n") * size end
+			end
+			return proto[i]
+		end
+		dmt.__newindex = function(t, i, v)
+			if type(i) == "string" then local n = canon(i); if type(n) == "number" then i = n end end
+			if type(i) == "number" then
+				if i >= 0 and i < rawget(t, "_n") and i % 1 == 0 then rawset(t, i, coerce(v)) end
+				return
+			end
+			rawset(t, i, v)
+		end
+		-- subview: _p the direct array it looks into, _e where it starts there
+		local vmt = { __class = C, __ta = kind }
+		kind.vmt = vmt
+		local function vget(t, i)
+			if type(i) == "number" then
+				if i >= 0 and i < rawget(t, "_n") and i % 1 == 0 then return rawget(t, "_p")[rawget(t, "_e") + i] end
+				return nil
+			end
+			if i == "length" then return rawget(t, "_n") end
+			if type(i) == "string" then
+				local n = canon(i)
+				if type(n) == "number" then return vget(t, n) end
+				if i == "buffer" then return rawget(toView(t), "_ab") end
+				if i == "byteOffset" then return rawget(t, "_e") * size end
+				if i == "byteLength" then return rawget(t, "_n") * size end
+			end
+			return proto[i]
+		end
+		vmt.__index = vget
+		vmt.__newindex = function(t, i, v)
+			if type(i) == "string" then local n = canon(i); if type(n) == "number" then i = n end end
+			if type(i) == "number" then
+				if i >= 0 and i < rawget(t, "_n") and i % 1 == 0 then rawget(t, "_p")[rawget(t, "_e") + i] = coerce(v) end
+				return
+			end
+			rawset(t, i, v)
+		end
+	end
 	C.__new = function(C2, arg, byteOffset, length)
 		if arg == nil then return newTA(C2, 0) end
 		if type(arg) == "number" then
@@ -416,8 +509,12 @@ for _, k in TA_KINDS do
 		if isTA(arg) or R.ISARR(arg) then src = arg else src = Array.from(nil, arg) end
 		local n = src.length
 		local t = newTA(C2, n)
-		local b = rawget(t, "_b")
-		for i = 0, n - 1 do write(b, i * size, writeNum(src[i])) end
+		if rawget(t, "_b") then
+			local b = rawget(t, "_b")
+			for i = 0, n - 1 do write(b, i * size, writeNum(src[i])) end
+		else
+			for i = 0, n - 1 do rawset(t, i, coerce(src[i])) end
+		end
 		return t
 	end
 	C.from = function(_, src, fn, thisArg)
@@ -435,9 +532,17 @@ local function relIndex(v, n, dflt)
 	return math.min(v, n)
 end
 local function sameKind(t, n) return newTA(taKind(t).C, n) end
+-- the direct array (or nil) whose entries t's elements are, and where t starts in it
+local function store(t)
+	local p = rawget(t, "_p")
+	if p then return p, rawget(t, "_e") end
+	if rawget(t, "_b") == nil then return t, 0 end
+	return nil
+end
 function TAProto.fill(t, v, s, e)
 	local n = rawget(t, "_n")
 	s, e = relIndex(s, n, 0), relIndex(e, n, n)
+	v = taKind(t).coerce(v)
 	for i = s, e - 1 do t[i] = v end
 	return t
 end
@@ -445,13 +550,25 @@ function TAProto.set(t, src, offset)
 	offset = toInt(offset)
 	local n = src.length
 	if offset + n > rawget(t, "_n") then error(NEW(G.RangeError, "offset is out of bounds"), 0) end
-	if isTA(src) and rawget(src, "_b") == rawget(t, "_b") then src = TAProto.slice(src) end
-	for i = 0, n - 1 do t[offset + i] = src[i] end
+	if isTA(src) then
+		-- the same memory: copy it first
+		local b = rawget(src, "_b")
+		local sp = store(src)
+		if (b ~= nil and b == rawget(t, "_b")) or (sp ~= nil and sp == store(t)) then src = TAProto.slice(src) end
+	end
+	local co = taKind(t).coerce
+	for i = 0, n - 1 do t[offset + i] = co(src[i]) end
 end
 function TAProto.subarray(t, s, e)
 	local n = rawget(t, "_n")
 	s, e = relIndex(s, n, 0), relIndex(e, n, n)
 	local kind = taKind(t)
+	local p, base = store(t)
+	if p then
+		local v = setmetatable({}, kind.vmt)
+		rawset(v, "_p", p); rawset(v, "_e", base + s); rawset(v, "_n", math.max(0, e - s))
+		return v
+	end
 	return newTA(kind.C, math.max(0, e - s), rawget(t, "_ab"), rawget(t, "_o") + s * kind.size)
 end
 function TAProto.slice(t, s, e)
@@ -460,7 +577,11 @@ function TAProto.slice(t, s, e)
 	local len = math.max(0, e - s)
 	local out = sameKind(t, len)
 	local size = taKind(t).size
-	if len > 0 then buffer.copy(rawget(out, "_b"), 0, rawget(t, "_b"), rawget(t, "_o") + s * size, len * size) end
+	if rawget(t, "_b") and rawget(out, "_b") then
+		if len > 0 then buffer.copy(rawget(out, "_b"), 0, rawget(t, "_b"), rawget(t, "_o") + s * size, len * size) end
+	else
+		for i = 0, len - 1 do out[i] = t[s + i] end
+	end
 	return out
 end
 function TAProto.copyWithin(t, target, s, e)
@@ -469,7 +590,13 @@ function TAProto.copyWithin(t, target, s, e)
 	local count = math.min(e - s, n - target)
 	if count > 0 then
 		local size = taKind(t).size
-		buffer.copy(rawget(t, "_b"), rawget(t, "_o") + target * size, rawget(t, "_b"), rawget(t, "_o") + s * size, count * size)
+		if rawget(t, "_b") then
+			buffer.copy(rawget(t, "_b"), rawget(t, "_o") + target * size, rawget(t, "_b"), rawget(t, "_o") + s * size, count * size)
+		else
+			local tmp = table.create(count)
+			for i = 0, count - 1 do tmp[i + 1] = t[s + i] end
+			for i = 0, count - 1 do t[target + i] = tmp[i + 1] end
+		end
 	end
 	return t
 end
@@ -478,7 +605,8 @@ function TAProto.forEach(t, fn, thisArg) for i = 0, rawget(t, "_n") - 1 do fn(th
 function TAProto.map(t, fn, thisArg)
 	local n = rawget(t, "_n")
 	local out = sameKind(t, n)
-	for i = 0, n - 1 do out[i] = fn(thisArg, t[i], i, t) end
+	local co = taKind(t).coerce
+	for i = 0, n - 1 do out[i] = co(fn(thisArg, t[i], i, t)) end
 	return out
 end
 function TAProto.filter(t, fn, thisArg)
@@ -1192,7 +1320,7 @@ local TextEncoder = CLASS("TextEncoder")
 G.TextEncoder = TextEncoder
 TextEncoder.prototype.encode = function(_, s)
 	s = S(s or "")
-	local t = NEW(G.Uint8Array, #s)
+	local t = NEW(G.Uint8Array, NEW(G.ArrayBuffer, #s))
 	local b = rawget(t, "_b")
 	for i = 1, #s do buffer.writeu8(b, i - 1, sbyte(s, i)) end
 	return t
@@ -1204,6 +1332,7 @@ TextDecoder.prototype.decode = function(_, bytes)
 	if bytes == nil then return "" end
 	if type(bytes) == "table" and getmetatable(bytes) == ArrayBuffer.__imt then return buffer.tostring(rawget(bytes, "_b")) end
 	if R.isTA(bytes) then
+		R.taView(bytes)
 		local n = bytes.byteLength
 		local out = buffer.create(n)
 		buffer.copy(out, 0, rawget(bytes, "_b"), rawget(bytes, "_o"), n)

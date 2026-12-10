@@ -6,6 +6,7 @@
 -- RunService.Heartbeat on a frame loop. It also measures the longest run between yields, since Roblox stops a script
 -- that runs too long without yielding. Exits 1 if a script errored or ran too long.
 local manifestPath, side, limit = __args[1], __args[2] or "server", tonumber(__args[3] or "600")
+local endless = __args[4] == "endless" -- scripts that run on for good (a client's frame loop): stopping at the limit is fine
 local TIMEOUT = 10 -- seconds Roblox lets a script run without yielding (Studio's default)
 
 local clock0 = os.clock()
@@ -30,8 +31,10 @@ local function new(class, name, parent)
 end
 local BASE = {
 	Script = { "BaseScript", "LuaSourceContainer" }, LocalScript = { "Script", "BaseScript", "LuaSourceContainer" },
-	ModuleScript = { "LuaSourceContainer" },
+	ModuleScript = { "LuaSourceContainer" }, Part = { "BasePart", "PVInstance" }, Model = { "PVInstance" },
+	ColorCorrectionEffect = { "PostEffect" },
 }
+local PROPS = {} -- class -> property -> its type and default (filled in with the data types below)
 function methods.IsA(self, class)
 	local c = data[self].ClassName
 	if c == class or class == "Instance" then return true end
@@ -71,22 +74,53 @@ function methods.WaitForChild(self, name, timeout)
 		waited += task.wait()
 	end
 end
+local typeOf -- Roblox's typeof (below)
 Inst.__index = function(self, k)
 	local m = methods[k]
 	if m then return m end
 	local d = data[self]
 	if k == "Name" or k == "ClassName" or k == "Parent" then return d[k] end
 	if d.props[k] ~= nil then return d.props[k] end
+	local spec = PROPS[d.ClassName] and PROPS[d.ClassName][k]
+	if spec then return spec[2] end
 	local c = methods.FindFirstChild(self, k)
 	if c then return c end
 	error(tostring(k) .. " is not a valid member of " .. d.ClassName .. " \"" .. methods.GetFullName(self) .. "\"", 2)
 end
+local function unparent(self)
+	local d = data[self]
+	if d.Parent then
+		local sib = data[d.Parent].children
+		for i = #sib, 1, -1 do if sib[i] == self then table.remove(sib, i) break end end
+	end
+	d.Parent = nil
+end
 Inst.__newindex = function(self, k, v)
 	local d = data[self]
-	if k == "Name" then d.Name = v return end
-	if k == "Parent" then error("the playtest stand-in cannot move instances yet", 2) end
+	if d.destroyed and k == "Parent" and v ~= nil then error("The Parent property of " .. d.Name .. " is locked, current parent: NULL, new parent " .. tostring(v), 2) end
+	if k == "Name" then d.Name = tostring(v) return end
+	if k == "Parent" then
+		if v ~= nil and data[v] == nil then error("Unable to assign property Parent. Instance expected, got " .. typeOf(v), 2) end
+		unparent(self)
+		if v then d.Parent = v; table.insert(data[v].children, self) end
+		return
+	end
+	local spec = PROPS[d.ClassName] and PROPS[d.ClassName][k]
+	if PROPS[d.ClassName] and not spec then error(tostring(k) .. " is not a valid member of " .. d.ClassName, 2) end
+	if spec and typeOf(v) ~= spec[1] and not (spec[1] == "number" and type(v) == "number") then
+		error("Unable to assign property " .. k .. ". " .. spec[1] .. " expected, got " .. typeOf(v), 2)
+	end
+	if spec and spec[3] and typeOf(v) == "EnumItem" and v.EnumType ~= spec[3] then
+		error("Unable to assign property " .. k .. ". Enum." .. spec[3] .. " expected, got Enum." .. v.EnumType, 2)
+	end
 	d.props[k] = v
 end
+function methods.Destroy(self)
+	for _, c in table.clone(data[self].children) do methods.Destroy(c) end
+	unparent(self)
+	data[self].destroyed = true
+end
+function methods.ClearAllChildren(self) for _, c in table.clone(data[self].children) do methods.Destroy(c) end end
 Inst.__tostring = function(self) return data[self].Name end
 
 local task = {} -- filled in below
@@ -122,6 +156,141 @@ local function signal(name)
 	return sig
 end
 
+
+-- Roblox's data types (only what the place's scripts use) ---------------------------------------------------------
+local function dtype(name, fields)
+	local mt = { __type = name }
+	mt.__index = function(v, k)
+		local f = fields[k]
+		if f then return f(v) end
+		error(tostring(k) .. " is not a valid member of " .. name, 2)
+	end
+	mt.__newindex = function(_, k) error(tostring(k) .. " cannot be assigned to", 2) end
+	return mt
+end
+local V3MT = dtype("Vector3", { X = function(v) return rawget(v, 1) end, Y = function(v) return rawget(v, 2) end, Z = function(v) return rawget(v, 3) end,
+	Magnitude = function(v) return math.sqrt(rawget(v, 1) ^ 2 + rawget(v, 2) ^ 2 + rawget(v, 3) ^ 2) end })
+local function v3(x, y, z)
+	assert(type(x) == "number" and type(y) == "number" and type(z) == "number", "Vector3.new takes numbers")
+	return setmetatable({ x, y, z }, V3MT)
+end
+local Vector3 = { new = function(x, y, z) return v3(x or 0, y or 0, z or 0) end }
+Vector3.zero = v3(0, 0, 0)
+local V2MT = dtype("Vector2", { X = function(v) return rawget(v, 1) end, Y = function(v) return rawget(v, 2) end })
+local Vector2 = { new = function(x, y) return setmetatable({ x or 0, y or 0 }, V2MT) end }
+local C3MT = dtype("Color3", { R = function(c) return rawget(c, 1) end, G = function(c) return rawget(c, 2) end, B = function(c) return rawget(c, 3) end })
+local Color3 = {}
+function Color3.new(r, g, b) return setmetatable({ r or 0, g or 0, b or 0 }, C3MT) end
+function Color3.fromRGB(r, g, b)
+	assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "Color3.fromRGB takes numbers")
+	return Color3.new(r / 255, g / 255, b / 255)
+end
+-- CFrame: position and a 3x3 turn (rows)
+local CFMT
+local function cf(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
+	return setmetatable({ x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, CFMT)
+end
+local function col(c, j) return v3(rawget(c, 4 + j), rawget(c, 7 + j), rawget(c, 10 + j)) end
+CFMT = dtype("CFrame", { X = function(c) return rawget(c, 1) end, Y = function(c) return rawget(c, 2) end, Z = function(c) return rawget(c, 3) end,
+	Position = function(c) return v3(rawget(c, 1), rawget(c, 2), rawget(c, 3)) end,
+	XVector = function(c) return col(c, 0) end, YVector = function(c) return col(c, 1) end, ZVector = function(c) return col(c, 2) end,
+	Rotation = function(c) local t = table.clone(c); t[1], t[2], t[3] = 0, 0, 0; return setmetatable(t, CFMT) end,
+	GetComponents = function(c) return function() return table.unpack(c) end end })
+CFMT.__mul = function(a, b)
+	assert(getmetatable(a) == CFMT, "CFrame * : a CFrame first")
+	local A = a
+	if getmetatable(b) == V3MT then
+		local x, y, z = rawget(b, 1), rawget(b, 2), rawget(b, 3)
+		return v3(A[1] + A[4] * x + A[5] * y + A[6] * z, A[2] + A[7] * x + A[8] * y + A[9] * z, A[3] + A[10] * x + A[11] * y + A[12] * z)
+	end
+	assert(getmetatable(b) == CFMT, "CFrame * : a CFrame or Vector3 second")
+	local B = b
+	local function r(i, j) return A[4 + i * 3] * B[4 + j] + A[5 + i * 3] * B[7 + j] + A[6 + i * 3] * B[10 + j] end
+	local p = { A[1] + A[4] * B[1] + A[5] * B[2] + A[6] * B[3], A[2] + A[7] * B[1] + A[8] * B[2] + A[9] * B[3], A[3] + A[10] * B[1] + A[11] * B[2] + A[12] * B[3] }
+	return cf(p[1], p[2], p[3], r(0, 0), r(0, 1), r(0, 2), r(1, 0), r(1, 1), r(1, 2), r(2, 0), r(2, 1), r(2, 2))
+end
+local CFrame = {}
+function CFrame.new(x, y, z, ...)
+	if select("#", ...) == 9 then return cf(x, y, z, ...) end
+	if getmetatable(x) == V3MT then x, y, z = rawget(x, 1), rawget(x, 2), rawget(x, 3) end
+	return cf(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+end
+function CFrame.Angles(rx, ry, rz)
+	-- Rx * Ry * Rz, as Roblox's CFrame.Angles (fromEulerAnglesXYZ)
+	local a, b, c, d, e, f = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+	return cf(0, 0, 0, c * e, -c * f, d, a * f + b * e * d, a * e - b * f * d, -b * c, b * f - a * e * d, b * e + a * f * d, a * c)
+end
+CFrame.fromEulerAnglesXYZ = CFrame.Angles
+CFrame.identity = CFrame.new()
+
+-- enums, by name: Enum.Material.Brick. Only real names are accepted.
+local ENUMS = {
+	Material = { "Plastic", "SmoothPlastic", "Neon", "Wood", "WoodPlanks", "Marble", "Basalt", "Slate", "CrackedLava", "Concrete",
+		"Limestone", "Granite", "Pavement", "Brick", "Pebble", "Cobblestone", "Rock", "Sandstone", "CorrodedMetal", "DiamondPlate",
+		"Foil", "Metal", "Grass", "LeafyGrass", "Sand", "Fabric", "Snow", "Mud", "Ground", "Asphalt", "Salt", "Ice", "Glacier",
+		"Glass", "ForceField", "Air", "Water", "Cardboard", "Carpet", "CeramicTiles", "ClayRoofTiles", "RoofShingles", "Leather",
+		"Plaster", "Rubber" },
+	PartType = { "Ball", "Block", "Cylinder", "Wedge", "CornerWedge" },
+	SurfaceType = { "Smooth", "Glue", "Weld", "Studs", "Inlet", "Universal", "Hinge", "Motor", "SteppingMotor", "SmoothNoOutlines" },
+	CameraType = { "Fixed", "Attach", "Watch", "Track", "Follow", "Custom", "Scriptable", "Orbital" },
+	BulkMoveMode = { "FireAllEvents", "FireCFrameChanged" },
+}
+local Enum = {}
+for ename, names in ENUMS do
+	local items = {}
+	for i, n in names do items[n] = setmetatable({ Name = n, EnumType = ename, Value = i - 1 }, { __type = "EnumItem", __tostring = function() return "Enum." .. ename .. "." .. n end }) end
+	Enum[ename] = setmetatable({}, { __index = function(_, k)
+		local it = items[k]
+		if it == nil then error(tostring(k) .. " is not a valid member of \"Enum." .. ename .. "\"", 2) end
+		return it
+	end })
+end
+setmetatable(Enum, { __index = function(_, k) error(tostring(k) .. " is not a valid member of \"Enum\"", 2) end })
+
+typeOf = function(v)
+	if data[v] then return "Instance" end
+	local mt = getmetatable(v)
+	if type(mt) == "table" and rawget(mt, "__type") then return mt.__type end
+	return typeof(v)
+end
+
+-- the classes the place makes, with their properties' types and defaults
+local partProps = {
+	Anchored = { "boolean", false }, CanCollide = { "boolean", true }, CanTouch = { "boolean", true }, CanQuery = { "boolean", true },
+	CastShadow = { "boolean", true }, Transparency = { "number", 0 }, Reflectance = { "number", 0 },
+	Size = { "Vector3", v3(4, 1.2, 2) }, CFrame = { "CFrame", CFrame.identity }, Color = { "Color3", Color3.new(0.64, 0.64, 0.64) },
+	Material = { "EnumItem", Enum.Material.Plastic, "Material" }, Shape = { "EnumItem", Enum.PartType.Block, "PartType" },
+	TopSurface = { "EnumItem", Enum.SurfaceType.Smooth, "SurfaceType" }, BottomSurface = { "EnumItem", Enum.SurfaceType.Smooth, "SurfaceType" },
+}
+PROPS.Part = partProps
+PROPS.Folder = {}
+PROPS.Model = {}
+PROPS.Clouds = { Cover = { "number", 0.5 }, Density = { "number", 0.7 }, Color = { "Color3", Color3.new(1, 1, 1) } }
+PROPS.ColorCorrectionEffect = { Enabled = { "boolean", true }, Contrast = { "number", 0 }, Saturation = { "number", 0 }, Brightness = { "number", 0 },
+	TintColor = { "Color3", Color3.new(1, 1, 1) } }
+PROPS.Lighting = { ClockTime = { "number", 14 }, FogColor = { "Color3", Color3.new(0.75, 0.75, 0.75) }, FogStart = { "number", 0 },
+	FogEnd = { "number", 100000 }, Ambient = { "Color3", Color3.new(0, 0, 0) }, OutdoorAmbient = { "Color3", Color3.new(0.5, 0.5, 0.5) },
+	ColorShift_Top = { "Color3", Color3.new(0, 0, 0) }, ColorShift_Bottom = { "Color3", Color3.new(0, 0, 0) }, Brightness = { "number", 2 },
+	ExposureCompensation = { "number", 0 }, GlobalShadows = { "boolean", true } }
+PROPS.Camera = { CameraType = { "EnumItem", Enum.CameraType.Custom, "CameraType" }, CFrame = { "CFrame", CFrame.new(0, 20, 20) },
+	FieldOfView = { "number", 70 }, ViewportSize = { "Vector2", Vector2.new(1280, 720) } }
+local CREATABLE = { Part = true, Folder = true, Model = true, Clouds = true, ColorCorrectionEffect = true, Atmosphere = true }
+local Instance = {}
+function Instance.new(class, parent)
+	if not CREATABLE[class] then error("Unable to create an Instance of type \"" .. tostring(class) .. "\" (the playtest stand-in knows only " .. "Part, Folder, Model, Clouds, ColorCorrectionEffect)", 2) end
+	local inst = new(class, class)
+	if parent then inst.Parent = parent end
+	return inst
+end
+local function bulkMoveTo(self, parts, cframes, mode)
+	assert(typeOf(mode) == "EnumItem" and mode.EnumType == "BulkMoveMode", "BulkMoveTo: a BulkMoveMode")
+	assert(#parts == #cframes, "BulkMoveTo: as many CFrames as parts")
+	for i, p in parts do
+		assert(typeOf(cframes[i]) == "CFrame", "BulkMoveTo: CFrames")
+		data[p].props.CFrame = cframes[i]
+	end
+end
+
 -- the place ------------------------------------------------------------------------------------------------------
 local chunk, err = __loadfile(manifestPath)
 if not chunk then error(err, 0) end
@@ -146,7 +315,7 @@ data[RunService].props.RenderStepped = signal()
 data[RunService].props.IsServer = function() return side == "server" end
 data[RunService].props.IsClient = function() return side == "client" end
 data[RunService].props.IsStudio = function() return true end
-local Players = new("Players", "Players", game)
+local Players = methods.FindFirstChildOfClass(game, "Players") or new("Players", "Players", game)
 local playerAdded = signal()
 data[Players].props.PlayerAdded = playerAdded
 data[Players].props.PlayerRemoving = signal()
@@ -162,6 +331,14 @@ function methods.GetService(self, name)
 	error("'" .. tostring(name) .. "' is not a valid Service name", 2)
 end
 data[game].props.Workspace = methods.GetService(game, "Workspace")
+do
+	local ws = data[game].props.Workspace
+	data[ws].props.CurrentCamera = new("Camera", "Camera", ws)
+	data[ws].props.Terrain = new("Terrain", "Terrain", ws)
+	data[ws].props.BulkMoveTo = bulkMoveTo
+	methods.GetService(game, "Lighting")
+	for _, c in data[game].children do if data[c].ClassName == "Lighting" or data[c].ClassName == "Players" then data[c].props = {} end end
+end
 
 -- the task scheduler ---------------------------------------------------------------------------------------------
 local now = 0 -- virtual seconds since Play
@@ -234,6 +411,7 @@ G.debug = { traceback = debug.traceback, info = debug.info }
 G.collectgarbage = function(what) if what == "count" then return collectgarbage("count") end error("collectgarbage must be called with 'count'", 2) end
 local shared = { _G = {}, shared = {} }
 G.game, G.workspace, G.task = game, data[game].props.Workspace, task
+G.Instance, G.Vector3, G.Vector2, G.Color3, G.CFrame, G.Enum, G.typeof = Instance, Vector3, Vector2, Color3, CFrame, Enum, typeOf
 G.print = function(...) out(stamp() .. "  " .. argsText(...)) end
 G.warn = function(...) out(stamp() .. "  WARN  " .. argsText(...)) end
 G.wait, G.spawn, G.delay = task.wait, function(f) task.defer(f) end, task.delay
@@ -332,8 +510,11 @@ while os.clock() - clock0 < limit do
 	if idle > 60 then break end
 end
 if os.clock() - clock0 >= limit then
-	failed = true
-	out(string.format("ERROR still running after %d s", limit))
+	if endless then out(string.format("%s  Stopped after %d s", stamp(), limit))
+	else
+		failed = true
+		out(string.format("ERROR still running after %d s", limit))
+	end
 end
 out(string.format("%s  Stop: longest run without yielding %.2f s (%s)", stamp(), longest, longestWhere))
 __exit(failed and 1 or 0)

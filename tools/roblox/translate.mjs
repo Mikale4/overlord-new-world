@@ -299,6 +299,11 @@ class Compiler {
   }
   // Block body: hoist function declarations, pre-declare lexical names when closures could see them early.
   block(stmts, scopeKind = 'block', prologue) {
+    const outerBlock = this.currentBlockNode;
+    this.currentBlockNode = { type: 'BlockStatement', body: stmts }; // where a let's assignments are looked for (letType)
+    try { return this.blockIn(stmts, scopeKind, prologue); } finally { this.currentBlockNode = outerBlock; }
+  }
+  blockIn(stmts, scopeKind, prologue) {
     this.pushScope(scopeKind);
     if (prologue) prologue();
     const lexical = [];
@@ -313,7 +318,7 @@ class Compiler {
       for (const [n, kind, d] of lexical) {
         const b = this.declare(n, kind === 'function' ? 'function' : kind === 'class' ? 'class' : kind);
         b.predeclared = true;
-        if (kind === 'const' && d && d.id.type === 'Identifier' && d.init) b.t = this.staticType(d.init);
+        if (d && d.id.type === 'Identifier' && d.init) b.t = kind === 'const' ? this.staticType(d.init) : this.letType(d, kind);
         names.push(b.code);
       }
       for (let i = 0; i < names.length; i += 40) this.emit(`local ${names.slice(i, i + 40).join(', ')}`);
@@ -1179,30 +1184,59 @@ class Compiler {
     }
     const [a, b] = this.list([n.left, n.right]);
     const both = t => a.t === t && b.t === t;
+    // Numbers in a comparison or a sum not known to be numbers: when both sides are locals or literals (cheap to
+    // read twice), test their types inline and only call the runtime for anything else; a call costs more than the
+    // sum itself, and the world's noise and meshing do these millions of times.
+    // (an operand known to be a number is not tested, so it is evaluated once whichever branch runs; it is only
+    // written out twice, so keep it short)
+    const dup = (e) => e.num !== undefined || (e.simple && /^[A-Za-z_]\w*$/.test(e.c)) || (e.t === 'num' && e.c.length < 120);
+    const fast = (sym, slow) => {
+      const test = [a, b].filter((e) => e.t !== 'num').map((e) => `type(${e.c}) == "number"`).join(' and ');
+      return `(if ${test} then ${a.c} ${sym} ${b.c} else ${this.H(slow)}(${a.c}, ${b.c}))`;
+    };
     switch (op) {
       case '===': case '==': return { c: `(${a.c} == ${b.c})`, t: 'bool' };
       case '!==': case '!=': return { c: `(${a.c} ~= ${b.c})`, t: 'bool' };
-      case '<': case '>': case '<=': case '>=':
+      case '<': case '>': case '<=': case '>=': {
         if (both('num') || both('str')) return { c: `(${a.c} ${op} ${b.c})`, t: 'bool' };
-        return { c: `${this.H({ '<': '__LT', '>': '__GT', '<=': '__LE', '>=': '__GE' }[op])}(${a.c}, ${b.c})`, t: 'bool', prim: true };
+        const slow = { '<': '__LT', '>': '__GT', '<=': '__LE', '>=': '__GE' }[op];
+        if (dup(a) && dup(b) && a.t !== 'str' && b.t !== 'str') return { c: fast(op, slow), t: 'bool', prim: true };
+        return { c: `${this.H(slow)}(${a.c}, ${b.c})`, t: 'bool', prim: true };
+      }
       case '+':
         if (both('num')) return { c: `(${a.c} + ${b.c})`, t: 'num' };
         if (a.t === 'str' || b.t === 'str') return { c: `(${this.strOf(a)} .. ${this.strOf(b)})`, t: 'str' };
+        if (dup(a) && dup(b) && a.t !== 'bool' && b.t !== 'bool') return { c: fast('+', '__ADD'), prim: true };
         return { c: `${this.H('__ADD')}(${a.c}, ${b.c})`, prim: true, t: (a.t === 'num' && b.t === 'bool') ? 'num' : undefined };
       case '-': case '*': case '/':
         return { c: `(${this.numOf(a)} ${op} ${this.numOf(b)})`, t: 'num' };
       case '%': return { c: `math.fmod(${a.c}, ${b.c})`, t: 'num', prim: true };
       case '**': return { c: `(${this.numOf(a)} ^ ${this.numOf(b)})`, t: 'num' };
-      case '|': if (b.num === 0) return { c: `${this.H('__I32')}(${a.c})`, t: 'num', prim: true }; return { c: `${this.H('__BOR')}(${a.c}, ${b.c})`, t: 'num', prim: true };
-      case '&': return { c: `${this.H('__BAND')}(${a.c}, ${b.c})`, t: 'num', prim: true };
-      case '^': return { c: `${this.H('__BXOR')}(${a.c}, ${b.c})`, t: 'num', prim: true };
-      case '<<': return { c: `${this.H('__SHL')}(${a.c}, ${b.c})`, t: 'num', prim: true };
-      case '>>': return { c: `${this.H('__SHR')}(${a.c}, ${b.c})`, t: 'num', prim: true };
-      case '>>>': if (b.num === 0) return { c: `${this.H('__U32')}(${a.c})`, t: 'num', prim: true }; return { c: `${this.H('__USHR')}(${a.c}, ${b.c})`, t: 'num', prim: true };
+      case '|': case '&': case '^': case '<<': case '>>': case '>>>': return this.bitop(op, a, b);
       case 'in': return { c: `${this.H('__IN')}(${a.c}, ${b.c})`, t: 'bool', prim: true };
       case 'instanceof': return { c: `${this.H('__INSTOF')}(${a.c}, ${b.c})`, t: 'bool', prim: true };
     }
     throw this.err(n, 'binary ' + op);
+  }
+  // Bitwise operators on operands known to be numbers are Luau's bit32, inline (bit32 works on unsigned 32-bit
+  // values; xor with the sign bit and subtracting it gives JavaScript's signed result in one step)
+  bitop(op, a, b) {
+    const signed = (x) => `(bit32.bxor(${x}, 0x80000000) - 0x80000000)`;
+    const shift = b.num !== undefined ? String(((b.num % 32) + 32) % 32) : `bit32.band(${b.c}, 31)`;
+    if (a.t === 'num' && b.t === 'num') {
+      switch (op) {
+        case '|': return { c: b.num === 0 ? signed(a.c) : signed(`bit32.bor(${a.c}, ${b.c})`), t: 'num', prim: true };
+        case '&': return { c: b.num >= 0 && b.num < 2147483648 && Number.isInteger(b.num) ? `bit32.band(${a.c}, ${b.c})` : signed(`bit32.band(${a.c}, ${b.c})`), t: 'num', prim: true };
+        case '^': return { c: `(bit32.bxor(${a.c}, ${b.c}, 0x80000000) - 0x80000000)`, t: 'num', prim: true };
+        case '<<': return { c: signed(`bit32.lshift(${a.c}, ${shift})`), t: 'num', prim: true };
+        case '>>': return { c: signed(`bit32.arshift(${a.c}, ${shift})`), t: 'num', prim: true };
+        case '>>>': return { c: b.num === 0 ? `bit32.band(${a.c})` : `bit32.rshift(${a.c}, ${shift})`, t: 'num', prim: true };
+      }
+    }
+    if (op === '|' && b.num === 0) return { c: `${this.H('__I32')}(${a.c})`, t: 'num', prim: true };
+    if (op === '>>>' && b.num === 0) return { c: `${this.H('__U32')}(${a.c})`, t: 'num', prim: true };
+    const fn = { '|': '__BOR', '&': '__BAND', '^': '__BXOR', '<<': '__SHL', '>>': '__SHR', '>>>': '__USHR' }[op];
+    return { c: `${this.H(fn)}(${a.c}, ${b.c})`, t: 'num', prim: true };
   }
   numOf(e) { return e.t === 'num' || e.t === undefined ? this.paren(e) : `${this.H('__NUM')}(${e.c})`; }
   logical(n) {
@@ -1592,12 +1626,7 @@ class Compiler {
         code = `${a.c} ${bop} ${this.paren(v)}`; break;
       case '**': if (!lv.isLen) { this.emit(`${lv.write} ^= ${this.paren(v)}`); return needValue ? a : undefined; } code = `${a.c} ^ ${this.paren(v)}`; break;
       case '%': code = `math.fmod(${a.c}, ${v.c})`; break;
-      case '|': code = `${this.H('__BOR')}(${a.c}, ${v.c})`; break;
-      case '&': code = `${this.H('__BAND')}(${a.c}, ${v.c})`; break;
-      case '^': code = `${this.H('__BXOR')}(${a.c}, ${v.c})`; break;
-      case '<<': code = `${this.H('__SHL')}(${a.c}, ${v.c})`; break;
-      case '>>': code = `${this.H('__SHR')}(${a.c}, ${v.c})`; break;
-      case '>>>': code = `${this.H('__USHR')}(${a.c}, ${v.c})`; break;
+      case '|': case '&': case '^': case '<<': case '>>': case '>>>': code = this.bitop(bop, a, v).c; break;
       default: throw this.err(n, 'assignment ' + op);
     }
     this.store(lv, code);

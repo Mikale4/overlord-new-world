@@ -1,6 +1,7 @@
 // Builds the Roblox place: node tools/roblox/place.mjs [out.rbxlx]   (default build/OverlordNewWorld.rbxlx)
 // Open the file in Roblox Studio (File > Open from File). It holds:
 //   ReplicatedStorage.Overlord.Boot     starts the runtime (tools/roblox/roblox/Boot.luau)
+//   ReplicatedStorage.Overlord.Bridge   the renderer's calls over Roblox's Instances (tools/roblox/roblox/Bridge.luau)
 //   ReplicatedStorage.Overlord.Runtime  the runtime's parts (tools/roblox/runtime)
 //   ReplicatedStorage.Overlord.Modules  the game translated to Luau, one folder per directory
 //   ServerScriptService.Overlord        the server's script (tools/roblox/roblox/Server.server.luau)
@@ -47,10 +48,15 @@ const xml = '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="
   + item('ReplicatedStorage', 'ReplicatedStorage', '', [
     item('Folder', 'Overlord', '', [
       script('ModuleScript', 'Boot', rb('Boot.luau')),
+      script('ModuleScript', 'Bridge', rb('Bridge.luau')),
       item('Folder', 'Runtime', '', runtime),
       folder('Modules', tree),
     ]),
   ])
+  // no Roblox character: the game draws and moves its own people (and the world has no ground at Roblox's origin)
+  + item('Players', 'Players', '<bool name="CharacterAutoLoads">false</bool>')
+  // shadows from the sun (ShadowMap)
+  + item('Lighting', 'Lighting', '<token name="Technology">3</token><bool name="GlobalShadows">true</bool>')
   + item('ServerScriptService', 'ServerScriptService', '', [script('Script', 'Overlord', rb('Server.server.luau'))])
   + item('StarterPlayer', 'StarterPlayer', '', [item('StarterPlayerScripts', 'StarterPlayerScripts', '', [script('LocalScript', 'Overlord', rb('Client.client.luau'))])])
   + '</roblox>\n';

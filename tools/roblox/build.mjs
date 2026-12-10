@@ -28,6 +28,7 @@ export function buildTo(out, { tests = false, three = false } = {}) {
   const walk = (d, test) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p, test); else if (test(f)) files.push(p); } };
   walk(path.join(root, 'js'), (f) => f.endsWith('.js'));
   walk(path.join(root, 'tools/roblox/smoke'), (f) => f.endsWith('.mjs'));
+  walk(path.join(root, 'tools/roblox/js'), (f) => f.endsWith('.js'));
   if (tests) walk(path.join(root, 'tests'), (f) => f.endsWith('.mjs'));
   if (three) files.push(path.join(root, 'vendor/three/three.module.min.js'), path.join(root, 'vendor/three/three.core.min.js'));
 

@@ -104,6 +104,7 @@ R.pbkdf2 = pbkdf2
 
 local function bytesOf(x)
 	if type(x) == "string" then return x end
+	if R.isTA(x) then R.taView(x) end
 	if type(x) == "table" and rawget(x, "_b") then
 		if R.isTA(x) then
 			local n = x.byteLength
@@ -127,7 +128,8 @@ local function rejected(e) local p = R.newPromise(); R.rejectP(p, e); return p e
 
 local crypto = O()
 crypto.getRandomValues = function(_, t)
-	for i = 0, t.length - 1 do t[i] = math.floor(math.random() * 4294967296) end
+	local co = rawget(getmetatable(t), "__ta").coerce
+	for i = 0, t.length - 1 do t[i] = co(math.floor(math.random() * 4294967296)) end
 	return t
 end
 crypto.randomUUID = function()

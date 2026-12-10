@@ -880,21 +880,60 @@ function R.GE(a, b)
 end
 local function si(u) if u >= 2147483648 then return u - 4294967296 end return u end
 local function n32(x) if type(x) ~= "number" then x = NUM(x) end return x end
-function R.I32(x) return si(band(n32(x))) end
-function R.U32(x) return band(n32(x)) end
-function R.BOR(a, b) return si(bor(n32(a), n32(b))) end
-function R.BAND(a, b) return si(band(n32(a), n32(b))) end
-function R.BXOR(a, b) return si(bxor(n32(a), n32(b))) end
+R.n32 = n32
+-- (each checks its own arguments rather than call n32: these run millions of times in the world's noise and hashes)
+function R.I32(x) if type(x) ~= "number" then x = NUM(x) end local r = band(x) if r >= 2147483648 then return r - 4294967296 end return r end
+function R.U32(x) if type(x) ~= "number" then x = NUM(x) end return band(x) end
+function R.BOR(a, b)
+	if type(a) ~= "number" then a = NUM(a) end
+	if type(b) ~= "number" then b = NUM(b) end
+	local r = bor(a, b)
+	if r >= 2147483648 then return r - 4294967296 end
+	return r
+end
+function R.BAND(a, b)
+	if type(a) ~= "number" then a = NUM(a) end
+	if type(b) ~= "number" then b = NUM(b) end
+	local r = band(a, b)
+	if r >= 2147483648 then return r - 4294967296 end
+	return r
+end
+function R.BXOR(a, b)
+	if type(a) ~= "number" then a = NUM(a) end
+	if type(b) ~= "number" then b = NUM(b) end
+	local r = bxor(a, b)
+	if r >= 2147483648 then return r - 4294967296 end
+	return r
+end
 function R.BNOT(a) return si(bnot(n32(a))) end
-function R.SHL(a, b) return si(lshift(n32(a), band(n32(b), 31))) end
-function R.SHR(a, b) return si(arshift(n32(a), band(n32(b), 31))) end
-function R.USHR(a, b) return rshift(n32(a), band(n32(b), 31)) end
+function R.SHL(a, b)
+	if type(a) ~= "number" then a = NUM(a) end
+	if type(b) ~= "number" then b = NUM(b) end
+	local r = lshift(a, band(b, 31))
+	if r >= 2147483648 then return r - 4294967296 end
+	return r
+end
+function R.SHR(a, b)
+	if type(a) ~= "number" then a = NUM(a) end
+	if type(b) ~= "number" then b = NUM(b) end
+	local r = arshift(a, band(b, 31))
+	if r >= 2147483648 then return r - 4294967296 end
+	return r
+end
+function R.USHR(a, b)
+	if type(a) ~= "number" then a = NUM(a) end
+	if type(b) ~= "number" then b = NUM(b) end
+	return rshift(a, band(b, 31))
+end
+-- Math.imul: the low 32 bits of the product, in plain arithmetic on 16-bit halves (every step is exact in a double)
 function R.IMUL(a, b)
-	a, b = band(n32(a)), band(n32(b))
-	local ah, al = rshift(a, 16), band(a, 0xFFFF)
-	local bh, bl = rshift(b, 16), band(b, 0xFFFF)
-	local mid = band(ah * bl + al * bh, 0xFFFF)
-	return si(band(al * bl + lshift(mid, 16)))
+	if type(a) ~= "number" then a = NUM(a) end
+	if type(b) ~= "number" then b = NUM(b) end
+	a, b = band(a), band(b)
+	local al, bl = a % 65536, b % 65536
+	local r = (al * bl + ((a - al) / 65536 * bl + al * ((b - bl) / 65536)) % 65536 * 65536) % 4294967296
+	if r >= 2147483648 then return r - 4294967296 end
+	return r
 end
 function R.ROUND(x) return floor(x + 0.5) end
 function R.TRUNC(x) if x >= 0 then return floor(x) end return -floor(-x) end

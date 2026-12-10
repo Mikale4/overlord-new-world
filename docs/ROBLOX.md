@@ -156,7 +156,7 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
 - **Dying never costs XP or levels.**
 - The NPCs who fell with you wake with you.
 - **Your equipment can be looted, by chance, and the better the piece the harder it is to take.** Fairness matters:
-  nobody should be able to farm another player for their gear. **(suggested)** How:
+  nobody should be able to farm another player for their gear. How:
   - **One try per death.** While you are down, whoever dealt the killing blow (or, if a monster killed you, the first
     player to reach you) picks one piece you are wearing and gets one roll at it. Success, they take it; failure,
     nothing. No second roll.

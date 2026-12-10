@@ -710,6 +710,12 @@ export function propSegMesh(kind, lod = false) {
   if (!m) { const g = new G(); if (kind === 'chain') chainSeg(g); else postSeg(g, kind === 'foot'); m = meshGrid(lod ? coarse(g) : g); CACHE.set(ck, m); }
   return m;
 }
+// The voxels themselves (16 to a block, glow bit 0x1000000 on burning ones), for a build that draws props as boxes
+// (tools/roblox, render/boxes.js): each(fn) calls fn(x, y, z, colour) for every voxel of a prop's shape, or of a
+// segment of chain or post.
+export function propVoxels(id, ctx) { const g = new G(); DEFS[id].fn(g, ctx); return (ctx.r ? g.turned(ctx.r) : g); }
+export function propSegVoxels(kind) { const g = new G(); if (kind === 'chain') chainSeg(g); else postSeg(g, kind === 'foot'); return g; }
+export const PROP_N = N;
 export const PROP_FACES = FACES;
 // how many prop shapes have been meshed (for tests)
 export const propCacheSize = () => CACHE.size;

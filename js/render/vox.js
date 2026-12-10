@@ -235,7 +235,13 @@ import * as THREE from '../../vendor/three/three.module.min.js';
       geo.computeBoundingSphere();
       return geo;
     };
-    return { lit: mk(out.lit), glow: mk(out.glow) };
+    const res = { lit: mk(out.lit), glow: mk(out.glow) };
+    // the grid itself, for a build that draws voxels as boxes rather than triangles (tools/roblox, render/boxes.js):
+    // on the first of the two meshes, with how it was placed; the other is marked as drawn with it
+    const first = res.lit || res.glow;
+    if (first) first.userData.vox = { grid, s, off, yaw: opts.yaw || 0 };
+    if (res.lit && res.glow) res.glow.userData.voxWith = true;
+    return res;
   }
 
   /* ------------------------------------------------------------ materials -- */

@@ -1391,6 +1391,10 @@ class Compiler {
         const fast = this.globalCall(callee.object.name, callee.property.name, n);
         if (fast) return fast;
       }
+      if (!callee.computed && !callee.optional && callee.property.name === 'push' && n.arguments.some(a => a.type === 'SpreadElement')) {
+        const r = this.list([callee.object, ...n.arguments.map(a => a.type === 'SpreadElement' ? a.argument : a)]);
+        return { c: `${this.H('__PUSHLIST')}(${r[0].c}, ${this.spreadList(n.arguments, r.slice(1))})`, t: 'num', prim: true };
+      }
       const r = this.list([callee.object]);
       return this.callMember(r[0], callee, n.arguments);
     }
@@ -1439,9 +1443,22 @@ class Compiler {
     const os = this.simple(o);
     return { c: `${os.c}[${luaStr(name)}](${[os.c, ...args].join(', ')})`, prim: true, t };
   }
+  // A spread call's arguments as one array: Roblox's Luau passes at most 7999 values to a call, so calls that can spread
+  // long arrays (Math.max(...heights), String.fromCharCode(...bytes), out.push(...more)) take the array and work through
+  // it in pieces (core.luau LISTCALL, PUSHLIST).
+  spreadList(argNodes, vals) {
+    if (argNodes.length === 1) return vals[0].c;
+    const flags = argNodes.map(a => a.type === 'SpreadElement' ? 's' : 'v').join('');
+    return `${this.H('__ARRCAT')}(${luaStr(flags)}${vals.map(v => ', ' + v.c).join('')})`;
+  }
   globalCall(g, p, n) {
     const args = () => this.list(n.arguments.map(a => a.type === 'SpreadElement' ? a.argument : a));
     const spread = n.arguments.some(a => a.type === 'SpreadElement');
+    const LISTED = { Math: { max: 'fold', min: 'fold', hypot: 'fold' }, String: { fromCharCode: 'concat' } };
+    if (spread && LISTED[g]?.[p]) {
+      const a = args();
+      return { c: `${this.H('__LISTCALL')}(${luaStr(LISTED[g][p])}, ${this.H('__G')}.${g}.${p}, ${this.H('__G')}.${g}, ${this.spreadList(n.arguments, a)})`, t: g === 'Math' ? 'num' : 'str', prim: true };
+    }
     if (g === 'Math' && !spread) {
       if (MATH_FN[p]) { const a = args(); return { c: `${MATH_FN[p]}(${a.map(x => x.c).join(', ')})`, t: 'num', prim: true }; }
       if ((p === 'min' || p === 'max') && n.arguments.length >= 2) { const a = args(); return { c: `math.${p}(${a.map(x => x.c).join(', ')})`, t: 'num', prim: true }; }

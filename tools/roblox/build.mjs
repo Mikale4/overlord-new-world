@@ -16,17 +16,23 @@ export function resolve(spec, file) {
   return moduleId(path.resolve(root, path.dirname(file), spec));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const r = buildTo(out, { tests: withTests, three: withThree });
+  console.log(`translated ${r.ok}/${r.total}${r.warned ? `, ${r.warned} with warnings` : ''}`);
+  if (r.failed.length) { console.log(r.failed.join('\n')); process.exitCode = 1; }
+}
 
-function main() {
+// Translates into `out`; returns { ok, total, warned, failed: ['file: reason'], ids: [module ids written] }.
+export function buildTo(out, { tests = false, three = false } = {}) {
   const files = [];
   const walk = (d, test) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p, test); else if (test(f)) files.push(p); } };
   walk(path.join(root, 'js'), (f) => f.endsWith('.js'));
-  if (withTests) walk(path.join(root, 'tests'), (f) => f.endsWith('.mjs'));
-  if (withThree) files.push(path.join(root, 'vendor/three/three.module.min.js'), path.join(root, 'vendor/three/three.core.min.js'));
+  walk(path.join(root, 'tools/roblox/smoke'), (f) => f.endsWith('.mjs'));
+  if (tests) walk(path.join(root, 'tests'), (f) => f.endsWith('.mjs'));
+  if (three) files.push(path.join(root, 'vendor/three/three.module.min.js'), path.join(root, 'vendor/three/three.core.min.js'));
 
   let ok = 0, warned = 0;
-  const failed = [];
+  const failed = [], ids = [];
   for (const f of files) {
     const rel = path.relative(root, f).split(path.sep).join('/');
     try {
@@ -34,12 +40,12 @@ function main() {
       const o = path.join(out, moduleId(f) + '.luau');
       fs.mkdirSync(path.dirname(o), { recursive: true });
       fs.writeFileSync(o, r.code);
+      ids.push(moduleId(f));
       ok++;
       if (r.warnings.length) { warned++; if (process.env.VERBOSE) console.log(rel, r.warnings.join('; ')); }
     } catch (e) {
       failed.push(`${rel}: ${String(e.message).split('\n')[0]}`);
     }
   }
-  console.log(`translated ${ok}/${files.length}${warned ? `, ${warned} with warnings` : ''}`);
-  if (failed.length) { console.log(failed.join('\n')); process.exitCode = 1; }
+  return { ok, total: files.length, warned, failed, ids };
 }

@@ -1,15 +1,16 @@
 // Minimal Luau runner: runs a file; provides __loadfile(path) -> function (compiled chunk) for a Lua-side require,
-// __readfile(path) -> string, __clock() -> seconds, __exit(code), __listdir(path), __exists(path).
+// __loadstring(src, chunkname) -> function, __readfile(path) -> string, __clock() -> seconds, __exit(code), __listdir(path), __exists(path).
 // Used only to run the translated tests outside Roblox (tools/roblox/run_tests.mjs).
 //
 // Build against the Luau sources (https://github.com/luau-lang/luau, or the luau0-src crate):
-//   L=path/to/luau; F="-O2 -std=c++17 -DLUAI_MAXCSTACK=1000000 -DLUA_VECTOR_SIZE=3"
-//   I="-I$L/VM/include -I$L/Compiler/include -I$L/Common/include -I$L/Ast/include"
-//   mkdir -p obj && for f in $L/VM/src/*.cpp $L/Compiler/src/*.cpp $L/Ast/src/*.cpp; do
-//     g++ $F '-DLUA_API=extern "C"' '-DLUACODE_API=extern "C"' $I -c $f -o obj/$(basename $f .cpp).o; done
+//   L=path/to/luau; F="-O2 -std=c++17 -DLUA_VECTOR_SIZE=3"
+//   I="-I$L/VM/include -I$L/Compiler/include -I$L/Common/include -I$L/Ast/include -I$L/Bytecode/include"
+//   mkdir -p obj && for d in VM Compiler Ast Bytecode Common; do for f in $L/$d/src/*.cpp; do
+//     g++ $F '-DLUA_API=extern "C"' '-DLUACODE_API=extern "C"' $I -c $f -o obj/$(basename $f .cpp)_$d.o; done; done
 //   g++ $F '-DLUA_API=extern "C"' '-DLUACODE_API=extern "C"' $I -c luaurun.cpp -o main.o
-//   g++ -O2 main.o obj/*.o -o bin/luaurun
-// Every object must use the same LUAI_MAXCSTACK and LUA_VECTOR_SIZE, or the VM crashes (SIGILL) on start.
+//   g++ -O2 main.o obj/*.o -o bin/luaurun -lpthread
+// Keep Luau's default limits (LUAI_MAXCSTACK 8000, LUAI_MAXCCALLS 200): they are Roblox's, so a test that passes here
+// does not overflow there. Every object must use the same LUA_VECTOR_SIZE, or the VM crashes (SIGILL) on start.
 #include "lua.h"
 #include "lualib.h"
 #include "luacode.h"
@@ -70,6 +71,11 @@ static int l_loadfile(lua_State* L) {
   if (loadChunk(L, src, name.c_str()) != 0) { lua_pushnil(L); lua_insert(L, -2); return 2; }
   return 1;
 }
+static int l_loadstring(lua_State* L) {
+  size_t n; const char* src = luaL_checklstring(L, 1, &n); const char* name = luaL_optstring(L, 2, "=loadstring");
+  if (loadChunk(L, std::string(src, n), name) != 0) { lua_pushnil(L); lua_insert(L, -2); return 2; }
+  return 1;
+}
 static int l_readfile(lua_State* L) { const char* p = luaL_checkstring(L, 1); std::string s; if (!readAll(p, s)) { lua_pushnil(L); return 1; } lua_pushlstring(L, s.data(), s.size()); return 1; }
 static int l_writefile(lua_State* L) { const char* p = luaL_checkstring(L, 1); size_t n; const char* s = luaL_checklstring(L, 2, &n); FILE* f = fopen(p, "wb"); if (!f) return 0; fwrite(s, 1, n, f); fclose(f); lua_pushboolean(L, 1); return 1; }
 static int l_clock(lua_State* L) { using namespace std::chrono; lua_pushnumber(L, duration<double>(steady_clock::now().time_since_epoch()).count()); return 1; }
@@ -97,6 +103,7 @@ int main(int argc, char** argv) {
   }
   lua_pushcfunction(L, l_loadfile, "__loadfile"); lua_setglobal(L, "__loadfile");
   lua_pushcfunction(L, l_readfile, "__readfile"); lua_setglobal(L, "__readfile");
+  lua_pushcfunction(L, l_loadstring, "__loadstring"); lua_setglobal(L, "__loadstring");
   lua_pushcfunction(L, l_writefile, "__writefile"); lua_setglobal(L, "__writefile");
   lua_pushcfunction(L, l_clock, "__clock"); lua_setglobal(L, "__clock");
   lua_pushcfunction(L, l_exit, "__exit"); lua_setglobal(L, "__exit");

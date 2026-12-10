@@ -1076,11 +1076,37 @@ function R.FORIN(o)
 		return i, keyStr(k)
 	end
 end
+-- Roblox's Luau passes at most 7999 values to a call (LUAI_MAXCSTACK); a longer spread would fail there with "too many
+-- results to unpack", so say what happened instead.
+local MAXSPREAD = 7000
 function UNPACK(a)
 	if getmetatable(a) ~= ArrMT then a = G.Array.from(nil, a) end
-	return tunpack(a, 0, rawget(a, "length") - 1)
+	local n = rawget(a, "length")
+	if n > MAXSPREAD then error(NEW(G.RangeError, "spreading " .. n .. " values into a call: Roblox passes at most 7999"), 0) end
+	return tunpack(a, 0, n - 1)
 end
 R.UNPACK = UNPACK
+-- f(...list) for functions that can take a long list in pieces: "fold" calls f on each piece and then on the results
+-- (Math.max, min, hypot), "concat" joins the strings it returns for each piece (String.fromCharCode).
+function R.LISTCALL(kind, f, thisArg, list)
+	if getmetatable(list) ~= ArrMT then list = G.Array.from(nil, list) end
+	local n = rawget(list, "length")
+	if n <= MAXSPREAD then return f(thisArg, tunpack(list, 0, n - 1)) end
+	local parts = {}
+	for i = 0, n - 1, MAXSPREAD do parts[#parts + 1] = f(thisArg, tunpack(list, i, math.min(i + MAXSPREAD, n) - 1)) end
+	if kind == "concat" then return tconcat(parts) end
+	return f(thisArg, tunpack(parts))
+end
+-- o.push(...list), in pieces
+function R.PUSHLIST(o, list)
+	if getmetatable(list) ~= ArrMT then list = G.Array.from(nil, list) end
+	local push = R.IDX(o, "push")
+	local n = rawget(list, "length")
+	if n <= MAXSPREAD then return callf(push, o, tunpack(list, 0, n - 1)) end
+	local len
+	for i = 0, n - 1, MAXSPREAD do len = callf(push, o, tunpack(list, i, math.min(i + MAXSPREAD, n) - 1)) end
+	return len
+end
 function R.PACK(...)
 	local n = select("#", ...)
 	local a = { length = n }

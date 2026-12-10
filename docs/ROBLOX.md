@@ -90,12 +90,18 @@ Solo worlds keep their clock exactly as now. In co-op:
 
 ### Battles
 - **(suggested)** A fight belongs to the party that started it; other parties nearby get a "join the fight" choice.
-- **(suggested)** When several players' turns come back to back, they act at the same time; a 60-second turn timer,
-  then Auto plays the turn. Enemies grow with the number of players, the way the Tomb's defenders already size to the
-  party.
+- **(suggested)** When several players' turns come back to back, they act at the same time.
+- **If a player does nothing for 2 minutes on their turn, Auto takes over for them.** **(suggested)** It keeps playing
+  for them until they touch the controls again.
+- **(suggested)** Enemies grow with the number of players, the way the Tomb's defenders already size to the party.
 
 ### Offline activities
-- Each player sets what their character does while they are offline. Online players see the character doing it.
+- Each player sets what their character does while they are offline. Online players see the character in real time.
+- **Offline characters are placed like story characters, not walked.** They are simply at the place their activity
+  needs them, the way Momon is at the inn one hour and at Carne the next: no pathfinding through grass and buildings.
+  A character hunting wolves stands where wolves are found; when the job is done it appears at the guild board,
+  without walking back. **(suggested)** Its fights are settled unseen; its NPCs are shown with it; online players
+  can walk up to it to talk, hire it or attack it.
 - **(suggested)** Choices: train (slow XP), work a job (money), take guild board missions (only ones the danger rating
   calls Easy or Fair for the party; fought on Auto, or unseen when nobody is near), guard your guild or lair,
   available for hire (other players can commission the character at the price its owner set, paid up front; it fights
@@ -110,16 +116,34 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **(suggested)** If you leave the world's party for good, your recruits go back to where they were found.
 
 ### Fighting players
-- PvP is part of the point. **The Proving Ground is where PvP happens.**
-- **Outside the Proving Ground each player chooses to have PvP on or off for themselves.**
-- **Offline characters can be attacked outside the Proving Ground, but they lose no money or anything else and do not
-  die: they are sent back to the last place they slept.**
-  - **(open)** Only if their owner left PvP on, or always?
-- **(open)** What an online player loses when beaten outside the Proving Ground.
-- **(suggested)** PvP can only be switched while resting at an inn or your home, and it stays on for 10 minutes after
-  you attack anyone, so nobody can switch it on to strike and off before the other hits back.
-- **(suggested)** In towns, guards still treat an attack as a crime (wanted posters included); on the roads and in the
-  wild it is free.
+- PvP is part of the point. **PvP is always on, everywhere.** Players can attack each other whenever they want.
+- **In the Proving Ground and in any town**, a player who loses is knocked out, not killed: sent to the inn.
+- **Outside towns** (the forest, the roads, the wilds, anywhere with no inn or place to recover), a player who loses
+  **dies** (see Death).
+- **Offline characters** can be attacked anywhere, but they lose no money or anything else and never die: they are
+  sent back to the last place they slept.
+- **(suggested)** In towns, guards treat an attack on a player as a crime, as on anyone else.
+- **Players on the wanted posters.** Killing civilians, or very negative karma, puts a player on the wanted posters,
+  and other players can take the poster, hunt them and attack them.
+  - **(suggested)** Killing a player who did not attack you first is murder: karma falls, and enough of it puts you on
+    the posters. Defending yourself costs nothing.
+  - **(suggested)** The bounty is paid by the town, as for NPC felons. The poster comes down when a hunter brings the
+    player in or kills them, or when they pay their fine at a guard post (as monster players already can).
+  - **(suggested)** A wanted player can only be claimed while online, since offline characters lose nothing.
+
+### Death
+In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.
+- **(open)** What happens when a player dies. Suggested:
+  - You fall where you died and stay down for 3 minutes. A party member or any other player can bring you back with
+    Raise Dead, Resurrection or an item that revives (all already in the game), with no other loss.
+  - If nobody does, you wake at the nearest temple, Injured, and pay the priests' fee.
+  - The gold you were carrying drops where you died, in a pouch anyone can take: your killer, a passer-by, or you if
+    you get back first. Gold kept in your chests or guild vault is safe.
+  - You never lose equipment, items, levels or XP.
+  - The NPCs who fell with you wake with you.
+  - Optional harder edge: a death also costs XP toward your next level (never a whole level), as resurrection costs
+    life in the story.
+  - Not suggested: permadeath. With PvP always on, it would let anyone delete a weaker player's character.
 
 ### The host and votes
 - The host can ask for **world-level** changes only, and every one needs a **majority vote of the other players, who
@@ -140,7 +164,7 @@ Solo worlds keep their clock exactly as now. In co-op:
     an event is replayed. A one-of-a-kind item drops once per world.
 - **(suggested)** The world keeps a snapshot at each dawn for the last 7 days, so a rewind can go back up to 7 days.
 - **(suggested)** Other host requests, all by vote: the clock speed; handing the host role to another member.
-  **(open)** Removing a member from the world (their character leaves with them, it is not deleted).
+- **Removing a member from the world**, by vote. Their character leaves with them; it is not deleted.
 
 ## The Proving Ground expansion (option A)
 

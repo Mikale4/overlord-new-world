@@ -125,6 +125,7 @@ export class Page {
     } else if (kind === 'size') {
       this.w = ev[1]; this.h = ev[2];
       this.styler.setViewport(this.w, this.h);
+      if (this.onResize) this.onResize();
       const win = this.doc.window;
       this.doc.queue(() => win.dispatchEvent(new Event('resize')));
     }

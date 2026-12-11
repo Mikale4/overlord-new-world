@@ -54,9 +54,12 @@ export class Painter {
   // the canvas colour: the root's background, or else the body's (CSS propagates it to the whole viewport)
   pageColor(root) {
     const L = this.L;
-    let src = L.root && L.root.cs;
+    let box = L.root;
+    let src = box && box.cs;
     const transparent = (cs) => !cs || (cs.backgroundColor.a === 0 && (cs.backgroundImage === 'none' || !cs.backgroundImage.some((x) => x !== 'none')));
-    if (transparent(src)) { const body = L.root && L.root.kids.find((k) => k.el && k.el.tag === 'body'); src = body ? body.cs : undefined; }
+    if (transparent(src)) { box = L.root && L.root.kids.find((k) => k.el && k.el.tag === 'body'); src = box ? box.cs : undefined; }
+    // the box whose background became the canvas's paints none of its own (drawRect)
+    this.canvasBox = transparent(src) ? undefined : box;
     if (!src || src.backgroundColor.a === 0) return;
     if (this.opts.noCanvas) return;
     root.p.BackgroundColor3 = rgb(src.backgroundColor);
@@ -261,7 +264,8 @@ export class Painter {
     // the background: its colour, then its image layers bottom to top (a background clipped to the text is drawn by
     // the text: paintText)
     const clipText = cs.backgroundClip === 'text';
-    const layers = cs.backgroundImage === 'none' || clipText ? [] : cs.backgroundImage;
+    const toCanvas = b === this.canvasBox;
+    const layers = cs.backgroundImage === 'none' || clipText || toCanvas ? [] : cs.backgroundImage;
     const even = bl === br && br === bt && bt === bb && bl > 0 && cs.borderTopStyle !== 'none' && cs.borderRightStyle !== 'none' && cs.borderBottomStyle !== 'none' && cs.borderLeftStyle !== 'none';
     // an even border whose top or bottom alone differs in colour is one stroke shaded top to bottom
     const uniform = even && sameColor(cs.borderLeftColor, cs.borderRightColor);
@@ -271,7 +275,7 @@ export class Painter {
     const fx = rx + ix, fy = ry + ix, fw = Math.max(0, w - 2 * ix), fh = Math.max(0, h - 2 * ix);
     const innerR = Math.max(0, radius - ix);
     let bgNode;
-    if (cs.backgroundColor.a > 0 && !clipText) {
+    if (cs.backgroundColor.a > 0 && !clipText && !toCanvas) {
       bgNode = this.frame(into, z, key + 'bg', fx, fy, fw, fh, cs.backgroundColor, cs.backgroundColor.a * alpha);
       if (innerR > 0) bgNode.kids.push(corner(innerR));
     }

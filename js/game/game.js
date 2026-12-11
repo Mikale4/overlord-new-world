@@ -2292,7 +2292,7 @@ export class Game {
     const chars = battle.meta?.solo ? [S.player] : this.partyChars();
     for (const u of battle.units) {
       if (theirs(u)) continue; // another player's: their own game sees to them
-      if (u.standIn) continue; // a character of a player away, hired (game/coophire.js): made afresh for each fight
+      if (u.standIn || u.guard) continue; // a character of a player away, hired or guarding your lair (game/coophire.js, coopguild.js): made afresh for each fight
       if (u.madeRef) { // a beast or undead you made, fighting in its own body
         const c = u.ref, d = CH.derived(c);
         c.hp = u.alive ? Math.max(1, Math.round(d.maxHp * u.hp / u.maxHp)) : 1;
@@ -3019,7 +3019,7 @@ export class Game {
     // the heart of a lair nobody holds (lairEmpty): yours for the walking in, if you are of those who may hold one
     if (!this.city && !this.tomb) for (const lid of Object.keys(LR.LAIRS)) {
       const a = this.lairSpot(lid);
-      if (!a || Math.hypot(a.x - pos.x, a.z - pos.z) > 12 || Math.abs(a.y - pos.y) > 6 || !this.lairEmpty(lid) || !LR.canClaim(this.S, lid).ok) continue;
+      if (!a || Math.hypot(a.x - pos.x, a.z - pos.z) > 12 || Math.abs(a.y - pos.y) > 6 || !this.lairEmpty(lid) || !LR.canClaim(this.S, lid).ok || this.premisesOwner(`lair_${lid}.held`)) continue; // (a co-op world: not one another player holds)
       return { label: `Make ${LR.LAIRS[lid].name} your lair`, lairEmpty: lid };
     }
     if (compT) return compT;
@@ -3191,7 +3191,7 @@ export class Game {
     // (a co-op world: a bed of yours, or a room you paid for, is a full rest at once; anyone else's, you sleep in it
     // as the clock runs: ui openRest)
     if (!bid) allowed = true;
-    else if (S.house === bid || (S.guild && S.guild.base === bid) || this.city?.estate) allowed = true;
+    else if (S.house === bid || (S.guild && S.guild.base === bid) || this.city?.estate || this.coopBase() === bid) allowed = true;
     else if (b.kind === 'inn') {
       if (info.room == null) why = 'This is the innkeeper\'s own bed, not one of the rooms.';
       else if (S.room && S.room.building === bid && (S.room.room === info.room || S.room.room == null)) allowed = true;
@@ -3207,7 +3207,7 @@ export class Game {
     const S = this.S;
     const key = `${this.city ? this.city.region + ':' : ''}${blk.x},${blk.y},${blk.z}`;
     const bid = info.building || this.buildingAt(blk.x, blk.z);
-    const mine = this.city?.estate || (bid && (S.house === bid || S.guild?.base === bid || (S.room && S.room.building === bid && info.room === S.room.room)));
+    const mine = this.city?.estate || (bid && (S.house === bid || S.guild?.base === bid || this.coopBase() === bid || (S.room && S.room.building === bid && info.room === S.room.room)));
     S.chests ||= {};
     if (info.store && S.estate) { this.sfx('chest'); return this.ui.openChest(S.estate.store, { owned: false, owner: null, bid, mine: true, key: EST.STORE_KEY, store: true }); } // the land's store
     // a sealed chest in the wild (data/treasure.js) stays shut until its seal breaks
@@ -3503,7 +3503,7 @@ export class Game {
   // a guild, or a lair (rpg/lair.js), leads one more. In a co-op party (game/coopparty.js) the players with you take
   // their places from it; with another player leading, your room is what they gave you.
   maxParty() {
-    const base = (this.S.guild || LR.holds(this.S) ? 4 : 3) + GB.partyBonus(this.S), cp = this.coop?.party;
+    const base = (this.S.guild || LR.holds(this.S) || this.S.coopMember ? 4 : 3) + GB.partyBonus(this.S), cp = this.coop?.party; // (coopMember: in another player's guild or lair, game/coopguild.js)
     const hired = this.S.coop ? this.coop?.hire?.placesTaken() || 0 : 0; // characters of players away, hired (game/coophire.js)
     if (!cp?.p) return Math.max(0, base - hired);
     const mine = cp.myComps();
@@ -6261,6 +6261,17 @@ export class Game {
     if (cleared) return why || (MONSTERS[boss]?.unique ? 'gone' : 'dead');
     return why && !this.lairSurvivors(lid).length ? why : null;
   }
+  // (a co-op world: game/coopguild.js) the house that is the base of the guild you are in as a member, or null
+  coopBase() { return this.S.coop && this.S.coopMember ? this.coop?.guild?.base() || null : null; }
+  // (a co-op world) at the lair you hold, or the one you serve in as another player's: a full rest there (ui.openRestCoop)
+  restAtLair() {
+    const S = this.S, lid = LR.holds(S) ? S.lair.id : S.coop ? this.coop?.guild?.lair() : null;
+    if (!lid || this.city || this.tomb || S.abroad || !this.player?.body) return null;
+    const a = this.lairSpot(lid), p = this.player.body.pos;
+    return a && Math.hypot(a.x - p.x, a.z - p.z) < 40 ? LR.LAIRS[lid].name : null;
+  }
+  // The characters of your lair's players, away and guarding it (game/coopguild.js), for a raid on it: { units, keys }
+  lairGuards() { return this.S.coop && this.coop?.online ? this.coop.guild.guards({ sun: false, forest: false, night: false }) : { units: [], keys: [] }; }
   lairPlace(lid = this.S.lair.id) { const L = Q.LOCATIONS[lid]; return { place: PLACES[lid] ? lid : 'katze', lairAt: L.anchor, lairFrom: L.entry || null }; }
   atLair(r = 40) {
     const S = this.S;
@@ -6448,12 +6459,13 @@ export class Game {
   // fought without you: the battle engine, not dice (rpg/combat.js fightUnseen)
   lairRaidUnseen() {
     const S = this.S, L = S.lair, raid = L.raid, D = LR.LAIRS[L.id];
-    const R = this.lairRaiders(raid), ids = this.lairGarrison();
-    const allies = ids.map((id) => this.lairUnit(id, 'ally'));
+    const R = this.lairRaiders(raid), ids = this.lairGarrison(), G = this.lairGuards();
+    const allies = [...ids.map((id) => this.lairUnit(id, 'ally')), ...G.units];
     this.lairRaidMods(R.units, allies);
     const r = allies.length ? fightUnseen(allies, R.units, (raid.seed % 1e9) + 1, { title: `Raid on ${D.name}` }) : { won: false, allies: [], enemies: R.units };
     for (const u of r.allies) { const c = S.companions[u.uid]; if (c) c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * Math.max(0.1, u.hp / u.maxHp))); }
-    const fallen = r.allies.filter((u) => !u.alive).map((u) => u.uid);
+    const fallen = r.allies.filter((u) => !u.alive && !u.guard).map((u) => u.uid);
+    if (G.keys.length) this.coop.guild.guarded(G.keys, r.won, (r.enemies || []).filter((u) => !u.alive && u.mid).map((u) => [u.mid, u.lvl]), R.name);
     this.lairRaidAfter(raid, R, r.won, fallen, false);
   }
   // How a raid ended, seen or not: the dead, the fled, the plunder, captives for the cells.
@@ -6489,7 +6501,7 @@ export class Game {
       // someone of the story yields instead (Hamsuke, Brain): their own scene offers the lair; it is asked here only
       // once they are dead or fled, never with them still in it
       const story = D && MONSTERS[D.boss]?.unique && !S.flags[`${D.boss}.dead`] && !S.flags[`${D.boss}.fled`];
-      if (D && !story && p.members.some(([m]) => m === D.boss) && LR.canClaim(S, p.loc).ok) { this.scenes.lairClaim(p.loc); return; }
+      if (D && !story && p.members.some(([m]) => m === D.boss) && LR.canClaim(S, p.loc).ok && !this.premisesOwner(`lair_${p.loc}.held`)) { this.scenes.lairClaim(p.loc); return; }
     }
     if (packs.some((p) => p.loc || p.raid || p.riot || p.story || p.road)) return;
     const mem = packs.flatMap((p) => p.members), mid = LR.submits(S, mem.map(([m]) => m));
@@ -6597,6 +6609,7 @@ export class Game {
       { text: 'Own property to serve as a base (a house, or a manor on your land)', ok: !!S.house || EST.manor(S) },
       { text: 'Iron rank or higher with the Adventurers\' Guild, or 5 deeds of renown (quests)', ok: SOC.rankIndex(S.rank) >= 2 || (S.player.deeds.quests || 0) >= 5 },
       { text: 'Registration fee: 2 gold (200 copper)', ok: S.coin >= 200 },
+      ...(S.coop && S.coopMember ? [{ text: `Not in another player's guild or lair (you are in ${S.coopMember.name}: leave it first, from the co-op panel)`, ok: false }] : []),
       ...(S.lair ? [{ text: `No lair of your own (you hold ${LR.LAIRS[S.lair.id].name}: step down from it first)`, ok: false }] : []),
     ];
   }

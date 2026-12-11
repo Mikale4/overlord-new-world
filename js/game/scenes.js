@@ -1248,10 +1248,13 @@ export class Scenes {
     const R = g.lairRaiders(raid), ids = g.lairGarrison();
     this.lairStart('lair_raid');
     // fresh fighters each time the choice is weighed (scenes.sizeUp runs it dry first), the traps and armoury on them
-    const forces = () => { const F = g.lairRaiders(raid), a = ids.map((id) => g.lairUnit(id, 'ally')); g.lairRaidMods(F.units, a); return { F, a }; };
-    this.say(`Raiders at ${D.name}`, `${R.name} ${raid.kind === 'adventurers' ? 'come up the path with their weapons out: the guild\'s request to clear the lair, in person' : 'come for the lair'}. ${ids.length ? `${ids.length} of your people are here to meet them.` : 'Nobody of yours is here but you.'}`, [
-      { label: 'Defend the lair', fight: true, fn: () => { const { F, a } = forces(); this.fight({ enemies: F.units, allies: a, title: `Raid on ${D.name}`, canFlee: true, meta: { lethal: true } }, (res, b) => {
+    // (a co-op world) and the characters of the players in your lair who are away and guarding it (game/coopguild.js)
+    const forces = () => { const F = g.lairRaiders(raid), G = g.lairGuards(), a = [...ids.map((id) => g.lairUnit(id, 'ally')), ...G.units]; g.lairRaidMods(F.units, a); return { F, a, G }; };
+    const guards = g.lairGuards().keys.map((k) => g.coop.nameOf(k));
+    this.say(`Raiders at ${D.name}`, `${R.name} ${raid.kind === 'adventurers' ? 'come up the path with their weapons out: the guild\'s request to clear the lair, in person' : 'come for the lair'}. ${ids.length ? `${ids.length} of your people are here to meet them.` : 'Nobody of yours is here but you.'}${guards.length ? ` ${guards.join(' and ')} ${guards.length > 1 ? 'are' : 'is'} on guard here too, and will fight beside you.` : ''}`, [
+      { label: 'Defend the lair', fight: true, fn: () => { const { F, a, G } = forces(); this.fight({ enemies: F.units, allies: a, title: `Raid on ${D.name}`, canFlee: true, meta: { lethal: true } }, (res, b) => {
         const won = res.state === 'victory', fallen = b ? b.units.filter((u) => u.side === 'ally' && ids.includes(u.uid) && !u.alive).map((u) => u.uid) : [];
+        if (G.keys.length && b && (won || res.state === 'defeat')) g.coop.guild.guarded(G.keys.filter((k) => b.units.some((u) => u.guard === k)), won, b.units.filter((u) => u.side === 'enemy' && !u.alive && !u.left && u.mid).map((u) => [u.mid, u.lvl]), F.name);
         g.lairRaidAfter(raid, F, won, fallen, true);
         this.say(D.name, won ? 'The lair is held.' : 'They broke through, took what they could carry, and are gone. The lair is still yours.', [{ label: 'Continue', fn: () => this.lairEnd() }]);
       }); } },

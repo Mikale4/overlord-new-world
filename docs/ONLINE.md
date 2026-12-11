@@ -65,8 +65,9 @@ was dropped for this.)
    (`js/game/coopstory.js`, see Inside the world); where a full rest is allowed and the once-a-day limits (see
    Time); premises another player owns (see Inside the world); votes (`js/game/coopvote.js`, see The host and
    votes); offline activities (`js/game/coopaway.js`, see Offline activities); commissions between players
-   (`js/game/coophire.js`, see Inside the world).
-   **Next:** the rest of step 3: players' guilds and lairs, players on the wanted posters.
+   (`js/game/coophire.js`, see Inside the world); players' guilds and lairs (`js/game/coopguild.js`, see Inside the
+   world).
+   **Next:** players on the wanted posters (the last of step 3), then step 4.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -131,6 +132,7 @@ was dropped for this.)
     or lair, or back to where they were recruited if they have neither.
   - **(suggested)** The leader decides where the party goes: coach rides, the guild ring's teleport and other trips
     move the whole party, with a notice to the other players. Anyone can leave the party at any time.
+  - A player in another's guild or lair counts as having one (you plus 4).
   - Each party member gets full XP (no splitting), as now. In battle each player controls their own character and
     their own NPCs; the leader cannot control another player's character.
   - **As built** (`js/game/coopparty.js`): invite or ask from the player menu (an ask goes to the party's leader);
@@ -144,6 +146,23 @@ was dropped for this.)
 - **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
   Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
   part of anyone's lair: a guild and a lair are separate sides, never both.
+  - **As built** (`js/game/coopguild.js`, `tests/coopguild.test.mjs`): a player who leads a guild or holds a lair can
+    take other players into it. Walk up to them: "Invite <name> into <guild>", or, the other way, "Ask to join
+    <guild> (<name>'s guild)"; the one asked answers with a bar at the top (a minute), and the host's game checks it
+    and writes it down (shared, never turned back by a rewind). A player is in one at a time; whoever leads a guild or
+    holds a lair joins nobody's; and while in one, a player cannot found a guild or take a lair. A member leaves, or
+    the leader puts them out, from the player menu or the co-op panel (which lists them; so do the Guild and Lair
+    tabs). It ends by itself when the leader no longer leads that guild or holds that lair, or when either of them is
+    removed from the world.
+    - In a guild: the beds and chests of its base (the house it was founded in) are the member's, as they are the
+      leader's: a full rest there, and no trespass or theft. A guild seated on its leader's land has no base for
+      anyone else (nobody else can reach that land).
+    - In a lair: a full rest at the lair (as its lord now has too), and the "Guarding the lair" choice for while they
+      are away (see Offline activities).
+    - Either way, the party room of one with a guild or lair (you plus 4).
+    - Also: a lair another player holds cannot be taken by anyone else, even standing empty.
+    - Not built: guild members sharing the guild's treasury, rooms or NPCs (those stay the leader's), or members
+      raising NPCs for it.
 - **Hiring a player** is a commission, never a recruit (players are not NPCs). It is posted on the Adventurers' Guild
   request board or asked of the player directly. **The player being hired sets the price, and it is paid up front.**
   - The Guild holds the payment and pays the hired player as the job is done. The hired player sets the length (a
@@ -178,7 +197,7 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **Sleeping.** A **full rest** (HP, MP and SP back, for you and your party) happens at once, but only:
   - in an inn room you paid for;
   - in one of your houses or anything else that belongs to you (**(suggested)** a guild's base counts for all its
-    members, a lair for its members);
+    members, a lair for its members: built, see Guilds and lairs);
   - in your own bedroll, which has to be bought (sold at general stores and inns). **(suggested)** In the wild it
     keeps its risk: monsters may find you as you lie down.
   - Anywhere else (someone else's bed, the bare ground) you sleep in real time and get up whenever you like, with a
@@ -188,10 +207,11 @@ Solo worlds keep their clock exactly as now. In co-op:
   a once-a-day limit instead, so it cannot be repeated endlessly for free. Things already limited (the watch on the
   walls is once a day) stay as they are.
 - **As built** (`ui.openRestCoop`, `Game.doze`, `tests/cooprest.test.mjs`): a bed, or Wait (T), offers
-  "Sleep (a full rest)", at once, in a room you paid for, your house, your guild's base, your land, or in your
-  bedroll anywhere (out in the wild it keeps its risk: you may be woken by monsters coming). Anywhere else, or with
-  no bedroll, only "Lie down and sleep here": you lie down (others see you lying there), the clock runs on, and you
-  get back 5% of HP and 7% of MP per game hour until you move or jump. There is no waiting the hours away in a co-op
+  "Sleep (a full rest)", at once, in a room you paid for, your house, your guild's base or the base of the guild you
+  are in, your land, within 40 m of your lair or the lair you serve in, or in your bedroll anywhere (out in the wild
+  it keeps its risk: you may be woken by monsters coming). Anywhere else, or with no bedroll, only "Lie down and
+  sleep here": you lie down (others see you lying there), the clock runs on, and you get back 5% of HP and 7% of MP
+  per game hour until you move or jump. There is no waiting the hours away in a co-op
   world, and the Tomb's benches have no "Wait an hour". The once-a-day limits: praying at the Four's altar, and at
   the dark altar under the cemetery, once a game day each. The game has no paid shifts or volunteering; the watch,
   outings, time with your children, brewing with Lizzie and the Tomb's residents were already once a day.
@@ -289,9 +309,13 @@ Solo worlds keep their clock exactly as now. In co-op:
   game adds it to their character and companions.
 - **Available for hire** (see Inside the world: Hiring a player): the character waits outside the guild until someone
   hires it; while hired it goes with them, so it cannot be attacked or watched at its work.
-- Not done: the "guard your guild or lair" choice (players' guilds and lairs are not built yet). Wages, upkeep,
-  income, ageing and raids on what a player owns do not happen while they are away, and the hours away are not made
-  up on return.
+- **Guarding the lair**, offered only to a player who serves in another player's lair (see Inside the world: Guilds
+  and lairs): in its waking hours it stands in the lair, and when a raid comes while the lord is in the world it
+  fights on Auto beside the lord's people, whether the lord fights it there or lets them meet it unseen. A raid held
+  teaches it half what the raiders are worth (adventurers are worth no experience, as for the lord); beaten, it rests
+  8 hours. Each raid is in the summary on return. It can be attacked and pickpocketed like any character away.
+- Not done: guarding a guild (a guild's base is never raided). Wages, upkeep, income, ageing and raids on what a
+  player owns do not happen while they are away, and the hours away are not made up on return.
 
 ### Fighting players
 - PvP is part of the point. **PvP is always on, everywhere.** Players can attack each other whenever they want.

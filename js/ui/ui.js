@@ -2155,6 +2155,7 @@ export class UI {
     st.lvl = Math.min(st.lvl, Math.max(1, Math.min(B.maxLevel, B.total - B.used)));
     body.innerHTML = `<h3>${esc(S.guild.name)} <small>founded ${fmtDate(S.guild.founded)}</small></h3>
       <p>Base: ${land ? 'the manor house on your land' : `${esc(PROPERTIES[S.guild.base]?.name || S.guild.base || '?')}${S.house !== S.guild.base ? ' <span class="warn">(you no longer own it)</span>' : ''}`} · Party size ${g.maxParty() + 1} · NPC level budget ${B.used}/${B.total} (grows with your level)</p>
+      ${this.coopBandLine?.() || ''}
       <h4 data-focus="rooms">Rooms of the base</h4>
       ${land ? '<p class="muted">On your land each room is a building of its own, put up on a lot from the Land tab. Your people live in the barracks there (else the manor) and work in the rooms for their jobs.</p>' : S.house === S.guild.base ? `<p class="muted">The rooms are dug out under the house: a stair goes down from its floor. Your people work in the rooms for their jobs.${EST.manor(S) ? ' With a manor on your land, you can move the guild\'s seat there from the Land tab, and put the rooms up as buildings of their own.' : ''}</p>` : ''}
       <p class="muted">Upkeep ${fmtCoins(GB.upkeep(S))} a day${S.guild.unpaid ? ' · <span class="warn">unpaid: the rooms stand empty</span>' : ''}. Members at the base without a job: ${GB.idleAtBase(S).map((c) => esc(c.name)).join(', ') || 'none'}.</p>
@@ -2217,7 +2218,7 @@ export class UI {
     body.innerHTML = `<h3>${esc(D.name)} <small>your lair since ${fmtDate(L.since)}</small></h3>
       <p>Governed by you alone: no city taxes it, and no watch defends it. Party size ${g.maxParty() + 1} · beds ${LR.bedsUsed(S)}/${LR.beds(S)} · food in the hoard ${food} (${Math.ceil(mouths / 2)} a day for ${mouths} who eat)${L.hungry ? ' · <span class="warn">going hungry</span>' : ''} · talked about: ${L.notoriety >= LR.RAID.notoriety ? '<span class="warn">widely</span>' : L.notoriety > 5 ? 'a little' : 'hardly'}</p>
       <p class="muted">Those who command keep members in line: you keep ${LR.COMMAND.lord}, your second ${LR.COMMAND.second}, each lieutenant ${LR.COMMAND.lieutenant}. Kept in line: ${Math.min(cmd.n, cmd.cap)}/${cmd.n}${cmd.unruly ? ` · <span class="warn">${cmd.unruly} unruly, working at half</span>` : ''}.${LR.ofRank(S, 'second').length ? '' : ' With no second, orders to dig can only be given at the lair itself.'}</p>
-      ${raid}${ch}
+      ${raid}${ch}${this.coopBandLine?.() || ''}
       <h4>The ranks</h4>
       <p class="muted">Raise new members yourself at the lair: your own people, or a people already in it (${LR.lairRaces(S).map((r) => esc(RACES[r].name)).join(', ')}). Lair level budget ${LB.used}/${LB.total} (twice your level).</p>
       <div class="row"><button class="btn" data-lraise>${icon('people')} Raise a member…</button></div>
@@ -3594,16 +3595,17 @@ export class UI {
     this.bind(m, '[data-s]', (d) => go(+d.s, true));
   }
   // A co-op world (docs/ONLINE.md Time): the clock never jumps, so there is no waiting. A full rest happens at once,
-  // but only in a bed of yours (your house, your guild's base, your land, a room you paid for) or in your own
-  // bedroll (out in the wild, monsters may find you as you lie down). Anywhere else you lie down and sleep as the
-  // clock runs, a little better than awake, and get up when you like.
+  // but only in a bed of yours (your house, your guild's base or that of the guild you are in, your land, a room you
+  // paid for), at your lair or the lair you serve in (game/coopguild.js), or in your own bedroll (out in the wild,
+  // monsters may find you as you lie down). Anywhere else you lie down and sleep as the clock runs, a little better
+  // than awake, and get up when you like.
   openRestCoop(bed, o) {
     const g = this.g, S = g.S;
     if (g.dozing) { g.wake(); return; }
-    const roll = CH.invCount(S.inv, 'bedroll') > 0, place = g.placeAt();
-    const own = bed && o.own !== false, full = own || roll;
+    const roll = CH.invCount(S.inv, 'bedroll') > 0, place = g.placeAt(), lair = g.restAtLair?.();
+    const own = (bed && o.own !== false) || !!lair, full = own || roll;
     const where = own ? 'bed' : place ? 'town' : 'outdoors';
-    const how = own ? 'A bed of yours: a full rest, at once.'
+    const how = lair && !(bed && o.own !== false) ? `${esc(lair)} is ${LR.holds(S) ? 'your lair' : 'the lair you serve in'}: a full rest, at once.` : own ? 'A bed of yours: a full rest, at once.'
       : roll ? `You can sleep in your bedroll: a full rest, at once.${where === 'outdoors' ? ' Out here, monsters may find you as you lie down.' : ''}`
       : `${bed ? 'This bed is not yours: you' : 'With no bed of yours and no bedroll, you'} can lie down and sleep as the hours go by, getting back a little more than awake, and get up whenever you like. (A full rest needs a room you paid for, a bed of your own, or a bedroll: general stores and inns sell them.)`;
     const m = this.open('small', `<h2>${bed ? 'Bed' : 'Rest'}</h2><p>${fmtDate(S.t)}, ${fmtClock(S.t)}. ${how}</p>

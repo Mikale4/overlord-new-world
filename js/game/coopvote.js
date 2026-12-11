@@ -25,8 +25,9 @@ const HANDOFF_TRIES = 30, HANDOFF_EVERY = 2000; // a minute to reach the new hos
 // someone's pack), the canon pieces and World Items taken, the seals broken, the pouches where players fell, the
 // clock's speed (voted on by itself), and what members' characters did while they were away (game/coopaway.js: what
 // was gained and taken is settled on their return, and must not come back to be settled twice), and the commissions
-// between players (game/coophire.js: the money paid for them was paid).
-export const KEEP = new Set(['chests', 'canonGot', 'sealedDone', 'coopBuilt', 'coopPouches', 'coopScale', 'coopAway', 'coopJobs']);
+// between players (game/coophire.js: the money paid for them was paid), and who is in which player's guild or lair
+// (game/coopguild.js).
+export const KEEP = new Set(['chests', 'canonGot', 'sealedDone', 'coopBuilt', 'coopPouches', 'coopScale', 'coopAway', 'coopJobs', 'coopBands']);
 // Gone after a rewind: whose game each event plays on (the events are still to come).
 const DROP = new Set(['coopEvents']);
 

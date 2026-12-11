@@ -37,6 +37,7 @@ import { RNG, hashStr, clamp, fmtCoins } from '../core/math.js';
 import { HOUR, dayOf, hourOf, isNight, isDaylight, fmtDay, fmtClock } from '../sim/time.js';
 import { charSig } from './coop.js';
 import { modelForMonster } from './entities.js';
+import { bandOf } from './coopguild.js';
 import { animate, disposeModel } from '../render/models.js';
 
 export const ACTS = {
@@ -45,6 +46,8 @@ export const ACTS = {
   work: { name: 'Working', at: 'er_granary', doing: 'hauling sacks at the granary', text: 'A labourer\'s pay, every waking hour.' },
   hire: { name: 'Available for hire', at: 'er_guild', doing: 'waiting at the guild to be hired', text: 'Other players can commission your character at your terms (set below), paid up front to the Guild. It goes with them and fights on Auto in their fights, and the pay and half what it learns are yours.' },
   board: { name: 'Guild board missions', at: 'er_guild', doing: 'taking the guild board\'s missions', text: 'Every few hours a group from the hunting grounds that the danger rating calls Fair or easier for your party, fought on Auto. Half the experience and coin of a win; no loot. Beaten, it is sent home and loses some coin.' },
+  // (game/coopguild.js) only for a player who serves in another player's lair
+  guard: { name: 'Guarding the lair', need: 'lair', doing: 'guarding the lair', text: 'It stands in the lair you serve in, in its waking hours, and fights on Auto beside its lord\'s people against the raids that come while the lord is here: half what each raid won teaches. Beaten, it rests 8 hours.' },
 };
 export const DAY_FROM = 6, DAY_TO = 22; // the hours it is about; the rest it sleeps
 export const TRAIN_RATE = 0.03; // of each one's next level, an hour
@@ -152,7 +155,7 @@ export function fightGains(kit, foes) {
 // One hour of a character whose player is offline (the host's game): the entry as it is after it. Pure but for g
 // (units for the fights).
 export function stepHour(g, e, key, t) {
-  if (!e?.kit?.chars?.length || !ACTS[e.act] || e.act === 'away') return e;
+  if (!e?.kit?.chars?.length || !ACTS[e.act] || e.act === 'away' || e.act === 'guard') return e; // (a guard fights only the raids: game/coopguild.js)
   if (!awake(t) || (e.ko && t < e.ko)) return e;
   const n = { ...e, got: { xp: { ...(e.got?.xp || {}) }, coin: e.got?.coin || 0 }, log: [...(e.log || [])], hrs: { ...(e.hrs || {}) } };
   const add = (id, x) => { if (x > 0) n.got.xp[id] = (n.got.xp[id] || 0) + x; };
@@ -211,9 +214,10 @@ export function settleReturn(e) {
   if (e?.fights && (e.fights.won || e.fights.lost)) lines.push(`Board missions: ${e.fights.won} won, ${e.fights.lost} lost.`);
   if (e?.hrs?.hired) lines.push(`Hired by other players: fought ${e.hrs.hired} battle${e.hrs.hired > 1 ? 's' : ''} for them.`);
   if (e?.hrs?.hiredDays) lines.push(`Hired by other players: ${e.hrs.hiredDays} day${e.hrs.hiredDays > 1 ? 's' : ''} with them.`);
+  if (e?.hrs?.guard) lines.push(`Guarded the lair against ${e.hrs.guard} raid${e.hrs.guard > 1 ? 's' : ''} (${e.hrs.guardWon || 0} held).`);
   return { xp, coin: got.coin || 0, lost: e?.lost || 0, log: [...(e?.log || [])], lines, entry: { ...e, got: null, lost: 0, log: [], hrs: {}, fights: null } };
 }
-export const pending = (e) => !!(e && (e.log?.length || e.lost || e.got?.coin || Object.keys(e.got?.xp || {}).length || e.hrs?.train || e.hrs?.work || e.hrs?.hired || e.hrs?.hiredDays));
+export const pending = (e) => !!(e && (e.log?.length || e.lost || e.got?.coin || Object.keys(e.got?.xp || {}).length || e.hrs?.train || e.hrs?.work || e.hrs?.hired || e.hrs?.hiredDays || e.hrs?.guard));
 
 export class CoopAway {
   constructor(g, C) {
@@ -257,7 +261,8 @@ export class CoopAway {
     if (!force && now - this.writeAt < WRITE_EVERY) return;
     this.writeAt = now;
     const A = (S.coopAway ||= {}), e = A[me] || {};
-    const mine = { name: C.meName, act: this.act(), coin: Math.max(0, Math.round(S.coin || 0)), home: S.coopSlept || null, kit: this.kitNow(), terms: S.coopTerms || null, forHire: !!S.coopForHire };
+    const mine = { name: C.meName, act: this.act(), coin: Math.max(0, Math.round(S.coin || 0)), home: S.coopSlept || null, kit: this.kitNow(), terms: S.coopTerms || null, forHire: !!S.coopForHire,
+      band: bandOf(S) }; // what you lead, for the others' games (game/coopguild.js)
     if (Object.keys(mine).every((k) => JSON.stringify(e[k]) === JSON.stringify(mine[k]))) return;
     A[me] = { ...e, ...mine };
     if (force) C.syncSoon();
@@ -349,7 +354,21 @@ export class CoopAway {
       if (h?.m) return { m: h.m, x: h.x, y: h.y, z: h.z, r: 0, s: 'idle' };
       return this.spot('er_inn_copper', key, here);
     }
+    if (e.act === 'guard') return this.lairStand(key, here);
     return this.spot(ACTS[e.act].at, key, here);
+  }
+  // A guard (game/coopguild.js): in the lair of the lord it serves, side by side with the others guarding it there.
+  lairStand(key, here) {
+    const lairOf = (k) => { const b = this.S.coopBands?.[k]; return b?.kind === 'lair' ? this.C.guild?.leads(b.lead)?.lid || null : null; };
+    const lid = lairOf(key);
+    if (!lid) return null;
+    if (here !== 'world') return { m: 'world' };
+    const a = this.g.lairSpot?.(lid);
+    if (!a) return null;
+    const all = Object.entries(this.S.coopAway || {}).filter(([k, e]) => e?.act === 'guard' && this.absent(k) && lairOf(k) === lid).map(([k]) => k).sort();
+    const i = Math.max(0, all.indexOf(key)), off = (i - (all.length - 1) / 2) * SLOT * 2;
+    const y = a.y ?? this.groundAt(a.x, a.z);
+    return { m: 'world', x: a.x + off, y, z: a.z, r: 0, s: 'idle' };
   }
   groundAt(x, z) {
     const w = this.g.world, h = Math.floor(heightAt(x, z));
@@ -455,6 +474,7 @@ export class CoopAway {
     if (f) return `fighting ${names(f.foes)} ${f.area}`;
     if (e.ko && t < e.ko) return 'resting after a beating';
     if (!awake(t)) return 'asleep';
+    if (e.act === 'guard') { const b = this.S.coopBands?.[key]; return b?.kind === 'lair' ? `guarding ${b.name}` : 'about'; }
     return ACTS[e.act]?.doing || 'about';
   }
   takenToday(key) { return this.entry(key)?.taken?.[this.C.meKey] === dayOf(this.S.t); }

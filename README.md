@@ -1852,18 +1852,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     crafting happen at once, and a guest's clock follows the host's. There is no waiting the hours away. It runs at
     the world's own speed (20× until the members vote otherwise), not the Time flow setting.
   - **Sleeping in a co-op world.** A full rest happens at once, but only in a bed of yours (a room you paid for, your
-    house, your guild's base, your land) or in your own bedroll, which you can lay down anywhere (in the wild it
-    keeps its risk of being woken by monsters). Anywhere else, "Lie down and sleep here": you lie there as the clock
-    runs (the others see you lying down), getting back 5% of HP and 7% of MP an hour, a little more than awake, until
-    you move. Prayer at the Four's altar and at the dark altar is once a game day.
+    house, your guild's base or that of the guild you are in, your land), at your lair or the one you serve in, or in
+    your own bedroll, which you can lay down anywhere (in the wild it keeps its risk of being woken by monsters).
+    Anywhere else, "Lie down and sleep here": you lie there as the clock runs (the others see you lying down),
+    getting back 5% of HP and 7% of MP an hour, a little more than awake, until you move. Prayer at the Four's altar and at the dark altar is once a game day.
   - **What another player owns.** A shop or house another player has is marked as theirs and cannot be bought or
-    rented, even while they are offline.
+    rented, even while they are offline. A lair another player holds cannot be taken.
+  - **Players' guilds and lairs** (`js/game/coopguild.js`). If you lead a guild or hold a lair, walk up to another
+    player to invite them in, or ask to join theirs; the one asked answers with a bar at the top. A player is in one
+    at a time, never a guild and a lair both; leaders join nobody's, and members cannot found a guild or take a lair.
+    A guild's members use the beds and chests of its base as their own (a full rest, no trespass or theft); a lair's
+    get a full rest at the lair and can leave their character guarding it while they are away (it fights the raids
+    on Auto beside the lord's people, for half the experience). Members also get the party room of one with a guild
+    or lair. Leave, or put a member out, from the player menu or the co-op panel. Not built: sharing the guild's
+    treasury, rooms or NPCs.
   - **While you are offline** (`js/game/coopaway.js`). In the co-op panel, pick what your character does while you
     are away: Away (the default: it leaves with you), Training (3% of the next level's experience an hour, for you
-    and your companions), Working (your level plus 2 copper an hour) or Guild board missions (every 4 hours a group
+    and your companions), Working (your level plus 2 copper an hour), Guild board missions (every 4 hours a group
     from the hunting grounds round E-Rantel that the danger rating calls Fair or easier, fought on Auto for half the
-    experience and coin of a win, no loot). It runs on the host's game while someone is playing, from 6 am to 10 pm,
-    and sleeps where you last slept. The others see it standing where its work is (outside the barracks, the
+    experience and coin of a win, no loot), or, in another player's lair, Guarding the lair. It runs on the host's
+    game while someone is playing, from 6 am to 10 pm, and sleeps where you last slept. The others see it standing where its work is (outside the barracks, the
     granary, the guild) with your companions. They can watch its fight (the very fight, turn for turn), attack it
     (it fights on Auto and never dies: beaten, it goes back to bed and the winner takes 5% of its coin), or pick its
     pocket (up to 2%), each once a day per player. Beaten by monsters, it loses 5% of its coin and rests 8 hours.
@@ -4074,8 +4082,8 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and
-  premises another player owns, votes, what your character does while you are offline (no guarding a guild or
-  lair yet), and hiring players. Not yet: players on the wanted posters, players' guilds and lairs, and the Proving
+  premises another player owns, votes, what your character does while you are offline (guarding a lair, not a
+  guild), hiring players, and players' guilds and lairs. Not yet: players on the wanted posters and the Proving
   Ground across worlds. A party member's hires do not come into fights their leader starts. Wages, upkeep and income do not run for a player who is offline.
   Simultaneous turns in a fight together are not built.
 

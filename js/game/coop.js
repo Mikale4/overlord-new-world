@@ -34,6 +34,7 @@ import { CoopStory } from './coopstory.js';
 import { CoopVote } from './coopvote.js';
 import { CoopAway } from './coopaway.js';
 import { CoopHire } from './coophire.js';
+import { CoopGuild } from './coopguild.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -80,6 +81,7 @@ export class Coop {
     this.vote = new CoopVote(g, this); // the host's asks and the members' votes, the dawns kept (game/coopvote.js)
     this.away = new CoopAway(g, this); // what members' characters do while their players are offline (game/coopaway.js)
     this.hire = new CoopHire(g, this); // commissions between players, and of characters whose players are away (game/coophire.js)
+    this.guild = new CoopGuild(g, this); // players in each other's guilds and lairs (game/coopguild.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get online() { return !!this.role; }

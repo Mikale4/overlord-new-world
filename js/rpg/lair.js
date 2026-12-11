@@ -142,6 +142,7 @@ export function canHold(S) {
   const R = RACES[S.player.race];
   if (!R || (R.acceptance !== 'hostile' && R.acceptance !== 'shunned')) return { ok: false, why: `${R?.name || 'Your people'} found guilds; lairs are held by the peoples the cities hate or shun.` };
   if (S.guild) return { ok: false, why: 'You lead a guild. Nobody holds a lair and leads a guild both.' };
+  if (S.coop && S.coopMember) return { ok: false, why: `You are in ${S.coopMember.name}, another player's ${S.coopMember.kind}: leave it first.` }; // (game/coopguild.js)
   return { ok: true, why: '' };
 }
 // May this lair be taken now (its boss just beaten in it)? { ok, why, swap, lost }. One lair at a time: if you hold

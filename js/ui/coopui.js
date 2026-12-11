@@ -138,6 +138,7 @@ export function installCoopUI(UI) {
       <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
       ${C.online ? this.partyHTML() : ''}
       ${C.online ? this.worldVoteHTML() : ''}
+      ${this.bandHTML()}
       ${this.awayHTML()}
       ${this.hireHTML()}
       <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
@@ -169,6 +170,28 @@ export function installCoopUI(UI) {
       this.openCoopPanel();
     });
     this.bind(m, '[data-hgo]', (d) => { C.hire.letGo(d.hgo); this.toast('You let them go. The Guild gives back what they did not earn.', 3500); });
+    this.bind(m, '[data-bleave]', () => { const b = C.guild.mine(); if (b && confirm(`Leave ${b.name}?`)) { C.guild.leave(); this.toast(`You leave ${b.name}.`, 3000); } });
+    this.bind(m, '[data-bout]', (d) => { const n = C.nameOf(d.bout); if (confirm(`Put ${n} out?`)) { C.guild.putOut(d.bout); this.toast(`${n} is put out.`, 3000); } });
+  };
+  // (the Guild and Lair tabs, in a co-op world) the players in yours
+  P.coopBandLine = function coopBandLine() {
+    const C = this.g.coop;
+    if (!this.g.S?.coop || !C?.guild) return '';
+    const list = C.guild.members().map((x) => esc(x.name));
+    return `<p class="muted">Players in it: ${list.length ? list.join(', ') : 'none yet'}. (Invite them from the menu you get by walking up to them; the co-op panel lists them.)</p>`;
+  };
+  // Players' guilds and lairs (game/coopguild.js): the one you are in, or those in yours.
+  P.bandHTML = function bandHTML() {
+    const C = this.g.coop, G = C.guild, lead = G.leads(C.meKey), m = G.mine();
+    const kind = (k) => (k === 'lair' ? 'lair' : 'guild');
+    let body;
+    if (lead) {
+      const list = G.members().map((x) => `<div class="pcard"><b>${esc(x.name)}</b> <small>since ${esc(fmtDay(x.since))}</small> <button class="btn small" data-bout="${esc(x.key)}">Put out</button></div>`).join('');
+      body = `<p>You ${lead.kind === 'lair' ? 'hold' : 'lead'} <b>${esc(lead.name)}</b>. Other players can join it: invite them, or let in those who ask, from the menu you get by walking up to them.${lead.kind === 'guild' ? (lead.base ? ' Its base\'s beds and chests are theirs to use, as they are yours.' : ' (Its seat is on your land, which nobody else can reach: its members have no base to use.)') : ' They get a full rest at the lair, and while they are away their characters can guard it against raids.'}</p>${list ? `<div class="col">${list}</div>` : '<p class="muted">No players in it yet.</p>'}`;
+    } else if (m) {
+      body = `<p>You are in <b>${esc(m.name)}</b>, ${esc(C.nameOf(m.lead))}'s ${kind(m.kind)}, since ${esc(fmtDay(m.since))}. ${m.kind === 'lair' ? 'A full rest at the lair is yours, and while you are away your character can guard it (below).' : G.base() ? 'Its base\'s beds and chests are yours to use.' : 'Its seat is not in a town house, so it has no base for you to use.'} While you are in it you cannot found a guild or take a lair.</p><div class="row"><button class="btn small" data-bleave>Leave ${esc(m.name)}</button></div>`;
+    } else body = '<p class="muted">You are in no player\'s guild or lair. Walk up to a player who leads a guild or holds a lair and ask to join, or found a guild (or take a lair) of your own. A player is in one at a time, never a guild and a lair both.</p>';
+    return `<h3>Guilds and lairs</h3>${body}`;
   };
   // Commissions (game/coophire.js): your terms, whether you are for hire while here, and the jobs you are in.
   P.hireHTML = function hireHTML() {
@@ -202,7 +225,7 @@ export function installCoopUI(UI) {
   P.awayHTML = function awayHTML() {
     const C = this.g.coop, cur = C.away.act();
     return `<h3>While you are away</h3><p class="muted">What your character does while you are offline and someone else hosts this world. It is placed where its work is, not walked there; others can see it, watch its fights, attack it or pick its pocket (it never dies, and each player can take money from it once a day). At about half what playing brings, with nothing at night.</p>
-      <div class="col">${Object.entries(ACTS).map(([id, a]) => `<button class="btn${id === cur ? ' primary' : ''}" data-act="${id}"><b>${esc(a.name)}</b>${id === cur ? ' (chosen)' : ''}<br><small>${esc(a.text)}</small></button>`).join('')}</div>`;
+      <div class="col">${Object.entries(ACTS).filter(([id, a]) => !a.need || id === cur || (a.need === 'lair' && C.guild.canGuard())).map(([id, a]) => `<button class="btn${id === cur ? ' primary' : ''}" data-act="${id}"><b>${esc(a.name)}</b>${id === cur ? ' (chosen)' : ''}<br><small>${esc(a.text)}</small></button>`).join('')}</div>`;
   };
   // The world's clock and the votes (game/coopvote.js): the host asks, the other members vote.
   P.worldVoteHTML = function worldVoteHTML() {

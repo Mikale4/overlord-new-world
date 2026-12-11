@@ -892,7 +892,8 @@ export class BattleView {
     await this.tween(0.07, (k) => m.position.copy(home).addScaledVector(dir, -0.09 + (reach + 0.09) * k));
     this.strikeFx(m, dir, anim, this.trailCol(u, ab), reach, e.ability === 'whirlwind' || ab.aoe);
     m.userData.home = home; this.lunged.push(m);
-    Object.assign(this.actCtx, { kind: 'melee', anim, dur, dir, col: this.trailCol(u, ab), reach });
+    // (the battle can be over and the view cleared while a blow was still being drawn)
+    if (this.actCtx) Object.assign(this.actCtx, { kind: 'melee', anim, dur, dir, col: this.trailCol(u, ab), reach });
   }
   strikeFx(m, dir, anim, col, reach, spin) {
     const yaw = Math.atan2(dir.x, dir.z);
@@ -912,7 +913,7 @@ export class BattleView {
     const from = m.position.clone().addScaledVector(dir, gun ? (w === 'gun' ? 1.1 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
     const to = tm ? this.chest(tm) : tp.clone().setY(tp.y + 1);
     if (missed) to.add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 0.9), rnd(-0.8, 0.8))).addScaledVector(dir, 1.2);
-    Object.assign(this.actCtx, { kind: 'shot', from, to: tm ? this.chest(tm) : to });
+    if (this.actCtx) Object.assign(this.actCtx, { kind: 'shot', from, to: tm ? this.chest(tm) : to });
     await this.loose(m, from, to, tm);
   }
   // one missile from a held weapon: an arrow from a bow, a ball from a gun (with its flash, smoke and report)
@@ -971,7 +972,7 @@ export class BattleView {
       // one missile per blow; each blow's number waits for its own missile
       const n = Math.max(1, new Set(out.filter((x) => x.blow != null && x.bsrc === u.uid).map((x) => x.blow)).size);
       const lands = Array.from({ length: n }, (_, k) => this.wait(k * 0.08).then(() => this.vfx.orb(hand, to, col, { size: 0.45, arc: rnd(0.3, 1.3) })));
-      Object.assign(this.actCtx, { kind: 'missiles', lands });
+      if (this.actCtx) Object.assign(this.actCtx, { kind: 'missiles', lands });
       await lands[0];
     } else await this.vfx.orb(hand, to, col, { size: 0.7 });
   }

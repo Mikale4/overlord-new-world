@@ -118,7 +118,7 @@ function describe(sp, R) {
   const bd = sp.beard === 'none' || sp.beard === false ? null : sp.beard ?? (R.beard && !fem ? 'long' : null);
   if (bd && !R.noHair) L.beard = bd === true ? (race === 'dwarf' ? 'long' : true) : bd === 'short' ? true : bd;
   if (sp.headShape) { L.bald = true; delete L.beard; } // a head of its own (a dog's, a mushroom's): no hair or beard of a person's
-  if (fem && !L.kid) { L.lips = H(hs, 3, 7) < 0.6; L.blush = true; }
+  if (fem && !L.kid) { L.lips = typeof hs === 'string' || H(hs, 3, 7) < 0.6; L.blush = true; } // a style chosen by name always shows lips (as it always has: no number to vary it by)
   if (sp.eyes != null || R.eyes) L.eye = sp.eyes ?? R.eyes;
   if (sp.eye2 != null) L.eye2 = sp.eye2;
   if (sp.freckles) L.freckles = true;

@@ -815,7 +815,7 @@ test('Dragon Hunt on the grass: two of the Pleiades and eight Old Guarders; stan
     const def = LIVE.workers_raid(g, null), L = new Live(g);
     g.live = L;
     L.run = { ev, why: null, def, t0: ev.t, i: 0, actors: {}, packs: [], watch: null };
-    const i = def.beats.findIndex((b) => b.do && /ambush/.test(String(b.do)));
+    const i = def.beats.findIndex((b) => b.id === 'ambush');
     for (const b of def.beats.slice(0, i)) if (!b.scene) L.beat(b, true);
     return { g, def, L, i };
   };

@@ -431,7 +431,7 @@ export const LIVE = {
       { m: 15, near: ['yuri', 'parpatra', 12, 8], say: [['Yuri Alpha', 'Good evening. You must be the ones who stayed outside.'], ['Entoma Vasilissa Zeta', 'Eight should be enough.']] },
       // the Old Guarders climb out of the grass round them, front and rear
       { m: 16, put: guards, act: DH.map((k) => [k, 'block']) },
-      { m: 17, do: (g, L, quick) => DHUNT.ambush(g, L, quick) },
+      { m: 17, id: 'ambush', do: (g, L, quick) => DHUNT.ambush(g, L, quick) },
       // the end the story gives them, unless they won
       // (fought out already, with you in it or watching: they lie where they fell, and only the maid's line is left)
       { m: 19, do: (g, L, quick) => {

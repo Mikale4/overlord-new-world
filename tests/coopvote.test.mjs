@@ -103,18 +103,18 @@ test('a vote passes with a majority of all the other members, and fails when it 
   let C = link(), { g, v } = voteGame(C);
   assert.equal(v.propose('speed', { speed: 30 }), null);
   assert.equal(v.v.need, 2, '3 other members: 2 yes');
-  assert.equal(C.sent.at(-1)[1].k, 'v.ask');
-  C.handlers['v.yes']('B', { id: v.v.id });
+  assert.equal(C.sent.at(-1)[1].k, 'w.ask');
+  C.handlers['w.yes']('B', { id: v.v.id });
   assert.ok(v.v, 'one yes is not enough');
-  C.handlers['v.yes']('B', { id: v.v.id });
+  C.handlers['w.yes']('B', { id: v.v.id });
   assert.equal(v.v.yes.length, 1, 'one vote each');
-  C.handlers['v.yes']('C', { id: v.v.id });
+  C.handlers['w.yes']('C', { id: v.v.id });
   assert.equal(v.v, null, 'passed');
   assert.equal(g.S.coopScale, 30, 'the clock\'s speed is the world\'s');
   // two no votes of three, with the third offline: it cannot pass
   C = link(); ({ g, v } = voteGame(C));
   v.propose('speed', { speed: 10 });
-  C.handlers['v.no']('B', { id: v.v.id });
+  C.handlers['w.no']('B', { id: v.v.id });
   assert.equal(v.v, null, 'B said no and D is not here: C alone cannot carry it');
   assert.equal(g.S.coopScale, undefined);
   assert.match(C.said.at(-1), /fails/);
@@ -128,24 +128,24 @@ test('removing a member: they have no vote on it, and what they owned is let go'
   v.propose('remove', { key: 'D', name: 'D' });
   assert.deepEqual(v.v.voters, ['B', 'C']);
   assert.equal(v.v.need, 2);
-  C.handlers['v.yes']('D', { id: v.v.id });
+  C.handlers['w.yes']('D', { id: v.v.id });
   assert.equal(v.v.yes.length, 0, 'D has no vote');
-  C.handlers['v.yes']('B', { id: v.v.id });
-  C.handlers['v.yes']('C', { id: v.v.id });
+  C.handlers['w.yes']('B', { id: v.v.id });
+  C.handlers['w.yes']('C', { id: v.v.id });
   assert.deepEqual(C.world.members.map((m) => m.key), ['H', 'B', 'C']);
   assert.equal(g.S.coopBuilt.D, undefined, 'their house is no longer held for them');
-  assert.ok(C.sent.some(([to, m]) => to === 'D' && m.k === 'v.out'), 'told, and sent away');
+  assert.ok(C.sent.some(([to, m]) => to === 'D' && m.k === 'w.out'), 'told, and sent away');
   assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'members'));
 });
 
 test('handing over hosting needs the new host\'s own yes', () => {
   const C = link({ members: ['H', 'B', 'C'], online: ['B', 'C'] }), { v } = voteGame(C);
   v.propose('handoff', { key: 'B', name: 'B' });
-  C.handlers['v.yes']('C', { id: v.v.id });
+  C.handlers['w.yes']('C', { id: v.v.id });
   assert.ok(v.v, 'a majority, but not B\'s yes');
-  C.handlers['v.yes']('B', { id: v.v.id });
+  C.handlers['w.yes']('B', { id: v.v.id });
   assert.equal(v.v, null);
-  assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'v.handoff' && m.to === 'B' && m.code === 'ABCDE'));
+  assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'w.handoff' && m.to === 'B' && m.code === 'ABCDE'));
   C.host = false; // (the world then closes here, in a moment: not in this stand-in)
   // a new host not in the world cannot be asked for
   const C2 = link({ members: ['H', 'B', 'C'], online: ['C'] }), { v: v2 } = voteGame(C2);
@@ -167,14 +167,14 @@ test('the rewind, on the host: back to a kept dawn, everyone sent the world', ()
   const ds = v.dawns();
   assert.deepEqual(ds.map((d) => d.day), [1, 0]);
   v.propose('rewind', { day: 0, t: dawn0 });
-  C.handlers['v.yes']('B', { id: v.v.id });
+  C.handlers['w.yes']('B', { id: v.v.id });
   assert.equal(g.S.t, dawn0, 'the clock goes back');
   assert.equal(g.S.npcs.b.alive, true);
   assert.equal(g.S.arcsDone.raid, undefined);
   assert.equal(g.S.factions.kingdom, 5, 'the host\'s own standing as it was then');
   assert.ok(g.rebuilt);
   assert.ok(C.sent.some(([to, m]) => to === 'all' && m.t === 'reworld' && m.time === dawn0));
-  assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'v.rewound' && m.day === 0));
+  assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'w.rewound' && m.day === 0));
   assert.deepEqual(v.dawns().map((d) => d.day), [], 'what came after that dawn is to come again');
   assert.equal(V.dawns(v.load())[0].day, 0);
 });
@@ -190,10 +190,23 @@ test('a rewind waits while anyone is in a fight', () => {
   g.S.t = DAY + 7 * HOUR; v.snapshot();
   g.S.npcs.b.alive = false;
   v.propose('rewind', { day: 0, t: 8 * HOUR });
-  C.handlers['v.yes']('B', { id: v.v.id });
+  C.handlers['w.yes']('B', { id: v.v.id });
   assert.equal(g.S.npcs.b.alive, false, 'not yet');
   assert.match(C.said.at(-1), /B is/);
   C.players.get('p1').av.mode = 'explore';
   v.tickT = 0; v.tick();
   assert.equal(g.S.npcs.b.alive, true, 'done once nobody is');
+});
+
+test('every kind of message between players is dealt with in one place only', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../js/game/', import.meta.url), seen = new Map();
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.js')) continue;
+    for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/\b(?:C|this)\.on\('([^']+)'/g)) {
+      assert.ok(!seen.has(m[1]), `'${m[1]}' is handled in ${seen.get(m[1])} and in ${f}: the second would silence the first`);
+      seen.set(m[1], f);
+    }
+  }
+  assert.ok(seen.size > 30);
 });

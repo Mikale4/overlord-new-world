@@ -144,14 +144,14 @@ export class CoopVote {
     this.g = g; this.C = C;
     this.v = null; // the vote under way: { id, kind, arg, text, by, need, voters, yes: [], no: [], until }
     this.mine = null; // (a guest) how you voted in it
-    C.on('v.ask', (from, m) => this.asked(from, m));
-    C.on('v.yes', (from, m) => this.answer(from, m, true));
-    C.on('v.no', (from, m) => this.answer(from, m, false));
-    C.on('v.tally', (from, m) => { if (from === C.hostKey() && this.v?.id === m.id) { this.v.yes = m.yes || []; this.v.no = m.no || []; this.changed(); } });
-    C.on('v.end', (from, m) => this.ended(from, m));
-    C.on('v.rewound', (from, m) => { if (from === C.hostKey()) this.rewoundHere(+m.day); });
-    C.on('v.handoff', (from, m) => { if (from === C.hostKey()) this.handedOff(m); });
-    C.on('v.out', (from, m) => { if (from === C.hostKey()) this.removedHere(m); });
+    C.on('w.ask', (from, m) => this.asked(from, m));
+    C.on('w.yes', (from, m) => this.answer(from, m, true));
+    C.on('w.no', (from, m) => this.answer(from, m, false));
+    C.on('w.tally', (from, m) => { if (from === C.hostKey() && this.v?.id === m.id) { this.v.yes = m.yes || []; this.v.no = m.no || []; this.changed(); } });
+    C.on('w.end', (from, m) => this.ended(from, m));
+    C.on('w.rewound', (from, m) => { if (from === C.hostKey()) this.rewoundHere(+m.day); });
+    C.on('w.handoff', (from, m) => { if (from === C.hostKey()) this.handedOff(m); });
+    C.on('w.out', (from, m) => { if (from === C.hostKey()) this.removedHere(m); });
     C.on('members', (from, m) => { if (from === C.hostKey() && Array.isArray(m.members) && C.world) C.world.members = m.members.filter((x) => x?.key).map((x) => ({ key: String(x.key), name: String(x.name || '?').slice(0, 20) })); this.g.ui.partyChanged?.(); });
     C.listen('left', (key) => { if (this.C.host && this.v) this.decide(); void key; });
     C.listen('reset', () => { this.v = null; this.mine = null; this.g.ui.coopVoteBar?.(null); });
@@ -200,7 +200,7 @@ export class CoopVote {
     const v = { id: Date.now().toString(36), kind, arg, by: C.meName, text: VOTE_TEXT[kind](arg), need: needed(voters.length), voters, yes: [], no: [], until: Date.now() + VOTE_MS };
     this.v = v;
     C.say({ sys: `${C.meName} asks to ${v.text}. ${v.need ? `It needs ${v.need} yes vote${v.need > 1 ? 's' : ''} of the world's ${voters.length} other member${voters.length > 1 ? 's' : ''}.` : 'Nobody else is a member: it passes.'}` });
-    if (v.need) C.send('*', { k: 'v.ask', ...this.wire(v) });
+    if (v.need) C.send('*', { k: 'w.ask', ...this.wire(v) });
     this.decide();
     this.changed();
     return null;
@@ -220,7 +220,7 @@ export class CoopVote {
     const v = this.v, C = this.C;
     if (!v || this.mine != null || !v.voters.includes(C.meKey)) return;
     this.mine = yes;
-    C.send(C.hostKey(), { k: yes ? 'v.yes' : 'v.no', id: v.id });
+    C.send(C.hostKey(), { k: yes ? 'w.yes' : 'w.no', id: v.id });
     this.changed();
   }
   // (the host) a vote comes in
@@ -229,7 +229,7 @@ export class CoopVote {
     if (!this.C.host || !v || m.id !== v.id || !v.voters.includes(from) || v.yes.includes(from) || v.no.includes(from)) return;
     (yes ? v.yes : v.no).push(from);
     this.C.say({ sys: `${this.C.nameOf(from)} votes ${yes ? 'yes' : 'no'} (${v.yes.length} of ${v.need} needed).` });
-    this.C.send('*', { k: 'v.tally', id: v.id, yes: v.yes, no: v.no });
+    this.C.send('*', { k: 'w.tally', id: v.id, yes: v.yes, no: v.no });
     this.decide();
     this.changed();
   }
@@ -248,7 +248,7 @@ export class CoopVote {
     const v = this.v, C = this.C;
     this.v = null;
     C.say({ sys: passed ? `The vote passes: ${v.text}.` : `The vote fails${why ? ` (${why.replace(/\.$/, '')})` : ''}: the world stays as it is.` });
-    C.send('*', { k: 'v.end', id: v.id, passed });
+    C.send('*', { k: 'w.end', id: v.id, passed });
     this.changed();
     if (passed) this.carryOut(v);
   }
@@ -302,7 +302,7 @@ export class CoopVote {
     g.coopRebuild();
     C.base = CS.index(S, C.edits());
     C.toAll({ t: 'reworld', time: S.t, share: CS.whole(S, C.edits()) });
-    C.send('*', { k: 'v.rewound', day });
+    C.send('*', { k: 'w.rewound', day });
     C.say({ sys: `The world is turned back to dawn on ${fmtDay(S.t)}. What everyone has stays theirs; what the world remembers is as it was then.` });
     g.ui.toast?.(`The world is turned back to dawn on ${fmtDay(S.t)}.`, 6000);
   }
@@ -333,7 +333,7 @@ export class CoopVote {
     if (S.coopBuilt) delete S.coopBuilt[key];
     const P = C.connOf(key);
     if (P) {
-      C.send(key, { k: 'v.out', why: `The members of ${W.name} voted to remove you from it. Your character is saved on this device; you can only come back in if the host lets you.` });
+      C.send(key, { k: 'w.out', why: `The members of ${W.name} voted to remove you from it. Your character is saved on this device; you can only come back in if the host lets you.` });
       setTimeout(() => { if (C.conns?.has(P.conn.peer)) { P.conn.onClose = P.conn.onData = null; P.conn.close(); C.gone(P); } }, 600);
     }
     C.send('*', { k: 'members', members: W.members });
@@ -350,7 +350,7 @@ export class CoopVote {
   // others (the old host too) come back in as soon as it is open.
   handOff(key, name) {
     const C = this.C;
-    C.send('*', { k: 'v.handoff', to: key, name, code: C.code });
+    C.send('*', { k: 'w.handoff', to: key, name, code: C.code });
     C.say({ sys: `${name} will host the world. Everyone comes back in on their game in a moment.` });
     setTimeout(() => { if (!C.host) return; const code = C.code; C.leave(true); this.rejoin(code, name); }, 1500);
   }

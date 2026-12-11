@@ -32,6 +32,7 @@ import { CoopPvp } from './cooppvp.js';
 import { CoopMonsters } from './coopmon.js';
 import { CoopStory } from './coopstory.js';
 import { CoopVote } from './coopvote.js';
+import { CoopAway } from './coopaway.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -76,9 +77,10 @@ export class Coop {
     this.mon = new CoopMonsters(g, this); // the wild's monsters, shared between players (game/coopmon.js)
     this.story = new CoopStory(g, this); // the story's events, for whichever player is there (game/coopstory.js)
     this.vote = new CoopVote(g, this); // the host's asks and the members' votes, the dawns kept (game/coopvote.js)
+    this.away = new CoopAway(g, this); // what members' characters do while their players are offline (game/coopaway.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
-  get on() { return !!this.role; }
+  get online() { return !!this.role; }
   get host() { return this.role === 'host'; }
   get guest() { return this.role === 'guest'; }
   // a co-op world's save, playing online or not (its rules hold either way: the clock never jumps)
@@ -552,6 +554,7 @@ export class Coop {
       for (const F of R.fol.values()) { if (!shown) { if (F.model) F.model.visible = false; } else { F.av && (F.av.m = R.av.m); this.drawBody(F, dt, here); } }
       this.drawLabel(R);
     }
+    this.away.draw(dt, here); // the characters of members who are offline, about the world on their own
   }
 
   // ------------------------------------------------------------------ the heartbeat

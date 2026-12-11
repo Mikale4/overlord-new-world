@@ -64,8 +64,9 @@ was dropped for this.)
    monsters shared (`js/game/coopmon.js`, see Inside the world); the story's events for whichever player is there
    (`js/game/coopstory.js`, see Inside the world); where a full rest is allowed and the once-a-day limits (see
    Time); premises another player owns (see Inside the world); votes (`js/game/coopvote.js`, see The host and
-   votes).
-   **Next:** step 3.
+   votes); offline activities (`js/game/coopaway.js`, see Offline activities).
+   **Next:** the rest of step 3: commissions between players, players' guilds and lairs, players on the wanted
+   posters.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -177,7 +178,7 @@ Solo worlds keep their clock exactly as now. In co-op:
   the dark altar under the cemetery, once a game day each. The game has no paid shifts or volunteering; the watch,
   outings, time with your children, brewing with Lizzie and the Tomb's residents were already once a day.
 - "Let time pass" on events is gone (built: game/live.js offers Take part or Carry on in a co-op world).
-  **(suggested)** A missed event can be seen again by a rewind vote (votes are not built yet).
+  **(suggested)** A missed event can be seen again by a rewind vote (built: see The host and votes).
 
 ### Battles
 - **(suggested)** A fight belongs to the party that started it; other parties nearby get a "join the fight" choice.
@@ -237,6 +238,41 @@ Solo worlds keep their clock exactly as now. In co-op:
   behind. On return the player gets a summary of what the character did.
 - **(suggested)** If you leave the world's party for good, your recruits go back to where they were found.
 
+**As built** (`js/game/coopaway.js`, `tests/coopaway.test.mjs`):
+- In the co-op panel each member picks what their character does while they are offline: **Away** (the default: it
+  leaves the world with them, and nobody can find it), **Training**, **Working**, or **Guild board missions**. What it
+  fights with is their character and the companions in their party as they last were, rested; the coin it carries is
+  their purse. Their game keeps this up to date in the shared world while they play.
+- While they are offline, the host's game runs it, hour by hour, from 6 am to 10 pm; at night it sleeps where its
+  player last slept (if they never have, outside E-Rantel's common inn). Rates, about half of playing:
+  - Training: 3% of the experience each of them needs for their next level, every waking hour, in the yard by the
+    north barracks.
+  - Working: the level plus 2 in copper every waking hour, hauling at the granary.
+  - Guild board missions: every 4 waking hours, a group from the hunting grounds 150-300 m out of E-Rantel (open,
+    level country; the wild's own tables, trimmed to the party as the wild's groups are), and only one the danger
+    rating calls Fair or easier. It is fought on Auto by the battle engine, not drawn: half the experience and coin
+    a win would bring, no loot. Beaten, it goes back to where it last slept, loses 5% of the coin it carries and
+    rests 8 hours. Between fights it stands at the guild's door.
+- **Placed, never walked:** it stands at its activity's spot (outside the barracks, the granary, the guild), at its
+  fight for the game hour after it, or where it sleeps, with its companions a pace behind. Everyone in the world
+  sees it there, named "(away)".
+- **Its fight can be watched.** Walk up to it while it stands at its fight and press Use: Watch the fight. It is the
+  very battle the host's game fought (the same seed and the same units on a level floor), played out on Auto where
+  it stands, turn for turn, with the same result. Nobody can join it.
+- **Attack it**, anywhere it is drawn (not during its fight, while it rests after a beating, or if it is in your
+  party): its party fights on Auto and never dies. Beaten, it goes back to where it last slept and the winner gets
+  5% of the coin it carries. Losing to it is losing to its player (knocked out in a town, down elsewhere). In a town
+  it is assault, as on the player.
+- **Pick its pocket**: the same chance as an adventurer's pocket (Dexterity, Stealth, thief, assassin and ninja
+  levels), up to 2% of what it carries. A failed try is a theft for the guards.
+- Each player can take money from a given character this way once a game day (the host's game keeps count).
+- **The summary.** Back in the world, the player is shown what happened (the hours trained or worked, the missions
+  won and lost, the experience each got, coin earned and lost, and each fight and theft with its time), and their
+  game adds it to their character and companions.
+- Not done: the "guard your guild or lair" choice (players' guilds and lairs are not built yet) and "available for
+  hire" (it comes with commissions). Wages, upkeep, income, ageing and raids on what a player owns do not happen
+  while they are away, and the hours away are not made up on return.
+
 ### Fighting players
 - PvP is part of the point. **PvP is always on, everywhere.** Players can attack each other whenever they want.
 - **In the Proving Ground and in any town**, a player who loses is knocked out, not killed: sent to the inn.
@@ -276,8 +312,8 @@ Solo worlds keep their clock exactly as now. In co-op:
   - The law: an attack on a player in a town is assault (karma −15; a bounty in that town if anyone sees it), unless
     they attacked you in the last half hour of real time. Beating a player outside a town who did not attack you
     first is murder (karma −60; a bounty if seen). The one attacked never commits a crime by fighting back.
-  - Not built yet: players on the wanted posters (karma puts nobody on them yet), attacking offline characters
-    (offline activities are not built), and the Proving Ground.
+  - Attacking a player's character while they are offline: see Offline activities.
+  - Not built yet: players on the wanted posters (karma puts nobody on them yet), and the Proving Ground.
 
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.

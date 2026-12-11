@@ -20,7 +20,7 @@ import { ITEMS, canTemper } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { startingKit } from '../data/kits.js';
 import { reworkPlan } from './smithing.js';
-import { Battle, unitFromChar, unitFromMonster, plural } from './combat.js';
+import { Battle, unitFromChar, unitFromMonster, plural, connectGrid } from './combat.js';
 
 // ------------------------------------------------------------------------------------------ the arenas
 // band: the levels of its fighters; purse: how well it pays; beasts: [monster, lowest level it is put in at];
@@ -646,6 +646,47 @@ export function buy(S, id, itemId) {
 // the judges decide.
 export const BELL = 80;
 export const boutRounds = (turn, n) => Math.max(1, Math.ceil(turn / Math.max(1, n)));
+// A bout between two sides on a floor round (c.x, c.z) of grid, as game.js spectateBout sets it out: side a at the
+// west end, side b at the east, every unit played by the AI. hintAt(u): where a unit already standing in the world
+// starts instead (or null). o: { seed, sun, title }.
+export function boutBattle(grid, c, a, b, o = {}) {
+  for (const u of a) { u.side = 'ally'; u.controlled = false; }
+  for (const u of b) u.side = 'enemy';
+  a.forEach((u, i) => { u.uid += '_a'; u.hint = o.hintAt?.(u) || { x: c.x - 3, z: c.z - (a.length >> 1) + i }; });
+  b.forEach((u, i) => { u.uid += '_b'; u.hint = o.hintAt?.(u) || { x: c.x + 3, z: c.z - (b.length >> 1) + i }; });
+  return new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? 1, inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun: !!o.sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
+}
+// A level floor of w x h cells round (cx, cz), its ground at y: a fight out in the open where nothing stands in the
+// way (game/coopaway.js: the fights of players' characters while they are away, fought unseen and watched alike).
+export function flatFloor(cx, cz, y, w = 13, h = 11) {
+  const ox = Math.round(cx - w / 2), oz = Math.round(cz - h / 2), n = w * h;
+  return { w, h, ox, oz, height: new Int16Array(n).fill(y), blocked: new Uint8Array(n), water: new Uint8Array(n), blockH: new Float32Array(n), floor: new Float32Array(n).fill(y) };
+}
+// The centre cell of a bout round mid, on its grid.
+export const boutCentre = (grid, mid) => ({ x: Math.floor(mid.x) - grid.ox, z: Math.floor(mid.z) - grid.oz });
+// A bout fought to its end unseen, turn for turn as the battle view plays one that is watched (game/battleview.js
+// advance and watchEnd): the same units, the same order, the bell at BELL rounds unless o.bell is false.
+// { winner: 'a' | 'b', rounds, decision }.
+export function fightOut(bt, o = {}) {
+  const n = bt.units.filter((u) => /_[ab]$/.test(u.uid)).length;
+  for (let guard = 0; guard < 6000 && bt.state === 'active'; guard++) {
+    if (o.bell !== false && bt.turn >= BELL * n) break;
+    const u = bt.next(); bt.events.length = 0;
+    if (!u) break;
+    if (!u.alive || bt.cur !== u) continue;
+    bt.runAI(u); bt.events.length = 0;
+  }
+  const mine = (k) => bt.units.filter((u) => u.uid.endsWith('_' + k));
+  const hp = (us) => us.reduce((t, u) => t + (u.alive ? u.hp / u.maxHp : 0), 0);
+  const st = bt.state, winner = st === 'victory' ? 'a' : st === 'defeat' ? 'b' : hp(mine('a')) >= hp(mine('b')) ? 'a' : 'b';
+  return { winner, rounds: boutRounds(bt.turn, n), decision: st === 'active' };
+}
+// A bout on a level floor round mid (x, y, z), fought unseen: boutBattle on flatFloor, then fightOut.
+export function boutUnseen(mid, a, b, o = {}) {
+  const grid = flatFloor(Math.floor(mid.x), Math.floor(mid.z), Math.floor(mid.y)), c = boutCentre(grid, mid);
+  connectGrid(grid, c.x, c.z);
+  return fightOut(boutBattle(grid, c, a, b, o), o);
+}
 export function simulate(A, B, seed = 1) {
   const W = 11, H = 9, grid = { w: W, h: H, ox: 0, oz: 0, height: new Int16Array(W * H).fill(20), blocked: new Uint8Array(W * H), water: new Uint8Array(W * H), blockH: new Float32Array(W * H) };
   const a = foeUnits(A, 'ally', { controlled: false }), b = foeUnits(B, 'enemy');

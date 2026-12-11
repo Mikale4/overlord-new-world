@@ -22,7 +22,7 @@ import { FOLK, BAR_TALK } from '../data/nazarick_folk.js';
 import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
-import { MONSTERS, rollLoot } from '../data/monsters.js';
+import { MONSTERS, rollLoot, monsterXP as monsterXPOf } from '../data/monsters.js';
 import { buildRoster, remember, scheduleFor, GOODWILL, ROLE_INFO } from '../sim/npcs.js';
 import * as SOC from '../sim/society.js';
 import * as Q from '../sim/quests.js';
@@ -262,7 +262,7 @@ export class Game {
       if (this.world?.regrow?.length) this.growTrees(dt); // felled trees growing back (world.js growBack)
     }
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
-    if (this.coop?.on) this.coop.update(dt);
+    if (this.coop?.online) this.coop.update(dt);
     // (nor for a scene played around you)
     if (this.S?.coop && (this.mode === 'cutscene' || this.mode === 'cinema')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
@@ -574,7 +574,7 @@ export class Game {
     this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
   }
   loadState(S) {
-    if (this.coop?.on && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
+    if (this.coop?.online && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
     S.made ||= {};
@@ -1028,6 +1028,7 @@ export class Game {
   hourly(hour) {
     const S = this.S;
     if (S.coop) this.coop?.vote?.snapshot(); // the world as it is at dawn, kept for a rewind (game/coopvote.js)
+    if (S.coop) this.coop?.away?.hourly(); // the members who are offline: what their characters do this hour (game/coopaway.js)
     if (this.runsWorld()) this.worldHourly(hour);
     this.careersHourly();
     this.lairHourly();
@@ -2266,6 +2267,9 @@ export class Game {
     // the other way round (the engine's 'victory' is the attacker's), so from here on its state is read as theirs.
     // It gives no experience and no loot: nobody can farm a friend.
     const pvp = co && battle.meta?.coopPvp ? this.coop.pvp.ended(battle) : null;
+    // a fight with another player's character while they are away (game/coopaway.js): no experience, coin or loot,
+    // only what is taken from its purse
+    const away = battle.meta?.coopAway && this.coop?.away ? this.coop.away.ended(battle) : null;
     if (pvp?.role === 'def' && !battle.flipped) { battle.flipped = true; battle.state = { victory: 'defeat', defeat: 'victory' }[battle.state] || battle.state; }
     this.battleView.end();
     this.battleCut = null;
@@ -2274,7 +2278,7 @@ export class Game {
     this.hidden = [];
     this.player.model.visible = true;
     const res = co ? this.coop.battle.share2(battle, battle.results()) : battle.results();
-    if (pvp) { res.coin = 0; res.items = []; }
+    if (pvp || away) { res.coin = 0; res.items = []; }
     // in the arena what the beasts carried and the gladiators' purses belong to the house: the prize is what you get
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
@@ -2301,7 +2305,7 @@ export class Game {
     }
     let summary = [];
     const yields = [];
-    if (battle.state === 'victory' && !pvp) {
+    if (battle.state === 'victory' && !pvp && !away) {
       S.stats.won++;
       const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
       let xp = 0, firstXp = 0;
@@ -2359,7 +2363,7 @@ export class Game {
       const neutralsAlive = battle.units.filter((u) => u.side === 'neutral' && u.alive).length;
       if (battle.units.some((u) => u.side === 'neutral') && neutralsAlive) for (const c of chars) CH.addDeed(c, 'protected', 1);
       this.ui.toast('Victory! ' + summary.join(' · '), 5000);
-    } else if (battle.state === 'fled' && !pvp) { S.stats.fled++; this.ui.toast('You got away.'); }
+    } else if (battle.state === 'fled' && !pvp && !away) { S.stats.fled++; this.ui.toast('You got away.'); }
     // your horse stood by through the fight: beasts and monsters go for it too, now and then
     const h = S.horse;
     if (h && this.horseInFight && battle.state !== 'defeat' && battle.units.some((u) => u.side === 'enemy' && !u.tags?.includes('human')) && Math.random() < HR.WOUND) {
@@ -2396,7 +2400,7 @@ export class Game {
     if (this.mode !== 'dead' && this.mode !== 'battle') this.ui.showHUD();
     if (battle.state !== 'defeat') setTimeout(() => this.autosave('after battle', true), 0); // once the battle has let go of the map
   }
-  monsterXP(u) { const m = MONSTERS[u.mid]; const tough = ((m.hp || 1) + (m.atk || 1) + (m.def || 1) + (m.mag || 0) * 0.5) / 3; return Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * tough); }
+  monsterXP(u) { return monsterXPOf(u.mid, u.lvl); } // (data/monsters.js monsterXP)
   // Experience for a first (rpg/milestones.js): w of a level to each of `who` (the party, unless said), each sized
   // to their own next level; the Avarice gauntlet keeps it like any other. Returns what the first of them got.
   firstXP(w, text, who = this.partyChars()) {
@@ -2795,6 +2799,7 @@ export class Game {
   defeat(battle) {
     const S = this.S;
     if (battle.meta?.coopPvp && this.coop?.pvp) { this.coop.pvp.lost(battle); return; } // beaten by another player (game/cooppvp.js)
+    if (battle.meta?.coopAway && this.coop?.away) { this.coop.away.lost(battle); return; } // by another player's character while they are away (game/coopaway.js)
     if (battle.meta.cine) { // a world event's guards (js/cine/world.js): beaten down and thrown out, alive
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
       this.cineWorld.thrownOut(battle.meta.cine);
@@ -2950,11 +2955,14 @@ export class Game {
     const wagonT = cv && dW < 3.4 ? (cv.halt?.arrived || cv.halt?.edge || cv.halt?.parked ? { label: `Decide what to do with ${cv.w.name}`, wagon: 'decide' } : cv.halt?.pack ? null : { label: `Climb aboard ${cv.w.name}`, wagon: 'up' }) : null;
     if (wagonT && dW < 2.2) return wagonT;
     // another player, in a co-op world (game/coop.js): the menu of what you can do with them
-    const pl = this.coop?.on && this.coop.playerAhead(pos, P.yaw);
+    const pl = this.coop?.online && this.coop.playerAhead(pos, P.yaw);
     // a pouch of coin dropped where a player fell (game/coopdeath.js): the nearer of it and a player you face
     const pouch = this.S?.coopPouches && this.coop?.death?.pouchAhead(pos);
     if (pouch && (!pl || Math.hypot(pouch[1].x - pos.x, pouch[1].z - pos.z) < Math.hypot(pl.model.position.x - pos.x, pl.model.position.z - pos.z))) return { label: `Pick up ${pouch[1].of}'s pouch (${fmtCoins(pouch[1].coin)})`, coopPouch: pouch[0] };
     if (pl) return { label: `${pl.name}${pl.av?.dn ? ' (down)' : pl.av?.mode === 'battle' ? ' (fighting)' : ''}`, coopPlayer: pl.key };
+    // a member's character while they are offline (game/coopaway.js)
+    const aw = this.coop?.online && this.coop.away.ahead(pos, P.yaw);
+    if (aw) return { label: `${aw.name}${aw.at?.fight ? ' (fighting)' : ''}`, coopAway: aw.key };
     const e = this.entities.nearestTalkable(pos, P.yaw);
     // one of your party, turned to: after a door, a chest or the way out in front of you (entities.js nearestTalkable)
     const compT = e?.kind === 'comp' ? { label: `Talk to ${e.name}`, ent: e } : null;
@@ -3031,6 +3039,7 @@ export class Game {
     if (!t) return;
     if (t.dismount) { this.dismount('down'); return; }
     if (t.coopPlayer) { this.ui.openPlayerMenu?.(t.coopPlayer); return; }
+    if (t.coopAway) { this.ui.openAwayMenu?.(t.coopAway); return; }
     if (t.coopPouch) { this.coop.death.take(t.coopPouch); return; }
     if (t.lairEmpty) { this.scenes.lairClaim(t.lairEmpty, this.lairEmpty(t.lairEmpty)); return; }
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
@@ -3421,6 +3430,7 @@ export class Game {
     if (sleeping && !interrupted && hours >= 6) {
       for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
       const p = this.player.body.pos;
+      this.slept();
       const here = S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house ? S.house : this.atLandHome() ? this.landManor().id : null;
       if (here) {
         S.lastHomeDay = dayOf(S.t);
@@ -3438,8 +3448,15 @@ export class Game {
   doze() {
     if (this.mode !== 'explore' || this.riding || this.aboard) return 'Not now.';
     this.dozing = true;
+    this.slept();
     this.ui.toast('You lie down and sleep where you are. Move to get up.', 5000);
     return null;
+  }
+  // (a co-op world) where your character goes back to sleep, and to be beaten back to, while you are away (game/coopaway.js)
+  slept() {
+    const p = this.S?.coop && this.player?.body?.pos;
+    if (!p) return;
+    this.S.coopSlept = { m: this.coop?.mapId?.() ?? 'world', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) };
   }
   wake() {
     if (!this.dozing) return;
@@ -4534,19 +4551,16 @@ export class Game {
       seat = M.seats.reduce((best, s) => (Math.hypot(s.x - far.x, s.z - far.z) < Math.hypot(best.x - far.x, best.z - far.z) ? s : best), M.seats[0]);
       this.placePlayer(seat, Math.atan2(mid.x - seat.x, mid.z - seat.z));
     }
-    const grid = gridFromWorld(this.world, Math.floor(mid.x), Math.floor(mid.z), Math.floor(mid.y), 13, 11);
-    const c = { x: Math.floor(mid.x) - grid.ox, z: Math.floor(mid.z) - grid.oz };
+    // (o.flat: a level floor, nothing in the way, the ground at mid.y: the fight is the very one rpg/arena.js
+    // boutUnseen fights unseen, turn for turn: game/coopaway.js)
+    const grid = o.flat ? ARN.flatFloor(Math.floor(mid.x), Math.floor(mid.z), Math.floor(mid.y)) : gridFromWorld(this.world, Math.floor(mid.x), Math.floor(mid.z), Math.floor(mid.y), 13, 11);
+    const c = ARN.boutCentre(grid, mid);
     connectGrid(grid, c.x, c.z);
     // the two sides come out at either end of the floor, as in rpg/arena.js simulate
     const a = o.units ? o.units.a : ARN.foeUnits(A, 'ally', { controlled: false }), b = o.units ? o.units.b : ARN.foeUnits(B, 'enemy');
-    for (const u of a) { u.side = 'ally'; u.controlled = false; }
-    for (const u of b) u.side = 'enemy';
     // (those who are standing in the world already, u.ent, start where they stand, as in a fight of yours)
-    const hintAt = (e) => ({ x: Math.floor(e.body.pos.x) - grid.ox, z: Math.floor(e.body.pos.z) - grid.oz });
-    a.forEach((u, i) => { u.uid += '_a'; u.hint = u.ent ? hintAt(u.ent) : { x: c.x - 3, z: c.z - (a.length >> 1) + i }; });
-    b.forEach((u, i) => { u.uid += '_b'; u.hint = u.ent ? hintAt(u.ent) : { x: c.x + 3, z: c.z - (b.length >> 1) + i }; });
-    const { sun } = this.battleCtx();
-    const battle = new Battle({ grid, allies: a, enemies: b, neutrals: [], seed: o.seed ?? ((S.t | 0) ^ 0x5b), inv: [], canFlee: false, title: o.title || 'Exhibition', ctx: { sun, rain: false }, placement: { anchor: c, dir: { x: 1, z: 0 } } });
+    const hintAt = (u) => (u.ent ? { x: Math.floor(u.ent.body.pos.x) - grid.ox, z: Math.floor(u.ent.body.pos.z) - grid.oz } : null);
+    const battle = ARN.boutBattle(grid, c, a, b, { hintAt, seed: o.seed ?? ((S.t | 0) ^ 0x5b), title: o.title, sun: o.sun ?? this.battleCtx().sun });
     battle.meta = { ...(id ? { arena: id } : {}), spectate: { nameA: o.nameA || ARN.foeNames(A), nameB: o.nameB || ARN.foeNames(B), note: o.note || '', bell: o.bell !== false, from: o.from || null } };
     battle.onEnd = o.onDone;
     this.battleCut = o.cut || null; // a room's walls cut away over head height, as in startBattle

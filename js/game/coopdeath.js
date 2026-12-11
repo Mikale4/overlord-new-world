@@ -120,7 +120,7 @@ export class CoopDeath {
     if (!D) { this.g.ui.coopDownBar?.(null); return; }
     const s = Math.max(0, Math.ceil((D.until - Date.now()) / 1000));
     const left = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    const alone = !this.C.on || !this.C.people().length;
+    const alone = !this.C.online || !this.C.people().length;
     this.g.ui.coopDownBar?.({ text: `You are down. Another player can raise you with Raise Dead or Resurrection. You wake at the temple in ${left}.`, wake: alone && !D.by });
   }
   // Nobody raised you: you come to at the nearest temple, Injured, and pay the priests what you can of their fee.
@@ -244,18 +244,18 @@ export class CoopDeath {
   // Pick it up: the host's game decides (two players reaching at once get it once).
   take(id) {
     const C = this.C;
-    if (!C.on || C.host) { this.gotTake(C.meKey, { id }); return; }
+    if (!C.online || C.host) { this.gotTake(C.meKey, { id }); return; }
     C.send(C.hostKey(), { k: 'd.take', id });
   }
   gotTake(from, m) {
     const S = this.S, q = S.coopPouches?.[m.id];
-    if (this.C.on && !this.C.host) return; // only the host decides
+    if (this.C.online && !this.C.host) return; // only the host decides
     if (!q) { this.reply(from, { k: 'd.got', id: m.id, coin: 0 }); return; }
     delete S.coopPouches[m.id];
     this.C.syncSoon?.();
     this.reply(from, { k: 'd.got', id: m.id, coin: q.coin, of: q.of });
   }
-  reply(to, m) { if (to === this.C.meKey || !this.C.on) this.gotPouch(m); else this.C.send(to, m); }
+  reply(to, m) { if (to === this.C.meKey || !this.C.online) this.gotPouch(m); else this.C.send(to, m); }
   gotPouch(m) {
     const g = this.g;
     if (!m.coin) { g.ui.toast?.('Someone got to it first.'); return; }
@@ -286,7 +286,7 @@ export class CoopDeath {
   // ------------------------------------------------------------------ every second or so
   tick() {
     const D = this.down;
-    if (!D || !this.C.on) return;
+    if (!D || !this.C.online) return;
     // the first player to reach you, when monsters put you down, gets the one try at your gear
     if (!D.by && !D.first) {
       const m = this.C.mapId();

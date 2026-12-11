@@ -1847,7 +1847,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - The law: attacking a player in a town is assault (karma falls; a bounty if anyone sees). Beating a player outside
       a town who did not attack you first in the last half hour is murder (karma falls further; a bounty if seen).
       Fighting back costs nothing.
-    - Not built: players on the wanted posters, and attacking a player who is offline.
+    - Not built: players on the wanted posters.
   - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Travel and
     crafting happen at once, and a guest's clock follows the host's. There is no waiting the hours away. It runs at
     the world's own speed (20× until the members vote otherwise), not the Time flow setting.
@@ -1858,6 +1858,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     you move. Prayer at the Four's altar and at the dark altar is once a game day.
   - **What another player owns.** A shop or house another player has is marked as theirs and cannot be bought or
     rented, even while they are offline.
+  - **While you are offline** (`js/game/coopaway.js`). In the co-op panel, pick what your character does while you
+    are away: Away (the default: it leaves with you), Training (3% of the next level's experience an hour, for you
+    and your companions), Working (your level plus 2 copper an hour) or Guild board missions (every 4 hours a group
+    from the hunting grounds round E-Rantel that the danger rating calls Fair or easier, fought on Auto for half the
+    experience and coin of a win, no loot). It runs on the host's game while someone is playing, from 6 am to 10 pm,
+    and sleeps where you last slept. The others see it standing where its work is (outside the barracks, the
+    granary, the guild) with your companions. They can watch its fight (the very fight, turn for turn), attack it
+    (it fights on Auto and never dies: beaten, it goes back to bed and the winner takes 5% of its coin), or pick its
+    pocket (up to 2%), each once a day per player. Beaten by monsters, it loses 5% of its coin and rests 8 hours.
+    Back in the world you see a summary of what happened, and its gains are yours.
   - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to one of the
     last dawns (up to 7 days), to change the clock's speed (10×, 20× or 30×), to hand hosting to another member who is
     in the world, or to remove a member. The others vote with a bar at the top of the screen; it passes with a
@@ -4057,8 +4067,9 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and
-  premises another player owns, and votes. Not yet: players on the wanted posters, offline activities,
-  commissions between players, players' guilds and lairs, and the Proving Ground across worlds.
+  premises another player owns, votes, and what your character does while you are offline (no guarding a guild or
+  lair, and no hire, yet). Not yet: players on the wanted posters, commissions between players, players' guilds and
+  lairs, and the Proving Ground across worlds. Wages, upkeep and income do not run for a player who is offline.
   Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by

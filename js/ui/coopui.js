@@ -7,6 +7,8 @@ import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
 import { SPEEDS, needed } from '../game/coopvote.js';
+import { ACTS, carried, KO_SHARE, PICK_SHARE } from '../game/coopaway.js';
+import { fmtCoins } from '../core/math.js';
 import { fmtDay, fmtClock } from '../sim/time.js';
 
 export function installCoopUI(UI) {
@@ -116,8 +118,8 @@ export function installCoopUI(UI) {
   P.coopChanged = function coopChanged() {
     const g = this.g, C = g.coop;
     let bar = this.coopBar;
-    document.body.classList.toggle('coop', C.on);
-    if (!C.on) { bar?.remove(); this.coopBar = null; this.chatBox?.remove(); this.chatBox = null; return; }
+    document.body.classList.toggle('coop', C.online);
+    if (!C.online) { bar?.remove(); this.coopBar = null; this.chatBox?.remove(); this.chatBox = null; return; }
     if (!bar) {
       bar = this.coopBar = el('div', 'coopbar');
       bar.onclick = () => this.openCoopPanel();
@@ -129,16 +131,17 @@ export function installCoopUI(UI) {
     const g = this.g, C = g.coop, W = g.S?.coop;
     if (!g.S) return;
     if (g.mode === 'explore') g.mode = 'menu';
-    const people = C.on ? C.roster() : [];
-    const m = this.open('coop', `<h2>${esc(W?.name || 'Co-op')} <small>${C.on ? esc(C.statusText()) : 'not online'}</small></h2>
-      ${C.on ? `<p>${C.host ? `Your world is open. Its code is <b class="code">${esc(C.code)}</b>: give it to the friends you want in.` : `In ${esc(C.hostName || 'the host')}'s world.`}</p>
+    const people = C.online ? C.roster() : [];
+    const m = this.open('coop', `<h2>${esc(W?.name || 'Co-op')} <small>${C.online ? esc(C.statusText()) : 'not online'}</small></h2>
+      ${C.online ? `<p>${C.host ? `Your world is open. Its code is <b class="code">${esc(C.code)}</b>: give it to the friends you want in.` : `In ${esc(C.hostName || 'the host')}'s world.`}</p>
       <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
-      ${C.on ? this.partyHTML() : ''}
-      ${C.on ? this.worldVoteHTML() : ''}
+      ${C.online ? this.partyHTML() : ''}
+      ${C.online ? this.worldVoteHTML() : ''}
+      ${this.awayHTML()}
       <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
-      ${C.on ? `<h3>Chat</h3><div class="coopchat-log">${C.chat.slice(-30).map((l) => this.chatHTML(l)).join('')}</div>
+      ${C.online ? `<h3>Chat</h3><div class="coopchat-log">${C.chat.slice(-30).map((l) => this.chatHTML(l)).join('')}</div>
       <form class="row" data-say><input maxlength="200" placeholder="Say something" style="flex:1"><button class="btn">Send</button></form>` : ''}
-      <div class="row">${C.on ? '<button class="btn danger" data-leave>Leave online play</button>' : '<button class="btn primary" data-open>Open this world to others</button>'}<button class="btn" data-close>Close</button></div>`);
+      <div class="row">${C.online ? '<button class="btn danger" data-leave>Leave online play</button>' : '<button class="btn primary" data-open>Open this world to others</button>'}<button class="btn" data-close>Close</button></div>`);
     const log = m.querySelector('.coopchat-log'); if (log) log.scrollTop = 1e6;
     const f = m.querySelector('[data-say]');
     if (f) f.addEventListener('submit', (e) => { e.preventDefault(); const i = f.querySelector('input'); C.sendChat(i.value); i.value = ''; });
@@ -154,6 +157,13 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-pgo]', (d) => { C.party.letGo(d.pgo); this.openCoopPanel(); });
     this.bind(m, '[data-vote]', (d) => { C.vote.vote(d.vote === 'y'); this.openCoopPanel(); });
     this.bind(m, '[data-ask]', (d) => this.coopAskVote(d.ask));
+    this.bind(m, '[data-act]', (d) => { C.away.setAct(d.act); this.toast(`While you are away: ${ACTS[d.act].name}.`, 2500); this.openCoopPanel(); });
+  };
+  // What your character does while you are offline (game/coopaway.js): your choice, kept in the world for the host.
+  P.awayHTML = function awayHTML() {
+    const C = this.g.coop, cur = C.away.act();
+    return `<h3>While you are away</h3><p class="muted">What your character does while you are offline and someone else hosts this world. It is placed where its work is, not walked there; others can see it, watch its fights, attack it or pick its pocket (it never dies, and each player can take money from it once a day). At about half what playing brings, with nothing at night.</p>
+      <div class="col">${Object.entries(ACTS).map(([id, a]) => `<button class="btn${id === cur ? ' primary' : ''}" data-act="${id}"><b>${esc(a.name)}</b>${id === cur ? ' (chosen)' : ''}<br><small>${esc(a.text)}</small></button>`).join('')}</div>`;
   };
   // The world's clock and the votes (game/coopvote.js): the host asks, the other members vote.
   P.worldVoteHTML = function worldVoteHTML() {
@@ -236,7 +246,7 @@ export function installCoopUI(UI) {
   // Y: say something
   P.openChatInput = function openChatInput() {
     const g = this.g;
-    if (!g.coop.on || this.chatIn) return;
+    if (!g.coop.online || this.chatIn) return;
     const f = this.chatIn = el('form', 'coopsay', '<input maxlength="200" placeholder="Say something (Enter to send, Esc to cancel)">');
     this.root.appendChild(f);
     const i = f.querySelector('input');
@@ -338,6 +348,58 @@ export function installCoopUI(UI) {
       <div class="col">${pieces.length ? pieces.map((p, i) => `<button class="btn" data-i="${i}"><small class="muted">${slots[p.slot] || p.slot}</small> ${esc(ITEMS[p.id].name)} · ${Math.round(p.chance * 100)}%</button>`).join('') : '<p class="muted">They are wearing nothing that can be taken.</p>'}</div>
       <div class="row"><button class="btn" data-close>Leave it</button></div>`);
     this.bind(m, '[data-i]', (d) => { const p = pieces[+d.i]; this.close(true); this.syncMode(); const why = D.roll(key, p.slot); this.toast(why || `You try to take ${R.name}'s ${ITEMS[p.id].name}…`, 3000); });
+  };
+  // ------------------------------------------------------------------ a member's character while they are away
+  // Walked up to it (Game.lookAhead): see what it is doing, watch its fight, attack it, pick its pocket.
+  P.openAwayMenu = function openAwayMenu(key) {
+    const g = this.g, C = g.coop, A = C.away, R = A.shown.get(key), e = A.entry(key);
+    if (!R || !e || !g.S) return;
+    const name = e.name || C.nameOf(key), taken = A.takenToday(key), fight = R.at?.fight;
+    const opts = [];
+    if (fight) opts.push({ label: 'Watch the fight', fn: () => { const why = A.watch(key); if (why) this.toast(why); } });
+    if (!A.problem(key)) opts.push({ label: `Attack ${name}`, danger: true, fn: () => this.awayAttack(key) });
+    if (!fight) opts.push({ label: taken ? 'Pick their pocket (you have had money from them today)' : `Pick their pocket (${Math.round(A.pickChance() * 100)}%: up to ${Math.round(PICK_SHARE * 100)}% of their purse)`, disabled: taken, fn: () => A.pick(key) });
+    opts.push({ label: 'Look at them', fn: () => this.awayInspect(key) });
+    g.mode = 'menu';
+    const lvl = R.char?.lvl ? `Lv ${R.char.lvl} ` : '';
+    const m = this.open('small coopmenu', `<h2>${esc(name)} <small>${esc(lvl + (RACES[R.char?.race]?.name || ''))}</small></h2>
+      <p>${esc(name)}'s player is away. Their character is ${esc(A.doing(e))}${(e.kit?.chars?.length || 1) > 1 ? `, with ${e.kit.chars.length - 1} of their party` : ''}, and does not answer you.</p>
+      <div class="col">${opts.map((o, i) => `<button class="btn${o.danger ? ' danger' : ''}" data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}</button>`).join('')}</div>
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+    this.bind(m, '[data-i]', (d) => { const o = opts[+d.i]; this.close(true); this.syncMode(); o.fn(); });
+  };
+  P.awayAttack = function awayAttack(key) {
+    const g = this.g, A = g.coop.away, e = A.entry(key), name = e?.name || 'them';
+    const town = g.coop.pvp.inTown(), coin = A.takenToday(key) ? 0 : Math.floor(carried(e) * KO_SHARE);
+    const what = `Their party fights on Auto. They never die: beaten, they are carried back to where they last slept${coin ? `, and ${fmtCoins(coin)} of their purse (${Math.round(KO_SHARE * 100)}%) is yours` : A.takenToday(key) ? ', and you have had money from them today already' : ''}. If you lose, it is as losing to ${name}: ${town ? 'knocked out to the inn' : 'down where you fall (half your coin spills)'}.`;
+    g.ui.choice?.(`Attack ${name}'s character? ${what}${town ? ' This is a town: it is assault, a crime the guards punish if they see it.' : ''}`, [
+      { label: `Attack ${name}`, fn: () => { const why = A.attack(key); if (why) this.toast(why); } },
+      { label: 'Leave them be', fn: () => {} },
+    ]);
+  };
+  P.awayInspect = function awayInspect(key) {
+    const g = this.g, A = g.coop.away, R = A.shown.get(key), e = A.entry(key);
+    if (!R || !e) return;
+    const c = R.char || {}, cls = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${CLASSES[id]?.name || id} ${n}`).join(', ');
+    const slots = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
+    const worn = Object.entries(c.equip || {}).map(([s, id]) => `<div><small class="muted">${slots[s] || s}</small> ${esc(ITEMS[id]?.name || id)}</div>`).join('') || '<p class="muted">Nothing worn.</p>';
+    const fol = (e.kit?.chars || []).filter((x) => !x.isPlayer).map((x) => x.name);
+    g.mode = 'menu';
+    this.open('small', `<h2>${esc(e.name)} <small>${esc(c.name && c.name !== e.name ? c.name : '')} · away</small></h2>
+      <p>Level ${c.lvl || '?'} ${esc(RACES[c.race]?.name || c.race || '')}${cls ? ` · ${esc(cls)}` : ''}</p>
+      <h3>Wearing</h3><div class="col">${worn}</div>
+      ${fol.length ? `<h3>With them</h3><p>${fol.map(esc).join(', ')}</p>` : ''}
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+  };
+  // Back from being away (game/coopaway.js returned): what your character did.
+  P.coopAwaySummary = function coopAwaySummary(o) {
+    const g = this.g;
+    if (this.modal || g.mode !== 'explore') { this.toast(`While you were away: ${o.lines.join(' ')}`, 8000); return; }
+    g.mode = 'menu';
+    this.open('small', `<h2>While you were away</h2>
+      ${o.lines.length ? `<div class="col">${o.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : '<p class="muted">Nothing came of it.</p>'}
+      ${o.log.length ? `<h3>What happened</h3><div class="col">${o.log.map((l) => `<div><small>${esc(l)}</small></div>`).join('')}</div>` : ''}
+      <div class="row"><button class="btn primary" data-close>Good</button></div>`);
   };
   P.partyChanged = function partyChanged() {
     if (this.modal?.classList.contains('coop')) this.openCoopPanel();

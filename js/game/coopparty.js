@@ -69,7 +69,7 @@ export class CoopParty {
     if (kind === 'ask' && this.p && !this.leader) { this.C.send(from, { k: 'p.no', why: `${this.C.meName} doesn't lead their party.` }); return; }
     const text = kind === 'invite' ? `<b>${esc(name)}</b> invites you to their party.` : `<b>${esc(name)}</b> asks to join your party${m.comps ? ` (with ${m.comps} companion${m.comps > 1 ? 's' : ''})` : ''}.`;
     g.ui.coopPrompt?.(text, kind === 'invite' ? 'Join' : 'Let in', 'No', (yes) => {
-      if (!this.C.on) return;
+      if (!this.C.online) return;
       if (!yes) { this.C.send(from, { k: 'p.no', why: kind === 'invite' ? `${this.C.meName} said no.` : `${this.C.meName} didn't take you into their party.` }); return; }
       if (kind === 'invite') { if (this.p) { g.ui.toast('Leave your party first.'); return; } this.asked.set(from, Date.now()); this.C.send(from, { k: 'p.yes', comps: this.activeComps().length }); }
       else this.add(from, m.comps || 0);

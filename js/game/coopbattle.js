@@ -20,7 +20,7 @@ import { ITEMS } from '../data/items.js';
 
 const KIT_EVERY = 2000, NEAR = 30, IDLE_AUTO = 120000, AUTO_SOON = 1500;
 // fights that are someone's own business: a duel, a bout in the arena, the war, the story's set pieces
-const PRIVATE = ['solo', 'duel', 'arena', 'spectate', 'spar', 'war', 'cine', 'tomb', 'riot', 'raid', 'workers', 'deep', 'berkana', 'nazarick', 'lethal', 'coopPvp'];
+const PRIVATE = ['solo', 'duel', 'arena', 'spectate', 'spar', 'war', 'cine', 'tomb', 'riot', 'raid', 'workers', 'deep', 'berkana', 'nazarick', 'lethal', 'coopPvp', 'coopAway'];
 
 export class CoopBattle {
   constructor(g, C) {
@@ -90,7 +90,7 @@ export class CoopBattle {
   // Is this fight one others can be in? (Game.startBattle)
   shareable(o) {
     const g = this.g;
-    if (!this.C.on || g.tomb || g.city?.estate || o.war || o.solo) return false;
+    if (!this.C.online || g.tomb || g.city?.estate || o.war || o.solo) return false;
     return !PRIVATE.some((k) => o.meta?.[k]);
   }
   // The players of your party near you now, ready to fight: { key, kit } each.

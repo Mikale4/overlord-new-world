@@ -708,7 +708,7 @@ export class UI {
       else if (inp.was('j')) this.openMenu('quests');
       else if (inp.was('m')) this.openMenu('map');
       else if (inp.was('t')) this.openRest(false);
-      else if (inp.was('y') && g.coop.on) this.openChatInput();
+      else if (inp.was('y') && g.coop.online) this.openChatInput();
     } else if (this.modal?.classList.contains('menu') && inp.was('Tab')) this.close();
   }
   previewDrag(inp) { if (inp.look.dx) this.g.previewYaw = (this.g.previewYaw || 0) + inp.look.dx * 0.01; }
@@ -2357,8 +2357,8 @@ export class UI {
   }
   tab_system(body) {
     const g = this.g, S = g.S;
-    body.innerHTML = `${S.coop ? `<h3>Co-op world: ${esc(S.coop.name)}</h3><div class="col narrow"><button class="btn primary" data-a="coop">${g.coop.on ? esc(g.coop.statusText()) : 'Open this world to others'}</button></div>` : ''}<h3>Game</h3><div class="col narrow">
-      <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load" ${S.coop && g.coop.on ? 'disabled' : ''}>Load game</button>
+    body.innerHTML = `${S.coop ? `<h3>Co-op world: ${esc(S.coop.name)}</h3><div class="col narrow"><button class="btn primary" data-a="coop">${g.coop.online ? esc(g.coop.statusText()) : 'Open this world to others'}</button></div>` : ''}<h3>Game</h3><div class="col narrow">
+      <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load" ${S.coop && g.coop.online ? 'disabled' : ''}>Load game</button>
       <button class="btn" data-a="export">Export this game to a file</button>
       <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>
       <button class="btn danger" data-a="title">Save and quit to title</button></div>
@@ -2367,7 +2367,7 @@ export class UI {
       <div class="col narrow"><button class="btn" data-a="stuck" ${g.mode === 'explore' || g.mode === 'menu' ? '' : 'disabled'}>Climb out</button></div>
       <h3>Statistics</h3><p>Days in the New World: ${dayOf(S.t) + 1} · Battles ${S.stats.battles} (won ${S.stats.won}, fled ${S.stats.fled}) · Kills ${S.stats.kills} · Quests ${S.stats.quests} · Crimes ${S.stats.crimes}</p>`;
     this.bind(body, '[data-a]', (d) => {
-      if (d.a === 'coop') { if (g.coop.on) this.openCoopPanel(); else { this.close(true); g.mode = 'explore'; this.coopHost(); } }
+      if (d.a === 'coop') { if (g.coop.online) this.openCoopPanel(); else { this.close(true); g.mode = 'explore'; this.coopHost(); } }
       if (d.a === 'save') { if (S.coop) { this.toast(g.save('auto') ? 'Saved.' : 'Could not save here.'); return; } this.openSaves('save', false, true); }
       if (d.a === 'load') this.openSaves('load', false, true);
       if (d.a === 'export') this.openExport(null, () => this.backToMenu());

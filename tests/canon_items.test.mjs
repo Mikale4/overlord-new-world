@@ -106,6 +106,36 @@ test('World Savior grows with every blow it lands, for good, and its Last Blow s
   assert.ok(!CH.knownAbilities(c).includes('savior_last_blow'));
 });
 
+test('World Savior\'s own stats, the sheet and the stats-if-taken-off show what it has grown to', () => {
+  // the item's Damage row
+  const plain = CH.itemStats(ITEMS.world_savior).find((r) => r.label === 'Damage');
+  assert.equal(plain.value, `${ITEMS.world_savior.dmg[0]}–${ITEMS.world_savior.dmg[1]} blunt`, 'not grown yet: its own dice');
+  const k = saviorMul({ saviorBlows: 41 }), grown = CH.itemStats(ITEMS.world_savior, k).find((r) => r.label === 'Damage');
+  const lo = Math.round(ITEMS.world_savior.dmg[0] * k), hi = Math.round(ITEMS.world_savior.dmg[1] * k);
+  assert.equal(grown.value, `${lo}–${hi} blunt (grown ×2.64 from ${ITEMS.world_savior.dmg[0]}–${ITEMS.world_savior.dmg[1]})`);
+  assert.equal(CH.itemStats(ITEMS.longsword_iron, k).find((r) => r.label === 'Damage').value, `${ITEMS.longsword_iron.dmg[0]}–${ITEMS.longsword_iron.dmg[1]} ${ITEMS.longsword_iron.weapon.dtype}`, 'other weapons do not grow');
+  // the sheet: the whole blow, as combat.js strikeRoll multiplies it
+  const g = makeGame(), c = g.S.player;
+  c.equip.main = 'world_savior';
+  g.S.saviorBlows = 41;
+  g.saviorSync();
+  assert.equal(c.saviorBlows, 41, 'whoever holds it swings the club\'s count');
+  const d = CH.derived(c), base = CH.hitDamage(d), real = CH.hitDamage(d, true);
+  assert.equal(d.saviorK, k);
+  assert.ok(real[1] > base[1] * 2.5, `the sheet's damage is the grown blow (${base} → ${real})`);
+  // taking it off: the damage per hit falls from the grown blow
+  const off = CH.equipPreview(c, null, 'main').diffs.find((x) => x.k === 'hit');
+  assert.equal(off.from, `${real[0]}–${real[1]} blunt`);
+  assert.ok(off.better < 0, 'taking it off is worse');
+  // in the off hand it grows too (Two-Weapon Fighting)
+  const o = CH.offHit({ ...d, offhand: { name: 'World Savior', dmg: ITEMS.world_savior.dmg, atkFlat: 10, dtype: 'blunt', acc: 90, crit: 5, saviorK: k } }, true);
+  assert.equal(o.grownK, k);
+  assert.equal(o.dmg[1], Math.round((ITEMS.world_savior.dmg[1] + 10) * k * (1 + (d.atkPct || 0))));
+  // with nothing landed it is the plain number
+  g.S.saviorBlows = 0; c.saviorBlows = 0;
+  assert.deepEqual(CH.hitDamage(CH.derived(c), true), CH.hitDamage(CH.derived(c)));
+});
+
 test('Ouroboros copies a World Item your side holds, once, with its price; the Two-Worlds Mandala turns World Items aside', () => {
   const c = hero({ acc1: 'ouroboros' });
   let u = unitFromChar(c, 'ally'), t = unitFromMonster('ogre', 'enemy', { lvl: 20 });

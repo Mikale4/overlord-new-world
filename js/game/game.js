@@ -1764,6 +1764,14 @@ export class Game {
     for (const c of held) c.saviorBlows = Math.max(c.saviorBlows || 0, S.saviorBlows); // never less than a fight still under way has made it
     return held;
   }
+  // Outside a fight: everyone gets the club's count, so the sheets and the stats-if-equipped previews show what it
+  // would really strike for in their hands (character.js derived saviorK). Extra: anyone else being looked at.
+  saviorSync(...extra) {
+    const S = this.S;
+    this.saviorLend();
+    for (const c of [S.player, ...Object.values(S.companions || {}), ...extra].filter(Boolean)) c.saviorBlows = Math.max(c.saviorBlows || 0, S.saviorBlows || 0);
+    return S.saviorBlows || 0;
+  }
   saviorReturn(held) {
     const S = this.S;
     for (const c of held || []) {
@@ -5720,7 +5728,7 @@ export class Game {
       sell: (id, n) => { const p = TR.citySellPrice(R, id, shop); if (!p) return 'They don\'t buy that.'; if (!CH.invRemove(S.inv, id, n)) return 'You don\'t have that.'; S.coin += p * n; this.sfx('coin'); return null; },
     };
   }
-  autoEquipPlan(chars = this.autoChars(), kind = 'party') { return AG.planEquip(chars, this.S.inv, this.autoCfg(), this.autoShare(kind)); }
+  autoEquipPlan(chars = this.autoChars(), kind = 'party') { this.saviorSync(...chars); return AG.planEquip(chars, this.S.inv, this.autoCfg(), this.autoShare(kind)); }
   // Carry out the plan for the rows chosen (all of them unless a list of characters is given).
   autoEquipApply(plan, only = null) {
     const rows = only ? plan.rows.filter((r) => only.includes(r.c)) : plan.rows;

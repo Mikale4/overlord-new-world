@@ -7,7 +7,7 @@ import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } fr
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
-import { CALORIC_ASKS, EXCHANGE_RATE } from '../data/canon_items.js';
+import { CALORIC_ASKS, EXCHANGE_RATE, saviorMul } from '../data/canon_items.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
@@ -448,6 +448,7 @@ export function derived(c, ctx = {}) {
       crit: crit - (W.crit || 0) + (OW.crit || 0), critMult: (OW.critMult || 1.5) + (race.critDmg || 0),
       range: (OW.range || 1) + (OW.ranged ? P('range') : 0), ranged: !!OW.ranged, gun: !!OW.gun, pierce: OW.pierce || 0,
       extra: offW.extra || null, onHit: offW.onHit || null, prof: oProf, master,
+      saviorK: offW.savior ? saviorMul(c) : 1, // World Savior in the off hand: what it has grown to (hitDamage)
     };
   }
   return {
@@ -456,20 +457,23 @@ export function derived(c, ctx = {}) {
     atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
+    saviorK: ITEMS[c.equip?.main]?.savior ? saviorMul(c) : 1, // World Savior in the main hand: what it has grown to (hitDamage)
     nullify: P('nullify'), spellImmune: P('spellImmune'), standoff: P('standoff'), flying: !!race.flying, undead: !!race.undead, sunWeak, shield: !!ITEMS[c.equip.off] && ITEMS[c.equip.off].type === 'shield',
     castFail, cast, passives: pstate, offhand,
   };
 }
 
-// Damage per hit as the sheet shows it: weapon dice plus flat bonuses, times % bonuses.
-export function hitDamage(d) {
-  const k = 1 + (d.atkPct || 0) - (d.sunWeak ? 0.15 : 0);
+// Damage per hit as the sheet shows it: weapon dice plus flat bonuses, times % bonuses. grown: with World Savior's
+// growth too (data/canon_items.js saviorMul), which multiplies the whole blow in battle (combat.js strikeRoll), for
+// the sheets and previews that show what a blow really does.
+export function hitDamage(d, grown = false) {
+  const k = (1 + (d.atkPct || 0) - (d.sunWeak ? 0.15 : 0)) * (grown ? d.saviorK || 1 : 1);
   return [Math.max(1, Math.round((d.dmg[0] + d.atkFlat) * k)), Math.max(1, Math.round((d.dmg[1] + d.atkFlat) * k))];
 }
 // The off-hand weapon's blow as the sheet shows it (null with no weapon in the off hand)
-export function offHit(d) {
+export function offHit(d, grown = false) {
   const o = d.offhand;
-  return o ? { name: o.name, dmg: hitDamage({ ...d, dmg: o.dmg, atkFlat: o.atkFlat }), dtype: o.dtype, acc: o.acc, crit: o.crit } : null;
+  return o ? { name: o.name, dmg: hitDamage({ ...d, dmg: o.dmg, atkFlat: o.atkFlat, saviorK: o.saviorK }, grown), dtype: o.dtype, acc: o.acc, crit: o.crit, grownK: grown ? o.saviorK || 1 : 1 } : null;
 }
 // The stats the character sheet lists, with how to show a change in each.
 export const SHEET_STATS = [
@@ -926,12 +930,15 @@ const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0');
 export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v === 1 ? 'normal' : v < 1 ? `−${Math.round((1 - v) * 100)}%` : `+${Math.round((v - 1) * 100)}% (weak)`);
 // Each row: label, value as shown, and n, a number where more is better (none for a trade-off such as range,
 // hands or armour weight, which the before -> after preview judges for the actual character).
-export function itemStats(it) {
+// grow: what World Savior has grown to (data/canon_items.js saviorMul), shown on its own Damage
+export function itemStats(it, grow = 1) {
   const out = [], row = (label, value, n, wide) => out.push({ label, value: String(value), n, wide: !!wide });
   if (!it) return out;
   const W = it.weapon;
   if (W) {
+    const k = it.savior ? grow : 1, lo = Math.round(it.dmg[0] * k), hi = Math.round(it.dmg[1] * k);
     if (W.unarmed) row('Damage', `+${it.dmg[0]}–${it.dmg[1]} to bare fists`, undefined, true); // added to fists: not comparable with a blade's
+    else if (k !== 1) row('Damage', `${lo}–${hi} ${W.dtype} (grown ×${+k.toFixed(2)} from ${it.dmg[0]}–${it.dmg[1]})`, (lo + hi) / 2, true);
     else row('Damage', `${it.dmg[0]}–${it.dmg[1]} ${W.dtype}`, (it.dmg[0] + it.dmg[1]) / 2);
     row('Critical chance', `+${W.crit || 0}%`, W.crit || 0);
     row('Critical damage', `×${W.critMult || 1.5}`, W.critMult || 1.5);
@@ -1033,8 +1040,8 @@ export function itemStats(it) {
 // An item's stats against the one worn in the slot it would go to, row by row: cmp 1 if this item is better
 // in that stat, -1 if worse, 0 if the same, null if it is a trade-off. Stats only the worn item has come last
 // (losing a bonus is worse; losing a penalty, like a tower shield's evasion, is better).
-export function compareItems(it, worn) {
-  const a = itemStats(it), b = itemStats(worn), bm = new Map(b.map((r) => [r.label, r]));
+export function compareItems(it, worn, grow = 1) {
+  const a = itemStats(it, grow), b = itemStats(worn, grow), bm = new Map(b.map((r) => [r.label, r]));
   const cmp = (x, y) => (x === undefined || y === undefined ? null : Math.sign(Math.round((x - y) * 1000)));
   const out = a.map((r) => {
     const o = bm.get(r.label);
@@ -1048,10 +1055,11 @@ export function compareItems(it, worn) {
 // and whether that is better. Lower is better only for spell failure and damage taken.
 export function sheetDiffs(a, b) {
   const out = [], push = (k, label, from, to, better) => out.push({ k, label, from, to, better });
-  const ha = hitDamage(a), hb = hitDamage(b);
+  // as a blow really lands: World Savior's growth counted (hitDamage)
+  const ha = hitDamage(a, true), hb = hitDamage(b, true);
   if (ha[0] !== hb[0] || ha[1] !== hb[1] || a.dtype !== b.dtype) push('hit', 'Damage per hit', `${ha[0]}–${ha[1]} ${a.dtype}`, `${hb[0]}–${hb[1]} ${b.dtype}`, hb[0] + hb[1] - ha[0] - ha[1]);
   // the off-hand weapon's follow-up blow (Two-Weapon Fighting)
-  const oa = offHit(a), ob = offHit(b), ot = (o) => (o ? `${o.dmg[0]}–${o.dmg[1]} ${o.dtype}, ${Math.round(o.acc)} acc` : 'none');
+  const oa = offHit(a, true), ob = offHit(b, true), ot = (o) => (o ? `${o.dmg[0]}–${o.dmg[1]} ${o.dtype}, ${Math.round(o.acc)} acc` : 'none');
   if (ot(oa) !== ot(ob)) push('offhand', 'Off-hand blow', ot(oa), ot(ob), (ob ? ob.dmg[0] + ob.dmg[1] : 0) - (oa ? oa.dmg[0] + oa.dmg[1] : 0));
   for (const [k, label, unit, scale] of SHEET_STATS) {
     if (k === 'hit') continue;

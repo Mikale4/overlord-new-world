@@ -923,13 +923,15 @@ export class UI {
 
   tab_char(body) {
     this.selector(body, true);
-    const g = this.g, c = this.charSel(), d = CH.derived(c), A = CH.effAttrs(c), L = CH.totalLevel(c);
+    const g = this.g, c = this.charSel(), A = CH.effAttrs(c), L = CH.totalLevel(c);
+    g.saviorSync(c); // World Savior as it has grown, whoever holds it
+    const d = CH.derived(c);
     // a monster in your service (Hamsuke, a beast you made) fights in its own body (game.js monsterAlly): its sheet
     // shows what it is, the stats it fights with and its kind's own attacks
     const M = c.monster && MONSTERS[c.monster], mu = M ? g.monsterAlly(c) : null;
     const ctx = { flags: g.S.flags, hasItem: (id) => CH.invCount(g.S.inv, id) > 0 };
     const nextXP = CH.xpToNext(L + c.pendingLevels);
-    const pb = CH.passiveBreakdown(c), hit = CH.hitDamage(d);
+    const pb = CH.passiveBreakdown(c), hit = CH.hitDamage(d, true); // as a blow lands: World Savior's growth counted
     const bon = {};
     for (const x of pb) for (const f of x.diffs) (bon[f.k] ||= []).push({ ...f, name: x.name });
     const B = (k) => (bon[k] ? ` <span class="pbonus" title="${esc(bon[k].map((f) => `${f.name}: ${f.v > 0 ? '+' : ''}${f.v}${f.unit}`).join(', '))}">(${bon[k].map((f) => `${f.v > 0 ? '+' : ''}${f.v}${f.unit === '%' ? '%' : ''}`).join(' ')})</span>` : '');
@@ -946,7 +948,7 @@ export class UI {
       </div><div>${M ? this.monsterStats(c, M, mu) : `
         <table class="stats pairs">
           <tr><td>HP</td><td>${Math.round(c.hp)}/${d.maxHp}${B('maxHp')}</td><td>MP</td><td>${Math.round(c.mp)}/${d.maxMp}${B('maxMp')}</td></tr>
-          <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}${B('maxSp')}</td><td>Damage</td><td>${hit[0]}–${hit[1]} ${d.dtype}${B('hit')}</td></tr>
+          <tr><td>SP</td><td>${Math.round(c.sp)}/${d.maxSp}${B('maxSp')}</td><td>Damage</td><td>${hit[0]}–${hit[1]} ${d.dtype}${B('hit')}${d.saviorK !== 1 ? ` <small title="World Savior: every blow it has landed makes the whole blow stronger">(World Savior ×${+d.saviorK.toFixed(2)})</small>` : ''}</td></tr>
           <tr><td>Defence</td><td>${Math.round(d.def)}${B('def')}</td><td>Magic def.</td><td>${Math.round(d.mdef)}${B('mdef')}</td></tr>
           <tr><td>Accuracy</td><td>${Math.round(d.acc)}${B('acc')}</td><td>Evasion</td><td>${Math.round(d.eva)}${B('eva')}</td></tr>
           <tr><td>Critical</td><td>${Math.round(d.crit)}%${B('crit')}, ×${d.critMult} dmg</td><td>Move / Speed</td><td>${d.move}${B('move')} / ${Math.round(d.speed)}</td></tr>
@@ -955,7 +957,7 @@ export class UI {
           <tr><td title="How well your weapon techniques stun, bleed, knock down and the like: your weapon's attribute and your battle training">Technique</td><td>${Math.round(d.patk)}</td><td title="Resistance to being stunned, poisoned, knocked down or bled: Constitution and level">Fortitude</td><td>${Math.round(d.fort)}</td></tr>
           ${d.regen || d.counter || d.killHeal ? `<tr><td colspan="4">${[d.regen ? `Regenerates ${Math.round(d.regen * 1000) / 10}% HP a turn${B('regen')}` : '', d.counter ? `Counter ${Math.round(d.counter * 100)}%${B('counter')}` : '', d.killHeal ? `Heals ${Math.round(d.killHeal * 100)}% HP on a kill${B('killHeal')}` : ''].filter(Boolean).join(' · ')}</td></tr>` : ''}
           <tr><td>Weapon</td><td colspan="3">${esc(d.weapon.name)}${d.ranged ? ` (range ${d.range}${B('range')})` : ''}${d.weapon.fist ? ` <small>fists ${d.weapon.fist[0]}–${d.weapon.fist[1]}${d.weapon.bonus ? ` + ${esc(d.weapon.name)} ${d.weapon.bonus[0]}–${d.weapon.bonus[1]}` : ''}</small>` : ''}</td></tr>
-          ${d.offhand ? (() => { const o = CH.offHit(d); return `<tr><td title="Two-Weapon Fighting: every plain Attack strikes again with this">Off hand</td><td colspan="3">${esc(o.name)}: ${o.dmg[0]}–${o.dmg[1]} ${esc(o.dtype)}, accuracy ${Math.round(o.acc)}, critical ${Math.round(o.crit)}%${d.offhand.master ? '' : ' <small>(half the damage bonus, −10 accuracy)</small>'}</td></tr>`; })() : ''}
+          ${d.offhand ? (() => { const o = CH.offHit(d, true); return `<tr><td title="Two-Weapon Fighting: every plain Attack strikes again with this">Off hand</td><td colspan="3">${esc(o.name)}: ${o.dmg[0]}–${o.dmg[1]} ${esc(o.dtype)}${o.grownK !== 1 ? ` <small>(World Savior ×${+o.grownK.toFixed(2)})</small>` : ''}, accuracy ${Math.round(o.acc)}, critical ${Math.round(o.crit)}%${d.offhand.master ? '' : ' <small>(half the damage bonus, −10 accuracy)</small>'}</td></tr>`; })() : ''}
           ${d.cast.arcane + d.cast.divine + d.cast.nature ? `<tr><td>Caster lv</td><td colspan="3">${['arcane', 'divine', 'nature'].filter((k) => d.cast[k]).map((k) => `${k} ${d.cast[k]} (tier ${CH.maxTier(c, k)})`).join(', ')}</td></tr>` : ''}
         </table>
         ${pb.length ? `<div class="pbox"><b>Passives at work</b> <small>(already included in the stats above, shown in green)</small>${pb.map((x) => `<div class="${x.active ? '' : 'off'}"><span class="pn" data-skill="${x.id}">${esc(x.name)}</span> ${x.active ? esc(CH.passiveEffectText(x) || 'active') : `<span class="poff">off — ${esc(x.why)}</span>`}</div>`).join('')}</div>` : ''}
@@ -1442,15 +1444,17 @@ export class UI {
     return `<p class="muted">It has landed <b>${n}</b> of ${SAVIOR.cap} blows, in whoever's hands: every blow now deals <b>×${+saviorMul(k).toFixed(2)}</b>, and its Last Blow would deal <b>×${+saviorLastMul(k).toFixed(2)}</b>.</p>`;
   }
   // The item's full stats as a grid.
+  // World Savior's numbers as it has grown (data/canon_items.js saviorMul; the club's count, game.js saviorSync)
+  saviorGrow() { return saviorMul({ saviorBlows: this.g.S.saviorBlows || 0 }); }
   itemStatsHTML(it) {
-    const rows = CH.itemStats(it);
+    const rows = CH.itemStats(it, this.saviorGrow());
     return rows.length ? `<div class="istats">${rows.map((r) => `<div class="${r.wide ? 'wide' : ''}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`).join('')}</div>` : '';
   }
   // The item beside the one worn in the slot it would go to: each stat with ▲ (this one is better) or ▼ (worse).
   itemCompareHTML(c, it) {
     const slot = CH.slotFor(it, c), worn = ITEMS[c.equip[slot]];
     if (!worn) return `${this.itemStatsHTML(it)}<p class="muted">${esc(c.name)} has nothing in the ${esc((CH.SLOT_NAMES[slot] || slot).toLowerCase())} slot now.</p>`;
-    const rows = CH.compareItems(it, worn);
+    const rows = CH.compareItems(it, worn, this.saviorGrow());
     const mark = (x) => (x === 1 ? ' ▲' : x === -1 ? ' ▼' : '');
     const cls = (x) => (x === 1 ? 'up' : x === -1 ? 'down' : '');
     return `<p class="cmp-cap">Compared with <b style="color:${RARITY_COLOR[worn.rarity || 'common']}">${esc(worn.name)}</b>, which ${esc(c.name)} has on now. <span class="up">▲ better</span> · <span class="down">▼ worse</span></p>
@@ -1506,6 +1510,7 @@ export class UI {
   // entry: the particular one in the pack (a garment in its own colours), to put on or drop that one.
   itemDetail(id, c, slot, entry = null) {
     const g = this.g, S = g.S, it = ITEMS[id], eq = isEquip(it);
+    g.saviorSync(c); // the previews below swing World Savior as it has grown
     const gname = TL.isClothing(id) ? TL.garmentLabel(id, slot ? CH.garmentCol(c, slot) : entry?.col) : it.name;
     const prob = eq && !slot ? CH.equipProblem(c, id) : null;
     const warn = eq && !slot ? CH.equipWarnings(c, id) : [];

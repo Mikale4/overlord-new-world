@@ -2245,6 +2245,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       the same way;
     - what it has grown into is the club's, kept on the save: hand it to someone else and they swing it with every
       blow it has ever landed. Its item window shows the count, and the numbers you aim by include it;
+    - the numbers show the growth too. Its own Damage reads as grown (for example 8–16 blunt, grown ×2.64 from
+      3–6). The character sheet's Damage and Off hand rows, and the "stats if equipped / taken off" previews, show
+      the whole blow as it lands, since the growth multiplies all of it, attributes included;
     - once ever, its Last Blow hits for 20% more per blow it has landed, and then the club is gone. From the off
       hand it is struck with the club itself;
     - Auto never spends the Last Blow, for anyone, and the danger rating does not count on it. Only you spend it,

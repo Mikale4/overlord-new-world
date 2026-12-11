@@ -56,11 +56,11 @@ export function autoProfile(c, d = CH.derived(c)) {
 }
 // The measures a profile weighs, read off a derived sheet.
 export function statVector(c, d) {
-  const h = CH.hitDamage(d), avg = (h[0] + h[1]) / 2 + (d.extra ? d.extra[1] : 0);
+  const h = CH.hitDamage(d, true), avg = (h[0] + h[1]) / 2 + (d.extra ? d.extra[1] : 0); // World Savior as it has grown
   const hitP = clamp((d.acc - 20) / 100, 0.25, 0.97), critF = 1 + clamp(d.crit, 0, 100) / 100 * Math.max(0, d.critMult - 1);
   let atk = avg * hitP * critF * (1 + 0.5 * ((d.pierce || 0) + (d.ignoreDef || 0)));
   if (d.onHit) atk += d.onHit[1] * 10;
-  const o = CH.offHit(d);
+  const o = CH.offHit(d, true);
   if (o) atk += ((o.dmg[0] + o.dmg[1]) / 2) * clamp((o.acc - 20) / 100, 0.25, 0.97);
   // each kind of damage taken: 1 is normal, 0.5 half, 0 none, below 0 healed by it
   const resist = Object.values(d.resist || {}).reduce((s, v) => s + clamp(1 - v, -1, 1.5), 0) * 4 + (d.immune?.length || 0) * 1.5;

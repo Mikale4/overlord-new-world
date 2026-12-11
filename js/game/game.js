@@ -965,6 +965,8 @@ export class Game {
       if (o.noTick) { S.t += sec; this.simAcc += sec; this.regen(sec, false); return true; }
     }
     let left = sec;
+    // (a guest: the host's messages move the clock on (game/coop.js clock), and the minutes it moved count here)
+    if (S.coop && left <= 0 && this.simAcc >= 60) { this.simAcc = 0; this.simTick(); }
     while (left > 0) {
       const step = Math.min(left, 60);
       S.t += step; left -= step;
@@ -996,10 +998,13 @@ export class Game {
   runsWorld() { return !this.coop?.guest; }
   simTick() {
     const S = this.S;
+    // (a co-op world: the host's game runs the story but for the events other players have; a guest's runs just
+    // those it has, game/coopstory.js)
+    const so = S.coop ? this.coop?.story?.directorOpts() : null;
     if (this.runsWorld()) {
-      runDirector(this, S.t);
+      runDirector(this, S.t, so || {});
       this.cineWorld?.tick(); // world events: announced, begun, and played out unseen when nobody watched
-    }
+    } else if (so?.only?.size) runDirector(this, S.t, so);
     const day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
     if (hour !== S.lastHour) { S.lastHour = hour; this.hourly(hour); }
     if (day !== S.lastDay) { S.lastDay = day; this.daily(day); }
@@ -1144,7 +1149,7 @@ export class Game {
     // rival teams with a grudge: in the street, or on the road
     if (this.mode === 'explore') this.rivalCheck();
     // the story's events: asked before one starts (game/live.js); Clementine, spared, comes back for you
-    if (this.runsWorld()) this.live?.check(); // (in a co-op world, the host's game puts the story's events to you: not yet)
+    if (this.runsWorld() || S.coop) this.live?.check(); // (a co-op world: every player is asked, game/coopstory.js)
     this.clementineCheck();
     this.lairCheck();
     // stray monsters inside towns don't exist; fine.

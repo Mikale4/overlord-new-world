@@ -60,10 +60,13 @@ export class Live {
     const mins = Math.max(0, Math.round((start - S.t) / MIN)), road = Math.max(1, Math.round(d / PACE * 60));
     const spoil = !!S.settings?.spoilers || !!g.settings?.spoilers;
     const text = `${ev.tease(g, why)}\n\n${here ? 'It is about to happen right here' : `It will happen ${def.where || 'nearby'}`}, ${mins ? `in about ${mins} minutes (at ${hm(start)})` : 'any moment now'}.${how ? ` You hear of it because ${how}.` : ''}${spoil && ev.label ? `\n\n(The story: ${ev.label}.)` : ''}`;
+    // (a co-op world: the clock never jumps, so time cannot be let pass; and taking part makes it yours, played out
+    // on your game, once the host's game says nobody else has it: game/coopstory.js)
+    const co = S.coop && g.coop?.story;
     g.ui.choice(text, [
-      { label: here ? 'Stay and take part' : `Take part (go there: about ${road} minutes on the way)`, fn: () => this.go(ev, why, def, start) },
+      { label: here ? 'Stay and take part' : `Take part (${co ? 'go there at once' : `go there: about ${road} minutes on the way`})`, fn: () => (co ? co.takePart(ev, () => this.go(ev, why, def, start)) : this.go(ev, why, def, start)) },
       { label: 'Carry on as usual (it happens without you)', fn: () => { (S.eventSkip ||= {})[ev.id] = S.t; } },
-      { label: 'Let the time pass until it is over', fn: () => this.pass(ev) },
+      ...(co ? [] : [{ label: 'Let the time pass until it is over', fn: () => this.pass(ev) }]),
     ]);
   }
   // Go and see it: you hurry there (the time it takes passes), and it plays out around you.

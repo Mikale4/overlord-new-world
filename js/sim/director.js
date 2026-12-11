@@ -752,19 +752,24 @@ function presentAt(G, ev) {
   if (ev.abroad && !(ev.where && G.city?.region === ev.abroad)) return true;
   return !!ev.where && G.playerNear(ev.where.x, ev.where.z, ev.where.r, ev.abroad || null);
 }
-export function runDirector(G, t) {
+// o (a co-op world, game/coopstory.js): only (a Set of ids: a guest's game runs just the events it has), skip (the
+// host's leaves those other players have), handOff(ev) (the host's, not there: true if a guest who is there has it).
+export function runDirector(G, t, o = {}) {
   const S = G.S, done = S.arcsDone;
   for (const id of Object.keys(S.eventPending || {})) {
+    if (o.only && !o.only.has(id)) continue;
     if (G.scenes?.active?.ev?.id === id || G.live?.run?.ev.id === id) return;
     delete S.eventPending[id];
     delete done[id];
   }
   for (const ev of ORDER) {
     if (ev.t > t) break;
+    if ((o.only && !o.only.has(ev.id)) || o.skip?.has(ev.id)) continue;
     if (done[ev.id] != null || waits(G, ev, t)) continue;
     const present = presentAt(G, ev);
     // one that goes on a while (ev.late, hours): it waits for you to come, until then, unless you turned it down
     if (!present && ev.late && t < ev.t + ev.late * HOUR && S.eventSkip?.[ev.id] == null) continue;
+    if (!present && o.handOff?.(ev)) continue;
     done[ev.id] = t;
     const why = ev.needs?.(G) || null, scene = why ? ev.altScene?.[why] : ev.scene;
     if (present && scene) {
@@ -789,6 +794,7 @@ export function dueSoon(G, t) {
     // one in a foreign city only while you walk that city; one of the borderlands only while you are in them
     if (ev.abroad ? G.city?.region !== ev.abroad || S.abroad?.region !== ev.abroad : G.city || S.abroad) continue;
     if (S.arcsDone[ev.id] != null || S.eventAsked?.[ev.id] != null || S.eventSkip?.[ev.id] != null || S.eventJoin?.[ev.id] != null) continue;
+    if (G.coop?.story?.theirs(ev.id)) continue; // (a co-op world: another player is taking part in it, game/coopstory.js)
     if (ev.after?.some((id) => outcome(S, id) == null)) continue; // asked about once what it comes after is over
     if (ev.who?.some((id) => alive(G, id) && withYou(G, id))) continue;
     const why = ev.needs?.(G) || null;

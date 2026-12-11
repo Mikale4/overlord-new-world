@@ -203,6 +203,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     gone from the field the moment the scene closes, not left standing about.
   - **Carry on as usual:** it happens without you, and you hear of it later.
   - **Let the time pass until it is over:** the clock runs on until it has happened, and you are told what came of it.
+    Not offered in a co-op world, whose clock never jumps.
   - Events you can watch this way: the raids on Hollin and Carne, the Sunlight Scripture, Momon at the inn, Momon
     and the Wise King of the Forest, the night at the Bareare shop, the Dance of Death, Shalltear at the Death
     Contract's cave, both lizardmen battles, the Six Arms night in the royal capital
@@ -1825,6 +1826,14 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     player instead of vanishing. Groups at places (a camp, a lair's guards) stand where they always stand on every
     game, and a group one player beat there is gone for all. A guild contract's groups and raiders on your land stay
     yours alone.
+  - **The story's events, for whichever player is there** (`js/game/coopstory.js`). Every player is asked before an
+    event near them, as in solo (Take part or Carry on; there is no letting the time pass). The first to choose Take
+    part has it: it plays out on their game, its people and its choices, and the others are no longer asked about
+    it. An event that comes with nobody having chosen it plays out for the host if the host is there, or else for
+    another player who is there; with nobody there it happens unseen, as in solo. What came of it (who lived, what
+    burned, how the story goes on) is the whole world's; what a player was given or how they are regarded is theirs.
+    A player who leaves the world before their event is over hands it back to the host's game, which plays it to its
+    end.
   - **Fighting other players** (`js/game/cooppvp.js`). Always on, everywhere: walk up to a player who is not in your
     party and press Use, then Attack. You are told first what it will cost (see below) and asked to be sure. They
     cannot refuse, unless they are in a fight, a scene or down already. The fight is a fight together like any other
@@ -4032,10 +4041,10 @@ Levels are not on the list: you need what the things above need, and no more.
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
-  players, fighting monsters together, falling in a co-op world, fighting other players and sharing the wild's monsters. Not yet: story events reaching
-  guests (the host's game plays them out; guests find what came of them but are not asked to take part), players on
-  the wanted posters, the co-op
-  rule for where a full rest is allowed, votes, and stopping a player buying premises another player owns.
+  players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
+  and the story's events for whichever player is there. Not yet: players on the wanted posters, the co-op rule for
+  where a full rest is allowed, the once-a-day limits, votes, and stopping a player buying premises another player
+  owns.
   Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
@@ -4173,7 +4182,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          floors a guest is taken to, their arches and who may enter (floor.js), co-op worlds
                          (coop.js), what they share (coopsync.js), parties between players (coopparty.js),
                          fighting together (coopbattle.js), falling (coopdeath.js), fighting players
-                         (cooppvp.js) and the wild's monsters shared (coopmon.js)
+                         (cooppvp.js), the wild's monsters shared (coopmon.js) and the story's events for
+                         whichever player is there (coopstory.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),

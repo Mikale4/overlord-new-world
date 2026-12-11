@@ -30,6 +30,7 @@ import { CoopBattle } from './coopbattle.js';
 import { CoopDeath } from './coopdeath.js';
 import { CoopPvp } from './cooppvp.js';
 import { CoopMonsters } from './coopmon.js';
+import { CoopStory } from './coopstory.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -72,6 +73,7 @@ export class Coop {
     this.death = new CoopDeath(g, this); // falling, being raised, the pouch and the try for your gear (game/coopdeath.js)
     this.pvp = new CoopPvp(g, this); // fighting other players (game/cooppvp.js)
     this.mon = new CoopMonsters(g, this); // the wild's monsters, shared between players (game/coopmon.js)
+    this.story = new CoopStory(g, this); // the story's events, for whichever player is there (game/coopstory.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get on() { return !!this.role; }
@@ -337,7 +339,10 @@ export class Coop {
     if (!(t > 0)) return;
     this.hostT = t; this.hostAt = performance.now();
     const S = this.g.S;
-    if (S && (hard || t > S.t)) S.t = t;
+    if (!S || !(hard || t > S.t)) return;
+    // (the time it moves you on counts toward your game's next minute of the world: Game.advanceTime, simTick)
+    if (t > S.t) this.g.simAcc = (this.g.simAcc || 0) + (t - S.t);
+    S.t = t;
   }
   guestTime() {
     if (!(this.hostT > 0)) return null;

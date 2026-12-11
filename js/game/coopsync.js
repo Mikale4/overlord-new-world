@@ -20,6 +20,8 @@ export const SHARED = {
   coopBuilt: 1,
   // the pouches of coin dropped where players fell (game/coopdeath.js)
   coopPouches: 1,
+  // whose game each story event plays out on (game/coopstory.js)
+  coopEvents: 1,
 };
 // How one person of the world regards one player: kept by each player for themself.
 export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled', 'discount', 'argued', 'toldRumors', 'sparred', 'chat', 'gossip', 'views', 'plateShown', 'talk', 'robbed']);

@@ -62,9 +62,10 @@ was dropped for this.)
    them alone, invite them, ask to join, join or watch their fight, look at them); parties between players
    (`js/game/coopparty.js`); battles together (`js/game/coopbattle.js`, see Battles); death in a co-op world
    (`js/game/coopdeath.js`, see Death); fighting players (`js/game/cooppvp.js`, see Fighting players); the wild's
-   monsters shared (`js/game/coopmon.js`, see Inside the world).
-   **Next:** story events reaching guests who are there (now the host's game runs them: guests see what came of
-   them but are not asked to take part); votes; stopping a player buying premises another player owns.
+   monsters shared (`js/game/coopmon.js`, see Inside the world); the story's events for whichever player is there
+   (`js/game/coopstory.js`, see Inside the world).
+   **Next:** votes; where a full rest is allowed and the once-a-day limits (see Time); stopping a player buying
+   premises another player owns.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -105,6 +106,18 @@ was dropped for this.)
   land, the road's ambushes and the riot's demons stay with the player whose they are.
   If two players reach for the same group at once, the game it is on hands it to the first to ask and turns the
   other down.
+- **The story's events, as built** (`js/game/coopstory.js`, `tests/coopstory.test.mjs`): the host's game runs the
+  story (sim/director.js) and every player's game asks its player before an event near them or concerning them, as
+  in solo, with two choices: Take part, or Carry on as usual ("Let the time pass" is gone, see Time). Taking part
+  asks the host's game, which writes down whose it is (shared): the first to ask has it, and anyone asking after is
+  told who does. From then on it plays out on that player's game, which runs the director for that event alone (its
+  people, its fight, its choices); the host's director leaves it be, and nobody else is asked about it. An event that
+  comes with nobody having taken it plays out on the host's game if the host is there; if not, and it has a scene,
+  the host's game hands it to a player who is there (on the same map, within its distance, not down or fighting),
+  whose game plays it. With nobody there it happens unseen, as in solo. What came of it (outcomes, flags, the people)
+  reaches everyone with the shared world; what is a player's own (rewards, standing, journal) stays theirs. A player
+  who leaves the world before their event is over gives it back: the host's game plays it again from its start, or
+  resolves it unseen.
 - **Other players use the same menu as NPCs:** talk to them, attack them, ask to join their party, and so on.
 - **Parties between players.** A player in your party takes one slot, the same as an NPC, under the party's normal
   capacity (you plus 3; plus 4 with a guild or lair; one more with barracks). If the party is full, the leader sends
@@ -151,7 +164,8 @@ Solo worlds keep their clock exactly as now. In co-op:
 - Where time was the only price (praying for karma, working a paid shift, volunteering for reputation), the thing gets
   a once-a-day limit instead, so it cannot be repeated endlessly for free. Things already limited (the watch on the
   walls is once a day) stay as they are.
-- **(suggested)** "Let time pass" on events is gone; a missed event can be seen again by a rewind vote.
+- "Let time pass" on events is gone (built: game/live.js offers Take part or Carry on in a co-op world).
+  **(suggested)** A missed event can be seen again by a rewind vote (votes are not built yet).
 
 ### Battles
 - **(suggested)** A fight belongs to the party that started it; other parties nearby get a "join the fight" choice.

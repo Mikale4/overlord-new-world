@@ -81,6 +81,7 @@ import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import * as H from '../sim/hunting.js';
 import { Coop } from './coop.js';
+import { ProvingWorlds } from './pground.js';
 import * as CS from './coopsync.js';
 import { questTargets } from '../ui/minimap.js';
 import * as ARN from '../rpg/arena.js';
@@ -222,6 +223,7 @@ export class Game {
     if (typeof window !== 'undefined') this.sound.attach(window);
     this.cloud = new Cloud(store, { devicePrefix: SAVE_PREFIX }); // your account, when you sign in to one (game/account.js)
     this.coop = new Coop(this); // a co-op world, online with others (game/coop.js)
+    this.pg = new ProvingWorlds(this); // the Proving Ground across worlds: the ladder and the trading post (game/pground.js)
   }
   // Where this device keeps the saves you see: your account's (a copy of what is online), or the device's own.
   savePrefix() { return this.cloud?.prefix() || SAVE_PREFIX; }

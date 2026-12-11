@@ -795,3 +795,8 @@ body.inbattle .coopbar { top: auto; bottom: 8px; left: 8px; transform: none; opa
 .modal.coop .pcard .row { margin-top: 4px; }
 body.coop .toasts { top: 38px; }
 @media (max-width: 700px) { body.inbattle .coopbar { display: none; } .coopbar { top: auto; left: 8px; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: 52vw; overflow: hidden; text-overflow: ellipsis; } body.coop .toasts { top: 12px; } .coopchat { bottom: 200px; width: 64vw; } .coopchat > div { font-size: 12px; } }
+/* the Proving Ground across worlds (ui/pgui.js) */
+table.pgtop tr.ok td { color: var(--good, #9fd89f); }
+.modal .pgq { flex: 1; min-width: 0; }
+.modal input[data-pgn], .modal input[data-pgp] { width: 7.5em; margin-left: 4px; }
+.modal .item .btn.mini { margin-left: auto; flex-shrink: 0; }

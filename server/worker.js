@@ -3,7 +3,8 @@
 //
 // The game's page can't hold a key to the repository (anyone could read it, and with it rewrite the game), so this
 // program holds it instead (the GITHUB_TOKEN secret, a key that can change only this repository's files) and does only
-// what accounts need: make one, sign in, and list, read, write, roll over and delete that account's saves. It never
+// what accounts need: make one, sign in, and list, read, write, roll over and delete that account's saves (and the
+// Proving Ground across worlds, below: the ladder and the trading post, kept under pg/ on the same branch). It never
 // writes anywhere but the `saves` branch, which the website isn't built from, so saving never changes the game.
 //
 // On the branch:
@@ -24,6 +25,7 @@ This branch is written by the game's save program (server/worker.js on the main 
 
 - accounts/<name>.json: an account and what is in each of its save slots
 - data/<name>/<version>.txt: the saves themselves, gzipped and base64'd
+- pg/: the Proving Ground across worlds (the ladder, the parties entered on it, the trading post)
 
 Passwords are not kept here, only salted hashes of slow hashes of them.
 `;
@@ -171,12 +173,242 @@ async function body(req, max = 1 << 20) {
 }
 const PROOF = /^[0-9a-f]{64}$/;
 
+// ------------------------------------------------------------------------------------------------ the Proving Ground
+// Across worlds (docs/ONLINE.md, step 4): every account can enter one party on a ladder, fight other accounts' entered
+// parties on Auto, and buy and sell things at a trading post. On the branch:
+//   pg/ladder.json        everyone's place on the ladder: { rows: { <name>: row } } (row: PG_ROW below)
+//   pg/party/<name>.json  the party each account entered, as its game sent it
+//   pg/trade.json         the trading post: { rows: { <id>: listing }, owed: { <name>: [what waits for them] } }
+// Each change is one write of one file, tried again if someone else wrote it first, so a listing can be bought once
+// and a bout settled once.
+//
+// What this program decides: who you fight (someone near your rating and level), the fight's seed, how many bouts a
+// day (PG_BOUTS), the ratings, and who gets what at the trading post. What it can't: it does not fight the bouts
+// itself (a fight takes far more computing than a Worker's free plan gives a request), so the result is the one the
+// challenger's game reports; and a party, or a thing put up for sale, comes from a save kept in the player's own
+// browser. Someone who changes the game's code or their save can lie about both. Every result says which game
+// reported it.
+export const PG_BOUTS = 10;              // bouts a day for each account (days in UTC)
+export const PG_TTL = 15 * 60 * 1000;    // a bout not reported in this long was walked away from: a loss
+export const PG_START = 1000, PG_K = 32;  // a new entry's rating; how far one bout moves it
+const PG_MAX_ROWS = 2000, PG_MAX_KIT = 300000, PG_HIST = 12;
+const PG_MAX_LISTINGS = 300, PG_PER_SELLER = 12, PG_PRICE_MAX = 1e9, PG_OWED_MAX = 60;
+const ITEM_ID = /^[a-z0-9_]{1,60}(~[a-z0-9.]{1,60})?(\+[1-4])?$/;
+const LADDER = 'pg/ladder.json', TRADE = 'pg/trade.json', partyPath = (key) => `pg/party/${key}.json`;
+export const pgDay = (t = Date.now()) => Math.floor(t / 86400000);
+// How likely a side rated a is to beat one rated b, and how far a bout moves a's rating.
+export const pgExpect = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
+export const pgDelta = (a, b, won) => Math.round(PG_K * ((won ? 1 : 0) - pgExpect(a, b)));
+// Who you are matched with: the six nearest you by rating and level (fifteen points of rating to a level), not the
+// one you fought last if anyone else is there; one of those at random.
+export function pgPick(rows, me, rnd = Math.random) {
+  const R = rows[me];
+  if (!R) return null;
+  const near = Object.entries(rows).filter(([k, r]) => k !== me && !r.out && r.lvl).map(([k, r]) => [k, Math.abs(r.r - R.r) + 15 * Math.abs(r.lvl - R.lvl)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([k]) => k);
+  const pool = near.length > 1 ? near.filter((k) => k !== R.last) : near;
+  return pool.length ? pool[Math.floor(rnd() * pool.length)] : null;
+}
+// A row as others see it.
+const pgPublic = (k, r) => ({ key: k, name: r.name, lvl: r.lvl, r: r.r, w: r.w, l: r.l, at: r.at, sum: r.sum || [] });
+// Change one of the Proving Ground's files, trying again if it was written at the same moment. fn(doc) changes doc and
+// returns the answer, or returns new Keep(answer) to write nothing. init(): the file when there is none yet.
+class Keep { constructor(v) { this.v = v; } }
+async function pgChange(gh, path, init, fn, message) {
+  await gh.ensureBranch();
+  for (let tries = 0; tries < 7; tries++) {
+    const f = await gh.readJSON(path);
+    const doc = f ? f.json : init();
+    const out = fn(doc);
+    if (out instanceof Keep) return out.v;
+    const r = await gh.write(path, JSON.stringify(doc), f ? f.sha : null, message);
+    if (r !== 'conflict') return out;
+    await new Promise((res) => setTimeout(res, 120 + Math.random() * 350 * (tries + 1)));
+  }
+  throw new Fail(503, 'The Proving Ground was busy. Try again in a moment.');
+}
+const ladderInit = () => ({ rows: {} });
+const tradeInit = () => ({ rows: {}, owed: {} });
+// A bout open too long is a loss for whoever walked away from it (not a change to the other side).
+function pgStale(rows, key, now) {
+  const R = rows[key], o = R?.open;
+  if (!o || now - o.at < PG_TTL) return null;
+  const d = pgDelta(R.r, o.oppR ?? R.r, false);
+  R.r += d; R.l++; R.open = null;
+  R.hist = [{ t: now, vs: o.opp, vsName: o.oppName, won: false, d, att: true, walked: true }, ...(R.hist || [])].slice(0, PG_HIST);
+  return d;
+}
+function pgRowDay(R, now) { const d = pgDay(now); if (R.day !== d) { R.day = d; R.n = 0; } }
+function str(v, max, what) { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new Fail(400, `${what} is missing or too long.`); return v.trim(); }
+function cleanItem(it) {
+  if (!it || typeof it !== 'object' || !ITEM_ID.test(it.id || '')) throw new Fail(400, 'That is not something that can be sold here.');
+  const n = Math.floor(+it.n);
+  if (!(n >= 1 && n <= 999)) throw new Fail(400, 'Sell between 1 and 999 of something.');
+  const out = { id: it.id, n };
+  if (it.col && typeof it.col === 'object') { if (JSON.stringify(it.col).length > 400) throw new Fail(400, 'That is not something that can be sold here.'); out.col = it.col; }
+  return out;
+}
+function owe(T, key, entry) {
+  const list = (T.owed[key] ||= []);
+  list.push({ oid: Date.now().toString(36) + rand(4), t: Date.now(), ...entry });
+  if (list.length > PG_OWED_MAX) throw new Fail(409, 'Too much is waiting for that player at the trading post. Try again later.');
+}
+
+export async function provingGround(gh, key, path, M, req, url) {
+  const now = Date.now();
+  // the ladder, your place on it, your bout, your record
+  if (path === '/pg' && M === 'GET') {
+    const f = await gh.readJSON(LADDER);
+    let rows = f?.json.rows || {};
+    if (rows[key]?.open && now - rows[key].open.at >= PG_TTL) rows = await pgChange(gh, LADDER, ladderInit, (L) => (pgStale(L.rows, key, now) == null ? new Keep(L.rows) : L.rows), `Proving Ground: ${key} walked away from a bout`);
+    const all = Object.entries(rows).filter(([, r]) => !r.out).sort((a, b) => b[1].r - a[1].r);
+    const R = rows[key] || null, rank = R && !R.out ? all.findIndex(([k]) => k === key) + 1 : 0;
+    if (R) pgRowDay(R, now);
+    return { ver: 1, bouts: PG_BOUTS, ttl: PG_TTL, me: R ? { ...pgPublic(key, R), out: !!R.out, n: R.n || 0, hist: R.hist || [], open: R.open ? { id: R.open.id, opp: R.open.opp, oppName: R.open.oppName, at: R.open.at } : null } : null, rank, count: all.length, top: all.slice(0, 30).map(([k, r]) => pgPublic(k, r)) };
+  }
+  // enter your party (again): as it is in your game now
+  if (path === '/pg/enter' && M === 'POST') {
+    const b = await body(req, PG_MAX_KIT + 8192);
+    const name = str(b.name, 40, 'A name');
+    const lvl = Math.floor(+b.lvl);
+    if (!(lvl >= 1 && lvl <= 300)) throw new Fail(400, 'That level could not be read.');
+    if (!b.kit || !Array.isArray(b.kit.chars) || !b.kit.chars.length || b.kit.chars.length > 8 || b.kit.chars.some((c) => !c || typeof c !== 'object')) throw new Fail(400, 'That party could not be read.');
+    const sum = Array.isArray(b.sum) ? b.sum.slice(0, 8).map((s) => ({ n: String(s?.n || '').slice(0, 40), c: String(s?.c || '').slice(0, 40), l: Math.floor(+s?.l) || 0 })) : [];
+    const kit = JSON.stringify({ name, lvl, kit: { chars: b.kit.chars }, game: String(b.game || '').slice(0, 40), at: now });
+    if (kit.length > PG_MAX_KIT) throw new Fail(413, 'That party is too big to enter.');
+    await gh.ensureBranch();
+    // the party first, then the row that points at it
+    const cur = await gh.sha(partyPath(key));
+    const w = await gh.write(partyPath(key), kit, cur, `Proving Ground: ${key} enters a party`);
+    if (w === 'conflict') throw new Fail(503, 'Your party was being entered from somewhere else. Try again.');
+    const out = await pgChange(gh, LADDER, ladderInit, (L) => {
+      const had = L.rows[key];
+      if (!had && Object.keys(L.rows).length >= PG_MAX_ROWS) throw new Fail(409, 'The ladder is full.');
+      const R = (L.rows[key] ||= { r: PG_START, w: 0, l: 0, hist: [] });
+      pgStale(L.rows, key, now);
+      if (R.open) throw new Fail(409, 'Finish your bout first.');
+      Object.assign(R, { name, lvl, sum, at: now, out: false });
+      return pgPublic(key, R);
+    }, `Proving Ground: ${key} enters`);
+    return { ok: true, me: out };
+  }
+  // withdraw from the ladder: no one is matched with your party. Your rating is kept for when you come back.
+  if (path === '/pg/leave' && M === 'POST') {
+    await pgChange(gh, LADDER, ladderInit, (L) => {
+      const R = L.rows[key];
+      if (!R || R.out) return new Keep(null);
+      pgStale(L.rows, key, now);
+      if (R.open) throw new Fail(409, 'Finish your bout first.');
+      R.out = true;
+      return null;
+    }, `Proving Ground: ${key} withdraws`);
+    return { ok: true };
+  }
+  // a bout: the save program picks the other side and the seed; the same bout again until it is reported
+  if (path === '/pg/bout' && M === 'POST') {
+    const bout = await pgChange(gh, LADDER, ladderInit, (L) => {
+      const R = L.rows[key];
+      if (!R || R.out) throw new Fail(409, 'Enter your party first.');
+      pgRowDay(R, now);
+      const walked = pgStale(L.rows, key, now);
+      if (R.open) return new Keep({ ...R.open });
+      if ((R.n || 0) >= PG_BOUTS) throw new Fail(429, `You have fought your ${PG_BOUTS} bouts today. The ladder opens again at midnight (UTC).`);
+      const opp = pgPick(L.rows, key);
+      if (!opp) throw new Fail(409, 'There is no one else on the ladder yet.');
+      const O = L.rows[opp];
+      R.open = { id: now.toString(36) + rand(3), opp, oppName: O.name, oppR: O.r, seed: (crypto.getRandomValues(new Uint32Array(1))[0] >>> 1) || 1, at: now };
+      R.n = (R.n || 0) + 1;
+      return { ...R.open, walked };
+    }, `Proving Ground: a bout for ${key}`);
+    const [mine, theirs] = await Promise.all([gh.readText(partyPath(key)), gh.readText(partyPath(bout.opp))]);
+    if (!mine || !theirs) throw new Fail(409, 'A party for that bout is gone. Try again.');
+    return { bout: { id: bout.id, seed: bout.seed, at: bout.at, opp: bout.opp, oppName: bout.oppName, walked: bout.walked ?? null }, mine: JSON.parse(mine), theirs: JSON.parse(theirs) };
+  }
+  // a bout's result, as the challenger's game fought it
+  if (path === '/pg/result' && M === 'POST') {
+    const b = await body(req);
+    if (typeof b.won !== 'boolean' && !b.void) throw new Fail(400, 'That result could not be read.');
+    const rounds = Math.max(0, Math.min(999, Math.floor(+b.rounds) || 0)), game = String(b.game || '').slice(0, 40);
+    return pgChange(gh, LADDER, ladderInit, (L) => {
+      const R = L.rows[key], o = R?.open;
+      if (!o || o.id !== b.id) throw new Fail(409, 'That bout is over already.');
+      R.open = null;
+      if (b.void) { R.hist = [{ t: now, vs: o.opp, vsName: o.oppName, void: String(b.why || '').slice(0, 120), att: true }, ...(R.hist || [])].slice(0, PG_HIST); return { void: true, me: pgPublic(key, R) }; }
+      const O = L.rows[o.opp], oR = O ? O.r : o.oppR, d = pgDelta(R.r, oR, b.won), dO = O ? pgDelta(oR, R.r, !b.won) : 0;
+      R.r += d; if (b.won) R.w++; else R.l++;
+      R.last = o.opp;
+      const note = { t: now, rounds, decision: !!b.decision, game };
+      R.hist = [{ ...note, vs: o.opp, vsName: o.oppName, won: b.won, d, att: true }, ...(R.hist || [])].slice(0, PG_HIST);
+      if (O) {
+        O.r += dO; if (b.won) O.l++; else O.w++;
+        O.hist = [{ ...note, vs: key, vsName: R.name, won: !b.won, d: dO, att: false }, ...(O.hist || [])].slice(0, PG_HIST);
+      }
+      return { d, me: pgPublic(key, R) };
+    }, `Proving Ground: ${key}'s bout`);
+  }
+  // the trading post: everything for sale, and what waits for you (coin from sales, things bought or taken back)
+  if (path === '/pg/trade' && M === 'GET') {
+    const f = await gh.readJSON(TRADE);
+    const T = f?.json || tradeInit();
+    return { rows: Object.values(T.rows).sort((a, b) => b.t - a.t), owed: T.owed[key] || [] };
+  }
+  if (path === '/pg/trade/sell' && M === 'POST') {
+    const b = await body(req), item = cleanItem(b.item), tag = String(b.tag || '').slice(0, 24);
+    const price = Math.floor(+b.price);
+    if (!(price >= 1 && price <= PG_PRICE_MAX)) throw new Fail(400, 'Set a price of at least 1 copper.');
+    const name = str(b.name, 40, 'A name'), what = str(b.what, 80, 'What it is');
+    return pgChange(gh, TRADE, tradeInit, (T) => {
+      const old = tag && Object.values(T.rows).find((x) => x.by === key && x.tag === tag);
+      if (old) return new Keep(old); // sent twice
+      if (Object.keys(T.rows).length >= PG_MAX_LISTINGS) throw new Fail(409, 'The trading post is full. Try again later.');
+      if (Object.values(T.rows).filter((x) => x.by === key).length >= PG_PER_SELLER) throw new Fail(409, `You have ${PG_PER_SELLER} things up for sale already.`);
+      const id = now.toString(36) + rand(4), x = { id, by: key, byName: name, item, what, price, t: now, tag };
+      T.rows[id] = x;
+      return x;
+    }, `Trading post: ${key} sells ${item.id}`);
+  }
+  if (path === '/pg/trade/buy' && M === 'POST') {
+    const b = await body(req);
+    return pgChange(gh, TRADE, tradeInit, (T) => {
+      const x = T.rows[b.id];
+      if (!x) throw new Fail(410, 'Someone else bought that, or it was taken down.');
+      if (x.by === key) throw new Fail(409, 'That is yours: take it back instead.');
+      if (x.price !== Math.floor(+b.price)) throw new Fail(409, 'Its price has changed. Look again.');
+      delete T.rows[x.id];
+      owe(T, key, { kind: 'got', lid: x.id, item: x.item, what: x.what, paid: x.price, who: x.byName });
+      owe(T, x.by, { kind: 'sold', lid: x.id, tag: x.tag, item: x.item, what: x.what, coin: x.price, who: String(b.name || key).slice(0, 40) });
+      return { ok: true };
+    }, `Trading post: ${key} buys ${b.id}`);
+  }
+  if (path === '/pg/trade/back' && M === 'POST') {
+    const b = await body(req);
+    return pgChange(gh, TRADE, tradeInit, (T) => {
+      const x = T.rows[b.id];
+      if (!x || x.by !== key) throw new Fail(410, 'That is not up for sale any more.');
+      delete T.rows[x.id];
+      owe(T, key, { kind: 'back', lid: x.id, tag: x.tag, item: x.item, what: x.what });
+      return { ok: true };
+    }, `Trading post: ${key} takes ${b.id} back`);
+  }
+  // what waits for you is handed over: the game sends back what it has put in your save, and only that is cleared
+  if (path === '/pg/trade/done' && M === 'POST') {
+    const b = await body(req), ids = new Set(Array.isArray(b.oids) ? b.oids.map(String) : []);
+    if (!ids.size) return { ok: true };
+    return pgChange(gh, TRADE, tradeInit, (T) => {
+      const list = T.owed[key] || [], left = list.filter((o) => !ids.has(o.oid));
+      if (left.length === list.length) return new Keep({ ok: true });
+      if (left.length) T.owed[key] = left; else delete T.owed[key];
+      return { ok: true };
+    }, `Trading post: ${key} collects`);
+  }
+  throw new Fail(404, 'Nothing here.');
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
       const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/', M = req.method;
-      if (path === '/' && M === 'GET') return json({ ok: true, service: 'overlord-saves', ready: !!env.GITHUB_TOKEN });
+      if (path === '/' && M === 'GET') return json({ ok: true, service: 'overlord-saves', ready: !!env.GITHUB_TOKEN, pg: 1 });
       if (!env.GITHUB_TOKEN) throw new Fail(503, 'The save storage isn\'t set up yet: it has no key to the repository.');
       const gh = repo(env);
 
@@ -204,6 +436,7 @@ export default {
       }
 
       const key = await signedIn(req, env);
+      if (path === '/pg' || path.startsWith('/pg/')) return json(await provingGround(gh, key, path, M, req, url));
       if (path === '/slots' && M === 'GET') {
         const f = await gh.readJSON(acctPath(key), url.searchParams.get('etag') || undefined);
         if (!f) throw new Fail(401, 'That account is gone. Sign in again.');

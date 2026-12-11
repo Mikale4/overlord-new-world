@@ -1728,8 +1728,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **The save program** (`server/worker.js`) is a small Cloudflare Worker that writes there for the game. The page
     can't hold a key to the repository, since anyone could read it out of the page and rewrite the game with it, so
     the Worker holds the key (a GitHub token that can change only this repository's files) and does only what
-    accounts need: make one, sign in, and list, read, write, roll over and delete that account's saves. Setting it
-    up: deploy `server/worker.js` as a Worker, add the secrets `GITHUB_TOKEN` (a fine-grained token with Contents:
+    accounts need: make one, sign in, and list, read, write, roll over and delete that account's saves (and the
+    Proving Ground across worlds, below, kept under `pg/` on the same branch). Setting it up: deploy `server/worker.js` as a Worker, add the secrets `GITHUB_TOKEN` (a fine-grained token with Contents:
     read and write on this repository) and `SESSION_SECRET` (any long random text), and put the Worker's address in
     `RELAY_URL` at the top of `js/game/account.js`.
   - Each name belongs to one account. Names ignore case and extra spaces ("Mira", "mira" and " MIRA " are the same
@@ -1755,6 +1755,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     capability) is used instead, as before; those accounts are separate from the repository's.
   - The protection is basic, as asked: the repository is public, so anyone could read the saves and the hashes.
     Don't use a password you use anywhere else.
+- **The Proving Ground across worlds** (`js/game/pground.js`, `js/ui/pgui.js`, the save program; the full rules in
+  `docs/ONLINE.md`, The Proving Ground expansion). At E-Rantel's Proving Ground, the **Other worlds** tab, for anyone
+  signed in to an account, in any world (a co-op world or not):
+  - **The ladder.** Enter your party (you and your companions, at full health), and players from every world can be
+    matched against it, even while you are away. Find a bout: the save program picks a party near your rating and
+    level and the fight's seed; both parties fight on Auto, watched from the stands on the sand with the crowd or
+    just the result (the same fight either way). Ratings work as in chess: everyone starts at 1000, and beating a
+    party rated above you gains more. A win also earns a mark at the quartermaster. 10 bouts a day; a bout found and
+    not fought within 15 minutes counts as a loss. The tab shows your rating, your place, your last bouts (and those
+    others fought against your party) and the top thirty.
+  - **The trading post.** Put something from your pack up at a price (not quest papers, not World Items); anyone on
+    any world can buy it, once. What you bought, coin from what you sold, and what you took back wait at the post
+    and come into whichever of your saves you have loaded when you next look in, and only once. A purchase or sale
+    cut off by a lost connection is put right after a minute.
+  - **Its limits, plainly:** the save program decides the matches, the seeds, the ratings and who gets what at the
+    post, but it doesn't fight the bouts (a fight takes far more computing than a free Cloudflare Worker gets a
+    request), so the challenger's game reports the result; and parties and goods come from saves kept in players'
+    browsers. Someone who changes the game's code or their save could cheat either.
+  - **The save program has to be redeployed once** for this (the new `server/worker.js`, in place of the old one, on
+    Cloudflare). Until then the tab says it isn't available yet.
 - **Online co-op** (`js/game/coop.js`, `js/game/coopsync.js`, `js/net/link.js`, `js/ui/coopui.js`; how it is built
   and the plan for the rest in `docs/ONLINE.md`). Online Co-op on the title screen: up to 10 friends in one New
   World at the same time, each with their own character. Built like the online play in Blockade and Knockback: the
@@ -4092,8 +4112,9 @@ These are honestly missing or only partial. None of them has a button pretending
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and
   premises another player owns, votes, what your character does while you are offline (guarding a lair, not a
-  guild), hiring players, players' guilds and lairs, and players on the wanted posters. Not yet: the Proving
-  Ground across worlds. A party member's hires do not come into fights their leader starts. Wages, upkeep and income do not run for a player who is offline.
+  guild), hiring players, players' guilds and lairs, players on the wanted posters, and the Proving Ground across
+  worlds (which needs the save program redeployed once). The save program can't fight ladder bouts itself, so the
+  challenger's game reports them (see The Proving Ground across worlds). A party member's hires do not come into fights their leader starts. Wages, upkeep and income do not run for a player who is offline.
   Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
@@ -4252,17 +4273,18 @@ js/data/                 races, classes, abilities, items, monsters, blocks, the
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js), the co-op screens
-                         (coopui.js: the co-op panel, the player menu, prompts between players)
+                         (coopui.js: the co-op panel, the player menu, prompts between players), the Proving
+                         Ground's Other worlds tab (pgui.js; its game side is js/game/pground.js)
 js/net/link.js           online co-op's connections (PeerJS) and the list of open worlds (MQTT)
 js/cine/                 the cinematic and world-event engine: scene format and validator (format.js), compiler
                          (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world
                          events (world.js), the developer stage (stage.js), demonstration scenes (scenes/)
 docs/CINEMATICS.md       the scene-definition format and the engine's API
-docs/ONLINE.md           online co-op: how it is built, what is done, and the plan for the rest (votes, offline
-                         activities, the Proving Ground)
+docs/ONLINE.md           online co-op and the Proving Ground across worlds: how they are built and what is done
 vendor/                  three.js, PeerJS and MQTT.js, served with the game
 docs/ROBLOX.md           the Roblox version (paused) and what was built for it under tools/roblox
-server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch
+server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch,
+                         and the Proving Ground's ladder and trading post (under pg/ there)
 tests/                   headless tests (node --test)
 ```
 

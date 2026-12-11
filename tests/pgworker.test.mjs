@@ -1,0 +1,202 @@
+// The Proving Ground across worlds, in the save program (server/worker.js): the ladder, bouts and the trading post,
+// against a stand-in for GitHub's API that keeps files in memory and refuses a write whose sha is out of date.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { pgPick, pgDelta, pgExpect, PG_BOUTS, PG_TTL, PG_START } from '../server/worker.js';
+
+function fakeGitHub() {
+  const files = new Map(); let n = 0;
+  const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+  const fetch = async (url, o = {}) => {
+    const u = new URL(url), m = u.pathname.match(/\/repos\/[^/]+\/[^/]+(\/.*)$/), path = m[1], method = o.method || 'GET';
+    const res = (status, body, raw = false) => new Response(raw ? body : JSON.stringify(body), { status, headers: { etag: '"e' + n + '"' } });
+    if (path.startsWith('/git/ref/heads/')) return res(200, { object: { sha: 'x' } });
+    const c = path.match(/^\/contents\/(.+)$/);
+    if (!c) return res(404, { message: 'no' });
+    const p = decodeURIComponent(c[1]), f = files.get(p);
+    if (method === 'GET') {
+      if (!f) return res(404, { message: 'Not Found' });
+      if (/raw/.test(o.headers?.accept || '')) return res(200, f.text, true);
+      return res(200, { sha: f.sha, content: b64(f.text) });
+    }
+    const body = JSON.parse(o.body);
+    if (method === 'PUT') {
+      await new Promise((r) => setTimeout(r, 1)); // let writes sent together cross
+      const cur = files.get(p);
+      if (cur ? body.sha !== cur.sha : body.sha) return res(cur ? 409 : 422, { message: 'sha' });
+      const sha = 's' + (++n);
+      files.set(p, { text: Buffer.from(body.content, 'base64').toString('utf8'), sha });
+      return res(cur ? 200 : 201, { content: { sha } });
+    }
+    if (method === 'DELETE') { files.delete(p); return res(200, {}); }
+    return res(405, {});
+  };
+  return { files, fetch };
+}
+
+const env = { GITHUB_TOKEN: 't', SESSION_SECRET: 'secret' };
+let GH;
+const call = async (method, path, body, token) => {
+  const r = await worker.fetch(new Request('https://w.example' + path, { method, headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), env);
+  return { status: r.status, j: await r.json() };
+};
+async function setup(names = ['Alda', 'Ren', 'Mira']) {
+  GH = fakeGitHub();
+  globalThis.fetch = GH.fetch;
+  const T = {};
+  for (const nm of names) T[nm] = (await call('POST', '/signup', { name: nm, proof: 'a'.repeat(64) })).j.token;
+  return T;
+}
+const kit = (name, lvl) => ({ chars: [{ id: 'p', name, isPlayer: true, lvl }, { id: 'c1', name: name + "'s friend" }] });
+const enter = (T, nm, lvl = 10) => call('POST', '/pg/enter', { name: nm, lvl, kit: kit(nm, lvl), sum: [{ n: nm, c: 'Fighter', l: lvl }], game: 'v1' }, T[nm]);
+const realNow = Date.now;
+test.afterEach(() => { Date.now = realNow; });
+
+test('the save program says it has the Proving Ground, and only for those signed in', async () => {
+  await setup([]);
+  assert.equal((await call('GET', '/')).j.pg, 1);
+  assert.equal((await call('GET', '/pg')).status, 401);
+});
+
+test('entering parties puts them on the ladder at the starting rating', async () => {
+  const T = await setup();
+  const e = await enter(T, 'Alda', 12);
+  assert.equal(e.status, 200);
+  assert.equal(e.j.me.r, PG_START);
+  await enter(T, 'Ren', 10);
+  const g = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(g.count, 2);
+  assert.equal(g.me.name, 'Alda');
+  assert.equal(g.me.lvl, 12);
+  assert.equal(g.top.length, 2);
+  assert.ok(GH.files.has('pg/party/alda.json'));
+  const nobody = (await call('GET', '/pg', null, T.Mira)).j;
+  assert.equal(nobody.me, null);
+  assert.equal((await call('POST', '/pg/bout', {}, T.Mira)).status, 409, 'no bout before entering');
+  assert.equal((await call('POST', '/pg/enter', { name: 'Mira', lvl: 5, kit: { chars: [] } }, T.Mira)).status, 400, 'an empty party is refused');
+});
+
+test('a bout: the program picks the other side and the seed, and asks the same bout again until it is reported', async () => {
+  const T = await setup();
+  await enter(T, 'Alda'); await enter(T, 'Ren');
+  const b = await call('POST', '/pg/bout', {}, T.Alda);
+  assert.equal(b.status, 200);
+  assert.equal(b.j.bout.opp, 'ren');
+  assert.ok(b.j.bout.seed > 0);
+  assert.equal(b.j.mine.name, 'Alda');
+  assert.equal(b.j.theirs.name, 'Ren');
+  assert.equal(b.j.theirs.kit.chars.length, 2);
+  const again = await call('POST', '/pg/bout', {}, T.Alda);
+  assert.equal(again.j.bout.id, b.j.bout.id, 'the same bout');
+  assert.equal(again.j.bout.seed, b.j.bout.seed, 'the same seed: no rolling again for a better one');
+  assert.equal((await enter(T, 'Alda')).status, 409, 'no new party in the middle of a bout');
+  // reported: ratings move both ways, both records show it
+  const r = await call('POST', '/pg/result', { id: b.j.bout.id, won: true, rounds: 6, game: 'v1' }, T.Alda);
+  assert.equal(r.status, 200);
+  assert.equal(r.j.d, 16);
+  assert.equal(r.j.me.r, PG_START + 16);
+  assert.equal(r.j.me.w, 1);
+  const ren = (await call('GET', '/pg', null, T.Ren)).j.me;
+  assert.equal(ren.r, PG_START - 16);
+  assert.equal(ren.l, 1);
+  assert.equal(ren.hist[0].vsName, 'Alda');
+  assert.equal(ren.hist[0].att, false);
+  assert.equal(ren.hist[0].won, false);
+  assert.equal((await call('POST', '/pg/result', { id: b.j.bout.id, won: true }, T.Alda)).status, 409, 'settled once');
+  const top = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(top.rank, 1);
+  assert.equal(top.top[0].name, 'Alda');
+});
+
+test('a bout walked away from counts as a loss, and there are only so many a day', async () => {
+  const T = await setup();
+  await enter(T, 'Alda'); await enter(T, 'Ren');
+  const t0 = realNow();
+  Date.now = () => t0;
+  await call('POST', '/pg/bout', {}, T.Alda);
+  Date.now = () => t0 + PG_TTL + 1000;
+  const g = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(g.me.open, null);
+  assert.equal(g.me.l, 1);
+  assert.ok(g.me.hist[0].walked);
+  assert.ok(g.me.r < PG_START);
+  // the day's bouts (the walked one counted)
+  let last;
+  for (let i = 1; i < PG_BOUTS; i++) {
+    const b = await call('POST', '/pg/bout', {}, T.Alda);
+    assert.equal(b.status, 200, 'bout ' + (i + 1));
+    last = await call('POST', '/pg/result', { id: b.j.bout.id, won: i % 2 === 0 }, T.Alda);
+    assert.equal(last.status, 200);
+  }
+  const over = await call('POST', '/pg/bout', {}, T.Alda);
+  assert.equal(over.status, 429);
+  assert.match(over.j.error, /bouts today/);
+  Date.now = () => t0 + 86400000 * 1.2;
+  assert.equal((await call('POST', '/pg/bout', {}, T.Alda)).status, 200, 'a new day');
+});
+
+test('withdrawing keeps the rating, and no one is matched with a party that is out', async () => {
+  const T = await setup();
+  await enter(T, 'Alda'); await enter(T, 'Ren');
+  const b = await call('POST', '/pg/bout', {}, T.Alda);
+  await call('POST', '/pg/result', { id: b.j.bout.id, won: false }, T.Alda);
+  assert.equal((await call('POST', '/pg/leave', {}, T.Ren)).status, 200);
+  const g = (await call('GET', '/pg', null, T.Alda)).j;
+  assert.equal(g.count, 1);
+  assert.equal((await call('POST', '/pg/bout', {}, T.Alda)).status, 409, 'no one left to fight');
+  const back = await enter(T, 'Ren');
+  assert.equal(back.j.me.r, PG_START + 16, 'the rating was kept');
+});
+
+test('matching: nearest by rating and level, and not the same side twice running', () => {
+  const rows = { a: { r: 1000, lvl: 10, last: 'b' }, b: { r: 1005, lvl: 10 }, c: { r: 1010, lvl: 11 }, d: { r: 1400, lvl: 60 }, e: { r: 1000, lvl: 10, out: true } };
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) seen.add(pgPick(rows, 'a', () => i / 40));
+  assert.ok(!seen.has('b'), 'not the last one');
+  assert.ok(!seen.has('e'), 'not one that is out');
+  assert.ok(seen.has('c'));
+  assert.equal(pgPick({ a: { r: 1000, lvl: 1, last: 'b' }, b: { r: 1000, lvl: 1 } }, 'a'), 'b', 'the last one if there is no one else');
+  assert.equal(pgDelta(1000, 1000, true), 16);
+  assert.ok(pgDelta(1400, 1000, true) < 4, 'beating a much weaker side gains little');
+  assert.ok(Math.abs(pgExpect(1200, 1000) - 0.76) < 0.01);
+});
+
+test('the trading post: put up, bought once, paid, and handed over only when the game says it has it', async () => {
+  const T = await setup();
+  const s = await call('POST', '/pg/trade/sell', { item: { id: 'potion_minor', n: 3 }, price: 150, name: 'Alda', what: 'Minor Healing Potion', tag: 't1' }, T.Alda);
+  assert.equal(s.status, 200);
+  const again = await call('POST', '/pg/trade/sell', { item: { id: 'potion_minor', n: 3 }, price: 150, name: 'Alda', what: 'Minor Healing Potion', tag: 't1' }, T.Alda);
+  assert.equal(again.j.id, s.j.id, 'sent twice: listed once');
+  assert.equal((await call('POST', '/pg/trade/sell', { item: { id: 'bad id!', n: 1 }, price: 5, name: 'Alda', what: 'x' }, T.Alda)).status, 400);
+  assert.equal((await call('POST', '/pg/trade/buy', { id: s.j.id, price: 150 }, T.Alda)).status, 409, 'not your own');
+  assert.equal((await call('POST', '/pg/trade/buy', { id: s.j.id, price: 100 }, T.Ren)).status, 409, 'not at another price');
+  // two buy it at the same moment: one gets it
+  const [a, b] = await Promise.all([call('POST', '/pg/trade/buy', { id: s.j.id, price: 150, name: 'Ren' }, T.Ren), call('POST', '/pg/trade/buy', { id: s.j.id, price: 150, name: 'Mira' }, T.Mira)]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 410]);
+  const buyer = a.status === 200 ? 'Ren' : 'Mira';
+  const tr = (await call('GET', '/pg/trade', null, T[buyer])).j;
+  assert.equal(tr.rows.length, 0);
+  assert.equal(tr.owed.length, 1);
+  assert.equal(tr.owed[0].kind, 'got');
+  assert.deepEqual(tr.owed[0].item, { id: 'potion_minor', n: 3 });
+  assert.equal(tr.owed[0].paid, 150);
+  const sel = (await call('GET', '/pg/trade', null, T.Alda)).j.owed;
+  assert.equal(sel.length, 1);
+  assert.equal(sel[0].kind, 'sold');
+  assert.equal(sel[0].coin, 150);
+  assert.equal(sel[0].who, buyer);
+  assert.equal(sel[0].tag, 't1');
+  // handed over: only what the game says it has
+  await call('POST', '/pg/trade/done', { oids: ['nonsense'] }, T.Alda);
+  assert.equal((await call('GET', '/pg/trade', null, T.Alda)).j.owed.length, 1);
+  await call('POST', '/pg/trade/done', { oids: [sel[0].oid] }, T.Alda);
+  assert.equal((await call('GET', '/pg/trade', null, T.Alda)).j.owed.length, 0);
+  // taken back
+  const s2 = await call('POST', '/pg/trade/sell', { item: { id: 'longsword', n: 1 }, price: 900, name: 'Alda', what: 'Longsword', tag: 't2' }, T.Alda);
+  assert.equal((await call('POST', '/pg/trade/back', { id: s2.j.id }, T.Ren)).status, 410, 'only by the seller');
+  assert.equal((await call('POST', '/pg/trade/back', { id: s2.j.id }, T.Alda)).status, 200);
+  const o = (await call('GET', '/pg/trade', null, T.Alda)).j.owed;
+  assert.equal(o[0].kind, 'back');
+  assert.equal(o[0].item.id, 'longsword');
+  assert.equal((await call('POST', '/pg/trade/buy', { id: s2.j.id, price: 900 }, T.Ren)).status, 410);
+});

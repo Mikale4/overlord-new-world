@@ -67,9 +67,10 @@ was dropped for this.)
    votes); offline activities (`js/game/coopaway.js`, see Offline activities); commissions between players
    (`js/game/coophire.js`, see Inside the world); players' guilds and lairs (`js/game/coopguild.js`, see Inside the
    world); players on the wanted posters (`js/game/coopwanted.js`, see Fighting players).
-   **Next:** step 4, the Proving Ground across worlds.
-3. Offline activities, commissions between players, players' guilds and lairs.
-4. The Proving Ground expansion (option A: what players share across worlds).
+3. **Done:** offline activities, commissions between players, players' guilds and lairs.
+4. **Done:** the Proving Ground expansion (option A: what players share across worlds): the ladder and the trading
+   post (`js/game/pground.js`, `server/worker.js`; see The Proving Ground expansion). It needs the save program
+   redeployed once, and says so in the game until it is.
 
 ## The main menu: worlds
 
@@ -358,7 +359,8 @@ Solo worlds keep their clock exactly as now. In co-op:
     they attacked you in the last half hour of real time. Beating a player outside a town who did not attack you
     first is murder (karma −60; a bounty if seen). The one attacked never commits a crime by fighting back.
   - Attacking a player's character while they are offline: see Offline activities.
-  - Players on the wanted posters: see the next part. The Proving Ground: not built yet.
+  - Players on the wanted posters: see the next part. The Proving Ground across worlds: see The Proving Ground
+    expansion, at the end.
 - **Players on the wanted posters, as built** (`js/game/coopwanted.js`, `tests/coopwanted.test.mjs`):
   - Who is on them: a player with a murder that people saw (of anyone: a villager, a guard, another player) while
     that town still holds its bounty, or a player whose karma has sunk to −500 (Extremely Evil). Each player's own
@@ -485,5 +487,65 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
 ## The Proving Ground expansion (option A)
 
 The Proving Ground is where PvP happens inside a world, and where players share across worlds: fights against other
-players' saved parties (played by Auto), rankings, and a trading post. To be designed in detail when the build
-reaches it.
+players' saved parties (played by Auto), rankings, and a trading post.
+
+### How it is built
+
+- **Where it is kept:** the save program (`server/worker.js`, the Cloudflare Worker that already keeps accounts and
+  saves), on the repository's `saves` branch: `pg/ladder.json` (everyone's place on the ladder), `pg/party/<name>.json`
+  (the party each account entered) and `pg/trade.json` (the trading post, and what waits for each player there). It
+  is tied to accounts: one entry on the ladder per account, whichever of its saves entered it. No co-op world is
+  needed: it works from a single-player game too, as long as you are signed in.
+- **Every change is one write of one file**, made only if nobody else wrote that file first (otherwise it is read
+  again and tried again). So a listing can be bought once, a bout settled once, and two players buying the same thing
+  at the same moment can't both get it.
+- **Not available until the save program is redeployed.** A save program from before this answers the new requests
+  with "Nothing here"; the game then says, on the tab: "The save program hasn't been updated for this yet. Whoever
+  runs it has to deploy the latest server/worker.js once." It also needs an account on the save program (an account
+  kept in the claude.ai page's own store can't use it).
+
+### What the save program decides, and what it can't
+
+- **It decides:** who you are matched with (one of the six nearest you by rating and level, at random, not the one
+  you fought last if anyone else is there), the fight's seed, how many bouts a day (10), the ratings, and who gets
+  what at the trading post.
+- **It can't fight the bouts itself.** A fight between two parties takes from 0.2 to nearly a second of computing (it
+  was measured); a Worker on Cloudflare's free plan gets 10 milliseconds a request. So the challenger's game fights
+  the bout and reports who won. The seed comes from the save program and is the same until the bout is reported (no
+  trying again for a better one), the bout is the same fight whoever fights it, and a bout found and never reported
+  counts as a loss after 15 minutes. But someone who changes the game's own code could report a win they didn't win.
+- **Parties and things for sale come from saves kept in players' own browsers.** Someone who edits their save could
+  enter a party, or sell things, they never earned. Buying is paid by the buyer's game the same way.
+- If the save program ever runs on Cloudflare's paid plan, it could fight the bouts itself and take the reporting out
+  of players' hands. Not built.
+
+### The ladder, as built (`js/game/pground.js`, `js/ui/pgui.js`, `tests/pground.test.mjs`, `tests/pgworker.test.mjs`)
+
+- At E-Rantel's Proving Ground, the arena's screen has a tab, **Other worlds**.
+- **Enter your party:** you and the companions in your party, as they are now, at full health. Enter again whenever
+  your party changes (not in the middle of a bout); withdraw it, and no one is matched with it (your rating is kept
+  for when you come back). Players can be matched with your party while you are away.
+- **Find a bout:** the save program picks the other party and the seed. You see who they are; both parties fight on
+  Auto, as entered. **Watch from the stands** (on the sand at E-Rantel, with the crowd, when you are there) or **Just
+  the result**: the same fight either way.
+- **Ratings** as in chess (the Elo reckoning): everyone starts at 1000, and a bout moves the two ratings by up to 32
+  points, more for beating a party rated above you. What one gains, the other loses, whether or not they are online.
+  A win also earns a mark at the Proving Ground's quartermaster (in your world).
+- The tab shows your rating, your place, your bouts today (10 a day, days in UTC), your last twelve bouts (yours, and
+  those others fought against your party), and the top thirty.
+- A party holding something this version of the game doesn't know (it was entered from a newer version): the bout
+  is called off, with no rating lost, and the game asks you to reload the page for the latest version.
+
+### The trading post, as built
+
+- On the same tab: everything for sale (newest first, with a search box), and **Sell**: pick something from your
+  pack, how many, and a price. Not quest papers, and not World Items: each world has its own.
+- Something put up leaves your pack at once; anyone on any world can buy it; you can take it back while it is unsold.
+  Up to 12 things each, 300 in all.
+- **What waits for you:** what you bought, coin from what you sold, and what you took back wait at the post and are
+  handed over the next time you look in, into whichever of your saves you have loaded. The post forgets each only
+  after your game has saved it, so nothing is lost or handed over twice if the connection drops halfway.
+- **If the connection drops:** a purchase whose answer never came is refunded after a minute unless it went through;
+  something put up for sale whose answer never came is back in your pack after a minute unless it got there.
+- Since items wait for the account, not the save, you can also move things between your own worlds: put it up from
+  one, take it back from another.

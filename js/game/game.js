@@ -417,8 +417,8 @@ export class Game {
   }
   // ------------------------------------------------------------------ co-op worlds (game/coop.js)
   coopSlot() { return 'coop_' + this.S.coop.id; }
-  // The world's speed: in a co-op world, its host's.
-  coopScale() { return this.S?.coop && this.coop?.on ? this.coop.timeScale() : this.settings.timeScale; }
+  // The world's speed: in a co-op world, the world's own (voted on: game/coopvote.js), online or not.
+  coopScale() { return this.S?.coop && this.coop ? this.coop.timeScale() : this.settings.timeScale; }
   // What the borderlands are built from: your flags, and in a co-op world what the other players own and have built
   // there too (their shops' signs, their guild houses: coopsync.js BUILT_FLAG).
   worldFlags() {
@@ -1027,6 +1027,7 @@ export class Game {
   }
   hourly(hour) {
     const S = this.S;
+    if (S.coop) this.coop?.vote?.snapshot(); // the world as it is at dawn, kept for a rewind (game/coopvote.js)
     if (this.runsWorld()) this.worldHourly(hour);
     this.careersHourly();
     this.lairHourly();

@@ -845,6 +845,7 @@ export class UI {
       <label>View distance <select id="vd">${[3, 4, 5, 6, 7].map((v) => `<option ${s.viewDistance === v ? 'selected' : ''} value="${v}">${v} chunks (${v * 32} blocks)</option>`).join('')}</select></label>
       <label>Render scale <select id="pr">${[0.75, 1, 1.25, 1.5, 2].map((v) => `<option ${s.pixelRatio === v ? 'selected' : ''} value="${v}">${v}×</option>`).join('')}</select></label>
       <label>Time flow <select id="ts">${[10, 20, 30].map((v) => `<option ${s.timeScale === v ? 'selected' : ''} value="${v}">${v}× (a day lasts ${Math.round(1440 / v)} real minutes)</option>`).join('')}</select></label>
+      ${this.g.S?.coop ? `<p class="muted" style="font-size:12px;margin:2px 0 8px">This is for your own worlds. A co-op world's clock runs at its own speed, ${this.g.coop.timeScale()}× now, which its host can change only by a vote of the members (co-op panel).</p>` : ''}
       <label>Camera sensitivity <input id="sens" type="range" min="0.4" max="2" step="0.1" value="${s.sens}"></label>
       <label class="chk"><input id="inv" type="checkbox" ${s.invertY ? 'checked' : ''}> Invert camera Y</label>
       <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>

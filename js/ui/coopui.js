@@ -6,6 +6,8 @@ import { MAX_MEMBERS } from '../game/coop.js';
 import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
+import { SPEEDS, needed } from '../game/coopvote.js';
+import { fmtDay, fmtClock } from '../sim/time.js';
 
 export function installCoopUI(UI) {
   const P = UI.prototype;
@@ -132,6 +134,7 @@ export function installCoopUI(UI) {
       ${C.on ? `<p>${C.host ? `Your world is open. Its code is <b class="code">${esc(C.code)}</b>: give it to the friends you want in.` : `In ${esc(C.hostName || 'the host')}'s world.`}</p>
       <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
       ${C.on ? this.partyHTML() : ''}
+      ${C.on ? this.worldVoteHTML() : ''}
       <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
       ${C.on ? `<h3>Chat</h3><div class="coopchat-log">${C.chat.slice(-30).map((l) => this.chatHTML(l)).join('')}</div>
       <form class="row" data-say><input maxlength="200" placeholder="Say something" style="flex:1"><button class="btn">Send</button></form>` : ''}
@@ -149,6 +152,64 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-open]', () => { this.close(); this.coopHost(); });
     this.bind(m, '[data-pleave]', () => { C.party.leave(); this.openCoopPanel(); });
     this.bind(m, '[data-pgo]', (d) => { C.party.letGo(d.pgo); this.openCoopPanel(); });
+    this.bind(m, '[data-vote]', (d) => { C.vote.vote(d.vote === 'y'); this.openCoopPanel(); });
+    this.bind(m, '[data-ask]', (d) => this.coopAskVote(d.ask));
+  };
+  // The world's clock and the votes (game/coopvote.js): the host asks, the other members vote.
+  P.worldVoteHTML = function worldVoteHTML() {
+    const g = this.g, C = g.coop, v = C.vote.v, sc = C.timeScale();
+    const others = (C.world?.members || []).filter((x) => x.key !== C.meKey).length;
+    let cur = '';
+    if (v) {
+      const can = C.guest && v.voters.includes(C.meKey), mine = C.vote.mine, left = Math.max(0, Math.ceil((v.until - Date.now()) / 1000));
+      cur = `<div class="pcard"><b>Vote:</b> ${esc(v.by)} asks to ${esc(v.text)}. <small>Yes ${v.yes.length} of ${v.need} needed · no ${v.no.length} · ${left} s left</small>
+        ${can && mine == null ? '<div class="row"><button class="btn small primary" data-vote="y">Vote yes</button><button class="btn small" data-vote="n">Vote no</button></div>' : can ? `<small> · you voted ${mine ? 'yes' : 'no'}</small>` : ''}</div>`;
+    }
+    return `<h3>The world</h3><p class="muted">The clock runs at ${sc}× (a day lasts ${Math.round(1440 / sc)} real minutes).</p>${cur}
+      ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="handoff">Hand over hosting…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
+      <p class="muted">Each needs ${others ? `a majority of the world's ${others} other member${others > 1 ? 's' : ''} (${needed(others)}) to vote yes, in the world` : 'nobody else: you are the only member'}. A rewind turns back the date and the story, never anyone's levels, items, coin, companions or what they own.</p>`
+      : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, hand over hosting or remove a member. Each needs a majority of all the other members to vote yes.</p>'}`;
+  };
+  // (the host) what to ask for
+  P.coopAskVote = function coopAskVote(kind) {
+    const g = this.g, C = g.coop, V = C.vote, back = { label: 'Cancel', fn: () => this.openCoopPanel() };
+    const ask = (k, arg) => { const why = V.propose(k, arg); this.toast(why || 'Asked: the other members vote now.', 4000); this.openCoopPanel(); };
+    if (V.v) { this.toast('A vote is under way already.'); return; }
+    if (kind === 'rewind') {
+      const ds = V.dawns(), now = g.S.t;
+      if (!ds.length) { this.toast('No dawn is kept yet: this device keeps the world as it is at each dawn (and when you first played it).', 5000); return; }
+      return this.choice('Turn the world back to which dawn? The date, the story, the people and the land go back; everyone keeps their levels, items, coin, companions and what they own.', [
+        ...ds.map((d) => { const h = (now - d.t) / 3600; return { label: `${fmtDay(d.t)}, ${fmtClock(d.t)} (${h < 24 ? `${Math.max(1, Math.round(h))} hour${Math.round(h) > 1 ? 's' : ''} ago` : `${(h / 24).toFixed(1)} days ago`})`, fn: () => ask('rewind', { day: d.day, t: d.t }) }; }), back]);
+    }
+    if (kind === 'speed') {
+      const sc = C.timeScale();
+      return this.choice(`The clock runs at ${sc}×. Ask for:`, [...SPEEDS.filter((s) => s !== sc).map((s) => ({ label: `${s}× (a day lasts ${Math.round(1440 / s)} real minutes)`, fn: () => ask('speed', { speed: s }) })), back]);
+    }
+    if (kind === 'handoff') {
+      const who = C.people();
+      if (!who.length) { this.toast('Nobody else is in the world: the new host must be.'); return; }
+      return this.choice('Who will host the world? Their game runs it from then on; everyone comes back in on their own game in a moment. They must vote yes too.', [...who.map((R) => ({ label: R.name, fn: () => ask('handoff', { key: R.key, name: R.name }) })), back]);
+    }
+    if (kind === 'remove') {
+      const who = (C.world?.members || []).filter((x) => x.key !== C.meKey);
+      if (!who.length) { this.toast('There are no other members.'); return; }
+      return this.choice('Remove which member? Their character leaves with them (kept on their device, not deleted), what they owned here is no longer held for them, and they can come back only if the host lets them in. They have no vote on it.', [...who.map((x) => ({ label: x.name, fn: () => ask('remove', { key: x.key, name: x.name }) })), back]);
+    }
+  };
+  // (a member) the host asks for a vote: a bar at the top, answered or left (not voting)
+  P.coopVoteAsk = function coopVoteAsk(v, cb) {
+    this.voteBox?.remove();
+    const box = this.voteBox = el('div', 'coopask', `<span><b>${esc(v.by)}</b> asks to ${esc(v.text)}. ${v.need} yes vote${v.need > 1 ? 's' : ''} needed.</span><button class="btn small primary" data-y>Vote yes</button><button class="btn small" data-n>Vote no</button>`);
+    this.root.appendChild(box);
+    this.g.sfx('toast');
+    const done = (yes) => { if (!box.isConnected) return; box.remove(); cb(yes); };
+    box.querySelector('[data-y]').onclick = () => done(true);
+    box.querySelector('[data-n]').onclick = () => done(false);
+    setTimeout(() => box.remove(), Math.max(1000, v.until - Date.now()));
+  };
+  // a vote began, was voted on or ended
+  P.coopVoteBar = function coopVoteBar(v, mine) {
+    if (!v || mine != null) { this.voteBox?.remove(); this.voteBox = null; }
   };
   // Your party of players, in the co-op panel: who is in it, how much each brings, and room left.
   P.partyHTML = function partyHTML() {

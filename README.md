@@ -1849,7 +1849,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       Fighting back costs nothing.
     - Not built: players on the wanted posters, and attacking a player who is offline.
   - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Travel and
-    crafting happen at once, and a guest's clock follows the host's. There is no waiting the hours away.
+    crafting happen at once, and a guest's clock follows the host's. There is no waiting the hours away. It runs at
+    the world's own speed (20× until the members vote otherwise), not the Time flow setting.
   - **Sleeping in a co-op world.** A full rest happens at once, but only in a bed of yours (a room you paid for, your
     house, your guild's base, your land) or in your own bedroll, which you can lay down anywhere (in the wild it
     keeps its risk of being woken by monsters). Anywhere else, "Lie down and sleep here": you lie there as the clock
@@ -1857,6 +1858,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     you move. Prayer at the Four's altar and at the dark altar is once a game day.
   - **What another player owns.** A shop or house another player has is marked as theirs and cannot be bought or
     rented, even while they are offline.
+  - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to one of the
+    last dawns (up to 7 days), to change the clock's speed (10×, 20× or 30×), to hand hosting to another member who is
+    in the world, or to remove a member. The others vote with a bar at the top of the screen; it passes with a
+    majority of *all* the other members voting yes (2 of 3, 3 of 4), within two minutes. A rewind turns back the date,
+    the story, the people and the land, never anyone's levels, items, coin, companions or what they own; it waits
+    until nobody is in a fight. Handing over hosting moves the world to the new host's game, and everyone comes back
+    in by themselves. A removed member's character leaves with them.
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
     to your account's online slots). Any member can open it again from Online and host it. If a member comes in with
     a newer copy than the host's (they played it since), the host takes theirs. A world runs in one place at a time:
@@ -4049,8 +4057,8 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and
-  premises another player owns. Not yet: votes, players on the wanted posters, offline activities, commissions
-  between players, players' guilds and lairs, and the Proving Ground across worlds.
+  premises another player owns, and votes. Not yet: players on the wanted posters, offline activities,
+  commissions between players, players' guilds and lairs, and the Proving Ground across worlds.
   Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
@@ -4188,8 +4196,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          floors a guest is taken to, their arches and who may enter (floor.js), co-op worlds
                          (coop.js), what they share (coopsync.js), parties between players (coopparty.js),
                          fighting together (coopbattle.js), falling (coopdeath.js), fighting players
-                         (cooppvp.js), the wild's monsters shared (coopmon.js) and the story's events for
-                         whichever player is there (coopstory.js)
+                         (cooppvp.js), the wild's monsters shared (coopmon.js), the story's events for
+                         whichever player is there (coopstory.js) and the members' votes (coopvote.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),

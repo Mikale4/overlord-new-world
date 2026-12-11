@@ -31,6 +31,7 @@ import { CoopDeath } from './coopdeath.js';
 import { CoopPvp } from './cooppvp.js';
 import { CoopMonsters } from './coopmon.js';
 import { CoopStory } from './coopstory.js';
+import { CoopVote } from './coopvote.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -74,6 +75,7 @@ export class Coop {
     this.pvp = new CoopPvp(g, this); // fighting other players (game/cooppvp.js)
     this.mon = new CoopMonsters(g, this); // the wild's monsters, shared between players (game/coopmon.js)
     this.story = new CoopStory(g, this); // the story's events, for whichever player is there (game/coopstory.js)
+    this.vote = new CoopVote(g, this); // the host's asks and the members' votes, the dawns kept (game/coopvote.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get on() { return !!this.role; }
@@ -202,8 +204,9 @@ export class Coop {
   }
   sendWelcome(P) {
     const g = this.g, S = g.S, W = this.world;
-    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, members: W.members, code: this.code }, time: S.t, scale: g.settings.timeScale, share: CS.whole(S, this.edits()), hostName: this.meName });
+    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName });
     this.say({ sys: `${P.name} has come into the world.` });
+    this.send('*', { k: 'members', members: W.members }); // (a new member: everyone's list of the members has them)
     g.ui.coopChanged?.();
   }
   // A newer copy of the world from someone coming in: the host's world becomes it (the host keeps their own
@@ -348,8 +351,9 @@ export class Coop {
     if (!(this.hostT > 0)) return null;
     return this.hostT + Math.min(2, (performance.now() - this.hostAt) / 1000) * (this.scale || 20);
   }
-  // The world's speed: the host's setting.
-  timeScale() { return this.guest ? this.scale || 20 : this.g.settings.timeScale; }
+  // The world's speed: the world's own (S.coopScale, shared), changed only by a vote (game/coopvote.js); a game day
+  // is 72 real minutes unless the members voted otherwise.
+  timeScale() { return +this.g.S?.coopScale || (this.guest && this.scale) || 20; }
 
   // ------------------------------------------------------------------ the world, piece by piece
   // The changed blocks of the borderlands, wherever they are kept now.

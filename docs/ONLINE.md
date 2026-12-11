@@ -63,8 +63,9 @@ was dropped for this.)
    (`js/game/coopdeath.js`, see Death); fighting players (`js/game/cooppvp.js`, see Fighting players); the wild's
    monsters shared (`js/game/coopmon.js`, see Inside the world); the story's events for whichever player is there
    (`js/game/coopstory.js`, see Inside the world); where a full rest is allowed and the once-a-day limits (see
-   Time); premises another player owns (see Inside the world).
-   **Next:** votes (see The host and votes).
+   Time); premises another player owns (see Inside the world); votes (`js/game/coopvote.js`, see The host and
+   votes).
+   **Next:** step 3.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -342,6 +343,34 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
 - **(suggested)** The world keeps a snapshot at each dawn for the last 7 days, so a rewind can go back up to 7 days.
 - **(suggested)** Other host requests, all by vote: the clock speed; handing the host role to another member.
 - **Removing a member from the world**, by vote. Their character leaves with them; it is not deleted.
+- **As built** (`js/game/coopvote.js`, `tests/coopvote.test.mjs`): the co-op panel has a section, The world, with
+  the clock's speed and, for the host, four asks: turn the world back, the clock's speed (10×, 20× or 30×), hand over
+  hosting, remove a member. One vote at a time; the other members are asked with a bar at the top of the screen
+  (Vote yes / Vote no) and have two minutes. It passes with a majority of *all* the world's other members voting yes
+  (1 of 1, 2 of 2, 2 of 3, 3 of 4, 5 of 9), and fails as soon as the members still able to vote could not carry it.
+  A member being removed has no vote on it; the member asked to host must vote yes themselves. The chat says who asked,
+  who voted which way and how it ended.
+  - **Turning the world back.** Every player's game keeps the shared world as it was at each dawn (6 am) of the last
+    7 days, and when they first played it, on their own device (the latest whole, the ones before as what changed
+    from each to the next), with that player's standing with the factions. The host picks one of the dawns its device
+    kept. Once it passes, and as soon as nobody is in a fight, a scene or down, the clock goes back to that dawn, and
+    with it the story (what has happened and how it came out, the world's flags), the people, the teams, nations,
+    markets, rumours and boards, and the blocks of the land. Kept as they are: chests (what came out of them is in
+    someone's pack), the canon pieces and World Items taken, seals broken, what players own, the pouches where players
+    fell, the clock's speed, and these people: anyone in a player's party, a player's guild or lair people, tenants and players'
+    children, a fiancé(e) or spouse, and anyone who was not there at that dawn. Each player's own character, pack,
+    coin, companions, quests and how each person regards them stay; their standing with the factions goes back to
+    what their own device kept for that dawn (if it kept it). The events after that dawn are to come again: everyone
+    is asked about them again. The dawns after it are dropped. First-time rewards are each player's own and do not
+    pay twice.
+  - **The clock's speed** is the world's own (shared), not the host's setting: 20× (a game day in 72 real minutes)
+    until the members vote otherwise. The Time flow setting is for solo worlds.
+  - **Handing over hosting.** The new host must be in the world. Once it passes the world closes on the old host's
+    game and opens on the new host's under the same code; everyone (the old host too) comes back in on their own game
+    within a few seconds, trying for up to a minute.
+  - **Removing a member**: gone from the members' list on every game, sent out of the world if they are in it (told
+    why), and what they owned is no longer held for them (others can buy their shop or house). They can come back in
+    only if the host lets them in again, like anyone new.
 
 ## The Proving Ground expansion (option A)
 

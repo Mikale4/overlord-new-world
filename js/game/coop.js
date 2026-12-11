@@ -26,6 +26,7 @@ import { animate, disposeModel } from '../render/models.js';
 import { keyFor } from './account.js';
 import { ownedFlags } from '../rpg/owned.js';
 import { CoopParty } from './coopparty.js';
+import { CoopBattle } from './coopbattle.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -64,6 +65,7 @@ export class Coop {
     this.handlers = new Map(); // what a message from another player (send) of each kind does: kind -> fn(fromKey, m)
     this.listeners = []; // [kind, fn]: what happens here ('left': a player has gone; 'reset': you are offline now)
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
+    this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get on() { return !!this.role; }
@@ -428,7 +430,7 @@ export class Coop {
   }
   avatar(pid, a) {
     let R = this.players.get(pid);
-    if (!R) { R = { pid, fol: new Map() }; this.players.set(pid, R); }
+    if (!R) { R = { pid, fol: new Map() }; this.players.set(pid, R); queueMicrotask(() => this.g.ui?.coopChanged?.()); } // (the count on the bar)
     R.key = a.k; R.name = clean(a.n, 20); R.av = a;
     if (a.c) R.char = a.c;
     for (const f of a.f || []) {
@@ -445,6 +447,7 @@ export class Coop {
     for (const F of R.fol.values()) this.dropModel(F);
     R.label?.remove();
     this.players.delete(pid);
+    this.g.ui?.coopChanged?.();
   }
   dropModel(R) { if (R.model) { this.g.r.scene.remove(R.model); disposeModel(R.model); R.model = null; R.modelKey = null; } }
   // Draw one body (a player, or one of their party) where it was last said to be, moving smoothly to it.
@@ -526,7 +529,8 @@ export class Coop {
     }
     if (this.syncT >= SYNC_EVERY) { this.syncT = 0; try { this.syncNow(); } catch (e) { console.error(e); } }
     try { this.party.update(); for (const fn of this.ticks || []) fn(dt); } catch (e) { console.error(e); }
-    const here = this.mapId();
+    // (in a fight, the field is drawn by the battle: the others' bodies in the world are not)
+    const here = g.mode === 'battle' ? '-' : this.mapId();
     for (const R of this.players.values()) {
       const shown = this.drawBody(R, dt, here);
       for (const F of R.fol.values()) { if (!shown) { if (F.model) F.model.visible = false; } else { F.av && (F.av.m = R.av.m); this.drawBody(F, dt, here); } }

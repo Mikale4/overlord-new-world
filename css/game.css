@@ -779,6 +779,7 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 /* ------------------------------------------------------------------ co-op (game/coop.js, ui/coopui.js) */
 .coopname { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 9px; background: rgba(12, 10, 16, 0.72); border: 1px solid rgba(90, 160, 224, 0.55); color: #cfe6ff; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .coopbar { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 31; padding: 3px 12px; border-radius: 12px; font-size: 12px; color: #cfe6ff; background: rgba(12, 18, 30, 0.82); border: 1px solid rgba(90, 160, 224, 0.6); cursor: pointer; white-space: nowrap; }
+body.inbattle .coopbar { top: auto; bottom: 8px; left: 8px; transform: none; opacity: 0.8; } /* (in a fight the turn order has the top) */
 .coopask { position: fixed; left: 50%; top: 34px; transform: translateX(-50%); z-index: 45; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 8px; background: linear-gradient(180deg, rgba(24, 30, 44, 0.97), rgba(12, 14, 22, 0.97)); border: 1px solid rgba(90, 160, 224, 0.7); box-shadow: 0 6px 18px rgba(0,0,0,0.5); max-width: 94vw; }
 .coopask .btn { margin: 0; }
 .coopchat { position: fixed; left: 10px; bottom: 120px; width: min(360px, 60vw); display: flex; flex-direction: column; gap: 3px; z-index: 15; pointer-events: none !important; }
@@ -791,4 +792,4 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 .modal.coop .code, .coop b.code { font-family: monospace; font-size: 1.25em; letter-spacing: 0.12em; color: var(--gold2); }
 .modal.coop .pcard .row { margin-top: 4px; }
 body.coop .toasts { top: 38px; }
-@media (max-width: 700px) { .coopbar { top: auto; left: 8px; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: 52vw; overflow: hidden; text-overflow: ellipsis; } body.coop .toasts { top: 12px; } .coopchat { bottom: 200px; width: 64vw; } .coopchat > div { font-size: 12px; } }
+@media (max-width: 700px) { body.inbattle .coopbar { display: none; } .coopbar { top: auto; left: 8px; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: 52vw; overflow: hidden; text-overflow: ellipsis; } body.coop .toasts { top: 12px; } .coopchat { bottom: 200px; width: 64vw; } .coopchat > div { font-size: 12px; } }

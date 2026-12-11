@@ -137,6 +137,7 @@ export class Battle {
     this.war = o.war ? this.warSetup(o.war) : null;
     this.opening();
     if (this.coming.length) this.emit({ type: 'text', text: `The noise carries. More are on their way: ${countNames(this.coming)}.` });
+    this.begun = true;
   }
   // Effects of the starting positions: rain and water soak, ambushers begin hidden, and a side that struck
   // before the other knew it was there gets a full round before anyone on the other side moves. Those it caught
@@ -234,7 +235,18 @@ export class Battle {
     this.checkEnd();
   }
 
-  add(u) { this.units.push(u); return u; }
+  // A unit onto the field. One called up once the fight is on (a summons, the risen dead) gets a name counted from
+  // the battle's own tally, not a random one, so every game playing the same fight (a co-op battle: game/coopbattle.js)
+  // knows it by the same name; it answers to whoever its summoner answers to.
+  add(u) {
+    if (this.begun && u.summoner) {
+      u.uid = `${u.uid.replace(/_[a-z0-9]{1,6}$/, '')}_b${(this.addSeq = (this.addSeq || 0) + 1)}`;
+      const s = this.units.find((v) => v.uid === u.summoner);
+      if (s?.owner) u.owner = s.owner;
+    }
+    this.units.push(u);
+    return u;
+  }
   idx(x, z) { return z * this.grid.w + x; }
   inside(x, z) { return x >= 0 && z >= 0 && x < this.grid.w && z < this.grid.h; }
   h(x, z) { return this.grid.height[this.idx(x, z)]; }
@@ -743,7 +755,7 @@ export class Battle {
   }
   // Does u's side hold this item: worn by someone on it, or in the party's pack (Ouroboros copies a World Item's power)?
   sideHolds(u, id) {
-    if (this.inv?.some((s) => s.id === id && s.n > 0) && u.side === 'ally') return true;
+    if (this.bag(u)?.some((s) => s.id === id && s.n > 0) && u.side === 'ally') return true;
     return this.units.some((v) => v.alive && v.side === u.side && ((v.ref?.equip && Object.values(v.ref.equip).includes(id)) || v.carries?.includes(id)));
   }
   targetCells(u, id, fx = u.x, fz = u.z) {
@@ -1587,10 +1599,12 @@ export class Battle {
   }
 
   // ---------------------------------------------------------------- items
+  // The bag a unit's items come out of: the party's, or in a co-op battle (game/coopbattle.js) its own player's.
+  bag(u) { return this.invs ? (this.invs[u.owner] ||= []) : this.inv; }
   useItem(u, itemId, tx, tz) {
     const it = ITEMS[itemId];
     if (!it?.use?.battle || u.acted) return false;
-    const stack = this.inv.find((s) => s.id === itemId);
+    const inv = this.bag(u), stack = inv.find((s) => s.id === itemId);
     if (!stack) return false;
     const U = it.use;
     const t = this.unitAt(tx, tz);
@@ -1600,7 +1614,7 @@ export class Battle {
       if (this.has(u, 'silence')) return false; // a scroll is read aloud
       const cells = this.targetCells(u, abId);
       if (!cells.some(([x, z]) => x === tx && z === tz)) return false;
-      stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+      stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
       u.acted = true;
       // a scroll carries its own power: anyone reading it casts at least as well as its tier
       const save = { matk: u.s.matk, natk: u.s.natk, heal: u.s.heal }, floor = 4 + ab.tier * 6;
@@ -1612,7 +1626,7 @@ export class Battle {
     // the Goblin General's Horn (data/canon_items.js): a troop answers and fights for the rest of the battle
     if (U.summon) {
       if (!this.summonCells(u).some(([x, z]) => x === tx && z === tz)) return false;
-      stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+      stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
       u.acted = true;
       this.emit({ type: 'act', uid: u.uid, ability: 'item', item: itemId, tx, tz, anim: 'cast', text: `${u.name} blows the ${it.name}.` });
       this.doSummon(u, { summon: U.summon }, tx, tz);
@@ -1622,14 +1636,14 @@ export class Battle {
     if (U.hourglass) {
       const spent = Object.keys(u.uses).filter((id) => ABILITIES[id]?.superTier && u.uses[id] > 0);
       if (!spent.length) return false;
-      stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+      stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
       for (const id of spent) u.uses[id] = 0;
       this.emit({ type: 'text', text: `${u.name} turns the ${it.name}. The time a super-tier spell needs runs out in a moment.` });
       return true;
     }
     if (U.flee) {
       if (!this.canFlee) return false;
-      stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+      stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
       u.acted = true;
       this.emit({ type: 'text', text: 'Smoke billows across the field. Your party slips away.' });
       this.state = 'fled';
@@ -1637,7 +1651,7 @@ export class Battle {
     }
     if (U.dmg) {
       if (cheb(u.x, u.z, tx, tz) > (U.range || 4)) return false;
-      stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+      stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
       u.acted = true;
       this.emit({ type: 'act', uid: u.uid, ability: 'item', item: itemId, dtype: U.dtype, aoe: U.aoe || 0, tx, tz, anim: 'shoot', text: `${u.name} throws ${it.name}.` });
       for (let z = tz - (U.aoe || 0); z <= tz + (U.aoe || 0); z++) for (let x = tx - (U.aoe || 0); x <= tx + (U.aoe || 0); x++) {
@@ -1652,7 +1666,7 @@ export class Battle {
       return true;
     }
     if (!t || this.hostile(u, t) || cheb(u.x, u.z, tx, tz) > 1) return false;
-    stack.n--; if (stack.n <= 0) this.inv.splice(this.inv.indexOf(stack), 1);
+    stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
     u.acted = true;
     this.emit({ type: 'act', uid: u.uid, ability: 'item', item: itemId, tx, tz, tuid: t.uid, anim: 'cast', text: `${u.name} uses ${it.name}${t !== u ? ' on ' + t.name : ''}.` });
     const undead = t.tags.includes('undead');
@@ -1674,8 +1688,25 @@ export class Battle {
     const mine = this.alive('ally'), theirs = this.alive('enemy');
     const avg = (a) => a.reduce((s, v) => s + this.speedOf(v), 0) / Math.max(1, a.length);
     const ch = clamp(0.45 + (avg(mine) - avg(theirs)) * 0.05 + this.fleeBonus, 0.1, 0.9);
-    if (this.rng.chance(ch)) { this.state = 'fled'; this.emit({ type: 'text', text: 'You break away and flee!' }); return true; }
+    if (this.rng.chance(ch)) {
+      if (this.shared) return this.fleeOne(u);
+      this.state = 'fled'; this.emit({ type: 'text', text: 'You break away and flee!' }); return true;
+    }
     this.emit({ type: 'text', text: 'You try to flee, but the enemy cuts you off!' });
+    return true;
+  }
+
+  // A co-op battle (game/coopbattle.js): the player who broke away goes, with all of theirs; the fight goes on for the
+  // others. Once nobody of your side is left on the field, it is over for everyone: they got away.
+  fleeOne(u) {
+    const who = u.owner;
+    for (const v of this.units) if (v.alive && v.side === 'ally' && v.owner === who) {
+      v.alive = false; v.left = true; this.fled.push(v);
+      this.emit({ type: 'flee', uid: v.uid, run: true, text: `${v.name} breaks away from the fight.` });
+    }
+    (this.gone ||= []).push(who);
+    if (this.cur && !this.cur.alive) this.cur = null;
+    if (!this.units.some((v) => v.alive && v.side === 'ally' && !v.summoner)) { this.state = 'fled'; this.emit({ type: 'text', text: 'Everyone has broken away from the fight.' }); }
     return true;
   }
 

@@ -58,9 +58,12 @@ was dropped for this.)
    The co-op clock (see Time) is in: it never stops or jumps, a guest's clock follows the host's, and sleeping,
    travel and crafting happen at once. Not yet: the rules for *where* a full rest is allowed (the bedroll), the
    once-a-day limits.
-2. **Next:** story events reaching guests who are there (now the host's game runs them: guests see what came of
-   them but are not asked to take part); monsters shared (now each player has their own); parties between players;
-   battles together; fighting players; death; votes; stopping a player buying premises another player owns.
+2. **Done so far:** messages between players and the player menu (walk up to a player, press Use: say something to
+   them alone, invite them, ask to join, join or watch their fight, look at them); parties between players
+   (`js/game/coopparty.js`); battles together (`js/game/coopbattle.js`, see Battles).
+   **Next:** story events reaching guests who are there (now the host's game runs them: guests see what came of
+   them but are not asked to take part); monsters shared (now each player has their own); fighting players; death;
+   votes; stopping a player buying premises another player owns.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -97,6 +100,14 @@ was dropped for this.)
     move the whole party, with a notice to the other players. Anyone can leave the party at any time.
   - Each party member gets full XP (no splitting), as now. In battle each player controls their own character and
     their own NPCs; the leader cannot control another player's character.
+  - **As built** (`js/game/coopparty.js`): invite or ask from the player menu (an ask goes to the party's leader);
+    the answer is a bar at the top of the screen, and an invitation lapses after a minute. A player takes one place
+    under the leader's room (Game.maxParty); their companions come while there is room, and the rest wait at their
+    home if they have one, otherwise where they stand, until their player leaves the party. When the leader teleports
+    or goes abroad or back, the members who were within 40 m come along (not into the Tomb, onto the long road or onto
+    someone's land: they are told where the leader went). Anyone can leave; the leader can let a member go; if the
+    leader leaves or drops out, the next member leads. A full party makes room the usual way: the leader sends a
+    companion to wait (Party menu) or lets a player go.
 - **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
   Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
   part of anyone's lair: a guild and a lair are separate sides, never both.
@@ -133,6 +144,32 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **If a player does nothing for 2 minutes on their turn, Auto takes over for them.** **(suggested)** It keeps playing
   for them until they touch the controls again.
 - **(suggested)** Enemies grow with the number of players, the way the Tomb's defenders already size to the party.
+
+**As built** (`js/game/coopbattle.js`, `tests/coopbattle.test.mjs`):
+- A fight belongs to the player who started it. It brings in the members of their party within 30 m, on the same
+  map and free (not in a menu, a conversation, a scene or another fight), each with the companions with them. Any
+  other player can ask from the player menu to join a fight already on (their people step onto the field at the edge
+  nearest them) or to watch it. Duels, the arena, the war, the Tomb, the story's set pieces, raids and fights on
+  someone's land stay private.
+- **Lockstep.** The battle engine is deterministic (its dice are a seeded generator), so the owner's game sends the
+  whole battle once and every game plays it from there: the enemies' turns and the companions on Auto are worked out
+  alike on each. What a player does on their turn goes to the owner's game, which numbers everyone's orders into one
+  sequence and sends each to every game in the fight; each plays them in order. After every order each game compares
+  a fingerprint of its battle with the owner's; a game that has drifted is sent the owner's battle as it stands. A
+  player joining part way comes in at a turn every game reaches alike.
+- Each player commands their own character and companions and uses their own bag. The enemies get a quarter as much
+  health again for each player after the first.
+- Auto: 2 minutes idle on your turn and Auto plays it, and goes on playing your turns until you press Take over. A
+  player who drops out of the world is played by Auto to the end.
+- Fleeing takes only you and yours out; the fight goes on for the others. If the owner leaves, they hand the fight
+  to the next player in it (or, if the owner drops out of the world, the next player takes it on).
+- Rewards on each player's own game: full XP for every kill (no split), the coin split evenly between the players
+  who stayed to the end, the items dealt out in turn (in the same order on every game). Each player's real character
+  and bag take what the fight did to the copy it played with (charges, things used). A story foe's consequences count
+  for the owner.
+- **Not built:** simultaneous turns. Players' turns are taken one after another, as in solo.
+- Not yet: a player whose characters all fall in a fight that is lost still dies as in solo (the co-op death rules
+  below are next).
 
 ### Offline activities
 - Each player sets what their character does while they are offline. Online players see the character in real time.

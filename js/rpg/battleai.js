@@ -896,9 +896,10 @@ export const BattleAI = {
 
   // ------------------------------------------------------------ items (the party's shared pack)
   itemPlans(u, reach, C, start = reach[0]) {
-    if (u.side !== 'ally' || u.kind !== 'char' || u.acted || !this.inv?.length) return [];
+    const bag = this.bag(u);
+    if (u.side !== 'ally' || u.kind !== 'char' || u.acted || !bag?.length) return [];
     const out = [];
-    for (const stack of this.inv) {
+    for (const stack of bag) {
       const it = ITEMS[stack.id], U = it?.use;
       if (!U?.battle || stack.n <= 0) continue;
       const price = Math.min(30, (it.value || 50) / 40); // dear things are kept for when they matter

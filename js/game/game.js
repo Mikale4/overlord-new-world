@@ -2097,6 +2097,8 @@ export class Game {
     if (this.aboard) this.aboard.alight(); // nobody fights from the bench
     const pos = this.player.body.pos;
     const { sun } = this.battleCtx();
+    // in a co-op world, the players of your party who are near come into it (game/coopbattle.js)
+    const share = this.coop?.battle?.shareable(o) ? this.coop.battle.joiners() : [];
     // o.solo: you alone (a duel); your companions stand and watch
     const allies = o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, [...o.enemies, ...(o.coming || [])]);
     for (const a of o.allies || []) allies.push(a);
@@ -2124,6 +2126,7 @@ export class Game {
     const hintAt = (wx, wz) => ({ x: Math.floor(wx) - grid.ox, z: Math.floor(wz) - grid.oz });
     allies[0].hint = anchor;
     for (const u of allies.slice(1)) { const e = u.ent || this.entities.list.find((x) => x.kind === 'comp' && x.compId === u.uid); if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z); }
+    if (share.length) { const ctx = this.battleCtx(); for (const u of allies) u.owner = this.coop.meKey; for (const J of share) allies.push(...this.coop.battle.unitsFor(J, ctx, hintAt)); }
     // soldiers of the war's two lines stand in their ranks (u.whint: world blocks)
     for (const u of [...allies.slice(1), ...o.enemies]) if (u.whint && !u.hint) u.hint = hintAt(u.whint.x, u.whint.z);
     for (const u of [...o.enemies, ...(o.neutrals || [])]) {
@@ -2149,6 +2152,8 @@ export class Game {
     // none of them on ground your side can get to (across deep water, beyond a wall or a drop): there is no fight to
     // be had from here (a battle with nobody in it would never end)
     if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }
+    battle.meta = o.meta || {};
+    if (share.length) this.coop.battle.begin(battle, share);
     // indoors, the walls over head height are cut away so the camera can look down into the room: the room you are
     // in, or one the caller names (o.cut: a room of the Tomb, game/raid.js, which is no building of the world's plan)
     this.battleCut = o.cut || indoors;
@@ -2160,7 +2165,6 @@ export class Game {
       for (const u of battle.units) if (u.side === 'enemy') u.statuses = u.statuses.filter((x) => x.id !== 'hidden');
     }
     battle.onEnd = o.onEnd;
-    battle.meta = o.meta || {};
     this.battle = battle;
     this.mode = 'battle';
     this.input.clearMove();
@@ -2188,16 +2192,55 @@ export class Game {
     this.battleView.start(battle);
     return battle;
   }
-  endBattle(battle) {
-    const S = this.S;
-    if (battle.meta?.spectate) { this.endSpectate(battle); return; }
+  // (co-op) the end of a fight you watched: back to where you stood, and nothing else
+  coopWatchEnd(battle) {
     this.battleView.end();
     this.battleCut = null;
     this.mode = 'explore';
     for (const e of this.hidden || []) { e.battleHidden = false; e.model.visible = true; }
     this.hidden = [];
     this.player.model.visible = true;
-    const res = battle.results();
+    if (this.battle === battle || (battle.coopOf && this.battle === battle.coopOf)) this.battle = null;
+    this.ui.showHUD();
+  }
+  // (co-op) into another player's fight: their battle as it stands, played here as on their game (game/coopbattle.js)
+  coopEnterBattle(b) {
+    if (this.ui.modal) this.ui.close(true);
+    if (this.mode === 'dialogue') this.endTalk?.();
+    if (this.aboard) this.aboard.alight();
+    this.autosave('battle', true);
+    this.battle = b; this.mode = 'battle';
+    this.battleCut = null;
+    if (!b.coop?.watch) this.saviorLent = this.saviorLend(); // (game/coopbattle.js settle brings back what it grew)
+    this.input.clearMove();
+    const G = b.grid;
+    this.hidden = [];
+    for (const e of this.entities.list) {
+      const dx = e.body.pos.x - (G.ox + G.w / 2), dz = e.body.pos.z - (G.oz + G.h / 2);
+      if (e.scenery) continue;
+      if (Math.abs(dx) < G.w / 2 + 3 && Math.abs(dz) < G.h / 2 + 3) { e.model.visible = false; e.battleHidden = true; this.hidden.push(e); }
+    }
+    this.player.model.visible = false;
+    this.ui.hideHUD();
+    if (!b.coop?.watch) this.S.stats.battles++;
+    this.battleView.start(b, { resume: true });
+  }
+  endBattle(battle) {
+    const S = this.S;
+    if (battle.meta?.spectate) { this.endSpectate(battle); return; }
+    // a co-op fight (game/coopbattle.js): yours are the units you brought (u.owner), and the fight's story belongs to
+    // the one who started it (lead); one you only watched gives nothing
+    const co = battle.shared ? battle.coop : null, me = this.coop?.meKey, lead = !co || !battle.unpacked;
+    if (co?.watch) { this.coopWatchEnd(battle); return; }
+    if (co) this.coop.battle.settle(battle);
+    const theirs = (u) => co && u.owner && u.owner !== me;
+    this.battleView.end();
+    this.battleCut = null;
+    this.mode = 'explore';
+    for (const e of this.hidden || []) { e.battleHidden = false; e.model.visible = true; }
+    this.hidden = [];
+    this.player.model.visible = true;
+    const res = co ? this.coop.battle.share2(battle, battle.results()) : battle.results();
     // in the arena what the beasts carried and the gladiators' purses belong to the house: the prize is what you get
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
@@ -2205,6 +2248,7 @@ export class Game {
     // copy vitals and deeds back to characters (a duel was yours alone: so is what it teaches)
     const chars = battle.meta?.solo ? [S.player] : this.partyChars();
     for (const u of battle.units) {
+      if (theirs(u)) continue; // another player's: their own game sees to them
       if (u.madeRef) { // a beast or undead you made, fighting in its own body
         const c = u.ref, d = CH.derived(c);
         c.hp = u.alive ? Math.max(1, Math.round(d.maxHp * u.hp / u.maxHp)) : 1;
@@ -2242,7 +2286,7 @@ export class Game {
         if (!S.slain[u.mid] && MONSTERS[u.mid] && !firsts.includes(u.mid)) { firsts.push(u.mid); firstXp += Math.round(got * MS.FIRST_KILL); }
         S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
         S.stats.kills++;
-        if (MONSTERS[u.mid]?.unique) { if (this.storyYields(u.mid)) yields.push(u.mid); else this.uniqueKilled(u.mid); }
+        if (MONSTERS[u.mid]?.unique && lead) { if (this.storyYields(u.mid)) yields.push(u.mid); else this.uniqueKilled(u.mid); }
       }
       // people who fought you as characters (rival adventurers): as much as a monster of their level and more,
       // for the classes and gear they fought with
@@ -2252,7 +2296,7 @@ export class Game {
       }
       if (battle.meta?.spar) xp = Math.round(xp * 0.3); // a bout in the yard teaches something, not what a real fight would
       // a team out with you took its part of the fight: and of what it taught
-      const helpers = battle.units.filter((u) => u.side === 'ally' && u.npcRec && !battle.meta?.solo).length;
+      const helpers = battle.units.filter((u) => u.side === 'ally' && u.npcRec && !battle.meta?.solo && !theirs(u)).length;
       if (helpers) xp = Math.round(xp * chars.length / (chars.length + helpers));
       const share = xpShare(xp, chars.length);
       for (const c of chars) {
@@ -2269,9 +2313,9 @@ export class Game {
       for (const c of chars) if (CH.feedBone(c)) this.journal(`The White Dragon Bone hardens around ${c.name}. Something is missing from ${c === S.player ? 'your' : 'their'} thoughts (Intelligence ${c.attrs.int}).`);
       res.coin = Math.round(res.coin * PER.coinMul(chars)); // a greedy companion picks every corpse clean
       // Gazef carries the Kingdom's treasures from the muster for the Katze Plains on (data/treasure.js)
-      if (!battle.meta?.duel && dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
+      if (lead && !battle.meta?.duel && dayOf(S.t) >= TRE.GAZEF_TREASURES.from && battle.units.some((u) => u.mid === 'gazef' && u.side === 'enemy' && !u.alive)) for (const id of TRE.GAZEF_TREASURES.items) res.items.push([id, 1]);
       // a commissioned adventurer who takes a cut of the purse (sim/commission.js share) takes it here
-      const cut = Math.round(res.coin * battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec).reduce((s, u) => s + (CM.contract(S, u.npcRec.id)?.share || 0), 0));
+      const cut = Math.round(res.coin * battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec && !theirs(u)).reduce((s, u) => s + (CM.contract(S, u.npcRec.id)?.share || 0), 0));
       if (cut > 0) { res.coin -= cut; summary.push(`${fmtCoins(cut)} to your hire`); }
       S.coin += res.coin;
       for (const [id, n] of res.items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
@@ -2290,13 +2334,13 @@ export class Game {
     }
     this.horseInFight = false;
     // those of a team out with you who went down go home to mend (sim/teamup.js drop); the rest go on with you
-    if (S.teamUp) for (const u of battle.units) if (u.side === 'ally' && u.npcRec && !u.alive && S.teamUp?.ids.includes(u.npcRec.id)) {
+    if (S.teamUp) for (const u of battle.units) if (u.side === 'ally' && u.npcRec && !u.alive && !theirs(u) && S.teamUp?.ids.includes(u.npcRec.id)) {
       const n = TU.drop(S, u.npcRec.id, S.t);
       if (n) this.journal(`${n.name} is hurt too badly to go on, and makes for town to mend.${S.teamUp ? '' : ` ${S.teams[n.team]?.name || 'The team'} are out of the job.`}`, true);
     }
     if (battle.state === 'defeat' && S.teamUp && !battle.meta?.duel) this.teamUpEnd('beaten');
     // the commissioned (sim/commission.js): the fight counts against their contract, a boss as two for most of them
-    const took = battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec).map((u) => ({ id: u.npcRec.id, alive: u.alive || !!u.left }));
+    const took = battle.units.filter((u) => u.side === 'ally' && u.hired && u.npcRec && !theirs(u)).map((u) => ({ id: u.npcRec.id, alive: u.alive || !!u.left }));
     if (took.length) {
       const boss = battle.units.some((u) => u.side === 'enemy' && (u.boss || MONSTERS[u.mid]?.unique));
       for (const r of CM.afterBattle(S, took, boss, S.t)) {
@@ -2312,7 +2356,7 @@ export class Game {
     else if (battle.onEnd) battle.onEnd(res, battle);
     if (battle.state === 'defeat') this.defeat(battle);
     this.refreshPlayerModel();
-    if (this.battle === battle) this.battle = null;
+    if (this.battle === battle || (battle.coopOf && this.battle === battle.coopOf)) this.battle = null;
     // the HUD (and on touch screens the Menu/Use/Jump buttons) was hidden for the battle: bring it back,
     // unless the battle killed you or its ending started another fight
     if (this.mode !== 'dead' && this.mode !== 'battle') this.ui.showHUD();

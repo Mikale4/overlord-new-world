@@ -1773,6 +1773,38 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Seeing each other.** Everyone walks, rides and leads their followers in everyone else's world, with a name over
     their head. Chat with Y, or in the co-op panel (click the bar, or System > co-op), which also shows who is here
     and the world's members.
+  - **Meeting another player.** Walk up to them and press Use: the same menu as for anyone else. Say something to
+    them alone (only they see it), invite them into your party or ask to join theirs, join or watch their fight if
+    they are in one, or look at them (their race, classes and what they wear).
+  - **Parties between players** (`js/game/coopparty.js`). Invite a player, or ask to join theirs (asked of its
+    leader); they answer with a bar at the top of the screen, and an invitation lapses after a minute. A player takes
+    one place in the party, as a companion does, under the leader's normal room (you plus 3, more with a guild, a lair
+    or barracks). The companions a player brings come only while there is room; the rest wait at home, or where they
+    stand, until that player leaves the party. Where the leader goes the party goes: when the leader teleports, or goes
+    abroad or back, every member who was within 40 m of them comes along, with a word in their journal (not into the
+    Tomb, onto the long road or onto someone's land: they are told where the leader went instead). Anyone can leave
+    whenever they like; the leader can let a member go. If the leader leaves or drops out of the world, the next member
+    leads. The co-op panel shows your party.
+  - **Fighting together** (`js/game/coopbattle.js`). A fight a player starts brings in the members of their party
+    who are within 30 m, on the same map and free (not in a menu, a conversation or another fight), each with the
+    companions with them. Every game in the fight plays the same battle: the engine is deterministic, the enemies'
+    turns are worked out alike on each game, and what each player does on their turn goes through the game of the
+    player who started the fight, which puts everyone's orders in one sequence. After every order each game checks
+    its battle against that one, and a game that has drifted is sent the battle as it stands and goes on from there.
+    - Each player commands only their own character and companions, and uses their own bag.
+    - The enemies are tougher for each player after the first: a quarter as much health again for each.
+    - A player who does nothing for 2 minutes on their turn has it played by Auto, which goes on playing their turns
+      until they press Take over. One who drops out of the world is played by Auto to the end.
+    - Another player can join a fight already under way from the player menu (their people step onto the field at
+      the edge nearest them), or only watch it, and stop watching whenever they like. Duels, the arena, the war, the
+      Tomb, the story's set pieces and fights on someone's own land are not open to others.
+    - Fleeing takes only you and yours out; the fight goes on for the rest. If the player who started it leaves, the
+      next player in it takes it on.
+    - Afterwards each player's own game pays them: full XP for every kill (no split), the coin split evenly between the
+      players who stayed to the end, and the items dealt out in turn. Your character and bag keep what the fight did
+      to them. A story foe beaten in the fight counts for the player who started it.
+    - Not built: the suggested simultaneous turns (players whose turns come back to back acting at the same time).
+      Turns are taken one after another, as in solo.
   - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Sleeping,
     travel, crafting and waiting happen at once (sleep heals as it does now), and a guest's clock follows the
     host's.
@@ -3965,11 +3997,12 @@ Levels are not on the list: you need what the things above need, and no more.
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Online co-op is the first step** (see docs/ONLINE.md). Not yet: story events reaching guests (the host's game
-  plays them out; guests find what came of them but are not asked to take part), monsters shared between players
-  (each player meets their own), parties between players, battles together, fighting other players, the co-op
-  rules for death and for where a full rest is allowed, votes, and stopping a player buying premises another player
-  owns.
+- **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
+  players and fighting monsters together. Not yet: story events reaching guests (the host's game plays them out;
+  guests find what came of them but are not asked to take part), monsters shared between players (each player meets
+  their own: a party member pulled into your fight fights your monsters), fighting other players, the co-op rules
+  for death (in a co-op world death still ends the game as in solo) and for where a full rest is allowed, votes, and
+  stopping a player buying premises another player owns. Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
   Gate from inside the Tomb as its guest, but not on another night: the story fixes it. Dragon Hunt's second way in
@@ -4104,7 +4137,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          (saveio.js), accounts (account.js), inside the Tomb (tomb.js), a floor's people at their days
                          (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js), the other
                          floors a guest is taken to, their arches and who may enter (floor.js), co-op worlds
-                         (coop.js) and what they share (coopsync.js)
+                         (coop.js), what they share (coopsync.js), parties between players (coopparty.js) and
+                         fighting together (coopbattle.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
@@ -4124,7 +4158,7 @@ js/data/                 races, classes, abilities, items, monsters, blocks, the
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
 js/ui/                   all menus and screens, the mini-map and town maps (minimap.js), the co-op screens
-                         (coopui.js)
+                         (coopui.js: the co-op panel, the player menu, prompts between players)
 js/net/link.js           online co-op's connections (PeerJS) and the list of open worlds (MQTT)
 js/cine/                 the cinematic and world-event engine: scene format and validator (format.js), compiler
                          (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world

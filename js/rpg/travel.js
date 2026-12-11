@@ -11,7 +11,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Where the roads leave the map, and which lands they lead to.
 export const EDGES = {
-  edge_w: { dests: ['capital'], r: 22 },
+  edge_w: { dests: ['capital', 'holy'], r: 22 },
   edge_e: { dests: ['arwintar', 'argland'], r: 22 },
   edge_s: { dests: ['theocracy'], r: 22 },
   mountains: { dests: ['dwarves'], r: 45 },
@@ -59,6 +59,7 @@ const AMBUSH = {
   argland: [['troll', 2], ['ogre', 0], ['dire_wolf', -1]],
   theocracy: [['bandit', 0], ['dire_wolf', 0], ['dire_wolf', 0], ['bandit_archer', 0]],
   dwarves: [['quagoa', 0], ['quagoa', 0], ['quagoa', 1], ['quagoa_lord', 3]],
+  holy: [['bandit', 0], ['bafolk_warrior', 0], ['bafolk_archer', 0], ['bafolk_warrior', 1]],
 };
 const AMBUSH_TEXT = {
   capital: 'Robbers on the West Road',
@@ -66,6 +67,7 @@ const AMBUSH_TEXT = {
   argland: 'Monsters in the eastern hills',
   theocracy: 'Ambush on the South Road',
   dwarves: 'Quagoa on the mountain trail',
+  holy: 'Raiders on the road to the Holy Kingdom',
 };
 export function ambushParty(dest, lvl, rng) {
   const list = AMBUSH[dest] || AMBUSH.capital, n = clamp(2 + Math.floor(rng() * 3), 2, list.length);
@@ -84,6 +86,7 @@ export const CITIES = {
       [0, 'The Blue Roses, an adamantite team, take on the jobs the nobles do not want spoken of.'],
       [60, 'Demons attacked the capital! A demon emperor called Jaldabaoth raised a wall of fire through the merchant district before Momon of E-Rantel drove him off.'],
       [165, 'Every family in the capital has lost someone at the Katze Plains. Nobody speaks the Sorcerer King\'s name aloud.'],
+      [200, 'The demon Jaldabaoth is in the Holy Kingdom now, with an army of demi-humans. Better them than us, people say, and then look ashamed of it.'],
     ],
   },
   arwintar: {
@@ -98,6 +101,7 @@ export const CITIES = {
       [88, 'A noble is hiring worker teams for a tomb nobody has explored, out in the Kingdom. Foresight took the job.'],
       [101, 'The worker teams a noble hired to explore a strange new tomb in the Kingdom never came back. Not one of them.'],
       [140, 'The Emperor has allied with a magic caster king called Ainz Ooal Gown. People say the Emperor has not slept well since.'],
+      [183, 'The Emperor has asked the Sorcerer King to take the Empire as his vassal. The Empire answers to an undead king now, and nobody in Arwintar says it aloud.'],
     ],
   },
   theocracy: {
@@ -131,6 +135,24 @@ export const CITIES = {
       [0, 'Every hundred years, beings from beyond this world appear. Some save it. Some nearly destroy it. The dragons watch for them.'],
       [0, 'Long ago, the Eight Greed Kings killed nearly every dragon lord. Their floating city still hangs in the southern desert.'],
       [120, 'A suit of white armour walks the roads, asking travellers about a white tomb in the Kingdom\'s grasslands.'],
+    ],
+  },
+  // Elmsport (this game's town). What its people say follows the story's war in the north (sim/director.js holy_*).
+  holy: {
+    inn: 22, innName: 'The Lantern and Anchor', shop: ['holy_water', 'holy_symbol', 'holy_mace', 'salt', 'potion_healing', 'mana_potion', 'antidote', 'kite_shield', 'longbow_steel', 'longbow_mithril', 'fullplate_steel', 'scroll_holy_light_spell', 'rations'],
+    special: ['front'],
+    rumours: [
+      [0, 'The Great Wall runs the length of the eastern hills. Every family in the north has sent someone to stand on it.'],
+      [0, 'The demi-human tribes of the Abelion Hills fight each other more than they fight us. Thank the gods for that.'],
+      [0, 'The Holy Queen Calca is the first woman to wear the crown. Not every noble in the south likes it.'],
+      [0, 'The paladins of the Holy Kingdom answer to Remedios Custodio, the Holy Knight Commander. Nobody in the Holy Kingdom is better with a sword, they say, and nobody worse at listening.'],
+      [196, 'The Wall has fallen! A demon called Jaldabaoth led the hill tribes over it, all of them together. The north is burning.'],
+      [198, 'Refugees from the north fill the harbour. They say the demi-humans hold the cities, and keep the people in camps.'],
+      [205, 'The Holy Knight Commander has gone to the Sorcerer Kingdom to beg for help. To beg an undead king for help!'],
+      [209, 'The Sorcerer King himself has come, with a single squire to attend him. A girl of the paladin order, with a hard stare.'],
+      [220, 'They say the Sorcerer King fought the demon Jaldabaoth and fell. The paladins say good riddance. The ones he saved do not.'],
+      [227, 'Jaldabaoth is dead! The Sorcerer King came back and destroyed him, and the hill tribes broke and ran. The north is free.'],
+      [230, 'A squire called Neia Baraja preaches in the streets of the north: that the Sorcerer King is justice. People listen to her.'],
     ],
   },
 };
@@ -194,6 +216,26 @@ export function tunnelFight(lvl) {
   const L = clamp(Math.round(lvl), 4, 30);
   return { members: [['quagoa', L], ['quagoa', L], ['quagoa', L + 1], ['quagoa_lord', L + 3]], bounty: 120 + 20 * L };
 }
+// The Holy Kingdom's front (this game's): which fight it is follows the story. Before Jaldabaoth, volunteers ride
+// north to the Great Wall against the war bands that come over it; while his army holds the north, the liberation
+// army fights its camps, harder and better paid; after, the last bands are hunted in the hills.
+export function frontPhase(S) { return S.flags?.['holy.freed'] ? 'after' : S.flags?.['holy.war'] ? 'war' : 'watch'; }
+export function frontFight(S, lvl) {
+  const phase = frontPhase(S), L = clamp(Math.round(lvl), 6, 40);
+  const members = phase === 'war' ? [['bafolk_warrior', L], ['bafolk_warrior', L], ['bafolk_archer', L], ['bafolk_shaman', L + 1], ['bafolk_chief', L + 3]]
+    : phase === 'after' ? [['bafolk_warrior', L - 1], ['bafolk_archer', L - 1], ['bafolk_warrior', L]]
+      : [['bafolk_warrior', L], ['bafolk_archer', L], ['bafolk_warrior', L], ['bafolk_chief', L + 2]];
+  const base = phase === 'war' ? 220 + 30 * L : phase === 'after' ? 90 + 15 * L : 140 + 18 * L;
+  return { phase, members, bounty: Math.round(base * (S.flags?.['holy.asked'] ? 1.25 : 1)) };
+}
+export const FRONT_TEXT = {
+  watch: { tab: 'The Great Wall', go: 'Ride north to the Wall', title: 'A sortie from the Great Wall',
+    about: 'Volunteers ride north from Elmsport to the Great Wall, where the garrisons pay for every war band of the hill tribes driven back over it.' },
+  war: { tab: 'The liberation army', go: 'March with the liberation army', title: 'The liberation army',
+    about: 'Jaldabaoth\'s army of the hill tribes holds the north. What is left of the paladins and the priests gathers anyone who can fight to break its camps and free the people kept in them.' },
+  after: { tab: 'The hills', go: 'Hunt in the hills', title: 'The last war bands',
+    about: 'With Jaldabaoth gone, his army broke apart. Its last bands hide in the hills of the north, and the towns pay to be rid of them.' },
+};
 // The royal court, and the Emperor's: audiences in their throne rooms are rpg/court.js and game/court.js.
 export const BLACKMARKET = ['cloak_shadow', 'dark_salve', 'unholy_water', 'dark_symbol', 'smoke_pellet', 'lockpick', 'tome_negative_energy', 'tome_touch_of_undeath', 'stiletto_clem', 'sealing_crystal'].filter((id) => ITEMS[id] && id !== 'stiletto_clem');
 

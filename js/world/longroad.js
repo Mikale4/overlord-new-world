@@ -34,8 +34,9 @@ export const LONG_ROADS = {
   argland: { lands: [['near', 0.2], ['empire', 0.62], ['argland', 1]], river: 0.45, ruin: 0.78, fields: [[0, 0.08], [0.3, 0.4], [0.9, 1]] },
   theocracy: { lands: [['near', 0.48], ['theocracy', 1]], river: 0.28, ruin: 0.7, fields: [[0, 0.1], [0.62, 0.7], [0.88, 1]] },
   dwarves: { lands: [['near', 0.24], ['mountains', 1]], climb: 22, ruin: 0.5, fields: [[0, 0.1]] },
+  holy: { lands: [['near', 0.22], ['kingdom', 0.7], ['holy', 1]], river: 0.4, shrine: 0.55, ruin: 0.86, fields: [[0, 0.08], [0.3, 0.38], [0.74, 0.82], [0.92, 1]] },
 };
-const LAND_NAME = { kingdom: 'the Re-Estize Kingdom', empire: 'the Baharuth Empire', theocracy: 'the Slane Theocracy', argland: 'the Argland Council State', mountains: 'the Azerlisia Mountains' };
+const LAND_NAME = { kingdom: 'the Re-Estize Kingdom', empire: 'the Baharuth Empire', theocracy: 'the Slane Theocracy', argland: 'the Argland Council State', mountains: 'the Azerlisia Mountains', holy: 'the Roble Holy Kingdom' };
 
 // The road's whole description for one land beyond the map (and the flags that decide whose the near lands are).
 export function roadConf(region, flags = {}) {
@@ -182,7 +183,7 @@ export function roadPlan(C) {
           return;
         }
         // two towers astride the road and an arch over it, each land's banners on the faces toward it
-        const flag = (k) => (k === 'empire' ? B.BANNER_EMPIRE : k === 'kingdom' ? B.BANNER_KING : k === 'sorcerer' ? B.BANNER_AINZ : k === 'argland' ? B.WOOL_WHITE : 0);
+        const flag = (k) => (k === 'empire' ? B.BANNER_EMPIRE : k === 'kingdom' ? B.BANNER_KING : k === 'sorcerer' ? B.BANNER_AINZ : k === 'argland' || k === 'holy' ? B.WOOL_WHITE : 0);
         const stone = f.to === 'mountains' ? B.DARKSTONE : B.STONEBRICK;
         for (const s of [-1, 1]) {
           const tv = rv + s * 5;

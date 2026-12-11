@@ -161,6 +161,17 @@ export const MONSTERS = {
   // a soldier of Feo Jera's garrison (sim/cityfolk.js), as they hold the bridge fortress (sim/director.js dwarf_visit)
   dwarf_soldier: { name: 'Soldier of the Garrison', lvl: 10, model: 'dwarf_soldier', tags: ['humanoid', 'demihuman'], hp: 1.2, atk: 1.0, def: 1.3, move: 3, abilities: ['attack', 'power_strike', 'fortress'], loot: [], coin: [0, 0], dtype: 'slash', unique: true },
   lizardman: { name: 'Lizardman Warrior', lvl: 8, model: 'lizardman', tags: ['humanoid', 'demihuman'], hp: 1.1, atk: 1.0, def: 1.1, move: 4, abilities: ['attack', 'tail_sweep', 'regenerate'], loot: [['raw_meat', 0.4, 1, 2]], coin: [5, 30], dtype: 'pierce', resist: { cold: 1.25 } },
+  // The bafolk of the Abelion Hills, the goat-headed people Jaldabaoth drove over the Holy Kingdom's Great Wall (the
+  // books: data/races.js bafolk). These war bands, their kit, levels and numbers are this game's (rpg/travel.js
+  // frontFight), fought at the Holy Kingdom's front.
+  bafolk_warrior: { name: 'Bafolk Warrior', lvl: 10, model: 'bafolk_warrior', tags: ['humanoid', 'demihuman'], hp: 1.15, atk: 1.05, def: 1.0, move: 5, abilities: ['attack', 'horn_hook', 'ram'], loot: [['bone', 0.4, 1, 2], ['boar_hide', 0.2, 1, 1], ['handaxe_iron', 0.1, 1, 1]], coin: [8, 40], dtype: 'slash',
+    desc: 'A goat-headed demi-human of the Abelion Hills, sure-footed and hard to surprise, with an axe and a pair of horns it knows how to use.' },
+  bafolk_archer: { name: 'Bafolk Archer', lvl: 9, model: 'bafolk_archer', tags: ['humanoid', 'demihuman'], hp: 0.9, atk: 1.0, def: 0.8, move: 5, ranged: 6, abilities: ['attack', 'aimed_shot'], loot: [['shortbow', 0.12, 1, 1], ['bone', 0.3, 1, 1]], coin: [8, 35], dtype: 'pierce',
+    desc: 'A bafolk with a short horn bow, shooting from the rocks.' },
+  bafolk_shaman: { name: 'Bafolk Hill Shaman', lvl: 11, model: 'bafolk_shaman', tags: ['humanoid', 'demihuman'], hp: 0.85, atk: 0.7, def: 0.75, mag: 1.05, move: 4, abilities: ['attack', 'peak_thunder', 'barkskin'], loot: [['bone_dust', 0.4, 1, 2], ['enfine_herb', 0.3, 1, 2]], coin: [10, 50], dtype: 'blunt',
+    desc: 'A bafolk who speaks for the storms on the high peaks, and calls them down.' },
+  bafolk_chief: { name: 'Bafolk War Chief', lvl: 15, model: 'bafolk_chief', tags: ['humanoid', 'demihuman'], hp: 1.6, atk: 1.25, def: 1.15, move: 5, abilities: ['attack', 'horn_hook', 'power_strike', 'war_shout'], loot: [['gemstone', 0.25, 1, 1], ['greataxe_iron', 0.15, 1, 1]], coin: [40, 160], dtype: 'slash',
+    desc: 'A bafolk chief with a necklace of skulls, leading a war band over the Wall for Jaldabaoth.' },
   horror: { name: 'Dark Young', lvl: 90, model: 'horror', tags: ['demon', 'boss'], hp: 5, atk: 3, def: 3, move: 5, abilities: ['tail_lash', 'fear_aura'], loot: [], coin: [0, 0], dtype: 'blunt', unique: true },
 
   // --- Nazarick (not meant to be beaten) ---

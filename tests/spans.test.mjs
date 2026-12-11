@@ -52,7 +52,7 @@ until(base, at(162));
 seen.d162 = { home: levied(base).filter((n) => n.levy === 'home').length, dead: katzeDead(base).length };
 until(base, at(176));
 seen.d176 = { left: Object.values(base.S.npcs).filter((n) => n.left === 'cession' && n.away).length, going: goingOn(base, true).map((o) => o.id) };
-until(base, at(200));
+until(base, at(230)); // (past the Holy Kingdom's war too)
 
 test('left alone, every span opens after the event it starts from and closes at its end, in order', () => {
   const S = base.S;
@@ -162,7 +162,7 @@ test('a lord who sent men from their lands to Katze pays for it in their people\
 
 test('an older save, loaded after a span has come and gone, closes it quietly and plays nothing out', () => {
   const g = makeGame();
-  until(g, at(200));
+  until(g, at(230));
   delete g.S.spans;
   const before = JSON.stringify(Object.values(g.S.npcs).map((n) => [n.id, n.alive, !!n.away]));
   runSpans(g, g.S.t);

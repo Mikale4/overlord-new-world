@@ -56,6 +56,8 @@ export function talkCtx(S, n, env = {}) {
     // the story
     f: (k) => S.flags?.[k], span: (id) => !!S.spans?.[id] && S.spans[id].to == null, spanOver: (id) => S.spans?.[id]?.to != null && !S.spans[id].quiet,
     lost: (S.spans?.katze_levy?.lost || {})[n.place] || 0, arc: (id) => done[id] != null, story: (id) => done[id] != null && (S.outcomes?.[id]?.how ?? 'story') === 'story', out: (id) => (done[id] != null ? S.outcomes?.[id]?.how ?? 'story' : null), ago: (id) => (done[id] != null ? (S.t - done[id]) / DAY : Infinity),
+    // a rumour of something far off that has reached E-Rantel by now (sim/society.js rumorsKnownAt, roughly)
+    news: (id) => { const r = S.rumors?.find((x) => x.id === id); return !!r && S.t >= r.t + (r.offmap ? 1.5 : 0) * DAY * (r.slow || 1); },
     // you
     race: P.race, cat: race.cat.startsWith('Humanoid') ? 'human' : race.cat.startsWith('Demi') ? 'demi' : 'hetero', undead: !!race.undead,
     acc, shown: acc !== 'accepted' && exposed > 0.4,

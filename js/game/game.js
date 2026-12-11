@@ -596,6 +596,10 @@ export class Game {
     // Zenberu's own body (his great right arm) and the story's level for him, in a save from before them
     const zb = S.npcs.zenberu;
     if (zb && !zb.guildNPC && !zb.preset) Object.assign(zb, { preset: 'zenberu', lvl: Math.max(zb.lvl || 0, 18), look: { ...(zb.look || {}), bigArm: 1.4 } });
+    // nations, factions and relations added after this save was made (the Holy Kingdom)
+    for (const [k, v] of Object.entries(SOC.initNations())) S.nations[k] ||= v;
+    for (const [k, v] of Object.entries(SOC.initRelations())) if (S.relations[k] == null) S.relations[k] = v;
+    for (const k in SOC.FACTIONS) if (S.factions[k] == null) S.factions[k] = 0;
     RV.ensureRivals(S); // the rival teams, in a save from before they existed
     // Blue Rose, and Gazef living in the capital, in a save from before them (sim/teamup.js, sim/cityfolk.js)
     if (!S.teams.bluerose) S.teams.bluerose = SOC.initTeams().bluerose;

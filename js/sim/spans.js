@@ -5,7 +5,7 @@
 //
 // What the story establishes: the Kingdom's levy for the Katze Plains and its losses there; E-Rantel ceded to the
 // Sorcerer King and uneasy under him; the guild's hunt for a vampire; the lizardmen's war; the burned streets of the
-// royal capital. Who of the borderlands' ordinary people goes with the levy, how many come home and when, who leaves
+// royal capital; the Holy Kingdom's war with Jaldabaoth, and the Sorcerer King's going there. Who of the borderlands' ordinary people goes with the levy, how many come home and when, who leaves
 // E-Rantel after the cession and who comes back, and what each of these does to prices, are this game's.
 //
 // Kept in S.spans: { [id]: { from, to, how, ... } } (from/to: game times; how: why it closed). A save from before
@@ -169,6 +169,16 @@ export const SPANS = [
       const S = G.S, n = (sp.leavers || []).filter((id) => S.npcs[id]?.left).length;
       return `E-Rantel is uneasy under its new king. Death Knights stand at the corners; ${n ? `${people(n)} have packed up and left the city since it was ceded` : 'families talk of leaving'}.`;
     } },
+  // The Holy Kingdom's war (sim/director.js holy_*): from the Great Wall's fall to Jaldabaoth's end. While it lasts,
+  // the front at Elmsport is the liberation army's (rpg/travel.js frontFight). The refugees in the south are this game's.
+  { id: 'holy_war', label: 'War in the Holy Kingdom', from: 'holy_invasion', ends: 'holy_return', heard: ['holy_invasion'],
+    now: (G) => `Jaldabaoth's army of the hill tribes holds the north of the Roble Holy Kingdom. Refugees crowd the southern ports, and what is left of its paladins and priests gathers an army to take the north back.${(G.S.holyFront?.warWon || 0) ? ` You have fought with it ${G.S.holyFront.warWon === 1 ? 'once' : `${G.S.holyFront.warWon} times`}.` : ''}` },
+  // The Sorcerer King away in the Holy Kingdom, from the day he goes to the day he comes back. That he fell there is
+  // told only once you have heard it (or with spoilers on).
+  { id: 'sorcerer_abroad', label: 'The Sorcerer King in the Holy Kingdom', from: 'holy_aid', ends: 'holy_return', heard: ['holy_aid'],
+    now: (G) => (outcome(G.S, 'holy_fall') && (G.S.heard?.holy_fall || G.settings?.spoilers)
+      ? 'The Sorcerer King fell fighting Jaldabaoth in the north of the Holy Kingdom. His body was not found, and most there believe him dead. In E-Rantel the Death Knights walk their rounds as before.'
+      : 'The Sorcerer King is in the Holy Kingdom, fighting Jaldabaoth\'s army, with the squire Neia Baraja to attend him. Momon keeps the peace in E-Rantel.') },
 ];
 function comeHome(G, n) {
   delete n.levy; delete n.levyBack;

@@ -26,6 +26,13 @@ export const REGIONS = {
     wants: { magic: 1.5, potion: 1.3, food: 1.1 }, sells: { fine_silk: 0.6, spices: 0.65, gemstone: 0.8 },
     desc: 'A federation of many races ruled by a council, among them the Platinum Dragon Lord. Wary of beings from beyond the world.',
   },
+  // The Roble Holy Kingdom (the books' land; see sim/society.js). The road there runs west through the Kingdom; the
+  // town at its end, Elmsport, and everything in it are this game's.
+  holy: {
+    name: 'the Holy Kingdom', full: 'Elmsport, a walled port town in the south of the Roble Holy Kingdom', nation: 'holy', edge: 'edge_w', days: 14, danger: 0.28,
+    wants: { weapon: 1.3, armor: 1.3, potion: 1.35, food: 1.2 }, sells: { holy_water: 0.6, holy_symbol: 0.7, salt: 0.6 },
+    desc: 'A peninsula kingdom of paladins and priests, walled off from the demi-human tribes of the Abelion Hills by its Great Wall. Elmsport is a harbour town in its quieter south.',
+  },
 };
 // Goods cheap at the settlements on this map (bought as return cargo).
 export const LOCAL_GOODS = {

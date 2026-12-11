@@ -177,7 +177,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Shalltear, Albedo, Cocytus), the day or two before the dead are raised, and the half day of planning; and the
     two red potions as Ainz's reward. (Ainz raising Shalltear is the story's, volume 3; who else he raises, and
     when, is this game's.)
-- **Events that last** (`js/sim/spans.js`; tests/spans.test.mjs). Six of the story's events are spans, not moments.
+- **Events that last** (`js/sim/spans.js`; tests/spans.test.mjs). Eight of the story's events are spans, not moments.
   Each opens when the event it starts from has happened and closes at its end: another event, a condition of its
   own, or its time running out. While one is open it holds something in the world, people talk about it, and the
   World tab lists it under *Going on now* once you have heard of it (or with spoilers on).
@@ -204,6 +204,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - at the close a quarter to seven in ten of them come back, and the rest are gone for good;
     - fewer come back if Guildmaster Ainzach is dead. In that case nobody takes up the Sorcerer King's plan, and the
       guild's reform does not happen.
+  - **War in the Holy Kingdom** (from the Great Wall's fall to Jaldabaoth's end) and **the Sorcerer King in the
+    Holy Kingdom** (from the day he goes to the day he comes back): see *The Holy Kingdom* below. That he fell
+    there shows only once you have heard of it.
   - **What people say:** who went with the levy, who is walking home, who died at Katze and who left the city.
   - **What is the story's:** the levy, its losses at Katze, the cession, the city's fear and the guild's reform.
   - **What is this game's own:** who goes and who leaves, how many die or come back, the days it takes, what
@@ -3288,8 +3291,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   to hunt you; going abroad lets it cool.
 
 **Beyond the map**
-- Walk to where a road leaves the map (west to the Royal Capital, east to Arwintar and the Council State, south to
-  the Holy City of the Theocracy) or into the mountain tunnels to the dwarves, and travel on. Choose coach or foot,
+- Walk to where a road leaves the map (west to the Royal Capital and on to the Holy Kingdom, east to Arwintar and
+  the Council State, south to the Holy City of the Theocracy) or into the mountain tunnels to the dwarves, and
+  travel on. Choose coach or foot,
   pay fares and rations, risk an ambush on the way; the journey takes real in-game days. The coach and walking
   both cross the long road itself (above); on foot you can also let the days pass.
 - **Road ambushes**, when you let the days pass on foot, stop you with a choice: who is waiting up ahead, the danger of standing to fight, and the
@@ -3298,8 +3302,32 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stealth; if they spot you, they strike first and your side starts off guard.
 - Each city has its own market (cheap local goods, high prices for what it lacks), an inn, rumours that follow the
   timeline, and a speciality: the Imperial Arena (see *Arenas*), the Royal Capital's court and black market, the
-  Holy City's temple, the Council State's council, the quagoa in the dwarven tunnels. Some lands close their borders
-  or refuse non-humans.
+  Holy City's temple, the Council State's council, the quagoa in the dwarven tunnels, the Holy Kingdom's front.
+  Some lands close their borders or refuse non-humans.
+- **The Holy Kingdom** (data/regions.js holy, rpg/travel.js frontFight, sim/director.js holy_*, sim/spans.js;
+  tests/holy.test.mjs). Fourteen days down the West Road, through the Kingdom, to Elmsport, a walled port town in
+  the Roble Holy Kingdom's quieter south. It is a city screen, not a city you walk: a market that pays well for
+  weapons, armour, potions and food and sells holy water cheap, an inn, rumours that follow its war, and **the
+  front**, once a day:
+  - before the war, a sortie from the Great Wall against a war band of the Abelion Hills' bafolk;
+  - while Jaldabaoth's army holds the north (from day 195), a march with the liberation army: a bigger band, with a
+    hill shaman and a war chief, and a bigger bounty;
+  - after it (from day 226), the last bands in the hills: smaller, for less.
+  Wins raise your standing with the Holy Kingdom, a new faction. If you fought Jaldabaoth in the royal capital and
+  he withdrew from you, the envoys who come to E-Rantel on day 204 ask for you by name, and the front pays you a
+  quarter more. Win three fights with the liberation army before he falls, and the Holy Kingdom names you among
+  the foreigners who fought for it. If you are in Elmsport when news of the war comes, you hear it there and then.
+  - **The story's** (the books, volumes 10, 12 and 13): the Empire made the Sorcerer Kingdom's vassal at its
+    Emperor's asking (day 183 here); Jaldabaoth leading the hill tribes, united under him, over the Great Wall, and
+    the Holy Queen lost (day 195); its envoys, Holy Knight Commander Remedios Custodio among them, asking the
+    Sorcerer Kingdom for help and hoping for Momon (day 204); the Sorcerer King going himself with the squire Neia
+    Baraja, while Momon keeps E-Rantel (day 207); his fall fighting Jaldabaoth, believed dead (day 219); his return,
+    Jaldabaoth destroyed and the north freed, and Neia preaching that he is justice (day 226). These are told in the
+    chronicle, the rumours and the World tab; none of it is played as a scene, and you never meet those people.
+  - **This game's own:** the days; Elmsport and everything in it (its inn, the Lantern and Anchor, and its
+    people's talk); the front and its fights, bounties and phases; the bafolk war bands (Warrior, Archer, Hill
+    Shaman, War Chief), their levels, gear and looks; the road there through the Kingdom; the refugees in the south;
+    the envoys asking for you; being named for fighting; and what E-Rantel's people say while their king is away.
 - **Arwintar is a city you walk.** Take the east road to the Empire and the coach sets you down in the yard outside
   the West Gate of a walled capital on its own map: avenues to a central plaza and its market stalls, the Imperial
   Palace behind its railings and barred gate (opened for an audience with the Emperor: see *Audiences at court*),
@@ -4209,10 +4237,11 @@ These are honestly missing or only partial. None of them has a button pretending
   and your spouse do not age, nor does anyone outside your family and your land. An heir starts again at copper (or
   no) rank. A child is only born at home (nights on the road do not count), and the time scales are short so you
   can see them grow up, marry, grow old and die in one game.
-- **The Holy Kingdom arc and the story after it are not in the game.** The canon timeline ends with the Sorcerer
-  Kingdom's founding, the reformed Adventurers' Guild in E-Rantel and the dwarves' Feo Berkana won back for them.
-  Jaldabaoth's invasion of the Holy Kingdom, the fall of the Royal Capital and the later volumes are not played out
-  (you can travel to other lands, but their stories do not happen).
+- **The story after the Holy Kingdom is not in the game, and the Holy Kingdom's own is only told.** The timeline
+  runs to the Sorcerer King's return from the Holy Kingdom (day 226). That war is in the chronicle, the rumours and
+  the front's fights at Elmsport, but none of it is a scene: you cannot go north, see the Great Wall or the
+  liberation army's camps, or meet Remedios, Neia or the Sorcerer King there. The Tomb does not notice its master
+  away. The Sorcerer Kingdom's war on the Re-Estize Kingdom and the later volumes are not played out.
 - **Not every creature in the books is a playable race.** You can be a young frost dragon, a Death Knight, a ghost
   or a succubus, but not the other dragons (a Platinum Dragon Lord's kind, or a grown Dragon Lord's full size), the
   other undead as a race to start as (a Soul Eater, a vampire bride; an Elder Lich only as a skeleton's racial class

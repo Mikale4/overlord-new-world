@@ -183,8 +183,8 @@ Not done:
 
 ## Stage 4: the timeline (partial)
 
-`js/sim/director.js` has 59 dated events, from the arrival on day 0 through the Katze Plains massacre, the Sorcerer
-Kingdom, the dwarves and the guild's reform. They happen on their days whether or not you are there, and change the
+`js/sim/director.js` has 65 dated events, from the arrival on day 0 through the Katze Plains massacre, the Sorcerer
+Kingdom, the dwarves, the guild's reform, the Empire made a vassal and the Holy Kingdom's war with Jaldabaoth. They happen on their days whether or not you are there, and change the
 world (flags, factions, people alive or dead, rumours and the chronicle).
 
 Done:
@@ -195,7 +195,7 @@ Done:
 - **Start conditions:** an event waits behind the events it follows (`after`). Events run in time order.
 - **Outcomes that diverge:** what happens instead (`alt`), kept per event (`S.outcomes`). The events after it read
   it, so a change carries down the chain.
-- **Events that last** (`js/sim/spans.js`): six spans, each opened by an event and closed by another event, a
+- **Events that last** (`js/sim/spans.js`): eight spans, each opened by an event and closed by another event, a
   condition of its own, or its time running out. While open, each holds something in the world, and the World tab
   lists it under "Going on now" once you have heard of it:
   - the guild's hunt for the vampire (from the hunt to Momon's adamantite plate);
@@ -205,7 +205,9 @@ Done:
     Waystation go with it, and E-Rantel's grain and arms prices climb. At the battle many of them die;
   - the levy coming home (it ends when the last man who lived is home, two to seven days after the battle);
   - E-Rantel under the Sorcerer King (from the cession to the guild's reform, three weeks at most). People leave
-    the city over the first days, and some of them come back at the end.
+    the city over the first days, and some of them come back at the end;
+  - the war in the Holy Kingdom (from the Great Wall's fall to Jaldabaoth's end), and the Sorcerer King away there
+    (from the day he goes to the day he comes back; his fall shows once you have heard of it).
   People talk about each span while it lasts, and about who went and who did not come back (`js/data/lines.js`,
   `js/sim/gossip.js`).
 - **Branches past the first arcs:** how the later spans close turns on what happened before.
@@ -217,6 +219,12 @@ Done:
     - whether you are one of the city's own and were there when it was ceded.
   - Fewer come back if Guildmaster Ainzach is dead, and with him dead the guild's reform does not happen at all.
   - A lord who sent men from their lands to Katze loses their people's goodwill when the men do not all come home.
+  - The Holy Kingdom's envoys ask for you by name if Jaldabaoth withdrew from you in the royal capital, and its
+    front pays you more; fight three times with its liberation army and it names you when the north is freed.
+- **The Holy Kingdom** (`data/regions.js`, `rpg/travel.js`; tests/holy.test.mjs): a land fourteen days down the West
+  Road, its town Elmsport (this game's) a city screen with a market, inn, rumours and a front whose fights follow
+  the war: wall raids before it, the liberation army during it, the last bands after. Its war is told (chronicle,
+  rumours, the World tab, what E-Rantel's people say), not played as scenes.
 - **What you see:** the World tab lists what is going on now and where your world has left the story; with
   spoilers on, coming events say what they turn on.
 - **Lasting effects:** flags, people alive, dead or gone, Momon's rank, where the Bareares live, prices, rumours
@@ -226,7 +234,9 @@ Done:
 Not done:
 - **Stopping the great events:** the Katze Plains, the cession and the Sorcerer King's visit to the dwarves happen
   whatever you did. What changes is who lives, who stays and how the world takes it.
-- **The Holy Kingdom arc and the later story.**
+- **The Holy Kingdom as scenes:** the north, the Great Wall and the liberation army's camps are not places you can
+  go; you never meet its people (the canon ones are not added as figures). The Tomb does not notice its master away.
+- **The later story:** the Sorcerer Kingdom's war on the Re-Estize Kingdom and the volumes after it.
 
 ## Stage 5: events as in-world scenes (partial)
 

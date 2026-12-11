@@ -949,6 +949,11 @@ export const PRESETS = {
   hobgoblin: { race: 'goblin', armor: 'leather', weapon: 'axe', scale: 1.0, shield: true },
   ogre: { race: 'orc', armor: 'hide', weapon: 'club', scale: 1.7, skin: 0xa08a60 },
   troll: { race: 'orc', armor: 'hide', weapon: 'club', scale: 1.9, skin: 0x5a6a5a },
+  // the bafolk war bands at the Holy Kingdom's front (data/monsters.js): hide and bone, the look this game's
+  bafolk_warrior: { race: 'bafolk', sex: 'm', armor: 'hide', armorCol: 0x5a4a32, weapon: 'axe', metal: 'iron' },
+  bafolk_archer: { race: 'bafolk', sex: 'f', armor: 'hide', armorCol: 0x4a3e2a, weapon: 'bow', metal: 'wood' },
+  bafolk_shaman: { race: 'bafolk', sex: 'm', armor: 'robe', armorCol: 0x3a3a4a, weapon: 'staff', metal: 'wood', skin: 0x9a948a },
+  bafolk_chief: { race: 'bafolk', sex: 'm', armor: 'leather', armorCol: 0x3a2018, weapon: 'greataxe', metal: 'iron', scale: 1.15, cape: 0x5a1a12, skin: 0x2a2624 },
   bandit: { race: 'human', armor: 'leather', helm: 'hood', armorCol: 0x3a3428, weapon: 'sword' },
   mercenary: { race: 'human', armor: 'chain', weapon: 'sword', shield: true },
   merc_captain: { race: 'human', armor: 'leather', weapon: 'sword', metal: 'steel', hair: 0x5a4a3a },

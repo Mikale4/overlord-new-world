@@ -2505,6 +2505,7 @@ export class UI {
     else if (g.mode === 'explore') g.mode = 'dialogue';
     const tab = walk ? venue : this.abTab && (['market', 'inn', 'news', 'home', ...C.special].includes(this.abTab)) ? this.abTab : 'market';
     const names = { market: walk ? 'The plaza market' : 'Market', inn: 'Inn', news: 'Rumours', court: A.region === 'capital' ? 'The royal court' : 'The Imperial court', blackmarket: 'Eight Fingers', arena: 'Imperial Arena', temple: 'The Cathedral of the Six', tunnels: 'The tunnels', council: 'The Council', home: 'Journey home', academy: 'The Imperial Magic Academy', armoury: 'The Imperial Armoury', chapel: 'The Temple of the Four' };
+    if (C.special.includes('front')) names.front = TR.FRONT_TEXT[TR.frontPhase(S)].tab;
     const tabs = ['market', 'inn', 'news', ...C.special, 'home'];
     const deliveries = S.quests.filter((q) => q.state === 'active' && q.kind === 'abroad' && q.target.region === A.region && CH.invCount(S.inv, q.target.item) > 0);
     const shop = walk && TR.CITY_SHOPS[A.region]?.[tab] ? tab : null, V = shop && TR.CITY_SHOPS[A.region][shop];
@@ -2540,6 +2541,10 @@ export class UI {
     } else if (tab === 'tunnels') {
       const t = TR.tunnelFight(CH.totalLevel(S.player)), done = A.tunnelDay === dayOf(S.t);
       body = `<p>The dwarves' outer tunnels are under attack by the quagoa every night. Their council pays a bounty of ${fmtCoins(t.bounty)} for every band driven out.</p><p class="warn">This is no arena: the quagoa kill.</p><div class="row"><button class="btn primary" data-tunnel ${done ? 'disabled' : ''}>${done ? 'You fought today' : 'Go down into the tunnels'}${done ? '' : this.threatChip(g.threat(t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l }))))}</button></div>`;
+    } else if (tab === 'front') {
+      const t = TR.frontFight(S, CH.totalLevel(S.player)), F = TR.FRONT_TEXT[t.phase], done = A.frontDay === dayOf(S.t), H = S.holyFront || {};
+      const rec = H.won || H.lost ? `<p class="muted">Your record at the front: ${H.won || 0} won${H.lost ? `, ${H.lost} lost or fled` : ''}${H.warWon ? `; ${H.warWon} with the liberation army` : ''}.</p>` : '';
+      body = `<p>${esc(F.about)} The bounty is ${fmtCoins(t.bounty)} a band${S.flags['holy.asked'] ? ', more for you: the envoys asked for you by name' : ''}.</p>${rec}<p class="warn">This is no arena: they kill.</p><div class="row"><button class="btn primary" data-front ${done ? 'disabled' : ''}>${done ? 'You fought today' : esc(F.go)}${done ? '' : this.threatChip(g.threat(t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l }))))}</button></div>`;
     } else if (tab === 'council') {
       const knows = S.flags['nazarick.seen'] || S.flags['ainz.met'];
       body = `<p>The Council State's envoys ask every traveller from the Kingdom the same questions: about a white tomb, about a masked magic caster, about undead that do not rot.</p>${S.flags['argland.told'] ? '<p class="muted">You have told them what you know.</p>' : knows ? `<div class="row"><button class="btn primary" data-council>Tell them what you know (600c)</button></div>${NZ.friendly(S) ? '<p class="warn">You deal with the Tomb. It will learn of this.</p>' : ''}` : '<p class="muted">You know nothing they want.</p>'}`;
@@ -2591,6 +2596,16 @@ export class UI {
       const t = TR.tunnelFight(CH.totalLevel(S.player)); A.tunnelDay = dayOf(S.t);
       const T = g.city && g.world.plan.meta.tunnels; // walking Feo Jera: the fight is at the barricade, the quagoa coming up the tunnel
       g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: 'The quagoa tunnels', canFlee: true, meta: { lethal: true }, at: T?.fight, atYaw: T?.yaw, from: T?.from }, (res) => { if (res.state === 'victory') { S.coin += t.bounty; g.factionRep('dwarves', 4); g.journal(`You drove a quagoa band out of the dwarves' tunnels. Bounty: ${fmtCoins(t.bounty)}.`, true); } });
+    });
+    this.bind(m, '[data-front]', () => {
+      const t = TR.frontFight(S, CH.totalLevel(S.player)), F = TR.FRONT_TEXT[t.phase]; A.frontDay = dayOf(S.t);
+      g.abroadBattle({ enemies: t.members.map(([mid, l]) => unitFromMonster(mid, 'enemy', { lvl: l })), title: F.title, canFlee: true, meta: { lethal: true } }, (res) => {
+        const H = (S.holyFront ||= { won: 0, lost: 0, warWon: 0 });
+        if (res.state !== 'victory') { H.lost++; return; }
+        H.won++; if (t.phase === 'war') H.warWon++;
+        S.coin += t.bounty; g.factionRep('holy', t.phase === 'war' ? 6 : 4);
+        g.journal(t.phase === 'war' ? `You broke one of Jaldabaoth's war bands with the Holy Kingdom's liberation army. Bounty: ${fmtCoins(t.bounty)}.` : t.phase === 'after' ? `You hunted down one of the last war bands in the hills of the Holy Kingdom. Bounty: ${fmtCoins(t.bounty)}.` : `You drove a war band of the hill tribes back over the Great Wall. Bounty: ${fmtCoins(t.bounty)}.`, true);
+      });
     });
     this.bind(m, '[data-home]', (d) => { const err = g.journey(null, d.home, true); if (err) this.toast(err); });
     this.bind(m, '[data-walkhome]', () => { const err = g.journey(null, 'walk', true, true); if (err) this.toast(err); });

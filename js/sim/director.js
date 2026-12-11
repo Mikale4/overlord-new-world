@@ -632,9 +632,80 @@ export const TIMELINE = [
     G.rumor('guild_reform', 'the Sorcerer King wants adventurers to be true explorers, not monster exterminators. The guild is changing.', 'erantel');
     G.chronicle('Guildmaster Ainzach agrees to the Sorcerer King\'s plan to turn the Adventurers\' Guild into a body of explorers.', 'erantel');
   } },
+  // The Baharuth Empire becomes a vassal state of the Sorcerer Kingdom, at its Emperor's own asking (the books,
+  // volume 10). The day is this game's.
+  { id: 'empire_vassal', t: at(183, 9), run(G) {
+    G.setFlag('empire.vassal', 1);
+    G.relation('empire|sorcerer', 40);
+    G.nation('empire', { stability: -6 });
+    G.chronicle('Emperor Jircniv Rune Farlord El Nix asks that the Baharuth Empire become a vassal state of the Sorcerer Kingdom, and the Sorcerer King accepts.', 'arwintar', { id: 'empire_vassal' });
+    G.rumor('empire_vassal', 'the Emperor himself asked the Sorcerer King to take the Empire as his vassal. The Empire answers to E-Rantel now.', 'erantel', { offmap: true, delay: 2 });
+    newsAbroad(G, 'arwintar', 'empire_vassal');
+  } },
+  // The Roble Holy Kingdom (the books, volumes 12 and 13). Jaldabaoth leads the demi-human tribes of the Abelion
+  // Hills, united under him, over the Great Wall into the Holy Kingdom's north, and the Holy Queen is lost. Its envoys,
+  // the Holy Knight Commander Remedios Custodio among them, come to the Sorcerer Kingdom for help, hoping for Momon;
+  // the Sorcerer King goes himself, with the squire Neia Baraja to attend him, while Momon keeps E-Rantel. He fights
+  // Jaldabaoth and falls, and most believe him dead; he comes back and destroys him, and the north is freed. Neia
+  // preaches that he is justice. The days, the town of Elmsport, the front there and what you do at it
+  // (rpg/travel.js frontFight), the envoys asking for you, and the war's spans (sim/spans.js) are this game's.
+  { id: 'holy_invasion', t: at(195, 4), run(G) {
+    G.setFlag('holy.war', 1);
+    G.nation('holy', { military: -35, stability: -30, economy: -20 });
+    G.nationSet('holy', { ruler: 'Holy Queen Calca Bessarez (lost)', desc: 'A peninsula kingdom of paladins and priests whose Great Wall has fallen. Jaldabaoth\'s army of the hill tribes holds its north; what is left of its army holds the south.' });
+    G.relation('holy|sorcerer', 0);
+    G.chronicle('Jaldabaoth leads the demi-human tribes of the Abelion Hills, united under him, over the Great Wall of the Roble Holy Kingdom. The Wall falls, its north is overrun, and the Holy Queen Calca Bessarez is lost.', 'holy', { id: 'holy_invasion' });
+    G.rumor('holy_invasion', 'the demon Jaldabaoth is back. He led the hill tribes over the Holy Kingdom\'s Great Wall, and the north of the Holy Kingdom is his.', 'erantel', { offmap: true, delay: 3 });
+    newsAbroad(G, 'holy', 'holy_invasion');
+  } },
+  // the envoys ask for you too, if you fought Jaldabaoth in the royal capital and he withdrew from you (game/riot.js)
+  { id: 'holy_envoys', t: at(204, 10), after: ['holy_invasion'], run(G) {
+    const you = !!G.flag('jaldabaoth.beaten'), here = !!G.playerInErantel?.();
+    G.chronicle(`Envoys of the Roble Holy Kingdom, the Holy Knight Commander Remedios Custodio among them, come to E-Rantel to ask the Sorcerer Kingdom for help against Jaldabaoth. They hoped for Momon, who fought him in the royal capital.${you ? ` They ask for ${G.S.player.name} too, who fought him there as well.` : ''}`, 'erantel', { id: 'holy_envoys', seen: here });
+    G.rumor('holy_envoys', 'paladins from the Holy Kingdom have come to ask the Sorcerer King for help against Jaldabaoth. Paladins, asking an undead king!', 'erantel');
+    if (you) {
+      G.setFlag('holy.asked', 1);
+      G.factionRep('holy', 10);
+      G.journal?.('The Holy Kingdom\'s envoys ask for you by name: you fought Jaldabaoth in the royal capital. Its front pays you more, down the West Road in the Holy Kingdom.', true);
+    }
+  } },
+  { id: 'holy_aid', t: at(207, 8), after: ['holy_envoys'], run(G) {
+    G.setFlag('sorcerer.abroad', 'holy');
+    G.relation('holy|sorcerer', 25);
+    G.chronicle('The Sorcerer King answers the Holy Kingdom himself. He goes with its envoys, and the squire Neia Baraja is set to attend him. Momon stays to keep the peace in E-Rantel.', 'erantel', { id: 'holy_aid', seen: !!G.playerInErantel?.() });
+    G.rumor('holy_aid', 'the Sorcerer King has gone to the Holy Kingdom himself, to fight Jaldabaoth. Momon stays to keep the peace here.', 'erantel', { delay: 0.5 });
+    newsAbroad(G, 'holy', 'holy_aid');
+  } },
+  { id: 'holy_fall', t: at(219, 20), after: ['holy_aid'], run(G) {
+    G.setFlag('sorcerer.fallen', 1);
+    G.chronicle('In the north of the Holy Kingdom the Sorcerer King meets Jaldabaoth in battle, and falls. His body is not found; most there believe him dead.', 'holy', { id: 'holy_fall', spoiler: true });
+    G.rumor('holy_fall', 'word from the Holy Kingdom: the Sorcerer King fell fighting Jaldabaoth. The Death Knights still walk their rounds here as if nothing had happened.', 'erantel', { offmap: true, delay: 1 });
+    newsAbroad(G, 'holy', 'holy_fall');
+  } },
+  // fight beside the liberation army three times or more while the war lasts, and the Holy Kingdom names you with it
+  { id: 'holy_return', t: at(226, 12), after: ['holy_fall'], run(G) {
+    const S = G.S, fought = (S.holyFront?.warWon || 0) >= 3;
+    G.setFlag('sorcerer.fallen', 0); G.setFlag('sorcerer.abroad', 0); G.setFlag('holy.freed', 1);
+    G.nation('holy', { stability: 15, economy: 6 });
+    G.nationSet('holy', { desc: 'A peninsula kingdom of paladins and priests, its north freed from Jaldabaoth\'s army and slowly rebuilt. Some of its people now hold that the Sorcerer King is justice.' });
+    G.relation('holy|sorcerer', 30);
+    G.chronicle(`The Sorcerer King comes back, and destroys Jaldabaoth. The demi-human tribes break and flee to their hills, and the north of the Holy Kingdom is free.${fought ? ` Among the foreigners who fought in its liberation army, it names ${S.player.name}.` : ''} The squire Neia Baraja begins to preach that the Sorcerer King is justice, and many listen.`, 'holy', { id: 'holy_return', spoiler: true });
+    G.rumor('holy_return', 'the Sorcerer King is back from the Holy Kingdom. He destroyed the demon Jaldabaoth and saved the whole country, and some of its people call him justice itself now.', 'erantel', { offmap: true, delay: 4 });
+    if (fought) { G.factionRep('holy', 10); G.journal?.('The Holy Kingdom remembers the foreigners who fought in its liberation army: you are among the names it gives.', true); }
+    newsAbroad(G, 'holy', 'holy_return');
+  } },
 ];
 
 // ------------------------------------------------------------------ what the events share
+// News of an event far off, heard where it happens: in that land (S.abroad) when it comes, you hear of it then, not
+// days later from home.
+function newsAbroad(G, region, id) {
+  const S = G.S;
+  if (S.abroad?.region !== region) return;
+  const c = S.chronicle?.find((x) => x.id === id);
+  if (c && !c.seen && !c.heard) { c.heard = true; G.journal?.(`Word comes to the city: ${c.text}`, true); }
+  if (S.rumors?.some((r) => r.id === id)) (S.heard ||= {})[id] ??= S.t;
+}
 function carneRaid(G, present, parents) {
   G.setFlag('carne.raided', 1);
   const dead = G.killPlaceNPCs('carne', 'carne_raid', 1, 'Killed by knights in the raid on Carne');

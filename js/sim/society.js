@@ -16,13 +16,17 @@ export function initNations() {
       desc: 'A federation of many races ruled by a council that includes dragon lords. Wary of beings from beyond the world.' },
     draconic: { name: 'Draconic Kingdom', ruler: 'The Dragon Queen', capital: 'off-map', military: 30, economy: 40, stability: 35, exists: true,
       desc: 'A small kingdom besieged by the beastmen. It depends on the Theocracy\'s help.' },
+    // The Roble Holy Kingdom (the books): a peninsula south-west of the Kingdom, walled against the demi-humans of the
+    // Abelion Hills, its paladins and priests under the Holy Queen. These numbers are this game's.
+    holy: { name: 'Roble Holy Kingdom', ruler: 'Holy Queen Calca Bessarez', capital: 'Hoburns (off-map)', military: 66, economy: 58, stability: 64, exists: true,
+      desc: 'A peninsula kingdom of paladins and priests, walled off from the demi-humans of the Abelion Hills by its Great Wall.' },
     sorcerer: { name: 'Sorcerer Kingdom', ruler: 'Sorcerer King Ainz Ooal Gown', capital: 'E-Rantel', military: 0, economy: 0, stability: 0, exists: false,
       desc: 'Not yet founded.' },
   };
 }
-export const RELATION_PAIRS = [['kingdom', 'empire'], ['kingdom', 'theocracy'], ['empire', 'theocracy'], ['kingdom', 'sorcerer'], ['empire', 'sorcerer'], ['theocracy', 'sorcerer'], ['argland', 'sorcerer'], ['theocracy', 'draconic']];
+export const RELATION_PAIRS = [['kingdom', 'empire'], ['kingdom', 'theocracy'], ['empire', 'theocracy'], ['kingdom', 'sorcerer'], ['empire', 'sorcerer'], ['theocracy', 'sorcerer'], ['argland', 'sorcerer'], ['theocracy', 'draconic'], ['holy', 'sorcerer']];
 export function initRelations() {
-  return { 'kingdom|empire': -55, 'kingdom|theocracy': -10, 'empire|theocracy': 10, 'kingdom|sorcerer': 0, 'empire|sorcerer': 0, 'theocracy|sorcerer': 0, 'argland|sorcerer': 0, 'theocracy|draconic': 50 };
+  return { 'kingdom|empire': -55, 'kingdom|theocracy': -10, 'empire|theocracy': 10, 'kingdom|sorcerer': 0, 'empire|sorcerer': 0, 'theocracy|sorcerer': 0, 'argland|sorcerer': 0, 'theocracy|draconic': 50, 'holy|sorcerer': -10 };
 }
 export function relLabel(v) { return v <= -60 ? 'At war' : v <= -25 ? 'Hostile' : v < 10 ? 'Tense' : v < 40 ? 'Cordial' : 'Allied'; }
 
@@ -46,7 +50,7 @@ export const FACTIONS = {
   erantel: { name: 'Citizens of E-Rantel' }, carne: { name: 'Carne Village' }, hollin: { name: 'Hollin Hamlet' }, guild: { name: 'Adventurers\' Guild' },
   crown: { name: 'Re-Estize Crown' }, temple: { name: 'Temples of the Four Gods' }, underworld: { name: 'E-Rantel Underworld' }, lizardmen: { name: 'Green Claw Tribe' },
   nazarick: { name: 'Great Tomb of Nazarick' }, theocracy: { name: 'Slane Theocracy' }, empire: { name: 'Baharuth Empire' }, deathcontract: { name: 'Death Contract' },
-  argland: { name: 'Argland Council State' }, dwarves: { name: 'Dwarf Kingdom' },
+  argland: { name: 'Argland Council State' }, dwarves: { name: 'Dwarf Kingdom' }, holy: { name: 'Roble Holy Kingdom' },
 };
 export function initFactions() { const f = {}; for (const k in FACTIONS) f[k] = 0; f.deathcontract = -30; return f; }
 

@@ -75,6 +75,10 @@ function methods.WaitForChild(self, name, timeout)
 	end
 end
 local typeOf -- Roblox's typeof (below)
+local computed -- a read-only property worked out when read (AbsolutePosition, AbsoluteSize; below)
+local signal -- a new RBXScriptSignal (below)
+local focusedBox = nil -- the TextBox the player is typing in
+local keysDown = {} -- KeyCode name -> true while held (the input plan's presses)
 Inst.__index = function(self, k)
 	local m = methods[k]
 	if m then return m end
@@ -82,6 +86,7 @@ Inst.__index = function(self, k)
 	if k == "Name" or k == "ClassName" or k == "Parent" then return d[k] end
 	if d.props[k] ~= nil then return d.props[k] end
 	local spec = PROPS[d.ClassName] and PROPS[d.ClassName][k]
+	if spec and spec.readOnly then return computed(self, k) end
 	if spec then return spec[2] end
 	local c = methods.FindFirstChild(self, k)
 	if c then return c end
@@ -107,14 +112,39 @@ Inst.__newindex = function(self, k, v)
 	end
 	local spec = PROPS[d.ClassName] and PROPS[d.ClassName][k]
 	if PROPS[d.ClassName] and not spec then error(tostring(k) .. " is not a valid member of " .. d.ClassName, 2) end
+	if spec and spec.readOnly then error("Unable to assign property " .. k .. ". Property is read only", 2) end
 	if spec and typeOf(v) ~= spec[1] and not (spec[1] == "number" and type(v) == "number") then
 		error("Unable to assign property " .. k .. ". " .. spec[1] .. " expected, got " .. typeOf(v), 2)
 	end
 	if spec and spec[3] and typeOf(v) == "EnumItem" and v.EnumType ~= spec[3] then
 		error("Unable to assign property " .. k .. ". Enum." .. spec[3] .. " expected, got Enum." .. v.EnumType, 2)
 	end
+	local old = d.props[k]
+	if old == nil and spec then old = spec[2] end
 	d.props[k] = v
+	-- as Roblox (with deferred signals, the default): changed handlers run later, and only for a new value
+	if d.changed and d.changed[k] and old ~= v then d.changed[k]._defer() end
 end
+function methods.GetPropertyChangedSignal(self, k)
+	local d = data[self]
+	if PROPS[d.ClassName] and not PROPS[d.ClassName][k] then error(tostring(k) .. " is not a valid property name.", 2) end
+	d.changed = d.changed or {}
+	local s = d.changed[k]
+	if not s then s = signal("a " .. d.ClassName .. "." .. tostring(k) .. " changed handler"); d.changed[k] = s end
+	return s
+end
+function methods.CaptureFocus(self)
+	if focusedBox == self then return end
+	if focusedBox then methods.ReleaseFocus(focusedBox, false) end
+	focusedBox = self
+	data[self].props.Focused._defer()
+end
+function methods.ReleaseFocus(self, submitted)
+	if focusedBox ~= self then return end
+	focusedBox = nil
+	data[self].props.FocusLost._defer(submitted and true or false)
+end
+function methods.IsFocused(self) return focusedBox == self end
 function methods.Destroy(self)
 	for _, c in table.clone(data[self].children) do methods.Destroy(c) end
 	unparent(self)
@@ -124,7 +154,6 @@ function methods.ClearAllChildren(self) for _, c in table.clone(data[self].child
 Inst.__tostring = function(self) return data[self].Name end
 
 local task = {} -- filled in below
-local signal
 local threadName = setmetatable({}, { __mode = "k" }) -- for messages: which script a thread belongs to
 -- signals
 signal = function(name)
@@ -144,6 +173,15 @@ signal = function(name)
 		local co = coroutine.running()
 		sig:Once(function(...) task.spawn(co, ...) end)
 		return coroutine.yield()
+	end
+	sig._defer = function(...)
+		for _, c in table.clone(conns) do
+			if c.Connected then
+				local co = coroutine.create(c.fn)
+				threadName[co] = name
+				task.defer(co, ...)
+			end
+		end
 	end
 	sig._fire = function(...)
 		for _, c in table.clone(conns) do
@@ -167,6 +205,11 @@ local function dtype(name, fields)
 		error(tostring(k) .. " is not a valid member of " .. name, 2)
 	end
 	mt.__newindex = function(_, k) error(tostring(k) .. " cannot be assigned to", 2) end
+	-- values of a data type are equal when their parts are (Vector2.new(1, 2) == Vector2.new(1, 2))
+	mt.__eq = function(a, b)
+		for i = 1, math.max(#a, #b) do if rawget(a, i) ~= rawget(b, i) then return false end end
+		return true
+	end
 	return mt
 end
 local V3MT = dtype("Vector3", { X = function(v) return rawget(v, 1) end, Y = function(v) return rawget(v, 2) end, Z = function(v) return rawget(v, 3) end,
@@ -239,7 +282,8 @@ local ENUMS = {
 		"Bodoni", "Garamond", "Cartoon", "Code", "Highway", "SciFi", "Arcade", "Fantasy", "Antique", "Gotham", "GothamMedium",
 		"GothamBold", "GothamBlack", "AmaticSC", "Bangers", "Creepster", "DenkOne", "Fondamento", "FredokaOne", "GrenzeGotisch",
 		"IndieFlower", "JosefinSans", "Jura", "Kalam", "LuckiestGuy", "Merriweather", "Michroma", "Nunito", "Oswald", "PatrickHand",
-		"PermanentMarker", "Roboto", "RobotoCondensed", "RobotoMono", "Sarpanch", "SpecialElite", "TitilliumWeb", "Ubuntu", "BuilderSans" },
+		"PermanentMarker", "Roboto", "RobotoCondensed", "RobotoMono", "Sarpanch", "SpecialElite", "TitilliumWeb", "Ubuntu", "BuilderSans",
+		"BuilderSansMedium", "BuilderSansBold", "BuilderSansExtraBold" },
 	SizeConstraint = { "RelativeXY", "RelativeXX", "RelativeYY" },
 	ApplyStrokeMode = { "Contextual", "Border" },
 	ZIndexBehavior = { "Global", "Sibling" },
@@ -247,9 +291,23 @@ local ENUMS = {
 	TextYAlignment = { "Top", "Center", "Bottom" },
 	EasingStyle = { "Linear", "Sine", "Back", "Quad", "Quart", "Quint", "Bounce", "Elastic", "Exponential", "Circular", "Cubic" },
 	EasingDirection = { "In", "Out", "InOut" },
-	KeyCode = { "Unknown", "A", "D", "S", "W", "E", "Q", "Left", "Right", "Up", "Down", "Space", "Return", "Escape", "Tab", "LeftShift",
-		"ButtonA", "ButtonB", "ButtonX", "ButtonY", "ButtonStart", "ButtonSelect", "DPadLeft", "DPadRight", "DPadUp", "DPadDown",
-		"Thumbstick1", "Thumbstick2" },
+	KeyCode = { "Unknown", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V",
+		"W", "X", "Y", "Z", "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "F1", "F2", "F3", "F4", "F5",
+		"F6", "F7", "F8", "F9", "F10", "F11", "F12", "Left", "Right", "Up", "Down", "Space", "Return", "KeypadEnter", "Escape", "Tab",
+		"Backspace", "Delete", "Home", "End", "PageUp", "PageDown", "LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt",
+		"RightAlt", "Minus", "Equals", "Comma", "Period", "Slash", "Semicolon", "Quote", "LeftBracket", "RightBracket", "BackSlash",
+		"Backquote", "ButtonA", "ButtonB", "ButtonX", "ButtonY", "ButtonStart", "ButtonSelect", "DPadLeft", "DPadRight", "DPadUp",
+		"DPadDown", "Thumbstick1", "Thumbstick2" },
+	FontWeight = { "Thin", "ExtraLight", "Light", "Regular", "Medium", "SemiBold", "Bold", "ExtraBold", "Heavy" },
+	FontStyle = { "Normal", "Italic" },
+	LineJoinMode = { "Round", "Bevel", "Miter" },
+	ScrollingDirection = { "X", "Y", "XY" },
+	ElasticBehavior = { "WhenScrollable", "Always", "Never" },
+	TextTruncate = { "None", "AtEnd", "SplitWord" },
+	AutomaticSize = { "None", "X", "Y", "XY" },
+	ScrollBarInset = { "None", "ScrollBar", "Always" },
+	ScaleType = { "Stretch", "Slice", "Tile", "Fit", "Crop" },
+	CoreGuiType = { "PlayerList", "Health", "Backpack", "Chat", "All", "EmotesMenu", "SelfView", "Captures" },
 	UserInputType = { "MouseButton1", "MouseButton2", "MouseButton3", "MouseWheel", "MouseMovement", "Touch", "Keyboard", "Focus",
 		"Accelerometer", "Gyro", "Gamepad1", "Gamepad2", "TextInput", "InputMethod", "None" },
 	UserInputState = { "Begin", "Change", "End", "Cancel", "None" },
@@ -257,7 +315,7 @@ local ENUMS = {
 local Enum = {}
 for ename, names in ENUMS do
 	local items = {}
-	for i, n in names do items[n] = setmetatable({ Name = n, EnumType = ename, Value = i - 1 }, { __type = "EnumItem", __tostring = function() return "Enum." .. ename .. "." .. n end }) end
+	for i, n in names do items[n] = setmetatable({ Name = n, EnumType = ename, Value = if ename == "FontWeight" then i * 100 else i - 1 }, { __type = "EnumItem", __tostring = function() return "Enum." .. ename .. "." .. n end }) end
 	Enum[ename] = setmetatable({}, { __index = function(_, k)
 		local it = items[k]
 		if it == nil then error(tostring(k) .. " is not a valid member of \"Enum." .. ename .. "\"", 2) end
@@ -305,14 +363,56 @@ function UDim2.new(xs, xo, ys, yo)
 end
 function UDim2.fromScale(x, y) return UDim2.new(x, 0, y, 0) end
 function UDim2.fromOffset(x, y) return UDim2.new(0, x, 0, y) end
-local CSMT = dtype("ColorSequence", {})
-local ColorSequence = { new = function(a, b)
-	assert(typeOf(a) == "Color3" or type(a) == "table", "ColorSequence.new: Color3s or keypoints")
-	if b ~= nil then assert(typeOf(b) == "Color3", "ColorSequence.new: two Color3s") end
-	return setmetatable({ a, b or a }, CSMT)
+-- sequences: kept as their keypoints; a list of keypoints is checked as Roblox checks it (2 to 20, from time 0 to 1, in order)
+local CSKMT = dtype("ColorSequenceKeypoint", { Time = function(k) return rawget(k, 1) end, Value = function(k) return rawget(k, 2) end })
+local ColorSequenceKeypoint = { new = function(t, c)
+	assert(type(t) == "number" and typeOf(c) == "Color3", "ColorSequenceKeypoint.new(time, Color3)")
+	return setmetatable({ t, c }, CSKMT)
 end }
-local NSMT = dtype("NumberSequence", {})
-local NumberSequence = { new = function(a, b) return setmetatable({ a, b or a }, NSMT) end }
+local NSKMT = dtype("NumberSequenceKeypoint", { Time = function(k) return rawget(k, 1) end, Value = function(k) return rawget(k, 2) end })
+local NumberSequenceKeypoint = { new = function(t, v, e)
+	assert(type(t) == "number" and type(v) == "number", "NumberSequenceKeypoint.new(time, value)")
+	return setmetatable({ t, v, e or 0 }, NSKMT)
+end }
+local function checkKeys(name, keys, kmt)
+	assert(#keys >= 2, name .. ": requires at least 2 keypoints")
+	assert(#keys <= 20, name .. ": requires at most 20 keypoints")
+	for i, k in keys do
+		assert(getmetatable(k) == kmt, name .. ": keypoints expected")
+		if i > 1 then assert(rawget(k, 1) > rawget(keys[i - 1], 1), name .. ": all keypoints must be ordered by time") end
+	end
+	assert(rawget(keys[1], 1) == 0, name .. ": the first keypoint must be at time 0")
+	assert(rawget(keys[#keys], 1) == 1, name .. ": the last keypoint must be at time 1")
+end
+local CSMT = dtype("ColorSequence", { Keypoints = function(s) return table.clone(rawget(s, 1)) end })
+local ColorSequence = { new = function(a, b)
+	if typeOf(a) == "Color3" then
+		if b ~= nil then assert(typeOf(b) == "Color3", "ColorSequence.new: two Color3s") end
+		return setmetatable({ { ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(1, b or a) } }, CSMT)
+	end
+	assert(type(a) == "table", "ColorSequence.new: Color3s or keypoints")
+	checkKeys("ColorSequence.new", a, CSKMT)
+	return setmetatable({ table.clone(a) }, CSMT)
+end }
+local NSMT = dtype("NumberSequence", { Keypoints = function(s) return table.clone(rawget(s, 1)) end })
+local NumberSequence = { new = function(a, b)
+	if type(a) == "number" then
+		if b ~= nil then assert(type(b) == "number", "NumberSequence.new: two numbers") end
+		return setmetatable({ { NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(1, b or a) } }, NSMT)
+	end
+	assert(type(a) == "table", "NumberSequence.new: numbers or keypoints")
+	checkKeys("NumberSequence.new", a, NSKMT)
+	return setmetatable({ table.clone(a) }, NSMT)
+end }
+-- Font: a family (an rbxasset path to its .json), a weight and a style
+local FONTMT = dtype("Font", { Family = function(f) return rawget(f, 1) end, Weight = function(f) return rawget(f, 2) end,
+	Style = function(f) return rawget(f, 3) end, Bold = function(f) return rawget(f, 2).Value >= 600 end })
+local Font = { new = function(fam, w, st)
+	assert(type(fam) == "string" and string.find(fam, "^rbxasset://fonts/families/.+%.json$"), "Font.new: a family such as rbxasset://fonts/families/BuilderSans.json")
+	if w ~= nil then assert(typeOf(w) == "EnumItem" and w.EnumType == "FontWeight", "Font.new: an Enum.FontWeight") end
+	if st ~= nil then assert(typeOf(st) == "EnumItem" and st.EnumType == "FontStyle", "Font.new: an Enum.FontStyle") end
+	return setmetatable({ fam, w or Enum.FontWeight.Regular, st or Enum.FontStyle.Normal }, FONTMT)
+end }
 local TIMT = dtype("TweenInfo", { Time = function(t) return rawget(t, 1) end })
 local TweenInfo = { new = function(t, style, dir)
 	if style ~= nil then assert(typeOf(style) == "EnumItem" and style.EnumType == "EasingStyle", "TweenInfo: an EasingStyle") end
@@ -325,42 +425,108 @@ local guiObject = {
 	BorderColor3 = { "Color3", Color3.new(0, 0, 0) }, Visible = { "boolean", true }, ZIndex = { "number", 1 }, Rotation = { "number", 0 },
 	ClipsDescendants = { "boolean", false }, LayoutOrder = { "number", 0 }, Active = { "boolean", false },
 	SizeConstraint = { "EnumItem", Enum.SizeConstraint.RelativeXY, "SizeConstraint" },
-	AbsolutePosition = { "Vector2", Vector2.new(140, 130) }, AbsoluteSize = { "Vector2", Vector2.new(800, 640) },
+	AutomaticSize = { "EnumItem", Enum.AutomaticSize.None, "AutomaticSize" },
+	-- read only: worked out from the layout (absOf, below)
+	AbsolutePosition = { "Vector2", nil, readOnly = true }, AbsoluteSize = { "Vector2", nil, readOnly = true },
 }
 local textProps = {
 	Text = { "string", "Label" }, TextColor3 = { "Color3", Color3.new(0, 0, 0) }, TextSize = { "number", 14 },
 	Font = { "EnumItem", Enum.Font.Legacy, "Font" }, TextScaled = { "boolean", false }, TextWrapped = { "boolean", false },
 	TextXAlignment = { "EnumItem", Enum.TextXAlignment.Center, "TextXAlignment" }, TextYAlignment = { "EnumItem", Enum.TextYAlignment.Center, "TextYAlignment" },
 	TextTransparency = { "number", 0 }, TextStrokeTransparency = { "number", 1 }, TextStrokeColor3 = { "Color3", Color3.new(0, 0, 0) },
-	RichText = { "boolean", false },
+	RichText = { "boolean", false }, FontFace = { "Font", Font.new("rbxasset://fonts/families/LegacyArial.json") },
+	TextTruncate = { "EnumItem", Enum.TextTruncate.None, "TextTruncate" }, LineHeight = { "number", 1 },
 }
 local function merge(...) local t = {} for _, p in { ... } do for k, v in p do t[k] = v end end return t end
 PROPS.Frame = merge(guiObject)
 PROPS.TextLabel = merge(guiObject, textProps)
 PROPS.TextButton = merge(guiObject, textProps, { AutoButtonColor = { "boolean", true }, Activated = { "RBXScriptSignal" }, MouseButton1Click = { "RBXScriptSignal" } })
+PROPS.TextBox = merge(guiObject, textProps, { PlaceholderText = { "string", "" }, PlaceholderColor3 = { "Color3", Color3.new(0.7, 0.7, 0.7) },
+	ClearTextOnFocus = { "boolean", true }, MultiLine = { "boolean", false }, TextEditable = { "boolean", true }, CursorPosition = { "number", 1 },
+	Focused = { "RBXScriptSignal" }, FocusLost = { "RBXScriptSignal" } })
+PROPS.ScrollingFrame = merge(guiObject, { CanvasSize = { "UDim2", UDim2.new(0, 0, 2, 0) }, CanvasPosition = { "Vector2", Vector2.new(0, 0) },
+	ScrollBarThickness = { "number", 12 }, ScrollBarImageColor3 = { "Color3", Color3.new(1, 1, 1) }, ScrollBarImageTransparency = { "number", 0 },
+	ScrollingDirection = { "EnumItem", Enum.ScrollingDirection.XY, "ScrollingDirection" }, ScrollingEnabled = { "boolean", true },
+	ElasticBehavior = { "EnumItem", Enum.ElasticBehavior.WhenScrollable, "ElasticBehavior" },
+	VerticalScrollBarInset = { "EnumItem", Enum.ScrollBarInset.None, "ScrollBarInset" }, HorizontalScrollBarInset = { "EnumItem", Enum.ScrollBarInset.None, "ScrollBarInset" } })
 PROPS.ScreenGui = { IgnoreGuiInset = { "boolean", false }, ResetOnSpawn = { "boolean", true }, DisplayOrder = { "number", 0 },
-	ZIndexBehavior = { "EnumItem", Enum.ZIndexBehavior.Sibling, "ZIndexBehavior" }, Enabled = { "boolean", true } }
+	ZIndexBehavior = { "EnumItem", Enum.ZIndexBehavior.Sibling, "ZIndexBehavior" }, Enabled = { "boolean", true },
+	AbsolutePosition = { "Vector2", nil, readOnly = true }, AbsoluteSize = { "Vector2", nil, readOnly = true } }
 PROPS.UICorner = { CornerRadius = { "UDim", UDim.new(0, 8) } }
+PROPS.UIScale = { Scale = { "number", 1 } }
 PROPS.UIStroke = { Color = { "Color3", Color3.new(0, 0, 0) }, Thickness = { "number", 1 }, Transparency = { "number", 0 },
-	ApplyStrokeMode = { "EnumItem", Enum.ApplyStrokeMode.Contextual, "ApplyStrokeMode" }, Enabled = { "boolean", true } }
+	ApplyStrokeMode = { "EnumItem", Enum.ApplyStrokeMode.Contextual, "ApplyStrokeMode" }, Enabled = { "boolean", true },
+	LineJoinMode = { "EnumItem", Enum.LineJoinMode.Round, "LineJoinMode" } }
 PROPS.UIGradient = { Color = { "ColorSequence", ColorSequence.new(Color3.new(1, 1, 1)) }, Rotation = { "number", 0 },
 	Transparency = { "NumberSequence", NumberSequence.new(0) }, Offset = { "Vector2", Vector2.new(0, 0) }, Enabled = { "boolean", true } }
 PROPS.UIAspectRatioConstraint = { AspectRatio = { "number", 1 } }
 PROPS.UITextSizeConstraint = { MaxTextSize = { "number", 100 }, MinTextSize = { "number", 1 } }
 PROPS.UIPadding = { PaddingLeft = { "UDim", UDim.new() }, PaddingRight = { "UDim", UDim.new() }, PaddingTop = { "UDim", UDim.new() }, PaddingBottom = { "UDim", UDim.new() } }
-for _, c in { "Frame", "TextLabel", "TextButton" } do BASE[c] = { "GuiObject", "GuiBase2d" } end
+for _, c in { "Frame", "TextLabel", "TextButton", "TextBox", "ScrollingFrame" } do BASE[c] = { "GuiObject", "GuiBase2d" } end
 BASE.ScreenGui = { "LayerCollector", "GuiBase2d" }
 local CREATABLE = { Part = true, Folder = true, Model = true, Clouds = true, ColorCorrectionEffect = true, Atmosphere = true,
-	ScreenGui = true, Frame = true, TextLabel = true, TextButton = true, UICorner = true, UIStroke = true, UIGradient = true,
-	UIAspectRatioConstraint = true, UITextSizeConstraint = true, UIPadding = true }
+	ScreenGui = true, Frame = true, TextLabel = true, TextButton = true, TextBox = true, ScrollingFrame = true, UICorner = true,
+	UIStroke = true, UIGradient = true, UIScale = true, UIAspectRatioConstraint = true, UITextSizeConstraint = true, UIPadding = true }
+
+-- the screen: Roblox's top bar takes INSET pixels; a ScreenGui that does not ignore it starts below it, at (0, 0) of the
+-- GUI's coordinates (where the mouse and touches are given too), and one that ignores it starts at (0, -INSET)
+local INSET = 58
+local viewW, viewH = 1280, 720
+-- where a GUI object is and how big, as Roblox lays it out: UDim2 against the parent's box (its UIPadding taken off),
+-- SizeConstraint, a UIAspectRatioConstraint (fitting within the size), AnchorPoint, a ScrollingFrame's canvas
+local absOf
+absOf = function(inst)
+	local d = data[inst]
+	if d.ClassName == "ScreenGui" then
+		if d.props.IgnoreGuiInset then return 0, -INSET, viewW, viewH end
+		return 0, 0, viewW, viewH - INSET
+	end
+	local parent = d.Parent
+	if parent == nil or not methods.IsA(parent, "GuiBase2d") then return 0, 0, 0, 0 end
+	local px, py, pw, ph = absOf(parent)
+	local pd = data[parent]
+	if pd.ClassName == "ScrollingFrame" then
+		local cs = pd.props.CanvasSize or UDim2.new(0, 0, 2, 0)
+		local cp = pd.props.CanvasPosition or Vector2.new(0, 0)
+		px, py = px - cp.X, py - cp.Y
+		pw, ph = cs.X.Scale * pw + cs.X.Offset, cs.Y.Scale * ph + cs.Y.Offset
+	end
+	local pad = methods.FindFirstChildOfClass(parent, "UIPadding")
+	if pad then
+		local function u(name, of) local v = data[pad].props[name]; return if v then v.Scale * of + v.Offset else 0 end
+		local l, r, t, b = u("PaddingLeft", pw), u("PaddingRight", pw), u("PaddingTop", ph), u("PaddingBottom", ph)
+		px, py, pw, ph = px + l, py + t, pw - l - r, ph - t - b
+	end
+	local size = d.props.Size or UDim2.new(0, 100, 0, 100)
+	local sc = d.props.SizeConstraint and d.props.SizeConstraint.Name or "RelativeXY"
+	local bw, bh = if sc == "RelativeYY" then ph else pw, if sc == "RelativeXX" then pw else ph
+	local w, h = size.X.Scale * bw + size.X.Offset, size.Y.Scale * bh + size.Y.Offset
+	local ar = methods.FindFirstChildOfClass(inst, "UIAspectRatioConstraint")
+	if ar then
+		local a = data[ar].props.AspectRatio or 1
+		if h > 0 and w / h > a then w = h * a elseif a > 0 then h = w / a end
+	end
+	local pos = d.props.Position or UDim2.new()
+	local ap = d.props.AnchorPoint or Vector2.new(0, 0)
+	return px + pos.X.Scale * pw + pos.X.Offset - ap.X * w, py + pos.Y.Scale * ph + pos.Y.Offset - ap.Y * h, w, h
+end
+
+computed = function(inst, k)
+	local x, y, w, h = absOf(inst)
+	if k == "AbsolutePosition" then return Vector2.new(x, y) end
+	return Vector2.new(w, h)
+end
 
 local Instance = {}
 function Instance.new(class, parent)
-	if not CREATABLE[class] then error("Unable to create an Instance of type \"" .. tostring(class) .. "\" (the playtest stand-in knows only " .. "Part, Folder, Model, Clouds, ColorCorrectionEffect)", 2) end
+	if not CREATABLE[class] then error("Unable to create an Instance of type \"" .. tostring(class) .. "\" (the playtest stand-in knows only the classes in its CREATABLE list)", 2) end
 	local inst = new(class, class)
 	if class == "TextButton" then
 		data[inst].props.Activated = signal("a TextButton.Activated handler")
 		data[inst].props.MouseButton1Click = signal("a TextButton.MouseButton1Click handler")
+	elseif class == "TextBox" then
+		data[inst].props.Focused = signal("a TextBox.Focused handler")
+		data[inst].props.FocusLost = signal("a TextBox.FocusLost handler")
 	end
 	if parent then inst.Parent = parent end
 	return inst
@@ -428,17 +594,49 @@ function methods.GetService(self, name)
 	if s then return s end
 	if name == "Workspace" or name == "ReplicatedStorage" or name == "ServerScriptService" or name == "StarterPlayer"
 		or name == "ServerStorage" or name == "Lighting" or name == "UserInputService" or name == "TweenService"
-		or name == "HttpService" or name == "DataStoreService" or name == "StarterGui" or name == "ReplicatedFirst" or name == "GuiService" then
+		or name == "HttpService" or name == "DataStoreService" or name == "StarterGui" or name == "ReplicatedFirst" or name == "GuiService"
+		or name == "TextService" then
 		local svc = new(name, name, self)
 		local P = data[svc].props
 		if name == "UserInputService" then
 			P.InputBegan, P.InputEnded, P.InputChanged = signal("an InputBegan handler"), signal("an InputEnded handler"), signal("an InputChanged handler")
 			P.TouchEnabled, P.KeyboardEnabled, P.MouseEnabled, P.GamepadEnabled = false, true, true, false
-			P.IsKeyDown = function() return false end
+			P.IsKeyDown = function(_, k)
+				assert(typeOf(k) == "EnumItem" and k.EnumType == "KeyCode", "IsKeyDown: an Enum.KeyCode")
+				return keysDown[k.Name] == true
+			end
+			P.GetFocusedTextBox = function() return focusedBox end
 		elseif name == "TweenService" then
 			P.Create = tweenCreate
 		elseif name == "ReplicatedFirst" then
 			P.RemoveDefaultLoadingScreen = function() end
+		elseif name == "GuiService" then
+			P.GetGuiInset = function() return Vector2.new(0, INSET), Vector2.new(0, 0) end
+		elseif name == "StarterGui" then
+			local core = {}
+			P.SetCoreGuiEnabled = function(_, t, on)
+				assert(typeOf(t) == "EnumItem" and t.EnumType == "CoreGuiType", "SetCoreGuiEnabled: an Enum.CoreGuiType")
+				assert(type(on) == "boolean", "SetCoreGuiEnabled: true or false")
+				core[t.Name] = on
+			end
+			P.GetCoreGuiEnabled = function(_, t) return core[t.Name] ~= false end
+		elseif name == "TextService" then
+			-- text measured roughly (narrow, wide and capital letters), enough for the page to lay out lines
+			P.GetTextSize = function(_, text, size, font, frame)
+				assert(type(text) == "string" and type(size) == "number", "GetTextSize(string, number, Enum.Font, Vector2)")
+				assert(typeOf(font) == "EnumItem" and font.EnumType == "Font", "GetTextSize: an Enum.Font")
+				assert(typeOf(frame) == "Vector2", "GetTextSize: a Vector2 frame size")
+				local w = 0
+				for _, c in utf8.codes(text) do
+					local ch = utf8.char(c)
+					if ch == " " then w += 0.28
+					elseif string.find("il.,'|!:;", ch, 1, true) then w += 0.25
+					elseif string.find("mwMW", ch, 1, true) then w += 0.8
+					elseif string.find(ch, "^%u$") then w += 0.65
+					else w += 0.5 end
+				end
+				return Vector2.new(math.min(w * size, frame.X), size)
+			end
 		end
 		return svc
 	end
@@ -536,6 +734,7 @@ local shared = { _G = {}, shared = {} }
 G.game, G.workspace, G.task = game, data[game].props.Workspace, task
 G.Instance, G.Vector3, G.Vector2, G.Color3, G.CFrame, G.Enum, G.typeof = Instance, Vector3, Vector2, Color3, CFrame, Enum, typeOf
 G.UDim, G.UDim2, G.ColorSequence, G.NumberSequence, G.TweenInfo = UDim, UDim2, ColorSequence, NumberSequence, TweenInfo
+G.ColorSequenceKeypoint, G.NumberSequenceKeypoint, G.Font = ColorSequenceKeypoint, NumberSequenceKeypoint, Font
 G.print = function(...) out(stamp() .. "  " .. argsText(...)) end
 G.warn = function(...) out(stamp() .. "  WARN  " .. argsText(...)) end
 G.wait, G.spawn, G.delay = task.wait, function(f) task.defer(f) end, task.delay
@@ -614,10 +813,90 @@ if __args[5] and side == "client" then
 	end
 	local api = {
 		wait = function(t) return task.wait(t) end,
-		press = function(k) data[UIS].props.InputBegan._fire(inputObject(k, "Keyboard", 0, 0, "Begin"), false) end,
-		release = function(k) data[UIS].props.InputEnded._fire(inputObject(k, "Keyboard", 0, 0, "End"), false) end,
+		press = function(k) keysDown[k] = true; data[UIS].props.InputBegan._fire(inputObject(k, "Keyboard", 0, 0, "Begin"), false) end,
+		release = function(k) keysDown[k] = nil; data[UIS].props.InputEnded._fire(inputObject(k, "Keyboard", 0, 0, "End"), false) end,
 		move = function(x, y) data[UIS].props.InputChanged._fire(inputObject(nil, "MouseMovement", x, y, "Change"), false) end,
 		click = function(button) data[button].props.Activated._fire() end,
+		-- the mouse pressed and let go at a point of the GUI's coordinates (below the top bar)
+		pointer = function(x, y, buttonName)
+			local t = buttonName or "MouseButton1"
+			data[UIS].props.InputChanged._fire(inputObject(nil, "MouseMovement", x, y, "Change"), false)
+			data[UIS].props.InputBegan._fire(inputObject(nil, t, x, y, "Begin"), false)
+			task.wait()
+			data[UIS].props.InputEnded._fire(inputObject(nil, t, x, y, "End"), false)
+		end,
+		-- the GUI object showing this text (the first, visible, under the PlayerGui), and its middle
+		findText = function(text)
+			local gui = methods.FindFirstChild(data[Players].props.LocalPlayer, "PlayerGui")
+			local function shown(i)
+				while i and i ~= gui do
+					local d = data[i]
+					if d.props.Visible == false or d.props.Enabled == false then return false end
+					i = d.Parent
+				end
+				return true
+			end
+			for _, d in methods.GetDescendants(gui) do
+				local dd = data[d]
+				if (dd.ClassName == "TextLabel" or dd.ClassName == "TextButton" or dd.ClassName == "TextBox") and dd.props.Text == text and shown(d) then
+					local x, y, w, h = absOf(d)
+					return d, x + w / 2, y + h / 2
+				end
+			end
+			-- letter-spaced text is drawn a letter to a label (named <run>_<n>): a run of labels that spells it
+			local want = string.gsub(text, "%s", "")
+			for _, d in methods.GetDescendants(gui) do
+				local runs, order = {}, {}
+				for _, c in data[d].children do
+					local cd = data[c]
+					local run = cd.ClassName == "TextLabel" and string.match(cd.Name, "^(.+)_%d+$")
+					if run and shown(c) then
+						if not runs[run] then runs[run] = {}; table.insert(order, run) end
+						table.insert(runs[run], c)
+					end
+				end
+				for _, run in order do
+					local s = ""
+					for _, c in runs[run] do s ..= data[c].props.Text or "" end
+					if string.gsub(s, "%s", "") == want then
+						local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+						for _, c in runs[run] do
+							local x, y, w, h = absOf(c)
+							x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x + w), math.max(y1, y + h)
+						end
+						return runs[run][1], (x0 + x1) / 2, (y0 + y1) / 2
+					end
+				end
+			end
+			return nil
+		end,
+		-- the first GUI object of a class under the PlayerGui (a TextBox to type in)
+		findClass = function(cls)
+			for _, d in methods.GetDescendants(methods.FindFirstChild(data[Players].props.LocalPlayer, "PlayerGui")) do
+				if data[d].ClassName == cls then return d end
+			end
+			return nil
+		end,
+		-- typing into a TextBox: it takes the focus, its text changes, and it lets go (Enter when `enter`)
+		type = function(box, text, enter)
+			methods.CaptureFocus(box)
+			task.wait()
+			box.Text = text
+			task.wait()
+			methods.ReleaseFocus(box, enter)
+			task.wait()
+		end,
+		-- the window resized: the camera's viewport and every ScreenGui's AbsoluteSize change
+		resize = function(w, h)
+			viewW, viewH = w, h
+			local cam = data[data[game].props.Workspace].props.CurrentCamera
+			data[cam].props.ViewportSize = Vector2.new(w, h)
+			for _, d in methods.GetDescendants(methods.FindFirstChild(data[Players].props.LocalPlayer, "PlayerGui")) do
+				local dd = data[d]
+				if dd.ClassName == "ScreenGui" and dd.changed and dd.changed.AbsoluteSize then dd.changed.AbsoluteSize._defer() end
+			end
+		end,
+		absolute = function(inst) return absOf(inst) end,
 		find = function(path)
 			local inst = data[Players].props.LocalPlayer
 			for name in string.gmatch(path, "[^.]+") do
@@ -644,7 +923,23 @@ if __args[5] and side == "client" then
 				if t == "Color3" then return "[" .. enc(v.R) .. "," .. enc(v.G) .. "," .. enc(v.B) .. "]" end
 				if t == "Vector2" then return "[" .. enc(v.X) .. "," .. enc(v.Y) .. "]" end
 				if t == "EnumItem" then return enc(v.Name) end
-				if t == "ColorSequence" or t == "NumberSequence" then return "[" .. enc(rawget(v, 1)) .. "," .. enc(rawget(v, 2)) .. "]" end
+				-- sequences as their keypoints: [[t, r, g, b]...] and [[t, v]...]
+				if t == "ColorSequence" or t == "NumberSequence" then
+					local ks = {}
+					for _, k in rawget(v, 1) do
+						local val = rawget(k, 2)
+						table.insert(ks, if t == "ColorSequence" then "[" .. enc(rawget(k, 1)) .. "," .. enc(val.R) .. "," .. enc(val.G) .. "," .. enc(val.B) .. "]"
+							else "[" .. enc(rawget(k, 1)) .. "," .. enc(val) .. "]")
+					end
+					return "[" .. table.concat(ks, ",") .. "]"
+				end
+				-- a Font as [CSS families, weight, style] (guidraw draws it in the nearest browser face)
+				if t == "Font" then
+					local fam = string.match(v.Family, "families/(.-)%.json$") or "Arial"
+					local css = ({ AccanthisADFStd = "Cinzel, Georgia, serif", Guru = "'EB Garamond', Georgia, serif", BuilderSans = "system-ui, sans-serif",
+						RobotoMono = "monospace", LegacyArial = "Arial, sans-serif" })[fam] or (fam .. ", sans-serif")
+					return "[" .. enc(css) .. "," .. enc(v.Weight.Value) .. "," .. enc(string.lower(v.Style.Name)) .. "]"
+				end
 				return nil
 			end
 			local function node(inst)

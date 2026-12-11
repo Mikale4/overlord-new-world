@@ -4089,6 +4089,8 @@ js/cine/                 the cinematic and world-event engine: scene format and 
                          (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world
                          events (world.js), the developer stage (stage.js), demonstration scenes (scenes/)
 docs/CINEMATICS.md       the scene-definition format and the engine's API
+docs/ONLINE.md           the plan for playing online with others (co-op worlds, fighting players, votes): not built yet
+docs/ROBLOX.md           the Roblox version (paused) and what was built for it under tools/roblox
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch
 tests/                   headless tests (node --test)
 ```

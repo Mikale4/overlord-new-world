@@ -85,19 +85,28 @@ function WebGui.exports(R, Boot)
 	local ids = {} -- Instance -> id
 	local nextId = 0
 	local queue = {} -- input events (JS arrays)
-	local quiet = {} -- Instance -> true while this side sets a property the player can also change (Text, CanvasPosition)
+	-- what this side last set of a property the player can also change (a TextBox's Text, a ScrollingFrame's
+	-- CanvasPosition): its changed signal runs later (Roblox's signals are deferred), and bringing back that value is
+	-- not the player's doing
+	local mine = {} -- Instance -> value
 	local conns = {}
+	local listening = true -- (off while the loading screen is up: its game's keys and clicks are not the page's)
 	local function arr(t) local n = #t; local a = {}; for i = 1, n do a[i - 1] = t[i] end; return A(a, n) end
-	local function push(...) table.insert(queue, arr({ ... })) end
+	local function push(kind, ...)
+		if not listening and kind ~= "size" then return end
+		table.insert(queue, arr({ kind, ... }))
+	end
 
 	-- page values -> Roblox values, by property (paint.js describes them)
 	local UDIM2 = { Position = true, Size = true, CanvasSize = true }
 	local COLOR3 = { BackgroundColor3 = true, TextColor3 = true, BorderColor3 = true, TextStrokeColor3 = true, PlaceholderColor3 = true, ScrollBarImageColor3 = true, ImageColor3 = true }
 	local VEC2 = { AnchorPoint = true, CanvasPosition = true }
 	local UDIM = { CornerRadius = true, PaddingLeft = true, PaddingRight = true, PaddingTop = true, PaddingBottom = true }
-	local ENUMS = { TextXAlignment = true, TextYAlignment = true, ApplyStrokeMode = true, LineJoinMode = true, ScrollingDirection = true,
-		ElasticBehavior = true, TextTruncate = true, SizeConstraint = true, AutomaticSize = true, VerticalScrollBarInset = true,
-		HorizontalScrollBarInset = true, ScaleType = true }
+	-- property -> its enum type
+	local ENUMS = { TextXAlignment = "TextXAlignment", TextYAlignment = "TextYAlignment", ApplyStrokeMode = "ApplyStrokeMode",
+		LineJoinMode = "LineJoinMode", ScrollingDirection = "ScrollingDirection", ElasticBehavior = "ElasticBehavior",
+		TextTruncate = "TextTruncate", SizeConstraint = "SizeConstraint", AutomaticSize = "AutomaticSize",
+		VerticalScrollBarInset = "ScrollBarInset", HorizontalScrollBarInset = "ScrollBarInset", ScaleType = "ScaleType" }
 	local function seq(v, color)
 		local n = v.length
 		local keys = table.create(n)
@@ -111,7 +120,7 @@ function WebGui.exports(R, Boot)
 	end
 	local function value(inst, prop, v)
 		if type(v) ~= "table" then
-			if ENUMS[prop] then return (Enum :: any)[prop][v] end
+			if ENUMS[prop] then return (Enum :: any)[ENUMS[prop]][v] end
 			return v
 		end
 		if UDIM2[prop] then return UDim2.new(v[0], v[1], v[2], v[3]) end
@@ -141,13 +150,17 @@ function WebGui.exports(R, Boot)
 		ids[inst] = id
 		if cls == "TextBox" then
 			table.insert(conns, inst.Focused:Connect(function() push("focus", id) end))
+			mine[inst] = inst.Text
 			table.insert(conns, inst:GetPropertyChangedSignal("Text"):Connect(function()
-				if not quiet[inst] then push("text", id, inst.Text) end
+				local t = inst.Text
+				if t ~= mine[inst] then mine[inst] = t; push("text", id, t) end
 			end))
 			table.insert(conns, inst.FocusLost:Connect(function(enter) push("blur", id, enter and true or false) end))
 		elseif cls == "ScrollingFrame" then
+			mine[inst] = inst.CanvasPosition
 			table.insert(conns, inst:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-				if not quiet[inst] then local p = inst.CanvasPosition; push("scroll", id, p.X, p.Y) end
+				local p = inst.CanvasPosition
+				if p ~= mine[inst] then mine[inst] = p; push("scroll", id, p.X, p.Y) end
 			end))
 		end
 		inst.Parent = if parent == 0 then screen else objs[parent]
@@ -157,19 +170,15 @@ function WebGui.exports(R, Boot)
 		local inst = objs[id]
 		if not inst then return end
 		local rv = value(inst, prop, v)
-		if prop == "Text" or prop == "CanvasPosition" then
-			quiet[inst] = true
-			inst[prop] = rv
-			quiet[inst] = nil
-		else
-			inst[prop] = rv
-		end
+		if mine[inst] ~= nil and (prop == "Text" or prop == "CanvasPosition") then mine[inst] = rv end
+		inst[prop] = rv
 	end
 	E.kill = function(_, id)
 		local inst = objs[id]
 		if not inst then return end
 		objs[id] = nil
 		ids[inst] = nil
+		mine[inst] = nil
 		inst:Destroy()
 	end
 	E.screen = function()
@@ -327,7 +336,128 @@ function WebGui.exports(R, Boot)
 		push("size", math.floor(s.X), math.floor(s.Y))
 	end))
 
+	-- ------------------------------------------------------------------------------------------- questions
+	-- confirm(), alert() and prompt(): a box on top of the page, and the game's code waits for the answer, as it does in
+	-- a browser (it runs in a thread that may wait). The page takes no input while the box is up.
+	local PANEL, LINE, INK, GOLD = Color3.fromRGB(18, 14, 20), Color3.fromRGB(216, 180, 106), Color3.fromRGB(236, 228, 212), Color3.fromRGB(240, 216, 152)
+	local SANS = "rbxasset://fonts/families/BuilderSans.json"
+	local function corner(p, r) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r); c.Parent = p end
+	local function stroke(p, tr)
+		local s = Instance.new("UIStroke")
+		s.Color = LINE
+		s.Transparency = tr
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		s.Parent = p
+	end
+	E.ask = function(_, kind, message, dflt)
+		if not coroutine.isyieldable() then return nil end
+		local was = listening
+		listening = false
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "OverlordQuestion"
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+		gui.DisplayOrder = 50
+		local shade = Instance.new("Frame")
+		shade.Name = "Shade"
+		shade.Size = UDim2.fromScale(1, 1)
+		shade.BackgroundColor3 = Color3.new(0, 0, 0)
+		shade.BackgroundTransparency = 0.45
+		shade.BorderSizePixel = 0
+		shade.Active = true
+		shade.Parent = gui
+		local view = screen.AbsoluteSize
+		local w = math.clamp(view.X - 32, 260, 440)
+		local text = tostring(message or "")
+		local face = Font.new(SANS, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+		local th = math.ceil(TextService:GetTextSize(text, 18, Enum.Font.BuilderSans, Vector2.new(w - 40, 1e5)).Y)
+		local box = Instance.new("Frame")
+		box.Name = "Box"
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		box.Position = UDim2.fromScale(0.5, 0.5)
+		box.Size = UDim2.fromOffset(w, 20 + th + 16 + (if kind == "prompt" then 48 else 0) + 58)
+		box.BackgroundColor3 = PANEL
+		box.BorderSizePixel = 0
+		box.Parent = shade
+		corner(box, 10)
+		stroke(box, 0.4)
+		local msg = Instance.new("TextLabel")
+		msg.Name = "Message"
+		msg.BackgroundTransparency = 1
+		msg.Position = UDim2.fromOffset(20, 20)
+		msg.Size = UDim2.new(1, -40, 0, th)
+		msg.FontFace = face
+		msg.TextSize = 18
+		msg.TextColor3 = INK
+		msg.TextWrapped = true
+		msg.TextXAlignment = Enum.TextXAlignment.Left
+		msg.TextYAlignment = Enum.TextYAlignment.Top
+		msg.Text = text
+		msg.Parent = box
+		local answer, done = nil, false
+		local input
+		if kind == "prompt" then
+			input = Instance.new("TextBox")
+			input.Name = "Answer"
+			input.Position = UDim2.fromOffset(20, 20 + th + 12)
+			input.Size = UDim2.new(1, -40, 0, 36)
+			input.BackgroundColor3 = Color3.fromRGB(8, 6, 10)
+			input.BorderSizePixel = 0
+			input.FontFace = face
+			input.TextSize = 18
+			input.TextColor3 = INK
+			input.ClearTextOnFocus = false
+			input.TextXAlignment = Enum.TextXAlignment.Left
+			input.Text = tostring(dflt or "")
+			input.Parent = box
+			corner(input, 6)
+			stroke(input, 0.6)
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft = UDim.new(0, 8)
+			pad.PaddingRight = UDim.new(0, 8)
+			pad.Parent = input
+			input.FocusLost:Connect(function(enter)
+				if enter and not done then done = true; answer = input.Text end
+			end)
+		end
+		local function button(name, label, primary, x, value)
+			local b = Instance.new("TextButton")
+			b.Name = name
+			b.AnchorPoint = Vector2.new(1, 1)
+			b.Position = UDim2.new(1, x, 1, -20)
+			b.Size = UDim2.fromOffset(110, 38)
+			b.BackgroundColor3 = if primary then Color3.fromRGB(92, 70, 34) else Color3.fromRGB(40, 32, 30)
+			b.BorderSizePixel = 0
+			b.FontFace = Font.new(SANS, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+			b.TextSize = 18
+			b.TextColor3 = if primary then GOLD else INK
+			b.Text = label
+			b.Parent = box
+			corner(b, 6)
+			stroke(b, if primary then 0.2 else 0.6)
+			b.Activated:Connect(function()
+				if done then return end
+				done = true
+				answer = value()
+			end)
+		end
+		if kind == "alert" then
+			button("OK", "OK", true, -20, function() return true end)
+		else
+			button("OK", "OK", true, -20, function() if kind == "prompt" then return input.Text end return true end)
+			button("Cancel", "Cancel", false, -142, function() if kind == "prompt" then return nil end return false end)
+		end
+		gui.Parent = playerGui
+		if input then input:CaptureFocus() end
+		while not done and gui.Parent ~= nil do task.wait() end
+		gui:Destroy()
+		queue = {} -- (the clicks on the box are not the page's)
+		listening = was
+		return answer
+	end
+
 	E.count = function() local n = 0; for _ in objs do n += 1 end; return n end
+	E.listen = function(_, on) listening = on and true or false end
 	E.screenGui = screen
 	return E
 end

@@ -285,7 +285,9 @@ export class Renderer {
       const dx = k % 64 - pcx, dz = Math.floor(k / 64) - pcz;
       if (dx * dx + dz * dz > (R + 1) * (R + 1)) this.dropChunk(k);
     }
-    return need.length - built;
+    // (kept for the loading screen: how many chunks around the view are still to build)
+    this.left = need.length - built;
+    return this.left;
   }
   buildChunk(world, cx, cz, far = false) {
     const k = cx + cz * 64;

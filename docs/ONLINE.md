@@ -1,0 +1,195 @@
+# OVERLORD — THE NEW WORLD online
+
+The plan for playing the web game online with other people, and every design decision made so far. It was first
+written for the Roblox version (paused; see ROBLOX.md) and now belongs to the web version. Decisions marked
+**(suggested)** were proposed and stand unless changed; **(open)** ones still need an answer.
+
+## How it is built
+
+- **The brain runs on a server, the picture in each player's browser.** Each co-op world has its own small server
+  that holds the world and its save and decides every outcome; players' browsers draw the world, the characters and
+  the menus, and send what the player pressed. A cheater can only press buttons, not change results. Walking stays in
+  the browser so it stays smooth, and the server checks where players say they are.
+- **The same rules, unchanged.** The server runs the game's own JavaScript (everything under `js/` except drawing,
+  sound and menus), so a change to the rules reaches online play at once and the game's tests cover both.
+- **Where it runs:** a Cloudflare Durable Object per co-op world, next to the save program the accounts already use
+  (`server/worker.js`). Players connect to it over a WebSocket. It sleeps when nobody is in the world, which is also
+  when the world stops (see Offline activities).
+- **Saves.** Solo worlds are saved as now: on the device, or in the account's slots. A co-op world is saved by its
+  server, together with a snapshot at each dawn for rewinds.
+- **(open)** Whether Cloudflare's free plan is enough for the world servers, or the paid Workers plan is needed.
+- The website stays on GitHub Pages; online play needs an account.
+
+## Build order
+
+1. One co-op world on its server: the rules running there, one player connecting, walking and fighting through it.
+2. The worlds menu, the party before the game, invites and joining (up to 10).
+3. The co-op rules: time, battles, fighting players, death, offline activities, commissions, guilds and lairs, votes.
+4. The Proving Ground expansion (option A: what players share across worlds).
+
+## The main menu: worlds
+
+- Like Terraria, the main menu lists your worlds and lets you make new ones.
+- **Solo worlds are private.** Nobody can join them. They play exactly as the game does now.
+- **Co-op worlds are separate.** They are made by a party of players (below), and only its members can enter them.
+
+## Co-op worlds
+
+### The party before the game
+- Before the game, players form a **party** of up to **10** people in the game's opening menu: each needs an
+  account (the game's accounts, which already exist), and the host invites the others by account name or with a link,
+  then creates the world. This is not the adventuring party inside the world.
+- The host creates the world. Everyone then makes a **new starting character for that world**; characters from solo
+  worlds do not come in.
+- **Any member can open the world**, with or without the host. If two members open it at the same time they join
+  the same world server: a world never runs twice.
+- A member playing while the others are away moves the world on for everyone. That is accepted.
+
+### Inside the world
+- Everything plays as it does in solo. Each player recruits NPCs and makes their own NPCs the normal way and can have
+  a full team.
+- **Recruiting story characters is first come, first served.**
+- **Other players use the same menu as NPCs:** talk to them, attack them, ask to join their party, and so on.
+- **Parties between players.** A player in your party takes one slot, the same as an NPC, under the party's normal
+  capacity (you plus 3; plus 4 with a guild or lair; one more with barracks). If the party is full, the leader sends
+  someone back to their guild or lair, or lets them go, to make room.
+  - **(suggested)** The joining player's own NPCs come only if there is still room; the rest go to that player's guild
+    or lair, or back to where they were recruited if they have neither.
+  - **(suggested)** The leader decides where the party goes: coach rides, the guild ring's teleport and other trips
+    move the whole party, with a notice to the other players. Anyone can leave the party at any time.
+  - Each party member gets full XP (no splitting), as now. In battle each player controls their own character and
+    their own NPCs; the leader cannot control another player's character.
+- **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
+  Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
+  part of anyone's lair: a guild and a lair are separate sides, never both.
+- **Hiring a player** is a commission, never a recruit (players are not NPCs). It is posted on the Adventurers' Guild
+  request board or asked of the player directly. **The player being hired sets the price, and it is paid up front.**
+  - The Guild holds the payment and pays the hired player as the job is done. The hired player sets the length (a
+    number of battles or days). If they quit or log off early, the unearned part goes back to the one who hired them.
+
+### Time
+In solo the clock is yours: it stops for menus, conversations and battles, and jumps when you sleep, stand a watch,
+pray, craft, wait for a coach or travel. In a shared world one player's jump would jump everyone.
+Solo worlds keep their clock exactly as now. In co-op:
+- **The clock never jumps, for anyone.** It always runs at the normal speed (a game day is 72 real minutes) and never
+  stops for menus, conversations or battles. **(suggested)** The speed is a world setting, changed by vote.
+- **Nothing takes time any more.** Sleeping, a watch, prayer, crafting, waiting for a coach and trips happen at once;
+  trips arrive at once. **(suggested)** The long road can still be ridden by choice, for what happens on it.
+- **Sleeping.** A **full rest** (HP, MP and SP back, for you and your party) happens at once, but only:
+  - in an inn room you paid for;
+  - in one of your houses or anything else that belongs to you (**(suggested)** a guild's base counts for all its
+    members, a lair for its members);
+  - in your own bedroll, which has to be bought (sold at general stores and inns). **(suggested)** In the wild it
+    keeps its risk: monsters may find you as you lie down.
+  - Anywhere else (someone else's bed, the bare ground) you sleep in real time and get up whenever you like, with a
+    slow recovery while you sleep: a little more than walking around. **(suggested)** 5% of HP and 7% of MP per game
+    hour asleep there, against 3% and 5% awake (a game hour is 3 real minutes).
+- Where time was the only price (praying for karma, working a paid shift, volunteering for reputation), the thing gets
+  a once-a-day limit instead, so it cannot be repeated endlessly for free. Things already limited (the watch on the
+  walls is once a day) stay as they are.
+- **(suggested)** "Let time pass" on events is gone; a missed event can be seen again by a rewind vote.
+
+### Battles
+- **(suggested)** A fight belongs to the party that started it; other parties nearby get a "join the fight" choice.
+- **(suggested)** When several players' turns come back to back, they act at the same time.
+- **If a player does nothing for 2 minutes on their turn, Auto takes over for them.** **(suggested)** It keeps playing
+  for them until they touch the controls again.
+- **(suggested)** Enemies grow with the number of players, the way the Tomb's defenders already size to the party.
+
+### Offline activities
+- Each player sets what their character does while they are offline. Online players see the character in real time.
+- **Offline characters are placed like story characters, not walked.** They are simply at the place their activity
+  needs them, the way Momon is at the inn one hour and at Carne the next: no pathfinding through grass and buildings.
+  A character hunting wolves stands where wolves are found; when the job is done it appears at the guild board,
+  without walking back. **(suggested)** Its NPCs are shown with it; online players can walk up to it to talk, hire it
+  or attack it.
+- **Their fights can be seen.** Not a cutscene: a normal battle where the character stands, fought on Auto. Online
+  players nearby can **spectate** it (as wagered arena bouts can already be watched) **but cannot join it**.
+  **(suggested)** When nobody is near, the same fight is worked out the same way, just not drawn.
+- **(suggested)** Choices: train (slow XP), work a job (money), take guild board missions (only ones the danger rating
+  calls Easy or Fair for the party; fought on Auto, or unseen when nobody is near), guard your guild or lair,
+  available for hire (other players can commission the character at the price its owner set, paid up front; it fights
+  on Auto in their party), or away.
+- **(suggested)** Offline gains run at about half the rate of playing, so playing is always better.
+- An offline character that loses a fight is sent back to where it last slept and never dies, but it **forfeits a
+  small fraction of its money**, and a pickpocket can only take a small fraction from it: 5% of the gold it carries
+  when knocked out, to whoever beat it; up to 2% to a successful pickpocket. Each player can take
+  money from a given offline character this way at most once a day, so nobody can farm someone who is away.
+- **(suggested)** While active, the character lives normally: its NPCs stay with it, wages and upkeep are paid, it
+  ages, and income comes in. On "away" it leaves the world with its party and recruits, and all of that pauses (raids
+  on its lair or land too).
+- It only happens while someone is playing the world; when nobody is on, the world is not running and nobody falls
+  behind. On return the player gets a summary of what the character did.
+- **(suggested)** If you leave the world's party for good, your recruits go back to where they were found.
+
+### Fighting players
+- PvP is part of the point. **PvP is always on, everywhere.** Players can attack each other whenever they want.
+- **In the Proving Ground and in any town**, a player who loses is knocked out, not killed: sent to the inn.
+- **Outside towns** (the forest, the roads, the wilds, anywhere with no inn or place to recover), a player who loses
+  **dies** (see Death).
+- **Offline characters** can be attacked anywhere. They never die: they are sent back to the last place they slept and
+  forfeit a small fraction of their money (see Offline activities).
+- **(suggested)** In towns, guards treat an attack on a player as a crime, as on anyone else.
+- **Players on the wanted posters.** Killing civilians, or very negative karma, puts a player on the wanted posters,
+  and other players can take the poster, hunt them and attack them.
+  - **(suggested)** Killing a player who did not attack you first is murder: karma falls, and enough of it puts you on
+    the posters. Defending yourself costs nothing.
+  - **(suggested)** The bounty is paid by the town, as for NPC felons. The poster comes down when a hunter brings the
+    player in or kills them, or when they pay their fine at a guard post (as monster players already can).
+  - **Going offline does not escape a poster.** A wanted player stays wanted and can be caught while offline.
+  - **The hunt is cat and mouse, like a multi-stage quest.** For an offline player the poster marks where they were
+    when they were last online. When a hunter reaches that spot, the marker moves to where the character is now (its
+    offline activity may have taken it elsewhere), on the map too, and so on until the hunter catches up.
+    **(suggested)** For a wanted player who is online, the marker shows where they were last seen and moves the same
+    way each time a hunter reaches it.
+  - **(suggested)** A wanted player who is caught pays their fine from their money, the poster comes down, and the
+    town pays the hunter. A player caught while offline finds it in their summary on return.
+
+### Death
+In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.
+- You fall where you died and stay down for 3 minutes. A party member or any other player can bring you back with
+  Raise Dead, Resurrection or an item that revives (all already in the game), with no other loss.
+- If nobody does, you wake at the nearest temple, Injured, and pay the priests' fee.
+- **A fraction of the gold you were carrying drops where you died**, in a pouch anyone can take: your killer, a
+  passer-by, or you if you get back first. The rest stays with you, and gold kept in your chests or guild vault is
+  safe. Half (50%) drops.
+- **Dying never costs XP or levels.**
+- The NPCs who fell with you wake with you.
+- **Your equipment can be looted, by chance, and the better the piece the harder it is to take.** Fairness matters:
+  nobody should be able to farm another player for their gear. How:
+  - **One try per death.** While you are down, whoever dealt the killing blow (or, if a monster killed you, the first
+    player to reach you) picks one piece you are wearing and gets one roll at it. Success, they take it; failure,
+    nothing. No second roll.
+  - Chance by grade: Common 60%, Fine 40%, Rare 20%, Legendary 8%, Divine 3%, World 1%.
+  - Only what you are wearing is at risk; what is in your bag is safe. The NPCs who fell with you cannot be looted.
+  - After a death, your gear cannot be rolled for again for one real hour, so being killed over and over does not
+    strip you.
+  - The 3 minutes you are down are when it happens, so friends who reach you first can guard you and revive you.
+- Not done: permadeath. With PvP always on, it would let anyone delete a weaker player's character.
+
+### The host and votes
+- The host can ask for **world-level** changes only, and every one needs a **majority vote of the other players, who
+  must be online and in the world to vote.**
+- The host can never touch another player's character or anything that player owns.
+- Example: **rewinding the world by a day or a few days.** A rewind turns back the date and the story (an event Ainz
+  carries out on a given day has not happened yet), **not anyone's progress.**
+- **(suggested)** Majority means a majority of *all* the other members, not only those online (10 members: 5 of the
+  other 9 online, in the world and voting yes), so a host cannot wait until only one friend is on.
+- **(suggested)** What a rewind keeps and what it turns back — *what you have stays; what the world remembers goes
+  back*:
+  - Kept: levels, XP, classes, skills, items, gold, your own NPCs, recruits, guild, lair, land, family.
+  - Turned back: the date and time, story events, who is alive, how factions regard you, the land itself.
+  - One-of-a-kind people and things a player already has stay with them, and the world does not make a second copy:
+    a recruit who joined after the rewind point stays in your party and is simply not waiting at their old spot;
+    a World Item you hold is not back in the Treasury.
+  - One-time rewards pay once per player: first-kill and story XP, and a story foe's drops, are not paid again when
+    an event is replayed. A one-of-a-kind item drops once per world.
+- **(suggested)** The world keeps a snapshot at each dawn for the last 7 days, so a rewind can go back up to 7 days.
+- **(suggested)** Other host requests, all by vote: the clock speed; handing the host role to another member.
+- **Removing a member from the world**, by vote. Their character leaves with them; it is not deleted.
+
+## The Proving Ground expansion (option A)
+
+The Proving Ground is where PvP happens inside a world, and where players share across worlds: fights against other
+players' saved parties (played by Auto), rankings, and a trading post. To be designed in detail when the build
+reaches it.

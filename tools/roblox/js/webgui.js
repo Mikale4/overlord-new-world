@@ -51,12 +51,20 @@ export function fonts() {
 }
 // once a frame, after the page is drawn (the Luau side has nothing to do here either: Roblox draws at the frame's end)
 export function flush() {}
+// A question the page puts to the player and waits for, as a browser's confirm(), alert() and prompt() do: kind
+// 'confirm' | 'alert' | 'prompt'. Returns the answer (true or false; nothing; the text typed, or null when cancelled),
+// or undefined when it cannot be asked (the page then goes on as if declined). The reference answers from the list a
+// test gives with answer(), and keeps what was asked in asked.
+let answers = [];
+export const asked = [];
+export function ask(kind, message, dflt) { asked.push([kind, message, dflt]); return answers.length ? answers.shift() : undefined; }
+export function answer(...a) { answers.push(...a); }
 
 // ------------------------------------------------------------------------------------------ for tests (Node only)
 export function push(ev) { queue.push(ev); }
 export function resize(w, h) { size = [w, h]; queue.push(['size', w, h]); }
 export function count() { return objs.size; }
-export function reset() { objs.clear(); queue = []; next = 1; size = [1280, 720]; }
+export function reset() { objs.clear(); queue = []; next = 1; size = [1280, 720]; answers = []; asked.length = 0; }
 // the objects as a tree: { id, c, name, p, kids }
 export function dump() {
   const kids = new Map();

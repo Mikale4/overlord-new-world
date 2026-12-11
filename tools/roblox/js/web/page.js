@@ -22,7 +22,8 @@ export class Page {
     this.bridge = bridge;
     this.opts = opts || {};
     this.L = new Layout(doc, styler, fonts);
-    this.P = new Painter(this.L, { noCanvas: !!this.opts.noCanvas, canvas: this.opts.canvas });
+    // (world: the id of the canvas the 3D world is drawn in, which with noCanvas is the world behind the page)
+    this.P = new Painter(this.L, { noCanvas: !!this.opts.noCanvas, canvas: this.opts.canvas, world: () => doc.getElementById(this.opts.world || 'game') });
     this.gui = new Gui(bridge);
     const s = bridge.screen();
     this.w = s[0]; this.h = s[1];

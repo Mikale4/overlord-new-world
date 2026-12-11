@@ -46,11 +46,16 @@ export function installGlobals(G, doc, page, opts = {}) {
     return { media: String(q), get matches() { return mediaOk(list, env()); }, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
   };
   win.getComputedStyle = (el) => { page.ensure(); return el._cs || {}; };
-  win.alert = (msg) => { if (opts.say) opts.say(String(msg)); };
-  // a browser waits for the player's answer here; the game's few questions (releasing a companion, leaving a lair)
-  // are answered no until the Roblox build asks them on screen
-  win.confirm = (msg) => { if (opts.say) opts.say(String(msg)); return false; };
-  win.prompt = () => null;
+  // a browser waits for the player's answer here, and so does Roblox (the GUI bridge puts the question on screen and the
+  // game's code waits); where it cannot be asked, the answer is no
+  const ask = (kind, msg, dflt) => (gui.ask ? gui.ask(kind, String(msg ?? ''), dflt) : undefined);
+  win.alert = (msg) => { if (ask('alert', msg) === undefined && opts.say) opts.say(String(msg)); };
+  win.confirm = (msg) => {
+    const a = ask('confirm', msg);
+    if (a === undefined || a === null) { if (opts.say) opts.say(String(msg)); return false; }
+    return !!a;
+  };
+  win.prompt = (msg, dflt) => { const a = ask('prompt', msg, dflt == null ? '' : String(dflt)); return a == null ? null : String(a); };
   win.fetch = () => Promise.reject(new Error('no network here'));
   win.scrollTo = () => {};
   win.focus = () => {};

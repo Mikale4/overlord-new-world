@@ -2,6 +2,8 @@
 // Open the file in Roblox Studio (File > Open from File). It holds:
 //   ReplicatedStorage.Overlord.Boot     starts the runtime (tools/roblox/roblox/Boot.luau)
 //   ReplicatedStorage.Overlord.Bridge   the renderer's calls over Roblox's Instances (tools/roblox/roblox/Bridge.luau)
+//   ReplicatedStorage.Overlord.WebGui   the page's screens as GUI objects, and the player's input (tools/roblox/roblox/WebGui.luau)
+//   ReplicatedStorage.Overlord.PageFiles  the web build's index.html and css/game.css, as text for the web engine
 //   ReplicatedStorage.Overlord.Runtime  the runtime's parts (tools/roblox/runtime)
 //   ReplicatedStorage.Overlord.Modules  the game translated to Luau, one folder per directory
 //   ReplicatedFirst.Loading             the loading screen and its game (Loading.luau, with CoinRush.luau inside)
@@ -45,12 +47,19 @@ const folder = (name, node) => item('Folder', name, '', Object.keys(node).sort()
 const runtimeDir = path.join(here, 'runtime');
 const runtime = ['init', 'core', 'regex', 'json', 'globals', 'webapi'].map((n) => script('ModuleScript', n, read(path.join(runtimeDir, n + '.luau'))));
 const rb = (f) => read(path.join(here, 'roblox', f));
+// text as a Luau long string: a level of = signs the text does not close, and a newline first (Luau drops a long
+// string's first newline, so the text's own first character is kept)
+const long = (text) => { let n = 0; while (text.includes(']' + '='.repeat(n) + ']')) n++; const eq = '='.repeat(n); return `[${eq}[\n${text}]${eq}]`; };
+const pageFiles = '-- The web build\'s page, as the web engine (tools/roblox/js/webmain.js) reads it. Written by tools/roblox/place.mjs.\n'
+  + `return {\n\thtml = ${long(read(path.join(root, 'index.html')))},\n\tcss = ${long(read(path.join(root, 'css/game.css')))},\n}\n`;
 
 const xml = '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">'
   + item('ReplicatedStorage', 'ReplicatedStorage', '', [
     item('Folder', 'Overlord', '', [
       script('ModuleScript', 'Boot', rb('Boot.luau')),
       script('ModuleScript', 'Bridge', rb('Bridge.luau')),
+      script('ModuleScript', 'WebGui', rb('WebGui.luau')),
+      script('ModuleScript', 'PageFiles', pageFiles),
       item('Folder', 'Runtime', '', runtime),
       folder('Modules', tree),
     ]),

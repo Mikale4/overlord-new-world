@@ -60,6 +60,11 @@ export class Painter {
     if (transparent(src)) { box = L.root && L.root.kids.find((k) => k.el && k.el.tag === 'body'); src = box ? box.cs : undefined; }
     // the box whose background became the canvas's paints none of its own (drawRect)
     this.canvasBox = transparent(src) ? undefined : box;
+    // with the 3D world behind the page (noCanvas), the world's canvas fills the screen above its ancestors'
+    // backgrounds, as in a browser: those are not painted (they would hide the world)
+    this.underWorld = new Set();
+    const world = this.opts.noCanvas && this.opts.world ? this.opts.world() : null;
+    for (let e = world && world.parent; e; e = e.parent) this.underWorld.add(e);
     if (!src || src.backgroundColor.a === 0) return;
     if (this.opts.noCanvas) return;
     root.p.BackgroundColor3 = rgb(src.backgroundColor);
@@ -264,7 +269,7 @@ export class Painter {
     // the background: its colour, then its image layers bottom to top (a background clipped to the text is drawn by
     // the text: paintText)
     const clipText = cs.backgroundClip === 'text';
-    const toCanvas = b === this.canvasBox;
+    const toCanvas = b === this.canvasBox || (b.el !== undefined && this.underWorld.has(b.el));
     const layers = cs.backgroundImage === 'none' || clipText || toCanvas ? [] : cs.backgroundImage;
     const even = bl === br && br === bt && bt === bb && bl > 0 && cs.borderTopStyle !== 'none' && cs.borderRightStyle !== 'none' && cs.borderBottomStyle !== 'none' && cs.borderLeftStyle !== 'none';
     // an even border whose top or bottom alone differs in colour is one stroke shaded top to bottom

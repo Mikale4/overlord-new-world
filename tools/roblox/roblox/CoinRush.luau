@@ -168,6 +168,7 @@ function CoinRush:step(dt, input)
 	self.things = keep
 	if self.hearts <= 0 then
 		self.state = "over"
+		self.things = {} -- the field clears for the card
 		local record = self.score > self.best
 		if record then self.best = self.score end
 		table.insert(events, { what = "over", score = self.score, best = self.best, record = record })

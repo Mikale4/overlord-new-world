@@ -106,6 +106,7 @@ test("losing every heart ends the run and keeps the best score", function()
 		g.hurt = 0
 	end
 	eq(g.state, "over")
+	eq(#g.things, 0, "the field is cleared")
 	eq(over and over.score, 100, "final score")
 	eq(over.record, true)
 	eq(g.best, 100)

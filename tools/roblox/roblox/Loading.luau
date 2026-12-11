@@ -43,7 +43,7 @@ local UI = font("GothamMedium", "SourceSansSemibold", "SourceSans")
 local UIBOLD = font("GothamBold", "SourceSansBold", "SourceSans")
 
 local TIPS = {
-	"Money runs copper, silver, gold and platinum: ten copper make a silver, ten silver a gold.",
+	"Money runs copper, silver, gold and platinum: ten copper make a silver, ten silver a gold, a hundred gold a platinum.",
 	"Felling a tree with an axe brings the whole tree down; it grows back in an hour.",
 	"A pickaxe quarries stone from the hills.",
 	"Wanted posters in town name dangerous monsters and felons, and what they are worth.",
@@ -115,8 +115,10 @@ end
 local function build()
 	local gui = new("ScreenGui", { Name = "OverlordLoading", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 100,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
-	local root = new("Frame", { Name = "Root", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.bg, BorderSizePixel = 0 }, gui)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(28, 22, 36), C.bg) }, root)
+	-- (a UIGradient multiplies the object's own colour, so frames with one are white underneath)
+	local WHITE = Color3.new(1, 1, 1)
+	local root = new("Frame", { Name = "Root", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, gui)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(30, 24, 40), C.bg) }, root)
 
 	-- the title
 	local head = new("Frame", { Size = UDim2.new(1, 0, 0.17, 0), BackgroundTransparency = 1 }, root)
@@ -131,7 +133,7 @@ local function build()
 	local holder = new("Frame", { Name = "Holder", Size = UDim2.new(1, -24, 0.62, 0), Position = UDim2.fromScale(0.5, 0.18), AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1 }, root)
 	local field = new("TextButton", { Name = "CoinRush", Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
-		Text = "", AutoButtonColor = false, BackgroundColor3 = C.sky0, ClipsDescendants = true, BorderSizePixel = 0 }, holder)
+		Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, ClipsDescendants = true, BorderSizePixel = 0 }, holder)
 	new("UIAspectRatioConstraint", { AspectRatio = 1.25 }, field)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(C.sky0, C.sky1) }, field)
 	corner(field, UDim.new(0, 10))
@@ -147,10 +149,10 @@ local function build()
 			BackgroundColor3 = C.gold2, BackgroundTransparency = 0.3 + (seed % 5) / 10, BorderSizePixel = 0, ZIndex = 1 }, field)
 		corner(s)
 	end
-	local wall = new("Frame", { Size = UDim2.fromScale(1, 0.07), Position = UDim2.fromScale(0, 0.93), BackgroundColor3 = Color3.fromRGB(46, 40, 52),
+	local wall = new("Frame", { Size = UDim2.fromScale(1, 0.07), Position = UDim2.fromScale(0, 0.93), BackgroundColor3 = Color3.fromRGB(20, 16, 26),
 		BorderSizePixel = 0, ZIndex = 1 }, field)
 	for i = 0, 15 do
-		new("Frame", { Size = UDim2.fromScale(1 / 32, 0.5), Position = UDim2.fromScale(i / 16, -0.5), BackgroundColor3 = Color3.fromRGB(46, 40, 52),
+		new("Frame", { Size = UDim2.fromScale(1 / 32, 0.5), Position = UDim2.fromScale(i / 16, -0.5), BackgroundColor3 = Color3.fromRGB(20, 16, 26),
 			BorderSizePixel = 0, ZIndex = 1 }, wall)
 	end
 
@@ -202,7 +204,7 @@ local function build()
 		BorderSizePixel = 0 }, foot)
 	corner(bar)
 	stroke(bar, C.line, 1)
-	local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.gold, BorderSizePixel = 0 }, bar)
+	local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, bar)
 	corner(fill)
 	new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(160, 120, 50), C.gold2) }, fill)
 	local tip = label({ Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(0, 0.52), TextScaled = true, TextWrapped = true, Font = SERIF,
@@ -222,6 +224,7 @@ end
 
 -- a word that floats up from where something was caught, and fades
 local function float(text, x, colour)
+	x = math.clamp(x, 0.1, 0.9) -- whole words, not cut off at the field's edge
 	local l = label({ Size = UDim2.fromScale(0.2, 0.06), Position = UDim2.fromScale(x, CoinRush.PURSE_Y - 0.08), AnchorPoint = Vector2.new(0.5, 0.5),
 		Text = text, Font = UIBOLD, TextScaled = true, TextColor3 = colour, ZIndex = 9 }, view.field)
 	TweenService:Create(l, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -332,7 +335,9 @@ local function frame(dt)
 	local go = if touch then "Tap to play" else "Press Space or click to play"
 	if game_.state == "over" then
 		view.cardTitle.Text = "THE PURSE IS LOST"
-		view.cardText.Text = "You caught " .. CoinRush.coins(game_.score) .. (if game_.score >= game_.best and game_.score > 0 then ", your best yet." else ". Your best is " .. CoinRush.coins(game_.best) .. ".")
+		local n = game_.caught
+		view.cardText.Text = "You caught " .. n .. (if n == 1 then " coin" else " coins") .. ", worth " .. CoinRush.coins(game_.score)
+			.. (if game_.score >= game_.best and game_.score > 0 then ": your best yet." else ". Your best is " .. CoinRush.coins(game_.best) .. ".")
 		view.cardHint.Text = if touch then "Tap to play again" else "Space or click to play again"
 	else
 		view.cardHint.Text = go .. (if touch then " · drag to move" else " · A/D, arrows or the mouse to move")

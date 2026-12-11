@@ -627,6 +627,48 @@ if __args[5] and side == "client" then
 		end,
 		get = function(inst, k) return inst[k] end,
 		now = function() return now end,
+		-- the player's screens as they stand, one line of JSON (tools/roblox/guiview.mjs draws it): every GUI object
+		-- with all its properties, those left alone at their defaults
+		snapshot = function(name)
+			local function enc(v)
+				local t = typeOf(v)
+				if t == "number" then return if v ~= v or math.abs(v) == math.huge then "0" else string.format("%.6g", v) end
+				if t == "boolean" then return tostring(v) end
+				if t == "string" then
+					return '"' .. string.gsub(v, '[%c"\\]', function(c)
+						return if c == '"' then '\\"' elseif c == "\\" then "\\\\" elseif c == "\n" then "\\n" else string.format("\\u%04x", string.byte(c))
+					end) .. '"'
+				end
+				if t == "UDim" then return "[" .. enc(v.Scale) .. "," .. enc(v.Offset) .. "]" end
+				if t == "UDim2" then return "[" .. enc(v.X.Scale) .. "," .. enc(v.X.Offset) .. "," .. enc(v.Y.Scale) .. "," .. enc(v.Y.Offset) .. "]" end
+				if t == "Color3" then return "[" .. enc(v.R) .. "," .. enc(v.G) .. "," .. enc(v.B) .. "]" end
+				if t == "Vector2" then return "[" .. enc(v.X) .. "," .. enc(v.Y) .. "]" end
+				if t == "EnumItem" then return enc(v.Name) end
+				if t == "ColorSequence" or t == "NumberSequence" then return "[" .. enc(rawget(v, 1)) .. "," .. enc(rawget(v, 2)) .. "]" end
+				return nil
+			end
+			local function node(inst)
+				local d = data[inst]
+				local parts = { '"ClassName":' .. enc(d.ClassName), '"Name":' .. enc(d.Name) }
+				local seen = {}
+				for k, v in d.props do
+					local e = enc(v)
+					if e then seen[k] = true; table.insert(parts, enc(k) .. ":" .. e) end
+				end
+				for k, spec in PROPS[d.ClassName] or {} do
+					if not seen[k] and spec[2] ~= nil then
+						local e = enc(spec[2])
+						if e then table.insert(parts, enc(k) .. ":" .. e) end
+					end
+				end
+				local kids = {}
+				for _, c in d.children do table.insert(kids, node(c)) end
+				table.insert(parts, '"children":[' .. table.concat(kids, ",") .. "]")
+				return "{" .. table.concat(parts, ",") .. "}"
+			end
+			local gui = methods.FindFirstChild(data[Players].props.LocalPlayer, "PlayerGui")
+			out("@@GUI " .. enc(tostring(name or "")) .. " " .. string.format("%.2f", now) .. " " .. node(gui))
+		end,
 		print = function(...) out(stamp() .. "  [input plan] " .. argsText(...)) end,
 		fail = function(msg) failed = true; out("ERROR [input plan] " .. msg) end,
 	}

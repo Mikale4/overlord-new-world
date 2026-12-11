@@ -40,6 +40,7 @@ export class Painter {
   paint() {
     const L = this.L;
     this.hits = [];
+    this.shift = [0, 0];
     this.seq = 0;
     this.run = (this.run || 0) + 1;
     const root = { c: 'Frame', k: 'page', p: { Position: ud(0, 0), Size: ud(L.vw, L.vh), BackgroundTransparency: 1, BorderSizePixel: 0 }, kids: [], ox: 0, oy: 0 };
@@ -88,7 +89,15 @@ export class Painter {
     if (alpha <= 0.002) return;
     let target = into;
     const xf = anim && anim.transform !== undefined ? anim.transform : cs.transform;
-    if (xf !== 'none' && xf && xf.length) target = this.transformLayer(b, into, z, xf);
+    // a transformed box's contents are where the transform moves them: hit testing follows the moves (not turns or
+    // scales, which here are brief animations)
+    const shift = this.shift;
+    if (xf !== 'none' && xf && xf.length) {
+      target = this.transformLayer(b, into, z, xf);
+      let tx = 0, ty = 0;
+      for (const f of xf) if (f.f === 'translate') { tx += used(f.a[0], b.w) || 0; ty += used(f.a[1], b.h) || 0; }
+      this.shift = [shift[0] + tx, shift[1] + ty];
+    }
     this.paintBox(b, target, z.concat([-1e9]), alpha, clip);
     const inner = this.inner(b, target, z.concat([0]), alpha, clip);
     const mine = { neg: [], zero: [], pos: [] }, held = { neg: [], zero: [], pos: [] };
@@ -101,6 +110,7 @@ export class Painter {
     if (inner.node !== target) for (const k of held.zero) this.paintContext(k, inner.node, [0.5], alpha, inner.clip);
     for (const k of mine.pos) this.paintContext(k, target, z.concat([k.cs.zIndex]), alpha, clip);
     if (inner.node !== target) for (const k of held.pos) this.paintContext(k, inner.node, [k.cs.zIndex], alpha, inner.clip);
+    this.shift = shift;
   }
   // calls fn(k, holder) for each positioned box or stacking context under box b (not looking inside them), with the
   // clipping box that holds it (undefined: none up to the context's root)
@@ -148,7 +158,8 @@ export class Painter {
     // a rounded box clips to its rounded corners in CSS; Roblox clips to the rectangle, so the corners are given to
     // the boxes inside that fill them (drawRect)
     const r = Math.max(0, Math.min(used(cs.borderTopLeftRadius, Math.min(b.w, b.h)) || 0, Math.min(b.w, b.h) / 2) - Math.max(b.bl, b.bt));
-    const c = { x0: x, y0: y, x1: x + w, y1: y + h, r: sx || sy ? 0 : r, scrollEl: sx || sy ? b.el : undefined, parent: clip };
+    const hx = x + this.shift[0], hy = y + this.shift[1];
+    const c = { x0: hx, y0: hy, x1: hx + w, y1: hy + h, r: sx || sy ? 0 : r, scrollEl: sx || sy ? b.el : undefined, parent: clip };
     return { node, z: [0], clip: c };
   }
   transformLayer(b, into, z, xf) {
@@ -228,7 +239,8 @@ export class Painter {
     let radius = Math.min(used(cs.borderTopLeftRadius, Math.min(w, h)) || 0, Math.min(w, h) / 2);
     // a square box filling a corner of the rounded box that clips it is cut round there in CSS: round it
     if (radius === 0 && clip && clip.r > 0) {
-      const l = x <= clip.x0 + 0.5, t = y <= clip.y0 + 0.5, r = x + w >= clip.x1 - 0.5, bo = y + h >= clip.y1 - 0.5;
+      const sx = x + this.shift[0], sy = y + this.shift[1];
+      const l = sx <= clip.x0 + 0.5, t = sy <= clip.y0 + 0.5, r = sx + w >= clip.x1 - 0.5, bo = sy + h >= clip.y1 - 0.5;
       if ((l || r) && (t || bo)) radius = Math.min(clip.r, w / 2, h / 2);
     }
     const rx = x - into.ox, ry = y - into.oy;
@@ -527,10 +539,11 @@ export class Painter {
     let t = this.time - el._animStart[key] - (an.delay || 0);
     const iter = an.iter === undefined ? 1 : an.iter;
     let p;
+    // still to start or running: the page must be painted again next frame (once over, it stays as it ended)
+    if (t < dur * iter) this.animating = true;
     if (t < 0) { if (an.fill !== 'backwards' && an.fill !== 'both') return undefined; p = 0; }
     else if (dur <= 0 || t >= dur * iter) { if (an.fill !== 'forwards' && an.fill !== 'both') return undefined; p = iter === Infinity ? 1 : (iter % 1 || 1); }
     else { const k = t / dur; p = k - Math.floor(k); if (an.dir === 'alternate' && Math.floor(k) % 2 === 1) p = 1 - p; if (an.dir === 'reverse') p = 1 - p; }
-    this.animating = true;
     p = ease(an.timing, p);
     const out = {};
     const val = (prop) => {
@@ -562,6 +575,7 @@ export class Painter {
   }
   hit(el, x, y, w, h, clip, cs) {
     if (w <= 0 || h <= 0) return;
+    x += this.shift[0]; y += this.shift[1];
     this.hits.push({ el, x0: x, y0: y, x1: x + w, y1: y + h, clip, s: this.seq++ });
   }
   // the topmost element at page point (x, y) (scroll positions taken from the elements), or null

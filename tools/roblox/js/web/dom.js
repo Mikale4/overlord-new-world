@@ -179,10 +179,12 @@ export class Event {
 
 // -------------------------------------------------------------------------------------------------- text, comment
 export class Text extends Node {
-  constructor(doc, data) { super(doc, 3); this.data = data; }
+  constructor(doc, data) { super(doc, 3); this._data = data; }
   get nodeName() { return '#text'; }
-  get nodeValue() { return this.data; }
-  set nodeValue(v) { this.data = String(v ?? ''); this.doc.changed(this.parent); }
+  get data() { return this._data; }
+  set data(v) { this._data = String(v ?? ''); this.doc.changed(this.parent); }
+  get nodeValue() { return this._data; }
+  set nodeValue(v) { this.data = v; }
   get length() { return this.data.length; }
 }
 export class Comment extends Node {

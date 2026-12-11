@@ -755,7 +755,7 @@ export class Battle {
   }
   // Does u's side hold this item: worn by someone on it, or in the party's pack (Ouroboros copies a World Item's power)?
   sideHolds(u, id) {
-    if (this.bag(u)?.some((s) => s.id === id && s.n > 0) && u.side === 'ally') return true;
+    if (this.bag(u)?.some((s) => s.id === id && s.n > 0) && (u.side === 'ally' || u.owner)) return true;
     return this.units.some((v) => v.alive && v.side === u.side && ((v.ref?.equip && Object.values(v.ref.equip).includes(id)) || v.carries?.includes(id)));
   }
   targetCells(u, id, fx = u.x, fz = u.z) {
@@ -1685,7 +1685,8 @@ export class Battle {
   tryFlee(u) {
     if (!this.canFlee || u.acted) return false;
     u.acted = true;
-    const mine = this.alive('ally'), theirs = this.alive('enemy');
+    // (a fight between players, game/cooppvp.js: either side can run)
+    const mine = this.alive(u.side), theirs = this.foesOf(u);
     const avg = (a) => a.reduce((s, v) => s + this.speedOf(v), 0) / Math.max(1, a.length);
     const ch = clamp(0.45 + (avg(mine) - avg(theirs)) * 0.05 + this.fleeBonus, 0.1, 0.9);
     if (this.rng.chance(ch)) {
@@ -1699,14 +1700,14 @@ export class Battle {
   // A co-op battle (game/coopbattle.js): the player who broke away goes, with all of theirs; the fight goes on for the
   // others. Once nobody of your side is left on the field, it is over for everyone: they got away.
   fleeOne(u) {
-    const who = u.owner;
-    for (const v of this.units) if (v.alive && v.side === 'ally' && v.owner === who) {
+    const who = u.owner, side = u.side;
+    for (const v of this.units) if (v.alive && v.side === side && v.owner === who) {
       v.alive = false; v.left = true; this.fled.push(v);
       this.emit({ type: 'flee', uid: v.uid, run: true, text: `${v.name} breaks away from the fight.` });
     }
     (this.gone ||= []).push(who);
     if (this.cur && !this.cur.alive) this.cur = null;
-    if (!this.units.some((v) => v.alive && v.side === 'ally' && !v.summoner)) { this.state = 'fled'; this.emit({ type: 'text', text: 'Everyone has broken away from the fight.' }); }
+    if (!this.units.some((v) => v.alive && v.side === side && !v.summoner)) { this.state = 'fled'; this.emit({ type: 'text', text: side === 'ally' ? 'Everyone has broken away from the fight.' : 'They have broken away from the fight.' }); }
     return true;
   }
 

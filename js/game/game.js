@@ -2236,6 +2236,11 @@ export class Game {
     if (co?.watch) { this.coopWatchEnd(battle); return; }
     if (co) this.coop.battle.settle(battle);
     const theirs = (u) => co && u.owner && u.owner !== me;
+    // a fight between players (game/cooppvp.js): what came of it for you. To the one attacked the battle's sides are
+    // the other way round (the engine's 'victory' is the attacker's), so from here on its state is read as theirs.
+    // It gives no experience and no loot: nobody can farm a friend.
+    const pvp = co && battle.meta?.coopPvp ? this.coop.pvp.ended(battle) : null;
+    if (pvp?.role === 'def' && !battle.flipped) { battle.flipped = true; battle.state = { victory: 'defeat', defeat: 'victory' }[battle.state] || battle.state; }
     this.battleView.end();
     this.battleCut = null;
     this.mode = 'explore';
@@ -2243,6 +2248,7 @@ export class Game {
     this.hidden = [];
     this.player.model.visible = true;
     const res = co ? this.coop.battle.share2(battle, battle.results()) : battle.results();
+    if (pvp) { res.coin = 0; res.items = []; }
     // in the arena what the beasts carried and the gladiators' purses belong to the house: the prize is what you get
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
@@ -2258,7 +2264,7 @@ export class Game {
         if (battle.state === 'victory') CH.addDeed(c, 'battles_won', 1);
         continue;
       }
-      if (u.kind !== 'char' || u.side !== 'ally') continue; // a rival fighting as a character is rebuilt each fight
+      if (u.kind !== 'char' || (u.side !== 'ally' && !(pvp && u.owner === me))) continue; // a rival fighting as a character is rebuilt each fight
       const c = u.ref, down = !u.alive && !u.left; // u.left: got off the field (the rout at Katze)
       // catching your breath once it is over: 15% of max MP back, whatever the outcome (MP_AFTER_BATTLE)
       const maxMp = CH.derived(c).maxMp;
@@ -2269,7 +2275,7 @@ export class Game {
     }
     let summary = [];
     const yields = [];
-    if (battle.state === 'victory') {
+    if (battle.state === 'victory' && !pvp) {
       S.stats.won++;
       const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
       let xp = 0, firstXp = 0;
@@ -2327,7 +2333,7 @@ export class Game {
       const neutralsAlive = battle.units.filter((u) => u.side === 'neutral' && u.alive).length;
       if (battle.units.some((u) => u.side === 'neutral') && neutralsAlive) for (const c of chars) CH.addDeed(c, 'protected', 1);
       this.ui.toast('Victory! ' + summary.join(' · '), 5000);
-    } else if (battle.state === 'fled') { S.stats.fled++; this.ui.toast('You got away.'); }
+    } else if (battle.state === 'fled' && !pvp) { S.stats.fled++; this.ui.toast('You got away.'); }
     // your horse stood by through the fight: beasts and monsters go for it too, now and then
     const h = S.horse;
     if (h && this.horseInFight && battle.state !== 'defeat' && battle.units.some((u) => u.side === 'enemy' && !u.tags?.includes('human')) && Math.random() < HR.WOUND) {
@@ -2762,6 +2768,7 @@ export class Game {
   }
   defeat(battle) {
     const S = this.S;
+    if (battle.meta?.coopPvp && this.coop?.pvp) { this.coop.pvp.lost(battle); return; } // beaten by another player (game/cooppvp.js)
     if (battle.meta.cine) { // a world event's guards (js/cine/world.js): beaten down and thrown out, alive
       for (const c of this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
       this.cineWorld.thrownOut(battle.meta.cine);

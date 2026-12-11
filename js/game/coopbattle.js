@@ -105,10 +105,12 @@ export class CoopBattle {
     return out;
   }
   // Units for a player's kit: their character and companions, as their own game would make them (Game.battleAllies).
-  unitsFor(J, ctx, hintAt) {
+  // side: 'enemy' for a fight between players (game/cooppvp.js), where they are the other side.
+  unitsFor(J, ctx, hintAt, side = 'ally') {
     const out = [];
     for (const c of J.kit.chars) {
-      const u = c.monster ? this.g.monsterAlly(c) : unitFromChar(c, 'ally', { controlled: c.isPlayer || c.tactic !== 'auto', ctx });
+      const u = c.monster ? this.g.monsterAlly(c) : unitFromChar(c, side, { controlled: c.isPlayer || c.tactic !== 'auto', ctx });
+      if (c.monster && side !== 'ally') { u.side = side; u.fz = -1; }
       u.uid = `${J.key}~${c.isPlayer ? 'player' : c.id}`;
       u.owner = J.key;
       if (c.monster) u.ref = c;
@@ -134,6 +136,16 @@ export class CoopBattle {
     for (const J of joined) this.C.send(J.key, { k: 'b.start', bid: b.coop.bid, n: 0, snap, players, owner: this.me, why: 'party' });
     this.g.journal(`${joined.map((J) => J.name).join(' and ')} ${joined.length > 1 ? 'fight' : 'fights'} beside you.`);
   }
+  // (the attacker, game/cooppvp.js) a fight between players: shared with the one attacked, nobody else in it
+  beginPvp(b, J) {
+    const players = [this.me, J.key];
+    b.shared = true;
+    b.invs = { [this.me]: this.g.S.inv, [J.key]: J.kit.bag.map((s) => ({ ...s })) };
+    for (const u of b.units) if (u.side === 'ally' && !u.owner) u.owner = this.me;
+    b.coop = { bid: this.me + ':' + Date.now().toString(36), owner: this.me, players, n: 0, taken: new Set(), auto: new Set(), watchers: [] };
+    this.reset(b);
+    this.C.send(J.key, { k: 'b.start', bid: b.coop.bid, n: 0, snap: this.pack(b), players, owner: this.me, why: 'pvp' });
+  }
   reset(b) { this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
   // (a player whose party's fight it is, or who joined or came to watch one) in, from the owner's battle as it stands
   gotStart(from, m) {
@@ -149,6 +161,7 @@ export class CoopBattle {
     this.applied = m.n || 0;
     for (const o of m.queued || []) this.q.push(o);
     if (m.why === 'party') g.journal(`You are in ${this.C.nameOf(from)}'s fight.`, true);
+    if (m.why === 'pvp' && !b.meta.coopPvp) return;
     g.coopEnterBattle(b);
   }
 
@@ -293,6 +306,7 @@ export class CoopBattle {
     }
     const cb = b.coop;
     if (cb.players.includes(from) || cb.watchers.includes(from)) return;
+    if (b.meta?.coopPvp && !m.watch) { this.C.send(from, { k: 'b.no', why: 'A fight between players: you can only watch it.' }); return; }
     if (m.watch) {
       cb.watchers.push(from);
       this.C.send(from, { k: 'b.start', bid: cb.bid, n: this.applied, snap: this.pack(b), players: cb.players, owner: this.me, queued: this.q.slice(), watch: true, why: 'watch' });

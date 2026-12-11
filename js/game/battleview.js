@@ -74,6 +74,8 @@ export class BattleView {
 
   start(battle, opts = {}) {
     this.b = battle; this.opts = opts;
+    // a fight between players (game/cooppvp.js), seen by the one attacked: their side is drawn as the near side
+    this.flip = !!(battle.meta?.coopPvp && battle.meta.pvpDef && battle.meta.pvpDef === this.g.coop?.meKey);
     // a bout watched from the stands (game.js spectateBout): nobody here is yours to move
     this.watch = battle.meta?.spectate || null; this.skip = false;
     this.watchN = battle.units.filter((u) => /_[ab]$/.test(u.uid)).length;
@@ -141,16 +143,24 @@ export class BattleView {
     this.resumeTurn = !!opts.resume; this.waitingOrder = false; this.ownerAuto = false;
     this.renderUI();
     if (!opts.quiet) {
-      this.log(`<b>${esc(battle.title)}</b>`);
-      const co = battle.coop && battle.coop.owner !== this.g.coop?.meKey ? (battle.coop.watch ? `Watching ${this.g.coop.nameOf(battle.coop.owner)}'s fight` : `${this.g.coop.nameOf(battle.coop.owner)}'s fight`) : null;
+      // a fight between players: who attacked whom, as each sees it, and what losing costs there
+      const M = battle.meta || {}, me = this.g.coop?.meKey, nm = (k) => this.g.coop?.nameOf(k) || 'someone';
+      const pvp = M.coopPvp ? (M.pvpDef === me ? `${nm(M.pvpAtk)} attacks you` : M.pvpAtk === me ? `You attack ${nm(M.pvpDef)}` : `${nm(M.pvpAtk)} attacks ${nm(M.pvpDef)}`) : null;
+      const title = pvp || battle.title;
+      this.log(`<b>${esc(title)}</b>`);
+      const co = pvp ? (M.pvpTown ? 'In town: whoever loses is knocked out' : 'Out here whoever loses falls')
+        : battle.coop && battle.coop.owner !== this.g.coop?.meKey ? (battle.coop.watch ? `Watching ${this.g.coop.nameOf(battle.coop.owner)}'s fight` : `${this.g.coop.nameOf(battle.coop.owner)}'s fight`) : null;
       if (this.watch) this.banner(battle.title, this.watch.from || 'From the stands', 'title');
-      else this.banner(battle.title, co || (battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle'), 'title');
+      else this.banner(title, co || (battle.war ? (battle.war.escape ? 'Get out' : { hold: 'Hold the line', head: 'Cut down their commander', break: 'Break their line' }[battle.war.objective] || 'Battle') : 'Battle'), 'title');
       this.sfx('start');
     }
     this.busy = true;
     // opening effects (ambushers vanish, rain soaks) play first
     this.wait(0.5).then(async () => { await this.play(battle.events.splice(0)); this.busy = false; this.advance(); });
   }
+  // The side a unit is drawn as: its own, except to the one attacked in a fight between players, who sees theirs as
+  // the near side (blue) and the attacker's as the foe (red).
+  ds(u) { const s = u?.side; return this.flip && (s === 'ally' || s === 'enemy') ? (s === 'ally' ? 'enemy' : 'ally') : s; }
   addModel(u) {
     let model;
     if (u.kind === 'char') model = u.npcRec ? modelForNPC(u.npcRec) : modelForChar(u.ref); // (a team out with you: as themselves, sim/teamup.js)
@@ -162,13 +172,13 @@ export class BattleView {
     model.userData.t = Math.random() * 10;
     this.r.scene.add(model);
     this.models.set(u.uid, model);
-    const lab = el('div', 'ulabel ' + u.side + (u.boss ? ' boss' : ''));
+    const lab = el('div', 'ulabel ' + this.ds(u) + (u.boss ? ' boss' : ''));
     lab.innerHTML = `<div class="un">${esc(u.name)}</div><div class="uhp"><b></b><i></i></div><div class="ust"></div>`;
     this.labels.appendChild(lab);
     model.userData.label = lab;
     const ring = new THREE.Group();
-    const rmesh = new THREE.Mesh(this.ringGeo, this.ringMat[u.side]); rmesh.rotation.x = -Math.PI / 2;
-    const notch = new THREE.Mesh(this.notchGeo, this.ringMat[u.side]); notch.rotation.x = -Math.PI / 2; notch.position.z = 0.47;
+    const rmesh = new THREE.Mesh(this.ringGeo, this.ringMat[this.ds(u)]); rmesh.rotation.x = -Math.PI / 2;
+    const notch = new THREE.Mesh(this.notchGeo, this.ringMat[this.ds(u)]); notch.rotation.x = -Math.PI / 2; notch.position.z = 0.47;
     ring.add(rmesh, notch);
     const sc = Math.min(2.2, Math.max(1, (model.userData.height || 1.8) / 1.9));
     ring.scale.setScalar(sc);
@@ -222,11 +232,11 @@ export class BattleView {
     this.over = true;
     this.clearTiles();
     this.fc.classList.add('hidden');
-    const st = this.b.state;
+    const st = this.flip ? ({ victory: 'defeat', defeat: 'victory' }[this.b.state] || this.b.state) : this.b.state;
     if (this.watch) { this.watchEnd(); return; }
     this.banner(st === 'victory' ? 'Victory' : st === 'fled' ? 'Escaped' : st === 'defeat' ? 'Defeat' : 'Battle over', '', st);
     this.sfx(st === 'victory' ? 'victory' : st === 'defeat' ? 'defeat' : 'fled');
-    if (st === 'victory') for (const u of this.b.units) if (u.alive && u.side === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
+    if (st === 'victory') for (const u of this.b.units) if (u.alive && this.ds(u) === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
     const b = this.b;
     setTimeout(() => { if (this.b === b) this.g.endBattle(b); }, 1700);
@@ -1275,7 +1285,7 @@ export class BattleView {
         ring.position.set(m.position.x, m.position.y + 0.06, m.position.z);
         ring.rotation.y = Math.atan2(u.fx || 0, u.fz || 1);
         const isCur = this.cur === u;
-        const mat = isCur ? this.ringMat.cur : this.ringMat[u.side];
+        const mat = isCur ? this.ringMat.cur : this.ringMat[this.ds(u)];
         if (ring.userData.rmesh.material !== mat) { ring.userData.rmesh.material = mat; ring.userData.notch.material = mat; }
         ring.scale.setScalar(ring.userData.sc * (isCur ? pulse * 1.15 : 1));
       }
@@ -1330,7 +1340,7 @@ export class BattleView {
     const b = this.b;
     if (!b) return;
     const u = this.cur;
-    const order = b.preview(10).map((x) => `<div class="tchip ${x.side}${x === u ? ' now' : ''}${x.boss ? ' boss' : ''}" title="${esc(x.name)}">${icon(unitIcon(x))}<span>${esc(x.name)}</span><i style="width:${Math.max(0, this.sv(x).hp / this.sv(x).maxHp * 100)}%"></i></div>`).join('');
+    const order = b.preview(10).map((x) => `<div class="tchip ${this.ds(x)}${x === u ? ' now' : ''}${x.boss ? ' boss' : ''}" title="${esc(x.name)}">${icon(unitIcon(x))}<span>${esc(x.name)}</span><i style="width:${Math.max(0, this.sv(x).hp / this.sv(x).maxHp * 100)}%"></i></div>`).join('');
     const show = u && this.sv(u).alive ? u : null, sh = show && this.sv(show);
     let card = '';
     if (show) {
@@ -1338,7 +1348,7 @@ export class BattleView {
       const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
       const pas = (show.passives || []).filter((id) => ABILITIES[id]).map((id) => `<span class="trait pas" data-info="${id}" title="${esc(ABILITIES[id].desc)}">${esc(ABILITIES[id].name)}</span>`).join('');
       const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
-      card = `<div class="bt-card ${show.side}">
+      card = `<div class="bt-card ${this.ds(show)}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}
         ${show.traits?.has('fury') ? bar('fury', Math.round(sh.fury || 0), 100 * (show.traitN?.fury || 1), `Fury +${Math.round((sh.fury || 0) * 0.4)}%`) : ''}

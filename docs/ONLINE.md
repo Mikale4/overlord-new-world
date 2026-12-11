@@ -61,9 +61,9 @@ was dropped for this.)
 2. **Done so far:** messages between players and the player menu (walk up to a player, press Use: say something to
    them alone, invite them, ask to join, join or watch their fight, look at them); parties between players
    (`js/game/coopparty.js`); battles together (`js/game/coopbattle.js`, see Battles); death in a co-op world
-   (`js/game/coopdeath.js`, see Death).
+   (`js/game/coopdeath.js`, see Death); fighting players (`js/game/cooppvp.js`, see Fighting players).
    **Next:** story events reaching guests who are there (now the host's game runs them: guests see what came of
-   them but are not asked to take part); monsters shared (now each player has their own); fighting players;
+   them but are not asked to take part); monsters shared (now each player has their own);
    votes; stopping a player buying premises another player owns.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
@@ -219,6 +219,25 @@ Solo worlds keep their clock exactly as now. In co-op:
     way each time a hunter reaches it.
   - **(suggested)** A wanted player who is caught pays their fine from their money, the poster comes down, and the
     town pays the hunter. A player caught while offline finds it in their summary on return.
+- **As built** (`js/game/cooppvp.js`):
+  - Walk up to a player who is not in your party, press Use: Attack. A prompt says what losing will cost here and
+    whether it is a crime, and asks you to be sure. The one attacked cannot refuse (only a player in a fight, a scene
+    or already down cannot be reached). Their game sends what they fight with (their character, the companions with
+    them, their bag), and the fight starts on both games.
+  - It is a fight together (see Battles): the same battle on both games, each player moving their own, the
+    attacker's game putting the orders in sequence. The one attacked sees their side drawn as theirs (blue) and the
+    attacker's as the foe (red). Other players can watch it but not join. Party members of either are not drawn in.
+  - In a town (a settlement of the borderlands, or a city you walk; not your land or the roads) the loser is knocked
+    out: they come to outside the nearest inn on the map (where you fell, if there is none), at a fifth of their
+    health, Injured, with nothing taken.
+  - Anywhere else the loser falls (see Death), and only the player who beat them gets the try at their gear.
+  - Running from it (either side) ends it for both, with nobody beaten.
+  - A fight between players gives no experience, coin or loot to anyone.
+  - The law: an attack on a player in a town is assault (karma −15; a bounty in that town if anyone sees it), unless
+    they attacked you in the last half hour of real time. Beating a player outside a town who did not attack you
+    first is murder (karma −60; a bounty if seen). The one attacked never commits a crime by fighting back.
+  - Not built yet: players on the wanted posters (karma puts nobody on them yet), attacking offline characters
+    (offline activities are not built), and the Proving Ground.
 
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.
@@ -262,7 +281,7 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
     player menu: a list of what you wear, each with its chance. Your game rolls, and keeps the hour-long wait between
     tries in your save. A player who wins the roll takes the piece into their bag.
   - Down when you close the game: you are still down when you come back, for what is left of the 3 minutes.
-  - Not built yet: the killer's try when a player beat you (fighting players, see Fighting players, comes next).
+  - When a player beat you (see Fighting players), only they get the try, whoever reaches you first.
 
 ### The host and votes
 - The host can ask for **world-level** changes only, and every one needs a **majority vote of the other players, who

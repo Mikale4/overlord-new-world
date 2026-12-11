@@ -1804,6 +1804,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       players who stayed to the end, and the items dealt out in turn. Your character and bag keep what the fight did
       to them. A story foe beaten in the fight counts for the player who started it.
     - Not built: the suggested simultaneous turns (players whose turns come back to back acting at the same time).
+      Turns are taken one after another, as in solo.
   - **Falling in a co-op world** (`js/game/coopdeath.js`). A shared world cannot be loaded back, so a lost fight does
     not end the game: you go down where you fell for 3 minutes, unable to move, and others see you lying there.
     - Another player can walk up and raise you with Raise Dead (the Priest class, 10th level) or Resurrection (a
@@ -1815,7 +1816,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - The first other player to reach you gets one try at one piece you wear: 60% for common gear down to 1% for a
       World Item. Win or lose, nobody can try for your gear again for an hour. Your bag is safe, and so is what your
       companions wear. Dying never costs experience.
-      Turns are taken one after another, as in solo.
+  - **Fighting other players** (`js/game/cooppvp.js`). Always on, everywhere: walk up to a player who is not in your
+    party and press Use, then Attack. You are told first what it will cost (see below) and asked to be sure. They
+    cannot refuse, unless they are in a fight, a scene or down already. The fight is a fight together like any other
+    (the same battle on both games, each moving their own), with your party's companions on your side and theirs on
+    theirs; the one attacked sees their side in blue and yours in red. Other players can watch, not join.
+    - In a town (a settlement of the borderlands or a city you walk) the loser is knocked out, not killed: they come
+      to outside the nearest inn at a fifth of their health, hurt, with nothing taken.
+    - Anywhere else the loser falls (as above): down for 3 minutes, half their coin in a pouch, and only the player
+      who beat them gets the one try at their gear.
+    - Running ends it for both. It gives no experience, no coin and no loot: nobody can farm a friend.
+    - The law: attacking a player in a town is assault (karma falls; a bounty if anyone sees). Beating a player outside
+      a town who did not attack you first in the last half hour is murder (karma falls further; a bounty if seen).
+      Fighting back costs nothing.
+    - Not built: players on the wanted posters, and attacking a player who is offline.
   - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Sleeping,
     travel, crafting and waiting happen at once (sleep heals as it does now), and a guest's clock follows the
     host's.
@@ -4009,11 +4023,11 @@ Levels are not on the list: you need what the things above need, and no more.
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
-  players, fighting monsters together and falling in a co-op world. Not yet: story events reaching guests (the host's game plays them out;
+  players, fighting monsters together, falling in a co-op world and fighting other players. Not yet: story events reaching guests (the host's game plays them out;
   guests find what came of them but are not asked to take part), monsters shared between players (each player meets
-  their own: a party member pulled into your fight fights your monsters), fighting other players, the co-op rule
-  for where a full rest is allowed, votes, and
-  stopping a player buying premises another player owns. Simultaneous turns in a fight together are not built.
+  their own: a party member pulled into your fight fights your monsters), players on the wanted posters, the co-op
+  rule for where a full rest is allowed, votes, and stopping a player buying premises another player owns.
+  Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
   Gate from inside the Tomb as its guest, but not on another night: the story fixes it. Dragon Hunt's second way in
@@ -4149,7 +4163,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js), the other
                          floors a guest is taken to, their arches and who may enter (floor.js), co-op worlds
                          (coop.js), what they share (coopsync.js), parties between players (coopparty.js),
-                         fighting together (coopbattle.js) and falling (coopdeath.js)
+                         fighting together (coopbattle.js), falling (coopdeath.js) and fighting players
+                         (cooppvp.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
@@ -4175,8 +4190,8 @@ js/cine/                 the cinematic and world-event engine: scene format and 
                          (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world
                          events (world.js), the developer stage (stage.js), demonstration scenes (scenes/)
 docs/CINEMATICS.md       the scene-definition format and the engine's API
-docs/ONLINE.md           online co-op: how it is built, what is done, and the plan for the rest (fighting players,
-                         death, votes)
+docs/ONLINE.md           online co-op: how it is built, what is done, and the plan for the rest (votes, offline
+                         activities, the Proving Ground)
 vendor/                  three.js, PeerJS and MQTT.js, served with the game
 docs/ROBLOX.md           the Roblox version (paused) and what was built for it under tools/roblox
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch

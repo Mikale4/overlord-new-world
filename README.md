@@ -1868,6 +1868,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (it fights on Auto and never dies: beaten, it goes back to bed and the winner takes 5% of its coin), or pick its
     pocket (up to 2%), each once a day per player. Beaten by monsters, it loses 5% of its coin and rests 8 hours.
     Back in the world you see a summary of what happened, and its gains are yours.
+  - **Hiring players** (`js/game/coophire.js`). Set your terms in the co-op panel (a price for each battle or day,
+    and how many) and whether you are for hire while you are here; while you are away, choose "Available for hire".
+    Others hire you from the request board's "Players for hire" or by walking up to you, paying the whole price up
+    front. Here, you are asked, and if you take it you join their party and fight in their fights, paid after each
+    one (or each day). Away, your character goes with them a pace behind and fights on Auto, and you come back to the
+    pay and half of what it learned. It ends when done, after 10 days, or when either of you leaves the party or the
+    world; whatever was not earned goes back to the hirer.
   - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to one of the
     last dawns (up to 7 days), to change the clock's speed (10×, 20× or 30×), to hand hosting to another member who is
     in the world, or to remove a member. The others vote with a bar at the top of the screen; it passes with a
@@ -4067,9 +4074,9 @@ These are honestly missing or only partial. None of them has a button pretending
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and
-  premises another player owns, votes, and what your character does while you are offline (no guarding a guild or
-  lair, and no hire, yet). Not yet: players on the wanted posters, commissions between players, players' guilds and
-  lairs, and the Proving Ground across worlds. Wages, upkeep and income do not run for a player who is offline.
+  premises another player owns, votes, what your character does while you are offline (no guarding a guild or
+  lair yet), and hiring players. Not yet: players on the wanted posters, players' guilds and lairs, and the Proving
+  Ground across worlds. A party member's hires do not come into fights their leader starts. Wages, upkeep and income do not run for a player who is offline.
   Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by

@@ -1029,6 +1029,7 @@ export class Game {
     const S = this.S;
     if (S.coop) this.coop?.vote?.snapshot(); // the world as it is at dawn, kept for a rewind (game/coopvote.js)
     if (S.coop) this.coop?.away?.hourly(); // the members who are offline: what their characters do this hour (game/coopaway.js)
+    if (S.coop) this.coop?.hire?.hourly(); // commissions between players: days paid, contracts run out (game/coophire.js)
     if (this.runsWorld()) this.worldHourly(hour);
     this.careersHourly();
     this.lairHourly();
@@ -1776,6 +1777,8 @@ export class Game {
       u.hired = true;
       own.push(u);
     }
+    // and the characters of players away that you have hired (game/coophire.js), on Auto
+    if (!this.tomb && this.S.coop && this.coop?.online) own.push(...this.coop.hire.standUnits(ctx));
     return own;
   }
   // Sizing up a fight before you pick it (rpg/threat.js): their level, and the danger to you and your companions.
@@ -2271,6 +2274,8 @@ export class Game {
     // only what is taken from its purse
     const away = battle.meta?.coopAway && this.coop?.away ? this.coop.away.ended(battle) : null;
     if (pvp?.role === 'def' && !battle.flipped) { battle.flipped = true; battle.state = { victory: 'defeat', defeat: 'victory' }[battle.state] || battle.state; }
+    // commissions between players (game/coophire.js): the fight counts for those hired who fought it
+    if (!pvp && !away && S.coop) this.coop?.hire?.ended(battle);
     this.battleView.end();
     this.battleCut = null;
     this.mode = 'explore';
@@ -2287,6 +2292,7 @@ export class Game {
     const chars = battle.meta?.solo ? [S.player] : this.partyChars();
     for (const u of battle.units) {
       if (theirs(u)) continue; // another player's: their own game sees to them
+      if (u.standIn) continue; // a character of a player away, hired (game/coophire.js): made afresh for each fight
       if (u.madeRef) { // a beast or undead you made, fighting in its own body
         const c = u.ref, d = CH.derived(c);
         c.hp = u.alive ? Math.max(1, Math.round(d.maxHp * u.hp / u.maxHp)) : 1;
@@ -3498,9 +3504,10 @@ export class Game {
   // their places from it; with another player leading, your room is what they gave you.
   maxParty() {
     const base = (this.S.guild || LR.holds(this.S) ? 4 : 3) + GB.partyBonus(this.S), cp = this.coop?.party;
-    if (!cp?.p) return base;
+    const hired = this.S.coop ? this.coop?.hire?.placesTaken() || 0 : 0; // characters of players away, hired (game/coophire.js)
+    if (!cp?.p) return Math.max(0, base - hired);
     const mine = cp.myComps();
-    return mine != null ? mine : base - cp.taken();
+    return Math.max(0, (mine != null ? mine : base - cp.taken()) - hired);
   }
   // ------------------------------------------------------------------ careers: titles, trade and service
   careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t, standing: this.standing(), undead: !!RACES[this.S.player.race]?.undead }; }

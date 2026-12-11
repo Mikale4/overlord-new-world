@@ -8,6 +8,7 @@ import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
 import { SPEEDS, needed } from '../game/coopvote.js';
 import { ACTS, carried, KO_SHARE, PICK_SHARE } from '../game/coopaway.js';
+import { termsText, priceOf, whyText, MAX_N, MAX_PER, MAX_DAYS } from '../game/coophire.js';
 import { fmtCoins } from '../core/math.js';
 import { fmtDay, fmtClock } from '../sim/time.js';
 
@@ -138,6 +139,7 @@ export function installCoopUI(UI) {
       ${C.online ? this.partyHTML() : ''}
       ${C.online ? this.worldVoteHTML() : ''}
       ${this.awayHTML()}
+      ${this.hireHTML()}
       <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
       ${C.online ? `<h3>Chat</h3><div class="coopchat-log">${C.chat.slice(-30).map((l) => this.chatHTML(l)).join('')}</div>
       <form class="row" data-say><input maxlength="200" placeholder="Say something" style="flex:1"><button class="btn">Send</button></form>` : ''}
@@ -158,6 +160,43 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-vote]', (d) => { C.vote.vote(d.vote === 'y'); this.openCoopPanel(); });
     this.bind(m, '[data-ask]', (d) => this.coopAskVote(d.ask));
     this.bind(m, '[data-act]', (d) => { C.away.setAct(d.act); this.toast(`While you are away: ${ACTS[d.act].name}.`, 2500); this.openCoopPanel(); });
+    const tf = m.querySelector('[data-terms]');
+    if (tf) tf.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = (n) => tf.querySelector(`[name=${n}]`);
+      C.hire.setTerms({ per: Math.round(+v('per').value * 100), n: +v('n').value, unit: v('unit').value }, v('on').checked);
+      this.toast(`Your terms: ${termsText(C.hire.terms())}${C.hire.forHire() ? '. You are for hire while you are here.' : '.'}`, 3500);
+      this.openCoopPanel();
+    });
+    this.bind(m, '[data-hgo]', (d) => { C.hire.letGo(d.hgo); this.toast('You let them go. The Guild gives back what they did not earn.', 3500); });
+  };
+  // Commissions (game/coophire.js): your terms, whether you are for hire while here, and the jobs you are in.
+  P.hireHTML = function hireHTML() {
+    const C = this.g.coop, H = C.hire, t = H.terms(), me = C.meKey;
+    const jobs = H.on().filter((j) => j.by === me || j.to === me).map((j) => `<div class="pcard">${j.by === me ? `You hired <b>${esc(j.toName)}</b>${j.stand ? ' (their player is away)' : ''}` : `Working for <b>${esc(j.byName)}</b>`}: ${j.done} of ${j.n} ${j.unit}s done, ${fmtCoins(j.held)} still held by the Guild${j.by === me && j.stand ? ` <button class="btn small" data-hgo="${esc(j.id)}">Let them go</button>` : ''}</div>`).join('');
+    return `<h3>For hire</h3><p class="muted">Other players can commission you at your terms, paid up front to the Guild, which pays you as the job is done: for each battle you fight in their fights, or each day. You join their party. While you are away, your character is for hire if you chose "Available for hire" above. A commission ends when it is done, after ${MAX_DAYS} days, or when either of you leaves the party or the world; what is not earned goes back to the hirer.</p>
+      <form class="row wrap" data-terms><label>Price (gold) <input name="per" type="number" min="0.01" max="${MAX_PER / 100}" step="0.01" value="${(t.per / 100).toFixed(2)}" style="width:6em"></label>
+      <label>for <input name="n" type="number" min="1" max="${MAX_N.battle}" value="${t.n}" style="width:4em"></label>
+      <select name="unit"><option value="battle"${t.unit === 'battle' ? ' selected' : ''}>battles (each)</option><option value="day"${t.unit === 'day' ? ' selected' : ''}>days (each)</option></select>
+      <label style="display:flex;align-items:center;gap:.4em"><input name="on" type="checkbox"${H.forHire() ? ' checked' : ''} style="width:auto">For hire while I am here</label><button class="btn small">Set</button></form>
+      <p class="muted">Now: ${esc(termsText(t))}${H.forHire() ? ', for hire' : ', not for hire while here'}.</p>${jobs ? `<div class="col">${jobs}</div>` : ''}`;
+  };
+  // Hiring someone at their terms (from the player menu, a character away, or the Guild's board).
+  P.hireAsk = function hireAsk(key) {
+    const g = this.g, H = g.coop.hire, o = H.offerOf(key), why = H.problem(key);
+    if (why || !o) { this.toast(why || 'They are not for hire.', 4000); return; }
+    const how = o.here ? `They are asked first; if they take it, you pay ${fmtCoins(priceOf(o.terms))} up front, they join your party and fight beside you in your fights.` : `Their player is away: their character comes with you${(H.C.away.entry(key)?.kit?.chars?.length || 1) > 1 ? ', with as many of their companions as you have room for,' : ''} and fights on Auto in your fights. You pay ${fmtCoins(priceOf(o.terms))} up front.`;
+    g.ui.choice?.(`Hire ${o.name}: ${termsText(o.terms)}? ${how} The Guild holds the money and pays them as the job is done; what they do not earn comes back to you.`, [
+      { label: `Hire ${o.name}`, fn: () => { const w = H.hire(key); this.toast(w || (o.here ? `You asked ${o.name}. Waiting for their answer…` : 'Paid. Waiting for the Guild…'), 4000); } },
+      { label: 'Not now', fn: () => {} },
+    ]);
+  };
+  // the Guild's board: the players and characters for hire now
+  P.hireBoardHTML = function hireBoardHTML() {
+    const C = this.g.coop;
+    if (!this.g.S?.coop || !C?.online) return '';
+    const list = C.hire.forHireList();
+    return `<h3>Players for hire</h3>${list.length ? `<div class="board">${list.map((x) => `<div class="qcard"><b>${esc(x.name)}</b><small>${x.lvl ? `Level ${x.lvl} · ` : ''}${x.here ? 'here now' : 'away: their character, on Auto'}</small><p>${esc(termsText(x.terms))}, paid up front.</p><button class="btn" data-hire="${esc(x.key)}" ${x.busy ? 'disabled' : ''}>${x.busy ? 'Working for someone' : 'Hire'}</button></div>`).join('')}</div>` : '<p class="muted">Nobody in this world is for hire now. Members set their terms in the co-op panel.</p>'}`;
   };
   // What your character does while you are offline (game/coopaway.js): your choice, kept in the world for the host.
   P.awayHTML = function awayHTML() {
@@ -357,13 +396,16 @@ export function installCoopUI(UI) {
     const name = e.name || C.nameOf(key), taken = A.takenToday(key), fight = R.at?.fight;
     const opts = [];
     if (fight) opts.push({ label: 'Watch the fight', fn: () => { const why = A.watch(key); if (why) this.toast(why); } });
+    const job = C.hire.busy(key), offer = !job && C.hire.offerOf(key);
+    if (job?.by === C.meKey) opts.push({ label: `Let ${name} go (${job.done} of ${job.n} ${job.unit}s done)`, fn: () => { C.hire.letGo(job.id); this.toast('You let them go. The Guild gives back what they did not earn.', 3500); } });
+    if (offer) opts.push({ label: `Hire ${name}: ${termsText(offer.terms)}`, fn: () => this.hireAsk(key) });
     if (!A.problem(key)) opts.push({ label: `Attack ${name}`, danger: true, fn: () => this.awayAttack(key) });
-    if (!fight) opts.push({ label: taken ? 'Pick their pocket (you have had money from them today)' : `Pick their pocket (${Math.round(A.pickChance() * 100)}%: up to ${Math.round(PICK_SHARE * 100)}% of their purse)`, disabled: taken, fn: () => A.pick(key) });
+    if (!fight && !job) opts.push({ label: taken ? 'Pick their pocket (you have had money from them today)' : `Pick their pocket (${Math.round(A.pickChance() * 100)}%: up to ${Math.round(PICK_SHARE * 100)}% of their purse)`, disabled: taken, fn: () => A.pick(key) });
     opts.push({ label: 'Look at them', fn: () => this.awayInspect(key) });
     g.mode = 'menu';
     const lvl = R.char?.lvl ? `Lv ${R.char.lvl} ` : '';
     const m = this.open('small coopmenu', `<h2>${esc(name)} <small>${esc(lvl + (RACES[R.char?.race]?.name || ''))}</small></h2>
-      <p>${esc(name)}'s player is away. Their character is ${esc(A.doing(e))}${(e.kit?.chars?.length || 1) > 1 ? `, with ${e.kit.chars.length - 1} of their party` : ''}, and does not answer you.</p>
+      <p>${esc(name)}'s player is away. Their character is ${esc(A.doing(e, key))}${(e.kit?.chars?.length || 1) > 1 ? `, with ${e.kit.chars.length - 1} of their party` : ''}, and does not answer you.</p>
       <div class="col">${opts.map((o, i) => `<button class="btn${o.danger ? ' danger' : ''}" data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}</button>`).join('')}</div>
       <div class="row"><button class="btn" data-close>Close</button></div>`);
     this.bind(m, '[data-i]', (d) => { const o = opts[+d.i]; this.close(true); this.syncMode(); o.fn(); });

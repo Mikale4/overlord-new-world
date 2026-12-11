@@ -43,6 +43,7 @@ export const ACTS = {
   away: { name: 'Away', doing: 'not in the world', text: 'Your character leaves the world with you: nothing happens to it, and nobody can find it.' },
   train: { name: 'Training', at: 'er_barracks_n', doing: 'drilling in the yard by the north barracks', text: 'Slow experience for you and the companions with you, every waking hour.' },
   work: { name: 'Working', at: 'er_granary', doing: 'hauling sacks at the granary', text: 'A labourer\'s pay, every waking hour.' },
+  hire: { name: 'Available for hire', at: 'er_guild', doing: 'waiting at the guild to be hired', text: 'Other players can commission your character at your terms (set below), paid up front to the Guild. It goes with them and fights on Auto in their fights, and the pay and half what it learns are yours.' },
   board: { name: 'Guild board missions', at: 'er_guild', doing: 'taking the guild board\'s missions', text: 'Every few hours a group from the hunting grounds that the danger rating calls Fair or easier for your party, fought on Auto. Half the experience and coin of a win; no loot. Beaten, it is sent home and loses some coin.' },
 };
 export const DAY_FROM = 6, DAY_TO = 22; // the hours it is about; the rest it sleeps
@@ -69,7 +70,7 @@ export function partyPower(kit) {
   for (const c of kit?.chars || []) p += (c.isPlayer ? 1 : 0.8) * CH.totalLevel(c);
   return p;
 }
-const when = (t) => `${fmtDay(t)}, ${fmtClock(t)}`;
+export const when = (t) => `${fmtDay(t)}, ${fmtClock(t)}`;
 const names = (foes) => {
   const n = {};
   for (const [mid] of foes) n[mid] = (n[mid] || 0) + 1;
@@ -208,9 +209,11 @@ export function settleReturn(e) {
   if (e?.hrs?.train) lines.push(`Trained for ${e.hrs.train} hour${e.hrs.train > 1 ? 's' : ''}.`);
   if (e?.hrs?.work) lines.push(`Worked for ${e.hrs.work} hour${e.hrs.work > 1 ? 's' : ''}.`);
   if (e?.fights && (e.fights.won || e.fights.lost)) lines.push(`Board missions: ${e.fights.won} won, ${e.fights.lost} lost.`);
+  if (e?.hrs?.hired) lines.push(`Hired by other players: fought ${e.hrs.hired} battle${e.hrs.hired > 1 ? 's' : ''} for them.`);
+  if (e?.hrs?.hiredDays) lines.push(`Hired by other players: ${e.hrs.hiredDays} day${e.hrs.hiredDays > 1 ? 's' : ''} with them.`);
   return { xp, coin: got.coin || 0, lost: e?.lost || 0, log: [...(e?.log || [])], lines, entry: { ...e, got: null, lost: 0, log: [], hrs: {}, fights: null } };
 }
-export const pending = (e) => !!(e && (e.log?.length || e.lost || e.got?.coin || Object.keys(e.got?.xp || {}).length || e.hrs?.train || e.hrs?.work));
+export const pending = (e) => !!(e && (e.log?.length || e.lost || e.got?.coin || Object.keys(e.got?.xp || {}).length || e.hrs?.train || e.hrs?.work || e.hrs?.hired || e.hrs?.hiredDays));
 
 export class CoopAway {
   constructor(g, C) {
@@ -238,6 +241,7 @@ export class CoopAway {
   setAct(act) {
     if (!ACTS[act] || !this.S?.coop) return;
     this.S.coopAct = act;
+    if (act === 'hire' && !this.S.coopTerms) this.S.coopTerms = this.C.hire?.terms() || null; // (game/coophire.js: its terms, the default till set)
     this.write(true);
   }
   // What you fight with, rested (an absent character is always rested when it fights).
@@ -253,7 +257,7 @@ export class CoopAway {
     if (!force && now - this.writeAt < WRITE_EVERY) return;
     this.writeAt = now;
     const A = (S.coopAway ||= {}), e = A[me] || {};
-    const mine = { name: C.meName, act: this.act(), coin: Math.max(0, Math.round(S.coin || 0)), home: S.coopSlept || null, kit: this.kitNow() };
+    const mine = { name: C.meName, act: this.act(), coin: Math.max(0, Math.round(S.coin || 0)), home: S.coopSlept || null, kit: this.kitNow(), terms: S.coopTerms || null, forHire: !!S.coopForHire };
     if (Object.keys(mine).every((k) => JSON.stringify(e[k]) === JSON.stringify(mine[k]))) return;
     A[me] = { ...e, ...mine };
     if (force) C.syncSoon();
@@ -325,6 +329,15 @@ export class CoopAway {
   placeOf(key, e, here) {
     const S = this.S, t = S.t;
     if (!e?.kit?.chars?.length || !ACTS[e.act] || e.act === 'away') return null;
+    // hired (game/coophire.js): a pace behind the one who hired it, wherever they are
+    const job = this.C.hire?.busy(key);
+    if (job) {
+      const P = this.g.player, a = job.by === this.C.meKey ? (P?.body ? { m: this.C.mapId(), x: P.body.pos.x, y: P.body.pos.y, z: P.body.pos.z, r: P.yaw || 0, s: P.state } : null) : this.C.players.get(job.by)?.av;
+      if (!a || a.x == null) return null;
+      const i = Math.max(0, this.C.hire.on().filter((j) => j.stand && j.by === job.by).map((j) => j.id).sort().indexOf(job.id));
+      const back = 2 + (i >> 1) * 1.4, side = (i & 1 ? 1 : -1) * 1.2, r = a.r || 0;
+      return { m: a.m, x: a.x - Math.sin(r) * back + Math.cos(r) * side, y: a.y, z: a.z - Math.cos(r) * back - Math.sin(r) * side, r, s: a.s === 'walk' || a.s === 'run' ? a.s : 'idle' };
+    }
     const f = e.fight && t >= e.fight.t && t < e.fight.t + FIGHT_SHOW ? e.fight : null;
     if (f) {
       if (here !== 'world') return { m: 'world' };
@@ -435,7 +448,9 @@ export class CoopAway {
   }
 
   // ------------------------------------------------------------------ what you can do with one
-  doing(e) {
+  doing(e, key) {
+    const job = key && this.C.hire?.busy(key);
+    if (job) return `hired by ${job.byName}`;
     const t = this.S.t, f = e.fight && t >= e.fight.t && t < e.fight.t + FIGHT_SHOW ? e.fight : null;
     if (f) return `fighting ${names(f.foes)} ${f.area}`;
     if (e.ko && t < e.ko) return 'resting after a beating';
@@ -454,6 +469,8 @@ export class CoopAway {
     if (!R || !e) return 'They are not here.';
     if (this.S.coopDown || g.mode !== 'explore' && g.mode !== 'menu') return 'Not now.';
     if (R.at?.fight) return 'They are in a fight.';
+    const job = this.C.hire?.busy(key);
+    if (job) return job.by === this.C.meKey ? 'You hired them.' : `They are working for ${job.byName}.`;
     if (e.ko && this.S.t < e.ko) return 'They are still getting over a beating.';
     if (this.C.party.p && this.C.party.inParty(key)) return 'They are in your party.';
     return null;

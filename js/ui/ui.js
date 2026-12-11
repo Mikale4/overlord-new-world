@@ -2437,9 +2437,11 @@ export class UI {
       ${S.rank === 'none' ? '<p class="warn">You must register with the guild (speak to the receptionist) before taking requests.</p>' : `<p>Your rank: <b>${esc(Q.rankName(S.rank))}</b>. You may take requests up to one rank above yours, at your own risk.${S.rank === 'adamantite' ? ' Sealed requests, above Adamantite, are yours to take as the guild opens each tier to you.' : ''} Your party's level: ${Math.round(plv)}.</p>`}
       <div class="board">${reqs.map(([q, i]) => card(q, i)).join('') || '<p class="muted">The board is bare. New requests are posted each morning.</p>'}</div>
       ${wanted.length ? `<h3>Wanted</h3><div class="board">${wanted.map(([q, i]) => card(q, i)).join('')}</div>` : ''}
+      ${this.hireBoardHTML?.() || ''}
       ${S.takenLog.length ? `<p class="muted">Recently taken by other teams: ${S.takenLog.slice(-4).map((t) => `${esc(t.team)} — ${esc(t.title)}`).join('; ')}</p>` : ''}
       <div class="row"><button class="btn" data-close>Close</button></div>`);
     this.bind(m, '[data-take]', (d) => { const q = S.board[+d.take]; if (q) { g.acceptQuest(q); this.toast('Accepted: ' + q.title); this.openBoard(); } });
+    this.bind(m, '[data-hire]', (d) => { this.close(true); this.syncMode?.(); this.hireAsk(d.hire); }); // (co-op: game/coophire.js)
   }
   openShop(npc, shopId) {
     const g = this.g, S = g.S, shop = SOC.SHOPS[shopId];

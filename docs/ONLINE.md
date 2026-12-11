@@ -64,9 +64,9 @@ was dropped for this.)
    monsters shared (`js/game/coopmon.js`, see Inside the world); the story's events for whichever player is there
    (`js/game/coopstory.js`, see Inside the world); where a full rest is allowed and the once-a-day limits (see
    Time); premises another player owns (see Inside the world); votes (`js/game/coopvote.js`, see The host and
-   votes); offline activities (`js/game/coopaway.js`, see Offline activities).
-   **Next:** the rest of step 3: commissions between players, players' guilds and lairs, players on the wanted
-   posters.
+   votes); offline activities (`js/game/coopaway.js`, see Offline activities); commissions between players
+   (`js/game/coophire.js`, see Inside the world).
+   **Next:** the rest of step 3: players' guilds and lairs, players on the wanted posters.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -148,6 +148,24 @@ was dropped for this.)
   request board or asked of the player directly. **The player being hired sets the price, and it is paid up front.**
   - The Guild holds the payment and pays the hired player as the job is done. The hired player sets the length (a
     number of battles or days). If they quit or log off early, the unearned part goes back to the one who hired them.
+  - **As built** (`js/game/coophire.js`, `tests/coophire.test.mjs`): each member sets their terms in the co-op panel
+    (a price in gold for each battle or each day, and how many: up to 20 battles or 10 days) and ticks whether they
+    are for hire while they are here; while they are away their character is for hire if its activity is "Available
+    for hire". Whoever is for hire shows on the request board ("Players for hire") and in the menu you get by walking
+    up to them. Only the leader of a party (or someone on their own) hires, and only with room in the party.
+    - A player who is here is asked (a bar at the top, for a minute). If they take it, the hirer pays the whole price
+      at once, the hired player joins the hirer's party and plays their own character in the fights the hirer starts
+      (see Battles), and the Guild pays them their price after each fight they were in to its end (won or lost), or
+      at each day's turn.
+    - A character whose player is away comes with the hirer, a pace behind, with as many of its companions as there
+      is room for, and they fight on Auto in the fights the hirer starts (not in the Tomb), rested for each. Its
+      pay and half of what each fight would teach it go to its player, who finds them in the summary on return.
+    - The host's game keeps the contract (shared, never turned back by a rewind). It ends when it is done, after 10
+      days, when the one hired leaves the party or the world (or their player comes back, for a character), when the
+      hirer lets them go or leaves the world, or when a hired character falls in a fight. The part not earned goes
+      back to the hirer at once, or when they are next in the world.
+    - Not built: hiring for the fights a party member starts (a member's hires do not come into their leader's fights)
+      and posting a request for a player who is not for hire.
 
 ### Time
 In solo the clock is yours: it stops for menus, conversations and battles, and jumps when you sleep, stand a watch,
@@ -259,27 +277,29 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **Its fight can be watched.** Walk up to it while it stands at its fight and press Use: Watch the fight. It is the
   very battle the host's game fought (the same seed and the same units on a level floor), played out on Auto where
   it stands, turn for turn, with the same result. Nobody can join it.
-- **Attack it**, anywhere it is drawn (not during its fight, while it rests after a beating, or if it is in your
-  party): its party fights on Auto and never dies. Beaten, it goes back to where it last slept and the winner gets
-  5% of the coin it carries. Losing to it is losing to its player (knocked out in a town, down elsewhere). In a town
-  it is assault, as on the player.
+- **Attack it**, anywhere it is drawn (not during its fight, while it rests after a beating, while someone has hired
+  it, or if it is in your party): its party fights on Auto and never dies. Beaten, it goes back to where it last
+  slept and the winner gets 5% of the coin it carries. Losing to it is losing to its player (knocked out in a town,
+  down elsewhere). In a town it is assault, as on the player.
 - **Pick its pocket**: the same chance as an adventurer's pocket (Dexterity, Stealth, thief, assassin and ninja
   levels), up to 2% of what it carries. A failed try is a theft for the guards.
 - Each player can take money from a given character this way once a game day (the host's game keeps count).
 - **The summary.** Back in the world, the player is shown what happened (the hours trained or worked, the missions
   won and lost, the experience each got, coin earned and lost, and each fight and theft with its time), and their
   game adds it to their character and companions.
-- Not done: the "guard your guild or lair" choice (players' guilds and lairs are not built yet) and "available for
-  hire" (it comes with commissions). Wages, upkeep, income, ageing and raids on what a player owns do not happen
-  while they are away, and the hours away are not made up on return.
+- **Available for hire** (see Inside the world: Hiring a player): the character waits outside the guild until someone
+  hires it; while hired it goes with them, so it cannot be attacked or watched at its work.
+- Not done: the "guard your guild or lair" choice (players' guilds and lairs are not built yet). Wages, upkeep,
+  income, ageing and raids on what a player owns do not happen while they are away, and the hours away are not made
+  up on return.
 
 ### Fighting players
 - PvP is part of the point. **PvP is always on, everywhere.** Players can attack each other whenever they want.
 - **In the Proving Ground and in any town**, a player who loses is knocked out, not killed: sent to the inn.
 - **Outside towns** (the forest, the roads, the wilds, anywhere with no inn or place to recover), a player who loses
   **dies** (see Death).
-- **Offline characters** can be attacked anywhere. They never die: they are sent back to the last place they slept and
-  forfeit a small fraction of their money (see Offline activities).
+- **Offline characters** can be attacked anywhere (not while someone has hired them). They never die: they are sent
+  back to the last place they slept and forfeit a small fraction of their money (see Offline activities).
 - **(suggested)** In towns, guards treat an attack on a player as a crime, as on anyone else.
 - **Players on the wanted posters.** Killing civilians, or very negative karma, puts a player on the wanted posters,
   and other players can take the poster, hunt them and attack them.

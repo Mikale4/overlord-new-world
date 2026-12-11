@@ -421,7 +421,7 @@ export class CoopBattle {
     const S = this.g.S, me = this.me;
     if (!b.unpacked) return; // (the battle built here, by its owner, played with the real ones)
     for (const u of b.units) {
-      if (u.owner !== me || u.kind !== 'char' || !u.ref) continue;
+      if (u.owner !== me || u.kind !== 'char' || !u.ref || u.standIn) continue; // (a character hired while its player is away: game/coophire.js)
       const id = u.uid.split('~')[1], real = id === 'player' ? S.player : S.companions[id];
       if (!real) continue;
       const was = u.startRef || {};

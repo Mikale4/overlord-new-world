@@ -254,7 +254,7 @@ export class Game {
       // in a co-op world the clock goes on through your battles (what the hours bring waits until it is over)
       if (this.S?.coop) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     }
-    else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') {
+    else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead' || this.mode === 'down') {
       this.updateExplore(dt);
       if (this.world?.regrow?.length) this.growTrees(dt); // felled trees growing back (world.js growBack)
     }
@@ -677,8 +677,10 @@ export class Game {
   updateExplore(dt) {
     const S = this.S, P = this.player, inp = this.input, pos = P.body.pos;
     const free = this.mode === 'explore' && !this.ui.modalOpen();
+    // fallen in a co-op world (game/coopdeath.js): lying where you fell until raised, or until you wake at the temple
+    if (S.coop && this.coop?.death) this.coop.death.frame();
     // Camera control
-    if (free || this.mode === 'explore') {
+    if (free || this.mode === 'explore' || this.mode === 'down') {
       this.camera.yaw -= inp.look.dx * 0.005 * this.settings.sens;
       this.camera.pitch = clamp(this.camera.pitch + inp.look.dy * 0.004 * this.settings.sens * (this.settings.invertY ? -1 : 1), -0.6, 1.35);
       this.camera.dist = clamp(this.camera.dist + inp.zoom * 0.6, 1.5, 14);
@@ -704,7 +706,7 @@ export class Game {
     if (aboard && jump) aboard.alight();
     if (!aboard) moveBody(this.world, P.body, wish, dt, { unwedge: true, jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
     const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
-    P.state = aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
+    P.state = this.mode === 'down' ? 'dead' : aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
     this.rideState = spd > 4 ? 'run' : spd > 0.4 ? 'walk' : 'idle'; // the horse's gait under you
     if (this.sound?.ctx) this.footsteps(dt, spd, jump && wasGround && !fly, wasGround, P.body.fallSpeed || 0);
     if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
@@ -2825,6 +2827,8 @@ export class Game {
       this.journal(`You were beaten and left for dead. ${lost ? `They took ${fmtCoins(lost)}${horse ? `, and ${horse}` : ''}. ` : horse ? `They took ${horse}. ` : ''}Hours later you come to near ${P.name}, badly hurt.`, true);
       return;
     }
+    // a co-op world cannot be loaded back: you go down instead, for someone to raise (game/coopdeath.js)
+    if (S.coop && this.coop?.death) { this.coop.death.fall(battle, battle.meta?.coopBy ? { by: battle.meta.coopBy, byName: battle.meta.coopByName } : {}); return; }
     S.dead = true;
     this.mode = 'dead';
     this.ui.showDeath(battle.units.filter((u) => u.side === 'enemy').map((u) => u.name)[0] || 'your enemies');
@@ -2914,7 +2918,10 @@ export class Game {
     if (wagonT && dW < 2.2) return wagonT;
     // another player, in a co-op world (game/coop.js): the menu of what you can do with them
     const pl = this.coop?.on && this.coop.playerAhead(pos, P.yaw);
-    if (pl) return { label: `${pl.name}${pl.av?.mode === 'battle' ? ' (fighting)' : ''}`, coopPlayer: pl.key };
+    // a pouch of coin dropped where a player fell (game/coopdeath.js): the nearer of it and a player you face
+    const pouch = this.S?.coopPouches && this.coop?.death?.pouchAhead(pos);
+    if (pouch && (!pl || Math.hypot(pouch[1].x - pos.x, pouch[1].z - pos.z) < Math.hypot(pl.model.position.x - pos.x, pl.model.position.z - pos.z))) return { label: `Pick up ${pouch[1].of}'s pouch (${fmtCoins(pouch[1].coin)})`, coopPouch: pouch[0] };
+    if (pl) return { label: `${pl.name}${pl.av?.dn ? ' (down)' : pl.av?.mode === 'battle' ? ' (fighting)' : ''}`, coopPlayer: pl.key };
     const e = this.entities.nearestTalkable(pos, P.yaw);
     // one of your party, turned to: after a door, a chest or the way out in front of you (entities.js nearestTalkable)
     const compT = e?.kind === 'comp' ? { label: `Talk to ${e.name}`, ent: e } : null;
@@ -2991,6 +2998,7 @@ export class Game {
     if (!t) return;
     if (t.dismount) { this.dismount('down'); return; }
     if (t.coopPlayer) { this.ui.openPlayerMenu?.(t.coopPlayer); return; }
+    if (t.coopPouch) { this.coop.death.take(t.coopPouch); return; }
     if (t.lairEmpty) { this.scenes.lairClaim(t.lairEmpty, this.lairEmpty(t.lairEmpty)); return; }
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
@@ -5677,7 +5685,7 @@ export class Game {
   // Which of a character's abilities can be used from the character sheet right now.
   fieldCastable(c, id) {
     const A = ABILITIES[id];
-    if (!A || !A.field || A.unfinished || this.mode === 'battle') return false;
+    if (!A || !A.field || A.unfinished || this.mode === 'battle' || this.S?.coopDown) return false;
     if (A.flySpell && c !== this.S.player) return false;
     if (this.tomb && !A.lightSpell) return false; // the Tomb's own magic swallows anything that would carry you off
     return CH.knownAbilities(c).includes(id);

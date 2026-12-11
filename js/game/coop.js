@@ -27,6 +27,7 @@ import { keyFor } from './account.js';
 import { ownedFlags } from '../rpg/owned.js';
 import { CoopParty } from './coopparty.js';
 import { CoopBattle } from './coopbattle.js';
+import { CoopDeath } from './coopdeath.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -66,6 +67,7 @@ export class Coop {
     this.listeners = []; // [kind, fn]: what happens here ('left': a player has gone; 'reset': you are offline now)
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
     this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
+    this.death = new CoopDeath(g, this); // falling, being raised, the pouch and the try for your gear (game/coopdeath.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get on() { return !!this.role; }
@@ -481,7 +483,7 @@ export class Coop {
     const host = document.getElementById('labels');
     if (!host) return;
     if (!R.label) { R.label = document.createElement('div'); R.label.className = 'coopname'; host.appendChild(R.label); }
-    const lvl = R.char?.lvl ? ` · Lv ${R.char.lvl}` : '', busy = R.av.mode === 'battle' ? ' ⚔' : R.av.mode === 'menu' || R.av.mode === 'dialogue' ? ' …' : '';
+    const lvl = R.char?.lvl ? ` · Lv ${R.char.lvl}` : '', busy = R.av.dn ? ' (down)' : R.av.mode === 'battle' ? ' ⚔' : R.av.mode === 'menu' || R.av.mode === 'dialogue' ? ' …' : '';
     const t = `${R.name}${lvl}${busy}`;
     if (R.label.textContent !== t) R.label.textContent = t;
     const cam = g.r.camera;
@@ -582,6 +584,10 @@ export class Coop {
     if (!fn || !from) return;
     try { fn(from, m); } catch (e) { console.error(e); }
   }
+  // The host's key (yours if you are the host).
+  hostKey() { return this.host ? this.meKey : this.players.get('host')?.key || null; }
+  // Send what changed in the shared world at the next frame, not in up to a second.
+  syncSoon() { this.syncT = SYNC_EVERY; }
   connOf(key) { for (const P of this.conns?.values() || []) if (P.ok && P.key === key) return P; return null; }
   // Another player in the world now: { key, name, av (where they are and what they are doing), char } or null.
   person(key) { for (const R of this.players.values()) if (R.key === key) return R; return null; }

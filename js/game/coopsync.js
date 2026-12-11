@@ -18,6 +18,8 @@ export const SHARED = {
   locKilled: 1, canonGot: 1, sealedDone: 1, shopStock: 1, cine: 1, rumors: 0, chronicle: 0, board: 0, clem: 0,
   // what each player owns and has built, as world flags (shops, guild houses, lairs): everyone's world shows them
   coopBuilt: 1,
+  // the pouches of coin dropped where players fell (game/coopdeath.js)
+  coopPouches: 1,
 };
 // How one person of the world regards one player: kept by each player for themself.
 export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled', 'discount', 'argued', 'toldRumors', 'sparred', 'chat', 'gossip', 'views', 'plateShown', 'talk', 'robbed']);

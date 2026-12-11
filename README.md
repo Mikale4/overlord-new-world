@@ -1804,6 +1804,17 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       players who stayed to the end, and the items dealt out in turn. Your character and bag keep what the fight did
       to them. A story foe beaten in the fight counts for the player who started it.
     - Not built: the suggested simultaneous turns (players whose turns come back to back acting at the same time).
+  - **Falling in a co-op world** (`js/game/coopdeath.js`). A shared world cannot be loaded back, so a lost fight does
+    not end the game: you go down where you fell for 3 minutes, unable to move, and others see you lying there.
+    - Another player can walk up and raise you with Raise Dead (the Priest class, 10th level) or Resurrection (a
+      7th-tier divine spell, from its tome), cast by someone in their party with the MP. You and the companions who
+      fell with you get up, healed of your wounds, with no other loss.
+    - Nobody comes: you wake outside the nearest temple (E-Rantel's, in the borderlands), Injured, and the priests
+      take 40 copper a head, or what you have. Alone in the world, you can wake there at once.
+    - Half the coin you carried drops beside you in a pouch anyone can pick up, you too if you get back first.
+    - The first other player to reach you gets one try at one piece you wear: 60% for common gear down to 1% for a
+      World Item. Win or lose, nobody can try for your gear again for an hour. Your bag is safe, and so is what your
+      companions wear. Dying never costs experience.
       Turns are taken one after another, as in solo.
   - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Sleeping,
     travel, crafting and waiting happen at once (sleep heals as it does now), and a guest's clock follows the
@@ -3998,10 +4009,10 @@ Levels are not on the list: you need what the things above need, and no more.
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
-  players and fighting monsters together. Not yet: story events reaching guests (the host's game plays them out;
+  players, fighting monsters together and falling in a co-op world. Not yet: story events reaching guests (the host's game plays them out;
   guests find what came of them but are not asked to take part), monsters shared between players (each player meets
-  their own: a party member pulled into your fight fights your monsters), fighting other players, the co-op rules
-  for death (in a co-op world death still ends the game as in solo) and for where a full rest is allowed, votes, and
+  their own: a party member pulled into your fight fights your monsters), fighting other players, the co-op rule
+  for where a full rest is allowed, votes, and
   stopping a player buying premises another player owns. Simultaneous turns in a fight together are not built.
 
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
@@ -4137,8 +4148,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          (saveio.js), accounts (account.js), inside the Tomb (tomb.js), a floor's people at their days
                          (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js), the other
                          floors a guest is taken to, their arches and who may enter (floor.js), co-op worlds
-                         (coop.js), what they share (coopsync.js), parties between players (coopparty.js) and
-                         fighting together (coopbattle.js)
+                         (coop.js), what they share (coopsync.js), parties between players (coopparty.js),
+                         fighting together (coopbattle.js) and falling (coopdeath.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),

@@ -782,6 +782,8 @@ table.tbl td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.05)
 body.inbattle .coopbar { top: auto; bottom: 8px; left: 8px; transform: none; opacity: 0.8; } /* (in a fight the turn order has the top) */
 .coopask { position: fixed; left: 50%; top: 34px; transform: translateX(-50%); z-index: 45; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 8px; background: linear-gradient(180deg, rgba(24, 30, 44, 0.97), rgba(12, 14, 22, 0.97)); border: 1px solid rgba(90, 160, 224, 0.7); box-shadow: 0 6px 18px rgba(0,0,0,0.5); max-width: 94vw; }
 .coopask .btn { margin: 0; }
+.coopdown { position: fixed; left: 50%; top: 34px; transform: translateX(-50%); z-index: 44; display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 8px; background: linear-gradient(180deg, rgba(48, 14, 14, 0.96), rgba(22, 8, 8, 0.96)); border: 1px solid rgba(200, 70, 60, 0.75); box-shadow: 0 6px 18px rgba(0,0,0,0.5); max-width: 94vw; color: #f0dede; font-size: 14px; }
+.coopdown .btn { margin: 0; white-space: nowrap; }
 .coopchat { position: fixed; left: 10px; bottom: 120px; width: min(360px, 60vw); display: flex; flex-direction: column; gap: 3px; z-index: 15; pointer-events: none !important; }
 .coopchat > div { background: rgba(12, 10, 16, 0.7); border-radius: 5px; padding: 3px 8px; font-size: 13px; color: var(--text); transition: opacity 0.6s; }
 .coopchat > div.sys, .coopchat-log .sys { color: #9fc4e8; font-style: italic; }

@@ -251,6 +251,33 @@ export function installCoopUI(UI) {
       ${fol.length ? `<h3>With them</h3><p>${fol.map(esc).join(', ')}</p>` : ''}
       <div class="row"><button class="btn" data-close>Close</button></div>`);
   };
+  // Fallen in a co-op world (game/coopdeath.js): how long until you wake at the temple. Alone in the world, with
+  // nobody who could reach you, you can wake there at once instead (not when a player put you down: they get their
+  // three minutes).
+  P.coopDownBar = function coopDownBar(o) {
+    if (!o) { this.downBar?.remove(); this.downBar = null; return; }
+    if (!this.downBar?.isConnected) {
+      this.downBar = el('div', 'coopdown', '<span></span><button class="btn small" data-wake hidden>Wake at the temple now</button>');
+      this.root.appendChild(this.downBar);
+      this.downBar.querySelector('[data-wake]').onclick = () => this.g.coop?.death?.wake();
+    }
+    const sp = this.downBar.querySelector('span');
+    if (sp.textContent !== o.text) sp.textContent = o.text;
+    this.downBar.querySelector('[data-wake]').hidden = !o.wake;
+  };
+  // One try at one piece a fallen player is wearing (game/coopdeath.js): the better the piece, the harder to take.
+  P.coopLoot = function coopLoot(key) {
+    const g = this.g, C = g.coop, R = C.person(key);
+    if (!R?.av?.dn) return;
+    const D = C.death, slots = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
+    const pieces = Object.entries(R.char?.equip || {}).filter(([, id]) => ITEMS[id]).map(([slot, id]) => ({ slot, id, chance: D.chance(id) }));
+    g.mode = 'menu';
+    const m = this.open('small', `<h2>${esc(R.name)}'s gear</h2>
+      <p class="muted">One try, at one piece. Whatever happens, nobody can try for ${esc(R.name)}'s gear again for an hour. What is in their bag, and what their companions wear, cannot be taken.</p>
+      <div class="col">${pieces.length ? pieces.map((p, i) => `<button class="btn" data-i="${i}"><small class="muted">${slots[p.slot] || p.slot}</small> ${esc(ITEMS[p.id].name)} · ${Math.round(p.chance * 100)}%</button>`).join('') : '<p class="muted">They are wearing nothing that can be taken.</p>'}</div>
+      <div class="row"><button class="btn" data-close>Leave it</button></div>`);
+    this.bind(m, '[data-i]', (d) => { const p = pieces[+d.i]; this.close(true); this.syncMode(); const why = D.roll(key, p.slot); this.toast(why || `You try to take ${R.name}'s ${ITEMS[p.id].name}…`, 3000); });
+  };
   P.partyChanged = function partyChanged() {
     if (this.modal?.classList.contains('coop')) this.openCoopPanel();
   };

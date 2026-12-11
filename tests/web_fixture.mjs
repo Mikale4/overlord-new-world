@@ -103,3 +103,45 @@ export function pathOf(e) {
   }
   return parts.join(' > ');
 }
+
+// ----------------------------------------------------------------------- fonts as Chromium measured them for a screen
+// The layout asks fonts.width(cs, text) and fonts.metrics(cs); a screen's capture holds, for each font it used, the
+// width of every word and character it drew and the font's ascent, descent and line-height normal.
+const famKey = (s) => s.split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).join(',');
+export class FontBook {
+  constructor(snap) {
+    this.list = [];
+    for (const k of Object.keys(snap.fonts)) {
+      const p = k.split('|');
+      this.list.push({ style: p[0], weight: Number(p[1]), fam: famKey(p[2]), size: Number(p[3]), tnum: p[4] === 'tnum', f: snap.fonts[k] });
+    }
+    this.cache = new Map();
+    this.missing = new Set();
+  }
+  find(cs) {
+    const tnum = /tabular-nums/.test(cs.fontVariantNumeric);
+    const key = cs.fontStyle + '|' + cs.fontWeight + '|' + cs.fontFamily + '|' + cs.fontSize + (tnum ? '|tnum' : '');
+    let e = this.cache.get(key);
+    if (e !== undefined) return e;
+    const fam = famKey(cs.fontFamily);
+    e = null;
+    for (const x of this.list) if (x.fam === fam && x.weight === cs.fontWeight && x.style === cs.fontStyle && x.tnum === tnum && Math.abs(x.size - cs.fontSize) < 0.01) { e = x; break; }
+    if (!e) this.missing.add(key);
+    this.cache.set(key, e);
+    return e;
+  }
+  metrics(cs) {
+    const e = this.find(cs);
+    if (!e) return { ascent: Math.round(cs.fontSize * 0.9), descent: Math.round(cs.fontSize * 0.22), normal: Math.round(cs.fontSize * 1.15), xh: cs.fontSize * 0.5 };
+    return { ascent: e.f.ascent, descent: e.f.descent, normal: e.f.normal, xh: e.f.xh !== undefined ? e.f.xh : cs.fontSize * 0.5 };
+  }
+  width(cs, text) {
+    const e = this.find(cs);
+    if (!e) return text.length * cs.fontSize * 0.6;
+    const w = e.f.w[text];
+    if (w !== undefined) return w;
+    let s = 0;
+    for (const ch of text) { const c = e.f.w[ch]; s += c !== undefined ? c : cs.fontSize * 0.6; }
+    return s;
+  }
+}

@@ -76,7 +76,8 @@ async function capture(name) {
     const add = (cs, text) => {
       if (!text || !text.trim()) return;
       const size = parseFloat(cs.fontSize);
-      const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontFamily}|${size}`;
+      const tnum = /tabular-nums/.test(cs.fontVariantNumeric) ? '|tnum' : '';
+      const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontFamily}|${size}${tnum}`;
       let f = sets.get(key);
       if (!f) { f = new Set(); sets.set(key, f); }
       if (cs.textTransform === 'uppercase') text = text.toUpperCase();
@@ -95,16 +96,25 @@ async function capture(name) {
       for (const ps of ['::before', '::after']) { const c = getComputedStyle(e, ps); if (c.content.startsWith('"')) add(c, JSON.parse(c.content)); }
       if (e.localName === 'input' && e.type !== 'checkbox' && e.type !== 'radio' && e.type !== 'range') { add(getComputedStyle(e), e.value); add(getComputedStyle(e), e.placeholder); }
       if (e.localName === 'select' && e.selectedOptions[0]) add(getComputedStyle(e), e.selectedOptions[0].textContent);
+      if (e.localName === 'summary') add(getComputedStyle(e), '\u25B8 \u25BE'); // the disclosure markers (widths below)
     }
     const cv = document.createElement('canvas').getContext('2d');
     const tables = {};
     for (const [key, words] of sets) {
-      const [style, weight, family, size] = key.split('|');
+      const [style, weight, family, size, tnum] = key.split('|');
       const font = `${style} ${weight} ${size}px ${family}`;
       cv.font = font;
       const w = {};
-      for (const t of [' ', ...words]) w[t] = Math.round(cv.measureText(t).width * 10000) / 10000;
+      if (tnum) {
+        // canvas text has no font-variant-numeric: tabular figures are measured as the page sets them
+        const sp = document.createElement('span');
+        sp.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;font:${font};font-variant-numeric:tabular-nums;white-space:pre`;
+        document.body.appendChild(sp);
+        for (const t of [' ', ...words]) { sp.textContent = t; w[t] = Math.round(sp.getBoundingClientRect().width * 10000) / 10000; }
+        sp.remove();
+      } else for (const t of [' ', ...words]) w[t] = Math.round(cv.measureText(t).width * 10000) / 10000;
       const m = cv.measureText('Hxg');
+      const xh = cv.measureText('x').actualBoundingBoxAscent;
       // the line box of one line with line-height normal, and where its baseline sits (a 0×0 inline-block marks it)
       const probe = document.createElement('div');
       probe.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;font:${font};line-height:normal;white-space:nowrap`;
@@ -112,7 +122,26 @@ async function capture(name) {
       document.body.appendChild(probe);
       const lineH = probe.getBoundingClientRect().height, base = probe.lastChild.getBoundingClientRect().top - probe.getBoundingClientRect().top;
       probe.remove();
-      tables[key] = { w, ascent: m.fontBoundingBoxAscent, descent: m.fontBoundingBoxDescent, normal: lineH, baseline: base };
+      tables[key] = { w, ascent: m.fontBoundingBoxAscent, descent: m.fontBoundingBoxDescent, normal: lineH, baseline: base, xh: Math.round(xh * 10000) / 10000 };
+    }
+    // a summary's disclosure triangle is drawn as a symbol, not a glyph: its width is where the summary's text starts
+    for (const e of els) {
+      if (e.localName !== 'summary' || !e.firstChild) continue;
+      const cs = getComputedStyle(e);
+      if (cs.display !== 'list-item' || cs.listStylePosition !== 'inside') continue;
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      const first = r.getClientRects()[0];
+      const box = e.getBoundingClientRect();
+      const start = box.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+      const size = parseFloat(cs.fontSize);
+      const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontFamily}|${size}`;
+      const t = tables[key];
+      if (!t || !first) continue;
+      const which = e.parentElement && e.parentElement.open ? '\u25BE' : '\u25B8';
+      // the first client rect of the summary's contents begins after the marker
+      const kid = e.firstChild.nodeType === 1 ? e.firstChild.getBoundingClientRect().left : first.left;
+      t.w[which] = Math.round((kid - start - t.w[' ']) * 10000) / 10000;
     }
     const attrs = (e) => Object.fromEntries([...e.attributes].map((a) => [a.name, a.value]));
     return {

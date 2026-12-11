@@ -469,7 +469,7 @@ export class Entities {
   spawnWild() {
     const S = this.g.S, P = this.g.player.body.pos;
     if (settlementAt(P.x, P.z, 30)) return;
-    const near = this.packs.filter((p) => !p.loc && Math.hypot(p.home.x - P.x, p.home.z - P.z) < 100).length;
+    const near = this.packs.filter((p) => !p.loc && Math.hypot(p.home.x - P.x, p.home.z - P.z) < 100).length; // (another player's groups count too: game/coopmon.js)
     const key0 = this.regionKey(P.x, P.z);
     // the Wise King of the Forest kept its territory, the forest's southern edge by Carne; with it gone with Momon,
     // the forest's things come further out (one more pack about). Beaten by you before Momon came for it (dead, sworn
@@ -495,7 +495,7 @@ export class Entities {
       const key = this.regionKey(x, z);
       let members = this.rollGroup(key, rng);
       if (beaten) { members = members.map(([m, l]) => [m, l + 3]); if (members.length < 4) members.push([...members[members.length - 1]]); }
-      this.addPack({ members, home: { x, y, z }, r: 14, wander: true, region: key });
+      this.addPack({ members, home: { x, y, z }, r: 14, wander: true, region: key, wild: true }); // (wild: shared with the other players of a co-op world, game/coopmon.js)
       return;
     }
   }
@@ -532,8 +532,10 @@ export class Entities {
       const d = Math.hypot(a.x - P.x, a.z - P.z);
       const have = this.packs.filter((p) => p.loc === lid);
       if (d > 110) { for (const p of have) this.removePack(p); continue; }
-      if (have.length) continue;
       const killed = S.locKilled[lid] || [];
+      // (a co-op world: a group another player beat here is gone from your game too)
+      for (const p of have) if (killed.includes(p.gi) && !p.inFight) this.removePack(p);
+      if (have.length) continue;
       L.groups.forEach((g, gi) => {
         if (killed.includes(gi)) return;
         // someone of the story who died somewhere else, or joined your guild, is not at home any more
@@ -607,7 +609,7 @@ export class Entities {
   whoHears(pack) {
     const P = this.g.player.body.pos, join = [], flee = [];
     for (const q of this.packs) {
-      if (q === pack || !q.ents.length) continue;
+      if (q === pack || !q.ents.length || q.mirror) continue; // (another player's group is theirs: game/coopmon.js)
       const qp = q.ents[0].body.pos, d = Math.hypot(qp.x - P.x, qp.z - P.z);
       if (d > EARSHOT || Math.abs(qp.y - P.y) > 8) continue;
       if (d > EARSHOT / 2 && !this.clearSight(qp, P)) continue; // muffled
@@ -660,7 +662,7 @@ export class Entities {
     return 1 - Math.exp(-rate * CRIME_SECONDS);
   }
   // How far a group's senses reach: shorter at night, and shorter still for a stealthy character.
-  aggroOf(pack) { return (pack.aggro || (isNight(hourOf(this.g.S.t)) ? 10 : 13)) * (this.g.stealthMul?.() || 1); }
+  aggroOf(pack, stl = this.g.stealthMul?.() || 1) { return (pack.aggro || (isNight(hourOf(this.g.S.t)) ? 10 : 13)) * stl; }
   // What you are like to notice right now: how fast you move, the dark, your light, the rain (sim/senses.js).
   senseCtx() {
     const g = this.g, S = g.S;
@@ -681,8 +683,7 @@ export class Entities {
   }
   // How fast a group is noticing you: the best of its members'. The undead, demons and beasts see in the dark;
   // beasts hear and smell better.
-  noticeRate(pack, P, aggro, dt) {
-    const ctx = this.senseCtx();
+  noticeRate(pack, P, aggro, dt, ctx = this.senseCtx()) {
     let best = 0;
     for (const e of pack.ents) {
       const tags = MONSTERS[e.mid]?.tags || [];
@@ -730,14 +731,20 @@ export class Entities {
     return true;
   }
   updatePack(pack, dt, P) {
+    if (pack.mirror) { this.g.coop?.mon?.drive(pack, dt, P); return; } // another player's group (game/coopmon.js): their game moves it
     const lead = pack.ents[0];
     if (!lead) return;
     const lp = lead.body.pos;
+    const dMe = Math.hypot(lp.x - P.x, lp.z - P.z);
+    // (a co-op world: a wild group goes for whichever player is nearest and free, game/coopmon.js; T is null when
+    // that is you, and all of what follows is as in solo)
+    const T = this.g.coop?.mon?.target(pack, P, dMe) || null, me = P;
+    if (T) P = T.pos;
     const d = Math.hypot(lp.x - P.x, lp.z - P.z);
     pack.cool = Math.max(0, pack.cool - dt);
     const hostile = pack.hostile !== false;
-    const aggro = this.aggroOf(pack);
-    if (!pack.loc && !pack.raid && !pack.riot && !pack.lone && d > PACK_DROP) { this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck); robbers who stopped a wagon are its to clear (game/lonewagon.js)
+    const aggro = T ? this.aggroOf(pack, T.stl) : this.aggroOf(pack);
+    if (!pack.loc && !pack.raid && !pack.riot && !pack.lone && dMe > PACK_DROP) { if (!this.g.coop?.mon?.handOff(pack)) this.removePack(pack); return; } // raiders on your land do not give up (game.js landRaidCheck); robbers who stopped a wagon are its to clear (game/lonewagon.js); (co-op: handed to another player near it)
     // Just after a save is loaded, a group that is upon you (a fight's own autosave stands you right beside them)
     // gives you what getting away from them would: they go back to their places, walking into them starts nothing
     // for a while, and they only start looking for you again once you have had time to get clear.
@@ -754,21 +761,21 @@ export class Entities {
     // second; at the edge of their senses, a few seconds; walking up behind them, or keeping a wall between you,
     // far longer. Stealth (thieves, goblins...) shrinks how far their senses reach and slows them too. Once
     // they half-notice you they stop and turn to look, and then they see you much sooner.
-    const near = hostile && pack.cool <= 0 && d < aggro + 3 && Math.abs(lp.y - P.y) < 6 && this.g.mode === 'explore' && !this.g.safeTime;
+    const near = hostile && pack.cool <= 0 && d < aggro + 3 && Math.abs(lp.y - P.y) < 6 && (T ? T.ok : this.g.mode === 'explore' && !this.g.safeTime);
     if (pack.state !== 'chase') {
-      const rate = near ? this.noticeRate(pack, P, aggro, dt) * (this.g.stealthMul?.() || 1) : 0;
+      const rate = near ? (T ? this.noticeRate(pack, P, aggro, dt, T.ctx) * T.stl : this.noticeRate(pack, P, aggro, dt) * (this.g.stealthMul?.() || 1)) : 0;
       const was = pack.notice || 0;
       pack.notice = rate > 0 ? was + dt * rate : Math.max(0, was - dt * 0.3);
       pack.noticeRate = rate;
-      if (was < 0.5 && pack.notice >= 0.5 && pack.state === 'wander') this.g.sfx?.('suspect');
-      if (pack.notice >= 1) { pack.state = 'chase'; pack.notice = 0; pack.spotted = performance.now(); this.g.sfx?.('alert'); }
+      if (was < 0.5 && pack.notice >= 0.5 && pack.state === 'wander' && !T) this.g.sfx?.('suspect');
+      if (pack.notice >= 1) { pack.state = 'chase'; pack.notice = 0; pack.spotted = performance.now(); if (!T) this.g.sfx?.('alert'); }
     }
     if (pack.state === 'chase' && (d > aggro * 2.2 || pack.cool > 0)) pack.state = 'return';
     if (pack.state === 'flee' && (pack.fleeT -= dt) <= 0) pack.state = 'return';
     // Walking into them starts the fight too. If they had not noticed you, you caught them unaware and your side
     // moves first. (Not in the first 3 seconds after you fled them, or fleeing could never work.)
     if (hostile && pack.cool <= 9 && pack.state !== 'chase' && this.g.mode === 'explore' &&
-      pack.ents.some((e) => Math.hypot(P.x - e.body.pos.x, P.z - e.body.pos.z) < 1.2 && Math.abs(P.y - e.body.pos.y) < 2.5)) {
+      pack.ents.some((e) => Math.hypot(me.x - e.body.pos.x, me.z - e.body.pos.z) < 1.2 && Math.abs(me.y - e.body.pos.y) < 2.5)) {
       this.g.engagePack(pack, { surprise: this.unaware(pack) });
       return;
     }
@@ -805,7 +812,7 @@ export class Entities {
       moveBody(this.g.world, e.body, { x: (dx / dd) * sp, z: (dz / dd) * sp }, dt, { jump: blocked && Math.random() < dt * 6, swimUp: e.body.inWater });
       e.yaw = this.lerpYaw(e.yaw, Math.atan2(dx, dz), dt * 8);
       e.state = sp > 3 ? 'run' : 'walk';
-      if (pack.state === 'chase' && Math.hypot(P.x - p.x, P.z - p.z) < 1.5 && Math.abs(P.y - p.y) < 2.5) this.g.engagePack(pack);
+      if (pack.state === 'chase' && Math.hypot(P.x - p.x, P.z - p.z) < 1.5 && Math.abs(P.y - p.y) < 2.5) { if (T) this.g.coop.mon.reach(pack, T.key); else this.g.engagePack(pack); }
     });
   }
 

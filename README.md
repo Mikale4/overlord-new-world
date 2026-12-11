@@ -1816,6 +1816,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - The first other player to reach you gets one try at one piece you wear: 60% for common gear down to 1% for a
       World Item. Win or lose, nobody can try for your gear again for an hour. Your bag is safe, and so is what your
       companions wear. Dying never costs experience.
+  - **Monsters shared between players** (`js/game/coopmon.js`). The groups that roam the wild turn up around each
+    player as in solo, and every other player near one sees it too, where it is and what it is doing. A group goes
+    for whichever player is nearest and free, and runs them down on their game. Walking into another player's group,
+    or choosing Attack on it, has their game hand it to yours, and you fight it (while one player fights a group the
+    others see it standing there, and can join that fight from the player's menu). What is left of a group after a
+    fight stays with whoever fought it. A group whose player walks off while another player is near it goes to that
+    player instead of vanishing. Groups at places (a camp, a lair's guards) stand where they always stand on every
+    game, and a group one player beat there is gone for all. A guild contract's groups and raiders on your land stay
+    yours alone.
   - **Fighting other players** (`js/game/cooppvp.js`). Always on, everywhere: walk up to a player who is not in your
     party and press Use, then Attack. You are told first what it will cost (see below) and asked to be sure. They
     cannot refuse, unless they are in a fight, a scene or down already. The fight is a fight together like any other
@@ -4023,9 +4032,9 @@ Levels are not on the list: you need what the things above need, and no more.
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
-  players, fighting monsters together, falling in a co-op world and fighting other players. Not yet: story events reaching guests (the host's game plays them out;
-  guests find what came of them but are not asked to take part), monsters shared between players (each player meets
-  their own: a party member pulled into your fight fights your monsters), players on the wanted posters, the co-op
+  players, fighting monsters together, falling in a co-op world, fighting other players and sharing the wild's monsters. Not yet: story events reaching
+  guests (the host's game plays them out; guests find what came of them but are not asked to take part), players on
+  the wanted posters, the co-op
   rule for where a full rest is allowed, votes, and stopping a player buying premises another player owns.
   Simultaneous turns in a fight together are not built.
 
@@ -4163,8 +4172,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js), the other
                          floors a guest is taken to, their arches and who may enter (floor.js), co-op worlds
                          (coop.js), what they share (coopsync.js), parties between players (coopparty.js),
-                         fighting together (coopbattle.js), falling (coopdeath.js) and fighting players
-                         (cooppvp.js)
+                         fighting together (coopbattle.js), falling (coopdeath.js), fighting players
+                         (cooppvp.js) and the wild's monsters shared (coopmon.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),

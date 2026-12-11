@@ -979,6 +979,7 @@ export class Game {
     return true;
   }
   regen(sec, sleeping) {
+    if (this.S.coopDown) return; // down in a co-op world (game/coopdeath.js): nobody mends lying there
     const c = this.S.player;
     const all = [c, ...this.S.party.map((id) => this.S.companions[id])];
     for (const ch of all) {
@@ -1923,6 +1924,7 @@ export class Game {
   engagePack(pack, { surprise = false } = {}) {
     if (this.mode !== 'explore' || this.ui.modalOpen()) return;
     if (pack.noReach > performance.now()) return; // out of reach a moment ago (startBattle): not tried again at once
+    if (pack.mirror) { this.coop?.mon?.claim(pack, { surprise }); return; } // another player's (game/coopmon.js): their game hands it over first
     const L = pack.loc ? Q.LOCATIONS[pack.loc] : null;
     const heard = this.entities.whoHears(pack), packs = [pack, ...heard.join.map((j) => j.pack)];
     const boss = pack.members.some(([m]) => MONSTERS[m].tags.includes('boss'));
@@ -1952,6 +1954,7 @@ export class Game {
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
       onEnd: (res, b) => {
+        for (const p of packs) p.inFight = false;
         if (cv && b) cv.afterFight(packs, res, b);
         if (b) for (const v of this.loneViews?.values() || []) v.afterFight(packs, res, b);
         if (raid) { for (const p of packs) if (this.entities.packs.includes(p)) this.entities.removePack(p); this.raidOver(res, b); return; }
@@ -1974,6 +1977,7 @@ export class Game {
       },
     });
     if (!fight) pack.noReach = performance.now() + 8000; // they cannot be got at from here (startBattle)
+    else for (const p of packs) p.inFight = true; // (shown to the other players of a co-op world as fighting: game/coopmon.js)
   }
   locationCleared(lid) {
     const S = this.S;

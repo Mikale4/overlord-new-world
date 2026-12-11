@@ -29,6 +29,7 @@ import { CoopParty } from './coopparty.js';
 import { CoopBattle } from './coopbattle.js';
 import { CoopDeath } from './coopdeath.js';
 import { CoopPvp } from './cooppvp.js';
+import { CoopMonsters } from './coopmon.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -70,6 +71,7 @@ export class Coop {
     this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
     this.death = new CoopDeath(g, this); // falling, being raised, the pouch and the try for your gear (game/coopdeath.js)
     this.pvp = new CoopPvp(g, this); // fighting other players (game/cooppvp.js)
+    this.mon = new CoopMonsters(g, this); // the wild's monsters, shared between players (game/coopmon.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get on() { return !!this.role; }

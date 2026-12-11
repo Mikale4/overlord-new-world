@@ -61,10 +61,10 @@ was dropped for this.)
 2. **Done so far:** messages between players and the player menu (walk up to a player, press Use: say something to
    them alone, invite them, ask to join, join or watch their fight, look at them); parties between players
    (`js/game/coopparty.js`); battles together (`js/game/coopbattle.js`, see Battles); death in a co-op world
-   (`js/game/coopdeath.js`, see Death); fighting players (`js/game/cooppvp.js`, see Fighting players).
+   (`js/game/coopdeath.js`, see Death); fighting players (`js/game/cooppvp.js`, see Fighting players); the wild's
+   monsters shared (`js/game/coopmon.js`, see Inside the world).
    **Next:** story events reaching guests who are there (now the host's game runs them: guests see what came of
-   them but are not asked to take part); monsters shared (now each player has their own);
-   votes; stopping a player buying premises another player owns.
+   them but are not asked to take part); votes; stopping a player buying premises another player owns.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -91,6 +91,20 @@ was dropped for this.)
 - Everything plays as it does in solo. Each player recruits NPCs and makes their own NPCs the normal way and can have
   a full team.
 - **Recruiting story characters is first come, first served.**
+- **Monsters, as built** (`js/game/coopmon.js`, `tests/coopmon.test.mjs`): the wild's groups appear around each
+  player as in solo, on that player's game, which moves them. Each game puts its groups that another player on the
+  same map is within 150 m of into its avatar (ten times a second, through the host), and the other games draw them
+  there, moving as they move. A group goes for whichever player is nearest and free (noticing them by what their
+  body is doing: running is loud), and when it runs a player down their game is handed the group and the fight
+  starts there. Walking into another player's group, or choosing Attack on it, asks its game for it; the group is
+  handed over and fought as your own. While a group is being fought the others see it standing still, marked as
+  fighting: they can join that fight from the fighting player's menu, not start their own. What is left after a fight
+  stays with whoever fought it. A group whose player walks more than 120 m from it is handed to another player
+  within about 100 m of it, if there is one. Groups at places (a lair's guards, a camp) are made on every game where
+  they always stand; one a player beats (shared) is gone from every game. A guild contract's groups, raiders on your
+  land, the road's ambushes and the riot's demons stay with the player whose they are.
+  If two players reach for the same group at once, the game it is on hands it to the first to ask and turns the
+  other down.
 - **Other players use the same menu as NPCs:** talk to them, attack them, ask to join their party, and so on.
 - **Parties between players.** A player in your party takes one slot, the same as an NPC, under the party's normal
   capacity (you plus 3; plus 4 with a guild or lair; one more with barracks). If the party is full, the leader sends

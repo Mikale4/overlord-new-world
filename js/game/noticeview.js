@@ -44,7 +44,7 @@ export class NoticeView {
     const keep = new Set();
     for (const pack of g.entities.packs) {
       const lead = pack.ents[0];
-      if (!lead || pack.hostile === false) continue;
+      if (!lead || pack.hostile === false || pack.tk) continue; // (pack.tk: after another player of a co-op world, game/coopmon.js)
       const p = lead.body.pos, d = Math.hypot(p.x - P.x, p.z - P.z), range = g.entities.aggroOf(pack);
       const chase = pack.state === 'chase', lost = pack.state === 'return' && pack.cool <= 0, n = pack.notice || 0;
       if (!chase && !lost && n <= 0.001 && d > range * 1.5 + 2) continue;

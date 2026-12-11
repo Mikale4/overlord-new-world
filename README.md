@@ -177,6 +177,38 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Shalltear, Albedo, Cocytus), the day or two before the dead are raised, and the half day of planning; and the
     two red potions as Ainz's reward. (Ainz raising Shalltear is the story's, volume 3; who else he raises, and
     when, is this game's.)
+- **Events that last** (`js/sim/spans.js`; tests/spans.test.mjs). Six of the story's events are spans, not moments.
+  Each opens when the event it starts from has happened and closes at its end: another event, a condition of its
+  own, or its time running out. While one is open it holds something in the world, people talk about it, and the
+  World tab lists it under *Going on now* once you have heard of it (or with spoilers on).
+  - **The hunt for the vampire** (from the guild sending its teams north to Momon's adamantite plate).
+  - **War on the great lake** (from the first army to Cocytus): food and arms are dear at Green Claw.
+  - **The burned streets of the capital** (from the night of the demons to the rebuilding on day 110).
+  - **The levy for the Katze Plains** (from the muster on day 150 to the battle):
+    - about half the ordinary men of E-Rantel, Hollin Hamlet and the Waystation (farmers, villagers and labourers)
+      go with it;
+    - nobody of yours goes: not your party, guild, lair, spouse or sweetheart, nor anyone keeping a shop, in an
+      adventurer team or giving you work;
+    - the army buys up grain and arms, and E-Rantel's prices climb;
+    - at the battle about half of the men die. Six in ten die if Gazef Stronoff was already dead, four in ten if you
+      stood in the Royal Army's line that day;
+    - the rest walk home over two to seven days;
+    - a lord who sent men from their lands loses some of their people's goodwill.
+  - **The levy comes home** (ends when the last man who lived is home).
+  - **E-Rantel under the Sorcerer King** (from the cession to the guild's reform, three weeks at most):
+    - over the first five days some of the city's ordinary people leave: merchants, villagers, labourers, clerks,
+      barmaids and adventurers not in a team;
+    - how many turns on three things: whether Momon ended the Dance of Death as the story has it, whether he was
+      made adamantite for the vampire, and whether you are one of the city's own (its people think well of you, 40
+      or more) and were there when it was ceded. Four in ten leave if none of these hold, one in eight if all do;
+    - at the close a quarter to seven in ten of them come back, and the rest are gone for good;
+    - fewer come back if Guildmaster Ainzach is dead. In that case nobody takes up the Sorcerer King's plan, and the
+      guild's reform does not happen.
+  - **What people say:** who went with the levy, who is walking home, who died at Katze and who left the city.
+  - **What is the story's:** the levy, its losses at Katze, the cession, the city's fear and the guild's reform.
+  - **What is this game's own:** who goes and who leaves, how many die or come back, the days it takes, what
+    happens to prices, and the guild without Ainzach.
+  - **An older save** loaded after a span has come and gone closes it quietly and changes nobody.
 - **Seeing the story's events as they happen.** About an hour before an event you could see (some have a longer
   lead), the game stops and asks, but only if the event concerns you (sim/live_events.js INVOLVES):
   - you are near where it happens (within two and a half times the distance that counts as being there, and never
@@ -4260,7 +4292,7 @@ js/rpg/                  characters, levelling and prerequisites, the combat eng
                          melting and reworking gear (smithing.js), combining gear: infuse, distil, purge, weld,
                          fold (forge.js), auto-equip, auto-sell and auto-buy (autogear.js), the Necessary job (needs.js), tailors (tailor.js), the barber and
                          the Mirror (barber.js), children (family.js), horses (horses.js), the coach (coach.js), your land's rules (estate.js), the arenas (arena.js)
-js/sim/                  time and weather, the canon timeline director, NPC schedules and memory, where
+js/sim/                  time and weather, the canon timeline director, its events that last (spans.js), NPC schedules and memory, where
                          monsters and herbs are found (hunting.js),
                          nations/markets/factions/rumours/teams, quests, the people of Arwintar and Re-Estize (cityfolk.js),
                          teams that ask you along on a job (teamup.js), commissioning an adventurer (commission.js),

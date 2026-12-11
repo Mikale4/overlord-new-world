@@ -4,6 +4,7 @@
 import { DAY, HOUR, MIN } from './time.js';
 import { SCAR, DUEL_EVENT } from './tobscar.js';
 import { PLACES } from '../world/geo.js';
+import { runSpans } from './spans.js';
 import { LIVE, TEASE, INVOLVES } from './live_events.js';
 
 const at = (d, h = 0) => d * DAY + h * HOUR;
@@ -618,7 +619,16 @@ export const TIMELINE = [
         : 'Gondo Firebeard was dead: another dwarf guided the Sorcerer King to Feo Berkana.';
     },
     run(G) { berkana(G, true); gondoToErantel(G); } },
-  { id: 'guild_reform', t: at(180, 8), run(G) {
+  // Without Guildmaster Ainzach there is nobody in E-Rantel to take up the Sorcerer King's plan (this game's): the
+  // guild goes on as it was, half empty, and fewer of those who left the city come back (sim/spans.js).
+  { id: 'guild_reform', t: at(180, 8), hinge: 'Guildmaster Ainzach alive to take up the Sorcerer King\'s plan',
+    needs: (G) => (G.S.npcs.ainzach && !alive(G, 'ainzach') ? 'no_ainzach' : null),
+    alt(G) {
+      G.rumor('guild_reform', 'the Sorcerer King wanted the guild remade, adventurers as explorers. With Ainzach dead there\'s nobody to do it. Half the tables at the guild are empty.', 'erantel');
+      G.chronicle('With Guildmaster Ainzach dead, nobody in E-Rantel takes up the Sorcerer King\'s plan to remake the Adventurers\' Guild as a body of explorers. The guild goes on as it was, with fewer adventurers every month.', 'erantel');
+      return 'Guildmaster Ainzach was dead: nobody took up the Sorcerer King\'s plan for the guild, and fewer of the people who left E-Rantel came back.';
+    },
+    run(G) {
     G.rumor('guild_reform', 'the Sorcerer King wants adventurers to be true explorers, not monster exterminators. The guild is changing.', 'erantel');
     G.chronicle('Guildmaster Ainzach agrees to the Sorcerer King\'s plan to turn the Adventurers\' Guild into a body of explorers.', 'erantel');
   } },
@@ -779,6 +789,7 @@ export function runDirector(G, t, o = {}) {
     }
     settle(G, ev, present);
   }
+  runSpans(G, t); // the events that last: opened, run and closed as the events above now stand (sim/spans.js)
 }
 // The next event worth going to see, an hour (or the event's own lead) before it starts: one you can see (it has a
 // live version for the way it is going), not yet asked about, gone to, turned down or started, and not waiting for

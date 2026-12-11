@@ -183,41 +183,66 @@ Not done:
 
 ## Stage 4: the timeline (partial)
 
-`js/sim/director.js` has 42 dated events, from the arrival on day 0 through the Katze Plains massacre and the
-Sorcerer Kingdom. They happen on their days whether or not you are there, and change the world (flags, factions,
-people alive or dead, rumours and the chronicle).
+`js/sim/director.js` has 59 dated events, from the arrival on day 0 through the Katze Plains massacre, the Sorcerer
+Kingdom, the dwarves and the guild's reform. They happen on their days whether or not you are there, and change the
+world (flags, factions, people alive or dead, rumours and the chronicle).
 
 Done:
-- **Prerequisites:** each event can say what its story version needs (`needs`). Eighteen events do: the raids,
-  the Sunlight Scripture, Hamsuke, Clementine, the Dance of Death, Momon's night, Enri's goblins, the Bareares'
-  move, the cave, the World Item and what follows it, the lizardmen and Katze.
+- **Prerequisites:** each event can say what its story version needs (`needs`). Twenty-eight events do, from the
+  raids on Hollin and Carne to Feo Berkana and the guild's reform.
 - **Participants:** the people an event needs where it happens (`who`). It waits while one of them travels with
   you, up to a set time, then goes ahead without them.
 - **Start conditions:** an event waits behind the events it follows (`after`). Events run in time order.
 - **Outcomes that diverge:** what happens instead (`alt`), kept per event (`S.outcomes`). The events after it read
   it, so a change carries down the chain.
-- **What you see:** the World tab lists where your world has left the story; with spoilers on, coming events say
-  what they turn on.
-- **Lasting effects:** flags, people alive or dead, Momon's rank, where the Bareares live, rumours and what people
-  say.
+- **Events that last** (`js/sim/spans.js`): six spans, each opened by an event and closed by another event, a
+  condition of its own, or its time running out. While open, each holds something in the world, and the World tab
+  lists it under "Going on now" once you have heard of it:
+  - the guild's hunt for the vampire (from the hunt to Momon's adamantite plate);
+  - the war on the great lake (from the first army to Cocytus: food and arms dear at Green Claw);
+  - the burned streets of the royal capital (from the night of the demons to the rebuilding);
+  - the levy for the Katze Plains (from the muster to the battle). Men of E-Rantel, Hollin Hamlet and the
+    Waystation go with it, and E-Rantel's grain and arms prices climb. At the battle many of them die;
+  - the levy coming home (it ends when the last man who lived is home, two to seven days after the battle);
+  - E-Rantel under the Sorcerer King (from the cession to the guild's reform, three weeks at most). People leave
+    the city over the first days, and some of them come back at the end.
+  People talk about each span while it lasts, and about who went and who did not come back (`js/data/lines.js`,
+  `js/sim/gossip.js`).
+- **Branches past the first arcs:** how the later spans close turns on what happened before.
+  - More of the levy die at Katze if Gazef Stronoff was already dead, and fewer if you stood in the Royal Army's
+    line that day.
+  - How many leave E-Rantel after the cession, and how many come back, turns on three things:
+    - whether Momon ended the Dance of Death as the story has it;
+    - whether he was made adamantite for the vampire;
+    - whether you are one of the city's own and were there when it was ceded.
+  - Fewer come back if Guildmaster Ainzach is dead, and with him dead the guild's reform does not happen at all.
+  - A lord who sent men from their lands to Katze loses their people's goodwill when the men do not all come home.
+- **What you see:** the World tab lists what is going on now and where your world has left the story; with
+  spoilers on, coming events say what they turn on.
+- **Lasting effects:** flags, people alive, dead or gone, Momon's rank, where the Bareares live, prices, rumours
+  and what people say.
 - **A place to act first:** Khajit's crypt under E-Rantel's cemetery, until the night of the rite.
 
 Not done:
-- **End conditions for events that last:** an event is still a moment, not a span with a start and an end.
-- **Branches past the first arcs:** Katze and the Sorcerer Kingdom happen whatever you did.
+- **Stopping the great events:** the Katze Plains, the cession and the Sorcerer King's visit to the dwarves happen
+  whatever you did. What changes is who lives, who stays and how the world takes it.
 - **The Holy Kingdom arc and the later story.**
 
 ## Stage 5: events as in-world scenes (partial)
 
-Some events play out in the world with figures, movement and battles: meeting Ainz at Carne Village, the end of the
-fight with the Sunlight Scripture, the Tomb's watch and its summons, and the war battles. Most other events still
-arrive as rumours, journal entries and the chronicle.
+Nineteen events have a scene in the world: the raids on Hollin and Carne, the Sunlight Scripture at Carne, Momon
+at the inn, Hamsuke, the Bareare shop, the Dance of Death, the hillside cave, Zaryusu's duel, both battles at the
+lake, Brain's raid, Six Arms, the eight houses, the workers leaving Arwintar and inside the Tomb, the Katze Plains,
+Feo Jera and Feo Berkana. Seventeen of them are put to you before they start, when you are near or part of one. The
+forest fight on day 14 is a cinematic, and the capital's night of the demons is played out in its streets
+(`js/game/riot.js`). The rest of the events, and the spans, come as rumours, journal entries, the chronicle and
+what people say.
 
 ## Stage 6: taking part, and consequences (partial)
 
-You can take part where an event has a scene or a battle (the war, the Tomb's watch, Carne Village, the Bareare
-shop, the cave, Khajit's crypt). Elsewhere you only hear of events. What you do now changes how the events after it go
-(Stage 4), in the first arcs of the story.
+You can take part where an event has a scene or a battle (the list in Stage 5, the war battles and the Tomb's
+watch). What you do there changes how the events after it go (Stage 4), through the Katze Plains and the cession:
+who is alive, who comes home from the levy, and who stays in E-Rantel.
 
 ## Stage 7: testing across systems (ongoing)
 

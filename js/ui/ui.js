@@ -20,6 +20,7 @@ import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
 import { upcoming, divergences } from '../sim/director.js';
+import { goingOn } from '../sim/spans.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
 import { fmtDate, fmtClock, fmtHour, fmtDay, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
 import { fmtCoins, clamp, RNG } from '../core/math.js';
@@ -1838,6 +1839,7 @@ export class UI {
       <h3>Relations</h3><p>${SOC.RELATION_PAIRS.filter(([a, b]) => N[a]?.exists && N[b]?.exists).map(([a, b]) => `${esc(N[a].name)} — ${esc(N[b].name)}: <b>${SOC.relLabel(S.relations[a + '|' + b] || 0)}</b>`).join('<br>')}</p>
       <h3>Your standing</h3><p>${Object.entries(SOC.FACTIONS).map(([k, f]) => `${esc(f.name)}: <b>${Math.round(S.factions[k] || 0)}</b>`).join(' · ')}</p>
       <h3>Adventurer teams of E-Rantel</h3><p>${Object.entries(S.teams).filter(([, t]) => !t.hidden && !t.region).map(([tid, t]) => `${esc(t.name)} (${t.rank}) — ${t.alive ? ({ quest: t.racing ? 'racing you for a contract' : S.teamUp?.team === tid ? 'out on a job with you' : 'out on a job', absent: 'away', hunting: 'out of town', hurt: 'in town, nursing their wounds' }[t.status] || 'in town') : 'disbanded'}${t.rival && t.alive ? ` <span class="muted">· rivals: ${esc(RV.standing(t))}</span>` : ''}`).join('<br>')}</p>
+      ${(() => { const O = goingOn(g, g.settings.spoilers); return O.length ? `<h3>Going on now</h3><div class="journal">${O.map((o) => `<p><small>since ${fmtDate(o.from)} · ${esc(o.label)}</small> ${esc(o.text)}</p>`).join('')}</div>` : ''; })()}
       <h3>Chronicle <small>${g.settings.spoilers ? '(including events you have not heard of)' : '(what you have seen or heard)'}</small></h3>
       <div class="journal">${chron.slice().reverse().map((c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`).join('') || '<p class="muted">Nothing yet. Talk to people to hear the news.</p>'}</div>
       ${(() => { const D = divergences(S).filter((d) => g.settings.spoilers || !d.secret); return D.length ? `<h3>Where your world has left the story</h3><div class="journal">${D.map((d) => `<p><small>${fmtDate(d.t)} · ${esc(d.label)}</small> ${esc(d.note)}</p>`).join('')}</div>` : ''; })()}

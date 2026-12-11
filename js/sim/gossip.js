@@ -110,6 +110,9 @@ export function habit(m, town = 'town') {
 export function whereabouts(m, hour, day, placeLabel = (p) => p) {
   if (!m.alive) return `${capFirst(first(m))} is dead.`;
   if (m.inParty) return `${capFirst(first(m))} is with you.`;
+  if (m.levy === 'katze') return `${capFirst(first(m))} went with the levy to the Katze Plains.`;
+  if (m.levy === 'home') return `${capFirst(first(m))} is on the road home from the Katze Plains.`;
+  if (m.left) return `${capFirst(first(m))} left the city when it was ceded.`;
   if (m.away) return `${capFirst(first(m))} is not here any more.`;
   const s = scheduleFor(m, hour, day), P = pro(m), here = placeLabel(m.place);
   const where = {
@@ -135,6 +138,11 @@ export function facts(S, plan, n, known = acquaintances(S.npcs, plan, n), day = 
       continue;
     }
     if (m.away && m.refugee) { add(m, 'fled', `${Rc} ran after the raid, and hasn't come back. Can't say I blame ${P.him}.`, 2); continue; }
+    // the events that last (sim/spans.js): gone with the levy, walking home from Katze, or left after the cession
+    if (m.levy === 'katze') { add(m, 'levy', `${Rc} went with the levy to the Katze Plains. ${close ? 'Every night we light a candle in the window.' : "Nobody's heard anything since."}`, close ? 4 : 2); continue; }
+    if (m.levy === 'home') { add(m, 'levy', `${Rc} lived through Katze, they say. ${capFirst(P.he)}'s walking home. ${close ? 'Any day now.' : 'Not everyone is.'}`, close ? 4 : 2); continue; }
+    if (m.left === 'cession') { add(m, 'left', `${Rc} packed up and left for the Kingdom when the city was given to the Sorcerer King. Said ${P.he}'d not live under the dead.`, close ? 3 : 2); continue; }
+    if (m.left === 'gone') { add(m, 'left', `${Rc} left the city after it was ceded, and hasn't come back. ${close ? `I don't think now that ${P.he} will.` : `A few came back. Not ${P.him}.`}`, close ? 3 : 1); continue; }
     if (m.away) continue;
     if (m.inParty) add(m, 'party', `${Rc} went off on the road with you. Bring ${P.him} back in one piece.`, 2);
     if (m.family) add(m, 'yours', m.sched === 'child' ? `Your ${m.sex === 'f' ? 'daughter' : 'son'} ${first(m)} was out playing with the others all morning. Good child.` : m.sched === 'youth' ? `Your ${m.sex === 'f' ? 'daughter' : 'son'} ${first(m)} asks every adventurer in town about you.` : `How is the little one? ${capFirst(first(m))}, isn't it?`, 3);

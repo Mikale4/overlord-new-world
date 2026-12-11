@@ -2,7 +2,7 @@
 // browser: for each screen, the page's markup, every element's computed style (the properties the engine computes)
 // and box, and the advance widths of the characters on screen in each font in use, so the engine can measure text
 // the way Chromium did.
-//   node tools/roblox/webcapture.mjs [--out dir] [--size 1280x720] [--only title,create0,...]
+//   node tools/roblox/webcapture.mjs [--out dir] [--size 1280x720] [--only title,create0,...] [--png]
 // Writes <out>/<screen>.json (default out: tools/roblox/test/web).
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -15,6 +15,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const out = opt('--out', join(root, 'tools/roblox/test/web'));
 const [W, H] = opt('--size', '1280x720').split('x').map(Number);
+const png = process.argv.includes('--png'); // also a screenshot of each screen, to set beside the engine's (webpaint.mjs)
 const only = opt('--only', '') ? new Set(opt('--only', '').split(',')) : null;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -162,6 +163,7 @@ async function capture(name) {
   }
   snap.props = CAP_PROPS; snap.vals = vals;
   await writeFile(join(out, name + '.json'), JSON.stringify(snap));
+  if (png) await page.screenshot({ path: join(out, name + '.png') });
   console.log(`${name}: ${snap.rows.length} elements, ${Object.keys(snap.fonts).length} fonts, ${(JSON.stringify(snap).length / 1024).toFixed(0)} KB`);
 }
 const click = async (sel) => { await page.click(sel); await page.waitForTimeout(200); };

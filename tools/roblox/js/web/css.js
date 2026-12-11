@@ -1221,6 +1221,12 @@ export class Styler {
     this.rootFs = 16;
   }
   setSheets(sheets) { this.author = sheets.slice(); this.index = undefined; this.version++; }
+  // a transform value from a keyframe (as specified) computed for an element's style
+  keyframeTransform(v, cs) {
+    if (!Array.isArray(v)) return 'none';
+    const ctx = { fs: cs.fontSize, rfs: this.rootFs, vw: this.env.width, vh: this.env.height, env: this.envVars };
+    return this.computeOne(P.transform, v, ctx, cs, undefined, cs.fontSize);
+  }
   setViewport(width, height, opts) {
     this.env.width = width; this.env.height = height;
     if (opts && opts.coarse !== undefined) { this.env.coarse = !!opts.coarse; this.env.hover = !opts.coarse; }

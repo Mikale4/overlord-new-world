@@ -42,7 +42,8 @@ test('everyone in the Tomb is here, with who they are and something to say', () 
     'Yuri Alpha', 'Lupusregina Beta', 'Narberal Gamma', 'CZ2128 Delta', 'Solution Epsilon', 'Entoma Vasilissa Zeta', 'Aureole Omega',
     'Pestonya Shortcake Wanko', 'The Head Chef', 'The Sous Chef', 'The Forty-One General Maids', 'Tuareninya Veyron',
     'Nigredo', 'Rubedo', 'Neuronist Painkill', 'Kyouhukou', 'Eclair Ecleir Eicler', 'Pulcinella', 'Gashokukochuuou',
-    'Fenrir', 'Quadracile', 'The Evil Lords', 'Hanzo and the Eight Edge Assassins', 'The Vampire Brides']) {
+    'Fenrir', 'Quadracile', 'The Evil Lords', 'Hanzo and the Eight Edge Assassins', 'The Vampire Brides',
+    'Cixous', 'Foire', 'Increment', 'Lumière', 'Decrement', 'Fith', 'Foth', 'Etoile', 'Grant', 'Aura\'s other beasts']) {
     assert.ok(NAZ_FOLK.some((f) => f.name === name), name);
   }
   const groups = new Set(FOLK_GROUPS.map(([k]) => k));
@@ -136,4 +137,59 @@ test('the reference record: every one of the Tomb\'s people has one, facts fille
   assert.match(lines, /Race: not established/);
   assert.match(lines, /Classes: not established/);
   assert.match(recordLines('albedo').join('\n'), /Carries: .*Ginnungagap/);
+});
+
+test('the General Maids by name, and the minor Area Guardians: records and talk only, nobody new drawn', async () => {
+  const { CANON_DB, recordLines, madeBy } = await import('../js/data/canon_db.js');
+  const { NINTH_FOLK } = await import('../js/data/ninth_folk.js');
+  const { SIXTH_FOLK } = await import('../js/data/sixth_folk.js');
+  const { recOf } = await import('../js/game/household.js');
+  const maids = NAZ_FOLK.filter((f) => f.group === 'general_maids').map((f) => f.id);
+  assert.deepEqual(maids, ['cixous', 'foire', 'increment', 'lumiere', 'decrement', 'fith', 'foth', 'etoile']);
+  for (const id of maids) {
+    const e = CANON_DB[id];
+    assert.equal(e.race, 'Homunculus');
+    assert.equal(e.duty, 'General Maid');
+    assert.ok(e.checked.includes('race'));
+  }
+  // who made them, where a source says so; where sources disagree or say nothing, it is left unknown
+  assert.deepEqual(['cixous', 'fith', 'foth', 'lumiere', 'etoile'].map(madeBy), ['Whitebrim', 'Whitebrim', 'Whitebrim', 'Coup de Grâce', 'Coup de Grâce']);
+  for (const id of ['foire', 'increment', 'decrement']) assert.ok(CANON_DB[id].unknown.includes('made'), id);
+  // only the four already drawn on the Ninth Floor are on it; the rest are only talked about
+  const drawn = NINTH_FOLK.filter((p) => p.folk === 'maids');
+  assert.deepEqual(drawn.map((p) => p.name), ['Cixous', 'Foire', 'Increment', 'Lumière']);
+  assert.deepEqual(drawn.map(recOf), ['cixous', 'foire', 'increment', 'lumiere'], 'each drawn maid\'s page shows her own record');
+  for (const id of ['decrement', 'fith', 'foth', 'etoile', 'grant']) {
+    assert.ok(!NINTH_FOLK.some((p) => recOf(p) === id) && !SIXTH_FOLK.some((p) => recOf(p) === id), `${id} is not drawn`);
+  }
+  assert.match(recordLines('increment').join('\n'), /Race: Homunculus/);
+  // Grant: an Area Guardian, nothing guessed; the Head Chef's name; what Kyouhukou and Eclair are
+  assert.ok(CANON_DB.grant.unknown.includes('race') && CANON_DB.grant.unknown.includes('level'));
+  assert.equal(FOLK.grant.group, 'area');
+  assert.match(recordLines('head_chef')[0], /^Name: Shihoutu Tokitu$/);
+  assert.equal(CANON_DB.kyouhukou.race, 'Insect');
+  assert.match(CANON_DB.eclair.duty, /Assistant butler/);
+});
+
+test('class builds in the records: only where the story gives them, partial builds marked, never more levels than the level', async () => {
+  const { CANON_DB, recordLines } = await import('../js/data/canon_db.js');
+  const built = Object.entries(CANON_DB).filter(([, e]) => e.classes).map(([id]) => id).sort();
+  assert.deepEqual(built, ['albedo', 'aura', 'cocytus', 'demiurge', 'lupusregina', 'mare', 'narberal', 'pandora', 'sebas', 'shalltear', 'yuri']);
+  for (const id of built) {
+    const e = CANON_DB[id], all = [...e.classes.racial, ...e.classes.job];
+    const sum = all.reduce((a, [, l]) => a + (l || 0), 0);
+    assert.ok(sum <= e.level, `${id}: ${sum} levels of classes in a level ${e.level}`);
+    // a build with every level given and nothing hidden adds up to the level exactly
+    if (!e.classes.open && all.every(([, l]) => l)) assert.equal(sum, e.level, id);
+    assert.ok(!e.unknown.includes('classes'), id);
+  }
+  for (const id of ['cocytus', 'aura', 'demiurge', 'pandora']) assert.ok(!CANON_DB[id].classes.open, `${id}: the whole sheet is given`);
+  const a = recordLines('albedo').join('\n');
+  assert.match(a, /Racial classes: Imp 10, Succubus \(level not given\)/);
+  assert.match(a, /Job classes: Guardian 10, Black Guard 5/);
+  assert.match(a, /the rest of the build is not revealed/);
+  assert.match(recordLines('cocytus').join('\n'), /50 levels in classes not named/);
+  // and nobody without a build on record has one made up
+  assert.match(recordLines('solution').join('\n'), /Classes: not established/);
+  assert.ok(CANON_DB.solution.unknown.includes('classes'));
 });

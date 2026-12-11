@@ -11,7 +11,9 @@ import { humanoid, randomLook, playAction } from '../render/models.js';
 import { HAIR_STYLES } from '../render/folk.js';
 import { TOMB } from '../world/tomb.js';
 import { FOLK, FAVOURS } from '../data/nazarick_folk.js';
-import { recordLines } from '../data/canon_db.js';
+import { recordLines, CANON_DB } from '../data/canon_db.js';
+// whose record a figure's page shows: their own by name where there is one (a named General Maid), else their folk's
+export const recOf = (p) => p.rec || (CANON_DB[p.id] ? p.id : p.folk);
 import * as NZ from '../rpg/nazarick.js';
 import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import { moveBody } from './physics.js';
@@ -188,7 +190,7 @@ export class Household {
       const at = this.P[m.place].at;
       if (Math.hypot(P.x - at.x - 0.5, P.z - at.z - 0.5) > 13) continue;
       this.seenMeet[m.id] = day;
-      NZ.meetFolk(this.S, here.map((id) => this.H.F[id].folk));
+      NZ.meetFolk(this.S, here.flatMap((id) => [this.H.F[id].folk, recOf(this.H.F[id])]));
       this.g.ui.toast(m.text, 9000);
     }
   }
@@ -229,7 +231,7 @@ export class Household {
   }
   talk(id, e) {
     const S = this.S, p = this.H.F[id], N = NZ.naz(S), w = this.lay[id];
-    NZ.meetFolk(S, [p.folk]);
+    NZ.meetFolk(S, [p.folk, recOf(p)]);
     const spoke = (N.spoke ||= {}), first = !spoke[id];
     spoke[id] = (spoke[id] || 0) + 1;
     let gain = '';
@@ -243,7 +245,7 @@ export class Household {
     const back = (t) => () => this.menu(id, e, t), dumb = p.beast || p.mute;
     const opts = [
       { label: dumb ? 'Watch it a while' : 'Ask about their work', fn: back(`${dumb ? p.duty : quoted(p.duty)}\n\n${p.name}'s day on the floor:\n${(p.homeH ? p.homeH.dayPlan(p.homeH.F[p.id], day) : this.H.dayPlan(p, day)).join('\n')}`) },
-      { label: 'Their record', fn: back(`${(p.record || recordLines(p.folk)).join('\n')}${p.unknown.length ? `\nNot established by the story: ${p.unknown.join(', ')}.` : ''}\n\nHow this game draws them (its own design, not the official artwork): ${p.drawn}`) },
+      { label: 'Their record', fn: back(`${(p.record || recordLines(recOf(p))).join('\n')}${p.unknown.length ? `\nNot established by the story: ${p.unknown.join(', ')}.` : ''}\n\nHow this game draws them (its own design, not the official artwork): ${p.drawn}`) },
     ];
     const f = FOLK[p.folk];
     if (f?.favour && p.folk !== 'maids') opts.push({ label: `Ask a favour: ${FAVOURS[f.favour]}`, off: !!NZ.favourReady(S, p.folk, S.t), fn: () => { const r = g.nazFavour(p.folk); this.menu(id, e, r.err || r.text); } });

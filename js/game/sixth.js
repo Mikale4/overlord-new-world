@@ -5,7 +5,7 @@
 // sand and walks the floor with Fenrir at her heels, Mare tends the forest, the pool and the orchard, Pinison raises
 // her apple trees, and the twins eat together in the tree they live in.
 import { THREE } from '../render/renderer.js';
-import { presetModel, quadruped, playAction } from '../render/models.js';
+import { presetModel, quadruped, dragonModel, playAction } from '../render/models.js';
 import { SIXTH_BENCH, TOMB } from '../world/tomb.js';
 import { SF, SIXTH, PINISON_DAY } from '../data/sixth_folk.js';
 import { ITEMS } from '../data/items.js';
@@ -26,7 +26,7 @@ const ROUND = [
   ['orchard', '"The orchard! It\'s new." She grins. "Well. It\'s new to me. Ask the tree girl for an apple; she\'ll give you one if you\'re nice."'],
 ];
 const HILL = '"At the start, when we came here, the Tomb was standing out in the open where anyone could see it. Ainz-sama wanted it hidden." He looks at his staff. "So I made the earth come up round the walls, all the way round, and grass on top, so it looks like a hill. Nobody would know. It took a long time." A pause. "I-I think it looks nice."';
-const BEASTS = 'Aura counts on her fingers, runs out of fingers, and starts again. "Loads! Fenrir\'s the best one, obviously. But there\'s Quadracile, and..." She goes on for some time.\n\n(The story names some of Aura\'s beasts, Quadracile among them. This game puts only Fenrir on the floor: what the others are and how they look is not something it could confirm, so it does not draw them.)';
+const BEASTS = 'Aura counts on her fingers, runs out of fingers, and starts again. "Loads! Fenrir\'s the best one, obviously. But there\'s Quadracile, and..." She goes on for some time. "And you\'ve seen the horned one, and the boar, and the grey. They\'re all doing really well."\n\n(The story names some of Aura\'s beasts, Quadracile among them. Of those, this game puts only Fenrir on the floor: what the others are and how they look is not something it could confirm, so it does not draw them. The horned beast, the tusked boar and the grey wolf are this game\'s own beasts, unnamed, and none of the story\'s.)';
 
 export class SixthFloor extends Household {
   constructor(v) { super(v, SIXTH, { prefix: 'n6_', tag: 'sixth' }); this.toured = false; }
@@ -38,9 +38,11 @@ export class SixthFloor extends Household {
     const b = this.v.put(null, { x: SIXTH_BENCH.x, y: BASE + 1, z: SIXTH_BENCH.z }, { model: new THREE.Group(), talk: 'Sit on the bench and let an hour go by', id: 'bench6', name: 'the bench', reach: 1.8 });
     b.state = 'mark'; b.bench6 = true;
   }
-  // The twins as the Throne Room draws them; Fenrir a great black wolf; Pinison the figure of her look.
+  // The twins as the Throne Room draws them; Fenrir a great black wolf; Aura's other beasts in this game's own bodies;
+  // Pinison the figure of her look.
   model(p) {
     if (p.preset) return presetModel(p.preset, { seed: 'tomb_' + p.preset });
+    if (p.beast?.look) return dragonModel(p.beast.look, { scale: p.beast.scale });
     if (p.beast) return quadruped(p.beast.type, { variant: p.beast.variant, scale: p.beast.scale });
     return super.model(p);
   }

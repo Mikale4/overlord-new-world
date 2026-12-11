@@ -27,7 +27,8 @@ const NIGHT_MAID = [[0, 6, 'maids', 'asleep in the maids\' hall', 'sleep'], [22,
 const MAID_DAY = (a, b, c) => [...NIGHT_MAID, [6, 7, 'maids', 'getting ready for the day'], [8, 12, a, 'cleaning', 'work'], [13, 17, b, 'cleaning', 'work'],
   [17, 19, c, 'polishing', 'work'], [20, 22, 'maids', 'off duty in the maids\' hall']];
 
-// id; folk (data/nazarick_folk.js and canon_db.js id); figure (the body this game draws them with: a race of
+// id; folk (data/nazarick_folk.js and canon_db.js id); rec (their own record, where it is not their id or folk: a
+// General Maid is met as one of 'maids' but has her own record by name); figure (the body this game draws them with: a race of
 // render/models.js RACE_LOOK); sex where the story establishes it; rank (who bows to whom on the floor); speed;
 // look (render/models.js randomLook options, hairStyle by name); drawn (what this game made up for the figure);
 // unknown (what the story does not establish about them); away ([first day, last day, where]); from (the day they
@@ -131,11 +132,11 @@ export const NINTH_FOLK = [
     lines: { first: '"Welcome! I am Foire." She beams. "Have you seen the bath? I did the tiles this morning. Every one."', again: '"Did you see the tiles?"',
       ring: 'She stares, and then her eyes fill. "You came home. You actually came home."' },
     duty: 'The great bath is mine this week. And the gallery. Tomorrow it will be something else.' },
-  { id: 'increa', folk: 'maids', name: 'Increa', figure: 'human', sex: 'f', rank: 1, speed: 2.5, home: 'maids', maid: true,
+  { id: 'increa', rec: 'increment', folk: 'maids', name: 'Increment', figure: 'human', sex: 'f', rank: 1, speed: 2.5, home: 'maids', maid: true,
     look: { ...MAID, hair: 0x8a3a1a, hairStyle: 'bob', skin: 0xf0c8a8, height: -1 },
     drawn: 'A General Maid in the household\'s ink and ivory, a small one with auburn hair cut short.', unknown: [],
     day: MAID_DAY(['bar', 'gallery_s'], ['maids', 'gallery_s'], ['bar', 'maids']),
-    lines: { first: '"Increa! General Maid! Hello!" She is already walking backwards towards the next room. "Sorry! Busy!"', again: '"Still busy! Sorry!"',
+    lines: { first: '"Increment! General Maid! Hello!" She is already walking backwards towards the next room. "Sorry! Busy!"', again: '"Still busy! Sorry!"',
       ring: 'She stops dead, mop in hand, and bows so fast her cap nearly comes off.' },
     duty: 'The bar, before it opens, and the maids\' hall. There is always more to do. That is the best part.' },
   { id: 'lumiere', folk: 'maids', name: 'Lumière', figure: 'human', sex: 'f', rank: 1, speed: 2.3, home: 'maids', maid: true,

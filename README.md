@@ -2353,21 +2353,50 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 **The Tomb's people** (`js/data/nazarick_folk.js`, records in `js/data/canon_db.js`)
 - **Their records.** Each person's page shows what the story establishes about them:
   - race, level, where they are, their duty, who made them, and what they carry;
-  - anything the sources I could check do not establish says "not established" rather than a guess. That
-    includes every job and racial class build.
+  - anything the sources I could check do not establish says "not established" rather than a guess.
+  - **Class builds** where the story's character sheets give them: Albedo, Shalltear, Cocytus, Aura, Demiurge and
+    Pandora's Actor (racial and job classes with levels), and Mare, Sebas, Narberal, Yuri and Lupusregina (job
+    classes named, levels not given). They are as the [Overlord Wiki's](https://overlordmaruyama.fandom.com/wiki/Job_Class)
+    build tables set them out (for example [Albedo](https://overlordmaruyama.fandom.com/wiki/Albedo/Abilities_and_Powers),
+    [Shalltear](https://overlordmaruyama.fandom.com/wiki/Shalltear_Bloodfallen/Abilities_and_Powers),
+    [Cocytus](https://overlordmaruyama.fandom.com/wiki/Cocytus/Abilities_and_Powers),
+    [Aura](https://overlordmaruyama.fandom.com/wiki/Aura_Bella_Fiora/Abilities_and_Powers),
+    [Demiurge](https://overlordmaruyama.fandom.com/wiki/Demiurge/Abilities_and_Powers),
+    [Pandora's Actor](https://overlordmaruyama.fandom.com/wiki/Pandora's_Actor/Abilities_and_Powers),
+    [Narberal](https://overlordmaruyama.fandom.com/wiki/Narberal_Gamma)), a fan source, not the books themselves.
+    - Most are partial. A class whose level is not given shows "(level not given)"; the sheet's "etc." levels show
+      as "N levels in classes not named"; a build with classes still hidden says so.
+    - Everyone else's says "Classes: not established". None is filled in on a guess.
+    - The records are reference only: the Tomb's people you fight or fight beside in this game keep the classes
+      this game gives them.
+  - A personal name the story gives someone listed by their post: the Head Chef's record names Shihoutu Tokitu.
 - **No official designs.** The game does not recreate the official character designs. New figures are this game's
   own, built from what the story establishes about each person, and none is a stand-in for another. The plan for
   the rest of Nazarick and the timeline, and what is done so far, is in `EXPANSION.md`.
-- **Everyone in Nazarick the story names is in the game**, 35 entries in all:
+- **Everyone in Nazarick the story names is in the game**, 44 entries in all:
   - **the Floor Guardians and the Overseer:** Albedo, Shalltear, Gargantua, Cocytus, Aura, Mare, Demiurge, Victim,
     Sebas and Pandora's Actor;
   - **all seven Pleiades:** Yuri, Lupusregina, Narberal, CZ, Solution, Entoma and Aureole Omega;
   - **the Ninth Floor:** Pestonya the head maid, the Head Chef, the Sous Chef at the bar, the Forty-One General
     Maids and Tuare;
-  - **Area Guardians and others:** Nigredo, Rubedo, Neuronist, Kyouhukou, Eclair, Pulcinella, Pinison and
-    Gashokukochuuou;
-  - **beasts and servants:** Fenrir, Quadracile, the Evil Lords, Hanzo and the Eight Edge Assassins, and the
-    Vampire Brides.
+  - **the General Maids by name:** Cixous, Foire, Increment, Lumière, Decrement, Fith, Foth and Etoile, each with a
+    record of her own. Who made them is recorded where a source says: Whitebrim made Cixous, Fith and Foth, and Coup
+    de Grâce made Lumière and Etoile ([Overlord Wiki: Homunculus
+    Maids](https://overlordmaruyama.fandom.com/wiki/Homunculus_Maids)). Sources disagree about Foire's maker and give
+    none for Increment or Decrement, so those stay unknown. The four already on the Ninth Floor (Cixous, Foire,
+    Increment and Lumière) now show their own records there; the other four are only talked about, with no
+    figures;
+  - **Area Guardians and others:** Nigredo, Rubedo, Neuronist, Kyouhukou, Grant, Eclair, Pulcinella, Pinison and
+    Gashokukochuuou. Grant is new: an Area Guardian whose charge covers areas of several floors, the Third and the
+    Sixth among them ([Overlord Wiki: Grant](https://overlordmaruyama.fandom.com/wiki/Grant)); the story shows little
+    more, so her race, level and look are left unknown and she has no figure. Kyouhukou's record now gives his race
+    as an insect ([Kyouhukou](https://overlordmaruyama.fandom.com/wiki/Kyouhukou)), and Eclair's as a birdman (a
+    penguin) and his duty as the Tomb's assistant butler, in charge of its cleaning
+    ([Éclair](https://overlordmaruyama.fandom.com/wiki/%C3%89clair_%C3%89klair_%C3%89klare)). The Head Chef's name,
+    Shihoutu Tokitu, is on the Head Chef's record ([Shihoutu
+    Tokitu](https://overlordmaruyama.fandom.com/wiki/Shihoutu_Tokitu));
+  - **beasts and servants:** Fenrir, Quadracile, Aura's other beasts (see *The Sixth Floor, as a guest*), the Evil
+    Lords, Hanzo and the Eight Edge Assassins, and the Vampire Brides.
 - **How you meet them.** The Ninth and Sixth Floors' people are there in person, at their duties (see *The Ninth
   Floor, as a guest* and *The Sixth Floor, as a guest*). The other floors are built and kept by figures of this
   game's own (see *The rest of the Tomb, as a guest*). The story's named characters who live on those floors have no
@@ -2386,6 +2415,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **What is invented:**
   - Who they are follows the story; every line they say, and every favour, is this game's.
   - Gashokukochuuou is only named in what was available to check, so its entry says so and guesses nothing.
+  - What the named maids are like (Foire and her bath tiles, Increment always half a room ahead, Lumière's
+    correctness) is this game's; the story gives them names and, for some, makers.
   - The Five Worst are not grouped as such: the sources could not confirm who all five are.
 
 **The Forty-One: talked about, never met** (`js/data/guild_members.js`)
@@ -2820,7 +2851,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Sebas Tian;
     - four of the Pleiades: Yuri Alpha, CZ2128 Delta, Solution Epsilon and Entoma Vasilissa Zeta;
     - Pestonya, the Head Chef and the Sous Chef;
-    - four General Maids by name: Cixous, Foire, Increa and Lumière;
+    - four General Maids by name: Cixous, Foire, Increment and Lumière (earlier versions of this game misspelled
+      Increment as "Increa");
     - Tuare;
     - Eclair, carried in the arms of a manservant.
   - **Each keeps a day of their own**, hour by hour, and walks from one duty to the next:
@@ -2911,9 +2943,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - a pool with reeds round it;
     - a fenced orchard of apple trees, with apples in their crowns.
   - **The sky** keeps the hours: day, dusk and stars, as outside.
-  - **Who lives there:** 4, each a figure of their own:
+  - **Who lives there:** 7, each a figure of their own:
     - Aura Bella Fiora and Mare Bello Fiore, drawn with the figures this game built for the Throne Room;
     - Fenrir, Aura's great black wolf;
+    - three more of Aura's beasts, this game's own (see below): a horned beast, a tusked boar and a grey wolf;
     - Pinison Pol Perlia, the dryad who keeps the orchard, from day 75.
   - **Each keeps a day of their own:**
     - Aura feeds Fenrir, trains the beasts on the arena sand, walks the floor in the afternoon looking in on them,
@@ -2922,16 +2955,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Fenrir goes wherever Aura goes, a step behind; he waits at the foot of the tree while the twins eat and
       sleeps there at night;
     - Pinison tends her trees, draws water at the pool and picks the day's apples;
+    - the horned beast lives in the western jungle, the boar in the eastern, and the grey wolf sleeps near Fenrir at
+      the foot of the tree. They come out onto the arena sand for drills (the horned beast and the wolf in the
+      morning, the boar later), the boar wallows at the pool at midday, and the wolf keeps watch on the eastern
+      paths;
     - the twins sleep in their beds in the tree.
-  - **They meet:** lunch and supper in the tree (11 to 12 and 19 to 20), the evening show on the arena sand with
-    Mare watching (17 to 18), and, once Pinison has come, Mare and Pinison working the orchard (14 to 16).
+  - **They meet:** lunch and supper in the tree (11 to 12 and 19 to 20), the evening show on the arena sand, Fenrir
+    first and then the three other beasts, with Mare watching (17 to 18), and, once Pinison has come, Mare and Pinison working the orchard (14 to 16).
   - **They notice each other.** Aura and Mare say something to each other when they pass on the path; Fenrir
     sniffs at Pinison, who keeps very still. Pinison bows to the twins in passing.
   - **Speak to anyone,** as on the Ninth Floor: their lines, their day, their record, and:
     - Aura shows you round five places on the floor when she is free, and tells you about her beasts;
     - Mare tells you how he hid the Tomb's walls;
     - Pinison gives you one apple a day (heals 30 HP and restores 15 SP);
-    - Fenrir can be looked at, not spoken to.
+    - Fenrir and the other beasts can be looked at, not spoken to.
   - **A bench** on the arena sand lets you wait an hour at a time.
   - **At 10 at night** the floor closes to guests.
   - **Run** the same way as the Ninth Floor (within 48 blocks every step, further off at once, off the floor from
@@ -2947,9 +2984,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       blocks in the seats, the pool, the orchard's place, the schedules, the meetings, the bench, the closing hour,
       the round, the apples' effect and every line.
     - **Pinison's arrival on day 75** is this game's date.
+    - **The horned beast, the tusked boar and the grey wolf** are this game's own creatures altogether. The story
+      says Aura keeps a great many beasts on the floor and names a few; these are none of the named ones, have no
+      names here, and are not passed off as any of them. The horned beast is drawn with this game's magical-beast
+      body (moss-green, antlered, maned, twin-tailed, with gold mana stripes), the boar with its boar body made the
+      size of an ox, and the wolf with its wolf body. Their days, their place in the show and every line are this
+      game's. Their record says they are this game's own, under the Tomb's record for "Aura's other beasts".
     - **Not on the floor:** Quadracile, whom the story names among Aura's beasts. What kind of creature it is and
       how it looks are not something this game could confirm, so it is not drawn; Aura mentions it when you ask
-      about her beasts. Her other beasts are not drawn either, for the same reason.
+      about her beasts. The story's other named beasts are not drawn either, for the same reason.
 - **Into the Tomb on the Ring.** Wear the Ring of Ainz Ooal Gown and tap it in your equipment (outside battle,
   not abroad, not in a city): **Teleport to the Tomb**.
   - **Where it takes you:** a list of the Ninth Floor, every floor the Ring opens, and the grass outside the

@@ -138,6 +138,35 @@ test('Fenrir keeps at Aura\'s heels by day and sleeps at the foot of the tree; t
   for (const m of MEETINGS6) assert.ok(m.text && m.who.length >= 2, m.id);
 });
 
+test('three more of Aura\'s beasts, this game\'s own: unnamed, drawn in bodies of their own, keeping days of their own', () => {
+  const own = SIXTH_FOLK.filter((p) => p.folk === 'aura_beasts');
+  assert.deepEqual(own.map((p) => p.id), ['b6_horned', 'b6_boar', 'b6_wolf']);
+  for (const p of own) {
+    assert.ok(p.beast && !p.follows, p.id);
+    assert.match(p.drawn, /this game's own/i);
+    assert.match(p.drawn, /not one of the beasts the story names/);
+    assert.match(p.record.join(' '), /this game's own/);
+    assert.ok(p.unknown.includes('name'));
+    assert.ok(!/Quadracile/.test(p.name + p.drawn), 'none of them is passed off as one the story names');
+  }
+  // the group they belong to is on record, with nothing filled in on a guess
+  assert.ok(FOLK.aura_beasts && CANON_DB.aura_beasts.unknown.includes('race'));
+  // the horned one in the magical beast's body, the others in the boar's and the wolf's
+  assert.equal(SF.b6_horned.beast.look.race, 'magical_beast');
+  assert.deepEqual([SF.b6_boar.beast.type, SF.b6_wolf.beast.type], ['boar', 'wolf']);
+  // they sleep where they live (the boar and the horned beast in the jungle, the wolf by Fenrir), train on the sand,
+  // and are all in the evening show
+  const night = layout(at(60, 2));
+  assert.deepEqual(['b6_horned', 'b6_boar', 'b6_wolf'].map((id) => [night[id].place, night[id].kind]),
+    [['jungle_w', 'sleep'], ['jungle_e', 'sleep'], ['tree_out', 'sleep']]);
+  const morning = layout(at(60, 8));
+  assert.equal(morning.b6_horned.place, 'arena');
+  assert.equal(morning.b6_wolf.place, 'arena');
+  const show = layout(at(60, 17.5));
+  for (const id of ['b6_horned', 'b6_boar', 'b6_wolf']) assert.equal(show[id].meeting, 'show', id);
+  assert.match(whereNow('b6_boar', at(60, 12)), /pool/);
+});
+
 // ------------------------------------------------------------------ being taken down
 function makeGame() {
   const g = Object.create(Game.prototype);
@@ -207,13 +236,14 @@ test('down there: everyone on their spot, a Gate back up or out, and the Ninth F
   ask(g); pick(g, /down to the Sixth Floor/); pick(g, /Continue/);
   assert.deepEqual([g.player.body.pos.x, g.player.body.pos.z].map(Math.floor), [SPOTS.sixthIn.x, SPOTS.sixthIn.z]);
   const L = layout(S.t);
-  assert.deepEqual(Object.keys(L).sort(), ['aura', 'fenrir', 'mare', 'pinison']);
+  assert.deepEqual(Object.keys(L).sort(), ['aura', 'b6_boar', 'b6_horned', 'b6_wolf', 'fenrir', 'mare', 'pinison']);
   for (const id of Object.keys(L)) {
     const e = person(g, id), s = SIXTH_PLACES[L[id].place].spots[L[id].spot];
     assert.ok(e, `${id} is on the floor`);
     if (L[id].kind !== 'sleep') assert.deepEqual([e.body.pos.x, e.body.pos.z], [s.x + 0.5, s.z + 0.5], `${id} on their spot`);
   }
   assert.equal(person(g, 'fenrir').tomb.label, 'Look at Fenrir');
+  assert.equal(person(g, 'b6_boar').tomb.label, 'Look at The tusked boar');
   // up again, and the household is back on the Ninth Floor
   g.tomb.use(g.tomb.gate);
   pick(g, /Ninth Floor/);

@@ -276,7 +276,7 @@ test('they bow to their betters in passing, and you see their gatherings when yo
   n9.greetings(g.player.body.pos);
   assert.ok(a.pause > 0 && a.model.userData.act?.type === 'bow', 'the maid stops and bows');
   assert.ok(!(b.pause > 0), 'Sebas does not bow to her');
-  assert.ok(g.toasts.some((t) => /Increa stops and bows to Sebas/.test(t)));
+  assert.ok(g.toasts.some((t) => /Increment stops and bows to Sebas/.test(t)));
   // the briefing at the station, seen from close by
   S.t = at(61, 6.3); n9.refresh(true); g.toasts = [];
   g.placePlayer({ x: 158, y: BASE + 1, z: 12 });

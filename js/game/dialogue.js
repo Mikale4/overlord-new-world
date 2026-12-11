@@ -765,7 +765,7 @@ function guardiansToday(g, n, ent) {
 }
 // Where one of the Ninth Floor's household is at this moment (data/ninth_folk.js), for their page; null for others.
 // where one of the Tomb's people is now, for those who live on a floor this game has built (the Ninth, the Sixth)
-const ninthNow = (folkId, t, arcs) => { const p = NINTH_FOLK.find((x) => x.folk === folkId && !x.maid), q = SIXTH_FOLK.find((x) => x.folk === folkId); return p ? whereNow(p.id, t) : q ? whereNow6(q.id, t) : namedNow(folkId, t, arcs); };
+const ninthNow = (folkId, t, arcs) => { const p = NINTH_FOLK.find((x) => (x.maid ? (x.rec || x.id) : x.folk) === folkId), q = SIXTH_FOLK.find((x) => x.folk === folkId && x.id === folkId); return p ? whereNow(p.id, t) : q ? whereNow6(q.id, t) : namedNow(folkId, t, arcs); };
 // The Tomb's people (data/nazarick_folk.js): who Lupusregina will tell you about, by group, then each one.
 function folkMenu(g, n, ent) {
   const S = g.S, known = NZ.folkKnown(S), back = { label: 'Back', fn: () => npcMenu(g, n, ent) };

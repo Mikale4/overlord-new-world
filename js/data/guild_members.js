@@ -38,14 +38,14 @@ export const MEMBERS = [
     desc: 'The guild\'s prankster, whose jokes were built into the Tomb itself more than once, to the lasting regret of everyone else.' },
   { id: 'variable_talisman', name: 'Variable Talisman', title: 'One of the Forty-One', made: null,
     desc: 'One of the guild\'s members, who says little about what they were in YGGDRASIL.' },
-  { id: 'whitebrim', name: 'Whitebrim', title: 'One of the Forty-One', made: null,
-    desc: 'One of the guild\'s members, who says little about what they were in YGGDRASIL.' },
+  { id: 'whitebrim', name: 'Whitebrim', title: 'One of the Forty-One', made: 'Cixous, Fith and Foth, three of the General Maids',
+    desc: 'One of the guild\'s members, who made three of the Ninth Floor\'s General Maids: Cixous, Fith and Foth. Of what they were in YGGDRASIL, little is told.' },
   { id: 'garnet', name: 'Garnet', title: 'One of the Forty-One', made: null,
     desc: 'One of the guild\'s members, who says little about what they were in YGGDRASIL.' },
   { id: 'genjiro', name: 'Genjiro', title: 'One of the Forty-One', made: null,
     desc: 'One of the guild\'s members, who says little about what they were in YGGDRASIL.' },
-  { id: 'coup_de_grace', name: 'Coup de Grâce', title: 'One of the Forty-One', made: null,
-    desc: 'One of the guild\'s members, who says little about what they were in YGGDRASIL.' },
+  { id: 'coup_de_grace', name: 'Coup de Grâce', title: 'One of the Forty-One', made: 'Lumière and Etoile, two of the General Maids',
+    desc: 'One of the guild\'s members, who made two of the Ninth Floor\'s General Maids: Lumière and Etoile. Of what they were in YGGDRASIL, little is told.' },
 ];
 export const MEMBER = Object.fromEntries(MEMBERS.map((m) => [m.id, m]));
 // The guild had forty-one members, Momonga among them; the ones this game cannot name are counted but not named.

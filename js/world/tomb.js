@@ -221,9 +221,9 @@ export const SIXTH_PLACES = {
     spots: [sp(156, 170, FW, 'work', [[160, 170]]), sp(164, 170, FE, 'work', [[160, 170]]), sp(156, 174, FW, 'work', [[160, 174]]), sp(164, 174, FE, 'work', [[160, 174]]),
       sp(160, 178, FS, 'work'), sp(160, 169, FS), sp(168, 178, FE, 'work', [[160, 178]])] },
   jungle_w: { name: 'the jungle, west of the Giant Tree', at: { x: 86, z: PATH6.z }, via: [],
-    spots: [sp(86, 157, FS, 'work'), sp(86, 161, FN, 'work'), sp(89, 157, FS), sp(83, 161, FN)] },
+    spots: [sp(86, 157, FS, 'work'), sp(86, 161, FN, 'work'), sp(89, 157, FS), sp(83, 161, FN), sp(85, 164, FN, 'sleep')] },
   jungle_e: { name: 'the jungle, east of the Giant Tree', at: { x: 146, z: PATH6.z }, via: [],
-    spots: [sp(146, 157, FS, 'work'), sp(146, 161, FN, 'work'), sp(143, 161, FN), sp(149, 157, FS)] },
+    spots: [sp(146, 157, FS, 'work'), sp(146, 161, FN, 'work'), sp(143, 161, FN), sp(149, 157, FS), sp(145, 164, FN, 'sleep')] },
 };
 for (const s of SIXTH_PLACES.tree.spots) if (s.act === 'sleep') s.bed = { x: s.x, z: s.z + 1 }; // the beds against the trunk's south wall
 

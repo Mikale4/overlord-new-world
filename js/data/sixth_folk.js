@@ -6,7 +6,9 @@
 //  - Facts (race, sex, role, duty, who made them) are data/canon_db.js's. Where the story does not establish
 //    something, `unknown` says so, and the figure is this game's own interpretation (`drawn`).
 //  - The twins are drawn with the figures this game built for the Throne Room (render/guardians.js), from what the
-//    story establishes about them; Fenrir and Pinison are this game's own figures, built the same way.
+//    story establishes about them; Fenrir and Pinison are this game's own figures, built the same way. Three more of
+//    Aura's beasts (a horned beast, a tusked boar, a grey wolf) are this game's own creatures altogether: the story
+//    says she keeps many and names a few, and these are none of the named ones.
 //  - Their days are this game's own: the story gives them their duties, not timetables. The dates they are away, and
 //    the day Pinison comes to the floor, follow this game's timeline (sim/director.js), not dates the story gives.
 //  - Every line is written for this game.
@@ -21,7 +23,9 @@ import { awayDays } from './named_days.js';
 export const PINISON_DAY = 75; // the day the dryad comes to the floor (this game's date)
 
 // id; folk (data/nazarick_folk.js and canon_db.js id); figure (the body this game draws them with); preset (a
-// figure of render/models.js PRESETS instead); beast (a quadruped of render/models.js, and its options); sex; rank
+// figure of render/models.js PRESETS instead); beast (a quadruped of render/models.js, and its options, or a look:
+// the body of a magical beast, render/beasts.js, in that look); record (their record, for one of this game's own
+// with no record in data/canon_db.js of their own); sex; rank
 // (who bows to whom); speed; look; drawn; unknown; away; from; home; day; follows; lines; duty: as in
 // data/ninth_folk.js.
 export const SIXTH_FOLK = [
@@ -63,6 +67,48 @@ export const SIXTH_FOLK = [
       again: 'Fenrir\'s ear turns towards you. The rest of Fenrir does not.',
       ring: 'The wolf drops flat on its belly in front of you, and its tail thumps the ground, once.' },
     duty: 'Fenrir goes wherever Aura goes, a step behind her: on the arena sand, down the jungle paths, to the foot of the Giant Tree at mealtimes. When she rides, she rides him.' },
+  // Three more of Aura's beasts, this game's own: the story says she keeps a great many on the floor and names a few,
+  // but these are none of the named ones, and this game gives them no names. Each is drawn with a body the game
+  // already has (render/models.js, render/beasts.js), in colours of its own. Their days are this game's.
+  { id: 'b6_horned', folk: 'aura_beasts', name: 'The horned beast', figure: null, sex: null, rank: 1, speed: 2.6, home: 'jungle_w', reach: 3.2,
+    beast: { look: { race: 'magical_beast', skin: 0x34402e, feature: 0xffc84a, eyes: 0xffd84a, horns: 'antlers', mane: 'long', tailShape: 'twin' }, scale: 0.85 },
+    drawn: 'This game\'s own beast: a great cat-shouldered creature with a dark moss-green coat, branching antlers, a long mane and two tails, and gold mana burning in stripes down its flanks. The story does not describe it; it is not one of the beasts the story names.',
+    record: ['One of Aura\'s beasts, this game\'s own: the story says she keeps a great many on the Sixth Floor, and does not name this one.', 'Kind: a magical beast, as this game draws them.'],
+    unknown: ['name', 'race', 'level', 'sex'],
+    day: [[0, 6, 'jungle_w', 'asleep in a hollow under the trees', 'sleep'], [6, 7, 'jungle_w', 'feeding in the undergrowth'],
+      [7, 11, 'arena', 'at its drills on the arena sand', 'work'], [11, 16, 'jungle_w', 'roaming the western jungle'],
+      [16, 18, 'arena', 'at the evening drills on the arena sand', 'work'], [18, 20, 'jungle_w', 'roaming the western jungle'],
+      [20, 24, 'jungle_w', 'asleep in a hollow under the trees', 'sleep']],
+    lines: { first: 'The horned beast lifts its head out of the ferns and looks at you with eyes like two coins. The stripes down its sides brighten, very slightly, and dim again. It goes back to what it was eating.',
+      again: 'The horned beast\'s ears turn your way. It has decided you are part of the furniture.',
+      ring: 'The horned beast lowers its antlers almost to the ground in front of you, and holds them there until you move on.' },
+    duty: 'It keeps to the western jungle, where it feeds and sleeps, and comes out onto the arena sand twice a day for its drills. Whatever Aura says to it, it does; she says it was hard work, getting it there.' },
+  { id: 'b6_boar', folk: 'aura_beasts', name: 'The tusked boar', figure: null, sex: null, rank: 1, speed: 2.2, home: 'jungle_e', reach: 3,
+    beast: { type: 'boar', variant: 1, scale: 1.7 },
+    drawn: 'This game\'s own beast: a boar the size of an ox, grey-brown and bristling, drawn with the game\'s boar body made very large. The story does not describe it; it is not one of the beasts the story names.',
+    record: ['One of Aura\'s beasts, this game\'s own: the story says she keeps a great many on the Sixth Floor, and does not name this one.', 'Kind: a giant boar, as this game draws it.'],
+    unknown: ['name', 'race', 'level', 'sex'],
+    day: [[0, 5, 'jungle_e', 'asleep in a wallow under the trees', 'sleep'], [5, 9, 'jungle_e', 'rooting about under the trees', 'work'],
+      [9, 11, 'arena', 'charging up and down the arena sand', 'work'], [11, 13, 'pond', 'wallowing in the mud at the pool\'s edge'],
+      [13, 17, 'jungle_e', 'rooting about under the trees', 'work'], [17, 18, 'arena', 'in the evening show', 'work'],
+      [18, 20, 'jungle_e', 'trotting home through the eastern jungle'], [20, 24, 'jungle_e', 'asleep in a wallow under the trees', 'sleep']],
+    lines: { first: 'The boar stops rooting and stands square to you, snorting, tusks as long as your forearm. For a long moment it considers you. Then it decides you are not a root, and goes back to the ground.',
+      again: 'The boar grunts without looking up. The earth round it has been turned over like a ploughed field.',
+      ring: 'The boar stops dead, then backs away from you, one careful step at a time, until it is off the path.' },
+    duty: 'It roots the eastern jungle over from end to end, wallows at the pool at midday, and charges the arena sand at a whistle. Mare follows it about some days with his staff, putting the ground back.' },
+  { id: 'b6_wolf', folk: 'aura_beasts', name: 'The grey wolf', figure: null, sex: null, rank: 1, speed: 3, home: 'tree_out',
+    beast: { type: 'wolf', variant: 0, scale: 1.25 },
+    drawn: 'This game\'s own beast: a grey wolf, big but nothing like Fenrir\'s size, drawn with the game\'s wolf body. The story does not describe it; it is not one of the beasts the story names.',
+    record: ['One of Aura\'s beasts, this game\'s own: the story says she keeps a great many on the Sixth Floor, and does not name this one.', 'Kind: a wolf, as this game draws it.'],
+    unknown: ['name', 'race', 'level', 'sex'],
+    day: [[0, 6, 'tree_out', 'asleep at the foot of the Giant Tree, near Fenrir', 'sleep'], [6, 7, 'tree_out', 'waiting to be fed after Fenrir'],
+      [7, 9, 'arena', 'running the morning drills on the arena sand', 'work'], [9, 16, 'jungle_e', 'keeping watch on the eastern paths'],
+      [16, 18, 'arena', 'at the evening drills on the arena sand', 'work'], [18, 20, 'tree_out', 'lying at the foot of the Giant Tree'],
+      [20, 24, 'tree_out', 'asleep at the foot of the Giant Tree, near Fenrir', 'sleep']],
+    lines: { first: 'A grey wolf trots out of the trees, circles you once at a distance, and sits down on the path to watch you. It does not come any closer.',
+      again: 'The grey wolf is watching you. It was watching you before you saw it.',
+      ring: 'The grey wolf lies down flat with its chin on its paws, ears back, and does not get up until you have passed.' },
+    duty: 'It sleeps near Fenrir at the foot of the Giant Tree, eats after him, runs the arena drills, and spends the day on watch over the eastern paths. If anything moves there that should not, it is the first to know.' },
   { id: 'pinison', folk: 'pinison', name: 'Pinison Pol Perlia', figure: 'elf', sex: 'f', rank: 3, speed: 1.9, home: 'orchard', from: PINISON_DAY,
     look: { armor: 'cloth', shirt: 0x5a4028, pants: 0x5a4028, skin: 0x8a9a52, hair: 0x3e7a2a, hairStyle: 'mane', eyes: 0xe0c040, build: 'slim', height: -1, freckles: true },
     drawn: 'A slight figure whose skin has the green-brown grain of young wood and whose hair is a mass of leaves, in a plain shift the colour of bark: this game\'s own figure for a dryad, from how she is described by fan sources, not the official artwork.',
@@ -81,8 +127,8 @@ export const SF = Object.fromEntries(SIXTH_FOLK.map((p) => [p.id, p]));
 export const MEETINGS6 = [
   { id: 'lunch6', from: 11, to: 12, place: 'tree', who: ['aura', 'mare'], doing: 'at lunch in the Giant Tree', act: 'sit',
     text: 'In the Giant Tree the twins eat at the little table. Aura talks with her mouth full about every beast she saw this morning; Mare listens, and nods, and gives her the rest of his bread without being asked.' },
-  { id: 'show', from: 17, to: 18, place: 'arena', who: ['aura', 'fenrir', 'mare'], doing: 'in the evening show on the arena sand', act: 'work', stand: ['mare'],
-    text: 'On the Amphitheatre\'s sand Aura puts Fenrir through everything he knows, at a run, at a word, at a whistle, while the golems in the seats watch without a sound. Mare stands at the edge and claps when it is over, and nobody else does.' },
+  { id: 'show', from: 17, to: 18, place: 'arena', who: ['aura', 'fenrir', 'mare', 'b6_horned', 'b6_boar', 'b6_wolf'], doing: 'in the evening show on the arena sand', act: 'work', stand: ['mare'],
+    text: 'On the Amphitheatre\'s sand Aura puts Fenrir through everything he knows, at a run, at a word, at a whistle, and then the others after him: the horned beast leaping, the boar charging, the grey wolf running rings round both, while the golems in the seats watch without a sound. Mare stands at the edge and claps when it is over, and nobody else does.' },
   { id: 'orchard6', from: 14, to: 16, place: 'orchard', who: ['mare', 'pinison'], fromDay: PINISON_DAY, doing: 'working the orchard together', act: 'work',
     text: 'In the orchard Mare goes down the rows with his staff, and where he passes the ground loosens and darkens round the roots. Pinison follows a step behind, talking to each tree in turn under her breath.' },
   { id: 'supper6', from: 19, to: 20, place: 'tree', who: ['aura', 'mare'], doing: 'at supper in the Giant Tree', act: 'sit',

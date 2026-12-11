@@ -30,8 +30,8 @@ what has not been started. Nothing is listed as done if it only exists as placeh
 ## Stage 1: the Tomb's people, as data (partial)
 
 Done:
-- `js/data/canon_db.js`: a record for each of the 35 entries in `js/data/nazarick_folk.js`, covering race, level,
-  where they are, their duty, who made them, and what they carry.
+- `js/data/canon_db.js`: a record for each of the 44 entries in `js/data/nazarick_folk.js`, covering race, level,
+  where they are, their duty, who made them, what they carry, and their class build where one is known.
   - Every field is either filled or listed as unknown.
   - Fields confirmed against a source during this work are marked as checked.
 - The records are shown in the game: each person's page through Lupusregina lists their record, with
@@ -45,12 +45,22 @@ Done:
   against fan sources).
 - Quadracile's description no longer claims a look and a kind of creature: neither could be confirmed, so both
   are left unknown.
+- Class builds from the fan wiki's tables of the story's character sheets: Albedo, Shalltear, Cocytus, Aura,
+  Demiurge and Pandora's Actor with levels, Mare, Sebas, Narberal, Yuri and Lupusregina by class name only. Partial
+  builds are marked as partial; everyone else's stays "not established".
+- The General Maids the story names, each as a record and in Lupusregina's talk, with no new figures: Cixous,
+  Foire, Increment, Lumière, Decrement, Fith, Foth and Etoile, with their makers where a source gives one. The maid
+  this game had called "Increa" is Increment.
+- Grant, an Area Guardian, as a record and in talk only. Kyouhukou's race, Eclair's race and post (assistant
+  butler), and the Head Chef's name (Shihoutu Tokitu) are added to their records.
+- Three more of Aura's beasts on the Sixth Floor, this game's own and unnamed (a horned beast, a tusked boar, a grey
+  wolf), drawn with bodies the game already has.
 
 Not done:
-- Job and racial class builds, attributes, HP and MP, resistances and immunities. Almost none of this is revealed
-  in what I could check, so most of it will stay unknown rather than be made up.
-- More of the Tomb's people beyond these 35. Four General Maids are now in by name (Cixous, Foire, Increa and
-  Lumière); the other named maids and the minor Area Guardians each need a confirmed source first.
+- Attributes, HP and MP, resistances and immunities, and the rest of the class builds (the Pleiades' levels by
+  class, everyone not listed above). Almost none of this is revealed in what I could check, so it stays unknown
+  rather than be made up.
+- The rest of the forty-one General Maids: the story does not name them all, and the unnamed are not invented.
 
 ## Stage 2: the ten floors (built and tested; partial in scale)
 

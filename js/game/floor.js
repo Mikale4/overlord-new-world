@@ -666,7 +666,8 @@ export class TombFloor extends Household {
   bench() {
     const g = this.g, S = this.S, b = this.D.bench;
     this.v.say(this.D.title, `You sit down at ${b.name}, and nothing on the floor takes any notice of you.`, [
-      { label: 'Wait an hour', fn: () => { g.advanceTime(HOUR); this.refresh(true); this.things(); g.ui.toast(`An hour goes by. It is ${fmtClock(S.t)}.`, 3000); } },
+      // (a co-op world: the clock never jumps, so there is no waiting the hour away)
+      ...(S.coop ? [] : [{ label: 'Wait an hour', fn: () => { g.advanceTime(HOUR); this.refresh(true); this.things(); g.ui.toast(`An hour goes by. It is ${fmtClock(S.t)}.`, 3000); } }]),
       { label: 'Get up', fn: () => null },
     ]);
   }

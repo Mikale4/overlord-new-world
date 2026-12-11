@@ -100,7 +100,8 @@ export class SixthFloor extends Household {
   bench() {
     const g = this.g, S = this.S;
     this.v.say('The Amphitheatre', 'You sit on the bench at the edge of the sand. Thousands of golems look down at you from the stands, and none of them moves.', [
-      { label: 'Wait an hour', fn: () => { g.advanceTime(HOUR); this.refresh(true); g.ui.toast(`An hour goes by. It is ${fmtClock(S.t)}.`, 3000); } },
+      // (a co-op world: the clock never jumps, so there is no waiting the hour away)
+      ...(S.coop ? [] : [{ label: 'Wait an hour', fn: () => { g.advanceTime(HOUR); this.refresh(true); g.ui.toast(`An hour goes by. It is ${fmtClock(S.t)}.`, 3000); } }]),
       { label: 'Get up', fn: () => null },
     ]);
   }

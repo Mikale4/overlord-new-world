@@ -394,6 +394,7 @@ export class Coop {
     // what you own and have built, for the others' worlds to show (rpg/owned.js)
     const mine = {};
     for (const [k, v] of Object.entries({ ...S.flags, ...ownedFlags(S) })) if (v && CS.BUILT_FLAG.test(k)) mine[k] = v;
+    if (S.house) mine['house.' + S.house] = 1; // the house you bought: nobody else can buy it (Game.premisesOwner)
     (S.coopBuilt ||= {})[this.meKey] = mine;
     const cur = CS.index(S, this.edits()), d = CS.diff(this.base, cur);
     this.base = cur;

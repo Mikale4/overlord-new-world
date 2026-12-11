@@ -3568,9 +3568,10 @@ export class UI {
     this.bind(m, '[data-go]', (d) => { const err = g.coachRide(from, d.go); if (err) { this.toast(err); this.openCoach(opts); } });
     this.bind(m, '[data-back]', () => this.openStable({ n }));
   }
-  openRest(bed) {
+  openRest(bed, o = {}) {
     const g = this.g, S = g.S;
     if (g.mode !== 'explore') return;
+    if (S.coop) return this.openRestCoop(bed, o);
     const h = hourOf(S.t);
     const untilMorning = ((h < 6 ? 6 - h : 30 - h));
     const roll = CH.invCount(S.inv, 'bedroll') > 0;
@@ -3588,6 +3589,32 @@ export class UI {
     };
     this.bind(m, '[data-w]', (d) => go(+d.w, false));
     this.bind(m, '[data-s]', (d) => go(+d.s, true));
+  }
+  // A co-op world (docs/ONLINE.md Time): the clock never jumps, so there is no waiting. A full rest happens at once,
+  // but only in a bed of yours (your house, your guild's base, your land, a room you paid for) or in your own
+  // bedroll (out in the wild, monsters may find you as you lie down). Anywhere else you lie down and sleep as the
+  // clock runs, a little better than awake, and get up when you like.
+  openRestCoop(bed, o) {
+    const g = this.g, S = g.S;
+    if (g.dozing) { g.wake(); return; }
+    const roll = CH.invCount(S.inv, 'bedroll') > 0, place = g.placeAt();
+    const own = bed && o.own !== false, full = own || roll;
+    const where = own ? 'bed' : place ? 'town' : 'outdoors';
+    const how = own ? 'A bed of yours: a full rest, at once.'
+      : roll ? `You can sleep in your bedroll: a full rest, at once.${where === 'outdoors' ? ' Out here, monsters may find you as you lie down.' : ''}`
+      : `${bed ? 'This bed is not yours: you' : 'With no bed of yours and no bedroll, you'} can lie down and sleep as the hours go by, getting back a little more than awake, and get up whenever you like. (A full rest needs a room you paid for, a bed of your own, or a bedroll: general stores and inns sell them.)`;
+    const m = this.open('small', `<h2>${bed ? 'Bed' : 'Rest'}</h2><p>${fmtDate(S.t)}, ${fmtClock(S.t)}. ${how}</p>
+      <p class="muted">In a shared world the clock never stops or jumps, so there is no waiting the hours away.</p>
+      <div class="col">
+        ${full ? '<button class="btn primary" data-s>Sleep (a full rest)</button>' : ''}
+        <button class="btn${full ? '' : ' primary'}" data-d>Lie down and sleep here</button>
+      </div><div class="row"><button class="btn" data-close>Cancel</button></div>`);
+    this.bind(m, '[data-s]', () => {
+      this.close(true);
+      const ok = g.rest(8, true, where);
+      this.toast(ok ? 'You wake rested.' : 'Interrupted! You are up before you have rested.', 4000);
+    });
+    this.bind(m, '[data-d]', () => { this.close(true); const err = g.doze(); if (err) this.toast(err); });
   }
 }
 installCoopUI(UI); // the co-op screens (ui/coopui.js)

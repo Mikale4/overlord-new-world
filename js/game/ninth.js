@@ -214,7 +214,8 @@ export class NinthFloor extends Household {
   bench() {
     const g = this.g, S = this.S;
     this.v.say('The station', 'You sit on the bench by the wall and watch the floor go about its day.', [
-      { label: 'Wait an hour', fn: () => { g.advanceTime(HOUR); this.refresh(true); g.ui.toast(`An hour goes by. It is ${fmtClock(S.t)}.`, 3000); } },
+      // (a co-op world: the clock never jumps, so there is no waiting the hour away)
+      ...(S.coop ? [] : [{ label: 'Wait an hour', fn: () => { g.advanceTime(HOUR); this.refresh(true); g.ui.toast(`An hour goes by. It is ${fmtClock(S.t)}.`, 3000); } }]),
       { label: 'Get up', fn: () => null },
     ]);
   }

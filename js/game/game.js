@@ -170,6 +170,9 @@ const HORSE_WITH_YOU = 40;
 // places with no name of their own on the HUD (world/geo.js regionName): stood near enough, you have been there
 const CAVES = [...Object.keys(PLACES).filter((k) => PLACES[k].kind === 'cave'), 'nazarick', 'lake'];
 const NEAR = { nazarick: 60, lake: 75 }; // the mound, and the Great Lake's shore (its middle is deep water)
+// Asleep with no bed of your own in a co-op world (Game.doze): HP and MP back per game hour, against 3% and 5% awake
+// (docs/ONLINE.md Time).
+export const DOZE_RATE = [0.05, 0.07];
 export const DEFAULT_SETTINGS = { graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
@@ -430,6 +433,15 @@ export class Game {
         return v;
       },
     });
+  }
+  // (a co-op world) The other player who owns a place, by its key in what each player owns (coop.js syncNow):
+  // 'shop.<premises>' (bought or rented) or 'house.<building>'. Their name, or null: nobody else does. What they
+  // own stays theirs while they are offline too.
+  premisesOwner(key) {
+    const S = this.S, me = this.coop?.me()?.key;
+    if (!S.coop || !S.coopBuilt) return null;
+    for (const [who, b] of Object.entries(S.coopBuilt)) if (who !== me && b?.[key]) return this.coop?.nameOf?.(who) || 'Another player';
+    return null;
   }
   // Someone else bought or built something: repaint it.
   coopBuiltChanged() {
@@ -699,6 +711,8 @@ export class Game {
       P.yaw = Math.atan2(wish.x, wish.z);
     }
     const jump = free && (inp.was(' ') || this.ui.consumeJump?.());
+    // lying asleep on the ground (a co-op world, Game.doze): moving or jumping gets you up
+    if (this.dozing && (this.mode !== 'explore' || ax.mag > 0.05 || jump)) this.wake();
     const fly = this.flyTime > 0;
     if (fly) this.flyTime -= dt;
     const previous = { x: pos.x, z: pos.z };
@@ -706,7 +720,7 @@ export class Game {
     if (aboard && jump) aboard.alight();
     if (!aboard) moveBody(this.world, P.body, wish, dt, { unwedge: true, jump: jump && !fly, swimUp: free && (inp.keys.has(' ') || this.ui.jumpHeld), fly, flyUp: (inp.keys.has(' ') || this.ui.jumpHeld) ? 1 : inp.keys.has('c') ? -1 : 0 });
     const spd = Math.hypot(P.body.vel.x, P.body.vel.z);
-    P.state = this.mode === 'down' ? 'dead' : aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.resting ? 'sit' : 'idle';
+    P.state = this.mode === 'down' ? 'dead' : aboard ? 'sit' : this.riding ? 'ride' : P.body.inWater ? 'swim' : spd > 4 ? 'run' : spd > 0.4 ? 'walk' : this.dozing ? 'sleep' : this.resting ? 'sit' : 'idle';
     this.rideState = spd > 4 ? 'run' : spd > 0.4 ? 'walk' : 'idle'; // the horse's gait under you
     if (this.sound?.ctx) this.footsteps(dt, spd, jump && wasGround && !fly, wasGround, P.body.fallSpeed || 0);
     if (P.body.fallSpeed > 17 && !fly) { const d = Math.round((P.body.fallSpeed - 16) * 4); S.player.hp = Math.max(1, S.player.hp - d); this.ui.toast(`You land hard (-${d} HP).`); }
@@ -984,12 +998,14 @@ export class Game {
     if (this.S.coopDown) return; // down in a co-op world (game/coopdeath.js): nobody mends lying there
     const c = this.S.player;
     const all = [c, ...this.S.party.map((id) => this.S.companions[id])];
+    // asleep in a bed or bedroll; asleep anywhere else, as the clock runs (a co-op world: Game.doze); awake
+    const [hpR, mpR] = sleeping ? [0.14, 0.16] : this.dozing ? DOZE_RATE : [0.03, 0.05];
     for (const ch of all) {
       if (!ch) continue;
       const d = CH.derived(ch);
       const f = sec / HOUR;
-      ch.hp = Math.min(d.maxHp, ch.hp + d.maxHp * f * (sleeping ? 0.14 : 0.03));
-      ch.mp = Math.min(d.maxMp, ch.mp + d.maxMp * f * (sleeping ? 0.16 : 0.05));
+      ch.hp = Math.min(d.maxHp, ch.hp + d.maxHp * f * hpR);
+      ch.mp = Math.min(d.maxMp, ch.mp + d.maxMp * f * mpR);
       ch.sp = Math.min(d.maxSp, ch.sp + d.maxSp * f * 0.6);
     }
   }
@@ -3156,6 +3172,8 @@ export class Game {
     const bid = info.building || this.buildingAt(blk.x, blk.z);
     const b = bid && this.world.plan.buildings[bid];
     let allowed = false, why = '';
+    // (a co-op world: a bed of yours, or a room you paid for, is a full rest at once; anyone else's, you sleep in it
+    // as the clock runs: ui openRest)
     if (!bid) allowed = true;
     else if (S.house === bid || (S.guild && S.guild.base === bid) || this.city?.estate) allowed = true;
     else if (b.kind === 'inn') {
@@ -3164,10 +3182,10 @@ export class Game {
       else why = 'This bed belongs to the inn. Rent a room from the innkeeper first.';
     } else why = 'This is someone else\'s bed.';
     if (!allowed) {
-      this.ui.choice(why, [{ label: 'Sleep anyway (trespassing)', fn: () => { this.crime('trespass', this.placeAt() || 'erantel', null, 'slept in someone\'s bed', 10); this.ui.openRest(true); } }, { label: 'Leave it', fn: () => {} }]);
+      this.ui.choice(why, [{ label: 'Sleep anyway (trespassing)', fn: () => { this.crime('trespass', this.placeAt() || 'erantel', null, 'slept in someone\'s bed', 10); this.ui.openRest(true, { own: false }); } }, { label: 'Leave it', fn: () => {} }]);
       return;
     }
-    this.ui.openRest(true);
+    this.ui.openRest(true, { own: true });
   }
   openChest(blk, info) {
     const S = this.S;
@@ -3393,8 +3411,9 @@ export class Game {
     for (let i = 0; i < steps; i++) {
       if (!this.advanceTime(600, { sleeping, interruptible: true })) { interrupted = true; break; }
       if (this.mode === 'scene') { interrupted = true; break; }
-      // something of the story's is about to happen: you are woken, and asked (game/live.js)
-      if (!this.city && !S.abroad && dueSoon(this, S.t)) { interrupted = true; this.ui.toast('You are woken: something is about to happen.'); break; }
+      // something of the story's is about to happen: you are woken, and asked (game/live.js) (a co-op world's clock
+      // does not move while you sleep: nothing comes nearer)
+      if (!S.coop && !this.city && !S.abroad && dueSoon(this, S.t)) { interrupted = true; this.ui.toast('You are woken: something is about to happen.'); break; }
       if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
     }
     this.resting = false;
@@ -3412,6 +3431,19 @@ export class Game {
     this.entities.syncT = 0;
     if (!interrupted) this.autosave('rest', true);
     return !interrupted;
+  }
+  // (a co-op world) Lie down and sleep where there is no bed of yours: on the bare ground, or in someone else's bed.
+  // The clock runs on as ever; you recover a little faster than awake (DOZE_RATE) until you get up (move or jump).
+  doze() {
+    if (this.mode !== 'explore' || this.riding || this.aboard) return 'Not now.';
+    this.dozing = true;
+    this.ui.toast('You lie down and sleep where you are. Move to get up.', 5000);
+    return null;
+  }
+  wake() {
+    if (!this.dozing) return;
+    this.dozing = false;
+    if (this.mode === 'explore') this.ui.toast('You get up.', 1500);
   }
 
   // ------------------------------------------------------------------ party

@@ -630,10 +630,13 @@ function propertyOptions(g, n, ent, opts) {
     text: S.house ? `"You already own ${PROPERTIES[S.house]?.name || 'a house'}. One is enough for anyone."` : '"There is, for the right price."',
     opts: [
       ...(S.house ? [] : list.map(([bid, p]) => {
+        const by = g.premisesOwner('house.' + bid); // (a co-op world: another player bought it)
+        if (by) return { label: `${p.name}: sold to ${by}`, off: true, fn: () => null };
         const price = Math.round(p.price * Math.max(1, MV.priceFactor(g.monsterReaction(n).react, g.acceptance()))); // the city's price: the wary ask more, nobody less
         return { label: `Buy: ${p.name} — ${fmtCoins(price)}`, off: S.coin < price, fn: () => {
           if (MV.refuses(g.monsterReaction(n).react)) return { who: n.name, text: '"I will not sell to... to whatever you are."', opts: [bye('Leave')] };
           if (S.coin < price) return { who: n.name, text: '"You don\'t have the money."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
+          if (g.premisesOwner('house.' + bid)) return { who: n.name, text: '"I am sorry: it has just been sold."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
           S.coin -= price; S.house = bid;
           g.journal(`You bought property: ${p.name}. The beds and chests inside are yours.`, true);
           return { who: n.name, text: '"Here is the deed and the key. It\'s yours."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
@@ -843,7 +846,10 @@ function licenceMenu(g, n, ent) {
 function premisesMenu(g, n, ent, ids) {
   const S = g.S, back = { label: 'Back', fn: () => npcMenu(g, n, ent) };
   return { who: n.name, text: ids.map((id) => { const P = CAR.PREMISES[id]; return `${P.name}: ${P.buy ? `${fmtCoins(P.buy)} to buy` : `${fmtCoins(P.rent)} a day`}, room for ${P.slots} kinds of goods.`; }).join('\n') + '\n\nYou need someone behind the counter while you are away: hire a clerk or put one of your own merchants there (Career menu).', opts: [
-    ...ids.map((id) => { const P = CAR.PREMISES[id], q = CAR.premisesCheck(S, id); return { label: `${CAR.biz(S).shops[id] ? 'Already yours: ' : P.buy ? 'Buy: ' : 'Rent: '}${P.name}`, off: q.problems.length > 0, fn: () => { const err = CAR.takePremises(S, id, S.t); if (err) return { who: n.name, text: err, opts: [back] }; g.sfx('coin'); g.journal(`${P.name} is now yours. Stock it from the Career menu while you are there.`, true); return { who: n.name, text: '"It\'s yours. Good trading."', opts: [back] }; } }; }),
+    ...ids.map((id) => {
+      const P = CAR.PREMISES[id], q = CAR.premisesCheck(S, id), by = !CAR.biz(S).shops[id] && g.premisesOwner('shop.' + id); // (another player's, in a co-op world)
+      if (by) return { label: `${P.name}: ${by} has it`, off: true, fn: () => null };
+      return { label: `${CAR.biz(S).shops[id] ? 'Already yours: ' : P.buy ? 'Buy: ' : 'Rent: '}${P.name}`, off: q.problems.length > 0, fn: () => { if (g.premisesOwner('shop.' + id)) return { who: n.name, text: '"Someone else has that one now."', opts: [back] }; const err = CAR.takePremises(S, id, S.t); if (err) return { who: n.name, text: err, opts: [back] }; g.sfx('coin'); g.journal(`${P.name} is now yours. Stock it from the Career menu while you are there.`, true); return { who: n.name, text: '"It\'s yours. Good trading."', opts: [back] }; } }; }),
     back,
   ] };
 }
@@ -1419,7 +1425,9 @@ function altar(g, at) {
   }
   // the temple's orphans (rpg/family.js), for anyone with a home to give one
   if (here) opts.push({ label: 'Ask about the orphans the temple keeps', fn: () => orphanage(g, temple, { label: 'Back', fn: () => altar(g, at) }) });
-  opts.push({ label: 'Pray for a while (30 min)', fn: () => { g.advanceTime(1800); const c = pc(g); if (RACES[c.race].undead) return { who: 'Altar of the Four', text: 'The holy symbols seem to press against your skin like a hand pushing you away. Nothing answers you.', opts: [bye('Leave')] }; c.mp = Math.min(CH.derived(c).maxMp, c.mp + 5); CH.addKarma(c, 1); return { who: 'Altar of the Four', text: 'You kneel. For a while, the noise of the world falls away.', opts: [bye('Rise')] }; } });
+  // (a co-op world: praying takes no time there, so once a day: docs/ONLINE.md Time)
+  const prayed = prayedToday(g);
+  opts.push({ label: prayed ? 'Pray for a while (you have prayed today)' : 'Pray for a while (30 min)', off: prayed, fn: () => { if (prayedToday(g, true)) return null; g.advanceTime(1800); const c = pc(g); if (RACES[c.race].undead) return { who: 'Altar of the Four', text: 'The holy symbols seem to press against your skin like a hand pushing you away. Nothing answers you.', opts: [bye('Leave')] }; c.mp = Math.min(CH.derived(c).maxMp, c.mp + 5); CH.addKarma(c, 1); return { who: 'Altar of the Four', text: 'You kneel. For a while, the noise of the world falls away.', opts: [bye('Rise')] }; } });
   // Gifts to the temple, from a few coppers to a fortune, all at the one rate (DONATION_RATE copper a point of karma) but
   // never past DONATION_CAP, and the gift that would bring your name up to the next mark in one go.
   const c = pc(g), gain = (amt) => Math.max(0, Math.min(Math.floor(amt / DONATION_RATE), Math.floor(DONATION_CAP - c.karma)));
@@ -1445,9 +1453,19 @@ function altar(g, at) {
   const who = here ? `${here.name} tends the candles nearby.` : priests.length ? 'The priest is not here just now.' : '';
   return { who: 'Altar of the Four Great Gods', text: `Candles burn before the symbols of the Four: Fire, Water, Wind and Earth.${who ? ' ' + who : ''}\n\nYour karma: ${Math.round(c.karma)} (${CH.karmaLabel(c.karma)}). You have ${fmtCoins(S.coin)}. Gifts raise karma up to ${DONATION_CAP}, no further; a better name than that is earned.`, opts };
 }
+// (a co-op world) Whether you have prayed at an altar today; mark: you pray now.
+function prayedToday(g, mark = false) {
+  const S = g.S;
+  if (!S.coop) return false;
+  const day = dayOf(S.t);
+  if (S.prayedDay === day) return true;
+  if (mark) S.prayedDay = day;
+  return false;
+}
 function darkAltar(g) {
   const c = pc(g), undead = RACES[c.race].undead;
   const pray = () => {
+    if (prayedToday(g, true)) return { who: 'Crypt altar', text: 'You have prayed today already.', opts: [bye('Leave')] };
     g.advanceTime(1800);
     if (undead) { c.mp = Math.min(CH.derived(c).maxMp, c.mp + 10); return { who: 'Crypt altar', text: 'Something down here answers you. The cold settles into your bones like a welcome, and your strength returns.', opts: [bye('Rise')] }; }
     return { who: 'Crypt altar', text: 'You kneel on the cold stone. Nothing answers, and you find you are glad of it.', opts: [bye('Rise')] };

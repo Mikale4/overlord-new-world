@@ -56,16 +56,15 @@ was dropped for this.)
    flags, blocks, chests, story outcomes, what players own); chat; saving on every member's device; any member
    hosting; the newer copy winning; the host leaving or vanishing.
    The co-op clock (see Time) is in: it never stops or jumps, a guest's clock follows the host's, and sleeping,
-   travel and crafting happen at once. Not yet: the rules for *where* a full rest is allowed (the bedroll), the
-   once-a-day limits.
+   travel and crafting happen at once; where a full rest is allowed and the once-a-day limits are in too.
 2. **Done so far:** messages between players and the player menu (walk up to a player, press Use: say something to
    them alone, invite them, ask to join, join or watch their fight, look at them); parties between players
    (`js/game/coopparty.js`); battles together (`js/game/coopbattle.js`, see Battles); death in a co-op world
    (`js/game/coopdeath.js`, see Death); fighting players (`js/game/cooppvp.js`, see Fighting players); the wild's
    monsters shared (`js/game/coopmon.js`, see Inside the world); the story's events for whichever player is there
-   (`js/game/coopstory.js`, see Inside the world).
-   **Next:** votes; where a full rest is allowed and the once-a-day limits (see Time); stopping a player buying
-   premises another player owns.
+   (`js/game/coopstory.js`, see Inside the world); where a full rest is allowed and the once-a-day limits (see
+   Time); premises another player owns (see Inside the world).
+   **Next:** votes (see The host and votes).
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -118,6 +117,10 @@ was dropped for this.)
   reaches everyone with the shared world; what is a player's own (rewards, standing, journal) stays theirs. A player
   who leaves the world before their event is over gives it back: the host's game plays it again from its start, or
   resolves it unseen.
+- **Premises another player owns, as built:** a shop (bought or rented) or a house that another player has shows
+  as theirs, with their name, and cannot be bought or rented, even while they are offline (each player's game puts
+  what it owns into the shared world: coop.js syncNow, Game.premisesOwner). Known gap: two players buying the same
+  place within about a second of each other could both get it, as nothing holds it while the news travels.
 - **Other players use the same menu as NPCs:** talk to them, attack them, ask to join their party, and so on.
 - **Parties between players.** A player in your party takes one slot, the same as an NPC, under the party's normal
   capacity (you plus 3; plus 4 with a guild or lair; one more with barracks). If the party is full, the leader sends
@@ -164,6 +167,14 @@ Solo worlds keep their clock exactly as now. In co-op:
 - Where time was the only price (praying for karma, working a paid shift, volunteering for reputation), the thing gets
   a once-a-day limit instead, so it cannot be repeated endlessly for free. Things already limited (the watch on the
   walls is once a day) stay as they are.
+- **As built** (`ui.openRestCoop`, `Game.doze`, `tests/cooprest.test.mjs`): a bed, or Wait (T), offers
+  "Sleep (a full rest)", at once, in a room you paid for, your house, your guild's base, your land, or in your
+  bedroll anywhere (out in the wild it keeps its risk: you may be woken by monsters coming). Anywhere else, or with
+  no bedroll, only "Lie down and sleep here": you lie down (others see you lying there), the clock runs on, and you
+  get back 5% of HP and 7% of MP per game hour until you move or jump. There is no waiting the hours away in a co-op
+  world, and the Tomb's benches have no "Wait an hour". The once-a-day limits: praying at the Four's altar, and at
+  the dark altar under the cemetery, once a game day each. The game has no paid shifts or volunteering; the watch,
+  outings, time with your children, brewing with Lizzie and the Tomb's residents were already once a day.
 - "Let time pass" on events is gone (built: game/live.js offers Take part or Carry on in a co-op world).
   **(suggested)** A missed event can be seen again by a rewind vote (votes are not built yet).
 

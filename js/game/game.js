@@ -80,6 +80,8 @@ import { Cloud, SLOTS, newVer } from './account.js';
 import * as PER from '../data/personality.js';
 import * as TRE from '../data/treasure.js';
 import * as H from '../sim/hunting.js';
+import { Coop } from './coop.js';
+import * as CS from './coopsync.js';
 import { questTargets } from '../ui/minimap.js';
 import * as ARN from '../rpg/arena.js';
 import * as EST from '../rpg/estate.js';
@@ -216,6 +218,7 @@ export class Game {
     this.sound = new Sound(this.settings);
     if (typeof window !== 'undefined') this.sound.attach(window);
     this.cloud = new Cloud(store, { devicePrefix: SAVE_PREFIX }); // your account, when you sign in to one (game/account.js)
+    this.coop = new Coop(this); // a co-op world, online with others (game/coop.js)
   }
   // Where this device keeps the saves you see: your account's (a copy of what is online), or the device's own.
   savePrefix() { return this.cloud?.prefix() || SAVE_PREFIX; }
@@ -246,12 +249,19 @@ export class Game {
     else if (this.mode === 'cutscene') this.updateCutscene(dt);
     else if (this.mode === 'cinema') this.updateCinema(dt);
     else if (this.mode === 'stage') this.stage?.update(dt);
-    else if (this.mode === 'battle') { this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt); }
+    else if (this.mode === 'battle') {
+      this.keepWorldHidden(); this.battleView.update(dt); this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 4); this.envUpdate(dt);
+      // in a co-op world the clock goes on through your battles (what the hours bring waits until it is over)
+      if (this.S?.coop) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
+    }
     else if (this.mode === 'explore' || this.mode === 'dialogue' || this.mode === 'menu' || this.mode === 'scene' || this.mode === 'dead') {
       this.updateExplore(dt);
       if (this.world?.regrow?.length) this.growTrees(dt); // felled trees growing back (world.js growBack)
     }
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
+    if (this.coop?.on) this.coop.update(dt);
+    // (nor for a scene played around you)
+    if (this.S?.coop && (this.mode === 'cutscene' || this.mode === 'cinema')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
     this.noticeView.update();
     this.brawlView.update(dt);
@@ -324,6 +334,7 @@ export class Game {
     if (det !== detailedPeople()) { setDetailedPeople(det); if (this.S && this.player.model) { this.entities.rebuildModels(); this.refreshPlayerModel(); } }
   }
   toTitle() {
+    this.coop?.leave(true);
     this.cineWorld?.reset();
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
@@ -362,10 +373,17 @@ export class Game {
     };
     this.S = S;
     RV.ensureRivals(S);
+    // a co-op world (game/coop.js): a new one you open, or one you come into, whose world is its host's
+    const CP = this.coopPending; this.coopPending = null;
+    if (CP) {
+      const W = CP.world;
+      S.coop = { id: W.id, name: W.name, founder: W.founder, members: W.members, code: W.code || null };
+      if (CP.share) { CS.applyWhole(S, CP.share); S.t = CP.time || S.t; S.lastDay = dayOf(S.t); S.lastHour = Math.floor(hourOf(S.t)); }
+    }
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
     this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
     this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
-    Q.refreshBoard(S, S.t, 77);
+    if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);
     this.autosave('start', true);
@@ -378,7 +396,7 @@ export class Game {
     this.entities.clear();
     this.convoy = null; this.aboard = null; // the wagon you ride with comes back with the map (convoyCheck)
     Object.assign(S.flags, OWN.ownedFlags(S));
-    this.world = new World(S.flags);
+    this.world = new World(this.worldFlags());
     this.intKey = null;
     if (S.edits) this.world.loadEdits(S.edits);
     this.r.clearChunks();
@@ -394,6 +412,58 @@ export class Game {
     this.r.updateChunks(this.world, p.x, p.z, 400);
     this.ui.showHUD();
   }
+  // ------------------------------------------------------------------ co-op worlds (game/coop.js)
+  coopSlot() { return 'coop_' + this.S.coop.id; }
+  // The world's speed: in a co-op world, its host's.
+  coopScale() { return this.S?.coop && this.coop?.on ? this.coop.timeScale() : this.settings.timeScale; }
+  // What the borderlands are built from: your flags, and in a co-op world what the other players own and have built
+  // there too (their shops' signs, their guild houses: coopsync.js BUILT_FLAG).
+  worldFlags() {
+    const S = this.S, built = S.coopBuilt;
+    if (!S.coop || !built) return S.flags;
+    const me = this.coop?.me()?.key;
+    return new Proxy(S.flags, {
+      get: (f, k) => {
+        const v = f[k];
+        if (v || typeof k !== 'string' || !CS.BUILT_FLAG.test(k)) return v;
+        for (const [who, b] of Object.entries(built)) if (who !== me && b?.[k]) return b[k];
+        return v;
+      },
+    });
+  }
+  // Someone else bought or built something: repaint it.
+  coopBuiltChanged() {
+    const S = this.S, me = this.coop?.me()?.key, now = {};
+    for (const [who, b] of Object.entries(S.coopBuilt || {})) if (who !== me) for (const [k, v] of Object.entries(b || {})) if (v) now[k] = v;
+    const was = this.builtSeen || {};
+    for (const k of new Set([...Object.keys(now), ...Object.keys(was)])) if (now[k] !== was[k]) this.flagChanged(k);
+    this.builtSeen = now;
+  }
+  // A new co-op world, opened for others as soon as it is made: W from Coop.newWorld.
+  coopNewWorld(cfg, W) { this.coopPending = { world: W }; this.newGame(cfg); return this.coop.openHost(); }
+  // Your first character in a world someone else hosts (m: the host's welcome).
+  coopNewCharacter(cfg, m) {
+    this.coopPending = { world: m.world, share: m.share, time: m.time };
+    this.coop.worldId = m.world.id;
+    this.newGame(cfg);
+    // (not on the very spot where everyone begins: a step to the side, where there is room to stand)
+    const p = this.player.body.pos, W = this.world;
+    for (const [dx, dz] of [[1.5, 0.5], [-1.5, 0.5], [0.5, 1.5], [0.5, -1.5]]) {
+      const x = Math.floor(p.x + dx), y = Math.floor(p.y), z = Math.floor(p.z + dz);
+      if (W.isSolid(x, y - 1, z) && !W.isSolid(x, y, z) && !W.isSolid(x, y + 1, z)) { p.x += dx; p.z += dz; break; }
+    }
+    this.coop.started(m);
+  }
+  // The shared world was replaced whole (a newer copy came in): the borderlands built again from it, where you stand.
+  coopRebuild() {
+    const S = this.S;
+    this.entities.syncT = 0;
+    if (this.city || this.tomb || this.mode === 'battle') return; // (built from it when you come back)
+    const p = this.player.body.pos;
+    S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
+    this.enterWorld(null);
+  }
+  coopQuit() { this.toTitle(); }
   serialize() {
     const S = this.S;
     const p = this.player.body.pos, here = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
@@ -413,9 +483,12 @@ export class Game {
     if (this.tomb) { if (!quiet) this.ui?.toast(this.tomb.noSave || 'Nothing can be saved inside the Great Tomb of Nazarick.'); return false; }
     // nor during an audience at court (game/court.js): its gates are open only while it lasts
     if (this.court) { if (!quiet) this.ui?.toast('Not while you are at court. Save when the audience is over and you are outside the gates.'); return false; }
+    // a co-op world keeps one save of its own on each player's device (game/coop.js), apart from the solo slots
+    const coop = this.S.coop;
+    if (coop) slot = this.coopSlot();
     try {
       const data = this.serialize(), P = this.savePrefix();
-      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer() };
+      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { id: coop.id, name: coop.name }, t: this.S.t } : {}) };
       try {
         try { store.set(P + slot, data); } catch (e) {
           // storage full: the older autosaves give way before a save you asked for fails (signed in, they are online)
@@ -425,12 +498,12 @@ export class Game {
         store.set(P + slot + '_meta', JSON.stringify(meta));
       } catch (e) {
         // no room on this device at all: signed in, the save still goes up to your account
-        if (!this.cloudSync?.account) throw e;
+        if (!this.cloudSync?.account || coop) throw e;
         store.del(P + slot); store.del(P + slot + '_meta');
         this.cloudSync.saved(slot, { data, meta, urgent });
         return true;
       }
-      this.cloudSync?.saved(slot, { urgent });
+      if (!coop) this.cloudSync?.saved(slot, { urgent });
       return true;
     } catch (e) { console.error(e); if (!quiet || !this.saveWarned) { this.saveWarned = true; this.ui?.toast('Save failed: ' + e.message); } return false; }
   }
@@ -443,7 +516,7 @@ export class Game {
     const now = Date.now();
     if (!force && now - (this.lastAutosave || 0) < 45000) return false;
     const meta = this.slotMeta('auto'), P = this.savePrefix();
-    if (meta?.real && now - meta.real > AUTOSAVE_KEEP) {
+    if (!this.S.coop && meta?.real && now - meta.real > AUTOSAVE_KEEP) {
       try {
         for (const [from, to] of [['auto2', 'auto3'], ['auto', 'auto2']]) {
           const d = store.get(P + from), m = store.get(P + from + '_meta');
@@ -489,6 +562,7 @@ export class Game {
     this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
   }
   loadState(S) {
+    if (this.coop?.on && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
     S.made ||= {};
@@ -647,7 +721,8 @@ export class Game {
     animate(P.model, dt, P.state);
 
     // Time flows while exploring
-    if (this.mode === 'explore' && !this.ui.modalOpen()) this.advanceTime(dt * this.settings.timeScale, { realtime: true });
+    // (in a co-op world the clock never stops: not for menus, conversations or anything else: docs/ONLINE.md)
+    if (this.mode === 'explore' && !this.ui.modalOpen() || S.coop && this.mode !== 'dead') this.advanceTime(dt * this.coopScale(), { realtime: true });
     if (this.city?.road) this.roadTick(dt);
     // an event or a pack that caught you can start a battle partway through this frame: the battle owns the
     // camera and the models from then on, so the rest of the explore frame must not run
@@ -878,6 +953,15 @@ export class Game {
   // ------------------------------------------------------------------ clock & simulation
   advanceTime(sec, o = {}) {
     const S = this.S;
+    if (S.coop) {
+      // a co-op world's clock never jumps, for anyone: what took time (sleeping, a watch, a trip, crafting) happens
+      // at once, and you are rested as if the hours had gone by (docs/ONLINE.md Time)
+      if (!o.realtime) { this.regen(sec, o.sleeping); return true; }
+      // a guest's clock follows the host's (game/coop.js guestTime)
+      const tg = this.coop?.guest ? this.coop.guestTime() : null;
+      if (tg != null) sec = Math.max(0, Math.min(sec * 2, tg - S.t));
+      if (o.noTick) { S.t += sec; this.simAcc += sec; this.regen(sec, false); return true; }
+    }
     let left = sec;
     while (left > 0) {
       const step = Math.min(left, 60);
@@ -904,15 +988,39 @@ export class Game {
       ch.sp = Math.min(d.maxSp, ch.sp + d.maxSp * f * 0.6);
     }
   }
+  // Whether this game runs the world itself: solo, or as a co-op world's host (or alone in one). A guest's world is
+  // the host's (game/coop.js): it runs only what is the guest's own.
+  runsWorld() { return !this.coop?.guest; }
   simTick() {
     const S = this.S;
-    runDirector(this, S.t);
-    this.cineWorld?.tick(); // world events: announced, begun, and played out unseen when nobody watched
+    if (this.runsWorld()) {
+      runDirector(this, S.t);
+      this.cineWorld?.tick(); // world events: announced, begun, and played out unseen when nobody watched
+    }
     const day = dayOf(S.t), hour = Math.floor(hourOf(S.t));
     if (hour !== S.lastHour) { S.lastHour = hour; this.hourly(hour); }
     if (day !== S.lastDay) { S.lastDay = day; this.daily(day); }
   }
   hourly(hour) {
+    const S = this.S;
+    if (this.runsWorld()) this.worldHourly(hour);
+    this.careersHourly();
+    this.lairHourly();
+    this.nazarickHourly();
+    // room rental expiry
+    if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
+    // buildings on your land go up (rpg/estate.js)
+    this.estateHourly();
+    // creations that take days finish
+    for (const [id, m] of Object.entries(S.made || {})) if (m.pending && S.t >= m.pending) {
+      m.pending = 0;
+      const c = S.companions[id];
+      this.journal(`${c.name} is ready: your ${CR.NPC_TYPES[m.job]?.name.toLowerCase() || 'creation'} awaits your orders${CR.NPC_TYPES[m.job]?.where === 'base' ? ' at home' : ''}.`, true);
+      if (m.job === 'fighter') { if (S.party.length < this.maxParty()) { S.party.push(id); this.entities.syncCompanions?.(); } else m.job = null; }
+    }
+  }
+  // What the hour brings to the world (rival teams, the board, the story's people), run once for everyone in it.
+  worldHourly(hour) {
     const S = this.S;
     // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
     for (const l of RV.hourly(S, S.t)) { this.journal(l.text); if (l.chronicle) this.chronicle(l.text, 'erantel'); if (l.rumor) this.rumor('rival_' + dayOf(S.t) + '_' + l.text.length, l.text.charAt(0).toLowerCase() + l.text.slice(1), 'erantel'); }
@@ -933,27 +1041,15 @@ export class Game {
       }
     }
     this.settleCanon();
-    this.careersHourly();
-    this.lairHourly();
-    this.nazarickHourly();
-    // room rental expiry
-    if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
-    // buildings on your land go up (rpg/estate.js)
-    this.estateHourly();
-    // creations that take days finish
-    for (const [id, m] of Object.entries(S.made || {})) if (m.pending && S.t >= m.pending) {
-      m.pending = 0;
-      const c = S.companions[id];
-      this.journal(`${c.name} is ready: your ${CR.NPC_TYPES[m.job]?.name.toLowerCase() || 'creation'} awaits your orders${CR.NPC_TYPES[m.job]?.where === 'base' ? ' at home' : ''}.`, true);
-      if (m.job === 'fighter') { if (S.party.length < this.maxParty()) { S.party.push(id); this.entities.syncCompanions?.(); } else m.job = null; }
-    }
   }
   daily(day) {
     const S = this.S;
-    SOC.tickMarkets(S);
-    // what the Floor Guardians' orders start in the world today (data/named_days.js): word of it gets about
-    for (const r of ordersStarting(day, S.arcsDone)) this.rumor(r.id, r.text, r.who === 'cocytus' ? 'greenclaw' : r.who === 'albedo' || r.who === 'mare' ? 'erantel' : 'carne', r.offmap ? { offmap: true } : {});
-    if (day % 3 === 0) SOC.tickNations(S, new RNG(day * 13 + 5));
+    if (this.runsWorld()) {
+      SOC.tickMarkets(S);
+      // what the Floor Guardians' orders start in the world today (data/named_days.js): word of it gets about
+      for (const r of ordersStarting(day, S.arcsDone)) this.rumor(r.id, r.text, r.who === 'cocytus' ? 'greenclaw' : r.who === 'albedo' || r.who === 'mare' ? 'erantel' : 'carne', r.offmap ? { offmap: true } : {});
+      if (day % 3 === 0) SOC.tickNations(S, new RNG(day * 13 + 5));
+    }
     // wages
     for (const [id, h] of Object.entries(S.hires)) {
       if (!S.party.includes(id)) continue;
@@ -982,7 +1078,7 @@ export class Game {
     if (S.estate) { TEN.folkDaily(S, !S.estate.unpaid); this.landLives(day); this.landFolk(); } // its people, paid or not, to today's work
     this.nazarickDaily(day);
     // rival teams cool off, or go out to wait for you on the road
-    const hunt = RV.daily(S, S.t, CH.totalLevel(S.player), Math.random);
+    const hunt = this.runsWorld() && RV.daily(S, S.t, CH.totalLevel(S.player), Math.random);
     if (hunt) this.rumor('rival_hunt_' + day, `${RV.nameIn(S.teams[hunt])} left town armed to the teeth, asking which road you took.`, 'erantel');
     // a spouse at home keeps the hearth: a meal in the chest and company
     const sp = S.spouse && S.npcs[S.spouse];
@@ -1045,7 +1141,7 @@ export class Game {
     // rival teams with a grudge: in the street, or on the road
     if (this.mode === 'explore') this.rivalCheck();
     // the story's events: asked before one starts (game/live.js); Clementine, spared, comes back for you
-    this.live?.check();
+    if (this.runsWorld()) this.live?.check(); // (in a co-op world, the host's game puts the story's events to you: not yet)
     this.clementineCheck();
     this.lairCheck();
     // stray monsters inside towns don't exist; fine.
@@ -1279,6 +1375,10 @@ export class Game {
     // an outcome you changed (rpg/milestones.js TURNS): paid once
     const turn = MS.turnForFlag(k, v);
     if (turn) this.turningPoint(turn);
+    this.flagChanged(k);
+  }
+  // What the world shows of a flag, repainted when it changes (here, or in a co-op world by someone else).
+  flagChanged(k) {
     // the borderlands are built afresh, flags and all, when you come back (enterWorld); in a city, only what it
     // paints from this flag (the capital's burned houses) is repainted
     if (this.city) { for (const id of this.city.gen.flagged(k)) this.world.regenerateStructure(id); this.cityShelter(); return; }

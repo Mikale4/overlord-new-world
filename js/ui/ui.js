@@ -39,6 +39,7 @@ import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
 import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
+import { installCoopUI } from './coopui.js';
 import { ROMANCE_STAGE, PROPERTIES } from '../game/dialogue.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
@@ -351,6 +352,7 @@ export class UI {
           ${auto ? `<button class="btn big" data-a="continue">Continue <small>${esc(auto.meta.name)} · Lv ${auto.meta.lvl} · Day ${auto.meta.day}</small></button>` : ''}
           <button class="btn big" data-a="new">New Game</button>
           <button class="btn" data-a="load" ${any ? '' : 'disabled'}>Load Game</button>
+          <button class="btn" data-a="coop">Online Co-op</button>
           <button class="btn" data-a="settings">Settings</button>
           <button class="btn" data-a="help">How to Play</button>
         </div>
@@ -362,6 +364,7 @@ export class UI {
       if (d.a === 'continue') { this.setScreen(null); this.g.load('auto'); }
       if (d.a === 'new') this.showCreate();
       if (d.a === 'load') this.openSaves('load', true);
+      if (d.a === 'coop') this.openCoop();
       if (d.a === 'settings') this.openSettings();
       if (d.a === 'help') this.openHelp();
       if (d.a === 'signin' || d.a === 'create') this.openAccount(d.a);
@@ -448,9 +451,11 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ character creation
-  showCreate() {
+  // o.coopNew: a new co-op world, made with this character and opened for others; o.coopJoin and o.go: your first
+  // character in a world someone else hosts (ui/coopui.js)
+  showCreate(o = {}) {
     this.g.mode = 'create';
-    const st = this.cs = { name: '', sex: 'm', race: 'human', cls: 'fighter', origin: 'carne', attrs: Object.fromEntries(CH.ATTRS.map((a) => [a, CH.ATTR_BASE])), look: {}, step: 0 };
+    const st = this.cs = { name: '', sex: 'm', race: 'human', cls: 'fighter', origin: 'carne', attrs: Object.fromEntries(CH.ATTRS.map((a) => [a, CH.ATTR_BASE])), look: {}, step: 0, coop: o };
     this.randomLook();
     const sc = el('div', 'screen create');
     this.setScreen(sc);
@@ -575,13 +580,20 @@ export class UI {
     this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > CH.ATTR_MIN_CREATION) { st.attrs[d.dec]--; re(); } });
     this.bindLook(sc, st.look, re, () => this.randomLook());
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
-    this.bind(sc, '[data-back]', () => { if (st.step) { st.step--; re(); } else { this.g.clearPreview(); this.showTitle(); } });
+    this.bind(sc, '[data-back]', () => {
+      if (st.step) { st.step--; re(); return; }
+      this.g.clearPreview();
+      if (st.coop?.coopJoin) { this.g.coop.leave(true); this.showTitle(); this.openCoop(); } else this.showTitle();
+    });
     this.bind(sc, '[data-next]', () => { st.step++; re(); });
     this.bind(sc, '[data-start]', () => {
       if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
       this.g.clearPreview();
       this.setScreen(null);
-      this.g.newGame({ name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin });
+      const cfg = { name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin };
+      if (st.coop?.coopNew) { this.g.coopNewWorld(cfg, st.coop.coopNew).then((code) => this.coopChanged()).catch((e) => this.message('Couldn\'t open the world', `${e.message || e}\n\nYou can go on playing it alone: it is saved as a co-op world, and you can open it to others from the System menu.`)); }
+      else if (st.coop?.coopJoin) st.coop.go(cfg);
+      else this.g.newGame(cfg);
     });
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
   }
@@ -696,6 +708,7 @@ export class UI {
       else if (inp.was('j')) this.openMenu('quests');
       else if (inp.was('m')) this.openMenu('map');
       else if (inp.was('t')) this.openRest(false);
+      else if (inp.was('y') && g.coop.on) this.openChatInput();
     } else if (this.modal?.classList.contains('menu') && inp.was('Tab')) this.close();
   }
   previewDrag(inp) { if (inp.look.dx) this.g.previewYaw = (this.g.previewYaw || 0) + inp.look.dx * 0.01; }
@@ -2343,8 +2356,8 @@ export class UI {
   }
   tab_system(body) {
     const g = this.g, S = g.S;
-    body.innerHTML = `<h3>Game</h3><div class="col narrow">
-      <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load">Load game</button>
+    body.innerHTML = `${S.coop ? `<h3>Co-op world: ${esc(S.coop.name)}</h3><div class="col narrow"><button class="btn primary" data-a="coop">${g.coop.on ? esc(g.coop.statusText()) : 'Open this world to others'}</button></div>` : ''}<h3>Game</h3><div class="col narrow">
+      <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load" ${S.coop && g.coop.on ? 'disabled' : ''}>Load game</button>
       <button class="btn" data-a="export">Export this game to a file</button>
       <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>
       <button class="btn danger" data-a="title">Save and quit to title</button></div>
@@ -2353,7 +2366,8 @@ export class UI {
       <div class="col narrow"><button class="btn" data-a="stuck" ${g.mode === 'explore' || g.mode === 'menu' ? '' : 'disabled'}>Climb out</button></div>
       <h3>Statistics</h3><p>Days in the New World: ${dayOf(S.t) + 1} · Battles ${S.stats.battles} (won ${S.stats.won}, fled ${S.stats.fled}) · Kills ${S.stats.kills} · Quests ${S.stats.quests} · Crimes ${S.stats.crimes}</p>`;
     this.bind(body, '[data-a]', (d) => {
-      if (d.a === 'save') this.openSaves('save', false, true);
+      if (d.a === 'coop') { if (g.coop.on) this.openCoopPanel(); else { this.close(true); g.mode = 'explore'; this.coopHost(); } }
+      if (d.a === 'save') { if (S.coop) { this.toast(g.save('auto') ? 'Saved.' : 'Could not save here.'); return; } this.openSaves('save', false, true); }
       if (d.a === 'load') this.openSaves('load', false, true);
       if (d.a === 'export') this.openExport(null, () => this.backToMenu());
       if (d.a === 'settings') this.openSettings(true);
@@ -3576,4 +3590,5 @@ export class UI {
     this.bind(m, '[data-s]', (d) => go(+d.s, true));
   }
 }
+installCoopUI(UI); // the co-op screens (ui/coopui.js)
 void MONSTERS; void fmtDuration; void isNight; void HOUR; void DAY;

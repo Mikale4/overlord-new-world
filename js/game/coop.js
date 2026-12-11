@@ -1,0 +1,557 @@
+// Co-op worlds: up to ten players in one world, each with their own character (docs/ONLINE.md).
+//
+// How it runs: the player who opens the world is its host. Their game runs the world as in solo (the clock, the
+// story, the people's days, the markets) and the others' games follow it; every player's game runs their own
+// character, party and everything else of theirs. Players connect straight to the host (net/link.js); the host
+// passes on what each sends.
+//
+// What travels:
+//   where each player is (10 times a second): their place, the way they face, what they are doing, their party
+//     following them, and (when it changes) what they look like and wear. Everyone sees everyone on the same map.
+//   the world (once a second): the pieces of the shared world that changed (game/coopsync.js), the host's to
+//     everyone, a guest's (what its player did to the world) to the host, who takes them in and passes them on.
+//   the clock: the host's, with every message. In a co-op world the clock never stops and never jumps for anyone:
+//     sleeping, travel, crafting and the rest happen at once (Game.advanceTime).
+//   chat.
+//
+// Saves: every player keeps their own copy of each co-op world they play (slot coop_<world id>): their character,
+// and the world as they last saw it. Any member can open the world again; whoever opens it hosts it with their copy.
+// If someone comes in with a newer copy than the host's (they hosted it last), the host takes theirs.
+import * as L from '../net/link.js';
+import * as CS from './coopsync.js';
+const { SEP } = CS;
+import { THREE } from '../render/renderer.js';
+import { modelForChar, lookForChar } from './entities.js';
+import { animate, disposeModel } from '../render/models.js';
+import { keyFor } from './account.js';
+import { ownedFlags } from '../rpg/owned.js';
+
+export const MAX_MEMBERS = 10;
+const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
+// A heartbeat on a timer of its own (it goes on while a tab is in the background, where frames stop): a link that
+// has said nothing for SILENT ms is taken for gone (a browser closed, a phone asleep, a dropped connection: WebRTC
+// itself can take minutes to notice).
+const BEAT_EVERY = 2000, SILENT = 30000;
+const ME_KEY = 'overlord_nw_coop_me';
+
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  json: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, n);
+const uid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+
+// What another player's game needs to draw a character: no pack, no skills, no numbers it doesn't show.
+export function charSig(c) {
+  if (!c) return null;
+  const equip = {};
+  for (const s of ['main', 'off', 'body', 'head', 'cloak', 'acc1', 'acc2']) if (c.equip?.[s]) equip[s] = c.equip[s];
+  const lvl = Object.values(c.classes || {}).reduce((a, b) => a + b, 0);
+  return { id: c.id, name: c.name, race: c.race, sex: c.sex, look: c.look || {}, equip, classes: c.classes || {}, preset: c.preset || null, form: c.form || null, monster: c.monster || null, beast: !!c.beast, lvl };
+}
+
+export class Coop {
+  constructor(g) {
+    this.g = g;
+    this.role = null; // 'host' or 'guest' while you are in a co-op world online
+    this.players = new Map(); // pid -> { pid, key, name, av, char, model, fol: Map, label }
+    this.chat = [];
+    this.v = new THREE.Vector3();
+    this.avT = 0; this.syncT = 0;
+  }
+  get on() { return !!this.role; }
+  get host() { return this.role === 'host'; }
+  get guest() { return this.role === 'guest'; }
+  // a co-op world's save, playing online or not (its rules hold either way: the clock never jumps)
+  get world() { return this.g.S?.coop || null; }
+
+  // ------------------------------------------------------------------ who you are
+  // Signed in, your account's name; otherwise a name you give, kept on this device.
+  me() {
+    const a = this.g.cloud?.account;
+    if (a?.name) return { key: 'a:' + keyFor(a.name), name: a.name };
+    const m = store.json(ME_KEY);
+    return m?.key && m.name ? m : null;
+  }
+  setName(name) {
+    const n = clean(name, 20);
+    if (n.length < 2) throw new Error('A name needs at least 2 characters.');
+    const was = store.json(ME_KEY);
+    const m = { key: was?.key || 'd:' + uid(), name: n };
+    store.set(ME_KEY, JSON.stringify(m));
+    return m;
+  }
+
+  // ------------------------------------------------------------------ the worlds you have
+  // Your co-op worlds on this device: { id, name, meta } from their saves (Game.coopSlot).
+  worlds() {
+    const P = this.g.savePrefix(), out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k.startsWith(P + 'coop_') || !k.endsWith('_meta')) continue;
+        const meta = store.json(k);
+        if (meta?.coop) out.push({ id: meta.coop.id, name: meta.coop.name, meta });
+      }
+    } catch { /* no storage */ }
+    return out.sort((a, b) => (b.meta.real || 0) - (a.meta.real || 0));
+  }
+  savedWorld(id) {
+    const P = this.g.savePrefix();
+    return store.json(P + 'coop_' + id);
+  }
+  // A new co-op world: made as a new game is (Game.newGame), then opened for others.
+  newWorld(name) {
+    const me = this.me();
+    return { id: uid(), name: clean(name, 32) || 'A co-op world', made: Date.now(), founder: me.key, members: [{ key: me.key, name: me.name }] };
+  }
+
+  // ------------------------------------------------------------------ hosting
+  // Open the world you are playing (a co-op world's save) for the other members.
+  async openHost() {
+    const g = this.g, W = this.world, me = this.me();
+    if (!W || !me) throw new Error('Not a co-op world.');
+    if (!W.members.some((m) => m.key === me.key)) W.members.push({ key: me.key, name: me.name });
+    this.reset();
+    this.role = 'host'; this.meKey = me.key; this.meName = me.name; this.worldId = W.id;
+    this.conns = new Map();
+    const own = W.code && L.validCode(W.code), code = own ? W.code : L.makeCode();
+    let h;
+    try { h = await L.host(code, (c) => this.hostConn(c), { keep: own }); } catch (e) {
+      this.role = null;
+      // (a world runs in one place at a time: its code taken means someone has it open)
+      if (e.inUse) throw new Error(`This world is open already: someone is hosting it under its code ${code}. Join it with that code instead. (If you just closed it yourself, wait a minute and try again.)`);
+      throw e;
+    }
+    if (this.role !== 'host') { h.close(); return null; }
+    this.link = h; this.code = h.code; W.code = h.code; this.ready = true;
+    this.beatT = setInterval(() => this.beat(), BEAT_EVERY);
+    L.Dir.host(h.code, () => (this.role === 'host' ? { name: W.name, host: me.name, n: 1 + this.conns.size, day: Math.floor(g.S.t / 86400) + 1, open: true } : null));
+    this.base = CS.index(g.S, this.edits());
+    this.sys(`Your world is open. Its code is ${h.code}: give it to the friends you want in.`);
+    g.ui.coopChanged?.();
+    return h.code;
+  }
+  hostConn(c) {
+    const P = { conn: c, ok: false, key: null, name: '?' };
+    this.conns.set(c.peer, P);
+    P.heard = performance.now();
+    c.onData = (m) => { P.heard = performance.now(); try { this.hostGot(P, m); } catch (e) { console.error(e); } };
+    c.onClose = () => this.gone(P);
+  }
+  hostGot(P, m) {
+    const g = this.g, S = g.S, W = this.world;
+    if (!S || !W) return;
+    if (m.t === 'hello') {
+      if (m.v !== L.VERSION) return this.deny(P, 'That world is on a different version of the game. Reload the page (Ctrl+F5) and try again.');
+      const key = clean(m.who?.key, 60), name = clean(m.who?.name, 20) || 'Someone';
+      if (!key) return this.deny(P, 'Your name could not be read.');
+      if (key === this.meKey || [...this.conns.values()].some((o) => o !== P && o.key === key && o.ok)) return this.deny(P, `${name} is already in this world.`);
+      const had = Array.isArray(m.have) ? m.have.find((h) => h?.id === W.id) : null; // their own copy of this world
+      Object.assign(P, { key, name, wt: had ? +had.t || 0 : 0, wid: had ? W.id : null });
+      const member = W.members.some((x) => x.key === key);
+      if (!member && W.members.length >= MAX_MEMBERS) return this.deny(P, `This world has its ${MAX_MEMBERS} members already.`);
+      if (member) return this.welcome(P);
+      P.waiting = true;
+      c_send(P, { t: 'wait', text: `Waiting for ${this.meName} to let you in…` });
+      g.ui.coopAsk?.(name, (yes) => {
+        if (!this.conns.has(P.conn.peer) || !P.waiting) return;
+        P.waiting = false;
+        if (!yes) return this.deny(P, `${this.meName} didn't let you in.`);
+        if (!W.members.some((x) => x.key === key)) W.members.push({ key, name });
+        this.welcome(P);
+      });
+      return;
+    }
+    if (!P.ok) return;
+    if (m.t === 'av') { P.av = m.a; if (m.a?.c) P.char = m.a.c; return; }
+    if (m.t === 'ws' && m.d) { this.take(m.d, P); return; }
+    if (m.t === 'world' && m.S && P.offered) { this.adopt(m.S, P); return; }
+    if (m.t === 'chat') { const text = clean(m.text, 200); if (text) this.say({ from: P.name, text }); return; }
+  }
+  deny(P, why) { c_send(P, { t: 'deny', why }); setTimeout(() => P.conn.close(), 400); this.conns.delete(P.conn.peer); }
+  welcome(P) {
+    const g = this.g, S = g.S, W = this.world;
+    P.ok = true;
+    // their copy of this world is newer than yours (they opened it last): yours gives way to theirs
+    if (P.wid === W.id && P.wt > S.t + 600) {
+      P.offered = true;
+      c_send(P, { t: 'sendworld', id: W.id });
+      this.sys(`${P.name} has a newer copy of this world (they played it since you did): taking theirs.`);
+      return;
+    }
+    this.sendWelcome(P);
+  }
+  sendWelcome(P) {
+    const g = this.g, S = g.S, W = this.world;
+    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, members: W.members, code: this.code }, time: S.t, scale: g.settings.timeScale, share: CS.whole(S, this.edits()), hostName: this.meName });
+    this.say({ sys: `${P.name} has come into the world.` });
+    g.ui.coopChanged?.();
+  }
+  // A newer copy of the world from someone coming in: the host's world becomes it (the host keeps their own
+  // character), and everyone is sent it.
+  adopt(theirS, P) {
+    const g = this.g, S = g.S;
+    P.offered = false;
+    try {
+      const d = CS.whole(theirS, theirS.edits);
+      CS.applyWhole(S, d);
+      S.t = Math.max(S.t, +theirS.t || 0);
+      S.edits = theirS.edits || [];
+      g.coopRebuild();
+      this.base = CS.index(S, this.edits());
+      for (const o of this.conns.values()) if (o.ok && o !== P) c_send(o, { t: 'reworld', time: S.t, share: CS.whole(S, this.edits()) });
+    } catch (e) { console.error(e); }
+    this.sendWelcome(P);
+  }
+  gone(P) {
+    if (!this.conns?.has(P.conn.peer)) return;
+    this.conns.delete(P.conn.peer);
+    this.dropPlayer(P.conn.peer);
+    if (P.ok) this.say({ sys: `${P.name} has left the world.` });
+    this.g.ui.coopChanged?.();
+  }
+
+  // ------------------------------------------------------------------ joining
+  // Come into a world by its code. ask(kind, data) is the interface's: 'wait' (the host is asked to let you in),
+  // 'create' (no character of yours in this world yet: make one, then call back with the new game's settings).
+  async join(code, ui) {
+    const g = this.g, me = this.me();
+    if (!me) throw new Error('Choose a name first.');
+    this.reset();
+    const c = await L.join(code, { who: me.name });
+    this.role = 'guest'; this.conn = c; this.code = code; this.meKey = me.key; this.meName = me.name; this.ui = ui;
+    this.heard = performance.now();
+    c.onData = (m) => { this.heard = performance.now(); try { this.guestGot(m); } catch (e) { console.error(e); } };
+    this.beatT = setInterval(() => this.beat(), BEAT_EVERY);
+    c.onClose = () => this.lost();
+    // which co-op worlds you have a copy of, and how far on each is: the host takes a newer one than its own
+    c.send({ t: 'hello', v: L.VERSION, who: me, have: this.worlds().map((w) => ({ id: w.id, t: w.meta.t || 0 })) });
+    return c;
+  }
+  guestGot(m) {
+    const g = this.g;
+    if (m.t === 'deny') { this.ui?.denied?.(m.why); this.leave(true); return; }
+    if (m.t === 'wait') { this.ui?.waiting?.(m.text); return; }
+    if (m.t === 'sendworld') { const S = this.savedWorld(m.id); if (S) this.conn.send({ t: 'world', S }); return; }
+    if (m.t === 'welcome') { this.welcomed(m); return; }
+    if (!g.S || !this.ready) return;
+    if (m.t === 'avs') { this.clock(m.time); this.gotAvatars(m.list); return; }
+    if (m.t === 'tk') { this.clock(m.time); return; }
+    if (m.t === 'ws' && m.d) { this.take(m.d); return; }
+    if (m.t === 'reworld') { this.clock(m.time, true); CS.applyWhole(g.S, m.share); g.coopRebuild(); this.base = CS.index(g.S, this.edits()); return; }
+    if (m.t === 'chat') { this.chatLine(m.c); return; }
+    if (m.t === 'closed') { this.lost(m.why || 'The host closed the world.'); return; }
+  }
+  // The host let you in: your character in this world (saved on this device), or a new one made now.
+  welcomed(m) {
+    const g = this.g, W = m.world;
+    this.hostName = m.hostName; this.code = W.code || this.code;
+    this.pending = m;
+    const mine = this.savedWorld(W.id);
+    if (mine) this.enter(mine, m);
+    else this.ui?.create?.(W, (cfg) => g.coopNewCharacter(cfg, m));
+  }
+  // Into the world: your own save of it, with the host's world laid over it.
+  enter(S, m) {
+    const g = this.g, W = m.world;
+    S.coop = { ...(S.coop || {}), id: W.id, name: W.name, founder: W.founder, members: W.members, code: W.code };
+    CS.applyWhole(S, m.share);
+    S.t = m.time; this.clock(m.time, true);
+    S.lastHour = Math.floor((S.t % 86400) / 3600); // (the hours you were away are not each made up)
+    S.lastDay = Math.floor(S.t / 86400);
+    this.scale = m.scale || 20;
+    this.worldId = W.id;
+    g.ui.setScreen?.(null); g.ui.close?.(true);
+    g.loadState(S);
+    this.started(m);
+  }
+  // In the world, your character made or loaded: from now on what you do to it goes to the host.
+  started(m) {
+    const g = this.g;
+    this.scale = m.scale || 20;
+    this.clock(m.time);
+    this.ready = true;
+    this.base = CS.index(g.S, this.edits());
+    this.sys(`You are in ${m.world.name}, hosted by ${m.hostName}.`);
+    g.ui.coopChanged?.();
+  }
+  lost(why) {
+    if (!this.role) return;
+    const was = this.role, ready = this.ready, ui = this.ui;
+    const g = this.g;
+    this.leave(true);
+    // (still waiting to be let in, or making your character: back to Online, with what happened)
+    if (was === 'guest' && !ready) { ui?.denied?.(why || 'The connection to the world was lost.'); return; }
+    if (was === 'guest' && g.S?.coop) {
+      g.ui?.message?.('Disconnected', `${why || 'The connection to the world was lost.'} Your character is saved on this device: open this world again from Online when its host is back, or host it yourself.`, () => g.coopQuit());
+    }
+  }
+
+  // ------------------------------------------------------------------ leaving
+  leave(quiet) {
+    const g = this.g, was = this.role;
+    if (!was) return;
+    if (g.S?.coop && this.ready) g.save?.(g.coopSlot(), true);
+    // (what is let go of is taken first, and told not to call back: closing a link fires its own "lost")
+    const conns = [...(this.conns?.values() || [])], conn = this.conn, link = this.link, why = `${this.meName} closed the world.`;
+    this.reset();
+    if (was === 'host') {
+      for (const P of conns) { P.conn.onClose = P.conn.onData = null; c_send(P, { t: 'closed', why }); setTimeout(() => P.conn.close(), 300); }
+      L.Dir.stopHost();
+      setTimeout(() => link?.close(), 400);
+    } else if (conn) { conn.onClose = conn.onData = null; conn.close(); }
+    g.ui.coopChanged?.(); // (quiet or not, the bar that said you were online goes)
+    void quiet;
+  }
+  reset() {
+    clearInterval(this.beatT); this.beatT = null;
+    for (const pid of [...this.players.keys()]) this.dropPlayer(pid);
+    this.role = null; this.conns = null; this.conn = null; this.link = null; this.ready = false; this.base = null;
+    this.avT = 0; this.syncT = 0;
+  }
+
+  // ------------------------------------------------------------------ the clock
+  // The host's time, as it last reached you. A guest's clock runs on from it at the world's speed (Game.advanceTime
+  // asks guestTime), never more than a moment ahead of it and never backwards: ahead of the host, it waits for it.
+  clock(t, hard = false) {
+    if (!(t > 0)) return;
+    this.hostT = t; this.hostAt = performance.now();
+    const S = this.g.S;
+    if (S && (hard || t > S.t)) S.t = t;
+  }
+  guestTime() {
+    if (!(this.hostT > 0)) return null;
+    return this.hostT + Math.min(2, (performance.now() - this.hostAt) / 1000) * (this.scale || 20);
+  }
+  // The world's speed: the host's setting.
+  timeScale() { return this.guest ? this.scale || 20 : this.g.settings.timeScale; }
+
+  // ------------------------------------------------------------------ the world, piece by piece
+  // The changed blocks of the borderlands, wherever they are kept now.
+  edits() {
+    const g = this.g;
+    return !g.city && g.world?.serializeEdits ? g.world.serializeEdits() : g.S?.edits || [];
+  }
+  // Changes to the world from someone else: into this game's world.
+  take(d, from = null) {
+    const g = this.g, S = g.S, onMap = !g.city;
+    const E = onMap ? null : new Map((S.edits || []).filter((e) => e[0] !== 'regrow'));
+    let regrow = null;
+    const got = CS.apply(S, d, {
+      edit: (gi, b) => {
+        if (!onMap) { if (b == null) E.delete(gi); else E.set(gi, b); return; }
+        const W = g.world, x = gi % W.X, z = Math.floor(gi / W.X) % W.Z, y = Math.floor(gi / (W.X * W.Z));
+        if (b == null) {
+          W.edits.delete(gi);
+          const k = (x >> 5) + (z >> 5) * 64;
+          if (W.chunks.has(k)) { W.chunks.delete(k); W.getChunk(x >> 5, z >> 5); W.dirty.add(k); }
+        } else if (W.peek(x, y, z) !== b || W.edits.get(gi) !== b) W.setBlock(x, y, z, b);
+      },
+      regrow: (list) => { regrow = list; },
+    });
+    if (!onMap) S.edits = [...E, ...(regrow?.length ? [['regrow', regrow]] : [])];
+    else if (regrow) { const W = g.world; W.regrow = regrow.map((r) => ({ t: r.t, cells: r.cells.slice() })); W.growing = new Set(); for (const r of W.regrow) for (let i = 0; i < r.cells.length; i += 2) W.growing.add(r.cells[i]); }
+    // (a guest keeps its picture of the world as the host's, so what it took in is not sent back; the host sends it
+    // on to everyone with its own next changes)
+    if (!this.host && this.base) CS.patch(this.base, d);
+    if (got.npcs.size) {
+      for (const id of got.npcs) { const n = S.npcs[id], e = g.entities.npc.get(id); if (e && (!n || !n.alive || n.inParty || n.away)) g.entities.remove(e); }
+      g.entities.syncT = 0;
+    }
+    if (got.flags) for (const p of Object.keys(d.set || {}).concat(d.del || [])) if (p.startsWith('flags' + SEP)) g.flagChanged?.(p.slice(6));
+    if (got.keys.has('coopBuilt')) g.coopBuiltChanged?.();
+    void from;
+  }
+  // What changed here since the last look: the host sends it to everyone, a guest to the host.
+  syncNow() {
+    const g = this.g, S = g.S;
+    if (!S || !this.base) return;
+    // what you own and have built, for the others' worlds to show (rpg/owned.js)
+    const mine = {};
+    for (const [k, v] of Object.entries({ ...S.flags, ...ownedFlags(S) })) if (v && CS.BUILT_FLAG.test(k)) mine[k] = v;
+    (S.coopBuilt ||= {})[this.meKey] = mine;
+    const cur = CS.index(S, this.edits()), d = CS.diff(this.base, cur);
+    this.base = cur;
+    if (!d) return;
+    if (this.host) this.toAll({ t: 'ws', d });
+    else this.conn?.send({ t: 'ws', d });
+  }
+
+  // ------------------------------------------------------------------ everyone's places
+  mapId() {
+    const g = this.g;
+    if (g.tomb) return 'tomb';
+    if (g.city?.estate) return 'estate:' + this.meKey;
+    if (g.city?.road) return 'road:' + (g.S.road?.region || '');
+    if (g.city) return 'city:' + g.city.region;
+    return 'world';
+  }
+  myAvatar(withChar) {
+    const g = this.g, P = g.player, p = P.body.pos, S = g.S;
+    const a = { k: this.meKey, n: this.meName, m: this.mapId(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), s: P.state, mode: g.mode, ride: !!g.riding };
+    const sig = JSON.stringify(charSig(S.player));
+    if (withChar || sig !== this.lastSig) { a.c = JSON.parse(sig); this.lastSig = sig; }
+    // your party, following you
+    a.f = [];
+    for (const [id, e] of g.entities.comp) {
+      const c = S.companions[id] || S.npcs[id];
+      if (!c || !e.model?.visible) continue;
+      const f = { id, x: +e.body.pos.x.toFixed(2), y: +e.body.pos.y.toFixed(2), z: +e.body.pos.z.toFixed(2), r: +(e.yaw || 0).toFixed(2), s: e.state };
+      const key = this.meKey + ':' + id, fs = JSON.stringify(S.companions[id] ? charSig(c) : { npc: { id: c.id, race: c.race, sex: c.sex, look: c.look, preset: c.preset }, name: c.name });
+      if (withChar || (this.folSig ||= {})[key] !== fs) { f.c = JSON.parse(fs); this.folSig[key] = fs; }
+      a.f.push(f);
+    }
+    return a;
+  }
+  gotAvatars(list) {
+    const seen = new Set();
+    for (const it of list || []) {
+      if (!it?.a || it.a.k === this.meKey) continue;
+      seen.add(it.id);
+      this.avatar(it.id, it.a);
+    }
+    for (const pid of [...this.players.keys()]) if (!seen.has(pid)) this.dropPlayer(pid);
+  }
+  avatar(pid, a) {
+    let R = this.players.get(pid);
+    if (!R) { R = { pid, fol: new Map() }; this.players.set(pid, R); }
+    R.key = a.k; R.name = clean(a.n, 20); R.av = a;
+    if (a.c) R.char = a.c;
+    for (const f of a.f || []) {
+      let F = R.fol.get(f.id);
+      if (!F) { F = {}; R.fol.set(f.id, F); }
+      F.av = f; if (f.c) F.char = f.c;
+    }
+    for (const [id, F] of R.fol) if (!(a.f || []).some((f) => f.id === id)) { this.dropModel(F); R.fol.delete(id); }
+  }
+  dropPlayer(pid) {
+    const R = this.players.get(pid);
+    if (!R) return;
+    this.dropModel(R);
+    for (const F of R.fol.values()) this.dropModel(F);
+    R.label?.remove();
+    this.players.delete(pid);
+  }
+  dropModel(R) { if (R.model) { this.g.r.scene.remove(R.model); disposeModel(R.model); R.model = null; R.modelKey = null; } }
+  // Draw one body (a player, or one of their party) where it was last said to be, moving smoothly to it.
+  drawBody(R, dt, here) {
+    const a = R.av, g = this.g;
+    if (!a || !R.char || a.m !== here) { if (R.model) R.model.visible = false; return false; }
+    const key = JSON.stringify(R.char);
+    if (!R.model || R.modelKey !== key) {
+      this.dropModel(R);
+      try {
+        const c = R.char.npc ? null : { ...R.char, equip: R.char.equip || {}, look: R.char.look || {} };
+        R.model = c ? modelForChar(c) : modelForChar({ id: R.char.npc.id, race: R.char.npc.race || 'human', sex: R.char.npc.sex, look: R.char.npc.look || {}, equip: {}, preset: R.char.npc.preset });
+      } catch (e) { console.warn('coop model', e); return false; }
+      R.modelKey = key;
+      R.model.position.set(a.x, a.y, a.z);
+      g.r.scene.add(R.model);
+    }
+    const M = R.model, k = Math.min(1, dt * 12);
+    if (Math.hypot(M.position.x - a.x, M.position.z - a.z) > 12) M.position.set(a.x, a.y, a.z);
+    else { M.position.x += (a.x - M.position.x) * k; M.position.y += (a.y - M.position.y) * k; M.position.z += (a.z - M.position.z) * k; }
+    let dr = a.r - M.rotation.y; while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2;
+    M.rotation.y += dr * k;
+    M.visible = true;
+    animate(M, dt, a.s || 'idle');
+    return true;
+  }
+  // The names over other players' heads.
+  drawLabel(R) {
+    const g = this.g, M = R.model;
+    if (!M?.visible || g.mode !== 'explore' || g.ui.modalOpen?.()) { if (R.label) R.label.style.display = 'none'; return; }
+    const host = document.getElementById('labels');
+    if (!host) return;
+    if (!R.label) { R.label = document.createElement('div'); R.label.className = 'coopname'; host.appendChild(R.label); }
+    const lvl = R.char?.lvl ? ` · Lv ${R.char.lvl}` : '', busy = R.av.mode === 'battle' ? ' ⚔' : R.av.mode === 'menu' || R.av.mode === 'dialogue' ? ' …' : '';
+    const t = `${R.name}${lvl}${busy}`;
+    if (R.label.textContent !== t) R.label.textContent = t;
+    const cam = g.r.camera;
+    this.v.set(M.position.x, M.position.y + 2.3, M.position.z).project(cam);
+    const P = g.player.body.pos, d = Math.hypot(M.position.x - P.x, M.position.z - P.z);
+    if (this.v.z > 1 || d > 60) { R.label.style.display = 'none'; return; }
+    R.label.style.display = '';
+    R.label.style.transform = `translate(${((this.v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - this.v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+  }
+
+  // ------------------------------------------------------------------ every frame
+  update(dt) {
+    const g = this.g;
+    if (!this.role || !g.S || !this.ready && this.guest) return;
+    // (by the real clock: a frame's dt is cut short on a slow device, and what is sent must not slow down with it)
+    const now = performance.now() / 1000, real = this.lastNow ? Math.min(1, Math.max(0, now - this.lastNow)) : dt;
+    this.lastNow = now;
+    this.avT += real; this.syncT += real;
+    if (this.avT >= AV_EVERY) {
+      const full = (this.fullT = (this.fullT || 0) + this.avT) > 3; // what everyone looks like, again now and then
+      if (full) this.fullT = 0;
+      this.avT = 0;
+      const mine = this.myAvatar(full);
+      if (this.host) {
+        const list = [{ id: 'host', a: mine }];
+        for (const [pid, P] of this.conns) if (P.ok && P.av) list.push({ id: pid, a: P.av });
+        for (const P of this.conns.values()) if (P.ok) c_send(P, { t: 'avs', time: g.S.t, list: list.filter((x) => x.id !== P.conn.peer) });
+        this.gotAvatars(list.filter((x) => x.id !== 'host'));
+      } else this.conn?.send({ t: 'av', a: mine });
+    }
+    if (this.syncT >= SYNC_EVERY) { this.syncT = 0; try { this.syncNow(); } catch (e) { console.error(e); } }
+    const here = this.mapId();
+    for (const R of this.players.values()) {
+      const shown = this.drawBody(R, dt, here);
+      for (const F of R.fol.values()) { if (!shown) { if (F.model) F.model.visible = false; } else { F.av && (F.av.m = R.av.m); this.drawBody(F, dt, here); } }
+      this.drawLabel(R);
+    }
+  }
+
+  // ------------------------------------------------------------------ the heartbeat
+  beat() {
+    const now = performance.now();
+    if (this.host) {
+      for (const P of [...(this.conns?.values() || [])]) {
+        if (now - P.heard > SILENT) { P.conn.onClose = P.conn.onData = null; P.conn.close(); this.gone(P); continue; }
+        c_send(P, P.ok && this.g.S ? { t: 'tk', time: this.g.S.t } : { t: 'hb' });
+      }
+    } else if (this.guest && this.conn) {
+      if (now - this.heard > SILENT) { this.lost('The host stopped answering: their connection dropped, or they closed the game.'); return; }
+      this.conn.send({ t: 'hb' });
+    }
+  }
+
+  // ------------------------------------------------------------------ chat
+  sendChat(text) {
+    const t = clean(text, 200);
+    if (!t || !this.role) return;
+    if (this.host) this.say({ from: this.meName, text: t });
+    else this.conn?.send({ t: 'chat', text: t });
+  }
+  say(c) { if (!this.host) return; this.toAll({ t: 'chat', c }); this.chatLine(c); }
+  sys(text) { this.chatLine({ sys: text }); }
+  chatLine(c) {
+    if (!c) return;
+    const line = { from: c.from ? clean(c.from, 20) : null, text: clean(c.text ?? c.sys, 200), sys: !!c.sys, t: Date.now() };
+    if (!line.text) return;
+    this.chat.push(line);
+    if (this.chat.length > CHAT_MAX) this.chat.shift();
+    this.g.ui.coopChat?.(line);
+  }
+  toAll(msg) { for (const P of this.conns?.values() || []) if (P.ok) c_send(P, msg); }
+
+  // ------------------------------------------------------------------ for the interface
+  roster() {
+    const out = [{ name: this.meName, you: true, host: this.host }];
+    if (this.host) for (const P of this.conns.values()) { if (P.ok) out.push({ name: P.name }); }
+    else for (const R of this.players.values()) out.push({ name: R.name, host: R.pid === 'host' });
+    return out;
+  }
+  statusText() {
+    if (!this.role) return '';
+    const n = this.host ? 1 + [...this.conns.values()].filter((P) => P.ok).length : 1 + this.players.size;
+    return `${this.host ? 'Hosting' : 'Online'} · ${this.code} · ${n} player${n > 1 ? 's' : ''}`;
+  }
+}
+function c_send(P, msg) { try { P.conn.send(msg); } catch { /* closed */ } }
+export { esc as coopEsc };

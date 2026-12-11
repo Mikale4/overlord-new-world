@@ -1754,6 +1754,38 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     capability) is used instead, as before; those accounts are separate from the repository's.
   - The protection is basic, as asked: the repository is public, so anyone could read the saves and the hashes.
     Don't use a password you use anywhere else.
+- **Online co-op** (`js/game/coop.js`, `js/game/coopsync.js`, `js/net/link.js`, `js/ui/coopui.js`; how it is built
+  and the plan for the rest in `docs/ONLINE.md`). Online Co-op on the title screen: up to 10 friends in one New
+  World at the same time, each with their own character. Built like the online play in Blockade and Knockback: the
+  browsers connect to each other directly (WebRTC through the free PeerJS service, which only introduces them), and
+  open worlds are listed on free public MQTT services. There is no game server and nothing to pay for.
+  - **Making and joining.** Make a new co-op world, then make your character for it: the world is open, and its
+    5-character code is in the bar at the top (the bottom-left corner on a phone). Friends join with the code, or
+    from the list of open worlds. The first time someone joins, you are asked at the top of the screen to let them in
+    or refuse (refused after 90 seconds unanswered). From then on they are a member and come in without asking.
+    Each makes their own new character for that world; characters from other games do not come in. Your name is your
+    account's if you are signed in, otherwise one you choose.
+  - **One world.** The host's game runs the world: its clock, the story, the teams, markets, nations, the boards. What
+    happens to the world reaches everyone within a second: who is alive and where, the world's flags and story
+    outcomes, chests, cleared places, the blocks anyone digs or builds, trees felled and growing back, the shops,
+    houses and lairs players own. How each person regards you, your quests, your bag and money, and your party stay
+    your own.
+  - **Seeing each other.** Everyone walks, rides and leads their followers in everyone else's world, with a name over
+    their head. Chat with Y, or in the co-op panel (click the bar, or System > co-op), which also shows who is here
+    and the world's members.
+  - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Sleeping,
+    travel, crafting and waiting happen at once (sleep heals as it does now), and a guest's clock follows the
+    host's.
+  - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
+    to your account's online slots). Any member can open it again from Online and host it. If a member comes in with
+    a newer copy than the host's (they played it since), the host takes theirs. A world runs in one place at a time:
+    opening it while someone else has it open sends you to join them instead.
+  - **When someone goes.** A player who leaves is gone from everyone's world at once, their character saved on their
+    device. If the host closes the world, the others are told at once; if the host's browser or connection just goes
+    away, within about 30 seconds. Nobody loses their character.
+  - **What it trusts.** Like Blockade and Knockback, it trusts each player's browser with their own character: it is
+    for friends. Some networks (school or work Wi-Fi, some mobile data) block these connections; players in a world can
+    see each other's IP address, as in any game played this way.
 - **Stuck?** The System menu's "Climb out" takes you back to the last open ground you stood on (sky overhead, not
   in water), at the cost of an hour, for the day something leaves you somewhere you can't walk out of.
 - **Climbing out of water.** Swimming up never lifts you over an edge as high as the water's surface, so pushing
@@ -3933,6 +3965,12 @@ Levels are not on the list: you need what the things above need, and no more.
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
+- **Online co-op is the first step** (see docs/ONLINE.md). Not yet: story events reaching guests (the host's game
+  plays them out; guests find what came of them but are not asked to take part), monsters shared between players
+  (each player meets their own), parties between players, battles together, fighting other players, the co-op
+  rules for death and for where a full rest is allowed, votes, and stopping a player buying premises another player
+  owns.
+
 - **The workers' raid happens on its one night.** You can come in late (until half past one), by the doors, or by
   Gate from inside the Tomb as its guest, but not on another night: the story fixes it. Dragon Hunt's second way in
   is never found, as in the story.
@@ -4065,7 +4103,8 @@ js/game/                 Game (modes, exploration, interaction, saves), entities
                          dialogue, story scenes, battle view, the notice meter (noticeview.js), save files
                          (saveio.js), accounts (account.js), inside the Tomb (tomb.js), a floor's people at their days
                          (household.js), the Ninth and Sixth Floors' life (ninth.js, sixth.js), the other
-                         floors a guest is taken to, their arches and who may enter (floor.js)
+                         floors a guest is taken to, their arches and who may enter (floor.js), co-op worlds
+                         (coop.js) and what they share (coopsync.js)
 js/rpg/                  characters, levelling and prerequisites, the combat engine and battle traits,
                          careers, NPC creation, Nazarick relations, travel abroad, the guild base, sizing up
                          a fight (threat.js), the rival teams (rivals.js), the war on the Katze Plains (war.js),
@@ -4084,12 +4123,16 @@ js/data/                 races, classes, abilities, items, monsters, blocks, the
                          (nazarick_folk.js, their records in canon_db.js), how a floor's days are kept
                          (household.js), the Ninth and Sixth Floors' people and days (ninth_folk.js,
                          sixth_folk.js), the keepers of the other floors (deep_folk.js)
-js/ui/                   all menus and screens, the mini-map and town maps (minimap.js)
+js/ui/                   all menus and screens, the mini-map and town maps (minimap.js), the co-op screens
+                         (coopui.js)
+js/net/link.js           online co-op's connections (PeerJS) and the list of open worlds (MQTT)
 js/cine/                 the cinematic and world-event engine: scene format and validator (format.js), compiler
                          (compile.js), player (player.js), ground changes (terrain.js), registry (registry.js), world
                          events (world.js), the developer stage (stage.js), demonstration scenes (scenes/)
 docs/CINEMATICS.md       the scene-definition format and the engine's API
-docs/ONLINE.md           the plan for playing online with others (co-op worlds, fighting players, votes): not built yet
+docs/ONLINE.md           online co-op: how it is built, what is done, and the plan for the rest (fighting players,
+                         death, votes)
+vendor/                  three.js, PeerJS and MQTT.js, served with the game
 docs/ROBLOX.md           the Roblox version (paused) and what was built for it under tools/roblox
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch
 tests/                   headless tests (node --test)

@@ -6,25 +6,62 @@ written for the Roblox version (paused; see ROBLOX.md) and now belongs to the we
 
 ## How it is built
 
-- **The brain runs on a server, the picture in each player's browser.** Each co-op world has its own small server
-  that holds the world and its save and decides every outcome; players' browsers draw the world, the characters and
-  the menus, and send what the player pressed. A cheater can only press buttons, not change results. Walking stays in
-  the browser so it stays smooth, and the server checks where players say they are.
-- **The same rules, unchanged.** The server runs the game's own JavaScript (everything under `js/` except drawing,
-  sound and menus), so a change to the rules reaches online play at once and the game's tests cover both.
-- **Where it runs:** a Cloudflare Durable Object per co-op world, next to the save program the accounts already use
-  (`server/worker.js`). Players connect to it over a WebSocket. It sleeps when nobody is in the world, which is also
-  when the world stops (see Offline activities).
-- **Saves.** Solo worlds are saved as now: on the device, or in the account's slots. A co-op world is saved by its
-  server, together with a snapshot at each dawn for rewinds.
-- **(open)** Whether Cloudflare's free plan is enough for the world servers, or the paid Workers plan is needed.
-- The website stays on GitHub Pages; online play needs an account.
+Built the way the online play in Blockade and Knockback is: **the players' browsers connect to each other
+directly.** No server of the game's own, nothing to pay for. (An earlier plan, a server per world on Cloudflare,
+was dropped for this.)
 
-## Build order
+- **Connections.** WebRTC through PeerJS: the free PeerJS service only introduces the browsers to each other, then
+  they talk directly. **Open worlds are listed** on two free public MQTT brokers: each host keeps a short note there
+  (the world's name, its host's name, how many are in it, the day), which the broker deletes by itself when the
+  host's browser goes away. Joining by code still works when the list cannot be reached. Both libraries come with
+  the game (`vendor/peerjs`, `vendor/mqtt`).
+- **The host's browser runs the world.** Whoever opens a co-op world hosts it, and up to 9 others join with its
+  5-character code. The host's game runs the world's clock and everything the world does on its own: the director
+  and its story events, rival guilds and adventurer teams, markets, nations, the boards, the world's hourly and
+  daily changes. Each player's own character, party, bag, money, quests and relationships are worked out in their
+  own browser, exactly as in solo.
+- **What is shared** (`js/game/coopsync.js`) is the world, kept apart from each player's own things:
+  - the people of the world: where they are, alive or dead, their work (how each one regards *you* stays yours);
+  - the world's flags (your own ones stay yours: who you have met, your shops, your sparring wins);
+  - chests, teams, nations, markets, relations, story outcomes, cleared places and their kills, the boards, shop
+    stock, rumours and the chronicle;
+  - the blocks changed in the borderlands, and the trees growing back.
 
-1. One co-op world on its server: the rules running there, one player connecting, walking and fighting through it.
-2. The worlds menu, the party before the game, invites and joining (up to 10).
-3. The co-op rules: time, battles, fighting players, death, offline activities, commissions, guilds and lairs, votes.
+  Changes go out as small differences once a second, both ways; the host passes on what a guest changed. What
+  players own and have built (shops, guild houses, lairs) shows in everyone's world.
+- **Everyone sees everyone**, ten times a second: walking, riding, with their followers, a name over each head.
+  Chat with Y, or in the co-op panel.
+- **Saves.** A co-op world is saved on each member's device, in a slot of its own, apart from solo saves and from
+  account sync. Any member can open it again and host it. When a member joins with a newer copy than the host's
+  (they played it since), the host takes theirs.
+- **Who gets in.** A player is known by their account (signed in) or by a name they choose on that device. The
+  first time someone joins, the host is asked to let them in; after that they are a member (up to 10) and come in
+  without asking.
+- **When the host goes.** If the host closes the world, the others are told at once; if the host's browser or
+  connection just goes away, within about 30 seconds (a heartbeat on its own timer). Everyone keeps their character.
+- **Trust.** As in Blockade and Knockback, the game trusts the players' browsers: a guest's browser could lie about
+  its own character. It is meant for friends.
+- **Weak spots.** Some networks (school or work Wi-Fi, some mobile data) block WebRTC; the free services can be down
+  for a while. Players in a world can see each other's IP address, as in any game played this way.
+- Files: `js/net/link.js` (connections; the list of open worlds), `js/game/coop.js` (hosting, joining, the clock,
+  everyone's places, chat, the heartbeat), `js/game/coopsync.js` (what is shared), `js/ui/coopui.js` (the screens),
+  `tests/coop.test.mjs`.
+- For tests, `window.OVERLORD_NET` points the game at a local PeerJS server and MQTT broker, or `{ local: true }`
+  links pages of one browser with no network.
+
+## Build order, and where it stands
+
+1. **Done:** co-op worlds on the web. Making one; hosting it; the list of open worlds; joining by code; letting a
+   player in or refusing; each player's own character in one world; seeing each other; the shared world (people,
+   flags, blocks, chests, story outcomes, what players own); chat; saving on every member's device; any member
+   hosting; the newer copy winning; the host leaving or vanishing.
+   The co-op clock (see Time) is in: it never stops or jumps, a guest's clock follows the host's, and sleeping,
+   travel and crafting happen at once. Not yet: the rules for *where* a full rest is allowed (the bedroll), the
+   once-a-day limits.
+2. **Next:** story events reaching guests who are there (now the host's game runs them: guests see what came of
+   them but are not asked to take part); monsters shared (now each player has their own); parties between players;
+   battles together; fighting players; death; votes; stopping a player buying premises another player owns.
+3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
 ## The main menu: worlds
@@ -36,13 +73,14 @@ written for the Roblox version (paused; see ROBLOX.md) and now belongs to the we
 ## Co-op worlds
 
 ### The party before the game
-- Before the game, players form a **party** of up to **10** people in the game's opening menu: each needs an
-  account (the game's accounts, which already exist), and the host invites the others by account name or with a link,
-  then creates the world. This is not the adventuring party inside the world.
+- A co-op world has up to **10** members. **As built:** its founder makes it from Online on the title screen, then
+  gives friends its code (or they find it in the list of open worlds); the host lets each new player in once. A
+  player is known by their account if signed in, otherwise by a name chosen on that device. (The first plan: a
+  party formed before the game, invited by account name or link, every member with an account.)
 - The host creates the world. Everyone then makes a **new starting character for that world**; characters from solo
   worlds do not come in.
-- **Any member can open the world**, with or without the host. If two members open it at the same time they join
-  the same world server: a world never runs twice.
+- **Any member can open the world**, with or without the host. A world never runs twice: it keeps its code, and a
+  member who tries to open it while someone else has it open is told to join it with that code instead.
 - A member playing while the others are away moves the world on for everyone. That is accepted.
 
 ### Inside the world

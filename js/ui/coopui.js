@@ -1,0 +1,175 @@
+// The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
+// from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
+import { el, esc } from './dom.js';
+import { Dir, isLocal, validCode } from '../net/link.js';
+import { MAX_MEMBERS } from '../game/coop.js';
+
+export function installCoopUI(UI) {
+  const P = UI.prototype;
+
+  // ------------------------------------------------------------------ Online, from the title
+  P.openCoop = function openCoop(note = '') {
+    const g = this.g, C = g.coop, me = C.me(), signed = !!g.cloud?.account;
+    const worlds = C.worlds();
+    const m = this.open('wide coop', `<h2>Online co-op</h2>
+      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Whoever opens a world hosts it; the others join with its code. Every world here is saved on each player's device, and any member can open it again.</p>
+      ${note ? `<p class="bad">${esc(note)}</p>` : ''}
+      <h3>You</h3>
+      ${signed ? `<p>Playing as <b>${esc(me.name)}</b> (your account).</p>` : `<div class="row"><label>Your name <input id="coopname" maxlength="20" value="${esc(me?.name || '')}" placeholder="what others see"></label>${me ? '' : '<small class="muted">Sign in on the title screen to use your account\'s name.</small>'}</div>`}
+      <h3>Your co-op worlds</h3>
+      ${worlds.length ? `<div class="col">${worlds.map((w) => `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · Day ${w.meta.day} · ${esc(this.ago(w.meta.real))}</small>
+        <div class="row"><button class="btn primary" data-host="${esc(w.id)}">Open it</button></div></div>`).join('')}</div>` : '<p class="muted">None yet.</p>'}
+      <div class="row"><input id="coopnew" maxlength="32" placeholder="New world's name"><button class="btn" data-new>Make a new co-op world</button></div>
+      <h3>Join a world</h3>
+      <div class="row"><input id="coopcode" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;width:7em"><button class="btn primary" data-join>Join</button></div>
+      <div data-list class="col"></div>
+      <p class="fine">Your browsers connect to each other directly (WebRTC); the free PeerJS service only introduces you, and open worlds are listed on free public MQTT services (a world's name, its host's name and how many are in it, nothing else). Like any game played this way, the players in your world can see your IP address. Some school, work or mobile networks block these connections.${isLocal() ? ' (Test mode: this browser only.)' : ''}</p>
+      <div class="row"><button class="btn" data-close>Back</button></div>`, { onClose: () => { Dir.stopBrowse(); Dir.onChange = null; } });
+    const name = () => {
+      if (signed) return C.me();
+      const v = m.querySelector('#coopname')?.value || '';
+      try { return C.setName(v); } catch (e) { this.toast(e.message); m.querySelector('#coopname')?.focus(); return null; }
+    };
+    const list = m.querySelector('[data-list]');
+    const fill = () => {
+      if (!list.isConnected) return;
+      const rooms = [...Dir.rooms.values()].sort((a, b) => b.ts - a.ts);
+      list.innerHTML = Dir.state === 'up'
+        ? (rooms.length ? `<h4>Open worlds</h4>${rooms.map((r) => `<div class="pcard"><b>${esc(r.name)}</b> <small>hosted by ${esc(r.host)} · ${r.n}/${r.max} in it · Day ${r.day}</small> <button class="btn small" data-code="${esc(r.code)}">Join</button></div>`).join('')}` : '<p class="muted">No open worlds listed right now. A friend can give you their world\'s code.</p>')
+        : Dir.state === 'down' ? '<p class="muted">The list of open worlds can\'t be reached right now. Joining by code still works.</p>' : '<p class="muted">Looking for open worlds…</p>';
+      this.bind(list, '[data-code]', (d) => { const who = name(); if (who) this.coopJoin(d.code); });
+    };
+    Dir.onChange = fill; Dir.browse(); fill();
+    this.bind(m, '[data-host]', (d) => { if (!name()) return; this.coopOpenSaved(d.host); });
+    this.bind(m, '[data-new]', () => {
+      if (!name()) return;
+      const wn = m.querySelector('#coopnew').value.trim() || `${C.me().name}'s world`;
+      this.close(true); Dir.stopBrowse();
+      this.showCreate({ coopNew: C.newWorld(wn) });
+    });
+    this.bind(m, '[data-join]', () => {
+      const code = (m.querySelector('#coopcode').value || '').trim().toUpperCase();
+      if (!validCode(code)) { this.toast('A world\'s code is 5 letters and numbers.'); return; }
+      if (name()) this.coopJoin(code);
+    });
+  };
+
+  // Open one of your co-op worlds and host it.
+  P.coopOpenSaved = function coopOpenSaved(id) {
+    const g = this.g, S = g.coop.savedWorld(id);
+    if (!S) { this.toast('That world\'s save could not be read.'); return; }
+    this.close(true); Dir.stopBrowse(); this.setScreen(null);
+    g.loadState(S);
+    this.coopHost(true);
+  };
+  // (opening a saved world that someone else has open: back to Online, its code ready to join)
+  P.coopHost = function coopHost(fromSaved = false) {
+    const g = this.g, code = g.S?.coop?.code;
+    this.toast('Opening your world to others…');
+    g.coop.openHost().then((c) => { if (c) this.coopChanged(); }).catch((e) => {
+      if (fromSaved && /open already/.test(e.message || '')) {
+        g.toTitle();
+        this.openCoop(e.message);
+        const i = this.modal?.querySelector('#coopcode'); if (i && code) i.value = code;
+        return;
+      }
+      this.message('Couldn\'t open the world', `${e.message || e}\n\nYou can go on playing it alone: it is saved as a co-op world, and you can open it again from the System menu.`);
+    });
+  };
+
+  // Join by code: wait to be let in, then your character in it (or a new one).
+  P.coopJoin = function coopJoin(code) {
+    const g = this.g, C = g.coop;
+    const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">Connecting…</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
+    const st = (t) => { const p = m.querySelector('[data-st]'); if (p) p.textContent = t; };
+    this.bind(m, '[data-cancel]', () => { C.leave(true); this.close(true); this.openCoop(); });
+    Dir.stopBrowse();
+    C.join(code, {
+      waiting: (t) => st(t),
+      denied: (why) => { if (this.modal === m) this.close(true); if (g.mode === 'create') this.showTitle(); this.openCoop(why); },
+      create: (W, go) => {
+        this.close(true); this.setScreen(null);
+        this.toast(`Make your character for ${W.name}.`, 5000);
+        this.showCreate({ coopJoin: W, go });
+      },
+    }).then(() => st('Connected. Waiting for the host…')).catch((e) => { if (this.modal === m) this.close(true); this.openCoop(e.message || String(e)); });
+  };
+
+  // ------------------------------------------------------------------ the host: let someone in?
+  // A small bar at the top (not a window: it must not take over whatever the host is in the middle of).
+  P.coopAsk = function coopAsk(name, cb) {
+    const box = el('div', 'coopask', `<span><b>${esc(name)}</b> wants to join your world.</span><button class="btn small primary" data-y>Let in</button><button class="btn small" data-n>Refuse</button>`);
+    this.root.appendChild(box);
+    this.g.sfx('toast');
+    const done = (yes) => { box.remove(); cb(yes); };
+    box.querySelector('[data-y]').onclick = () => done(true);
+    box.querySelector('[data-n]').onclick = () => done(false);
+    setTimeout(() => { if (box.isConnected) done(false); }, 90000);
+  };
+
+  // ------------------------------------------------------------------ online: the bar, the people, the chat
+  P.coopChanged = function coopChanged() {
+    const g = this.g, C = g.coop;
+    let bar = this.coopBar;
+    document.body.classList.toggle('coop', C.on);
+    if (!C.on) { bar?.remove(); this.coopBar = null; this.chatBox?.remove(); this.chatBox = null; return; }
+    if (!bar) {
+      bar = this.coopBar = el('div', 'coopbar');
+      bar.onclick = () => this.openCoopPanel();
+      this.root.appendChild(bar);
+    }
+    bar.textContent = C.statusText();
+  };
+  P.openCoopPanel = function openCoopPanel() {
+    const g = this.g, C = g.coop, W = g.S?.coop;
+    if (!g.S) return;
+    if (g.mode === 'explore') g.mode = 'menu';
+    const people = C.on ? C.roster() : [];
+    const m = this.open('coop', `<h2>${esc(W?.name || 'Co-op')} <small>${C.on ? esc(C.statusText()) : 'not online'}</small></h2>
+      ${C.on ? `<p>${C.host ? `Your world is open. Its code is <b class="code">${esc(C.code)}</b>: give it to the friends you want in.` : `In ${esc(C.hostName || 'the host')}'s world.`}</p>
+      <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
+      <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
+      ${C.on ? `<h3>Chat</h3><div class="coopchat-log">${C.chat.slice(-30).map((l) => this.chatHTML(l)).join('')}</div>
+      <form class="row" data-say><input maxlength="200" placeholder="Say something" style="flex:1"><button class="btn">Send</button></form>` : ''}
+      <div class="row">${C.on ? '<button class="btn danger" data-leave>Leave online play</button>' : '<button class="btn primary" data-open>Open this world to others</button>'}<button class="btn" data-close>Close</button></div>`);
+    const log = m.querySelector('.coopchat-log'); if (log) log.scrollTop = 1e6;
+    const f = m.querySelector('[data-say]');
+    if (f) f.addEventListener('submit', (e) => { e.preventDefault(); const i = f.querySelector('input'); C.sendChat(i.value); i.value = ''; });
+    this.bind(m, '[data-leave]', () => {
+      const host = C.host;
+      C.leave();
+      this.close();
+      this.toast(host ? 'Your world is closed to others. You play on alone; it is saved.' : 'You left. Your character is saved on this device.', 5000);
+      if (!host) g.toTitle();
+    });
+    this.bind(m, '[data-open]', () => { this.close(); this.coopHost(); });
+  };
+  P.chatHTML = function chatHTML(l) { return l.sys ? `<div class="sys">${esc(l.text)}</div>` : `<div><b>${esc(l.from)}:</b> ${esc(l.text)}</div>`; };
+  // a line said: shown at the side for a while, and in the panel
+  P.coopChat = function coopChat(line) {
+    const g = this.g;
+    let box = this.chatBox;
+    if (!box || !box.isConnected) { box = this.chatBox = el('div', 'coopchat'); this.root.appendChild(box); }
+    const d = el('div', line.sys ? 'sys' : '', line.sys ? esc(line.text) : `<b>${esc(line.from)}:</b> ${esc(line.text)}`);
+    box.appendChild(d);
+    while (box.children.length > 6) box.firstChild.remove();
+    setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 600); }, 12000);
+    if (!line.sys) g.sfx('toast');
+    const log = this.modal?.querySelector('.coopchat-log');
+    if (log) { log.insertAdjacentHTML('beforeend', this.chatHTML(line)); log.scrollTop = 1e6; }
+    this.coopChanged();
+  };
+  // Y: say something
+  P.openChatInput = function openChatInput() {
+    const g = this.g;
+    if (!g.coop.on || this.chatIn) return;
+    const f = this.chatIn = el('form', 'coopsay', '<input maxlength="200" placeholder="Say something (Enter to send, Esc to cancel)">');
+    this.root.appendChild(f);
+    const i = f.querySelector('input');
+    const done = () => { f.remove(); this.chatIn = null; g.input.clearMove?.(); };
+    f.addEventListener('submit', (e) => { e.preventDefault(); g.coop.sendChat(i.value); done(); });
+    i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') done(); });
+    i.addEventListener('blur', () => setTimeout(done, 100));
+    setTimeout(() => i.focus(), 0);
+  };
+}

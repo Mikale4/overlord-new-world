@@ -108,14 +108,12 @@ Not built in Stage 2:
 - **Named characters:** the story's named residents of these floors have no figures there (Shalltear, Kyouhukou,
   Nigredo, Demiurge and the Evil Lords, Victim, Rubedo, Titus, Pandora's Actor). This game does not draw new figures
   of the story's named characters; its own residents hold those posts.
-- **Rooms:**
-  - the surface mausoleum;
-  - the catacombs' traps and their full maze;
-  - Snowball Earth beyond the dome;
-  - the Ninth Floor's shops and Guest Room;
-  - the Treasury beyond its door;
-  - Lemegeton as a room of its own;
-  - the Throne Room for a guest.
+- **Rooms:** built since (README, *The rest of the Tomb, as a guest*): the surface mausoleum and its doors, the
+  catacombs' mazes and traps (ten small mazes a floor and three kinds of trap, not the story's great labyrinth),
+  Snowball Earth, the Ninth Floor's Beauty Parlor, Photo Studio Tabula and Guest Room, the Treasury beyond its
+  door, and the Throne Room for a guest. Still not built:
+  - Lemegeton as a room of its own (the Tenth Floor's Hall of Statues stands for it);
+  - the Ninth Floor's other facilities, and 17 of the 41 members' doors.
 
 Built before Stage 2 (`js/world/tomb.js`):
 - **Fourth Floor:** the underground lake, with Gargantua.

@@ -4287,7 +4287,8 @@ These are honestly missing or only partial. None of them has a button pretending
   - **Missing people:**
     - The named characters who live on the floors built in Stage 2 have no figures there (listed under *The rest
       of the Tomb, as a guest*); characters of this game's own hold their posts.
-    - On the Ninth Floor only 4 of the 41 General Maids are there. On the Sixth, only Fenrir of Aura's beasts is
+    - On the Ninth Floor only 4 of the 41 General Maids are there (8 more have records only). On the Sixth, of
+      Aura's beasts only Fenrir is the story's; the other three there are this game's own, and Quadracile is not
       there.
   - **The Guardians in the Throne Room** stand in place and have a few lines each, not conversations.
   - **The canon timeline** (the Sorcerer Kingdom and so on) still runs its course whatever side you take.

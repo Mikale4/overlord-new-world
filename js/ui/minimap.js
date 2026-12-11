@@ -175,6 +175,11 @@ export function questTargets(g) {
   }
   // world events you have heard of and may still see (js/cine/world.js)
   for (const t of cineTargets(g)) out.push({ q: { id: 'cine_' + t.ev.id }, n: ++n, col: QUEST_COLS[(n - 1) % QUEST_COLS.length], x: t.x, z: t.z, title: t.title, what: t.what, quarry: null, night: false, d: t.d, dir: H.bearing(P.x, P.z, t.x, t.z) });
+  // co-op: the players whose wanted posters you hold, where their trail is now (game/coopwanted.js)
+  for (const t of g.coop?.wanted?.targets?.() || []) {
+    const on = t.x != null;
+    out.push({ q: { id: 'hunt_' + t.key }, n: ++n, col: QUEST_COLS[(n - 1) % QUEST_COLS.length], x: t.x, z: t.z, title: t.title, what: t.what, quarry: null, night: false, d: on ? Math.hypot(t.x - P.x, t.z - P.z) : null, dir: on ? H.bearing(P.x, P.z, t.x, t.z) : null });
+  }
   return out;
 }
 // "about 140 paces south" (or "here").

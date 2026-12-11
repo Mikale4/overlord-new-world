@@ -1598,8 +1598,13 @@ export class UI {
         <p>${esc(q.desc)}</p>${q.kind === 'hunt' ? `<p class="muted"><small>${esc(KT.tierName(KT.tierOf(q)))}${q.tier ? '' : ' rank'} · ${esc(KT.levelText(q))}</small></p>` : ''}<p class="hl">${esc(Q.questProgressText(q, ctx))}${Q.questReady(q, ctx) ? ' — ready to report' : ''}</p>${(() => { const t = where.get(q); return t?.what ? `<p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span>${esc(t.what)}${t.x != null ? ` — ${howFar(t)}` : ''}.</p>` : ''; })()}
         ${q.race && S.teams[q.race.team] ? `<p class="warn">Racing ${esc(RV.nameIn(S.teams[q.race.team]))}: they mean to report by ${fmtDate(q.race.until)}, ${fmtClock(q.race.until)}. Whoever reports first is paid.</p>` : ''}
         ${q.kind === 'saga' ? '' : `<button class="btn danger" data-ab="${q.id}">Abandon</button>`}</div>`).join('') : '<p class="muted">No active quests. The Adventurers\' Guild in E-Rantel posts requests every morning; people may ask you for help too.</p>'}
+      ${(() => { // co-op: the wanted players you hunt (game/coopwanted.js)
+        const hs = questTargets(g).filter((t) => String(t.q.id).startsWith('hunt_'));
+        return hs.map((t) => `<div class="qcard wanted"><b>${esc(t.title)}</b><small>A wanted player's poster, from the Guild's board</small><p>Bring them in (beat them in a town) or kill them (beat them anywhere else), and the town pays you.</p><p class="qwhere"><span class="qn" style="background:${t.col}">${t.n}</span> ${esc(t.what)}${t.x != null ? ` (${esc(howFar(t))})` : ''}</p><button class="btn danger" data-hdrop="${esc(t.q.id.slice(5))}">Give up</button></div>`).join('');
+      })()}
       <p class="muted">Completed: ${S.questsDone.length}</p>`;
     this.bind(body, '[data-ab]', (d) => { const q = S.quests.find((x) => x.id === d.ab); if (q) g.failQuest(q, 'Abandoned.'); this.renderTab(); });
+    this.bind(body, '[data-hdrop]', (d) => { g.coop?.wanted?.drop(d.hdrop); this.renderTab(); });
   }
   tab_journal(body) {
     const S = this.g.S;
@@ -2438,11 +2443,13 @@ export class UI {
       ${S.rank === 'none' ? '<p class="warn">You must register with the guild (speak to the receptionist) before taking requests.</p>' : `<p>Your rank: <b>${esc(Q.rankName(S.rank))}</b>. You may take requests up to one rank above yours, at your own risk.${S.rank === 'adamantite' ? ' Sealed requests, above Adamantite, are yours to take as the guild opens each tier to you.' : ''} Your party's level: ${Math.round(plv)}.</p>`}
       <div class="board">${reqs.map(([q, i]) => card(q, i)).join('') || '<p class="muted">The board is bare. New requests are posted each morning.</p>'}</div>
       ${wanted.length ? `<h3>Wanted</h3><div class="board">${wanted.map(([q, i]) => card(q, i)).join('')}</div>` : ''}
+      ${this.wantedBoardHTML?.() || ''}
       ${this.hireBoardHTML?.() || ''}
       ${S.takenLog.length ? `<p class="muted">Recently taken by other teams: ${S.takenLog.slice(-4).map((t) => `${esc(t.team)} — ${esc(t.title)}`).join('; ')}</p>` : ''}
       <div class="row"><button class="btn" data-close>Close</button></div>`);
     this.bind(m, '[data-take]', (d) => { const q = S.board[+d.take]; if (q) { g.acceptQuest(q); this.toast('Accepted: ' + q.title); this.openBoard(); } });
     this.bind(m, '[data-hire]', (d) => { this.close(true); this.syncMode?.(); this.hireAsk(d.hire); }); // (co-op: game/coophire.js)
+    this.bind(m, '[data-hunt]', (d) => { const why = g.coop.wanted.take(d.hunt); this.toast(why || 'Poster taken: the trail is on your map.', 4000); this.openBoard(); }); // (co-op: game/coopwanted.js)
   }
   openShop(npc, shopId) {
     const g = this.g, S = g.S, shop = SOC.SHOPS[shopId];

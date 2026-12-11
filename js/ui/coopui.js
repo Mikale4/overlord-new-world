@@ -9,6 +9,7 @@ import { ITEMS } from '../data/items.js';
 import { SPEEDS, needed } from '../game/coopvote.js';
 import { ACTS, carried, KO_SHARE, PICK_SHARE } from '../game/coopaway.js';
 import { termsText, priceOf, whyText, MAX_N, MAX_PER, MAX_DAYS } from '../game/coophire.js';
+import { markWords, WANTED_KARMA } from '../game/coopwanted.js';
 import { fmtCoins } from '../core/math.js';
 import { fmtDay, fmtClock } from '../sim/time.js';
 
@@ -139,6 +140,7 @@ export function installCoopUI(UI) {
       ${C.online ? this.partyHTML() : ''}
       ${C.online ? this.worldVoteHTML() : ''}
       ${this.bandHTML()}
+      ${this.wantedHTML()}
       ${this.awayHTML()}
       ${this.hireHTML()}
       <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
@@ -172,6 +174,24 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-hgo]', (d) => { C.hire.letGo(d.hgo); this.toast('You let them go. The Guild gives back what they did not earn.', 3500); });
     this.bind(m, '[data-bleave]', () => { const b = C.guild.mine(); if (b && confirm(`Leave ${b.name}?`)) { C.guild.leave(); this.toast(`You leave ${b.name}.`, 3000); } });
     this.bind(m, '[data-bout]', (d) => { const n = C.nameOf(d.bout); if (confirm(`Put ${n} out?`)) { C.guild.putOut(d.bout); this.toast(`${n} is put out.`, 3000); } });
+    this.bind(m, '[data-hdrop]', (d) => { const h = C.wanted.hunts()[d.hdrop]; if (h && confirm(`Give up the hunt for ${h.name}?`)) { C.wanted.drop(d.hdrop); this.openCoopPanel(); } });
+  };
+  // Players on the wanted posters (game/coopwanted.js): your own poster, if you are on them, and the hunts you are on.
+  P.wantedHTML = function wantedHTML() {
+    const g = this.g, W = g.coop.wanted, w = W.mine(), up = W.entry(g.coop.meKey);
+    const me = w && up ? `<p class="warn">You are on the wanted posters, for ${esc(up.why.join('; '))}. The town pays ${fmtCoins(up.reward.coin)} to whoever brings you in or kills you, and other players can take the poster and hunt you, even while you are away. Your fine is ${fmtCoins(w.fine)}: pay it at any guard post and the posters come down.</p>`
+      : `<p class="muted">You are not on the wanted posters. A murder that people see (of anyone, a player too) puts you on them until that town's bounty is paid, and so does karma sunk to ${WANTED_KARMA} (Extremely Evil).</p>`;
+    const hunts = Object.entries(W.hunts()).filter(([k]) => W.up(k)).map(([k, h]) => `<div class="pcard"><b>${esc(h.name)}</b> <small>last seen ${esc(markWords(g, h.mark))}${h.legs ? ` · the trail has moved ${h.legs} time${h.legs > 1 ? 's' : ''}` : ''}</small> <button class="btn small" data-hdrop="${esc(k)}">Give up</button></div>`).join('');
+    return `<h3>Wanted</h3>${me}${hunts ? `<p>Your hunts (the trail is on your map, with your quests):</p><div class="col">${hunts}</div>` : ''}`;
+  };
+  // the Guild's board: the players on the wanted posters (game/coopwanted.js)
+  P.wantedBoardHTML = function wantedBoardHTML() {
+    const g = this.g, C = g.coop;
+    if (!g.S?.coop || !C?.online || !C.wanted) return '';
+    const W = C.wanted, list = W.posters(), held = W.hunts();
+    const card = (x) => `<div class="qcard wanted"><b>Wanted: ${esc(x.name)}</b><small>Level ${x.lvl} · the town pays ${fmtCoins(x.reward.coin)} · ${x.reward.pts} pts</small><p>For ${esc(x.why.join('; '))}. Bring them in (beat them in a town) or kill them (beat them anywhere else).</p><p class="muted"><small>Last seen ${esc(markWords(g, x.at))}${x.at?.t != null ? ` (${esc(fmtDay(x.at.t))}, ${esc(fmtClock(x.at.t))})` : ''} · ${x.online ? 'in the world now' : 'away: their character can be caught'}</small></p><button class="btn" data-hunt="${esc(x.key)}" ${held[x.key] ? 'disabled' : ''}>${held[x.key] ? 'Poster taken: the trail is on your map' : 'Take the poster'}</button></div>`;
+    const mine = W.mine() ? '<p class="warn">Your own poster is up here too. Pay your fine at any guard post to take it down.</p>' : '';
+    return `<h3>Wanted players</h3>${mine}${list.length ? `<div class="board">${list.map(card).join('')}</div>` : '<p class="muted">No other player in this world is on the posters.</p>'}`;
   };
   // (the Guild and Lair tabs, in a co-op world) the players in yours
   P.coopBandLine = function coopBandLine() {
@@ -437,7 +457,8 @@ export function installCoopUI(UI) {
     const g = this.g, A = g.coop.away, e = A.entry(key), name = e?.name || 'them';
     const town = g.coop.pvp.inTown(), coin = A.takenToday(key) ? 0 : Math.floor(carried(e) * KO_SHARE);
     const what = `Their party fights on Auto. They never die: beaten, they are carried back to where they last slept${coin ? `, and ${fmtCoins(coin)} of their purse (${Math.round(KO_SHARE * 100)}%) is yours` : A.takenToday(key) ? ', and you have had money from them today already' : ''}. If you lose, it is as losing to ${name}: ${town ? 'knocked out to the inn' : 'down where you fall (half your coin spills)'}.`;
-    g.ui.choice?.(`Attack ${name}'s character? ${what}${town ? ' This is a town: it is assault, a crime the guards punish if they see it.' : ''}`, [
+    const hunt = g.coop.wanted?.hunting(key); // (game/coopwanted.js) you hold their wanted poster: no crime, and it brings them in
+    g.ui.choice?.(`Attack ${name}'s character? ${what}${hunt ? ` You hold ${name}'s wanted poster: beating it brings them in, the town pays you, and it is no crime.` : town ? ' This is a town: it is assault, a crime the guards punish if they see it.' : ''}`, [
       { label: `Attack ${name}`, fn: () => { const why = A.attack(key); if (why) this.toast(why); } },
       { label: 'Leave them be', fn: () => {} },
     ]);

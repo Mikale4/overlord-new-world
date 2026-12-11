@@ -29,6 +29,9 @@ export const SHARED = {
   coopJobs: 1,
   // who is in which player's guild or lair (game/coopguild.js)
   coopBands: 1,
+  // players on the wanted posters, and who has been brought in (game/coopwanted.js)
+  coopWanted: 1,
+  coopCaught: 1,
 };
 // How one person of the world regards one player: kept by each player for themself.
 export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled', 'discount', 'argued', 'toldRumors', 'sparred', 'chat', 'gossip', 'views', 'plateShown', 'talk', 'robbed']);

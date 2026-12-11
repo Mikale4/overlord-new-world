@@ -12,7 +12,8 @@
 //   - running from it ends it for both.
 // The law: an attack on a player in a town is assault (game.js crime: the guards' senses, a bounty, karma), unless
 // they attacked you first. Killing a player who did not attack you first, outside a town, is murder (karma, and a
-// bounty if anyone saw). Defending yourself costs nothing. (Players on the wanted posters: not built yet.)
+// bounty if anyone saw). Defending yourself costs nothing. Attacking someone whose wanted poster you hold is no crime,
+// and beating them brings them in (game/coopwanted.js).
 import * as CH from '../rpg/character.js';
 
 export const ASK_MS = 8000; // how long to wait for the other game to answer an attack
@@ -66,8 +67,9 @@ export class CoopPvp {
   }
   confirm(key) {
     const g = this.g, R = this.C.person(key), name = R?.name || 'them';
-    const town = this.inTown(), first = selfDefence(this.S.coopStruck, key, Date.now());
+    const town = this.inTown(), first = selfDefence(this.S.coopStruck, key, Date.now()), hunt = this.C.wanted?.hunting(key);
     const law = first ? `${name} attacked you first: whatever happens, it is self-defence.`
+      : hunt ? `You hold ${name}'s wanted poster. ${town ? 'In a town whoever loses is knocked out, not killed' : 'Out here whoever loses dies (down for 3 minutes; half their coin spills; the winner gets one try at their gear)'}; beat ${name} and you bring them in, the town pays you, and it is no crime.`
       : town ? `This is a town: whoever loses is knocked out, not killed, and attacking ${name} here is assault, a crime the guards punish if they see it.`
         : `Out here whoever loses dies (down for 3 minutes; half their coin spills; the winner gets one try at their gear). Killing ${name} when they did not attack you first is murder.`;
     g.ui.choice?.(`Attack ${name}? ${law}`, [
@@ -102,15 +104,15 @@ export class CoopPvp {
     if (!A || A.key !== from || !m.kit?.chars?.length || !R) return;
     if (g.mode === 'menu') { g.ui.close?.(true); g.mode = 'explore'; }
     if (g.mode !== 'explore' || this.S.coopDown) return;
-    const town = this.inTown(), first = selfDefence(this.S.coopStruck, from, Date.now());
+    const town = this.inTown(), first = selfDefence(this.S.coopStruck, from, Date.now()), hunt = !!C.wanted?.hunting(from);
     const J = { key: from, name: R.name, kit: m.kit, av: R.av };
     const foes = C.battle.unitsFor(J, g.battleCtx(), null, 'enemy');
     for (const u of foes) { const f = u.uid.endsWith('~player') ? R.av : (R.av.f || []).find((x) => u.uid.endsWith('~' + x.id)) || R.av; u.whint = { x: f.x, z: f.z }; }
-    const b = g.startBattle({ enemies: foes, title: `${R.name}`, from: { x: R.av.x, z: R.av.z }, meta: { coopPvp: true, pvpAtk: C.meKey, pvpDef: from, pvpTown: town, pvpFirst: first } });
+    const b = g.startBattle({ enemies: foes, title: `${R.name}`, from: { x: R.av.x, z: R.av.z }, meta: { coopPvp: true, pvpAtk: C.meKey, pvpDef: from, pvpTown: town, pvpFirst: first, pvpHunt: hunt } });
     if (!b) return;
     C.battle.beginPvp(b, J);
-    // the law, in a town: an attack on a player is assault (unless they attacked you first)
-    if (town && !first) g.crime('assault', g.city ? g.city.region : g.placeAt() || 'erantel', null, `attacked ${R.name} in the street`, 40);
+    // the law, in a town: an attack on a player is assault (unless they attacked you first, or you hold their poster)
+    if (town && !first && !hunt) g.crime('assault', g.city ? g.city.region : g.placeAt() || 'erantel', null, `attacked ${R.name} in the street`, 40);
   }
   // (Game.endBattle, before anything else: the battle's state as the engine left it) how a fight between players
   // ended, for this game's player
@@ -125,8 +127,10 @@ export class CoopPvp {
     } else if (o.won) {
       g.journal(o.town ? `You beat ${name}. They are carried off to the inn.` : `You beat ${name}. They lie where they fell.`, true);
       g.ui.toast?.(o.town ? `You beat ${name}.` : `You beat ${name}. They lie where they fell: one try at their gear is yours (Use, by them).`, 5000);
+      // wanted, and you hold their poster: you bring them in (game/coopwanted.js), and it is no crime
+      const hunt = this.C.wanted?.caught(o.other, o.town ? 'in' : 'dead');
       // killing someone who did not attack you first, outside a town: murder (game.js crime: karma; a bounty if seen)
-      if (o.role === 'atk' && !o.town && !b.meta.pvpFirst) g.crime('murder', g.city ? g.city.region : g.placeAt() || 'erantel', null, `killed ${name}`, 200);
+      if (o.role === 'atk' && !o.town && !b.meta.pvpFirst && !b.meta.pvpHunt && !hunt) g.crime('murder', g.city ? g.city.region : g.placeAt() || 'erantel', null, `killed ${name}`, 200);
     }
     return o;
   }

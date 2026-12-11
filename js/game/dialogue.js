@@ -186,6 +186,13 @@ function fineOpt(g, place, after) {
     return after(b);
   } };
 }
+// (co-op, game/coopwanted.js) on the wanted posters: any guard takes the fine, every town's bounty with it, and the
+// posters come down.
+function wantedOpt(g, after) {
+  const W = g.coop?.wanted, w = W?.mine?.();
+  if (!w) return null;
+  return { label: `Pay the price on your head (${fmtCoins(w.fine)}): the wanted posters come down`, off: g.S.coin < w.fine, fn: () => { const paid = W.payFine(); return paid == null ? null : after(paid); } };
+}
 // Someone who would rather fight a monster than run from one squares up to you (sim/monsterview.js 'fight'): talk
 // them down, show them your plate or a ruler's writ, pay a guard what you owe the town, fight them, or walk away.
 // They started it: fighting back is no assault, though killing them is still murder.
@@ -262,6 +269,8 @@ function npcMenu(g, n, ent, calmed) {
   // a guard takes what you owe their town, without waiting to arrest you for it
   const finePlace = WATCH.has(n.role) && [n.place, g.placeAt?.()].find((p) => p && S.bounty?.[p] > 0);
   if (finePlace) opts.push(fineOpt(g, finePlace, () => ({ who: n.name, sub: titleOf(n), text: '"Paid in full. Keep your nose clean."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] })));
+  const wanted = WATCH.has(n.role) && wantedOpt(g, () => ({ who: n.name, sub: titleOf(n), text: '"Paid in full. I\'ll have the posters pulled down. Keep your nose clean."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] }));
+  if (wanted) opts.push(wanted);
   // the neighbours, by name (sim/gossip.js), and what to ask after them
   if (TALK.willChat(n)) {
     opts.push({ label: 'Any gossip?', fn: () => gossipTalk(g, n, ent) });
@@ -1759,6 +1768,7 @@ function guardConfront(g, ctx) {
     opts: [
       { label: `Pay the fine (${fmtCoins(b)})`, off: S.coin < b, fn: () => { release(); if (S.coin < b) return null; S.coin -= b; S.bounty[place] = 0; g.journal(`Paid a fine of ${fmtCoins(b)} in ${g.placeLabel(place)}.`); return { who: leader.name, text: '"Right. Keep your nose clean."', opts: [bye()] }; } },
       { label: `Talk your way out (${Math.round(p * 100)}%)`, fn: () => { release(); CH.raiseSkill(pc(g), 'persuasion', 2); if (roll(p)) { S.bounty[place] = Math.floor(b / 2); return { who: leader.name, text: '"...A misunderstanding, is it? Fine. Half the fine, and I never saw you." (Bounty halved.)', opts: [bye()] }; } return { who: leader.name, text: '"Nice try."', opts: [{ label: 'Go quietly to the cells', fn: () => { g.jail(Math.max(1, Math.ceil(b / 150)), place); return null; } }, { label: 'Fight', threat: th, fn: fight }] }; } },
+      ...[wantedOpt(g, () => { release(); return { who: leader.name, text: '"Every town\'s fine, paid. The posters come down. Keep your nose clean."', opts: [bye()] }; })].filter(Boolean),
       { label: `Go quietly (${Math.max(1, Math.ceil(b / 150))} day(s) in the cells)`, fn: () => { release(); g.jail(Math.max(1, Math.ceil(b / 150)), place); return null; } },
       { label: 'Resist arrest', threat: th, fn: fight },
     ],

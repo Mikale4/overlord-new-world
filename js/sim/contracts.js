@@ -328,6 +328,16 @@ const BEASTS = [
   ['adamantite', null, 'skeletal_dragon', [['death_knight', 1, -4]], [40, 46], [38000, 270], [D.katze], 'a Skeletal Dragon that no spell has scratched'],
   ['adamantite', 'cataclysm', 'skeletal_dragon', [['skeletal_dragon', 1, -6], ['death_knight', 2, -6]], [58, 70], [140000, 560], [D.katze], 'the oldest bone wyrm in the fog, with its kin about it'],
 ];
+// What a town pays for a felon of a level, as on its posters (the pay of the poster whose felons are nearest that
+// level): { coin, pts }. Players on the wanted posters are paid for this way too (game/coopwanted.js).
+export function felonPayFor(lvl) {
+  let best = FELONS[0], bd = Infinity;
+  for (const F of FELONS) {
+    const [lo, hi] = F[4], d = lvl < lo ? lo - lvl : lvl > hi ? lvl - hi : 0;
+    if (d < bd || (d === 0 && bd === 0)) { best = F; bd = d; }
+  }
+  return { coin: best[5][0], pts: best[5][1] };
+}
 for (const [rank, tier, mid, guards, sc, pay, crimes] of FELONS) {
   CONTRACTS.push({ k: `w_felon_${tier || rank}`, rank, tier: tier || undefined, w: 2, poster: 'felon', patron: rank === 'copper' || rank === 'iron' ? 'erantel' : 'crown', scale: sc, pay, days: 14,
     crimes, title: 'Wanted: $', desc: '', stages: [{ fight: [[[mid, 1, 2, '$'], ...guards]], at: [D.hills, D.plains, D.edge, D.marsh], note: 'Find $ and bring them to justice' }] });

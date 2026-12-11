@@ -1847,7 +1847,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - The law: attacking a player in a town is assault (karma falls; a bounty if anyone sees). Beating a player outside
       a town who did not attack you first in the last half hour is murder (karma falls further; a bounty if seen).
       Fighting back costs nothing.
-    - Not built: players on the wanted posters.
+    - **Players on the wanted posters** (`js/game/coopwanted.js`). A murder people saw (of anyone, a player too),
+      while that town still holds its bounty, or karma sunk to −500 (Extremely Evil), puts a player on the posters.
+      The Guild's board lists them under "Wanted players", with why, their fine, and the price the town pays (as for a
+      felon of their level). Take a poster and the hunt is a trail on your map and in the Quests tab: the marker is
+      where they were last seen, and when you reach it, it moves to where they are now, until you catch up. Going
+      offline does not escape it: their character stays in the world (lying low where they were last seen, if they
+      left it nothing to do). Beat them, or their character, and you bring them in: no crime, and the town pays you.
+      They pay their fine from their purse (while away, from what their character carries, in their summary) and
+      their bounties are cleared. Paying the fine at any guard post takes the posters down too. Once down, karma
+      alone puts them back only another 100 lower.
   - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Travel and
     crafting happen at once, and a guest's clock follows the host's. There is no waiting the hours away. It runs at
     the world's own speed (20× until the members vote otherwise), not the Time flow setting.
@@ -1867,7 +1876,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     or lair. Leave, or put a member out, from the player menu or the co-op panel. Not built: sharing the guild's
     treasury, rooms or NPCs.
   - **While you are offline** (`js/game/coopaway.js`). In the co-op panel, pick what your character does while you
-    are away: Away (the default: it leaves with you), Training (3% of the next level's experience an hour, for you
+    are away: Away (the default: it leaves with you, unless you are on the wanted posters), Training (3% of the next level's experience an hour, for you
     and your companions), Working (your level plus 2 copper an hour), Guild board missions (every 4 hours a group
     from the hunting grounds round E-Rantel that the danger rating calls Fair or easier, fought on Auto for half the
     experience and coin of a win, no loot), or, in another player's lair, Guarding the lair. It runs on the host's
@@ -4083,7 +4092,7 @@ These are honestly missing or only partial. None of them has a button pretending
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and
   premises another player owns, votes, what your character does while you are offline (guarding a lair, not a
-  guild), hiring players, and players' guilds and lairs. Not yet: players on the wanted posters and the Proving
+  guild), hiring players, players' guilds and lairs, and players on the wanted posters. Not yet: the Proving
   Ground across worlds. A party member's hires do not come into fights their leader starts. Wages, upkeep and income do not run for a player who is offline.
   Simultaneous turns in a fight together are not built.
 

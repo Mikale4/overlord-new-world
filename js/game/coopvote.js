@@ -26,8 +26,9 @@ const HANDOFF_TRIES = 30, HANDOFF_EVERY = 2000; // a minute to reach the new hos
 // clock's speed (voted on by itself), and what members' characters did while they were away (game/coopaway.js: what
 // was gained and taken is settled on their return, and must not come back to be settled twice), and the commissions
 // between players (game/coophire.js: the money paid for them was paid), and who is in which player's guild or lair
-// (game/coopguild.js).
-export const KEEP = new Set(['chests', 'canonGot', 'sealedDone', 'coopBuilt', 'coopPouches', 'coopScale', 'coopAway', 'coopJobs', 'coopBands']);
+// (game/coopguild.js), and who is on the wanted posters and who was brought in (game/coopwanted.js: each player's own
+// crimes made them, and the price was paid).
+export const KEEP = new Set(['chests', 'canonGot', 'sealedDone', 'coopBuilt', 'coopPouches', 'coopScale', 'coopAway', 'coopJobs', 'coopBands', 'coopWanted', 'coopCaught']);
 // Gone after a rewind: whose game each event plays on (the events are still to come).
 const DROP = new Set(['coopEvents']);
 

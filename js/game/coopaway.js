@@ -41,7 +41,7 @@ import { bandOf } from './coopguild.js';
 import { animate, disposeModel } from '../render/models.js';
 
 export const ACTS = {
-  away: { name: 'Away', doing: 'not in the world', text: 'Your character leaves the world with you: nothing happens to it, and nobody can find it.' },
+  away: { name: 'Away', doing: 'not in the world', text: 'Your character leaves the world with you: nothing happens to it, and nobody can find it (unless you are on the wanted posters: then it lies low where you were last seen, and can be caught there).' },
   train: { name: 'Training', at: 'er_barracks_n', doing: 'drilling in the yard by the north barracks', text: 'Slow experience for you and the companions with you, every waking hour.' },
   work: { name: 'Working', at: 'er_granary', doing: 'hauling sacks at the granary', text: 'A labourer\'s pay, every waking hour.' },
   hire: { name: 'Available for hire', at: 'er_guild', doing: 'waiting at the guild to be hired', text: 'Other players can commission your character at your terms (set below), paid up front to the Guild. It goes with them and fights on Auto in their fights, and the pay and half what it learns are yours.' },
@@ -79,7 +79,7 @@ const names = (foes) => {
   for (const [mid] of foes) n[mid] = (n[mid] || 0) + 1;
   return Object.entries(n).map(([mid, k]) => (k > 1 ? `${k} ${MONSTERS[mid]?.name || mid}s` : `a ${MONSTERS[mid]?.name || mid}`)).join(', ');
 };
-const pushLog = (log, line) => { log.push(line); while (log.length > LOG_MAX) log.shift(); };
+export const pushLog = (log, line) => { log.push(line); while (log.length > LOG_MAX) log.shift(); };
 
 // The hunting grounds a character away takes the board's missions in: open, level ground a walk out of E-Rantel,
 // where the wild's groups roam (sim/hunting.js) and a fight can be fought on a level floor.
@@ -333,7 +333,8 @@ export class CoopAway {
   // place it).
   placeOf(key, e, here) {
     const S = this.S, t = S.t;
-    if (!e?.kit?.chars?.length || !ACTS[e.act] || e.act === 'away') return null;
+    if (!e?.kit?.chars?.length) return null;
+    if (!ACTS[e.act] || e.act === 'away') return this.C.wanted?.hiding(key) || null; // on the wanted posters: lying low where last seen (game/coopwanted.js)
     // hired (game/coophire.js): a pace behind the one who hired it, wherever they are
     const job = this.C.hire?.busy(key);
     if (job) {
@@ -475,6 +476,7 @@ export class CoopAway {
     if (e.ko && t < e.ko) return 'resting after a beating';
     if (!awake(t)) return 'asleep';
     if (e.act === 'guard') { const b = this.S.coopBands?.[key]; return b?.kind === 'lair' ? `guarding ${b.name}` : 'about'; }
+    if (!ACTS[e.act] || e.act === 'away') return 'lying low';
     return ACTS[e.act]?.doing || 'about';
   }
   takenToday(key) { return this.entry(key)?.taken?.[this.C.meKey] === dayOf(this.S.t); }
@@ -510,14 +512,15 @@ export class CoopAway {
   attack(key) {
     const g = this.g, why = this.problem(key);
     if (why) return why;
-    const R = this.shown.get(key), e = this.entry(key), town = this.C.pvp.inTown();
+    const R = this.shown.get(key), e = this.entry(key), town = this.C.pvp.inTown(), hunt = !!this.C.wanted?.hunting(key);
     const foes = kitUnits(g, e.kit, key, 'enemy', g.battleCtx());
     for (const u of foes) { const M = u.uid.endsWith('~player') ? R.model : R.fol.get(u.uid.split('~')[1])?.model || R.model; if (M) u.whint = { x: M.position.x, z: M.position.z }; }
     if (g.mode === 'menu') { g.ui.close?.(true); g.mode = 'explore'; }
-    const b = g.startBattle({ enemies: foes, title: e.name, from: { x: R.model.position.x, z: R.model.position.z }, meta: { coopAway: key, awayTown: town, awayName: e.name } });
+    const b = g.startBattle({ enemies: foes, title: e.name, from: { x: R.model.position.x, z: R.model.position.z }, meta: { coopAway: key, awayTown: town, awayName: e.name, awayHunt: hunt } });
     if (!b) return 'The fight could not start here.';
-    // the law, in a town: an attack on a player's character is assault, as on the player
-    if (town) g.crime('assault', g.city ? g.city.region : g.placeAt() || 'erantel', null, `attacked ${e.name} in the street`, 40);
+    // the law, in a town: an attack on a player's character is assault, as on the player (not on one whose wanted
+    // poster you hold: game/coopwanted.js)
+    if (town && !hunt) g.crime('assault', g.city ? g.city.region : g.placeAt() || 'erantel', null, `attacked ${e.name} in the street`, 40);
     return null;
   }
   // (Game.endBattle) a fight with a character away is over: nothing for anyone but what you take from its purse.
@@ -526,6 +529,7 @@ export class CoopAway {
     if (b.state === 'victory') {
       this.take(key, 'ko');
       this.g.journal(`You beat ${name}. Their character is carried back to where they last slept.`, true);
+      this.C.wanted?.caught(key, 'away'); // wanted, and you hold the poster: the town pays you (game/coopwanted.js)
     } else if (b.state === 'fled') this.g.journal(`You got away from ${name}.`, true);
     return true;
   }

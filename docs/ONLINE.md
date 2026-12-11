@@ -66,8 +66,8 @@ was dropped for this.)
    Time); premises another player owns (see Inside the world); votes (`js/game/coopvote.js`, see The host and
    votes); offline activities (`js/game/coopaway.js`, see Offline activities); commissions between players
    (`js/game/coophire.js`, see Inside the world); players' guilds and lairs (`js/game/coopguild.js`, see Inside the
-   world).
-   **Next:** players on the wanted posters (the last of step 3), then step 4.
+   world); players on the wanted posters (`js/game/coopwanted.js`, see Fighting players).
+   **Next:** step 4, the Proving Ground across worlds.
 3. Offline activities, commissions between players, players' guilds and lairs.
 4. The Proving Ground expansion (option A: what players share across worlds).
 
@@ -278,7 +278,8 @@ Solo worlds keep their clock exactly as now. In co-op:
 
 **As built** (`js/game/coopaway.js`, `tests/coopaway.test.mjs`):
 - In the co-op panel each member picks what their character does while they are offline: **Away** (the default: it
-  leaves the world with them, and nobody can find it), **Training**, **Working**, or **Guild board missions**. What it
+  leaves the world with them, and nobody can find it; unless they are on the wanted posters: then it lies low where
+  they were last seen, and can be caught there), **Training**, **Working**, or **Guild board missions**. What it
   fights with is their character and the companions in their party as they last were, rested; the coin it carries is
   their purse. Their game keeps this up to date in the shared world while they play.
 - While they are offline, the host's game runs it, hour by hour, from 6 am to 10 pm; at night it sleeps where its
@@ -357,7 +358,36 @@ Solo worlds keep their clock exactly as now. In co-op:
     they attacked you in the last half hour of real time. Beating a player outside a town who did not attack you
     first is murder (karma −60; a bounty if seen). The one attacked never commits a crime by fighting back.
   - Attacking a player's character while they are offline: see Offline activities.
-  - Not built yet: players on the wanted posters (karma puts nobody on them yet), and the Proving Ground.
+  - Players on the wanted posters: see the next part. The Proving Ground: not built yet.
+- **Players on the wanted posters, as built** (`js/game/coopwanted.js`, `tests/coopwanted.test.mjs`):
+  - Who is on them: a player with a murder that people saw (of anyone: a villager, a guard, another player) while
+    that town still holds its bounty, or a player whose karma has sunk to −500 (Extremely Evil). Each player's own
+    game works this out from its own crimes, bounties and karma, and puts its poster in the world. The poster says
+    why (the murders, or "deeds too dark to list"), the fine they owe (every town's bounty they owe, and for karma
+    alone half the price as well), and the price the town pays for them: what it pays for a felon of their level on
+    its own posters (sim/contracts.js), never less than the fine. They are told, in the journal and the co-op panel.
+  - The Guild's board lists the other players' posters under "Wanted players". Take one and the hunt is on.
+  - The hunt is a trail. Its marker is on the map and the mini-map with the quests, and in the Quests tab: where they
+    were last seen (their game writes it again every minute while they are online). Reach it and it moves to where
+    they are now, with a line in the journal: online, where they stand; offline, where their character is (at its
+    work, asleep where they last slept, or, if they left it nothing to do, lying low where they were last seen). And
+    so on until you catch up. A marker in a city or the Tomb says so, and points nowhere on a map they are not on.
+  - Going offline does not escape it: a wanted player who chose Away still leaves their character in the world,
+    lying low where they were last seen (where they last slept, if that was somewhere nobody else can go).
+  - Bringing them in: beat them, the player or their character while they are away, as in any fight between players
+    (in a town they are knocked out, anywhere else they die). Attacking someone whose poster you hold is no crime,
+    and the prompt says so. The host takes the poster down for the first hunter to bring them in, and the town pays
+    that hunter the price (and its guild points, if they are registered); a second hunter is told it was down
+    already, and every other hunter's poster for them is void.
+  - The one brought in pays the fine from their coin (as much as they have; the rest is let go), and every town's
+    bounty on them is cleared. Caught while away, it comes out of what their character carries, and it is in their
+    summary on return.
+  - Paying the fine at any guard post ("Pay the price on your head") takes the posters down too, and so does paying
+    (or serving in the cells for) the bounty of the town where they killed.
+  - Once a poster is down, karma alone puts a player back on the posters only when it sinks another 100; a new
+    murder seen does it at once.
+  - Not built: being carried to the cells (one brought in in a town comes to at the inn, like any player knocked
+    out).
 
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.

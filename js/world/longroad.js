@@ -41,9 +41,10 @@ const LAND_NAME = { kingdom: 'the Re-Estize Kingdom', empire: 'the Baharuth Empi
 // The road's whole description for one land beyond the map (and the flags that decide whose the near lands are).
 export function roadConf(region, flags = {}) {
   const R = REGIONS[region], E = EDGE_ROADS[R.edge], D = LONG_ROADS[region];
-  const sorcerer = !!flags['erantel.sorcerer'];
-  // the lands nearest the borderlands are the Kingdom's, until E-Rantel is the Sorcerer King's
-  const lands = D.lands.map(([k, to]) => [k === 'near' ? (sorcerer ? 'sorcerer' : 'kingdom') : k, to]);
+  const sorcerer = !!flags['erantel.sorcerer'], fallen = !!flags['kingdom.fallen'];
+  // the lands nearest the borderlands are the Kingdom's, until E-Rantel is the Sorcerer King's; when the Kingdom is no
+  // more (sim/director.js kingdom_falls), its lands fly the Sorcerer Kingdom's banners too (this game's)
+  const lands = D.lands.map(([k, to]) => [k === 'near' ? (sorcerer ? 'sorcerer' : 'kingdom') : k === 'kingdom' && fallen ? 'sorcerer' : k, to]);
   const X = E.axis === 'x' ? L : W, Z = E.axis === 'x' ? W : L;
   return { region, edge: R.edge, ...E, ...D, lands, sorcerer, X, Z, days: R.days, dest: R.name };
 }

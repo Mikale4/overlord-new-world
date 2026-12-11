@@ -183,9 +183,10 @@ Not done:
 
 ## Stage 4: the timeline (partial)
 
-`js/sim/director.js` has 65 dated events, from the arrival on day 0 through the Katze Plains massacre, the Sorcerer
-Kingdom, the dwarves, the guild's reform, the Empire made a vassal and the Holy Kingdom's war with Jaldabaoth. They happen on their days whether or not you are there, and change the
-world (flags, factions, people alive or dead, rumours and the chronicle).
+`js/sim/director.js` has 67 dated events, from the arrival on day 0 through the Katze Plains massacre, the Sorcerer
+Kingdom, the dwarves, the guild's reform, the Empire made a vassal, the Holy Kingdom's war with Jaldabaoth and the
+Re-Estize Kingdom's fall. They happen on their days whether or not you are there, and change the world (flags,
+factions, people alive or dead, rumours and the chronicle).
 
 Done:
 - **Prerequisites:** each event can say what its story version needs (`needs`). Twenty-eight events do, from the
@@ -195,7 +196,7 @@ Done:
 - **Start conditions:** an event waits behind the events it follows (`after`). Events run in time order.
 - **Outcomes that diverge:** what happens instead (`alt`), kept per event (`S.outcomes`). The events after it read
   it, so a change carries down the chain.
-- **Events that last** (`js/sim/spans.js`): eight spans, each opened by an event and closed by another event, a
+- **Events that last** (`js/sim/spans.js`): nine spans, each opened by an event and closed by another event, a
   condition of its own, or its time running out. While open, each holds something in the world, and the World tab
   lists it under "Going on now" once you have heard of it:
   - the guild's hunt for the vampire (from the hunt to Momon's adamantite plate);
@@ -207,7 +208,9 @@ Done:
   - E-Rantel under the Sorcerer King (from the cession to the guild's reform, three weeks at most). People leave
     the city over the first days, and some of them come back at the end;
   - the war in the Holy Kingdom (from the Great Wall's fall to Jaldabaoth's end), and the Sorcerer King away there
-    (from the day he goes to the day he comes back; his fall shows once you have heard of it).
+    (from the day he goes to the day he comes back; his fall shows once you have heard of it);
+  - the war with the Re-Estize Kingdom (from the declaration to the royal capital's fall: goods from the west short
+    in E-Rantel).
   People talk about each span while it lasts, and about who went and who did not come back (`js/data/lines.js`,
   `js/sim/gossip.js`).
 - **Branches past the first arcs:** how the later spans close turns on what happened before.
@@ -225,6 +228,11 @@ Done:
   Road, its town Elmsport (this game's) a city screen with a market, inn, rumours and a front whose fights follow
   the war: wall raids before it, the liberation army during it, the last bands after. Its war is told (chronicle,
   rumours, the World tab, what E-Rantel's people say), not played as scenes.
+- **The Kingdom's fall** (`sim/director.js` kingdom_war, kingdom_falls; tests/kingdom_fall.test.mjs): the Sorcerer
+  Kingdom's war on the Re-Estize Kingdom (day 238) and the royal capital's fall (day 252). While the war lasts the
+  Kingdom is shut to anyone from E-Rantel: you are put out of the capital if you are there, turned back at its gate
+  if you are on your way, and wagons sent there come home unsold. After it the Kingdom is no more: its land is
+  closed, it leaves the nations, and the road west flies the Sorcerer Kingdom's banners. Told, not played.
 - **What you see:** the World tab lists what is going on now and where your world has left the story; with
   spoilers on, coming events say what they turn on.
 - **Lasting effects:** flags, people alive, dead or gone, Momon's rank, where the Bareares live, prices, rumours
@@ -236,7 +244,8 @@ Not done:
   whatever you did. What changes is who lives, who stays and how the world takes it.
 - **The Holy Kingdom as scenes:** the north, the Great Wall and the liberation army's camps are not places you can
   go; you never meet its people (the canon ones are not added as figures). The Tomb does not notice its master away.
-- **The later story:** the Sorcerer Kingdom's war on the Re-Estize Kingdom and the volumes after it.
+- **The Kingdom's war as scenes:** no battles to join, no scenes in the royal capital; it is shut, then gone.
+- **The later story:** the volumes after the Kingdom's fall.
 
 ## Stage 5: events as in-world scenes (partial)
 

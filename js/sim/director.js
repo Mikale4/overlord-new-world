@@ -694,6 +694,27 @@ export const TIMELINE = [
     if (fought) { G.factionRep('holy', 10); G.journal?.('The Holy Kingdom remembers the foreigners who fought in its liberation army: you are among the names it gives.', true); }
     newsAbroad(G, 'holy', 'holy_return');
   } },
+  // The Sorcerer Kingdom goes to war with the Re-Estize Kingdom, takes its royal capital and destroys it, and the
+  // Kingdom is no more (the books, volume 14). Why the war comes, how it is fought, and what becomes of the people in
+  // the capital are left out. The days; the Kingdom's gates shut to anyone from E-Rantel while it lasts, and its land
+  // closed after (rpg/careers.js regionClosed); travellers and wagons turned back (game.js shutOut, warExpel;
+  // rpg/careers.js caravanTick); the war's span (sim/spans.js); and what people say of it are this game's.
+  { id: 'kingdom_war', t: at(238, 9), after: ['sorcerer_kingdom'], run(G) {
+    G.setFlag('kingdom.war', 1);
+    G.relation('kingdom|sorcerer', -100);
+    G.chronicle('The Sorcerer Kingdom declares war on the Re-Estize Kingdom.', 'capital', { id: 'kingdom_war' });
+    G.rumor('kingdom_war', 'it\'s war with the Kingdom. The Sorcerer King\'s army is marching west, and no coach goes to the royal capital any more.', 'erantel', { delay: 0.3 });
+    for (const r of ['arwintar', 'capital']) newsAbroad(G, r, 'kingdom_war');
+  } },
+  { id: 'kingdom_falls', t: at(252, 15), after: ['kingdom_war'], run(G) {
+    G.setFlag('kingdom.war', 0); G.setFlag('kingdom.fallen', 1);
+    G.nationSet('kingdom', { exists: false, desc: 'A kingdom that is no more. The Sorcerer Kingdom\'s army took its royal capital and destroyed it.' });
+    G.nation('sorcerer', { military: 4, stability: 3 });
+    G.chronicle('The Sorcerer Kingdom\'s army takes the royal capital of the Re-Estize Kingdom and destroys it. The Re-Estize Kingdom is no more.', 'capital', { id: 'kingdom_falls', spoiler: true });
+    G.rumor('kingdom_falls', 'the royal capital is gone. The Sorcerer King\'s army took it and destroyed it, and there is no Re-Estize Kingdom any more.', 'erantel', { offmap: true, delay: 1 });
+    for (const r of ['arwintar', 'holy']) newsAbroad(G, r, 'kingdom_falls');
+    G.careerEvent?.('kingdom_falls');
+  } },
 ];
 
 // ------------------------------------------------------------------ what the events share

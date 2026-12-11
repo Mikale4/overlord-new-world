@@ -102,6 +102,8 @@ export const CITIES = {
       [101, 'The worker teams a noble hired to explore a strange new tomb in the Kingdom never came back. Not one of them.'],
       [140, 'The Emperor has allied with a magic caster king called Ainz Ooal Gown. People say the Emperor has not slept well since.'],
       [183, 'The Emperor has asked the Sorcerer King to take the Empire as his vassal. The Empire answers to an undead king now, and nobody in Arwintar says it aloud.'],
+      [239, 'The Sorcerer Kingdom has gone to war with the Re-Estize Kingdom. After what happened at Katze, nobody in Arwintar thinks the Kingdom can win it.'],
+      [254, 'The Re-Estize Kingdom is gone. The Sorcerer King\'s army took its royal capital and destroyed it. Every year the Empire marched on that Kingdom, and in the end it was not the Empire that finished it.'],
     ],
   },
   theocracy: {
@@ -113,6 +115,7 @@ export const CITIES = {
       [0, 'Every six hundred years, the gods send someone. Or something.'],
       [20, 'The Sunlight Scripture went to the Kingdom to kill Gazef Stronoff. It never came back. Nobody here will say what happened.'],
       [90, 'Priests whisper about a vampire of terrible power in the Kingdom. A Scripture member was badly wounded fighting it.'],
+      [255, 'The Re-Estize Kingdom has fallen, its royal capital destroyed by the undead king\'s army. The temples have never been so full.'],
     ],
   },
   dwarves: {
@@ -125,6 +128,7 @@ export const CITIES = {
       [0, 'There are no new runesmiths. The old ones die, and the craft dies with them.'],
       [0, 'Gondo Firebeard calls himself a rune developer. His father was a master runesmith; Gondo can\'t cut a rune to save his life, and drinks about it at the Hammer and Keg.'],
       [0, 'Food is short. Anyone who brings wheat and meat up the mountain can name their price.'],
+      [256, 'Traders up from the lowlands say the Sorcerer King has destroyed a whole human kingdom, Re-Estize, royal capital and all.'],
     ],
   },
   argland: {
@@ -135,6 +139,7 @@ export const CITIES = {
       [0, 'Every hundred years, beings from beyond this world appear. Some save it. Some nearly destroy it. The dragons watch for them.'],
       [0, 'Long ago, the Eight Greed Kings killed nearly every dragon lord. Their floating city still hangs in the southern desert.'],
       [120, 'A suit of white armour walks the roads, asking travellers about a white tomb in the Kingdom\'s grasslands.'],
+      [256, 'The Re-Estize Kingdom has fallen to the Sorcerer King. The council has sat behind closed doors for days.'],
     ],
   },
   // Elmsport (this game's town). What its people say follows the story's war in the north (sim/director.js holy_*).
@@ -153,6 +158,8 @@ export const CITIES = {
       [220, 'They say the Sorcerer King fought the demon Jaldabaoth and fell. The paladins say good riddance. The ones he saved do not.'],
       [227, 'Jaldabaoth is dead! The Sorcerer King came back and destroyed him, and the hill tribes broke and ran. The north is free.'],
       [230, 'A squire called Neia Baraja preaches in the streets of the north: that the Sorcerer King is justice. People listen to her.'],
+      [241, 'The Sorcerer King has gone to war with the Re-Estize Kingdom. Some here say the Holy Kingdom owes him its help. The paladins say it owes him nothing.'],
+      [255, 'Word has come: the Re-Estize Kingdom is no more. The Sorcerer King\'s army destroyed its royal capital.'],
     ],
   },
 };

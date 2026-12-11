@@ -327,7 +327,9 @@ function warDanger(S, now) { const d = day(now); return d >= 145 && d <= 165 ? 0
 export function regionClosed(S, id, now) {
   const R = REGIONS[id], d = day(now);
   if (R.nation === 'empire' && d >= 150 && d <= 163 && realmNow(S) === 'kingdom') return 'The border is closed: the Empire\'s army is on the march.';
-  if (R.nation === 'kingdom' && S.flags['kingdom.fallen']) return 'The Kingdom has fallen.';
+  if (R.nation === 'kingdom' && S.flags['kingdom.fallen']) return 'The Re-Estize Kingdom is no more, and its royal capital is in ruins.';
+  // the Sorcerer Kingdom's war on it (sim/director.js kingdom_war): its gates are shut to anyone from E-Rantel
+  if (R.nation === 'kingdom' && S.flags['kingdom.war']) return 'The Re-Estize Kingdom is at war with the Sorcerer Kingdom, and its gates are shut to anyone from E-Rantel.';
   return null;
 }
 function routeDanger(S, a, b, now) {
@@ -455,6 +457,11 @@ export function caravanTick(S, now, rng, live = null) {
     if (live?.has(w.id)) continue;
     if (T.halt) loneSettle(S, w, rng, log, now); // stopped by robbers with you there, and you went: the guards fight it out
     if (T.amb) for (const leg of ['out', 'back']) { const t = loneAmbushT(T, leg); if (t != null && now >= t) { ambush(S, w, rng, log, leg); T.amb[leg].done = true; } }
+    if (T.stage === 'out' && now >= T.arrive && REGIONS[T.to] && regionClosed(S, T.to, now)) { // shut since it set out: home with its cargo
+      log.push(`${w.name} finds ${placeName(T.to)} shut against it, and turns for home with its cargo unsold.`);
+      sendHome(S, w, now, rng);
+      continue;
+    }
     if (T.stage === 'out' && now >= T.arrive) {
       if (!T.amb && rng() < T.risk) ambush(S, w, rng, log); // sent before wagons kept a timetable: rolled as it arrives
       const r = tradeAtDest(S, w, T.to, false, log);
@@ -541,6 +548,13 @@ export function crossArrive(S, w, log) {
   T.purse = 0;
   T.ride = { dir: 'out', s: 0, len: 0, abroad: T.to, sold: true, robbed: !!T.ride?.robbed };
   return { got: r.got, sale: r.sale, left: r.left };
+}
+// Across to a land shut since you set out (regionClosed): the wagon is turned back at its gate unsold, and waits to
+// ride home with you as if it had sold.
+export function crossShut(S, w) {
+  const T = w.trip;
+  T.purse = 0;
+  T.ride = { dir: 'out', s: 0, len: 0, abroad: T.to, sold: true, robbed: !!T.ride?.robbed };
 }
 // The wagon waiting for you abroad sets out home with you: the long road (game.js journey home, 'wagon'), then
 // the road on the map from the edge to the town it came from.

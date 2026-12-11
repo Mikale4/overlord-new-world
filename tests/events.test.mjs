@@ -37,7 +37,7 @@ const said = (g, re) => g.S.chronicle.some((c) => re.test(c.text));
 
 test('left alone, every event goes as the story has it, and nothing is listed as changed', () => {
   const g = makeGame();
-  until(g, at(230)); // past the last event (the Sorcerer King back from the Holy Kingdom, day 226)
+  until(g, at(256)); // past the last event (the Kingdom's fall, day 252)
   for (const ev of TIMELINE) assert.equal(how(g, ev.id), 'story', ev.id);
   assert.deepEqual(divergences(g.S), []);
   assert.equal(g.S.teams.darkwarrior.rank, 'adamantite');

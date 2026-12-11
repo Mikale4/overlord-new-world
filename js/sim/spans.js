@@ -5,8 +5,9 @@
 //
 // What the story establishes: the Kingdom's levy for the Katze Plains and its losses there; E-Rantel ceded to the
 // Sorcerer King and uneasy under him; the guild's hunt for a vampire; the lizardmen's war; the burned streets of the
-// royal capital; the Holy Kingdom's war with Jaldabaoth, and the Sorcerer King's going there. Who of the borderlands' ordinary people goes with the levy, how many come home and when, who leaves
-// E-Rantel after the cession and who comes back, and what each of these does to prices, are this game's.
+// royal capital; the Holy Kingdom's war with Jaldabaoth, and the Sorcerer King's going there; the Sorcerer Kingdom's
+// war on the Re-Estize Kingdom. Who of the borderlands' ordinary people goes with the levy, how many come home and
+// when, who leaves E-Rantel after the cession and who comes back, and what each of these does to prices, are this game's.
 //
 // Kept in S.spans: { [id]: { from, to, how, ... } } (from/to: game times; how: why it closed). A save from before
 // spans whose span has already come and gone is closed quietly when loaded, with nothing played out.
@@ -179,6 +180,12 @@ export const SPANS = [
     now: (G) => (outcome(G.S, 'holy_fall') && (G.S.heard?.holy_fall || G.settings?.spoilers)
       ? 'The Sorcerer King fell fighting Jaldabaoth in the north of the Holy Kingdom. His body was not found, and most there believe him dead. In E-Rantel the Death Knights walk their rounds as before.'
       : 'The Sorcerer King is in the Holy Kingdom, fighting Jaldabaoth\'s army, with the squire Neia Baraja to attend him. Momon keeps the peace in E-Rantel.') },
+  // The Sorcerer Kingdom's war on the Re-Estize Kingdom (sim/director.js kingdom_war), until the royal capital falls.
+  // That no wagon comes from the Kingdom while it lasts, and cloth and goods from the west run short, are this game's.
+  { id: 'kingdom_war', label: 'War with the Re-Estize Kingdom', from: 'kingdom_war', ends: 'kingdom_falls', heard: ['kingdom_war'],
+    open(G) { setTarget(G.S, 'erantel', { misc: 0.8 }); },
+    close(G) { setTarget(G.S, 'erantel', { misc: null }); },
+    now: () => 'The Sorcerer Kingdom is at war with the Re-Estize Kingdom, and its army has marched west. The road to the royal capital is shut, no wagons come from the Kingdom, and goods from the west run short in E-Rantel.' },
 ];
 function comeHome(G, n) {
   delete n.levy; delete n.levyBack;

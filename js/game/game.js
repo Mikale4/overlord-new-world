@@ -1209,6 +1209,7 @@ export class Game {
     const S = this.S, pos = this.player.body.pos;
     const rn = this.city.gen.regionName(pos.x, pos.z);
     if (rn !== this.lastRegion) { this.lastRegion = rn; this.ui.region(rn); }
+    if (this.city.region === 'capital' && S.abroad?.region === 'capital' && CAR.regionClosed(S, 'capital', S.t) && this.mode === 'explore') return this.warExpel();
     this.exposureCheck();
     this.guardCheck();
     // the story's events in this city's streets (game/live.js; sim/director.js events with abroad and where)
@@ -3571,6 +3572,7 @@ export class Game {
     let log = [];
     if (id === 'muster') log = CAR.onMuster(S, S.t);
     if (id === 'cession') log = CAR.onCession(S, S.t);
+    if (id === 'kingdom_falls' && S.title?.realm === 'kingdom') log.push(`The Re-Estize Kingdom is no more. You are still ${CAR.styledName(S)}, ${CAR.titleName(S)}, but of a kingdom that no longer exists.`);
     if (id === 'massacre') {
       S.flags['kingdom.army.broken'] = 1;
       const s = S.service, at = s?.orders?.reported;
@@ -3840,6 +3842,8 @@ export class Game {
   }
   arriveAbroad(region, mode) {
     const S = this.S, R = REGIONS[region];
+    const shut = CAR.regionClosed(S, region, S.t);
+    if (shut) return this.shutOut(region, mode, shut);
     S.abroad = { region, since: S.t, mode, court: false };
     const fresh = !S.discovered['abroad_' + region]; // (a save from before these were paid: been there already)
     S.discovered['abroad_' + region] = S.discovered['abroad_' + region] || S.t;
@@ -3854,6 +3858,26 @@ export class Game {
     // a report carried for the resistance is handed over in person
     this.mode = 'abroad';
     this.ui.openAbroad();
+  }
+  // A land shut since you set out (CAR.regionClosed: the Kingdom at war, its border closed): you are turned back at
+  // its gate, and go home the way you came: with your wagon, or on the coach if you can pay its fare, else on foot.
+  shutOut(region, mode, why) {
+    const S = this.S, R = REGIONS[region];
+    S.abroad = { region, since: S.t, mode, court: false };
+    this.journal(`You are turned back at the gates of ${R.name}. ${why}`, true);
+    setTimeout(() => {
+      if (S.abroad?.region !== region || this.S !== S) return;
+      const err = mode === 'wagon' || mode === 'coach' ? this.journey(null, mode, true) : 'on foot';
+      if (err) this.journey(null, 'walk', true, true);
+      if (S.cityEdits) delete S.cityEdits.road; // (turned back off the long road itself: it keeps its edits as road_<region>)
+    }, 0);
+  }
+  // In the royal capital when the Sorcerer Kingdom goes to war with the Kingdom (sim/director.js kingdom_war): the
+  // watch is putting everyone from E-Rantel out of the city, and you go before it reaches you, on foot along the road.
+  warExpel() {
+    this.endCourt();
+    this.journal('War: the Sorcerer Kingdom and the Re-Estize Kingdom. The city watch is putting everyone from E-Rantel out of the royal capital, and you leave by the gate before it reaches you.', true);
+    this.journey(null, 'walk', true, true);
   }
   // Walk a foreign city (world/cities.js): its own map, edits and people. S.pos and S.edits keep where you left
   // the borderlands; `at` is where you stood in the city when you saved (S.abroad.pos), else its gate.
@@ -3990,6 +4014,7 @@ export class Game {
       S.road = null; this.roadPack = null;
       if (cv) cv.end();
       if (bound === 'near') { this.wagonOnMap(w, T.region); return; }
+      if (CAR.regionClosed(S, T.region, S.t)) { CAR.crossShut(S, w); this.arriveAbroad(T.region, 'wagon'); return; } // shut since you set out: turned back unsold
       const log = [], r = CAR.crossArrive(S, w, log);
       this.journal(`After ${T.days} day${T.days === 1 ? '' : 's'} on the road with ${w.name}, you reach ${R.name}.`, true);
       for (const l of log) this.journal(l, true);
@@ -3998,6 +4023,8 @@ export class Game {
       this.ui.toast(`${r.sale ? `You sell the cargo in person: ${fmtCoins(r.sale)}. ` : ''}${w.name} waits for you ${TR.CITY_MAPS[T.region] ? 'on the coach road outside the gate' : 'outside the town'}, to ride home with you.`);
       return;
     }
+    const shut = which === 'far' && CAR.regionClosed(S, T.region, S.t);
+    if (shut) { this.ui.toast(`The gates of ${R.name} are shut. ${shut}`, 5000); return; } // on foot: walk back the way you came
     (S.cityEdits ||= {})['road_' + T.region] = this.world.serializeEdits();
     S.road = null;
     this.roadPack = null;

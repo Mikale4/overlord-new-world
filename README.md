@@ -177,7 +177,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     (Shalltear, Albedo, Cocytus), the day or two before the dead are raised, and the half day of planning; and the
     two red potions as Ainz's reward. (Ainz raising Shalltear is the story's, volume 3; who else he raises, and
     when, is this game's.)
-- **Events that last** (`js/sim/spans.js`; tests/spans.test.mjs). Eight of the story's events are spans, not moments.
+- **Events that last** (`js/sim/spans.js`; tests/spans.test.mjs). Nine of the story's events are spans, not moments.
   Each opens when the event it starts from has happened and closes at its end: another event, a condition of its
   own, or its time running out. While one is open it holds something in the world, people talk about it, and the
   World tab lists it under *Going on now* once you have heard of it (or with spoilers on).
@@ -207,6 +207,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **War in the Holy Kingdom** (from the Great Wall's fall to Jaldabaoth's end) and **the Sorcerer King in the
     Holy Kingdom** (from the day he goes to the day he comes back): see *The Holy Kingdom* below. That he fell
     there shows only once you have heard of it.
+  - **War with the Re-Estize Kingdom** (from the Sorcerer Kingdom's declaration to the royal capital's fall): see
+    *The Kingdom's fall* below. No wagons come from the west, and goods from the west run short in E-Rantel.
   - **What people say:** who went with the levy, who is walking home, who died at Katze and who left the city.
   - **What is the story's:** the levy, its losses at Katze, the cession, the city's fear and the guild's reform.
   - **What is this game's own:** who goes and who leaves, how many die or come back, the days it takes, what
@@ -3328,6 +3330,27 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     people's talk); the front and its fights, bounties and phases; the bafolk war bands (Warrior, Archer, Hill
     Shaman, War Chief), their levels, gear and looks; the road there through the Kingdom; the refugees in the south;
     the envoys asking for you; being named for fighting; and what E-Rantel's people say while their king is away.
+- **The Kingdom's fall** (sim/director.js kingdom_war, kingdom_falls; rpg/careers.js regionClosed; sim/spans.js;
+  tests/kingdom_fall.test.mjs). On day 238 the Sorcerer Kingdom declares war on the Re-Estize Kingdom, and on day
+  252 its army takes the royal capital and destroys it.
+  - While the war lasts the Kingdom is shut to anyone from E-Rantel. No coach goes to the royal capital and you
+    cannot set out for it. If you are in the capital when war comes, you hear of it there, and you leave on foot
+    along the road home before the city watch reaches you.
+  - Already on your way? At the gate you are turned back: home with your wagon, or on the coach if you can pay
+    the fare, otherwise on foot. Walking the road yourself, you find the gates shut and walk back.
+  - A wagon you sent there alone turns for home at the gate, with its cargo unsold.
+  - The road west to the Holy Kingdom stays open.
+  - After the fall the Kingdom's land is closed for good. The Kingdom is gone from the World tab's nations, and on
+    the road west its land flies the Sorcerer Kingdom's banners. A title of the Kingdom is kept, marked as of a
+    kingdom that is no more.
+  - Arwintar, the Holy City, the Council State, the dwarves and Elmsport hear of the war and the fall on their
+    days, and E-Rantel, Carne and Hollin talk about both.
+  - **The story's** (the books, volume 14): the Sorcerer Kingdom's war on the Re-Estize Kingdom; its army taking
+    the royal capital and destroying it; the Kingdom's end. Why the war comes, how it is fought, and what becomes of
+    the people in the capital are left out. It is told, not played as a scene.
+  - **This game's own:** the days; the gates shut, the watch putting people from E-Rantel out, travellers and
+    wagons turned back; the war's span and its prices; the banners on the road after; the titles; and what people
+    say, at home and abroad.
 - **Arwintar is a city you walk.** Take the east road to the Empire and the coach sets you down in the yard outside
   the West Gate of a walled capital on its own map: avenues to a central plaza and its market stalls, the Imperial
   Palace behind its railings and barred gate (opened for an audience with the Emperor: see *Audiences at court*),
@@ -4237,11 +4260,12 @@ These are honestly missing or only partial. None of them has a button pretending
   and your spouse do not age, nor does anyone outside your family and your land. An heir starts again at copper (or
   no) rank. A child is only born at home (nights on the road do not count), and the time scales are short so you
   can see them grow up, marry, grow old and die in one game.
-- **The story after the Holy Kingdom is not in the game, and the Holy Kingdom's own is only told.** The timeline
-  runs to the Sorcerer King's return from the Holy Kingdom (day 226). That war is in the chronicle, the rumours and
-  the front's fights at Elmsport, but none of it is a scene: you cannot go north, see the Great Wall or the
-  liberation army's camps, or meet Remedios, Neia or the Sorcerer King there. The Tomb does not notice its master
-  away. The Sorcerer Kingdom's war on the Re-Estize Kingdom and the later volumes are not played out.
+- **The story after the Kingdom's fall is not in the game, and the Holy Kingdom's war and the Kingdom's fall are
+  only told.** The timeline runs to the royal capital's fall (day 252). The Holy Kingdom's war is in the chronicle,
+  the rumours and the front's fights at Elmsport, but none of it is a scene: you cannot go north, see the Great Wall
+  or the liberation army's camps, or meet Remedios, Neia or the Sorcerer King there. The Tomb does not notice its
+  master away. The war on the Re-Estize Kingdom has no battles you can join and no scenes; the royal capital is
+  simply shut, then gone. The volumes after it are not in the game.
 - **Not every creature in the books is a playable race.** You can be a young frost dragon, a Death Knight, a ghost
   or a succubus, but not the other dragons (a Platinum Dragon Lord's kind, or a grown Dragon Lord's full size), the
   other undead as a race to start as (a Soul Eater, a vampire bride; an Elder Lich only as a skeleton's racial class

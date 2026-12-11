@@ -1854,7 +1854,7 @@ export class UI {
     let h = `<h3>${icon('crown')} Rank and lands</h3>`;
     const T = S.title;
     if (T) {
-      h += `<p><b>${esc(CAR.styledName(S))}</b>, ${esc(CAR.titleName(S))} of ${esc(CAR.REALM_NAME[T.realm])}${T.bought ? ' <span class="muted">(bought patent)</span>' : ''}${T.forValour ? ' <span class="muted">(for valour at Katze)</span>' : ''}</p>`;
+      h += `<p><b>${esc(CAR.styledName(S))}</b>, ${esc(CAR.titleName(S))} of ${esc(CAR.REALM_NAME[T.realm])}${T.bought ? ' <span class="muted">(bought patent)</span>' : ''}${T.forValour ? ' <span class="muted">(for valour at Katze)</span>' : ''}${T.realm === 'kingdom' && S.flags['kingdom.fallen'] ? ' <span class="muted">(a kingdom that is no more)</span>' : ''}</p>`;
       if (T.fiefs.length) {
         const mood = T.mood > 70 ? 'content' : T.mood > 45 ? 'grumbling' : T.mood > 20 ? 'angry' : 'on the edge of revolt';
         const est = T.fiefs.reduce((a, f) => a + CAR.FIEFS[f].base, 0) * CAR.TAXES[T.tax].mul * (0.55 + T.mood / 220);

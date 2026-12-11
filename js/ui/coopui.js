@@ -3,6 +3,9 @@
 import { el, esc } from './dom.js';
 import { Dir, isLocal, validCode } from '../net/link.js';
 import { MAX_MEMBERS } from '../game/coop.js';
+import { CLASSES } from '../data/classes.js';
+import { RACES } from '../data/races.js';
+import { ITEMS } from '../data/items.js';
 
 export function installCoopUI(UI) {
   const P = UI.prototype;
@@ -128,6 +131,7 @@ export function installCoopUI(UI) {
     const m = this.open('coop', `<h2>${esc(W?.name || 'Co-op')} <small>${C.on ? esc(C.statusText()) : 'not online'}</small></h2>
       ${C.on ? `<p>${C.host ? `Your world is open. Its code is <b class="code">${esc(C.code)}</b>: give it to the friends you want in.` : `In ${esc(C.hostName || 'the host')}'s world.`}</p>
       <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
+      ${C.on ? this.partyHTML() : ''}
       <h3>Members (${(W?.members || []).length}/${MAX_MEMBERS})</h3><p class="muted">${(W?.members || []).map((x) => esc(x.name)).join(', ')}</p>
       ${C.on ? `<h3>Chat</h3><div class="coopchat-log">${C.chat.slice(-30).map((l) => this.chatHTML(l)).join('')}</div>
       <form class="row" data-say><input maxlength="200" placeholder="Say something" style="flex:1"><button class="btn">Send</button></form>` : ''}
@@ -143,6 +147,15 @@ export function installCoopUI(UI) {
       if (!host) g.toTitle();
     });
     this.bind(m, '[data-open]', () => { this.close(); this.coopHost(); });
+    this.bind(m, '[data-pleave]', () => { C.party.leave(); this.openCoopPanel(); });
+    this.bind(m, '[data-pgo]', (d) => { C.party.letGo(d.pgo); this.openCoopPanel(); });
+  };
+  // Your party of players, in the co-op panel: who is in it, how much each brings, and room left.
+  P.partyHTML = function partyHTML() {
+    const C = this.g.coop, pt = C.party, p = pt.p;
+    if (!p) return '<h3>Party</h3><p class="muted">You are not in a party with other players. Walk up to a player and press E (or tap them) to invite them or ask to join theirs.</p>';
+    const rows = p.members.map((m) => `<div class="pcard"><b>${esc(m.key === C.meKey ? 'You' : m.name)}</b>${m.key === p.leader ? ' <small>leader</small>' : ''}${m.key !== p.leader ? ` <small>brings ${m.comps} companion${m.comps === 1 ? '' : 's'}</small>` : ''}${pt.leader && m.key !== C.meKey ? ` <button class="btn small" data-pgo="${esc(m.key)}">Let go</button>` : ''}</div>`).join('');
+    return `<h3>Party</h3><div class="col">${rows}</div>${pt.leader ? `<p class="muted">Room left: ${Math.max(0, pt.room())}. Where you go, those with you come along.</p>` : ''}<div class="row"><button class="btn" data-pleave>Leave the party</button></div>`;
   };
   P.chatHTML = function chatHTML(l) { return l.sys ? `<div class="sys">${esc(l.text)}</div>` : `<div><b>${esc(l.from)}:</b> ${esc(l.text)}</div>`; };
   // a line said: shown at the side for a while, and in the panel
@@ -172,4 +185,82 @@ export function installCoopUI(UI) {
     i.addEventListener('blur', () => setTimeout(done, 100));
     setTimeout(() => i.focus(), 0);
   };
+
+  // ------------------------------------------------------------------ another player
+  // A question for you that must not take over what you are doing (an invitation, someone asking to join): a bar at
+  // the top, answered or left to lapse.
+  P.coopPrompt = function coopPrompt(html, yes, no, cb, ms = 60000) {
+    const box = el('div', 'coopask', `<span>${html}</span><button class="btn small primary" data-y>${esc(yes)}</button><button class="btn small" data-n>${esc(no)}</button>`);
+    this.root.appendChild(box);
+    this.g.sfx('toast');
+    const done = (v) => { if (!box.isConnected) return; box.remove(); cb(v); };
+    box.querySelector('[data-y]').onclick = () => done(true);
+    box.querySelector('[data-n]').onclick = () => done(false);
+    setTimeout(() => done(false), ms);
+  };
+  // Walked up to another player (Game.lookAhead): what you can do with them, as with anyone else.
+  P.openPlayerMenu = function openPlayerMenu(key) {
+    const g = this.g, C = g.coop, R = C.person(key);
+    if (!R || !g.S) return;
+    const party = C.party, same = party.inParty(key), name = R.name;
+    const opts = [{ label: 'Say something to them', fn: () => this.coopWhisper(key) }];
+    if (same) {
+      if (party.leader) opts.push({ label: `Let ${name} go from your party`, fn: () => party.letGo(key) });
+      opts.push({ label: 'Leave the party', fn: () => party.leave() });
+    } else {
+      if (!party.p || party.leader) opts.push({ label: `Invite ${name} into your party`, fn: () => { const why = party.invite(key); this.toast(why || `You asked ${name} into your party. Waiting for their answer…`, 4000); } });
+      if (!party.p) {
+        const lead = R.av?.pl, theirs = lead && lead !== key ? `their party (${C.nameOf(lead)} leads it)` : `${name}'s party`;
+        opts.push({ label: `Ask to join ${theirs}`, fn: () => { const why = party.ask(key); this.toast(why || 'You asked. Waiting for an answer…', 4000); } });
+      }
+    }
+    for (const fn of C.menu || []) for (const o of fn(key, R) || []) opts.push(o);
+    opts.push({ label: 'Look at them', fn: () => this.coopInspect(key) });
+    g.mode = 'menu';
+    const c = R.char || {}, lvl = c.lvl ? `Lv ${c.lvl} ` : '';
+    const m = this.open('small coopmenu', `<h2>${esc(name)} <small>${esc(lvl + (RACES[c.race]?.name || ''))}</small></h2>
+      <p class="muted">${esc(playerLine(C, R))}</p>
+      <div class="col">${opts.map((o, i) => `<button class="btn${o.danger ? ' danger' : ''}" data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}</button>`).join('')}</div>
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+    this.bind(m, '[data-i]', (d) => { const o = opts[+d.i]; if (!o.keep) this.close(true); this.syncMode(); o.fn(); });
+  };
+  P.coopWhisper = function coopWhisper(key) {
+    const g = this.g, C = g.coop;
+    if (this.chatIn) return;
+    const f = this.chatIn = el('form', 'coopsay', `<input maxlength="200" placeholder="To ${esc(C.nameOf(key))} only (Enter to send, Esc to cancel)">`);
+    this.root.appendChild(f);
+    const i = f.querySelector('input');
+    const done = () => { f.remove(); this.chatIn = null; g.input.clearMove?.(); };
+    f.addEventListener('submit', (e) => { e.preventDefault(); if (!C.whisper(key, i.value) && i.value.trim()) this.toast('They are not in the world any more.'); done(); });
+    i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') done(); });
+    i.addEventListener('blur', () => setTimeout(done, 100));
+    setTimeout(() => i.focus(), 0);
+  };
+  // What you can see of another player: their race, classes and what they wear.
+  P.coopInspect = function coopInspect(key) {
+    const g = this.g, C = g.coop, R = C.person(key);
+    if (!R) return;
+    const c = R.char || {}, cls = Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${CLASSES[id]?.name || id} ${n}`).join(', ');
+    const slots = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
+    const worn = Object.entries(c.equip || {}).map(([s, id]) => `<div><small class="muted">${slots[s] || s}</small> ${esc(ITEMS[id]?.name || id)}</div>`).join('') || '<p class="muted">Nothing worn.</p>';
+    const fol = [...R.fol.values()].map((F) => F.char?.name || F.char?.npc?.name).filter(Boolean);
+    g.mode = 'menu';
+    this.open('small', `<h2>${esc(R.name)} <small>${esc(c.name && c.name !== R.name ? c.name : '')}</small></h2>
+      <p>Level ${c.lvl || '?'} ${esc(RACES[c.race]?.name || c.race || '')}${cls ? ` · ${esc(cls)}` : ''}</p>
+      <h3>Wearing</h3><div class="col">${worn}</div>
+      ${fol.length ? `<h3>With them</h3><p>${fol.map(esc).join(', ')}</p>` : ''}
+      <div class="row"><button class="btn" data-close>Close</button></div>`);
+  };
+  P.partyChanged = function partyChanged() {
+    if (this.modal?.classList.contains('coop')) this.openCoopPanel();
+  };
+}
+// "In your party · fighting" and the like, under a player's name in their menu
+function playerLine(C, R) {
+  const a = R.av || {}, out = [];
+  if (C.party.inParty(R.key)) out.push(C.party.p.leader === R.key ? 'Leads your party' : 'In your party');
+  else if (a.pl) out.push(a.pl === R.key ? 'Leads a party' : `In ${C.nameOf(a.pl)}'s party`);
+  if (a.mode === 'battle') out.push('in a fight');
+  else if (a.mode === 'menu' || a.mode === 'dialogue') out.push('busy');
+  return out.join(' · ') || 'On their own';
 }

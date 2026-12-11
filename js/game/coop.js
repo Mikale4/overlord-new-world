@@ -25,6 +25,7 @@ import { modelForChar, lookForChar } from './entities.js';
 import { animate, disposeModel } from '../render/models.js';
 import { keyFor } from './account.js';
 import { ownedFlags } from '../rpg/owned.js';
+import { CoopParty } from './coopparty.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -60,6 +61,10 @@ export class Coop {
     this.chat = [];
     this.v = new THREE.Vector3();
     this.avT = 0; this.syncT = 0;
+    this.handlers = new Map(); // what a message from another player (send) of each kind does: kind -> fn(fromKey, m)
+    this.listeners = []; // [kind, fn]: what happens here ('left': a player has gone; 'reset': you are offline now)
+    this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
+    this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get on() { return !!this.role; }
   get host() { return this.role === 'host'; }
@@ -170,6 +175,7 @@ export class Coop {
     if (m.t === 'ws' && m.d) { this.take(m.d, P); return; }
     if (m.t === 'world' && m.S && P.offered) { this.adopt(m.S, P); return; }
     if (m.t === 'chat') { const text = clean(m.text, 200); if (text) this.say({ from: P.name, text }); return; }
+    if (m.t === 'to' && m.m && typeof m.m === 'object') { this.relay(P, m.to, m.m); return; }
   }
   deny(P, why) { c_send(P, { t: 'deny', why }); setTimeout(() => P.conn.close(), 400); this.conns.delete(P.conn.peer); }
   welcome(P) {
@@ -210,7 +216,7 @@ export class Coop {
     if (!this.conns?.has(P.conn.peer)) return;
     this.conns.delete(P.conn.peer);
     this.dropPlayer(P.conn.peer);
-    if (P.ok) this.say({ sys: `${P.name} has left the world.` });
+    if (P.ok) { this.say({ sys: `${P.name} has left the world.` }); this.toAll({ t: 'left', key: P.key }); this.emit('left', P.key); }
     this.g.ui.coopChanged?.();
   }
 
@@ -243,6 +249,8 @@ export class Coop {
     if (m.t === 'ws' && m.d) { this.take(m.d); return; }
     if (m.t === 'reworld') { this.clock(m.time, true); CS.applyWhole(g.S, m.share); g.coopRebuild(); this.base = CS.index(g.S, this.edits()); return; }
     if (m.t === 'chat') { this.chatLine(m.c); return; }
+    if (m.t === 'from' && m.m) { this.got(m.from, m.m); return; }
+    if (m.t === 'left') { this.emit('left', m.key); return; }
     if (m.t === 'closed') { this.lost(m.why || 'The host closed the world.'); return; }
   }
   // The host let you in: your character in this world (saved on this device), or a new one made now.
@@ -307,6 +315,7 @@ export class Coop {
     void quiet;
   }
   reset() {
+    if (this.role) this.emit('reset');
     clearInterval(this.beatT); this.beatT = null;
     for (const pid of [...this.players.keys()]) this.dropPlayer(pid);
     this.role = null; this.conns = null; this.conn = null; this.link = null; this.ready = false; this.base = null;
@@ -404,6 +413,8 @@ export class Coop {
       if (withChar || (this.folSig ||= {})[key] !== fs) { f.c = JSON.parse(fs); this.folSig[key] = fs; }
       a.f.push(f);
     }
+    this.party.tag(a);
+    for (const fn of this.tags || []) fn(a);
     return a;
   }
   gotAvatars(list) {
@@ -478,6 +489,21 @@ export class Coop {
     R.label.style.transform = `translate(${((this.v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - this.v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
   }
 
+  // The other player in front of you, near enough to speak to (Game.lookAhead): their entry in players, or null.
+  playerAhead(pos, yaw) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    let best = null, bd = 2.6;
+    for (const R of this.players.values()) {
+      const M = R.model;
+      if (!M?.visible || !R.key) continue;
+      const dx = M.position.x - pos.x, dz = M.position.z - pos.z, d = Math.hypot(dx, dz);
+      if (d > bd || Math.abs(M.position.y - pos.y) > 2) continue;
+      if (d > 0.6 && (dx * fx + dz * fz) / d < 0.35) continue;
+      best = R; bd = d;
+    }
+    return best;
+  }
+
   // ------------------------------------------------------------------ every frame
   update(dt) {
     const g = this.g;
@@ -499,6 +525,7 @@ export class Coop {
       } else this.conn?.send({ t: 'av', a: mine });
     }
     if (this.syncT >= SYNC_EVERY) { this.syncT = 0; try { this.syncNow(); } catch (e) { console.error(e); } }
+    try { this.party.update(); for (const fn of this.ticks || []) fn(dt); } catch (e) { console.error(e); }
     const here = this.mapId();
     for (const R of this.players.values()) {
       const shown = this.drawBody(R, dt, here);
@@ -521,6 +548,49 @@ export class Coop {
     }
   }
 
+  // ------------------------------------------------------------------ from one player to another
+  // Every player's game speaks to the others' through the host: send(key, m) gets m to the player with that key
+  // ('*': everyone else), whose game hands it to what deals with its kind (on(m.k, fn): fn(fromKey, m)). The parties
+  // between players, their fights together, votes and the rest are built on it (coopparty.js, coopbattle.js…).
+  on(kind, fn) { this.handlers.set(kind, fn); }
+  listen(kind, fn) { this.listeners.push([kind, fn]); }
+  emit(kind, ...a) { for (const [k, fn] of this.listeners) if (k === kind) try { fn(...a); } catch (e) { console.error(e); } }
+  send(to, m) {
+    if (!this.role || (this.guest && !this.ready) || !m?.k) return false;
+    if (this.guest) { this.conn?.send({ t: 'to', to, m }); return true; }
+    if (to === '*') { this.toAll({ t: 'from', from: this.meKey, m }); return true; }
+    if (to === this.meKey) { this.got(this.meKey, m); return true; }
+    const P = this.connOf(to);
+    if (!P) return false;
+    c_send(P, { t: 'from', from: this.meKey, m });
+    return true;
+  }
+  // (the host) a guest's message on its way: to the host itself, to one other, or to everyone but the sender
+  relay(P, to, m) {
+    if (!P.key) return;
+    if (to === '*') { for (const o of this.conns.values()) if (o.ok && o !== P) c_send(o, { t: 'from', from: P.key, m }); this.got(P.key, m); return; }
+    if (to === this.meKey) { this.got(P.key, m); return; }
+    const o = this.connOf(to);
+    if (o) c_send(o, { t: 'from', from: P.key, m });
+  }
+  got(from, m) {
+    const fn = this.handlers.get(m?.k);
+    if (!fn || !from) return;
+    try { fn(from, m); } catch (e) { console.error(e); }
+  }
+  connOf(key) { for (const P of this.conns?.values() || []) if (P.ok && P.key === key) return P; return null; }
+  // Another player in the world now: { key, name, av (where they are and what they are doing), char } or null.
+  person(key) { for (const R of this.players.values()) if (R.key === key) return R; return null; }
+  people() { return [...this.players.values()].filter((R) => R.key); }
+  // A word to one player only.
+  whisper(key, text) {
+    const t = clean(text, 200);
+    if (!t || !this.send(key, { k: 'say', text: t })) return false;
+    this.chatLine({ from: `You (to ${this.nameOf(key)})`, text: t });
+    return true;
+  }
+  nameOf(key) { return key === this.meKey ? this.meName : this.person(key)?.name || this.world?.members?.find((m) => m.key === key)?.name || 'Someone'; }
+
   // ------------------------------------------------------------------ chat
   sendChat(text) {
     const t = clean(text, 200);
@@ -532,7 +602,7 @@ export class Coop {
   sys(text) { this.chatLine({ sys: text }); }
   chatLine(c) {
     if (!c) return;
-    const line = { from: c.from ? clean(c.from, 20) : null, text: clean(c.text ?? c.sys, 200), sys: !!c.sys, t: Date.now() };
+    const line = { from: c.from ? clean(c.from, 40) : null, text: clean(c.text ?? c.sys, 200), sys: !!c.sys, t: Date.now() };
     if (!line.text) return;
     this.chat.push(line);
     if (this.chat.length > CHAT_MAX) this.chat.shift();

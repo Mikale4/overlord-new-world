@@ -2868,6 +2868,9 @@ export class Game {
     const dW = cv ? Math.hypot(pos.x - cv.ent.body.pos.x, pos.z - cv.ent.body.pos.z) : 1e9;
     const wagonT = cv && dW < 3.4 ? (cv.halt?.arrived || cv.halt?.edge || cv.halt?.parked ? { label: `Decide what to do with ${cv.w.name}`, wagon: 'decide' } : cv.halt?.pack ? null : { label: `Climb aboard ${cv.w.name}`, wagon: 'up' }) : null;
     if (wagonT && dW < 2.2) return wagonT;
+    // another player, in a co-op world (game/coop.js): the menu of what you can do with them
+    const pl = this.coop?.on && this.coop.playerAhead(pos, P.yaw);
+    if (pl) return { label: `${pl.name}${pl.av?.mode === 'battle' ? ' (fighting)' : ''}`, coopPlayer: pl.key };
     const e = this.entities.nearestTalkable(pos, P.yaw);
     // one of your party, turned to: after a door, a chest or the way out in front of you (entities.js nearestTalkable)
     const compT = e?.kind === 'comp' ? { label: `Talk to ${e.name}`, ent: e } : null;
@@ -2943,6 +2946,7 @@ export class Game {
     const t = this.lookTarget();
     if (!t) return;
     if (t.dismount) { this.dismount('down'); return; }
+    if (t.coopPlayer) { this.ui.openPlayerMenu?.(t.coopPlayer); return; }
     if (t.lairEmpty) { this.scenes.lairClaim(t.lairEmpty, this.lairEmpty(t.lairEmpty)); return; }
     if (t.wagon) { const cv = this.convoy; if (t.wagon === 'down') cv.alight(); else if (t.wagon === 'up') cv.board(); else cv.decide(); return; }
     if (t.pack) { this.engagePack(t.pack, { surprise: this.entities.unaware(t.pack) }); return; }
@@ -3372,7 +3376,14 @@ export class Game {
     if (n) { n.inParty = false; }
     if (!quiet) this.journal(`${S.companions[id]?.name || id} leaves your party.`);
   }
-  maxParty() { return (this.S.guild || LR.holds(this.S) ? 4 : 3) + GB.partyBonus(this.S); } // a guild, or a lair (rpg/lair.js), leads one more
+  // a guild, or a lair (rpg/lair.js), leads one more. In a co-op party (game/coopparty.js) the players with you take
+  // their places from it; with another player leading, your room is what they gave you.
+  maxParty() {
+    const base = (this.S.guild || LR.holds(this.S) ? 4 : 3) + GB.partyBonus(this.S), cp = this.coop?.party;
+    if (!cp?.p) return base;
+    const mine = cp.myComps();
+    return mine != null ? mine : base - cp.taken();
+  }
   // ------------------------------------------------------------------ careers: titles, trade and service
   careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t, standing: this.standing(), undead: !!RACES[this.S.player.race]?.undead }; }
   careersHourly() {

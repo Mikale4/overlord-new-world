@@ -277,7 +277,7 @@ export class Renderer {
     let built = 0;
     for (const n of need) {
       if (built > 0 && performance.now() - t0 > budgetMs) break;
-      this.buildChunk(world, n.cx, n.cz, n.far);
+      RB.heavy(() => this.buildChunk(world, n.cx, n.cz, n.far));
       world.dirty.delete(n.k);
       built++;
     }

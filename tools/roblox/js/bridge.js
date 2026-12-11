@@ -51,6 +51,9 @@ export function light(hour, fog, near, far, amb, sun, bright, cloud, rain, flash
 export function viewport() { return [1280, 720]; }
 // sends the frame's moves to the screen together (Roblox moves many parts at once faster than one by one)
 export function flush() {}
+// long work that the platform may spread over several frames (Roblox pauses it for a frame now and then, so the screen
+// keeps moving); returns what fn returns
+export function heavy(fn) { return fn(); }
 // let the platform breathe during a long build (Roblox stops a script that runs too long without yielding)
 export function breathe() {}
 

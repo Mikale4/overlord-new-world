@@ -27,6 +27,8 @@ const WEB_ONLY = {
 };
 let files = fs.readdirSync(path.join(root, 'tests')).filter((f) => f.endsWith('.test.mjs') && !WEB_ONLY[f]).sort();
 for (const [f, why] of Object.entries(WEB_ONLY)) if (!filters.length || filters.some((x) => f.includes(x))) console.log(`skip ${f}: ${why}`);
+// Tests written in Luau for code that only exists in Roblox (tools/roblox/test/*.test.luau), run as they are.
+files.push(...fs.readdirSync(path.join(here, 'test')).filter((f) => f.endsWith('.test.luau')).sort());
 if (filters.length) files = files.filter((f) => filters.some((x) => f.includes(x)));
 
 const results = [];
@@ -36,7 +38,9 @@ function runOne(file) {
   return new Promise((resolve) => {
     const id = 'tests/' + file.replace(/\.mjs$/, '');
     const t0 = Date.now();
-    const p = spawn(runner, [path.join(here, 'test/harness.luau'), path.join(here, 'runtime'), build, root, id]);
+    const p = file.endsWith('.luau')
+      ? spawn(runner, [path.join(here, 'test', file), root])
+      : spawn(runner, [path.join(here, 'test/harness.luau'), path.join(here, 'runtime'), build, root, id]);
     let out = '';
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { out += d; });

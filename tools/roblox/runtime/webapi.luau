@@ -164,6 +164,13 @@ G.crypto = crypto
 local lshift, readu8, writeu8 = bit32.lshift, buffer.readu8, buffer.writeu8
 -- Long work must let Roblox breathe (Boot.breathe yields when it may); the test runner has no such hook.
 local function breathe() local b = R.platform and R.platform.breathe; if b then b() end end
+-- Translated loops call R.BR every few hundred turns; it returns how many turns until the next call. The
+-- platform's slice() may pause long work there for a frame (in Roblox: only work started with leave to, see Boot.heavy).
+local slice = R.platform and R.platform.slice
+function R.BR()
+	if slice then slice() end
+	return 256
+end
 local function corrupt(what) error(NEW(G.TypeError, "The compressed data is damaged: " .. what), 0) end
 
 local LBASE = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 }

@@ -124,9 +124,10 @@ function methods.ClearAllChildren(self) for _, c in table.clone(data[self].child
 Inst.__tostring = function(self) return data[self].Name end
 
 local task = {} -- filled in below
+local signal
 local threadName = setmetatable({}, { __mode = "k" }) -- for messages: which script a thread belongs to
 -- signals
-local function signal(name)
+signal = function(name)
 	local conns = {}
 	local sig = {}
 	function sig:Connect(fn)
@@ -234,6 +235,24 @@ local ENUMS = {
 	SurfaceType = { "Smooth", "Glue", "Weld", "Studs", "Inlet", "Universal", "Hinge", "Motor", "SteppingMotor", "SmoothNoOutlines" },
 	CameraType = { "Fixed", "Attach", "Watch", "Track", "Follow", "Custom", "Scriptable", "Orbital" },
 	BulkMoveMode = { "FireAllEvents", "FireCFrameChanged" },
+	Font = { "Legacy", "Arial", "ArialBold", "SourceSans", "SourceSansBold", "SourceSansSemibold", "SourceSansLight", "SourceSansItalic",
+		"Bodoni", "Garamond", "Cartoon", "Code", "Highway", "SciFi", "Arcade", "Fantasy", "Antique", "Gotham", "GothamMedium",
+		"GothamBold", "GothamBlack", "AmaticSC", "Bangers", "Creepster", "DenkOne", "Fondamento", "FredokaOne", "GrenzeGotisch",
+		"IndieFlower", "JosefinSans", "Jura", "Kalam", "LuckiestGuy", "Merriweather", "Michroma", "Nunito", "Oswald", "PatrickHand",
+		"PermanentMarker", "Roboto", "RobotoCondensed", "RobotoMono", "Sarpanch", "SpecialElite", "TitilliumWeb", "Ubuntu", "BuilderSans" },
+	SizeConstraint = { "RelativeXY", "RelativeXX", "RelativeYY" },
+	ApplyStrokeMode = { "Contextual", "Border" },
+	ZIndexBehavior = { "Global", "Sibling" },
+	TextXAlignment = { "Left", "Right", "Center" },
+	TextYAlignment = { "Top", "Center", "Bottom" },
+	EasingStyle = { "Linear", "Sine", "Back", "Quad", "Quart", "Quint", "Bounce", "Elastic", "Exponential", "Circular", "Cubic" },
+	EasingDirection = { "In", "Out", "InOut" },
+	KeyCode = { "Unknown", "A", "D", "S", "W", "E", "Q", "Left", "Right", "Up", "Down", "Space", "Return", "Escape", "Tab", "LeftShift",
+		"ButtonA", "ButtonB", "ButtonX", "ButtonY", "ButtonStart", "ButtonSelect", "DPadLeft", "DPadRight", "DPadUp", "DPadDown",
+		"Thumbstick1", "Thumbstick2" },
+	UserInputType = { "MouseButton1", "MouseButton2", "MouseButton3", "MouseWheel", "MouseMovement", "Touch", "Keyboard", "Focus",
+		"Accelerometer", "Gyro", "Gamepad1", "Gamepad2", "TextInput", "InputMethod", "None" },
+	UserInputState = { "Begin", "Change", "End", "Cancel", "None" },
 }
 local Enum = {}
 for ename, names in ENUMS do
@@ -274,13 +293,97 @@ PROPS.Lighting = { ClockTime = { "number", 14 }, FogColor = { "Color3", Color3.n
 	ExposureCompensation = { "number", 0 }, GlobalShadows = { "boolean", true } }
 PROPS.Camera = { CameraType = { "EnumItem", Enum.CameraType.Custom, "CameraType" }, CFrame = { "CFrame", CFrame.new(0, 20, 20) },
 	FieldOfView = { "number", 70 }, ViewportSize = { "Vector2", Vector2.new(1280, 720) } }
-local CREATABLE = { Part = true, Folder = true, Model = true, Clouds = true, ColorCorrectionEffect = true, Atmosphere = true }
+-- the GUI: what the loading screen uses
+local UDMT = dtype("UDim", { Scale = function(u) return rawget(u, 1) end, Offset = function(u) return rawget(u, 2) end })
+local UDim = { new = function(sc, off) return setmetatable({ sc or 0, off or 0 }, UDMT) end }
+local UD2MT = dtype("UDim2", { X = function(u) return rawget(u, 1) end, Y = function(u) return rawget(u, 2) end,
+	Width = function(u) return rawget(u, 1) end, Height = function(u) return rawget(u, 2) end })
+local UDim2 = {}
+function UDim2.new(xs, xo, ys, yo)
+	for _, v in { xs or 0, xo or 0, ys or 0, yo or 0 } do assert(type(v) == "number", "UDim2.new takes numbers") end
+	return setmetatable({ UDim.new(xs, xo), UDim.new(ys, yo) }, UD2MT)
+end
+function UDim2.fromScale(x, y) return UDim2.new(x, 0, y, 0) end
+function UDim2.fromOffset(x, y) return UDim2.new(0, x, 0, y) end
+local CSMT = dtype("ColorSequence", {})
+local ColorSequence = { new = function(a, b)
+	assert(typeOf(a) == "Color3" or type(a) == "table", "ColorSequence.new: Color3s or keypoints")
+	if b ~= nil then assert(typeOf(b) == "Color3", "ColorSequence.new: two Color3s") end
+	return setmetatable({ a, b or a }, CSMT)
+end }
+local NSMT = dtype("NumberSequence", {})
+local NumberSequence = { new = function(a, b) return setmetatable({ a, b or a }, NSMT) end }
+local TIMT = dtype("TweenInfo", { Time = function(t) return rawget(t, 1) end })
+local TweenInfo = { new = function(t, style, dir)
+	if style ~= nil then assert(typeOf(style) == "EnumItem" and style.EnumType == "EasingStyle", "TweenInfo: an EasingStyle") end
+	if dir ~= nil then assert(typeOf(dir) == "EnumItem" and dir.EnumType == "EasingDirection", "TweenInfo: an EasingDirection") end
+	return setmetatable({ t or 1, style, dir }, TIMT)
+end }
+local guiObject = {
+	Size = { "UDim2", UDim2.new(0, 100, 0, 100) }, Position = { "UDim2", UDim2.new() }, AnchorPoint = { "Vector2", Vector2.new(0, 0) },
+	BackgroundColor3 = { "Color3", Color3.new(1, 1, 1) }, BackgroundTransparency = { "number", 0 }, BorderSizePixel = { "number", 1 },
+	BorderColor3 = { "Color3", Color3.new(0, 0, 0) }, Visible = { "boolean", true }, ZIndex = { "number", 1 }, Rotation = { "number", 0 },
+	ClipsDescendants = { "boolean", false }, LayoutOrder = { "number", 0 }, Active = { "boolean", false },
+	SizeConstraint = { "EnumItem", Enum.SizeConstraint.RelativeXY, "SizeConstraint" },
+	AbsolutePosition = { "Vector2", Vector2.new(140, 130) }, AbsoluteSize = { "Vector2", Vector2.new(800, 640) },
+}
+local textProps = {
+	Text = { "string", "Label" }, TextColor3 = { "Color3", Color3.new(0, 0, 0) }, TextSize = { "number", 14 },
+	Font = { "EnumItem", Enum.Font.Legacy, "Font" }, TextScaled = { "boolean", false }, TextWrapped = { "boolean", false },
+	TextXAlignment = { "EnumItem", Enum.TextXAlignment.Center, "TextXAlignment" }, TextYAlignment = { "EnumItem", Enum.TextYAlignment.Center, "TextYAlignment" },
+	TextTransparency = { "number", 0 }, TextStrokeTransparency = { "number", 1 }, TextStrokeColor3 = { "Color3", Color3.new(0, 0, 0) },
+	RichText = { "boolean", false },
+}
+local function merge(...) local t = {} for _, p in { ... } do for k, v in p do t[k] = v end end return t end
+PROPS.Frame = merge(guiObject)
+PROPS.TextLabel = merge(guiObject, textProps)
+PROPS.TextButton = merge(guiObject, textProps, { AutoButtonColor = { "boolean", true }, Activated = { "RBXScriptSignal" }, MouseButton1Click = { "RBXScriptSignal" } })
+PROPS.ScreenGui = { IgnoreGuiInset = { "boolean", false }, ResetOnSpawn = { "boolean", true }, DisplayOrder = { "number", 0 },
+	ZIndexBehavior = { "EnumItem", Enum.ZIndexBehavior.Sibling, "ZIndexBehavior" }, Enabled = { "boolean", true } }
+PROPS.UICorner = { CornerRadius = { "UDim", UDim.new(0, 8) } }
+PROPS.UIStroke = { Color = { "Color3", Color3.new(0, 0, 0) }, Thickness = { "number", 1 }, Transparency = { "number", 0 },
+	ApplyStrokeMode = { "EnumItem", Enum.ApplyStrokeMode.Contextual, "ApplyStrokeMode" }, Enabled = { "boolean", true } }
+PROPS.UIGradient = { Color = { "ColorSequence", ColorSequence.new(Color3.new(1, 1, 1)) }, Rotation = { "number", 0 },
+	Transparency = { "NumberSequence", NumberSequence.new(0) }, Offset = { "Vector2", Vector2.new(0, 0) }, Enabled = { "boolean", true } }
+PROPS.UIAspectRatioConstraint = { AspectRatio = { "number", 1 } }
+PROPS.UITextSizeConstraint = { MaxTextSize = { "number", 100 }, MinTextSize = { "number", 1 } }
+PROPS.UIPadding = { PaddingLeft = { "UDim", UDim.new() }, PaddingRight = { "UDim", UDim.new() }, PaddingTop = { "UDim", UDim.new() }, PaddingBottom = { "UDim", UDim.new() } }
+for _, c in { "Frame", "TextLabel", "TextButton" } do BASE[c] = { "GuiObject", "GuiBase2d" } end
+BASE.ScreenGui = { "LayerCollector", "GuiBase2d" }
+local CREATABLE = { Part = true, Folder = true, Model = true, Clouds = true, ColorCorrectionEffect = true, Atmosphere = true,
+	ScreenGui = true, Frame = true, TextLabel = true, TextButton = true, UICorner = true, UIStroke = true, UIGradient = true,
+	UIAspectRatioConstraint = true, UITextSizeConstraint = true, UIPadding = true }
+
 local Instance = {}
 function Instance.new(class, parent)
 	if not CREATABLE[class] then error("Unable to create an Instance of type \"" .. tostring(class) .. "\" (the playtest stand-in knows only " .. "Part, Folder, Model, Clouds, ColorCorrectionEffect)", 2) end
 	local inst = new(class, class)
+	if class == "TextButton" then
+		data[inst].props.Activated = signal("a TextButton.Activated handler")
+		data[inst].props.MouseButton1Click = signal("a TextButton.MouseButton1Click handler")
+	end
 	if parent then inst.Parent = parent end
 	return inst
+end
+-- tweens: the goal is reached when the time is up
+local function tweenCreate(_, inst, info, goals)
+	assert(data[inst], "TweenService:Create: an Instance")
+	assert(typeOf(info) == "TweenInfo", "TweenService:Create: a TweenInfo")
+	for k, v in goals do
+		local spec = PROPS[data[inst].ClassName] and PROPS[data[inst].ClassName][k]
+		assert(spec, "TweenService:Create: " .. k .. " is not a property of " .. data[inst].ClassName)
+		assert(typeOf(v) == spec[1], "TweenService:Create: " .. k .. " wants a " .. spec[1])
+	end
+	local tw = { Completed = signal("a Tween.Completed handler") }
+	function tw.Play()
+		task.delay(info.Time, function()
+			if data[inst].destroyed then return end
+			for k, v in goals do inst[k] = v end
+			tw.Completed._fire()
+		end)
+	end
+	function tw.Cancel() end
+	return tw
 end
 local function bulkMoveTo(self, parts, cframes, mode)
 	assert(typeOf(mode) == "EnumItem" and mode.EnumType == "BulkMoveMode", "BulkMoveTo: a BulkMoveMode")
@@ -325,10 +428,31 @@ function methods.GetService(self, name)
 	if s then return s end
 	if name == "Workspace" or name == "ReplicatedStorage" or name == "ServerScriptService" or name == "StarterPlayer"
 		or name == "ServerStorage" or name == "Lighting" or name == "UserInputService" or name == "TweenService"
-		or name == "HttpService" or name == "DataStoreService" or name == "StarterGui" then
-		return new(name, name, self)
+		or name == "HttpService" or name == "DataStoreService" or name == "StarterGui" or name == "ReplicatedFirst" or name == "GuiService" then
+		local svc = new(name, name, self)
+		local P = data[svc].props
+		if name == "UserInputService" then
+			P.InputBegan, P.InputEnded, P.InputChanged = signal("an InputBegan handler"), signal("an InputEnded handler"), signal("an InputChanged handler")
+			P.TouchEnabled, P.KeyboardEnabled, P.MouseEnabled, P.GamepadEnabled = false, true, true, false
+			P.IsKeyDown = function() return false end
+		elseif name == "TweenService" then
+			P.Create = tweenCreate
+		elseif name == "ReplicatedFirst" then
+			P.RemoveDefaultLoadingScreen = function() end
+		end
+		return svc
 	end
 	error("'" .. tostring(name) .. "' is not a valid Service name", 2)
+end
+if side == "client" then
+	local player = new("Player", "Player1", Players)
+	new("PlayerGui", "PlayerGui", player)
+	data[Players].props.LocalPlayer = player
+end
+-- services the place holds are set up as GetService would make them
+for _, c in table.clone(data[game].children) do
+	local cls = data[c].ClassName
+	if cls == "ReplicatedFirst" then data[c].props.RemoveDefaultLoadingScreen = function() end end
 end
 data[game].props.Workspace = methods.GetService(game, "Workspace")
 do
@@ -337,7 +461,6 @@ do
 	data[ws].props.Terrain = new("Terrain", "Terrain", ws)
 	data[ws].props.BulkMoveTo = bulkMoveTo
 	methods.GetService(game, "Lighting")
-	for _, c in data[game].children do if data[c].ClassName == "Lighting" or data[c].ClassName == "Players" then data[c].props = {} end end
 end
 
 -- the task scheduler ---------------------------------------------------------------------------------------------
@@ -412,6 +535,7 @@ G.collectgarbage = function(what) if what == "count" then return collectgarbage(
 local shared = { _G = {}, shared = {} }
 G.game, G.workspace, G.task = game, data[game].props.Workspace, task
 G.Instance, G.Vector3, G.Vector2, G.Color3, G.CFrame, G.Enum, G.typeof = Instance, Vector3, Vector2, Color3, CFrame, Enum, typeOf
+G.UDim, G.UDim2, G.ColorSequence, G.NumberSequence, G.TweenInfo = UDim, UDim2, ColorSequence, NumberSequence, TweenInfo
 G.print = function(...) out(stamp() .. "  " .. argsText(...)) end
 G.warn = function(...) out(stamp() .. "  WARN  " .. argsText(...)) end
 G.wait, G.spawn, G.delay = task.wait, function(f) task.defer(f) end, task.delay
@@ -468,6 +592,7 @@ if side == "server" then
 	collect(methods.FindFirstChildOfClass(game, "ServerScriptService"), "Script")
 else
 	local sp = methods.FindFirstChildOfClass(game, "StarterPlayer")
+	collect(methods.FindFirstChildOfClass(game, "ReplicatedFirst"), "LocalScript")
 	collect(sp and methods.FindFirstChildOfClass(sp, "StarterPlayerScripts"), "LocalScript")
 end
 out(string.format("%s  Play (%s): %d script(s)", stamp(), side, #scripts))
@@ -475,6 +600,38 @@ local mains = {}
 for _, s in scripts do
 	local co = coroutine.create(function() run(s) end)
 	threadName[co] = methods.GetFullName(s)
+	table.insert(mains, co)
+	resume(co)
+end
+
+-- an input plan (a file returning function(api)), run as its own thread: presses keys and moves the pointer
+if __args[5] and side == "client" then
+	local plan = assert(__loadfile(__args[5]))()
+	local UIS = methods.GetService(game, "UserInputService")
+	local function inputObject(keyName, typeName, x, y, stateName)
+		return setmetatable({ KeyCode = Enum.KeyCode[keyName or "Unknown"], UserInputType = Enum.UserInputType[typeName],
+			Position = v3(x or 0, y or 0, 0), Delta = v3(0, 0, 0), UserInputState = Enum.UserInputState[stateName] }, { __type = "InputObject" })
+	end
+	local api = {
+		wait = function(t) return task.wait(t) end,
+		press = function(k) data[UIS].props.InputBegan._fire(inputObject(k, "Keyboard", 0, 0, "Begin"), false) end,
+		release = function(k) data[UIS].props.InputEnded._fire(inputObject(k, "Keyboard", 0, 0, "End"), false) end,
+		move = function(x, y) data[UIS].props.InputChanged._fire(inputObject(nil, "MouseMovement", x, y, "Change"), false) end,
+		click = function(button) data[button].props.Activated._fire() end,
+		find = function(path)
+			local inst = data[Players].props.LocalPlayer
+			for name in string.gmatch(path, "[^.]+") do
+				inst = inst and methods.FindFirstChild(inst, name)
+			end
+			return inst
+		end,
+		get = function(inst, k) return inst[k] end,
+		now = function() return now end,
+		print = function(...) out(stamp() .. "  [input plan] " .. argsText(...)) end,
+		fail = function(msg) failed = true; out("ERROR [input plan] " .. msg) end,
+	}
+	local co = coroutine.create(function() plan(api) end)
+	threadName[co] = "the input plan"
 	table.insert(mains, co)
 	resume(co)
 end
@@ -500,6 +657,7 @@ while os.clock() - clock0 < limit do
 		if s.args then resume(co, table.unpack(s.args, 1, s.args.n)) else resume(co, now - s.since) end
 	end
 	flushDeferred()
+	if side == "client" then data[RunService].props.RenderStepped._fire(frameDt) end
 	stepped._fire(now, frameDt)
 	heartbeat._fire(frameDt)
 	flushDeferred()

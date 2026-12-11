@@ -98,7 +98,7 @@ function Bridge.exports(R, Boot)
 			local p, rot = partOf(list, i)
 			p.CFrame = CFrame.new(list[i] * STUDS, list[i + 1] * STUDS, list[i + 2] * STUDS) * rot
 			made[#made + 1] = p
-			if #made % 256 == 0 then Boot.breathe() end
+			if #made % 64 == 0 then E.breathe() end
 		end
 		for _, p in made do p.Parent = into end
 	end
@@ -248,6 +248,7 @@ function Bridge.exports(R, Boot)
 		return A({ [0] = math.max(v.X, 1), math.max(v.Y, 1) }, 2)
 	end
 	E.breathe = function() Boot.breathe() end
+	E.heavy = function(_, fn) return Boot.heavy(fn, nil) end
 	E.dump = function() return nil end
 	E.reset = function()
 		for id, v in objs do if typeof(v) == "Instance" then v:Destroy() elseif v.model then v.model:Destroy() end end

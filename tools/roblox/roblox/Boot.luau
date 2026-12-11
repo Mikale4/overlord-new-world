@@ -14,11 +14,34 @@ local R -- the runtime, once started
 -- other heavy steps call Boot.breathe(), which yields for a frame when the last yield was over 0.1 s ago, but only
 -- inside a coroutine that may yield (task.spawn, a script's main thread).
 local lastYield = os.clock()
+Boot.budget = 0.01 -- (see Boot.heavy)
+local heavyThread = nil
 function Boot.breathe()
-	if os.clock() - lastYield > 0.1 and coroutine.isyieldable() then
+	local limit = if heavyThread ~= nil and coroutine.running() == heavyThread then Boot.budget else 0.1
+	if os.clock() - lastYield > limit and coroutine.isyieldable() then
 		task.wait()
 		lastYield = os.clock()
 	end
+end
+
+-- Long work that may be paused for a frame at any of its loops (Boot.heavy(fn, ...)): the translated code's loops
+-- call platform.slice, which waits a frame once the work has run Boot.budget seconds since the last wait. Only the
+-- thread that started the heavy work pauses (not a coroutine the runtime runs inside it, such as a generator's), so
+-- other scripts (the loading screen) keep their frames while the world is built.
+local function slice()
+	if heavyThread ~= nil and coroutine.running() == heavyThread and os.clock() - lastYield > Boot.budget and coroutine.isyieldable() then
+		task.wait()
+		lastYield = os.clock()
+	end
+end
+function Boot.heavy(fn, ...)
+	local was = heavyThread
+	heavyThread = coroutine.running()
+	if was == nil then lastYield = os.clock() end
+	local res = table.pack(xpcall(fn, R and R.traced or debug.traceback, ...))
+	heavyThread = was
+	if not res[1] then error(res[2], 0) end
+	return table.unpack(res, 2, res.n)
 end
 
 local function findModule(id)
@@ -39,6 +62,7 @@ function Boot.start()
 	end
 	function platform.clock() return os.clock() end
 	platform.breathe = Boot.breathe
+	platform.slice = slice
 	function platform.now() return DateTime.now().UnixTimestampMillis end
 	-- timers: run from Heartbeat, in due order
 	local timers, seq = {}, 0

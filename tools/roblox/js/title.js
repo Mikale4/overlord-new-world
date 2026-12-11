@@ -1,6 +1,7 @@
 // The Roblox build's first screen, while the rest of the game's screens are being brought over: the title view of the
 // web build (js/game/game.js updateTitle), the camera circling E-Rantel at dusk, drawn by the Roblox renderer.
-// title() returns frame(dt), to be called once a frame.
+// title() returns { frame(dt), built() }: frame is called once a frame and returns how many chunks are still to be
+// built; built() is how many are.
 import { World } from '../../../js/world/world.js';
 import { Renderer } from './renderer.js';
 
@@ -9,7 +10,7 @@ export function title(settings = { viewDistance: 3 }, log = () => {}) {
   const r = new Renderer(null, settings);
   const c = { x: 745, z: 700 };
   let a = 0.6, frames = 0, shown = false;
-  return (dt) => {
+  const frame = (dt) => {
     a += dt * 0.04;
     const cam = r.camera;
     cam.position.set(c.x + Math.sin(a) * 150, 62, c.z + Math.cos(a) * 150);
@@ -24,4 +25,5 @@ export function title(settings = { viewDistance: 3 }, log = () => {}) {
     if (!shown && left === 0) { shown = true; log(`the title view is built: ${r.chunks.size} chunks after ${frames} frames`); }
     return left;
   };
+  return { frame, built: () => r.chunks.size };
 }

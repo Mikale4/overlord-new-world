@@ -4,6 +4,8 @@
 //   ReplicatedStorage.Overlord.Bridge   the renderer's calls over Roblox's Instances (tools/roblox/roblox/Bridge.luau)
 //   ReplicatedStorage.Overlord.Runtime  the runtime's parts (tools/roblox/runtime)
 //   ReplicatedStorage.Overlord.Modules  the game translated to Luau, one folder per directory
+//   ReplicatedFirst.Loading             the loading screen and its game (Loading.luau, with CoinRush.luau inside)
+//   ReplicatedFirst.LoadingScreen       puts it up first thing (LoadingScreen.client.luau)
 //   ServerScriptService.Overlord        the server's script (tools/roblox/roblox/Server.server.luau)
 //   StarterPlayer.StarterPlayerScripts.Overlord  the player's script (tools/roblox/roblox/Client.client.luau)
 import fs from 'node:fs';
@@ -57,6 +59,11 @@ const xml = '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="
   + item('Players', 'Players', '<bool name="CharacterAutoLoads">false</bool>')
   // shadows from the sun (ShadowMap)
   + item('Lighting', 'Lighting', '<token name="Technology">3</token><bool name="GlobalShadows">true</bool>')
+  // the loading screen: up first, with its game (Coin Rush), until the player's script says the world is ready
+  + item('ReplicatedFirst', 'ReplicatedFirst', '', [
+    script('ModuleScript', 'Loading', rb('Loading.luau')).replace('</Item>', '') + script('ModuleScript', 'CoinRush', rb('CoinRush.luau')) + '</Item>',
+    script('LocalScript', 'LoadingScreen', rb('LoadingScreen.client.luau')),
+  ])
   + item('ServerScriptService', 'ServerScriptService', '', [script('Script', 'Overlord', rb('Server.server.luau'))])
   + item('StarterPlayer', 'StarterPlayer', '', [item('StarterPlayerScripts', 'StarterPlayerScripts', '', [script('LocalScript', 'Overlord', rb('Client.client.luau'))])])
   + '</roblox>\n';

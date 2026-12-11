@@ -251,6 +251,7 @@ class Compiler {
     L.push('return function(__R, exports)');
     const hs = [...this.helpers].sort();
     for (let i = 0; i < hs.length; i += 30) { const g = hs.slice(i, i + 30); L.push(`local ${g.join(', ')} = ${g.map(h => '__R.' + h.slice(2)).join(', ')}`); }
+    if (this.helpers.has('__BR')) L.push('local __BRn = 256');
     if (this.imports.length) L.push(`local ${this.imports.map(x => x.v).join(', ')}`);
     if (this.keyLists.length) {
       L.push('local __K = {');
@@ -465,6 +466,9 @@ class Compiler {
     if (this.fn.pendingLabel) { frame.label = this.fn.pendingLabel; this.fn.pendingLabel = null; }
     this.fn.frames.push(frame);
     const stmts = body.type === 'BlockStatement' ? body.body : [body];
+    // every few hundred turns of any loop, the runtime may let the platform breathe (R.BR: in Roblox, long work
+    // started with leave to yield waits a frame now and then, so the screen does not freeze while it runs)
+    this.emit(`${this.H('__BR')}n -= 1 if __BRn < 0 then __BRn = __BR() end`);
     const ended = this.block(stmts, 'block', prologue);
     if (!ended) for (const l of frame.update) this.emit(l);
     this.fn.frames.pop();

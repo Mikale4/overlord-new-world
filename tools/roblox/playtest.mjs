@@ -1,5 +1,5 @@
 // Plays the Roblox place outside Roblox, as a check before opening it in Studio:
-//   node tools/roblox/playtest.mjs [place.rbxlx] [--side server|client] [--seconds N] [--endless]
+//   node tools/roblox/playtest.mjs [place.rbxlx] [--side server|client] [--seconds N] [--endless] [--inputs plan.luau]
 // (--endless: the scripts run on for good, as a client's frame loop does; stopping them after N seconds is no failure)
 // With no file it builds the place first (tools/roblox/place.mjs). It reads the place's instance tree and scripts out
 // of the .rbxlx and runs them in tools/roblox/test/studio.luau, a small stand-in for Studio's Play button, under the
@@ -17,6 +17,7 @@ const opt = (name, dflt) => { const i = args.indexOf(name); if (i < 0) return df
 const side = opt('--side', 'server');
 const seconds = opt('--seconds', '600');
 const endless = args.includes('--endless');
+const inputs = opt('--inputs', null); // a plan of presses and pointer moves (a Luau file returning function(api)), for the client
 if (endless) args.splice(args.indexOf('--endless'), 1);
 const runner = process.env.LUAURUN || path.join(here, 'bin/luaurun');
 if (!fs.existsSync(runner)) { console.error(`No Luau runner at ${runner}. Build tools/roblox/luaurun.cpp (see its header) or set LUAURUN.`); process.exit(2); }
@@ -53,6 +54,6 @@ const lua = (n) => `{class=${luaStr(n.class)},name=${luaStr(n.name ?? n.class)}$
 const manifest = path.join(tmp, 'manifest.luau');
 fs.writeFileSync(manifest, `return {${top.map(lua).join(',\n')}}\n`);
 
-const r = spawnSync(runner, [path.join(here, 'test/studio.luau'), manifest, side, seconds, ...(endless ? ['endless'] : [])], { stdio: 'inherit' });
+const r = spawnSync(runner, [path.join(here, 'test/studio.luau'), manifest, side, seconds, endless ? 'endless' : 'once', ...(inputs ? [path.resolve(inputs)] : [])], { stdio: 'inherit' });
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(r.status ?? 1);

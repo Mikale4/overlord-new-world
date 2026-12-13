@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 12,
+    "lvl": 13,
     "race": "Angel",
     "date": "6th of the Lower Fire Month",
-    "time": "10:27 pm",
+    "time": "10:37 pm",
     "day": 6,
-    "real": 1797197534936,
+    "real": 1797197723118,
     "place": "E-Rantel",
-    "ver": "mxmd0d08cb651b"
+    "ver": "mxmd4e7ibae80d"
    },
-   "ver": "mxmd0d08cb651b",
-   "real": 1797197534936,
-   "dsha": "be76ee1e0e5b9f6336ffaababddf3fd1ef01f092"
+   "ver": "mxmd4e7ibae80d",
+   "real": 1797197723118,
+   "dsha": "08764885ce0eae28dc4b9d5f529ae44c48e6d19a"
   },
   "auto2": {
    "meta": {

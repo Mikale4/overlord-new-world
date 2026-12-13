@@ -531,10 +531,14 @@ export class UI {
     const f = CH.raceFeatureFor(race, cls), en = CH.energyOf(race);
     const all = Object.values(CLASSES[cls].grants || {}).flat();
     const swaps = en ? all.filter((a) => en.swap[a]).map((a) => `${ABILITIES[a].name} → <span class="pn" data-skill="${en.swap[a]}">${esc(ABILITIES[en.swap[a]].name)}</span>`) : [];
-    if (!f && !swaps.length) return '';
+    // what this people may roll in this class that others never do (data/rolls.js KIN_POOLS and RACE_POOLS)
+    const me = { race }, own = [...new Set(all.flatMap((a) => CH.ownOptions(me, cls, a).map((x) => CH.raceSwap(me, x))))].filter((x) => ABILITIES[x]);
+    const kin = CH.kinNote(me);
+    if (!f && !swaps.length && !own.length) return '';
     return `<div class="style-box"><div class="role">${icon('star')} As ${esc(CH.featureAs({ race }))} ${esc(CLASSES[cls].name)}</div>
       ${f ? `<p><b>${esc(ABILITIES[f].name)}.</b> ${esc(ABILITIES[f].desc)}</p>` : ''}
-      ${swaps.length ? `<p><b>${esc(en.name)}.</b> ${esc(en.text)}<br>${swaps.join(' · ')}</p>` : ''}</div>`;
+      ${swaps.length ? `<p><b>${esc(en.name)}.</b> ${esc(en.text)}<br>${swaps.join(' · ')}</p>` : ''}
+      ${own.length ? `<p><b>Only your kind can roll</b> <small>(in this class)</small>${kin ? `<br><span class="muted">${esc(kin)}</span>` : ''}<br>${own.map((x) => `<span class="pn" data-skill="${x}">${esc(ABILITIES[x].name)}</span>`).join(' · ')}</p>` : ''}</div>`;
   }
   attrPool() { const r = RACES[this.cs.race]; return CH.ATTR_POINTS + (r.freePoints || 0); }
   attrSpent() { return CH.ATTRS.reduce((s, a) => s + (this.cs.attrs[a] - CH.ATTR_BASE), 0); }
@@ -558,13 +562,16 @@ export class UI {
       <p><b>Your race in each class</b> <small>(tap one)</small><br>${Object.keys(FAMILY_NAME).map((f) => { const id = rcId(st.race, f); return ABILITIES[id] ? `<button class="chip skillchip pas" data-skill="${id}">${esc(FAMILY_NAME[f])}: ${esc(ABILITIES[id].name)}</button>` : ''; }).join(' ')}</p>
       <p><b>Racial gear:</b> ${esc(RACE_KITS[st.race]?.note || '')} <span class="muted">Starting purse: ${fmtCoins(startingKit(st.race, st.cls).coin)}.</span></p></div>`;
     if (st.step === 2) body = `<div class="grid4">${BASE_CLASSES.filter((id) => CH.classAllowed(st.race, id)).map((id) => `<button class="pick ${st.cls === id ? 'on' : ''}" data-cls="${id}"><b>${esc(CLASSES[id].name)}</b></button>`).join('')}</div>
+      ${(() => { const shut = Object.keys(CLASSES).filter((id) => !CLASSES[id].racial && !CH.classAllowed(st.race, id)); return shut.length ? `<p class="muted"><b>Closed to ${esc(CH.featureAs({ race: st.race }))}:</b> ${shut.map((id) => `${esc(CLASSES[id].name)} (${esc(CH.classBarText(st.race, id))})`).join(' · ')}</p>` : ''; })()}
       <div class="info"><h3>${esc(cls.name)}</h3><p>${esc(cls.desc || '')}</p>
       <p><b>Armour:</b> ${cls.armor} · <b>Weapons:</b> ${cls.weapons}${cls.caster ? ` · <b>Magic:</b> ${cls.caster}` : ''} · <b>HP/level:</b> ${cls.hp}</p>
       ${CLASS_STYLE[st.cls] ? `<div class="style-box"><div class="role">${icon('target')} ${esc(CLASS_STYLE[st.cls].role)}</div><p>${esc(CLASS_STYLE[st.cls].style)}</p>
         <div class="traitlist">${(CLASS_TRAITS[st.cls] || []).map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div></div>` : ''}
       ${this.raceClassHTML(st.race, st.cls)}
       <p class="muted hold-hint">Hold a class above (or right-click it) to see what every level of it teaches.</p>
-      <p><b>Starting skills</b> <small>(tap one to see what it does)</small><br>${[...(cls.grants?.[1] || []).map((a) => CH.raceSwap({ race: st.race }, a)), CH.raceFeatureFor(st.race, st.cls)].filter((a) => a && ABILITIES[a]).map((a) => `<button class="chip skillchip ${ABILITIES[a].kind === 'passive' ? 'pas' : ''}" data-skill="${a}">${icon(abilityIcon(ABILITIES[a]))}${esc(ABILITIES[a].name)}${ABILITIES[a].kind === 'passive' ? ' <small>passive</small>' : ''}</button>`).join(' ') || '—'}</p>
+      <p><b>Starting skills</b> <small>(tap one to see what it does)</small><br><span class="muted">Each line is a roll: when you begin, one of the three is yours, a third each. So is every skill and passive a class teaches you later.</span></p>
+      ${(cls.grants?.[1] || []).map((a) => { const me = { race: st.race }, o = CH.slotOptions(me, st.cls, a); return `<p class="rollline">${o.map((x) => CH.raceSwap(me, x)).filter((x) => ABILITIES[x]).map((x) => `<button class="chip skillchip ${ABILITIES[x].kind === 'passive' ? 'pas' : ''}" data-skill="${x}">${icon(abilityIcon(ABILITIES[x]))}${esc(ABILITIES[x].name)}${ABILITIES[x].kind === 'passive' ? ' <small>passive</small>' : ''}</button>`).join('<span class="muted"> or </span>')}</p>`; }).join('')}
+      ${(() => { const f = CH.raceFeatureFor(st.race, st.cls); return f && ABILITIES[f] ? `<p class="rollline"><button class="chip skillchip pas" data-skill="${f}">${icon(abilityIcon(ABILITIES[f]))}${esc(ABILITIES[f].name)} <small>passive</small></button> <span class="muted">yours as ${esc(CH.featureAs({ race: st.race }))}, not rolled</span></p>` : ''; })()}
       ${this.kitHTML(st.race, st.cls)}
       <p class="muted">Each level you choose a class. Advanced classes (Knight, Paladin, Assassin, Necromancer, Sword Master and others) open when you meet their requirements. You can mix classes freely.</p></div>`;
     if (st.step === 3) body = `<p>Points left: <b>${left}</b> (each attribute 8–${CH.ATTR_MAX_CREATION} before racial modifiers)</p>
@@ -605,14 +612,20 @@ export class UI {
     this.bind(sc, '[data-next]', () => { st.step++; re(); });
     this.bind(sc, '[data-start]', () => {
       if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
-      this.g.clearPreview();
-      this.setScreen(null);
-      const cfg = { name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin };
-      if (st.coop?.coopNew) { this.g.coopNewWorld(cfg, st.coop.coopNew).then((code) => this.coopChanged()).catch((e) => this.message('Couldn\'t open the world', `${e.message || e}\n\nYou can go on playing it alone: it is saved as a co-op world, and you can open it to others from the System menu.`)); }
-      else if (st.coop?.coopJoin) st.coop.go(cfg);
-      else this.g.newGame(cfg);
+      const cfg = { name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+      // the first level's skills are rolled now, with the dice the new character will carry (the same seed rolls the same)
+      const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
+      if (rs.length) this.rollPop(first, rs, `${CLASSES[first.classes[cfg.cls] ? cfg.cls : 'fighter'].name} 1`, () => this.beginGame(st, cfg));
+      else this.beginGame(st, cfg);
     });
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
+  }
+  beginGame(st, cfg) {
+    this.g.clearPreview();
+    this.setScreen(null);
+    if (st.coop?.coopNew) { this.g.coopNewWorld(cfg, st.coop.coopNew).then((code) => this.coopChanged()).catch((e) => this.message('Couldn\'t open the world', `${e.message || e}\n\nYou can go on playing it alone: it is saved as a co-op world, and you can open it to others from the System menu.`)); }
+    else if (st.coop?.coopJoin) st.coop.go(cfg);
+    else this.g.newGame(cfg);
   }
 
   // ------------------------------------------------------------------ HUD
@@ -998,7 +1011,8 @@ export class UI {
           g.sfx('levelup');
           const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
           const cal = r.calling ? ` Your calling is now ${CALLING_NAME[r.calling.to]} (was ${CALLING_NAME[r.calling.from]}): your racial abilities change form.` : '';
-          this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}${cal}`, cal ? 7000 : 5000);
+          const say = () => this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}${cal}`, cal ? 7000 : 5000);
+          if (r.rolls?.length) this.rollPop(c, r.rolls, `${CLASSES[dd.lvl].name} ${r.level}`, say); else say();
           g.refreshPlayerModel();
         }
         this.renderTab();
@@ -1011,6 +1025,14 @@ export class UI {
       cx.innerHTML = `<button class="btn" data-unmake ${near ? '' : 'disabled'}>Read the Codex of Unmaking ${c === g.S.player ? 'yourself' : 'to ' + esc(c.name)}</button>${near ? '' : `<small class="muted">${esc(c.name)} is not with you.</small>`}`;
       body.appendChild(cx);
       this.bind(cx, '[data-unmake]', () => this.confirmUnmake(c));
+    }
+    // Levels taken before skills were rolled: roll them all, once, if the player wants to
+    const old = c.rolledOld ? [] : CH.unrolledSlots(c);
+    if (old.length) {
+      const ro = el('div', 'row');
+      ro.innerHTML = `<button class="btn" data-rollold>Roll the ${old.length} skill${old.length > 1 ? 's' : ''} learned before rolls</button><small class="muted">Every skill and passive a class teaches is now a roll among three. ${esc(c.isPlayer ? 'Yours' : c.name + '\'s')} from before keep${c.isPlayer ? '' : ''} the class's own unless rolled, once, here. It cannot be undone.</small>`;
+      body.appendChild(ro);
+      this.bind(ro, '[data-rollold]', () => { const rs = CH.rollOld(c); g.sfx('levelup'); if (rs.length) this.rollPop(c, rs, 'Every class level from before', () => {}); this.renderTab(); });
     }
     // Abilities
     const ab = el('div');
@@ -1105,13 +1127,14 @@ export class UI {
     const real = !!c.name, have = c.classes?.[id] || 0, known = new Set(real ? CH.knownAbilities(c) : []);
     const form = (a) => CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a);
     const sk = (f) => (ABILITIES[f] ? `<span class="pn${known.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${CH.handsNeed(c, f) ? ' <i class="muted">(no hands for it)</i>' : ''}` : '');
+    const rolled = !cl.racial && CH.rollsOn(c);
     const feat = CH.raceFeatureFor(real ? CH.featureRace(c) : c.race, id);
     const AB = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
     const per = [`+${cl.hp || 6} HP`, cl.mp ? `+${cl.mp} MP` : '', `+${cl.sp ?? 1} SP`, `combat +${cl.bab ?? 0.4}`,
       ...Object.entries(cl.growth || {}).map(([a, v]) => `${AB[a]} +${v}`), cl.caster ? `${cl.caster} casting +${cl.casterMult || 1}` : ''].filter(Boolean);
     const rows = [];
     for (let lv = 1; lv <= cl.max; lv++) {
-      const got = (cl.grants?.[lv] || []).map((a) => sk(form(a))).filter(Boolean);
+      const got = (cl.grants?.[lv] || []).map((a) => (cl.racial ? sk(form(a)) : this.slotHTML(c, id, a, real && lv <= have, known))).filter(Boolean);
       if (lv === 1 && feat && ABILITIES[feat]) got.push(`${sk(feat)} <i>(as ${esc(real ? CH.featureAs(c) : CH.featureAs({ race: c.race }))})</i>`);
       rows.push(`<li class="${lv <= have ? 'done' : lv === have + 1 ? 'next' : ''}"><b>${lv}</b><span>${got.join(', ') || '<i>no new skill</i>'}</span></li>`);
     }
@@ -1123,6 +1146,7 @@ export class UI {
       <ol class="cl-levels">${rows.join('')}</ol>
       <p class="muted">Every level: ${per.join(', ')}. <small>(Combat: accuracy and weapon damage. Attributes rise a whole point each time their share adds up to one.)</small></p>
       ${formed ? `<p class="muted">Racial skills shown in their ${esc(CALLING_NAME[cal])} form.</p>` : ''}
+      ${rolled ? `<p class="muted">Every skill and passive here is a roll: when you take the level, one of the three is yours, a third each, and kept.${CH.kinNote(c) ? ` ${esc(CH.kinNote(c))}` : ''}</p>` : ''}
       ${real && known.size ? '<p class="muted"><span class="pn known">Ticked</span>: already known.</p>' : ''}
       <p class="muted">Tap a skill to see what it does.</p></div>`;
     p.addEventListener('click', (e) => {
@@ -1223,6 +1247,58 @@ export class UI {
     });
     this.root.appendChild(p); this.popEl = p;
   }
+  // The dice of a level (data/rolls.js): the three each skill might have been, a light running over them that slows and
+  // stops on the one rolled. Tap to skip to the end. then() runs when it is closed.
+  rollPop(c, rolls, title, then) {
+    this.popEl?.remove();
+    const p = el('div', 'skillpop rollpop');
+    const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CLASSES[r.cls]?.name || r.cls)}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
+      const f = CH.raceSwap(c, x), A = ABILITIES[f], gone = r.known.includes(x);
+      return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ` · tier ${A.tier}` : ''}</small><p>${esc(A.desc)}</p>${gone ? '<i>already known</i>' : ''}</div>`;
+    }).join('')}</div></div>`;
+    p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
+      <h3>${icon('star')} ${esc(c.name)}: ${esc(title)}</h3>
+      <p class="sp-kind">Each is a third. Tap to see it land at once.</p>${rolls.map(row).join('')}
+      <div class="row"><button class="btn primary" data-x data-keep hidden>Keep</button></div></div>`;
+    const timers = [];
+    const land = (i) => {
+      const box = p.querySelector(`[data-row="${i}"]`);
+      box.querySelectorAll('.roll-card').forEach((n) => n.classList.toggle('hit', n.dataset.opt === rolls[i].choice));
+      box.querySelectorAll('.roll-card').forEach((n) => n.classList.toggle('lost', n.dataset.opt !== rolls[i].choice));
+    };
+    let done = false;
+    const finish = () => { if (done) return; done = true; timers.forEach(clearTimeout); rolls.forEach((_, i) => land(i)); p.querySelector('[data-keep]').hidden = false; };
+    // each row spins in turn: the light steps faster, then slower, and stops on the roll
+    let t = 150;
+    rolls.forEach((r, i) => {
+      const cards = [...p.querySelectorAll(`[data-row="${i}"] .roll-card:not(.gone)`)], end = Math.max(0, cards.findIndex((n) => n.dataset.opt === r.choice));
+      const steps = cards.length > 1 ? cards.length * 3 + end : 0;
+      for (let k = 0; k <= steps; k++) {
+        const at = t + 60 * k + 4 * k * k;
+        timers.push(setTimeout(() => { cards.forEach((n, j) => n.classList.toggle('lit', j === k % cards.length)); if (k === steps) { cards.forEach((n) => n.classList.remove('lit')); land(i); this.g.sfx?.('click'); } }, at));
+      }
+      t += 60 * steps + 4 * steps * steps + 350;
+    });
+    timers.push(setTimeout(finish, t));
+    p.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-x]') && done) { p.remove(); this.popEl = null; then?.(); return; }
+      if (!done) { finish(); return; }
+      const s = e.target.closest('[data-skill]');
+      if (s) this.skillPop(s.dataset.skill, c);
+    });
+    this.root.appendChild(p); this.popEl = p;
+  }
+  // One thing a job class level teaches (data/rolls.js): what c rolled, or the three it will roll among. taken: c holds
+  // that level. A level taken before rolls existed teaches the class's own skill; a story character learns that always.
+  slotHTML(c, k, a, taken, known = null) {
+    const cl = CLASSES[k], sk = (f) => (ABILITIES[f] ? `<span class="pn${known?.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
+    if (cl.racial) return sk(CH.raceSwap(c, CH.callingSwap(c, a)));
+    if (!CH.rollsOn(c) || (taken && !CH.slotRolled(c, k, a))) return sk(CH.raceSwap(c, a));
+    const opts = CH.slotOptions(c, k, a);
+    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(rolled; the others were ${opts.map((x) => CH.raceSwap(c, x)).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
+    return opts.length > 1 ? `<span class="roll3">one of ${opts.map((x) => sk(CH.raceSwap(c, x))).join(' · ')}</span>` : sk(CH.raceSwap(c, opts[0]));
+  }
   classCard(c, s, view) {
     const cl = CLASSES[s.id];
     if (s.hidden) return `<div class="ccard locked"><b>??? <small>${cl.tier}</small></b><small>${/^[aeiou]/.test(cl.tier) ? 'An' : 'A'} ${cl.tier} class whose path you have not begun.</small></div>`;
@@ -1230,7 +1306,7 @@ export class UI {
     const can = s.ok && !s.maxed && !view;
     return `<div class="ccard ${s.ok ? '' : 'locked'} ${cl.racial ? 'racial' : ''}" data-hold="${s.id}"><b>${esc(cl.name)} <small>${cl.racial ? 'racial' : cl.tier} · ${s.cur}/${cl.max}</small></b>
       <small>${esc(cl.desc || '')}</small>${reqs ? `<ul>${reqs}</ul>` : ''}
-      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => { const f = CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a), h = CH.handsNeed(c, f); return ABILITIES[f] ? `<span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${h ? ` <i class="muted" title="${esc(h)}">(no hands for it)</i>` : ''}` : ''; }).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
+      ${(cl.grants?.[s.cur + 1] || []).length ? `<small>Next: ${cl.grants[s.cur + 1].map((a) => this.slotHTML(c, s.id, a, false)).filter(Boolean).join(', ')}${cl.racial && cl.grants[s.cur + 1].some((a) => FORM_OF[a]) && CH.callingOf(c) ? ` <i>(${esc(CALLING_NAME[CH.callingOf(c)])} form)</i>` : ''}</small>` : ''}
       ${(() => { const f = CH.raceFeatureFor(CH.featureRace(c), s.id); const as = CH.featureAs(c); const has = f && CH.knownAbilities(c).includes(f); return f && (!has || c.monster) ? `<small>As ${esc(as)}: <span class="pn" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${has ? ' (has it)' : ''}</small>` : ''; })()}
       ${can ? `<button class="btn primary" data-lvl="${s.id}">Take ${esc(cl.name)} ${s.cur + 1}</button>` : s.maxed ? '<small>Maxed</small>' : ''}</div>`;
   }
@@ -1341,7 +1417,7 @@ export class UI {
     const m = new Map(), add = (id, k) => { const L = m.get(id) || []; if (!L.includes(k)) L.push(k); m.set(id, L); };
     for (const [k, l] of Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])) {
       const cl = CLASSES[k];
-      for (const [lv, ids] of Object.entries(cl?.grants || {})) if (l >= +lv) for (const i of ids) add(CH.raceSwap(c, cl.racial ? CH.callingSwap(c, i) : i), cl.name);
+      for (const [lv, ids] of Object.entries(cl?.grants || {})) if (l >= +lv) for (const i of ids) add(cl.racial ? CH.raceSwap(c, CH.callingSwap(c, i)) : CH.slotPick(c, k, i), cl.name);
     }
     for (const id of c.learned || []) add(CH.raceSwap(c, id), 'Tomes and manuals');
     for (const id of CH.raceFeatures(c)) add(id, `As ${CH.featureAs(c)}`);

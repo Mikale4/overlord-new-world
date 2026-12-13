@@ -53,7 +53,8 @@ test('a level-up announces every spell it makes castable, including ones that on
   assert.ok(!CH.knownAbilities(c).includes('acid_arrow'));
   c.pendingLevels = 1;
   const r = CH.addClassLevel(c, 'mage'); // mage 4: caster level 4 opens the 2nd tier
-  assert.deepEqual(new Set(r.newAbilities), new Set(['frost_ray', 'acid_arrow']));
+  // (the 4th level's Frost Ray slot is rolled: what it rolled is what is announced)
+  assert.deepEqual(new Set(r.newAbilities), new Set([CH.slotPick(c, 'mage', 'frost_ray'), 'acid_arrow']));
   assert.deepEqual(r.waiting, []);
 });
 

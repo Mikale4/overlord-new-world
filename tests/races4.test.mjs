@@ -13,7 +13,7 @@ import { RACE_LOOK, randomLook, humanoid } from '../js/render/models.js';
 import { lifespan } from '../js/rpg/lifespan.js';
 
 const NEW = ['frost_dragon', 'death_knight', 'ghost', 'succubus'];
-const make = (race, cls = 'fighter') => { const c = CH.newCharacter({ name: 'x', race, cls, isPlayer: true }); Object.assign(c.equip, startingKit(race, cls).equip); return c; };
+const make = (race, cls = 'fighter') => { const c = CH.newCharacter({ fixedKit: true, name: 'x', race, cls, isPlayer: true }); Object.assign(c.equip, startingKit(race, cls).equip); return c; };
 const grid = (w = 9, h = 7) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const voxels = (d, n) => d.parts[n]?.lit?.attributes.position.count || 0;
 
@@ -41,13 +41,13 @@ test('a dragon wears only rings and an amulet, fights with claws and teeth, and 
   assert.ok(w.dmg[1] > fist[1], 'claws hit harder than an untrained fist');
   d.classes.fighter = 20;
   assert.ok(CH.weaponOf(d).dmg[1] > w.dmg[1], 'and grow with the dragon');
-  // every calling is open to a dragon; what it cannot do is what needs something held (character.handsNeed)
-  for (const cls of BASE_CLASSES) assert.equal(CH.classAllowed('frost_dragon', cls), true, cls);
-  const gun = CH.newCharacter({ name: 'n', race: 'frost_dragon', cls: 'gunner' });
-  assert.ok(gun.classes.gunner, 'a gunner dragon is a gunner');
-  const barred = CH.actives(gun).filter((id) => CH.handsNeed(gun, id));
-  assert.ok(barred.length, 'but what it does with a gun is beyond it: ' + CH.actives(gun).join(' '));
-  for (const id of barred) assert.match(CH.handsNeed(gun, id), /No hands/);
+  // a calling that is all about something held is closed to a dragon, with the reason (rolls.BARRED); in the rest,
+  // what it cannot do is what needs something held (character.handsNeed)
+  const shut = ['ranger', 'thief', 'samurai', 'gunner', 'alchemist', 'bard'];
+  for (const cls of BASE_CLASSES) assert.equal(CH.classAllowed('frost_dragon', cls), !shut.includes(cls), cls);
+  assert.match(CH.classStatus(d, 'gunner').why || '', /No hands to load and fire a gun/);
+  assert.match(CH.classStatus(d, 'bard').why || '', /\S/, 'a bard is closed to it, and says why');
+  for (const id of ['volley', 'aimed_shot', 'two_weapon']) assert.match(CH.handsNeed(d, id) || '', /No hands/, id);
   assert.equal(CH.disguiseLevel(d), 0, 'nothing hides a dragon');
 });
 

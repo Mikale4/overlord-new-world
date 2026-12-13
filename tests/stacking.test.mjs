@@ -11,7 +11,7 @@ const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w 
 const ATTRS = { str: 14, dex: 14, con: 12, int: 10, wis: 14, cha: 10 };
 // a character built level by level through the real rules
 function build(race, order, equip = {}) {
-  const c = CH.newCharacter({ name: race, race, cls: order[0], isPlayer: true, attrs: ATTRS });
+  const c = CH.newCharacter({ fixedKit: true, name: race, race, cls: order[0], isPlayer: true, attrs: ATTRS });
   for (const id of order.slice(1)) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, id); }
   for (const k of Object.keys(c.equip)) c.equip[k] = null;
   Object.assign(c.equip, equip);

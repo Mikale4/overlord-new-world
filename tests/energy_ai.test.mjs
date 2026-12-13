@@ -12,13 +12,13 @@ import { ABILITIES } from '../js/data/abilities.js';
 
 const flatGrid = (w = 13, h = 11) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const cleric = (race, lvl) => {
-  const c = newCharacter({ name: race + ' cleric', race, cls: 'cleric', equip: startingKit(race, 'cleric').equip, attrs: { str: 10, dex: 12, con: 12, int: 10, wis: 16, cha: 10 } });
+  const c = newCharacter({ fixedKit: true, name: race + ' cleric', race, cls: 'cleric', equip: startingKit(race, 'cleric').equip, attrs: { str: 10, dex: 12, con: 12, int: 10, wis: 16, cha: 10 } });
   for (let i = 1; i < lvl; i++) { gainXP(c, 1e6); addClassLevel(c, 'cleric'); }
   c.pendingLevels = 0; c.hp = 9999; c.mp = 9999; c.sp = 9999;
   return c;
 };
 const fighter = (lvl) => {
-  const c = newCharacter({ name: 'fighter', race: 'human', cls: 'fighter', equip: startingKit('human', 'fighter').equip, attrs: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 } });
+  const c = newCharacter({ fixedKit: true, name: 'fighter', race: 'human', cls: 'fighter', equip: startingKit('human', 'fighter').equip, attrs: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 } });
   for (let i = 1; i < lvl; i++) { gainXP(c, 1e6); addClassLevel(c, 'fighter'); }
   c.pendingLevels = 0; c.hp = 9999; c.mp = 9999; c.sp = 9999;
   return c;
@@ -191,7 +191,7 @@ test('a ghost cleric who has learned the holy spells burns the walking dead with
 });
 
 test('haste still goes on a heavy hitter when the caster has little better to do, and not again while it holds', () => {
-  const mage = newCharacter({ name: 'mage', race: 'human', cls: 'mage', equip: startingKit('human', 'mage').equip, attrs: { str: 8, dex: 12, con: 10, int: 16, wis: 10, cha: 10 } });
+  const mage = newCharacter({ fixedKit: true, name: 'mage', race: 'human', cls: 'mage', equip: startingKit('human', 'mage').equip, attrs: { str: 8, dex: 12, con: 10, int: 16, wis: 10, cha: 10 } });
   mage.hp = mage.mp = mage.sp = 9999; mage.learned = ['rabbit_foot'];
   const m = unit(mage), f = unit(fighter(14));
   const gob = unitFromMonster('ogre', 'enemy', { lvl: 8 });

@@ -1,7 +1,8 @@
 // A monster in your service learns its classes as anyone does (game.js monsterAlly): their skills to use in battle,
 // their passives and battle traits, except what needs something held (character.handsNeed / noHands, combat.js
 // canUse). Hamsuke can take the Magical Beast racial line (character.classRace). A magical beast or a frost dragon
-// can take up any calling: only the skills done with a bow, a gun, a sword, a staff, a flask or a lockpick are
+// cannot take up a calling done with hands (data/rolls.js BARRED: thief, ranger, samurai, gunner, alchemist, bard); in
+// the rest only the skills done with a bow, a gun, a sword, a staff, a flask or a lockpick are
 // beyond it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,11 +79,12 @@ test('only what needs hands is beyond her: a bow, a katana, a flask; the rest wo
   assert.match(ABILITIES.shield_bash.desc, /magical beast/, 'Shield Bash says how a beast does it');
 });
 
-test('a magical beast or a frost dragon may take any calling, greyed out only where hands are needed', () => {
+test('a magical beast or a frost dragon is barred from the callings done with hands; a calling it already holds stays', () => {
   for (const race of ['magical_beast', 'frost_dragon']) {
-    for (const cls of BASE_CLASSES) assert.ok(CH.classAllowed(race, cls), `${race} ${cls}`);
-    const c = CH.newCharacter({ name: 'n', race, cls: 'thief', isPlayer: true });
-    assert.ok(c.classes.thief);
+    for (const cls of BASE_CLASSES) assert.equal(CH.classAllowed(race, cls), !['thief', 'ranger', 'samurai', 'gunner', 'alchemist', 'bard'].includes(cls), `${race} ${cls}`);
+    const c = CH.newCharacter({ name: 'n', race, cls: 'fighter', isPlayer: true });
+    c.classes.thief = 3; // a thief from before the bar (an old save) keeps the class
+    assert.equal(CH.classStatus(c, 'thief').barred, undefined);
     assert.equal(CH.noHands(c), true);
     const u = unitFromChar(c, 'ally', { controlled: true });
     const b = new Battle({ grid: flatGrid(), seed: 3, allies: [u], enemies: [unitFromMonster('wolf', 'enemy')], inv: [] });
@@ -91,6 +93,18 @@ test('a magical beast or a frost dragon may take any calling, greyed out only wh
     assert.equal(b.canUse(me, 'backstab'), null, `${race}: claws are blades enough to backstab (${b.canUse(me, 'backstab')})`);
     assert.equal(Game.prototype.canPick.call({}, c), false, `${race}: no fingers for a lock`);
   }
-  const bard = CH.newCharacter({ name: 'b', race: 'magical_beast', cls: 'bard', isPlayer: true });
+  const bard = CH.newCharacter({ name: 'b', race: 'magical_beast', cls: 'fighter', isPlayer: true });
+  bard.classes.bard = 1;
   assert.equal(CH.handsNeed(bard, 'vicious_mockery'), null, 'a beast that speaks can mock and sing');
+});
+
+test('someone of the story keeps the story\'s kit: Hamsuke rolls nothing, joined now or in a save from before rolls', () => {
+  const { g, c } = hamsuke();
+  assert.equal(c.fixedKit, true);
+  assert.equal(CH.rollsOn(c), false);
+  assert.ok(!Object.keys(c.rolls || {}).length, 'nothing rolled as she joined');
+  delete c.fixedKit; // a save from before rolls
+  g.loadState(g.S);
+  assert.equal(g.S.companions.hamsuke.fixedKit, true, 'given back when the save is loaded');
+  assert.equal(CH.rollsOn(g.S.player), true, 'the player rolls');
 });

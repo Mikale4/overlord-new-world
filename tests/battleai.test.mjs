@@ -12,7 +12,7 @@ function flatGrid(w = 13, h = 11, hgt = 20) {
 }
 const KEY = { fighter: 'str', warrior: 'str', ranger: 'dex', thief: 'dex', cleric: 'wis', mage: 'int', monk: 'dex', druid: 'wis' };
 const hero = (cls, lvl = 1, equip) => {
-  const c = newCharacter({ name: cls, race: 'human', cls, equip: equip || startingKit('human', cls).equip, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 10, [KEY[cls]]: 16 } });
+  const c = newCharacter({ fixedKit: true, name: cls, race: 'human', cls, equip: equip || startingKit('human', cls).equip, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 10, [KEY[cls]]: 16 } });
   for (let i = 1; i < lvl; i++) { gainXP(c, 1e6); addClassLevel(c, cls); }
   c.pendingLevels = 0; c.hp = 9999; c.mp = 9999; c.sp = 9999;
   return c;
@@ -82,7 +82,7 @@ test('a cleric heals the ally in most danger rather than attacking or topping up
 test('a ghost cleric on Auto mends a living friend under a third with her faint life heals rather than conjuring a wraith', () => {
   // Undead clerics heal the living only with Faint Light Healing and Faint Cure Wounds, half their dark heals. Weighed HP
   // for HP against a wraith or Dark Cure on a foe, they never won, and a ghost cleric watched her party bleed.
-  const gc = newCharacter({ name: 'ghost', race: 'ghost', cls: 'cleric', equip: startingKit('ghost', 'cleric').equip, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 16, cha: 10 } });
+  const gc = newCharacter({ fixedKit: true, name: 'ghost', race: 'ghost', cls: 'cleric', equip: startingKit('ghost', 'cleric').equip, attrs: { str: 13, dex: 13, con: 13, int: 13, wis: 16, cha: 10 } });
   for (let i = 1; i < 15; i++) { gainXP(gc, 1e6); addClassLevel(gc, 'cleric'); }
   gc.pendingLevels = 0; gc.hp = 9999; gc.mp = 9999;
   const c = unitFromChar(gc, 'ally', { controlled: false });
@@ -140,7 +140,7 @@ test('auto-run parties win fair fights and rarely lose anyone', () => {
 const necro30 = () => {
   const order = ['mage', 'mage', 'skeleton', 'skeleton', 'skeleton', 'skeleton_mage', 'cleric', 'mage', 'necromancer', 'druid', 'shaman',
     ...Array(4).fill('skeleton_mage'), ...Array(5).fill('necromancer'), ...Array(10).fill('elder_lich')];
-  const c = newCharacter({ name: 'Lich', race: 'skeleton', cls: 'mage', attrs: { str: 8, dex: 10, con: 12, int: 16, wis: 12, cha: 8 } });
+  const c = newCharacter({ fixedKit: true, name: 'Lich', race: 'skeleton', cls: 'mage', attrs: { str: 8, dex: 10, con: 12, int: 16, wis: 12, cha: 8 } });
   for (const id of order.slice(1)) { gainXP(c, 1e6); addClassLevel(c, id); while (c.attrPoints > 0) spendAttr(c, 'int'); }
   c.pendingLevels = 0; c.hp = 9999; c.mp = 9999; c.sp = 9999;
   for (const k of Object.keys(c.equip)) c.equip[k] = null;

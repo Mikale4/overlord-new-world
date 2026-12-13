@@ -14,7 +14,7 @@ const flatGrid = (w = 13, h = 11) => ({ w, h, ox: 0, oz: 0, height: new Int16Arr
 // a story recruit as he joins (game.js joinStory), under his own id
 function recruit(id, as, extra = []) {
   const R = STORY_RECRUITS[id];
-  const c = CH.newCharacter({ id: as, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex } });
+  const c = CH.newCharacter({ fixedKit: true, id: as, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex } });
   for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
     if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true); else { c.pendingLevels++; CH.addClassLevel(c, cls); }
   }
@@ -24,7 +24,7 @@ function recruit(id, as, extra = []) {
   return c;
 }
 function hero(id, cls, lvl, learned, equip = {}) {
-  const c = CH.newCharacter({ id, name: id, race: 'human', cls, equip: { ...startingKit('human', cls).equip, ...equip }, attrs: { str: 16, dex: 14, con: 13, int: 10, wis: 10, cha: 10 } });
+  const c = CH.newCharacter({ fixedKit: true, id, name: id, race: 'human', cls, equip: { ...startingKit('human', cls).equip, ...equip }, attrs: { str: 16, dex: 14, con: 13, int: 10, wis: 10, cha: 10 } });
   for (let i = 1; i < lvl; i++) { CH.gainXP(c, 1e6); CH.addClassLevel(c, cls); }
   c.pendingLevels = 0; c.learned.push(...learned); CH.restore(c);
   return c;

@@ -18,7 +18,7 @@ const { Game } = await import('../js/game/game.js');
 const grid = (w = 13, h = 11) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 // a thief (Two-Weapon Fighting from the thief's 2nd level): a dagger in the main hand, the club in the off hand
 const rogue = (blows = 0) => {
-  const c = CH.newCharacter({ name: 'R', race: 'human', cls: 'thief', isPlayer: true, attrs: { str: 14, dex: 16, con: 14, int: 12, wis: 10, cha: 10 } });
+  const c = CH.newCharacter({ fixedKit: true, name: 'R', race: 'human', cls: 'thief', isPlayer: true, attrs: { str: 14, dex: 16, con: 14, int: 12, wis: 10, cha: 10 } });
   for (let i = 1; i < 15; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'thief'); }
   const inv = [];
   CH.invAdd(inv, 'dagger_iron', 1); CH.invAdd(inv, 'world_savior', 1);
@@ -89,7 +89,7 @@ test('Auto never spends the Last Blow, however much the club has grown, and swin
 });
 
 test('the numbers you aim by count the club\'s growth, and its Last Blow', () => {
-  const inv = [], c = CH.newCharacter({ name: 'F', race: 'human', cls: 'fighter', isPlayer: true, attrs: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 } });
+  const inv = [], c = CH.newCharacter({ fixedKit: true, name: 'F', race: 'human', cls: 'fighter', isPlayer: true, attrs: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 } });
   for (let i = 1; i < 20; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'fighter'); }
   CH.invAdd(inv, 'world_savior', 1); CH.equipItem(c, inv, 'world_savior', 'main'); CH.restore(c);
   c.saviorBlows = 0;

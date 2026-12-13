@@ -79,7 +79,7 @@ test('they fight as characters of their class, level and gear, and at half stren
   }
   // a real fight: the Crimson Spur against a level-12 fighter, to the end, with no monster loot tables involved
   const flat = { w: 13, h: 11, ox: 0, oz: 0, height: new Int16Array(143).fill(20), blocked: new Uint8Array(143), water: new Uint8Array(143), blockH: new Float32Array(143) };
-  const me = CH.newCharacter({ name: 'Hero', race: 'human', cls: 'fighter', isPlayer: true });
+  const me = CH.newCharacter({ fixedKit: true, name: 'Hero', race: 'human', cls: 'fighter', isPlayer: true });
   for (let i = 1; i < 12; i++) { CH.gainXP(me, 1e6); CH.addClassLevel(me, 'fighter'); }
   me.equip.main = 'longsword_steel'; CH.restore(me);
   const b = new Battle({ grid: flat, seed: 3, allies: [unitFromChar(me, 'ally', { controlled: false })], enemies: RV.membersOf(S, 'spur').map((n) => unitFromChar(RV.fighterOf(n), 'enemy', { uid: n.id })), inv: [] });

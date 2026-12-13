@@ -331,13 +331,13 @@ ma('iron_skin', 'Iron Skin', { kind: 'buff', sp: 8, cd: 4, target: 'self', selfS
   'Iron in the skin and in the fist: +20% damage and +10% defence for 3 turns.');
 ma('divine_skill_single_flash', 'Divine Skill Single Flash', { kind: 'melee', sp: 10, cd: 3, range: 1, target: 'enemy', power: 1.5, dtype: 'weapon', status: [['blind', 0.5, 1]], requires: { melee: true } },
   'A single cut so fast it shows as a flash of light: 150% damage to an adjacent enemy, with a 50% chance to dazzle (Blind) them. Needs a melee weapon.');
-ma('instantaneous_flash', 'Instantaneous Flash', { kind: 'melee', sp: 12, cd: 3, range: 1, target: 'enemy', power: 1.7, dtype: 'weapon', crit: 25, requires: { melee: true } },
+ma('instantaneous_flash', 'Instantaneous Flash', { kind: 'melee', sp: 12, cd: 3, range: 1, target: 'enemy', power: 1.7, dtype: 'weapon', critBonus: 25, requires: { melee: true } },
   'Brain Unglaus\'s own art, a draw faster than the eye: 170% damage to an adjacent enemy, +25% critical chance. Needs a melee weapon.');
 ma('slash', 'Slash', { kind: 'melee', sp: 5, cd: 1, range: 1, target: 'enemy', power: 1.25, dtype: 'weapon', requires: { melee: true } },
   'A cut with everything behind it: 125% damage to an adjacent enemy. Needs a melee weapon.');
 ma('greater_evasion', 'Greater Evasion', { kind: 'buff', sp: 8, cd: 4, target: 'self', selfStatus: [['eva_up', 1, 3, 25]] },
   'The greater Evasion: +25 evasion for 3 turns.');
-ma('nail_clipper', 'Nail Clipper', { kind: 'melee', sp: 16, cd: 4, range: 1, target: 'enemy', power: 2.1, dtype: 'weapon', crit: 40, requires: { melee: true } },
+ma('nail_clipper', 'Nail Clipper', { kind: 'melee', sp: 16, cd: 4, range: 1, target: 'enemy', power: 2.1, dtype: 'weapon', critBonus: 40, requires: { melee: true } },
   'Brain Unglaus\'s answer to every opponent: Field to feel every movement inside his reach, and Instantaneous Flash at the one place it must land. 210% damage to an adjacent enemy, +40% critical chance. Needs a melee weapon.');
 ma('stride_of_wind', 'Stride of Wind', { kind: 'buff', sp: 6, cd: 3, target: 'self', selfStatus: [['haste', 1, 1], ['eva_up', 1, 1, 10]] },
   'One of Clementine\'s arts: a burst of speed. Hasted (turns come sooner, one more move) and +10 evasion until your next turn ends.');

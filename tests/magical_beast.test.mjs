@@ -22,7 +22,7 @@ const { magicalBeastData, BEASTS } = await import('../js/render/beasts.js');
 const { lifespan } = await import('../js/rpg/lifespan.js');
 const { lookForChar } = await import('../js/game/entities.js');
 
-const make = (cls = 'fighter') => { const c = CH.newCharacter({ name: 'x', race: 'magical_beast', cls, isPlayer: true }); Object.assign(c.equip, startingKit('magical_beast', Object.keys(c.classes)[0]).equip); return c; };
+const make = (cls = 'fighter') => { const c = CH.newCharacter({ fixedKit: true, name: 'x', race: 'magical_beast', cls, isPlayer: true }); Object.assign(c.equip, startingKit('magical_beast', Object.keys(c.classes)[0]).equip); return c; };
 const voxels = (d) => Object.values(d.parts).reduce((n, p) => n + (p.lit?.attributes.position.count || 0) + (p.glow?.attributes.position.count || 0), 0);
 
 test('a magical beast can be chosen at creation, with a racial line that branches by job', () => {
@@ -49,13 +49,15 @@ test('it fights with claws and fangs, wears only barding, rings and an amulet, a
   assert.match(CH.equipProblem(c, 'dagger_iron') || '', /magical beast has no hands/);
   assert.equal(CH.equipProblem(c, 'leather_armor'), null, 'armour, made into barding');
   assert.equal(CH.equipProblem(c, 'ring_protection'), null, 'a ring');
-  // any calling is open to it; only what is done with something held is not (character.handsNeed)
-  for (const cls of Object.keys(CLASSES).filter((k) => CLASSES[k].tier === 'base')) assert.equal(CH.classAllowed('magical_beast', cls), true, cls);
-  const r = CH.newCharacter({ name: 'n', race: 'magical_beast', cls: 'ranger' });
-  assert.ok(r.classes.ranger, 'a ranger beast is a ranger');
-  assert.match(CH.handsNeed(r, 'aimed_shot') || '', /No hands to hold a bow/);
+  // a calling that is all about something held is closed to it, and says why (rolls.BARRED); the rest are open,
+  // and only what is done with something held is not (character.handsNeed)
+  const shut = ['ranger', 'thief', 'samurai', 'gunner', 'alchemist', 'bard'];
+  for (const cls of Object.keys(CLASSES).filter((k) => CLASSES[k].tier === 'base')) assert.equal(CH.classAllowed('magical_beast', cls), !shut.includes(cls), cls);
+  assert.match(CH.classStatus(c, 'ranger').why || '', /No hands to draw a bow/);
+  assert.equal(CH.newCharacter({ fixedKit: true, name: 'n', race: 'magical_beast', cls: 'ranger' }).classes.fighter, 1, 'asked for a ranger, it starts a fighter');
+  assert.match(CH.handsNeed(c, 'aimed_shot') || '', /No hands to hold a bow/);
   assert.equal(CH.disguiseLevel(c), 0, 'nothing hides a beast on four legs');
-  assert.equal(CH.derived(c).move, CH.derived(CH.newCharacter({ name: 'h', race: 'human', cls: 'fighter' })).move + 1, 'four legs: a cell further in battle');
+  assert.equal(CH.derived(c).move, CH.derived(CH.newCharacter({ fixedKit: true, name: 'h', race: 'human', cls: 'fighter' })).move + 1, 'four legs: a cell further in battle');
   assert.ok(RACES.magical_beast.darkvision);
 });
 

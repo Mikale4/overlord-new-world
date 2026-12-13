@@ -12,7 +12,7 @@ import { CLASS_TRAITS, CLASS_STYLE, TRAITS, charAI } from '../js/rpg/traits.js';
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const char = (cls, equip = {}, race = 'human', lvl = 1, attrs = {}) => {
-  const c = CH.newCharacter({ name: cls, race, cls, isPlayer: true, attrs: { str: 10, dex: 12, con: 12, int: 10, wis: 14, cha: 16, ...attrs } });
+  const c = CH.newCharacter({ fixedKit: true, name: cls, race, cls, isPlayer: true, attrs: { str: 10, dex: 12, con: 12, int: 10, wis: 14, cha: 16, ...attrs } });
   Object.assign(c.equip, equip);
   for (let i = 1; i < lvl; i++) { c.pendingLevels = 1; CH.addClassLevel(c, cls); }
   return c;

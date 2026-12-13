@@ -12,6 +12,7 @@ import { MONSTERS } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
+import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS } from '../data/rolls.js';
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -42,7 +43,9 @@ export function newCharacter(o) {
     learned: [], deeds: {}, karma: o.karma || 0, equip: Object.fromEntries(SLOTS.map((s) => [s, null])),
     skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])), hp: 1, mp: 0, sp: 0, isPlayer: !!o.isPlayer,
     bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
+    rolls: {}, rollSeed: o.rollSeed ?? Math.floor(Math.random() * 2 ** 31),
   };
+  if (o.fixedKit) c.fixedKit = true; // a story character: its classes teach what the story gives it, not a roll
   c.born = { ...attrs }; // the attributes it began with: what is above them was spent from attribute points (refundAttrs)
   if (race.craft) for (const [k, v] of Object.entries(race.craft)) c.skills[k] = Math.round((v - 1) * 40);
   if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true);
@@ -186,7 +189,7 @@ export function knownAbilities(c) {
   const set = new Set(['attack']), formed = new Set();
   for (const [k, l] of Object.entries(c.classes)) {
     const g = CLASSES[k]?.grants || {};
-    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { const f = CLASSES[k].racial ? callingSwap(c, i) : i; if (f !== i) formed.add(i); set.add(raceSwap(c, f)); });
+    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { if (!CLASSES[k].racial) { set.add(slotPick(c, k, i)); return; } const f = callingSwap(c, i); if (f !== i) formed.add(i); set.add(raceSwap(c, f)); });
   }
   for (const id of c.learned || []) set.add(raceSwap(c, id));
   for (const id of raceFeatures(c)) set.add(id);
@@ -238,7 +241,7 @@ export function pendingSpells(c) {
   for (const [k, l] of Object.entries(c.classes)) for (const [lv, ids] of Object.entries(CLASSES[k]?.grants || {})) {
     if (l < +lv) continue;
     for (const id0 of ids) {
-      const id = raceSwap(c, id0), a = ABILITIES[id];
+      const id = CLASSES[k].racial ? raceSwap(c, id0) : slotPick(c, k, id0), a = ABILITIES[id];
       if (!a || tierOk(c, id) || out.some((p) => p.id === id)) continue;
       const type = SCHOOL_CASTER[a.school] || a.school;
       out.push({ id, cls: k, tier: a.tier, type, need: SPELL_TIER_CASTER_LEVEL[a.tier], have: casterLevels(c)[type] || 0 });
@@ -543,6 +546,87 @@ export function payAttrPoints(c) {
   c.paid = Math.max(c.paid, top);
 }
 
+// ---------------- Rolled skills (data/rolls.js) ----------------
+// Every skill and passive a job class teaches is a roll among three, chosen once, when the level is taken, and kept in
+// c.rolls ('class:skill' -> what was rolled). Story characters (fixedKit, or one of the story's own) learn what the
+// story gives them. A level taken before rolls existed teaches the class's own skill until it is rolled (rollOld).
+export const rollsOn = (c) => !!c && !c.fixedKit && !c.story && !c.canon;
+const rollKey = (cls, id) => `${cls}:${id}`;
+// What c learns from this slot: the roll, or the class's own, in its race's energy (an undead's heal is a dark one).
+export function slotPick(c, cls, id) { return raceSwap(c, c.rolls?.[rollKey(cls, id)] || id); }
+export const slotRolled = (c, cls, id) => !!c.rolls?.[rollKey(cls, id)];
+// Why an option is no use to c: what needs hands it does not have, holy power in the dead or the damned, or life
+// energy an undead body cannot channel. null if it is fine.
+export function unfitFor(c, id, swapped = false) {
+  const A = ABILITIES[id], e = energyKey(c.race);
+  if (!A) return 'unknown';
+  const h = handsNeed(c, id);
+  if (h) return h;
+  if ((e === 'death' || e === 'infernal') && A.dtype === 'holy') return 'Holy power burns your kind';
+  // (a swap that gives an undead life energy is meant: the faint life heals an undead cleric learns for the living)
+  if (e === 'death' && A.kind === 'heal' && !A.energy && !A.revive && !swapped) return 'Life energy: the undead cannot channel it';
+  return null;
+}
+// The three a slot offers c (as rolled: before the energy swap), most particular first: its race's, its kind's, anyone's.
+export function slotOptions(c, cls, id) {
+  const out = [], seen = new Set();
+  for (const x of poolFor(classRace(c), cls, id, ABILITIES)) {
+    const f = raceSwap(c, x);
+    if (seen.has(f) || unfitFor(c, f, f !== x)) continue;
+    seen.add(f); out.push(x);
+    if (out.length === 3) break;
+  }
+  return out.length ? out : [id];
+}
+// A third each, by c's own dice: the same character rolling the same slot always gets the same answer, so a reload
+// cannot reroll it. What c already knows from another slot is not rolled again.
+function dice(s, n) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) % n; }
+// Dice fixed by a name: for someone rebuilt from a record for every fight (an arena gladiator, a rival adventurer).
+export const seedOf = (s) => dice(String(s), 2 ** 31);
+export function rollSlot(c, cls, id, known = new Set(knownAbilities(c))) {
+  const key = rollKey(cls, id);
+  if (!rollsOn(c) || c.rolls?.[key]) return null;
+  const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(raceSwap(c, x)));
+  const from = fresh.length ? fresh : options, choice = from[dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
+  c.rolls ||= {};
+  c.rolls[key] = choice;
+  return { cls, id, options, choice, known: options.filter((x) => !fresh.includes(x)) };
+}
+// A line on what c's kind of people learns differently (data/rolls.js KINS), or '' for humans and their near kin.
+export function kinNote(c) { const k = kinOf(classRace(c)); return k === 'folk' ? '' : `${KINS[k].name}: ${KINS[k].text}`; }
+// What c may roll in this slot that the class's own list does not offer: its kind's or its race's (data/rolls.js).
+export function ownOptions(c, cls, id) { const base = POOLS[`${cls}:${id}`] || POOLS[id] || [id]; return slotOptions(c, cls, id).filter((x) => !base.includes(x)); }
+// Why a race cannot take a class (for the creation screen).
+export const classBarText = (race, id) => ((RACES[race]?.noClass || []).includes(id) ? 'not open to its people' : barredWhy(race, id) || '');
+// The rolls c has made, as rollSlot returned them (for a character just made: its first level's).
+export function rollsTaken(c) {
+  return Object.entries(c.rolls || {}).map(([key, choice]) => { const [cls, id] = key.split(':'); return { cls, id, options: slotOptions(c, cls, id), choice, known: [] }; });
+}
+// Levels taken before rolls existed: the slots they hold that were never rolled.
+export function unrolledSlots(c) {
+  if (!rollsOn(c)) return [];
+  const out = [];
+  for (const [k, l] of Object.entries(c.classes || {})) {
+    const cl = CLASSES[k];
+    if (!cl || cl.racial) continue;
+    for (const [lv, ids] of Object.entries(cl.grants || {})) if (l >= +lv) for (const id of ids) if (!slotRolled(c, k, id)) out.push([k, id]);
+  }
+  return out;
+}
+// Roll them all, once (a save from before rolls). Returns the rolls made.
+export function rollOld(c) {
+  if (c.rolledOld) return [];
+  const slots = unrolledSlots(c), out = [];
+  for (const [k, id] of slots) {
+    const known = new Set(knownAbilities(c));
+    known.delete(slotPick(c, k, id)); // this slot's own skill is not 'known from another slot'
+    const r = rollSlot(c, k, id, known);
+    if (r) out.push(r);
+  }
+  c.rolledOld = true;
+  return out;
+}
+
 const FAMILY_JOB = { martial: 'warrior', hunter: 'ranger', shadow: 'rogue', divine: 'priest', arcane: 'arcane', nature: 'druid', monk: 'monk' };
 // Requirement checks. ctx: {flags: {}, hasItem(id)}
 export function checkReq(c, r, ctx = {}) {
@@ -569,14 +653,22 @@ export function checkReq(c, r, ctx = {}) {
   return { ok: true, text: '?' };
 }
 
-// Classes a people cannot take at all (noClass). None is barred now: a body with no hands takes any class and greys out
-// only the skills done with something held (handsNeed).
-export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id);
+// Classes a people cannot take at all: its race's noClass, and what its body bars (data/rolls.js BARRED: a dragon on four
+// legs cannot be a samurai, a bard or a gunner). A class already held stays held. In the other classes a body with no
+// hands still greys out the skills done with something held (handsNeed), and its rolls offer it none of them.
+export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id) && !barredWhy(race, id);
+// Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
+export function classBar(c, id) {
+  const race = classRace(c);
+  if ((RACES[race]?.noClass || []).includes(id)) return `Not open to a ${RACES[race]?.name || race}`;
+  return (noHands(c) ? BARRED.beast[id] : null) || barredWhy(race, id);
+}
 export function classStatus(c, id, ctx = {}) {
   const cl = CLASSES[id];
   const cur = c.classes[id] || 0;
   if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
-  if (!cur && !classAllowed(classRace(c), id)) return { id, ok: false, barred: true, reqs: [{ ok: false, text: `Not open to a ${RACES[classRace(c)].name}` }], cur };
+  const bar = !cur && classBar(c, id);
+  if (bar) return { id, ok: false, barred: true, why: bar, reqs: [{ ok: false, text: bar }], cur };
   if (cur > 0) return { id, ok: true, reqs: [], cur };
   if (cl.tier === 'base') return { id, ok: true, reqs: [], cur };
   const reqs = (cl.req || []).map((r) => checkReq(c, r, ctx));
@@ -612,6 +704,9 @@ export function addClassLevel(c, id, initial = false) {
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);
   c.classes[id] = (c.classes[id] || 0) + 1;
+  // every skill and passive a job class teaches at this level is a roll among three (data/rolls.js)
+  const seen = new Set(knew), rolls = [];
+  if (!cl.racial) for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen); if (r) { rolls.push(r); seen.add(raceSwap(c, r.choice)); } }
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
   c.peak = Math.max(peak, L);
@@ -621,9 +716,9 @@ export function addClassLevel(c, id, initial = false) {
   // everything this level made usable: the class's own grants, and spells from any class whose tier the new
   // caster level has just reached; plus what the class taught that is still beyond your tier
   const newAbilities = knownAbilities(c).filter((x) => !knew.has(x));
-  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => raceSwap(c, cl.racial ? callingSwap(c, x) : x)).filter((x) => !tierOk(c, x));
+  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => (cl.racial ? raceSwap(c, callingSwap(c, x)) : slotPick(c, id, x))).filter((x) => !tierOk(c, x));
   const now = callingOf(c);
-  return { newAbilities, waiting, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
+  return { newAbilities, waiting, rolls, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
 }
 
 // What the classes a character holds asked of them, counted as done in their deeds: a story recruit comes with classes
@@ -653,6 +748,8 @@ export function unmakeLevels(c, o = {}) {
   const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
   c.classes = {};
   c.grow = Object.fromEntries(ATTRS.map((a) => [a, 0]));
+  // the dice are cast again: every level chosen anew rolls anew
+  if (rollsOn(c)) { c.rolls = {}; c.rollSeed = Math.floor(Math.random() * 2 ** 31); c.rolledOld = true; }
   c.pendingLevels += n;
   const a = derived(c);
   c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);

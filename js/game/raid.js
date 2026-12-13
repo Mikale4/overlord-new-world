@@ -121,7 +121,7 @@ export function ainzOnTheSand() {
 }
 export function foresightUnit(g, id, side) {
   const R = STORY_RECRUITS[id];
-  const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma });
+  const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, fixedKit: true });
   for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
     if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
     else { c.pendingLevels++; CH.addClassLevel(c, cls); }

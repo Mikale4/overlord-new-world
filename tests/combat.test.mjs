@@ -13,10 +13,10 @@ export function simulate(party, foes, seed) {
   return { state: b.state, turns, b };
 }
 const hero = (cls, equip, race = 'human', lvl = 1) => {
-  const c = newCharacter({ name: cls, race, cls, equip, isPlayer: true });
+  const c = newCharacter({ fixedKit: true, name: cls, race, cls, equip, isPlayer: true });
   for (let i = 1; i < lvl; i++) { gainXP(c, 1e6); addClassLevel(c, cls); }
   c.hp = 9999; c.mp = 9999; c.sp = 9999;
-  const fresh = newCharacter({ name: cls, race, cls }); void fresh;
+  const fresh = newCharacter({ fixedKit: true, name: cls, race, cls }); void fresh;
   return c;
 };
 function rate(mk, foes, n = 60) {

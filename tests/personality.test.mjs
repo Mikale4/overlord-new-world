@@ -48,7 +48,7 @@ test('every trait is described, and the battle ones are real passives', () => {
 });
 
 test('traits change the sheet: Defence, damage, fear, experience', () => {
-  const c = CH.newCharacter({ name: 'A', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } });
+  const c = CH.newCharacter({ fixedKit: true, name: 'A', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } });
   const base = CH.derived(c);
   c.traits = ['loyal'];
   assert.equal(CH.derived(c).def, base.def + 2);
@@ -61,7 +61,7 @@ test('traits change the sheet: Defence, damage, fear, experience', () => {
   c.traits = ['righteous'];
   assert.ok(CH.derived(c).bane.undead > 0);
   c.traits = ['studious'];
-  const plain = CH.newCharacter({ name: 'B', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } });
+  const plain = CH.newCharacter({ fixedKit: true, name: 'B', race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } });
   const x0 = c.xp, p0 = plain.xp; CH.gainXP(c, 50); CH.gainXP(plain, 50);
   assert.equal(c.xp - x0, Math.round((plain.xp - p0) * 1.2), 'a studious mind learns a fifth faster');
 });
@@ -133,7 +133,7 @@ const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat
 const NPCS = await import('../js/sim/npcs.js');
 const { jealousy } = await import('../js/game/dialogue.js');
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
-const fighter = (traits = [], name = 'A') => Object.assign(CH.newCharacter({ name, race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } }), { traits });
+const fighter = (traits = [], name = 'A') => Object.assign(CH.newCharacter({ fixedKit: true, name, race: 'human', cls: 'fighter', attrs: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } }), { traits });
 const fight = (us, foes) => {
   const b = new Battle({ grid: grid(), seed: 3, allies: us, enemies: foes, inv: [] });
   us.forEach((u, i) => { u.x = 3; u.z = 3 + i; }); foes.forEach((f, i) => { f.x = 7 + i; f.z = 4; });

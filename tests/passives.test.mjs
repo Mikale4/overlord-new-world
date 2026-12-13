@@ -6,7 +6,7 @@ import { ABILITIES, abilityFacts } from '../js/data/abilities.js';
 import { ITEMS } from '../js/data/items.js';
 import * as CH from '../js/rpg/character.js';
 
-const make = (cls, o = {}) => CH.newCharacter({ cls, race: 'human', attrs: { str: 12, dex: 14, con: 12, int: 12, wis: 14, cha: 10 }, ...o });
+const make = (cls, o = {}) => CH.newCharacter({ fixedKit: true, cls, race: 'human', attrs: { str: 12, dex: 14, con: 12, int: 12, wis: 14, cha: 10 }, ...o });
 
 test('every base class starts with a passive that visibly changes a stat', () => {
   for (const id of BASE_CLASSES) {

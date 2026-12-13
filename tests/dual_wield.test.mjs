@@ -9,7 +9,7 @@ import { STORY_RECRUITS } from '../js/data/story_recruits.js';
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const char = (cls, lvl = 1, equip = {}) => {
-  const c = CH.newCharacter({ name: cls, race: 'human', cls, isPlayer: true, attrs: { str: 12, dex: 14, con: 12, int: 10, wis: 10, cha: 10 } });
+  const c = CH.newCharacter({ fixedKit: true, name: cls, race: 'human', cls, isPlayer: true, attrs: { str: 12, dex: 14, con: 12, int: 10, wis: 10, cha: 10 } });
   for (let i = 1; i < lvl; i++) { c.pendingLevels = 1; CH.addClassLevel(c, cls); }
   for (const k of Object.keys(c.equip)) c.equip[k] = null;
   Object.assign(c.equip, equip);
@@ -144,7 +144,7 @@ test('Clementine joins with a stiletto in each hand and uses both', () => {
   const R = STORY_RECRUITS.clementine;
   assert.equal(R.equip.main, 'stiletto_clem');
   assert.equal(R.equip.off, 'stiletto_clem');
-  const c = CH.newCharacter({ name: 'Clementine', race: 'human', cls: R.classes[0][0], attrs: { str: 14, dex: 18, con: 12, int: 10, wis: 10, cha: 10 } });
+  const c = CH.newCharacter({ fixedKit: true, name: 'Clementine', race: 'human', cls: R.classes[0][0], attrs: { str: 14, dex: 18, con: 12, int: 10, wis: 10, cha: 10 } });
   for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) { if (cls === R.classes[0][0] && i === 0) continue; c.pendingLevels = 1; CH.addClassLevel(c, cls); }
   Object.assign(c.equip, R.equip);
   const d = CH.derived(c);

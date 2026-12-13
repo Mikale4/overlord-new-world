@@ -10,7 +10,7 @@ function flatGrid(w = 13, h = 11, hgt = 20) {
   return { w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(hgt), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) };
 }
 const hero = (cls, equip, lvl = 1) => {
-  const c = newCharacter({ name: cls, race: 'human', cls, equip, isPlayer: true });
+  const c = newCharacter({ fixedKit: true, name: cls, race: 'human', cls, equip, isPlayer: true });
   for (let i = 1; i < lvl; i++) { gainXP(c, 1e6); addClassLevel(c, cls); }
   c.hp = 9999; c.mp = 9999; c.sp = 9999;
   return c;

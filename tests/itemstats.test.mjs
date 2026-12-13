@@ -43,7 +43,7 @@ test('weapons show critical chance, critical damage, accuracy, range, hands and 
 });
 
 test('the equip preview matches the sheet after really equipping', () => {
-  const make = () => CH.newCharacter({ name: 'Mihe', race: 'goblin', cls: 'thief', attrs: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 8 } });
+  const make = () => CH.newCharacter({ fixedKit: true, name: 'Mihe', race: 'goblin', cls: 'thief', attrs: { str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 8 } });
   for (const id of ['club', 'dagger_crude', 'stiletto_clem', 'greatsword_iron', 'longbow_iron', 'chainmail_iron', 'tower_shield', 'ring_mental', 'charm_luck']) {
     const c = make(); c.classes.thief = 20; // high enough for every item's level
     const inv = []; CH.invAdd(inv, 'club'); CH.equipItem(c, inv, 'club');
@@ -71,7 +71,7 @@ test('the equip preview matches the sheet after really equipping', () => {
 });
 
 test('the sheet diff reads a resistance as a change, not a weakness', () => {
-  const pv = CH.equipPreview(CH.newCharacter({ name: 'h', race: 'human', cls: 'fighter' }), 'ring_mental');
+  const pv = CH.equipPreview(CH.newCharacter({ fixedKit: true, name: 'h', race: 'human', cls: 'fighter' }), 'ring_mental');
   const r = pv.diffs.find((x) => x.k === 'resist');
   assert.deepEqual([r.label, r.from, r.to], ['Mind-affecting magic', 'normal', 'immune']);
   assert.ok(r.better > 0);

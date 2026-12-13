@@ -88,7 +88,7 @@ export const avgLevel = (S, id) => { const ms = membersOf(S, id); return ms.leng
 // fight.
 export function fighterOf(n, t = 0) {
   const b = n.build || { cls: 'fighter' };
-  const c = CH.newCharacter({ id: n.id, name: n.name, race: n.race || 'human', sex: n.sex, look: { ...n.look }, cls: b.cls, attrs: ATTRS[b.cls], karma: n.karma });
+  const c = CH.newCharacter({ id: n.id, name: n.name, race: n.race || 'human', sex: n.sex, look: { ...n.look }, cls: b.cls, attrs: ATTRS[b.cls], karma: n.karma, rollSeed: CH.seedOf(n.id) }); // rebuilt for every fight: the same dice each time
   for (let i = 1; i < n.lvl; i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, b.cls); }
   for (const [slot, id] of Object.entries(b.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
   c.tactic = 'balanced';

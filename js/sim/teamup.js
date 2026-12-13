@@ -170,7 +170,7 @@ export const questOf = (S) => (S.teamUp ? S.quests.find((q) => q.id === S.teamUp
 export function fighterFor(n) {
   // a rival adventurer (rpg/rivals.js) carries its own class and gear on its record
   const B = BUILDS[n.id] || (n.build ? { classes: [[n.build.cls || 'fighter', Math.max(1, n.lvl || 1)]], equip: n.build.equip } : { classes: [['fighter', Math.max(1, n.lvl || 1)]] });
-  const c = CH.newCharacter({ id: n.id, name: n.name, race: B.race || n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, karma: n.karma || 0 });
+  const c = CH.newCharacter({ id: n.id, name: n.name, race: B.race || n.race || 'human', sex: n.sex, look: { ...(n.look || {}) }, karma: n.karma || 0, fixedKit: !!BUILDS[n.id], rollSeed: CH.seedOf(n.id) });
   // as many of those levels as they have now (raised from the dead, they lost some: the last classes go first)
   let left = Math.max(1, n.lvl || B.classes.reduce((s, [, k]) => s + k, 0));
   for (const [cls, k] of B.classes) for (let i = 0; i < k && left > 0; i++, left--) {

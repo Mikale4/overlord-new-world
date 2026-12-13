@@ -10,7 +10,7 @@ import { startingKit } from '../js/data/kits.js';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 
-const make = (race, cls, attrs = {}) => CH.newCharacter({ name: `${race} ${cls}`, race, cls, attrs: { str: 12, dex: 12, con: 12, int: 12, wis: 14, cha: 12, ...attrs } });
+const make = (race, cls, attrs = {}) => CH.newCharacter({ fixedKit: true, name: `${race} ${cls}`, race, cls, attrs: { str: 12, dex: 12, con: 12, int: 12, wis: 14, cha: 12, ...attrs } });
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 // a battle with every unit standing where the test put it (the battle deploys them itself, so put them back)
 function field(allies, enemies) {
@@ -200,7 +200,7 @@ test('every undead race heals with negative energy, and its healing mends it', a
   assert.ok(undead.includes('death_knight') && undead.includes('ghost'));
   for (const race of undead) {
     assert.equal(CH.energyOf(race)?.name, 'Negative energy', race);
-    const c = CH.newCharacter({ name: 'x', race, cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 } });
+    const c = CH.newCharacter({ fixedKit: true, name: 'x', race, cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 } });
     for (let i = 0; i < 9; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'cleric'); }
     const k = CH.knownAbilities(c);
     assert.ok(k.includes('dark_mending') && !k.includes('light_healing'), `${race}: ${k.join(',')}`);
@@ -221,6 +221,12 @@ test('no healing an undead can learn burns it: every class and tome heal has a n
   // items keep their own light, and say so
   const learnable = new Set(Object.values(ABILITIES).length ? Object.keys(ABILITIES).filter((id) => ABILITIES[id].tier) : []);
   for (const cl of Object.values(CLASSES)) if (!cl.racial) for (const ids of Object.values(cl.grants || {})) ids.forEach((id) => learnable.add(id));
+  // a kin's own rolled skills reach only that kin (data/rolls.js): an angel's touch is not an undead's to learn
+  const { KIN_SKILLS } = await import('../js/data/roll_kin.js');
+  const { KIN_POOLS, RACE_POOLS, kinOf } = await import('../js/data/rolls.js');
+  const undead = ['vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost'];
+  const theirs = new Set(undead.flatMap((r) => [...Object.values(KIN_POOLS[kinOf(r)] || {}), ...Object.values(RACE_POOLS[r] || {})].flat()));
+  for (const id of Object.keys(KIN_SKILLS)) if (!theirs.has(id)) learnable.delete(id);
   // (a cleric's faint spells of the other energy are that on purpose: tests/energy_ai.test.mjs)
   const heals = [...learnable].filter((id) => ABILITIES[id]?.kind === 'heal' && !ABILITIES[id].revive && !ABILITIES[id].otherEnergy && !['negative', 'spirit', 'none'].includes(ABILITIES[id].energy));
   const other = Object.keys(ABILITIES).filter((id) => ABILITIES[id].otherEnergy);
@@ -238,7 +244,7 @@ test('no healing an undead can learn burns it: every class and tome heal has a n
 
 test('a ward against negative energy never stops it mending the undead', async () => {
   const { ITEMS } = await import('../js/data/items.js');
-  const dk = CH.newCharacter({ name: 'x', race: 'death_knight', cls: 'shaman', attrs: { str: 12, dex: 10, con: 14, int: 10, wis: 16, cha: 8 } });
+  const dk = CH.newCharacter({ fixedKit: true, name: 'x', race: 'death_knight', cls: 'shaman', attrs: { str: 12, dex: 10, con: 14, int: 10, wis: 16, cha: 8 } });
   assert.equal(CH.derived(dk).resist.negative, -1, 'a Death Knight is mended in full by negative energy');
   for (const id of ['necroplasmic_mantle', 'aegis_dawn']) {
     const slot = ITEMS[id].slot;
@@ -249,7 +255,7 @@ test('a ward against negative energy never stops it mending the undead', async (
   }
   assert.ok(CH.knownAbilities(dk).includes('spirit_ward'));
   assert.equal(CH.derived(dk).resist.negative, -1, 'Spirit Ward on a Death Knight Shaman');
-  const man = CH.newCharacter({ name: 'y', race: 'human', cls: 'shaman', attrs: { str: 12, dex: 10, con: 14, int: 10, wis: 16, cha: 8 } });
+  const man = CH.newCharacter({ fixedKit: true, name: 'y', race: 'human', cls: 'shaman', attrs: { str: 12, dex: 10, con: 14, int: 10, wis: 16, cha: 8 } });
   assert.equal(CH.derived(man).resist.negative, 0.75, 'on the living, Spirit Ward still takes a quarter off');
 });
 

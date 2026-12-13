@@ -358,7 +358,7 @@ export class Game {
   // ------------------------------------------------------------------ new game / save / load
   newGame(cfg) {
     const race = RACES[cfg.race];
-    const player = CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '' });
+    const player = CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed });
     const inv = [];
     const kit = startingKit(cfg.race, cfg.cls);
     for (const [slot, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
@@ -582,6 +582,8 @@ export class Game {
     S.made ||= {};
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
+    // someone of the story who joined before skills were rolled keeps the story's kit (character.js rollsOn)
+    for (const [id, c] of Object.entries(S.companions || {})) if (STORY_RECRUITS[id] && c?.classes) c.fixedKit = true;
     // the Codex of Unmaking gives spent attribute points back now: anyone who read it before that, and is still choosing
     // the levels again, gets theirs back once (character.js refundAttrs; c.born is kept from then on)
     const P = S.player, mid = (c) => c?.classes && !c.born && (c.peak || 0) > CH.totalLevel(c);
@@ -2494,7 +2496,7 @@ export class Game {
     // Feo Jera) leave where they lived and keep what they remember of you; the rest come into being as they join
     if (!R || (!S.guild && !lair) || was?.guildNPC || S.companions[id]) return null;
     if (was && (!R.world || !was.alive)) return null;
-    const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality });
+    const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
     for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
       if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
       else { c.pendingLevels++; CH.addClassLevel(c, cls); }
@@ -6477,7 +6479,7 @@ export class Game {
       const GEAR = { fighter: [['longsword_iron', 'chainshirt_iron', 'iron_shield'], ['longsword_steel', 'chainmail_iron', 'iron_shield'], ['longsword_steel', 'chainmail_steel', 'iron_shield']],
         cleric: [['mace_iron', 'chainshirt_iron'], ['mace_steel', 'chainmail_iron'], ['holy_mace', 'chainmail_steel']], mage: [['staff_oak', 'robe'], ['staff_magus', 'magerobe'], ['staff_magus', 'magerobe']], ranger: [['shortbow', 'leather_armor'], ['shortbow', 'studded_armor'], ['shortbow', 'studded_armor']] };
       const chars = P.members.map((m, i) => {
-        const c = CH.newCharacter({ id: `raider_${i}`, name: m.name, race: 'human', sex: m.sex, look: { sex: m.sex }, cls: m.cls });
+        const c = CH.newCharacter({ id: `raider_${i}`, name: m.name, race: 'human', sex: m.sex, look: { sex: m.sex }, cls: m.cls, rollSeed: CH.seedOf(m.name) });
         for (let k = 1; k < m.lvl; k++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, m.cls); }
         const [w, b, off] = GEAR[m.cls][tier];
         if (ITEMS[w]) c.equip.main = w; if (ITEMS[b]) c.equip.body = b; if (off && ITEMS[off]) c.equip.off = off;

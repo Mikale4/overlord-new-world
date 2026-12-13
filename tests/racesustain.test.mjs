@@ -9,7 +9,7 @@ import { startingKit } from '../js/data/kits.js';
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const hero = (race, cls, lvl = 1) => {
-  const c = CH.newCharacter({ name: race, race, cls, isPlayer: true, equip: startingKit(race, cls).equip, attrs: { str: 12, dex: 16, con: 12, int: 8, wis: 10, cha: 8 } });
+  const c = CH.newCharacter({ fixedKit: true, name: race, race, cls, isPlayer: true, equip: startingKit(race, cls).equip, attrs: { str: 12, dex: 16, con: 12, int: 8, wis: 10, cha: 8 } });
   for (let i = 1; i < lvl; i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, cls); }
   c.pendingLevels = 0; CH.restore(c);
   return c;

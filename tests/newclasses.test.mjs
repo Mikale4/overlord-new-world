@@ -10,7 +10,7 @@ import { charTraits } from '../js/rpg/traits.js';
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const char = (cls, equip, race = 'human', lvl = 1) => {
-  const c = CH.newCharacter({ name: cls, race, cls, isPlayer: true, attrs: { str: 14, dex: 14, con: 12, int: 14, wis: 12, cha: 10 } });
+  const c = CH.newCharacter({ fixedKit: true, name: cls, race, cls, isPlayer: true, attrs: { str: 14, dex: 14, con: 12, int: 14, wis: 12, cha: 10 } });
   Object.assign(c.equip, equip);
   for (let i = 1; i < lvl; i++) { c.pendingLevels = 1; CH.addClassLevel(c, cls); }
   return c;
@@ -143,7 +143,7 @@ test('Alchemist: flasks and draughts run on Spell power, an undead alchemist emb
   assert.ok(healed >= Math.floor(expect * 0.9) && healed <= Math.ceil(expect * 1.1), `heals from Spell power (${healed} of ~${expect})`);
   assert.ok(abilityFacts('healing_draught').some((x) => /of Spell power/.test(x)));
   assert.ok(abilityFacts('fire_flask').includes('Thrown flask'));
-  const sk = CH.newCharacter({ name: 's', race: 'skeleton', cls: 'alchemist' });
+  const sk = CH.newCharacter({ fixedKit: true, name: 's', race: 'skeleton', cls: 'alchemist' });
   for (let i = 1; i < 3; i++) { sk.pendingLevels = 1; CH.addClassLevel(sk, 'alchemist'); }
   const known = CH.actives(sk);
   assert.ok(known.includes('embalming_draught') && !known.includes('healing_draught'), 'positive energy would burn their own kind');

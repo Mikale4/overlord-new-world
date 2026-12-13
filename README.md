@@ -667,12 +667,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     cold 75% weaker, fire +50%, flies, darkvision, but −4 evasion. It is drawn as the dragon it is, on four legs
     (scales, underside, eyes and horns are yours to choose), and grows as it gains levels, to half again its starting
     size by level 25. A dragon wears nothing but two rings or amulets and holds nothing: it fights with its own claws
-    and teeth (slashing, growing with its level, and monk training adds to them as to a fist). It can take up any
-    calling, and every skill, passive and trait it teaches works, except what needs something held (character.handsNeed):
+    and teeth (slashing, growing with its level, and monk training adds to them as to a fist). The callings done with hands
+    are closed to it: Thief, Ranger, Samurai, Gunner, Alchemist and Bard, and so the advanced classes that grow from them
+    (Assassin, Ninja and Beast Tamer), and the advanced ones done with a sword (Sword Master, Sword Saint, Magic
+    Swordsman). The class list says why ("No hands to hold a katana"). A dragon that took one of them before this rule
+    keeps it, and its claws serve there where a blade is wanted (Backstab, from Thief; Kesa Giri, from Samurai). In the callings open to it, its rolls offer
+    nothing it cannot use (see Rolled skills), and of what it learned before, everything works except what needs something held (character.handsNeed):
     a bow (Aimed Shot, from Ranger), a gun (Snipe, from Gunner), a sheathed blade (Iaijutsu, from Samurai), a flask
     (Acid Flask and the other flasks, from Alchemist), two weapons, or a lockpick. Those show "(no hands for it)" on
-    the class cards and are greyed out in battle with the reason. Its claws serve where a blade is wanted (Backstab,
-    from Thief; Kesa Giri, from Samurai). A Fighter's Shield Bash is a blow of the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
+    the class cards and are greyed out in battle with the reason. A Fighter's Shield Bash is a blow of the wing. Horses will not carry it, no disguise hides it, and townsfolk are terrified of it. Its line: Young
     Dragon (Rime Breath, a line of frost; Wing Buffet), then Dragon Lord at level 40 (Dragon Fear; Fortress), with
     branches Wyrm Ravager (Wyrm Rake) and Frostwyrm Sorcerer (Glacial Storm). A frost dragon lives about 1,500 years
     in this game's reckoning.
@@ -711,9 +714,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   grown big, long-lived and able to speak; Hamsuke is the only one of her shape, so you are not drawn as her):
   +2 Strength and Constitution, +1 Wisdom, −2 Intelligence, −1 Charisma; shunned in towns; +10% max HP, +1 defence,
   +1 move, +5 accuracy, −3 evasion; mind effects 25% weaker; darkvision. It always fights with claws and fangs,
-  which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet. It can take up
-  any calling, as a frost dragon can; only the skills done with something held (a bow, a gun, a sheathed blade, a
-  flask, two weapons, a lockpick) are beyond it, and it can sing (Bard) because it can speak. It cannot ride a horse
+  which hit harder as it grows. No hands: it wears armour made into barding, rings and an amulet. The callings done
+  with hands are closed to it, as to a frost dragon (Thief, Ranger, Samurai, Gunner, Alchemist, Bard); in the rest,
+  only the skills done with something held (a bow, a gun, a sheathed blade, a flask, two weapons, a lockpick) are
+  beyond it. One that was a Bard before the rule can still sing, because it can speak. It cannot ride a horse
   or wear a disguise. A Fighter's Shield
   Bash it makes with its armoured brow, as a frost dragon makes it with a wing. It lives some 300
   years. Its line: Magical Beast (Tail Swipe; Guard at 3), then Elder Beast at level 25 (Sovereign Roar; Fortress),
@@ -771,6 +775,41 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   living demon. Player demons, angels and automatons count as demons, angels and constructs, so holy ground,
   smites and negative energy treat them as they treat monsters of that kind. The battle AI knows which side of the
   grave each of its allies is on.
+- **Rolled skills.** Every skill and passive a job class teaches is a roll among three, a third each. Thief 1 teaches
+  Backstab, Nimble and the rest: Nimble is one of Nimble, Quick Fingers or Light Feet, and Backstab one of Backstab,
+  Dirty Strike or Throat Slit. Two thieves are rarely the same thief.
+  - **Which three depends on who you are.** The pool for each slot is built from the most particular first: what only
+    your race learns, then what your kind of people learns, then the class's own skill and two others like it. The
+    kinds (data/rolls.js KINS) are: humans and their near kin (the class as written), brutes (orc, ogre, troll,
+    minotaur, frost giant, beastman, bafolk), small folk (goblin, quagoa), the wild-blooded (lizardman, naga,
+    werewolf, birdman, insectoid, zern, dragonoid), the dead (vampire, skeleton, zombie, dullahan, death knight),
+    ghosts, fiends (demon, succubus), angels, beasts (frost dragon, magical beast) and the strange (automaton, slime,
+    doppelganger, brain eater). Some examples:
+    - An orc berserker's Rage is one of Red Fury, War Frenzy or Berserk Rage. A human's is Berserk Rage, Battle
+      Trance or Blood Frenzy.
+    - A ghost samurai draws a blade that is not there: Phantom Draw, Spectral Cut and Passing Through go through
+      guard and armour. Its Mind's Eye may be Fade.
+    - A skeleton cleric's first healing is Siphon Life, Dark Mending or Dark Word. A vampire's is Blood Siphon,
+      Siphon Life or Dark Mending. A human's is Light Healing, Healing Word or Mending Prayer.
+    - A frost dragon warrior's Charge is Wing Dive, Predator's Leap or Charge. An insectoid samurai may roll Four-Armed
+      Style in place of Two-Weapon Fighting.
+  - Passives are rolled against passives and skills against skills. The dead and the damned are never offered holy
+    power, the dead never life-energy healing (their dark twins are offered instead), and a body with no hands nothing
+    that needs them. A test checks that every race has three different, usable options in every slot of every class
+    it can take.
+  - **When it is rolled.** When you take the level. The roll pops up: three cards per skill, a light running over
+    them that stops on yours (tap to see it land at once). Your first level is rolled the same way when you press
+    Begin. What you roll is kept: the dice are your character's own, so reloading does not roll again. A skill you
+    already know from elsewhere is not rolled twice.
+  - **What it shows.** At creation, the Class step lists each starting skill as its three options, and "As a … " lists
+    what only your kind can roll in that class. Holding a class shows every level as "one of A · B · C", and the
+    levels you hold as what you rolled and what the others were.
+  - Story characters (Brain, Clementine, the Blue Roses and the rest) learn what the story gives them, not a roll.
+  - Saves from before keep the skills they learned. The Character screen offers, once, to roll them all. The Codex of
+    Unmaking casts the dice again for every level chosen anew.
+  - Racial classes are not rolled yet.
+  - All the rolled options outside each class's own skill (about 200 for anyone, about 120 for kinds and races) are
+    this game's own, not from the books.
 - Overlord-style levels: a total level split between **racial** classes (79, e.g. Skeleton → Skeleton Mage → Elder Lich
   → Overlord) and **job** classes (28: 13 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
@@ -4252,6 +4291,8 @@ Levels are not on the list: you need what the things above need, and no more.
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
+- **Racial classes are not rolled.** Job classes roll every skill and passive among three (see Rolled skills); the
+  racial lines (Skeleton Mage, Young Dragon and the other 79) still teach the same thing to everyone who takes them.
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and

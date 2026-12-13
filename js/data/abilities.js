@@ -5,10 +5,12 @@
 // hits; status [[id, chance, turns, value]]; selfStatus; lifesteal; vs {tag: mult}; summon {id, n, turns}; field (usable outside battle);
 // push (knock the target back n cells); charge (run in a straight line, then strike); ground [type, turns] (fire|brambles|smoke|holy left on the cells).
 
-import { RACE_CLASS, rcId, modsText } from './raceclass.js';
+import { RACE_CLASS, rcId, modsText, ENERGY } from './raceclass.js';
 import { TRAITS } from '../rpg/traits.js';
 import { FORMS } from './callings.js';
 import { CANON_SPELLS, CANON_MARTIAL } from './canon_magic.js';
+import { ROLL_SKILLS, ROLL_SWAPS } from './roll_skills.js';
+import { KIN_SKILLS } from './roll_kin.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -385,6 +387,10 @@ export const ABILITIES = {
 
 // The story's spells of every tier, its metamagic and its warriors' martial arts (data/canon_magic.js).
 for (const [id, a] of Object.entries({ ...CANON_SPELLS, ...CANON_MARTIAL })) if (!ABILITIES[id]) ABILITIES[id] = a;
+
+// The other options of each rolled class skill, and what each kind of people learns instead (data/rolls.js).
+for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS })) if (!ABILITIES[id]) ABILITIES[id] = a;
+for (const [k, swaps] of Object.entries(ROLL_SWAPS)) Object.assign(ENERGY[k].swap, swaps);
 
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.
 export const isSpellAb = (ab) => !!ab && (!!ab.tier || ab.kind === 'spell' || (!!ab.mp && !ab.sp && ab.school !== 'martial'));

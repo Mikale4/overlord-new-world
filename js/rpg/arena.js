@@ -165,7 +165,7 @@ export function gladiator(id, key, lvl) {
 }
 // The character a gladiator fights as: their class and every level of it, their gear, fresh.
 export function fighterChar(f) {
-  const c = CH.newCharacter({ id: f.id, name: f.name, race: f.race, sex: f.sex, look: { seed: f.id, ...f.look }, cls: f.cls, attrs: ATTRS[f.cls] });
+  const c = CH.newCharacter({ id: f.id, name: f.name, race: f.race, sex: f.sex, look: { seed: f.id, ...f.look }, cls: f.cls, attrs: ATTRS[f.cls], rollSeed: CH.seedOf(f.id) }); // rebuilt for every bout: the same dice each time
   for (let i = 1; i < f.lvl; i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, f.cls); }
   for (const [slot, id] of Object.entries(f.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
   c.tactic = 'balanced';

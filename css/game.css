@@ -255,6 +255,19 @@ button.skillchip:hover { border-color: var(--gold); }
 .sp-when { color: #f0dca8; font-size: 13px; }
 .sp-card .facts span { font-size: 12px; }
 .sp-card .col { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.rollpop .sp-card { width: min(560px, 100%); }
+.roll-row { margin: 10px 0; }
+.roll-head { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.roll-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.roll-card { border: 1px solid var(--line); border-radius: 8px; padding: 6px 7px; background: rgba(255,255,255,0.03); transition: background .08s, border-color .08s, opacity .3s; cursor: pointer; min-width: 0; }
+.roll-card b { display: block; font-size: 13px; color: var(--gold2); overflow-wrap: anywhere; }
+.roll-card small { color: var(--muted); font-size: 11px; }
+.roll-card p { font-size: 11px; line-height: 1.35; margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.roll-card i { font-size: 11px; color: var(--muted); }
+.roll-card.lit { background: rgba(212,170,90,0.22); border-color: var(--gold); }
+.roll-card.hit { background: rgba(212,170,90,0.18); border-color: var(--gold); box-shadow: 0 0 0 2px rgba(212,170,90,0.5) inset; }
+.roll-card.lost, .roll-card.gone { opacity: 0.4; }
+.ccard .roll3 .pn { margin: 0 1px; }
 .sp-x { position: absolute; top: 8px; right: 8px; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 6px; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; }
 .sp-x .ic { width: 14px; height: 14px; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }

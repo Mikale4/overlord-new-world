@@ -19,7 +19,7 @@ const { gearSources } = await import('../js/ui/ui.js');
 const { Battle, unitFromChar, unitFromMonster } = await import('../js/rpg/combat.js');
 
 const grid = (w = 9, h = 7) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
-const caster = (cls, equip = {}) => { const c = CH.newCharacter({ name: 'x', race: 'human', cls, attrs: { int: 16, wis: 16 } }); Object.assign(c.equip, equip); return c; };
+const caster = (cls, equip = {}) => { const c = CH.newCharacter({ fixedKit: true, name: 'x', race: 'human', cls, attrs: { int: 16, wis: 16 } }); Object.assign(c.equip, equip); return c; };
 const fight = (u) => new Battle({ grid: grid(), seed: 1, allies: [u], enemies: [unitFromMonster('goblin', 'enemy', { lvl: 1 })], inv: [] });
 
 test('the casters\' first passives give back 2% of maximum MP each turn, and say so', () => {

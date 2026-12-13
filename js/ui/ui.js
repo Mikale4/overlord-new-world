@@ -1883,10 +1883,12 @@ export class UI {
       if (T.levy && !T.levy.choice) h += `<div class="pcard"><b>The levy for the war</b><p>The Crown demands your contribution to the war by ${fmtDate(T.levy.by)}.</p><div class="row">${CAR.levyOptions(S).map((o) => `<button class="btn" data-levy="${o.id}" title="${esc(o.note)}" ${o.cost && S.coin < o.cost ? 'disabled' : ''}>${esc(o.label)}</button>`).join('')}</div><p class="muted">${CAR.levyOptions(S).map((o) => `${esc(o.label)}: ${esc(o.note)}`).join('<br>')}</p></div>`;
       else if (T.levy?.choice) h += `<p class="muted">The levy: you chose to ${{ men: 'send men from your lands', scutage: 'pay scutage', serve: 'serve in person', refuse: 'refuse' }[T.levy.choice]}.${T.levy.choice === 'serve' && !T.levy.reported ? ` Report at the war camp on the Katze Plains by ${fmtDate(T.levy.by)}.` : ''}</p>`;
       if (T.cede && !T.cede.choice) h += `<div class="pcard"><b>A new king</b><p>E-Rantel and the lands around it now belong to the Sorcerer King. Decide by ${fmtDate(T.cede.by)}.</p><div class="row"><button class="btn" data-cede="swear">Swear fealty to the Sorcerer King (keep your lands)</button><button class="btn" data-cede="loyal">Stay loyal to the Crown (lose your lands)</button></div></div>`;
-    } else h += '<p class="muted">You are a commoner. The mayor of E-Rantel forwards petitions for titles to the Crown, and knows which lords sell patents.</p>';
+    } else h += CAR.realmNow(S) === 'sorcerer'
+      ? '<p class="muted">You are a commoner. E-Rantel is the Sorcerer King\'s now: its mayor puts forward those who would serve him as his nobles.</p>'
+      : '<p class="muted">You are a commoner. The mayor of E-Rantel forwards petitions for titles to the Crown, and knows which lords sell patents.</p>';
     if (S.petition) h += `<p>Your petition to be made ${esc(CAR.titleName(S, S.petition.id))} will be answered by ${fmtDate(S.petition.due)}.</p>`;
     const nt = CAR.nextTitle(S);
-    if (nt && !S.petition) h += `<details><summary>Next: ${esc(CAR.titleName(S, nt))} (petition, ${fmtCoins(CAR.TITLES[nt].fee)})</summary>${reqs(CAR.titleCheck(S, nt, 'merit', g.careerCtx()))}</details>`;
+    if (nt && !S.petition) h += `<details><summary>Next: ${esc(CAR.titleName(S, nt))} (petition to ${CAR.realmNow(S) === 'sorcerer' ? 'the Sorcerer King' : 'the Crown'}, ${fmtCoins(CAR.TITLES[nt].fee)})</summary>${reqs(CAR.titleCheck(S, nt, 'merit', g.careerCtx()))}</details>`;
 
     // ---- trade
     h += `<h3>${icon('coin')} Trade</h3>`;

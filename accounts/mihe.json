@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 3,
+    "lvl": 4,
     "race": "Angel",
     "date": "2nd of the Lower Fire Month",
-    "time": "10:27 am",
+    "time": "6:03 pm",
     "day": 2,
-    "real": 1797176000937,
+    "real": 1797176139839,
     "place": "Carne Village",
-    "ver": "mxm06t9lb899da"
+    "ver": "mxm09sfzab7506"
    },
-   "ver": "mxm06t9lb899da",
-   "real": 1797176000937,
-   "dsha": "a7c69b63752ec0738d65cb0cc602cf268a357097"
+   "ver": "mxm09sfzab7506",
+   "real": 1797176139839,
+   "dsha": "53a9d6970259dbce8bbd4e61680c633c20187e6b"
   },
   "auto2": {
    "meta": {

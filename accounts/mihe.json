@@ -74,6 +74,22 @@
     "lvl": 4,
     "race": "Angel",
     "date": "2nd of the Lower Fire Month",
+    "time": "7:30 pm",
+    "day": 2,
+    "real": 1797177379281,
+    "place": "Carne Village",
+    "ver": "mxm10csx12ba4f"
+   },
+   "ver": "mxm10csx12ba4f",
+   "real": 1797177379281,
+   "dsha": "4f162fc31facae480fdc7364fdc79767441ed589"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Maya",
+    "lvl": 4,
+    "race": "Angel",
+    "date": "2nd of the Lower Fire Month",
     "time": "6:03 pm",
     "day": 2,
     "real": 1797176139839,
@@ -83,22 +99,6 @@
    "ver": "mxm09sfzab7506",
    "real": 1797176139839,
    "dsha": "53a9d6970259dbce8bbd4e61680c633c20187e6b"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 94,
-    "race": "Ghost",
-    "date": "17th of the Lower Fire Month",
-    "time": "7:11 pm",
-    "day": 17,
-    "real": 1797003065985,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxj587syf7420e"
-   },
-   "ver": "mxj587syf7420e",
-   "real": 1797003065985,
-   "dsha": "73de7e96a68ab03ec0b4694c4c4fa7f1e1cf66cf"
   }
  }
 }

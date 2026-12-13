@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 10,
+    "lvl": 11,
     "race": "Angel",
     "date": "6th of the Lower Fire Month",
-    "time": "7:15 am",
+    "time": "7:42 am",
     "day": 6,
-    "real": 1797182424765,
-    "place": "Dragon Tusk Village",
-    "ver": "mxm40hx9415226"
+    "real": 1797182551520,
+    "place": "Azerlisia Foothills",
+    "ver": "mxm437q8cce334"
    },
-   "ver": "mxm40hx9415226",
-   "real": 1797182424765,
-   "dsha": "f4a3388fcd2c8edc4c03430d1c8d98f0d3d6a142"
+   "ver": "mxm437q8cce334",
+   "real": 1797182551520,
+   "dsha": "589c3354f00aa0a426bcb48fe74a97bffe534582"
   },
   "auto2": {
    "meta": {

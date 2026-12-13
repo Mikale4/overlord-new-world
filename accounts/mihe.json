@@ -70,6 +70,22 @@
   },
   "auto2": {
    "meta": {
+    "name": "Maya",
+    "lvl": 4,
+    "race": "Angel",
+    "date": "2nd of the Lower Fire Month",
+    "time": "6:03 pm",
+    "day": 2,
+    "real": 1797176139839,
+    "place": "Carne Village",
+    "ver": "mxm09sfzab7506"
+   },
+   "ver": "mxm09sfzab7506",
+   "real": 1797176139839,
+   "dsha": "53a9d6970259dbce8bbd4e61680c633c20187e6b"
+  },
+  "auto3": {
+   "meta": {
     "name": "Mihe",
     "lvl": 94,
     "race": "Ghost",
@@ -83,22 +99,6 @@
    "ver": "mxj587syf7420e",
    "real": 1797003065985,
    "dsha": "73de7e96a68ab03ec0b4694c4c4fa7f1e1cf66cf"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 88,
-    "race": "Ghost",
-    "date": "17th of the Lower Fire Month",
-    "time": "12:52 pm",
-    "day": 17,
-    "real": 1797001529689,
-    "place": "E-Rantel",
-    "ver": "mxj4bae12a43cc"
-   },
-   "ver": "mxj4bae12a43cc",
-   "real": 1797001529689,
-   "dsha": "c71ae452c87f9f7d09a3cda6c14778c64806925e"
   }
  }
 }

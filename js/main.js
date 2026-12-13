@@ -1,7 +1,9 @@
 // Entry point: build the game and show the title screen.
 import { Game } from './game/game.js';
 import { UI } from './ui/ui.js';
+import { initInstall } from './ui/install.js';
 
+initInstall(); // the Install button's browser dialog, and offline play (sw.js)
 const canvas = document.getElementById('game');
 let game;
 try {

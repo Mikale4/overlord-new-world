@@ -8,6 +8,19 @@ It is a browser game: voxel world rendered with three.js (vendored in `vendor/th
 
 **Play it in your browser:** https://mikale4.github.io/overlord-new-world/ (desktop or phone; nothing to install).
 
+**Or install it as an app:** the **Install the game** button on the title screen (also under Menu → System) puts it
+on your home screen or in your apps list (`js/ui/install.js`, `manifest.webmanifest`, `sw.js`, icons in `icons/`,
+drawn by `tools/make-icons.cjs`).
+- Where the browser has its own install dialog (Chrome and Edge, once they decide the page has been used enough),
+  the button opens it. Elsewhere it says where that browser keeps "Install app" or "Add to Home Screen" (Safari:
+  Share, then Add to Home Screen). Firefox on a computer cannot install sites as apps.
+- Installed, it opens full screen on a phone and in its own window on a computer. The button is not shown there.
+- It keeps every file the game has loaded, so once it has loaded you can play with no connection. Accounts, co-op
+  and saving to your account still need one. While online it always loads the newest version.
+- Saves: on Android and computers the app and the browser share them. On iPhone and iPad the home-screen app keeps
+  its own, so sign in or export and import a save to bring a game over.
+- The icon is this game's own: a voxel skull in a gold ring.
+
 ## Running it locally
 
 ES modules need a web server (opening the file directly will not work). Serve the repository root and open it:

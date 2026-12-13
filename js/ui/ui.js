@@ -12,6 +12,7 @@ import { ITEMS, RECIPES, RARITY_COLOR, WEAPONS, isEquip, canTemper } from '../da
 import * as FG from '../rpg/forge.js';
 import * as AG from '../rpg/autogear.js';
 import * as AF from '../data/affixes.js';
+import * as INSTALL from './install.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE, SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 import { MONSTERS, monsterKind } from '../data/monsters.js';
 import * as LK from '../data/looks.js';
@@ -358,6 +359,7 @@ export class UI {
           <button class="btn" data-a="coop">Online Co-op</button>
           <button class="btn" data-a="settings">Settings</button>
           <button class="btn" data-a="help">How to Play</button>
+          ${INSTALL.installed() ? '' : '<button class="btn install" data-a="install">Install the game</button>'}
         </div>
         <div class="acct">${this.accountLine()}</div>
         <p class="fine">An unofficial, noncommercial fan prototype inspired by the light novel series <i>Overlord</i> by Kugane Maruyama. Not affiliated with or endorsed by the rights holders.</p>
@@ -370,6 +372,7 @@ export class UI {
       if (d.a === 'coop') this.openCoop();
       if (d.a === 'settings') this.openSettings();
       if (d.a === 'help') this.openHelp();
+      if (d.a === 'install') this.installGame(() => this.showTitle());
       if (d.a === 'signin' || d.a === 'create') this.openAccount(d.a);
       if (d.a === 'signout') {
         const name = this.g.cloud.account?.name;
@@ -377,6 +380,17 @@ export class UI {
         this.showTitle();
         this.toast(`Signed out of ${name}. Its saves stay in the account; this device shows its own saves again.`, 5000);
       }
+    });
+  }
+  // The Install button (ui/install.js): the browser's own install dialog where it has one, else where its menu
+  // keeps "Add to Home screen". after: back to the screen it was pressed on.
+  installGame(after) {
+    INSTALL.install().then((r) => {
+      if (r.shown) { if (r.outcome === 'accepted') this.toast('Installing. Open it from your home screen or apps list.', 5000); after?.(); return; }
+      const saves = INSTALL.isIOS()
+        ? 'On iPhone and iPad the home-screen app keeps its own saves, apart from Safari\'s: sign in to your account there, or export a save here and import it there, to bring a game over.'
+        : 'Your saves stay where they are: the app and this page share them.';
+      this.message('Install the game', `${r.text}\n\nInstalled, it keeps the files it needs, so once it has loaded you can play without a connection (accounts, co-op and saving to your account still need one). ${saves}`, after);
     });
   }
   // The line under the title menu: who you are signed in as, and whether your saves are up to date online.
@@ -2376,6 +2390,7 @@ export class UI {
       <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load" ${S.coop && g.coop.online ? 'disabled' : ''}>Load game</button>
       <button class="btn" data-a="export">Export this game to a file</button>
       <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>
+      ${INSTALL.installed() ? '' : '<button class="btn" data-a="install">Install the game</button>'}
       <button class="btn danger" data-a="title">Save and quit to title</button></div>
       <p class="muted">${g.lastAutosave ? `Last autosave ${esc(this.ago(g.lastAutosave))}.` : 'Not autosaved yet this session.'}</p>
       <h3>Stuck?</h3><p class="muted">If you ever end up somewhere you can't walk out of, this takes you back to the last open ground you stood on. It costs an hour.</p>
@@ -2388,6 +2403,7 @@ export class UI {
       if (d.a === 'export') this.openExport(null, () => this.backToMenu());
       if (d.a === 'settings') this.openSettings(true);
       if (d.a === 'help') this.openHelp(true);
+      if (d.a === 'install') this.installGame(() => this.backToMenu());
       if (d.a === 'title') { g.autosave('quit', true); this.close(true); g.toTitle(); }
       if (d.a === 'stuck') { this.close(true); g.mode = 'explore'; g.climbOut(); this.toast('Back on open ground.'); }
     });

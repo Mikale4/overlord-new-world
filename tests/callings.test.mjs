@@ -9,7 +9,9 @@ import { FORMS, FORM_OF, CALLING_ORDER } from '../js/data/callings.js';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 
-const make = (race, cls, attrs = {}) => CH.newCharacter({ name: `${race} ${cls}`, race, cls, attrs: { str: 14, dex: 14, con: 12, int: 14, wis: 14, cha: 12, ...attrs } });
+// (fixedKit: one who learns each class's own skills, not a roll among three: these are the forms of those skills; a
+// rolled racial level is checked in tests/rolls.test.mjs)
+const make = (race, cls, attrs = {}) => CH.newCharacter({ name: `${race} ${cls}`, race, cls, attrs: { str: 14, dex: 14, con: 12, int: 14, wis: 14, cha: 12, ...attrs }, fixedKit: true });
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 const CLS = { steel: 'fighter', shadow: 'thief', arcane: 'mage', divine: 'cleric', nature: 'druid' };
 const racialGrants = () => new Set(Object.values(CLASSES).filter((c) => c.racial).flatMap((c) => Object.values(c.grants || {}).flat()));

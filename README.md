@@ -775,7 +775,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   living demon. Player demons, angels and automatons count as demons, angels and constructs, so holy ground,
   smites and negative energy treat them as they treat monsters of that kind. The battle AI knows which side of the
   grave each of its allies is on.
-- **Rolled skills.** Every skill and passive a job class teaches is a roll among three, a third each. Thief 1 teaches
+- **Rolled skills.** Every skill and passive a class teaches, job or racial, is a roll among three, a third each. Thief 1 teaches
   Backstab, Nimble and the rest: Nimble is one of Nimble, Quick Fingers or Light Feet, and Backstab one of Backstab,
   Dirty Strike or Throat Slit. Two thieves are rarely the same thief.
   - **Which three depends on who you are.** The pool for each slot is built from the most particular first: what only
@@ -805,11 +805,23 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     what only your kind can roll in that class. Holding a class shows every level as "one of A · B · C", and the
     levels you hold as what you rolled and what the others were.
   - Story characters (Brain, Clementine, the Blue Roses and the rest) learn what the story gives them, not a roll.
-  - Saves from before keep the skills they learned. The Character screen offers, once, to roll them all. The Codex of
+  - **Racial classes roll too** (data/roll_racial.js). A racial class's own power is one of three, all of its race.
+    For example:
+    - Vampire 1's Blood Drain is one of Blood Drain, Crimson Kiss or Night Claws.
+    - A Young Dragon's Wing Buffet is one of Wing Buffet, Dragon's Tail or Snow Squall.
+    - An Elder Lich raises one of a Death Knight, a skeletal dragon or a host of three wraiths.
+    - An Overlord's Aura of Despair is one of Aura of Despair, Shroud of Ending or Death's Regard.
+    - A Skeleton Priest's Desecrate is one of Desecrate, Unholy Communion or Grave Pall, all three 2nd tier.
+    - The class's own power keeps the form of your calling (Blood Drain is Blood Bolt for a vampire mage; see
+      "Racial classes change with your jobs"). The two others have one form whatever your calling.
+    - A job skill a racial class also teaches (War Cry, Evasion, Fortress) rolls as it does in the job, with your
+      race's and your kind's options first.
+    - A test checks that every one of the 266 new racial options works in battle for its race.
+  - Saves from before keep the skills they learned. The Character screen offers, once, to roll them all. A save that
+    rolled its job levels before racial levels rolled is offered its racial levels the same way. The Codex of
     Unmaking casts the dice again for every level chosen anew.
-  - Racial classes are not rolled yet.
-  - All the rolled options outside each class's own skill (about 200 for anyone, about 120 for kinds and races) are
-    this game's own, not from the books.
+  - All the rolled options outside each class's own skill (about 200 for anyone, about 120 for kinds and races, 266
+    for the racial lines) are this game's own, not from the books.
 - Overlord-style levels: a total level split between **racial** classes (79, e.g. Skeleton → Skeleton Mage → Elder Lich
   → Overlord) and **job** classes (28: 13 base, 12 advanced, 3 rare). Advanced classes need real prerequisites
   (levels in other classes, attributes, karma, deeds such as killing undead or finishing guild work). Hybrid builds are
@@ -4291,8 +4303,6 @@ Levels are not on the list: you need what the things above need, and no more.
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 
-- **Racial classes are not rolled.** Job classes roll every skill and passive among three (see Rolled skills); the
-  racial lines (Skeleton Mage, Young Dragon and the other 79) still teach the same thing to everyone who takes them.
 - **Online co-op is not finished** (see docs/ONLINE.md). Built: co-op worlds, the player menu, parties between
   players, fighting monsters together, falling in a co-op world, fighting other players, sharing the wild's monsters
   and the story's events for whichever player is there, where a full rest is allowed, the once-a-day limits, and

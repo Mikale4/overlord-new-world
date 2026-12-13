@@ -11,6 +11,7 @@ import { FORMS } from './callings.js';
 import { CANON_SPELLS, CANON_MARTIAL } from './canon_magic.js';
 import { ROLL_SKILLS, ROLL_SWAPS } from './roll_skills.js';
 import { KIN_SKILLS } from './roll_kin.js';
+import { RACIAL_SKILLS } from './roll_racial.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -389,7 +390,7 @@ export const ABILITIES = {
 for (const [id, a] of Object.entries({ ...CANON_SPELLS, ...CANON_MARTIAL })) if (!ABILITIES[id]) ABILITIES[id] = a;
 
 // The other options of each rolled class skill, and what each kind of people learns instead (data/rolls.js).
-for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS })) if (!ABILITIES[id]) ABILITIES[id] = a;
+for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS })) if (!ABILITIES[id]) ABILITIES[id] = a;
 for (const [k, swaps] of Object.entries(ROLL_SWAPS)) Object.assign(ENERGY[k].swap, swaps);
 
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.

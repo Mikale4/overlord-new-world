@@ -189,7 +189,7 @@ export function knownAbilities(c) {
   const set = new Set(['attack']), formed = new Set();
   for (const [k, l] of Object.entries(c.classes)) {
     const g = CLASSES[k]?.grants || {};
-    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { if (!CLASSES[k].racial) { set.add(slotPick(c, k, i)); return; } const f = callingSwap(c, i); if (f !== i) formed.add(i); set.add(raceSwap(c, f)); });
+    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { const p = c.rolls?.[rollKey(k, i)] || i; if (!CLASSES[k].racial) { set.add(raceSwap(c, p)); return; } const f = callingSwap(c, p); if (f !== p) formed.add(p); set.add(raceSwap(c, f)); });
   }
   for (const id of c.learned || []) set.add(raceSwap(c, id));
   for (const id of raceFeatures(c)) set.add(id);
@@ -241,7 +241,7 @@ export function pendingSpells(c) {
   for (const [k, l] of Object.entries(c.classes)) for (const [lv, ids] of Object.entries(CLASSES[k]?.grants || {})) {
     if (l < +lv) continue;
     for (const id0 of ids) {
-      const id = CLASSES[k].racial ? raceSwap(c, id0) : slotPick(c, k, id0), a = ABILITIES[id];
+      const id = slotPick(c, k, id0), a = ABILITIES[id];
       if (!a || tierOk(c, id) || out.some((p) => p.id === id)) continue;
       const type = SCHOOL_CASTER[a.school] || a.school;
       out.push({ id, cls: k, tier: a.tier, type, need: SPELL_TIER_CASTER_LEVEL[a.tier], have: casterLevels(c)[type] || 0 });
@@ -547,13 +547,18 @@ export function payAttrPoints(c) {
 }
 
 // ---------------- Rolled skills (data/rolls.js) ----------------
-// Every skill and passive a job class teaches is a roll among three, chosen once, when the level is taken, and kept in
-// c.rolls ('class:skill' -> what was rolled). Story characters (fixedKit, or one of the story's own) learn what the
-// story gives them. A level taken before rolls existed teaches the class's own skill until it is rolled (rollOld).
+// Every skill and passive a class teaches, job or racial, is a roll among three, chosen once, when the level is taken,
+// and kept in c.rolls ('class:skill' -> what was rolled). Story characters (fixedKit, or one of the story's own) learn
+// what the story gives them. A level taken before rolls existed teaches the class's own skill until it is rolled
+// (rollOld). A racial class's own skill takes the form of c's calling (Blood Drain → Blood Bolt for a vampire mage);
+// the other two it may roll have one form.
 export const rollsOn = (c) => !!c && !c.fixedKit && !c.story && !c.canon;
 const rollKey = (cls, id) => `${cls}:${id}`;
-// What c learns from this slot: the roll, or the class's own, in its race's energy (an undead's heal is a dark one).
-export function slotPick(c, cls, id) { return raceSwap(c, c.rolls?.[rollKey(cls, id)] || id); }
+// The form one option of a slot takes for c: in its race's energy (an undead's heal is a dark one), and, for a racial
+// class's own skill, in c's calling.
+export function slotForm(c, cls, x) { return raceSwap(c, CLASSES[cls]?.racial ? callingSwap(c, x) : x); }
+// What c learns from this slot: the roll, or the class's own.
+export function slotPick(c, cls, id) { return slotForm(c, cls, c.rolls?.[rollKey(cls, id)] || id); }
 export const slotRolled = (c, cls, id) => !!c.rolls?.[rollKey(cls, id)];
 // Why an option is no use to c: what needs hands it does not have, holy power in the dead or the damned, or life
 // energy an undead body cannot channel. null if it is fine.
@@ -586,7 +591,7 @@ export const seedOf = (s) => dice(String(s), 2 ** 31);
 export function rollSlot(c, cls, id, known = new Set(knownAbilities(c))) {
   const key = rollKey(cls, id);
   if (!rollsOn(c) || c.rolls?.[key]) return null;
-  const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(raceSwap(c, x)));
+  const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
   const from = fresh.length ? fresh : options, choice = from[dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
   c.rolls ||= {};
   c.rolls[key] = choice;
@@ -602,20 +607,21 @@ export const classBarText = (race, id) => ((RACES[race]?.noClass || []).includes
 export function rollsTaken(c) {
   return Object.entries(c.rolls || {}).map(([key, choice]) => { const [cls, id] = key.split(':'); return { cls, id, options: slotOptions(c, cls, id), choice, known: [] }; });
 }
-// Levels taken before rolls existed: the slots they hold that were never rolled.
+// Levels taken before rolls existed: the slots they hold that were never rolled. c.rolledOld is 2 once they have been
+// (a save that rolled its job levels when only those rolled holds true, 1, and may still roll its racial ones).
 export function unrolledSlots(c) {
-  if (!rollsOn(c)) return [];
+  if (!rollsOn(c) || +c.rolledOld >= 2) return [];
   const out = [];
   for (const [k, l] of Object.entries(c.classes || {})) {
     const cl = CLASSES[k];
-    if (!cl || cl.racial) continue;
+    if (!cl) continue;
     for (const [lv, ids] of Object.entries(cl.grants || {})) if (l >= +lv) for (const id of ids) if (!slotRolled(c, k, id)) out.push([k, id]);
   }
   return out;
 }
 // Roll them all, once (a save from before rolls). Returns the rolls made.
 export function rollOld(c) {
-  if (c.rolledOld) return [];
+  if (+c.rolledOld >= 2) return [];
   const slots = unrolledSlots(c), out = [];
   for (const [k, id] of slots) {
     const known = new Set(knownAbilities(c));
@@ -623,7 +629,7 @@ export function rollOld(c) {
     const r = rollSlot(c, k, id, known);
     if (r) out.push(r);
   }
-  c.rolledOld = true;
+  c.rolledOld = 2;
   return out;
 }
 
@@ -704,9 +710,9 @@ export function addClassLevel(c, id, initial = false) {
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);
   c.classes[id] = (c.classes[id] || 0) + 1;
-  // every skill and passive a job class teaches at this level is a roll among three (data/rolls.js)
+  // every skill and passive a class teaches at this level is a roll among three (data/rolls.js)
   const seen = new Set(knew), rolls = [];
-  if (!cl.racial) for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen); if (r) { rolls.push(r); seen.add(raceSwap(c, r.choice)); } }
+  for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen); if (r) { rolls.push(r); seen.add(slotPick(c, id, x)); } }
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
   c.peak = Math.max(peak, L);
@@ -716,7 +722,7 @@ export function addClassLevel(c, id, initial = false) {
   // everything this level made usable: the class's own grants, and spells from any class whose tier the new
   // caster level has just reached; plus what the class taught that is still beyond your tier
   const newAbilities = knownAbilities(c).filter((x) => !knew.has(x));
-  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => (cl.racial ? raceSwap(c, callingSwap(c, x)) : slotPick(c, id, x))).filter((x) => !tierOk(c, x));
+  const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => slotPick(c, id, x)).filter((x) => !tierOk(c, x));
   const now = callingOf(c);
   return { newAbilities, waiting, rolls, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
 }
@@ -749,7 +755,7 @@ export function unmakeLevels(c, o = {}) {
   c.classes = {};
   c.grow = Object.fromEntries(ATTRS.map((a) => [a, 0]));
   // the dice are cast again: every level chosen anew rolls anew
-  if (rollsOn(c)) { c.rolls = {}; c.rollSeed = Math.floor(Math.random() * 2 ** 31); c.rolledOld = true; }
+  if (rollsOn(c)) { c.rolls = {}; c.rollSeed = Math.floor(Math.random() * 2 ** 31); c.rolledOld = 2; }
   c.pendingLevels += n;
   const a = derived(c);
   c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);

@@ -1,6 +1,6 @@
-// Rolled skills (data/rolls.js, character.js rollSlot): every skill and passive a job class teaches is a roll among
-// three, which three depending on the race (its kind's options and its own before the class's), and a body can bar a
-// class outright (a frost dragon has no hands for a katana). These check that every race has three good options in
+// Rolled skills (data/rolls.js, character.js rollSlot): every skill and passive a class teaches, job or racial, is a
+// roll among three, which three depending on the race (its kind's options and its own before the class's; a racial
+// class's from data/roll_racial.js), and a body can bar a class outright (a frost dragon has no hands for a katana). These check that every race has three good options in
 // every slot of every class it can take, that the new skills are sound and say what they do, and that rolls are kept.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,16 +10,22 @@ const { CLASSES } = await import('../js/data/classes.js');
 const { RACES, RACE_ORDER } = await import('../js/data/races.js');
 const { ROLL_SKILLS } = await import('../js/data/roll_skills.js');
 const { KIN_SKILLS } = await import('../js/data/roll_kin.js');
+const { RACIAL_SKILLS, RACIAL_POOLS } = await import('../js/data/roll_racial.js');
+const { FORM_OF } = await import('../js/data/callings.js');
 const RL = await import('../js/data/rolls.js');
 const CH = await import('../js/rpg/character.js');
 
 const JOBS = Object.keys(CLASSES).filter((k) => !CLASSES[k].racial);
 const slots = (cls) => Object.entries(CLASSES[cls].grants || {}).flatMap(([lv, ids]) => ids.map((id) => [+lv, id]));
-const NEW = { ...ROLL_SKILLS, ...KIN_SKILLS };
+const NEW = { ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS };
+const RACIALS = Object.keys(CLASSES).filter((k) => CLASSES[k].racial);
 
 test('the new skills are their own: none replaces a skill the game already had', () => {
   for (const [id, a] of Object.entries(NEW)) assert.equal(ABILITIES[id], a, `${id} is shadowed by an older ability of that id`);
-  for (const id of Object.keys(ROLL_SKILLS)) assert.ok(!KIN_SKILLS[id], `${id} is in both files`);
+  for (const id of Object.keys(ROLL_SKILLS)) assert.ok(!KIN_SKILLS[id] && !RACIAL_SKILLS[id], `${id} is in two files`);
+  for (const id of Object.keys(KIN_SKILLS)) assert.ok(!RACIAL_SKILLS[id], `${id} is in two files`);
+  const names = new Map();
+  for (const [id, a] of Object.entries(ABILITIES)) { if (names.has(a.name) && (NEW[id] || NEW[names.get(a.name)])) assert.fail(`${id} and ${names.get(a.name)} are both called ${a.name}`); names.set(a.name, id); }
 });
 
 test('every slot of every job class has a pool, and every pool names real skills of the slot\'s kind', () => {
@@ -182,7 +188,94 @@ test('story characters learn what the story gives them; the Codex of Unmaking ca
   CH.unmakeLevels(c);
   assert.deepEqual(c.rolls, {});
   assert.notEqual(c.rollSeed, seed);
-  assert.equal(c.rolledOld, true);
+  assert.equal(c.rolledOld, 2);
+});
+
+// ---------- racial classes roll too (data/roll_racial.js) ----------
+// A racial class's own power has a pool of its race's (RACIAL_POOLS); a job's skill it also teaches (War Cry, Evasion)
+// rolls as it does in the job, with the race's and its kind's options first.
+test('every slot of every racial class has a pool: its own power with two of its race\'s, of the same kind', () => {
+  for (const cls of RACIALS) for (const [, id] of slots(cls)) {
+    const xs = RACIAL_POOLS[`${cls}:${id}`] || RACIAL_POOLS[id];
+    if (!xs) { assert.ok(RL.POOLS[`${cls}:${id}`] || RL.POOLS[id], `${cls}: no pool for ${id}`); continue; }
+    assert.equal(xs[0], id, `${cls}:${id}: the class's own comes first`);
+    assert.equal(xs.length, 3, `${cls}:${id}: ${xs}`);
+    assert.equal(new Set(xs).size, 3, `${cls}:${id}: repeats`);
+    for (const x of xs) {
+      assert.ok(ABILITIES[x], `${cls}:${id}: ${x} does not exist`);
+      assert.equal(ABILITIES[x].kind === 'passive', ABILITIES[id].kind === 'passive', `${cls}:${id}: ${x} is the wrong kind`);
+      if (x !== id) assert.ok(!FORM_OF[x], `${cls}:${id}: ${x} is another's, with forms of its own`);
+    }
+  }
+  for (const k of Object.keys(RACIAL_POOLS)) if (k.includes(':')) { const [cls, id] = k.split(':'); assert.ok(CLASSES[cls]?.racial && slots(cls).some(([, x]) => x === id), `RACIAL_POOLS: no slot ${k}`); }
+  for (const id of Object.keys(RACIAL_SKILLS)) assert.ok(Object.values(RACIAL_POOLS).some((xs) => xs.includes(id)), `${id} is in no pool`);
+});
+
+test('its own people are offered three in every racial slot, the class\'s own power among them', () => {
+  let n = 0;
+  for (const cls of RACIALS) {
+    const race = CH.racialRoot(cls);
+    if (!race) continue;
+    const c = CH.newCharacter({ race });
+    for (const [, id] of slots(cls)) {
+      const o = CH.slotOptions(c, cls, id);
+      assert.equal(o.length, 3, `${race} ${cls}:${id} offers ${o.join(', ')}`);
+      assert.equal(new Set(o.map((x) => CH.raceSwap(c, x))).size, 3, `${race} ${cls}:${id}: two options are the same skill`);
+      if (RACIAL_POOLS[`${cls}:${id}`] || RACIAL_POOLS[id]) assert.equal(o[0], id, `${race} ${cls}:${id}: the class's own is offered`);
+      for (const x of o) assert.equal(CH.unfitFor(c, CH.raceSwap(c, x), CH.raceSwap(c, x) !== x), null, `${race} ${cls}:${id}: ${x} is no use to it`);
+      n++;
+    }
+  }
+  assert.ok(n >= 240, `${n} racial slots`);
+});
+
+test('a racial level is rolled and kept; the class\'s own keeps the form of your calling, the others have one form', () => {
+  const mk = (seed) => { const c = CH.newCharacter({ name: 'v', race: 'vampire', cls: 'mage', rollSeed: seed }); c.pendingLevels = 9; return c; };
+  const seen = new Set();
+  for (let seed = 1; seed < 40; seed++) {
+    const c = mk(seed);
+    const r = CH.addClassLevel(c, 'vampire');
+    assert.equal(r.rolls.length, 1);
+    assert.deepEqual(r.rolls[0].options, ['blood_drain', 'crimson_kiss', 'night_claws']);
+    const got = c.rolls['vampire:blood_drain'];
+    seen.add(got);
+    const k = CH.knownAbilities(c);
+    if (got === 'blood_drain') {
+      assert.equal(CH.slotPick(c, 'vampire', 'blood_drain'), 'blood_bolt', 'a vampire mage drains as a mage does');
+      assert.ok(k.includes('blood_bolt') && !k.includes('blood_drain'));
+    } else {
+      assert.equal(CH.slotPick(c, 'vampire', 'blood_drain'), got);
+      assert.ok(k.includes(got) && !k.includes('blood_bolt') && !k.includes('blood_drain'), `${got} only`);
+    }
+    // kept: another level elsewhere does not roll it again
+    CH.addClassLevel(c, 'mage');
+    assert.equal(c.rolls['vampire:blood_drain'], got);
+  }
+  assert.equal(seen.size, 3, 'each of the three comes up');
+});
+
+test('a save from before racial rolls may roll its racial levels, once, even if it rolled its job levels', () => {
+  const c = CH.newCharacter({ name: 'v', race: 'vampire', cls: 'fighter', rollSeed: 3 });
+  c.classes.vampire = 3;
+  c.rolledOld = true; // it rolled its job levels when only those rolled
+  const held = CH.unrolledSlots(c);
+  assert.deepEqual(held.map(([k, id]) => `${k}:${id}`).sort(), ['vampire:blood_drain', 'vampire:charm_gaze']);
+  assert.ok(CH.knownAbilities(c).includes(CH.callingSwap(c, 'blood_drain')), 'until then, the class\'s own');
+  const rs = CH.rollOld(c);
+  assert.equal(rs.length, 2);
+  assert.equal(c.rolledOld, 2);
+  assert.deepEqual(CH.unrolledSlots(c), []);
+  assert.deepEqual(CH.rollOld(c), []);
+});
+
+test('the story\'s people keep their racial kit: nothing is rolled for them', () => {
+  const s = CH.newCharacter({ name: 's', race: 'vampire', cls: 'cleric', fixedKit: true });
+  s.pendingLevels = 9;
+  for (let i = 0; i < 5; i++) assert.deepEqual(CH.addClassLevel(s, 'vampire').rolls, []);
+  assert.deepEqual(s.rolls, {});
+  const k = CH.knownAbilities(s);
+  assert.ok(k.includes(CH.callingSwap(s, 'blood_drain')) && k.includes(CH.callingSwap(s, 'mist_form')));
+  assert.deepEqual(CH.unrolledSlots(s), []);
 });
 
 // ---------- the new skills themselves ----------
@@ -197,7 +290,8 @@ test('the new skills use only what the engine knows', () => {
     for (const s of [...(a.status || []), ...(a.selfStatus || [])]) assert.ok(STATUSES.has(s[0]) || s[0].startsWith('ward_'), `${id}: status ${s[0]}`);
     if (a.kind !== 'passive') assert.ok(a.mp || a.sp || a.flask, `${id}: costs nothing`);
     if (a.kind === 'passive') assert.ok(a.mods && Object.keys(a.mods).length, `${id}: a passive that does nothing`);
-    if (['arcane', 'divine', 'nature'].includes(a.school) && ['spell', 'heal', 'summon'].includes(a.kind) && !a.sp) assert.ok(a.tier, `${id}: a spell with no tier`);
+    // (a racial class's power needs no caster level, as its own skills need none)
+    if (['arcane', 'divine', 'nature'].includes(a.school) && ['spell', 'heal', 'summon'].includes(a.kind) && !a.sp && !RACIAL_SKILLS[id]) assert.ok(a.tier, `${id}: a spell with no tier`);
     assert.ok(!('crit' in a), `${id}: an active skill's critical bonus is critBonus`);
     if (a.summon) assert.ok(a.summon.id && a.summon.turns, `${id}: summon`);
   }

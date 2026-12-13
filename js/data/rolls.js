@@ -7,12 +7,14 @@
 //   RACE_POOLS[race][slot]  what only that people learn (an orc's Red Fury, an insectoid's four arms)
 //   KIN_POOLS[kin][slot]    what a kind of people learns (the dead, the ghosts, the brutes, the beasts...)
 //   POOLS[slot]             what anyone learns: the class's own skill and two others like it
+// A racial class's level is rolled too, first among its own race's three (data/roll_racial.js RACIAL_POOLS).
 // A slot is the skill the class's table names (data/classes.js grants), or 'class:skill' for one class only. The
 // options of every layer go first and the rest are filled from the layers under it, so a pool is always three.
 // And a body bars some classes outright: a dragon on four legs cannot hold a katana, a bow or a lute.
 // Pure data and pure functions: character.js applies the energy swaps (raceswap) and the dice.
 
 import { RACES } from './races.js';
+import { RACIAL_POOLS } from './roll_racial.js';
 
 // ---------------- Kinds of people ----------------
 export const KIN_OF = {
@@ -314,7 +316,9 @@ export function poolFor(race, cls, id, ABILITIES) {
   const kin = kinOf(race), passive = ABILITIES[id]?.kind === 'passive';
   const fits = (x) => ABILITIES[x] && (ABILITIES[x].kind === 'passive') === passive;
   const layers = [RACE_POOLS[race], KIN_POOLS[kin]].map((L) => L?.[`${cls}:${id}`] || L?.[id] || []);
+  // a racial line's own two others come first of anything (data/roll_racial.js): they are that race's alone
+  const own = RACIAL_POOLS[`${cls}:${id}`] || RACIAL_POOLS[id];
   const out = [];
-  for (const x of [...layers[0], ...layers[1], ...(POOLS[`${cls}:${id}`] || POOLS[id] || [id])]) if (fits(x) && !out.includes(x)) out.push(x);
+  for (const x of [...(own || []), ...layers[0], ...layers[1], ...(POOLS[`${cls}:${id}`] || POOLS[id] || [id])]) if (fits(x) && !out.includes(x)) out.push(x);
   return out;
 }

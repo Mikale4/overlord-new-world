@@ -1027,7 +1027,7 @@ export class UI {
       this.bind(cx, '[data-unmake]', () => this.confirmUnmake(c));
     }
     // Levels taken before skills were rolled: roll them all, once, if the player wants to
-    const old = c.rolledOld ? [] : CH.unrolledSlots(c);
+    const old = CH.unrolledSlots(c);
     if (old.length) {
       const ro = el('div', 'row');
       ro.innerHTML = `<button class="btn" data-rollold>Roll the ${old.length} skill${old.length > 1 ? 's' : ''} learned before rolls</button><small class="muted">Every skill and passive a class teaches is now a roll among three. ${esc(c.isPlayer ? 'Yours' : c.name + '\'s')} from before keep${c.isPlayer ? '' : ''} the class's own unless rolled, once, here. It cannot be undone.</small>`;
@@ -1074,7 +1074,8 @@ export class UI {
     const cal = CH.callingOf(c);
     if (!hasRacial || !cal) return '';
     const lv = CH.callingLevels(c);
-    const mine = Object.keys(c.classes).filter((k) => CLASSES[k].racial).flatMap((k) => Object.entries(CLASSES[k].grants || {}).filter(([l]) => c.classes[k] >= +l).flatMap(([, ids]) => ids)).filter((id) => FORM_OF[id]);
+    // the racial skills c holds that take a calling's form (a roll that landed on another holds that one, in one form)
+    const mine = Object.keys(c.classes).filter((k) => CLASSES[k].racial).flatMap((k) => Object.entries(CLASSES[k].grants || {}).filter(([l]) => c.classes[k] >= +l).flatMap(([, ids]) => ids.map((i) => c.rolls?.[`${k}:${i}`] || i))).filter((id) => FORM_OF[id]);
     return `<p class="calling"><b>Calling: ${esc(CALLING_NAME[cal])}</b> <small>(${esc(CALLING_WHO[cal])}: ${lv[cal].map(([k, l]) => `${esc(CLASSES[k].name)} ${l}`).join(', ')})</small><br>
       <small>The kind of job you have the most levels in. Your racial classes' abilities take its form${mine.length ? `: ${[...new Set(mine)].map((id) => `<span class="pn" data-skill="${CH.callingSwap(c, id)}">${esc(ABILITIES[CH.callingSwap(c, id)].name)}</span>`).join(', ')}` : ''}. Put more levels into another kind of job and they change shape.</small></p>`;
   }
@@ -1125,16 +1126,15 @@ export class UI {
     if (!cl) return;
     this.popEl?.remove();
     const real = !!c.name, have = c.classes?.[id] || 0, known = new Set(real ? CH.knownAbilities(c) : []);
-    const form = (a) => CH.raceSwap(c, cl.racial ? CH.callingSwap(c, a) : a);
     const sk = (f) => (ABILITIES[f] ? `<span class="pn${known.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>${CH.handsNeed(c, f) ? ' <i class="muted">(no hands for it)</i>' : ''}` : '');
-    const rolled = !cl.racial && CH.rollsOn(c);
+    const rolled = CH.rollsOn(c);
     const feat = CH.raceFeatureFor(real ? CH.featureRace(c) : c.race, id);
     const AB = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
     const per = [`+${cl.hp || 6} HP`, cl.mp ? `+${cl.mp} MP` : '', `+${cl.sp ?? 1} SP`, `combat +${cl.bab ?? 0.4}`,
       ...Object.entries(cl.growth || {}).map(([a, v]) => `${AB[a]} +${v}`), cl.caster ? `${cl.caster} casting +${cl.casterMult || 1}` : ''].filter(Boolean);
     const rows = [];
     for (let lv = 1; lv <= cl.max; lv++) {
-      const got = (cl.grants?.[lv] || []).map((a) => (cl.racial ? sk(form(a)) : this.slotHTML(c, id, a, real && lv <= have, known))).filter(Boolean);
+      const got = (cl.grants?.[lv] || []).map((a) => this.slotHTML(c, id, a, real && lv <= have, known)).filter(Boolean);
       if (lv === 1 && feat && ABILITIES[feat]) got.push(`${sk(feat)} <i>(as ${esc(real ? CH.featureAs(c) : CH.featureAs({ race: c.race }))})</i>`);
       rows.push(`<li class="${lv <= have ? 'done' : lv === have + 1 ? 'next' : ''}"><b>${lv}</b><span>${got.join(', ') || '<i>no new skill</i>'}</span></li>`);
     }
@@ -1253,7 +1253,7 @@ export class UI {
     this.popEl?.remove();
     const p = el('div', 'skillpop rollpop');
     const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CLASSES[r.cls]?.name || r.cls)}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
-      const f = CH.raceSwap(c, x), A = ABILITIES[f], gone = r.known.includes(x);
+      const f = CH.slotForm(c, r.cls, x), A = ABILITIES[f], gone = r.known.includes(x);
       return `<div class="roll-card${gone ? ' gone' : ''}" data-opt="${x}" data-skill="${f}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ` · tier ${A.tier}` : ''}</small><p>${esc(A.desc)}</p>${gone ? '<i>already known</i>' : ''}</div>`;
     }).join('')}</div></div>`;
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
@@ -1289,15 +1289,16 @@ export class UI {
     });
     this.root.appendChild(p); this.popEl = p;
   }
-  // One thing a job class level teaches (data/rolls.js): what c rolled, or the three it will roll among. taken: c holds
+  // One thing a class level teaches (data/rolls.js): what c rolled, or the three it will roll among. taken: c holds
   // that level. A level taken before rolls existed teaches the class's own skill; a story character learns that always.
+  // A racial class's own skill shows in the form of c's calling (character.js slotForm).
   slotHTML(c, k, a, taken, known = null) {
     const cl = CLASSES[k], sk = (f) => (ABILITIES[f] ? `<span class="pn${known?.has(f) ? ' known' : ''}" data-skill="${f}">${esc(ABILITIES[f].name)}</span>` : '');
-    if (cl.racial) return sk(CH.raceSwap(c, CH.callingSwap(c, a)));
-    if (!CH.rollsOn(c) || (taken && !CH.slotRolled(c, k, a))) return sk(CH.raceSwap(c, a));
+    const form = (x) => CH.slotForm(c, k, x);
+    if (!CH.rollsOn(c) || (taken && !CH.slotRolled(c, k, a))) return sk(form(a));
     const opts = CH.slotOptions(c, k, a);
-    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(rolled; the others were ${opts.map((x) => CH.raceSwap(c, x)).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
-    return opts.length > 1 ? `<span class="roll3">one of ${opts.map((x) => sk(CH.raceSwap(c, x))).join(' · ')}</span>` : sk(CH.raceSwap(c, opts[0]));
+    if (taken) { const pick = CH.slotPick(c, k, a); return `${sk(pick)} <i class="muted">(rolled; the others were ${opts.map(form).filter((x) => x !== pick).map((x) => esc(ABILITIES[x]?.name || x)).join(' and ')})</i>`; }
+    return opts.length > 1 ? `<span class="roll3">one of ${opts.map((x) => sk(form(x))).join(' · ')}</span>` : sk(form(opts[0]));
   }
   classCard(c, s, view) {
     const cl = CLASSES[s.id];
@@ -1417,7 +1418,7 @@ export class UI {
     const m = new Map(), add = (id, k) => { const L = m.get(id) || []; if (!L.includes(k)) L.push(k); m.set(id, L); };
     for (const [k, l] of Object.entries(c.classes || {}).sort((a, b) => b[1] - a[1])) {
       const cl = CLASSES[k];
-      for (const [lv, ids] of Object.entries(cl?.grants || {})) if (l >= +lv) for (const i of ids) add(cl.racial ? CH.raceSwap(c, CH.callingSwap(c, i)) : CH.slotPick(c, k, i), cl.name);
+      for (const [lv, ids] of Object.entries(cl?.grants || {})) if (l >= +lv) for (const i of ids) add(CH.slotPick(c, k, i), cl.name);
     }
     for (const id of c.learned || []) add(CH.raceSwap(c, id), 'Tomes and manuals');
     for (const id of CH.raceFeatures(c)) add(id, `As ${CH.featureAs(c)}`);

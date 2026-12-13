@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 1,
+    "lvl": 2,
     "race": "Angel",
     "date": "1st of the Lower Fire Month",
-    "time": "7:13 am",
+    "time": "9:44 am",
     "day": 1,
-    "real": 1797174625142,
-    "place": "E-Rantel",
-    "ver": "mxlzdbp21388a2"
+    "real": 1797174931087,
+    "place": "Great Forest of Tob",
+    "ver": "mxlzjvrj1f7af0"
    },
-   "ver": "mxlzdbp21388a2",
-   "real": 1797174625142,
-   "dsha": "674a7167202cc1361512755dfc51c2c6688873c8"
+   "ver": "mxlzjvrj1f7af0",
+   "real": 1797174931087,
+   "dsha": "de2a46018f56646a3719f50edf72baa2a5eeeeb8"
   },
   "auto2": {
    "meta": {

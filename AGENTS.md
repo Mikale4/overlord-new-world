@@ -1,0 +1,147 @@
+# Handoff for the next AI assistant
+
+Read this first. It says what this project is, how the owner wants work done, how to run and test it, where things
+are, and what was being worked on when the last assistant stopped. Then read `README.md` (what the game does, and
+what is not finished yet) and `EXPANSION.md` (the rules for the story's characters and the Tomb).
+
+## What this is
+
+**OVERLORD — THE NEW WORLD**: an unofficial, noncommercial fan game set in the world of the Overlord light novels. It
+is a browser voxel RPG in plain JavaScript ES modules, with no build step and no framework. three.js is in `vendor/`.
+It has a living world, turn-based tactical battles, races and classes in the Overlord style, story events,
+Nazarick, lairs, a guild, accounts and online co-op.
+
+- Repo: `Mikale4/overlord-new-world`. Work goes on `main`.
+- It deploys itself: GitHub Pages builds from `main`. Check the "pages build and deployment" run after each push.
+- The owner plays mostly on a phone (a Galaxy A17), so phone layout and frame rate matter.
+
+## How the owner wants work done
+
+- **It must be a real game.** No fake features, no buttons that pretend, no placeholder data presented as done.
+- **The README must not claim anything that isn't built.** Update it with every change. Partial or missing work goes
+  under "Not finished yet". Anything this game invented, as opposed to what the story establishes, is marked as
+  "this game's own".
+- **Test, fix bugs, then report.** Give short, plain progress updates often.
+- **Graphics changes must be optional settings.**
+- When you mention a skill or passive to the owner, say which class grants it.
+- **Don't commit user save data to `main`.** The `saves` branch is the save store: a Cloudflare Worker in `server/`
+  writes accounts and saves there. Leave that branch alone.
+- No pull requests unless asked. Commit straight to `main` and push.
+- The question about gold in the Tomb events is settled. Don't raise it again.
+- The Roblox port (`docs/ROBLOX.md`) is **paused**. Don't work on it unless asked.
+
+### Story and canon rules (strict; full text in EXPANSION.md)
+
+- No official character designs. Don't push any figure closer to the official artwork.
+- New figures are this game's own. A look the story doesn't establish is not guessed.
+- Facts come only from the story, and only where it establishes them. Anything else is marked unknown or invented.
+- Everything is written in this game's own words. Nothing is quoted from the novels or the anime.
+- The Forty-One (Ainz's guildmates) are only talked about. They never appear.
+- No authored scenes with these canon characters on screen: Ainz, Shalltear, Aura, Mare, Albedo, the other Floor
+  Guardians, Gargantua, Rubedo, or Sebas in dragon form. Events with them happen off screen or are reported.
+
+## Run it
+
+```
+node tools/serve.mjs                 # or: PORT=8765 node tools/serve.mjs, then open http://localhost:8765/
+```
+
+Node 20 or newer. No npm install is needed: there are no dependencies.
+
+In the browser console, `window.__game` is the game (`g`):
+- `g.S` is the whole save state; `g.S.player` is the player character.
+- `g.ui` is the UI:
+  - `g.ui.showCreate()` opens character creation; set `g.ui.cs` and call `g.ui.renderCreate()` to jump to a step.
+  - `g.ui.openMenu('char')` opens the menu at a tab; `g.ui.renderTab()` redraws it.
+
+Playwright and headless Chromium work well for checking screens. Launch with
+`--use-gl=swiftshader --enable-webgl --ignore-gpu-blocklist`.
+
+## Test it
+
+```
+node --test tests/*.test.mjs                        # everything: 166 files, ~1215 tests, about 20 minutes
+node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you touched while working
+```
+
+- At the last handoff, everything passed: 1215/1215, counting the fix made right after the full run.
+- Run the whole suite before you push anything large.
+- Each test file says at its top what it checks.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `js/main.js` | entry point |
+| `js/game/game.js` | the game object: state, save/load (`loadState`), world events, most systems' glue (large) |
+| `js/ui/ui.js` | all menus and screens (large): creation, Character tab, level-up, roll pop-up, shops |
+| `js/rpg/character.js` | characters: classes, levels, known abilities, derived stats, rolls, callings |
+| `js/rpg/combat.js`, `js/rpg/battleai.js` | turn-based battle rules and the Auto / enemy AI |
+| `js/data/` | all game data: `races.js`, `classes.js`, `abilities.js`, `items.js`, `monsters.js`, story recruits, Nazarick's people |
+| `js/data/rolls.js` + `roll_skills.js`, `roll_kin.js`, `roll_racial.js` | rolled skills (see below) |
+| `js/data/callings.js`, `js/data/raceclass.js` | racial skill forms per calling; race × class features and energy swaps |
+| `js/sim/` | the living world: time, NPCs, nations, teams |
+| `js/world/`, `js/render/` | voxel terrain, buildings, models (three.js) |
+| `js/cine/` | the cinematic engine for scenes; documented in `docs/CINEMATICS.md` |
+| `js/net/`, `js/game/coop*.js` | accounts and online co-op; documented in `docs/ONLINE.md` |
+| `server/` | the Cloudflare Worker for accounts and saves |
+| `sw.js`, `manifest.webmanifest`, `js/ui/install.js` | installable app and offline play (network-first, no file list) |
+| `tools/serve.mjs` | the local server |
+| `tests/` | node:test files |
+| `dev/` | developer pages for models and terrain |
+
+## Key systems you will touch most
+
+- **Levels.** A character's total level is split between racial classes (`racial: true` in `classes.js`) and job
+  classes. `addClassLevel(c, cls)` in `character.js` takes one level. `knownAbilities(c)` is the source of truth for
+  what someone can use.
+- **Callings.** Your calling is the kind of job you have the most levels in. Racial classes' own skills change form
+  with it, through `callingSwap` and `FORM_OF` in `callings.js`. For example, a vampire mage's Blood Drain becomes
+  Blood Bolt.
+- **Race energy.** Undead and infernal races swap holy and life spells for dark ones, through `raceSwap` and
+  `energyOf`.
+- **Rolled skills** (finished most recently):
+  - Every skill and passive a class teaches, job or racial, is a roll among three, a third each, kept in `c.rolls`
+    (`'class:skill' -> choice`).
+  - `poolFor` in `rolls.js` builds the options in this order: racial pool, then race layer, then kin layer, then
+    the class pool. `slotOptions` filters what the race can't use (`unfitFor`: no hands, holy power for the dead,
+    and so on).
+  - The dice come from `c.rollSeed`, so a reload never rerolls.
+  - `slotPick` and `slotForm` give what was learned. A racial class's own power keeps its calling form; the
+    alternatives have one form.
+  - Story characters (`fixedKit`, `story`, `canon`) never roll. `rollsOn(c)` checks this.
+  - Old saves: `unrolledSlots` and `rollOld`. `c.rolledOld` is `true` when only the job levels were rolled
+    (phase 1), and `2` when everything was. The Character screen offers the roll once.
+  - Some classes are closed to bodies without hands (frost dragon, magical beast); see `classStatus` and `handsNeed`.
+  - Tests: `tests/rolls.test.mjs`, `tests/branches.test.mjs`, `tests/callings.test.mjs`, `tests/raceclass.test.mjs`.
+- **Ability format.** See the fields used throughout `abilities.js`: kind, school, mp/sp, cd, range, power, dtype,
+  target, aoe, status tuples `[id, chance, turns, value]`, summon, tier, and so on.
+  - A new skill's `desc` must state the numbers in its data; tests check this.
+  - Display names must be unique; a test checks this too.
+
+## Where we left off
+
+Done just now, and deployed: rolls for racial class lines (commit `7347f03c`, "Racial class levels are rolled too").
+
+Not started yet, in rough order of what the owner asked about:
+1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on
+   screen.
+2. The Holy Kingdom as walkable places.
+3. Great events that change depending on what the player did.
+4. More of the story's events as playable or watchable scenes (use the cinematic engine in `js/cine/`).
+5. The later story.
+6. More of the Tomb.
+
+Before starting any of these, read `README.md` → "Not finished yet" and `EXPANSION.md` for what exists and what the
+rules are. Big features usually need data in `js/data/`, logic in `js/game/` or `js/rpg/`, UI in `js/ui/ui.js`,
+tests in `tests/`, and a README section.
+
+## Checklist for every change
+
+1. Make the change, keeping to the style of the surrounding code (short comments that say why).
+2. Add or adjust tests and run the affected files; run the full suite for big changes.
+3. Check it in the browser if it touches the screen. Phone width (about 400px) matters.
+4. Update `README.md`: what now works, what is this game's own, and what is still missing.
+5. Commit to `main` with a clear message saying what changed and why. Push, then check the Pages deploy run:
+   `gh api "repos/Mikale4/overlord-new-world/actions/runs?head_sha=<sha>"`.
+6. Tell the owner in a few plain sentences what changed and whether it is live.

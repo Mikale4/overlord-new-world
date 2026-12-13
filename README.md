@@ -13,7 +13,9 @@ on your home screen or in your apps list (`js/ui/install.js`, `manifest.webmanif
 drawn by `tools/make-icons.cjs`).
 - Where the browser has its own install dialog (Chrome and Edge, once they decide the page has been used enough),
   the button opens it. Elsewhere it says where that browser keeps "Install app" or "Add to Home Screen" (Safari:
-  Share, then Add to Home Screen). Firefox on a computer cannot install sites as apps.
+  Share, then Add to Home Screen). Firefox on a computer cannot install sites as apps. On Android, Firefox's
+  home-screen icons get a small Firefox badge (Android adds it to any shortcut Firefox makes); installed from
+  Chrome, the icon has none.
 - Installed, it opens full screen on a phone and in its own window on a computer. The button is not shown there.
 - It keeps every file the game has loaded, so once it has loaded you can play with no connection. Accounts, co-op
   and saving to your account still need one. While online it always loads the newest version.

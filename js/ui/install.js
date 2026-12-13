@@ -26,7 +26,7 @@ export const onChange = (f) => { listeners.add(f); return () => listeners.delete
 export function howTo(ua = N.userAgent || '', ios = isIOS()) {
   if (ios) return 'In Safari, tap the Share button (the square with an arrow), then "Add to Home Screen". The game then opens from your home screen like an app, full screen.';
   if (/SamsungBrowser/.test(ua)) return 'Open the browser menu (☰), then tap "Add page to" and "Home screen". The game then opens from your home screen like an app, full screen.';
-  if (/Firefox/.test(ua) && /Android/.test(ua)) return 'Open the browser menu (⋮), then tap "Install" or "Add to Home screen". The game then opens from your home screen like an app, full screen.';
+  if (/Firefox/.test(ua) && /Android/.test(ua)) return 'Open the browser menu (⋮), then tap "Install" or "Add to Home screen". The game then opens from your home screen like an app, full screen.\n\nFirefox\'s home-screen icons carry a small Firefox badge in the corner (Android adds it, not the game). Installed from Chrome, the icon has no badge.';
   if (/Firefox/.test(ua)) return 'Firefox on a computer cannot install sites as apps. In Chrome or Edge, open this page and use the install button in the address bar or this button.';
   if (/Android/.test(ua)) return 'Open the browser menu (⋮), then tap "Install app" or "Add to Home screen". The game then opens from your home screen like an app, full screen.';
   return 'Open the browser menu (⋮ or …), then choose "Install Overlord — The New World" (in Chrome it can be under "Cast, save and share"), or use the install icon at the right of the address bar. The game then opens in its own window.';

@@ -44,5 +44,6 @@ test('the Install button: the browser\'s dialog when there is one, else where th
   assert.match(I.howTo('Mozilla/5.0 (Linux; Android 14; SM-A175F) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36', false), /Install app/);
   assert.match(I.howTo('Mozilla/5.0 (Linux; Android 14) SamsungBrowser/26.0 Chrome/122.0 Mobile Safari/537.36', false), /Add page to/);
   assert.match(I.howTo('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Gecko/20100101 Firefox/133.0', false), /cannot install/);
+  assert.match(I.howTo('Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0', false), /Firefox badge.*Chrome, the icon has no badge/s);
   assert.match(I.howTo('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', false), /address bar/);
 });

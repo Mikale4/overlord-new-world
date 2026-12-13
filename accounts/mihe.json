@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 13,
+    "lvl": 14,
     "race": "Angel",
     "date": "7th of the Lower Fire Month",
-    "time": "8:27 am",
+    "time": "8:56 am",
     "day": 7,
-    "real": 1797198100894,
+    "real": 1797198282978,
     "place": "Re-Estize Borderlands",
-    "ver": "mxmdchpb1a9fe4"
+    "ver": "mxmdge7624dc0c"
    },
-   "ver": "mxmdchpb1a9fe4",
-   "real": 1797198100894,
-   "dsha": "a60fb040bc17c73e1e2b792f639181b468b3be5f"
+   "ver": "mxmdge7624dc0c",
+   "real": 1797198282978,
+   "dsha": "12a586643205a5997c19e07cab9f4fa478e16031"
   },
   "auto2": {
    "meta": {

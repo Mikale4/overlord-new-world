@@ -71,6 +71,22 @@
   "auto2": {
    "meta": {
     "name": "Mihe",
+    "lvl": 94,
+    "race": "Ghost",
+    "date": "17th of the Lower Fire Month",
+    "time": "7:11 pm",
+    "day": 17,
+    "real": 1797003065985,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxj587syf7420e"
+   },
+   "ver": "mxj587syf7420e",
+   "real": 1797003065985,
+   "dsha": "73de7e96a68ab03ec0b4694c4c4fa7f1e1cf66cf"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Mihe",
     "lvl": 88,
     "race": "Ghost",
     "date": "17th of the Lower Fire Month",
@@ -83,22 +99,6 @@
    "ver": "mxj4bae12a43cc",
    "real": 1797001529689,
    "dsha": "c71ae452c87f9f7d09a3cda6c14778c64806925e"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 86,
-    "race": "Ghost",
-    "date": "17th of the Lower Fire Month",
-    "time": "12:10 pm",
-    "day": 17,
-    "real": 1797000200776,
-    "place": "Katze Plains",
-    "ver": "mxj3iszs99ba08"
-   },
-   "ver": "mxj3iszs99ba08",
-   "real": 1797000200776,
-   "dsha": "b84657e4080e4c2ded8f665dda107dbc79073196"
   }
  }
 }

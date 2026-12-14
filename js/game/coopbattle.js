@@ -17,6 +17,8 @@
 import { Battle, unitFromChar } from '../rpg/combat.js';
 import { RNG } from '../core/math.js';
 import { ITEMS } from '../data/items.js';
+import * as TU from '../sim/teamup.js';
+import * as CM from '../sim/commission.js';
 
 const KIT_EVERY = 2000, NEAR = 30, IDLE_AUTO = 120000, AUTO_SOON = 1500;
 // fights that are someone's own business: a duel, a bout in the arena, the war, the story's set pieces
@@ -49,7 +51,11 @@ export class CoopBattle {
       const name = R.name, go = (watch) => { const why = this.askJoin(key, watch); this.g.ui.toast(why || (watch ? `Asking to watch ${name}'s fight…` : `Asking to join ${name}'s fight…`), 3000); };
       return [{ label: `Join ${name}'s fight`, fn: () => go(false) }, { label: `Watch ${name}'s fight`, fn: () => go(true) }];
     });
-    (C.tags ||= []).push((a) => { const b = this.g.battle; if (b && this.g.mode === 'battle') { a.bt = b.coop?.bid || 'solo'; a.bo = b.coop?.owner || this.C.meKey; } });
+    (C.tags ||= []).push((a) => {
+      const g = this.g, b = g.battle;
+      if (b && g.mode === 'battle') { a.bt = b.coop?.bid || 'solo'; a.bo = b.coop?.owner || this.C.meKey; }
+      if (g.scenes?.active || g.S?.dead) a.sc = 1; // (in a scene: not to be pulled into a fight, joiners)
+    });
   }
   get me() { return this.C.meKey; }
   get view() { return this.g.battleView; }
@@ -60,7 +66,14 @@ export class CoopBattle {
   kit() {
     const g = this.g, S = g.S;
     const bag = (S.inv || []).filter((s) => ITEMS[s.id]?.use?.battle && s.n > 0).map((s) => ({ id: s.id, n: s.n }));
-    return { chars: g.partyChars().map((c) => JSON.parse(JSON.stringify(c))), bag };
+    // and who else fights beside you on their own judgement (Game.battleAllies): a team out on a job with you, the
+    // adventurers you commissioned (with how far they will go: CM.joins)
+    const helper = (n, hired) => {
+      const u = TU.unitFor(S, n, 'ally'), C = hired ? CM.contract(S, n.id) : null;
+      return { id: n.id, ref: JSON.parse(JSON.stringify(u.ref)), hired: hired ? 1 : 0, caution: C?.caution || 0, lvl: n.lvl || 1 };
+    };
+    const helpers = g.tomb ? [] : [...TU.withYou(S).map((n) => helper(n, false)), ...CM.hiredIds(S).map((id) => S.npcs[id]).filter((n) => n && n.alive !== false).map((n) => helper(n, true))];
+    return { chars: g.partyChars().map((c) => JSON.parse(JSON.stringify(c))), bag, helpers };
   }
   tick() {
     const g = this.g, now = performance.now();
@@ -99,14 +112,15 @@ export class CoopBattle {
     for (const m of this.C.party.others()) {
       const R = this.C.person(m.key), kit = this.kits.get(m.key), a = R?.av;
       if (!R || !kit || !a || a.m !== here || Math.hypot(a.x - p.x, a.z - p.z) > NEAR) continue;
-      if (a.mode !== 'explore' || a.down) continue; // in a fight already, a conversation, a menu, a scene: not pulled in
+      // in a fight already, a scene, down: not pulled in (a menu or a conversation is closed for the fight: gotStart)
+      if (!['explore', 'menu', 'dialogue'].includes(a.mode) || a.dn || a.down || a.sc) continue;
       out.push({ key: m.key, name: R.name, kit, av: a });
     }
     return out;
   }
   // Units for a player's kit: their character and companions, as their own game would make them (Game.battleAllies).
   // side: 'enemy' for a fight between players (game/cooppvp.js), where they are the other side.
-  unitsFor(J, ctx, hintAt, side = 'ally') {
+  unitsFor(J, ctx, hintAt, side = 'ally', enemies = null) {
     const out = [];
     for (const c of J.kit.chars) {
       const u = c.monster ? this.g.monsterAlly(c) : unitFromChar(c, side, { controlled: c.isPlayer || c.tactic !== 'auto', ctx });
@@ -115,6 +129,18 @@ export class CoopBattle {
       u.owner = J.key;
       if (c.monster) u.ref = c;
       const f = c.isPlayer ? J.av : (J.av.f || []).find((x) => x.id === c.id) || J.av;
+      if (hintAt && f) u.hint = hintAt(f.x, f.z);
+      out.push(u);
+    }
+    // the team out with them and those they commissioned, on their own judgement (not in a fight between players)
+    const top = (enemies || []).reduce((m, u) => Math.max(m, u.lvl || 0), 0);
+    if (side === 'ally') for (const h of J.kit.helpers || []) {
+      if (!h?.ref || (h.caution && top >= h.lvl + h.caution)) continue; // (not for any money: CM.joins)
+      const u = unitFromChar(h.ref, 'ally', { uid: `${J.key}~${h.id}`, controlled: false });
+      u.npcRec = this.g.S?.npcs?.[h.id] || { id: h.id, name: u.name, race: h.ref.race || 'human', look: h.ref.look || {} };
+      if (h.hired) u.hired = true;
+      u.owner = J.key;
+      const f = (J.av.f || []).find((x) => x.id === h.id) || J.av;
       if (hintAt && f) u.hint = hintAt(f.x, f.z);
       out.push(u);
     }
@@ -316,7 +342,7 @@ export class CoopBattle {
     if (!m.kit?.chars?.length) return;
     const G = b.grid, hint = m.at ? { x: Math.floor(m.at.x) - G.ox, z: Math.floor(m.at.z) - G.oz } : null;
     const J = { key: from, kit: m.kit, av: { x: m.at?.x, z: m.at?.z } };
-    const units = this.unitsFor(J, g.battleCtx(), null).map((u) => { u.hint = hint; return u; });
+    const units = this.unitsFor(J, g.battleCtx(), null, 'ally', b.units.filter((u) => u.side === 'enemy' && u.alive)).map((u) => { u.hint = hint; return u; });
     if ((this.joinWait ||= []).some((c) => c.key === from)) return;
     this.joinWait.push({ op: 'join', key: from, units: units.map(packUnit), chars: Object.fromEntries(units.map((u) => [u.uid, u.ref ? JSON.parse(JSON.stringify(u.ref)) : null])), bag: m.kit.bag });
     this.pump();

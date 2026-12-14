@@ -2183,7 +2183,7 @@ export class Game {
     const hintAt = (wx, wz) => ({ x: Math.floor(wx) - grid.ox, z: Math.floor(wz) - grid.oz });
     allies[0].hint = anchor;
     for (const u of allies.slice(1)) { const e = u.ent || this.entities.list.find((x) => x.kind === 'comp' && x.compId === u.uid); if (e) u.hint = hintAt(e.body.pos.x, e.body.pos.z); }
-    if (share.length) { const ctx = this.battleCtx(); for (const u of allies) u.owner = this.coop.meKey; for (const J of share) allies.push(...this.coop.battle.unitsFor(J, ctx, hintAt)); }
+    if (share.length) { const ctx = this.battleCtx(); for (const u of allies) u.owner = this.coop.meKey; for (const J of share) allies.push(...this.coop.battle.unitsFor(J, ctx, hintAt, 'ally', [...o.enemies, ...(o.coming || [])])); }
     // soldiers of the war's two lines stand in their ranks (u.whint: world blocks)
     for (const u of [...allies.slice(1), ...o.enemies]) if (u.whint && !u.hint) u.hint = hintAt(u.whint.x, u.whint.z);
     for (const u of [...o.enemies, ...(o.neutrals || [])]) {
@@ -3531,8 +3531,8 @@ export class Game {
     const base = (this.S.guild || LR.holds(this.S) || this.S.coopMember ? 4 : 3) + GB.partyBonus(this.S), cp = this.coop?.party; // (coopMember: in another player's guild or lair, game/coopguild.js)
     const hired = this.S.coop ? this.coop?.hire?.placesTaken() || 0 : 0; // characters of players away, hired (game/coophire.js)
     if (!cp?.p) return Math.max(0, base - hired);
-    const mine = cp.myComps();
-    return Math.max(0, (mine != null ? mine : base - cp.taken()) - hired);
+    const mine = cp.myComps(); // (a member: the room the leader gave them, and the places the leader still has free)
+    return Math.max(0, (mine != null ? mine + cp.free() : base - cp.taken()) - hired);
   }
   // ------------------------------------------------------------------ careers: titles, trade and service
   careerCtx() { return { acceptance: this.acceptance(), exposed: this.exposed(), rank: SOC.rankIndex(this.S.rank), now: this.S.t, standing: this.standing(), undead: !!RACES[this.S.player.race]?.undead }; }

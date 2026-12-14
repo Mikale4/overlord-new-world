@@ -22,7 +22,8 @@ import * as CS from './coopsync.js';
 const { SEP } = CS;
 import { THREE } from '../render/renderer.js';
 import { modelForChar, lookForChar } from './entities.js';
-import { animate, disposeModel } from '../render/models.js';
+import { animate, disposeModel, presetModel } from '../render/models.js';
+import { SEAT as HR_SEAT } from '../rpg/horses.js';
 import { keyFor } from './account.js';
 import { ownedFlags } from '../rpg/owned.js';
 import { CoopParty } from './coopparty.js';
@@ -426,7 +427,11 @@ export class Coop {
   }
   myAvatar(withChar) {
     const g = this.g, P = g.player, p = P.body.pos, S = g.S;
-    const a = { k: this.meKey, n: this.meName, m: this.mapId(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), s: P.state, mode: g.mode, ride: !!g.riding };
+    const a = { k: this.meKey, n: this.meName, m: this.mapId(), x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), s: P.state, mode: g.mode };
+    // your horse: under you while you ride (its coat and its gait), or standing where you left it on the borderlands
+    const h = S.horse;
+    if (h && g.riding && !h.wait) { a.ride = h.variant ?? 0; a.rg = g.rideState || 'idle'; }
+    else if (h?.wait && !g.tomb) { const e = g.entities.horse, w = h.wait; a.hw = { v: h.variant ?? 0, x: +(+w.x).toFixed(2), y: +(+w.y).toFixed(2), z: +(+w.z).toFixed(2), r: +(e?.yaw || 0).toFixed(2) }; }
     const sig = JSON.stringify(charSig(S.player));
     if (withChar || sig !== this.lastSig) { a.c = JSON.parse(sig); this.lastSig = sig; }
     // your party, following you
@@ -473,11 +478,33 @@ export class Coop {
     this.players.delete(pid);
     this.g.ui?.coopChanged?.();
   }
-  dropModel(R) { if (R.model) { this.g.r.scene.remove(R.model); disposeModel(R.model); R.model = null; R.modelKey = null; } }
+  dropModel(R) {
+    if (R.model) { this.g.r.scene.remove(R.model); disposeModel(R.model); R.model = null; R.modelKey = null; }
+    if (R.horse) { this.g.r.scene.remove(R.horse); disposeModel(R.horse); R.horse = null; R.horseKey = null; }
+  }
+  // Another player's horse: under them while they ride (drawBody sits them in the saddle), or tied up where they
+  // left it (on the borderlands: the only map a horse is kept on).
+  drawHorse(R, dt, here) {
+    const a = R.av, g = this.g, riding = a?.ride != null && R.model?.visible;
+    const w = !riding && a?.hw && here === 'world' ? a.hw : null;
+    if (!riding && !w) { if (R.horse) R.horse.visible = false; return 0; }
+    const v = riding ? a.ride : w.v;
+    if (!R.horse || R.horseKey !== String(v)) {
+      if (R.horse) { g.r.scene.remove(R.horse); disposeModel(R.horse); }
+      try { R.horse = presetModel('horse', { variant: v }); } catch (e) { console.warn('coop horse', e); R.horse = null; return 0; }
+      R.horseKey = String(v);
+      g.r.scene.add(R.horse);
+    }
+    const H = R.horse;
+    H.visible = true;
+    if (riding) { H.position.set(R.at.x, R.at.y, R.at.z); H.rotation.y = R.model.rotation.y; animate(H, dt, a.rg || 'idle'); }
+    else { H.position.set(w.x, w.y, w.z); H.rotation.y = w.r || 0; animate(H, dt, 'idle'); }
+    return riding ? HR_SEAT + (H.userData.rig?.body.position.y || 0) : 0;
+  }
   // Draw one body (a player, or one of their party) where it was last said to be, moving smoothly to it.
   drawBody(R, dt, here) {
     const a = R.av, g = this.g;
-    if (!a || !R.char || a.m !== here) { if (R.model) R.model.visible = false; return false; }
+    if (!a || !R.char || a.m !== here) { if (R.model) R.model.visible = false; if (R.horse) R.horse.visible = false; return false; }
     const key = JSON.stringify(R.char);
     if (!R.model || R.modelKey !== key) {
       this.dropModel(R);
@@ -488,13 +515,18 @@ export class Coop {
       R.modelKey = key;
       R.model.position.set(a.x, a.y, a.z);
       g.r.scene.add(R.model);
+      if (!R.at) R.at = { x: a.x, y: a.y, z: a.z };
     }
-    const M = R.model, k = Math.min(1, dt * 12);
-    if (Math.hypot(M.position.x - a.x, M.position.z - a.z) > 12) M.position.set(a.x, a.y, a.z);
-    else { M.position.x += (a.x - M.position.x) * k; M.position.y += (a.y - M.position.y) * k; M.position.z += (a.z - M.position.z) * k; }
+    // (R.at: where their feet are, eased toward where they were last said to be; the body is drawn from it, raised
+    // into the saddle while they ride)
+    const M = R.model, k = Math.min(1, dt * 12), at = R.at ||= { x: a.x, y: a.y, z: a.z };
+    if (Math.hypot(at.x - a.x, at.z - a.z) > 12) { at.x = a.x; at.y = a.y; at.z = a.z; }
+    else { at.x += (a.x - at.x) * k; at.y += (a.y - at.y) * k; at.z += (a.z - at.z) * k; }
     let dr = a.r - M.rotation.y; while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2;
     M.rotation.y += dr * k;
     M.visible = true;
+    const seat = this.drawHorse(R, dt, here);
+    M.position.set(at.x, at.y + seat, at.z);
     animate(M, dt, a.s || 'idle');
     return true;
   }
@@ -557,6 +589,7 @@ export class Coop {
     const here = g.mode === 'battle' ? '-' : this.mapId();
     for (const R of this.players.values()) {
       const shown = this.drawBody(R, dt, here);
+      if (!shown && R.model) this.drawHorse(R, dt, here); // (they are elsewhere: their horse may still be tied up here)
       for (const F of R.fol.values()) { if (!shown) { if (F.model) F.model.visible = false; } else { F.av && (F.av.m = R.av.m); this.drawBody(F, dt, here); } }
       this.drawLabel(R);
     }

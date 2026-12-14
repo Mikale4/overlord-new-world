@@ -29,7 +29,8 @@ was dropped for this.)
 
   Changes go out as small differences once a second, both ways; the host passes on what a guest changed. What
   players own and have built (shops, guild houses, lairs) shows in everyone's world.
-- **Everyone sees everyone**, ten times a second: walking, riding, with their followers, a name over each head.
+- **Everyone sees everyone**, ten times a second: walking, riding (on their own horse, which the others also see
+  tied up where its rider left it), with their followers, a name over each head.
   Chat with Y, or in the co-op panel.
 - **Saves.** A co-op world is saved on each member's device, in a slot of its own, apart from solo saves and from
   account sync. Any member can open it again and host it. When a member joins with a newer copy than the host's
@@ -143,7 +144,9 @@ was dropped for this.)
     or goes abroad or back, the members who were within 40 m come along (not into the Tomb, onto the long road or onto
     someone's land: they are told where the leader went). Anyone can leave; the leader can let a member go; if the
     leader leaves or drops out, the next member leads. A full party makes room the usual way: the leader sends a
-    companion to wait (Party menu) or lets a player go.
+    companion to wait (Party menu) or lets a player go. A member who hires or recruits someone while in the party
+    takes one of the leader's free places for them, if the leader has one (the leader's game tells the members how
+    many places are free; a member's game asks for one when their companions change).
 - **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
   Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
   part of anyone's lair: a guild and a lair are separate sides, never both.
@@ -228,7 +231,10 @@ Solo worlds keep their clock exactly as now. In co-op:
 
 **As built** (`js/game/coopbattle.js`, `tests/coopbattle.test.mjs`):
 - A fight belongs to the player who started it. It brings in the members of their party within 30 m, on the same
-  map and free (not in a menu, a conversation, a scene or another fight), each with the companions with them. Any
+  map and free (not in a scene, down or in another fight; a menu or a conversation they have open is closed for the
+  fight), each with the companions with them, the team out on a job with them and the adventurers they commissioned
+  (who stand aside from a foe too far above them, as in solo, and whose contract counts the fight on their own
+  player's game). Any
   other player can ask from the player menu to join a fight already on (their people step onto the field at the edge
   nearest them) or to watch it. Duels, the arena, the war, the Tomb, the story's set pieces, raids and fights on
   someone's land stay private.

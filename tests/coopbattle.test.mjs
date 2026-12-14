@@ -131,3 +131,18 @@ test('afterwards your real character takes what the fight did to the copy it pla
   assert.equal(inv.find((s) => s.id === 'rope').n, 1, 'what the fight could not use is untouched');
   assert.equal(u.ref, real, 'the unit now points at the real character');
 });
+
+test('a party member brings their commissioned adventurers into a fight together, unless the foe is too much for them', () => {
+  const cb = new CoopBattle(game('A', { npcs: { hireling: { id: 'hireling', name: 'Hal' } } }), link('A'));
+  const me = hero('fighter', 3, 'Bo'); me.isPlayer = true;
+  const sword = unitFromChar(hero('warrior', 6, 'Hal'), 'ally', { controlled: false }).ref;
+  const J = { key: 'B', av: { x: 3, z: 4, f: [{ id: 'hireling', x: 5, z: 6 }] }, kit: { chars: [me], bag: [], helpers: [{ id: 'hireling', ref: sword, hired: 1, caution: 4, lvl: 6 }] } };
+  const at = (x, z) => ({ x, z });
+  const weak = cb.unitsFor(J, {}, at, 'ally', [{ lvl: 3 }]);
+  assert.deepEqual(weak.map((u) => u.uid), ['B~player', 'B~hireling']);
+  const h = weak[1];
+  assert.equal(h.owner, 'B'); assert.equal(h.hired, true); assert.equal(h.controlled, false, 'they fight on their own judgement');
+  assert.equal(h.npcRec.id, 'hireling'); assert.deepEqual(h.hint, { x: 5, z: 6 }, 'from where they stood');
+  assert.deepEqual(cb.unitsFor(J, {}, at, 'ally', [{ lvl: 12 }]).map((u) => u.uid), ['B~player'], 'too much for them: they stand aside');
+  assert.deepEqual(cb.unitsFor(J, {}, at, 'enemy').map((u) => u.uid), ['B~player'], 'never in a fight between players');
+});

@@ -24,6 +24,7 @@ export class CoopParty {
     C.on('p.state', (from, m) => this.gotState(from, m));
     C.on('p.leave', (from) => this.gotLeave(from));
     C.on('p.go', (from, m) => this.gotGo(from, m));
+    C.on('p.comps', (from, m) => this.gotComps(from, m));
     C.listen('left', (key) => this.gone(key));
     C.listen('reset', () => this.clear());
   }
@@ -37,6 +38,8 @@ export class CoopParty {
   // leader's own room); a member's own room is what the leader gave them.
   taken() { return this.leader ? this.others().reduce((s, m) => s + 1 + (m.comps || 0), 0) : 0; }
   myComps() { return this.p && !this.leader ? this.p.members.find((m) => m.key === this.me)?.comps ?? 0 : null; }
+  // (a member) the places the leader has still free: a companion you take on now can have one (gotComps)
+  free() { return this.p && !this.leader ? this.p.free || 0 : 0; }
   // companions with you now (not waiting somewhere, not away with a caravan)
   activeComps() { const S = this.g.S; return S.party.filter((id) => { const c = S.companions[id]; return c && !c.waitAt && !c.caravan; }); }
   // Room in your party for another player: free places under your full capacity (one for them, the rest for theirs).
@@ -100,8 +103,20 @@ export class CoopParty {
   tell() {
     if (!this.leader) return;
     if (this.p.members.length < 2) { this.p = null; this.changed(); return; }
-    for (const m of this.others()) this.C.send(m.key, { k: 'p.state', p: this.p });
+    this.toldRoom = this.room();
+    for (const m of this.others()) this.C.send(m.key, { k: 'p.state', p: { ...this.p, free: Math.max(0, this.toldRoom) } });
     this.changed();
+  }
+  // (the leader) a member's companions with them changed (they hired someone, sent one away): room for as many as
+  // the party still has places for
+  gotComps(from, m) {
+    if (!this.leader) return;
+    const mem = this.p.members.find((x) => x.key === from);
+    if (!mem) return;
+    const n = Math.max(0, Math.min(m.n | 0, mem.comps + Math.max(0, this.room())));
+    if (n === mem.comps) { if ((m.n | 0) > n) this.C.send(from, { k: 'p.state', p: { ...this.p, free: Math.max(0, this.room()) } }); return; }
+    mem.comps = n;
+    this.tell();
   }
   // How the party stands, from its leader. Taken only from the one who leads it, or from the one who led it and
   // hands it on (handOver); a new party only if you asked to be in it or said yes to it.
@@ -118,7 +133,7 @@ export class CoopParty {
       if (!t || Date.now() - t > ASK_FOR * 1.5) return;
       this.asked.delete(from);
     }
-    this.p = { id: String(p.id), leader: String(p.leader), members: p.members.map((x) => ({ key: String(x.key), name: String(x.name || '').slice(0, 20), comps: Math.max(0, x.comps | 0) })) };
+    this.p = { id: String(p.id), leader: String(p.leader), free: Math.max(0, p.free | 0), members: p.members.map((x) => ({ key: String(x.key), name: String(x.name || '').slice(0, 20), comps: Math.max(0, x.comps | 0) })) };
     if (fresh) this.g.journal(`You join ${this.C.nameOf(from)}'s party.`, true);
     else if (handing && this.p.leader === this.me && p.leader !== from) this.g.journal(`${this.C.nameOf(from)} left the party: you lead it now.`, true);
     this.changed();
@@ -171,13 +186,14 @@ export class CoopParty {
     const g = this.g, S = g.S;
     if (S) {
       const room = this.myComps(); // null: you lead, or you are on your own
+      const allow = room == null ? null : room + this.free(); // (the leader's free places: theirs to take, gotComps)
       const active = this.activeComps();
-      if (room != null && active.length > room) {
+      if (allow != null && active.length > allow) {
         const home = !!(S.house || g.landManor?.());
-        for (const id of active.slice(room)) { g.companionWait(id, home ? 'home' : null); S.companions[id].coopAside = true; }
+        for (const id of active.slice(allow)) { g.companionWait(id, home ? 'home' : null); S.companions[id].coopAside = true; }
         g.entities.syncCompanions?.();
       } else {
-        let free = room == null ? g.maxParty() - active.length : room - active.length;
+        let free = g.maxParty() - active.length;
         for (const id of S.party) {
           const c = S.companions[id];
           if (!c?.coopAside || free <= 0) continue;
@@ -249,7 +265,15 @@ export class CoopParty {
     if (m.m.startsWith('road:')) return 'They took the long road: you cannot follow them onto it.';
     return 'You cannot follow there.';
   }
-  update() { this.watch(); if (this.pending) this.tryGo(); }
+  update() {
+    this.watch();
+    if (this.pending) this.tryGo();
+    if (!this.p || !this.g.S) { this.sentComps = null; return; }
+    // a member whose companions with them changed tells the leader (room for them: gotComps); a leader whose free
+    // places changed (a companion of theirs hired or sent away) tells everyone
+    if (!this.leader) { const n = this.activeComps().length; if (n !== this.sentComps) { this.sentComps = n; this.C.send(this.p.leader, { k: 'p.comps', n }); } }
+    else if (this.room() !== this.toldRoom) this.tell();
+  }
   // what your avatar tells the others about your party (the leader's key: whom to ask to join it)
   tag(a) { if (this.p) { a.pl = this.p.leader; a.pid = this.p.id; } }
 }

@@ -133,6 +133,18 @@ Done, and deployed:
     keys, keeping what was rolled.
   - Story ranger Imina now has the bow passives.
   - The dual-wield tests use a thief, and check that no Ranger slot teaches anything for two weapons.
+- Co-op fixes (the owner plays with a friend; they reported these):
+  - Other players now see your horse: under you while you ride (you sit in the saddle on their screen, not crouched
+    on nothing), and tied up where you left it. `coop.js` myAvatar sends `ride`/`rg` or `hw`; `drawHorse` draws it.
+  - A party member who hires or recruits someone while in the party is no longer told "your party is full": the
+    leader's game sends its free places (`p.free`), and a member's game asks for one (`p.comps`, `gotComps`).
+  - A party member's commissioned adventurers and team-up come into fights the other player starts
+    (`coopbattle.js` kit `helpers`, `unitsFor`), and the fight counts against their own contract.
+  - A party member with a menu or conversation open is pulled into the fight (the menu closes) instead of left out.
+  - Browser test scripts for two players live outside the repo; the node tests are `tests/coopparty.test.mjs` and
+    `tests/coopbattle.test.mjs`.
+  - The owner's message about a bug "with 3 of us" (two players and a hired NPC) was cut off. In testing, a two-player
+    fight with a hired companion played the same on both games with no desync. Ask the owner what they saw.
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

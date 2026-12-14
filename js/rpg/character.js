@@ -588,11 +588,12 @@ export function slotOptions(c, cls, id) {
 function dice(s, n) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) % n; }
 // Dice fixed by a name: for someone rebuilt from a record for every fight (an arena gladiator, a rival adventurer).
 export const seedOf = (s) => dice(String(s), 2 ** 31);
-export function rollSlot(c, cls, id, known = new Set(knownAbilities(c))) {
+export function rollSlot(c, cls, id, known = new Set(knownAbilities(c)), choose = null) {
   const key = rollKey(cls, id);
   if (!rollsOn(c) || c.rolls?.[key]) return null;
   const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
-  const from = fresh.length ? fresh : options, choice = from[dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
+  const from = fresh.length ? fresh : options, choice = choose ? choose(id, from, fresh.length) : from[dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
+  if (!from.includes(choice)) throw new Error('Invalid skill choice');
   c.rolls ||= {};
   c.rolls[key] = choice;
   return { cls, id, options, choice, known: options.filter((x) => !fresh.includes(x)) };
@@ -703,7 +704,7 @@ export function levelChoices(c, ctx = {}) {
   return out;
 }
 
-export function addClassLevel(c, id, initial = false) {
+export function addClassLevel(c, id, initial = false, choose = null) {
   const cl = CLASSES[id];
   if (!cl) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; } // the level's point, if not paid when it was earned
@@ -712,7 +713,7 @@ export function addClassLevel(c, id, initial = false) {
   c.classes[id] = (c.classes[id] || 0) + 1;
   // every skill and passive a class teaches at this level is a roll among three (data/rolls.js)
   const seen = new Set(knew), rolls = [];
-  for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen); if (r) { rolls.push(r); seen.add(slotPick(c, id, x)); } }
+  for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen, choose); if (r) { rolls.push(r); seen.add(slotPick(c, id, x)); } }
   for (const [a, g] of Object.entries(cl.growth || {})) c.grow[a] = (c.grow[a] || 0) + g;
   const L = prev + 1;
   c.peak = Math.max(peak, L);
@@ -725,6 +726,46 @@ export function addClassLevel(c, id, initial = false) {
   const waiting = (cl.grants?.[c.classes[id]] || []).map((x) => slotPick(c, id, x)).filter((x) => !tierOk(c, x));
   const now = callingOf(c);
   return { newAbilities, waiting, rolls, level: c.classes[id], calling: now !== was && was ? { from: was, to: now } : null };
+}
+
+// Use the normal grant order on a draft. Each selection can change which
+// options are fresh in later slots. No random draw or level payment on cancel.
+export function pickLevel(c, cls, inv, picks = {}, confirm = false) {
+  if (!invCount(inv,'seal_choice') || !rollsOn(c) || !(c.pendingLevels>0)) return null;
+  const draft=structuredClone(c), rows=[];
+  const r=addClassLevel(draft,cls,false,(id,options,fresh)=>{
+    if (fresh>1) rows.push({id,options});
+    return options.includes(picks[id]) ? picks[id] : options[0];
+  });
+  if (!r || !rows.length) return null;
+  const next=rows.find(row=>!row.options.includes(picks[row.id]));
+  if (next || !confirm) return {draft,rows,next};
+  const byId=new Map(r.rolls.map(x=>[x.id,x.choice]));
+  if (!invRemove(inv,'seal_choice')) return null;
+  return addClassLevel(c,cls,false,id=>byId.get(id));
+}
+
+export const canReroll = r => r.rolls.some(x=>x.options.length-x.known.length>1);
+
+// Recalculate only the grants of the most recent level. Never pay XP or
+// attribute points twice, or change the dice used by future levels.
+export function rerollLevel(c, before, cls, last, inv) {
+  if (!invCount(inv,'die_renewal') || !canReroll(last) || c.classes[cls]!==last.level ||
+      last.rolls.some(x=>c.rolls[rollKey(cls,x.id)]!==x.choice)) return null;
+  const draft=structuredClone(before);
+  const result=addClassLevel(draft,cls,false,(id,options)=>{
+    const old=c.rolls[rollKey(cls,id)];
+    const pool=options.filter(x=>x!==old);
+    return pool.length ? pool[Math.floor(Math.random()*pool.length)] : old;
+  });
+  if (!result || !invRemove(inv,'die_renewal')) return null;
+  const prev=derived(c);
+  for (const x of result.rolls) c.rolls[rollKey(cls,x.id)]=x.choice;
+  const now=derived(c);
+  for (const [stat,max] of [['hp','maxHp'],['mp','maxMp'],['sp','maxSp']])
+    c[stat]=Math.max(stat==='hp' && c.hp>0 ? 1 : 0,c[stat]+now[max]-prev[max]);
+  clampVitals(c);
+  return result;
 }
 
 // What the classes a character holds asked of them, counted as done in their deeds: a story recruit comes with classes

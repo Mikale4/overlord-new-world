@@ -1026,18 +1026,7 @@ export class UI {
       body.appendChild(lv);
       this.bind(lv, '[data-skill]', (dd) => this.skillPop(dd.skill, c));
       this.hold(lv, '[data-hold]', (dd) => this.classLevelsPop(dd.hold, c));
-      this.bind(lv, '[data-lvl]', (dd) => {
-        const r = CH.addClassLevel(c, dd.lvl);
-        if (r) {
-          g.sfx('levelup');
-          const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
-          const cal = r.calling ? ` Your calling is now ${CALLING_NAME[r.calling.to]} (was ${CALLING_NAME[r.calling.from]}): your racial abilities change form.` : '';
-          const say = () => this.toast(`${c.name}: ${CLASSES[dd.lvl].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}${cal}`, cal ? 7000 : 5000);
-          if (r.rolls?.length) this.rollPop(c, r.rolls, `${CLASSES[dd.lvl].name} ${r.level}`, say); else say();
-          g.refreshPlayerModel();
-        }
-        this.renderTab();
-      });
+      this.bind(lv, '[data-lvl]', dd => this.takeLevel(c,dd.lvl));
     }
     // The Codex of Unmaking, read to whoever this is
     if (L && CH.invCount(g.S.inv, 'codex_unmaking')) {
@@ -1268,9 +1257,62 @@ export class UI {
     });
     this.root.appendChild(p); this.popEl = p;
   }
+  takeLevel(c,cls) {
+    const g=this.g, inv=g.S.inv;
+    const title=CLASSES[cls].name+' '+((c.classes[cls]||0)+1);
+    const before=CH.invCount(inv,'die_renewal') ? structuredClone(c) : null;
+    const show=(r,picked=false)=>{
+      if (!r) return;
+      g.sfx('levelup');
+      const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
+      const cal = r.calling ? ` Your calling is now ${CALLING_NAME[r.calling.to]} (was ${CALLING_NAME[r.calling.from]}): your racial abilities change form.` : '';
+      const say = () => this.toast(`${c.name}: ${CLASSES[cls].name} ${r.level}${r.newAbilities.length ? ' — learned ' + r.newAbilities.map((a) => ABILITIES[a].name).join(', ') : ''}${wait.length ? ` (${wait.join(', ')})` : ''}${cal}`, cal ? 7000 : 5000);
+      g.refreshPlayerModel();
+      this.renderTab();
+      if (picked || !r.rolls.length) return say();
+      const n=CH.invCount(inv,'die_renewal');
+      const again=before && n && CH.canReroll(r) ? ()=>{
+        const result=CH.rerollLevel(c,before,cls,r,inv);
+        if (result) show(result);
+      } : null;
+      this.rollPop(c,r.rolls,title,say,again,n);
+    };
+    const choose=(picks={})=>{
+      const plan=CH.pickLevel(c,cls,inv,picks);
+      if (!plan) return show(CH.addClassLevel(c,cls));
+      const {draft,rows,next}=plan;
+      const p=el('div','skillpop rollpop');
+      const card=id=>{
+        const a=ABILITIES[CH.slotForm(draft,cls,id)];
+        return `<button type="button" class="roll-card" data-pick="${id}"><b>${esc(a.name)}</b>
+          <small>${esc(a.kind)}${a.tier?' · tier '+a.tier:''}</small><p>${esc(a.desc)}</p></button>`;
+      };
+      const selected=rows.filter(x=>picks[x.id]).map(x=>esc(ABILITIES[CH.slotForm(draft,cls,picks[x.id])].name));
+      p.innerHTML=`<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
+        <h3>${esc(c.name)} · ${esc(title)}</h3>
+        <p class="sp-kind">Seal of Choice · One seal covers this level. Cancel to keep it.</p>
+        ${selected.length?'<p>Chosen · '+selected.join(', ')+'</p>':''}
+        ${next?`<div class="roll-head">Choose ${selected.length+1} of ${rows.length}</div>
+          <div class="roll-cards">${next.options.map(card).join('')}</div>`:'<button class="btn primary" data-confirm>Keep · Spend 1 seal</button>'}
+        <div class="row">${selected.length?'<button class="btn" data-back>Back</button>':''}<button class="btn" data-x>Cancel</button></div></div>`;
+      p.onclick=e=>{
+        e.stopPropagation();
+        const bt=e.target.closest('button');
+        if (!bt || this.popEl!==p) return;
+        p.remove(); this.popEl=null;
+        if (bt.hasAttribute('data-x')) return;
+        if (bt.hasAttribute('data-back')) return choose(Object.fromEntries(Object.entries(picks).slice(0,-1)));
+        if (next) return choose({...picks,[next.id]:bt.dataset.pick});
+        show(CH.pickLevel(c,cls,inv,picks,true),true);
+      };
+      this.popEl?.remove();
+      this.root.appendChild(p); this.popEl=p;
+    };
+    choose();
+  }
   // The dice of a level (data/rolls.js): the three each skill might have been, a light running over them that slows and
   // stops on the one rolled. Tap to skip to the end. then() runs when it is closed.
-  rollPop(c, rolls, title, then, reroll = null) {
+  rollPop(c, rolls, title, then, reroll = null, dice = 0) {
     this.popEl?.remove();
     const p = el('div', 'skillpop rollpop');
     const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CLASSES[r.cls]?.name || r.cls)}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
@@ -1279,7 +1321,7 @@ export class UI {
     }).join('')}</div></div>`;
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
       <h3>${icon('star')} ${esc(c.name)}: ${esc(title)}</h3>
-      <p class="sp-kind">Each is a third. Tap to see it land at once.</p>${rolls.map(row).join('')}
+      <p class="sp-kind">${reroll && dice ? 'Reroll spends 1 Die of Renewal · '+dice+' left. Keep is free.' : 'Tap to reveal the result immediately.'}</p>${rolls.map(row).join('')}
       <div class="row"><button class="btn primary" data-x data-keep hidden>Keep</button>
         ${reroll ? '<button class="btn" data-reroll hidden>Reroll</button>' : ''}</div></div>`;
     const timers = [];
@@ -1293,7 +1335,9 @@ export class UI {
     // each row spins in turn: the light steps faster, then slower, and stops on the roll
     let t = 150;
     rolls.forEach((r, i) => {
-      const cards = [...p.querySelectorAll(`[data-row="${i}"] .roll-card:not(.gone)`)], end = Math.max(0, cards.findIndex((n) => n.dataset.opt === r.choice));
+      const cards = [...p.querySelectorAll(`[data-row="${i}"] .roll-card:not(.gone)`)];
+      if (!cards.length) { land(i); return; }
+      const end = Math.max(0, cards.findIndex((n) => n.dataset.opt === r.choice));
       const steps = cards.length > 1 ? cards.length * 3 + end : 0;
       for (let k = 0; k <= steps; k++) {
         const at = t + 60 * k + 4 * k * k;
@@ -1306,7 +1350,7 @@ export class UI {
       e.stopPropagation();
       if (e.target.closest('[data-x]') && done) { p.remove(); this.popEl = null; then?.(); return; }
       if (!done) { finish(); return; }
-      if (reroll && e.target.closest('[data-reroll]')) return reroll();
+      if (reroll && this.popEl===p && e.target.closest('[data-reroll]')) return reroll();
       const s = e.target.closest('[data-skill]');
       if (s) this.skillPop(s.dataset.skill, c);
     });

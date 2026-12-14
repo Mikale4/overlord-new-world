@@ -123,7 +123,7 @@ const CHEST_LOOT = {
   bandit_cache: { pool: ['potion_healing', 'rations', 'ale', 'dagger_steel', 'leather_armor', 'gemstone', 'smoke_pellet'], n: [3, 5], coin: [200, 600] },
   brain_chest: { always: ['katana_brain'], pool: ['potion_healing', 'gemstone', 'potion_greater'], n: [1, 3], coin: [800, 2000] },
   mine_cache: { always: ['pickaxe'], pool: ['iron_ore', 'mithril_ore', 'lantern', 'potion_minor', 'iron_ingot'], n: [3, 6], coin: [30, 150] },
-  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking', 'mirror_remaking'], n: [3, 6], coin: [1500, 4000] },
+  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking', 'die_renewal', 'seal_choice', 'mirror_remaking'], n: [3, 6], coin: [1500, 4000] },
 };
 // The named gear in the dungeon hoards, the chests left in the wild (tc_<id>), and what burglars find in each kind
 // of building (data/treasure.js).

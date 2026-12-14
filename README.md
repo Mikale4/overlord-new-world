@@ -802,6 +802,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Begin. Only during character creation, **Reroll** rolls all starting skills and passives again as often as you
     like. **Keep** starts the game with the displayed results. Reloading preserves your rolls. A skill you
     already know from elsewhere is not rolled twice.
+  - **Level-up items.** The Magician Guild sells the Die of Renewal (15 gold base price) and Seal of Choice
+    (50 gold base price). Both can also appear in crypt hoards. Carry them in your bag when taking a class level.
+    Each **Reroll** spends one die and changes every result with an alternative. **Keep** is free.
+    A seal takes priority and lets you choose each available skill and passive without rolling. Confirm to spend
+    one seal for the entire level, or cancel to keep the seal and your pending level. Fixed grants cost nothing.
   - **What it shows.** At creation, the Class step lists each starting skill as its three options, and "As a … " lists
     what only your kind can roll in that class. Holding a class shows every level as "one of A · B · C", and the
     levels you hold as what you rolled and what the others were.

@@ -820,3 +820,7 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .party-pins span { position:absolute; transform:translate(-50%,-50%); width:13px; height:13px; border-radius:50%; border:3px solid currentColor; box-shadow:0 0 0 1px #071421,inset 0 0 0 1px #071421; }
 .party-pins b { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); background:#08101dec; padding:2px 5px; border-radius:4px; font:600 12px sans-serif; white-space:nowrap; }
 .party-key { display:flex; flex-wrap:wrap; gap:4px 16px; justify-content:center; font-size:14px; }
+.roll-cards button[data-pick] { color: inherit; text-align: left; font: inherit; }
+.roll-cards button[data-pick]:is(:hover,:focus-visible) { border-color: var(--gold); background: rgba(212,170,90,.14); }
+.roll-cards button[data-pick] p { display: block; overflow-wrap: anywhere; }
+.roll-cards:has([data-pick]) { grid-template-columns: 1fr; }

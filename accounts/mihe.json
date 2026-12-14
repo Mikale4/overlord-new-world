@@ -38,19 +38,19 @@
   },
   "3": {
    "meta": {
-    "name": "Mihe",
-    "lvl": 66,
+    "name": "Aisha",
+    "lvl": 16,
     "race": "Ghost",
-    "date": "15th of the Lower Fire Month",
-    "day": 15,
-    "place": "Goblin Camp",
-    "time": "8:30 pm",
-    "real": 1796828916331,
-    "ver": "mxg9jl2i057fb8"
+    "date": "5th of the Lower Fire Month",
+    "time": "8:28 am",
+    "day": 5,
+    "real": 1797221745646,
+    "place": "Sunken Crypt",
+    "ver": "mxmrfa3yfd76cc"
    },
-   "ver": "mxg9jl2i057fb8",
-   "real": 1796828916331,
-   "dsha": "c4dc1a311253922d749beed6d4a937db505a2de2"
+   "ver": "mxmrfa3yfd76cc",
+   "real": 1797221745646,
+   "dsha": "c69e699888f607b51443fbaa66f13f4c1dcc8f0d"
   },
   "auto": {
    "meta": {

@@ -612,13 +612,17 @@ export class UI {
     this.bind(sc, '[data-next]', () => { st.step++; re(); });
     this.bind(sc, '[data-start]', () => {
       if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
-      const cfg = { name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
-      // the first level's skills are rolled now, with the dice the new character will carry (the same seed rolls the same)
-      const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
-      if (rs.length) this.rollPop(first, rs, `${CLASSES[first.classes[cfg.cls] ? cfg.cls : 'fighter'].name} 1`, () => this.beginGame(st, cfg));
-      else this.beginGame(st, cfg);
+      this.rollStartingSkills(st);
     });
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
+  }
+  rollStartingSkills(st) {
+    const cfg = { name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    // Only the accepted preview's seed goes into the game.
+    const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
+    const keep = () => this.beginGame(st, cfg);
+    if (!rs.length) return keep();
+    this.rollPop(first, rs, `${CLASSES[first.classes[cfg.cls] ? cfg.cls : 'fighter'].name} 1`, keep, () => this.rollStartingSkills(st));
   }
   beginGame(st, cfg) {
     this.g.clearPreview();
@@ -1249,7 +1253,7 @@ export class UI {
   }
   // The dice of a level (data/rolls.js): the three each skill might have been, a light running over them that slows and
   // stops on the one rolled. Tap to skip to the end. then() runs when it is closed.
-  rollPop(c, rolls, title, then) {
+  rollPop(c, rolls, title, then, reroll = null) {
     this.popEl?.remove();
     const p = el('div', 'skillpop rollpop');
     const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CLASSES[r.cls]?.name || r.cls)}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
@@ -1259,7 +1263,8 @@ export class UI {
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
       <h3>${icon('star')} ${esc(c.name)}: ${esc(title)}</h3>
       <p class="sp-kind">Each is a third. Tap to see it land at once.</p>${rolls.map(row).join('')}
-      <div class="row"><button class="btn primary" data-x data-keep hidden>Keep</button></div></div>`;
+      <div class="row"><button class="btn primary" data-x data-keep hidden>Keep</button>
+        ${reroll ? '<button class="btn" data-reroll hidden>Reroll</button>' : ''}</div></div>`;
     const timers = [];
     const land = (i) => {
       const box = p.querySelector(`[data-row="${i}"]`);
@@ -1267,7 +1272,7 @@ export class UI {
       box.querySelectorAll('.roll-card').forEach((n) => n.classList.toggle('lost', n.dataset.opt !== rolls[i].choice));
     };
     let done = false;
-    const finish = () => { if (done) return; done = true; timers.forEach(clearTimeout); rolls.forEach((_, i) => land(i)); p.querySelector('[data-keep]').hidden = false; };
+    const finish = () => { if (done) return; done = true; timers.forEach(clearTimeout); rolls.forEach((_, i) => land(i)); p.querySelectorAll('[data-keep], [data-reroll]').forEach(b => b.hidden = false); };
     // each row spins in turn: the light steps faster, then slower, and stops on the roll
     let t = 150;
     rolls.forEach((r, i) => {
@@ -1284,6 +1289,7 @@ export class UI {
       e.stopPropagation();
       if (e.target.closest('[data-x]') && done) { p.remove(); this.popEl = null; then?.(); return; }
       if (!done) { finish(); return; }
+      if (reroll && e.target.closest('[data-reroll]')) return reroll();
       const s = e.target.closest('[data-skill]');
       if (s) this.skillPop(s.dataset.skill, c);
     });

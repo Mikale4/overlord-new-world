@@ -799,7 +799,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     it can take.
   - **When it is rolled.** When you take the level. The roll pops up: three cards per skill, a light running over
     them that stops on yours (tap to see it land at once). Your first level is rolled the same way when you press
-    Begin. What you roll is kept: the dice are your character's own, so reloading does not roll again. A skill you
+    Begin. Only during character creation, **Reroll** rolls all starting skills and passives again as often as you
+    like. **Keep** starts the game with the displayed results. Reloading preserves your rolls. A skill you
     already know from elsewhere is not rolled twice.
   - **What it shows.** At creation, the Class step lists each starting skill as its three options, and "As a … " lists
     what only your kind can roll in that class. Holding a class shows every level as "one of A · B · C", and the

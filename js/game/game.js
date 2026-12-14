@@ -2374,7 +2374,7 @@ export class Game {
     const pvp = co && battle.meta?.coopPvp ? this.coop.pvp.ended(battle) : null;
     // a fight with another player's character while they are away (game/coopaway.js): no experience, coin or loot,
     // only what is taken from its purse
-    const away = battle.meta?.coopAway && this.coop?.away ? this.coop.away.ended(battle) : null;
+    const away = battle.meta?.coopAway && this.coop?.away ? (!lead || this.coop.away.ended(battle)) : null;
     if (pvp?.role === 'def' && !battle.flipped) { battle.flipped = true; battle.state = { victory: 'defeat', defeat: 'victory' }[battle.state] || battle.state; }
     // commissions between players (game/coophire.js): the fight counts for those hired who fought it
     if (!pvp && !away && S.coop) this.coop?.hire?.ended(battle);

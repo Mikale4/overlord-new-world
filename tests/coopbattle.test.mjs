@@ -137,34 +137,44 @@ function invitationFixture() {
   const C = link('A'), sent = [], prompts = [], handlers = {};
   Object.assign(C, { online:true, mapId:()=> 'world', nameOf:k=>k, person:key=>({name:key,av:{m:'city:capital',x:500,z:450,mode:'explore'}}),
     party:{others:()=>[{key:'B'}], inParty:k=>k==='B'}, on:(k,f)=>{handlers[k]=f;},
-    send:(to,m)=>{ sent.push(m); return true; } });
+    send:(to,m)=>{ sent.push({...m,to}); return true; } });
   Object.assign(g,{player:{body:{pos:{x:2,y:3,z:4}},yaw:0},input:{clearMove(){}},placeName:()=> 'Carne',partyChars:()=>[g.S.player]});
   g.ui.coopPrompt=(msg,yes,no,cb)=>prompts.push(cb);
   const b = new CoopBattle(g,C);
   return {b,g,C,sent,prompts,handlers};
 }
 
-test('battle invitations require both decisions, including from across maps',()=>{
-  const {b,g,sent,prompts,handlers}=invitationFixture();
+test('Proving Ground and other encounters automatically ask every teammate regardless of avatar cache',()=>{
+  for (const o of [{solo:true,meta:{arena:'erantel',solo:true}}, {meta:{duel:true}}, {war:true}, {meta:{raid:true}}, {meta:{tomb:true}}, {meta:{cine:true}}]) {
+    const {b,C,g,sent,handlers,prompts}=invitationFixture();
+    C.party.others=()=>[{key:'B'},{key:'C'}];
+    C.party.inParty=k=>['B','C'].includes(k);
+    C.person=k=>k==='C'?null:{av:{mode:'battle'}};
+    let joined;
+    assert.ok(b.rally(o,js=>{joined=js;return true;}));
+    assert.deepEqual(sent.map(m=>m.to),['B','C']);
+    assert.equal(prompts.length,0);
+    handlers['b.answer']('B',{id:sent[0].id});
+    assert.equal(g.mode,'rally');
+    handlers['b.answer']('C',{id:sent[1].id,kit:b.kit()});
+    assert.deepEqual(joined.map(j=>j.key),['C']);
+    assert.equal(b.shareable(o),false);
+  }
+});
+
+test('battle invitations require individual consent across maps',()=>{
+  const {b,g,sent,handlers}=invitationFixture();
   const results=[];
   const resume=js=>{results.push(js);return true;};
-  assert.equal(b.rally({solo:true},resume),false);
-  assert.equal(b.rally({meta:{duel:true}},resume),false);
   assert.ok(b.rally({},resume));
-  prompts.shift()(false);
-  assert.deepEqual(results,[[]]);
-  assert.equal(sent.length,0);
-  assert.ok(b.rally({},resume));
-  prompts.shift()(true);
   handlers['b.answer']('B',{id:'unrelated'});
   assert.equal(g.mode,'rally');
   handlers['b.answer']('B',{id:sent[0].id});
-  assert.deepEqual(results,[[],[]]);
+  assert.deepEqual(results,[[]]);
   assert.ok(b.rally({},resume));
-  prompts.shift()(true);
   handlers['b.answer']('B',{id:sent[1].id,kit:b.kit()});
-  assert.equal(results[2][0].key,'B');
-  assert.equal(results[2][0].av.x,2);
+  assert.equal(results[1][0].key,'B');
+  assert.equal(results[1][0].av.x,2);
 });
 
 test('decline, cancellation and unrequested snapshots never move a teammate',()=>{
@@ -189,9 +199,29 @@ test('unanswered invitations expire and late acceptance cannot start another fig
   t.mock.timers.enable({apis:['setTimeout']});
   const {b,g,prompts,sent,handlers}=invitationFixture(), results=[];
   b.rally({},js=>{ results.push(js); return true; });
-  prompts.shift()(true);
   t.mock.timers.tick(22001);
   assert.equal(g.mode,'explore');
   handlers['b.answer']('B',{id:sent[0].id,kit:b.kit()});
   assert.deepEqual(results,[[]]);
+});
+
+test('both sides of live PvP can invite spectators without interrupting the duel',()=>{
+  const {b,sent,prompts,handlers}=invitationFixture();
+  assert.equal(b.rally({meta:{coopPvp:true}},()=>{}),false);
+  b.inviteWatchers({players:['D','A'],owner:'D',bid:'fight'});
+  assert.deepEqual(sent[0],{k:'b.partyWatch',owner:'D',bid:'fight',to:'B'});
+  handlers['b.partyWatch']('B',sent[0]);
+  prompts.shift()(true);
+  assert.deepEqual(sent[1],{k:'b.join',bid:'fight',watch:true,to:'D'});
+});
+
+test('a private map lets teammates accept remotely and cancellation releases the guest',()=>{
+  const {b,g,handlers,sent,prompts}=invitationFixture();
+  g.mode='menu';
+  b.invite('B',{id:'t',at:{m:'tomb',x:0,y:1,z:2,r:0}});
+  prompts.shift()(true);
+  assert.equal(b.trip.remote,true);
+  assert.ok(sent[0].kit);
+  handlers['b.cancel']('B',{id:'t'});
+  assert.equal(g.mode,'explore');
 });

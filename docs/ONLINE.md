@@ -231,13 +231,14 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **(suggested)** Enemies grow with the number of players, the way the Tomb's defenders already size to the party.
 
 **As built** (`js/game/coopbattle.js`, `tests/coopbattle.test.mjs`):
-- With protocol 2, the initiator can invite all available party members before battle. The initiator has
-  15 seconds to choose, teammates have 20 seconds to accept, and the initiator stops waiting after 22 seconds.
-  Each acceptance supplies a fresh kit. Only the matching battle start triggers travel, even across supported
-  maps. There is no return trip. Busy players, declines and unanswered invites stay out of the fight. Any
+- When any party member starts a fight, every teammate receives an automatic invitation.
+  Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels.
+  The fight starts after all replies or 22 seconds. Only players who accept travel to the fight.
+  On roads, in estates or in the Tomb, they participate remotely. Live PvP invites teammates to watch.
+  Busy or downed players stay out of combat. Any
   other player can ask from the player menu to join a fight already on (their people step onto the field at the edge
   nearest them) or to watch it. Duels, the arena, the war, the Tomb, the story's set pieces, raids and fights on
-  someone's land stay private.
+  someone's land stay closed to uninvited players.
 - **Lockstep.** The battle engine is deterministic (its dice are a seeded generator), so the owner's game sends the
   whole battle once and every game plays it from there: the enemies' turns and the companions on Auto are worked out
   alike on each. What a player does on their turn goes to the owner's game, which numbers everyone's orders into one

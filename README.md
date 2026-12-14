@@ -1925,10 +1925,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     Tomb, onto the long road or onto someone's land: they are told where the leader went instead). Anyone can leave
     whenever they like; the leader can let a member go. If the leader leaves or drops out of the world, the next member
     leads. The co-op panel shows your party.
-  - **Fighting together** (`js/game/coopbattle.js`). Before an eligible fight, choose Invite or Fight alone.
-    Available teammates can accept individually from anywhere in the borderlands or a supported city. Accepting
-    teleports them to the fight and leaves them there afterward. Declining or ignoring the invitation keeps them
-    where they were. The initiator gets 15 seconds to decide and invited players get 20 seconds to answer.
+  - **Fighting together** (`js/game/coopbattle.js`). When any party member starts a fight, every teammate receives an automatic invitation.
+    Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels.
+    The fight starts after all replies or 22 seconds. Only players who accept travel to the fight.
+    On roads, in estates or in the Tomb, they participate remotely. Live PvP invites teammates to watch.
+    Busy or downed players stay out of combat.
     Every game in the fight plays the same battle: the engine is deterministic, the enemies'
     turns are worked out alike on each game, and what each player does on their turn goes through the game of the
     player who started the fight, which puts everyone's orders in one sequence. After every order each game checks
@@ -1939,7 +1940,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       until they press Take over. One who drops out of the world is played by Auto to the end.
     - Another player can join a fight already under way from the player menu (their people step onto the field at
       the edge nearest them), or only watch it, and stop watching whenever they like. Duels, the arena, the war, the
-      Tomb, the story's set pieces and fights on someone's own land are not open to others.
+      Tomb, the story's set pieces and fights on someone's own land are closed to uninvited players.
     - Fleeing takes only you and yours out; the fight goes on for the rest. If the player who started it leaves, the
       next player in it takes it on.
     - Afterwards each player's own game pays them: full XP for every kill (no split), the coin split evenly between the

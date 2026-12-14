@@ -28,6 +28,14 @@ export class CoopBattle {
     this.g = g; this.C = C;
     this.q = []; // orders come in, waiting to be played: { n, c }
     this.hashes = new Map(); this.ownerHashes = new Map();
+    C.on('b.partyWatch', (from, m) => {
+      const free = () => C.online && C.party.inParty(from) && g.mode === 'explore' &&
+        !g.scenes?.active && g.S && !g.S.dead && !g.S.coopDown;
+      if (!free() || !m.bid || !m.owner || this.offer) return;
+      g.ui.coopPrompt(`Watch ${esc(C.nameOf(from))} fight another player?`, 'Watch', 'Decline', yes => {
+        if (yes && free()) C.send(m.owner, {k:'b.join', bid:m.bid, watch:true});
+      }, 20000);
+    });
     C.on('b.invite', (from, m) => this.invite(from, m));
     C.on('b.answer', (from, m) => this.answer(from, m));
     C.on('b.cancel', (from, m) => { if (this.trip?.from === from && this.trip.id === m.id) this.releaseTrip(); });
@@ -103,11 +111,10 @@ export class CoopBattle {
   // cached avatar. Travel only happens on receipt of the matching battle snapshot.
   rally(o, resume) {
     const g = this.g, C = this.C;
-    if (!this.shareable(o) || g.city?.road || g.scenes?.active || !g.ui.coopPrompt || !C.party.others().length) return false;
-    const keys = C.party.others().map(m => m.key).filter(key => {
-      const a = C.person(key)?.av;
-      return a?.mode === 'explore' && !a.dn && (a.m === 'world' || a.m?.startsWith('city:'));
-    });
+    // Public drop-in restrictions don't apply to invited party members.
+    // Live PvP has its own two-sided handshake and spectator invitations.
+    if (!C.online || o.meta?.spectate || o.meta?.coopPvp) return false;
+    const keys = C.party.others().map(m => m.key);
     if (!keys.length) return false;
     this.sequence = (this.sequence || 0) + 1;
     const id = this.me + ':' + Date.now() + ':' + this.sequence, p = g.player.body.pos;
@@ -115,18 +122,15 @@ export class CoopBattle {
     const call = this.call = { id, at, waiting:new Set(keys), accepted:[], resume, S:g.S };
     g.mode = 'rally';
     g.input.clearMove();
-    g.ui.coopPrompt('Invite your party to this battle? Only players who accept will travel here.', 'Invite', 'Fight alone', yes => {
-      if (this.call !== call) return;
-      if (!yes) return this.finishCall();
-      call.sent = true;
-      call.timer = setTimeout(() => this.finishCall(), 22000);
-      g.ui.toast('Waiting up to 20 seconds for your party…', 3000);
-      for (const key of keys) {
-        if (!call.waiting.has(key)) continue;
-        if (!C.send(key, {k:'b.invite', id, at, place:g.placeName()})) call.waiting.delete(key);
-      }
-      if (!call.waiting.size) this.finishCall();
-    }, 15000);
+    call.sent = true;
+    call.timer = setTimeout(() => this.finishCall(), 22000);
+    g.ui.toast('Party invited. Waiting up to 20 seconds…', 3000);
+    for (const key of keys) {
+      if (!call.waiting.has(key)) continue;
+      if (!C.send(key, {k:'b.invite', id, at, place:g.placeName()})) call.waiting.delete(key);
+    }
+    if (!call.waiting.size) this.finishCall();
+
     return true;
   }
   answer(from, m) {
@@ -144,21 +148,24 @@ export class CoopBattle {
     this.call = null;
     if (g.S !== call.S || g.mode !== 'rally') return;
     g.mode = 'explore';
-    const active = call.accepted.filter(j => this.C.party.inParty(j.key) && this.C.person(j.key));
+    const active = call.accepted.filter(j => this.C.party.inParty(j.key));
     if (!call.resume(active)) for (const j of active) this.C.send(j.key, {k:'b.cancel', id:call.id});
   }
   invite(from, m) {
     const g = this.g, C = this.C, at = m.at;
-    const free = () => C.online && C.party.inParty(from) && g.mode === 'explore' && !g.ui.modalOpen?.() &&
-      !g.scenes?.active && !g.tomb && !g.city?.road && !g.city?.estate && g.S && !g.S.dead && !g.S.coopDown && !g.aboard;
+    const free = () => C.online && C.party.inParty(from) && ['explore','menu','dialogue'].includes(g.mode) &&
+      !g.scenes?.active && g.S && !g.S.dead && !g.S.coopDown && !g.aboard;
     const decline = () => C.send(from, {k:'b.answer', id:m.id});
     if (!free() || this.offer || !g.ui.coopPrompt || !at || typeof at.m !== 'string' ||
         ![at.x,at.y,at.z,at.r].every(Number.isFinite)) return decline();
-    const offer = this.offer = {from, id:m.id, at};
-    g.ui.coopPrompt(`Join ${esc(C.nameOf(from))} in battle? Accept to teleport to ${esc(m.place)} and stay there afterward.`, 'Join', 'Decline', yes => {
+    const remote = g.tomb || g.city?.road || g.city?.estate || !(at.m === 'world' || at.m.startsWith('city:'));
+    const offer = this.offer = {from, id:m.id, at, remote};
+    g.ui.coopPrompt(`Join ${esc(C.nameOf(from))} in battle? ${remote ? 'Join remotely and return here afterward.' : 'Teleport to ' + esc(m.place) + ' and stay there afterward.'}`, 'Join', 'Decline', yes => {
       if (this.offer !== offer) return;
       this.offer = null;
       if (!yes || !free()) return decline();
+      g.ui.close?.(true);
+      if (g.mode === 'dialogue') g.endTalk?.();
       g.mode = 'rally';
       g.input.clearMove();
       this.trip = offer;
@@ -214,6 +221,12 @@ export class CoopBattle {
     b.coop = { bid: this.me + ':' + Date.now().toString(36), owner: this.me, players, n: 0, taken: new Set(), auto: new Set(), watchers: [] };
     this.reset(b);
     this.C.send(J.key, { k: 'b.start', bid: b.coop.bid, n: 0, snap: this.pack(b), players, owner: this.me, why: 'pvp' });
+    this.inviteWatchers(b.coop);
+  }
+  inviteWatchers({players, owner, bid}) {
+    for (const {key} of this.C.party.others()) {
+      if (!players.includes(key)) this.C.send(key, {k:'b.partyWatch', owner, bid});
+    }
   }
   reset(b) { this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
   // (a player whose party's fight it is, or who joined or came to watch one) in, from the owner's battle as it stands
@@ -232,7 +245,7 @@ export class CoopBattle {
     if (!g.S || !['explore', 'menu', 'dialogue'].includes(g.mode) || g.scenes?.active || g.S.dead) { this.C.send(from, { k: 'b.bye', bid: m.bid }); return; }
     let b;
     try { b = this.unpack(m.snap); } catch (e) { console.error(e); this.C.send(from, { k: 'b.bye', bid: m.bid }); return; }
-    if (trip) {
+    if (trip && !trip.remote) {
       const party = this.C.party;
       const why = party.follow(trip.at);
       if (why) { g.ui.toast(why); this.C.send(from, {k:'b.bye', bid:m.bid}); return; }
@@ -246,6 +259,7 @@ export class CoopBattle {
     if (m.why === 'party') g.journal(`You are in ${this.C.nameOf(from)}'s fight.`, true);
     if (m.why === 'pvp' && !b.meta.coopPvp) return;
     g.coopEnterBattle(b);
+    if (m.why === 'pvp') this.inviteWatchers(b.coop);
   }
 
   // (a game whose battle drifted from the owner's) the owner's battle as it stands takes its place, and play goes on
@@ -383,10 +397,9 @@ export class CoopBattle {
   gotJoin(from, m) {
     const g = this.g, b = g.battle;
     if (!b || g.mode !== 'battle' || b.state !== 'active' || (b.coop && b.coop.owner !== this.me)) { this.C.send(from, { k: 'b.no', why: 'That fight is over.' }); return; }
-    if (!b.coop) {
-      if (!this.shareable({ meta: b.meta, war: b.war })) { this.C.send(from, { k: 'b.no', why: 'That is not a fight anyone else can come into.' }); return; }
-      this.share(b);
-    }
+    if (m.bid && m.bid !== b.coop?.bid) return;
+    if (!b.meta?.coopPvp && !this.shareable({ meta: b.meta, war: b.war })) { this.C.send(from, { k: 'b.no', why: 'That is not a fight anyone else can come into.' }); return; }
+    if (!b.coop) this.share(b);
     const cb = b.coop;
     if (cb.players.includes(from) || cb.watchers.includes(from)) return;
     if (b.meta?.coopPvp && !m.watch) { this.C.send(from, { k: 'b.no', why: 'A fight between players: you can only watch it.' }); return; }

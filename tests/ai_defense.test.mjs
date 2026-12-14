@@ -12,7 +12,7 @@ import { STORY_RECRUITS } from '../js/data/story_recruits.js';
 const flatGrid = (w = 15, h = 13) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
 function recruit(id, lv) {
   const R = STORY_RECRUITS[id];
-  const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex } });
+  const c = CH.newCharacter({ id, fixedKit:true, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex } });
   for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) { if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true); else { c.pendingLevels++; CH.addClassLevel(c, cls); } }
   Object.assign(c.equip, R.equip || {});
   for (const a of R.learned || []) if (!c.learned.includes(a)) c.learned.push(a);
@@ -23,7 +23,7 @@ function recruit(id, lv) {
 }
 // a ghost cleric and knight, as a player's might be: negative energy cannot hurt it
 function ghost() {
-  const c = CH.newCharacter({ id: 'mihe', name: 'Mihe', race: 'ghost', cls: 'cleric', isPlayer: true, attrs: { str: 10, dex: 12, con: 14, int: 12, wis: 17, cha: 9 } });
+  const c = CH.newCharacter({ id: 'mihe', rollSeed: 4127, name: 'Mihe', race: 'ghost', cls: 'cleric', isPlayer: true, attrs: { str: 10, dex: 12, con: 14, int: 12, wis: 17, cha: 9 } });
   c.classes = { ghost: 3, cleric: 14, priest: 10, mage: 15, fighter: 5, knight: 3, paladin: 4 };
   Object.assign(c.equip, { main: 'staff_sage', body: 'saint_vestments', head: 'sage_diadem', cloak: 'feather_cloak', acc1: 'champion_belt', acc2: 'dragonheart_ring' });
   CH.restore(c);

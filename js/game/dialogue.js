@@ -1,5 +1,7 @@
 // Conversations. A node is {who, sub, text, opts:[{label, fn, off}]}. An option's fn returns the next node,
 // or nothing to close the conversation (it may open another screen such as a shop).
+import { study } from '../sim/frieren.js';
+import { estimate } from '../rpg/presence.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
@@ -250,7 +252,84 @@ function drawnJoinOpt(g, n, ent) {
   } };
 }
 
+const memories = [
+  [0,'Why look for little spells?', 'A book once taught me how to get rust off a buckle. I’ve used that spell more often than most of the ones I learned for battle.'],
+  [5,'Who taught you to grow flowers?', 'Flamme. She could make a whole hillside bloom. When I asked how many kinds she knew, she told me to go outside and count.'],
+  [12,'Have you always traveled alone?', 'No. I went north with Himmel, Heiter and Eisen. Ten years. I used to think that was such a short trip.'],
+  [20,'What were your later companions like?', 'Fern always knew which inn had the best breakfast. Stark always knew which road had the fewest monsters. I miss having to choose.'],
+  [32,'What would you do with another ten years?', 'I’d ask Himmel more questions. Small things, mostly. I didn’t realize how many answers would disappear with him.'],
+  [45,'Why travel with someone again?', 'You stop for things you would have walked past. And later, when you’re alone, you remember to stop.'],
+];
+function scholarTalk(g,n,ent,back) {
+  const S=g.S, c=n.traveler || S.companions.frieren, day=dayOf(S.t);
+  const again={label:'Keep talking',fn:()=>scholarTalk(g,n,ent,back)};
+  const reply=text=>({who:n.name,text,opts:[again,bye()]});
+  const opts=memories.filter(([need])=>n.trust>=need).map(([,label,text])=>({label,fn:()=>{
+    if(n.chatDay!==day) {
+      n.chatDay=day;
+      remember(n,day,label,{aff:4,trust:5});
+    }
+    return reply(text);
+  }}));
+  const books=[...new Set(S.inv.map(i=>i.id))].filter(k=>ITEMS[k]?.teaches);
+  if(!S.coop && books.length) opts.push({label:'Offer a tome',fn:()=>({who:n.name,text:'May I see the first page?',opts:[
+    ...books.map(id=>({label:ITEMS[id].name,fn:()=>{
+      if(!CH.invCount(S.inv,id) || !study(c,id)) return reply('Keep it. I can’t learn anything new from this one.');
+      CH.invRemove(S.inv,id,1);
+      remember(n,day,'Shared '+ITEMS[id].name,{aff:10,trust:8});
+      return reply('Oh. I haven’t seen this variation before. Thank you.');
+    }})),again]})});
+  if(!S.coop && n.bag.length) opts.push({label:'Trade for finds',fn:()=>({who:n.name,text:'My bag is getting rather heavy.',opts:[
+    ...n.bag.map(({id})=>{
+      const price=ITEMS[id].value || 1;
+      return {label:ITEMS[id].name+' · '+fmtCoins(price),off:S.coin<price,fn:()=>{
+        if(S.coin<price || !CH.invCount(n.bag,id)) return reply('Another time, then.');
+        CH.invMove(n.bag,S.inv,id,1); S.coin-=price; n.gold+=price;
+        return reply('Take good care of it.');
+      }};
+    }),again]})});
+  if(n.trust>=10 && CH.tierOk(S.player,'flower_field') && !CH.knownAbilities(S.player).includes('flower_field'))
+    opts.push({label:'Learn to grow flowers',fn:()=>{
+      S.player.learned.push('flower_field');
+      return reply('Start with just one petal. Now give it some company.\n\nLearned Flower Field.');
+    }});
+  if(!n.inParty && !S.coop) {
+    if(n.trust>=10 && n.sparred!==day) opts.push({label:'Practice a duel',fn:()=>{
+      n.sparred=day;g.endTalk();
+      const foe=unitFromChar(structuredClone(c),'enemy',{uid:'frieren'});
+      g.startBattle({enemies:[foe],title:'Sparring with Frieren',solo:true,canFlee:false,
+        meta:{duel:true,spar:true,solo:true,lethal:false,yieldText:'The beam stops just short. “You looked at my staff again.”'},
+        onEnd:()=>remember(n,day,'Practiced together',{trust:3,aff:2})});
+      return null;
+    }});
+    if(!n.guildNPC && S.guild && n.trust>=45 && S.player.karma>=-100) opts.push({label:'Join my guild',fn:()=>{
+      if(!n.traveler || S.guild.members.includes(n.id)) return null;
+      S.companions[n.id]=n.traveler; delete n.traveler;
+      S.made[n.id]={method:'guild',job:null,types:['fighter'],pending:0,upkeep:0,mpReserve:0,made:S.t,story:true};
+      Object.assign(n,g.guildHome(),{guildNPC:true,sched:'guild',role:'guild_npc',bed:0});
+      S.guild.members.push(n.id);g.assignGuildRooms();g.entities.respawnNPC?.(n.id);
+      g.journal('Frieren joined your guild.');
+      return {who:n.name,text:'I’ll need a shelf. Perhaps two.',opts:[bye()]};
+    }});
+    opts.push({label:n.trust<32?'Travel together for three days':'Join my party',fn:()=>{
+      if(n.trust<15 || n.aff<0 || S.player.karma < -100) return reply('I’d like to know a little more about you first.');
+      const err=g.recruit(n);
+      if(err) return reply(err);
+      n.until=n.trust<32 ? S.t+3*DAY : 0;
+      return {who:n.name,text:n.until?'Three days, then. Let’s see what we find.':'All right. We can take the longer road this time.',opts:[bye('Set out')]};
+    }});
+  }
+  if(back) opts.push(back);
+  else {
+    opts.push({label:'Any news?',fn:()=>news(g,n,ent)});
+    opts.push(attackOpt(g,n,ent));
+  }
+  opts.push(bye());
+  return {who:n.name,sub:n.title,text:n.trust>=15?'I was wondering when I’d see you again.':'Do you know of any old books for sale around here?',opts};
+}
+
 function npcMenu(g, n, ent, calmed) {
+  if (n.id==='frieren') return scholarTalk(g,n,ent);
   if (n.family) return childMenu(g, n, ent);
   if (g.S.teamUp?.ids.includes(n.id)) return teamRoadMenu(g, n, ent); // working a job with you (sim/teamup.js)
   if (CM.isHired(g.S, n.id)) return hiredMenu(g, n, ent); // fighting beside you on a commission (sim/commission.js)
@@ -1262,6 +1341,11 @@ function templateFor(n) {
   return ['bandit', Math.max(1, n.lvl || 1)];
 }
 export function npcEnemy(n, t = 0, S = null) {
+  if (n.traveler || (n.id==='frieren' && S?.companions?.frieren)) {
+    const u = unitFromChar(n.traveler || S.companions.frieren,'enemy',{uid:n.id});
+    u.npcRec=n; u.npcId=n.id;
+    return u;
+  }
   if (n.build) return rivalUnit(n, t); // someone with a real build fights as a character (rpg/rivals.js)
   if (TU.BUILDS[n.id]) return TU.unitFor(S || { t, canonGot: {} }, n, 'enemy'); // the teams who work jobs with you (sim/teamup.js)
   const [mid, lvl] = templateFor(n);
@@ -1309,6 +1393,7 @@ export function npcFightEnemies(g, targets) {
 }
 // What you can tell before you start: their levels, who else would join in, and the danger to your side.
 function sizeUp(g, foes, th, lead = 1) {
+  foes = foes.map(u=>estimate(u,g.S.player,g.S.t));
   const m = g.settings.threatInfo || 'both', out = [];
   if (m !== 'danger') {
     out.push(foes.slice(0, lead).map((u) => `${u.name}: ${TH.levelText(u, true)}.`).join(' '));
@@ -1394,6 +1479,7 @@ function companion(g, id) {
     who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`,
     text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
     opts: [
+      ...(id==='frieren' && n ? [{label:'About your travels…',fn:()=>scholarTalk(g,n,null,{label:'Back',fn:()=>companion(g,id)})}] : []),
       ...(n && CV.hasTalk(g, n) ? (() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => companion(g, id) }); return o; })() : []),
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]
         : [{ label: 'Wait here for me.', fn: () => { g.companionWait(id, 'here'); return { who: c.name, text: `"I'll be right here." ${c.name} will not travel or fight with you until you come back for them.`, opts: [bye('Go')] }; } },

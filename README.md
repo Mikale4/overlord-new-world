@@ -4306,6 +4306,44 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 Levels are not on the list: you need what the things above need, and no more.
 
+## Guest traveler and visible presence
+
+**Frieren** travels alone. Leave her checked on the last page of character creation, or
+use Settings in an existing solo world to add her permanently. Look in the meadow at
+**484, 433 near Carne on the first morning**. She travels by day, so she may already
+have moved on if you arrive late. Approach facing her within 11 blocks with a clear
+line of sight. The flower scene plays once per player. Skip has the same outcome.
+In solo worlds the flowers remain on open grass. In co-op the display is local.
+
+Her level 65 elf build, 42 starting abilities, equipment, dialogue, routes and
+balance are this game's interpretation. Her prior companions appear in memories
+only. Ask about her travels once a day for 5 trust, or offer an unfamiliar usable
+arcane tome for 8. At 10, practice a duel or learn Flower Field if you can cast it.
+At 15, ask to travel for three days. At 32 she can join without a time limit.
+Guild membership takes 45 trust and a guild. Recruitment also depends on karma
+and party space. Gifts, trading, sparring and recruitment are solo features.
+
+While independent, she earns experience from travel, caches and research. At 9 am
+and 7 pm she can buy and study one affordable new spell from the guild catalogue
+wherever she is. Arrivals at regular stops pay a travel stipend. Her saved route
+advances hourly. At 6 am she has up to a 40% chance of planning a detour to one,
+two or three caches (80%, 17.5%, 2.5%). The chance falls as supplies dwindle.
+She bypasses ordinary locks on arrival. You can beat her there or trade for
+unconsumed finds. Only 13 reviewed wilderness caches qualify. Seals, story,
+quest, dungeon and player storage are excluded. New caches require review.
+
+**Settings → Aura graphics** controls quality, motion, density, distance, count,
+target filter and battle effects. Start with Minimal and Still on phones or use
+Off. Visible strength begins at level 30 for martial and magical characters alike.
+Suppression also changes pre-fight estimates and reduces how far ordinary wild
+packs detect you in solo play. Mana Detection and Unclouded Sight last one hour.
+Casting tier 6 or higher in combat drops suppression. Real combat stats are unchanged.
+Frieren renews her veil at dawn while traveling independently.
+
+Current limits include hourly off-screen travel, a fixed signature outfit even
+after gear changes, and no separate aura for remote co-op player avatars. Guest
+co-op behavior still needs a live multiplayer playtest.
+
 ## Not finished yet
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.

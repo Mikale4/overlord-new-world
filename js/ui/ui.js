@@ -175,6 +175,7 @@ function abSchool(A) {
 }
 const AB_SHORT = { melee: 'Melee', ranged: 'Ranged', spell: 'Spell', heal: 'Heal', buff: 'Support', debuff: 'Hex', summon: 'Summon', utility: 'Utility' };
 
+import { auraOptions } from '../render/auras.js';
 export class UI {
   constructor(game) {
     this.g = game;
@@ -581,6 +582,7 @@ export class UI {
       ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
     if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
+    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
     // each step keeps where you were in it (picking a race lower down the list does not throw you back to the top)
     const was = $('.create-body', sc);
     if (was && this.csNow != null) this.scrollMem.set(`create|${this.csNow}`, this.snapScroll(was));
@@ -603,6 +605,8 @@ export class UI {
     this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
     this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > CH.ATTR_MIN_CREATION) { st.attrs[d.dec]--; re(); } });
     this.bindLook(sc, st.look, re, () => this.randomLook());
+    const guest = sc.querySelector('[data-guest]');
+    if (guest) guest.onchange = () => { st.frieren=guest.checked; };
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
     this.bind(sc, '[data-back]', () => {
       if (st.step) { st.step--; re(); return; }
@@ -617,7 +621,7 @@ export class UI {
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
   }
   rollStartingSkills(st) {
-    const cfg = { name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    const cfg = { frieren: st.frieren!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
     // Only the accepted preview's seed goes into the game.
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
     const keep = () => this.beginGame(st, cfg);
@@ -885,6 +889,10 @@ export class UI {
       <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>
       <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
+      ${this.g.S?.npcs && !this.g.S.coop && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
+      <h3>Aura graphics</h3>
+      <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
+      ${auraOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <div class="row"><button class="btn" data-soundtrack>Manage soundtrack</button></div>
@@ -902,6 +910,11 @@ export class UI {
     const st = m.querySelector('[data-stage]');
     if (st) st.onclick = () => { this.close(true); this.g.mode = 'explore'; const why = this.g.openStage(); if (why) this.toast(why); };
     m.querySelector('[data-apply]').onclick = () => {
+      if (m.querySelector('[data-add-guest]')?.checked) this.g.enableFrieren();
+      for (const [key,,,def] of auraOptions) {
+        const value = m.querySelector(`[data-aura="${key}"]`).value;
+        s[key] = typeof def === 'number' ? Number(value) : value;
+      }
       s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
       s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });

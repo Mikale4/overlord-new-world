@@ -1,4 +1,6 @@
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
+import { totalLevel } from '../rpg/character.js';
+import { visibleLevel } from '../rpg/presence.js';
 import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
 import { moveBody, findPath } from './physics.js';
@@ -125,6 +127,7 @@ export class Entities {
     return this.sleepMap[n.id] || null;
   }
   npcTarget(n, hour, day) {
+    if (n.traveler && n.route) return {x:n.route.x,z:n.route.z,loose:true,act:n.route.queue.length?'idle':'wander'};
     const sc = scheduleFor(n, hour, day, this.g.S.flags);
     if (!sc.anchor) return null;
     const p = resolveAnchor(this.g.world.plan, n, sc.anchor, day, sc.anchor === 'bed' ? this.sleepOf(n) : null);
@@ -662,7 +665,16 @@ export class Entities {
     return 1 - Math.exp(-rate * CRIME_SECONDS);
   }
   // How far a group's senses reach: shorter at night, and shorter still for a stealthy character.
-  aggroOf(pack, stl = this.g.stealthMul?.() || 1) { return (pack.aggro || (isNight(hourOf(this.g.S.t)) ? 10 : 13)) * stl; }
+  aggroOf(pack, stl = this.g.stealthMul?.() || 1) {
+    const S=this.g.S, player=S.player;
+    // Only unscripted local packs rely on this player's presence to detect them.
+    if (pack.wild && !S.coop && player?.suppression) {
+      const level=totalLevel(player);
+      const apparent=visibleLevel(level,player,null,S.t);
+      stl*=1-.35*(1-apparent/Math.max(1,level));
+    }
+    return (pack.aggro || (isNight(hourOf(S.t)) ? 10 : 13)) * stl;
+  }
   // What you are like to notice right now: how fast you move, the dark, your light, the rain (sim/senses.js).
   senseCtx() {
     const g = this.g, S = g.S;

@@ -16,6 +16,12 @@ import { RACIAL_SKILLS } from './roll_racial.js';
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
 export const ABILITIES = {
+  zoltraak: { name:'Zoltraak',kind:'spell',school:'arcane',tier:4,mp:18,range:10,power:1.25,base:25,stat:'matk',dtype:'arcane',target:'enemy',sure:true,desc:'A focused beam against one enemy within 10 cells. Never misses. Deals 25 + 125% of your Spell power.' },
+  flower_field: { name:'Flower Field', kind:'utility', school:'arcane', tier:1, mp:4, target:'self', field:true, fieldOnly:true, bloom:true, desc:'Grow flowers on empty grass within 3 paces in the solo borderlands.' },
+  mana_suppression: { name:'Mana Suppression', kind:'utility', school:'arcane', tier:3, mp:6, target:'self', field:true, fieldOnly:true, veil:0.75, desc:'Hide 75% of your presence. Cast again to release it. Battle spells of tier 6 or higher break it.' },
+  deep_veil: { name:'Greater Mana Suppression', kind:'utility', school:'arcane', tier:8, mp:12, target:'self', field:true, fieldOnly:true, veil:0.9, desc:'Hide 90% of your presence. Cast again to release it. Battle spells of tier 6 or higher break it.' },
+  mana_sight: { name:'Mana Detection', kind:'utility', school:'arcane', tier:2, mp:5, target:'self', field:true, fieldOnly:true, sight:0.5, desc:'See through 50 percentage points of suppression for 1 hour.' },
+  clear_sight: { name:'Unclouded Sight', kind:'utility', school:'arcane', tier:9, mp:18, target:'self', field:true, fieldOnly:true, sight:1, desc:'See through 100% of presence suppression for 1 hour. Cannot pierce false data.' },
   attack: { name: 'Attack', kind: 'melee', school: 'basic', range: 'weapon', power: 1, dtype: 'weapon', target: 'enemy', desc: 'Strike one enemy with your weapon, or shoot if you hold a bow or wand.' },
 
   // --- Base-class passives (every starting class has one from level 1) ---

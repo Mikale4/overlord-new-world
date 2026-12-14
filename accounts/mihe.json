@@ -70,6 +70,22 @@
   },
   "auto2": {
    "meta": {
+    "name": "Aisha",
+    "lvl": 1,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:09 am",
+    "day": 1,
+    "real": 1797209210183,
+    "place": "Roadside Waystation",
+    "ver": "mxmjylon9bbf75"
+   },
+   "ver": "mxmjylon9bbf75",
+   "real": 1797209210183,
+   "dsha": "56010068a1e77b0ecce4081fe26e1d27706df6f1"
+  },
+  "auto3": {
+   "meta": {
     "name": "Maya",
     "lvl": 14,
     "race": "Angel",
@@ -83,22 +99,6 @@
    "ver": "mxme37hz80a216",
    "real": 1797199347383,
    "dsha": "be4c2241e7c28983ba937f2abd2e37b4bc36997c"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Maya",
-    "lvl": 14,
-    "race": "Angel",
-    "date": "7th of the Lower Fire Month",
-    "time": "11:41 am",
-    "day": 7,
-    "real": 1797198998794,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxmdvqiydc1d11"
-   },
-   "ver": "mxmdvqiydc1d11",
-   "real": 1797198998794,
-   "dsha": "f4d48947985c09ce274aca7d3f2a0a71675ca59c"
   }
  }
 }

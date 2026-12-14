@@ -86,8 +86,12 @@ was dropped for this.)
   gives friends its code (or they find it in the list of open worlds); the host lets each new player in once. A
   player is known by their account if signed in, otherwise by a name chosen on that device. (The first plan: a
   party formed before the game, invited by account name or link, every member with an account.)
-- The host creates the world. Everyone then makes a **new starting character for that world**; characters from solo
-  worlds do not come in.
+- Hosts can start fresh or open a copy of a solo slot. A first-time guest creates a character or brings
+  a copy of their solo build, equipment, inventory, coins and recipes. World state comes from the host.
+  Repeat visits use the per-world save on that device. There is no automatic write-back to the solo source.
+- The founder can close the session and save the current state into a chosen solo slot. This keeps the
+  code and membership under privateWorld for reopening. Other members keep their own co-op copies.
+  Reopen from the updated solo slot to include private progress. Coordinate before taking turns hosting.
 - **Any member can open the world**, with or without the host. A world never runs twice: it keeps its code, and a
   member who tries to open it while someone else has it open is told to join it with that code instead.
 - A member playing while the others are away moves the world on for everyone. That is accepted.
@@ -141,12 +145,15 @@ was dropped for this.)
     the answer is a bar at the top of the screen, and an invitation lapses after a minute. A player takes one place
     under the leader's room (Game.maxParty); their companions come while there is room, and the rest wait at their
     home if they have one, otherwise where they stand, until their player leaves the party. When the leader teleports
-    or goes abroad or back, the members who were within 40 m come along (not into the Tomb, onto the long road or onto
+    or goes abroad or back, members within 40 m choose Follow or Stay (not into the Tomb, onto the long road or onto
     someone's land: they are told where the leader went). Anyone can leave; the leader can let a member go; if the
     leader leaves or drops out, the next member leads. A full party makes room the usual way: the leader sends a
     companion to wait (Party menu) or lets a player go. A member who hires or recruits someone while in the party
     takes one of the leader's free places for them, if the leader has one (the leader's game tells the members how
     many places are free; a member's game asks for one when their companions change).
+  - The Party tab lists the online roster separately from your own companions. Gold marks the leader
+    and turquoise marks other players on your map. The minimap points toward distant teammates.
+    Teammates on other maps appear in the legend with their region instead of a pin.
 - **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
   Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
   part of anyone's lair: a guild and a lair are separate sides, never both.
@@ -230,20 +237,25 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **(suggested)** Enemies grow with the number of players, the way the Tomb's defenders already size to the party.
 
 **As built** (`js/game/coopbattle.js`, `tests/coopbattle.test.mjs`):
-- A fight belongs to the player who started it. It brings in the members of their party within 30 m, on the same
-  map and free (not in a scene, down or in another fight; a menu or a conversation they have open is closed for the
-  fight), each with the companions with them, the team out on a job with them and the adventurers they commissioned
-  (who stand aside from a foe too far above them, as in solo, and whose contract counts the fight on their own
-  player's game). Any
+- When any party member starts a fight, every teammate receives an automatic invitation.
+  Available players have 20 seconds to join or decline, including in the Proving Ground and NPC duels.
+  The fight starts after all replies or 22 seconds. Only players who accept travel to the fight.
+  On roads, in estates or in the Tomb, they participate remotely. Live PvP invites teammates to watch.
+  Busy or downed players stay out of combat. Each one who joins brings the companions with them, the team out on a
+  job with them and the adventurers they commissioned (who stand aside from a foe too far above them, as in solo,
+  and whose contract counts the fight on their own player's game). Any
   other player can ask from the player menu to join a fight already on (their people step onto the field at the edge
   nearest them) or to watch it. Duels, the arena, the war, the Tomb, the story's set pieces, raids and fights on
-  someone's land stay private.
+  someone's land stay closed to uninvited players.
 - **Lockstep.** The battle engine is deterministic (its dice are a seeded generator), so the owner's game sends the
   whole battle once and every game plays it from there: the enemies' turns and the companions on Auto are worked out
   alike on each. What a player does on their turn goes to the owner's game, which numbers everyone's orders into one
   sequence and sends each to every game in the fight; each plays them in order. After every order each game compares
   a fingerprint of its battle with the owner's; a game that has drifted is sent the owner's battle as it stands. A
   player joining part way comes in at a turn every game reaches alike.
+- While waiting for a player, the battle owner also sends a turn and state check every 1.5 seconds.
+  This catches differences after enemy actions. A dropped End Turn gets one retry if the turn,
+  actor, order number and battle state still match. A stale command cannot end a later turn.
 - Each player commands their own character and companions and uses their own bag. The enemies get a quarter as much
   health again for each player after the first.
 - Auto: 2 minutes idle on your turn and Auto plays it, and goes on playing your turns until you press Take over. A

@@ -39,7 +39,7 @@ import * as BB from '../rpg/barber.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
-import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
+import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { installCoopUI } from './coopui.js';
 import { worldsHTML, bindWorlds } from './pgui.js';
@@ -175,6 +175,7 @@ function abSchool(A) {
 }
 const AB_SHORT = { melee: 'Melee', ranged: 'Ranged', spell: 'Spell', heal: 'Heal', buff: 'Support', debuff: 'Hex', summon: 'Summon', utility: 'Utility' };
 
+import { auraOptions } from '../render/auras.js';
 export class UI {
   constructor(game) {
     this.g = game;
@@ -581,6 +582,7 @@ export class UI {
       ${this.lookRows(st.race, st.sex, st.look)}
       <div class="row"><button class="btn" data-rand>Randomise</button></div><p class="muted">Drag on the preview to turn it.</p>`;
     if (st.step === 5) body = `<div class="col">${Object.entries(ORIGINS).map(([id, o]) => `<button class="pick wide ${st.origin === id ? 'on' : ''}" data-origin="${id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>${this.kitHTML(st.race, st.cls)}`;
+    if (st.step===5 && !st.coop?.coopJoin) body += `<label class="chk"><input type="checkbox" data-guest ${st.frieren!==false?'checked':''}> Guest · Frieren (travels alone and can claim wilderness treasure)</label>`;
     // each step keeps where you were in it (picking a race lower down the list does not throw you back to the top)
     const was = $('.create-body', sc);
     if (was && this.csNow != null) this.scrollMem.set(`create|${this.csNow}`, this.snapScroll(was));
@@ -603,6 +605,8 @@ export class UI {
     this.bind(sc, '[data-inc]', (d) => { if (this.attrPool() - this.attrSpent() > 0 && st.attrs[d.inc] < CH.ATTR_MAX_CREATION) { st.attrs[d.inc]++; re(); } });
     this.bind(sc, '[data-dec]', (d) => { if (st.attrs[d.dec] > CH.ATTR_MIN_CREATION) { st.attrs[d.dec]--; re(); } });
     this.bindLook(sc, st.look, re, () => this.randomLook());
+    const guest = sc.querySelector('[data-guest]');
+    if (guest) guest.onchange = () => { st.frieren=guest.checked; };
     this.bind(sc, '[data-origin]', (d) => { st.origin = d.origin; re(); });
     this.bind(sc, '[data-back]', () => {
       if (st.step) { st.step--; re(); return; }
@@ -612,13 +616,17 @@ export class UI {
     this.bind(sc, '[data-next]', () => { st.step++; re(); });
     this.bind(sc, '[data-start]', () => {
       if (!st.name.trim()) { st.step = 0; re(); this.toast('Choose a name first.'); return; }
-      const cfg = { name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
-      // the first level's skills are rolled now, with the dice the new character will carry (the same seed rolls the same)
-      const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
-      if (rs.length) this.rollPop(first, rs, `${CLASSES[first.classes[cfg.cls] ? cfg.cls : 'fighter'].name} 1`, () => this.beginGame(st, cfg));
-      else this.beginGame(st, cfg);
+      this.rollStartingSkills(st);
     });
     this.g.setPreview(lookForChar({ id: 'preview', race: st.race, sex: st.sex, look: { ...st.look }, equip: startingKit(st.race, st.cls).equip })); // shows the starting kit
+  }
+  rollStartingSkills(st) {
+    const cfg = { frieren: st.frieren!==false, name: st.name.trim(), sex: st.sex, race: st.race, cls: st.cls, attrs: st.attrs, look: { ...st.look, sex: st.sex }, origin: st.origin, rollSeed: Math.floor(Math.random() * 2 ** 31) };
+    // Only the accepted preview's seed goes into the game.
+    const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
+    const keep = () => this.beginGame(st, cfg);
+    if (!rs.length) return keep();
+    this.rollPop(first, rs, `${CLASSES[first.classes[cfg.cls] ? cfg.cls : 'fighter'].name} 1`, keep, () => this.rollStartingSkills(st));
   }
   beginGame(st, cfg) {
     this.g.clearPreview();
@@ -717,6 +725,10 @@ export class UI {
     // menu, so a path that forgets to show it again must not strand the player (it once stayed hidden after battles).
     if (g.mode !== 'battle' && g.mode !== 'dead' && g.mode !== 'cutscene' && g.mode !== 'cinema' && g.mode !== 'stage' && this.hud.classList.contains('hidden')) this.showHUD();
     if (g.mode === 'abroad' && !this.modal && !this.screen && g.S.abroad) this.openAbroad();
+    if (this.partyMap && performance.now() >= this.partyMap.next) {
+      if (!this.partyMap.cv.isConnected) this.partyMap = null;
+      else this.partyMap.refresh();
+    }
     this.hudT -= dt;
     if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }
     try { this.mini.frame(); } catch (e) { console.error(e); this.mini.el.classList.add('hidden'); }
@@ -881,6 +893,10 @@ export class UI {
       <label class="chk"><input id="film" type="checkbox" ${s.filmLook !== false ? 'checked' : ''}> Film look (tone mapping, sun haze, vignette)</label>
       <label class="chk"><input id="detp" type="checkbox" ${s.detailed !== false ? 'checked' : ''}> Detailed models (people and animals in fine 2.4 cm voxels; off is faster on slow phones)</label>
       <label class="chk"><input id="fps" type="checkbox" ${s.showFps ? 'checked' : ''}> Show frame rate (at the top: frames a second, the game's own work a frame, the slowest frame, and the graphics setting)</label>
+      ${this.g.S?.npcs && (!this.g.S.coop || this.g.coop?.host) && !this.g.S.npcs.frieren ? `<label class="chk"><input type="checkbox" data-add-guest> Add Frieren permanently to this save. She can claim wilderness chests.</label>` : ''}
+      <h3>Aura graphics</h3>
+      <p class="muted">Visible from level 30. Off hides the effects and keeps danger estimates active. Target follows your interaction prompt or battle inspection.</p>
+      ${auraOptions.map(([k,label,choices,def]) => `<label>${label} <select data-aura="${k}">${choices.map(x=>`<option ${x===(s[k] ?? def)?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}
       <h3>Sound</h3>
       ${[['vol', 'Master volume'], ['sfxVol', 'Effects'], ['ambVol', 'Ambience'], ['musVol', 'Music']].map(([k, n]) => `<label>${n} <input data-vol="${k}" type="range" min="0" max="1" step="0.05" value="${s[k] ?? 0.7}"></label>`).join('')}
       <div class="row"><button class="btn" data-soundtrack>Manage soundtrack</button></div>
@@ -898,6 +914,11 @@ export class UI {
     const st = m.querySelector('[data-stage]');
     if (st) st.onclick = () => { this.close(true); this.g.mode = 'explore'; const why = this.g.openStage(); if (why) this.toast(why); };
     m.querySelector('[data-apply]').onclick = () => {
+      if (m.querySelector('[data-add-guest]')?.checked) this.g.enableFrieren();
+      for (const [key,,,def] of auraOptions) {
+        const value = m.querySelector(`[data-aura="${key}"]`).value;
+        s[key] = typeof def === 'number' ? Number(value) : value;
+      }
       s.graphics = $('#gfx', m).value; s.viewDistance = +$('#vd', m).value; s.pixelRatio = +$('#pr', m).value; s.timeScale = +$('#ts', m).value; s.sens = +$('#sens', m).value;
       s.invertY = $('#inv', m).checked; s.filmLook = $('#film', m).checked; s.detailed = $('#detp', m).checked; s.encounters = $('#enc', m).checked; s.spoilers = $('#spo', m).checked; s.threatInfo = $('#thr', m).value; s.minimap = $('#mm', m).value; s.showFps = $('#fps', m).checked;
       m.querySelectorAll('[data-vol]').forEach((r) => { s[r.dataset.vol] = +r.value; });
@@ -1249,7 +1270,7 @@ export class UI {
   }
   // The dice of a level (data/rolls.js): the three each skill might have been, a light running over them that slows and
   // stops on the one rolled. Tap to skip to the end. then() runs when it is closed.
-  rollPop(c, rolls, title, then) {
+  rollPop(c, rolls, title, then, reroll = null) {
     this.popEl?.remove();
     const p = el('div', 'skillpop rollpop');
     const row = (r, i) => `<div class="roll-row"><div class="roll-head">${esc(CLASSES[r.cls]?.name || r.cls)}: ${esc(ABILITIES[CH.raceSwap(c, r.id)]?.kind === 'passive' ? 'a passive' : 'a skill')}</div><div class="roll-cards" data-row="${i}">${r.options.map((x) => {
@@ -1259,7 +1280,8 @@ export class UI {
     p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Close">${icon('x')}</button>
       <h3>${icon('star')} ${esc(c.name)}: ${esc(title)}</h3>
       <p class="sp-kind">Each is a third. Tap to see it land at once.</p>${rolls.map(row).join('')}
-      <div class="row"><button class="btn primary" data-x data-keep hidden>Keep</button></div></div>`;
+      <div class="row"><button class="btn primary" data-x data-keep hidden>Keep</button>
+        ${reroll ? '<button class="btn" data-reroll hidden>Reroll</button>' : ''}</div></div>`;
     const timers = [];
     const land = (i) => {
       const box = p.querySelector(`[data-row="${i}"]`);
@@ -1267,7 +1289,7 @@ export class UI {
       box.querySelectorAll('.roll-card').forEach((n) => n.classList.toggle('lost', n.dataset.opt !== rolls[i].choice));
     };
     let done = false;
-    const finish = () => { if (done) return; done = true; timers.forEach(clearTimeout); rolls.forEach((_, i) => land(i)); p.querySelector('[data-keep]').hidden = false; };
+    const finish = () => { if (done) return; done = true; timers.forEach(clearTimeout); rolls.forEach((_, i) => land(i)); p.querySelectorAll('[data-keep], [data-reroll]').forEach(b => b.hidden = false); };
     // each row spins in turn: the light steps faster, then slower, and stops on the roll
     let t = 150;
     rolls.forEach((r, i) => {
@@ -1284,6 +1306,7 @@ export class UI {
       e.stopPropagation();
       if (e.target.closest('[data-x]') && done) { p.remove(); this.popEl = null; then?.(); return; }
       if (!done) { finish(); return; }
+      if (reroll && e.target.closest('[data-reroll]')) return reroll();
       const s = e.target.closest('[data-skill]');
       if (s) this.skillPop(s.dataset.skill, c);
     });
@@ -1662,7 +1685,18 @@ export class UI {
   tab_party(body) {
     const g = this.g, S = g.S;
     const ids = ['player', ...S.party];
-    body.innerHTML = `<h3>Party (${ids.length}/${g.maxParty() + 1})</h3>${this.autoBtns('party', 'the party')}`;
+    const C = g.coop, group = C?.online && C.party.p;
+    const roster = group ? group.members.map(m => {
+      const mine = m.key === C.meKey;
+      const name = mine ? S.player.name : C.person(m.key)?.char?.name;
+      const label = name && name !== m.name ? name + ' (' + m.name + ')' : m.name;
+      return `<div class="pcard"><b>${esc(label)}</b> <small>${mine ? 'You · ' : ''}${m.key === group.leader ? 'Leader' : 'Member'}</small></div>`;
+    }).join('') : '';
+    const online = C?.online ? `<h3>Online party${group ? ' (' + group.members.length + ' players)' : ''}</h3>
+      <div class="partylist">${roster || '<p class="muted">You’re not in a player party.</p>'}</div>
+      <button class="btn small" data-online-party>Open co-op panel</button>` : '';
+    body.innerHTML = `${online}<h3>${C?.online ? 'Your character and companions' : 'Party'} (${ids.length}/${g.maxParty() + 1})</h3>${this.autoBtns('party', 'the party')}`;
+    this.bind(body, '[data-online-party]', () => this.openCoopPanel());
     const list = el('div', 'partylist');
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];
@@ -1715,6 +1749,34 @@ export class UI {
     body.innerHTML = `${comp}<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDay(j.t)} · ${fmtDate(j.t)}, ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
   }
 
+  // Refresh only the party overlay. Rebuilding the terrain or the tab here
+  // would interrupt scrolling on phones.
+  mapParty(body, cv, x0, z0, w, h) {
+    if (!this.g.coop?.online) return;
+    const frame = el('div','party-map'), pins = el('div','party-pins'), legend = el('div','party-key');
+    cv.before(frame);
+    frame.append(cv,pins);
+    body.appendChild(legend);
+    let previous;
+    const refresh = () => {
+      this.partyMap.next = performance.now()+300;
+      const markers = partyMarkers(this.g), key = JSON.stringify(markers);
+      if (key === previous) return;
+      previous = key;
+      const rows = [], icons = [];
+      for (const m of markers) {
+        const x = (m.x-x0)/w, y = (m.z-z0)/h;
+        const label = esc(m.name);
+        const visible = m.local && x>=0 && y>=0 && x<=1 && y<=1;
+        if (visible) icons.push(`<span style="left:${100*x}%;top:${100*y}%;color:${m.color}"><b>${label}</b></span>`);
+        rows.push(`<span style="color:${m.color}">● ${label}${m.leader?' (leader)':''} · ${esc(m.place)}${m.local&&!visible?' · outside view':''}</span>`);
+      }
+      pins.innerHTML = icons.join('');
+      legend.innerHTML = rows.join('');
+    };
+    this.partyMap = {cv,refresh};
+    refresh();
+  }
   tab_map(body) {
     const g = this.g, S = g.S;
     if (g.city) return this.cityMap(body);
@@ -1810,6 +1872,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    this.mapParty(body, cv, 0, 0, 512/sc, 512/sc);
     body.appendChild(questLegend(qt));
     body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue ⌂: your home. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
     if (home) body.appendChild(el('p', '', `<span style="color:${CAT_COLOR.home}">⌂</span> <b>Your home:</b> ${esc(PROPERTIES[S.house]?.name || 'your property')}, door ${home.x}, ${home.z}.`));
@@ -1865,6 +1928,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(X(p.x - 0.5), Z(p.z - 0.5)); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    this.mapParty(body, cv, T.x0, T.z0, w, h);
     const order = ['home', 'trade', 'den', 'inn', 'guild', 'temple', 'hall'];
     svc.sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || a.name.localeCompare(b.name));
     body.appendChild(el('div', 'legend', svc.map((s) => `<div><span class="glyph" style="color:${CAT_COLOR[s.cat]};border-color:${CAT_COLOR[s.cat]}">${esc(s.glyph)}</span><b>${esc(s.name)}</b> <small>door ${s.x}, ${s.z}</small>${s.keeper ? ` · ${esc(s.keeper)}${s.hours ? `, there ${esc(s.hours)}` : ''}` : ''}${s.note ? `<br><span class="muted">${esc(s.note)}</span>` : s.buys ? `<br><span class="muted">Buys ${esc(s.buys.join(', ').toLowerCase())}.</span>` : s.cat === 'trade' || s.cat === 'inn' ? '<br><span class="muted">Sells, but buys nothing.</span>' : ''}</div>`).join('') + '<p class="muted">Red arrow: you. Yellow: quest targets. Blue ⌂: your home. A shop trades with you whenever its keeper is awake and you can find them, at work or not.</p>'));
@@ -1906,6 +1970,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    this.mapParty(body, cv, 0, 0, 512/sc, 512/sc);
     body.appendChild(el('p', 'muted', `${esc(g.city.gen.full || REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^[^:]+: /, ''))}.${g.city.tomb || g.city.estate || g.city.visit ? '' : ' Anyone in the street will tell you the way.'} ${esc(M.exitNote || '')}`));
   }
   buildMap() {
@@ -2465,7 +2530,7 @@ export class UI {
   }
   tab_system(body) {
     const g = this.g, S = g.S;
-    body.innerHTML = `${S.coop ? `<h3>Co-op world: ${esc(S.coop.name)}</h3><div class="col narrow"><button class="btn primary" data-a="coop">${g.coop.online ? esc(g.coop.statusText()) : 'Open this world to others'}</button></div>` : ''}<h3>Game</h3><div class="col narrow">
+    body.innerHTML = `${S.coop ? `<h3>Co-op world: ${esc(S.coop.name)}</h3><div class="col narrow"><button class="btn primary" data-a="coop">${g.coop.online ? esc(g.coop.statusText()) : 'Co-op and single-player settings'}</button></div>` : ''}<h3>Game</h3><div class="col narrow">
       <button class="btn" data-a="save">Save game</button><button class="btn" data-a="load" ${S.coop && g.coop.online ? 'disabled' : ''}>Load game</button>
       <button class="btn" data-a="export">Export this game to a file</button>
       <button class="btn" data-a="settings">Settings</button><button class="btn" data-a="help">How to play</button>
@@ -2476,7 +2541,7 @@ export class UI {
       <div class="col narrow"><button class="btn" data-a="stuck" ${g.mode === 'explore' || g.mode === 'menu' ? '' : 'disabled'}>Climb out</button></div>
       <h3>Statistics</h3><p>Days in the New World: ${dayOf(S.t) + 1} · Battles ${S.stats.battles} (won ${S.stats.won}, fled ${S.stats.fled}) · Kills ${S.stats.kills} · Quests ${S.stats.quests} · Crimes ${S.stats.crimes}</p>`;
     this.bind(body, '[data-a]', (d) => {
-      if (d.a === 'coop') { if (g.coop.online) this.openCoopPanel(); else { this.close(true); g.mode = 'explore'; this.coopHost(); } }
+      if (d.a === 'coop') this.openCoopPanel();
       if (d.a === 'save') { if (S.coop) { this.toast(g.save('auto') ? 'Saved.' : 'Could not save here.'); return; } this.openSaves('save', false, true); }
       if (d.a === 'load') this.openSaves('load', false, true);
       if (d.a === 'export') this.openExport(null, () => this.backToMenu());
@@ -2889,6 +2954,7 @@ export class UI {
     const box = lines(chest.items);
     const m = this.open('wide', `<h2>${o.store ? `The land's store <small>${EST.storeUsed(S)} of ${EST.storeCap(S)} places taken · what your people make comes here, and building takes its timber, stone and iron from here</small>` : `Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}`}</h2>
       ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
+      ${chest.lootedBy === 'frieren' ? `<p class="muted">Frieren opened this chest${chest.lootedDay ? ' on Day ' + chest.lootedDay : ''}.</p>` : ''}
       <div class="chest-panes"><div><h3>In the chest</h3>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
       ${o.mine ? `<div><h3>Your pack</h3>${sects(pack, 'Store', 'put') || '<p class="muted">Nothing to store.</p>'}</div>` : ''}</div>
       <div class="row"><button class="btn" data-close>Close</button></div>`);
@@ -2921,6 +2987,8 @@ export class UI {
   openLock(chest, o) {
     const g = this.g, S = g.S, picks = CH.invCount(S.inv, 'lockpick'), smash = g.forceOdds(chest).smash, who = g.partyChars();
     const row = (c, i) => {
+      if (g.frierenCanOpen(chest, o, c)) return `<div class="qcard"><b>Frieren</b>
+        <small>No lockpick or roll needed.</small><button class="btn primary" data-pick="${i}">Ask Frieren to open it</button></div>`;
       const left = g.lockTriesLeft(chest, c), a = CH.effAttrs(c), hands = g.canPick(c), f = g.forceOdds(chest, c);
       const pick = hands ? `Lockpicking ${Math.floor(c.skills?.lockpicking || 0)} · Dexterity ${a.dex}${g.thiefish(c) ? ' · a thief\'s hands' : ''} · ` : 'No hands for a pick · ';
       const tries = c.isPlayer ? '' : left ? ` · <b>${left}</b> ${left > 1 ? 'tries' : 'try'} left` : ' · <span class="warn">gave up on it</span>';
@@ -2932,7 +3000,7 @@ export class UI {
       <p class="muted">Lockpicks: ${picks}. Picking takes a minute a try, can break a pick when it fails, and teaches a little. Forcing needs no pick, takes two minutes a try, and is loud${o.owner ? ': anyone near enough hears it' : ''}.</p>
       ${o.owner ? '<p class="warn">Picking someone\'s lock is a crime if anyone sees you at it.</p>' : ''}
       <p>Each try at forcing it: <b class="${smash >= 0.25 ? 'warn' : ''}">${Math.round(smash * 100)}%</b> the chest splits, and everything in it is lost but a World Item and the coin.${chest.forceTries ? ` It has been forced ${chest.forceTries} time${chest.forceTries > 1 ? 's' : ''}; the wood is splitting.` : ''} Every try makes the next likelier to split it.</p>
-      ${who.length > 1 ? '<p class="muted">A teammate gives up on a chest after three tries, picking and forcing together.</p>' : ''}
+      ${who.some(c => !c.isPlayer && !g.frierenCanOpen(chest, o, c)) ? '<p class="muted">A teammate gives up on a chest after three tries, picking and forcing together.</p>' : ''}
       ${who.map(row).join('')}
       <div class="row"><button class="btn" data-close>Leave it</button></div>`);
     const after = (r) => { this.toast(r.text, r.smashed ? 6000 : 3500); if (r.open) this.openChest(chest, o); else if (r.smashed) this.close(); else if (this.modalOpen()) this.openLock(chest, o); };

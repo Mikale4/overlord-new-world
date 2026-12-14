@@ -869,6 +869,10 @@ export class Battle {
     else if (ab.kind !== 'buff' || ab.target !== 'self') u.statuses = u.statuses.filter((s) => s.id !== 'hidden');
     if (ab.xpCost && u.kind === 'char') { const cost = xpCostOf(u.ref, ab); u.ref.xp = Math.max(0, (u.ref.xp || 0) - cost); this.emit({ type: 'text', text: `${u.name} pays ${cost} experience for the spell.` }); }
     this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? 'shoot' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
+    if (ab.tier >= 6 || ab.superTier) {
+      const actor = u.ref || u.npcRec || u;
+      if (actor.suppression) actor.suppression = 0;
+    }
     if (u.kind === 'char' && isSpell && ab.tier) u.deeds.spells = (u.deeds.spells || 0) + 1;
     // spell failure from untrained armour
     if (isSpell && u.s.castFail && this.rng.chance(u.s.castFail)) { this.emit({ type: 'text', text: `${u.name}'s armour disrupts the spell. It fizzles.` }); return true; }

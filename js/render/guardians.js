@@ -1219,7 +1219,85 @@ function yggdrasilGrid() {
 
 // ================================================================================================ the table
 // look(sp) gives the people.js description; dress(M, r, sp) builds the rest and names the extra parts.
+// Frieren's travel outfit. Keep the fringe, painted eyes and jointed limbs of the townsfolk.
+const pearl = 0xfffbf4, fold = 0xdedadf, braid = 0xd9ad56, gilt = 0xffdb86, garnet = 0xb01938, hose = 0x343349;
+const frierenLook = () => ({
+  fem: true, skin: 0xffdfcb, hair: 0xdddaf0, style: 'pigtails', ribbon: 0xb5accd, eye: 0x278978,
+  shirt: pearl, dress: pearl, legs: hose, boots: 0x815637, shoes: 0x69412c,
+});
+function frieren(M, r) {
+  const P = M.parts, head = P.head.grid, coat = P.torso.grid, skirt = P.skirt.grid;
+  const { Wt, B, Hp, Wr, W, topRow: top } = r;
+  for (const s of [-1, 1]) {
+    const side = s > 0 ? 'L' : 'R', hair = P['tuft' + side].grid;
+    // Two tapering locks sweep behind the ears and curl forward over the capelet.
+    for (const p of path([[9,B+10,-3],[11,B+6,-5],[11,B-3,-5],[10,B-9,0],[8,B-12,5],[7,Wt,7]])) {
+      const w = 2.15 * (1 - p.k ** 4) + .32;
+      hair.ell(s*p.x,p.y,p.z,w,1.1,w,0xd2cde6);
+      hair.ell(s*(p.x-.45),p.y,p.z+w*.6,w*.65,1,w*.55,0xeeeafa);
+      hair.set(s*(p.x+w*.7),p.y,p.z+w*.55,0xbab6d4);
+    }
+    for (let i=0;i<7;i++) {
+      const x=s*(W+1+i), y=B+5+Math.round(i*.45);
+      for (let j=0;j<=Math.round((6-i)*.55);j++)
+        head.set(x,y+j,1,j===1 && i<5 ? 0xd59881 : r.skin);
+    }
+    head.set(s*8,B+5,2,gilt);
+    head.line(s*8,B+4,2,s*8,B+2,2,garnet);
+    head.set(s*8,B+3,3,0xf25458);
+    const sleeve=P['fArm'+side].grid;
+    repaint(sleeve,(x,y,z)=>y>=Wr && y<=Wr+3 ? y===Wr+2 ? gilt : braid : null);
+    repaint(P['shin'+side].grid,(x,y,z)=>y<3 ? 0x523325 : y<14 ? y===12||y===5 ? 0x67442e : 0x946646 : hose);
+    repaint(P['thigh'+side].grid,()=>hose);
+  }
+  carve(skirt,(x,y)=>y<Hp-8);
+  repaint(skirt,(x,y,z)=>y<=Hp-7 ? braid : Math.cos(14*Math.atan2(x,z))>.65 ? fold : pearl);
+  repaint(coat,(x,y,z)=>y<=Wt+1 ? hose : z>0 && Math.abs(x)<2 && y%4<2 ? hose : pearl);
+  for (let i=0;i<=11;i++) {
+    const y = Math.round(Hp)-8+i, w = 10-i*.35;
+    skirt.ell(0,y,0,w,.55,w*.69,(x,_,z)=> i<2 ? (i ? gilt : braid) : Math.cos(14*Math.atan2(x,z))>.64 ? fold : pearl);
+  }
+  coat.ell(0,Wt+1,0,6,.86,4,hose);
+  coat.box(-1,Wt,5,1,Wt+1,5,braid);
+  // Flared shoulders, open front and a double gold border.
+  for (let y=Wt+2;y<=top+1;y++) {
+    const t=(top+1-y)/(top-Wt-1);
+    for (let i=0;i<120;i++) {
+      const a=i*TAU/120, x=Math.sin(a)*(6+5*t), z=Math.cos(a)*(4.5+2*t);
+      if (z>0 && Math.abs(x)<1+1.5*t) continue;
+      const edge=z>0 && Math.abs(x)<2+1.5*t;
+      coat.set(x,y,z,edge || y===Wt+2 ? braid : y===Wt+3 ? gilt : Math.cos(a*12)>.83 ? fold : pearl);
+    }
+  }
+  for (let y=top;y<B;y++) coat.ell(0,y,0,4,1,4,y===top || y===B-1 ? braid : pearl);
+  coat.ell(0,top+1,4,1.1,1.1,1,garnet);
+  return ['tuftL','tuftR'];
+}
+
+function crescentGrid() {
+  const g=new VX.Grid();
+  g.jit=.02;
+  for (let y=-28;y<=33;y++) {
+    g.set(0,y,0,y < -24 || y>29 ? braid : 0x742531);
+    g.set(-1,y,0,y < -24 || y>29 ? gilt : 0xac4033);
+  }
+  g.line(0,32,0,0,47,0,braid);
+  for (let i=0;i<=90;i++) {
+    const a=.72+i*(TAU-1.44)/90, x=8*Math.cos(a), y=40+8*Math.sin(a);
+    g.ell(x,y,0,1.25,1.25,1,i>56 && i<69 ? 0x9f2930 : braid);
+    g.set(x,y,1,gilt);
+  }
+  g.ell(0,40,0,4,4,2,braid);
+  g.ell(0,40,0,3.2,3.2,3.2,garnet);
+  g.ell(0,39,3,2,1.6,1,0x790e25);
+  g.set(-1,42,3,glow(0xffb491));
+  g.line(-5,34,0,-6,28,0,garnet);
+  g.line(-6,28,0,-4,24,0,0x86202c);
+  return g;
+}
+
 export const CANON = {
+  frieren: { look: frierenLook, dress: frieren },
   demiurge: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, false) },
   demiurge_demon: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, true) },
   jaldabaoth: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, false, true) },
@@ -1236,8 +1314,9 @@ export const CANON = {
   gargantua: { look: gargantuaLook, dress: gargantua },
 };
 // their weapons (named by "metal"): the parasol, Decapitation Fang, the Spuit Lance, Albedo's bardiche, Mare's staff
-export const CANON_METALS = new Set(['parasol', 'fang', 'spuit', 'bardiche', 'yggdrasil']);
+export const CANON_METALS = new Set(['crescent', 'parasol', 'fang', 'spuit', 'bardiche', 'yggdrasil']);
 export function canonWeapon(metal) {
+  if (metal === 'crescent') return crescentGrid();
   if (metal === 'parasol') return parasolGrid();
   if (metal === 'spuit') return spuitGrid();
   if (metal === 'bardiche') return bardicheGrid();

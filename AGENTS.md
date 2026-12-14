@@ -139,8 +139,8 @@ Done, and deployed:
   - A party member who hires or recruits someone while in the party is no longer told "your party is full": the
     leader's game sends its free places (`p.free`), and a member's game asks for one (`p.comps`, `gotComps`).
   - A party member's commissioned adventurers and team-up come into fights the other player starts
-    (`coopbattle.js` kit `helpers`, `unitsFor`), and the fight counts against their own contract.
-  - A party member with a menu or conversation open is pulled into the fight (the menu closes) instead of left out.
+    (`coopbattle.js` kit `helpers`, `unitsFor`), and the fight counts against their own contract. The kit is the one
+    sent with the "Join" answer to the battle invitation (Lemony Dime's 0.2.x invite flow, merged with this).
   - Browser test scripts for two players live outside the repo; the node tests are `tests/coopparty.test.mjs` and
     `tests/coopbattle.test.mjs`.
   - The owner's message about a bug "with 3 of us" (two players and a hired NPC) was cut off. In testing, a two-player

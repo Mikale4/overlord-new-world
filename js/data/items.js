@@ -111,6 +111,10 @@ for (const [k, w] of Object.entries(WEAPONS)) {
 }
 // Special weapons
 add('staff_oak', { name: 'Oak Staff', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [2, 5], matk: 3, value: 40, weight: 3, vis: { weapon: 'staff', metal: 'wood' } });
+add('frieren_staff', { name: 'Frieren’s Crescent Staff', type:'weapon', slot:'main', kind:'staff', weapon:WEAPONS.staff, dmg:[3,6], matk:18, mp:45, value:23000, weight:3, lvl:45, vis:{weapon:'staff',metal:'gold'}, rarity:'rare', desc:'A crimson stone hangs in a crescent of gold above a lacquered shaft.' });
+add('frieren_coat', { name:'White Traveling Mantle',type:'armor',slot:'body',wc:'cloth',def:5,mdef:8,mp:15,weight:2,value:6200,lvl:25,rarity:'rare',vis:{armor:'robe',armorCol:0xfffbf5},desc:'Gold braid edges a light, warded traveling coat.' });
+add('frieren_drops', { name:'Garnet Drops',type:'acc',slot:'acc',mdef:3,mp:10,weight:0,value:1400,rarity:'fine',desc:'A pair of narrow red earrings.' });
+add('staff_wayfarer', { name: 'Wayfarer’s Astrolabe', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 30, value: 9500, weight: 3, lvl: 35, vis: { weapon: 'staff', metal: 'gold' }, rarity: 'rare', desc: 'A wandering scholar’s staff. Brass rings turn around a fleck of sky glass.' });
 add('staff_magus', { name: 'Magus Staff', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [3, 6], matk: 8, mp: 10, value: 900, weight: 3, lvl: 6, vis: { weapon: 'staff', metal: 'iron' }, rarity: 'fine' });
 add('staff_deathcult', { name: 'Staff of the Zurrernorn', type: 'weapon', slot: 'main', kind: 'staff', weapon: WEAPONS.staff, dmg: [4, 8], matk: 14, mp: 20, value: 4000, weight: 3, lvl: 14, vis: { weapon: 'staff', metal: 'dark' }, rarity: 'rare' });
 add('holy_mace', { name: 'Blessed Mace', type: 'weapon', slot: 'main', kind: 'mace', weapon: { ...WEAPONS.mace, dtype: 'holy' }, dmg: [5, 9], heal: 3, value: 600, weight: 3, lvl: 4, vis: { weapon: 'holy', metal: 'gold' }, rarity: 'fine' });
@@ -226,7 +230,7 @@ add('woodaxe', { name: 'Woodcutter\'s Axe', type: 'tool', value: 60, weight: 3, 
 add('lockpick', { name: 'Lockpick', type: 'tool', stack: true, value: 15, weight: 0, desc: 'Used up when a pick breaks.' });
 
 // Tomes teach a spell to a caster who can reach its tier.
-const TOMES = { charm_person: 400, sleep: 300, invisibility: 900, fly: 2500, fireball: 3500, lightning: 3200, haste: 2800, magic_shield: 350, acid_arrow: 900, fear: 900, touch_of_undeath: 500 };
+const TOMES = { flower_field: 200, mana_suppression: 2200, mana_sight: 1200, charm_person: 400, sleep: 300, invisibility: 900, fly: 2500, fireball: 3500, lightning: 3200, haste: 2800, magic_shield: 350, acid_arrow: 900, fear: 900, touch_of_undeath: 500 };
 for (const [sp, v] of Object.entries(TOMES)) add('tome_' + sp, { name: 'Tome: ' + sp.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), type: 'book', value: v, weight: 1, teaches: sp });
 // The story's spells, metamagic and martial arts (data/canon_magic.js): a tome for every spell, a manual for every
 // martial art, and a scroll for each battle spell up to the 5th tier (data/treasure.js says where each is sold).

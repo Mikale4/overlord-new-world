@@ -309,6 +309,7 @@ function folkHumanoid(sp) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; } // a ghost is half seen through
   const F = rigFolk(built, mat), J = F.joints;
+  if (sp.metal === 'crescent' && F.weapon) F.weapon.rotation.z = .26; // keep the crescent clear of the ear and cape
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body); body.add(F.root); body.scale.setScalar(sc);
   root.userData.rig = {
@@ -1088,7 +1089,72 @@ export const PRESETS = {
   imp: { race: 'demon', armor: 'cloth', shirt: 0x3a1a1a, pants: 0x2a1010, skin: 0xa83a2a, scale: 0.55 },
   wisp: { race: 'angel', armor: 'robe', armorCol: 0xf0ecd8, skin: 0xf8f0d8, hair: 0xf0e0a0, scale: 0.55 },
 };
+// The supplied turnarounds, at two cells per classic voxel. Keep the standard
+// humanoid joints so the same figure works on the road, in close-up and in combat.
+function travellingElf() {
+  const root = classicHumanoid({race:'elf',sex:'f',weapon:'none',scale:.87,hair:0xeae6ff,skin:0xffdfcb,armor:'cloth',armorCol:0xffffff});
+  const R=root.userData.rig;
+  const ivory=0xfffbf5, shade=0xd3d1e3, gold=0xe6bf67, bronze=0xaf8043, hair=0xe6e4f6, silver=0xbcb9d5;
+  const ink=0x302d40, ruby=0xb41d36, hide=0x785138, skin=0xffdfcb;
+  function part(joint,key,draw) {
+    for (const obj of [...joint.children]) if (obj.isMesh) joint.remove(obj);
+    joint.add(new THREE.Mesh(cached('wanderer:'+key,()=>{
+      const g=new Grid(); draw(g); return g.geometry(0,0,0,S/2);
+    }),root.userData.mat));
+  }
+  part(R.head,'head',g=>{
+    g.box(-6,0,-6,5,12,5,skin).box(-7,8,-7,6,13,5,hair).box(-6,14,-5,5,14,4,ivory)
+      .box(-6,1,-7,5,9,-5,silver).box(-4,1,-8,3,11,-7,hair)
+      .box(-1,2,6,0,2,6,0xcc8f85);
+    for(const side of [-1,1]) {
+      const x=i=>side===1?i:-i-1;
+      g.box(x(2),5,6,x(3),6,6,0x328e87).set(x(2),6,6,0x153b43).set(x(3),6,6,ivory)
+        .box(x(2),7,6,x(4),7,6,ink).box(x(5),2,4,x(6),10,6,hair)
+        .box(x(6),4,-1,x(9),7,1,skin).box(x(9),6,-1,x(13),8,1,skin).set(x(12),8,0,skin)
+        .set(x(9),4,2,gold).box(x(9),0,2,x(9),3,2,ruby);
+      for(let i=0;i<6;i++) g.box(x(i),12-i,6,x(i),13,6,hair);
+      g.box(x(5),9,-7,x(8),13,-4,hair).box(x(7),0,-7,x(10),11,-4,silver)
+        .box(x(7),-4,-6,x(9),11,-3,hair).box(x(8),-10,-5,x(11),0,-3,hair)
+        .box(x(10),-14,-4,x(12),-9,-3,silver).box(x(11),-16,-3,x(11),-9,-2,hair)
+        .box(x(6),-7,3,x(7),3,5,hair).box(x(6),-11,4,x(6),-8,5,silver);
+    }
+  });
+  part(R.torso,'mantle',g=>{
+    g.box(-7,0,-4,6,19,3,ivory).box(-7,1,-5,6,3,4,ink).box(-2,1,5,1,3,5,bronze);
+    for(let i=0;i<10;i++){
+      const w=7+Math.floor(i/3),d=5+Math.floor(i/5);
+      g.box(-w,-i,-d,w-1,-i,d-1,i>=8?gold:ivory);
+      g.box(-w,19-i,-d,w-1,19-i,d-1,i===9?gold:ivory)
+        .box(-2,19-i,d,1,19-i,d,i%4<2?ink:ivory).set(-3,19-i,d,gold).set(2,19-i,d,gold);
+    }
+    g.box(-5,20,-4,4,21,4,gold).box(-1,20,5,0,21,5,ruby);
+  });
+  for(const s of ['L','R']){
+    part(R['leg'+s],'boots',g=>g.box(-3,-23,-3,2,0,2,ink).box(-3,-23,-3,2,-14,2,hide)
+      .box(-4,-15,-4,3,-13,3,0x916b4a).box(-3,-24,-3,2,-21,4,hide).box(-3,-24,-3,2,-24,4,0x40302a));
+    part(R['arm'+s],'sleeve',g=>g.box(-3,-19,-3,2,0,2,ivory).box(-4,-7,-4,3,0,3,ivory)
+      .box(-4,-8,-4,3,-8,3,gold).box(-4,-18,-4,3,-16,3,gold).box(-2,-21,-2,1,-19,1,skin));
+  }
+  part(R.rHand,'crescent',g=>{
+    g.box(-1,-23,3,0,23,4,0x882c29).box(-1,-24,3,0,-21,4,gold).box(-2,21,3,1,23,4,gold);
+    for(let i=0;i<=60;i++){
+      const a=i*.084+.65,x=Math.round(Math.cos(a)*7),y=30+Math.round(Math.sin(a)*7);
+      g.box(x-1,y-1,3,x,y,4,gold);
+    }
+    g.box(-1,24,3,0,36,3,bronze).box(-4,27,2,3,33,5,gold).box(-3,28,1,2,32,6,ruby)
+      .box(-2,29,7,1,31,7,0x620d27).set(-2,32,7,0xffcbc8).box(-5,14,4,-5,24,4,ruby).set(-6,13,4,ruby);
+  });
+  R.rHand.children[0].rotation.z=-.19;
+  root.userData.weapon='staff';
+  return root;
+}
+
 export function presetModel(name, o = {}) {
+  if (name === 'frieren') {
+    if (!DETAILED) return travellingElf();
+    return humanoid({race:'elf', sex:'f', canon:'frieren', weapon:'staff', metal:'crescent',
+      hair:0xdddaf0, skin:0xffdfcb, armor:'cloth', armorCol:0xfffbf4, scale:.91});
+  }
   if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
   const p = PRESETS[name] || PRESETS.bandit;

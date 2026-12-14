@@ -146,3 +146,176 @@ test('a party member brings their commissioned adventurers into a fight together
   assert.deepEqual(cb.unitsFor(J, {}, at, 'ally', [{ lvl: 12 }]).map((u) => u.uid), ['B~player'], 'too much for them: they stand aside');
   assert.deepEqual(cb.unitsFor(J, {}, at, 'enemy').map((u) => u.uid), ['B~player'], 'never in a fight between players');
 });
+
+function invitationFixture() {
+  const g = game('A', { player:{isPlayer:true, name:'A'} });
+  const C = link('A'), sent = [], prompts = [], handlers = {};
+  Object.assign(C, { online:true, mapId:()=> 'world', nameOf:k=>k, person:key=>({name:key,av:{m:'city:capital',x:500,z:450,mode:'explore'}}),
+    party:{others:()=>[{key:'B'}], inParty:k=>k==='B'}, on:(k,f)=>{handlers[k]=f;},
+    send:(to,m)=>{ sent.push({...m,to}); return true; } });
+  Object.assign(g,{player:{body:{pos:{x:2,y:3,z:4}},yaw:0},input:{clearMove(){}},placeName:()=> 'Carne',partyChars:()=>[g.S.player]});
+  g.ui.coopPrompt=(msg,yes,no,cb)=>prompts.push(cb);
+  const b = new CoopBattle(g,C);
+  return {b,g,C,sent,prompts,handlers};
+}
+
+test('Proving Ground and other encounters automatically ask every teammate regardless of avatar cache',()=>{
+  for (const o of [{solo:true,meta:{arena:'erantel',solo:true}}, {meta:{duel:true}}, {war:true}, {meta:{raid:true}}, {meta:{tomb:true}}, {meta:{cine:true}}]) {
+    const {b,C,g,sent,handlers,prompts}=invitationFixture();
+    C.party.others=()=>[{key:'B'},{key:'C'}];
+    C.party.inParty=k=>['B','C'].includes(k);
+    C.person=k=>k==='C'?null:{av:{mode:'battle'}};
+    let joined;
+    assert.ok(b.rally(o,js=>{joined=js;return true;}));
+    assert.deepEqual(sent.map(m=>m.to),['B','C']);
+    assert.equal(prompts.length,0);
+    handlers['b.answer']('B',{id:sent[0].id});
+    assert.equal(g.mode,'rally');
+    handlers['b.answer']('C',{id:sent[1].id,kit:b.kit()});
+    assert.deepEqual(joined.map(j=>j.key),['C']);
+    assert.equal(b.shareable(o),false);
+  }
+});
+
+test('battle invitations require individual consent across maps',()=>{
+  const {b,g,sent,handlers}=invitationFixture();
+  const results=[];
+  const resume=js=>{results.push(js);return true;};
+  assert.ok(b.rally({},resume));
+  handlers['b.answer']('B',{id:'unrelated'});
+  assert.equal(g.mode,'rally');
+  handlers['b.answer']('B',{id:sent[0].id});
+  assert.deepEqual(results,[[]]);
+  assert.ok(b.rally({},resume));
+  handlers['b.answer']('B',{id:sent[1].id,kit:b.kit()});
+  assert.equal(results[1][0].key,'B');
+  assert.equal(results[1][0].av.x,2);
+});
+
+test('decline, cancellation and unrequested snapshots never move a teammate',()=>{
+  const {b,g,C,sent,prompts,handlers}=invitationFixture();
+  const msg={id:'offer',at:{m:'world',x:33,y:42,z:20,r:0}};
+  let moved=0;
+  C.party.follow=()=>{moved++;};
+  b.invite('B',msg);
+  prompts.shift()(false);
+  assert.equal(sent[0].kit,undefined);
+  b.invite('B',msg);
+  prompts.shift()(true);
+  assert.equal(g.mode,'rally');
+  handlers['b.cancel']('B',msg);
+  assert.equal(g.mode,'explore');
+  b.gotStart('B',{snap:{},owner:'B',why:'party',invite:msg.id});
+  assert.equal(moved,0);
+  assert.equal(sent.at(-1).k,'b.bye');
+});
+
+test('unanswered invitations expire and late acceptance cannot start another fight', t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {b,g,prompts,sent,handlers}=invitationFixture(), results=[];
+  b.rally({},js=>{ results.push(js); return true; });
+  t.mock.timers.tick(22001);
+  assert.equal(g.mode,'explore');
+  handlers['b.answer']('B',{id:sent[0].id,kit:b.kit()});
+  assert.deepEqual(results,[[]]);
+});
+
+test('both sides of live PvP can invite spectators without interrupting the duel',()=>{
+  const {b,sent,prompts,handlers}=invitationFixture();
+  assert.equal(b.rally({meta:{coopPvp:true}},()=>{}),false);
+  b.inviteWatchers({players:['D','A'],owner:'D',bid:'fight'});
+  assert.deepEqual(sent[0],{k:'b.partyWatch',owner:'D',bid:'fight',to:'B'});
+  handlers['b.partyWatch']('B',sent[0]);
+  prompts.shift()(true);
+  assert.deepEqual(sent[1],{k:'b.join',bid:'fight',watch:true,to:'D'});
+});
+
+test('a private map lets teammates accept remotely and cancellation releases the guest',()=>{
+  const {b,g,handlers,sent,prompts}=invitationFixture();
+  g.mode='menu';
+  b.invite('B',{id:'t',at:{m:'tomb',x:0,y:1,z:2,r:0}});
+  prompts.shift()(true);
+  assert.equal(b.trip.remote,true);
+  assert.ok(sent[0].kit);
+  handlers['b.cancel']('B',{id:'t'});
+  assert.equal(g.mode,'explore');
+});
+
+function waitingBattle(key) {
+  const g=game(key), C=link(key), b=fight(), sent=[];
+  C.send=(to,m)=>sent.push(m);
+  const net=new CoopBattle(g,C);
+  net.reset(b);
+  g.mode='battle';
+  g.battle=b;
+  b.cur=b.units.find(u=>u.uid==='B~player');
+  b.turn=4;
+  Object.assign(g.battleView,{b,mode:key==='A'?'wait':'idle',mine:u=>u.owner===key,
+    waitingOrder:key==='A',busy:false,playing:0,applyOrder:c=>{b.endTurn(b.cur);}});
+  return {g,b,net,sent};
+}
+
+test('after an enemy acts, an HP mismatch or a stuck earlier turn requests the battle owner’s snapshot',()=>{
+  const owner=waitingBattle('A');
+  owner.net.tick();
+  const check=owner.sent.find(m=>m.k==='b.turn');
+  for (const change of ['hp','turn','order']) {
+    const {g,net,sent}=waitingBattle('B');
+    const b=net.unpack(owner.net.pack(owner.b));
+    b.coop=g.battle.coop;
+    g.battle=g.battleView.b=b;
+    net.gotTurn('A',check);
+    assert.equal(sent.length,0);
+    if(change==='hp') b.cur.hp-=23;
+    if(change==='turn') b.turn--;
+    if(change==='order') check.n++;
+    net.gotTurn('C',check);
+    assert.equal(sent.length,0);
+    net.gotTurn('A',check);
+    assert.equal(sent[0].k,'b.need');
+    net.gotTurn('A',check);
+    assert.equal(sent.length,1);
+  }
+});
+
+test('a faster client can end its turn once, stale commands never block the next turn',()=>{
+  const {g,b,net,sent}=waitingBattle('A');
+  const m={bid:b.coop.bid,t:b.turn,n:0,h:battleHash(b),c:{op:'end',uid:b.cur.uid}};
+  g.battleView.playing=1;
+  net.gotReq('B',m);
+  net.tick();
+  assert.equal(sent.length,0);
+  g.battleView.playing=0;
+  net.tick();
+  assert.equal(net.applied,1);
+  assert.equal(b.cur,null);
+  net.gotReq('B',m);
+  assert.equal(sent.filter(x=>x.k==='b.o').length,1);
+  assert.equal(net.q.length,0);
+});
+
+test('orders based on different HP are corrected before execution',()=>{
+  const {b,net,sent}=waitingBattle('A');
+  net.gotReq('B',{bid:b.coop.bid,t:b.turn,n:0,h:battleHash(b)^1,c:{op:'end',uid:b.cur.uid}});
+  net.tick();
+  assert.equal(net.applied,0);
+  assert.equal(sent[0].why,'sync');
+});
+
+test('a dropped End Turn retries only once and only at the identical decision',()=>{
+  const {b,g,net,sent}=waitingBattle('B');
+  g.battleView.busy=true;
+  net.order(b,{op:'end',uid:b.cur.uid});
+  const {bid,n,t,h}=sent[0], pulse={bid,n,t,h,uid:b.cur.uid};
+  net.sentAt=-10000;
+  net.gotTurn('A',pulse);
+  assert.deepEqual(sent[1],sent[0]);
+  net.sentAt=-10000;
+  net.gotTurn('A',pulse);
+  assert.equal(sent[2].k,'b.need');
+  net.order(b,{op:'end',uid:b.cur.uid});
+  net.sentAt=-10000;
+  net.asking=0;
+  net.gotTurn('A',{...pulse,t:t+1});
+  assert.equal(sent.at(-1).k,'b.need');
+});

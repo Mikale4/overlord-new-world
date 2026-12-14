@@ -2908,6 +2908,7 @@ export class UI {
     const box = lines(chest.items);
     const m = this.open('wide', `<h2>${o.store ? `The land's store <small>${EST.storeUsed(S)} of ${EST.storeCap(S)} places taken · what your people make comes here, and building takes its timber, stone and iron from here</small>` : `Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}`}</h2>
       ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
+      ${chest.lootedBy === 'frieren' ? `<p class="muted">Frieren opened this chest${chest.lootedDay ? ' on Day ' + chest.lootedDay : ''}.</p>` : ''}
       <div class="chest-panes"><div><h3>In the chest</h3>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
       ${o.mine ? `<div><h3>Your pack</h3>${sects(pack, 'Store', 'put') || '<p class="muted">Nothing to store.</p>'}</div>` : ''}</div>
       <div class="row"><button class="btn" data-close>Close</button></div>`);
@@ -2940,6 +2941,8 @@ export class UI {
   openLock(chest, o) {
     const g = this.g, S = g.S, picks = CH.invCount(S.inv, 'lockpick'), smash = g.forceOdds(chest).smash, who = g.partyChars();
     const row = (c, i) => {
+      if (g.frierenCanOpen(chest, o, c)) return `<div class="qcard"><b>Frieren</b>
+        <small>No lockpick or roll needed.</small><button class="btn primary" data-pick="${i}">Ask Frieren to open it</button></div>`;
       const left = g.lockTriesLeft(chest, c), a = CH.effAttrs(c), hands = g.canPick(c), f = g.forceOdds(chest, c);
       const pick = hands ? `Lockpicking ${Math.floor(c.skills?.lockpicking || 0)} · Dexterity ${a.dex}${g.thiefish(c) ? ' · a thief\'s hands' : ''} · ` : 'No hands for a pick · ';
       const tries = c.isPlayer ? '' : left ? ` · <b>${left}</b> ${left > 1 ? 'tries' : 'try'} left` : ' · <span class="warn">gave up on it</span>';
@@ -2951,7 +2954,7 @@ export class UI {
       <p class="muted">Lockpicks: ${picks}. Picking takes a minute a try, can break a pick when it fails, and teaches a little. Forcing needs no pick, takes two minutes a try, and is loud${o.owner ? ': anyone near enough hears it' : ''}.</p>
       ${o.owner ? '<p class="warn">Picking someone\'s lock is a crime if anyone sees you at it.</p>' : ''}
       <p>Each try at forcing it: <b class="${smash >= 0.25 ? 'warn' : ''}">${Math.round(smash * 100)}%</b> the chest splits, and everything in it is lost but a World Item and the coin.${chest.forceTries ? ` It has been forced ${chest.forceTries} time${chest.forceTries > 1 ? 's' : ''}; the wood is splitting.` : ''} Every try makes the next likelier to split it.</p>
-      ${who.length > 1 ? '<p class="muted">A teammate gives up on a chest after three tries, picking and forcing together.</p>' : ''}
+      ${who.some(c => !c.isPlayer && !g.frierenCanOpen(chest, o, c)) ? '<p class="muted">A teammate gives up on a chest after three tries, picking and forcing together.</p>' : ''}
       ${who.map(row).join('')}
       <div class="row"><button class="btn" data-close>Leave it</button></div>`);
     const after = (r) => { this.toast(r.text, r.smashed ? 6000 : 3500); if (r.open) this.openChest(chest, o); else if (r.smashed) this.close(); else if (this.modalOpen()) this.openLock(chest, o); };

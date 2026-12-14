@@ -166,3 +166,48 @@ test('the game save and load path retains route, spellbook, claims and the perso
   assert.equal(available(g.S,chest),false);
   assert.deepEqual(CH.knownAbilities(saved.traveler),CH.knownAbilities(n.traveler));
 });
+
+function inspectCache(g, id = 'tob_oak') {
+  const cache = WORLD_CHESTS.find(c => c.id === id);
+  const [x,y,z] = chestKey(cache).split(',').map(Number);
+  let prompt;
+  g.sfx = () => {};
+  g.ui.openLock = (chest, o) => { prompt = {chest, o, cache}; };
+  g.openChest({x,y,z}, {loot:'tc_'+id});
+  assert.ok(prompt);
+  return prompt;
+}
+
+test('inspecting a locked cache leaves the race open and transfers the saved contents exactly once', () => {
+  const g = makeGame(), n = spawnFrieren(g.S);
+  const {chest, o, cache} = inspectCache(g);
+  const gold = n.gold, coin = chest.coin, items = structuredClone(chest.items);
+  Object.assign(n.route, {x:cache.x, z:cache.z});
+  g.advanceTime = () => assert.ok(collect(g.S, n, cache));
+  const result = g.forceLock(chest, o);
+  assert.ok(result.open);
+  assert.equal(chest.lootedDay, 1);
+  assert.equal(chest, g.S.chests[o.key]);
+  assert.equal(chest.coin, 0);
+  assert.equal(chest.items.length, 0);
+  assert.equal(n.gold, gold + coin);
+  assert.deepEqual(n.bag, items);
+  assert.equal(collect(g.S, n, cache), false);
+});
+
+test('party help keeps the loot for the player and cannot bypass a seal or open private storage', () => {
+  const g = makeGame(), n = spawnFrieren(g.S), c = n.traveler;
+  assert.equal(g.recruit(n), null);
+  const {chest, o, cache} = inspectCache(g);
+  const before = JSON.stringify([g.S.inv, g.S.t, chest.items, chest.coin]);
+  assert.equal(g.frierenCanOpen(chest, {...o, owned:true}, c), false);
+  assert.equal(g.frierenCanOpen(chest, {...o, mine:true}, c), false);
+  assert.equal(g.frierenCanOpen(chest, {...o, cache:WORLD_CHESTS.find(a=>a.seal)}, c), false);
+  c.waitAt = {x:1,z:2};
+  assert.equal(g.frierenCanOpen(chest, o, c), false);
+  c.waitAt = null;
+  assert.ok(g.pickLock(chest, o, c).open);
+  assert.equal(chest.lock, 0);
+  assert.equal(available(g.S, cache), false);
+  assert.equal(JSON.stringify([g.S.inv, g.S.t, chest.items, chest.coin]), before);
+});

@@ -16,9 +16,16 @@ const stops = [
 // Allow only reviewed wilderness caches. Newly added chests and all seals default to protected.
 const free = new Set('carne_meadow hollin_brook road_ditch forest_edge tob_oak lake_shore east_hills goblin_ridge lizard_marsh tribe_hoard tomb_field katze_edge far_nw'.split(' '));
 export const chestKey = c => `${c.x},${restY(c.x,c.z)},${c.z}`;
-export function available(S,c) {
-  return WORLD_CHESTS.includes(c) && free.has(c.id) && !c.seal && !c.quest && !c.story &&
-    !S.chests?.[chestKey(c)] && c.always.every(id=>ITEMS[id] && !ITEMS[id].worldItem && !ITEMS[id].quest);
+function safeItem(id) {
+  const item = ITEMS[id];
+  return item && !item.worldItem && !item.quest && item.type !== 'quest';
+}
+export function available(S, c) {
+  if (!WORLD_CHESTS.includes(c) || !free.has(c.id) || c.seal || c.quest || c.story || !c.always.every(safeItem)) return false;
+  // Inspecting a lock generates its contents. Only unlocking it wins the race.
+  const saved = S.chests?.[chestKey(c)];
+  return !saved || !!(c.lock && saved.lock && !saved.smashed && !saved.lootedBy &&
+    saved.items?.every(item => safeItem(item.id)));
 }
 export function spawnFrieren(S) {
   if (S.npcs.frieren) return S.npcs.frieren;
@@ -57,11 +64,18 @@ function reward(n,xp) {
 }
 export function collect(S,n,c) {
   if (!n.traveler || !n.alive || n.inParty || !available(S,c) || Math.hypot(n.route.x-c.x,n.route.z-c.z)>2) return false;
-  const rng=new RNG(c.x*31+c.z*17+restY(c.x,c.z));
+  const key = chestKey(c), saved = S.chests?.[key];
+  const rng = new RNG(c.x*31+c.z*17+restY(c.x,c.z));
   rng.int(0,0); // same empty-pool draw as Game.openChest
-  n.gold+=rng.int(...c.coin);
-  for(const id of c.always) if(!study(n.traveler,id)) CH.invAdd(n.bag,id);
-  (S.chests ||= {})[chestKey(c)]={items:[],coin:0,lock:0,lootedBy:n.id};
+  n.gold += saved?.coin ?? rng.int(...c.coin);
+  const items = saved?.items ?? c.always.map(id => ({ id, n: 1 }));
+  for (const { id, n: count, col } of items) {
+    const remaining = count - (study(n.traveler, id) ? 1 : 0);
+    if (remaining > 0) CH.invAdd(n.bag, id, remaining, col);
+  }
+  // A lock prompt can still hold a reference to this object as the hour turns.
+  const chest = ((S.chests ||= {})[key] ||= {});
+  Object.assign(chest, {items:[], coin:0, lock:0, lootedBy:n.id, lootedDay:dayOf(S.t || 0)+1});
   reward(n,950);
   return true;
 }

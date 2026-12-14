@@ -64,7 +64,7 @@ import { buildCityRoster, BLUE_ROSE } from '../sim/cityfolk.js';
 import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
 import { meetGuest } from '../cine/scenes/flowers.js';
-import { spawnFrieren, travelHour } from '../sim/frieren.js';
+import { spawnFrieren, travelHour, available as guestCacheAvailable } from '../sim/frieren.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { estimate } from '../rpg/presence.js';
 import * as TH from '../rpg/threat.js';
@@ -3292,8 +3292,18 @@ export class Game {
     // one you split forcing it, once you have taken what came through (smashChest)
     if (chest.smashed && !chest.items.length && !(chest.coin > 0)) { this.dropChest(key); this.ui.toast('Only splinters are left of it.', 3000); return; }
     this.sfx('chest');
-    if (chest.lock && !mine) return this.ui.openLock(chest, o);
+    if (chest.lock && !mine) {
+      const cache = WORLD_CHEST[info.loot];
+      if (!this.city && !bid && !owner && cache && key === wildChestKey(cache)) o.cache = cache;
+      return this.ui.openLock(chest, o);
+    }
     this.ui.openChest(chest, o);
+  }
+  frierenCanOpen(chest, o, c) {
+    const S = this.S;
+    return !!(o.cache && !o.owned && !o.mine && !S.coop && c?.id === 'frieren' &&
+      S.companions.frieren === c && S.party.includes(c.id) && c.hp > 0 && !c.waitAt && !c.caravan &&
+      S.chests[o.key] === chest && o.key === wildChestKey(o.cache) && guestCacheAvailable(S, o.cache));
   }
   // Your hands at a lock: the Lockpicking skill, Dexterity, and the thieving classes.
   thiefish(c = this.S.player) { return ['thief', 'assassin', 'ninja'].some((k) => (c.classes?.[k] || 0) > 0); }
@@ -3315,11 +3325,17 @@ export class Game {
   // Picking someone's lock is theft in the act: anyone who notices you at it (the crime senses) raises the cry.
   pickLock(chest, o, c = this.S.player) {
     const S = this.S, you = !!c.isPlayer, who = you ? 'Your' : `${c.name}'s`;
+    if (this.frierenCanOpen(chest, o, c)) {
+      chest.lock = 0;
+      this.sfx('chest');
+      return { open: true, text: 'Frieren taps the lock. It clicks open.' };
+    }
     if (!this.lockTriesLeft(chest, c)) return { open: false, text: `${c.name} has given up on this lock.` };
     if (!this.canPick(c)) return { open: false, text: `${c.name} has no hands for a pick.` };
     if (!CH.invCount(S.inv, 'lockpick')) return { open: false, text: 'You have no lockpicks.' };
     const ch = this.lockChance(chest.lock, c);
     this.advanceTime(60);
+    if (chest.lootedBy === 'frieren') return { open: true, text: 'Frieren reached the chest first.' };
     if (o.owned && !chest.tried) { chest.tried = true; this.crime('theft', this.placeAt() || o.owner.place, o.owner, 'picked the lock on their chest', 10, { quiet: true }); }
     const quit = this.spendLockTry(chest, c);
     // what was learned: after your own line, or in brackets on a teammate's
@@ -3346,6 +3362,7 @@ export class Game {
     if (!this.lockTriesLeft(chest, c)) return { open: false, text: `${c.name} has given up on this lock.` };
     const odds = this.forceOdds(chest, c);
     this.advanceTime(120);
+    if (chest.lootedBy === 'frieren') return { open: true, text: 'Frieren reached the chest first.' };
     this.sfx('hit');
     if (o.owned && !chest.forced) { chest.forced = true; chest.tried = true; this.crime('theft', this.placeAt() || o.owner.place, o.owner, 'broke open their chest', 25, { loud: true }); }
     chest.forceTries = (chest.forceTries || 0) + 1;

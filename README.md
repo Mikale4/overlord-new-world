@@ -4331,7 +4331,10 @@ and 7 pm she can buy and study one affordable new spell from the guild catalogue
 wherever she is. Arrivals at regular stops pay a travel stipend. Her saved route
 advances hourly. At 6 am she has up to a 40% chance of planning a detour to one,
 two or three caches (80%, 17.5%, 2.5%). The chance falls as supplies dwindle.
-She bypasses ordinary locks on arrival. You can beat her there or trade for
+Inspecting a lock leaves the chest in play until you unlock it. If she gets there
+first, the empty chest shows the day she opened it. While traveling together,
+you can ask her to open an eligible wilderness lock for you without a pick or a
+roll. You keep the contents. While she travels alone, you can trade for
 unconsumed finds. Only 13 reviewed wilderness caches qualify. Seals, story,
 quest, dungeon and player storage are excluded. New caches require review.
 

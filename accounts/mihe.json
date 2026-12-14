@@ -39,18 +39,18 @@
   "3": {
    "meta": {
     "name": "Aisha",
-    "lvl": 30,
+    "lvl": 41,
     "race": "Ghost",
-    "date": "18th of the Lower Fire Month",
-    "time": "4:02 pm",
-    "day": 18,
-    "real": 1797238526898,
-    "place": "Arwintar: the Artisans' Quarter",
-    "ver": "mxn1eyludcb3ee"
+    "date": "27th of the Lower Fire Month",
+    "time": "6:16 pm",
+    "day": 27,
+    "real": 1797242311936,
+    "place": "E-Rantel",
+    "ver": "mxn3o35s0c97db"
    },
-   "ver": "mxn1eyludcb3ee",
-   "real": 1797238526898,
-   "dsha": "25bf0a1e6b302fca8659fc4cd6d9e4dddf6208c4"
+   "ver": "mxn3o35s0c97db",
+   "real": 1797242311936,
+   "dsha": "aff415360f24d7ff92bb331c0000755d35a46fe3"
   },
   "auto": {
    "meta": {

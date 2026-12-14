@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Aisha",
-    "lvl": 3,
+    "lvl": 4,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "9:04 pm",
+    "time": "9:23 pm",
     "day": 1,
-    "real": 1797210677113,
-    "place": "Great Forest of Tob",
-    "ver": "mxmku1kp9f19df"
+    "real": 1797210770746,
+    "place": "Goblin Camp",
+    "ver": "mxmkw1tm4b730d"
    },
-   "ver": "mxmku1kp9f19df",
-   "real": 1797210677113,
-   "dsha": "11460a71a2b649a63782cb8236784bdf6ab86122"
+   "ver": "mxmkw1tm4b730d",
+   "real": 1797210770746,
+   "dsha": "c65d6a6bc0fb0427e3f7446b7c19ef45b082dd3c"
   },
   "auto2": {
    "meta": {

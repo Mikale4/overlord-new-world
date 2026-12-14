@@ -54,19 +54,19 @@
   },
   "auto": {
    "meta": {
-    "name": "Maya",
-    "lvl": 14,
-    "race": "Angel",
-    "date": "7th of the Lower Fire Month",
-    "time": "11:49 am",
-    "day": 7,
-    "real": 1797199347383,
+    "name": "Aisha",
+    "lvl": 1,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:00 am",
+    "day": 1,
+    "real": 1797209175316,
     "place": "Re-Estize Borderlands",
-    "ver": "mxme37hz80a216"
+    "ver": "mxmjxus40314b7"
    },
-   "ver": "mxme37hz80a216",
-   "real": 1797199347383,
-   "dsha": "be4c2241e7c28983ba937f2abd2e37b4bc36997c"
+   "ver": "mxmjxus40314b7",
+   "real": 1797209175316,
+   "dsha": "9371eb8c6de613312329bd51438a567fcc0cd5f4"
   },
   "auto2": {
    "meta": {

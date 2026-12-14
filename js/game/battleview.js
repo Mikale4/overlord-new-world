@@ -300,8 +300,8 @@ export class BattleView {
     this.fc.classList.add('hidden');
     this.clearTiles();
     await this.play(b.events.splice(0));
-    this.busy = false;
     if (!this.b || this.b !== b) return;
+    this.busy = false;
     if (b.state !== 'active') { this.finish(); return; }
     if (b.shared && b.gone?.includes(this.g.coop?.meKey)) { this.leaveShared('fled'); return; }
     if (!u.alive || b.cur !== u) { this.advance(); return; }
@@ -320,6 +320,7 @@ export class BattleView {
     const b = this.b;
     if (!b) return;
     if (!b.shared) { this.applyOrder(cmd, true); return; }
+    if (this.busy || this.playing || this.over || !this.mine(b.cur) || b.cur.uid!==cmd.uid) return;
     this.busy = true; this.fc.classList.add('hidden'); this.clearTiles(); this.renderUI();
     this.g.coop.battle.order(b, cmd);
   }
@@ -346,8 +347,9 @@ export class BattleView {
         if (cmd.op === 'end' || (u.acted && !b.canMove(u))) b.endTurn(u); else b.runAI(u);
         this.renderUI();
         await this.play(b.events.splice(0));
+        if (this.b !== b) return;
         this.busy = false;
-        if (this.b === b) this.advance();
+        this.advance();
         return;
       }
       default: ok = false;

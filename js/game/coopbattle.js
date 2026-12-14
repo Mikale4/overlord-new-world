@@ -99,12 +99,36 @@ export class CoopBattle {
     const helpers = g.tomb ? [] : [...TU.withYou(S).map((n) => helper(n, false)), ...CM.hiredIds(S).map((id) => S.npcs[id]).filter((n) => n && n.alive !== false).map((n) => helper(n, true))];
     return { chars: g.partyChars().map((c) => JSON.parse(JSON.stringify(c))), bag, helpers };
   }
+  // A stopped owner cannot send the usual decision checkpoints. Only restart
+  // presentation when there is no animation left and nobody can give input.
+  recoverOwner(b,now) {
+    const v=this.view, u=b.cur;
+    const waiting=v.cur===u && u?.controlled && u.alive && !v.busy && !v.playing &&
+      (v.mine(u) ? !v.auto : v.waitingOrder);
+    if (v.over || v.waits?.length || v.tweens?.length || waiting || b.coop.watch) {
+      this.stall=null;
+      return false;
+    }
+    const key=[b.turn,this.applied,b.state,u?.uid].join('/');
+    if (this.stall?.key!==key) this.stall={key,since:now};
+    if (now-this.stall.since<5000) return false;
+    this.stall=null;
+    this.arriving=null;
+    // The engine already applied the last order. Resume its current cursor
+    // without replaying that order or consuming another turn for a dead unit.
+    if (u && !u.alive) b.cur=null;
+    v.end();
+    v.start(b,{resume:true,quiet:true});
+    for (const k of b.coop.players) if (k!==this.me) this.gotNeed(k,{bid:b.coop.bid});
+    return true;
+  }
   tick() {
     const g = this.g, now = performance.now();
     if (!g.S) return;
     // (the owner) a turn of another player's that has waited too long: Auto plays it
     const B = g.battle, cb = B?.coop;
     if (cb && this.view.b === B && !this.view.over) {
+      if (cb.owner===this.me && this.recoverOwner(B,now)) return;
       if (this.final && now >= this.final.deadline) {
         this.applyFinal(B);
         return;
@@ -289,7 +313,7 @@ export class CoopBattle {
       if (!players.includes(key)) this.C.send(key, {k:'b.partyWatch', owner, bid});
     }
   }
-  reset(b) { this.blockedTurn = null; this.final = this.awaitingFinal = null; this.retryEnd = null; this.requests = new Map(); this.nextTurnCheck = this.asking = 0; this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
+  reset(b) { this.stall=this.arriving=null; this.blockedTurn = null; this.final = this.awaitingFinal = null; this.retryEnd = null; this.requests = new Map(); this.nextTurnCheck = this.asking = 0; this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
   // (a player whose party's fight it is, or who joined or came to watch one) in, from the owner's battle as it stands
   gotStart(from, m) {
     const g = this.g;
@@ -431,7 +455,7 @@ export class CoopBattle {
   // Play the next order once this game has come to the turn it is for.
   pump() {
     const v = this.view, b = v.b;
-    if (!b?.shared || v.over || b !== this.g.battle) return;
+    if (this.arriving || !b?.shared || v.over || b !== this.g.battle) return;
     this.q.sort((a, z) => a.n - z.n);
     while (this.q.length && this.q[0].n <= this.applied) this.q.shift();
     if (b.coop.owner === this.me && this.joinWait?.length && !this.q.length && this.atWait(b)) { this.flushJoins(b); return; }
@@ -550,13 +574,21 @@ export class CoopBattle {
       b.emit({ type: 'arrive', uid: u.uid, unit: u, from: { x: h.x, z: h.z }, text: `${u.name} joins the fight!` });
     }
     const v = this.view, wasBusy = v.busy;
+    // Do not start the next command while the arriving units are animating.
+    // In particular, a companion's order can flush a pending join while busy.
+    const arrival=this.arriving={};
     v.busy = true;
-    v.play(b.events.splice(0)).then(() => {
+    v.play(b.events.splice(0)).catch(err=>{
+      console.error('Join animation interrupted',err);
+      if (v.b===b && this.arriving===arrival) v.snapModels();
+    }).finally(() => {
+      if (v.b !== b || this.arriving!==arrival) return;
+      this.arriving=null;
       v.busy = wasBusy;
-      if (v.b !== b) return;
       if (!wasBusy && v.mode === 'idle' && b.cur && v.mine(b.cur)) v.showIdle(); // (the field has changed under your turn)
       v.renderUI();
       this.pump();
+      if (!v.busy && !v.playing && v.auto && v.mine(b.cur) && v.cur===b.cur) v.autoTurn();
     });
     if (b.coop.owner === this.me) this.C.send(c.key, { k: 'b.start', bid: b.coop.bid, n: this.applied, snap: this.pack(b), players: b.coop.players, owner: this.me, queued: this.q.slice(), why: 'join' });
   }

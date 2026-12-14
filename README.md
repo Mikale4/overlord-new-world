@@ -2002,6 +2002,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Nearby NPCs.** Players on the same map follow the host’s NPC positions, facing and movement. When the host is away, nearby guests share movement among themselves. Villagers route around the Carne well.
   - **Shared battles.** The player who started the fight confirms the final combat state before rewards
     are saved. If health, actions, stamina or supplies drift apart, the other game can recover from a snapshot.
+    Joining mid-fight works outside a party. Commands wait for the entrance animation to finish. If the owner’s
+    controls stall for five seconds with no animation or decision pending, the battle resumes from its current turn.
   - **Time.** The host keeps time for everyone, including during menus and fights. Travel and crafting are instant.
     The world starts at 20× speed and members can vote to change it.
   - **Sleep together.** Open Rest (T) or use a bed to propose skipping eight hours. Everyone online gets a vote,

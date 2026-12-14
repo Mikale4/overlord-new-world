@@ -372,3 +372,58 @@ test('a stalled peer without a current actor can recover from repeated owner che
   net.gotTurn('A',msg);
   assert.equal(sent.at(-1).k,'b.need');
 });
+
+test('a non-party join flushed by a goblin order finishes its entrance before the order runs',async()=>{
+  const {g,b,net}=waitingBattle('A'), v=g.battleView;
+  b.coop.players=['A'];
+  b.units=b.units.filter(u=>u.owner!=='B');
+  for (const [uid,mid] of [['Muk','goblin'],['Ziggit','goblin_shaman']]) {
+    const u=unitFromMonster(mid,'ally',{uid,controlled:true});
+    u.owner='A';
+    b.add(u);
+    b.cur=u;
+  }
+  const guest=unitFromChar(hero('mage',3,'Mihe'),'ally',{uid:'B~player',controlled:true});
+  net.joinWait.push({op:'join',key:'B',units:[packUnit(guest)],chars:{[guest.uid]:guest.ref},bag:[]});
+  let release,played=0;
+  Object.assign(v,{mode:'idle',cur:b.cur,busy:true,waitingOrder:false,
+    play:()=>new Promise(resolve=>{release=resolve;}),renderUI(){},
+    applyOrder(c){assert.equal(c.uid,'Ziggit');played++;v.busy=false;b.endTurn(b.cur);}});
+  net.order(b,{op:'end',uid:b.cur.uid});
+  assert.equal(played,0);
+  assert.equal(b.coop.players.length,2);
+  assert.equal(net.applied,1);
+  release();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(played,1);
+  assert.equal(net.applied,2);
+  assert.equal(v.busy,false);
+  assert.equal(b.cur,null);
+});
+
+test('a stranded owner recovers the current turn without replaying damage or interrupting a choice',()=>{
+  const {g,b,net,sent}=waitingBattle('A'), v=g.battleView;
+  b.cur=b.units[0];
+  b.cur.hp=3;
+  let starts=0;
+  Object.assign(v,{cur:b.cur,mode:'idle',waitingOrder:false,end(){},start(snapshot,opt){
+    assert.equal(snapshot,b);
+    assert.ok(opt.resume);
+    starts++;
+  }});
+  net.recoverOwner(b,0);
+  net.recoverOwner(b,60000);
+  assert.equal(starts,0);
+  v.busy=true;
+  v.waits=[{}];
+  net.recoverOwner(b,61000);
+  net.recoverOwner(b,68000);
+  v.waits=[];
+  net.recoverOwner(b,69000);
+  assert.equal(starts,0);
+  assert.ok(net.recoverOwner(b,75000));
+  assert.equal(starts,1);
+  assert.equal(sent.at(-1).snap.units[0].hp,3);
+  assert.equal(sent.at(-1).snap.cur,b.cur.uid);
+  assert.equal(net.applied,0);
+});

@@ -21,20 +21,8 @@
    "dsha": "468141c9d7ab3a15e3ddfd762a35694aa75164a1"
   },
   "2": {
-   "meta": {
-    "name": "Maya",
-    "lvl": 12,
-    "race": "Angel",
-    "date": "6th of the Lower Fire Month",
-    "time": "9:22 pm",
-    "day": 6,
-    "real": 1797183089401,
-    "place": "Eastern Hills",
-    "ver": "mxm4eqre680de4"
-   },
-   "ver": "mxm4eqre680de4",
-   "real": 1797183089401,
-   "dsha": "5473f1654ced9c7da7e110b6d0f702d50dc0203a"
+   "deleted": true,
+   "real": 1797276325007
   },
   "3": {
    "meta": {

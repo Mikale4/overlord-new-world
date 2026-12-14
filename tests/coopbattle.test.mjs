@@ -225,3 +225,82 @@ test('a private map lets teammates accept remotely and cancellation releases the
   handlers['b.cancel']('B',{id:'t'});
   assert.equal(g.mode,'explore');
 });
+
+function waitingBattle(key) {
+  const g=game(key), C=link(key), b=fight(), sent=[];
+  C.send=(to,m)=>sent.push(m);
+  const net=new CoopBattle(g,C);
+  net.reset(b);
+  g.mode='battle';
+  g.battle=b;
+  b.cur=b.units.find(u=>u.uid==='B~player');
+  b.turn=4;
+  Object.assign(g.battleView,{b,mode:key==='A'?'wait':'idle',mine:u=>u.owner===key,
+    waitingOrder:key==='A',busy:false,playing:0,applyOrder:c=>{b.endTurn(b.cur);}});
+  return {g,b,net,sent};
+}
+
+test('after an enemy acts, an HP mismatch or a stuck earlier turn requests the battle owner’s snapshot',()=>{
+  const owner=waitingBattle('A');
+  owner.net.tick();
+  const check=owner.sent.find(m=>m.k==='b.turn');
+  for (const change of ['hp','turn','order']) {
+    const {g,net,sent}=waitingBattle('B');
+    const b=net.unpack(owner.net.pack(owner.b));
+    b.coop=g.battle.coop;
+    g.battle=g.battleView.b=b;
+    net.gotTurn('A',check);
+    assert.equal(sent.length,0);
+    if(change==='hp') b.cur.hp-=23;
+    if(change==='turn') b.turn--;
+    if(change==='order') check.n++;
+    net.gotTurn('C',check);
+    assert.equal(sent.length,0);
+    net.gotTurn('A',check);
+    assert.equal(sent[0].k,'b.need');
+    net.gotTurn('A',check);
+    assert.equal(sent.length,1);
+  }
+});
+
+test('a faster client can end its turn once, stale commands never block the next turn',()=>{
+  const {g,b,net,sent}=waitingBattle('A');
+  const m={bid:b.coop.bid,t:b.turn,n:0,h:battleHash(b),c:{op:'end',uid:b.cur.uid}};
+  g.battleView.playing=1;
+  net.gotReq('B',m);
+  net.tick();
+  assert.equal(sent.length,0);
+  g.battleView.playing=0;
+  net.tick();
+  assert.equal(net.applied,1);
+  assert.equal(b.cur,null);
+  net.gotReq('B',m);
+  assert.equal(sent.filter(x=>x.k==='b.o').length,1);
+  assert.equal(net.q.length,0);
+});
+
+test('orders based on different HP are corrected before execution',()=>{
+  const {b,net,sent}=waitingBattle('A');
+  net.gotReq('B',{bid:b.coop.bid,t:b.turn,n:0,h:battleHash(b)^1,c:{op:'end',uid:b.cur.uid}});
+  net.tick();
+  assert.equal(net.applied,0);
+  assert.equal(sent[0].why,'sync');
+});
+
+test('a dropped End Turn retries only once and only at the identical decision',()=>{
+  const {b,g,net,sent}=waitingBattle('B');
+  g.battleView.busy=true;
+  net.order(b,{op:'end',uid:b.cur.uid});
+  const {bid,n,t,h}=sent[0], pulse={bid,n,t,h,uid:b.cur.uid};
+  net.sentAt=-10000;
+  net.gotTurn('A',pulse);
+  assert.deepEqual(sent[1],sent[0]);
+  net.sentAt=-10000;
+  net.gotTurn('A',pulse);
+  assert.equal(sent[2].k,'b.need');
+  net.order(b,{op:'end',uid:b.cur.uid});
+  net.sentAt=-10000;
+  net.asking=0;
+  net.gotTurn('A',{...pulse,t:t+1});
+  assert.equal(sent.at(-1).k,'b.need');
+});

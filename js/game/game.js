@@ -2288,7 +2288,6 @@ export class Game {
     // be had from here (a battle with nobody in it would never end)
     if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }
     battle.meta = o.meta || {};
-    if (share.length) this.coop.battle.begin(battle, share);
     // indoors, the walls over head height are cut away so the camera can look down into the room: the room you are
     // in, or one the caller names (o.cut: a room of the Tomb, game/raid.js, which is no building of the world's plan)
     this.battleCut = o.cut || indoors;
@@ -2299,6 +2298,7 @@ export class Game {
       if (pu) pu.s.acc += 10;
       for (const u of battle.units) if (u.side === 'enemy') u.statuses = u.statuses.filter((x) => x.id !== 'hidden');
     }
+    if (share.length) this.coop.battle.begin(battle, share);
     battle.onEnd = o.onEnd;
     this.battle = battle;
     this.mode = 'battle';

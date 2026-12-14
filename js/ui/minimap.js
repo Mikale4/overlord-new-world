@@ -311,6 +311,20 @@ export class MiniMap {
       const a = Math.atan2(sz - r, sx - r), ex = r + Math.cos(a) * (r - 8), ez = r + Math.sin(a) * (r - 8);
       ctx.save(); ctx.translate(ex, ez); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
+    for (const m of partyMarkers(g)) {
+      if (!m.local) continue;
+      const [x,y] = scr(m.x,m.z), a = Math.atan2(y-r,x-r);
+      const d = Math.hypot(x-r,y-r), edge = d > r-10;
+      ctx.save();
+      ctx.translate(r+Math.cos(a)*Math.min(d,r-10),r+Math.sin(a)*Math.min(d,r-10));
+      ctx.fillStyle=m.color; ctx.strokeStyle='#071421'; ctx.lineWidth=2;
+      ctx.beginPath();
+      if (edge) {
+        ctx.rotate(a);
+        ctx.moveTo(7,0); ctx.lineTo(-5,-5); ctx.lineTo(-3,0); ctx.lineTo(-5,5); ctx.closePath();
+      } else ctx.arc(0,0,5,0,Math.PI*2);
+      ctx.fill(); ctx.stroke(); ctx.restore();
+    }
     // you
     const yw = g.player.yaw, fx = Math.sin(yw), fz = Math.cos(yw), a = Math.atan2(fx * sn + fz * cs, fx * cs - fz * sn);
     ctx.save(); ctx.translate(r, r); ctx.rotate(a + Math.PI / 2);
@@ -347,3 +361,22 @@ export function townImage(g, place) {
 }
 // The settlement around a point, for the town view: E-Rantel, Carne, the waystation and so on.
 export const townAt = (x, z) => { const s = settlementAt(x, z, 4); return s && PLACES[s] && PLACES[s].kind !== 'edge' ? s : null; };
+
+
+// Only the current party, regardless of model visibility or render distance.
+// Positions in a different map's coordinate system belong in the legend only.
+export function partyMarkers(g) {
+  const C = g.coop;
+  if (!C?.online || !C.party?.p) return [];
+  const here = C.mapId();
+  return C.party.others().map(m => {
+    const person = C.person(m.key), a = person?.av;
+    const leader = m.key === C.party.p.leader;
+    const local = a?.m === here && Number.isFinite(a.x) && Number.isFinite(a.z);
+    const name = person?.char?.name || m.name;
+    const place = !a ? 'Locating…' : local ? Math.floor(a.x) + ', ' + Math.floor(a.z)
+      : a.m === 'world' ? 'Borderlands' : a.m === 'tomb' ? 'Tomb'
+      : a.m?.startsWith('estate:') ? 'Estate' : a.m?.replace(':', ' · ') || 'Elsewhere';
+    return {name, leader, local, x:a?.x, z:a?.z, place, color:leader ? '#ffca57' : '#49f5de'};
+  });
+}

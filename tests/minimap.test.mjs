@@ -7,7 +7,7 @@ const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
 const { World } = await import('../js/world/world.js');
-const { services, hoursAt, questTargets, townAt } = await import('../js/ui/minimap.js');
+const { partyMarkers, services, hoursAt, questTargets, townAt } = await import('../js/ui/minimap.js');
 const { PLACES } = await import('../js/world/geo.js');
 
 function makeGame() {
@@ -69,4 +69,21 @@ test('quest targets point at the person or place the quest needs', () => {
   S.quests[1].progress = 1;
   const d = g.world.plan.buildings.er_guild.door;
   assert.ok(questTargets(g).some((x) => x.title === 'Clear it' && x.x === d.x && x.z === d.z));
+});
+
+test('party markers follow remote coordinates and separate maps, strangers and disconnected players',()=>{
+  const players={B:{av:{m:'world',x:4,z:9},char:{name:'Bee'}},C:{av:{m:'city:capital',x:1,z:2}},D:{av:{m:'world',x:5,z:8}}};
+  const coop={online:true,mapId:()=> 'world',person:k=>players[k],party:{
+    p:{leader:'B'},others:()=>[{key:'B',name:'B'},{key:'C',name:'C'}]}};
+  const marks=partyMarkers({coop});
+  assert.equal(marks.length,2);
+  assert.ok(marks[0].leader && marks[0].local);
+  assert.equal(marks[0].name,'Bee');
+  assert.equal(marks[1].local,false);
+  players.B.av.x=19;
+  assert.equal(partyMarkers({coop})[0].x,19);
+  delete players.B;
+  assert.equal(partyMarkers({coop})[0].local,false);
+  coop.party.p=null;
+  assert.deepEqual(partyMarkers({coop}),[]);
 });

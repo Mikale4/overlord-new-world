@@ -39,7 +39,7 @@ import * as BB from '../rpg/barber.js';
 import * as HR from '../rpg/horses.js';
 import * as CO from '../rpg/coach.js';
 import * as WAR from '../rpg/war.js';
-import { MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
+import { partyMarkers, MiniMap, services, questTargets, howFar, townImage, townAt, CAT_COLOR, spreadMarker } from './minimap.js';
 import * as H from '../sim/hunting.js';
 import { installCoopUI } from './coopui.js';
 import { worldsHTML, bindWorlds } from './pgui.js';
@@ -725,6 +725,10 @@ export class UI {
     // menu, so a path that forgets to show it again must not strand the player (it once stayed hidden after battles).
     if (g.mode !== 'battle' && g.mode !== 'dead' && g.mode !== 'cutscene' && g.mode !== 'cinema' && g.mode !== 'stage' && this.hud.classList.contains('hidden')) this.showHUD();
     if (g.mode === 'abroad' && !this.modal && !this.screen && g.S.abroad) this.openAbroad();
+    if (this.partyMap && performance.now() >= this.partyMap.next) {
+      if (!this.partyMap.cv.isConnected) this.partyMap = null;
+      else this.partyMap.refresh();
+    }
     this.hudT -= dt;
     if (this.hudT <= 0 && !this.hud.classList.contains('hidden')) { this.hudT = 0.3; this.renderHUD(); }
     try { this.mini.frame(); } catch (e) { console.error(e); this.mini.el.classList.add('hidden'); }
@@ -1681,7 +1685,18 @@ export class UI {
   tab_party(body) {
     const g = this.g, S = g.S;
     const ids = ['player', ...S.party];
-    body.innerHTML = `<h3>Party (${ids.length}/${g.maxParty() + 1})</h3>${this.autoBtns('party', 'the party')}`;
+    const C = g.coop, group = C?.online && C.party.p;
+    const roster = group ? group.members.map(m => {
+      const mine = m.key === C.meKey;
+      const name = mine ? S.player.name : C.person(m.key)?.char?.name;
+      const label = name && name !== m.name ? name + ' (' + m.name + ')' : m.name;
+      return `<div class="pcard"><b>${esc(label)}</b> <small>${mine ? 'You · ' : ''}${m.key === group.leader ? 'Leader' : 'Member'}</small></div>`;
+    }).join('') : '';
+    const online = C?.online ? `<h3>Online party${group ? ' (' + group.members.length + ' players)' : ''}</h3>
+      <div class="partylist">${roster || '<p class="muted">You’re not in a player party.</p>'}</div>
+      <button class="btn small" data-online-party>Open co-op panel</button>` : '';
+    body.innerHTML = `${online}<h3>${C?.online ? 'Your character and companions' : 'Party'} (${ids.length}/${g.maxParty() + 1})</h3>${this.autoBtns('party', 'the party')}`;
+    this.bind(body, '[data-online-party]', () => this.openCoopPanel());
     const list = el('div', 'partylist');
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];
@@ -1734,6 +1749,34 @@ export class UI {
     body.innerHTML = `${comp}<h3>Journal</h3><div class="journal">${S.journal.slice().reverse().map((j) => `<p class="${j.important ? 'hl' : ''}"><small>${fmtDay(j.t)} · ${fmtDate(j.t)}, ${fmtClock(j.t)}</small> ${esc(j.text)}</p>`).join('')}</div>`;
   }
 
+  // Refresh only the party overlay. Rebuilding the terrain or the tab here
+  // would interrupt scrolling on phones.
+  mapParty(body, cv, x0, z0, w, h) {
+    if (!this.g.coop?.online) return;
+    const frame = el('div','party-map'), pins = el('div','party-pins'), legend = el('div','party-key');
+    cv.before(frame);
+    frame.append(cv,pins);
+    body.appendChild(legend);
+    let previous;
+    const refresh = () => {
+      this.partyMap.next = performance.now()+300;
+      const markers = partyMarkers(this.g), key = JSON.stringify(markers);
+      if (key === previous) return;
+      previous = key;
+      const rows = [], icons = [];
+      for (const m of markers) {
+        const x = (m.x-x0)/w, y = (m.z-z0)/h;
+        const label = esc(m.name);
+        const visible = m.local && x>=0 && y>=0 && x<=1 && y<=1;
+        if (visible) icons.push(`<span style="left:${100*x}%;top:${100*y}%;color:${m.color}"><b>${label}</b></span>`);
+        rows.push(`<span style="color:${m.color}">● ${label}${m.leader?' (leader)':''} · ${esc(m.place)}${m.local&&!visible?' · outside view':''}</span>`);
+      }
+      pins.innerHTML = icons.join('');
+      legend.innerHTML = rows.join('');
+    };
+    this.partyMap = {cv,refresh};
+    refresh();
+  }
   tab_map(body) {
     const g = this.g, S = g.S;
     if (g.city) return this.cityMap(body);
@@ -1829,6 +1872,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    this.mapParty(body, cv, 0, 0, 512/sc, 512/sc);
     body.appendChild(questLegend(qt));
     body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue ⌂: your home. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
     if (home) body.appendChild(el('p', '', `<span style="color:${CAT_COLOR.home}">⌂</span> <b>Your home:</b> ${esc(PROPERTIES[S.house]?.name || 'your property')}, door ${home.x}, ${home.z}.`));
@@ -1884,6 +1928,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(X(p.x - 0.5), Z(p.z - 0.5)); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    this.mapParty(body, cv, T.x0, T.z0, w, h);
     const order = ['home', 'trade', 'den', 'inn', 'guild', 'temple', 'hall'];
     svc.sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat) || a.name.localeCompare(b.name));
     body.appendChild(el('div', 'legend', svc.map((s) => `<div><span class="glyph" style="color:${CAT_COLOR[s.cat]};border-color:${CAT_COLOR[s.cat]}">${esc(s.glyph)}</span><b>${esc(s.name)}</b> <small>door ${s.x}, ${s.z}</small>${s.keeper ? ` · ${esc(s.keeper)}${s.hours ? `, there ${esc(s.hours)}` : ''}` : ''}${s.note ? `<br><span class="muted">${esc(s.note)}</span>` : s.buys ? `<br><span class="muted">Buys ${esc(s.buys.join(', ').toLowerCase())}.</span>` : s.cat === 'trade' || s.cat === 'inn' ? '<br><span class="muted">Sells, but buys nothing.</span>' : ''}</div>`).join('') + '<p class="muted">Red arrow: you. Yellow: quest targets. Blue ⌂: your home. A shop trades with you whenever its keeper is awake and you can find them, at work or not.</p>'));
@@ -1925,6 +1970,7 @@ export class UI {
     const p = g.player.body.pos;
     ctx.save(); ctx.translate(p.x * sc, p.z * sc); ctx.rotate(-g.player.yaw + Math.PI);
     ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    this.mapParty(body, cv, 0, 0, 512/sc, 512/sc);
     body.appendChild(el('p', 'muted', `${esc(g.city.gen.full || REGIONS[region].full)}. You are in ${esc(g.placeName().replace(/^[^:]+: /, ''))}.${g.city.tomb || g.city.estate || g.city.visit ? '' : ' Anyone in the street will tell you the way.'} ${esc(M.exitNote || '')}`));
   }
   buildMap() {

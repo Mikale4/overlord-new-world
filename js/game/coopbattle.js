@@ -56,6 +56,7 @@ export class CoopBattle {
     C.on('b.start', (from, m) => this.gotStart(from, m));
     C.on('b.req', (from, m) => this.gotReq(from, m));
     C.on('b.o', (from, m) => this.gotOrder(from, m));
+    C.on('b.turn', (from, m) => this.gotTurn(from, m));
     C.on('b.h', (from, m) => this.gotHash(from, m));
     C.on('b.need', (from, m) => this.gotNeed(from, m));
     C.on('b.join', (from, m) => this.gotJoin(from, m));
@@ -89,6 +90,28 @@ export class CoopBattle {
     if (!g.S) return;
     // (the owner) a turn of another player's that has waited too long: Auto plays it
     const B = g.battle, cb = B?.coop;
+    if (cb && cb.owner === this.me && this.view.b === B && B.state === 'active' &&
+        B.cur?.controlled && !this.view.playing && !this.view.busy && !this.q.length) {
+      // Clients animate at different speeds. Sequence a request only once we
+      // have reached the same decision, never behind an unrelated actor.
+      for (const [from, m] of this.requests) {
+        this.requests.delete(from);
+        if (!cb.players.includes(from)) continue;
+        if (m.t !== B.turn || m.c.uid !== B.cur.uid || m.n !== this.applied || m.h !== battleHash(B)) {
+          this.gotNeed(from, m);
+          continue;
+        }
+        cb.auto.delete(from);
+        this.issue(B, {...m.c, from});
+        return;
+      }
+      // AI turns and automatic turn endings happen after the command hash.
+      if (now >= this.nextTurnCheck) {
+        this.nextTurnCheck = now + 1500;
+        const msg = {k:'b.turn', bid:cb.bid, n:this.applied, t:B.turn, uid:B.cur.uid, h:battleHash(B)};
+        for (const key of cb.players) if (key !== this.me) this.C.send(key, msg);
+      }
+    }
     if (cb && cb.owner === this.me && B.state === 'active' && this.view.b === B && this.view.mode === 'wait' && this.view.waitingOrder && B.cur?.controlled) {
       const u = B.cur, who = u.owner, since = cb.waitFor === u.uid + ':' + B.turn ? cb.waitAt : (cb.waitFor = u.uid + ':' + B.turn, cb.waitAt = now);
       const auto = cb.auto.has(who) || !cb.players.includes(who);
@@ -228,7 +251,7 @@ export class CoopBattle {
       if (!players.includes(key)) this.C.send(key, {k:'b.partyWatch', owner, bid});
     }
   }
-  reset(b) { this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
+  reset(b) { this.retryEnd = null; this.requests = new Map(); this.nextTurnCheck = this.asking = 0; this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
   // (a player whose party's fight it is, or who joined or came to watch one) in, from the owner's battle as it stands
   gotStart(from, m) {
     const g = this.g;
@@ -266,11 +289,12 @@ export class CoopBattle {
   // from there. What you started with is kept, to settle afterwards against what you have left.
   resync(from, m) {
     const g = this.g, old = g.battle;
-    if (!old?.coop || old.coop.bid !== m.bid || g.mode !== 'battle' || this.view.over) return;
+    if (!old?.coop || from !== old.coop.owner || m.n < this.applied || old.coop.bid !== m.bid || g.mode !== 'battle' || this.view.over) return;
     let b;
     try { b = this.unpack(m.snap); } catch (e) { console.error(e); return; }
     b.coop = { ...old.coop, owner: m.owner, players: m.players || old.coop.players };
     b.meta = old.meta;
+    b.log = old.log;
     b.startBag = old.startBag;
     for (const u of b.units) { const o = old.units.find((v) => v.uid === u.uid); if (o?.startRef) u.startRef = o.startRef; }
     this.reset(b);
@@ -290,7 +314,10 @@ export class CoopBattle {
     if (!cb) return;
     this.view.waitingOrder = true;
     if (cb.owner === this.me) { this.flushJoins(b); this.issue(b, cmd); return; }
-    this.C.send(cb.owner, { k: 'b.req', bid: cb.bid, t: b.turn, c: cmd });
+    this.sentAt = performance.now();
+    const req = { k:'b.req', bid:cb.bid, t:b.turn, n:this.applied, h:battleHash(b), c:cmd };
+    this.retryEnd = cmd.op === 'end' ? req : null;
+    this.C.send(cb.owner, req);
     this.pump();
   }
   // Where every game in the fight stands still alike: a turn that waits on a player (theirs to send, or yours to
@@ -318,11 +345,30 @@ export class CoopBattle {
   gotReq(from, m) {
     const b = this.g.battle, cb = b?.coop;
     if (!cb || cb.owner !== this.me || m.bid !== cb.bid || !cb.players.includes(from) || !m.c?.op) return;
-    cb.auto.delete(from); // they touched the controls: Auto stops playing for them
-    if (cb.taken.has(m.t + ':' + m.c.uid)) return; // Auto played that turn already
-    const u = m.c.op === 'join' ? null : b.units.find((v) => v.uid === m.c.uid);
-    if (m.c.op !== 'join' && (!u || u.owner !== from)) return;
-    this.issue(b, { ...m.c, from });
+    if (m.c.op === 'join' || !b.units.some(u => u.uid === m.c.uid && u.owner === from)) return;
+    if (m.t < b.turn || m.n < this.applied || cb.taken.has(m.t + ':' + m.c.uid)) {
+      this.gotNeed(from, m);
+      return;
+    }
+    this.requests.set(from, m);
+  }
+  gotTurn(from, m) {
+    const b = this.g.battle, cb = b?.coop, v = this.view;
+    if (!cb || cb.owner !== from || cb.bid !== m.bid || this.applied > m.n ||
+        v.b !== b || v.over || v.playing || !b.cur?.controlled) return;
+    // A sent request may have gone unanswered. Restore controls from the
+    // owner's snapshot instead of making the player wait for Auto.
+    const stalled = v.waitingOrder && v.mine(b.cur) && performance.now() - this.sentAt > 4500;
+    if (v.busy && !stalled) return;
+    const same = this.applied === m.n && b.turn === m.t && b.cur.uid === m.uid && battleHash(b) === m.h;
+    const r = this.retryEnd;
+    if (stalled && same && r && r.n === m.n && r.t === m.t && r.c.uid === m.uid && r.h === m.h) {
+      this.retryEnd = null;
+      this.sentAt = performance.now();
+      this.C.send(from, r);
+      return;
+    }
+    if (stalled || !same) this.drifted(b, m.n);
   }
   gotOrder(from, m) {
     const b = this.g.battle, cb = b?.coop;
@@ -501,6 +547,10 @@ export class CoopBattle {
         cb.n = Math.max(this.applied, ...this.q.map((o) => o.n));
         cb.taken = new Set(); cb.auto = new Set([key]); cb.watchers = (watchers || []).filter((k) => k !== this.me && this.C.person(k));
         this.g.journal(`${this.C.nameOf(key)} has left the fight: it is yours to see through.`, true);
+        if (this.view.waitingOrder && this.view.mine(b.cur) && !this.q.length) {
+          this.view.waitingOrder = this.view.busy = false;
+          this.view.beginPlayerTurn(b.cur);
+        }
         this.view.renderUI();
         this.pump();
       }

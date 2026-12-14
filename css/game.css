@@ -813,3 +813,10 @@ table.pgtop tr.ok td { color: var(--good, #9fd89f); }
 .modal .pgq { flex: 1; min-width: 0; }
 .modal input[data-pgn], .modal input[data-pgp] { width: 7.5em; margin-left: 4px; }
 .modal .item .btn.mini { margin-left: auto; flex-shrink: 0; }
+
+.party-map { position:relative; width:min(100%,560px); margin:6px auto; }
+.party-map .mapcv { margin:0; width:100%; }
+.party-pins { position:absolute; inset:1px; pointer-events:none; }
+.party-pins span { position:absolute; transform:translate(-50%,-50%); width:13px; height:13px; border-radius:50%; border:3px solid currentColor; box-shadow:0 0 0 1px #071421,inset 0 0 0 1px #071421; }
+.party-pins b { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); background:#08101dec; padding:2px 5px; border-radius:4px; font:600 12px sans-serif; white-space:nowrap; }
+.party-key { display:flex; flex-wrap:wrap; gap:4px 16px; justify-content:center; font-size:14px; }

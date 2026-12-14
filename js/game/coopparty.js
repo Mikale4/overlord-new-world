@@ -156,6 +156,8 @@ export class CoopParty {
   // a player dropped out of the world: out of the party; if they led it, the next member leads
   gone(key) {
     if (!this.p || !this.inParty(key)) return;
+    const member = this.p.members.find(m => m.key === key);
+    this.g.ui.toast?.(`${member.name} disconnected and left the party.`, 5000);
     const wasLeader = this.p.leader === key;
     this.p.members = this.p.members.filter((m) => m.key !== key);
     if (wasLeader) {

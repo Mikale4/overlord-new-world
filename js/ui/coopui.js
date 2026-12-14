@@ -524,6 +524,7 @@ export function installCoopUI(UI) {
       <div class="row"><button class="btn primary" data-close>Good</button></div>`);
   };
   P.partyChanged = function partyChanged() {
+    if (this.menuTab === 'party' && this.modal?.querySelector('.tabbody')) this.renderTab();
     if (this.modal?.classList.contains('coop')) this.openCoopPanel();
   };
 }

@@ -148,6 +148,9 @@ was dropped for this.)
     someone's land: they are told where the leader went). Anyone can leave; the leader can let a member go; if the
     leader leaves or drops out, the next member leads. A full party makes room the usual way: the leader sends a
     companion to wait (Party menu) or lets a player go.
+  - The Party tab lists the online roster separately from your own companions. Gold marks the leader
+    and turquoise marks other players on your map. The minimap points toward distant teammates.
+    Teammates on other maps appear in the legend with their region instead of a pin.
 - **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
   Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
   part of anyone's lair: a guild and a lair are separate sides, never both.
@@ -245,6 +248,9 @@ Solo worlds keep their clock exactly as now. In co-op:
   sequence and sends each to every game in the fight; each plays them in order. After every order each game compares
   a fingerprint of its battle with the owner's; a game that has drifted is sent the owner's battle as it stands. A
   player joining part way comes in at a turn every game reaches alike.
+- While waiting for a player, the battle owner also sends a turn and state check every 1.5 seconds.
+  This catches differences after enemy actions. A dropped End Turn gets one retry if the turn,
+  actor, order number and battle state still match. A stale command cannot end a later turn.
 - Each player commands their own character and companions and uses their own bag. The enemies get a quarter as much
   health again for each player after the first.
 - Auto: 2 minutes idle on your turn and Auto plays it, and goes on playing your turns until you press Take over. A

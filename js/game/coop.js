@@ -18,6 +18,7 @@
 // and the world as they last saw it. Any member can open the world again; whoever opens it hosts it with their copy.
 // If someone comes in with a newer copy than the host's (they hosted it last), the host takes theirs.
 import * as L from '../net/link.js';
+import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
 import { CoopFrieren } from './coopfrieren.js';
 import * as CS from './coopsync.js';
@@ -76,6 +77,7 @@ export class Coop {
     this.avT = 0; this.syncT = 0;
     this.handlers = new Map(); // what a message from another player (send) of each kind does: kind -> fn(fromKey, m)
     this.listeners = []; // [kind, fn]: what happens here ('left': a player has gone; 'reset': you are offline now)
+    this.npcMotion = new CoopNPC(g,this);
     this.sleep = new CoopSleep(g,this);
     this.frieren = new CoopFrieren(g, this);
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)

@@ -28,6 +28,8 @@ const CRIME_SECONDS = 8;
 export const GUARD_ROLES = new Set(['guard', 'captain', 'undead_guard']);
 export const GUARD_RANGE = 14;
 
+// The cobble rim is a valid step in the voxel grid but encloses a water shaft.
+export const carneWell = (x,z) => Math.abs(Math.floor(x)-PLACES.carne.x)<=1 && Math.abs(Math.floor(z)-PLACES.carne.z)<=1;
 const NPC_RADIUS = 70, NPC_DROP = 90, PACK_DROP = 120;
 // After a load: groups met within the first LOAD_WINDOW ms stand off for LOAD_GRACE seconds (no fight from walking
 // into them for the first 11 of those: see updatePack, where contact starts a fight once cool is 9 or less)
@@ -127,11 +129,17 @@ export class Entities {
     return this.sleepMap[n.id] || null;
   }
   npcTarget(n, hour, day) {
-    if (n.traveler && n.route) return {x:n.route.x,z:n.route.z,loose:true,act:n.route.queue.length?'idle':'wander'};
+    if (n.traveler && n.route) {
+      const {x,z,queue}=n.route;
+      return {x,z:!this.g.city && !this.g.tomb && carneWell(x,z) ? PLACES.carne.z+3 : z,loose:true,act:queue.length?'idle':'wander'};
+    }
     const sc = scheduleFor(n, hour, day, this.g.S.flags);
     if (!sc.anchor) return null;
     const p = resolveAnchor(this.g.world.plan, n, sc.anchor, day, sc.anchor === 'bed' ? this.sleepOf(n) : null);
     if (!p) return null;
+    if (!this.g.city && !this.g.tomb && carneWell(p.x,p.z)) {
+      return { ...sc, x: p.x, y: PLACES.carne.base+1, z: PLACES.carne.z+3, loose:true };
+    }
     return { ...sc, x: p.x, y: p.y, z: p.z, loose: p.loose };
   }
   groundY(x, z, near) {
@@ -248,6 +256,7 @@ export class Entities {
   updateNPC(e, dt, P) {
     const tg = e.tgt;
     if (!tg) return;
+    const avoid = this.g.city || this.g.tomb ? null : carneWell;
     if (e.talking) { if (!e.lying) { e.state = 'idle'; this.face(e, P.x, P.z, dt); } return; } // a sleeper stays lying in bed
     if (e.flee) { this.fleeFrom(e, dt, P); return; }
     if (!e.arrived) {
@@ -257,7 +266,7 @@ export class Entities {
         const d = Math.hypot(tg.x + 0.5 - e.body.pos.x, tg.z + 0.5 - e.body.pos.z);
         if (d > 60) { e.body.pos.x = tg.x + 0.5; e.body.pos.z = tg.z + 0.5; e.body.pos.y = this.groundY(tg.x, tg.z, tg.y ?? e.body.pos.y) ?? e.body.pos.y; this.settle(e, tg); return; }
         const ty = tg.y ?? this.groundY(tg.x, tg.z, e.body.pos.y) ?? e.body.pos.y;
-        e.path = findPath(this.g.world, e.body.pos.x, e.body.pos.y, e.body.pos.z, tg.x, ty, tg.z, 2500);
+        e.path = findPath(this.g.world, e.body.pos.x, e.body.pos.y, e.body.pos.z, tg.x, ty, tg.z, 2500, avoid);
         e.pi = 1;
         if (!e.path || e.path.length < 2) { e.path = null; this.settle(e, tg); }
       }
@@ -273,9 +282,9 @@ export class Entities {
       const r = tg.act === 'patrol' ? 7 : 5;
       const x = Math.floor(tg.x + (Math.random() * 2 - 1) * r), z = Math.floor(tg.z + (Math.random() * 2 - 1) * r);
       const y = this.g.world.surfaceY(x, z, e.body.pos.y, 2, 3);
-      if (y != null && this.pathBudget > 0) {
+      if (y != null && !avoid?.(x,z) && this.pathBudget > 0) {
         this.pathBudget--;
-        e.path = findPath(this.g.world, e.body.pos.x, e.body.pos.y, e.body.pos.z, x, y, z, 600); e.pi = 1;
+        e.path = findPath(this.g.world, e.body.pos.x, e.body.pos.y, e.body.pos.z, x, y, z, 600, avoid); e.pi = 1;
         if (e.path && e.path.length < 2) e.path = null;
       }
       e.idleT = 4 + Math.random() * 8;
@@ -847,7 +856,21 @@ export class Entities {
     this.spawnQueued();
     for (const e of this.list) {
       const dist = Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z);
-      if (e.kind === 'npc') { if (dist < 64 || !e.arrived) this.updateNPC(e, dt, P); if (!e.lying && e.arrived && !e.path && !e.talking && dist < 40) moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {}); }
+      if (e.kind === 'npc') {
+        if (this.g.coop?.npcMotion?.follow(e,dt)) continue;
+        const p=e.body.pos, x=p.x, z=p.z;
+        if (dist < 64 || !e.arrived) this.updateNPC(e, dt, P);
+        if (!e.lying && e.arrived && !e.path && !e.talking && dist < 40) moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});
+        // Fleeing and residual velocity can bypass the pathfinder.
+        if (!this.g.city && !this.g.tomb && carneWell(p.x,p.z)) {
+          p.x=x;
+          p.z=carneWell(x,z) ? PLACES.carne.z+3.5 : z;
+          p.y=PLACES.carne.base+1;
+          e.body.vel.x=e.body.vel.y=e.body.vel.z=0;
+          e.path=null;
+          e.needPath=true;
+        }
+      }
       else if (e.kind === 'comp') this.updateCompanion(e, dt, P);
       else if (e.kind === 'horse') { if (e.own || dist < 60) this.updateHorse(e, dt, P); }
       else if (e.kind === 'scene' && e.update) e.update(e, dt);

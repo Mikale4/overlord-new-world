@@ -163,7 +163,7 @@ export function moveBody(world, body, wish, dt, o = {}) {
 
 // ---------------------------------------------------------------------------------------------
 // A* over the voxel surface. Nodes are standable cells (x, y, z). Steps: 4 directions, up 1, down up to 3.
-export function findPath(world, sx, sy, sz, tx, ty, tz, maxIter = 3000) {
+export function findPath(world, sx, sy, sz, tx, ty, tz, maxIter = 3000, avoid = null) {
   sx = Math.floor(sx); sz = Math.floor(sz); tx = Math.floor(tx); tz = Math.floor(tz);
   sy = Math.round(sy); ty = Math.round(ty);
   const fix = (x, y, z) => { if (world.standable(x, y, z)) return y; return world.surfaceY(x, z, y, 2, 3); };
@@ -186,6 +186,7 @@ export function findPath(world, sx, sy, sz, tx, ty, tz, maxIter = 3000) {
     if (c.x === tx && c.z === tz && Math.abs(c.y - ty) <= 1) { near = c; nearD = 0; break; }
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const x = c.x + dx, z = c.z + dz;
+      if (avoid?.(x,z)) continue;
       for (const dy of [0, 1, -1, -2, -3]) {
         const y = c.y + dy;
         if (!world.standable(x, y, z)) continue;

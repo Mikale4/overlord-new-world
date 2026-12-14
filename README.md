@@ -1999,6 +1999,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       They pay their fine from their purse (while away, from what their character carries, in their summary) and
       their bounties are cleared. Paying the fine at any guard post takes the posters down too. Once down, karma
       alone puts them back only another 100 lower.
+  - **Nearby NPCs.** Players on the same map follow the host’s NPC positions, facing and movement. When the host is away, nearby guests share movement among themselves. Villagers route around the Carne well.
   - **Shared battles.** The player who started the fight confirms the final combat state before rewards
     are saved. If health, actions, stamina or supplies drift apart, the other game can recover from a snapshot.
   - **Time.** The host keeps time for everyone, including during menus and fights. Travel and crafting are instant.

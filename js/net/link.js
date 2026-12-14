@@ -13,7 +13,7 @@
 // the list at other brokers ({ brokers: [...] }), or say { local: true }: pages of one browser then talk over a
 // BroadcastChannel, with no network at all.
 
-export const VERSION = 'onw-coop-2';
+export const VERSION = 'onw-coop-3';
 const PEER_JS = ['vendor/peerjs/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
 const MQTT_JS = ['vendor/mqtt/mqtt.min.js', 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js', 'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'];
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];

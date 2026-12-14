@@ -4321,7 +4321,7 @@ Levels are not on the list: you need what the things above need, and no more.
 ## Guest traveler and visible presence
 
 **Frieren** travels alone. Leave her checked on the last page of character creation, or
-use Settings in an existing solo world to add her permanently. Look in the meadow at
+use Settings in solo play or as the co-op host to add her permanently. Look in the meadow at
 **484, 433 near Carne on the first morning**. She travels by day, so she may already
 have moved on if you arrive late. Approach facing her within 11 blocks with a clear
 line of sight. The flower scene plays once per player. Skip has the same outcome.
@@ -4336,7 +4336,11 @@ only. Ask about her travels once a day for 5 trust, or offer an unfamiliar usabl
 arcane tome for 8. At 10, practice a duel or learn Flower Field if you can cast it.
 At 15, ask to travel for three days. At 32 she can join without a time limit.
 Guild membership takes 45 trust and a guild. Recruitment also depends on karma
-and party space. Gifts, trading, sparring and recruitment are solo features.
+and party space. In co-op each player earns trust separately. Frieren takes one
+conversation at a time. Gifts teach her spells for everyone, and purchases come
+out of one shared bag. A practice duel invites your party. Only one player can
+recruit her at a time. A three-day trip expires even if the recruiter disconnects.
+A permanent companion stays with her recruiter until dismissed.
 
 While independent, she earns experience from travel, caches and research. At 9 am
 and 7 pm she can buy and study one affordable new spell from the guild catalogue
@@ -4359,8 +4363,7 @@ Casting tier 6 or higher in combat drops suppression. Real combat stats are unch
 Frieren renews her veil at dawn while traveling independently.
 
 Current limits include hourly off-screen travel, a fixed signature outfit even
-after gear changes, and no separate aura for remote co-op player avatars. Guest
-co-op behavior still needs a live multiplayer playtest.
+after gear changes, and no separate aura for remote co-op player avatars. Use the same game version on all devices for co-op.
 
 ## Not finished yet
 

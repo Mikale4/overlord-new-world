@@ -87,10 +87,22 @@ export function travelHour(g,hour) {
   const S=g.S,n=S.npcs?.frieren;
   if(!n?.alive || n.away || n.guildNPC) return;
   if(n.inParty) {
-    if(n.until && S.t>=n.until && !g.city && g.mode!=='battle') g.dismiss(n.id);
+    if(!n.until || S.t<n.until) return;
+    if(S.companions?.frieren) {
+      if(!g.city && (S.coop ? g.mode==='explore' : g.mode!=='battle')) g.dismiss(n.id);
+    } else if(n.fellowBuild && !g.coop?.guest && !g.coop?.connOf?.(n.fellow)) {
+      n.traveler=n.fellowBuild;
+      n.traveler.waitAt=null;
+      n.lvl=CH.totalLevel(n.traveler);
+      n.suppression=n.traveler.suppression;
+      n.inParty=false;
+      n.until=0;
+      delete n.fellowBuild;
+      delete n.fellow;
+    }
     return;
   }
-  if(!n.traveler || g.talkingEnt?.npcId===n.id || g.cinema?.o?.eventId==='flowers') return;
+  if(!n.traveler || g.coop?.frieren?.lock || g.talkingEnt?.npcId===n.id || g.cinema?.o?.eventId==='flowers') return;
   const r=n.route,day=dayOf(S.t),tick=day*24+hour;
   if(r.tick===tick) return;
   r.tick=tick;

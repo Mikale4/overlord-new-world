@@ -1116,6 +1116,7 @@ export class Game {
     if (S.coop) this.coop?.away?.hourly(); // the members who are offline: what their characters do this hour (game/coopaway.js)
     if (S.coop) this.coop?.hire?.hourly(); // commissions between players: days paid, contracts run out (game/coophire.js)
     if (this.runsWorld()) this.worldHourly(hour);
+    else if (S.companions.frieren && S.npcs.frieren?.inParty) travelHour(this,hour);
     this.careersHourly();
     this.lairHourly();
     this.nazarickHourly();
@@ -3176,12 +3177,18 @@ export class Game {
     if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
+    if (n.id === 'frieren' && this.coop?.online) {
+      return this.coop.frieren.talk(ent, () => this.openNpcTalk(n, ent));
+    }
+    this.openNpcTalk(n, ent);
+  }
+  openNpcTalk(n, ent) {
     if (ent) ent.talking = true;
     this.talkingEnt = ent;
     if (!n.met) { n.met = true; }
     this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
   }
-  endTalk() { if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
+  endTalk() { this.coop?.frieren?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
   // A conversation that turns into something done together (game/convo.js option `scene`, game/scenes.js s_talk_*):
   // the talk window closes and the scene plays where you stand. Returns why it cannot happen now, or null.
   talkScene(id, n) {
@@ -3591,7 +3598,7 @@ export class Game {
   }
 
   enableFrieren() {
-    if (this.S?.npcs && !this.S.coop) spawnFrieren(this.S);
+    if (this.S?.npcs && (!this.S.coop || this.coop?.host)) spawnFrieren(this.S);
   }
   // ------------------------------------------------------------------ party
   recruit(n, wage = 0) {
@@ -3599,6 +3606,10 @@ export class Game {
     if (n.lairNPC && S.lair?.lost) return `"I answer to ${S.companions[S.lair.lost.by]?.name || 'someone else'} now."`;
     if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
     const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'alchemist', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
+    if (n.id === 'frieren' && S.coop) {
+      if (n.inParty || (!n.traveler && !S.companions[n.id])) return 'Frieren is traveling with someone else.';
+      n.fellow = this.coop.meKey || this.coop.me()?.key;
+    }
     if (n.traveler) {
       S.companions[n.id]=n.traveler;
       delete n.traveler;
@@ -3626,6 +3637,8 @@ export class Game {
     const n = S.npcs[id];
     if (n) { n.inParty = false; }
     if (id==='frieren' && n && !n.guildNPC && S.companions[id]) {
+      delete n.fellowBuild;
+      delete n.fellow;
       n.traveler=S.companions[id];
       n.traveler.waitAt=null;
       n.until=0;

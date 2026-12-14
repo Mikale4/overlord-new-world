@@ -1,4 +1,4 @@
-import { spawnFrieren, available, collect, chestKey, travelHour } from '../js/sim/frieren.js';
+import { study, spawnFrieren, available, collect, chestKey, travelHour } from '../js/sim/frieren.js';
 import { estimate } from '../js/rpg/presence.js';
 import { Entities } from '../js/game/entities.js';
 import test from 'node:test';
@@ -210,4 +210,114 @@ test('party help keeps the loot for the player and cannot bypass a seal or open 
   assert.equal(chest.lock, 0);
   assert.equal(available(g.S, cache), false);
   assert.equal(JSON.stringify([g.S.inv, g.S.t, chest.items, chest.coin]), before);
+});
+
+import * as CS from '../js/game/coopsync.js';
+import { CoopFrieren } from '../js/game/coopfrieren.js';
+import { ITEMS } from '../js/data/items.js';
+
+test('the host serializes dialogue, rejects stale releases and frees Frieren on disconnect',()=>{
+  const g=makeGame();
+  const n=spawnFrieren(g.S), events={}, sent=[];
+  const C={host:true,on:(k,f)=>events[k]=f,listen:(k,f)=>events[k]=f,
+    send:(key,m)=>{sent.push(m);return true;},syncNow(){}};
+  g.coop={frieren:new CoopFrieren(g,C)};
+  events['frieren.ask']('A',{id:1});
+  events['frieren.ask']('B',{id:2});
+  events['frieren.done']('A',{id:0});
+  events['frieren.done']('B',{id:1});
+  assert.equal(g.coop.frieren.lock.key,'A');
+  travelHour(g,9);
+  assert.equal(n.route.tick,undefined);
+  events.left('A');
+  events['frieren.ask']('B',{id:3});
+  events['frieren.done']('B',{id:3});
+  assert.deepEqual(sent.map(m=>m.ok),[true,false,true]);
+  assert.equal(g.coop.frieren.lock,null);
+});
+
+test('co-op trade, study, sparring and timed recruitment preserve personal and shared state',()=>{
+  const g=makeGame(), S=g.S, n=spawnFrieren(S);
+  S.coop={}; g.coop={meKey:'guest',guest:true};
+  n.trust=20;
+  const host={npcs:{}};
+  const sync=()=>CS.applyWhole(host,CS.whole({npcs:S.npcs}));
+  const menu=()=>buildDialogue(g,'npc',{npc:n,ent:{}});
+  const select=(label)=>menu().opts.find(o=>o.label.startsWith(label)).fn();
+  menu().opts[0].fn();
+  n.bag=[{id:'potion_minor',n:1}];
+  S.coin=50000;
+  const coins=S.coin;
+  select('Trade for finds').opts[0].fn();
+  assert.equal(n.bag.length,0);
+  assert.equal(S.coin,coins-ITEMS.potion_minor.value);
+  const book=Object.keys(ITEMS).find(id=>ITEMS[id].teaches && study(structuredClone(n.traveler),id));
+  S.inv=[{id:book,n:1}];
+  select('Offer a tome').opts[0].fn();
+  assert.equal(CH.invCount(S.inv,book),0);
+  let fight;
+  g.startBattle=o=>{fight=o;};
+  select('Practice a duel');
+  assert.ok(fight.meta.spar && !fight.meta.lethal);
+  fight.onEnd();
+  sync();
+  const h=host.npcs.frieren;
+  assert.equal(h.trust,0);
+  assert.equal(h.chatDay,undefined);
+  assert.equal(h.sparred,undefined);
+  assert.ok(h.traveler.learned.includes(ITEMS[book].teaches));
+  n.trust=20;
+  select('Travel together');
+  sync();
+  assert.ok(h.inParty && !h.traveler);
+  assert.equal(h.fellow,'guest');
+  S.t+=72*HOUR;
+  travelHour({S:{...host,t:S.t,companions:{}},mode:'explore'},7);
+  assert.ok(h.inParty);
+  travelHour(g,7);
+  sync();
+  assert.ok(h.traveler && !h.inParty && !h.fellow);
+  assert.ok(h.traveler.learned.includes(ITEMS[book].teaches));
+});
+
+test('an offline three-day hire expires once and an old personal save cannot duplicate her',()=>{
+  const g=makeGame(), S=g.S, n=spawnFrieren(S);
+  S.coop={};
+  const C=g.coop={meKey:'guest',on(){},listen(){}};
+  const manager=new CoopFrieren(g,C);
+  assert.equal(g.recruit(n),null);
+  n.until=S.t+72*HOUR;
+  manager.snapshot(S);
+  const remote={npcs:{},companions:{},party:[],t:n.until};
+  CS.applyWhole(remote,CS.whole({npcs:S.npcs}));
+  const old=structuredClone(remote);
+  manager.reconcile(old);
+  assert.deepEqual(old.party,['frieren']);
+  assert.equal(CH.totalLevel(old.companions.frieren),65);
+  travelHour({S:remote,coop:{connOf:()=>true}},7);
+  assert.ok(remote.npcs.frieren.inParty);
+  travelHour({S:remote,coop:{connOf:()=>null}},8);
+  assert.ok(remote.npcs.frieren.traveler);
+  CS.applyWhole(old,CS.whole(remote));
+  manager.reconcile(old);
+  assert.deepEqual(old.party,[]);
+  assert.equal(old.companions.frieren,undefined);
+});
+
+test('guild and permanent party invitations work for an online guest',()=>{
+  for(const guild of [true,false]){
+    const g=makeGame(), S=g.S, n=spawnFrieren(S);
+    S.coop={}; g.coop={meKey:'guest'};
+    n.trust=50;
+    if(guild) {
+      S.guild={members:[]};
+      g.guildHome=()=>({place:'carne'});
+      g.assignGuildRooms=()=>{};
+    }
+    const label=guild?'Join my guild':'Join my party';
+    buildDialogue(g,'npc',{npc:n,ent:{}}).opts.find(o=>o.label===label).fn();
+    assert.equal(n.fellow,'guest');
+    assert.ok(S.companions.frieren && !n.traveler);
+    assert.ok(guild ? S.guild.members.includes(n.id) : S.party.includes(n.id) && n.until===0);
+  }
 });

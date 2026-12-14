@@ -272,14 +272,14 @@ function scholarTalk(g,n,ent,back) {
     return reply(text);
   }}));
   const books=[...new Set(S.inv.map(i=>i.id))].filter(k=>ITEMS[k]?.teaches);
-  if(!S.coop && books.length) opts.push({label:'Offer a tome',fn:()=>({who:n.name,text:'May I see the first page?',opts:[
+  if(c && books.length) opts.push({label:'Offer a tome',fn:()=>({who:n.name,text:'May I see the first page?',opts:[
     ...books.map(id=>({label:ITEMS[id].name,fn:()=>{
       if(!CH.invCount(S.inv,id) || !study(c,id)) return reply('Keep it. I can’t learn anything new from this one.');
       CH.invRemove(S.inv,id,1);
       remember(n,day,'Shared '+ITEMS[id].name,{aff:10,trust:8});
       return reply('Oh. I haven’t seen this variation before. Thank you.');
     }})),again]})});
-  if(!S.coop && n.bag.length) opts.push({label:'Trade for finds',fn:()=>({who:n.name,text:'My bag is getting rather heavy.',opts:[
+  if(n.bag.length) opts.push({label:'Trade for finds',fn:()=>({who:n.name,text:'My bag is getting rather heavy.',opts:[
     ...n.bag.map(({id})=>{
       const price=ITEMS[id].value || 1;
       return {label:ITEMS[id].name+' · '+fmtCoins(price),off:S.coin<price,fn:()=>{
@@ -293,7 +293,7 @@ function scholarTalk(g,n,ent,back) {
       S.player.learned.push('flower_field');
       return reply('Start with just one petal. Now give it some company.\n\nLearned Flower Field.');
     }});
-  if(!n.inParty && !S.coop) {
+  if(!n.inParty && c) {
     if(n.trust>=10 && n.sparred!==day) opts.push({label:'Practice a duel',fn:()=>{
       n.sparred=day;g.endTalk();
       const foe=unitFromChar(structuredClone(c),'enemy',{uid:'frieren'});
@@ -304,6 +304,7 @@ function scholarTalk(g,n,ent,back) {
     }});
     if(!n.guildNPC && S.guild && n.trust>=45 && S.player.karma>=-100) opts.push({label:'Join my guild',fn:()=>{
       if(!n.traveler || S.guild.members.includes(n.id)) return null;
+      if(S.coop) n.fellow=g.coop.meKey || g.coop.me()?.key;
       S.companions[n.id]=n.traveler; delete n.traveler;
       S.made[n.id]={method:'guild',job:null,types:['fighter'],pending:0,upkeep:0,mpReserve:0,made:S.t,story:true};
       Object.assign(n,g.guildHome(),{guildNPC:true,sched:'guild',role:'guild_npc',bed:0});

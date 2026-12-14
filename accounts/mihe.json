@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Aisha",
-    "lvl": 23,
+    "lvl": 25,
     "race": "Ghost",
     "date": "11th of the Lower Fire Month",
-    "time": "9:04 am",
+    "time": "9:26 am",
     "day": 11,
-    "real": 1797236404321,
+    "real": 1797236594244,
     "place": "E-Rantel",
-    "ver": "mxn05gtde62772"
+    "ver": "mxn09jd0709e3c"
    },
-   "ver": "mxn05gtde62772",
-   "real": 1797236404321,
-   "dsha": "d0755db42659ccf848be878680bfeb827be93e15"
+   "ver": "mxn09jd0709e3c",
+   "real": 1797236594244,
+   "dsha": "9214dfd05e81d98c8ad5e0bb76f7d4e3d5fac28c"
   },
   "auto2": {
    "meta": {

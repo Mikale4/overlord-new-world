@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Aisha",
-    "lvl": 17,
+    "lvl": 19,
     "race": "Ghost",
-    "date": "5th of the Lower Fire Month",
-    "time": "8:31 am",
-    "day": 5,
-    "real": 1797221853623,
-    "place": "Katze Plains",
-    "ver": "mxmrhlfb0b70db"
+    "date": "6th of the Lower Fire Month",
+    "time": "12:00 am",
+    "day": 6,
+    "real": 1797222066364,
+    "place": "Eastern Hills",
+    "ver": "mxmrm5ksc0fc9f"
    },
-   "ver": "mxmrhlfb0b70db",
-   "real": 1797221853623,
-   "dsha": "326f6a564c6f9d2d71c2cee1d45b03e9c95c809a"
+   "ver": "mxmrm5ksc0fc9f",
+   "real": 1797222066364,
+   "dsha": "49249b895ced1fbc9d12d90f5efb9802efd6c579"
   },
   "auto2": {
    "meta": {

@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Aisha",
-    "lvl": 16,
+    "lvl": 17,
     "race": "Ghost",
     "date": "5th of the Lower Fire Month",
-    "time": "8:16 am",
+    "time": "8:31 am",
     "day": 5,
-    "real": 1797221708003,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxmreh2b0ec31d"
+    "real": 1797221853623,
+    "place": "Katze Plains",
+    "ver": "mxmrhlfb0b70db"
    },
-   "ver": "mxmreh2b0ec31d",
-   "real": 1797221708003,
-   "dsha": "d64d2aeccc8954cc69d5831011b14d9f0d734833"
+   "ver": "mxmrhlfb0b70db",
+   "real": 1797221853623,
+   "dsha": "326f6a564c6f9d2d71c2cee1d45b03e9c95c809a"
   },
   "auto2": {
    "meta": {

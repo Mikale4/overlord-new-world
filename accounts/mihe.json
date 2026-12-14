@@ -74,6 +74,22 @@
     "lvl": 14,
     "race": "Angel",
     "date": "7th of the Lower Fire Month",
+    "time": "11:49 am",
+    "day": 7,
+    "real": 1797199347383,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxme37hz80a216"
+   },
+   "ver": "mxme37hz80a216",
+   "real": 1797199347383,
+   "dsha": "be4c2241e7c28983ba937f2abd2e37b4bc36997c"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Maya",
+    "lvl": 14,
+    "race": "Angel",
+    "date": "7th of the Lower Fire Month",
     "time": "11:41 am",
     "day": 7,
     "real": 1797198998794,
@@ -83,22 +99,6 @@
    "ver": "mxmdvqiydc1d11",
    "real": 1797198998794,
    "dsha": "f4d48947985c09ce274aca7d3f2a0a71675ca59c"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Maya",
-    "lvl": 11,
-    "race": "Angel",
-    "date": "6th of the Lower Fire Month",
-    "time": "9:22 pm",
-    "day": 6,
-    "real": 1797183059257,
-    "place": "Eastern Hills",
-    "ver": "mxm4e3i1ba8ad2"
-   },
-   "ver": "mxm4e3i1ba8ad2",
-   "real": 1797183059257,
-   "dsha": "7e00e9ce1ab7ec3d0532cd171bf51463f9c8a800"
   }
  }
 }

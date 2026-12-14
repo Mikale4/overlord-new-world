@@ -309,6 +309,7 @@ function folkHumanoid(sp) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   if (L.ghost) { mat.transparent = true; mat.opacity = 0.62; } // a ghost is half seen through
   const F = rigFolk(built, mat), J = F.joints;
+  if (sp.metal === 'crescent' && F.weapon) F.weapon.rotation.z = .26; // keep the crescent clear of the ear and cape
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body); body.add(F.root); body.scale.setScalar(sc);
   root.userData.rig = {
@@ -1149,7 +1150,11 @@ function travellingElf() {
 }
 
 export function presetModel(name, o = {}) {
-  if (name === 'frieren') return travellingElf();
+  if (name === 'frieren') {
+    if (!DETAILED) return travellingElf();
+    return humanoid({race:'elf', sex:'f', canon:'frieren', weapon:'staff', metal:'crescent',
+      hair:0xdddaf0, skin:0xffdfcb, armor:'cloth', armorCol:0xfffbf4, scale:.91});
+  }
   if (name === 'wolf' || name === 'dire_wolf' || name === 'hell_hound' || name === 'boar' || name === 'hamster' || name === 'soul_eater' || name === 'horse' || name === 'roach' || name === 'roach_king' || name === 'frost_dragon' || name === 'skeletal_dragon') return quadruped(name, o.look?.scale && !o.scale ? { ...o, scale: o.look.scale } : o);
   if (name === 'horror') return horror(o.scale || 6);
   const p = PRESETS[name] || PRESETS.bandit;

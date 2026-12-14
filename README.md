@@ -4315,6 +4315,9 @@ have moved on if you arrive late. Approach facing her within 11 blocks with a cl
 line of sight. The flower scene plays once per player. Skip has the same outcome.
 In solo worlds the flowers remain on open grass. In co-op the display is local.
 
+With Detailed models enabled, Frieren uses the articulated 2.4 cm voxel rig.
+Turning it off selects her original model.
+
 Her level 65 elf build, 42 starting abilities, equipment, dialogue, routes and
 balance are this game's interpretation. Her prior companions appear in memories
 only. Ask about her travels once a day for 5 trust, or offer an unfamiliar usable

@@ -84,3 +84,30 @@ test('the Dark Young builds with goat legs, a jaw, and jointed tentacles that ca
   const box = new THREE.Box3().setFromObject(B.body);
   assert.ok(box.min.y > -0.05 && box.min.y < 0.1, 'feet on the ground ' + box.min.y);
 });
+
+test('Frieren uses the articulated staff rig up close and can still use classic graphics', async () => {
+  const { presetModel, setDetailedPeople, detailedPeople, animate, playAction } = await import('../js/render/models.js');
+  const prior = detailedPeople();
+  try {
+    setDetailedPeople(true);
+    const mage = presetModel('frieren'), rig = mage.userData.rig;
+    assert.equal(mage.userData.spec.canon, 'frieren');
+    assert.ok(rig.foreL && rig.foreR && rig.shinL && rig.shinR);
+    assert.equal(rig.rWeapon.parent, rig.rHand);
+    assert.ok(tris(rig.rWeapon) > 0);
+    for (const act of ['raise', 'cast']) {
+      playAction(mage, act, 1);
+      for (let i = 0; i < 30; i++) {
+        animate(mage, 1/30, 'idle');
+        mage.updateMatrixWorld(true);
+        assert.ok(rig.rWeapon.matrixWorld.elements.every(Number.isFinite));
+      }
+    }
+    setDetailedPeople(false);
+    const classic = presetModel('frieren');
+    assert.equal(classic.userData.weapon, 'staff');
+    assert.ok(!classic.userData.rig.foreR);
+  } finally {
+    setDetailedPeople(prior);
+  }
+});

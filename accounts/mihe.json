@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Aisha",
-    "lvl": 8,
+    "lvl": 9,
     "race": "Ghost",
-    "date": "1st of the Lower Fire Month",
-    "time": "11:14 pm",
-    "day": 1,
-    "real": 1797211666162,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxmlf8qa25903d"
+    "date": "2nd of the Lower Fire Month",
+    "time": "12:00 am",
+    "day": 2,
+    "real": 1797211918220,
+    "place": "E-Rantel",
+    "ver": "mxmlkn7w24de2f"
    },
-   "ver": "mxmlf8qa25903d",
-   "real": 1797211666162,
-   "dsha": "b0884a26c4b2ab650d26288f5b26823ec092d0d9"
+   "ver": "mxmlkn7w24de2f",
+   "real": 1797211918220,
+   "dsha": "3c77c467f0292893574cc5b598b4b853d6810e75"
   },
   "auto2": {
    "meta": {

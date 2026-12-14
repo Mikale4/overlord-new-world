@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Aisha",
-    "lvl": 5,
+    "lvl": 6,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "10:01 pm",
+    "time": "10:54 pm",
     "day": 1,
-    "real": 1797211082356,
+    "real": 1797211408990,
     "place": "Eastern Hills",
-    "ver": "mxml2q9g342222"
+    "ver": "mxml9qamad7c0b"
    },
-   "ver": "mxml2q9g342222",
-   "real": 1797211082356,
-   "dsha": "c4cd29f8c53dee7fc5413c2f65ad0753c441c6ab"
+   "ver": "mxml9qamad7c0b",
+   "real": 1797211408990,
+   "dsha": "5398df9c29fda2e97b4af0496ab059f777f3c4ec"
   },
   "auto2": {
    "meta": {

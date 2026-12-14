@@ -47,7 +47,7 @@ test('a dragon wears only rings and an amulet, fights with claws and teeth, and 
   for (const cls of BASE_CLASSES) assert.equal(CH.classAllowed('frost_dragon', cls), !shut.includes(cls), cls);
   assert.match(CH.classStatus(d, 'gunner').why || '', /No hands to load and fire a gun/);
   assert.match(CH.classStatus(d, 'bard').why || '', /\S/, 'a bard is closed to it, and says why');
-  for (const id of ['volley', 'aimed_shot', 'two_weapon']) assert.match(CH.handsNeed(d, id) || '', /No hands/, id);
+  for (const id of ['volley', 'aimed_shot', 'two_weapon', 'steady_draw']) assert.match(CH.handsNeed(d, id) || '', /no hands/i, id);
   assert.equal(CH.disguiseLevel(d), 0, 'nothing hides a dragon');
 });
 

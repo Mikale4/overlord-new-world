@@ -94,6 +94,7 @@ export const POOLS = {
   aimed_shot: ['aimed_shot', 'twin_arrows', 'hunting_arrow'],
   keen_eye: ['keen_eye', 'eagle_eye', 'woodcraft'],
   two_weapon: ['two_weapon', 'ambidextrous_guard', 'weapon_finesse'],
+  steady_draw: ['steady_draw', 'stave_guard', 'weapon_finesse'],
   standoff: ['standoff', 'hide_in_brush', 'field_dressing'],
   hunters_mark: ['hunters_mark', 'flush_out', 'predators_focus'],
   pinning_shot: ['pinning_shot', 'hamstring_shot', 'blinding_shot'],

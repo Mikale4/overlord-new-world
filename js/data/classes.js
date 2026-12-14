@@ -13,7 +13,7 @@ export const CLASSES = {
     grants: { 1: ['cleave', 'charge', 'brawn'], 3: ['war_cry'], 5: ['whirlwind'], 8: ['ability_boost'], 11: ['fortress'] },
     desc: 'Raw strength and aggression with big weapons. Hits several foes at once.' },
   ranger: { name: 'Ranger', tier: 'base', max: 15, hp: 7, mp: 0, sp: 2, bab: 0.5, growth: { dex: 0.55, wis: 0.2, con: 0.2 }, armor: 'medium', weapons: 'martial',
-    grants: { 1: ['aimed_shot', 'keen_eye', 'two_weapon', 'standoff'], 2: ['hunters_mark'], 4: ['pinning_shot'], 7: ['volley'], 9: ['two_weapon_mastery'], 10: ['evasion'] },
+    grants: { 1: ['aimed_shot', 'keen_eye', 'steady_draw', 'standoff'], 2: ['hunters_mark'], 4: ['pinning_shot'], 7: ['volley'], 9: ['two_weapon_mastery'], 10: ['evasion'] },
     desc: 'Bow and blade in the wilds. Tracks game and herbs; deadly at range.' },
   thief: { name: 'Thief', tier: 'base', max: 15, hp: 6, mp: 0, sp: 2, bab: 0.45, growth: { dex: 0.55, cha: 0.2, int: 0.15 }, armor: 'light', weapons: 'simple',
     grants: { 1: ['backstab', 'nimble'], 2: ['steal', 'two_weapon'], 3: ['poison_blade'], 5: ['smoke_bomb'], 8: ['evasion'], 12: ['two_weapon_mastery'] },

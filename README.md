@@ -1037,7 +1037,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   adamantite. Hand wraps and knuckles add to bare-fist damage.
 - **A weapon in each hand** (Two-Weapon Fighting; the rules are this game's own). The off-hand slot takes a shield,
   or for some classes a second weapon:
-  - **Who can:** a Ranger from level 1, a Thief from 2, a Gunner from 6 (a pistol in each hand) and a Samurai from 5.
+  - **Who can:** a Thief from level 2, a Gunner from 6 (a pistol in each hand) and a Samurai from 5. Not a Ranger at
+    level 1: a bow takes both hands, so the Ranger's first-level slot is **Steady Draw** instead, one of Steady Draw
+    (+10% weapon damage and +4 Accuracy), Stave Guard (+2 Defence, +3 Evasion) or Weapon Finesse (+4 Accuracy, +4%
+    critical chance). Steady Draw and Stave Guard work only with a bow or other ranged weapon in hand, and both are
+    this game's own. A ranger who rolled Two-Weapon Fighting or Off-Hand Parry in that slot before keeps it. A Ranger
+    whose level-9 roll lands on Two-Weapon Mastery can hold two weapons from then on.
     Among the advanced classes: an Assassin, a Ninja or a Berserker from level 1, and a Sword Master from 4.
   - **What pairs:** one-handed melee weapons go together (a sword and a dagger, two hand axes, two stilettos), and a
     pistol goes with a pistol. Two-handed weapons, bows, wands and hand wraps never go in the off hand. If the main

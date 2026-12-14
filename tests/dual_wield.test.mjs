@@ -17,7 +17,7 @@ const char = (cls, lvl = 1, equip = {}) => {
 };
 
 test('only the trained may hold a weapon in the off hand', () => {
-  const trained = { ranger: 1, thief: 2, gunner: 6 };
+  const trained = { thief: 2, gunner: 6 }; // (not a ranger: a bow takes both hands)
   for (const [cls, lvl] of Object.entries(trained)) {
     assert.ok(CH.canDualWield(char(cls, lvl)), `${cls} ${lvl}`);
     if (lvl > 1) assert.ok(!CH.canDualWield(char(cls, lvl - 1)), `${cls} ${lvl - 1} is not yet trained`);
@@ -26,13 +26,15 @@ test('only the trained may hold a weapon in the off hand', () => {
   const f = char('fighter', 5, { main: 'longsword_iron' });
   assert.match(CH.equipProblem(f, 'dagger_iron', 'off'), /Two-Weapon Fighting/);
   // every class that grants it has the passive in its grants, and the grants exist
-  for (const k of ['ranger', 'thief', 'gunner', 'samurai', 'berserker', 'swordmaster', 'assassin', 'ninja']) {
+  // (not the Ranger: a bow takes both hands, so its level-1 slot is Steady Draw)
+  assert.ok(!Object.values(CLASSES.ranger.grants).flat().includes('two_weapon'));
+  for (const k of ['thief', 'gunner', 'samurai', 'berserker', 'swordmaster', 'assassin', 'ninja']) {
     assert.ok(Object.values(CLASSES[k].grants).flat().includes('two_weapon'), k);
   }
 });
 
 test('which weapons pair up: one-handed melee with melee, a pistol with a pistol', () => {
-  const r = char('ranger', 3, { main: 'longsword_iron' });
+  const r = char('thief', 3, { main: 'longsword_iron' });
   assert.equal(CH.equipProblem(r, 'dagger_iron', 'off'), null);
   assert.equal(CH.equipProblem(r, 'shortsword_iron', 'off'), null);
   assert.match(CH.equipProblem(r, 'greatsword_iron', 'off'), /both hands/);
@@ -50,7 +52,7 @@ test('which weapons pair up: one-handed melee with melee, a pistol with a pistol
 });
 
 test('equipping: the off-hand weapon goes back to the pack when the main hand no longer fits it', () => {
-  const r = char('ranger', 3), inv = [];
+  const r = char('thief', 3), inv = [];
   for (const id of ['longsword_iron', 'dagger_iron', 'greatsword_iron', 'iron_shield']) CH.invAdd(inv, id, 1);
   assert.equal(CH.equipItem(r, inv, 'longsword_iron'), null);
   assert.equal(CH.equipItem(r, inv, 'dagger_iron', 'off'), null);
@@ -76,7 +78,7 @@ test('equipping: the off-hand weapon goes back to the pack when the main hand no
 });
 
 test("the off hand on the sheet: its own dice, half the damage bonus and −10 accuracy; Mastery lifts both", () => {
-  const r = char('ranger', 3, { main: 'longsword_iron', off: 'dagger_iron' }), d = CH.derived(r);
+  const r = char('thief', 3, { main: 'shortsword_iron', off: 'dagger_iron' }), d = CH.derived(r);
   assert.ok(d.offhand, 'an off-hand blow');
   assert.equal(d.offhand.name, 'Iron Dagger');
   assert.deepEqual(d.offhand.dmg, [2, 5]);
@@ -84,23 +86,23 @@ test("the off hand on the sheet: its own dice, half the damage bonus and −10 a
   assert.equal(d.offhand.dtype, 'pierce');
   assert.equal(Math.round(d.offhand.acc), Math.round(d.acc - 10));
   assert.ok(d.offhand.crit > d.crit, "the dagger's own critical chance");
-  const r2 = char('ranger', 3, { main: 'longsword_iron' });
+  const r2 = char('thief', 3, { main: 'shortsword_iron' });
   assert.equal(CH.derived(r2).offhand, null);
-  // Two-Weapon Mastery (ranger 9): no penalty, the whole bonus
-  const m = char('ranger', 9, { main: 'longsword_iron', off: 'dagger_iron' }), dm = CH.derived(m);
+  // Two-Weapon Mastery (thief 12): no penalty, the whole bonus
+  const m = char('thief', 12, { main: 'shortsword_iron', off: 'dagger_iron' }), dm = CH.derived(m);
   assert.ok(dm.offhand.master);
   assert.equal(Math.round(dm.offhand.acc), Math.round(dm.acc));
   // a shield is not an off-hand weapon
-  const s = char('ranger', 3, { main: 'longsword_iron', off: 'iron_shield' });
+  const s = char('thief', 3, { main: 'longsword_iron', off: 'iron_shield' });
   assert.equal(CH.derived(s).offhand, null);
   assert.ok(CH.derived(s).shield);
   // the preview shows the off-hand blow appearing
-  const r3 = char('ranger', 3, { main: 'longsword_iron' });
+  const r3 = char('thief', 3, { main: 'longsword_iron' });
   assert.ok(CH.equipPreview(r3, 'dagger_iron', 'off').diffs.some((x) => x.k === 'offhand'));
 });
 
 test('in battle a plain Attack strikes twice; a counter or free strike does not', () => {
-  const r = char('ranger', 3, { main: 'longsword_iron', off: 'dagger_iron' });
+  const r = char('thief', 3, { main: 'longsword_iron', off: 'dagger_iron' });
   const u = unitFromChar(r, 'ally'), g = unitFromMonster('goblin', 'enemy', { lvl: 1 });
   const b = new Battle({ grid: grid(), seed: 3, allies: [u], enemies: [g], inv: [] });
   u.x = 4; u.z = 4; u.fx = 1; u.fz = 0; g.x = 5; g.z = 4; g.fx = -1; g.fz = 0; g.hp = g.maxHp = 99999;
@@ -128,7 +130,7 @@ test('in battle a plain Attack strikes twice; a counter or free strike does not'
 });
 
 test('the AI counts the second blow when it weighs a plain Attack', () => {
-  const two = unitFromChar(char('ranger', 3, { main: 'longsword_iron', off: 'dagger_iron' }), 'ally');
+  const two = unitFromChar(char('thief', 3, { main: 'longsword_iron', off: 'dagger_iron' }), 'ally');
   const g = unitFromMonster('goblin', 'enemy', { lvl: 1 });
   const b = new Battle({ grid: grid(), seed: 3, allies: [two], enemies: [g], inv: [] });
   two.x = 4; two.z = 4; g.x = 5; g.z = 4;

@@ -584,6 +584,11 @@ export class Game {
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
     // someone of the story who joined before skills were rolled keeps the story's kit (character.js rollsOn)
     for (const [id, c] of Object.entries(S.companions || {})) if (STORY_RECRUITS[id] && c?.classes) c.fixedKit = true;
+    // the Ranger's level-1 Two-Weapon slot became Steady Draw (a bow takes both hands): what a ranger rolled there is kept
+    for (const c of [S.player, ...Object.values(S.companions || {})]) {
+      const r = c?.rolls;
+      if (r && 'ranger:two_weapon' in r) { r['ranger:steady_draw'] ??= r['ranger:two_weapon']; delete r['ranger:two_weapon']; }
+    }
     // the Codex of Unmaking gives spent attribute points back now: anyone who read it before that, and is still choosing
     // the levels again, gets theirs back once (character.js refundAttrs; c.born is kept from then on)
     const P = S.player, mid = (c) => c?.classes && !c.born && (c.peak || 0) > CH.totalLevel(c);

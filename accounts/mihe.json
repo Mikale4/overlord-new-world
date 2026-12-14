@@ -71,6 +71,22 @@
   "auto2": {
    "meta": {
     "name": "Aisha",
+    "lvl": 30,
+    "race": "Ghost",
+    "date": "18th of the Lower Fire Month",
+    "time": "4:02 pm",
+    "day": 18,
+    "real": 1797238505464,
+    "place": "Arwintar: the Artisans' Quarter",
+    "ver": "mxn1ei2g44d8d4"
+   },
+   "ver": "mxn1ei2g44d8d4",
+   "real": 1797238505464,
+   "dsha": "eb369c0f44be8e4e27d64fa83254354b2c6f3342"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Aisha",
     "lvl": 23,
     "race": "Ghost",
     "date": "9th of the Lower Fire Month",
@@ -83,22 +99,6 @@
    "ver": "mxmt3nysc45edc",
    "real": 1797224562964,
    "dsha": "9f45d85cb45464e1cc57d19a3cece943a2428216"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Aisha",
-    "lvl": 15,
-    "race": "Ghost",
-    "date": "4th of the Lower Fire Month",
-    "time": "12:32 am",
-    "day": 4,
-    "real": 1797218212401,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxmpbju9259160"
-   },
-   "ver": "mxmpbju9259160",
-   "real": 1797218212401,
-   "dsha": "1d4249b843bd7e66812ea7f9f0522973fbc8d84f"
   }
  }
 }

@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Aisha",
-    "lvl": 7,
+    "lvl": 8,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "11:00 pm",
+    "time": "11:14 pm",
     "day": 1,
-    "real": 1797211569912,
-    "place": "Eastern Hills",
-    "ver": "mxmld6go430cec"
+    "real": 1797211666162,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxmlf8qa25903d"
    },
-   "ver": "mxmld6go430cec",
-   "real": 1797211569912,
-   "dsha": "449102a0db1e11fa550f00a49e4dfaf51a5f32d3"
+   "ver": "mxmlf8qa25903d",
+   "real": 1797211666162,
+   "dsha": "b0884a26c4b2ab650d26288f5b26823ec092d0d9"
   },
   "auto2": {
    "meta": {

@@ -123,19 +123,16 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 
 Done, and deployed:
 - Rolls for racial class lines (commit `7347f03c`, "Racial class levels are rolled too").
-- The Ranger's level-1 passive slot. It used to be Two-Weapon Fighting, rolled against Off-Hand Parry and Weapon
-  Finesse, which is useless for an archer because every bow is two-handed. It is now **Steady Draw**, rolled against
-  **Stave Guard** and Weapon Finesse. Steady Draw and Stave Guard are new, in `js/data/roll_skills.js`, and work only
-  with a ranged weapon in hand.
-  - `game.js loadState` moves an old `rolls['ranger:two_weapon']` to `rolls['ranger:steady_draw']`, keeping what was
-    rolled.
-  - Story ranger Imina now has Steady Draw.
-  - The dual-wield tests use a thief instead of a ranger.
-
-Known follow-up, not done (the owner asked only for the level-1 slot): Ranger 9 still teaches Two-Weapon Mastery,
-rolled against Deadly Precision and Swift Hunter. Mastery also lets a ranger dual-wield, which an archer rarely
-wants. If the owner agrees, give it a bow-minded slot the same way: a new own skill in `classes.js`, a pool in
-`rolls.js`, a save migration, and tests.
+- The Ranger's two dual-wield slots now suit a bow, since every bow is two-handed:
+  - Level 1 was Two-Weapon Fighting, rolled against Off-Hand Parry and Weapon Finesse. It is now **Steady Draw**,
+    rolled against **Stave Guard** and Weapon Finesse.
+  - Level 9 was Two-Weapon Mastery. It is now **Bow Mastery**, rolled against Deadly Precision and Swift Hunter.
+  - The three new passives are in `js/data/roll_skills.js`, are this game's own, and work only with a ranged weapon in
+    hand.
+  - `game.js loadState` moves old `rolls['ranger:two_weapon']` and `rolls['ranger:two_weapon_mastery']` to the new
+    keys, keeping what was rolled.
+  - Story ranger Imina now has the bow passives.
+  - The dual-wield tests use a thief, and check that no Ranger slot teaches anything for two weapons.
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { CLASSES } from '../js/data/classes.js';
+import { ABILITIES } from '../js/data/abilities.js';
 import { STORY_RECRUITS } from '../js/data/story_recruits.js';
 
 const grid = (w = 11, h = 9) => ({ w, h, ox: 0, oz: 0, height: new Int16Array(w * h).fill(20), blocked: new Uint8Array(w * h), water: new Uint8Array(w * h), blockH: new Float32Array(w * h) });
@@ -27,7 +28,7 @@ test('only the trained may hold a weapon in the off hand', () => {
   assert.match(CH.equipProblem(f, 'dagger_iron', 'off'), /Two-Weapon Fighting/);
   // every class that grants it has the passive in its grants, and the grants exist
   // (not the Ranger: a bow takes both hands, so its level-1 slot is Steady Draw)
-  assert.ok(!Object.values(CLASSES.ranger.grants).flat().includes('two_weapon'));
+  assert.ok(!Object.values(CLASSES.ranger.grants).flat().some((x) => ABILITIES[x]?.mods?.twoWeapon), 'a ranger is taught nothing for two weapons');
   for (const k of ['thief', 'gunner', 'samurai', 'berserker', 'swordmaster', 'assassin', 'ninja']) {
     assert.ok(Object.values(CLASSES[k].grants).flat().includes('two_weapon'), k);
   }

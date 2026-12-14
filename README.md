@@ -1041,8 +1041,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     level 1: a bow takes both hands, so the Ranger's first-level slot is **Steady Draw** instead, one of Steady Draw
     (+10% weapon damage and +4 Accuracy), Stave Guard (+2 Defence, +3 Evasion) or Weapon Finesse (+4 Accuracy, +4%
     critical chance). Steady Draw and Stave Guard work only with a bow or other ranged weapon in hand, and both are
-    this game's own. A ranger who rolled Two-Weapon Fighting or Off-Hand Parry in that slot before keeps it. A Ranger
-    whose level-9 roll lands on Two-Weapon Mastery can hold two weapons from then on.
+    this game's own. Ranger 9 is **Bow Mastery** in the same way (+1 range, +10% weapon damage and +5% critical chance
+    with a ranged weapon in hand; this game's own), one of Bow Mastery, Deadly Precision or Swift Hunter. A ranger who
+    rolled Two-Weapon Fighting, Off-Hand Parry or Two-Weapon Mastery in those slots before keeps it.
     Among the advanced classes: an Assassin, a Ninja or a Berserker from level 1, and a Sword Master from 4.
   - **What pairs:** one-handed melee weapons go together (a sword and a dagger, two hand axes, two stilettos), and a
     pistol goes with a pistol. Two-handed weapons, bows, wands and hand wraps never go in the off hand. If the main
@@ -1054,8 +1055,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the off-hand weapon's own damage, damage type, critical chance and enchantment, half your damage bonus, and −10
     Accuracy. Counter-attacks and free strikes are single blows, and so are techniques and spells. The off hand
     swings from the left in the battle view. The auto-battle AI counts the second blow when it weighs a plain Attack.
-  - **Two-Weapon Mastery** removes the Accuracy penalty and gives the full damage bonus. A Ranger gets it at 9, a Thief
-    at 12, an Assassin at 6 and a Ninja at 7.
+  - **Two-Weapon Mastery** removes the Accuracy penalty and gives the full damage bonus. A Thief gets it at 12, an
+    Assassin at 6 and a Ninja at 7.
   - The character sheet lists the off-hand blow under the weapon. Your figure, and any companion's, carries the second
     weapon in the left hand. Tests: `tests/dual_wield.test.mjs`.
   - **Clementine** joins with a stiletto in each hand, as in the anime. As a Thief and Assassin she has Mastery. If

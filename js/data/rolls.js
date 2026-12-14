@@ -100,6 +100,7 @@ export const POOLS = {
   pinning_shot: ['pinning_shot', 'hamstring_shot', 'blinding_shot'],
   volley: ['volley', 'piercing_arrow', 'barrage'],
   two_weapon_mastery: ['two_weapon_mastery', 'deadly_precision', 'swift_hunter'],
+  bow_mastery: ['bow_mastery', 'deadly_precision', 'swift_hunter'],
   // Thief
   backstab: ['backstab', 'dirty_strike', 'throat_slit'],
   nimble: ['nimble', 'quick_fingers', 'light_feet'],

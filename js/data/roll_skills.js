@@ -50,6 +50,7 @@ export const ROLL_SKILLS = {
   // ---------------- Two weapons (Ranger, Thief, Samurai, Gunner, Berserker, Swordmaster, Assassin, Ninja) ----------------
   // the Ranger's bow slot (a bow takes both hands, so a ranger is not taught Two-Weapon Fighting)
   steady_draw: { name: 'Steady Draw', kind: 'passive', school: W, mods: { when: 'ranged', atkPct: 0.1, acc: 4 }, desc: 'While you hold a bow (or any ranged weapon): you draw to the ear and hold until the shot is sure. Weapon damage +10% and +4 Accuracy.' },
+  bow_mastery: { name: 'Bow Mastery', kind: 'passive', school: W, mods: { when: 'ranged', range: 1, atkPct: 0.1, crit: 5 }, desc: 'While you hold a bow (or any ranged weapon): years of the draw have made it part of you. +1 range, weapon damage +10% and +5% critical chance.' },
   stave_guard: { name: 'Stave Guard', kind: 'passive', school: W, mods: { when: 'ranged', def: 2, eva: 3 }, desc: 'While you hold a bow (or any ranged weapon): you turn blows aside with the stave and give ground as you shoot. +2 Defence and +3 Evasion.' },
   ambidextrous_guard: { name: 'Off-Hand Parry', kind: 'passive', school: W, mods: { def: 2, counter: 0.1 }, desc: 'You keep the off hand for parrying, not for a second weapon: +2 Defence, and a 10% chance to strike back at anyone who hits you in melee.' },
   weapon_finesse: { name: 'Weapon Finesse', kind: 'passive', school: W, mods: { acc: 4, crit: 4 }, desc: 'One weapon, used well: +4 Accuracy and +4% critical chance.' },

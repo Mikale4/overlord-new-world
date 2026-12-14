@@ -14,6 +14,7 @@
 // nearby can join a fight already on (they arrive at its edge) or watch it. A player who breaks away goes alone; the
 // fight goes on for the rest. Afterwards each game pays its own player: full XP for every kill (no split), the coin
 // split evenly between the players, the items dealt out in turn.
+import { invRemove } from '../rpg/character.js';
 import { Battle, unitFromChar } from '../rpg/combat.js';
 import { esc } from '../ui/dom.js';
 import { RNG } from '../core/math.js';
@@ -55,6 +56,7 @@ export class CoopBattle {
       this.releaseTrip();
       if (this.call) { this.call.accepted = []; this.finishCall(); }
     });
+    C.on('b.final', (from,m) => this.gotFinal(from,m));
     C.on('b.start', (from, m) => this.gotStart(from, m));
     C.on('b.req', (from, m) => this.gotReq(from, m));
     C.on('b.o', (from, m) => this.gotOrder(from, m));
@@ -102,6 +104,18 @@ export class CoopBattle {
     if (!g.S) return;
     // (the owner) a turn of another player's that has waited too long: Auto plays it
     const B = g.battle, cb = B?.coop;
+    if (cb && this.view.b === B && !this.view.over) {
+      if (this.final && now >= this.final.deadline) {
+        this.applyFinal(B);
+        return;
+      }
+      if (this.awaitingFinal && now >= this.awaitingFinal) {
+        this.awaitingFinal = now + 4000;
+        if (cb.owner === this.me) this.view.finish();
+        else this.C.send(cb.owner,{k:'b.need',bid:cb.bid});
+        return;
+      }
+    }
     if (cb && cb.owner === this.me && this.view.b === B && B.state === 'active' &&
         B.cur?.controlled && !this.view.playing && !this.view.busy && !this.q.length) {
       // Clients animate at different speeds. Sequence a request only once we
@@ -275,12 +289,15 @@ export class CoopBattle {
       if (!players.includes(key)) this.C.send(key, {k:'b.partyWatch', owner, bid});
     }
   }
-  reset(b) { this.retryEnd = null; this.requests = new Map(); this.nextTurnCheck = this.asking = 0; this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
+  reset(b) { this.blockedTurn = null; this.final = this.awaitingFinal = null; this.retryEnd = null; this.requests = new Map(); this.nextTurnCheck = this.asking = 0; this.q = []; this.joinWait = []; this.hashes.clear(); this.ownerHashes.clear(); this.applied = 0; this.bid = b?.coop?.bid || null; }
   // (a player whose party's fight it is, or who joined or came to watch one) in, from the owner's battle as it stands
   gotStart(from, m) {
     const g = this.g;
     if (!m.snap || from !== m.owner) return;
-    if (m.why === 'sync') { this.resync(from, m); return; }
+    if (m.why === 'sync') {
+      if (!this.final) this.resync(from, m);
+      return;
+    }
     let trip;
     if (m.why === 'party') {
       trip = this.trip;
@@ -313,7 +330,7 @@ export class CoopBattle {
   // from there. What you started with is kept, to settle afterwards against what you have left.
   resync(from, m) {
     const g = this.g, old = g.battle;
-    if (!old?.coop || from !== old.coop.owner || m.n < this.applied || old.coop.bid !== m.bid || g.mode !== 'battle' || this.view.over) return;
+    if (this.final || !old?.coop || from !== old.coop.owner || m.n < this.applied || old.coop.bid !== m.bid || g.mode !== 'battle' || this.view.over) return;
     let b;
     try { b = this.unpack(m.snap); } catch (e) { console.error(e); return; }
     b.coop = { ...old.coop, owner: m.owner, players: m.players || old.coop.players };
@@ -379,7 +396,18 @@ export class CoopBattle {
   gotTurn(from, m) {
     const b = this.g.battle, cb = b?.coop, v = this.view;
     if (!cb || cb.owner !== from || cb.bid !== m.bid || this.applied > m.n ||
-        v.b !== b || v.over || v.playing || !b.cur?.controlled) return;
+        v.b !== b || v.over || this.final) return;
+    // Give normal animations time to finish. If the same owner checkpoint
+    // keeps arriving and neither side progresses, recover even without a cursor.
+    const progress = [m.n,m.t,m.uid,this.applied,b.turn,b.cur?.uid].join('/');
+    if (this.blockedTurn?.progress !== progress) {
+      this.blockedTurn = {progress,since:performance.now()};
+    }
+    if (v.playing || !b.cur?.controlled || (v.busy && !v.waitingOrder)) {
+      if (performance.now()-this.blockedTurn.since > 12000) this.drifted(b,m.n);
+      return;
+    }
+    this.blockedTurn=null;
     // A sent request may have gone unanswered. Restore controls from the
     // owner's snapshot instead of making the player wait for Auto.
     const stalled = v.waitingOrder && v.mine(b.cur) && performance.now() - this.sentAt > 4500;
@@ -449,6 +477,11 @@ export class CoopBattle {
   }
   // (the owner) someone's battle has drifted: the battle as it stands here, and the orders still to be played
   gotNeed(from, m) {
+    const last=this.lastFinal;
+    if (last && last.msg.bid===m.bid && last.players.includes(from) && performance.now()<last.until) {
+      this.C.send(from,last.msg);
+      return;
+    }
     const b = this.g.battle, cb = b?.coop;
     if (!cb || cb.owner !== this.me || m.bid !== cb.bid || !cb.players.includes(from)) return;
     this.C.send(from, { k: 'b.start', bid: cb.bid, n: this.applied, snap: this.pack(b), players: cb.players, owner: this.me, queued: this.q.slice(), why: 'sync' });
@@ -584,6 +617,60 @@ export class CoopBattle {
     cb.players = cb.players.filter((k) => k !== key || b.units.some((u) => u.alive && u.owner === k));
   }
 
+  // The owner seals the result before any local rewards, quests or inventory
+  // settlement. A slow peer may still be animating the final enemy turn.
+  confirmEnd(b) {
+    const cb = b.coop;
+    if (!cb || cb.watch || b.meta?.coopPvp || b.gone?.includes(this.me)) return true;
+    if (cb.owner === this.me) {
+      const msg = {k:'b.final',bid:cb.bid,n:this.applied,snap:this.pack(b)};
+      this.lastFinal = {msg,players:cb.players.slice(),until:performance.now()+60000};
+      for (const key of cb.players) if (key!==this.me && !b.gone?.includes(key)) this.C.send(key,msg);
+      return true;
+    }
+    if (this.final) return this.final.result===b || this.applyFinal(b);
+    this.awaitingFinal ||= performance.now()+2500;
+    this.view.busy = true;
+    return false;
+  }
+  gotFinal(from,m) {
+    const b=this.g.battle;
+    if (!b?.coop || b.coop.owner!==from || b.coop.bid!==m.bid || b.coop.watch ||
+        b.meta?.coopPvp || this.view.over || this.final || this.view.b!==b ||
+        !['victory','defeat','fled'].includes(m.snap?.f?.state)) return;
+    this.final={m,deadline:performance.now()+6000};
+    if (this.awaitingFinal) this.view.finish();
+  }
+  applyFinal(b) {
+    const m=this.final.m;
+    const result=this.unpack(m.snap);
+    result.coop=b.coop;
+    result.meta=b.meta;
+    result.log=b.log;
+    result.startBag=b.startBag;
+    const starts=new Map(b.units.map(u=>[u.uid,u.startRef]));
+    for (const u of result.units) if (starts.has(u.uid)) u.startRef=starts.get(u.uid);
+    this.awaitingFinal=null;
+    this.final.deadline=Infinity;
+    if (b.state!==result.state || battleHash(b)!==battleHash(result)) {
+      // Rebuild the view only if it was wrong or never reached the finish.
+      this.view.end();
+      this.final.result=result;
+      this.g.battle=result;
+      this.view.start(result,{resume:true,quiet:true});
+      return false;
+    }
+    // Even matching vitals can hide differences in loot or consumable counts.
+    result.coopOf=b;
+    this.final.result=result;
+    return true;
+  }
+  settlement(b) {
+    const result=this.final?.result;
+    this.final=null;
+    return result?.coopOf===b ? result : b;
+  }
+
   // ------------------------------------------------------------------ afterwards (Game.endBattle)
   // Your characters' real records take what the fight did to the copies the battle played with (experience spent on a
   // spell, charges used, gear used up), and your bag loses what you used.
@@ -592,7 +679,7 @@ export class CoopBattle {
     if (!b.unpacked) return; // (the battle built here, by its owner, played with the real ones)
     for (const u of b.units) {
       if (u.owner !== me || u.kind !== 'char' || !u.ref || u.standIn) continue; // (a character hired while its player is away: game/coophire.js)
-      const id = u.uid.split('~')[1], real = id === 'player' ? S.player : S.companions[id];
+      const id = u.isPlayer ? 'player' : u.uid.slice(me.length+1), real = id === 'player' ? S.player : S.companions[id];
       if (!real) continue;
       const was = u.startRef || {};
       if (typeof u.ref.xp === 'number' && typeof was.xp === 'number') real.xp = Math.max(0, (real.xp || 0) - Math.max(0, was.xp - u.ref.xp));
@@ -602,9 +689,9 @@ export class CoopBattle {
       u.ref = real;
     }
     const used = new Map();
-    for (const s of b.startBag || []) used.set(s.id, s.n);
+    for (const s of b.startBag || []) used.set(s.id, (used.get(s.id) || 0) + s.n);
     for (const s of b.invs?.[me] || []) used.set(s.id, (used.get(s.id) || 0) - s.n);
-    for (const [id, n] of used) if (n > 0) { const st = S.inv.find((s) => s.id === id); if (st) { st.n -= Math.min(st.n, n); if (st.n <= 0) S.inv.splice(S.inv.indexOf(st), 1); } }
+    for (const [id, n] of used) if (n > 0) invRemove(S.inv,id,n);
   }
   // Your share of what the fight was worth: the coin split evenly, the items dealt out in turn.
   share2(b, res) {
@@ -684,6 +771,17 @@ export function battleHash(b) {
   let h = 2166136261 >>> 0;
   const mix = (n) => { h ^= (n | 0) & 0xffff; h = Math.imul(h, 16777619) >>> 0; h ^= ((n | 0) >>> 16) & 0xffff; h = Math.imul(h, 16777619) >>> 0; };
   mix(b.rng.s); mix(b.turn); mix(b.clock || 0); mix(b.units.length);
-  for (const u of b.units) { mix(Math.round(u.hp * 10)); mix(Math.round((u.mp || 0) * 10)); mix(u.x); mix(u.z); mix(u.alive ? 1 : 0); mix(Math.round((u.ct || 0) * 10)); mix(u.statuses?.length || 0); }
+  const fields = values => {
+    const str = JSON.stringify(values);
+    for (let i=0;i<str.length;i++) mix(str.charCodeAt(i));
+  };
+  fields([b.state,b.cur?.uid]);
+  for (const u of b.units) {
+    fields([u.uid,u.hp,u.mp,u.sp,u.x,u.z,u.alive,u.ct,u.acted,u.moved,u.statuses,u.cd,u.ward]);
+  }
+  for (const key of Object.keys(b.invs || {}).sort()) {
+    const items=b.invs[key].filter(s=>s.n>0).map(s=>[s.id,s.n]);
+    if(items.length) fields([key,items]);
+  }
   return h >>> 0;
 }

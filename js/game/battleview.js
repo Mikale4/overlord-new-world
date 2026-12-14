@@ -156,7 +156,7 @@ export class BattleView {
     }
     this.busy = true;
     // opening effects (ambushers vanish, rain soaks) play first
-    this.wait(0.5).then(async () => { await this.play(battle.events.splice(0)); this.busy = false; this.advance(); });
+    this.wait(0.5).then(async () => { if(this.b!==battle) return; await this.play(battle.events.splice(0)); if(this.b!==battle) return; this.busy = false; this.advance(); });
   }
   // The side a unit is drawn as: its own, except to the one attacked in a fight between players, who sees theirs as
   // the near side (blue) and the attacker's as the foe (red).
@@ -210,11 +210,17 @@ export class BattleView {
     while (b && b.state === 'active' && this.b === b) {
       if (this.watch && this.watch.bell !== false && b.turn >= BELL * this.watchN) break; // the bell: the judges decide (rpg/arena.js simulate)
       // (a co-op battle taken up part way through a turn: that turn goes on)
-      const u = this.resumeTurn && b.cur?.alive ? b.cur : b.next();
+      const resumed = this.resumeTurn && b.cur?.alive;
+      const u = resumed ? b.cur : b.next();
       this.resumeTurn = false;
       if (b.events.length) await this.play(b.events.splice(0));
       if (!u || this.b !== b) break;
       if (!u.alive || b.cur !== u) continue;
+      if (resumed && u.controlled && u.acted && !b.canMove(u)) {
+        b.endTurn(u);
+        await this.play(b.events.splice(0));
+        continue;
+      }
       this.focus(u);
       // another player's to move (co-op): their game sends what they do, and it is played here as it comes
       if (u.controlled && b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
@@ -222,13 +228,15 @@ export class BattleView {
       if (u.controlled && b.shared) { this.order({ op: 'ai', uid: u.uid }); return; } // yours on Auto: everyone's game plays it
       if (!this.skip) this.renderUI();
       await this.wait(0.2);
+      if (this.b !== b) return;
       b.runAI(u);
       await this.play(b.events.splice(0));
     }
-    this.finish();
+    if (this.b === b) this.finish();
   }
   finish() {
     if (this.over || !this.b) return;
+    if (this.b.shared && !this.g.coop.battle.confirmEnd(this.b)) return;
     this.over = true;
     this.clearTiles();
     this.fc.classList.add('hidden');
@@ -239,7 +247,7 @@ export class BattleView {
     if (st === 'victory') for (const u of this.b.units) if (u.alive && this.ds(u) === 'ally') { const m = this.models.get(u.uid); if (m) playAction(m, 'cheer', 1.4); }
     this.renderUI();
     const b = this.b;
-    setTimeout(() => { if (this.b === b) this.g.endBattle(b); }, 1700);
+    setTimeout(() => { if (this.b === b) this.g.endBattle(b.shared ? this.g.coop.battle.settlement(b) : b); }, 1700);
   }
   // A watched bout is over: who won (on their feet, or on the judges' count of what each side has left at the bell,
   // as rpg/arena.js simulate), into the battle's meta for game.js endSpectate.
@@ -297,7 +305,7 @@ export class BattleView {
     if (b.state !== 'active') { this.finish(); return; }
     if (b.shared && b.gone?.includes(this.g.coop?.meKey)) { this.leaveShared('fled'); return; }
     if (!u.alive || b.cur !== u) { this.advance(); return; }
-    if (u.acted && !b.canMove(u)) { b.endTurn(u); await this.play(b.events.splice(0)); this.advance(); return; }
+    if (u.acted && !b.canMove(u)) { b.endTurn(u); await this.play(b.events.splice(0)); if(this.b===b) this.advance(); return; }
     if (b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
     if (this.auto && b.shared) { this.order({ op: 'ai', uid: u.uid }); return; }
     this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;

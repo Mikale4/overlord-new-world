@@ -1054,8 +1054,8 @@ export class Game {
   // ------------------------------------------------------------------ clock & simulation
   advanceTime(sec, o = {}) {
     const S = this.S;
-    if (S.coop) {
-      // a co-op world's clock never jumps, for anyone: what took time (sleeping, a watch, a trip, crafting) happens
+    if (S.coop && !o.sharedSleep) {
+      // Outside unanimous sleep the clock never jumps, for anyone: what took time (sleeping, a watch, a trip, crafting) happens
       // at once, and you are rested as if the hours had gone by (docs/ONLINE.md Time)
       if (!o.realtime) { this.regen(sec, o.sleeping); return true; }
       // a guest's clock follows the host's (game/coop.js guestTime)
@@ -1074,6 +1074,7 @@ export class Game {
       if (this.simAcc >= 60) {
         this.simAcc = 0;
         this.simTick();
+        if (o.sharedSleep && !this.coop.guest && (this.mode !== 'explore' || (!this.city && !S.abroad && dueSoon(this,S.t)))) return false;
         if (o.interruptible && this.interrupt) { this.interrupt = false; return false; }
       }
     }
@@ -3560,21 +3561,39 @@ export class Game {
       if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
     }
     this.resting = false;
-    if (sleeping && !interrupted && hours >= 6) {
-      for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
-      const p = this.player.body.pos;
-      this.slept();
-      const here = S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house ? S.house : this.atLandHome() ? this.landManor().id : null;
-      if (here) {
-        S.lastHomeDay = dayOf(S.t);
-        const sp = S.spouse && S.npcs[S.spouse];
-        if (sp && sp.alive && sp.home === here) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); this.tryForChild(sp); }
-        for (const k of this.children()) if (k.home === here) k.aff = Math.min(100, k.aff + 1);
-      }
-    }
+    if (sleeping && !interrupted && hours >= 6) this.fullRest();
     this.entities.syncT = 0;
     if (!interrupted) this.autosave('rest', true);
     return !interrupted;
+  }
+  fullRest() {
+    const S=this.S;
+    for (const c of this.partyChars()) { CH.restore(c); if (c.injured > 0) c.injured = Math.max(0, c.injured - 1); }
+    const p = this.player.body.pos;
+    this.slept();
+    const here = S.house && this.buildingAt(Math.floor(p.x), Math.floor(p.z)) === S.house ? S.house : this.atLandHome() ? this.landManor().id : null;
+    if (here) {
+      S.lastHomeDay = dayOf(S.t);
+      const sp = S.spouse && S.npcs[S.spouse];
+      if (sp && sp.alive && sp.home === here) { sp.aff = Math.min(100, sp.aff + 2); this.ui.toast(`You wake beside ${sp.name}. Well rested.`); this.tryForChild(sp); }
+      for (const k of this.children()) if (k.home === here) k.aff = Math.min(100, k.aff + 1);
+    }
+  }
+  sleepTo(until, full, complete) {
+    this.sfx('rest');
+    this.dozing = !full;
+    this.resting = true;
+    try {
+      this.advanceTime(Math.max(0,until-this.S.t), {sharedSleep:true,sleeping:full});
+    } finally {
+      this.dozing = this.resting = false;
+    }
+    const rested = complete && this.S.t >= until;
+    if (full && rested) this.fullRest();
+    else this.slept();
+    this.entities.syncT = 0;
+    this.ui.toast(rested ? 'You wake after eight hours.' : 'A world event woke you early.');
+    this.autosave('rest',true);
   }
   // (a co-op world) Lie down and sleep where there is no bed of yours: on the bare ground, or in someone else's bed.
   // The clock runs on as ever; you recover a little faster than awake (DOZE_RATE) until you get up (move or jump).

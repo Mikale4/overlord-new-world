@@ -81,3 +81,67 @@ test('what another player owns: theirs, online or not', () => {
   assert.equal(g.premisesOwner('shop.p2'), 'Ren', 'an empty shop of theirs is still theirs');
   assert.equal(g.premisesOwner('shop.p9'), null);
 });
+
+const { CoopSleep } = await import('../js/game/coopsleep.js');
+function sleepWorld(){
+  const peers={};
+  for(const key of ['host','guest','third']){
+    const host=key==='host', handlers={};
+    const g={S:{t:0,coop:true,inv:[]},mode:'explore',input:{clearMove(){}},
+      ui:{toast(){},close(){},coopPrompt(q,y,n,reply){g.reply=reply;}},
+      sleepTo(t){g.S.t=t;}};
+    const C={host,guest:!host,meKey:key,hostKey:()=> 'host',nameOf:k=>k,
+      on:(k,f)=>handlers[k]=f,listen:(k,f)=>handlers[k]=f,clock(){},syncNow(){},
+      conns:new Map(['guest','third'].map(key=>[key,{key,ok:true}])),
+      send(to,m){
+        for(const k of to==='*'?['guest','third']:[to]) peers[k].handlers[m.k](key,m);
+        return true;
+      }};
+    peers[key]={g,handlers,sleep:new CoopSleep(g,C)};
+  }
+  return peers;
+}
+
+test('guest sleep needs every connected player, even outside a party',()=>{
+  const w=sleepWorld();
+  w.guest.sleep.request(false);
+  w.host.g.reply(true);
+  assert.equal(w.host.g.S.t,0);
+  w.third.g.reply(true);
+  for(const {g} of Object.values(w)){
+    assert.equal(g.S.t,8*HOUR);
+    assert.equal(g.mode,'explore');
+  }
+});
+
+test('decline, busy player and disconnect release sleepers without skipping',()=>{
+  for(const reason of ['decline','busy','left']){
+    const w=sleepWorld();
+    if(reason==='busy') w.third.g.mode='battle';
+    w.host.sleep.request(true);
+    if(reason==='decline') w.guest.g.reply(false);
+    if(reason==='left') w.host.handlers.left('third');
+    w.guest.g.reply?.(true);
+    for(const {g} of Object.values(w)){
+      assert.equal(g.S.t,0);
+      assert.notEqual(g.mode,'sleepVote');
+    }
+  }
+});
+
+test('shared sleep simulates the agreed hours and applies recovery at each sleeping place',()=>{
+  for(const full of [true,false]){
+    const g=makeGame(), d=hurt(g), target=g.S.t+8*HOUR;
+    let ticks=0;
+    g.S.coop=true;
+    g.coop={guest:true};
+    g.simTick=()=>ticks++;
+    g.autosave=()=>{};
+    g.sleepTo(target,full,true);
+    assert.equal(g.S.t,target);
+    assert.equal(ticks,480);
+    assert.equal(g.dozing,false);
+    if(full) assert.equal(g.S.player.hp,d.maxHp);
+    else assert.ok(Math.abs(g.S.player.hp-(1+d.maxHp*8*DOZE_RATE[0]))<1e-5);
+  }
+});

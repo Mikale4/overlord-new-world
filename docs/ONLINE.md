@@ -56,8 +56,8 @@ was dropped for this.)
    player in or refusing; each player's own character in one world; seeing each other; the shared world (people,
    flags, blocks, chests, story outcomes, what players own); chat; saving on every member's device; any member
    hosting; the newer copy winning; the host leaving or vanishing.
-   The co-op clock (see Time) is in: it never stops or jumps, a guest's clock follows the host's, and sleeping,
-   travel and crafting happen at once; where a full rest is allowed and the once-a-day limits are in too.
+   A guest follows the host clock. Travel and crafting are instant. Only unanimous sleep skips time.
+   Full rest requirements and daily limits still apply.
 2. **Done so far:** messages between players and the player menu (walk up to a player, press Use: say something to
    them alone, invite them, ask to join, join or watch their fight, look at them); parties between players
    (`js/game/coopparty.js`); battles together (`js/game/coopbattle.js`, see Battles); death in a co-op world
@@ -201,10 +201,11 @@ was dropped for this.)
 In solo the clock is yours: it stops for menus, conversations and battles, and jumps when you sleep, stand a watch,
 pray, craft, wait for a coach or travel. In a shared world one player's jump would jump everyone.
 Solo worlds keep their clock exactly as now. In co-op:
-- **The clock never jumps, for anyone.** It always runs at the normal speed (a game day is 72 real minutes) and never
-  stops for menus, conversations or battles. **(suggested)** The speed is a world setting, changed by vote.
-- **Nothing takes time any more.** Sleeping, a watch, prayer, crafting, waiting for a coach and trips happen at once;
-  trips arrive at once. **(suggested)** The long road can still be ridden by choice, for what happens on it.
+- **Shared clock.** Menus and combat leave the clock running. Travel and crafting happen immediately.
+- **Sleep together** (Rest or a bed) proposes an eight-hour skip. The host polls every connected player,
+  including non-party members. Busy players, a refusal, a timeout or a changed roster cancel the vote.
+  The host simulates up to eight hours and sends everyone the wake time, stopping early for scheduled events.
+  Players stay in place. Ground sleep gives partial recovery. Individual rest options remain available.
 - **Sleeping.** A **full rest** (HP, MP and SP back, for you and your party) happens at once, but only:
   - in an inn room you paid for;
   - in one of your houses or anything else that belongs to you (**(suggested)** a guild's base counts for all its
@@ -220,7 +221,7 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **As built** (`ui.openRestCoop`, `Game.doze`, `tests/cooprest.test.mjs`): a bed, or Wait (T), offers
   "Sleep (a full rest)", at once, in a room you paid for, your house, your guild's base or the base of the guild you
   are in, your land, within 40 m of your lair or the lair you serve in, or in your bedroll anywhere (out in the wild
-  it keeps its risk: you may be woken by monsters coming). Anywhere else, or with no bedroll, only "Lie down and
+  it keeps its risk: you may be woken by monsters coming). Anywhere else, or with no bedroll, choose "Lie down and
   sleep here": you lie down (others see you lying there), the clock runs on, and you get back 5% of HP and 7% of MP
   per game hour until you move or jump. There is no waiting the hours away in a co-op
   world, and the Tomb's benches have no "Wait an hour". The once-a-day limits: praying at the Four's altar, and at
@@ -567,3 +568,10 @@ players' saved parties (played by Auto), rankings, and a trading post.
   something put up for sale whose answer never came is back in your pack after a minute unless it got there.
 - Since items wait for the account, not the save, you can also move things between your own worlds: put it up from
   one, take it back from another.
+
+
+### Shared fight recovery
+
+The fight owner checks turn state and order numbers between commands. At the end of a shared enemy fight,
+the owner sends the final snapshot before rewards. A peer can request it again for one minute, even after
+the owner has returned to exploration. Both players need the same network version.

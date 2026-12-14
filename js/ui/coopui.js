@@ -385,7 +385,8 @@ export function installCoopUI(UI) {
     const done = (v) => { if (!box.isConnected) return; box.remove(); cb(v); };
     box.querySelector('[data-y]').onclick = () => done(true);
     box.querySelector('[data-n]').onclick = () => done(false);
-    setTimeout(() => done(false), ms);
+    const timer = setTimeout(() => done(false), ms);
+    return () => { clearTimeout(timer); box.remove(); };
   };
   // Walked up to another player (Game.lookAhead): what you can do with them, as with anyone else.
   P.openPlayerMenu = function openPlayerMenu(key) {

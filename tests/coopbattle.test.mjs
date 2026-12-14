@@ -319,3 +319,56 @@ test('a dropped End Turn retries only once and only at the identical decision',(
   net.gotTurn('A',{...pulse,t:t+1});
   assert.equal(sent.at(-1).k,'b.need');
 });
+
+test('same turn and HP but different SP, actions or item use require resync',()=>{
+  const b=fight(), h=battleHash(b);
+  for(const change of [x=>x.units[0].sp=123,x=>x.units[0].acted=true,x=>x.invs.B[0].n--]){
+    const x=fight();
+    change(x);
+    assert.notEqual(battleHash(x),h);
+  }
+});
+
+test('only the fight owner can finalize a peer’s rewards and correct stale HP',()=>{
+  const a=waitingBattle('A'), peer=waitingBattle('B');
+  a.b.state='victory';
+  a.b.cur.hp=3;
+  a.net.confirmEnd(a.b);
+  const msg=a.sent.find(m=>m.k==='b.final');
+  const v=peer.g.battleView;
+  v.end=()=>{};
+  v.start=b=>{v.b=b;};
+  peer.net.gotFinal('other',msg);
+  assert.ok(!peer.net.final);
+  peer.net.gotFinal('A',msg);
+  assert.equal(peer.net.confirmEnd(peer.b),false);
+  assert.equal(v.b.cur.hp,3);
+  assert.equal(v.b.state,'victory');
+  assert.equal(peer.net.confirmEnd(v.b),true);
+  assert.equal(peer.net.settlement(v.b),v.b);
+});
+
+test('faster peer waits for victory and uses the owner’s reward snapshot',()=>{
+  const a=waitingBattle('A'), p=waitingBattle('B');
+  p.b=p.g.battle=p.g.battleView.b=Object.assign(p.net.unpack(a.net.pack(a.b)),{coop:p.b.coop});
+  a.b.state=p.b.state='victory';
+  a.b.reward=17;
+  assert.equal(p.net.confirmEnd(p.b),false);
+  a.net.confirmEnd(a.b);
+  let finishes=0;
+  p.g.battleView.finish=()=>{ finishes++; assert.ok(p.net.confirmEnd(p.b)); };
+  for(let i=0;i<2;i++) p.net.gotFinal('A',a.sent.find(m=>m.k==='b.final'));
+  assert.equal(finishes,1);
+  assert.equal(p.net.settlement(p.b).reward,17);
+});
+
+test('a stalled peer without a current actor can recover from repeated owner checkpoints',()=>{
+  const {b,net,sent}=waitingBattle('B');
+  const msg={bid:b.coop.bid,n:0,t:b.turn,uid:b.cur.uid,h:battleHash(b)};
+  b.cur=null;
+  net.gotTurn('A',msg);
+  assert.equal(sent.length,0);
+  net.blockedTurn.since-=13000;
+  net.gotTurn('A',msg);
+  assert.equal(sent.at(-1).k,'b.need');
+});

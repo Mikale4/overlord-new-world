@@ -10,7 +10,7 @@
 //     following them, and (when it changes) what they look like and wear. Everyone sees everyone on the same map.
 //   the world (once a second): the pieces of the shared world that changed (game/coopsync.js), the host's to
 //     everyone, a guest's (what its player did to the world) to the host, who takes them in and passes them on.
-//   the clock: the host's, with every message. In a co-op world the clock never stops and never jumps for anyone:
+//   the clock: the host's, with every message. In a co-op world only unanimous shared sleep skips time:
 //     sleeping, travel, crafting and the rest happen at once (Game.advanceTime).
 //   chat.
 //
@@ -18,6 +18,7 @@
 // and the world as they last saw it. Any member can open the world again; whoever opens it hosts it with their copy.
 // If someone comes in with a newer copy than the host's (they hosted it last), the host takes theirs.
 import * as L from '../net/link.js';
+import { CoopSleep } from './coopsleep.js';
 import { CoopFrieren } from './coopfrieren.js';
 import * as CS from './coopsync.js';
 const { SEP } = CS;
@@ -75,6 +76,7 @@ export class Coop {
     this.avT = 0; this.syncT = 0;
     this.handlers = new Map(); // what a message from another player (send) of each kind does: kind -> fn(fromKey, m)
     this.listeners = []; // [kind, fn]: what happens here ('left': a player has gone; 'reset': you are offline now)
+    this.sleep = new CoopSleep(g,this);
     this.frieren = new CoopFrieren(g, this);
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
     this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
@@ -92,7 +94,7 @@ export class Coop {
   get online() { return !!this.role; }
   get host() { return this.role === 'host'; }
   get guest() { return this.role === 'guest'; }
-  // a co-op world's save, playing online or not (its rules hold either way: the clock never jumps)
+  // a co-op world's save, playing online or not (its rules hold either way: solo rest never skips time)
   get world() { return this.g.S?.coop || null; }
 
   // ------------------------------------------------------------------ who you are

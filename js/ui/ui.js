@@ -3791,8 +3791,8 @@ export class UI {
     this.bind(m, '[data-w]', (d) => go(+d.w, false));
     this.bind(m, '[data-s]', (d) => go(+d.s, true));
   }
-  // A co-op world (docs/ONLINE.md Time): the clock never jumps, so there is no waiting. A full rest happens at once,
-  // but only in a bed of yours (your house, your guild's base or that of the guild you are in, your land, a room you
+  // Local rest still happens at once. Advancing the shared clock requires everyone online to agree.
+  // A full rest requires a bed of yours (your house, your guild's base or that of the guild you are in, your land, a room you
   // paid for), at your lair or the lair you serve in (game/coopguild.js), or in your own bedroll (out in the wild,
   // monsters may find you as you lie down). Anywhere else you lie down and sleep as the clock runs, a little better
   // than awake, and get up when you like.
@@ -3806,11 +3806,13 @@ export class UI {
       : roll ? `You can sleep in your bedroll: a full rest, at once.${where === 'outdoors' ? ' Out here, monsters may find you as you lie down.' : ''}`
       : `${bed ? 'This bed is not yours: you' : 'With no bed of yours and no bedroll, you'} can lie down and sleep as the hours go by, getting back a little more than awake, and get up whenever you like. (A full rest needs a room you paid for, a bed of your own, or a bedroll: general stores and inns sell them.)`;
     const m = this.open('small', `<h2>${bed ? 'Bed' : 'Rest'}</h2><p>${fmtDate(S.t)}, ${fmtClock(S.t)}. ${how}</p>
-      <p class="muted">In a shared world the clock never stops or jumps, so there is no waiting the hours away.</p>
+      <p class="muted">${g.coop.online ? 'Everyone online must agree to skip time. You sleep where you are.' : 'Resting alone leaves the shared clock unchanged.'}</p>
       <div class="col">
-        ${full ? '<button class="btn primary" data-s>Sleep (a full rest)</button>' : ''}
+        ${g.coop.online ? '<button class="btn primary" data-sleep-all>Sleep together · skip 8 hours</button>' : ''}
+        ${full ? '<button class="btn" data-s>Full rest without skipping time</button>' : ''}
         <button class="btn${full ? '' : ' primary'}" data-d>Lie down and sleep here</button>
       </div><div class="row"><button class="btn" data-close>Cancel</button></div>`);
+    this.bind(m, '[data-sleep-all]', () => { this.close(true); g.coop.sleep.request(full); });
     this.bind(m, '[data-s]', () => {
       this.close(true);
       const ok = g.rest(8, true, where);

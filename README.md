@@ -255,7 +255,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     gone from the field the moment the scene closes, not left standing about.
   - **Carry on as usual:** it happens without you, and you hear of it later.
   - **Let the time pass until it is over:** the clock runs on until it has happened, and you are told what came of it.
-    Not offered in a co-op world, whose clock never jumps.
+    Unavailable in co-op. Use Sleep together to request a shared time skip.
   - Events you can watch this way: the raids on Hollin and Carne, the Sunlight Scripture, Momon at the inn, Momon
     and the Wise King of the Forest, the night at the Bareare shop, the Dance of Death, Shalltear at the Death
     Contract's cave, both lizardmen battles, the Six Arms night in the royal capital
@@ -1999,9 +1999,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       They pay their fine from their purse (while away, from what their character carries, in their summary) and
       their bounties are cleared. Paying the fine at any guard post takes the posters down too. Once down, karma
       alone puts them back only another 100 lower.
-  - **Time.** The world's clock never stops or jumps, for anyone: not for menus, conversations or battles. Travel and
-    crafting happen at once, and a guest's clock follows the host's. There is no waiting the hours away. It runs at
-    the world's own speed (20× until the members vote otherwise), not the Time flow setting.
+  - **Shared battles.** The player who started the fight confirms the final combat state before rewards
+    are saved. If health, actions, stamina or supplies drift apart, the other game can recover from a snapshot.
+  - **Time.** The host keeps time for everyone, including during menus and fights. Travel and crafting are instant.
+    The world starts at 20× speed and members can vote to change it.
+  - **Sleep together.** Open Rest (T) or use a bed to propose skipping eight hours. Everyone online gets a vote,
+    including players outside your party. If anyone declines, is busy, disconnects or misses the prompt, time
+    continues normally. You stay where you are. Ground sleep gives partial recovery. Events can wake everyone early.
   - **Sleeping in a co-op world.** A full rest happens at once, but only in a bed of yours (a room you paid for, your
     house, your guild's base or that of the guild you are in, your land), at your lair or the one you serve in, or in
     your own bedroll, which you can lay down anywhere (in the wild it keeps its risk of being woken by monsters).

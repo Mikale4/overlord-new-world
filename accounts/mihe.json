@@ -71,6 +71,22 @@
   "auto2": {
    "meta": {
     "name": "Aisha",
+    "lvl": 15,
+    "race": "Ghost",
+    "date": "4th of the Lower Fire Month",
+    "time": "12:32 am",
+    "day": 4,
+    "real": 1797218212401,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxmpbju9259160"
+   },
+   "ver": "mxmpbju9259160",
+   "real": 1797218212401,
+   "dsha": "1d4249b843bd7e66812ea7f9f0522973fbc8d84f"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Aisha",
     "lvl": 13,
     "race": "Ghost",
     "date": "2nd of the Lower Fire Month",
@@ -83,22 +99,6 @@
    "ver": "mxmncq6he8fcce",
    "real": 1797214908041,
    "dsha": "453e221d3d92b7277cd4db936d4da14ef38ce3b5"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Aisha",
-    "lvl": 13,
-    "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "10:30 pm",
-    "day": 2,
-    "real": 1797214467560,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxmn3aaw550975"
-   },
-   "ver": "mxmn3aaw550975",
-   "real": 1797214467560,
-   "dsha": "7094bd328585f2aed0452b03254ad318d7a4173e"
   }
  }
 }

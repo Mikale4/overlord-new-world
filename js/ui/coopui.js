@@ -20,6 +20,8 @@ export function installCoopUI(UI) {
   P.openCoop = function openCoop(note = '') {
     const g = this.g, C = g.coop, me = C.me(), signed = !!g.cloud?.account;
     const worlds = C.worlds();
+    const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
+      `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
     const m = this.open('wide coop', `<h2>Online co-op</h2>
       <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Whoever opens a world hosts it; the others join with its code. Every world here is saved on each player's device, and any member can open it again.</p>
       ${note ? `<p class="bad">${esc(note)}</p>` : ''}
@@ -29,7 +31,13 @@ export function installCoopUI(UI) {
       ${worlds.length ? `<div class="col">${worlds.map((w) => `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · Day ${w.meta.day} · ${esc(this.ago(w.meta.real))}</small>
         <div class="row"><button class="btn primary" data-host="${esc(w.id)}">Open it</button></div></div>`).join('')}</div>` : '<p class="muted">None yet.</p>'}
       <div class="row"><input id="coopnew" maxlength="32" placeholder="New world's name"><button class="btn" data-new>Make a new co-op world</button></div>
+      ${slots ? `<h3>Host a single-player save</h3>
+        <p class="muted">Play from a copy. Your original slot stays intact. A world switched back to solo resumes its previous membership and code.</p>
+        <select data-solo style="max-width:100%">${slots}</select>
+        <button class="btn primary" data-share>Open online</button>` : ''}
       <h3>Join a world</h3>
+      ${slots ? `<label>First visit <select data-visitor style="max-width:100%"><option value="">Create a new character</option>${slots}</select></label>
+        <p class="muted">Bring a copy of your character, gear, bag, coins and recipes. Your companions and quests stay home. Progress saves separately in the world you join. Returning players resume their character there.</p>` : ''}
       <div class="row"><input id="coopcode" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;width:7em"><button class="btn primary" data-join>Join</button></div>
       <div data-list class="col"></div>
       <p class="fine">Your browsers connect to each other directly (WebRTC); the free PeerJS service only introduces you, and open worlds are listed on free public MQTT services (a world's name, its host's name and how many are in it, nothing else). Like any game played this way, the players in your world can see your IP address. Some school, work or mobile networks block these connections.${isLocal() ? ' (Test mode: this browser only.)' : ''}</p>
@@ -39,6 +47,22 @@ export function installCoopUI(UI) {
       const v = m.querySelector('#coopname')?.value || '';
       try { return C.setName(v); } catch (e) { this.toast(e.message); m.querySelector('#coopname')?.focus(); return null; }
     };
+    const read = async (slot, go) => {
+      if (m.busy || !name()) return;
+      m.busy = true;
+      try {
+        const S = slot ? await g.soloSnapshot(slot) : null;
+        if (this.modal === m) go(S);
+      } catch (e) { this.toast(e.message); }
+      finally { m.busy = false; }
+    };
+    this.bind(m, '[data-share]', () => read(m.querySelector('[data-solo]').value, S => {
+      const saved = g.hostSnapshot(S, m.querySelector('#coopnew').value.trim() || S.player.name + '’s world');
+      this.close(true); Dir.stopBrowse(); this.setScreen(null);
+      if (saved) this.coopHost(true);
+      else this.message('Save failed', 'Free up device storage before opening this world online.');
+    }));
+    const join = code => read(m.querySelector('[data-visitor]')?.value, S => this.coopJoin(code, S));
     const list = m.querySelector('[data-list]');
     const fill = () => {
       if (!list.isConnected) return;
@@ -46,7 +70,7 @@ export function installCoopUI(UI) {
       list.innerHTML = Dir.state === 'up'
         ? (rooms.length ? `<h4>Open worlds</h4>${rooms.map((r) => `<div class="pcard"><b>${esc(r.name)}</b> <small>hosted by ${esc(r.host)} · ${r.n}/${r.max} in it · Day ${r.day}</small> <button class="btn small" data-code="${esc(r.code)}">Join</button></div>`).join('')}` : '<p class="muted">No open worlds listed right now. A friend can give you their world\'s code.</p>')
         : Dir.state === 'down' ? '<p class="muted">The list of open worlds can\'t be reached right now. Joining by code still works.</p>' : '<p class="muted">Looking for open worlds…</p>';
-      this.bind(list, '[data-code]', (d) => { const who = name(); if (who) this.coopJoin(d.code); });
+      this.bind(list, '[data-code]', (d) => { join(d.code); });
     };
     Dir.onChange = fill; Dir.browse(); fill();
     this.bind(m, '[data-host]', (d) => { if (!name()) return; this.coopOpenSaved(d.host); });
@@ -59,7 +83,7 @@ export function installCoopUI(UI) {
     this.bind(m, '[data-join]', () => {
       const code = (m.querySelector('#coopcode').value || '').trim().toUpperCase();
       if (!validCode(code)) { this.toast('A world\'s code is 5 letters and numbers.'); return; }
-      if (name()) this.coopJoin(code);
+      join(code);
     });
   };
 
@@ -87,7 +111,7 @@ export function installCoopUI(UI) {
   };
 
   // Join by code: wait to be let in, then your character in it (or a new one).
-  P.coopJoin = function coopJoin(code) {
+  P.coopJoin = function coopJoin(code, visitor) {
     const g = this.g, C = g.coop;
     const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">Connecting…</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
     const st = (t) => { const p = m.querySelector('[data-st]'); if (p) p.textContent = t; };
@@ -98,6 +122,7 @@ export function installCoopUI(UI) {
       denied: (why) => { if (this.modal === m) this.close(true); if (g.mode === 'create') this.showTitle(); this.openCoop(why); },
       create: (W, go) => {
         this.close(true); this.setScreen(null);
+        if (visitor) return go({ origin: 'carne' }, visitor);
         this.toast(`Make your character for ${W.name}.`, 5000);
         this.showCreate({ coopJoin: W, go });
       },
@@ -137,6 +162,10 @@ export function installCoopUI(UI) {
     const m = this.open('coop', `<h2>${esc(W?.name || 'Co-op')} <small>${C.online ? esc(C.statusText()) : 'not online'}</small></h2>
       ${C.online ? `<p>${C.host ? `Your world is open. Its code is <b class="code">${esc(C.code)}</b>: give it to the friends you want in.` : `In ${esc(C.hostName || 'the host')}'s world.`}</p>
       <h3>Here now</h3><div class="col">${people.map((p) => `<div class="pcard"><b>${esc(p.name)}</b>${p.you ? ' <small>(you)</small>' : ''}${p.host ? ' <small>host</small>' : ''}</div>`).join('')}</div>` : '<p class="muted">You are playing this co-op world alone. Open it to let its other members in.</p>'}
+      ${W && (!C.online || C.host) && W.founder === C.me()?.key ? `<h3>Switch to single player</h3>
+        <p>Close the session and continue with your current progress in a solo slot. Other members keep their co-op saves.</p>
+        <select data-private>${g.listSaves().filter(s => !s.slot.startsWith('auto')).map(s => `<option value="${s.slot}">Slot ${s.slot} · ${s.meta ? esc(s.meta.name) : 'Empty'}</option>`).join('')}</select>
+        <button class="btn" data-offline>Switch to single player</button>` : ''}
       ${C.online ? this.partyHTML() : ''}
       ${C.online ? this.worldVoteHTML() : ''}
       ${this.bandHTML()}
@@ -150,6 +179,13 @@ export function installCoopUI(UI) {
     const log = m.querySelector('.coopchat-log'); if (log) log.scrollTop = 1e6;
     const f = m.querySelector('[data-say]');
     if (f) f.addEventListener('submit', (e) => { e.preventDefault(); const i = f.querySelector('input'); C.sendChat(i.value); i.value = ''; });
+    this.bind(m, '[data-offline]', () => {
+      const slot = m.querySelector('[data-private]').value;
+      const meta = g.slotMeta(slot);
+      if (!confirm(`Close online play and ${meta ? 'overwrite ' + meta.name + ' in' : 'save to'} slot ${slot}?`)) return;
+      if (!g.returnToSolo(slot)) { this.toast('Could not switch. Check your save space and try again.'); return; }
+      this.close(); this.toast('Single player. Saved in slot ' + slot + '.');
+    });
     this.bind(m, '[data-leave]', () => {
       const host = C.host;
       C.leave();

@@ -131,3 +131,67 @@ test('afterwards your real character takes what the fight did to the copy it pla
   assert.equal(inv.find((s) => s.id === 'rope').n, 1, 'what the fight could not use is untouched');
   assert.equal(u.ref, real, 'the unit now points at the real character');
 });
+
+function invitationFixture() {
+  const g = game('A', { player:{isPlayer:true, name:'A'} });
+  const C = link('A'), sent = [], prompts = [], handlers = {};
+  Object.assign(C, { online:true, mapId:()=> 'world', nameOf:k=>k, person:key=>({name:key,av:{m:'city:capital',x:500,z:450,mode:'explore'}}),
+    party:{others:()=>[{key:'B'}], inParty:k=>k==='B'}, on:(k,f)=>{handlers[k]=f;},
+    send:(to,m)=>{ sent.push(m); return true; } });
+  Object.assign(g,{player:{body:{pos:{x:2,y:3,z:4}},yaw:0},input:{clearMove(){}},placeName:()=> 'Carne',partyChars:()=>[g.S.player]});
+  g.ui.coopPrompt=(msg,yes,no,cb)=>prompts.push(cb);
+  const b = new CoopBattle(g,C);
+  return {b,g,C,sent,prompts,handlers};
+}
+
+test('battle invitations require both decisions, including from across maps',()=>{
+  const {b,g,sent,prompts,handlers}=invitationFixture();
+  const results=[];
+  const resume=js=>{results.push(js);return true;};
+  assert.equal(b.rally({solo:true},resume),false);
+  assert.equal(b.rally({meta:{duel:true}},resume),false);
+  assert.ok(b.rally({},resume));
+  prompts.shift()(false);
+  assert.deepEqual(results,[[]]);
+  assert.equal(sent.length,0);
+  assert.ok(b.rally({},resume));
+  prompts.shift()(true);
+  handlers['b.answer']('B',{id:'unrelated'});
+  assert.equal(g.mode,'rally');
+  handlers['b.answer']('B',{id:sent[0].id});
+  assert.deepEqual(results,[[],[]]);
+  assert.ok(b.rally({},resume));
+  prompts.shift()(true);
+  handlers['b.answer']('B',{id:sent[1].id,kit:b.kit()});
+  assert.equal(results[2][0].key,'B');
+  assert.equal(results[2][0].av.x,2);
+});
+
+test('decline, cancellation and unrequested snapshots never move a teammate',()=>{
+  const {b,g,C,sent,prompts,handlers}=invitationFixture();
+  const msg={id:'offer',at:{m:'world',x:33,y:42,z:20,r:0}};
+  let moved=0;
+  C.party.follow=()=>{moved++;};
+  b.invite('B',msg);
+  prompts.shift()(false);
+  assert.equal(sent[0].kit,undefined);
+  b.invite('B',msg);
+  prompts.shift()(true);
+  assert.equal(g.mode,'rally');
+  handlers['b.cancel']('B',msg);
+  assert.equal(g.mode,'explore');
+  b.gotStart('B',{snap:{},owner:'B',why:'party',invite:msg.id});
+  assert.equal(moved,0);
+  assert.equal(sent.at(-1).k,'b.bye');
+});
+
+test('unanswered invitations expire and late acceptance cannot start another fight', t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {b,g,prompts,sent,handlers}=invitationFixture(), results=[];
+  b.rally({},js=>{ results.push(js); return true; });
+  prompts.shift()(true);
+  t.mock.timers.tick(22001);
+  assert.equal(g.mode,'explore');
+  handlers['b.answer']('B',{id:sent[0].id,kit:b.kit()});
+  assert.deepEqual(results,[[]]);
+});

@@ -4,12 +4,12 @@
 // it; the leader's game decides who is in it and how much room each has. A player takes one place in the party, as an
 // NPC does, under the leader's normal capacity (Game.maxParty: you plus 3, plus one with a guild or lair, plus the
 // barracks); the companions a player brings come only while there is room, and the rest wait (at their home if they
-// have one, otherwise where they stand) until their player leaves the party. Where the leader goes the party goes:
-// a teleport, a trip abroad and back move the members who were with the leader, with a word to them. Anyone can
+// have one, otherwise where they stand) until their player leaves the party. Movement is independent.
+// Nearby members may follow a teleport or trip abroad by accepting a prompt. Anyone can
 // leave at any time; if the leader goes (leaves, or drops out of the world), the next member leads.
 import { CITY_MAPS } from '../rpg/travel.js';
 
-const FOLLOW_NEAR = 40; // members within this many metres of the leader when the leader went are taken along
+const FOLLOW_NEAR = 40; // members within this many metres of the leader when the leader went may follow
 const ASK_FOR = 60000; // an invitation not answered in a minute lapses
 
 export class CoopParty {
@@ -165,7 +165,7 @@ export class CoopParty {
     } else if (this.p.members.length < 2) this.p = null;
     if (this.leader) this.tell(); else this.changed();
   }
-  clear() { if (this.p) { this.p = null; this.changed(); } this.asked.clear(); }
+  clear() { this.last = this.pending = null; if (this.p) { this.p = null; this.changed(); } this.asked.clear(); }
   // After any change: companions over the room you have wait; those set aside come back when there is room again.
   changed() {
     const g = this.g, S = g.S;
@@ -192,7 +192,7 @@ export class CoopParty {
   }
 
   // ------------------------------------------------------------------ where the leader goes
-  // (the leader, every frame) a jump (teleport) or another map: the members who were with you come along
+  // (the leader, every frame) a jump (teleport) or another map: offer nearby members a chance to follow
   watch() {
     if (!this.leader || !this.g.S) return;
     const g = this.g, p = g.player.body.pos, m = this.C.mapId();
@@ -208,8 +208,12 @@ export class CoopParty {
     const name = this.C.nameOf(from);
     // only those who were with the leader: on the map they left, near where they stood
     if (here !== m.from?.m || Math.hypot(p.x - m.from.x, p.z - m.from.z) > FOLLOW_NEAR) { g.ui.toast(`${name} (your party's leader) went to ${m.place}.`, 4000); return; }
-    this.pending = { m, from, until: performance.now() + 60000 };
-    this.tryGo();
+    if (g.mode !== 'explore' || g.ui.modalOpen?.()) return;
+    g.ui.coopPrompt?.(`Travel with ${esc(name)} to ${esc(m.place)}?`, 'Follow', 'Stay', yes => {
+      if (!yes || this.p?.id !== m.pid || this.p.leader !== from || g.mode !== 'explore') return;
+      this.pending = { m, from, until: performance.now() + 5000 };
+      this.tryGo();
+    }, 15000);
   }
   // (each frame while one is waiting) go, once you are free to: not in a fight, a conversation or a scene
   tryGo() {

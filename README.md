@@ -1894,7 +1894,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     5-character code is in the bar at the top (the bottom-left corner on a phone). Friends join with the code, or
     from the list of open worlds. The first time someone joins, you are asked at the top of the screen to let them in
     or refuse (refused after 90 seconds unanswered). From then on they are a member and come in without asking.
-    Each makes their own new character for that world; characters from other games do not come in. Your name is your
+    **Host a single-player save** opens a copy of a living character’s world. Its original save stays separate.
+    On a first visit choose a new character or copy a solo character with their level, skills, gear, bag, money and
+    recipes. Companions, quest progress and homes stay in the original world. Returning guests resume their local
+    character for that world. Guest progress does not write back into the original solo save.
+  - **Switch to single player** in System → Co-op lets the founder close the session and continue in a chosen
+    manual slot. Confirm before replacing an occupied slot. To host again, select that solo slot under Host a
+    single-player save to carry forward its progress, code and membership. Other members retain their local copies
+    and can still independently host those copies. Coordinate with friends before reopening a campaign, since
+    divergent histories do not merge. Both players should reload for co-op protocol 2.
+    Your name is your
     account's if you are signed in, otherwise one you choose.
   - **One world.** The host's game runs the world: its clock, the story, the teams, markets, nations, the boards. What
     happens to the world reaches everyone within a second: who is alive and where, the world's flags and story
@@ -1911,14 +1920,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     leader); they answer with a bar at the top of the screen, and an invitation lapses after a minute. A player takes
     one place in the party, as a companion does, under the leader's normal room (you plus 3, more with a guild, a lair
     or barracks). The companions a player brings come only while there is room; the rest wait at home, or where they
-    stand, until that player leaves the party. Where the leader goes the party goes: when the leader teleports, or goes
-    abroad or back, every member who was within 40 m of them comes along, with a word in their journal (not into the
+    stand, until that player leaves the party. When the leader teleports or goes
+    abroad or back, members within 40 m can choose Follow or Stay, with a word in their journal (not into the
     Tomb, onto the long road or onto someone's land: they are told where the leader went instead). Anyone can leave
     whenever they like; the leader can let a member go. If the leader leaves or drops out of the world, the next member
     leads. The co-op panel shows your party.
-  - **Fighting together** (`js/game/coopbattle.js`). A fight a player starts brings in the members of their party
-    who are within 30 m, on the same map and free (not in a menu, a conversation or another fight), each with the
-    companions with them. Every game in the fight plays the same battle: the engine is deterministic, the enemies'
+  - **Fighting together** (`js/game/coopbattle.js`). Before an eligible fight, choose Invite or Fight alone.
+    Available teammates can accept individually from anywhere in the borderlands or a supported city. Accepting
+    teleports them to the fight and leaves them there afterward. Declining or ignoring the invitation keeps them
+    where they were. The initiator gets 15 seconds to decide and invited players get 20 seconds to answer.
+    Every game in the fight plays the same battle: the engine is deterministic, the enemies'
     turns are worked out alike on each game, and what each player does on their turn goes through the game of the
     player who started the fight, which puts everyone's orders in one sequence. After every order each game checks
     its battle against that one, and a game that has drifted is sent the battle as it stands and goes on from there.

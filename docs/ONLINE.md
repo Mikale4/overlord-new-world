@@ -85,8 +85,12 @@ was dropped for this.)
   gives friends its code (or they find it in the list of open worlds); the host lets each new player in once. A
   player is known by their account if signed in, otherwise by a name chosen on that device. (The first plan: a
   party formed before the game, invited by account name or link, every member with an account.)
-- The host creates the world. Everyone then makes a **new starting character for that world**; characters from solo
-  worlds do not come in.
+- Hosts can start fresh or open a copy of a solo slot. A first-time guest creates a character or brings
+  a copy of their solo build, equipment, inventory, coins and recipes. World state comes from the host.
+  Repeat visits use the per-world save on that device. There is no automatic write-back to the solo source.
+- The founder can close the session and save the current state into a chosen solo slot. This keeps the
+  code and membership under privateWorld for reopening. Other members keep their own co-op copies.
+  Reopen from the updated solo slot to include private progress. Coordinate before taking turns hosting.
 - **Any member can open the world**, with or without the host. A world never runs twice: it keeps its code, and a
   member who tries to open it while someone else has it open is told to join it with that code instead.
 - A member playing while the others are away moves the world on for everyone. That is accepted.
@@ -140,7 +144,7 @@ was dropped for this.)
     the answer is a bar at the top of the screen, and an invitation lapses after a minute. A player takes one place
     under the leader's room (Game.maxParty); their companions come while there is room, and the rest wait at their
     home if they have one, otherwise where they stand, until their player leaves the party. When the leader teleports
-    or goes abroad or back, the members who were within 40 m come along (not into the Tomb, onto the long road or onto
+    or goes abroad or back, members within 40 m choose Follow or Stay (not into the Tomb, onto the long road or onto
     someone's land: they are told where the leader went). Anyone can leave; the leader can let a member go; if the
     leader leaves or drops out, the next member leads. A full party makes room the usual way: the leader sends a
     companion to wait (Party menu) or lets a player go.
@@ -227,8 +231,10 @@ Solo worlds keep their clock exactly as now. In co-op:
 - **(suggested)** Enemies grow with the number of players, the way the Tomb's defenders already size to the party.
 
 **As built** (`js/game/coopbattle.js`, `tests/coopbattle.test.mjs`):
-- A fight belongs to the player who started it. It brings in the members of their party within 30 m, on the same
-  map and free (not in a menu, a conversation, a scene or another fight), each with the companions with them. Any
+- With protocol 2, the initiator can invite all available party members before battle. The initiator has
+  15 seconds to choose, teammates have 20 seconds to accept, and the initiator stops waiting after 22 seconds.
+  Each acceptance supplies a fresh kit. Only the matching battle start triggers travel, even across supported
+  maps. There is no return trip. Busy players, declines and unanswered invites stay out of the fight. Any
   other player can ask from the player menu to join a fight already on (their people step onto the field at the edge
   nearest them) or to watch it. Duels, the arena, the war, the Tomb, the story's set pieces, raids and fights on
   someone's land stay private.

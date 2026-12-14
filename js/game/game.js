@@ -287,7 +287,7 @@ export class Game {
     if (this.S && this.mode !== 'title' && this.mode !== 'create') this.riot?.update(dt);
     if (this.coop?.online) this.coop.update(dt);
     // (nor for a scene played around you)
-    if (this.S?.coop && (this.mode === 'cutscene' || this.mode === 'cinema')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
+    if (this.S?.coop && (this.mode === 'rally' || this.mode === 'cutscene' || this.mode === 'cinema')) this.advanceTime(dt * this.coopScale(), { realtime: true, noTick: true });
     this.auras.update(this, dt);
     this.r.update(dt, performance.now() / 1000, this.r.camera.position); this.r.render();
     this.noticeView.update();
@@ -379,14 +379,18 @@ export class Game {
 
   // ------------------------------------------------------------------ new game / save / load
   newGame(cfg) {
-    const race = RACES[cfg.race];
-    const player = CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed });
-    const inv = [];
-    const kit = startingKit(cfg.race, cfg.cls);
-    for (const [slot, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
-    for (const [id, n] of kit.items) CH.invAdd(inv, id, n);
-    if (race.acceptance === 'hostile' || race.acceptance === 'shunned') CH.invAdd(inv, 'hood_mask', 1);
-    CH.restore(player);
+    const CP = this.coopPending; this.coopPending = null;
+    const visitor = CP?.share && CP.visitor;
+    const race = RACES[visitor ? visitor.player.race : cfg.race];
+    const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed });
+    const inv = visitor?.inv || [];
+    const kit = visitor ? {coin: visitor.coin || 0} : startingKit(cfg.race, cfg.cls);
+    if (!visitor) {
+      for (const [slot, id] of Object.entries(kit.equip)) { CH.invAdd(inv, id, 1); CH.equipItem(player, inv, id, slot); }
+      for (const [id, n] of kit.items) CH.invAdd(inv, id, n);
+      if (race.acceptance === 'hostile' || race.acceptance === 'shunned') CH.invAdd(inv, 'hood_mask', 1);
+      CH.restore(player);
+    }
     const plan = this.world.plan;
     const S = {
       v: 1, created: Date.now(), seed: 4127, t: START_TIME, settings: this.settings,
@@ -401,16 +405,25 @@ export class Game {
     this.S = S;
     RV.ensureRivals(S);
     // a co-op world (game/coop.js): a new one you open, or one you come into, whose world is its host's
-    const CP = this.coopPending; this.coopPending = null;
     if (CP) {
       const W = CP.world;
       S.coop = { id: W.id, name: W.name, founder: W.founder, members: W.members, code: W.code || null };
       if (CP.share) { CS.applyWhole(S, CP.share); S.t = CP.time || S.t; S.lastDay = dayOf(S.t); S.lastHour = Math.floor(hourOf(S.t)); }
     }
+    // Visiting characters bring their own gear and bag, never their world's actors or flags.
+    if (visitor) {
+      S.learnedRecipes = visitor.learnedRecipes || [];
+      for (const key of ['sightUntil', 'exposedUntil']) {
+        if (S.player[key]) S.player[key] = S.t + Math.max(0, S.player[key] - visitor.t);
+      }
+      delete S.player.metFlowers;
+      CH.payAttrPoints(S.player);
+    }
     if (!CP?.share && cfg.frieren) spawnFrieren(S);
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
-    this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
-    this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
+    if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
+    else this.journal(`You wake in an unfamiliar place: ${o.name}. You remember who you are, but not how you came to be here.`);
+    if (!visitor) this.journal(race.acceptance === 'hostile' ? 'You are a heteromorph. Humans will attack what you are on sight. Keep your face hidden in towns.' : race.acceptance === 'shunned' ? 'You are a demi-human. Humans will be wary of you.' : 'Nobody here knows you. You have a little coin and the clothes on your back.');
     if (!CP?.share) Q.refreshBoard(S, S.t, 77);
     this.enterWorld({ x: o.x, z: o.z });
     this.ui.toast(`${fmtDay(S.t)}: ${fmtDate(S.t)}, ${fmtClock(S.t)}`);
@@ -476,11 +489,42 @@ export class Game {
     for (const k of new Set([...Object.keys(now), ...Object.keys(was)])) if (now[k] !== was[k]) this.flagChanged(k);
     this.builtSeen = now;
   }
+  // Read a detached copy. Neither hosting nor visiting writes to the source slot.
+  async soloSnapshot(slot) {
+    const meta = this.slotMeta(slot);
+    if (!meta) throw new Error('Choose a saved character.');
+    const S = meta.remote ? JSON.parse((await this.cloud.fetch(slot)).data) : store.json(this.savePrefix() + slot);
+    if (!S?.player || S.coop || S.dead) throw new Error('Choose a living single-player character.');
+    return S;
+  }
+  hostSnapshot(S, name) {
+    const resume = S.privateWorld;
+    // Never replace a newer local campaign by picking an old solo autosave.
+    if (resume && this.coop.savedWorld(resume.id)?.t > S.t) {
+      throw new Error('A newer copy exists. Open it from Your co-op worlds.');
+    }
+    S.coop = resume?.founder === this.coop.me().key ? resume : this.coop.newWorld(name);
+    delete S.privateWorld;
+    this.loadState(S);
+    return this.save(this.coopSlot(), true);
+  }
+  returnToSolo(slot) {
+    const S = this.S, C = this.coop;
+    if (!S?.coop || S.coopDown || S.dead || (C.online && !C.host) || C.me()?.key !== S.coop.founder ||
+        !['1','2','3'].includes(slot) || !this.save(this.coopSlot(), true)) return false;
+    C.leave();
+    S.privateWorld = S.coop;
+    delete S.coop;
+    if (this.save(slot, false, true)) return true;
+    S.coop = S.privateWorld;
+    delete S.privateWorld;
+    return false;
+  }
   // A new co-op world, opened for others as soon as it is made: W from Coop.newWorld.
   coopNewWorld(cfg, W) { this.coopPending = { world: W }; this.newGame(cfg); return this.coop.openHost(); }
   // Your first character in a world someone else hosts (m: the host's welcome).
-  coopNewCharacter(cfg, m) {
-    this.coopPending = { world: m.world, share: m.share, time: m.time };
+  coopNewCharacter(cfg, m, visitor = null) {
+    this.coopPending = { world: m.world, share: m.share, time: m.time, visitor };
     this.coop.worldId = m.world.id;
     this.newGame(cfg);
     // (not on the very spot where everyone begins: a step to the side, where there is room to stand)
@@ -513,7 +557,7 @@ export class Game {
   }
   // urgent: the page is being hidden or closed, so an account's upload isn't held back (game/account.js)
   save(slot = 'auto', quiet = false, urgent = false) {
-    if (!this.S || this.mode === 'battle') return false;
+    if (!this.S || this.mode === 'battle' || this.mode === 'rally') return false;
     // the cinematic stage stands in for the borderlands while it is open (js/cine/stage.js): leave it first
     if (this.stage) { if (!quiet) this.ui?.toast('Not on the cinematic stage. Leave it first.'); return false; }
     // nothing is saved inside the Tomb (game/tomb.js): leave the game there and you are back to before it
@@ -549,7 +593,7 @@ export class Game {
   // hole you can't climb out of) never costs you the only way back. Called every few real minutes of play, before
   // and after every battle, on arriving somewhere, after sleeping, and when the tab is hidden or closed.
   autosave(why = 'timer', force = false) {
-    if (!this.S || this.S.dead || this.loading || ['battle', 'dead', 'scene', 'title', 'cinema', 'stage'].includes(this.mode) || this.scenes?.active) return false;
+    if (!this.S || this.S.dead || this.loading || ['battle', 'rally', 'dead', 'scene', 'title', 'cinema', 'stage'].includes(this.mode) || this.scenes?.active) return false;
     const now = Date.now();
     if (!force && now - (this.lastAutosave || 0) < 45000) return false;
     const meta = this.slotMeta('auto'), P = this.savePrefix();
@@ -2027,6 +2071,7 @@ export class Game {
       }
     }
     const fight = this.startBattle({
+      onUnreachable: () => { for (const p of packs) p.inFight = false; pack.noReach = performance.now() + 8000; },
       enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : undefined,
       title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${pack.members[0][2] || MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
@@ -2175,14 +2220,19 @@ export class Game {
     if (!q) S.quests.push(q = SAV.makeQuest(S));
     q.desc = SAV.questDesc(S); q.note = SAV.progressText(S);
   }
-  startBattle(o) {
+  startBattle(o, accepted = null) {
+    if (this.mode === 'rally') return null;
+    if (!accepted && this.coop?.battle?.rally?.(o, players => {
+      const battle = this.startBattle(o, players);
+      if (!battle) o.onUnreachable?.();
+      return battle;
+    })) return true;
     const S = this.S;
     this.autosave('battle', true); // a fight you lose sends you back to just before it, not to your last save
     if (this.aboard) this.aboard.alight(); // nobody fights from the bench
     const pos = this.player.body.pos;
     const { sun } = this.battleCtx();
-    // in a co-op world, the players of your party who are near come into it (game/coopbattle.js)
-    const share = this.coop?.battle?.shareable(o) ? this.coop.battle.joiners() : [];
+    const share = accepted || [];
     // o.solo: you alone (a duel); your companions stand and watch
     const allies = o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, [...o.enemies, ...(o.coming || [])]);
     for (const a of o.allies || []) allies.push(a);

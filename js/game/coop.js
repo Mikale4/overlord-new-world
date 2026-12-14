@@ -155,6 +155,7 @@ export class Coop {
     this.beatT = setInterval(() => this.beat(), BEAT_EVERY);
     L.Dir.host(h.code, () => (this.role === 'host' ? { name: W.name, host: me.name, n: 1 + this.conns.size, day: Math.floor(g.S.t / 86400) + 1, open: true } : null));
     this.base = CS.index(g.S, this.edits());
+    g.save?.(g.coopSlot(), true);
     this.sys(`Your world is open. Its code is ${h.code}: give it to the friends you want in.`);
     g.ui.coopChanged?.();
     return h.code;
@@ -281,7 +282,7 @@ export class Coop {
     this.pending = m;
     const mine = this.savedWorld(W.id);
     if (mine) this.enter(mine, m);
-    else this.ui?.create?.(W, (cfg) => g.coopNewCharacter(cfg, m));
+    else this.ui?.create?.(W, (cfg, visitor) => g.coopNewCharacter(cfg, m, visitor));
   }
   // Into the world: your own save of it, with the host's world laid over it.
   enter(S, m) {

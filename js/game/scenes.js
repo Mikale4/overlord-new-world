@@ -1009,6 +1009,18 @@ export class Scenes {
   // ...or into your lair (rpg/lair.js), if that is what you hold
   joinChoice(id, next, title, call = STORY_RECRUITS[id].name) {
     const g = this.g, S = g.S, room = S.party.length < g.maxParty(), name = STORY_RECRUITS[id].name, lair = !S.guild && LR.holds(S);
+    if (S.coopMember?.kind === 'lair') return [{
+      label: `Ask your lair leader to recruit ${name}`,
+      fn: () => {
+        const message = g.coop.guild.propose(id, false, () => {
+          if (id !== 'brain') return;
+          g.setFlag('brain.beaten', S.t);
+          const gi = Q.LOCATIONS.hideout.groups.findIndex(group => group.some(([m]) => m === id));
+          if (S.locKilled?.hideout && !S.cleared?.hideout) S.locKilled.hideout = S.locKilled.hideout.filter(i => i !== gi);
+        });
+        this.say(title, message, [{ label: 'Continue', fn: next }]);
+      },
+    }];
     const where = lair ? 'lair' : 'guild', home = lair ? LR.LAIRS[S.lair.id].name : `the guild's house, "${S.guild?.name}"`;
     const done = (withYou) => { g.joinStory(id, withYou); this.say(title, withYou ? `${name} falls in beside you.` : `${name} will be waiting at ${home}. (Ask them to come with you there, as you would anyone of the ${where}.)`, [{ label: 'Continue', fn: next }]); };
     return [
@@ -1024,7 +1036,7 @@ export class Scenes {
     return [{ label: `Take ${D.name} for your lair${can.swap ? ` (giving up ${LR.LAIRS[can.swap].name})` : ''}, with ${STORY_RECRUITS[id].name.split(' ')[0]} as your second`, fn: () => { g.claimLair(lid, { story: id }); this.say(title, g.lairClaimText(lid), [{ label: 'Continue', fn: next }]); } }];
   }
   yield_hamsuke(next) {
-    const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S), T = 'The Wise King of the Forest';
+    const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S) || S.coopMember?.kind === 'lair', T = 'The Wise King of the Forest';
     const W = g.lairSpot('wiseking'), hollow = !!W && Math.hypot(W.x - g.player.body.pos.x, W.z - g.player.body.pos.z) < 40; // beaten in its own hollow
     const kill = { label: 'Kill it', fn: () => {
       g.uniqueKilled('hamsuke');
@@ -1043,7 +1055,7 @@ export class Scenes {
   }
   // Brain Unglaus can be beaten, not killed, before the Katze Plains (this game's rule): you let him go, or take him in.
   yield_brain(next, after) {
-    const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S), T = 'Brain Unglaus';
+    const g = this.g, S = g.S, guild = !!S.guild || LR.holds(S) || S.coopMember?.kind === 'lair', T = 'Brain Unglaus';
     const back = () => after.push(() => { // he goes on as the story has him: back to his company, while it lasts
       g.setFlag('brain.beaten', S.t);
       const k = S.locKilled?.hideout, gi = Q.LOCATIONS.hideout.groups.findIndex((x) => x.some(([m]) => m === 'brain'));
@@ -1078,7 +1090,7 @@ export class Scenes {
     if (S.flags['lizardmen.subjugated']) return this.say(T, `${intro}
 
 "My strength belongs to the great one of the Tomb now, and to Cocytus-sama, who beat me worse than you did." He grins. "But come and fight me again. Any time!"`, [{ label: 'Continue', fn: next }]);
-    if (!S.guild && !LR.holds(S)) return this.say(T, `${intro}
+    if (!S.guild && !LR.holds(S) && S.coopMember?.kind !== 'lair') return this.say(T, `${intro}
 
 "You have no tribe of your own? A pity. If you ever lead one, come back. I would like to see what kind of chief you make."`, [{ label: 'Continue', fn: next }]);
     this.say(T, `${intro}
@@ -1112,7 +1124,7 @@ export class Scenes {
     const off = { label: 'Drive her off again', fn: () => {
       C.n = n; C.next = S.t + (16 + Math.floor(Math.random() * 14)) * HOUR;
       if (n < 3) return this.say(T, n === 1 ? '"Again," she says, getting up, wiping blood off her mouth with the back of her hand. "Again. You\'ll see." And she is gone.' : 'She gets up much more slowly this time. She does not say anything at all. She just looks at you for a long moment, and goes.', [{ label: 'Continue', fn: next }]);
-      if (!S.guild && !LR.holds(S)) {
+      if (!S.guild && !LR.holds(S) && S.coopMember?.kind !== 'lair') {
         g.setFlag('clementine.gone', 1);
         g.chronicle('Clementine gives up her hunt, and leaves the borderlands.', 'erantel', { seen: true });
         return this.say(T, '"Three times." She lies in the grass looking at the sky. "Fine. You win. I\'m bored of losing." She gets up, and walks away without looking back, and does not come back.', [{ label: 'Continue', fn: next }]);

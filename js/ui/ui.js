@@ -935,7 +935,7 @@ export class UI {
     if (tab) this.menuTab = tab;
     this.menuFocus = focus || null;
     this.g.mode = 'menu';
-    const m = this.open('menu', `<div class="tabs">${TABS.map(([id, n]) => `<button class="tab ${this.menuTab === id ? 'on' : ''}" data-tab="${id}">${id === 'guild' && this.g.S.lair ? 'Lair' : n}</button>`).join('')}<button class="tab x" data-close>✕</button></div><div class="tabbody"></div>`, { onClose: () => { if (this.g.mode === 'menu') this.g.mode = 'explore'; } });
+    const m = this.open('menu', `<div class="tabs">${TABS.map(([id, n]) => `<button class="tab ${this.menuTab === id ? 'on' : ''}" data-tab="${id}">${id === 'guild' && (this.g.S.lair || this.g.S.coopMember?.kind === 'lair') ? 'Lair' : n}</button>`).join('')}<button class="tab x" data-close>✕</button></div><div class="tabbody"></div>`, { onClose: () => { if (this.g.mode === 'menu') this.g.mode = 'explore'; } });
     this.bind(m, '[data-tab]', (d) => { this.menuTab = d.tab; m.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === d.tab)); this.renderTab(); });
     this.renderTab();
   }
@@ -1876,7 +1876,7 @@ export class UI {
     // found nearly everywhere, like wolves), and a numbered marker on where to go next, with the quest's name
     const qt = questTargets(g);
     for (const t of qt) {
-      if (!t.quarry || t.x == null) continue;
+      if (!t.quarry?.forage || t.x == null) continue;
       const cells = H.groundsFor(t.quarry);
       if (cells.length > 1400) continue;
       ctx.fillStyle = t.col; ctx.globalAlpha = 0.2;
@@ -1890,6 +1890,11 @@ export class UI {
       // another moves to the nearest free spot beside it (spreadMarker: a bounded search, so four quests at Carne
       // cannot keep it bouncing between two taken spots for ever)
       const [x, y] = spreadMarker(dots, t.x * sc, t.z * sc, u);
+      if (Math.hypot(x - t.x * sc, y - t.z * sc) > 7 * u) {
+        ctx.strokeStyle = ctx.fillStyle = t.col; ctx.lineWidth = u;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(t.x * sc, t.z * sc); ctx.stroke();
+        ctx.beginPath(); ctx.arc(t.x * sc, t.z * sc, 2 * u, 0, 7); ctx.fill();
+      }
       dots.push([x, y]);
       ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5 * u;
       ctx.beginPath(); ctx.arc(x, y, 7 * u, 0, 7); ctx.fill(); ctx.stroke();
@@ -2355,6 +2360,16 @@ export class UI {
   }
   tab_guild(body) {
     const g = this.g, S = g.S;
+    if (S.coopMember?.kind === 'lair') {
+      const m = S.coopMember, C = g.coop;
+      const players = C.guild.members(m.lead).map(p => esc(p.name));
+      const residents = Object.values(S.npcs).filter(n => n.lairNPC && n.title === m.name && n.alive).map(n => esc(n.name));
+      body.innerHTML = `<h3>${esc(m.name)}</h3><p>Leader · <b>${esc(C.nameOf(m.lead))}</b> · ${C.person(m.lead) ? 'Online' : 'Away'}</p>
+        <h4>Player members</h4><p>${players.join(' · ') || esc(S.player.name)}</p>
+        <h4>Residents</h4><p>${residents.join(' · ') || 'No known residents'}</p>
+        <p class="muted">Rest here or stand guard while away. When someone yields, you can propose a recruit to your online leader. The leader approves recruits and manages the lair.</p>`;
+      return;
+    }
     if (S.lair) return this.tab_lair(body);
     if (!S.guild) {
       const req = g.guildRequirements();

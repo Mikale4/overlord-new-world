@@ -138,24 +138,30 @@ export function questTargets(g) {
     const T = q.target || {}, ready = Q.questReady(q, ctx);
     let p = null, what = '', quarry = null, night = false;
     if (ready) { p = q.giver === 'guild' ? g.world.plan.buildings.er_guild?.door : at(S.npcs[q.giver]); what = `Report to ${who(q)}`; }
-    else if (q.kind === 'clear') { p = PLACES[T.loc] || null; what = `Clear ${PLACES[T.loc]?.name || 'the place'}`; }
+    else if (q.kind === 'clear') { p = g.entities.packs?.find(a => a.loc === T.loc)?.home || PLACES[T.loc] || null; what = `Clear ${PLACES[T.loc]?.name || 'the place'}`; }
     else if (q.kind === 'deliver') { p = at(S.npcs[T.npc]); what = `Deliver to ${nm(T.npc)}`; }
     else if (q.kind === 'collect') { p = at(S.npcs[T.npc]); what = `Collect from ${nm(T.npc)}`; }
     else if (q.kind === 'errand') what = `Take it to ${T.name}, on ${T.floorName} of the Great Tomb of Nazarick`;
     else if (q.kind === 'watch') { p = PLACES[T.place] || null; what = `Spend ${T.n} hours in ${PLACES[T.place]?.name || 'the place'}`; }
     else if (q.kind === 'scout') { p = PLACES.nazarick; what = 'Watch the tomb at night, from a distance'; }
-    else if (q.kind === 'hunt' && KT.curStage(q)) { const st = KT.curStage(q); p = st.site; what = `${st.note}, in ${st.site.where}`; } // a guild contract's spot (sim/contracts.js)
+    else if (q.kind === 'hunt' && KT.curStage(q)) { const st = KT.curStage(q); const gi = st.groups?.findIndex((_, i) => !q.killed.includes(i)) ?? -1;
+      const pack = g.entities.packs?.find(p => p.contract === q.id + ':' + q.stage && p.gi === gi);
+      p = pack?.home || (gi >= 0 ? KT.groupSite(st, gi) : st.site); what = `${st.note}, in ${st.site.where}`; } // a guild contract's spot (sim/contracts.js)
     else if (q.kind === 'saga' && q.saga === 'savior') { const t = SAV.targets(S, P.x, P.z)[0]; if (t) { p = t; what = t.what; } } // the coffer's next chain, its warden, or its lid
     else if (q.kind === 'abroad') { // a land beyond the map: point at the road off the map that leads there (rpg/travel.js EDGES)
       const edge = REGIONS[T.region]?.edge || TR.edgeOf(T.region), land = REGIONS[T.region]?.full || T.region;
       if (edge) { p = PLACES[edge]; what = `Take the ${PLACES[edge].name.replace(/ \(.*\)$/, '')} off the map to ${land}, and deliver ${ITEMS[T.item]?.name || 'it'} there`; }
     }
+    else if (q.spawn) { p = q.spawn; what = q.title; }
     else if ((quarry = H.questQuarry(q))) {
-      const ng = H.nearestGround(quarry, P.x, P.z);
+      const ng = H.questGround(q, quarry, P.x, P.z, S.quests);
       if (ng) {
-        p = ng; night = ng.night;
+        const key = [ng.mid, ng.x, ng.z].join(':');
+        const pack = ng.mid && g.entities.packs?.find(p => p.quarry === key);
+        p = pack?.home || ng; night = ng.night;
         const names = quarry.forage ? ITEMS[quarry.item]?.name : [...new Set(quarry.mons.map((m) => plural(MONSTERS[m]?.name.replace(/ (Archer|Shaman|Warrior)$/, '') || '')))].slice(0, 3).join(', ');
         what = quarry.forage ? `${names} grows in ${ng.area}` : `${names} roam ${ng.area}${night ? ' by night' : ''}`;
+        if (ng.mid) what += !pack && g.entities.quarrySeen?.has(key) ? ' · step 18 paces clear for another group' : ' · at the marker';
       }
     }
     if (p && g.city) p = null;
@@ -185,7 +191,7 @@ export function questTargets(g) {
 // "about 140 paces south" (or "here").
 export function howFar(t) {
   if (t.d == null) return '';
-  if (t.d < (t.quarry ? H.CELL : 6)) return t.quarry ? 'you are in it' : 'here';
+  if (t.d < (t.quarry?.forage ? H.CELL : 6)) return t.quarry?.forage ? 'you are in it' : 'here';
   return `about ${Math.max(10, Math.round(t.d / 10) * 10)} paces ${t.dir}`;
 }
 
@@ -304,7 +310,7 @@ export class MiniMap {
     for (const v of [g.convoy, ...(g.loneViews?.values() || [])]) if (v?.ent) { const [sx, sz] = scr(v.ent.body.pos.x, v.ent.body.pos.z); if (Math.hypot(sx - r, sz - r) < r - 4) { ctx.fillStyle = '#a07040'; ctx.fillRect(sx - 4, sz - 3, 8, 6); } }
     // quest targets: on the map if near, an arrow at the rim if not
     for (const t of questTargets(g)) {
-      if (t.x == null || (t.quarry && t.d < H.CELL)) continue; // nowhere here, or you are on the hunting ground
+      if (t.x == null || (t.quarry?.forage && t.d < H.CELL)) continue; // nowhere here, or you are on the hunting ground
       const [sx, sz] = scr(t.x + 0.5, t.z + 0.5), d = Math.hypot(sx - r, sz - r);
       ctx.fillStyle = t.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
       if (d < r - 8) { ctx.beginPath(); ctx.arc(sx, sz, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.font = '700 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(String(t.n), sx, sz + 0.5); continue; }

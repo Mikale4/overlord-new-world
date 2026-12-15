@@ -154,6 +154,12 @@ was dropped for this.)
   - The Party tab lists the online roster separately from your own companions. Gold marks the leader
     and turquoise marks other players on your map. The minimap points toward distant teammates.
     Teammates on other maps appear in the legend with their region instead of a pin.
+- **Direct trades and gifts** (`js/game/cooptrade.js`). Open the player menu and choose Trade or send a gift.
+  Offer copper or plain backpack items. You can request copper or another item. The recipient confirms the amounts.
+  Payment waits in the recipient's save until the sender saves the exchange or declines it. A lost reply can be
+  retried when both players are back in the world. Keep the same saves until the exchange finishes.
+- **Shared hunts.** A helper with the same contract ID and stage receives credit for defeated groups.
+  Watching gives no credit. Ordinary monster jobs place a wild group at the marker and share it with nearby players.
 - **Guilds and lairs.** Players can join each other's guilds (guilds that players run; registering at the
   Adventurers' Guild does not count). A player is in at most one guild at a time, and a player in a guild cannot be
   part of anyone's lair: a guild and a lair are separate sides, never both.
@@ -168,6 +174,8 @@ was dropped for this.)
     - In a guild: the beds and chests of its base (the house it was founded in) are the member's, as they are the
       leader's: a full rest there, and no trespass or theft. A guild seated on its leader's land has no base for
       anyone else (nobody else can reach that land).
+    - The Lair tab shows members the leader, fellow players and known residents. When an eligible NPC yields,
+      a member can propose recruitment. The online leader must approve and have a free bed. The leader manages the recruit.
     - In a lair: a full rest at the lair (as its lord now has too), and the "Guarding the lair" choice for while they
       are away (see Offline activities).
     - Either way, the party room of one with a guild or lair (you plus 4).

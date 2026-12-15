@@ -344,3 +344,89 @@ test('a wanted beast is hunted down and reported like any contract; no deliverie
   g.S.npcs.hollin_elder.alive = false;
   for (let d = 0; d < 30; d++) { g.S.board = []; Q.refreshBoard(g.S, g.S.t + d * DAY, d * 7 + 3); assert.ok(!g.S.board.some((x) => x.tpl === 'c_letter_hollin')); }
 });
+
+const { questTargets } = await import('../js/ui/minimap.js');
+for (const online of [false, true]) {
+  test(`two trolls stand at the fixed marker in ${online ? 'co-op' : 'solo'} and stay defeated`, () => {
+    const g = makeGame(), E = g.entities = new Entities(g);
+    if (online) g.S.coop = { id: 'world' };
+    const q = post(g, 'troll_hunt');
+    q.target.n = 2;
+    g.acceptQuest(q);
+    const marker = () => questTargets(g).find(t => t.q === q);
+    const t = marker();
+    g.player.body.pos.x += 250;
+    assert.equal(marker().x, t.x);
+    assert.equal(marker().z, t.z);
+    g.world.getChunk(t.x >> 5, t.z >> 5);
+    Object.assign(g.player.body.pos, { x: t.x, z: t.z });
+    E.syncQuarry(); E.syncQuarry();
+    assert.equal(E.packs.length, 1);
+    assert.deepEqual(E.packs[0].members.map(m => m[0]), ['troll', 'troll']);
+    assert.equal(marker().x, E.packs[0].home.x);
+    assert.equal(marker().z, E.packs[0].home.z);
+    assert.ok(Math.hypot(t.x - marker().x, t.z - marker().z) <= 6);
+    Q.onKillForQuests(g.S, 'troll'); Q.onKillForQuests(g.S, 'troll');
+    E.syncQuarry();
+    assert.equal(E.packs.length, 0);
+    assert.match(marker().what, /Report/);
+  });
+}
+
+test('Carne scouts in a hosted game stay beaten after a duplicate callback, tracker refresh and reload', () => {
+  const g = makeGame(), E = g.entities = new Entities(g);
+  g.world = flat; g.S.coop = { id: 'host' };
+  const q = post(g, 'c_goblin_scouts');
+  g.acceptQuest(q);
+  Object.assign(g.player.body.pos, q.stages[0].site);
+  E.syncContracts();
+  assert.equal(E.packs.length, 2);
+  for (const p of [...E.packs]) {
+    const target = questTargets(g).find(t => t.q === q);
+    assert.deepEqual([target.x, target.z], [p.home.x, p.home.z]);
+    g.contractGroupBeaten(p); g.contractGroupBeaten(p);
+    E.syncContracts();
+  }
+  assert.equal(q.progress, 1);
+  assert.equal(E.packs.length, 0);
+  const restored = JSON.parse(JSON.stringify(q));
+  restored.progress = 0; // even with a stale completion flag
+  g.S.quests = [restored];
+  for (let i = 0; i < 20; i++) E.syncContracts();
+  assert.equal(E.packs.length, 0);
+  assert.ok(Q.questReady(restored, g.questCtx()));
+  assert.match(Q.questProgressText(restored, g.questCtx()), /Report/);
+  assert.match(questTargets(g)[0].what, /Report/);
+});
+
+test('a stale co-op board and old duplicate save cannot reset the scouting party', () => {
+  const g = makeGame(), q = post(g, 'c_goblin_scouts');
+  const stale = structuredClone(q);
+  g.acceptQuest(q); KT.groupBeaten(q, 0);
+  g.S.board = [stale]; g.acceptQuest(stale);
+  assert.equal(g.S.quests.length, 1);
+  assert.deepEqual(q.killed, [0]);
+  stale.state = 'active';
+  KT.groupBeaten(q, 1);
+  const repaired = KT.reconcileHunts([stale, q]);
+  assert.equal(repaired.length, 1);
+  assert.ok(Q.questReady(repaired[0], g.questCtx()));
+});
+
+test('co-op helpers receive only the matching posting and stage, once', () => {
+  const g = makeGame(), q = post(g, 'c_goblin_scouts');
+  g.acceptQuest(q);
+  g.creditSharedHunt('different:0:1|' + q.id + ':1:0');
+  assert.deepEqual(q.killed, []);
+  g.creditSharedHunt(q.id + ':0:0');
+  g.creditSharedHunt(q.id + ':0:0');
+  assert.deepEqual(q.killed, [0]);
+  g.creditSharedHunt(q.id + ':0:1');
+  assert.ok(Q.questReady(q, g.questCtx()));
+});
+test('simultaneous hunts use distinct markers for different quarry', () => {
+  const g = makeGame();
+  for (const k of ['wolf_cull', 'boar_meat', 'bandits']) g.acceptQuest(post(g, k));
+  const targets = questTargets(g);
+  assert.equal(new Set(targets.map(t => t.x + ',' + t.z)).size, 3);
+});

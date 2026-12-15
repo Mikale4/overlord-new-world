@@ -20,6 +20,8 @@
 // Messages ('g.'): q (ask to join, or invite) to the host, which checks it, passes it on as ask, and keeps it a minute;
 // a (the answer) to the host; in, no and out from it; leave (to leave, or to put a member out) to the host; guard (a
 // raid the guards of a lair fought) from the lord to the host.
+import { STORY_RECRUITS } from '../data/story_recruits.js';
+import { MONSTERS } from '../data/monsters.js';
 import * as LR from '../rpg/lair.js';
 import { clamp } from '../core/math.js';
 import { HOUR } from '../sim/time.js';
@@ -75,6 +77,16 @@ export class CoopGuild {
     this.q = new Map(); // (the host) `${from}>${to}` -> { from, to, how, lead, key, t }: questions waiting for their answer
     this.sent = new Map(); // to -> ms: questions you sent, so you do not send the same twice
     this.checkAt = 0;
+    this.recruiting = new Map();
+    C.on('g.recruit', (from, m) => this.recruitRequest(from, m));
+    C.on('g.answer', (from, m) => {
+      const req = this.recruiting.get(m.token);
+      if (!req || req.lead !== from) return;
+      this.recruiting.delete(m.token);
+      this.g.journal(m.ok ? `${req.name} joined the lair.` : `The lair did not take in ${req.name}.`, true);
+      if (!m.ok) req.refuse?.();
+    });
+    C.listen('reset', () => this.recruiting.clear());
     C.on('g.q', (from, m) => this.gotQ(from, m));
     C.on('g.ask', (from, m) => this.gotAsk(from, m));
     C.on('g.a', (from, m) => this.gotA(from, m));
@@ -100,6 +112,42 @@ export class CoopGuild {
   // (ui.openRestCoop, Game.restAtLair) the lair of the lord you serve, or null
   lair() { const m = this.S?.coopMember; return m?.kind === 'lair' ? this.C.away.entry(m.lead)?.band?.lid || null : null; }
   problem(key, lead) { return joinProblem(this.bands(), (k) => this.leads(k), key, lead, (k) => (k === this.C.meKey ? 'You' : this.C.nameOf(k))); }
+
+  propose(id, wild = false, refuse = null) {
+    const m = this.mine(), C = this.C;
+    if (m?.kind !== 'lair' || !C.person(m.lead)) { refuse?.(); return 'Your lair leader must be online.'; }
+    const token = crypto.randomUUID(), name = (wild ? MONSTERS : STORY_RECRUITS)[id].name;
+    const req = { lead: m.lead, name, refuse };
+    this.recruiting.set(token, req);
+    if (!C.send(m.lead, { k: 'g.recruit', token, id, wild, lid: m.lid || this.lair() })) {
+      this.recruiting.delete(token); refuse?.(); return 'Could not reach your leader.';
+    }
+    setTimeout(() => {
+      if (!this.recruiting.delete(token)) return;
+      if (!this.S?.flags?.[id + '.joined']) { refuse?.(); this.g.ui.toast('Recruitment request expired.'); }
+    }, ASK_FOR + 5000);
+    return `Asked ${C.nameOf(m.lead)} to accept ${name} into ${m.name}.`;
+  }
+  recruitRequest(from, { token, id, wild, lid }) {
+    const C = this.C, S = this.S;
+    const valid = () => {
+      const b = this.bands()[from];
+      if (!S?.coop || S !== this.S || !C.person(from) || b?.kind !== 'lair' || b.lead !== C.meKey ||
+          !LR.holds(S) || S.lair.id !== lid || (b.lid && b.lid !== lid) || LR.bedsUsed(S) >= LR.beds(S)) return false;
+      if (wild) return Object.hasOwn(MONSTERS, id) && LR.submits(S, [id], () => 0) === id;
+      return ['brain', 'zenberu', 'hamsuke', 'clementine'].includes(id) && !S.flags[id + '.joined'] &&
+        !S.flags[id + '.dead'] && !S.npcs[id]?.guildNPC && !(id === 'zenberu' && S.flags['lizardmen.subjugated']);
+    };
+    const reply = ok => C.send(from, { k: 'g.answer', token, ok });
+    if (!valid()) return reply(false);
+    const name = (wild ? MONSTERS : STORY_RECRUITS)[id].name;
+    this.g.ui.coopPrompt(`${esc(C.nameOf(from))} proposes <b>${esc(name)}</b> for your lair. Accept this recruit?`, 'Approve', 'Decline', yes => {
+      if (!yes || !valid()) return reply(false);
+      const ok = !!(wild ? this.g.makeLairMember(id) : this.g.joinStory(id));
+      if (ok) { C.syncSoon(); this.g.autosave('recruit', true); }
+      reply(ok);
+    }, ASK_FOR);
+  }
 
   // ------------------------------------------------------------------ the player menu
   menu(key) {

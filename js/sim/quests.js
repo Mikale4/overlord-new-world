@@ -3,7 +3,7 @@ import { RNG } from '../core/math.js';
 import { RANKS, rankIndex } from './society.js';
 import { ITEMS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
-import { CONTRACT_TEMPLATES, SEALED, sealedOpen, tierIndex, progressText as contractText } from './contracts.js';
+import { CONTRACT_TEMPLATES, SEALED, sealedOpen, tierIndex, finished, progressText as contractText } from './contracts.js';
 
 export const DAY = 86400;
 
@@ -200,7 +200,7 @@ export function questReady(q, ctx) {
   if (q.kind === 'clear') return q.progress > 0;
   if (q.kind === 'collect') return q.progress > 0;
   if (q.kind === 'watch' || q.kind === 'scout') return q.progress >= T.n;
-  if (q.kind === 'hunt') return q.progress > 0; // a felon you never said what to do with is brought in alive (game.js completeQuest)
+  if (q.kind === 'hunt') return finished(q); // a felon you never said what to do with is brought in alive (game.js completeQuest)
   return false;
 }
 export function onKillForQuests(S, mid) {

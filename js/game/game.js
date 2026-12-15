@@ -643,6 +643,7 @@ export class Game {
     this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
   }
   loadState(S) {
+    if (S.quests) S.quests = KT.reconcileHunts(S.quests);
     if (this.coop?.online && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
@@ -2072,9 +2073,12 @@ export class Game {
         neutrals.push(u);
       }
     }
+    // Battle snapshots carry scalar metadata. Only credit a helper who has
+    // the exact same posting, stage and group, never a similar quest by title.
+    const huntGroups = packs.filter(p => p.contract).map(p => p.contract + ':' + p.gi).join('|');
     const fight = this.startBattle({
       onUnreachable: () => { for (const p of packs) p.inFight = false; pack.noReach = performance.now() + 8000; },
-      enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : undefined,
+      enemies, coming, neutrals, allies: [...this.wagonAllies(), ...friends], from: lead ? { x: lead.x, z: lead.z } : null, meta: raid ? { raid: true, siege: !!siege } : riot ? { riot: true, lethal: false } : huntGroups ? { huntGroups } : undefined,
       title: (siege ? 'The siege of your land' : raid ? 'Raiders on the road in' : L ? L.name : `${pack.members[0][2] || MONSTERS[pack.members[0][0]].name}${pack.members.length > 1 ? ' and others' : ''}`) + (surprise ? ' (caught unaware)' : ''),
       surprise: surprise ? 'ally' : null,
       canFlee: !boss || pack.members.some(([m]) => m === 'hamsuke') || !!pack.story,
@@ -2085,6 +2089,8 @@ export class Game {
         if (raid) { for (const p of packs) if (this.entities.packs.includes(p)) this.entities.removePack(p); this.raidOver(res, b); return; }
         for (const q of heard.flee) if (this.entities.packs.includes(q)) this.entities.fleeAhead(q);
         for (const p of packs) {
+          // Streaming or a co-op refresh can unload the field actor before battle settlement.
+          if (res.state === 'victory' && p.contract) this.contractGroupBeaten(p);
           if (!this.entities.packs.includes(p)) continue;
           if (res.state === 'victory') {
             this.entities.removePack(p);
@@ -2095,7 +2101,6 @@ export class Game {
               (S.locKilled[p.loc] ||= []).push(p.gi);
               if (!Q.locGroupsLeft(S, p.loc)) this.locationCleared(p.loc); // (a group whose leader is gone for good is not waiting there)
             }
-            if (p.contract) this.contractGroupBeaten(p); // a guild contract's (sim/contracts.js)
           } else if (res.state === 'fled') { p.cool = 12; p.state = 'return'; }
         }
         if (res.state === 'victory') this.lairAfterFight(packs);
@@ -2122,9 +2127,20 @@ export class Game {
     if (this.mode === 'explore' && !this.ui.modalOpen()) this.ui.choice(`${q.title}\n\n${text}${next}`, [{ label: 'Note it in your journal', fn: () => {} }]);
   }
   // One of a contract's groups beaten.
+  creditSharedHunt(groups) {
+    if (typeof groups !== 'string' || groups.length > 4096) return;
+    const won = new Set(groups.split('|'));
+    for (const q of this.S.quests) {
+      if (q.kind !== 'hunt' || q.state !== 'active' || KT.finished(q)) continue;
+      const contract = q.id + ':' + q.stage;
+      KT.curStage(q)?.groups?.forEach((_, gi) => {
+        if (won.has(contract + ':' + gi)) this.contractGroupBeaten({ contract, gi, qid: q.id });
+      });
+    }
+  }
   contractGroupBeaten(p) {
     const S = this.S, q = S.quests.find((x) => x.id === p.qid && x.state === 'active');
-    if (!q || p.contract !== `${q.id}:${q.stage}`) return;
+    if (!q || p.contract !== `${q.id}:${q.stage}` || KT.finished(q) || q.killed.includes(p.gi)) return;
     const r = KT.groupBeaten(q, p.gi);
     if (!r) { const n = KT.groupsLeft(q); this.journal(`${q.title}: ${n} group${n === 1 ? '' : 's'} left here.`); return; }
     if (r === 'stage') { const st = KT.curStage(q); this.journal(`${q.title}: done here. Next: ${st.note.replace(/^./, (c) => c.toLowerCase())}, in ${st.site.where}.`, true); return; }
@@ -2417,6 +2433,7 @@ export class Game {
     const yields = [];
     if (battle.state === 'victory' && !pvp && !away) {
       S.stats.won++;
+      if (!lead) this.creditSharedHunt(battle.meta?.huntGroups);
       const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
       let xp = 0, firstXp = 0;
       const firsts = [];
@@ -5504,6 +5521,12 @@ export class Game {
   partyLevel() { const cs = this.partyChars(); return cs.reduce((s, c) => s + CH.totalLevel(c), 0) / Math.max(1, cs.length); }
   acceptQuest(q) {
     const S = this.S;
+    // The shared board may be re-sent while a guest has the old board open.
+    // Never replace a personal contract or create two stages with the same ID.
+    if (q.kind === 'hunt' && S.quests.some(a => a.id === q.id && a.state === 'active')) {
+      S.board = S.board.filter(a => a.id !== q.id);
+      return;
+    }
     if (q.scale && !q.scaled) { KT.fixLevel(q, this.partyLevel()); this.journal(`"${q.title}" is set to your party: level ${q.lvl}, for ${fmtCoins(q.reward.coin || 0)} and ${q.reward.pts || 0} guild points.`); }
     q.state = 'active'; q.accepted = S.t;
     S.board = S.board.filter((x) => x !== q);
@@ -6714,6 +6737,12 @@ export class Game {
     }
     if (packs.some((p) => p.loc || p.raid || p.riot || p.story || p.road)) return;
     const mem = packs.flatMap((p) => p.members), mid = LR.submits(S, mem.map(([m]) => m));
+    if (S.coopMember?.kind === 'lair') {
+      const candidate = LR.submissionCandidate(S, mem.map(([m]) => m));
+      if (candidate) this.ui.coopPrompt(`A ${MONSTERS[candidate].name} yields. Ask your leader to recruit it?`, 'Propose', 'Release',
+        yes => { if (yes) this.ui.toast(this.coop.guild.propose(candidate, true)); });
+      return;
+    }
     if (mid) this.scenes.lairSubmit(mid, mem.find(([m]) => m === mid)?.[1] || MONSTERS[mid].lvl);
   }
   // You beat a challenger. They train between tries: a few real levels each time.

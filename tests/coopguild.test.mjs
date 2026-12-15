@@ -216,3 +216,22 @@ test('guarding a lair: the guard stands in it, fights its lord\'s raids on Auto,
   assert.ok(r.xp.player > 0);
   void sent;
 });
+
+test('a member may propose Brain, but only the current leader can accept him', () => {
+  const { S, C, g, prompts } = world({ here: { R: true, T: true } });
+  LR.claim(S, 'goblincamp', S.t);
+  S.coopBands = { R: { lead: 'A', kind: 'lair', lid: 'goblincamp' } };
+  S.npcs = {};
+  const request = { k: 'g.recruit', token: 'test', lid: 'goblincamp', id: 'brain' };
+  let joined = 0;
+  g.joinStory = id => { assert.equal(id, 'brain'); return ++joined; };
+  g.autosave = () => {};
+  C.deliver('T', request);
+  assert.equal(prompts.length, 0);
+  C.deliver('R', request); prompts.pop().cb(false);
+  C.deliver('R', request); S.coopBands.R.lead = 'T'; prompts.pop().cb(true);
+  assert.equal(joined, 0);
+  S.coopBands.R.lead = 'A';
+  C.deliver('R', request); prompts.pop().cb(true);
+  assert.equal(joined, 1);
+});

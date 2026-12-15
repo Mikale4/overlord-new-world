@@ -406,6 +406,31 @@ export const CONTRACT_TEMPLATES = CONTRACTS.map((tpl) => ({ k: tpl.k, rank: tpl.
 // ------------------------------------------------------------------ while it is yours
 export const VISIT_R = 12; // paces: close enough to find what is there
 export const curStage = (q) => q.stages?.[q.stage] || null;
+// Repair duplicate copies of the same posting without merging unrelated jobs.
+export function reconcileHunts(quests) {
+  const byId = new Map();
+  return quests.filter(q => {
+    if (q.kind !== 'hunt' || q.state !== 'active' || !q.id) return true;
+    const first = byId.get(q.id);
+    if (!first) { byId.set(q.id, q); return true; }
+    if (q.stage > first.stage || finished(q)) Object.assign(first, q);
+    else if (q.stage === first.stage && !finished(first)) {
+      for (const gi of q.killed) groupBeaten(first, gi);
+    }
+    return false;
+  });
+}
+
+// Final groups remain recorded across saves. A replayed victory cannot advance a second time.
+export function finished(q) {
+  const st = curStage(q);
+  return q.progress > 0 || (q.stage === q.stages?.length - 1 && !!st?.groups?.length && groupsLeft(q) === 0);
+}
+export function groupSite(st, gi, attempt = 0) {
+  const a = gi / st.groups.length * Math.PI * 2 + 0.6 + attempt * 0.35;
+  const r = st.groups.length > 1 ? Math.max(0, 13 - (attempt >> 1) * 3) : 0;
+  return { x: Math.round(st.site.x + Math.sin(a) * r), z: Math.round(st.site.z + Math.cos(a) * r) };
+}
 export function groupsLeft(q) { const st = curStage(q); return st?.groups ? st.groups.filter((g, gi) => !q.killed.includes(gi)).length : 0; }
 // You came to a visit stage's spot: on to the next stage. Returns the text of what you found, or null.
 export function visitAt(q, x, z) {
@@ -418,14 +443,13 @@ export function visitAt(q, x, z) {
 // A group of the current fight stage beaten. Returns 'stage' (on to the next), 'done' (all of it) or null.
 export function groupBeaten(q, gi) {
   const st = curStage(q);
-  if (!st?.groups || q.killed.includes(gi)) return null;
+  if (!st?.groups?.[gi] || finished(q) || q.killed.includes(gi)) return null;
   q.killed.push(gi);
   if (groupsLeft(q)) return null;
   return advance(q);
 }
 function advance(q) {
-  q.killed = [];
-  if (q.stage + 1 < q.stages.length) { q.stage++; return 'stage'; }
+  if (q.stage + 1 < q.stages.length) { q.killed = []; q.stage++; return 'stage'; }
   q.progress = 1; // reported at the guild: questReady
   return 'done';
 }
@@ -463,7 +487,7 @@ export function escapePlan(q, plvl, t, rnd = Math.random) {
 }
 export function progressText(q) {
   const st = curStage(q);
-  if (q.progress) return q.bounty && !q.bounty.beast ? `${q.bounty.name} ${q.bounty.took === 'dead' ? 'is dead' : 'taken alive'}. Report to the guild` : 'Done. Report to the guild';
+  if (finished(q)) return q.bounty && !q.bounty.beast ? `${q.bounty.name} ${q.bounty.took === 'dead' ? 'is dead' : 'taken alive'}. Report to the guild` : 'Done. Report to the guild';
   if (!st) return '';
   const n = q.stages.length > 1 ? `Stage ${q.stage + 1} of ${q.stages.length}: ` : '';
   if (st.visit) return `${n}${st.note}, in ${st.site.where}`;

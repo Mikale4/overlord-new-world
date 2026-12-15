@@ -24,6 +24,7 @@ const CLAIM_WAIT = 3000;
 export function packEntry(p, meKey) {
   const r2 = (v) => Math.round(v * 100) / 100;
   return {
+    ...(p.quarry ? { quarry: p.quarry } : {}),
     i: p.gid, m: p.members.map(([mid, lvl, named]) => (named ? [mid, lvl, named] : [mid, lvl])), h: { x: p.home.x, y: p.home.y, z: p.home.z }, r: p.r,
     st: p.inFight ? 'f' : p.state, c: Math.round(p.cool || 0), t: p.tk || meKey, n: r2(p.notice || 0),
     e: p.ents.map((e) => [r2(e.body.pos.x), r2(e.body.pos.y), r2(e.body.pos.z), r2(e.yaw || 0), e.state || 'idle']),
@@ -148,7 +149,7 @@ export class CoopMonsters {
     let pack = E.packs.find((q) => q.gid === p.i);
     if (pack && !pack.mirror) return; // (yours already)
     if (pack) E.removePack(pack);
-    pack = E.addPack({ members: p.m, home: p.h, r: p.r || 14, wander: true, wild: true, gid: p.i });
+    pack = E.addPack({ members: p.m, home: p.h, r: p.r || 14, wander: true, wild: true, quarry: p.quarry, gid: p.i });
     pack.state = m.st === 'chase' || m.st === 'f' || m.st === 'busy' || m.st === 'fight' ? 'return' : m.st || 'wander';
     pack.cool = m.go ? 0 : Math.max(p.c || 0, 4);
     pack.notice = 0;
@@ -169,7 +170,7 @@ export class CoopMonsters {
           let pack = E.packs.find((q) => q.gid === p.i);
           if (pack && !pack.mirror) continue; // (handed to you a moment ago: theirs still says it is theirs)
           if (!pack) {
-            pack = E.addPack({ members: p.m, home: p.h, r: p.r || 14, wander: true, wild: true, gid: p.i, mirror: key, show: p.e.length });
+            pack = E.addPack({ members: p.m, home: p.h, r: p.r || 14, wander: true, wild: true, quarry: p.quarry, gid: p.i, mirror: key, show: p.e.length });
             pack.ents.forEach((e, j) => { const q = p.e[j]; if (q) { e.body.pos.x = q[0]; e.body.pos.y = q[1]; e.body.pos.z = q[2]; e.yaw = q[3]; } });
           }
           pack.mirror = key; pack.entry = p;

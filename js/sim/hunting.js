@@ -85,9 +85,10 @@ export function groundsFor(quarry) {
 
 // The nearest place to (x, z) where the quarry is found: { x, z, d, night, area } or null. Daytime grounds are
 // preferred unless night ones are much nearer.
-export function nearestGround(quarry, x, z) {
+export function nearestGround(quarry, x, z, avoid = []) {
   let best = null, bd = 1e9;
   for (const c of groundsFor(quarry)) {
+    if (avoid.some(a => Math.hypot(a.x - c.x, a.z - c.z) < 40)) continue;
     const d = Math.hypot(c.x - x, c.z - z) * (c.night ? 1.5 : 1);
     if (d < bd) { bd = d; best = c; }
   }
@@ -129,4 +130,24 @@ export function whereIs(x, z, key) {
 export function bearing(x, z, tx, tz) {
   const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   return dirs[Math.round((((Math.atan2(tx - x, -(tz - z)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4))) % 8];
+}
+
+// Pin a monster job once, including jobs already active in an older save.
+// Gathering routes still follow the player. Scripted spawns have their own sites.
+export function questGround(q, quarry, x, z, quests = []) {
+  if (quarry.forage || q.spawn || q.military || q.naz) return nearestGround(quarry, x, z);
+  if (q.huntSite) return q.huntSite;
+  const origin = PLACES[q.place] || PLACES.erantel;
+  const avoid = quests.filter(other => other.state === 'active' && other.huntSite && !quarry.mons.includes(other.huntSite.mid)).map(other => other.huntSite);
+  const site = nearestGround(quarry, origin.x, origin.z, avoid) || nearestGround(quarry, origin.x, origin.z);
+  if (!site) return null;
+  if (q.pid === 'exam_platinum' || q.pid === 'exam_orichalcum') {
+    const place = PLACES[q.pid === 'exam_platinum' ? 'mine' : 'crypt'];
+    return { x: place.x, z: place.z, area: place.name, night: false };
+  }
+  const key = regionKeyAt(site.x, site.z, site.night);
+  const group = ENCOUNTERS[key]?.find(([, entries]) => entries.some(([id]) => quarry.mons.includes(id)));
+  if (!group) return site;
+  const [mid, min] = group[1].find(([id]) => quarry.mons.includes(id));
+  return q.huntSite = { x: site.x, z: site.z, area: site.area, night: site.night, mid, count: Math.max(1, min) };
 }

@@ -1108,6 +1108,9 @@ function teamRoadMenu(g, n, ent) {
 }
 // Into your guild from where they live (game.js joinStory): with you now, if the party has room, or to the guild's house
 function joinNow(g, n, said) {
+  if (g.S.coopMember?.kind === 'lair') return [{ label: 'Ask your lair leader to recruit them', fn: () => ({
+    who: n.name, text: g.coop.guild.propose(n.id), opts: [bye('Go')],
+  }) }];
   const S = g.S, room = S.party.length < g.maxParty();
   const done = (withYou) => { const c = g.joinStory(n.id, withYou); return { who: n.name, text: c ? (withYou ? `${said}\n\n${n.name} falls in beside you.` : `${said}\n\n${n.name} will be waiting at the guild's house, "${S.guild.name}".`) : '"...Another time."', opts: [bye('Go')] }; };
   return [...(room ? [{ label: 'Then come with me now', fn: () => done(true) }] : []), { label: 'Go to the guild\'s house', fn: () => done(false) }];
@@ -1125,7 +1128,7 @@ function zenberuOptions(g, n, ent, opts) {
         opts: [{ label: 'Fight', threat: th, fn: () => { const err = g.startZenberuDuel(); return err ? { who: n.name, text: err, opts: [back] } : null; } }, { label: 'Not now', fn: () => npcMenu(g, n, ent) }] };
     } });
   }
-  if (S.flags['zenberu.beaten'] && (S.guild || LR.holds(S)) && !S.flags['lizardmen.subjugated'] && !n.guildNPC && !n.inParty && n.alive) {
+  if (S.flags['zenberu.beaten'] && (S.guild || LR.holds(S) || S.coopMember?.kind === 'lair') && !S.flags['lizardmen.subjugated'] && !n.guildNPC && !n.inParty && n.alive) {
     opts.push({ label: `"You said you wanted to see the world. Come with my ${S.guild ? 'guild' : 'lair'}."`, fn: () => ({ who: n.name, text: '"Ha! I did say that." He looks around at the huts, the crowd, the lake. "The Dragon Tusk will choose a new chief by fighting for it. They will enjoy that." He cracks his knuckles. "Yes. Let\'s go."', opts: [...joinNow(g, n, '"Lead on, chief of mine!"'), { label: 'Not yet', fn: () => npcMenu(g, n, ent) }] }) });
   }
 }

@@ -8,9 +8,9 @@ import { scheduleFor, resolveAnchor, sleepPlaces, seatAt } from '../sim/npcs.js'
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
-import { regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
+import { questGround, questQuarry, regionKeyAt, SPAWN_CLEAR } from '../sim/hunting.js';
 import { biomeAt, BIOME, settlementAt, heightAt, katzeMask, forestMask, PLACES } from '../world/geo.js';
-import { LOCATIONS, groupGone, soughtMonsters } from '../sim/quests.js';
+import { LOCATIONS, groupGone, questReady, soughtMonsters } from '../sim/quests.js';
 import * as CT from '../sim/contracts.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
@@ -113,7 +113,7 @@ export class Entities {
     if (e.npcId) this.npc.delete(e.npcId);
     if (e.compId) this.comp.delete(e.compId);
   }
-  clear() { for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; this.coaches = null; this.camps = null; }
+  clear() { this.quarrySeen?.clear(); for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; this.coaches = null; this.camps = null; }
 
   // ------------------------------------------------------------------ NPCs
   // Who sleeps where (sim/npcs.js sleepPlaces), worked out again when a day turns, someone dies or joins you, or
@@ -569,23 +569,66 @@ export class Entities {
   // The guild contracts you hold (sim/contracts.js): the groups of the stage you are on stand at its spot while you
   // are near (each a little apart from the next, out of earshot of each other's fight), and stay beaten once beaten; a
   // visit stage is done when you reach its spot. A contract given up, done or failed takes its groups with it.
+  syncQuarry() {
+    const g = this.g, w = g.world, P = g.player.body.pos, live = new Set();
+    const seen = this.quarrySeen ||= new Set();
+    if (g.city || g.tomb || g.S.abroad) return;
+    for (const q of g.S.quests) {
+      if (q.state !== 'active') continue;
+      const quarry = questQuarry(q);
+      if (!quarry?.mons || questReady(q, g.questCtx())) continue;
+      const site = questGround(q, quarry, P.x, P.z, g.S.quests);
+      if (!site?.mid || (site.night && !isNight(hourOf(g.S.t)))) continue;
+      const d = Math.hypot(P.x - site.x, P.z - site.z);
+      const key = [site.mid, site.x, site.z].join(':');
+      if (d > 100) continue;
+      live.add(key);
+      const existing = this.packs.filter(p => p.quarry === key);
+      if (existing.length) {
+        seen.add(key);
+        // Simultaneous arrivals converge on one owner as soon as the first avatars arrive.
+        const local = existing.find(p => p.huntOwner && !p.inFight);
+        if (local && existing.some(p => p.mirror && p.mirror < g.coop?.meKey)) this.removePack(local);
+        continue;
+      }
+      if (!w.hasChunk(site.x >> 5, site.z >> 5)) continue;
+      // No repeated contact after a kill or ownership handoff. A remaining objective
+      // gets another group only once the player has stepped clear.
+      if (d < 18 && seen.has(key)) continue;
+      let at;
+      for (let r = 0; r <= 6 && !at; r++) {
+        for (let dx = -r; dx <= r && !at; dx++) for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const a = w.groundNear(site.x + dx, site.z + dz, 0);
+          if (a && !w.isWater(a.x, a.y - 1, a.z)) { at = a; break; }
+        }
+      }
+      if (!at) continue;
+      const n = q.kind === 'kill' ? Math.min(Math.max(site.count, 2), q.target.n - (q.progress || 0)) : site.count;
+      const members = Array.from({ length: n }, () => [site.mid, MONSTERS[site.mid].lvl]);
+      this.addPack({ members, home: at, r: 1, wander: true, wild: true, quarry: key, huntOwner: true, cool: d < 18 ? 15 : 0 });
+      seen.add(key);
+    }
+    for (const key of seen) if (!live.has(key)) seen.delete(key);
+    for (const p of [...this.packs]) if (p.huntOwner && !p.inFight && !live.has(p.quarry)) this.removePack(p);
+  }
+
   syncContracts() {
     const S = this.g.S, P = this.g.player.body.pos, w = this.g.world, live = new Set();
     for (const q of S.quests) {
-      if (q.state !== 'active' || q.kind !== 'hunt' || q.progress) continue;
+      if (q.state !== 'active' || q.kind !== 'hunt' || CT.finished(q)) continue;
       const st = CT.curStage(q);
       if (!st) continue;
       if (st.visit) { const found = CT.visitAt(q, P.x, P.z); if (found) this.g.contractFound?.(q, found); continue; }
       const key = `${q.id}:${q.stage}`;
       if (Math.hypot(st.site.x - P.x, st.site.z - P.z) > 110) continue;
-      live.add(key);
+      st.groups.forEach((_, gi) => { if (!q.killed.includes(gi)) live.add(key + ':' + gi); });
       if (!w.hasChunk(st.site.x >> 5, st.site.z >> 5)) continue;
       st.groups.forEach((g, gi) => {
         if (q.killed.includes(gi) || this.packs.some((p) => p.contract === key && p.gi === gi)) return;
-        const ring = st.groups.length > 1 ? 13 : 0;
-        for (let k = 0; k < 6; k++) { // a dry, standable spot on the ring (or near the middle)
-          const a = (gi / st.groups.length) * Math.PI * 2 + 0.6 + k * 0.35, rr = Math.max(0, ring - (k >> 1) * 3);
-          const at = w.groundNear(Math.round(st.site.x + Math.sin(a) * rr), Math.round(st.site.z + Math.cos(a) * rr));
+        for (let k = 0; k < 6; k++) {
+          const spot = CT.groupSite(st, gi, k);
+          const at = w.groundNear(spot.x, spot.z);
           if (!at || w.isWater(at.x, at.y - 1, at.z)) continue;
           const hx = at.x, hz = at.z, y = at.y;
           this.addPack({ members: CT.packMembers(q, g), home: { x: hx, y, z: hz }, r: 5, wander: false, contract: key, qid: q.id, gi, aggro: 9 });
@@ -593,7 +636,7 @@ export class Entities {
         }
       });
     }
-    for (const p of [...this.packs]) if (p.contract && !live.has(p.contract)) this.removePack(p);
+    for (const p of [...this.packs]) if (p.contract && !p.inFight && !live.has(p.contract + ':' + p.gi)) this.removePack(p);
   }
   // Clementine, out in the world before the night she goes to the Bareare shop (days 0 to 5): each day at one of the
   // dead places, the edge of the Katze Plains, the Sunken Crypt, or E-Rantel's cemetery (where she is each day is this
@@ -848,6 +891,7 @@ export class Entities {
       if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
         this.syncLocations();
         this.syncContracts();
+        this.syncQuarry();
         this.syncStory();
         this.spawnT -= 0.6;
         if (this.spawnT <= 0) { this.spawnT = 4; if (this.g.S.settings.encounters !== false) this.spawnWild(); }

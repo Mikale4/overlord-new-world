@@ -6,6 +6,7 @@ import { MAX_MEMBERS } from '../game/coop.js';
 import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
+import { stock, tradable } from '../game/cooptrade.js';
 import { SPEEDS, needed } from '../game/coopvote.js';
 import { ACTS, carried, KO_SHARE, PICK_SHARE } from '../game/coopaway.js';
 import { termsText, priceOf, whyText, MAX_N, MAX_PER, MAX_DAYS } from '../game/coophire.js';
@@ -15,6 +16,34 @@ import { fmtDay, fmtClock } from '../sim/time.js';
 
 export function installCoopUI(UI) {
   const P = UI.prototype;
+  P.openTrade = function openTrade(key) {
+    const g = this.g, S = g.S, C = g.coop;
+    const goods = [...new Set(S.inv.map(s => s.id))].filter(id => tradable(id) && stock(S, id));
+    const options = (ids, own) => ['$'].concat(ids).map(id => {
+      const name = id === '$' ? 'Copper' : ITEMS[id].name;
+      return `<option value="${esc(id)}">${esc(name)}${own ? ' (' + stock(S, id) + ')' : ''}</option>`;
+    }).join('');
+    const all = Object.keys(ITEMS).filter(tradable).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name));
+    g.mode = 'menu';
+    const m = this.open('small coopmenu', `<h2>Trade with ${esc(C.nameOf(key))}</h2>
+      <p class="muted">Choose copper or plain backpack items. Equipped, dyed and quest items stay with you.</p>
+      <label>You give <select style="max-width:100%" data-give>${options(goods, true)}</select></label>
+      <label>Amount <input type="number" min="1" value="1" data-qty></label>
+      <label>You request <select style="max-width:100%" data-want><option value="">Nothing · gift</option>${options(all, false)}</select></label>
+      <label hidden data-price>Amount <input type="number" min="1" value="1" data-cost></label>
+      <div class="row"><button class="btn primary" data-send>Offer gift</button><button class="btn" data-close>Cancel</button></div>`);
+    const find = name => m.querySelector('[data-' + name + ']');
+    find('want').onchange = () => {
+      find('price').hidden = !find('want').value;
+      find('send').textContent = find('want').value ? 'Offer trade' : 'Offer gift';
+    };
+    find('send').onclick = () => {
+      const give = { id: find('give').value, n: +find('qty').value }, id = find('want').value;
+      const error = C.trade.offer(key, give, id ? { id, n: +find('cost').value } : null);
+      if (error) return this.toast(error);
+      this.close(true); this.syncMode(); this.toast('Offer sent. Waiting for an answer.');
+    };
+  };
 
   // ------------------------------------------------------------------ Online, from the title
   P.openCoop = function openCoop(note = '') {

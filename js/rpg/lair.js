@@ -607,6 +607,9 @@ export function raidMods(S) { const R = S.lair?.rooms || {}; return { traps: 0.1
 // strongest of a kind with the wits to submit (demihumans and beasts; the mindless dead only to an undead lord).
 export function submits(S, mids, rng = Math.random) {
   if (!holds(S) || bedsUsed(S) >= beds(S)) return null;
+  return submissionCandidate(S, mids, rng);
+}
+export function submissionCandidate(S, mids, rng = Math.random) {
   const undeadLord = !!RACES[S.player.race]?.undead;
   const ok = mids.filter((mid) => { const m = MONSTERS[mid]; if (!m || m.unique || m.tags.includes('boss')) return false; if (m.tags.includes('undead')) return undeadLord; return m.tags.includes('demihuman') || m.tags.includes('beast'); });
   if (!ok.length || rng() > 0.2) return null;

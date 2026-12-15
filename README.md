@@ -1812,12 +1812,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   mini-map, the town map and the quest log, pointing where to go next. That is the person to deliver to (where
   they are now), the place to clear or watch, or whoever to report to once the job is done. A job in a land
   beyond the map (carrying the sealed report to the Holy City or the Council State) points at the road off the
-  map that leads there: the South Road, or the East Road for the Council State. A hunting or
-  gathering job points at the nearest ground where its quarry is really found. Ground is worked out from the
-  same rules that spawn monsters: which encounter table a spot uses by day and by night, and the 40-pace ring
-  round every settlement where nothing spawns. Ground where a monster turns up in fewer than one pack in seven is
-  left off, which is why goblins point to the forest edge and not the plains. Herbs point to the forest. Where
-  the ground is limited (the forest, the deep woods, the hills), the map shades all of it. Under the map, each
+  map that leads there: the South Road, or the East Road for the Council State. A monster hunt pins a fixed spot and puts its target there.
+  For a count or drop job that still needs more, step 18 paces away before returning for another group.
+  A squad contract points to its next undefeated group. Defeated groups stay defeated through saving and
+  rejoining. If two players hold the same posting and win together, both get credit for that group.
+  Gathering jobs still shade suitable ground. Under the map, each
   quest says what to do and how far and in which direction it is, for example "Grey Wolves roam open country,
   about 30 paces west". Names that don't fit on a small screen are left to that list.
 - Save, load and autosave. The game autosaves every three real minutes of play, right before and right after
@@ -2021,13 +2020,19 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     getting back 5% of HP and 7% of MP an hour, a little more than awake, until you move. Prayer at the Four's altar and at the dark altar is once a game day.
   - **What another player owns.** A shop or house another player has is marked as theirs and cannot be bought or
     rented, even while they are offline. A lair another player holds cannot be taken.
+  - **Trade or send a gift** (this game's own). Open another player's menu. Offer copper or a stack of plain
+    backpack items. Request copper or another item in return, or leave the request at Nothing for a gift.
+    The other player can accept or decline. Equipped, dyed, bound and quest items are excluded.
+    If a connection drops during payment, reconnect to the same world with the other player to settle it.
   - **Players' guilds and lairs** (`js/game/coopguild.js`). If you lead a guild or hold a lair, walk up to another
     player to invite them in, or ask to join theirs; the one asked answers with a bar at the top. A player is in one
     at a time, never a guild and a lair both; leaders join nobody's, and members cannot found a guild or take a lair.
     A guild's members use the beds and chests of its base as their own (a full rest, no trespass or theft); a lair's
     get a full rest at the lair and can leave their character guarding it while they are away (it fights the raids
     on Auto beside the lord's people, for half the experience). Members also get the party room of one with a guild
-    or lair. Leave, or put a member out, from the player menu or the co-op panel. Not built: sharing the guild's
+    or lair. Lair members see the leader, players and known residents in the Lair tab. When Brain, Hamsuke,
+    Zenberu, Clementine or an eligible wild creature yields, members can propose it to the online leader.
+    Approval places the recruit in the leader's lair. Leave, or put a member out, from the player menu or the co-op panel. Not built: sharing the guild's
     treasury, rooms or NPCs.
   - **While you are offline** (`js/game/coopaway.js`). In the co-op panel, pick what your character does while you
     are away: Away (the default: it leaves with you, unless you are on the wanted posters), Training (3% of the next level's experience an hour, for you

@@ -30,6 +30,8 @@ test('members share a browser timeline without sharing characters',()=>{
 });
 test('new saves honor rewinds and removal, unrelated founders do not mix',()=>{
   const old=snapshot('Mihe',17), newer=snapshot('Mikhail',15);
+  assert.equal(resume(old,newer,true).t,16*86400, 'recently saved older day never wins');
+  newer.coopRewind=1;
   assert.equal(resume(old,newer,true).t,newer.t);
   newer.coop.members=newer.coop.members.filter(m=>m.key!=='Mihe');
   assert.equal(resume(old,newer,true),null);

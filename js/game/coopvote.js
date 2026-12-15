@@ -292,7 +292,9 @@ export class CoopVote {
     const st = this.load(), past = atDawn(st, day);
     if (!past) { C.say({ sys: 'That dawn is not kept on the host\'s device any more: the world stays as it is.' }); return; }
     const res = rewound(CS.index(S, C.edits()), past.idx, S.npcs);
+    const epoch = (S.coopRewind || 0) + 1;
     CS.applyWhole(S, shareOf(res));
+    S.coopRewind = epoch;
     delete S.coopEvents;
     S.t = past.t;
     this.settle(past);

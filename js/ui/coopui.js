@@ -52,7 +52,7 @@ export function installCoopUI(UI) {
     const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
       `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
     const m = this.open('wide coop', `<h2>Online co-op</h2>
-      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Any member can open a saved world. If someone is playing, join them. Otherwise open the most recent copy. Other devices cannot sync until you connect.</p>
+      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Any member can open a saved world. Play joins an active session or hosts the saved day shown below if nobody is online. Other devices cannot sync until you connect.</p>
       ${note ? `<p class="bad">${esc(note)}</p>` : ''}
       <h3>You</h3>
       ${signed ? `<p>Playing as <b>${esc(me.name)}</b> (your account).</p>` : `<div class="row"><label>Your name <input id="coopname" maxlength="20" value="${esc(me?.name || '')}" placeholder="what others see"></label>${me ? '' : '<small class="muted">Sign in on the title screen to use your account\'s name.</small>'}</div>`}
@@ -61,7 +61,7 @@ export function installCoopUI(UI) {
         const S = C.savedWorld(w.id);
         const code = S?.coop.code || w.meta.coop.code;
         return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${S ? 'Local Day ' + (Math.floor(S.t / 86400) + 1) : 'Invitation needed'}</small>
-        <div class="row">${S ? `<button class="btn primary" data-host="${esc(w.id)}">Open world</button>` : ''}${code ? `<button class="btn" data-return="${esc(w.id)}">Join active session</button>` : ''}</div></div>`;
+        <div class="row">${S || code ? `<button class="btn primary" data-play="${esc(w.id)}">${S ? 'Play' : 'Request to join'}</button>` : 'Ask a member for the code.'}</div></div>`;
       }).join('')}</div>` : '<p class="muted">None yet.</p>'}
       <div class="row"><input id="coopnew" maxlength="32" placeholder="New world's name"><button class="btn" data-new>Make a new co-op world</button></div>
       ${slots ? `<h3>Host a single-player save</h3>
@@ -106,11 +106,13 @@ export function installCoopUI(UI) {
       this.bind(list, '[data-code]', (d) => { join(d.code); });
     };
     Dir.onChange = fill; Dir.browse(); fill();
-    this.bind(m, '[data-return]', d => {
-      const world = C.savedWorld(d.return)?.coop || worlds.find(w => w.id === d.return)?.meta.coop;
-      if (world?.code && name()) this.coopJoin(world.code, null, world.id);
+    this.bind(m, '[data-play]', d => {
+      if (!name()) return;
+      const S = C.savedWorld(d.play);
+      const code = S?.coop.code || worlds.find(w => w.id === d.play)?.meta.coop.code;
+      if (code) this.coopJoin(code, null, d.play, !!S);
+      else this.coopOpenSaved(d.play);
     });
-    this.bind(m, '[data-host]', (d) => { if (!name()) return; this.coopOpenSaved(d.host); });
     this.bind(m, '[data-new]', () => {
       if (!name()) return;
       const wn = m.querySelector('#coopnew').value.trim() || `${C.me().name}'s world`;
@@ -147,14 +149,20 @@ export function installCoopUI(UI) {
   };
 
   // Join by code: wait to be let in, then your character in it (or a new one).
-  P.coopJoin = function coopJoin(code, visitor, expectedId) {
+  P.coopJoin = function coopJoin(code, visitor, expectedId, play = false) {
     const g = this.g, C = g.coop;
-    const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">Connecting…</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
+    const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">${play ? 'Checking for an active session… If nobody is hosting, your saved world will open.' : 'Connecting…'}</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
     const st = (t) => { const p = m.querySelector('[data-st]'); if (p) p.textContent = t; };
-    this.bind(m, '[data-cancel]', () => { C.leave(true); this.close(true); this.openCoop(); });
+    let cancelled = false;
+    const cancel = () => { cancelled = true; C.leave(true); };
+    const timer = setTimeout(() => {
+      if (this.modal !== m || C.online) return;
+      cancel(); this.close(true); this.openCoop('Connection timed out. Check your connection and try again.');
+    }, 20000);
+    this.bind(m, '[data-cancel]', () => { cancel(); this.close(true); this.openCoop(); });
     Dir.stopBrowse();
     C.join(code, {
-      expectedId,
+      expectedId, cancelled: () => cancelled || this.modal !== m,
       waiting: (t) => st(t),
       denied: (why) => { if (this.modal === m) this.close(true); if (g.mode === 'create') this.showTitle(); this.openCoop(why); },
       create: (W, go) => {
@@ -163,7 +171,16 @@ export function installCoopUI(UI) {
         this.toast(`Make your character for ${W.name}.`, 5000);
         this.showCreate({ coopJoin: W, go });
       },
-    }).then(() => st('Connected. Waiting for the host…')).catch((e) => { if (this.modal === m) this.close(true); this.openCoop(e.message || String(e)); });
+    }).then(c => { if (c) st('Connected. Waiting for the host…'); }).catch(e => {
+      if (cancelled || this.modal !== m) return;
+      if (play && e.offline) {
+        this.toast('No active session. Opening the saved world…');
+        this.coopOpenSaved(expectedId);
+        return;
+      }
+      this.close(true);
+      this.openCoop(e.message || String(e));
+    }).finally(() => clearTimeout(timer));
   };
 
   // ------------------------------------------------------------------ the host: let someone in?

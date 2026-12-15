@@ -3,8 +3,8 @@ import { whole, applyWhole } from './coopsync.js';
 export const member = (w, key) => !!key && !!w?.founder &&
   (w.founder === key || !!w.members?.some(m => m.key === key));
 
-// Only compare slots for this exact world. Legacy slots could be stale forks
-// saved recently. After migration use save order so voted rewinds survive.
+// Compare game time within the same voted timeline. Saving a stale account
+// recently must not cause Day 1 to replace Day 17.
 export function resumeWorld(S, key, storage, read) {
   const w = S?.coop;
   if (!member(w, key)) return S;
@@ -15,12 +15,13 @@ export function resumeWorld(S, key, storage, read) {
     if (!path?.startsWith('overlord_nw_') || !path.endsWith(suffix)) continue;
     const meta = read(path);
     if (meta?.coop?.id !== w.id) continue;
-    const rank = meta.coop.shared ? meta.real : meta.t;
-    if (best && (best.shared && !meta.coop.shared ||
-        best.shared === !!meta.coop.shared && best.rank >= rank)) continue;
     const other = read(path.slice(0, -5));
     if (other?.coop?.founder !== w.founder || other.coop.id !== w.id || !Number.isFinite(other.t)) continue;
-    best = { other, shared: !!meta.coop.shared, rank };
+    const epoch = other.coopRewind || 0;
+    if (!best || epoch > best.epoch || (epoch === best.epoch &&
+        (other.t > best.other.t || (other.t === best.other.t && meta.real > best.real)))) {
+      best = { other, epoch, real: meta.real };
+    }
   }
   if (!best) return S;
   const {other} = best;

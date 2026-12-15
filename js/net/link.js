@@ -44,7 +44,7 @@ const PeerC = () => window.Peer || window.peerjs?.Peer;
 // that reconnects after a dropped line must not bring it back, holding its id.)
 const shut = (peer) => { if (!peer || peer.shut) return; peer.shut = true; try { peer.destroy(); } catch { /* gone */ } };
 // The line to the service that introduces players dropped: back on it in a moment, unless let go of meanwhile.
-const keepUp = (peer) => peer.on('disconnected', () => setTimeout(() => { try { if (!peer.shut && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch { /* fine */ } }, 1500));
+const keepUp = (peer) => peer.on('disconnected', () => setTimeout(() => { try { if (!peer.stopping && !peer.shut && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch { /* fine */ } }, 1500));
 const loadPeer = () => loadScript(PEER_JS, () => !!PeerC());
 const loadMqtt = () => loadScript(MQTT_JS, () => !!window.mqtt);
 
@@ -142,7 +142,8 @@ export async function host(code, onConn, { keep = false } = {}) {
     const L = localNet();
     if (keep && L.hosting.has(code)) { const e = new Error('in use'); e.inUse = true; throw e; }
     L.hosting.set(code, onConn);
-    return { code, id: L.me, close: () => L.hosting.delete(code) };
+    const stop = () => { if (L.hosting.get(code) === onConn) L.hosting.delete(code); };
+    return { code, id: L.me, stop, close: stop };
   }
   await loadPeer();
   const P = PeerC();
@@ -171,7 +172,11 @@ export async function host(code, onConn, { keep = false } = {}) {
     });
     peer.on('error', (e) => { if (e.type !== 'peer-unavailable') console.warn('coop host:', why(e)); });
     keepUp(peer);
-    return { code, id: r.ok, close: () => shut(peer) };
+    return { code, id: r.ok, stop() {
+      // Release the room code while existing connections flush their close notice.
+      peer.stopping = true;
+      try { peer.disconnect(); } catch { /* already disconnected */ }
+    }, close: () => shut(peer) };
   }
   throw new Error('Couldn\'t open the world for others. Try again.');
 }
@@ -184,7 +189,7 @@ export async function join(code, meta = {}) {
     const L = localNet(), cid = rid();
     const c = L.wrap(cid, null, meta);
     return new Promise((res, rej) => {
-      const t = setTimeout(() => { L.conns.delete(cid); rej(new Error(why({ type: 'peer-unavailable' }))); }, 4000);
+      const t = setTimeout(() => { L.conns.delete(cid); rej(Object.assign(new Error(why({ type: 'peer-unavailable' })), { offline: true })); }, 4000);
       c.onOpen = () => { clearTimeout(t); res(c); }; // (the host's id is learnt from its answer: LocalNet.got)
       L.post({ k: 'connect', code, cid, meta });
     });
@@ -193,9 +198,9 @@ export async function join(code, meta = {}) {
   const P = PeerC(), peer = new P({ debug: 0, ...(cfg().peer || {}) });
   return new Promise((res, rej) => {
     let done = false;
-    const fail = (text) => { if (done) return; done = true; shut(peer); rej(new Error(text)); };
+    const fail = (text, offline = false) => { if (done) return; done = true; shut(peer); rej(Object.assign(new Error(text), { offline })); };
     const t = setTimeout(() => fail(`No answer from world ${code}. Its host may have closed it, or check the code.`), 15000);
-    peer.on('error', (e) => { if (!done) { clearTimeout(t); fail(why(e)); } });
+    peer.on('error', (e) => { if (!done) { clearTimeout(t); fail(why(e), e.type === 'peer-unavailable'); } });
     keepUp(peer);
     peer.on('open', () => {
       const dc = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw', metadata: meta });

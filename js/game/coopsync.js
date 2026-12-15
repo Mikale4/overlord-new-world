@@ -23,7 +23,7 @@ export const SHARED = {
   // whose game each story event plays out on (game/coopstory.js)
   coopEvents: 1,
   // the clock's speed, as the members voted (game/coopvote.js)
-  coopScale: 0,
+  coopScale: 0, coopRewind: 0,
   // what each member's character does while they are offline, and what it did (game/coopaway.js)
   coopAway: 1,
   coopJobs: 1,

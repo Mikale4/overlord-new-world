@@ -2059,8 +2059,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
     to your account's online slots). Any saved member can open the world without the creator.
     Accounts in one browser use the latest saved shared state while retaining their own characters.
-    Older builds' copies use the furthest game time for initial migration. Different devices only sync
-    while connected. Have the player with the latest progress open first, then use **Join active session**.
+    The furthest day wins within a timeline. New voted rewinds begin a fresh timeline.
+    **Play** checks for an active session first and opens the local world when the room is vacant.
+    Different devices only sync while connected. Have the player with the latest progress open first.
     Independent histories cannot be merged automatically. Joining an older session warns before replacing
     local progress when more than ten game minutes behind.
   - **Clementine** pursues the player who spared her. Older unassigned hunts follow the creator. In an old

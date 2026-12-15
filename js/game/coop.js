@@ -184,6 +184,7 @@ export class Coop {
     return h.code;
   }
   hostConn(c) {
+    if (!this.host || !this.conns) { c.close(); return; }
     const P = { conn: c, ok: false, key: null, name: '?' };
     this.conns.set(c.peer, P);
     P.heard = performance.now();
@@ -244,6 +245,7 @@ export class Coop {
     if (!me) throw new Error('Choose a name first.');
     this.reset();
     const c = await L.join(code, { who: me.name });
+    if (ui?.cancelled?.()) { c.close(); return null; }
     this.pending = null;
     this.role = 'guest'; this.conn = c; this.code = code; this.meKey = me.key; this.meName = me.name; this.ui = ui;
     this.heard = performance.now();
@@ -355,6 +357,7 @@ export class Coop {
     const conns = [...(this.conns?.values() || [])], conn = this.conn, link = this.link, why = `${this.meName} closed the world.`;
     this.reset();
     if (was === 'host') {
+      link?.stop?.();
       for (const P of conns) { P.conn.onClose = P.conn.onData = null; c_send(P, { t: 'closed', why }); setTimeout(() => P.conn.close(), 300); }
       L.Dir.stopHost();
       setTimeout(() => link?.close(), 400);

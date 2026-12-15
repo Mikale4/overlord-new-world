@@ -4352,8 +4352,8 @@ Friendship belongs to each player. His earliest friends keep a bonus even after 
 
 These mechanics and racial classes are this game's own. At level 5 he can mimic a human.
 He travels in human form by day and slime form by night. Talk to him in your party to
-choose a form. His exclusive levels advance automatically. Predator analyzes eligible foes
-after victories and during simulated hunts every three hours while roaming. Ask him about
+choose a form. His exclusive levels advance automatically. Predator is a passive: each melee hit
+heals him for 15% of its damage, and it analyzes eligible foes after victories and during simulated hunts every three hours while roaming. Ask him about
 absorption to see his discoveries. Levels 50, 75 and 100 require 12, 30 and 60 successful
 analyses. Every three hours while roaming he fights a seeded Auto bout. For the next
 game hour you can see the opponent nearby and choose **Watch Rimuru fight** in

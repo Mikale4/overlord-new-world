@@ -16,7 +16,7 @@ import { RACIAL_SKILLS } from './roll_racial.js';
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
 export const ABILITIES = {
-  tempest_predator: {name:'Predator',kind:'melee',school:'racial',sp:3,cd:2,range:1,power:1.15,dtype:'acid',target:'enemy',lifesteal:.35,desc:'Feed on contact. After victory, analyze each fallen monster for a new skill.'},
+  tempest_predator: {name:'Predator',kind:'passive',school:'racial',mods:{when:'melee',drain:.15},desc:'Feed on contact: every melee hit heals you for 15% of the damage it deals (not from undead or constructs). After a won battle, each fallen monster is analyzed for a new skill.'},
   tempest_sage: {name:'Great Sage',kind:'passive',school:'racial',mods:{int:2,mpRegen:.03},desc:'Analyze monster skills and recover 3% MP each turn.'},
   tempest_regen: {name:'Intrinsic Regeneration',kind:'passive',school:'racial',mods:{regen:.04},desc:'Recover 4% HP per turn unless burning.'},
   tempest_raphael: {name:'Raphael',kind:'passive',school:'racial',mods:{int:5,mpRegen:.06,resist:{cold:.5,fire:.5}},desc:'Improve absorption, halve cold and fire damage and recover 6% MP per turn.'},

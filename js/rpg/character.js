@@ -321,6 +321,7 @@ export const offWeaponOf = (c) => { const it = ITEMS[c.equip.off]; return it?.ty
 export const PASSIVE_WHEN = {
   unarmoured: { text: 'nothing heavier than cloth in the body slot', test: (k) => (k.unarmored ? null : `you are wearing ${k.body?.name || 'body armour'} (${k.body?.wc || 'armour'})`) },
   light: { text: 'light armour or none', test: (k) => (k.worn <= ARMOR_RANK.light ? null : `${k.heaviest?.name || 'your armour'} is heavier than light armour`) },
+  melee: { text: 'a melee weapon or bare hands', test: (k) => (k.ranged ? 'you are holding a ranged weapon' : null) },
   ranged: { text: 'a ranged weapon in hand', test: (k) => (k.ranged ? null : 'you are not holding a bow or other ranged weapon') },
   armoured: { text: 'medium or heavy armour', test: (k) => (k.worn >= ARMOR_RANK.medium ? null : `${k.heaviest?.name || 'what you wear'} is lighter than medium armour`) },
   sword: { text: 'a sword in hand', test: (k) => (k.sword ? null : 'you are not holding a sword') },

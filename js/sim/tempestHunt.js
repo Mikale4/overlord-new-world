@@ -18,7 +18,7 @@ export function huntUnits(f) {
     const a=ABILITIES[id];
     return a.power*(foe.resist[a.dtype]??1)*(a.hits||1);
   }
-  hunter.abilities=['attack','tempest_predator','tempest_beelzebuth',...learned.slice(0,3)]
+  hunter.abilities=['attack','tempest_beelzebuth',...learned.slice(0,3)]
     .filter(id=>hunter.abilities.includes(id));
   return {a:[hunter],b:[foe]};
 }

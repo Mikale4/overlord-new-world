@@ -107,3 +107,11 @@ test('hunt models are removed on expiry and are never a second encounter',async(
   E.remove(e);
   assert.equal(models.size,0);
 });
+test('Predator is a passive: melee hits feed him, a ranged weapon does not',()=>{
+  const c=spawnRimuru(world()).traveler;
+  assert.equal(ABILITIES.tempest_predator.kind,'passive');
+  assert.ok(!CH.actives?.(c)?.includes?.('tempest_predator'));
+  assert.equal(CH.derived(c).drain,.15);
+  c.equip.main='shortbow';
+  assert.equal(CH.derived(c).drain,0);
+});

@@ -64,6 +64,22 @@
     "date": "27th of the Lower Fire Month",
     "time": "6:16 pm",
     "day": 27,
+    "real": 1797246585662,
+    "place": "E-Rantel",
+    "ver": "mxn67ose79408b"
+   },
+   "ver": "mxn67ose79408b",
+   "real": 1797246585662,
+   "dsha": "aff415360f24d7ff92bb331c0000755d35a46fe3"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Aisha",
+    "lvl": 41,
+    "race": "Ghost",
+    "date": "27th of the Lower Fire Month",
+    "time": "6:16 pm",
+    "day": 27,
     "real": 1797242316219,
     "place": "E-Rantel",
     "ver": "mxn3o6gr92760b"
@@ -71,22 +87,6 @@
    "ver": "mxn3o6gr92760b",
    "real": 1797242316219,
    "dsha": "aff415360f24d7ff92bb331c0000755d35a46fe3"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Aisha",
-    "lvl": 30,
-    "race": "Ghost",
-    "date": "18th of the Lower Fire Month",
-    "time": "4:02 pm",
-    "day": 18,
-    "real": 1797238505464,
-    "place": "Arwintar: the Artisans' Quarter",
-    "ver": "mxn1ei2g44d8d4"
-   },
-   "ver": "mxn1ei2g44d8d4",
-   "real": 1797238505464,
-   "dsha": "eb369c0f44be8e4e27d64fa83254354b2c6f3342"
   }
  }
 }

@@ -152,7 +152,8 @@ export class Entities {
     const hour = hourOf(S.t), day = dayOf(S.t), want = [], city = this.g.city?.region || null;
     for (const n of Object.values(S.npcs)) {
       if (n.inParty) continue;
-      const e = this.npc.get(n.id);
+      let e = this.npc.get(n.id);
+      if(n.id==='rimuru' && e && !e.talking && e.form!==n.preset) { this.remove(e); e=null; }
       // the people of a foreign city (sim/cityfolk.js) live only on its map, and the borderlands' only on theirs
       const away = (REGIONS[n.place] || n.place === 'estate' ? n.place : null) !== city; // (and your guild's on your land, only there)
       // (nor someone standing in a scene being played, on the riot's line, or at court: game.js offStage)
@@ -190,7 +191,7 @@ export class Entities {
       if (y == null) continue;
       const model = modelForNPC(n);
       const ent = this.makeEnt('npc', model, tg.x + 0.5, y, tg.z + 0.5, { npcId: n.id, speed: n.role === 'child' ? 2.6 : 1.9 + (hashStr(n.id) % 5) * 0.1, talkable: !n.silent, name: n.name });
-      ent.tgt = tg; ent.arrived = true;
+      ent.form=n.preset; ent.tgt = tg; ent.arrived = true;
       this.npc.set(n.id, ent);
       this.settle(ent, tg);
       budget--;

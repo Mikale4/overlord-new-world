@@ -1,6 +1,6 @@
 // Characters: the player, companions, custom guild NPCs. Pure functions over plain objects so the
 // state serialises directly into save files.
-import { CLASSES, ARMOR_RANK } from '../data/classes.js';
+import { CLASSES, ARMOR_RANK, TEMPEST } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } from '../data/raceclass.js';
@@ -90,6 +90,8 @@ export function tierOk(c, id) {
   const a = ABILITIES[id];
   if (!a || !a.tier) return true;
   if (a.superTier) return totalLevel(c) >= SUPER_TIER_LEVEL; // super-tier magic: anyone of total level 70 and above
+  // Predator translates only absorbed spells to Rimuru’s own casting tradition.
+  if(c.predation && c.learned.includes(id)) return maxTier(c,'arcane')>=a.tier;
   return maxTier(c, a.school) >= a.tier;
 }
 
@@ -530,10 +532,25 @@ export function gainXP(c, n) {
   c.xp += n;
   let gained = 0;
   while (totalLevel(c) + c.pendingLevels < MAX_LEVEL && c.xp >= xpToNext(totalLevel(c) + c.pendingLevels)) {
+    // Preserve earned XP until Predator has enough successful analyses.
+    if(c.predation && c.predation.samples < ({50:12,75:30,100:60}[totalLevel(c)+c.pendingLevels+1]||0)) break;
     c.xp -= xpToNext(totalLevel(c) + c.pendingLevels);
     c.pendingLevels++; gained++;
   }
   if (gained) payAttrPoints(c);
+  if (c.id==='rimuru' && c.predation) {
+    while(c.pendingLevels && totalLevel(c)<MAX_LEVEL) {
+      const next=totalLevel(c)+1;
+      const stage=TEMPEST.findLast(([l])=>next>=l)[0];
+      if(!addClassLevel(c,'tempest_'+stage)) break;
+      if(next===5) {
+        c.preset='rimuru_human';
+        c.equip.main ||= 'katana_steel';
+      }
+      if(next===75) c.preset='rimuru_lord';
+    }
+    gained=0;
+  }
   return { xp: n, levels: gained };
 }
 // An attribute point for every fourth level, as soon as the level is earned, not when its class is chosen: they can be
@@ -666,6 +683,7 @@ export function checkReq(c, r, ctx = {}) {
 export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id) && !barredWhy(race, id);
 // Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
 export function classBar(c, id) {
+  if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
   const race = classRace(c);
   if ((RACES[race]?.noClass || []).includes(id)) return `Not open to a ${RACES[race]?.name || race}`;
   return (noHands(c) ? BARRED.beast[id] : null) || barredWhy(race, id);
@@ -706,7 +724,7 @@ export function levelChoices(c, ctx = {}) {
 
 export function addClassLevel(c, id, initial = false, choose = null) {
   const cl = CLASSES[id];
-  if (!cl) return false;
+  if (!cl || (cl.tempest && c.id!=='rimuru')) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; } // the level's point, if not paid when it was earned
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);

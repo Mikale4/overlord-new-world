@@ -4336,7 +4336,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 
 Levels are not on the list: you need what the things above need, and no more.
 
-## Guest traveler and visible presence
+## Guest travelers and visible presence
+
+**Rimuru Tempest** starts as a level 1 slime near Carne at **490, 424** at 7 am.
+He starts moving at 9 am. Keep him checked at creation or add him permanently
+from Settings as the host or solo player. Older saves start him at level 1 when enabled.
+Walk up slowly, talk or share food. Rushing and cornering a young slime can lead to a fight.
+Friendship belongs to each player. His earliest friends keep a bonus even after he evolves.
+
+![Rimuru in his blue coat, slime form and Demon Slime outfit](docs/rimuru.png)
+
+These mechanics and racial classes are this game's own. At level 5 he can mimic a human.
+He travels in human form by day and slime form by night. Talk to him in your party to
+choose a form. His exclusive levels advance automatically. Predator analyzes eligible foes
+after victories and during simulated hunts every three hours while roaming. Ask him about
+absorption to see his discoveries. Levels 50, 75 and 100 require 12, 30 and 60 successful
+analyses. His level 75 Demon Slime class grants Raphael and Beelzebuth.
+Co-op worlds share one Rimuru. Lair members can propose him to their leader.
+Everyone must reload for the updated co-op protocol.
 
 **Frieren** travels alone. Leave her checked on the last page of character creation, or
 use Settings in solo play or as the co-op host to add her permanently. Look in the meadow at
@@ -4384,6 +4401,12 @@ Current limits include hourly off-screen travel, a fixed signature outfit even
 after gear changes, and no separate aura for remote co-op player avatars. Use the same game version on all devices for co-op.
 
 ## Not finished yet
+
+- Rimuru’s independent hunts are simulated. His opening scene plays locally with a
+  cue for nearby players, without synchronized playback or skipping. His detailed outfits
+  use the standard humanoid rig. The Fast fallback simplifies the clothing and hair.
+  He uses the existing combat AI and a curated set of monster techniques and synthesis rewards.
+  No dedicated drawn-weapon detection or separate flight model is included.
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 

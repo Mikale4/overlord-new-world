@@ -561,6 +561,16 @@ export function animate(model, dt, state, speed = 1) {
   if (u.act) { u.act.t += dt; if (u.act.t > u.act.dur) u.act = null; }
   const act = u.act;
   if (u.flash > 0) { u.flash -= dt; u.mat.emissive.setRGB(Math.max(0, u.flash) * 3, Math.max(0, u.flash) * 0.6, Math.max(0, u.flash) * 0.6); if (u.flash <= 0) u.mat.emissive.setRGB(u.glow?.[0] || 0, u.glow?.[1] || 0, u.glow?.[2] || 0); }
+  if(R.kind==='gel'){
+    const moving=state==='walk'||state==='run',jump=moving?Math.abs(Math.sin(t*7)):0;
+    const swell=act?Math.sin(Math.PI*act.t/act.dur):0;
+    const h=state==='dead' ? .32 : 1+.045*Math.sin(t*4)+(moving ? .45*jump-.22 : 0)+.6*swell;
+    const w=1/Math.sqrt(h)+.38*swell;
+    R.body.scale.set(w,h,w);
+    R.body.position.y=.26*jump;
+    R.eyes.scale.y=1+.55*Math.sin(t*2);
+    return;
+  }
   if (R.kind === 'static') { R.body.rotation.y = Math.sin(t * 0.3) * 0.2; return; }
   if (R.kind === 'horror') { animateHorror(R, t, dt, state, act); return; }
   const lying = state === 'dead' || state === 'sleep';
@@ -1149,7 +1159,40 @@ function travellingElf() {
   return root;
 }
 
+function tempestGel() {
+  const root=new THREE.Group(),body=new THREE.Group();
+  const mat=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.78,shininess:65});
+  const core=new THREE.MeshLambertMaterial({vertexColors:true});
+  for(const inner of [false,true]){
+    const geo=cached('tempestGel'+inner,()=>{
+      const grid=new Grid();
+      for(let y=0;y<16;y++) for(let x=-12;x<=12;x++) for(let z=-12;z<=12;z++){
+        const r=(x*x+z*z)/144+((y-4)/11)**2;
+        if(r>(inner ? .52 : 1)) continue;
+        const light=(x+5)**2+(y-11)**2+(z-7)**2;
+        grid.set(x,y,z,inner?(y<5?0x365cc0:0x588fdc):light<6?0xf4ffff:y<2?0x6bbaff:y>11?0xccfaff:0x96deff);
+      }
+      return grid.geometry(.5,0,.5,.041);
+    });
+    body.add(new THREE.Mesh(geo,inner?core:mat));
+  }
+  const eyes=new THREE.Group();
+  for(const side of [-1,1]){
+    const eye=new THREE.Mesh(cached('tempestEye',()=>new Grid().box(-3,0,0,3,0,0,0x203969).geometry(.5,0,0,.032)),core);
+    eye.position.set(side*.18,0,.49);
+    eye.rotation.z=side*.27;
+    eye.rotation.y=side*.32;
+    eyes.add(eye);
+  }
+  eyes.position.y=.22;
+  body.add(eyes); root.add(body); addShadow(root,.48);
+  Object.assign(root.userData,{rig:{kind:'gel',body,eyes},height:.66,mat,farMats:[core]});
+  return root;
+}
+
 export function presetModel(name, o = {}) {
+  if(name==='rimuru') return tempestGel();
+  if(name==='rimuru_human'||name==='rimuru_lord') return humanoid({race:'human',sex:'f',canon:name,weapon:'sword',metal:'steel',hair:0x92d3f2,skin:0xffdfca,armor:'cloth',armorCol:name==='rimuru_lord'?0x191a28:0x304789,scale:.88});
   if (name === 'frieren') {
     if (!DETAILED) return travellingElf();
     return humanoid({race:'elf', sex:'f', canon:'frieren', weapon:'staff', metal:'crescent',

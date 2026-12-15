@@ -4,7 +4,15 @@
 //              {equipTag, text} {anyOf: [req...] , text}
 // grants: abilities unlocked at class level. caster: which spell school this class's levels count toward.
 
+// Guest-only progression. Each stage owns the levels up to the next threshold.
+export const TEMPEST = [
+  [1,'Slime',['tempest_predator','tempest_sage','tempest_regen']],
+  [5,'Unique Slime',['evasion']], [15,'Advanced Slime',['dissolve']],
+  [30,'Superior Slime',['magic_shield']], [50,'Demon Lord Seed',['fly']],
+  [75,'Demon Slime',['tempest_raphael','tempest_beelzebuth']], [100,'Master Slime',['greater_teleportation']]
+];
 export const CLASSES = {
+
   // ---------------- Base jobs (available at creation) ----------------
   fighter: { name: 'Fighter', tier: 'base', max: 15, hp: 9, mp: 0, sp: 3, bab: 0.6, growth: { str: 0.45, con: 0.4, dex: 0.15 }, armor: 'heavy', weapons: 'martial',
     grants: { 1: ['power_strike', 'shove', 'combat_training'], 2: ['fortress'], 4: ['shield_bash'], 6: ['weapon_mastery'], 9: ['ability_boost'], 12: ['evasion'] },
@@ -269,3 +277,12 @@ export const DEED_NAMES = {
   spells: 'Spells cast', protected: 'Innocents protected', quests: 'Quests completed', boss_kills: 'Bosses defeated', herbs: 'Herbs gathered',
   ore: 'Ore mined', crafted: 'Items crafted', donated: 'Copper donated', crimes: 'Crimes witnessed',
 };
+
+// Resolve saved class IDs directly, but exclude fixed guest kits from the player class and roll catalogs.
+for (const [i,[level,name,skills]] of TEMPEST.entries()) {
+  Object.defineProperty(CLASSES,'tempest_'+level,{value:{
+    name,racial:true,tempest:true,max:(TEMPEST[i+1]?.[0]??101)-level,
+    hp:8+i,mp:3+i,sp:2,bab:.55,caster:'arcane',growth:{int:.45,con:.2,dex:.2},
+    grants:{1:skills},desc:'Rimuru’s evolution at level '+level+'.'
+  }});
+}

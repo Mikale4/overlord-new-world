@@ -1221,6 +1221,39 @@ function yggdrasilGrid() {
 // look(sp) gives the people.js description; dress(M, r, sp) builds the rest and names the extra parts.
 // Frieren's travel outfit. Keep the fringe, painted eyes and jointed limbs of the townsfolk.
 const pearl = 0xfffbf4, fold = 0xdedadf, braid = 0xd9ad56, gilt = 0xffdb86, garnet = 0xb01938, hose = 0x343349;
+function tempestLook(lord) {
+  const blue=lord?0x191a28:0x304789;
+  return {fem:true,skin:0xffdfca,hair:0x92d3f2,style:lord?'long':'bob',eye:0xe5b226,
+    shirt:blue,dress:blue,legs:0x242532,boots:lord?0x251c28:0x273765,shoes:0x201e30};
+}
+function tempestDress(M,r,lord) {
+  const {B,Wt,Wr,Hp,topRow:top}=r,P=M.parts,coat=P.torso.grid,hem=P.skirt.grid;
+  const fur=lord?0x352532:0xf4e2ba,trim=lord?0xd6b65c:0x202e62;
+  carve(hem,(x,y,z)=>y<Hp-10 || (z>0 && Math.abs(x)<(Hp-y)*.32));
+  repaint(hem,(x,y,z)=>y<Hp-8 || Math.abs(x)===3?trim:lord?0x1c1d29:0x334d89);
+  for(let y=Wt;y<top;y++) coat.set(0,y,5,trim);
+  if(lord) {
+    coat.ell(0,Wt,0,6,1.4,4.5,0x201924);
+    coat.box(-1,Wt-1,5,1,Wt+1,5,0xadadc1);
+  }
+  for(let i=0;i<28;i++){
+    const a=i*TAU/28;
+    coat.ell(6*Math.sin(a),B-2+Math.cos(a)*-.8,5*Math.cos(a),2,2+i%2,2,i%3?fur:lord?0x281d2b:0xdfc997);
+  }
+  for(const s of [-1,1]){
+    const side=s>0?'L':'R';
+    for(const p of path([[s*6,B+9,4],[s*7,B+3,6],[s*6,B-4,7],[s*5,B-7,7]])){
+      P.head.grid.ell(p.x,p.y,p.z,1.55-p.k,1.1,1,0x87c6ee);
+      P.head.grid.set(p.x,p.y,p.z+1,0xbfeaff);
+    }
+    repaint(P['fArm'+side].grid,(x,y)=>y>=Wr && y<=Wr+2?lord?0x15141c:0x839cd2:null);
+    repaint(P['shin'+side].grid,(x,y)=>y>=10 && y<=12?lord?0x36374c:0x839cd2:null);
+    if(!lord) for(let y=B-3;y>Wt-6;y--) coat.ell(s*(4+Math.sin(y*.3)),y,-6,1.7,1,1,fur);
+    else coat.line(s*4,top-2,5,0,top-6,5,trim);
+  }
+  return [];
+}
+
 const frierenLook = () => ({
   fem: true, skin: 0xffdfcb, hair: 0xdddaf0, style: 'pigtails', ribbon: 0xb5accd, eye: 0x278978,
   shirt: pearl, dress: pearl, legs: hose, boots: 0x815637, shoes: 0x69412c,
@@ -1297,6 +1330,8 @@ function crescentGrid() {
 }
 
 export const CANON = {
+  rimuru_human:{look:()=>tempestLook(false),dress:(M,r)=>tempestDress(M,r,false)},
+  rimuru_lord:{look:()=>tempestLook(true),dress:(M,r)=>tempestDress(M,r,true)},
   frieren: { look: frierenLook, dress: frieren },
   demiurge: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, false) },
   demiurge_demon: { look: demiurgeLook, dress: (M, r) => demiurge(M, r, true) },

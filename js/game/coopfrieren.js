@@ -1,20 +1,21 @@
-// One traveling mage, one bag. Grant a guest exclusive access for the duration
+// One copy of each independent traveler. Grant a guest exclusive access for the duration
 // of dialogue. World deltas and grants/releases use the same ordered connection.
 export class CoopFrieren {
-  constructor(g, C) {
+  constructor(g, C, guest='frieren') {
+    this.guest=guest;
     this.g = g;
     this.C = C;
     this.seq = 0;
-    C.on('frieren.ask', (key, {id}) => {
+    C.on(this.guest+'.ask', (key, {id}) => {
       if (!C.host) return;
-      const ok = this.available(key) && !this.lock && g.talkingEnt?.npcId !== 'frieren';
+      const ok = this.available(key) && !this.lock && g.talkingEnt?.npcId !== this.guest;
       if (ok) {
         C.syncNow();
         this.lock = {key, id};
       }
-      if (!C.send(key, {k:'frieren.reply', id, ok}) && ok) this.lock = null;
+      if (!C.send(key, {k:this.guest+'.reply', id, ok}) && ok) this.lock = null;
     });
-    C.on('frieren.reply', (key, {id, ok}) => {
+    C.on(this.guest+'.reply', (key, {id, ok}) => {
       if (!C.guest || key !== C.hostKey()) return;
       const p = this.pending;
       if (!p || p.id !== id) return;
@@ -23,13 +24,13 @@ export class CoopFrieren {
       if (!ok) return this.busy();
       this.active = id;
       if (p.S !== g.S || g.mode !== 'explore' || g.ui.modalOpen() ||
-          !this.available(C.meKey) || g.entities.npc.get('frieren') !== p.ent) {
+          !this.available(C.meKey) || g.entities.npc.get(this.guest) !== p.ent) {
         this.end();
         return;
       }
       p.open();
     });
-    C.on('frieren.done', (key, {id}) => {
+    C.on(this.guest+'.done', (key, {id}) => {
       if (C.host && this.lock?.key === key && this.lock.id === id) {
         this.lock = null;
         C.syncNow();
@@ -45,27 +46,27 @@ export class CoopFrieren {
   // player carries the playable character. Keep its latest build for expiry
   // while that player is disconnected and for a return with an older roster.
   reconcile(S) {
-    const n = S.npcs?.frieren;
+    const n = S.npcs?.[this.guest];
     if (!n || n.guildNPC) return;
     if (n.inParty && n.fellow === this.C.meKey && n.fellowBuild) {
-      S.companions.frieren = n.fellowBuild;
-      if (!S.party.includes('frieren')) S.party.push('frieren');
-    } else if (S.companions?.frieren && (!n.inParty || (n.fellow && n.fellow !== this.C.meKey))) {
-      delete S.companions.frieren;
-      S.party = S.party.filter(id => id !== 'frieren');
+      S.companions[this.guest] = n.fellowBuild;
+      if (!S.party.includes(this.guest)) S.party.push(this.guest);
+    } else if (S.companions?.[this.guest] && (!n.inParty || (n.fellow && n.fellow !== this.C.meKey))) {
+      delete S.companions[this.guest];
+      S.party = S.party.filter(id => id !== this.guest);
     }
   }
   snapshot(S) {
-    const n = S.npcs?.frieren;
-    if (!n || !S.companions?.frieren || (!n.inParty && !n.guildNPC)) return;
+    const n = S.npcs?.[this.guest];
+    if (!n || !S.companions?.[this.guest] || (!n.inParty && !n.guildNPC)) return;
     n.fellow ||= this.C.meKey;
-    if (!n.guildNPC && n.fellow === this.C.meKey) n.fellowBuild = S.companions.frieren;
+    if (!n.guildNPC && n.fellow === this.C.meKey) n.fellowBuild = S.companions[this.guest];
   }
   available(key) {
-    const n = this.g.S?.npcs?.frieren;
+    const n = this.g.S?.npcs?.[this.guest];
     return n?.alive && !n.away && !n.inParty && (!n.guildNPC || n.fellow === key);
   }
-  busy() { this.g.ui.toast('Frieren is busy with another traveler.'); }
+  busy() { this.g.ui.toast(this.guest==='rimuru'?'Rimuru is busy with another traveler.':'Frieren is busy with another traveler.'); }
   talk(ent, open) {
     const {g,C} = this;
     if (!this.available(C.meKey) || this.lock || this.active || this.pending) return this.busy();
@@ -75,11 +76,11 @@ export class CoopFrieren {
     if (!host) return this.busy();
     const timer = setTimeout(() => {
       this.pending = null;
-      C.send(host, {k:'frieren.done', id});
+      C.send(host, {k:this.guest+'.done', id});
       g.ui.toast('The host did not respond. Try again.');
     }, 8000);
     this.pending = {id, timer, S:g.S, ent, open};
-    if (!C.send(host, {k:'frieren.ask', id})) {
+    if (!C.send(host, {k:this.guest+'.ask', id})) {
       clearTimeout(timer);
       this.pending = null;
       this.busy();
@@ -90,6 +91,6 @@ export class CoopFrieren {
     const id = this.active;
     this.active = null;
     this.C.syncNow();
-    this.C.send(this.C.hostKey(), {k:'frieren.done', id});
+    this.C.send(this.C.hostKey(), {k:this.guest+'.done', id});
   }
 }

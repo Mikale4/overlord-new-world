@@ -547,3 +547,18 @@ test('a lair held against you is let go for good when you take another: those yo
   assert.ok(!LR.members(S).includes(follower), 'and the mine\'s followers stay with them');
   assert.ok(g.log.some((t) => /let Old Iron Mine go for good/.test(t)));
 });
+
+test('Rimuru retains his learned techniques and evolution on entering a lair',()=>{
+  const g=makeGame();
+  takeMine(g);
+  g.enableRimuru();
+  const c=g.S.npcs.rimuru.traveler;
+  CH.gainXP(c,2000);
+  c.learned.push('bite');
+  assert.ok(g.joinStory('rimuru'));
+  assert.equal(g.S.companions.rimuru,c);
+  assert.equal(g.S.npcs.rimuru.traveler,undefined);
+  assert.equal(g.S.lair.ranks.rimuru,'member');
+  assert.ok(CH.knownAbilities(c).includes('bite'));
+  assert.equal(g.joinStory('rimuru'),null);
+});

@@ -16,6 +16,11 @@ import { RACIAL_SKILLS } from './roll_racial.js';
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
 export const ABILITIES = {
+  tempest_predator: {name:'Predator',kind:'melee',school:'racial',sp:3,cd:2,range:1,power:1.15,dtype:'acid',target:'enemy',lifesteal:.35,desc:'Feed on contact. After victory, analyze each fallen monster for a new skill.'},
+  tempest_sage: {name:'Great Sage',kind:'passive',school:'racial',mods:{int:2,mpRegen:.03},desc:'Analyze monster skills and recover 3% MP each turn.'},
+  tempest_regen: {name:'Intrinsic Regeneration',kind:'passive',school:'racial',mods:{regen:.04},desc:'Recover 4% HP per turn unless burning.'},
+  tempest_raphael: {name:'Raphael',kind:'passive',school:'racial',mods:{int:5,mpRegen:.06,resist:{cold:.5,fire:.5}},desc:'Improve absorption, halve cold and fire damage and recover 6% MP per turn.'},
+  tempest_beelzebuth: {name:'Beelzebuth',kind:'spell',school:'racial',mp:16,cd:3,range:5,aoe:2,power:1.5,stat:'matk',dtype:'acid',target:'enemy',lifesteal:.4,desc:'Consume enemies in a two-cell radius. Drain 40% of damage.'},
   zoltraak: { name:'Zoltraak',kind:'spell',school:'arcane',tier:4,mp:18,range:10,power:1.25,base:25,stat:'matk',dtype:'arcane',target:'enemy',sure:true,desc:'A focused beam against one enemy within 10 cells. Never misses. Deals 25 + 125% of your Spell power.' },
   flower_field: { name:'Flower Field', kind:'utility', school:'arcane', tier:1, mp:4, target:'self', field:true, fieldOnly:true, bloom:true, desc:'Grow flowers on empty grass within 3 paces in the solo borderlands.' },
   mana_suppression: { name:'Mana Suppression', kind:'utility', school:'arcane', tier:3, mp:6, target:'self', field:true, fieldOnly:true, veil:0.75, desc:'Hide 75% of your presence. Cast again to release it. Battle spells of tier 6 or higher break it.' },

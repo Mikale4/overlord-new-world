@@ -63,6 +63,8 @@ import { LongRoadGenerator, roadName, roadSecondsPerPace, roadPoint } from '../w
 import { buildCityRoster, BLUE_ROSE } from '../sim/cityfolk.js';
 import * as TU from '../sim/teamup.js';
 import * as CM from '../sim/commission.js';
+import { spawnRimuru, rimuruHour, absorb, appearance, bond } from '../sim/rimuru.js';
+import { meetRimuru } from '../cine/scenes/predator.js';
 import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, available as guestCacheAvailable } from '../sim/frieren.js';
 import { Auras, auraOptions } from '../render/auras.js';
@@ -417,8 +419,10 @@ export class Game {
         if (S.player[key]) S.player[key] = S.t + Math.max(0, S.player[key] - visitor.t);
       }
       delete S.player.metFlowers;
+      delete S.player.metTempest; delete S.player.rimuruBond;
       CH.payAttrPoints(S.player);
     }
+    if (!CP?.share && cfg.rimuru!==false) spawnRimuru(S);
     if (!CP?.share && cfg.frieren) spawnFrieren(S);
     const o = ORIGINS[cfg.origin] || ORIGINS.carne;
     if (visitor) this.journal(`You arrive in ${CP.world.name} near ${o.name} with your gear and belongings.`);
@@ -829,6 +833,7 @@ export class Game {
     if (this.mode === 'battle') return;
     this.entities.update(dt);
     if (this.mode === 'battle') return;
+    if (S.npcs.rimuru?.traveler && free) meetRimuru(this);
     if (S.npcs.frieren && free) meetGuest(this,bloom);
     if (this.mode === 'cinema') return;
     this.live?.update(dt);
@@ -1119,6 +1124,10 @@ export class Game {
     if (S.coop) this.coop?.hire?.hourly(); // commissions between players: days paid, contracts run out (game/coophire.js)
     if (this.runsWorld()) this.worldHourly(hour);
     else if (S.companions.frieren && S.npcs.frieren?.inParty) travelHour(this,hour);
+    const rc=S.companions.rimuru;
+    if(rc && S.npcs.rimuru && !rc.waitAt && S.npcs.rimuru.inParty) {
+      appearance(S.npcs.rimuru,rc,rc.preferHuman ?? (hour>=7 && hour<19));
+    }
     this.careersHourly();
     this.lairHourly();
     this.nazarickHourly();
@@ -1136,6 +1145,7 @@ export class Game {
   }
   // What the hour brings to the world (rival teams, the board, the story's people), run once for everyone in it.
   worldHourly(hour) {
+    rimuruHour(this,hour);
     travelHour(this,hour);
     const S = this.S;
     // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
@@ -2305,6 +2315,12 @@ export class Game {
     // be had from here (a battle with nobody in it would never end)
     if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }
     battle.meta = o.meta || {};
+    const sage=battle.units.find(u=>u.side==='ally' && u.ref?.predation);
+    if(sage) for(const foe of battle.units.filter(u=>u.side==='enemy')) {
+      const weak=Object.entries(foe.resist||{}).filter(([,v])=>v>1).map(([k])=>k);
+      const source=sage.passives.includes('tempest_raphael')?'Raphael':'Great Sage';
+      battle.emit({type:'text',text:source+' · '+foe.name+' — '+(weak.length?'weak to '+weak.join(', '):'no exposed weakness')});
+    }
     // indoors, the walls over head height are cut away so the camera can look down into the room: the room you are
     // in, or one the caller names (o.cut: a room of the Tomb, game/raid.js, which is no building of the world's plan)
     this.battleCut = o.cut || indoors;
@@ -2437,6 +2453,15 @@ export class Game {
       const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
       let xp = 0, firstXp = 0;
       const firsts = [];
+      const slime=chars.find(c=>c.predation && battle.units.some(u=>u.ref===c && u.alive && !u.left && !theirs(u)));
+      const wild=S.npcs?.rimuru,near=this.entities?.npc?.get('rimuru')?.body?.pos;
+      if(!sport && !battle.meta?.spar && wild?.traveler && wild.alive && near &&
+          Math.hypot(near.x-this.player.body.pos.x,near.z-this.player.body.pos.z)<14 &&
+          battle.units.some(u=>u.side==='enemy' && u.mid && !u.alive && MONSTERS[u.mid]?.tags?.includes('beast'))){
+        const b=bond(S.player,wild.lvl);
+        b.trust+=15; bond(S.player,wild.lvl);
+        this.journal('Rimuru saw you drive off a beast nearby. Trust +15.');
+      }
       // in a battle of the war (combat.js kill: u.ours) the army's kills teach the party a little, and are not
       // theirs to count; those who ran from the field (u.left) were not killed at all
       for (const u of battle.units) if (u.side === 'enemy' && !u.alive && !u.left && u.mid && !u.summoner) {
@@ -2445,6 +2470,10 @@ export class Game {
         xp += got;
         if (u.lairMate) continue; // one of your own lair, beaten for their place in it (rpg/lair.js): not a kill of its kind
         if (!mine || sport || battle.meta?.spar) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
+        if(slime) {
+          const skill=absorb(slime,u.mid);
+          if(skill) this.journal('Rimuru absorbed '+ABILITIES[skill].name+'.');
+        }
         Q.onKillForQuests(S, u.mid);
         S.slain ||= {};
         // the first of its kind you have ever killed (rpg/milestones.js): half as much again, once
@@ -2467,7 +2496,9 @@ export class Game {
       for (const c of chars) {
         // Avarice and Generosity (data/canon_gear.js): the black gauntlet takes what its wearer earns, to give later
         if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + firstXp; summary.push(`Avarice stores ${share + firstXp} XP`); continue; }
-        const g = CH.gainXP(c, share + firstXp); if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
+        const g = CH.gainXP(c, share + firstXp);
+        if(c.id==='rimuru') appearance(S.npcs.rimuru,c,c.preset!=='rimuru');
+        if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
       }
       if (firstXp) {
         const names = firsts.map((m) => MONSTERS[m].name);
@@ -2593,14 +2624,16 @@ export class Game {
   // temper (data/story_recruits.js). They live at the guild's house like anyone you made for it, and come with you
   // when asked ("Come with me."). withYou: they fall in beside you now, if the party has room.
   joinStory(id, withYou = false, rank = null) {
-    const S = this.S, R = STORY_RECRUITS[id], was = S.npcs[id];
+    const S = this.S, was = S.npcs[id];
+    const R = id==='rimuru' ? {...was,world:true,classes:[],traits:[]} : STORY_RECRUITS[id];
+    if(id==='rimuru' && (!was?.traveler || was.inParty)) return null;
     // ...or your lair (rpg/lair.js), if you hold one: they live there, in its ranks
     const lair = !S.guild && LR.holds(S);
     // the story's people who already live in the world (R.world: Zenberu at the lake, Foresight in Arwintar, Gondo in
     // Feo Jera) leave where they lived and keep what they remember of you; the rest come into being as they join
     if (!R || (!S.guild && !lair) || was?.guildNPC || S.companions[id]) return null;
     if (was && (!R.world || !was.alive)) return null;
-    const c = CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
+    const c = was?.traveler || CH.newCharacter({ id, name: R.name, race: R.race, sex: R.sex, look: { sex: R.sex }, karma: R.karma, bio: R.bio, personality: R.personality, fixedKit: true });
     for (const [cls, n] of R.classes) for (let i = 0; i < n; i++) {
       if (!Object.keys(c.classes).length) CH.addClassLevel(c, cls, true);
       else { c.pendingLevels++; CH.addClassLevel(c, cls); }
@@ -2625,6 +2658,7 @@ export class Game {
       aff: Math.max(30, was?.aff || 0), trust: Math.max(25, was?.trust || 0), fear: 25, met: true,
       mem: [...(was?.mem || []), { day: dayOf(S.t), text: why }], gold: was?.gold || 0, karma: R.karma, lvl: CH.totalLevel(c), look: { sex: R.sex, seed: id, ...(was?.look || {}) },
       preset: R.preset || MONSTERS[R.monster]?.model, guildNPC: true, ...(lair ? { lairNPC: true } : {}), story: id, bio: R.bio, personality: R.personality, ...(was?.talk ? { talk: was.talk } : {}) };
+    if(id==='rimuru' && S.coop) S.npcs[id].fellow=this.coop.meKey;
     if (was) this.entities.respawnNPC?.(id); // gone from where they lived: drawn again at the guild's house
     if (lair) LR.addMember(S, id, { kind: 'story', story: id, rank: rank || 'member' });
     else S.guild.members.push(id);
@@ -3196,8 +3230,8 @@ export class Game {
     if (t.travelHome) return this.ui.openAbroad('home');
   }
   talkTo(n, ent) {
-    if (n.id === 'frieren' && this.coop?.online) {
-      return this.coop.frieren.talk(ent, () => this.openNpcTalk(n, ent));
+    if (['rimuru','frieren'].includes(n.id) && this.coop?.online) {
+      return this.coop[n.id].talk(ent, () => this.openNpcTalk(this.S.npcs[n.id], ent));
     }
     this.openNpcTalk(n, ent);
   }
@@ -3207,7 +3241,7 @@ export class Game {
     if (!n.met) { n.met = true; }
     this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
   }
-  endTalk() { this.coop?.frieren?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
+  endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
   // A conversation that turns into something done together (game/convo.js option `scene`, game/scenes.js s_talk_*):
   // the talk window closes and the scene plays where you stand. Returns why it cannot happen now, or null.
   talkScene(id, n) {
@@ -3649,6 +3683,9 @@ export class Game {
     if (this.mode === 'explore') this.ui.toast('You get up.', 1500);
   }
 
+  enableRimuru() {
+    if(this.S?.npcs && (!this.S.coop || this.coop?.host)) spawnRimuru(this.S);
+  }
   enableFrieren() {
     if (this.S?.npcs && (!this.S.coop || this.coop?.host)) spawnFrieren(this.S);
   }
@@ -3658,8 +3695,8 @@ export class Game {
     if (n.lairNPC && S.lair?.lost) return `"I answer to ${S.companions[S.lair.lost.by]?.name || 'someone else'} now."`;
     if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
     const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'alchemist', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
-    if (n.id === 'frieren' && S.coop) {
-      if (n.inParty || (!n.traveler && !S.companions[n.id])) return 'Frieren is traveling with someone else.';
+    if (['rimuru','frieren'].includes(n.id) && S.coop) {
+      if (n.inParty || (!n.traveler && !S.companions[n.id])) return n.name+' is traveling with someone else.';
       n.fellow = this.coop.meKey || this.coop.me()?.key;
     }
     if (n.traveler) {
@@ -3688,7 +3725,7 @@ export class Game {
     delete S.hires[id];
     const n = S.npcs[id];
     if (n) { n.inParty = false; }
-    if (id==='frieren' && n && !n.guildNPC && S.companions[id]) {
+    if (['rimuru','frieren'].includes(id) && n && !n.guildNPC && S.companions[id]) {
       delete n.fellowBuild;
       delete n.fellow;
       n.traveler=S.companions[id];
@@ -6266,6 +6303,7 @@ export class Game {
   // The Codex of Unmaking read to someone: every class level they have goes back to be chosen again (CH.unmakeLevels).
   // Your party anywhere; your other followers and guild members only where they are (at your home or guild base).
   unmake(who, id = 'codex_unmaking') {
+    if(who.predation) return 'Rimuru’s racial evolution cannot be reset.';
     const S = this.S;
     if (!CH.invCount(S.inv, id)) return 'You have no Codex of Unmaking.';
     const L = CH.totalLevel(who);

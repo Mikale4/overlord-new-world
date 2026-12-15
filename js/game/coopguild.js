@@ -116,7 +116,7 @@ export class CoopGuild {
   propose(id, wild = false, refuse = null) {
     const m = this.mine(), C = this.C;
     if (m?.kind !== 'lair' || !C.person(m.lead)) { refuse?.(); return 'Your lair leader must be online.'; }
-    const token = crypto.randomUUID(), name = (wild ? MONSTERS : STORY_RECRUITS)[id].name;
+    const token = crypto.randomUUID(), name = id==='rimuru'?'Rimuru Tempest':(wild ? MONSTERS : STORY_RECRUITS)[id].name;
     const req = { lead: m.lead, name, refuse };
     this.recruiting.set(token, req);
     if (!C.send(m.lead, { k: 'g.recruit', token, id, wild, lid: m.lid || this.lair() })) {
@@ -135,12 +135,13 @@ export class CoopGuild {
       if (!S?.coop || S !== this.S || !C.person(from) || b?.kind !== 'lair' || b.lead !== C.meKey ||
           !LR.holds(S) || S.lair.id !== lid || (b.lid && b.lid !== lid) || LR.bedsUsed(S) >= LR.beds(S)) return false;
       if (wild) return Object.hasOwn(MONSTERS, id) && LR.submits(S, [id], () => 0) === id;
+      if(id==='rimuru') return !!S.npcs[id]?.traveler && S.npcs[id].alive && !S.npcs[id].inParty && S.npcs[id].sponsor===from;
       return ['brain', 'zenberu', 'hamsuke', 'clementine'].includes(id) && !S.flags[id + '.joined'] &&
         !S.flags[id + '.dead'] && !S.npcs[id]?.guildNPC && !(id === 'zenberu' && S.flags['lizardmen.subjugated']);
     };
     const reply = ok => C.send(from, { k: 'g.answer', token, ok });
     if (!valid()) return reply(false);
-    const name = (wild ? MONSTERS : STORY_RECRUITS)[id].name;
+    const name = id==='rimuru'?'Rimuru Tempest':(wild ? MONSTERS : STORY_RECRUITS)[id].name;
     this.g.ui.coopPrompt(`${esc(C.nameOf(from))} proposes <b>${esc(name)}</b> for your lair. Accept this recruit?`, 'Approve', 'Decline', yes => {
       if (!yes || !valid()) return reply(false);
       const ok = !!(wild ? this.g.makeLairMember(id) : this.g.joinStory(id));

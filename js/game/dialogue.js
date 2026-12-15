@@ -1,5 +1,7 @@
 // Conversations. A node is {who, sub, text, opts:[{label, fn, off}]}. An option's fn returns the next node,
 // or nothing to close the conversation (it may open another screen such as a shop).
+import { bond, requiredTrust, appearance } from '../sim/rimuru.js';
+import { ABILITIES } from '../data/abilities.js';
 import { study } from '../sim/frieren.js';
 import { estimate } from '../rpg/presence.js';
 import * as CH from '../rpg/character.js';
@@ -145,6 +147,7 @@ function talkOpt(g, n, opts, back) {
   opts.push({ label: `"Let's talk."${fresh ? ` (${fresh} new)` : ''}`, fn: () => CV.topicMenu(g, n, back) });
 }
 function npcRoot(g, n, ent) {
+  if(n?.id==='rimuru' && n.alive) return tempestTalk(g,n,ent);
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
   if (n.family) return childMenu(g, n, ent); // your own children know what you are
@@ -329,7 +332,58 @@ function scholarTalk(g,n,ent,back) {
   return {who:n.name,sub:n.title,text:n.trust>=15?'I was wondering when I’d see you again.':'Do you know of any old books for sale around here?',opts};
 }
 
+function tempestTalk(g,n,ent) {
+  const S=g.S,c=n.traveler||S.companions.rimuru,b=bond(S.player,n.lvl);
+  const again={label:'Keep talking',fn:()=>tempestTalk(g,n,ent)};
+  const reply=text=>({who:n.name,text,opts:[again,bye()]});
+  if(!c) return {who:n.name,text:'I’m already traveling with someone.',opts:[bye()]};
+  const day=dayOf(S.t),need=requiredTrust(n.lvl),trust=b.trust+(b.bonus||0);
+  const opts=[],v=g.player.body.vel;
+  if(!trust && n.lvl<=5 && S.player.race!=='slime' && Math.hypot(v?.x||0,v?.z||0)>4){
+    return {who:n.name,text:'Stop! Back up a bit. I’ve been chased enough today.',opts:[
+      {label:'Step back and wait',fn:()=>{ b.trust=1; return reply('Thanks. I thought you were after me too.'); }},
+      {label:'Corner him (fight)',fn:()=>{startNPCFight(g,[n],n.place,null);}},bye()]};
+  }
+  if(b.chat!==day) opts.push({label:S.player.race==='slime'?'Greet a fellow slime':'Ask about his travels',fn:()=>{
+    b.chat=day; b.trust+=S.player.race==='slime'?15:8;
+    bond(S.player,n.lvl);
+    return reply(n.lvl<5?'I tried to follow a wolf by smell. Turns out I was following its dinner.':'I used to think building a town meant putting up walls. Then everyone wanted a different dinner.');
+  }});
+  const food=S.inv.find(i=>i.n && ITEMS[i.id]?.use?.food && !ITEMS[i.id].worldItem);
+  if(food && b.meal!==day) opts.push({label:'Share '+ITEMS[food.id].name,fn:()=>{
+    if(!CH.invCount(S.inv,food.id)) return null;
+    CH.invRemove(S.inv,food.id,1);
+    b.meal=day;b.trust+=12;bond(S.player,n.lvl);
+    return reply('You saved some for me? I’ll remember that.');
+  }});
+  opts.push({label:'Ask about absorption',fn:()=>reply(c.predation.samples+' successful analyses. Evolution at levels 50, 75 and 100 takes 12, 30 and 60 analyses. '+(c.learned.map(a=>ABILITIES[a]?.name).join(', ')||'I’m still learning.'))});
+  if(n.lvl>=5 && !n.inParty) opts.push({label:'Switch form',fn:()=>{
+    appearance(n,c,c.preset==='rimuru');return null;
+  }});
+  if(!n.inParty){
+    opts.push({label:'Travel together · '+trust+'/'+need+' trust',fn:()=>{
+      if(trust<need) return reply('Let’s share a few more meals before we set off.');
+      const err=g.recruit(n);
+      return err?reply(err):{who:n.name,text:'I’ll take the first watch. I don’t sleep much.',opts:[bye('Set out')]};
+    }});
+    if(!n.guildNPC && trust>=need){
+      if(S.coopMember?.kind==='lair') opts.push({label:'Ask your lair leader to recruit Rimuru',fn:()=>{
+        n.sponsor=g.coop.meKey;g.coop.syncNow();
+        return {who:n.name,text:g.coop.guild.propose(n.id),opts:[bye()]};
+      }});
+      else if(S.guild || LR.holds(S)) opts.push({label:S.guild?'Join my guild':'Join my lair',fn:()=>{
+        if(!S.guild && LR.bedsUsed(S)>=LR.beds(S)) return reply('You’ll need another bed.');
+        return g.joinStory(n.id)?null:reply('Maybe another time.');
+      }});
+    }
+    if(ent && !n.guildNPC) opts.push(attackOpt(g,n,ent));
+  }
+  opts.push(bye());
+  return {who:n.name,sub:CH.buildLabel(c)+' · Lv '+n.lvl,text:b.bonus && n.lvl>20?'I still remember you from when I was little.':n.lvl<=5?'You’re not here to hunt slimes, are you?':'Good to see you. What have you found out here?',opts};
+}
+
 function npcMenu(g, n, ent, calmed) {
+  if(n.id==='rimuru') return tempestTalk(g,n,ent);
   if (n.id==='frieren') return scholarTalk(g,n,ent);
   if (n.family) return childMenu(g, n, ent);
   if (g.S.teamUp?.ids.includes(n.id)) return teamRoadMenu(g, n, ent); // working a job with you (sim/teamup.js)
@@ -1345,8 +1399,8 @@ function templateFor(n) {
   return ['bandit', Math.max(1, n.lvl || 1)];
 }
 export function npcEnemy(n, t = 0, S = null) {
-  if (n.traveler || (n.id==='frieren' && S?.companions?.frieren)) {
-    const u = unitFromChar(n.traveler || S.companions.frieren,'enemy',{uid:n.id});
+  if (n.traveler || (['frieren','rimuru'].includes(n.id) && S?.companions?.[n.id])) {
+    const u = unitFromChar(n.traveler || S.companions[n.id],'enemy',{uid:n.id});
     u.npcRec=n; u.npcId=n.id;
     return u;
   }
@@ -1483,6 +1537,8 @@ function companion(g, id) {
     who: c.name, sub: `${RACES[c.race].name} · ${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)}`,
     text: `${c.waitAt ? `Waiting for you at ${c.waitAt.place}. ` : ''}${n?.romance ? `${ROMANCE_STAGE[n.romance]}. ` : ''}HP ${Math.round(c.hp)}/${d.maxHp} · MP ${Math.round(c.mp)}/${d.maxMp}.${c.pendingLevels ? ` ${c.name} can advance ${c.pendingLevels} level(s) — open the Party menu.` : ''}${S.hires[id] ? ` Paid ${fmtCoins(S.hires[id].wage)} each morning.` : ''}${c.karma > 150 && S.player.karma < -150 && !PER.hasTrait(c, 'loyal') && !PER.hasTrait(c, 'devoted') ? `\n\n${c.name} has been looking at you differently lately.` : ''}${c.traits?.length ? `\n\n${c.traits.map((t) => PER.PERSONA[t]?.name).filter(Boolean).join(', ')}.` : ''}${c.personality ? ` ${c.personality}` : ''}`,
     opts: [
+      ...(id==='rimuru' && n ? [{label:'Talk to Rimuru',fn:()=>tempestTalk(g,n,null)},
+        ...(CH.totalLevel(c)>=5?[{label:'Switch form',fn:()=>{c.preferHuman=c.preset==='rimuru';appearance(n,c,c.preferHuman);g.entities.syncCompanions();}}]:[])]:[]),
       ...(id==='frieren' && n ? [{label:'About your travels…',fn:()=>scholarTalk(g,n,null,{label:'Back',fn:()=>companion(g,id)})}] : []),
       ...(n && CV.hasTalk(g, n) ? (() => { const o = []; talkOpt(g, n, o, { label: 'Back', fn: () => companion(g, id) }); return o; })() : []),
       ...(c.waitAt ? [{ label: 'Follow me again.', fn: () => { g.companionFollow(id); return companion(g, id); } }]

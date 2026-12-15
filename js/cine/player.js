@@ -213,7 +213,7 @@ export class CinemaPlayer {
     const S = this.c.steps;
     let end = null;
     for (let i = this.first; i < S.length && S[i].t0 <= this.T; i++) if (this.st[i] === 1 && (S[i].do === 'say' || S[i].do === 'narrate' || S[i].do === 'title')) end = Math.max(end ?? 0, S[i].t0 + S[i].dur);
-    if (end != null && end - this.T > 0.3) this.process(end, true);
+    if (end != null && end - this.T > 0.3) { this.process(end, true); this.onAdvance?.(end); }
   }
   skip() { if (this.done) return; this.process(this.c.length, true); this.finish(true); }
   finish(skipped) {

@@ -4351,8 +4351,15 @@ He travels in human form by day and slime form by night. Talk to him in your par
 choose a form. His exclusive levels advance automatically. Predator analyzes eligible foes
 after victories and during simulated hunts every three hours while roaming. Ask him about
 absorption to see his discoveries. Levels 50, 75 and 100 require 12, 30 and 60 successful
-analyses. His level 75 Demon Slime class grants Raphael and Beelzebuth.
-Co-op worlds share one Rimuru. Lair members can propose him to their leader.
+analyses. Every three hours while roaming he fights a seeded Auto bout. For the next
+game hour you can see the opponent nearby and choose **Watch Rimuru fight** in
+dialogue. Watching replays the original matchup without giving another reward.
+Rimuru's Auto favors draining health when hurt and exploiting weaknesses with learned
+techniques. At low levels he is more cautious. Approaching at a run or choosing
+**Draw your weapon** can alarm him. Carrying gear alone is safe. His level 75 Demon Slime class grants Raphael and Beelzebuth.
+Co-op worlds share one Rimuru. The host resolves each hunt once. Nearby first-time
+viewers share the opening scene clock, dialogue advances and skips. Watching an
+independent hunt is optional for each viewer. Lair members can propose him to their leader.
 Everyone must reload for the updated co-op protocol.
 
 **Frieren** travels alone. Leave her checked on the last page of character creation, or
@@ -4402,11 +4409,9 @@ after gear changes, and no separate aura for remote co-op player avatars. Use th
 
 ## Not finished yet
 
-- Rimuru’s independent hunts are simulated. His opening scene plays locally with a
-  cue for nearby players, without synchronized playback or skipping. His detailed outfits
-  use the standard humanoid rig. The Fast fallback simplifies the clothing and hair.
-  He uses the existing combat AI and a curated set of monster techniques and synthesis rewards.
-  No dedicated drawn-weapon detection or separate flight model is included.
+- Rimuru’s overworld hunt animations indicate the matchup. Select Watch for the
+  turn-by-turn fight. His Fast graphics fallback simplifies clothing and hair.
+  Threatening him is a dialogue choice. There is no global weapon stance or winged model.
 
 These are honestly missing or only partial. None of them has a button pretending otherwise.
 

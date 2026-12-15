@@ -63,6 +63,7 @@ export class CoopFrieren {
     if (!n.guildNPC && n.fellow === this.C.meKey) n.fellowBuild = S.companions[this.guest];
   }
   available(key) {
+    if(this.guest==='rimuru' && this.C.tempestIntro?.session) return false;
     const n = this.g.S?.npcs?.[this.guest];
     return n?.alive && !n.away && !n.inParty && (!n.guildNPC || n.fellow === key);
   }

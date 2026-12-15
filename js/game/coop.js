@@ -20,7 +20,7 @@
 import * as L from '../net/link.js';
 import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
-import { meetRimuru } from '../cine/scenes/predator.js';
+import { TempestIntro } from './cooptempest.js';
 import { CoopFrieren } from './coopfrieren.js';
 import * as CS from './coopsync.js';
 const { SEP } = CS;
@@ -83,7 +83,7 @@ export class Coop {
     this.sleep = new CoopSleep(g,this);
     this.frieren = new CoopFrieren(g, this);
     this.rimuru = new CoopFrieren(g,this,'rimuru');
-    this.on('rimuru.intro',()=>{ if(g.S?.player && g.S.npcs?.rimuru) meetRimuru(g,true); });
+    this.tempestIntro=new TempestIntro(g,this);
     this.party = new CoopParty(g, this); // parties between players (game/coopparty.js)
     this.battle = new CoopBattle(g, this); // battles together (game/coopbattle.js)
     this.death = new CoopDeath(g, this); // falling, being raised, the pouch and the try for your gear (game/coopdeath.js)

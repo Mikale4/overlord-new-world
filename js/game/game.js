@@ -1585,7 +1585,10 @@ export class Game {
   keepWorldHidden() {
     // watching a bout from the stands, you are in the crowd, not on the field
     if (this.player.model && !this.battle?.meta?.spectate) this.player.model.visible = false;
-    for (const e of this.hidden || []) if (e.model) e.model.visible = false;
+    for (const e of this.hidden || []) if (e.model) {
+      e.model.visible = false;
+      if(e.quarryModel) this.entities.clearHunt(e);
+    }
   }
   // Walking is slower and quieter than running: monster groups take longer to notice you (game/entities.js).
   toggleWalk() {
@@ -3700,6 +3703,7 @@ export class Game {
       n.fellow = this.coop.meKey || this.coop.me()?.key;
     }
     if (n.traveler) {
+      if(n.id==='rimuru') delete n.hunt;
       S.companions[n.id]=n.traveler;
       delete n.traveler;
     }

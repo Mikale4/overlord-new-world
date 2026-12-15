@@ -1107,7 +1107,17 @@ export const BattleAI = {
           let p = posOf(n);
           if (ab.charge) { const sx = Math.sign(tx - u.x), sz = Math.sign(tz - u.z); p = this.posValue(u, { x: tx - sx, z: tz - sz, cost: 0 }, C); }
           if (ab.teleportBehind) { const t = this.unitAt(tx, tz); if (t) p = this.posValue(u, { x: t.x - t.fx, z: t.z - t.fz, cost: 0 }, C) + 2; }
-          const total = v + p;
+          let total = v + p;
+          // Rimuru still respects legal actions, collateral damage and the player's tactic.
+          // Prefer healing through contact when hurt and exploiting a known weakness.
+          if(u.ref?.predation){
+            const target=this.unitAt(tx,tz);
+            const hurt=1-u.hp/u.maxHp;
+            if(ab.lifesteal) total+=v*hurt*(u.lvl<=5?1.6:1);
+            if(u.ref.learned.includes(id) && target?.side!==u.side && target?.resist?.[ab.dtype]>1)
+              total+=v*(u.passives.includes('tempest_raphael') ? .45 : .25);
+            if(u.lvl<=5 && hurt>.45 && p<0) total+=p*.5;
+          }
           if (total > bs) { bs = total; best = { x: n.x, z: n.z, id, tx, tz, v }; }
         }
       }

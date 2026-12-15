@@ -1,4 +1,5 @@
 // Things that move in the world: embodied NPCs following their routines, monster packs, companions.
+import { currentHunt } from '../sim/tempestHunt.js';
 import { totalLevel } from '../rpg/character.js';
 import { visibleLevel } from '../rpg/presence.js';
 import { THREE } from '../render/renderer.js';
@@ -105,7 +106,52 @@ export class Entities {
     this.list.push(e);
     return e;
   }
+  clearHunt(e) {
+    if(!e?.quarryModel) return;
+    this.scene.remove(e.quarryModel);
+    disposeModel(e.quarryModel);
+    delete e.quarryModel;
+    delete e.huntBeat;
+  }
+  drawHunt(e,dt,show) {
+    const f=currentHunt(this.g.S);
+    if(!show || !f || this.g.mode==='battle' || e.talking) return this.clearHunt(e);
+    if(e.quarryModel && (e.huntSeed!==f.seed ||
+        Math.hypot(e.huntOffset.originX-e.body.pos.x,e.huntOffset.originZ-e.body.pos.z)>1)) this.clearHunt(e);
+    const p=e.body.pos;
+    if(!e.quarryModel) {
+      // Choose open ground beside the actual traveler, even if still en route.
+      let offset;
+      for(const [x,z] of [[2,0],[-2,0],[0,2],[0,-2],[1,1],[-1,-1]]){
+        const y=this.g.world.surfaceY(Math.floor(p.x+x),Math.floor(p.z+z),p.y,1,1);
+        if(y!=null && Math.abs(y-p.y)<=1){ offset={x,z,y}; break; }
+      }
+      if(!offset) return;
+      e.huntOffset={...offset,originX:p.x,originZ:p.z};
+      e.huntSeed=f.seed;
+      const m=MONSTERS[f.mid];
+      e.quarryModel=presetModel(m.model,{seed:String(f.seed),look:m.look});
+      this.scene.add(e.quarryModel);
+    }
+    const {x,z,y}=e.huntOffset,foe=e.quarryModel;
+    const beat=Math.floor((this.g.S.t-f.t)/32);
+    const phase=((this.g.S.t-f.t)%32)/32;
+    const reach=Math.sin(Math.PI*phase)*.48;
+    const lunge=beat%2===0;
+    if(e.huntBeat!==beat){
+      e.huntBeat=beat;
+      playAction(lunge?e.model:foe,'attack',.65);
+      playAction(lunge?foe:e.model,'stagger',.45);
+    }
+    e.model.rotation.y=Math.atan2(x,z);
+    foe.rotation.y=e.model.rotation.y+Math.PI;
+    if(lunge) e.model.position.set(p.x+x*reach,p.y,p.z+z*reach);
+    const gap=lunge?1:1-reach;
+    foe.position.set(p.x+x*gap,y,p.z+z*gap);
+    animate(foe,dt,'idle');
+  }
   remove(e) {
+    this.clearHunt(e);
     this.scene.remove(e.model);
     disposeModel(e.model);
     const i = this.list.indexOf(e);
@@ -259,6 +305,7 @@ export class Entities {
     if (!tg) return;
     const avoid = this.g.city || this.g.tomb ? null : carneWell;
     if (e.talking) { if (!e.lying) { e.state = 'idle'; this.face(e, P.x, P.z, dt); } return; } // a sleeper stays lying in bed
+    if(e.npcId==='rimuru' && currentHunt(this.g.S)){ e.state='idle'; return; }
     if (e.flee) { this.fleeFrom(e, dt, P); return; }
     if (!e.arrived) {
       if (e.needPath && this.pathBudget > 0) {
@@ -938,9 +985,10 @@ export class Entities {
       const dist = Math.hypot(e.body.pos.x - V.x, e.body.pos.z - V.z), m = e.model;
       const show = dist < Q.drawPeople && !e.battleHidden && !e.sceneHidden;
       m.visible = show; m.matrixWorldAutoUpdate = show;
-      if (!show) continue;
+      if (!show) { this.clearHunt(e); continue; }
       m.position.set(e.body.pos.x, e.body.pos.y, e.body.pos.z);
       m.rotation.y = e.yaw;
+      if(e.npcId==='rimuru') this.drawHunt(e,dt,dist<Q.animPeople);
       if (m.userData.shadow) m.userData.shadow.visible = dist < Q.shadows;
       const far = setFar(m, dist > Q.lod && e.kind !== 'comp' && (dist > Q.lod2 ? 2 : true));
       if (!far && dist < Q.animPeople) animate(m, dt, e.doze && e.state === 'sleep' ? 'doze' : e.state);

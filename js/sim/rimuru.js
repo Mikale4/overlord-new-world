@@ -2,6 +2,7 @@ import * as CH from '../rpg/character.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ABILITIES } from '../data/abilities.js';
 import { RNG, hashStr } from '../core/math.js';
+import { hunt } from './tempestHunt.js';
 import { dayOf } from './time.js';
 
 const stops=[[490,424],[456,380],[537,357],[484,433],[346,429]];
@@ -72,7 +73,7 @@ export function appearance(n,c,human) {
 }
 export function rimuruHour(g,hour) {
   const S=g.S,n=S.npcs.rimuru,c=n?.traveler;
-  if(!c || !n.alive || n.inParty || n.away || n.guildNPC || g.coop?.rimuru?.lock ||
+  if(!c || !n.alive || n.inParty || n.away || n.guildNPC || g.coop?.rimuru?.lock || g.coop?.tempestIntro?.session ||
      g.talkingEnt?.npcId===n.id || g.cinema?.o?.eventId==='predator') return;
   const r=n.route,tick=dayOf(S.t)*24+hour;
   if(r.tick>=tick) return;
@@ -82,9 +83,12 @@ export function rimuruHour(g,hour) {
   const [x,z]=stops[r.stop],step=Math.min(1,26/Math.max(1,Math.hypot(x-r.x,z-r.z)));
   r.x=Math.round(r.x+(x-r.x)*step);
   r.z=Math.round(r.z+(z-r.z)*step);
+  delete n.hunt;
+  appearance(n,c,hour>=7 && hour<19);
   if(hour%3===0){
     const l=CH.totalLevel(c),mid=rng.pick(prey.filter(k=>MONSTERS[k].lvl<=l+3));
-    if(rng.chance(.9)){
+    const level=Math.min(l,MONSTERS[mid].lvl);
+    if(hunt(n,mid,level,rng.int(1,2147483646),S.t,hour)){
       absorb(c,mid,()=>rng.next());
       const rate=l<15 ? .42 : l<45 ? .29 : l<75 ? .16 : .075;
       if(l<100) CH.gainXP(c,Math.ceil(CH.xpToNext(l)*rate*.75*rng.float(.8,1.2)));

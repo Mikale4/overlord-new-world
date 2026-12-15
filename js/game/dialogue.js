@@ -1,5 +1,7 @@
 // Conversations. A node is {who, sub, text, opts:[{label, fn, off}]}. An option's fn returns the next node,
 // or nothing to close the conversation (it may open another screen such as a shop).
+import { currentHunt, huntUnits } from '../sim/tempestHunt.js';
+import { MONSTERS as HUNT_FOES } from '../data/monsters.js';
 import { bond, requiredTrust, appearance } from '../sim/rimuru.js';
 import { ABILITIES } from '../data/abilities.js';
 import { study } from '../sim/frieren.js';
@@ -339,9 +341,30 @@ function tempestTalk(g,n,ent) {
   if(!c) return {who:n.name,text:'I’m already traveling with someone.',opts:[bye()]};
   const day=dayOf(S.t),need=requiredTrust(n.lvl),trust=b.trust+(b.bonus||0);
   const opts=[],v=g.player.body.vel;
-  if(!trust && n.lvl<=5 && S.player.race!=='slime' && Math.hypot(v?.x||0,v?.z||0)>4){
+  const f=currentHunt(S);
+  if(f && ent){
+    const name=HUNT_FOES[f.mid].name;
+    opts.push({label:'Watch Rimuru fight '+name,fn:()=>{
+      if(currentHunt(S)?.seed!==f.seed) return reply('You just missed it.');
+      const {x,y,z}=ent.body.pos;
+      g.entities.clearHunt(ent);
+      g.spectateBout(null,null,null,{units:huntUnits(f),flat:true,mid:{x,y,z},seed:f.seed,sun:f.sun,
+        title:'Rimuru against '+name,nameA:n.name,nameB:name,note:'Independent hunt · Auto',
+        from:'From the edge of the fight',onDone:()=>{}});
+    }});
+  }
+  if(ent && !n.guildNPC && !trust && n.lvl<=5 && S.player.equip?.main && !ITEMS[S.player.equip.main]?.weapon?.unarmed){
+    opts.push({label:'Draw your weapon (threaten)',fn:()=>({
+      who:n.name,text:'Put that away! I don’t want to fight you.',opts:[
+        {label:'Lower it and give him space',fn:()=>reply('Okay. Let’s start over.')},
+        {label:'Keep advancing (fight)',fn:()=>{startNPCFight(g,[n],n.place,null);}}
+      ]
+    })});
+  }
+  if(ent && !n.guildNPC && !trust && n.lvl<=5 && b.calmDay!==day && S.player.race!=='slime' && Math.hypot(v?.x||0,v?.z||0)>4){
     return {who:n.name,text:'Stop! Back up a bit. I’ve been chased enough today.',opts:[
-      {label:'Step back and wait',fn:()=>{ b.trust=1; return reply('Thanks. I thought you were after me too.'); }},
+      ...opts,
+      {label:'Step back and wait',fn:()=>{ b.calmDay=day; return reply('Thanks. I thought you were after me too.'); }},
       {label:'Corner him (fight)',fn:()=>{startNPCFight(g,[n],n.place,null);}},bye()]};
   }
   if(b.chat!==day) opts.push({label:S.player.race==='slime'?'Greet a fellow slime':'Ask about his travels',fn:()=>{

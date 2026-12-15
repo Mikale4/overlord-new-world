@@ -69,3 +69,41 @@ test('world snapshots carry one guest build and leave friendship private',()=>{
   assert.equal(v.player.rimuruBond,undefined);
   make(v,'a').reconcile(v);assert.deepEqual(v.party,['rimuru']);
 });
+
+test('saved hunt resolves identically for both viewers with no extra XP or absorption',async()=>{
+  const {currentHunt,huntUnits}=await import('../js/sim/tempestHunt.js');
+  const {boutUnseen}=await import('../js/rpg/arena.js');
+  const S=world(),v=world(),n=spawnRimuru(S);
+  S.t=v.t=9*3600;
+  rimuruHour({S},9);
+  const saved=JSON.stringify(n);
+  sync.applyWhole(v,sync.whole(S));
+  for(const viewer of [S,v,JSON.parse(JSON.stringify(S))]){
+    const f=currentHunt(viewer);
+    assert.deepEqual(f,n.hunt);
+    const {a,b}=huntUnits(f);
+    const r=boutUnseen({x:f.x,y:28,z:f.z},a,b,f);
+    assert.equal(r.winner==='a'&&!r.decision,f.won);
+    assert.deepEqual(viewer.npcs.rimuru.hunt,n.hunt);
+  }
+  assert.equal(JSON.stringify(n),saved);
+  S.t+=3600;
+  assert.equal(currentHunt(S),null);
+});
+
+test('hunt models are removed on expiry and are never a second encounter',async()=>{
+  const {Entities}=await import('../js/game/entities.js');
+  const S=world(),n=spawnRimuru(S),models=new Set();
+  S.t=9*3600;
+  rimuruHour({S},9);
+  const E=new Entities({S,mode:'explore',r:{scene:{add:m=>models.add(m),remove:m=>models.delete(m)}},world:{surfaceY:()=>25}});
+  const e=E.makeEnt('npc',presetModel(n.preset),490,25,424,{npcId:n.id});
+  E.drawHunt(e,.1,true);
+  assert.equal(models.size,2);
+  assert.equal(E.list.length,1);
+  S.t+=3600;
+  E.drawHunt(e,.1,true);
+  assert.equal(models.size,1);
+  E.remove(e);
+  assert.equal(models.size,0);
+});

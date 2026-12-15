@@ -58,6 +58,22 @@
   },
   "auto2": {
    "meta": {
+    "name": "Crimson",
+    "lvl": 1,
+    "race": "Werewolf",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:15 am",
+    "day": 1,
+    "real": 1797373885683,
+    "place": "Carne Village",
+    "ver": "mxpa0643499716"
+   },
+   "ver": "mxpa0643499716",
+   "real": 1797373885683,
+   "dsha": "33d47464f116d1853b9112801ad2f987a47c0fa3"
+  },
+  "auto3": {
+   "meta": {
     "name": "Mihe",
     "lvl": 97,
     "race": "Ghost",
@@ -71,22 +87,6 @@
    "ver": "mxp3jnptb848fd",
    "real": 1797363037649,
    "dsha": "f18c89be349f7d0c6aeb384548b012edab87cecf"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Aisha",
-    "lvl": 41,
-    "race": "Ghost",
-    "date": "27th of the Lower Fire Month",
-    "time": "6:16 pm",
-    "day": 27,
-    "real": 1797246585662,
-    "place": "E-Rantel",
-    "ver": "mxn67ose79408b"
-   },
-   "ver": "mxn67ose79408b",
-   "real": 1797246585662,
-   "dsha": "aff415360f24d7ff92bb331c0000755d35a46fe3"
   }
  }
 }

@@ -62,6 +62,22 @@
     "lvl": 1,
     "race": "Werewolf",
     "date": "1st of the Lower Fire Month",
+    "time": "7:19 am",
+    "day": 1,
+    "real": 1797374230279,
+    "place": "Carne Village",
+    "ver": "mxpa7k07e7ec1c"
+   },
+   "ver": "mxpa7k07e7ec1c",
+   "real": 1797374230279,
+   "dsha": "f509f580ff96c3e709209c7f40423b9fd214a34e"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Crimson",
+    "lvl": 1,
+    "race": "Werewolf",
+    "date": "1st of the Lower Fire Month",
     "time": "7:15 am",
     "day": 1,
     "real": 1797373885683,
@@ -71,22 +87,6 @@
    "ver": "mxpa0643499716",
    "real": 1797373885683,
    "dsha": "33d47464f116d1853b9112801ad2f987a47c0fa3"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Mihe",
-    "lvl": 97,
-    "race": "Ghost",
-    "date": "17th of the Lower Fire Month",
-    "time": "8:48 pm",
-    "day": 17,
-    "real": 1797363037649,
-    "place": "Eastern Hills",
-    "ver": "mxp3jnptb848fd"
-   },
-   "ver": "mxp3jnptb848fd",
-   "real": 1797363037649,
-   "dsha": "f18c89be349f7d0c6aeb384548b012edab87cecf"
   }
  }
 }

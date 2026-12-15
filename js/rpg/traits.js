@@ -11,7 +11,7 @@ export const TRAITS = {
   highground: { name: 'High Ground', desc: 'Shooting downhill adds 1 range per 2 blocks of height and 15% damage.' },
   ambush: { name: 'Ambush', desc: 'You begin every battle hidden unless an enemy starts within two squares of you. Your first strike is a sneak attack. Each extra copy makes your sneak attacks hit another +25% harder, and with two or more copies you start hidden even with an enemy right beside you.' },
   slippery: { name: 'Slippery', desc: 'You never provoke free strikes when moving away from enemies. Each extra copy gives +1 movement, and with two or more copies you can walk through enemies\' squares (you still cannot stop on one).' },
-  opportunist: { name: 'Opportunist', desc: 'Killing a foe on your turn lets you move again and restores your spent action once per turn per copy. Normal costs and cooldowns apply.' },
+  opportunist: { name: 'Opportunist', desc: 'Killing a foe on your turn lets you move again and restores your spent action once per turn. Each additional copy restores 2% of maximum SP when the action returns. Normal costs and cooldowns apply.' },
   overheal: { name: 'Divine Ward', desc: 'Healing beyond full health becomes a protective ward (half the excess, up to 30% of max HP).' },
   focus: { name: 'Spell Focus', desc: 'Casting without moving first adds 20% spell damage and makes your spells harder to resist.' },
   combo: { name: 'Combo Chain', desc: 'Each consecutive hit on the same foe adds 12% damage (up to 4 stacks). Switching targets resets the chain.' },
@@ -101,7 +101,7 @@ export function monsterTraits(id, m) {
 // copy, Zone of Control strikes once per copy each round, Guard Stance adds +50% counter chance per copy, and Wild
 // Bond keeps summons and brambles 2 turns longer per copy, Ambush adds +25% to sneak attacks per copy (and from two
 // copies you start hidden even beside an enemy), Slippery adds +1 movement per copy (and from two copies you walk
-// through enemies), and Opportunist gives the action back after a kill once more a turn per copy.
+// through enemies), and extra Opportunist copies recover SP on the single action refund.
 export const traitN = (u, t) => u.traitN?.[t] ?? (u.traits?.has(t) ? 1 : 0);
 // chance that at least one of n independent rolls at p succeeds: two 25% blocks are 44%, never 100%
 export const stackChance = (p, n) => 1 - (1 - p) ** Math.max(0, n);

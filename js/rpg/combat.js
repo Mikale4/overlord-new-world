@@ -1404,10 +1404,20 @@ export class Battle {
     if (src) src.lastSneak = false;
     if (src && src === this.cur && src.alive && src.traits.has('opportunist') && t.side !== 'neutral') {
       src.extraMove = Math.max(src.extraMove || 0, this.moveRange(src));
-      // each copy restores one spent action per turn (u.oppActs: used this turn)
-      const again = src.acted && (src.oppActs || 0) < traitN(src, 'opportunist');
-      if (again) { src.oppActs = (src.oppActs || 0) + 1; src.acted = false; }
-      this.emit({ type: 'callout', uid: src.uid, label: 'Opportunist', text: again ? `${src.name} can move and act again. (Opportunist ×${traitN(src, 'opportunist')})` : `${src.name} can move again. (Opportunist)` });
+      const copies = traitN(src, 'opportunist');
+      const again = src.acted && !src.oppActs;
+      let recovered = 0;
+      if (again) {
+        src.oppActs = 1;
+        src.acted = false;
+        if (copies > 1) {
+          const amount = Math.max(1, Math.round(src.maxSp * (copies - 1) * 0.02));
+          recovered = Math.min(amount, src.maxSp - src.sp);
+          src.sp += recovered;
+        }
+      }
+      const bonus = recovered > 0 ? ` (+${recovered} SP)` : '';
+      this.emit({ type: 'callout', uid: src.uid, label: 'Opportunist', text: again ? `${src.name} can move and act again. (Opportunist ×${copies})${bonus}` : `${src.name} can move again. (Opportunist)` });
     }
     if (src && src.s.killHeal) this.heal(src, Math.round(src.maxHp * src.s.killHeal), src);
     // Vengeful (personality): the fall of anyone on their side drives them on

@@ -188,32 +188,29 @@ test('Slippery twice: +1 movement, and a path through an enemy\'s square', () =>
   }
 });
 
-test('Opportunist twice: two action refunds per turn', () => {
-  const c = build('werewolf', ['ranger', 'ranger', 'thief']);
-  const u = unitFromChar(c, 'ally');
-  assert.equal(traitN(u, 'opportunist'), 2);
-  const gs = [0, 1, 2, 3].map(() => unitFromMonster('goblin', 'enemy', { lvl: 1 }));
-  const b = new Battle({ grid: grid(), seed: 3, allies: [u], enemies: gs, inv: [] });
-  b.cur = u; u.moved = true; u.acted = true; u.oppActs = 0;
-  b.damage(gs[0], 9999, 'true', u, {});
-  assert.ok(!gs[0].alive);
-  assert.equal(u.acted, false, 'the first kill gives the action back');
-  assert.ok(u.extraMove > 0 && b.canMove(u), 'and the move');
-  u.acted = true;
-  b.damage(gs[1], 9999, 'true', u, {});
-  assert.equal(u.acted, false, 'second copy restores the second action');
-  u.acted = true;
-  b.damage(gs[2], 9999, 'true', u, {});
-  assert.equal(u.acted, true, 'two copies stop after two refunds');
-  assert.ok(b.canMove(u), 'the move again, as with one copy');
-  // the action given back and left unused still counts as acting: no guard, no early next turn
-  const ct = u.ct; b.endTurn(u);
-  assert.ok(!b.has(u, 'defend') && u.ct === ct, 'the turn counts as acted');
-  // a new turn: once more
-  b.startTurn(u); b.cur = u; u.moved = true; u.acted = true;
-  b.damage(gs[3], 9999, 'true', u, {});
-  assert.equal(u.acted, false);
-});
+for (const [copies, gain] of [[1, 0], [2, 2], [3, 4]]) {
+  test(`Opportunist ×${copies}: one action refund and ${gain}% SP per turn`, () => {
+    const u = unitFromChar(build('human', ['thief']), 'ally');
+    u.traitN = { ...u.traitN, opportunist: copies };
+    const gs = Array.from({ length: 4 }, () => unitFromMonster('goblin', 'enemy', { lvl: 1 }));
+    const b = new Battle({ grid: grid(), seed: 3, allies: [u], enemies: gs, inv: [] });
+    b.cur = u; u.moved = true; u.acted = true; u.maxSp = 100; u.sp = 20;
+    b.damage(gs[0], 9999, 'true', u, {});
+    assert.equal(u.acted, false);
+    assert.ok(b.canMove(u));
+    assert.equal(u.sp, 20 + gain);
+    u.acted = true;
+    b.damage(gs[1], 9999, 'true', u, {});
+    assert.equal(u.acted, true);
+    assert.equal(u.sp, 20 + gain);
+    b.endTurn(u); b.startTurn(u); b.cur = u; u.acted = true; u.sp = 99;
+    b.damage(gs[2], 9999, 'true', u, {});
+    assert.equal(u.acted, false);
+    assert.equal(u.sp, Math.min(100, 99 + gain));
+    const ct = u.ct; b.endTurn(u);
+    assert.ok(!b.has(u, 'defend') && u.ct === ct, 'unused refund still counts as acting');
+  });
+}
 
 for (const followUp of ['attack', 'power_strike']) test('Opportunist once: a killing attack allows movement and ' + followUp, () => {
   const u = unitFromChar(build('human', ['thief']), 'ally');

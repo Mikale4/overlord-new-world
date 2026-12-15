@@ -744,7 +744,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   keeps summons 2 more turns. Each copy of Ambush past the first adds +25% to your sneak attacks, and with two you start
   hidden even beside an enemy (a Troll thief). Each copy of Slippery past the first is +1 movement, and with two you
   walk through enemies' squares, never stopping on one (a Werewolf thief). Opportunist (Thief, Assassin, Ninja) restores movement
-  on every kill during your turn. Each copy also restores one spent action per turn, starting with the first copy.
+  on every kill during your turn. It restores one spent action per turn. When it does, two copies recover 2% of maximum SP and three recover 4%.
   You can attack, use a skill or use an item again. Normal costs and cooldowns apply. The battle AI takes the action back too. The same skill from two classes (Two-Weapon Fighting from Thief
   and Gunner) is one skill.
 - **Undead and demons pray to other powers.** A Human Cleric heals with life. Every undead Cleric (or Druid) channels

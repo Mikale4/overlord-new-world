@@ -138,18 +138,10 @@ test('removing a member: they have no vote on it, and what they owned is let go'
   assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'members'));
 });
 
-test('handing over hosting needs the new host\'s own yes', () => {
+test('a vote cannot fork the creator’s timeline onto a visitor device', () => {
   const C = link({ members: ['H', 'B', 'C'], online: ['B', 'C'] }), { v } = voteGame(C);
-  v.propose('handoff', { key: 'B', name: 'B' });
-  C.handlers['w.yes']('C', { id: v.v.id });
-  assert.ok(v.v, 'a majority, but not B\'s yes');
-  C.handlers['w.yes']('B', { id: v.v.id });
+  assert.match(v.propose('handoff', { key: 'B', name: 'B' }), /creator/);
   assert.equal(v.v, null);
-  assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'w.handoff' && m.to === 'B' && m.code === 'ABCDE'));
-  C.host = false; // (the world then closes here, in a moment: not in this stand-in)
-  // a new host not in the world cannot be asked for
-  const C2 = link({ members: ['H', 'B', 'C'], online: ['C'] }), { v: v2 } = voteGame(C2);
-  assert.match(v2.propose('handoff', { key: 'B', name: 'B' }), /not in the world/);
 });
 
 test('the rewind, on the host: back to a kept dawn, everyone sent the world', () => {

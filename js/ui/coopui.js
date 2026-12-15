@@ -52,13 +52,17 @@ export function installCoopUI(UI) {
     const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
       `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
     const m = this.open('wide coop', `<h2>Online co-op</h2>
-      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Whoever opens a world hosts it; the others join with its code. Every world here is saved on each player's device, and any member can open it again.</p>
+      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Only the creator can open a world. Join with their code while they are online. Your character stays on this device.</p>
       ${note ? `<p class="bad">${esc(note)}</p>` : ''}
       <h3>You</h3>
       ${signed ? `<p>Playing as <b>${esc(me.name)}</b> (your account).</p>` : `<div class="row"><label>Your name <input id="coopname" maxlength="20" value="${esc(me?.name || '')}" placeholder="what others see"></label>${me ? '' : '<small class="muted">Sign in on the title screen to use your account\'s name.</small>'}</div>`}
       <h3>Your co-op worlds</h3>
-      ${worlds.length ? `<div class="col">${worlds.map((w) => `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · Day ${w.meta.day} · ${esc(this.ago(w.meta.real))}</small>
-        <div class="row"><button class="btn primary" data-host="${esc(w.id)}">Open it</button></div></div>`).join('')}</div>` : '<p class="muted">None yet.</p>'}
+      ${worlds.length ? `<div class="col">${worlds.map(w => {
+        const world = w.meta.coop.founder ? w.meta.coop : C.savedWorld(w.id)?.coop;
+        const own = world?.founder && world.founder === me?.key;
+        return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${own ? 'Day ' + w.meta.day : 'Visitor · day set on join'} · ${esc(this.ago(w.meta.real))}</small>
+        <div class="row">${own ? `<button class="btn primary" data-host="${esc(w.id)}">Open it</button>` : world?.code ? `<button class="btn" data-return="${esc(w.id)}">Rejoin creator</button>` : 'Ask the creator for the code'}</div></div>`;
+      }).join('')}</div>` : '<p class="muted">None yet.</p>'}
       <div class="row"><input id="coopnew" maxlength="32" placeholder="New world's name"><button class="btn" data-new>Make a new co-op world</button></div>
       ${slots ? `<h3>Host a single-player save</h3>
         <p class="muted">Play from a copy. Your original slot stays intact. A world switched back to solo resumes its previous membership and code.</p>
@@ -102,6 +106,10 @@ export function installCoopUI(UI) {
       this.bind(list, '[data-code]', (d) => { join(d.code); });
     };
     Dir.onChange = fill; Dir.browse(); fill();
+    this.bind(m, '[data-return]', d => {
+      const world = C.savedWorld(d.return)?.coop;
+      if (world?.code && name()) this.coopJoin(world.code, null, world.id);
+    });
     this.bind(m, '[data-host]', (d) => { if (!name()) return; this.coopOpenSaved(d.host); });
     this.bind(m, '[data-new]', () => {
       if (!name()) return;
@@ -120,6 +128,7 @@ export function installCoopUI(UI) {
   P.coopOpenSaved = function coopOpenSaved(id) {
     const g = this.g, S = g.coop.savedWorld(id);
     if (!S) { this.toast('That world\'s save could not be read.'); return; }
+    if (!S.coop?.founder || S.coop.founder !== g.coop.me()?.key) return this.toast('Join the creator online to play.');
     this.close(true); Dir.stopBrowse(); this.setScreen(null);
     g.loadState(S);
     this.coopHost(true);
@@ -140,13 +149,14 @@ export function installCoopUI(UI) {
   };
 
   // Join by code: wait to be let in, then your character in it (or a new one).
-  P.coopJoin = function coopJoin(code, visitor) {
+  P.coopJoin = function coopJoin(code, visitor, expectedId) {
     const g = this.g, C = g.coop;
     const m = this.open('small', `<h2>Joining ${esc(code)}…</h2><p data-st class="muted">Connecting…</p><div class="row"><button class="btn" data-cancel>Cancel</button></div>`);
     const st = (t) => { const p = m.querySelector('[data-st]'); if (p) p.textContent = t; };
     this.bind(m, '[data-cancel]', () => { C.leave(true); this.close(true); this.openCoop(); });
     Dir.stopBrowse();
     C.join(code, {
+      expectedId,
       waiting: (t) => st(t),
       denied: (why) => { if (this.modal === m) this.close(true); if (g.mode === 'create') this.showTitle(); this.openCoop(why); },
       create: (W, go) => {
@@ -195,6 +205,7 @@ export function installCoopUI(UI) {
         <p>Close the session and continue with your current progress in a solo slot. Other members keep their co-op saves.</p>
         <select data-private>${g.listSaves().filter(s => !s.slot.startsWith('auto')).map(s => `<option value="${s.slot}">Slot ${s.slot} · ${s.meta ? esc(s.meta.name) : 'Empty'}</option>`).join('')}</select>
         <button class="btn" data-offline>Switch to single player</button>` : ''}
+      ${C.canRecallClem() ? '<h3>Clementine · older save</h3><p>If a visitor ended the pursuit by mistake, restore the final rematch for the creator. She returns outside town after one game hour. Leave this alone if you sent her away intentionally.</p><button class="btn" data-recall>Restore final rematch</button>' : ''}
       ${C.online ? this.partyHTML() : ''}
       ${C.online ? this.worldVoteHTML() : ''}
       ${this.bandHTML()}
@@ -221,6 +232,9 @@ export function installCoopUI(UI) {
       this.close();
       this.toast(host ? 'Your world is closed to others. You play on alone; it is saved.' : 'You left. Your character is saved on this device.', 5000);
       if (!host) g.toTitle();
+    });
+    this.bind(m, '[data-recall]', () => {
+      if (C.recallClem()) { this.close(); this.toast('Clementine will seek you outside town in one game hour.'); }
     });
     this.bind(m, '[data-open]', () => { this.close(); this.coopHost(); });
     this.bind(m, '[data-pleave]', () => { C.party.leave(); this.openCoopPanel(); });
@@ -323,9 +337,9 @@ export function installCoopUI(UI) {
         ${can && mine == null ? '<div class="row"><button class="btn small primary" data-vote="y">Vote yes</button><button class="btn small" data-vote="n">Vote no</button></div>' : can ? `<small> · you voted ${mine ? 'yes' : 'no'}</small>` : ''}</div>`;
     }
     return `<h3>The world</h3><p class="muted">The clock runs at ${sc}× (a day lasts ${Math.round(1440 / sc)} real minutes).</p>${cur}
-      ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="handoff">Hand over hosting…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
+      ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
       <p class="muted">Each needs ${others ? `a majority of the world's ${others} other member${others > 1 ? 's' : ''} (${needed(others)}) to vote yes, in the world` : 'nobody else: you are the only member'}. A rewind turns back the date and the story, never anyone's levels, items, coin, companions or what they own.</p>`
-      : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, hand over hosting or remove a member. Each needs a majority of all the other members to vote yes.</p>'}`;
+      : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, or remove a member. Each needs a majority of all the other members to vote yes.</p>'}`;
   };
   // (the host) what to ask for
   P.coopAskVote = function coopAskVote(kind) {
@@ -341,11 +355,6 @@ export function installCoopUI(UI) {
     if (kind === 'speed') {
       const sc = C.timeScale();
       return this.choice(`The clock runs at ${sc}×. Ask for:`, [...SPEEDS.filter((s) => s !== sc).map((s) => ({ label: `${s}× (a day lasts ${Math.round(1440 / s)} real minutes)`, fn: () => ask('speed', { speed: s }) })), back]);
-    }
-    if (kind === 'handoff') {
-      const who = C.people();
-      if (!who.length) { this.toast('Nobody else is in the world: the new host must be.'); return; }
-      return this.choice('Who will host the world? Their game runs it from then on; everyone comes back in on their own game in a moment. They must vote yes too.', [...who.map((R) => ({ label: R.name, fn: () => ask('handoff', { key: R.key, name: R.name }) })), back]);
     }
     if (kind === 'remove') {
       const who = (C.world?.members || []).filter((x) => x.key !== C.meKey);

@@ -212,6 +212,7 @@ export class CoopGuild {
     const b = this.leads(q.lead);
     (S.coopBands ||= {})[q.key] = { lead: q.lead, kind: b.kind, name: b.name, since: S.t, ...(b.lid ? { lid: b.lid } : {}) };
     C.syncSoon();
+    this.g.save?.(this.g.coopSlot?.(), true);
     const msg = { k: 'g.in', key: q.key, lead: q.lead, kind: b.kind, name: b.name };
     C.send(q.key, msg); C.send(q.lead, msg);
   }
@@ -221,6 +222,7 @@ export class CoopGuild {
     if (!C.host || !b || (from !== key && from !== b.lead)) return;
     delete S.coopBands[key];
     C.syncSoon();
+    this.g.save?.(this.g.coopSlot?.(), true);
     const msg = { k: 'g.out', key, lead: b.lead, kind: b.kind, name: b.name, why: from === key ? 'left' : 'out' };
     C.send(key, msg); C.send(b.lead, msg);
   }
@@ -232,7 +234,12 @@ export class CoopGuild {
     for (const [id, q] of this.q) if (now - q.t > ASK_FOR + 15000) this.q.delete(id);
     if (!S.coopBands || !Object.keys(S.coopBands).length) return;
     const isMember = (k) => (C.world?.members || []).some((x) => x.key === k);
-    const r = prune(S.coopBands, (k) => this.leads(k), isMember);
+    // A missing away record is not evidence that the leader dissolved their band.
+    const r = prune(S.coopBands, k => {
+      if (k === C.meKey || C.away.entry(k)?.band !== undefined) return this.leads(k);
+      const prior = Object.values(S.coopBands).find(m => m.lead === k);
+      return prior && { kind: prior.kind, lid: prior.lid, name: prior.name };
+    }, isMember);
     if (!r.gone.length && Object.keys(r.bands).every((k) => r.bands[k] === S.coopBands[k])) return;
     S.coopBands = r.bands;
     C.syncSoon();

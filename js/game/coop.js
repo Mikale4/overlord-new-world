@@ -15,8 +15,7 @@
 //   chat.
 //
 // Saves: every player keeps their own copy of each co-op world they play (slot coop_<world id>): their character,
-// and the world as they last saw it. Any member can open the world again; whoever opens it hosts it with their copy.
-// If someone comes in with a newer copy than the host's (they hosted it last), the host takes theirs.
+// and the world as they last saw it. Only the founder runs the shared timeline.
 import * as L from '../net/link.js';
 import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
@@ -39,6 +38,7 @@ import { CoopStory } from './coopstory.js';
 import { CoopVote } from './coopvote.js';
 import { CoopAway } from './coopaway.js';
 import { CoopHire } from './coophire.js';
+import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
@@ -147,9 +147,17 @@ export class Coop {
 
   // ------------------------------------------------------------------ hosting
   // Open the world you are playing (a co-op world's save) for the other members.
+  canRecallClem() { return this.host && canRecall(this.g.S, this.meKey); }
+  recallClem() {
+    if (!this.host || !recall(this.g.S, this.meKey)) return false;
+    this.syncNow();
+    this.g.save(this.g.coopSlot(), true);
+    return true;
+  }
   async openHost() {
     const g = this.g, W = this.world, me = this.me();
     if (!W || !me) throw new Error('Not a co-op world.');
+    if (!W.founder || W.founder !== me.key) throw new Error('Only the world creator can host. Join with their code when they are online.');
     if (!W.members.some((m) => m.key === me.key)) W.members.push({ key: me.key, name: me.name });
     this.reset();
     this.role = 'host'; this.meKey = me.key; this.meName = me.name; this.worldId = W.id;
@@ -188,8 +196,7 @@ export class Coop {
       const key = clean(m.who?.key, 60), name = clean(m.who?.name, 20) || 'Someone';
       if (!key) return this.deny(P, 'Your name could not be read.');
       if (key === this.meKey || [...this.conns.values()].some((o) => o !== P && o.key === key && o.ok)) return this.deny(P, `${name} is already in this world.`);
-      const had = Array.isArray(m.have) ? m.have.find((h) => h?.id === W.id) : null; // their own copy of this world
-      Object.assign(P, { key, name, wt: had ? +had.t || 0 : 0, wid: had ? W.id : null });
+      Object.assign(P, { key, name });
       const member = W.members.some((x) => x.key === key);
       if (!member && W.members.length >= MAX_MEMBERS) return this.deny(P, `This world has its ${MAX_MEMBERS} members already.`);
       if (member) return this.welcome(P);
@@ -207,46 +214,17 @@ export class Coop {
     if (!P.ok) return;
     if (m.t === 'av') { P.av = m.a; if (m.a?.c) P.char = m.a.c; return; }
     if (m.t === 'ws' && m.d) { this.take(m.d, P); return; }
-    if (m.t === 'world' && m.S && P.offered) { this.adopt(m.S, P); return; }
-    if (m.t === 'chat') { const text = clean(m.text, 200); if (text) this.say({ from: P.name, text }); return; }
     if (m.t === 'to' && m.m && typeof m.m === 'object') { this.relay(P, m.to, m.m); return; }
   }
   deny(P, why) { c_send(P, { t: 'deny', why }); setTimeout(() => P.conn.close(), 400); this.conns.delete(P.conn.peer); }
   welcome(P) {
-    const g = this.g, S = g.S, W = this.world;
     P.ok = true;
-    // their copy of this world is newer than yours (they opened it last): yours gives way to theirs
-    if (P.wid === W.id && P.wt > S.t + 600) {
-      P.offered = true;
-      c_send(P, { t: 'sendworld', id: W.id });
-      this.sys(`${P.name} has a newer copy of this world (they played it since you did): taking theirs.`);
-      return;
-    }
-    this.sendWelcome(P);
-  }
-  sendWelcome(P) {
+    this.g.save(this.g.coopSlot(), true);
     const g = this.g, S = g.S, W = this.world;
     c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName });
     this.say({ sys: `${P.name} has come into the world.` });
     this.send('*', { k: 'members', members: W.members }); // (a new member: everyone's list of the members has them)
     g.ui.coopChanged?.();
-  }
-  // A newer copy of the world from someone coming in: the host's world becomes it (the host keeps their own
-  // character), and everyone is sent it.
-  adopt(theirS, P) {
-    const g = this.g, S = g.S;
-    P.offered = false;
-    try {
-      const d = CS.whole(theirS, theirS.edits);
-      CS.applyWhole(S, d);
-      this.frieren.reconcile(S); this.rimuru?.reconcile(S);
-      S.t = Math.max(S.t, +theirS.t || 0);
-      S.edits = theirS.edits || [];
-      g.coopRebuild();
-      this.base = CS.index(S, this.edits());
-      for (const o of this.conns.values()) if (o.ok && o !== P) c_send(o, { t: 'reworld', time: S.t, share: CS.whole(S, this.edits()) });
-    } catch (e) { console.error(e); }
-    this.sendWelcome(P);
   }
   gone(P) {
     if (!this.conns?.has(P.conn.peer)) return;
@@ -264,21 +242,34 @@ export class Coop {
     if (!me) throw new Error('Choose a name first.');
     this.reset();
     const c = await L.join(code, { who: me.name });
+    this.pending = null;
     this.role = 'guest'; this.conn = c; this.code = code; this.meKey = me.key; this.meName = me.name; this.ui = ui;
     this.heard = performance.now();
     c.onData = (m) => { this.heard = performance.now(); try { this.guestGot(m); } catch (e) { console.error(e); } };
     this.beatT = setInterval(() => this.beat(), BEAT_EVERY);
     c.onClose = () => this.lost();
-    // which co-op worlds you have a copy of, and how far on each is: the host takes a newer one than its own
-    c.send({ t: 'hello', v: L.VERSION, who: me, have: this.worlds().map((w) => ({ id: w.id, t: w.meta.t || 0 })) });
+    c.send({ t: 'hello', v: L.VERSION, who: me });
     return c;
   }
   guestGot(m) {
     const g = this.g;
     if (m.t === 'deny') { this.ui?.denied?.(m.why); this.leave(true); return; }
     if (m.t === 'wait') { this.ui?.waiting?.(m.text); return; }
-    if (m.t === 'sendworld') { const S = this.savedWorld(m.id); if (S) this.conn.send({ t: 'world', S }); return; }
     if (m.t === 'welcome') { this.welcomed(m); return; }
+    if (m.t === 'closed') { this.lost(m.why || 'The host closed the world.'); return; }
+    // A first-time visitor may spend minutes in character creation. Keep the
+    // welcome snapshot current until the character actually enters the world.
+    if (!this.ready && this.pending) {
+      const w = this.pending;
+      if (Number.isFinite(m.time)) w.time = m.time;
+      if (m.t === 'reworld') w.share = m.share;
+      if (m.t === 'ws' && m.d) {
+        Object.assign(w.share.set, m.d.set);
+        for (const path of m.d.del || []) delete w.share.set[path];
+      }
+      if (m.t === 'from' && m.m?.k === 'members') w.world.members = m.m.members;
+      return;
+    }
     if (!g.S || !this.ready) return;
     if (m.t === 'avs') { this.clock(m.time); this.gotAvatars(m.list); return; }
     if (m.t === 'tk') { this.clock(m.time); return; }
@@ -287,16 +278,22 @@ export class Coop {
     if (m.t === 'chat') { this.chatLine(m.c); return; }
     if (m.t === 'from' && m.m) { this.got(m.from, m.m); return; }
     if (m.t === 'left') { this.emit('left', m.key); return; }
-    if (m.t === 'closed') { this.lost(m.why || 'The host closed the world.'); return; }
   }
   // The host let you in: your character in this world (saved on this device), or a new one made now.
   welcomed(m) {
     const g = this.g, W = m.world;
+    const local = this.savedWorld(W.id);
+    if ((this.ui?.expectedId && this.ui.expectedId !== W.id) || !W.founder || W.founder === this.meKey || (local && local.coop?.founder !== W.founder)) {
+      this.lost('This connection does not match the saved world creator.');
+      return;
+    }
     this.hostName = m.hostName; this.code = W.code || this.code;
     this.pending = m;
-    const mine = this.savedWorld(W.id);
+    const mine = local;
     if (mine) this.enter(mine, m);
-    else this.ui?.create?.(W, (cfg, visitor) => g.coopNewCharacter(cfg, m, visitor));
+    else this.ui?.create?.(W, (cfg, visitor) => {
+      if (this.guest && this.pending === m) g.coopNewCharacter(cfg, m, visitor);
+    });
   }
   // Into the world: your own save of it, with the host's world laid over it.
   enter(S, m) {
@@ -320,6 +317,9 @@ export class Coop {
     this.clock(m.time);
     this.ready = true;
     this.base = CS.index(g.S, this.edits());
+    this.pending = null;
+    this.guild.tick();
+    g.save(g.coopSlot(), true);
     this.sys(`You are in ${m.world.name}, hosted by ${m.hostName}.`);
     g.ui.coopChanged?.();
   }
@@ -331,7 +331,9 @@ export class Coop {
     // (still waiting to be let in, or making your character: back to Online, with what happened)
     if (was === 'guest' && !ready) { ui?.denied?.(why || 'The connection to the world was lost.'); return; }
     if (was === 'guest' && g.S?.coop) {
-      g.ui?.message?.('Disconnected', `${why || 'The connection to the world was lost.'} Your character is saved on this device: open this world again from Online when its host is back, or host it yourself.`, () => g.coopQuit());
+      g.ui.close?.(true);
+      g.coopQuit();
+      g.ui.openCoop?.(why || 'Disconnected. Rejoin when the world creator is online.');
     }
   }
 
@@ -390,6 +392,18 @@ export class Coop {
     const g = this.g, S = g.S, onMap = !g.city;
     const E = onMap ? null : new Map((S.edits || []).filter((e) => e[0] !== 'regrow'));
     let regrow = null;
+    if (this.host && from) {
+      // Membership changes use the host's invite/leave protocol, never a guest snapshot.
+      const allowed = p => {
+        const root = p.split(SEP)[0];
+        if (root === 'coopBands') return false;
+        if (root === 'clem' || p === 'flags' + SEP + 'clementine.gone') {
+          return S.clem ? from.key === (S.clem.owner || S.coop.founder) : d.set?.clem?.owner === from.key;
+        }
+        return true;
+      };
+      d = { set: Object.fromEntries(Object.entries(d.set || {}).filter(([p]) => allowed(p))), del: (d.del || []).filter(allowed) };
+    }
     const got = CS.apply(S, d, {
       edit: (gi, b) => {
         if (!onMap) { if (b == null) E.delete(gi); else E.set(gi, b); return; }

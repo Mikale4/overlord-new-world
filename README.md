@@ -1905,9 +1905,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     character for that world. Guest progress does not write back into the original solo save.
   - **Switch to single player** in System → Co-op lets the founder close the session and continue in a chosen
     manual slot. Confirm before replacing an occupied slot. To host again, select that solo slot under Host a
-    single-player save to carry forward its progress, code and membership. Other members retain their local copies
-    and can still independently host those copies. Coordinate with friends before reopening a campaign, since
-    divergent histories do not merge. Both players should reload for co-op protocol 2.
+    single-player save to carry forward its progress, code and membership. Other members keep their local characters
+    and rejoin when the creator hosts again. Everyone must reload for protocol 8.
     Your name is your
     account's if you are signed in, otherwise one you choose.
   - **One world.** The host's game runs the world: its clock, the story, the teams, markets, nations, the boards. What
@@ -2053,16 +2052,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     pay and half of what it learned. It ends when done, after 10 days, or when either of you leaves the party or the
     world; whatever was not earned goes back to the hirer.
   - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to one of the
-    last dawns (up to 7 days), to change the clock's speed (10×, 20× or 30×), to hand hosting to another member who is
-    in the world, or to remove a member. The others vote with a bar at the top of the screen; it passes with a
+    last dawns (up to 7 days), to change the clock's speed (10×, 20× or 30×), or to remove a member. The others vote with a bar at the top of the screen; it passes with a
     majority of *all* the other members voting yes (2 of 3, 3 of 4), within two minutes. A rewind turns back the date,
     the story, the people and the land, never anyone's levels, items, coin, companions or what they own; it waits
-    until nobody is in a fight. Handing over hosting moves the world to the new host's game, and everyone comes back
-    in by themselves. A removed member's character leaves with them.
+    until nobody is in a fight. A removed member's character leaves with them.
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
-    to your account's online slots). Any member can open it again from Online and host it. If a member comes in with
-    a newer copy than the host's (they played it since), the host takes theirs. A world runs in one place at a time:
-    opening it while someone else has it open sends you to join them instead.
+    to your account's online slots). Only the creator can host. Visitors use **Rejoin creator** and take the
+    creator's current day, world events and memberships. Existing forks cannot be merged automatically.
+    Use the creator's device with the intended save. Missing memberships require a fresh invitation.
+  - **Clementine** pursues the player who spared her. Older unassigned hunts follow the creator. In an old
+    co-op save where she left after three rematches, a creator leading a guild or holding a lair can choose
+    **System → Co-op → Restore final rematch**. Older saves did not distinguish a deliberate dismissal from
+    losing membership. Recovery is optional, once per eligible timeline, and excludes dead or recruited characters.
   - **When someone goes.** A player who leaves is gone from everyone's world at once, their character saved on their
     device. If the host closes the world, the others are told at once; if the host's browser or connection just goes
     away, within about 30 seconds. Nobody loses their character.

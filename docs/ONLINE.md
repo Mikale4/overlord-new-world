@@ -15,7 +15,7 @@ was dropped for this.)
   (the world's name, its host's name, how many are in it, the day), which the broker deletes by itself when the
   host's browser goes away. Joining by code still works when the list cannot be reached. Both libraries come with
   the game (`vendor/peerjs`, `vendor/mqtt`).
-- **The host's browser runs the world.** Whoever opens a co-op world hosts it, and up to 9 others join with its
+- **The host's browser runs the world.** Only the creator hosts it, and up to 9 others join with its
   5-character code. The host's game runs the world's clock and everything the world does on its own: the director
   and its story events, rival guilds and adventurer teams, markets, nations, the boards, the world's hourly and
   daily changes. Each player's own character, party, bag, money, quests and relationships are worked out in their
@@ -33,8 +33,8 @@ was dropped for this.)
   tied up where its rider left it), with their followers, a name over each head.
   Chat with Y, or in the co-op panel.
 - **Saves.** A co-op world is saved on each member's device, in a slot of its own, apart from solo saves and from
-  account sync. Any member can open it again and host it. When a member joins with a newer copy than the host's
-  (they played it since), the host takes theirs.
+  account sync. Visitors rejoin the creator and load shared progress from that device.
+  Cached visitor snapshots never replace the creator's world, even if their clock is ahead.
 - **Who gets in.** A player is known by their account (signed in) or by a name they choose on that device. The
   first time someone joins, the host is asked to let them in; after that they are a member (up to 10) and come in
   without asking.
@@ -54,8 +54,7 @@ was dropped for this.)
 
 1. **Done:** co-op worlds on the web. Making one; hosting it; the list of open worlds; joining by code; letting a
    player in or refusing; each player's own character in one world; seeing each other; the shared world (people,
-   flags, blocks, chests, story outcomes, what players own); chat; saving on every member's device; any member
-   hosting; the newer copy winning; the host leaving or vanishing.
+   flags, blocks, chests, story outcomes, what players own); chat; saving on every member's device; creator-only hosting; the host leaving or vanishing.
    A guest follows the host clock. Travel and crafting are instant. Only unanimous sleep skips time.
    Full rest requirements and daily limits still apply.
 2. **Done so far:** messages between players and the player menu (walk up to a player, press Use: say something to
@@ -92,9 +91,8 @@ was dropped for this.)
 - The founder can close the session and save the current state into a chosen solo slot. This keeps the
   code and membership under privateWorld for reopening. Other members keep their own co-op copies.
   Reopen from the updated solo slot to include private progress. Coordinate before taking turns hosting.
-- **Any member can open the world**, with or without the host. A world never runs twice: it keeps its code, and a
-  member who tries to open it while someone else has it open is told to join it with that code instead.
-- A member playing while the others are away moves the world on for everyone. That is accepted.
+- **Only the creator opens the world.** Visitors keep separate characters and reconnect by code.
+  A player who spared Clementine owns the rematches. Legacy saves use the creator (see README for recovery).
 
 ### Inside the world
 - Everything plays as it does in solo. Each player recruits NPCs and makes their own NPCs the normal way and can have
@@ -480,14 +478,14 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
   - One-time rewards pay once per player: first-kill and story XP, and a story foe's drops, are not paid again when
     an event is replayed. A one-of-a-kind item drops once per world.
 - **(suggested)** The world keeps a snapshot at each dawn for the last 7 days, so a rewind can go back up to 7 days.
-- **(suggested)** Other host requests, all by vote: the clock speed; handing the host role to another member.
+- **(suggested)** Other host requests, all by vote: the clock speed.
 - **Removing a member from the world**, by vote. Their character leaves with them; it is not deleted.
 - **As built** (`js/game/coopvote.js`, `tests/coopvote.test.mjs`): the co-op panel has a section, The world, with
-  the clock's speed and, for the host, four asks: turn the world back, the clock's speed (10×, 20× or 30×), hand over
-  hosting, remove a member. One vote at a time; the other members are asked with a bar at the top of the screen
+  the clock's speed and, for the host, three asks: turn the world back, change the clock speed or
+  remove a member. One vote at a time; the other members are asked with a bar at the top of the screen
   (Vote yes / Vote no) and have two minutes. It passes with a majority of *all* the world's other members voting yes
   (1 of 1, 2 of 2, 2 of 3, 3 of 4, 5 of 9), and fails as soon as the members still able to vote could not carry it.
-  A member being removed has no vote on it; the member asked to host must vote yes themselves. The chat says who asked,
+  A member being removed has no vote on it. The chat says who asked,
   who voted which way and how it ended.
   - **Turning the world back.** Every player's game keeps the shared world as it was at each dawn (6 am) of the last
     7 days, and when they first played it, on their own device (the latest whole, the ones before as what changed
@@ -504,9 +502,6 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
     pay twice.
   - **The clock's speed** is the world's own (shared), not the host's setting: 20× (a game day in 72 real minutes)
     until the members vote otherwise. The Time flow setting is for solo worlds.
-  - **Handing over hosting.** The new host must be in the world. Once it passes the world closes on the old host's
-    game and opens on the new host's under the same code; everyone (the old host too) comes back in on their own game
-    within a few seconds, trying for up to a minute.
   - **Removing a member**: gone from the members' list on every game, sent out of the world if they are in it (told
     why), and what they owned is no longer held for them (others can buy their shop or house). They can come back in
     only if the host lets them in again, like anyone new.

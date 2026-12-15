@@ -1,3 +1,4 @@
+import { canPursue } from './pursuit.js';
 // The game: owns the state, the world, the clock and the simulation, and connects them to the
 // renderer, entities, battles and UI.
 import { startingKit } from '../data/kits.js';
@@ -573,7 +574,7 @@ export class Game {
     if (coop) slot = this.coopSlot();
     try {
       const data = this.serialize(), P = this.savePrefix();
-      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { id: coop.id, name: coop.name }, t: this.S.t } : {}) };
+      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
       try {
         try { store.set(P + slot, data); } catch (e) {
           // storage full: the older autosaves give way before a save you asked for fails (signed in, they are online)
@@ -647,6 +648,11 @@ export class Game {
     this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
   }
   loadState(S) {
+    if (S.coop && S.coop.founder !== this.coop?.me()?.key &&
+        !(this.coop?.guest && this.coop.worldId === S.coop.id)) {
+      this.ui?.toast('Rejoin the creator online to play this character.');
+      return false;
+    }
     if (S.quests) S.quests = KT.reconcileHunts(S.quests);
     if (this.coop?.online && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
@@ -2946,6 +2952,7 @@ export class Game {
   clementineCheck() {
     const S = this.S, C = S.clem;
     if (!C || !S.flags['clementine.spared'] || S.flags['clementine.dead'] || S.flags['clementine.joined'] || S.flags['clementine.gone']) return;
+    if (!canPursue(S, this.coop?.meKey || this.coop?.me()?.key)) return;
     if (S.t < C.next || this.mode !== 'explore' || this.scenes.active || this.ui.modalOpen?.() || this.city || S.abroad || this.tomb || this.convoy || this.aboard || this.live?.run) return;
     if (this.placeAt()) return; // she waits for you outside the walls
     this.scenes.clementineRevenge();

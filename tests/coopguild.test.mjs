@@ -235,3 +235,14 @@ test('a member may propose Brain, but only the current leader can accept him', (
   C.deliver('R', request); prompts.pop().cb(true);
   assert.equal(joined, 1);
 });
+
+test('a missing leader record preserves membership until an explicit dissolution', () => {
+  const { S, C } = world();
+  S.coopBands = { R: { lead: 'T', kind: 'lair', name: 'Hillside Cave', lid: 'hideout', since: 1 } };
+  for (const record of [undefined, {name:'Tam'}, {name:'Tam',band:null}]) {
+    S.coopAway = { T: record };
+    C.guild.checkAt = 0;
+    C.guild.check();
+    assert.equal(!!S.coopBands.R, record?.band !== null);
+  }
+});

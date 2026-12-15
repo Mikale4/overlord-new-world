@@ -4,10 +4,9 @@
 //   - turning the world back to one of the last dawns (up to 7 days): the date and the story go back, nobody's
 //     progress does;
 //   - the clock's speed;
-//   - handing the host's role to another member;
 //   - removing a member from the world (their character leaves with them, kept on their device).
 // A majority of *all* the other members, not only of those online (with 4 others, 3 must vote yes), so a host cannot
-// wait until only one friend is on. A member being removed has no vote on it; one asked to be the host must vote yes.
+// wait until only one friend is on. A member being removed has no vote on it.
 //
 // The dawns: every player's game keeps the shared world as it was at each dawn of the last 7 days (and when they first
 // played it), on their own device: the latest whole, each before it as what changed from it to the next. With each,
@@ -20,7 +19,6 @@ export const SNAP_DAYS = 7;
 const DAWN = 6 * HOUR;
 export const VOTE_MS = 120000;
 export const SPEEDS = [10, 20, 30];
-const HANDOFF_TRIES = 30, HANDOFF_EVERY = 2000; // a minute to reach the new host
 // What a rewind leaves as it is: what players took and own (a chest emptied stays empty: what came out of it is in
 // someone's pack), the canon pieces and World Items taken, the seals broken, the pouches where players fell, the
 // clock's speed (voted on by itself), and what members' characters did while they were away (game/coopaway.js: what
@@ -137,7 +135,6 @@ export function cutAfter(st, day, S, edits) {
 export const VOTE_TEXT = {
   rewind: (a) => `turn the world back to dawn on ${fmtDay(a.t)} (${fmtClock(a.t)})`,
   speed: (a) => `set the clock to ${a.speed}× (a day lasts ${Math.round(1440 / a.speed)} real minutes)`,
-  handoff: (a) => `hand the host's role to ${a.name}`,
   remove: (a) => `remove ${a.name} from the world`,
 };
 // How many yes votes pass a vote among n voters: a majority of all of them.
@@ -154,7 +151,6 @@ export class CoopVote {
     C.on('w.tally', (from, m) => { if (from === C.hostKey() && this.v?.id === m.id) { this.v.yes = m.yes || []; this.v.no = m.no || []; this.changed(); } });
     C.on('w.end', (from, m) => this.ended(from, m));
     C.on('w.rewound', (from, m) => { if (from === C.hostKey()) this.rewoundHere(+m.day); });
-    C.on('w.handoff', (from, m) => { if (from === C.hostKey()) this.handedOff(m); });
     C.on('w.out', (from, m) => { if (from === C.hostKey()) this.removedHere(m); });
     C.on('members', (from, m) => { if (from === C.hostKey() && Array.isArray(m.members) && C.world) C.world.members = m.members.filter((x) => x?.key).map((x) => ({ key: String(x.key), name: String(x.name || '?').slice(0, 20) })); this.g.ui.partyChanged?.(); });
     C.listen('left', (key) => { if (this.C.host && this.v) this.decide(); void key; });
@@ -198,7 +194,7 @@ export class CoopVote {
     if (this.v) return 'A vote is under way already.';
     if (kind === 'rewind' && !this.dawns().some((d) => d.day === arg.day)) return 'That dawn is not kept any more.';
     if (kind === 'speed' && !SPEEDS.includes(arg.speed)) return 'Not a speed the clock runs at.';
-    if (kind === 'handoff' && !C.connOf(arg.key)) return `${arg.name} is not in the world now: the new host must be.`;
+    if (kind === 'handoff') return 'Only the creator can host this world.';
     if (kind === 'remove' && !C.world.members.some((m) => m.key === arg.key)) return 'They are not a member.';
     const voters = this.voters(kind, arg);
     const v = { id: Date.now().toString(36), kind, arg, by: C.meName, text: VOTE_TEXT[kind](arg), need: needed(voters.length), voters, yes: [], no: [], until: Date.now() + VOTE_MS };
@@ -241,11 +237,10 @@ export class CoopVote {
   decide() {
     const v = this.v, C = this.C;
     if (!C.host || !v) return;
-    const target = v.kind === 'handoff' ? v.arg.key : null;
-    const pass = v.yes.length >= v.need && (!target || v.yes.includes(target));
+    const pass = v.yes.length >= v.need;
     if (pass) return this.end(true);
     const open = v.voters.filter((k) => !v.yes.includes(k) && !v.no.includes(k) && C.connOf(k));
-    if (v.yes.length + open.length < v.need || (target && (v.no.includes(target) || !C.connOf(target)))) return this.end(false);
+    if (v.yes.length + open.length < v.need) return this.end(false);
     if (Date.now() > v.until) return this.end(false, 'Time is up.');
   }
   end(passed, why = '') {
@@ -277,7 +272,6 @@ export class CoopVote {
     if (v.kind === 'speed') { S.coopScale = v.arg.speed; C.syncSoon(); return; }
     if (v.kind === 'rewind') { this.rewindTo = v.arg.day; this.tryRewind(); return; }
     if (v.kind === 'remove') { this.remove(v.arg.key, v.arg.name); return; }
-    if (v.kind === 'handoff') this.handOff(v.arg.key, v.arg.name);
   }
 
   // Turning the world back. Not while anyone is in a fight, a scene or down: it waits until nobody is.
@@ -348,45 +342,5 @@ export class CoopVote {
     const g = this.g, C = this.C;
     C.leave(true);
     g.ui.message?.('Removed from the world', String(m.why || 'You were removed from this world by a vote.').slice(0, 300), () => g.coopQuit());
-  }
-
-  // Handing over the host's role: the world closes here and opens on the new host's game under the same code; the
-  // others (the old host too) come back in as soon as it is open.
-  handOff(key, name) {
-    const C = this.C;
-    C.send('*', { k: 'w.handoff', to: key, name, code: C.code });
-    C.say({ sys: `${name} will host the world. Everyone comes back in on their game in a moment.` });
-    setTimeout(() => { if (!C.host) return; const code = C.code; C.leave(true); this.rejoin(code, name); }, 1500);
-  }
-  handedOff(m) {
-    const C = this.C, code = String(m.code || C.code);
-    const me = m.to === C.meKey;
-    C.leave(true);
-    if (me) this.rehost(code); else this.rejoin(code, String(m.name || 'the new host').slice(0, 20));
-  }
-  // (the new host) open the world under its code, as soon as the old host has let it go
-  rehost(code, n = 0) {
-    const g = this.g, C = this.C;
-    if (n === 0) g.ui.toast?.('You are the host now: opening the world…', 5000);
-    if (g.S?.coop) g.S.coop.code = code;
-    C.openHost().then((c) => { if (c) { g.ui.coopChanged?.(); C.say({ sys: 'You host the world now.' }); } }).catch((e) => {
-      if (n + 1 < HANDOFF_TRIES) { setTimeout(() => this.rehost(code, n + 1), HANDOFF_EVERY); return; }
-      g.ui.message?.('Couldn\'t open the world', `${e.message || e}\n\nYou can go on playing it alone, and open it again from the co-op panel.`);
-    });
-  }
-  // (everyone else) back in, to the new host
-  rejoin(code, name, n = 0) {
-    const g = this.g, C = this.C;
-    if (n === 0) g.ui.toast?.(`${name} is the host now: coming back in…`, 5000);
-    const again = (why) => {
-      if (C.role) return;
-      if (n + 1 < HANDOFF_TRIES) { setTimeout(() => this.rejoin(code, name, n + 1), HANDOFF_EVERY); return; }
-      g.ui.message?.('Couldn\'t come back in', `${why || `${name}'s world did not open.`} Your character is saved on this device: open the world again from Online.`, () => g.coopQuit());
-    };
-    C.join(code, {
-      waiting: () => {},
-      denied: (why) => { C.leave(true); g.ui.message?.('Couldn\'t come back in', `${why} Your character is saved on this device.`, () => g.coopQuit()); },
-      create: () => { C.leave(true); again('Your character in this world could not be found on this device.'); },
-    }).catch((e) => again(e.message));
   }
 }

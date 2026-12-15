@@ -1906,7 +1906,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Switch to single player** in System → Co-op lets the founder close the session and continue in a chosen
     manual slot. Confirm before replacing an occupied slot. To host again, select that solo slot under Host a
     single-player save to carry forward its progress, code and membership. Other members keep their local characters
-    and can host their last co-op save. Everyone must reload for protocol 9.
+    and can host their last co-op save. Everyone must reload for protocol 10. Hosting a solo copy of a persistent world creates a separate world.
     Your name is your
     account's if you are signed in, otherwise one you choose.
   - **One world.** The host's game runs the world: its clock, the story, the teams, markets, nations, the boards. What
@@ -2058,12 +2058,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     until nobody is in a fight. A removed member's character leaves with them.
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
     to your account's online slots). Any saved member can open the world without the creator.
-    Accounts in one browser use the latest saved shared state while retaining their own characters.
-    The furthest day wins within a timeline. New voted rewinds begin a fresh timeline.
-    **Play** checks for an active session first and opens the local world when the room is vacant.
-    Different devices only sync while connected. Have the player with the latest progress open first.
-    Independent histories cannot be merged automatically. Joining an older session warns before replacing
-    local progress when more than ten game minutes behind.
+    **Shared world** uses the save Worker after deployment (see docs/ONLINE.md). The first signed-in member
+    to resume hosts the last checkpoint. The clock pauses when empty. When the host leaves, remaining
+    signed-in members automatically reconnect. Each character stays on its own device.
+    **Local Day** means this browser holds a local copy. Other devices only sync while connected.
+    Older campaigns need the creator to publish the intended local copy once. Separate histories cannot merge.
   - **Clementine** pursues the player who spared her. Older unassigned hunts follow the creator. In an old
     co-op save where she left after three rematches, a creator leading a guild or holding a lair can choose
     **System → Co-op → Restore final rematch**. Older saves did not distinguish a deliberate dismissal from
@@ -4413,6 +4412,10 @@ Current limits include hourly off-screen travel, a fixed signature outfit even
 after gear changes, and no separate aura for remote co-op player avatars. Use the same game version on all devices for co-op.
 
 ## Not finished yet
+
+- Shared co-op storage requires a separate Worker deployment with the WORLDS binding. GitHub Pages alone
+  cannot activate it. Device-only hosts use local saves. Abrupt closure can lose changes since the last
+  successful checkpoint. Reconnection reloads the world and cannot resume an in-flight battle turn.
 
 - Rimuru’s overworld hunt animations indicate the matchup. Select Watch for the
   turn-by-turn fight. His Fast graphics fallback simplifies clothing and hair.

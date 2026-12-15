@@ -403,12 +403,78 @@ export async function provingGround(gh, key, path, M, req, url) {
   throw new Fail(404, 'Nothing here.');
 }
 
+// One SQLite-backed Durable Object per co-op world. No idle timer advances the
+// simulation. Only the elected browser can publish, even after a network split.
+export class SharedWorld {
+  constructor(ctx) {
+    this.storage = ctx.storage;
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS parts (id INTEGER PRIMARY KEY, value TEXT)');
+  }
+  async fetch(req) {
+    const { actor, command } = await req.json();
+    return this.storage.transactionSync(() => this.change(actor, command, Date.now()));
+  }
+  change(actor, cmd, now) {
+    const row = this.sql.exec('SELECT value FROM parts WHERE id=0').toArray()[0];
+    const info = row ? JSON.parse(row.value) : null;
+    const { op, snapshot } = cmd;
+    const deny = (error, status = 409) => json({ error }, status);
+    const valid = s => s && Number.isFinite(s.time) && s.time >= 0 && s.share?.set &&
+      /^[A-Z0-9]{5}$/.test(s.code) && Array.isArray(s.members) && s.members.length <= 10 &&
+      s.members.some(m => m.key === actor) && s.members.some(m => m.key === s.founder);
+    if (info && !info.keys.includes(actor)) return deny('Join by invitation first.', 403);
+    const active = info && info.until > now;
+    if (op === 'claim') {
+      if (active) return json({ active: true, code: info.code });
+      if (!info && (!valid(snapshot) || snapshot.founder !== actor))
+        return deny('The creator must publish this older world once before members can resume it.', 403);
+    } else {
+      if (!active || info.actor !== actor || info.lease !== cmd.lease || info.rev !== cmd.rev)
+        return deny('This session has expired. Rejoin the current world.');
+      if (!['save','finish','release'].includes(op)) return deny('Unknown operation.', 400);
+    }
+    const write = !info || op === 'save' || op === 'finish';
+    if (write && (!valid(snapshot) || (info && snapshot.founder !== info.founder)))
+      return deny('Invalid world checkpoint.', 400);
+    const state = info || { founder: snapshot.founder, rev: 0 };
+    if (op === 'claim') {
+      state.actor = actor;
+      state.lease = crypto.randomUUID();
+    }
+    state.until = op === 'finish' || op === 'release' ? 0 : now + 45000;
+    if (write) {
+      const data = JSON.stringify(snapshot);
+      state.rev++;
+      state.keys = snapshot.members.map(m => m.key);
+      state.code = snapshot.code;
+      this.sql.exec('DELETE FROM parts WHERE id>0');
+      // Keep each SQLite row below the per-row byte limit, including Unicode.
+      const bytes = enc.encode(data);
+      for (let i = 0; i < bytes.length; i += 500000)
+        this.sql.exec('INSERT INTO parts VALUES (?,?)', 1 + i / 500000, bytes.slice(i, i + 500000).buffer);
+    }
+    this.sql.exec('INSERT OR REPLACE INTO parts VALUES (0,?)', JSON.stringify(state));
+    const result = { rev: state.rev };
+    if (op === 'claim') {
+      result.lease = state.lease;
+      if (info) {
+        const decoder = new TextDecoder();
+        const text = this.sql.exec('SELECT value FROM parts WHERE id>0 ORDER BY id').toArray()
+          .map(r => decoder.decode(r.value, {stream:true})).join('') + decoder.decode();
+        result.snapshot = JSON.parse(text);
+      }
+    }
+    return json(result);
+  }
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
       const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/', M = req.method;
-      if (path === '/' && M === 'GET') return json({ ok: true, service: 'overlord-saves', ready: !!env.GITHUB_TOKEN, pg: 1 });
+      if (path === '/' && M === 'GET') return json({ ok: true, service: 'overlord-saves', ready: !!env.GITHUB_TOKEN, pg: 1, worlds: !!env.WORLDS });
       if (!env.GITHUB_TOKEN) throw new Fail(503, 'The save storage isn\'t set up yet: it has no key to the repository.');
       const gh = repo(env);
 
@@ -436,6 +502,12 @@ export default {
       }
 
       const key = await signedIn(req, env);
+      const world = path.match(/^\/worlds\/([a-z0-9]{6,48})$/);
+      if (world && M === 'POST' && env.WORLDS) {
+        const command = await body(req, MAX_SAVE);
+        const stub = env.WORLDS.get(env.WORLDS.idFromName(world[1]));
+        return stub.fetch('https://world.internal/', { method: 'POST', body: JSON.stringify({ actor: 'a:' + key, command }) });
+      }
       if (path === '/pg' || path.startsWith('/pg/')) return json(await provingGround(gh, key, path, M, req, url));
       if (path === '/slots' && M === 'GET') {
         const f = await gh.readJSON(acctPath(key), url.searchParams.get('etag') || undefined);

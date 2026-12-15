@@ -411,7 +411,7 @@ export class Game {
     // a co-op world (game/coop.js): a new one you open, or one you come into, whose world is its host's
     if (CP) {
       const W = CP.world;
-      S.coop = { id: W.id, name: W.name, founder: W.founder, members: W.members, code: W.code || null };
+      S.coop = { id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: W.code || null };
       if (CP.share) { CS.applyWhole(S, CP.share); S.t = CP.time || S.t; S.lastDay = dayOf(S.t); S.lastHour = Math.floor(hourOf(S.t)); }
     }
     // Visiting characters bring their own gear and bag, never their world's actors or flags.
@@ -509,7 +509,7 @@ export class Game {
     if (resume && this.coop.savedWorld(resume.id)?.t > S.t) {
       throw new Error('A newer copy exists. Open it from Your co-op worlds.');
     }
-    S.coop = resume?.founder === this.coop.me().key ? resume : this.coop.newWorld(name);
+    S.coop = !resume?.persistent && resume?.founder === this.coop.me().key ? resume : this.coop.newWorld(name);
     delete S.privateWorld;
     this.loadState(S);
     return this.save(this.coopSlot(), true);

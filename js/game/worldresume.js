@@ -7,7 +7,7 @@ export const member = (w, key) => !!key && !!w?.founder &&
 // recently must not cause Day 1 to replace Day 17.
 export function resumeWorld(S, key, storage, read) {
   const w = S?.coop;
-  if (!member(w, key)) return S;
+  if (!member(w, key) || w.persistent) return S;
   const suffix = '_coop_' + w.id + '_meta';
   let best;
   for (let i = 0; i < storage.length; i++) {

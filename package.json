@@ -1,6 +1,6 @@
 {
   "name": "overlord-new-world",
-  "version": "0.2.16",
+  "version": "0.2.17",
   "private": true,
   "description": "OVERLORD — THE NEW WORLD: an unofficial, noncommercial voxel RPG fan prototype that runs in the browser.",
   "type": "module",

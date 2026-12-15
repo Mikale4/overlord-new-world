@@ -634,7 +634,13 @@ export class UI {
   beginGame(st, cfg) {
     this.g.clearPreview();
     this.setScreen(null);
-    if (st.coop?.coopNew) { this.g.coopNewWorld(cfg, st.coop.coopNew).then((code) => this.coopChanged()).catch((e) => this.message('Couldn\'t open the world', `${e.message || e}\n\nYou can go on playing it alone: it is saved as a co-op world, and you can open it to others from the System menu.`)); }
+    if (st.coop?.coopNew) {
+      this.g.coopNewWorld(cfg, st.coop.coopNew).then(() => this.coopChanged()).catch(e => {
+        this.g.save(this.g.coopSlot(), true);
+        this.g.toTitle();
+        this.openCoop(e.message || String(e));
+      });
+    }
     else if (st.coop?.coopJoin) st.coop.go(cfg);
     else this.g.newGame(cfg);
   }

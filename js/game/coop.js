@@ -1,3 +1,4 @@
+import { claimWorld, checkpoint } from './worldsession.js';
 import { member, resumeWorld } from './worldresume.js';
 // Co-op worlds: up to ten players in one world, each with their own character (docs/ONLINE.md).
 //
@@ -156,7 +157,7 @@ export class Coop {
     this.g.save(this.g.coopSlot(), true);
     return true;
   }
-  async openHost() {
+  async openHost(session = null) {
     const g = this.g, W = this.world, me = this.me();
     if (!W || !me) throw new Error('Not a co-op world.');
     if (!member(W, me.key)) throw new Error('Join this world by invitation first.');
@@ -173,7 +174,23 @@ export class Coop {
       throw e;
     }
     if (this.role !== 'host') { h.close(); return null; }
-    this.link = h; this.code = h.code; W.code = h.code; this.ready = true;
+    this.link = h; this.code = h.code; W.code = h.code;
+    try {
+      if (!session && !W.persistent) session = await claimWorld(g, g.S, this.edits());
+      if (session?.active || (W.persistent && !session)) throw new Error('Use Play to resume the shared world.');
+      if (this.link !== h) { await session?.release(); return null; }
+    } catch (e) {
+      h.close(); this.reset(); throw e;
+    }
+    this.session = session;
+    if (!session) g.ui.toast?.("Local world. Progress only syncs while connected.", 6000);
+    this.ready = true;
+    if (session) {
+      this.publishTimer = setInterval(() => this.publishWorld(), 10000);
+      this.onHidden = () => { if (document.hidden) this.publishWorld(); };
+      document.addEventListener('visibilitychange', this.onHidden);
+    }
+    for (const p of this.conns.values()) if (p.hello) this.hostGot(p, p.hello);
     this.beatT = setInterval(() => this.beat(), BEAT_EVERY);
     L.Dir.host(h.code, () => (this.role === 'host' ? { name: W.name, host: me.name, n: 1 + this.conns.size, day: Math.floor(g.S.t / 86400) + 1, open: true } : null));
     this.guild.tick();
@@ -195,6 +212,8 @@ export class Coop {
     const g = this.g, S = g.S, W = this.world;
     if (!S || !W) return;
     if (m.t === 'hello') {
+      if (!this.ready) { P.hello = m; return; }
+      delete P.hello;
       if (m.v !== L.VERSION) return this.deny(P, 'That world is on a different version of the game. Reload the page (Ctrl+F5) and try again.');
       const key = clean(m.who?.key, 60), name = clean(m.who?.name, 20) || 'Someone';
       if (!key) return this.deny(P, 'Your name could not be read.');
@@ -206,7 +225,7 @@ export class Coop {
       P.waiting = true;
       c_send(P, { t: 'wait', text: `Waiting for ${this.meName} to let you in…` });
       g.ui.coopAsk?.(name, (yes) => {
-        if (!this.conns.has(P.conn.peer) || !P.waiting) return;
+        if (!this.conns?.has(P.conn.peer) || !P.waiting) return;
         P.waiting = false;
         if (!yes) return this.deny(P, `${this.meName} didn't let you in.`);
         if (!W.members.some((x) => x.key === key)) W.members.push({ key, name });
@@ -220,11 +239,23 @@ export class Coop {
     if (m.t === 'to' && m.m && typeof m.m === 'object') { this.relay(P, m.to, m.m); return; }
   }
   deny(P, why) { c_send(P, { t: 'deny', why }); setTimeout(() => P.conn.close(), 400); this.conns.delete(P.conn.peer); }
+  publishWorld() {
+    const session = this.session;
+    if (!session || !this.ready || this.publishing) return;
+    this.publishing = true;
+    session.save(checkpoint(this.g.S, this.edits())).catch(e => {
+      if (session !== this.session) return;
+      this.session = null;
+      this.g.coopQuit();
+      this.g.ui.openCoop('World save interrupted. Rejoin before continuing. ' + e.message);
+    }).finally(() => { this.publishing = false; });
+  }
   welcome(P) {
+    this.publishWorld();
     P.ok = true;
     this.g.save(this.g.coopSlot(), true);
     const g = this.g, S = g.S, W = this.world;
-    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName });
+    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName });
     this.say({ sys: `${P.name} has come into the world.` });
     this.send('*', { k: 'members', members: W.members }); // (a new member: everyone's list of the members has them)
     g.ui.coopChanged?.();
@@ -294,7 +325,8 @@ export class Coop {
     this.hostName = m.hostName; this.code = W.code || this.code;
     this.pending = m;
     const mine = local;
-    if (mine && mine.t > m.time + 600) {
+    if (mine?.coop.persistent && !W.persistent) return this.lost("This session lacks the shared save. Reload the game.");
+    if (!W.persistent && mine && mine.t > m.time + 600) {
       const day = t => Math.floor(t / 86400) + 1;
       if (!window.confirm(`Your device has Day ${day(mine.t)}. This session is on Day ${day(m.time)}. Joining replaces your saved world progress with this session. Cancel to keep your copy and host it once the other session closes.`)) {
         this.lost('Kept your local progress. Ask the other player to close their session before hosting yours.');
@@ -309,7 +341,7 @@ export class Coop {
   // Into the world: your own save of it, with the host's world laid over it.
   enter(S, m) {
     const g = this.g, W = m.world;
-    S.coop = { ...(S.coop || {}), id: W.id, name: W.name, founder: W.founder, members: W.members, code: W.code };
+    S.coop = { ...(S.coop || {}), id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: W.code };
     CS.applyWhole(S, m.share);
     this.frieren.reconcile(S); this.rimuru?.reconcile(S);
     S.t = m.time; this.clock(m.time, true);
@@ -337,6 +369,7 @@ export class Coop {
   lost(why) {
     if (!this.role) return;
     const was = this.role, ready = this.ready, ui = this.ui;
+    const resume = this.world?.persistent && this.meKey?.startsWith('a:') && this.world.id;
     const g = this.g;
     this.leave(true);
     // (still waiting to be let in, or making your character: back to Online, with what happened)
@@ -344,6 +377,7 @@ export class Coop {
     if (was === 'guest' && g.S?.coop) {
       g.ui.close?.(true);
       g.coopQuit();
+      if (resume) return g.ui.resumeSharedWorld(resume, true);
       g.ui.openCoop?.(why || 'Disconnected. Rejoin or open your saved world.');
     }
   }
@@ -353,6 +387,14 @@ export class Coop {
     const g = this.g, was = this.role;
     if (!was) return;
     if (g.S?.coop && this.ready) g.save?.(g.coopSlot(), true);
+    if (this.session) {
+      const session = this.session;
+      this.session = null;
+      clearInterval(this.publishTimer);
+      document.removeEventListener('visibilitychange', this.onHidden);
+      this.finishing = session.finish(checkpoint(g.S, this.edits())).catch(e =>
+        g.ui.toast('Final world save failed. The last checkpoint is kept. ' + e.message, 9000));
+    }
     // (what is let go of is taken first, and told not to call back: closing a link fires its own "lost")
     const conns = [...(this.conns?.values() || [])], conn = this.conn, link = this.link, why = `${this.meName} closed the world.`;
     this.reset();
@@ -608,7 +650,7 @@ export class Coop {
   // ------------------------------------------------------------------ every frame
   update(dt) {
     const g = this.g;
-    if (!this.role || !g.S || !this.ready && this.guest) return;
+    if (!this.role || !g.S || !this.ready) return;
     // (by the real clock: a frame's dt is cut short on a slow device, and what is sent must not slow down with it)
     const now = performance.now() / 1000, real = this.lastNow ? Math.min(1, Math.max(0, now - this.lastNow)) : dt;
     this.lastNow = now;

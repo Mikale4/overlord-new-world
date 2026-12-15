@@ -33,8 +33,7 @@ was dropped for this.)
   tied up where its rider left it), with their followers, a name over each head.
   Chat with Y, or in the co-op panel.
 - **Saves.** A co-op world is saved on each member's device, in a slot of its own, apart from solo saves and from
-  account sync. Accounts on the same browser share world progress. Across devices the active session supplies
-  world state. Open the latest copy first. No background sync runs between disconnected devices.
+  account sync. For local worlds, open the latest copy first. Shared worlds load the server checkpoint.
 - **Who gets in.** A player is known by their account (signed in) or by a name they choose on that device. The
   first time someone joins, the host is asked to let them in; after that they are a member (up to 10) and come in
   without asking.
@@ -578,3 +577,28 @@ players' saved parties (played by Auto), rankings, and a trading post.
 The fight owner checks turn state and order numbers between commands. At the end of a shared enemy fight,
 the owner sends the final snapshot before rewards. A peer can request it again for one minute, even after
 the owner has returned to exploration. Both players need the same network version.
+
+
+### Persistent co-op deployment (0.2.17)
+
+Deploy from the repository root with an account authorized for the existing **overlord-saves** Worker.
+Keep its existing GITHUB_TOKEN and SESSION_SECRET secrets. The Wrangler configuration adds one SQLite
+Durable Object binding (WORLDS) and uses server/index.js as the entry point.
+
+```sh
+npx wrangler@4 login
+npx wrangler@4 deploy --config server/wrangler.jsonc
+```
+
+Check that the Worker root returns `worlds: true`. Both players should refresh. Sign in with a save
+service account. For an existing world, first open the intended creator save to seed the checkpoint.
+Before that first migration, make sure the creator has the intended progress. Then each previously
+admitted signed-in player can press Play on the device that holds their character. First-time visitors
+still join by code while someone is there to approve them. Local-only accounts cannot own a cloud lease.
+
+The active host writes shared simulation state every ten seconds and on normal exit. The first member
+to claim an empty world resumes that clock without adding real elapsed time. Other players connect to
+the active room. After a crash the last confirmed checkpoint becomes available once the 45-second
+lease expires. A revision and a per-session secret reject late writes. Live battle turns and individual
+character slots are not server checkpoints. Device-only worlds and installations without the binding
+keep local co-op. A migrated world refuses to start offline if the server cannot be reached.

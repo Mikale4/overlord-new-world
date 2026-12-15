@@ -1404,8 +1404,8 @@ export class Battle {
     if (src) src.lastSneak = false;
     if (src && src === this.cur && src.alive && src.traits.has('opportunist') && t.side !== 'neutral') {
       src.extraMove = Math.max(src.extraMove || 0, this.moveRange(src));
-      // each copy past the first gives the action back after a kill, once more a turn (u.oppActs: used this turn)
-      const again = src.acted && (src.oppActs || 0) < traitN(src, 'opportunist') - 1;
+      // each copy restores one spent action per turn (u.oppActs: used this turn)
+      const again = src.acted && (src.oppActs || 0) < traitN(src, 'opportunist');
       if (again) { src.oppActs = (src.oppActs || 0) + 1; src.acted = false; }
       this.emit({ type: 'callout', uid: src.uid, label: 'Opportunist', text: again ? `${src.name} can move and act again. (Opportunist ×${traitN(src, 'opportunist')})` : `${src.name} can move again. (Opportunist)` });
     }

@@ -201,7 +201,7 @@ export const RACE_CLASS = {
   },
   werewolf: {
     martial: { name: 'Wolf\'s Jaws', flavour: 'You fight like the pack: low, fast and for the throat.', mods: { crit: 4, atkFlat: 1 } },
-    hunter: { name: 'Scent Tracker', flavour: 'You follow blood by smell, and one kill puts you on the next scent: killing a foe lets you move again.', mods: { acc: 3, traits: ['opportunist'] } },
+    hunter: { name: 'Scent Tracker', flavour: 'You follow blood by smell, and one kill puts you on the next scent: killing a foe lets you move again and restores a spent action once per turn per copy.', mods: { acc: 3, traits: ['opportunist'] } },
     shadow: { name: 'Night Prowler', flavour: 'Silent paws that never give anyone a free strike.', mods: { eva: 3, crit: 4, traits: ['slippery'] } },
     divine: { name: 'Moon\'s Grace', flavour: 'Like Lupusregina Beta, a cleric with a wolf\'s grin: the moon blesses your healing and your own wounds.', mods: { healPct: 0.1, regen: 0.01 } },
     arcane: { name: 'Feral Sorcery', flavour: 'Spells howled more than spoken, by a body that shrugs off what comes back.', mods: { matkPct: 0.05, hpPct: 0.05 } },

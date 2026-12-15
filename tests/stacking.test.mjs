@@ -188,11 +188,11 @@ test('Slippery twice: +1 movement, and a path through an enemy\'s square', () =>
   }
 });
 
-test('Opportunist twice: a kill gives the action back, once a turn', () => {
+test('Opportunist twice: two action refunds per turn', () => {
   const c = build('werewolf', ['ranger', 'ranger', 'thief']);
   const u = unitFromChar(c, 'ally');
   assert.equal(traitN(u, 'opportunist'), 2);
-  const gs = [0, 1, 2].map(() => unitFromMonster('goblin', 'enemy', { lvl: 1 }));
+  const gs = [0, 1, 2, 3].map(() => unitFromMonster('goblin', 'enemy', { lvl: 1 }));
   const b = new Battle({ grid: grid(), seed: 3, allies: [u], enemies: gs, inv: [] });
   b.cur = u; u.moved = true; u.acted = true; u.oppActs = 0;
   b.damage(gs[0], 9999, 'true', u, {});
@@ -201,23 +201,36 @@ test('Opportunist twice: a kill gives the action back, once a turn', () => {
   assert.ok(u.extraMove > 0 && b.canMove(u), 'and the move');
   u.acted = true;
   b.damage(gs[1], 9999, 'true', u, {});
-  assert.equal(u.acted, true, 'once a turn with two copies');
+  assert.equal(u.acted, false, 'second copy restores the second action');
+  u.acted = true;
+  b.damage(gs[2], 9999, 'true', u, {});
+  assert.equal(u.acted, true, 'two copies stop after two refunds');
   assert.ok(b.canMove(u), 'the move again, as with one copy');
   // the action given back and left unused still counts as acting: no guard, no early next turn
   const ct = u.ct; b.endTurn(u);
   assert.ok(!b.has(u, 'defend') && u.ct === ct, 'the turn counts as acted');
   // a new turn: once more
   b.startTurn(u); b.cur = u; u.moved = true; u.acted = true;
-  b.damage(gs[2], 9999, 'true', u, {});
+  b.damage(gs[3], 9999, 'true', u, {});
   assert.equal(u.acted, false);
 });
 
-test('Opportunist once: a kill gives the move back, not the action', () => {
+for (const followUp of ['attack', 'power_strike']) test('Opportunist once: a killing attack allows movement and ' + followUp, () => {
   const u = unitFromChar(build('human', ['thief']), 'ally');
-  const gs = [0, 1].map(() => unitFromMonster('goblin', 'enemy', { lvl: 1 }));
+  const gs = [0, 1, 2].map(() => unitFromMonster('goblin', 'enemy', { lvl: 1 }));
+  u.hint = { x: 5, z: 4 }; gs[0].hint = { x: 6, z: 4 }; gs[1].hint = { x: 5, z: 5 };
+  u.s.acc = 999; u.s.dmg = [999, 999];
+  for (const g of gs) g.s.eva = -999;
   const b = new Battle({ grid: grid(), seed: 3, allies: [u], enemies: gs, inv: [] });
-  b.cur = u; u.moved = true; u.acted = true; u.oppActs = 0;
-  b.damage(gs[0], 9999, 'true', u, {});
+  b.cur = u; u.moved = true; u.acted = false;
+  assert.ok(b.act(u, 'attack', gs[0].x, gs[0].z));
+  assert.equal(gs[0].alive, false);
+  assert.ok(b.canMove(u));
+  assert.equal(u.acted, false);
+  const sp = u.sp;
+  assert.ok(b.act(u, followUp, gs[1].x, gs[1].z));
+  assert.equal(u.sp, sp - (ABILITIES[followUp].sp || 0));
+  assert.equal(gs[1].alive, false);
   assert.equal(u.acted, true);
   assert.ok(b.canMove(u));
 });
@@ -237,6 +250,6 @@ test('the battle AI uses an action Opportunist gives back', () => {
   const wolf = build('werewolf', ['ranger', 'ranger', 'thief']), man = build('human', ['thief']);
   for (const seed of [1, 2, 3]) {
     assert.ok(kills(wolf, seed) >= 2, 'two copies: kill, then strike again');
-    assert.equal(kills(man, seed), 1, 'one copy: one blow a turn');
+    assert.equal(kills(man, seed), 2, 'one copy: kill and strike again');
   }
 });

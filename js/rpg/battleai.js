@@ -1059,7 +1059,7 @@ export const BattleAI = {
           const next = this.bestPlan(u, this.aiContext(u, taunter));
           if (next && !next.item && !ABILITIES[next.id]?.quick) { if (next.x !== u.x || next.z !== u.z) this.move(u, next.x, next.z); if (this.state === 'active' && u.alive && this.cur === u) this.act(u, next.id, next.tx, next.tz); }
         }
-        // Opportunist twice over or more: a kill gave the action back, so take it (each one given back, once)
+        // Opportunist: a kill gave the action back, so take it (each one given back, once)
         for (let k = 0; !u.acted && (u.oppActs || 0) > k && this.state === 'active' && u.alive && this.cur === u; k++) {
           const next = this.bestPlan(u, this.aiContext(u, taunter));
           if (!next) break;

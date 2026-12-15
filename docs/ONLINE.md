@@ -587,7 +587,7 @@ Durable Object binding (WORLDS) and uses server/index.js as the entry point.
 
 ```sh
 npx wrangler@4 login
-npx wrangler@4 deploy --config server/wrangler.jsonc
+npx wrangler@4 deploy --config wrangler.jsonc
 ```
 
 Check that the Worker root returns `worlds: true`. Both players should refresh. Sign in with a save

@@ -138,9 +138,9 @@ test('removing a member: they have no vote on it, and what they owned is let go'
   assert.ok(C.sent.some(([to, m]) => to === '*' && m.k === 'members'));
 });
 
-test('a vote cannot fork the creator’s timeline onto a visitor device', () => {
+test('hosting moves between sessions, not by vote', () => {
   const C = link({ members: ['H', 'B', 'C'], online: ['B', 'C'] }), { v } = voteGame(C);
-  assert.match(v.propose('handoff', { key: 'B', name: 'B' }), /creator/);
+  assert.match(v.propose('handoff', { key: 'B', name: 'B' }), /Close the session/);
   assert.equal(v.v, null);
 });
 

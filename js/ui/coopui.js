@@ -52,16 +52,16 @@ export function installCoopUI(UI) {
     const slots = g.listSaves().filter(s => s.meta).map(({slot, meta}) =>
       `<option value="${slot}">${slot} · ${esc(meta.name)} · Lv ${meta.lvl} · Day ${meta.day} · ${esc(this.ago(meta.real))}</option>`).join('');
     const m = this.open('wide coop', `<h2>Online co-op</h2>
-      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Only the creator can open a world. Join with their code while they are online. Your character stays on this device.</p>
+      <p class="muted">Play one world with up to ${MAX_MEMBERS} friends: each of you with your own character, in the same New World at the same time. Any member can open a saved world. If someone is playing, join them. Otherwise open the most recent copy. Other devices cannot sync until you connect.</p>
       ${note ? `<p class="bad">${esc(note)}</p>` : ''}
       <h3>You</h3>
       ${signed ? `<p>Playing as <b>${esc(me.name)}</b> (your account).</p>` : `<div class="row"><label>Your name <input id="coopname" maxlength="20" value="${esc(me?.name || '')}" placeholder="what others see"></label>${me ? '' : '<small class="muted">Sign in on the title screen to use your account\'s name.</small>'}</div>`}
       <h3>Your co-op worlds</h3>
       ${worlds.length ? `<div class="col">${worlds.map(w => {
-        const world = w.meta.coop.founder ? w.meta.coop : C.savedWorld(w.id)?.coop;
-        const own = world?.founder && world.founder === me?.key;
-        return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${own ? 'Day ' + w.meta.day : 'Visitor · day set on join'} · ${esc(this.ago(w.meta.real))}</small>
-        <div class="row">${own ? `<button class="btn primary" data-host="${esc(w.id)}">Open it</button>` : world?.code ? `<button class="btn" data-return="${esc(w.id)}">Rejoin creator</button>` : 'Ask the creator for the code'}</div></div>`;
+        const S = C.savedWorld(w.id);
+        const code = S?.coop.code || w.meta.coop.code;
+        return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${S ? 'Local Day ' + (Math.floor(S.t / 86400) + 1) : 'Invitation needed'}</small>
+        <div class="row">${S ? `<button class="btn primary" data-host="${esc(w.id)}">Open world</button>` : ''}${code ? `<button class="btn" data-return="${esc(w.id)}">Join active session</button>` : ''}</div></div>`;
       }).join('')}</div>` : '<p class="muted">None yet.</p>'}
       <div class="row"><input id="coopnew" maxlength="32" placeholder="New world's name"><button class="btn" data-new>Make a new co-op world</button></div>
       ${slots ? `<h3>Host a single-player save</h3>
@@ -107,7 +107,7 @@ export function installCoopUI(UI) {
     };
     Dir.onChange = fill; Dir.browse(); fill();
     this.bind(m, '[data-return]', d => {
-      const world = C.savedWorld(d.return)?.coop;
+      const world = C.savedWorld(d.return)?.coop || worlds.find(w => w.id === d.return)?.meta.coop;
       if (world?.code && name()) this.coopJoin(world.code, null, world.id);
     });
     this.bind(m, '[data-host]', (d) => { if (!name()) return; this.coopOpenSaved(d.host); });
@@ -128,10 +128,8 @@ export function installCoopUI(UI) {
   P.coopOpenSaved = function coopOpenSaved(id) {
     const g = this.g, S = g.coop.savedWorld(id);
     if (!S) { this.toast('That world\'s save could not be read.'); return; }
-    if (!S.coop?.founder || S.coop.founder !== g.coop.me()?.key) return this.toast('Join the creator online to play.');
     this.close(true); Dir.stopBrowse(); this.setScreen(null);
-    g.loadState(S);
-    this.coopHost(true);
+    if (g.loadState(S) !== false) this.coopHost(true);
   };
   // (opening a saved world that someone else has open: back to Online, its code ready to join)
   P.coopHost = function coopHost(fromSaved = false) {

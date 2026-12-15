@@ -15,7 +15,7 @@ was dropped for this.)
   (the world's name, its host's name, how many are in it, the day), which the broker deletes by itself when the
   host's browser goes away. Joining by code still works when the list cannot be reached. Both libraries come with
   the game (`vendor/peerjs`, `vendor/mqtt`).
-- **The host's browser runs the world.** Only the creator hosts it, and up to 9 others join with its
+- **The host's browser runs the world.** Any saved member can host it, and up to 9 others join with its
   5-character code. The host's game runs the world's clock and everything the world does on its own: the director
   and its story events, rival guilds and adventurer teams, markets, nations, the boards, the world's hourly and
   daily changes. Each player's own character, party, bag, money, quests and relationships are worked out in their
@@ -33,8 +33,8 @@ was dropped for this.)
   tied up where its rider left it), with their followers, a name over each head.
   Chat with Y, or in the co-op panel.
 - **Saves.** A co-op world is saved on each member's device, in a slot of its own, apart from solo saves and from
-  account sync. Visitors rejoin the creator and load shared progress from that device.
-  Cached visitor snapshots never replace the creator's world, even if their clock is ahead.
+  account sync. Accounts on the same browser share world progress. Across devices the active session supplies
+  world state. Open the latest copy first. No background sync runs between disconnected devices.
 - **Who gets in.** A player is known by their account (signed in) or by a name they choose on that device. The
   first time someone joins, the host is asked to let them in; after that they are a member (up to 10) and come in
   without asking.
@@ -54,7 +54,7 @@ was dropped for this.)
 
 1. **Done:** co-op worlds on the web. Making one; hosting it; the list of open worlds; joining by code; letting a
    player in or refusing; each player's own character in one world; seeing each other; the shared world (people,
-   flags, blocks, chests, story outcomes, what players own); chat; saving on every member's device; creator-only hosting; the host leaving or vanishing.
+   flags, blocks, chests, story outcomes, what players own); chat; saving on every member's device; member hosting; the host leaving or vanishing.
    A guest follows the host clock. Travel and crafting are instant. Only unanimous sleep skips time.
    Full rest requirements and daily limits still apply.
 2. **Done so far:** messages between players and the player menu (walk up to a player, press Use: say something to
@@ -91,7 +91,7 @@ was dropped for this.)
 - The founder can close the session and save the current state into a chosen solo slot. This keeps the
   code and membership under privateWorld for reopening. Other members keep their own co-op copies.
   Reopen from the updated solo slot to include private progress. Coordinate before taking turns hosting.
-- **Only the creator opens the world.** Visitors keep separate characters and reconnect by code.
+- **The creator can be offline.** Visitors keep separate characters and reconnect by code.
   A player who spared Clementine owns the rematches. Legacy saves use the creator (see README for recovery).
 
 ### Inside the world

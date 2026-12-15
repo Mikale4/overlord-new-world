@@ -194,7 +194,7 @@ export class CoopVote {
     if (this.v) return 'A vote is under way already.';
     if (kind === 'rewind' && !this.dawns().some((d) => d.day === arg.day)) return 'That dawn is not kept any more.';
     if (kind === 'speed' && !SPEEDS.includes(arg.speed)) return 'Not a speed the clock runs at.';
-    if (kind === 'handoff') return 'Only the creator can host this world.';
+    if (kind === 'handoff') return 'Close the session first. Any member can then host it.';
     if (kind === 'remove' && !C.world.members.some((m) => m.key === arg.key)) return 'They are not a member.';
     const voters = this.voters(kind, arg);
     const v = { id: Date.now().toString(36), kind, arg, by: C.meName, text: VOTE_TEXT[kind](arg), need: needed(voters.length), voters, yes: [], no: [], until: Date.now() + VOTE_MS };

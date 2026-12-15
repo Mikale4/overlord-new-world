@@ -1,3 +1,4 @@
+import { member as worldMember } from './worldresume.js';
 import { canPursue } from './pursuit.js';
 // The game: owns the state, the world, the clock and the simulation, and connects them to the
 // renderer, entities, battles and UI.
@@ -574,7 +575,7 @@ export class Game {
     if (coop) slot = this.coopSlot();
     try {
       const data = this.serialize(), P = this.savePrefix();
-      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
+      const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
       try {
         try { store.set(P + slot, data); } catch (e) {
           // storage full: the older autosaves give way before a save you asked for fails (signed in, they are online)
@@ -648,9 +649,9 @@ export class Game {
     this.ui.toast('Enemies close by. You have a few seconds to back away before they come for you.');
   }
   loadState(S) {
-    if (S.coop && S.coop.founder !== this.coop?.me()?.key &&
+    if (S.coop && !worldMember(S.coop, this.coop?.me()?.key) &&
         !(this.coop?.guest && this.coop.worldId === S.coop.id)) {
-      this.ui?.toast('Rejoin the creator online to play this character.');
+      this.ui?.toast('Join the active session by invitation.');
       return false;
     }
     if (S.quests) S.quests = KT.reconcileHunts(S.quests);

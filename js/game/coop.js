@@ -1,3 +1,4 @@
+import { member, resumeWorld } from './worldresume.js';
 // Co-op worlds: up to ten players in one world, each with their own character (docs/ONLINE.md).
 //
 // How it runs: the player who opens the world is its host. Their game runs the world as in solo (the clock, the
@@ -15,7 +16,7 @@
 //   chat.
 //
 // Saves: every player keeps their own copy of each co-op world they play (slot coop_<world id>): their character,
-// and the world as they last saw it. Only the founder runs the shared timeline.
+// and the world as they last saw it. Any saved member can host under the same code.
 import * as L from '../net/link.js';
 import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
@@ -137,7 +138,8 @@ export class Coop {
   }
   savedWorld(id) {
     const P = this.g.savePrefix();
-    return store.json(P + 'coop_' + id);
+    const S = store.json(P + 'coop_' + id);
+    return S && resumeWorld(S, this.me()?.key, localStorage, store.json);
   }
   // A new co-op world: made as a new game is (Game.newGame), then opened for others.
   newWorld(name) {
@@ -157,8 +159,7 @@ export class Coop {
   async openHost() {
     const g = this.g, W = this.world, me = this.me();
     if (!W || !me) throw new Error('Not a co-op world.');
-    if (!W.founder || W.founder !== me.key) throw new Error('Only the world creator can host. Join with their code when they are online.');
-    if (!W.members.some((m) => m.key === me.key)) W.members.push({ key: me.key, name: me.name });
+    if (!member(W, me.key)) throw new Error('Join this world by invitation first.');
     this.reset();
     this.role = 'host'; this.meKey = me.key; this.meName = me.name; this.worldId = W.id;
     this.frieren.snapshot(g.S); this.rimuru?.snapshot(g.S);
@@ -175,6 +176,7 @@ export class Coop {
     this.link = h; this.code = h.code; W.code = h.code; this.ready = true;
     this.beatT = setInterval(() => this.beat(), BEAT_EVERY);
     L.Dir.host(h.code, () => (this.role === 'host' ? { name: W.name, host: me.name, n: 1 + this.conns.size, day: Math.floor(g.S.t / 86400) + 1, open: true } : null));
+    this.guild.tick();
     this.base = CS.index(g.S, this.edits());
     g.save?.(g.coopSlot(), true);
     this.sys(`Your world is open. Its code is ${h.code}: give it to the friends you want in.`);
@@ -283,13 +285,20 @@ export class Coop {
   welcomed(m) {
     const g = this.g, W = m.world;
     const local = this.savedWorld(W.id);
-    if ((this.ui?.expectedId && this.ui.expectedId !== W.id) || !W.founder || W.founder === this.meKey || (local && local.coop?.founder !== W.founder)) {
+    if ((this.ui?.expectedId && this.ui.expectedId !== W.id) || !W.founder || !member(W, this.meKey) || (local && local.coop?.founder !== W.founder)) {
       this.lost('This connection does not match the saved world creator.');
       return;
     }
     this.hostName = m.hostName; this.code = W.code || this.code;
     this.pending = m;
     const mine = local;
+    if (mine && mine.t > m.time + 600) {
+      const day = t => Math.floor(t / 86400) + 1;
+      if (!window.confirm(`Your device has Day ${day(mine.t)}. This session is on Day ${day(m.time)}. Joining replaces your saved world progress with this session. Cancel to keep your copy and host it once the other session closes.`)) {
+        this.lost('Kept your local progress. Ask the other player to close their session before hosting yours.');
+        return;
+      }
+    }
     if (mine) this.enter(mine, m);
     else this.ui?.create?.(W, (cfg, visitor) => {
       if (this.guest && this.pending === m) g.coopNewCharacter(cfg, m, visitor);
@@ -333,7 +342,7 @@ export class Coop {
     if (was === 'guest' && g.S?.coop) {
       g.ui.close?.(true);
       g.coopQuit();
-      g.ui.openCoop?.(why || 'Disconnected. Rejoin when the world creator is online.');
+      g.ui.openCoop?.(why || 'Disconnected. Rejoin or open your saved world.');
     }
   }
 

@@ -1906,7 +1906,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Switch to single player** in System → Co-op lets the founder close the session and continue in a chosen
     manual slot. Confirm before replacing an occupied slot. To host again, select that solo slot under Host a
     single-player save to carry forward its progress, code and membership. Other members keep their local characters
-    and rejoin when the creator hosts again. Everyone must reload for protocol 8.
+    and can host their last co-op save. Everyone must reload for protocol 9.
     Your name is your
     account's if you are signed in, otherwise one you choose.
   - **One world.** The host's game runs the world: its clock, the story, the teams, markets, nations, the boards. What
@@ -2057,9 +2057,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the story, the people and the land, never anyone's levels, items, coin, companions or what they own; it waits
     until nobody is in a fight. A removed member's character leaves with them.
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
-    to your account's online slots). Only the creator can host. Visitors use **Rejoin creator** and take the
-    creator's current day, world events and memberships. Existing forks cannot be merged automatically.
-    Use the creator's device with the intended save. Missing memberships require a fresh invitation.
+    to your account's online slots). Any saved member can open the world without the creator.
+    Accounts in one browser use the latest saved shared state while retaining their own characters.
+    Older builds' copies use the furthest game time for initial migration. Different devices only sync
+    while connected. Have the player with the latest progress open first, then use **Join active session**.
+    Independent histories cannot be merged automatically. Joining an older session warns before replacing
+    local progress when more than ten game minutes behind.
   - **Clementine** pursues the player who spared her. Older unassigned hunts follow the creator. In an old
     co-op save where she left after three rematches, a creator leading a guild or holding a lair can choose
     **System → Co-op → Restore final rematch**. Older saves did not distinguish a deliberate dismissal from

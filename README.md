@@ -1205,7 +1205,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       An Orichalcum plate glimpses a Calamity request now and then, and an Adamantite plate sees the next tier up
       before it opens; the card says what it takes. Rival teams may race you for a contract, as for any other job
       (tests/contracts.test.mjs).
-- Trade, haggle, sell loot; rent inn rooms (and sleep in the bed you paid for), eat, rest.
+- Trade, haggle, sell loot; rent inn rooms, eat, rest. Both halves of your rented bed show your room number.
+  In co-op, accepting a sleep vote within two paces of your rented bed gives a full rest.
 - Buy property (two houses in E-Rantel; a farmhouse in Carne if the raid left it empty). It is marked on both maps
   with a blue house sign labelled "Your home", and the town map's legend lists it first, with its name and door.
   Beyond that, you can buy **land of your own** outside the borderlands and build a whole settlement on it (see

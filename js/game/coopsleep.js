@@ -74,7 +74,7 @@ export class CoopSleep {
     };
     if (!this.free() || this.offer) return send(false);
     const mine=by===C.meKey && this.requested?.until>=performance.now();
-    const full=!!((mine && this.requested.full) || invCount(g.S.inv,'bedroll') || g.restAtLair?.());
+    const full=!!((mine && this.requested.full) || invCount(g.S.inv,'bedroll') || g.restAtLair?.() || g.nearRentedBed?.());
     this.requested=null;
     const o=this.offer={id,full};
     const reply=yes=>{

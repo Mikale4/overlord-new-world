@@ -459,7 +459,7 @@ function npcMenu(g, n, ent, calmed) {
   const innB =n.role === 'innkeeper' && n.home && INN_PRICE[n.home] != null ? n.home : null;
   if (innB) {
     const price = Math.round(INN_PRICE[innB] * g.priceMods(n));
-    const has = S.room && S.room.building === innB;
+    const has = S.room && S.t < S.room.until && S.room.building === innB;
     opts.push({ label: has ? 'About my room...' : `Rent a room for the night (${fmtCoins(price)})`, fn: () => {
       if (has) return { who: n.name, text: `"Your room's paid until ${fmtDate(S.room.until)} morning. Room ${S.room.room + 1}, up the back."`, opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };
       if (S.coin < price) return { who: n.name, text: '"No coin, no room."', opts: [{ label: 'Back', fn: () => npcMenu(g, n, ent) }] };

@@ -145,3 +145,38 @@ test('shared sleep simulates the agreed hours and applies recovery at each sleep
     else assert.ok(Math.abs(g.S.player.hp-(1+d.maxHp*8*DOZE_RATE[0]))<1e-5);
   }
 });
+
+test('paid inn beds grant full rest from either half, only for the current rental', async () => {
+  const { B } = await import('../js/data/blocks.js');
+  const g = makeGame(), S = g.S, plan = g.world.plan;
+  S.coop = { id: 'inn' };
+  let result;
+  g.ui.openRest = (bed, options) => { result = bed && options.own; };
+  g.ui.choice = message => { result = message; };
+  for (const inn of Object.values(plan.buildings).filter(b => b.kind === 'inn')) {
+    for (const [room, r] of inn.rooms.entries()) {
+      S.room = { building: inn.id, room, until: S.t + HOUR };
+      const { x, y, z } = r.bed;
+      let halves = 0;
+      for (const [dx, dz] of [[0,0], [0,1], [0,-1], [1,0], [-1,0]]) {
+        const p = { x: x + dx, y, z: z + dz };
+        if (g.world.getBlock(p.x,y,p.z) !== B.BED) continue;
+        halves++;
+        const info = plan.interact.get([p.x,y,p.z].join(','));
+        assert.equal(info?.room, room);
+        Object.assign(g.player.body.pos, p);
+        assert.ok(g.nearRentedBed());
+        result = null; g.useBed(p, info);
+        assert.equal(result, true);
+      }
+      assert.equal(halves, 2);
+      const own = inn.beds[0].bed;
+      g.useBed(own, plan.interact.get([own.x,own.y,own.z].join(',')));
+      assert.match(result, new RegExp('Room ' + (room + 1)));
+      S.room.until = S.t;
+      assert.equal(g.nearRentedBed(), false);
+      g.useBed(r.bed, plan.interact.get([x,y,z].join(',')));
+      assert.match(result, /Rent a room/);
+    }
+  }
+});

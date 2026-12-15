@@ -1123,7 +1123,7 @@ export class Game {
     this.lairHourly();
     this.nazarickHourly();
     // room rental expiry
-    if (S.room && S.t > S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
+    if (S.room && S.t >= S.room.until) { this.ui.toast('Your room rental has ended.'); S.room = null; }
     // buildings on your land go up (rpg/estate.js)
     this.estateHourly();
     // creations that take days finish
@@ -3131,7 +3131,8 @@ export class Game {
       const stop = def.interact === 'sign' && !this.city && Object.keys(CO.STOPS).find((id) => CO.STOPS[id].sign[0] === x && CO.STOPS[id].sign[1] === z);
       if (stop) return { label: 'Read: Borderland Post coach times', coach: stop };
       const labels = { bed: 'Sleep', chest: 'Open chest', board: info.guild || info.war ? 'Read' : 'Read the quest board', sign: 'Read sign', forge: 'Use forge', anvil: 'Use anvil', alchemy: 'Use alchemy table', kitchen: 'Cook', campfire: 'Cook at campfire', altar: 'Pray at altar', counter: 'Mind the shop', treasury: 'Open', ledger: 'Read' };
-      const what = def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
+      const what = def.interact === 'bed' && this.rentedBed(info) ? 'Your rented bed · Room ' + (info.room + 1)
+        : def.interact === 'sign' && info.premises ? (CAR.biz(this.S).shops[info.premises] ? 'Yours' : CAR.PREMISES[info.premises]?.buy ? 'For sale' : 'To let') : info.label;
       return { label: what ? `${labels[def.interact] || 'Use'}: ${what}` : labels[def.interact] || 'Use', block: { x, y, z, type: def.interact, info } };
     }
     // where the roads leave the map (in a foreign city: the road home)
@@ -3311,6 +3312,18 @@ export class Game {
     }
     return edge;
   }
+  rentedBed(info) {
+    const r = this.S.room;
+    return !!r && this.S.t < r.until && info?.room != null && info.building === r.building && (r.room == null || r.room === info.room);
+  }
+  nearRentedBed() {
+    if (!this.S.room || this.city || this.tomb) return false;
+    const { x, y, z } = this.player.body.pos;
+    const plan = this.world.plan;
+    return plan.buildings[this.S.room.building]?.rooms?.some(({ bed }, room) =>
+      this.rentedBed({ building: this.S.room.building, room }) && Math.abs(y - bed.y) < 2 &&
+      Math.hypot(x - bed.x - 0.5, z - bed.z - 0.5) <= 2) || false;
+  }
   useBed(blk, info) {
     const S = this.S;
     const bid = info.building || this.buildingAt(blk.x, blk.z);
@@ -3321,8 +3334,11 @@ export class Game {
     if (!bid) allowed = true;
     else if (S.house === bid || (S.guild && S.guild.base === bid) || this.city?.estate || this.coopBase() === bid) allowed = true;
     else if (b.kind === 'inn') {
-      if (info.room == null) why = 'This is the innkeeper\'s own bed, not one of the rooms.';
-      else if (S.room && S.room.building === bid && (S.room.room === info.room || S.room.room == null)) allowed = true;
+      if (this.rentedBed({ ...info, building: bid })) allowed = true;
+      else if (S.room?.building === bid && S.t < S.room.until) {
+        const bed = b.rooms[S.room.room]?.bed;
+        why = `Your rental is Room ${S.room.room + 1} at the back${bed ? ' (' + bed.x + ', ' + bed.z + ')' : ''}. This is ${info.room == null ? "the innkeeper's bed" : 'Room ' + (info.room + 1)}.`;
+      } else if (info.room == null) why = "This is the innkeeper's own bed, not one of the rooms.";
       else why = 'This bed belongs to the inn. Rent a room from the innkeeper first.';
     } else why = 'This is someone else\'s bed.';
     if (!allowed) {

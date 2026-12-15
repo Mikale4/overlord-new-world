@@ -1505,7 +1505,14 @@ export function newPlan() {
       out.buildings[s.id] = s.meta;
       const m = s.meta;
       m.beds.forEach((b) => { if (b.bed) out.interact.set(`${b.bed.x},${b.bed.y},${b.bed.z}`, { type: 'bed', building: m.id, label: 'Bed' }); });
-      m.rooms.forEach((r, i) => { out.interact.set(`${r.bed.x},${r.bed.y},${r.bed.z}`, { type: 'bed', building: m.id, room: i, label: 'Inn bed (room ' + (i + 1) + ')' }); if (r.chest) out.interact.set(`${r.chest.x},${r.chest.y},${r.chest.z}`, { type: 'chest', building: m.id, room: i, owner: 'inn', label: 'Room chest' }); });
+      m.rooms.forEach((r, i) => {
+        const info = { type: 'bed', building: m.id, room: i, label: 'Inn bed (room ' + (i + 1) + ')' };
+        for (const dz of [0, 1]) {
+          const off = frameOffset(m, dz);
+          out.interact.set(`${r.bed.x + off.x},${r.bed.y},${r.bed.z + off.z}`, info);
+        }
+        if (r.chest) out.interact.set(`${r.chest.x},${r.chest.y},${r.chest.z}`, { type: 'chest', building: m.id, room: i, owner: 'inn', label: 'Room chest' });
+      });
       m.chests.forEach((c) => out.interact.set(`${c.x},${c.y},${c.z}`, { type: 'chest', building: m.id, label: 'Chest' }));
       if (m.board) for (const [dx, dy] of [[0, 0], [0, 1]]) for (const dz of [0, 1]) { const q = { x: m.board.x, y: m.board.y + dy, z: m.board.z }; const alt = frameOffset(m, dz); out.interact.set(`${q.x + alt.x},${q.y},${q.z + alt.z}`, { type: 'board', building: m.id, place: m.place, label: 'Quest board' }); }
       m.stations.forEach((st) => out.interact.set(`${st.x},${st.y},${st.z}`, { type: st.type, building: m.id, label: st.type[0].toUpperCase() + st.type.slice(1) }));

@@ -43,18 +43,18 @@
   "auto": {
    "meta": {
     "name": "Crimson",
-    "lvl": 6,
+    "lvl": 7,
     "race": "Werewolf",
     "date": "1st of the Lower Fire Month",
-    "time": "1:43 pm",
+    "time": "2:16 pm",
     "day": 1,
-    "real": 1797388598174,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxpiricebd3d71"
+    "real": 1797388775374,
+    "place": "Eastern Hills",
+    "ver": "mxpivb2m903de4"
    },
-   "ver": "mxpiricebd3d71",
-   "real": 1797388598174,
-   "dsha": "8ca488fbe23b1459d38f63460a9399c05de9d777"
+   "ver": "mxpivb2m903de4",
+   "real": 1797388775374,
+   "dsha": "09a1d719d812c8db30f231b8bc3195a795f9be3c"
   },
   "auto2": {
    "meta": {

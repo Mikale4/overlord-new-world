@@ -219,7 +219,11 @@ Done, and deployed:
     existing skills keep their names.
   - Also fixed: a battle could hang after using a targeted skill that ended the turn (renderUI drew target mode with
     `sel` already cleared). `applyOrder` now goes back to idle mode first.
-  - Tests: `tests/spiritualist.test.mjs`.
+  - Human-only everywhere: `classAllowed(race, id)` also refuses a class whose own `req` has a top-level
+    `{race: [...]}` that leaves the race out (`raceOnly` in `character.js`), and `classBarText` says why (Human
+    only). Its family in `data/raceclass.js FAMILY` is `'divine'`.
+  - Tests: `tests/spiritualist.test.mjs`. The undead-heal test in `raceclass.test.mjs` counts only classes an
+    undead race can take.
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

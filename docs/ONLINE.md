@@ -92,6 +92,13 @@ was dropped for this.)
   saves (`{t:'keep'}`), the host keeps it in its save (`S.coopKept`, newest wins, members only) and hands it back in
   its welcome (`kept`). A device with no copy plays the kept one; an older copy of the same character (`S.created`)
   gives way to it; a different character asks which to play.
+- **Play on another device.** As built (`js/game/worldindex.js`): each signed-in account keeps a list of its shared
+  worlds (`{id, name, code, founder}`) in the world store, as a record of its own (id `ix` + 46 hex characters of
+  SHA-256 of `onw-worlds:<member key>`, code `INDEX`, one member: the account), claimed and released like a world.
+  Only that account can claim it. Online fetches it (adding the shared worlds saved on that device) and lists the
+  worlds not on the device; Play (`resumeElsewhere`) claims the world: an active session is joined by code, an idle
+  one is restored from its checkpoint onto the character kept in `chars` and hosted, and a member with nothing kept
+  is offered a new character made in the checkpoint's world.
 - The founder can close the session and save the current state into a chosen solo slot. This keeps the
   code and membership under privateWorld for reopening. Other members keep their own co-op copies.
   Reopen from the updated solo slot to include private progress. Coordinate before taking turns hosting.

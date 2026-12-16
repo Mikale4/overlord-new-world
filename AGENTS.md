@@ -179,8 +179,18 @@ Done, and deployed:
   `welcome` sends `kept`; `welcomed` → `mineOf` picks it (no local copy, or an older copy of the same character by
   `whoOf` = `S.created`; a different character asks with `window.confirm`). `worldsession.js checkpoint` carries
   `chars` and `restoreCheckpoint` merges them (an additive change to Lemony Dime's file). Not built: Play on a
-  device that has never had the world when nobody hosts. Tests in `tests/coopkeep.test.mjs`. The account's own
-  slots still don't hold co-op worlds: that would need the Worker's `/slot/` rule changed and redeployed.
+  device that has never had the world when nobody hosts (built next, below). Tests in `tests/coopkeep.test.mjs`.
+  The account's own slots still don't hold co-op worlds: that would need the Worker's `/slot/` rule changed and
+  redeployed.
+- Play on a device that never had the world (owner's request). No Worker change: `js/game/worldindex.js` keeps the
+  account's list of shared worlds in the existing world store, as a record of its own (`/worlds/ix<hash>`, code
+  `INDEX`, the account its only member), using the same claim/release/finish lease as a world. `Coop.noteWorld`
+  adds a world on `started` and on `openHost` with a session; `openCoop` calls `syncIndex` with the device's
+  shared worlds and lists the rest (`[data-far]`); `resumeRemoteWorld` → `resumeElsewhere`: active → `coopJoin`,
+  idle → kept character + `restoreCheckpoint` → `coopHost(true, session)`, nothing kept → `coopRemoteNew` (create,
+  save, then the normal `resumeSharedWorld`). `claimWorld` now returns `snapshot` too. Local (unshared) worlds
+  can't be reached this way. Tests in `tests/worldindex.test.mjs` run the real `SharedWorld` over an in-memory
+  table. If the Worker is ever changed, keep the `ix…` records working (or move the list to an endpoint).
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

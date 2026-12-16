@@ -2087,9 +2087,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     next. Join from a device with no copy of the world (a phone after playing on a PC) and the host hands your
     character back, instead of asking you to make one. If this device's own copy is the same character but older,
     the newer one is played. If it is a different character (one made before this was built), you are asked which
-    to play; the other is replaced in that world. Not built: pressing Play on a device that has never had the world,
-    with nobody hosting; join by code while someone hosts. Only characters saved after this update are kept, so play
-    once (or save) on the device that has your character first.
+    to play; the other is replaced in that world. Only characters saved after this update are kept, so play once (or
+    save) on the device that has your character first.
+  - **Play on a device that has never had the world** (`js/game/worldindex.js`; shared worlds, signed in). Your
+    account keeps a list of the shared worlds you are in, in the save program's world store: a world goes on it when
+    you come into it or host it, and when Online opens on a device that has it saved. On any device you sign in on,
+    Online shows those worlds ("not on this device yet") with **Play**. Play joins whoever is hosting it (their game
+    hands your character back); with nobody hosting, it opens the world from its last checkpoint with the character
+    the world kept for you and hosts it from there. With no character of yours kept in it yet, it offers to make a
+    new one for that world. A local world (not shared) is only on its members' devices, so it can't be opened this
+    way: join it by code while someone hosts it.
     **Local Day** means this browser holds a local copy. Other devices only sync while connected.
     Older campaigns need the creator to publish the intended local copy once. Separate histories cannot merge.
   - **Clementine** pursues the player who spared her. Older unassigned hunts follow the creator. In an old

@@ -1,4 +1,5 @@
 import { claimWorld } from '../game/worldsession.js';
+import { syncIndex, cached, entry, forgetWorld, resumeElsewhere } from '../game/worldindex.js';
 // The co-op screens (game/coop.js): Online on the title (your co-op worlds, a new one, joining one by its code or
 // from the list of open worlds), the bar that shows you are online, the chat, and the host's "let them in?".
 import { el, esc } from './dom.js';
@@ -63,7 +64,9 @@ export function installCoopUI(UI) {
         const code = S?.coop.code || w.meta.coop.code;
         return `<div class="pcard coopw"><b>${esc(w.name)}</b> <small>${esc(w.meta.name)} · Lv ${w.meta.lvl} · ${S ? (S.coop.persistent ? 'Shared world' : 'Local Day ' + (Math.floor(S.t / 86400) + 1)) : 'Invitation needed'}</small>
         <div class="row">${S || code ? `<button class="btn primary" data-play="${esc(w.id)}">${S ? 'Play' : 'Request to join'}</button>` : 'Ask a member for the code.'}</div></div>`;
-      }).join('')}</div>` : '<p class="muted">None yet.</p>'}
+      }).join('')}</div>` : ''}
+      <div data-elsewhere class="col"></div>
+      <p class="muted" data-none ${worlds.length ? 'hidden' : ''}>None yet.</p>
       <div class="row"><input id="coopnew" maxlength="32" placeholder="New world's name"><button class="btn" data-new>Make a new co-op world</button></div>
       ${slots ? `<h3>Host a single-player save</h3>
         <p class="muted">Play from a copy. Your original slot stays intact. A world switched back to solo resumes its previous membership and code.</p>
@@ -107,6 +110,25 @@ export function installCoopUI(UI) {
       this.bind(list, '[data-code]', (d) => { join(d.code); });
     };
     Dir.onChange = fill; Dir.browse(); fill();
+    // Your account's shared worlds this device has never had (game/worldindex.js): shown from the list as last seen,
+    // then as the save program has it (with the shared worlds saved here added to it).
+    const elsewhere = m.querySelector('[data-elsewhere]'), here = new Set(worlds.map(w => w.id));
+    const showElsewhere = (list) => {
+      if (!elsewhere.isConnected || !list) return;
+      const far = list.filter(e => !here.has(e.id));
+      elsewhere.innerHTML = far.map(e => `<div class="pcard coopw"><b>${esc(e.name)}</b> <small>Shared world · not on this device yet</small>
+        <div class="row"><button class="btn primary" data-far="${esc(e.id)}">Play</button></div></div>`).join('');
+      m.querySelector('[data-none]').hidden = !!(worlds.length || far.length);
+      this.bind(elsewhere, '[data-far]', d => {
+        if (!name()) return;
+        const e = far.find(x => x.id === d.far);
+        if (e) this.resumeRemoteWorld(e);
+      });
+    };
+    if (signed) {
+      showElsewhere(cached(g));
+      syncIndex(g, worlds.map(w => C.savedWorld(w.id)?.coop)).then(showElsewhere).catch(e => console.warn('World list:', e));
+    }
     this.bind(m, '[data-play]', d => {
       if (!name()) return;
       const S = C.savedWorld(d.play);
@@ -131,7 +153,11 @@ export function installCoopUI(UI) {
   // Open one of your co-op worlds and host it.
   P.resumeSharedWorld = async function resumeSharedWorld(id, retry = false, deadline = Date.now() + 65000) {
     const g = this.g, C = g.coop, S = C.savedWorld(id);
-    if (!S) return this.openCoop('A saved character is required on this device.');
+    if (!S) {
+      // (never had here: from your account's list of shared worlds)
+      const e = entry(g, id);
+      return e ? this.resumeRemoteWorld(e, retry, deadline) : this.openCoop('A saved character is required on this device.');
+    }
     const m = this.open('small', '<h2>Resuming world…</h2><p>Checking the latest checkpoint and active players…</p><button class="btn" data-cancel>Cancel</button>');
     this.bind(m, '[data-cancel]', () => this.openCoop());
     try {
@@ -147,6 +173,46 @@ export function installCoopUI(UI) {
     } catch (e) {
       if (this.modal === m) this.openCoop(e.message);
     }
+  };
+  // A shared world this device has never had (game/worldindex.js): its last checkpoint with the character the world
+  // kept for you (game/coopkeep.js), hosted from here; or the session someone has open, joined; or, with no
+  // character of yours kept in it, a new one made for it.
+  P.resumeRemoteWorld = async function resumeRemoteWorld(e, retry = false, deadline = Date.now() + 65000) {
+    const g = this.g, C = g.coop;
+    const m = this.open('small', `<h2>Resuming ${esc(e.name)}…</h2><p>Fetching the world and your character…</p><button class="btn" data-cancel>Cancel</button>`);
+    this.bind(m, '[data-cancel]', () => this.openCoop());
+    try {
+      await C.finishing;
+      if (retry) await new Promise(resolve => setTimeout(resolve, 1600));
+      if (this.modal !== m) return;
+      const r = await resumeElsewhere(g, e);
+      if (this.modal !== m) { await r.session?.release?.(); return; }
+      if (r.active) return this.coopJoin(r.active, null, e.id, false, deadline);
+      if (r.none) {
+        if (!window.confirm(`No character of yours is kept in ${e.name} yet. (The world keeps your character once you have played it with this version of the game.)\n\nMake a new character for this world? Cancel to go back; you can also play it once on the device that has your character, then come back here.`)) return this.openCoop();
+        return this.coopRemoteNew(e, r.none);
+      }
+      this.close(true); Dir.stopBrowse(); this.setScreen(null);
+      if (g.loadState(r.S) === false) { await r.session.release(); return; }
+      this.toast(`${r.S.player.name} is back: the world kept your character.`, 6000);
+      this.coopHost(true, r.session);
+    } catch (err) {
+      if (err?.status === 403 && /invitation/i.test(err.message || '')) forgetWorld(g, e.id).catch(() => {});
+      if (this.modal === m) this.openCoop(err.message);
+    }
+  };
+  // Your first character in a shared world, made on this device while nobody hosts it: made in the world as its last
+  // checkpoint has it, then resumed as any saved shared world is (Play).
+  P.coopRemoteNew = function coopRemoteNew(e, snap) {
+    const g = this.g, W = { id: e.id, name: e.name, founder: snap.founder, persistent: true, members: snap.members, code: snap.code };
+    this.close(true); Dir.stopBrowse(); this.setScreen(null);
+    this.toast(`Make your character for ${W.name}.`, 5000);
+    this.showCreate({ coopJoin: W, go: (cfg) => {
+      g.coopPending = { world: W, share: snap.share, time: snap.time };
+      g.newGame(cfg);
+      if (!g.save(g.coopSlot(), true)) return this.openCoop('Your new character could not be saved on this device.');
+      this.resumeSharedWorld(W.id);
+    } });
   };
   P.coopOpenSaved = function coopOpenSaved(id) {
     const g = this.g, S = g.coop.savedWorld(id);

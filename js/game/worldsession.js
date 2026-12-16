@@ -48,6 +48,7 @@ export async function claimWorld(g, S, edits) {
     return queue;
   };
   return {
+    snapshot: result.snapshot || null, // (the checkpoint it resumed from: game/worldindex.js resumeElsewhere)
     save: snapshot => write('save', snapshot),
     finish: snapshot => write('finish', snapshot),
     release: () => write('release'),

@@ -47,6 +47,7 @@ import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
 import { CoopKeep, openKept, whoOf } from './coopkeep.js';
+import { noteWorld } from './worldindex.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -189,6 +190,7 @@ export class Coop {
     }
     this.session = session;
     if (!session) g.ui.toast?.("Local world. Progress only syncs while connected.", 6000);
+    else this.noteWorld(); // (on your account's list of shared worlds, for your other devices: game/worldindex.js)
     this.ready = true;
     if (session) {
       this.publishTimer = setInterval(() => this.publishWorld(), 10000);
@@ -361,6 +363,8 @@ export class Coop {
     const there = `${m.kept.name} (level ${m.kept.lvl}, Day ${m.kept.day}, saved ${new Date(m.kept.real).toLocaleString()})`;
     return window.confirm(`The world kept a different character of yours: ${there}, from another device. This device has ${here}.\n\nOK: play as ${m.kept.name}. Cancel: play as ${local.player?.name || 'this device\'s'}.\nThe one you don't choose is replaced in this world.`) ? K : null;
   }
+  // A shared world you are in goes on your account's list, so Play finds it on your other devices (game/worldindex.js).
+  noteWorld() { noteWorld(this.g, this.world).catch((e) => console.warn('World list:', e)); }
   // Into the world: your own save of it, with the host's world laid over it.
   enter(S, m) {
     const g = this.g, W = m.world;
@@ -387,6 +391,7 @@ export class Coop {
     this.guild.tick();
     this.keep.at = 0; // (your character goes to the world to keep as you come in)
     g.save(g.coopSlot(), true);
+    this.noteWorld();
     this.sys(`You are in ${m.world.name}, hosted by ${m.hostName}.`);
     g.ui.coopChanged?.();
   }

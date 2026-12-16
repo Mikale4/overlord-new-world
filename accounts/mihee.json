@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 7,
+    "lvl": 8,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "5:55 pm",
+    "time": "6:18 pm",
     "day": 1,
-    "real": 1797459506800,
-    "place": "Eastern Hills",
-    "ver": "mxqozbsg0af495"
+    "real": 1797459669732,
+    "place": "Great Forest of Tob",
+    "ver": "mxqp2tic347ae5"
    },
-   "ver": "mxqozbsg0af495",
-   "real": 1797459506800,
-   "dsha": "ffd50ce4973e41add790e1d191098a39f5f71acf"
+   "ver": "mxqp2tic347ae5",
+   "real": 1797459669732,
+   "dsha": "75fac9f475be9473cb60b21d6995e002a28bad84"
   },
   "auto2": {
    "meta": {

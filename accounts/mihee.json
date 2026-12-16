@@ -39,18 +39,18 @@
   "auto2": {
    "meta": {
     "name": "Maya",
-    "lvl": 4,
+    "lvl": 8,
     "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "10:28 am",
-    "day": 2,
-    "real": 1797450729366,
-    "place": "Carne Village",
-    "ver": "mxqjr72uc2e9dd"
+    "date": "6th of the Lower Fire Month",
+    "time": "2:01 pm",
+    "day": 6,
+    "real": 1797457201243,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxqnlwt799616e"
    },
-   "ver": "mxqjr72uc2e9dd",
-   "real": 1797450729366,
-   "dsha": "a25a7f527080088ae794da5db2b07ed0b52382c6"
+   "ver": "mxqnlwt799616e",
+   "real": 1797457201243,
+   "dsha": "f38cdd7dccdf84a1e79286d3e4b3f1528926e3b2"
   },
   "auto3": {
    "meta": {

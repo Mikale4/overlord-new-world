@@ -5,20 +5,8 @@
  "created": 1797413232352,
  "slots": {
   "1": {
-   "meta": {
-    "name": "Minya",
-    "lvl": 13,
-    "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "12:42 pm",
-    "day": 2,
-    "real": 1797465487047,
-    "place": "Katze Plains",
-    "ver": "mxqsji6f57fd7a"
-   },
-   "ver": "mxqsji6f57fd7a",
-   "real": 1797465487047,
-   "dsha": "b32f1aa712d658a6503e3d329070e4de4396271c"
+   "deleted": true,
+   "real": 1797465527435
   },
   "2": {
    "meta": {

@@ -55,18 +55,18 @@
   "auto": {
    "meta": {
     "name": "Crimson",
-    "lvl": 7,
+    "lvl": 8,
     "race": "Werewolf",
     "date": "2nd of the Lower Fire Month",
-    "time": "2:43 pm",
+    "time": "3:03 pm",
     "day": 2,
-    "real": 1797389992188,
+    "real": 1797390172383,
     "place": "E-Rantel",
-    "ver": "mxpjldz07c7749"
+    "ver": "mxpjp90fac42af"
    },
-   "ver": "mxpjldz07c7749",
-   "real": 1797389992188,
-   "dsha": "e13e49d27a4fc35fcfc70f2fb5c472bddbadf787"
+   "ver": "mxpjp90fac42af",
+   "real": 1797390172383,
+   "dsha": "85e000fdebed311146cd04eccd2e838f6400bd7f"
   },
   "auto2": {
    "meta": {

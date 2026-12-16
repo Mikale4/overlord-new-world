@@ -2076,10 +2076,20 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     the story, the people and the land, never anyone's levels, items, coin, companions or what they own; it waits
     until nobody is in a fight. A removed member's character leaves with them.
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
-    to your account's online slots). Any saved member can open the world without the creator.
+    to your account's online slots; the world keeps your character instead, see below). Any saved member can open the world without the creator.
     **Shared world** uses the save Worker after deployment (see docs/ONLINE.md). The first signed-in member
     to resume hosts the last checkpoint. The clock pauses when empty. When the host leaves, remaining
-    signed-in members automatically reconnect. Each character stays on its own device.
+    signed-in members automatically reconnect.
+  - **Your character on another device** (`js/game/coopkeep.js`). The world keeps every member's latest character:
+    each co-op save sends your own part of it (your character, party, pack, your own flags and how people regard
+    you, not the shared world) to the host, at most every half minute, at once for a save you ask for, when you come
+    in and when you leave. The host's save keeps it, and a shared world's checkpoints carry it to whoever hosts
+    next. Join from a device with no copy of the world (a phone after playing on a PC) and the host hands your
+    character back, instead of asking you to make one. If this device's own copy is the same character but older,
+    the newer one is played. If it is a different character (one made before this was built), you are asked which
+    to play; the other is replaced in that world. Not built: pressing Play on a device that has never had the world,
+    with nobody hosting; join by code while someone hosts. Only characters saved after this update are kept, so play
+    once (or save) on the device that has your character first.
     **Local Day** means this browser holds a local copy. Other devices only sync while connected.
     Older campaigns need the creator to publish the intended local copy once. Separate histories cannot merge.
   - **Clementine** pursues the player who spared her. Older unassigned hunts follow the creator. In an old

@@ -575,6 +575,9 @@ export class Game {
     try {
       const data = this.serialize(), P = this.savePrefix();
       const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
+      // (a co-op world: your character goes to the world to keep for your other devices, game/coopkeep.js; this
+      // device's storage full or not)
+      if (coop) try { this.coop?.keep?.mine(data, !quiet || urgent); } catch (e) { console.error(e); }
       try {
         try { store.set(P + slot, data); } catch (e) {
           // storage full: first what can be had again (makeRoom), then the older autosaves give way before a save you

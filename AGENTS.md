@@ -171,6 +171,17 @@ Done, and deployed:
   wake (`S.coopOwed`, tag `dowe`), and their game offers it as soon as they're back from the fight
   (`CoopDeath.offerTry`, from `cooppvp.js`).
 
+- Co-op character on another device (owner's bug: played a friend's world on the PC, signed in on the phone, and had
+  to make a new character). Co-op saves lived only on the device. Now the world keeps each member's character
+  (`js/game/coopkeep.js`): `Game.save` of a co-op world calls `coop.keep.mine(data, now)`; a guest sends its own
+  part of the save (`ownPart`: no shared world, no edits, no `coopKept`) packed as `{t:'keep', r}` straight on the
+  link; the host's `hostGot` stores it in `S.coopKept[key]` (newest `real` wins, members only, `KEEP_MAX`);
+  `welcome` sends `kept`; `welcomed` → `mineOf` picks it (no local copy, or an older copy of the same character by
+  `whoOf` = `S.created`; a different character asks with `window.confirm`). `worldsession.js checkpoint` carries
+  `chars` and `restoreCheckpoint` merges them (an additive change to Lemony Dime's file). Not built: Play on a
+  device that has never had the world when nobody hosts. Tests in `tests/coopkeep.test.mjs`. The account's own
+  slots still don't hold co-op worlds: that would need the Worker's `/slot/` rule changed and redeployed.
+
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on
    screen.

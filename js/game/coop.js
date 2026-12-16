@@ -18,7 +18,8 @@ import { member, resumeWorld } from './worldresume.js';
 //   chat.
 //
 // Saves: every player keeps their own copy of each co-op world they play (slot coop_<world id>): their character,
-// and the world as they last saw it. Any saved member can host under the same code.
+// and the world as they last saw it. Any saved member can host under the same code. The world keeps each member's
+// latest character too, so it follows them to another device (game/coopkeep.js).
 import * as L from '../net/link.js';
 import { CoopNPC } from './coopnpc.js';
 import { CoopSleep } from './coopsleep.js';
@@ -45,6 +46,7 @@ import { canRecall, recall } from './pursuit.js';
 import { CoopGuild } from './coopguild.js';
 import { CoopTrade } from './cooptrade.js';
 import { CoopWanted } from './coopwanted.js';
+import { CoopKeep, openKept, whoOf } from './coopkeep.js';
 
 export const MAX_MEMBERS = 10;
 const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
@@ -100,6 +102,7 @@ export class Coop {
     this.guild = new CoopGuild(g, this); // players in each other's guilds and lairs (game/coopguild.js)
     this.trade = new CoopTrade(g, this);
     this.wanted = new CoopWanted(g, this); // players on the wanted posters, and the hunts for them (game/coopwanted.js)
+    this.keep = new CoopKeep(g, this); // each member's character, kept by the world for their other devices (game/coopkeep.js)
     this.on('say', (from, m) => { const text = clean(m.text, 200); if (text) this.chatLine({ from: `${this.nameOf(from)} (to you)`, text }); });
   }
   get online() { return !!this.role; }
@@ -236,6 +239,7 @@ export class Coop {
       return;
     }
     if (!P.ok) return;
+    if (m.t === 'keep') { this.keep.got(P, m.r); return; }
     if (m.t === 'av') { P.av = m.a; if (m.a?.c) P.char = m.a.c; return; }
     if (m.t === 'ws' && m.d) { this.take(m.d, P); return; }
     if (m.t === 'to' && m.m && typeof m.m === 'object') { this.relay(P, m.to, m.m); return; }
@@ -257,7 +261,7 @@ export class Coop {
     P.ok = true;
     this.g.save(this.g.coopSlot(), true);
     const g = this.g, S = g.S, W = this.world;
-    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName });
+    c_send(P, { t: 'welcome', world: { id: W.id, name: W.name, founder: W.founder, persistent: !!W.persistent, members: W.members, code: this.code }, time: S.t, scale: this.timeScale(), share: CS.whole(S, this.edits()), hostName: this.meName, kept: this.keep.forWelcome(P.key) });
     this.say({ sys: `${P.name} has come into the world.` });
     this.send('*', { k: 'members', members: W.members }); // (a new member: everyone's list of the members has them)
     g.ui.coopChanged?.();
@@ -316,7 +320,8 @@ export class Coop {
     if (m.t === 'from' && m.m) { this.got(m.from, m.m); return; }
     if (m.t === 'left') { this.emit('left', m.key); return; }
   }
-  // The host let you in: your character in this world (saved on this device), or a new one made now.
+  // The host let you in: your character in this world (saved on this device, or kept for you by the world), or a new
+  // one made now.
   welcomed(m) {
     const g = this.g, W = m.world;
     const local = this.savedWorld(W.id);
@@ -326,7 +331,7 @@ export class Coop {
     }
     this.hostName = m.hostName; this.code = W.code || this.code;
     this.pending = m;
-    const mine = local;
+    const kept = this.mineOf(local, m), mine = kept || local;
     if (mine?.coop.persistent && !W.persistent) return this.lost("This session lacks the shared save. Reload the game.");
     if (!W.persistent && mine && mine.t > m.time + 600) {
       const day = t => Math.floor(t / 86400) + 1;
@@ -335,10 +340,26 @@ export class Coop {
         return;
       }
     }
-    if (mine) this.enter(mine, m);
-    else this.ui?.create?.(W, (cfg, visitor) => {
+    if (mine) {
+      this.enter(mine, m);
+      if (kept) g.ui.toast?.(`${m.kept.name} is back: the world kept your character from your last time here (Day ${m.kept.day}).`, 8000);
+    } else this.ui?.create?.(W, (cfg, visitor) => {
       if (this.guest && this.pending === m) g.coopNewCharacter(cfg, m, visitor);
     });
+  }
+  // The character the world kept for you (m.kept, game/coopkeep.js) when it is the one to play: this device has none
+  // here, or an older save of the same character. This device's own is another character: you choose. null: play
+  // this device's (or make one).
+  mineOf(local, m) {
+    const K = m.kept && openKept(m.kept, m.world);
+    if (!K) return null;
+    if (!local) return K;
+    const real = store.json(this.g.savePrefix() + 'coop_' + m.world.id + '_meta')?.real || 0;
+    if (whoOf(local) === whoOf(K)) return m.kept.real > real ? K : null;
+    const lvl = (c) => Object.values(c?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1;
+    const here = `${local.player?.name || 'a character'} (level ${lvl(local.player)}, Day ${Math.floor((local.t || 0) / 86400) + 1})`;
+    const there = `${m.kept.name} (level ${m.kept.lvl}, Day ${m.kept.day}, saved ${new Date(m.kept.real).toLocaleString()})`;
+    return window.confirm(`The world kept a different character of yours: ${there}, from another device. This device has ${here}.\n\nOK: play as ${m.kept.name}. Cancel: play as ${local.player?.name || 'this device\'s'}.\nThe one you don't choose is replaced in this world.`) ? K : null;
   }
   // Into the world: your own save of it, with the host's world laid over it.
   enter(S, m) {
@@ -364,6 +385,7 @@ export class Coop {
     this.base = CS.index(g.S, this.edits());
     this.pending = null;
     this.guild.tick();
+    this.keep.at = 0; // (your character goes to the world to keep as you come in)
     g.save(g.coopSlot(), true);
     this.sys(`You are in ${m.world.name}, hosted by ${m.hostName}.`);
     g.ui.coopChanged?.();
@@ -388,7 +410,7 @@ export class Coop {
   leave(quiet) {
     const g = this.g, was = this.role;
     if (!was) return;
-    if (g.S?.coop && this.ready) g.save?.(g.coopSlot(), true);
+    if (g.S?.coop && this.ready) { this.keep.at = 0; g.save?.(g.coopSlot(), true); }
     if (this.session) {
       const session = this.session;
       this.session = null;

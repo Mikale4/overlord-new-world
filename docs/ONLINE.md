@@ -87,6 +87,11 @@ was dropped for this.)
 - Hosts can start fresh or open a copy of a solo slot. A first-time guest creates a character or brings
   a copy of their solo build, equipment, inventory, coins and recipes. World state comes from the host.
   Repeat visits use the per-world save on that device. There is no automatic write-back to the solo source.
+- **Your character on another device.** As built (`js/game/coopkeep.js`): the world keeps each member's latest
+  character. A member's game sends its own part of the save (not the shared world) to the host after its co-op
+  saves (`{t:'keep'}`), the host keeps it in its save (`S.coopKept`, newest wins, members only) and hands it back in
+  its welcome (`kept`). A device with no copy plays the kept one; an older copy of the same character (`S.created`)
+  gives way to it; a different character asks which to play.
 - The founder can close the session and save the current state into a chosen solo slot. This keeps the
   code and membership under privateWorld for reopening. Other members keep their own co-op copies.
   Reopen from the updated solo slot to include private progress. Coordinate before taking turns hosting.
@@ -603,6 +608,7 @@ still join by code while someone is there to approve them. Local-only accounts c
 The active host writes shared simulation state every ten seconds and on normal exit. The first member
 to claim an empty world resumes that clock without adding real elapsed time. Other players connect to
 the active room. After a crash the last confirmed checkpoint becomes available once the 45-second
-lease expires. A revision and a per-session secret reject late writes. Live battle turns and individual
-character slots are not server checkpoints. Device-only worlds and installations without the binding
+lease expires. A revision and a per-session secret reject late writes. Live battle turns are not server
+checkpoints. Each member's latest character rides in the checkpoint as `chars` (packed, the newest first while
+they fit in 2.5 MB; `js/game/coopkeep.js`), so it comes back on another device whoever hosts. Device-only worlds and installations without the binding
 keep local co-op. A migrated world refuses to start offline if the server cannot be reached.

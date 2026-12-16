@@ -1,0 +1,242 @@
+// The world keeps each member's character (game/coopkeep.js): a player who joined a friend's world on one device
+// and comes back on another gets their character back instead of having to make a new one.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const store = new Map();
+globalThis.localStorage = {
+  getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k),
+  get length() { return store.size; }, key: (i) => [...store.keys()][i] ?? null,
+};
+let answer = true, asked = 0;
+globalThis.window = { confirm: () => { asked++; return answer; } };
+
+const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
+const { World } = await import('../js/world/world.js');
+const { Coop } = await import('../js/game/coop.js');
+const CS = await import('../js/game/coopsync.js');
+const K = await import('../js/game/coopkeep.js');
+const { checkpoint, restoreCheckpoint } = await import('../js/game/worldsession.js');
+
+const world = new World({});
+function makeGame(prefix, name = 'Mihee') {
+  const g = Object.create(Game.prototype);
+  g.settings = { ...DEFAULT_SETTINGS };
+  g.world = world;
+  g.camera = { yaw: 0, pitch: 0.3, dist: 5 };
+  g.player = { body: { pos: { x: 1000, y: 30, z: 20 }, vel: { x: 0, y: 0, z: 0 } }, yaw: 0, model: null };
+  g.ui = new Proxy({ toast: () => {}, modalOpen: () => false }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  g.entities = { list: [], npc: new Map(), packs: [], clear() {}, remove() {}, witnesses: () => [], syncCompanions() {}, removePack() {}, respawnNPC() {}, nearestTalkable: () => null };
+  g.scenes = { start: () => false, active: null, clearActors() {} };
+  g.r = { clearChunks() {}, updateChunks() {}, scene: { add() {}, remove() {} } };
+  g.input = { clearMove() {} };
+  g.simAcc = 0;
+  g.refreshPlayerModel = () => {};
+  g.savePrefix = () => prefix; // (each device its own storage)
+  g.newGame({ name, sex: 'f', race: 'human', cls: 'cleric', attrs: { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 }, look: {}, origin: 'road' });
+  g.mode = 'explore';
+  return g;
+}
+const HOST = 'a:wawa', ME = 'a:mihee';
+const W = () => ({ id: 'w1abcd', name: 'Our world', founder: HOST, members: [{ key: HOST, name: 'Wawa' }, { key: ME, name: 'Mihee' }], code: 'ABCDE' });
+
+// A host game with its world open, and a member's game connected to it.
+function hostGame() {
+  const h = makeGame('overlord_nw_host_', 'Wawa');
+  h.S.coop = W();
+  h.S.flags['carne.raided'] = 1;
+  const C = h.coop = new Coop(h);
+  C.me = () => ({ key: HOST, name: 'Wawa' });
+  C.role = 'host'; C.meKey = HOST; C.meName = 'Wawa'; C.ready = true; C.conns = new Map();
+  return h;
+}
+function memberGame(h, prefix) {
+  const g = makeGame(prefix);
+  g.S.coop = W();
+  const C = g.coop = new Coop(g);
+  C.me = () => ({ key: ME, name: 'Mihee' });
+  const P = { ok: true, key: ME, name: 'Mihee', conn: {} };
+  C.role = 'guest'; C.meKey = ME; C.meName = 'Mihee'; C.ready = true;
+  C.conn = { send: (m) => h.coop.hostGot(P, m) };
+  return g;
+}
+// What the host sends a member coming in (Coop.welcome).
+const welcome = (h, key = ME) => ({ t: 'welcome', world: W(), time: h.S.t, scale: 20, share: CS.whole(h.S, h.S.edits || []), hostName: 'Wawa', kept: h.coop.keep.forWelcome(key) });
+// A member's game coming in on a device: what it plays (entered) or whether it is sent to make a character.
+function join(g, m) {
+  const C = g.coop, out = { entered: null, created: false };
+  C.role = 'guest'; C.ready = false; C.meKey = ME;
+  C.ui = { create: () => { out.created = true; } };
+  C.enter = (S) => { out.entered = S; };
+  C.welcomed(m);
+  return out;
+}
+
+test('packing a character and back', () => {
+  const text = JSON.stringify({ a: 'Mihée ✓', n: [1, 2, 3], s: 'x'.repeat(100000) });
+  const p = K.packKept(text);
+  assert.ok(p.length < text.length / 10);
+  assert.equal(K.unpackKept(p), text);
+});
+
+test('what the world keeps is the character, not the shared world', () => {
+  const g = makeGame('overlord_nw_t1_');
+  g.S.coop = W();
+  g.S.coin = 321;
+  g.S.flags['carne.raided'] = 1; g.S.flags['ainz.met'] = 1;
+  g.S.npcs.enri = { id: 'enri', name: 'Enri', place: 'carne', aff: 40, met: true };
+  g.S.coopKept = { [HOST]: { who: 'x', real: 1, data: 'AAAA' } };
+  const S = K.ownPart(g.serialize());
+  assert.equal(S.coin, 321);
+  assert.equal(S.player.name, 'Mihee');
+  assert.equal(S.flags['ainz.met'], 1, 'your own flags');
+  assert.equal(S.flags['carne.raided'], undefined, 'the world\'s come from the host');
+  assert.deepEqual(S.npcs.enri, { id: 'enri', aff: 40, met: true }, 'how Enri regards you, not where she is');
+  assert.equal(S.edits, undefined);
+  assert.equal(S.coopKept, undefined, 'never the other members\' characters');
+});
+
+test('the host keeps a member\'s character from their saves, the newest only, members only', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc_');
+  pc.S.coin = 777;
+  assert.ok(pc.save('auto'));
+  const r = h.S.coopKept?.[ME];
+  assert.ok(r, 'kept');
+  assert.equal(r.name, 'Mihee');
+  assert.equal(K.openKept(r, W()).coin, 777);
+  // (an older copy does not replace it)
+  assert.equal(K.putKept(h.S, ME, { ...r, real: r.real - 1000, data: K.packKept('{}') }), false);
+  assert.equal(h.S.coopKept[ME], r);
+  // (nor does someone who is not a member get a place in it, or one too big)
+  assert.equal(K.putKept(h.S, 'a:stranger', { ...r, real: r.real + 1 }), false);
+  assert.equal(K.putKept(h.S, ME, { ...r, real: r.real + 1, data: 'A'.repeat(K.KEEP_MAX + 1) }), false);
+  assert.ok(!h.S.coopKept['a:stranger']);
+  // (the host's own save keeps it; its own copy of the host's character leaves the others' out)
+  assert.ok(h.save('auto'));
+  assert.ok(h.S.coopKept[HOST]);
+  assert.equal(K.openKept(h.S.coopKept[HOST], W()).coopKept, undefined);
+});
+
+test('saves while playing go to the world at most every half minute, a save you ask for at once', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc2_');
+  assert.ok(pc.save('auto', true));
+  const first = h.S.coopKept[ME].real;
+  pc.S.coin = 5;
+  const realNow = Date.now;
+  try {
+    Date.now = () => first + 1000;
+    assert.ok(pc.save('auto', true));
+    assert.equal(h.S.coopKept[ME].real, first, 'a quiet save soon after is not sent');
+    assert.ok(pc.save('auto'));
+    assert.equal(h.S.coopKept[ME].real, first + 1000, 'a save you asked for is');
+    assert.equal(K.openKept(h.S.coopKept[ME], W()).coin, 5);
+  } finally { Date.now = realNow; }
+});
+
+test('on another device with no copy, joining brings the character back instead of making a new one', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc3_');
+  pc.S.coin = 888; pc.S.player.xp = 1234;
+  assert.ok(pc.save('auto'));
+  const phone = makeGame('overlord_nw_phone3_');
+  phone.coop = new Coop(phone);
+  phone.coop.me = () => ({ key: ME, name: 'Mihee' });
+  const was = asked;
+  const got = join(phone, welcome(h));
+  assert.equal(got.created, false, 'not sent to make a character');
+  assert.equal(got.entered?.coin, 888);
+  assert.equal(got.entered.player.xp, 1234);
+  assert.equal(asked, was, 'nothing to ask');
+  // (nothing kept for you yet: you make a character, as before)
+  const none = join(phone, { ...welcome(h), kept: null });
+  assert.equal(none.created, true);
+});
+
+test('the real join lays the host\'s world over the kept character', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc4_');
+  pc.S.coin = 999; pc.S.flags['ainz.met'] = 1;
+  assert.ok(pc.save('auto'));
+  h.S.flags['hollin.saved'] = 1;
+  const phone = makeGame('overlord_nw_phone4_');
+  const C = phone.coop = new Coop(phone);
+  C.me = () => ({ key: ME, name: 'Mihee' });
+  C.role = 'guest'; C.meKey = ME; C.conn = { send() {} };
+  C.welcomed(welcome(h));
+  assert.equal(phone.S.coin, 999);
+  assert.equal(phone.S.flags['ainz.met'], 1);
+  assert.equal(phone.S.flags['hollin.saved'], 1, 'the world as the host has it');
+  assert.equal(phone.S.t, h.S.t);
+  assert.equal(C.ready, true);
+  assert.ok(localStorage.getItem('overlord_nw_phone4_coop_' + W().id), 'and the phone has its own copy now');
+});
+
+test('a newer copy of the same character from another device wins over this device\'s older one', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc5_');
+  pc.S.coin = 10;
+  assert.ok(pc.save('auto'));
+  // (the phone plays the same character, saved later)
+  const phone = makeGame('overlord_nw_phone5_');
+  phone.S = JSON.parse(pc.serialize()); phone.coop = new Coop(phone); phone.coop.me = () => ({ key: ME, name: 'Mihee' });
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + 60000;
+    phone.S.coin = 20;
+    phone.coop.role = 'guest'; phone.coop.ready = true; phone.coop.conn = { send: (m) => h.coop.hostGot({ ok: true, key: ME }, m) };
+    assert.ok(phone.save('auto'));
+  } finally { Date.now = realNow; }
+  assert.equal(K.openKept(h.S.coopKept[ME], W()).coin, 20);
+  // back on the PC, whose own copy is older
+  const was = asked;
+  const got = join(pc, welcome(h));
+  assert.equal(got.entered?.coin, 20, 'the newer one');
+  assert.equal(asked, was);
+  // the PC's own copy newer: it stays
+  const h2 = hostGame();
+  h2.S.coopKept = { [ME]: { ...h.S.coopKept[ME], real: 1 } };
+  assert.equal(join(pc, welcome(h2)).entered?.coin, 10);
+});
+
+test('a different character on this device: you choose which to play', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc6_');
+  pc.S.coin = 4321; pc.S.player.name = 'Real One';
+  assert.ok(pc.save('auto'));
+  // (the phone, before the fix, made a new character in the same world)
+  const phone = memberGame(hostGame(), 'overlord_nw_phone6_');
+  phone.S.created = pc.S.created + 5; phone.S.player.name = 'New One'; phone.S.coin = 1;
+  assert.ok(phone.save('auto', true));
+  let was = asked;
+  answer = true;
+  assert.equal(join(phone, welcome(h)).entered?.coin, 4321, 'OK: the kept one');
+  assert.equal(asked, was + 1);
+  answer = false;
+  assert.equal(join(phone, welcome(h)).entered?.coin, 1, 'Cancel: this device\'s');
+  answer = true;
+});
+
+test('a kept character of another world, or of a world of the same name by someone else, is not used', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc7_');
+  assert.ok(pc.save('auto'));
+  const r = h.S.coopKept[ME];
+  assert.equal(K.openKept(r, { ...W(), id: 'other1' }), null);
+  assert.equal(K.openKept(r, { ...W(), founder: 'a:someone' }), null);
+  assert.equal(K.openKept({ ...r, data: 'not packed' }, W()), null);
+});
+
+test('a shared world\'s checkpoints carry the kept characters to whoever hosts next', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc8_');
+  pc.S.coin = 555;
+  assert.ok(pc.save('auto'));
+  assert.ok(h.save('auto'));
+  h.S.coopKept['a:gone'] = { ...h.S.coopKept[ME] }; // (someone no longer a member)
+  const data = checkpoint(h.S);
+  assert.ok(data.chars?.[ME] && data.chars[HOST]);
+  assert.ok(!data.chars['a:gone']);
+  // the PC claims the world next: it has the host's kept character, and its own
+  const next = makeGame('overlord_nw_pc8b_');
+  next.S.coop = W();
+  restoreCheckpoint(next.S, JSON.parse(JSON.stringify(data)));
+  assert.equal(K.openKept(next.S.coopKept[ME], W()).coin, 555);
+  assert.ok(next.S.coopKept[HOST]);
+  // (a world with nothing kept checkpoints as it did)
+  const bare = hostGame();
+  assert.equal('chars' in checkpoint(bare.S), false);
+});

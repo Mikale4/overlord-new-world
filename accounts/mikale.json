@@ -23,18 +23,18 @@
   "auto": {
    "meta": {
     "name": "Anya",
-    "lvl": 4,
+    "lvl": 5,
     "race": "Troll",
-    "date": "2nd of the Lower Fire Month",
-    "time": "6:10 pm",
-    "day": 2,
-    "real": 1797396423403,
+    "date": "4th of the Lower Fire Month",
+    "time": "6:04 am",
+    "day": 4,
+    "real": 1797396597438,
     "place": "Carne Village",
-    "ver": "mxpnf8bwe55c7c"
+    "ver": "mxpniym6bc599f"
    },
-   "ver": "mxpnf8bwe55c7c",
-   "real": 1797396423403,
-   "dsha": "da31ea5553ee3778fc3bdfd6360be95600b03428"
+   "ver": "mxpniym6bc599f",
+   "real": 1797396597438,
+   "dsha": "a5ac7a5d41322c58a68cb0e93217067e2d8145d6"
   },
   "auto2": {
    "meta": {

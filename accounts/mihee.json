@@ -55,6 +55,22 @@
   "auto2": {
    "meta": {
     "name": "Minya",
+    "lvl": 10,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
+    "time": "8:10 pm",
+    "day": 1,
+    "real": 1797460388402,
+    "place": "Carne Village",
+    "ver": "mxqpi81e50983c"
+   },
+   "ver": "mxqpi81e50983c",
+   "real": 1797460388402,
+   "dsha": "943274480d09cbbd2567f2782a3cae1291204e81"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Minya",
     "lvl": 4,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
@@ -67,22 +83,6 @@
    "ver": "mxqo8kpm08df58",
    "real": 1797458258650,
    "dsha": "519dba9f8ee0bb1a653c0062b5d48022c0f8335d"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Maya",
-    "lvl": 8,
-    "race": "Ghost",
-    "date": "6th of the Lower Fire Month",
-    "time": "2:01 pm",
-    "day": 6,
-    "real": 1797457201243,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxqnlwt799616e"
-   },
-   "ver": "mxqnlwt799616e",
-   "real": 1797457201243,
-   "dsha": "f38cdd7dccdf84a1e79286d3e4b3f1528926e3b2"
   }
  }
 }

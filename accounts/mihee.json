@@ -22,19 +22,19 @@
   },
   "auto": {
    "meta": {
-    "name": "Maya",
-    "lvl": 8,
+    "name": "Minya",
+    "lvl": 1,
     "race": "Ghost",
-    "date": "6th of the Lower Fire Month",
-    "time": "2:01 pm",
-    "day": 6,
-    "real": 1797457201243,
+    "date": "1st of the Lower Fire Month",
+    "time": "7:00 am",
+    "day": 1,
+    "real": 1797457632779,
     "place": "Re-Estize Borderlands",
-    "ver": "mxqnlwt799616e"
+    "ver": "mxqnv5sb0dc49c"
    },
-   "ver": "mxqnlwt799616e",
-   "real": 1797457201243,
-   "dsha": "f38cdd7dccdf84a1e79286d3e4b3f1528926e3b2"
+   "ver": "mxqnv5sb0dc49c",
+   "real": 1797457632779,
+   "dsha": "5d92ab1abe9b737d7bdab3e9e69f00241a2d85fe"
   },
   "auto2": {
    "meta": {

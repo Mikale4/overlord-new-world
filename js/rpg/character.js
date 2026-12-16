@@ -5,7 +5,7 @@ import { RACES } from '../data/races.js';
 import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } from '../data/raceclass.js';
 import { TRAITS, charTraits, traitCounts } from './traits.js';
-import { CALLING_OF_FAMILY, FORM_OF } from '../data/callings.js';
+import { CALLING_OF_FAMILY, FORM_OF, GUN_FORM_OF } from '../data/callings.js';
 import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
 import { CALORIC_ASKS, EXCHANGE_RATE, saviorMul } from '../data/canon_items.js';
 import { MONSTERS } from '../data/monsters.js';
@@ -108,7 +108,16 @@ export function callingLevels(c) {
   return out;
 }
 // The form a racial class's ability takes for your calling (Blood Drain → Blood Bolt for a vampire mage).
-export function callingSwap(c, id, calling = callingOf(c)) { return FORM_OF[id]?.[calling] || id; }
+// One who hunts with a gun: more Gunner levels than Ranger levels (a tie goes to the one taken first). The bow skills
+// a racial hunter line gives (Gunner Frame, Sky Archer, Skeleton Archer) take their gun form for them (data/callings.js).
+export function huntsWithGun(c) {
+  const g = c.classes?.gunner || 0, r = c.classes?.ranger || 0;
+  if (!g) return false;
+  if (g !== r) return g > r;
+  const ks = Object.keys(c.classes);
+  return ks.indexOf('gunner') < ks.indexOf('ranger');
+}
+export function callingSwap(c, id, calling = callingOf(c)) { return (GUN_FORM_OF[id] && huntsWithGun(c) ? GUN_FORM_OF[id] : null) || FORM_OF[id]?.[calling] || id; }
 
 // The form a spell takes in this character's hands: an undead cleric's Light Healing is Dark Mending,
 // a demon's Holy Smite is Hellfire Smite (data/raceclass.js).
@@ -188,15 +197,17 @@ export function raceFeatureFor(race, clsId) { const f = FAMILY[clsId]; return f 
 export function energyOf(race) { return ENERGY[energyKey(race)] || null; }
 // Every ability the character can use (active and passive).
 export function knownAbilities(c) {
-  const set = new Set(['attack']), formed = new Set();
+  const set = new Set(['attack']), formed = new Set(), jobs = new Set();
   for (const [k, l] of Object.entries(c.classes)) {
     const g = CLASSES[k]?.grants || {};
-    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { const p = c.rolls?.[rollKey(k, i)] || i; if (!CLASSES[k].racial) { set.add(raceSwap(c, p)); return; } const f = callingSwap(c, p); if (f !== p) formed.add(p); set.add(raceSwap(c, f)); });
+    for (const [lv, ids] of Object.entries(g)) if (l >= +lv) ids.forEach((i) => { const p = c.rolls?.[rollKey(k, i)] || i; if (!CLASSES[k].racial) { const x = raceSwap(c, p); set.add(x); jobs.add(x); return; } const f = callingSwap(c, p); if (f !== p) formed.add(p); set.add(raceSwap(c, f)); });
   }
-  for (const id of c.learned || []) set.add(raceSwap(c, id));
+  for (const id of c.learned || []) { const x = raceSwap(c, id); set.add(x); jobs.add(x); }
   for (const id of raceFeatures(c)) set.add(id);
   for (const t of c.traits || []) if (ABILITIES['pt_' + t]) set.add('pt_' + t); // personality (data/personality.js)
-  for (const id of formed) set.delete(id); // a racial ability in your calling's form replaces the plain one
+  // a racial ability in your calling's form replaces the plain one, but not the same skill a job class gives (a
+  // Ranger's own Volley stays when a Sky Archer's Volley takes its gun form)
+  for (const id of formed) if (!jobs.has(id)) set.delete(id);
   const known = [...set].filter((id) => ABILITIES[id] && tierOk(c, id));
   // what worn equipment lets you do (data/canon_gear.js grants): the item holds the power, so any tier works,
   // unless its charges are spent

@@ -829,6 +829,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       "Racial classes change with your jobs"). The two others have one form whatever your calling.
     - A job skill a racial class also teaches (War Cry, Evasion, Fortress) rolls as it does in the job, with your
       race's and your kind's options first.
+    - **Gun forms for Gunners** (data/callings.js GUN_FORMS). Three racial hunter lines can be taken through Ranger or
+      Gunner levels, but rolled only bow skills: Gunner Frame (Automaton) and Sky Archer (Birdman) at level 3 (Volley,
+      Piercing Arrow or Barrage), Sky Archer at level 1 (Raptor's Eye, Plunging Shot or Pinning Feather), and Skeleton
+      Archer at levels 1 and 3. With more Gunner levels than Ranger levels (a tie goes to the one taken first), each
+      of these takes a gun form with its own name and the same job: Volley is Grapeshot, Piercing Arrow is Rifled
+      Ball (a line of 8), Barrage is Rolling Fire (+10 accuracy), Raptor's Eye is Falcon's Shot, Plunging Shot is
+      Plummeting Ball, Pinning Feather is Hobbling Shot, and Skeleton Archer's are Bone Ball, Grave-Cold Ball,
+      Dead-Still Aim, Unshaking Shot, Twin Barrels and Hunting Load. A Ranger keeps the bow skills, and the same
+      skill from a job class (a Ranger's own Volley, Ranger level 7) is never touched. A test checks that every bow
+      skill these lines can roll has a gun form, and that each one fires from a gun and not from a bow.
     - A test checks that every one of the 266 new racial options works in battle for its race.
   - Saves from before keep the skills they learned. The Character screen offers, once, to roll them all. A save that
     rolled its job levels before racial levels rolled is offered its racial levels the same way. The Codex of
@@ -1960,12 +1970,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Not built: the suggested simultaneous turns (players whose turns come back to back acting at the same time).
       Turns are taken one after another, as in solo.
   - **Falling in a co-op world** (`js/game/coopdeath.js`). A shared world cannot be loaded back, so a lost fight does
-    not end the game: you go down where you fell for 3 minutes, unable to move, and others see you lying there.
+    not end the game: you go down where you fell, unable to move, and others see you lying there. There is no timer:
+    "Wake at the temple now" is there at once, and you lie there only as long as you choose.
     - Another player can walk up and raise you with Raise Dead (the Priest class, 10th level) or Resurrection (a
       7th-tier divine spell, from its tome), cast by someone in their party with the MP. You and the companions who
       fell with you get up, healed of your wounds, with no other loss.
-    - Nobody comes: you wake outside the nearest temple (E-Rantel's, in the borderlands), Injured, and the priests
-      take 40 copper a head, or what you have. Alone in the world, you can wake there at once.
+    - Wake when you choose: you come to outside the nearest temple (E-Rantel's, in the borderlands), Injured, and
+      the priests take 40 copper a head, or what you have.
     - Half the coin you carried drops beside you in a pouch anyone can pick up, you too if you get back first.
     - The first other player to reach you gets one try at one piece you wear: 60% for common gear down to 1% for a
       World Item. Win or lose, nobody can try for your gear again for an hour. Your bag is safe, and so is what your
@@ -1994,8 +2005,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     theirs; the one attacked sees their side in blue and yours in red. Other players can watch, not join.
     - In a town (a settlement of the borderlands or a city you walk) the loser is knocked out, not killed: they come
       to outside the nearest inn at a fifth of their health, hurt, with nothing taken.
-    - Anywhere else the loser falls (as above): down for 3 minutes, half their coin in a pouch, and only the player
-      who beat them gets the one try at their gear.
+    - Anywhere else the loser falls (as above): down where they fell, half their coin in a pouch, and only the player
+      who beat them gets the one try at their gear. The winner is offered it as soon as the fight is over, and keeps
+      it for 2 minutes even if the loser wakes at once.
     - Running ends it for both. It gives no experience, no coin and no loot: nobody can farm a friend.
     - The law: attacking a player in a town is assault (karma falls; a bounty if anyone sees). Beating a player outside
       a town who did not attack you first in the last half hour is murder (karma falls further; a bounty if seen).

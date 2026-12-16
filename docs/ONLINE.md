@@ -417,9 +417,10 @@ Solo worlds keep their clock exactly as now. In co-op:
 
 ### Death
 In solo, dying ends the game and you load a save. A shared world cannot be loaded back, so death needs its own rule.
-- You fall where you died and stay down for 3 minutes. A party member or any other player can bring you back with
-  Raise Dead or Resurrection, with no other loss. (There is no item that revives in the game yet.)
-- If nobody does, you wake at the nearest temple, Injured, and pay the priests' fee.
+- You fall where you died and stay down until you choose to wake: there is no timer. While you lie there a party
+  member or any other player can bring you back with Raise Dead or Resurrection, with no other loss. (There is no
+  item that revives in the game yet.)
+- When you choose to wake, you come to at the nearest temple, Injured, and pay the priests' fee.
 - **A fraction of the gold you were carrying drops where you died**, in a pouch anyone can take: your killer, a
   passer-by, or you if you get back first. The rest stays with you, and gold kept in your chests or guild vault is
   safe. Half (50%) drops.
@@ -434,29 +435,32 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
   - Only what you are wearing is at risk; what is in your bag is safe. The NPCs who fell with you cannot be looted.
   - After a death, your gear cannot be rolled for again for one real hour, so being killed over and over does not
     strip you.
-  - The 3 minutes you are down are when it happens, so friends who reach you first can guard you and revive you.
+  - It happens while you are down, so friends who reach you first can guard you and revive you; or you can wake at
+    once. Waking does not take the try away from a player who beat you (below).
 - Not done: permadeath. With PvP always on, it would let anyone delete a weaker player's character.
 - **As built** (`js/game/coopdeath.js`):
   - Lost a fight in a co-op world: you lie where you fell (you can look about, not move or open your menus), with a
-    bar that counts down the 3 minutes. Your companions are down with you. Other players see you lying there, with
+    bar that says so and a "Wake at the temple now" button, there from the first moment. There is no timer (there
+    was one of 3 minutes; it is gone). Your companions are down with you. Other players see you lying there, with
     "(down)" by your name.
   - Raising: walk up to the fallen player and press Use. Each of your party who knows Raise Dead (the Priest class
     grants it at its 10th level, once a divine caster level of 20 is reached) or Resurrection (a 7th-tier divine
     spell, from its tome) and has the MP is offered. The fallen player and those who fell with them get up with 30%
     of their health (Raise Dead) or all of it (Resurrection), their wounds healed; the caster pays the MP.
-  - Not raised in 3 minutes: you wake outside the nearest temple on the map you are on (in the borderlands,
+  - Waking: you come to outside the nearest temple on the map you are on (in the borderlands,
     E-Rantel's), Injured, at a fifth of your health, and the priests take 40 copper for each of you, or what you have.
     In a city with no temple you wake by its gate; in the Tomb, you are carried out to Carne first. Time is not
     skipped.
-  - Alone in the world (no other player online who could reach you), a monster kill can be woken from at once ("Wake
-    at the temple now"). This is not offered when a player put you down: they get their 3 minutes.
+  - A player who beat you keeps their one try at your gear for 2 minutes after you wake (`S.coopOwed`, in your save),
+    so waking at once does not cheat them of it. Their game offers the try as soon as they are back from the fight,
+    and the player menu offers it while it is owed. Nobody else can use it, and it is still one try.
   - The pouch: half your coin drops beside you as a small leather bag, drawn for everyone on that map. Anyone who
     walks up to it can pick it up with Use; the host's game decides who got it if two reach for it at once, and it is
     gone for everyone after.
   - The try for your gear: the first other player to come within 4 m of you (for a monster kill) gets it, from the
     player menu: a list of what you wear, each with its chance. Your game rolls, and keeps the hour-long wait between
     tries in your save. A player who wins the roll takes the piece into their bag.
-  - Down when you close the game: you are still down when you come back, for what is left of the 3 minutes.
+  - Down when you close the game: you are still down when you come back, until you wake or someone raises you.
   - When a player beat you (see Fighting players), only they get the try, whoever reaches you first.
 
 ### The host and votes

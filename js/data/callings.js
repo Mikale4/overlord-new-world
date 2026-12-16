@@ -264,3 +264,30 @@ export const FORMS = [
 // base ability id → { calling: form id }
 export const FORM_OF = {};
 for (const [base, calling, id] of FORMS) (FORM_OF[base] ||= {})[calling] = id;
+
+// Gun forms. A racial hunter line (Gunner Frame, Sky Archer, Skeleton Archer) can be taken through Ranger or Gunner
+// levels, but its rolls were bow skills, which a gun cannot use. For one who hunts with a gun (more Gunner levels than
+// Ranger levels; a tie goes to the one taken first: character.js huntsWithGun) each of the line's bow skills takes its
+// gun form instead. Job classes' own bow skills (a Ranger's Volley) keep theirs.
+// [bow skill, gun form id, ability]. Numbers in the text are the numbers in the data.
+const GUN = { weapon: ['gun', 'pistol'] }, M = 'martial';
+export const GUN_FORMS = [
+  // --- Gunner Frame and Sky Archer, level 3: Volley's roll ---
+  ['volley', 'grapeshot', { name: 'Grapeshot', kind: 'ranged', school: M, sp: 10, cd: 3, range: 'weapon', aoe: 1, power: 0.8, dtype: 'weapon', target: 'cell', requires: GUN, desc: 'Gunner Frame or Sky Archer, as a Gunner (in place of Volley). Needs a gun. Pack the barrel with a bag of iron balls and fire it into a 3×3 area in range: 80% weapon damage to everyone in it, allies included.' }],
+  ['piercing_arrow', 'rifled_ball', { name: 'Rifled Ball', kind: 'ranged', school: M, sp: 8, cd: 2, range: 'weapon', line: 8, power: 0.9, dtype: 'weapon', target: 'cell', requires: GUN, desc: 'Gunner Frame or Sky Archer, as a Gunner (in place of Piercing Arrow). Needs a gun. A spun ball that flies flat and far: everyone in a straight line of 8 cells, allies included, takes 90% weapon damage.' }],
+  ['barrage', 'rolling_fire', { name: 'Rolling Fire', kind: 'ranged', school: M, sp: 10, cd: 3, range: 'weapon', power: 0.5, hits: 3, acc: 10, dtype: 'weapon', target: 'enemy', requires: GUN, desc: 'Gunner Frame or Sky Archer, as a Gunner (in place of Barrage). Needs a gun. Fire, reload and fire again without a wasted motion: three shots of 50% weapon damage at one enemy, each rolled separately, with +10 accuracy.' }],
+  // --- Sky Archer, level 1: Raptor's Eye's roll ---
+  ['raptors_eye', 'falcons_shot', { name: 'Falcon\'s Shot', kind: 'ranged', school: M, sp: 6, cd: 2, range: 'weapon', power: 1.35, dtype: 'weapon', target: 'enemy', critBonus: 20, requires: GUN, desc: 'Sky Archer, as a Gunner (in place of Raptor\'s Eye). Needs a gun. Fire from above with a falcon\'s eye for the gap in their guard: 135% weapon damage, with +20% critical chance, at an enemy in range.' }],
+  ['plunging_shot', 'plummeting_ball', { name: 'Plummeting Ball', kind: 'ranged', school: M, sp: 6, cd: 2, range: 'weapon', power: 1.15, ignoreDef: 0.3, dtype: 'weapon', target: 'enemy', requires: GUN, desc: 'Sky Archer, as a Gunner (in place of Plunging Shot). Needs a gun. A shot straight down through the shoulders: 115% weapon damage, ignoring 30% of their defence on top of what the ball already goes through.' }],
+  ['pinning_feather', 'hobbling_shot', { name: 'Hobbling Shot', kind: 'ranged', school: M, sp: 6, cd: 2, range: 'weapon', power: 0.9, dtype: 'weapon', target: 'enemy', status: [['root', 0.6, 2]], requires: GUN, desc: 'Sky Archer, as a Gunner (in place of Pinning Feather). Needs a gun. A ball through the foot: 90% weapon damage, with a 60% chance they are Rooted for 2 turns.' }],
+  // --- Skeleton Archer, level 1: Splintering Shot's roll ---
+  ['splintering_shot', 'bone_ball', { name: 'Bone Ball', kind: 'ranged', school: M, sp: 6, cd: 2, range: 'weapon', power: 1.1, dtype: 'pierce', target: 'enemy', status: [['bleed', 0.7, 3, 4]], requires: GUN, desc: 'Skeleton Archer, as a Gunner (in place of Splintering Shot). Needs a gun. A ball cast from a sliver of your own bone that shatters in the wound: 110% weapon damage as piercing damage and a 70% chance they Bleed for 3 turns.' }],
+  ['grave_cold_arrow', 'grave_cold_ball', { name: 'Grave-Cold Ball', kind: 'ranged', school: M, sp: 6, cd: 2, range: 'weapon', power: 1.0, dtype: 'cold', target: 'enemy', status: [['slow', 0.6, 2]], requires: GUN, desc: 'Skeleton Archer, as a Gunner (in place of Grave-Cold Arrow). Needs a gun. A ball kept in the grave until it is cold to the core: 100% weapon damage as cold damage, with a 60% chance they are Slowed for 2 turns.' }],
+  ['patient_shot', 'dead_still_aim', { name: 'Dead-Still Aim', kind: 'ranged', school: M, sp: 6, cd: 2, range: 'weapon', power: 1.4, critBonus: 10, dtype: 'weapon', target: 'enemy', requires: GUN, desc: 'Skeleton Archer, as a Gunner (in place of Patient Shot). Needs a gun. No breath to hold and no pulse in the hand on the stock: 140% weapon damage with +10% critical chance.' }],
+  // --- Skeleton Archer, level 3: Aimed Shot's roll ---
+  ['aimed_shot', 'unshaking_shot', { name: 'Unshaking Shot', kind: 'ranged', school: M, sp: 5, cd: 1, range: 'weapon', power: 1.5, acc: 20, dtype: 'weapon', target: 'enemy', requires: GUN, desc: 'Skeleton Archer, as a Gunner (in place of Aimed Shot). Needs a gun. Dead hands do not shake, so there is no waiting to be still: 150% weapon damage and +20 accuracy, even after you have moved.' }],
+  ['twin_arrows', 'twin_barrels', { name: 'Twin Barrels', kind: 'ranged', school: M, sp: 6, cd: 2, range: 'weapon', power: 0.7, hits: 2, dtype: 'weapon', target: 'enemy', requires: GUN, desc: 'Skeleton Archer, as a Gunner (in place of Twin Arrows). Needs a gun. Both barrels at one enemy in range: two shots of 70% weapon damage, each rolled separately.' }],
+  ['hunting_arrow', 'hunting_load', { name: 'Hunting Load', kind: 'ranged', school: M, sp: 5, cd: 1, range: 'weapon', power: 1.3, critBonus: 10, vs: { beast: 1.5 }, dtype: 'weapon', target: 'enemy', requires: GUN, desc: 'Skeleton Archer, as a Gunner (in place of Hunting Arrow). Needs a gun. A heavy ball made for big game: 130% weapon damage with +10% critical chance, and half as much again against beasts.' }],
+];
+// bow skill → its gun form
+export const GUN_FORM_OF = Object.fromEntries(GUN_FORMS.map(([base, id]) => [base, id]));

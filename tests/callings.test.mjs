@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../js/data/classes.js';
 import { ABILITIES } from '../js/data/abilities.js';
-import { FORMS, FORM_OF, CALLING_ORDER } from '../js/data/callings.js';
+import { FORMS, FORM_OF, CALLING_ORDER, GUN_FORMS, GUN_FORM_OF } from '../js/data/callings.js';
+import { poolFor } from '../js/data/rolls.js';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 
@@ -130,4 +131,75 @@ test('the AI values what an attack does for you', () => {
   u.x = 4; u.z = 4; g.x = 5; g.z = 4; u.mp = u.sp = 99; b.cur = u; u.moved = false; u.acted = false;
   b.runAI(u);
   assert.ok(u.acted, 'the vampire cleric acts');
+});
+
+// ---------------- Gun forms: a Gunner in a racial hunter line gets gun skills, not bow skills ----------------
+const bowOnly = (id) => ABILITIES[id]?.requires?.weapon?.every((w) => w === 'bow');
+const raceOfLine = (k) => { for (const r of CLASSES[k].req || []) { if (r.race) return r.race[0]; if (r.cls) return raceOfLine(r.cls); } return null; };
+
+test('every bow skill a racial hunter line can roll has a gun form that needs a gun, with its own name and numbers', () => {
+  const missing = [];
+  for (const [k, cl] of Object.entries(CLASSES)) {
+    if (!cl.racial || !(cl.req || []).some((r) => r.family?.includes('hunter'))) continue;
+    for (const ids of Object.values(cl.grants || {})) for (const id of ids)
+      for (const x of poolFor(raceOfLine(k), k, id, ABILITIES)) if (bowOnly(x) && !GUN_FORM_OF[x]) missing.push(`${k}: ${x}`);
+  }
+  assert.deepEqual(missing, []);
+  const names = new Set(Object.values(ABILITIES).filter((a) => !a.gunOf).map((a) => a.name));
+  for (const [base, id, a] of GUN_FORMS) {
+    const A = ABILITIES[id];
+    assert.ok(bowOnly(base), `${base} is a bow skill`);
+    assert.ok(A && A.gunOf === base && A.requires.weapon.includes('gun') && !A.requires.weapon.includes('bow'), id);
+    assert.ok(!names.has(A.name), `${id}: a name of its own`); names.add(A.name);
+    assert.equal(A.kind, ABILITIES[base].kind, `${id}: the same kind of skill`);
+    assert.ok(a.desc.includes(`${Math.round(a.power * 100)}%`) && a.desc.includes(`in place of ${ABILITIES[base].name}`), `${id}: its text`);
+  }
+});
+
+test('a Gunner Frame Gunner gets a gun skill for Volley; a Ranger keeps Volley; mixed builds follow the most levels', () => {
+  const a = make('automaton', 'gunner'); a.classes = { gunner: 4, automaton: 3, gunner_frame: 3 };
+  let k = CH.knownAbilities(a);
+  assert.ok(k.includes('grapeshot') && !k.includes('volley'), 'the automaton gunner fires Grapeshot');
+  a.rolls = { 'gunner_frame:volley': 'barrage' };
+  assert.ok(CH.knownAbilities(a).includes('rolling_fire'), 'a roll that landed on Barrage is Rolling Fire');
+  assert.equal(CH.slotPick(a, 'gunner_frame', 'volley'), 'rolling_fire', 'and the level-up roll shows the gun form');
+  const r = make('automaton', 'ranger'); r.classes = { ranger: 4, automaton: 3, gunner_frame: 3 };
+  assert.ok(CH.knownAbilities(r).includes('volley') && !CH.knownAbilities(r).includes('grapeshot'), 'an automaton ranger keeps Volley');
+  // a Birdman with both: the bow skills follow whichever has more levels, and a Ranger's own Volley never goes
+  const b = make('birdman', 'ranger'); b.classes = { ranger: 7, gunner: 6, birdman: 3, sky_archer: 3 };
+  k = CH.knownAbilities(b);
+  assert.ok(!CH.huntsWithGun(b) && k.includes('raptors_eye') && k.includes('volley') && !k.includes('falcons_shot'));
+  b.classes.gunner = 8;
+  k = CH.knownAbilities(b);
+  assert.ok(CH.huntsWithGun(b) && k.includes('falcons_shot') && k.includes('grapeshot'), 'more Gunner levels: gun forms');
+  assert.ok(k.includes('volley'), 'the Ranger\'s own Volley (Ranger level 7) stays');
+  b.classes.gunner = 7;
+  assert.equal(CH.huntsWithGun(b), false, 'a tie goes to the one taken first');
+  // Skeleton Archer's job skills too
+  const s = make('skeleton', 'gunner'); s.classes = { gunner: 3, skeleton: 3, bone_archer: 3 };
+  k = CH.knownAbilities(s);
+  assert.ok(k.includes('bone_ball') && k.includes('unshaking_shot') && !k.includes('aimed_shot'));
+});
+
+test('every gun form works in battle with a gun in hand', () => {
+  const bad = [];
+  for (const [, id, a] of GUN_FORMS) {
+    const c = make('human', 'gunner'); c.equip.main = 'musket_iron';
+    const u = unitFromChar(c, 'ally'), g = unitFromMonster('ogre', 'enemy', { lvl: 6 });
+    u.abilities.push(id); u.mp = u.sp = 99;
+    const b = new Battle({ grid: grid(), seed: 5, allies: [u], enemies: [g], inv: [] });
+    u.x = 2; u.z = 4; u.fx = 1; u.fz = 0; g.x = 5; g.z = 4; g.fx = -1; g.fz = 0;
+    b.cur = u;
+    const why = b.canUse(u, id);
+    let ok = false;
+    for (let i = 0; i < 6 && !ok; i++) { const h = g.hp; b.cur = u; u.acted = false; u.moved = false; u.cds = {}; b.act(u, id, g.x, g.z); ok = g.hp < h; }
+    if (why || !ok) bad.push(`${id}: ${why || 'did nothing'}`);
+    // and a bow in hand will not fire it
+    const d = make('human', 'gunner'); d.equip.main = 'longbow';
+    const v = unitFromChar(d, 'ally'); v.abilities.push(id); v.sp = 99;
+    const b2 = new Battle({ grid: grid(), seed: 5, allies: [v], enemies: [unitFromMonster('ogre', 'enemy', { lvl: 6 })], inv: [] });
+    b2.cur = v;
+    if (!b2.canUse(v, id)) bad.push(`${id}: fires from a bow`);
+  }
+  assert.deepEqual(bad, []);
 });

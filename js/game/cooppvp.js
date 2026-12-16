@@ -7,7 +7,7 @@
 // How it ends:
 //   - in a town (a settlement of the borderlands, or a city you walk), the loser is knocked out and comes to at the
 //     nearest inn, hurt, with nothing else lost;
-//   - anywhere else the loser dies (game/coopdeath.js): down for 3 minutes, half their coin in a pouch, and the winner
+//   - anywhere else the loser dies (game/coopdeath.js): down where they fell until they choose to wake at a temple, half their coin in a pouch, and the winner
 //     gets the one try at a piece of their gear;
 //   - running from it ends it for both.
 // The law: an attack on a player in a town is assault (game.js crime: the guards' senses, a bounty, karma), unless
@@ -69,9 +69,9 @@ export class CoopPvp {
     const g = this.g, R = this.C.person(key), name = R?.name || 'them';
     const town = this.inTown(), first = selfDefence(this.S.coopStruck, key, Date.now()), hunt = this.C.wanted?.hunting(key);
     const law = first ? `${name} attacked you first: whatever happens, it is self-defence.`
-      : hunt ? `You hold ${name}'s wanted poster. ${town ? 'In a town whoever loses is knocked out, not killed' : 'Out here whoever loses dies (down for 3 minutes; half their coin spills; the winner gets one try at their gear)'}; beat ${name} and you bring them in, the town pays you, and it is no crime.`
+      : hunt ? `You hold ${name}'s wanted poster. ${town ? 'In a town whoever loses is knocked out, not killed' : 'Out here whoever loses dies (down where they fell; half their coin spills; the winner gets one try at their gear)'}; beat ${name} and you bring them in, the town pays you, and it is no crime.`
       : town ? `This is a town: whoever loses is knocked out, not killed, and attacking ${name} here is assault, a crime the guards punish if they see it.`
-        : `Out here whoever loses dies (down for 3 minutes; half their coin spills; the winner gets one try at their gear). Killing ${name} when they did not attack you first is murder.`;
+        : `Out here whoever loses dies (down where they fell; half their coin spills; the winner gets one try at their gear). Killing ${name} when they did not attack you first is murder.`;
     g.ui.choice?.(`Attack ${name}? ${law}`, [
       { label: `Attack ${name}`, fn: () => { const why = this.attack(key); g.ui.toast(why || `You go for ${name}…`, 3000); } },
       { label: 'Leave them be', fn: () => {} },
@@ -126,7 +126,8 @@ export class CoopPvp {
       g.ui.toast?.(me ? `You got away from ${name}.` : `${name} got away.`, 4000);
     } else if (o.won) {
       g.journal(o.town ? `You beat ${name}. They are carried off to the inn.` : `You beat ${name}. They lie where they fell.`, true);
-      g.ui.toast?.(o.town ? `You beat ${name}.` : `You beat ${name}. They lie where they fell: one try at their gear is yours (Use, by them).`, 5000);
+      g.ui.toast?.(o.town ? `You beat ${name}.` : `You beat ${name}. They lie where they fell: one try at their gear is yours.`, 5000);
+      if (!o.town) this.C.death?.offerTry?.(o.other);
       // wanted, and you hold their poster: you bring them in (game/coopwanted.js), and it is no crime
       const hunt = this.C.wanted?.caught(o.other, o.town ? 'in' : 'dead');
       // killing someone who did not attack you first, outside a town: murder (game.js crime: karma; a bounty if seen)

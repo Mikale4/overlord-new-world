@@ -1,14 +1,17 @@
 // Death in a co-op world (docs/ONLINE.md, Death). In solo, dying ends the game and you load a save; a world shared with
 // others cannot be loaded back, so here you go down instead:
-//   - you lie where you fell for 3 minutes (the game's mode is 'down': you can look about, not move);
-//   - another player can raise you in that time, with Raise Dead or Resurrection cast by someone in their party who
-//     knows it and has the MP: you and the companions who fell with you get up, with no other loss;
-//   - if nobody does, you wake at the nearest temple, Injured, and the priests take their fee;
+//   - you lie where you fell (the game's mode is 'down': you can look about, not move) for as long as you choose:
+//     there is no timer, and "Wake at the temple" is there from the first moment;
+//   - while you lie there another player can raise you, with Raise Dead or Resurrection cast by someone in their party
+//     who knows it and has the MP: you and the companions who fell with you get up, with no other loss;
+//   - when you choose to wake instead, you come to at the nearest temple, Injured, and the priests take their fee;
 //   - half the coin you carried drops where you fell, in a pouch anyone can pick up (the world's shared part,
 //     S.coopPouches: the host's game decides who got it when two reach for it at once);
 //   - one player gets one try at one piece of what you wear: whoever beat you, or, when it was monsters, the first
 //     player to reach you. The chance falls with the piece's rarity (LOOT_CHANCE). After a try, your gear cannot be
-//     tried for again for one real hour. Your bag, and the companions who fell with you, cannot be looted;
+//     tried for again for one real hour. Your bag, and the companions who fell with you, cannot be looted. Waking at
+//     once does not cheat a player who beat you of their try: it is theirs for OWED_MS more (S.coopOwed), and their
+//     game offers it as soon as the fight is over;
 //   - dying never costs experience or levels.
 // Your game decides everything about you (whether a try is allowed, what it rolls): the others only ask.
 import * as CH from '../rpg/character.js';
@@ -17,7 +20,7 @@ import { ABILITIES } from '../data/abilities.js';
 import { THREE } from '../render/renderer.js';
 import { fmtCoins } from '../core/math.js';
 
-export const DOWN_MS = 3 * 60 * 1000; // how long you lie where you fell
+export const OWED_MS = 2 * 60 * 1000; // a player who beat you keeps their one try at your gear this long after you wake
 export const LOOT_COOL_MS = 60 * 60 * 1000; // after a try at your gear, none again for this long (real time)
 export const DROP = 0.5; // of the coin you carry, what drops in the pouch
 export const FEE_EACH = 40; // the priests' fee, for each of you they take in (as the capital's temple asks: rpg/travel.js)
@@ -68,8 +71,8 @@ export class CoopDeath {
     C.on('d.take', (from, m) => this.gotTake(from, m));
     C.on('d.got', (from, m) => this.gotPouch(m));
     (C.tags ||= []).push((a) => {
-      const D = this.g.S?.coopDown;
-      if (!D) return;
+      const D = this.g.S?.coopDown, O = this.owed;
+      if (!D) { if (O) a.dowe = O.by; return; }
       a.dn = 1; a.dby = D.by || ''; a.dfirst = D.first || ''; a.drolled = D.rolled ? 1 : 0;
       if ((this.g.S.coopLootCool || 0) > Date.now()) a.dcool = 1;
     });
@@ -79,6 +82,8 @@ export class CoopDeath {
   get S() { return this.g.S; }
   chance(id) { return lootChance(id); }
   get down() { return this.S?.coopDown || null; }
+  // the try at your gear a player who beat you still has, after you woke: { by, until } or null
+  get owed() { const O = this.S?.coopOwed; return O && O.until > Date.now() ? O : null; }
 
   // ------------------------------------------------------------------ going down
   // Your side lost a fight in a co-op world (Game.defeat): down where you stand. o.by: the player who beat you.
@@ -86,10 +91,10 @@ export class CoopDeath {
     const g = this.g, S = this.S, p = g.player.body.pos, now = Date.now();
     const lost = dropOf(S.coin);
     if (lost) { S.coin -= lost; this.dropPouch(lost, p); }
-    S.coopDown = { since: now, until: now + DOWN_MS, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), map: this.C.mapId(), by: o.by || null, byName: o.byName || null, first: null, rolled: false, lost };
+    S.coopDown = { since: now, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), map: this.C.mapId(), by: o.by || null, byName: o.byName || null, first: null, rolled: false, lost };
     for (const c of g.partyChars()) { c.hp = 0; }
     const foe = o.byName || battle?.units?.find((u) => u.side === 'enemy')?.name || 'your enemies';
-    g.journal(`You fell to ${foe}${lost ? ` and ${fmtCoins(lost)} spilled from your purse` : ''}. Another player can raise you; if nobody does, you wake at the temple.`, true);
+    g.journal(`You fell to ${foe}${lost ? ` and ${fmtCoins(lost)} spilled from your purse` : ''}. Another player can raise you while you lie here, or you can wake at the temple whenever you choose.`, true);
     this.enter();
     setTimeout(() => g.autosave?.('down', true), 0);
   }
@@ -104,30 +109,31 @@ export class CoopDeath {
     g.ui.showHUD?.();
     this.bar();
   }
-  // (Game.updateExplore, every frame) back to lying down after a menu, or a load; up at the temple when the time is up
+  // (Game.updateExplore, every frame) back to lying down after a menu, or a load. No timer: you lie here until someone
+  // raises you or you choose to wake at the temple.
   frame() {
     const g = this.g, D = this.down;
     if ((this.pT = (this.pT || 0) + 1) % 30 === 0) this.drawPouches();
     if (!D) { if (g.mode === 'down') { g.mode = 'explore'; g.ui.coopDownBar?.(null); } return; }
     if (g.mode === 'explore') this.enter();
     if (g.mode !== 'down') return;
-    if (Date.now() >= D.until) { this.wake(); return; }
     this.barT = (this.barT || 0) + 1;
     if (this.barT % 15 === 0) this.bar();
   }
   bar() {
     const D = this.down;
     if (!D) { this.g.ui.coopDownBar?.(null); return; }
-    const s = Math.max(0, Math.ceil((D.until - Date.now()) / 1000));
-    const left = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const alone = !this.C.online || !this.C.people().length;
-    this.g.ui.coopDownBar?.({ text: `You are down. Another player can raise you with Raise Dead or Resurrection. You wake at the temple in ${left}.`, wake: alone && !D.by });
+    this.g.ui.coopDownBar?.({ text: alone ? 'You are down. Wake at the temple when you are ready.' : 'You are down. Another player can raise you with Raise Dead or Resurrection, or wake at the temple when you are ready.', wake: true });
   }
-  // Nobody raised you: you come to at the nearest temple, Injured, and pay the priests what you can of their fee.
+  // You chose to wake: you come to at the nearest temple, Injured, and pay the priests what you can of their fee.
   wake() {
-    const g = this.g, S = this.S, D = this.down;
+    const g = this.g, S = this.S, D = this.down, now = Date.now();
     if (!D) return;
     S.coopDown = null;
+    // a player who beat you and has not had their try at your gear keeps it a little longer
+    const owed = D.by && !D.rolled && !((S.coopLootCool || 0) > now);
+    S.coopOwed = owed ? { by: D.by, byName: D.byName || null, until: now + OWED_MS } : null;
     if (g.tomb) g.leaveTomb('carne');
     const where = this.temple();
     if (where) g.placePlayer(where.at, where.yaw);
@@ -138,7 +144,7 @@ export class CoopDeath {
     g.player.state = 'idle';
     g.ui.coopDownBar?.(null);
     g.refreshPlayerModel?.();
-    g.journal(`You wake ${where ? where.text : 'where you fell'}, badly hurt.${fee ? ` The priests took ${fmtCoins(fee)} for their trouble.` : ''}`, true);
+    g.journal(`You wake ${where ? where.text : 'where you fell'}, badly hurt.${fee ? ` The priests took ${fmtCoins(fee)} for their trouble.` : ''}${owed ? ` ${String(D.byName || 'Whoever beat you').slice(0, 30)} may still try for one piece of your gear for ${Math.round(OWED_MS / 60000)} minutes.` : ''}`, true);
     g.ui.toast?.(`You wake ${where ? where.text : 'where you fell'}, Injured.`, 5000);
     setTimeout(() => g.autosave?.('woke', true), 0);
   }
@@ -199,17 +205,20 @@ export class CoopDeath {
     return null;
   }
   gotRoll(from, m) {
-    const S = this.S, D = this.down, now = Date.now();
+    const S = this.S, O = this.owed, now = Date.now();
+    // down, or awake with the try still owed to the one who beat you
+    const D = this.down || (O && O.by === from ? { by: O.by, first: null, rolled: false } : null);
     const why = rollProblem(D, from, now, S.coopLootCool || 0);
     const id = S.player.equip?.[m.slot];
     if (why || !id || !LOOT_SLOTS.includes(m.slot)) { this.C.send(from, { k: 'd.loot', ok: false, why: why || 'They are not wearing that now.' }); return; }
     D.rolled = true; D.first ||= from;
+    S.coopOwed = null;
     S.coopLootCool = now + LOOT_COOL_MS;
     const chance = lootChance(id), won = Math.random() < chance;
     if (won) {
       S.player.equip[m.slot] = null;
       this.g.refreshPlayerModel?.();
-      this.g.journal(`${this.C.nameOf(from)} took your ${ITEMS[id]?.name || id} while you lay there.`, true);
+      this.g.journal(`${this.C.nameOf(from)} took your ${ITEMS[id]?.name || id}${this.down ? ' while you lay there' : ''}.`, true);
     } else this.g.journal(`${this.C.nameOf(from)} tried to take your ${ITEMS[id]?.name || id}, and could not.`, true);
     this.C.send(from, { k: 'd.loot', ok: true, won, id, chance });
   }
@@ -285,6 +294,10 @@ export class CoopDeath {
 
   // ------------------------------------------------------------------ every second or so
   tick() {
+    // you beat a player: your one try at their gear, offered as soon as you are back from the fight
+    const F = this.offer, g = this.g;
+    if (F && (Date.now() > F.until || F.shown)) this.offer = null;
+    else if (F && g.mode === 'explore') { F.shown = true; g.ui.coopLoot?.(F.key); }
     const D = this.down;
     if (!D || !this.C.online) return;
     // the first player to reach you, when monsters put you down, gets the one try at your gear
@@ -298,8 +311,12 @@ export class CoopDeath {
   }
 
   // ------------------------------------------------------------------ the player menu
+  // (cooppvp.js) you beat `key`: offer the try at their gear when the fight's screens are closed
+  offerTry(key) { this.offer = { key, until: Date.now() + OWED_MS }; }
   menu(key, R) {
     const a = R.av;
+    // they woke at the temple, but you beat them and have not had your try
+    if (!a?.dn && a?.dowe && a.dowe === this.C.meKey && !this.down) return [{ label: `Try to take something ${R.name} is wearing (one try)`, danger: true, fn: () => this.g.ui.coopLoot?.(key) }];
     if (!a?.dn || this.down) return [];
     const out = [], name = R.name;
     for (const r of raisers(this.g.partyChars())) {

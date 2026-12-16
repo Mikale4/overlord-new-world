@@ -7,7 +7,7 @@
 
 import { RACE_CLASS, rcId, modsText, ENERGY } from './raceclass.js';
 import { TRAITS } from '../rpg/traits.js';
-import { FORMS } from './callings.js';
+import { FORMS, GUN_FORMS } from './callings.js';
 import { CANON_SPELLS, CANON_MARTIAL } from './canon_magic.js';
 import { ROLL_SKILLS, ROLL_SWAPS } from './roll_skills.js';
 import { KIN_SKILLS } from './roll_kin.js';
@@ -415,6 +415,8 @@ for (const [race, fams] of Object.entries(RACE_CLASS)) for (const [fam, f] of Ob
 // Racial abilities in the shape of your calling (data/callings.js): the form a racial class's ability takes
 // when most of your job levels are in one kind of job.
 for (const [base, calling, id, a] of FORMS) ABILITIES[id] = { ...a, formOf: base, calling };
+// The gun forms of the racial hunter lines' bow skills, for those who hunt with a gun (data/callings.js GUN_FORMS).
+for (const [base, id, a] of GUN_FORMS) ABILITIES[id] = { ...a, gunOf: base };
 
 // Battle statuses (combat.js applies them; the names and help text live here so the UI and skill text agree).
 export const STATUS_NAMES = {

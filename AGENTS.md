@@ -160,6 +160,16 @@ Done, and deployed:
   `Game.makeRoom` frees space when a save still doesn't fit, and only drops things that can be had again.
   **Read and write saves only through `localsave.js` (get/json/set), never `localStorage.getItem`**: a raw read now
   gets packed text. `game.js` store, `coop.js` store, `coopvote.js` and `account.js` already do.
+- Gun forms (owner's request: "swap volley for a gun skill"). Racial hunter lines rolled bow-only skills a Gunner
+  can't fire: Gunner Frame and Sky Archer level 3 (Volley's roll), Sky Archer level 1 and Skeleton Archer levels 1
+  and 3. `data/callings.js GUN_FORMS` gives each a gun form; `character.js callingSwap` uses it when `huntsWithGun`
+  (more Gunner than Ranger levels, a tie to the one taken first). `knownAbilities` no longer drops a job class's
+  own skill when a racial copy takes a form (a Ranger's Volley stays). Tests in `tests/callings.test.mjs`. A new
+  bow-only racial hunter roll needs a gun form, or that test fails.
+- Co-op death has no timer now (owner's request). Down, you lie there until raised or until you press "Wake at the
+  temple now", shown at once. A player who beat you keeps their one gear try for `OWED_MS` (2 minutes) after you
+  wake (`S.coopOwed`, tag `dowe`), and their game offers it as soon as they're back from the fight
+  (`CoopDeath.offerTry`, from `cooppvp.js`).
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

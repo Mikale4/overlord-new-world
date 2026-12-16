@@ -541,7 +541,7 @@ export function installCoopUI(UI) {
   // One try at one piece a fallen player is wearing (game/coopdeath.js): the better the piece, the harder to take.
   P.coopLoot = function coopLoot(key) {
     const g = this.g, C = g.coop, R = C.person(key);
-    if (!R?.av?.dn) return;
+    if (!R?.av?.dn && !(R?.av?.dowe && R.av.dowe === C.meKey)) return;
     const D = C.death, slots = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
     const pieces = Object.entries(R.char?.equip || {}).filter(([, id]) => ITEMS[id]).map(([slot, id]) => ({ slot, id, chance: D.chance(id) }));
     g.mode = 'menu';

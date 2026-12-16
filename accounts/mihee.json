@@ -6,19 +6,19 @@
  "slots": {
   "1": {
    "meta": {
-    "name": "Maya",
-    "lvl": 8,
+    "name": "Minya",
+    "lvl": 1,
     "race": "Ghost",
-    "date": "5th of the Lower Fire Month",
-    "time": "11:39 pm",
-    "day": 5,
-    "real": 1797456895391,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxqnfctb43de11"
+    "date": "1st of the Lower Fire Month",
+    "time": "7:11 am",
+    "day": 1,
+    "real": 1797457726485,
+    "place": "Carne Village",
+    "ver": "mxqnx6398bf192"
    },
-   "ver": "mxqnfctb43de11",
-   "real": 1797456895391,
-   "dsha": "9ba916ddab08e313000370c1a0486e6ed1974df1"
+   "ver": "mxqnx6398bf192",
+   "real": 1797457726485,
+   "dsha": "fc3120138b172f9f82544af6b44366cd821b721d"
   },
   "2": {
    "meta": {

@@ -62,6 +62,22 @@
     "lvl": 1,
     "race": "Werewolf",
     "date": "1st of the Lower Fire Month",
+    "time": "7:51 am",
+    "day": 1,
+    "real": 1797376706280,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxpbomi0679199"
+   },
+   "ver": "mxpbomi0679199",
+   "real": 1797376706280,
+   "dsha": "9fb523c9b9da7f42a555f14e9197b7b3a72afb7e"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Crimson",
+    "lvl": 1,
+    "race": "Werewolf",
+    "date": "1st of the Lower Fire Month",
     "time": "7:19 am",
     "day": 1,
     "real": 1797374230279,
@@ -71,22 +87,6 @@
    "ver": "mxpa7k07e7ec1c",
    "real": 1797374230279,
    "dsha": "f509f580ff96c3e709209c7f40423b9fd214a34e"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Crimson",
-    "lvl": 1,
-    "race": "Werewolf",
-    "date": "1st of the Lower Fire Month",
-    "time": "7:15 am",
-    "day": 1,
-    "real": 1797373885683,
-    "place": "Carne Village",
-    "ver": "mxpa0643499716"
-   },
-   "ver": "mxpa0643499716",
-   "real": 1797373885683,
-   "dsha": "33d47464f116d1853b9112801ad2f987a47c0fa3"
   }
  }
 }

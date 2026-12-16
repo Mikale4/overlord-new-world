@@ -145,6 +145,9 @@ Done, and deployed:
     `tests/coopbattle.test.mjs`.
   - The owner's message about a bug "with 3 of us" (two players and a hired NPC) was cut off. In testing, a two-player
     fight with a hired companion played the same on both games with no desync. Ask the owner what they saw.
+- Battle AI and charm: Auto no longer strikes a foe it has just charmed or put to sleep while another foe is still
+  fighting (`battleai.js wakeLoss`, used in `actionValue` and for thrown flasks). Charm and sleep break on damage, so
+  hitting a held foe threw the charm away. In this game a charmed foe loses its turns; it does not attack its own side.
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

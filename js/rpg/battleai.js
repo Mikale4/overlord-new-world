@@ -677,6 +677,8 @@ export const BattleAI = {
         if (ab.dtype === 'fire' && this.groundAt(x, z)?.type === 'brambles') v += 8;
         if (C.taunter && t !== C.taunter) v *= 0.3;
         v *= clamp(1 + this.threat(u, t, ox, oz) / 80, 0.5, 2);
+        // a charmed or sleeping foe that this blow leaves standing wakes up (wakeLoss)
+        if (ab.power && exp > 0 && exp < t.hp * 0.95) v -= this.wakeLoss(t, C, v);
         // the counters it walks into: fewer if the blow kills; weighed more the more it is hurt, and heavily if they could
         // kill it
         if (out.risk) v -= out.risk * (exp >= t.hp ? 0.35 : 1) * clamp(0.45 + (1 - C.hpF) * 0.8, 0.45, 1.25) + (out.risk >= u.hp ? 15 : 0);
@@ -754,6 +756,21 @@ export const BattleAI = {
     if (r == null || r >= 0) return 0;
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
     return (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * hits * -r;
+  },
+  // What waking foe t costs: a charmed or sleeping foe sits out its turns until something hurts it (combat.js: any blow
+  // but a lingering one ends both). It cannot dodge or answer, so Auto charmed a foe and then cut at it, throwing the
+  // charm away. While another foe is still fighting, the blow is worth half (that foe is next), less the turns the hold
+  // would still have kept it out, each worth the blow it strikes instead. With every foe held, only a little, so the
+  // first to be struck is the one about to wake anyway. v: what the blow is worth to t.
+  wakeLoss(t, C, v = 0) {
+    const held = (f) => f.statuses.find((st) => st.id === 'charm' || st.id === 'sleep');
+    const h = held(t);
+    if (!h) return 0;
+    const turns = Math.min(3, h.turns + (h.fresh ? 1 : 0));
+    let blow = 0;
+    for (const f of C.friends) if (f.alive && this.hostile(t, f)) blow = Math.max(blow, this.expectedHit(t, f));
+    if (!C.foes.some((f) => f !== t && f.alive && !held(f))) return blow * Math.max(0, turns - 1) * 0.3;
+    return v * 0.5 + 10 + blow * turns;
   },
   // MP and SP are worth more as they run out.
   // A summon is worth, for every body it brings, what that body will hit these foes for over the turns it lasts, plus
@@ -930,6 +947,7 @@ export const BattleAI = {
               if (d <= 0) continue;
               hit++; if (d >= g.hp) kills++;
               v += Math.min(d, g.hp) + (d >= g.hp ? 12 + this.dps(g) * 2 : 0);
+              if (d < g.hp * 0.95) v -= this.wakeLoss(g, C, Math.min(d, g.hp)); // a charmed or sleeping foe the flask wakes
               if (U.status) v += this.statusValue(u, g, U.status[0], U.status[1], U.status[2], U.status[3], C);
             }
             if (hit < 2 && !kills) continue; // keep flasks for a crowd or a finishing throw

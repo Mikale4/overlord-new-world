@@ -2262,6 +2262,13 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     little less if only all the foes round them together could. Auto never makes a zombie of a fallen friend with
     Animate Dead (from Necromancer); that would take the body nobody could then raise. (A caster with both used to
     animate a fallen teammate's body rather than raise them.)
+  - **Auto leaves a charmed or sleeping foe alone while another foe is still fighting** (rpg/battleai.js wakeLoss;
+    tests/battleai.test.mjs). Charm and sleep end on the first blow that hurts (a poison or burn ticking does not
+    end them), so a blow that leaves a held foe standing gives back the turns it would have sat out. Auto counts those
+    turns, each worth the blow that foe would strike, as a loss, and goes for the foes still fighting. It still hits a
+    held foe it can kill with the blow, or one caught in a spread with others when that is worth more. When every foe
+    is held, it strikes the one whose charm or sleep ends soonest. (Auto used to charm a foe and then cut at it at
+    once, since a held foe can neither dodge nor answer.) Charmed foes lose their turns; they do not fight for you.
   - **Healing on Auto waits for need.** A healer mends someone below half health, or someone the foes could knock
     under about a third before their next turn. Above two thirds a heal is worth little, and above 85% nobody is topped
     up at all unless they could be dropped under a quarter. A summon that fades in a turn or two is barely worth a

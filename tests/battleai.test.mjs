@@ -196,3 +196,33 @@ test('dodging is weighed against the blows coming in, not the spells: no Evasion
   const vsBlows = b2.statusValue(t2, t2, 'eva_up', 1, 2, 30, { foes: wolves, look: false }, null);
   assert.ok(vsBlows > 0 && vsSpells < vsBlows * 0.25, `against spells ${vsSpells.toFixed(1)}, against blows ${vsBlows.toFixed(1)}`);
 });
+
+// Charm and sleep end on the first blow that hurts (combat.js), so a held foe is left alone while another is fighting.
+// (Auto charmed a foe and then cut at it, since it could neither dodge nor answer.)
+test('Auto strikes the foe still fighting, not the one it just charmed or put to sleep', () => {
+  for (const sid of ['charm', 'sleep']) {
+    const w = ally('warrior', 4);
+    const [held, awake] = [0, 1].map(() => unitFromMonster('goblin', 'enemy', { lvl: 4 }));
+    held.hp = held.maxHp = awake.hp = awake.maxHp = 200;
+    held.hp = 90; // hurt, and unable to dodge or answer: the easier target, before
+    held.statuses.push({ id: sid, turns: 2, fresh: true });
+    const b = setup([w], [held, awake], [[w, 6, 5], [held, 5, 6, 0, -1], [awake, 7, 6, 0, -1]]);
+    turnOf(b, w);
+    b.runAI(w);
+    const a = acts(b, w);
+    assert.ok(a.length, sid + ': it acted');
+    assert.equal(a[0].tuid, awake.uid, sid + ': struck the foe still fighting');
+    assert.ok(held.statuses.some((s) => s.id === sid), sid + ': the held foe is still held');
+  }
+});
+
+test('with every foe held, Auto still finishes the fight', () => {
+  const w = ally('warrior', 4);
+  const g = unitFromMonster('goblin', 'enemy', { lvl: 4 });
+  g.hp = g.maxHp = 200;
+  g.statuses.push({ id: 'charm', turns: 2, fresh: true });
+  const b = setup([w], [g], [[w, 6, 5], [g, 6, 6, 0, -1]]);
+  turnOf(b, w);
+  b.runAI(w);
+  assert.ok(acts(b, w).length, 'it struck the only foe there is');
+});

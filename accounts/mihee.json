@@ -7,18 +7,18 @@
   "1": {
    "meta": {
     "name": "Maya",
-    "lvl": 5,
+    "lvl": 7,
     "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "10:07 pm",
-    "day": 2,
-    "real": 1797454752295,
-    "place": "Carne Village",
-    "ver": "mxqm5f6v262d3e"
+    "date": "3rd of the Lower Fire Month",
+    "time": "4:23 pm",
+    "day": 3,
+    "real": 1797456013940,
+    "place": "Proving Ground",
+    "ver": "mxqmwgokbc8bd5"
    },
-   "ver": "mxqm5f6v262d3e",
-   "real": 1797454752295,
-   "dsha": "c83e9585ee53147b8a68951f74a4ef6f4730b2c6"
+   "ver": "mxqmwgokbc8bd5",
+   "real": 1797456013940,
+   "dsha": "360c578c340a1501dd02d5d73793c325c01ab716"
   },
   "auto": {
    "meta": {

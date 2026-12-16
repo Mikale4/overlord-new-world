@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 5,
+    "lvl": 7,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "5:29 pm",
+    "time": "5:55 pm",
     "day": 1,
-    "real": 1797459318526,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxqovaim5dfe28"
+    "real": 1797459506800,
+    "place": "Eastern Hills",
+    "ver": "mxqozbsg0af495"
    },
-   "ver": "mxqovaim5dfe28",
-   "real": 1797459318526,
-   "dsha": "596ccdef30db121be9b7fee4f40064aecadb2f90"
+   "ver": "mxqozbsg0af495",
+   "real": 1797459506800,
+   "dsha": "ffd50ce4973e41add790e1d191098a39f5f71acf"
   },
   "auto2": {
    "meta": {

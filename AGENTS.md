@@ -77,6 +77,7 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 | `js/ui/ui.js` | all menus and screens (large): creation, Character tab, level-up, roll pop-up, shops |
 | `js/rpg/character.js` | characters: classes, levels, known abilities, derived stats, rolls, callings |
 | `js/rpg/combat.js`, `js/rpg/battleai.js` | turn-based battle rules and the Auto / enemy AI |
+| `js/data/spiritualist.js`, `js/rpg/worship.js` | the Spiritualist archetype class: its data, and its gathering prayers and chants in battle (a Battle mixin) |
 | `js/data/` | all game data: `races.js`, `classes.js`, `abilities.js`, `items.js`, `monsters.js`, story recruits, Nazarick's people |
 | `js/data/rolls.js` + `roll_skills.js`, `roll_kin.js`, `roll_racial.js` | rolled skills (see below) |
 | `js/data/callings.js`, `js/data/raceclass.js` | racial skill forms per calling; race × class features and energy swaps |
@@ -191,6 +192,34 @@ Done, and deployed:
   save, then the normal `resumeSharedWorld`). `claimWorld` now returns `snapshot` too. Local (unshared) worlds
   can't be reached this way. Tests in `tests/worldindex.test.mjs` run the real `SharedWorld` over an in-memory
   table. If the Worker is ever changed, keep the `ix…` records working (or move the list to an endpoint).
+
+- **The Spiritualist** (owner's design, built to it; README → *The Spiritualist*; all this game's own). A human-only
+  archetype class: `CLASSES.spiritualist` (tier `'archetype'`, max 60, `casterMult: 0.5`). Its requirements are
+  human, Cleric 15, Bard 15 and Priest 10, and the new requirement kind `{pure: [...]}`: no levels in any class
+  not listed (`character.js checkReq`). Once it has a level, `classStatus` locks every other class.
+  - Data: `js/data/spiritualist.js`. It has 66 abilities (school `'worship'`, `worship: 'prayer'|'chant'`),
+    `SPIRIT_POOLS` (22 slots, each rolling 3), `SPIRIT_GRANTS`, `CHARGE` (×1/×2.2/×3.6, MP ×1/×1.6/×2.2, lasts
+    2/3/4), `chargeCost` and `BREAKS`. It is merged into `ABILITIES` and `POOLS`.
+  - Stats: `derived().worship` (0.6 × Healing power + 0.6 × Presence) and `derived().wor` (passives with
+    `mods.when: 'worship'`, which work only while gathering).
+  - Battle: `js/rpg/worship.js`, mixed into `Battle`. `act` sends worship abilities to `beginWorship(u, id, x, z,
+    {charge})`. `startTurn` calls `worshipTick`, which kneels or dances on, or `landWorship`. `this.wl`
+    (`worshipLanding`) holds the landing's strength while it resolves, and `attackCalc`, `spellPower` and `forecast`
+    read it. Breaks come through `worshipShaken`: `applyStatus` with `BREAKS`, `push` and freezing.
+    `stopWorship` gives a sustain turn back. `worshipMarks()` lists the marks on the ground.
+  - AI: `battleai.js bestPlan` adds `worshipPlans`, valued per turn spent, with the risk of a break per turn
+    (`worshipRisk`). Foes value breaking one (`worshipStake` in `statusValue` and `actionValue`) and step out of marks
+    (`posValue` with `C.marks`). `aiChantStep` moves a dancer.
+  - View: `battleview.js choose` opens a charge picker (mode `'charge'`; keys 1-3). Orders carry `charge`, and there
+    is a new op `'break'`. `keepsKneeling` keeps a kneeling player's turn open for *Keep praying / Stop praying*.
+    Marks are drawn in `syncGround` (vfx types `wmark`, `wmarks`, `sanctuary`). A unit at prayer is drawn kneeling.
+  - Five names in the owner's design clashed with existing skills (display names must be unique), so the
+    Spiritualist's versions are named differently: Mending Prayer → Prayer for the Wounded, Clear Mind → Untroubled
+    Mind, War Hymn → Hymn of the Host, Wrath of Heaven → Wrath from on High, Judgement → Last Judgement. The
+    existing skills keep their names.
+  - Also fixed: a battle could hang after using a targeted skill that ended the turn (renderUI drew target mode with
+    `sel` already cleared). `applyOrder` now goes back to idle mode first.
+  - Tests: `tests/spiritualist.test.mjs`.
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

@@ -3,7 +3,10 @@
 // Everything advances with the battle view's own clock, so impact freezes and slow motion slow it too.
 import { THREE } from './renderer.js';
 
-const GROUND_COL = { fire: 0xff6a1a, holy: 0xffe8a0, unholy: 0x7a2ad0, spirit: 0x5ad8c8 };
+// wmark: the mark of a Spiritualist's prayer gathering on the ground, that foes can see and step out of; wmarks: one
+// that will be made sanctuary; sanctuary: ground that is (rpg/worship.js)
+const GROUND_COL = { fire: 0xff6a1a, holy: 0xffe8a0, unholy: 0x7a2ad0, spirit: 0x5ad8c8, sanctuary: 0xfff4d0, wmark: 0xffc63a, wmarks: 0xa8e0ff };
+const GLOW_GROUND = new Set(['fire', 'holy', 'unholy', 'spirit', 'sanctuary', 'wmark', 'wmarks']);
 export const ELEM = {
   sonic: 0xff9ad8, spirit: 0x8af0e0, fire: 0xff7a2a, holy: 0xfff0a0, negative: 0x9a4aff, arcane: 0x7ab0ff, lightning: 0xd8ecff, acid: 0x9aff3a, cold: 0xa8f0ff,
   pierce: 0xe8e0d0, slash: 0xf4f4ff, blunt: 0xffe0b0, poison: 0x7ae05a, bleed: 0xd02020, true: 0xffffff, nature: 0x8ad050, weapon: 0xf4f4ff,
@@ -205,7 +208,7 @@ export class VFX {
   // --------------------------------------------------------------- ground hazards
   // cells: [{x, y, z, type}] in world coordinates (cell centres, y = floor).
   setGround(cells) {
-    const want = new Map(cells.map((c) => [c.x + ',' + c.z, c]));
+    const want = new Map(cells.map((c) => [c.key || c.x + ',' + c.z, c]));
     for (const [k, g] of this.groundFx) {
       const w = want.get(k);
       if (!w || w.type !== g.type) { if (g.obj) { this.scene.remove(g.obj); g.dispose?.(); } this.groundFx.delete(k); if (g.type === 'fire' && w?.type !== 'fire') this.burst(g.pos.clone().setY(g.pos.y + 0.3), 8, { col: 0x5a5a5a, glow: false, up: 1.5, g: -0.5, speed: 0.6, life: 1, size: 0.14 }); }
@@ -232,10 +235,10 @@ export class VFX {
         this.scene.add(grp);
         g.obj = grp; g.grow = 0;
         g.dispose = () => { geo.dispose(); for (const m of mats) m.dispose(); };
-      } else if (c.type === 'fire' || c.type === 'holy' || c.type === 'unholy' || c.type === 'spirit') {
+      } else if (GLOW_GROUND.has(c.type)) {
         const mat = new THREE.MeshBasicMaterial({ map: glowTex, color: GROUND_COL[c.type], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.6 });
         const geo = new THREE.PlaneGeometry(1.15, 1.15);
-        const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.copy(pos); m.position.y += 0.07;
+        const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.copy(pos); m.position.y += c.type === 'wmark' || c.type === 'wmarks' ? 0.09 : 0.07;
         this.scene.add(m);
         g.obj = m; g.mat = mat;
         g.dispose = () => { geo.dispose(); mat.dispose(); };
@@ -266,6 +269,10 @@ export class VFX {
         g.mat.opacity = 0.32 + Math.sin(time * 3 + P.x) * 0.08;
         const mote = g.type === 'holy' ? 0xfff0b0 : g.type === 'unholy' ? 0xa86aff : 0xb0fff0;
         while (g.acc > 0.16) { g.acc -= 0.16; this.p({ x: P.x + rnd(-0.4, 0.4), y: P.y + 0.1, z: P.z + rnd(-0.4, 0.4), vy: rnd(0.4, 0.9) * (g.type === 'unholy' ? 0.5 : 1), g: 0, drag: 0.2, life: rnd(0.9, 1.5), size: 0.06, size1: 0.01, col: mote }); }
+      } else if (g.type === 'wmark' || g.type === 'wmarks' || g.type === 'sanctuary') {
+        // a mark breathes as the prayer gathers; sanctuary only glows, softly
+        g.mat.opacity = g.type === 'sanctuary' ? 0.28 + Math.sin(time * 1.6 + P.x * 0.7) * 0.05 : 0.38 + Math.sin(time * 4.2 + (P.x + P.z) * 0.6) * 0.16;
+        while (g.acc > 0.3) { g.acc -= 0.3; this.p({ x: P.x + rnd(-0.4, 0.4), y: P.y + 0.12, z: P.z + rnd(-0.4, 0.4), vy: rnd(0.5, 1.2), g: 0, drag: 0.3, life: rnd(0.7, 1.2), size: 0.05, size1: 0.01, col: GROUND_COL[g.type] }); }
       } else if (g.type === 'brambles' || g.type === 'bones') {
         if (g.grow < 1) { g.grow = Math.min(1, g.grow + dt * 4); g.obj.scale.setScalar(easeOut(g.grow)); }
       } else if (g.type === 'smoke') {

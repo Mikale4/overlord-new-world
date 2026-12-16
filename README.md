@@ -906,6 +906,67 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       Undying: one save from each);
     - Spirit Storm, cold damage to an area.
   The battle AI plays both. Their kits, skills and numbers are this game's own (see *Not finished yet*).
+- **The Spiritualist** is an archetype class, and it is this game's own (see *Not finished yet*). Only a **human**
+  can take it, and only one who has **maxed Cleric (15), Bard (15) and Priest (10)** and has no level in any other
+  class (the Codex of Unmaking can undo the others). It takes levels 41 to 100 (60 levels). From its first level on,
+  every level left goes to it: no other class can be taken.
+  - Per level: 7 HP, 6 MP, 1 SP; Wisdom and Charisma grow most (0.4 each), then Constitution (0.15) and Dexterity
+    (0.05). Light armour, simple weapons. It counts as half a divine caster level per level (divine caster level 55,
+    tier 8, at level 100), but it learns no spells of its own.
+  - It works from **Worship power**: 60% of Healing power plus 60% of Presence. The character sheet shows it.
+  - Every slot rolls 3 options, like every other class. Passives marked * work **only while a prayer or chant of
+    yours is gathering**.
+
+    | Level | The roll |
+    |---|---|
+    | 1 | Smite of Heaven / Lance of Dawn / Searing Psalm |
+    | 1 | Chant of Courage / Chant of the Steadfast / Chant of Quickening |
+    | 3 | Kneeling Ward* / Patient Faith* / Hallowed Ground* |
+    | 6 | Prayer for the Wounded / Prayer of Renewal / Prayer of Cleansing |
+    | 9 | Ecstatic Dance* / Rhythm of the Spheres* / Joyful Noise* |
+    | 12 | Hymn of Rebuke / Thunder Psalm / Dirge for the Dead |
+    | 15 | Pillar of Judgement / Rain of Lights / Sun's Verdict |
+    | 18 | Communion* / Fervour* / Devout Endurance* |
+    | 21 | Chant of Rest / Anthem of Life / Choral Shelter |
+    | 24 | Binding Prayer / Silencing Litany / Prayer of Awe |
+    | 27 | Unbroken Faith / Unshaken Voice / Untroubled Mind (these guard the prayer itself) |
+    | 30 | Benediction / Grace of Heaven / Sanctuary |
+    | 33 | Discord of the Spheres / Lament / Hymn of Shame |
+    | 36 | Shelter of the Kneeling* / Chorus* / Rapture |
+    | 39 | Prayer of Return / Intercession / Requiem |
+    | 42 | Exaltation / Hymn of the Host / Battle Psalm |
+    | 45 | Wrath from on High / Starfall Prayer / Last Judgement |
+    | 48 | Devotion's Echo / Fulfilment / Overflowing Grace |
+    | 51 | Psalm of Two Edges / Hymn of Dawn / Exultation |
+    | 54 | Swelling Voice / Far Prayer / Hallowed* |
+    | 57 | Final Verdict / Banishment / Unmaking Light |
+    | 60 | Miracle / Choir of Heaven / Descent of Light (once a battle, always gathered 3 turns) |
+
+  - **Prayers and chants gather.** You choose to gather one for 1, 2 or 3 turns. Beginning it is your action for the
+    turn, and you pay its MP then. It lands at the start of the turn when the gathering ends, and then you take that
+    turn as usual.
+
+    | Gathered | Strength | MP | What it leaves lasts |
+    |---|---|---|---|
+    | 1 turn | ×1 | ×1 | 2 turns |
+    | 2 turns | ×2.2 | ×1.6 | 3 turns |
+    | 3 turns | ×3.6 | ×2.2 | 4 turns |
+
+    On the turns between, a **prayer** kneels (no moving, no acting) and a **chant** dances (you can move, but not
+    act). You can **stop** on your own turn: its MP is lost, and a turn it took is given back to you. Stun, sleep,
+    frost, charm, fear and silence **break** either one, and being knocked back breaks a prayer. A broken one loses its
+    MP. Damage alone breaks neither. You can only gather one at a time.
+  - **Where it lands.** A prayer on one foe or friend follows them. If they are gone when it lands, it turns to
+    another in reach. A prayer on a spot leaves a **mark of light** on the ground that everyone can see, and it strikes
+    only the foes still standing in it (foes step out of it if they can). A chant lands round wherever the dancer
+    stands when it ends.
+  - **In battle:** choosing one asks how many turns to gather (with the MP of each). The forecast shows what it will
+    do as gathered. On a turn you kneel, the bar offers *Keep praying* or *Stop praying*. The unit kneels on the field,
+    and marks glow gold on the ground (pale blue for a mark that will become Sanctuary). Its status chip counts the
+    turns left.
+  - **Auto** gathers 3 turns when nothing can reach it, and 1 when a foe that can stun, silence, frighten, charm,
+    freeze, put to sleep or knock it down is near. Foes on Auto step out of marks, and they go after a Spiritualist at
+    prayer with their stuns and silences. In co-op, a prayer or chant is sent and played like any other battle order.
 - **The Codex of Unmaking** (200 gold at the Magicians' Guild; sometimes in a crypt hoard) unwrites every racial and
   job level of whoever it is read to: you, anyone in your party, or a follower or guild member where they live (your
   home or guild base). They keep their character level: every level waits to be chosen again, one at a time, on the
@@ -4580,6 +4641,8 @@ These are honestly missing or only partial. None of them has a button pretending
   - the Alchemist's flasks and its counting as Alchemy skill;
   - **Bard and Shaman** as base classes: the sources used could not confirm them as base classes in the books, so
     both, with their skills and kits, are this game's own;
+  - **the Spiritualist** (an archetype class), with all its prayers, chants, passives, names and numbers, and the way
+    prayers gather, break and leave marks: all this game's own;
   - the race-specific look rows and colour sets (see *Character*), and the Dullahan's carried and floating heads;
   - the twelve newer personality traits;
   - every named piece of gear not marked as from the story, and every gear number (the story's own pieces, and

@@ -68,6 +68,8 @@ export function abilityIcon(ab) {
   if (ab.kind === 'passive') return 'guard';
   const d = ab.dtype;
   if (ab.kind === 'heal') return 'heart';
+  if (ab.worship === 'chant') return 'note'; // a Spiritualist's chant (data/spiritualist.js)
+  if (ab.worship && ab.kind !== 'spell' && ab.kind !== 'melee') return 'sun'; // and a prayer that is not a blow
   if (ab.kind === 'summon') return ab.school === 'nature' ? 'paw' : 'spark';
   if (ab.charge) return 'run';
   if (ab.push) return 'fist';

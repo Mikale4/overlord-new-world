@@ -15,6 +15,7 @@
 
 import { RACES } from './races.js';
 import { RACIAL_POOLS } from './roll_racial.js';
+import { SPIRIT_POOLS } from './spiritualist.js';
 
 // ---------------- Kinds of people ----------------
 export const KIN_OF = {
@@ -255,6 +256,8 @@ export const POOLS = {
   dragon_lightning: ['dragon_lightning', 'crystal_lance', 'maelstrom'],
   teleportation: ['teleportation', 'time_slip', 'arcane_bulwark'],
 };
+// The Spiritualist's own (data/spiritualist.js)
+Object.assign(POOLS, SPIRIT_POOLS);
 
 // ---------------- What a kind of people learns ----------------
 export const KIN_POOLS = {

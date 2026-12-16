@@ -1,8 +1,10 @@
 // Job classes and racial classes. Character level = sum of all class levels (cap 100).
 // Requirements are checked against the character and their recorded deeds, so advanced classes are earned.
 // req entries: {cls, lvl} {level} {attr, n} {karmaMin} {karmaMax} {deed, n, text} {race: []} {flag, text} {item, text}
-//              {equipTag, text} {anyOf: [req...] , text}
+//              {equipTag, text} {anyOf: [req...] , text} {pure: [class ids], text} (no levels in any other class)
 // grants: abilities unlocked at class level. caster: which spell school this class's levels count toward.
+
+import { SPIRIT_GRANTS } from './spiritualist.js';
 
 // Guest-only progression. Each stage owns the levels up to the next threshold.
 export const TEMPEST = [
@@ -121,6 +123,13 @@ export const CLASSES = {
     req: [{ cls: 'spellbreaker', lvl: 5 }], grants: {1: ['reality_slash'], 3: ['meteor_fall'], 5: ['implosion']}, desc: 'Master destructive tenth-tier spells.' },
   archmage: { name: 'Archmage', tier: 'rare', max: 5, hp: 5, mp: 8, bab: 0.25, growth: { int: 0.8 }, armor: 'cloth', weapons: 'simple', caster: 'arcane', minTier: 5,
     req: [{ cls: 'mage', lvl: 15 }, { level: 30 }, { attr: 'int', n: 24 }], grants: { 1: ['dragon_lightning'], 4: ['teleportation'] }, desc: 'Fluder Paradyne, the Empire\'s Triple Caster, stands here. Fifth tier and beyond: an Archmage casts 5th-tier arcane spells whatever their caster level.' },
+  // ---------------- Archetype classes (this game's own: a tier above the advanced classes) ----------------
+  // The Spiritualist: a human who is a Bard 15, a Cleric 15 and a Priest 10 and nothing else; every level left to 100
+  // goes to it (data/spiritualist.js, rpg/worship.js). Once taken, no other class can be.
+  spiritualist: { name: 'Spiritualist', tier: 'archetype', max: 60, hp: 7, mp: 6, sp: 1, bab: 0.3, growth: { wis: 0.4, cha: 0.4, con: 0.15, dex: 0.05 }, armor: 'light', weapons: 'simple', caster: 'divine', casterMult: 0.5,
+    req: [{ race: ['human'] }, { cls: 'cleric', lvl: 15 }, { cls: 'bard', lvl: 15 }, { cls: 'priest', lvl: 10 }, { pure: ['cleric', 'bard', 'priest', 'spiritualist'], text: 'No levels in any class but Cleric, Bard and Priest (the Codex of Unmaking can undo them)' }],
+    grants: SPIRIT_GRANTS,
+    desc: 'This game\'s own archetype class. One in tune with God through worship: prayer, song and dance. A Spiritualist casts no spells of its own; it prays and chants, gathering each for 1 to 3 turns before it lands, stronger the longer it gathers. Prayers are made kneeling (no moving); chants are danced (you can move but not act). Stuns, sleep, frost, charm, fear and silence break them, and a prayer breaks if you are knocked back; the MP is lost. They work with Worship power: 60% of Healing power plus 60% of Presence. Every level left to 100 goes to it, and once you are one no other class can be taken.' },
   eclipse: { name: 'Eclipse', tier: 'world', max: 5, hp: 10, mp: 10, bab: 0.3, growth: { int: 1 }, armor: 'cloth', weapons: 'simple', caster: 'arcane',
     req: [{ cls: 'overlord', lvl: 5 }, { cls: 'necromancer', lvl: 15 }, { level: 95 }], grants: {}, desc: 'The class of Ainz Ooal Gown. No one else in the New World is known to hold it.' },
 

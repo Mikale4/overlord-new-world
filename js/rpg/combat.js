@@ -8,6 +8,8 @@ import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToN
 import { RNG, clamp } from '../core/math.js';
 import { charTraits, monsterTraits, charAI, traitN, stackChance, HAND_TRAITS } from './traits.js';
 import { BattleAI } from './battleai.js';
+import { Worship } from './worship.js';
+import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -15,7 +17,7 @@ const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 export { STATUS_NAMES };
 const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
-const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1 };
+const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1 };
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
 const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
@@ -43,11 +45,12 @@ export function unitFromChar(c, side, o = {}) {
   const u = {
     uid: o.uid || c.id, side, name: c.name, kind: 'char', ref: c, lvl: d.L, castL: Math.max(1, d.cast.arcane + d.cast.divine + d.cast.nature), isPlayer: !!c.isPlayer,
     hp: Math.max(1, Math.round(Math.min(c.hp, d.maxHp))), maxHp: d.maxHp, mp: Math.floor(Math.min(c.mp, d.maxMp)), maxMp: d.maxMp, sp: Math.floor(Math.min(c.sp, d.maxSp)), maxSp: d.maxSp,
-    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
+    s: { atkFlat: d.atkFlat, atkPct: d.atkPct, dmg: d.dmg, matk: d.matk, natk: d.natk, heal: d.heal, patk: d.patk, pres: d.pres, worship: d.worship || 0, fort: d.fort, def: d.def, mdef: d.mdef, acc: d.acc, eva: d.eva, crit: d.crit, critMult: d.critMult, move: d.move, speed: d.speed, range: d.range, minRange: d.minRange, ranged: d.ranged, dtype: d.dtype, castFail: d.castFail, gun: d.gun, pierce: d.pierce, ignoreDef: d.ignoreDef, regen: d.regen, mpRegen: d.mpRegen || 0, drain: d.drain, dtypePct: d.dmgTypePct, bane: d.bane, sneakDmg: d.sneakDmg, counter: d.counter, killHeal: d.killHeal, nullify: d.nullify, spellImmune: d.spellImmune, standoff: d.standoff || 0, avenge: d.avenge, foodPct: d.foodPct, panic: d.panic, endless: d.endless, extra: d.extra, onHit: d.onHit, offhand: d.offhand },
     weaponKind: d.weapon.weapon?.vis, unarmed: !!d.weapon.weapon?.unarmed, shield: d.shield, sword: !!d.weapon.weapon?.sword,
     abilities: actives(c), passives: passives(c), tags: [...(d.undead ? ['undead', 'humanoid'] : ['humanoid', c.race === 'human' ? 'human' : 'demihuman']), ...(RACE_TAG[c.race] ? [RACE_TAG[c.race]] : [])],
     resist: d.resist, immune: d.immune, flying: d.flying, undying: d.undying || 0, statuses: d.sunWeak ? [{ id: 'sunweak', turns: 99, value: 0 }] : [],
     worldItem: d.worldItem, thrall: d.thrall, // a World Item worn; the Crown of Wisdom's hold on its wearer (no orders reach them)
+    wor: d.wor && Object.keys(d.wor).length ? d.wor : null, // a Spiritualist's passives that work while a prayer or chant gathers (rpg/worship.js)
     controlled: d.thrall ? false : o.controlled ?? side === 'ally', ai: c.tactic || 'balanced', look: c.look, race: c.race, cds: {}, uses: {}, ct: 0, alive: true, deeds: {}, x: 0, z: 0, fx: 0, fz: 1,
     traits: new Set([...charTraits(c.classes), ...d.traits]), traitN: d.traitN, style: d.traits.includes('coward') ? 'coward' : charAI(c.classes, d.ranged), fury: 0, combo: null, extraMove: 0,
   };
@@ -496,6 +499,7 @@ export class Battle {
         this.damage(u, Math.max(1, Math.round(s.value || 3)), s.id === 'burn' ? 'fire' : s.id === 'poison' ? 'poison' : 'bleed', null, { dot: true });
       }
       if (s.id === 'regen') this.heal(u, Math.round(u.maxHp * (s.value || 0.05)), null, true);
+      if (s.id === 'grace' && s.value > 0) this.heal(u, Math.round(s.value), null); // a Spiritualist's grace (rpg/worship.js)
     }
     // at least 1 HP, as MP regeneration gives at least 1 MP (1% of a level-1 vampire's 30 HP would round to nothing)
     if (u.alive && u.s.regen && !u.trollBurned && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen)), null, true);
@@ -507,6 +511,10 @@ export class Battle {
     if (u.s.panic && u.hp < u.maxHp * 0.3 && !u.immune.includes('fear') && !this.has(u, 'rage') && !this.has(u, 'fear') && this.rng.float() < 1 / 3) {
       if (this.applyStatus(u, u, 'fear', 1, 1)) this.emit({ type: 'callout', uid: u.uid, label: 'Panic', text: `${u.name} panics!` });
     }
+    // a Spiritualist's choir sings on; a prayer or chant gathers, or lands (rpg/worship.js)
+    this.choirTick(u);
+    if (u.worship) this.worshipTick(u);
+    if (!u.alive || this.state !== 'active') return;
     // cooldowns
     for (const k in u.cds) if (u.cds[k] > 0) u.cds[k]--;
     // summoned creatures expire
@@ -560,7 +568,7 @@ export class Battle {
   // ---------------------------------------------------------------- movement
   moveRange(u) {
     if (this.has(u, 'root')) return 0;
-    let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) - (this.has(u, 'slow') ? 1 : 0);
+    let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) - (this.has(u, 'slow') ? 1 : 0) + (u.worship?.kind === 'chant' ? u.wor?.danceMove || 0 : 0);
     return Math.max(1, m);
   }
   reachable(u) {
@@ -673,7 +681,7 @@ export class Battle {
       if (dh < 0 && !t.flying) fell += -dh;
       x = nx; z = nz; path.push([x, z]);
     }
-    if (path.length > 1) { t.x = x; t.z = z; this.emit({ type: 'push', uid: t.uid, path, text: `${t.name} is knocked back!` }); }
+    if (path.length > 1) { t.x = x; t.z = z; this.emit({ type: 'push', uid: t.uid, path, text: `${t.name} is knocked back!` }); if (t.worship) this.worshipShaken(t, 'push'); }
     if (fell >= 3 && t.alive) this.damage(t, Math.round((fell - 2) * 5 + t.maxHp * 0.03 * fell), 'blunt', src, { env: true, text: `${t.name} falls ${fell} blocks.` });
     if (slam && t.alive) {
       const dmg = Math.round(4 + src.lvl * 0.9 + slam.left * 3);
@@ -694,13 +702,15 @@ export class Battle {
   abilityRange(u, ab) {
     if (ab.range === 'weapon') return [u.s.minRange || 0, u.s.range];
     if (ab.target === 'self' && !ab.range) return [0, 0];
+    if (ab.worship === 'prayer' && u.wor?.far) return [0, (ab.range ?? 1) + u.wor.far]; // Far Prayer (rpg/worship.js)
     return [0, ab.range ?? 1];
   }
   canUse(u, id) {
     const ab = ABILITIES[id];
     if (!ab) return 'Unknown';
     if (u.acted) return 'Already acted';
-    if ((ab.mp || 0) > u.mp) return 'Not enough MP';
+    if (ab.worship) { const w = this.worshipWhy(u, ab, id); if (w) return w; } // a prayer or chant: its MP by how long it gathers
+    else if ((ab.mp || 0) > u.mp) return 'Not enough MP';
     if ((ab.sp || 0) > u.sp) return 'Not enough SP';
     if (u.cds[id] > 0) return `Ready in ${u.cds[id]} turns`;
     if (ab.uses && (u.uses[id] || 0) >= ab.uses) return 'Already used';
@@ -848,6 +858,7 @@ export class Battle {
   // Use an ability. Returns false if invalid.
   act(u, id, tx, tz, opts = {}) {
     const ab = ABILITIES[id];
+    if (ab?.worship) return this.beginWorship(u, id, tx, tz, opts); // a Spiritualist's prayer or chant (rpg/worship.js)
     const why = opts.free ? null : this.canUse(u, id);
     if (why) return false;
     if (!opts.free) {
@@ -1108,9 +1119,9 @@ export class Battle {
     const steady = shot && u.traits.has('steadyaim') && !u.moved;
     // Drawn Blade (samurai): the first melee blow from the sheath
     const drawn = physical && !shot && u.traits.has('iaido') && this.has(u, 'sheathed');
-    let acc = u.s.acc + (steady ? 10 : 0) + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0);
+    let acc = u.s.acc + (steady ? 10 : 0) + (ab.acc || 0) + (this.stat(u, 'acc_up')?.value || 0) + (this.has(u, 'bless') ? 10 : 0) - (this.has(u, 'blind') ? 30 : 0) + this.worshipAcc(u);
     const offguard = this.has(t, 'offguard');
-    const eva = t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0);
+    const eva = t.s.eva + (this.stat(t, 'eva_up')?.value || 0) - (this.disabled(t) ? 100 : 0) + (this.has(t, 'defend') ? 10 : 0) - (offguard ? 20 : 0) + (t.worship?.kind === 'chant' ? t.wor?.danceEva || 0 : 0);
     // flanking
     const fromX = Math.sign(u.x - t.x), fromZ = Math.sign(u.z - t.z);
     const dot = fromX * t.fx + fromZ * t.fz;
@@ -1123,7 +1134,7 @@ export class Battle {
     const chance = physical ? clamp(acc - eva, 5, 98) : ab.sure ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
     if (ab.stat === 'matk' || ab.stat === 'heal') {
-      lo = hi = ((ab.base || 0) + (ab.power || 0) * this.spellPower(u, ab)) * 22 / (22 + t.s.mdef * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1));
+      lo = hi = ((ab.base || 0) + (ab.power || 0) * this.spellPower(u, ab)) * 22 / (22 + t.s.mdef * (1 - (ab.ignoreMdef || 0)) * (this.has(t, 'mdef_up') ? 1 + this.stat(t, 'mdef_up').value : 1));
       dtype = ab.dtype;
     } else {
       const [a, b] = u.s.dmg;
@@ -1166,7 +1177,12 @@ export class Battle {
     if (this.has(t, 'frozen') && dtype === 'blunt') mult += 0.3;
     if (drawn) mult += 0.25;
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
-    const critChance = physical || ab.critBonus ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) : 0;
+    // a Spiritualist's (rpg/worship.js): a dancer's Chorus; a prayer or chant landing, by how long it gathered; Final Verdict
+    mult += this.worshipChorus(u);
+    if (ab.school === 'worship' && this.wl?.u === u) mult *= this.wl.k;
+    if (ab.lowHp && t.hp < t.maxHp * ab.lowHp.under) mult *= ab.lowHp.mul;
+    const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
+    const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) : 0;
     return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0 };
   }
   attackRoll(u, t, ab, sneak) {
@@ -1185,6 +1201,21 @@ export class Battle {
     const save = [u.x, u.z, u.fx, u.fz];
     u.x = fx; u.z = fz;
     try {
+      // a Spiritualist's prayer or chant (rpg/worship.js), as it would land (this.wl: the charge chosen): it mends the living
+      // and the dead alike; what it leaves besides is listed
+      if (ab.worship && (ab.kind === 'heal' || ab.kind === 'buff' || ab.both)) {
+        const k = this.wl?.u === u ? this.wl.k : 1, P = this.spellPower(u, ab) || 0;
+        const amt = Math.round(((ab.base || 0) + (ab.power || 0) * P) * k), B = ab.both;
+        const tags = [ab.grace || B?.grace ? 'Grace' : '', ab.shield ? 'Barrier' : '', ab.cleanseN || ab.chargeCleanse || B?.cleanse || ab.miracle ? 'Cleanse' : '', ab.intercede ? 'Intercession' : '', ab.choir ? 'Choir of Heaven' : '',
+          ...(ab.status || []).map(([sid]) => STATUS_NAMES[sid] || sid)].filter(Boolean);
+        if (B && this.hostile(u, t)) {
+          const hurt = B.harm && (!B.harmTags || B.harmTags.some((g) => t.tags.includes(g)));
+          return hurt ? { harm: Math.round((B.harm.base + B.harm.power * P) * k), notes: [] } : { status: (B.foeStatus || []).map(([sid]) => STATUS_NAMES[sid] || sid), notes: [] };
+        }
+        const heal = ab.miracle ? t.maxHp : B?.heal ? Math.round((B.heal.base + B.heal.power * P) * k) : amt;
+        if (!heal || (ab.kind !== 'heal' && !B)) return { status: tags, notes: [] };
+        return { heal: Math.min(heal, t.maxHp - t.hp), over: Math.max(0, heal - (t.maxHp - t.hp)), notes: tags };
+      }
       if (ab.kind === 'heal') {
         const amt = Math.round((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0));
         const fx = this.healEffect(ab, t);
@@ -1275,6 +1306,7 @@ export class Battle {
     }
     if (this.has(t, 'fortress')) amount *= 0.5;
     if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
+    if (dtype !== 'true') amount *= this.worshipGuard(t); // kneeling in prayer, beside one who kneels, on sanctuary (rpg/worship.js)
     amount = Math.round(amount);
     if (amount <= 0) { this.emit({ type: 'immune', uid: t.uid, text: `${t.name} is unaffected.` }); return 0; }
     const sh = this.stat(t, 'shield');
@@ -1287,8 +1319,12 @@ export class Battle {
     }
     t.hp -= amount;
     t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot);
+    // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
+    const held = t.hp <= 0 && !o.execute && this.has(t, 'intercede');
+    if (held) t.hp = 1;
     this.emit({ type: 'damage', uid: t.uid, amount, crit: !!o.crit, dtype, src: src?.uid, flank: o.flank || 0, sneak: !!o.sneak, env: !!o.env, kill: t.hp <= 0 && !(t.undying > 0),
       text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` });
+    if (held) this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` });
     if (t.hp <= 0) {
       if (t.undying > 0) { t.undying--; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` }); return amount; }
       this.kill(t, src);
@@ -1308,7 +1344,7 @@ export class Battle {
     }
     if (freeze && t.alive) {
       this.unstat(t, 'wet');
-      if (!t.boss || this.rng.chance(0.4)) { t.statuses.push({ id: 'frozen', turns: 1, src: src?.uid }); this.emit({ type: 'status', uid: t.uid, status: 'frozen', text: `${t.name}, soaked through, freezes solid!` }); }
+      if (!t.boss || this.rng.chance(0.4)) { t.statuses.push({ id: 'frozen', turns: 1, src: src?.uid }); this.emit({ type: 'status', uid: t.uid, status: 'frozen', text: `${t.name}, soaked through, freezes solid!` }); if (t.worship) this.worshipShaken(t, 'frozen'); }
     }
     return amount;
   }
@@ -1374,11 +1410,12 @@ export class Battle {
     if (ci >= 0) this.corpses.splice(ci, 1);
     v.alive = true; v.x = at[0]; v.z = at[1];
     v.hp = this.reviveHp(v, ab);
-    v.statuses = []; v.combo = null; v.ct = 0; v.acted = false; v.moved = false; v.extraMove = 0;
+    v.statuses = []; v.combo = null; v.ct = 0; v.acted = false; v.moved = false; v.extraMove = 0; v.worship = null;
     this.emit({ type: 'revive', uid: v.uid, src: u.uid, x: v.x, z: v.z, amount: v.hp, text: ab.revive >= 1 ? `${v.name} rises again, whole.` : `${v.name} rises again, weak but standing.` });
     return true;
   }
   kill(t, src) {
+    if (t.worship) this.endWorship(t); // a prayer or chant dies with the one who gathered it
     t.alive = false; t.hp = 0;
     this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
     // one raised (Raise Dead) and cut down again is not worth its experience, loot or a loss to its army twice
@@ -1460,6 +1497,7 @@ export class Battle {
   // spells, spell power (Intelligence) for arcane and necromantic ones and for monsters' magic.
   spellPower(u, ab) {
     const emp = 1 + (this.stat(u, 'empower')?.value || 0); // Empowered: blood offered up, a mana core overdriven
+    if (ab?.school === 'worship') return (u.s.worship || 0) * emp * (this.wl?.u === u ? this.wl.rap : 1); // a Spiritualist's: Worship power (Rapture as it lands)
     if (ab?.stat === 'heal' || ab?.school === 'divine') return u.s.heal * emp;
     if (ab?.school === 'nature' || ab?.school === 'spirit') return (u.s.natk ?? u.s.matk) * emp;
     if (ab?.school === 'song') return (u.s.pres ?? u.s.matk) * emp; // a bard's songs: Presence
@@ -1516,6 +1554,7 @@ export class Battle {
     if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; if (fresh) ex.fresh = true; }
     else t.statuses.push({ id, turns, value, src: src.uid, fresh });
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });
+    if (t.worship && BREAKS.has(id)) this.worshipShaken(t, id); // a prayer or chant broken (rpg/worship.js)
     return true;
   }
 
@@ -1771,7 +1810,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI);
+Object.assign(Battle.prototype, BattleAI, Worship);
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

@@ -13,6 +13,7 @@ import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
 import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS } from '../data/rolls.js';
+import { worshipOf } from '../data/spiritualist.js';
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -339,6 +340,8 @@ export const PASSIVE_WHEN = {
   gun: { text: 'a gun in hand', test: (k) => (k.gun ? null : 'you are not holding a musket or pistol') },
   shield: { text: 'a shield', test: (k) => (k.shield ? null : 'you are not carrying a shield') },
   unarmed: { text: 'bare fists (wraps and knuckles count)', test: (k) => (k.unarmed ? null : `you are holding ${k.weaponName || 'a weapon'}`) },
+  // a Spiritualist's: they work in battle while a prayer or chant is gathering (rpg/worship.js reads derived().wor)
+  worship: { text: 'while you pray or chant', test: () => 'only while a prayer or chant of yours is gathering, in battle' },
 };
 // What each passive is doing right now. derived() applies exactly these mods, so the sheet can never disagree with battle.
 export function passiveStates(c, k, without) {
@@ -418,6 +421,11 @@ export function derived(c, ctx = {}) {
   const patk = 2 + statMod * 1.5 + bab * 0.8;
   // a bard's levels train the voice: Presence is also what their songs work with
   const pres = (2 + mod(A.cha) * 1.5 + L * 0.4 + (c.classes?.bard || 0) * 0.8 + sum('pres')) * (1 + P('presPct'));
+  // a Spiritualist's prayers and chants (data/spiritualist.js): part of Healing power and part of Presence
+  const worship = c.classes?.spiritualist ? worshipOf(heal, pres) : 0;
+  // the passives that work only while a prayer or chant gathers: summed for battle (rpg/worship.js)
+  const wor = {};
+  for (const p of pstate) if (p.mods.when === 'worship') for (const [k, v] of Object.entries(p.mods.wor || {})) wor[k] = (wor[k] || 0) + v;
   const fort = 1 + Math.max(0, mod(A.con)) + L * 0.5 + P('fort');
   const crit = 5 + (W.crit || 0) + Math.max(0, mod(A.dex)) * 0.5 + sum('crit') + P('crit');
   const critMult = (W.critMult || 1.5) + (race.critDmg || 0);
@@ -471,7 +479,7 @@ export function derived(c, ctx = {}) {
   return {
     L, A, bab, maxHp, maxMp, maxSp, def: Math.max(0, def), mdef, acc, eva, crit, critMult, move: clamp(move, 2, 8) + slipMove, slipMove, speed,
     weapon: w, dmg: w.dmg, dtype: W.dtype === 'arcane' ? 'arcane' : (w.weapon.dtype || 'blunt'), range, minRange: W.minRange || 0, ranged: !!W.ranged, gun: !!W.gun, pierce: W.pierce || 0,
-    atkFlat, atkPct, matk, natk, heal, patk, pres, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
+    atkFlat, atkPct, matk, natk, heal, patk, pres, worship, wor, fort, resist, immune: [...immune], prof, armorOver: over, spellFail: castFail, worn, allowed,
     dmgTypePct, bane, traits, traitN, sneakDmg: race.sneakDmg || 0, regen: (race.regen || 0) + P('regen'), mpRegen: P('mpRegen'), drain: (race.drain || 0) + P('drain'), counter: P('counter'), killHeal: P('killHeal'), undying: (race.undying ? 1 : 0) + P('undying'), avenge: P('avenge'), foodPct: P('foodPct'), panic: P('panic'), endless: P('endless'), extra: w.extra || null, onHit: w.onHit || null,
     ignoreDef: Math.min(0.9, P('ignoreDef')), thrall: P('thrall') > 0, worldItem: items.some((it) => it.worldItem),
     saviorK: ITEMS[c.equip?.main]?.savior ? saviorMul(c) : 1, // World Savior in the main hand: what it has grown to (hitDamage)
@@ -496,7 +504,7 @@ export function offHit(d, grown = false) {
 export const SHEET_STATS = [
   ['maxHp', 'Max HP'], ['maxMp', 'Max MP'], ['maxSp', 'Max SP'], ['def', 'Defence'], ['mdef', 'Magic defence'], ['acc', 'Accuracy'], ['eva', 'Evasion'],
   ['crit', 'Critical chance', '%'], ['move', 'Move'], ['range', 'Range'], ['hit', 'Damage per hit'], ['matk', 'Spell power'], ['natk', 'Nature power'], ['heal', 'Healing power'],
-  ['pres', 'Presence'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['mpRegen', 'MP regeneration', '% MP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
+  ['pres', 'Presence'], ['worship', 'Worship power'], ['fort', 'Fortitude'], ['regen', 'Regeneration', '% HP/turn', 100], ['mpRegen', 'MP regeneration', '% MP/turn', 100], ['counter', 'Counter chance', '%', 100], ['killHeal', 'Heal on kill', '% HP', 100],
   ['drain', 'Life drain', '%', 100], ['castFail', 'Spell failure in armour', '%', 100],
 ];
 const PCT_SHOWN = { presPct: ['pres', 'Presence'], matkPct: ['matk', 'Spell power'], natkPct: ['natk', 'Nature power'], healPct: ['heal', 'Healing power'], mpPct: ['maxMp', 'Max MP'], hpPct: ['maxHp', 'Max HP'], atkPct: ['hit', 'Damage per hit'] };
@@ -666,6 +674,11 @@ export function rollOld(c) {
 const FAMILY_JOB = { martial: 'warrior', hunter: 'ranger', shadow: 'rogue', divine: 'priest', arcane: 'arcane', nature: 'druid', monk: 'monk' };
 // Requirement checks. ctx: {flags: {}, hasItem(id)}
 export function checkReq(c, r, ctx = {}) {
+  // no levels in any class but these (the Spiritualist: Cleric, Bard and Priest only)
+  if (r.pure) {
+    const off = Object.keys(c.classes || {}).filter((k) => c.classes[k] > 0 && !r.pure.includes(k));
+    return { ok: !off.length, text: r.text, have: off.map((k) => CLASSES[k]?.name || k).join(', ') };
+  }
   if (r.cls) return { ok: (c.classes[r.cls] || 0) >= r.lvl, text: `${CLASSES[r.cls]?.name || r.cls} level ${r.lvl}`, have: c.classes[r.cls] || 0 };
   // levels in any job of these kinds, in any mix (a racial branch: Blood Knight needs 3 levels of warrior jobs)
   if (r.family) {
@@ -704,6 +717,8 @@ export function classStatus(c, id, ctx = {}) {
   const cl = CLASSES[id];
   const cur = c.classes[id] || 0;
   if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
+  // a Spiritualist gives every level left to the Spiritualist (data/classes.js spiritualist)
+  if (id !== 'spiritualist' && (c.classes.spiritualist || 0) > 0) { const why = 'A Spiritualist gives every level left to the Spiritualist'; return { id, ok: false, locked: true, why, reqs: [{ ok: false, text: why }], cur }; }
   const bar = !cur && classBar(c, id);
   if (bar) return { id, ok: false, barred: true, why: bar, reqs: [{ ok: false, text: bar }], cur };
   if (cur > 0) return { id, ok: true, reqs: [], cur };
@@ -718,7 +733,7 @@ export function levelChoices(c, ctx = {}) {
   for (const id of Object.keys(CLASSES)) {
     const cl = CLASSES[id];
     const st = classStatus(c, id, ctx);
-    if (st.barred) continue;
+    if (st.barred || st.locked) continue;
     if (cl.racial) {
       const raceReq = (cl.req || []).find((r) => r.race);
       const chain = (cl.req || []).find((r) => r.cls);

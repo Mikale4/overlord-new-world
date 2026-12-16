@@ -6,6 +6,7 @@ import { THREE } from '../render/renderer.js';
 import { humanoid, animate, playAction, attackAnim, flash, setGlow, disposeModel, presetModel } from '../render/models.js';
 import { VFX, ELEM } from '../render/vfx.js';
 import { ABILITIES, abilityFacts } from '../data/abilities.js';
+import { CHARGE } from '../data/spiritualist.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { STATUS_NAMES, cheb } from '../rpg/combat.js';
@@ -22,8 +23,8 @@ const COL = {
   hot: C(1, 0.45, 0.2), area: C(1, 0.62, 0.15), heal: C(0.3, 0.9, 0.45), danger: C(0.85, 0.1, 0.45), cur: C(1, 0.82, 0.35),
   exit: C(0.95, 0.78, 0.2),
 };
-const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed']);
-const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword' };
+const GOOD = new Set(['haste', 'regen', 'atk_up', 'def_up', 'mdef_up', 'eva_up', 'acc_up', 'shield', 'hidden', 'guarded', 'fortress', 'rage', 'bless', 'flameblade', 'defend', 'guard', 'overwatch', 'empower', 'sheathed', 'praying', 'chanting', 'grace', 'intercede', 'choir', 'mindward']);
+const STATUS_ICON = { stun: 'spark', sleep: 'moonSmall', frozen: 'snow', burn: 'flame', poison: 'drop', bleed: 'drop', wet: 'drop', root: 'leaf', fear: 'skull', hidden: 'eye', guard: 'guard', defend: 'shield', overwatch: 'eye', shield: 'shield', bless: 'sun', haste: 'fast', slow: 'hourglass', mark: 'target', rage: 'flame', regen: 'heart', fortress: 'castle', empower: 'star', sheathed: 'sword', praying: 'sun', chanting: 'note', grace: 'heart', intercede: 'guard', choir: 'note' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const angLerp = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
@@ -307,7 +308,7 @@ export class BattleView {
     if (b.state !== 'active') { this.finish(); return; }
     if (b.shared && b.gone?.includes(this.g.coop?.meKey)) { this.leaveShared('fled'); return; }
     if (!u.alive || b.cur !== u) { this.advance(); return; }
-    if (u.acted && !b.canMove(u)) { b.endTurn(u); await this.play(b.events.splice(0)); if(this.b===b) this.advance(); return; }
+    if (u.acted && !b.canMove(u) && !this.keepsKneeling(u)) { b.endTurn(u); await this.play(b.events.splice(0)); if(this.b===b) this.advance(); return; }
     if (b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
     if (this.auto && b.shared) { this.order({ op: 'ai', uid: u.uid }); return; }
     this.mode = 'idle'; this.sel = null; this.pending = null; this.preview = null;
@@ -334,7 +335,8 @@ export class BattleView {
     const x = cmd.x | 0, z = cmd.z | 0;
     let ok = true;
     switch (cmd.op) {
-      case 'act': ok = b.act(u, cmd.id, x, z); break;
+      case 'act': ok = b.act(u, cmd.id, x, z, cmd.charge ? { charge: cmd.charge | 0 } : undefined); break;
+      case 'break': ok = b.stopWorship(u); break; // a Spiritualist lets a prayer or chant go (rpg/worship.js)
       case 'move': b.move(u, x, z); break;
       case 'engage':
         b.move(u, cmd.mx | 0, cmd.mz | 0);
@@ -362,7 +364,7 @@ export class BattleView {
       else this.awaitOrder(u);
       return;
     }
-    this.sel = null;
+    this.sel = null; if (this.mode === 'target' || this.mode === 'charge') this.mode = 'idle'; // (the turn may end on its own now, and is drawn again)
     await this.afterAction();
   }
   // Another player's unit has the turn: their orders are played as they come (coopbattle.js pump).
@@ -514,6 +516,9 @@ export class BattleView {
       const warn = threats.map((th) => `${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}`);
       if (g?.type === 'fire') warn.push('Burning ground');
       if (g?.type === 'brambles') warn.push('Thorns: slow and cutting');
+      if (g?.type === 'sanctuary' && g.side === u.side) warn.push('Sanctuary: less harm here');
+      const mk = (b.worshipMarks?.() || []).find((m) => !m.sanctuary && cheb(m.x, m.z, x, z) <= m.r && m.side !== u.side);
+      if (mk) warn.push(`Marked: a foe's prayer lands here (${ABILITIES[mk.id]?.name || 'prayer'})`);
       for (const th of threats) { const v = this.unit(th.uid); if (v) this.paint([[v.x, v.z]], COL.danger); }
       if (warn.length) this.showFc(`<div class="fc-head">${icon('boot')} Move</div>${warn.map((w) => `<div class="fc-warn">${icon('skull')} ${w}</div>`).join('')}`, this.wpos(x, z));
       else this.fc.classList.add('hidden');
@@ -537,16 +542,22 @@ export class BattleView {
     const u = this.cur, b = this.b;
     if (!item && ABILITIES[id]?.revive) { // Raise Dead: who lies there, and what they get up with
       const A = ABILITIES[id], v = b.fallenAt(u, cell[0], cell[1]);
-      this.showFc(`<div class="fc-head">${icon(abilityIcon(A))} ${esc(A.name)}</div>${v ? `<div class="fc-row friend"><b>${esc(v.name)}</b><span class="fc-heal">back up with ${b.reviveHp(v, A)}/${v.maxHp} HP</span></div>` : '<div class="fc-row"><small>No one fallen here.</small></div>'}`, this.wpos(cell[0], cell[1]));
+      const R = Array.isArray(A.revive) ? { revive: A.revive[(this.sel?.charge || 1) - 1] ?? A.revive[0] } : A; // a Spiritualist's: by how long it gathers
+      this.showFc(`<div class="fc-head">${icon(abilityIcon(A))} ${esc(A.name)}</div>${v ? `<div class="fc-row friend"><b>${esc(v.name)}</b><span class="fc-heal">back up with ${b.reviveHp(v, R)}/${v.maxHp} HP</span></div>` : '<div class="fc-row"><small>No one fallen here.</small></div>'}`, this.wpos(cell[0], cell[1]));
       return;
     }
     const area = this.sel ? this.areaOf(cell[0], cell[1]) : [cell];
     const A = item ? null : ABILITIES[id];
     const name = item ? ITEMS[item].name : A.name;
     const rows = [];
+    // a Spiritualist's prayer: as it would land, gathered as long as was chosen (rpg/worship.js)
+    const was = b.wl, n = A?.worship ? this.sel?.charge || A.fixed || 1 : 0;
+    if (n) b.wl = b.worshipLanding(u, id, n);
+    try {
     for (const [x, z] of area) {
       const t = b.unitAt(x, z);
       if (!t || (t === u && !(A?.kind === 'heal' || A?.kind === 'buff'))) continue;
+      if (n && !b.worshipTouches(u, A, t)) continue;
       if (item) { rows.push(this.flaskRow(t, ITEMS[item].use)); continue; }
       const f = b.forecast(u, t, id, ap ? ap.n.x : u.x, ap ? ap.n.z : u.z);
       if (!f) continue;
@@ -558,6 +569,8 @@ export class BattleView {
         <div class="fc-main"><span class="fc-hit">${f.chance}<small>%</small></span><span class="fc-dmg">${f.min === f.max ? f.min : f.min + '–' + f.max}</span>${f.crit ? `<span class="fc-crit">crit ${f.crit}%</span>` : ''}${f.lethal ? '<span class="fc-kill">Lethal</span>' : f.maybe ? '<span class="fc-kill maybe">May kill</span>' : ''}</div>
         ${f.notes.length ? `<div class="fc-tags">${f.notes.map((n) => `<em class="${/block|deflect|counter|Immune|Resist|dulled|weak to pierce/i.test(n) ? 'bad' : ''}">${esc(n)}</em>`).join('')}</div>` : ''}${friend ? '<div class="fc-warn">Friendly fire</div>' : ''}`);
     }
+    } finally { b.wl = was; }
+    if (n) rows.unshift(`<div class="fc-row"><small>Lands ${n === 1 ? 'at the start of your next turn' : `in ${n} turns`}${A.fixed ? '' : ` · ×${+b.worshipLanding(u, id, n).k.toFixed(2)}`}${A.target === 'cell' ? ' · on foes still in the mark' : ''}</small></div>`);
     const warn = ap ? b.pathThreats(u, ap.path).map((th) => `<div class="fc-warn">${icon('skull')} ${th.kind === 'zoc' ? 'Free strike from' : 'Overwatch shot from'} ${esc(this.unit(th.uid)?.name || '?')}</div>`).join('') : '';
     const t0 = b.unitAt(cell[0], cell[1]);
     this.showFc(`<div class="fc-head">${icon(item ? 'flask' : abilityIcon(A))} ${esc(name)}${ap ? ' <small>move in and strike</small>' : ''}</div>${rows.join('') || '<div class="fc-row"><small>No one in the area.</small></div>'}${warn}`, t0 ? this.models.get(t0.uid)?.position : this.wpos(cell[0], cell[1]));
@@ -643,14 +656,15 @@ export class BattleView {
     }
     if (this.mode === 'target') {
       if (this.hl.get(key) !== 'target') { this.cancel(); return; }
-      const { ab, item } = this.sel;
+      const { ab, item, charge } = this.sel;
       const A = ABILITIES[ab];
       const big = (A && (A.aoe || A.line) && A.target !== 'self') || (item && ITEMS[item].use.aoe);
       if (big || touch) { if (!this.confirmTap(x, z, touch)) return; }
-      this.order(item ? { op: 'item', uid: u.uid, id: item, x, z } : { op: 'act', uid: u.uid, id: ab, x, z });
+      this.order(item ? { op: 'item', uid: u.uid, id: item, x, z } : { op: 'act', uid: u.uid, id: ab, x, z, ...(charge ? { charge } : {}) });
     }
   }
-  choose(ab, item) {
+  // charge: how many turns a Spiritualist's prayer or chant gathers (rpg/worship.js); it is asked for first.
+  choose(ab, item, charge) {
     const u = this.cur;
     if (!u || this.busy) return;
     if (item) {
@@ -660,9 +674,14 @@ export class BattleView {
       const A = ABILITIES[ab];
       const why = this.b.canUse(u, ab);
       if (why) { this.toast(why); return; }
-      if (A.target === 'self') { this.order({ op: 'act', uid: u.uid, id: ab, x: u.x, z: u.z }); return; }
+      if (A.worship) {
+        if (A.fixed) charge = A.fixed;
+        if (!charge) { this.sel = { ab }; this.mode = 'charge'; this.pending = null; this.fc.classList.add('hidden'); this.clearTiles(true); this.renderUI(); return; }
+        if (!this.b.worshipCharges(u, ab).find((c) => c.n === charge)?.ok) { this.toast('Not enough MP'); return; }
+      }
+      if (A.target === 'self') { this.order({ op: 'act', uid: u.uid, id: ab, x: u.x, z: u.z, ...(charge ? { charge } : {}) }); return; }
     }
-    this.sel = { ab, item };
+    this.sel = { ab, item, charge };
     this.mode = 'target';
     this.pending = null; this.hoverKey = null;
     const cells = this.showTargets();
@@ -686,6 +705,14 @@ export class BattleView {
     if (!u || this.busy || !this.mine(u) || !this.b.canOverwatch(u)) return;
     this.order({ op: 'overwatch', uid: u.uid });
   }
+  // A Spiritualist lets the prayer or chant gathering go (its MP is lost; a turn it took is given back).
+  stopWorship() {
+    const u = this.cur;
+    if (!u || this.busy || !this.mine(u) || !this.b.canStopWorship(u)) return;
+    this.order({ op: 'break', uid: u.uid });
+  }
+  // On a turn a prayer kneels on, the player still gets the turn: to keep praying (end it) or to stop.
+  keepsKneeling(u) { return !!u.worship && u.worship.began !== this.b.turn && u.controlled && this.mine(u) && !this.auto && !this.b.charmed(u); }
   autoTurn() {
     const u = this.cur;
     if (!u || this.busy || !this.mine(u)) return;
@@ -704,6 +731,11 @@ export class BattleView {
     if (inp.was('e')) this.camYawT -= Math.PI / 4;
     if (!u || !this.mine(u) || this.auto || this.busy || this.over) return;
     if (inp.was('Escape') || inp.was('Backspace')) { this.cancel(); return; }
+    if (this.mode === 'charge') {
+      for (const n of [1, 2, 3]) if (inp.was(String(n))) { this.choose(this.sel.ab, null, n); return; }
+      if (inp.was(' ')) this.cancel();
+      return;
+    }
     const list = this.skillList(u);
     for (let i = 0; i < 9; i++) if (inp.was(String(i + 1)) && list[i]) { this.choose(list[i]); return; }
     if (inp.was(' ')) { if (this.mode === 'target') this.cancel(); else this.endTurnCmd(); return; }
@@ -883,7 +915,18 @@ export class BattleView {
     if (ab.flask) return this.flaskAct(e, m, tm, tp, ab);
     if (e.anim === 'attack') return this.meleeAct(e, u, m, tp, ab);
     if (e.anim === 'shoot') return this.shotAct(e, u, m, tm, tp, missed);
+    if (e.worship && !e.land) return this.worshipBeginAct(e, u, m, ab);
     return this.spellAct(e, u, m, tm, tp, ab, out);
+  }
+  // A Spiritualist kneels to pray, or begins to sing and dance (rpg/worship.js): it lands later (spellAct then).
+  async worshipBeginAct(e, u, m, ab) {
+    const chant = e.worship === 'chant', col = chant ? ELEM.sonic : ELEM.holy;
+    playAction(m, chant ? 'cheer' : this.castAnim(ab), 0.8);
+    this.vfx.glow(this.chest(m), 1.3, col, 0.5);
+    if (chant) { this.sfx('song', { down: false }, m); this.vfx.notes(m.position, col, 14); }
+    else { this.sfx('chant', {}, m); this.vfx.burst(m.position.clone().setY(m.position.y + 0.2), 14, { col: [0xfff0b0, 0xffffff], speed: 0.6, up: 1.2, g: -0.4, life: 1, size: 0.06 }); }
+    if (ab.target === 'cell') this.vfx.ring(this.wpos(e.tx, e.tz), 0.3, (ab.aoe || 1) + 0.9, col, 0.6);
+    await this.wait(0.45);
   }
   trailCol(u, ab) {
     if (ab.dtype && ab.dtype !== 'weapon' && ELEM[ab.dtype]) return ELEM[ab.dtype];
@@ -942,7 +985,7 @@ export class BattleView {
     return 'channel';
   }
   async spellAct(e, u, m, tm, tp, ab, out) {
-    const col = ab.kind === 'heal' ? (ab.school === 'spirit' ? ELEM.spirit : 0x9affb0) : ab.school === 'song' ? ELEM.sonic : ab.school === 'spirit' && !ab.power ? ELEM.spirit : ELEM[ab.dtype] || (ab.school === 'divine' ? ELEM.holy : ab.school === 'nature' ? ELEM.nature : ELEM.arcane);
+    const col = ab.worship ? (ab.kind === 'heal' ? 0xfff0b0 : ELEM[ab.dtype] || (ab.worship === 'chant' ? ELEM.sonic : ELEM.holy)) : ab.kind === 'heal' ? (ab.school === 'spirit' ? ELEM.spirit : 0x9affb0) : ab.school === 'song' ? ELEM.sonic : ab.school === 'spirit' && !ab.power ? ELEM.spirit : ELEM[ab.dtype] || (ab.school === 'divine' ? ELEM.holy : ab.school === 'nature' ? ELEM.nature : ELEM.arcane);
     playAction(m, this.castAnim(ab), 0.7);
     const fwd = new THREE.Vector3(Math.sin(m.userData.yawT ?? m.rotation.y), 0, Math.cos(m.userData.yawT ?? m.rotation.y));
     const hand = this.chest(m).addScaledVector(fwd, 0.4);
@@ -1155,7 +1198,14 @@ export class BattleView {
   removeModel(uid) { const m = this.models.get(uid); if (!m) return; this.r.scene.remove(m); this.r.scene.remove(m.userData.ring); m.userData.label?.remove(); this.models.delete(uid); }
   syncGround() {
     if (!this.b || !this.vfx) return;
-    this.vfx.setGround([...this.b.ground.values()].map((g) => { const p = this.wpos(g.x, g.z); return { x: p.x, y: p.y, z: p.z, type: g.type }; }));
+    const cells = [...this.b.ground.values()].map((g) => { const p = this.wpos(g.x, g.z); return { x: p.x, y: p.y, z: p.z, type: g.type }; });
+    // the marks of prayers gathering (rpg/worship.js): everyone sees where they will land
+    for (const m of this.b.worshipMarks?.() || []) for (let z = m.z - m.r; z <= m.z + m.r; z++) for (let x = m.x - m.r; x <= m.x + m.r; x++) {
+      if (!this.b.inside(x, z) || this.b.grid.blocked[this.b.idx(x, z)]) continue;
+      const p = this.wpos(x, z);
+      cells.push({ x: p.x, y: p.y, z: p.z, type: m.sanctuary ? 'wmarks' : 'wmark', key: 'mark:' + x + ',' + z });
+    }
+    this.vfx.setGround(cells);
   }
   float(model, text, cls, dtype) {
     const f = el('div', 'floater ' + cls + (dtype && dtype !== 'weapon' ? ' el-' + dtype : ''));
@@ -1266,7 +1316,7 @@ export class BattleView {
       const disabled = sv.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
       if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);
       m.rotation.y = angLerp(m.rotation.y, ud.yawT ?? m.rotation.y, 1 - Math.exp(-bdt * 14));
-      const state = ud.dead ? 'dead' : ud.anim || (has('sleep') ? 'sleep' : disabled ? 'hit' : 'ready');
+      const state = ud.dead ? 'dead' : ud.anim || (has('sleep') ? 'sleep' : disabled ? 'hit' : has('praying') ? 'kneel' : 'ready'); // (a Spiritualist kneels to pray)
       animate(m, bdt, state);
       // eyes on the nearest foe
       if (!ud.dead && ud.rig?.head && state === 'ready' && !ud.act) {
@@ -1360,7 +1410,7 @@ export class BattleView {
       const role = show.kind === 'char' ? classLine(show) : TRAITS[show.style]?.name || '';
       const traits = [...(show.traits || [])].map((k) => TRAITS[k] ? `<span class="trait" title="${esc(TRAITS[k].desc)}">${esc(TRAITS[k].name)}</span>` : '').join('');
       const pas = (show.passives || []).filter((id) => ABILITIES[id]).map((id) => `<span class="trait pas" data-info="${id}" title="${esc(ABILITIES[id].desc)}">${esc(ABILITIES[id].name)}</span>`).join('');
-      const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
+      const sts = sh.statuses.map((s) => `<span class="st ${GOOD.has(s.id) ? 'g' : 'b'}">${STATUS_ICON[s.id] ? icon(STATUS_ICON[s.id]) : ''}${esc(STATUS_NAMES[s.id] || s.id)}${s.id === 'praying' || s.id === 'chanting' ? ` <small>${s.value}</small>` : s.turns < 50 && !['defend', 'guard', 'overwatch'].includes(s.id) ? ` <small>${s.turns}</small>` : ''}</span>`).join('');
       card = `<div class="bt-card ${this.ds(show)}">
         <div class="bt-who">${icon(unitIcon(show))}<div><b>${esc(show.name)}</b> <small>Lv ${show.lvl}</small><div class="role">${esc(role)}</div></div></div>
         ${bar('hp', sh.hp, sh.maxHp, 'HP')}${sh.maxMp ? bar('mp', sh.mp, sh.maxMp, 'MP') : ''}${bar('sp', sh.sp, sh.maxSp, 'SP')}
@@ -1374,10 +1424,17 @@ export class BattleView {
         const items = b.bag(u).filter((s) => ITEMS[s.id]?.use?.battle && s.n > 0);
         actions = `<div class="bt-tray">${items.map((s) => `<button class="skill" data-item="${s.id}">${icon('flask')}<b>${esc(ITEMS[s.id].name)} ×${s.n}</b><em>${esc(ITEMS[s.id].desc || '')}</em></button>`).join('') || '<p class="muted">No usable items.</p>'}</div>
           <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('back')}<span>Back</span><kbd>Esc</kbd></button></div>`;
-      } else if (this.mode === 'target') {
+      } else if (this.mode === 'charge' && this.sel) {
+        const A = ABILITIES[this.sel.ab], pray = A.worship === 'prayer';
+        const opts = b.worshipCharges(u, this.sel.ab);
+        actions = `<div class="bt-hint">${icon(abilityIcon(A))} <b>${esc(A.name)}</b> — how many turns will you ${pray ? 'pray' : 'chant'}? It lands at the start of your turn when they are up, and you take that turn as usual. Until then you ${pray ? 'kneel: no moving or acting' : 'dance: you can move but not act'}. Stun, sleep, frost, charm, fear or silence${pray ? ', or being knocked back,' : ''} breaks it and loses the MP.</div>
+          <div class="bt-skills">${opts.map((o) => `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}" data-charge="${o.n}" ${o.ok ? '' : 'disabled'}>${icon(abilityIcon(A))}<b>${o.n} turn${o.n > 1 ? 's' : ''} · ×${CHARGE[o.n].mul}</b><small>${o.ok ? `${o.mp} MP` : `${o.mp} MP — not enough`} · lasts ${CHARGE[o.n].turns}</small><kbd>${o.n}</kbd></button>`).join('')}</div>
+          <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('x')}<span>Cancel</span><kbd>Esc</kbd></button></div>`;
+      } else if (this.mode === 'target' && this.sel) {
         const A = this.sel.item ? null : ABILITIES[this.sel.ab];
         const name = this.sel.item ? ITEMS[this.sel.item].name : A.name;
-        actions = `<div class="bt-hint">${icon(this.sel.item ? 'flask' : abilityIcon(A))} <b>${esc(name)}</b> — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
+        const gather = A?.worship && this.sel.charge ? ` <small>gathered ${this.sel.charge} turn${this.sel.charge > 1 ? 's' : ''}${A.target === 'cell' ? ': a mark foes can see and step out of' : A.target === 'enemy' || A.target === 'ally' ? ': it follows them' : ''}</small>` : '';
+        actions = `<div class="bt-hint">${icon(this.sel.item ? 'flask' : abilityIcon(A))} <b>${esc(name)}</b>${gather} — ${this.touch ? 'tap a lit tile, then tap again to confirm' : 'hover to preview, click to use'}.</div>
           ${A ? `<div class="bt-skillinfo"><p>${esc(A.desc || '')}</p><div class="facts">${abilityFacts(this.sel.ab).map((f) => `<span>${esc(f)}</span>`).join('')}</div></div>` : `<div class="bt-skillinfo"><p>${esc(ITEMS[this.sel.item].desc || '')}</p></div>`}
           <div class="bt-cmds"><button class="cmd" data-cmd="back">${icon('x')}<span>Cancel</span><kbd>Esc</kbd></button></div>`;
       } else {
@@ -1388,13 +1445,17 @@ export class BattleView {
           return `<button class="skill ${A.dtype && A.dtype !== 'weapon' ? 'el-' + A.dtype : ''}" data-ab="${id}" ${why ? 'disabled' : ''} title="${esc((A.desc || '') + (why ? ' — ' + why : ''))}">${icon(abilityIcon(A))}<b>${esc(A.name)}</b><small>${esc(why || cost || 'free')}</small>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`;
         }).join('');
         const idle = !u.acted && !(u.oppActs > 0); // an action Opportunist gave back does not make the turn an idle one
-        const guardLabel = idle && u.traits.has('guardstance') ? 'Guard' : idle && !u.moved ? 'Defend' : 'End turn';
+        const W = u.worship, pray = W?.kind === 'prayer';
+        const guardLabel = W && u.acted ? (pray ? 'Keep praying' : 'Keep chanting') : idle && u.traits.has('guardstance') ? 'Guard' : idle && !u.moved ? 'Defend' : 'End turn';
         const hint = [b.canMove(u) ? 'blue: move' : '', !u.acted ? `red: attack (enemies you can reach are lit too — ${this.touch ? 'tap' : 'click'} one to move in and strike)` : ''].filter(Boolean).join(' · ');
-        actions = `<div class="bt-hint">${hint || 'Turn done.'}</div>
+        const wAb = W && ABILITIES[W.id];
+        const wLine = wAb ? `<div class="bt-hint">${icon(pray ? 'sun' : 'note')} <b>${pray ? 'Praying' : 'Chanting'}: ${esc(wAb.name)}</b> — lands at the start of ${W.left <= 1 ? 'your next turn' : `your turn after ${W.left - 1} more`}${pray ? '' : ' (wherever you dance to)'}.</div>` : '';
+        actions = `${wLine}<div class="bt-hint">${hint || (W ? 'You kneel this turn.' : 'Turn done.')}</div>
           ${skills ? `<div class="bt-skills">${skills}</div>` : ''}
           <div class="bt-cmds">
             <button class="cmd" data-cmd="items" ${u.acted ? 'disabled' : ''}>${icon('flask')}<span>Items</span><kbd>I</kbd></button>
             ${b.canOverwatch(u) ? `<button class="cmd" data-cmd="overwatch">${icon('eye')}<span>Overwatch</span><kbd>O</kbd></button>` : ''}
+            ${W && b.canStopWorship(u) ? `<button class="cmd" data-cmd="stopw" title="Let it go: its MP is lost${W.began !== b.turn ? ', and you get this turn back' : ''}">${icon('x')}<span>${pray ? 'Stop praying' : 'Stop chanting'}</span></button>` : ''}
             <button class="cmd main" data-cmd="wait">${icon(guardLabel === 'End turn' ? 'hourglass' : 'guard')}<span>${guardLabel}</span><kbd>Space</kbd></button>
             <button class="cmd" data-cmd="auto">${icon('auto')}<span>Auto</span></button>
             ${b.canFlee ? `<button class="cmd" data-cmd="flee" ${u.acted ? 'disabled' : ''}>${icon('run')}<span>Flee</span></button>` : ''}
@@ -1410,6 +1471,7 @@ export class BattleView {
     this.logEl.classList.toggle('hidden', !this.showLog);
     this.main.querySelectorAll('[data-cmd]').forEach((bt) => bt.onclick = () => this.cmd(bt.dataset.cmd));
     this.main.querySelectorAll('[data-ab]').forEach((bt) => bt.onclick = () => this.choose(bt.dataset.ab));
+    this.main.querySelectorAll('[data-charge]').forEach((bt) => bt.onclick = () => this.choose(this.sel?.ab, null, +bt.dataset.charge));
     this.main.querySelectorAll('[data-info]').forEach((bt) => bt.onclick = (e) => { e.stopPropagation(); this.g.ui.skillPop(bt.dataset.info, this.cur?.ref); });
     this.main.querySelectorAll('[data-item]').forEach((bt) => bt.onclick = () => this.choose(null, bt.dataset.item));
   }
@@ -1464,6 +1526,7 @@ export class BattleView {
     else if (c === 'back') this.cancel();
     else if (c === 'wait') this.endTurnCmd();
     else if (c === 'overwatch') this.overwatch();
+    else if (c === 'stopw') this.stopWorship();
     else if (c === 'auto') this.autoTurn();
     else if (c === 'flee') this.flee();
   }

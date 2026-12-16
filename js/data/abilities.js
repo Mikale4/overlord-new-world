@@ -12,6 +12,7 @@ import { CANON_SPELLS, CANON_MARTIAL } from './canon_magic.js';
 import { ROLL_SKILLS, ROLL_SWAPS } from './roll_skills.js';
 import { KIN_SKILLS } from './roll_kin.js';
 import { RACIAL_SKILLS } from './roll_racial.js';
+import { SPIRIT_SKILLS, CHARGE, chargeCost } from './spiritualist.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -402,6 +403,8 @@ for (const [id, a] of Object.entries({ ...CANON_SPELLS, ...CANON_MARTIAL })) if 
 
 // The other options of each rolled class skill, and what each kind of people learns instead (data/rolls.js).
 for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS })) if (!ABILITIES[id]) ABILITIES[id] = a;
+// The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
+for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
 for (const [k, swaps] of Object.entries(ROLL_SWAPS)) Object.assign(ENERGY[k].swap, swaps);
 
 // A spell (anything Silence stops and metamagic shapes): a tiered spell, a 'spell' kind, or magic paid for in MP alone.
@@ -428,6 +431,7 @@ export const STATUS_NAMES = {
   silence: 'Silenced', mindward: 'Mind guarded', widen: 'Widen Magic', twin: 'Twin Magic', triplet: 'Triplet Magic', penetrate: 'Penetrate Magic', silentcast: 'Silent Magic',
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
   ward_acid: 'Warded: acid', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',
+  praying: 'Praying', chanting: 'Chanting', grace: 'Grace', intercede: 'Interceded for', choir: 'Choir of Heaven',
 };
 export const STATUS_HELP = {
   sheathed: 'their next melee blow comes from the sheath: +25% damage, +20% critical chance',
@@ -443,6 +447,9 @@ export const STATUS_HELP = {
   ...Object.fromEntries(['fire', 'cold', 'lightning', 'negative', 'holy', 'acid', 'slash', 'pierce', 'blunt'].map((d) => ['ward_' + d, `takes half ${d === 'negative' ? 'negative-energy' : d === 'slash' ? 'slashing' : d === 'pierce' ? 'piercing' : d} damage`])),
   rout: 'their line has broken: they run for the edge of the field and leave it, and fight no more',
   offguard: 'caught unaware until their first turn: hits on them count as sneak attacks (+15 accuracy, +25% damage, +20% critical chance), and they dodge less',
+  praying: 'kneeling in prayer: cannot move or act until it lands; stuns, sleep, frost, charm, fear, silence or a knockback break it',
+  chanting: 'chanting and dancing: can move but not act until it lands; stuns, sleep, frost, charm, fear or silence break it',
+  grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
 };
 
 export function abilityName(id) { return ABILITIES[id]?.name || id; }
@@ -450,7 +457,7 @@ export function abilityName(id) { return ABILITIES[id]?.name || id; }
 const DTYPE_NAME = { sonic: 'Sonic', fire: 'Fire', cold: 'Cold', lightning: 'Lightning', acid: 'Acid', holy: 'Holy', negative: 'Negative', arcane: 'Arcane', poison: 'Poison', pierce: 'Piercing', blunt: 'Blunt', slash: 'Slashing' };
 const GROUND_NAME = { fire: 'Burning ground', brambles: 'Brambles', smoke: 'Smoke', holy: 'Holy ground', unholy: 'Defiled ground', spirit: 'Spirit circle', bones: 'Wall of bones (impassable)' };
 // Which power a spell works with, as the skill window names it.
-const powerName = (A) => (A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
+const powerName = (A) => (A.school === 'worship' ? 'Worship' : A.stat === 'heal' || A.school === 'divine' ? 'Healing' : A.school === 'nature' || A.school === 'spirit' ? 'Nature' : A.school === 'song' ? 'Presence' : 'Spell');
 const powerLabel = (A) => (powerName(A) === 'Presence' ? 'Presence' : powerName(A) + ' power');
 const pct = (v) => Math.round(v * 1000) / 10 + '%';
 const turnsTxt = (n) => `${n} turn${n === 1 ? '' : 's'}`;
@@ -472,7 +479,8 @@ function statusTxt(sid, val) {
 export function abilityFacts(id) {
   const A = ABILITIES[id];
   if (!A) return [];
-  if (A.kind === 'passive') return [A.mods?.when ? 'Passive · only while its condition holds' : 'Passive · always on'];
+  if (A.kind === 'passive') return [A.mods?.when === 'worship' ? 'Passive · only while you pray or chant' : A.mods?.when ? 'Passive · only while its condition holds' : 'Passive · always on'];
+  if (A.worship) return worshipFacts(A);
   const f = [];
   f.push([A.mp ? `${A.mp} MP` : '', A.sp ? `${A.sp} SP` : '', A.xpCost ? `${pct(A.xpCost)} of a level's experience` : ''].filter(Boolean).join(' + ') || 'No cost');
   if (A.superTier) f.push('Super-tier: total level 70 · pierces magic immunity');
@@ -519,3 +527,27 @@ export function abilityFacts(id) {
   if (A.field && !A.fieldOnly) f.push('Also outside battle');
   return f;
 }
+
+// A Spiritualist's prayer or chant (data/spiritualist.js): what gathering it 1, 2 or 3 turns costs and makes of it.
+function worshipFacts(A) {
+  const f = [];
+  const k = A.worship === 'prayer' ? 'Prayer: kneel, no moving while it gathers' : 'Chant: you can move, not act, while it gathers';
+  f.push(k);
+  if (A.fixed) f.push(`Always gathered ${turnsTxt(A.fixed)}`, `${A.mp} MP`);
+  else f.push('Gather 1–3 turns: ×1 / ×2.2 / ×3.6', `${[1, 2, 3].map((n) => chargeCost(A, n)).join(' / ')} MP`);
+  if (A.uses) f.push('Once per battle');
+  if (A.cd && A.cd < 90) f.push(`Cooldown ${turnsTxt(A.cd)}`);
+  if (A.everyone) f.push(A.kind === 'spell' ? 'Every foe on the field' : 'Every ally on the field');
+  else if (A.target === 'self') f.push(`Within ${A.aoe} cell${A.aoe > 1 ? 's' : ''} of you when it lands`);
+  else if (A.target === 'cell') f.push(`A marked spot within ${A.range}, area ${2 * A.aoe + 1}×${2 * A.aoe + 1}`);
+  else f.push(`Range ${A.range} · follows its target`);
+  if (A.power && A.stat) f.push(`${A.base || 0} + ${pct(A.power)} of Worship power`);
+  else if (A.power) f.push(`Heals ${A.base || 0} + ${pct(A.power)} of Worship power`);
+  if (A.power && A.dtype && DTYPE_NAME[A.dtype]) f.push(`${DTYPE_NAME[A.dtype]} damage`);
+  for (const [tag, m] of Object.entries(A.vs || {})) f.push(`×${m} vs ${tag}`);
+  if (A.ignoreMdef) f.push(`Ignores ${pct(A.ignoreMdef)} of magic defence`);
+  for (const [sid, ch, turns, val] of A.status || []) f.push(`${ch < 1 ? pct(ch) + ' chance: ' : ''}${typeof val === 'string' ? STATUS_NAMES[sid] || sid : statusTxt(sid, val)}, ${turns === 'c' ? `${CHARGE[1].turns}/${CHARGE[2].turns}/${CHARGE[3].turns} turns by charge` : turnsTxt(turns)}`);
+  if (A.status?.some(([, , , v]) => typeof v === 'number' && v < 1)) f.push('Buffs ×1 / ×1.25 / ×1.5 as strong by charge');
+  return f;
+}
+

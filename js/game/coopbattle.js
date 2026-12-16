@@ -810,6 +810,7 @@ export function battleHash(b) {
   fields([b.state,b.cur?.uid]);
   for (const u of b.units) {
     fields([u.uid,u.hp,u.mp,u.sp,u.x,u.z,u.alive,u.ct,u.acted,u.moved,u.statuses,u.cd,u.ward]);
+    if (u.worship) fields([u.worship]); // a Spiritualist's prayer or chant gathering (rpg/worship.js)
   }
   for (const key of Object.keys(b.invs || {}).sort()) {
     const items=b.invs[key].filter(s=>s.n>0).map(s=>[s.id,s.n]);

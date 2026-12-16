@@ -18,6 +18,7 @@ import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { saviorMul } from '../data/canon_items.js';
 import { traitN, stackChance } from './traits.js';
+import { BREAKS } from '../data/spiritualist.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -361,6 +362,8 @@ export const BattleAI = {
       else if (sid === 'def_down') v = C.partyDps * (val || 0.3) * 0.5 * Math.min(turns, 2);
       else if (sid === 'poison' || sid === 'burn' || sid === 'bleed') v = ((val || 3) + src.lvl * 0.4) * turns;
       else if (sid === 'silence') v = t.abilities.some((id) => isSpellAb(ABILITIES[id])) ? d * 0.6 * Math.min(turns, 2) : 0;
+      // a Spiritualist's prayer or chant gathering: what it would do is lost if this breaks it (rpg/worship.js)
+      if (t.worship && BREAKS.has(sid) && !(sid === 'silence' && t.worship.kind === 'chant' && t.wor?.unshaken) && !((sid === 'fear' || sid === 'charm') && t.wor?.untroubled)) v += this.worshipStake(t) * (t.wor?.unbroken && !t.unbrokenUsed ? 0.3 : 1);
       else if (sid === 'taunt') {
         // A taunted foe goes for you first: worth what its blows would have done to whoever it was going for, less what
         // they will do to you (a ghost that a lich's negative energy cannot touch draws it off for nothing; a swordsman who
@@ -517,7 +520,10 @@ export const BattleAI = {
     }
     if (u.s.ranged && near < (u.s.minRange || 0)) p -= 5; // too close to shoot next turn without stepping away
     if (R.contact && C.hpF > 0.3) p += (near <= 1 ? R.contact : 0) - Math.max(0, near - 2) * 0.3;
+    // the mark of a foe's prayer: out of it before it lands (rpg/worship.js); on your side's sanctuary, a little safer
+    for (const m of C.marks || []) if (cheb(n.x, n.z, m.x, m.z) <= m.r) p -= m.hurt * (this.smart(u) ? 1 : 0.6) + 2;
     const g = this.groundAt(n.x, n.z);
+    if (g?.type === 'sanctuary' && g.side === u.side) p += Math.min(6, dz * (g.dr || 0.3) * 0.5);
     if (g?.type === 'fire') p -= 18;
     if (g?.type === 'brambles' && !u.flying) p -= 4;
     if (g?.type === 'holy') p += u.tags.includes('undead') || u.tags.includes('demon') ? -12 : g.side === u.side ? 4 : 0;
@@ -672,7 +678,7 @@ export const BattleAI = {
         // as combat.js resolveOn gives it; nothing from the undead or constructs
         const ls = (ab.lifesteal || 0) + (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat) ? u.s.drain || 0 : 0);
         if (ls && exp > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) v += Math.min(u.maxHp - u.hp, (out.strike ?? exp) * ls) * 0.8;
-        if (ab.push) v += 3 * ab.push * (u.style === 'brute' || u.style === 'defender' ? 1.5 : 1);
+        if (ab.push) v += 3 * ab.push * (u.style === 'brute' || u.style === 'defender' ? 1.5 : 1) + (t.worship?.kind === 'prayer' && !t.boss ? this.worshipStake(t) * (t.wor?.unbroken && !t.unbrokenUsed ? 0.3 : 0.8) : 0);
         if (ab.steal) v += t.kind === 'monster' ? 5 : 0;
         if (ab.ground && ab.ground[0] !== 'smoke') v += 3;
         if (ab.dtype === 'fire' && this.groundAt(x, z)?.type === 'brambles') v += 8;
@@ -1041,6 +1047,8 @@ export const BattleAI = {
     // whom each foe is likely to go for next, worked out once from where everyone stands now (aimOf)
     C.aim = new Map();
     for (const f of foes) this.aimOf(f, C);
+    // the marks of foes' prayers on the ground, and what each would do to u if it stood in one when it lands
+    C.marks = this.worshipMarks().filter((m) => !m.sanctuary && this.hostile(u, this.units.find((v) => v.uid === m.uid) || u)).map((m) => ({ ...m, hurt: this.markHurt(m, u) }));
     return C;
   },
   runAI(u) {
@@ -1078,7 +1086,7 @@ export const BattleAI = {
     const taunt = this.stat(u, 'taunt');
     const taunter = taunt && this.units.find((v) => v.uid === taunt.src && v.alive);
     // Auto pressed after the player already acted this turn: only the step back is left to decide
-    if (u.acted) { this.aiReposition(u, taunter); if (this.state === 'active' && this.cur === u) this.endTurn(u); return; }
+    if (u.acted) { if (u.worship?.kind === 'chant') this.aiChantStep(u, this.aiContext(u, taunter)); else this.aiReposition(u, taunter); if (this.state === 'active' && this.cur === u) this.endTurn(u); return; }
     const C = this.aiContext(u, taunter);
     // cowards break off when hurt
     if (u.style === 'coward' && C.hpF < 0.4 && !this.has(u, 'rage')) {
@@ -1093,11 +1101,11 @@ export const BattleAI = {
       if (plan.x !== u.x || plan.z !== u.z) this.move(u, plan.x, plan.z);
       if (this.state === 'active' && u.alive && this.cur === u) {
         if (plan.item) this.useItem(u, plan.item, plan.tx, plan.tz);
-        else this.act(u, plan.id, plan.tx, plan.tz);
+        else this.act(u, plan.id, plan.tx, plan.tz, { charge: plan.charge });
         // metamagic leaves the action free: now the spell it shapes
         if (ABILITIES[plan.id]?.quick && !u.acted && this.state === 'active' && u.alive && this.cur === u) {
           const next = this.bestPlan(u, this.aiContext(u, taunter));
-          if (next && !next.item && !ABILITIES[next.id]?.quick) { if (next.x !== u.x || next.z !== u.z) this.move(u, next.x, next.z); if (this.state === 'active' && u.alive && this.cur === u) this.act(u, next.id, next.tx, next.tz); }
+          if (next && !next.item && !ABILITIES[next.id]?.quick) { if (next.x !== u.x || next.z !== u.z) this.move(u, next.x, next.z); if (this.state === 'active' && u.alive && this.cur === u) this.act(u, next.id, next.tx, next.tz, { charge: next.charge }); }
         }
         // Opportunist: a kill gave the action back, so take it (each one given back, once)
         for (let k = 0; !u.acted && (u.oppActs || 0) > k && this.state === 'active' && u.alive && this.cur === u; k++) {
@@ -1105,10 +1113,10 @@ export const BattleAI = {
           if (!next) break;
           if (next.x !== u.x || next.z !== u.z) this.move(u, next.x, next.z);
           if (this.state !== 'active' || !u.alive || this.cur !== u) break;
-          if (next.item) this.useItem(u, next.item, next.tx, next.tz); else this.act(u, next.id, next.tx, next.tz);
+          if (next.item) this.useItem(u, next.item, next.tx, next.tz); else this.act(u, next.id, next.tx, next.tz, { charge: next.charge });
         }
       }
-      if (this.state === 'active' && u.alive && this.cur === u) this.aiReposition(u, taunter);
+      if (this.state === 'active' && u.alive && this.cur === u) { if (u.worship?.kind === 'chant') this.aiChantStep(u, this.aiContext(u, taunter)); else this.aiReposition(u, taunter); }
     } else this.aiIdle(u, C);
     if (this.state === 'active' && this.cur === u) this.endTurn(u);
   },
@@ -1138,7 +1146,7 @@ export const BattleAI = {
     const look = this.lookahead(u, C);
     for (const id of ids) {
       const ab = ABILITIES[id];
-      if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind)) continue;
+      if (!ab || ab.fieldOnly || (ab.kind === 'utility' && !ab.teleportBehind) || ab.worship) continue; // prayers and chants: below
       const selfOnly = ab.target === 'self' && !ab.power && !ab.aoe;
       const later = look ? look(id) : 0;
       for (const n of selfOnly ? [start] : reach) {
@@ -1164,6 +1172,13 @@ export const BattleAI = {
           if (total > bs) { bs = total; best = { x: n.x, z: n.z, id, tx, tz, v }; }
         }
       }
+    }
+    // a Spiritualist's prayers and chants (rpg/worship.js), valued per turn they take; one who kneels to pray stays
+    // where they knelt, so the cell is valued as it is, not as the best one left to step to afterwards
+    for (const w of charmed ? [] : this.worshipPlans(u, reach, C, start, ids)) {
+      const p = w.kneel ? pos.get(w.x + ',' + w.z) - (w.node?.cost || 0) * 0.1 : posOf(w.node || start);
+      const total = w.v + p;
+      if (total > bs) { bs = total; best = w; }
     }
     for (const it of charmed ? [] : this.itemPlans(u, reach, C, start)) {
       const p = it.x === start.x && it.z === start.z ? bestAfter : pos.get(it.x + ',' + it.z) - (it.cost || 0) * 0.1;

@@ -39,6 +39,22 @@
   "auto2": {
    "meta": {
     "name": "Anya",
+    "lvl": 11,
+    "race": "Troll",
+    "date": "4th of the Lower Fire Month",
+    "time": "7:01 pm",
+    "day": 4,
+    "real": 1797398068048,
+    "place": "Great Forest of Tob",
+    "ver": "mxpoehchb7540b"
+   },
+   "ver": "mxpoehchb7540b",
+   "real": 1797398068048,
+   "dsha": "5aa4f48f3e7aed0628cad6bb25d5ee63d1562191"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Anya",
     "lvl": 1,
     "race": "Troll",
     "date": "1st of the Lower Fire Month",

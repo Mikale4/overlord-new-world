@@ -222,10 +222,12 @@ export class BattleView {
         continue;
       }
       this.focus(u);
+      // charmed: it is not yours to move this turn. It turns on its own side, and every game plays it the same.
+      const ctl = u.controlled && !b.charmed(u);
       // another player's to move (co-op): their game sends what they do, and it is played here as it comes
-      if (u.controlled && b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
-      if (u.controlled && !this.auto) { this.beginPlayerTurn(u); return; }
-      if (u.controlled && b.shared) { this.order({ op: 'ai', uid: u.uid }); return; } // yours on Auto: everyone's game plays it
+      if (ctl && b.shared && !this.mine(u)) { this.awaitOrder(u); return; }
+      if (ctl && !this.auto) { this.beginPlayerTurn(u); return; }
+      if (ctl && b.shared) { this.order({ op: 'ai', uid: u.uid }); return; } // yours on Auto: everyone's game plays it
       if (!this.skip) this.renderUI();
       await this.wait(0.2);
       if (this.b !== b) return;

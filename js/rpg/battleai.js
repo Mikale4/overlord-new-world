@@ -350,7 +350,8 @@ export const BattleAI = {
       const p = this.landChance(src, t, ch, sid, ab), d = this.foeOutput(t, C);
       let v = 0;
       if (sid === 'stun' || sid === 'frozen') v = d * 1.2;
-      else if (sid === 'sleep' || sid === 'charm') v = d * Math.min(turns, 2) * 0.7;
+      else if (sid === 'sleep') v = d * Math.min(turns, 2) * 0.7;
+      else if (sid === 'charm') v = (d + this.turnedBlow(t) * 0.8) * Math.min(turns, 2) * 0.7; // and it strikes its own side
       else if (sid === 'fear') v = d * 0.55 * turns;
       else if (sid === 'root') v = t.s.ranged ? d * 0.1 : d * 0.75 * Math.min(turns, 2) * (C.friends.some((f) => cheb(f.x, f.z, t.x, t.z) <= 1) ? 0.4 : 1);
       else if (sid === 'slow') v = d * 0.35 * turns;
@@ -677,8 +678,8 @@ export const BattleAI = {
         if (ab.dtype === 'fire' && this.groundAt(x, z)?.type === 'brambles') v += 8;
         if (C.taunter && t !== C.taunter) v *= 0.3;
         v *= clamp(1 + this.threat(u, t, ox, oz) / 80, 0.5, 2);
-        // a charmed or sleeping foe that this blow leaves standing wakes up (wakeLoss)
-        if (ab.power && exp > 0 && exp < t.hp * 0.95) v -= this.wakeLoss(t, C, v);
+        // a foe that cannot act for a turn or more comes after those that can (heldLoss)
+        if (ab.power && exp > 0) v -= this.heldLoss(t, C, v, exp >= t.hp * 0.95);
         // the counters it walks into: fewer if the blow kills; weighed more the more it is hurt, and heavily if they could
         // kill it
         if (out.risk) v -= out.risk * (exp >= t.hp ? 0.35 : 1) * clamp(0.45 + (1 - C.hpF) * 0.8, 0.45, 1.25) + (out.risk >= u.hp ? 15 : 0);
@@ -757,20 +758,40 @@ export const BattleAI = {
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : ab.hits || 1;
     return (c.lo + c.hi) / 2 * c.mult * (c.chance / 100) * hits * -r;
   },
-  // What waking foe t costs: a charmed or sleeping foe sits out its turns until something hurts it (combat.js: any blow
-  // but a lingering one ends both). It cannot dodge or answer, so Auto charmed a foe and then cut at it, throwing the
-  // charm away. While another foe is still fighting, the blow is worth half (that foe is next), less the turns the hold
-  // would still have kept it out, each worth the blow it strikes instead. With every foe held, only a little, so the
-  // first to be struck is the one about to wake anyway. v: what the blow is worth to t.
-  wakeLoss(t, C, v = 0) {
-    const held = (f) => f.statuses.find((st) => st.id === 'charm' || st.id === 'sleep');
+  // Whether foe t is out of the fight for its next turn: stunned, asleep, frozen or charmed (combat.js startTurn); or
+  // afraid, when the battle AI runs it (it only runs away; a player's own fighter can still strike). The status, or null.
+  heldBy(t) {
+    return t.statuses.find((st) => DISABLING.has(st.id)) || (!t.controlled ? t.statuses.find((st) => st.id === 'fear' && !this.has(t, 'rage')) : null) || null;
+  },
+  // What striking foe t costs while it is out of the fight (heldBy) and another foe is still in it. Auto went for the
+  // stunned and the charmed first, since they can neither dodge nor answer: but the ones still fighting are the ones
+  // hitting back this turn. A blow on a held foe is worth half (it comes next); a killing blow too, since it would
+  // have sat out the turn anyway. Charm and sleep end on the first blow that hurts (combat.js; a poison or burn ticking
+  // does not end them), so a blow that leaves it standing also gives back every turn the hold had left: each worth
+  // what it would strike your side for, and a charmed one's blows on its own side as well. With every foe held, only
+  // a little, so the first struck is the one about to act again anyway. v: what the blow is worth on t.
+  heldLoss(t, C, v = 0, kills = false) {
+    const held = (f) => this.heldBy(f);
     const h = held(t);
     if (!h) return 0;
     const turns = Math.min(3, h.turns + (h.fresh ? 1 : 0));
-    let blow = 0;
-    for (const f of C.friends) if (f.alive && this.hostile(t, f)) blow = Math.max(blow, this.expectedHit(t, f));
-    if (!C.foes.some((f) => f !== t && f.alive && !held(f))) return blow * Math.max(0, turns - 1) * 0.3;
-    return v * 0.5 + 10 + blow * turns;
+    const breaks = !kills && (h.id === 'charm' || h.id === 'sleep');
+    let lost = 0;
+    if (breaks) {
+      // (its blow on each of you, worked out directly: a charmed foe is no foe of yours, combat.js hostile)
+      let blow = 0;
+      for (const f of C.friends) if (f.alive && f.side !== t.side) blow = Math.max(blow, this.expectedHit(t, f));
+      lost = (blow + (h.id === 'charm' ? this.turnedBlow(t) : 0)) * turns;
+    }
+    if (!C.foes.some((f) => f !== t && f.alive && !held(f))) return lost * 0.3 + Math.max(0, turns - 1) * 2;
+    return v * 0.5 + (breaks ? 10 + lost : 4);
+  },
+  // What a charmed t strikes its own side for in a turn: its best blow on one of its friends it can reach.
+  turnedBlow(t) {
+    const reach = (t.s.ranged ? t.s.range : t.s.range || 1) + this.moveRange(t);
+    let best = 0;
+    for (const v of this.units) if (v.alive && v !== t && v.side === t.side && cheb(t.x, t.z, v.x, v.z) <= reach) best = Math.max(best, this.expectedHit(t, v));
+    return best;
   },
   // MP and SP are worth more as they run out.
   // A summon is worth, for every body it brings, what that body will hit these foes for over the turns it lasts, plus
@@ -947,7 +968,7 @@ export const BattleAI = {
               if (d <= 0) continue;
               hit++; if (d >= g.hp) kills++;
               v += Math.min(d, g.hp) + (d >= g.hp ? 12 + this.dps(g) * 2 : 0);
-              if (d < g.hp * 0.95) v -= this.wakeLoss(g, C, Math.min(d, g.hp)); // a charmed or sleeping foe the flask wakes
+              v -= this.heldLoss(g, C, Math.min(d, g.hp), d >= g.hp * 0.95); // one out of the fight for now comes later
               if (U.status) v += this.statusValue(u, g, U.status[0], U.status[1], U.status[2], U.status[3], C);
             }
             if (hit < 2 && !kills) continue; // keep flasks for a crowd or a finishing throw
@@ -1008,7 +1029,8 @@ export const BattleAI = {
   // ------------------------------------------------------------ the turn
   aiContext(u, taunter) {
     const foes = this.foesOf(u);
-    const friends = this.units.filter((v) => v.alive && v.side === u.side);
+    // charmed, its friends are those who charmed it (and itself); its foes are its own side (combat.js hostile)
+    const friends = this.charmed(u) ? this.units.filter((v) => v.alive && (v === u || (v.side !== u.side && v.side !== 'neutral'))) : this.units.filter((v) => v.alive && v.side === u.side);
     const C = { foes, friends, taunter, role: this.role(u), hpF: u.hp / u.maxHp };
     C.danger = this.dangerMap(u, foes, C);
     C.units = this.units.filter((v) => v.alive);
@@ -1108,7 +1130,10 @@ export const BattleAI = {
     const toyed = (ab) => toy && ab && (ab.aoe || ab.line || ab.superTier || (ab.kind === 'spell' ? (ab.tier ?? 99) > 3 : (ab.power || 0) > 1.5)); // a spell of no stated tier counts as past it
     // World Savior's Last Blow is never Auto's to spend: the club is worth more for what every blow adds to it than
     // for one blow that ends it. Only the player spends it, on a fighter they control.
-    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && !ABILITIES[id]?.saviorLast);
+    // a charmed one only strikes its own side: it does not mend, bless or summon for anyone, or use the party's things
+    const charmed = this.charmed(u);
+    const harmful = (ab) => ab && !['heal', 'buff', 'summon', 'utility'].includes(ab.kind) && ab.target !== 'ally' && ab.target !== 'corpse' && (ab.target !== 'self' || (ab.power && ab.aoe));
+    const ids = [...new Set(['attack', ...u.abilities])].filter((id) => !this.canUse(u, id) && !(holdBack && ABILITIES[id]?.superTier) && !toyed(ABILITIES[id]) && !ABILITIES[id]?.saviorLast && (!charmed || harmful(ABILITIES[id])));
     // what each choice leaves for its next turns: a buff before the big art, a big art not wasted (lookahead)
     const look = this.lookahead(u, C);
     for (const id of ids) {
@@ -1140,7 +1165,7 @@ export const BattleAI = {
         }
       }
     }
-    for (const it of this.itemPlans(u, reach, C, start)) {
+    for (const it of charmed ? [] : this.itemPlans(u, reach, C, start)) {
       const p = it.x === start.x && it.z === start.z ? bestAfter : pos.get(it.x + ',' + it.z) - (it.cost || 0) * 0.1;
       const total = it.v + p;
       if (total > bs) { bs = total; best = { x: it.x, z: it.z, item: it.item, tx: it.tx, tz: it.tz, v: it.v }; }

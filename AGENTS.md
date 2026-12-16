@@ -145,9 +145,15 @@ Done, and deployed:
     `tests/coopbattle.test.mjs`.
   - The owner's message about a bug "with 3 of us" (two players and a hired NPC) was cut off. In testing, a two-player
     fight with a hired companion played the same on both games with no desync. Ask the owner what they saw.
-- Battle AI and charm: Auto no longer strikes a foe it has just charmed or put to sleep while another foe is still
-  fighting (`battleai.js wakeLoss`, used in `actionValue` and for thrown flasks). Charm and sleep break on damage, so
-  hitting a held foe threw the charm away. In this game a charmed foe loses its turns; it does not attack its own side.
+- Charm and held foes (owner's request):
+  - A charmed unit now acts and attacks its own side (`combat.js hostile`: a charmed unit counts its own side as
+    foes and nobody else; others still see it by its side; `startTurn` skips only stun, sleep and frozen).
+  - The battle AI runs a charmed unit even if it is player-controlled (`battleview.js advance`). It only strikes:
+    no heals, buffs, summons or items (`battleai.js bestPlan`).
+  - Free strikes and overwatch need hostility both ways, so a charmed unit walks past its charmer's side unharmed.
+  - Auto deprioritizes any foe that can't act next turn (stun, sleep, frozen, charm, and fear on AI-run units). A
+    blow that wakes a charmed or sleeping foe counts as a loss of its remaining turns (`battleai.js heldBy`,
+    `heldLoss`, `turnedBlow`; Charm's `statusValue` counts the blows it turns on its own side).
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

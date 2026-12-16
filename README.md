@@ -2262,13 +2262,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     little less if only all the foes round them together could. Auto never makes a zombie of a fallen friend with
     Animate Dead (from Necromancer); that would take the body nobody could then raise. (A caster with both used to
     animate a fallen teammate's body rather than raise them.)
-  - **Auto leaves a charmed or sleeping foe alone while another foe is still fighting** (rpg/battleai.js wakeLoss;
-    tests/battleai.test.mjs). Charm and sleep end on the first blow that hurts (a poison or burn ticking does not
-    end them), so a blow that leaves a held foe standing gives back the turns it would have sat out. Auto counts those
-    turns, each worth the blow that foe would strike, as a loss, and goes for the foes still fighting. It still hits a
-    held foe it can kill with the blow, or one caught in a spread with others when that is worth more. When every foe
-    is held, it strikes the one whose charm or sleep ends soonest. (Auto used to charm a foe and then cut at it at
-    once, since a held foe can neither dodge nor answer.) Charmed foes lose their turns; they do not fight for you.
+  - **Charmed foes turn on their own side** (rpg/combat.js hostile and startTurn; rpg/battleai.js; tests/battleai.test.mjs).
+    A charmed fighter takes its turns as usual, but the battle AI runs it whoever it belongs to, and it attacks its
+    own friends: it does not mend, bless or summon for anyone, and does not use the party's things. It leaves alone
+    those who charmed it, and walks past them without drawing free strikes or overwatch shots. Its friends still
+    take it for one of their own, so they do not attack it on their turns, though a blow it aims at one of them can
+    still be countered. Charm ends when it runs out or on the first blow that hurts the charmed one (a poison or
+    burn ticking does not end it). A foe's charm works the same on your party: a charmed companion, or your own
+    character, attacks the party for those turns, and you cannot move them. A friend's Lesser Mind Protection or
+    Freedom ends it. (Downfall of Castle and Country is different: that foe changes sides for the rest of the battle.)
+  - **Auto goes for the foes still fighting first** (rpg/battleai.js heldLoss). A foe that cannot act on its next
+    turn (stunned, asleep, frozen or charmed; or afraid, when the battle AI runs it, since it only runs away) comes
+    after the ones that can, since those are the ones hitting back this turn. A blow on it counts for half, a killing
+    blow too. Sleep and charm also end on the first blow that hurts, so a blow that leaves a sleeping or charmed foe
+    standing counts as a loss of every turn the hold had left. Each of those turns is worth the blow that foe would
+    strike your side, and a charmed foe's blows on its own side as well. A spread that catches a held foe along with
+    others is still used when it is worth more. With every foe held, Auto strikes the one that will act again
+    soonest. (Auto used to go for the stunned and the charmed first, since they can neither dodge nor answer, and
+    woke the charmed at once.) The same holds for the foes' side: they leave your charmed or sleeping people be.
   - **Healing on Auto waits for need.** A healer mends someone below half health, or someone the foes could knock
     under about a third before their next turn. Above two thirds a heal is worth little, and above 85% nobody is topped
     up at all unless they could be dropped under a quarter. A summon that fades in a turn or two is barely worth a

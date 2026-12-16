@@ -226,3 +226,63 @@ test('with every foe held, Auto still finishes the fight', () => {
   b.runAI(w);
   assert.ok(acts(b, w).length, 'it struck the only foe there is');
 });
+
+test('a charmed foe takes its turn against its own side, and leaves the one who charmed it alone', () => {
+  const w = ally('warrior', 4);
+  const [turned, mate] = [0, 1].map(() => unitFromMonster('goblin', 'enemy', { lvl: 4 }));
+  turned.hp = turned.maxHp = mate.hp = mate.maxHp = 200;
+  turned.statuses.push({ id: 'charm', turns: 2, fresh: true });
+  // the warrior stands right beside it; its friend is two cells off
+  const b = setup([w], [turned, mate], [[w, 6, 5], [turned, 6, 6, 0, -1], [mate, 6, 8, 0, -1]]);
+  for (const u of b.units) u.ct = 0;
+  turned.ct = 100;
+  const u = b.next();
+  assert.equal(u, turned, 'a charmed foe is not skipped: it acts');
+  assert.ok(b.hostile(turned, mate) && !b.hostile(turned, w), 'it takes its own side for foes and the warrior for a friend');
+  assert.ok(!b.hostile(mate, turned) && b.hostile(w, turned), 'the others still see it as it was');
+  b.runAI(turned);
+  const a = acts(b, turned);
+  assert.ok(a.length, 'it struck');
+  assert.equal(a[0].tuid, mate.uid, 'at its own side');
+  assert.equal(w.hp, w.maxHp, 'the warrior is unhurt');
+});
+
+test('a party member charmed by a foe turns on the party, and is not the player\'s to move that turn', () => {
+  const [w, f] = [ally('warrior', 4), ally('fighter', 4)];
+  w.controlled = true;
+  const g = unitFromMonster('goblin', 'enemy', { lvl: 4 });
+  g.hp = g.maxHp = 200;
+  w.statuses.push({ id: 'charm', turns: 2, fresh: true });
+  const b = setup([w, f], [g], [[w, 6, 5], [f, 5, 5], [g, 6, 7, 0, -1]]);
+  assert.ok(b.charmed(w), 'charmed');
+  turnOf(b, w);
+  b.runAI(w);
+  const a = acts(b, w);
+  assert.ok(a.length && a[0].tuid === f.uid, 'struck its own friend');
+  assert.equal(g.hp, g.maxHp, 'and left the goblin be');
+});
+
+test('Auto goes for the foes still fighting before a stunned or frozen one', () => {
+  for (const sid of ['stun', 'frozen']) {
+    const w = ally('warrior', 4);
+    const [held, awake] = [0, 1].map(() => unitFromMonster('goblin', 'enemy', { lvl: 4 }));
+    held.hp = held.maxHp = awake.hp = awake.maxHp = 200;
+    held.hp = 90;
+    held.statuses.push({ id: sid, turns: 1, fresh: true });
+    const b = setup([w], [held, awake], [[w, 6, 5], [held, 5, 6, 0, -1], [awake, 7, 6, 0, -1]]);
+    turnOf(b, w);
+    b.runAI(w);
+    const a = acts(b, w);
+    assert.ok(a.length, sid + ': it acted');
+    assert.equal(a[0].tuid, awake.uid, sid + ': struck the foe still fighting');
+  }
+});
+
+test('a charm is worth more now that the charmed one turns on its friends', () => {
+  const w = ally('warrior', 4);
+  const [g, mate] = [0, 1].map(() => unitFromMonster('goblin', 'enemy', { lvl: 4 }));
+  const b = setup([w], [g, mate], [[w, 6, 5], [g, 6, 7, 0, -1], [mate, 6, 8, 0, -1]]);
+  const C = b.aiContext(w);
+  const near = b.statusValue(w, g, 'charm', 1, 2, 0, C), alone = (mate.alive = false, b.statusValue(w, g, 'charm', 1, 2, 0, b.aiContext(w)));
+  assert.ok(near > alone, `with a friend of its beside it to strike (${near.toFixed(1)} > ${alone.toFixed(1)})`);
+});

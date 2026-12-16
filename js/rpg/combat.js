@@ -258,6 +258,10 @@ export class Battle {
   alive(side) { return this.units.filter((u) => u.alive && (!side || u.side === side)); }
   foesOf(u) { return this.units.filter((v) => v.alive && this.hostile(u, v)); }
   hostile(a, b) {
+    // charmed (Charm Person, Enthrall, a succubus's gaze...): until the charm runs out or a blow wakes it, it turns on
+    // its own side and leaves everyone else be. Only its own view changes: its friends still take it for one of theirs.
+    // (Free strikes and overwatch need it both ways: a charmed one walks past those who charmed it unharmed.)
+    if (a !== b && a.statuses.length && a.statuses.some((s) => s.id === 'charm')) return a.side === b.side;
     if (a.side === b.side) return false;
     if (a.side === 'neutral') return b.side === 'enemy';
     if (b.side === 'neutral') return a.side === 'enemy';
@@ -405,6 +409,7 @@ export class Battle {
   stat(u, id) { return u.statuses.find((s) => s.id === id); }
   unstat(u, id) { u.statuses = u.statuses.filter((s) => s.id !== id); }
   disabled(u) { return u.statuses.some((s) => DISABLING.has(s.id)); }
+  charmed(u) { return u.statuses.some((s) => s.id === 'charm'); }
   addFury(u, n) { if (u.traits.has('fury') && u.alive) u.fury = Math.min(100 * traitN(u, 'fury'), (u.fury || 0) + n); }
 
   // ---------------------------------------------------------------- terrain effects and elements
@@ -508,8 +513,11 @@ export class Battle {
     if (u.summonTurns) { u.summonTurns--; if (u.summonTurns <= 0) { u.alive = false; this.emit({ type: 'vanish', uid: u.uid, text: `${u.name} fades away.` }); this.checkEnd(); return; } }
     // small SP regen each turn
     u.sp = u.s.endless ? u.maxSp : Math.min(u.maxSp, u.sp + Math.max(1, Math.round(u.maxSp * 0.06))); // the Gauntlets of Endurance: no fatigue
-    const dis = u.statuses.find((s) => DISABLING.has(s.id));
+    // stunned, asleep or frozen: the turn is lost. Charmed (and nothing worse): it takes its turn against its own side,
+    // run by the battle AI whoever it belongs to (rpg/battleai.js runAI)
+    const dis = u.statuses.find((s) => DISABLING.has(s.id) && s.id !== 'charm');
     if (dis) { this.emit({ type: 'skip', uid: u.uid, text: `${u.name} is ${STATUS_NAMES[dis.id].toLowerCase()} and cannot act.` }); this.skipTurn = true; }
+    else if (this.charmed(u)) this.emit({ type: 'callout', uid: u.uid, label: 'Charmed', text: `${u.name} is charmed and turns on ${u.side === 'ally' ? 'their own party' : 'its own side'}!` });
     // stances from the previous round end; one held longer (Heavy Fortress, Instant Counter: 2 turns) counts a turn off
     u.statuses = u.statuses.filter((s) => !STANCES.has(s.id) || --s.turns > 0);
   }
@@ -609,7 +617,7 @@ export class Battle {
       const [px, pz] = path[i - 1], [x, z] = path[i];
       u.fx = Math.sign(x - px); u.fz = Math.sign(z - pz);
       if (!u.traits.has('slippery') && !this.has(u, 'hidden')) {
-        const strikers = this.units.filter((h) => h.alive && h !== u && this.hostile(h, u) && (h.reacted || 0) < traitN(h, 'zoc') && !h.s.ranged && !this.disabled(h)
+        const strikers = this.units.filter((h) => h.alive && h !== u && this.hostile(h, u) && this.hostile(u, h) && (h.reacted || 0) < traitN(h, 'zoc') && !h.s.ranged && !this.disabled(h)
           && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && Math.abs(this.h(h.x, h.z) - this.h(px, pz)) <= 2 && !this.feeds(h, u));
         if (strikers.length) {
           flush();
@@ -622,7 +630,7 @@ export class Battle {
       const g = this.groundAt(x, z);
       const hurt = g && (g.type === 'fire' || (g.type === 'brambles' && !u.flying));
       const soak = this.grid.water[this.idx(x, z)] && !u.flying && !this.has(u, 'wet');
-      const watchers = this.has(u, 'hidden') || g?.type === 'smoke' ? [] : this.units.filter((w) => w.alive && this.hostile(w, u) && this.has(w, 'overwatch') && !this.disabled(w)
+      const watchers = this.has(u, 'hidden') || g?.type === 'smoke' ? [] : this.units.filter((w) => w.alive && this.hostile(w, u) && this.hostile(u, w) && this.has(w, 'overwatch') && !this.disabled(w)
         && cheb(w.x, w.z, x, z) <= this.shotRange(w, w.x, w.z, x, z) && cheb(w.x, w.z, x, z) >= (w.s.minRange || 0) && this.los(w.x, w.z, x, z) && !this.feeds(w, u));
       if (hurt || soak || watchers.length) {
         flush();
@@ -1235,7 +1243,7 @@ export class Battle {
     for (let i = 1; i < path.length; i++) {
       const [px, pz] = path[i - 1], [x, z] = path[i];
       for (const h of this.units) {
-        if (!h.alive || h === u || !this.hostile(h, u) || this.disabled(h)) continue;
+        if (!h.alive || h === u || !this.hostile(h, u) || !this.hostile(u, h) || this.disabled(h)) continue;
         if ((h.reacted || 0) < traitN(h, 'zoc') && !h.s.ranged && cheb(h.x, h.z, px, pz) <= 1 && cheb(h.x, h.z, x, z) > 1 && !out.some((o) => o.uid === h.uid)) out.push({ uid: h.uid, kind: 'zoc', at: i });
         if (this.has(h, 'overwatch') && cheb(h.x, h.z, x, z) <= this.shotRange(h, h.x, h.z, x, z) && this.los(h.x, h.z, x, z) && !out.some((o) => o.uid === h.uid)) out.push({ uid: h.uid, kind: 'overwatch', at: i });
       }

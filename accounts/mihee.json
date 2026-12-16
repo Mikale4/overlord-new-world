@@ -23,18 +23,18 @@
   "auto": {
    "meta": {
     "name": "Maya",
-    "lvl": 1,
+    "lvl": 3,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
-    "time": "7:39 am",
+    "time": "3:09 pm",
     "day": 1,
-    "real": 1797450209085,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxqjg1ml12e5ec"
+    "real": 1797450349376,
+    "place": "Hollin Hamlet",
+    "ver": "mxqjj1vk84a2f8"
    },
-   "ver": "mxqjg1ml12e5ec",
-   "real": 1797450209085,
-   "dsha": "5375c90a8d7103105d0b219babaaa6348fd07f93"
+   "ver": "mxqjj1vk84a2f8",
+   "real": 1797450349376,
+   "dsha": "f0d4984df449c3b567c4380392277fafcd39f1bb"
   }
  }
 }

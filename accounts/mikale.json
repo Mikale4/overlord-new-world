@@ -3,5 +3,22 @@
  "salt": "f9d2ee0b06689adf48ba5ae99deee5d9",
  "hash": "3317578fb25cf5416c33eda8495cb0ec2ba56b87a69d51c5d0f1d2aef3d566c6",
  "created": 1797283251620,
- "slots": {}
+ "slots": {
+  "auto": {
+   "meta": {
+    "name": "Anya",
+    "lvl": 1,
+    "race": "Troll",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:00 am",
+    "day": 1,
+    "real": 1797395146194,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxpmnutu66911d"
+   },
+   "ver": "mxpmnutu66911d",
+   "real": 1797395146194,
+   "dsha": "4485d2a5c305fb746e0251f925ef3fd824b53d51"
+  }
+ }
 }

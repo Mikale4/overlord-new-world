@@ -21,6 +21,7 @@
 // read where the accounts are kept (the repository is public) can read the saves; don't use a password you use
 // anywhere else.
 import { encodeCode, decodeCode, CODE_PREFIX } from './saveio.js';
+import { unpack } from './localsave.js';
 
 // Where the save program answers (server/worker.js); empty: not set up.
 export const RELAY_URL = 'https://overlord-saves.onw-saves-b5a1ca.workers.dev';
@@ -481,6 +482,7 @@ export class Cloud {
     let data = this.local.get(p + o.slot), meta = this.local.json(p + o.slot + '_meta');
     if (o.meta && (!meta || meta.ver !== o.meta.ver)) { data = o.data; meta = o.meta; } // saved while this device's storage was full
     if (!data || !meta) return;
+    data = unpack(data); // (it goes up as JSON, gzipped, whatever this browser keeps)
     if (!meta.ver) {
       meta = { ...meta, ver: newVer() };
       try { this.local.set(p + o.slot + '_meta', JSON.stringify(meta)); } catch { /* it goes up all the same */ }
@@ -495,7 +497,8 @@ export class Cloud {
     if (!key || !this.backend) throw new Error('You are not signed in.');
     const r = await this.backend.get(key, slot);
     if (!r) return null;
-    return { data: r.packed.startsWith(CODE_PREFIX) ? await decodeCode(r.packed) : r.packed, meta: r.meta };
+    // (a save packed for this browser's storage, game/localsave.js, if one ever went up that way)
+    return { data: unpack(r.packed.startsWith(CODE_PREFIX) ? await decodeCode(r.packed) : r.packed), meta: r.meta };
   }
   // Bring a newer save down onto this device (best effort: when there is no room it stays online and is fetched when
   // it is loaded).

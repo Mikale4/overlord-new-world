@@ -33,7 +33,14 @@ npm start           # Node 20+, no dependencies to install; serves http://localh
 ```
 
 Any static server works (set `PORT` to change the port `npm start` uses). Saves live in the browser's `localStorage` (3 manual slots plus 3 rolling autosaves), and
-any of them can be exported to a file and imported on another browser or device. The game also has **accounts**
+any of them can be exported to a file and imported on another browser or device. A browser gives a site only about
+5 MB there, so every save is kept packed: deflated with fflate (`vendor/fflate`, MIT) and stored as text at about a
+tenth of its JSON size (`js/game/localsave.js`). Saves from before this are packed the first time the game starts.
+If a save still finds no room, the game lets go of what it can get back elsewhere, and never of a save that exists
+nowhere else. In order: the device's old saves that your account also holds, your account's slots whose online copy
+is the same (they are fetched again when loaded), the rewind dawns of other co-op worlds, then all but the last two
+dawns of the world you are in. (A friend's co-op world could not be saved at all: the storage was full of a long
+campaign's slots kept as plain JSON, "exceeded the quota".) The game also has **accounts**
 (below), which keep your saves online, in this repository's `saves` branch, so they are on every device you sign in
 from.
 
@@ -4617,7 +4624,7 @@ js/cine/                 the cinematic and world-event engine: scene format and 
                          events (world.js), the developer stage (stage.js), demonstration scenes (scenes/)
 docs/CINEMATICS.md       the scene-definition format and the engine's API
 docs/ONLINE.md           online co-op and the Proving Ground across worlds: how they are built and what is done
-vendor/                  three.js, PeerJS and MQTT.js, served with the game
+vendor/                  three.js, PeerJS, MQTT.js and fflate (packs saves in the browser), served with the game
 docs/ROBLOX.md           the Roblox version (paused) and what was built for it under tools/roblox
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch,
                          and the Proving Ground's ladder and trading post (under pg/ there)

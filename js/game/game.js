@@ -1,3 +1,4 @@
+import * as LS from './localsave.js';
 import { member as worldMember } from './worldresume.js';
 import { canPursue } from './pursuit.js';
 // The game: owns the state, the world, the clock and the simulation, and connects them to the
@@ -185,12 +186,8 @@ export const DOZE_RATE = [0.05, 0.07];
 export const DEFAULT_SETTINGS = { ...Object.fromEntries(auraOptions.map(([key,,,value])=>[key,value])), graphics: 'quality', viewDistance: 4, pixelRatio: 1.25, timeScale: 20, encounters: true, spoilers: false, showLabels: true, filmLook: true, detailed: true, invertY: false, sens: 1, vol: 0.8, sfxVol: 0.9, ambVol: 0.7, musVol: 0.45, minimap: 'rotate', minimapZoom: 1, showFps: false };
 
 // Storage can be missing or throw (private windows, blocked site data, sandboxed frames): never let that stop the game.
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  json(k) { try { return JSON.parse(store.get(k) || 'null'); } catch { return null; } },
-  set(k, v) { localStorage.setItem(k, v); },
-  del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } },
-};
+// Saves are kept packed, about a tenth of their size (game/localsave.js); set throws when there is no room.
+const store = { get: LS.get, json: LS.json, set: LS.set, del: LS.del };
 
 const AUTOSAVE_EVERY = 3 * 60000, AUTOSAVE_KEEP = 5 * 60000; // real milliseconds
 
@@ -217,6 +214,8 @@ export class Game {
     this.canvas = canvas;
     // saves an earlier version's self-playing demo left on this device: never shown now, so let them go
     try { for (const k of Object.keys(localStorage)) if (k.startsWith('overlord_nw_demo_')) localStorage.removeItem(k); } catch { /* no storage */ }
+    // saves written before they were packed: packed now, which gives back most of the browser's room (game/localsave.js)
+    LS.packAll();
     this.settings = { ...DEFAULT_SETTINGS, ...(store.json(SETTINGS_KEY) || {}) };
     setDetailedPeople(this.settings.detailed !== false);
     this.r = new Renderer(canvas, this.settings);
@@ -578,9 +577,13 @@ export class Game {
       const meta = { name: this.S.player.name, lvl: CH.totalLevel(this.S.player), race: RACES[this.S.player.race].name, date: fmtDate(this.S.t), time: fmtClock(this.S.t), day: dayOf(this.S.t) + 1, real: Date.now(), place: this.placeName(), ver: newVer(), ...(coop ? { coop: { shared: true, id: coop.id, name: coop.name, founder: coop.founder, code: coop.code }, t: this.S.t } : {}) };
       try {
         try { store.set(P + slot, data); } catch (e) {
-          // storage full: the older autosaves give way before a save you asked for fails (signed in, they are online)
-          for (const k of ['auto3', 'auto2']) { if (k === slot) continue; store.del(P + k); store.del(P + k + '_meta'); }
-          store.set(P + slot, data);
+          // storage full: first what can be had again (makeRoom), then the older autosaves give way before a save you
+          // asked for fails (signed in, they are online)
+          this.makeRoom();
+          try { store.set(P + slot, data); } catch {
+            for (const k of ['auto3', 'auto2']) { if (k === slot) continue; store.del(P + k); store.del(P + k + '_meta'); }
+            store.set(P + slot, data);
+          }
         }
         store.set(P + slot + '_meta', JSON.stringify(meta));
       } catch (e) {
@@ -593,6 +596,38 @@ export class Game {
       if (!coop) this.cloudSync?.saved(slot, { urgent });
       return true;
     } catch (e) { console.error(e); if (!quiet || !this.saveWarned) { this.saveWarned = true; this.ui?.toast('Save failed: ' + e.message); } return false; }
+  }
+  // No room left in this browser's storage for a save: let go of what can be had again, never a save that is nowhere
+  // else. In order: the device's own saves from before an account that the account holds too; the account's slots
+  // whose copy online is the same one (a slot like that is fetched again when it is loaded); the dawns kept for
+  // rewinding other co-op worlds (game/coopvote.js); then this world's older dawns, all but the last two. Returns
+  // how many characters it freed.
+  makeRoom() {
+    let freed = 0;
+    const drop = (k) => { freed += LS.size(k); LS.del(k); };
+    const C = this.cloudSync, r = C?.account ? C.remote || {} : null, AP = C?.account ? C.prefix() : null;
+    if (r) {
+      for (const slot of SLOTS) {
+        const dm = store.json(SAVE_PREFIX + slot + '_meta');
+        if (dm?.ver && (store.json(AP + slot + '_meta')?.ver === dm.ver || r[slot]?.ver === dm.ver)) { drop(SAVE_PREFIX + slot); drop(SAVE_PREFIX + slot + '_meta'); }
+      }
+      for (const slot of ['auto3', 'auto2', '3', '2', '1', 'auto']) {
+        const am = store.json(AP + slot + '_meta');
+        if (am?.ver && r[slot]?.ver === am.ver && !r[slot].deleted && LS.size(AP + slot)) { drop(AP + slot); drop(AP + slot + '_meta'); }
+      }
+    }
+    const here = this.S?.coop?.id;
+    for (const k of LS.keys()) if (k.startsWith(LS.OWN) && /_coopsnap_/.test(k) && !(here && k.endsWith('_coopsnap_' + here))) drop(k);
+    if (here) {
+      const k = this.savePrefix() + 'coopsnap_' + here, st = store.json(k);
+      if (st?.back?.length > 2) {
+        const was = LS.size(k);
+        st.back = st.back.slice(-2);
+        try { store.set(k, JSON.stringify(st)); freed += was - LS.size(k); } catch { /* left as it was */ }
+      }
+    }
+    if (freed) console.info(`Made room for a save: ${freed} characters freed.`);
+    return freed;
   }
   // Autosave: three rolling slots. 'auto' is always the newest; when it is more than five real minutes old it is
   // kept as 'auto2' (and that one as 'auto3') before being written over, so a bad moment (a fight you can't win, a
@@ -757,8 +792,11 @@ export class Game {
     const data = JSON.stringify(S), P = this.savePrefix(), m = { ...meta, real: Date.now(), imported: true, ver: newVer() };
     try {
       try { store.set(P + slot, data); } catch {
-        for (const k of ['auto3', 'auto2']) { store.del(P + k); store.del(P + k + '_meta'); }
-        store.set(P + slot, data);
+        this.makeRoom();
+        try { store.set(P + slot, data); } catch {
+          for (const k of ['auto3', 'auto2']) { store.del(P + k); store.del(P + k + '_meta'); }
+          store.set(P + slot, data);
+        }
       }
       store.set(P + slot + '_meta', JSON.stringify(m));
     } catch {

@@ -248,7 +248,9 @@ test('the game saves into the account and loads a save made on another device', 
   const { Game, DEFAULT_SETTINGS } = await import('../js/game/game.js');
   const { World } = await import('../js/world/world.js');
   const db = new FakeDB();
-  const ls = { get: (k) => localStorage.getItem(k), json: (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, set: (k, v) => localStorage.setItem(k, v), del: (k) => localStorage.removeItem(k) };
+  // (the game's own store: saves are kept packed, game/localsave.js)
+  const LS = await import('../js/game/localsave.js');
+  const ls = { get: LS.get, json: LS.json, set: LS.set, del: LS.del };
   const make = (cloud) => {
     const g = Object.create(Game.prototype);
     g.settings = { ...DEFAULT_SETTINGS }; g.world = new World({}); g.camera = { yaw: 0, pitch: 0.3, dist: 5 };

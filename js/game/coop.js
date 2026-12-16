@@ -1,3 +1,4 @@
+import * as LS from './localsave.js';
 import { claimWorld, checkpoint } from './worldsession.js';
 import { member, resumeWorld } from './worldresume.js';
 // Co-op worlds: up to ten players in one world, each with their own character (docs/ONLINE.md).
@@ -53,10 +54,11 @@ const AV_EVERY = 0.1, SYNC_EVERY = 1, CHAT_MAX = 60;
 const BEAT_EVERY = 2000, SILENT = 30000;
 const ME_KEY = 'overlord_nw_coop_me';
 
+// (saves are kept packed: game/localsave.js)
 const store = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  json: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  get: LS.get,
+  set: (k, v) => { try { LS.set(k, v); return true; } catch { return false; } },
+  json: LS.json,
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, n);

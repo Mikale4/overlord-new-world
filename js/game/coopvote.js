@@ -12,6 +12,7 @@
 // played it), on their own device: the latest whole, each before it as what changed from it to the next. With each,
 // the player's own standing with the factions, which a rewind sets back on each player's game from their own copy.
 import * as CS from './coopsync.js';
+import * as LS from './localsave.js';
 import { HOUR, dayOf, fmtDay, fmtClock } from '../sim/time.js';
 
 const { SEP } = CS;
@@ -161,12 +162,12 @@ export class CoopVote {
 
   // ------------------------------------------------------------------ the dawns kept on this device
   key() { return this.g.savePrefix() + 'coopsnap_' + this.S.coop.id; }
-  load() { try { return JSON.parse(localStorage.getItem(this.key())); } catch { return null; } }
+  load() { return LS.json(this.key()); }
   store(st) {
     this.seen = { id: this.S.coop.id, day: st.latest?.day ?? -1 }; // (so the hourly look need not read it all back)
     // (no room on the device: the oldest dawns go first, then the attempt is given up)
     for (;;) {
-      try { localStorage.setItem(this.key(), JSON.stringify(st)); return true; } catch { /* full */ }
+      try { LS.set(this.key(), JSON.stringify(st)); return true; } catch { /* full */ }
       if (!st.back.length) return false;
       st.back.shift();
     }

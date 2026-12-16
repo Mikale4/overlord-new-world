@@ -154,6 +154,12 @@ Done, and deployed:
   - Auto deprioritizes any foe that can't act next turn (stun, sleep, frozen, charm, and fear on AI-run units). A
     blow that wakes a charmed or sleeping foe counts as a loss of its remaining turns (`battleai.js heldBy`,
     `heldLoss`, `turnedBlow`; Charm's `statusValue` counts the blows it turns on its own side).
+- Saves in the browser are packed (owner's friend: "Save failed ... exceeded the quota" in a co-op world). Every
+  value of 4 KB or more in localStorage is deflated with fflate (`vendor/fflate`, MIT) and stored as text behind a
+  mark (`js/game/localsave.js`), about a tenth of the JSON. `packAll` packs old saves when the game starts.
+  `Game.makeRoom` frees space when a save still doesn't fit, and only drops things that can be had again.
+  **Read and write saves only through `localsave.js` (get/json/set), never `localStorage.getItem`**: a raw read now
+  gets packed text. `game.js` store, `coop.js` store, `coopvote.js` and `account.js` already do.
 
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on

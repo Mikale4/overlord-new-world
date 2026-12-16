@@ -20,6 +20,22 @@
    "real": 1797456895391,
    "dsha": "9ba916ddab08e313000370c1a0486e6ed1974df1"
   },
+  "2": {
+   "meta": {
+    "name": "Minya",
+    "lvl": 1,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:09 am",
+    "day": 1,
+    "real": 1797457699084,
+    "place": "Carne Village",
+    "ver": "mxqnwky430d040"
+   },
+   "ver": "mxqnwky430d040",
+   "real": 1797457699084,
+   "dsha": "917264a4d53fff247b24df53e23c3846f8d5be00"
+  },
   "auto": {
    "meta": {
     "name": "Minya",

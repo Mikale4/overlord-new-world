@@ -107,7 +107,10 @@ test('every piece comes from somewhere, and its holders carry it into battle', a
 });
 
 test('Razor Edge cuts through armour, the Amulet of Immortality mends, Houyi\'s Bow ignores protection against shots', () => {
-  assert.equal(CH.derived(hero({ main: 'razor_edge' })).ignoreDef, 0.6);
+  // (a fighter's rolled passives can add their own armour-cutting: measure the sword's share on one hero)
+  const edged = hero({ main: 'razor_edge' }), own = CH.derived(edged).ignoreDef;
+  delete edged.equip.main;
+  assert.ok(Math.abs(own - CH.derived(edged).ignoreDef - 0.6) < 1e-9, `Razor Edge adds 0.6 (${own})`);
   assert.equal(CH.derived(hero({ acc1: 'amulet_immortality' })).regen, 0.05);
   const foe = unitFromMonster('death_knight', 'enemy', { lvl: 35 });
   const plain = unitFromChar(hero({ main: 'razor_edge' }), 'ally');

@@ -640,7 +640,7 @@ export function kinNote(c) { const k = kinOf(classRace(c)); return k === 'folk' 
 // What c may roll in this slot that the class's own list does not offer: its kind's or its race's (data/rolls.js).
 export function ownOptions(c, cls, id) { const base = POOLS[`${cls}:${id}`] || POOLS[id] || [id]; return slotOptions(c, cls, id).filter((x) => !base.includes(x)); }
 // Why a race cannot take a class (for the creation screen).
-export const classBarText = (race, id) => ((RACES[race]?.noClass || []).includes(id) ? 'not open to its people' : barredWhy(race, id) || '');
+export const classBarText = (race, id) => ((RACES[race]?.noClass || []).includes(id) ? 'not open to its people' : barredWhy(race, id) || (raceOnly(race, id) ? `${CLASSES[id].req.find((q) => Array.isArray(q.race)).race.map((r) => RACES[r]?.name || r).join(' or ')} only` : ''));
 // The rolls c has made, as rollSlot returned them (for a character just made: its first level's).
 export function rollsTaken(c) {
   return Object.entries(c.rolls || {}).map(([key, choice]) => { const [cls, id] = key.split(':'); return { cls, id, options: slotOptions(c, cls, id), choice, known: [] }; });
@@ -705,7 +705,9 @@ export function checkReq(c, r, ctx = {}) {
 // Classes a people cannot take at all: its race's noClass, and what its body bars (data/rolls.js BARRED: a dragon on four
 // legs cannot be a samurai, a bard or a gunner). A class already held stays held. In the other classes a body with no
 // hands still greys out the skills done with something held (handsNeed), and its rolls offer it none of them.
-export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id) && !barredWhy(race, id);
+// A class only one people can take (the Spiritualist: humans), by its own requirements.
+const raceOnly = (race, id) => { const r = CLASSES[id]?.req?.find((q) => Array.isArray(q.race)); return !!r && !r.race.includes(race); };
+export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes(id) && !barredWhy(race, id) && !raceOnly(race, id);
 // Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
 export function classBar(c, id) {
   if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';

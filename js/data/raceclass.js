@@ -15,7 +15,7 @@ export const FAMILY = {
   fighter: 'martial', warrior: 'martial', knight: 'martial', dark_knight: 'martial', berserker: 'martial', swordmaster: 'martial', sword_saint: 'martial', samurai: 'martial',
   ranger: 'hunter', gunner: 'hunter',
   thief: 'shadow', assassin: 'shadow', ninja: 'shadow', bard: 'shadow',
-  cleric: 'divine', priest: 'divine', paladin: 'divine',
+  cleric: 'divine', priest: 'divine', paladin: 'divine', spiritualist: 'divine',
   elementalist: 'arcane',
   magic_scholar: 'arcane',
   mana_specialist: 'arcane',

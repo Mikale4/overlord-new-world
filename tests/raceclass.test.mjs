@@ -220,11 +220,12 @@ test('no healing an undead can learn burns it: every class and tome heal has a n
   // what a job grants, and every tiered spell (tomes and scrolls teach those); racial classes of living races and
   // items keep their own light, and say so
   const learnable = new Set(Object.values(ABILITIES).length ? Object.keys(ABILITIES).filter((id) => ABILITIES[id].tier) : []);
-  for (const cl of Object.values(CLASSES)) if (!cl.racial) for (const ids of Object.values(cl.grants || {})) ids.forEach((id) => learnable.add(id));
+  // (a class no undead can take, like the humans' Spiritualist, is not theirs to learn from)
+  const undead = ['vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost'];
+  for (const [k, cl] of Object.entries(CLASSES)) if (!cl.racial && undead.some((r) => CH.classAllowed(r, k))) for (const ids of Object.values(cl.grants || {})) ids.forEach((id) => learnable.add(id));
   // a kin's own rolled skills reach only that kin (data/rolls.js): an angel's touch is not an undead's to learn
   const { KIN_SKILLS } = await import('../js/data/roll_kin.js');
   const { KIN_POOLS, RACE_POOLS, kinOf } = await import('../js/data/rolls.js');
-  const undead = ['vampire', 'skeleton', 'zombie', 'dullahan', 'death_knight', 'ghost'];
   const theirs = new Set(undead.flatMap((r) => [...Object.values(KIN_POOLS[kinOf(r)] || {}), ...Object.values(RACE_POOLS[r] || {})].flat()));
   for (const id of Object.keys(KIN_SKILLS)) if (!theirs.has(id)) learnable.delete(id);
   // (a cleric's faint spells of the other energy are that on purpose: tests/energy_ai.test.mjs)

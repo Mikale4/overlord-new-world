@@ -4,6 +4,22 @@
  "hash": "3317578fb25cf5416c33eda8495cb0ec2ba56b87a69d51c5d0f1d2aef3d566c6",
  "created": 1797283251620,
  "slots": {
+  "1": {
+   "meta": {
+    "name": "Anya",
+    "lvl": 1,
+    "race": "Troll",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:06 am",
+    "day": 1,
+    "real": 1797395224863,
+    "place": "Carne Village",
+    "ver": "mxpmpjj3826942"
+   },
+   "ver": "mxpmpjj3826942",
+   "real": 1797395224863,
+   "dsha": "1a2fb882e4999fc0fa5ff7b294ec1fb922438977"
+  },
   "auto": {
    "meta": {
     "name": "Anya",

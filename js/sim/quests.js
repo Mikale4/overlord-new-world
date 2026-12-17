@@ -185,7 +185,7 @@ export function questProgressText(q, ctx) {
     return `Clear the ${LOCATIONS[T.loc]?.name}${left != null && left < all ? ` (${left} of ${all} groups left)` : ''}`;
   }
   if (q.kind === 'collect') return q.progress ? 'Collected — return to the innkeeper' : `Collect ${T.coin}c from ${ctx.npcName(T.npc)}`;
-  if (q.kind === 'watch') return q.progress >= T.n ? `Watched — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} hours watched`;
+  if (q.kind === 'sound') return q.progress >= T.n ? `Sounded out — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} people talked with there`;
   if (q.kind === 'scout') return q.progress >= T.n ? `Seen enough — report to ${ctx.npcName(q.giver)}` : `${q.progress}/${T.n} night hours watching the tomb`;
   if (q.kind === 'abroad') return `Carry ${ITEMS[T.item]?.name || 'it'} abroad`;
   if (q.kind === 'errand') return `Take it to ${T.name}, on ${T.floorName} of the Tomb`; // game/floor.js: handed over in person
@@ -199,7 +199,7 @@ export function questReady(q, ctx) {
   if (q.kind === 'kill') return q.progress >= T.n;
   if (q.kind === 'clear') return q.progress > 0;
   if (q.kind === 'collect') return q.progress > 0;
-  if (q.kind === 'watch' || q.kind === 'scout') return q.progress >= T.n;
+  if (q.kind === 'sound' || q.kind === 'scout') return q.progress >= T.n;
   if (q.kind === 'hunt') return finished(q); // a felon you never said what to do with is brought in alive (game.js completeQuest)
   return false;
 }

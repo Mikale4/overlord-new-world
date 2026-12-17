@@ -132,8 +132,23 @@ export function treasuryGift(S) {
 }
 
 // ------------------------------------------------------------------ orders from the Tomb (servants)
-const WATCH_AT = ['erantel', 'waystation', 'hollin', 'greenclaw', 'katze'];
-const WATCH_NAME = { erantel: 'E-Rantel', waystation: 'the Roadside Waystation', hollin: 'Hollin Hamlet', greenclaw: 'Green Claw Village', katze: 'the Katze Plains' };
+// Sounding out a place: going there and talking with its people, a few of them, each one once (game.js
+// nazSoundTalk counts a conversation begun there). It took the place of watching a place for three hours.
+const SOUND_AT = ['erantel', 'waystation', 'hollin', 'greenclaw'];
+const SOUND_NAME = { erantel: 'E-Rantel', waystation: 'the Roadside Waystation', hollin: 'Hollin Hamlet', greenclaw: 'Green Claw Village' };
+const SOUND_N = { waystation: 2 }; // (three people, or two at the waystation, where few stay)
+export function soundOrder(base, place, d, rank) {
+  const name = SOUND_NAME[place], n = SOUND_N[place] || 3;
+  return { ...base, id: `naz_sound_${d}`, kind: 'sound', tpl: 'naz_sound', title: `Sound out ${name}`, desc: `Go to ${name} and talk with ${n === 2 ? 'two' : 'three'} of its people, one after another: who is armed, who is afraid, who is in charge, what they say about the new powers in the region. Then report to Lupusregina.`, target: { place, n, met: [] }, reward: { coin: 60 + 10 * rank, favor: 10 } };
+}
+// (a save from before: an order to watch a place becomes an order to sound it out, the Katze Plains, where nobody
+// lives to talk to, E-Rantel)
+export function soundOrders(S) {
+  for (const q of S.quests || []) if (q.naz === 'servant' && q.kind === 'watch' && q.state === 'active') {
+    const o = soundOrder({}, SOUND_NAME[q.target?.place] ? q.target.place : 'erantel', day(q.posted || 0), naz(S).rank || 0);
+    Object.assign(q, { kind: 'sound', tpl: o.tpl, title: o.title, desc: o.desc, target: o.target, progress: 0 });
+  }
+}
 const BRING = [
   [['wolf_pelt', 4], ['boar_hide', 4], ['enfine_herb', 6], ['book_history', 1], ['book_gods', 1]],
   [['troll_hide', 1], ['mithril_ore', 2], ['gemstone', 2], ['lich_dust', 1], ['ectoplasm', 4]],
@@ -152,13 +167,10 @@ const LETTERS = [
 // The next order Lupusregina offers (deterministic per day so asking twice gives the same order).
 export function orderFor(S, now, lvl) {
   const N = naz(S), d = day(now), L = clamp(Math.round(lvl + 1), 3, 30);
-  const kinds = ['watch', 'bring', 'deliver', 'kill'];
+  const kinds = ['sound', 'bring', 'deliver', 'kill'];
   const kind = kinds[(N.orders + d) % (N.rank >= 1 ? 4 : 3)];
   const base = { naz: 'servant', giver: 'lupusregina', place: 'carne', state: 'active', posted: now, deadline: now + 7 * DAY, progress: 0, tpl: 'naz_' + kind };
-  if (kind === 'watch') {
-    const p = WATCH_AT[(d + N.orders) % WATCH_AT.length];
-    return { ...base, id: `naz_watch_${d}`, kind: 'watch', title: `Watch ${WATCH_NAME[p]}`, desc: `Spend three hours in ${WATCH_NAME[p]} and remember everything: who is armed, who is afraid, who is in charge. Then report to Lupusregina.`, target: { place: p, n: 3 }, reward: { coin: 60 + 10 * N.rank, favor: 10 } };
-  }
+  if (kind === 'sound') return soundOrder(base, SOUND_AT[(d + N.orders) % SOUND_AT.length], d, N.rank);
   if (kind === 'bring') {
     const pool = BRING[N.rank >= 2 ? 1 : 0], [item, n] = pool[(d + N.orders) % pool.length];
     return { ...base, id: `naz_bring_${d}`, kind: 'bring', title: `Bring ${n > 1 ? n + ' × ' : ''}${ITEMS[item].name}`, desc: `${BRING_WHY[item] || 'The Tomb wants this.'} Bring Lupusregina ${n > 1 ? n + ' of them' : 'one'}.`, target: { item, n }, reward: { coin: Math.round(ITEMS[item].value * n * 1.3), favor: 12 } };

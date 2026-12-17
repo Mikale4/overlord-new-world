@@ -3668,8 +3668,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     whether you talked), and he takes the visit out of your head; you wake outside Carne Village. It takes an
     enemy alive once: the second time, losing to the watch or laying down your weapons is death, and the watch
     tells you so.
-- **Serving:** Lupusregina in Carne gives orders (watch a town, bring goods, deliver sealed letters, and later remove
-  people who saw too much). Favour raises your rank from Curiosity to Honoured Servant, each with a perk (a shadow
+- **Serving:** Lupusregina in Carne gives orders (sound out a town by talking with three of its people there, two at
+  the Roadside Waystation, each one once; bring goods; deliver sealed letters; and later remove people who saw too
+  much). Sounding out a town took the place of standing in it for three hours; an order to watch a place in an
+  older save becomes one to sound it out. Favour raises your rank from Curiosity to Honoured Servant, each with a perk (a shadow
   demon that guards you in battle, the Tomb's stock, a ring from the Sorcerer King). Three failed orders and you are
   discarded; trying to leave once you know too much is betrayal.
 - **Trading:** sell what this week's requisitions ask for at a premium; the Tomb's stock opens up as trust grows.

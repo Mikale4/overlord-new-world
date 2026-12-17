@@ -142,7 +142,7 @@ export function questTargets(g) {
     else if (q.kind === 'deliver') { p = at(S.npcs[T.npc]); what = `Deliver to ${nm(T.npc)}`; }
     else if (q.kind === 'collect') { p = at(S.npcs[T.npc]); what = `Collect from ${nm(T.npc)}`; }
     else if (q.kind === 'errand') what = `Take it to ${T.name}, on ${T.floorName} of the Great Tomb of Nazarick`;
-    else if (q.kind === 'watch') { p = PLACES[T.place] || null; what = `Spend ${T.n} hours in ${PLACES[T.place]?.name || 'the place'}`; }
+    else if (q.kind === 'sound') { p = PLACES[T.place] || null; what = `Talk with ${T.n} people in ${PLACES[T.place]?.name || 'the place'}`; }
     else if (q.kind === 'scout') { p = PLACES.nazarick; what = 'Watch the tomb at night, from a distance'; }
     else if (q.kind === 'hunt' && KT.curStage(q)) { const st = KT.curStage(q); const gi = st.groups?.findIndex((_, i) => !q.killed.includes(i)) ?? -1;
       const pack = g.entities.packs?.find(p => p.contract === q.id + ':' + q.stage && p.gi === gi);

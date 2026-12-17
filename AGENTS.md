@@ -123,6 +123,27 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Shared co-op worlds no longer throw the host out when one save fails** (owner kept being kicked every few
+  seconds). `Coop.publishWorld` (js/game/coop.js) used to `coopQuit` on any rejected checkpoint save. Now: a save
+  with no answer / 5xx is retried next tick (its time kept in `landed`, since it may have landed); a 409 (the 45 s
+  lease ran out: tab in the background, phone asleep, or a stale rev) sets `lapsed`, and the next tick calls the new
+  `session.renew(landed)` (js/game/worldsession.js, added code only): a claim without loading the checkpoint,
+  accepted when the server's rev is ours, or ours+1 with a snapshot time in `landed`; otherwise it releases and
+  returns 'taken'. Only 'taken', 401/403, or a hold busy for 3+ min close the world. Failing saves are toasted
+  after 25 s, then every 2 min (`troubled`), with the reason; a 400 names the broken rule (`badCheckpoint`).
+  `stopPublishing` clears the 10 s timer and visibility listener on every exit (they leaked on each kick). `leave()`
+  renews first when the lease may have lapsed. Tests: tests/worldsave_retry.test.mjs. Checked live against the
+  Worker with a throwaway account (zz-test-675): 500 KB to 5 MB checkpoints save fine; renew after a lapse is 'ok',
+  after another device wrote it is 'taken'. **For Lemony Dime (server, not deployed by me):** server/worker.js
+  `/worlds/` route does `return stub.fetch(...)` inside try without `await`, so a Durable Object exception skips the
+  catch and Cloudflare answers with a bare 1101 page (no CORS header: the browser shows a CORS error).
+  `return await stub.fetch(...)` would give a readable 500 instead.
+- **Lupusregina's "Watch <place>" orders are gone** (owner hates standing somewhere 3 hours). In their place,
+  "Sound out <place>" (rpg/nazarick.js `soundOrder`): talk with 3 different people in E-Rantel, Hollin Hamlet or
+  Green Claw Village, 2 at the Roadside Waystation (Katze Plains dropped: nobody lives there). `Game.nazSoundTalk`
+  (called from `openNpcTalk`) counts a conversation begun inside the place's area, each NPC once, never Lupusregina,
+  the Tomb's own (NZ_FOLK_IDS) or companions. Old active watch orders become sound orders on load (`soundOrders`).
+  Tests: tests/naz_sound.test.mjs, tests/nazarick_travel.test.mjs.
 - **Unique race passives** (owner's request; this game's own): one per race, 36 in all. Data `js/data/unique.js`
   (`UNIQUE`, abilities `uq_<race>`, merged into ABILITIES), battle hooks in the `Racial` mixin `js/rpg/racial.js`
   (called from combat.js at the right moments; the AI values the usable ones in `uqValue`), sheet line

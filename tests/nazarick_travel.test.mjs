@@ -50,13 +50,13 @@ test('nazarick: orders, favour, ranks, gifts, failure and leaving', () => {
     if (q.kind === 'bring') assert.ok(ITEMS[q.target.item]);
     if (q.kind === 'deliver') assert.ok(ITEMS[q.target.item] && q.give?.length);
     if (q.kind === 'kill') assert.ok(q.spawn.members.every(([m]) => MONSTERS[m]) && q.target.n === q.spawn.members.length);
-    if (q.kind === 'watch') assert.ok(PLACES[q.target.place] || q.target.place === 'katze');
+    if (q.kind === 'sound') assert.ok(PLACES[q.target.place] && q.target.n >= 2 && Array.isArray(q.target.met));
   }
-  assert.deepEqual([...kinds].sort(), ['bring', 'deliver', 'watch'], 'a Curiosity is not yet sent to kill');
-  // a watch order is ready to report once the hours are done, and says so
+  assert.deepEqual([...kinds].sort(), ['bring', 'deliver', 'sound'], 'a Curiosity is not yet sent to kill; nobody is sent to stand and watch');
+  // an order to sound out a place is ready to report once enough of its people are talked with, and says so
   const ctx = { count: () => 0, npcName: (id) => id };
-  let w; for (let d = 0; !w; d++) { const q = NZ.orderFor(S, S.t + d * DAY, 8); if (q.kind === 'watch') w = q; }
-  assert.ok(!Q.questReady(w, ctx) && /0\/3 hours/.test(Q.questProgressText(w, ctx)));
+  let w; for (let d = 0; !w; d++) { const q = NZ.orderFor(S, S.t + d * DAY, 8); if (q.kind === 'sound') w = q; }
+  assert.ok(!Q.questReady(w, ctx) && /0\/\d people talked with/.test(Q.questProgressText(w, ctx)));
   w.progress = w.target.n;
   assert.ok(Q.questReady(w, ctx) && /report to lupusregina/.test(Q.questProgressText(w, ctx)));
   const up = NZ.addFavor(S, 100);

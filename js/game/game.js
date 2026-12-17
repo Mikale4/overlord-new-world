@@ -21,7 +21,7 @@ import * as FG from '../rpg/forge.js';
 import * as AG from '../rpg/autogear.js';
 import * as AF from '../data/affixes.js';
 import { CALORIC_ASKS, exchangeable, EXCHANGE_RATE } from '../data/canon_items.js';
-import { FOLK, BAR_TALK } from '../data/nazarick_folk.js';
+import { FOLK, BAR_TALK, NAZ_FOLK } from '../data/nazarick_folk.js';
 import { RACES, ORIGINS } from '../data/races.js';
 import { CLASSES } from '../data/classes.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -191,6 +191,8 @@ const store = { get: LS.get, json: LS.json, set: LS.set, del: LS.del };
 
 const AUTOSAVE_EVERY = 3 * 60000, AUTOSAVE_KEEP = 5 * 60000; // real milliseconds
 
+// (the Tomb's own people, wherever they stand, are nobody to sound out for it: Game.nazSoundTalk)
+const NZ_FOLK_IDS = new Set([...NAZ_FOLK.map((f) => f.id), 'ainz', 'momon', 'nabe', 'narberal', 'sebas', 'solution', 'entoma', 'yuri', 'shizu', 'lupusregina']);
 const FLAG_AREAS = { carne: [470, 440, 70], hollin: [330, 432, 50], erantel: [745, 700, 140], nazarick: [240, 600, 70], hideout: [872, 318, 50], lizardmen: [235, 200, 50], katze: [790, 878, 50], savior: [858, 978, 72], cemetery: [660, 680, 40], tob: [TOB_SCAR.x, TOB_SCAR.z, TOB_SCAR.r + 8] };
 
 export function bloom(world, pos, radius=3) {
@@ -694,6 +696,7 @@ export class Game {
       return false;
     }
     if (S.quests) S.quests = KT.reconcileHunts(S.quests);
+    NZ.soundOrders(S); // (Lupusregina's old orders to watch a place, now to sound it out: rpg/nazarick.js)
     if (this.coop?.online && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
@@ -3321,6 +3324,7 @@ export class Game {
     if (ent) ent.talking = true;
     this.talkingEnt = ent;
     if (!n.met) { n.met = true; }
+    this.nazSoundTalk(n);
     this.ui.openDialogue(this.dialogueFor('npc', { npc: n, ent }));
   }
   endTalk() { this.coop?.frieren?.end(); this.coop?.rimuru?.end(); if (this.talkingEnt) { this.talkingEnt.talking = false; this.talkingEnt = null; } }
@@ -3915,12 +3919,6 @@ export class Game {
     if (lup && lup.alive && lup.away === NZ.friendly(S)) this.npcSet('lupusregina', { away: !NZ.friendly(S), place: 'carne' });
     if (S.abroad || !this.player) return;
     const pos = this.player.body.pos;
-    // orders to watch a place: an hour counts if you spent it there
-    for (const q of S.quests) if (q.state === 'active' && q.kind === 'watch' && q.progress < q.target.n) {
-      const A = FLAG_AREAS[q.target.place], P = PLACES[q.target.place];
-      const here = A ? Math.hypot(pos.x - A[0], pos.z - A[1]) < A[2] : P && Math.hypot(pos.x - P.x, pos.z - P.z) < 60;
-      if (here && ++q.progress >= q.target.n) this.journal(`You have watched ${q.title.replace(/^Watch /, '')} long enough. Report to Lupusregina in Carne Village.`, true);
-    }
     // the resistance's scouting: night hours near (not too near) the Tomb
     const dn = Math.hypot(pos.x - PLACES.nazarick.x, pos.z - PLACES.nazarick.z);
     const r = NZ.scoutHour(S, dn, isNight(hourOf(S.t)), Math.random);
@@ -3930,6 +3928,22 @@ export class Game {
       if (r === 'seen') N.huntDue = true;
     }
     void N;
+  }
+  // Lupusregina's orders to sound out a place (rpg/nazarick.js soundOrder): a conversation begun there with one of
+  // the people you find counts, each person once; not her, nor the Tomb's own, nor whoever travels with you.
+  nazSoundTalk(n) {
+    const S = this.S, pos = this.player?.body?.pos;
+    if (!S || !pos || !n || n.alive === false || n.id === 'lupusregina' || n.inParty || S.companions?.[n.id] || NZ_FOLK_IDS.has(n.id)) return;
+    for (const q of S.quests || []) if (q.state === 'active' && q.kind === 'sound' && q.progress < q.target.n && !q.target.met?.includes(n.id)) {
+      const A = FLAG_AREAS[q.target.place], P = PLACES[q.target.place];
+      const here = A ? Math.hypot(pos.x - A[0], pos.z - A[1]) < A[2] : P && Math.hypot(pos.x - P.x, pos.z - P.z) < 60;
+      if (!here) continue;
+      (q.target.met ||= []).push(n.id);
+      q.progress = q.target.met.length;
+      const where = q.title.replace(/^Sound out /, '');
+      if (q.progress >= q.target.n) this.journal(`You have sounded out ${where}: ${q.target.met.map((id) => S.npcs[id]?.name || id).join(', ')}. Report to Lupusregina in Carne Village.`, true);
+      else this.ui.toast?.(`${n.name} sounded out for the Tomb (${q.progress}/${q.target.n} in ${where}).`, 4000);
+    }
   }
   nazarickDaily(day) {
     const S = this.S, r = new RNG(day * 331 + 9);

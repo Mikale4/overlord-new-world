@@ -276,6 +276,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   Honoured Servants of Nazarick. Other visitors may turn back or challenge the twins, who attack
   enemies of Nazarick on approach. The story resolves at 10 PM and leaves a burnt clearing even if
   you missed the duel.
+- **Music: the recorded score** (this game's own; made for it with ElevenLabs Music, `tools/music/gen.mjs`, from the
+  descriptions in `js/audio/score.js`). 31 orchestral tracks in `music/`, chosen by what you are doing
+  (`js/audio/score.js` pickCue, played by `js/audio/scoreplayer.js`):
+  - **The title** has its own main theme.
+  - **Places:** the borderlands by day and by night, the Great Forest of Tob, the Katze Plains, caves and crypts,
+    Carne and Hollin, E-Rantel, the Royal Capital, and the Tomb's halls.
+  - **Fights, by kind:** three field battle pieces that take turns (a new fight takes the next one), two boss pieces,
+    a story-fight piece (a named foe, a duel, an event's battle), a fight in the Tomb, a fight with the dead, the arena,
+    and the war.
+  - **Characters' themes,** when you fight them or talk with them: the Sorcerer King (also the Throne Room), the
+    Tomb's Guardians and servants, Gazef, Clementine (and Khajit), Brain, Jaldabaoth, Renner, Hamsuke.
+  - **Stingers:** victory, defeat and a level gained, with the music dipping under them.
+  - Each track is crossfaded into the next a few seconds before it ends (skipping its quiet lead-in and ringing
+    close), loudness is evened out between tracks, and a place you leave picks up where it was when you come back.
+  - Places and themes still to be recorded (the Empire, the Holy City, the dwarves, the Council State, the lizardmen's
+    lake, the mountains, the long road, inns, E-Rantel at night, the Tomb's Ninth, Fifth and Sixth Floors, more
+    battle, boss and story pieces, Six Arms, the lizardmen, the Blue Roses, the Theocracy) borrow the nearest
+    recorded music until they are made (`FALLBACK` in score.js).
+  - Settings → Sound → Music switches back to the simple tunes the game makes itself; your own tracks (below) always
+    come first, and the game's tunes play wherever a recorded track will not load (offline).
 - **Custom music** lives under Settings → Manage soundtrack. Import MP3, OGG or WAV and assign the
   tracks to a location, character, battle, cinematic or cinematic phase. Each assignment has its own
   loop, start time, volume and crossfade. Select **Publish to game** on an assignment to commit the

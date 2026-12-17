@@ -44,6 +44,7 @@ import { buildDialogue } from './dialogue.js';
 import * as CR from '../rpg/creation.js';
 import { upcoming } from '../sim/director.js';
 import { Sound } from '../audio/sound.js';
+import { areaCue, UNDEAD } from '../audio/score.js';
 import * as CAR from '../rpg/careers.js';
 import { Convoy, pushOutOf } from './convoy.js';
 import { CoachRide, coachTrip } from './coachride.js';
@@ -325,8 +326,23 @@ export class Game {
     const characters = [...starring, ...foeNames];
     if (talking) characters.unshift(talking, S.npcs[talking]?.name || talking);
     const locations = [place, this.city?.region, this.placeName()].filter(Boolean);
-    return { cinematic, event, phase, characters, locations, battleTitle: battle ? this.battle?.title : null,
+    return { cinematic, event, phase, characters, locations, battleTitle: battle ? this.battle?.title : null, battleKind: battle ? this.battleKind() : null, foeIds: foeNames,
+      areaCue: areaCue({ region: this.city?.region, name: this.placeName(), place }),
       scene: 'world', mood: this.cine?.mood || this.cinema?.mood, outdoors: !ins && !under, under, hour: hourOf(S.t), rain: w.rain || 0, storm: (w.rain || 0) > 0.75, town: !!place, nazarick: dn < 60, alt: pos.y, battle, boss: battle && !!this.battle?.units.some((u) => u.boss && u.alive && u.side === 'enemy') };
+  }
+  // What kind of fight this is, for the music (audio/score.js pickCue): the arena, the war, the Tomb, a story fight
+  // (a named foe, a duel, an event's battle), a fight with the dead, or any other.
+  battleKind() {
+    const b = this.battle, m = b?.meta || {};
+    if (!b) return null;
+    if (m.arena) return 'arena';
+    if (m.war || b.war) return 'war';
+    if (m.nazarick || m.tomb || m.workers || m.deep || this.tomb || this.city?.region === 'nazarick') return 'tomb';
+    const foes = b.units.filter((u) => u.side === 'enemy');
+    if (m.duel || m.riot || m.berkana || m.felon || this.cine || this.cinema || foes.some((u) => MONSTERS[u.mid]?.unique)) return 'story';
+    const dead = foes.filter((u) => u.tags?.includes('undead') || UNDEAD.test(u.mid || '')).length;
+    if (foes.length && dead * 2 >= foes.length) return 'undead';
+    return 'field';
   }
   updateTitle(dt) {
     if (this.mode === 'create' && this.preview) {

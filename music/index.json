@@ -1,0 +1,284 @@
+{
+ "target": -16,
+ "tracks": [
+  {
+   "id": "title",
+   "cue": "title",
+   "duration": 90.04,
+   "loopStart": 0,
+   "loopEnd": 87.25,
+   "lufs": -12.2,
+   "gain": 0.646
+  },
+  {
+   "id": "fields_day_1",
+   "cue": "fields_day",
+   "duration": 75,
+   "loopStart": 0,
+   "loopEnd": 74.9975,
+   "lufs": -12.6,
+   "gain": 0.676
+  },
+  {
+   "id": "fields_night_1",
+   "cue": "fields_night",
+   "duration": 75,
+   "loopStart": 0,
+   "loopEnd": 70.5,
+   "lufs": -12,
+   "gain": 0.631
+  },
+  {
+   "id": "forest_1",
+   "cue": "forest",
+   "duration": 75,
+   "loopStart": 0,
+   "loopEnd": 74.75,
+   "lufs": -12.9,
+   "gain": 0.7
+  },
+  {
+   "id": "katze_1",
+   "cue": "katze",
+   "duration": 60.08,
+   "loopStart": 1.25,
+   "loopEnd": 58.5,
+   "lufs": -13,
+   "gain": 0.708
+  },
+  {
+   "id": "dungeon_1",
+   "cue": "dungeon",
+   "duration": 60.08,
+   "loopStart": 1,
+   "loopEnd": 56.5,
+   "lufs": -12.6,
+   "gain": 0.676
+  },
+  {
+   "id": "village_1",
+   "cue": "village",
+   "duration": 60.03,
+   "loopStart": 0,
+   "loopEnd": 59,
+   "lufs": -15.1,
+   "gain": 0.902
+  },
+  {
+   "id": "erantel_1",
+   "cue": "erantel",
+   "duration": 75.05,
+   "loopStart": 0,
+   "loopEnd": 71.75,
+   "lufs": -12.9,
+   "gain": 0.7
+  },
+  {
+   "id": "capital_1",
+   "cue": "capital",
+   "duration": 75,
+   "loopStart": 0,
+   "loopEnd": 72,
+   "lufs": -12.3,
+   "gain": 0.653
+  },
+  {
+   "id": "tomb_1",
+   "cue": "tomb",
+   "duration": 60.03,
+   "loopStart": 0.25,
+   "loopEnd": 58.75,
+   "lufs": -12,
+   "gain": 0.631
+  },
+  {
+   "id": "battle_1",
+   "cue": "battle",
+   "duration": 75,
+   "loopStart": 0.5,
+   "loopEnd": 71.5,
+   "lufs": -10.5,
+   "gain": 0.531
+  },
+  {
+   "id": "battle_2",
+   "cue": "battle",
+   "duration": 75,
+   "loopStart": 0,
+   "loopEnd": 72.5,
+   "lufs": -10.5,
+   "gain": 0.531
+  },
+  {
+   "id": "battle_3",
+   "cue": "battle",
+   "duration": 75,
+   "loopStart": 1.5,
+   "loopEnd": 71.25,
+   "lufs": -10.8,
+   "gain": 0.55
+  },
+  {
+   "id": "boss_1",
+   "cue": "battle_boss",
+   "duration": 89.99,
+   "loopStart": 0.25,
+   "loopEnd": 85,
+   "lufs": -10.3,
+   "gain": 0.519
+  },
+  {
+   "id": "boss_2",
+   "cue": "battle_boss",
+   "duration": 89.99,
+   "loopStart": 0.5,
+   "loopEnd": 84.75,
+   "lufs": -12.2,
+   "gain": 0.646
+  },
+  {
+   "id": "story_1",
+   "cue": "battle_story",
+   "duration": 90.04,
+   "loopStart": 0,
+   "loopEnd": 87.75,
+   "lufs": -13.1,
+   "gain": 0.716
+  },
+  {
+   "id": "battle_tomb_1",
+   "cue": "battle_tomb",
+   "duration": 75.08,
+   "loopStart": 0,
+   "loopEnd": 73,
+   "lufs": -9.7,
+   "gain": 0.484
+  },
+  {
+   "id": "battle_undead_1",
+   "cue": "battle_undead",
+   "duration": 60.03,
+   "loopStart": 0,
+   "loopEnd": 58.5,
+   "lufs": -11.3,
+   "gain": 0.582
+  },
+  {
+   "id": "battle_arena_1",
+   "cue": "battle_arena",
+   "duration": 60.08,
+   "loopStart": 0,
+   "loopEnd": 59,
+   "lufs": -11.6,
+   "gain": 0.603
+  },
+  {
+   "id": "battle_war_1",
+   "cue": "battle_war",
+   "duration": 60.08,
+   "loopStart": 0,
+   "loopEnd": 57.5,
+   "lufs": -12.9,
+   "gain": 0.7
+  },
+  {
+   "id": "theme_ainz",
+   "cue": "theme_ainz",
+   "duration": 75,
+   "loopStart": 0,
+   "loopEnd": 74.9975,
+   "lufs": -11,
+   "gain": 0.562
+  },
+  {
+   "id": "theme_guardians",
+   "cue": "theme_guardians",
+   "duration": 75,
+   "loopStart": 0,
+   "loopEnd": 73.25,
+   "lufs": -12.7,
+   "gain": 0.684
+  },
+  {
+   "id": "theme_gazef",
+   "cue": "theme_gazef",
+   "duration": 60.03,
+   "loopStart": 0,
+   "loopEnd": 59,
+   "lufs": -11.9,
+   "gain": 0.624
+  },
+  {
+   "id": "theme_clementine",
+   "cue": "theme_clementine",
+   "duration": 60.03,
+   "loopStart": 0,
+   "loopEnd": 55.25,
+   "lufs": -10.8,
+   "gain": 0.55
+  },
+  {
+   "id": "theme_brain",
+   "cue": "theme_brain",
+   "duration": 60.03,
+   "loopStart": 0,
+   "loopEnd": 59.5,
+   "lufs": -17.3,
+   "gain": 1.161
+  },
+  {
+   "id": "theme_jaldabaoth",
+   "cue": "theme_jaldabaoth",
+   "duration": 75.08,
+   "loopStart": 0,
+   "loopEnd": 75.075875,
+   "lufs": -11.7,
+   "gain": 0.61
+  },
+  {
+   "id": "theme_renner",
+   "cue": "theme_renner",
+   "duration": 60.08,
+   "loopStart": 0,
+   "loopEnd": 59.25,
+   "lufs": -14,
+   "gain": 0.794
+  },
+  {
+   "id": "theme_hamsuke",
+   "cue": "theme_hamsuke",
+   "duration": 45.04,
+   "loopStart": 0,
+   "loopEnd": 44.75,
+   "lufs": -15.1,
+   "gain": 0.902
+  },
+  {
+   "id": "sting_victory",
+   "cue": "sting_victory",
+   "duration": 10.53,
+   "loopStart": 0.5,
+   "loopEnd": 6.75,
+   "lufs": -13.9,
+   "gain": 0.785
+  },
+  {
+   "id": "sting_defeat",
+   "cue": "sting_defeat",
+   "duration": 10.03,
+   "loopStart": 0,
+   "loopEnd": 5.75,
+   "lufs": -12.2,
+   "gain": 0.646
+  },
+  {
+   "id": "sting_levelup",
+   "cue": "sting_levelup",
+   "duration": 10.03,
+   "loopStart": 0.75,
+   "loopEnd": 7.25,
+   "lufs": -12,
+   "gain": 0.631
+  }
+ ]
+}

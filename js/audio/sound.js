@@ -3,6 +3,7 @@
 // Browsers only allow audio after a user gesture, so nothing plays until the first tap or key press.
 
 import { Soundtrack, fadeGain } from './soundtrack.js';
+import { ScorePlayer } from './scoreplayer.js';
 
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], IONIAN = [0, 2, 4, 5, 7, 9, 11], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -29,6 +30,7 @@ export class Sound {
   constructor(settings = {}) {
     this.ctx = null;
     this.soundtrack = new Soundtrack();
+    this.score = new ScorePlayer(this); // the recorded score (audio/score.js); the generative one plays where it has nothing
     this.last = {};
     this.amb = null;
     this.mood = null; this.moodName = null; this.want = null;
@@ -38,6 +40,7 @@ export class Sound {
   // volumes come straight from the game settings
   set(s) {
     this.vol = { master: s.vol ?? 0.8, sfx: s.sfxVol ?? 0.9, amb: s.ambVol ?? 0.7, music: s.musVol ?? 0.45 };
+    this.scoreOn = s.musicStyle !== 'generative';
     if (this.ctx) this.applyVol();
   }
   // Hook the first gesture. Called once with the page's window.
@@ -47,6 +50,7 @@ export class Sound {
     win.document?.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (win.document.hidden) this.ctx.suspend().catch(() => {}); else this.ctx.resume().catch(() => {});
+      this.score.pause(win.document.hidden);
     });
   }
   unlock() {
@@ -74,6 +78,7 @@ export class Sound {
     this.buildAmbient();
     this.soundtrack.load().catch(() => {});
     this.soundtrack.loadShared().catch(() => {});
+    this.score.load().catch(() => {});
     this.timer = setInterval(() => { try { this.tick(); } catch (e) { console.warn(e); } }, 50);
   }
   applyVol() {
@@ -227,7 +232,9 @@ export class Sound {
     // music follows the mood
     const mood = ctx.mood ? ctx.mood : ctx.battle ? (ctx.boss ? 'boss' : 'battle') : title ? 'title' : ctx.nazarick ? 'nazarick' : ctx.town && !night ? 'town' : night || ctx.under ? 'night' : 'day';
     const custom = this.soundtrack.update(this, ctx);
-    const wanted = custom ? null : mood;
+    if (custom) this.score.stop(this.soundtrack.wanted?.fade ?? 2);
+    const scored = !custom && this.score.update(ctx, this.scoreOn);
+    const wanted = custom || scored ? null : mood;
     if (wanted !== this.want) this.setMood(wanted, this.soundtrack.wanted?.fade);
   }
 
@@ -316,7 +323,7 @@ const SFX = {
   coin() { if (!this.gate('coin', 0.06)) return; for (const [at, f] of [[0, 2637], [0.07, 3520]]) { this.tone({ at, f, type: 'sine', d: 0.35, g: 0.06, verb: 0.2 }); this.tone({ at, f: f * 1.5, type: 'sine', d: 0.12, g: 0.02 }); } },
   pickup() { this.tone({ f: 520, f2: 1040, type: 'triangle', d: 0.12, g: 0.07 }); this.noise({ filter: 'bandpass', f: 2400, d: 0.05, g: 0.04 }); },
   equip() { this.noise({ filter: 'bandpass', f: 1400, q: 0.8, a: 0.01, d: 0.12, g: 0.08 }); this.tone({ f: 1800, at: 0.06, type: 'triangle', d: 0.15, g: 0.04, fm: [2.4, 0.4] }); },
-  levelup() { [523, 659, 784, 1047, 1319].forEach((f, i) => { this.tone({ at: i * 0.09, f, type: 'triangle', d: 0.5, g: 0.07, verb: 0.4 }); this.tone({ at: i * 0.09, f: f * 2, type: 'sine', d: 0.3, g: 0.02 }); }); this.noise({ filter: 'highpass', f: 6000, at: 0.35, a: 0.2, d: 0.8, g: 0.03 }); },
+  levelup() { if (this.score.sting('sting_levelup')) return; [523, 659, 784, 1047, 1319].forEach((f, i) => { this.tone({ at: i * 0.09, f, type: 'triangle', d: 0.5, g: 0.07, verb: 0.4 }); this.tone({ at: i * 0.09, f: f * 2, type: 'sine', d: 0.3, g: 0.02 }); }); this.noise({ filter: 'highpass', f: 6000, at: 0.35, a: 0.2, d: 0.8, g: 0.03 }); },
   quest() { [[0, 587], [0.12, 784], [0.24, 988], [0.36, 1175]].forEach(([at, f]) => this.tone({ at, f, type: 'triangle', d: 0.4, g: 0.06, verb: 0.35 })); },
   heart() { this.tone({ f: 880, type: 'sine', d: 0.6, g: 0.05, verb: 0.5, vib: [6, 4] }); this.tone({ f: 1109, at: 0.12, type: 'sine', d: 0.8, g: 0.045, verb: 0.5, vib: [6, 4] }); },
   page() { if (!this.gate('page', 0.08)) return; this.noise({ filter: 'bandpass', f: 3000, f2: 1500, q: 0.6, a: 0.02, d: 0.1, g: 0.05 }); },
@@ -462,8 +469,8 @@ const SFX = {
     else if (o.kind === 'groan') { this.noise({ filter: 'lowpass', f: 600, f2: 350, q: 0.7, a: 0.1, d: 0.6, g: 0.035, verb: 0.4 }); this.tone({ f: 180, f2: 130, type: 'sawtooth', a: 0.1, d: 0.6, g: 0.008, filter: 'lowpass', ff: 700, verb: 0.4 }); }
     else if (o.kind === 'boo') for (let i = 0; i < 3; i++) this.tone({ at: i * 0.05, f: rand(140, 190), f2: rand(110, 140), type: 'sawtooth', a: 0.08, hold: 0.25 * k, d: 0.5, g: 0.012, filter: 'lowpass', ff: 600, vib: [4, 6], verb: 0.4 });
   },
-  victory() { this.duck(4); [[0, 523], [0.14, 659], [0.28, 784], [0.42, 1047]].forEach(([at, f]) => { this.tone({ at, f, type: 'triangle', d: at > 0.4 ? 1.3 : 0.25, g: 0.08, verb: 0.4 }); this.tone({ at, f: f / 2, type: 'sine', d: at > 0.4 ? 1.3 : 0.25, g: 0.05 }); }); },
-  defeat() { this.duck(5); [[0, 392], [0.3, 349], [0.6, 311], [0.9, 262]].forEach(([at, f]) => this.tone({ at, f, type: 'triangle', a: 0.03, d: at > 0.8 ? 1.8 : 0.4, g: 0.07, verb: 0.5, filter: 'lowpass', ff: 1500 })); },
+  victory() { if (this.score.sting('sting_victory')) return; this.duck(4); [[0, 523], [0.14, 659], [0.28, 784], [0.42, 1047]].forEach(([at, f]) => { this.tone({ at, f, type: 'triangle', d: at > 0.4 ? 1.3 : 0.25, g: 0.08, verb: 0.4 }); this.tone({ at, f: f / 2, type: 'sine', d: at > 0.4 ? 1.3 : 0.25, g: 0.05 }); }); },
+  defeat() { if (this.score.sting('sting_defeat')) return; this.duck(5); [[0, 392], [0.3, 349], [0.6, 311], [0.9, 262]].forEach(([at, f]) => this.tone({ at, f, type: 'triangle', a: 0.03, d: at > 0.8 ? 1.8 : 0.4, g: 0.07, verb: 0.5, filter: 'lowpass', ff: 1500 })); },
   // the doors of the Throne Room: a deep boom that rolls away down the hall
   throne_doors() { this.duck(1.2); this.tone({ f: 62, f2: 38, type: 'sine', a: 0.01, d: 2.2, g: 0.26, verb: 0.9 }); this.noise({ filter: 'lowpass', f: 220, a: 0.01, d: 1.4, g: 0.2, verb: 0.9 }); this.tone({ at: 0.05, f: 124, f2: 70, type: 'triangle', d: 0.9, g: 0.06, verb: 0.8 }); },
   // Ainz rising from the throne: a boom, and a dissonant swell under it that does not resolve

@@ -5,3 +5,4 @@ build/
 tools/roblox/bin/
 
 .wrangler/
+*.part

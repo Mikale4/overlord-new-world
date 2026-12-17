@@ -123,6 +123,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Recorded score** (owner's priority: "too simple, too AI"; wants anime-OST quality, many tracks, battle variety,
+  character themes). js/audio/score.js: TRACKS (id, cue, sec, wave, prompt), FALLBACK (a cue with no track borrows a
+  neighbour's), THEMES (monster ids / npc ids / names → theme cue), pickCue(ctx), areaCue(). js/audio/scoreplayer.js
+  plays it on the music bus: rotation per cue, crossfade at index.json loopEnd, resume a place's track, stingers
+  (sound.js victory/defeat/levelup call score.sting first). sound.js update order: custom soundtrack > score > MOODS.
+  game.js soundCtx adds battleKind() (arena/war/tomb/story/undead/field), foeIds, areaCue. Setting
+  `musicStyle: 'generative'` turns it off. Files: music/<id>.mp3 + music/index.json (tools/music/index.mjs: ffprobe
+  duration, EBU R128 gain to -16 LUFS, loop window). **Making tracks:** `node tools/music/gen.mjs --wave 2` (or
+  `--only a,b`) calls api.elevenlabs.io/v1/music through curl; the key is a network secret on the cloud environment
+  (header xi-api-key), never in the repo. Then `node tools/music/index.mjs`. Owner's plan is ElevenLabs Starter:
+  30,000 credits a month, about 750 credits a minute of music (10 s = 125). Wave 1 (31 tracks, 33 min) used this
+  month's credits; credits reset 2026-12-20: make wave 2 then (in TRACKS, wave: 2, ~40 min). Owner also has Suno,
+  which has no API: their own tracks go in through Settings → Manage soundtrack. Tests: tests/score.test.mjs.
 - **Tournaments every day in every arena, with the party entering; champions fight daily and grow** (owner's
   request; this game's own). rpg/arena.js: `cupDay` is always true. `cupEnter(S, id, L, you, others)` puts down
   one slot per entrant (`{you, ours, char:'player'}` / `{ours, char, id:'own_'+char}`), fee each, a 16-slot draw

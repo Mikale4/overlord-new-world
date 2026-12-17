@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 16,
+    "lvl": 17,
     "race": "Ghost",
-    "date": "2nd of the Lower Fire Month",
-    "time": "8:13 pm",
-    "day": 2,
-    "real": 1797466582285,
-    "place": "Eastern Hills",
-    "ver": "mxqt6z9p4f9bec"
+    "date": "3rd of the Lower Fire Month",
+    "time": "8:38 am",
+    "day": 3,
+    "real": 1797466795291,
+    "place": "Carne Village",
+    "ver": "mxqtbjmjbcd875"
    },
-   "ver": "mxqt6z9p4f9bec",
-   "real": 1797466582285,
-   "dsha": "2d945b7f216b69e30c264bcea4f33e685d10efd6"
+   "ver": "mxqtbjmjbcd875",
+   "real": 1797466795291,
+   "dsha": "81aa711199babe05deb76929adefc0aff82bf257"
   },
   "auto2": {
    "meta": {

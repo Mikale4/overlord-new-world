@@ -7,18 +7,18 @@
   "1": {
    "meta": {
     "name": "Minya",
-    "lvl": 25,
+    "lvl": 34,
     "race": "Ghost",
-    "date": "4th of the Lower Fire Month",
-    "time": "9:19 am",
-    "day": 4,
-    "real": 1797469189013,
-    "place": "E-Rantel",
-    "ver": "mxququmt0ee61f"
+    "date": "1st of the Upper Earth Month",
+    "time": "9:18 am",
+    "day": 31,
+    "real": 1797499742622,
+    "place": "Proving Ground",
+    "ver": "mxrcxpy6764121"
    },
-   "ver": "mxququmt0ee61f",
-   "real": 1797469189013,
-   "dsha": "2ccd338befeb77ef8f46547663e76019601efceb"
+   "ver": "mxrcxpy6764121",
+   "real": 1797499742622,
+   "dsha": "e12c28f85e4c4ee60a013a9fc196164fd229d88b"
   },
   "2": {
    "meta": {

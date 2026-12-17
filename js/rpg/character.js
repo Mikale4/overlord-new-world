@@ -1258,6 +1258,9 @@ export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v ===
 // Each row: label, value as shown, and n, a number where more is better (none for a trade-off such as range,
 // hands or armour weight, which the before -> after preview judges for the actual character).
 // grow: what World Savior has grown to (data/canon_items.js saviorMul), shown on its own Damage
+// the enchantment keys itemStats has a row of its own for; the rest are shown by a plain row (MOD_NAMES)
+const SHOWN_MODS = new Set(['regen', 'mpRegen', 'drain', 'counter', 'atkPct', 'atkFlat', 'presPct', 'move', 'range', 'mpPct', 'immune', 'bane', 'dmgType', 'undying', 'endless', 'traits', 'ignoreDef', 'natkPct', 'thrall', 'when', 'wor']);
+const MOD_NAMES = { def: 'Defence', mdef: 'Magic defence', acc: 'Accuracy', eva: 'Evasion', crit: 'Critical chance', fort: 'Fortitude', hpPct: 'Max HP bonus', matkPct: 'Spell power bonus', healPct: 'Healing power bonus', critDmg: 'Critical damage', armorPenalty: 'Armour penalty', killHeal: 'Heal on kill', speed: 'Speed' };
 export function itemStats(it, grow = 1) {
   const out = [], row = (label, value, n, wide) => out.push({ label, value: String(value), n, wide: !!wide });
   if (!it) return out;
@@ -1317,6 +1320,13 @@ export function itemStats(it, grow = 1) {
   if (M.ignoreDef) row('Ignores armour', `${Math.round(M.ignoreDef * 100)}% of the target's Defence, every weapon blow`, M.ignoreDef, true);
   if (M.natkPct) row('Nature power', `+${Math.round(M.natkPct * 100)}%`, M.natkPct);
   if (M.thrall) row('Takes your will', 'in battle you act on your own, beyond your orders', -1, true);
+  // anything else a piece's enchantment holds still shows (a share as a percentage), so no bonus goes unseen
+  for (const [k, v] of Object.entries(M)) {
+    if (SHOWN_MODS.has(k) || !v) continue;
+    const name = MOD_NAMES[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (x) => x.toUpperCase());
+    if (typeof v === 'number') row(name, k.endsWith('Pct') ? `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%` : signed(Math.round(v * 100) / 100), v);
+    else row(name, Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a} ${b}`).join(', ') : 'yes', undefined, true);
+  }
   for (const id of it.grants || []) row(`Grants: ${ABILITIES[id]?.name || id}`, `${ABILITIES[id]?.desc || ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, 1, true);
   if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
   if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);

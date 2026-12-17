@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 18,
+    "lvl": 20,
     "race": "Ghost",
     "date": "2nd of the Lower Fire Month",
-    "time": "9:37 pm",
+    "time": "10:19 pm",
     "day": 2,
-    "real": 1797467172205,
-    "place": "Great Forest of Tob",
-    "ver": "mxqtjmgdfc9bcf"
+    "real": 1797467400064,
+    "place": "Roadside Waystation",
+    "ver": "mxqtoi9s8d9b53"
    },
-   "ver": "mxqtjmgdfc9bcf",
-   "real": 1797467172205,
-   "dsha": "99342d40cffe823bd08f99e4f5554f1c9e99fae2"
+   "ver": "mxqtoi9s8d9b53",
+   "real": 1797467400064,
+   "dsha": "542aaf991b0f83cfcc4895bdb1489435540c1d55"
   },
   "auto2": {
    "meta": {

@@ -5,8 +5,20 @@
  "created": 1797413232352,
  "slots": {
   "1": {
-   "deleted": true,
-   "real": 1797465697876
+   "meta": {
+    "name": "Minya",
+    "lvl": 16,
+    "race": "Ghost",
+    "date": "2nd of the Lower Fire Month",
+    "time": "8:13 pm",
+    "day": 2,
+    "real": 1797466579806,
+    "place": "Eastern Hills",
+    "ver": "mxqt6xcu19b9eb"
+   },
+   "ver": "mxqt6xcu19b9eb",
+   "real": 1797466579806,
+   "dsha": "2999233b227b402e935095ed23ccf71d523e36f8"
   },
   "2": {
    "meta": {

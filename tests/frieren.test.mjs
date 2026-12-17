@@ -47,7 +47,8 @@ test('existing solo world opts in once, trusts once per day, keeps the same buil
   g.enableFrieren();
   assert.equal(S.npcs.frieren,n);
   assert.equal(CH.totalLevel(c),65);
-  assert.equal(CH.knownAbilities(c).length,42);
+  assert.equal(CH.knownAbilities(c).filter((id)=>!id.startsWith('uq_')).length,42);
+  assert.ok(CH.knownAbilities(c).includes('uq_elf')); // and her Unique race passive, Centuries of Practice (data/unique.js)
   assert.equal(CH.effAttrs(c).int,52);
   const menu=()=>buildDialogue(g,'npc',{npc:n,ent:{}});
   for(let i=0;i<3;i++){

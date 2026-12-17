@@ -1978,7 +1978,8 @@ export class Game {
   threat(enemies, extraAllies = [], o = {}) {
     if (!enemies?.length) return null;
     enemies = enemies.map(u => estimate(u, this.S.player, this.S.t));
-    const r = TH.assess([...(o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, enemies)), ...extraAllies], enemies, this.S.inv, o);
+    const as = o.as ? this.battleAllies().filter((u) => u.uid === o.as).slice(0, 1) : [];
+    const r = TH.assess([...(as.length ? as : o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, enemies)), ...extraAllies], enemies, this.S.inv, o);
     const own = enemies.filter((u) => !u.joins); // the level shown is of those you face, not who would join them
     return { danger: r.danger, edge: r.edge, cantHurt: r.cantHurt, why: r.why, lvl: TH.groupLevelText(own.length ? own : enemies), long: own.length === 1 ? TH.levelText(own[0], true) : null, n: own.length, joiners: enemies.length - own.length };
   }
@@ -2345,8 +2346,11 @@ export class Game {
     const pos = this.player.body.pos;
     const { sun } = this.battleCtx();
     const share = accepted || [];
-    // o.solo: you alone (a duel); your companions stand and watch
-    const allies = o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, [...o.enemies, ...(o.coming || [])]);
+    // o.solo: you alone (a duel); your companions stand and watch. o.as: one of your companions alone instead (their
+    // own match in an arena's tournament, rpg/arena.js), played by you, and the rest of you watch
+    const allies = o.as ? this.battleAllies().filter((u) => u.uid === o.as).slice(0, 1) : o.solo ? this.battleAllies().slice(0, 1) : this.battleAllies(undefined, [...o.enemies, ...(o.coming || [])]);
+    if (!allies.length) return null;
+    if (o.as) allies[0].controlled = true;
     for (const a of o.allies || []) allies.push(a);
     // one you commissioned who will not stand in this fight says so (it is not counted against the contract)
     if (!o.solo && !this.tomb) for (const id of CM.hiredIds(S)) { const j = CM.joins(S, id, [...o.enemies, ...(o.coming || [])]); if (!j.ok && j.why) this.journal(j.why, true); }
@@ -2508,8 +2512,9 @@ export class Game {
     const sport = !!battle.meta?.arena;
     if (sport) { res.coin = 0; res.items = []; }
     this.saviorReturn(this.saviorLent); // what World Savior grew in the fight is the club's
-    // copy vitals and deeds back to characters (a duel was yours alone: so is what it teaches)
-    const chars = battle.meta?.solo ? [S.player] : this.partyChars();
+    // copy vitals and deeds back to characters (a duel was yours alone, or the one of yours who fought it: so is what
+    // it teaches)
+    const chars = battle.meta?.solo ? this.soloChars(battle.meta) : this.partyChars();
     for (const u of battle.units) {
       if (theirs(u)) continue; // another player's: their own game sees to them
       if (u.standIn || u.guard) continue; // a character of a player away, hired or guarding your lair (game/coophire.js, coopguild.js): made afresh for each fight
@@ -3057,9 +3062,12 @@ export class Game {
       return;
     }
     if (battle.meta.arena) { // bouts are fought to submission: the arena's priests keep the losers alive
-      for (const c of battle.meta.solo ? [S.player] : this.partyChars()) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
-      this.journal(`You are carried out of ${ARN.ARENAS[battle.meta.arena]?.name || 'the arena'} on a stretcher, to jeers. You will live.`, true);
-      const M = this.world.plan.meta.arena, out = M && (M.id || 'arwintar') === battle.meta.arena && M.out;
+      const who = battle.meta.solo ? this.soloChars(battle.meta) : this.partyChars();
+      for (const c of who) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
+      const where = ARN.ARENAS[battle.meta.arena]?.name || 'the arena';
+      this.journal(who.length === 1 && who[0] !== S.player ? `${who[0].name} is carried out of ${where} on a stretcher, to jeers. They will live.` : `You are carried out of ${where} on a stretcher, to jeers. You will live.`, true);
+      // (out of a tournament match you stay: the priests see to you, and the rest of it goes on)
+      const M = this.world.plan.meta.arena, out = !battle.meta.cup && M && (M.id || 'arwintar') === battle.meta.arena && M.out;
       if (out) this.placePlayer(out);
       return;
     }
@@ -4863,6 +4871,11 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ the arenas (rpg/arena.js)
+  // Who fought a fight alone (meta.solo): you, or the companion it was (meta.as: their own tournament match).
+  soloChars(meta) {
+    const c = meta?.as ? this.S.companions?.[meta.as] : null;
+    return [c || this.S.player];
+  }
   // Who fights, and at what level: your party (or you alone for single combat and the tournament).
   arenaSide(solo = false) {
     const chars = solo ? [this.S.player] : this.partyChars();
@@ -4884,8 +4897,10 @@ export class Game {
     const here = M && (M.id || 'arwintar') === id;
     if (here) this.placePlayer(M.fight, Math.PI / 2);
     const from = here ? (M.from || { x: M.fight.x + 6, z: M.fight.z }) : undefined;
-    const meta = { arena: id, solo: !!o.solo, lethal: false, crowd: CRW.newCrowd() };
-    this.startBattle({ enemies: ARN.foeUnits(o.foes), title: `${A.short}: ${o.title}`, solo: !!o.solo, canFlee: false, from, meta, onEnd: (res) => {
+    // (o.as: one of your companions fights it alone, as in their own match of a tournament; o.enemies: the foes as
+    // battle units already, one of your own among them)
+    const meta = { arena: id, solo: !!o.solo, as: o.as || null, cup: !!o.cup, lethal: false, crowd: CRW.newCrowd() };
+    const started = this.startBattle({ enemies: o.enemies || ARN.foeUnits(o.foes), title: `${A.short}: ${o.title}`, solo: !!o.solo, as: o.as || null, canFlee: false, from, meta, onEnd: (res) => {
       after?.(res);
       // what the stands made of it (rpg/crowd.js): coins thrown onto the sand, and fame, for a show
       const got = CRW.crowdPurse(meta.crowd, o.prize, res.state === 'victory');
@@ -4898,6 +4913,7 @@ export class Game {
       // abroad without a city to walk (an old save), the arena screen is where you stand: back to it
       setTimeout(() => { if (this.S.abroad && !this.S.dead && !this.city && this.mode === 'explore' && !this.ui.modal) this.ui.openArena(id); }, 950);
     } });
+    return started;
   }
   // Watching a bout from the stands (the wagers' card and the tournament's other matches, rpg/arena.js): two sides
   // that are not you fight it out on the arena floor in the battle view, every unit played by the same AI as in a
@@ -4976,11 +4992,13 @@ export class Game {
   }
   // Backing yourself (rpg/arena.js backSelf): a stake on your own fight, at the odds the house gives you from sizing
   // you up (the danger rating's reckoning). Returns { bet } or { err }.
-  arenaBack(id, foes, solo, stake) {
+  // (o.enemies: the foes as battle units already; o.as: the companion of yours who fights it, in a tournament)
+  arenaBack(id, foes, solo, stake, o = {}) {
     if (!stake) return { bet: null };
-    const t = this.threat(ARN.foeUnits(foes), [], { solo }), bet = ARN.backSelf(this.S, id, stake, t?.edge);
+    const t = this.threat(o.enemies || ARN.foeUnits(foes), [], { solo, as: o.as }), bet = ARN.backSelf(this.S, id, stake, t?.edge);
     if (typeof bet === 'string') return { err: bet };
-    this.journal(`You put ${fmtCoins(stake)} on yourself at ${ARN.ARENAS[id].name}; the house pays ${bet.pays}× if you win.`);
+    const who = o.as ? this.S.companions?.[o.as]?.name : null;
+    this.journal(`You put ${fmtCoins(stake)} on ${who || 'yourself'} at ${ARN.ARENAS[id].name}; the house pays ${bet.pays}× if ${who ? 'they win' : 'you win'}.`);
     return { bet };
   }
   arenaBackSettle(id, bet, won) {
@@ -5042,32 +5060,104 @@ export class Game {
     this.arenaPay(id, got, `${left ? 'You walked off the sand and were paid' : 'You took'} the gauntlet's pot after ${got.waves} fight${got.waves === 1 ? '' : 's'}`);
     if (got.lostBet) this.journal(`Your stake of ${fmtCoins(got.lostBet.stake)} on reaching fight ${got.lostBet.target} of the gauntlet is the house's.`);
   }
-  arenaCup(id, stake = 0, watch = false) {
+  // The tournament (rpg/arena.js): first the names you put down (o.who: 'player' and the ids of companions with you),
+  // then your matches one at a time (o.key, or the next). Each of yours is a fighter of their own: in their match you
+  // play them alone (o.as: 'player' or a companion's id), or watch them fight it on their own (o.how 'watch'), or have
+  // it fought out unseen ('result'). In a match between two of yours you pick which you play, and the other fights you
+  // as they would anyone. stake: what you put on the one you play.
+  arenaCup(id, stake = 0, watch = false, o = {}) {
     const S = this.S, A = ARN.ARENAS[id];
-    if (!ARN.cupState(S, id)) { const err = ARN.cupEnter(S, id, this.arenaSide(true).Lsolo, S.player.name); if (err) return err; this.journal(`You paid ${fmtCoins(A.cup.fee)} and put your name down for ${A.cup.name}.`); return null; }
-    const nx = ARN.cupNext(S, id);
-    if (!nx) return 'You are out of the tournament.';
+    if (!ARN.cupState(S, id)) return this.arenaCupEnter(id, o.who);
+    const nx = o.key ? ARN.cupMine(S, id).find((m) => m.key === o.key) : ARN.cupNext(S, id);
+    if (!nx) return ARN.cupNext(S, id) ? 'That match has been fought.' : 'None of yours is left in the tournament.';
+    // one of yours who is not with you now (left behind, gone) does not come out: the match goes to the other
+    const gone = [nx.a, nx.b].filter((x) => ARN.cupOwn(x) && !this.cupHere(x));
+    if (gone.length) {
+      const loser = gone[0] === nx.a ? 'a' : 'b';
+      this.journal(`${gone[0].name} is not here to fight ${nx.name} of ${A.cup.name}: the match goes to ${(loser === 'a' ? nx.b : nx.a).name}.`, true);
+      this.arenaCupDone(id, nx.key, loser === 'a' ? 'b' : 'a', {});
+      return null;
+    }
     // the matches of this round you have money on are fought before yours, and you watch them from the stands
     const open = watch ? ARN.cupBetsOpen(S, id) : [];
     if (open.length) {
       if (stake > 0 && S.coin < stake) return 'You don\'t have that much.';
-      this.arenaWatchCup(id, open, () => setTimeout(() => { if (this.mode === 'explore') { const err = this.arenaCup(id, stake, false); if (err) this.ui.toast(err); } }, 300));
+      this.arenaWatchCup(id, open, () => setTimeout(() => { if (this.mode === 'explore') { const err = this.arenaCup(id, stake, false, { ...o, key: nx.key }); if (err) this.ui.toast(err); } }, 300));
       return null;
     }
-    // the arena's priests see to you before every round
-    CH.restore(S.player); S.player.injured = 0;
-    const { bet, err } = this.arenaBack(id, [nx.opp], true, stake);
+    const c = ARN.cupState(S, id), rd = nx.name, Rd = rd.charAt(0).toUpperCase() + rd.slice(1);
+    // the arena's priests see to them before every round
+    for (const x of [nx.a, nx.b]) { const ch = this.cupChar(x); if (ch) { CH.restore(ch); ch.injured = 0; } }
+    const how = o.how || 'fight';
+    if (how === 'watch' || how === 'result') {
+      const a = [this.cupUnit(nx.a, 'ally')], b = [this.cupUnit(nx.b, 'enemy')], seed = ARN.cupSeed(c, id, nx.k);
+      if (how === 'result') {
+        const p = this.player.body.pos, res = ARN.boutUnseen({ x: p.x, y: p.y, z: p.z }, a, b, { seed });
+        this.arenaCupDone(id, nx.key, res.winner, res);
+        return null;
+      }
+      this.spectateBout(id, null, null, { units: { a, b }, title: `${A.short}: ${Rd}`, nameA: nx.a.name, nameB: nx.b.name, note: `${ARN.cupOwn(nx.a) && ARN.cupOwn(nx.b) ? 'both yours' : 'yours'}, fighting it on their own`, seed, onDone: (r) => this.arenaCupDone(id, nx.key, r.winner, { ...r, watched: true }) });
+      return null;
+    }
+    // you play one of yours: the one asked for, or yours in it (the first, when both are)
+    const side = o.as ? (nx.a.char === o.as ? 'a' : nx.b.char === o.as ? 'b' : null) : nx.mine === 'b' ? 'b' : 'a';
+    if (!side) return 'They are not in that match.';
+    const me = side === 'a' ? nx.a : nx.b, opp = side === 'a' ? nx.b : nx.a, as = me.char && me.char !== 'player' ? me.char : null;
+    if (!ARN.cupOwn(me)) return 'That one is not yours to play.';
+    const ownOpp = ARN.cupOwn(opp), enemies = ownOpp ? [this.cupUnit(opp, 'enemy')] : ARN.foeUnits([opp]);
+    const { bet, err } = this.arenaBack(id, ownOpp ? [] : [opp], true, stake, { enemies: ownOpp ? [this.cupUnit(opp, 'enemy')] : null, as });
     if (err) return err;
-    this.arenaFight(id, { title: `${A.cup.name}, ${nx.name}: ${nx.opp.name}`, foes: [nx.opp], solo: true }, (res) => {
+    const started = this.arenaFight(id, { title: `${A.cup.name}, ${rd}: ${opp.name}${as ? ` (${me.name} fights)` : ''}`, foes: ownOpp ? [] : [opp], enemies, solo: true, as, cup: true }, (res) => {
       this.arenaBackSettle(id, bet, res.state === 'victory');
-      const r = ARN.cupAfter(S, id, res.state === 'victory');
-      if (!r) return;
-      for (const l of r.lines) this.journal(l);
-      if (r.won) { CH.restore(S.player); this.arenaPay(id, r.won, `You won ${A.cup.name}`); this.rumor(`cup_${id}_${dayOf(S.t)}`, `${S.player.name} won ${A.cup.name} at ${A.name}.`, id === 'erantel' ? 'erantel' : 'waystation', { offmap: id !== 'erantel' }); return; }
-      if (r.out) return;
-      setTimeout(() => { if (this.mode === 'explore') this.ui.openArena(id, null, 'cup'); }, 900);
+      this.arenaCupDone(id, nx.key, res.state === 'victory' ? side : side === 'a' ? 'b' : 'a', {});
     });
+    if (started === null) { if (bet) S.coin += bet.stake; return 'That match cannot be fought from here.'; }
     return null;
+  }
+  // Put the names down (rpg/arena.js cupEnter): you and those of your party you picked, a fee each.
+  arenaCupEnter(id, who = ['player']) {
+    const S = this.S, A = ARN.ARENAS[id];
+    const picked = this.partyChars().filter((ch) => (who || ['player']).includes(ch === S.player ? 'player' : ch.id));
+    if (!picked.length) return 'Put at least one name down.';
+    const L = picked.reduce((t, ch) => t + CH.totalLevel(ch), 0) / picked.length;
+    const err = ARN.cupEnter(S, id, L, picked.includes(S.player) ? S.player.name : null, picked.filter((ch) => ch !== S.player).map((ch) => ({ char: ch.id, name: ch.name })));
+    if (err) return err;
+    const fee = ARN.cupState(S, id).fee, names = picked.map((ch) => (ch === S.player ? 'your own name' : `${ch.name}'s`));
+    const said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+    this.journal(`You paid ${fmtCoins(fee)}${picked.length > 1 ? ' in fees' : ''} and put down ${said} for ${A.cup.name}.`);
+    return null;
+  }
+  // One of your tournament fighters (a slot of the draw): their character, and whether they are with you to fight.
+  cupChar(slot) {
+    if (!ARN.cupOwn(slot)) return null;
+    const S = this.S;
+    return slot.char === 'player' || (slot.you && !slot.char) ? S.player : S.companions?.[slot.char] || Object.values(S.companions || {}).find((c) => c?.id === slot.char) || null;
+  }
+  cupHere(slot) { const ch = this.cupChar(slot); return !!ch && this.partyChars().includes(ch); }
+  // A fighter of the draw as a battle unit on a side: a gladiator as the house builds them, or one of yours as they
+  // are, fresh from the priests (a copy: whatever happens to it in a fight they do not play is the match's alone).
+  cupUnit(slot, side = 'ally') {
+    if (!ARN.cupOwn(slot)) return ARN.foeUnits([slot], side, side === 'ally' ? { controlled: false } : {})[0];
+    const c = JSON.parse(JSON.stringify(this.cupChar(slot)));
+    CH.restore(c); c.injured = 0;
+    const uid = `cup_${slot.char || 'player'}`;
+    const u = c.monster && MONSTERS[c.monster] ? this.monsterAlly(c) : unitFromChar(c, side, { controlled: false, ctx: this.battleCtx(), uid });
+    u.side = side; u.controlled = false; u.uid = uid;
+    return u;
+  }
+  // One of your matches decided (by you, watched, or unseen): the round goes on, and what one of yours won is paid.
+  arenaCupDone(id, key, winSide, res = {}) {
+    const S = this.S, A = ARN.ARENAS[id];
+    const r = ARN.cupFought(S, id, key, winSide, res);
+    if (!r) return;
+    for (const l of r.lines) this.journal(l, / paid /.test(l));
+    if (r.won) {
+      for (const ch of this.partyChars()) { CH.restore(ch); ch.injured = 0; }
+      const by = r.won.by && r.won.by !== 'player' ? r.won.name : null;
+      this.arenaPay(id, r.won, by ? `${by} won ${A.cup.name} for you` : `You won ${A.cup.name}`);
+      this.rumor(`cup_${id}_${dayOf(S.t)}`, by ? `${by}, who fights with ${S.player.name}, won ${A.cup.name} at ${A.name}.` : `${S.player.name} won ${A.cup.name} at ${A.name}.`, id === 'erantel' ? 'erantel' : 'waystation', { offmap: id !== 'erantel' });
+    }
+    setTimeout(() => { if (this.mode === 'explore' && !this.ui.modal) this.ui.openArena(id, null, 'cup'); }, 900);
   }
   // A bet on a bout of today's card (or none: side null, stake 0), watched from the stands: the bout you see decides
   // it. With watch off it is fought out unseen at once (rpg/arena.js wager).
@@ -5101,7 +5191,7 @@ export class Game {
     const key = keys.find((k) => ARN.cupPair(S, id, k));
     if (!c || !key) { done?.(); return; }
     const [fa, fb] = ARN.cupPair(S, id, key), bet = c.bets?.[key], rest = keys.filter((x) => x !== key && ARN.cupPair(S, id, x));
-    const rd = ARN.ROUNDS[c.round] || 'the tournament', note = [bet ? `your ${fmtCoins(bet.stake)} on ${bet.name} pays ${ARN.payAt(bet.p)}×` : '', rest.length ? `${rest.length} more match${rest.length === 1 ? '' : 'es'} after this` : ''].filter(Boolean).join(' · ');
+    const rd = ARN.cupRoundName(c), note = [bet ? `your ${fmtCoins(bet.stake)} on ${bet.name} pays ${ARN.payAt(bet.p)}×` : '', rest.length ? `${rest.length} more match${rest.length === 1 ? '' : 'es'} after this` : ''].filter(Boolean).join(' · ');
     this.spectateBout(id, [fa], [fb], { title: `${A.short}: ${rd.charAt(0).toUpperCase() + rd.slice(1)}`, nameA: fa.name, nameB: fb.name, note, seed: ARN.cupSeed(c, id, +key.split(':')[1]), onDone: (r) => {
       ARN.cupDecide(S, id, key, r);
       this.journal(`You watched ${fa.name} against ${fb.name} in ${rd} of ${A.cup.name}: ${r.winner === 'a' ? fa.name : fb.name} won${r.decision ? ' on the judges\' decision' : ''}.`);
@@ -5122,13 +5212,16 @@ export class Game {
   arenaChampion(id, stake = 0) {
     const S = this.S, A = ARN.ARENAS[id], o = ARN.champion(S, id);
     if (o.locked) return o.locked + '.';
-    if (o.done) return `The champion fights again in ${o.again - dayOf(S.t)} day${o.again - dayOf(S.t) === 1 ? '' : 's'}.`;
+    if (o.done) return o.again - dayOf(S.t) <= 1 ? 'The champion fights again tomorrow.' : `The champion fights again in ${o.again - dayOf(S.t)} days.`;
     const first = !ARN.rec(S, id).champ;
     const { bet, err } = this.arenaBack(id, o.foes, o.solo, stake);
     if (err) return err;
     this.arenaFight(id, o, (res) => {
       this.arenaBackSettle(id, bet, res.state === 'victory');
       const got = ARN.championTried(S, id, res.state === 'victory');
+      // win or lose, the champion comes back stronger from it (rpg/arena.js champKit)
+      const grew = ARN.champGrew(S, id);
+      if (grew) this.journal(`After the bout: ${grew}`, true);
       if (!got) return;
       this.arenaPay(id, got, first ? `You beat ${o.foes[0].name}, the champion, and the crowd tore the place apart` : `You beat ${o.foes[0].name} again`);
       if (!first) return;

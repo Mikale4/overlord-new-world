@@ -1,7 +1,8 @@
 // The arenas (rpg/arena.js): the Proving Ground outside E-Rantel, the Royal Lists in the capital and the Imperial
 // Arena at Arwintar. These check that every fighter is a real character with real gear, that bouts nobody you know
 // fights in are fought out by the battle engine, that each mode keeps its own rules (one a day, the gauntlet's pot,
-// the tournament's bracket, the champion once a week, the house's odds), that the arenas stand in the world with
+// the tournament's bracket every day with your party in it, the champion once a day and stronger after every bout,
+// the house's odds), that the arenas stand in the world with
 // their people, and that a fight there pays its prize and nothing else.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +23,8 @@ const { ITEMS } = await import('../js/data/items.js');
 const { MONSTERS } = await import('../js/data/monsters.js');
 const { gearSources } = await import('../js/ui/ui.js');
 const { DAY, HOUR, dayOf } = await import('../js/sim/time.js');
+const { ABILITIES } = await import('../js/data/abilities.js');
+const { AFFIXES } = await import('../js/data/affixes.js');
 
 const world = new World({});
 function makeGame() {
@@ -57,7 +60,13 @@ test('every arena\'s beasts, champions, prizes and stock are real', () => {
     const C = A.champion;
     if (C.kind === 'beast') assert.ok(MONSTERS[C.mid], C.mid);
     else for (const it of Object.values(C.equip)) assert.ok(ITEMS[it], `${id} champion wears ${it}`);
-    assert.ok(A.cup.at < A.cup.every);
+    assert.ok(ARN.cupDay(A, 0) && ARN.cupDay(A, 7) && ARN.cupDay(A, 101), `${id}: a tournament every day`);
+    // what the champion takes up as it grows is real
+    const G = C.grow;
+    for (const a of G.skills) assert.ok(ABILITIES[a], `${id} champion learns ${a}`);
+    for (const it of Object.values(G.extra || {})) assert.ok(ITEMS[it], `${id} champion takes up ${it}`);
+    for (const ks of Object.values(G.affix || {})) for (const k of ks) assert.ok(AFFIXES[k], `${id} champion's gear takes ${k}`);
+    for (const a of G.train || []) assert.ok(CH.ATTRS.includes(a));
   }
   assert.ok(MONSTERS.go_gin.unique && MONSTERS.go_gin.tags.includes('boss'), 'Go Gin, the Martial Lord');
   // the prizes say where they come from
@@ -242,11 +251,9 @@ test('the gauntlet: five fights, the pot grows, falling loses it, walking off pa
 });
 
 test('the tournament: fee, draw, three rounds fought by the engine, a prize for the winner', () => {
-  const A = ARN.ARENAS.erantel, d0 = ARN.nextCup(A, 100);
-  assert.ok(ARN.cupDay(A, d0) && d0 >= 100 && d0 < 100 + A.cup.every);
-  const S = state(d0 + 1, 1000);
-  assert.match(ARN.cupEnter(S, 'erantel', 8, 'Mira'), /not today/);
-  S.t = d0 * DAY + 10 * HOUR;
+  const A = ARN.ARENAS.erantel, d0 = 100;
+  assert.equal(ARN.nextCup(A, d0), d0, 'held every day');
+  const S = state(d0, 1000);
   assert.match(ARN.cupEnter(S, 'erantel', 8, 'Mira'), /Novice/);
   ARN.rec(S, 'erantel').fame = 12;
   assert.equal(ARN.cupEnter(S, 'erantel', 8, 'Mira'), null);
@@ -317,7 +324,7 @@ test('watching: a bout you watch settles your bet by what you saw, and cannot be
   assert.ok(ARN.cupState(S2, 'erantel').bets[m.key].hit, 'the bet went the way you saw');
 });
 
-test('the champion: only for a Veteran, once a week, the prize the first time', () => {
+test('the champion: only for a Veteran, once a day, the prize the first time', () => {
   const S = state(200), r = ARN.rec(S, 'arwintar');
   let o = ARN.champion(S, 'arwintar');
   assert.match(o.locked, /Veteran/);
@@ -327,7 +334,7 @@ test('the champion: only for a Veteran, once a week, the prize the first time', 
   o = ARN.champion(S, 'arwintar');
   assert.ok(!o.locked && !o.done);
   assert.equal(ARN.championTried(S, 'arwintar', false), null);
-  assert.ok(ARN.champion(S, 'arwintar').done, 'not again this week');
+  assert.ok(ARN.champion(S, 'arwintar').done, 'not again today');
   S.t += ARN.CHAMP_DAYS * DAY;
   const got = ARN.championTried(S, 'arwintar', true);
   assert.deepEqual(got.items, ['champion_belt']);
@@ -580,3 +587,150 @@ test('a beast hunt is your party\'s worth of beasts: many wolves, or a few drago
   const w = ARN.gauntletWave(late, 'erantel', 31, 6, 3);
   assert.ok(w.foes.reduce((s, f) => s + ARN.beastWorth(f.mid), 0) <= 7.4, w.title);
 });
+
+test('a tournament every day; your party goes in as fighters of their own, can meet, and any of them winning pays', () => {
+  const S = state(40, 10000), A = ARN.ARENAS.capital;
+  ARN.rec(S, 'capital').fame = 200;
+  assert.match(ARN.cupEnter(S, 'capital', 15, null, []), /at least one/);
+  assert.equal(ARN.cupEnter(S, 'capital', 15, 'Mira', [{ char: 'brain', name: 'Brain' }, { char: 'hamsuke', name: 'Hamsuke' }]), null);
+  assert.equal(S.coin, 10000 - 3 * A.cup.fee, 'a fee each');
+  const c = ARN.cupState(S, 'capital');
+  assert.equal(c.slots.length, 8);
+  assert.equal(c.slots.filter(ARN.cupOwn).length, 3);
+  assert.equal(c.slots.filter((x) => x.you).length, 1);
+  assert.ok(ARN.cupMatches(S, 'capital').every((m) => !ARN.cupOwn(m.a) && !ARN.cupOwn(m.b)), 'no house odds on your own matches');
+  // every match of yours in a round is decided before the rest of it is fought out; yours win against the house's,
+  // and where two of yours meet, the first
+  const first = ARN.cupMine(S, 'capital');
+  assert.ok(first.length >= 2, 'three of yours: at least two matches in the first round');
+  let r = ARN.cupFought(S, 'capital', first[0].key, first[0].mine === 'b' ? 'b' : 'a', { rounds: 2 });
+  assert.ok(!r.roundDone && c.round === 0, 'the round waits for the rest of yours');
+  assert.match(r.lines[0], /^The quarter-final: /);
+  let met = first.some((m) => m.mine === 'both');
+  for (let guard = 0; guard < 12 && c.champion == null; guard++) {
+    const m = ARN.cupNext(S, 'capital');
+    met ||= m.mine === 'both';
+    r = ARN.cupFought(S, 'capital', m.key, m.mine === 'b' ? 'b' : 'a', { rounds: 3 });
+  }
+  assert.ok(met, 'three of yours who always win meet each other by the final');
+  assert.ok(ARN.cupOwn(c.slots[c.champion]));
+  assert.equal(r.won.coin, A.cup.prize);
+  assert.deepEqual(r.won.items, A.cup.items, 'the trophy the first time');
+  // the next day, only your companions go in: one of them wins it, and the purse is yours; the trophy is not given twice
+  S.t += DAY;
+  assert.equal(ARN.cupEnter(S, 'capital', 15, null, [{ char: 'brain', name: 'Brain' }, { char: 'hamsuke', name: 'Hamsuke' }]), null);
+  const c2 = ARN.cupState(S, 'capital');
+  assert.ok(!c2.slots.some((x) => x.you) && c2.slots.filter(ARN.cupOwn).length === 2);
+  for (let guard = 0; guard < 12 && c2.champion == null; guard++) { const m = ARN.cupNext(S, 'capital'); r = ARN.cupFought(S, 'capital', m.key, m.mine === 'b' ? 'b' : 'a'); }
+  assert.ok(['brain', 'hamsuke'].includes(r.won.by));
+  assert.match(r.lines.at(-1), /(Brain|Hamsuke) won the King's Tournament for you!/);
+  assert.equal(r.won.coin, A.cup.prize);
+  assert.deepEqual(r.won.items, []);
+  assert.equal(ARN.rec(S, 'capital').cups, 2);
+  // all of yours beaten: up into the stands
+  S.t += DAY;
+  ARN.cupEnter(S, 'capital', 15, 'Mira', [{ char: 'brain', name: 'Brain' }]);
+  const c3 = ARN.cupState(S, 'capital');
+  for (let guard = 0; guard < 4 && !c3.out; guard++) { const m = ARN.cupNext(S, 'capital'); r = ARN.cupFought(S, 'capital', m.key, m.mine === 'both' ? 'a' : m.mine === 'a' ? 'b' : 'a'); }
+  assert.ok(c3.out && ARN.cupNext(S, 'capital') === null);
+  assert.ok(c3.watching || c3.champion != null);
+});
+
+test('more than four of you: sixteen in the draw, and a first round before the quarter-finals', () => {
+  const S = state(41, 10000);
+  ARN.rec(S, 'erantel').fame = 50;
+  const others = ['a', 'b', 'c', 'd'].map((k) => ({ char: k, name: `Comp ${k}` }));
+  assert.equal(ARN.cupEnter(S, 'erantel', 10, 'Mira', others), null);
+  const c = ARN.cupState(S, 'erantel');
+  assert.equal(c.slots.length, 16);
+  assert.deepEqual(ARN.cupRounds(c), ['the first round', 'the quarter-final', 'the semi-final', 'the final']);
+  assert.equal(ARN.cupNext(S, 'erantel').name, 'the first round');
+  const seen = new Set();
+  for (let guard = 0; guard < 20 && c.champion == null; guard++) { const m = ARN.cupNext(S, 'erantel'); seen.add(m.name); ARN.cupFought(S, 'erantel', m.key, m.mine === 'b' ? 'b' : 'a'); }
+  assert.deepEqual([...seen], ARN.cupRounds(c), 'four rounds');
+  assert.ok(ARN.cupOwn(c.slots[c.champion]));
+});
+
+test('in the game: a companion fights their own tournament match alone, played by you; watched or unseen it is decided too', () => {
+  const g = makeGame(), S = g.S;
+  const comp = CH.newCharacter({ id: 'brainx', name: 'Brain', race: 'human', sex: 'm', cls: 'warrior' });
+  levelTo(comp, 8);
+  S.companions.brainx = comp; S.party.push('brainx');
+  ARN.rec(S, 'erantel').fame = 50;
+  S.coin = 5000;
+  assert.equal(g.arenaCup('erantel', 0, false, { who: ['player', 'brainx'] }), null);
+  assert.equal(S.coin, 5000 - 2 * ARN.ARENAS.erantel.cup.fee);
+  assert.ok(S.journal.some((j) => /your own name and Brain's/.test(j.text)));
+  const c = ARN.cupState(S, 'erantel'), m = ARN.cupMine(S, 'erantel').find((x) => x.a.char === 'brainx' || x.b.char === 'brainx');
+  // fought: Brain alone on the sand, played by you; the stretcher carries him, not you, and you stay at the arena
+  let started = null;
+  g.startBattle = (o) => { started = o; return {}; };
+  assert.equal(g.arenaCup('erantel', 0, false, { key: m.key, as: 'brainx' }), null);
+  assert.equal(started.as, 'brainx');
+  assert.ok(started.solo && started.meta.cup && started.meta.as === 'brainx');
+  assert.equal(started.enemies.length, 1);
+  assert.deepEqual(g.soloChars(started.meta), [comp], 'what the fight teaches is his');
+  started.onEnd({ state: 'victory' });
+  assert.ok(c.decided[m.key]?.own, 'his match is decided');
+  // the other of yours: fought out unseen
+  const m2 = ARN.cupMine(S, 'erantel')[0];
+  if (m2) { assert.equal(g.arenaCup('erantel', 0, false, { key: m2.key, how: 'result' }), null); assert.ok(c.decided[`0:${m2.k}`] || c.round > 0); }
+  // a companion who is not with you does not come out to fight: the match goes to the other
+  const S2 = makeGame();
+  const comp2 = CH.newCharacter({ id: 'clemx', name: 'Clem', race: 'human', sex: 'f', cls: 'thief' });
+  S2.S.companions.clemx = comp2; S2.S.party.push('clemx');
+  ARN.rec(S2.S, 'erantel').fame = 50;
+  S2.arenaCup('erantel', 0, false, { who: ['clemx'] });
+  comp2.waitAt = { place: 'home' };
+  assert.equal(S2.arenaCup('erantel', 0, false, {}), null);
+  assert.ok(S2.S.journal.some((j) => /Clem is not here to fight/.test(j.text)));
+  assert.ok(ARN.cupState(S2.S, 'erantel').out);
+});
+
+test('the real fight: a companion alone on the sand is the only one of yours in it', () => {
+  const g = makeGame(), S = g.S;
+  const comp = CH.newCharacter({ id: 'zenx', name: 'Zen', race: 'human', sex: 'm', cls: 'monk' });
+  levelTo(comp, 5);
+  S.companions.zenx = comp; S.party.push('zenx');
+  const b = g.startBattle({ enemies: ARN.foeUnits([ARN.gladiator('erantel', 'zz', 4)]), title: 'A match', solo: true, as: 'zenx', canFlee: false, meta: { arena: 'erantel', solo: true, as: 'zenx', cup: true } });
+  assert.ok(b && b.units, 'the fight starts');
+  const mine = b.units.filter((u) => u.side === 'ally');
+  assert.deepEqual(mine.map((u) => u.uid), ['zenx']);
+  assert.ok(mine[0].controlled, 'you play him');
+});
+
+test('the champion fights every day and comes back stronger from every bout: levels, gear, martial arts, drills', () => {
+  const S = state(30);
+  assert.deepEqual([...ARN.champSteps('capital', 6)].sort(), [...ARN.CHAMP_STEPS].sort(), 'each block of six: two levels, two of gear, an art and drills');
+  for (const id of ARN.ARENA_IDS) {
+    ARN.rec(S, id).fame = 500;
+    const o0 = ARN.champion(S, id), u0 = ARN.foeUnits(o0.foes)[0];
+    assert.ok(!o0.done);
+    assert.equal(ARN.championTried(S, id, false), null);
+    assert.ok(ARN.champion(S, id).done, 'once a day');
+    assert.ok(ARN.champGrew(S, id), 'the bout made something of them, lost or not');
+    S.t += DAY;
+    assert.ok(!ARN.champion(S, id).done, 'and again the next day');
+    for (let k = 1; k < 18; k++) { ARN.championTried(S, id, k % 4 === 0); S.t += DAY; }
+    const o = ARN.champion(S, id), K = o.kit, u = ARN.foeUnits(o.foes)[0];
+    assert.equal(o.bouts, 18);
+    assert.equal(K.steps.length, 18);
+    const kinds = new Set(K.steps.map((x) => x.kind));
+    for (const k of ['level', 'gear', 'skill']) assert.ok(kinds.has(k), `${id}: ${k}`);
+    assert.ok(o.lvl > o0.lvl && o.lvl - o0.lvl < 18, `${id}: stronger, and not only by levels (${o0.lvl} to ${o.lvl})`);
+    assert.ok(K.learned.length >= 2 && K.learned.every((a) => u.abilities.includes(a) || u.passives.includes(a)), `${id}: fights with what it took up`);
+    assert.ok(u.maxHp > u0.maxHp, `${id}: hit points`);
+    if (A_isBeast(id)) {
+      assert.ok(u.s.def > u0.s.def || u.s.dmg[1] > u0.s.dmg[1] || u.s.mdef > u0.s.mdef, 'the house did its work on the beast');
+    } else {
+      const was = o0.foes[0].equip, now = K.equip;
+      for (const it of Object.values(now)) assert.ok(ITEMS[it], `${id}: ${it}`);
+      assert.ok(Object.keys(now).length > Object.keys(was).length || Object.entries(now).some(([sl, it]) => it !== was[sl]), `${id}: better gear`);
+      const f0 = ARN.fighterChar(o0.foes[0]), f1 = ARN.fighterChar(o.foes[0]);
+      assert.ok(CH.ATTRS.some((a) => f1.attrs[a] > f0.attrs[a]) || !Object.keys(K.train).length, `${id}: drilled`);
+    }
+    // a rematch pays more as the champion grows
+    assert.ok(o.prize >= Math.round(ARN.ARENAS[id].championPrize.coin / 5), id);
+  }
+});
+const A_isBeast = (id) => ARN.ARENAS[id].champion.kind === 'beast';

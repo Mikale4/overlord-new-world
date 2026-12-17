@@ -16,7 +16,9 @@
 import { RNG, hashStr, clamp, fmtCoins } from '../core/math.js';
 import { dayOf, HOUR } from '../sim/time.js';
 import * as CH from './character.js';
-import { ITEMS, canTemper } from '../data/items.js';
+import { ITEMS, canTemper, MAX_TEMPER, RUNE_TEMPER } from '../data/items.js';
+import { ABILITIES } from '../data/abilities.js';
+import { AFFIXES, MAX_POINTS, FORGE_SLOTS, groupOf, affixFits, forgeParts, forgeId } from '../data/affixes.js';
 import { MONSTERS } from '../data/monsters.js';
 import { startingKit } from '../data/kits.js';
 import { reworkPlan } from './smithing.js';
@@ -24,7 +26,8 @@ import { Battle, unitFromChar, unitFromMonster, plural, connectGrid } from './co
 
 // ------------------------------------------------------------------------------------------ the arenas
 // band: the levels of its fighters; purse: how well it pays; beasts: [monster, lowest level it is put in at];
-// cup: its tournament, held every `every` days on day `at` of the cycle; shop: what its quartermaster gives for marks.
+// cup: its tournament, held every day; shop: what its quartermaster gives for marks. champion.grow: what its champion
+// takes up as it comes back stronger from every bout (champKit below): martial arts, gear, the attributes it drills.
 export const ARENAS = {
   erantel: {
     name: 'the Proving Ground', short: 'Proving Ground', city: 'E-Rantel', canon: false, band: [1, 18], purse: 1, master: 'the Master of the Ring',
@@ -47,11 +50,14 @@ export const ARENAS = {
       ['feo_berkana', 2, 'Since Feo Berkana fell, frost dragons are brought down from the mountains for the beast hunts.'],
       ['guild_reform', 2, 'The new Adventurers\' Guild sends its trainees here to be tested against the best.'],
     ],
-    champion: { kind: 'char', id: 'champ_erantel', name: 'Hilde Brandt', epithet: 'the Anvil', race: 'human', sex: 'f', cls: 'warrior', lvl: 18, solo: true,
+    champion: { kind: 'char', id: 'champ_erantel', name: 'Hilde Brandt', short: 'Hilde', epithet: 'the Anvil', race: 'human', sex: 'f', cls: 'warrior', lvl: 18, solo: true,
       equip: { main: 'flamberge', body: 'brigandine', head: 'steel_sallet', hands: 'ogre_gauntlets' }, look: { hair: 0x8a5a2a, hairStyle: 1, armor: 'plate', armorCol: 0x8a8a90 },
-      about: 'A sergeant of the E-Rantel garrison who has held the Proving Ground for six years. She fights for the joy of it and gives her purses to the garrison widows.' },
+      about: 'A sergeant of the E-Rantel garrison who has held the Proving Ground for six years. She fights for the joy of it and gives her purses to the garrison widows.',
+      grow: { skills: ['weapon_mastery', 'instant_slash', 'combat_training', 'heavy_armor_training', 'flow_accel', 'bloodlust', 'evasion', 'sixfold_slash', 'rage', 'taunt'],
+        gear: ['main', 'body', 'feet', 'hands', 'acc1', 'head', 'cloak', 'acc2'], extra: { feet: 'iron_boots', acc1: 'trollblood_ring', cloak: 'wolfskin_cloak', acc2: 'ring_might' },
+        affix: { weapon: ['cruel', 'brutal', 'keen'], armour: ['vital', 'guarding', 'hardy'], trinket: ['mighty', 'hardy'] }, train: ['str', 'con', 'dex'] } },
     championPrize: { coin: 1500, items: ['champions_torc'] },
-    cup: { name: 'the Garrison Cup', every: 10, at: 4, fee: 40, need: 1, prize: 600, items: ['victors_wreath'] },
+    cup: { name: 'the Garrison Cup', fee: 40, need: 1, prize: 600, items: ['victors_wreath'] },
     shop: [['potion_minor', 1], ['potion_healing', 3], ['buckler', 3], ['pit_wraps', 8], ['gambeson', 3], ['spiked_knuckles', 18], ['archer_bracers', 16], ['proving_gladius', 22], ['kite_shield', 20]],
   },
   capital: {
@@ -61,11 +67,14 @@ export const ARENAS = {
     classes: ['fighter', 'fighter', 'warrior', 'ranger', 'thief', 'cleric', 'mage', 'monk', 'bard', 'samurai'],
     beasts: [['dire_wolf', 7], ['ogre', 9], ['hobgoblin', 5], ['troll', 16]],
     names: 'kingdom',
-    champion: { kind: 'char', id: 'champ_capital', name: 'Sir Roland Ashworth', epithet: 'the King\'s Lance', race: 'human', sex: 'm', cls: 'fighter', lvl: 30, solo: true,
+    champion: { kind: 'char', id: 'champ_capital', name: 'Sir Roland Ashworth', short: 'Sir Roland', epithet: 'the King\'s Lance', race: 'human', sex: 'm', cls: 'fighter', lvl: 30, solo: true,
       equip: { main: 'longsword_mithril+2', off: 'tourney_shield', body: 'fullplate_mithril', head: 'jousting_helm' }, look: { hair: 0xc8a060, cape: 0xa32b2b, armor: 'plate', armorCol: 0xd0d0d8 },
-      about: 'A knight of a minor house, three times winner of the King\'s Tournament since Gazef Stronoff left the lists for the Royal Army. He has never forgiven Gazef for being born a commoner.' },
+      about: 'A knight of a minor house, three times winner of the King\'s Tournament since Gazef Stronoff left the lists for the Royal Army. He has never forgiven Gazef for being born a commoner.',
+      grow: { skills: ['heavy_armor_training', 'instant_slash', 'guard', 'domain', 'war_cry', 'flow_accel', 'taunt', 'sixfold_slash', 'charge', 'bloodlust'],
+        gear: ['main', 'body', 'off', 'feet', 'head', 'acc1', 'cloak', 'acc2'], extra: { feet: 'iron_boots', acc1: 'ring_protection', cloak: 'royal_tabard', acc2: 'spellward_amulet' },
+        affix: { weapon: ['true', 'keen', 'sundering'], armour: ['guarding', 'warded', 'vital'], trinket: ['warded', 'vital'] }, train: ['str', 'dex', 'con'] } },
     championPrize: { coin: 9000, items: ['champion_spurs'] },
-    cup: { name: 'the King\'s Tournament', every: 30, at: 15, fee: 250, need: 2, prize: 5000, items: ['kings_champion_sword'] },
+    cup: { name: 'the King\'s Tournament', fee: 250, need: 2, prize: 5000, items: ['kings_champion_sword'] },
     shop: [['potion_healing', 3], ['potion_greater', 9], ['kite_shield', 14], ['lion_helm', 40], ['tourney_shield', 30], ['jousting_helm', 34], ['royal_tabard', 45], ['spellward_amulet', 38]],
   },
   arwintar: {
@@ -75,9 +84,12 @@ export const ARENAS = {
     classes: ['fighter', 'warrior', 'thief', 'ranger', 'monk', 'samurai', 'gunner', 'mage', 'cleric', 'bard', 'shaman', 'druid'],
     beasts: [['dire_wolf', 8], ['ogre', 9], ['quagoa_lord', 12], ['troll', 16], ['wraith', 14]],
     names: 'empire',
-    champion: { kind: 'beast', id: 'champ_arwintar', mid: 'go_gin', lvl: 33, name: 'Go Gin, the Martial Lord', solo: false },
+    champion: { kind: 'beast', id: 'champ_arwintar', mid: 'go_gin', lvl: 33, name: 'Go Gin, the Martial Lord', short: 'Go Gin', sex: 'm', solo: false,
+      // (a beast wears no gear: what the house does for it instead, in turn; and the martial arts a war troll can take up)
+      grow: { skills: ['war_cry', 'cleave', 'charge', 'flow_accel', 'whirlwind', 'evasion', 'rage', 'taunt', 'shove'],
+        beastGear: [['def', 0.1, 'the house riveted iron plates over {his} hide'], ['dmg', 0.08, '{he} swings a heavier, iron-shod club'], ['mdef', 0.1, 'an arena priest worked a ward into {his} plates']] } },
     championPrize: { coin: 25000, items: ['champion_belt'] },
-    cup: { name: 'the Emperor\'s Games', every: 15, at: 9, fee: 600, need: 2, prize: 14000, items: ['laurel_crown'] },
+    cup: { name: 'the Emperor\'s Games', fee: 600, need: 2, prize: 14000, items: ['laurel_crown'] },
     shop: [['potion_greater', 8], ['mana_potion', 3], ['imperial_gladius', 40], ['retiarius_trident', 48], ['quicksilver_ring', 60], ['nightveil', 70], ['longsword_mithril', 30]],
   },
 };
@@ -94,13 +106,13 @@ export const MODES = {
   duel: { name: 'Single combat', need: 1, desc: 'You alone against one fighter. Your companions watch from the gate. The crowd pays more to see it.' },
   team: { name: 'Team match', need: 1, desc: 'Your party against a team of the same size.' },
   gauntlet: { name: 'Gauntlet', need: 1, desc: 'Five fights back to back with no rest between them. Take the pot after any of them, or lose it all by falling.' },
-  cup: { name: 'Tournament', need: 1, desc: 'Eight fighters, single combat, three rounds. The arena\'s priests heal you between rounds.' },
+  cup: { name: 'Tournament', need: 1, desc: 'Held every day. Eight fighters, single combat, three rounds (sixteen fighters and four rounds when more than four of you enter). Put your own name down and any of your party\'s, each a fighter of their own: they can be drawn against each other. If any of yours wins it, the purse is yours. The arena\'s priests heal everyone between rounds.' },
   wager: { name: 'Wager', need: 0, desc: 'Bet on today\'s exhibition bouts between other fighters: single combat, pairs, a fighter against a beast, and three against three. The house pays out at the odds it set.' },
-  champion: { name: 'Champion', need: 3, desc: 'Challenge the champion of the arena. Once a week.' },
+  champion: { name: 'Champion', need: 3, desc: 'Challenge the champion of the arena, once a day. Win or lose, the champion comes back stronger from every bout: a level, better gear, a new martial art or harder drills.' },
 };
 const DIFF = { easy: { off: -3, more: 0, mul: 0.6, marks: 2, fame: 3 }, even: { off: 0, more: 0, mul: 1, marks: 4, fame: 6 }, hard: { off: 1, more: 1, mul: 1.7, marks: 7, fame: 10 } };
 export const GAUNTLET_WAVES = 5;
-export const CHAMP_DAYS = 7;
+export const CHAMP_DAYS = 1; // the champion fights every day
 
 // ------------------------------------------------------------------------------------------ your record there
 export function rec(S, id) {
@@ -168,6 +180,9 @@ export function fighterChar(f) {
   const c = CH.newCharacter({ id: f.id, name: f.name, race: f.race, sex: f.sex, look: { seed: f.id, ...f.look }, cls: f.cls, attrs: ATTRS[f.cls], rollSeed: CH.seedOf(f.id) }); // rebuilt for every bout: the same dice each time
   for (let i = 1; i < f.lvl; i++) { CH.gainXP(c, CH.xpToNext(CH.totalLevel(c))); CH.addClassLevel(c, f.cls); }
   for (const [slot, id] of Object.entries(f.equip || {})) if (ITEMS[id]) c.equip[slot] = id;
+  // a champion who has come back stronger (champKit): the martial arts taken up, the attributes drilled
+  if (f.learned?.length) c.learned = [...new Set([...(c.learned || []), ...f.learned])];
+  for (const [a, v] of Object.entries(f.train || {})) c.attrs[a] = (c.attrs[a] || 0) + v;
   c.tactic = 'balanced';
   CH.restore(c);
   return c;
@@ -205,6 +220,7 @@ function beastPack(pool, lvl, want, rr, tag) {
 export function foeUnits(foes, side = 'enemy', o = {}) {
   return foes.map((f, i) => {
     const u = f.kind === 'beast' ? unitFromMonster(f.mid, side, { lvl: f.lvl, name: f.name, uid: `${f.id}_${i}`, ...o }) : unitFromChar(fighterChar(f), side, { uid: `${f.id}_${i}`, ...o });
+    if (f.kind === 'beast') beastGrown(u, f);
     u.arenaFoe = f.id;
     return u;
   });
@@ -380,76 +396,227 @@ export function gauntletCash(S, id) {
 }
 
 // ------------------------------------------------------------------------------------------ the champion
+// (this game's own) The champion fights every day, and comes back stronger from every bout with you, won or lost:
+// each bout is one step, and the steps come six to a block, shuffled by the champion's own dice so no two blocks run
+// alike: two levels, two pieces of better gear, a martial art taken up and a week of drills (+2 to an attribute). Gear
+// goes round the slots of champion.grow.gear: a piece for a slot that had none (grow.extra), then a better metal, a
+// temper, a dwarven rune, and grades of the affixes in grow.affix worked in at the anvil (data/affixes.js), the way
+// the smiths would do it for you. A beast wears no gear: the house does what grow.beastGear says instead. When there
+// are no martial arts left to learn, the step is drills.
+// champKit(S, id): { lvl, equip, learned, train, boost, steps: [{ kind, text }] }, for champion() and the arena screen.
+export const CHAMP_STEPS = ['level', 'level', 'gear', 'gear', 'skill', 'train'];
+export function champSteps(id, n) {
+  const out = [];
+  for (let b = 0; out.length < n; b++) out.push(...new RNG(hashStr(`${id}:grow:${b}`)).shuffle([...CHAMP_STEPS]));
+  return out.slice(0, n);
+}
+export const champBouts = (S, id) => S?.arenas?.[id]?.champBouts || 0;
+// One more step of better gear for a piece: a better metal, a temper, the rune, then the next grade of an affix.
+function gearUp(id, aff) {
+  const P = forgeParts(id), plain = ITEMS[P.plain];
+  if (!plain || plain.canon || plain.worldItem || plain.cursed) return id;
+  const re = !Object.keys(P.aff).length && reworkPlan(P.plain), metal = re && forgeId(re.to, {}, P.temper);
+  if (metal && ITEMS[metal]) return metal;
+  const tempers = canTemper(P.plain);
+  if (tempers && P.temper < MAX_TEMPER) return forgeId(P.plain, P.aff, P.temper + 1);
+  if (tempers && P.temper === MAX_TEMPER) return forgeId(P.plain, P.aff, RUNE_TEMPER);
+  const grp = groupOf(plain), room = FORGE_SLOTS[plain.rarity || 'common'] || 0;
+  for (const k of aff?.[grp] || []) {
+    if (!AFFIXES[k] || !affixFits(k, grp, plain.type)) continue;
+    const had = P.aff[k] || 0;
+    if (had >= MAX_POINTS || (!had && Object.keys(P.aff).length >= room)) continue;
+    const to = forgeId(P.plain, { ...P.aff, [k]: had ? Math.min(MAX_POINTS, had * 2) : 2 }, P.temper);
+    if (ITEMS[to]) return to;
+  }
+  return id;
+}
+const pron = (C) => (C.sex === 'f' ? { he: 'she', his: 'her', He: 'She' } : { he: 'he', his: 'his', He: 'He' });
+const fillPron = (t, C) => t.replace(/\{(he|his|He)\}/g, (_, k) => pron(C)[k]);
+export function champKit(S, id, n = champBouts(S, id)) {
+  const A = ARENAS[id], C = A.champion, G = C.grow || {}, base = growth(S, id).champ, P = pron(C);
+  const who = C.short || C.name;
+  const has = new Set(C.kind === 'beast' ? MONSTERS[C.mid]?.abilities || [] : []);
+  const pool = (G.skills || []).filter((a) => ABILITIES[a] && !has.has(a) && (C.kind !== 'beast' || ABILITIES[a].kind !== 'passive'));
+  const kit = { lvl: base, learned: [], train: {}, boost: {}, steps: [], ups: {}, added: {} };
+  let gearN = 0;
+  // a piece as it would be at this level and with these steps on it
+  const piece = (slot, lvl) => {
+    const id0 = C.equip?.[slot] || (kit.added[slot] ? G.extra[slot] : null);
+    if (!id0 || !ITEMS[id0]) return null;
+    let it = lvl > C.lvl ? workUp(id0, lvl) || id0 : id0;
+    for (let k = 0; k < (kit.ups[slot] || 0); k++) it = gearUp(it, G.affix);
+    return it;
+  };
+  for (const k0 of champSteps(id, n)) {
+    let k = k0;
+    if (k === 'skill' && kit.learned.length >= pool.length) k = 'train';
+    if (k === 'gear' && C.kind !== 'beast' && !G.gear?.length) k = 'level';
+    if (k === 'level') {
+      if (kit.lvl >= CH.MAX_LEVEL) k = 'train';
+      else { kit.lvl++; kit.steps.push({ kind: k, text: `${who} trained for the next bout as never before: a level higher.` }); continue; }
+    }
+    if (k === 'skill') { const a = pool[kit.learned.length]; kit.learned.push(a); kit.steps.push({ kind: k, text: `${who} took up ${ABILITIES[a].name}.` }); continue; }
+    if (k === 'train') {
+      if (C.kind === 'beast') { kit.boost.hp = (kit.boost.hp || 0) + 0.06; kit.steps.push({ kind: k, text: `${who} was worked harder in the pens: +6% hit points.` }); continue; }
+      const T = G.train || ['str'], a = T[Object.values(kit.train).reduce((t, v) => t + v / 2, 0) % T.length];
+      kit.train[a] = (kit.train[a] || 0) + 2;
+      kit.steps.push({ kind: k, text: `${who} drilled ${P.his} ${CH.ATTR_NAMES[a]} (+2).` });
+      continue;
+    }
+    // gear
+    if (C.kind === 'beast') {
+      const B = G.beastGear || [['def', 0.1, 'the house riveted iron plates over {his} hide']], [stat, v, line] = B[gearN++ % B.length];
+      kit.boost[stat] = (kit.boost[stat] || 0) + v;
+      kit.steps.push({ kind: k, text: `${cap(fillPron(line, C))}: +${Math.round(v * 100)}% ${stat === 'def' ? 'Defence' : stat === 'mdef' ? 'magic defence' : stat === 'dmg' ? 'damage' : 'hit points'}.` });
+      continue;
+    }
+    const slot = G.gear[gearN++ % G.gear.length];
+    if (!C.equip?.[slot] && G.extra?.[slot] && !kit.added[slot]) {
+      kit.added[slot] = true;
+      const it = piece(slot, kit.lvl);
+      kit.steps.push({ kind: k, text: `${who} took to wearing ${ITEMS[it]?.name || 'something new'}.` });
+      continue;
+    }
+    const before = piece(slot, kit.lvl);
+    kit.ups[slot] = (kit.ups[slot] || 0) + 1;
+    const after = piece(slot, kit.lvl);
+    if (!before || before === after) { kit.ups[slot]--; kit.lvl = Math.min(CH.MAX_LEVEL, kit.lvl + 1); kit.steps.push({ kind: 'level', text: `${who} trained for the next bout as never before: a level higher.` }); continue; }
+    kit.steps.push({ kind: k, text: `${who} had ${P.his} ${ITEMS[before].name} made into ${ITEMS[after].name}.` });
+  }
+  if (C.kind !== 'beast') {
+    kit.equip = {};
+    for (const slot of new Set([...Object.keys(C.equip || {}), ...Object.keys(kit.added)])) { const it = piece(slot, kit.lvl); if (it) kit.equip[slot] = it; }
+  }
+  return kit;
+}
+// What the house has done for a beast that fights as champion (champKit boost, learned), on its battle unit.
+function beastGrown(u, f) {
+  for (const a of f.learned || []) if (ABILITIES[a] && ABILITIES[a].kind !== 'passive' && !u.abilities.includes(a)) u.abilities.push(a);
+  const b = f.boost || {};
+  if (b.hp) u.maxHp = u.hp = Math.round(u.maxHp * (1 + b.hp));
+  if (b.dmg) u.s.dmg = u.s.dmg.map((x) => x * (1 + b.dmg));
+  if (b.def) u.s.def = Math.round(u.s.def * (1 + b.def) * 10) / 10;
+  if (b.mdef) u.s.mdef = Math.round(u.s.mdef * (1 + b.mdef) * 10) / 10;
+}
 export function champion(S, id) {
   const A = ARENAS[id], r = rec(S, id), d = dayOf(S.t);
-  const C = A.champion, lvl = growth(S, id).champ;
-  const grown = lvl > C.lvl && C.equip ? { equip: Object.fromEntries(Object.entries(C.equip).map(([slot, it]) => [slot, workUp(it, lvl) || it])) } : {};
-  const foes = [C.kind === 'beast' ? { ...C, lvl } : { ...C, lvl, ...grown, name: `${C.name} ${C.epithet}` }];
+  const C = A.champion, K = champKit(S, id), lvl = K.lvl;
+  const { grow, ...C0 } = C;
+  const foes = [C.kind === 'beast' ? { ...C0, lvl, learned: K.learned, boost: K.boost } : { ...C0, lvl, equip: K.equip, learned: K.learned, train: K.train, name: `${C.name} ${C.epithet}` }];
   const first = !r.champ;
   return {
-    key: 'champion', mode: 'champion', title: `The champion: ${foes[0].name}`, foes, solo: !!C.solo, lvl,
-    prize: first ? A.championPrize.coin : Math.round(A.championPrize.coin / 5), marks: first ? 30 : 8, fame: first ? 50 : 12, items: first ? A.championPrize.items : [],
+    key: 'champion', mode: 'champion', title: `The champion: ${foes[0].name}`, foes, solo: !!C.solo, lvl, kit: K, bouts: champBouts(S, id),
+    // a rematch pays a fifth of the first purse, and more as the champion grows
+    prize: first ? A.championPrize.coin : Math.round((A.championPrize.coin / 5) * Math.max(1, lvl / C.lvl) / 5) * 5, marks: first ? 30 : 8, fame: first ? 50 : 12, items: first ? A.championPrize.items : [],
     done: d - r.champTry < CHAMP_DAYS, again: r.champTry > -99 ? r.champTry + CHAMP_DAYS : null,
     locked: canEnter(r, 'champion') ? null : `The champion only fights a challenger the crowd knows: the rank of ${RANKS[MODES.champion.need].name} here`,
   };
 }
+// A bout with the champion fought: won or lost, the champion takes the next step (champKit).
 export function championTried(S, id, ok) {
   const r = rec(S, id), o = champion(S, id);
   r.champTry = dayOf(S.t);
+  r.champBouts = (r.champBouts || 0) + 1;
   if (!ok) { r.losses++; r.fame = Math.max(0, r.fame - 1); return null; }
   r.champ++;
   return won(S, id, { ...o, key: null });
 }
+// What the last bout made of the champion: the words for its step (after championTried).
+export const champGrew = (S, id) => champKit(S, id).steps.at(-1)?.text || null;
 
 // ------------------------------------------------------------------------------------------ the tournament
-export const cupDay = (A, d) => d % A.cup.every === A.cup.at;
-export function nextCup(A, d) { let k = d; while (!cupDay(A, k)) k++; return k; }
+// Held every day at every arena (this game's own: in the story the King's Tournament is a rare thing). You put down
+// your own name and any of your party's, a fee each, and every one of them is a fighter of their own in the draw: two
+// of yours can be drawn against each other, and if any of yours wins it the purse is yours. With more than four of
+// you the field is sixteen, and there is a first round before the quarter-finals.
+export const cupDay = () => true;
+export const nextCup = (A, d) => d;
 export const ROUNDS = ['the quarter-final', 'the semi-final', 'the final'];
-// The field: seven fighters at the arena's level for you (the band caps it), each a real gladiator.
+export const cupRounds = (c) => ((c?.size || c?.slots?.length || 8) > 8 ? ['the first round', ...ROUNDS] : ROUNDS);
+export const cupRoundName = (c, k = c.round) => cupRounds(c)[k] || 'the tournament';
+// a slot that is yours: you, or one of your party (s.char: 'player' or the companion's id)
+export const cupOwn = (s) => !!(s && (s.you || s.ours));
+// The field: fighters at the arena's level for you (the band caps it), each a real gladiator.
+const CUP_OFFS = [-3, -2, -1, 0, 0, 1, 2, 1, -2, -1, 0, 1, 0, -1, 2, 1];
 export function cupField(S, id, L, n = 7) {
   const A = ARENAS[id], d = dayOf(S.t), lvl = levelIn(A, L, S), [lo, hi] = bandOf(S, A);
-  return [-3, -2, -1, 0, 0, 1, 2, 1].slice(0, n).map((off, i) => gladiator(id, `${d}_cup${i}`, clamp(lvl + off, Math.max(1, lo - 2), hi + 2)));
+  return CUP_OFFS.slice(0, n).map((off, i) => gladiator(id, `${d}_cup${i}`, clamp(lvl + off, Math.max(1, lo - 2), hi + 2)));
 }
 export function cupState(S, id) { const c = rec(S, id).cup; return c && c.day === dayOf(S.t) ? c : null; }
-// Enter: pays the fee and draws the bracket (eight slots, you in one of them).
-export function cupEnter(S, id, L, you) {
+// Enter: pays the fees and draws the bracket. you: your name (or null to put down only others); others: those of your
+// party you put down, [{ char, name }]. L: the level of those you put down (the field is drawn round it).
+export function cupEnter(S, id, L, you, others = []) {
   const A = ARENAS[id], r = rec(S, id), d = dayOf(S.t);
   if (!cupDay(A, d)) return `${cap(A.cup.name)} is not today.`;
   if (r.done.cup) return 'You have fought in it today.';
   if (rankOf(r.fame) < A.cup.need) return `${cap(A.cup.name)} takes fighters of the rank of ${RANKS[A.cup.need].name} and up.`;
-  if (S.coin < A.cup.fee) return 'You can\'t pay the entry fee.';
-  S.coin -= A.cup.fee;
+  const own = [...(you ? [{ you: true, ours: true, char: 'player', name: you, id: 'you' }] : []), ...others.slice(0, 16 - (you ? 1 : 0)).map((o) => ({ ours: true, char: o.char, name: o.name, id: `own_${o.char}` }))];
+  if (!own.length) return 'Put at least one name down.';
+  const fee = A.cup.fee * own.length;
+  if (S.coin < fee) return own.length > 1 ? `The fees for ${own.length} come to ${fmtCoins(fee)}: you can't pay them.` : 'You can\'t pay the entry fee.';
+  S.coin -= fee;
   r.done.cup = true;
-  const field = cupField(S, id, L), rr = new RNG(hashStr(`${id}:${d}:draw`));
-  const slots = rr.shuffle([{ you: true, name: you, id: 'you' }, ...field]);
-  r.cup = { day: d, slots, alive: slots.map((_, i) => i), round: 0, log: [], out: false, champion: null };
+  const size = own.length > 4 ? 16 : 8, field = cupField(S, id, L, size - own.length), rr = new RNG(hashStr(`${id}:${d}:draw`));
+  const slots = rr.shuffle([...own, ...field]);
+  r.cup = { day: d, size, slots, alive: slots.map((_, i) => i), round: 0, log: [], out: false, champion: null, party: own.length > 1, fee };
   return null;
 }
-// The player's next match: who, and which round. null when out or finished.
-export function cupNext(S, id) {
+// Your matches of this round not yet fought: [{ key, k, a, b, mine: 'a' | 'b' | 'both', me, opp, round, name }]
+// (me: your fighter in it, opp: who they face; both yours, me is a and opp b).
+export function cupMine(S, id) {
   const c = cupState(S, id);
-  if (!c || c.out || c.champion != null) return null;
-  const me = c.slots.findIndex((s) => s.you), k = c.alive.indexOf(me);
-  const opp = c.slots[c.alive[k ^ 1]];
-  return { opp, round: c.round, name: ROUNDS[c.round] };
+  if (!c || c.out || c.champion != null) return [];
+  const out = [];
+  for (let k = 0; k + 1 < c.alive.length; k += 2) {
+    const sa = c.slots[c.alive[k]], sb = c.slots[c.alive[k + 1]], key = `${c.round}:${k}`;
+    if ((!cupOwn(sa) && !cupOwn(sb)) || c.decided?.[key]) continue;
+    const mine = cupOwn(sa) && cupOwn(sb) ? 'both' : cupOwn(sa) ? 'a' : 'b';
+    out.push({ key, k, a: sa, b: sb, mine, me: mine === 'b' ? sb : sa, opp: mine === 'b' ? sa : sb, round: c.round, name: cupRoundName(c) });
+  }
+  return out;
 }
-// After the player's match: the rest of the round is fought out by the battle engine (or was already, in front of
-// you: c.decided), and the next drawn. If you lost, you go up into the stands and can watch the rest of it.
-export function cupAfter(S, id, ok, decided = {}) {
-  const A = ARENAS[id], r = rec(S, id), c = cupState(S, id);
-  if (!c) return null;
-  const me = c.slots.findIndex((s) => s.you);
-  const lines = [];
-  lines.push(...cupRound(S, id, c, me, ok, decided));
-  if (ok) { r.wins++; r.fame += 6; r.marks += 5; } else { r.losses++; c.out = true; if (c.alive.length > 1) { c.watching = true; lines.push('The rest of it goes on without you: you can watch it from the stands.'); } }
-  let res = null;
+// Your next match: who, and which round. null when none of yours is left in it, or it is over.
+export const cupNext = (S, id) => cupMine(S, id)[0] || null;
+const cupHow = (res) => (res?.decision ? ' on the judges\' decision' : res?.rounds ? ` in ${res.rounds} round${res.rounds === 1 ? '' : 's'}` : '');
+// One of your matches fought (by you, watched, or fought out unseen): winSide 'a' or 'b'; res { rounds, decision }.
+// Once every match of yours in the round is decided, the rest of the round is fought out by the battle engine (or was
+// already, in front of you: c.decided) and the next drawn. If none of yours is left, you go up into the stands and can
+// watch the rest of it. Returns { lines, won, out, next, roundDone }; won: the purse when one of yours took it.
+export function cupFought(S, id, key, winSide, res = {}) {
+  const A = ARENAS[id], r = rec(S, id), c = cupState(S, id), m = cupMine(S, id).find((x) => x.key === key);
+  if (!c || !m) return null;
+  (c.decided ||= {})[key] = { winner: winSide, rounds: res.rounds, decision: !!res.decision, own: true };
+  const W = winSide === 'a' ? m.a : m.b, Lo = winSide === 'a' ? m.b : m.a, lines = [];
+  if (m.mine !== 'both') { if (cupOwn(W)) { r.wins++; r.fame += 6; r.marks += 5; } else r.losses++; }
+  const nm = (x) => (x.you ? 'you' : `${x.name}${cupOwn(x) ? ' (yours)' : ''}`);
+  if (c.party) lines.push(`${cap(m.name)}: ${nm(W)} beat ${nm(Lo)}${cupHow(res)}.`.replace(': you beat', ': You beat'));
+  if (cupMine(S, id).length) { c.log.push(...lines); return { lines, won: null, out: false, next: cupNext(S, id), roundDone: false }; }
+  lines.push(...cupRound(S, id, c));
+  if (!c.alive.some((i) => cupOwn(c.slots[i]))) {
+    c.out = true;
+    if (c.alive.length > 1) { c.watching = true; lines.push(c.party ? 'None of yours is left in it. The rest goes on without you: you can watch it from the stands.' : 'The rest of it goes on without you: you can watch it from the stands.'); }
+  }
+  let won = null;
   if (c.alive.length === 1) {
     c.champion = c.alive[0];
-    if (c.champion === me) { r.cups++; r.fame += 30; r.marks += 20; res = { coin: A.cup.prize, items: A.cup.items, marks: 25, fame: 36 }; lines.push(`You won ${A.cup.name}!`); }
-    else lines.push(`${c.slots[c.champion].name} won ${A.cup.name}.`);
+    const w = c.slots[c.champion];
+    if (cupOwn(w)) {
+      r.cups++; r.fame += 30; r.marks += 20;
+      // the purse every time; the trophy the first time (one of yours has it already after that)
+      won = { coin: A.cup.prize, items: r.cups === 1 ? A.cup.items : [], marks: 25, fame: 36, by: w.char || 'player', name: w.name };
+      lines.push(w.you ? `You won ${A.cup.name}!` : `${w.name} won ${A.cup.name} for you!`);
+    } else lines.push(`${w.name} won ${A.cup.name}.`);
   }
   c.log.push(...lines);
-  return { lines, won: res, out: c.out, next: cupNext(S, id) };
+  return { lines, won, out: c.out, next: cupNext(S, id), roundDone: true };
+}
+// Your next match decided (ok: yours won it; with two of yours in it, the first of them), the way the game played it
+// before there could be more than one of you in the draw. decided: matches already fought in front of you.
+export function cupAfter(S, id, ok, decided = {}) {
+  const c = cupState(S, id), nx = cupNext(S, id);
+  if (!c || !nx) return null;
+  for (const [k, v] of Object.entries(decided)) (c.decided ||= {})[k] ||= v;
+  return cupFought(S, id, nx.key, (nx.mine === 'b') === !!ok ? 'b' : 'a');
 }
 
 // ------------------------------------------------------------------------------------------ wagers
@@ -547,7 +714,7 @@ export function cupMatches(S, id) {
   c.lines ||= {}; c.bets ||= {};
   for (let k = 0; k + 1 < c.alive.length; k += 2) {
     const a = c.alive[k], b = c.alive[k + 1];
-    if (c.slots[a].you || c.slots[b].you) continue;
+    if (cupOwn(c.slots[a]) || cupOwn(c.slots[b])) continue;
     const key = `${c.round}:${k}`;
     if (c.decided?.[key]) continue; // fought already, in front of you
     if (c.lines[key] == null) c.lines[key] = trialOdds([c.slots[a]], [c.slots[b]], `${id}:${c.day}:cup:${key}`, 3);
@@ -573,7 +740,7 @@ export function cupWatch(S, id, L) {
   if (cupState(S, id)) return null;
   r.done.cup = true;
   const field = cupField(S, id, L, 8), rr = new RNG(hashStr(`${id}:${d}:draw`));
-  r.cup = { day: d, slots: rr.shuffle(field), alive: field.map((_, i) => i), round: 0, log: [], out: true, watching: true, champion: null, lines: {}, bets: {} };
+  r.cup = { day: d, size: 8, slots: rr.shuffle(field), alive: field.map((_, i) => i), round: 0, log: [], out: true, watching: true, champion: null, lines: {}, bets: {} };
   return null;
 }
 // A match of the tournament you watched from the stands (game.js spectateBout): its result stands for the round,
@@ -588,7 +755,7 @@ export function cupPair(S, id, key) {
   const c = cupState(S, id), [rd, k] = key.split(':').map(Number);
   if (!c || rd !== c.round || c.champion != null || c.decided?.[key]) return null;
   const a = c.alive[k], b = c.alive[k + 1];
-  if (a == null || b == null || c.slots[a].you || c.slots[b].you) return null;
+  if (a == null || b == null || cupOwn(c.slots[a]) || cupOwn(c.slots[b])) return null;
   return [c.slots[a], c.slots[b]];
 }
 // The matches of this round you have bet on and not yet watched.
@@ -597,25 +764,26 @@ export const cupBetsOpen = (S, id) => { const c = cupState(S, id); return c ? Ob
 export function cupWatchRound(S, id, decided = {}) {
   const c = cupState(S, id);
   if (!c || !c.watching || c.champion != null) return null;
-  const lines = cupRound(S, id, c, -1, false, decided);
+  const lines = cupRound(S, id, c, decided);
   if (c.alive.length === 1) { c.champion = c.alive[0]; lines.push(`${c.slots[c.champion].name} won ${ARENAS[id].cup.name}.`); }
   c.log.push(...lines);
   return { lines, champion: c.champion != null ? c.slots[c.champion].name : null };
 }
-// One round of the tournament: every pair fights (yours already decided by youWon), bets on the others settled.
+// One round of the tournament: every pair fights (yours already decided: c.decided), bets on the others settled.
 // decided: matches already fought in front of you (game.js spectateBout), { key: { winner: 'a' | 'b', rounds } }.
 export const cupSeed = (c, id, k) => hashStr(`${id}:${c.day}:${c.round}:${k}`);
-function cupRound(S, id, c, me, youWon, decided = {}) {
+function cupRound(S, id, c, decided = {}) {
   const r = rec(S, id), next = [], lines = [];
   for (let k = 0; k < c.alive.length; k += 2) {
-    const a = c.alive[k], b = c.alive[k + 1];
+    const a = c.alive[k], b = c.alive[k + 1], key = `${c.round}:${k}`;
+    const seen = decided[key] || c.decided?.[key];
     let w;
-    if (a === me || b === me) w = youWon ? me : a === me ? b : a;
+    // yours: decided already, and told (cupFought), which sees that none is left undecided
+    if (cupOwn(c.slots[a]) || cupOwn(c.slots[b])) w = seen ? (seen.winner === 'a' ? a : b) : cupOwn(c.slots[a]) ? a : b;
     else {
-      const seen = decided[`${c.round}:${k}`] || c.decided?.[`${c.round}:${k}`];
       const res = seen ? { winner: seen.winner === 'a' ? 'A' : 'B', rounds: seen.rounds, decision: seen.decision } : simulate([c.slots[a]], [c.slots[b]], cupSeed(c, id, k));
       w = res.winner === 'A' ? a : b;
-      lines.push(`${cap(ROUNDS[c.round])}: ${c.slots[w].name} beat ${c.slots[w === a ? b : a].name}${res.decision ? ' on the judges\' decision' : res.rounds ? ` in ${res.rounds} round${res.rounds === 1 ? '' : 's'}` : ''}${seen ? ' (you watched it)' : ''}.`);
+      lines.push(`${cap(cupRoundName(c))}: ${c.slots[w].name} beat ${c.slots[w === a ? b : a].name}${res.decision ? ' on the judges\' decision' : res.rounds ? ` in ${res.rounds} round${res.rounds === 1 ? '' : 's'}` : ''}${seen ? ' (you watched it)' : ''}.`);
       const bet = c.bets?.[`${c.round}:${k}`];
       if (bet && !bet.settled) {
         const hit = (bet.side === 'a') === (w === a), pay = settle(S, r, bet.stake, bet.p, hit);

@@ -123,6 +123,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Tournaments every day in every arena, with the party entering; champions fight daily and grow** (owner's
+  request; this game's own). rpg/arena.js: `cupDay` is always true. `cupEnter(S, id, L, you, others)` puts down
+  one slot per entrant (`{you, ours, char:'player'}` / `{ours, char, id:'own_'+char}`), fee each, a 16-slot draw
+  with a first round when more than 4 (`cupRounds`, `cupRoundName`). `cupMine` lists the undecided own matches of
+  the round (own-vs-own included); `cupFought` records one, and when all are in, `cupRound` fights the rest out and
+  pays the purse if any own slot is champion (trophy item only on `r.cups === 1`). game.js `arenaCup(id, stake,
+  watch, {who, key, as, how})`: 'fight' plays `as` alone (`startBattle({as})` keeps only that ally, controlled;
+  `soloChars(meta)` for endBattle/defeat), 'watch' spectates, 'result' uses `boutUnseen`; an entrant not with you
+  (`cupHere`) forfeits. Own-vs-own: the other is a JSON clone (`cupUnit`). Champion: once a day (`CHAMP_DAYS = 1`),
+  `champKit(S, id, n)` grows one step per bout fought (`champBouts`), seeded shuffle of blocks of 6
+  (`CHAMP_STEPS`: 2 level, 2 gear, skill, train); gear goes added piece → metal (`reworkPlan`) → temper → rune →
+  affix grades (`gearUp`); beasts get `boost` (def/dmg/mdef/hp) instead. ui.js Tournament tab (who goes in, a card
+  per own match) and Champion tab ("as they fight today"). Tests: tests/arena.test.mjs (24).
 - **Shared co-op worlds no longer throw the host out when one save fails** (owner kept being kicked every few
   seconds). `Coop.publishWorld` (js/game/coop.js) used to `coopQuit` on any rejected checkpoint save. Now: a save
   with no answer / 5xx is retried next tick (its time kept in `landed`, since it may have landed); a 409 (the 45 s

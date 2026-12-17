@@ -2825,10 +2825,24 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     fight or to the end. The house sizes you up against each fight on the way (the danger rating's reckoning, fight
     by fight) and multiplies the chances, so the price can run up to 25×. It pays the moment you win that fight;
     fall, or take the pot, before it and the house keeps the stake.
-  - *Tournament:* eight fighters, single combat, three rounds, with healing between rounds. The Garrison Cup every 10
-    days, the King's Tournament every 30, the Emperor's Games every 15. The other matches are fought out by the
-    battle engine, not rolled, and the bracket and results are shown. Lose and the rest of it goes on without you;
-    you can still watch it from the stands and bet on it.
+  - *Tournament:* **held every day at all three arenas** (this game's own; in the story the King's Tournament is a
+    rare event): the Garrison Cup, the King's Tournament and the Emperor's Games. Eight fighters, single combat,
+    three rounds, with healing between rounds. The other matches are fought out by the battle engine, not rolled,
+    and the bracket and results are shown. Lose and the rest of it goes on without you; you can still watch it from
+    the stands and bet on it.
+    - **Your whole party can enter** (this game's own). Choose who goes in on the Tournament tab: you, any of your
+      companions with you, or all of you, at a fee each. Every one of them is a fighter of their own in the draw,
+      still one against one, so your own people can be drawn against each other. With more than four of you the
+      field is sixteen, with a first round before the quarter-finals.
+    - Each match of yours has its own card. **Fight** it yourself (a companion's match: *Fight as* them, alone on the
+      sand, and you play them), **watch** them fight it on their own from the stands, or take **just the result**.
+      When two of yours meet, you pick which one you play and the other fights you as they would anyone (a copy of
+      them, so nothing that happens to it is theirs). The rest of the round is fought once every match of yours in
+      it is decided. A companion who is not with you when their match comes (left waiting, gone) does not come out,
+      and the match goes to the other.
+    - **If any of yours wins, the purse is yours.** The trophy (the Victor's Wreath, the King's Champion Sword, the
+      Laurel Crown) comes with the first win at each arena; after that, the purse. You are out only when none of
+      yours is left in it.
   - *Wagers:* the house takes bets on every fight it puts on. Choose a stake (20c to 10000c), then back a side. The
     house pays 0.9 over the chance it gives, between 1.1× and 9×.
     - **Watching from the stands:** a bout you bet on is fought in front of you. You take a seat in the stands and
@@ -2846,16 +2860,28 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       danger rating), so an easy fight pays little and a hopeless one pays well. The stake is paid when you win and
       kept when you lose, and it is for one fight only. Your stake on yourself is kept apart from your stake on
       others, so neither is placed by mistake.
-    - **The tournament's other matches:** each match of the round you are not in has its own odds (three trials by
+    - **The tournament's other matches:** each match of the round none of yours is in has its own odds (three trials by
       the engine). A bet on it is settled when the round is fought. While you are in the tournament, the matches
       you have bet on are fought before yours and you watch them; you can also watch any other match before yours.
       A match you watched stands as the round's result.
-    - **From the stands:** on a tournament day you can watch instead of fighting. Eight fighters, none of them you,
+    - **From the stands:** any day you can watch the tournament instead of fighting in it. Eight fighters, none of them you,
       fight round by round when you choose, and you can bet on every match. Each round is watched match by match
       in the battle view (or, with "Just the results", fought out unseen). Watching means you are not in it that
       day.
-  - *The champion:* once a week. The first win pays a purse and a prize piece (the Champion's Torc, the Champion's
-    Spurs, the Champion's Belt); rematches pay less.
+  - *The champion:* **once a day**. The first win pays a purse and a prize piece (the Champion's Torc, the Champion's
+    Spurs, the Champion's Belt); rematches pay a fifth of it, more as the champion grows.
+    - **The champion comes back stronger from every bout with you, won or lost** (this game's own). Each bout is one
+      step, and the steps come six at a time in an order of the champion's own: two levels, two pieces of better gear,
+      a martial art taken up and a week of drills (+2 to an attribute). Better gear goes round the champion's slots: a
+      piece for a slot that had none (Hilde: iron boots, a troll-blood ring, a wolfskin cloak, a Ring of Might; Sir
+      Roland: iron boots, a Ring of Protection, the Royal Tabard, a spellward amulet), then a better metal, a temper,
+      a dwarven rune, and grades of affixes worked in at the anvil (Hilde: cruel, brutal and keen blades, vital and
+      guarding armour; Sir Roland: true, keen and sundering, guarding and warded). The martial arts are their class's
+      kind (Instant Slash, Weapon Mastery, Flow Acceleration, Sixfold Slash, Field and others). Go Gin wears no gear:
+      the house rivets iron plates over his hide (+10% Defence), gives him a heavier club (+8% damage) and has a priest
+      ward his plates (+10% magic defence), and he takes up War Cry, Cleave, Charge, Flow Acceleration, Whirlwind and
+      more; his drills are +6% hit points. The Champion tab shows the champion's gear, arts and drills as they fight
+      today and what the last five bouts made of them, and the journal says it after every bout.
   - **The crowd** (this game's own) watches every fight on the sand, yours and the bouts you watch, and answers it.
     How roused it is rises with heavy blows, criticals, a fighter cut down and above all a turned fight (the losing
     side landing something real); it gasps at a block or a parry, and it groans at three misses in a row, boos a
@@ -2871,7 +2897,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   potions and gear you cannot buy elsewhere (the Proving-ground Gladius, the Pit-fighter's Wraps, the Jousting Helm,
   the Royal Tabard, the Imperial Gladius, the Net-fighter's Trident and others). The record tab lists all three.
 - Arena fights are sport: no loot, no quest or bounty kills, and a loss leaves you hurt and carried out of the gate,
-  not dead. Beating a champion the first time is talked about (rumours) and earns the city's goodwill.
+  not dead (in a tournament the one who lost is carried off and you stay, for the rest of it). Beating a champion the first time is talked about (rumours) and earns the city's goodwill.
 - Your record from the old five-bout ladder at the Imperial Arena carries over as fame.
 - Invented here: the Proving Ground and its people, the Royal Lists' yard and champion, the modes, marks, ranks,
   prizes and the schedules of the tournaments, and Go Gin's level and skills.

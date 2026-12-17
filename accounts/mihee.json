@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 26,
+    "lvl": 27,
     "race": "Ghost",
     "date": "19th of the Lower Fire Month",
-    "time": "9:17 am",
+    "time": "9:22 am",
     "day": 19,
-    "real": 1797498008448,
+    "real": 1797498209408,
     "place": "Arwintar: the Imperial Arena",
-    "ver": "mxrbwjuoa33083"
+    "ver": "mxrc0uww209db6"
    },
-   "ver": "mxrbwjuoa33083",
-   "real": 1797498008448,
-   "dsha": "037f9c9fb14882d3ebe799ffc6c9c8aee6a1add9"
+   "ver": "mxrc0uww209db6",
+   "real": 1797498209408,
+   "dsha": "fadedbc272b13c041b64f97d2072ec8e6cdc3e15"
   },
   "auto2": {
    "meta": {

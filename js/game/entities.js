@@ -61,8 +61,6 @@ export function lookForChar(c) {
     // a second weapon in the off hand (Two-Weapon Fighting)
     offWeapon: off?.type === 'weapon' ? off.vis?.weapon || 'dagger' : null, offMetal: off?.type === 'weapon' ? off.vis?.metal || 'iron' : null,
     cape: c.equip.cloak ? (c.look.capeCol || 0x4a3a2a) : null,
-    // an instrument slung on the back (a bard's lute)
-    back: [c.equip.acc1, c.equip.acc2].map((id) => ITEMS[id]?.vis?.back).find(Boolean) || null,
     // a dragon or a magical beast you play grows as it gains levels, to half again its starting size by level 25
     // (this game's); a magical beast's armour is drawn as barding over its back
     ...(RACES[c.race]?.beast ? { scale: 1 + Math.min(0.5, 0.02 * Object.values(c.classes || {}).reduce((a, b) => a + b, 0)) } : {}),

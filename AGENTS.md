@@ -246,18 +246,44 @@ Done, and deployed:
   with the difference once (`c.gv` < the fix's `v`); `newCharacter` sets `gv: GROWTH_V`, `game.js loadState` runs
   it for the player and companions (and clamps MP), and `addClassLevel` runs it before a level. To change another
   class's growth later, add a fix with the next `v`. Test: `bard_choice.test.mjs`.
-- **Bard gear line** (owner's request: instruments of every kind, fancy clothes): the last section of
-  `gear.js defineGear`. An item with `instrument: true` is an accessory, and only one counts (`character.js`:
-  `slotFor` swaps it into the instrument's slot, `equipProblem` refuses a second, `derived` skips a second).
-  Each family has a trait in `traits.js`: `encore` (strings; `encoreCut` takes 1 off a song's cooldown ≥ 2,
-  never a `SONG_LOCKS` song; used in `combat.js act` and the `battleai.js` lookahead), `carry` (pipes;
-  `abilityRange` +1 for a numeric-range song), `resonance` (drums; `applyStatus` +1 turn to a song's ill on a
-  hostile, never `SONG_LOCKS`), `harmony` (harps; `HARMONY` ×1.3 on song heals in `spellPower` and song regen
-  in `applyStatus`). `autogear.js SONG_GEAR` scores those traits as Presence for a unit with Bard levels.
-  Sources: `treasure.js SHOP_RANKS.inn_fine` (the Golden Pavilion) and `.cloth`, `society.js` General/Village
-  stores, CACHE_GEAR, BOSS_GEAR `vampire_bride`, BUILDING_LOOT `manor`. Only `vis.back: 'lute'` draws on the
-  body. Test: `bard_gear.test.mjs`. Known gap, not changed: `resist.mental` between 0 and 1 does nothing in
-  battle (no damage is typed 'mental'); only `mental: 0` (immune to charm, fear and sleep) matters.
+- **Bard gear line and the Bard's rule** (owner's request, strict: "once they have a single level into Bard, they
+  have to obey these rules"). The last section of `gear.js defineGear`; every piece has `bard: true`.
+  - Instruments (`instr()`, `instrument: true`) are `type 'weapon'`, `slot 'main'`, `weapon.two` (no shield, no
+    off-hand), `dtype 'blunt'`, melee range 1, weak on purpose (owner's only balance request: every instrument's
+    average damage stays below a wooden club's 3-6; no def/eva/acc/crit). Ranged ones, `SONG = { ranged, range 3,
+    dtype 'sonic' }`: lyre (3), travelling_harp and starstrung_harp (4), thunderskin_drum (3). Everything else is
+    swung or beaten. Tempering works (`lute+N`); `items.js forgeableBase` refuses affixes on instruments. Clothes
+    and trinkets are light on purpose: def ≤ 4, mdef ≤ 3, eva ≤ 2, no acc/crit; the test pins this.
+  - The rule, `character.js`: `isBard(c)`, `bardRefuses(c, it)` (a Bard and a non-Bard item), `BARD_ONLY` (the
+    refusal text, checked in `equipProblem` before the two-hand/shield check). `derived` and `weaponOf` ignore a
+    refused item, so stale gear on a Bard counts for nothing (a sword is Unarmed). `bardMisfits` / `bardStrip(c,
+    inv)` move non-Bard gear to the pack. `ui.js takeLevel` asks in a popup before a character's first Bard level
+    and strips on accepting; `newCharacter` and `kits.js startingKit` give a Bard only Bard gear (a lute in hand,
+    unless the body has no hands: dragon, magical beast).
+  - The one-time refund, `upgradeBard(c)` (`c.bv` < `BARD_V`): hands back every Bard level, and any `only` class
+    held by someone it isn't for, as `pendingLevels` (subtracting class growth, clearing that class's `cls:` rolls
+    and picks), returns `{bard, other, codex}` (codex: Bard plus another non-racial job class). `game.js loadState`
+    runs it for the player and `S.companions` (lair members and followers live there too), adds a
+    `codex_unmaking` for each codex, journals each refund, then `settleGear` (drops unknown ids, moves a non-acc
+    item out of acc1/acc2, strips a Bard). A Spiritualist gets `c.bardOwed`: `classStatus` lets Bard past the
+    Spiritualist lock while it is > 0, `addClassLevel` counts it down. To refund again later, raise `BARD_V`.
+  - Family traits in `traits.js`: `encore` (strings; `encoreCut` takes 1 off a song's cooldown ≥ 2, never a
+    `SONG_LOCKS` song; used in `combat.js act` and the `battleai.js` lookahead), `carry` (pipes; `abilityRange` +1
+    for a numeric-range song), `resonance` (drums; `applyStatus` +1 turn to a song's ill on a hostile, never
+    `SONG_LOCKS`), `harmony` (harps; `HARMONY` ×1.3 on song heals in `spellPower` and song regen in
+    `applyStatus`). `autogear.js SONG_GEAR` scores those traits as Presence for a unit with Bard levels.
+  - Looks: `folk.js weaponGrid` (detailed) and `models.js weaponGrid` (classic) draw lute/fiddle, flute, pipes,
+    tambourine/drum/wardrum, lyre, harp; `INSTR_TONE` colours them by `vis.metal`. `battleview.js shotAct/loose`:
+    lyre, harp and wardrum play the 'channel' action and loose a note (`vfx.orb`) instead of an arrow.
+  - Sources: `treasure.js SHOP_RANKS.inn_fine` (the Golden Pavilion) and `.cloth`, `society.js` General/Village
+    stores, CACHE_GEAR, BOSS_GEAR `vampire_bride`, BUILDING_LOOT `manor`. Tests: `bard_gear.test.mjs`,
+    `bardshaman.test.mjs`, `kits.test.mjs`.
+  - Known gap, not changed: `resist.mental` between 0 and 1 does nothing in battle (no damage is typed 'mental');
+    only `mental: 0` (immune to charm, fear and sleep) matters.
+- **Frieren-only study classes** (owner's request): `classes.js` `only: 'frieren'` on magic_scholar,
+  mana_specialist, elementalist, arcane_researcher, ancient_magus, grand_magus, magical_theorist, spellbreaker,
+  transcendent_mage (Lemony Dime's Frieren commit add6fc10 added them). `classBar` refuses them unless `c.id ===
+  'frieren'`; `upgradeBard` hands them back from anyone else on load. Archmage (original) stays open.
 - **Succubus holds** (owner's request): a charm or sleep a Beguiling unit (`u.beguile`, the Succubus race) puts on a
   foe is marked `held` (if it lasts ≤ `HELD_MAX` = 6 turns), and `damage` no longer strips a held one; it ends by
   its turns or a cure. The AI knows (`statusValue` counts every turn; `heldLoss` sees no break). Test: every

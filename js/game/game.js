@@ -716,6 +716,17 @@ export class Game {
       CH.upgradeGrowth(c);
       if (c.classes.bard) CH.clampVitals(c);
     }
+    // the Bard's rule (character.js upgradeBard), once: every Bard level goes back to be chosen again, with a Codex of
+    // Unmaking for each who had other job levels too; Frieren's studies held by anyone else go back the same way. Gear
+    // that no longer fits where it is (an instrument on a strap: instruments are two-handed weapons now; a piece this
+    // game no longer has) goes to the pack, and a Bard's gear that is not a Bard's comes off.
+    const bardBack = [];
+    for (const c of [S.player, ...Object.values(S.companions || {})]) {
+      if (!c?.classes) continue;
+      const r = CH.upgradeBard(c);
+      if (r) { if (r.codex) CH.invAdd(S.inv, 'codex_unmaking', 1); bardBack.push([c, r]); }
+      CH.settleGear(c, S.inv);
+    }
     // the Codex of Unmaking gives spent attribute points back now: anyone who read it before that, and is still choosing
     // the levels again, gets theirs back once (character.js refundAttrs; c.born is kept from then on)
     const P = S.player, mid = (c) => c?.classes && !c.born && (c.peak || 0) > CH.totalLevel(c);
@@ -775,6 +786,10 @@ export class Game {
     this.lastAutosave = Date.now();
     this.loadedAt = performance.now(); // enemies right beside you stand off for a moment (game/entities.js updatePack)
     this.ui.toast('Loaded.');
+    for (const [c, r] of bardBack) {
+      const who = c === S.player ? 'Your' : `${c.name}'s`, n = r.bard + r.other;
+      this.journal(`${who} ${r.bard ? `${r.bard} Bard level${r.bard > 1 ? 's' : ''}` : ''}${r.bard && r.other ? ' and ' : ''}${r.other ? `${r.other} level${r.other > 1 ? 's' : ''} of Frieren's studies` : ''} ${n > 1 ? 'were' : 'was'} handed back, to choose again: the Bard's rules changed (a Bard holds only an instrument and wears only a Bard's gear).${r.codex ? ' A Codex of Unmaking is in your pack, free, should you want to start over.' : ''}`, true);
+    }
     if (refund) this.journal(`The Codex of Unmaking you read gives back the ${refund} attribute point${refund > 1 ? 's' : ''} you had spent: spend them again on your character sheet.`, true);
     for (const [name, n] of refunds) this.journal(`The Codex of Unmaking ${name} read gives back the ${n} attribute point${n > 1 ? 's' : ''} spent on them: spend them again on their character sheet.`, true);
     if (S.abroad && !this.city) this.ui.openAbroad();

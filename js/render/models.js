@@ -290,6 +290,28 @@ function weaponGrid(type, metal) {
     case 'bow': for (let y = -9; y <= 9; y++) g.set(0, y, 2 - Math.round(Math.abs(y) * Math.abs(y) / 30), wood); g.box(0, -8, -1, 0, 8, -1, 0xd8d0c0); break;
     case 'holy': g.box(0, 0, -2, 0, 0, 8, 0xc0a040).box(-1, -1, 9, 1, 1, 11, 0xe8e0c0); break;
     case 'fist': g.box(-1, -1, 0, 1, 1, 1, 0xd8d0c0); break;
+    // a Bard's instruments (data/gear.js): held by the neck or the frame, the rest along +z; metal names the wood
+    case 'lute': case 'fiddle': {
+      const body = metal === 'black' ? 0x2a2228 : metal === 'moon' ? 0xd8d0b8 : metal === 'fine' ? 0x6a3018 : 0x8a4a22, fid = type === 'fiddle';
+      g.box(0, 0, -2, 0, 0, fid ? 5 : 6, 0x3a2414);
+      for (let z = fid ? 6 : 7; z <= (fid ? 12 : 14); z++) { const t = (z - (fid ? 6 : 7)) / (fid ? 6 : 7), w = fid ? (t > 0.35 && t < 0.6 ? 1 : 2) : Math.max(1, Math.round(Math.sin(t * Math.PI * 0.9 + 0.2) * 3)); g.box(0, -w, z, 0, w, z, body); g.box(1, -w + 1, z, 1, w - 1, z, 0xd8b478); }
+      break;
+    }
+    case 'flute': g.box(0, 0, -3, 0, 0, 12, metal === 'bone' ? 0xe8e0c8 : 0xd8dce4).set(1, 0, 6, 0x1a1a1e).set(1, 0, 9, 0x1a1a1e); break;
+    case 'pipes': for (let i = 0; i < 5; i++) g.box(0, i - 2, 0, 0, i - 2, 7 - i, 0xc8a860); break;
+    case 'tambourine': case 'drum': case 'wardrum': {
+      const R = type === 'wardrum' ? 4 : 3, d = type === 'tambourine' ? 0 : type === 'wardrum' ? 2 : 1, shell = metal === 'storm' ? 0x2a2a3a : 0x8a5a2a;
+      for (let y = -R; y <= R; y++) for (let z = 0; z <= 2 * R; z++) if (Math.hypot(y, z - R) <= R + 0.3) for (let x = -d; x <= d; x++) g.set(x, y, z + 1, Math.abs(x) === d ? 0xe0c8a0 : shell);
+      break;
+    }
+    case 'lyre': g.box(0, -2, 0, 0, 2, 1, 0x6a4020).box(0, -2, 2, 0, -2, 8, 0x8a5a2a).box(0, 2, 2, 0, 2, 8, 0x8a5a2a).box(0, -2, 8, 0, 2, 8, 0x8a5a2a).box(0, 0, 2, 0, 0, 7, 0xe0d8c0); break;
+    case 'harp': {
+      const f = metal === 'star' ? 0x3a2a5a : 0x8a5a2a, str = metal === 'star' ? 0xe0e8ff : 0xe0d8c0;
+      g.box(0, 0, -1, 0, 0, 12, f).box(0, 0, 12, 0, 6, 12, f);
+      for (let k = 0; k <= 10; k++) g.set(0, 1 + Math.round(k * 0.5), 1 + k, f);
+      for (let y = 2; y <= 5; y++) g.box(0, y, 1 + 2 * (y - 1), 0, y, 11, str);
+      break;
+    }
     default: break;
   }
   return g;

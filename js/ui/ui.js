@@ -1329,12 +1329,33 @@ export class UI {
     });
     this.root.appendChild(p); this.popEl = p;
   }
-  takeLevel(c,cls) {
+  takeLevel(c,cls,agreed=false) {
     const g=this.g, inv=g.S.inv;
+    // a first Bard level (character.js isBard): everything that is not a Bard's gear comes off, so ask first
+    const misfits = cls==='bard' && !CH.isBard(c) ? CH.bardMisfits(c) : [];
+    if (misfits.length && !agreed) {
+      this.popEl?.remove();
+      const p=el('div','skillpop');
+      p.innerHTML=`<div class="sp-card"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button><h3>${esc(c.name)} · take up the Bard?</h3>
+        <p>A Bard plays an instrument, held in both hands, and wears only a Bard's gear, whatever other classes ${c===g.S.player?'you have':'they have'}. If ${c===g.S.player?'you take':`${esc(c.name)} takes`} a level in Bard, everything below comes off and goes to your pack:</p>
+        <ul>${misfits.map(([s,id])=>`<li>${esc(CH.SLOT_NAMES[s])}: ${esc(ITEMS[id].name)}</li>`).join('')}</ul>
+        <p class="muted">A Bard's instruments, clothes and trinkets are sold at the Golden Pavilion in E-Rantel, the Clothier and the general store.</p>
+        <div class="row"><button class="btn primary" data-yes>Take the level</button><button class="btn" data-x>Cancel</button></div></div>`;
+      p.onclick=(e)=>{
+        e.stopPropagation();
+        const bt=e.target.closest('button');
+        if (!bt && e.target!==p) return;
+        p.remove(); this.popEl=null;
+        if (bt?.hasAttribute('data-yes')) this.takeLevel(c,cls,true);
+      };
+      this.root.appendChild(p); this.popEl=p;
+      return;
+    }
     const title=CLASSES[cls].name+' '+((c.classes[cls]||0)+1);
     const before=CH.invCount(inv,'die_renewal') ? structuredClone(c) : null;
     const show=(r,picked=false)=>{
       if (!r) return;
+      if (cls==='bard') { const off=CH.bardStrip(c,inv); if (off.length) g.journal(`${c===g.S.player?'You':c.name} took up the Bard, and took off ${off.map((id)=>ITEMS[id]?.name||id).join(', ')} (in your pack): a Bard holds only an instrument and wears only a Bard's gear.`, true); }
       g.sfx('levelup');
       const wait = r.waiting.map((a) => `${ABILITIES[a].name} waits for tier ${ABILITIES[a].tier}`);
       const cal = r.calling ? ` Your calling is now ${CALLING_NAME[r.calling.to]} (was ${CALLING_NAME[r.calling.from]}): your racial abilities change form.` : '';

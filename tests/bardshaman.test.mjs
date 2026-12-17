@@ -34,26 +34,26 @@ test('Bard and Shaman are base classes with a family, traits, a style, a kit and
     assert.ok(CLASS_STYLE[k]?.style);
     for (const ids of Object.values(CLASSES[k].grants)) for (const id of ids) assert.ok(ABILITIES[id], `${k} grants ${id}`);
     const kit = startingKit('human', k);
-    assert.ok(kit.equip.main && kit.equip.acc1, `${k} starts armed and with its focus`);
+    assert.ok(kit.equip.main && (k === 'bard' || kit.equip.acc1), `${k} starts armed and with its focus`);
     assert.equal(charAI({ [k]: 3 }, false), 'support');
   }
-  assert.equal(startingKit('human', 'bard').equip.acc1, 'lute');
+  assert.equal(startingKit('human', 'bard').equip.main, 'lute', 'a Bard\'s lute is held in both hands');
   assert.equal(startingKit('human', 'shaman').equip.acc1, 'spirit_fetish');
 });
 
 test('Bard: Presence grows with Charisma, Bard levels, the lute and Bardic Lore, and songs work with it', () => {
-  const plain = CH.derived(char('bard', {}, 'human', 1, { cha: 10 }));
-  const charming = CH.derived(char('bard', {}, 'human', 1, { cha: 18 }));
+  const plain = CH.derived(char('bard', { main: null }, 'human', 1, { cha: 10 }));
+  const charming = CH.derived(char('bard', { main: null }, 'human', 1, { cha: 18 }));
   assert.ok(charming.pres > plain.pres, 'Charisma');
-  const lute = CH.derived(char('bard', { acc1: 'lute' }, 'human', 1, { cha: 10 }));
+  const lute = CH.derived(char('bard', { main: 'lute' }, 'human', 1, { cha: 10 }));
   assert.ok(lute.pres > plain.pres, 'the lute adds Presence');
-  const five = CH.derived(char('bard', {}, 'human', 5, { cha: 10 }));
+  const five = CH.derived(char('bard', { main: null }, 'human', 5, { cha: 10 }));
   assert.ok(five.pres - plain.pres > 4 * 0.4, 'Bard levels train the voice beyond plain levels');
   const lore = CH.passiveBreakdown(char('bard', {}, 'human', 1)).find((p) => p.id === 'bardic_lore');
   assert.ok(lore.active && lore.diffs.some((d) => d.k === 'pres'), 'Bardic Lore shows on the Presence line');
   assert.ok(CH.itemStats(ITEMS.lute).some((r) => r.label === 'Presence'));
   // Vicious Mockery: sonic damage that grows with Presence
-  const u = unitFromChar(char('bard', { acc1: 'lute' }), 'ally'), g = unitFromMonster('goblin', 'enemy', { lvl: 2 });
+  const u = unitFromChar(char('bard', { main: 'lute' }), 'ally'), g = unitFromMonster('goblin', 'enemy', { lvl: 2 });
   const b = battle([u], [g]);
   const weak = b.attackCalc(u, g, ABILITIES.vicious_mockery, false);
   u.s.pres += 20;

@@ -21,6 +21,12 @@ const noise = (c, x, y, z, k = 0.16) => (H(x, y, z) < k ? shade(c, 0.92) : c);
 const WOOD = 0x7a5032, WOOD_D = 0x553620, WOOD_L = 0xa8743e, LEATHER = 0x6a4228, LEATHER_D = 0x4a2e1c, BRASS = 0xc8a24a;
 const IRON = 0x585c66, STEEL = 0xa4aab4, STEEL_L = 0xd2d8e0, STEEL_D = 0x70767f;
 // a metal's dark, base and light tones; flame and cold edges glow
+// a Bard's instruments: [dark or back, main or face, light or edge] (weaponGrid's lute, flute, drum, harp...)
+const INSTR_TONE = {
+  wood: [0x8a4a22, 0xd8b478, 0x5a2c14], fine: [0x6a3018, 0xe8c890, 0xe8e0d0], moon: [0xc8c0a8, 0xf0ead8, 0x9aa4b8], black: [0x1e1a1e, 0x3a3238, 0xf4f0e8],
+  reed: [0x8a6a30, 0xc8a860], silver: [0x8a8e96, 0xd8dce4, 0xf4f6fa], bone: [0xa89e88, 0xe8e0c8, 0xf8f4e8], storm: [0x2a2a3a, 0xb8c0d0, glow(0x60a0ff)],
+  star: [0x2a2440, 0x4a3a6a, glow(0xe0e8ff)],
+};
 const METAL = {
   iron: [IRON, 0x8a8e96, 0xb4b8c0], steel: [STEEL_D, STEEL, STEEL_L], mithril: [0x5a98b0, 0xa8e0f0, 0xe8fbff],
   orichalcum: [0x9a6a28, 0xe0b070, 0xffe4a8], adamantite: [0x24304a, 0x50607a, 0x8a9ab8], dark: [0x141218, 0x2a2030, 0x4a3a58],
@@ -532,29 +538,6 @@ function slimeGel(M, r, skin) {
     for (const [dx, dz, len] of [[0, 0, 3], [1, 1, 2], [-1, -1, 1]]) for (let k = 1; k <= len; k++) g.set(ax + dx, low - k, dz, k === len ? gloss : skin);
   }
   const hd = M.parts.head.grid; for (let k = 1; k <= 2; k++) hd.set(1, r.B - k, r.FZ - 1, skin);
-}
-// a bard's lute slung across the back by its strap: the pear-shaped bowl low on the left, a spruce face with a
-// carved rose and a bridge, the neck rising past the right shoulder to a pegbox bent back, and the strap over the chest
-function backLute(M, r) {
-  const tor = M.parts.torso.grid, Y0 = r.topRow - 6, zb = (r.backOf(tor, 0, Y0) ?? -3) - 1, L = M.part('lute', 'torso', [0, Y0, zb]);
-  const wood = 0x8a4a22, stave = 0xa8622e, rib = 0x5a2c14, face = 0xd8b478, neck = 0x4a2a16, peg = 0x1e140c;
-  // part grids share the figure's own frame, so everything is placed from (0, Y0, zb): the face lies against the back and
-  // the ribbed bowl bulges out behind; the long axis runs from 12 below the strap point on the left to 9 above it on the right
-  const ax = [11, 21], len = Math.hypot(...ax), ux = ax[0] / len, uy = ax[1] / len, at = (k, side) => [-5 + ux * k - uy * side, Y0 - 12 + uy * k + ux * side];
-  for (let k = 0; k <= 11; k++) {
-    const w = Math.round(Math.sin(Math.min(1, (k + 1) / 12) * Math.PI * 0.95) * 4.6);
-    for (let sd = -w; sd <= w; sd++) {
-      const [x, y] = at(k, sd), X = Math.round(x), Y = Math.round(y), edge = Math.abs(sd) === w;
-      const depth = Math.round(Math.cos((sd / (w + 0.5)) * Math.PI / 2) * 3);
-      for (let d = 0; d <= depth; d++) L.set(X, Y, zb - 1 - d, d === depth ? (k === 0 ? rib : (sd & 1 ? stave : wood)) : wood);
-      L.set(X, Y, zb, edge ? rib : face);
-    }
-  }
-  // the neck past the right shoulder, frets on its outer side, then the pegbox bent back with its pegs
-  for (let k = 12; k <= 23; k++) { const [x, y] = at(k, 0), X = Math.round(x), Y = Math.round(y); L.set(X, Y, zb, neck); L.set(X + 1, Y, zb, neck); L.set(X, Y, zb - 1, k % 3 === 0 ? 0xc8c0b0 : neck); L.set(X + 1, Y, zb - 1, neck); }
-  for (let k = 24; k <= 27; k++) { const [x, y] = at(k, 0), X = Math.round(x), Y = Math.round(y), z = zb - 1 - (k - 24); L.set(X, Y, z, peg); L.set(X + 1, Y, z, peg); if (k % 2 === 0) { L.set(X - 1, Y, z, 0xd8c8a0); L.set(X + 2, Y, z, 0xd8c8a0); } }
-  // the strap from the right shoulder over the chest to the left hip
-  for (let y = r.topRow - 1; y >= r.topRow - 16; y--) { const x = Math.round(-4 + (y - r.topRow + 16) * 0.55), z = r.frontOf(tor, x, y); if (z != null) tor.set(x, y, z + 1, 0x5a3a1e); }
 }
 // a dullahan's high collar, holding the head on, with a brooch at the throat and the seam showing just above it
 function dullahanCollar(M, r, col) {
@@ -1095,6 +1078,75 @@ function weaponGrid(type, metal) {
       g.box(0, -1, 1, 0, -1, 3, BRASS); g.set(0, 0, 3, BRASS); g.set(0, 0, 2, md);
       break;
     }
+    // a Bard's instruments (data/gear.js), held as a weapon: in the fist, the rest along +z, the face or strings to +x.
+    // metal names the wood, metal or bone (INSTR_TONE)
+    case 'lute': case 'fiddle': {
+      const [back, face, edge] = INSTR_TONE[metal] || INSTR_TONE.wood, fid = type === 'fiddle', neck = 0x3a2414;
+      g.box(0, 0, -6, 0, 1, -3, 0x1e140c); g.set(1, 0, -5, 0xd8c8a0); g.set(1, 1, -4, 0xd8c8a0); // the pegbox below the fist
+      const n1 = fid ? 11 : 13;
+      for (let z = -2; z <= n1; z++) { g.set(0, 0, z, neck); g.set(0, 1, z, neck); if (z % 3 === 0) g.set(1, 0, z, 0xc8c0b0); }
+      const z0 = n1 + 1, len = fid ? 15 : 21;
+      for (let k = 0; k <= len; k++) {
+        const t = k / len, z = z0 + k;
+        const w = fid ? Math.round(4 + 1.6 * Math.cos(t * Math.PI * 2)) : Math.max(2, Math.round(Math.sin(Math.min(1, t * 0.95 + 0.12) * Math.PI) * 7));
+        for (let y = -w; y <= w; y++) {
+          const yy = y + 0.5, d = fid ? 1 : Math.round(Math.cos((y / (w + 0.5)) * Math.PI / 2) * 3);
+          for (let x = -d; x <= 0; x++) g.set(x, Math.round(yy), z, x === -d ? edge : back);
+          g.set(1, Math.round(yy), z, Math.abs(y) === w || k === len ? edge : face);
+        }
+      }
+      const rz = z0 + Math.round(len * (fid ? 0.5 : 0.42));
+      if (fid) { g.set(1, -2, rz, 0x1e140c); g.set(1, 3, rz, 0x1e140c); } else for (let y = -1; y <= 2; y++) for (let z = rz - 1; z <= rz + 2; z++) if ((y - 0.5) ** 2 + (z - rz - 0.5) ** 2 <= 2.6) g.set(1, y, z, 0x2a1a0c);
+      for (let z = -2; z <= z0 + len - 3; z++) g.set(2, 0, z, 0xe0d8c0); // the strings, over the face to the bridge
+      g.box(2, -2, z0 + len - 2, 2, 3, z0 + len - 2, 0x1e140c);
+      break;
+    }
+    case 'flute': {
+      const [, c, l] = INSTR_TONE[metal] || INSTR_TONE.silver;
+      for (let z = -8; z <= 28; z++) { g.set(0, 0, z, c); g.set(0, 1, z, (z & 3) === 0 ? l : c); }
+      for (const z of [6, 9, 12, 15, 18, 21]) g.set(1, 0, z, 0x1a1a1e);
+      g.set(1, 0, 25, 0x1a1a1e); g.box(-1, 0, 27, 1, 1, 28, l);
+      break;
+    }
+    case 'pipes': {
+      const [d, c] = INSTR_TONE[metal] || INSTR_TONE.reed;
+      for (let i = 0; i < 7; i++) { const y = i - 3, top = 18 - Math.round(i * 1.7); for (let z = -2; z <= top; z++) g.set(0, y, z, z === top ? d : c); g.set(1, y, top, 0x1a140c); }
+      g.box(1, -4, 2, 1, 4, 3, LEATHER); g.box(-1, -4, 2, -1, 4, 3, LEATHER);
+      break;
+    }
+    case 'tambourine': case 'drum': case 'wardrum': {
+      // a hoop or a drum's shell around (y, z), the grip at the rim; a drum is deep, its heads at either side
+      const [shell, head, rim] = INSTR_TONE[metal] || INSTR_TONE.wood, war = type === 'wardrum', drum = type !== 'tambourine', R = war ? 9 : drum ? 6.5 : 6, cz = R + 1, depth = war ? 5 : drum ? 3 : 1;
+      for (let y = -10; y <= 10; y++) for (let z = 0; z <= cz + 10; z++) {
+        const r = Math.hypot(y, z - cz);
+        if (r > R + 0.5) continue;
+        const ring = r > R - 0.9;
+        for (let x = -depth; x <= depth; x++) {
+          if (ring) g.set(x, y, z, drum && ((y + z + x) & 3) === 0 ? 0xd8c8a0 : shell);
+          else if (Math.abs(x) === depth || !drum && x === 0) g.set(x, y, z, H(x, y, z) < 0.2 ? rim : head);
+        }
+      }
+      if (!drum) for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.5; g.set(0, Math.round(Math.sin(a) * R), Math.round(cz + Math.cos(a) * R), BRASS); g.set(2, Math.round(Math.sin(a) * R), Math.round(cz + Math.cos(a) * R), BRASS); }
+      if (drum) g.box(0, 0, -3, 0, 0, 0, LEATHER_D); // the strap it hangs from
+      break;
+    }
+    case 'lyre': {
+      const [frame, box, str] = INSTR_TONE[metal] || INSTR_TONE.wood;
+      g.box(-1, -4, -1, 1, 4, 4, box);
+      for (const s of [-1, 1]) for (let z = 4; z <= 20; z++) { const t = (z - 4) / 16, y = s * (4 + Math.round(Math.sin(t * Math.PI) * 2.5)); g.set(0, y, z, frame); g.set(-1, y, z, frame); }
+      g.box(0, -5, 19, 0, 5, 20, frame); g.set(0, -6, 21, frame); g.set(0, 6, 21, frame);
+      for (let y = -3; y <= 3; y += 2) for (let z = 5; z <= 18; z++) g.set(1, y, z, str);
+      break;
+    }
+    case 'harp': {
+      const [frame, box, str] = INSTR_TONE[metal] || INSTR_TONE.wood;
+      for (let z = -2; z <= 30; z++) { g.set(0, 0, z, frame); g.set(-1, 0, z, frame); }       // the pillar, in the fist
+      const neck = (y) => 30 - Math.round(y * 0.45 + Math.sin((y / 15) * Math.PI) * 2);   // the neck, curving down from the pillar's head
+      for (let y = 0; y <= 15; y++) { g.set(0, y, neck(y), frame); g.set(0, y, neck(y) + 1, frame); }
+      for (let k = 0; k <= 26; k++) { const y = 2 + Math.round(k * 13 / 26), z = 1 + k; for (let x = -2; x <= 1; x++) g.set(x, y, z, x === -2 ? frame : box); } // the soundbox
+      for (let y = 4; y <= 14; y += 2) { const zb = 1 + Math.round((y - 2) * 26 / 13) + 1, zt = neck(y) - 1; for (let z = zb; z <= zt; z++) g.set(0, y, z, str); }
+      break;
+    }
     case 'bow': for (let y = -22; y <= 22; y++) { const z = Math.round(Math.pow(Math.abs(y) / 22, 2) * -5) + 3; g.set(0, y, z, Math.abs(y) < 3 ? grip : WOOD); if (Math.abs(y) > 18) g.set(0, y, z - 1, WOOD_D); } g.box(0, -21, -2, 0, 21, -2, 0xe8e0c8); break;
     default: break;
   }
@@ -1205,7 +1257,6 @@ export function buildFolk(sp, R) {
     if (R.hipWings) extras.push(...wings(M, r, sp.wings ?? R.hipWings, false, 1, true));
     if (R.ghost) extras.push('tail');
     if (R.serpent) extras.push('tail');
-    if (sp.back === 'lute') { backLute(M, r); extras.push('lute'); }
     // headgear
     if (sp.helm === 'greathelm' || sp.helm === 'horned' || sp.helm === 'momon') closedHelm(M, r, sp.helm, sp.helm === 'greathelm' ? (plate ? tint(D.col, 0.05) : 0xa8aeb6) : sp.helm === 'horned' ? 0x1e1c24 : 0x1a1820, sp.helm === 'greathelm' && sp.cape ? sp.cape : null, race === 'skeleton' || R.zombie ? (R.eyes || 0xff4030) : null);
     if (sp.helm === 'hood' || sp.helm === 'cowl') hood(M, r, sp.armorCol ?? 0x3a3428, sp.helm === 'cowl', R.eyes, !sp.shadowFace);

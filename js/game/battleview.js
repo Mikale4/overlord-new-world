@@ -961,8 +961,8 @@ export class BattleView {
     else if (anim === 'punch') this.vfx.glow(cp.clone().addScaledVector(dir, 0.35), 0.5, 0xffe8c0, 0.12);
   }
   async shotAct(e, u, m, tm, tp, missed) {
-    const w = m.userData.weapon, bow = w === 'bow', gun = w === 'gun' || w === 'pistol';
-    playAction(m, bow ? 'draw' : 'shoot', 0.55);
+    const w = m.userData.weapon, bow = w === 'bow', gun = w === 'gun' || w === 'pistol', song = w === 'lyre' || w === 'harp' || w === 'wardrum';
+    playAction(m, bow ? 'draw' : song ? 'channel' : 'shoot', 0.55);
     await this.wait(gun ? 0.22 : 0.36);
     const dir = tp.clone().sub(m.position).setY(0).normalize();
     const from = m.position.clone().addScaledVector(dir, gun ? (w === 'gun' ? 1.1 : 0.75) : 0.3); from.y += (m.userData.height || 1.8) * (gun ? 0.72 : 0.68);
@@ -975,6 +975,8 @@ export class BattleView {
   loose(m, from, to, tm) {
     const w = m.userData.weapon;
     if (w === 'gun' || w === 'pistol') { this.sfx('gunshot', { pistol: w === 'pistol' }, m); this.shake(w === 'gun' ? 0.12 : 0.06); return this.vfx.bullet(from, to, { pistol: w === 'pistol' }); }
+    // a Bard's instrument too unwieldy to swing (a lyre, a harp, a war drum: data/gear.js) sends its note instead
+    if (w === 'lyre' || w === 'harp' || w === 'wardrum') { this.sfx('cast', {}, m); this.vfx.ring(from.clone().setY(from.y - 0.6), 0.2, 1.1, 0xe0c8ff, 0.4, { a: 0.5 }); return this.vfx.orb(from, to, 0xd8c0ff, { size: 0.45, arc: 0.2 }); }
     this.sfx('bow', {}, m); this.sfx('arrow', {}, tm || m);
     return this.vfx.arrow(from, to);
   }

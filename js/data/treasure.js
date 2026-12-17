@@ -58,7 +58,7 @@ export const WORLD_CHESTS = [
 // Extra things in the dungeon and camp hoards (game.js CHEST_LOOT): always, and added to the random pool.
 export const CACHE_GEAR = {
   goblin_cache: { always: ['hunting_knife'], pool: ['rabbit_foot', 'buckler', 'ember_core'] },
-  bandit_cache: { always: [], pool: ['viper_fang', 'brigandine', 'kite_shield', 'archer_bracers', 'minstrel_dirk', 'tavern_fiddle'] },
+  bandit_cache: { always: [], pool: ['viper_fang', 'brigandine', 'kite_shield', 'archer_bracers', 'songbird_brooch', 'tavern_fiddle'] },
   brain_chest: { always: ['scout_leathers'], pool: ['moonshadow_katana', 'boots_striding'] },
   mine_cache: { always: ['rime_shard'], pool: ['ogre_gauntlets', 'storm_glass', 'steel_sallet', 'spiked_shield'] },
   crypt_hoard: { always: ['sage_robe'], pool: ['bonebreaker', 'staff_winter', 'spellward_amulet', 'trollblood_ring', 'moonwell_amulet', 'cittern_wayfarer'] },
@@ -145,9 +145,9 @@ export const SHOP_RANKS = {
     ['gold', ['feather_cloak', 'plumed_hat']], ['platinum', ['court_livery']], ['mithril', ['virtuoso_gloves', 'stage_boots', 'peacock_mantle']]],
   // the Golden Pavilion in E-Rantel keeps a musicians' gallery, and sells instruments and a Bard's finery to
   // adventurers its guild rank vouches for; the general store has a plain lute, pipes and a tambourine
-  inn_fine: [['copper', ['lute', 'shepherd_pipes', 'tambourine', 'minstrel_doublet']], ['iron', ['feathered_cap', 'minstrel_dirk', 'tavern_fiddle', 'lyre']],
-    ['silver', ['lute_fine', 'silver_flute']], ['gold', ['troupe_coat', 'cittern_wayfarer', 'tabor']], ['platinum', ['performers_cape', 'cadence_blade', 'travelling_harp']],
-    ['mithril', ['velvet_masque', 'lute_moonwood', 'windsinger_flute']], ['orichalcum', ['maestro_regalia', 'thunderskin_drum', 'starstrung_harp']], ['adamantite', ['swansong_lute', 'golden_voice_circlet']]],
+  inn_fine: [['copper', ['lute', 'shepherd_pipes', 'tambourine', 'minstrel_doublet', 'troubadour_ring']], ['iron', ['feathered_cap', 'songbird_brooch', 'tavern_fiddle', 'lyre']],
+    ['silver', ['lute_fine', 'silver_flute']], ['gold', ['troupe_coat', 'cittern_wayfarer', 'tabor', 'chorus_locket']], ['platinum', ['performers_cape', 'travelling_harp', 'muse_pendant']],
+    ['mithril', ['velvet_masque', 'lute_moonwood', 'windsinger_flute', 'tuning_charm']], ['orichalcum', ['maestro_regalia', 'thunderskin_drum', 'starstrung_harp', 'virtuoso_signet']], ['adamantite', ['swansong_lute', 'golden_voice_circlet']]],
   fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']]],
   // the Bareares' purple potion once you are known (data/canon_items.js); the red one when Nfirea has finally made it
   alchemy: [['gold', ['potion_purple']], ['adamantite', ['potion_red']]],

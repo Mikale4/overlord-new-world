@@ -19,6 +19,20 @@ export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 export const SLOTS = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];
 export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
+// The Bard's rule (owner's): a character with even one Bard level holds only an instrument (two-handed) and wears only
+// a Bard's gear (data/gear.js, bard: true), whatever other classes they have. Taking a first Bard level takes off
+// everything else (bardStrip, asked first on the level-up screen).
+export const isBard = (c) => (c?.classes?.bard || 0) > 0;
+export const BARD_ONLY = 'A Bard plays an instrument and wears a Bard\'s gear: nothing else';
+export const bardRefuses = (c, it) => !!it && isBard(c) && !it.bard;
+// What a Bard (or one about to be) has on that is not a Bard's gear: [slot, id] pairs.
+export function bardMisfits(c) { return SLOTS.filter((s) => c.equip?.[s] && !ITEMS[c.equip[s]]?.bard).map((s) => [s, c.equip[s]]); }
+// Take it all off, into inv (a cursed piece that breaks when taken off breaks). Returns the ids taken off.
+export function bardStrip(c, inv) {
+  const off = [];
+  for (const [s, id] of bardMisfits(c)) { if (inv && ITEMS[id]) unequip(c, inv, s); else c.equip[s] = null; off.push(id); }
+  return off;
+}
 export const SKILLS = { smithing: 'Smithing', alchemy: 'Alchemy', cooking: 'Cooking', mining: 'Mining', herbalism: 'Herbalism', woodcutting: 'Woodcutting', persuasion: 'Persuasion', stealth: 'Stealth', lockpicking: 'Lockpicking' };
 export const MAX_LEVEL = 100;
 export const ATTR_BASE = 10, ATTR_POINTS = 6, ATTR_MAX_CREATION = 16, ATTR_MIN_CREATION = 8;
@@ -40,7 +54,7 @@ export function newCharacter(o) {
   for (const a of ATTRS) attrs[a] = (o.attrs?.[a] ?? ATTR_BASE) + (race.attr[a] || 0);
   const c = {
     id: o.id || uid('c'), name: o.name || 'Traveller', race: o.race || 'human', sex: o.sex || 'm', look: o.look || {},
-    attrs, grow: Object.fromEntries(ATTRS.map((a) => [a, 0])), gv: GROWTH_V, classes: {}, xp: 0, pendingLevels: 0, attrPoints: 0,
+    attrs, grow: Object.fromEntries(ATTRS.map((a) => [a, 0])), gv: GROWTH_V, bv: BARD_V, classes: {}, xp: 0, pendingLevels: 0, attrPoints: 0,
     learned: [], deeds: {}, karma: o.karma || 0, equip: Object.fromEntries(SLOTS.map((s) => [s, null])),
     skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])), hp: 1, mp: 0, sp: 0, isPlayer: !!o.isPlayer,
     bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
@@ -52,6 +66,7 @@ export function newCharacter(o) {
   // o.picks: what a Bard chose for its first level on the creation screen ({ slot: choice }); the rest to the dice
   if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true, o.picks ? (id, from) => (from.includes(o.picks[id]) ? o.picks[id] : undefined) : null);
   for (const [s, id] of Object.entries(o.equip || {})) if (id) c.equip[s] = id;
+  if (isBard(c)) { bardStrip(c, null); if (!noHands(c)) c.equip.main ||= 'lute'; } // a Bard made by any road starts in a Bard's gear
   restore(c);
   return c;
 }
@@ -308,7 +323,7 @@ export function fistDamage(c) {
 }
 export function weaponOf(c) {
   const it = ITEMS[c.equip.main];
-  if (it?.type === 'weapon') {
+  if (it?.type === 'weapon' && !bardRefuses(c, it)) {
     // hand wraps and knuckles add to the fist rather than replace it, so they never fall behind a monk's own training
     if (it.weapon?.unarmed) { const f = fistDamage(c); return { ...it, dmg: [f[0] + it.dmg[0], f[1] + it.dmg[1]], fist: f, bonus: it.dmg }; }
     return it;
@@ -377,9 +392,9 @@ export function derived(c, ctx = {}) {
     const cl = CLASSES[k]; if (!cl) continue;
     bab += (cl.bab ?? 0.4) * l; hpCls += (cl.hp || 6) * l; mpCls += (cl.mp || 0) * l; spCls += (cl.sp ?? 1) * l;
   }
-  // one instrument is played at a time (equipProblem): a second on the other strap (an older save) gives nothing
+  // a Bard is held to a Bard's gear (bardOnly): anything else still on them (an older save) gives nothing
   const items = [];
-  for (const s of SLOTS) { const it = ITEMS[c.equip[s]]; if (it && !(it.instrument && items.some((x) => x.instrument))) items.push(it); }
+  for (const s of SLOTS) { const it = ITEMS[c.equip[s]]; if (it && !bardRefuses(c, it)) items.push(it); }
   const sum = (k) => items.reduce((s, it) => s + (typeof it[k] === 'number' ? it[k] : 0), 0);
   const cast = casterLevels(c);
   const anyCaster = cast.arcane + cast.divine + cast.nature > 0 || mpCls > 0;
@@ -573,6 +588,38 @@ export function upgradeGrowth(c) {
   c.gv = GROWTH_V;
   return n;
 }
+// The Bard's rule came in (owner's request): every Bard level anyone had goes back to be chosen again, once (c.bv),
+// growth, rolled skills and all, and so do levels in a class made for one character (data/classes.js only:
+// Frieren's studies) held by anyone else. A Spiritualist (who gives every level to the Spiritualist) may still take
+// the Bard levels handed back (c.bardOwed). Returns null if nothing was due, else { bard, other, codex }: the Bard
+// levels and other levels handed back, and codex: c also had job levels besides Bard (a Codex of Unmaking is owed).
+export const BARD_V = 1;
+export function upgradeBard(c) {
+  if (!c?.classes || (c.bv || 0) >= BARD_V) return null;
+  c.bv = BARD_V;
+  const hadBard = (c.classes.bard || 0) > 0;
+  const codex = hadBard && Object.keys(c.classes).some((k) => k !== 'bard' && c.classes[k] > 0 && !CLASSES[k]?.racial);
+  const owed = Object.keys(c.classes).filter((k) => c.classes[k] > 0 && (k === 'bard' || (CLASSES[k]?.only && CLASSES[k].only !== c.id)));
+  if (!owed.length) return null;
+  payAttrPoints(c);
+  const b = derived(c), part = (v, m) => (m > 0 ? clamp(v / m, 0, 1) : 1);
+  const fr = { hp: part(c.hp, b.maxHp), mp: part(c.mp, b.maxMp), sp: part(c.sp, b.maxSp) };
+  c.peak = Math.max(c.peak || 0, totalLevel(c));
+  const out = { bard: 0, other: 0, codex };
+  for (const id of owed) {
+    const lv = c.classes[id];
+    for (const [a, g] of Object.entries(CLASSES[id]?.growth || {})) c.grow[a] = (c.grow[a] || 0) - g * lv;
+    delete c.classes[id];
+    for (const k of Object.keys(c.rolls || {})) if (k.startsWith(`${id}:`)) delete c.rolls[k];
+    for (const k of Object.keys(c.picked || {})) if (k.startsWith(`${id}:`)) delete c.picked[k];
+    c.pendingLevels = (c.pendingLevels || 0) + lv;
+    if (id === 'bard') { out.bard = lv; if (c.classes.spiritualist) c.bardOwed = lv; } else out.other += lv;
+  }
+  const a = derived(c);
+  c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);
+  clampVitals(c);
+  return out;
+}
 export function clampVitals(c) { const d = derived(c); c.hp = Math.min(c.hp, d.maxHp); c.mp = Math.min(c.mp, d.maxMp); c.sp = Math.min(c.sp, d.maxSp); }
 
 // ---------------------------------------------------------------------------------------------
@@ -745,6 +792,8 @@ export const classAllowed = (race, id) => !(RACES[race]?.noClass || []).includes
 // Why c cannot take up this class, or null: a monster in your service with no hands is barred as a beast is.
 export function classBar(c, id) {
   if (CLASSES[id]?.tempest || c.id==='rimuru') return 'Rimuru evolves automatically.';
+  // a class made for one character (data/classes.js only: Frieren's studies) is hers alone
+  if (CLASSES[id]?.only && c.id !== CLASSES[id].only) return 'Only Frieren follows this path of study';
   const race = classRace(c);
   if ((RACES[race]?.noClass || []).includes(id)) return `Not open to a ${RACES[race]?.name || race}`;
   return (noHands(c) ? BARRED.beast[id] : null) || barredWhy(race, id);
@@ -754,7 +803,7 @@ export function classStatus(c, id, ctx = {}) {
   const cur = c.classes[id] || 0;
   if (cur >= cl.max) return { id, ok: false, maxed: true, reqs: [], cur };
   // a Spiritualist gives every level left to the Spiritualist (data/classes.js spiritualist)
-  if (id !== 'spiritualist' && (c.classes.spiritualist || 0) > 0) { const why = 'A Spiritualist gives every level left to the Spiritualist'; return { id, ok: false, locked: true, why, reqs: [{ ok: false, text: why }], cur }; }
+  if (id !== 'spiritualist' && !(id === 'bard' && c.bardOwed > 0) && (c.classes.spiritualist || 0) > 0) { const why = 'A Spiritualist gives every level left to the Spiritualist'; return { id, ok: false, locked: true, why, reqs: [{ ok: false, text: why }], cur }; }
   const bar = !cur && classBar(c, id);
   if (bar) return { id, ok: false, barred: true, why: bar, reqs: [{ ok: false, text: bar }], cur };
   if (cur > 0) return { id, ok: true, reqs: [], cur };
@@ -793,6 +842,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);
   c.classes[id] = (c.classes[id] || 0) + 1;
+  if (id === 'bard' && c.bardOwed > 0) c.bardOwed--;
   // every skill and passive a class teaches at this level is a roll among three (data/rolls.js)
   const seen = new Set(knew), rolls = [];
   for (const x of cl.grants?.[c.classes[id]] || []) { const r = rollSlot(c, id, x, seen, choose); if (r) { rolls.push(r); seen.add(slotPick(c, id, x)); } }
@@ -1110,12 +1160,7 @@ export function slotFor(it, c) {
   if (it.type === 'weapon') return 'main';
   if (it.type === 'shield') return 'off';
   if (it.type === 'armor') return 'body';
-  if (it.type === 'acc') {
-    // an instrument takes the place of the one already on your back (you play one at a time: equipProblem)
-    const played = it.instrument && c && ['acc1', 'acc2'].find((s) => ITEMS[c.equip[s]]?.instrument);
-    if (played) return played;
-    return c && c.equip.acc1 && !c.equip.acc2 ? 'acc2' : 'acc1';
-  }
+  if (it.type === 'acc') return c && c.equip.acc1 && !c.equip.acc2 ? 'acc2' : 'acc1';
   return it.slot || null;
 }
 // Who can wear a person's gear. Golems and other made bodies (c.form) are a separate matter (game.js dressable). A
@@ -1140,12 +1185,9 @@ export function equipProblem(c, id, slot) {
   // a body with no hands (a dragon, a magical beast) wears only what its race allows
   if (RACES[c.race]?.gearSlots && !RACES[c.race].gearSlots.includes(slotFor(it, c))) return RACES[c.race].gearWhy;
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
+  if (bardRefuses(c, it)) return BARD_ONLY;
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
   if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
-  if (it.instrument) {
-    const s = slot || slotFor(it, c), other = s === 'acc1' ? 'acc2' : s === 'acc2' ? 'acc1' : null;
-    if (other && ITEMS[c.equip[other]]?.instrument) return `You play one instrument at a time: the ${ITEMS[c.equip[other]].name} is already on your back`;
-  }
   return null;
 }
 // Can this weapon go in c's off hand now? (what the item screens offer as "Off hand")
@@ -1154,6 +1196,19 @@ export const offHandOk = (c, id) => ITEMS[id]?.type === 'weapon' && !equipProble
 function settleOffHand(c, inv) {
   if (ITEMS[c.equip.off]?.type === 'weapon' && offHandProblem(c, c.equip.off)) { if (inv) invAdd(inv, c.equip.off, 1); const id = c.equip.off; c.equip.off = null; return id; }
   return null;
+}
+// Gear that does not belong where it is goes to inv: a piece this game no longer has (dropped), anything but a
+// trinket on an accessory strap (an instrument, now a two-handed weapon), and on a Bard anything not a Bard's gear.
+export function settleGear(c, inv) {
+  const moved = [];
+  for (const s of SLOTS) {
+    const id = c.equip?.[s];
+    if (!id) continue;
+    const it = ITEMS[id];
+    if (!it) { c.equip[s] = null; continue; }
+    if (((s === 'acc1' || s === 'acc2') && it.type !== 'acc') || bardRefuses(c, it)) { unequip(c, inv, s); moved.push(id); }
+  }
+  return moved;
 }
 // Soft problems: equipping is allowed but penalised.
 export function equipWarnings(c, id) {
@@ -1229,7 +1284,8 @@ export function itemStats(it, grow = 1) {
   if (it.matk) row('Spell power', signed(it.matk), it.matk);
   if (it.heal) row('Healing power', signed(it.heal), it.heal);
   if (it.pres) row('Presence', signed(it.pres), it.pres);
-  if (it.instrument) row('Instrument', 'one played at a time');
+  if (it.instrument) row('Instrument', 'needs both hands: a Bard\'s weapon, weak to strike with');
+  if (it.bard) row('Bard\'s gear', 'a Bard wears only these', null, true);
   if (it.mp) row('Max MP', signed(it.mp), it.mp);
   if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`, it.hpPct);
   for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);

@@ -1,11 +1,14 @@
-// A Bard's gear (data/gear.js): instruments of four families, each with its own battle trait, and fine clothes for
-// every slot; one instrument played at a time; every piece really found somewhere.
+// A Bard's gear (data/gear.js): instruments of four families, each with its own battle trait, held as two-handed
+// weapons and weak to strike with; clothes and trinkets for every slot, worn for Presence, not protection; every piece
+// really found somewhere. And the Bard's rule (character.js): a Bard wears only a Bard's gear, and the levels the rule
+// came in on are handed back once (upgradeBard). Frieren's studies are hers alone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CH from '../js/rpg/character.js';
 import { Battle, unitFromChar, unitFromMonster } from '../js/rpg/combat.js';
 import { ABILITIES } from '../js/data/abilities.js';
-import { ITEMS } from '../js/data/items.js';
+import { ITEMS, forgeableBase } from '../js/data/items.js';
+import { CLASSES } from '../js/data/classes.js';
 import { SHOPS } from '../js/sim/society.js';
 import * as TRE from '../js/data/treasure.js';
 import { startingKit } from '../js/data/kits.js';
@@ -26,21 +29,52 @@ const battle = (c) => {
   u.acted = u.moved = false; b.cur = u;
   return { b, u, g };
 };
-const BARD_GEAR = Object.entries(ITEMS).filter(([, it]) => it.instrument || it.pres).map(([id]) => id);
+const BARD_GEAR = Object.entries(ITEMS).filter(([, it]) => it.bard && !it.temper && !it.base).map(([id]) => id);
+const INSTRUMENTS = BARD_GEAR.filter((id) => ITEMS[id].instrument);
 
-test('a Bard has gear at every stage: instruments of four families and fine clothes in every slot', () => {
-  assert.ok(BARD_GEAR.length >= 30, `${BARD_GEAR.length} pieces with Presence`);
-  const fam = (t) => BARD_GEAR.filter((id) => ITEMS[id].instrument && ITEMS[id].mods?.traits?.includes(t));
+test('a Bard has gear at every stage: instruments of four families and clothes and trinkets in every slot', () => {
+  assert.ok(BARD_GEAR.length >= 35, `${BARD_GEAR.length} pieces`);
+  const fam = (t) => INSTRUMENTS.filter((id) => ITEMS[id].mods?.traits?.includes(t));
   for (const t of ['encore', 'carry', 'resonance', 'harmony']) {
     assert.ok(TRAITS[t], `${t} is a battle trait`);
     assert.ok(fam(t).length >= 3, `${t}: an instrument early, mid and late`);
   }
-  for (const slot of ['body', 'head', 'hands', 'feet', 'cloak', 'main']) assert.ok(BARD_GEAR.some((id) => ITEMS[id].slot === slot && !ITEMS[id].canon), `something for the ${slot}`);
+  for (const slot of ['body', 'head', 'hands', 'feet', 'cloak', 'main', 'acc']) assert.ok(BARD_GEAR.some((id) => ITEMS[id].slot === slot), `something for the ${slot}`);
   for (const [lo, hi] of [[1, 3], [4, 9], [10, 19], [20, 31], [32, 99]]) {
     const n = BARD_GEAR.filter((id) => (ITEMS[id].lvl || 1) >= lo && (ITEMS[id].lvl || 1) <= hi).length;
     assert.ok(n >= 4, `levels ${lo}-${hi}: ${n} pieces`);
   }
-  for (const id of BARD_GEAR) assert.ok(ITEMS[id].desc && ITEMS[id].value > 0, `${id} has a description and a price`);
+  for (const id of BARD_GEAR) assert.ok(ITEMS[id].desc && ITEMS[id].value > 0 && ITEMS[id].pres > 0, `${id} has a description, a price and Presence`);
+});
+
+test('instruments are two-handed weapons, weak to strike with; the unwieldy ones strike from range with sound', () => {
+  const club = ITEMS.club, avg = (d) => (d[0] + d[1]) / 2;
+  for (const id of INSTRUMENTS) {
+    const it = ITEMS[id];
+    assert.equal(it.type, 'weapon', id);
+    assert.ok(it.weapon.two, `${id} takes both hands`);
+    assert.ok(avg(it.dmg) < avg(club.dmg), `${id} (${it.dmg}) does less than a plain club (${club.dmg})`);
+    assert.ok(!it.def && !it.eva && !it.acc && !it.crit && !it.hpPct, `${id}: no protection or fighting bonus`);
+  }
+  const ranged = INSTRUMENTS.filter((id) => ITEMS[id].weapon.ranged).sort();
+  assert.deepEqual(ranged, ['lyre', 'starstrung_harp', 'thunderskin_drum', 'travelling_harp']);
+  for (const id of ranged) assert.equal(ITEMS[id].weapon.dtype, 'sonic', `${id} strikes with sound`);
+  for (const id of ['lute', 'tavern_fiddle', 'silver_flute', 'shepherd_pipes', 'tambourine', 'tabor', 'swansong_lute']) assert.ok(!ITEMS[id].weapon.ranged && ITEMS[id].weapon.range === 1, `${id} is swung or beaten`);
+  // the smith tempers them as any weapon, but works no affixes into them
+  assert.deepEqual(ITEMS['lute+2'].dmg, [3, 5]);
+  assert.ok(!forgeableBase(ITEMS.lute));
+});
+
+test('a Bard\'s clothes are worn for Presence, not protection: below the plain armour of their level', () => {
+  const plain = Object.values(ITEMS).filter((it) => !it.bard && !it.canon && !it.temper && !it.base && ['armor', 'head', 'cloak', 'hands', 'feet'].includes(it.type));
+  for (const id of BARD_GEAR.filter((x) => !ITEMS[x].instrument)) {
+    const it = ITEMS[id];
+    assert.ok((it.def || 0) <= 4 && (it.mdef || 0) <= 3 && (it.eva || 0) <= 2 && !it.acc && !it.crit, `${id}: def ${it.def || 0}, mdef ${it.mdef || 0}, eva ${it.eva || 0}`);
+    if (it.type === 'armor') {
+      const same = plain.filter((x) => x.type === 'armor' && (x.lvl || 1) <= (it.lvl || 1) && (x.wc === 'light' || x.wc === 'cloth'));
+      assert.ok(same.some((x) => (x.def || 0) > (it.def || 0)), `${id}: some plain cloth or leather of its level guards better`);
+    }
+  }
 });
 
 test('every piece of a Bard\'s gear can really be found: a shop, a hoard, a drop, a burglary or the starting kit', () => {
@@ -52,33 +86,111 @@ test('every piece of a Bard\'s gear can really be found: a shop, a hoard, a drop
   for (const b of Object.values(TRE.BUILDING_LOOT)) b.pool.forEach((i) => found.add(i));
   for (const ch of TRE.WORLD_CHESTS) ch.always.forEach((i) => found.add(i));
   Object.values(startingKit('human', 'bard').equip).forEach((i) => found.add(i));
-  const lost = BARD_GEAR.filter((id) => !found.has(id) && !ITEMS[id].canon);
-  assert.deepEqual(lost, []);
-  // the Golden Pavilion's stock comes out with guild rank, no piece long before a player can wear it
+  assert.deepEqual(BARD_GEAR.filter((id) => !found.has(id)), []);
+  for (const tiers of Object.values(TRE.SHOP_RANKS)) for (const [, ids] of tiers) for (const id of ids) assert.ok(ITEMS[id], `${id} exists`);
   const RANK_LVL = { copper: 1, iron: 4, silver: 8, gold: 13, platinum: 18, mithril: 24, orichalcum: 30, adamantite: 38 };
   for (const [rk, ids] of TRE.SHOP_RANKS.inn_fine) for (const id of ids) assert.ok((ITEMS[id].lvl || 1) <= RANK_LVL[rk] + 5, `${id} (level ${ITEMS[id].lvl}) at ${rk}`);
 });
 
-test('a new Bard starts in a minstrel\'s doublet with a lute', () => {
+test('a new Bard starts with a lute in both hands, a doublet and a motley cloak, all a Bard\'s gear, whatever their people', () => {
   const k = startingKit('human', 'bard');
-  assert.equal(k.equip.body, 'minstrel_doublet');
-  assert.equal(k.equip.acc1, 'lute');
-  assert.equal(CH.equipProblem(bard(1), 'minstrel_doublet', 'body'), null, 'wearable at level 1');
+  assert.deepEqual(k.equip, { main: 'lute', body: 'minstrel_doublet', cloak: 'motley_cloak' });
+  for (const race of ['dwarf', 'lizardman', 'goblin', 'skeleton', 'demon', 'elf']) {
+    const e = startingKit(race, 'bard').equip;
+    assert.equal(e.main, 'lute', race);
+    for (const id of Object.values(e)) assert.ok(ITEMS[id].bard, `${race}: ${id}`);
+  }
+  const c = bard(1);
+  assert.equal(c.equip.main, 'lute');
+  assert.equal(CH.weaponOf(c).id, 'lute');
 });
 
-test('one instrument at a time: a new one takes the old one\'s place, and a second strapped on counts for nothing', () => {
+test('a Bard holds only an instrument and wears only a Bard\'s gear; anyone else may play one', () => {
   const c = bard(16);
-  const inv = wear(c, 'lute', 'rabbit_foot');
-  assert.equal(c.equip.acc1, 'lute');
-  CH.invAdd(inv, 'travelling_harp', 1);
-  assert.equal(CH.equipItem(c, inv, 'travelling_harp'), null);
-  assert.equal(c.equip.acc1, 'travelling_harp', 'the harp goes where the lute was');
-  assert.equal(c.equip.acc2, 'rabbit_foot', 'the charm stays');
-  assert.match(CH.equipProblem(c, 'lute', 'acc2'), /one instrument at a time/);
-  // an older save with two on its back: only the first is played
-  const one = CH.derived(c).pres;
-  c.equip.acc2 = 'lute';
-  assert.equal(CH.derived(c).pres, one);
+  for (const id of ['longsword_iron', 'leather_armor', 'iron_helm', 'ring_protection', 'buckler']) assert.equal(CH.equipProblem(c, id), CH.BARD_ONLY, id);
+  for (const id of ['travelling_harp', 'troupe_coat', 'plumed_hat', 'songbird_brooch']) assert.equal(CH.equipProblem(c, id), null, id);
+  const inv = wear(c, 'travelling_harp');
+  assert.equal(c.equip.main, 'travelling_harp');
+  assert.ok(CH.equipProblem(c, 'tabor', 'off'), 'nothing in the off hand: an instrument takes both');
+  CH.invAdd(inv, 'tabor', 1);
+  assert.equal(CH.equipItem(c, inv, 'tabor'), null);
+  assert.equal(CH.invCount(inv, 'travelling_harp'), 1, 'the harp goes back to the pack');
+  const f = CH.newCharacter({ name: 'F', race: 'human', cls: 'fighter' });
+  assert.equal(CH.equipProblem(f, 'lute'), null, 'a fighter may carry a lute');
+  assert.equal(CH.equipProblem(f, 'longsword_iron'), null);
+});
+
+test('taking a first Bard level: what is not a Bard\'s gear comes off, and while on it would count for nothing', () => {
+  const f = CH.newCharacter({ name: 'F', race: 'human', cls: 'fighter', isPlayer: true });
+  for (let i = 1; i < 6; i++) { f.pendingLevels = 1; CH.addClassLevel(f, 'fighter'); }
+  const inv = wear(f, 'longsword_iron', 'leather_armor', 'minstrel_doublet');
+  assert.equal(f.equip.body, 'minstrel_doublet');
+  CH.invTake(inv, 'minstrel_doublet'); f.equip.body = 'leather_armor';
+  assert.deepEqual(CH.bardMisfits(f).map(([s]) => s).sort(), ['body', 'main']);
+  f.pendingLevels = 1; CH.addClassLevel(f, 'bard');
+  assert.ok(CH.isBard(f));
+  const d = CH.derived(f);
+  assert.equal(CH.weaponOf(f).name, 'Unarmed', 'the sword does nothing in a Bard\'s hand');
+  assert.ok(d.def < CH.derived({ ...f, classes: { fighter: 6 } }).def, 'nor the leather');
+  const off = CH.bardStrip(f, inv);
+  assert.deepEqual(off.sort(), ['leather_armor', 'longsword_iron']);
+  assert.equal(f.equip.main, null);
+  assert.equal(CH.invCount(inv, 'longsword_iron'), 1);
+});
+
+test('the rule came in: every Bard level is handed back once, with a free Codex for a mixed build', () => {
+  const c = CH.newCharacter({ name: 'M', race: 'human', cls: 'fighter', isPlayer: true, rollSeed: 3 });
+  for (let i = 1; i < 5; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'fighter'); }
+  for (let i = 0; i < 3; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'bard'); }
+  const cha = c.grow.cha, lvl = CH.totalLevel(c);
+  assert.ok(Object.keys(c.rolls).some((k) => k.startsWith('bard:')));
+  delete c.bv; // a save from before the rule
+  const r = CH.upgradeBard(c);
+  assert.deepEqual(r, { bard: 3, other: 0, codex: true });
+  assert.equal(c.classes.bard, undefined);
+  assert.equal(c.pendingLevels, 3, 'the levels wait to be chosen again');
+  assert.equal(CH.totalLevel(c) + c.pendingLevels, lvl);
+  assert.ok(Math.abs(c.grow.cha - (cha - 3 * 0.55)) < 1e-9, 'and the Charisma they grew goes with them');
+  assert.ok(!Object.keys(c.rolls).some((k) => k.startsWith('bard:')), 'its skills are chosen afresh');
+  assert.equal(CH.upgradeBard(c), null, 'once');
+  const pure = bard(4); delete pure.bv;
+  assert.deepEqual(CH.upgradeBard(pure), { bard: 4, other: 0, codex: false }, 'a pure Bard gets no Codex');
+  assert.equal(CH.upgradeBard(bard(4)), null, 'a Bard made under the rule keeps its levels');
+});
+
+test('a Spiritualist may take back the Bard levels handed back, though every other level goes to the Spiritualist', () => {
+  const c = CH.newCharacter({ name: 'S', race: 'human', cls: 'cleric', isPlayer: true });
+  c.classes = { cleric: 15, bard: 15, priest: 10, spiritualist: 2 };
+  delete c.bv;
+  CH.upgradeBard(c);
+  assert.equal(c.bardOwed, 15);
+  assert.ok(CH.classStatus(c, 'bard').ok);
+  assert.ok(CH.classStatus(c, 'fighter').locked);
+  c.pendingLevels = 1; CH.addClassLevel(c, 'bard');
+  assert.equal(c.bardOwed, 14);
+});
+
+test('an instrument on an accessory strap (an older save) goes to the pack', () => {
+  const c = bard(4), inv = [];
+  c.equip.acc1 = 'lute'; c.equip.acc2 = 'troubadour_ring'; c.equip.head = 'no_such_thing';
+  assert.deepEqual(CH.settleGear(c, inv), ['lute']);
+  assert.equal(c.equip.acc1, null); assert.equal(c.equip.acc2, 'troubadour_ring'); assert.equal(c.equip.head, null);
+  assert.equal(CH.invCount(inv, 'lute'), 1);
+});
+
+test('Frieren\'s studies are hers alone, and handed back by anyone else who took them', () => {
+  const ids = Object.keys(CLASSES).filter((k) => CLASSES[k].only === 'frieren').sort();
+  assert.deepEqual(ids, ['ancient_magus', 'arcane_researcher', 'elementalist', 'grand_magus', 'magic_scholar', 'magical_theorist', 'mana_specialist', 'spellbreaker', 'transcendent_mage']);
+  const m = CH.newCharacter({ name: 'W', race: 'human', cls: 'mage', isPlayer: true });
+  m.classes.mage = 15;
+  assert.ok(CH.classStatus(m, 'magic_scholar').barred);
+  assert.ok(!CH.levelChoices(m).some((s) => s.id === 'magic_scholar'));
+  assert.ok(CH.classStatus(m, 'archmage').reqs.length, 'the Archmage is open to all who earn it');
+  const fr = { ...m, id: 'frieren' };
+  assert.ok(!CH.classStatus(fr, 'magic_scholar').barred);
+  m.classes.magic_scholar = 4; delete m.bv;
+  assert.deepEqual(CH.upgradeBard(m), { bard: 0, other: 4, codex: false });
+  assert.equal(m.classes.magic_scholar, undefined);
 });
 
 test('strings (Encore): a song back a turn sooner, never one that sleeps, charms, stuns or frightens', () => {
@@ -132,14 +244,14 @@ test('harps (Harmony): healing songs heal 30% more and song regeneration is 30% 
   assert.ok(Math.abs(regen(h) / regen(plain) - HARMONY) < 1e-9);
 });
 
-test('auto-equip gives a Bard its best instrument, and never two', () => {
+test('auto-equip dresses a Bard in a Bard\'s gear only, with the instrument that helps its songs', () => {
   const c = bard(16);
   const inv = wear(c, 'lute');
-  for (const id of ['cittern_wayfarer', 'lute_fine', 'rabbit_foot', 'troupe_coat']) CH.invAdd(inv, id, 1);
+  for (const id of ['cittern_wayfarer', 'lute_fine', 'longsword_steel', 'leather_armor', 'troupe_coat', 'songbird_brooch']) CH.invAdd(inv, id, 1);
   const plan = AG.planEquip([c], inv, AG.autoCfg({}));
   AG.applyEquip(plan, inv);
-  const acc = [c.equip.acc1, c.equip.acc2];
-  assert.ok(acc.includes('cittern_wayfarer'), `wears ${acc}`);
-  assert.equal(acc.filter((id) => ITEMS[id]?.instrument).length, 1, 'one instrument');
+  assert.equal(c.equip.main, 'cittern_wayfarer');
   assert.equal(c.equip.body, 'troupe_coat');
+  assert.ok([c.equip.acc1, c.equip.acc2].includes('songbird_brooch'));
+  for (const s of CH.SLOTS) if (c.equip[s]) assert.ok(ITEMS[c.equip[s]].bard, `${s}: ${c.equip[s]}`);
 });

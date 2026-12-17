@@ -895,29 +895,56 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Discordant Chord: sonic damage to an area;
     - Enthrall: charms one foe;
     - Crescendo: you and nearby allies are hasted and hit 20% harder.
-    Starts with a dagger, a minstrel's doublet and a lute on the back.
-    - **A Bard's gear** (this game's own, all invented; data/gear.js, tests/bard_gear.test.mjs). Over thirty pieces
-      from level 1 to the end, all raising Presence:
-      - **Instruments** go in an accessory slot, and you play **one at a time**: a second instrument takes the
-        first one's place, and a second worn by any other road adds nothing. Each family brings its own battle
-        trait, which helps a Bard's songs:
-        - **strings** (lute, fiddle, cittern, Moonwood Lute, Swansong Lute) bring **Encore**: a song with a
-          cooldown of 2 or more comes back a turn sooner, except sleep, charm, stun and fear songs;
+    Starts with a lute in both hands, a minstrel's doublet and a motley cloak.
+    - **The Bard's rule** (this game's own; rpg/character.js isBard, bardRefuses, upgradeBard). A character with
+      even one Bard level holds **only an instrument** as a weapon and wears **only a Bard's gear** in every
+      slot, body, head, hands, feet, cloak and both accessories. They may still take levels in any class they
+      like; what they wear is what the rule limits. Anything else left on a Bard counts for nothing in battle
+      or on the stat screens (a sword strikes as bare hands), and cannot be put on.
+      - **Taking up the Bard:** a character's first Bard level (a level-15 Fighter, say) first asks in a
+        popup, listing what will come off. Accepting takes the level and puts everything that is not a Bard's
+        gear back in the pack. Companions and NPCs follow the same rule.
+      - **When the rule came in:** every Bard level on a save, the player's and every companion's, lair
+        member's and follower's, was handed back once on loading, as levels to choose again (with the skills
+        those levels had rolled, and the Charisma and Dexterity they grew). Anyone who had Bard and another job
+        class also got one free **Codex of Unmaking**. A Spiritualist may put the handed-back levels into Bard
+        again, though the Spiritualist otherwise takes every level. An instrument left in an accessory slot
+        from before goes back to the pack.
+    - **A Bard's gear** (this game's own, all invented; data/gear.js, tests/bard_gear.test.mjs). Over thirty-five
+      pieces from level 1 to the end, all raising Presence. A Bard is a support unit, so the gear is built for
+      songs and Presence, not for fighting or standing in the line:
+      - **Instruments are two-handed weapons**, so no shield and no second weapon beside one. They are **weak to
+        strike with**: even the best, untempered, does less than a plain wooden club, and none gives defence,
+        evasion, accuracy or critical hits. The smith can still temper them (+1 to +5 damage) like any weapon,
+        but works no affixes into them. What an instrument is for is its Presence and its battle trait, which
+        helps a Bard's songs:
+        - **strings** (lute, tavern fiddle, fine lute, Wayfarer's Cittern, Moonwood Lute, Swansong Lute) bring
+          **Encore**: a song with a cooldown of 2 or more comes back a turn sooner, except sleep, charm, stun and
+          fear songs. Swung like a club, in melee.
         - **pipes and flutes** (shepherd's pipes, Silver Flute, Windsinger Flute) bring **Carrying Note**: an aimed
-          song reaches one cell further;
+          song reaches one cell further. A flute is a stick in the hand: melee.
         - **drums** (tambourine, tabor, Thunderskin Drum) bring **Resonance**: a song's ill on a foe lasts a turn
-          longer, never sleep, charm, stun or fear;
+          longer, never sleep, charm, stun or fear. The tambourine and tabor are beaten on one foe in melee; the
+          Thunderskin war drum is too big to swing and strikes from range (3 cells) with a boom of sound.
         - **harps** (lyre, Travelling Harp, Starstrung Harp) bring **Harmony**: a song heals 30% more and its
-          regeneration is 30% stronger.
-        Only the lute family is drawn on the back.
-      - **Fine clothes for every slot:** doublet, slashed silks, troupe coat, court livery and the Maestro's
-        Regalia for the body; feathered cap, plumed hat, Velvet Masque (cannot be charmed) and the Golden Voice
-        Circlet for the head; motley cloak, Performer's Cape (cannot be silenced) and Peacock Mantle; kid and
-        virtuoso gloves; dancing shoes and stage boots. Two blades: the Minstrel's Dirk and the Cadence Blade.
+          regeneration is 30% stronger. Too awkward to hit anyone with, a harp strikes from range (lyre 3 cells,
+          the big harps 4) with a plucked note of sonic force.
+        Instruments are drawn in the hands: lutes and fiddles, flutes, pipes, drums, lyres and harps each have
+        their own shape, and the ranged ones loose a glowing note at their target.
+      - **Clothes for every slot, light on protection:** doublet, slashed silks, troupe coat, court livery and the
+        Maestro's Regalia for the body; feathered cap, plumed hat, Velvet Masque (cannot be charmed) and the Golden
+        Voice Circlet for the head; motley cloak, Performer's Cape (cannot be silenced) and Peacock Mantle; kid and
+        virtuoso gloves; dancing shoes and stage boots. None gives more than 4 defence or 3 magic defence, below
+        the plain cloth and leather of the same level.
+      - **Trinkets for both accessory slots:** Troubadour's Ring, Songbird Brooch, Chorus Locket, Muse Pendant,
+        Tuning Charm (cannot be put to sleep) and the Virtuoso's Signet.
       - **Where:** the Golden Pavilion inn in E-Rantel sells the line, more of it at each guild rank (copper to
         adamantite); the Clothier sells the clothes by rank; the General store and Village Store sell pipes, a
         lute and a tambourine. Bandit caches, crypt hoards and burgled manors hide some, and the vampire bride
-        sometimes drops the Velvet Masque. Auto-equip knows a Bard wants the instrument whose trait helps songs.
+        sometimes drops the Velvet Masque. Auto-equip dresses a Bard only in a Bard's gear and knows a Bard wants
+        the instrument whose trait helps its songs.
+      - A dragon or a magical beast Bard has no hands for an instrument: it sings without one, and may still wear
+        a Bard's rings and amulet.
     - **Songs cost no MP.** Every Bard skill (and each people's version of one) is free to use and has a cooldown
       instead: the five level-1 verses (Vicious Mockery, Cutting Verse, Dirge, Honeyed Word, Banshee Note) 1 turn,
       Lullaby 3 (longer than a succubus's 3-turn sleep, so it cannot be chained forever), the rest as before (2 to
@@ -4534,7 +4561,12 @@ With Detailed models enabled, Frieren uses the articulated 2.4 cm voxel rig.
 Turning it off selects her original model.
 
 Her level 65 elf build, 42 starting abilities, equipment, dialogue, routes and
-balance are this game's interpretation. Her prior companions appear in memories
+balance are this game's interpretation. Her path of study is hers alone: Scholar of
+Magic, Mana Specialist, Elementalist, Arcane Researcher, Ancient Magus, Grand
+Magus, Magical Theorist, Spellbreaker and Transcendent Mage are not offered to
+anyone else (the Archmage stays open to any mage who earns it). A character who
+took one of them on an older save has those levels handed back to choose again
+when the save loads. Her prior companions appear in memories
 only. Ask about her travels once a day for 5 trust, or offer an unfamiliar usable
 arcane tome for 8. At 10, practice a duel or learn Flower Field if you can cast it.
 At 15, ask to travel for three days. At 32 she can join without a time limit.

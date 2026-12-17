@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 32,
+    "lvl": 34,
     "race": "Ghost",
-    "date": "1st of the Upper Earth Month",
-    "time": "9:14 am",
-    "day": 31,
-    "real": 1797499531439,
-    "place": "Proving Ground",
-    "ver": "mxrct6zzafe7c2"
+    "date": "10th of the Upper Earth Month",
+    "time": "9:34 am",
+    "day": 40,
+    "real": 1797499806682,
+    "place": "Re-Estize: the East Road",
+    "ver": "mxrcz3dnd41bea"
    },
-   "ver": "mxrct6zzafe7c2",
-   "real": 1797499531439,
-   "dsha": "3cf49f2770aa9a9e21b502a028b5314c08201768"
+   "ver": "mxrcz3dnd41bea",
+   "real": 1797499806682,
+   "dsha": "7cf218844198035f9745fdb4122ee1d01116bb2d"
   },
   "auto2": {
    "meta": {

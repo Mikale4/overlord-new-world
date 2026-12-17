@@ -1529,6 +1529,9 @@ export class Battle {
       : chance * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
     if (t.boss) c *= 0.4;
     if (t.lvl > src.lvl + 10) c *= 0.5;
+    // a guarded mind (resist.mental below 1: an elf's, a Spellward Amulet's) turns charm, fear and sleep aside that much
+    // more often; a dull one (above 1) less. 0 is immunity, handled before this (character.js derived)
+    if (MIND.has(id) && this.hostile(src, t)) { const m = t.resist?.mental; if (m != null && m !== 1) c *= clamp(m, 0, 2); }
     return ab?.bardic ? Math.min(c, BARD_ODDS.cap) : c;
   }
   statusOddsRaw(src, t, id, ab) {

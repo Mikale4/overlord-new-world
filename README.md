@@ -745,6 +745,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - a Skeleton warrior blocks with a shield, and a Demon mage's fire burns 15% hotter;
   - an Angel soldier hits the undead and demons 15% harder.
   Creation shows your race's feature for every family, and the class step and class cards say what yours will be.
+- **A guarded mind turns charm, fear and sleep aside.** Mind resistance below full (an Elf's 75%, a Dark Elf's 85%,
+  a Half-Elf's 90%, a Naga's, Zern's or Magical Beast's 75%, a Doppelganger's, Brain Eater's or Succubus's 50%, the
+  Spellward Amulet's 50%) multiplies the odds a foe's charm, fear or sleep lands on you by that much; an Ogre's dull
+  wits (125%) make them land more often; 0 is immunity (combat.js landOdds; tests/mental_resist.test.mjs).
 - **Passives stack.** Every passive adds to the others: stats, regeneration, life drain, resistances (multiplied), and
   last stands (a Death Knight with Shaman 9 has Undying and Ancestors' Watch, so it survives two killing blows a
   battle). A battle trait you get twice, from your class and from your race's feature (a Troll thief's Ambush, an Orc

@@ -283,8 +283,8 @@ Done, and deployed:
   - Sources: `treasure.js SHOP_RANKS.inn_fine` (the Golden Pavilion) and `.cloth`, `society.js` General/Village
     stores, CACHE_GEAR, BOSS_GEAR `vampire_bride`, BUILDING_LOOT `manor`. Tests: `bard_gear.test.mjs`,
     `bardshaman.test.mjs`, `kits.test.mjs`.
-  - Known gap, not changed: `resist.mental` between 0 and 1 does nothing in battle (no damage is typed 'mental');
-    only `mental: 0` (immune to charm, fear and sleep) matters.
+  - Mind resistance: `combat.js landOdds` multiplies the odds of charm, fear and sleep from a hostile source by
+    `t.resist.mental` (clamped 0-2); `mental: 0` is immunity (character.js derived). Test: `mental_resist.test.mjs`.
 - **Frieren-only study classes** (owner's request): `classes.js` `only: 'frieren'` on magic_scholar,
   mana_specialist, elementalist, arcane_researcher, ancient_magus, grand_magus, magical_theorist, spellbreaker,
   transcendent_mage (Lemony Dime's Frieren commit add6fc10 added them). `classBar` refuses them unless `c.id ===

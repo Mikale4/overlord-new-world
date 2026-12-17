@@ -1301,20 +1301,23 @@ export function itemStats(it, grow = 1) {
   if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 1000) / 10}% MP per turn`, M.mpRegen);
   if (M.drain) row('Life drain', `${Math.round(M.drain * 100)}% of weapon damage`, M.drain);
   if (M.counter) row('Counter chance', `+${Math.round(M.counter * 100)}%`, M.counter);
-  if (M.atkPct) row('Damage', `${M.atkPct > 0 ? '+' : '−'}${Math.round(Math.abs(M.atkPct) * 100)}%`, M.atkPct);
+  if (M.atkPct) row('Damage bonus', `${M.atkPct > 0 ? '+' : '−'}${Math.round(Math.abs(M.atkPct) * 100)}% to every blow`, M.atkPct);
+  if (M.atkFlat) row('Damage per hit', `${signed(M.atkFlat)} to every weapon blow`, M.atkFlat);
+  if (M.presPct) row('Presence bonus', `+${Math.round(M.presPct * 100)}% Presence`, M.presPct);
   if (M.move) row('Move', signed(M.move), M.move);
   if (M.range) row('Range (bows, guns)', signed(M.range), M.range);
-  if (M.mpPct) row('Max MP', `+${Math.round(M.mpPct * 100)}%`, M.mpPct);
-  if (M.immune) row('Immune to', M.immune.map((x) => STATUS_SHOWN[x] || x).join(', '), undefined, true);
+  if (M.mpPct) row('Max MP bonus', `+${Math.round(M.mpPct * 100)}% Max MP`, M.mpPct);
+  if (M.immune) row('Immune to', M.immune.map((x) => STATUS_SHOWN[x] || x).join(', '), M.immune.length, true);
   for (const [k, v] of Object.entries(M.bane || {})) row(`Damage vs ${k}`, `+${Math.round(v * 100)}%`, v);
   for (const [k, v] of Object.entries(M.dmgType || {})) row(`${k[0].toUpperCase() + k.slice(1)} damage dealt`, `+${Math.round(v * 100)}%`, v);
   if (M.undying) row('Deathward', 'once a battle, a killing blow leaves you at 1 HP', 1, true);
   if (M.endless) row('Endless stamina', 'SP refills at the start of every turn', 1, true);
-  for (const t of M.traits || []) row('Battle trait', TRAITS[t]?.name || t, undefined, true);
+  // a battle trait (rpg/traits.js): named in the label, and what it does in the value, so a comparison shows it gained or lost
+  for (const t of M.traits || []) row(`Battle trait: ${TRAITS[t]?.name || t}`, TRAITS[t]?.desc || 'yes', 1, true);
   if (M.ignoreDef) row('Ignores armour', `${Math.round(M.ignoreDef * 100)}% of the target's Defence, every weapon blow`, M.ignoreDef, true);
   if (M.natkPct) row('Nature power', `+${Math.round(M.natkPct * 100)}%`, M.natkPct);
   if (M.thrall) row('Takes your will', 'in battle you act on your own, beyond your orders', -1, true);
-  for (const id of it.grants || []) row('Grants', `${ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, undefined, true);
+  for (const id of it.grants || []) row(`Grants: ${ABILITIES[id]?.name || id}`, `${ABILITIES[id]?.desc || ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, 1, true);
   if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
   if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);
   if (it.savior) row('Grows', '+4% damage for good with every blow it lands, in either hand (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)
@@ -1420,8 +1423,13 @@ export function equipPreview(c, id, slot) {
   if (slot === 'main') { const gone = settleOffHand(after, null); if (gone) replaced.push(gone); }
   const a = derived(c), b = derived(after);
   const was = new Set(a.passives.filter((p) => p.active).map((p) => p.id)), now = new Set(b.passives.filter((p) => p.active).map((p) => p.id));
+  const ta = new Set(a.traits || []), tb = new Set(b.traits || []), ia = new Set(a.immune || []), ib = new Set(b.immune || []);
+  const trait = (t) => ({ id: t, name: TRAITS[t]?.name || t, desc: TRAITS[t]?.desc || '' });
   return {
     slot, replaced, diffs: sheetDiffs(a, b),
+    traitsOn: [...tb].filter((t) => !ta.has(t)).map(trait), traitsOff: [...ta].filter((t) => !tb.has(t)).map(trait),
+    immuneOn: [...ib].filter((x) => !ia.has(x)).map((x) => STATUS_SHOWN[x] || x), immuneOff: [...ia].filter((x) => !ib.has(x)).map((x) => STATUS_SHOWN[x] || x),
+    passiveDesc: Object.fromEntries([...a.passives, ...b.passives].map((p) => [p.name, ABILITIES[p.id]?.desc || ''])),
     passivesOn: b.passives.filter((p) => now.has(p.id) && !was.has(p.id)).map((p) => p.name),
     passivesOff: a.passives.filter((p) => was.has(p.id) && !now.has(p.id)).map((p) => p.name),
   };

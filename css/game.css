@@ -237,6 +237,13 @@ kbd { background: #2a2418; border: 1px solid #6a5434; border-radius: 4px; paddin
 .cmp-cap .up, .icmp .up { color: var(--green); }
 .cmp-cap .down, .icmp .down { color: #ff9a7a; }
 .icmp { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 6px; }
+/* what a piece gains or loses beyond the numbers, and auto-equip's reasons (ui.js perkDiffHTML, autoWhyHTML) */
+.perkdiff, .autowhy { margin: 8px 0; padding: 6px 10px; border-left: 3px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.03); border-radius: 4px; font-size: 14px; }
+.perkdiff p { margin: 3px 0; }
+.autowhy ul { margin: 4px 0; padding-left: 18px; }
+.autowhy li { margin: 2px 0; }
+.perkdiff .up, .autowhy .up, .ipv-h .up { color: var(--green); }
+.perkdiff .down, .autowhy .down, .ipv-h .down { color: #ff9a7a; }
 .icmp th { font: 600 11px var(--ui); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; text-align: right; padding: 2px 4px; }
 .icmp td { padding: 4px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: right; vertical-align: top; }
 .icmp td:first-child { text-align: left; color: var(--muted); }

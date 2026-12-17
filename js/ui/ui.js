@@ -1123,7 +1123,7 @@ export class UI {
     ab.innerHTML = `${M ? this.monsterKit(c, M) : `<h3>Skills, spells &amp; passives <small class="muted">(tap one for all of it)</small></h3><div data-abshelf></div>
       ${waits.length ? `<p class="muted">Taught but beyond your tier: ${waits.map((w) => `<span class="pn" data-skill="${w.id}">${esc(ABILITIES[w.id].name)}</span> (tier ${w.tier}: ${w.type} caster level ${w.need}, you have ${w.have})`).join(' · ')}</p>` : ''}
       <h3>Classes <small class="muted">(hold one to see every level)</small></h3>${this.callingHTML(c)}<div class="classlist">${Object.entries(c.classes).map(([k, l]) => `<div class="ccard on" data-hold="${k}"><b>${esc(CLASSES[k].name)} ${l}/${CLASSES[k].max}</b><small>${esc(CLASSES[k].desc || '')}</small></div>`).join('')}</div>
-      ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))].filter((t) => !(CH.noHands(c) && HAND_TRAITS.has(t))); return tr.length ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}</div>` : ''; })()}
+      ${(() => { const tr = [...new Set(Object.keys(c.classes).flatMap((k) => CLASS_TRAITS[k] || []))].filter((t) => !(CH.noHands(c) && HAND_TRAITS.has(t))); const gt = this.gearPerksHTML(c); return tr.length || gt ? `<h3>Battle traits</h3><div class="traitlist">${tr.map((t) => `<div><b>${esc(TRAITS[t].name)}</b> ${esc(TRAITS[t].desc)}</div>`).join('')}${gt}</div>` : ''; })()}
       <details><summary>All classes and requirements</summary><p class="muted hold-hint">Hold a class (or right-click it) to see what every level of it teaches.</p><div class="classlist">${CH.levelChoices(c, ctx).filter((s) => !s.cur).map((s) => this.classCard(c, s, true)).join('')}</div></details>`}
       ${c.traits?.length || c.personality ? `<h3>Personality</h3>${(c.traits || []).map((t) => `<p><b>${esc(PER.PERSONA[t]?.name || t)}.</b> ${esc(PER.PERSONA[t]?.desc || '')}</p>`).join('')}${c.personality ? `<p class="muted">${esc(c.personality)}</p>` : ''}` : ''}
       <h3>Deeds</h3><p>${Object.entries(c.deeds).map(([k, v]) => `${esc(DEED_NAMES[k] || k)}: ${v}`).join(' · ') || '<span class="muted">Nothing of note yet.</span>'}</p>
@@ -1271,6 +1271,22 @@ export class UI {
           <div><b>Wisdom</b> magic defence</div>
           <div><b>Charisma</b> presence: the hold of its fear</div>
           <div><b>Intelligence</b> nothing it uses</div></div>`;
+  }
+  // What the pieces c wears add beyond plain numbers (battle traits, immunities, powers, bonuses), each with the piece
+  // it comes from, for the sheet's Battle traits (data/items.js mods).
+  gearPerksHTML(c) {
+    const out = [];
+    for (const slot of CH.SLOTS) {
+      const it = ITEMS[c.equip?.[slot]];
+      if (!it) continue;
+      const from = ` <small class="muted">(from ${esc(it.name)})</small>`;
+      for (const r of CH.itemStats(it, this.saviorGrow()).filter((r) => r.wide && /^(Battle trait|Grants|Immune|Deathward|Endless|Ignores|On hit|Takes your will|Cursed|Grows|Feeds on|Added damage)/.test(r.label))) {
+        out.push(`<div><b>${esc(r.label.replace(/^Battle trait: /, ''))}</b> ${esc(r.value)}${from}</div>`);
+      }
+      const M = it.mods || {};
+      for (const [k, v, txt] of [['presPct', M.presPct, 'Presence'], ['atkPct', M.atkPct, 'damage'], ['mpPct', M.mpPct, 'Max MP'], ['natkPct', M.natkPct, 'Nature power']]) if (v) out.push(`<div><b>${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}% ${txt}</b>${from}</div>`);
+    }
+    return out.join('');
   }
   // What a monster in your service fights with (game.js monsterAlly): its kind's own attacks and battle traits, and what
   // its classes have taught it, as they teach anyone; a body with no hands cannot use what is done with something held.
@@ -1709,7 +1725,27 @@ export class UI {
     const mark = (x) => (x === 1 ? ' ▲' : x === -1 ? ' ▼' : '');
     const cls = (x) => (x === 1 ? 'up' : x === -1 ? 'down' : '');
     return `<p class="cmp-cap">Compared with <b style="color:${RARITY_COLOR[worn.rarity || 'common']}">${esc(worn.name)}</b>, which ${esc(c.name)} has on now. <span class="up">▲ better</span> · <span class="down">▼ worse</span></p>
-      <table class="icmp"><tr><th></th><th>This</th><th>Worn</th></tr>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="${cls(r.cmp)}">${esc(r.value)}${mark(r.cmp)}</td><td>${esc(r.was)}</td></tr>`).join('')}</table>`;
+      <table class="icmp"><tr><th></th><th>This</th><th>Worn</th></tr>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="${cls(r.cmp)}">${esc(r.value)}${mark(r.cmp)}</td><td>${esc(r.was)}</td></tr>`).join('')}</table>
+      ${this.perkDiffHTML(rows)}`;
+  }
+  // The small perks one piece has and the other lacks (battle traits, immunities, powers it grants, bonuses), spelled
+  // out under the comparison so nobody has to find them in the table.
+  perkDiffHTML(rows) {
+    const perk = (r) => r.wide && (/^(Battle trait|Grants|Immune|Deathward|Endless|Ignores|On hit|Life drain|Regeneration|MP regeneration|Counter|Presence bonus|Damage bonus)/.test(r.label));
+    const gain = rows.filter((r) => perk(r) && r.was === '—'), lose = rows.filter((r) => perk(r) && r.value === '—');
+    if (!gain.length && !lose.length) return '';
+    return `<div class="perkdiff">${gain.map((r) => `<p class="up">▲ <b>${esc(r.label.replace(/^Battle trait: /, ''))}</b>: ${esc(r.value)}</p>`).join('')}${lose.map((r) => `<p class="down">▼ Lose <b>${esc(r.label.replace(/^Battle trait: /, ''))}</b>: ${esc(r.was)}</p>`).join('')}</div>`;
+  }
+  // Why auto-equip marks this piece better or worse for c (rpg/autogear.js explainGain): the same numbers as the ▲ in the pack.
+  autoWhyHTML(c, id) {
+    const g = this.g;
+    if (!g.dressable(c)) return '';
+    const ex = AG.explainGain(c, g.autoCfg(), id);
+    if (!ex) return '';
+    const who = c === g.S.player ? 'you' : c.name, sgn = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}%`;
+    const parts = ex.parts.map((p) => `<li class="${p.pts > 0 ? 'up' : 'down'}">${esc(p.k === 'song' ? p.label[0].toUpperCase() + p.label.slice(1) : p.label)}: <b>${sgn(p.pts)}</b></li>`).join('');
+    return `<div class="autowhy"><h4 class="ipv-h">Auto-equip's view: <span class="${ex.gain > 0 ? 'up' : ex.gain < 0 ? 'down' : ''}">${ex.gain > 0 ? '▲' : ex.gain < 0 ? '▼' : ''} ${sgn(ex.gain)}</span> for ${esc(who)} <small>(${esc(ex.profile)} profile, ${esc((CH.SLOT_NAMES[ex.slot] || ex.slot).toLowerCase())})</small></h4>
+      ${parts ? `<ul>${parts}</ul>` : '<p class="muted">No difference to what it weighs.</p>'}<p class="muted"><small>What the profile weighs is set in Auto settings. A song trait counts only for someone with Bard levels.</small></p></div>`;
   }
   // What equipping it (or, when worn, taking it off) does to the character's sheet, before → after.
   equipPreviewHTML(c, id, slot) {
@@ -1717,8 +1753,12 @@ export class UI {
     const rep = pv.replaced.map((x) => ITEMS[x]?.name).filter(Boolean);
     const head = slot ? `${esc(c.name)}'s stats if taken off` : `${esc(c.name)}'s stats if equipped${rep.length ? ` <small>(in place of ${esc(rep.join(' and '))})</small>` : ''}`;
     const rows = pv.diffs.map((x) => `<div><span>${esc(x.label)}</span><b>${esc(x.from)} → <i class="${x.better > 0 ? 'up' : x.better < 0 ? 'down' : ''}">${esc(x.to)}</i></b></div>`).join('');
-    const pas = [...pv.passivesOn.map((n) => `<p class="up">Switches on: ${esc(n)}</p>`), ...pv.passivesOff.map((n) => `<p class="down">Switches off: ${esc(n)}</p>`)].join('');
-    return `<h4 class="ipv-h">${head}</h4>${rows ? `<div class="idiff">${rows}</div>` : '<p class="muted">No change to the character sheet.</p>'}${pas}`;
+    const pd = (n) => (pv.passiveDesc?.[n] ? ` <small>${esc(pv.passiveDesc[n])}</small>` : '');
+    const pas = [...pv.passivesOn.map((n) => `<p class="up">▲ Switches on: <b>${esc(n)}</b>${pd(n)}</p>`), ...pv.passivesOff.map((n) => `<p class="down">▼ Switches off: <b>${esc(n)}</b>${pd(n)}</p>`),
+      ...(pv.traitsOn || []).map((t) => `<p class="up">▲ Gains battle trait <b>${esc(t.name)}</b>: ${esc(t.desc)}</p>`), ...(pv.traitsOff || []).map((t) => `<p class="down">▼ Loses battle trait <b>${esc(t.name)}</b>: ${esc(t.desc)}</p>`),
+      ...(pv.immuneOn || []).length ? [`<p class="up">▲ Becomes immune to: ${esc(pv.immuneOn.join(', '))}</p>`] : [], ...(pv.immuneOff || []).length ? [`<p class="down">▼ No longer immune to: ${esc(pv.immuneOff.join(', '))}</p>`] : []].join('');
+    const none = !rows && !pas;
+    return `<h4 class="ipv-h">${head}</h4>${rows ? `<div class="idiff">${rows}</div>` : ''}${pas}${none ? '<p class="muted">No change to the character sheet.</p>' : ''}`;
   }
   // What holding it in the off hand would do (Two-Weapon Fighting): the follow-up blow, before → after
   offHandPreviewHTML(c, id) {
@@ -1790,6 +1830,7 @@ export class UI {
       ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
       ${it.savior ? this.saviorHTML(c) : ''}
       ${eq && !slot ? this.itemCompareHTML(c, it) : this.itemStatsHTML(it)}
+      ${eq && !slot ? this.autoWhyHTML(c, id) : ''}
       ${src.length ? `<div class="isrc">${src.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       ${it.wc === 'cloth' ? '<p class="muted">Cloth does not count as armour for Unarmoured Discipline.</p>' : ''}
       ${it.weapon ? `<p class="muted">These are the weapon's own numbers; they add to ${esc(c.name)}'s attributes and training. What ${esc(c.name)} would actually have is below.</p>` : ''}

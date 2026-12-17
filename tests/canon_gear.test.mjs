@@ -270,7 +270,7 @@ test('the item card shows every canon power', () => {
   assert.match(rows('shooting_star').Charges, /3/);
   assert.match(rows('ginnungagap')['World Item'], /untouched/);
   assert.match(rows('crown_wisdom').Cursed, /destroys/);
-  assert.match(rows('orb_of_death').Grants, /Summon Undead|Animate Dead/);
+  assert.ok(Object.keys(rows('orb_of_death')).some((k) => /^Grants: (Summon Undead|Animate Dead)/.test(k)), 'the power it grants, named');
   assert.ok(rows('white_dragon_bone')['Feeds on the mind']);
   assert.ok(rows('avarice_generosity')['Avarice and Generosity']);
   for (const id of CANON.filter((i) => isEquip(ITEMS[i]))) assert.ok(CH.itemStats(ITEMS[id]).length > 1, id);

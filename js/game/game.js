@@ -385,7 +385,7 @@ export class Game {
     const CP = this.coopPending; this.coopPending = null;
     const visitor = CP?.share && CP.visitor;
     const race = RACES[visitor ? visitor.player.race : cfg.race];
-    const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed });
+    const player = visitor?.player || CH.newCharacter({ id: 'player', name: cfg.name, race: cfg.race, sex: cfg.sex, look: cfg.look, attrs: cfg.attrs, cls: cfg.cls, isPlayer: true, karma: 0, bio: cfg.bio || '', rollSeed: cfg.rollSeed, picks: cfg.picks });
     const inv = visitor?.inv || [];
     const kit = visitor ? {coin: visitor.coin || 0} : startingKit(cfg.race, cfg.cls);
     if (!visitor) {

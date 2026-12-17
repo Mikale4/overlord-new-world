@@ -242,7 +242,7 @@ export const RACES = {
     name: 'Succubus', cat: 'Heteromorph', acceptance: 'hostile',
     desc: 'A devil of desire, the race of Albedo, Overseer of the Floor Guardians: horns at the temples, black wings at the hips and gold eyes. (A man of this race is an incubus.) Your beauty is a weapon and your mind is hard to touch; holy light burns you.',
     attr: { cha: 3, dex: 1, int: 1, str: -1, con: -1 },
-    traits: ['Beguiling: Charm and Sleep you cause last a turn longer', 'Devil\'s mind: mind-affecting effects halved', 'Winged: ignore height when moving in battle', 'Unholy: holy damage +50%', 'Darkvision'],
+    traits: ['Beguiling: Charm and Sleep you cause last a turn longer, and a blow does not break them', 'Devil\'s mind: mind-affecting effects halved', 'Winged: ignore height when moving in battle', 'Unholy: holy damage +50%', 'Darkvision'],
     resist: { mental: 0.5, holy: 1.5 }, immune: [], flying: true, darkvision: true, beguile: 1,
     racial: ['succubus', 'night_queen'],
   },

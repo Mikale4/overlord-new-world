@@ -702,7 +702,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and Phantom Caster (Soul Siphon).
   - **Succubus** (Albedo, Overseer of the Floor Guardians, is one: black wings at her hips, horns at her temples):
     +3 Charisma, +1 Dexterity and Intelligence, mind effects halved, holy +50%, flies, darkvision, and the Charm and
-    Sleep she casts on a foe last a turn longer. Drawn with wings at the hips (black or a colour of your own) and
+    Sleep she casts on a foe last a turn longer and **do not break when the foe is hit**: they last every turn they
+    were given (from any skill; at most 4 turns, as no charm or sleep in the game lasts longer than 3 before
+    Beguiling's extra turn). A cure or cleansing still ends them. Drawn with wings at the hips (black or a colour of your own) and
     curled, straight or small horns. A devil does not age. Its line: Succubus (Enthralling Kiss; Charm Gaze), then
     Queen of the Night at level 30 (Dream Feast; Fear Aura), with branches Dusk Knight (Wing Strike) and Tempter
     (Honeyed Lies).
@@ -894,6 +896,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Enthrall: charms one foe;
     - Crescendo: you and nearby allies are hasted and hit 20% harder.
     Starts with a dagger, leather and a lute on the back.
+    - **A Bard chooses.** Every skill and passive a Bard level offers is your choice among its three, with no dice
+      and no Seal of Choice: at creation, and at every level up (Cancel keeps the level for later). A Bard whose
+      skills were rolled before this (an older save, or a Bard made at a higher level) gets a button on the
+      Character page, *Choose the N Bard skills the dice picked*: each of those can be chosen once.
+    - **Presence drives the odds of every Bard skill** (every skill a Bard level can hold, its people's versions
+      too: Honeyed Word, Seduce, Banshee Note...). Each point of Presence over one and a half times the foe's Magic
+      Defence adds 2% of the listed chance, up to half as much again; each point short of it takes 2% off, down to
+      a third. Never past 95%. A boss still takes only 40% of it, and a foe more than 10 levels above you half.
+      Other magic keeps its own, flatter odds. The skill's card says so.
   - *Shaman* (light armour, simple weapons, half a caster level of nature magic per level). Talks to spirits and
     ancestors, from Wisdom. **Ancestors' Ward:** +3 magic defence, 25% less negative-energy damage, and 2% of max MP
     back each turn in battle. Skills:

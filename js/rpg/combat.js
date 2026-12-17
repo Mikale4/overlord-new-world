@@ -23,6 +23,11 @@ const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow',
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
+// A Bard's odds (landOdds): Presence against Magic Defence × over; each point past it is 1/per of the listed chance,
+// the multiplier kept between lo and hi, and the chance never past cap.
+export const BARD_ODDS = { over: 1.5, per: 50, lo: 0.35, hi: 1.5, cap: 0.95 };
+// The longest a succubus's charm or sleep can hold through blows (Beguiling); a longer one breaks on a blow as any other.
+export const HELD_MAX = 6;
 
 export const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
 // "2 Grey Wolves, an Ogre and a Troll": units (or anything with a name) counted by name, in the order first seen.
@@ -1318,7 +1323,7 @@ export class Battle {
       if (amount <= 0) return 0;
     }
     t.hp -= amount;
-    t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot);
+    t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot || s.held); // a blow wakes them (not a succubus's hold)
     // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
     const held = t.hp <= 0 && !o.execute && this.has(t, 'intercede');
     if (held) t.hp = 1;
@@ -1512,6 +1517,19 @@ export class Battle {
     if (this.pen) { const [p, r] = this.statusOddsRaw(src, t, id, ab); return [p, r * 0.5]; } // Penetrate Magic
     return this.statusOddsRaw(src, t, id, ab);
   }
+  // The odds a status lands on a foe, before the caster's Focus: the listed chance, by how the power behind it measures
+  // up to what resists it; less on a boss, or on a foe far above the caster. A Bard's skills (ab.bardic: any a Bard
+  // level can hold, character.js BARD_SKILLS) are a performance, and Presence counts for far more there: each point of
+  // it over half again the foe's Magic Defence adds 2% of the listed chance, up to half as much again (never past 95%);
+  // each point short of it takes 2% off, down to a third.
+  landOdds(src, t, chance, id, ab) {
+    const [pw, rs] = this.statusOdds(src, t, id, ab);
+    let c = ab?.bardic ? chance * clamp(1 + (pw - rs * BARD_ODDS.over) / BARD_ODDS.per, BARD_ODDS.lo, BARD_ODDS.hi)
+      : chance * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
+    if (t.boss) c *= 0.4;
+    if (t.lvl > src.lvl + 10) c *= 0.5;
+    return ab?.bardic ? Math.min(c, BARD_ODDS.cap) : c;
+  }
   statusOddsRaw(src, t, id, ab) {
     const spell = ab.kind === 'spell' || ab.stat || (MAGIC_SCHOOL[ab.school] && (ab.mp || 0) > 0 && !ab.sp);
     if (spell && MAGIC_SCHOOL[ab.school]) return [this.spellPower(src, ab), t.s.mdef];
@@ -1536,23 +1554,26 @@ export class Battle {
     if (BAD.has(id) && this.hostile(src, t) && (ab?.superTier || ab?.irresistible)) { // the world itself bends: only the mightiest stand
       if (!this.rng.chance(chance * (t.boss ? 0.5 : 1))) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     } else if (BAD.has(id) && this.hostile(src, t)) {
-      const [pw, rs] = this.statusOdds(src, t, id, ab);
-      let c = chance * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
-      if (t.boss) c *= 0.4;
-      if (t.lvl > src.lvl + 10) c *= 0.5;
+      let c = this.landOdds(src, t, chance, id, ab);
       if (src.traits?.has('focus') && src === this.cur && !src.moved) c *= 1.25;
+      if (ab?.bardic) c = Math.min(c, BARD_ODDS.cap);
       if (!this.rng.chance(c)) { this.emit({ type: 'resist', uid: t.uid, text: `${t.name} resists.` }); return false; }
     }
     value = this.statusAmount(src, value);
     // a virtuoso's songs ring on a turn longer; a spirit-bound shaman's curses cling a turn longer
     if (ab?.school === 'song' && src.traits?.has('virtuoso') && !BAD.has(id)) turns += 1;
     if (ab?.school === 'spirit' && src.traits?.has('spiritbound') && BAD.has(id)) turns += 1;
-    if ((id === 'charm' || id === 'sleep') && src.beguile && this.hostile(src, t)) turns += src.beguile; // a succubus's charms hold longer
+    // a succubus's charms and sleeps (Beguiling) hold a turn longer, and a blow does not break them: they last every turn
+    // they were given (damage). Never one meant to last the battle out (a World Item's charm is its own thing, above):
+    // one held only for as long as a skill gives, never for good.
+    const beguiled = (id === 'charm' || id === 'sleep') && src.beguile && this.hostile(src, t);
+    if (beguiled) turns += src.beguile;
+    const held = beguiled && turns <= HELD_MAX;
     if ((id === 'poison' || id === 'burn' || id === 'bleed') && value) value = Math.round(value + src.lvl * 0.4);
     const ex = this.stat(t, id);
     const fresh = t === this.cur;
-    if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; if (fresh) ex.fresh = true; }
-    else t.statuses.push({ id, turns, value, src: src.uid, fresh });
+    if (ex) { ex.turns = Math.max(ex.turns, turns); ex.value = Math.max(ex.value || 0, value || 0); ex.src = src.uid; if (fresh) ex.fresh = true; if (held) ex.held = true; }
+    else t.statuses.push({ id, turns, value, src: src.uid, fresh, ...(held ? { held: true } : {}) });
     this.emit({ type: 'status', uid: t.uid, status: id, text: `${t.name}: ${STATUS_NAMES[id] || id}.` });
     if (t.worship && BREAKS.has(id)) this.worshipShaken(t, id); // a prayer or chant broken (rpg/worship.js)
     return true;

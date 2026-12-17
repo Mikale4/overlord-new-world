@@ -225,6 +225,24 @@ Done, and deployed:
   - Tests: `tests/spiritualist.test.mjs`. The undead-heal test in `raceclass.test.mjs` counts only classes an
     undead race can take.
 
+- **Bard: chooses its levels; Presence drives its odds** (owner's request, after a hard Bard Succubus run).
+  - `CLASSES.bard.choose: true`. `character.js choosesFree(cls)`: `pickLevel` needs no Seal of Choice for such a
+    class and spends none (`ui.js takeLevel` says "no dice, no seal"). `rollSlot` lets a `choose` callback return
+    `undefined` to leave a slot to the dice, and marks a choosing class's chosen slots in `c.picked[key]`.
+  - Creation: `ui.js rollStartingSkills` sends a Bard to `chooseStartingSkills` (cards via `choicePop`), and the picks
+    go into the game as `cfg.picks` → `newCharacter({ picks })`.
+  - Older saves / made NPCs: `unchosenSlots(c)`, `slotChoices`, `chooseSlot` (each dice-picked slot once); the
+    Character page shows *Choose the N Bard skills the dice picked* (`chooseDiceSlots`).
+  - Odds: `character.js BARD_SKILLS` (every song a Bard slot can hold, for any race, energy forms included) marks
+    `ABILITIES[id].bardic`. `combat.js landOdds` (shared with `battleai.js landChance`): for `bardic`, chance ×
+    clamp(1 + (Presence − 1.5 × mdef) / 50, 0.35, 1.5), capped at 0.95 (`BARD_ODDS`); else the old curve.
+    `abilityFacts` adds a line on the card.
+- **Succubus holds** (owner's request): a charm or sleep a Beguiling unit (`u.beguile`, the Succubus race) puts on a
+  foe is marked `held` (if it lasts ≤ `HELD_MAX` = 6 turns), and `damage` no longer strips a held one; it ends by
+  its turns or a cure. The AI knows (`statusValue` counts every turn; `heldLoss` sees no break). Test: every
+  charm/sleep in the game is finite and ≤ 3 turns (World Items' "charm" is `worldPower`, a side change, not a status).
+  - Tests: `tests/bard_choice.test.mjs`.
+
 Not started yet, in rough order of what the owner asked about:
 1. The Kingdom's war (the Katze Plains battle) as scenes. Respect the rule about which canon characters can be on
    screen.

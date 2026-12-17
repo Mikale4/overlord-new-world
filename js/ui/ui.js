@@ -629,7 +629,59 @@ export class UI {
     const first = CH.newCharacter({ name: cfg.name, race: cfg.race, cls: cfg.cls, rollSeed: cfg.rollSeed }), rs = CH.rollsTaken(first);
     const keep = () => this.beginGame(st, cfg);
     if (!rs.length) return keep();
+    if (rs.every((r) => CH.choosesFree(r.cls))) return this.chooseStartingSkills(st, cfg, first, rs); // a Bard chooses, no dice
     this.rollPop(first, rs, `${CLASSES[first.classes[cfg.cls] ? cfg.cls : 'fighter'].name} 1`, keep, () => this.rollStartingSkills(st));
+  }
+  // A choosing class's first level (the Bard): what each slot teaches, one slot at a time; Cancel goes back to the
+  // creation screen. The picks go into the game with the character (character.js newCharacter o.picks).
+  chooseStartingSkills(st, cfg, first, rs, picks = {}) {
+    const next = rs.find((r) => !picks[r.id]);
+    if (!next) return this.beginGame(st, { ...cfg, picks });
+    const done = rs.filter((r) => picks[r.id]);
+    this.choicePop({
+      title: `${cfg.name} · ${CLASSES[next.cls].name} 1`,
+      note: `${CLASSES[next.cls].name} · You choose what your first level teaches: no dice.`,
+      chosen: done.map((r) => ABILITIES[CH.slotForm(first, r.cls, picks[r.id])].name),
+      head: `Choose ${done.length + 1} of ${rs.length}`, c: first, cls: next.cls, options: next.options,
+      pick: (x) => this.chooseStartingSkills(st, cfg, first, rs, { ...picks, [next.id]: x }),
+      back: done.length ? () => this.chooseStartingSkills(st, cfg, first, rs, Object.fromEntries(Object.entries(picks).slice(0, -1))) : null,
+    });
+  }
+  // Skills a choosing class's dice picked before (character.js unchosenSlots): choose each, once. Cancel leaves the rest.
+  chooseDiceSlots(c) {
+    const [slot] = CH.unchosenSlots(c);
+    if (!slot) { this.renderTab(); return; }
+    const [cls, id] = slot, now = CH.slotPick(c, cls, id);
+    this.choicePop({
+      title: `${c.name} · ${CLASSES[cls].name}`, note: `${CLASSES[cls].name} · A Bard chooses what each level teaches. The dice chose this one (now: ${ABILITIES[now]?.name || now}): choose it once.`,
+      chosen: [], head: `${CH.unchosenSlots(c).length} left to choose`, c, cls, options: CH.slotChoices(c, cls, id), now,
+      pick: (x) => { CH.chooseSlot(c, cls, id, x); this.g.refreshPlayerModel?.(); this.chooseDiceSlots(c); },
+      done: () => this.renderTab(),
+    });
+  }
+  // One row of choices as cards: o.pick(x) on a card, o.back() on Back, o.done() on Cancel.
+  choicePop(o) {
+    this.popEl?.remove();
+    const p = el('div', 'skillpop rollpop');
+    const card = (x) => {
+      const f = CH.slotForm(o.c, o.cls, x), A = ABILITIES[f];
+      return `<button type="button" class="roll-card" data-pick="${x}"><b>${esc(A.name)}</b><small>${esc(A.kind === 'passive' ? 'passive' : A.kind)}${A.tier ? ' · tier ' + A.tier : ''}${o.now === f ? ' · yours now' : ''}</small><p>${esc(A.desc)}</p></button>`;
+    };
+    p.innerHTML = `<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
+      <h3>${esc(o.title)}</h3><p class="sp-kind">${esc(o.note)}</p>
+      ${o.chosen.length ? `<p>Chosen · ${o.chosen.map(esc).join(', ')}</p>` : ''}
+      <div class="roll-head">${esc(o.head)}</div><div class="roll-cards">${o.options.map(card).join('')}</div>
+      <div class="row">${o.back ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn" data-x>Cancel</button></div></div>`;
+    p.onclick = (e) => {
+      e.stopPropagation();
+      const bt = e.target.closest('button');
+      if (!bt || this.popEl !== p) return;
+      p.remove(); this.popEl = null;
+      if (bt.hasAttribute('data-x')) return o.done?.();
+      if (bt.hasAttribute('data-back')) return o.back();
+      o.pick(bt.dataset.pick);
+    };
+    this.root.appendChild(p); this.popEl = p;
   }
   beginGame(st, cfg) {
     this.g.clearPreview();
@@ -1048,6 +1100,14 @@ export class UI {
       body.appendChild(cx);
       this.bind(cx, '[data-unmake]', () => this.confirmUnmake(c));
     }
+    // A Bard's skills the dice picked (before Bards chose, or made at a higher level): choose each, once
+    const unch = CH.unrolledSlots(c).length ? [] : CH.unchosenSlots(c);
+    if (unch.length) {
+      const ro = el('div', 'row');
+      ro.innerHTML = `<button class="btn" data-choosedice>Choose the ${unch.length} ${esc(CLASSES[unch[0][0]].name)} skill${unch.length > 1 ? 's' : ''} the dice picked</button><small class="muted">A Bard chooses what each level teaches. These were rolled: choose each once.</small>`;
+      body.appendChild(ro);
+      this.bind(ro, '[data-choosedice]', () => this.chooseDiceSlots(c));
+    }
     // Levels taken before skills were rolled: roll them all, once, if the player wants to
     const old = CH.unrolledSlots(c);
     if (old.length) {
@@ -1292,7 +1352,7 @@ export class UI {
     const choose=(picks={})=>{
       const plan=CH.pickLevel(c,cls,inv,picks);
       if (!plan) return show(CH.addClassLevel(c,cls));
-      const {draft,rows,next}=plan;
+      const {draft,rows,next}=plan, free=CH.choosesFree(cls);
       const p=el('div','skillpop rollpop');
       const card=id=>{
         const a=ABILITIES[CH.slotForm(draft,cls,id)];
@@ -1302,10 +1362,10 @@ export class UI {
       const selected=rows.filter(x=>picks[x.id]).map(x=>esc(ABILITIES[CH.slotForm(draft,cls,picks[x.id])].name));
       p.innerHTML=`<div class="sp-card roll-wrap"><button class="sp-x" data-x aria-label="Cancel">${icon('x')}</button>
         <h3>${esc(c.name)} · ${esc(title)}</h3>
-        <p class="sp-kind">Seal of Choice · One seal covers this level. Cancel to keep it.</p>
+        <p class="sp-kind">${free ? `${esc(CLASSES[cls].name)} · You choose what this level teaches: no dice, no seal. Cancel to choose later.` : 'Seal of Choice · One seal covers this level. Cancel to keep it.'}</p>
         ${selected.length?'<p>Chosen · '+selected.join(', ')+'</p>':''}
         ${next?`<div class="roll-head">Choose ${selected.length+1} of ${rows.length}</div>
-          <div class="roll-cards">${next.options.map(card).join('')}</div>`:'<button class="btn primary" data-confirm>Keep · Spend 1 seal</button>'}
+          <div class="roll-cards">${next.options.map(card).join('')}</div>`:`<button class="btn primary" data-confirm>${free ? 'Keep' : 'Keep · Spend 1 seal'}</button>`}
         <div class="row">${selected.length?'<button class="btn" data-back>Back</button>':''}<button class="btn" data-x>Cancel</button></div></div>`;
       p.onclick=e=>{
         e.stopPropagation();

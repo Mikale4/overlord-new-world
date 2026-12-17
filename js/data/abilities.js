@@ -435,7 +435,7 @@ export const STATUS_NAMES = {
 };
 export const STATUS_HELP = {
   sheathed: 'their next melee blow comes from the sheath: +25% damage, +20% critical chance',
-  stun: 'loses their next turn', sleep: 'skips turns until damaged', charm: 'attacks their own side until damaged; leaves yours alone', frozen: 'loses a turn', fear: 'runs away and deals 20% less damage',
+  stun: 'loses their next turn', sleep: 'skips turns until damaged (a succubus\'s sleep lasts its turns, blows or not)', charm: 'attacks their own side until damaged (a succubus\'s charm lasts its turns, blows or not); leaves yours alone', frozen: 'loses a turn', fear: 'runs away and deals 20% less damage',
   root: 'cannot move', slow: 'turns come 40% later, 1 less move', haste: 'turns come 50% sooner, 1 more move', poison: 'takes damage each turn', burn: 'takes fire damage each turn',
   bleed: 'takes damage each turn', regen: 'recovers HP each turn', blind: '−30 accuracy', mark: 'takes 20% more damage', taunt: 'must attack whoever taunted them',
   hidden: 'cannot be targeted from range; next attack is a sneak attack', guarded: 'attacks on them hit the guardian', fortress: 'takes half damage', bless: '+10 accuracy, +10% damage',
@@ -514,6 +514,8 @@ export function abilityFacts(id) {
   if (A.blink) f.push('Teleports you');
   if (A.summonAfter) f.push(`Then summons ${A.summonAfter.n}, ${turnsTxt(A.summonAfter.turns)}`);
   for (const [sid, ch, turns, val] of A.status || []) f.push(`${ch < 1 ? pct(ch) + ' chance: ' : ''}${statusTxt(sid, val)}, ${turnsTxt(turns)}`);
+  // a Bard's skill (character.js BARD_SKILLS): its odds go by Presence (rpg/combat.js landOdds)
+  if (A.bardic && (A.status || []).some(([, ch]) => ch < 1)) f.push('Odds rise with your Presence against their Magic Defence, up to half as much again');
   for (const [sid, , turns, val] of A.selfStatus || []) f.push(`${A.allies ? 'You and allies' : 'You'}: ${statusTxt(sid, val)}, ${turnsTxt(turns)}`);
   if (A.cleanse) f.push(`Cures ${A.cleanse.join(', ')}`);
   if (A.ground) f.push(`${GROUND_NAME[A.ground[0]] || A.ground[0]}, ${turnsTxt(A.ground[1])}`);

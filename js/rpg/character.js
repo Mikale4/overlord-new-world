@@ -12,7 +12,7 @@ import { MONSTERS } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
 import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
-import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS } from '../data/rolls.js';
+import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS, KIN_OF } from '../data/rolls.js';
 import { worshipOf } from '../data/spiritualist.js';
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -49,7 +49,8 @@ export function newCharacter(o) {
   if (o.fixedKit) c.fixedKit = true; // a story character: its classes teach what the story gives it, not a roll
   c.born = { ...attrs }; // the attributes it began with: what is above them was spent from attribute points (refundAttrs)
   if (race.craft) for (const [k, v] of Object.entries(race.craft)) c.skills[k] = Math.round((v - 1) * 40);
-  if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true);
+  // o.picks: what a Bard chose for its first level on the creation screen ({ slot: choice }); the rest to the dice
+  if (o.cls) addClassLevel(c, classAllowed(c.race, o.cls) ? o.cls : 'fighter', true, o.picks ? (id, from) => (from.includes(o.picks[id]) ? o.picks[id] : undefined) : null);
   for (const [s, id] of Object.entries(o.equip || {})) if (id) c.equip[s] = id;
   restore(c);
   return c;
@@ -126,6 +127,17 @@ export function callingSwap(c, id, calling = callingOf(c)) { return (GUN_FORM_OF
 // would otherwise burn it.
 const energyKey = (race) => RACE_ENERGY[race] || (RACES[race]?.undead ? 'death' : null);
 export function raceSwap(c, id) { return ENERGY[energyKey(c.race)]?.swap[id] || id; }
+// Every skill a Bard level can hold, for any people and in any energy's form: Presence drives the odds of each (they
+// are marked bardic: rpg/combat.js landOdds). Only the songs: a slot shared with other classes (Evasion's) stays theirs.
+export const BARD_SKILLS = (() => {
+  const out = new Set();
+  for (const ids of Object.values(CLASSES.bard?.grants || {})) for (const id of ids)
+    for (const race of new Set([...Object.keys(RACES), ...Object.keys(KIN_OF)])) for (const x of poolFor(race, 'bard', id, ABILITIES)) {
+      for (const f of [x, ...Object.values(ENERGY).map((E) => E.swap?.[x])]) if (ABILITIES[f]?.school === 'song') out.add(f);
+    }
+  return out;
+})();
+for (const id of BARD_SKILLS) ABILITIES[id].bardic = true;
 // Whose class features a character gets: its race's, or, for a monster in your service (kept as a person of no race
 // in particular), its own kind's: Hamsuke's, or a beast's (data/raceclass.js KINDS).
 export function featureRace(c) {
@@ -629,10 +641,13 @@ export function rollSlot(c, cls, id, known = new Set(knownAbilities(c)), choose 
   const key = rollKey(cls, id);
   if (!rollsOn(c) || c.rolls?.[key]) return null;
   const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
-  const from = fresh.length ? fresh : options, choice = choose ? choose(id, from, fresh.length) : from[dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
+  // a choose that gives back nothing leaves it to the dice (a new character's picks: only the slots it was shown)
+  const from = fresh.length ? fresh : options, picked = choose ? choose(id, from, fresh.length) : undefined;
+  const choice = picked ?? from[dice(`${c.rollSeed ?? c.id ?? c.name}|${key}`, from.length)];
   if (!from.includes(choice)) throw new Error('Invalid skill choice');
   c.rolls ||= {};
   c.rolls[key] = choice;
+  if (picked != null && choosesFree(cls)) (c.picked ||= {})[key] = 1; // a Bard's own choice, not the dice's
   return { cls, id, options, choice, known: options.filter((x) => !fresh.includes(x)) };
 }
 // A line on what c's kind of people learns differently (data/rolls.js KINS), or '' for humans and their near kin.
@@ -777,8 +792,11 @@ export function addClassLevel(c, id, initial = false, choose = null) {
 
 // Use the normal grant order on a draft. Each selection can change which
 // options are fresh in later slots. No random draw or level payment on cancel.
+// A class that chooses (data/classes.js choose: the Bard) needs no Seal of Choice and spends none.
+export const choosesFree = (cls) => !!CLASSES[cls]?.choose;
 export function pickLevel(c, cls, inv, picks = {}, confirm = false) {
-  if (!invCount(inv,'seal_choice') || !rollsOn(c) || !(c.pendingLevels>0)) return null;
+  const free = choosesFree(cls);
+  if ((!free && !invCount(inv,'seal_choice')) || !rollsOn(c) || !(c.pendingLevels>0)) return null;
   const draft=structuredClone(c), rows=[];
   const r=addClassLevel(draft,cls,false,(id,options,fresh)=>{
     if (fresh>1) rows.push({id,options});
@@ -788,11 +806,43 @@ export function pickLevel(c, cls, inv, picks = {}, confirm = false) {
   const next=rows.find(row=>!row.options.includes(picks[row.id]));
   if (next || !confirm) return {draft,rows,next};
   const byId=new Map(r.rolls.map(x=>[x.id,x.choice]));
-  if (!invRemove(inv,'seal_choice')) return null;
+  if (!free && !invRemove(inv,'seal_choice')) return null;
   return addClassLevel(c,cls,false,id=>byId.get(id));
 }
 
 export const canReroll = r => r.rolls.some(x=>x.options.length-x.known.length>1);
+
+// A choosing class's slots the dice filled (levels taken before the Bard chose, or by a character made at a higher
+// level): each may be chosen once, from the character sheet. [cls, slot] pairs.
+export function unchosenSlots(c) {
+  if (!rollsOn(c)) return [];
+  const out = [];
+  for (const [k, l] of Object.entries(c.classes || {})) {
+    if (!choosesFree(k)) continue;
+    for (const [lv, ids] of Object.entries(CLASSES[k].grants || {})) if (l >= +lv) for (const id of ids) {
+      const key = rollKey(k, id);
+      if (c.rolls?.[key] && !c.picked?.[key] && slotChoices(c, k, id).length > 1) out.push([k, id]);
+    }
+  }
+  return out;
+}
+// What one of them may be chosen from: its options not already known from another slot (this slot's own counts as
+// free), or all of them if every one is.
+export function slotChoices(c, cls, id) {
+  const known = new Set(knownAbilities(c));
+  known.delete(slotPick(c, cls, id));
+  const options = slotOptions(c, cls, id), fresh = options.filter((x) => !known.has(slotForm(c, cls, x)));
+  return fresh.length ? fresh : options;
+}
+// Choose one (unchosenSlots): what it teaches changes to the choice, once. false if it cannot be.
+export function chooseSlot(c, cls, id, choice) {
+  const key = rollKey(cls, id);
+  if (!choosesFree(cls) || !c.rolls?.[key] || c.picked?.[key] || !slotChoices(c, cls, id).includes(choice)) return false;
+  c.rolls[key] = choice;
+  (c.picked ||= {})[key] = 1;
+  clampVitals(c);
+  return true;
+}
 
 // Recalculate only the grants of the most recent level. Never pay XP or
 // attribute points twice, or change the dice used by future levels.

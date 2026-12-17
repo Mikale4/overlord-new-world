@@ -329,11 +329,7 @@ export const BattleAI = {
   },
   // Chance a status lands, as applyStatus works it out.
   landChance(src, t, ch, sid, ab) {
-    const [pw, rs] = this.statusOdds(src, t, sid, ab);
-    let c = ch * clamp(1 - (rs - pw * 0.5) / 60, 0.35, 1.1);
-    if (t.boss) c *= 0.4;
-    if (t.lvl > src.lvl + 10) c *= 0.5;
-    return clamp(c, 0, 1);
+    return clamp(this.landOdds(src, t, ch, sid, ab), 0, 1);
   },
   // What putting status sid on t is worth, in HP.
   statusValue(src, t, sid, ch, turns, val, C, ab) {
@@ -351,8 +347,10 @@ export const BattleAI = {
       const p = this.landChance(src, t, ch, sid, ab), d = this.foeOutput(t, C);
       let v = 0;
       if (sid === 'stun' || sid === 'frozen') v = d * 1.2;
-      else if (sid === 'sleep') v = d * Math.min(turns, 2) * 0.7;
-      else if (sid === 'charm') v = (d + this.turnedBlow(t) * 0.8) * Math.min(turns, 2) * 0.7; // and it strikes its own side
+      // (a blow ends a charm or a sleep early, so only two turns count, and not in full; a succubus's hold through blows,
+      // combat.js applyStatus: every turn of it)
+      else if (sid === 'sleep') v = src.beguile ? d * turns : d * Math.min(turns, 2) * 0.7;
+      else if (sid === 'charm') v = (d + this.turnedBlow(t) * 0.8) * (src.beguile ? turns : Math.min(turns, 2) * 0.7); // and it strikes its own side
       else if (sid === 'fear') v = d * 0.55 * turns;
       else if (sid === 'root') v = t.s.ranged ? d * 0.1 : d * 0.75 * Math.min(turns, 2) * (C.friends.some((f) => cheb(f.x, f.z, t.x, t.z) <= 1) ? 0.4 : 1);
       else if (sid === 'slow') v = d * 0.35 * turns;
@@ -781,7 +779,7 @@ export const BattleAI = {
     const h = held(t);
     if (!h) return 0;
     const turns = Math.min(3, h.turns + (h.fresh ? 1 : 0));
-    const breaks = !kills && (h.id === 'charm' || h.id === 'sleep');
+    const breaks = !kills && (h.id === 'charm' || h.id === 'sleep') && !h.held; // (a succubus's hold does not break)
     let lost = 0;
     if (breaks) {
       // (its blow on each of you, worked out directly: a charmed foe is no foe of yours, combat.js hostile)

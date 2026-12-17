@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 25,
+    "lvl": 26,
     "race": "Ghost",
-    "date": "5th of the Lower Fire Month",
+    "date": "16th of the Lower Fire Month",
     "time": "12:00 am",
-    "day": 5,
-    "real": 1797497315899,
-    "place": "Re-Estize Borderlands",
-    "ver": "mxrbhph8e798e3"
+    "day": 16,
+    "real": 1797497459636,
+    "place": "Arwintar: the Artisans' Quarter",
+    "ver": "mxrbksdw28be3c"
    },
-   "ver": "mxrbhph8e798e3",
-   "real": 1797497315899,
-   "dsha": "8f2efd7044abdf139fcd641b79caa2b0b9d41960"
+   "ver": "mxrbksdw28be3c",
+   "real": 1797497459636,
+   "dsha": "a8d268e75f5e676452170cf551d9cb66bdcb6501"
   },
   "auto2": {
    "meta": {

@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 15,
+    "lvl": 16,
     "race": "Ghost",
     "date": "2nd of the Lower Fire Month",
-    "time": "7:45 pm",
+    "time": "8:13 pm",
     "day": 2,
-    "real": 1797466421209,
-    "place": "E-Rantel",
-    "ver": "mxqt3izd2a6f82"
+    "real": 1797466582285,
+    "place": "Eastern Hills",
+    "ver": "mxqt6z9p4f9bec"
    },
-   "ver": "mxqt3izd2a6f82",
-   "real": 1797466421209,
-   "dsha": "338ac5b1a87c89a19012988984a22df945482c7f"
+   "ver": "mxqt6z9p4f9bec",
+   "real": 1797466582285,
+   "dsha": "2d945b7f216b69e30c264bcea4f33e685d10efd6"
   },
   "auto2": {
    "meta": {

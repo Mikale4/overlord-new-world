@@ -900,6 +900,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       instead: the five level-1 verses (Vicious Mockery, Cutting Verse, Dirge, Honeyed Word, Banshee Note) 1 turn,
       Lullaby 3 (longer than a succubus's 3-turn sleep, so it cannot be chained forever), the rest as before (2 to
       5). Silence still stops a song, and Widen and Silent Magic still work on one.
+    - **No MP from the Bard: Dexterity instead.** Since its songs cost nothing, the Bard class gives no MP (it gave
+      3 a level). Each Bard level grows Dexterity by half a point (was a quarter), so 15 Bard levels give 7
+      Dexterity where they gave 3: better aim, dodging, light-blade damage and a quicker turn.
+      MP for spells from another class or a tome comes from that class, as for anyone else. An older save's Bard
+      levels get their extra Dexterity once when it loads, and MP the class no longer gives is let go.
     - **A Bard chooses.** Every skill and passive a Bard level offers is your choice among its three, with no dice
       and no Seal of Choice: at creation, and at every level up (Cancel keeps the level for later). A Bard whose
       skills were rolled before this (an older save, or a Bard made at a higher level) gets a button on the

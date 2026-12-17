@@ -709,6 +709,13 @@ export class Game {
         if (r && `ranger:${was}` in r) { r[`ranger:${now}`] ??= r[`ranger:${was}`]; delete r[`ranger:${was}`]; }
       }
     }
+    // the Bard's MP a level became Dexterity (character.js GROWTH_FIXES): Bard levels from before get that Dexterity,
+    // and MP the class no longer gives is let go
+    for (const c of [S.player, ...Object.values(S.companions || {})]) {
+      if (!c?.classes || (c.gv || 0) >= CH.GROWTH_V) continue;
+      CH.upgradeGrowth(c);
+      if (c.classes.bard) CH.clampVitals(c);
+    }
     // the Codex of Unmaking gives spent attribute points back now: anyone who read it before that, and is still choosing
     // the levels again, gets theirs back once (character.js refundAttrs; c.born is kept from then on)
     const P = S.player, mid = (c) => c?.classes && !c.born && (c.peak || 0) > CH.totalLevel(c);

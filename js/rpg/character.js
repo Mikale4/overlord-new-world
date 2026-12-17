@@ -40,7 +40,7 @@ export function newCharacter(o) {
   for (const a of ATTRS) attrs[a] = (o.attrs?.[a] ?? ATTR_BASE) + (race.attr[a] || 0);
   const c = {
     id: o.id || uid('c'), name: o.name || 'Traveller', race: o.race || 'human', sex: o.sex || 'm', look: o.look || {},
-    attrs, grow: Object.fromEntries(ATTRS.map((a) => [a, 0])), classes: {}, xp: 0, pendingLevels: 0, attrPoints: 0,
+    attrs, grow: Object.fromEntries(ATTRS.map((a) => [a, 0])), gv: GROWTH_V, classes: {}, xp: 0, pendingLevels: 0, attrPoints: 0,
     learned: [], deeds: {}, karma: o.karma || 0, equip: Object.fromEntries(SLOTS.map((s) => [s, null])),
     skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])), hp: 1, mp: 0, sp: 0, isPlayer: !!o.isPlayer,
     bio: o.bio || '', personality: o.personality || '', tactic: o.tactic || 'balanced', injured: 0,
@@ -554,6 +554,23 @@ export function passiveEffectText(b) {
 }
 
 export function restore(c) { const d = derived(c); c.hp = d.maxHp; c.mp = d.maxMp; c.sp = d.maxSp; }
+// A class whose growth per level changed after people had levels in it (v: the change's number): a character made
+// before it (c.gv below v) gets the difference for the levels it already had, once (game.js loadState, and before
+// its next class level), so its old levels count the same as new ones. The Bard's 3 MP a level became Dexterity:
+// its songs cost no MP (data/classes.js), so the pool went to the hands that play them.
+export const GROWTH_FIXES = [{ v: 1, cls: 'bard', attr: 'dex', was: 0.25 }];
+export const GROWTH_V = Math.max(0, ...GROWTH_FIXES.map((f) => f.v));
+export function upgradeGrowth(c) {
+  if (!c?.classes || !c.grow || (c.gv || 0) >= GROWTH_V) return 0;
+  let n = 0;
+  for (const f of GROWTH_FIXES) {
+    const lv = f.v > (c.gv || 0) ? c.classes[f.cls] || 0 : 0;
+    const d = ((CLASSES[f.cls]?.growth?.[f.attr] || 0) - f.was) * lv;
+    if (d) { c.grow[f.attr] = (c.grow[f.attr] || 0) + d; n += d; }
+  }
+  c.gv = GROWTH_V;
+  return n;
+}
 export function clampVitals(c) { const d = derived(c); c.hp = Math.min(c.hp, d.maxHp); c.mp = Math.min(c.mp, d.maxMp); c.sp = Math.min(c.sp, d.maxSp); }
 
 // ---------------------------------------------------------------------------------------------
@@ -770,6 +787,7 @@ export function addClassLevel(c, id, initial = false, choose = null) {
   const cl = CLASSES[id];
   if (!cl || (cl.tempest && c.id!=='rimuru')) return false;
   if (!initial) { if (c.pendingLevels <= 0) return false; payAttrPoints(c); c.pendingLevels--; } // the level's point, if not paid when it was earned
+  upgradeGrowth(c); // levels from before a class's growth changed are made good first, so the new one counts once
   const before = derived(c), knew = new Set(knownAbilities(c)), was = callingOf(c);
   const prev = totalLevel(c), peak = Math.max(c.peak || 0, prev);
   c.classes[id] = (c.classes[id] || 0) + 1;

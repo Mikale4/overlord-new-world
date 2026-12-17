@@ -155,3 +155,31 @@ test('a Bard\'s songs cost no MP: each has a cooldown instead, and Silence still
   u.cds = {}; u.acted = u.moved = false; u.statuses.push({ id: 'silence', turns: 2 });
   assert.equal(b.canUse(u, id), 'Silenced');
 });
+
+test('the Bard gives no MP: half a point of Dexterity a level in its place, and old Bard levels are made good once', () => {
+  assert.equal(CLASSES.bard.mp || 0, 0);
+  assert.equal(CLASSES.bard.growth.dex, 0.5);
+  const lv = (c, n) => { for (let i = 0; i < n; i++) { c.pendingLevels = 1; CH.addClassLevel(c, 'bard'); } };
+  const c = char('human');
+  const dex0 = CH.effAttrs(c).dex, mp0 = CH.derived(c).maxMp;
+  lv(c, 9); // Bard 10
+  assert.equal(CH.effAttrs(c).dex - dex0, 5, 'Bard 1 to 10: half a point to five whole points');
+  assert.equal(CH.derived(c).maxMp, mp0, 'no MP from the Bard');
+  assert.equal(c.gv, CH.GROWTH_V);
+  assert.equal(CH.upgradeGrowth(c), 0, 'a new character is never credited');
+  // an old save: ten Bard levels grown at a quarter point each, no growth version, MP from the old pool
+  const old = char('human');
+  lv(old, 9);
+  old.grow.dex -= 0.25 * 10; delete old.gv; old.mp = 30;
+  const before = CH.effAttrs(old).dex;
+  assert.equal(CH.upgradeGrowth(old), 2.5);
+  assert.equal(CH.effAttrs(old).dex, CH.effAttrs(c).dex, 'its old levels now count as new ones');
+  assert.ok(CH.effAttrs(old).dex > before);
+  assert.equal(CH.upgradeGrowth(old), 0, 'only once');
+  CH.clampVitals(old);
+  assert.equal(old.mp, CH.derived(old).maxMp, 'MP the class no longer gives is let go');
+  // an old character that levels before it is ever loaded again is made good first, then grows at the new rate
+  const o2 = char('human'); lv(o2, 9); o2.grow.dex -= 2.5; delete o2.gv;
+  lv(o2, 1); lv(c, 1);
+  assert.equal(CH.effAttrs(o2).dex, CH.effAttrs(c).dex);
+});

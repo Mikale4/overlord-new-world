@@ -240,6 +240,12 @@ Done, and deployed:
 - **Bard songs cost no MP** (owner's request): every active in `BARD_SKILLS` has no `mp` and a `cd` (verses 1,
   Lullaby 3, the rest unchanged). `isSpellAb` counts any active of school `'song'` as a spell, so Silence, Widen
   and Silent Magic still apply. `rolls.test.mjs` allows a cost-free song with a cooldown.
+- **Bard MP became Dexterity** (owner's request): `CLASSES.bard` has `mp: 0` and `growth.dex` 0.5 (was 0.25; its
+  growth sum, 1.15, is the highest of the base classes because it replaced a 3-MP-a-level pool). Class growth is
+  baked into `c.grow` as levels are taken, so `character.js GROWTH_FIXES` / `upgradeGrowth(c)` credit old levels
+  with the difference once (`c.gv` < the fix's `v`); `newCharacter` sets `gv: GROWTH_V`, `game.js loadState` runs
+  it for the player and companions (and clamps MP), and `addClassLevel` runs it before a level. To change another
+  class's growth later, add a fix with the next `v`. Test: `bard_choice.test.mjs`.
 - **Succubus holds** (owner's request): a charm or sleep a Beguiling unit (`u.beguile`, the Succubus race) puts on a
   foe is marked `held` (if it lasts ≤ `HELD_MAX` = 6 turns), and `damage` no longer strips a held one; it ends by
   its turns or a cure. The AI knows (`statusValue` counts every turn; `heldLoss` sees no break). Test: every

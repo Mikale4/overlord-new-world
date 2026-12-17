@@ -39,18 +39,18 @@
   "auto": {
    "meta": {
     "name": "Minya",
-    "lvl": 30,
+    "lvl": 32,
     "race": "Ghost",
     "date": "30th of the Lower Fire Month",
-    "time": "10:07 am",
+    "time": "10:12 am",
     "day": 30,
-    "real": 1797498914628,
-    "place": "Proving Ground",
-    "ver": "mxrcfz2c394b39"
+    "real": 1797498974988,
+    "place": "E-Rantel",
+    "ver": "mxrch9n008cd0e"
    },
-   "ver": "mxrcfz2c394b39",
-   "real": 1797498914628,
-   "dsha": "583fae820129d14fdbaffc95f8073cc97af31d21"
+   "ver": "mxrch9n008cd0e",
+   "real": 1797498974988,
+   "dsha": "2cfbfc87f146a20d88229411df9cd535c0b18492"
   },
   "auto2": {
    "meta": {

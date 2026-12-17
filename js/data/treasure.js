@@ -58,10 +58,10 @@ export const WORLD_CHESTS = [
 // Extra things in the dungeon and camp hoards (game.js CHEST_LOOT): always, and added to the random pool.
 export const CACHE_GEAR = {
   goblin_cache: { always: ['hunting_knife'], pool: ['rabbit_foot', 'buckler', 'ember_core'] },
-  bandit_cache: { always: [], pool: ['viper_fang', 'brigandine', 'kite_shield', 'archer_bracers'] },
+  bandit_cache: { always: [], pool: ['viper_fang', 'brigandine', 'kite_shield', 'archer_bracers', 'minstrel_dirk', 'tavern_fiddle'] },
   brain_chest: { always: ['scout_leathers'], pool: ['moonshadow_katana', 'boots_striding'] },
   mine_cache: { always: ['rime_shard'], pool: ['ogre_gauntlets', 'storm_glass', 'steel_sallet', 'spiked_shield'] },
-  crypt_hoard: { always: ['sage_robe'], pool: ['bonebreaker', 'staff_winter', 'spellward_amulet', 'trollblood_ring', 'moonwell_amulet'] },
+  crypt_hoard: { always: ['sage_robe'], pool: ['bonebreaker', 'staff_winter', 'spellward_amulet', 'trollblood_ring', 'moonwell_amulet', 'cittern_wayfarer'] },
 };
 
 // What a monster can drop, added to its loot ([item, chance, min, max]), and what a thief can lift from it in
@@ -84,7 +84,7 @@ export const BOSS_GEAR = {
   death_knight: { loot: [['flamberge', 0.25, 1, 1]], steal: 'spiked_shield' },
   skeletal_dragon: { steal: 'dragon_scale' }, // only ever raised by a necromancer, and summoned things leave nothing behind
   soul_eater: { loot: [['bloodthirst', 0.3, 1, 1]] },
-  vampire_bride: { loot: [['bloodthirst', 0.1, 1, 1]], steal: 'nightveil' },
+  vampire_bride: { loot: [['bloodthirst', 0.1, 1, 1], ['velvet_masque', 0.12, 1, 1]], steal: 'nightveil' },
   eight_edge: { loot: [['nightveil', 0.4, 1, 1]], steal: 'quicksilver_ring' },
 };
 // Gazef Stronoff carries the Kingdom's treasures only from the muster for the Katze Plains (day 150): at Carne the
@@ -140,7 +140,14 @@ export const SHOP_RANKS = {
   armor: [['iron', ['brigandine', 'archer_bracers', 'hunter_recurve']], ['silver', ['scout_leathers', 'ranger_cloak']], ['gold', ['lion_helm', 'elven_longbow']], ['mithril', ['dragonscale_mail']]],
   magic: [['iron', ['ember_core', 'wellspring_ring']], ['silver', ['wand_sparks', 'storm_glass']], ['gold', ['sage_robe', 'spellward_amulet', 'staff_winter']], ['mithril', ['archmage_robe', 'dragon_scale', 'moonwell_amulet']], ['orichalcum', ['archmage_staff', 'sage_diadem']], ['adamantite', ['staff_sage']]],
   temple: [['silver', ['pilgrim_vestments', 'bonebreaker']], ['mithril', ['saint_vestments']]],
-  cloth: [['iron', ['wolfskin_cloak', 'ranger_cloak']], ['gold', ['feather_cloak']]],
+  // the clothier dresses a Bard for the stage (data/gear.js), as well as for the road
+  cloth: [['copper', ['minstrel_doublet', 'motley_cloak']], ['iron', ['wolfskin_cloak', 'ranger_cloak', 'kid_gloves', 'slashed_silks']], ['silver', ['troupe_coat', 'dancing_shoes']],
+    ['gold', ['feather_cloak', 'plumed_hat']], ['platinum', ['court_livery']], ['mithril', ['virtuoso_gloves', 'stage_boots', 'peacock_mantle']]],
+  // the Golden Pavilion in E-Rantel keeps a musicians' gallery, and sells instruments and a Bard's finery to
+  // adventurers its guild rank vouches for; the general store has a plain lute, pipes and a tambourine
+  inn_fine: [['copper', ['lute', 'shepherd_pipes', 'tambourine', 'minstrel_doublet']], ['iron', ['feathered_cap', 'minstrel_dirk', 'tavern_fiddle', 'lyre']],
+    ['silver', ['lute_fine', 'silver_flute']], ['gold', ['troupe_coat', 'cittern_wayfarer', 'tabor']], ['platinum', ['performers_cape', 'cadence_blade', 'travelling_harp']],
+    ['mithril', ['velvet_masque', 'lute_moonwood', 'windsinger_flute']], ['orichalcum', ['maestro_regalia', 'thunderskin_drum', 'starstrung_harp']], ['adamantite', ['swansong_lute', 'golden_voice_circlet']]],
   fence: [['copper', ['viper_fang']], ['silver', ['nightveil', 'boots_striding']]],
   // the Bareares' purple potion once you are known (data/canon_items.js); the red one when Nfirea has finally made it
   alchemy: [['gold', ['potion_purple']], ['adamantite', ['potion_red']]],
@@ -177,7 +184,7 @@ export function spellStock(shopId, rankIdx, rankIndex, day) {
 export const BUILDING_LOOT = {
   smithy: { pool: ['iron_ingot', 'steel_ingot', 'kite_shield', 'steel_sallet', 'brigandine', 'ember_blade', 'spiked_knuckles'], n: [1, 3], coin: [30, 200] },
   magic: { pool: ['mana_potion', 'scroll_magic_arrow', 'ember_core', 'storm_glass', 'wand_sparks', 'spellward_amulet', 'wellspring_ring'], n: [1, 3], coin: [50, 300] },
-  manor: { pool: ['gemstone', 'potion_healing', 'quicksilver_ring', 'spellward_amulet', 'snakestone', 'silk_finery'], n: [1, 3], coin: [200, 900] },
+  manor: { pool: ['gemstone', 'potion_healing', 'quicksilver_ring', 'spellward_amulet', 'snakestone', 'silk_finery', 'feathered_cap', 'lute_fine', 'slashed_silks', 'silver_flute'], n: [1, 3], coin: [200, 900] },
   guild: { pool: ['potion_healing', 'archer_bracers', 'boots_striding', 'snakestone', 'rabbit_foot'], n: [1, 3], coin: [50, 400] },
   barracks: { pool: ['rations', 'gambeson', 'steel_sallet', 'kite_shield', 'brigandine'], n: [1, 3], coin: [20, 150] },
   den: { pool: ['lockpick', 'smoke_pellet', 'viper_fang', 'nightveil', 'dark_salve'], n: [1, 3], coin: [80, 500] },

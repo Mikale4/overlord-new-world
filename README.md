@@ -895,7 +895,29 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Discordant Chord: sonic damage to an area;
     - Enthrall: charms one foe;
     - Crescendo: you and nearby allies are hasted and hit 20% harder.
-    Starts with a dagger, leather and a lute on the back.
+    Starts with a dagger, a minstrel's doublet and a lute on the back.
+    - **A Bard's gear** (this game's own, all invented; data/gear.js, tests/bard_gear.test.mjs). Over thirty pieces
+      from level 1 to the end, all raising Presence:
+      - **Instruments** go in an accessory slot, and you play **one at a time**: a second instrument takes the
+        first one's place, and a second worn by any other road adds nothing. Each family brings its own battle
+        trait, which helps a Bard's songs:
+        - **strings** (lute, fiddle, cittern, Moonwood Lute, Swansong Lute) bring **Encore**: a song with a
+          cooldown of 2 or more comes back a turn sooner, except sleep, charm, stun and fear songs;
+        - **pipes and flutes** (shepherd's pipes, Silver Flute, Windsinger Flute) bring **Carrying Note**: an aimed
+          song reaches one cell further;
+        - **drums** (tambourine, tabor, Thunderskin Drum) bring **Resonance**: a song's ill on a foe lasts a turn
+          longer, never sleep, charm, stun or fear;
+        - **harps** (lyre, Travelling Harp, Starstrung Harp) bring **Harmony**: a song heals 30% more and its
+          regeneration is 30% stronger.
+        Only the lute family is drawn on the back.
+      - **Fine clothes for every slot:** doublet, slashed silks, troupe coat, court livery and the Maestro's
+        Regalia for the body; feathered cap, plumed hat, Velvet Masque (cannot be charmed) and the Golden Voice
+        Circlet for the head; motley cloak, Performer's Cape (cannot be silenced) and Peacock Mantle; kid and
+        virtuoso gloves; dancing shoes and stage boots. Two blades: the Minstrel's Dirk and the Cadence Blade.
+      - **Where:** the Golden Pavilion inn in E-Rantel sells the line, more of it at each guild rank (copper to
+        adamantite); the Clothier sells the clothes by rank; the General store and Village Store sell pipes, a
+        lute and a tambourine. Bandit caches, crypt hoards and burgled manors hide some, and the vampire bride
+        sometimes drops the Velvet Masque. Auto-equip knows a Bard wants the instrument whose trait helps songs.
     - **Songs cost no MP.** Every Bard skill (and each people's version of one) is free to use and has a cooldown
       instead: the five level-1 verses (Vicious Mockery, Cutting Verse, Dirge, Honeyed Word, Banshee Note) 1 turn,
       Lullaby 3 (longer than a succubus's 3-turn sleep, so it cannot be chained forever), the rest as before (2 to

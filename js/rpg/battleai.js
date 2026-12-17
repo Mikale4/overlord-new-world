@@ -17,7 +17,7 @@
 import { ABILITIES, isSpellAb } from '../data/abilities.js';
 import { ITEMS, flaskHurts, flaskDamage } from '../data/items.js';
 import { saviorMul } from '../data/canon_items.js';
-import { traitN, stackChance } from './traits.js';
+import { traitN, stackChance, encoreCut } from './traits.js';
 import { BREAKS } from '../data/spiritualist.js';
 
 const cheb = (ax, az, bx, bz) => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -890,7 +890,7 @@ export const BattleAI = {
       const cds = {};
       for (const o of opts) cds[o.id] = u.cds[o.id] || 0;
       let sp = u.sp - (fa.sp || 0), mp = u.mp - (fa.mp || 0);
-      if (fa.cd) cds[first] = fa.cd + 1;
+      if (fa.cd) cds[first] = fa.cd + 1 - encoreCut(u, fa);
       const list = held.slice();
       for (const [sid, , turns, v] of fa.selfStatus || []) if (LOOK.has(sid)) list.push({ sid, val: val(sid, v), until: turns + (fa.school === 'song' && u.traits.has('virtuoso') ? 1 : 0) });
       const o0 = opts.find((o) => o.id === first);
@@ -907,7 +907,7 @@ export const BattleAI = {
           const d = dmg(o, B);
           if (d > best) { best = d; bo = o; }
         }
-        if (bo) { if (bo.cd) cds[bo.id] = bo.cd + 1; sp -= bo.sp; mp -= bo.mp; }
+        if (bo) { if (bo.cd) cds[bo.id] = bo.cd + 1 - encoreCut(u, ABILITIES[bo.id]); sp -= bo.sp; mp -= bo.mp; }
         const got = Math.min(best, pool);
         total += got * keep ** j;
         pool -= got + others;

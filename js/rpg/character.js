@@ -377,7 +377,9 @@ export function derived(c, ctx = {}) {
     const cl = CLASSES[k]; if (!cl) continue;
     bab += (cl.bab ?? 0.4) * l; hpCls += (cl.hp || 6) * l; mpCls += (cl.mp || 0) * l; spCls += (cl.sp ?? 1) * l;
   }
-  const items = SLOTS.map((s) => ITEMS[c.equip[s]]).filter(Boolean);
+  // one instrument is played at a time (equipProblem): a second on the other strap (an older save) gives nothing
+  const items = [];
+  for (const s of SLOTS) { const it = ITEMS[c.equip[s]]; if (it && !(it.instrument && items.some((x) => x.instrument))) items.push(it); }
   const sum = (k) => items.reduce((s, it) => s + (typeof it[k] === 'number' ? it[k] : 0), 0);
   const cast = casterLevels(c);
   const anyCaster = cast.arcane + cast.divine + cast.nature > 0 || mpCls > 0;
@@ -1108,7 +1110,12 @@ export function slotFor(it, c) {
   if (it.type === 'weapon') return 'main';
   if (it.type === 'shield') return 'off';
   if (it.type === 'armor') return 'body';
-  if (it.type === 'acc') return c && c.equip.acc1 && !c.equip.acc2 ? 'acc2' : 'acc1';
+  if (it.type === 'acc') {
+    // an instrument takes the place of the one already on your back (you play one at a time: equipProblem)
+    const played = it.instrument && c && ['acc1', 'acc2'].find((s) => ITEMS[c.equip[s]]?.instrument);
+    if (played) return played;
+    return c && c.equip.acc1 && !c.equip.acc2 ? 'acc2' : 'acc1';
+  }
   return it.slot || null;
 }
 // Who can wear a person's gear. Golems and other made bodies (c.form) are a separate matter (game.js dressable). A
@@ -1135,6 +1142,10 @@ export function equipProblem(c, id, slot) {
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
   if (it.type === 'shield' && ITEMS[c.equip.main]?.weapon?.two) return 'Your weapon needs both hands';
   if (slot === 'off' && it.type === 'weapon') return offHandProblem(c, id);
+  if (it.instrument) {
+    const s = slot || slotFor(it, c), other = s === 'acc1' ? 'acc2' : s === 'acc2' ? 'acc1' : null;
+    if (other && ITEMS[c.equip[other]]?.instrument) return `You play one instrument at a time: the ${ITEMS[c.equip[other]].name} is already on your back`;
+  }
   return null;
 }
 // Can this weapon go in c's off hand now? (what the item screens offer as "Off hand")
@@ -1218,6 +1229,7 @@ export function itemStats(it, grow = 1) {
   if (it.matk) row('Spell power', signed(it.matk), it.matk);
   if (it.heal) row('Healing power', signed(it.heal), it.heal);
   if (it.pres) row('Presence', signed(it.pres), it.pres);
+  if (it.instrument) row('Instrument', 'one played at a time');
   if (it.mp) row('Max MP', signed(it.mp), it.mp);
   if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`, it.hpPct);
   for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);

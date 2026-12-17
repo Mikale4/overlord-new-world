@@ -246,6 +246,18 @@ Done, and deployed:
   with the difference once (`c.gv` < the fix's `v`); `newCharacter` sets `gv: GROWTH_V`, `game.js loadState` runs
   it for the player and companions (and clamps MP), and `addClassLevel` runs it before a level. To change another
   class's growth later, add a fix with the next `v`. Test: `bard_choice.test.mjs`.
+- **Bard gear line** (owner's request: instruments of every kind, fancy clothes): the last section of
+  `gear.js defineGear`. An item with `instrument: true` is an accessory, and only one counts (`character.js`:
+  `slotFor` swaps it into the instrument's slot, `equipProblem` refuses a second, `derived` skips a second).
+  Each family has a trait in `traits.js`: `encore` (strings; `encoreCut` takes 1 off a song's cooldown ≥ 2,
+  never a `SONG_LOCKS` song; used in `combat.js act` and the `battleai.js` lookahead), `carry` (pipes;
+  `abilityRange` +1 for a numeric-range song), `resonance` (drums; `applyStatus` +1 turn to a song's ill on a
+  hostile, never `SONG_LOCKS`), `harmony` (harps; `HARMONY` ×1.3 on song heals in `spellPower` and song regen
+  in `applyStatus`). `autogear.js SONG_GEAR` scores those traits as Presence for a unit with Bard levels.
+  Sources: `treasure.js SHOP_RANKS.inn_fine` (the Golden Pavilion) and `.cloth`, `society.js` General/Village
+  stores, CACHE_GEAR, BOSS_GEAR `vampire_bride`, BUILDING_LOOT `manor`. Only `vis.back: 'lute'` draws on the
+  body. Test: `bard_gear.test.mjs`. Known gap, not changed: `resist.mental` between 0 and 1 does nothing in
+  battle (no damage is typed 'mental'); only `mental: 0` (immune to charm, fear and sleep) matters.
 - **Succubus holds** (owner's request): a charm or sleep a Beguiling unit (`u.beguile`, the Succubus race) puts on a
   foe is marked `held` (if it lasts ≤ `HELD_MAX` = 6 turns), and `damage` no longer strips a held one; it ends by
   its turns or a cure. The AI knows (`statusValue` counts every turn; `heldLoss` sees no break). Test: every

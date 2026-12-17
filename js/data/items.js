@@ -180,8 +180,8 @@ add('ring_protection', { name: 'Ring of Protection', type: 'acc', slot: 'acc', d
 add('amulet_health', { name: 'Amulet of Vigour', type: 'acc', slot: 'acc', hpPct: 0.12, value: 1500, weight: 0, rarity: 'fine' });
 add('ring_mana', { name: 'Ring of Mana', type: 'acc', slot: 'acc', mp: 12, value: 1300, weight: 0, rarity: 'fine' });
 add('ring_might', { name: 'Ring of Might', type: 'acc', slot: 'acc', attr: { str: 2 }, value: 1400, weight: 0, rarity: 'fine' });
-add('lute', { name: 'Lute', type: 'acc', slot: 'acc', pres: 3, value: 90, weight: 1, vis: { back: 'lute' }, desc: 'A pear-bodied lute of spruce and maple, worn on the back by its strap. A bard sings better with one: Presence +3.' });
-add('lute_fine', { name: 'Imperial Concert Lute', type: 'acc', slot: 'acc', pres: 6, mdef: 1, value: 900, weight: 1, lvl: 8, rarity: 'fine', vis: { back: 'lute' }, desc: 'A lute from an Arwintar luthier, inlaid with mother-of-pearl, whose voice carries over a battlefield. Presence +6.' });
+add('lute', { name: 'Lute', type: 'acc', slot: 'acc', instrument: true, pres: 3, value: 90, weight: 1, vis: { back: 'lute' }, desc: 'A pear-bodied lute of spruce and maple, worn on the back by its strap. A bard sings better with one: Presence +3.' });
+add('lute_fine', { name: 'Imperial Concert Lute', type: 'acc', slot: 'acc', instrument: true, pres: 6, mdef: 1, value: 900, weight: 1, lvl: 8, rarity: 'fine', vis: { back: 'lute' }, desc: 'A lute from an Arwintar luthier, inlaid with mother-of-pearl, whose voice carries over a battlefield. Presence +6.' });
 add('spirit_fetish', { name: 'Spirit Fetish', type: 'acc', slot: 'acc', matk: 2, mdef: 1, value: 110, weight: 0, desc: 'Feathers, a bird skull and knotted cord: a shaman\'s way to the spirits. Spell and Nature power +2, Magic Defence +1.' });
 add('charm_luck', { name: 'Lucky Charm', type: 'acc', slot: 'acc', crit: 3, value: 300, weight: 0 });
 add('holy_symbol', { name: 'Holy Symbol', type: 'acc', slot: 'acc', heal: 3, mdef: 1, value: 120, weight: 0 });

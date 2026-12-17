@@ -26,6 +26,10 @@ export const TRAITS = {
   iaido: { name: 'Drawn Blade', desc: 'You start every battle with your blade in its sheath, and sheathe it again after any turn in which you make no melee blow. Your next melee blow comes from the sheath: +25% damage and +20% critical chance.' },
   steadyaim: { name: 'Steady Aim', desc: 'Weapon shots you take before moving in a turn: +10 accuracy and +10% critical chance.' },
   virtuoso: { name: 'Virtuoso', desc: 'The good things your songs give (courage, haste, rest) last 1 turn longer on everyone they touch.' },
+  encore: { name: 'Encore', desc: 'From a stringed instrument: a song comes back a turn sooner, unless it puts a foe to sleep, charms, stuns or frightens it. A song already ready every other turn stays so.' },
+  carry: { name: 'Carrying Note', desc: 'From a pipe or flute: a song you aim at someone or somewhere reaches 1 cell further.' },
+  resonance: { name: 'Resonance', desc: 'From a drum or tambourine: the ills your songs lay on a foe (weakness, a broken guard, slowness) last 1 turn longer. Never sleep, charm, stun or fear.' },
+  harmony: { name: 'Harmony', desc: 'From a harp or lyre: your healing songs heal 30% more, and the regeneration your songs give is 30% stronger.' },
   spiritbound: { name: 'Spirit-bound', desc: 'Hexes, fear, slow and every other ill your spirits lay on a foe cling to them 1 turn longer.' },
   brew: { name: 'Field Alchemy', desc: 'Potions and salves you use (on yourself or an ally) heal 50% more, and flasks you throw (Alchemist\'s Fire, holy water) hit 25% harder.' },
 };
@@ -133,3 +137,12 @@ export function charAI(classes, ranged) {
   if (['fighter', 'knight', 'paladin', 'samurai'].includes(best)) return 'defender';
   return 'brute';
 }
+
+// A Bard's instruments (data/gear.js), each family its own trait: strings Encore, pipes and flutes Carrying Note,
+// drums Resonance, harps Harmony (combat.js abilityRange, applyStatus, spellPower). None of them lengthens or
+// hastens what takes a foe out of the fight (SONG_LOCKS), so nobody can be kept asleep or charmed for good.
+export const SONG_LOCKS = new Set(['sleep', 'charm', 'stun', 'fear']);
+export const HARMONY = 1.3;
+// Encore: a song's cooldown a turn shorter, for songs of 2 turns or more that lock no foe. Returns the turns taken off
+// (0 or 1); combat.js act and battleai.js's lookahead both use it.
+export const encoreCut = (u, ab) => (ab?.school === 'song' && (ab.cd || 0) >= 2 && u?.traits?.has?.('encore') && !(ab.status || []).some(([s]) => SONG_LOCKS.has(s)) ? 1 : 0);

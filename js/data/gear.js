@@ -175,4 +175,81 @@ export function defineGear(add, W) {
     desc: 'A trident with a weighted net folded at its butt, which a quick fighter throws over a foe\'s legs: a 20% chance with every blow to root them for a turn.' });
   add('laurel_crown', { name: 'Emperor\'s Laurel', type: 'head', slot: 'head', def: 2, mdef: 5, attr: { str: 1, dex: 1, cha: 2 }, value: 40000, weight: 0, lvl: 26, rarity: 'legend',
     desc: 'A crown of gold laurel leaves from the Emperor\'s own hand, the prize of the Emperor\'s Games. Strength +1, Dexterity +1, Charisma +2.' });
+
+  // ---------------------------------------------------------------- a Bard's gear, beginner to end: all invented
+  // Presence (pres) is what every song is sung with and what a Bard's odds rest on (rpg/combat.js landOdds). An
+  // instrument (instrument: true) goes in an accessory slot, and you play one at a time (character.js equipProblem).
+  // Each family has its own battle trait (rpg/traits.js): strings Encore (a song back a turn sooner), pipes and
+  // flutes Carrying Note (an aimed song reaches a cell further), drums Resonance (a song's ills on a foe last a turn
+  // longer), harps Harmony (healing songs and song regeneration 30% stronger); none of them touches sleep, charm, stun
+  // or fear. Lutes and the cittern are drawn on the back (vis.back); the rest are carried at the belt or in a case,
+  // not drawn. And a Bard dresses for the stage: fine clothes for every slot. Where each is found: data/treasure.js
+  // (the Golden Pavilion in E-Rantel keeps a musicians' gallery; the clothier, the general store and some hoards).
+  add('minstrel_doublet', { name: 'Minstrel\'s Doublet', type: 'armor', slot: 'body', def: 2, wc: 'light', eva: 1, pres: 2, value: 140, weight: 1, lvl: 1, vis: { armor: 'leather', armorCol: 0x7a2a3a },
+    desc: 'Quilted wine-red wool with slashed sleeves, cut to leave the arms free for the strings. Presence +2, +1 Evasion.' });
+  add('feathered_cap', { name: 'Feathered Cap', type: 'head', slot: 'head', def: 1, pres: 2, attr: { cha: 1 }, value: 520, weight: 0, lvl: 4, rarity: 'fine',
+    desc: 'A soft cap with a long pheasant feather, worn at an angle. People look twice: Charisma +1, Presence +2.' });
+  wpn('minstrel_dirk', 'dagger', { name: 'Minstrel\'s Dirk', dmg: [3, 7], w: { crit: 12 }, pres: 2, value: 850, lvl: 5, rarity: 'fine', vis: { weapon: 'dagger', metal: 'steel' },
+    desc: 'A slim dirk with a pommel cast as a little bell, for the singer who has to make their own way home. Presence +2, +12% critical chance.' });
+  add('troupe_coat', { name: 'Troupe-master\'s Coat', type: 'armor', slot: 'body', def: 6, wc: 'light', eva: 3, mdef: 2, pres: 5, value: 4600, weight: 2, lvl: 12, rarity: 'fine', vis: { armor: 'leather', armorCol: 0x2a3a6a },
+    desc: 'A long blue coat with brass buttons and boiled-leather panels sewn under the lining: the coat of someone who leads a company of players from town to town. Presence +5, +3 Evasion, Magic Defence +2.' });
+  add('cittern_wayfarer', { name: 'Wayfarer\'s Cittern', type: 'acc', slot: 'acc', instrument: true, pres: 9, mdef: 2, mods: { traits: ['encore'] }, value: 7200, weight: 1, lvl: 14, rarity: 'fine', vis: { back: 'lute' },
+    desc: 'A small, bright-voiced cittern of the road, quick to tune and hard to break. Presence +9, Magic Defence +2, and Encore: a song that does not put a foe to sleep, charm, stun or frighten it comes back a turn sooner.' });
+  add('performers_cape', { name: 'Performer\'s Half-cape', type: 'cloak', slot: 'cloak', def: 1, eva: 3, mdef: 2, pres: 4, mods: { immune: ['silence'] }, value: 9500, weight: 0, lvl: 16, rarity: 'fine',
+    desc: 'A short cape lined in gold silk, thrown back from one shoulder. Something in the weave keeps the voice clear: you cannot be Silenced. Presence +4, +3 Evasion.' });
+  wpn('cadence_blade', 'shortsword', { name: 'Cadence', dmg: [9, 17], w: { crit: 10, acc: 6 }, pres: 5, value: 24000, lvl: 20, rarity: 'rare', vis: { weapon: 'sword', metal: 'mithril' },
+    desc: 'A mithril short sword whose blade hums a note when it cuts the air, and a different one with every blow. A duelling singer\'s blade: Presence +5, +6 accuracy, +10% critical chance.' });
+  add('velvet_masque', { name: 'Velvet Masque', type: 'head', slot: 'head', mdef: 4, pres: 5, mods: { immune: ['charm'] }, value: 24000, weight: 0, lvl: 22, rarity: 'rare',
+    desc: 'A half-mask of black velvet stitched with silver thread, from the masked balls of the great houses. Behind it nobody can work on you: you cannot be Charmed. Presence +5, Magic Defence +4.' });
+  add('lute_moonwood', { name: 'Moonwood Lute', type: 'acc', slot: 'acc', instrument: true, pres: 13, mdef: 3, mods: { traits: ['encore'], presPct: 0.05 }, value: 30000, weight: 1, lvl: 24, rarity: 'rare', vis: { back: 'lute' },
+    desc: 'A lute of pale wood from trees that grow only where moonlight falls on water. Its notes hang in the air after the string is still. Presence +13 and 5% more, Magic Defence +3, and Encore.' });
+  add('maestro_regalia', { name: 'Maestro\'s Regalia', type: 'armor', slot: 'body', def: 12, wc: 'light', eva: 6, mdef: 6, pres: 10, attr: { cha: 2 }, value: 110000, weight: 2, lvl: 32, rarity: 'legend', vis: { armor: 'leather', armorCol: 0x3a1a4a },
+    desc: 'Purple and black brocade over mithril-linked leather: what a singer wears who has played before kings and been paid in land. Charisma +2, Presence +10, +6 Evasion, Magic Defence +6.' });
+  add('swansong_lute', { name: 'Swansong Lute', type: 'acc', slot: 'acc', instrument: true, pres: 18, mdef: 5, mods: { traits: ['encore'], presPct: 0.1, immune: ['silence'] }, value: 125000, weight: 1, lvl: 34, rarity: 'legend', vis: { back: 'lute' },
+    desc: 'A black lute with a single white string among the gut ones, which nobody has ever heard break. Presence +18 and 10% more, Magic Defence +5, Encore, and nothing can Silence you while it is on your back.' });
+
+  // the other instruments: fiddle (strings), pipes and flutes, tambourine and drums, lyre and harps
+  const instr = (id, o) => add(id, { type: 'acc', slot: 'acc', instrument: true, weight: 1, ...o });
+  instr('tavern_fiddle', { name: 'Tavern Fiddle', pres: 4, eva: 1, value: 260, lvl: 5,
+    desc: 'A scuffed fiddle and a bow with half its hair, the voice of every taproom dance. Presence +4, +1 Evasion. (Strings, but a plain one: no Encore.)' });
+  instr('shepherd_pipes', { name: 'Shepherd\'s Pipes', pres: 2, mods: { traits: ['carry'] }, value: 45, lvl: 1,
+    desc: 'Seven reeds of different lengths bound with twine. A thin, bright sound that carries across a valley: Presence +2, and Carrying Note (a song you aim reaches 1 cell further).' });
+  instr('silver_flute', { name: 'Silver Flute', pres: 6, mdef: 1, mods: { traits: ['carry'] }, value: 2600, lvl: 10, rarity: 'fine',
+    desc: 'A transverse flute of silver with keys of brass, made in the Empire. Presence +6, Magic Defence +1, and Carrying Note.' });
+  instr('windsinger_flute', { name: 'Windsinger Flute', pres: 12, mdef: 2, mods: { traits: ['carry'], presPct: 0.05 }, value: 29000, lvl: 26, rarity: 'rare',
+    desc: 'A long flute of pale bone with holes no human hand bored. Played on a hill, the wind takes up the tune and carries it on. Presence +12 and 5% more, Magic Defence +2, and Carrying Note.' });
+  instr('tambourine', { name: 'Tambourine', pres: 2, eva: 1, mods: { traits: ['resonance'] }, value: 70, lvl: 3,
+    desc: 'A hoop of goatskin with brass jingles, shaken and struck on the hip. Presence +2, +1 Evasion, and Resonance (the ills your songs lay on a foe last 1 turn longer).' });
+  instr('tabor', { name: 'Tabor and Stick', pres: 7, def: 1, mods: { traits: ['resonance'] }, value: 4200, lvl: 12, rarity: 'fine',
+    desc: 'A small drum hung from the shoulder and beaten with one stick while the other hand plays. Soldiers fall into step with it: Presence +7, Defence +1, and Resonance.' });
+  instr('thunderskin_drum', { name: 'Thunderskin Drum', pres: 12, def: 2, hpPct: 0.05, mods: { traits: ['resonance'], presPct: 0.05 }, value: 34000, lvl: 28, rarity: 'rare',
+    desc: 'A war drum headed with the hide of something that lived in storms. Every beat lands in the chest. Presence +12 and 5% more, Defence +2, Max HP +5%, and Resonance.' });
+  instr('lyre', { name: 'Lyre', pres: 4, mods: { traits: ['harmony'] }, value: 420, lvl: 6,
+    desc: 'A small lyre of horn and boxwood, the oldest of the healing instruments. Presence +4, and Harmony (healing songs heal 30% more; song regeneration 30% stronger).' });
+  instr('travelling_harp', { name: 'Travelling Harp', pres: 9, mdef: 2, mods: { traits: ['harmony'] }, value: 9800, lvl: 16, rarity: 'fine',
+    desc: 'A knee harp of maple in a fitted leather case, strung with silver wire. Presence +9, Magic Defence +2, and Harmony.' });
+  instr('starstrung_harp', { name: 'Star-strung Harp', pres: 17, mdef: 5, mods: { traits: ['harmony'], presPct: 0.1 }, value: 120000, lvl: 32, rarity: 'legend',
+    desc: 'A harp whose strings glow faintly in the dark, like the stars they are said to be drawn from. Wounds close while it plays. Presence +17 and 10% more, Magic Defence +5, and Harmony.' });
+
+  // fine clothes for the stage, every slot
+  add('motley_cloak', { name: 'Patchwork Motley Cloak', type: 'cloak', slot: 'cloak', def: 1, eva: 1, pres: 2, value: 90, weight: 1, lvl: 3,
+    desc: 'A cloak of a hundred bright patches, each, its owner will tell you, from a town where they played. Presence +2, +1 Evasion.' });
+  add('kid_gloves', { name: 'Kid-leather Gloves', type: 'hands', slot: 'hands', acc: 3, crit: 1, pres: 1, value: 380, weight: 0, lvl: 6,
+    desc: 'Gloves so thin you can feel a string through them, dyed saffron. Quick fingers on a fret or a hilt: +3 accuracy, +1% critical chance, Presence +1.' });
+  add('slashed_silks', { name: 'Slashed Silks', type: 'armor', slot: 'body', def: 1, wc: 'cloth', eva: 2, pres: 3, attr: { cha: 1 }, value: 900, weight: 1, lvl: 6, rarity: 'fine', silk: true, vis: { armor: 'fine', armorCol: 0x8a1a4a },
+    desc: 'A silk shirt and puffed breeches slashed to show a second colour underneath, the height of fashion in the capital. Charisma +1, Presence +3, +2 Evasion.' });
+  add('dancing_shoes', { name: 'Buckled Dancing Shoes', type: 'feet', slot: 'feet', def: 1, eva: 3, pres: 1, value: 650, weight: 0, lvl: 8, rarity: 'fine',
+    desc: 'Red-heeled shoes with silver buckles, made for a reel on a tavern table. +3 Evasion, Presence +1.' });
+  add('plumed_hat', { name: 'Plumed Velvet Hat', type: 'head', slot: 'head', def: 1, mdef: 2, pres: 4, attr: { cha: 1 }, value: 3200, weight: 0, lvl: 14, rarity: 'fine',
+    desc: 'A wide hat of plum velvet with an ostrich plume that sweeps the floor when you bow. Charisma +1, Presence +4, Magic Defence +2.' });
+  add('court_livery', { name: 'Court Minstrel\'s Livery', type: 'armor', slot: 'body', def: 3, wc: 'cloth', eva: 4, mdef: 4, pres: 7, attr: { cha: 1 }, value: 21000, weight: 1, lvl: 20, rarity: 'rare', silk: true, vis: { armor: 'fine', armorCol: 0x1a3a7a },
+    desc: 'Damask in a great house\'s colours with gold braid at the cuffs, given to the musician a lord keeps. Charisma +1, Presence +7, +4 Evasion, Magic Defence +4.' });
+  add('virtuoso_gloves', { name: 'Virtuoso\'s Silk Gloves', type: 'hands', slot: 'hands', acc: 5, crit: 3, eva: 2, pres: 3, value: 22000, weight: 0, lvl: 24, rarity: 'rare',
+    desc: 'Fingerless gloves of black silk with pearl buttons at the wrist. Hands that never miss a note: +5 accuracy, +3% critical chance, +2 Evasion, Presence +3.' });
+  add('stage_boots', { name: 'Velvet Stage Boots', type: 'feet', slot: 'feet', def: 2, eva: 5, pres: 3, mods: { move: 1 }, value: 26000, weight: 0, lvl: 26, rarity: 'rare',
+    desc: 'Soft boots of midnight velvet, turned down at the knee, that never squeak on a stage. +1 Move, +5 Evasion, Presence +3.' });
+  add('peacock_mantle', { name: 'Peacock Mantle', type: 'cloak', slot: 'cloak', def: 2, eva: 4, mdef: 4, pres: 6, attr: { cha: 1 }, value: 33000, weight: 0, lvl: 28, rarity: 'rare',
+    desc: 'A mantle of green and blue silk sewn all over with peacock eyes, which seem to look back at whoever looks at you. Charisma +1, Presence +6, +4 Evasion, Magic Defence +4.' });
+  add('golden_voice_circlet', { name: 'Circlet of the Golden Voice', type: 'head', slot: 'head', mdef: 6, pres: 8, attr: { cha: 2 }, mods: { presPct: 0.05 }, value: 115000, weight: 0, lvl: 34, rarity: 'legend',
+    desc: 'A thin circlet of gold that hums when you sing, as if it were singing too. Charisma +2, Presence +8 and 5% more, Magic Defence +6.' });
 }

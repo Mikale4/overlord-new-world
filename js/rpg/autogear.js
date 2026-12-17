@@ -39,7 +39,7 @@ export const PROFILES = {
   arcanist: { name: 'Arcane caster', desc: 'Spell power and MP; no armour that spoils casting.', w: W({ matk: 3, mp: 1.5, mdef: 0.8, hp: 0.8, def: 0.4, eva: 0.4, sustain: 1, fail: 2, resist: 0.4 }) },
   healer: { name: 'Healer', desc: 'Healing power and MP, and lasting the fight.', w: W({ heal: 3, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.6, eva: 0.4, sustain: 1, pres: 0.3, fail: 2, resist: 0.4 }) },
   druid: { name: 'Nature caster', desc: 'Nature power and healing, MP to cast them.', w: W({ natk: 2.5, heal: 1, mp: 1.5, mdef: 0.8, hp: 0.9, def: 0.5, eva: 0.4, sustain: 1, fail: 2, resist: 0.4 }) },
-  bard: { name: 'Bard', desc: 'Presence for songs and words, then staying alive.', w: W({ pres: 3, mp: 1, hp: 0.8, def: 0.5, eva: 0.6, atk: 0.5, mdef: 0.5, sustain: 0.6, fail: 1 }) },
+  bard: { name: 'Bard', desc: 'Presence for songs and words, then staying alive.', w: W({ pres: 3, mp: 0.3, hp: 0.8, def: 0.5, eva: 0.7, atk: 0.6, mdef: 0.5, sustain: 0.6, fail: 1 }) },
   balanced: { name: 'Balanced', desc: 'A little of everything.', w: W({ atk: 1.5, def: 1, mdef: 0.7, eva: 0.7, hp: 1, mp: 0.5, matk: 0.7, natk: 0.4, heal: 0.4, pres: 0.3, move: 0.8, sustain: 0.8, resist: 0.5, fort: 0.4, fail: 0.5 }) },
 };
 // The profile a character's classes call for.
@@ -54,6 +54,9 @@ export function autoProfile(c, d = CH.derived(c)) {
   if (st === 'defender') return 'tank';
   return 'striker';
 }
+// What a Bard's instrument traits are worth, in Presence: a song back sooner most of all.
+const SONG_GEAR = { encore: 6, carry: 4, resonance: 4, harmony: 4 };
+const songGear = (traits = []) => [...new Set(traits)].reduce((s, t) => s + (SONG_GEAR[t] || 0), 0);
 // The measures a profile weighs, read off a derived sheet.
 export function statVector(c, d) {
   const h = CH.hitDamage(d, true), avg = (h[0] + h[1]) / 2 + (d.extra ? d.extra[1] : 0); // World Savior as it has grown
@@ -65,7 +68,8 @@ export function statVector(c, d) {
   // each kind of damage taken: 1 is normal, 0.5 half, 0 none, below 0 healed by it
   const resist = Object.values(d.resist || {}).reduce((s, v) => s + clamp(1 - v, -1, 1.5), 0) * 4 + (d.immune?.length || 0) * 1.5;
   return {
-    atk, def: d.def, mdef: d.mdef, eva: d.eva, hp: d.maxHp / 8, mp: d.maxMp / 8, matk: d.matk, natk: d.natk, heal: d.heal, pres: d.pres, fort: d.fort,
+    // an instrument's trait (rpg/traits.js) is worth Presence to someone with songs to sing
+    atk, def: d.def, mdef: d.mdef, eva: d.eva, hp: d.maxHp / 8, mp: d.maxMp / 8, matk: d.matk, natk: d.natk, heal: d.heal, pres: d.pres + (c.classes?.bard ? songGear(d.traits) : 0), fort: d.fort,
     move: d.move * 2, range: d.ranged ? 4 + d.range : 0, sustain: ((d.regen || 0) + (d.mpRegen || 0) + (d.drain || 0) * 0.5 + (d.counter || 0) * 0.5) * 100,
     resist, disguise: CH.disguiseLevel(c) * 10, fail: -(d.castFail || 0) * 100,
   };

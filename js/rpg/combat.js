@@ -6,7 +6,7 @@ import { MONSTERS, monsterStats, monsterXP, rollLoot } from '../data/monsters.js
 import { RACES } from '../data/races.js';
 import { derived, actives, passives, totalLevel, chargesLeft, spendCharge, xpToNext, noHands, heldText } from './character.js';
 import { RNG, clamp } from '../core/math.js';
-import { charTraits, monsterTraits, charAI, traitN, stackChance, HAND_TRAITS } from './traits.js';
+import { charTraits, monsterTraits, charAI, traitN, stackChance, HAND_TRAITS, encoreCut, SONG_LOCKS, HARMONY } from './traits.js';
 import { BattleAI } from './battleai.js';
 import { Worship } from './worship.js';
 import { BREAKS } from '../data/spiritualist.js';
@@ -708,6 +708,7 @@ export class Battle {
     if (ab.range === 'weapon') return [u.s.minRange || 0, u.s.range];
     if (ab.target === 'self' && !ab.range) return [0, 0];
     if (ab.worship === 'prayer' && u.wor?.far) return [0, (ab.range ?? 1) + u.wor.far]; // Far Prayer (rpg/worship.js)
+    if (ab.school === 'song' && typeof ab.range === 'number' && u.traits?.has('carry')) return [0, ab.range + 1]; // a pipe or flute's Carrying Note
     return [0, ab.range ?? 1];
   }
   canUse(u, id) {
@@ -870,7 +871,7 @@ export class Battle {
       const cells = this.targetCells(u, id);
       if (!cells.some(([x, z]) => x === tx && z === tz)) return false;
       u.mp -= ab.mp || 0; u.sp -= ab.sp || 0;
-      if (ab.cd) u.cds[id] = ab.cd + 1;
+      if (ab.cd) u.cds[id] = ab.cd + 1 - encoreCut(u, ab);
       if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
     }
     if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell
@@ -1505,7 +1506,7 @@ export class Battle {
     if (ab?.school === 'worship') return (u.s.worship || 0) * emp * (this.wl?.u === u ? this.wl.rap : 1); // a Spiritualist's: Worship power (Rapture as it lands)
     if (ab?.stat === 'heal' || ab?.school === 'divine') return u.s.heal * emp;
     if (ab?.school === 'nature' || ab?.school === 'spirit') return (u.s.natk ?? u.s.matk) * emp;
-    if (ab?.school === 'song') return (u.s.pres ?? u.s.matk) * emp; // a bard's songs: Presence
+    if (ab?.school === 'song') return (u.s.pres ?? u.s.matk) * emp * (ab.kind === 'heal' && u.traits?.has('harmony') ? HARMONY : 1); // a bard's songs: Presence (a harp's Harmony: healing songs)
     return u.s.matk * emp;
   }
   // What a status put on a foe is driven by, and what resists it: [power, resistance].
@@ -1563,6 +1564,10 @@ export class Battle {
     // a virtuoso's songs ring on a turn longer; a spirit-bound shaman's curses cling a turn longer
     if (ab?.school === 'song' && src.traits?.has('virtuoso') && !BAD.has(id)) turns += 1;
     if (ab?.school === 'spirit' && src.traits?.has('spiritbound') && BAD.has(id)) turns += 1;
+    // a drum's Resonance: the ills a song lays on a foe last a turn longer (never what takes them out of the fight);
+    // a harp's Harmony: the regeneration a song gives is stronger
+    if (ab?.school === 'song' && src.traits?.has('resonance') && BAD.has(id) && !SONG_LOCKS.has(id) && this.hostile(src, t)) turns += 1;
+    if (ab?.school === 'song' && src.traits?.has('harmony') && id === 'regen' && value) value *= HARMONY;
     // a succubus's charms and sleeps (Beguiling) hold a turn longer, and a blow does not break them: they last every turn
     // they were given (damage). Never one meant to last the battle out (a World Item's charm is its own thing, above):
     // one held only for as long as a skill gives, never for good.

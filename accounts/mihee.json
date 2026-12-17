@@ -5,8 +5,20 @@
  "created": 1797413232352,
  "slots": {
   "1": {
-   "deleted": true,
-   "real": 1797465527435
+   "meta": {
+    "name": "Minya",
+    "lvl": 13,
+    "race": "Ghost",
+    "date": "2nd of the Lower Fire Month",
+    "time": "12:59 pm",
+    "day": 2,
+    "real": 1797465621752,
+    "place": "Sunken Crypt",
+    "ver": "mxqsme48444937"
+   },
+   "ver": "mxqsme48444937",
+   "real": 1797465621752,
+   "dsha": "54299f6aabebbf797f29c217f4d519ff16984653"
   },
   "2": {
    "meta": {

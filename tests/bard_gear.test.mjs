@@ -120,6 +120,32 @@ test('a Bard holds only an instrument and wears only a Bard\'s gear; anyone else
   assert.equal(CH.equipProblem(f, 'longsword_iron'), null);
 });
 
+test('anything worn that raises Presence (Presence, Charisma, a share of it) is a Bard\'s gear too; what is held stays an instrument', () => {
+  const c = bard(30);
+  const ups = Object.entries(ITEMS).filter(([, it]) => CH.raisesPresence(it) && !it.temper && !it.base && it.type !== 'weapon' && it.type !== 'shield').map(([id]) => id);
+  for (const id of ['silk_finery', 'victors_wreath', 'royal_tabard', 'laurel_crown', 'christmas_costume', 'beach_swimsuit']) assert.ok(ups.includes(id), `${id} raises Presence`);
+  for (const id of ups) assert.notEqual(CH.equipProblem(c, id), CH.BARD_ONLY, `${id} raises Presence: a Bard can wear it`);
+  for (const id of ['silk_finery', 'victors_wreath', 'royal_tabard', 'laurel_crown', 'christmas_costume', 'beach_swimsuit']) assert.equal(CH.equipProblem(c, id), null, id);
+  // the window that offers it says so, and wearing it counts (Silk Finery: Charisma +2)
+  const was = CH.derived(c).pres;
+  wear(c, 'silk_finery');
+  assert.equal(c.equip.body, 'silk_finery');
+  assert.ok(CH.derived(c).pres > was, 'Silk Finery raises the Bard\'s Presence');
+  assert.deepEqual(CH.bardMisfits(c), [], 'nothing to take off');
+  assert.ok(CH.itemStats(ITEMS.silk_finery).some((r) => /Bard/.test(r.label) && /can wear/.test(r.value)), 'the item says a Bard can wear it');
+  // Presence or not, what is not a Bard's still comes off (leather, a helm); nothing but an instrument in the hands
+  for (const id of ['leather_armor', 'iron_helm', 'longsword_iron', 'buckler']) assert.equal(CH.equipProblem(c, id), CH.BARD_ONLY, id);
+  assert.equal(CH.bardGear({ type: 'weapon', attr: { cha: 2 } }), false, 'a blade that raised Presence would still not be an instrument');
+  // a Bard taking a first level keeps the Presence pieces on
+  const f = CH.newCharacter({ name: 'F', race: 'human', cls: 'fighter', isPlayer: true });
+  for (let i = 1; i < 5; i++) { f.pendingLevels = 1; CH.addClassLevel(f, 'fighter'); }
+  const inv = wear(f, 'silk_finery', 'victors_wreath', 'longsword_iron');
+  f.pendingLevels = 1; CH.addClassLevel(f, 'bard');
+  assert.deepEqual(CH.bardStrip(f, inv), ['longsword_iron']);
+  assert.equal(f.equip.body, 'silk_finery');
+  assert.equal(f.equip.head, 'victors_wreath');
+});
+
 test('taking a first Bard level: what is not a Bard\'s gear comes off, and while on it would count for nothing', () => {
   const f = CH.newCharacter({ name: 'F', race: 'human', cls: 'fighter', isPlayer: true });
   for (let i = 1; i < 6; i++) { f.pendingLevels = 1; CH.addClassLevel(f, 'fighter'); }

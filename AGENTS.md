@@ -260,6 +260,11 @@ Done, and deployed:
     inv)` move non-Bard gear to the pack. `ui.js takeLevel` asks in a popup before a character's first Bard level
     and strips on accepting; `newCharacter` and `kits.js startingKit` give a Bard only Bard gear (a lute in hand,
     unless the body has no hands: dragon, magical beast).
+  - **Presence gear counts** (owner's fix: "any other equipment that increases presence, a bard can wear").
+    `items.js raisesPresence(it)` (pres > 0, attr.cha > 0 or mods.presPct > 0) and `bardGear(it)` (`it.bard`, or
+    raises Presence and is not a weapon or shield) are the one test; `bardRefuses`, `bardMisfits` and `kits.js`
+    use `bardGear`, never `it.bard` directly. `itemStats` shows "Bard's gear: a Bard can wear it" on such pieces.
+    The def/mdef caps the test pins are for the `bard: true` line only (a Laurel Crown has mdef 5 and is allowed).
   - The one-time refund, `upgradeBard(c)` (`c.bv` < `BARD_V`): hands back every Bard level, and any `only` class
     held by someone it isn't for, as `pendingLevels` (subtracting class growth, clearing that class's `cls:` rolls
     and picks), returns `{bard, other, codex}` (codex: Bard plus another non-racial job class). `game.js loadState`

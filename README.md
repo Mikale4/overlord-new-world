@@ -901,6 +901,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
       slot, body, head, hands, feet, cloak and both accessories. They may still take levels in any class they
       like; what they wear is what the rule limits. Anything else left on a Bard counts for nothing in battle
       or on the stat screens (a sword strikes as bare hands), and cannot be put on.
+      - **Presence counts as a Bard's gear.** Anything worn that raises Presence, by Presence itself, by
+        Charisma (which Presence is drawn from) or by a share of Presence, is fit for a Bard too, whatever it was
+        made as: Silk Finery, a Victor's Wreath, a Royal Tabard, a Laurel Crown, the Christmas Costume, the Beach
+        Swimsuit. Its window says "a Bard can wear it: it raises Presence". What is held stays an instrument: a
+        weapon or shield counts only if it is of the Bard's line.
       - **Taking up the Bard:** a character's first Bard level (a level-15 Fighter, say) first asks in a
         popup, listing what will come off. Accepting takes the level and puts everything that is not a Bard's
         gear back in the pack. Companions and NPCs follow the same rule.

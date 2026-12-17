@@ -6,7 +6,7 @@ import { ABILITIES, SPELL_TIER_CASTER_LEVEL } from '../data/abilities.js';
 import { FAMILY, RACE_CLASS, RACE_ENERGY, ENERGY, rcId, KINDS, MONSTER_KIND } from '../data/raceclass.js';
 import { TRAITS, charTraits, traitCounts } from './traits.js';
 import { CALLING_OF_FAMILY, FORM_OF, GUN_FORM_OF } from '../data/callings.js';
-import { ITEMS, WEAPONS, TIER_NAMES } from '../data/items.js';
+import { ITEMS, WEAPONS, TIER_NAMES, bardGear, raisesPresence } from '../data/items.js';
 import { CALORIC_ASKS, EXCHANGE_RATE, saviorMul } from '../data/canon_items.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as AF from '../data/affixes.js';
@@ -20,13 +20,15 @@ export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitutio
 export const SLOTS = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];
 export const SLOT_NAMES = { main: 'Main hand', off: 'Off hand', body: 'Body', head: 'Head', hands: 'Hands', feet: 'Feet', cloak: 'Cloak', acc1: 'Accessory', acc2: 'Accessory' };
 // The Bard's rule (owner's): a character with even one Bard level holds only an instrument (two-handed) and wears only
-// a Bard's gear (data/gear.js, bard: true), whatever other classes they have. Taking a first Bard level takes off
+// a Bard's gear (data/items.js bardGear: the Bard line of data/gear.js, and anything else worn that raises Presence),
+// whatever other classes they have. Taking a first Bard level takes off
 // everything else (bardStrip, asked first on the level-up screen).
 export const isBard = (c) => (c?.classes?.bard || 0) > 0;
 export const BARD_ONLY = 'A Bard plays an instrument and wears a Bard\'s gear: nothing else';
-export const bardRefuses = (c, it) => !!it && isBard(c) && !it.bard;
+export const bardRefuses = (c, it) => !!it && isBard(c) && !bardGear(it);
+export { bardGear, raisesPresence };
 // What a Bard (or one about to be) has on that is not a Bard's gear: [slot, id] pairs.
-export function bardMisfits(c) { return SLOTS.filter((s) => c.equip?.[s] && !ITEMS[c.equip[s]]?.bard).map((s) => [s, c.equip[s]]); }
+export function bardMisfits(c) { return SLOTS.filter((s) => c.equip?.[s] && !bardGear(ITEMS[c.equip[s]])).map((s) => [s, c.equip[s]]); }
 // Take it all off, into inv (a cursed piece that breaks when taken off breaks). Returns the ids taken off.
 export function bardStrip(c, inv) {
   const off = [];
@@ -1286,6 +1288,7 @@ export function itemStats(it, grow = 1) {
   if (it.pres) row('Presence', signed(it.pres), it.pres);
   if (it.instrument) row('Instrument', 'needs both hands: a Bard\'s weapon, weak to strike with');
   if (it.bard) row('Bard\'s gear', 'a Bard wears only these', null, true);
+  else if (bardGear(it)) row('Bard\'s gear', 'a Bard can wear it: it raises Presence', null, true);
   if (it.mp) row('Max MP', signed(it.mp), it.mp);
   if (it.hpPct) row('Max HP', `+${Math.round(it.hpPct * 100)}%`, it.hpPct);
   for (const [a, v] of Object.entries(it.attr || {})) row(ATTR_NAMES[a], signed(v), v);

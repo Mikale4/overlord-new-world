@@ -425,6 +425,12 @@ export const RARITY_COLOR = { common: '#d8d0c0', fine: '#6ab0ff', rare: '#d08aff
 
 export function itemName(id) { return ITEMS[id]?.name || id; }
 export function isEquip(it) { return it && ['weapon', 'armor', 'shield', 'head', 'hands', 'feet', 'acc', 'cloak'].includes(it.type); }
+// What raises Presence (the owner's rule): Presence itself, Charisma (Presence is drawn from it), or a share of Presence.
+export const raisesPresence = (it) => !!it && ((it.pres || 0) > 0 || (it.attr?.cha || 0) > 0 || (it.mods?.presPct || 0) > 0);
+// A Bard's gear (rpg/character.js, the Bard's rule): the Bard line (data/gear.js, bard: true), and anything else worn
+// that raises Presence (Silk Finery, a Laurel Crown, a Royal Tabard...). What is held stays an instrument: a weapon or a
+// shield counts only if it is of the Bard line.
+export const bardGear = (it) => !!it && (!!it.bard || (raisesPresence(it) && it.type !== 'weapon' && it.type !== 'shield'));
 
 // Crafting recipes. station: forge | anvil | alchemy | kitchen | campfire. skill: profession used.
 export const RECIPES = [

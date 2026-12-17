@@ -1,7 +1,7 @@
 // Starting equipment. Every class has its own kit, and each race changes it: dwarves carry axes
 // and a pick, lizardmen fight with spears, the undead carry grave salve instead of healing
 // potions (positive energy burns them), goblins start poor with crude gear, and so on.
-import { ITEMS } from './items.js';
+import { ITEMS, bardGear } from './items.js';
 import { CLASSES } from './classes.js';
 
 export const CLASS_KITS = {
@@ -270,7 +270,7 @@ export function startingKit(raceId, clsId) {
   if (clsId === 'bard') {
     // (a body with no hands, a dragon or a magical beast, whose kit has nothing held, sings with no instrument)
     const hands = !!k.equip.main;
-    for (const s of Object.keys(k.equip)) if (k.equip[s] && !ITEMS[k.equip[s]]?.bard) delete k.equip[s];
+    for (const s of Object.keys(k.equip)) if (k.equip[s] && !bardGear(ITEMS[k.equip[s]])) delete k.equip[s];
     if (hands) k.equip.main ||= 'lute';
   }
   for (const s of Object.keys(k.equip)) if (!k.equip[s] || !ITEMS[k.equip[s]]) delete k.equip[s];

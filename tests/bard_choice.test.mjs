@@ -136,3 +136,22 @@ test('no charm or sleep lasts the battle out, so a succubus\'s hold always ends'
   // a World Item's charm is not a status at all: the target changes sides (combat.js worldPower)
   for (const k of ['downfall', 'ouroboros_downfall']) assert.ok(ABILITIES[k].worldPower);
 });
+
+test('a Bard\'s songs cost no MP: each has a cooldown instead, and Silence still stops them', () => {
+  for (const id of CH.BARD_SKILLS) {
+    const a = ABILITIES[id];
+    if (a.kind === 'passive') continue;
+    assert.ok(!a.mp && a.cd >= 1, `${id}: no MP, a cooldown`);
+  }
+  const c = char('succubus');
+  const u = unitFromChar(c, 'ally'), g = unitFromMonster('goblin', 'enemy', { lvl: 1 });
+  const b = battle([u], [g]);
+  u.mp = 0;
+  assert.equal(b.canUse(u, 'vicious_mockery') || b.canUse(u, 'honeyed_word') ? 'blocked' : 'free', 'free', 'usable with no MP');
+  const id = u.abilities.find((x) => ABILITIES[x]?.bardic && ABILITIES[x].kind !== 'passive');
+  b.act(u, id, g.x, g.z);
+  assert.equal(u.mp, 0, 'spends no MP');
+  assert.ok(u.cds[id] > 0, 'goes on cooldown');
+  u.cds = {}; u.acted = u.moved = false; u.statuses.push({ id: 'silence', turns: 2 });
+  assert.equal(b.canUse(u, id), 'Silenced');
+});

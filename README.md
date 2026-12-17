@@ -896,6 +896,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Enthrall: charms one foe;
     - Crescendo: you and nearby allies are hasted and hit 20% harder.
     Starts with a dagger, leather and a lute on the back.
+    - **Songs cost no MP.** Every Bard skill (and each people's version of one) is free to use and has a cooldown
+      instead: the five level-1 verses (Vicious Mockery, Cutting Verse, Dirge, Honeyed Word, Banshee Note) 1 turn,
+      Lullaby 3 (longer than a succubus's 3-turn sleep, so it cannot be chained forever), the rest as before (2 to
+      5). Silence still stops a song, and Widen and Silent Magic still work on one.
     - **A Bard chooses.** Every skill and passive a Bard level offers is your choice among its three, with no dice
       and no Seal of Choice: at creation, and at every level up (Cancel keeps the level for later). A Bard whose
       skills were rolled before this (an older save, or a Bard made at a higher level) gets a button on the

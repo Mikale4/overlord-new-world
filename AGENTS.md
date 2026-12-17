@@ -237,6 +237,9 @@ Done, and deployed:
     `ABILITIES[id].bardic`. `combat.js landOdds` (shared with `battleai.js landChance`): for `bardic`, chance ×
     clamp(1 + (Presence − 1.5 × mdef) / 50, 0.35, 1.5), capped at 0.95 (`BARD_ODDS`); else the old curve.
     `abilityFacts` adds a line on the card.
+- **Bard songs cost no MP** (owner's request): every active in `BARD_SKILLS` has no `mp` and a `cd` (verses 1,
+  Lullaby 3, the rest unchanged). `isSpellAb` counts any active of school `'song'` as a spell, so Silence, Widen
+  and Silent Magic still apply. `rolls.test.mjs` allows a cost-free song with a cooldown.
 - **Succubus holds** (owner's request): a charm or sleep a Beguiling unit (`u.beguile`, the Succubus race) puts on a
   foe is marked `held` (if it lasts ≤ `HELD_MAX` = 6 turns), and `damage` no longer strips a held one; it ends by
   its turns or a cure. The AI knows (`statusValue` counts every turn; `heldLoss` sees no break). Test: every

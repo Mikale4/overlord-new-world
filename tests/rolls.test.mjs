@@ -288,7 +288,8 @@ test('the new skills use only what the engine knows', () => {
     assert.ok(KINDS.has(a.kind), `${id}: kind ${a.kind}`);
     if (a.dtype) assert.ok(DTYPES.has(a.dtype), `${id}: dtype ${a.dtype}`);
     for (const s of [...(a.status || []), ...(a.selfStatus || [])]) assert.ok(STATUSES.has(s[0]) || s[0].startsWith('ward_'), `${id}: status ${s[0]}`);
-    if (a.kind !== 'passive') assert.ok(a.mp || a.sp || a.flask, `${id}: costs nothing`);
+    // (a Bard's songs cost nothing but time: each has a cooldown)
+    if (a.kind !== 'passive') assert.ok(a.mp || a.sp || a.flask || (a.school === 'song' && a.cd), `${id}: costs nothing`);
     if (a.kind === 'passive') assert.ok(a.mods && Object.keys(a.mods).length, `${id}: a passive that does nothing`);
     // (a racial class's power needs no caster level, as its own skills need none)
     if (['arcane', 'divine', 'nature'].includes(a.school) && ['spell', 'heal', 'summon'].includes(a.kind) && !a.sp && !RACIAL_SKILLS[id]) assert.ok(a.tier, `${id}: a spell with no tier`);

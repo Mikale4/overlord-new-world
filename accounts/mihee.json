@@ -55,6 +55,22 @@
   "auto2": {
    "meta": {
     "name": "Minya",
+    "lvl": 25,
+    "race": "Ghost",
+    "date": "4th of the Lower Fire Month",
+    "time": "9:19 am",
+    "day": 4,
+    "real": 1797469214495,
+    "place": "E-Rantel",
+    "ver": "mxqurean4860ba"
+   },
+   "ver": "mxqurean4860ba",
+   "real": 1797469214495,
+   "dsha": "2ccd338befeb77ef8f46547663e76019601efceb"
+  },
+  "auto3": {
+   "meta": {
+    "name": "Minya",
     "lvl": 10,
     "race": "Ghost",
     "date": "1st of the Lower Fire Month",
@@ -67,22 +83,6 @@
    "ver": "mxqpi81e50983c",
    "real": 1797460388402,
    "dsha": "943274480d09cbbd2567f2782a3cae1291204e81"
-  },
-  "auto3": {
-   "meta": {
-    "name": "Minya",
-    "lvl": 4,
-    "race": "Ghost",
-    "date": "1st of the Lower Fire Month",
-    "time": "9:40 am",
-    "day": 1,
-    "real": 1797458258650,
-    "place": "E-Rantel",
-    "ver": "mxqo8kpm08df58"
-   },
-   "ver": "mxqo8kpm08df58",
-   "real": 1797458258650,
-   "dsha": "519dba9f8ee0bb1a653c0062b5d48022c0f8335d"
   }
  }
 }

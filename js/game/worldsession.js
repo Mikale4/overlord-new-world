@@ -52,5 +52,25 @@ export async function claimWorld(g, S, edits) {
     save: snapshot => write('save', snapshot),
     finish: snapshot => write('finish', snapshot),
     release: () => write('release'),
+    // (game/coop.js keepSaving) After a save the server turned down (the hold on the world ran out: a tab in the
+    // background, a phone asleep) or whose answer never came: hold the world again without loading its checkpoint,
+    // when that checkpoint is still this session's own. `landed` holds the times of the saves that may have reached
+    // it though no answer came back. 'ok': saving goes on; 'busy': a hold still runs (this session's own lapses within
+    // 45 seconds); 'taken': someone else saved the world since, and this session must not write over it.
+    renew: landed => {
+      if (closing) return Promise.resolve('closed');
+      queue = queue.catch(() => {}).then(async () => {
+        const r = await send({ op: 'claim' });
+        if (r.active) return 'busy';
+        if (r.rev !== rev && !(r.rev === rev + 1 && landed?.has(r.snapshot?.time))) {
+          await send({ op: 'release', lease: r.lease, rev: r.rev }).catch(() => {});
+          return 'taken';
+        }
+        result.lease = r.lease;
+        rev = r.rev;
+        return 'ok';
+      });
+      return queue;
+    },
   };
 }

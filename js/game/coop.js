@@ -63,6 +63,12 @@ const store = {
   set: (k, v) => { try { LS.set(k, v); return true; } catch { return false; } },
   json: LS.json,
 };
+// What the save service would turn down in a world's checkpoint (server/worker.js SharedWorld), in words: '' if nothing.
+export const badCheckpoint = (cp, me) => !/^[A-Z0-9]{5}$/.test(cp?.code || '') ? `its code (${cp?.code || 'none'}) cannot be read`
+  : !Array.isArray(cp.members) ? 'it has no list of members'
+  : cp.members.length > MAX_MEMBERS ? `it has more than ${MAX_MEMBERS} members`
+  : !cp.members.some((m) => m.key === me) ? 'you are not on its list of members'
+  : !cp.members.some((m) => m.key === cp.founder) ? 'the one who made it is not on its list of members' : '';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, n);
 const uid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
@@ -193,8 +199,11 @@ export class Coop {
     else this.noteWorld(); // (on your account's list of shared worlds, for your other devices: game/worldindex.js)
     this.ready = true;
     if (session) {
+      this.stopPublishing();
+      this.savedAt = Date.now();
       this.publishTimer = setInterval(() => this.publishWorld(), 10000);
-      this.onHidden = () => { if (document.hidden) this.publishWorld(); };
+      // (going into the background, and coming back: a save at once, or the hold taken again that ran out meanwhile)
+      this.onHidden = () => this.publishWorld();
       document.addEventListener('visibilitychange', this.onHidden);
     }
     for (const p of this.conns.values()) if (p.hello) this.hostGot(p, p.hello);
@@ -247,16 +256,71 @@ export class Coop {
     if (m.t === 'to' && m.m && typeof m.m === 'object') { this.relay(P, m.to, m.m); return; }
   }
   deny(P, why) { c_send(P, { t: 'deny', why }); setTimeout(() => P.conn.close(), 400); this.conns.delete(P.conn.peer); }
-  publishWorld() {
+  // The world goes up to the save service every 10 seconds while you host it (game/worldsession.js). A save that does
+  // not go through does not end the world: it is tried again on the next tick, and a hold on the world that ran out
+  // (a tab in the background, a phone asleep, an answer that never came back) is taken again, when nobody else has
+  // saved the world since. Only a world someone else saved meanwhile, or one you can no longer save (not a member,
+  // signed out), closes, and says why.
+  async publishWorld() {
     const session = this.session;
     if (!session || !this.ready || this.publishing) return;
     this.publishing = true;
-    session.save(checkpoint(this.g.S, this.edits())).catch(e => {
+    try {
+      if (this.lapsed && !(await this.renewWorld(session))) return;
       if (session !== this.session) return;
-      this.session = null;
-      this.g.coopQuit();
-      this.g.ui.openCoop('World save interrupted. Rejoin before continuing. ' + e.message);
-    }).finally(() => { this.publishing = false; });
+      const cp = checkpoint(this.g.S, this.edits());
+      try { await session.save(cp); } catch (e) { this.saveFailed(session, cp, e); return; }
+      if (session !== this.session) return;
+      const was = this.saveTrouble;
+      this.saveTrouble = null; this.landed = null; this.savedAt = Date.now();
+      if (was?.warned) this.g.ui.toast?.('The world is saving to the server again.', 5000);
+    } catch (e) { console.error(e); } finally { this.publishing = false; }
+  }
+  saveFailed(session, cp, e) {
+    if (session !== this.session) return;
+    const st = e?.status;
+    if (st === 401 || st === 403) { this.dropWorld(session, e.message); return; }
+    if (st === 409) this.lapsed = true; // (turned down: the hold ran out, or a save before this one landed unanswered)
+    else if (!st || st >= 500 || st === 429) (this.landed ||= new Set()).add(cp.time); // (no answer: it may have landed)
+    const bad = st === 400 ? badCheckpoint(cp, this.meKey) : '';
+    this.troubled(st === 409 ? 'the server\'s hold on it ran out (a tab in the background or a phone asleep does that); taking it back.'
+      : bad ? `the server turns its save down: ${bad}.` : (e?.message || 'the save service did not answer.'));
+  }
+  async renewWorld(session) {
+    let r;
+    try { r = await session.renew(this.landed); } catch (e) {
+      if (e?.status === 401 || e?.status === 403) this.dropWorld(session, e.message);
+      else this.troubled(e?.message || 'the save service did not answer.');
+      return false;
+    }
+    if (session !== this.session) return false;
+    if (r === 'ok') { this.lapsed = false; this.landed = null; return true; }
+    if (r === 'taken') { this.dropWorld(session, 'Someone else saved this world while this one could not reach the server. Rejoin to play on from the newest save.'); return false; }
+    if (r === 'busy') {
+      this.troubled('the server still holds the world for this session from before; it lets go within a minute.');
+      if (Date.now() - this.saveTrouble.since > 180000) this.dropWorld(session, 'The server has held this world for someone else for minutes now. Rejoin to play with them.');
+    }
+    return false;
+  }
+  // (saves failing: said once they have failed for a while, then every two minutes, never by sending you out)
+  troubled(why) {
+    const now = Date.now(), T = (this.saveTrouble ||= { since: now, warned: 0 });
+    if (now - T.since < 25000 || now - T.warned < 120000) return;
+    T.warned = now;
+    const min = Math.floor((now - T.since) / 60000);
+    this.g.ui.toast?.(`The world has not saved to the server for ${min ? `${min} min` : 'half a minute'}: ${why} It keeps trying while you play.`, 9000);
+  }
+  dropWorld(session, why) {
+    if (session !== this.session) return;
+    this.session = null;
+    this.stopPublishing();
+    this.g.coopQuit();
+    this.g.ui.openCoop('World save interrupted. Rejoin before continuing. ' + why);
+  }
+  stopPublishing() {
+    clearInterval(this.publishTimer); this.publishTimer = null;
+    if (this.onHidden) document.removeEventListener('visibilitychange', this.onHidden);
+    this.onHidden = null; this.lapsed = false; this.landed = null; this.saveTrouble = null;
   }
   welcome(P) {
     this.publishWorld();
@@ -417,12 +481,16 @@ export class Coop {
     if (!was) return;
     if (g.S?.coop && this.ready) { this.keep.at = 0; g.save?.(g.coopSlot(), true); }
     if (this.session) {
-      const session = this.session;
+      const session = this.session, landed = this.landed;
+      // (the hold on the world may have run out since the last save that went through: taken again first)
+      const stale = this.lapsed || Date.now() - (this.savedAt || 0) > 40000;
       this.session = null;
-      clearInterval(this.publishTimer);
-      document.removeEventListener('visibilitychange', this.onHidden);
-      this.finishing = session.finish(checkpoint(g.S, this.edits())).catch(e =>
-        g.ui.toast('Final world save failed. The last checkpoint is kept. ' + e.message, 9000));
+      this.stopPublishing();
+      const cp = checkpoint(g.S, this.edits());
+      this.finishing = (async () => {
+        if (stale && await session.renew(landed) === 'taken') throw new Error('Someone else saved the world since.');
+        await session.finish(cp);
+      })().catch(e => g.ui.toast('Final world save failed. The last checkpoint is kept. ' + e.message, 9000));
     }
     // (what is let go of is taken first, and told not to call back: closing a link fires its own "lost")
     const conns = [...(this.conns?.values() || [])], conn = this.conn, link = this.link, why = `${this.meName} closed the world.`;

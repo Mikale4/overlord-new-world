@@ -17,7 +17,7 @@
 import * as CH from './character.js';
 import { ITEMS, RECIPES, isEquip } from '../data/items.js';
 import { groupOf } from '../data/affixes.js';
-import { charAI } from './traits.js';
+import { charAI, TRAITS } from './traits.js';
 import { foldPlan, forgeable } from './forge.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -120,6 +120,42 @@ export function score(c, w, equip = c.equip) {
   return s;
 }
 const gainPct = (a, b) => ((b - a) / Math.max(1, Math.abs(a))) * 100;
+// Why auto-equip rates item id as it does for c (the ▲ +n% in the pack): the slot it would go in, the gain, and each
+// measure's share of it in points of that gain, largest first. A Bard's instrument trait is its own line (it is
+// counted as Presence: SONG_GEAR). null if it cannot be worn.
+export function explainGain(c, A, id) {
+  const it = ITEMS[id];
+  if (!c || c.form || !CH.wearsGear(c) || !isEquip(it)) return null;
+  const { id: prof, w } = weightsFor(A, c);
+  const da = CH.derived(c), va = statVector(c, da), base = Object.keys(w).reduce((s, k) => s + (w[k] || 0) * (va[k] || 0), 0);
+  const slots = it.type === 'acc' ? ['acc1', 'acc2'] : it.type === 'weapon' ? ['main', 'off'] : [CH.slotFor(it, c)];
+  let best = null;
+  for (const slot of slots) {
+    if (!slot || !fitsSlot(it, slot, c) || CH.equipProblem(c, id, slot)) continue;
+    const [e, freed] = put(c, c.equip, slot, id), sim = { ...c, equip: e }, db = CH.derived(sim), vb = statVector(sim, db);
+    const parts = [], per = (x) => (x / Math.max(1, Math.abs(base))) * 100;
+    const bard = !!c.classes?.bard, song = (d) => (bard ? songGear(d.traits) : 0);
+    for (const k of Object.keys(w)) {
+      if (!w[k]) continue;
+      let dv = (vb[k] || 0) - (va[k] || 0);
+      if (k === 'pres' && bard) {
+        const ds = song(db) - song(da);
+        if (ds) {
+          const tn = (d) => [...new Set(d.traits || [])].filter((t) => SONG_GEAR[t]);
+          const on = tn(db).filter((t) => !tn(da).includes(t)), off = tn(da).filter((t) => !tn(db).includes(t));
+          const name = (t) => `${TRAITS[t]?.name || t} (worth ${SONG_GEAR[t]} Presence to a Bard's songs)`;
+          parts.push({ k: 'song', label: [on.length ? `gains ${on.map(name).join(', ')}` : '', off.length ? `loses ${off.map(name).join(', ')}` : ''].filter(Boolean).join('; '), pts: per(w[k] * ds) });
+          dv -= ds;
+        }
+      }
+      if (Math.abs(dv) > 1e-9) parts.push({ k, label: STATS[k] || k, pts: per(w[k] * dv) });
+    }
+    parts.sort((x, y) => Math.abs(y.pts) - Math.abs(x.pts));
+    const gain = gainPct(base, base + parts.reduce((s, p) => s + p.pts * Math.max(1, Math.abs(base)) / 100, 0));
+    if (!best || gain > best.gain) best = { slot, gain, parts: parts.filter((p) => Math.abs(p.pts) >= 0.05), freed, profile: PROFILES[prof]?.name || 'Your own weights' };
+  }
+  return best;
+}
 
 // ---------------------------------------------------------------------------------------------- auto-equip
 const ORDER = ['main', 'off', 'body', 'head', 'hands', 'feet', 'cloak', 'acc1', 'acc2'];

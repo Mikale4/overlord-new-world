@@ -130,3 +130,22 @@ test('the Draught of the Other Self and the other special items say what they do
   const bare = Object.values(ITEMS).filter((it) => it.use && CH.itemStats(it).every((r) => /^(Usable|Requires|Tier|Never runs out|World Item)$/.test(r.label))).map((it) => it.id);
   assert.deepEqual(bare, []);
 });
+
+// A piece's small perks are spelled out where they are compared, previewed and worn, and auto-equip says why it
+// rates a piece as it does (the Tambourine over the Lute for a Bard: Resonance)
+test('perks are shown: battle traits named with what they do, gained or lost, and auto-equip\'s reasons', async () => {
+  const AG = await import('../js/rpg/autogear.js');
+  const rows = CH.compareItems(ITEMS.tambourine, ITEMS.lute);
+  const r = rows.find((x) => x.label === 'Battle trait: Resonance');
+  assert.ok(r && r.cmp === 1 && /1 turn longer/.test(r.value) && r.was === '—', 'Resonance: gained, and what it does');
+  assert.equal(CH.compareItems(ITEMS.lute, ITEMS.tambourine).find((x) => x.label === 'Battle trait: Resonance').cmp, -1, 'and lost the other way');
+  assert.ok(CH.itemStats(ITEMS.lute_moonwood).some((x) => x.label === 'Presence bonus' && x.value === '+5% Presence'), 'a Presence bonus is a row of its own');
+  const c = CH.newCharacter({ name: 'B', race: 'human', cls: 'bard', isPlayer: true, rollSeed: 77, attrs: { str: 8, dex: 12, con: 10, int: 10, wis: 10, cha: 16 } });
+  c.classes = { bard: 7 }; c.level = 7; c.equip.main = 'lute';
+  const pv = CH.equipPreview(c, 'tambourine');
+  assert.deepEqual(pv.traitsOn.map((t) => t.name), ['Resonance'], 'the stat preview: gains Resonance');
+  const S = { inv: [{ id: 'tambourine', n: 1 }] }, A = AG.autoCfg(S);
+  const ex = AG.explainGain(c, A, 'tambourine');
+  assert.ok(Math.abs(ex.gain - AG.gearFor(c, S.inv, A).get('tambourine').gain) < 1e-6, 'the same gain as the ▲ in the pack');
+  assert.ok(ex.parts.some((p) => p.k === 'song' && /Resonance/.test(p.label) && p.pts > 0) && ex.parts.some((p) => p.k === 'pres' && p.pts < 0), 'Resonance for, a point of Presence against');
+});

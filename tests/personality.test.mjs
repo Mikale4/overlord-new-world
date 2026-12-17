@@ -118,7 +118,7 @@ test('rewriting someone: only where they are; looks, traits and setting change, 
 test('a diligent member trains harder in the yard', () => {
   const g = makeGame(); withGuild(g);
   const S = g.S;
-  const mk = (traits) => { const r = g.createNPC('guild', { name: 'T' + traits.length, sex: 'm', lvl: 1, type: 'guard', race: 'human', cls: 'fighter', look: {}, traits }); S.made[r.id].job = null; return S.companions[r.id]; }; // idle at the base
+  const mk = (traits) => { const r = g.createNPC('guild', { name: 'T' + traits.length, sex: 'm', lvl: 1, type: 'guard', race: 'human', cls: 'fighter', look: {}, traits }); S.made[r.id].job = null; S.companions[r.id].talent = 'iron_will'; return S.companions[r.id]; }; // idle at the base; the same Born Talent, so only the trait differs
   const lazy = mk([]), keen = mk(['diligent']);
   S.guild.rooms = { yard: true };
   const x0 = [lazy.xp, keen.xp];

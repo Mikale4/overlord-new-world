@@ -123,6 +123,21 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Unique race passives** (owner's request; this game's own): one per race, 36 in all. Data `js/data/unique.js`
+  (`UNIQUE`, abilities `uq_<race>`, merged into ABILITIES), battle hooks in the `Racial` mixin `js/rpg/racial.js`
+  (called from combat.js at the right moments; the AI values the usable ones in `uqValue`), sheet line
+  `uniqueState`, battle view support in `battleview.js` (stow/unstow for Swallow Whole and Possession, mount/dismount,
+  cone breath, frost and head ground cells; the foe card's `foeSightHTML` shows Brain Feast's intents via
+  `Battle.intentOf` and Mana Sight's `casterTier`). README has the full list.
+  - **Born Talent rolls only in the browser game**: `main.js` calls `rollTalents(true)`. Headless runs leave it off, so
+    test humans have no talent unless given one (`newCharacter({ talent })`) and numbers stay repeatable. Story
+    characters (`fixedKit`) get only `CANON_TALENT`. A respec keeps the talent.
+  - Several passives were renamed so no two abilities share a name (Warpath, Body Toss, Bottomless Gut, Sheltering
+    Wings, Overclocked Core, Bloodline Breath, Swallow Whole, Brain Feast, Stooping Dive, Fatal Allure).
+    `tests/rolls.test.mjs` checks names stay unique.
+  - Tests: `tests/race_unique.test.mjs`.
+- **Gear perks shown everywhere** (item card rows for every bonus, compare/preview perk lists, auto-equip's
+  "why" breakdown via `autogear.js explainGain`). Tests: `tests/gear_perks.test.mjs`, `tests/itemstats.test.mjs`.
 - Rolls for racial class lines (commit `7347f03c`, "Racial class levels are rolled too").
 - The Ranger's two dual-wield slots now suit a bow, since every bow is two-handed:
   - Level 1 was Two-Weapon Fighting, rolled against Off-Hand Parry and Weapon Finesse. It is now **Steady Draw**,

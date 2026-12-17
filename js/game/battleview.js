@@ -51,7 +51,7 @@ export class BattleView {
   // one of your own player's; everyone else's is moved by their player's game.
   mine(u) { return !!u?.controlled && (!this.b?.shared || u.owner === this.g.coop?.meKey); }
   get touch() { return this.g.input.touch; }
-  wpos(x, z) { const G = this.b.grid, i = z * G.w + x; return new THREE.Vector3(G.ox + x + 0.5, G.floor ? G.floor[i] : G.height[i], G.oz + z + 0.5); }
+  wpos(x, z) { const G = this.b.grid; x = Math.max(0, Math.min(G.w - 1, x | 0)); z = Math.max(0, Math.min(G.h - 1, z | 0)); const i = z * G.w + x; return new THREE.Vector3(G.ox + x + 0.5, G.floor ? G.floor[i] : G.height[i], G.oz + z + 0.5); }
   unit(uid) { return this.b.units.find((v) => v.uid === uid); }
   chest(m) { return m.position.clone().setY(m.position.y + (m.userData.height || 1.8) * 0.58); }
   // play a sound, panned to where the model or point is on screen
@@ -280,7 +280,9 @@ export class BattleView {
       if (!m) continue;
       const ud = m.userData;
       ud.anim = null; ud.act = null; ud.nudge = null;
-      m.position.copy(this.wpos(u.x, u.z));
+      ud.stowed = !!u.stowed; ud.on = u.mount || null; // swallowed or inside a foe; on a beast's back (rpg/racial.js)
+      if (ud.stowed) ud.wasStowed = true; else if (ud.wasStowed) { m.visible = true; ud.wasStowed = false; }
+      if (!u.stowed) m.position.copy(this.wpos(u.x, u.z));
       if (!u.alive && !ud.dead) { ud.dead = true; ud.label?.classList.add('dead'); }
       else if (u.alive && ud.dead) { ud.dead = false; ud.label?.classList.remove('dead'); } // raised (Raise Dead)
     }
@@ -484,7 +486,7 @@ export class BattleView {
     const { ab, item } = this.sel;
     if (item) { const r = ITEMS[item].use.aoe || 0; const out = []; for (let zz = z - r; zz <= z + r; zz++) for (let xx = x - r; xx <= x + r; xx++) if (this.b.inside(xx, zz)) out.push([xx, zz]); return out; }
     const A = ABILITIES[ab];
-    return A.aoe || A.line ? this.b.area(this.cur, ab, x, z) : [[x, z]];
+    return A.aoe || A.line || A.cone ? this.b.area(this.cur, ab, x, z) : [[x, z]];
   }
 
   // Hover: path, area and forecast before you commit.
@@ -598,7 +600,16 @@ export class BattleView {
     this.showFc(`<div class="fc-head">${icon(unitIcon(t))} ${esc(t.name)} <small>Lv ${t.lvl}</small></div>
       <div class="fc-row"><small>HP ${t.hp}/${t.maxHp}${t.maxMp ? ` · MP ${t.mp}/${t.maxMp}` : ''}${t.tags?.includes('undead') ? ' · undead' : ''}</small></div>
       ${t.statuses.length ? `<div class="fc-tags">${t.statuses.map((s) => `<em class="${GOOD.has(s.id) ? '' : 'bad'}">${esc(STATUS_NAMES[s.id] || s.id)}</em>`).join('')}</div>` : ''}
-      ${traits.length ? `<div class="fc-traits">${traits.map((tr) => `<div><b>${esc(tr.name)}</b> ${esc(tr.desc)}</div>`).join('')}</div>` : ''}${extra ? `<div class="fc-hint">${extra}</div>` : ''}`, this.models.get(t.uid)?.position);
+      ${traits.length ? `<div class="fc-traits">${traits.map((tr) => `<div><b>${esc(tr.name)}</b> ${esc(tr.desc)}</div>`).join('')}</div>` : ''}${this.foeSightHTML(t)}${extra ? `<div class="fc-hint">${extra}</div>` : ''}`, this.models.get(t.uid)?.position);
+  }
+  // what your side can see of a foe through its race passives (rpg/racial.js): Brain Feast's foresight, Mana Sight
+  foeSightHTML(t) {
+    const me = this.b.units.find((v) => this.mine(v))?.side || 'ally';
+    if (!t || t.side === me || t.side === 'neutral' || !t.alive) return '';
+    const out = [];
+    if (this.b.sees?.(me)) { const i = this.b.intentOf(t); if (i) out.push(`<div><b>Brain Feast:</b> next turn it means to: ${esc(i.text)}</div>`); }
+    if (this.b.manaSight?.(me)) { const n = this.b.casterTier(t); out.push(`<div><b>Mana Sight:</b> ${n >= 11 ? 'magic beyond the tiers (super-tier)' : n ? `casts up to tier ${n} magic` : 'no magic in it'}</div>`); }
+    return out.length ? `<div class="fc-traits">${out.join('')}</div>` : '';
   }
 
   // ------------------------------------------------------------------ input
@@ -658,7 +669,7 @@ export class BattleView {
       if (this.hl.get(key) !== 'target') { this.cancel(); return; }
       const { ab, item, charge } = this.sel;
       const A = ABILITIES[ab];
-      const big = (A && (A.aoe || A.line) && A.target !== 'self') || (item && ITEMS[item].use.aoe);
+      const big = (A && (A.aoe || A.line || A.cone) && A.target !== 'self') || (item && ITEMS[item].use.aoe);
       if (big || touch) { if (!this.confirmTap(x, z, touch)) return; }
       this.order(item ? { op: 'item', uid: u.uid, id: item, x, z } : { op: 'act', uid: u.uid, id: ab, x, z, ...(charge ? { charge } : {}) });
     }
@@ -835,8 +846,14 @@ export class BattleView {
       case 'flee': if (m && e.run) { await this.runOff(m, u); break; } // falls through: vanish
       case 'vanish': if (m) { this.sfx('vanish', {}, m); this.vfx.burst(this.chest(m), 18, { col: [0x8a8a90, 0x5a5a60], glow: false, speed: 1.5, up: 1, g: -0.5, life: 0.8, size: 0.16, size1: 0.3 }); this.removeModel(e.uid); } await this.wait(0.15); break;
       case 'summon': await this.settle(); await this.onSummon(e); break;
+      // swallowed whole (Swallow Whole) or slipped inside a foe (Possession): off the field until let out (rpg/racial.js)
+      case 'stow': if (m) { await this.settle(); this.vfx.burst(this.chest(m), 16, { col: [0x6ad08a, 0x2a6a3a], glow: false, speed: 1.4, up: 0.6, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 }); m.userData.stowed = m.userData.wasStowed = true; for (const [, o] of this.models) if (o.userData.on === e.uid) o.userData.on = null; m.userData.on = null; } await this.wait(0.2); break;
+      case 'unstow': if (m) { m.userData.stowed = false; m.visible = true; m.userData.wasStowed = false; m.position.copy(this.wpos(e.x, e.z)); this.vfx.burst(this.chest(m), 16, { col: [0x6ad08a, 0x2a6a3a], glow: false, speed: 1.6, up: 0.8, g: -0.4, life: 0.6, size: 0.16, size1: 0.3 }); } await this.wait(0.25); break;
+      // Mount: the rider climbs onto the beast's back and rides there (update: a rider sits on its beast)
+      case 'mount': { const bm = this.models.get(e.beast); if (m && bm) { await this.settle(); const a = m.position.clone(), to = bm.position.clone(); to.y += (bm.userData.height || 1.6) * 0.55; await this.tween(0.3, (k) => { m.position.lerpVectors(a, to, k); m.position.y += Math.sin(k * Math.PI) * 0.6; }); m.userData.on = e.beast; } break; }
+      case 'dismount': if (m) { const bm = this.models.get(m.userData.on); m.userData.on = null; m.position.copy(bm ? bm.position : this.wpos(u?.x ?? 0, u?.z ?? 0)); } break;
       case 'arrive': await this.settle(); await this.onArrive(e); break;
-      case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
+      case 'skip': if (m) this.float(m, (STATUS_NAMES[u?.statuses.find((s) => ['stun', 'sleep', 'charm', 'frozen', 'shutdown', 'engulfed', 'possessed'].includes(s.id))?.id] || 'Skips') + '', 'status'); await this.wait(0.35); break;
       case 'callout': if (m) this.callout(m, e.label, 'gold'); await this.wait(0.1); break;
       case 'react': await this.onReact(e, m); break;
       case 'arc': { const from = this.models.get(e.from); if (m && from) { this.sfx('hit', { dtype: 'lightning' }, m); this.vfx.bolt(this.chest(from), this.chest(m), ELEM.lightning, 0.3); this.callout(m, 'Shock', 'react'); } await this.wait(0.1); break; }
@@ -910,7 +927,7 @@ export class BattleView {
     this.frameShot(m.position, tp);
     if (e.react) this.callout(m, e.react === 'zoc' ? 'Free strike' : e.react === 'counter' ? 'Counter' : 'Overwatch', 'react');
     if (tm !== m && (Math.abs(tp.x - m.position.x) + Math.abs(tp.z - m.position.z) > 0.1)) m.userData.yawT = Math.atan2(tp.x - m.position.x, tp.z - m.position.z);
-    this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m, prev, area: !!(ab.aoe || ab.line || (e.ability === 'item' && e.aoe)) };
+    this.actCtx = { uid: e.uid, n: 0, kind: null, anim: null, m, prev, area: !!(ab.aoe || ab.line || ab.cone || (e.ability === 'item' && e.aoe)) };
     if (e.ability === 'item') return this.itemAct(e, m, tm, tp);
     if (ab.flask) return this.flaskAct(e, m, tm, tp, ab);
     if (e.anim === 'attack') return this.meleeAct(e, u, m, tp, ab);
@@ -998,7 +1015,7 @@ export class BattleView {
     else this.sfx('cast', { dtype: ab.kind === 'heal' ? 'heal' : ab.dtype }, m);
     await this.wait(0.3);
     if (ab.power && ab.kind !== 'heal' && ab.kind !== 'summon') this.sfx('release', { dtype: ab.dtype }, m);
-    const area = ab.aoe || ab.line;
+    const area = ab.aoe || ab.line || ab.cone;
     const c = this.wpos(e.tx, e.tz);
     if (ab.kind === 'summon') { this.vfx.summon(c, col); await this.wait(0.3); return; }
     if (ab.kind === 'heal' || ab.kind === 'buff' || ((ab.kind === 'debuff' || !ab.power) && !ab.power)) {
@@ -1016,9 +1033,9 @@ export class BattleView {
       if (ab.dtype === 'lightning') { await this.wait(0.12); this.vfx.bolt(center.clone().setY(center.y + 10), center.clone().setY(center.y + 0.2), col, 0.4, { width: 0.14, jag: 1.6 }); this.vfx.glow(center.clone().setY(center.y + 1), 4, col, 0.25); }
       else if (ab.dtype === 'holy') { this.vfx.pillar(center, (ab.aoe || 0) + 0.7, 7, col, 0.6, { drop: true }); await this.wait(0.15); }
       else if (ab.target === 'self' || (e.tx === u.x && e.tz === u.z)) this.vfx.ring(m.position, 0.3, (ab.aoe || 1) + 0.9, col, 0.4);
-      else if (ab.line) { const end = this.wpos(e.tx, e.tz).sub(m.position).setY(0).normalize().multiplyScalar(ab.line).add(m.position); end.y = hand.y; this.vfx.beam(hand, end, col, 0.25, 0.4); }
+      else if (ab.line || ab.cone) { const end = this.wpos(e.tx, e.tz).sub(m.position).setY(0).normalize().multiplyScalar(ab.line || ab.cone).add(m.position); end.y = hand.y; this.vfx.beam(hand, end, col, ab.cone ? 0.6 : 0.25, ab.cone ? 0.6 : 0.4); if (ab.cone) { this.vfx.burst(end, 28, { col: [col, 0xffffff], speed: 2.4, up: 0.6, g: -0.3, life: 0.6, size: 0.2, size1: 0.45 }); this.shake(0.2); } }
       else await this.vfx.orb(hand, center.clone().setY(center.y + 0.6), col, { size: 0.95 });
-      if (!ab.line && ab.target !== 'self') { this.sfx('explode', { dtype: ab.dtype, size: ab.aoe || 1 }, center); this.vfx.explode(center, ab.aoe || 1, ab.dtype); this.shake(0.32); this.hitstop(0.05); }
+      if (!ab.line && !ab.cone && ab.target !== 'self') { this.sfx('explode', { dtype: ab.dtype, size: ab.aoe || 1 }, center); this.vfx.explode(center, ab.aoe || 1, ab.dtype); this.shake(0.32); this.hitstop(0.05); }
       return;
     }
     const to = tm ? this.chest(tm) : c.clone().setY(c.y + 1);
@@ -1207,6 +1224,8 @@ export class BattleView {
       const p = this.wpos(x, z);
       cells.push({ x: p.x, y: p.y, z: p.z, type: m.sanctuary ? 'wmarks' : 'wmark', key: 'mark:' + x + ',' + z });
     }
+    // a Dullahan's head, set down where it can see (Head Watch, rpg/racial.js)
+    for (const u of this.b.units) if (u.alive && u.head) { const p = this.wpos(u.head.x, u.head.z); cells.push({ x: p.x, y: p.y, z: p.z, type: 'head', key: 'head:' + u.uid }); }
     this.vfx.setGround(cells);
   }
   float(model, text, cls, dtype) {
@@ -1314,6 +1333,12 @@ export class BattleView {
       const u = this.unit(uid);
       if (!u) continue;
       const ud = m.userData;
+      if (ud.stowed) { m.visible = false; if (ud.label) ud.label.style.display = 'none'; if (ud.ring) ud.ring.visible = false; continue; }
+      if (ud.on) {
+        const bm = this.models.get(ud.on);
+        if (!bm || ud.dead || bm.userData.dead) { if (bm) m.position.copy(bm.position); ud.on = null; }
+        else { m.position.copy(bm.position); m.position.y += (bm.userData.height || 1.6) * 0.55; ud.yawT = bm.userData.yawT ?? bm.rotation.y; }
+      }
       const sv = this.sv(u), has = (id) => sv.statuses.some((x) => x.id === id); // what has been shown so far
       const disabled = sv.statuses.some((s) => s.id === 'sleep' || s.id === 'stun' || s.id === 'frozen');
       if (!ud.anim && !ud.dead && u.alive && !ud.act) ud.yawT = Math.atan2(u.fx || 0, u.fz || 1);

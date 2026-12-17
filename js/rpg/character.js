@@ -14,6 +14,12 @@ import { clamp, uid } from '../core/math.js';
 import * as PER from '../data/personality.js';
 import { poolFor, barredWhy, BARRED, kinOf, KINS, POOLS, KIN_OF } from '../data/rolls.js';
 import { worshipOf } from '../data/spiritualist.js';
+import { uqId, uniqueMods, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf } from '../data/unique.js';
+export { uqId, uniqueState, talentOf, TALENTS, furState, ORE_FUR, oreTierOf };
+// The party's purse (copper), for a frost dragon's hoard (data/unique.js hoardPct): game.js sets it to read S.coin.
+let PURSE = () => 0;
+export const setPurse = (fn) => { PURSE = typeof fn === 'function' ? fn : () => 0; };
+export const purse = () => PURSE() || 0;
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ATTR_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -63,6 +69,7 @@ export function newCharacter(o) {
     rolls: {}, rollSeed: o.rollSeed ?? Math.floor(Math.random() * 2 ** 31),
   };
   if (o.fixedKit) c.fixedKit = true; // a story character: its classes teach what the story gives it, not a roll
+  if (c.race === 'human') { const t = o.talent && TALENTS[o.talent] ? o.talent : talentOf(c); if (t) c.talent = t; } // Born Talent (data/unique.js), settled at birth
   c.born = { ...attrs }; // the attributes it began with: what is above them was spent from attribute points (refundAttrs)
   if (race.craft) for (const [k, v] of Object.entries(race.craft)) c.skills[k] = Math.round((v - 1) * 40);
   // o.picks: what a Bard chose for its first level on the creation screen ({ slot: choice }); the rest to the dice
@@ -234,6 +241,8 @@ export function knownAbilities(c) {
   }
   for (const id of c.learned || []) { const x = raceSwap(c, id); set.add(x); jobs.add(x); }
   for (const id of raceFeatures(c)) set.add(id);
+  const uq = !c.monster && uqId(c.race); // the race's Unique race passive (data/unique.js)
+  if (uq) set.add(uq);
   for (const t of c.traits || []) if (ABILITIES['pt_' + t]) set.add('pt_' + t); // personality (data/personality.js)
   // a racial ability in your calling's form replaces the plain one, but not the same skill a job class gives (a
   // Ranger's own Volley stays when a Sky Archer's Volley takes its gun form)
@@ -416,7 +425,7 @@ export function derived(c, ctx = {}) {
   let worn = ARMOR_RANK.cloth, heaviest = null;
   for (const it of items) if (it.wc && ARMOR_RANK[it.wc] >= worn) { worn = ARMOR_RANK[it.wc]; heaviest = it; }
   const over = Math.max(0, worn - allowed);
-  const prof = allowedWeapons(c).has(W.cls) || W.unarmed;
+  const prof = allowedWeapons(c).has(W.cls) || W.unarmed || talentOf(c) === 'affinity'; // Item Affinity (Born Talent): any weapon
   const bodyItem = ITEMS[c.equip.body];
   const unarmored = !bodyItem || bodyItem.wc === 'cloth';
 
@@ -424,7 +433,7 @@ export function derived(c, ctx = {}) {
   const offIt = ITEMS[c.equip.off];
   const pstate = passiveStates(c, { A, L, unarmored, body: bodyItem, worn, heaviest, ranged: !!W.ranged, sword: !!W.sword, gun: !!W.gun, shield: offIt?.type === 'shield', unarmed: !!W.unarmed, weaponName: w.name }, ctx.without);
   // the passives that are switched on, and the enchantments of what is worn (an item's mods work like a passive's)
-  const on = [...pstate.filter((p) => p.active).map((p) => p.mods), ...items.filter((it) => it.mods).map((it) => it.mods)];
+  const on = [...pstate.filter((p) => p.active).map((p) => p.mods), ...items.filter((it) => it.mods).map((it) => it.mods), ...uniqueMods(c, purse())]; // a race passive's: Born Talent, Ore-Fed Fur, Dragon's Hoard
   const P = (k) => on.reduce((s, m) => s + (typeof m[k] === 'number' ? m[k] : 0), 0);
   const trained = P('armorPenalty') < 0 ? 0.5 : 1;
   const heavyPen = (worn >= ARMOR_RANK.heavy ? 6 : worn >= ARMOR_RANK.medium ? 3 : 0) * trained;
@@ -459,7 +468,7 @@ export function derived(c, ctx = {}) {
   for (const p of pstate) if (p.mods.when === 'worship') for (const [k, v] of Object.entries(p.mods.wor || {})) wor[k] = (wor[k] || 0) + v;
   const fort = 1 + Math.max(0, mod(A.con)) + L * 0.5 + P('fort');
   const crit = 5 + (W.crit || 0) + Math.max(0, mod(A.dex)) * 0.5 + sum('crit') + P('crit');
-  const critMult = (W.critMult || 1.5) + (race.critDmg || 0);
+  const critMult = (W.critMult || 1.5) + (race.critDmg || 0) + P('critDmg');
   const move = 4 + (race.move || 0) + P('move') - (over >= 2 ? 1 : 0);
   const speed = 10 + mod(A.dex) * 1.5 + L * 0.3;
   const range = (W.range || 1) + (W.ranged ? P('range') : 0);
@@ -628,7 +637,7 @@ export function clampVitals(c) { const d = derived(c); c.hp = Math.min(c.hp, d.m
 // Experience and levels
 export function gainXP(c, n) {
   const race = RACES[c.race];
-  n = Math.round(n * (race?.xpMult || 1) * PER.xpMul(c));
+  n = Math.round(n * (race?.xpMult || 1) * PER.xpMul(c) * (talentOf(c) === 'quick_study' ? 1.1 : 1)); // Quick Study (Born Talent)
   c.xp += n;
   let gained = 0;
   while (totalLevel(c) + c.pendingLevels < MAX_LEVEL && c.xp >= xpToNext(totalLevel(c) + c.pendingLevels)) {
@@ -965,7 +974,7 @@ export function unmakeLevels(c, o = {}) {
   c.classes = {};
   c.grow = Object.fromEntries(ATTRS.map((a) => [a, 0]));
   // the dice are cast again: every level chosen anew rolls anew
-  if (rollsOn(c)) { c.rolls = {}; c.rollSeed = Math.floor(Math.random() * 2 ** 31); c.rolledOld = 2; }
+  if (rollsOn(c)) { const t = talentOf(c); if (t) c.talent = t; c.rolls = {}; c.rollSeed = Math.floor(Math.random() * 2 ** 31); c.rolledOld = 2; } // a Born Talent is kept
   c.pendingLevels += n;
   const a = derived(c);
   c.hp = Math.max(1, Math.round(a.maxHp * fr.hp)); c.mp = Math.round(a.maxMp * fr.mp); c.sp = Math.round(a.maxSp * fr.sp);
@@ -1183,7 +1192,7 @@ export function equipProblem(c, id, slot) {
   // a beast in your service (Hamsuke, a wolf you raised, a horse) fights in its own body (game.js monsterAlly), not
   // with a person's weapons, armour or rings
   if (!wearsGear(c)) return `${c.name || 'A beast'} fights in its own body, with tooth and claw: it has no use for a person's gear`;
-  if ((it.lvl || 1) > totalLevel(c)) return `Requires level ${it.lvl}`;
+  if ((it.lvl || 1) > totalLevel(c) && talentOf(c) !== 'affinity') return `Requires level ${it.lvl}`; // Item Affinity (Born Talent): no item beyond you
   // a body with no hands (a dragon, a magical beast) wears only what its race allows
   if (RACES[c.race]?.gearSlots && !RACES[c.race].gearSlots.includes(slotFor(it, c))) return RACES[c.race].gearWhy;
   if (slotFor(it, c) === 'feet' && RACES[c.race]?.noLegs) return RACES[c.race].ghost ? 'A ghost has no feet to wear them on' : 'A serpent\'s body has no feet to wear them on';
@@ -1258,6 +1267,9 @@ export const resistText = (v) => (v < 0 ? 'absorbs' : v === 0 ? 'immune' : v ===
 // Each row: label, value as shown, and n, a number where more is better (none for a trade-off such as range,
 // hands or armour weight, which the before -> after preview judges for the actual character).
 // grow: what World Savior has grown to (data/canon_items.js saviorMul), shown on its own Damage
+// the enchantment keys itemStats has a row of its own for; the rest are shown by a plain row (MOD_NAMES)
+const SHOWN_MODS = new Set(['regen', 'mpRegen', 'drain', 'counter', 'atkPct', 'atkFlat', 'presPct', 'move', 'range', 'mpPct', 'immune', 'bane', 'dmgType', 'undying', 'endless', 'traits', 'ignoreDef', 'natkPct', 'thrall', 'when', 'wor']);
+const MOD_NAMES = { def: 'Defence', mdef: 'Magic defence', acc: 'Accuracy', eva: 'Evasion', crit: 'Critical chance', fort: 'Fortitude', hpPct: 'Max HP bonus', matkPct: 'Spell power bonus', healPct: 'Healing power bonus', critDmg: 'Critical damage', armorPenalty: 'Armour penalty', killHeal: 'Heal on kill', speed: 'Speed' };
 export function itemStats(it, grow = 1) {
   const out = [], row = (label, value, n, wide) => out.push({ label, value: String(value), n, wide: !!wide });
   if (!it) return out;
@@ -1301,20 +1313,30 @@ export function itemStats(it, grow = 1) {
   if (M.mpRegen) row('MP regeneration', `${Math.round(M.mpRegen * 1000) / 10}% MP per turn`, M.mpRegen);
   if (M.drain) row('Life drain', `${Math.round(M.drain * 100)}% of weapon damage`, M.drain);
   if (M.counter) row('Counter chance', `+${Math.round(M.counter * 100)}%`, M.counter);
-  if (M.atkPct) row('Damage', `${M.atkPct > 0 ? '+' : '−'}${Math.round(Math.abs(M.atkPct) * 100)}%`, M.atkPct);
+  if (M.atkPct) row('Damage bonus', `${M.atkPct > 0 ? '+' : '−'}${Math.round(Math.abs(M.atkPct) * 100)}% to every blow`, M.atkPct);
+  if (M.atkFlat) row('Damage per hit', `${signed(M.atkFlat)} to every weapon blow`, M.atkFlat);
+  if (M.presPct) row('Presence bonus', `+${Math.round(M.presPct * 100)}% Presence`, M.presPct);
   if (M.move) row('Move', signed(M.move), M.move);
   if (M.range) row('Range (bows, guns)', signed(M.range), M.range);
-  if (M.mpPct) row('Max MP', `+${Math.round(M.mpPct * 100)}%`, M.mpPct);
-  if (M.immune) row('Immune to', M.immune.map((x) => STATUS_SHOWN[x] || x).join(', '), undefined, true);
+  if (M.mpPct) row('Max MP bonus', `+${Math.round(M.mpPct * 100)}% Max MP`, M.mpPct);
+  if (M.immune) row('Immune to', M.immune.map((x) => STATUS_SHOWN[x] || x).join(', '), M.immune.length, true);
   for (const [k, v] of Object.entries(M.bane || {})) row(`Damage vs ${k}`, `+${Math.round(v * 100)}%`, v);
   for (const [k, v] of Object.entries(M.dmgType || {})) row(`${k[0].toUpperCase() + k.slice(1)} damage dealt`, `+${Math.round(v * 100)}%`, v);
   if (M.undying) row('Deathward', 'once a battle, a killing blow leaves you at 1 HP', 1, true);
   if (M.endless) row('Endless stamina', 'SP refills at the start of every turn', 1, true);
-  for (const t of M.traits || []) row('Battle trait', TRAITS[t]?.name || t, undefined, true);
+  // a battle trait (rpg/traits.js): named in the label, and what it does in the value, so a comparison shows it gained or lost
+  for (const t of M.traits || []) row(`Battle trait: ${TRAITS[t]?.name || t}`, TRAITS[t]?.desc || 'yes', 1, true);
   if (M.ignoreDef) row('Ignores armour', `${Math.round(M.ignoreDef * 100)}% of the target's Defence, every weapon blow`, M.ignoreDef, true);
   if (M.natkPct) row('Nature power', `+${Math.round(M.natkPct * 100)}%`, M.natkPct);
   if (M.thrall) row('Takes your will', 'in battle you act on your own, beyond your orders', -1, true);
-  for (const id of it.grants || []) row('Grants', `${ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, undefined, true);
+  // anything else a piece's enchantment holds still shows (a share as a percentage), so no bonus goes unseen
+  for (const [k, v] of Object.entries(M)) {
+    if (SHOWN_MODS.has(k) || !v) continue;
+    const name = MOD_NAMES[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (x) => x.toUpperCase());
+    if (typeof v === 'number') row(name, k.endsWith('Pct') ? `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%` : signed(Math.round(v * 100) / 100), v);
+    else row(name, Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a} ${b}`).join(', ') : 'yes', undefined, true);
+  }
+  for (const id of it.grants || []) row(`Grants: ${ABILITIES[id]?.name || id}`, `${ABILITIES[id]?.desc || ABILITIES[id]?.name || id}${ABILITIES[id]?.uses ? ` (${ABILITIES[id].uses === 1 ? 'once' : ABILITIES[id].uses + ' times'} a battle)` : ''}`, 1, true);
   if (it.charges) row('Charges', `${it.charges} in all; then it is spent`, it.charges);
   if (it.worldItem) row('World Item', 'untouched by other World Items\' powers', 1, true);
   if (it.savior) row('Grows', '+4% damage for good with every blow it lands, in either hand (up to 250 blows)', 1, true); // World Savior (data/canon_items.js)
@@ -1420,8 +1442,13 @@ export function equipPreview(c, id, slot) {
   if (slot === 'main') { const gone = settleOffHand(after, null); if (gone) replaced.push(gone); }
   const a = derived(c), b = derived(after);
   const was = new Set(a.passives.filter((p) => p.active).map((p) => p.id)), now = new Set(b.passives.filter((p) => p.active).map((p) => p.id));
+  const ta = new Set(a.traits || []), tb = new Set(b.traits || []), ia = new Set(a.immune || []), ib = new Set(b.immune || []);
+  const trait = (t) => ({ id: t, name: TRAITS[t]?.name || t, desc: TRAITS[t]?.desc || '' });
   return {
     slot, replaced, diffs: sheetDiffs(a, b),
+    traitsOn: [...tb].filter((t) => !ta.has(t)).map(trait), traitsOff: [...ta].filter((t) => !tb.has(t)).map(trait),
+    immuneOn: [...ib].filter((x) => !ia.has(x)).map((x) => STATUS_SHOWN[x] || x), immuneOff: [...ia].filter((x) => !ib.has(x)).map((x) => STATUS_SHOWN[x] || x),
+    passiveDesc: Object.fromEntries([...a.passives, ...b.passives].map((p) => [p.name, ABILITIES[p.id]?.desc || ''])),
     passivesOn: b.passives.filter((p) => now.has(p.id) && !was.has(p.id)).map((p) => p.name),
     passivesOff: a.passives.filter((p) => was.has(p.id) && !now.has(p.id)).map((p) => p.name),
   };
@@ -1449,4 +1476,20 @@ export function disguiseLevel(c) {
 // Short build summary like "Fighter 3 / Mage 2".
 export function buildLabel(c) {
   return Object.entries(c.classes).sort((a, b) => b[1] - a[1]).map(([k, l]) => `${CLASSES[k]?.name || k} ${l}`).join(' / ') || 'No class';
+}
+
+// Ore-Fed Fur (a quagoa's Unique race passive, data/unique.js): eat one piece of ore or metal from the pack. Only the
+// tier being eaten counts (iron, then mithril, orichalcum, adamantite); returns an error, or null.
+export function eatOre(c, inv, id) {
+  if (c?.race !== 'quagoa' || c.monster) return 'Only a quagoa can eat ore';
+  const tier = oreTierOf(id);
+  if (tier < 0) return 'That is not ore a quagoa can eat';
+  const f = furState(c);
+  if (!f.next) return 'Your fur is as hard as fur can be';
+  if (tier > f.done) return `Your fur is not ready for ${ORE_FUR[tier].name}: eat ${f.next.name} first (${f.have}/${f.next.need})`;
+  if (tier < f.done) return `Your fur is past ${ORE_FUR[tier].name}: only ${f.next.name} hardens it now`;
+  if (!invTake(inv, id)) return 'You have none';
+  c.oreFed ||= {};
+  c.oreFed[f.next.id] = (c.oreFed[f.next.id] || 0) + 1;
+  return null;
 }

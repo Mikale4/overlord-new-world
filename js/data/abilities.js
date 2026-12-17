@@ -13,6 +13,7 @@ import { ROLL_SKILLS, ROLL_SWAPS } from './roll_skills.js';
 import { KIN_SKILLS } from './roll_kin.js';
 import { RACIAL_SKILLS } from './roll_racial.js';
 import { SPIRIT_SKILLS, CHARGE, chargeCost } from './spiritualist.js';
+import { UNIQUE_ABILITIES, UQ_STATUS_NAMES, UQ_STATUS_HELP } from './unique.js';
 
 export const SPELL_TIER_CASTER_LEVEL = [0, 1, 4, 8, 14, 20, 28, 38, 50, 64, 80, 999];
 
@@ -403,6 +404,8 @@ for (const [id, a] of Object.entries({ ...CANON_SPELLS, ...CANON_MARTIAL })) if 
 
 // The other options of each rolled class skill, and what each kind of people learns instead (data/rolls.js).
 for (const [id, a] of Object.entries({ ...ROLL_SKILLS, ...KIN_SKILLS, ...RACIAL_SKILLS })) if (!ABILITIES[id]) ABILITIES[id] = a;
+// every race's Unique race passive (data/unique.js)
+Object.assign(ABILITIES, UNIQUE_ABILITIES);
 // The Spiritualist's prayers, chants and passives (data/spiritualist.js; this game's own)
 for (const [id, a] of Object.entries(SPIRIT_SKILLS)) ABILITIES[id] = a;
 for (const [k, swaps] of Object.entries(ROLL_SWAPS)) Object.assign(ENERGY[k].swap, swaps);
@@ -433,6 +436,7 @@ export const STATUS_NAMES = {
   ward_fire: 'Warded: fire', ward_cold: 'Warded: cold', ward_lightning: 'Warded: lightning', ward_negative: 'Warded: negative energy', ward_holy: 'Warded: holy',
   ward_acid: 'Warded: acid', ward_slash: 'Warded: slashing', ward_pierce: 'Warded: piercing', ward_blunt: 'Warded: blunt',
   praying: 'Praying', chanting: 'Chanting', grace: 'Grace', intercede: 'Interceded for', choir: 'Choir of Heaven',
+  ...UQ_STATUS_NAMES,
 };
 export const STATUS_HELP = {
   sheathed: 'their next melee blow comes from the sheath: +25% damage, +20% critical chance',
@@ -451,6 +455,7 @@ export const STATUS_HELP = {
   praying: 'kneeling in prayer: cannot move or act until it lands; stuns, sleep, frost, charm, fear, silence or a knockback break it',
   chanting: 'chanting and dancing: can move but not act until it lands; stuns, sleep, frost, charm, fear or silence break it',
   grace: 'heals at the start of each of their turns', intercede: 'cannot drop below 1 HP', choir: 'the choir sings on: holy light on foes nearby each turn',
+  ...UQ_STATUS_HELP,
 };
 
 export function abilityName(id) { return ABILITIES[id]?.name || id; }

@@ -568,6 +568,7 @@ export const BattleAI = {
     u.x = from.x; u.z = from.z;
     if (from.x !== ox || from.z !== oz) u.moved = true;
     try {
+      if (ab.uqAct) return this.uqValue(u, id, ab, from, tx, tz, C) - this.resourceCost(u, ab); // a race power (rpg/racial.js)
       if (ab.kind === 'summon') {
         const mine = this.units.filter((v) => v.alive && v.summoner === u.uid).length;
         if (mine >= 3 || (ab.target === 'corpse' && !this.corpses.length)) return 0;

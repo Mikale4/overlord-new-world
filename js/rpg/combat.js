@@ -9,17 +9,19 @@ import { RNG, clamp } from '../core/math.js';
 import { charTraits, monsterTraits, charAI, traitN, stackChance, HAND_TRAITS, encoreCut, SONG_LOCKS, HARMONY } from './traits.js';
 import { BattleAI } from './battleai.js';
 import { Worship } from './worship.js';
+import { Racial, wildBeastFor } from './racial.js';
+import { talentOf, practiceBonus } from '../data/unique.js';
 import { BREAKS } from '../data/spiritualist.js';
 import { SAVIOR, saviorMul, saviorLastMul } from '../data/canon_items.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 export { STATUS_NAMES };
-const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen']);
+const DISABLING = new Set(['stun', 'sleep', 'charm', 'frozen', 'shutdown']); // shutdown: an automaton after its Overclocked Core (rpg/racial.js)
 const STANCES = new Set(['defend', 'fortress', 'guard', 'overwatch']); // last until the unit's next turn starts
 const MAGIC_SCHOOL = { arcane: 1, necro: 1, nature: 1, divine: 1, song: 1, spirit: 1, worship: 1 };
 const MENTAL = new Set(['fear', 'charm', 'sleep', 'taunt', 'atk_down']);
-const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence']);
+const BAD = new Set(['frozen', 'stun', 'sleep', 'charm', 'fear', 'root', 'slow', 'poison', 'burn', 'bleed', 'blind', 'atk_down', 'def_down', 'mark', 'taunt', 'silence', 'rot', 'coiled', 'engulfed']);
 // What it costs in experience to cast a spell paid for in experience (Wish Upon a Star): a share of the next level.
 export const xpCostOf = (c, ab) => (ab?.xpCost && c ? Math.round(xpToNext(totalLevel(c) + (c.pendingLevels || 0)) * ab.xpCost) : 0);
 const MIND = new Set(['charm', 'fear', 'sleep']);
@@ -64,6 +66,7 @@ export function unitFromChar(c, side, o = {}) {
   const R = RACES[c.race];
   if (R?.squires) u.squires = true; // a Death Knight's kills rise as its squires
   if (R?.beguile) u.beguile = R.beguile;
+  u.talent = talentOf(c); // Born Talent (a human's Unique race passive, data/unique.js)
   if (R?.noGear || R?.beast) u.wingShield = true; // no shield to hold: a dragon's wing, or a magical beast's brow, serves for a Shield Bash
   return u;
 }
@@ -169,6 +172,7 @@ export class Battle {
         this.emit({ type: 'status', uid: u.uid, status: 'hidden', text: close ? `${u.name} melts into the fight unseen, right under the enemy's nose. (Ambush ×${traitN(u, 'ambush')})` : `${u.name} starts the fight unseen. (Ambush)` });
       }
     }
+    this.uqOpening(); // the race passives that work from the first moment (rpg/racial.js)
   }
   // ---------------------------------------------------------------- the war: lines, morale, routs
   // A battle of the war is fought between two lines of soldiers (u.line) under their banners (u.standard), with
@@ -262,14 +266,17 @@ export class Battle {
     if (!this.inside(x, z) || this.grid.blocked[this.idx(x, z)]) return false;
     return !this.units.some((u) => u.alive && u !== ignore && u.x === x && u.z === z);
   }
-  unitAt(x, z) { return this.units.find((u) => u.alive && u.x === x && u.z === z) || null; }
+  // the one standing at (x,z): a beast, not the rider on its back (Mount, rpg/racial.js)
+  unitAt(x, z) { return this.units.find((u) => u.alive && u.x === x && u.z === z && !u.mount) || this.units.find((u) => u.alive && u.x === x && u.z === z) || null; }
   alive(side) { return this.units.filter((u) => u.alive && (!side || u.side === side)); }
-  foesOf(u) { return this.units.filter((v) => v.alive && this.hostile(u, v)); }
+  foesOf(u) { return this.units.filter((v) => v.alive && !v.stowed && this.hostile(u, v)); } // not one swallowed or inside another (rpg/racial.js)
+  isBad(id) { return BAD.has(id); }
   hostile(a, b) {
     // charmed (Charm Person, Enthrall, a succubus's gaze...): until the charm runs out or a blow wakes it, it turns on
     // its own side and leaves everyone else be. Only its own view changes: its friends still take it for one of theirs.
     // (Free strikes and overwatch need it both ways: a charmed one walks past those who charmed it unharmed.)
-    if (a !== b && a.statuses.length && a.statuses.some((s) => s.id === 'charm')) return a.side === b.side;
+    // possessed (a ghost's Possession, rpg/racial.js): the same, for its one turn
+    if (a !== b && a.statuses.length && a.statuses.some((s) => s.id === 'charm' || s.id === 'possessed')) return a.side === b.side;
     if (a.side === b.side) return false;
     if (a.side === 'neutral') return b.side === 'enemy';
     if (b.side === 'neutral') return a.side === 'enemy';
@@ -363,6 +370,7 @@ export class Battle {
       }
       if (this.coming.length && this.coming[0].at <= this.clock) this.arrive();
       for (const u of this.alive()) u.ct += this.speedOf(u);
+      this.uqBones(); // a skeleton's bones, gathering themselves (Reassemble)
     }
     return null;
   }
@@ -507,11 +515,13 @@ export class Battle {
       if (s.id === 'grace' && s.value > 0) this.heal(u, Math.round(s.value), null); // a Spiritualist's grace (rpg/worship.js)
     }
     // at least 1 HP, as MP regeneration gives at least 1 MP (1% of a level-1 vampire's 30 HP would round to nothing)
-    if (u.alive && u.s.regen && !u.trollBurned && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen)), null, true);
+    if (u.alive && u.s.regen && !u.trollBurned && u.hp < u.maxHp) this.heal(u, Math.max(1, Math.round(u.maxHp * u.s.regen * (this.has(u, 'glutton') ? 2 : 1))), null, true); // a troll's Glutton: twice over
     // MP regeneration (the casters' first passives, a Wellspring Ring, a Moonwell Amulet): a share of max MP each turn
     if (u.alive && u.s.mpRegen > 0 && u.maxMp > 0 && u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + Math.max(1, Math.round(u.maxMp * u.s.mpRegen)));
     u.trollBurned = false;
     if (!u.alive) return;
+    this.wingCut = null;
+    if (!this.uqStartTurn(u) || !u.alive) return; // the race passives (rpg/racial.js): coils, acid, allure, a ghost inside
     // Cowardly (personality): badly hurt, they may lose their nerve
     if (u.s.panic && u.hp < u.maxHp * 0.3 && !u.immune.includes('fear') && !this.has(u, 'rage') && !this.has(u, 'fear') && this.rng.float() < 1 / 3) {
       if (this.applyStatus(u, u, 'fear', 1, 1)) this.emit({ type: 'callout', uid: u.uid, label: 'Panic', text: `${u.name} panics!` });
@@ -551,6 +561,7 @@ export class Battle {
     for (const s of u.statuses) if (!STANCES.has(s.id)) { if (s.fresh) s.fresh = false; else s.turns--; }
     u.statuses = u.statuses.filter((s) => s.turns > 0 || STANCES.has(s.id));
     u.ct += (u.moved ? 0 : 20) + (acted ? 0 : 20); // waiting brings your next turn sooner
+    this.uqEndTurn(u, forced); // Mountain's Root, Overclocked Core, a possession's end (rpg/racial.js)
     this.cur = null;
     if (this.war?.escape && u.alive && u.side === 'ally' && !this.edgeDist('ally', u.x, u.z)) this.leave(u); // off the field
     this.checkEnd();
@@ -564,7 +575,7 @@ export class Battle {
     this.emit({ type: 'status', uid: u.uid, status: 'overwatch', text: `${u.name} takes aim and watches for movement. (Overwatch)` });
     return true;
   }
-  canMove(u) { return !this.has(u, 'root') && (!u.moved || u.extraMove > 0); }
+  canMove(u) { return !this.has(u, 'root') && !this.has(u, 'coiled') && !u.stowed && (!u.moved || u.extraMove > 0); }
   // Range of a weapon shot from (fx,fz) at (x,z): rangers on high ground reach further.
   shotRange(u, fx, fz, x, z) {
     return u.s.range + (u.traits.has('highground') ? Math.floor(Math.max(0, this.h(fx, fz) - this.h(x, z)) / 2) : 0);
@@ -574,7 +585,7 @@ export class Battle {
   moveRange(u) {
     if (this.has(u, 'root')) return 0;
     let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) - (this.has(u, 'slow') ? 1 : 0) + (u.worship?.kind === 'chant' ? u.wor?.danceMove || 0 : 0);
-    return Math.max(1, m);
+    return Math.max(1, this.uqMove(u, m)); // wolf form, Blood Scent
   }
   reachable(u) {
     const out = new Map();
@@ -583,6 +594,7 @@ export class Battle {
     if (!this.canMove(u)) return out;
     const max = u.moved ? u.extraMove : this.moveRange(u);
     const through = traitN(u, 'slippery') >= 2; // Slippery twice over: through the enemy's squares (never stopping on one)
+    const sure = this.uqHas(u, 'bafolk'); // Sure-Footed: a cell higher up, twice as far down, no cost to climb
     const q = [start];
     while (q.length) {
       q.sort((a, b) => a.cost - b.cost);
@@ -594,9 +606,9 @@ export class Battle {
         if (occ && this.hostile(u, occ) && !through) continue;
         if (!u.flying && this.groundAt(nx, nz)?.type === 'bones') continue; // Wall of Skeleton
         const dh = this.h(nx, nz) - this.h(c.x, c.z);
-        if (!u.flying && (dh > 2 || dh < -4)) continue;
-        let cost = c.cost + 1 + (!u.flying && dh === 2 ? 1 : 0) + (!u.flying && this.grid.water[this.idx(nx, nz)] && !RACES[u.race]?.swim ? 1 : 0)
-          + (!u.flying && this.groundAt(nx, nz)?.type === 'brambles' ? 1 : 0);
+        if (!u.flying && (dh > (sure ? 3 : 2) || dh < (sure ? -8 : -4))) continue;
+        let cost = c.cost + 1 + (!u.flying && !sure && dh === 2 ? 1 : 0) + (!u.flying && this.grid.water[this.idx(nx, nz)] && !RACES[u.race]?.swim ? 1 : 0)
+          + (!u.flying && this.groundAt(nx, nz)?.type === 'brambles' ? 1 : 0) + (this.frostSlows(u, nx, nz) ? 1 : 0); // a frost giant's frozen wake
         if (cost > max) continue;
         const k = nx + ',' + nz;
         const prev = out.get(k);
@@ -624,8 +636,9 @@ export class Battle {
   // Walk a path cell by cell. Enemies with Zone of Control strike at a unit that walks out of their reach,
   // units on Overwatch shoot at the first enemy that moves into range, and the ground can burn, cut or soak.
   walk(u, path) {
+    this.uqWalkStart(u, path); // a run, a dwarf off its root, coils let go, a rider getting down (rpg/racial.js)
     let seg = [path[0]];
-    const flush = () => { if (seg.length > 1) this.emit({ type: 'move', uid: u.uid, path: seg }); seg = [seg[seg.length - 1]]; };
+    const flush = () => { if (seg.length > 1) this.emit({ type: 'move', uid: u.uid, path: seg, rider: u.rider || undefined }); seg = [seg[seg.length - 1]]; };
     for (let i = 1; i < path.length; i++) {
       const [px, pz] = path[i - 1], [x, z] = path[i];
       u.fx = Math.sign(x - px); u.fz = Math.sign(z - pz);
@@ -640,6 +653,7 @@ export class Battle {
       }
       seg.push([x, z]);
       u.x = x; u.z = z;
+      if (u.rider) this.carry(u, x, z); // the one on its back comes too (Mount)
       const g = this.groundAt(x, z);
       const hurt = g && (g.type === 'fire' || (g.type === 'brambles' && !u.flying));
       const soak = this.grid.water[this.idx(x, z)] && !u.flying && !this.has(u, 'wet');
@@ -654,6 +668,7 @@ export class Battle {
       }
     }
     flush();
+    this.uqWalkEnd(u, path); // a frost giant's frozen wake
   }
   // Whether h's own blows would mend t instead of hurting it (a wraith's negative touch on a lich): then h holds back
   // from the blows it does not choose, free strikes, overwatch shots and counters.
@@ -670,6 +685,8 @@ export class Battle {
   push(src, t, n) {
     if (!t.alive) return;
     if (t.boss) { this.emit({ type: 'text', text: `${t.name} does not budge.` }); return; }
+    if (this.uqHas(t, 'dwarf')) { this.emit({ type: 'text', text: `${t.name} does not move an inch. (Mountain's Root)` }); return; }
+    if (t.mount) this.dismount(t); // knocked off the beast's back
     if (t.traits.has('brute')) n -= 1;
     if (n <= 0) { this.emit({ type: 'text', text: `${t.name} stands firm.` }); return; }
     let dx = Math.sign(t.x - src.x), dz = Math.sign(t.z - src.z);
@@ -686,8 +703,8 @@ export class Battle {
       if (dh < 0 && !t.flying) fell += -dh;
       x = nx; z = nz; path.push([x, z]);
     }
-    if (path.length > 1) { t.x = x; t.z = z; this.emit({ type: 'push', uid: t.uid, path, text: `${t.name} is knocked back!` }); if (t.worship) this.worshipShaken(t, 'push'); }
-    if (fell >= 3 && t.alive) this.damage(t, Math.round((fell - 2) * 5 + t.maxHp * 0.03 * fell), 'blunt', src, { env: true, text: `${t.name} falls ${fell} blocks.` });
+    if (path.length > 1) { t.x = x; t.z = z; this.emit({ type: 'push', uid: t.uid, path, text: `${t.name} is knocked back!` }); if (t.worship) this.worshipShaken(t, 'push'); const r = this.carry(t, x, z); if (r) this.emit({ type: 'push', uid: r.uid, path }); }
+    if (fell >= 3 && t.alive && !this.uqHas(t, 'bafolk')) this.damage(t, Math.round((fell - 2) * 5 + t.maxHp * 0.03 * fell), 'blunt', src, { env: true, text: `${t.name} falls ${fell} blocks.` });
     if (slam && t.alive) {
       const dmg = Math.round(4 + src.lvl * 0.9 + slam.left * 3);
       this.emit({ type: 'react', react: 'slam', uid: t.uid, text: slam.unit ? `${t.name} crashes into ${slam.unit.name}!` : `${t.name} slams into the wall!` });
@@ -730,6 +747,8 @@ export class Battle {
     if (ab.charge && this.has(u, 'root')) return 'Rooted';
     if (u.noHands && ab.school === 'alchemy') return 'No hands to throw or pour a flask';
     if (u.noVoice && ab.school === 'song') return 'No voice to sing with';
+    if (u.stowed) return 'Swallowed';
+    if (this.has(u, 'wolfform') && isSpellAb(ab) && !ab.uq) return 'In wolf form: no spells'; // Moon-Change
     // what is in hand: a person's, or a monster in your service's (game.js monsterAlly), not a wild monster's
     const need = (u.kind === 'char' || u.handsCheck) && this.gearNeeds(u, ab.requires);
     if (need) return need;
@@ -789,6 +808,7 @@ export class Battle {
     if (ab.target === 'self') return [[fx, fz]];
     if (ab.charge) return this.chargeTargets(u, ab, fx, fz);
     if (ab.revive) return this.reviveCells(u, ab, fx, fz);
+    if (ab.uqAct) { const c = this.uqTargets(u, id, ab, fx, fz); if (c) return c; } // a race power's own reach (rpg/racial.js)
     const hg = u.traits.has('highground') && isWeaponShot(u, ab, id);
     const ext = hg ? 4 : 0;
     for (let z = fz - mx - ext; z <= fz + mx + ext; z++) for (let x = fx - mx - ext; x <= fx + mx + ext; x++) {
@@ -803,10 +823,16 @@ export class Battle {
       if (ab.target === 'any' && !t) continue;
       if (ab.target === 'corpse' && !this.corpses.some((c) => c.x === x && c.z === z && !this.unitAt(x, z))) continue;
       if ((ab.kind === 'summon' || ab.blink) && ab.target === 'cell' && !this.free(x, z)) continue;
-      if (ab.target === 'enemy' && t && this.has(t, 'hidden') && d > 1) continue;
+      if (ab.target === 'enemy' && t && this.has(t, 'hidden') && d > 1 && !this.scents(u, t)) continue; // a beastman smells the wounded
+      if (t && (ab.target === 'enemy' || ab.target === 'any') && this.uqBarred(u, t)) continue; // coiled round, or allured
       if (d > 1 && (ab.kind === 'ranged' || ab.kind === 'spell' || u.s.ranged) && !this.los(fx, fz, x, z)) continue;
       if (d === 1 && ab.kind === 'melee' && Math.abs(this.h(x, z) - this.h(fx, fz)) > 2 && !u.flying) continue;
       out.push([x, z]);
+    }
+    // Head Watch (a dullahan): ranged blows and spells are aimed from its head as well as from its body
+    if (u.head && !this.fromHead && (ab.kind === 'ranged' || ab.kind === 'spell' || (u.s.ranged && (id === 'attack' || ab.range === 'weapon')))) {
+      this.fromHead = true;
+      try { for (const c of this.targetCells(u, id, u.head.x, u.head.z)) if (!out.some(([x, z]) => x === c[0] && z === c[1])) out.push(c); } finally { this.fromHead = false; }
     }
     return out;
   }
@@ -845,6 +871,7 @@ export class Battle {
   area(u, id, tx, tz) {
     const ab = ABILITIES[id];
     const cells = [];
+    if (ab.cone) return this.coneCells(u, tx, tz, ab.cone); // Bloodline Breath
     if (ab.line) {
       const dx = Math.sign(tx - u.x), dz = Math.sign(tz - u.z);
       if (!dx && !dz) return [[tx, tz]];
@@ -875,6 +902,8 @@ export class Battle {
       if (ab.uses) u.uses[id] = (u.uses[id] || 0) + 1;
     }
     if (!ab.quick) u.acted = true; // metamagic is part of the casting: it leaves you your action for the spell
+    // Centuries of Practice (an elf's): every use of a skill or spell counts toward its mastery
+    if (!opts.free && id !== 'attack' && u.ref && this.uqRace(u) === 'elf') { u.ref.practice ||= {}; u.ref.practice[id] = (u.ref.practice[id] || 0) + 1; }
     const wasHidden = this.has(u, 'hidden');
     if (ab.charge) {
       const sx = Math.sign(tx - u.x), sz = Math.sign(tz - u.z);
@@ -894,6 +923,7 @@ export class Battle {
     else if (ab.kind !== 'buff' || ab.target !== 'self') u.statuses = u.statuses.filter((s) => s.id !== 'hidden');
     if (ab.xpCost && u.kind === 'char') { const cost = xpCostOf(u.ref, ab); u.ref.xp = Math.max(0, (u.ref.xp || 0) - cost); this.emit({ type: 'text', text: `${u.name} pays ${cost} experience for the spell.` }); }
     this.emit({ type: 'act', uid: u.uid, ability: id, tx, tz, tuid: this.unitAt(tx, tz)?.uid, charge: !!ab.charge, anim: ab.kind === 'melee' ? 'attack' : ab.kind === 'ranged' || (id === 'attack' && u.s.ranged) ? 'shoot' : 'cast', text: id === 'attack' ? null : `${u.name} uses ${ab.name}.` });
+    if (ab.uqAct) { this.uqAct(u, id, ab, tx, tz); this.checkEnd(); return true; } // a race power (rpg/racial.js)
     if (ab.tier >= 6 || ab.superTier) {
       const actor = u.ref || u.npcRec || u;
       if (actor.suppression) actor.suppression = 0;
@@ -951,6 +981,10 @@ export class Battle {
     if (ab.onlyTag) targets = targets.filter((t) => t.tags.includes(ab.onlyTag));
     if (ab.skipTags) targets = targets.filter((t) => !ab.skipTags.some((g) => t.tags.includes(g)));
     if (ab.allies && ab.kind === 'heal') targets = this.healArea(u, ab);
+    // Mount: one on a beast's back is caught by anything that covers the cell, and a blow aimed at the beast finds the
+    // rider half the time
+    if (ab.aoe || ab.line || wide) for (const t of [...targets]) { const r = this.riderOf(t); if (r && !targets.includes(r) && (ab.target === 'ally' || ab.target === 'any' || this.hostile(u, r) || (ab.target === 'cell' && ab.power && r !== u))) targets.push(r); }
+    else if (targets.length === 1 && this.hostile(u, targets[0])) { const r = this.riderOf(targets[0]); if (r && this.hostile(u, r) && this.rng.chance(0.5)) targets = [r]; }
     // Twin and Triplet Magic: an attack spell cast two or three times at once. Penetrate Magic (and any super-tier
     // spell) goes through magic immunity, and what it inflicts is harder to resist.
     let casts = 1;
@@ -962,7 +996,7 @@ export class Battle {
     if (this.pen && !ab.superTier) this.unstat(u, 'penetrate');
     try {
       for (let k = 0; k < casts && u.alive; k++) for (const t of targets) this.resolveOn(u, t, ab, id, wasHidden && k === 0);
-    } finally { this.pen = false; }
+    } finally { this.pen = false; this.wingCut = null; }
     if (ab.summonAfter && u.alive) this.doSummon(u, { summon: ab.summonAfter }, u.x, u.z);
     if (ab.steal) this.steal(u, targets[0]);
     if (ab.ground) {
@@ -982,9 +1016,12 @@ export class Battle {
       const guard = g && this.units.find((v) => v.uid === g.src && v.alive && cheb(v.x, v.z, t.x, t.z) <= 1);
       if (guard) { this.emit({ type: 'text', text: `${guard.name} steps in front of ${t.name}!` }); t = guard; }
     }
+    this.wingCut = null;
+    t = this.uqWings(u, t, ab); // an angel's Sheltering Wings (rpg/racial.js)
     if (ab.kind === 'heal') {
       if (ab.revive) return;
-      const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * this.rng.range(0.9, 1.1));
+      const prac = u.ref && this.uqHas(u, 'elf') ? practiceBonus(u.ref, id) : 0; // Centuries of Practice
+      const amt = Math.round(((ab.base || 0) + (ab.power || 0) * (this.spellPower(u, ab) || 0)) * (1 + prac) * (u.mimicSkill === id ? 0.8 : 1) * this.rng.range(0.9, 1.1));
       const fx = this.healEffect(ab, t);
       if (fx === 'harm') {
         this.damage(t, amt, ab.energy === 'negative' ? 'negative' : 'holy', u, { spell: true });
@@ -1009,13 +1046,14 @@ export class Battle {
     const hits = ab.hits === 'missiles' ? clamp(1 + Math.floor(((u.castL ?? u.lvl) - 1) / 4), 1, 5) : (ab.hits || 1);
     const physical = ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat);
     let anyHit = false;
+    const gored = this.goring(u, t, ab, physical); // Gore Charge: worked out before the blow can move anyone
     for (let i = 0; i < hits && t.alive && u.alive; i++) {
       if (ab.power == null || ab.power === 0) break;
       const dealt = this.strike(u, t, ab, id, { sneak: sneak && i === 0, physical });
       if (dealt == null) continue;
       anyHit = true;
       const ls = (ab.lifesteal || 0) + (physical ? u.s.drain || 0 : 0);
-      if (ls && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.heal(u, Math.round(dealt * ls), u, true);
+      if (ls && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
       // flame blade
       if (physical && this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
       // an enchanted weapon (data/gear.js): added damage of its kind, and a chance at its status, with every blow
@@ -1025,7 +1063,7 @@ export class Battle {
       if (ab.execute && t.alive && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
       // counter attack (much likelier against a guarding fighter)
       const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
-      if (physical && t.alive && u.alive && cc && cheb(u.x, u.z, t.x, t.z) <= 1 && !t.s.ranged && !this.feeds(t, u) && this.rng.chance(cc) && !this.disabled(t)) {
+      if (physical && t.alive && u.alive && cc && cheb(u.x, u.z, t.x, t.z) <= 1 && !t.s.ranged && !this.feeds(t, u) && !this.noCounter(u, t, ab) && this.rng.chance(cc) && !this.disabled(t)) {
         this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: `${t.name} counters!` });
         this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
       }
@@ -1033,6 +1071,8 @@ export class Battle {
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
     if (id === 'attack' && u.s.offhand && t.alive && u.alive && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
     if (!u.alive) return;
+    if (anyHit) this.uqOnHit(u, t, ab, id, physical, gored); // Hive Mark, Rotting Bite, Gore Charge's knockback
+    if (gored) u.run = null; // the run is spent on one blow
     // Death, True Death, Grasp Heart: a living foe that lives through the blow may die all the same
     if (ab.slay && t.alive && (anyHit || !ab.power) && this.hostile(u, t)) this.trySlay(u, t, ab);
     if ((anyHit || ab.power == null || ab.power === 0) && t.alive) for (const [sid, ch, turns, val] of ab.status || []) this.applyStatus(u, t, sid, ch, turns, val, ab);
@@ -1057,7 +1097,7 @@ export class Battle {
       this.emit({ type: 'act', uid: u.uid, ability: 'attack', tx: t.x, tz: t.z, tuid: t.uid, anim: o.ranged ? 'shoot' : 'attack', offhand: true, text: `${u.name} follows up with ${o.name}.` });
       const dealt = this.strike(u, t, ABILITIES.attack, 'attack', { physical: true, offhand: true });
       if (dealt == null) return;
-      if (u.s.drain && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.heal(u, Math.round(dealt * u.s.drain), u, true);
+      if (u.s.drain && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * u.s.drain));
       if (this.has(u, 'flameblade') && t.alive) this.damage(t, Math.round(4 + u.lvl * 0.6), 'fire', u, {});
       if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
       if (u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
@@ -1079,7 +1119,8 @@ export class Battle {
   }
   strikeRoll(u, t, ab, id, o) {
     const physical = o.physical ?? (ab.kind === 'melee' || ab.kind === 'ranged' || (ab.power && !ab.stat));
-    const r = this.attackRoll(u, t, ab, !!o.sneak);
+    let r = this.attackRoll(u, t, ab, !!o.sneak);
+    if (r.hit && this.lucky(u, t)) return null; // Lucky Star (Born Talent)
     if (physical && !isWeaponShot(u, ab, id) && this.has(u, 'sheathed')) { this.unstat(u, 'sheathed'); u.drew = true; } // drawn, hit or miss
     if (!r.hit) {
       this.emit({ type: 'miss', uid: t.uid, src: u.uid, text: `${u.name} misses ${t.name}.` });
@@ -1134,9 +1175,11 @@ export class Battle {
     let flank = 0;
     if (physical && cheb(u.x, u.z, t.x, t.z) <= 1) flank = dot > 0 ? 0 : dot === 0 ? 1 : 2;
     if (sneak || offguard) flank = 2;
+    if (flank === 2 && !sneak && this.uqHas(t, 'dullahan')) flank = 1; // Head Watch: nobody gets behind a dullahan
     if (flank === 2) acc += 15;
     const dh = this.h(u.x, u.z) - this.h(t.x, t.z);
     if (dh >= 2) acc += 5;
+    acc += this.uqAcc(u, t, dh); // Hive Mark, Born Leader, a beast's back, Sure-Footed
     const chance = physical ? clamp(acc - eva, 5, 98) : ab.sure ? 100 : clamp(92 - eva * 0.25 + (this.spellPower(u, ab) - t.s.mdef) * 0.3, 55, 99);
     let lo, hi, dtype;
     if (ab.stat === 'matk' || ab.stat === 'heal') {
@@ -1151,6 +1194,7 @@ export class Battle {
       if (du) def *= 1 + du.value; if (dd) def *= 1 - dd.value;
       if (this.has(t, 'defend')) def *= 1.5;
       if (this.has(t, 'rage')) def *= 0.75;
+      def *= this.uqDefMul(t); // Mountain's Root, Molt
       const f = 20 / (20 + Math.max(0, def));
       lo = ((a + u.s.atkFlat) * (ab.power ?? 1) + add) * f;
       hi = ((b + u.s.atkFlat) * (ab.power ?? 1) + add) * f;
@@ -1182,6 +1226,9 @@ export class Battle {
     if (focus) mult += 0.2;
     if (this.has(t, 'frozen') && dtype === 'blunt') mult += 0.3;
     if (drawn) mult += 0.25;
+    const UQ = this.uqMult(u, t, ab, physical, dh); // the race passives (rpg/racial.js)
+    mult += UQ.m;
+    if (u.mimicSkill && ab === ABILITIES[u.mimicSkill]) mult *= 0.8; // Copycat: a borrowed skill at 80%
     for (const [tag, m] of Object.entries(ab.vs || {})) if (t.tags.includes(tag)) mult *= m;
     // a Spiritualist's (rpg/worship.js): a dancer's Chorus; a prayer or chant landing, by how long it gathered; Final Verdict
     mult += this.worshipChorus(u);
@@ -1189,7 +1236,7 @@ export class Battle {
     if (ab.lowHp && t.hp < t.maxHp * ab.lowHp.under) mult *= ab.lowHp.mul;
     const hallowed = t.worship && t.wor?.hallowed; // no blow against one at prayer is a critical one
     const critChance = (physical || ab.critBonus) && !hallowed ? u.s.crit + (ab.critBonus || 0) + (flank === 2 ? 10 : 0) + (offguard ? 10 : 0) + (steady ? 10 : 0) + (drawn ? 20 : 0) : 0;
-    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0 };
+    return { physical, chance, lo, hi, mult: Math.max(0.1, mult), critChance, critMult: u.s.critMult, flank, dtype, dh, highground, combo, focus, steady, drawn, ambushPct, pierce: shot && u.s.pierce ? u.s.pierce : 0, uqNotes: UQ.notes };
   }
   attackRoll(u, t, ab, sneak) {
     const c = this.attackCalc(u, t, ab, sneak);
@@ -1261,6 +1308,10 @@ export class Battle {
       if (c.pierce) notes.push(`Bullet: ${Math.round(c.pierce * 100)}% of armour ignored`);
       if (u.fury >= 5) notes.push(`Fury +${Math.round(u.fury * 0.4)}%`);
       if (c.focus) notes.push('Focused +20%');
+      notes.push(...(c.uqNotes || []));
+      if (this.has(t, 'stood') && this.uqHas(t, 'dwarf') && c.physical) notes.push('Rooted dwarf: Defence +30%');
+      if (t.luck > 0 && this.hostile(u, t)) notes.push('Lucky Star: the first blow that lands misses');
+      if (t.talent === 'mana_sight' && !c.physical) notes.push('Mana Sight: −15%');
       if (t.shield && t.traits.has('block') && c.physical) { const fx2 = Math.sign(u.x - t.x), fz2 = Math.sign(u.z - t.z); if (fx2 * t.fx + fz2 * t.fz > 0) notes.push(`Shield may block (${Math.round(100 * stackChance(this.has(t, 'guard') || this.has(t, 'defend') ? 0.4 : 0.25, traitN(t, 'block')))}%)`); }
       if (t.traits.has('deflect') && isWeaponShot(u, ab, id) && !u.s.gun) notes.push(`May deflect (${Math.round(100 * stackChance(0.3, traitN(t, 'deflect')))}%)`);
       if (this.has(t, 'guard') && c.physical && cheb(u.x, u.z, t.x, t.z) <= 1) notes.push('On guard: likely counter');
@@ -1311,6 +1362,8 @@ export class Battle {
       amount *= r;
     }
     if (this.has(t, 'fortress')) amount *= 0.5;
+    if (o.spell && t.talent === 'mana_sight') amount *= 0.85; // Mana Sight (Born Talent): seen coming
+    if (this.wingCut === t) amount *= 0.75; // Sheltering Wings: the wings take a quarter
     if (this.has(t, 'ward_' + dtype)) amount *= 0.5; // a ward against this kind of harm (Flame Resistance, Anti-Evil Protection...)
     if (dtype !== 'true') amount *= this.worshipGuard(t); // kneeling in prayer, beside one who kneels, on sanctuary (rpg/worship.js)
     amount = Math.round(amount);
@@ -1323,6 +1376,7 @@ export class Battle {
       if (sh.value <= 0) t.statuses = t.statuses.filter((s) => s !== sh);
       if (amount <= 0) return 0;
     }
+    if (this.uqShed(t, amount, o)) return 0; // a lizardman's Shed Tail
     t.hp -= amount;
     t.statuses = t.statuses.filter((s) => s.id !== 'sleep' && s.id !== 'charm' || o.dot || s.held); // a blow wakes them (not a succubus's hold)
     // Intercession (a Spiritualist's prayer): held back from death at 1 HP while it lasts
@@ -1331,6 +1385,7 @@ export class Battle {
     this.emit({ type: 'damage', uid: t.uid, amount, crit: !!o.crit, dtype, src: src?.uid, flank: o.flank || 0, sneak: !!o.sneak, env: !!o.env, kill: t.hp <= 0 && !(t.undying > 0),
       text: `${t.name} takes ${amount}${o.crit ? ' (critical)' : ''} ${dtype === 'true' ? '' : dtype + ' '}damage.` });
     if (held) this.emit({ type: 'callout', uid: t.uid, label: 'Interceded', text: `Something holds ${t.name} back from death. (Intercession)` });
+    this.uqHurt(t); // Blood Pool, Molt
     if (t.hp <= 0) {
       if (t.undying > 0) { t.undying--; t.hp = 1; this.emit({ type: 'text', uid: t.uid, text: `${t.name} refuses to fall! (Undying${t.undying ? `: ${t.undying} more this battle` : ''})` }); return amount; }
       this.kill(t, src);
@@ -1370,6 +1425,7 @@ export class Battle {
   }
   heal(t, amount, src, quiet = false) {
     if (!t.alive || amount <= 0) return 0;
+    if (this.has(t, 'rot')) { if (!quiet) this.emit({ type: 'text', text: `The rot in ${t.name}'s wounds will not let them close. (Rotting Bite)` }); return 0; }
     const before = t.hp;
     t.hp = Math.min(t.maxHp, t.hp + amount);
     const got = t.hp - before;
@@ -1422,6 +1478,7 @@ export class Battle {
   }
   kill(t, src) {
     if (t.worship) this.endWorship(t); // a prayer or chant dies with the one who gathered it
+    this.uqDying(t); // the swallowed spill out, a ghost is thrown out, a rider gets down (rpg/racial.js)
     t.alive = false; t.hp = 0;
     this.emit({ type: 'death', uid: t.uid, text: `${t.name} falls.` });
     // one raised (Raise Dead) and cut down again is not worth its experience, loot or a loss to its army twice
@@ -1440,7 +1497,8 @@ export class Battle {
       if (t.carries) t.carries = [];
     }
     if (this.war && t.side !== 'neutral' && first) this.warLoss(t);
-    if (!t.summoner) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side, uid: t.uid });
+    if (!t.summoner && !t.dissolved) this.corpses.push({ x: t.x, z: t.z, name: t.name, mid: t.mid, lvl: t.lvl, side: t.side, uid: t.uid });
+    this.uqKill(t, src); // Warpath, Soul Harvest, Brain Feast, Reassemble
     if (src && src.kind === 'char') {
       const d = src.deeds;
       d.kills = (d.kills || 0) + 1;
@@ -1599,8 +1657,10 @@ export class Battle {
     this.damage(t, t.hp + 999, 'true', u, { execute: true });
     return true;
   }
+  // Call of the Wild (a dark elf's): the beast of the land fought on (rpg/racial.js wildBeastFor)
+  wildSummon(u, sm) { return sm?.wild ? { ...sm, id: wildBeastFor(this.ctx.land, u.lvl) } : sm; }
   doSummon(u, ab, tx, tz) {
-    const sm = ab.summon;
+    const sm = this.wildSummon(u, ab.summon);
     if (sm.fromCorpse) {
       const ci = this.corpses.findIndex((c) => c.x === tx && c.z === tz);
       if (ci < 0) return;
@@ -1626,7 +1686,7 @@ export class Battle {
   // What a summon would bring, without putting it on the field (the AI weighs a summon by this).
   // corpse: the body Animate Dead would raise (the first lying, if none is named).
   summonPreview(u, ab, corpse = null) {
-    const sm = ab.summon;
+    const sm = this.wildSummon(u, ab.summon);
     if (!sm) return [];
     if (sm.fromCorpse) { const c = corpse || this.corpses[0]; return c ? [unitFromMonster('zombie', u.side, { lvl: Math.max(3, Math.round(c.lvl * 0.8)) })] : []; }
     if (!MONSTERS[sm.id]) return [];
@@ -1693,7 +1753,8 @@ export class Battle {
   bag(u) { return this.invs ? (this.invs[u.owner] ||= []) : this.inv; }
   useItem(u, itemId, tx, tz) {
     const it = ITEMS[itemId];
-    if (!it?.use?.battle || u.acted) return false;
+    if (!it?.use?.battle || u.acted || u.stowed || this.has(u, 'wolfform')) return false; // a wolf has no hands for a flask
+    const aff = u.talent === 'affinity' ? 1.5 : 1; // Item Affinity (Born Talent)
     const inv = this.bag(u), stack = inv.find((s) => s.id === itemId);
     if (!stack) return false;
     const U = it.use;
@@ -1707,7 +1768,7 @@ export class Battle {
       stack.n--; if (stack.n <= 0) inv.splice(inv.indexOf(stack), 1);
       u.acted = true;
       // a scroll carries its own power: anyone reading it casts at least as well as its tier
-      const save = { matk: u.s.matk, natk: u.s.natk, heal: u.s.heal }, floor = 4 + ab.tier * 6;
+      const save = { matk: u.s.matk, natk: u.s.natk, heal: u.s.heal }, floor = (4 + ab.tier * 6) * aff;
       for (const k in save) u.s[k] = Math.max(u.s[k] ?? 0, floor);
       u.acted = false;
       try { this.act(u, abId, tx, tz, { free: true }); } finally { Object.assign(u.s, save); }
@@ -1748,7 +1809,7 @@ export class Battle {
         const v = this.unitAt(x, z);
         if (v && this.hostile(u, v)) {
           if (!flaskHurts(U, v)) { this.emit({ type: 'immune', uid: v.uid, text: `The ${it.name.toLowerCase()} splashes harmlessly over ${v.name}.` }); continue; }
-          this.damage(v, Math.round(flaskDamage(U, v) * (u.traits.has('brew') ? 1.25 : 1) * this.rng.range(0.9, 1.1)), U.dtype, u, {});
+          this.damage(v, Math.round(flaskDamage(U, v) * (u.traits.has('brew') ? 1.25 : 1) * aff * this.rng.range(0.9, 1.1)), U.dtype, u, {});
           if (U.status && v.alive) this.applyStatus(u, v, ...U.status);
         }
       }
@@ -1760,7 +1821,7 @@ export class Battle {
     u.acted = true;
     this.emit({ type: 'act', uid: u.uid, ability: 'item', item: itemId, tx, tz, tuid: t.uid, anim: 'cast', text: `${u.name} uses ${it.name}${t !== u ? ' on ' + t.name : ''}.` });
     const undead = t.tags.includes('undead');
-    let amt = Math.round(((U.heal || 0) + (U.healPct ? t.maxHp * U.healPct : 0)) * (u.traits.has('brew') ? 1.5 : 1) * (U.food && t.s.foodPct ? 1 + t.s.foodPct : 1)); // Field Alchemy: an alchemist gets more out of every potion; a glutton out of every meal
+    let amt = Math.round(((U.heal || 0) + (U.healPct ? t.maxHp * U.healPct : 0)) * (u.traits.has('brew') ? 1.5 : 1) * aff * (U.food && t.s.foodPct ? 1 + t.s.foodPct : 1)); // Field Alchemy: an alchemist gets more out of every potion; a glutton out of every meal
     if (amt) {
       if (U.negative ? !undead : undead) { this.damage(t, Math.round(amt * 0.6), U.negative ? 'negative' : 'holy', null, {}); this.emit({ type: 'text', text: undead ? `The potion's positive energy burns ${t.name}!` : `The salve sickens ${t.name}.` }); }
       else this.heal(t, amt, u);
@@ -1839,7 +1900,7 @@ export class Battle {
   }
 }
 
-Object.assign(Battle.prototype, BattleAI, Worship);
+Object.assign(Battle.prototype, BattleAI, Worship, Racial);
 
 // Build a battle grid from the voxel world around (cx, cz) at height near ny.
 export function gridFromWorld(world, cx, cz, ny, w = 13, h = 11, isBlockSolid) {

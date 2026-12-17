@@ -735,6 +735,45 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   lines of its own. **Its look** (this game's own): a four-legged body with a fur colour, glowing mana markings,
   horns, ear and mane shapes and a tail of your choosing; it grows bigger with level, and barding you put on is drawn
   on it (render/beasts.js; tests/magical_beast.test.mjs).
+- **Every race has a Unique race passive** (this game's own; data/unique.js lists them, rpg/racial.js makes them
+  work in battle; tests/race_unique.test.mjs). Each is known from level 1 and shows on the sheet under
+  "Unique race passive", on the race card at creation, and in battle. Some are always on; the ones marked *(use)*
+  are used from the battle menu like a skill. In short:
+  - **Humanoids.** *Human*, **Born Talent**: one of eight talents settled at birth (Born Leader, Iron Will, Quick
+    Study, Prodigy of Arms, Deep Wellspring, Lucky Star, Item Affinity, Mana Sight). Story characters have only the
+    talent their story gives them (Nfirea's Item Affinity, Arche's Mana Sight; Climb has none). Mana Sight shows a
+    foe's caster tier on its card in battle. *Elf*, **Centuries of Practice**: +0.5% per use of a skill or spell, up
+    to +15%. *Half-elf*, **Parley** *(use)*: talk a beaten humanoid foe into yielding. *Dark elf*, **Call of the
+    Wild**: a beast of the land you fight on (wolf in forest, boar in the open, giant roach underground) answers
+    once a battle. *Dwarf*, **Mountain's Root**: can't be pushed, pulled or thrown; +30% Defence after a turn
+    standing still.
+  - **Demi-humans.** *Goblin*, **Gang Up**: +10% damage per other ally beside the foe. *Orc*, **Warpath**: +5% damage
+    per kill, up to +25%. *Lizardman*, **Shed Tail**: the first heavy blow of a battle takes the tail instead.
+    *Ogre*, **Body Toss** *(use)*: throw an adjacent unit 3 cells. *Minotaur*, **Gore Charge**: +10% per cell run
+    before a melee blow (up to +50%) and a knock-back. *Troll*, **Bottomless Gut** *(use)*: eat a body to heal and
+    regenerate twice as hard. *Beastman*, **Blood Scent**: hurt foes can't hide; more move and damage against them.
+    *Bafolk*, **Sure-Footed**: free climbing, no fall damage, double high-ground bonus. *Naga*, **Coil** *(use)*: hold
+    and crush an adjacent foe. *Frost giant*, **Winter's Wake**: the ground it walks freezes and slows foes. *Quagoa*,
+    **Ore-Fed Fur**: eat iron, mithril, orichalcum and adamantite from the pack (the item card's Eat button) for up to
+    +10 Defence for good. *Zern*, **Hive Mark**: allies get +15 accuracy against a foe it hit.
+  - **Heteromorphs.** *Vampire*, **Blood Pool**: drained blood past full HP is kept and spent below 30% HP. *Werewolf*,
+    **Moon-Change** *(use; on its own at night)*: the wolf for 3 turns. *Demon*, **Soul Harvest**: every death nearby
+    restores HP and MP. *Angel*, **Sheltering Wings**: takes a single-target blow for a more hurt ally beside it.
+    *Insectoid*, **Molt**: once, at low HP, sheds every ailment and heals. *Doppelganger*, **Copycat** *(use)*: borrows
+    a touched unit's race passive and best skill. *Automaton*, **Overclocked Core** *(use)*: a second turn, then a
+    shutdown. *Dragonoid*, **Bloodline Breath** *(use)*: a cone of its scales' element. *Slime*, **Swallow Whole**
+    *(use)*: a foe swallowed dissolves inside. *Brain eater*, **Brain Feast**: eating a mind shows every foe's next move
+    on its card. *Birdman*, **Stooping Dive**: +40% and no counter after flying or from above. *Succubus*, **Fatal
+    Allure**: humanoid foes nearby may not bring themselves to target her. *Magical beast*, **Mount** *(use)*: an ally
+    rides on its back.
+  - **Undead.** *Skeleton*, **Reassemble**: rises once with 30% HP if left alone. *Zombie*, **Rotting Bite**: a foe hit
+    cannot heal for 3 turns. *Dullahan*, **Head Watch** *(use)*: sets its head down to see and aim from it; nobody gets
+    behind it. *Ghost*, **Possession** *(use)*: takes a foe's next turn. *Death knight*, **Undying**: once a battle a
+    killing blow leaves 1 HP.
+  - **Dragon.** *Frost dragon*, **Dragon's Hoard**: HP, damage, magic, Presence and Defence rise with the party's gold
+    (+5% at 50 gold up to +25% at 1,550).
+  - Some of these share an idea with a racial class skill of the same race; the race passive has its own name so the
+    two are never confused.
 - **The same class plays differently for every race.** Classes fall into seven families (warriors, rangers, rogues,
   priests, arcane casters, druids, monks), and each of the 36 races (and the beasts that serve you) has its own
   feature for each family: 259 racial

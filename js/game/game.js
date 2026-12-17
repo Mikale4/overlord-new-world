@@ -211,6 +211,7 @@ export function bloom(world, pos, radius=3) {
 
 export class Game {
   constructor(canvas) {
+    CH.setPurse(() => this.S?.coin || 0); // the Frost Dragon's hoard is the party's purse (data/unique.js)
     this.canvas = canvas;
     // saves an earlier version's self-playing demo left on this device: never shown now, so let them go
     try { for (const k of Object.keys(localStorage)) if (k.startsWith('overlord_nw_demo_')) localStorage.removeItem(k); } catch { /* no storage */ }
@@ -1912,6 +1913,13 @@ export class Game {
   }
   levelOf(c) { return c ? CH.totalLevel(c) : 0; }
   // Sunlight on you (vampires burn) and forest round you (elves fight at home among the trees).
+  // what the field of a fight is (rpg/racial.js: Moon-Change needs night, Call of the Wild the land's own beast)
+  battleLand(indoors = this.interior()) {
+    const pos = this.player.body.pos;
+    const C = this.battleCtx();
+    const cave = !!this.tomb || !!this.world.gen.underground?.(pos.x, pos.z);
+    return { night: C.night, forest: C.forest, indoors, land: cave ? 'cave' : C.forest ? 'forest' : 'plains' };
+  }
   battleCtx() {
     const pos = this.player.body.pos;
     const sun = isDaylight(hourOf(this.S.t)) && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
@@ -2383,7 +2391,7 @@ export class Game {
     if (o.from) dir = { x: o.from.x - pos.x, z: o.from.z - pos.z };
     const indoors = this.interior();
     const rain = !indoors && !this.world.isSolid(Math.floor(pos.x), Math.floor(pos.y) + 3, Math.floor(pos.z)) && (this.weather?.rain || 0) > 0.15 && this.world.topY(Math.floor(pos.x), Math.floor(pos.z)) <= pos.y + 2;
-    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
+    const battle = new Battle({ grid, allies, enemies: o.enemies, neutrals: o.neutrals || [], seed: (S.t | 0) ^ 0x2b, inv: S.inv, canFlee: o.canFlee !== false, fleeBonus: o.fleeBonus, title: o.title || 'Battle', ctx: { sun, rain, ...this.battleLand(indoors) }, placement: { anchor, dir }, surprise: o.surprise || null, coming, war: o.war });
     // none of them on ground your side can get to (across deep water, beyond a wall or a drop): there is no fight to
     // be had from here (a battle with nobody in it would never end)
     if (!o.war && !battle.units.some((u) => u.side === 'enemy') && !coming.length) { this.ui?.toast?.('You cannot get at them from where you stand.'); return null; }

@@ -2,6 +2,9 @@
 import { Game } from './game/game.js';
 import { UI } from './ui/ui.js';
 import { initInstall } from './ui/install.js';
+import { rollTalents } from './data/unique.js';
+
+rollTalents(true); // humans are born with a talent in the game itself (data/unique.js); headless tests leave it off
 
 initInstall(); // the Install button's browser dialog, and offline play (sw.js)
 const canvas = document.getElementById('game');

@@ -2831,15 +2831,85 @@ export class UI {
     if (g.mode === 'explore') g.mode = 'dialogue';
     const sellable = S.inv.filter((s) => { const it = ITEMS[s.id]; return it && it.type !== 'quest' && (shop.buys.includes(SOC.categoryOf(it)) || shop.fence); });
     const m = this.open('wide shop', `<h2>${esc(shop.name)} <small>${esc(npc.name)}</small></h2><p>Your money: <b>${fmtCoins(S.coin)}</b>${npc.discount ? ' · discount active' : ''}${g.acceptance() === 'shunned' && g.exposed() > 0.3 ? ' · <span class="warn">they charge your kind more</span>' : ''}</p>
-      <div class="cols2"><div><h3>Buy</h3>${g.shopItems(shopId).map((id) => { const p = g.buyPrice(id, npc); return `<button class="item" data-buy="${id}" ${S.coin < p ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[id].rarity || 'common']}">${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>
+      <div class="cols2"><div><h3>Buy</h3>${g.shopItems(shopId).map((id) => { const p = g.buyPrice(id, npc); return `<button class="item" data-buy="${id}" ${S.coin < p ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[id].rarity || 'common']}">${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em>${this.shelfHTML(id)}</button>`; }).join('')}</div>
       <div><h3>Sell</h3>${sellable.map((s) => `<button class="item" data-sell="${s.id}"><b>${esc(ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><small>${fmtCoins(g.sellPrice(s.id, npc, null, shop))}</small></button>`).join('') || `<p class="muted">Nothing they want. They buy: ${shop.buys.map((c) => SOC.CATEGORIES[c]).join(', ') || 'nothing'}.</p>`}</div></div>
       <div class="row"><button class="btn" data-autosell>Auto-sell…</button><button class="btn" data-autobuy>Auto-buy…</button><button class="btn" data-autoeq>Auto-equip the party…</button><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
     const here = () => this.openShop(npc, shopId);
     this.bind(m, '[data-autosell]', () => this.openAutoSell(g.shopMarket(npc, shopId), here));
     this.bind(m, '[data-autobuy]', () => this.openAutoBuy(g.shopMarket(npc, shopId), here));
     this.bind(m, '[data-autoeq]', () => this.openAutoEquip(g.autoChars(), here));
-    this.bind(m, '[data-buy]', (d) => { const err = g.buy(d.buy, 1, npc, shopId); if (err) this.toast(err); else { this.toast(`Bought ${ITEMS[d.buy].name}.`); this.openShop(npc, shopId); } });
+    this.bind(m, '[data-buy]', (d) => this.shopBuy(d.buy, g.buyPrice(d.buy, npc), () => { const err = g.buy(d.buy, 1, npc, shopId); if (!err) this.toast(`Bought ${ITEMS[d.buy].name}.`); return err; }, here));
     this.bind(m, '[data-sell]', (d) => { const err = g.sell(d.sell, 1, npc, shop); if (err) this.toast(err); else this.openShop(npc, shopId); });
+  }
+  // ------------------------------------------------------------------ equipment on a shop's shelf
+  // Every shop's shelf (here, the cities abroad, the Eight Fingers, an arena's quartermaster, the trading post between
+  // worlds) shows for each piece of equipment the level it needs and who in the party can put it on, each name green
+  // if it would make them stronger than what they wear now, red if weaker (rpg/autogear.js shelfGear). Clicking one
+  // compares it with what is worn and asks before buying; once bought, it asks whether to put it on, and on whom.
+  shelfGear(id) { const g = this.g; return AG.shelfGear(g.partyChars().filter((c) => g.dressable(c)), g.autoCfg(), id); }
+  shelfHTML(id, sg = this.shelfGear(id)) {
+    if (!sg) return '';
+    const S = this.g.S, can = sg.who.filter((w) => !w.why);
+    const pct = (x) => (x < 9.95 ? x.toFixed(1) : String(Math.round(x)));
+    const chip = (w) => {
+      const k = w.gain == null || Math.abs(w.gain) < 0.05 ? 'even' : w.gain > 0 ? 'up' : 'down';
+      const v = k === 'up' ? ` ▲ +${pct(w.gain)}%` : k === 'down' ? ` ▼ −${pct(-w.gain)}%` : w.gain == null ? '' : ' = same';
+      return `<i class="sg-who ${k}" title="${esc(k === 'up' ? 'Stronger than what they wear now' : k === 'down' ? 'Weaker than what they wear now' : 'About the same as what they wear now')}">${esc(w.c === S.player ? 'You' : w.c.name)}${v}</i>`;
+    };
+    const lvOk = CH.totalLevel(S.player) >= sg.lv, aff = !lvOk && CH.talentOf(S.player) === 'affinity'; // Item Affinity (a human's Born Talent): no level limit
+    return `<span class="sgear"><i class="sg-lv ${lvOk || aff ? 'ok' : 'no'}">Level ${sg.lv} required${aff ? ' (Item Affinity: not for you)' : ''}</i>${can.length ? can.map(chip).join('') : '<i class="sg-none">Nobody in your party can use it</i>'}</span>`;
+  }
+  // Buy one thing from a shelf: anything but equipment at once, as ever; equipment by way of shopCompare. buy() pays
+  // and hands it over, and returns an error or null; back() reopens the shop. o.price: the price as shown (marks, not
+  // coin); o.later: it is handed over later (the trading post), so there is nothing to put on yet.
+  shopBuy(id, price, buy, back, o = {}) {
+    const sg = this.shelfGear(id);
+    if (!sg) { const err = buy(); if (err) this.toast(err); back(); return; }
+    this.shopCompare(id, price, buy, back, o, sg, null);
+  }
+  shopCompare(id, price, buy, back, o, sg, pick) {
+    const g = this.g, S = g.S, it = ITEMS[id], chars = sg.who.map((w) => w.c);
+    // what you wear, unless you can't wear it and someone else can
+    const c = pick || (sg.who.find((w) => w.c === S.player && !w.why) || sg.who.find((w) => !w.why))?.c || S.player;
+    const prob = CH.equipProblem(c, id), warn = prob ? [] : CH.equipWarnings(c, id), who = c === S.player ? 'you' : c.name;
+    const tabs = chars.length > 1 ? `<div class="tabs sg-tabs">${chars.map((x, i) => `<button class="tab ${x === c ? 'on' : ''}" data-sgc="${i}">${esc(x === S.player ? 'You' : x.name)}</button>`).join('')}</div>` : '';
+    const cost = o.price || fmtCoins(price);
+    const m = this.open('small sgbuy', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)} <small>${esc(cost)}</small></h2>
+      ${this.shelfHTML(id, sg)}
+      ${it.desc ? `<p class="idesc">${esc(it.desc)}</p>` : ''}
+      ${tabs ? `<p class="muted">Compare it with what each of you wears:</p>${tabs}` : ''}
+      ${prob ? `<p class="warn">${esc(c === S.player ? 'You' : c.name)}: ${esc(prob)}.</p>${this.itemStatsHTML(it)}` : `${this.itemCompareHTML(c, it)}${this.equipPreviewHTML(c, id)}`}
+      ${warn.map((x) => `<p class="warn">${esc(x)}</p>`).join('')}
+      ${o.later ? `<p class="muted">${esc(o.later)}</p>` : ''}
+      <p>Buy it${prob ? '' : `, to put on ${esc(who)} or keep`}?</p>
+      <div class="row"><button class="btn primary" data-sgyes>Buy for ${esc(cost)}</button><button class="btn" data-sgno>Back</button></div>`, { onClose: back });
+    this.bind(m, '[data-sgc]', (d) => this.shopCompare(id, price, buy, back, o, sg, chars[+d.sgc]));
+    this.bind(m, '[data-sgno]', () => { this.close(true); back(); });
+    this.bind(m, '[data-sgyes]', () => {
+      this.close(true);
+      const err = buy();
+      if (err) { this.toast(err); back(); return; }
+      if (o.later) back(); else this.shopEquipAsk(id, back, c);
+    });
+  }
+  // Just bought: put it on now? Whoever in the party can, the one it was compared on first, each with how much
+  // stronger (or weaker) it makes them.
+  shopEquipAsk(id, back, first = null) {
+    const g = this.g, S = g.S, it = ITEMS[id], sg = this.shelfGear(id);
+    const can = (sg?.who || []).filter((w) => !w.why).sort((a, b) => (b.c === first) - (a.c === first));
+    if (!can.length || !CH.invCount(S.inv, id)) { back(); return; }
+    const nm = (c) => (c === S.player ? 'yourself' : c.name);
+    const gain = (w) => (w.gain == null || Math.abs(w.gain) < 0.05 ? '' : w.gain > 0 ? ` <span class="up">▲ +${w.gain.toFixed(1)}%</span>` : ` <span class="down">▼ −${(-w.gain).toFixed(1)}%</span>`);
+    const m = this.open('small sgeq', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)} <small>bought</small></h2><p>Put it on now?</p>
+      <div class="col">${can.map((w, i) => `<button class="btn ${i ? '' : 'primary'}" data-sgeq="${i}">Equip on ${esc(nm(w.c))}${w.slot === 'off' ? ' (off hand)' : ''}${gain(w)}</button>`).join('')}
+      <button class="btn" data-sgkeep>Keep it in the bag</button></div>`, { onClose: back });
+    this.bind(m, '[data-sgeq]', (d) => {
+      const w = can[+d.sgeq], err = CH.equipItem(w.c, S.inv, id, w.slot);
+      if (err) this.toast(err);
+      else { g.redressed?.(w.c); g.refreshPlayerModel(); this.toast(`${w.c === S.player ? 'You put on' : `${w.c.name} puts on`} the ${it.name}.`); }
+      this.close(true); back();
+    });
+    this.bind(m, '[data-sgkeep]', () => { this.close(true); back(); });
   }
   // ------------------------------------------------------------------ journeys beyond the map
   openTravel(edge) {
@@ -2885,7 +2955,7 @@ export class UI {
       const stock = TR.cityStock(A.region, shop), sell = S.inv.filter((x) => TR.citySellPrice(A.region, x.id, shop) > 0);
       const note = V?.buys ? `They buy only ${V.buys.map((c) => esc(SOC.CATEGORIES[c])).join(' and ').toLowerCase()}, at the city's prices.` : `Cheap here: ${Object.keys(R.sells).filter((id) => ITEMS[id]).map((id) => esc(ITEMS[id].name)).join(', ')}. Sells high here: ${Object.entries(R.wants).map(([c, v]) => `${esc(SOC.CATEGORIES[c])} (×${v})`).join(', ')}.`;
       body = `<p class="muted">${note}</p>
-        <div class="cols2"><div><h3>Buy</h3>${stock.map((x) => `<button class="item" data-buy="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em></button>`).join('')}</div>
+        <div class="cols2"><div><h3>Buy</h3>${stock.map((x) => `<button class="item" data-buy="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em>${this.shelfHTML(x.id)}</button>`).join('')}</div>
         <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-sell="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}</b><small>${fmtCoins(TR.citySellPrice(A.region, x.id, shop))}</small></button>`).join('') || '<p class="muted">Nothing they want.</p>'}</div></div>
         <div class="row"><button class="btn" data-autosell>Auto-sell…</button><button class="btn" data-autobuy>Auto-buy…</button><button class="btn" data-autoeq>Auto-equip the party…</button></div>`;
     } else if (tab === 'inn') {
@@ -2902,7 +2972,7 @@ export class UI {
       const last = S.audiences?.[A.region];
       body = `<p>${esc(Ct.about)}</p><p class="muted">If ${esc(Ct.style.replace('His', 'his'))} will receive you, the gates are opened and a guard takes you in to ${esc(Ct.hall)}: you walk up to the throne and speak to ${A.region === 'capital' ? 'the King' : 'the Emperor'} yourself.${last != null ? ` You were last received on ${fmtDate(last)}.` : ''}</p>${pr.length ? `<ul class="reqs">${pr.map((x) => `<li class="no">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn primary" data-audience ${pr.length ? 'disabled' : ''}>Ask for an audience${Ct.gifts ? ` (${fmtCoins(Ct.gifts)} in gifts)` : ''}</button></div>`;
     } else if (tab === 'blackmarket') {
-      body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.filter((id) => !(TRE.BLACKMARKET_CANON.includes(id) && S.canonGot?.[id])).map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em></button>`; }).join('')}</div>`;
+      body = `<p>Behind a brothel in the warehouse district, the Eight Fingers sell what the law forbids. Prices are steep, and nobody asks your name.</p><div class="col">${TR.BLACKMARKET.filter((id) => !(TRE.BLACKMARKET_CANON.includes(id) && S.canonGot?.[id])).map((id) => { const p = Math.round(ITEMS[id].value * 1.4); return `<button class="item" data-bm="${id}" ${S.coin < p ? 'disabled' : ''}><b>${esc(ITEMS[id].name)}</b><small>${fmtCoins(p)}</small><em>${esc(this.itemDesc(ITEMS[id]))}</em>${this.shelfHTML(id)}</button>`; }).join('')}</div>`;
     } else if (tab === 'arena') {
       const Ar = ARN.ARENAS[A.region];
       body = `<p>${esc(Ar?.about || '')}</p><div class="row"><button class="btn primary" data-arenago>Go to ${esc(Ar?.name || 'the arena')}</button></div>`;
@@ -2945,12 +3015,22 @@ export class UI {
     const re = () => this.openAbroad(venue, npc);
     this.bind(m, '[data-abt]', (d) => { this.abTab = d.abt; re(); });
     this.bind(m, '[data-save]', () => { this.toast(g.autosave('abroad', true) ? 'Saved (autosave slot).' : 'Could not save.'); });
-    this.bind(m, '[data-buy]', (d) => { const x = TR.cityStock(A.region, shop).find((y) => y.id === d.buy); if (x && S.coin >= x.price) { S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); } re(); });
+    this.bind(m, '[data-buy]', (d) => {
+      const x = TR.cityStock(A.region, shop).find((y) => y.id === d.buy);
+      if (x) this.shopBuy(x.id, x.price, () => { if (S.coin < x.price) return 'You can\'t pay for that.'; S.coin -= x.price; CH.invAdd(S.inv, x.id, 1); g.sfx('coin'); return null; }, re);
+    });
     this.bind(m, '[data-sell]', (d) => { const p = TR.citySellPrice(A.region, d.sell, shop); if (p && CH.invRemove(S.inv, d.sell, 1)) { S.coin += p; g.sfx('coin'); } re(); });
     this.bind(m, '[data-autosell]', () => this.openAutoSell(g.abroadMarket(shop), re));
     this.bind(m, '[data-autobuy]', () => this.openAutoBuy(g.abroadMarket(shop), re));
     this.bind(m, '[data-autoeq]', () => this.openAutoEquip(g.autoChars(), re));
-    this.bind(m, '[data-bm]', (d) => { const p = Math.round(ITEMS[d.bm].value * 1.4); if (S.coin >= p && !(TRE.BLACKMARKET_CANON.includes(d.bm) && S.canonGot?.[d.bm])) { S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.gotCanon(d.bm); g.sfx('coin'); } re(); });
+    this.bind(m, '[data-bm]', (d) => {
+      const p = Math.round(ITEMS[d.bm].value * 1.4);
+      this.shopBuy(d.bm, p, () => {
+        if (S.coin < p) return 'You can\'t pay for that.';
+        if (TRE.BLACKMARKET_CANON.includes(d.bm) && S.canonGot?.[d.bm]) return 'They have no more of those.';
+        S.coin -= p; CH.invAdd(S.inv, d.bm, 1); g.gotCanon(d.bm); g.sfx('coin'); return null;
+      }, re);
+    });
     this.bind(m, '[data-inn]', () => {
       const p = C.inn * (1 + S.party.length); if (S.coin < p) return;
       S.coin -= p; const h = hourOf(S.t), hrs = h < 6 ? 6 - h : 30 - h;
@@ -3107,7 +3187,7 @@ export class UI {
         })()}`;
     } else if (tab === 'prizes') {
       body = `<p>Every win earns arena marks as well as the purse. The quartermaster gives these for them. You have <b>${r.marks} mark${r.marks === 1 ? '' : 's'}</b> here.</p>
-        <div class="col">${A.shop.map(([it, cost]) => `<button class="item" data-mbuy="${it}" ${r.marks < cost ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b><small>${cost} marks</small><em>${esc(this.itemDesc(ITEMS[it]))}</em></button>`).join('')}</div>
+        <div class="col">${A.shop.map(([it, cost]) => `<button class="item" data-mbuy="${it}" ${r.marks < cost ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b><small>${cost} marks</small><em>${esc(this.itemDesc(ITEMS[it]))}</em>${this.shelfHTML(it)}</button>`).join('')}</div>
         <h3>Won, never sold</h3><ul class="reqs">${[...A.cup.items.map((it) => [it, `the prize of ${A.cup.name}`]), ...A.championPrize.items.map((it) => [it, 'for the first to beat the champion'])].map(([it, how]) => `<li><b style="color:${RARITY_COLOR[ITEMS[it].rarity || 'common']}">${esc(ITEMS[it].name)}</b> <small>${esc(how)}: ${esc(this.itemDesc(ITEMS[it]))}</small></li>`).join('')}</ul>`;
     } else if (tab === 'worlds' && id === PG_ARENA) {
       body = worldsHTML(this);
@@ -3151,7 +3231,10 @@ export class UI {
     this.bind(m, '[data-bwatch]', (x) => go(g.arenaWager(id, x.bwatch, null, 0, true)));
     this.bind(m, '[data-cbet]', (x) => { const [rd, k, sd] = x.cbet.split(':'), err = ARN.cupBet(S, id, `${rd}:${k}`, sd, stake); if (err) this.toast(err); else g.sfx('coin'); re(); });
     this.bind(m, '[data-champ]', () => fought(g.arenaChampion(id, selfStake)));
-    this.bind(m, '[data-mbuy]', (x) => { const err = ARN.buy(S, id, x.mbuy); if (err) this.toast(err); else { g.sfx('coin'); this.toast(`The quartermaster hands you ${ITEMS[x.mbuy].name}.`); } re(); });
+    this.bind(m, '[data-mbuy]', (x) => {
+      const cost = A.shop.find(([i]) => i === x.mbuy)?.[1] || 0;
+      this.shopBuy(x.mbuy, 0, () => { const err = ARN.buy(S, id, x.mbuy); if (!err) { g.sfx('coin'); this.toast(`The quartermaster hands you ${ITEMS[x.mbuy].name}.`); } return err; }, re, { price: `${cost} marks` });
+    });
     this.bind(m, '[data-bet]', (x) => {
       const [key, sd] = x.bet.split(':'), err = g.arenaWager(id, key, sd, stake, watch);
       if (err) { this.toast(err); re(); return; }
@@ -3165,10 +3248,13 @@ export class UI {
     const req = NZ.requisitions(S.t), stock = NZ.nazStock(S);
     const sell = S.inv.filter((x) => NZ.nazSellPrice(S, x.id, S.t) > 0);
     const m = this.open('wide shop', `<h2>The Tomb's buyer <small>${esc(npc.name)}</small></h2><p>Your money: <b>${fmtCoins(S.coin)}</b> · traded so far ${fmtCoins(Math.round(NZ.naz(S).traded))}. This week the Tomb pays full value for: <b>${req.map((id) => esc(ITEMS[id].name)).join(', ')}</b>. Other hides, herbs, ore, books and magic goods: half value.</p>
-      <div class="cols2"><div><h3>Buy (from YGGDRASIL)</h3>${stock.map((x) => `<button class="item" data-nb="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em></button>`).join('')}<p class="muted">More stock is offered as you trade more.</p></div>
+      <div class="cols2"><div><h3>Buy (from YGGDRASIL)</h3>${stock.map((x) => `<button class="item" data-nb="${x.id}" ${S.coin < x.price ? 'disabled' : ''}><b style="color:${RARITY_COLOR[ITEMS[x.id].rarity || 'common']}">${esc(ITEMS[x.id].name)}</b><small>${fmtCoins(x.price)}</small><em>${esc(this.itemDesc(ITEMS[x.id]))}</em>${this.shelfHTML(x.id)}</button>`).join('')}<p class="muted">More stock is offered as you trade more.</p></div>
       <div><h3>Sell</h3>${sell.map((x) => `<button class="item" data-ns="${x.id}"><b>${esc(ITEMS[x.id].name)}${x.n > 1 ? ' ×' + x.n : ''}${req.includes(x.id) ? ' ★' : ''}</b><small>${fmtCoins(NZ.nazSellPrice(S, x.id, S.t))}</small></button>`).join('') || '<p class="muted">Nothing the Tomb wants.</p>'}</div></div>
       <div class="row"><button class="btn" data-close>Done</button></div>`, { onClose: () => { if (g.mode === 'dialogue') g.mode = 'explore'; g.endTalk(); } });
-    this.bind(m, '[data-nb]', (d) => { if (NZ.nazBuy(S, d.nb)) g.sfx('coin'); this.openNazTrade(npc); });
+    this.bind(m, '[data-nb]', (d) => {
+      const x = stock.find((y) => y.id === d.nb);
+      this.shopBuy(d.nb, x?.price || 0, () => { if (!NZ.nazBuy(S, d.nb)) return 'You can\'t buy that now.'; g.sfx('coin'); return null; }, () => this.openNazTrade(npc));
+    });
     this.bind(m, '[data-ns]', (d) => { if (NZ.nazSell(S, d.ns, S.t)) g.sfx('coin'); this.openNazTrade(npc); });
   }
   // A chest: what is in it and what is in your pack (when it is yours to store in), each split into sections by the

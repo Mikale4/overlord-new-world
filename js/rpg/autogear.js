@@ -120,6 +120,21 @@ export function score(c, w, equip = c.equip) {
   return s;
 }
 const gainPct = (a, b) => ((b - a) / Math.max(1, Math.abs(a))) * 100;
+// A piece on a shop's shelf, for the party it would go to (every shop shows it, ui.js shelfHTML): the level it needs,
+// and for each of chars (those who wear gear), why they can't put it on (equipProblem), or how much stronger it would
+// make them than what they have on now: auto-equip's own measure (explainGain, their profile's weights, in %), and
+// the slot that is measured in (a second weapon can be best in the off hand). null if it is not equipment.
+export function shelfGear(chars, A, id) {
+  const it = ITEMS[id];
+  if (!isEquip(it)) return null;
+  return {
+    lv: it.lvl || 1,
+    who: chars.map((c) => {
+      const why = CH.equipProblem(c, id), ex = why ? null : explainGain(c, A, id);
+      return { c, why, gain: ex ? ex.gain : null, slot: ex?.slot || CH.slotFor(it, c) };
+    }),
+  };
+}
 // Why auto-equip rates item id as it does for c (the ▲ +n% in the pack): the slot it would go in, the gain, and each
 // measure's share of it in points of that gain, largest first. A Bard's instrument trait is its own line (it is
 // counted as Presence: SONG_GEAR). null if it cannot be worn.

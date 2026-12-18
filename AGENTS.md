@@ -123,6 +123,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Shop shelves** (owner asked: kept buying gear they couldn't wear). Every shop's equipment shows the level needed
+  and who in the party can wear it, green ▲ / red ▼ / blue = by auto-equip's gain % (autogear.js shelfGear over
+  partyChars filtered by dressable). Clicking gear goes ui.js shopBuy → shopCompare (tabs per member,
+  itemCompareHTML + equipPreviewHTML, "Buy for …") → shopEquipAsk (equip on whom, or keep). Non-gear still buys at
+  once. Wired in openShop, openAbroad (market, city shops, Eight Fingers), openArena prizes (marks), openNazTrade,
+  pgui.js trading post (o.later: no equip prompt). tests/shelf.test.mjs.
 - **Counters drain, and answer dodged blows** (owner asked): combat.js counterBlow runs after every weapon blow from an
   adjacent foe, landed or dodged (a miss, Lucky Star, Deflect: strike() returning null), and heals the counterer by
   their life drain (never from undead or constructs). battleai counts counter risk on every swing (blowsAt swings,

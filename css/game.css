@@ -285,6 +285,22 @@ button.skillchip:hover { border-color: var(--gold); }
 .item em { flex-basis: 100%; font-size: 11px; color: var(--muted); font-style: normal; }
 .item:disabled { opacity: 0.45; cursor: default; }
 .item:hover:not(:disabled) { border-color: #6a5434; }
+/* equipment on a shop's shelf (ui.js shelfHTML): the level it needs, and who in the party can wear it, green where it
+   is stronger than what they have on, red where weaker */
+.sgear { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 3px 5px; margin-top: 2px; font-style: normal; }
+.sgear i { font-style: normal; font-size: 11px; line-height: 1.5; padding: 0 6px; border-radius: 9px; border: 1px solid; white-space: nowrap; }
+.sgear .sg-lv.ok { color: var(--gold); border-color: rgba(216,180,106,0.45); }
+.sgear .sg-lv.no { color: #ff9a7a; border-color: rgba(255,120,90,0.6); background: rgba(208,80,58,0.15); font-weight: 600; }
+.sgear .sg-who { font-weight: 600; }
+.sgear .sg-who.up { color: #9be08f; border-color: rgba(122,192,112,0.7); background: rgba(122,192,112,0.16); }
+.sgear .sg-who.down { color: #ff9a7a; border-color: rgba(255,120,90,0.7); background: rgba(208,80,58,0.16); }
+.sgear .sg-who.even { color: #8cc4f0; border-color: rgba(90,160,224,0.7); background: rgba(90,160,224,0.14); }
+.sgear .sg-none { color: #ff9a7a; border-color: rgba(255,120,90,0.5); }
+.sgbuy .sgear { margin: 2px 0 8px; }
+.sgbuy .sgear i { font-size: 12px; }
+.sg-tabs { margin: 4px 0 8px; }
+.sgeq .up { color: #9be08f; font-weight: 600; }
+.sgeq .down { color: #ff9a7a; font-weight: 600; }
 .qcard, .pcard, .ncard { background: rgba(0,0,0,0.28); border: 1px solid #332a22; border-radius: 7px; padding: 8px 10px; margin: 5px 0; }
 .qcard.ready { border-color: #6a9a3a; }
 .qcard.wanted { border-color: #7a3a2a; background: linear-gradient(180deg, rgba(120,40,20,0.10), rgba(0,0,0,0.26)); }

@@ -59,7 +59,7 @@ export function worldsHTML(ui) {
   const rows = T.rows.filter((x) => !q || (ITEMS[x.item.id]?.name || x.what || '').toLowerCase().includes(q) || (x.byName || '').toLowerCase().includes(q));
   let tp = `<h3>The trading post</h3><p class="muted">Put something up at a price; anyone on any world can buy it. What you bought, sold or took back is handed over here, into whichever of your saves you have loaded. Not quest papers, and not World Items: each world has its own.</p>
     <div class="row"><input class="pgq" data-pgq placeholder="Look for…" value="${esc(ui.pgQ || '')}"><button class="btn mini" data-pgre ${dis}>Look again</button></div>`;
-  tp += rows.length ? `<div class="col">${rows.slice(0, 60).map((x) => `<div class="item"><span>${x.item.n > 1 ? `${x.item.n} × ` : ''}${itemName(x.item)} <small class="muted">from ${esc(x.byName)} · ${ago(x.t)}</small></span>
+  tp += rows.length ? `<div class="col">${rows.slice(0, 60).map((x) => `<div class="item"><span>${x.item.n > 1 ? `${x.item.n} × ` : ''}${itemName(x.item)} <small class="muted">from ${esc(x.byName)} · ${ago(x.t)}</small>${ui.shelfHTML?.(x.item.id) || ''}</span>
       ${x.by === mine ? `<button class="btn mini" data-pgback="${esc(x.id)}" ${dis}>Take back (${fmtCoins(x.price)})</button>` : `<button class="btn mini primary" data-pgbuy="${esc(x.id)}" ${dis || (S.coin < x.price || !tradeable(x.item.id) ? 'disabled' : '')}>Buy for ${fmtCoins(x.price)}</button>`}</div>`).join('')}</div>` : `<p class="muted">${q ? 'Nothing like that for sale.' : 'Nothing is for sale yet.'}</p>`;
   // putting something up
   const seen = new Map();
@@ -97,7 +97,12 @@ export function bindWorlds(ui, root) {
   ui.bind(root, '[data-pgfind]', () => P.find());
   ui.bind(root, '[data-pgfight]', (x) => { if (x.pgfight === '1') ui.close(true); P.fight(x.pgfight === '1'); });
   const find = (id) => P.trade?.rows.find((x) => x.id === id);
-  ui.bind(root, '[data-pgbuy]', (x) => P.buy(find(x.pgbuy)));
+  // equipment: compared with what is worn and asked first (ui.js shopBuy); it is handed over later, so not put on here
+  ui.bind(root, '[data-pgbuy]', (x) => {
+    const r = find(x.pgbuy);
+    if (!r) return;
+    ui.shopBuy(r.item.id, r.price, () => { P.buy(r); return null; }, () => ui.openArena(PG_ARENA), { later: 'It comes through the trading post: once the sale goes through it is handed over here, into your bag, and you can put it on from there.' });
+  });
   ui.bind(root, '[data-pgback]', (x) => P.takeBack(find(x.pgback)));
   ui.bind(root, '[data-pgsel]', (x) => { ui.pgSel = x.pgsel === '' ? null : ui.pgPick?.[+x.pgsel] || null; ui.pgN = 0; ui.pgP = 0; P.emit(); });
   const n = root.querySelector('[data-pgn]'), p = root.querySelector('[data-pgp]'), pv = root.querySelector('[data-pgpv]');

@@ -1303,10 +1303,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - who in the party can put it on: each name in green with ▲ and how much stronger it makes them than what they wear
     now, in red with ▼ if weaker, in blue if about the same, or "Nobody in your party can use it". Stronger and weaker
     is auto-equip's measure for that character's profile, in percent.
-  - Clicking a piece no longer buys it. It opens a comparison with what is worn (a tab for each party member) and asks
-    whether to buy. Once bought, it asks whether to put it on, and on whom (each with their gain), or to keep it in the
-    bag. Anything that isn't gear still buys in one click. What the trading post sells is handed over later, so
-    nothing is put on there.
+  - Clicking a piece no longer buys it. It opens a comparison with what is worn (a tab for each party member, with ◀ ▶
+    arrows to step through them) and asks whether to buy. Once bought, it asks whether to put it on, and on whom (each
+    with their gain), or to keep it in the bag. Anything that isn't gear still buys in one click. What the trading
+    post sells is handed over later, so nothing is put on there.
   The battle preview gives each target's expected flask damage.
 - Holy Water burns only undead and demons (×1.6 damage). Living enemies in the splash take nothing, and the party AI
   won't throw it at them.

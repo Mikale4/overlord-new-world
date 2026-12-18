@@ -299,6 +299,9 @@ button.skillchip:hover { border-color: var(--gold); }
 .sgbuy .sgear { margin: 2px 0 8px; }
 .sgbuy .sgear i { font-size: 12px; }
 .sg-tabs { margin: 4px 0 8px; }
+.sg-pick { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.sg-pick .sg-tabs { flex: 1; min-width: 0; margin: 0; flex-wrap: wrap; }
+.sg-pick .sg-arrow { flex: none; min-width: 36px; min-height: 36px; padding: 0 8px; font-size: 15px; }
 .sgeq .up { color: #9be08f; font-weight: 600; }
 .sgeq .down { color: #ff9a7a; font-weight: 600; }
 .qcard, .pcard, .ncard { background: rgba(0,0,0,0.28); border: 1px solid #332a22; border-radius: 7px; padding: 8px 10px; margin: 5px 0; }

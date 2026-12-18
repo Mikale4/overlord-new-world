@@ -2872,7 +2872,9 @@ export class UI {
     // what you wear, unless you can't wear it and someone else can
     const c = pick || (sg.who.find((w) => w.c === S.player && !w.why) || sg.who.find((w) => !w.why))?.c || S.player;
     const prob = CH.equipProblem(c, id), warn = prob ? [] : CH.equipWarnings(c, id), who = c === S.player ? 'you' : c.name;
-    const tabs = chars.length > 1 ? `<div class="tabs sg-tabs">${chars.map((x, i) => `<button class="tab ${x === c ? 'on' : ''}" data-sgc="${i}">${esc(x === S.player ? 'You' : x.name)}</button>`).join('')}</div>` : '';
+    // one tab for each member, and arrows either side to step through them
+    const at = Math.max(0, chars.indexOf(c)), n = chars.length;
+    const tabs = n > 1 ? `<div class="sg-pick"><button class="btn sg-arrow" data-sgc="${(at + n - 1) % n}" title="Previous party member">◀</button><div class="tabs sg-tabs">${chars.map((x, i) => `<button class="tab ${x === c ? 'on' : ''}" data-sgc="${i}">${esc(x === S.player ? 'You' : x.name)}</button>`).join('')}</div><button class="btn sg-arrow" data-sgc="${(at + 1) % n}" title="Next party member">▶</button></div>` : '';
     const cost = o.price || fmtCoins(price);
     const m = this.open('small sgbuy', `<h2 style="color:${RARITY_COLOR[it.rarity || 'common']}">${esc(it.name)} <small>${esc(cost)}</small></h2>
       ${this.shelfHTML(id, sg)}

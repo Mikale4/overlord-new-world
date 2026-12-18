@@ -3585,6 +3585,7 @@ export class UI {
     const skill = g.selfSmithing();
     const frac = smith ? SM.SMITH_YIELD : SM.selfYield(skill);
     const can = (metal) => (smith ? SM.smithCanWork(smith.id, metal) : SM.selfCanWork(skill, metal));
+    const elsewhere = (metal) => { const w = smith && SM.whoElseWorks(smith.id, metal); return w ? ` (${w})` : ''; };
     const ingotName = (id, n) => `${n} ${ITEMS[id].name}${n === 1 ? '' : 's'}`;
     const st = this.smithyUi ||= {};
     const showMelt = !station || station === 'forge', showRework = !station || station === 'anvil';
@@ -3610,7 +3611,7 @@ export class UI {
         html += `<div class="row"><button class="btn ${armed ? 'danger' : ''}" data-meltall>${armed ? `Sure? Melt all ${tot.items} pieces` : `Melt everything listed: ${tot.items} pieces`} → ${Object.entries(tot.ing).map(([id, n]) => ingotName(id, n)).join(', ')}${tot.fee ? ` for ${fmtCoins(tot.fee)}` : ''}</button></div>`;
       }
       html += `<div class="board">${meltList.map((e) => {
-        const why = !can(e.metal) ? (smith ? `${esc(smith.name)} can't work ${e.metal}` : `needs smithing ${SM.WORK_SKILL[e.metal]}`) : e.n <= 0 ? 'too little good metal to be worth the fire' : '';
+        const why = !can(e.metal) ? (smith ? `${esc(smith.name)} can't work ${e.metal}${elsewhere(e.metal)}` : `needs smithing ${SM.WORK_SKILL[e.metal]}`) : e.n <= 0 ? 'too little good metal to be worth the fire' : '';
         const f = fee(e.id);
         return `<div class="qcard"><b>${esc(ITEMS[e.id].name)}${e.count > 1 ? ' ×' + e.count : ''}</b><small>${why ? `<span class="warn">${why}</span>` : `${ingotName(e.ingot, e.n)} each${f ? ` · ${fmtCoins(f)} each` : ''} · sells for ${fmtCoins(g.sellPrice(e.id, smith))}`}</small>
           ${why ? '' : `<div class="row"><button class="btn" data-m1="${e.id}" ${S.coin < f ? 'disabled' : ''}>Melt one</button>${e.count > 1 ? `<button class="btn" data-ma="${e.id}" ${S.coin < f * e.count ? 'disabled' : ''}>Melt all ${e.count}</button>` : ''}</div>`}</div>`;
@@ -3630,7 +3631,7 @@ export class UI {
         if (to.weight !== from.weight) extra.push(`weight ${from.weight} → ${to.weight}`);
         if (to.wc && to.wc !== from.wc) extra.push(`${to.wc} armour`);
         const lvlNeed = (to.lvl || 1) > CH.totalLevel(owner || S.player) ? `<p class="warn">Needs level ${to.lvl} to wield${owner ? ` (${esc(owner.isPlayer ? 'you are' : owner.name + ' is')} level ${CH.totalLevel(owner)})` : ''}.</p>` : '';
-        const why = !can(r.plan.metal) ? (smith ? `${esc(smith.name)} can't work ${r.plan.metal}${r.plan.metal === 'mithril' ? ' (the smith in the Royal Capital can)' : r.plan.metal === 'orichalcum' ? ' (the Imperial Armoury in Arwintar can)' : r.plan.metal === 'adamantite' ? ' (no smith in human lands can)' : ''}` : `needs smithing ${SM.WORK_SKILL[r.plan.metal]}`)
+        const why = !can(r.plan.metal) ? (smith ? `${esc(smith.name)} can't work ${r.plan.metal}${elsewhere(r.plan.metal)}` : `needs smithing ${SM.WORK_SKILL[r.plan.metal]}`)
           : q.short ? `you need ${ingotName(r.plan.ingot, r.plan.need)}, you have ${q.useOwn}` : S.coin < q.total ? 'not enough money' : '';
         const have = CH.invCount(S.inv, r.plan.ingot);
         const cost = `Takes ${ingotName(r.plan.ingot, r.plan.need)}; you have ${have}.${smith ? `${q.buy ? ` ${esc(smith.name)} supplies ${q.buy} for ${fmtCoins(q.ingotCost)}.` : ''} Labour ${fmtCoins(q.labour)}.` : ''}`;
@@ -3648,7 +3649,7 @@ export class UI {
         const from = ITEMS[r.id], to = ITEMS[r.plan.to], q = g.reworkQuote(r.plan, smith);
         const owner = r.who ? g.partyChars().find((c) => (c.isPlayer ? 'player' : c.id) === r.who) : null;
         const stat = from.type === 'weapon' ? `damage ${from.dmg[0]}–${from.dmg[1]} → ${to.dmg[0]}–${to.dmg[1]}${to.matk ? ` · magic ${from.matk || 0} → ${to.matk}` : ''}` : `defence ${from.def || 0} → ${to.def}`;
-        const why = !can(r.plan.metal) ? (smith ? `${esc(smith.name)} can't work ${r.plan.metal}` : `working ${r.plan.metal} takes smithing ${SM.WORK_SKILL[r.plan.metal]}`)
+        const why = !can(r.plan.metal) ? (smith ? `${esc(smith.name)} can't work ${r.plan.metal}${elsewhere(r.plan.metal)}` : `working ${r.plan.metal} takes smithing ${SM.WORK_SKILL[r.plan.metal]}`)
           : q.short ? `you need ${ingotName(r.plan.ingot, r.plan.need)}, you have ${q.useOwn}` : S.coin < q.total ? 'not enough money' : '';
         const cost = `Takes ${ingotName(r.plan.ingot, r.plan.need)}; you have ${CH.invCount(S.inv, r.plan.ingot)}.${smith ? `${q.buy ? ` ${esc(smith.name)} supplies ${q.buy} for ${fmtCoins(q.ingotCost)}.` : ''} Labour ${fmtCoins(q.labour)}.` : ''}`;
         return `<div class="qcard"><b>${esc(from.name)} → ${esc(to.name)}</b><small>${owner ? `worn by ${owner.isPlayer ? 'you' : esc(owner.name)} · ` : ''}${stat}</small><p>${cost}</p>

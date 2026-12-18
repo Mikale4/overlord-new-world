@@ -96,6 +96,12 @@ export function reworkPlan(id) {
 export function smithCanWork(smithId, metal) {
   return tierIdx(metal) <= tierIdx(SMITH_TIER[smithId] || 'steel');
 }
+// Who can work the metal when this smith can't: a hint for the forge screen (null if nobody needs naming). On Feo
+// Jera's smiths' row the master smith is a few steps away, so it names that forge rather than a far city.
+export function whoElseWorks(smithId, metal) {
+  if (/^feo_smith_[12]$/.test(smithId || '') && smithCanWork('feo_smith_0', metal)) return 'the Master Smith at the first forge on this row, the one furthest from the great furnace, can';
+  return { mithril: 'the smith in the Royal Capital can', orichalcum: 'the Imperial Armoury in Arwintar can, and the Master Smith in Feo Jera', adamantite: 'only the Master Smith in Feo Jera, under the mountain, can' }[metal] || null;
+}
 // Can you work the metal yourself at this smithing skill?
 export function selfCanWork(skill, metal) { return (skill || 0) >= (WORK_SKILL[metal] ?? 999); }
 

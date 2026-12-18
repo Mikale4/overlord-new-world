@@ -13,7 +13,7 @@ import { buildCityRoster } from '../js/sim/cityfolk.js';
 import { scheduleFor, resolveAnchor } from '../js/sim/npcs.js';
 import { BARBERS } from '../js/rpg/barber.js';
 import { TAILORS } from '../js/rpg/tailor.js';
-import { SMITH_TIER } from '../js/rpg/smithing.js';
+import { SMITH_TIER, whoElseWorks } from '../js/rpg/smithing.js';
 import * as TR from '../js/rpg/travel.js';
 import { REGIONS } from '../js/data/regions.js';
 import { ITEMS } from '../js/data/items.js';
@@ -139,6 +139,9 @@ test('the people of Feo Jera: dwarves all, the garrison on its posts, and everyo
   for (const v of ['smith', 'tunnels', 'market', 'home']) assert.ok(list.some((n) => n.venue === v), `someone keeps the ${v} venue`);
   assert.equal(npcs.feo_smith_0.venue, 'smith');
   assert.equal(SMITH_TIER.feo_smith_0, 'adamantite', 'the master smith works adamantite');
+  // the row's other smiths send you a few steps along to the master, not to a far city
+  for (const id of ['feo_smith_1', 'feo_smith_2']) for (const m of ['orichalcum', 'adamantite']) assert.match(whoElseWorks(id, m), /Master Smith at the first forge on this row/);
+  assert.match(whoElseWorks('smith_er', 'adamantite'), /Master Smith in Feo Jera/, 'elsewhere the hint names Feo Jera');
   for (const id of ['feo_smith_0', 'feo_smith_1', 'feo_smith_2']) assert.equal(npcs[id]?.role, 'smith');
   assert.equal(npcs.feo_barber?.title, BARBERS.feo_barber.title);
   assert.equal(npcs.feo_stall_2?.title, TAILORS.feo_stall_2.title);

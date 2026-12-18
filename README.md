@@ -1142,6 +1142,15 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   either can take those classes back. The rest is asked again when a class is chosen again: character level,
   attributes (Brain's Dexterity grows back to 14 as he takes Fighter and Samurai again), karma, the armour worn. The
   book crumbles once read, and it asks first.
+- **The Codex of Rebirth** (this game's own; 300 gold at the Magicians' Guild, beside the Codex of Unmaking; sometimes
+  in a crypt hoard) does what the Codex of Unmaking does and unwrites the race with it. On the Character sheet ("Read
+  the Codex of Rebirth"), or from the pack, choose the race they will be born again as (any playable race but their
+  own), then confirm. They become that race, body and all (the look is tidied to what the new race can have; their
+  figure in the world changes too), and every racial and job level goes back to be chosen again, as the new race can
+  take them. Attribute points spent come back; experience, crafts and spells from tomes stay. The same reach as the
+  Codex of Unmaking: you, your party anywhere, a follower or guild member where they live. Not for Rimuru, the story's
+  own figures, or monsters and beasts. (The Seeds of the World Tree and the Incense of Rebirth change the race but keep
+  the job levels.)
 - **Racial classes change with your jobs**, in two ways:
   - *Your calling.* Your calling is the kind of job you have the most levels in. Racial levels don't count, and ties
     go to the job you took first. The callings are Steel (warriors and monks), Shadow (rogues and rangers), Arcane,

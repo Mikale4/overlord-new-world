@@ -123,6 +123,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Codex of Rebirth** (owner: "make a codex item that changes race too"; this game's own). items.js codex_rebirth
+  (book, `rebirth: true`, 30000c), sold at the Magician Guild (society.js SHOPS.magic) and in the crypt_hoard pool.
+  game.js `rebirthErr(who, race)` and `rebirth(who, race)`: CH.changeRace then CH.unmakeLevels({ guess: true }),
+  BB.tidyLook, S.npcs[id].race, redressed. readBook(id, who, pick) routes to it. ui.js confirmRebirth(c): race list
+  then confirm; buttons on the Character sheet and the book's detail. The Seeds/Incense path now sets S.npcs[id].race
+  too. Test: respec.test.mjs (7/7).
 - **Co-op rewind to Day 1, and the dead back** (owner: "go back as far as day 1. and rewinding should also bring back
   any dead npcs, including npcs that were lost, like clem"). coopvote.js:
   - SNAP_DAYS = Infinity: every dawn is kept (CoopVote.store drops the oldest only when the device is full).

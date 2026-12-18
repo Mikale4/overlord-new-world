@@ -1104,6 +1104,14 @@ export class UI {
       body.appendChild(cx);
       this.bind(cx, '[data-unmake]', () => this.confirmUnmake(c));
     }
+    // The Codex of Rebirth: another race, and every level chosen again
+    if (CH.invCount(g.S.inv, 'codex_rebirth') && !c.monster && !c.form && !c.beast && !c.preset && !c.canon && !c.predation) {
+      const cx = el('div', 'row');
+      const near = g.canReachFollower(c);
+      cx.innerHTML = `<button class="btn" data-rebirth ${near ? '' : 'disabled'}>Read the Codex of Rebirth ${c === g.S.player ? 'yourself' : 'to ' + esc(c.name)}</button>${near ? '' : `<small class="muted">${esc(c.name)} is not with you.</small>`}`;
+      body.appendChild(cx);
+      this.bind(cx, '[data-rebirth]', () => this.confirmRebirth(c));
+    }
     // A Bard's skills the dice picked (before Bards chose, or made at a higher level): choose each, once
     const unch = CH.unrolledSlots(c).length ? [] : CH.unchosenSlots(c);
     if (unch.length) {
@@ -1153,6 +1161,21 @@ export class UI {
       { label: 'Read it', fn: () => { const err = g.unmake(c); if (err) this.toast(err, 4000); else this.sel = you ? 'player' : Object.keys(g.S.companions).find((id) => g.S.companions[id] === c) || 'player'; back(); } },
       { label: 'Not now', fn: back },
     ]);
+  }
+  // The Codex of Rebirth (game/game.js rebirth): choose the race, then read it.
+  confirmRebirth(c) {
+    const g = this.g, you = c === g.S.player, L = CH.totalLevel(c);
+    const back = () => { this.menuTab = 'char'; this.backToMenu(); };
+    const no = g.rebirthErr(c);
+    if (no) { this.toast(no, 4000); return back(); }
+    const races = RACE_ORDER.filter((r) => RACES[r] && r !== c.race);
+    const read = (r) => this.choice(`Read the Codex of Rebirth to ${you ? 'yourself' : c.name}? Once ${RACES[c.race].name.toLowerCase()}, ${you ? 'you are' : `${c.name} is`} born again ${/^[aeiou]/i.test(RACES[r].name) ? 'an' : 'a'} ${RACES[r].name.toLowerCase()}, body and all${L ? `, and all ${L} class levels (${CH.buildLabel(c)}) are unwritten to be chosen again, racial and job alike, as ${RACES[r].name.toLowerCase()} can take them` : ''}. ${you ? 'You keep' : 'They keep'} the character level; every attribute point spent comes back; crafts and spells studied from tomes stay. The Codex crumbles.`, [
+      { label: `Become ${RACES[r].name}`, fn: () => { const err = g.rebirth(c, r); if (err) this.toast(err, 4000); else this.sel = you ? 'player' : Object.keys(g.S.companions).find((id) => g.S.companions[id] === c) || 'player'; back(); } },
+      { label: 'Another race', fn: pick },
+      { label: 'Not now', fn: back },
+    ]);
+    const pick = () => this.choice(`The Codex of Rebirth: which race will ${you ? 'you' : c.name} be born again as? (Now ${RACES[c.race].name}.)`, [...races.map((r) => ({ label: RACES[r].name, fn: () => read(r) })), { label: 'Not now', fn: back }]);
+    pick();
   }
   // Your calling: which kind of job your racial abilities follow, and what it is made of.
   callingHTML(c) {
@@ -1834,7 +1857,7 @@ export class UI {
       if (c.race === 'quagoa' && !c.monster && CH.oreTierOf(id) >= 0) acts.push(`<button class="btn" data-act="eat" title="${esc(CH.uniqueState(c))}">Eat (${c === S.player ? 'you' : esc(c.name)})</button>`);
       if (it.use?.field) acts.push(`<button class="btn" data-act="use">${it.use.special && it.use.special !== 'seeds' ? 'Use' : `Use on ${esc(c.name)}`}</button>`);
       if (it.remake) acts.push(`<button class="btn" data-act="remake">Look into it (${c === S.player ? 'you' : esc(c.name)})</button>`);
-      if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
+      if (it.type === 'book') acts.push(`<button class="btn" data-act="read">${it.teaches ? `Study (${esc(c.name)})` : it.respec || it.rebirth ? `Read to ${c === S.player ? 'yourself' : esc(c.name)}` : 'Read'}</button>`);
       if (it.type !== 'quest') acts.push(`<button class="btn" data-act="lock">${g.isLocked(id) ? 'Unlock' : 'Lock'}</button>`);
       if (it.type !== 'quest') acts.push('<button class="btn danger" data-act="drop">Drop one</button>');
     }
@@ -1858,6 +1881,7 @@ export class UI {
     this.bind(m, '[data-act]', (d) => {
       let err = null;
       if (d.act === 'read' && it.respec) { this.close(true); this.confirmUnmake(c); return; }
+      if (d.act === 'read' && it.rebirth) { this.close(true); this.confirmRebirth(c); return; }
       if (d.act === 'remake') { this.close(true); this.openMirror(c); return; }
       if (d.act === 'unequip' && it.cursed && !d.sure) { this.choice(`Take off the ${it.name}? It will break, and it is gone for good.`, [{ label: 'Break it off', fn: () => { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); g.journal(`The ${it.name} cracks apart as it comes off ${c === S.player ? 'your' : c.name + '\'s'} head.`); back(); } }, { label: 'Leave it on', fn: () => this.itemDetail(id, c, slot) }]); return; }
       if (d.act === 'unequip') { CH.unequip(c, S.inv, slot); g.refreshPlayerModel(); }

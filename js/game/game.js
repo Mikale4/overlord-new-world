@@ -130,7 +130,7 @@ const CHEST_LOOT = {
   bandit_cache: { pool: ['potion_healing', 'rations', 'ale', 'dagger_steel', 'leather_armor', 'gemstone', 'smoke_pellet'], n: [3, 5], coin: [200, 600] },
   brain_chest: { always: ['katana_brain'], pool: ['potion_healing', 'gemstone', 'potion_greater'], n: [1, 3], coin: [800, 2000] },
   mine_cache: { always: ['pickaxe'], pool: ['iron_ore', 'mithril_ore', 'lantern', 'potion_minor', 'iron_ingot'], n: [3, 6], coin: [30, 150] },
-  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking', 'die_renewal', 'seal_choice', 'mirror_remaking'], n: [3, 6], coin: [1500, 4000] },
+  crypt_hoard: { pool: ['gemstone', 'potion_greater', 'lich_dust', 'mana_potion', 'scroll_fireball', 'ring_protection', 'tome_fear', 'codex_unmaking', 'codex_rebirth', 'die_renewal', 'seal_choice', 'mirror_remaking'], n: [3, 6], coin: [1500, 4000] },
 };
 // The named gear in the dungeon hoards, the chests left in the wild (tc_<id>), and what burglars find in each kind
 // of building (data/treasure.js).
@@ -6709,6 +6709,8 @@ export class Game {
       CH.invRemove(S.inv, id, 1);
       const n = CH.changeRace(who, pick);
       who.look = BB.tidyLook(who.look, fromRace, who.sex, pick, who.sex);
+      const nid = this.idOfChar(who);
+      if (nid && S.npcs[nid]) S.npcs[nid].race = pick;
       this.redressed(who);
       this.journal(`${who.name} ${kind === 'seeds' ? 'took the Seeds of the World Tree' : 'breathed the smoke of the Incense of Rebirth'}: once ${was.toLowerCase()}, now ${RACES[pick].name.toLowerCase()}.${n ? ` ${n} racial level${n > 1 ? 's' : ''} the new body cannot hold wait to be chosen again.` : ''}`, true);
       return null;
@@ -6755,10 +6757,11 @@ export class Game {
     }
     return 'Nothing to do with it.';
   }
-  readBook(id, who = this.S.player) {
+  readBook(id, who = this.S.player, pick = null) {
     const it = ITEMS[id];
     if (it.lore) { this.ui.message(it.name, it.lore); return null; }
     if (it.respec) return this.unmake(who, id);
+    if (it.rebirth) return this.rebirth(who, pick, id);
     if (!it.teaches) return 'Nothing to learn.';
     const ab = ABILITIES[it.teaches];
     if ((who.learned || []).includes(it.teaches)) return `${who.name} already knows ${ab.name}.`;
@@ -6797,6 +6800,39 @@ export class Game {
     const back = (who.attrPoints || 0) - pts;
     this.journal(`${who === S.player ? 'You' : who.name} read the Codex of Unmaking: ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again${back > 0 ? `, and ${back} attribute point${back > 1 ? 's' : ''} to spend again` : ''}.`, true);
     if (who === S.player) this.refreshPlayerModel();
+    return null;
+  }
+  // The Codex of Rebirth read to someone (this game's own): born again as another race, and every class level they
+  // have goes back to be chosen again (CH.changeRace, then CH.unmakeLevels). The same reach as the Codex of Unmaking.
+  // Why it cannot be read to them as that race now, or null (race null: to them at all).
+  rebirthErr(who, race = null) {
+    if (!who) return 'Nobody to read it to.';
+    if (who.predation) return 'Rimuru’s racial evolution cannot be reset.';
+    if (who.preset || who.canon) return `${who.name} stays as the story made them.`;
+    if (who.form || who.monster || who.beast) return `${who.name} is not one of the peoples.`;
+    if (!this.canReachFollower(who)) return `${who.name} is not with you. Take them into your party, or go to where they are.`;
+    if (race == null) return null;
+    if (!RACES[race]) return 'Choose a race.';
+    if (race === who.race) return `${who.name} is already ${RACES[race].name.toLowerCase()}. (The Codex of Unmaking unwrites the levels alone.)`;
+    return null;
+  }
+  rebirth(who, race, id = 'codex_rebirth') {
+    const S = this.S;
+    if (!CH.invCount(S.inv, id)) return 'You have no Codex of Rebirth.';
+    const err = this.rebirthErr(who, race);
+    if (err) return err;
+    CH.invRemove(S.inv, id, 1);
+    const was = CH.buildLabel(who), L = CH.totalLevel(who), from = who.race, pts = who.attrPoints || 0;
+    CH.changeRace(who, race);
+    CH.unmakeLevels(who, { guess: true }); // every level left, racial and job alike, to be chosen again
+    who.look = BB.tidyLook(who.look, from, who.sex, race, who.sex);
+    const nid = this.idOfChar(who);
+    if (nid && S.npcs[nid]) S.npcs[nid].race = race;
+    this.redressed(who);
+    this.advanceTime(HOUR);
+    this.sfx('cast');
+    const back = (who.attrPoints || 0) - pts, you = who === S.player;
+    this.journal(`${you ? 'You' : who.name} read the Codex of Rebirth: once ${RACES[from].name.toLowerCase()}, ${you ? 'you are' : who.name + ' is'} born again ${/^[aeiou]/i.test(RACES[race].name) ? 'an' : 'a'} ${RACES[race].name.toLowerCase()}.${L ? ` ${was} unwritten, ${L} level${L > 1 ? 's' : ''} to choose again` : ''}${back > 0 ? `, and ${back} attribute point${back > 1 ? 's' : ''} to spend again` : ''}${L || back > 0 ? '.' : ''}`, true);
     return null;
   }
   // A guild member written to love you: affection and trust held at 90 and 80 or more (data/personality.js).

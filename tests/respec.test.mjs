@@ -234,3 +234,49 @@ test('a follower away from you cannot be read to; one in your party or at your h
   assert.equal(g.unmake(h), null);
   assert.equal(CH.invCount(S.inv, 'codex_unmaking'), 0);
 });
+
+// The Codex of Rebirth (this game's own; Game.rebirth): the race unwritten with every level, born again as the race
+// the reader chooses, everything chosen again.
+test('the Codex of Rebirth: born again as another race, every level to choose again', async () => {
+  const { RACES } = await import('../js/data/races.js');
+  const g = makeGame(), S = g.S, c = S.player; // a goblin thief
+  levelTo(c, 6, ['thief', 'goblin_kin', 'fighter']);
+  CH.spendAttr(c, 'dex');
+  const born = { ...c.born }, L = CH.totalLevel(c), t0 = S.t;
+  assert.ok(c.classes.goblin_kin, 'a goblin\'s racial levels taken');
+  assert.match(g.rebirth(c, 'vampire'), /no Codex of Rebirth/);
+  CH.invAdd(S.inv, 'codex_rebirth', 1);
+  assert.match(g.rebirth(c, 'goblin'), /already goblin/);
+  assert.match(g.rebirth(c, 'nothing'), /Choose a race/);
+  assert.equal(CH.invCount(S.inv, 'codex_rebirth'), 1, 'nothing used');
+  assert.equal(g.readBook('codex_rebirth', c, 'vampire'), null);
+  assert.equal(c.race, 'vampire');
+  assert.equal(CH.totalLevel(c), 0);
+  assert.equal(c.pendingLevels, L, 'every level, racial and job alike, to choose again');
+  assert.deepEqual(c.classes, {});
+  for (const a of Object.keys(born)) assert.equal(c.attrs[a], born[a] + (RACES.vampire.attr[a] || 0) - (RACES.goblin.attr[a] || 0), `${a}: the new race's own, the point spent given back`);
+  assert.equal(c.attrPoints, 1, 'the point spent, to spend again');
+  assert.equal(CH.invCount(S.inv, 'codex_rebirth'), 0, 'the Codex crumbles');
+  assert.ok(S.t > t0);
+  assert.ok(S.journal.some((j) => /Codex of Rebirth: once goblin, you are born again a vampire/.test(j.text)));
+  assert.ok(CH.levelChoices(c, {}).some((x) => x.id === 'vampire'), 'a vampire\'s racial class to choose now');
+  assert.ok(!CH.levelChoices(c, {}).some((x) => x.id === 'goblin_kin'), 'no more a goblin\'s');
+  while (c.pendingLevels) CH.addClassLevel(c, c.pendingLevels % 2 ? 'vampire' : 'thief');
+  assert.equal(CH.totalLevel(c), L);
+  // those the story made as they are, and beasts, stay as they are
+  const k = CH.newCharacter({ name: 'Nemu', race: 'human', cls: 'fighter' });
+  k.canon = true; S.companions[k.id] = k; S.party.push(k.id);
+  CH.invAdd(S.inv, 'codex_rebirth', 1);
+  assert.match(g.rebirth(k, 'elf'), /as the story made them/);
+  k.canon = false; k.monster = 'wolf';
+  assert.match(g.rebirth(k, 'elf'), /not one of the peoples/);
+  // a follower in the party: born again, and the person in the world with them
+  k.monster = undefined;
+  S.npcs[k.id] = { id: k.id, name: k.name, race: 'human', alive: true, inParty: true };
+  assert.equal(g.rebirth(k, 'elf'), null);
+  assert.equal(k.race, 'elf');
+  assert.equal(S.npcs[k.id].race, 'elf');
+  // where it is found: sold beside the Codex of Unmaking at the Magician Guild
+  assert.ok(SOC.SHOPS.magic.items.includes('codex_rebirth'));
+  assert.ok(ITEMS.codex_rebirth.rebirth && ITEMS.codex_rebirth.type === 'book');
+});

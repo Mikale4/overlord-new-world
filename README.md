@@ -1192,7 +1192,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - a **Moonwell Amulet** (3% each turn, +10% max MP and +2 magic defence; level 18, the magic shop from Mithril
       rank, the crypt's hoard, the Elder Lich);
     - a Shaman's Spirit Circle and Mana Potions.
-- **Counter-attacks.** When an adjacent foe lands a weapon blow on you, you may strike back with a plain Attack. Spells
+- **Counter-attacks.** When an adjacent foe strikes at you with a weapon, you may strike back with a plain Attack,
+  whether the blow lands or you dodge it (a miss, Lucky Star, Deflect): evasion and counters work together. Spells
   are never answered, nor are blows while you hold a bow or gun or cannot act. Each hit of a multi-hit strike can be
   answered. The chances add up, and past 100% every blow is answered:
   - **Race, by the kind of job** (data/raceclass.js):
@@ -1215,8 +1216,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **How the auto battle plays these combinations** (your companions on Auto, and every enemy):
   - **Counters, on both sides.** On Guard and Mind's Eye are weighed by the counters they will draw: the foes in
     reach, and nearly all of those taunted to you. A sword master surrounded by foes he taunted closes his eyes. Taunt
-    is worth more when Mind's Eye will be ready next turn. An attacker counts the counter it risks on every blow that
-    lands, so a foe with Sixfold Slash goes for the fighter who can't answer, not the one On Guard.
+    is worth more when Mind's Eye will be ready next turn. An attacker counts the counter it risks on every blow it
+    strikes, landed or dodged, so a foe with Sixfold Slash goes for the fighter who can't answer, not the one On Guard.
   - **Damage buffs** (Ability Boost, Rage, Bless, Flame Blade and the like) are weighed by the best strike they
     make bigger, weapon arts and every cut of a multi-hit art included.
   - **Flame Blade and a draining weapon** count on every blow that lands. Draining is worth nothing against the

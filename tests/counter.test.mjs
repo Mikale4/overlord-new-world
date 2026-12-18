@@ -36,6 +36,26 @@ test('a blow from an adjacent foe can be answered; a bow-holder never counters',
   assert.ok(!b.events.some((e) => e.react === 'counter'), 'not with a bow in hand');
 });
 
+test('a blow you dodge can be answered too: evasion and counters work together', () => {
+  let seen = false;
+  for (let seed = 1; seed < 60 && !seen; seed++) {
+    const u = unitFromChar(char('human', 'fighter', { main: 'longsword_iron' }), 'ally'), g = unitFromMonster('goblin', 'enemy', { lvl: 1 });
+    const b = new Battle({ grid: grid(), seed, allies: [u], enemies: [g], inv: [] });
+    u.x = 4; u.z = 4; g.x = 5; g.z = 4; u.hp = u.maxHp = 99999; g.hp = g.maxHp = 99999;
+    u.s.counter = 1; u.s.eva = 999; // the goblin hits 5% of the time at best
+    b.cur = g; g.acted = g.moved = false; b.events.length = 0;
+    b.act(g, 'attack', u.x, u.z);
+    const missed = b.events.some((e) => e.type === 'miss' && e.uid === u.uid && e.src === g.uid);
+    if (!missed) continue;
+    assert.equal(u.hp, u.maxHp, 'the dodged blow did no harm');
+    const c = b.events.find((e) => e.react === 'counter' && e.uid === u.uid);
+    assert.ok(c, 'the dodged blow was answered');
+    assert.match(c.text, /slips the blow and counters/);
+    seen = true;
+  }
+  assert.ok(seen, 'found a dodged blow');
+});
+
 test('a counter drains like any blow of your own, but not from the undead', () => {
   for (const [foe, drains] of [['goblin', true], ['skeleton', false]]) {
     let u, back = 0, drunk;

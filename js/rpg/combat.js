@@ -1050,7 +1050,7 @@ export class Battle {
     for (let i = 0; i < hits && t.alive && u.alive; i++) {
       if (ab.power == null || ab.power === 0) break;
       const dealt = this.strike(u, t, ab, id, { sneak: sneak && i === 0, physical });
-      if (dealt == null) continue;
+      if (dealt == null) { this.counterBlow(u, t, ab, physical, true); continue; } // dodged (a miss, Lucky Star, Deflect): it can still be answered
       anyHit = true;
       const ls = (ab.lifesteal || 0) + (physical ? u.s.drain || 0 : 0);
       if (ls && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
@@ -1061,14 +1061,7 @@ export class Battle {
       if (physical && u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
       // execute
       if (ab.execute && t.alive && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
-      // counter attack (much likelier against a guarding fighter)
-      const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
-      if (physical && t.alive && u.alive && cc && cheb(u.x, u.z, t.x, t.z) <= 1 && !t.s.ranged && !this.feeds(t, u) && !this.noCounter(u, t, ab) && this.rng.chance(cc) && !this.disabled(t)) {
-        this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: `${t.name} counters!` });
-        const back = this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
-        // a counter drains like any blow of the counterer's own (never from the undead or constructs)
-        if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
-      }
+      this.counterBlow(u, t, ab, physical, false);
     }
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
     if (id === 'attack' && u.s.offhand && t.alive && u.alive && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
@@ -1104,6 +1097,17 @@ export class Battle {
       if (u.s.extra && t.alive) this.damage(t, u.s.extra[1], u.s.extra[0], u, {});
       if (u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
     } finally { u.s = s0; }
+  }
+  // Counter-attack: t, struck at by an adjacent foe's weapon blow, may answer it with a plain Attack, whether the blow
+  // landed or t dodged it (much likelier for a fighter On Guard). The counter drains like any blow of t's own (never
+  // from the undead or constructs).
+  counterBlow(u, t, ab, physical, dodged) {
+    if (!physical || !t.alive || !u.alive) return;
+    const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
+    if (!cc || cheb(u.x, u.z, t.x, t.z) > 1 || t.s.ranged || this.feeds(t, u) || this.noCounter(u, t, ab) || !this.rng.chance(cc) || this.disabled(t)) return;
+    this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: dodged ? `${t.name} slips the blow and counters!` : `${t.name} counters!` });
+    const back = this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
+    if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
   }
   // One attack roll and its consequences (deflect, block, combo, fury). Returns damage dealt or null on a miss.
   strike(u, t, ab, id, o = {}) {

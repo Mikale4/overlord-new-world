@@ -407,6 +407,11 @@ test('a fight on the sand: the prize and nothing else; a loss is not the end', (
   assert.equal(JSON.stringify(S.slain || {}), slain0, 'gladiators are not kills');
   assert.ok(ARN.rec(S, 'erantel').done.bout0);
   assert.match(g.arenaOffer('erantel', 'bout0'), /today/);
+  // off the sand: back in front of the master of the ring (at the gate), turned to face him
+  const near = () => Math.hypot(g.player.body.pos.x - (M.gate.x + 0.5), g.player.body.pos.z - (M.gate.z + 0.5));
+  assert.ok(near() < 3.5 && near() > 0.5, `in front of the master after a win (${near().toFixed(1)} away)`);
+  const face = Math.atan2(M.gate.x + 0.5 - g.player.body.pos.x, M.gate.z + 0.5 - g.player.body.pos.z);
+  assert.ok(Math.abs(Math.atan2(Math.sin(g.player.yaw - face), Math.cos(g.player.yaw - face))) < 0.3, 'facing him');
   // lose one: hurt, carried out, alive
   assert.equal(g.arenaOffer('erantel', 'bout2'), null);
   const b2 = g.battle;
@@ -415,8 +420,20 @@ test('a fight on the sand: the prize and nothing else; a loss is not the end', (
   g.endBattle(b2);
   assert.ok(!S.dead, 'not dead');
   assert.ok(S.player.hp > 0);
-  assert.ok(Math.hypot(g.player.body.pos.x - M.out.x, g.player.body.pos.z - M.out.z) < 3, 'carried out of the gate');
+  assert.ok(near() < 3.5, 'carried out to the master, and set down in front of him');
   assert.equal(ARN.rec(S, 'erantel').losses, 1);
+});
+
+test('after a fight, every walkable arena has open ground in front of its master', () => {
+  for (const [id, W] of [['erantel', world], ['arwintar', new World({}, cityGenerator('arwintar', {}))], ['capital', new World({}, cityGenerator('capital', {}))]]) {
+    const M = W.plan.meta.arena;
+    for (const q of [M.gate]) W.getChunk(q.x >> 5, q.z >> 5);
+    const spot = Game.prototype.arenaSpot.call({ S: { npcs: {} }, world: W, entities: { list: [] } }, id);
+    assert.ok(spot && spot.yaw != null, `${id}: a spot to stand`);
+    const d = Math.hypot(spot.x + 0.5 - (M.gate.x + 0.5), spot.z + 0.5 - (M.gate.z + 0.5));
+    assert.ok(d >= 0.9 && d <= 3.5, `${id}: ${d.toFixed(1)} from the master`);
+    assert.ok(Math.abs(spot.y - M.gate.y) <= 1.5, `${id}: on the same ground`);
+  }
 });
 
 test('backing yourself through the gauntlet: priced on every fight to come, paid when you win that one, lost if you fall or cash out first', () => {

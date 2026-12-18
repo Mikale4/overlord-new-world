@@ -17,8 +17,30 @@ const world = (t) => ({
 });
 const dup = (x) => JSON.parse(JSON.stringify(x));
 
-test('a majority of all the other members, not only those online', () => {
+test('a majority of all the other members, not only those online; a rewind needs 2', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 9].map(V.needed), [0, 1, 2, 2, 3, 5]);
+  assert.deepEqual([0, 1, 2, 3, 4, 9].map((n) => V.neededFor('rewind', n)), [0, 1, 2, 2, 2, 2]);
+  assert.equal(V.neededFor('speed', 4), 3);
+  assert.equal(V.neededFor('remove', 4), 3);
+});
+
+test('a rewind passes with 2 yes votes, however many other members there are', () => {
+  store.clear();
+  const C = link({ members: ['H', 'B', 'C', 'D', 'E'], online: ['B', 'C'] });
+  C.toAll = () => {};
+  const { g, v } = voteGame(C);
+  g.coopRebuild = () => {};
+  g.S.t = 8 * HOUR; v.snapshot();
+  g.S.t = DAY + 7 * HOUR; v.snapshot();
+  g.S.npcs.b.alive = false;
+  v.propose('rewind', { day: 0, t: 8 * HOUR });
+  assert.equal(v.v.need, 2, '4 other members: 2 yes, not 3');
+  C.handlers['w.yes']('B', { id: v.v.id });
+  assert.ok(v.v, 'one is not enough');
+  C.handlers['w.yes']('C', { id: v.v.id });
+  assert.equal(v.v, null, 'passed');
+  assert.equal(g.S.t, 8 * HOUR);
+  assert.equal(g.S.npcs.b.alive, true);
 });
 
 test('the dawns: the latest whole, the ones before as what changed, every one kept', () => {

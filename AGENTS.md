@@ -123,6 +123,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- Owner's small asks: Seal of Choice value 1500 (15 gold), Die of Renewal 1000 (10 gold); a rewind vote needs 2 yes
+  votes (coopvote.js REWIND_YES, neededFor; other votes keep the majority); after any of your own arena fights, won
+  or lost, Game.arenaReturn puts you in front of the arena's master (arenaSpot: the master's entity at M.gate, or the
+  gate, two steps toward M.out, facing them; Game.defeat no longer sends you to M.out). Tests: arena 25/25,
+  coopvote 14/14.
 - **Codex of Rebirth** (owner: "make a codex item that changes race too"; this game's own). items.js codex_rebirth
   (book, `rebirth: true`, 30000c), sold at the Magician Guild (society.js SHOPS.magic) and in the crypt_hoard pool.
   game.js `rebirthErr(who, race)` and `rebirth(who, race)`: CH.changeRace then CH.unmakeLevels({ guess: true }),

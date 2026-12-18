@@ -6,7 +6,8 @@
 //   - the clock's speed;
 //   - removing a member from the world (their character leaves with them, kept on their device).
 // A majority of *all* the other members, not only of those online (with 4 others, 3 must vote yes), so a host cannot
-// wait until only one friend is on. A member being removed has no vote on it.
+// wait until only one friend is on; a rewind needs only 2 yes votes (all of them with fewer than 2 others: the owner
+// asked for it). A member being removed has no vote on it.
 //
 // The dawns: every player's game keeps the shared world as it was at every dawn since they first played it (and that
 // first time), on their own device: the latest whole, each before it as what changed from it to the next. With each,
@@ -170,6 +171,9 @@ export const VOTE_TEXT = {
 };
 // How many yes votes pass a vote among n voters: a majority of all of them.
 export const needed = (n) => (n > 0 ? Math.floor(n / 2) + 1 : 0);
+// A rewind passes with 2 yes votes (owner's ask), or every other member's when there are fewer than 2 of them.
+export const REWIND_YES = 2;
+export const neededFor = (kind, n) => (kind === 'rewind' ? Math.min(REWIND_YES, n) : needed(n));
 
 export class CoopVote {
   constructor(g, C) {
@@ -241,7 +245,7 @@ export class CoopVote {
     if (kind === 'handoff') return 'Close the session first. Any member can then host it.';
     if (kind === 'remove' && !C.world.members.some((m) => m.key === arg.key)) return 'They are not a member.';
     const voters = this.voters(kind, arg);
-    const v = { id: Date.now().toString(36), kind, arg, by: C.meName, text: VOTE_TEXT[kind](arg), need: needed(voters.length), voters, yes: [], no: [], until: Date.now() + VOTE_MS };
+    const v = { id: Date.now().toString(36), kind, arg, by: C.meName, text: VOTE_TEXT[kind](arg), need: neededFor(kind, voters.length), voters, yes: [], no: [], until: Date.now() + VOTE_MS };
     this.v = v;
     C.say({ sys: `${C.meName} asks to ${v.text}. ${v.need ? `It needs ${v.need} yes vote${v.need > 1 ? 's' : ''} of the world's ${voters.length} other member${voters.length > 1 ? 's' : ''}.` : 'Nobody else is a member: it passes.'}` });
     if (v.need) C.send('*', { k: 'w.ask', ...this.wire(v) });

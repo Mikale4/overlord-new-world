@@ -9,7 +9,7 @@ import { CLASSES } from '../data/classes.js';
 import { RACES } from '../data/races.js';
 import { ITEMS } from '../data/items.js';
 import { stock, tradable } from '../game/cooptrade.js';
-import { SPEEDS, needed } from '../game/coopvote.js';
+import { SPEEDS, needed, neededFor } from '../game/coopvote.js';
 import { ACTS, carried, KO_SHARE, PICK_SHARE } from '../game/coopaway.js';
 import { termsText, priceOf, whyText, MAX_N, MAX_PER, MAX_DAYS } from '../game/coophire.js';
 import { markWords, WANTED_KARMA } from '../game/coopwanted.js';
@@ -449,8 +449,8 @@ export function installCoopUI(UI) {
     }
     return `<h3>The world</h3><p class="muted">The clock runs at ${sc}× (a day lasts ${Math.round(1440 / sc)} real minutes).</p>${cur}
       ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
-      <p class="muted">Each needs ${others ? `a majority of the world's ${others} other member${others > 1 ? 's' : ''} (${needed(others)}) to vote yes, in the world` : 'nobody else: you are the only member'}. A rewind turns back the date and the story, as far back as Day 1, and brings back whoever has died since; never anyone's levels, items, coin, companions or what they own.</p>`
-      : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, or remove a member. Each needs a majority of all the other members to vote yes.</p>'}`;
+      <p class="muted">${others ? `Turning the world back needs ${neededFor('rewind', others)} of the world's ${others} other member${others > 1 ? 's' : ''} to vote yes; the clock's speed and removing a member need a majority (${needed(others)}), in the world` : 'Each needs nobody else: you are the only member'}. A rewind turns back the date and the story, as far back as Day 1, and brings back whoever has died since; never anyone's levels, items, coin, companions or what they own.</p>`
+      : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, or remove a member. Turning the world back needs 2 of the other members to vote yes; the rest need a majority of all of them.</p>'}`;
   };
   // (the host) what to ask for
   P.coopAskVote = function coopAskVote(kind) {

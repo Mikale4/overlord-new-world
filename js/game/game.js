@@ -3355,9 +3355,7 @@ export class Game {
       for (const c of who) { c.hp = Math.max(1, Math.round(CH.derived(c).maxHp * 0.2)); c.injured = Math.max(c.injured || 0, 2); }
       const where = ARN.ARENAS[battle.meta.arena]?.name || 'the arena';
       this.journal(who.length === 1 && who[0] !== S.player ? `${who[0].name} is carried out of ${where} on a stretcher, to jeers. They will live.` : `You are carried out of ${where} on a stretcher, to jeers. You will live.`, true);
-      // (out of a tournament match you stay: the priests see to you, and the rest of it goes on)
-      const M = this.world.plan.meta.arena, out = !battle.meta.cup && M && (M.id || 'arwintar') === battle.meta.arena && M.out;
-      if (out) this.placePlayer(out);
+      // (carried out to the arena's master and set down in front of them: arenaFight's end, Game.arenaReturn)
       return;
     }
     if (battle.meta.riot) { // the night of the demons in the capital: the adventurers on the line drag you back out of the fire
@@ -5178,6 +5176,32 @@ export class Game {
     const S = this.S;
     return this.entities.list.filter((e) => e.kind === 'npc' && S.npcs[e.npcId]?.sched === 'arena' && S.npcs[e.npcId]?.alive !== false && !e.battleHidden && Math.hypot(e.body.pos.x - at.x, e.body.pos.z - at.z) < r);
   }
+  // After one of your fights on the sand, won or lost: back in front of the arena's master (who keeps the card at the
+  // gate), turned to face them. Returns whether you were moved: not when that arena is not the one here (a city you
+  // do not walk), or you are dead or already in another fight.
+  arenaSpot(id) {
+    const S = this.S, M = this.world.plan.meta.arena;
+    if (!M?.gate || (M.id || 'arwintar') !== id) return null;
+    const master = this.entities?.list?.find((e) => { const n = e.kind === 'npc' && S.npcs[e.npcId]; return n && n.alive !== false && (n.arena === id || n.venue === 'arena') && Math.hypot(e.body.pos.x - M.gate.x, e.body.pos.z - M.gate.z) < 10; });
+    const at = master ? master.body.pos : { x: M.gate.x + 0.5, z: M.gate.z + 0.5 };
+    // two steps from them, on the side the way out is (M.out), on open ground
+    const ux = M.out ? M.out.x - M.gate.x : 1, uz = M.out ? M.out.z - M.gate.z : 0, d = Math.hypot(ux, uz) || 1;
+    for (const k of [2, 1.5, 3, 1]) {
+      const spot = { x: Math.floor(at.x + (ux / d) * k), y: M.gate.y, z: Math.floor(at.z + (uz / d) * k) };
+      const y = this.world.surfaceY(spot.x, spot.z, M.gate.y, 3, 3);
+      if (y == null || Math.abs(y - M.gate.y) > 1.5) continue;
+      return { ...spot, y, yaw: Math.atan2(at.x - (spot.x + 0.5), at.z - (spot.z + 0.5)) };
+    }
+    return { x: M.gate.x, y: M.gate.y, z: M.gate.z, yaw: null };
+  }
+  arenaReturn(id) {
+    if (this.S.dead || this.mode !== 'explore') return false;
+    const spot = this.arenaSpot(id);
+    if (!spot) return false;
+    this.placePlayer(spot, spot.yaw);
+    if (this.camera && spot.yaw != null) this.camera.yaw = spot.yaw + Math.PI; // (the camera behind you, the master ahead)
+    return true;
+  }
   arenaFight(id, o, after) {
     const A = ARN.ARENAS[id], M = this.world.plan.meta.arena;
     this.ui.close?.(true);
@@ -5190,6 +5214,8 @@ export class Game {
     // battle units already, one of your own among them)
     const meta = { arena: id, solo: !!o.solo, as: o.as || null, cup: !!o.cup, lethal: false, crowd: CRW.newCrowd() };
     const started = this.startBattle({ enemies: o.enemies || ARN.foeUnits(o.foes), title: `${A.short}: ${o.title}`, solo: !!o.solo, as: o.as || null, canFlee: false, from, meta, onEnd: (res) => {
+      // off the sand and back in front of the master, won or lost (a loss is carried there: Game.defeat)
+      if (here) this.arenaReturn(id);
       after?.(res);
       // what the stands made of it (rpg/crowd.js): coins thrown onto the sand, and fame, for a show
       const got = CRW.crowdPurse(meta.crowd, o.prize, res.state === 'victory');

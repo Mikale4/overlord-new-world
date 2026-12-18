@@ -397,7 +397,15 @@ export class Coop {
     }
     this.hostName = m.hostName; this.code = W.code || this.code;
     this.pending = m;
-    const kept = this.mineOf(local, m), mine = kept || local;
+    const kept = this.mineOf(local, m);
+    let mine = kept || local;
+    // You chose a character to bring (Online, Join a world), but you already have one in this world: which to play.
+    // Bringing the new one replaces the old one in this world only; the save it came from stays as it is.
+    const bring = this.ui?.visitor;
+    if (mine && bring) {
+      const old = mine.player?.name || 'your character', lvl = Object.values(mine.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1;
+      if (window.confirm(`You already have ${old} (level ${lvl}, Day ${Math.floor((mine.t || 0) / 86400) + 1}) in ${W.name}. You chose to bring ${bring.name} (level ${bring.lvl}).\n\nOK: bring ${bring.name}. ${old} is replaced in this world (your ${bring.name} save stays as it is).\nCancel: play ${old}.`)) mine = null;
+    }
     if (mine?.coop.persistent && !W.persistent) return this.lost("This session lacks the shared save. Reload the game.");
     if (!W.persistent && mine && mine.t > m.time + 600) {
       const day = t => Math.floor(t / 86400) + 1;

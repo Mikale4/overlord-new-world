@@ -91,7 +91,9 @@ was dropped for this.)
   character. A member's game sends its own part of the save (not the shared world) to the host after its co-op
   saves (`{t:'keep'}`), the host keeps it in its save (`S.coopKept`, newest wins, members only) and hands it back in
   its welcome (`kept`). A device with no copy plays the kept one; an older copy of the same character (`S.created`)
-  gives way to it; a different character asks which to play.
+  gives way to it; a different character asks which to play. A member who picked a save to bring (Join a world)
+  but already has a character in that world is asked too: OK brings the picked one in its place (in this world
+  only; the save it came from is untouched), Cancel plays the one already there (`Coop.welcomed`, `ui.visitor`).
 - **Play on another device.** As built (`js/game/worldindex.js`): each signed-in account keeps a list of its shared
   worlds (`{id, name, code, founder}`) in the world store, as a record of its own (id `ix` + 46 hex characters of
   SHA-256 of `onw-worlds:<member key>`, code `INDEX`, one member: the account), claimed and released like a world.

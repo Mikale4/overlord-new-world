@@ -74,7 +74,7 @@ export function installCoopUI(UI) {
         <button class="btn primary" data-share>Open online</button>` : ''}
       <h3>Join a world</h3>
       ${slots ? `<label>First visit <select data-visitor style="max-width:100%"><option value="">Create a new character</option>${slots}</select></label>
-        <p class="muted">Bring a copy of your character, gear, bag, coins and recipes. Your companions and quests stay home. Progress saves separately in the world you join. Returning players resume their character there.</p>` : ''}
+        <p class="muted">Bring a copy of your character, gear, bag, coins and recipes. Your companions and quests stay home. Progress saves separately in the world you join. If you already have a character there, you are asked which one to play.</p>` : ''}
       <div class="row"><input id="coopcode" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;width:7em"><button class="btn primary" data-join>Join</button></div>
       <div data-list class="col"></div>
       <p class="fine">Your browsers connect to each other directly (WebRTC); the free PeerJS service only introduces you, and open worlds are listed on free public MQTT services (a world's name, its host's name and how many are in it, nothing else). Like any game played this way, the players in your world can see your IP address. Some school, work or mobile networks block these connections.${isLocal() ? ' (Test mode: this browser only.)' : ''}</p>
@@ -257,6 +257,8 @@ export function installCoopUI(UI) {
     Dir.stopBrowse();
     C.join(code, {
       expectedId, cancelled: () => cancelled || this.modal !== m,
+      // (the character you chose to bring: if you already have one in this world, you are asked which to play)
+      visitor: visitor ? { name: String(visitor.player?.name || 'your character').slice(0, 30), lvl: Object.values(visitor.player?.classes || {}).reduce((a, b) => a + (+b || 0), 0) || 1 } : null,
       waiting: (t) => st(t),
       denied: (why) => { if (this.modal === m) this.close(true); if (g.mode === 'create') this.showTitle(); this.openCoop(why); },
       create: (W, go) => {

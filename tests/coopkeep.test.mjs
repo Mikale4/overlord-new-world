@@ -212,6 +212,39 @@ test('a different character on this device: you choose which to play', () => {
   answer = true;
 });
 
+test('a character chosen to bring when you already have one in the world: asked, and OK brings it', () => {
+  const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc9_');
+  pc.S.coin = 777;
+  assert.ok(pc.save('auto'));
+  const phone = makeGame('overlord_nw_phone9_');
+  phone.coop = new Coop(phone);
+  phone.coop.me = () => ({ key: ME, name: 'Mihee' });
+  const go = (bring) => {
+    const C = phone.coop, out = { entered: null, created: false };
+    C.role = 'guest'; C.ready = false; C.meKey = ME;
+    C.ui = { visitor: { name: 'Aisha', lvl: 41 }, create: () => { out.created = true; } };
+    if (!bring) delete C.ui.visitor;
+    C.enter = (S) => { out.entered = S; };
+    C.welcomed(welcome(h));
+    return out;
+  };
+  let was = asked;
+  answer = true;
+  const brought = go(true);
+  assert.equal(brought.created, true, 'OK: the chosen character comes in instead');
+  assert.equal(brought.entered, null);
+  assert.equal(asked, was + 1);
+  answer = false;
+  const kept = go(true);
+  assert.equal(kept.entered?.coin, 777, 'Cancel: the one already in the world');
+  assert.equal(kept.created, false);
+  answer = true;
+  // (nothing chosen to bring: back as before, nothing asked)
+  was = asked;
+  assert.equal(go(false).entered?.coin, 777);
+  assert.equal(asked, was);
+});
+
 test('a kept character of another world, or of a world of the same name by someone else, is not used', () => {
   const h = hostGame(), pc = memberGame(h, 'overlord_nw_pc7_');
   assert.ok(pc.save('auto'));

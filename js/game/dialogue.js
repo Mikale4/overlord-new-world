@@ -307,15 +307,11 @@ function scholarTalk(g,n,ent,back) {
         onEnd:()=>remember(n,day,'Practiced together',{trust:3,aff:2})});
       return null;
     }});
-    if(!n.guildNPC && S.guild && n.trust>=45 && S.player.karma>=-100) opts.push({label:'Join my guild',fn:()=>{
-      if(!n.traveler || S.guild.members.includes(n.id)) return null;
-      if(S.coop) n.fellow=g.coop.meKey || g.coop.me()?.key;
-      S.companions[n.id]=n.traveler; delete n.traveler;
-      S.made[n.id]={method:'guild',job:null,types:['fighter'],pending:0,upkeep:0,mpReserve:0,made:S.t,story:true};
-      Object.assign(n,g.guildHome(),{guildNPC:true,sched:'guild',role:'guild_npc',bed:0});
-      S.guild.members.push(n.id);g.assignGuildRooms();g.entities.respawnNPC?.(n.id);
-      g.journal('Frieren joined your guild.');
-      return {who:n.name,text:'I’ll need a shelf. Perhaps two.',opts:[bye()]};
+    // your guild or your lair, whichever you have (Game.guestJoin)
+    if(!n.guildNPC && n.trust>=45 && S.player.karma>=-100) for(const w of [S.guild&&'guild',LR.holds(S)&&'lair'].filter(Boolean)) opts.push({label:'Join my '+w,fn:()=>{
+      const err=g.guestJoin(n.id,w);
+      if(err) return reply(err);
+      return {who:n.name,text:w==='lair'?'Somewhere quiet to read. That will do.':'I’ll need a shelf. Perhaps two.',opts:[bye()]};
     }});
     opts.push({label:n.trust<32?'Travel together for three days':'Join my party',fn:()=>{
       if(n.trust<15 || n.aff<0 || S.player.karma < -100) return reply('I’d like to know a little more about you first.');
@@ -394,9 +390,9 @@ function tempestTalk(g,n,ent) {
         n.sponsor=g.coop.meKey;g.coop.syncNow();
         return {who:n.name,text:g.coop.guild.propose(n.id),opts:[bye()]};
       }});
-      else if(S.guild || LR.holds(S)) opts.push({label:S.guild?'Join my guild':'Join my lair',fn:()=>{
-        if(!S.guild && LR.bedsUsed(S)>=LR.beds(S)) return reply('You’ll need another bed.');
-        return g.joinStory(n.id)?null:reply('Maybe another time.');
+      else for(const w of [S.guild&&'guild',LR.holds(S)&&'lair'].filter(Boolean)) opts.push({label:'Join my '+w,fn:()=>{
+        const err=g.guestJoin(n.id,w);
+        return err?reply(err):{who:n.name,text:'A place of our own? I can work with that.',opts:[bye()]};
       }});
     }
     if(ent && !n.guildNPC) opts.push(attackOpt(g,n,ent));

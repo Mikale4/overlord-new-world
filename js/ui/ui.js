@@ -1889,6 +1889,14 @@ export class UI {
     body.innerHTML = `${online}<h3>${C?.online ? 'Your character and companions' : 'Party'} (${ids.length}/${g.maxParty() + 1})</h3>${this.autoBtns('party', 'the party')}`;
     this.bind(body, '[data-online-party]', () => this.openCoopPanel());
     const list = el('div', 'partylist');
+    // Rimuru and Frieren, once they travel with you for good, can join your guild or lair (Game.guestJoin)
+    const homes = [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean);
+    const guestJoin = (id) => {
+      const n = S.npcs[id];
+      if (!['rimuru', 'frieren'].includes(id) || !n || n.guildNPC || !homes.length) return '';
+      return homes.map((w) => { const err = g.guestJoinErr(id, w); return `<button class="btn" data-gjoin="${id}|${w}" ${err ? `disabled title="${esc(err)}"` : ''}>Join your ${w}</button>`; }).join('')
+        + (n.until ? `<small class="muted">Only with you for three days: she can join your ${homes.join(' or ')} once she joins your party for good.</small>` : '');
+    };
     list.innerHTML = ids.map((id) => {
       const c = id === 'player' ? S.player : S.companions[id];
       const d = CH.derived(c);
@@ -1897,16 +1905,25 @@ export class UI {
         ${id === 'player' ? (g.dressable(c) ? '<div class="row"><button class="btn" data-aeone="player">Auto-equip</button></div>' : '') : `<div class="row"><button class="btn" data-view="${id}">Character</button><button class="btn" data-eq="${id}">Equipment</button>${g.dressable(c) ? `<button class="btn" data-aeone="${id}">Auto-equip</button>` : ''}
         <button class="btn" data-tac="${id}">Battle: ${c.tactic === 'manual' ? 'you command' : 'acts alone'}</button>
         ${c.waitAt ? `<span class="muted">Waiting at ${esc(c.waitAt.place)}${this.nearComp(id) ? '' : ' — go to them to bring them along'}</span>${this.nearComp(id) ? `<button class="btn" data-follow="${id}">Follow me</button>` : ''}` : `<button class="btn" data-wait="${id}">Wait here</button>${S.house || (g.city?.estate && g.landManor()) ? `<button class="btn" data-home="${id}">Go home</button>` : ''}`}
-        ${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}${S.npcs[id]?.romance ? `<small class="hl">${esc(ROMANCE_STAGE[S.npcs[id].romance])}</small>` : ''}<button class="btn danger" data-dis="${id}">Dismiss</button></div>`}</div>`;
+        ${guestJoin(id)}${S.hires[id] ? `<small>${fmtCoins(S.hires[id].wage)}/day</small>` : ''}${S.npcs[id]?.romance ? `<small class="hl">${esc(ROMANCE_STAGE[S.npcs[id].romance])}</small>` : ''}<button class="btn danger" data-dis="${id}">${S.npcs[id]?.guildNPC ? (S.npcs[id].lairNPC ? 'Send to the lair' : 'Send to the guild') : 'Dismiss'}</button></div>`}</div>`;
     }).join('');
     body.appendChild(list);
     this.bind(list, '[data-view]', (d) => { this.sel = d.view; this.menuTab = 'char'; this.renderTab(); this.markTab(); });
     this.bind(list, '[data-eq]', (d) => { this.sel = d.eq; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bind(list, '[data-tac]', (d) => { const c = S.companions[d.tac]; c.tactic = c.tactic === 'manual' ? 'auto' : 'manual'; this.renderTab(); });
-    this.bind(list, '[data-dis]', (d) => { g.dismiss(d.dis); this.sel = 'player'; this.renderTab(); });
+    this.bind(list, '[data-dis]', (d) => { g.dismiss(d.dis); if (S.npcs[d.dis]?.guildNPC && S.made?.[d.dis]?.job === 'fighter') S.made[d.dis].job = null; this.sel = 'player'; this.renderTab(); });
     this.bind(list, '[data-wait]', (d) => { g.companionWait(d.wait, 'here'); this.renderTab(); });
     this.bind(list, '[data-home]', (d) => { g.companionWait(d.home, 'home'); this.renderTab(); });
     this.bind(list, '[data-follow]', (d) => { g.companionFollow(d.follow); this.renderTab(); });
+    this.bind(list, '[data-gjoin]', (d) => {
+      const [id, w] = d.gjoin.split('|'), name = S.companions[id]?.name || id, back = () => { this.menuTab = 'party'; this.backToMenu(); };
+      const go = (stay) => { const err = g.guestJoin(id, w, stay); if (err) this.toast(err); else this.toast(`${name} is one of your ${w === 'lair' ? 'lair' : 'guild'} now.`); back(); };
+      this.choice(`${name} joins your ${w}, and lives there from now on. Keep ${name} with you for now, or send them there?`, [
+        { label: 'Keep them with me', fn: () => go(true) },
+        { label: `Send them to the ${w} now`, fn: () => go(false) },
+        { label: 'Not now', fn: back },
+      ]);
+    });
     this.bindAuto(body, 'party', 'the party');
     const guildNPCs = (S.guild?.members || []).filter((id) => !S.party.includes(id) && S.npcs[id]?.alive);
     if (guildNPCs.length) body.appendChild(el('p', 'muted', `Guild members waiting at your base: ${guildNPCs.map((id) => esc(S.companions[id].name)).join(', ')}. Talk to them there to bring them along.`));

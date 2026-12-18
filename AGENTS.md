@@ -123,6 +123,12 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Rimuru and Frieren into your guild or lair** (owner: "they can be in my party but I can't send them to my guild or
+  lair"; Frieren's three-day trip must not count). game.js guestJoinErr(id, where) / guestJoin(id, where, stay):
+  from the party or the wild, guild or lair (lair needs a bed); Frieren with n.until set is refused. Sets guildNPC
+  (+lairNPC), S.made, LR.addMember kind 'story' (STORY_AMBITION rimuru/frieren 0: never challenge), guild.members.
+  ui.js tab_party "Join your guild/lair" buttons + choice (keep with me / send now); Dismiss reads "Send to the
+  lair/guild" for members. dialogue.js scholarTalk/tempestTalk now call guestJoin (both homes).
 - **One Take all in a chest** (owner: "only one take all button, and it takes all of the contents"). ui.js openChest:
   the per-section "Take all" buttons are gone; one `data-takeall` beside "In the chest" takes coin and every stack,
   one steal() for the total, a toast of what was taken, and shuts a chest that isn't yours (o.mine keeps it open).

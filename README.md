@@ -1817,7 +1817,7 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Who serves in a lair:**
     - the old master's followers;
     - those of the story who yield to you (Hamsuke, Brain, Clementine and Zenberu join a lair as they would a
-      guild; Gondo and Foresight only join guilds);
+      guild; Gondo and Foresight only join guilds), and Rimuru and Frieren once they travel with you for good;
     - wild monsters you beat that submit (now and then, if there is a bed; the dead only to an undead lord);
     - captives from the cells;
     - kin who drift in to serve whoever holds it;
@@ -4667,6 +4667,15 @@ viewers share the opening scene clock, dialogue advances and skips. Watching an
 independent hunt is optional for each viewer. Lair members can propose him to their leader.
 Everyone must reload for the updated co-op protocol.
 
+**Rimuru and Frieren in your guild or lair** (Game.guestJoin). Once either travels with you for good, the Party
+tab has **Join your guild** and **Join your lair** (whichever you have; a lair needs a free bed). They join, and
+you choose to keep them with you or send them there now; from then on they live there like Brain or Hamsuke and
+stop wandering, with their build, gear and everything learned kept. A member in your party shows **Send to the
+lair** (or guild) in place of Dismiss. Frieren on her three-day trip can't be sent: the button is greyed out with
+the reason until she joins your party for good. Out in the world, ask them as before: Rimuru at the trust he needs
+to travel with you, Frieren at 45 trust; both can now join a lair as well as a guild. In a lair neither ever
+challenges you for it (this game's own call).
+
 **Frieren** travels alone. Leave her checked on the last page of character creation, or
 use Settings in solo play or as the co-op host to add her permanently. Look in the meadow at
 **484, 433 near Carne on the first morning**. She travels by day, so she may already
@@ -4687,7 +4696,8 @@ when the save loads. Her prior companions appear in memories
 only. Ask about her travels once a day for 5 trust, or offer an unfamiliar usable
 arcane tome for 8. At 10, practice a duel or learn Flower Field if you can cast it.
 At 15, ask to travel for three days. At 32 she can join without a time limit.
-Guild membership takes 45 trust and a guild. Recruitment also depends on karma
+Guild or lair membership takes 45 trust and a guild or lair, or none of that once she is in your party for good
+(see Rimuru and Frieren in your guild or lair, above). Recruitment also depends on karma
 and party space. In co-op each player earns trust separately. Frieren takes one
 conversation at a time. Gifts teach her spells for everyone, and purchases come
 out of one shared bag. A practice duel invites your party. Only one player can

@@ -2792,6 +2792,46 @@ export class Game {
     this.ui.updateHUD?.();
     return c;
   }
+  // Rimuru and Frieren (sim/rimuru.js, sim/frieren.js) join your guild or your lair as yours: asked out in the world,
+  // or from the party once they travel with you for good. Frieren's three days together are not that: she can't be
+  // sent anywhere until she joins your party for good. They live there from then on and stop wandering; their build,
+  // gear and all they have learned stay theirs. where: 'guild' or 'lair'.
+  guestJoinErr(id, where) {
+    const S = this.S, n = S.npcs[id];
+    if (!['rimuru', 'frieren'].includes(id) || !n?.alive || n.away || n.guildNPC) return 'They can\'t join now.';
+    if (where === 'guild' ? !S.guild : !LR.holds(S)) return where === 'guild' ? 'You have no guild.' : 'You hold no lair.';
+    if (where === 'lair' && LR.bedsUsed(S) >= LR.beds(S)) return 'Your lair needs another bed first (dig a den).';
+    if (n.inParty ? !S.companions[id] || !S.party.includes(id) : !n.traveler) return `${n.name} is travelling with someone else.`;
+    if (n.inParty && n.until) return `${n.name} is only travelling with you for three days. Once she joins your party for good, she can join your ${where}.`;
+    return null;
+  }
+  // stay: from the party, they stay in it (and go home when you dismiss them); otherwise they go there now
+  guestJoin(id, where, stay = false) {
+    const err = this.guestJoinErr(id, where);
+    if (err) return err;
+    const S = this.S, n = S.npcs[id], lair = where === 'lair', inParty = !!n.inParty;
+    const c = S.companions[id] || n.traveler;
+    S.companions[id] = c;
+    delete n.traveler; delete n.fellowBuild; delete n.hunt;
+    n.until = 0;
+    if (S.coop) n.fellow = this.coop?.meKey || this.coop?.me?.()?.key || n.fellow;
+    c.story = id;
+    S.made ||= {};
+    S.made[id] = { method: lair ? 'lair' : 'guild', job: inParty && stay ? 'fighter' : lair ? 'guard' : null, types: lair ? Object.keys(LR.JOBS) : Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), pending: 0, upkeep: 0, mpReserve: 0, made: S.t, story: true };
+    Object.assign(n, lair ? this.lairPlace() : this.guildHome(), { guildNPC: true, ...(lair ? { lairNPC: true } : {}), story: id, sched: lair ? 'lair' : 'guild', role: lair ? 'lair_member' : 'guild_npc', title: lair ? LR.LAIRS[S.lair.id].name : S.guild.name, bed: 0, met: true, lvl: CH.totalLevel(c) });
+    n.mem = [...(n.mem || []), { day: dayOf(S.t), text: lair ? 'Came to live in your lair' : 'Joined your guild' }];
+    if (lair) LR.addMember(S, id, { kind: 'story', story: id, rank: 'member' });
+    else { S.guild.members.push(id); this.assignGuildRooms(); }
+    this.setFlag(`${id}.joined`, 1);
+    if (inParty && !stay) this.dismiss(id, true);
+    if (!inParty || !stay) this.entities.respawnNPC?.(id); // drawn again where they live now
+    const home = lair ? `your lair, ${LR.LAIRS[S.lair.id].name}` : `your guild, "${S.guild.name}"`;
+    this.journal(`${c.name} joins ${home}${inParty ? (stay ? ', and stays in your party' : ', and goes there to live') : ''}.`, true);
+    this.entities.syncCompanions?.();
+    this.coop?.syncNow?.();
+    this.ui.updateHUD?.();
+    return null;
+  }
   // Hiring the Swords of Darkness away from Nfirea's herb trip (this game's rule, the one way to keep them from dying
   // at the Bareare shop): three times his fee, while they are in town and nobody has hired them yet.
   swordsHire() {

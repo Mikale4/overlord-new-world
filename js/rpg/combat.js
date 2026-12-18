@@ -1065,7 +1065,9 @@ export class Battle {
       const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
       if (physical && t.alive && u.alive && cc && cheb(u.x, u.z, t.x, t.z) <= 1 && !t.s.ranged && !this.feeds(t, u) && !this.noCounter(u, t, ab) && this.rng.chance(cc) && !this.disabled(t)) {
         this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: `${t.name} counters!` });
-        this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
+        const back = this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
+        // a counter drains like any blow of the counterer's own (never from the undead or constructs)
+        if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
       }
     }
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach

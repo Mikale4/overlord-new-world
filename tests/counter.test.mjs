@@ -36,6 +36,29 @@ test('a blow from an adjacent foe can be answered; a bow-holder never counters',
   assert.ok(!b.events.some((e) => e.react === 'counter'), 'not with a bow in hand');
 });
 
+test('a counter drains like any blow of your own, but not from the undead', () => {
+  for (const [foe, drains] of [['goblin', true], ['skeleton', false]]) {
+    let u, back = 0, drunk;
+    for (let seed = 1; seed < 40 && !(back > 0); seed++) { // a hit is never surer than 98%: find a fight where the counter lands
+      u = unitFromChar(char('human', 'fighter', { main: 'longsword_iron' }), 'ally');
+      const g = unitFromMonster(foe, 'enemy', { lvl: 1 });
+      const b = new Battle({ grid: grid(), seed, allies: [u], enemies: [g], inv: [] });
+      u.x = 4; u.z = 4; g.x = 5; g.z = 4; u.maxHp = 99999; u.hp = 50000; g.hp = g.maxHp = 99999;
+      u.s.counter = 1; u.s.drain = 0.5; u.s.acc = g.s.acc = 999;
+      drunk = [];
+      const d0 = b.drink.bind(b);
+      b.drink = (x, n) => { drunk.push([x.uid, n]); return d0(x, n); };
+      b.cur = g; g.acted = g.moved = false; b.events.length = 0;
+      const gHp = g.hp;
+      b.act(g, 'attack', u.x, u.z);
+      back = b.events.some((e) => e.react === 'counter' && e.uid === u.uid) ? gHp - g.hp : 0;
+    }
+    assert.ok(back > 0, `${foe}: struck back, and the counter landed`);
+    if (drains) assert.deepEqual(drunk, [[u.uid, Math.round(back * 0.5)]], 'healed by half the counter');
+    else assert.deepEqual(drunk, [], 'nothing drained from the undead');
+  }
+});
+
 test('Instant Counter and Heavy Fortress hold for 2 turns, as they say; a plain guard for 1', () => {
   for (const [id, stance] of [['instant_counter', 'guard'], ['heavy_fortress', 'fortress']]) {
     assert.match(CANON_MARTIAL[id].desc, /2 turns/);

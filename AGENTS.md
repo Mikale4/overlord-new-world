@@ -123,6 +123,8 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Counters drain** (owner asked): a counter-attack heals the counterer by their life drain, like their own blows,
+  never from undead or constructs (combat.js, the counter in the hit loop; tests/counter.test.mjs).
 - **Recorded score** (owner's priority: "too simple, too AI"; wants anime-OST quality, many tracks, battle variety,
   character themes). js/audio/score.js: TRACKS (id, cue, sec, wave, prompt), FALLBACK (a cue with no track borrows a
   neighbour's), THEMES (monster ids / npc ids / names → theme cue), pickCue(ctx), areaCue(). js/audio/scoreplayer.js

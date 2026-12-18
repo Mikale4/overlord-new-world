@@ -1210,6 +1210,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - Martial Art: Instant Counter, 2 turns. Its manual is sold at the Armoury from Silver rank, and anyone whose
       job teaches martial arts can learn it.
   - A Samurai's counter is drawn from the sheath when the blade is sheathed, with the Drawn Blade bonus.
+  - A counter drains like your own blows: your life drain (passives, a draining weapon, the Vampiric affix) heals you
+    by its share of the damage the counter deals. As with every drain, not from the undead or constructs.
 - **How the auto battle plays these combinations** (your companions on Auto, and every enemy):
   - **Counters, on both sides.** On Guard and Mind's Eye are weighed by the counters they will draw: the foes in
     reach, and nearly all of those taunted to you. A sword master surrounded by foes he taunted closes his eyes. Taunt

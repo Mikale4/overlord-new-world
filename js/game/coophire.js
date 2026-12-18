@@ -20,7 +20,7 @@ import * as CH from '../rpg/character.js';
 import { clamp, fmtCoins } from '../core/math.js';
 import { DAY } from '../sim/time.js';
 import { esc } from '../ui/dom.js';
-import { kitUnits, fightGains, when } from './coopaway.js';
+import { kitUnits, fightGains, fightGainsBy, xpByOf, xpEachOf, when } from './coopaway.js';
 
 export const MAX_DAYS = 10; // a commission runs out after this long (as an adventurer's: sim/commission.js)
 export const MAX_N = { battle: 20, day: 10 };
@@ -252,19 +252,21 @@ export class CoopHire {
     if (!r.coin && r.job === j) return;
     let job = r.job;
     if (j.stand) {
-      job = this.payStand(job, clamp(Math.floor(+m.xp || 0), 0, 1e6), `fought for ${j.byName}`);
+      job = this.payStand(job, clamp(Math.floor(+m.xp || 0), 0, 1e6), `fought for ${j.byName}`, xpByOf(m.xpBy, 1e6));
       if (m.fell && job.state === 'on') job = endJob(job, 'fell');
     }
     S.coopJobs[j.id] = job;
     C.syncSoon();
   }
   // (the host) what a character away earns goes into its entry, for its player's return (game/coopaway.js)
-  payStand(job, xp, what) {
+  payStand(job, xp, what, by = null) {
     const A = this.S.coopAway, e = A?.[job.to];
     if (!e) return job;
     const coin = job.unpaid || 0, got = { xp: { ...(e.got?.xp || {}) }, coin: (e.got?.coin || 0) + coin };
-    if (xp > 0) for (const c of (e.kit?.chars || []).slice(0, 1 + (job.comps || 0))) { const id = c.isPlayer ? 'player' : c.id; got.xp[id] = (got.xp[id] || 0) + xp; }
-    const log = [...(e.log || []), `${when(this.S.t)}: ${what} (${job.done} of ${job.n}): ${fmtCoins(coin)}${xp > 0 ? `, +${xp} XP each` : ''}.`].slice(-40);
+    // each by their own level when the fighter's game said so (by: { id: n }), else the same for all (an older game)
+    const who = (e.kit?.chars || []).slice(0, 1 + (job.comps || 0)), each = {};
+    if (xp > 0 || by) for (const c of who) { const id = c.isPlayer ? 'player' : c.id; each[id] = by ? by[id] || 0 : xp; got.xp[id] = (got.xp[id] || 0) + each[id]; }
+    const log = [...(e.log || []), `${when(this.S.t)}: ${what} (${job.done} of ${job.n}): ${fmtCoins(coin)}${xp > 0 || by ? `, ${xpEachOf(who, each)}` : ''}.`].slice(-40);
     const k = job.unit === 'day' ? 'hiredDays' : 'hired';
     A[job.to] = { ...e, got, log, hrs: { ...(e.hrs || {}), [k]: ((e.hrs?.[k]) || 0) + 1 } };
     return { ...job, unpaid: 0 };
@@ -387,9 +389,10 @@ export class CoopHire {
       const us = battle.units.filter((u) => u.standIn === j.id);
       if (!us.length) continue;
       const foes = battle.state === 'victory' ? battle.units.filter((u) => u.side === 'enemy' && !u.alive && !u.left && u.mid).map((u) => [u.mid, u.lvl]) : [];
-      const xp = foes.length ? fightGains({ chars: C.away.entry(j.to)?.kit?.chars?.slice(0, 1 + (j.comps || 0)) || [] }, foes).xp : 0;
+      const chars = C.away.entry(j.to)?.kit?.chars?.slice(0, 1 + (j.comps || 0)) || [];
+      const xp = foes.length ? fightGains({ chars }, foes).xp : 0, xpBy = foes.length ? fightGainsBy(chars, foes) : null; // each by their own level
       const fell = !us.find((u) => u.uid.endsWith('~player'))?.alive;
-      if (j.unit === 'battle') C.send(C.hostKey(), { k: 'h.fought', id: j.id, bid, xp, fell });
+      if (j.unit === 'battle') C.send(C.hostKey(), { k: 'h.fought', id: j.id, bid, xp, xpBy, fell });
       else if (fell) C.send(C.hostKey(), { k: 'h.end', id: j.id, why: 'fell' });
     }
     // you, hired by one who fought it with you

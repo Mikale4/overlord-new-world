@@ -159,6 +159,26 @@ export function settleForesight(S, id, n) {
   else if ((F['foresight.gone'] || F['foresight.hired']) && !F['foresight.saved']) n.away = true;
 }
 // Breaking a lock open with main strength instead: no picks needed, but loud.
+// What a won battle teaches one character: kills [{ base, lvl, first }] (base: before the level factor) paid by
+// their own level L, ×(1 + 0.12 per level the foe is above them), 0.1 to 2.5. o.spar: a bout in the yard (×0.3);
+// o.helpers: a team out with you that took its part, of o.n in your party. { xp, first } (first: the bonus for a
+// kind never killed before, rpg/milestones.js FIRST_KILL).
+export function battleXP(kills, L, o = {}) {
+  let xp = 0, first = 0;
+  for (const k of kills) {
+    const got = Math.round(k.base * clamp(1 + (k.lvl - L) * 0.12, 0.1, 2.5));
+    xp += got;
+    if (k.first) first += Math.round(got * MS.FIRST_KILL);
+  }
+  if (o.spar) xp = Math.round(xp * 0.3); // a bout in the yard teaches something, not what a real fight would
+  if (o.helpers) xp = Math.round(xp * (o.n || 1) / ((o.n || 1) + o.helpers));
+  return { xp: xpShare(xp, o.n || 1), first };
+}
+// "+120 XP each", or each by name when it differs ([[name, xp]], the first one 'you').
+export function xpEach(rows) {
+  if (rows.length < 2 || rows.every(([, x]) => x === rows[0][1])) return `+${rows[0]?.[1] || 0} XP${rows.length > 1 ? ' each' : ''}`;
+  return 'XP ' + rows.map(([n, x]) => `${n} +${x}`).join(', ');
+}
 export function forceChance(grade, str) { return clamp(0.15 + (str - 10) * 0.04 - (grade - 1) * 0.12, 0.05, 0.9); }
 // Every try at forcing it strains the chest itself, and it can split, with what is inside it: likelier round a better
 // lock (more iron to tear at), and likelier with every try (tries: how many came before; the wood is already split).
@@ -2555,8 +2575,8 @@ export class Game {
     if (battle.state === 'victory' && !pvp && !away) {
       S.stats.won++;
       if (!lead) this.creditSharedHunt(battle.meta?.huntGroups);
-      const lvl = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / chars.length;
-      let xp = 0, firstXp = 0;
+      // what each kill teaches before the level factor ({ base, lvl, first }); each of you is paid it by their own level below
+      const kills = [];
       const firsts = [];
       const slime=chars.find(c=>c.predation && battle.units.some(u=>u.ref===c && u.alive && !u.left && !theirs(u)));
       const wild=S.npcs?.rimuru,near=this.entities?.npc?.get('rimuru')?.body?.pos;
@@ -2570,9 +2590,8 @@ export class Game {
       // in a battle of the war (combat.js kill: u.ours) the army's kills teach the party a little, and are not
       // theirs to count; those who ran from the field (u.left) were not killed at all
       for (const u of battle.units) if (u.side === 'enemy' && !u.alive && !u.left && u.mid && !u.summoner) {
-        const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5), mine = !battle.war || u.ours;
-        const got = MONSTERS[u.mid] ? Math.round(this.monsterXP(u) * f * (mine ? 1 : 0.35)) : 0;
-        xp += got;
+        const mine = !battle.war || u.ours, k = { base: MONSTERS[u.mid] ? this.monsterXP(u) * (mine ? 1 : 0.35) : 0, lvl: u.lvl, first: false };
+        kills.push(k);
         if (u.lairMate) continue; // one of your own lair, beaten for their place in it (rpg/lair.js): not a kill of its kind
         if (!mine || sport || battle.meta?.spar) continue; // beasts beaten in the arena are carried off alive (and a sparring partner gets up again); they count for nothing outside it
         if(slime) {
@@ -2582,33 +2601,30 @@ export class Game {
         Q.onKillForQuests(S, u.mid);
         S.slain ||= {};
         // the first of its kind you have ever killed (rpg/milestones.js): half as much again, once
-        if (!S.slain[u.mid] && MONSTERS[u.mid] && !firsts.includes(u.mid)) { firsts.push(u.mid); firstXp += Math.round(got * MS.FIRST_KILL); }
+        if (!S.slain[u.mid] && MONSTERS[u.mid] && !firsts.includes(u.mid)) { firsts.push(u.mid); k.first = true; }
         S.slain[u.mid] = (S.slain[u.mid] || 0) + 1; // for the sealed chests (data/treasure.js)
         S.stats.kills++;
         if (MONSTERS[u.mid]?.unique && lead) { if (this.storyYields(u.mid)) yields.push(u.mid); else this.uniqueKilled(u.mid); }
       }
       // people who fought you as characters (rival adventurers): as much as a monster of their level and more,
       // for the classes and gear they fought with
-      for (const u of battle.units) if (u.side === 'enemy' && !u.alive && u.kind === 'char') {
-        const f = clamp(1 + (u.lvl - lvl) * 0.12, 0.1, 2.5);
-        xp += Math.round((8 + 6 * Math.pow(u.lvl, 1.3)) * 1.3 * f);
-      }
-      if (battle.meta?.spar) xp = Math.round(xp * 0.3); // a bout in the yard teaches something, not what a real fight would
+      for (const u of battle.units) if (u.side === 'enemy' && !u.alive && u.kind === 'char') kills.push({ base: (8 + 6 * Math.pow(u.lvl, 1.3)) * 1.3, lvl: u.lvl, first: false });
       // a team out with you took its part of the fight: and of what it taught
       const helpers = battle.units.filter((u) => u.side === 'ally' && u.npcRec && !battle.meta?.solo && !theirs(u)).length;
-      if (helpers) xp = Math.round(xp * chars.length / (chars.length + helpers));
-      const share = xpShare(xp, chars.length);
-      for (const c of chars) {
+      // Experience is not split, and each of you is paid as if you had fought alone: by your own level, not the
+      // party's (a level 65 friend beside you does not make a troll worth less to you), ×0.1 to ×2.5 (battleXP)
+      const paid = chars.map((c) => ({ c, ...battleXP(kills, CH.totalLevel(c) + (c.pendingLevels || 0), { spar: !!battle.meta?.spar, helpers, n: chars.length }) }));
+      for (const { c, xp: share, first } of paid) {
         // Avarice and Generosity (data/canon_gear.js): the black gauntlet takes what its wearer earns, to give later
-        if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + firstXp; summary.push(`Avarice stores ${share + firstXp} XP`); continue; }
-        const g = CH.gainXP(c, share + firstXp);
+        if (CH.wears(c, 'avarice')) { c.avarice = (c.avarice || 0) + share + first; summary.push(`Avarice stores ${share + first} XP`); continue; }
+        const g = CH.gainXP(c, share + first);
         if(c.id==='rimuru') appearance(S.npcs.rimuru,c,c.preset!=='rimuru');
         if (g.levels) this.ui.toast(`${c.name} can advance to level ${CH.totalLevel(c) + c.pendingLevels}! (Character menu)`, 5000);
       }
-      if (firstXp) {
+      if (paid.some((x) => x.first)) {
         const names = firsts.map((m) => MONSTERS[m].name);
-        summary.push(`first ${names.join(', ')} slain: +${firstXp} XP`);
-        this.journal(`First time you have killed ${names.length > 1 ? `these: ${names.join(', ')}` : `a ${names[0]}`}. You learn how they fight (+${firstXp} XP${chars.length > 1 ? ' each' : ''}).`);
+        summary.push(`first ${names.join(', ')} slain: ${xpEach(paid.map((x) => [x.c === S.player ? 'you' : x.c.name, x.first]))}`);
+        this.journal(`First time you have killed ${names.length > 1 ? `these: ${names.join(', ')}` : `a ${names[0]}`}. You learn how they fight (${xpEach(paid.map((x) => [x.c === S.player ? 'you' : x.c.name, x.first]))}).`);
       }
       // White Dragon Bone feeds on its wearer's mind with every victory
       for (const c of chars) if (CH.feedBone(c)) this.journal(`The White Dragon Bone hardens around ${c.name}. Something is missing from ${c === S.player ? 'your' : 'their'} thoughts (Intelligence ${c.attrs.int}).`);
@@ -2620,7 +2636,7 @@ export class Game {
       if (cut > 0) { res.coin -= cut; summary.push(`${fmtCoins(cut)} to your hire`); }
       S.coin += res.coin;
       for (const [id, n] of res.items) { CH.invAdd(S.inv, id, n); this.gotCanon(id); }
-      summary.unshift(`+${share} XP each`);
+      summary.unshift(xpEach(paid.map((x) => [x.c === S.player ? 'you' : x.c.name, x.xp])));
       if (res.coin) summary.push(fmtCoins(res.coin));
       if (res.items.length) summary.push(res.items.map(([id, n]) => `${ITEMS[id]?.name}${n > 1 ? ' ×' + n : ''}`).join(', '));
       const neutralsAlive = battle.units.filter((u) => u.side === 'neutral' && u.alive).length;

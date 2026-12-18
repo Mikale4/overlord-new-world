@@ -195,7 +195,7 @@ test('guarding a lair: the guard stands in it, fights its lord\'s raids on Auto,
   let e = S.coopAway.R;
   assert.equal(e.hrs.guard, 1); assert.equal(e.hrs.guardWon, 1);
   assert.ok(e.got.xp.player > 0);
-  assert.match(e.log.at(-1), /Goblins of the hills came for Hillside Cave, and you stood with Alda's people: the lair held, \+\d+ XP each/);
+  assert.match(e.log.at(-1), /Goblins of the hills came for Hillside Cave, and you stood with Alda's people: the lair held, \+\d+ XP/);
   // lost: beaten, it rests, and is no guard until it has
   C.guild.guarded(['R'], false, [], 'Silver team');
   e = S.coopAway.R;

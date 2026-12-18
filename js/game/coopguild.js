@@ -26,7 +26,7 @@ import * as LR from '../rpg/lair.js';
 import { clamp } from '../core/math.js';
 import { HOUR } from '../sim/time.js';
 import { esc } from '../ui/dom.js';
-import { kitUnits, fightGains, when, awake, KO_HOURS } from './coopaway.js';
+import { kitUnits, fightGains, fightGainsBy, xpByOf, xpEachOf, when, awake, KO_HOURS } from './coopaway.js';
 
 export const ASK_FOR = 60000; // ms: a question stands this long
 const CHECK_EVERY = 5000; // ms: the host looks over the memberships this often
@@ -302,8 +302,9 @@ export class CoopGuild {
   guarded(keys, won, foes, raidName) {
     const C = this.C, D = LR.lairDef(this.S);
     for (const key of keys || []) {
-      const xp = won && foes.length ? fightGains(C.away.entry(key)?.kit, foes).xp : 0;
-      C.send(C.hostKey(), { k: 'g.guard', key, won: !!won, xp, raid: String(raidName || 'Raiders').slice(0, 80), lair: D?.name || 'the lair' });
+      const kit = C.away.entry(key)?.kit, xp = won && foes.length ? fightGains(kit, foes).xp : 0;
+      const xpBy = won && foes.length ? fightGainsBy(kit?.chars, foes) : null; // each by their own level (xp: what an older host reads)
+      C.send(C.hostKey(), { k: 'g.guard', key, won: !!won, xp, xpBy, raid: String(raidName || 'Raiders').slice(0, 80), lair: D?.name || 'the lair' });
     }
   }
   // ('g.guard', the host) into the entry of a guard: the line in their log, the experience, and a beating's rest.
@@ -312,13 +313,14 @@ export class CoopGuild {
     if (!C.host || !S?.coopAway) return;
     const key = String(m?.key || ''), e = S.coopAway[key], b = this.bands()[key];
     if (!e || !b || b.lead !== from || b.kind !== 'lair' || !C.away.absent(key)) return;
-    const xp = clamp(Math.floor(+m.xp || 0), 0, 1e7), won = !!m.won;
+    const xp = clamp(Math.floor(+m.xp || 0), 0, 1e7), won = !!m.won, by = xpByOf(m.xpBy, 1e7);
     const n = { ...e, got: { xp: { ...(e.got?.xp || {}) }, coin: e.got?.coin || 0 }, log: [...(e.log || [])], hrs: { ...(e.hrs || {}) } };
-    if (xp) for (const c of e.kit?.chars || []) { const id = c.isPlayer ? 'player' : c.id; n.got.xp[id] = (n.got.xp[id] || 0) + xp; }
+    const each = {};
+    if (xp || by) for (const c of e.kit?.chars || []) { const id = c.isPlayer ? 'player' : c.id; each[id] = by ? by[id] || 0 : xp; n.got.xp[id] = (n.got.xp[id] || 0) + each[id]; }
     n.hrs.guard = (n.hrs.guard || 0) + 1;
     if (won) n.hrs.guardWon = (n.hrs.guardWon || 0) + 1;
     else n.ko = S.t + KO_HOURS * HOUR;
-    n.log.push(`${when(S.t)}: ${String(m.raid).slice(0, 80)} came for ${String(m.lair).slice(0, 60)}, and you stood with ${C.nameOf(from)}'s people: ${won ? `the lair held${xp ? `, +${xp} XP each` : ''}` : 'they broke through; you were beaten and rested after'}.`);
+    n.log.push(`${when(S.t)}: ${String(m.raid).slice(0, 80)} came for ${String(m.lair).slice(0, 60)}, and you stood with ${C.nameOf(from)}'s people: ${won ? `the lair held${xp || by ? `, ${xpEachOf(e.kit?.chars, each)}` : ''}` : 'they broke through; you were beaten and rested after'}.`);
     while (n.log.length > 40) n.log.shift();
     S.coopAway[key] = n;
     C.syncSoon();

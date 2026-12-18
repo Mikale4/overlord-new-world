@@ -100,7 +100,8 @@ test('the board: only groups rated Fair or easier, fought and paid at half', () 
   assert.ok(fights >= 10, `${fights} fights in 6 days`);
   assert.ok(wins / fights >= 0.75, `won ${wins} of ${fights}: only fights the danger rating calls safe`);
   assert.equal(e.fights.won + e.fights.lost, fights);
-  assert.ok(e.got.xp.player > 0 && e.got.xp.comp1 === e.got.xp.player, 'each in the party gets the same');
+  // nothing split, and each paid by their own level: the level 5 cleric learns at least as much as the level 6 fighter
+  assert.ok(e.got.xp.player > 0 && e.got.xp.comp1 >= e.got.xp.player, 'each by their own level');
   const G = A.fightGains(e.kit, [['wolf', 2], ['wolf', 2]]);
   assert.ok(G.xp > 0 && G.coin >= 0);
 });

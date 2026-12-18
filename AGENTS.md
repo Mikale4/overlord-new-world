@@ -123,6 +123,11 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **XP by each member's own level** (owner: level 4 with Rimuru and Frieren, killed the mine's troll, no level). The
+  level factor (1 + 0.12 × (foe lvl − L), 0.1..2.5) used the party's AVERAGE level, so Frieren (65) cut everyone to
+  ~25%. game.js battleXP(kills, L, o) now pays each by their own L (totalLevel + pendingLevels); xpEach() for the
+  victory line. coopaway.js fightGains(kit, foes, who) / fightGainsBy / xpEachOf / xpByOf; coopguild g.guard and
+  coophire h.fought send xpBy beside the old xp (older hosts read xp). tests/xp_level.test.mjs.
 - **Shop shelves** (owner asked: kept buying gear they couldn't wear). Every shop's equipment shows the level needed
   and who in the party can wear it, green ▲ / red ▼ / blue = by auto-equip's gain % (autogear.js shelfGear over
   partyChars filtered by dressable). Clicking gear goes ui.js shopBuy → shopCompare (tabs per member with ◀ ▶ arrows,

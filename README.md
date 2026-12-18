@@ -1936,7 +1936,11 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   stands: an archer that has you in range is as pressing as a sword beside you, so a bowman who keeps the swords at
   bay with his shots kills the enemy's archer first instead of being shot at all fight.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
-  had fought it alone, however many of you there are.
+  had fought it alone, however many of you there are. Each is paid by their **own** level against each foe's: a foe
+  above you teaches more (up to ×2.5), one below you less (down to ×0.1). So a high-level friend beside you (Frieren,
+  at 65) takes nothing from what a fight teaches you; she learns little from it herself. The victory line shows what
+  each of you got (game.js battleXP; tests/xp_level.test.mjs). The same goes for co-op characters fighting while
+  their player is away.
 - **Experience for firsts.** Fighting is the main way up, but some things pay experience once a game, the first time
   only, so none of it can be farmed. Most are a share of the level each of you is working towards, so they matter as
   much at level 20 as at level 2, and none is worth a whole level by itself. The journal says what each paid.

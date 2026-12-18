@@ -140,9 +140,11 @@ export function planFight(g, kit, key, r, t) {
   }
   return null;
 }
-// What a win over foes is worth to a character away: HALF the experience each and the coin the group carried.
-export function fightGains(kit, foes) {
-  const chars = kit?.chars || [], avg = chars.reduce((s, c) => s + CH.totalLevel(c), 0) / Math.max(1, chars.length);
+// What a win over foes is worth to a character away: HALF the experience and the coin the group carried. The
+// experience is by the level of `who` (each is paid by their own level, as in a fight of your own: game.js battleXP),
+// or with no one named, by the group's average (what an older game sent).
+export function fightGains(kit, foes, who = null) {
+  const chars = kit?.chars || [], avg = who ? CH.totalLevel(who) : chars.reduce((s, c) => s + CH.totalLevel(c), 0) / Math.max(1, chars.length);
   let xp = 0, coin = 0;
   for (const [mid, lvl] of foes) {
     xp += monsterXP(mid, lvl) * clamp(1 + (lvl - avg) * 0.12, 0.1, 2.5);
@@ -150,6 +152,25 @@ export function fightGains(kit, foes) {
     coin += (c[0] + c[1]) / 2;
   }
   return { xp: Math.round(xp * HALF), coin: Math.round(coin * HALF) };
+}
+// The same for each of a group ({ id: xp }, 'player' for the player): what a guard or a stand-in is sent (xpBy).
+export function fightGainsBy(chars, foes) {
+  const out = {};
+  for (const c of chars || []) out[idOf(c)] = fightGains({ chars }, foes, c).xp;
+  return out;
+}
+// A peer's per-member experience (xpBy: { id: n }), each kept within 0..cap; null when none came (an older game).
+export function xpByOf(v, cap) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  for (const [k, n] of Object.entries(v).slice(0, 12)) out[String(k).slice(0, 60)] = clamp(Math.floor(+n || 0), 0, cap);
+  return out;
+}
+// "+40 XP each", or each by name when it differs (xp: { id: n }).
+export function xpEachOf(chars, xp) {
+  const rows = (chars || []).map((c) => [c.isPlayer ? 'you' : c.name || c.id, xp[idOf(c)] || 0]);
+  if (rows.length < 2 || rows.every(([, x]) => x === rows[0][1])) return `+${rows[0]?.[1] || 0} XP${rows.length > 1 ? ' each' : ''}`;
+  return rows.map(([n, x]) => `${n} +${x} XP`).join(', ');
 }
 
 // One hour of a character whose player is offline (the host's game): the entry as it is after it. Pure but for g
@@ -176,10 +197,10 @@ export function stepHour(g, e, key, t) {
     n.fight = { t, x: plan.spot.x, z: plan.spot.z, foes: plan.foes, seed, sun: plan.sun, night: plan.night, area: plan.area, won, rounds: res.rounds, decision: res.decision };
     n.fights = { won: (e.fights?.won || 0) + (won ? 1 : 0), lost: (e.fights?.lost || 0) + (won ? 0 : 1) };
     if (won) {
-      const G = fightGains(e.kit, plan.foes);
-      for (const c of e.kit.chars) add(idOf(c), G.xp);
+      const G = fightGains(e.kit, plan.foes), by = fightGainsBy(e.kit.chars, plan.foes);
+      for (const c of e.kit.chars) add(idOf(c), by[idOf(c)]);
       n.got.coin += G.coin;
-      pushLog(n.log, `${when(t)}: beat ${names(plan.foes)} ${plan.area}${res.decision ? ' (on points, at the bell)' : ''}: +${G.xp} XP each${G.coin ? `, ${fmtCoins(G.coin)}` : ''}.`);
+      pushLog(n.log, `${when(t)}: beat ${names(plan.foes)} ${plan.area}${res.decision ? ' (on points, at the bell)' : ''}: ${xpEachOf(e.kit.chars, by)}${G.coin ? `, ${fmtCoins(G.coin)}` : ''}.`);
     } else {
       const lose = Math.floor(carried(n) * KO_SHARE);
       n.lost = (e.lost || 0) + lose;

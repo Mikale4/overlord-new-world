@@ -9,7 +9,7 @@ const A = (name, desc, more) => ({ name, school: 'racial', uq: true, desc, ...mo
 
 export const UNIQUE = {
   // ---- humanoids
-  human: P('Born Talent', 'Every so often a human is born with a gift nobody else has. Yours was settled the day you were born: one of eight talents (shown on your sheet), such as a born leader\'s presence, Nfirea\'s gift for any magic item, or Fluder\'s eye for the strength of a spell.'),
+  human: P('Born Talent', 'Every so often a human is born with a gift nobody else has. Yours was settled the day you were born: one of eight talents (all eight are listed below; yours is marked, and named on your sheet), such as a born leader\'s presence, Nfirea\'s gift for any magic item, or Fluder\'s eye for the strength of a spell.'),
   elf: P('Centuries of Practice', 'An elf has the time to perfect what it does. Every skill and spell grows stronger the more you use it in battle: +0.5% damage and healing for each use, up to +15% (the sheet shows your most practised).'),
   half_elf: A('Parley', 'Once a battle: talk a humanoid foe within 3 cells who is below 30% HP into yielding. Presence against their Magic Defence; one who yields leaves the field, and you get the experience and spoils as if they had fallen. Not the undead, constructs or a boss.', { kind: 'debuff', target: 'enemy', range: 3, uses: 1, uqAct: 'parley' }),
   dark_elf: A('Call of the Wild', 'Once a battle: a wild beast of the land you fight on answers your call for 8 turns: a wolf in the forest (a dire wolf from level 12), a boar in the open, a giant roach underground or indoors. A dark elf\'s beasts are 20% stronger.', { kind: 'summon', target: 'cell', range: 2, uses: 1, summon: { id: 'wolf', n: 1, turns: 8, wild: true } }),

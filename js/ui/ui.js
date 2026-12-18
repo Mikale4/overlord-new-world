@@ -1204,6 +1204,12 @@ export class UI {
     return [t, t && A.kind === 'spell' ? '' : k].filter(Boolean).join(' · ');
   }
   // A skill's full explanation in a small window over whatever is open (creation, the sheet, battle).
+  // Born Talent (a human's unique race passive, data/unique.js TALENTS): all eight, and which one this person has.
+  talentsHTML(c) {
+    const mine = c ? CH.talentOf(c) : null;
+    return `<div class="sp-talents"><p><b>The eight talents</b>${mine ? ` <small class="muted">(${esc(c.name)}'s is marked: it was settled at birth and does not change)</small>` : ''}</p>
+      ${Object.entries(CH.TALENTS).map(([k, t]) => `<p class="${k === mine ? 'pnow' : 'muted'}">${k === mine ? '★ ' : ''}<b>${esc(t.name)}</b>: ${esc(t.text)}</p>`).join('')}</div>`;
+  }
   skillPop(id, c) {
     const A = ABILITIES[id];
     if (!A) return;
@@ -1217,6 +1223,7 @@ export class UI {
       ${when ? `<p class="sp-when">Works only with ${esc(when)}.</p>` : ''}
       <div class="facts">${abilityFacts(id).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
       ${c && CH.handsNeed(c, id) ? `<p class="poff">${esc(c.name)} cannot use it: ${esc(CH.handsNeed(c, id).replace(/^N/, 'n'))}.</p>` : b ? (b.active ? `<p class="pnow">For ${esc(c.name)} right now: ${esc(CH.passiveEffectText(b) || 'active')}</p>` : `<p class="poff">Off for ${esc(c.name)} right now: ${esc(b.why)}.</p>`) : ''}
+      ${id === 'uq_human' ? this.talentsHTML(c) : ''}
       ${this.formsHTML(id, c)}
       ${A.unfinished ? '<p class="warn">Not usable yet.</p>' : ''}</div>`;
     p.addEventListener('click', (e) => {

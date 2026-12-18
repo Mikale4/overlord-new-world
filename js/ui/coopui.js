@@ -449,8 +449,8 @@ export function installCoopUI(UI) {
     }
     return `<h3>The world</h3><p class="muted">The clock runs at ${sc}× (a day lasts ${Math.round(1440 / sc)} real minutes).</p>${cur}
       ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
-      <p class="muted">${others ? `Turning the world back needs ${neededFor('rewind', others)} of the world's ${others} other member${others > 1 ? 's' : ''} to vote yes; the clock's speed and removing a member need a majority (${needed(others)}), in the world` : 'Each needs nobody else: you are the only member'}. A rewind turns back the date and the story, as far back as Day 1, and brings back whoever has died since; never anyone's levels, items, coin, companions or what they own.</p>`
-      : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, or remove a member. Turning the world back needs 2 of the other members to vote yes; the rest need a majority of all of them.</p>'}`;
+      <p class="muted">${others ? `Turning the world back needs two people: you and ${neededFor('rewind', others) === 1 ? 'one other player' : 'the others'} online in the world voting yes. The clock's speed and removing a member need a majority of the world's ${others} other member${others > 1 ? 's' : ''} (${needed(others)}), in the world` : 'Each needs nobody else: you are the only member'}. A rewind turns back the date and the story, as far back as Day 1, and brings back whoever has died since; never anyone's levels, items, coin, companions or what they own.</p>`
+      : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, or remove a member. Turning the world back needs two people: the host and one other player online voting yes. The rest need a majority of all the other members.</p>'}`;
   };
   // (the host) what to ask for
   P.coopAskVote = function coopAskVote(kind) {

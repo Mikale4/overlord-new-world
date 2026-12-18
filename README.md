@@ -2322,8 +2322,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     world; whatever was not earned goes back to the hirer.
   - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to any dawn
     since the world began (back to Day 1), to change the clock's speed (10×, 20× or 30×), or to remove a member. The others vote with a bar at the top of the screen; it passes with a
-    majority of *all* the other members voting yes (2 of 3, 3 of 4), within two minutes; a rewind needs only 2 yes
-    votes, however many members there are (1 with a single other member). A rewind turns back the date,
+    majority of *all* the other members voting yes (2 of 3, 3 of 4), within two minutes; a rewind needs only two people,
+    the host and one other player online in the world voting yes, however many members there are. A rewind turns back the date,
     the story, the people and the land, never anyone's levels, items, coin, companions or what they own; whoever
     died or was lost since comes back (your own lair and guild people too, Clementine included, back where they
     served); it waits until nobody is in a fight. A removed member's character leaves with them.

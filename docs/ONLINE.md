@@ -505,7 +505,8 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
   remove a member. One vote at a time; the other members are asked with a bar at the top of the screen
   (Vote yes / Vote no) and have two minutes. It passes with a majority of *all* the world's other members voting yes
   (1 of 1, 2 of 2, 2 of 3, 3 of 4, 5 of 9), and fails as soon as the members still able to vote could not carry it.
-  A rewind needs only 2 yes votes however many members there are (1 of 1; the owner's ask: `neededFor`).
+  A rewind needs only two people, the host and one other player online in the world voting yes, however many
+  members there are (the owner's ask: `neededFor`, REWIND_YES = 1).
   A member being removed has no vote on it. The chat says who asked,
   who voted which way and how it ended.
   - **Turning the world back.** Every player's game keeps the shared world as it was at every dawn (6 am) since they

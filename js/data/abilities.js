@@ -281,6 +281,7 @@ export const ABILITIES = {
 
   // --- Monster-only ---
   bite: { name: 'Bite', kind: 'melee', school: 'monster', range: 1, power: 1, dtype: 'pierce', target: 'enemy', desc: 'Teeth: 100% damage, piercing.' },
+  ghoul_claw: { name: 'Paralysing Claws', kind: 'melee', school: 'monster', sp: 5, cd: 3, range: 1, power: 1.0, dtype: 'slash', target: 'enemy', status: [['stun', 0.35, 1]], desc: 'A ghoul\'s filthy claws rake an adjacent enemy: 100% damage, slashing, with a 35% chance they are paralysed (Stunned) for 1 turn.' },
   howl: { name: 'Howl', kind: 'buff', school: 'monster', sp: 4, cd: 4, target: 'self', aoe: 3, allies: true, selfStatus: [['atk_up', 1, 2, 0.2]], desc: 'The caster and every ally within 3 cells deal 20% more damage for 2 turns.' },
   tail_lash: { name: 'Tail Lash', kind: 'melee', school: 'monster', sp: 8, cd: 2, range: 3, line: 3, power: 1.2, dtype: 'blunt', target: 'cell', status: [['stun', 0.3, 1]], desc: 'A tail lashes along a 3-cell line: 120% damage to everyone on it, with a 30% chance to stun.' },
   frost_breath: { name: 'Frost Breath', kind: 'melee', school: 'monster', sp: 8, cd: 3, range: 4, line: 4, target: 'cell', power: 1.3, dtype: 'cold', status: [['slow', 0.6, 2]], desc: 'A frost dragon\'s breath along a straight line 4 cells long: 130% damage as cold to everyone on it, allies included, each with a 60% chance to be slowed for 2 turns.' },

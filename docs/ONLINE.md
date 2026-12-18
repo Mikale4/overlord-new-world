@@ -245,6 +245,10 @@ Solo worlds keep their clock exactly as now. In co-op:
   the dark altar under the cemetery, once a game day each. The game has no paid shifts or volunteering; the watch,
   outings, time with your children, brewing with Lizzie and the Tomb's residents were already once a day.
 - "Let time pass" on events is gone (built: game/live.js offers Take part or Carry on in a co-op world).
+- Every player online is asked about each of the story's events when it is due, wherever they are, and decides for
+  themselves, with no vote (built: game/live.js; far from it, the Chronicle opens on it, sim/chronicle.js). The
+  first to take part has it, played out on their game (game/coopstory.js). The Chronicle's travel happens at once in
+  a co-op world, like all travel there; it never moves the shared clock, so it offers no "go to the next event now".
   **(suggested)** A missed event can be seen again by a rewind vote (built: see The host and votes).
 
 ### Battles

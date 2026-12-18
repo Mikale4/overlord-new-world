@@ -6,6 +6,7 @@ import { SCAR, DUEL_EVENT } from './tobscar.js';
 import { PLACES } from '../world/geo.js';
 import { runSpans } from './spans.js';
 import { LIVE, TEASE, INVOLVES } from './live_events.js';
+import * as NZ from '../rpg/nazarick.js';
 
 const at = (d, h = 0) => d * DAY + h * HOUR;
 // The other teams who came out of the Tomb alive the night of the workers' raid (game/raid.js sets these when you
@@ -35,6 +36,20 @@ const clemFate = (G) => (G.flag('clementine.dead') ? 'dead' : G.flag('clementine
 // The Wise King of the Forest, beaten by you before Momon came: dead, sworn to you, or fled deeper into the forest.
 export const hamsukeBeaten = (G) => (G.flag('hamsuke.dead') ? 'slain' : G.flag('hamsuke.player') ? 'joined' : G.flag('hamsuke.fled') ? 'fled' : null);
 const brainGuild = (G) => !!G.S.npcs.brain?.guildNPC && alive(G, 'brain');
+// The Great Lake's own people, in the five tribes' villages: empty when three in four of them are dead (or gone with
+// you), and somebody got there before the dead did (this game's).
+const LAKE = new Set(['greenclaw', 'smallfang', 'razortail', 'redeye', 'dragontusk']);
+export function lakeEmpty(G) {
+  const all = Object.values(G.S.npcs).filter((n) => n.race === 'lizardman' && LAKE.has(n.place));
+  if (all.length < 6) return false;
+  return all.filter((n) => n.alive && !n.inParty && !n.guildNPC && !n.lairNPC).length <= all.length * 0.25;
+}
+// Who did it, as Nazarick asks it: you, if you were seen killing at the lake (rpg/nazarick.js heat)
+function emptyLake(G, present, what) {
+  G.setFlag('lake.emptied', 1);
+  G.chronicle(what, 'greenclaw', { seen: present });
+  G.rumor('lake_empty', 'the lizardmen\'s villages on the great lake are empty. Burned, some say. Something came out of the west to look, and went away again.', 'greenclaw', { slow: 1.5 });
+}
 
 // Event fields:
 //   id, t (when it is due), where {x,z,r} (how near you must be to witness it), scene (the scene a witness sees)
@@ -327,7 +342,7 @@ export const TIMELINE = [
     G.team('kralgra', { alive: false });
     G.chronicle('Igvarge of Kralgra rushes ahead to claim glory and is killed by Shalltear.', 'tob');
   } },
-  { id: DUEL_EVENT, label: 'Ainz versus Shalltear', cinematic: 'shalltear_duel', t: at(14, 22), where: { ...SCAR, r: 220 }, after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G) {
+  { id: DUEL_EVENT, label: 'Ainz versus Shalltear', cinematic: 'shalltear_duel', cine: DUEL_EVENT, t: at(14, 22), where: { ...SCAR, r: 220 }, after: ['world_item'], needs: (G) => (outcome(G.S, 'world_item') !== 'story' ? 'no_vampire' : null), alt: () => null, run(G) {
     G.setFlag('tob.scar', 1); // the clearing it burned into the forest (world/structures.js tobScarPlan)
     const seen = !!G.S.cine?.vars?.[DUEL_EVENT]?.seen;
     if (G.S.outcomes?.[DUEL_EVENT]) G.S.outcomes[DUEL_EVENT].seen = seen;
@@ -346,9 +361,13 @@ export const TIMELINE = [
   // either can win; lost, the Dragon Tusk keep to their own marsh (this game's). The day and hour are this game's.
   { id: 'zaryusu_duel', label: 'Zaryusu and Zenberu at the Dragon Tusk', t: at(31, 15), where: P('dragontusk', 60), scene: 'zaryusu_duel',
     who: ['zaryusu'], wait: 36, hinge: 'Zaryusu Shasha alive and free to go to the Dragon Tusk, Zenberu Gugu their chief, and Zaryusu winning',
-    needs: (G) => (!alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : !alive(G, 'zenberu') || withYou(G, 'zenberu') || G.S.npcs.zenberu?.guildNPC ? 'no_zenberu'
+    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : !alive(G, 'zenberu') || withYou(G, 'zenberu') || G.S.npcs.zenberu?.guildNPC ? 'no_zenberu'
       : G.flag('zaryusu.duel_lost') ? 'lost' : null),
     alt(G, present, why) {
+      if (why === 'lake_empty') {
+        G.chronicle('Nobody goes to the Dragon Tusk to ask for an alliance: there is hardly anyone left on the Great Lake to ask, or to ask for.', 'dragontusk', { seen: present });
+        return 'The lake\'s tribes were already dead or gone: there was no alliance to make.';
+      }
       if (why === 'no_zenberu') {
         G.setFlag('dragontusk.allied', 1);
         G.chronicle('Zaryusu Shasha comes to the Dragon Tusk to ask them into the alliance against the dead. Their chief Zenberu Gugu is gone from the lake, and there is nobody to fight him for it: the Dragon Tusk hear him out and join.', 'dragontusk', { seen: present });
@@ -372,8 +391,12 @@ export const TIMELINE = [
     } },
   { id: 'lizard_first', label: 'The first army at the lake', t: at(33, 7), where: P('greenclaw', 80), scene: 'lizard_defense', altScene: { no_zaryusu: 'lizard_defense', with_you: 'lizard_defense', no_dragontusk: 'lizard_defense' },
     who: ['zaryusu'], wait: 72, hinge: 'Zaryusu Shasha alive, and at the lake to unite the five tribes',
-    needs: (G) => (!alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : G.flag('dragontusk.apart') ? 'no_dragontusk' : null),
+    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : G.flag('dragontusk.apart') ? 'no_dragontusk' : null),
     alt(G, present, why) {
+      if (why === 'lake_empty') {
+        emptyLake(G, present, 'An undead army led by an elder lich marches on the lizardmen of the Great Lake, and finds their villages empty: the tribes are dead, or gone. Its commander waits among the huts for orders, and the army turns back west.');
+        return 'The lake\'s tribes were dead or gone before the first army came: it found nobody to fight.';
+      }
       // Zaryusu lost to Zenberu (zaryusu_duel): four tribes stand together, and the Dragon Tusk alone
       if (why === 'no_dragontusk') {
         G.setFlag('lizardmen.dragontusk_alone', 1);
@@ -393,8 +416,14 @@ export const TIMELINE = [
   } },
   { id: 'lizard_second', label: 'Cocytus at the lake', t: at(36, 10), where: P('greenclaw', 80), scene: 'cocytus', altScene: { no_zaryusu: 'cocytus', with_you: 'cocytus' }, after: ['lizard_first'],
     who: ['zaryusu'], wait: 72, hinge: 'Zaryusu Shasha among the champions (the tribes submit either way)',
-    needs: (G) => (!alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : null),
+    needs: (G) => (lakeEmpty(G) ? 'lake_empty' : !alive(G, 'zaryusu') ? 'no_zaryusu' : withYou(G, 'zaryusu') ? 'with_you' : null),
     alt(G, present, why) {
+      if (why === 'lake_empty') {
+        emptyLake(G, present, 'The Floor Guardian Cocytus comes to the Great Lake to take its tribes, and finds an empty marsh. There is nobody to fight and nobody to submit. In the Great Tomb of Nazarick, they want to know who got there first.');
+        G.setFlag('nazarick.lake_asked', 1);
+        if (G.flag('lake.killer')) NZ.addHeat(G.S, 30);
+        return 'Cocytus found the lake empty: somebody got there first, and Nazarick wants to know who.';
+      }
       lizardsSubmit(G, present, why === 'no_zaryusu' ? 'There is no Zaryusu Shasha for him to raise as a show of mercy.' : 'Zaryusu Shasha, away with you, is not among the champions.');
       return why === 'no_zaryusu' ? 'Zaryusu Shasha was already dead: there was no champion for Ainz Ooal Gown to raise.' : 'Zaryusu Shasha was away with you, and did not face Cocytus.';
     },
@@ -871,6 +900,9 @@ export function runDirector(G, t, o = {}) {
     const present = presentAt(G, ev);
     // one that goes on a while (ev.late, hours): it waits for you to come, until then, unless you turned it down
     if (!present && ev.late && t < ev.t + ev.late * HOUR && S.eventSkip?.[ev.id] == null) continue;
+    // one you have not been asked about yet (you were busy: in a fight, in the Tomb, on the long road): it waits for
+    // you to be free to be asked, up to HOLD hours (game/live.js check, sim/chronicle.js)
+    if (!present && heldFor(G, ev, t)) continue;
     if (!present && o.handOff?.(ev)) continue;
     done[ev.id] = t;
     const why = ev.needs?.(G) || null, scene = why ? ev.altScene?.[why] : ev.scene;
@@ -883,34 +915,44 @@ export function runDirector(G, t, o = {}) {
   }
   runSpans(G, t); // the events that last: opened, run and closed as the events above now stand (sim/spans.js)
 }
-// The next event worth going to see, an hour (or the event's own lead) before it starts: one you can see (it has a
-// live version for the way it is going), not yet asked about, gone to, turned down or started, and not waiting for
-// someone travelling with you. { ev, why, start, def } or null. (game/live.js asks you.)
-// How near you must be to an event for it to be put to you just for that: its own vicinity, or two and a half times
-// the distance you count as there, and never less than 150.
+// The next event worth going to see, an hour (or the event's own lead) before it starts, wherever you are (the
+// Chronicle takes you there: sim/chronicle.js): one you can see (it has a live version for the way it is going), not
+// yet asked about, gone to, turned down or started, and not waiting for someone travelling with you. Busy when it
+// comes, you are asked once you are free, up to HOLD hours after its time (runDirector waits for you that long).
+// { ev, why, start, def, how, near } or null. (game/live.js asks you.)
+// How near you must be to an event to count as near it (asked there: stay and take part, or not): its own vicinity,
+// or two and a half times the distance you count as there, and never less than 150.
 export const vicinity = (def) => def.near ?? Math.max(def.r * 2.5, 150);
+export const HOLD = 12;
+// Whether an event can be put to you at all, as things stand: { why, def, start } or null.
+export function askable(G, ev) {
+  const S = G.S;
+  if (!ev.live || ev.secret) return null;
+  if (G.coop?.story?.theirs(ev.id)) return null; // (a co-op world: another player is taking part in it, game/coopstory.js)
+  if (ev.after?.some((id) => outcome(S, id) == null)) return null; // asked about once what it comes after is over
+  if (ev.who?.some((id) => alive(G, id) && withYou(G, id))) return null;
+  const why = ev.needs?.(G) || null;
+  if (!(why ? ev.altScene?.[why] : ev.scene)) return null; // going a way there is nothing to see
+  const def = ev.live(G, why);
+  if (!def) return null;
+  return { why, def, start: ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN };
+}
+const untouched = (S, id) => S.arcsDone[id] == null && S.eventAsked?.[id] == null && S.eventSkip?.[id] == null && S.eventJoin?.[id] == null;
+// (runDirector) a game that puts events to you (Game.asks), and this one not yet put to you
+function heldFor(G, ev, t) {
+  return !!G.asks?.() && t < ev.t + HOLD * HOUR && untouched(G.S, ev.id) && !!askable(G, ev);
+}
 export function dueSoon(G, t) {
   const S = G.S;
   for (const ev of ORDER) {
     if (ev.t - 6 * HOUR > t) break;
-    if (!ev.live || ev.secret) continue;
-    // one in a foreign city only while you walk that city; one of the borderlands only while you are in them
-    if (ev.abroad ? G.city?.region !== ev.abroad || S.abroad?.region !== ev.abroad : G.city || S.abroad) continue;
-    if (S.arcsDone[ev.id] != null || S.eventAsked?.[ev.id] != null || S.eventSkip?.[ev.id] != null || S.eventJoin?.[ev.id] != null) continue;
-    if (G.coop?.story?.theirs(ev.id)) continue; // (a co-op world: another player is taking part in it, game/coopstory.js)
-    if (ev.after?.some((id) => outcome(S, id) == null)) continue; // asked about once what it comes after is over
-    if (ev.who?.some((id) => alive(G, id) && withYou(G, id))) continue;
-    const why = ev.needs?.(G) || null;
-    if (!(why ? ev.altScene?.[why] : ev.scene)) continue; // going a way there is nothing to see
-    const def = ev.live(G, why);
-    if (!def) continue;
-    const start = ev.t + Math.min(0, def.beats[0]?.m || 0) * MIN;
-    if (t < start - (def.lead ?? 60) * MIN || t > ev.t) continue;
-    // only if it concerns you: near enough to see it, or part of it (sim/live_events.js INVOLVES)
+    if (!ev.live || ev.secret || !untouched(S, ev.id)) continue;
+    const a = askable(G, ev);
+    if (!a) continue;
+    const { why, def, start } = a;
+    if (t < start - (def.lead ?? 60) * MIN || t > ev.t + ((ev.late || 0) + HOLD) * HOUR) continue;
     const near = G.playerNear(def.at.x, def.at.z, vicinity(def), ev.abroad || null);
-    const how = near ? null : ev.involves(G, why);
-    if (!near && !how) continue;
-    return { ev, why, start, def, how };
+    return { ev, why, start, def, how: near ? null : ev.involves(G, why), near };
   }
   return null;
 }

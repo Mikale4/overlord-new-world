@@ -160,6 +160,8 @@ export class CineWorld {
     }
     C.scan = Math.max(C.scan, t);
   }
+  // (sim/chronicle.js) your verdict on a world event, by its id, as you stand now: { v, why }, or null
+  verdictOf(id) { const ev = EVENTS.get(id); return ev ? verdict(ev, condCtx(this.S)) : null; }
   near(ev, r = DEFAULTS.near) { const p = this.g.player?.body.pos; return !!p && Math.hypot(p.x - ev.where.x, p.z - ev.where.z) < (ev.near || r); }
   // ---------------------------------------------------------------------------------------- the frame (exploring)
   frame(dt, previous) {

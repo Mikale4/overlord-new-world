@@ -21,6 +21,7 @@ import * as Q from '../sim/quests.js';
 import * as KT from '../sim/contracts.js';
 import { ROLE_INFO, attitude } from '../sim/npcs.js';
 import { upcoming, divergences } from '../sim/director.js';
+import * as CHR from '../sim/chronicle.js';
 import { goingOn } from '../sim/spans.js';
 import { PLACES, ROADS, heightAt, biomeAt, BIOME, WORLD } from '../world/geo.js';
 import { fmtDate, fmtClock, fmtHour, fmtDay, hourOf, dayOf, partOfDay, fmtDuration, isNight, HOUR, DAY } from '../sim/time.js';
@@ -65,7 +66,7 @@ import * as NEED from '../rpg/needs.js';
 import * as QL from '../render/quality.js';
 
 
-const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
+const TABS = [['char', 'Character'], ['inv', 'Inventory'], ['party', 'Party'], ['followers', 'Followers'], ['career', 'Career'], ['quests', 'Quests'], ['journal', 'Journal'], ['map', 'Map'], ['chronicle', 'Chronicle'], ['world', 'World'], ['people', 'People'], ['guild', 'Guild'], ['land', 'Land'], ['system', 'System']];
 const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const pct = (a, b) => `${clamp(b ? (a / b) * 100 : 0, 0, 100)}%`;
 // The list under the borderlands map: each active quest's number and colour, what to do next, and how far.
@@ -811,6 +812,7 @@ export class UI {
       else if (inp.was('i')) this.openMenu('inv');
       else if (inp.was('j')) this.openMenu('quests');
       else if (inp.was('m')) this.openMenu('map');
+      else if (inp.was('n')) this.openChronicle();
       else if (inp.was('t')) this.openRest(false);
       else if (inp.was('y') && g.coop.online) this.openChatInput();
     } else if (this.modal?.classList.contains('menu') && inp.was('Tab')) this.close();
@@ -967,7 +969,7 @@ export class UI {
       <label class="chk"><input id="enc" type="checkbox" ${s.encounters ? 'checked' : ''}> Wandering monsters</label>
       <label>Before a fight, show <select id="thr">${[['both', 'their level and the danger to you'], ['level', 'their level only'], ['danger', 'the danger to you only']].map(([v, n]) => `<option ${(s.threatInfo || 'both') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
       <label>Mini-map <select id="mm">${[['rotate', 'turns with the camera'], ['north', 'north always up'], ['off', 'hidden']].map(([v, n]) => `<option ${(s.minimap || 'rotate') === v ? 'selected' : ''} value="${v}">${n}</option>`).join('')}</select></label>
-      <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the Chronicle (spoilers)</label>
+      <label class="chk"><input id="spo" type="checkbox" ${s.spoilers ? 'checked' : ''}> Show off-screen canon events in the news, and what is to come in the Chronicle (spoilers)</label>
       ${this.g.S ? `<h3>Developer</h3><p class="small">The cinematic stage: preview, edit and step through the game's scenes (js/cine) on a test map of their own. Your game is left as it was.</p><div class="row"><button class="btn" data-stage>Open the cinematic stage</button></div>` : ''}
       <div class="row"><button class="btn primary" data-apply>Apply</button><button class="btn" data-close>${back ? 'Back' : 'Close'}</button></div>`, { onClose: () => { this.g.sound?.set(this.g.settings); if (back) this.backToMenu(); } });
     m.querySelectorAll('[data-vol]').forEach((r) => r.addEventListener('input', () => { const v = { ...s }; m.querySelectorAll('[data-vol]').forEach((x) => { v[x.dataset.vol] = +x.value; }); this.g.sound?.set(v); this.g.sfx('click'); }));
@@ -2090,6 +2092,203 @@ export class UI {
     body.appendChild(el('p', 'muted', 'Numbered circles: your active quests, where to go next. A shaded area is all the ground where a hunting or gathering job\'s quarry is found; the circle is the nearest of it. Blue ⌂: your home. Brown diamond: your horse, where you left it. Unvisited places are not marked. In a town, the button above shows the town itself.'));
     if (home) body.appendChild(el('p', '', `<span style="color:${CAT_COLOR.home}">⌂</span> <b>Your home:</b> ${esc(PROPERTIES[S.house]?.name || 'your property')}, door ${home.x}, ${home.z}.`));
   }
+  // ------------------------------------------------------------------ the Chronicle (sim/chronicle.js)
+  // Open it (key N), on one of the story's events when one is put to you (game/live.js: due, and you are not near it).
+  openChronicle(id = null, how = null) {
+    this.chronAsk = id;
+    this.chronHow = id ? how : null; // why it concerns you, if it does (sim/live_events.js INVOLVES)
+    if (id) this.chronSel = 's:' + id;
+    if (this.g.mode === 'explore') this.openMenu('chronicle');
+  }
+  // The story's events on the borderlands map, where and when, done and to come, with the people whose door is still
+  // open, your quests and the places you have been; pick one to see it, go to it, or travel there.
+  tab_chronicle(body) {
+    const g = this.g, S = g.S, spoil = !!g.settings?.spoilers, t = S.t;
+    const nodes = CHR.storyNodes(g), home = !g.city && !S.abroad;
+    const busy = g.chronicleBusy(), co = !!S.coop;
+    const known = (n) => spoil || n.state !== 'later';
+    const when = (n) => `${fmtDay(n.start)}, ${fmtClock(n.start)}`;
+    // what is put to you now
+    const ask = this.chronAsk ? nodes.find((n) => n.id === this.chronAsk && n.state === 'now' && n.open) : null;
+    if (!ask) this.chronAsk = this.chronHow = null;
+    if (ask) {
+      const tease = ask.ev.cine ? (ask.cine?.ev?.announceText || `${ask.cine?.ev?.title || ask.name} is about to begin.`) : ask.ev.tease?.(g, ask.why) || 'Something is about to happen.';
+      const c = el('div', 'qcard ready', `<b>The Chronicle: ${esc(ask.name)}</b><p class="pre">${esc(tease)}</p><p class="muted">${esc(ask.where)}, ${ask.start > t ? `${esc(CHR.untilWords(t, ask.start))} (${esc(when(ask))})` : 'now'}.${this.chronHow ? ` You hear of it because ${esc(this.chronHow)}.` : ''} Go, and the Chronicle takes you there at once: no time passes on the way.${co ? ' (In a shared world, the first player to go has it, played out on their game.)' : ''}</p>
+        <div class="row"><button class="btn" data-cgo="${esc(ask.id)}">Go there now</button><button class="btn" data-cskip="${esc(ask.id)}">Let it happen without me</button><button class="btn" data-close>Decide later</button></div>`);
+      body.appendChild(c);
+      c.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => this.close()));
+    }
+    // the map
+    const cv = document.createElement('canvas');
+    cv.className = 'mapcv';
+    body.appendChild(cv);
+    const cw = cv.clientWidth || 512, res = Math.min(1536, Math.max(512, Math.round(cw * (window.devicePixelRatio || 1))));
+    cv.width = cv.height = res;
+    const ctx = cv.getContext('2d');
+    ctx.scale(res / 512, res / 512);
+    const u = 512 / cw, sc = 512 / WORLD.X;
+    if (!this.mapImg) this.mapImg = this.buildMap();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.mapImg, 0, 0, 512, 512);
+    ctx.fillStyle = 'rgba(20,14,8,0.25)'; ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = '#b89a62'; ctx.lineWidth = 1.5;
+    for (const r of ROADS) { ctx.beginPath(); r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(x * sc, z * sc) : ctx.moveTo(x * sc, z * sc))); ctx.stroke(); }
+    const hits = []; // [x, y, r, key]: what a tap picks
+    const placed = [];
+    ctx.lineJoin = 'round'; ctx.textAlign = 'center';
+    const label = (name, x, y, col, r = 6 * u, optional = true) => {
+      ctx.font = `600 ${Math.round(10.5 * u)}px sans-serif`;
+      const w = ctx.measureText(name).width, h = 11 * u;
+      const cx = clamp(x, w / 2 + 1, 512 - w / 2 - 1);
+      const spots = [[cx, y - r], [cx, y + r + h], [x + w / 2 + r + 3 * u, y + h / 2], [x - w / 2 - r - 3 * u, y + h / 2]];
+      const box = ([bx, by]) => [bx - w / 2, by - h, bx + w / 2, by];
+      const hit = (a) => placed.some((b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+      const at = spots.find((p) => { const b = box(p); return !hit(b) && b[0] >= 0 && b[2] <= 512 && b[1] >= 0 && b[3] <= 512; }) || (optional ? null : spots[0]);
+      if (!at) return;
+      placed.push(box(at));
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * u; ctx.strokeText(name, at[0], at[1]);
+      ctx.fillStyle = col; ctx.fillText(name, at[0], at[1]);
+    };
+    // places you have been: where you can travel to
+    const dests = home ? g.teleportDestinations().filter((d) => !String(d.id).startsWith('b:')) : [];
+    for (const d of dests) {
+      const x = d.x * sc, y = d.z * sc;
+      ctx.fillStyle = '#d8ccb0'; ctx.strokeStyle = '#000'; ctx.lineWidth = u;
+      ctx.fillRect(x - 2.5 * u, y - 2.5 * u, 5 * u, 5 * u); ctx.strokeRect(x - 2.5 * u, y - 2.5 * u, 5 * u, 5 * u);
+      hits.push([x, y, 7 * u, 'p:' + d.id]);
+    }
+    // the lands beyond the map you have been to, or where the story goes
+    const lands = new Set(Object.keys(REGIONS).filter((r) => S.discovered?.['abroad_' + r]));
+    for (const n of nodes) if (n.abroad && known(n)) lands.add(n.abroad);
+    for (const r of lands) {
+      const a = CHR.landAt(r), x = a.x * sc, y = a.z * sc;
+      ctx.fillStyle = '#9fb7d8'; ctx.strokeStyle = '#000'; ctx.lineWidth = u;
+      ctx.beginPath(); ctx.moveTo(x, y - 6 * u); ctx.lineTo(x + 6 * u, y + 5 * u); ctx.lineTo(x - 6 * u, y + 5 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
+      hits.push([x, y, 9 * u, 'l:' + r]);
+    }
+    // the story's path: what has happened, what is now, what is next (and, with spoilers, what is to come)
+    const shown = nodes.filter((n) => n.at && known(n));
+    ctx.setLineDash([4 * u, 4 * u]); ctx.lineWidth = 1.6 * u;
+    for (let i = 1; i < shown.length; i++) {
+      const a = shown[i - 1], b = shown[i];
+      ctx.strokeStyle = b.state === 'done' || b.state === 'now' ? 'rgba(232,194,90,0.8)' : 'rgba(210,210,210,0.45)';
+      ctx.beginPath(); ctx.moveTo(a.at.x * sc, a.at.z * sc); ctx.lineTo(b.at.x * sc, b.at.z * sc); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const sel = this.chronSel || (ask ? 's:' + ask.id : (() => { const n = nodes.find((x) => x.state === 'now' && x.open) || nodes.find((x) => x.state === 'next'); return n ? 's:' + n.id : null; })());
+    const dots = [];
+    for (const n of nodes) {
+      if (!n.at || (!known(n) && !spoil)) { if (n.at && n.state === 'later') { const x = n.at.x * sc, y = n.at.z * sc; ctx.fillStyle = 'rgba(200,200,200,0.35)'; ctx.beginPath(); ctx.arc(x, y, 2.5 * u, 0, 7); ctx.fill(); } continue; }
+      const [x, y] = spreadMarker(dots, n.at.x * sc, n.at.z * sc, u * 0.7);
+      dots.push([x, y]);
+      const R = (n.state === 'now' ? 8 : n.state === 'next' ? 7 : n.state === 'done' ? 5 : 4.5) * u;
+      ctx.fillStyle = n.state === 'now' ? '#ff5a3c' : n.state === 'next' ? '#e8c25a' : n.state === 'done' ? (n.seen ? '#a8925a' : '#6e6450') : '#8a8a8a';
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1.4 * u;
+      ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.stroke();
+      if (n.state === 'now') { ctx.strokeStyle = '#ffd7c8'; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.arc(x, y, R + 3.5 * u, 0, 7); ctx.stroke(); }
+      if (sel === 's:' + n.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, R + 6 * u, 0, 7); ctx.stroke(); }
+      placed.push([x - R, y - R, x + R, y + R]);
+      hits.push([x, y, Math.max(R, 9 * u), 's:' + n.id]);
+    }
+    // people whose door is still open
+    const side = home ? CHR.sideNodes(g) : [];
+    for (const p of side) {
+      const x = p.at.x * sc, y = p.at.z * sc;
+      ctx.fillStyle = '#6fd38a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2 * u;
+      ctx.beginPath(); ctx.moveTo(x, y - 7 * u); ctx.lineTo(x + 6 * u, y); ctx.lineTo(x, y + 7 * u); ctx.lineTo(x - 6 * u, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (sel === p.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 11 * u, 0, 7); ctx.stroke(); }
+      placed.push([x - 6 * u, y - 7 * u, x + 6 * u, y + 7 * u]);
+      hits.push([x, y, 10 * u, p.id]);
+    }
+    // your quests, where to go next
+    const qt = home ? questTargets(g).filter((q) => q.x != null) : [];
+    for (const q of qt) {
+      const [x, y] = spreadMarker(dots, q.x * sc, q.z * sc, u);
+      dots.push([x, y]);
+      ctx.fillStyle = q.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2 * u;
+      ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = `700 ${Math.round(9 * u)}px sans-serif`; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(String(q.n), x, y + 0.5 * u); ctx.textBaseline = 'alphabetic';
+      if (sel === 'q:' + q.n) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 10 * u, 0, 7); ctx.stroke(); }
+      placed.push([x - 6 * u, y - 6 * u, x + 6 * u, y + 6 * u]);
+      hits.push([x, y, 9 * u, 'q:' + q.n]);
+    }
+    // you
+    const pp = g.player.body.pos, me = home ? { x: pp.x, z: pp.z } : S.abroad ? CHR.landAt(S.abroad.region) : null;
+    if (me) {
+      ctx.save(); ctx.translate(me.x * sc, me.z * sc); if (home) ctx.rotate(-g.player.yaw + Math.PI);
+      ctx.scale(u, u); ctx.fillStyle = '#ff4040'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+      placed.push([me.x * sc - 7 * u, me.z * sc - 8 * u, me.x * sc + 7 * u, me.z * sc + 7 * u]);
+    }
+    // names, most important first, where there is room
+    for (const n of nodes) if (n.at && (n.state === 'now' || n.state === 'next')) label(n.name.length > 28 ? n.name.slice(0, 27) + '…' : n.name, n.at.x * sc, n.at.z * sc, n.state === 'now' ? '#ffb39e' : '#f3d98c', 10 * u, false);
+    for (const p of side) label(p.name, p.at.x * sc, p.at.z * sc, '#9fe8b4', 8 * u);
+    for (const r of lands) { const a = CHR.landAt(r); label(REGIONS[r].name.replace(/^the /, ''), a.x * sc, a.z * sc, '#c4d6ee', 7 * u); }
+    for (const d of dests) label(d.name, d.x * sc, d.z * sc, '#e6dcc4', 5 * u);
+    // a tap picks what is under it
+    cv.onclick = (e) => {
+      const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 512, y = (e.clientY - b.top) / b.height * 512;
+      let best = null, bd = 1e9;
+      for (const [hx, hy, hr, key] of hits) { const d = Math.hypot(hx - x, hy - y); if (d < Math.max(hr, 14 * u) && d < bd) { bd = d; best = key; } }
+      if (best) { this.chronSel = best; this.renderTab(); }
+    };
+    // what you picked
+    const card = el('div', 'qcard');
+    body.appendChild(card);
+    const can = (fn) => (busy ? `<p class="warn">${esc(busy)}</p>` : fn());
+    const travelBtn = (key, dest) => `<button class="btn" data-ctravel="${esc(key)}">Travel there (${esc(co ? 'at once' : CHR.aboutTime(CHR.travelSecs(g, pp, dest)))})</button>`;
+    const [kind, id] = sel ? [sel.slice(0, 1), sel.slice(2)] : [null, null];
+    const dest = {}; // key -> where a Travel button goes
+    if (kind === 's') {
+      const n = nodes.find((x) => x.id === id);
+      if (n) {
+        const name = known(n) ? n.name : 'Something yet to come';
+        let html = `<b>${esc(name)}</b><small>${esc(when(n))} · ${esc(known(n) ? n.where : 'somewhere')}</small>`;
+        if (n.state === 'done') {
+          html += `<p>${n.seen ? 'You were there.' : 'It happened without you.'} ${esc(n.how === 'story' ? 'It went as the story has it.' : n.note || 'It went its own way.')}</p>`;
+        } else if (n.state === 'now') {
+          html += n.open ? `<p>It is ${n.start > t ? `about to begin (${esc(CHR.untilWords(t, n.start))})` : 'going on now'}. The Chronicle takes you there at once.</p>` + can(() => `<div class="row"><button class="btn" data-cgo="${esc(n.id)}">Go there now</button>${S.eventSkip?.[n.id] == null && !n.ev.cine ? `<button class="btn" data-cskip="${esc(n.id)}">Let it happen without me</button>` : ''}</div>`)
+            : `<p class="muted">${esc(n.barred || 'It is going on, but there is nothing of it you can be at.')}</p>`;
+        } else if (n.state === 'next') {
+          html += `<p>The next of the story's events: it comes ${esc(CHR.untilWords(t, n.start))}.${n.ev.hinge && spoil ? ` <small>Turns on: ${esc(n.ev.hinge)}.</small>` : ''}</p>`;
+          html += can(() => co ? `<p class="muted">In a shared world the clock is everyone's: it comes at its time, and every player is asked then.</p>${!n.abroad && n.at ? travelBtn('s:' + n.id, n.at) : ''}`
+            : `<div class="row"><button class="btn" data-cnext>Go to it now (the time until passes)</button>${!n.abroad && n.at ? travelBtn('s:' + n.id, n.at) : ''}</div>`);
+          if (n.at) dest['s:' + n.id] = { x: n.at.x, z: n.at.z, name: n.where.replace(/^(at|near) /, '') };
+        } else html += `<p class="muted">${n.barred ? esc(n.barred) : 'Later in the story.'}</p>`;
+        card.innerHTML = html;
+      }
+    } else if (kind === 'p' && sel.startsWith('p:') && side.some((x) => x.id === sel)) {
+      const p = side.find((x) => x.id === sel);
+      card.innerHTML = `<b>${esc(p.name)}</b><p>${esc(p.what)}</p>` + can(() => travelBtn(sel, p.at));
+      dest[sel] = { x: p.at.x, z: p.at.z, name: p.name };
+    } else if (kind === 'p') {
+      const d = dests.find((x) => 'p:' + x.id === sel);
+      if (d) { card.innerHTML = `<b>${esc(d.name)}</b><small>about ${d.dist} paces from here</small>` + can(() => travelBtn(sel, d)); dest[sel] = { x: d.x, z: d.z, name: d.name }; }
+    } else if (kind === 'q') {
+      const q = qt.find((x) => 'q:' + x.n === sel);
+      if (q) { card.innerHTML = `<b>${esc(q.title)}</b><p>${esc(q.what || '')}</p>` + can(() => travelBtn(sel, q)); dest[sel] = { x: q.x, z: q.z, name: q.what || q.title }; }
+    } else if (kind === 'l') {
+      const R = REGIONS[id];
+      if (R) card.innerHTML = `<b>${esc(R.full)}</b><p class="muted">${esc(R.desc)}</p>` + can(() => S.abroad?.region === id ? '<p>You are here.</p>'
+        : home ? `<button class="btn" data-cland="${esc(id)}">Travel there (${co ? 'at once' : `about ${Math.round(R.days)} days on foot, and the walk to the road`}: your rations, and there may be trouble on the road)</button>`
+        : '<p class="muted">You are abroad: go home first.</p>');
+    }
+    if (!card.innerHTML) card.innerHTML = '<p class="muted">Tap a mark on the map: one of the story\'s events, someone whose door is still open, one of your quests, or a place you have been.</p>';
+    if (S.abroad && !busy) card.insertAdjacentHTML('beforeend', `<div class="row"><button class="btn" data-chome>Go home to the borderlands (${co ? 'at once' : `about ${REGIONS[S.abroad.region]?.days || '?'} days on foot`})</button></div>`);
+    // the story, in order
+    const list = el('div', 'journal', nodes.map((n) => `<p class="${n.state === 'now' ? 'warn' : n.state === 'next' ? 'hl' : n.state === 'done' ? '' : 'muted'}" data-csel="s:${esc(n.id)}" style="cursor:pointer"><small>${esc(when(n))} · ${{ done: n.seen ? 'you were there' : 'happened', now: 'now', next: 'next', later: 'to come' }[n.state]}</small> ${esc(known(n) ? `${n.name}, ${n.where}` : 'Something yet to come')}</p>`).join(''));
+    body.appendChild(el('h3', '', 'The story'));
+    body.appendChild(list);
+    body.appendChild(el('p', 'muted', 'The story\'s events come at their times. When one is due you are asked, wherever you are: go, and the Chronicle takes you there at once, or let it happen without you. Red: now. Gold: next. Brown: done (brighter where you were there). Green diamonds: people whose door is still open. Numbered circles: your quests. Squares: places you have been. Blue triangles: lands beyond the map. Travelling anywhere but to the story takes the time the walk would take.' + (spoil ? '' : ' (Turn on spoilers in System to see what is to come.)')));
+    // what the buttons do
+    const done = (err) => { if (err) this.toast(err, 5000); };
+    this.bind(body, '[data-csel]', (d) => { this.chronSel = d.csel; this.renderTab(); });
+    this.bind(body, '[data-cgo]', (d) => { this.chronAsk = null; done(g.chronicleGo(d.cgo)); });
+    this.bind(body, '[data-cskip]', (d) => { (S.eventSkip ||= {})[d.cskip] = S.t; this.chronAsk = null; this.toast('It will happen without you.', 3000); this.close(); });
+    this.bind(body, '[data-cnext]', () => done(g.chronicleNext()));
+    this.bind(body, '[data-ctravel]', (d) => { const D = dest[d.ctravel]; if (D) done(g.chronicleTravel(D)); });
+    this.bind(body, '[data-cland]', (d) => done(g.chronicleAbroad(d.cland)));
+    this.bind(body, '[data-chome]', () => done(g.chronicleHome()));
+  }
   // The town you are in, from its own blocks, with every place that trades or serves named on it, and under the
   // map what each one buys, who keeps it and when they are there.
   townMap(body, town) {
@@ -2214,7 +2413,7 @@ export class UI {
       <h3>Your standing</h3><p>${Object.entries(SOC.FACTIONS).map(([k, f]) => `${esc(f.name)}: <b>${Math.round(S.factions[k] || 0)}</b>`).join(' · ')}</p>
       <h3>Adventurer teams of E-Rantel</h3><p>${Object.entries(S.teams).filter(([, t]) => !t.hidden && !t.region).map(([tid, t]) => `${esc(t.name)} (${t.rank}) — ${t.alive ? ({ quest: t.racing ? 'racing you for a contract' : S.teamUp?.team === tid ? 'out on a job with you' : 'out on a job', absent: 'away', hunting: 'out of town', hurt: 'in town, nursing their wounds' }[t.status] || 'in town') : 'disbanded'}${t.rival && t.alive ? ` <span class="muted">· rivals: ${esc(RV.standing(t))}</span>` : ''}`).join('<br>')}</p>
       ${(() => { const O = goingOn(g, g.settings.spoilers); return O.length ? `<h3>Going on now</h3><div class="journal">${O.map((o) => `<p><small>since ${fmtDate(o.from)} · ${esc(o.label)}</small> ${esc(o.text)}</p>`).join('')}</div>` : ''; })()}
-      <h3>Chronicle <small>${g.settings.spoilers ? '(including events you have not heard of)' : '(what you have seen or heard)'}</small></h3>
+      <h3>News <small>${g.settings.spoilers ? '(including events you have not heard of)' : '(what you have seen or heard)'}</small></h3>
       <div class="journal">${chron.slice().reverse().map((c) => `<p class="${c.seen ? 'hl' : ''}"><small>${fmtDate(c.t)}${c.seen ? ' · witnessed' : c.heard ? ' · heard' : ' · unseen'}</small> ${esc(c.text)}</p>`).join('') || '<p class="muted">Nothing yet. Talk to people to hear the news.</p>'}</div>
       ${(() => { const D = divergences(S).filter((d) => g.settings.spoilers || !d.secret); return D.length ? `<h3>Where your world has left the story</h3><div class="journal">${D.map((d) => `<p><small>${fmtDate(d.t)} · ${esc(d.label)}</small> ${esc(d.note)}</p>`).join('')}</div>` : ''; })()}
       <h3>Rumours heard</h3><div class="journal">${S.rumors.filter((r) => S.heard[r.id]).reverse().map((r) => `<p><small>${fmtDate(S.heard[r.id])}</small> ${esc(r.text)}</p>`).join('') || '<p class="muted">None yet.</p>'}</div>

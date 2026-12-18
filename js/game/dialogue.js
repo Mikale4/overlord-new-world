@@ -1500,6 +1500,7 @@ export function startNPCFight(g, targets, place, verb, o = {}) {
         if (!n) continue;
         if (!u.alive) {
           g.npcDie(n.id, `Killed by ${S.player.name}`);
+          if (n.race === 'lizardman' && ['greenclaw', 'smallfang', 'razortail', 'redeye', 'dragontusk'].includes(n.place)) g.setFlag('lake.killer', 1); // (sim/director.js lakeEmpty: who got there first)
           S.coin += Math.floor((n.gold || 0) * 0.6);
           if (!['guard', 'captain', 'undead_guard'].includes(n.role) || verb) g.crime('murder', n.place, null, `killed ${n.name}`, ['guard', 'captain'].includes(n.role) ? 400 : 250);
           else g.crime('murder', n.place, null, `killed ${n.name}`, 400);

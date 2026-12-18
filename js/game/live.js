@@ -1,5 +1,8 @@
-// Events you see as they happen. Before one of the story's events is due, you are asked (check): go there and see it,
-// carry on with what you were doing, or let the hours pass until it is over. Go, and it is played out where it
+// Events you see as they happen. Before one of the story's events is due, you are asked (check), wherever you are:
+// near it, go there and see it, carry on with what you were doing, or let the hours pass until it is over; anywhere
+// else, the Chronicle opens on it (ui.js tab_chronicle, sim/chronicle.js): it takes you there at once, with no time
+// passing on the way (Game.chronicleGo), or it happens without you. Busy when it comes (a fight, the Tomb, the long
+// road), you are asked once you are free (sim/director.js HOLD). Go, and it is played out where it
 // happens, on the game clock: its people walk in, fight and talk, and its choices come at their moment (the event's
 // scene, game/scenes.js). Walk away before its turning point and it goes on without you, to the end it would have
 // had. Carry on, or let the hours pass, and it resolves by itself (sim/director.js), as it always did.
@@ -34,14 +37,27 @@ export class Live {
   // Called every second or so: the next event worth seeing, an hour before it starts, is put to you once.
   check() {
     const g = this.g, S = g.S;
-    if (!S || this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active || g.tomb || g.city?.tomb || g.city?.road || g.city?.estate || g.convoy || g.aboard) return;
-    if (S.abroad && g.city?.region !== S.abroad.region) return; // abroad, but not on a city's streets
+    if (!S || this.run || g.mode !== 'explore' || g.ui.modalOpen?.() || g.scenes.active || g.chronicleBusy()) return;
     this.resume();
     if (this.run) return;
     const due = dueSoon(g, S.t);
-    if (!due) return;
+    if (!due) { this.askCine(); return; }
     (S.eventAsked ||= {})[due.ev.id] = S.t;
+    if (!due.near) { g.ui.openChronicle(due.ev.id, due.how); return; } // the Chronicle opens on it (ui.js tab_chronicle)
     this.ask(due);
+  }
+  // A world event of the story (cine/world.js: Ainz and Shalltear in the northern clearing), about to begin: put to
+  // you through the Chronicle once, if you could see it at all and are not there already.
+  askCine() {
+    const g = this.g, S = g.S, cw = g.cineWorld;
+    if (!cw) return;
+    for (const o of cw.status()) {
+      const ev = Object.values(EVENT_BY_ID).find((e) => e.cine === o.ev.id);
+      if (!ev || (o.phase !== 'guarded' && o.phase !== 'playing') || o.verdict.v === 'denied' || S.eventAsked?.[ev.id] != null || outcome(S, ev.id) != null) continue;
+      (S.eventAsked ||= {})[ev.id] = S.t;
+      if (!cw.near(o.ev)) g.ui.openChronicle(ev.id);
+      return;
+    }
   }
   // Something you went to see, after a reload: if you are still there, it goes on.
   resume() {

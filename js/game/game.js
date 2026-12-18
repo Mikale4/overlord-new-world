@@ -35,7 +35,7 @@ import { Live } from './live.js';
 import { SCAR as TOB_SCAR } from '../sim/tobscar.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
 import { ordersStarting } from '../data/named_days.js';
-import { DAY, HOUR, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock, fmtDay } from '../sim/time.js';
+import { DAY, HOUR, MIN, START_TIME, dayOf, hourOf, weatherAt, isDaylight, isNight, fmtDate, fmtClock, fmtDay } from '../sim/time.js';
 import { PLACES, regionName, settlementAt, katzeMask, forestMask, WORLD, heightAt, restY } from '../world/geo.js';
 import { BLOCKS, B } from '../data/blocks.js';
 import { RNG, clamp, fmtCoins, uid, hashStr } from '../core/math.js';
@@ -106,7 +106,8 @@ import * as MV from '../sim/monsterview.js';
 import { EstateGenerator, lotRect, guardPosts } from '../world/estate.js';
 import { FpsMeter } from '../ui/fps.js';
 // the data-driven cinematic and world-event engine (js/cine; docs/CINEMATICS.md) and the scenes it ships with
-import { CineWorld } from '../cine/world.js';
+import { CineWorld, spotsOf } from '../cine/world.js';
+import * as CHR from '../sim/chronicle.js';
 import { CinemaPlayer } from '../cine/player.js';
 import { Stage, installDevAPI } from '../cine/stage.js';
 import '../cine/scenes/demo.js';
@@ -1190,7 +1191,7 @@ export class Game {
       if (this.simAcc >= 60) {
         this.simAcc = 0;
         this.simTick();
-        if (o.sharedSleep && !this.coop.guest && (this.mode !== 'explore' || (!this.city && !S.abroad && dueSoon(this,S.t)))) return false;
+        if (o.sharedSleep && !this.coop.guest && (this.mode !== 'explore' || (!this.chronicleBusy() && dueSoon(this, S.t)))) return false;
         if (o.interruptible && this.interrupt) { this.interrupt = false; return false; }
       }
     }
@@ -1681,6 +1682,193 @@ export class Game {
   playerInErantel() { return this.placeAt() === 'erantel'; }
   // An event's scene: played out around you where it happens, when it has a live version (game/live.js); else told.
   scene(id, ev, why = null) { if (ev?.live && this.live?.start(ev, why)) return true; return id ? this.scenes.start(id, ev) : false; }
+
+  // ------------------------------------------------------------------ the Chronicle (sim/chronicle.js, ui.js tab_chronicle)
+  // A game that puts the story's events to you (sim/director.js holds one for you, for a while, until it can).
+  asks() { return !!this.ui && !!this.live && !!this.S?.player && this.mode !== 'title'; }
+  // Why the Chronicle cannot move you now, or null. (While it cannot, the story's events wait to be put to you.)
+  chronicleBusy() {
+    const S = this.S;
+    if (!S || (this.mode !== 'explore' && this.mode !== 'menu')) return 'Not now.';
+    if (this.scenes?.active || this.cinema) return 'Not while this is going on.';
+    if (this.tomb || this.city?.tomb) return 'Not from inside the Great Tomb of Nazarick.';
+    if (this.city?.road || S.road) return 'Not on the long road.';
+    if (this.city?.estate) return 'Not from your land: leave it first.';
+    if (this.convoy || this.aboard) return 'Not while you ride with a wagon.';
+    if (S.coopDown) return 'Not while you are down.';
+    return null;
+  }
+  // Go to one of the story's events (it is due, or going on): the Chronicle takes you there at once, and no time
+  // passes on the way. Returns why not, or null.
+  chronicleGo(id) {
+    const S = this.S, ev = EVENT_BY_ID[id], busy = this.chronicleBusy();
+    if (busy) return busy;
+    if (!ev || outcome(S, id) != null) return 'It is over.';
+    if (ev.cine) return this.chronicleCine(ev);
+    if (this.live.run?.ev.id === id) return 'You are there.';
+    const why = ev.needs?.(this) || null, def = ev.live?.(this, why);
+    if (!def || !(why ? ev.altScene?.[why] : ev.scene)) return 'There is nothing of it to see.';
+    const go = () => {
+      if (this.ui.modal) this.ui.close();
+      const err = this.chronicleMove(ev.abroad || null, def.at, def);
+      if (err) { this.ui.toast(err, 5000); return; }
+      (S.eventAsked ||= {})[id] ??= S.t;
+      delete S.eventSkip?.[id];
+      (S.eventJoin ||= {})[id] = S.t;
+      this.journal(`The Chronicle takes you ${def.where || 'there'}.`);
+      this.live.start(ev, why);
+      this.autosave('chronicle', true);
+    };
+    // (a co-op world: the first player to go has it, on their game: game/coopstory.js)
+    if (S.coop && this.coop?.story) this.coop.story.takePart(ev, go); else go();
+    return null;
+  }
+  // A world event of the story (cine/world.js): to a place you may watch it from, or the edge of its guards' ring.
+  chronicleCine(ev) {
+    const S = this.S, o = this.cineWorld?.status().find((x) => x.ev.id === ev.cine);
+    if (!o || (o.phase !== 'guarded' && o.phase !== 'playing')) return 'It is not happening now.';
+    if (o.verdict.v === 'denied') return o.verdict.why || 'It is not for you.';
+    const E = o.ev, spot = spotsOf(E).find((x) => x.need.includes(o.verdict.v));
+    const stand = spot ? { x: Math.round(spot.x), z: Math.round(spot.z) } : { x: Math.round(E.where.x), z: Math.round(E.where.z + (E.guards?.ring || 24) + 6) };
+    if (this.ui.modal) this.ui.close();
+    const err = this.chronicleMove(null, E.where, { stand, r: 10 });
+    if (err) return err;
+    (S.eventAsked ||= {})[ev.id] ??= S.t;
+    this.journal(`The Chronicle takes you to ${E.where.label || 'where it happens'}.`);
+    return null;
+  }
+  // Put you down for the Chronicle: on the borderlands, or (region) in that foreign city's streets, leaving the map
+  // you are on if need be, facing `focus`. def: an event's live version (stand, view, r), or null.
+  chronicleMove(region, focus, def = null) {
+    const S = this.S;
+    let swapped = false;
+    if (region) {
+      if (!TR.CITY_MAPS[region]) return `The Chronicle cannot take you into ${REGIONS[region]?.name || region}.`;
+      if (this.city?.region !== region) {
+        if (this.city) (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits();
+        else { const p = this.player.body.pos; S.pos = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw }; S.edits = this.world.serializeEdits(); }
+        S.abroad = { region, since: S.t, mode: 'chronicle', court: false };
+        const fresh = !S.discovered['abroad_' + region];
+        S.discovered['abroad_' + region] ||= S.t;
+        if (fresh && MS.claim(S, 'place', 'abroad_' + region)) this.firstXP(MS.ABROAD_W, `First time in ${REGIONS[region].full}`);
+        this.enterCity(region, null);
+        swapped = true;
+      }
+    } else if (this.city || S.abroad) {
+      if (this.city) (S.cityEdits ||= {})[this.city.region] = this.world.serializeEdits();
+      S.abroad = null;
+      this.enterWorld(null);
+      swapped = true;
+    }
+    const p = this.player.body.pos, from = swapped ? { x: focus.x, z: focus.z + 40 } : { x: p.x, z: p.z };
+    const dx = from.x - focus.x, dz = from.z - focus.z, d = Math.hypot(dx, dz) || 1;
+    const k = Math.min(def ? def.view ?? def.r * 0.45 : 8, d) / d;
+    let at = def?.stand || { x: Math.round(focus.x + dx * k), z: Math.round(focus.z + dz * k) };
+    if (!region) at = TR.landingSpot(this.world, at.x, at.z, heightAt, null) || at;
+    this.placePlayer(at, Math.atan2(focus.x - at.x, focus.z - at.z), swapped ? { leaveHorse: true } : {});
+    this.intKey = null; this.lastRegion = null; this.flyTime = 0;
+    this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 400);
+    this.entities.syncT = 0;
+    return null;
+  }
+  // In a world by yourself: let the time pass until the next of the story's events, and be there a little before it
+  // begins. (In a shared world the clock is everyone's: it comes at its time.) Returns why not, or null.
+  chronicleNext() {
+    const S = this.S, busy = this.chronicleBusy();
+    if (busy) return busy;
+    if (S.coop) return 'In a shared world the clock is everyone\'s: it comes at its time. You can travel to where it happens now.';
+    const n = CHR.nextNode(this);
+    if (!n) return 'There is nothing more of the story to come.';
+    if (n.state === 'now') return n.open ? this.chronicleGo(n.id) : 'You cannot go to it.';
+    if (n.barred) return n.barred;
+    const target = n.ev.cine ? (n.cine ? n.cine.start - 20 * MIN : n.t - 75 * MIN) : n.start - 15 * MIN;
+    if (this.ui.modal) this.ui.close();
+    this.waitUntil(target, `Waiting for ${n.abroad ? REGIONS[n.abroad]?.name || 'it' : 'it'}`, (ok) => {
+      if (!ok) { this.ui.toast('Something stops you before it comes.', 5000); return; }
+      const err = this.chronicleGo(n.id);
+      if (err) this.ui.toast(err, 5000);
+    });
+    return null;
+  }
+  // Travel to a place on the borderlands map without walking it: the time the way would take passes (a shared world:
+  // at once, as all travel is there). dest: { x, z, name, near }. Returns why not, or null.
+  chronicleTravel(dest) {
+    const S = this.S, busy = this.chronicleBusy();
+    if (busy) return busy;
+    if (S.abroad || this.city) return 'You are not in the borderlands: go home first.';
+    const p = this.player.body.pos, from = { x: p.x, y: p.y, z: p.z }, secs = CHR.travelSecs(this, from, dest);
+    const at = TR.landingSpot(this.world, Math.round(dest.x), Math.round(dest.z), heightAt, dest.near ?? null);
+    if (!at) return `There is no open ground at ${dest.name} to arrive on.`;
+    if (this.ui.modal) this.ui.close();
+    const arrive = () => {
+      this.placePlayer(at, Math.atan2(at.x - from.x, at.z - from.z));
+      this.intKey = null; this.lastRegion = null; this.flyTime = 0;
+      this.r.updateChunks(this.world, this.player.body.pos.x, this.player.body.pos.z, 400);
+      this.entities.syncT = 0;
+      this.journal(S.coop ? `You travel to ${dest.name}.` : `You travel to ${dest.name}: ${CHR.aboutTime(secs)} on the way.`);
+      this.autosave('travel', true);
+    };
+    if (S.coop) { arrive(); return null; }
+    this.waitUntil(S.t + secs, `On the way to ${dest.name}`, (ok) => (ok ? arrive() : this.ui.toast('You are stopped on the way.', 5000)));
+    return null;
+  }
+  // To a land beyond the map: to its road's end at the map's edge (the time that takes), and on along the road on foot
+  // without walking it (journey: its days pass, you eat your rations, and there may be a fight on the way).
+  chronicleAbroad(region) {
+    const S = this.S, busy = this.chronicleBusy(), R = REGIONS[region];
+    if (busy) return busy;
+    if (!R) return 'Nowhere.';
+    if (S.abroad || this.city) return S.abroad?.region === region ? 'You are there.' : 'You are abroad already: go home first.';
+    const q = TR.journeyQuote(S, region, 'walk', this.travelCtx());
+    if (q.problems.length) return q.problems[0];
+    const E = PLACES[R.edge], p = this.player.body.pos, secs = CHR.travelSecs(this, p, E);
+    const go = () => {
+      const at = TR.landingSpot(this.world, E.x, E.z, heightAt, null);
+      if (at) this.placePlayer(at, this.player.yaw);
+      const err = this.journey(region, 'walk');
+      if (err) this.ui.toast(err, 5000);
+    };
+    if (this.ui.modal) this.ui.close();
+    if (S.coop) { go(); return null; }
+    this.waitUntil(S.t + secs, `On the way to the ${E.name.replace(/ \(.*\)/, '')}`, (ok) => (ok ? go() : this.ui.toast('You are stopped on the way.', 5000)));
+    return null;
+  }
+  // Home from a land beyond the map, on foot along the road without walking it (journey).
+  chronicleHome() {
+    const S = this.S, busy = this.chronicleBusy();
+    if (busy) return busy;
+    if (!S.abroad) return 'You are in the borderlands.';
+    if (this.ui.modal) this.ui.close();
+    return this.journey(null, 'walk', true) || null;
+  }
+  // Let the time pass until t, two hours a step so the screen keeps up, with a word on where the clock is. Stopped by
+  // anything that would wake you (this.interrupt, a fight, a scene). done(ok) after. (In solo only: a shared world's
+  // clock is everyone's.)
+  waitUntil(t, label, done) {
+    const S = this.S, ui = this.ui;
+    this.mode = 'menu'; // (the clock is ours to move, and you stand still)
+    const m = ui.open('small', '<p class="pre" data-wait></p>');
+    const word = m.querySelector('[data-wait]');
+    if (word) word.textContent = `${label}…`;
+    this.resting = true;
+    const end = (ok) => {
+      this.resting = false;
+      if (ui.modal === m) ui.close(true);
+      if (this.mode === 'menu') this.mode = 'explore';
+      this.entities.syncT = 0;
+      done(ok);
+    };
+    const step = () => {
+      if (this.S !== S) return;
+      const dt = Math.min(Math.max(0, t - S.t), 2 * HOUR);
+      const ok = dt <= 0 || this.advanceTime(dt, { interruptible: true });
+      if (word) word.textContent = `${label}… ${fmtDay(S.t)}, ${fmtClock(S.t)}`;
+      if (!ok || this.mode !== 'menu' || this.scenes.active) return end(false);
+      if (S.t >= t) return end(true);
+      setTimeout(step, 0);
+    };
+    setTimeout(step, 0);
+  }
   team(id, props) { const t = this.S.teams[id]; if (t) Object.assign(t, props); }
   nation(id, d) { const n = this.S.nations[id]; for (const k in d) n[k] = clamp((n[k] || 0) + d[k], 0, 100); }
   nationSet(id, props) { Object.assign(this.S.nations[id], props); }
@@ -3790,7 +3978,7 @@ export class Game {
       if (this.mode === 'scene') { interrupted = true; break; }
       // something of the story's is about to happen: you are woken, and asked (game/live.js) (a co-op world's clock
       // does not move while you sleep: nothing comes nearer)
-      if (!S.coop && !this.city && !S.abroad && dueSoon(this, S.t)) { interrupted = true; this.ui.toast('You are woken: something is about to happen.'); break; }
+      if (!S.coop && !this.chronicleBusy() && dueSoon(this, S.t)) { interrupted = true; this.ui.toast('You are woken: something of the story is about to happen.'); break; }
       if (outdoors && !this.placeAt() && Math.random() < 0.012) { interrupted = true; this.ui.toast('You are woken by something approaching!'); this.entities.spawnT = 0; break; }
     }
     this.resting = false;

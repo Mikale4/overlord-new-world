@@ -78,7 +78,7 @@ const after = (g, r, upTo = 999) => { for (const b of r.def.beats.slice(r.i + 1,
 test('left alone: the Sorcerer King takes the runesmiths, and Gondo goes to E-Rantel', () => {
   const g = makeGame(), S = g.S;
   assert.ok(EVENT_BY_ID.dwarf_visit.t > EVENT_BY_ID.sorcerer_kingdom.t, 'after the Sorcerer Kingdom is founded');
-  until(g, at(180));
+  until(g, at(181)); // past the time it waits for you to be asked (director.js HOLD)
   assert.equal(outcome(S, 'dwarf_visit'), 'story');
   assert.equal(outcome(S, 'feo_berkana'), 'story');
   assert.ok(S.chronicle.some((c) => /Death Knights break them and take it back/.test(c.text)));
@@ -94,7 +94,7 @@ test('left alone: the Sorcerer King takes the runesmiths, and Gondo goes to E-Ra
   assert.ok(!divergences(S).some((d) => d.id === 'feo_berkana'));
 });
 
-test('put to you in Feo Jera, and to whoever knows Gondo', () => {
+test('put to you wherever you are: near it in Feo Jera, and told why if you know Gondo', () => {
   const g = makeGame(), S = g.S, ev = EVENT_BY_ID.dwarf_visit;
   assert.equal(ev.abroad, 'dwarves');
   assert.equal(INVOLVES.dwarf_visit(g), null);
@@ -102,10 +102,14 @@ test('put to you in Feo Jera, and to whoever knows Gondo', () => {
   assert.match(INVOLVES.dwarf_visit(g), /Gondo/);
   assert.match(ev.tease(g, null), /quagoa/);
   until(g, ev.t - 50 * 60);
-  assert.notEqual(dueSoon(g, S.t)?.ev.id, 'dwarf_visit', 'not in the borderlands');
+  const far = dueSoon(g, S.t);
+  assert.equal(far?.ev.id, 'dwarf_visit', 'in the borderlands: put to you all the same (the Chronicle opens on it)');
+  assert.equal(far.near, false);
+  assert.match(far.how, /Gondo/);
   inFeo(g);
   g.player.body.pos.x = Y.x + 20; g.player.body.pos.z = Y.z;
   assert.equal(dueSoon(g, S.t)?.ev.id, 'dwarf_visit');
+  assert.equal(dueSoon(g, S.t).near, true, 'by the yard: asked there');
 });
 
 test('stand in the line: a real fight, the garrison and two Death Knights against the quagoa where they stand', () => {
@@ -154,7 +158,7 @@ test('Gondo asks you what you would do: go, come to your guild, or stay if he tr
   assert.match(g.asked.text, /What would you do/);
   assert.equal(g.asked.opts.length, 2, 'no guild of yours to offer');
   choose(g, /Go with him/);
-  until(g, at(180));
+  until(g, at(181)); // past the time it waits for you to be asked (director.js HOLD)
   assert.equal(outcome(g.S, 'feo_berkana'), 'story');
   assert.equal(g.S.npcs.gondo.place, 'erantel');
   assert.equal(g.S.npcs.gondo, n, 'the same Gondo, moved');
@@ -163,13 +167,13 @@ test('Gondo asks you what you would do: go, come to your guild, or stay if he tr
   pick(h, /Keep back/); after(h, s);
   choose(h, /Stay/);
   assert.match(h.asked.text, /10\/25/);
-  until(h, at(180));
+  until(h, at(181)); // past the time it waits for you to be asked (director.js HOLD)
   assert.equal(outcome(h.S, 'feo_berkana'), 'story');
   // stay, trusted: he stays in Feo Jera, and the runesmiths go without him
   const k = makeGame(); gondo(k, 30); const t = yard(k);
   pick(k, /Keep back/); after(k, t);
   choose(k, /Stay/);
-  until(k, at(180));
+  until(k, at(181)); // past the time it waits for you to be asked (director.js HOLD)
   assert.equal(outcome(k.S, 'feo_berkana'), 'stayed');
   assert.equal(k.S.npcs.gondo.place, 'dwarves');
   assert.ok(k.S.chronicle.some((c) => /Guided by a dwarf of Feo Jera/.test(c.text)));
@@ -180,7 +184,7 @@ test('Gondo asks you what you would do: go, come to your guild, or stay if he tr
   pick(m, /Keep back/); after(m, u);
   choose(m, /Come to my guild/);
   assert.ok(m.S.npcs.gondo.guildNPC);
-  until(m, at(180));
+  until(m, at(181)); // past the time it waits for you to be asked (director.js HOLD)
   assert.equal(outcome(m.S, 'feo_berkana'), 'gondo_yours');
   assert.ok(m.S.npcs.gondo.guildNPC && !m.S.flags['gondo.sorcerer'], 'still of your guild, not the Sorcerer King\'s');
 });

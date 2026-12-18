@@ -392,7 +392,7 @@ test('an event is put to you before it happens: carry on and it goes by without 
   }
 });
 
-test('Six Arms in the royal capital: put to you only on its streets and once the brothel raid is over; you see it only near the warehouse', async () => {
+test('Six Arms in the royal capital: put to you once the brothel raid is over, near it or not; you see it only near the warehouse', async () => {
   const { dueSoon, EVENT_BY_ID } = await import('../js/sim/director.js');
   const { LIVE } = await import('../js/sim/live_events.js');
   const ev = EVENT_BY_ID.six_arms, raid = EVENT_BY_ID.brain_raid;
@@ -402,21 +402,25 @@ test('Six Arms in the royal capital: put to you only on its streets and once the
   g.scenes = { active: null, clearActors() {}, start(id) { started.push(id); return false; } };
   until(g, at(57, 20.5));
   g.mode = 'explore';
-  assert.notEqual(dueSoon(g, at(57, 21.3))?.ev.id, 'six_arms', 'not put to you in the borderlands');
+  assert.notEqual(dueSoon(g, at(57, 21.3))?.ev.id, 'six_arms', 'not before the brothel raid is over, in the borderlands either');
   g.S.abroad = { region: 'capital' }; g.city = { region: 'capital', gen: { placeAt: () => 'capital', regionName: () => 'Re-Estize', flagged: () => [] } };
   assert.notEqual(dueSoon(g, at(57, 20.9))?.ev.id, 'six_arms', 'not before the brothel raid is over');
   g.player.body.pos.x = 30; g.player.body.pos.z = 40; // across the city from the warehouse
   until(g, at(57, 21.05));
   assert.equal(how(g, 'brain_raid'), 'story');
   assert.deepEqual(started, ['brain_raid'], 'the brothel raid is seen anywhere in the city');
-  assert.equal(dueSoon(g, g.S.t), null, 'across the city, and no part of it: not put to you');
+  const far = dueSoon(g, g.S.t);
+  assert.equal(far?.ev.id, 'six_arms', 'across the city: put to you all the same (the Chronicle opens on it)');
+  assert.equal(far.near, false);
+  assert.equal(far.how, null, 'and no part of it: no reason to give');
   g.setFlag('raid.joined', 1);
   const due = dueSoon(g, g.S.t);
-  assert.equal(due?.ev.id, 'six_arms', 'you went into the brothel with them: you hear of it');
-  assert.match(due.how, /brothel/);
+  assert.equal(due?.ev.id, 'six_arms');
+  assert.match(due.how, /brothel/, 'you went into the brothel with them: told why it concerns you');
   g.setFlag('raid.joined', 0);
   g.player.body.pos.x = 150; g.player.body.pos.z = 150;
-  assert.equal(dueSoon(g, g.S.t)?.how, null, 'in the warehouses\' part of the city: near enough');
+  assert.equal(dueSoon(g, g.S.t)?.near, true, 'in the warehouses\' part of the city: near enough, asked there');
+  assert.equal(dueSoon(g, g.S.t).how, null);
   assert.match(ev.tease(g, null), /warehouse/);
   g.S.eventSkip = { six_arms: g.S.t };
   g.player.body.pos.x = 30; g.player.body.pos.z = 40;
@@ -461,7 +465,7 @@ test('Six Arms in the royal capital: put to you only on its streets and once the
   assert.equal(shown.length, 0);
 });
 
-test('an event is put to you only if it concerns you: near enough to see it, or part of it by the story, by your people, by what you carry or by what you have done', async () => {
+test('an event is put to you wherever you are; far off, you are told if it concerns you: by the story, by your people, by what you carry or by what you have done', async () => {
   const { dueSoon, EVENT_BY_ID, vicinity } = await import('../js/sim/director.js');
   const { INVOLVES, LIVE } = await import('../js/sim/live_events.js');
   const { PLACES } = await import('../js/world/geo.js');
@@ -471,10 +475,14 @@ test('an event is put to you only if it concerns you: near enough to see it, or 
   until(g, at(1, 9.5));
   g.mode = 'explore';
   // the raid on Carne at 10:00: far off on the road, nothing; near Carne, asked
-  assert.equal(dueSoon(g, g.S.t), null, 'far away and none of yours there');
+  const f = dueSoon(g, g.S.t);
+  assert.equal(f?.ev.id, 'carne_raid', 'far away: put to you all the same (the Chronicle opens on it)');
+  assert.equal(f.near, false);
+  assert.equal(f.how, null, 'and none of yours there: no reason to give');
   const def = EVENT_BY_ID.carne_raid.live(g, null);
   g.player.body.pos.x = PLACES.carne.x + vicinity(def) - 10; g.player.body.pos.z = PLACES.carne.z;
   assert.equal(dueSoon(g, g.S.t)?.ev.id, 'carne_raid');
+  assert.equal(dueSoon(g, g.S.t).near, true, 'near: asked there');
   assert.equal(dueSoon(g, g.S.t).how, null, 'near: no other reason needed');
   // far again, but Enri travels with you: asked, and told why
   g.player.body.pos.x = 1000; g.player.body.pos.z = 20;
@@ -491,12 +499,12 @@ test('an event is put to you only if it concerns you: near enough to see it, or 
   g.S.origin = 'carne';
   assert.match(dueSoon(g, g.S.t)?.how || '', /living at the forest/);
   g.S.origin = 'road';
-  assert.equal(dueSoon(g, g.S.t), null);
+  assert.equal(dueSoon(g, g.S.t)?.how, null);
   // what you carry: the Crown of Wisdom puts the Dance of Death to you from anywhere
   const h = makeGame();
   until(h, at(6, 20.2));
   h.mode = 'explore';
-  assert.notEqual(dueSoon(h, h.S.t)?.ev.id, 'dance_of_death');
+  assert.equal(dueSoon(h, h.S.t)?.how ?? null, null);
   h.S.inv.push({ id: 'crown_wisdom', n: 1 });
   const dd = dueSoon(h, h.S.t);
   assert.equal(dd?.ev.id, 'dance_of_death');
@@ -504,11 +512,13 @@ test('an event is put to you only if it concerns you: near enough to see it, or 
   // what you have done: heard of the lights in the cemetery
   h.S.inv.pop(); h.S.heard.cemetery_lights = h.S.t;
   assert.match(dueSoon(h, h.S.t)?.how || '', /lights in the cemetery/);
-  // and the prompt says why
+  // far off, the Chronicle opens on it, and says why
   const { Live } = await import('../js/game/live.js');
-  let asked = null;
-  h.ui.choice = (text) => { asked = text; };
+  let opened = null;
+  h.ui.openChronicle = (id, why) => { opened = [id, why]; };
   h.live = new Live(h);
   h.live.check();
-  assert.match(asked, /You hear of it because you heard about the lights in the cemetery\./);
+  assert.equal(opened?.[0], 'dance_of_death');
+  assert.match(opened[1], /you heard about the lights in the cemetery/);
+  assert.ok(h.S.eventAsked.dance_of_death != null, 'asked once');
 });

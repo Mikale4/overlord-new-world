@@ -123,6 +123,37 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The Chronicle** (owner's design: "the clock keeps running and events pop up for you to join or skip"). There is
+  no separate story clock: events come at their canon times.
+  - director.js:
+    - askable(G, ev) is the old dueSoon filter, minus nearness.
+    - dueSoon now returns due events wherever you are: { ev, why, start, def, how, near }. `how` is the INVOLVES
+      reason when you are not near.
+    - HOLD = 12: runDirector holds an untouched, askable event for up to 12 h past its time while G.asks() (a game
+      with a ui and live), so a player who is busy (fight, Tomb, road) is still asked once free.
+    - Headless tests have no `live`, so nothing is held there. The feojera test now runs to day 181 for that reason.
+  - live.js check(): near → the old ask(); far → ui.openChronicle(id, how). askCine() does the same for cine world
+    events (god_battle now carries `cine: DUEL_EVENT`).
+  - sim/chronicle.js:
+    - storyNodes(G): state done/now/next/later, open, barred (from cineWorld.verdictOf).
+    - sideNodes(G): Wise King, Brain, Zenberu while their door is open.
+    - travelSecs: 700 blocks/h on foot, 1400 riding, minimum 5 min. aboutTime, landAt.
+  - game.js:
+    - chronicleBusy, chronicleGo (instant, into a foreign city via chronicleMove), chronicleCine.
+    - chronicleNext (solo: waitUntil start − 15 min, then go).
+    - chronicleTravel (waitUntil the walk's time; co-op instant), chronicleAbroad (edge walk, then journey),
+      chronicleHome.
+    - waitUntil(t, label, done) advances the clock in 2-hour steps.
+    - Rest wakes you when an event is due; the sharedSleep check skips while the Chronicle is busy.
+  - ui.js tab_chronicle (key N, after Map): ask card (Go there now / Let it happen without me / Decide later, plus
+    "You hear of it because …"), map, selection card, story list. The World tab's old "Chronicle" heading is now
+    "News".
+  - Co-op: everyone online is asked, no vote, the first to go has it (coopstory).
+  - Tests: tests/chronicle.test.mjs. events.test.mjs and feojera.test.mjs were updated to the asked-anywhere rule.
+- **Emptied lake** (this game's own): director.js lakeEmpty(G) is true when ≤25% of the five tribes' lizardmen (6+
+  known) are alive and free. zaryusu_duel, lizard_first and lizard_second then take the 'lake_empty' branch
+  (emptyLake: flag lake.emptied, chronicle, rumour). lizard_second sets nazarick.lake_asked, and adds +30 heat if
+  flag lake.killer is set (dialogue.js startNPCFight sets it when you kill a lake lizardman).
 - **Rimuru and Frieren into your guild or lair** (owner: "they can be in my party but I can't send them to my guild or
   lair"; Frieren's three-day trip must not count). game.js guestJoinErr(id, where) / guestJoin(id, where, stay):
   from the party or the wild, guild or lair (lair needs a bed); Frieren with n.until set is refused. Sets guildNPC

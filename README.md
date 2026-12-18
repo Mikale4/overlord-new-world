@@ -55,8 +55,8 @@ Tests (Node 20+): `npm test` (or `node --test tests/*.test.mjs`)
 | Jump | Space | ⤒ |
 | Talk / use / gather; get on and off your horse | E or Enter | ✋ |
 | Dialogue options | click or 1–9 | tap |
-| Menu (character, inventory, party, quests, journal, map, world, people, guild, system) | Tab or Esc (Backspace closes a window too) | ☰ |
-| Character / Inventory / Quests / Map | C / I / J / M | from ☰ |
+| Menu (character, inventory, party, quests, journal, map, Chronicle, world, people, guild, system) | Tab or Esc (Backspace closes a window too) | ☰ |
+| Character / Inventory / Quests / Map / Chronicle | C / I / J / M / N | from ☰ |
 | Wait or rest | T | ◷ |
 | Lantern | L | — |
 
@@ -236,24 +236,28 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **What is this game's own:** who goes and who leaves, how many die or come back, the days it takes, what
     happens to prices, and the guild without Ainzach.
   - **An older save** loaded after a span has come and gone closes it quietly and changes nobody.
-- **Seeing the story's events as they happen.** About an hour before an event you could see (some have a longer
-  lead), the game stops and asks, but only if the event concerns you (sim/live_events.js INVOLVES):
-  - you are near where it happens (within two and a half times the distance that counts as being there, and never
-    less than 150 paces), or
-  - you are part of it by the story (you started out at Carne's forest edge, or by the great lake; you serve in the
-    army at Katze; Clementine knows your face), or
-  - someone travelling with you or of your guild is part of it (Enri or another of Carne's people for the raid on
-    Carne; Nfirea or the Swords of Darkness for the herb trip and the night at the shop; Brain for the cave, Six
-    Arms and Katze; a lizardman of the lake for its two battles), or
-  - you carry something it turns on (the Crown of Wisdom, for Clementine's night and the Dance of Death), or
-  - you have done what lets you be part of it (you were at Carne when the knights came, for the Sunlight Scripture;
-    you know Nfirea, for the herb trip; you heard about the lights in the cemetery; you crossed swords with the
-    Death Contract; you went into the brothel with Sebas and Climb, for Six Arms; your guild rank, for Momon at the
-    inn and the battle in the forest; the Green Claw count you a friend; you know Hekkeran or Arche of Foresight, or
-    rode out of Arwintar with the workers, or serve the Tomb, for the workers' raid).
+- **Seeing the story's events as they happen.** The clock runs as it always does, and the story's events come at
+  their times. About an hour before one you could see (some have a longer lead), you are asked, wherever you are:
+  - **Near it** (within two and a half times the distance that counts as being there, and never less than 150
+    paces), the game stops and asks there, as below.
+  - **Anywhere else**, the **Chronicle** opens on it (below): go, and it takes you there at once, with no time
+    passing on the way; or let it happen without you; or decide later (it goes on without you if you are not there).
+  - **Busy when it comes** (in a fight, a scene, the Tomb, on the long road, riding with a wagon), you are asked
+    once you are free, for up to 12 hours after its time; after that it has gone on without you.
+  - When it also concerns you, you are told why (sim/live_events.js INVOLVES):
+    - you are part of it by the story (you started out at Carne's forest edge, or by the great lake; you serve in the
+      army at Katze; Clementine knows your face), or
+    - someone travelling with you or of your guild is part of it (Enri or another of Carne's people for the raid on
+      Carne; Nfirea or the Swords of Darkness for the herb trip and the night at the shop; Brain for the cave, Six
+      Arms and Katze; a lizardman of the lake for its two battles), or
+    - you carry something it turns on (the Crown of Wisdom, for Clementine's night and the Dance of Death), or
+    - you have done what lets you be part of it (you were at Carne when the knights came, for the Sunlight Scripture;
+      you know Nfirea, for the herb trip; you heard about the lights in the cemetery; you crossed swords with the
+      Death Contract; you went into the brothel with Sebas and Climb, for Six Arms; your guild rank, for Momon at the
+      inn and the battle in the forest; the Green Claw count you a friend; you know Hekkeran or Arche of Foresight,
+      or rode out of Arwintar with the workers, or serve the Tomb, for the workers' raid).
 
-  When it is not just that you are near, the prompt says why you hear of it. Which reason counts for which event is
-  this game's own. The choices are:
+  Which reason counts for which event is this game's own. Asked near it, the choices are:
   - **Take part** (or **Stay and take part** if you are already there): you hurry there, the time passing on the
     way, and it plays out around you on the game clock. Its people walk in and talk (their lines show as subtitles
     at the bottom of the screen), the fighting is real fighting you can join, and its choices come at its turning
@@ -267,9 +271,26 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     and the Wise King of the Forest, the night at the Bareare shop, the Dance of Death, Shalltear at the Death
     Contract's cave, both lizardmen battles, the Six Arms night in the royal capital
     and the Katze Plains, and the workers setting out from Arwintar and going into the Tomb.
-  - An event in a foreign city (the Six Arms night, and the workers setting out from Arwintar) is put to you only while you are on that city's
-    streets, and one of the borderlands only while you are in the borderlands. An event that comes after another
-    is not put to you until that one is over.
+  - An event in a foreign city (the Six Arms night, the workers setting out from Arwintar, the Sorcerer King in Feo
+    Jera) is put to you wherever you are too: the Chronicle takes you into that city. An event that comes after
+    another is not put to you until that one is over.
+- **The Chronicle** (menu tab, or N; sim/chronicle.js, this game's own). The story of Ainz Ooal Gown as a map of
+  where and when its events happen, and a way to get there:
+  - **The story's events** are marks on the borderlands map at their places (an event in another land is drawn at
+    that land's road end): red is now, gold is next, brown has happened (brighter where you were there). Spoilers
+    off (System), what is to come after the next one is not named. Under the map, the whole story in order.
+  - **Go there now:** to an event that is due or going on, at once, with no time passing on the way (into a foreign
+    city if it happens there).
+  - **Go to the next one now** (by yourself only): the time until it passes, and you are there a little before it
+    begins. In a shared world the clock is everyone's, so it comes at its time; you can travel to where it happens.
+  - **Travel** to anything else on it: people whose door is still open (green diamonds: Brain at the Hillside Cave
+    until Shalltear comes there, the Wise King of the Forest until Momon comes for it, Zenberu at Dragon Tusk until
+    the lizardmen are subjugated), your quests (numbered circles), places you have been (squares), and the lands
+    beyond the map (blue triangles). There is no walk, but the time the walk would take passes (a hurried 700 paces
+    an hour on foot, twice that riding your horse; a land beyond the map takes its days on the road, your rations,
+    and maybe trouble on the way, as a journey always has). In a shared world travel happens at once, as all travel
+    there does.
+  - Not from inside the Tomb, on the long road, in a fight or a scene, while riding with a wagon, or from your land.
   - The staging and every line spoken in them are this game's, written to the story's events; none is quoted.
 - **Ainz versus Shalltear** starts at 9 PM on Day 15 in the northern Great Forest of Tob (585, 128).
   Travel there on foot or horseback. Level 40 is required. Aura and Mare admit Trusted Agents and
@@ -2209,9 +2230,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     player instead of vanishing. Groups at places (a camp, a lair's guards) stand where they always stand on every
     game, and a group one player beat there is gone for all. A guild contract's groups and raiders on your land stay
     yours alone.
-  - **The story's events, for whichever player is there** (`js/game/coopstory.js`). Every player is asked before an
-    event near them, as in solo (Take part or Carry on; there is no letting the time pass). The first to choose Take
-    part has it: it plays out on their game, its people and its choices, and the others are no longer asked about
+  - **The story's events, for whichever player is there** (`js/game/coopstory.js`). Every player online is asked about
+    each event, wherever they are, as in solo: near it, Take part or Carry on (there is no letting the time pass);
+    anywhere else, the Chronicle opens on it, and Go there now takes them there at once. Each decides for themselves;
+    there is no vote. The first to choose Take part (or Go) has it: it plays out on their game, its people and its choices, and the others are no longer asked about
     it. An event that comes with nobody having chosen it plays out for the host if the host is there, or else for
     another player who is there; with nobody there it happens unseen, as in solo. What came of it (who lived, what
     burned, how the story goes on) is the whole world's; what a player was given or how they are regarded is theirs.
@@ -3135,6 +3157,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   If Zaryusu wins, the Dragon Tusk join the alliance. If he loses, Zenberu hauls him up, the two of them walk back
   out along the causeway, and the Dragon Tusk keep to their own marsh: two days later they fight the first army
   alone, and the chronicle says so. If Zaryusu is dead or out with you, nobody comes to ask them, and they stay apart.
+  - **An emptied lake** (this game's own). If three in four of the lake's lizardmen (the five tribes) are dead, or
+    gone with you, to your guild or to your lair, before the story reaches them, there is nobody to make an alliance
+    with: the duel at the Dragon Tusk does not happen, the first army marches in and finds the villages empty, and
+    turns back. When Cocytus comes to take the lake, he finds an empty marsh, and the Great Tomb wants to know who
+    got there first. If you killed lizardmen of the lake with your own hands, the Tomb's heat on you rises
+    (by 30 of 100). The chronicle and the rumours say the villages are empty.
   - **Canon** (the novels' volume 4; *Overlord II* episodes 4 and 5): Zaryusu goes to the Dragon Tusk with Crusch to
     bring them into the alliance; Zenberu will have it only if Zaryusu beats him one on one; Zaryusu, the weaker,
     wins with Frost Pain's cold, Zenberu yields and becomes his friend, and the Dragon Tusk join

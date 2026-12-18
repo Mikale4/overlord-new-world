@@ -123,6 +123,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **One Take all in a chest** (owner: "only one take all button, and it takes all of the contents"). ui.js openChest:
+  the per-section "Take all" buttons are gone; one `data-takeall` beside "In the chest" takes coin and every stack,
+  one steal() for the total, a toast of what was taken, and shuts a chest that isn't yours (o.mine keeps it open).
+  Stack buttons read "Take 1" / "Take N" (and "Store 1" / "Store N"); the pack side keeps "Store all" per section.
 - **XP by each member's own level** (owner: level 4 with Rimuru and Frieren, killed the mine's troll, no level). The
   level factor (1 + 0.12 × (foe lvl − L), 0.1..2.5) used the party's AVERAGE level, so Frieren (65) cut everyone to
   ~25%. game.js battleXP(kills, L, o) now pays each by their own L (totalLevel + pendingLevels); xpEach() for the

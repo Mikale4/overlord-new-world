@@ -1469,7 +1469,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - Tests: `tests/felling.test.mjs`.
 - A chest's screen sorts what is in it, and what is in your pack beside it when the chest is yours, into sections:
   weapons, armour and clothing, potions, food and drink (raw meat too), herbs, hides, ore and stone, magic and books,
-  tools, other goods. Each stack takes or stores one at a time or all at once, and each section all at once.
+  tools, other goods. Each stack takes or stores one at a time or the whole stack. One **Take all** at the top of the
+  chest takes everything in it, coin included, in one go (one theft, if the chest is someone else's); a chest that
+  isn't yours then shuts, and a toast says what you took. Your pack's side stores a whole section at once.
 - **Your pack in compartments** (Inventory tab). A row of kinds, each with how many pieces: weapons, armour, shields,
   headgear, gloves, boots, cloaks, trinkets, potions and food, scrolls, books, tools, materials, quest items. All
   shows every kind folded shut with its count and the first few names; a kind opens split into groups that each fold

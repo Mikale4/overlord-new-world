@@ -3260,14 +3260,15 @@ export class UI {
     this.bind(m, '[data-ns]', (d) => { if (NZ.nazSell(S, d.ns, S.t)) g.sfx('coin'); this.openNazTrade(npc); });
   }
   // A chest: what is in it and what is in your pack (when it is yours to store in), each split into sections by the
-  // kind of thing, with "1" and "all" for a stack and "all" for a whole section.
+  // kind of thing, with "1" and the whole count for a stack. The chest has one "Take all" for everything in it, coin
+  // included; your pack has "Store all" for a whole section.
   openChest(chest, o) {
     const g = this.g, S = g.S;
     const sects = (stacks, verb, attr) => SOC.STORE_SECTIONS.map(([k, name]) => {
       const here = stacks.filter((s) => SOC.storeSection(s.id) === k);
       if (!here.length) return '';
       const n = here.reduce((a, s) => a + s.n, 0);
-      return `<div class="csec"><div class="csec-h"><b>${name}</b> <small>${n}</small><button class="btn mini" data-${attr}sec="${k}">${verb} all</button></div>${here.map((s) => { const key = s.col ? `${s.id}#${s.at}` : s.id; return `<div class="item"><b>${esc(s.col ? TL.garmentLabel(s.id, s.col) : ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><span class="row">${s.n > 1 ? `<button class="btn mini" data-${attr}1="${key}">${verb} 1</button>` : ''}<button class="btn mini" data-${attr}="${key}">${s.n > 1 ? verb + ' all' : verb}</button></span></div>`; }).join('')}</div>`;
+      return `<div class="csec"><div class="csec-h"><b>${name}</b> <small>${n}</small>${attr === 'put' ? `<button class="btn mini" data-putsec="${k}">${verb} all</button>` : ''}</div>${here.map((s) => { const key = s.col ? `${s.id}#${s.at}` : s.id; return `<div class="item"><b>${esc(s.col ? TL.garmentLabel(s.id, s.col) : ITEMS[s.id].name)}${s.n > 1 ? ' ×' + s.n : ''}</b><span class="row">${s.n > 1 ? `<button class="btn mini" data-${attr}1="${key}">${verb} 1</button>` : ''}<button class="btn mini" data-${attr}="${key}">${s.n > 1 ? `${verb} ${s.n}` : verb}</button></span></div>`; }).join('')}</div>`;
     }).join('');
     // the pack's stacks, one line a kind (unstackable things you carry several of are counted together); a garment in
     // colours of its own has a line of its own, and keeps them in the chest (rpg/character.js GARMENT_COLS)
@@ -3282,7 +3283,7 @@ export class UI {
     const m = this.open('wide', `<h2>${o.store ? `The land's store <small>${EST.storeUsed(S)} of ${EST.storeCap(S)} places taken · what your people make comes here, and building takes its timber, stone and iron from here</small>` : `Chest${o.owned ? ` <small>belongs to ${esc(o.owner.name)}</small>` : o.mine ? ' <small>yours</small>' : ''}`}</h2>
       ${o.owned ? '<p class="warn">Taking anything from here is theft.</p>' : ''}
       ${chest.lootedBy === 'frieren' ? `<p class="muted">Frieren opened this chest${chest.lootedDay ? ' on Day ' + chest.lootedDay : ''}.</p>` : ''}
-      <div class="chest-panes"><div><h3>In the chest</h3>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
+      <div class="chest-panes"><div><div class="chest-h"><h3>In the chest</h3>${chest.coin || box.length ? '<button class="btn primary" data-takeall>Take all</button>' : ''}</div>${chest.coin ? `<div class="item"><b>${fmtCoins(chest.coin)}</b><button class="btn mini" data-coin>Take</button></div>` : ''}${sects(box, 'Take', 'take') || (chest.coin ? '' : '<p class="muted">Empty.</p>')}</div>
       ${o.mine ? `<div><h3>Your pack</h3>${sects(pack, 'Store', 'put') || '<p class="muted">Nothing to store.</p>'}</div>` : ''}</div>
       <div class="row"><button class="btn" data-close>Close</button></div>`);
     const steal = (val) => { if (o.owned) { CH.addKarma(S.player, -3); CH.addDeed(S.player, 'thefts', 1); g.crime('theft', g.placeAt() || o.owner.place, o.owner, 'stole from their chest', Math.max(20, Math.round(val))); } };
@@ -3304,7 +3305,16 @@ export class UI {
     this.bind(m, '[data-coin]', () => { S.coin += chest.coin; steal(chest.coin); chest.coin = 0; again(); });
     this.bind(m, '[data-take1]', (d) => { steal(take(d.take1, 1)); again(); });
     this.bind(m, '[data-take]', (d) => { steal(take(d.take, Infinity)); again(); });
-    this.bind(m, '[data-takesec]', (d) => { let v = 0; for (const s of [...chest.items]) if (SOC.storeSection(s.id) === d.takesec) v += s.col ? take(`${s.id}#${chest.items.indexOf(s)}`, 1) : take(s.id, Infinity); steal(v); again(); });
+    // everything in the chest, coin and all, as one theft if it is someone else's; a chest that isn't yours shuts after
+    this.bind(m, '[data-takeall]', () => {
+      const got = [...(chest.coin ? [fmtCoins(chest.coin)] : []), ...box.map((s) => `${s.col ? TL.garmentLabel(s.id, s.col) : ITEMS[s.id].name}${s.n > 1 ? ' ×' + s.n : ''}`)];
+      let v = chest.coin || 0;
+      S.coin += v; chest.coin = 0;
+      for (const s of [...chest.items]) if (chest.items.includes(s)) v += s.col ? take(`${s.id}#${chest.items.indexOf(s)}`, 1) : take(s.id, Infinity);
+      steal(v); g.sfx('coin');
+      this.toast(`You took ${got.length > 5 ? got.slice(0, 5).join(', ') + ` and ${got.length - 5} more` : got.join(', ')}.`, 3500);
+      if (o.mine) again(); else this.close();
+    });
     this.bind(m, '[data-put1]', (d) => { put(d.put1, 1); again(); });
     this.bind(m, '[data-put]', (d) => { put(d.put, Infinity); again(); });
     this.bind(m, '[data-putsec]', (d) => { for (const s of [...S.inv]) if (ITEMS[s.id]?.type !== 'quest' && SOC.storeSection(s.id) === d.putsec && S.inv.includes(s)) put(s.col ? `${s.id}#${S.inv.indexOf(s)}` : s.id, Infinity); again(); });

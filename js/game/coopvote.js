@@ -1,22 +1,26 @@
 // Votes in a co-op world (docs/ONLINE.md, The host and votes). The host can ask for changes to the world itself, never
 // to another player's character or to what they own, and each passes only with a majority of the world's other
 // members voting yes (online and in the world to vote):
-//   - turning the world back to one of the last dawns (up to 7 days): the date and the story go back, nobody's
-//     progress does;
+//   - turning the world back to any dawn since it began, back to its first morning on Day 1: the date and the story
+//     go back, nobody's progress does, and whoever has died since lives again;
 //   - the clock's speed;
 //   - removing a member from the world (their character leaves with them, kept on their device).
 // A majority of *all* the other members, not only of those online (with 4 others, 3 must vote yes), so a host cannot
 // wait until only one friend is on. A member being removed has no vote on it.
 //
-// The dawns: every player's game keeps the shared world as it was at each dawn of the last 7 days (and when they first
-// played it), on their own device: the latest whole, each before it as what changed from it to the next. With each,
+// The dawns: every player's game keeps the shared world as it was at every dawn since they first played it (and that
+// first time), on their own device: the latest whole, each before it as what changed from it to the next. With each,
 // the player's own standing with the factions, which a rewind sets back on each player's game from their own copy.
+// The world's first morning (Day 1, as a new world begins) can always be gone back to: a device that never kept it
+// builds it as a new game does (Game.startingWorld).
 import * as CS from './coopsync.js';
 import * as LS from './localsave.js';
-import { HOUR, dayOf, fmtDay, fmtClock } from '../sim/time.js';
+import { HOUR, START_TIME, dayOf, fmtDay, fmtClock } from '../sim/time.js';
 
 const { SEP } = CS;
-export const SNAP_DAYS = 7;
+// Every dawn is kept: only a device with no room left lets the oldest go (CoopVote.store), and the first morning can
+// be built again even then.
+export const SNAP_DAYS = Infinity;
 const DAWN = 6 * HOUR;
 export const VOTE_MS = 120000;
 export const SPEEDS = [10, 20, 30];
@@ -43,8 +47,10 @@ const top = (p) => { const i = p.indexOf(SEP); return i < 0 ? p : p.slice(0, i);
 const pid = (p) => p.split(SEP)[1];
 
 // The shared world turned back: cur and past are indexes (coopsync.js index) of now and of the dawn. people: S.npcs
-// now (to see who stays as they are). What comes back is the index of the world as it will be.
-export function rewound(cur, past, people = {}) {
+// now (to see who stays as they are); t: the dawn's time. What comes back is the index of the world as it will be.
+// Whoever died or was lost after that dawn is back: the story's people as they were then, and the players' own people
+// (who stay as they are now) alive again where they are. Someone already dead at that dawn stays dead.
+export function rewound(cur, past, people = {}, t = null) {
   const kept = new Set();
   for (const p of cur.keys()) {
     if (top(p) !== 'npcs') continue;
@@ -64,7 +70,31 @@ export function rewound(cur, past, people = {}) {
     const k = top(p);
     if (KEEP.has(k) || (k === 'npcs' && kept.has(pid(p)))) out.set(p, v);
   }
+  for (const id of kept) {
+    const n = people[id], pre = 'npcs' + SEP + id + SEP;
+    // a recruit who stays with a player stays recruited: the story does not send them back out to be met again
+    const joined = n?.story && (n.guildNPC || n.lairNPC) ? 'flags' + SEP + n.story + '.joined' : null;
+    if (joined && cur.has(joined)) out.set(joined, cur.get(joined));
+    if (t == null || out.get(pre + 'alive') !== 'false') continue;
+    const when = out.has(pre + 'deathT') ? JSON.parse(out.get(pre + 'deathT')) : null;
+    if (typeof when !== 'number' || when < t) continue; // (dead before that dawn, or let go rather than killed)
+    out.set(pre + 'alive', 'true');
+    out.delete(pre + 'deathCause'); out.delete(pre + 'deathT');
+    if (n?.story) { out.delete('flags' + SEP + n.story + '.dead'); }
+  }
   return out;
+}
+// (each player's game, after a rewind) The people of yours who died or were lost (left your lair, were driven out,
+// scattered) and are back in the world: your record of them as gone is let go. Returns their ids (Game.reviveFallen
+// puts them back where they served).
+export function reviveOwn(S) {
+  const back = [];
+  for (const [id, m] of Object.entries(S.made || {})) {
+    if (!m?.gone || S.npcs?.[id]?.alive === false || !S.npcs?.[id]) continue;
+    delete m.gone;
+    back.push(id);
+  }
+  return back;
 }
 // An index as a whole world to take in (coopsync.js applyWhole).
 export function shareOf(idx) {
@@ -181,7 +211,20 @@ export class CoopVote {
     if (!force && st?.latest && st.latest.day >= dawnOf(S.t)) { this.seen = { id: S.coop.id, day: st.latest.day }; return; }
     this.store(takeSnap(st, S, this.C.edits()));
   }
-  dawns() { return dawns(this.load()).filter((d) => d.t < this.S.t - 60); }
+  // newest first; the world's first morning too, when this device never kept it and the game can build it
+  dawns() {
+    const out = dawns(this.load()), first = dawnOf(START_TIME);
+    if (this.g.startingWorld && !out.some((d) => d.day === first)) out.push({ day: first, t: START_TIME, first: true });
+    return out.filter((d) => d.t < this.S.t - 60);
+  }
+  // The world at a dawn: kept on this device, or the first morning built as a new world begins (Game.startingWorld:
+  // its people, story and markets as new; the land as it is now, for what players have dug and built is theirs).
+  pastAt(st, day) {
+    const kept = atDawn(st, day);
+    if (kept || day !== dawnOf(START_TIME) || !this.g.startingWorld) return kept;
+    const W = this.g.startingWorld();
+    return { idx: CS.index(W, this.C.edits()), t: START_TIME, factions: W.factions, first: true };
+  }
 
   // ------------------------------------------------------------------ who votes
   voters(kind, arg) {
@@ -290,9 +333,9 @@ export class CoopVote {
       return;
     }
     this.rewindTo = null; this.waitSaid = false;
-    const st = this.load(), past = atDawn(st, day);
+    const st = this.load(), past = this.pastAt(st, day);
     if (!past) { C.say({ sys: 'That dawn is not kept on the host\'s device any more: the world stays as it is.' }); return; }
-    const res = rewound(CS.index(S, C.edits()), past.idx, S.npcs);
+    const res = rewound(CS.index(S, C.edits()), past.idx, S.npcs, past.t);
     const epoch = (S.coopRewind || 0) + 1;
     CS.applyWhole(S, shareOf(res));
     S.coopRewind = epoch;
@@ -313,6 +356,9 @@ export class CoopVote {
     S.lastDay = dayOf(S.t); S.lastHour = Math.floor((S.t % 86400) / 3600);
     g.simAcc = 0;
     if (past?.factions) S.factions = JSON.parse(JSON.stringify(past.factions));
+    // your own people who died since then are alive again in the world: back where they served
+    const back = reviveOwn(S);
+    if (back.length) g.reviveFallen?.(back);
     // (the events after that dawn are still to come: you are asked about them again)
     for (const [id, t] of Object.entries(S.eventAsked || {})) if (!(t < S.t)) delete S.eventAsked[id];
     for (const id of Object.keys(S.eventJoin || {})) delete S.eventJoin[id];
@@ -321,7 +367,7 @@ export class CoopVote {
   rewoundHere(day) {
     const S = this.S;
     if (!S?.coop) return;
-    const st = this.load(), mine = atDawn(st, day);
+    const st = this.load(), mine = this.pastAt(st, day);
     this.settle(mine ? { factions: mine.factions } : null);
     if (st) this.store(cutAfter(st, day, S, this.C.edits()));
     this.g.ui.toast?.(`The world is turned back to dawn on ${fmtDay(S.t)}.`, 6000);

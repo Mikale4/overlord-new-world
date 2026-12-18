@@ -449,7 +449,7 @@ export function installCoopUI(UI) {
     }
     return `<h3>The world</h3><p class="muted">The clock runs at ${sc}× (a day lasts ${Math.round(1440 / sc)} real minutes).</p>${cur}
       ${C.host ? `<div class="row wrap"><button class="btn small" data-ask="rewind">Turn the world back…</button><button class="btn small" data-ask="speed">Clock speed…</button><button class="btn small" data-ask="remove">Remove a member…</button></div>
-      <p class="muted">Each needs ${others ? `a majority of the world's ${others} other member${others > 1 ? 's' : ''} (${needed(others)}) to vote yes, in the world` : 'nobody else: you are the only member'}. A rewind turns back the date and the story, never anyone's levels, items, coin, companions or what they own.</p>`
+      <p class="muted">Each needs ${others ? `a majority of the world's ${others} other member${others > 1 ? 's' : ''} (${needed(others)}) to vote yes, in the world` : 'nobody else: you are the only member'}. A rewind turns back the date and the story, as far back as Day 1, and brings back whoever has died since; never anyone's levels, items, coin, companions or what they own.</p>`
       : '<p class="muted">The host can ask to turn the world back, change the clock\'s speed, or remove a member. Each needs a majority of all the other members to vote yes.</p>'}`;
   };
   // (the host) what to ask for
@@ -460,8 +460,8 @@ export function installCoopUI(UI) {
     if (kind === 'rewind') {
       const ds = V.dawns(), now = g.S.t;
       if (!ds.length) { this.toast('No dawn is kept yet: this device keeps the world as it is at each dawn (and when you first played it).', 5000); return; }
-      return this.choice('Turn the world back to which dawn? The date, the story, the people and the land go back; everyone keeps their levels, items, coin, companions and what they own.', [
-        ...ds.map((d) => { const h = (now - d.t) / 3600; return { label: `${fmtDay(d.t)}, ${fmtClock(d.t)} (${h < 24 ? `${Math.max(1, Math.round(h))} hour${Math.round(h) > 1 ? 's' : ''} ago` : `${(h / 24).toFixed(1)} days ago`})`, fn: () => ask('rewind', { day: d.day, t: d.t }) }; }), back]);
+      return this.choice('Turn the world back to which dawn? Any since the world began, back to Day 1. The date, the story, the people and the land go back, and whoever has died since lives again (your own people too, back where they served); everyone keeps their levels, items, coin, companions and what they own. (Going back to Day 1 itself leaves the land as it is now.)', [
+        ...ds.map((d) => { const h = (now - d.t) / 3600; return { label: `${fmtDay(d.t)}, ${fmtClock(d.t)} (${h < 24 ? `${Math.max(1, Math.round(h))} hour${Math.round(h) > 1 ? 's' : ''} ago` : `${(h / 24).toFixed(1)} days ago`})${d.first ? ': the world as it began' : ''}`, fn: () => ask('rewind', { day: d.day, t: d.t }) }; }), back]);
     }
     if (kind === 'speed') {
       const sc = C.timeScale();

@@ -496,7 +496,8 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
     a World Item you hold is not back in the Treasury.
   - One-time rewards pay once per player: first-kill and story XP, and a story foe's drops, are not paid again when
     an event is replayed. A one-of-a-kind item drops once per world.
-- **(suggested)** The world keeps a snapshot at each dawn for the last 7 days, so a rewind can go back up to 7 days.
+- **(suggested, then widened by the owner)** The world keeps a snapshot at each dawn. The owner later asked for any
+  dawn back to Day 1, and for the dead and the lost (Clementine among them) to come back: built, see below.
 - **(suggested)** Other host requests, all by vote: the clock speed.
 - **Removing a member from the world**, by vote. Their character leaves with them; it is not deleted.
 - **As built** (`js/game/coopvote.js`, `tests/coopvote.test.mjs`): the co-op panel has a section, The world, with
@@ -506,15 +507,25 @@ In solo, dying ends the game and you load a save. A shared world cannot be loade
   (1 of 1, 2 of 2, 2 of 3, 3 of 4, 5 of 9), and fails as soon as the members still able to vote could not carry it.
   A member being removed has no vote on it. The chat says who asked,
   who voted which way and how it ended.
-  - **Turning the world back.** Every player's game keeps the shared world as it was at each dawn (6 am) of the last
-    7 days, and when they first played it, on their own device (the latest whole, the ones before as what changed
-    from each to the next), with that player's standing with the factions. The host picks one of the dawns its device
-    kept. Once it passes, and as soon as nobody is in a fight, a scene or down, the clock goes back to that dawn, and
+  - **Turning the world back.** Every player's game keeps the shared world as it was at every dawn (6 am) since they
+    first played it, and that first time, on their own device (the latest whole, the ones before as what changed
+    from each to the next), with that player's standing with the factions. Only a device with no room left lets the
+    oldest go. The host picks one of the dawns its device kept, or **the world's first morning, Day 1**, which can
+    always be picked: a device that never kept it builds it as a new game does (`Game.startingWorld`: the roster,
+    factions, nations, relations, markets, teams, rivals and board as new; the land is left as it is now, for what
+    players dug and built is theirs; each player's standing with the factions goes back to a newcomer's). Once it passes, and as soon as nobody is in a fight, a scene or down, the clock goes back to that dawn, and
     with it the story (what has happened and how it came out, the world's flags), the people, the teams, nations,
     markets, rumours and boards, and the blocks of the land. Kept as they are: chests (what came out of them is in
     someone's pack), the canon pieces and World Items taken, seals broken, what players own, the pouches where players
     fell, the clock's speed, and these people: anyone in a player's party, a player's guild or lair people, tenants and players'
-    children, a fiancé(e) or spouse, and anyone who was not there at that dawn. Each player's own character, pack,
+    children, a fiancé(e) or spouse, and anyone who was not there at that dawn.
+    **Whoever died or was lost after that dawn is back** (`rewound`, `reviveOwn`, `Game.reviveFallen`): the story's
+    people as they were then; the players' own people alive again (their death, its cause and the story's
+    `<id>.dead` flag let go), each player's record of them as dead or gone let go, and put back where they served:
+    their place and rank in the lair (kept in `S.fallen` when they fell or left: killed defending it, killed by
+    Shalltear at the Death Contract's cave, went hungry and left, driven out, scattered) or the guild, whole again.
+    A recruit's `<id>.joined` flag stays, so a Clementine back in your lair is not also out on the roads to be met
+    again. Someone already dead at that dawn stays dead. Each player's own character, pack,
     coin, companions, quests and how each person regards them stay; their standing with the factions goes back to
     what their own device kept for that dawn (if it kept it). The events after that dawn are to come again: everyone
     is asked about them again. The dawns after it are dropped. First-time rewards are each player's own and do not

@@ -361,6 +361,42 @@ test('someone of the story joins your lair, as your second if they yielded in it
   assert.ok(S.lair.m.clementine.amb > 0, 'she may want more, one day');
 });
 
+test('a co-op world turned back to Day 1: Clementine, killed in your lair since, is back in it', async () => {
+  const CS = await import('../js/game/coopsync.js');
+  const V = await import('../js/game/coopvote.js');
+  const { START_TIME } = await import('../js/sim/time.js');
+  const g = makeGame(), S = g.S;
+  g.claimLair('wiseking', { story: 'hamsuke' });
+  S.t += 2 * DAY;
+  g.joinStory('clementine');
+  const rank = S.lair.ranks.clementine;
+  S.t += DAY;
+  g.lairGone('clementine', 'Killed by a vampire in a ball gown, the night she came for the Death Contract', true);
+  g.lairGone('hamsuke', 'Went hungry in your lair, and left');
+  assert.equal(S.npcs.clementine.alive, false);
+  assert.ok(!S.lair.m.clementine && S.flags['clementine.dead']);
+  assert.equal(S.made.clementine.gone, 'dead');
+  // the first morning, as a new world begins (Game.startingWorld), and the world turned back to it
+  const W = g.startingWorld();
+  assert.equal(W.t, START_TIME);
+  assert.ok(Object.keys(W.npcs).length > 50 && W.factions && W.board.length, 'people, standing and a board, as a new game has');
+  const res = V.rewound(CS.index(S, []), CS.index(W, []), S.npcs, W.t);
+  CS.applyWhole(S, V.shareOf(res));
+  S.t = W.t;
+  assert.equal(S.npcs.clementine.alive, true);
+  assert.ok(S.flags['clementine.joined'] && !S.flags['clementine.dead']);
+  const back = V.reviveOwn(S);
+  assert.deepEqual(back.sort(), ['clementine', 'hamsuke']);
+  const names = g.reviveFallen(back);
+  assert.equal(names.length, 2);
+  assert.equal(S.lair.ranks.clementine, rank, 'back in your lair, at her rank');
+  assert.ok(S.lair.m.clementine && S.lair.m.hamsuke, 'Hamsuke too, who left since');
+  assert.ok(LR.members(S).includes('clementine'));
+  assert.equal(S.made.clementine.gone, undefined);
+  assert.ok(g.log.some((t) => /alive again/.test(t)));
+  assert.deepEqual(S.fallen, {}, 'nothing left to bring back');
+});
+
 test('your lair is a home for what you make: their goods go into the hoard', () => {
   const g = makeGame(), S = g.S;
   assert.ok(!CR.hasHome(S));

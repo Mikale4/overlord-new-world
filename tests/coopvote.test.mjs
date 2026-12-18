@@ -7,7 +7,7 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 
 const CS = await import('../js/game/coopsync.js');
 const V = await import('../js/game/coopvote.js');
-const { DAY, HOUR } = await import('../js/sim/time.js');
+const { DAY, HOUR, START_TIME } = await import('../js/sim/time.js');
 
 // a small world: two people, a chest, the story's marks
 const world = (t) => ({
@@ -21,7 +21,7 @@ test('a majority of all the other members, not only those online', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 9].map(V.needed), [0, 1, 2, 2, 3, 5]);
 });
 
-test('the dawns: the latest whole, the ones before as what changed, seven kept', () => {
+test('the dawns: the latest whole, the ones before as what changed, every one kept', () => {
   const S = world(8 * HOUR);
   let st = V.takeSnap(null, S, [[5, 1]]);
   const day0 = CS.index(S, [[5, 1]]);
@@ -39,8 +39,8 @@ test('the dawns: the latest whole, the ones before as what changed, seven kept',
   st = V.takeSnap(st, S, [[6, 2]]);
   assert.equal(st.back.length, 2);
   for (let d = 3; d < 15; d++) { S.t = d * DAY + 7 * HOUR; st = V.takeSnap(st, S, []); }
-  assert.equal(st.back.length, V.SNAP_DAYS, 'a week back at most');
-  assert.ok(V.atDawn(st, 14 - V.SNAP_DAYS), 'the oldest kept still rebuilds');
+  assert.equal(st.back.length, 14, 'every dawn since the first, not only the last week');
+  assert.deepEqual(V.atDawn(st, 0).idx, day0, 'the first still rebuilds, two weeks on');
   // (how each person regards a player is theirs: not kept in the dawns)
   assert.equal(st.latest.world.npcs.a.aff, undefined);
 });
@@ -71,6 +71,43 @@ test('a rewind turns back the date and the story, never what players have', () =
   assert.deepEqual(T.edits, [[5, 1]], 'the land goes back');
   assert.equal(T.npcs.a.aff, 10, 'how people regard you is yours');
   assert.equal(T.coopScale, 30, 'the clock\'s speed, voted on by itself, stays');
+});
+
+test('a rewind brings back whoever died or was lost since that dawn, players\' people too', () => {
+  const S = world(8 * HOUR);
+  S.npcs.clementine = { id: 'clementine', name: 'Clementine', alive: true, place: 'erantel' };
+  S.npcs.old = { id: 'old', name: 'Old Fang', alive: false, lairNPC: true, role: 'lair_member', deathT: 2 * HOUR, deathCause: 'Killed defending your lair' };
+  const dawn = S.t, past = CS.index(S, []);
+  // since: Clementine joined a player's lair and was killed there; a goblin came to the lair and went hungry and left
+  S.t = 3 * DAY;
+  Object.assign(S.npcs.clementine, { lairNPC: true, guildNPC: true, story: 'clementine', role: 'lair_member', alive: false, deathT: 2 * DAY, deathCause: 'Killed by a vampire in a ball gown' });
+  S.flags['clementine.joined'] = 1; S.flags['clementine.dead'] = 1;
+  S.npcs.grik = { id: 'grik', name: 'Grik', alive: false, lairNPC: true, role: 'lair_member', deathT: DAY + 5 * HOUR, deathCause: 'Went hungry in your lair, and left' };
+  S.npcs.b.alive = false; S.npcs.b.deathT = DAY;
+  const T = dup(S);
+  CS.applyWhole(T, V.shareOf(V.rewound(CS.index(S, []), past, S.npcs, dawn)));
+  assert.equal(T.npcs.clementine.alive, true, 'Clementine lives again');
+  assert.equal(T.npcs.clementine.lairNPC, true, 'and is still the player\'s');
+  assert.equal(T.npcs.clementine.deathT, undefined);
+  assert.equal(T.npcs.clementine.deathCause, undefined);
+  assert.equal(T.flags['clementine.dead'], undefined, 'the story no longer has her dead');
+  assert.equal(T.flags['clementine.joined'], 1, 'and does not send her out to be met again');
+  assert.equal(T.npcs.grik.alive, true, 'one who was lost since is back');
+  assert.equal(T.npcs.old.alive, false, 'one dead before that dawn stays dead');
+  assert.equal(T.npcs.b.alive, true);
+  // (without the dawn's time, as before: the players' people are left as they are)
+  const U = dup(S);
+  CS.applyWhole(U, V.shareOf(V.rewound(CS.index(S, []), past, S.npcs)));
+  assert.equal(U.npcs.clementine.alive, false);
+});
+
+test('reviveOwn: your record of your people as gone is let go once the world has them back', () => {
+  const S = { made: { a: { gone: 'dead' }, b: { gone: 'left' }, c: { gone: 'dead' }, d: {}, e: { gone: 'dead' } }, npcs: { a: { alive: true }, b: { alive: true }, c: { alive: false }, d: { alive: true } } };
+  assert.deepEqual(V.reviveOwn(S), ['a', 'b']);
+  assert.equal(S.made.a.gone, undefined);
+  assert.equal(S.made.b.gone, undefined);
+  assert.equal(S.made.c.gone, 'dead', 'still dead in the world');
+  assert.equal(S.made.e.gone, 'dead', 'not in the world at all');
 });
 
 test('keepPerson: players\' people stay, the canon child does not', () => {
@@ -188,6 +225,36 @@ test('a rewind waits while anyone is in a fight', () => {
   C.players.get('p1').av.mode = 'explore';
   v.tickT = 0; v.tick();
   assert.equal(g.S.npcs.b.alive, true, 'done once nobody is');
+});
+
+test('the first morning, Day 1, can always be gone back to: built as a new world begins', () => {
+  store.clear();
+  const C = link({ members: ['H', 'B'], online: ['B'] });
+  C.toAll = (m) => C.sent.push(['all', m]);
+  const { g, v } = voteGame(C);
+  g.coopRebuild = () => {};
+  g.startingWorld = () => ({ t: START_TIME, flags: {}, arcsDone: {}, factions: { kingdom: 0 },
+    npcs: { a: { id: 'a', name: 'Enri', alive: true, place: 'carne' }, b: { id: 'b', name: 'Brita', alive: true, place: 'erantel' } } });
+  // this device first kept the world on Day 4
+  g.S.t = 3 * DAY + 8 * HOUR; v.snapshot();
+  g.S.t = 3 * DAY + 12 * HOUR;
+  g.S.npcs.b.alive = false; g.S.npcs.b.deathT = g.S.t; g.S.arcsDone.raid = 5; g.S.flags['carne.burnt'] = 1;
+  const ds = v.dawns();
+  assert.deepEqual(ds.map((d) => d.day), [3, 0]);
+  assert.ok(ds.at(-1).first && ds.at(-1).t === START_TIME, 'Day 1 at the start of play');
+  v.propose('rewind', { day: 0, t: START_TIME });
+  C.handlers['w.yes']('B', { id: v.v.id });
+  assert.equal(g.S.t, START_TIME, 'the clock goes back to the first morning');
+  assert.equal(g.S.npcs.b.alive, true, 'Brita lives again');
+  assert.equal(g.S.arcsDone.raid, undefined, 'the story starts over');
+  assert.equal(g.S.flags['carne.burnt'], undefined);
+  assert.equal(g.S.factions.kingdom, 0, 'your standing as a new arrival\'s');
+  assert.deepEqual(g.S.chests.c1.items, ['potion'], 'what players have and took stays');
+  assert.deepEqual(v.dawns().map((d) => d.day), [], 'nothing before the first morning');
+  // a device without the game's starting world (a test stand-in): only the dawns it kept
+  store.clear();
+  const v2 = voteGame(link()).v;
+  assert.deepEqual(v2.dawns(), []);
 });
 
 test('every kind of message between players is dealt with in one place only', async () => {

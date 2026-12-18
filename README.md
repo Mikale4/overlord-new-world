@@ -2311,11 +2311,12 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     one (or each day). Away, your character goes with them a pace behind and fights on Auto, and you come back to the
     pay and half of what it learned. It ends when done, after 10 days, or when either of you leaves the party or the
     world; whatever was not earned goes back to the hirer.
-  - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to one of the
-    last dawns (up to 7 days), to change the clock's speed (10×, 20× or 30×), or to remove a member. The others vote with a bar at the top of the screen; it passes with a
+  - **Votes** (`js/game/coopvote.js`). The host can ask, from the co-op panel, to turn the world back to any dawn
+    since the world began (back to Day 1), to change the clock's speed (10×, 20× or 30×), or to remove a member. The others vote with a bar at the top of the screen; it passes with a
     majority of *all* the other members voting yes (2 of 3, 3 of 4), within two minutes. A rewind turns back the date,
-    the story, the people and the land, never anyone's levels, items, coin, companions or what they own; it waits
-    until nobody is in a fight. A removed member's character leaves with them.
+    the story, the people and the land, never anyone's levels, items, coin, companions or what they own; whoever
+    died or was lost since comes back (your own lair and guild people too, Clementine included, back where they
+    served); it waits until nobody is in a fight. A removed member's character leaves with them.
   - **Saving and coming back.** A co-op world is saved on every member's device, apart from solo saves (and not sent
     to your account's online slots; the world keeps your character instead, see below). Any saved member can open the world without the creator.
     **Shared world** uses the save Worker after deployment (see docs/ONLINE.md). The first signed-in member

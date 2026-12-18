@@ -590,6 +590,35 @@ export class Game {
     this.enterWorld(null);
   }
   coopQuit() { this.toTitle(); }
+  // The world as a new one begins (newGame), with nobody in it yet: its people, its story, its markets and board. A
+  // co-op world turned back to its first morning is this, when no device kept that morning (game/coopvote.js).
+  startingWorld() {
+    const W = { t: START_TIME, flags: {}, npcs: buildRoster(this.city ? buildPlan() : this.world.plan), factions: SOC.initFactions(),
+      nations: SOC.initNations(), relations: SOC.initRelations(), markets: SOC.initMarkets(), teams: SOC.initTeams(),
+      board: [], quests: [], rumors: [], chronicle: [], arcsDone: {}, cleared: {}, locKilled: {}, shopStock: {} };
+    RV.ensureRivals(W);
+    Q.refreshBoard(W, W.t, 77);
+    return W;
+  }
+  // (a co-op world turned back: game/coopvote.js) Your people who died after that dawn are alive again in the world:
+  // back in your lair or guild where they served, whole. ids: the ones the world brought back.
+  reviveFallen(ids) {
+    const S = this.S, names = [];
+    for (const id of ids) {
+      const n = S.npcs[id], c = S.companions[id], f = S.fallen?.[id];
+      if (!n || n.alive === false) continue;
+      if (c) { CH.restore(c); delete c.dead; }
+      if (n.lairNPC && LR.holds(S) && !S.lair.m[id]) {
+        if (f?.lair) { S.lair.m[id] = f.lair; S.lair.ranks[id] = f.rank || 'member'; }
+        else LR.addMember(S, id, n.story ? { kind: 'story', story: n.story } : c?.monster ? { kind: 'follower', mid: c.monster } : { kind: 'made', traits: c?.traits || [] });
+      } else if (n.guildNPC && !n.lairNPC && S.guild && !S.guild.members.includes(id)) S.guild.members.push(id);
+      names.push(c?.name || n.name || id);
+    }
+    for (const [id, f] of Object.entries(S.fallen || {})) if (!(f?.t < S.t)) delete S.fallen[id];
+    if (names.length) this.journal(`With the world turned back, ${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} alive again, and back where they served you.`, true);
+    this.entities?.syncCompanions?.();
+    return names;
+  }
   serialize() {
     const S = this.S;
     const p = this.player.body.pos, here = { x: p.x, y: p.y, z: p.z, yaw: this.player.yaw };
@@ -7111,6 +7140,8 @@ export class Game {
   // a member dies (in a raid; the story's are hurt instead), or deserts, or is driven out
   lairGone(id, why, dead = false) {
     const S = this.S, n = S.npcs[id], m = S.made?.[id];
+    // (a co-op world turned back to before this can bring them back where they stood: game/coopvote.js)
+    if (S.lair?.m?.[id]) (S.fallen ||= {})[id] = { t: S.t, lair: { ...S.lair.m[id] }, rank: S.lair.ranks?.[id] || 'member' };
     LR.drop(S, id);
     if (S.party.includes(id)) this.dismiss(id, true);
     if (m) m.gone = dead ? 'dead' : 'left';

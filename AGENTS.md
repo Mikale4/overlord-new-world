@@ -123,6 +123,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Co-op rewind to Day 1, and the dead back** (owner: "go back as far as day 1. and rewinding should also bring back
+  any dead npcs, including npcs that were lost, like clem"). coopvote.js:
+  - SNAP_DAYS = Infinity: every dawn is kept (CoopVote.store drops the oldest only when the device is full).
+  - `dawns()` adds the first morning ({ day: 0, t: START_TIME, first: true }) when the device never kept it and
+    `g.startingWorld` exists; `pastAt(st, day)` builds it from Game.startingWorld() (game.js, after coopQuit: a new
+    game's shared parts) with the current edits (the land is not turned back to Day 1).
+  - `rewound(cur, past, people, t)`: kept people (party, lair, guild...) with alive false and deathT >= t are alive
+    again (deathT, deathCause and the `<story>.dead` flag dropped); a kept recruit's `<story>.joined` flag stays.
+  - `settle()` calls `reviveOwn(S)` (S.made[id].gone let go when the world has them alive) then
+    `g.reviveFallen(ids)` (game.js): restores the companion, puts them back in the lair from `S.fallen[id]` (written
+    by lairGone for anyone leaving the lair, dead or not) or LR.addMember, or back in S.guild.members.
+  - coopui: the Day 1 entry is labelled "the world as it began". Tests: coopvote 13/13, lair 24/24 (Clementine
+    killed in the lair, world turned back to Day 1, back at her rank).
 - **The Chronicle** (owner's design: "the clock keeps running and events pop up for you to join or skip"). There is
   no separate story clock: events come at their canon times.
   - director.js:

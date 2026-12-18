@@ -3,5 +3,22 @@
  "salt": "55159fa8a405fffe96503a63395049a4",
  "hash": "de1ebcb3843bd50bec78fe9d0c54cf3738b0487afd18628a0f6873682f1e8454",
  "created": 1797527815830,
- "slots": {}
+ "slots": {
+  "auto": {
+   "meta": {
+    "name": "hu",
+    "lvl": 1,
+    "race": "Human",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:00 am",
+    "day": 1,
+    "real": 1797582551707,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxsq8luk14379b"
+   },
+   "ver": "mxsq8luk14379b",
+   "real": 1797582551707,
+   "dsha": "858b0ac610782566b7c7511929a8fc39b6527a26"
+  }
+ }
 }

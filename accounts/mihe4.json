@@ -4,6 +4,22 @@
  "hash": "6b6a36683f3d5efaf54b351d6e852d611d91a5e73a7032aefc8fc77012e98a07",
  "created": 1797552863890,
  "slots": {
+  "1": {
+   "meta": {
+    "name": "Swordsoul of Mo Ye",
+    "lvl": 1,
+    "race": "Ghost",
+    "date": "1st of the Lower Fire Month",
+    "time": "7:09 am",
+    "day": 1,
+    "real": 1797553151562,
+    "place": "Carne Village",
+    "ver": "mxs8qgjuae2cd6"
+   },
+   "ver": "mxs8qgjuae2cd6",
+   "real": 1797553151562,
+   "dsha": "786e28459cfdc996b56d5da31db5d9475d8d0be9"
+  },
   "auto": {
    "meta": {
     "name": "Swordsoul of Mo Ye",

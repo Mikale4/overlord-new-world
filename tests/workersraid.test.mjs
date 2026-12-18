@@ -98,14 +98,17 @@ test('left alone: Foresight ride out of Arwintar, go into the Tomb, and do not c
   assert.ok(!divergences(g.S).some((d) => d.id.startsWith('workers')), 'nothing listed as changed');
 });
 
-test('put to you where you can see it: outside the Pavilion in Arwintar, and at the Tomb\'s doors; and to whoever it concerns', () => {
+test('put to you wherever you are; asked there outside the Pavilion in Arwintar, and at the Tomb\'s doors; and told whom it concerns', () => {
   const g = makeGame(), S = g.S;
   until(g, EVENT_BY_ID.workers_leave.t - 50 * 60);
   g.mode = 'explore';
-  assert.notEqual(dueSoon(g, S.t)?.ev.id, 'workers_leave', 'not in the borderlands');
+  const far = dueSoon(g, S.t);
+  assert.equal(far?.ev.id, 'workers_leave', 'in the borderlands: put to you all the same (the Chronicle opens on it)');
+  assert.equal(far.near, false);
   S.abroad = { region: 'arwintar' }; g.city = { region: 'arwintar', gen: { placeAt: () => 'arwintar', regionName: () => 'Arwintar', flagged: () => [] } };
   g.player.body.pos.x = 150; g.player.body.pos.z = 130;
   assert.equal(dueSoon(g, S.t)?.ev.id, 'workers_leave', 'in the street by the Pavilion');
+  assert.equal(dueSoon(g, S.t).near, true, 'asked there');
   assert.match(EVENT_BY_ID.workers_leave.tease(g, null), /Singing Apple/);
   S.npcs.hekkeran.met = false; S.npcs.arche.met = false;
   assert.equal(INVOLVES.workers_leave(g), null);

@@ -1980,6 +1980,10 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   side on auto) weighs whom to hit, it counts how far each foe is from being able to strike, not how far away it
   stands: an archer that has you in range is as pressing as a sword beside you, so a bowman who keeps the swords at
   bay with his shots kills the enemy's archer first instead of being shot at all fight.
+  Everyone walks round fire and thorns on the ground when their move allows a way round (your own moves too), and
+  the battle AI weighs the ground by what it really does: the damage on the way and at the start of its next turn if
+  the fire will still be burning, more the more hurt it is. It never walks or charges into flames that would kill
+  it. The undead keep off holy ground, the living off defiled ground, and the fire-proof ignore the fire.
 - **Experience is not split.** Everyone in your party gets the whole of a battle's experience, as much as if they
   had fought it alone, however many of you there are. Each is paid by their **own** level against each foe's: a foe
   above you teaches more (up to ×2.5), one below you less (down to ×0.1). So a high-level friend beside you (Frieren,

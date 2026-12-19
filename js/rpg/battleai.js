@@ -534,9 +534,21 @@ export const BattleAI = {
     for (const m of C.marks || []) if (cheb(n.x, n.z, m.x, m.z) <= m.r) p -= m.hurt * (this.smart(u) ? 1 : 0.6) + 2;
     const g = this.groundAt(n.x, n.z);
     if (g?.type === 'sanctuary' && g.side === u.side) p += Math.min(6, dz * (g.dr || 0.3) * 0.5);
-    if (g?.type === 'fire') p -= 18;
-    if (g?.type === 'brambles' && !u.flying) p -= 4;
-    if (g?.type === 'holy') p += u.tags.includes('undead') || u.tags.includes('demon') ? -12 : g.side === u.side ? 4 : 0;
+    // the ground: what it costs to get there (fire and thorns walked through, the last cell's included: reachable
+    // keeps the way that hurts least) and to stand there when its next turn begins, if it is still there then (fire,
+    // thorns, holy ground for the undead, defiled ground for the living); or the good of it (holy ground or a spirit
+    // circle of its own side). Weighed as the HP it really is, more the more hurt u is, and never walked into if it
+    // would kill. (Once a flat 18 off for ending on fire and nothing for the way there: units walked a line of burning
+    // cells to reach a foe and lost half their HP on the way.)
+    const moved = n.x !== u.x || n.z !== u.z;
+    const toward = n.harm ?? (moved && g ? Math.max(0, this.groundHarm(u, g, true)) : 0);
+    const stay = this.groundLasts(g) ? this.groundHarm(u, g, false) : 0;
+    const harm = toward + Math.max(0, stay);
+    if (harm > 0) {
+      p -= harm * (C.hpF > 0.7 ? 1 : C.hpF > 0.4 ? 1.5 : 2.2) * (this.smart(u) ? 1 : 0.7) + 3;
+      if (harm >= u.hp) p -= 60;
+    }
+    if (stay < 0) p += Math.min(-stay, Math.max(0, u.maxHp - u.hp) + (g.type === 'spirit' ? -stay : 0)) * 0.6; // mended (or cleansed) there
     if (g?.type === 'smoke' && R.ranged) p += 3;
     if (R.ranged && C.foes.length) p += clamp(this.h(n.x, n.z) - Math.max(...C.foes.map((f) => this.h(f.x, f.z))), 0, 4) * (u.traits.has('highground') ? 1.6 : 0.6);
     // walking out of a foe's zone of control costs a free strike
@@ -676,7 +688,7 @@ export const BattleAI = {
         let exp = 0;
         const out = {};
         if (ab.power) exp = this.expectedDamage(u, t, ab, id, sneak, out);
-        if (!foe) { s -= exp * (t === u ? 2 : 1.6) + 6; continue; } // friendly fire
+        if (!foe) { s -= exp * (t === u ? 2 : 1.6) + 6 + (ab.ground && (ab.ground[0] === 'fire' || ab.ground[0] === 'brambles') ? 4 : 0); continue; } // friendly fire (and flames or thorns left under them)
         // a blow the foe drinks in (negative energy on the undead) mends it: a loss, whatever it might also do
         const fed = ab.power ? this.fedBy(u, t, ab, sneak) : 0;
         if (fed > 0) { s -= Math.min(fed, t.maxHp - t.hp) * 1.5 + 6; continue; }
@@ -1094,8 +1106,8 @@ export const BattleAI = {
     // fear: run away
     if (this.has(u, 'fear') && !this.has(u, 'rage')) {
       const reach = this.reachable(u);
-      let best = null, bd = -1;
-      for (const n of reach.values()) { const d = Math.min(...foes.map((f) => cheb(n.x, n.z, f.x, f.z))); if (d > bd) { bd = d; best = n; } }
+      let best = null, bd = -Infinity;
+      for (const n of reach.values()) { const d = Math.min(...foes.map((f) => cheb(n.x, n.z, f.x, f.z))) * 3 - this.groundCost(u, n) * 0.5; if (d > bd) { bd = d; best = n; } } // away, but not into the flames
       if (best) this.move(u, best.x, best.z);
       this.emit({ type: 'text', text: `${u.name} cowers in fear.` });
       this.endTurn(u);
@@ -1174,7 +1186,7 @@ export const BattleAI = {
           if (v <= 0.5) continue;
           // a charge ends next to its target: value that cell, not the start
           let p = posOf(n);
-          if (ab.charge) { const sx = Math.sign(tx - u.x), sz = Math.sign(tz - u.z); p = this.posValue(u, { x: tx - sx, z: tz - sz, cost: 0 }, C); }
+          if (ab.charge) { const path = this.chargePath(u, tx, tz), [ex, ez] = path[path.length - 1]; p = this.posValue(u, { x: ex, z: ez, cost: 0, harm: this.pathHarm(u, path) }, C); } // and the fire it runs through
           if (ab.teleportBehind) { const t = this.unitAt(tx, tz); if (t) p = this.posValue(u, { x: t.x - t.fx, z: t.z - t.fz, cost: 0 }, C) + 2; }
           let total = v + p;
           // Rimuru still respects legal actions, collateral damage and the player's tactic.
@@ -1208,6 +1220,9 @@ export const BattleAI = {
     return best && best.v > 0.5 && bs >= idle - 0.25 ? best : null;
   },
   aiMoveTo(u, n) { if (n && (n.x !== u.x || n.z !== u.z)) this.move(u, n.x, n.z); },
+  // The HP the ground costs u to reach cell n of reachable() and stand on it into its next turn (fire, thorns, holy or
+  // defiled ground that harms it): for the moves made without posValue (fear, a rout, a civilian running).
+  groundCost(u, n) { const g = this.groundAt(n.x, n.z); return (n.harm || 0) + Math.max(0, this.groundLasts(g) ? this.groundHarm(u, g, false) : 0); },
   aiBestCell(u, C, extra) {
     let best = null, bs = -1e9;
     for (const n of this.reachable(u).values()) {
@@ -1264,7 +1279,7 @@ export const BattleAI = {
     for (const n of reach.values()) {
       if (n.cost > lim) continue;
       const near = foes.length ? Math.min(...foes.map((f) => cheb(n.x, n.z, f.x, f.z))) : 9;
-      const s = this.edgeDist(u.side, n.x, n.z) * 2 - Math.min(near, 4) * 0.7 + n.cost * 0.05 + (blind ? this.rng.float() * blind : 0);
+      const s = this.edgeDist(u.side, n.x, n.z) * 2 - Math.min(near, 4) * 0.7 + n.cost * 0.05 + (blind ? this.rng.float() * blind : 0) + this.groundCost(u, n) * 0.4;
       if (s < bs) { bs = s; best = n; }
     }
     if (best && (best.x !== u.x || best.z !== u.z)) this.move(u, best.x, best.z);
@@ -1287,7 +1302,7 @@ export const BattleAI = {
       if (this.unitAt(n.x, n.z) && !(n.x === u.x && n.z === u.z)) continue;
       const e = this.edgeDist(u.side, n.x, n.z), m = margin(n.x, n.z);
       if (!e && !pressed && men.some((v) => cheb(v.x, v.z, n.x, n.z) <= 5)) continue;
-      const s = e - Math.min(3, men.filter((v) => cheb(v.x, v.z, n.x, n.z) <= 2).length) * 2 + (m <= 0 ? (1 - m) * 8 : 0) + n.cost * 0.05;
+      const s = e - Math.min(3, men.filter((v) => cheb(v.x, v.z, n.x, n.z) <= 2).length) * 2 + (m <= 0 ? (1 - m) * 8 : 0) + n.cost * 0.05 + this.groundCost(u, n) * 0.4;
       if (s < bs) { bs = s; best = n; }
     }
     if (best && (best.x !== u.x || best.z !== u.z)) this.move(u, best.x, best.z);
@@ -1296,8 +1311,8 @@ export const BattleAI = {
   aiCivilian(u) {
     const foes = this.foesOf(u);
     const reach = this.reachable(u);
-    let best = null, bd = -1;
-    for (const n of reach.values()) { const d = foes.length ? Math.min(...foes.map((f) => cheb(n.x, n.z, f.x, f.z))) : 0; if (d > bd) { bd = d; best = n; } }
+    let best = null, bd = -Infinity;
+    for (const n of reach.values()) { const d = (foes.length ? Math.min(...foes.map((f) => cheb(n.x, n.z, f.x, f.z))) : 0) * 3 - this.groundCost(u, n) * 0.5; if (d > bd) { bd = d; best = n; } }
     if (best) this.move(u, best.x, best.z);
     this.endTurn(u);
   },

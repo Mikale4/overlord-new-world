@@ -472,6 +472,39 @@ export class Battle {
     this.addGround(burnt, 'fire', 2, src);
     for (const [bx, bz] of burnt) { const v = this.unitAt(bx, bz); if (v) this.hazard(v, this.groundAt(bx, bz)); }
   }
+  // What the ground g would do to u in HP, as hazard() does it: more than 0 is harm, less than 0 good for it. entering:
+  // stepping onto it (only fire and thorns act then); otherwise a turn begun standing on it. Resistances, wards,
+  // Fortress and being soaked count; a fire-drinker is fed by the flames. How the pathing (reachable) walks round fire
+  // and thorns, and how the battle AI (rpg/battleai.js posValue) weighs where it ends its move.
+  groundHarm(u, g, entering) {
+    if (!g || !u.alive) return 0;
+    const k = (dt) => { const r = u.resist?.[dt]; let m = r == null ? 1 : r; if (m > 0 && this.has(u, 'ward_' + dt)) m *= 0.5; if (m > 0 && this.has(u, 'fortress')) m *= 0.5; return m; };
+    if (g.type === 'fire') {
+      const m = k('fire') * (this.has(u, 'wet') ? 0.6 : 1);
+      return (4 + g.lvl * 0.6) * m + (m > 0 && !u.immune?.includes('burn') ? 3 * m : 0); // and half the time a burn: 3 a turn for 2 turns
+    }
+    if (g.type === 'brambles') return u.flying ? 0 : (2 + g.lvl * 0.35) * Math.max(0, k('pierce'));
+    if (entering) return 0;
+    const dark = u.tags.includes('undead') || u.tags.includes('demon'), mend = -(3 + u.maxHp * 0.06);
+    if (g.type === 'holy') return dark ? (5 + g.lvl * 0.7) * Math.max(0, k('holy')) : u.side === g.side ? mend : 0;
+    if (g.type === 'unholy') return dark ? (u.side === g.side ? mend : 0) : u.side !== g.side && !u.tags.includes('construct') ? (5 + g.lvl * 0.7) * Math.max(0, k('negative')) : 0;
+    if (g.type === 'spirit' && u.side === g.side) {
+      const bad = u.statuses.filter((s) => ['poison', 'burn', 'bleed', 'fear', 'charm', 'slow', 'blind'].includes(s.id)).length;
+      return -(bad * 4 + (u.maxMp > 0 && u.mp < u.maxMp ? 2 : 0));
+    }
+    return 0;
+  }
+  // The straight run of a charge from where u stands to the cell before (tx,tz), and what the ground along it does to u
+  // (fire and thorns run through: the battle AI weighs a charge by it, as it weighs a walk by reachable's harm).
+  chargePath(u, tx, tz) {
+    const sx = Math.sign(tx - u.x), sz = Math.sign(tz - u.z);
+    const path = [[u.x, u.z]];
+    for (let x = u.x, z = u.z; cheb(x, z, tx, tz) > 1;) { x += sx; z += sz; path.push([x, z]); }
+    return path;
+  }
+  pathHarm(u, path) { let h = 0; for (const [x, z] of path.slice(1)) { const g = this.groundAt(x, z); if (g) h += Math.max(0, this.groundHarm(u, g, true)); } return h; }
+  // Whether the ground g will still be there when u's next turn begins (each of the others has had a turn by then).
+  groundLasts(g) { return !!g && g.until > this.turn + this.alive().length; }
   // Damage or healing from the ground a unit enters or starts its turn on.
   hazard(u, g, entering) {
     if (!g || !u.alive) return;
@@ -587,18 +620,25 @@ export class Battle {
     let m = u.s.move + (this.has(u, 'haste') ? 1 : 0) - (this.has(u, 'slow') ? 1 : 0) + (u.worship?.kind === 'chant' ? u.wor?.danceMove || 0 : 0);
     return Math.max(1, this.uqMove(u, m)); // wolf form, Blood Scent
   }
+  // Every cell u can end its move on, each with the way there (prev), what it costs in move (cost) and what the ground
+  // on the way does to u (harm: fire and thorns stepped into, the last cell's included; groundHarm). Of the ways to a
+  // cell within u's move, the one that hurts least is kept, then the shortest: a unit walks round a burning cell or a
+  // thicket when it has the move to, instead of straight through. (Every label of cost and harm not beaten on both is
+  // kept while searching, so a longer, safer way to a cell never costs the cells beyond it.)
   reachable(u) {
     const out = new Map();
-    const start = { x: u.x, z: u.z, cost: 0, prev: null };
+    const start = { x: u.x, z: u.z, cost: 0, harm: 0, prev: null };
     out.set(u.x + ',' + u.z, start);
     if (!this.canMove(u)) return out;
     const max = u.moved ? u.extraMove : this.moveRange(u);
     const through = traitN(u, 'slippery') >= 2; // Slippery twice over: through the enemy's squares (never stopping on one)
     const sure = this.uqHas(u, 'bafolk'); // Sure-Footed: a cell higher up, twice as far down, no cost to climb
+    const labels = new Map([[u.x + ',' + u.z, [start]]]);
     const q = [start];
     while (q.length) {
-      q.sort((a, b) => a.cost - b.cost);
+      q.sort((a, b) => a.cost - b.cost || a.harm - b.harm);
       const c = q.shift();
+      if (c.dead) continue;
       for (const [dx, dz] of DIRS4) {
         const nx = c.x + dx, nz = c.z + dz;
         if (!this.inside(nx, nz) || this.grid.blocked[this.idx(nx, nz)]) continue;
@@ -610,12 +650,17 @@ export class Battle {
         let cost = c.cost + 1 + (!u.flying && !sure && dh === 2 ? 1 : 0) + (!u.flying && this.grid.water[this.idx(nx, nz)] && !RACES[u.race]?.swim ? 1 : 0)
           + (!u.flying && this.groundAt(nx, nz)?.type === 'brambles' ? 1 : 0) + (this.frostSlows(u, nx, nz) ? 1 : 0); // a frost giant's frozen wake
         if (cost > max) continue;
+        const g = this.groundAt(nx, nz);
+        const harm = c.harm + (g ? Math.max(0, this.groundHarm(u, g, true)) : 0);
         const k = nx + ',' + nz;
-        const prev = out.get(k);
-        if (prev && prev.cost <= cost) continue;
-        const n = { x: nx, z: nz, cost, prev: c };
-        out.set(k, n);
+        const here = labels.get(k) || [];
+        if (here.some((l) => l.cost <= cost && l.harm <= harm)) continue;
+        for (const l of here) if (l.cost >= cost && l.harm >= harm) l.dead = true;
+        const n = { x: nx, z: nz, cost, harm, prev: c };
+        labels.set(k, [...here.filter((l) => !l.dead), n]);
         q.push(n);
+        const best = out.get(k);
+        if (!best || harm < best.harm - 1e-9 || (Math.abs(harm - best.harm) <= 1e-9 && cost < best.cost)) out.set(k, n);
       }
     }
     // cannot end on an occupied cell
@@ -924,9 +969,7 @@ export class Battle {
     if (!opts.free && id !== 'attack' && u.ref && this.uqRace(u) === 'elf') { u.ref.practice ||= {}; u.ref.practice[id] = (u.ref.practice[id] || 0) + 1; }
     const wasHidden = this.has(u, 'hidden');
     if (ab.charge) {
-      const sx = Math.sign(tx - u.x), sz = Math.sign(tz - u.z);
-      const path = [[u.x, u.z]];
-      for (let x = u.x, z = u.z; cheb(x, z, tx, tz) > 1;) { x += sx; z += sz; path.push([x, z]); }
+      const path = this.chargePath(u, tx, tz);
       u.moved = true; u.extraMove = 0;
       this.emit({ type: 'text', text: `${u.name} charges!` });
       this.unstat(u, 'hidden');

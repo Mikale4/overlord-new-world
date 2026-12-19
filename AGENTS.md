@@ -123,6 +123,21 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Battle ground: walking round fire** (owner: "make the AI smarter by avoiding walking into fire or other field
+  effects"). combat.js:
+  - `groundHarm(u, g, entering)`: what the ground does to u in HP, as hazard() does it (fire and thorns on stepping
+    in and at a turn's start; holy, defiled, spirit ground at a turn's start; resist, wards, Fortress, wet count;
+    below 0 is good for u). `groundLasts(g)`: still there at u's next turn (g.until > turn + alive count).
+  - `reachable(u)` keeps Pareto labels of (cost, harm) per cell; each cell gets its least-harm way within the move,
+    then the shortest, so everyone (the player's clicks too) walks round fire and thorns when the move allows. Nodes
+    carry `harm`.
+  - `chargePath(u, tx, tz)` (act uses it) and `pathHarm(u, path)`.
+  - battleai.js `posValue`: the flat fire −18 / thorns −4 / holy ±12 replaced by harm (n.harm plus the end cell at
+    the next turn if it lasts) weighed ×1 to ×2.2 by HP left, −60 if it would kill; good ground counts. A charge is
+    valued with the fire on its run. Fear, rout, lead-out and civilian moves subtract `groundCost(u, n)`. Laying
+    fire or thorns under a friend costs 4 more. Test: ai_ground.test.mjs (7/7).
+- **Window notices float** (owner: notices pushed the window's buttons down, then back up, so people spent attribute
+  points they did not mean to). game.css `.mtoasts`: sticky, height 0, pointer-events none.
 - **Counters reworked** (owner: any weapon, by range, any damage; once per attack, area spells yes, enemies too). See
   the "Counters: any weapon, by reach" note below. Not asked, left alone: Instant Counter still needs a melee weapon.
 - Owner's small asks: Seal of Choice value 1500 (15 gold), Die of Renewal 1000 (10 gold); a rewind vote needs two people,

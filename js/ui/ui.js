@@ -1926,7 +1926,7 @@ export class UI {
     const homes = [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean);
     const guestJoin = (id) => {
       const n = S.npcs[id];
-      if (!['rimuru', 'frieren'].includes(id) || !n || n.guildNPC || !homes.length) return '';
+      if (!(['rimuru', 'frieren'].includes(id) || n?.roamer) || !n || n.guildNPC || !homes.length) return '';
       return homes.map((w) => { const err = g.guestJoinErr(id, w); return `<button class="btn" data-gjoin="${id}|${w}" ${err ? `disabled title="${esc(err)}"` : ''}>Join your ${w}</button>`; }).join('')
         + (n.until ? `<small class="muted">Only with you for three days: she can join your ${homes.join(' or ')} once she joins your party for good.</small>` : '');
     };
@@ -2645,7 +2645,8 @@ export class UI {
     this.bind(body, '[data-along]', (d) => { const m = S.made[d.along]; m.withYou = m.withYou === false; g.entities.syncCompanions?.(); this.renderTab(); });
     this.bind(body, '[data-eqm]', (d) => { this.sel = d.eqm; this.menuTab = 'inv'; this.renderTab(); this.markTab(); });
     this.bindAuto(body, 'followers', 'your people');
-    this.bind(body, '[data-rel]', (d) => { if (confirm(`Release ${S.companions[d.rel].name} for good?`)) { g.releaseMade(d.rel); this.renderTab(); } });
+    // (someone of the story takes to the road, and can be found and asked back: sim/roamers.js)
+    this.bind(body, '[data-rel]', (d) => { const nm = S.companions[d.rel].name; if (confirm(S.npcs[d.rel]?.story ? `Release ${nm}? They will take to the road, where you can find them and ask them back.` : `Release ${nm} for good?`)) { g.releaseMade(d.rel); this.renderTab(); } });
     this.bind(body, '[data-edm]', (d) => { this.editMade = d.edm; this.ed = null; this.renderTab(); });
     this.bind(body, '[data-mk]', (d) => { this.mk = d.mk; this.mkst = null; this.renderTab(); });
   }
@@ -2871,7 +2872,7 @@ export class UI {
     this.bind(body, '[data-lraise]', () => { this.menuTab = 'followers'; this.mk = 'lair'; this.mkst = null; this.renderTab(); this.markTab(); });
     this.bind(body, '[data-lup]', (d) => { const err = LR.promote(S, d.lup); if (err) this.toast(err); this.renderTab(); });
     this.bind(body, '[data-ldown]', (d) => { const err = LR.demote(S, d.ldown); if (err) this.toast(err); else if (L.ranks[d.ldown] === 'thrall') { S.made[d.ldown].types = ['laborer']; if (S.party.includes(d.ldown)) g.dismiss(d.ldown, true); g.setJob(d.ldown, 'laborer'); } this.renderTab(); });
-    this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
+    this.bind(body, '[data-lout]', (d) => { if (confirm(`Drive ${S.companions[d.lout].name} out of the lair?${S.npcs[d.lout]?.story ? ' They will take to the road, and think less of you for it.' : ''}`)) { g.lairGone(d.lout, 'Driven out of your lair'); this.renderTab(); } });
     this.bind(body, '[data-lhire]', (d) => this.lairHire(d.lhire, at));
     this.bind(body, '[data-ldig]', (d) => { const err = LR.orderDig(S, d.ldig, at); if (err) this.toast(err); else { g.journal(`You ordered the ${LR.ROOMS[d.ldig].name.toLowerCase()} dug out of ${D.name}.`); g.needsNow(); } this.renderTab(); });
     this.bind(body, '[data-ltake]', (d) => { const n = LR.hoardTake(S, d.ltake, LR.hoardN(S, d.ltake)); if (n) CH.invAdd(S.inv, d.ltake, n); this.renderTab(); });

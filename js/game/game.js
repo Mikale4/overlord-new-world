@@ -71,6 +71,7 @@ import { spawnRimuru, rimuruHour, absorb, appearance, bond } from '../sim/rimuru
 import { meetRimuru } from '../cine/scenes/predator.js';
 import { meetGuest } from '../cine/scenes/flowers.js';
 import { spawnFrieren, travelHour, available as guestCacheAvailable } from '../sim/frieren.js';
+import { takeToRoad, backOnRoad, roamHour, roams } from '../sim/roamers.js';
 import { Auras, auraOptions } from '../render/auras.js';
 import { estimate } from '../rpg/presence.js';
 import * as TH from '../rpg/threat.js';
@@ -767,6 +768,7 @@ export class Game {
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
     S.made ||= {};
+    if (!S.coop || this.coop?.host) backOnRoad(S); // whoever of the story you let go before is on the road now (sim/roamers.js)
     // attribute points are paid as levels are earned now (character.js payAttrPoints): an older save's waiting levels pay theirs
     for (const c of [S.player, ...Object.values(S.companions || {})]) if (c?.classes) CH.payAttrPoints(c);
     // someone of the story who joined before skills were rolled keeps the story's kit (character.js rollsOn)
@@ -1302,6 +1304,7 @@ export class Game {
     rimuruHour(this,hour);
     travelHour(this,hour);
     const S = this.S;
+    roamHour(S, hour, (id) => this.talkingEnt?.npcId === id || !!this.offStage?.(id)); // those of the story you let go (sim/roamers.js)
     // the rival teams (rpg/rivals.js): paid for their own jobs, promoted, broken up; and the races they win
     for (const l of RV.hourly(S, S.t)) { this.journal(l.text); if (l.chronicle) this.chronicle(l.text, 'erantel'); if (l.rumor) this.rumor('rival_' + dayOf(S.t) + '_' + l.text.length, l.text.charAt(0).toLowerCase() + l.text.slice(1), 'erantel'); }
     for (const { q, team } of RV.racesLost(S, S.t)) {
@@ -2979,6 +2982,7 @@ export class Game {
     const S = this.S, was = S.npcs[id];
     const R = id==='rimuru' ? {...was,world:true,classes:[],traits:[]} : STORY_RECRUITS[id];
     if(id==='rimuru' && (!was?.traveler || was.inParty)) return null;
+    if (was?.roamer) return null; // let go, and on the road with all they learned with you: asked back there (sim/roamers.js)
     // ...or your lair (rpg/lair.js), if you hold one: they live there, in its ranks
     const lair = !S.guild && LR.holds(S);
     // the story's people who already live in the world (R.world: Zenberu at the lake, Foresight in Arwintar, Gondo in
@@ -3029,7 +3033,7 @@ export class Game {
   // gear and all they have learned stay theirs. where: 'guild' or 'lair'.
   guestJoinErr(id, where) {
     const S = this.S, n = S.npcs[id];
-    if (!['rimuru', 'frieren'].includes(id) || !n?.alive || n.away || n.guildNPC) return 'They can\'t join now.';
+    if (!(['rimuru', 'frieren'].includes(id) || n?.roamer) || !n?.alive || n.away || n.guildNPC) return 'They can\'t join now.';
     if (where === 'guild' ? !S.guild : !LR.holds(S)) return where === 'guild' ? 'You have no guild.' : 'You hold no lair.';
     if (where === 'lair' && LR.bedsUsed(S) >= LR.beds(S)) return 'Your lair needs another bed first (dig a den).';
     if (n.inParty ? !S.companions[id] || !S.party.includes(id) : !n.traveler) return `${n.name} is travelling with someone else.`;
@@ -3050,6 +3054,7 @@ export class Game {
     S.made ||= {};
     S.made[id] = { method: lair ? 'lair' : 'guild', job: inParty && stay ? 'fighter' : lair ? 'guard' : null, types: lair ? Object.keys(LR.JOBS) : Object.keys(CR.NPC_TYPES).filter((t) => t !== 'mount' && t !== 'familiar'), pending: 0, upkeep: 0, mpReserve: 0, made: S.t, story: true };
     Object.assign(n, lair ? this.lairPlace() : this.guildHome(), { guildNPC: true, ...(lair ? { lairNPC: true } : {}), story: id, sched: lair ? 'lair' : 'guild', role: lair ? 'lair_member' : 'guild_npc', title: lair ? LR.LAIRS[S.lair.id].name : S.guild.name, bed: 0, met: true, lvl: CH.totalLevel(c) });
+    delete n.roamer; // (off the road: sim/roamers.js)
     n.mem = [...(n.mem || []), { day: dayOf(S.t), text: lair ? 'Came to live in your lair' : 'Joined your guild' }];
     if (lair) LR.addMember(S, id, { kind: 'story', story: id, rank: 'member' });
     else { S.guild.members.push(id); this.assignGuildRooms(); }
@@ -4090,7 +4095,7 @@ export class Game {
     if (n.lairNPC && S.lair?.lost) return `"I answer to ${S.companions[S.lair.lost.by]?.name || 'someone else'} now."`;
     if (S.party.length >= this.maxParty()) return `Your party is full (${this.maxParty() + 1} including you).`;
     const R = n.recruit || { cls: { priest: 'cleric', mage: 'mage', apothecary: 'alchemist', thug: 'thief', adventurer: 'fighter', guard: 'fighter', farmer: 'warrior', smith: 'warrior' }[n.role] || 'fighter', lvl: Math.max(1, n.lvl || 1) };
-    if (['rimuru','frieren'].includes(n.id) && S.coop) {
+    if ((['rimuru','frieren'].includes(n.id) || n.roamer) && S.coop) {
       if (n.inParty || (!n.traveler && !S.companions[n.id])) return n.name+' is traveling with someone else.';
       n.fellow = this.coop.meKey || this.coop.me()?.key;
     }
@@ -4121,7 +4126,7 @@ export class Game {
     delete S.hires[id];
     const n = S.npcs[id];
     if (n) { n.inParty = false; }
-    if (['rimuru','frieren'].includes(id) && n && !n.guildNPC && S.companions[id]) {
+    if ((['rimuru','frieren'].includes(id) || n?.roamer) && n && !n.guildNPC && S.companions[id]) { // (back on their road: sim/roamers.js)
       delete n.fellowBuild;
       delete n.fellow;
       n.traveler=S.companions[id];
@@ -6066,6 +6071,11 @@ export class Game {
   releaseMade(id) {
     const S = this.S, m = S.made[id], c = S.companions[id];
     if (!m) return;
+    // someone of the story takes to the road, and can be met there and asked back (sim/roamers.js)
+    if (roams(S, id)) {
+      const name = c?.name || S.npcs[id]?.name || 'They';
+      if (this.toRoad(id, { why: m.method === 'lair' ? 'Sent away from your lair' : 'Released from your service', sore: 5 })) { this.journal(`You released ${name} from your service. ${name} takes to the road; you may meet again.`); return; }
+    }
     if (m.method === 'lair') { this.lairGone(id, 'Sent away from your lair'); this.journal(`You sent ${c?.name || 'them'} away from your lair.`); return; }
     S.party = S.party.filter((x) => x !== id);
     if (m.mpReserve) S.player.mpReserve = Math.max(0, (S.player.mpReserve || 0) - m.mpReserve);
@@ -6073,6 +6083,16 @@ export class Game {
     if (S.npcs[id]) S.npcs[id].alive = false;
     this.journal(`You released ${c?.name || 'your creation'} from your service.`);
     this.entities.syncCompanions?.();
+  }
+  // Someone of the story let go takes to the road (sim/roamers.js), from where they stand (on the borderlands' map).
+  toRoad(id, o = {}) {
+    const S = this.S, e = this.entities?.npc?.get(id), here = !this.city && !this.tomb;
+    const p = here ? (e?.body?.pos || (S.party.includes(id) ? this.player?.body?.pos : null)) : null;
+    if (!takeToRoad(S, id, { ...o, at: p ? { x: p.x, z: p.z } : null })) return false;
+    this.entities?.respawnNPC?.(id);
+    this.entities?.syncCompanions?.();
+    if (S.guild) this.assignGuildRooms();
+    return true;
   }
   creationsDaily(day, healer) {
     const S = this.S;
@@ -7216,6 +7236,8 @@ export class Game {
   // a member dies (in a raid; the story's are hurt instead), or deserts, or is driven out
   lairGone(id, why, dead = false) {
     const S = this.S, n = S.npcs[id], m = S.made?.[id];
+    // someone of the story who leaves your lair alive takes to the road (sim/roamers.js), sorer the harder they went
+    if (!dead && roams(S, id) && this.toRoad(id, { why, sore: /Driven|driven|hungry|Challenged/.test(why) ? 15 : 5 })) return;
     // (a co-op world turned back to before this can bring them back where they stood: game/coopvote.js)
     if (S.lair?.m?.[id]) (S.fallen ||= {})[id] = { t: S.t, lair: { ...S.lair.m[id] }, rank: S.lair.ranks?.[id] || 'member' };
     LR.drop(S, id);

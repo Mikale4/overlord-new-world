@@ -16,6 +16,7 @@
 // builds it as a new game does (Game.startingWorld).
 import * as CS from './coopsync.js';
 import * as LS from './localsave.js';
+import { backFromRoad } from '../sim/roamers.js';
 import { HOUR, START_TIME, dayOf, fmtDay, fmtClock } from '../sim/time.js';
 
 const { SEP } = CS;
@@ -38,10 +39,11 @@ const DROP = new Set(['coopEvents']);
 
 // ------------------------------------------------------------------ what a rewind keeps of the people
 // A person who stays as they are now: anyone in a player's party, a player's guild or lair people, tenants and
-// children of players' families, a fiancé(e) or spouse. (A one-of-a-kind recruit stays with whoever has them.)
+// children of players' families, a fiancé(e) or spouse, someone of the story a player let go (sim/roamers.js). (A
+// one-of-a-kind recruit stays with whoever has them.)
 export function keepPerson(n) {
   if (!n || typeof n !== 'object') return false;
-  return !!(n.inParty || n.guildNPC || n.lairNPC || n.lairAt || (n.romance || 0) >= 3
+  return !!(n.inParty || n.guildNPC || n.lairNPC || n.lairAt || n.leftAt != null || (n.romance || 0) >= 3
     || n.role === 'guild_npc' || n.role === 'lair_member' || (!n.canon && (n.role === 'tenant' || n.role === 'child')));
 }
 const top = (p) => { const i = p.indexOf(SEP); return i < 0 ? p : p.slice(0, i); };
@@ -95,6 +97,7 @@ export function reviveOwn(S) {
     delete m.gone;
     back.push(id);
   }
+  back.push(...backFromRoad(S, S.t)); // (and those of the story you let go since, on the road: sim/roamers.js)
   return back;
 }
 // An index as a whole world to take in (coopsync.js applyWhole).

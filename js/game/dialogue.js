@@ -150,6 +150,7 @@ function talkOpt(g, n, opts, back) {
 }
 function npcRoot(g, n, ent) {
   if(n?.id==='rimuru' && n.alive) return tempestTalk(g,n,ent);
+  if (n?.roamer && n.traveler && n.alive) return roamerTalk(g, n, ent);
   const S = g.S;
   if (!n || !n.alive) return { who: 'Nobody', text: 'There is no one here.', opts: [bye('Leave')] };
   if (n.family) return childMenu(g, n, ent); // your own children know what you are
@@ -401,9 +402,42 @@ function tempestTalk(g,n,ent) {
   return {who:n.name,sub:CH.buildLabel(c)+' · Lv '+n.lvl,text:b.bonus && n.lvl>20?'I still remember you from when I was little.':n.lvl<=5?'You’re not here to hunt slimes, are you?':'Good to see you. What have you found out here?',opts};
 }
 
+// Someone of the story who served you and was let go (sim/roamers.js): on the road now, with all they learned with you,
+// and willing to come back unless you parted badly (a gift mends that). What they say is this game's own.
+const ROAD_HELLO = {
+  hamsuke: ['"Ah! It is you! I have been guarding the forest\'s edge all on my own, de gozaru."', '"Hmph. You sent me away, de gozaru. I have not forgotten."'],
+  brain: ['"Still alive, then. So am I. The road\'s been good practice."', '"You\'ve a nerve, coming up to me after that."'],
+  clementine: ['"Oh, look who it is~ Miss me?"', '"You. I\'m still deciding what to do about you."'],
+  zenberu: ['"Ha! You! Come to fight me again?"', '"You threw me out. A warrior remembers that."'],
+  gondo: ['"Oh, it\'s you. Still no luck with the runes, if you were wondering."', '"I\'ve nothing to say to you."'],
+};
+function roamerTalk(g, n, ent) {
+  const S = g.S, c = n.traveler, sore = (n.aff || 0) < 0, opts = [];
+  const back = { label: 'Back', fn: () => roamerTalk(g, n, ent) };
+  talkOpt(g, n, opts, back);
+  if (!sore) {
+    opts.push({ label: 'Travel with me', fn: () => {
+      const err = g.recruit(n);
+      return { who: n.name, text: err || '"Lead on, then."', opts: [err ? back : bye('Set out')] };
+    } });
+    // your guild or your lair, whichever you have (Game.guestJoin)
+    for (const w of [S.guild && 'guild', LR.holds(S) && 'lair'].filter(Boolean)) opts.push({ label: `Come back to my ${w}`, fn: () => {
+      const err = g.guestJoin(n.id, w);
+      return { who: n.name, text: err || `"Back to the ${w}, then. I know the way."`, opts: [err ? back : bye()] };
+    } });
+  }
+  if (S.inv.some((s) => ITEMS[s.id] && ITEMS[s.id].type !== 'quest' && ITEMS[s.id].value > 0)) opts.push({ label: 'Offer a gift', fn: () => giftMenu(g, n, ent) });
+  opts.push({ label: 'Any news?', fn: () => news(g, n, ent) });
+  if (ent) opts.push(attackOpt(g, n, ent));
+  opts.push(bye());
+  const hello = ROAD_HELLO[n.id] || ['"Good to see you. The road\'s treated me well enough."', '"We parted on bad terms, you and I."'];
+  return { who: n.name, sub: `${CH.buildLabel(c)} · Lv ${CH.totalLevel(c)} · on the road`, text: sore ? `${hello[1]}\n\n(${n.name} thinks too little of you to come back. A gift might help.)` : hello[0], opts };
+}
+
 function npcMenu(g, n, ent, calmed) {
   if(n.id==='rimuru') return tempestTalk(g,n,ent);
   if (n.id==='frieren') return scholarTalk(g,n,ent);
+  if (n.roamer && n.traveler) return roamerTalk(g, n, ent);
   if (n.family) return childMenu(g, n, ent);
   if (g.S.teamUp?.ids.includes(n.id)) return teamRoadMenu(g, n, ent); // working a job with you (sim/teamup.js)
   if (CM.isHired(g.S, n.id)) return hiredMenu(g, n, ent); // fighting beside you on a commission (sim/commission.js)

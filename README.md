@@ -4748,6 +4748,22 @@ the reason until she joins your party for good. Out in the world, ask them as be
 to travel with you, Frieren at 45 trust; both can now join a lair as well as a guild. In a lair neither ever
 challenges you for it (this game's own call).
 
+**Let go, they take to the road** (this game's own rule; sim/roamers.js). Someone of the story who served you
+(Hamsuke, Brain, Clementine, Zenberu, any of Foresight's four, Gondo) doesn't vanish when you **Release** them from
+your guild or **Drive them out** of your lair, or when they leave a lair hungry or slip out of its cells: they walk
+the borderlands' roads with the build, gear and everything they learned with you. Each keeps to a few haunts near
+where the story gave them (Hamsuke the forest's southern edge north of Carne, Carne and Hollin; Brain the Hillside
+trail, the Roadside Waystation, E-Rantel and the Proving Ground; Clementine E-Rantel, the Proving Ground, the Waystation and
+the Sunken Crypt's coach stop; Zenberu the Great Lake by Green Claw, Hollin and Carne; Gondo the Azerlisia
+Foothills, the Old Iron Mine and the Waystation; Foresight the borderlands' towns), starting from the one nearest where you let them go. By day they
+walk from one to the next (about 30 m an hour) and stay a few hours at each; at night they camp. Talk to one to
+**Travel with me** (dismissed, they go back to the road), **Come back to my guild** or **Come back to my lair**, or
+offer a gift. Released, they think a little less of you (5 affection); driven out, hungry or challenged, more
+(15). Below zero they won't come back until a gift mends it. Frieren and Rimuru let go from a guild or lair go back
+to their own roads. Killed, someone is still dead. Anyone of the story released before this update is on the road
+again when the save loads. In a co-op world turned back to a dawn, whoever you let go after it is back where they
+served (as the dead and the lost are).
+
 **Frieren** travels alone. Leave her checked on the last page of character creation, or
 use Settings in solo play or as the co-op host to add her permanently. Look in the meadow at
 **484, 433 near Carne on the first morning**. She travels by day, so she may already

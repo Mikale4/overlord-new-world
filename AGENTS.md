@@ -124,6 +124,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Released story recruits vanished from the world** (owner: "They shouldn't disappear from the world... They
+  become roaming characters like freiren and rimuru"). New sim/roamers.js: takeToRoad turns a story recruit let go
+  (Game.releaseMade, Game.lairGone when not dead) into a road traveller (n.traveler = their build, n.roamer,
+  n.route at the haunt nearest where they were let go, aff -5 or -15, S.made/guild/lair entries removed; Frieren and
+  Rimuru go back to their own sims instead, role/title restored). roamHour (Game.worldHourly) walks them between
+  HAUNTS by day, ≤30 m an hour, rests 4–12 h at each, camps at night. backOnRoad (loadState, host or solo) migrates
+  old saves' released/left story recruits. dialogue.js roamerTalk: Travel with me (Game.recruit; dismiss sends them
+  back to the road), Come back to my guild/lair (Game.guestJoin, now open to n.roamer), gift, news; below 0 aff only
+  the gift. joinStory refuses a roamer (no doubled levels). Co-op rewind: takeToRoad keeps S.fallen[id] {road, made,
+  npc, lair, rank}; coopvote.js keepPerson keeps n.leftAt people as they are, reviveOwn adds backFromRoad. New
+  tests/roamers.test.mjs (6); lair, recruits, frieren, rimuru, coopguild, coopvote, coopstory, story_talk pass.
 - **The edge roads' labels named only one land each** (owner stood at the East Road and saw no Council State): the
   travel menu always listed both lands, but the prompt read "East Road (to the Baharuth Empire)". world/geo.js:
   edge_e is now "East Road (to the Baharuth Empire and the Council State)", edge_w "West Road (to the Royal Capital

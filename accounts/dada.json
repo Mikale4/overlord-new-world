@@ -20,6 +20,22 @@
    "real": 1797262189531,
    "dsha": "3bddae1da6db11a83a518a4570d75243193979b9"
   },
+  "2": {
+   "meta": {
+    "name": "doi",
+    "lvl": 6,
+    "race": "Succubus",
+    "date": "8th of the Lower Fire Month",
+    "time": "8:18 pm",
+    "day": 8,
+    "real": 1797269778361,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxnk0se11cd725"
+   },
+   "ver": "mxnk0se11cd725",
+   "real": 1797269778361,
+   "dsha": "8d2dcfc1eefeb4c55bd0536392c459f6544d446b"
+  },
   "auto": {
    "meta": {
     "name": "doi",

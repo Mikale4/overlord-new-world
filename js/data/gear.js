@@ -15,7 +15,7 @@
 export const GEAR_MATS = {
   ember_core: ['Ember Core', 180, 'A coal that never goes out, made at an alchemy table from alchemist\'s fire and a gemstone. Smiths quench a blade in it to make it burn.'],
   rime_shard: ['Rime Shard', 160, 'A splinter of ice that does not melt, left where a wraith passes. Worked into an edge, it bites with cold.'],
-  storm_glass: ['Storm Glass', 320, 'A gemstone soaked in mana until lightning moves inside it. Set into a weapon, it throws sparks with every blow.'],
+  storm_glass: ['Storm Glass', 320, 'A gemstone soaked in mana until lightning moves inside it. Set into a weapon, it throws sparks with every blow; worked into armour or a trinket, it draws lightning off whoever wears it.'],
   dragon_scale: ['Dragon Scale', 2400, 'A scale the size of a shield, harder than steel and cool to the touch even in a fire. Dragons are rare in these lands, and their scales rarer.'],
 };
 

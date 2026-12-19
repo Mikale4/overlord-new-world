@@ -1581,8 +1581,8 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **Infuse:** pour the essence of one thing into a piece, where it stays as an **affix**. Every weapon, armour and
     trinket has an essence of its own, read off what it does (a dagger is Keen, a greataxe Brutal, a mace Stunning,
     armour Guarding, a ring that raises Strength Mighty, a robe that raises spell power Arcane), and so do many
-    materials (an Ember Core is Flaming, a Rime Shard Frost, Storm Glass Shocking, Troll Hide Mending, a Dragon Scale
-    Guarding or Emberward, Holy Water Hallowed, Lich Dust Accursed or Vampiric). Better and rarer gear gives more points. The same affix poured in
+    materials (an Ember Core is Flaming, a Rime Shard Frost, Storm Glass Shocking or Grounded, Troll Hide Mending, a
+    Dragon Scale Guarding or Emberward, Holy Water Hallowed, Lich Dust Accursed or Vampiric). Better and rarer gear gives more points. The same affix poured in
     again adds up: grade I at 1 point, II at 2, III at 4, IV at 8, V at 16. There are 34 affixes: edge (Keen, Cruel,
     True, Brutal, Sundering), elements (Flaming, Frost, Shocking, Hallowed, Accursed: one at a time), effects on a
     hit (Venomous, Serrated, Stunning: one at a time), Vampiric, magic (Arcane, Blessed, Sage, Flowing, Commanding),

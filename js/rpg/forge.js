@@ -35,7 +35,7 @@ const ATTR_AFFIX = { str: 'mighty', dex: 'deft', con: 'hardy', int: 'clever', wi
 const WARD_AFFIX = { fire: 'emberward', cold: 'frostward', lightning: 'stormward', negative: 'deathward', mental: 'warded' };
 // Materials with an essence in them: [affix, points].
 export const MATERIAL_ESSENCE = {
-  ember_core: [['flaming', 4]], rime_shard: [['frost', 4]], storm_glass: [['shocking', 4]], dragon_scale: [['guarding', 8], ['emberward', 8]],
+  ember_core: [['flaming', 4]], rime_shard: [['frost', 4]], storm_glass: [['shocking', 4], ['stormward', 4]], dragon_scale: [['guarding', 8], ['emberward', 8]],
   lich_dust: [['accursed', 4], ['vampiric', 2]], troll_hide: [['mending', 4]], ogre_tusk: [['cruel', 2]], ectoplasm: [['warded', 2]],
   wolf_pelt: [['frostward', 1]], boar_hide: [['guarding', 1]], bone_dust: [['accursed', 1]], silk: [['nimble', 1]],
   holy_water: [['hallowed', 2]], unholy_water: [['accursed', 2]], alchemist_fire: [['flaming', 1]], mana_potion: [['sage', 1]], enfine_herb: [['mending', 1]],

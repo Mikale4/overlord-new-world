@@ -148,3 +148,16 @@ test('distil, purge, weld and fold', () => {
 test('reworking a combined piece at the smith keeps its affixes', () => {
   assert.equal(SM.reworkPlan('longsword_steel~keen2')?.to, 'longsword_mithril~keen2');
 });
+
+test('Storm Glass holds Grounded as well as Shocking, so every ward (and Prismatic) can be made', () => {
+  const kinds = (id) => FG.essencesOf(id).map((e) => e.k);
+  assert.deepEqual(kinds('storm_glass').sort(), ['shocking', 'stormward']);
+  const p = FG.infusePlan('leather_armor', 'storm_glass', 'stormward');
+  assert.ok(!p.why && p.after === 4 && ITEMS[p.to].affixes.stormward === 4, 'Grounded III on armour from one glass');
+  assert.ok(FG.infusePlan('longsword_steel', 'storm_glass', 'stormward').why, 'a ward does not go on a weapon');
+  const R = AF.RESONANCES.find((r) => r.id === 'prismatic');
+  for (const k of R.needs) {
+    const from = Object.keys(ITEMS).filter((id) => !ITEMS[id].essence && FG.essencesOf(id).some((e) => e.k === k && e.from !== 'affix'));
+    assert.ok(from.length, `${AF.AFFIXES[k].name} has a source`);
+  }
+});

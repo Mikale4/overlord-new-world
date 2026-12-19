@@ -2700,6 +2700,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     turn after turn against skeletons and zombies, valuing it by her negative-energy spells, which mend the walking
     dead, and never struck a blow; and with Holy Light and Holy Ray learned she still stopped to haste herself with
     the last two zombies half dead, where one more ray finished them.)
+  - **Momentum: wards only buy time** (rpg/battleai.js guardLike, u.aiGuardRun; tests/ai_momentum.test.mjs). A buff,
+    ward or guard with no blow in it (Stoneskin, Magic Shield, Haste, Fortress, War Cry, Iron Skin...) protects you,
+    but the fight is won only by striking. Each of a fighter's own turns in a row spent on them makes the next count for
+    half as much. After two in a row, a third is not taken while there is a blow, a heal or a summon worth making from
+    a cell no worse than standing still. A blow, a heal, a summon or an item ends the run.
+    - **What went wrong:** against a foe that hits hard and shrugs off magic (a level-86 Elder Soul Eater's magic
+      defence leaves Black Hole at about 56), every ward was worth more than any spell. Some ward was always off
+      cooldown, so a level-86 Rimuru on Auto cast Magic Shield, Haste and Stoneskin hundreds of times and never struck.
+      Fog Knights (Death Knights from a lair) spent more turns on Fortress and War Cry than on blows.
+    - **Now:** the same caster strikes at least one turn in three. Aisha's online party (Aisha, Frieren and three
+      level-74 Fog Knights) against level-75 foes: the Fog Knights' buff turns fall by about a third, and the fight
+      takes 68-76 steps instead of 77-94. Fights where nobody chained wards play out exactly as before.
   - **Defence is weighed against what the foes will really do** (rpg/battleai.js aimOf, harmOn, foeOutput;
     tests/ai_defense.test.mjs). Each foe strikes one of you a turn, so what a friend can expect is each foe's blow on
     them by how likely they are the one it goes for. That is the way its own turn picks: what it can do to each of you

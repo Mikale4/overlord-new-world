@@ -1127,6 +1127,8 @@ export const BattleAI = {
       return;
     }
     const plan = this.bestPlan(u, C);
+    // turns in a row spent only on buffs and guards (bestPlan, momentum); a blow, a heal, a summon or an item ends the run
+    u.aiGuardRun = plan && !plan.item && this.guardLike(ABILITIES[plan.id]) ? (u.aiGuardRun || 0) + 1 : plan ? 0 : u.aiGuardRun || 0;
     if (plan) {
       if (plan.x !== u.x || plan.z !== u.z) this.move(u, plan.x, plan.z);
       if (this.state === 'active' && u.alive && this.cur === u) {
@@ -1159,7 +1161,7 @@ export const BattleAI = {
     const canAfter = (C.role.after || C.hpF < 0.5 || u.traits.has('flow')) && !this.has(u, 'root');
     const bestAfter = canAfter ? Math.max(...pos.values()) : pos.get(start.x + ',' + start.z);
     const posOf = (n) => (n === start || (n.x === start.x && n.z === start.z) ? bestAfter : pos.get(n.x + ',' + n.z)) - n.cost * 0.1;
-    let best = null, bs = -Infinity;
+    let best = null, bs = -Infinity, bestDo = null, bsDo = -Infinity; // bestDo: the best that is not a buff or a guard
     // a monster keeps its super-tier magic back until it is hurt or faces an army, the way the story's mightiest do
     const holdBack = u.kind === 'monster' && u.hp > u.maxHp * 0.6 && this.units.filter((v) => v.alive && this.hostile(u, v)).length < 6;
     // one who toys with his foes (u.toying: his own turns of it left; game/raid.js) lets them come at him: nothing that
@@ -1188,7 +1190,11 @@ export const BattleAI = {
           let p = posOf(n);
           if (ab.charge) { const path = this.chargePath(u, tx, tz), [ex, ez] = path[path.length - 1]; p = this.posValue(u, { x: ex, z: ez, cost: 0, harm: this.pathHarm(u, path) }, C); } // and the fire it runs through
           if (ab.teleportBehind) { const t = this.unitAt(tx, tz); if (t) p = this.posValue(u, { x: t.x - t.fx, z: t.z - t.fz, cost: 0 }, C) + 2; }
-          let total = v + p;
+          // Momentum: a buff or a guard only buys time, and time is worth something only if it is used. Each of u's own
+          // turns in a row spent on them (u.aiGuardRun, runAI) makes the next count for less, so against a foe that
+          // hits hard and can hardly be hurt Auto still strikes between its wards instead of renewing them for ever
+          // (a level 86 Rimuru cast Magic Shield, Haste and Stoneskin 900 times at an Elder Soul Eater and never hit it).
+          let total = (u.aiGuardRun && this.guardLike(ab) ? v * 0.5 ** u.aiGuardRun : v) + p;
           // Rimuru still respects legal actions, collateral damage and the player's tactic.
           // Prefer healing through contact when hurt and exploiting a known weakness.
           if(u.ref?.predation){
@@ -1200,6 +1206,7 @@ export const BattleAI = {
             if(u.lvl<=5 && hurt>.45 && p<0) total+=p*.5;
           }
           if (total > bs) { bs = total; best = { x: n.x, z: n.z, id, tx, tz, v }; }
+          if (!this.guardLike(ab) && total > bsDo) { bsDo = total; bestDo = { x: n.x, z: n.z, id, tx, tz, v }; }
         }
       }
     }
@@ -1217,8 +1224,14 @@ export const BattleAI = {
     }
     // Act only if acting beats simply walking to the best cell it can reach and holding there.
     const idle = Math.max(...reach.map((n) => pos.get(n.x + ',' + n.z) - n.cost * 0.1));
+    // Momentum, firmly: after two turns in a row of buffs and guards, a third is not taken while there is a blow, a
+    // heal or a summon worth making from somewhere no worse than holding still
+    if (best && !best.item && (u.aiGuardRun || 0) >= 2 && this.guardLike(ABILITIES[best.id]) && bestDo && bestDo.v > 0.5 && bsDo >= idle - 0.25) return bestDo;
     return best && best.v > 0.5 && bs >= idle - 0.25 ? best : null;
   },
+  // Buys time rather than spending it: a buff, a ward or a guard on yourself or a friend that harms nobody (not a heal,
+  // a summon, or an attack that also steels you).
+  guardLike(ab) { return !!ab && !ab.power && (ab.kind === 'buff' || (ab.kind !== 'heal' && ab.kind !== 'summon' && (ab.target === 'self' || ab.target === 'ally') && !ab.aoe)); },
   aiMoveTo(u, n) { if (n && (n.x !== u.x || n.z !== u.z)) this.move(u, n.x, n.z); },
   // The HP the ground costs u to reach cell n of reachable() and stand on it into its next turn (fire, thorns, holy or
   // defiled ground that harms it): for the moves made without posValue (fear, a rout, a civilian running).

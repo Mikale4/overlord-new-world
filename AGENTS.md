@@ -124,6 +124,19 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Auto momentum: no endless buff loops** (owner's report: Rimuru, and some of the owner's own characters, kept
+  renewing buffs instead of attacking). rpg/battleai.js:
+  - guardLike(ab): no power, and a buff, or a non-heal non-summon single-target self/ally ability.
+  - u.aiGuardRun: counted in runAI. A guard-like plan adds one; any other plan, or an item, resets it.
+  - bestPlan: a guard-like plan's value is scaled by 0.5 ** aiGuardRun. From a run of 2, bestDo (the best plan that
+    is not guard-like) is taken instead, if worth > 0.5 and no worse than holding still.
+  - tests/ai_momentum.test.mjs: the old AI gives 0 strikes in 30 acts against a high-mdef soul eater; now at least 1
+    in 3, with no buff runs longer than 3.
+  - Checked against real saves: mihe slot 1 and mihee (no change or slightly shorter fights), and Aisha's online
+    party from pg/party/mihe.json (Fog Knights' buff turns down by about a third; fights 68-76 steps vs 77-94).
+  - Clementine hanging back in the mihee save is her low saved HP (116/289) and level, not this loop.
+  - A level-86 Rimuru alone against a level-86 Elder Soul Eater still struggles: its magic defence and drains against
+    his damage are balance, left as they are.
 - **Rimuru and Shalltear use strong abilities** (owner's report: both only used basic attacks and skills). The battle
   AI was not at fault: given the spells, it casts them by expected value. The kits were the problem.
   - sim/rimuru.js FUSE / synthesize(c): per-stage bands (15/30/50/75; Black Hole first at 75). Each band reached gives

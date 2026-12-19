@@ -3,5 +3,22 @@
  "salt": "43991904ea9a6365e3047076bd91d3bf",
  "hash": "c76c43eda3d2b574a3158807ba0599fd8a92aafe7b263c3aa3b56165f00b6a9f",
  "created": 1797693658366,
- "slots": {}
+ "slots": {
+  "auto": {
+   "meta": {
+    "name": "doi",
+    "lvl": 6,
+    "race": "Succubus",
+    "date": "8th of the Lower Fire Month",
+    "time": "9:27 pm",
+    "day": 8,
+    "real": 1797269819523,
+    "place": "Re-Estize Borderlands",
+    "ver": "mxnk1o5fc1ee44"
+   },
+   "ver": "mxnk1o5fc1ee44",
+   "real": 1797269819523,
+   "dsha": "94780f0a9947792d358b4bcfda50ebbac5b857fb"
+  }
+ }
 }

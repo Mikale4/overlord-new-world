@@ -19,6 +19,22 @@
    "ver": "mxnk1o5fc1ee44",
    "real": 1797269819523,
    "dsha": "94780f0a9947792d358b4bcfda50ebbac5b857fb"
+  },
+  "auto2": {
+   "meta": {
+    "name": "doi",
+    "lvl": 5,
+    "race": "Succubus",
+    "date": "8th of the Lower Fire Month",
+    "time": "4:25 pm",
+    "day": 8,
+    "real": 1797267928921,
+    "place": "Great Forest of Tob",
+    "ver": "mxnix5cpf3dad8"
+   },
+   "ver": "mxnix5cpf3dad8",
+   "real": 1797267928921,
+   "dsha": "f4b4ea5591a18e7259a11f213c43432a56caf46e"
   }
  }
 }

@@ -124,6 +124,22 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Nobody stands inside anybody else** (owner's report, anywhere in the game; README "Nobody stands inside anybody
+  else").
+  - sim/npcs.js spreadOut(targets, solid, taken, room):
+    - Whoever already stands at the spot keeps it, then the first by id.
+    - The others take the nearest free cell: indoors within 4 paces, reached around walls (nothing at head height);
+      loose targets (out in the open) within 2 paces.
+    - Sleep targets and taken cells (clerks) are held first.
+  - game/entities.js syncNPCs collects every target first, spreads those within NPC_DROP + 4, then applies. The
+    result is cached until a target changes (spreadSig). About 1 ms in node in the worst evening.
+  - Entities.separate(dt, P) runs every frame for npc/comp/clerk within 40 of you, pushing apart anyone closer than
+    SEP_R (0.7). Fixed and never pushed: clerk, lying, talking, remotePose (a co-op guest's copy), sleeping, or an
+    NPC walking a path. A companion gives way 2:1. A push never goes into a solid block. e.sepT lets a companion
+    stop within 1.6 instead of 0.7 for a moment, so it doesn't walk straight back in.
+  - Measured on E-Rantel's roster at 7:36 pm: 88 people sharing a cell before, 2 after (the full adventurers' inn;
+    separate() parts those two).
+  - tests/crowding.test.mjs (8).
 - **Whoever minds your shop stands behind its counter** (owner's, this game's own; README "Whoever minds your shop").
   - rpg/careers.js: clerkOnDuty(S, pid, hour) for 7:30 to 19:00 (CLERK_HOURS, a shopkeeper's 'shop' hours).
     - hiredClerk(pid, sh) gives a seed from pid and since, so it is the same stranger every day. sim/npcs.js

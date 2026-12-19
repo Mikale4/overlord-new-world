@@ -616,6 +616,18 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   sleeps sitting up, chin on chest: at a table first, then against the common room's walls, one to a place. Nobody
   sleeps stretched out on the floor. A sleeper is asleep either way: they don't see your crimes and you wake them to
   talk. The innkeeper's own bed is not one of the rooms you can rent.
+- **Nobody stands inside anybody else.** The day's routines send many people to one spot: seven to one table of an
+  inn in the evening, a yard's labourers to its work spot, a couple to their counter. Each of them now gets a cell of
+  their own.
+  - Whoever is already standing there keeps the spot.
+  - Indoors, each of the others takes the nearest free cell within four paces, on the same side of every wall. Out
+    in the open, they take one within two paces.
+  - Nobody stands in a pot or a sack of grain; a chair is fine.
+  - A sleeper keeps their bed or seat, and your clerk keeps the place behind your counter.
+
+  Anyone who still ends up inside another person steps aside: two townsfolk share the step, and a companion at your
+  heels gives way to them. Someone walking past, lying in bed, asleep in a chair, talking to you or minding your shop
+  stays put, and nobody is pushed into a wall.
 
 **Character**
 - Creation in six steps: identity, race, class, point-buy attributes, appearance, origin.

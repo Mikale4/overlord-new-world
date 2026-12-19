@@ -5,7 +5,7 @@ import { visibleLevel } from '../rpg/presence.js';
 import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
 import { moveBody, findPath } from './physics.js';
-import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName } from '../sim/npcs.js';
+import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName, spreadOut } from '../sim/npcs.js';
 import { biz, clerkOnDuty } from '../rpg/careers.js';
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
@@ -17,7 +17,7 @@ import * as CT from '../sim/contracts.js';
 import { RNG, hashStr, clamp } from '../core/math.js';
 import { hourOf, dayOf, isNight } from '../sim/time.js';
 import { REGIONS } from '../data/regions.js';
-import { isOpaque } from '../data/blocks.js';
+import { isOpaque, B, BLOCKS } from '../data/blocks.js';
 import { bedLie } from '../world/props.js';
 import { senseRate, RUN } from '../sim/senses.js';
 import { HORSES } from '../rpg/horses.js';
@@ -33,6 +33,7 @@ export const GUARD_RANGE = 14;
 // The cobble rim is a valid step in the voxel grid but encloses a water shaft.
 export const carneWell = (x,z) => Math.abs(Math.floor(x)-PLACES.carne.x)<=1 && Math.abs(Math.floor(z)-PLACES.carne.z)<=1;
 const NPC_RADIUS = 70, NPC_DROP = 90, PACK_DROP = 120;
+export const SEP_R = 0.7; // how close two people may stand, middle to middle (Entities.separate)
 // After a load: groups met within the first LOAD_WINDOW ms stand off for LOAD_GRACE seconds (no fight from walking
 // into them for the first 11 of those: see updatePack, where contact starts a fight once cool is 9 or less)
 export const LOAD_WINDOW = 10000, LOAD_GRACE = 20;
@@ -195,7 +196,7 @@ export class Entities {
   }
   syncNPCs() {
     const S = this.g.S, P = this.g.player.body.pos;
-    const hour = hourOf(S.t), day = dayOf(S.t), want = [], city = this.g.city?.region || null;
+    const hour = hourOf(S.t), day = dayOf(S.t), want = [], plans = [], city = this.g.city?.region || null;
     for (const n of Object.values(S.npcs)) {
       if (n.inParty) continue;
       let e = this.npc.get(n.id);
@@ -207,6 +208,23 @@ export class Entities {
       const tg = this.npcTarget(n, hour, day);
       // nobody stays home inside the wall of flame on the night of the demons in the capital (game/riot.js)
       if (!tg || (city === 'capital' && this.g.riot?.keepsOut(tg.x, tg.z))) { if (e) this.remove(e); continue; }
+      plans.push([n, e, tg]);
+    }
+    // two sent to one spot stand side by side, not inside each other (sim/npcs.js spreadOut); a clerk's place behind a
+    // counter of yours is theirs
+    const w = this.g.world, solid = (x, y, z) => !w.hasChunk(x >> 5, z >> 5) || w.isSolid(x, y, z);
+    const taken = [...(this.clerks?.values() || [])].map((c) => Math.floor(c.body.pos.x) + ',' + Math.floor(c.body.pos.z));
+    const room = (x, y, z) => { const b = w.getBlock(x, y, z); return !b || b === B.CHAIR || !!BLOCKS[b]?.cross; };
+    const near = plans.filter(([, , tg]) => Math.hypot(tg.x - P.x, tg.z - P.z) <= NPC_DROP + 4);
+    // worked out again only when someone is sent somewhere new (or a clerk comes or goes)
+    const sig = near.map(([n, , tg]) => `${n.id}:${tg.x},${tg.z},${tg.act}`).join('|') + '#' + taken.join('|');
+    if (sig !== this.spreadSig || w.plan !== this.spreadPlan) {
+      this.spreadSig = sig; this.spreadPlan = w.plan;
+      this.spread = spreadOut(near.map(([n, e, tg]) => [n, tg, !!(e?.arrived && e.tgt?.x === tg.x && e.tgt?.z === tg.z)]), solid, taken, room);
+    }
+    const moved = this.spread;
+    for (const [n, e, t0] of plans) {
+      const tg = moved.get(n.id) || t0;
       const d = Math.hypot(tg.x - P.x, tg.z - P.z);
       if (!e) {
         if (d > NPC_RADIUS) continue;
@@ -340,6 +358,40 @@ export class Entities {
     }
     if (e.path && this.followPath(e, dt, tg.act === 'play' ? 1.4 : 0.8)) e.path = null;
   }
+  // Nobody stands inside anybody else, anywhere: two people closer than a body's width (townsfolk sent to one place,
+  // a companion stopping at your heels where someone already stands, a passer-by who stopped in a doorway) step
+  // apart. A companion gives way to anyone else, townsfolk share it. Someone walking a path, lying in bed, asleep in
+  // a chair, talking to you, minding your shop, or placed by the host of an online world (game/coopnpc.js) stays put.
+  separate(dt, P) {
+    const R = SEP_R, w = this.g.world, near = [];
+    for (const e of this.list) {
+      if (e.kind !== 'npc' && e.kind !== 'comp' && e.kind !== 'clerk') continue;
+      if (e.battleHidden || e.sceneHidden) continue;
+      const p = e.body.pos;
+      if (Math.abs(p.x - P.x) < 40 && Math.abs(p.z - P.z) < 40) near.push(e);
+    }
+    const fixed = (e) => e.kind === 'clerk' || e.lying || e.talking || e.remotePose || e.state === 'sleep' || (e.kind === 'npc' && (!e.arrived || e.path));
+    const give = (e) => (fixed(e) ? 0 : e.kind === 'comp' ? 2 : 1);
+    for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+      const a = near[i], b = near[j], pa = a.body.pos, pb = b.body.pos;
+      let dx = pb.x - pa.x, dz = pb.z - pa.z;
+      if (Math.abs(dx) >= R || Math.abs(dz) >= R || Math.abs(pa.y - pb.y) > 1.2) continue;
+      let d = Math.hypot(dx, dz);
+      if (d >= R) continue;
+      const ga = give(a), gb = give(b);
+      if (!ga && !gb) continue;
+      if (d < 1e-3) { const t = (hashStr((a.npcId || a.compId || '') + '|' + (b.npcId || b.compId || '')) % 628) / 100; dx = Math.cos(t); dz = Math.sin(t); d = 1; }
+      const push = (R - d) * Math.min(1, dt * 6), ux = dx / d, uz = dz / d;
+      const step = (e, sgn, share) => {
+        if (!share) return;
+        const p = e.body.pos, nx = p.x + sgn * ux * push * share, nz = p.z + sgn * uz * push * share, fy = Math.floor(p.y + 0.1);
+        if (w.isSolid(Math.floor(nx), fy, Math.floor(nz)) || w.isSolid(Math.floor(nx), fy + 1, Math.floor(nz))) return;
+        p.x = nx; p.z = nz; e.sepT = 0.6;
+      };
+      const tot = ga + gb;
+      step(a, -1, ga / tot); step(b, 1, gb / tot);
+    }
+  }
   followPath(e, dt, speedMul = 1) {
     const pt = e.path[e.pi];
     if (!pt) return true;
@@ -424,7 +476,8 @@ export class Entities {
     const p = e.body.pos;
     const d = Math.hypot(tx - p.x, tz - p.z);
     if (d > 22 || Math.abs(p.y - P.y) > 8) { p.x = tx; p.z = tz; p.y = this.groundY(Math.floor(tx), Math.floor(tz), P.y) ?? P.y; e.body.vel.y = 0; return; }
-    if (d > 0.7) {
+    e.sepT = Math.max(0, (e.sepT || 0) - dt);
+    if (d > (e.sepT > 0 ? 1.6 : 0.7)) { // (stepped aside for someone just now: near enough)
       const sp = Math.min(6.2, d * 1.6 + 0.5);
       const wish = { x: ((tx - p.x) / d) * sp, z: ((tz - p.z) / d) * sp };
       const blocked = Math.hypot(e.body.vel.x, e.body.vel.z) < 0.3 && d > 2;
@@ -996,6 +1049,7 @@ export class Entities {
       else if (e.kind === 'horse') { if (e.own || dist < 60) this.updateHorse(e, dt, P); }
       else if (e.kind === 'scene' && e.update) e.update(e, dt);
     }
+    this.separate(dt, P);
     // how fast the player is really moving (walking is quieter than running), smoothed over a few frames; a jump
     // of more than 2 paces in one frame is a teleport or a journey, not footsteps
     const step = this.prevP ? Math.hypot(P.x - this.prevP.x, P.z - this.prevP.z) : 0;

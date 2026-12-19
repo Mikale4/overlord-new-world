@@ -443,6 +443,56 @@ export function sleepPlaces(plan, npcs, rented = null, free = null) {
   }
   return out;
 }
+// Two people never stand in the same place. Many are sent to one spot (seven to one table of an inn in the evening,
+// a yard's labourers to its work spot, a couple to their counter, two to the same cell of a street), so: whoever
+// already stands there keeps it, then the first by id, and each of the others takes the nearest free cell beside
+// it: indoors within four paces and on the same side of any wall, out in the open within two (game/entities.js
+// syncNPCs). Someone asleep keeps their
+// bed or seat. targets: [[n, tg, keep]] (tg as npcTarget gives it; keep: already standing there); solid(x, y, z) for
+// the world's blocks; taken: cells already held ('x,z'; a clerk behind a counter); room(x, y, z): nothing set down
+// there to stand in (pots, sacks; a chair is fine, they sit). Returns id -> moved target.
+const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2], [2, 2], [2, -2], [-2, 2], [-2, -2]];
+const BOX = 4, SIDE = BOX * 2 + 1; // indoors: the cells within four paces, nearest first
+const INDOOR = []; for (let dx = -BOX; dx <= BOX; dx++) for (let dz = -BOX; dz <= BOX; dz++) if (dx || dz) INDOOR.push([dx, dz]);
+INDOOR.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1] || a[0] - b[0] || a[1] - b[1]);
+const reach = new Uint8Array(SIDE * SIDE), queue = new Int16Array(SIDE * SIDE);
+export function spreadOut(targets, solid, taken = [], room = () => true) {
+  const key = (x, z) => x * 8192 + z, held = new Set(), out = new Map();
+  for (const t of taken) { const [x, z] = String(t).split(',').map(Number); held.add(key(x, z)); }
+  const list = [...targets].sort((a, b) => (b[2] ? 1 : 0) - (a[2] ? 1 : 0) || (a[0].id < b[0].id ? -1 : a[0].id > b[0].id ? 1 : 0));
+  for (const [, tg] of list) if (tg.act === 'sleep') held.add(key(tg.x, tg.z));
+  const free = (x, y, z) => !solid(x, y, z) && !solid(x, y + 1, z) && solid(x, y - 1, z) && room(x, y, z);
+  for (const [n, tg] of list) {
+    if (tg.act === 'sleep') continue;
+    if (!held.has(key(tg.x, tg.z))) { held.add(key(tg.x, tg.z)); continue; }
+    const inside = !tg.loose && tg.y != null;
+    if (inside) {
+      // the cells beside it a person could walk to without passing a wall (nothing at head height in the way)
+      reach.fill(0);
+      let qh = 0, qt = 0;
+      const c0 = BOX * SIDE + BOX; reach[c0] = 1; queue[qt++] = c0;
+      while (qh < qt) {
+        const c = queue[qh++], cx = (c / SIDE) | 0, cz = c % SIDE;
+        for (let k = 0; k < 4; k++) {
+          const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0), nz = cz + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (nx < 0 || nz < 0 || nx >= SIDE || nz >= SIDE) continue;
+          const nc = nx * SIDE + nz;
+          if (reach[nc] || solid(tg.x + nx - BOX, tg.y + 1, tg.z + nz - BOX)) continue;
+          reach[nc] = 1; queue[qt++] = nc;
+        }
+      }
+    }
+    for (const [dx, dz] of inside ? INDOOR : NEAR) {
+      const x = tg.x + dx, z = tg.z + dz;
+      if (held.has(key(x, z))) continue;
+      if (inside && (!reach[(dx + BOX) * SIDE + dz + BOX] || !free(x, tg.y, z))) continue;
+      if (!inside && tg.y != null && (solid(x, tg.y + 1, z) || solid(x, tg.y + 2, z))) continue; // out in the open: not into a wall
+      held.add(key(x, z)); out.set(n.id, { ...tg, x, z });
+      break;
+    }
+  }
+  return out;
+}
 export function resolveAnchor(plan, n, anchor, day = 0, sleep = null) {
   const r = new RNG(hashStr(n.id + ':' + anchor + ':' + (anchor === 'field' || anchor === 'center' || anchor === 'market' ? day : 0)));
   const B = plan.buildings;

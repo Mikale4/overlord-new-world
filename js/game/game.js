@@ -57,6 +57,7 @@ import { CapitalRiot } from './riot.js';
 import * as CT from '../rpg/court.js';
 import { SPOTS as TOMB_SPOTS } from '../world/tomb.js';
 import * as NZ from '../rpg/nazarick.js';
+import * as INV from '../rpg/invasion.js';
 import * as TR from '../rpg/travel.js';
 import * as GB from '../rpg/guildbase.js';
 import * as OWN from '../rpg/owned.js';
@@ -764,6 +765,7 @@ export class Game {
     }
     if (S.quests) S.quests = KT.reconcileHunts(S.quests);
     NZ.soundOrders(S); // (Lupusregina's old orders to watch a place, now to sound it out: rpg/nazarick.js)
+    INV.leftTomb(S); // a game is never saved inside the Tomb: whoever forced their way in is out of it again
     if (this.coop?.online && S.coop?.id !== this.coop.worldId) this.coop.leave(true); // another game: out of the co-op world
     this.cineWorld?.reset(); // nothing of another game's world events stays on screen
     S.settings = this.settings;
@@ -4271,6 +4273,8 @@ export class Game {
     const S = this.S, N = NZ.naz(S);
     // the fallen raised (rpg/nazarick.js fallen): the Tomb's own business, but you feel it
     for (const id of NZ.raised(S, S.t)) {
+      // one of the Tomb's own household killed by an intruder (rpg/invasion.js slain): back at their post, quietly
+      if (N.fallen[id]?.minor) continue;
       const name = FOLK[id]?.name || MONSTERS[id]?.name || id;
       this.chronicle(`Ainz Ooal Gown raises ${name} from the dead, in the Great Tomb of Nazarick.`, 'nazarick', { spoiler: true });
       this.journal(`For a moment the air smells of blood and cold stone, and you are sure, without knowing how, that ${name} is walking again.`, true);
@@ -5000,12 +5004,21 @@ export class Game {
   // The black doors of the mausoleum at the heart of the Tomb's grounds. To a guest of the Tomb (rpg/nazarick.js
   // guestWhy: an Agent or higher who serves it, by day, once a day; the Ring's bearer at any hour) they open on the stair
   // down to the First Floor; to anyone else they are a wall of black stone. The Tomb's enemy wearing the Ring gets in,
-  // and is met by its defenders (game/tomb.js alarm).
+  // and is met by its defenders (game/tomb.js alarm). Whoever has just beaten the Tomb's watch can force them for a
+  // while (rpg/invasion.js breach), and goes down as its enemy.
   tombDoor() {
     const S = this.S, why = NZ.guestWhy(S, S.t);
+    const done = () => { this.ui.closeScene(); if (this.mode === 'scene') this.mode = 'explore'; };
+    if (why && INV.breachOpen(S, S.t)) {
+      const left = Math.max(1, Math.round(INV.breachLeft(S, S.t) / 60));
+      this.mode = 'scene';
+      return this.ui.openScene({ title: 'The doors of the mausoleum', text: `Two leaves of black stone as tall as three men, without a handle or a keyhole, and cold to the touch. They are shut.\n\nBut the watch that keeps them is broken, for now, and when you put your shoulder to the stone it gives a little, grinding. You could force them.\n\n(Going down this way makes you the Tomb's enemy, and everyone inside will be hostile to you. The way stays open for about ${left >= 60 ? `${Math.round(left / 60)} hour${Math.round(left / 60) === 1 ? '' : 's'}` : `${left} minute${left === 1 ? '' : 's'}`} more, until the watch is back.)`, opts: [
+        { label: 'Force your way in (you become the Tomb\'s enemy)', fn: () => { done(); INV.forceIn(S, S.t); this.journal('You forced the doors of the mausoleum and went down into the Great Tomb of Nazarick, as its enemy.', true); this.enterTomb('guest', '', 'force'); } },
+        { label: 'Not now', fn: done },
+      ] });
+    }
     if (why) return this.ui.message('The doors of the mausoleum', `Two leaves of black stone as tall as three men, without a handle or a keyhole, and cold to the touch. They do not move.\n\n${why}`);
     this.mode = 'scene';
-    const done = () => { this.ui.closeScene(); if (this.mode === 'scene') this.mode = 'explore'; };
     this.ui.openScene({ title: 'The doors of the mausoleum', text: `Two leaves of black stone as tall as three men, without a handle or a keyhole. As your hand comes near them, they swing inward without a sound, onto the dark inside of the mausoleum and a broad stair going down.${NZ.ringBearer(S) ? '\n\nThe Ring of Ainz Ooal Gown is warm on your finger.' : ''}`, opts: [
       { label: 'Go down the stair', fn: () => { done(); NZ.guestVisit(S, S.t); this.enterTomb('guest', '', 'surface'); } },
       { label: 'Not now', fn: done },
@@ -5049,6 +5062,7 @@ export class Game {
     if (!v) return;
     v.clear();
     this.scenes.active = null;
+    INV.leftTomb(this.S);
     this.enterWorld(null);
     if (how === 'carne') { const C = PLACES.carne; this.placePlayer({ x: C.x + 3, z: C.z + 26 }, Math.PI); }
     else if (how === 'surface') { const G = this.world.plan.meta.nazarick?.gate; if (G) this.placePlayer({ x: G.x, y: G.y, z: G.z + 2 }, 0); }

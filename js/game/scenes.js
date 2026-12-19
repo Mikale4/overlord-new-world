@@ -11,6 +11,7 @@ import { remember } from '../sim/npcs.js';
 import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import * as CAR from '../rpg/careers.js';
 import * as NZ from '../rpg/nazarick.js';
+import * as INV from '../rpg/invasion.js';
 import * as WAR from '../rpg/war.js';
 import { MONSTERS } from '../data/monsters.js';
 import { STORY_RECRUITS } from '../data/story_recruits.js';
@@ -893,6 +894,9 @@ export class Scenes {
   watchWon(who) {
     const g = this.g, S = g.S, r = NZ.watchBeaten(S, S.t);
     if (r.summoned) S.flags['nazarick.audience'] = S.t;
+    // past its watch: the mausoleum's doors are open to you until the watch is back (rpg/invasion.js)
+    INV.breach(S, S.t);
+    const doors = `\n\n(The way in is open. Until the watch is back, ${INV.BREACH_HOURS} hours from now, the black doors of the mausoleum on the Tomb's surface will give to you. Going down that way is forcing your way in: you will be the Tomb's enemy from then on, and everyone inside will be hostile to you.)`;
     const text = {
       lupus: '"Ow! Ow, ow, ow." Lupusregina is on her back in the grass, laughing so hard she can barely breathe. "You actually hit me! Oh, the master is going to love this." She is on her feet, and then she is simply gone.',
       0: 'The last of the shadows comes apart like smoke, and the thing with eight blades folds itself back into the dark it came out of, hurt. Nothing else moves on the grass.',
@@ -904,13 +908,13 @@ export class Scenes {
     if (who === 2) {
       g.nazarickFallen('shalltear');
       g.rumor('tomb_watch_' + S.t, 'somebody fought something out on the grassland west of Carne, at the white tomb. Lights, and screaming that was not human.', 'carne');
-      return this.say('Still standing', `${text}\n\nYou have killed a Guardian of the Great Tomb of Nazarick. Its master can raise the dead. He will raise her, and then the Tomb will come for you.`, [{ label: 'Continue', fn: () => this.watchEnd() }]);
+      return this.say('Still standing', `${text}\n\nYou have killed a Guardian of the Great Tomb of Nazarick. Its master can raise the dead. He will raise her, and then the Tomb will come for you.${doors}`, [{ label: 'Continue', fn: () => this.watchEnd() }]);
     }
     const after = r.summoned ? '\n\nThen a voice speaks inside your head, deep and calm, as if from very far below: "Interesting. Come no closer today. You will be sent for."'
       : `\n\nThe Tomb will remember this.${who === NZ.WATCH.length - 1 ? ' It will send her again.' : ' Next time it will send something worse.'}`;
     g.journal(`You beat the watch on the Great Tomb of Nazarick${who === 'lupus' ? ' (Lupusregina Beta)' : who ? ` (${NZ.WATCH[who].title})` : ''}. ${r.summoned ? 'Its master has sent word that you will be sent for.' : who === NZ.WATCH.length - 1 ? 'It will send her again.' : 'It will send something worse next time.'}`, true);
     g.rumor('tomb_watch_' + S.t, 'somebody fought something out on the grassland west of Carne, at the white tomb. Lights, and screaming that was not human.', 'carne');
-    this.say('Still standing', text + after, [{ label: 'Continue', fn: () => this.watchEnd() }]);
+    this.say('Still standing', text + after + doors, [{ label: 'Continue', fn: () => this.watchEnd() }]);
   }
   watchFled() {
     const g = this.g, S = g.S, enemy = NZ.naz(S).stance === 'enemy';

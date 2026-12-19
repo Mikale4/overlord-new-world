@@ -124,6 +124,35 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Breaking into the Tomb** (owner's request; README "Breaking into the Tomb"; this game's own rules).
+  - rpg/invasion.js:
+    - The way in: breach/breachOpen/breachLeft, a 2-hour window from scenes.js watchWon (every win, Shalltear too).
+    - forceIn: stance enemy, heat, faction −60 or lower; no audience owed after it. leftTomb runs on leaveTomb, on
+      load, and when taken by the defenders.
+    - FOES / foeOf: who each resident fights as, and at what level (the story's levels where it gives them).
+      civ: cannot fight, so they run for the defenders. beast: no roll.
+    - forceChance: 'cha' (Charisma + persuasion) or 'str' (Strength + level), minus rank.
+    - wonOver / winOver: per resident id, for the rest of that day.
+    - slain: a story person goes through NZ.fallen (revenge); anyone else is `minor` (no revenge, and
+      nazarickPeriodic does not announce the raising).
+  - game/tomb.js:
+    - guest() with via 'force' lands on f1 with `forced` and `hostile` set. A forced visitor gets no alarm on
+      arrival; a ring-borne enemy still does.
+    - personOf / confront / forceRoll / attackOpt / attackPrompt / residentUnit / residentFoes / fightResidents /
+      killed. The blanket "nobody deals with the enemy" refusal in use() is gone; Gates serve anyone.
+  - game/household.js:
+    - talk() confronts a hostile visitor first (beasts and mute residents excepted).
+    - Every menu has Attack. refresh drops the fallen. No ten o'clock closing for a hostile visitor.
+  - game/floor.js:
+    - mayVisit lets a forced visitor onto every floor that is not `ring`.
+    - Cocytus, Albedo and Pandora confront like the rest.
+    - The Throne Room's Death Knights (mute) let the enemy past only while neither stands there (doorsClear /
+      doorKnights).
+  - game/ninth.js: the east-wing maids confront too (wingLook gives them a look in battle). No discount for the
+    enemy. The master's door is warded. The Guest Room is open to one who has talked round its maid. askSixth works
+    for the forced.
+  - tests/invasion.test.mjs (15). tests/guild_ring.test.mjs test 6 now follows the new rule (talk first; a failed
+    talk raises the alarm).
 - **Nobody stands inside anybody else** (owner's report, anywhere in the game; README "Nobody stands inside anybody
   else").
   - sim/npcs.js spreadOut(targets, solid, taken, room):

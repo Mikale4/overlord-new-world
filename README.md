@@ -3893,6 +3893,37 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     whether you talked), and he takes the visit out of your head; you wake outside Carne Village. It takes an
     enemy alive once: the second time, losing to the watch or laying down your weapons is death, and the watch
     tells you so.
+- **Breaking into the Tomb** (this game's own rules; in the story intruders come in by the surface and die on its
+  upper floors, and nothing like this happens):
+  - **The way in.** Beat the watch (any of its four, or Lupusregina when she warns you off), and for the next two
+    hours, until the watch is back, the black doors of the mausoleum on the Tomb's surface give to you. The win
+    screen says so. Push on them and you are asked first: going down that way makes you the Tomb's enemy (and owes
+    you no audience). After two hours they are a wall again until you beat the watch again.
+  - **Inside.** You come down the stair onto the First Floor while a bell tolls somewhere below. Every floor a guest
+    of the highest standing can reach is open to you, by its stairs and by the Gate on each floor: the catacombs,
+    the lake, the Glacier, the lava, the wilderness, the Ninth and Sixth Floors, and the Tenth. The Eighth Floor and
+    the Treasury still open only to the Ring of Ainz Ooal Gown, and the master's door on the Ninth Floor is shut and
+    warded to you. The Tomb does not close to you at ten at night (you are not its guest). The way out is the stair
+    you came down, or the Gate on the Ninth Floor.
+  - **Its people** are all hostile to you, and none of them refuses to deal with you for that alone. Speak to one
+    and you choose: talk them round (Charisma and your Persuasion skill, against their level and standing), cow them
+    (Strength and your level against theirs), attack them, or leave them be. The odds are shown on the buttons.
+    Win and they deal with you for the rest of that day as with any guest: their talk, their errands, the shops of
+    the east wing (at full price), the Guest Room's bed. Fail to talk them round and they call the Tomb's defenders
+    down on you. Fail to cow them and they fight you, with up to three more of the floor's people within 22 paces
+    (awake, able to fight, and not already won over that day). The ones who cannot fight (the General Maids, the
+    cooks, the maids of the east wing, the ledger imp) run for the defenders instead. The mindless guards and the
+    beasts have nothing to say, and need no roll.
+  - **Attacking anyone.** Every one of them has an Attack option, a guest too (who is the Tomb's enemy from then
+    on). Each fights as a body of the game's monsters at a level: the story's own levels for Sebas (100), the
+    Pleiades (Yuri 51, CZ 46, Solution 57, Entoma 51), the General Maids (1) and the Guardians (100); this game's
+    own levels for everyone else, by what they are and the post they keep. The Death Knights at the doors of the
+    Throne Room cannot be talked round or cowed: they let you through only once both are dead.
+  - **The dead.** Whoever you kill is missing from their floor until its master raises them, 24 to 48 hours later.
+    The story's own people count as the Tomb's fallen, with its revenge after them, as when you kill one outside.
+    Its household (everyone else) is raised quietly, with no word in your journal.
+  - **Beaten inside** (by its defenders, or by the people you fought), you are taken as the watch takes you.
+
 - **Serving:** Lupusregina in Carne gives orders (sound out a town by talking with three of its people there, two at
   the Roadside Waystation, each one once; bring goods; deliver sealed letters; and later remove people who saw too
   much). Sounding out a town took the place of standing in it for three hours; an order to watch a place in an

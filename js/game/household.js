@@ -15,6 +15,7 @@ import { recordLines, CANON_DB } from '../data/canon_db.js';
 // whose record a figure's page shows: their own by name where there is one (a named General Maid), else their folk's
 export const recOf = (p) => p.rec || (CANON_DB[p.id] ? p.id : p.folk);
 import * as NZ from '../rpg/nazarick.js';
+import * as INV from '../rpg/invasion.js';
 import { dayOf, hourOf, HOUR } from '../sim/time.js';
 import { moveBody } from './physics.js';
 import { CONVOS } from '../data/convos.js';
@@ -57,6 +58,8 @@ export class Household {
     const m = Math.floor(this.S.t / 60);
     if (m === this.min && !snap) return;
     this.min = m; this.lay = this.H.layout(this.S.t);
+    // whoever was killed here is missing until the Tomb's master raises them (rpg/invasion.js slain)
+    for (const id of Object.keys(this.lay)) if (NZ.isFallen(this.S, id, this.S.t)) delete this.lay[id];
     const h = hourOf(this.S.t);
     for (const p of this.H.folk) {
       const want = this.lay[p.id], e = this.ent(p.id);
@@ -177,7 +180,8 @@ export class Household {
   check() {
     const S = this.S, P = this.g.player.body.pos, h = hourOf(S.t), day = dayOf(S.t);
     this.refresh();
-    if (!this.closing && (h >= 22 || h < 6)) { this.closing = true; const ev = this.v.raidTonight?.(); return ev ? this.v.raidInvite(ev) : this.closingTime(); }
+    // (the Tomb's enemy is no guest: nobody sees it out at night, or asks it down to watch the workers)
+    if (!this.closing && !this.v.hostile && (h >= 22 || h < 6)) { this.closing = true; const ev = this.v.raidTonight?.(); return ev ? this.v.raidInvite(ev) : this.closingTime(); }
     this.meetings(P, day, h);
     this.greetings(P);
   }
@@ -231,6 +235,8 @@ export class Household {
   }
   talk(id, e) {
     const S = this.S, p = this.H.F[id], N = NZ.naz(S), w = this.lay[id];
+    // the Tomb's enemy: hostile to it, and not refused for that alone (game/tomb.js confront)
+    if (this.v.hostile && !p.beast && !p.mute && !INV.wonOver(S, id, S.t)) return this.v.confront(this.v.personOf(e), () => this.talk(id, e));
     NZ.meetFolk(S, [p.folk, recOf(p)]);
     const spoke = (N.spoke ||= {}), first = !spoke[id];
     spoke[id] = (spoke[id] || 0) + 1;
@@ -248,12 +254,15 @@ export class Household {
       { label: 'Their record', fn: back(`${(p.record || recordLines(recOf(p))).join('\n')}${p.unknown.length ? `\nNot established by the story: ${p.unknown.join(', ')}.` : ''}\n\nHow this game draws them (its own design, not the official artwork): ${p.drawn}`) },
     ];
     const f = FOLK[p.folk];
-    if (f?.favour && p.folk !== 'maids') opts.push({ label: `Ask a favour: ${FAVOURS[f.favour]}`, off: !!NZ.favourReady(S, p.folk, S.t), fn: () => { const r = g.nazFavour(p.folk); this.menu(id, e, r.err || r.text); } });
+    if (f?.favour && p.folk !== 'maids' && !this.v.hostile) opts.push({ label: `Ask a favour: ${FAVOURS[f.favour]}`, off: !!NZ.favourReady(S, p.folk, S.t), fn: () => { const r = g.nazFavour(p.folk); this.menu(id, e, r.err || r.text); } });
     this.extras(id, e, w, opts, back);
     if (!dumb && CONVOS[p.folk]) {
       const t = CV.talkOption(g, CV.talkRec(S, p.folk, p.name), (a, b, c) => this.chat(e, a, b, c), { label: 'Back', fn: () => this.menu(id, e, text) });
       if (t) opts.push(t);
     }
+    // anyone here can be fought, as anyone in the world can (game/tomb.js attackOpt)
+    const who = this.v.personOf(e);
+    if (who) opts.push(this.v.attackOpt(who));
     opts.push({ label: dumb ? 'Leave it be' : 'Leave them be', fn: () => null });
     this.chat(e, p.name, text, opts);
   }

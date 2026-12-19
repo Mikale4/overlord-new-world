@@ -112,9 +112,10 @@ export class SixthFloor extends Household {
   welcome() {
     const S = this.S, N = NZ.naz(S), first = !N.sixthSeen;
     N.sixthSeen = true;
-    if (first) this.g.journal('You were taken down to the Sixth Floor of the Great Tomb of Nazarick: a jungle under a sky, with an Amphitheatre in it and a tree the size of a tower.', true);
-    const aura = this.lay.aura;
-    const who = aura ? (aura.place === 'arena' ? 'On the far side of the sand a dark-elf girl looks round from the beast she is training, and waves.' : 'Somewhere out in the jungle, a wolf howls once, and stops.') : '';
+    if (first) this.g.journal(`You ${this.v.forced ? 'came' : 'were taken'} down to the Sixth Floor of the Great Tomb of Nazarick: a jungle under a sky, with an Amphitheatre in it and a tree the size of a tower.`, true);
+    const aura = this.lay.aura, hostile = this.v.hostile;
+    const who = aura ? (aura.place === 'arena' ? `On the far side of the sand a dark-elf girl looks round from the beast she is training${hostile ? '' : ', and waves'}.` : 'Somewhere out in the jungle, a wolf howls once, and stops.') : '';
+    if (hostile) return `The Gate lets you out onto sand, in the middle of a great Amphitheatre of marble: tier upon tier of seats rising round you, nearly every one of them filled by a golem that does not move. Above it all there is a sky, blue and enormous, somehow, under the earth. Beyond the gate in the east wall a path runs into a jungle, and far off above the trees stands one tree taller than all of them.\n\n${who}\n\n${this.v.hostileNote()}`;
     return `The Gate lets you out onto sand, in the middle of a great Amphitheatre of marble: tier upon tier of seats rising round you, nearly every one of them filled by a golem that does not move. Above it all there is a sky, blue and enormous, somehow, under the earth. Beyond the gate in the east wall a path runs into a jungle, and far off above the trees stands one tree taller than all of them.\n\n${who}\n\n(You may go anywhere on this floor. Speak to anyone. The Gate on the sand takes you back to the Ninth Floor or out of the Tomb; the floor closes to guests at ten at night.)`;
   }
   afterword() {

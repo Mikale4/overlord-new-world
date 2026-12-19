@@ -12,6 +12,7 @@ import { penguinModel } from '../render/penguin.js';
 import { NINTH_DOORS, NINTH_BENCH, TOMB, WING9 } from '../world/tomb.js';
 import { NF, NINTH, maidOfDay, LIVERY } from '../data/ninth_folk.js';
 import * as NZ from '../rpg/nazarick.js';
+import * as INV from '../rpg/invasion.js';
 import * as CH from '../rpg/character.js';
 import { dayOf, HOUR, fmtClock } from '../sim/time.js';
 import { fmtCoins } from '../core/math.js';
@@ -71,7 +72,8 @@ export class NinthFloor extends Household {
   wing() {
     for (const [id, R] of Object.entries(WING9)) {
       const K = WING_KEEP[id], k = R.keeper;
-      const model = humanoid(randomLook('wing9_' + id, 'human', { ...WING_MAID, sex: 'f', hair: K.hair }));
+      if (NZ.isFallen(this.S, 'wing9_' + id, this.S.t)) continue; // killed, and not yet raised (rpg/invasion.js)
+      const model = humanoid(this.wingLook(id));
       const e = this.v.put(null, { x: k.x, y: BASE + 1, z: k.z, yaw: k.yaw }, { model, talk: K.talk, id: 'wing9_' + id, name: 'a maid of the household', reach: 2.8 });
       e.wing9 = id;
     }
@@ -79,6 +81,8 @@ export class NinthFloor extends Household {
     const e = this.v.put(null, { x: bed.x, y: BASE + 1, z: bed.z }, { model: new THREE.Group(), talk: 'The bed', id: 'bed9', name: 'the bed', reach: 2 });
     e.state = 'mark'; e.bed9 = true;
   }
+  // how a maid of the east wing is drawn (and fights, game/tomb.js residentUnit)
+  wingLook(id) { return randomLook('wing9_' + id, 'human', { ...WING_MAID, sex: 'f', hair: WING_KEEP[id].hair }); }
   model(p) {
     const model = super.model(p);
     if (p.carried) { const pg = penguinModel(); pg.position.set(0, 0.86, 0.34); model.add(pg); }
@@ -126,7 +130,7 @@ export class NinthFloor extends Household {
   // Trusted Agent or higher), or one who wears the Ring of Ainz Ooal Gown.
   askSixth(id, e, back) {
     const S = this.S, N = NZ.naz(S), p = NF[id];
-    if (!NZ.ringBearer(S) && N.rank < SIXTH_RANK) return back(`"${id === 'cz' ? '...no.' : 'I am afraid not.'} Guests of your standing keep to this floor." ${p.name.split(' ')[0]} does not look sorry about it.\n\n(The Sixth Floor is for a ${NZ.RANKS[SIXTH_RANK].name} or higher, or one who wears the Ring of Ainz Ooal Gown.)`)();
+    if (!NZ.ringBearer(S) && N.rank < SIXTH_RANK && !INV.forcedIn(S)) return back(`"${id === 'cz' ? '...no.' : 'I am afraid not.'} Guests of your standing keep to this floor." ${p.name.split(' ')[0]} does not look sorry about it.\n\n(The Sixth Floor is for a ${NZ.RANKS[SIXTH_RANK].name} or higher, or one who wears the Ring of Ainz Ooal Gown.)`)();
     this.v.say(p.name, `${id === 'cz' ? '"...wait." She stands perfectly still for a moment, listening to something you cannot hear. "...Lady Aura says yes."' : `"One moment." She touches a finger to her temple and speaks to someone who is not there. Then: "Lady Aura will receive you."`} The air beside the station folds into an oval of perfect darkness.`,
       [{ label: 'Step into the Gate (down to the Sixth Floor)', fn: () => this.v.toSixth() }, { label: 'Not now', fn: () => null }]);
   }
@@ -154,6 +158,9 @@ export class NinthFloor extends Household {
   masterDoor() {
     const g = this.g, S = this.S, day = dayOf(S.t), mid = maidOfDay(day), maid = this.lay[mid]?.place === 'master' ? NF[mid] : null;
     const guard = maid || (this.lay.sebas?.place === 'master' ? NF.sebas : null);
+    // to the Tomb's enemy the master's door is shut and warded, whoever stands at it (and whoever stands at it can
+    // be dealt with, or fought, like anyone else on the floor)
+    if (this.v.hostile) return this.v.say('The master\'s door', `The widest door on the floor, under the guild's banner. ${guard ? `${guard.name} stands in front of it. ` : ''}It is shut, and warded: it does not open to the Tomb's enemy, and nothing you do to it moves it.`);
     if (!guard) return this.v.say('The master\'s door', 'The widest door on the floor, under the guild\'s banner. It is shut, and nobody waits beside it at this hour. You do not knock.');
     if (NZ.ringBearer(S)) return this.v.say('The master\'s door', `${Short(guard)} bows to you before you reach it. "The master is not in his rooms just now. I will tell him you came by." The door stays shut.`);
     this.v.say('The master\'s door', `${Short(guard)} is in front of the door before you reach it. "The master is not receiving. Forgive me."`, [
@@ -175,13 +182,17 @@ export class NinthFloor extends Household {
   // The maid who keeps a room in the east wing: the shop, the chair, the camera, the bed.
   keeper(id, e) {
     const g = this.g, S = this.S, K = WING_KEEP[id], R = WING9[id];
-    const discount = NZ.ringBearer(S) || NZ.naz(S).rank >= 3 ? 0.1 : 0;
+    // the Tomb's enemy: she wants talking round or cowing first (game/tomb.js confront)
+    if (this.v.hostile && !INV.wonOver(S, 'wing9_' + id, S.t) && e) return this.v.confront(this.v.personOf(e), () => this.keeper(id, e));
+    const discount = !this.v.hostile && (NZ.ringBearer(S) || NZ.naz(S).rank >= 3) ? 0.1 : 0; // (not to the Tomb's enemy)
     const shopNpc = { id: 'wing9_' + id, name: R.name, place: 'nazarick', discount };
     const opts = [];
     if (K.shop) opts.push({ label: 'See what there is', fn: () => g.ui.openShop(shopNpc, K.shop) });
     if (id === 'parlor') opts.push({ label: 'Sit in a chair', fn: () => g.ui.openBarber(this.parlor()) });
     if (id === 'studio') opts.push({ label: `Have your picture taken (${fmtCoins(PHOTO_FEE)})`, fn: () => g.ui.openStudio(PHOTO_FEE) });
     if (id === 'guest') opts.push({ label: 'Could I stay the night?', fn: () => this.bed() });
+    const who = e && this.v.personOf(e);
+    if (who) opts.push(this.v.attackOpt(who));
     opts.push({ label: 'Goodbye', fn: () => null });
     this.v.say(R.name, `${K.hello}${discount && K.shop ? '\n\n(As one the Tomb trusts, you pay a tenth less here.)' : ''}`, opts);
   }
@@ -189,7 +200,7 @@ export class NinthFloor extends Household {
   parlor() { return { id: 'naz_parlor', name: 'The Beauty Parlor', title: 'Ninth Floor', alive: true, place: 'nazarick', back: () => this.keeper('parlor') }; }
   bed() {
     const S = this.S, h = (S.t % 86400) / HOUR;
-    if (!mayStay(S)) return this.v.say('The Guest Room', `"Forgive me," the maid says. "The room is kept for guests the Tomb trusts."\n\n(Staying the night is for a ${NZ.RANKS[GUEST_ROOM_RANK].name} or higher, or one who wears the Ring of Ainz Ooal Gown.)`);
+    if (!mayStay(S) && !(this.v.hostile && INV.wonOver(S, 'wing9_guest', S.t))) return this.v.say('The Guest Room', `"Forgive me," the maid says. "The room is kept for guests the Tomb trusts."\n\n(Staying the night is for a ${NZ.RANKS[GUEST_ROOM_RANK].name} or higher, or one who wears the Ring of Ainz Ooal Gown.)`);
     if (h >= 6 && h < 20) return this.v.say('The Guest Room', `"The bed is turned down at eight in the evening," the maid says. "Come back then, if you would stay the night. It is ${fmtClock(S.t)} now."`);
     this.v.say('The Guest Room', 'A broad bed under a canopy, the sheets turned down, a lamp lit beside it. It is very quiet.', [
       { label: 'Sleep here until morning', fn: () => this.sleep() },
@@ -227,6 +238,7 @@ export class NinthFloor extends Household {
     if (first) this.g.journal('You were received as a guest on the Ninth Floor of the Great Tomb of Nazarick, the Royal Suite where its household lives.', true);
     // whoever of the Pleiades has the watch at the station just now (data/ninth_folk.js: there always is one by day)
     const w = ['yuri', 'cz', 'solution', 'entoma'].map((id) => NF[id]).find((p) => this.lay[p.id]?.place === 'station');
+    if (this.v.hostile) return `The household goes up and down a floor of white marble in a hall of gold and dark wood, lit from above: the Ninth Floor, the Royal Suite, where the guild lived and its household lives still. To the south a long gallery runs away between doors under banners.${w ? `\n\n${w.name}, on watch at the station, turns to look at you, and does not say welcome.` : ''}\n\n${this.v.hostileNote()}`;
     const who = w ? `${w.name}, on watch at the station, turns to look at you.${ring ? ' When she sees the ring on your hand she goes very still, and then bows lower than you have ever seen anyone bow.' : ' "A guest," she says. "Welcome."'}` : '';
     return `The Gate lets you out onto a floor of white marble in a hall of gold and dark wood, lit from above: the Ninth Floor, the Royal Suite, where the guild lived and its household lives still. To the south a long gallery runs away between doors under banners; the household goes up and down it, and nobody runs.\n\n${who}\n\n(You may go anywhere on this floor except up, and through the doors. Speak to anyone. The Gate over the gold ring takes you back when you want to go; the floor closes to guests at ten at night. A guest the Tomb trusts can ask the Pleiad on watch to be taken down to the Sixth Floor.)`;
   }

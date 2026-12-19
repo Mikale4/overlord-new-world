@@ -153,17 +153,23 @@ test('the Tomb\'s enemy gets in on the ring, and its defenders meet it wherever 
   assert.equal(first.enemies.length, 3);
   first.onEnd({ state: 'victory' });
   assert.equal(g.shown.title, 'For now');
-  // speak to anyone, and the alarm goes up again: more of them
-  const folk = g.entities.list.find((e) => e.floorFolk);
+  // its people do not refuse it for that alone (rpg/invasion.js): talk them round or cow them; fail to talk them
+  // round, and the alarm goes up again: more of them
+  const folk = g.entities.list.find((e) => e.floorFolk && !e.lying && !g.tomb.floor.H.F[e.who].mute && !g.tomb.floor.H.F[e.who].beast);
   assert.ok(folk, 'someone on the floor');
   g.tomb.use(folk);
+  assert.match(g.shown.text, /knows you for the Tomb's enemy/);
+  const r = Math.random; Math.random = () => 0.999;
+  try { pick(g, /Talk them round/); } finally { Math.random = r; }
   assert.equal(g.shown.title, 'The Tomb knows you');
   pick(g, /^Fight$/);
   assert.equal(g.battles.at(-1).enemies.length, 4, 'more of them');
   g.battles.at(-1).onEnd({ state: 'victory' });
-  // the Gate will not carry it
-  g.tomb.use({ tid: 'gate' });
-  assert.match(g.shown.text, /folds shut in your face/);
+  pick(g, /Continue/);
+  // and the ring takes it out when the defenders come
+  g.tomb.use(folk);
+  Math.random = () => 0.999;
+  try { pick(g, /Talk them round/); } finally { Math.random = r; }
   pick(g, /Use the ring and get out/);
   assert.equal(g.tomb, null);
 });

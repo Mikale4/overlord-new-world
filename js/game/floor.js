@@ -15,6 +15,7 @@ import { DEEP_SPOTS, TRAPS, trapAt, mazeExit, TREASURY_DOOR, AVATARA, PEDESTALS,
 import { hash2 } from '../core/math.js';
 import { DEEP_HOUSEHOLDS } from '../data/deep_folk.js';
 import * as NZ from '../rpg/nazarick.js';
+import * as INV from '../rpg/invasion.js';
 import * as CH from '../rpg/character.js';
 import { ITEMS } from '../data/items.js';
 import { fmtCoins } from '../core/math.js';
@@ -94,6 +95,7 @@ export function mayVisit(S, id) {
   const d = FLOOR_DEFS[id];
   if (!d) return false;
   if (NZ.ringBearer(S)) return true;
+  if (INV.forcedIn(S)) return !d.ring; // forced in past the watch (rpg/invasion.js): every floor but the Ring's
   return !d.ring && NZ.naz(S).rank >= d.rank;
 }
 export const needs = (id) => (FLOOR_DEFS[id].ring ? 'one who wears the Ring of Ainz Ooal Gown' : `a ${NZ.RANKS[FLOOR_DEFS[id].rank].name} or higher, or one who wears the Ring of Ainz Ooal Gown`);
@@ -221,6 +223,8 @@ export class TombFloor extends Household {
     if (e.floorFolk) return this.talk(e.floorFolk, e);
     const t = e.floorThing;
     if (!t) return;
+    // the story's people here, to the Tomb's enemy: hostile, and not refused for that alone (game/tomb.js confront)
+    if (['cocytus', 'albedo', 'pandora'].includes(t.kind) && this.v.hostile && !INV.wonOver(this.S, t.kind, this.S.t)) return this.v.confront(this.v.personOf(e), () => this.use(e));
     if (t.kind === 'cocytus') return this.cocytus(e);
     if (t.kind === 'albedo') return this.albedo(e);
     if (t.kind === 'trap') return this.v.say('A trap', `${t.trap.kind === 'pit' ? 'A plate in the floor, set a little lower than the stones round it, with a faint ring of runes cut in its edge: step on it and the floor goes out from under you.' : t.trap.kind === 'blade' ? 'A plate in the floor, and a line of slits in the walls either side of it at the height of your ribs. You can see the edges of the blades in the dark of them.' : 'A plate in the floor with a wire running from it into the wall. Somewhere behind the stones there are bells.'}\n\nNow you know it is there, you can step round it.`);
@@ -256,7 +260,7 @@ export class TombFloor extends Household {
     if (id === 'tallyman') opts.push({ label: 'Ask it to count your pack', fn: back(this.appraise()) });
     if (id === 'tallyman') opts.push({ label: 'Ask about the black door', fn: back(N.treasuryDoor ? '"Opened by you. Logged." It turns a page of its ledger. "Mind the room beyond the far door. Rings are not welcome in it. Logged in advance."' : '"The door opens to a verse," it says, in a voice like coins being counted. "Not to me. I count; I do not recite. The verse is kept in the Great Library on the Tenth Floor, with everything else that is kept. Archivist Mehren will know it. Logged: you asked."') });
     if (id === 'mehren' && !busy) opts.push({ label: 'Ask about the Treasury\'s door', fn: () => { N.verseKnown = true; this.menu(id, e, `Mehren does not need to look it up. He takes a pen and writes it out for you on a slip, in a fine old hand, and reads it aloud as he goes:\n\n"${TREASURY_VERSE}"\n\n"As above, so below," he says. "The door was made by one who liked the old books. Say it to the door, and say it properly. It does not like being guessed at."\n\n(You know the verse to the Treasury's black door.)`); } });
-    this.errands(id, e, busy, opts);
+    if (!this.v.hostile) this.errands(id, e, busy, opts); // (the Tomb's work is for its guests)
     const m = ASK_AFTER[id];
     if (m) opts.push({ label: m[0], fn: back(this.whereIs(id, m[1])) });
   }
@@ -365,6 +369,7 @@ export class TombFloor extends Household {
       { label: `Ask him for a lesson in arms (an hour)${N.cocytusLesson === day ? ' (not again today)' : ''}`, off: N.cocytusLesson === day, fn: () => (N.cocytusLesson === day ? this.v.say('Cocytus', '"TOMORROW."') : lesson()) },
     ];
     this.talkTo(opts, 'cocytus', 'Cocytus', () => this.cocytus(e));
+    opts.push(this.v.attackOpt(this.v.personOf(e)));
     opts.push({ label: 'Leave him be', fn: () => null });
     this.v.say('Cocytus', home
       ? `Snowball Earth is colder inside than out. The light comes down white through the layers of the dome, onto racks of weapons round its wall and armour on stands, and in the middle of it all the insect warrior stands perfectly still, in pale blue armour of his own shell, four arms folded. ${ring ? 'When he sees the Ring he goes down on one knee in the snow, all four hands to the floor.' : 'He turns his head to you.'}\n\n"${ring ? 'ONE. WHO. BEARS. THE. RING. IN. MY. HOUSE. WHAT. IS. YOUR. WILL."' : 'A. GUEST. IN. MY. HOUSE." The cold coming off him makes your eyes water. "SPEAK."'}`
@@ -413,6 +418,7 @@ export class TombFloor extends Household {
     if (held) opts.push({ label: 'Ask for the Ring back', fn: () => { this.giveRingBack(); this.v.say('Pandora\'s Actor', '"Of course!" He returns it on the palm of his glove, with a bow. "Mind you take it off again before you go in there."'); } });
     const L = NZ.naz(S).borrowed;
     if (L) opts.push({ label: `Give back ${ITEMS[L.id].name}`, fn: () => this.giveBack() });
+    opts.push(this.v.attackOpt(this.v.personOf(e)));
     opts.push({ label: 'Leave him to his accounts', fn: () => null });
     this.v.say('Pandora\'s Actor', `The figure in the uniform of dull yellow-brown bows very deep, with a flourish of his cap. His face is a smooth egg with three dark holes in it.${ring ? ' "One who wears the Ring! Welcome, welcome, to the Hall of Arms." Then, quite seriously: "A word, if I may. The Avatara in there strike at anyone who walks among them wearing the Ring. Anyone at all. Leave it with me, and take it back on the way out."' : held ? ' "Your Ring is quite safe with me," he says, patting his breast pocket.' : ' "A guest! How wonderful. Do look round."'}`, opts);
   }
@@ -617,6 +623,7 @@ export class TombFloor extends Household {
       { label: 'Ask where you stand with the Tomb', fn: () => this.v.say('Albedo', `"Let me see." She does not need to look anything up. "${NZ.RANKS[N.rank].name}, with ${N.favor} in favour.${N.rank >= NZ.RANKS.length - 1 ? ' There is no higher standing for one who is not of Nazarick.' : ` ${NZ.RANKS[N.rank + 1].name} is at ${NZ.RANKS[N.rank + 1].favor}.`}" A pause. "Do not let it go to your head."`) },
     ];
     this.talkTo(opts, 'albedo', 'Albedo', () => this.albedo(e));
+    opts.push(this.v.attackOpt(this.v.personOf(e)));
     opts.push({ label: 'Bow, and leave her to her work', fn: () => null });
     this.v.say('Albedo', `${ring ? 'Albedo comes down the steps to meet you and curtseys, deeply; her eyes go to the Ring on your hand and stay there a moment too long.' : 'Albedo watches you come up the carpet from the top of the steps. She does not come down.'} "${ring ? 'You honour the Throne Room. ' : ''}Lord Ainz is not here. He is out in the world on his own business, as he so often is now. What do you want?"`, opts);
   }
@@ -628,9 +635,28 @@ export class TombFloor extends Household {
   // Walking in through the doors of the Throne Room (for a guest it opens to).
   enterThrone() {
     const g = this.g, S = this.S;
-    if (!NZ.naz(S).throneSeen) { NZ.naz(S).throneSeen = true; g.journal('You were let into the Throne Room of the Great Tomb of Nazarick as its guest.', true); }
     const al = this.v.find('albedo_f10');
+    if (this.v.hostile) {
+      if (!NZ.naz(S).throneForced) { NZ.naz(S).throneForced = true; g.journal('You got past the Death Knights at its doors into the Throne Room of the Great Tomb of Nazarick, as its enemy.', true); }
+      return this.v.say('The Throne Room', `Nothing bars the doorway now. Inside, the hall goes up and up, white and gold, crystal lights hanging from a roof you can hardly see. Forty-one banners hang down the walls, one for each of the Supreme Beings; at the far end a red carpet climbs the steps to a throne of crystal, the guild's great banner behind it. The throne is empty.${al ? ' On the steps below it stands a woman in white with black wings folded at her hips: Albedo, the Overseer.' : ' There is nobody here at all, and it is very quiet.'}\n\n(The steps and the throne are not for you either.)`);
+    }
+    if (!NZ.naz(S).throneSeen) { NZ.naz(S).throneSeen = true; g.journal('You were let into the Throne Room of the Great Tomb of Nazarick as its guest.', true); }
     this.v.say('The Throne Room', `The Death Knights at the doors lift their swords out of your way. Inside, the hall goes up and up, white and gold, crystal lights hanging from a roof you can hardly see. Forty-one banners hang down the walls, one for each of the Supreme Beings; at the far end a red carpet climbs the steps to a throne of crystal, the guild's great banner behind it. The throne is empty.${al ? ' On the steps below it stands a woman in white with black wings folded at her hips: Albedo, the Overseer.' : ' There is nobody here at all, and it is very quiet.'}\n\n(Walk where you like below the steps. The steps and the throne are not for guests.)`);
+  }
+  // The Death Knights at the doors of the Throne Room, to the Tomb's enemy: mindless, so there is no talking them round
+  // or cowing them; past them only while neither stands at the doors (killed, and not yet raised: rpg/invasion.js).
+  doorsClear() {
+    const S = this.S;
+    return ['westknight', 'eastknight'].every((id) => !this.ent(id) || NZ.isFallen(S, id, S.t));
+  }
+  doorKnights() {
+    const up = ['westknight', 'eastknight'].map((id) => this.ent(id)).filter(Boolean);
+    if (!up.length) return null;
+    const who = this.v.personOf(up[0]);
+    return this.v.say('The doors of the Throne Room', `The Death Knights' swords come down across the doorway together, and stop a hand's breadth from you. They do not move, and they will not.\n\n(Mindless: there is no talking them round or cowing them. They let the Tomb's enemy through only dead.)`, [
+      { ...this.v.attackOpt(who), label: 'Attack them' },
+      { label: 'Step back', fn: () => null },
+    ]);
   }
   throneCheck(P) {
     if (P.z < 61 && P.x > 82 && P.x < 110 && !this.inThrone) { this.inThrone = true; this.enterThrone(); return true; }
@@ -675,6 +701,7 @@ export class TombFloor extends Household {
   welcome() {
     const N = NZ.naz(this.S), seen = (N.floorsSeen ||= {});
     if (!seen[this.D.id]) { seen[this.D.id] = true; this.g.journal(this.D.seen, true); }
+    if (this.v.hostile) return `${this.D.welcome}\n\n${this.v.hostileNote()}`;
     return `${this.D.welcome}\n\n(You may go anywhere on this floor that is open, and look at anyone on it. ${this.D.arches.length ? 'The arches of its stairs take you to the next floor, if that floor is open to you. ' : ''}The Gate beside you takes you back to the Ninth Floor, to another floor, or out of the Tomb; the Tomb closes to guests at ten at night.)`;
   }
   despawn() { this.giveRingBack(false); super.despawn(); }

@@ -47,6 +47,8 @@ import { WorkersRaid } from './raid.js';
 import { unitFromMonster } from '../rpg/combat.js';
 import * as CV from './convo.js';
 import { EVENT_BY_ID } from '../sim/director.js';
+import * as INV from '../rpg/invasion.js';
+import { lookOf } from './household.js';
 
 const C = (v) => (Number.isInteger(v) ? v + 0.5 : v); // a spot on a block stands in its middle
 const BASE = TOMB.base;
@@ -181,8 +183,11 @@ export class TombVisit {
   guest() {
     this.stage = 'ninth';
     this.ninth = new NinthFloor(this);
-    this.hostile = NZ.intruder(this.S);
+    // forced in, down the stair from the mausoleum (Game.tombDoor, rpg/invasion.js): the Tomb's enemy from the top step
+    this.forced = this.via === 'force';
+    this.hostile = this.forced || NZ.intruder(this.S);
     if (this.hostile) { const N = NZ.naz(this.S); N.intrusions = (N.intrusions || 0) + 1; N.heat = Math.min(100, (N.heat || 0) + 10); }
+    if (this.forced) return this.toFloor('f1', 'surface');
     if (this.via === 'surface' && mayVisit(this.S, 'f1')) return this.toFloor('f1', 'surface');
     if (this.via === 'ring' && this.dest && this.dest !== 'ninth' && FLOOR_DEFS[this.dest]) return this.toFloor(this.dest, 'ring');
     this.ninth.spawn();
@@ -214,7 +219,8 @@ export class TombVisit {
     g.placePlayer({ x: I.x, y: I.y, z: I.z }, I.yaw);
     this.ninth.spawn();
     this.openGate(SPOTS.ninthRing, 'Step into the Gate (leave the Tomb)', 0);
-    if (this.hostile) return this.alarm('The ring sets you down on the Ninth Floor, among the gold and the marble.');
+    if (this.hostile && !this.forced) return this.alarm('The ring sets you down on the Ninth Floor, among the gold and the marble.');
+    if (this.forced && !this.ninthSeenNow) { this.ninthSeenNow = true; return this.say('The Ninth Floor', this.ninth.welcome()); }
     g.ui.toast(how === 'ring' ? 'The ring sets you down on the Ninth Floor, among the gold and the marble.' : 'The Gate lets you out on the Ninth Floor again, among the gold and the marble.', 4000);
   }
   // The ring, used inside: on to another floor (Game.guildRingTeleport). Returns why not, or null.
@@ -244,6 +250,8 @@ export class TombVisit {
     for (const a of d.arches) this.floorArch(a);
     this.archNear = null;
     const N = NZ.naz(this.S);
+    if (this.forced && how === 'surface') return this.say(d.title, `The black doors of the mausoleum give way before you, and stay open behind you. A broad stair goes down from them into the dark, a long way, and at the foot of it, out of the dark of an arch of black stone, you come into the catacombs. Somewhere far below, a bell begins to toll.\n\n${this.floor.welcome()}`);
+    if (this.forced) return typeof how === 'object' ? g.ui.toast(`Somewhere in the old passages of ${d.name}.`, 3500) : (how === 'gate' || !N.floorsSeen?.[id]) ? this.say(d.title, this.floor.welcome()) : g.ui.toast(`You come out on ${d.name}.`, 3500);
     if (this.hostile) return this.alarm(how === 'surface' ? 'The black doors of the mausoleum open for the ring, and shut behind you. A broad stair goes down from them into the dark, a long way, and at the foot of it you come out into the catacombs of the First Floor.'
       : how === 'ring' ? `The ring sets you down on ${d.name}.` : `You come out on ${d.name}.`);
     if (how === 'ring') return this.say(d.title, `The ring's magic lets go of you on ${d.name}.\n\n${this.floor.welcome()}`);
@@ -298,9 +306,10 @@ export class TombVisit {
     }
     if (TRAP_FLOORS.includes(this.stage) && this.floor.traps(P)) return;
     if (this.stage === 'treasury' && this.floor.treasuryCheck(P)) return;
-    if (this.stage === 'f10' && P.z < 66.2 && P.x > 93 && P.x < 100 && !mayEnterThrone(this.S)) {
+    if (this.stage === 'f10' && P.z < 66.2 && P.x > 93 && P.x < 100 && !mayEnterThrone(this.S) && !(this.hostile && this.floor.doorsClear())) {
       g.placePlayer({ x: 96, y: BASE + 1, z: 69 }, 0);
-      if (this.hostile) return this.alarm('The Death Knights at the doors of the Throne Room bring their swords down across the doorway, and turn on you.');
+      // the Tomb's enemy gets past the Death Knights at the doors only by talking them round, cowing them, or killing them
+      if (this.hostile) return this.floor.doorKnights();
       return this.say('The doors of the Throne Room', `The Death Knights' swords come down across the doorway together, and stop a hand's breadth from you. The doors of the Throne Room are not opened to guests of your standing.\n\n(They open to one who wears the Ring of Ainz Ooal Gown, or to the Tomb's ${NZ.RANKS[THRONE_RANK].name}.)`);
     }
     if (this.stage === 'f10' && this.floor.throneCheck(P)) return;
@@ -362,7 +371,8 @@ export class TombVisit {
   use(e) {
     const id = e.tid, S = this.S;
     if (this.raid) return this.raid.use(e);
-    if (this.hostile && !(e.arch && this.floor)) return this.alarm(id === 'gate' ? 'The Gate is the Tomb\'s own magic, and it knows you: it folds shut in your face.' : 'Nobody here will deal with the Tomb\'s enemy. The moment you come near, the alarm goes up again.');
+    // (the Tomb's enemy is not refused for that alone: its people want talking round or cowing first, in their own
+    // menus (game/household.js talk, and the confront below); its Gates, benches and stairs serve anyone)
     if (this.ninth && (e.ninth || e.door9 || e.bench9 || e.wing9 || e.bed9)) return this.ninth.use(e);
     if (this.sixth && (e.sixth || e.bench6)) return this.sixth.use(e);
     if (this.floor && (e.floorFolk || e.floorBench || e.floorThing)) return this.floor.use(e);
@@ -547,9 +557,11 @@ export class TombVisit {
     if (edge(hi) < cap) while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (edge(mid) < cap) hi = mid; else lo = mid; }
     return make(hi);
   }
-  alarm(text) {
+  // called: raised by one of its people (a failed attempt to talk them round, or one who cannot fight), not by the ring
+  alarm(text, called = false) {
     const g = this.g, n = this.alarms = (this.alarms || 0) + 1, foes = this.defenders();
-    const come = n === 1 ? 'Every lamp around you gutters at once, and somewhere far off a bell begins to toll. The Tomb knows whose hand the ring is on: its enemy\'s. Before the bell has rung three times its defenders are coming down the passage for you.'
+    const come = n === 1 ? (called ? 'Somewhere far off a bell begins to toll. Before it has rung three times the Tomb\'s defenders are coming down the passage for you.'
+      : 'Every lamp around you gutters at once, and somewhere far off a bell begins to toll. The Tomb knows whose hand the ring is on: its enemy\'s. Before the bell has rung three times its defenders are coming down the passage for you.')
       : 'The bell takes up its tolling again, and more of the Tomb\'s defenders come for you, more of them than last time.';
     const ring = NZ.ringBearer(this.S) ? [{ label: 'Use the ring and get out before they reach you', fn: () => { this.outBy = 'ring'; g.journal('You broke into the Great Tomb of Nazarick on its own ring, and got out again before its defenders reached you.'); g.leaveTomb('back'); } }] : [];
     this.say('The Tomb knows you', `${text ? text + '\n\n' : ''}${come}\n\n(${foes.length} of them: ${[...new Set(foes.map((u) => u.name))].join(', ')}, level ${Math.max(...foes.map((u) => u.lvl || 0))}.)`, [
@@ -560,7 +572,7 @@ export class TombVisit {
   defend(foes) {
     const g = this.g;
     g.startBattle({ enemies: foes, allies: [], title: 'The Tomb\'s defenders', canFlee: false, meta: { deep: true, nazarick: true, lethal: false, tomb: 'intruder' }, onEnd: (res) => {
-      if (res.state === 'victory') { g.journal('You fought off the Great Tomb of Nazarick\'s defenders inside its own walls.', true); return this.say('For now', 'The last of them goes down, and nothing else comes, not yet. The bell is still tolling somewhere. Nobody here will deal with you: lay a hand on anything, or speak to anyone, and they will call the guard again. The ring will take you out whenever you want.'); }
+      if (res.state === 'victory') { g.journal('You fought off the Great Tomb of Nazarick\'s defenders inside its own walls.', true); return this.say('For now', `The last of them goes down, and nothing else comes, not yet. The bell is still tolling somewhere.\n\n(Everyone here is as hostile to you as before. They will still deal with you if you can talk them round or cow them, and anyone you fail with will call the defenders again, or fight you.${NZ.ringBearer(this.S) ? ' The ring will take you out whenever you want.' : ''})`); }
       return this.taken();
     } });
   }
@@ -570,11 +582,119 @@ export class TombVisit {
     if (out === 'death') return g.scenes.nazarickDeath('The Tomb took you alive once. It does not do it twice.');
     this.ninth?.despawn(); this.sixth?.despawn(); this.floor?.despawn();
     this.clear();
+    INV.leftTomb(S); // (out of the way you came in: whatever happens next happens to a prisoner)
     if (out === 'prison') { g.journal('The Tomb\'s defenders took you alive inside its own walls, and carried you down into its prison.', true); return g.enterTomb('prison', 'The last thing you see is the floor coming up to meet you.'); }
     if (out === 'audience') { S.flags['nazarick.audience'] = S.t; return g.enterTomb('captive', 'The last thing you see is the floor coming up to meet you.'); }
     this.outBy = 'thrown';
     g.journal('The Tomb\'s defenders took you inside its own walls, and put you out of it.', true);
     return g.leaveTomb('push');
+  }
+
+  // ------------------------------------------------------------------ the Tomb's enemy among its people (rpg/invasion.js)
+  // What an enemy of the Tomb is told on each floor it comes to, in place of a guest's welcome.
+  hostileNote() {
+    const ring = NZ.ringBearer(this.S);
+    return `(You are the Tomb's enemy, and everyone here is hostile to you. Nobody refuses you for that alone: talk them round (Charisma) or cow them (Strength), and they deal with you for the rest of the day. Fail to talk them round and they call the Tomb's defenders; fail to cow them and they fight you, with anyone near enough to join in. You can attack anyone here. ${this.forced ? 'The arches of the stairs and the Gate on each floor take you to the others, all but the Eighth Floor and the Treasury, which open only to the Ring. The way out is the stair you came down, or the Gate on the Ninth Floor.' : ring ? 'The ring takes you on, or out, whenever you want.' : ''} The Tomb does not close to you at night: you are not its guest.)`;
+  }
+  // Who an entity of the Tomb is, as someone you can deal with or fight: { id (their own, for rpg/invasion.js),
+  // foe (who they fight as, if not id), name, p (their household record), e, look | model, dumb (nothing to say) }.
+  personOf(e) {
+    const H = this.floor && e.floorFolk ? this.floor : this.ninth && e.ninth ? this.ninth : this.sixth && e.sixth ? this.sixth : null;
+    if (H) {
+      const p = H.H.F[e.who], dumb = !!(p.beast || p.mute);
+      return { id: p.id, name: p.name, p, e, H, dumb, preset: p.preset, look: p.beast ? null : lookOf(p), doing: H.lay[p.id]?.doing };
+    }
+    if (e.wing9) return { id: 'wing9_' + e.wing9, foe: 'wingmaid', name: 'the maid of the household', p: { rank: 1, figure: 'human', sex: 'f' }, e, look: this.ninth.wingLook(e.wing9) };
+    const k = e.floorThing?.kind;
+    if (k === 'cocytus' || k === 'albedo' || k === 'pandora') return { id: k, name: { cocytus: 'Cocytus', albedo: 'Albedo', pandora: 'Pandora\'s Actor' }[k], p: { rank: 5 }, e, model: k === 'albedo' ? 'albedo' : k };
+    return null;
+  }
+  // The Tomb's enemy speaks to one of its people: talk them round, cow them, or fight them. then(): their own menu,
+  // once they will deal with you.
+  confront(who, then) {
+    const g = this.g, S = this.S, c = S.player, A = CH.effAttrs(c), L = CH.totalLevel(c), f = INV.foeOf(who.foe || who.id, who.p), rank = who.p.rank ?? 2;
+    const pc = INV.forceChance(c, 'cha', f.lvl, rank, A, L), ps = INV.forceChance(c, 'str', f.lvl, rank, A, L), pct = (x) => `${Math.round(x * 100)}%`;
+    const fails = f.civ ? 'Fail either way and they run for the defenders.' : 'Fail to talk them round and they call the defenders; fail to cow them and they fight you, with anyone near enough to join in.';
+    this.say(who.name, `${who.doing ? `${who.name} is ${who.doing}. ` : ''}${who.name} knows you for the Tomb's enemy, and is hostile to you.\n\n(To have them deal with you today, talk them round or cow them. ${fails})`, [
+      { label: `Talk them round (Charisma, ${pct(pc)})`, fn: () => this.forceRoll(who, 'cha', pc, f, then) },
+      { label: `Cow them into it (Strength, ${pct(ps)})`, fn: () => this.forceRoll(who, 'str', ps, f, then) },
+      this.attackOpt(who),
+      { label: 'Leave them be', fn: () => null },
+    ]);
+    void g;
+  }
+  forceRoll(who, how, p, f, then) {
+    const S = this.S;
+    if (how === 'cha') CH.raiseSkill(S.player, 'persuasion', 1);
+    if (Math.random() < p) {
+      INV.winOver(S, who.id, S.t, how);
+      this.g.ui.toast(how === 'cha' ? `You talk, and you are listened to. (${who.name} is talked round: they will deal with you until the day is out.)` : `You make it plain what happens otherwise, and nobody stops you. (${who.name} is cowed: they will deal with you until the day is out.)`, 6000);
+      return then();
+    }
+    if (how === 'cha' || f.civ) return this.alarm(`It does not work. (${who.name} has called the Tomb's defenders${how === 'str' ? ', and run' : ''}.)`, true);
+    return this.fightResidents(who, `It does not work. (${who.name} will not be cowed, and comes at you.)`);
+  }
+  // Attacking one of them, from their menu (anyone in the Tomb: a guest too, who is its enemy from then on).
+  attackOpt(who) {
+    const foes = this.residentFoes(who);
+    return { label: 'Attack', fight: true, threat: this.g.threat?.(foes), fn: () => this.attackPrompt(who, foes) };
+  }
+  attackPrompt(who, foes = this.residentFoes(who)) {
+    const g = this.g, more = foes.length - 1, guest = !this.hostile;
+    const lvls = foes.map((u) => `${u.name} (level ${u.lvl})`).join(', ');
+    this.say('Attack', `Attack ${who.name}?${guest ? ' You came in as the Tomb\'s guest: this makes you its enemy, here and outside, from now on.' : ''}${more ? ` ${more === 1 ? 'One more of the floor is' : `${more} more of the floor are`} near enough to join in.` : ''}\n\n(${lvls}.) Whoever dies here, the Tomb's master raises again in a day or two; until then they are missing from their floor.`, [
+      { label: 'Yes, attack', fight: true, threat: g.threat?.(foes), fn: () => this.fightResidents(who, null, foes) },
+      { label: 'No', fn: () => null },
+    ]);
+  }
+  // How one of them fights (rpg/invasion.js FOES): drawn as themselves where they have a look of their own.
+  residentUnit(who) {
+    const f = INV.foeOf(who.foe || who.id, who.p);
+    const u = unitFromMonster(f.mid, 'enemy', { lvl: f.lvl, name: who.name.replace(/^the /, 'The '), model: who.model });
+    if (f.mid !== who.id) u.carries = []; // (a body to fight with, not that monster's belongings)
+    if (who.preset) u.npcRec = { id: 'tomb_' + who.id, name: u.name, preset: who.preset };
+    else if (who.look) u.npcRec = { id: 'tomb_' + who.id, name: u.name, race: who.p.figure || 'human', sex: who.look.sex || who.p.sex, look: who.look };
+    u.resId = who.id; u.resEnt = who.e;
+    return u;
+  }
+  // The one you went for, and up to three more of the floor's people within 22 paces who can fight and are awake.
+  residentFoes(who) {
+    const out = [this.residentUnit(who)], P = this.g.player.body.pos, H = who.H || this.household();
+    if (!H) return out;
+    const near = this.ents.filter((e) => e !== who.e && e.who && H.H.F[e.who] && e[H.tag] && !e.lying && Math.hypot(e.body.pos.x - P.x, e.body.pos.z - P.z) < 22)
+      .map((e) => this.personOf(e)).filter((w) => w && !INV.foeOf(w.id, w.p).civ && !INV.wonOver(this.S, w.id, this.S.t))
+      .sort((a, b) => Math.hypot(a.e.body.pos.x - P.x, a.e.body.pos.z - P.z) - Math.hypot(b.e.body.pos.x - P.x, b.e.body.pos.z - P.z));
+    for (const w of near.slice(0, 3)) out.push(this.residentUnit(w));
+    return out;
+  }
+  // the household of the floor you are on (game/household.js)
+  household() { return this.floor && this.stage === this.floor.D.id ? this.floor : this.stage === 'ninth' ? this.ninth : this.stage === 'sixth' ? this.sixth : null; }
+  fightResidents(who, text, foes = this.residentFoes(who)) {
+    const g = this.g, S = this.S;
+    if (!this.hostile) { // a guest no longer
+      const N = NZ.naz(S);
+      N.stance = 'enemy'; N.heat = Math.max(N.heat || 0, 60); S.factions.nazarick = Math.min(S.factions.nazarick || 0, -60);
+      this.hostile = true;
+      g.journal(`You attacked ${who.name} inside the Great Tomb of Nazarick, where you were its guest. The Tomb counts you its enemy now.`, true);
+    }
+    const go = () => g.startBattle({ enemies: foes, allies: [], title: foes.length > 1 ? `${foes[0].name} and others` : foes[0].name, canFlee: false,
+      meta: { deep: true, nazarick: true, lethal: false, tomb: 'resident' }, onEnd: (res, battle) => {
+        g.mode = 'scene';
+        const dead = (battle?.units || foes).filter((u) => u.side === 'enemy' && u.resId && !u.alive);
+        for (const u of dead) this.killed(u);
+        if (res.state === 'victory') return this.say('Still standing', `${dead.length ? `${dead.map((u) => u.name).join(', ')} ${dead.length > 1 ? 'are' : 'is'} dead.` : 'It is over.'} The Tomb's master can raise the dead, and will.\n\n(Its people are as hostile to you as before.)`);
+        return this.taken();
+      } });
+    if (text) return this.say(who.name, text, [{ label: 'Fight', fight: true, threat: g.threat?.(foes), fn: go }]);
+    return go();
+  }
+  // One of them dead by your hand: gone from the floor until the master raises them (rpg/invasion.js slain).
+  killed(u) {
+    const g = this.g, S = this.S, id = u.resId;
+    if (INV.storyPerson(id)) g.nazarickFallen(id); // (its chronicle, and the Tomb's revenge)
+    else { INV.slain(S, id, S.t); g.chronicle(`${u.name} of the Great Tomb of Nazarick was killed inside it by ${S.player.name}.`, 'nazarick', { spoiler: true }); }
+    if (u.resEnt) { const e = u.resEnt; if (this.ents.includes(e)) { this.g.entities.remove(e); this.ents = this.ents.filter((x) => x !== e); } }
+    for (const H of [this.floor, this.ninth, this.sixth]) if (H?.lay) delete H.lay[id];
   }
 
   // ------------------------------------------------------------------ the enemy: questioned, and let go

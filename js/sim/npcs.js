@@ -146,6 +146,8 @@ const SHOP_ROLES = { inn: 'innkeeper', shop: 'shopkeeper', smithy: 'smith', apot
 function nameFor(rng, sex) {
   return `${rng.pick(sex === 'f' ? FIRST_F : FIRST_M)} ${rng.pick(FAMILY)}`;
 }
+// a hired clerk behind a counter of yours (rpg/careers.js clerkOnDuty): a name of the town's, the same every day
+export const clerkName = (seed, sex) => nameFor(new RNG(hashStr('clerk:' + seed)), sex);
 
 // Build the full roster from the structure plan. Deterministic for a seed.
 export function buildRoster(plan, seed = 4127) {

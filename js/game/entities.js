@@ -5,7 +5,8 @@ import { visibleLevel } from '../rpg/presence.js';
 import { THREE } from '../render/renderer.js';
 import { humanoid, randomLook, presetModel, animate, playAction, disposeModel } from '../render/models.js';
 import { moveBody, findPath } from './physics.js';
-import { scheduleFor, resolveAnchor, sleepPlaces, seatAt } from '../sim/npcs.js';
+import { scheduleFor, resolveAnchor, sleepPlaces, seatAt, clerkName } from '../sim/npcs.js';
+import { biz, clerkOnDuty } from '../rpg/careers.js';
 import { ITEMS } from '../data/items.js';
 import { RACES } from '../data/races.js';
 import { MONSTERS, ENCOUNTERS } from '../data/monsters.js';
@@ -156,6 +157,7 @@ export class Entities {
     if (i >= 0) this.list.splice(i, 1);
     if (e.npcId) this.npc.delete(e.npcId);
     if (e.compId) this.comp.delete(e.compId);
+    if (e.shopId && this.clerks?.get(e.shopId) === e) this.clerks.delete(e.shopId);
   }
   clear() { this.quarrySeen?.clear(); for (const e of [...this.list]) this.remove(e); this.packs = []; this.spawnQ = null; this.horse = null; this.paddock = null; this.coaches = null; this.camps = null; }
 
@@ -251,6 +253,7 @@ export class Entities {
       if (e.kind === 'npc' && S?.npcs[e.npcId]) m = modelForNPC(S.npcs[e.npcId]);
       else if (e.kind === 'comp' && e.teamUp && S?.npcs[e.compId]) m = modelForNPC(S.npcs[e.compId]);
       else if (e.kind === 'comp' && S?.companions[e.compId]) m = modelForChar(S.companions[e.compId]);
+      else if (e.kind === 'clerk') m = this.clerkModel(e.who);
       else if (e.kind === 'monster' && e.mid) m = modelForMonster(e.mid);
       if (!m) continue;
       m.position.copy(e.model.position); m.rotation.copy(e.model.rotation);
@@ -432,6 +435,34 @@ export class Entities {
       moveBody(this.g.world, e.body, { x: 0, z: 0 }, dt, {});
       e.state = 'idle';
       this.face(e, P.x + Math.sin(pl.yaw) * 5, P.z + Math.cos(pl.yaw) * 5, dt * 0.5);
+    }
+  }
+
+  // ------------------------------------------------------------------ your shops' clerks
+  // Whoever minds a shop of yours stands behind its counter in shop hours (rpg/careers.js clerkOnDuty): a hired
+  // clerk, a townsman or -woman with a name and a face of their own, or your own merchant as they look. The spot
+  // behind each counter is the plan's meta.clerks (world/structures.js ownedPlan); talking to them opens the shop.
+  clerkModel(who) {
+    const c = who.id && this.g.S.companions[who.id];
+    return c ? modelForChar(c) : humanoid(randomLook('clerk:' + who.seed, 'human', { sex: who.sex }));
+  }
+  syncClerks() {
+    const S = this.g.S, P = this.g.player.body.pos;
+    const at = !this.g.city && !this.g.tomb ? this.g.world.plan?.meta?.clerks : null;
+    this.clerks ||= new Map();
+    const want = new Map(), hour = hourOf(S.t);
+    if (at && S.biz) for (const pid of Object.keys(biz(S).shops)) {
+      const spot = at[pid], who = spot && clerkOnDuty(S, pid, hour);
+      if (!who || Math.hypot(spot.x - P.x, spot.z - P.z) > NPC_RADIUS) continue;
+      const c = who.id && S.companions[who.id];
+      who.key = c ? `${who.id}|${JSON.stringify(lookForChar(c))}` : 'hired|' + who.seed;
+      want.set(pid, { spot, who, name: c ? c.name : clerkName(who.seed, who.sex) });
+    }
+    for (const [pid, e] of [...this.clerks]) if (want.get(pid)?.who.key !== e.who.key) this.remove(e);
+    for (const [pid, { spot, who, name }] of want) {
+      if (this.clerks.has(pid)) continue;
+      const e = this.makeEnt('clerk', this.clerkModel(who), spot.x + 0.5, spot.y, spot.z + 0.5, { yaw: spot.yaw, talkable: true, name, shopId: pid, who });
+      this.clerks.set(pid, e);
     }
   }
 
@@ -933,7 +964,7 @@ export class Entities {
     this.pathBudget = 2;
     if (this.syncT <= 0) {
       this.syncT = 0.6;
-      this.syncNPCs(); this.syncCompanions(); this.syncHorses(); this.syncCoaches();
+      this.syncNPCs(); this.syncCompanions(); this.syncHorses(); this.syncCoaches(); this.syncClerks();
       if (!this.g.city) { // a foreign city has no lairs, and its roads are patrolled
         this.syncLocations();
         this.syncContracts();

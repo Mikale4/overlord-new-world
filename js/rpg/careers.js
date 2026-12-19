@@ -8,7 +8,7 @@ import { ROADS } from '../world/geo.js';
 import { unitFromMonster, unitFromChar, fightUnseen } from './combat.js';
 import { MONSTERS } from '../data/monsters.js';
 import { ambushParty } from './travel.js';
-import { fmtCoins } from '../core/math.js';
+import { fmtCoins, hashStr } from '../core/math.js';
 import { NEEDS } from '../sim/monsterview.js';
 
 export const DAY = 86400;
@@ -239,6 +239,21 @@ export function unstockShop(S, pid, id, n) {
   st.n -= n; CH.invAdd(S.inv, id, n);
   if (!st.n) sh.stock.splice(sh.stock.indexOf(st), 1);
   return null;
+}
+// Who stands behind a shop's counter (game/entities.js draws them there; world/structures.js ownedPlan has the
+// spot): in a shopkeeper's hours (sim/npcs.js 'shop', half past seven to seven in the evening), a hired clerk, the
+// same stranger every day, or your own merchant. Your merchant is not there while riding with you or away with one
+// of your wagons. null: nobody, or out of hours.
+export const CLERK_HOURS = [7.5, 19];
+// the clerk you hired for a shop: the same stranger from the day you took the place (sim/npcs.js clerkName names them)
+export const hiredClerk = (pid, sh) => { const seed = `${pid}:${Math.round(sh.since || 0)}`; return { hired: true, seed, sex: hashStr('clerk:' + seed) % 2 ? 'f' : 'm' }; };
+export function clerkOnDuty(S, pid, hour) {
+  const sh = biz(S).shops[pid];
+  if (!sh?.clerk || hour < CLERK_HOURS[0] || hour >= CLERK_HOURS[1]) return null;
+  if (sh.clerk === 'hired') return hiredClerk(pid, sh);
+  const c = S.companions?.[sh.clerk], m = S.made?.[sh.clerk];
+  if (!c || m?.job !== 'merchant' || m.gone || m.pending || c.caravan || S.party?.includes(sh.clerk)) return null;
+  return { id: sh.clerk };
 }
 // ctx: { chaOf(compId) -> attribute modifier }
 function clerkMul(S, sh, ctx) {

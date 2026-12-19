@@ -3541,6 +3541,7 @@ export class Game {
       if (e.riot) return { label: e.riot.label, riot: e };
       if (e.coachStop) return { label: 'Board: The Borderland Post', coach: e.coachStop };
       if (e.kind === 'horse') return { label: e.own ? `Ride ${e.name}` : `Look at the ${HR.HORSES[e.sale].name.toLowerCase()}`, ent: e };
+      if (e.kind === 'clerk') return { label: `${e.name}: mind the shop`, clerk: e }; // whoever minds a shop of yours (entities.js syncClerks)
       const n = this.S.npcs[e.npcId];
       if (!n) return null;
       if (e.state === 'sleep') return { label: `${n.name} (asleep)`, ent: e };
@@ -3611,6 +3612,7 @@ export class Game {
     if (t.tomb) { this.tomb?.use(t.tomb); return; }
     if (t.court) { this.court?.use(t.court); return; }
     if (t.riot) { this.riot?.use(t.riot); return; }
+    if (t.clerk) { if (CAR.biz(this.S).shops[t.clerk.shopId]) this.ui.openMenu('career', 'shop:' + t.clerk.shopId); return; }
     if (t.ent) {
       if (t.ent.kind === 'comp' && t.ent.teamUp && this.S.npcs[t.ent.compId]) { this.talkTo(this.S.npcs[t.ent.compId], t.ent); return; } // a team out with you (sim/teamup.js)
       if (t.ent.kind === 'comp') { this.ui.openDialogue(this.dialogueFor('companion', { id: t.ent.compId })); return; }

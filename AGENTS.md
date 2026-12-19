@@ -124,6 +124,17 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Whoever minds your shop stands behind its counter** (owner's, this game's own; README "Whoever minds your shop").
+  - rpg/careers.js: clerkOnDuty(S, pid, hour) for 7:30 to 19:00 (CLERK_HOURS, a shopkeeper's 'shop' hours).
+    - hiredClerk(pid, sh) gives a seed from pid and since, so it is the same stranger every day. sim/npcs.js
+      clerkName names them.
+    - Your merchant (S.made job 'merchant') is not on duty while in S.party or c.caravan.
+  - world/structures.js ownedPlan: plan.meta.clerks[pid] = {x,y,z,yaw}, behind each counter and facing it.
+  - game/entities.js syncClerks: entities of kind 'clerk' (shopId, who). They are not in S.npcs. game.js lookTarget
+    and interact open the career shop card.
+  - ui/minimap.js services: an 'own_'+pid entry at the counter, with keeper, hours and note. The mini-map draws the
+    clerk as a person.
+  - tests/shopclerk.test.mjs (5).
 - **The Fallen Angel race; Angel and Fallen Angel Spiritualists** (owner's, this game's own; README "The Fallen
   Angel"). data/races.js fallen_angel (shunned), five racial classes in data/classes.js (fallen_angel,
   fallen_archangel, lord_of_the_fall, knight_of_ruin, apostate), their rolls (data/roll_racial.js, roll_kin.js kin

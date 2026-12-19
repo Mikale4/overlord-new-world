@@ -3290,6 +3290,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   goods you stock on show by kind (weapons on racks, armour on stands, potions on shelves, food in barrels, herbs in
   sacks, ore in crates, books in a bookcase), more of them the more you stock, and bare shelves when you sell out.
   Use the counter to open that shop's card in the Career menu.
+- **Whoever minds your shop stands behind its counter** (this game's own). Choose who minds it on the shop's card in
+  the Career menu. Whoever you pick stands behind the counter from 7:30 am to 7:00 pm, facing the customers:
+  - **A hired clerk** (15c a day) is a townsman or -woman with a name and a face of their own, the same person every
+    day.
+  - **A merchant you made** appears as themselves. They are not at the shop while they ride with you or are away with
+    one of your wagons.
+
+  Talk to whoever is there, or use the counter, to open the shop's card. Your shop is marked $ on the mini-map and
+  the map, at its counter. The map's list gives who minds it and their hours, or warns that nobody minds it and so
+  nothing sells. The clerk shows on the mini-map as a person.
 - **War service:** enlist with the Royal Army, or sign a mercenary contract with the Empire before the Katze Plains
   war; report for duty, take orders and fight the battles you are sent to. Rank and pay grow with merit; stop
   reporting for two weeks and you are a deserter.

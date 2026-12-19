@@ -8,7 +8,8 @@ import { BLOCKS, B } from '../data/blocks.js';
 import { idx, computeTop } from '../world/gen.js';
 import { PLACES, settlementAt } from '../world/geo.js';
 import { SHOPS, CATEGORIES } from '../sim/society.js';
-import { scheduleFor } from '../sim/npcs.js';
+import { scheduleFor, clerkName } from '../sim/npcs.js';
+import { PREMISES, CLERK_HOURS, hiredClerk } from '../rpg/careers.js';
 import { MONSTERS } from '../data/monsters.js';
 import * as Q from '../sim/quests.js';
 import * as H from '../sim/hunting.js';
@@ -99,6 +100,14 @@ export function services(g) {
     const name = b.kind === 'inn' && shop && shop.name !== 'Innkeeper' ? shop.name : k[0];
     out.push({ id, x: b.door.x, z: b.door.z, name, glyph: (shop && SHOP_GLYPH[keeper.shop]) || k[1], cat: k[2], place: b.place,
       buys: shop?.buys?.length ? shop.buys.map((c) => CATEGORIES[c] || c) : null, keeper: keeper?.name, hours: keeper ? hoursAt(keeper, id, S.flags) : '' });
+  }
+  // your own shops (rpg/careers.js), at the counter, and who stands behind it in shop hours (game/entities.js syncClerks)
+  for (const [pid, sh] of Object.entries(S.biz?.shops || {})) {
+    const at = plan.meta.clerks?.[pid];
+    if (!at || !PREMISES[pid]) continue;
+    const h = sh.clerk === 'hired' ? hiredClerk(pid, sh) : null, keeper = h ? `${clerkName(h.seed, h.sex)} (hired)` : sh.clerk ? S.companions[sh.clerk]?.name : null;
+    out.push({ id: 'own_' + pid, x: at.x, z: at.z, name: pid === 'carne_corner' ? 'Your corner of the store' : PREMISES[pid].buy ? 'Your shop' : 'Your stall', glyph: '$', cat: 'trade', place: PREMISES[pid].place,
+      keeper, hours: keeper ? `${fmtHour(CLERK_HOURS[0])} to ${fmtHour(CLERK_HOURS[1])}` : '', note: keeper ? 'Yours. Customers buy from it each day while someone minds it (Menu, Career).' : 'Yours. Nobody minds it, so nothing sells: hire a clerk or put a merchant of yours there (Menu, Career).' });
   }
   return out;
 }
@@ -297,6 +306,7 @@ export class MiniMap {
       if (e.kind === 'npc') { const n = S.npcs[e.npcId]; dot(p.x, p.z, 2, n?.rival ? '#ff9a7a' : 'rgba(240,232,210,0.85)'); }
       else if (e.kind === 'monster') dot(p.x, p.z, MONSTERS[e.mid]?.tags?.includes('boss') ? 4 : 3, '#e04040', hunted.has(e.mid) ? '#ffd24a' : '#000');
       else if (e.kind === 'comp') dot(p.x, p.z, 3, '#5aa0ff', '#000');
+      else if (e.kind === 'clerk') dot(p.x, p.z, 2, 'rgba(240,232,210,0.85)'); // minding a shop of yours
       else if (e.kind === 'horse' && !e.own) dot(p.x, p.z, 2.5, '#b08050', '#000');
     }
     // your horse, where you left it (rpg/horses.js): a brown diamond, or an arrow at the rim

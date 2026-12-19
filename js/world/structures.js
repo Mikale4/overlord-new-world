@@ -1585,14 +1585,18 @@ const pkey = (q) => `${q.x},${q.y},${q.z}`;
 
 function ownedPlan(out) {
   const mk = ER.market, erBase = PLACES.erantel.base, way = PLACES.waystation;
+  // where whoever minds each one stands, behind its counter and facing it (game/entities.js syncClerks)
+  const clerks = out.meta.clerks = {};
+  const behind = (pid, F, stand, counter) => { const a = F.pt(...stand), b = F.pt(...counter); clerks[pid] = { ...a, yaw: Math.atan2(b.x - a.x, b.z - a.z) }; };
   // a market stall on E-Rantel's square, between the rows and facing the fountain (the inner wall cuts across the
   // square's west end); another in the waystation yard
-  stallPlan(out, 'er_stall', mk.x - 9, mk.z - 2, 1, erBase);
-  stallPlan(out, 'way_stall', way.x + 3, way.z + 8, 0, way.base);
+  stallPlan(out, 'er_stall', mk.x - 9, mk.z - 2, 1, erBase, behind);
+  stallPlan(out, 'way_stall', way.x + 3, way.z + 8, 0, way.base, behind);
   // a corner of the Carne store, by the door: a counter where the sacks stood, a column of your goods
   {
     const st = out.buildings.carne_store, F = frame(st.ox, st.oy, st.oz, st.w, st.d, st.rot);
     out.interact.set(pkey(F.pt(st.w - 2, 1, 2)), { type: 'counter', shop: 'carne_corner', label: 'your corner of the store' });
+    behind('carne_corner', F, [st.w - 2, 1, 3], [st.w - 2, 1, 2]);
     out.push({
       id: 'shop_carne_corner', bbox: st.bbox,
       paint(p, flags) {
@@ -1609,6 +1613,7 @@ function ownedPlan(out) {
     const sign = F.pt(Math.floor(m.w / 2) + 2, 1, -1);
     out.interact.set(pkey(sign), { type: 'sign', premises: 'er_shop', label: 'For sale' });
     for (let lx = 1; lx <= m.w - 4; lx++) out.interact.set(pkey(F.pt(lx, 1, 3)), { type: 'counter', shop: 'er_shop', label: 'your shop' });
+    behind('er_shop', F, [3, 1, 4], [3, 1, 3]); // between the counter and the shelves
     out.push({
       id: 'shop_er_shop', bbox: m.bbox,
       paint(p, flags) {
@@ -1629,8 +1634,9 @@ function ownedPlan(out) {
 // A stall five wide and four deep: a counter along the front (lz 0), the stallholder's row, your goods in a row
 // with one more at the side, and a cloth wall at the back between the corner posts, under a striped awning; to
 // let, it is the bare posts and a sign where the counter would be.
-function stallPlan(out, pid, ox, oz, rot, base) {
+function stallPlan(out, pid, ox, oz, rot, base, behind) {
   const F = frame(ox, base, oz, 5, 4, rot);
+  behind?.(pid, F, [2, 1, 1], [2, 1, 0]);
   for (const lx of [1, 2, 3]) out.interact.set(pkey(F.pt(lx, 1, 0)), { type: 'counter', shop: pid, label: 'your stall' });
   out.interact.set(pkey(F.pt(2, 1, 0)), { type: 'counter', shop: pid, premises: pid, label: 'your stall' });
   out.push({

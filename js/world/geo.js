@@ -28,8 +28,8 @@ export const PLACES = {
   katze: { name: 'Katze Plains', x: 880, z: 930, kind: 'region' },
   crypt: { name: 'Sunken Crypt', x: 905, z: 900, r: 10, kind: 'dungeon', flat: true },
   mountains: { name: 'Azerlisia Foothills', x: 700, z: 40, kind: 'region' },
-  edge_w: { name: 'West Road (to the Royal Capital)', x: 6, z: 712, kind: 'edge' },
-  edge_e: { name: 'East Road (to the Baharuth Empire)', x: 1017, z: 690, kind: 'edge' },
+  edge_w: { name: 'West Road (to the Royal Capital and the Holy Kingdom)', x: 6, z: 712, kind: 'edge' },
+  edge_e: { name: 'East Road (to the Baharuth Empire and the Council State)', x: 1017, z: 690, kind: 'edge' },
   edge_s: { name: 'South Road (to the Slane Theocracy)', x: 612, z: 1017, kind: 'edge' },
 };
 

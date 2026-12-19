@@ -124,6 +124,10 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **The edge roads' labels named only one land each** (owner stood at the East Road and saw no Council State): the
+  travel menu always listed both lands, but the prompt read "East Road (to the Baharuth Empire)". world/geo.js:
+  edge_e is now "East Road (to the Baharuth Empire and the Council State)", edge_w "West Road (to the Royal Capital
+  and the Holy Kingdom)". questmap and longroad tests pass.
 - **Grounded (stormward) had no source** (owner asked where to find it): no item had a lightning resist and no
   material held it, so Grounded and the Prismatic resonance could not be made. rpg/forge.js MATERIAL_ESSENCE:
   storm_glass is now [['shocking', 4], ['stormward', 4]] (like Dragon Scale, you choose which to pour); its desc in

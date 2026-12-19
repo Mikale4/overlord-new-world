@@ -1,7 +1,7 @@
 # OVERLORD — THE NEW WORLD online
 
 The plan for playing the web game online with other people, and every design decision made so far. It was first
-written for the Roblox version (paused; see ROBLOX.md) and now belongs to the web version. Decisions marked
+written for the Roblox version (dropped; see ROBLOX.md) and now belongs to the web version. Decisions marked
 **(suggested)** were proposed and stand unless changed; **(open)** ones still need an answer.
 
 ## How it is built
@@ -25,6 +25,8 @@ was dropped for this.)
   - the world's flags (your own ones stay yours: who you have met, your shops, your sparring wins);
   - chests, teams, nations, markets, relations, story outcomes, cleared places and their kills, the boards, shop
     stock, rumours and the chronicle;
+  - each member's guild plate (`coopRanks`), so that the host's game puts the guild's board up for every plate in
+    the world, not only its own (sim/quests.js boardRanks);
   - the blocks changed in the borderlands, and the trees growing back.
 
   Changes go out as small differences once a second, both ways; the host passes on what a guest changed. What

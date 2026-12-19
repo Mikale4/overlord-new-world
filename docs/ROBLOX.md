@@ -1,6 +1,6 @@
 # OVERLORD — THE NEW WORLD on Roblox
 
-**Paused (December 2026): the game stays on the web.** What was built is kept under `tools/roblox` (the translator, the
+**Dropped (December 2026): the game stays on the web, and the Roblox version will not be made.** What was built is kept under `tools/roblox` (the translator, the
 runtime, the loading screen with Coin Rush, the web engine that draws the game's menus as Roblox GUI). The game itself
 booted in a stand-in for Studio as far as character creation; walking around the world was not reached. The design
 for playing online (worlds, co-op, fighting players, death, votes) now belongs to the web version: see ONLINE.md.

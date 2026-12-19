@@ -3061,14 +3061,38 @@ export class UI {
     };
     const order = (list) => list.sort((a, b) => KT.tierIndex(KT.tierOf(a[0])) - KT.tierIndex(KT.tierOf(b[0])));
     const reqs = order(S.board.map((q, i) => [q, i]).filter(([q]) => !q.poster)), wanted = order(S.board.map((q, i) => [q, i]).filter(([q]) => q.poster));
+    // The board by plate: a section for each rank (and seal) with work pinned under it, lowest first, each saying
+    // whether it is yours to take. Your own rank's is open (or, with nothing at your rank, the ones either side of it);
+    // the rest are shut, to open with a tap. What you open or shut stays so.
+    const mine = SOC.rankIndex(S.rank);
+    const state = (tier) => {
+      if (S.rank === 'none') return { d: 9, note: 'register with the guild first', cls: ' above' };
+      if (KT.SEALED[tier]) { const ok = S.rank === 'adamantite' && KT.sealedOpen(S, tier); return { d: ok ? 0 : 9, note: ok ? 'open to you' : 'not open to you', cls: ok ? ' can' : ' above' }; }
+      const d = KT.tierIndex(tier) - mine;
+      return d === 0 ? { d, note: 'your rank', cls: ' mine' } : d === 1 ? { d, note: 'one above you: yours to take, at your own risk', cls: ' can' }
+        : d > 1 ? { d, note: 'above you: not yours to take yet', cls: ' above' } : { d, note: d === -1 ? 'one below you: yours to take' : 'below you: yours to take', cls: ' can' };
+    };
+    const shut = this.boardOpen ||= {};
+    const sections = (list, kind) => {
+      const by = new Map();
+      for (const e of list) { const k = KT.tierOf(e[0]); if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
+      const own = by.has(S.rank);
+      return [...by].map(([tier, rows]) => {
+        const st = state(tier), key = kind + ':' + tier, open = shut[key] ?? (st.d === 0 || (!own && Math.abs(st.d) === 1));
+        return `<details class="bsec${st.cls}" data-bkey="${esc(key)}" ${open ? 'open' : ''}><summary><b>${esc(KT.tierName(tier))}</b><small>${rows.length} ${kind === 'w' ? 'poster' : 'request'}${rows.length === 1 ? '' : 's'} · ${esc(st.note)}</small></summary><div class="board">${rows.map(([q, i]) => card(q, i)).join('')}</div></details>`;
+      }).join('');
+    };
+    const yours = S.board.filter((q) => KT.canTake(S, q).ok).length;
     const m = this.open('wide', `<h2>Request board <small>Adventurers' Guild, E-Rantel</small></h2>
-      ${S.rank === 'none' ? '<p class="warn">You must register with the guild (speak to the receptionist) before taking requests.</p>' : `<p>Your rank: <b>${esc(Q.rankName(S.rank))}</b>. You may take requests up to one rank above yours, at your own risk.${S.rank === 'adamantite' ? ' Sealed requests, above Adamantite, are yours to take as the guild opens each tier to you.' : ''} Your party's level: ${Math.round(plv)}.</p>`}
-      <div class="board">${reqs.map(([q, i]) => card(q, i)).join('') || '<p class="muted">The board is bare. New requests are posted each morning.</p>'}</div>
-      ${wanted.length ? `<h3>Wanted</h3><div class="board">${wanted.map(([q, i]) => card(q, i)).join('')}</div>` : ''}
+      ${S.rank === 'none' ? '<p class="warn">You must register with the guild (speak to the receptionist) before taking requests.</p>' : `<p>Your rank: <b>${esc(Q.rankName(S.rank))}</b>. You may take requests up to one rank above yours, at your own risk.${S.rank === 'adamantite' ? ' Sealed requests, above Adamantite, are yours to take as the guild opens each tier to you.' : ''} Your party's level: ${Math.round(plv)}. <b>${yours}</b> on the board ${yours === 1 ? 'is' : 'are'} yours to take.</p>`}
+      ${S.coop ? '<p class="muted"><small>In a shared world the guild pins up work for every member\'s plate, each under its rank. A member who joins or rises a rank finds their share up within the hour.</small></p>' : ''}
+      ${reqs.length ? sections(reqs, 'r') : '<p class="muted">The board is bare. New requests are posted each morning.</p>'}
+      ${wanted.length ? `<h3>Wanted</h3>${sections(wanted, 'w')}` : ''}
       ${this.wantedBoardHTML?.() || ''}
       ${this.hireBoardHTML?.() || ''}
       ${S.takenLog.length ? `<p class="muted">Recently taken by other teams: ${S.takenLog.slice(-4).map((t) => `${esc(t.team)} — ${esc(t.title)}`).join('; ')}</p>` : ''}
       <div class="row"><button class="btn" data-close>Close</button></div>`);
+    m.querySelectorAll('details[data-bkey]').forEach((d) => d.addEventListener('toggle', () => { shut[d.dataset.bkey] = d.open; }));
     this.bind(m, '[data-take]', (d) => { const q = S.board[+d.take]; if (q) { g.acceptQuest(q); this.toast('Accepted: ' + q.title); this.openBoard(); } });
     this.bind(m, '[data-hire]', (d) => { this.close(true); this.syncMode?.(); this.hireAsk(d.hire); }); // (co-op: game/coophire.js)
     this.bind(m, '[data-hunt]', (d) => { const why = g.coop.wanted.take(d.hunt); this.toast(why || 'Poster taken: the trail is on your map.', 4000); this.openBoard(); }); // (co-op: game/coopwanted.js)

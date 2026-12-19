@@ -1305,7 +1305,7 @@ export class Game {
         if (a.kind === 'ask') this.journal(a.team === 'bluerose' ? `Word from the capital: ${who?.name || tm.name} of ${tm.name} would like another blade on a job. Find them at their inn in the next few days if you want in.` : `${who?.name || tm.name} of ${tm.name} is looking for you: they have a job and want another blade on it. Find them in the next few days if you want in.`, true);
         else if (a.kind === 'post') this.journal(`${tm.name} have pinned a job to the guild's board for anyone who wants to share it: ${a.q.title.replace(/^[^:]*: /, '')}.`);
       }
-    }
+    } else if (S.coopRanks) Q.topUpBoard(S, S.t, dayOf(S.t) * 31 + hour * 13 + 5); // (a co-op member's plate new since dawn: sim/quests.js)
     this.settleCanon();
   }
   daily(day) {

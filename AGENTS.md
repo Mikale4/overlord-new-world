@@ -28,7 +28,8 @@ Nazarick, lairs, a guild, accounts and online co-op.
   writes accounts and saves there. Leave that branch alone.
 - No pull requests unless asked. Commit straight to `main` and push.
 - The question about gold in the Tomb events is settled. Don't raise it again.
-- The Roblox port (`docs/ROBLOX.md`) is **paused**. Don't work on it unless asked.
+- The Roblox port (`docs/ROBLOX.md`) is **dropped**: the game stays on the web. The owner has said it will not be done, so don't
+  work on it or suggest it.
 
 ### Story and canon rules (strict; full text in EXPANSION.md)
 
@@ -123,6 +124,21 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Co-op request board for every plate** (owner: an Iron plate, Aisha, joined a world whose host is a higher plate
+  and could take nothing: "the quest board updates itself according to the higher ranked player"). The host's game
+  runs the board (Game.runsWorld), at the host's S.rank. Now:
+  - each member's game writes `S.coopRanks[meKey] = S.rank` in coop.js syncNow (SHARED `coopRanks: 1`, kept by a
+    rewind, removed with a removed member in coopvote.js);
+  - sim/quests.js refreshBoard runs the old fill unchanged (checked: 200 solo boards identical to before), then
+    `fillForRanks` for every other plate in `boardRanks(S)`: 7 requests and 3 posters in that plate's band (its rank
+    or one either side, `inBand`); `S.boardFor` notes the plates it was put up for;
+  - game.js worldHourly: outside dawn, `Q.topUpBoard` gives a plate new since dawn (a member joined or ranked up)
+    its share within the hour;
+  - ui.js openBoard: a collapsible section per rank and seal (`details.bsec`, css/game.css), lowest first, each
+    saying whether it is yours to take; your rank open, the rest shut, open/shut remembered in `ui.boardOpen`.
+  - tests/coop_board.test.mjs (8).
+- **Roblox port dropped** (owner: "we are not doing them at all"): the four paused tasks are gone, and AGENTS.md,
+  README, docs/ONLINE.md and docs/ROBLOX.md say dropped. tools/roblox is left as it was.
 - **Battle ground: walking round fire** (owner: "make the AI smarter by avoiding walking into fire or other field
   effects"). combat.js:
   - `groundHarm(u, g, entering)`: what the ground does to u in HP, as hazard() does it (fire and thorns on stepping

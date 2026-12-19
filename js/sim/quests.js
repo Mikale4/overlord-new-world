@@ -105,21 +105,71 @@ export function refreshBoard(S, t, rngSeed) {
     const wantPoster = count(false) >= want;
     const tpl = r.weighted(BOARD_TEMPLATES, (x) => (!!x.poster === wantPoster ? boardWeight(x, S.rank, S) : 0));
     if (!tpl || !!tpl.poster !== wantPoster || !(boardWeight(tpl, S.rank, S) > 0)) continue;
-    // one sighting of a kind at a time: on the board, or out with you
-    if (tpl.sighted && [...S.board, ...S.quests].some((q) => q.tpl === tpl.k && q.state !== 'done')) continue;
-    if (tpl.once && (S.questsDone.includes(tpl.k) || S.board.some((q) => q.tpl === tpl.k) || S.quests.some((q) => q.tpl === tpl.k))) continue;
-    if (tpl.k === 'hideout' && S.flags['hideout.massacre']) continue;
-    if (tpl.loc && (clearPaidFor(S, tpl.loc, t) || [...S.board, ...S.quests].some((q) => q.kind === 'clear' && q.target.loc === tpl.loc && q.state !== 'done'))) continue;
-    if (tpl.contract && S.quests.some((q) => q.tpl === tpl.k && q.state === 'active')) continue; // one of it out with you already
-    if (tpl.npc && S.npcs?.[tpl.npc] && !S.npcs[tpl.npc].alive) continue; // nobody left to deliver to
-    // never the same request twice over, and no more than two of a kind at once
-    const same = S.board.filter((q) => q.tpl === tpl.k);
-    if (same.length >= (tpl.contract ? 1 : 2)) continue;
+    if (!mayPost(S, tpl, t)) continue;
     const q = makeQuestFromTemplate(tpl, r, t);
-    if (!q || same.some((o) => o.title === q.title)) continue;
+    if (!q || S.board.some((o) => o.tpl === tpl.k && o.title === q.title)) continue;
     S.board.push(q);
   }
+  // In a co-op world the board is put up by the host's game, at the host's plate; the other members' plates get
+  // their own share beside it, so an Iron plate in a world with a Mithril still finds Iron work.
+  const others = boardRanks(S).filter((k) => k !== S.rank);
+  if (others.length) fillForRanks(S, t, r, others);
+  S.boardFor = [S.rank, ...others];
   void day;
+}
+// May this request go up now? One sighting of a kind at a time (on the board, or out with you), a once-only request
+// once, a place to clear only while it is held, a contract only while you have none of it out, a delivery only while
+// there is someone to deliver to, and never more than two of a kind (one of a contract) on the board at once.
+function mayPost(S, tpl, t) {
+  if (tpl.sighted && [...S.board, ...S.quests].some((q) => q.tpl === tpl.k && q.state !== 'done')) return false;
+  if (tpl.once && (S.questsDone.includes(tpl.k) || S.board.some((q) => q.tpl === tpl.k) || S.quests.some((q) => q.tpl === tpl.k))) return false;
+  if (tpl.k === 'hideout' && S.flags['hideout.massacre']) return false;
+  if (tpl.loc && (clearPaidFor(S, tpl.loc, t) || [...S.board, ...S.quests].some((q) => q.kind === 'clear' && q.target.loc === tpl.loc && q.state !== 'done'))) return false;
+  if (tpl.contract && S.quests.some((q) => q.tpl === tpl.k && q.state === 'active')) return false;
+  if (tpl.npc && S.npcs?.[tpl.npc] && !S.npcs[tpl.npc].alive) return false;
+  return S.board.filter((q) => q.tpl === tpl.k).length < (tpl.contract ? 1 : 2);
+}
+
+// ------------------------------------------------------------------ a board for every plate in a co-op world
+// Each member's game keeps its plate in the world's coopRanks (game/coop.js syncNow), by member, so the host's game
+// knows them all: the plates the board is put up for, lowest first.
+export function boardRanks(S) {
+  const out = new Set();
+  for (const k of Object.values(S.coopRanks || {})) if (typeof k === 'string' && rankIndex(k) > 0) out.add(k);
+  return [...out].sort((a, b) => rankIndex(a) - rankIndex(b));
+}
+// The requests on the board that are a plate's own work: at its rank, or one either side of it (what the board
+// leans to for that plate, boardWeight).
+export function inBand(q, rank) { const d = tierIndex(q.tier || q.rank) - rankIndex(rank); return d >= -1 && d <= 1; }
+// (as many as a solo game's board puts up for its plate)
+export const RANK_WANT = 7, RANK_POSTERS = 3;
+// Put up work for these plates, each until it has RANK_WANT requests and RANK_POSTERS wanted posters in its band.
+export function fillForRanks(S, t, r, ranks) {
+  for (const rank of ranks) {
+    const count = (p) => S.board.filter((q) => !q.team && !!q.poster === p && inBand(q, rank)).length;
+    // (only what is in the band: a plate's share is its own work, not more of the others')
+    const w = (x) => { const v = boardWeight(x, rank, null); return v > 0 && inBand(x, rank) ? v : 0; };
+    let guard = 0;
+    while ((count(false) < RANK_WANT || count(true) < RANK_POSTERS) && guard++ < 40) {
+      const wantPoster = count(false) >= RANK_WANT;
+      const tpl = r.weighted(BOARD_TEMPLATES, (x) => (!!x.poster === wantPoster ? w(x) : 0));
+      if (!tpl || !!tpl.poster !== wantPoster || !(w(tpl) > 0)) { if (wantPoster) break; continue; }
+      if (!mayPost(S, tpl, t)) continue;
+      const q = makeQuestFromTemplate(tpl, r, t);
+      if (!q || S.board.some((o) => o.tpl === tpl.k && o.title === q.title)) continue;
+      S.board.push(q);
+    }
+  }
+}
+// A plate the board was not put up for this morning (a member who joined, or rose a rank, since): its share now,
+// not at the next dawn. Run each hour by the game that keeps the world (game/game.js worldHourly).
+export function topUpBoard(S, t, seed) {
+  const done = new Set(S.boardFor || [S.rank]);
+  const fresh = boardRanks(S).filter((k) => !done.has(k));
+  if (!fresh.length) return false;
+  fillForRanks(S, t, new RNG(seed), fresh);
+  S.boardFor = [...done, ...fresh];
+  return true;
 }
 
 // How likely a request is to be posted: the board leans to work at your rank (the guild posts for every rank, but

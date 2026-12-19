@@ -1428,6 +1428,16 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
   - **The board's contracts** (sim/contracts.js). Each morning the board posts **seven requests and three wanted
     posters**. They lean to your plate: about half are your own rank, most of the rest one rank either side, and now
     and then something far below or above. You may take up to one rank above your own.
+    - **The board window is sorted by rank** (ui.js openBoard): a section for each rank and seal with work on it,
+      lowest first, each saying how many requests it holds and whether they are yours to take (your rank, one below
+      or above you, below you, or above you and not yours yet). Your own rank's section is open; the rest open with a
+      tap, and stay as you leave them. The wanted posters are sorted the same way.
+    - **In a co-op world the board is put up for every member's plate** (sim/quests.js boardRanks, fillForRanks,
+      topUpBoard). The host's game keeps the board, at the host's plate, as in solo; each member's game writes its
+      plate into the world (coopRanks), and every other plate gets the same share beside the host's: seven requests
+      and three posters at that rank or one either side of it. A member who joins, or rises a rank, finds their share
+      up within the hour instead of at the next dawn. Before this, an Iron plate in a Mithril's world found almost
+      nothing it could take (tests/coop_board.test.mjs).
     - **54 contracts and 21 wanted posters**, from Copper to the sealed tiers, on top of the 20 older bounties and
       clearings. Copper has
       goblin scouts, a wolf den, mushrooms, timber and medicine for Hollin. Iron has a bandit camp, the risen dead of
@@ -4975,7 +4985,7 @@ js/cine/                 the cinematic and world-event engine: scene format and 
 docs/CINEMATICS.md       the scene-definition format and the engine's API
 docs/ONLINE.md           online co-op and the Proving Ground across worlds: how they are built and what is done
 vendor/                  three.js, PeerJS, MQTT.js and fflate (packs saves in the browser), served with the game
-docs/ROBLOX.md           the Roblox version (paused) and what was built for it under tools/roblox
+docs/ROBLOX.md           the Roblox version (dropped) and what was built for it under tools/roblox
 server/worker.js         the save program: a Cloudflare Worker that keeps accounts and saves on the `saves` branch,
                          and the Proving Ground's ladder and trading post (under pg/ there)
 tests/                   headless tests (node --test)

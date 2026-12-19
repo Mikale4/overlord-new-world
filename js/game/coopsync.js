@@ -32,6 +32,8 @@ export const SHARED = {
   // players on the wanted posters, and who has been brought in (game/coopwanted.js)
   coopWanted: 1,
   coopCaught: 1,
+  // each member's guild plate, so that the board is put up for every plate in the world (sim/quests.js boardRanks)
+  coopRanks: 1,
 };
 // How one person of the world regards one player: kept by each player for themself.
 export const NPC_OWN = new Set(['aff', 'trust', 'fear', 'met', 'mem', 'haggled', 'discount', 'argued', 'toldRumors', 'sparred', 'chatDay', 'chat', 'gossip', 'views', 'plateShown', 'talk', 'robbed']);

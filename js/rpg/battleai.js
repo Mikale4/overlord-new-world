@@ -109,10 +109,10 @@ export const BattleAI = {
     }
     return all > 0 ? { blows: blows / all, sure: sure / all } : { blows: 1, sure: 0 };
   },
-  // The chance t answers a blow struck at it from next to it with a counter-attack (combat.js counterBlow): its own
-  // (a sword master's domain, a trait) plus On Guard's, all of it on every blow, landed or dodged.
+  // The chance t answers an attack on it with a counter-attack (combat.js counterBlow), if its weapon reaches the
+  // attacker: its own (a sword master's domain, a trait) plus On Guard's, once for each attack, landed or dodged.
   counterChance(t) {
-    if (t.s.ranged || this.disabled(t)) return 0;
+    if (this.disabled(t)) return 0;
     const g = this.stat(t, 'guard');
     return clamp((t.s.counter || 0) + (g ? g.value || 0.5 : 0), 0, 1);
   },
@@ -127,19 +127,31 @@ export const BattleAI = {
     }
     return swings ? n : n * hit;
   },
-  // What being On Guard (or more so: Mind's Eye, Instant Counter) is worth to t until its next turn: every blow struck
-  // at it from an adjacent foe, landed or dodged, can be answered, so it is worth the counters it can expect from the foes that will come
-  // at it: surely the ones it has taunted, otherwise a share of each one in reach. A flat 2 HP before, so a sword
-  // master never closed his eyes to wait for the blows.
+  // How far off f attacks from: its weapon's reach, or its longest spell or shot that harms (a mage with a staff casts
+  // from afar; a charge, like any blow, lands from beside you). [least, most]
+  attackReach(f) {
+    let mx = f.s.range || 1;
+    for (const id of f.abilities || []) { const ab = ABILITIES[id]; if (ab?.power && typeof ab.range === 'number' && ab.target !== 'self' && ab.kind !== 'melee' && !ab.charge) mx = Math.max(mx, ab.range); }
+    return [f.s.ranged ? f.s.minRange || 0 : 0, mx];
+  },
+  // Whether t could answer f's next attack on it (combat.js answers): f strikes from beside t if it fights up close,
+  // otherwise from where it stands or the edge of its reach; t answers if its own weapon reaches that far.
+  answersNext(t, f) {
+    const [mn, mx] = this.attackReach(f), dd = clamp(cheb(f.x, f.z, t.x, t.z), Math.max(1, mn), mx);
+    return dd >= (t.s.minRange || 0) && dd <= (t.s.range || 1);
+  },
+  // What being On Guard (or more so: Mind's Eye, Instant Counter) is worth to t until its next turn: each attack on it,
+  // landed or dodged, can be answered once if t's weapon reaches the attacker, so it is worth the counters it can expect
+  // from the foes that will come at it: surely the ones it has taunted, otherwise a share of each one in reach. A flat
+  // 2 HP before, so a sword master never closed his eyes to wait for the blows.
   guardValue(t, gv, turns, C) {
-    if (t.s.ranged) return 0;
     const g = this.stat(t, 'guard'), had = g ? g.value || 0.5 : 0, base = t.s.counter || 0;
     const gain = clamp(base + Math.max(had, gv || 0.5), 0, 1) - clamp(base + had, 0, 1);
     if (gain <= 0) return 0;
     let s = 0;
     for (const f of C.foes) {
-      if (!f.alive || f.s.ranged || this.disabled(f) || this.feeds(t, f)) continue;
-      const reach = this.moveRange(f) + 1, d = cheb(f.x, f.z, t.x, t.z);
+      if (!f.alive || this.disabled(f) || this.feeds(t, f) || !this.answersNext(t, f)) continue;
+      const reach = this.moveRange(f) + this.attackReach(f)[1], d = cheb(f.x, f.z, t.x, t.z);
       if (d > reach) continue;
       const tn = this.stat(f, 'taunt');
       let p;
@@ -149,7 +161,7 @@ export const BattleAI = {
         for (const v of C.friends) if (v.alive && cheb(f.x, f.z, v.x, v.z) <= reach) n++;
         p = Math.min(1, (d <= 1 ? 1.3 : 1) / Math.max(1, n));
       }
-      s += p * this.blowsAt(f, t, true) * gain * this.plainHit(t, f);
+      s += p * gain * this.plainHit(t, f);
     }
     return s * Math.min(turns || 1, 2) * 0.9;
   },
@@ -373,10 +385,10 @@ export const BattleAI = {
         v = tot > 0 && tot2 > 0 ? Math.max(0, before / tot - after / tot2) * Math.min(turns, 2) : 0;
         // a taunted foe has to come at you: one who answers blows walks it into its counters, this turn's at what it has
         // now and next turn's at the On Guard it can raise then (Taunt, then Mind's Eye)
-        if (!src.s.ranged && !t.s.ranged && !this.disabled(t) && src.hp / src.maxHp > 0.4 && !this.feeds(src, t)) {
+        if (this.answersNext(src, t) && !this.disabled(t) && src.hp / src.maxHp > 0.4 && !this.feeds(src, t)) {
           const now = this.counterChance(src), g = this.stat(src, 'guard');
           const next = clamp((src.s.counter || 0) + Math.max(g && g.turns > 1 ? g.value || 0.5 : 0, this.plannedGuard(src, ab?.sp || 0)), 0, 1);
-          if (now || next) v += this.blowsAt(t, src, true) * this.plainHit(src, t) * (now + (turns >= 2 ? next : 0)) * 0.7;
+          if (now || next) v += this.plainHit(src, t) * (now + (turns >= 2 ? next : 0)) * 0.7;
         }
       }
       return v * p;
@@ -710,6 +722,13 @@ export const BattleAI = {
     if (v === undefined) { v = this.actionValue(u, id, ab, n, tx, tz, C); C.vcache.set(key, v); }
     return v;
   },
+  // Whether t's plain Attack reaches a foe at (x, z) from where t stands (combat.js answers, without its cell-by-cell
+  // checks): its weapon's reach and a bow's least range, and a clear line for a shot.
+  reachesCell(t, x, z) {
+    const d = cheb(t.x, t.z, x, z);
+    if (d < (t.s.minRange || 0) || d > this.shotRange(t, t.x, t.z, x, z)) return false;
+    return d <= 1 || !t.s.ranged || this.los(t.x, t.z, x, z);
+  },
   // Expected damage of one use of ab by u on t, with every modifier the rules apply. With `out`, it also says what the
   // blows themselves deal (out.strike: what drains life back) and what t's counter-attacks are expected to cost u
   // (out.risk; actionValue weighs it).
@@ -742,11 +761,11 @@ export const BattleAI = {
     if (ab.tier && t.s.spellImmune >= ab.tier) e = 0;
     if (out) {
       out.strike = Math.max(0, e * keep);
-      // Every blow struck at a foe next to you can be answered, landed or dodged (its own counter chance, and more On
-      // Guard): six cuts at a guarding sword master draw six chances at a counter, not one. (The target's guard was
-      // missed, and every art counted as a single blow.)
-      const cc = physical && cheb(u.x, u.z, t.x, t.z) <= 1 && this.hostile(u, t) && !this.feeds(t, u) ? this.counterChance(t) : 0;
-      out.risk = cc ? hits * cc * this.plainHit(t, u) : 0;
+      // An attack that harms can be answered once it is over, landed or dodged, by each foe it struck at whose weapon
+      // reaches the attacker (its own counter chance, and more On Guard): a blow, a shot or a spell, and one chance
+      // however many cuts it strikes (combat.js counterBlow).
+      const cc = ab.power && this.hostile(t, u) && !this.feeds(t, u) && !this.noCounter(u, t, ab) && this.reachesCell(t, u.x, u.z) ? this.counterChance(t) : 0;
+      out.risk = cc ? cc * this.plainHit(t, u) : 0;
     }
     // a plain Attack with a weapon in each hand: the off-hand blow follows (combat.js offhandBlow; no counter answers it)
     if (id === 'attack' && u.s.offhand && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) {

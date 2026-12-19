@@ -889,7 +889,25 @@ export class Battle {
     return this.has(u, 'widen') && isSpellAb(ab) && !ab.meta && !ab.line && ab.kind !== 'summon' && ab.kind !== 'utility' && !(ab.target === 'self' && !ab.aoe);
   }
   // Use an ability. Returns false if invalid.
-  act(u, id, tx, tz, opts = {}) {
+  // An action, and then the counter-attacks it draws (counterBlow): once it is over, each one it struck at, landed or
+  // dodged, has one chance to answer, however many blows or casts it took (Sixfold Slash, Twin Magic) and however many
+  // it caught (an area spell answers from everyone in it who can reach the caster).
+  act(u, id, tx, tz, opts = {}) { return this.withCounters(u, ABILITIES[id], () => this.actNow(u, id, tx, tz, opts)); }
+  withCounters(u, ab, fn) {
+    const outer = this.ctrQ, q = this.ctrQ = { by: u, list: [] };
+    let r;
+    try { r = fn(); } finally { this.ctrQ = outer; }
+    if (q.list.length && this.state === 'active') { for (const [t, dodged] of q.list) this.counterBlow(u, t, ab || {}, dodged); this.checkEnd(); }
+    return r;
+  }
+  // an attack in progress marks each one it struck at (by damage, or a blow that missed) for its one chance to answer
+  ctrMark(src, t, dodged) {
+    const q = this.ctrQ;
+    if (!q || !src || src !== q.by || !t || t === src) return;
+    const e = q.list.find((x) => x[0] === t);
+    if (e) e[1] = e[1] && dodged; else q.list.push([t, dodged]);
+  }
+  actNow(u, id, tx, tz, opts = {}) {
     const ab = ABILITIES[id];
     if (ab?.worship) return this.beginWorship(u, id, tx, tz, opts); // a Spiritualist's prayer or chant (rpg/worship.js)
     const why = opts.free ? null : this.canUse(u, id);
@@ -1050,7 +1068,7 @@ export class Battle {
     for (let i = 0; i < hits && t.alive && u.alive; i++) {
       if (ab.power == null || ab.power === 0) break;
       const dealt = this.strike(u, t, ab, id, { sneak: sneak && i === 0, physical });
-      if (dealt == null) { this.counterBlow(u, t, ab, physical, true); continue; } // dodged (a miss, Lucky Star, Deflect): it can still be answered
+      if (dealt == null) { this.ctrMark(u, t, true); continue; } // dodged (a miss, Lucky Star, Deflect): it can still be answered
       anyHit = true;
       const ls = (ab.lifesteal || 0) + (physical ? u.s.drain || 0 : 0);
       if (ls && dealt > 0 && !t.tags.includes('undead') && !t.tags.includes('construct')) this.drink(u, Math.round(dealt * ls)); // a vampire keeps what overflows (Blood Pool)
@@ -1061,7 +1079,6 @@ export class Battle {
       if (physical && u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
       // execute
       if (ab.execute && t.alive && !t.boss && t.hp / t.maxHp < ab.execute) { this.emit({ type: 'text', text: `${u.name} finishes ${t.name}!` }); this.damage(t, t.hp + 999, 'true', u, { execute: true }); }
-      this.counterBlow(u, t, ab, physical, false);
     }
     // Two-Weapon Fighting: a plain Attack follows up with the weapon in the off hand, at the same foe if it is in reach
     if (id === 'attack' && u.s.offhand && t.alive && u.alive && this.hostile(u, t) && cheb(u.x, u.z, t.x, t.z) <= u.s.offhand.range) this.offhandBlow(u, t);
@@ -1098,17 +1115,24 @@ export class Battle {
       if (u.s.onHit && t.alive) { const [sid, ch, turns, val] = u.s.onHit; this.applyStatus(u, t, sid, ch, turns, val, WEAPON_BLOW); }
     } finally { u.s = s0; }
   }
-  // Counter-attack: t, struck at by an adjacent foe's weapon blow, may answer it with a plain Attack, whether the blow
-  // landed or t dodged it (much likelier for a fighter On Guard). The counter drains like any blow of t's own (never
-  // from the undead or constructs).
-  counterBlow(u, t, ab, physical, dodged) {
-    if (!physical || !t.alive || !u.alive) return;
+  // Counter-attack: t, attacked by u (a weapon blow, a shot, a skill or a spell that harms; landed or dodged), may answer
+  // once the attack is over with a plain Attack of its own weapon, if u stands where that Attack reaches: beside it with
+  // a sword or fists, out to its range with a bow or gun (not closer than a bow's least range, and only with a clear
+  // line), much likelier On Guard. A blow from a friend caught in an area spell is never answered. The counter drains
+  // like any blow of t's own (never from the undead or constructs).
+  counterBlow(u, t, ab, dodged) {
+    if (!t.alive || !u.alive || t === u || this.state !== 'active' || !this.hostile(t, u)) return;
     const cc = (t.s.counter || 0) + (this.has(t, 'guard') ? this.stat(t, 'guard').value || 0.5 : 0);
-    if (!cc || cheb(u.x, u.z, t.x, t.z) > 1 || t.s.ranged || this.feeds(t, u) || this.noCounter(u, t, ab) || !this.rng.chance(cc) || this.disabled(t)) return;
-    this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: 'attack', react: 'counter', text: dodged ? `${t.name} slips the blow and counters!` : `${t.name} counters!` });
+    if (!cc || this.disabled(t) || this.feeds(t, u) || this.noCounter(u, t, ab) || !this.answers(t, u) || !this.rng.chance(cc)) return;
+    const shot = t.s.ranged;
+    this.emit({ type: 'act', uid: t.uid, ability: 'attack', tx: u.x, tz: u.z, tuid: u.uid, anim: shot ? 'shoot' : 'attack', react: 'counter',
+      text: shot ? (dodged ? `${t.name} slips it and fires back!` : `${t.name} fires back!`) : dodged ? `${t.name} slips the blow and counters!` : `${t.name} counters!` });
     const back = this.strike(t, u, ABILITIES.attack, 'attack', { physical: true });
     if (back > 0 && t.s.drain && t.alive && !u.tags.includes('undead') && !u.tags.includes('construct')) this.drink(t, Math.round(back * t.s.drain));
   }
+  // whether t's plain Attack reaches u from where t stands (its weapon's reach, a bow's least range, a clear line for a
+  // shot, smoke, a hidden caster): what a counter-attack needs
+  answers(t, u) { return this.targetCells(t, 'attack').some(([x, z]) => this.unitAt(x, z) === u); }
   // One attack roll and its consequences (deflect, block, combo, fury). Returns damage dealt or null on a miss.
   strike(u, t, ab, id, o = {}) {
     const outer = this.blow;
@@ -1348,6 +1372,7 @@ export class Battle {
   // Apply damage after resistances. Returns damage dealt (negative-energy healing returns 0).
   damage(t, amount, dtype, src, o = {}) {
     if (!t.alive) return 0;
+    if (!o.dot && !o.env) this.ctrMark(src, t, false); // struck at by an attack in progress: it may answer once it is over (act)
     if (o.text) this.emit({ type: 'text', text: o.text });
     // Elements meeting water: lightning arcs and stuns, fire turns to steam, frost freezes.
     let shock = false, freeze = false;

@@ -159,7 +159,9 @@ export const Worship = {
   },
 
   // ------------------------------------------------------------------ landing
-  landWorship(u) {
+  // (the prayer or chant is the Spiritualist's attack: those it harms can answer it, as any attack, once it has landed)
+  landWorship(u) { return this.withCounters(u, ABILITIES[u.worship?.id], () => this.landWorshipNow(u)); },
+  landWorshipNow(u) {
     const w = u.worship, ab = ABILITIES[w.id];
     this.endWorship(u);
     const wor = u.wor || {};

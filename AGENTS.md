@@ -123,6 +123,8 @@ node --test tests/rolls.test.mjs tests/branches.test.mjs   # run the files you t
 ## Where we left off
 
 Done, and deployed:
+- **Counters reworked** (owner: any weapon, by range, any damage; once per attack, area spells yes, enemies too). See
+  the "Counters: any weapon, by reach" note below. Not asked, left alone: Instant Counter still needs a melee weapon.
 - Owner's small asks: Seal of Choice value 1500 (15 gold), Die of Renewal 1000 (10 gold); a rewind vote needs two people,
   the host and one other online player voting yes (coopvote.js REWIND_YES = 1, neededFor; other votes keep the
   majority); after any of your own arena fights, won
@@ -200,10 +202,18 @@ Done, and deployed:
   itemCompareHTML + equipPreviewHTML, "Buy for …") → shopEquipAsk (equip on whom, or keep). Non-gear still buys at
   once. Wired in openShop, openAbroad (market, city shops, Eight Fingers), openArena prizes (marks), openNazTrade,
   pgui.js trading post (o.later: no equip prompt). tests/shelf.test.mjs.
-- **Counters drain, and answer dodged blows** (owner asked): combat.js counterBlow runs after every weapon blow from an
-  adjacent foe, landed or dodged (a miss, Lucky Star, Deflect: strike() returning null), and heals the counterer by
-  their life drain (never from undead or constructs). battleai counts counter risk on every swing (blowsAt swings,
-  expectedDamage out.risk). Passive texts say "strikes at you in melee, hit or dodged". tests/counter.test.mjs.
+- **Counters: any weapon, by reach, any harmful attack, once per attack** (owner asked; also: drain, dodged blows):
+  combat.js act() = withCounters(actNow): damage() (not dot/env) and a miss in resolveOn mark each one struck at
+  (ctrMark, ctrQ); once the action is over each marked unit gets ONE counterBlow (Sixfold Slash, Magic Arrow's bolts,
+  Twin Magic: one chance; an area spell: everyone it hurt). counterBlow needs hostile(t, u) (a friend caught in an
+  area spell never answers), t not disabled, answers(t, u) = u in targetCells(t, 'attack') (weapon reach, a bow's
+  minRange 2, LOS for shots, smoke, hidden). Guns and bows shoot back (anim 'shoot', "fires back"). Enemies too.
+  Spiritualist prayers landing (worship.js landWorship) are wrapped the same way; Hallowed Ground/Choir ticks are not.
+  Birdman Stooping Dive (racial.js noCounter) blocks counters to melee dives only. battleai: counterChance (no ranged
+  bar), reachesCell, attackReach/answersNext (guardValue, Taunt), expectedDamage out.risk = cc × plainHit once per
+  attack; threat.js ctr by reach. Counter drains (never from undead or constructs). Passive texts say "attacks you
+  within reach of your weapon, hit or dodged". Instant Counter still needs a melee weapon (unchanged; owner not asked).
+  tests/counter.test.mjs, ai_combos.
 - **Recorded score** (owner's priority: "too simple, too AI"; wants anime-OST quality, many tracks, battle variety,
   character themes). js/audio/score.js: TRACKS (id, cue, sec, wave, prompt), FALLBACK (a cue with no track borrows a
   neighbour's), THEMES (monster ids / npc ids / names → theme cue), pickCue(ctx), areaCue(). js/audio/scoreplayer.js

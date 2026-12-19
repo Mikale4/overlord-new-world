@@ -129,9 +129,10 @@ test('a foe with Sixfold Slash goes for the fighter who cannot answer, not the s
   g.statuses.push({ id: 'guard', turns: 1, value: 0.5 });
   const b = setup([g, p], [E], [[E, 6, 5], [g, 5, 6, 0, -1], [p, 7, 6, 0, -1]]);
   turnOf(b, E);
-  // every cut that lands draws its own chance at a counter
-  const risk = (id) => { const out = {}; b.expectedDamage(E, g, ABILITIES[id], id, false, out); return out.risk; };
-  assert.ok(risk('sixfold_slash') > risk('attack') * 4, `Sixfold ${risk('sixfold_slash').toFixed(1)} vs one blow ${risk('attack').toFixed(1)}`);
+  // an attack draws one chance at a counter, however many cuts it strikes; the fighter who cannot answer draws none
+  const risk = (id, t = g) => { const out = {}; b.expectedDamage(E, t, ABILITIES[id], id, false, out); return out.risk; };
+  assert.ok(risk('attack') > 0 && Math.abs(risk('sixfold_slash') - risk('attack')) < 1e-9, `Sixfold ${risk('sixfold_slash').toFixed(1)} vs one blow ${risk('attack').toFixed(1)}`);
+  assert.equal(risk('sixfold_slash', p), 0);
   b.runAI(E);
   const hit = acts(b, E)[0];
   assert.ok(hit, 'it struck');

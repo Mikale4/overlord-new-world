@@ -1222,10 +1222,22 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
     - a **Moonwell Amulet** (3% each turn, +10% max MP and +2 magic defence; level 18, the magic shop from Mithril
       rank, the crypt's hoard, the Elder Lich);
     - a Shaman's Spirit Circle and Mana Potions.
-- **Counter-attacks.** When an adjacent foe strikes at you with a weapon, you may strike back with a plain Attack,
-  whether the blow lands or you dodge it (a miss, Lucky Star, Deflect): evasion and counters work together. Spells
-  are never answered, nor are blows while you hold a bow or gun or cannot act. Each hit of a multi-hit strike can be
-  answered. The chances add up, and past 100% every blow is answered:
+- **Counter-attacks.** When a foe attacks you, you may answer with a plain Attack of whatever weapon you hold, once
+  the attack is over, whether it landed or you dodged it (a miss, Lucky Star, Deflect): evasion and counters work
+  together.
+  - **Any weapon, by its reach.** A sword or fists answer a foe beside you; a bow or a gun shoots back at a foe in
+    its range with a clear line (a bow not at a foe beside you: it cannot shoot that close). A sword cannot answer an
+    archer or a mage across the field; a musket can.
+  - **Any attack that harms**: a blow, a shot, a skill or a spell (a Spiritualist's prayer when it lands, too). One that
+    only hinders (a mark, a charm, sleep) is not answered, nor burning or poison ticking, nor a free strike or an
+    Overwatch shot, nor a counter.
+  - **Once per attack.** Sixfold Slash's six cuts, Magic Arrow's five bolts or a twinned spell draw one chance, not
+    one per hit. An area spell is answered by everyone it hurt whose weapon reaches the caster (never by the caster's
+    own friends caught in it).
+  - **Both sides.** Enemies answer your party's attacks the same way.
+  - Not while you cannot act, and never a Birdman's Stooping Dive (its melee blow from the sky; a shot from the sky
+    can be answered).
+  - The chances add up, and past 100% every attack you can reach is answered:
   - **Race, by the kind of job** (data/raceclass.js):
     - Insectoid with a warrior's job, 15% (and Deflect Missiles); Insectoid monk, 15%.
     - Lizardman with a warrior's job, 15%; Lizardman monk, 10%.
@@ -1246,8 +1258,9 @@ Everything listed here is playable and was exercised in a real browser (Playwrig
 - **How the auto battle plays these combinations** (your companions on Auto, and every enemy):
   - **Counters, on both sides.** On Guard and Mind's Eye are weighed by the counters they will draw: the foes in
     reach, and nearly all of those taunted to you. A sword master surrounded by foes he taunted closes his eyes. Taunt
-    is worth more when Mind's Eye will be ready next turn. An attacker counts the counter it risks on every blow it
-    strikes, landed or dodged, so a foe with Sixfold Slash goes for the fighter who can't answer, not the one On Guard.
+    is worth more when Mind's Eye will be ready next turn. An attacker counts the counter it risks from each foe it
+    attacks whose weapon reaches it (once per attack, a shot or a spell as well as a blow), so a foe with Sixfold
+    Slash goes for the fighter who can't answer, not the one On Guard, and a mage thinks twice about a musketeer.
   - **Damage buffs** (Ability Boost, Rage, Bless, Flame Blade and the like) are weighed by the best strike they
     make bigger, weapon arts and every cut of a multi-hit art included.
   - **Flame Blade and a draining weapon** count on every blow that lands. Draining is worth nothing against the

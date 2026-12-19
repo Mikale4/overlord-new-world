@@ -134,8 +134,9 @@ function fight(b, A, E, inv, L, o = {}) {
     u, hp: u.hp, max: u.maxHp, sp: spd(u), melee: !u.s.ranged, heal: healing(b, u, L), dealt: 0, at: u.at || 0,
     // a fighter who must close in on one that shoots and steps back spends half its turns walking
     dpt: foes.map((t) => sustained(b, u, t, foes.length, L) * (!u.s.ranged && t.s.ranged ? KITE : 1)),
-    // what each foe's counter-attacks cost this unit when it strikes them in melee
-    ctr: foes.map((t) => (!u.s.ranged && !t.s.ranged && t.s.counter ? t.s.counter * evOf(b, t, u, 'attack') : 0)),
+    // what each foe's counter-attacks cost this unit when it attacks them: one that fights up close is answered by a
+    // foe whose weapon reaches beside it (not a bow), one that shoots by a foe that shoots back (combat.js counterBlow)
+    ctr: foes.map((t) => (t.s.counter && (u.s.ranged ? t.s.ranged : (t.s.minRange || 0) <= 1) ? t.s.counter * evOf(b, t, u, 'attack') : 0)),
     healable: b.healEffect({ kind: 'heal' }, u) === 'heal',
     // a monster that flees once badly hurt, if its side is no bigger than yours, is out of the fight
     out: u.side === 'enemy' && u.flee && many ? u.maxHp * 0.3 * Math.min(1, u.flee * 2.5) : 0,

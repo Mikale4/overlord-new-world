@@ -159,7 +159,7 @@ export function defineGear(add, W) {
     desc: 'The bronze torc of whoever holds the Proving Ground. Strength +1, Constitution +1, Max HP +5%.' });
   // the Royal Lists (mid)
   add('tourney_shield', { name: 'Tourney Shield', type: 'shield', slot: 'off', def: 4, eva: 2, mods: { counter: 0.08 }, value: 4200, weight: 3, lvl: 12, rarity: 'fine', vis: { shield: true },
-    desc: 'A heater shield painted with the arms of the lists, its face scored by a hundred lances. +2 Evasion, and an 8% chance to strike back when hit in melee.' });
+    desc: 'A heater shield painted with the arms of the lists, its face scored by a hundred lances. +2 Evasion, and an 8% chance to strike back at anyone who attacks you within reach of your weapon, hit or dodged.' });
   add('jousting_helm', { name: 'Frog-mouth Helm', type: 'head', slot: 'head', def: 4, acc: 3, wc: 'heavy', mods: { immune: ['blind'] }, value: 4800, weight: 3, lvl: 13, rarity: 'fine', vis: { helm: 'greathelm' },
     desc: 'A jousting helm with a narrow sight that keeps out splinters, dust and worse. +3 accuracy; cannot be blinded.' });
   add('royal_tabard', { name: 'Royal Tabard', type: 'cloak', slot: 'cloak', def: 1, mdef: 3, attr: { cha: 2 }, mods: { immune: ['fear'] }, value: 6500, weight: 0, lvl: 16, rarity: 'fine',
